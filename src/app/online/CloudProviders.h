@@ -93,7 +93,8 @@ QJsonObject voices(const QString &key, const QString &search, bool mine, int pag
 bool checkKey(const QString &key, CloudError *error);
 } // namespace fish
 
-// Scribe's response as a Transcript (source time = the uploaded audio's time).
-std::shared_ptr<Transcript> transcriptFromScribe(const QJsonObject &response, const QString &model);
+// Scribe's response as a Transcript (source time = the uploaded audio's time), or null when the
+// response is not a Scribe document.
+std::shared_ptr<Transcript> transcriptFromScribe(QByteArrayView json, const QString &model);
 
 } // namespace drift::cloud

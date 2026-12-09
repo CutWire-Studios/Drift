@@ -14746,7 +14746,7 @@ void McpTest::scribeResponseBecomesTranscript()
         {"text":"(laughter)","start":0.9,"end":1.4,"type":"audio_event","speaker_id":"speaker_0"},
         {"text":"there","start":1.5,"end":1.9,"type":"word","speaker_id":"speaker_0","logprob":-2.0},
         {"text":"x","start":null,"end":null,"type":"word"}]})json";
-    const auto t = drift::cloud::transcriptFromScribe(QJsonDocument::fromJson(json).object(), QStringLiteral("scribe_v2"));
+    const auto t = drift::cloud::transcriptFromScribe(json, QStringLiteral("scribe_v2"));
     QCOMPARE(t->engine, QStringLiteral("elevenlabs:scribe_v2"));
     QCOMPARE(t->words.size(), 5);
     QCOMPARE(t->words[0].type, drift::TranscriptTokenType::Filler);

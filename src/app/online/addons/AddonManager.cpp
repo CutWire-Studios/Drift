@@ -1,6 +1,7 @@
 #include "app/online/addons/AddonManager.h"
 
 #include "app/online/addons/AddonEndpoint.h"
+#include "core/base/Json.h"
 #include "core/base/VersionCompare.h"
 #include "core/text/TextStyle.h"
 #include "core/text/TitleTemplate.h"
@@ -34,9 +35,7 @@
 #include <QCoreApplication>
 #include <QMetaMethod>
 #include <QThread>
-#include <QJsonArray>
 #include <QLocale>
-#include <QJsonDocument>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QNetworkRequest>
@@ -51,6 +50,38 @@
 #include <utility>
 
 using namespace drift::addon;
+
+// Not in the anonymous namespace: Glaze reflects them, which needs linkage.
+namespace drift::addon::wire {
+
+struct ForgeEffectMeta
+{
+    std::optional<QString> id;
+    std::optional<QString> displayName;
+    QString description;
+    QString minAppVersion;
+};
+
+struct ForgeMeta
+{
+    QString version;
+    QString author;
+};
+
+struct ForgeJson
+{
+    ForgeMeta meta;
+};
+
+struct CustomEffectMeta
+{
+    std::optional<QString> displayName;
+    QString description;
+    QString category;
+    QString thumbnail;
+};
+
+} // namespace drift::addon::wire
 
 namespace {
 
@@ -94,16 +125,15 @@ QString settingsKey(const char *name)
     return QLatin1String("addons/") + QLatin1String(name);
 }
 
-QStringList kindsOf(const QJsonObject &addon)
+QStringList kindsOf(const RemoteAddon &addon)
 {
     QStringList kinds;
-    for (const QJsonValue &value : addon.value(QStringLiteral("provides")).toArray()) {
-        const QString kind = value.toObject().value(QStringLiteral("kind")).toString();
-        if (!kind.isEmpty())
-            kinds.append(kind);
+    for (const RemoteAddonProvide &provide : addon.provides) {
+        if (!provide.kind.isEmpty())
+            kinds.append(provide.kind);
     }
     if (kinds.isEmpty())
-        kinds.append(addon.value(QStringLiteral("kind")).toString());
+        kinds.append(addon.kind);
     return kinds;
 }
 
@@ -222,12 +252,11 @@ QList<AddonRow> AddonManager::catalog() const
     const QString mediaBase = mediaBaseUrl();
     const QList<InstalledAddon> &installedList = installedAddons();
 
-    const auto requirementRows = [&](const QJsonObject &entry) {
+    const auto requirementRows = [&](const CatalogEntry &entry) {
         QList<AddonRequirement> out;
-        for (const QJsonValue &value : entry.value(QStringLiteral("requires")).toArray()) {
-            const QJsonObject requirement = value.toObject();
-            const QString kind = requirement.value(QStringLiteral("kind")).toString();
-            QString provider = requirement.value(QStringLiteral("id")).toString();
+        for (const CatalogRequirement &requirement : entry.requires_) {
+            const QString &kind = requirement.kind;
+            QString provider = requirement.id;
             bool installed = !provider.isEmpty() && installedAddon(provider);
             if (provider.isEmpty()) {
                 for (const InstalledAddon &candidate : installedList) {
@@ -243,88 +272,68 @@ QList<AddonRow> AddonManager::catalog() const
             if (provider.isEmpty())
                 provider = AddonCatalog::pickProvider(requirement, index, platformKey).value_or(QString());
             out.append(AddonRequirement{provider, provider.isEmpty() ? kind : addonName(provider), kind, installed,
-                                        requirement.value(QStringLiteral("reason")).toString()});
+                                        requirement.reason});
         }
         return out;
     };
-    const auto recommendRows = [&](const QJsonObject &entry) {
+    const auto recommendRows = [&](const CatalogEntry &entry) {
         QList<AddonRecommendation> out;
-        for (const QJsonValue &value : entry.value(QStringLiteral("recommends")).toArray()) {
-            const QJsonObject recommendation = value.toObject();
-            const QString target = recommendation.value(QStringLiteral("id")).toString();
-            out.append(AddonRecommendation{target, addonName(target),
-                                           recommendation.value(QStringLiteral("reason")).toString(),
+        for (const CatalogRecommendation &recommendation : entry.recommends) {
+            const QString &target = recommendation.id;
+            out.append(AddonRecommendation{target, addonName(target), recommendation.reason,
                                            installedAddon(target) != nullptr});
         }
         return out;
     };
-    const auto imageRows = [&](const QJsonObject &entry) {
+    const auto imageRows = [&](const CatalogEntry &entry) {
         QList<AddonImage> out;
-        for (const QJsonValue &value : entry.value(QStringLiteral("images")).toArray()) {
-            const QJsonObject image = value.toObject();
-            out.append(AddonImage{mediaBase + image.value(QStringLiteral("src")).toString(),
-                                  image.value(QStringLiteral("caption")).toString(),
-                                  image.value(QStringLiteral("width")).toInt(),
-                                  image.value(QStringLiteral("height")).toInt()});
-        }
+        for (const CatalogImage &image : entry.images)
+            out.append(AddonImage{mediaBase + image.src, image.caption, image.width, image.height});
         return out;
     };
-    const auto storeFields = [&](AddonRow &row, const QJsonObject &entry, const QString &id) {
+    // A null entry is an addon the store does not list: an installed file or custom folder.
+    const auto storeFields = [&](AddonRow &row, const CatalogEntry *storeEntry, const QString &id) {
+        static const CatalogEntry kNoEntry;
+        const CatalogEntry &entry = storeEntry ? *storeEntry : kNoEntry;
         // The catalog can rename or re-describe an addon without a repack, so its text wins over
         // what the package carries.
-        const QString name = entry.value(QStringLiteral("name")).toString();
-        if (!name.isEmpty())
-            row.name = name;
-        const QString description = entry.value(QStringLiteral("description")).toString();
-        if (!description.isEmpty())
-            row.description = description;
-        const QString details = entry.value(QStringLiteral("details")).toString();
-        if (!details.isEmpty())
-            row.details = details;
+        if (!entry.name.isEmpty())
+            row.name = entry.name;
+        if (!entry.description.isEmpty())
+            row.description = entry.description;
+        if (!entry.details.isEmpty())
+            row.details = entry.details;
 
-        const QString tagline = entry.value(QStringLiteral("tagline")).toString();
-        if (entry.isEmpty()) {
+        if (!storeEntry)
             row.categories = {QStringLiteral("other")};
-        } else {
-            for (const QJsonValue &category : entry.value(QStringLiteral("categories")).toArray())
-                row.categories.append(category.toString());
-        }
-        row.tagline = tagline.isEmpty() ? row.description : tagline;
-        row.summary = entry.value(QStringLiteral("summary")).toString();
-        for (const QJsonValue &value : entry.value(QStringLiteral("useCases")).toArray())
-            row.useCases.append(value.toString());
-        for (const QJsonValue &value : entry.value(QStringLiteral("howTo")).toArray())
-            row.howTo.append(value.toString());
-        for (const QJsonValue &value : entry.value(QStringLiteral("unlocks")).toArray()) {
-            const QJsonObject unlock = value.toObject();
-            row.unlocks.append({unlock.value(QStringLiteral("label")).toString(),
-                                unlock.value(QStringLiteral("location")).toString()});
-        }
+        else
+            row.categories = entry.categories;
+        row.tagline = entry.tagline.isEmpty() ? row.description : entry.tagline;
+        row.summary = entry.summary;
+        row.useCases = entry.useCases;
+        row.howTo = entry.howTo;
+        for (const CatalogUnlock &unlock : entry.unlocks)
+            row.unlocks.append({unlock.label, unlock.location});
         row.requirements = requirementRows(entry);
         row.recommends = recommendRows(entry);
         row.images = imageRows(entry);
-        row.icon = entry.value(QStringLiteral("icon")).toString();
-        row.accent = entry.value(QStringLiteral("accent")).toString();
-        for (const QJsonValue &value : entry.value(QStringLiteral("keywords")).toArray())
-            row.keywords.append(value.toString());
-        for (const QJsonValue &value : entry.value(QStringLiteral("links")).toArray()) {
-            const QJsonObject link = value.toObject();
-            row.links.append({link.value(QStringLiteral("label")).toString(),
-                              link.value(QStringLiteral("url")).toString()});
-        }
-        const QString match = entry.value(QStringLiteral("match")).toString();
-        row.family = match.isEmpty() ? id : match;
-        row.order = entry.value(QStringLiteral("order")).toInt(1000);
+        row.icon = entry.icon;
+        row.accent = entry.accent;
+        row.keywords = entry.keywords;
+        for (const CatalogLink &link : entry.links)
+            row.links.append({link.label, link.url});
+        row.family = entry.match.isEmpty() ? id : entry.match;
+        row.order = entry.order;
     };
 
-    for (const QJsonObject &addon : m_remote) {
-        const QString id = addon.value(QStringLiteral("id")).toString();
-        const QJsonObject storeEntry = m_catalog.entryFor(id);
-        if (storeEntry.value(QStringLiteral("hidden")).toBool())
+    for (const RemoteAddon &addon : m_remote) {
+        const QString &id = addon.id;
+        const CatalogEntry *storeEntry = m_catalog.entryFor(id);
+        if (storeEntry && storeEntry->hidden)
             continue;
-        const QString version = addon.value(QStringLiteral("version")).toString();
+        const QString &version = addon.version;
         const InstalledAddon *installed = installedAddon(id);
-        const QString minAppVersion = addon.value(QStringLiteral("minAppVersion")).toString();
+        const QString &minAppVersion = addon.minAppVersion;
         const bool needsNewerApp = !minAppVersion.isEmpty()
                                    && drift::compareVersions(QStringLiteral(DRIFT_VERSION), minAppVersion) < 0;
 
@@ -343,29 +352,28 @@ QList<AddonRow> AddonManager::catalog() const
             state = QStringLiteral("needs-newer-app");
 
         int items = 0;
-        for (const QJsonValue &value : addon.value(QStringLiteral("provides")).toArray())
-            items += value.toObject().value(QStringLiteral("items")).toInt();
+        for (const RemoteAddonProvide &provide : addon.provides)
+            items += provide.items;
 
-        const QJsonArray platforms = addon.value(QStringLiteral("platforms")).toArray();
-        const QString platform = platforms.isEmpty() ? QString() : platforms.at(0).toString();
+        const QString platform = addon.platforms.value(0);
 
         AddonRow row;
         row.id = id;
         row.unofficial = installed && installed->unofficial;
         row.system = installed && installed->system;
-        row.name = addon.value(QStringLiteral("name")).toString();
-        row.description = addon.value(QStringLiteral("description")).toString();
-        row.details = addon.value(QStringLiteral("details")).toString();
-        row.author = addon.value(QStringLiteral("author")).toString();
-        row.license = addon.value(QStringLiteral("license")).toString();
-        row.kind = addon.value(QStringLiteral("kind")).toString();
+        row.name = addon.name;
+        row.description = addon.description;
+        row.details = addon.details;
+        row.author = addon.author;
+        row.license = addon.license;
+        row.kind = addon.kind;
         // A pack can provide several kinds; `kind` is only the headline one. The category
         // filter needs all of them or an Acceleration pack that also ships an EP disappears.
         row.kinds = kindsOf(addon);
         row.version = version;
         row.installedVersion = installed ? installed->version : QString();
-        row.downloadSize = addon.value(QStringLiteral("downloadSize")).toDouble();
-        row.installedSize = addon.value(QStringLiteral("installedSize")).toDouble();
+        row.downloadSize = addon.downloadSize;
+        row.installedSize = addon.installedSize;
         row.items = items;
         row.state = state;
         row.error = m_failures.value(id);
@@ -377,9 +385,8 @@ QList<AddonRow> AddonManager::catalog() const
 
     // Installed from a file or the custom folder, and unknown to the store.
     for (const InstalledAddon &installed : installedAddons()) {
-        const bool inIndex = std::any_of(m_remote.cbegin(), m_remote.cend(), [&](const QJsonObject &addon) {
-            return addon.value(QStringLiteral("id")).toString() == installed.id;
-        });
+        const bool inIndex = std::any_of(m_remote.cbegin(), m_remote.cend(),
+                                         [&](const RemoteAddon &addon) { return addon.id == installed.id; });
         if (inIndex)
             continue;
         QStringList kinds;
@@ -399,7 +406,7 @@ QList<AddonRow> AddonManager::catalog() const
         row.installedSize = double(installed.sizeBytes);
         row.state = QStringLiteral("installed");
         row.fromFile = true;
-        storeFields(row, QJsonObject(), installed.id);
+        storeFields(row, nullptr, installed.id);
         row.categories.clear();
         rows.append(row);
     }
@@ -409,12 +416,8 @@ QList<AddonRow> AddonManager::catalog() const
 QList<AddonCategory> AddonManager::categories() const
 {
     QList<AddonCategory> out;
-    for (const QJsonValue &value : m_catalog.categories()) {
-        const QJsonObject category = value.toObject();
-        out.append({category.value(QStringLiteral("id")).toString(), category.value(QStringLiteral("title")).toString(),
-                    category.value(QStringLiteral("subtitle")).toString(),
-                    category.value(QStringLiteral("icon")).toString(), category.value(QStringLiteral("order")).toInt()});
-    }
+    for (const CatalogCategory &category : m_catalog.categories())
+        out.append({category.id, category.title, category.subtitle, category.icon, category.order});
     std::stable_sort(out.begin(), out.end(),
                      [](const AddonCategory &a, const AddonCategory &b) { return a.order < b.order; });
 
@@ -433,17 +436,15 @@ QList<AddonCollection> AddonManager::collections() const
     for (const AddonRow &row : catalog())
         present.insert(row.id);
     QList<AddonCollection> out;
-    for (const QJsonValue &value : m_catalog.collections()) {
-        const QJsonObject collection = value.toObject();
+    for (const CatalogCollection &collection : m_catalog.collections()) {
         QStringList kept;
-        for (const QJsonValue &id : collection.value(QStringLiteral("addons")).toArray()) {
-            if (present.contains(id.toString()))
-                kept.append(id.toString());
+        for (const QString &id : collection.addons) {
+            if (present.contains(id))
+                kept.append(id);
         }
         if (kept.isEmpty())
             continue;
-        out.append({collection.value(QStringLiteral("id")).toString(),
-                    collection.value(QStringLiteral("title")).toString(), kept});
+        out.append({collection.id, collection.title, kept});
     }
     return out;
 }
@@ -463,9 +464,9 @@ AddonQueue AddonManager::queue() const
     ids += m_queue;
 
     AddonQueue out;
-    for (const QJsonObject &addon : m_remote) {
-        if (ids.contains(addon.value(QStringLiteral("id")).toString()))
-            out.downloadSize += addon.value(QStringLiteral("downloadSize")).toDouble();
+    for (const RemoteAddon &addon : m_remote) {
+        if (ids.contains(addon.id))
+            out.downloadSize += addon.downloadSize;
     }
     out.ids = ids;
     out.count = int(ids.size());
@@ -484,12 +485,11 @@ AddonRow AddonManager::entry(const QString &id) const
 
 QString AddonManager::addonName(const QString &id) const
 {
-    if (const QString name = m_catalog.entryFor(id).value(QStringLiteral("name")).toString();
-        !name.isEmpty())
-        return name;
-    for (const QJsonObject &addon : m_remote) {
-        if (addon.value(QStringLiteral("id")).toString() == id)
-            return addon.value(QStringLiteral("name")).toString();
+    if (const CatalogEntry *entry = m_catalog.entryFor(id); entry && !entry->name.isEmpty())
+        return entry->name;
+    for (const RemoteAddon &addon : m_remote) {
+        if (addon.id == id)
+            return addon.name;
     }
     if (const InstalledAddon *installed = installedAddon(id))
         return installed->name;
@@ -499,8 +499,8 @@ QString AddonManager::addonName(const QString &id) const
 QList<AddonCatalog::IndexRow> AddonManager::indexRows() const
 {
     QList<AddonCatalog::IndexRow> rows;
-    for (const QJsonObject &addon : m_remote)
-        rows.append({addon.value(QStringLiteral("id")).toString(), kindsOf(addon)});
+    for (const RemoteAddon &addon : m_remote)
+        rows.append({addon.id, kindsOf(addon)});
     return rows;
 }
 
@@ -520,7 +520,7 @@ void AddonManager::loadCatalog()
 
 bool AddonManager::applyCatalog(const QByteArray &json)
 {
-    const AddonCatalog parsed = AddonCatalog::parse(QJsonDocument::fromJson(json).object());
+    const AddonCatalog parsed = AddonCatalog::parse(json);
     if (!parsed.valid())
         return false;
     m_catalog = parsed;
@@ -577,9 +577,9 @@ bool AddonManager::hasKind(const QString &kind) const
 
 QString AddonManager::firstAddonForKind(const QString &kind) const
 {
-    for (const QJsonObject &addon : m_remote) {
+    for (const RemoteAddon &addon : m_remote) {
         if (kindsOf(addon).contains(kind))
-            return addon.value(QStringLiteral("id")).toString();
+            return addon.id;
     }
     return {};
 }
@@ -590,18 +590,17 @@ QList<AddonEssential> AddonManager::missingEssentialAddons() const
     for (const QString &id : kEssentialAddonIds) {
         if (installedAddon(id))
             continue;
-        for (const QJsonObject &addon : m_remote) {
-            if (addon.value(QStringLiteral("id")).toString() != id)
+        for (const RemoteAddon &addon : m_remote) {
+            if (addon.id != id)
                 continue;
-            const QString description =
-                m_catalog.entryFor(id).value(QStringLiteral("description")).toString();
+            const CatalogEntry *storeEntry = m_catalog.entryFor(id);
+            const QString description = storeEntry ? storeEntry->description : QString();
             AddonEssential essential;
             essential.id = id;
             essential.name = addonName(id);
-            essential.version = addon.value(QStringLiteral("version")).toString();
-            essential.description = description.isEmpty() ? addon.value(QStringLiteral("description")).toString()
-                                                          : description;
-            essential.downloadSize = addon.value(QStringLiteral("downloadSize")).toDouble();
+            essential.version = addon.version;
+            essential.description = description.isEmpty() ? addon.description : description;
+            essential.downloadSize = addon.downloadSize;
             rows.append(essential);
             break;
         }
@@ -877,9 +876,8 @@ void AddonManager::refresh(bool force)
 
 bool AddonManager::applyIndex(const QByteArray &json, bool fromCache)
 {
-    const QJsonObject root = QJsonDocument::fromJson(json).object();
-    if (root.value(QStringLiteral("schema")).toInt() != 1
-        || !root.value(QStringLiteral("addons")).isArray()) {
+    const auto index = parseAddonIndex(json);
+    if (!index) {
         if (!fromCache)
             setStatus(QStringLiteral("The download store returned something this version can’t read."));
         return false;
@@ -890,10 +888,8 @@ bool AddonManager::applyIndex(const QByteArray &json, bool fromCache)
     // content that runs anywhere, which is everything except the Acceleration addons.
     const QString platform = currentPlatform();
     m_remote.clear();
-    for (const QJsonValue &value : root.value(QStringLiteral("addons")).toArray()) {
-        const QJsonObject addon = value.toObject();
-        const QJsonArray platforms = addon.value(QStringLiteral("platforms")).toArray();
-        if (!platforms.isEmpty() && !platforms.contains(QJsonValue(platform)))
+    for (const RemoteAddon &addon : *index) {
+        if (!addon.platforms.isEmpty() && !addon.platforms.contains(platform))
             continue;
         m_remote.append(addon);
     }
@@ -921,17 +917,16 @@ AddonCatalog::Plan AddonManager::planFor(const QStringList &ids) const
     for (const QString &id : ids) {
         if (wanted.contains(id) || pendingId(id))
             continue;
-        const auto remote = std::find_if(m_remote.cbegin(), m_remote.cend(), [&](const QJsonObject &addon) {
-            return addon.value(QStringLiteral("id")).toString() == id;
-        });
+        const auto remote = std::find_if(m_remote.cbegin(), m_remote.cend(),
+                                         [&](const RemoteAddon &addon) { return addon.id == id; });
         if (remote == m_remote.cend())
             continue;
-        const QString minAppVersion = remote->value(QStringLiteral("minAppVersion")).toString();
+        const QString &minAppVersion = remote->minAppVersion;
         if (!minAppVersion.isEmpty() && drift::compareVersions(QStringLiteral(DRIFT_VERSION), minAppVersion) < 0)
             continue;
         const InstalledAddon *installed = installedAddon(id);
         if (installed
-            && drift::compareVersions(installed->version, remote->value(QStringLiteral("version")).toString()) >= 0)
+            && drift::compareVersions(installed->version, remote->version) >= 0)
             continue;
         wanted.append(id);
     }
@@ -958,9 +953,9 @@ AddonPlan AddonManager::planInstall(const QStringList &ids) const
     for (const AddonCatalog::Missing &m : plan.missing) {
         out.missing.append(AddonPlanMissing{m.forId, addonName(m.forId), m.requirement});
     }
-    for (const QJsonObject &addon : m_remote) {
-        if (plan.ids.contains(addon.value(QStringLiteral("id")).toString()))
-            out.downloadSize += addon.value(QStringLiteral("downloadSize")).toDouble();
+    for (const RemoteAddon &addon : m_remote) {
+        if (plan.ids.contains(addon.id))
+            out.downloadSize += addon.downloadSize;
     }
     out.ids = plan.ids;
     out.count = int(plan.ids.size());
@@ -1068,15 +1063,15 @@ void AddonManager::startNextExtract()
 
 void AddonManager::startDownload(const QString &id)
 {
-    QJsonObject addon;
-    for (const QJsonObject &candidate : m_remote) {
-        if (candidate.value(QStringLiteral("id")).toString() == id) {
+    RemoteAddon addon;
+    for (const RemoteAddon &candidate : m_remote) {
+        if (candidate.id == id) {
             addon = candidate;
             break;
         }
     }
 
-    const QString url = addon.value(QStringLiteral("url")).toString();
+    const QString url = addon.url.value_or(QString());
     if (url.isEmpty()) {
         if (!m_awaitingFreshIndex.contains(id))
             m_awaitingFreshIndex.append(id);
@@ -1086,7 +1081,7 @@ void AddonManager::startDownload(const QString &id)
 
     auto transfer = std::make_shared<Transfer>();
     transfer->id = id;
-    transfer->version = addon.value(QStringLiteral("version")).toString();
+    transfer->version = addon.version;
     transfer->packagePath = QDir(addonDownloadCacheDir())
                                 .filePath(QStringLiteral("%1-%2.driftpkg").arg(id, transfer->version));
 
@@ -1110,7 +1105,7 @@ void AddonManager::startDownload(const QString &id)
     emit catalogChanged();
 
     QNetworkReply *reply = transfer->reply;
-    const double total = addon.value(QStringLiteral("downloadSize")).toDouble();
+    const double total = addon.downloadSize;
 
     connect(reply, &QNetworkReply::readyRead, this, [this, transfer] {
         if (!transfer->reply)
@@ -1664,18 +1659,21 @@ AddonFileInfo AddonManager::inspectAddonFile(const QUrl &url)
             if (found == 1) {
                 const QString folder = forge->path.section(QLatin1Char('/'), 0, 0);
                 QByteArray json;
-                const QJsonObject effect = drift::zip::extractEntry(zip, *forge, json)
-                    ? QJsonDocument::fromJson(json).object() : QJsonObject();
-                QJsonObject meta;
+                const auto effect = drift::zip::extractEntry(zip, *forge, json)
+                    ? drift::json::readTolerant<wire::ForgeEffectMeta>(json)
+                    : Expected<wire::ForgeEffectMeta>(std::unexpected(QString()));
+                wire::ForgeMeta meta;
                 for (const drift::zip::Entry &entry : entries) {
                     QByteArray forgeJson;
                     if (entry.path == folder + QLatin1String("/forge.json")
-                        && drift::zip::extractEntry(zip, entry, forgeJson))
-                        meta = QJsonDocument::fromJson(forgeJson).object().value(QStringLiteral("meta")).toObject();
+                        && drift::zip::extractEntry(zip, entry, forgeJson)) {
+                        if (const auto forgeFile = drift::json::readTolerant<wire::ForgeJson>(forgeJson))
+                            meta = forgeFile->meta;
+                    }
                 }
                 zip.close();
-                const QString minAppVersion = effect.value(QStringLiteral("minAppVersion")).toString();
-                if (effect.isEmpty()) {
+                const QString minAppVersion = effect ? effect->minAppVersion : QString();
+                if (!effect) {
                     error = QStringLiteral("cannot read %1").arg(forge->path);
                 } else if (!minAppVersion.isEmpty()
                            && drift::compareVersions(QStringLiteral(DRIFT_VERSION), minAppVersion) < 0) {
@@ -1690,20 +1688,20 @@ AddonFileInfo AddonManager::inspectAddonFile(const QUrl &url)
                     discardAddonFile();
                     if (!copied)
                         return refusedFile(tr("Could not read that file."));
-                    const QString id = effect.value(QStringLiteral("id")).toString(folder);
+                    const QString id = effect->id.value_or(folder);
                     m_userPackagePath = staged;
                     m_userPackageZipFolder = folder;
                     m_userPackageZipKind = kind;
-                    m_userPackageZipName = effect.value(QStringLiteral("displayName")).toString(id);
+                    m_userPackageZipName = effect->displayName.value_or(id);
                     AddonFileInfo out;
                     out.type = QStringLiteral("driftfx");
                     out.id = id;
                     out.folder = folder;
                     out.name = m_userPackageZipName;
                     out.kind = kind;
-                    out.version = meta.value(QStringLiteral("version")).toString();
-                    out.author = meta.value(QStringLiteral("author")).toString();
-                    out.description = effect.value(QStringLiteral("description")).toString();
+                    out.version = meta.version;
+                    out.author = meta.author;
+                    out.description = effect->description;
                     return out;
                 }
             } else if (found > 1) {
@@ -1728,9 +1726,9 @@ AddonFileInfo AddonManager::inspectAddonFile(const QUrl &url)
     if (const InstalledAddon *existing = installedAddon(info->id)) {
         replaces = existing->name;
     } else {
-        for (const QJsonObject &addon : m_remote) {
-            if (addon.value(QStringLiteral("id")).toString() == info->id)
-                replaces = addon.value(QStringLiteral("name")).toString();
+        for (const RemoteAddon &addon : m_remote) {
+            if (addon.id == info->id)
+                replaces = addon.name;
         }
     }
 
@@ -1929,9 +1927,10 @@ QList<AddonCustomEffect> AddonManager::customEffects() const
             QFile manifest(dir.filePath(manifestName));
             if (!manifest.open(QIODevice::ReadOnly))
                 continue;
-            const QJsonObject json = QJsonDocument::fromJson(manifest.readAll()).object();
+            const wire::CustomEffectMeta json =
+                drift::json::readTolerant<wire::CustomEffectMeta>(manifest.readAll()).value_or(wire::CustomEffectMeta{});
             QString thumbnail;
-            for (const QString &candidate : {json.value(QStringLiteral("thumbnail")).toString(),
+            for (const QString &candidate : {json.thumbnail,
                                              QStringLiteral("thumbnail.webp"), QStringLiteral("thumbnail.png")}) {
                 if (!candidate.isEmpty() && QFileInfo::exists(dir.filePath(candidate))) {
                     thumbnail = QUrl::fromLocalFile(dir.filePath(candidate)).toString();
@@ -1941,9 +1940,9 @@ QList<AddonCustomEffect> AddonManager::customEffects() const
             AddonCustomEffect effect;
             effect.kind = QString(kind);
             effect.folder = folder;
-            effect.name = json.value(QStringLiteral("displayName")).toString(folder);
-            effect.description = json.value(QStringLiteral("description")).toString();
-            effect.category = json.value(QStringLiteral("category")).toString();
+            effect.name = json.displayName.value_or(folder);
+            effect.description = json.description;
+            effect.category = json.category;
             effect.thumbnail = thumbnail;
             out.append(effect);
         }

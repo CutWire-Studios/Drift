@@ -2,17 +2,106 @@
 
 #include "app/online/marketplace/MarketTransport.h"
 
+#include "core/base/Json.h"
+
+#include <QDebug>
 #include <QDir>
 #include <QFile>
-#include <QJsonArray>
-#include <QJsonDocument>
 #include <QLocale>
 #include <QSaveFile>
 #include <QSet>
 #include <QSettings>
 #include <QStandardPaths>
 
+#include <optional>
+
 using namespace drift::market;
+
+// Not in the anonymous namespace: Glaze reflects them, which needs linkage. The leaf gadgets
+// (MarketFilter, MarketCategory, MarketAction, ...) are read as they are; these are the shapes
+// whose wire form differs from the gadget. An absent key reads as an empty value.
+namespace drift::market::wire {
+
+struct Quota
+{
+    int limit{};
+    QString window;
+    std::optional<int> remaining;
+};
+
+struct Provider
+{
+    QString id;
+    QString label;
+    QStringList capabilities;
+    QList<MarketFilter> filters;
+    Quota quota;
+};
+
+struct Source
+{
+    QString kind;
+    QString label;
+    QString mediaKind;
+    bool searchable{};
+    bool canResolve{};
+    QList<MarketCategory> categories;
+    QList<Provider> providers;
+    QStringList sorts;
+};
+
+struct Binding
+{
+    QString id;
+    QString category;
+    QString q;
+    QString sort;
+    QString period;
+    QString provider;
+    QVariantMap filters;
+};
+
+struct Section
+{
+    QString id;
+    QString type;
+    QString title;
+    QString subtitle;
+    QString image;
+    QString text;
+    QString tone;
+    int limit{};
+    bool searchable{};
+    QString target;
+    Binding source;
+    MarketAction action;
+    MarketAction seeAll;
+};
+
+struct Page
+{
+    QString id;
+    QString title;
+    QString icon;
+    QMap<QString, QString> titles;
+    QList<Section> sections;
+};
+
+struct Document
+{
+    int schema{};
+    QVariantMap features;
+    QMap<QString, Source> sources;
+    QList<Page> pages;
+};
+
+// The same document read for MCP, which is shown each source as the server sent it.
+struct SourcesPassthrough
+{
+    QVariantMap sources;
+};
+
+} // namespace drift::market::wire
 
 namespace {
 
@@ -32,122 +121,82 @@ QString normalizedLanguage(QString code)
     return code.replace(QLatin1Char('_'), QLatin1Char('-')).toLower();
 }
 
-QString localizedTitle(const QJsonObject &page, const QString &language)
+QString localizedTitle(const wire::Page &page, const QString &language)
 {
-    const QString fallback = page.value(QStringLiteral("title")).toString();
     const QString wanted = normalizedLanguage(language);
     if (wanted.isEmpty())
-        return fallback;
-    const QJsonObject titles = page.value(QStringLiteral("titles")).toObject();
+        return page.title;
     QString primary;
-    for (auto it = titles.begin(); it != titles.end(); ++it) {
+    for (auto it = page.titles.begin(); it != page.titles.end(); ++it) {
         const QString key = normalizedLanguage(it.key());
         if (key == wanted)
-            return it.value().toString();
+            return it.value();
         if (key == wanted.section(QLatin1Char('-'), 0, 0))
-            primary = it.value().toString();
+            primary = it.value();
     }
-    return primary.isEmpty() ? fallback : primary;
+    return primary.isEmpty() ? page.title : primary;
 }
 
-QString text(const QJsonObject &object, const char *key)
+MarketProvider providerFrom(const wire::Provider &wired)
 {
-    return object.value(QLatin1String(key)).toVariant().toString();
+    MarketProvider provider;
+    provider.id = wired.id;
+    provider.label = wired.label;
+    provider.capabilities = wired.capabilities;
+    provider.filters = wired.filters;
+    provider.quota = {wired.quota.limit, wired.quota.window, wired.quota.remaining.has_value(),
+                      wired.quota.remaining.value_or(0)};
+    return provider;
 }
 
-QList<MarketCategory> categoriesFromJson(const QJsonArray &array)
-{
-    QList<MarketCategory> out;
-    for (const QJsonValue &value : array) {
-        const QJsonObject object = value.toObject();
-        MarketCategory category{text(object, "id"), text(object, "label"), text(object, "mediaKind"), {}};
-        for (const QJsonValue &child : object.value(QLatin1String("children")).toArray()) {
-            const QJsonObject sub = child.toObject();
-            category.children.append({text(sub, "id"), text(sub, "label"), text(sub, "mediaKind")});
-        }
-        out.append(category);
-    }
-    return out;
-}
-
-QList<MarketProvider> providersFromJson(const QJsonArray &array)
-{
-    QList<MarketProvider> out;
-    for (const QJsonValue &value : array) {
-        const QJsonObject object = value.toObject();
-        MarketProvider provider;
-        provider.id = text(object, "id");
-        provider.label = text(object, "label");
-        provider.capabilities = object.value(QLatin1String("capabilities")).toVariant().toStringList();
-        for (const QJsonValue &f : object.value(QLatin1String("filters")).toArray()) {
-            const QJsonObject filterObject = f.toObject();
-            MarketFilter filter{text(filterObject, "id"), text(filterObject, "label"),
-                                text(filterObject, "kind"), {}};
-            for (const QJsonValue &o : filterObject.value(QLatin1String("options")).toArray())
-                filter.options.append({text(o.toObject(), "id"), text(o.toObject(), "label")});
-            provider.filters.append(filter);
-        }
-        provider.quota = MarketQuota::fromJson(object.value(QLatin1String("quota")).toObject());
-        out.append(provider);
-    }
-    return out;
-}
-
-MarketSource sourceFromJson(const QString &id, const QJsonObject &object)
+MarketSource sourceFrom(const QString &id, const wire::Source &wired)
 {
     MarketSource source;
     source.id = id;
-    source.kind = text(object, "kind");
-    source.label = text(object, "label");
-    source.mediaKind = text(object, "mediaKind");
-    source.searchable = object.value(QLatin1String("searchable")).toVariant().toBool();
-    source.canResolve = object.value(QLatin1String("canResolve")).toVariant().toBool();
-    source.categories = categoriesFromJson(object.value(QLatin1String("categories")).toArray());
-    source.providers = providersFromJson(object.value(QLatin1String("providers")).toArray());
-    source.sorts = object.value(QLatin1String("sorts")).toVariant().toStringList();
+    source.kind = wired.kind;
+    source.label = wired.label;
+    source.mediaKind = wired.mediaKind;
+    source.searchable = wired.searchable;
+    source.canResolve = wired.canResolve;
+    source.categories = wired.categories;
+    for (const wire::Provider &provider : wired.providers)
+        source.providers.append(providerFrom(provider));
+    source.sorts = wired.sorts;
     return source;
 }
 
-MarketAction actionFromJson(const QJsonObject &object)
-{
-    return {text(object, "type"), text(object, "page"), text(object, "source"), text(object, "id"),
-            text(object, "url")};
-}
-
-MarketSection sectionFromJson(const QJsonObject &object)
+MarketSection sectionFrom(const wire::Section &wired)
 {
     MarketSection section;
-    section.id = text(object, "id");
-    section.type = text(object, "type");
-    section.title = text(object, "title");
-    section.subtitle = text(object, "subtitle");
-    section.image = text(object, "image");
-    section.text = text(object, "text");
-    section.tone = text(object, "tone");
-    section.limit = object.value(QLatin1String("limit")).toVariant().toInt();
-    section.searchable = object.value(QLatin1String("searchable")).toVariant().toBool();
-    section.target = text(object, "target");
-    const QJsonObject binding = object.value(QLatin1String("source")).toObject();
-    section.source.id = text(binding, "id");
-    section.source.category = text(binding, "category");
-    section.source.q = text(binding, "q");
-    section.source.sort = text(binding, "sort");
-    section.source.period = text(binding, "period");
-    section.source.provider = text(binding, "provider");
-    const QJsonObject filters = binding.value(QLatin1String("filters")).toObject();
-    for (auto it = filters.begin(); it != filters.end(); ++it)
-        section.source.filters.append({it.key(), it.value().toVariant()});
-    section.action = actionFromJson(object.value(QLatin1String("action")).toObject());
-    section.seeAll = actionFromJson(object.value(QLatin1String("seeAll")).toObject());
+    section.id = wired.id;
+    section.type = wired.type;
+    section.title = wired.title;
+    section.subtitle = wired.subtitle;
+    section.image = wired.image;
+    section.text = wired.text;
+    section.tone = wired.tone;
+    section.limit = wired.limit;
+    section.searchable = wired.searchable;
+    section.target = wired.target;
+    section.source.id = wired.source.id;
+    section.source.category = wired.source.category;
+    section.source.q = wired.source.q;
+    section.source.sort = wired.source.sort;
+    section.source.period = wired.source.period;
+    section.source.provider = wired.source.provider;
+    for (auto it = wired.source.filters.begin(); it != wired.source.filters.end(); ++it)
+        section.source.filters.append({it.key(), it.value()});
+    section.action = wired.action;
+    section.seeAll = wired.seeAll;
     return section;
 }
 
-QJsonObject readJson(const QString &path)
+QByteArray readFile(const QString &path)
 {
     QFile file(path);
     if (!file.open(QIODevice::ReadOnly))
         return {};
-    return QJsonDocument::fromJson(file.readAll()).object();
+    return file.readAll();
 }
 
 } // namespace
@@ -156,7 +205,7 @@ MarketQuota MarketQuota::fromJson(const QJsonObject &object)
 {
     const QJsonValue remaining = object.value(QLatin1String("remaining"));
     const bool has = !remaining.isUndefined() && !remaining.isNull();
-    return {object.value(QLatin1String("limit")).toVariant().toInt(), text(object, "window"), has,
+    return {object.value(QLatin1String("limit")).toVariant().toInt(), object.value(QLatin1String("window")).toVariant().toString(), has,
             has ? remaining.toVariant().toInt() : 0};
 }
 
@@ -188,108 +237,88 @@ QString MarketplaceManifest::uiLanguage()
     return stored.isEmpty() ? QLocale::system().name() : stored;
 }
 
-QVariantMap MarketplaceManifest::prune(const QJsonObject &manifest, const QString &language)
+Expected<MarketLayout> MarketplaceManifest::parse(QByteArrayView json, const QString &language)
 {
-    if (manifest.value(QStringLiteral("schema")).toInt() != kSupportedSchema)
-        return {};
+    auto parsed = drift::json::readTolerant<wire::Document>(json);
+    if (!parsed)
+        return std::unexpected(parsed.error());
+    wire::Document &doc = *parsed;
+    if (doc.schema != kSupportedSchema)
+        return MarketLayout{};
 
-    const QJsonObject sources = manifest.value(QStringLiteral("sources")).toObject();
-    QVariantList pages;
     QSet<QString> keptPages;
-    QJsonArray prunedPages;
-
-    for (const QJsonValue &pageValue : manifest.value(QStringLiteral("pages")).toArray()) {
-        QJsonObject page = pageValue.toObject();
-        const QString pageId = page.value(QStringLiteral("id")).toString();
-        if (pageId.isEmpty() || kReservedPages.contains(pageId) || keptPages.contains(pageId))
+    QList<wire::Page> kept;
+    for (wire::Page &page : doc.pages) {
+        if (page.id.isEmpty() || kReservedPages.contains(page.id) || keptPages.contains(page.id))
             continue;
 
-        QJsonArray kept;
+        QList<wire::Section> candidates;
         QSet<QString> grids;
-        for (const QJsonValue &sectionValue : page.value(QStringLiteral("sections")).toArray()) {
-            const QJsonObject section = sectionValue.toObject();
-            const QString type = section.value(QStringLiteral("type")).toString();
-            if (!kSectionTypes.contains(type))
+        for (wire::Section &section : page.sections) {
+            if (!kSectionTypes.contains(section.type))
                 continue;
-            if (kSourceBound.contains(type)) {
-                const QString sourceId = section.value(QStringLiteral("source")).toObject()
-                                             .value(QStringLiteral("id")).toString();
-                if (!sources.contains(sourceId))
-                    continue;
-            }
-            if (type == QLatin1String("grid"))
-                grids.insert(section.value(QStringLiteral("id")).toString());
-            kept.append(section);
+            if (kSourceBound.contains(section.type) && !doc.sources.contains(section.source.id))
+                continue;
+            if (section.type == QLatin1String("grid"))
+                grids.insert(section.id);
+            candidates.append(std::move(section));
         }
-        QJsonArray sections;
-        for (const QJsonValue &value : kept) {
-            const QJsonObject section = value.toObject();
-            if (section.value(QStringLiteral("type")).toString() == QLatin1String("chips")
-                && !grids.contains(section.value(QStringLiteral("target")).toString()))
+        QList<wire::Section> sections;
+        for (wire::Section &section : candidates) {
+            if (section.type == QLatin1String("chips") && !grids.contains(section.target))
                 continue;
-            sections.append(section);
+            sections.append(std::move(section));
         }
         if (sections.isEmpty())
             continue;
 
-        page.remove(QStringLiteral("titles"));
-        page.insert(QStringLiteral("title"), localizedTitle(pageValue.toObject(), language));
-        page.insert(QStringLiteral("sections"), sections);
-        keptPages.insert(pageId);
-        prunedPages.append(page);
+        page.title = localizedTitle(page, language);
+        page.sections = std::move(sections);
+        keptPages.insert(page.id);
+        kept.append(std::move(page));
     }
 
-    for (const QJsonValue &pageValue : std::as_const(prunedPages)) {
-        QJsonObject page = pageValue.toObject();
-        QJsonArray sections;
-        for (const QJsonValue &sectionValue : page.value(QStringLiteral("sections")).toArray()) {
-            QJsonObject section = sectionValue.toObject();
-            const QJsonObject seeAll = section.value(QStringLiteral("seeAll")).toObject();
-            if (!seeAll.isEmpty() && !keptPages.contains(seeAll.value(QStringLiteral("page")).toString()))
-                section.remove(QStringLiteral("seeAll"));
-            const QJsonObject action = section.value(QStringLiteral("action")).toObject();
-            if (action.value(QStringLiteral("type")).toString() == QLatin1String("open-page")
-                && !keptPages.contains(action.value(QStringLiteral("page")).toString()))
-                section.remove(QStringLiteral("action"));
-            sections.append(section);
+    MarketLayout layout;
+    for (const wire::Page &page : std::as_const(kept)) {
+        MarketPage out{page.id, page.title, page.icon, {}};
+        for (const wire::Section &wired : page.sections) {
+            MarketSection section = sectionFrom(wired);
+            if (!keptPages.contains(section.seeAll.page))
+                section.seeAll = {};
+            if (section.action.type == QLatin1String("open-page") && !keptPages.contains(section.action.page))
+                section.action = {};
+            out.sections.append(section);
         }
-        page.insert(QStringLiteral("sections"), sections);
-        pages.append(page.toVariantMap());
+        layout.pages.append(out);
     }
+    if (layout.pages.isEmpty())
+        return MarketLayout{};
 
-    if (pages.isEmpty())
-        return {};
-    QVariantMap out;
-    out.insert(QStringLiteral("schema"), kSupportedSchema);
-    out.insert(QStringLiteral("features"), manifest.value(QStringLiteral("features")).toObject().toVariantMap());
-    out.insert(QStringLiteral("sources"), sources.toVariantMap());
-    out.insert(QStringLiteral("pages"), pages);
-    return out;
+    layout.featuresJson = QJsonObject::fromVariantMap(doc.features);
+    for (auto it = doc.features.begin(); it != doc.features.end(); ++it)
+        layout.features.append({it.key(), it.value()});
+    for (auto it = doc.sources.begin(); it != doc.sources.end(); ++it)
+        layout.sources.append(sourceFrom(it.key(), it.value()));
+    if (const auto passthrough = drift::json::readTolerant<wire::SourcesPassthrough>(json))
+        layout.sourcesJson = QJsonObject::fromVariantMap(passthrough->sources);
+    return layout;
 }
 
-bool MarketplaceManifest::applyRaw(const QJsonObject &raw)
+bool MarketplaceManifest::applyRaw(const QByteArray &raw)
 {
-    const QVariantMap pruned = prune(raw, uiLanguage());
-    if (pruned.isEmpty())
+    const auto layout = parse(raw, uiLanguage());
+    if (!layout) {
+        qWarning().noquote() << "Marketplace: unreadable manifest:" << layout.error();
+        return false;
+    }
+    if (layout->pages.isEmpty())
         return false;
     m_raw = raw;
-    const QJsonObject out = QJsonObject::fromVariantMap(pruned);
-    m_pages.clear();
-    for (const QJsonValue &value : out.value(QStringLiteral("pages")).toArray()) {
-        const QJsonObject object = value.toObject();
-        MarketPage page{text(object, "id"), text(object, "title"), text(object, "icon"), {}};
-        for (const QJsonValue &section : object.value(QStringLiteral("sections")).toArray())
-            page.sections.append(sectionFromJson(section.toObject()));
-        m_pages.append(page);
-    }
-    m_featuresJson = out.value(QStringLiteral("features")).toObject();
-    m_features.clear();
-    for (auto it = m_featuresJson.begin(); it != m_featuresJson.end(); ++it)
-        m_features.append({it.key(), it.value().toVariant()});
-    m_sourcesJson = out.value(QStringLiteral("sources")).toObject();
-    m_sources.clear();
-    for (auto it = m_sourcesJson.begin(); it != m_sourcesJson.end(); ++it)
-        m_sources.append(sourceFromJson(it.key(), it.value().toObject()));
+    m_pages = layout->pages;
+    m_features = layout->features;
+    m_featuresJson = layout->featuresJson;
+    m_sources = layout->sources;
+    m_sourcesJson = layout->sourcesJson;
     ++m_revision;
     emit changed();
     return true;
@@ -297,14 +326,14 @@ bool MarketplaceManifest::applyRaw(const QJsonObject &raw)
 
 void MarketplaceManifest::loadLocal()
 {
-    const QJsonObject cached = readJson(cachePath());
+    const QByteArray cached = readFile(cachePath());
     if (!cached.isEmpty() && applyRaw(cached)) {
         QFile etag(etagPath());
         if (etag.open(QIODevice::ReadOnly))
             m_etag = etag.readAll().trimmed();
         return;
     }
-    applyRaw(readJson(QStringLiteral(":/marketplace/default-manifest.json")));
+    applyRaw(readFile(QStringLiteral(":/marketplace/default-manifest.json")));
 }
 
 void MarketplaceManifest::writeCache(const QByteArray &body, const QByteArray &etag) const
@@ -357,12 +386,11 @@ void MarketplaceManifest::refresh()
             setStatus({}, false);
             return;
         }
-        const QJsonObject raw = QJsonDocument::fromJson(response.body).object();
-        if (!response.ok() || raw.isEmpty()) {
+        if (!response.ok() || !parse(response.body)) {
             setStatus(response.problem().message, true);
             return;
         }
-        if (applyRaw(raw)) {
+        if (applyRaw(response.body)) {
             m_etag = response.etag;
             writeCache(response.body, m_etag);
             setStatus({}, false);
@@ -370,7 +398,7 @@ void MarketplaceManifest::refresh()
         }
         m_etag.clear();
         m_raw = {};
-        applyRaw(readJson(QStringLiteral(":/marketplace/default-manifest.json")));
+        applyRaw(readFile(QStringLiteral(":/marketplace/default-manifest.json")));
         setStatus({}, false);
     });
 }

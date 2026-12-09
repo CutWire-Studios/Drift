@@ -1,5 +1,7 @@
 #pragma once
 
+#include <QByteArray>
+#include <QByteArrayView>
 #include <QJsonObject>
 #include <QList>
 #include <QObject>
@@ -9,6 +11,7 @@
 #include <QVariant>
 
 #include "app/qmldata/KeyValueEntry.h"
+#include "core/base/Expected.h"
 
 namespace drift::market {
 class Call;
@@ -227,6 +230,17 @@ public:
     bool operator==(const MarketPage &) const = default;
 };
 
+// What a manifest document holds once pruned. `featuresJson` and `sourcesJson` are the `features`
+// and `sources` objects as the server sent them, for MCP. Empty pages: the document is unusable.
+struct MarketLayout
+{
+    QList<MarketPage> pages;
+    QList<drift::KeyValueEntry> features;
+    QList<MarketSource> sources;
+    QJsonObject featuresJson;
+    QJsonObject sourcesJson;
+};
+
 // The server-driven marketplace layout: which pages and sections exist and which sources they
 // read. Loaded from the disk cache, else the bundled default, then refreshed from
 // GET /marketplace with If-None-Match. Everything the UI shows comes out of prune(), so an
@@ -269,9 +283,10 @@ public:
     Q_INVOKABLE void requestOpen(const QString &page, const QString &tab = {},
                                  const QString &source = {}, const QString &itemId = {});
 
-    // Drops what this client cannot render. An empty map means the document is unusable
-    // (schema newer than this client, or not a manifest at all).
-    static QVariantMap prune(const QJsonObject &manifest, const QString &language = {});
+    // Reads a manifest document and drops what this client cannot render. Empty pages in the result
+    // mean the document is unusable (a schema other than this client's, or nothing left to show);
+    // an error means the text is not a manifest at all.
+    static Expected<MarketLayout> parse(QByteArrayView json, const QString &language = {});
     static QString uiLanguage();
 
 signals:
@@ -284,7 +299,7 @@ signals:
 private:
     QString cachePath() const;
     QString etagPath() const;
-    bool applyRaw(const QJsonObject &raw);
+    bool applyRaw(const QByteArray &raw);
     void loadLocal();
     void writeCache(const QByteArray &body, const QByteArray &etag) const;
     void setLoading(bool loading);
@@ -292,7 +307,7 @@ private:
 
     drift::market::MarketTransport *m_transport = nullptr;
     QString m_cacheDir;
-    QJsonObject m_raw;
+    QByteArray m_raw;
     QByteArray m_etag;
     QList<MarketPage> m_pages;
     QList<drift::KeyValueEntry> m_features;

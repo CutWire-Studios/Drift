@@ -1,19 +1,51 @@
 #include "engine/addons/AddonRegistry.h"
 
+#include "core/base/Json.h"
+
 #include <QCoreApplication>
 #include <QDebug>
 #include <QDir>
 #include <QFileInfo>
-#include <QJsonArray>
-#include <QJsonDocument>
-#include <QJsonObject>
 #include <QMutex>
 #include <QMutexLocker>
 #include <QSaveFile>
 #include <QStandardPaths>
 
+#include <optional>
+
 namespace drift::addon {
+
+// Not in the anonymous namespace: Glaze reflects them, which needs linkage.
+namespace wire {
+
+struct RegistryProvide
+{
+    QString kind;
+    QString root;
+};
+
+struct RegistryEntry
+{
+    QString id;
+    QString version;
+    QString name;
+    QString installedAt;
+    quint64 sizeBytes{};
+    std::optional<bool> unofficial;
+    QList<RegistryProvide> provides;
+};
+
+struct RegistryFile
+{
+    int schema{};
+    QList<RegistryEntry> addons;
+};
+
+} // namespace wire
+
 namespace {
+
+using namespace wire;
 
 constexpr int kRegistrySchema = 1;
 
@@ -30,52 +62,43 @@ QString registryFilePath(const QString &root)
 }
 
 // `root` is the addons directory the entry was recorded in: the user's or the system one.
-InstalledAddon parseEntry(const QJsonObject &object, const QString &root)
+InstalledAddon parseEntry(const RegistryEntry &entry, const QString &root)
 {
     InstalledAddon addon;
-    addon.id = object.value(QStringLiteral("id")).toString();
-    addon.version = object.value(QStringLiteral("version")).toString();
-    addon.name = object.value(QStringLiteral("name")).toString();
-    addon.installedAt =
-        QDateTime::fromString(object.value(QStringLiteral("installedAt")).toString(), Qt::ISODate);
-    addon.sizeBytes = quint64(object.value(QStringLiteral("sizeBytes")).toDouble());
-    addon.unofficial = object.value(QStringLiteral("unofficial")).toBool();
+    addon.id = entry.id;
+    addon.version = entry.version;
+    addon.name = entry.name;
+    addon.installedAt = QDateTime::fromString(entry.installedAt, Qt::ISODate);
+    addon.sizeBytes = entry.sizeBytes;
+    addon.unofficial = entry.unofficial.value_or(false);
     addon.dir = QDir(root).filePath(addon.id);
 
     const QDir installDir(addon.dir);
-    const QJsonArray provides = object.value(QStringLiteral("provides")).toArray();
-    for (const QJsonValue &value : provides) {
-        const QJsonObject entry = value.toObject();
+    for (const RegistryProvide &entryProvide : entry.provides) {
         InstalledProvide provide;
-        provide.kind = entry.value(QStringLiteral("kind")).toString();
-        provide.root = installDir.filePath(entry.value(QStringLiteral("root")).toString());
+        provide.kind = entryProvide.kind;
+        provide.root = installDir.filePath(entryProvide.root);
         if (!provide.kind.isEmpty())
             addon.provides.append(provide);
     }
     return addon;
 }
 
-QJsonObject serializeEntry(const InstalledAddon &addon)
+RegistryEntry serializeEntry(const InstalledAddon &addon)
 {
     const QDir installDir(addonInstallDir(addon.id));
-    QJsonArray provides;
+    RegistryEntry entry;
+    entry.id = addon.id;
+    entry.version = addon.version;
+    entry.name = addon.name;
+    entry.installedAt = addon.installedAt.toString(Qt::ISODate);
+    entry.sizeBytes = addon.sizeBytes;
     for (const InstalledProvide &provide : addon.provides) {
-        provides.append(QJsonObject{
-            {QStringLiteral("kind"), provide.kind},
-            // Stored relative so a moved or renamed AppData directory still resolves.
-            {QStringLiteral("root"), installDir.relativeFilePath(provide.root)},
-        });
+        // Stored relative so a moved or renamed AppData directory still resolves.
+        entry.provides.append({provide.kind, installDir.relativeFilePath(provide.root)});
     }
-    QJsonObject entry{
-        {QStringLiteral("id"), addon.id},
-        {QStringLiteral("version"), addon.version},
-        {QStringLiteral("name"), addon.name},
-        {QStringLiteral("installedAt"), addon.installedAt.toString(Qt::ISODate)},
-        {QStringLiteral("sizeBytes"), double(addon.sizeBytes)},
-        {QStringLiteral("provides"), provides},
-    };
     if (addon.unofficial)
-        entry.insert(QStringLiteral("unofficial"), true);
+        entry.unofficial = true;
     return entry;
 }
 
@@ -130,13 +153,16 @@ void readRegistryLocked(const QString &addonsRoot, bool system)
     if (!file.open(QIODevice::ReadOnly))
         return; // no addons installed yet — a normal state
 
-    const QJsonObject root = QJsonDocument::fromJson(file.readAll()).object();
-    if (root.value(QStringLiteral("schema")).toInt() != kRegistrySchema)
+    const auto registry = drift::json::readTolerant<RegistryFile>(file.readAll());
+    if (!registry) {
+        qWarning() << "AddonRegistry: ignoring" << file.fileName() << "-" << registry.error();
+        return;
+    }
+    if (registry->schema != kRegistrySchema)
         return;
 
-    const QJsonArray addons = root.value(QStringLiteral("addons")).toArray();
-    for (const QJsonValue &value : addons) {
-        InstalledAddon addon = parseEntry(value.toObject(), addonsRoot);
+    for (const RegistryEntry &entry : registry->addons) {
+        InstalledAddon addon = parseEntry(entry, addonsRoot);
         // An entry whose directory was deleted behind our back is stale, not fatal.
         if (addon.id.isEmpty() || !QDir(addon.dir).exists())
             continue;
@@ -180,19 +206,15 @@ void ensureLoadedLocked()
     if (!QDir().mkpath(addonsDir()))
         return std::unexpected(QStringLiteral("cannot create %1").arg(addonsDir()));
 
-    QJsonArray addons;
+    RegistryFile registry;
+    registry.schema = kRegistrySchema;
     for (const InstalledAddon &addon : std::as_const(g_addons)) {
         if (!addon.custom && !addon.system)
-            addons.append(serializeEntry(addon));
+            registry.addons.append(serializeEntry(addon));
     }
 
-    const QJsonDocument doc(QJsonObject{
-        {QStringLiteral("schema"), kRegistrySchema},
-        {QStringLiteral("addons"), addons},
-    });
-
     QSaveFile file(registryFilePath(addonsDir()));
-    if (!file.open(QIODevice::WriteOnly) || file.write(doc.toJson(QJsonDocument::Indented)) < 0
+    if (!file.open(QIODevice::WriteOnly) || file.write(drift::json::write(registry, true)) < 0
         || !file.commit()) {
         return std::unexpected(QStringLiteral("cannot write installed.json: %1").arg(file.errorString()));
     }
