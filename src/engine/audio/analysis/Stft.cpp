@@ -17,14 +17,6 @@ extern "C" {
 
 namespace drift {
 
-namespace {
-
-bool isPowerOfTwo(int value)
-{
-    return value > 0 && (value & (value - 1)) == 0;
-}
-
-} // namespace
 
 struct Stft::Impl
 {
@@ -40,7 +32,10 @@ struct Stft::Impl
 Stft::Stft(int fftSize, int hop)
     : d(std::make_unique<Impl>())
 {
-    if (!isPowerOfTwo(fftSize) || hop <= 0 || hop > fftSize)
+    // Any even length av_tx can factor, not just a power of two: the stem separators are trained
+    // at sizes like 7680 (2^9 * 15). An odd length has no real spectrum of fftSize / 2 + 1 bins,
+    // and whatever else av_tx cannot build fails below.
+    if (fftSize <= 0 || fftSize % 2 != 0 || hop <= 0 || hop > fftSize)
         return;
 
     const int bins = fftSize / 2 + 1;
