@@ -60,4 +60,16 @@ void sweepStaleVoiceovers();
 // are orphaned by a crash or a closed window. Called once at startup.
 void sweepDenoisePreviews();
 
+// <AppDataLocation>/stems, created on demand.
+QString stemsCacheDir();
+
+// A fresh, unused absolute path inside stemsCacheDir(). `suffix` distinguishes the three preview
+// snippets from each other; pass an empty string for a committed render.
+QString newStemPath(const QString &suffix = QString());
+
+// Deletes leftover A/B preview snippets. Committed renders are referenced by clips in saved
+// projects and are never touched — only the "-preview-" snippets, which are scratch and are
+// orphaned by a crash or a closed window. Called once at startup.
+void sweepStemPreviews();
+
 } // namespace drift

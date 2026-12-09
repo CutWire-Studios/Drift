@@ -197,6 +197,7 @@ int runHeadless(int argc, char *argv[])
     reloadUserFonts();
     reloadEmojiCatalog();
     drift::sweepDenoisePreviews();
+    drift::sweepStemPreviews();
     drift::ReverseProxyCache::instance().load();
     drift::ReverseProxyCache::instance().sweep(drift::ReverseProxyCache::kDefaultMaxBytes);
 

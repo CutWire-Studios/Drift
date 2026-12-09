@@ -1152,6 +1152,8 @@ add_library(driftengine STATIC
     src/engine/ml/audio/ClapTagger.cpp
     src/engine/ml/audio/StemSeparator.h
     src/engine/ml/audio/StemSeparator.cpp
+    src/engine/ml/audio/SeparateStems.h
+    src/engine/ml/audio/SeparateStems.cpp
     src/engine/ml/speech/DenoiseAudio.h
     src/engine/ml/speech/DenoiseAudio.cpp
     src/engine/encode/writers/MatteWriter.h

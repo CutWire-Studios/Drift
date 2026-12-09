@@ -267,14 +267,14 @@ void ProjectFileController::sweepExtractionDirs()
         QFile::remove(file.absoluteFilePath());
 
 #ifdef Q_OS_ANDROID
-    // Mattes, face tracks and denoised audio are written under uuid names with no owner recorded
+    // Mattes, face tracks, denoised audio and stem-separated audio are written under uuid names with no owner recorded
     // anywhere, so an undo or an abandoned project strands them for good. They are always
     // *embedded* when a project is saved (bundle::collectMedia), which is what makes reclaiming
     // them safe: the copy here is the last one for exactly two kinds of project — an unsaved
     // session, which the recovery snapshot above accounts for, and one saved but not yet reopened,
     // whose manifest still names this path. For anything else, opening the bundle re-extracts it.
     const QString derivedDirs[] = {drift::matteCacheDir(), drift::faceTrackCacheDir(),
-                                   drift::denoiseCacheDir()};
+                                   drift::denoiseCacheDir(), drift::stemsCacheDir()};
     for (const QString &dirPath : derivedDirs) {
         if (dirPath.isEmpty() || othersRunning)
             continue;
