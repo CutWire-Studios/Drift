@@ -82,6 +82,7 @@ EditorWindow {
     AndroidLifecycle {
         enabled: Qt.platform.os === "android"
         denoiseWindow: denoiseWindowLoader.item
+        voiceIsolationWindow: voiceIsolationWindowLoader.item
     }
 
     // Set true after the unsaved prompt resolves so onClosing can finish quit.
@@ -287,9 +288,10 @@ EditorWindow {
             window.mediaPreviewPage.close()
             return
         }
-        const tools = [segmentationWindowLoader, denoiseWindowLoader, restoreWindowLoader,
-                       multicamWindowLoader, speedCurveWindowLoader, fadeCurveWindowLoader,
-                       marketplaceWindowLoader, extrasWindowLoader, interchangeWindowLoader]
+        const tools = [segmentationWindowLoader, denoiseWindowLoader, voiceIsolationWindowLoader,
+                       restoreWindowLoader, multicamWindowLoader, speedCurveWindowLoader,
+                       fadeCurveWindowLoader, marketplaceWindowLoader, extrasWindowLoader,
+                       interchangeWindowLoader]
         for (var t = 0; t < tools.length; ++t) {
             if (tools[t].shown) {
                 tools[t].item.close()
@@ -718,6 +720,13 @@ EditorWindow {
     }
 
     LazyLoader {
+        id: voiceIsolationWindowLoader
+        sourceComponent: Component {
+            VoiceIsolationWindow { }
+        }
+    }
+
+    LazyLoader {
         id: restoreWindowLoader
         sourceComponent: Component {
             RestoreWindow { }
@@ -760,6 +769,18 @@ EditorWindow {
             }
         }
         denoiseWindowLoader.ensure().openFor(track, clip, durationSeconds)
+    }
+
+    function openVoiceIsolation(track: int, clip: int, durationSeconds: real): void {
+        if (workspace.pool.voiceIsolationInLayout && !voiceIsolationWindowLoader.shown) {
+            workspace.pool.panel("voiceIsolation").parent?.parent?.activate?.("voiceIsolation")
+            const panel = workspace.pool.voiceIsolationPanel
+            if (panel) {
+                panel.openFor(track, clip, durationSeconds)
+                return
+            }
+        }
+        voiceIsolationWindowLoader.ensure().openFor(track, clip, durationSeconds)
     }
 
     function openRestore(track: int, clip: int): void {

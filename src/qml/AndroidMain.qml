@@ -793,6 +793,7 @@ EditorWindow {
     // so they read as pages that the system Back key dismisses (see the Back shortcut above).
     LazyLoader { id: segmentationWindowLoader; sourceComponent: Component { SegmentationWindow { } } }
     LazyLoader { id: denoiseWindowLoader; sourceComponent: Component { DenoiseWindow { } } }
+    LazyLoader { id: voiceIsolationWindowLoader; sourceComponent: Component { VoiceIsolationWindow { } } }
     LazyLoader { id: speedCurveWindowLoader; sourceComponent: Component { SpeedCurveWindow { } } }
     LazyLoader { id: fadeCurveWindowLoader; sourceComponent: Component { FadeCurveWindow { } } }
     LazyLoader { id: multicamWindowLoader; sourceComponent: Component { MulticamWindow { } } }
@@ -805,6 +806,10 @@ EditorWindow {
 
     function openDenoise(track: int, clip: int, durationSeconds: real): void {
         denoiseWindowLoader.ensure().openFor(track, clip, durationSeconds)
+    }
+
+    function openVoiceIsolation(track: int, clip: int, durationSeconds: real): void {
+        voiceIsolationWindowLoader.ensure().openFor(track, clip, durationSeconds)
     }
 
     function openSpeedCurve(track: int, clip: int): void {
@@ -979,6 +984,7 @@ EditorWindow {
     // True while any of the full-screen clip tools owns the display, so the editor's
     // Back handling defers to them instead of popping the stack behind them.
     readonly property bool toolWindowOpen: segmentationWindowLoader.shown || denoiseWindowLoader.shown
+                                           || voiceIsolationWindowLoader.shown
                                            || speedCurveWindowLoader.shown || fadeCurveWindowLoader.shown
                                            || multicamWindowLoader.shown
                                            || window.mediaPreviewPage !== null
@@ -991,6 +997,8 @@ EditorWindow {
             segmentationWindowLoader.item.close()
         else if (denoiseWindowLoader.shown)
             denoiseWindowLoader.item.close()
+        else if (voiceIsolationWindowLoader.shown)
+            voiceIsolationWindowLoader.item.close()
         else if (speedCurveWindowLoader.shown)
             speedCurveWindowLoader.item.close()
         else if (fadeCurveWindowLoader.shown)
@@ -1224,7 +1232,10 @@ EditorWindow {
         }
     }
 
-    AndroidLifecycle { denoiseWindow: denoiseWindowLoader.item }
+    AndroidLifecycle {
+        denoiseWindow: denoiseWindowLoader.item
+        voiceIsolationWindow: voiceIsolationWindowLoader.item
+    }
 
     Connections {
         target: Addons

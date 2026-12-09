@@ -50,6 +50,7 @@ const PanelType kPanelTypes[] = {
     {"recorder", QT_TRANSLATE_NOOP("WorkspaceStore", "Recorder")},
     {"teleprompter", QT_TRANSLATE_NOOP("WorkspaceStore", "Teleprompter")},
     {"denoise", QT_TRANSLATE_NOOP("WorkspaceStore", "Noise Removal")},
+    {"voiceIsolation", QT_TRANSLATE_NOOP("WorkspaceStore", "Voice Isolation")},
     {"color", QT_TRANSLATE_NOOP("WorkspaceStore", "Color")},
     {"looks", QT_TRANSLATE_NOOP("WorkspaceStore", "Looks")},
     {"scopes", QT_TRANSLATE_NOOP("WorkspaceStore", "Scopes")},

@@ -16,6 +16,7 @@ Item {
     property var audioMixerPanel: null
     property var sourceViewerPanel: null
     property var denoisePanel: null
+    property var voiceIsolationPanel: null
     property var colorPanel: null
     property var looksPanel: null
     property var scopesPanel: null
@@ -37,6 +38,8 @@ Item {
 
     readonly property bool denoiseInLayout: !!root._created["denoise"] && root._created["denoise"].parent !== root
 
+    readonly property bool voiceIsolationInLayout: !!root._created["voiceIsolation"] && root._created["voiceIsolation"].parent !== root
+
     readonly property bool audioMixerShown: root._shownOf("audioMixer")
 
     readonly property bool sourceViewerShown: root._shownOf("sourceViewer")
@@ -45,6 +48,8 @@ Item {
         || root._shownOf("sourceLab.ranges") || root._shownOf("sourceLab.process") || root._shownOf("sourceLab.output")
 
     readonly property bool denoiseShown: root._shownOf("denoise")
+
+    readonly property bool voiceIsolationShown: root._shownOf("voiceIsolation")
 
     readonly property bool colorShown: root._shownOf("color")
 
@@ -82,6 +87,7 @@ Item {
         "recorder": recorderC,
         "teleprompter": teleprompterC,
         "denoise": denoiseC,
+        "voiceIsolation": voiceIsolationC,
         "color": colorC,
         "looks": looksC,
         "scopes": scopesC,
@@ -127,6 +133,7 @@ Item {
     Component { id: recorderC; LazyPanel { panel: RecorderPanel {} } }
     Component { id: teleprompterC; LazyPanel { panel: TeleprompterPanel {} } }
     Component { id: denoiseC; LazyPanel { panel: DenoisePanel {} } }
+    Component { id: voiceIsolationC; LazyPanel { panel: VoiceIsolationPanel {} } }
     Component { id: colorC; LazyPanel { panel: ColorPanel {} } }
     Component { id: looksC; LazyPanel { panel: LooksPanel {} } }
     Component { id: scopesC; LazyPanel { panel: ScopesPanel {} } }
@@ -303,6 +310,9 @@ Item {
             break
         case "denoise":
             root.denoisePanel = Qt.binding(() => w.item)
+            break
+        case "voiceIsolation":
+            root.voiceIsolationPanel = Qt.binding(() => w.item)
             break
         case "color":
             root.colorPanel = Qt.binding(() => w.item)
