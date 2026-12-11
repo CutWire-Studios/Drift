@@ -37,6 +37,7 @@ struct ExportOptions
     Q_PROPERTY(bool useBakes MEMBER useBakes FINAL)
     Q_PROPERTY(bool exportWorkAreaOnly MEMBER exportWorkAreaOnly FINAL)
     Q_PROPERTY(bool embedChapters MEMBER embedChapters FINAL)
+    Q_PROPERTY(QString sequenceId MEMBER sequenceId FINAL)
 public:
     int targetHeight = 0;
     int fpsNum = 0;
@@ -62,6 +63,8 @@ public:
     bool exportWorkAreaOnly = false;
     // Timeline bookmarks inside the exported range become container chapters.
     bool embedChapters = true;
+    // The timeline to render: empty is the main one, else a composite's sequence id.
+    QString sequenceId;
     bool operator==(const ExportOptions &) const = default;
 };
 

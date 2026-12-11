@@ -1,5 +1,6 @@
 #include "app/bin/AssetLibrary.h"
 #include "app/jobs/JobRegistry.h"
+#include "app/platform/FileDialogs.h"
 
 #include "core/project/media/ImageSequence.h"
 #include "core/project/Project.h"
@@ -695,22 +696,20 @@ QString AssetLibrary::sanitizedImportFileName(const QString &displayName)
 
 QString AssetLibrary::mediaNameFilter() const
 {
-    static const QString pattern = [] {
-        QStringList globs;
-        for (const QStringList *group : {&videoExtensions(), &audioExtensions(), &imageExtensions()}) {
-            for (const QString &extension : *group)
-                globs.append(QStringLiteral("*.") + extension);
-        }
-        globs.append(QStringLiteral("*.json"));
-        globs.append(QStringLiteral("*.lottie"));
-        globs.append(QStringLiteral("*.glb"));
-        globs.append(QStringLiteral("*.sog"));
-        globs.append(QStringLiteral("*.ply"));
-        globs.append(QStringLiteral("*.zip"));
-        globs.append(QStringLiteral("*.pdf"));
-        return globs.join(QLatin1Char(' '));
+    static const QStringList extensions = [] {
+        QStringList out;
+        for (const QStringList *group : {&videoExtensions(), &audioExtensions(), &imageExtensions()})
+            out.append(*group);
+        out.append(QStringLiteral("json"));
+        out.append(QStringLiteral("lottie"));
+        out.append(QStringLiteral("glb"));
+        out.append(QStringLiteral("sog"));
+        out.append(QStringLiteral("ply"));
+        out.append(QStringLiteral("zip"));
+        out.append(QStringLiteral("pdf"));
+        return out;
     }();
-    return tr("Media files (%1)").arg(pattern);
+    return FileDialogs::extensionFilter(tr("Media files (%1)"), extensions);
 }
 
 bool AssetLibrary::sandboxed() const

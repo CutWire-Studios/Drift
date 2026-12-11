@@ -45,7 +45,8 @@ Item {
 
     function pickImage() {
         const url = FileDialogs.openFile(qsTr("Choose background image"),
-                                         [qsTr("Images (*.png *.jpg *.jpeg *.webp *.bmp)")])
+                                         [FileDialogs.extensionFilter(qsTr("Images (%1)"),
+                                                                      ["png", "jpg", "jpeg", "webp", "bmp"])])
         if (url === "")
             return
         const duration = EditorState.durationSeconds

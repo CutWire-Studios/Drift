@@ -39,6 +39,12 @@ ThemedDialog {
     property bool useBakes: true
     property bool embedChapters: true
     property var staleBakes: []
+    // The timeline to render: "" is the main one. The open timeline's work area and the main
+    // timeline's bakes only apply to those timelines.
+    property string sequenceId: ""
+    property var timelineChoices: []
+    readonly property bool exportsOpenTimeline: sequenceId === EditorState.activeSequenceId
+    readonly property bool exportsMainTimeline: sequenceId === ""
 
     // Export frame rate. fpsNum 0 means "follow the project fps". Rational so the
     // NTSC rates (30000/1001 and friends) survive the round-trip.
@@ -203,6 +209,8 @@ ThemedDialog {
         audioCodecs = EditorState.exportAudioCodecs()
         scaleOptions = EditorState.exportScaleOptions()
         frameRateOptions = EditorState.exportFrameRateOptions()
+        timelineChoices = EditorState.exportTimelineChoices()
+        sequenceId = EditorState.activeSequenceId
 
         var defaults = EditorState.exportDefaultSettings()
         var remembered = EditorState.lastExportSettings()
@@ -294,6 +302,7 @@ ThemedDialog {
     }
 
     function syncComboIndices() {
+        timelineCombo.currentIndex = Math.max(0, timelineCombo.indexOfValue(sequenceId))
         if (frameRateCombo)
             frameRateCombo.currentIndex = Math.max(0, frameRateCombo.indexOfValue(frameRateId))
         if (gifFrameRateCombo)
@@ -332,9 +341,10 @@ ThemedDialog {
             "audioBitrateKbps": audioBitrateKbps,
             "audioOnly": isAudioOnly,
             "gifExport": isGifExport,
-            "exportWorkAreaOnly": exportWorkAreaOnly && EditorState.workAreaActive,
+            "exportWorkAreaOnly": exportWorkAreaOnly && EditorState.workAreaActive && exportsOpenTimeline,
             "bakes": useBakes ? "all" : "none",
-            "embedChapters": embedChapters && !isGifExport
+            "embedChapters": embedChapters && !isGifExport,
+            "sequenceId": sequenceId
         }
         if (s.exportWorkAreaOnly) {
             s.startUs = Math.round(EditorState.workAreaInSeconds * 1000000)
@@ -354,8 +364,8 @@ ThemedDialog {
     }
 
     onAccepted: {
-        if (useBakes && !isAudioOnly && !isGifExport) {
-            const wholeRange = !(exportWorkAreaOnly && EditorState.workAreaActive)
+        if (useBakes && exportsMainTimeline && !isAudioOnly && !isGifExport) {
+            const wholeRange = !(exportWorkAreaOnly && EditorState.workAreaActive && exportsOpenTimeline)
             staleBakes = EditorState.bakes.staleBakesIn(
                 wholeRange ? 0 : EditorState.workAreaInSeconds,
                 wholeRange ? EditorState.durationSeconds : EditorState.workAreaOutSeconds)
@@ -525,7 +535,31 @@ ThemedDialog {
 
             ExportDialogModeBar { dialog: root }
 
-            ExportDialogWorkAreaCheck { dialog: root }
+            Column {
+                width: parent.width
+                spacing: Theme.spacingSm
+                visible: root.timelineChoices.length > 1
+
+                ThemedLabel {
+                    text: qsTr("Timeline")
+                }
+
+                ThemedComboBox {
+                    id: timelineCombo
+                    width: parent.width
+                    textRole: "name"
+                    valueRole: "id"
+                    model: root.timelineChoices
+                    onActivated: function (index) {
+                        root.sequenceId = root.timelineChoices[index].id
+                    }
+                }
+            }
+
+            ExportDialogWorkAreaCheck {
+                dialog: root
+                enabled: root.exportsOpenTimeline
+            }
 
             ThemedCheckBox {
                 width: parent.width
@@ -539,6 +573,7 @@ ThemedDialog {
             ThemedCheckBox {
                 width: parent.width
                 visible: root.exportMode === "video" && EditorState.bakes.bakes.length > 0
+                enabled: root.exportsMainTimeline
                 text: qsTr("Use pre-rendered sections")
                 checked: root.useBakes
                 tooltip: qsTr("Read pre-rendered ranges instead of compositing them again")

@@ -572,6 +572,7 @@ QJsonObject exportSettingsProps()
         {QStringLiteral("embed_chapters"), boolProp(QStringLiteral("Embed timeline bookmarks as container chapters (default true when bookmarks exist)"))},
         {QStringLiteral("in"), numberProp(QStringLiteral("Range start seconds. Overrides work_area."))},
         {QStringLiteral("out"), numberProp(QStringLiteral("Range end seconds; must be greater than in."))},
+        {QStringLiteral("sequence"), stringProp(QStringLiteral("Timeline to render: a sequence id from list_composites. Omitted or \"\" = the main timeline. Another timeline renders without bakes."))},
         // The app's own settings-map spellings, accepted so a map read from list_export_presets or a
         // saved profile can be sent back verbatim.
         {QStringLiteral("scaleId"), stringProp(QStringLiteral("Alias of scale"))},
@@ -2068,7 +2069,8 @@ QString agentGuideText()
         "\n"
         "Timelines: the main one plus one per composite (list_composites). new_timeline({name}) starts\n"
         "an empty one and opens it; every op, inspect included, then edits it until\n"
-        "open_composite({main:true}) or close_timeline({sequence}). export_video renders only the main one.\n"
+        "open_composite({main:true}) or close_timeline({sequence}). export_video renders the main one\n"
+        "unless given {sequence}, whichever is open.\n"
         "\n"
         "wait_idle({timeout, kinds?}) waits for all background work (probes, thumbnails, proxies,\n"
         "filmstrips, waveforms and every job below) and returns {idle, waited, busy?, suspended?}.\n"

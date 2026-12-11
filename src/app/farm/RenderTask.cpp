@@ -160,7 +160,12 @@ TaskResult runTask(const RenderTask &task, const ProgressFn &progress)
         });
     }
 
-    const drift::Project project = loaded.exportView({});
+    const QString sequenceId = task.settings.value(QStringLiteral("sequenceId")).toString();
+    if (!loaded.hasSequence(sequenceId)) {
+        result.error = QStringLiteral("The timeline %1 is not in the project").arg(sequenceId);
+        return result;
+    }
+    const drift::Project project = loaded.exportView(sequenceId);
     ExportSettings settings = Exporter::settingsFromMap(task.settings);
     // Bakes belong to the editor's project cache and name files on its machine.
     settings.useBakes = false;

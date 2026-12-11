@@ -46,6 +46,25 @@ public:
                               const QString &initialDirectory = QString(),
                               const QStringList &mimeTypeFilters = QStringList()) const;
 
+    // An open-dialog name filter: `label` with %1 filled by "*.ext" globs, each extension also
+    // in upper case. Linux pickers (QFileDialog, GTK, the xdg portal) match globs
+    // case-sensitively, so "*.mp4" alone hides VIDEO.MP4. A character class like "*.[mM][pP]4"
+    // would cover mixed case too, but the Windows common item dialog reads it literally and lists
+    // nothing; Windows and macOS already ignore case, so the extra globs are harmless there.
+    // Inline because driftapp (AssetLibrary) calls it and FileDialogs.cpp only links into drift.
+    Q_INVOKABLE static QString extensionFilter(const QString &label, const QStringList &extensions)
+    {
+        QStringList globs;
+        for (const QString &extension : extensions) {
+            const QString lower = extension.toLower();
+            const QString upper = extension.toUpper();
+            globs.append(QStringLiteral("*.") + lower);
+            if (upper != lower)
+                globs.append(QStringLiteral("*.") + upper);
+        }
+        return label.arg(globs.join(QLatin1Char(' ')));
+    }
+
     // Android share sheet (ACTION_SEND) for a content:// URI — a finished export as
     // Exporter::publishToGallery left it in the media library. `mimeType` is read from the
     // provider when empty. False on desktop, and for anything that is not a content:// URI:
