@@ -125,7 +125,12 @@ FarmCoordinator::JobPlan prepareJobPlan(const RenderJob &job, const QString &wor
     }
     out.close();
 
-    const drift::Project view = project.exportView({});
+    const QString sequenceId = job.settings.value(QStringLiteral("sequenceId")).toString();
+    if (!project.hasSequence(sequenceId)) {
+        plan.error = QStringLiteral("The timeline %1 is not in the project").arg(sequenceId);
+        return plan;
+    }
+    const drift::Project view = project.exportView(sequenceId);
     ExportSettings settings = Exporter::settingsFromMap(job.settings);
     drift::TimeUs start = 0;
     drift::TimeUs end = 0;

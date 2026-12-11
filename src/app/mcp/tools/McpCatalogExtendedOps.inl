@@ -222,7 +222,7 @@
           "renames it later. open (default true) opens its tab and makes it the timeline every other "
           "op edits (tracks, clips, inspect), as open_composite does; open:false leaves the edited "
           "timeline as it was. One undo step; redo recreates it without reopening it. It uses the project's canvas, fps and export settings, "
-          "and export_video still renders only the main timeline. Returns {sequence, asset, name, "
+          "and export_video renders it only when given its sequence. Returns {sequence, asset, name, "
           "activeSequence}.",
           objectSchema({{QStringLiteral("name"), stringProp(QStringLiteral("Timeline name (default: the first free \"Timeline N\")"))},
                         {QStringLiteral("open"), boolProp(QStringLiteral("Open its tab and edit it (default true)"))},

@@ -24,7 +24,8 @@ struct RenderTask
     QString id;
     // A project JSON document or a .drift bundle.
     QString projectPath;
-    // The export dialog's map: Exporter::settingsFromMap() keys, plus startUs/endUs.
+    // The export dialog's map: Exporter::settingsFromMap() keys, plus startUs/endUs and the
+    // sequenceId of the timeline to render (empty is the main one).
     QVariantMap settings;
     QString outputPath;
     // originalPath -> where this machine has the file (a farm worker's cache).

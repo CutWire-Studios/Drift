@@ -496,7 +496,17 @@ drift::ExportSizeForecast AppController::estimateExportSize(const drift::ExportO
     const ExportSettings s = exportSettingsOf(settings);
     const QSize size = Exporter::scaledSize(m_project.width(), m_project.height(), s.targetHeight);
     const double fps = s.fpsNum > 0 && s.fpsDen > 0 ? static_cast<double>(s.fpsNum) / s.fpsDen : m_project.fps();
-    const double seconds = static_cast<double>(renderedDurationUs(m_project, s)) / 1e6;
+    drift::TimeUs durationUs = 0;
+    if (settings.sequenceId == m_project.activeSequenceId()) {
+        durationUs = renderedDurationUs(m_project, s);
+    } else {
+        // Another timeline than the open one. The dialog re-evaluates this on every edit, so the
+        // range is clamped to that timeline's length here instead of resolving it on a project copy.
+        const drift::TimeUs total = m_project.sequenceDurationUs(settings.sequenceId);
+        const drift::TimeUs end = s.endUs > 0 ? qMin(s.endUs, total) : total;
+        durationUs = end > s.startUs ? end - s.startUs : total;
+    }
+    const double seconds = static_cast<double>(durationUs) / 1e6;
     const ExportSizeEstimate e = Exporter::estimateSize(s, size.width(), size.height(), fps, seconds);
     drift::ExportSizeForecast out;
     out.bytes = e.bytes;
@@ -804,9 +814,17 @@ QList<QPair<drift::TimeUs, drift::TimeUs>> AppController::exportReviewSpans() co
 void AppController::exportWithSettings(const QUrl &outputUrl, const drift::ExportOptions &settings,
                                        bool rememberChoice)
 {
+    if (!m_project.hasSequence(settings.sequenceId)) {
+        setLastMessage(tr("The timeline to export is no longer in the project"), QStringLiteral("error"));
+        emit exportFinished(false);
+        return;
+    }
+
     ExportSettings exportSettings = exportSettingsOf(settings);
     // "bakes": "all" (default) | "fresh" (skip stale bakes) | "none"; useBakes false is "none".
-    const QString bakeMode = settings.useBakes ? settings.bakes : QStringLiteral("none");
+    // Bakes and their review spans are cut from the main timeline, so another one renders live.
+    const QString bakeMode =
+        settings.useBakes && settings.sequenceId.isEmpty() ? settings.bakes : QStringLiteral("none");
     exportSettings.useBakes = bakeMode != QLatin1String("none");
     if (exportSettings.useBakes) {
         exportSettings.bakes = m_bakes->exportPool(bakeMode != QLatin1String("fresh"), exportReviewSpans());
@@ -860,10 +878,10 @@ void AppController::exportWithSettings(const QUrl &outputUrl, const drift::Expor
     emit exportInProgressChanged();
     setLastMessage(tr("Exporting…"));
 
-    // Snapshot the project so edits during export can't race the encoder. Always the main
-    // timeline, even while a composite's tab is open.
+    // Snapshot the project so edits during export can't race the encoder. The timeline is the
+    // one the settings name, whichever tab is open.
     // Review tracks (excludeFromExport) are hidden and muted in what gets rendered.
-    const drift::Project snapshot = m_project.exportView({});
+    const drift::Project snapshot = m_project.exportView(settings.sequenceId);
 
     const bool disposable = writeTargetIsDisposable(outputUrl);
 

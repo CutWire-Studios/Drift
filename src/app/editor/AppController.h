@@ -1705,6 +1705,8 @@ public:
     QList<SequenceRef> sequenceTabs() const;
     // Every composite in the project as [{id, name}], open or not, for the timeline's switcher.
     Q_INVOKABLE QList<SequenceRef> compositeSequences() const;
+    // The export dialog's timeline choices: the main timeline (id "") first, then every composite.
+    Q_INVOKABLE QList<SequenceRef> exportTimelineChoices() const;
     QString activeSequenceId() const { return m_project.activeSequenceId(); }
     // Opens (or switches to) a composite's tab. "" switches to the main timeline.
     Q_INVOKABLE void openSequence(const QString &sequenceId);

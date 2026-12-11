@@ -324,6 +324,7 @@ drift::ExportOptions mergedExportSettings(AppController *c)
     merged.gifExport = defaults.gifExport;
     merged.bakes = defaults.bakes;
     merged.useBakes = defaults.useBakes;
+    merged.sequenceId = defaults.sequenceId;
     return merged;
 }
 
@@ -463,6 +464,13 @@ QString argString(const QJsonObject &args, const QString &a, const QString &b = 
                                          true);
     }
 
+    if (args.contains(QStringLiteral("sequence"))) {
+        const QString sequenceId = argString(args, QStringLiteral("sequence"));
+        if (!c->project()->hasSequence(sequenceId))
+            return std::unexpected(QStringLiteral("Unknown sequence %1; list_composites names them").arg(sequenceId));
+        options.sequenceId = sequenceId;
+    }
+
     if (options.gifExport) {
         options.audioOnly = false;
         if (options.fpsNum <= 0) {
@@ -544,6 +552,8 @@ QJsonObject compactExportSettings(AppController *c, const drift::ExportOptions &
         o.insert(QStringLiteral("in"), drift::usToSeconds(options.startUs));
         o.insert(QStringLiteral("out"), drift::usToSeconds(options.endUs));
     }
+    if (!options.sequenceId.isEmpty())
+        o.insert(QStringLiteral("sequence"), options.sequenceId);
     return o;
 }
 
@@ -3137,7 +3147,7 @@ QJsonObject McpDispatcher::opListExportOptions() const
 // GIF and audio-only exports never read bakes, so they get no bakes_reused.
 QJsonObject McpDispatcher::bakeReuseReply(const QString &mode, const drift::ExportOptions &options) const
 {
-    if (options.audioOnly || options.gifExport)
+    if (options.audioOnly || options.gifExport || !options.sequenceId.isEmpty())
         return {{QStringLiteral("bakes"), mode}};
     BakeController::ExportBakeUse use;
     if (mode != QLatin1String("none")) {

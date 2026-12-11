@@ -1396,6 +1396,13 @@ QList<SequenceRef> AppController::compositeSequences() const
     return sequences;
 }
 
+QList<SequenceRef> AppController::exportTimelineChoices() const
+{
+    QList<SequenceRef> choices{{QString(), tr("Main timeline")}};
+    choices.append(compositeSequences());
+    return choices;
+}
+
 QString AppController::createTimeline(const QString &name, const QString &folderId)
 {
     setPlaying(false);
