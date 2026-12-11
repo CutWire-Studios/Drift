@@ -190,12 +190,61 @@ void parseSampleTables(const BoxView &stbl, SampleTables &t, TrackIndex &track)
     });
 }
 
-int64_t toUs(int64_t ticks, uint32_t timescale)
+// Low 64 bits of a * b. `hi` receives the high 64. MSVC has no __int128, and this product
+// (a media timestamp times 1e6) does not fit in 64 bits, while a double drops bits past 2^53.
+constexpr uint64_t mul64(uint64_t a, uint64_t b, uint64_t &hi)
+{
+    const uint64_t a0 = a & 0xffffffffu;
+    const uint64_t a1 = a >> 32;
+    const uint64_t b0 = b & 0xffffffffu;
+    const uint64_t b1 = b >> 32;
+    const uint64_t p00 = a0 * b0;
+    const uint64_t p01 = a0 * b1;
+    const uint64_t p10 = a1 * b0;
+    const uint64_t p11 = a1 * b1;
+    const uint64_t mid = (p00 >> 32) + (p01 & 0xffffffffu) + (p10 & 0xffffffffu);
+    hi = p11 + (p01 >> 32) + (p10 >> 32) + (mid >> 32);
+    return (p00 & 0xffffffffu) | (mid << 32);
+}
+
+// Low 64 bits of (hi:lo) / div. The high half of the quotient is discarded, matching a
+// narrowing cast of a 128-bit result.
+constexpr uint64_t div128by32(uint64_t hi, uint64_t lo, uint32_t div)
+{
+    uint64_t rem = hi % div;
+    const uint64_t upper = (rem << 32) | (lo >> 32);
+    const uint64_t qHi = upper / div;
+    rem = upper % div;
+    const uint64_t lower = (rem << 32) | (lo & 0xffffffffu);
+    return (qHi << 32) | (lower / div);
+}
+
+constexpr int64_t toUs(int64_t ticks, uint32_t timescale)
 {
     if (timescale == 0)
         return INT64_MIN;
-    return int64_t((static_cast<__int128>(ticks) * 1'000'000) / timescale);
+    const bool neg = ticks < 0;
+    const uint64_t mag = neg ? (ticks == INT64_MIN ? (uint64_t(1) << 63) : uint64_t(-ticks))
+                             : uint64_t(ticks);
+    uint64_t hi = 0;
+    const uint64_t lo = mul64(mag, 1'000'000, hi);
+    const uint64_t q = div128by32(hi, lo, timescale);
+    if (!neg)
+        return int64_t(q);
+    // Magnitude 2^63 is INT64_MIN; negating that cast is undefined.
+    if (q == (uint64_t(1) << 63))
+        return INT64_MIN;
+    return -int64_t(q);
 }
+
+static_assert(toUs(0, 90000) == 0);
+static_assert(toUs(90000, 90000) == 1'000'000);
+static_assert(toUs(1, 3) == 333333);
+static_assert(toUs(-5, 3) == -1'666'666);
+static_assert(toUs(1, 0) == INT64_MIN);
+// 2^50 * 1e6 overflows uint64, so this checks the high half of the product.
+static_assert(toUs(int64_t(1) << 50, 1000) == 1125899906842624000LL);
+static_assert(toUs(-(int64_t(1) << 50), 1000) == -1125899906842624000LL);
 
 // Per-track running state shared by the moov sample tables and every moof fragment.
 struct TrackState
