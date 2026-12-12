@@ -150,6 +150,9 @@ struct LoadedSave
 // A project-only file (farm task, snapshot, interchange) passes an empty SaveParts.
 [[nodiscard]] QByteArray writeProjectFile(const Project &project, const SaveParts &parts, bool pretty);
 
+// Undo states for a save. `before` and `after` are the indexes historyToJson assigned.
+[[nodiscard]] std::optional<json::wire::HistoryDoc> historyDocForSave(const HistoryCapture &capture);
+
 } // namespace drift
 
 // "__recovery" sorts before the other keys, as QJsonObject wrote it.

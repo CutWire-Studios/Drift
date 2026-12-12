@@ -200,6 +200,133 @@ QByteArray compressBytes(const QByteArray &raw, int level, bool longRange = fals
     return {};
 }
 
+// Skip one JSON value starting at i. i advances past it. Strings, numbers and the literals are
+// copied through unchanged, which is what keeps a spliced document byte-identical on read.
+bool skipJsonValue(const QByteArray &json, int &i)
+{
+    const int n = json.size();
+    if (i >= n)
+        return false;
+    const char c = json.at(i);
+    if (c == '"') {
+        ++i;
+        bool escape = false;
+        for (; i < n; ++i) {
+            const char ch = json.at(i);
+            if (escape) {
+                escape = false;
+                continue;
+            }
+            if (ch == '\\') {
+                escape = true;
+                continue;
+            }
+            if (ch == '"') {
+                ++i;
+                return true;
+            }
+        }
+        return false;
+    }
+    if (c == '{' || c == '[') {
+        const char close = c == '{' ? '}' : ']';
+        int depth = 0;
+        bool inString = false;
+        bool escape = false;
+        for (; i < n; ++i) {
+            const char ch = json.at(i);
+            if (inString) {
+                if (escape)
+                    escape = false;
+                else if (ch == '\\')
+                    escape = true;
+                else if (ch == '"')
+                    inString = false;
+                continue;
+            }
+            if (ch == '"')
+                inString = true;
+            else if (ch == c)
+                ++depth;
+            else if (ch == close) {
+                --depth;
+                if (depth == 0) {
+                    ++i;
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+    if (json.mid(i, 4) == "true") {
+        i += 4;
+        return true;
+    }
+    if (json.mid(i, 5) == "false") {
+        i += 5;
+        return true;
+    }
+    if (json.mid(i, 4) == "null") {
+        i += 4;
+        return true;
+    }
+    if (c == '-' || (c >= '0' && c <= '9')) {
+        ++i;
+        while (i < n) {
+            const char ch = json.at(i);
+            if ((ch >= '0' && ch <= '9') || ch == '+' || ch == '-' || ch == '.' || ch == 'e' || ch == 'E')
+                ++i;
+            else
+                break;
+        }
+        return true;
+    }
+    return false;
+}
+
+// The raw bytes of a top-level member, so a document stored by splicing is returned unchanged.
+QByteArray rawObjectMember(const QByteArray &json, const QByteArray &quotedKey)
+{
+    int i = 0;
+    const int n = json.size();
+    const auto skipWs = [&] {
+        while (i < n && (json.at(i) == ' ' || json.at(i) == '\n' || json.at(i) == '\r' || json.at(i) == '\t'))
+            ++i;
+    };
+    skipWs();
+    if (i >= n || json.at(i) != '{')
+        return {};
+    ++i;
+    while (i < n) {
+        skipWs();
+        if (i < n && json.at(i) == '}')
+            return {};
+        if (i >= n || json.at(i) != '"')
+            return {};
+        const int keyStart = i;
+        if (!skipJsonValue(json, i))
+            return {};
+        const QByteArray key = json.mid(keyStart, i - keyStart);
+        skipWs();
+        if (i >= n || json.at(i) != ':')
+            return {};
+        ++i;
+        skipWs();
+        const int valueStart = i;
+        if (!skipJsonValue(json, i))
+            return {};
+        if (key == quotedKey)
+            return json.mid(valueStart, i - valueStart);
+        skipWs();
+        if (i < n && json.at(i) == ',') {
+            ++i;
+            continue;
+        }
+        break;
+    }
+    return {};
+}
+
 // Reads the header and manifest, verifies the manifest digest, and parses both the info and the
 // blob table. `blobRegion` is where blob offsets are measured from.
 [[nodiscard]] Expected<> readAll(const QString &path, QFile *file, BundleInfo *info,
@@ -312,8 +439,8 @@ QByteArray compressBytes(const QByteArray &raw, int level, bool longRange = fals
         info->media.append(entry);
     }
 
-    info->document = root.value(QStringLiteral("document")).toObject();
-    if (info->document.isEmpty())
+    info->document = rawObjectMember(manifestJson, QByteArrayLiteral("\"document\""));
+    if (info->document.isEmpty() || info->document == "{}")
         return std::unexpected(QCoreApplication::translate("ProjectBundle", "project file contains no timeline"));
 
     // The trailer must account for exactly one digest per blob.
@@ -587,10 +714,16 @@ Expected<> write(const QString &path, const WriteRequest &request, const Progres
         {QStringLiteral("addons"), addonArray},
         {QStringLiteral("blobs"), blobArray},
         {QStringLiteral("media"), mediaArray},
-        {QStringLiteral("document"), request.document},
     };
 
-    const QByteArray manifestJson = QJsonDocument(manifest).toJson(QJsonDocument::Compact);
+    // The document is spliced, not re-parsed: QJson would respell glaze numbers and key order.
+    QByteArray manifestJson = QJsonDocument(manifest).toJson(QJsonDocument::Compact);
+    if (manifestJson.isEmpty() || !manifestJson.endsWith('}'))
+        return std::unexpected(QCoreApplication::translate("ProjectBundle", "cannot build the project manifest"));
+    manifestJson.chop(1);
+    manifestJson += ",\"document\":";
+    manifestJson += request.document.isEmpty() ? QByteArrayLiteral("{}") : request.document;
+    manifestJson += '}';
     if (quint64(manifestJson.size()) > kMaxDecompressedSize)
         return std::unexpected(QCoreApplication::translate("ProjectBundle", "project is too large to save"));
     const QByteArray manifestStored = compressText(manifestJson, 10);

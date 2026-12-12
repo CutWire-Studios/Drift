@@ -1,4 +1,5 @@
 #include "app/editor/appcontroller/AppControllerInternal.h"
+#include "core/project/ProjectJson.h"
 #include "app/bin/AssetPreviewController.h"
 #include "app/jobs/vision/SceneDetectController.h"
 #include "app/mcp/McpController.h"
@@ -93,21 +94,20 @@ void attachAssetSource(drift::Clip &clip)
     (void)drift::vec::probeVectorSource(clip.vector);
 }
 
-static QMap<QString, QPair<QJsonValue, bool>> trackContentById(const drift::Project &project)
+static QMap<QString, QPair<QByteArray, bool>> trackContentById(const drift::Project &project)
 {
-    QMap<QString, QPair<QJsonValue, bool>> result;
-    const auto collect = [&result](const QJsonArray &tracks) {
-        for (const QJsonValue &value : tracks) {
-            const QJsonObject track = value.toObject();
-            QJsonArray content{track.value(QStringLiteral("clips")), track.value(QStringLiteral("transitions"))};
-            result.insert(track.value(QStringLiteral("id")).toString(),
-                          {content, track.value(QStringLiteral("locked")).toBool()});
+    QMap<QString, QPair<QByteArray, bool>> result;
+    project.forEachTrackList([&result](const QList<drift::Track> &tracks) {
+        for (const drift::Track &track : tracks) {
+            QByteArray content;
+            for (const drift::Clip &clip : track.clips)
+                content += drift::json::write(clip);
+            content += '\n';
+            for (const drift::Transition &transition : track.transitions)
+                content += drift::json::write(transition);
+            result.insert(track.id, {std::move(content), track.locked});
         }
-    };
-    const QJsonObject root = project.toJson(false);
-    collect(root.value(QStringLiteral("tracks")).toArray());
-    for (const QJsonValue &sequence : root.value(QStringLiteral("sequences")).toArray())
-        collect(sequence.toObject().value(QStringLiteral("tracks")).toArray());
+    });
     return result;
 }
 
@@ -128,21 +128,15 @@ static std::optional<QString> firstGeneratedClipChange(const drift::Project &bef
     if (!any)
         return std::nullopt;
     const auto collect = [](const drift::Project &project) {
-        QMap<QString, QPair<QJsonValue, QString>> result;
-        const auto walk = [&result](const QJsonArray &tracks) {
-            for (const QJsonValue &t : tracks) {
-                const QJsonObject track = t.toObject();
-                for (const QJsonValue &c : track.value(QStringLiteral("clips")).toArray()) {
-                    if (!c.toObject().value(QStringLiteral("generatedBy")).toString().isEmpty())
-                        result.insert(c.toObject().value(QStringLiteral("id")).toString(),
-                                      {c, track.value(QStringLiteral("id")).toString()});
+        QMap<QString, QPair<QByteArray, QString>> result;
+        project.forEachTrackList([&result](const QList<drift::Track> &tracks) {
+            for (const drift::Track &track : tracks) {
+                for (const drift::Clip &clip : track.clips) {
+                    if (!clip.generatedBy.isEmpty())
+                        result.insert(clip.id, {drift::json::write(clip), track.id});
                 }
             }
-        };
-        const QJsonObject root = project.toJson(false);
-        walk(root.value(QStringLiteral("tracks")).toArray());
-        for (const QJsonValue &sequence : root.value(QStringLiteral("sequences")).toArray())
-            walk(sequence.toObject().value(QStringLiteral("tracks")).toArray());
+        });
         return result;
     };
     const auto was = collect(before);

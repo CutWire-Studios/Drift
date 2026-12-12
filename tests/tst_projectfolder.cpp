@@ -174,7 +174,7 @@ void TestProjectFolder::roundTripsBundleFixture()
 {
     const auto info = bundle::readManifest(QStringLiteral(DRIFT_TEST_DATA_DIR "/text-reel.drift"));
     QVERIFY2(info.has_value(), qPrintable(info.error_or(QString())));
-    QJsonObject doc = info->document;
+    QJsonObject doc = QJsonDocument::fromJson(info->document).object();
     for (const char *key : {"undoHistory", "playheadUs", "snapEnabled", "rippleEnabled", "allowClipOverlap",
                             "mediaViewMode", "mediaGridMode", "loopWorkArea", "undoHistorySettings"})
         doc.remove(QLatin1String(key));

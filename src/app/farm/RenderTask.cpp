@@ -3,6 +3,7 @@
 #include "app/editor/ProjectFileController.h"
 #include "core/base/CacheRoot.h"
 #include "core/project/Project.h"
+#include "core/project/SaveFileJson.h"
 #include "engine/encode/export/Exporter.h"
 #include "engine/media/FfmpegPtr.h"
 #include "engine/project/ProjectBundle.h"
@@ -11,8 +12,6 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
-#include <QJsonDocument>
-#include <QJsonObject>
 
 extern "C" {
 #include <libavformat/avformat.h>
@@ -29,14 +28,14 @@ Expected<> loadProjectDocument(const QString &path, drift::Project *out)
     if (!file.open(QIODevice::ReadOnly))
         return std::unexpected(QStringLiteral("Could not read %1").arg(path));
     const QByteArray head = file.peek(8);
-    QJsonObject root;
+    QByteArray bytes;
     QHash<QString, QString> remap;
     if (head.startsWith("DRIFTPRJ")) {
         file.close();
         const auto info = drift::bundle::readManifest(path);
         if (!info)
             return std::unexpected(info.error());
-        root = info->document;
+        bytes = info->document;
         const QString key = QString::fromLatin1(
             QCryptographicHash::hash(QFileInfo(path).canonicalFilePath().toUtf8(), QCryptographicHash::Sha1)
                 .toHex().left(16));
@@ -45,17 +44,12 @@ Expected<> loadProjectDocument(const QString &path, drift::Project *out)
         if (const auto extracted = drift::bundle::extract(path, dest, {}, &remap); !extracted)
             return std::unexpected(extracted.error());
     } else {
-        QJsonParseError parse;
-        const QJsonDocument doc = QJsonDocument::fromJson(file.readAll(), &parse);
-        if (!doc.isObject())
-            return std::unexpected(
-                QStringLiteral("%1 is not a Drift project").arg(QFileInfo(path).fileName()));
-        root = doc.object();
+        bytes = file.readAll();
     }
-    auto parsed = drift::Project::fromJson(root);
+    auto parsed = drift::readProjectFile(bytes);
     if (!parsed)
         return std::unexpected(parsed.error());
-    *out = std::move(*parsed);
+    *out = std::move(parsed->project);
     if (!remap.isEmpty())
         ProjectFileController::remapPaths(*out, remap);
     return {};

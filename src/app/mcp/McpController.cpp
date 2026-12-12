@@ -5,6 +5,7 @@
 #include "core/project/media/ImageSequence.h"
 #include "core/project/media/ImageSequence.h"
 #include "core/project/ProjectDiff.h"
+#include "core/project/SaveFileJson.h"
 #include "app/editor/ProjectFileController.h"
 #include "app/jobs/vision/SceneDetectController.h"
 
@@ -1623,7 +1624,18 @@ Expected<drift::Project> McpController::projectForState(const QString &state) co
     if (!file.open(QIODevice::ReadOnly)) {
         return std::unexpected(QStringLiteral("Could not read snapshot %1").arg(needle));
     }
-    return drift::Project::fromJson(QJsonDocument::fromJson(file.readAll()).object());
+    QByteArray json = file.readAll();
+    // Snapshots are the compact project object, with no version. A save file already has one.
+    const QJsonDocument snapshot = QJsonDocument::fromJson(json);
+    if (snapshot.isObject() && !snapshot.object().contains(QStringLiteral("version"))) {
+        json = QJsonDocument(QJsonObject{{QStringLiteral("version"), drift::Project::kCurrentVersion},
+                                         {QStringLiteral("project"), snapshot.object()}})
+                   .toJson(QJsonDocument::Compact);
+    }
+    const auto loaded = drift::readProjectFile(json);
+    if (!loaded)
+        return std::unexpected(loaded.error());
+    return std::move(loaded->project);
 }
 
 QJsonObject McpController::diffStates(const QString &from, const QString &to) const

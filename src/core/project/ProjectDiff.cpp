@@ -1,5 +1,7 @@
 #include "core/project/ProjectDiff.h"
 
+#include "core/project/ProjectJson.h"
+
 #include <QHash>
 #include <QJsonArray>
 #include <QSet>
@@ -78,13 +80,35 @@ struct Located
 //   place (new length, rotation, ...) is a change;
 // - the audio facts and the file fingerprint, which a lazy audio check or an older project's first
 //   refresh fill in; they count only once known (going from absent or 0 to a value is not an edit).
+void eraseKey(json::Generic &value, std::string_view key)
+{
+    if (auto *object = value.get_if<json::Generic::object_t>())
+        object->erase(key);
+}
+
+const json::Generic *genericField(const json::Generic &value, std::string_view key)
+{
+    const auto *object = value.get_if<json::Generic::object_t>();
+    if (!object)
+        return nullptr;
+    const auto it = object->find(key);
+    return it == object->end() ? nullptr : &it->second;
+}
+
+bool absentOrZero(const json::Generic *value)
+{
+    if (!value || value->is_null())
+        return true;
+    return value->is_number() && value->as_number() == 0.0;
+}
+
 bool assetEdited(const MediaAsset &before, const MediaAsset &after)
 {
-    QJsonObject a = assetJson(before);
-    QJsonObject b = assetJson(after);
+    json::Generic a = json::toGeneric(before);
+    json::Generic b = json::toGeneric(after);
     const auto drop = [&a, &b](const char *key) {
-        a.remove(QLatin1String(key));
-        b.remove(QLatin1String(key));
+        eraseKey(a, key);
+        eraseKey(b, key);
     };
     for (const char *key : {"thumbnailPath", "filmstripPath", "variableFrameRate"})
         drop(key);
@@ -98,12 +122,11 @@ bool assetEdited(const MediaAsset &before, const MediaAsset &after)
             drop(key);
     } else {
         for (const char *key : {"sampleRate", "channels", "hasAudio", "sourceSize", "sourceModifiedMs"}) {
-            const QJsonValue was = a.value(QLatin1String(key));
-            if (was.isUndefined() || (was.isDouble() && was.toDouble() == 0.0))
+            if (absentOrZero(genericField(a, key)))
                 drop(key);
         }
     }
-    return a != b;
+    return json::writeGeneric(a) != json::writeGeneric(b);
 }
 
 // Each clip's key: its id's occurrence across the whole timeline, in track order, then the id
@@ -142,20 +165,28 @@ QString trackKey(const Track &track, int index)
 
 QStringList changedFields(const Clip &a, const Clip &b)
 {
-    const QJsonObject ja = clipJson(a);
-    const QJsonObject jb = clipJson(b);
-    QStringList fields;
+    const json::Generic ja = json::toGeneric(a);
+    const json::Generic jb = json::toGeneric(b);
     QSet<QString> keys;
-    for (auto it = ja.constBegin(); it != ja.constEnd(); ++it)
-        keys.insert(it.key());
-    for (auto it = jb.constBegin(); it != jb.constEnd(); ++it)
-        keys.insert(it.key());
+    const auto collect = [&keys](const json::Generic &value) {
+        const auto *object = value.get_if<json::Generic::object_t>();
+        if (!object)
+            return;
+        for (const auto &entry : *object)
+            keys.insert(QString::fromStdString(std::string(entry.first)));
+    };
+    collect(ja);
+    collect(jb);
+    QStringList fields;
     for (const QString &key : std::as_const(keys)) {
-        if (ja.value(key) == jb.value(key))
+        const std::string name = key.toStdString();
+        const json::Generic *left = genericField(ja, name);
+        const json::Generic *right = genericField(jb, name);
+        if (left && right ? json::writeGeneric(*left) == json::writeGeneric(*right) : !left && !right)
             continue;
-        const QString name = fieldName(key);
-        if (!name.isEmpty() && !fields.contains(name))
-            fields.append(name);
+        const QString label = fieldName(key);
+        if (!label.isEmpty() && !fields.contains(label))
+            fields.append(label);
     }
     std::sort(fields.begin(), fields.end());
     return fields;
@@ -166,7 +197,7 @@ bool sameTransitions(const Track &a, const Track &b)
     if (a.transitions.size() != b.transitions.size())
         return false;
     for (int i = 0; i < a.transitions.size(); ++i)
-        if (transitionJson(a.transitions.at(i)) != transitionJson(b.transitions.at(i)))
+        if (json::write(a.transitions.at(i)) != json::write(b.transitions.at(i)))
             return false;
     return true;
 }

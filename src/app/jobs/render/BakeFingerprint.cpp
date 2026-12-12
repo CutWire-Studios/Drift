@@ -1,6 +1,6 @@
 #include "app/jobs/render/BakeFingerprint.h"
 
-#include "core/project/Project.h"
+#include "core/project/ProjectJson.h"
 #include "core/project/Transition.h"
 
 #include <QCryptographicHash>
@@ -147,7 +147,7 @@ struct Prepared
 
 Prepared prepare(const Project &project)
 {
-    const QJsonObject json = project.toJson(false);
+    const QJsonObject json = QJsonDocument::fromJson(json::write(project.toDoc(false))).object();
     QHash<QString, QByteArray> stamps;
     Prepared p;
     p.header = QByteArray::number(kBakeSchemaVersion) + '|' + QByteArray::number(project.width()) + 'x'

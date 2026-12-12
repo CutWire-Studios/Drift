@@ -6,6 +6,7 @@
 #include "app/editor/sessions/MaskingController.h"
 
 #include "app/editor/AppController.h"
+#include "core/project/SaveFileJson.h"
 #include "ui/preview/PreviewController.h"
 
 #include "app/bin/AssetLibrary.h"
@@ -559,18 +560,55 @@ ProjectFileController::SaveCapture ProjectFileController::captureSave(bool embed
     return capture;
 }
 
+namespace {
+
+drift::json::wire::SessionDoc sessionDocFromJson(const QJsonObject &root)
+{
+    drift::json::wire::SessionDoc session;
+    session.playheadUs = root.value(QStringLiteral("playheadUs")).toInteger();
+    session.snapEnabled = root.value(QStringLiteral("snapEnabled")).toBool(true);
+    session.rippleEnabled = root.value(QStringLiteral("rippleEnabled")).toBool();
+    session.allowClipOverlap = root.value(QStringLiteral("allowClipOverlap")).toBool();
+    if (root.contains(QStringLiteral("mediaViewMode")))
+        session.mediaViewMode = root.value(QStringLiteral("mediaViewMode")).toString();
+    if (root.contains(QStringLiteral("loopWorkArea")))
+        session.loopWorkArea = root.value(QStringLiteral("loopWorkArea")).toBool();
+    if (root.contains(QStringLiteral("undoHistorySettings"))) {
+        const QJsonObject history = root.value(QStringLiteral("undoHistorySettings")).toObject();
+        drift::json::wire::UndoHistorySettings settings;
+        if (history.contains(QStringLiteral("steps")))
+            settings.steps = history.value(QStringLiteral("steps")).toInt();
+        if (history.contains(QStringLiteral("persist")))
+            settings.persist = history.value(QStringLiteral("persist")).toBool();
+        session.undoHistorySettings = settings;
+    }
+    if (root.contains(QStringLiteral("guides"))) {
+        const QJsonObject guides = root.value(QStringLiteral("guides")).toObject();
+        drift::json::wire::GuidesDoc guidesDoc;
+        guidesDoc.enabled = guides.value(QStringLiteral("enabled")).toBool();
+        for (const QJsonValue &id : guides.value(QStringLiteral("active")).toArray())
+            guidesDoc.active.append(id.toString());
+        for (const QJsonValue &value : guides.value(QStringLiteral("sets")).toArray()) {
+            const drift::GuideSet set = drift::guideSetFromJson(value.toObject());
+            if (!set.id.isEmpty())
+                guidesDoc.sets.push_back(set);
+        }
+        session.guides = std::move(guidesDoc);
+    }
+    return session;
+}
+
+} // namespace
+
 drift::bundle::WriteRequest ProjectFileController::completeRequest(const SaveCapture &capture)
 {
     drift::bundle::WriteRequest request = capture.request;
-    QJsonObject root = capture.project->toJson();
-    for (auto it = capture.session.constBegin(); it != capture.session.constEnd(); ++it)
-        root.insert(it.key(), it.value());
-
-    QList<drift::HistoryStatePtr> states;
-    const QJsonObject history = AppController::historyJson(capture.history, &states);
-    if (!history.isEmpty())
-        root.insert(QStringLiteral("undoHistory"), history);
-    request.document = root;
+    drift::SaveParts parts;
+    parts.session = sessionDocFromJson(capture.session);
+    const drift::HistoryDocument historyDocument = drift::historyToJson(capture.history);
+    parts.history = drift::historyDocForSave(capture.history);
+    request.document = drift::writeProjectFile(*capture.project, parts, false);
+    const QList<drift::HistoryStatePtr> &states = historyDocument.states;
 
     // Derived media (mattes, stabilized renders) that only an older undo state points at still
     // has to travel with the project, or undoing back to it on another machine finds nothing.
@@ -2292,17 +2330,18 @@ QString writeRecoveryTemp(const drift::Project &project, QJsonObject session,
                           const drift::HistoryCapture &history, const QJsonObject &meta,
                           const QString &path)
 {
-    QJsonObject root = project.toJson();
-    for (auto it = session.constBegin(); it != session.constEnd(); ++it)
-        root.insert(it.key(), it.value());
-    if (const QJsonObject json = AppController::historyJson(history); !json.isEmpty())
-        root.insert(QStringLiteral("undoHistory"), json);
-    root.insert(QStringLiteral("__recovery"), meta);
+    drift::SaveParts parts;
+    parts.session = sessionDocFromJson(session);
+    parts.history = drift::historyDocForSave(history);
+    drift::json::wire::RecoveryMeta recovery;
+    recovery.originalPath = meta.value(QStringLiteral("originalPath")).toString();
+    recovery.projectName = meta.value(QStringLiteral("projectName")).toString();
+    recovery.savedAt = meta.value(QStringLiteral("savedAt")).toString();
+    parts.recovery = std::move(recovery);
 
     // A low level: this runs every few seconds, and the long-range window is what shrinks a
     // history of near-identical states, not the level.
-    const QByteArray packed =
-        drift::bundle::compressText(QJsonDocument(root).toJson(QJsonDocument::Compact), 3);
+    const QByteArray packed = drift::bundle::compressText(drift::writeProjectFile(project, parts, false), 3);
     if (packed.isEmpty())
         return {};
 

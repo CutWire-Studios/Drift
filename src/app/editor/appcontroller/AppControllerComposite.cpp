@@ -1,4 +1,5 @@
 #include "app/editor/appcontroller/AppControllerInternal.h"
+#include "core/project/ProjectJson.h"
 #include <QCoreApplication>
 #include "engine/packages/animations/AnimationCatalog.h"
 #include "engine/decode/probe/MediaProbe.h"
@@ -2174,7 +2175,7 @@ void AppController::applyClipAnimationPreset(int trackIndex, int clipIndex, cons
     clip.fadeInUs = qMin(clip.fadeInUs, clip.timelineDuration);
     clip.fadeOutUs = qMin(clip.fadeOutUs, clip.timelineDuration - clip.fadeInUs);
 
-    if (drift::clipJson(clip) == drift::clipJson(before.tracks()[trackIndex].clips[clipIndex]))
+    if (drift::json::write(clip) == drift::json::write(before.tracks()[trackIndex].clips[clipIndex]))
         return;
 
     syncLinkedPartnersFrom(m_project, clip);

@@ -88,26 +88,8 @@ QByteArray AppController::serializeProjectJson() const
     }
     session.guides = guidesDoc;
     parts.session = std::move(session);
-    if (persistsUndoHistory()) {
-        const drift::HistoryDocument document = drift::historyToJson(drift::captureHistory(m_undoStack));
-        if (!document.json.isEmpty()) {
-            drift::json::wire::HistoryDoc history;
-            history.index = document.json.value(QStringLiteral("index")).toInt();
-            for (const QJsonValue &state : document.json.value(QStringLiteral("states")).toArray()) {
-                const auto project = drift::Project::fromJson(state.toObject());
-                if (project)
-                    history.states.push_back(project->toDoc(false));
-            }
-            for (const QJsonValue &step : document.json.value(QStringLiteral("steps")).toArray()) {
-                const QJsonObject object = step.toObject();
-                history.steps.push_back({object.value(QStringLiteral("before")).toInt(),
-                                         object.value(QStringLiteral("after")).toInt(),
-                                         object.value(QStringLiteral("text")).toString()});
-            }
-            if (!history.steps.empty())
-                parts.history = std::move(history);
-        }
-    }
+    if (persistsUndoHistory())
+        parts.history = drift::historyDocForSave(drift::captureHistory(m_undoStack));
     return drift::writeProjectFile(m_project, parts, true);
 }
 

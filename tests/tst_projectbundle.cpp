@@ -78,8 +78,9 @@ QString TestProjectBundle::writeSource(const QString &name, const QByteArray &co
 WriteRequest TestProjectBundle::sampleRequest() const
 {
     WriteRequest request;
-    request.document = QJsonObject{{QStringLiteral("version"), 3},
-                                   {QStringLiteral("projectName"), QStringLiteral("Sample")}};
+    request.document = QJsonDocument(QJsonObject{{QStringLiteral("version"), 3},
+                                                 {QStringLiteral("projectName"), QStringLiteral("Sample")}})
+                           .toJson(QJsonDocument::Compact);
     request.projectId = QStringLiteral("proj-1");
     request.title = QStringLiteral("Sample");
     request.author = QStringLiteral("Tester");
@@ -328,14 +329,16 @@ void TestProjectBundle::longRangeMatchesSpanTheManifest()
         copies.append(QString::fromLatin1(chunk));
 
     WriteRequest request = sampleRequest();
-    request.document.insert(QStringLiteral("copies"), copies);
+    QJsonObject document = QJsonDocument::fromJson(request.document).object();
+    document.insert(QStringLiteral("copies"), copies);
+    request.document = QJsonDocument(document).toJson(QJsonDocument::Compact);
     const QString path = m_tmp.filePath(QStringLiteral("long-range.drift"));
     { const auto bundleResult = write(path, request, {}); QVERIFY2(bundleResult, qPrintable(bundleResult.error_or(QString()))); }
     QVERIFY(QFileInfo(path).size() < 3 * 1024 * 1024);
 
     const auto info = readManifest(path);
     QVERIFY2(info.has_value(), qPrintable(info.error_or(QString())));
-    const QJsonArray back = info->document.value(QStringLiteral("copies")).toArray();
+    const QJsonArray back = QJsonDocument::fromJson(info->document).object().value(QStringLiteral("copies")).toArray();
     QCOMPARE(back.size(), 4);
     QCOMPARE(back.at(3).toString(), QString::fromLatin1(chunk));
 }

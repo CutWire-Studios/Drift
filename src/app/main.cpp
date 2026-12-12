@@ -10,6 +10,7 @@
 #include "app/procedural/ProceduralEditorController.h"
 #include "app/procedural/ProceduralHighlighter.h"
 #include "app/editor/ProjectFileController.h"
+#include "core/project/SaveFileJson.h"
 #if !defined(Q_OS_ANDROID) && !defined(Q_OS_WASM)
 #include "app/ProjectDirCli.h"
 #endif
@@ -422,18 +423,12 @@ bool runSelfTest()
         return true;
     }
 
-    const QJsonDocument doc = QJsonDocument::fromJson(file.readAll());
-    if (!doc.isObject()) {
-        qWarning("selftest: not a JSON object");
-        return true;
-    }
-
-    auto loaded = drift::Project::fromJson(doc.object());
+    auto loaded = drift::readProjectFile(file.readAll());
     if (!loaded) {
         qWarning("selftest: project load failed: %s", qPrintable(loaded.error()));
         return true;
     }
-    drift::Project project = std::move(*loaded);
+    drift::Project project = std::move(loaded->project);
 
     const drift::TimeUs timeUs = qEnvironmentVariableIntValue("DRIFT_SELFTEST_TIME_US");
 

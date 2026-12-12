@@ -5,6 +5,7 @@
 #include "app/mcp/ViewJson.h"
 #include "core/interchange/TimelineExporter.h"
 #include "core/project/Project.h"
+#include "core/project/SaveFileJson.h"
 #include "engine/encode/export/Exporter.h"
 
 #include <QCoreApplication>
@@ -271,18 +272,11 @@ ChapterBatchSummary RenderQueue::addChapterBatch(const QUrl &outputDir, const dr
         return failed(tr("That folder isn’t valid"));
 
     const QByteArray bytes = m_snapshot();
-    QJsonParseError jsonError;
-    const QJsonDocument doc = QJsonDocument::fromJson(bytes, &jsonError);
-    if (jsonError.error != QJsonParseError::NoError || !doc.isObject()) {
-        return failed(jsonError.error != QJsonParseError::NoError ? jsonError.errorString()
-                                                                  : tr("The project snapshot isn’t valid"));
-    }
+    const auto loaded = drift::readProjectFile(bytes);
+    if (!loaded)
+        return failed(loaded.error());
 
-    const auto project = drift::Project::fromJson(doc.object());
-    if (!project)
-        return failed(project.error());
-
-    const QList<drift::interchange::ChapterSpan> spans = drift::interchange::chapterSpans(*project);
+    const QList<drift::interchange::ChapterSpan> spans = drift::interchange::chapterSpans(loaded->project);
     if (spans.isEmpty()) {
         const QString err = tr("No bookmarks to export as chapters");
         emit message(err, QStringLiteral("warning"));

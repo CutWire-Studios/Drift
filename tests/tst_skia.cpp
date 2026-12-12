@@ -2418,7 +2418,7 @@ void SkiaTest::fontsRoundTripThroughABundle()
     QCOMPARE(fonts.first().data, fonts.last().data);
 
     drift::bundle::WriteRequest request;
-    request.document = QJsonObject{{QStringLiteral("version"), 3}};
+    request.document = QByteArrayLiteral("{\"version\":3}");
     request.media = fonts;
     const QString bundlePath = staging.filePath(QStringLiteral("fonts.drift"));
     const auto written = drift::bundle::write(bundlePath, request, {});
@@ -2612,7 +2612,7 @@ void SkiaTest::addonFontFamiliesAreRecordedAndReported()
     QTemporaryDir staging;
     QVERIFY(staging.isValid());
     drift::bundle::WriteRequest request;
-    request.document = QJsonObject{{QStringLiteral("version"), 3}};
+    request.document = QByteArrayLiteral("{\"version\":3}");
     request.addons = addons;
     const QString bundlePath = staging.filePath(QStringLiteral("addons.drift"));
     const auto written = drift::bundle::write(bundlePath, request, {});

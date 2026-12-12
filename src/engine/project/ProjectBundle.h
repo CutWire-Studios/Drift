@@ -5,7 +5,6 @@
 #include <QByteArray>
 #include <QDateTime>
 #include <QHash>
-#include <QJsonObject>
 #include <QList>
 #include <QString>
 #include <QStringList>
@@ -107,13 +106,15 @@ struct BundleInfo
 
     QList<AddonRef> addons;
     QList<MediaEntry> media;
-    QJsonObject document; // exactly what AppController::serializeProjectJson() produced
+    // Raw JSON of the timeline: a save file from writeProjectFile, or a legacy flat document.
+    QByteArray document;
     quint64 embeddedBytes = 0;
 };
 
 struct WriteRequest
 {
-    QJsonObject document;
+    // Raw JSON object spliced into the manifest, so the writer's bytes are stored as-is.
+    QByteArray document;
 
     QString projectId;
     QString title;
