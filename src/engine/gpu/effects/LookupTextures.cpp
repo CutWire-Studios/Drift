@@ -1,18 +1,38 @@
 #include "engine/gpu/effects/LookupTextures.h"
 
-#include <QJsonArray>
-#include <QJsonDocument>
-#include <QJsonObject>
+#include "core/base/Json.h"
+
 #include <QPointF>
 
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 namespace drift {
+
+struct GradientStopJson
+{
+    QString color;
+    double position = 0.0;
+};
+
+struct CurveKeyJson
+{
+    glz::generic x;
+    glz::generic y;
+    QString ease = QStringLiteral("linear");
+};
+
 namespace {
+
+// A key whose x or y is not a number is dropped (or read as 0) rather than failing the whole curve.
+std::optional<double> numberOf(const glz::generic &v)
+{
+    return v.is_number() ? std::optional<double>(v.get<double>()) : std::nullopt;
+}
 
 constexpr int kTexels = 256;
 
@@ -114,9 +134,8 @@ double evalMonotoneSpline(const std::vector<QPointF> &keys, double x)
 
 QByteArray bakeGradient(const QString &json)
 {
-    QJsonParseError error;
-    const QJsonDocument doc = QJsonDocument::fromJson(json.toUtf8(), &error);
-    if (error.error != QJsonParseError::NoError || !doc.isArray())
+    const auto parsed = json::readTolerant<std::vector<GradientStopJson>>(json.toUtf8());
+    if (!parsed)
         return {};
 
     struct Stop
@@ -125,12 +144,11 @@ QByteArray bakeGradient(const QString &json)
         Rgba rgba;
     };
     std::vector<Stop> stops;
-    for (const QJsonValue &value : doc.array()) {
-        const QJsonObject stop = value.toObject();
+    for (const GradientStopJson &stop : *parsed) {
         Rgba rgba{};
-        if (!parseHexRgba(stop.value(QStringLiteral("color")).toString(), &rgba))
+        if (!parseHexRgba(stop.color, &rgba))
             return {};
-        stops.push_back({stop.value(QStringLiteral("position")).toDouble(), rgba});
+        stops.push_back({stop.position, rgba});
     }
     if (stops.empty())
         return {};
@@ -170,17 +188,12 @@ struct CurveKey
 
 std::vector<CurveKey> parseCurveKeys(const QString &json)
 {
-    QJsonParseError error;
-    const QJsonDocument doc = QJsonDocument::fromJson(json.toUtf8(), &error);
-    if (error.error != QJsonParseError::NoError || !doc.isArray())
+    const auto parsed = json::readTolerant<std::vector<CurveKeyJson>>(json.toUtf8());
+    if (!parsed)
         return {};
     std::vector<CurveKey> keys;
-    for (const QJsonValue &value : doc.array()) {
-        const QJsonObject key = value.toObject();
-        keys.push_back({key.value(QStringLiteral("x")).toDouble(),
-                        key.value(QStringLiteral("y")).toDouble(),
-                        key.value(QStringLiteral("ease")).toString(QStringLiteral("linear"))});
-    }
+    for (const CurveKeyJson &key : *parsed)
+        keys.push_back({numberOf(key.x).value_or(0.0), numberOf(key.y).value_or(0.0), key.ease});
     std::stable_sort(keys.begin(), keys.end(), [](const CurveKey &a, const CurveKey &b) { return a.x < b.x; });
     return keys;
 }
@@ -282,20 +295,17 @@ std::vector<CurvePoint> identityCurve(bool hue)
 
 std::vector<CurvePoint> parseCurvePoints(const QString &json, bool hue)
 {
-    QJsonParseError error;
-    const QJsonDocument doc = QJsonDocument::fromJson(json.toUtf8(), &error);
-    if (error.error != QJsonParseError::NoError || !doc.isArray())
+    const auto parsed = json::readTolerant<std::vector<CurveKeyJson>>(json.toUtf8());
+    if (!parsed)
         return identityCurve(hue);
 
     std::vector<CurvePoint> pts;
-    for (const QJsonValue &value : doc.array()) {
-        const QJsonObject key = value.toObject();
-        const QJsonValue x = key.value(QStringLiteral("x"));
-        const QJsonValue y = key.value(QStringLiteral("y"));
-        if (!x.isDouble() || !y.isDouble() || !std::isfinite(x.toDouble()) || !std::isfinite(y.toDouble()))
+    for (const CurveKeyJson &key : *parsed) {
+        const auto x = numberOf(key.x);
+        const auto y = numberOf(key.y);
+        if (!x || !y || !std::isfinite(*x) || !std::isfinite(*y))
             continue;
-        pts.push_back({std::clamp(x.toDouble(), 0.0, 1.0), std::clamp(y.toDouble(), 0.0, 1.0),
-                       key.value(QStringLiteral("ease")).toString(QStringLiteral("linear"))});
+        pts.push_back({std::clamp(*x, 0.0, 1.0), std::clamp(*y, 0.0, 1.0), key.ease});
     }
     std::stable_sort(pts.begin(), pts.end(), [](const CurvePoint &a, const CurvePoint &b) { return a.x < b.x; });
 

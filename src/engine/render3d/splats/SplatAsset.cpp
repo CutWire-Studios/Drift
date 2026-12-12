@@ -1,6 +1,7 @@
 #include "engine/render3d/splats/SplatAsset.h"
 
 #include "core/base/Expected.h"
+#include "core/base/Json.h"
 #include "core/base/ZipArchive.h"
 
 #include <QBuffer>
@@ -10,9 +11,6 @@
 #include <QHash>
 #include <QImage>
 #include <QImageReader>
-#include <QJsonArray>
-#include <QJsonDocument>
-#include <QJsonObject>
 
 #include <algorithm>
 #include <cmath>
@@ -20,8 +18,50 @@
 #include <limits>
 #include <map>
 #include <memory>
+#include <string>
+#include <vector>
 
 namespace drift {
+
+struct SogImageJson
+{
+    std::vector<QString> files;
+    std::vector<double> codebook;
+    std::vector<double> mins;
+    std::vector<double> maxs;
+};
+
+struct SogMetaJson
+{
+    int version = 0;
+    double count = 0.0;
+    SogImageJson means;
+    SogImageJson scales;
+    SogImageJson quats;
+    SogImageJson sh0;
+};
+
+struct LodEntryJson
+{
+    int file = 0;
+    int offset = 0;
+    int count = 0;
+};
+
+struct LodNodeJson
+{
+    std::map<std::string, LodEntryJson> lods;
+    std::vector<LodNodeJson> children;
+};
+
+struct LodMetaJson
+{
+    int version = 0;
+    std::vector<double> counts;
+    std::vector<QString> filenames;
+    LodNodeJson tree;
+};
+
 namespace {
 
 constexpr float kShC0 = 0.28209479177387814f;
@@ -114,13 +154,13 @@ QString joinRel(const QString &baseFile, const QString &rel)
     return QDir::cleanPath(dir.isEmpty() ? rel : dir + QLatin1Char('/') + rel);
 }
 
-Expected<QJsonObject> parseJson(const QByteArray &bytes)
+template <class T>
+Expected<T> parseJson(const QByteArray &bytes)
 {
-    QJsonParseError pe;
-    const QJsonDocument doc = QJsonDocument::fromJson(bytes, &pe);
-    if (!doc.isObject())
-        return std::unexpected(QStringLiteral("Invalid JSON: %1").arg(pe.errorString()));
-    return doc.object();
+    auto parsed = json::readTolerant<T>(bytes);
+    if (!parsed)
+        return std::unexpected(QStringLiteral("Invalid JSON: %1").arg(parsed.error()));
+    return parsed;
 }
 
 // Raw bytes, never premultiplied: quats carry a mode in alpha, so any colour conversion would
@@ -162,26 +202,18 @@ inline const uint8_t *px(const QImage &img, qint64 i)
     return img.constScanLine(int(i / img.width())) + (i % img.width()) * 4;
 }
 
-Expected<std::vector<float>> readCodebook(const QJsonObject &o)
+Expected<std::vector<float>> readCodebook(const SogImageJson &o)
 {
-    const QJsonArray a = o.value(QLatin1String("codebook")).toArray();
-    if (a.size() != 256)
+    if (o.codebook.size() != 256)
         return std::unexpected(QStringLiteral("SOG codebook must have 256 entries"));
-    std::vector<float> out(256);
-    for (int i = 0; i < 256; ++i)
-        out[size_t(i)] = float(a[i].toDouble());
-    return out;
+    return std::vector<float>(o.codebook.begin(), o.codebook.end());
 }
 
-Expected<QStringList> readFiles(const QJsonObject &o, int n)
+Expected<QStringList> readFiles(const SogImageJson &o, int n)
 {
-    const QJsonArray a = o.value(QLatin1String("files")).toArray();
-    if (a.size() != n)
+    if (o.files.size() != size_t(n))
         return std::unexpected(QStringLiteral("SOG meta.json is missing image files"));
-    QStringList out;
-    for (const QJsonValue &v : a)
-        out.append(v.toString());
-    return out;
+    return QStringList(o.files.begin(), o.files.end());
 }
 
 using Range = std::pair<int, int>; // offset, count
@@ -239,22 +271,21 @@ Expected<> decodeSog(Source &src, const QString &metaPath, const std::vector<Ran
     const auto metaBytes = src.read(metaPath);
     if (!metaBytes)
         return std::unexpected(metaBytes.error());
-    const auto parsedMeta = parseJson(*metaBytes);
+    const auto parsedMeta = parseJson<SogMetaJson>(*metaBytes);
     if (!parsedMeta)
         return std::unexpected(parsedMeta.error());
-    const QJsonObject &meta = *parsedMeta;
-    if (meta.value(QLatin1String("version")).toInt() != 2) {
-        return std::unexpected(QStringLiteral("Unsupported SOG version %1 (need 2)")
-                                   .arg(meta.value(QLatin1String("version")).toInt()));
+    const SogMetaJson &meta = *parsedMeta;
+    if (meta.version != 2) {
+        return std::unexpected(QStringLiteral("Unsupported SOG version %1 (need 2)").arg(meta.version));
     }
-    const qint64 total = qint64(meta.value(QLatin1String("count")).toDouble());
+    const qint64 total = qint64(meta.count);
     if (total <= 0)
         return std::unexpected(QStringLiteral("SOG has no splats"));
 
-    const QJsonObject means = meta.value(QLatin1String("means")).toObject();
-    const QJsonObject scalesO = meta.value(QLatin1String("scales")).toObject();
-    const QJsonObject quatsO = meta.value(QLatin1String("quats")).toObject();
-    const QJsonObject sh0O = meta.value(QLatin1String("sh0")).toObject();
+    const SogImageJson &means = meta.means;
+    const SogImageJson &scalesO = meta.scales;
+    const SogImageJson &quatsO = meta.quats;
+    const SogImageJson &sh0O = meta.sh0;
     const auto meansFilesR = readFiles(means, 2);
     if (!meansFilesR)
         return std::unexpected(meansFilesR.error());
@@ -279,14 +310,14 @@ Expected<> decodeSog(Source &src, const QString &metaPath, const std::vector<Ran
     const QStringList &sh0Files = *sh0FilesR;
     const std::vector<float> &scaleBook = *scaleBookR;
     const std::vector<float> &sh0Book = *sh0BookR;
-    const QJsonArray mins = means.value(QLatin1String("mins")).toArray();
-    const QJsonArray maxs = means.value(QLatin1String("maxs")).toArray();
+    const std::vector<double> &mins = means.mins;
+    const std::vector<double> &maxs = means.maxs;
     if (mins.size() != 3 || maxs.size() != 3)
         return std::unexpected(QStringLiteral("SOG means is missing mins/maxs"));
     double lo[3], span[3];
     for (int c = 0; c < 3; ++c) {
-        lo[c] = mins[c].toDouble();
-        span[c] = maxs[c].toDouble() - lo[c];
+        lo[c] = mins[size_t(c)];
+        span[c] = maxs[size_t(c)] - lo[c];
     }
 
     const auto meansLR = loadImage(src, joinRel(metaPath, meansFiles[0]));
@@ -388,13 +419,6 @@ SplatData loadSog(Source &src, const QString &metaPath, qint64 budget)
         d.error = bytes.error();
         return d;
     }
-    const auto parsedMeta = parseJson(*bytes);
-    if (!parsedMeta) {
-        d.error = parsedMeta.error();
-        return d;
-    }
-    const QJsonObject &meta = *parsedMeta;
-
     if (metaPath.section(QLatin1Char('/'), -1) != QLatin1String("lod-meta.json")) {
         if (const auto decoded = decodeSog(src, metaPath, {}, &d)) {
             d.totalCount = d.count;
@@ -406,21 +430,27 @@ SplatData loadSog(Source &src, const QString &metaPath, qint64 budget)
         return d;
     }
 
-    if (meta.value(QLatin1String("version")).toInt() != 1) {
-        d.error = QStringLiteral("Unsupported lod-meta version %1 (need 1)")
-                      .arg(meta.value(QLatin1String("version")).toInt());
+    const auto parsedMeta = parseJson<LodMetaJson>(*bytes);
+    if (!parsedMeta) {
+        d.error = parsedMeta.error();
         return d;
     }
-    const QJsonArray counts = meta.value(QLatin1String("counts")).toArray();
-    const QJsonArray filenames = meta.value(QLatin1String("filenames")).toArray();
-    const int levels = counts.size();
-    if (levels == 0 || filenames.isEmpty()) {
+    const LodMetaJson &meta = *parsedMeta;
+
+    if (meta.version != 1) {
+        d.error = QStringLiteral("Unsupported lod-meta version %1 (need 1)").arg(meta.version);
+        return d;
+    }
+    const std::vector<double> &counts = meta.counts;
+    const std::vector<QString> &filenames = meta.filenames;
+    const int levels = int(counts.size());
+    if (levels == 0 || filenames.empty()) {
         d.error = QStringLiteral("lod-meta.json has no levels");
         return d;
     }
     int level = levels - 1;
     for (int i = 0; i < levels; ++i) {
-        if (budget <= 0 || qint64(counts[i].toDouble()) <= budget) {
+        if (budget <= 0 || qint64(counts[size_t(i)]) <= budget) {
             level = i;
             break;
         }
@@ -428,36 +458,32 @@ SplatData loadSog(Source &src, const QString &metaPath, qint64 budget)
 
     // File index → ranges, in tree order; std::map keeps the output order deterministic.
     std::map<int, std::vector<Range>> byFile;
-    std::vector<QJsonObject> stack{meta.value(QLatin1String("tree")).toObject()};
+    std::vector<const LodNodeJson *> stack{&meta.tree};
     while (!stack.empty()) {
-        const QJsonObject node = stack.back();
+        const LodNodeJson &node = *stack.back();
         stack.pop_back();
-        const QJsonObject lods = node.value(QLatin1String("lods")).toObject();
-        if (!lods.isEmpty()) {
+        if (!node.lods.empty()) {
             // A leaf that lacks this level falls back to the nearest coarser one.
             for (int l = level; l < levels; ++l) {
-                const QJsonValue v = lods.value(QString::number(l));
-                if (!v.isObject())
+                const auto lo = node.lods.find(std::to_string(l));
+                if (lo == node.lods.end())
                     continue;
-                const QJsonObject lo = v.toObject();
-                byFile[lo.value(QLatin1String("file")).toInt()].push_back(
-                    {lo.value(QLatin1String("offset")).toInt(), lo.value(QLatin1String("count")).toInt()});
+                byFile[lo->second.file].push_back({lo->second.offset, lo->second.count});
                 break;
             }
             continue;
         }
-        const QJsonArray kids = node.value(QLatin1String("children")).toArray();
-        for (int i = kids.size() - 1; i >= 0; --i)
-            stack.push_back(kids[i].toObject());
+        for (auto kid = node.children.rbegin(); kid != node.children.rend(); ++kid)
+            stack.push_back(&*kid);
     }
 
     for (const auto &[file, ranges] : byFile) {
-        if (file < 0 || file >= filenames.size()) {
+        if (file < 0 || size_t(file) >= filenames.size()) {
             d = SplatData();
             d.error = QStringLiteral("lod-meta.json references file index %1").arg(file);
             return d;
         }
-        if (const auto decoded = decodeSog(src, joinRel(metaPath, filenames[file].toString()), ranges, &d);
+        if (const auto decoded = decodeSog(src, joinRel(metaPath, filenames[size_t(file)]), ranges, &d);
             !decoded) {
             d = SplatData();
             d.error = decoded.error();
@@ -466,7 +492,7 @@ SplatData loadSog(Source &src, const QString &metaPath, qint64 budget)
     }
     d.lodLevel = level;
     d.lodLevels = levels;
-    d.totalCount = qint64(counts[level].toDouble());
+    d.totalCount = qint64(counts[size_t(level)]);
     finishLoad(d);
     return d;
 }

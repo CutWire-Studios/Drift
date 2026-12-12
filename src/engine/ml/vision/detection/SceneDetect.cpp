@@ -1,6 +1,7 @@
 #include "engine/ml/vision/detection/SceneDetect.h"
 #include "core/base/CacheRoot.h"
 
+#include "core/base/Json.h"
 #include "engine/decode/readers/ClipReaderPool.h"
 #include "engine/ml/vision/detection/ObjectDetector.h"
 #include "engine/decode/probe/MediaProbe.h"
@@ -12,9 +13,6 @@
 #include <QDateTime>
 #include <QFileInfo>
 #include <QImage>
-#include <QJsonArray>
-#include <QJsonDocument>
-#include <QJsonObject>
 #include <QObject>
 #include <QSaveFile>
 #include <QStandardPaths>
@@ -23,6 +21,37 @@
 #include <cmath>
 
 namespace drift {
+
+struct SceneCacheScene
+{
+    double in = 0.0;
+    double out = 0.0;
+    double thumb = 0.0;
+    double motion = 0.0;
+    double loudness = 0.0;
+    double objects = 0.0;
+    double score = 0.0;
+    QStringList labels;
+};
+
+struct SceneCacheCut
+{
+    double at = 0.0;
+    double strength = 0.0;
+};
+
+struct SceneCacheFile
+{
+    int schema = 0;
+    QString source;
+    QString detector;
+    double thresholdUsed = 0.0;
+    bool adaptiveUsed = false;
+    bool objectsScanned = false;
+    std::vector<SceneCacheScene> scenes;
+    std::vector<SceneCacheCut> cuts;
+};
+
 namespace {
 
 // Scales the median absolute deviation into a consistent estimator of sigma for
@@ -558,42 +587,36 @@ bool loadCachedAnalysis(const SceneDetectRequest &request, SceneAnalysis *out)
     if (!file.open(QIODevice::ReadOnly))
         return false;
 
-    const QJsonObject root = QJsonDocument::fromJson(file.readAll()).object();
-    if (root.value(QStringLiteral("schema")).toInt() != kCacheSchema)
+    const auto parsed = json::read<SceneCacheFile>(file.readAll());
+    if (!parsed || parsed->schema != kCacheSchema || parsed->scenes.empty())
         return false;
-
-    const QJsonArray sceneArray = root.value(QStringLiteral("scenes")).toArray();
-    if (sceneArray.isEmpty())
-        return false;
+    const SceneCacheFile &root = *parsed;
 
     SceneAnalysis analysis;
-    analysis.detector = root.value(QStringLiteral("detector")).toString();
-    analysis.thresholdUsed = root.value(QStringLiteral("thresholdUsed")).toDouble();
-    analysis.adaptiveUsed = root.value(QStringLiteral("adaptiveUsed")).toBool();
-    analysis.objectsScanned = root.value(QStringLiteral("objectsScanned")).toBool();
+    analysis.detector = root.detector;
+    analysis.thresholdUsed = root.thresholdUsed;
+    analysis.adaptiveUsed = root.adaptiveUsed;
+    analysis.objectsScanned = root.objectsScanned;
 
-    for (const QJsonValue &value : sceneArray) {
-        const QJsonObject o = value.toObject();
+    for (const SceneCacheScene &o : root.scenes) {
         Scene scene;
-        scene.sourceIn = TimeUs(o.value(QStringLiteral("in")).toDouble());
-        scene.sourceOut = TimeUs(o.value(QStringLiteral("out")).toDouble());
-        scene.thumbnailUs = TimeUs(o.value(QStringLiteral("thumb")).toDouble());
-        scene.motion = o.value(QStringLiteral("motion")).toDouble();
-        scene.loudness = o.value(QStringLiteral("loudness")).toDouble();
-        scene.objects = o.value(QStringLiteral("objects")).toDouble();
-        scene.score = o.value(QStringLiteral("score")).toDouble();
-        for (const QJsonValue &label : o.value(QStringLiteral("labels")).toArray())
-            scene.labels.append(label.toString());
+        scene.sourceIn = TimeUs(o.in);
+        scene.sourceOut = TimeUs(o.out);
+        scene.thumbnailUs = TimeUs(o.thumb);
+        scene.motion = o.motion;
+        scene.loudness = o.loudness;
+        scene.objects = o.objects;
+        scene.score = o.score;
+        scene.labels = o.labels;
         if (scene.sourceOut <= scene.sourceIn)
             return false; // a partition this broken is not worth trusting
         analysis.scenes.append(scene);
     }
 
-    for (const QJsonValue &value : root.value(QStringLiteral("cuts")).toArray()) {
-        const QJsonObject o = value.toObject();
+    for (const SceneCacheCut &o : root.cuts) {
         SceneCut cut;
-        cut.sourceUs = TimeUs(o.value(QStringLiteral("at")).toDouble());
-        cut.strength = o.value(QStringLiteral("strength")).toDouble();
+        cut.sourceUs = TimeUs(o.at);
+        cut.strength = o.strength;
         analysis.cuts.append(cut);
     }
 
@@ -608,46 +631,28 @@ void storeCachedAnalysis(const SceneDetectRequest &request, const SceneAnalysis 
     if (!QDir().mkpath(cacheDir()))
         return;
 
-    QJsonArray sceneArray;
+    SceneCacheFile root;
+    root.schema = kCacheSchema;
+    // Not read back — the digest already covers identity. Here so a stale cache file
+    // can be traced to its source by hand.
+    root.source = request.path;
+    root.detector = analysis.detector;
+    root.thresholdUsed = analysis.thresholdUsed;
+    root.adaptiveUsed = analysis.adaptiveUsed;
+    root.objectsScanned = analysis.objectsScanned;
     for (const Scene &scene : analysis.scenes) {
-        QJsonArray labels;
-        for (const QString &label : scene.labels)
-            labels.append(label);
-        sceneArray.append(QJsonObject{
-            {QStringLiteral("in"), double(scene.sourceIn)},
-            {QStringLiteral("out"), double(scene.sourceOut)},
-            {QStringLiteral("thumb"), double(scene.thumbnailUs)},
-            {QStringLiteral("motion"), scene.motion},
-            {QStringLiteral("loudness"), scene.loudness},
-            {QStringLiteral("objects"), scene.objects},
-            {QStringLiteral("score"), scene.score},
-            {QStringLiteral("labels"), labels},
-        });
+        root.scenes.push_back(SceneCacheScene{double(scene.sourceIn), double(scene.sourceOut),
+                                              double(scene.thumbnailUs), scene.motion,
+                                              scene.loudness, scene.objects, scene.score,
+                                              scene.labels});
     }
-
-    QJsonArray cutArray;
-    for (const SceneCut &cut : analysis.cuts) {
-        cutArray.append(QJsonObject{{QStringLiteral("at"), double(cut.sourceUs)},
-                                    {QStringLiteral("strength"), cut.strength}});
-    }
-
-    const QJsonObject root{
-        {QStringLiteral("schema"), kCacheSchema},
-        // Not read back — the digest already covers identity. Here so a stale cache file
-        // can be traced to its source by hand.
-        {QStringLiteral("source"), request.path},
-        {QStringLiteral("detector"), analysis.detector},
-        {QStringLiteral("thresholdUsed"), analysis.thresholdUsed},
-        {QStringLiteral("adaptiveUsed"), analysis.adaptiveUsed},
-        {QStringLiteral("objectsScanned"), analysis.objectsScanned},
-        {QStringLiteral("scenes"), sceneArray},
-        {QStringLiteral("cuts"), cutArray},
-    };
+    for (const SceneCut &cut : analysis.cuts)
+        root.cuts.push_back(SceneCacheCut{double(cut.sourceUs), cut.strength});
 
     QSaveFile file(sceneCachePath(request));
     if (!file.open(QIODevice::WriteOnly))
         return;
-    file.write(QJsonDocument(root).toJson(QJsonDocument::Compact));
+    file.write(json::write(root));
     file.commit();
 }
 

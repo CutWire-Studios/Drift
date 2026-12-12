@@ -1,5 +1,6 @@
 #include "engine/ml/llm/LlamaServer.h"
 
+#include "core/base/Json.h"
 #include "engine/addons/PackageSearchPaths.h"
 
 #include <QDateTime>
@@ -7,8 +8,6 @@
 #include <QElapsedTimer>
 #include <QFileInfo>
 #include <QHostAddress>
-#include <QJsonDocument>
-#include <QJsonObject>
 #include <QNetworkAccessManager>
 #include <QNetworkProxy>
 #include <QNetworkReply>
@@ -25,9 +24,32 @@
 #include <QUrl>
 
 #include <memory>
+#include <optional>
 #include <utility>
 
 namespace drift::llm {
+
+struct CompletionRequestJson
+{
+    QString prompt;
+    int n_predict = 0;
+    int temperature = 0;
+    bool cache_prompt = true;
+};
+
+struct CompletionTimingsJson
+{
+    int prompt_n = 0;
+    int predicted_n = 0;
+    double prompt_ms = 0.0;
+    double predicted_ms = 0.0;
+};
+
+struct CompletionReplyJson
+{
+    std::optional<QString> content;
+    CompletionTimingsJson timings;
+};
 
 namespace {
 
@@ -288,13 +310,10 @@ void LlamaServer::send(const Pending &request)
     QNetworkRequest req(QUrl(QStringLiteral("http://127.0.0.1:%1/completion").arg(m_port)));
     req.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/json"));
     req.setTransferTimeout(300000);
-    const QJsonObject body{{QStringLiteral("prompt"), request.prompt},
-                           {QStringLiteral("n_predict"), request.nPredict},
-                           {QStringLiteral("temperature"), 0},
-                           {QStringLiteral("cache_prompt"), true}};
+    const CompletionRequestJson body{request.prompt, request.nPredict, 0, true};
     auto clock = std::make_shared<QElapsedTimer>();
     clock->start();
-    QNetworkReply *reply = m_net->post(req, QJsonDocument(body).toJson(QJsonDocument::Compact));
+    QNetworkReply *reply = m_net->post(req, json::write(body));
     const auto callback = request.callback;
     connect(reply, &QNetworkReply::finished, this, [this, reply, callback, clock] {
         reply->deleteLater();
@@ -305,17 +324,16 @@ void LlamaServer::send(const Pending &request)
         if (reply->error() != QNetworkReply::NoError) {
             c.error = reply->errorString();
         } else {
-            const QJsonObject json = QJsonDocument::fromJson(data).object();
-            if (!json.contains(QStringLiteral("content"))) {
+            const auto parsed = json::readTolerant<CompletionReplyJson>(data);
+            if (!parsed || !parsed->content) {
                 c.error = tr("Unexpected reply from llama-server.");
             } else {
                 c.ok = true;
-                c.content = json.value(QStringLiteral("content")).toString();
-                const QJsonObject t = json.value(QStringLiteral("timings")).toObject();
-                c.promptTokens = t.value(QStringLiteral("prompt_n")).toInt();
-                c.predictedTokens = t.value(QStringLiteral("predicted_n")).toInt();
-                c.promptMs = t.value(QStringLiteral("prompt_ms")).toDouble();
-                c.predictedMs = t.value(QStringLiteral("predicted_ms")).toDouble();
+                c.content = *parsed->content;
+                c.promptTokens = parsed->timings.prompt_n;
+                c.predictedTokens = parsed->timings.predicted_n;
+                c.promptMs = parsed->timings.prompt_ms;
+                c.predictedMs = parsed->timings.predicted_ms;
             }
         }
         touchIdle();

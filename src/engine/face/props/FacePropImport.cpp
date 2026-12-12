@@ -1,5 +1,6 @@
 #include "engine/face/props/FacePropImport.h"
 
+#include "core/base/Json.h"
 #include "core/base/ZipArchive.h"
 
 #include <QCoreApplication>
@@ -7,15 +8,70 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QHash>
-#include <QJsonArray>
-#include <QJsonDocument>
-#include <QJsonObject>
 #include <QRandomGenerator>
 #include <QSet>
 #include <QRegularExpression>
 
 #include <cmath>
 #include <functional>
+#include <optional>
+#include <vector>
+
+struct FacePropParamsJson
+{
+    std::optional<double> scale;
+    std::optional<double> offsetX;
+    std::optional<double> offsetY;
+    std::optional<double> offsetZ;
+    std::optional<double> rotX;
+    std::optional<double> rotY;
+    std::optional<double> rotZ;
+    std::optional<double> occlusionSize;
+    std::optional<double> occlusionOffset;
+    std::optional<double> occlusionDepth;
+    std::optional<bool> occlusion;
+};
+
+struct FacePropVariantJson
+{
+    QString id;
+    QString model;
+    QString file;
+    QString thumbnail;
+    QString name;
+    QString description;
+    std::optional<QStringList> tags;
+    std::optional<FacePropParamsJson> params;
+};
+
+struct FacePropManifestJson
+{
+    QString type;
+    int schema = 1;
+    std::optional<QString> id;
+    QString name;
+    QString model;
+    QString thumbnail;
+    QString description;
+    QString license;
+    QStringList tags;
+    FacePropParamsJson params;
+    std::optional<std::vector<FacePropVariantJson>> variants;
+};
+
+struct FacePropManifestFile
+{
+    int schema = 1;
+    QString type;
+    QString id;
+    QString name;
+    QString model;
+    std::optional<QString> thumbnail;
+    std::optional<QString> description;
+    std::optional<QString> license;
+    std::optional<QStringList> tags;
+    std::optional<QVariantMap> params;
+};
 
 namespace {
 
@@ -73,32 +129,22 @@ bool writeFile(const QString &path, const QByteArray &data)
 
 QByteArray manifestToJson(const FacePropManifest &manifest)
 {
-    QJsonObject root{
-        {QStringLiteral("schema"), 1},
-        {QStringLiteral("type"), QStringLiteral("face-prop")},
-        {QStringLiteral("id"), manifest.id},
-        {QStringLiteral("name"), manifest.name},
-        {QStringLiteral("model"), manifest.model},
-    };
+    FacePropManifestFile root;
+    root.type = QStringLiteral("face-prop");
+    root.id = manifest.id;
+    root.name = manifest.name;
+    root.model = manifest.model;
     if (!manifest.thumbnail.isEmpty())
-        root.insert(QStringLiteral("thumbnail"), manifest.thumbnail);
+        root.thumbnail = manifest.thumbnail;
     if (!manifest.description.isEmpty())
-        root.insert(QStringLiteral("description"), manifest.description);
+        root.description = manifest.description;
     if (!manifest.license.isEmpty())
-        root.insert(QStringLiteral("license"), manifest.license);
-    if (!manifest.tags.isEmpty()) {
-        QJsonArray tags;
-        for (const QString &tag : manifest.tags)
-            tags.append(tag);
-        root.insert(QStringLiteral("tags"), tags);
-    }
-    if (!manifest.params.isEmpty()) {
-        QJsonObject params;
-        for (auto it = manifest.params.cbegin(); it != manifest.params.cend(); ++it)
-            params.insert(it.key(), QJsonValue::fromVariant(it.value()));
-        root.insert(QStringLiteral("params"), params);
-    }
-    return QJsonDocument(root).toJson(QJsonDocument::Compact);
+        root.license = manifest.license;
+    if (!manifest.tags.isEmpty())
+        root.tags = manifest.tags;
+    if (!manifest.params.isEmpty())
+        root.params = manifest.params;
+    return drift::json::write(root);
 }
 
 [[nodiscard]] Expected<> installOneDesign(const QString &destRoot, const FacePropManifest &manifest,
@@ -191,110 +237,98 @@ Expected<> parseFacePropManifest(const QByteArray &json, const QString &fallback
 {
     const auto fail = [](const QString &message) { return std::unexpected(message); };
 
-    QJsonParseError parseError;
-    const QJsonDocument doc = QJsonDocument::fromJson(json, &parseError);
-    if (!doc.isObject())
-        return fail(QCoreApplication::translate("FacePropImport", "prop.json is not valid JSON"));
-    const QJsonObject root = doc.object();
+    const auto parsed = drift::json::readTolerant<FacePropManifestJson>(json);
+    if (!parsed)
+        return fail(QCoreApplication::translate("FacePropImport", "prop.json is not valid JSON: %1")
+                        .arg(parsed.error()));
+    const FacePropManifestJson &root = *parsed;
 
-    if (root.value(QStringLiteral("type")).toString() != QLatin1String("face-prop"))
+    if (root.type != QLatin1String("face-prop"))
         return fail(QCoreApplication::translate("FacePropImport", "prop.json is not a face prop"));
-    if (root.value(QStringLiteral("schema")).toInt(1) > 1)
+    if (root.schema > 1)
         return fail(QCoreApplication::translate("FacePropImport",
                                                 "prop.json needs a newer version of Drift"));
 
     FacePropManifest m;
-    m.id = root.contains(QStringLiteral("id")) ? root.value(QStringLiteral("id")).toString()
-                                               : sanitizeId(fallbackId);
+    m.id = root.id ? *root.id : sanitizeId(fallbackId);
     if (!validId(m.id))
         return fail(QCoreApplication::translate("FacePropImport", "invalid prop id “%1”").arg(m.id));
-    m.name = root.value(QStringLiteral("name")).toString().trimmed();
+    m.name = root.name.trimmed();
     if (m.name.isEmpty())
         m.name = m.id;
 
-    m.model = root.value(QStringLiteral("model")).toString();
+    m.model = root.model;
     if (!plainFileName(m.model) || !m.model.endsWith(QLatin1String(".glb"), Qt::CaseInsensitive))
         return fail(QCoreApplication::translate("FacePropImport",
                                                 "prop.json must name a .glb model in the prop folder"));
-    m.thumbnail = root.value(QStringLiteral("thumbnail")).toString();
+    m.thumbnail = root.thumbnail;
     if (!m.thumbnail.isEmpty() && !plainFileName(m.thumbnail))
         return fail(QCoreApplication::translate("FacePropImport",
                                                 "prop.json thumbnail must be a file in the prop folder"));
     if (m.thumbnail == m.model || m.thumbnail == kManifestName)
         return fail(QCoreApplication::translate("FacePropImport", "prop.json names the same file twice"));
 
-    m.description = root.value(QStringLiteral("description")).toString();
-    m.license = root.value(QStringLiteral("license")).toString();
-    for (const QJsonValue &tag : root.value(QStringLiteral("tags")).toArray()) {
-        if (tag.isString())
-            m.tags.append(tag.toString());
-    }
+    m.description = root.description;
+    m.license = root.license;
+    m.tags = root.tags;
 
-    const auto readParams = [&](const QJsonObject &params, QVariantMap *into) -> Expected<> {
-        static const QStringList numericKeys{
-            QStringLiteral("scale"),           QStringLiteral("offsetX"),
-            QStringLiteral("offsetY"),         QStringLiteral("offsetZ"),
-            QStringLiteral("rotX"),            QStringLiteral("rotY"),
-            QStringLiteral("rotZ"),            QStringLiteral("occlusionSize"),
-            QStringLiteral("occlusionOffset"), QStringLiteral("occlusionDepth"),
+    const auto readParams = [&](const FacePropParamsJson &params, QVariantMap *into) -> Expected<> {
+        const std::pair<const char *, const std::optional<double> *> numeric[] = {
+            {"scale", &params.scale},
+            {"offsetX", &params.offsetX},
+            {"offsetY", &params.offsetY},
+            {"offsetZ", &params.offsetZ},
+            {"rotX", &params.rotX},
+            {"rotY", &params.rotY},
+            {"rotZ", &params.rotZ},
+            {"occlusionSize", &params.occlusionSize},
+            {"occlusionOffset", &params.occlusionOffset},
+            {"occlusionDepth", &params.occlusionDepth},
         };
-        for (const QString &key : numericKeys) {
-            if (!params.contains(key))
+        for (const auto &[key, value] : numeric) {
+            if (!*value)
                 continue;
-            const QJsonValue v = params.value(key);
-            if (!v.isDouble() || !std::isfinite(v.toDouble()))
-                return fail(QCoreApplication::translate("FacePropImport", "param “%1” must be a number").arg(key));
-            into->insert(key, v.toDouble());
+            if (!std::isfinite(**value))
+                return fail(QCoreApplication::translate("FacePropImport", "param “%1” must be a number")
+                                .arg(QLatin1String(key)));
+            into->insert(QLatin1String(key), **value);
         }
-        if (params.contains(QStringLiteral("occlusion"))) {
-            const QJsonValue v = params.value(QStringLiteral("occlusion"));
-            if (!v.isBool())
-                return fail(QCoreApplication::translate("FacePropImport", "param “occlusion” must be true or false"));
-            into->insert(QStringLiteral("occlusion"), v.toBool());
-        }
+        if (params.occlusion)
+            into->insert(QStringLiteral("occlusion"), *params.occlusion);
         return Expected<>();
     };
-    if (const auto r = readParams(root.value(QStringLiteral("params")).toObject(), &m.params); !r)
+    if (const auto r = readParams(root.params, &m.params); !r)
         return r;
 
-    const QJsonValue variantsValue = root.value(QStringLiteral("variants"));
-    if (!variantsValue.isUndefined() && !variantsValue.isNull()) {
-        if (!variantsValue.isArray())
-            return fail(QCoreApplication::translate("FacePropImport", "variants must be a list"));
+    if (root.variants) {
         QSet<QString> seen;
-        for (const QJsonValue &item : variantsValue.toArray()) {
-            if (!item.isObject())
-                return fail(QCoreApplication::translate("FacePropImport", "a variant must be an object"));
-            const QJsonObject o = item.toObject();
+        for (const FacePropVariantJson &o : *root.variants) {
             FacePropVariant variant;
-            variant.id = o.value(QStringLiteral("id")).toString();
+            variant.id = o.id;
             if (!validId(variant.id) || seen.contains(variant.id))
                 return fail(QCoreApplication::translate("FacePropImport", "invalid variant id “%1”")
                                 .arg(variant.id));
             seen.insert(variant.id);
-            variant.model = o.value(QStringLiteral("model")).toString();
+            variant.model = o.model;
             if (variant.model.isEmpty())
-                variant.model = o.value(QStringLiteral("file")).toString();
+                variant.model = o.file;
             if (!plainFileName(variant.model) || !variant.model.endsWith(QLatin1String(".glb"), Qt::CaseInsensitive))
                 return fail(QCoreApplication::translate("FacePropImport",
                                                         "a variant must name a .glb model in the prop folder"));
-            variant.thumbnail = o.value(QStringLiteral("thumbnail")).toString();
+            variant.thumbnail = o.thumbnail;
             if (!variant.thumbnail.isEmpty() && !plainFileName(variant.thumbnail))
                 return fail(QCoreApplication::translate("FacePropImport",
                                                         "a variant thumbnail must be a file in the prop folder"));
             if (variant.thumbnail == variant.model || variant.thumbnail == kManifestName)
                 return fail(QCoreApplication::translate("FacePropImport", "a variant names the same file twice"));
-            variant.name = o.value(QStringLiteral("name")).toString().trimmed();
-            variant.description = o.value(QStringLiteral("description")).toString();
-            if (o.contains(QStringLiteral("tags"))) {
+            variant.name = o.name.trimmed();
+            variant.description = o.description;
+            if (o.tags) {
                 variant.hasTags = true;
-                for (const QJsonValue &tag : o.value(QStringLiteral("tags")).toArray()) {
-                    if (tag.isString())
-                        variant.tags.append(tag.toString());
-                }
+                variant.tags = *o.tags;
             }
-            if (o.contains(QStringLiteral("params"))) {
-                if (const auto r = readParams(o.value(QStringLiteral("params")).toObject(), &variant.params); !r)
+            if (o.params) {
+                if (const auto r = readParams(*o.params, &variant.params); !r)
                     return r;
                 variant.hasParams = true;
             }

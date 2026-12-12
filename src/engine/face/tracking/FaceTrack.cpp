@@ -1,5 +1,6 @@
 #include "engine/face/tracking/FaceTrack.h"
 
+#include "core/base/Json.h"
 #include "engine/face/tracking/Face111.h"
 #include "engine/gpu/effects/GpuEffectDefinition.h"
 
@@ -9,9 +10,6 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QHash>
-#include <QJsonArray>
-#include <QJsonDocument>
-#include <QJsonObject>
 #include <QMutex>
 #include <QMutexLocker>
 #include <QRandomGenerator>
@@ -21,8 +19,33 @@
 
 #include <algorithm>
 #include <cmath>
+#include <optional>
+#include <variant>
+#include <vector>
 
 namespace drift {
+
+struct FaceTrackFaceJson
+{
+    std::vector<double> f;
+    std::optional<QString> c;
+    std::optional<std::vector<double>> k;
+    std::optional<std::vector<double>> p;
+    std::optional<QString> m;
+};
+
+// A face is a bare array of numbers in a v1 file and an object in v2.
+using FaceTrackFaceEntry = std::variant<std::vector<double>, FaceTrackFaceJson>;
+
+struct FaceTrackFile
+{
+    int version = 0;
+    int fps = 0;
+    qint64 startSrcUs = 0;
+    std::optional<double> frameAspect;
+    std::vector<std::vector<FaceTrackFaceEntry>> frames;
+};
+
 namespace {
 
 // v1 wrote each face as a bare array of 24 numbers. v2 writes an object so the contour loops and
@@ -37,7 +60,7 @@ constexpr int kPoseFields = 8;
 
 // Contour points are quantized to uint16 rather than written as JSON numbers. 128 points is 512
 // bytes packed (683 base64) against roughly 2.2 KB spelled out, and decoding is one fromBase64
-// plus a memcpy loop instead of 256 QJsonValue constructions per face per frame — which matters
+// plus a memcpy loop instead of 256 JSON numbers per face per frame — which matters
 // because loadFaceTrackCached parses on the compositor thread.
 //
 // The range has to cover width-normalized y, which reaches the frame aspect: 1.78 for 9:16
@@ -127,117 +150,116 @@ bool decodeMesh(const QString &base64, QList<QVector3D> *out)
 // The 24 v1 fields, rounded to five decimals: that is a twentieth of a pixel across a 4K frame,
 // far below anything a warp can show, and it keeps the sidecar roughly a third of the size full
 // doubles would need.
-QJsonArray appendCoreFields(const FaceAnchors &a)
+std::vector<double> coreFields(const FaceAnchors &a)
 {
     auto round5 = [](double v) { return std::round(v * 100000.0) / 100000.0; };
-    QJsonArray f;
-    f.append(a.valid ? 1 : 0);
+    std::vector<double> f;
+    f.reserve(kFieldsPerFace);
+    f.push_back(a.valid ? 1 : 0);
     for (const QPointF &p : {a.leftEye, a.rightEye, a.noseTip, a.mouthCenter, a.mouthLeft,
                              a.mouthRight, a.chin, a.forehead, a.faceCenter}) {
-        f.append(round5(p.x()));
-        f.append(round5(p.y()));
+        f.push_back(round5(p.x()));
+        f.push_back(round5(p.y()));
     }
-    f.append(round5(a.faceRx));
-    f.append(round5(a.faceRy));
-    f.append(round5(a.angle));
-    f.append(round5(a.eyeRadius));
-    f.append(round5(a.score));
+    f.push_back(round5(a.faceRx));
+    f.push_back(round5(a.faceRy));
+    f.push_back(round5(a.angle));
+    f.push_back(round5(a.eyeRadius));
+    f.push_back(round5(a.score));
     return f;
 }
 
-void appendFace(QJsonArray *out, const FaceAnchors &a)
+FaceTrackFaceEntry faceEntry(const FaceAnchors &a)
 {
     // Same five decimals the core fields use. Left raw, a quaternion component serializes with up
     // to seventeen significant digits, which would cost more per frame than the packed contour
     // blob does — for precision far below what any of this can express.
     auto round5 = [](double v) { return std::round(v * 100000.0) / 100000.0; };
 
-    QJsonObject face;
-    face[QStringLiteral("f")] = appendCoreFields(a);
+    FaceTrackFaceJson face;
+    face.f = coreFields(a);
     if (a.hasContours && a.contour.size() == contour::kTotalPoints) {
-        face[QStringLiteral("c")] = encodeContour(a.contour);
+        face.c = encodeContour(a.contour);
         // Cheeks are centroids rather than contour vertices, so they travel as plain numbers
         // instead of joining the packed loop.
-        face[QStringLiteral("k")] = QJsonArray{round5(a.cheekLeft.x()), round5(a.cheekLeft.y()),
-                                               round5(a.cheekRight.x()), round5(a.cheekRight.y())};
+        face.k = std::vector<double>{round5(a.cheekLeft.x()), round5(a.cheekLeft.y()),
+                                     round5(a.cheekRight.x()), round5(a.cheekRight.y())};
     }
     if (a.hasPose) {
         // Six decimals on the quaternion: it is a direction, and five would show up as about a
         // hundredth of a degree of jitter on a prop mounted to it.
         auto round6 = [](double v) { return std::round(v * 1000000.0) / 1000000.0; };
-        face[QStringLiteral("p")] = QJsonArray{round6(a.poseQx),    round6(a.poseQy),
-                                               round6(a.poseQz),    round6(a.poseQw),
-                                               round5(a.poseScale), round5(a.poseOx),
-                                               round5(a.poseOy),    round5(a.poseOz)};
+        face.p = std::vector<double>{round6(a.poseQx),    round6(a.poseQy),
+                                     round6(a.poseQz),    round6(a.poseQw),
+                                     round5(a.poseScale), round5(a.poseOx),
+                                     round5(a.poseOy),    round5(a.poseOz)};
     }
     if (a.hasMesh && a.mesh.size() == kFaceMeshPoints)
-        face[QStringLiteral("m")] = encodeMesh(a.mesh);
-    out->append(face);
+        face.m = encodeMesh(a.mesh);
+    return face;
 }
 
-bool readCoreFields(const QJsonArray &f, FaceAnchors *a)
+bool readCoreFields(const std::vector<double> &f, FaceAnchors *a)
 {
-    if (f.size() != kFieldsPerFace)
+    if (f.size() != size_t(kFieldsPerFace))
         return false;
-    int i = 0;
-    a->valid = f.at(i++).toInt() != 0;
+    size_t i = 0;
+    a->valid = int(f[i++]) != 0;
     QPointF *points[] = {&a->leftEye, &a->rightEye,  &a->noseTip, &a->mouthCenter, &a->mouthLeft,
                          &a->mouthRight, &a->chin, &a->forehead, &a->faceCenter};
     for (QPointF *p : points) {
-        const double x = f.at(i++).toDouble();
-        const double y = f.at(i++).toDouble();
+        const double x = f[i++];
+        const double y = f[i++];
         *p = QPointF(x, y);
     }
-    a->faceRx = f.at(i++).toDouble();
-    a->faceRy = f.at(i++).toDouble();
-    a->angle = f.at(i++).toDouble();
-    a->eyeRadius = f.at(i++).toDouble();
-    a->score = f.at(i++).toDouble();
+    a->faceRx = f[i++];
+    a->faceRy = f[i++];
+    a->angle = f[i++];
+    a->eyeRadius = f[i++];
+    a->score = f[i++];
     return true;
 }
 
 // Dispatches on shape, not on the file's version field: an array is a v1 face, an object is a v2
 // one. That keeps a mixed or hand-edited file readable and means the version check stays a single
 // range test.
-bool readFace(const QJsonValue &value, FaceAnchors *a)
+bool readFace(const FaceTrackFaceEntry &entry, FaceAnchors *a)
 {
-    if (value.isArray())
-        return readCoreFields(value.toArray(), a);
-    if (!value.isObject())
+    if (const auto *v1 = std::get_if<std::vector<double>>(&entry))
+        return readCoreFields(*v1, a);
+
+    const FaceTrackFaceJson &face = std::get<FaceTrackFaceJson>(entry);
+    if (!readCoreFields(face.f, a))
         return false;
 
-    const QJsonObject face = value.toObject();
-    if (!readCoreFields(face.value(QStringLiteral("f")).toArray(), a))
-        return false;
-
-    if (face.contains(QStringLiteral("c"))) {
-        if (!decodeContour(face.value(QStringLiteral("c")).toString(), &a->contour))
+    if (face.c) {
+        if (!decodeContour(*face.c, &a->contour))
             return false;
         a->hasContours = true;
-        const QJsonArray cheeks = face.value(QStringLiteral("k")).toArray();
-        if (cheeks.size() == 4) {
-            a->cheekLeft = QPointF(cheeks.at(0).toDouble(), cheeks.at(1).toDouble());
-            a->cheekRight = QPointF(cheeks.at(2).toDouble(), cheeks.at(3).toDouble());
+        if (face.k && face.k->size() == 4) {
+            const std::vector<double> &cheeks = *face.k;
+            a->cheekLeft = QPointF(cheeks[0], cheeks[1]);
+            a->cheekRight = QPointF(cheeks[2], cheeks[3]);
         }
     }
 
-    const QJsonArray pose = face.value(QStringLiteral("p")).toArray();
-    if (pose.size() == kPoseFields) {
-        a->poseQx = pose.at(0).toDouble();
-        a->poseQy = pose.at(1).toDouble();
-        a->poseQz = pose.at(2).toDouble();
-        a->poseQw = pose.at(3).toDouble();
-        a->poseScale = pose.at(4).toDouble();
-        a->poseOx = pose.at(5).toDouble();
-        a->poseOy = pose.at(6).toDouble();
-        a->poseOz = pose.at(7).toDouble();
+    if (face.p && face.p->size() == size_t(kPoseFields)) {
+        const std::vector<double> &pose = *face.p;
+        a->poseQx = pose[0];
+        a->poseQy = pose[1];
+        a->poseQz = pose[2];
+        a->poseQw = pose[3];
+        a->poseScale = pose[4];
+        a->poseOx = pose[5];
+        a->poseOy = pose[6];
+        a->poseOz = pose[7];
         a->hasPose = true;
     }
 
     // Absent `"m"` is the pre-mesh v2 shape, not an error — those tracks still drive warps and
     // makeup. A present but wrong-sized blob is refused, same as contours.
-    if (face.contains(QStringLiteral("m"))) {
-        if (!decodeMesh(face.value(QStringLiteral("m")).toString(), &a->mesh))
+    if (face.m) {
+        if (!decodeMesh(*face.m, &a->mesh))
             return false;
         a->hasMesh = true;
     }
@@ -700,28 +722,28 @@ QString faceSwapSourcePath(const QString &photoPath)
 
 Expected<> writeFaceTrack(const QString &path, const FaceTrack &track)
 {
-    QJsonObject root;
-    root[QStringLiteral("version")] = kFormatVersion;
-    root[QStringLiteral("fps")] = track.fps;
-    root[QStringLiteral("startSrcUs")] = qint64(track.startSrcUs);
+    FaceTrackFile root;
+    root.version = kFormatVersion;
+    root.fps = track.fps;
+    root.startSrcUs = qint64(track.startSrcUs);
     if (track.frameAspect > 0.0)
-        root[QStringLiteral("frameAspect")] = track.frameAspect;
+        root.frameAspect = track.frameAspect;
 
-    QJsonArray frames;
+    root.frames.reserve(size_t(track.frames.size()));
     for (const FaceTrackFrame &frame : track.frames) {
-        QJsonArray faces;
+        std::vector<FaceTrackFaceEntry> faces;
+        faces.reserve(size_t(frame.faces.size()));
         for (const FaceAnchors &a : frame.faces)
-            appendFace(&faces, a);
-        frames.append(faces);
+            faces.push_back(faceEntry(a));
+        root.frames.push_back(std::move(faces));
     }
-    root[QStringLiteral("frames")] = frames;
 
     const QString partPath = path + QStringLiteral(".part");
     QFile f(partPath);
     if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
         return std::unexpected(QStringLiteral("Could not write %1").arg(partPath));
     }
-    f.write(QJsonDocument(root).toJson(QJsonDocument::Compact));
+    f.write(json::write(root));
     f.close();
 
     QFile::remove(path);
@@ -739,32 +761,28 @@ Expected<> readFaceTrack(const QString &path, FaceTrack *out)
         return std::unexpected(QStringLiteral("Could not read %1").arg(path));
     }
 
-    QJsonParseError parseError{};
-    const QJsonDocument doc = QJsonDocument::fromJson(f.readAll(), &parseError);
-    if (parseError.error != QJsonParseError::NoError || !doc.isObject()) {
-        return std::unexpected(QStringLiteral("Face track %1 is not valid JSON").arg(path));
+    const auto parsed = json::read<FaceTrackFile>(f.readAll());
+    if (!parsed) {
+        return std::unexpected(QStringLiteral("Face track %1 is not valid: %2").arg(path, parsed.error()));
     }
 
     // Reject the future, accept the past. A v1 sidecar has no contours, so makeup effects see
     // u_faceHasContours = 0 and pass through, while every warp effect keeps working untouched —
     // which is the whole point of not hard-breaking on the version bump.
-    const QJsonObject root = doc.object();
-    const int version = root.value(QStringLiteral("version")).toInt();
-    if (version < 1 || version > kFormatVersion) {
+    const FaceTrackFile &root = *parsed;
+    if (root.version < 1 || root.version > kFormatVersion) {
         return std::unexpected(QStringLiteral("Face track %1 has an unsupported format version").arg(path));
     }
 
-    out->fps = root.value(QStringLiteral("fps")).toInt();
-    out->startSrcUs = TimeUs(root.value(QStringLiteral("startSrcUs")).toInteger(0));
-    out->frameAspect = root.value(QStringLiteral("frameAspect")).toDouble(0.0);
+    out->fps = root.fps;
+    out->startSrcUs = TimeUs(root.startSrcUs);
+    out->frameAspect = root.frameAspect.value_or(0.0);
     out->frames.clear();
 
-    const QJsonArray frames = root.value(QStringLiteral("frames")).toArray();
-    out->frames.reserve(frames.size());
-    for (const QJsonValue &frameValue : frames) {
+    out->frames.reserve(qsizetype(root.frames.size()));
+    for (const std::vector<FaceTrackFaceEntry> &faces : root.frames) {
         FaceTrackFrame frame;
-        const QJsonArray faces = frameValue.toArray();
-        for (const QJsonValue &faceValue : faces) {
+        for (const FaceTrackFaceEntry &faceValue : faces) {
             FaceAnchors a;
             if (!readFace(faceValue, &a)) {
                 return std::unexpected(QStringLiteral("Face track %1 has a malformed entry").arg(path));
