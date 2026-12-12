@@ -8,6 +8,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonArray>
+#include <QJsonDocument>
 #include <QJsonObject>
 #include <QPointF>
 #include <QSet>
@@ -266,6 +267,7 @@ private slots:
     void transitionEasingRemapsProgress();
     void bezierCurveShapesProgress();
     void bezierShapeRoundTrips();
+    void easingAndFadeShapeJsonUnchanged();
     void clipAnimationBezierHandlesRoundTrip();
     void clipAnimationProgressWindows();
     void textEaseParsesCubicBezier();
@@ -5902,6 +5904,64 @@ void CoreTest::textEaseParsesCubicBezier()
     QCOMPARE(textEaseSpecFromJson(QJsonValue(QStringLiteral("back"))).kind, TextEaseKind::Back);
     QCOMPARE(textEaseSpecFromJson(QJsonValue(QStringLiteral("cubic-bezier(2,0,1,1)"))).kind,
              TextEaseKind::EaseOut);
+}
+
+// Easing specs and fade shapes are written through Glaze; these are the exact bytes the
+// hand-written QJsonObject writers produced, so saved projects and preset files do not change.
+void CoreTest::easingAndFadeShapeJsonUnchanged()
+{
+    const auto compact = [](const QJsonValue &value) {
+        return value.isArray() ? QJsonDocument(value.toArray()).toJson(QJsonDocument::Compact)
+                               : QJsonDocument(value.toObject()).toJson(QJsonDocument::Compact);
+    };
+
+    drift::EasingSpec hold;
+    hold.kind = drift::EasingSpec::Kind::Hold;
+    drift::EasingSpec elastic = drift::findBuiltinEasingPreset(QStringLiteral("elasticOut"))->spec;
+    elastic.amplitude = 1.5;
+    elastic.period = 0.4;
+    drift::EasingSpec noFn;
+    noFn.kind = drift::EasingSpec::Kind::Function;
+    drift::EasingSpec bezier;
+    bezier.kind = drift::EasingSpec::Kind::Bezier;
+    bezier.x1 = 0.25;
+    bezier.y1 = 0.1;
+    bezier.x2 = 0.25;
+    const std::pair<drift::EasingSpec, QByteArray> specs[] = {
+        {drift::EasingSpec{}, R"({"kind":"linear"})"},
+        {hold, R"({"kind":"hold"})"},
+        {bezier, R"({"kind":"bezier","x1":0.25,"x2":0.25,"y1":0.1,"y2":1})"},
+        {elastic, R"({"amplitude":1.5,"fn":"elasticOut","kind":"function","period":0.4})"},
+        {noFn, R"({"amplitude":1,"fn":"","kind":"function","period":0.3})"},
+    };
+    for (const auto &[spec, bytes] : specs) {
+        QCOMPARE(compact(spec.toJson()), bytes);
+        QVERIFY(drift::EasingSpec::fromJson(spec.toJson()).approxEquals(spec, 0.0));
+    }
+    // Missing fields keep their defaults and fields another kind uses are ignored, as before.
+    const drift::EasingSpec partial = drift::EasingSpec::fromJson(
+        QJsonObject{{QStringLiteral("kind"), QStringLiteral("bezier")}, {QStringLiteral("x1"), 0.3}});
+    QCOMPARE(partial.x1, 0.3);
+    QCOMPARE(partial.y2, 1.0);
+    const drift::EasingSpec linear = drift::EasingSpec::fromJson(
+        QJsonObject{{QStringLiteral("kind"), QStringLiteral("linear")}, {QStringLiteral("x1"), 0.3}});
+    QCOMPARE(linear.x1, 0.0);
+
+    drift::FadeShape polyline;
+    polyline.setPoints({QPointF(0.0, 0.0), QPointF(0.5, 0.8), QPointF(1.0, 1.0)});
+    QCOMPARE(compact(polyline.toJson()), QByteArray(R"([{"g":0,"t":0},{"g":0.8,"t":0.5},{"g":1,"t":1}])"));
+    QCOMPARE(compact(drift::FadeShape{}.toJson()), QByteArray("[]"));
+    drift::FadeShape handles;
+    handles.setHandles(QPointF(0.2, 0.1), QPointF(0.8, 0.9));
+    QCOMPARE(compact(handles.toJson()), QByteArray(R"({"c1":[0.2,0.1],"c2":[0.8,0.9],"points":[]})"));
+
+    QCOMPARE(drift::FadeShape::fromJson(polyline.toJson()).points(), polyline.points());
+    const drift::FadeShape readHandles = drift::FadeShape::fromJson(handles.toJson());
+    QVERIFY(readHandles.hasHandles());
+    QCOMPARE(readHandles.handle2(), QPointF(0.8, 0.9));
+    // An empty or missing shape reads as the default diagonal, as it always has.
+    QCOMPARE(drift::FadeShape::fromJson(QJsonValue()).points().size(), 2);
+    QCOMPARE(drift::FadeShape::fromJson(QJsonArray()).points().size(), 2);
 }
 
 void CoreTest::bezierShapeRoundTrips()

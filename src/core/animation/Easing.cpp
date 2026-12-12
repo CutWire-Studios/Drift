@@ -1,11 +1,76 @@
 #include "core/animation/Easing.h"
 
 #include "core/base/Bezier.h"
+#include "core/base/Json.h"
 
 #include <QCoreApplication>
-#include <QJsonValue>
+#include <QDebug>
+#include <QJsonDocument>
 #include <QStringList>
 #include <QtMath>
+
+namespace drift::json::wire {
+
+// Field names are in alphabetical order, the order QJsonObject wrote them in. Only the fields the
+// kind uses are set, so a "hold" is {"kind":"hold"} as before.
+struct EasingSpecJson
+{
+    std::optional<double> amplitude;
+    // A string, not EasingFn: EasingFn::None is the empty name, which Glaze 9.1 cannot spell as an
+    // enum key (it writes "fn": with no value).
+    std::optional<QString> fn;
+    EasingSpec::Kind kind = EasingSpec::Kind::Linear;
+    std::optional<double> period;
+    std::optional<double> x1;
+    std::optional<double> x2;
+    std::optional<double> y1;
+    std::optional<double> y2;
+};
+
+} // namespace drift::json::wire
+
+template <>
+struct glz::meta<drift::EasingSpec::Kind>
+{
+    using enum drift::EasingSpec::Kind;
+    static constexpr auto value = glz::enumerate("linear", Linear, "hold", Hold, "bezier", Bezier, "function", Function);
+};
+
+template <>
+struct glz::meta<drift::EasingSpec>
+{
+    using Wire = drift::json::wire::EasingSpecJson;
+    static constexpr auto value = glz::custom<
+        [](drift::EasingSpec &spec, const Wire &in) {
+            spec = drift::EasingSpec{};
+            spec.kind = in.kind;
+            if (in.kind == drift::EasingSpec::Kind::Bezier) {
+                spec.x1 = in.x1.value_or(spec.x1);
+                spec.y1 = in.y1.value_or(spec.y1);
+                spec.x2 = in.x2.value_or(spec.x2);
+                spec.y2 = in.y2.value_or(spec.y2);
+            } else if (in.kind == drift::EasingSpec::Kind::Function) {
+                spec.fn = drift::easingFnFromString(in.fn.value_or(QString()));
+                spec.amplitude = in.amplitude.value_or(spec.amplitude);
+                spec.period = in.period.value_or(spec.period);
+            }
+        },
+        [](const drift::EasingSpec &spec) {
+            Wire out;
+            out.kind = spec.kind;
+            if (spec.kind == drift::EasingSpec::Kind::Bezier) {
+                out.x1 = spec.x1;
+                out.y1 = spec.y1;
+                out.x2 = spec.x2;
+                out.y2 = spec.y2;
+            } else if (spec.kind == drift::EasingSpec::Kind::Function) {
+                out.fn = drift::easingFnToString(spec.fn);
+                out.amplitude = spec.amplitude;
+                out.period = spec.period;
+            }
+            return out;
+        }>;
+};
 
 namespace drift {
 
@@ -185,49 +250,17 @@ double evaluateEasingFn(EasingFn fn, double u, double amplitude, double period)
 
 QJsonObject EasingSpec::toJson() const
 {
-    switch (kind) {
-    case Kind::Hold:
-        return QJsonObject{{QStringLiteral("kind"), QStringLiteral("hold")}};
-    case Kind::Bezier:
-        return QJsonObject{
-            {QStringLiteral("kind"), QStringLiteral("bezier")},
-            {QStringLiteral("x1"), x1},
-            {QStringLiteral("y1"), y1},
-            {QStringLiteral("x2"), x2},
-            {QStringLiteral("y2"), y2},
-        };
-    case Kind::Function:
-        return QJsonObject{
-            {QStringLiteral("kind"), QStringLiteral("function")},
-            {QStringLiteral("fn"), easingFnToString(fn)},
-            {QStringLiteral("amplitude"), amplitude},
-            {QStringLiteral("period"), period},
-        };
-    case Kind::Linear:
-        break;
-    }
-    return QJsonObject{{QStringLiteral("kind"), QStringLiteral("linear")}};
+    return QJsonDocument::fromJson(json::write(*this)).object();
 }
 
 EasingSpec EasingSpec::fromJson(const QJsonObject &object)
 {
-    EasingSpec spec;
-    const QString kind = object.value(QStringLiteral("kind")).toString();
-    if (kind == QLatin1String("hold")) {
-        spec.kind = Kind::Hold;
-    } else if (kind == QLatin1String("bezier")) {
-        spec.kind = Kind::Bezier;
-        spec.x1 = object.value(QStringLiteral("x1")).toDouble(0.0);
-        spec.y1 = object.value(QStringLiteral("y1")).toDouble(0.0);
-        spec.x2 = object.value(QStringLiteral("x2")).toDouble(1.0);
-        spec.y2 = object.value(QStringLiteral("y2")).toDouble(1.0);
-    } else if (kind == QLatin1String("function")) {
-        spec.kind = Kind::Function;
-        spec.fn = easingFnFromString(object.value(QStringLiteral("fn")).toString());
-        spec.amplitude = object.value(QStringLiteral("amplitude")).toDouble(1.0);
-        spec.period = object.value(QStringLiteral("period")).toDouble(0.3);
+    const Expected<EasingSpec> spec = json::read<EasingSpec>(QJsonDocument(object).toJson(QJsonDocument::Compact));
+    if (!spec) {
+        qWarning().noquote() << "Ignoring an unreadable easing:" << spec.error();
+        return {};
     }
-    return spec;
+    return *spec;
 }
 
 QString EasingSpec::toCssString() const
