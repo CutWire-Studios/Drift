@@ -1,7 +1,7 @@
 #include "core/animation/FadeShape.h"
 
+#include "core/animation/AnimationJson.h"
 #include "core/base/Bezier.h"
-#include "core/base/Json.h"
 
 #include <QDebug>
 #include <QJsonArray>
@@ -14,86 +14,16 @@
 #include <variant>
 #include <vector>
 
-namespace drift::json::wire {
-
-struct FadePointJson
-{
-    double g = 0.0;
-    double t = 0.0;
-};
-
-// Only a shape that has been given handles is written as an object, and then only for that one
-// field; one without handles stays the bare point array every older build expects.
-struct FadeShapeHandlesJson
-{
-    std::optional<QPointF> c1;
-    std::optional<QPointF> c2;
-    std::vector<FadePointJson> points;
-};
-
-using FadeShapeJson = std::variant<std::vector<FadePointJson>, FadeShapeHandlesJson>;
-
-} // namespace drift::json::wire
-
-template <>
-struct glz::meta<drift::FadeShape>
-{
-    using Wire = drift::json::wire::FadeShapeJson;
-    static constexpr auto value = glz::custom<
-        [](drift::FadeShape &shape, const Wire &in) {
-            const auto *handles = std::get_if<drift::json::wire::FadeShapeHandlesJson>(&in);
-            const auto &array = handles ? handles->points : std::get<0>(in);
-            QList<QPointF> points;
-            points.reserve(qsizetype(array.size()));
-            for (const drift::json::wire::FadePointJson &p : array)
-                points.append(QPointF(p.t, p.g));
-            shape = drift::FadeShape{};
-            // Called even for an empty array, which becomes the default diagonal, as it always has.
-            shape.setPoints(points);
-            if (handles && handles->c1 && handles->c2)
-                shape.setHandles(*handles->c1, *handles->c2);
-        },
-        [](const drift::FadeShape &shape) -> Wire {
-            std::vector<drift::json::wire::FadePointJson> points;
-            points.reserve(size_t(shape.points().size()));
-            for (const QPointF &p : shape.points())
-                points.push_back({.g = p.y(), .t = p.x()});
-            if (!shape.hasHandles())
-                return points;
-            return drift::json::wire::FadeShapeHandlesJson{shape.handle1(), shape.handle2(), std::move(points)};
-        }>;
-};
-
 namespace drift {
 
 QString fadeCurveToString(FadeCurve curve)
 {
-    switch (curve) {
-    case FadeCurve::Linear:
-        return QStringLiteral("linear");
-    case FadeCurve::Smooth:
-        return QStringLiteral("smooth");
-    case FadeCurve::EqualPower:
-        return QStringLiteral("equalPower");
-    case FadeCurve::Custom:
-        return QStringLiteral("custom");
-    case FadeCurve::Bezier:
-        return QStringLiteral("bezier");
-    }
-    return QStringLiteral("smooth");
+    return json::enumName(curve);
 }
 
 FadeCurve fadeCurveFromString(const QString &curve)
 {
-    if (curve == QStringLiteral("linear"))
-        return FadeCurve::Linear;
-    if (curve == QStringLiteral("equalPower"))
-        return FadeCurve::EqualPower;
-    if (curve == QStringLiteral("custom"))
-        return FadeCurve::Custom;
-    if (curve == QStringLiteral("bezier"))
-        return FadeCurve::Bezier;
-    return FadeCurve::Smooth;
+    return json::enumFromName<FadeCurve>(curve).value_or(FadeCurve::Smooth);
 }
 
 void FadeShape::setPoints(QList<QPointF> points)

@@ -1,7 +1,7 @@
 #include "core/animation/Easing.h"
 
+#include "core/animation/AnimationJson.h"
 #include "core/base/Bezier.h"
-#include "core/base/Json.h"
 
 #include <QCoreApplication>
 #include <QDebug>
@@ -9,86 +9,11 @@
 #include <QStringList>
 #include <QtMath>
 
-namespace drift::json::wire {
-
-// Field names are in alphabetical order, the order QJsonObject wrote them in. Only the fields the
-// kind uses are set, so a "hold" is {"kind":"hold"} as before.
-struct EasingSpecJson
-{
-    std::optional<double> amplitude;
-    // A string, not EasingFn: EasingFn::None is the empty name, which Glaze 9.1 cannot spell as an
-    // enum key (it writes "fn": with no value).
-    std::optional<QString> fn;
-    EasingSpec::Kind kind = EasingSpec::Kind::Linear;
-    std::optional<double> period;
-    std::optional<double> x1;
-    std::optional<double> x2;
-    std::optional<double> y1;
-    std::optional<double> y2;
-};
-
-} // namespace drift::json::wire
-
-template <>
-struct glz::meta<drift::EasingSpec::Kind>
-{
-    using enum drift::EasingSpec::Kind;
-    static constexpr auto value = glz::enumerate("linear", Linear, "hold", Hold, "bezier", Bezier, "function", Function);
-};
-
-template <>
-struct glz::meta<drift::EasingSpec>
-{
-    using Wire = drift::json::wire::EasingSpecJson;
-    static constexpr auto value = glz::custom<
-        [](drift::EasingSpec &spec, const Wire &in) {
-            spec = drift::EasingSpec{};
-            spec.kind = in.kind;
-            if (in.kind == drift::EasingSpec::Kind::Bezier) {
-                spec.x1 = in.x1.value_or(spec.x1);
-                spec.y1 = in.y1.value_or(spec.y1);
-                spec.x2 = in.x2.value_or(spec.x2);
-                spec.y2 = in.y2.value_or(spec.y2);
-            } else if (in.kind == drift::EasingSpec::Kind::Function) {
-                spec.fn = drift::easingFnFromString(in.fn.value_or(QString()));
-                spec.amplitude = in.amplitude.value_or(spec.amplitude);
-                spec.period = in.period.value_or(spec.period);
-            }
-        },
-        [](const drift::EasingSpec &spec) {
-            Wire out;
-            out.kind = spec.kind;
-            if (spec.kind == drift::EasingSpec::Kind::Bezier) {
-                out.x1 = spec.x1;
-                out.y1 = spec.y1;
-                out.x2 = spec.x2;
-                out.y2 = spec.y2;
-            } else if (spec.kind == drift::EasingSpec::Kind::Function) {
-                out.fn = drift::easingFnToString(spec.fn);
-                out.amplitude = spec.amplitude;
-                out.period = spec.period;
-            }
-            return out;
-        }>;
-};
-
 namespace drift {
 
 namespace {
 
 constexpr double kPi = 3.14159265358979323846;
-
-struct FnId
-{
-    EasingFn fn;
-    const char *id;
-};
-
-constexpr FnId kFnIds[] = {
-    {EasingFn::ElasticIn, "elasticIn"},     {EasingFn::ElasticOut, "elasticOut"},
-    {EasingFn::ElasticInOut, "elasticInOut"}, {EasingFn::BounceIn, "bounceIn"},
-    {EasingFn::BounceOut, "bounceOut"},     {EasingFn::BounceInOut, "bounceInOut"},
-};
 
 double bounceOut(double t)
 {
@@ -203,20 +128,22 @@ std::optional<QList<double>> parseNumbers(const QString &text, int count)
 
 QString easingFnToString(EasingFn fn)
 {
-    for (const FnId &entry : kFnIds) {
-        if (entry.fn == fn)
-            return QString::fromLatin1(entry.id);
-    }
-    return {};
+    return fn == EasingFn::None ? QString() : json::enumName(fn);
 }
 
 EasingFn easingFnFromString(const QString &id)
 {
-    for (const FnId &entry : kFnIds) {
-        if (id == QLatin1String(entry.id))
-            return entry.fn;
-    }
-    return EasingFn::None;
+    return json::enumFromName<EasingFn>(id).value_or(EasingFn::None);
+}
+
+QString interpolationToString(Interpolation mode)
+{
+    return json::enumName(mode);
+}
+
+Interpolation interpolationFromString(const QString &mode)
+{
+    return json::enumFromName<Interpolation>(mode).value_or(Interpolation::Linear);
 }
 
 double evaluateEasingFn(EasingFn fn, double u, double amplitude, double period)

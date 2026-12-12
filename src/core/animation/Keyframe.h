@@ -15,27 +15,8 @@ namespace drift {
 // not expressible as a bezier at all, so it stays a flag on the key.
 enum class Interpolation { Linear, Hold, Ease };
 
-inline QString interpolationToString(Interpolation mode)
-{
-    switch (mode) {
-    case Interpolation::Hold:
-        return QStringLiteral("hold");
-    case Interpolation::Ease:
-        return QStringLiteral("ease");
-    case Interpolation::Linear:
-    default:
-        return QStringLiteral("linear");
-    }
-}
-
-inline Interpolation interpolationFromString(const QString &mode)
-{
-    if (mode == QLatin1String("hold"))
-        return Interpolation::Hold;
-    if (mode == QLatin1String("ease"))
-        return Interpolation::Ease;
-    return Interpolation::Linear;
-}
+QString interpolationToString(Interpolation mode);
+Interpolation interpolationFromString(const QString &mode);
 
 // A keyframe and its outgoing/incoming tangents.
 //

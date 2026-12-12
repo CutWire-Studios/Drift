@@ -1,7 +1,11 @@
 #include "core/effects/Effect.h"
 
+#include "core/animation/AnimationJson.h"
+
 #include <QColor>
+#include <QDebug>
 #include <QJsonArray>
+#include <QJsonDocument>
 #include <QJsonObject>
 
 #include <cmath>
@@ -10,77 +14,45 @@ namespace drift {
 
 QJsonObject keyframesToJson(const KeyframeTrack<double> &track)
 {
-    QJsonArray keyframes;
-    for (auto it = track.keyframes().constBegin(); it != track.keyframes().constEnd(); ++it) {
-        const Keyframe<double> &key = it.value();
-        QJsonObject object{
-            {QStringLiteral("timeUs"), static_cast<double>(it.key())},
-            {QStringLiteral("value"), key.value},
-        };
-        // Tangents are omitted when they are the straight-line default, which keeps files
-        // written by the common case no larger than they were before handles existed.
-        if (!qFuzzyIsNull(key.inDx) || !qFuzzyIsNull(key.inDy) || !qFuzzyIsNull(key.outDx)
-            || !qFuzzyIsNull(key.outDy)) {
-            object.insert(QStringLiteral("inDx"), key.inDx);
-            object.insert(QStringLiteral("inDy"), key.inDy);
-            object.insert(QStringLiteral("outDx"), key.outDx);
-            object.insert(QStringLiteral("outDy"), key.outDy);
-        }
-        if (key.corner)
-            object.insert(QStringLiteral("corner"), true);
-        if (key.hold)
-            object.insert(QStringLiteral("hold"), true);
-        if (key.fn != EasingFn::None) {
-            object.insert(QStringLiteral("fn"), easingFnToString(key.fn));
-            object.insert(QStringLiteral("fnAmp"), key.fnAmplitude);
-            object.insert(QStringLiteral("fnPeriod"), key.fnPeriod);
-        }
-        keyframes.append(object);
-    }
-    QJsonObject out{{QStringLiteral("keyframes"), keyframes}};
-    // Written only when switched off, so files from the common case are byte-identical to before.
-    if (!track.enabled())
-        out.insert(QStringLiteral("enabled"), false);
-    return out;
+    return QJsonDocument::fromJson(json::write(track)).object();
+}
+
+void migrateKeyframesJson(json::Generic &track)
+{
+    auto *object = track.get_if<json::Generic::object_t>();
+    if (!object)
+        return;
+    const auto it = object->find(std::string_view("interpolation"));
+    if (it == object->end())
+        return;
+    // Projects written before keyframes had tangents carry one interpolation mode for the
+    // whole track. Both legacy shapes are reproduced exactly by handles (Linear by zero-length
+    // ones, Ease by flat tangents at a third of each gap), so the keys are shaped once every
+    // neighbour is known and nothing changes on screen.
+    const QString mode = it->second.is_string() ? QString::fromStdString(it->second.get_string()) : QString();
+    object->erase(std::string_view("interpolation"));
+    const Interpolation legacy = interpolationFromString(mode);
+    if (legacy == Interpolation::Linear)
+        return;
+    Expected<KeyframeTrack<double>> parsed = json::readGeneric<KeyframeTrack<double>>(track);
+    if (!parsed)
+        return;
+    const QList<TimeUs> times = parsed->keyframes().keys();
+    for (TimeUs at : times)
+        parsed->setEasing(at, legacy);
+    track = json::toGeneric(*parsed);
 }
 
 KeyframeTrack<double> keyframesFromJson(const QJsonObject &object)
 {
-    KeyframeTrack<double> track;
-    track.setEnabled(object.value(QStringLiteral("enabled")).toBool(true));
-
-    // Projects written before keyframes had tangents carry one interpolation mode for the
-    // whole track. Both legacy shapes are reproduced exactly by handles — Linear by
-    // zero-length ones, Ease by flat tangents at a third of each gap — so the migration is
-    // applied after loading, once every neighbour is known, and changes nothing on screen.
-    const QString legacyMode = object.value(QStringLiteral("interpolation")).toString();
-
-    for (const QJsonValue &value : object.value(QStringLiteral("keyframes")).toArray()) {
-        const QJsonObject keyframe = value.toObject();
-        Keyframe<double> key;
-        key.value = keyframe.value(QStringLiteral("value")).toDouble(1.0);
-        key.inDx = keyframe.value(QStringLiteral("inDx")).toDouble(0.0);
-        key.inDy = keyframe.value(QStringLiteral("inDy")).toDouble(0.0);
-        key.outDx = keyframe.value(QStringLiteral("outDx")).toDouble(0.0);
-        key.outDy = keyframe.value(QStringLiteral("outDy")).toDouble(0.0);
-        key.corner = keyframe.value(QStringLiteral("corner")).toBool(false);
-        key.hold = keyframe.value(QStringLiteral("hold")).toBool(false);
-        key.fn = easingFnFromString(keyframe.value(QStringLiteral("fn")).toString());
-        key.fnAmplitude = keyframe.value(QStringLiteral("fnAmp")).toDouble(1.0);
-        key.fnPeriod = keyframe.value(QStringLiteral("fnPeriod")).toDouble(0.3);
-        track.setKeyframe(static_cast<TimeUs>(keyframe.value(QStringLiteral("timeUs")).toDouble()),
-                          key);
+    json::Generic doc = json::toGeneric(object);
+    migrateKeyframesJson(doc);
+    const Expected<KeyframeTrack<double>> track = json::readGeneric<KeyframeTrack<double>>(doc);
+    if (!track) {
+        qWarning().noquote() << "Ignoring unreadable keyframes:" << track.error();
+        return {};
     }
-
-    if (!legacyMode.isEmpty()) {
-        const Interpolation mode = interpolationFromString(legacyMode);
-        if (mode != Interpolation::Linear) {
-            const QList<TimeUs> times = track.keyframes().keys();
-            for (TimeUs at : times)
-                track.setEasing(at, mode);
-        }
-    }
-    return track;
+    return *track;
 }
 
 QJsonArray effectsToJson(const QList<Effect> &effects)
