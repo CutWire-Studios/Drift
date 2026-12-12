@@ -2217,6 +2217,24 @@ QJsonObject McpDispatcher::opSetTransform(const SetTransformArgs &args)
         patch.insert(QStringLiteral("layer3d"), *args.layer3d);
     if (args.depth_occlude)
         patch.insert(QStringLiteral("depthOcclude"), *args.depth_occlude);
+    if (args.motion_blur)
+        patch.insert(QStringLiteral("motionBlur"), *args.motion_blur);
+    if (args.shutter_angle)
+        patch.insert(QStringLiteral("shutterAngle"), *args.shutter_angle);
+    if (args.motion_blur_quality) {
+        const char *quality = "auto";
+        switch (*args.motion_blur_quality) {
+        case MotionBlurQualityArg::low:
+            quality = "low";
+            break;
+        case MotionBlurQualityArg::high:
+            quality = "high";
+            break;
+        case MotionBlurQualityArg::automatic:
+            break;
+        }
+        patch.insert(QStringLiteral("motionBlurQuality"), QString::fromLatin1(quality));
+    }
     if (patch.isEmpty())
         return err("bad_args", QStringLiteral("No transform fields"));
     const double at = args.at.value_or(-1.0);

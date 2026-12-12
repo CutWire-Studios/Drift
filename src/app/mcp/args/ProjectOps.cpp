@@ -409,7 +409,8 @@ void addProjectOps(QList<RegisteredOp> &ops)
                        "filmstrips, waveforms, export, project (save, load, package, collect), subtitles, "
                        "reverse, scenes, beats, stabilize, segmentation, denoise, faces, tracking, tts, align, "
                        "bake, source_lab, loudness, bin_edit, downloads (add-ons, updates), jobs, and the job "
-                       "kinds transcribe, diarize, depth, restore, sfx. Other calls are served while it waits. "
+                       "kinds transcribe, diarize, depth, restore, sfx, repair (Media Repair scans and exports). "
+                       "Other calls are served while it waits. "
                        "Not inside apply.",
         .readOnly = true,
         .idempotent = true,

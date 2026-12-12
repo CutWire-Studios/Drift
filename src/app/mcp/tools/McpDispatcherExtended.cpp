@@ -44,7 +44,10 @@
 
 #include "app/editor/AppController.h"
 #include "app/bin/AssetLibrary.h"
+#include "app/bin/MediaRepairController.h"
+#include "app/bin/MediaRepairFileModel.h"
 #include "app/bin/SourceLabController.h"
+#include "app/jobs/audio/VoiceIsolationController.h"
 #include "app/jobs/render/BakeController.h"
 #include "app/bin/MediaBinController.h"
 #include "core/interchange/TimelineExporter.h"
@@ -72,6 +75,7 @@
 #include <QVariantMap>
 
 #include <algorithm>
+#include <cmath>
 #include <memory>
 
 template <>
@@ -1566,6 +1570,250 @@ QJsonObject McpDispatcher::opSetAssetRotation(const SetAssetRotationArgs &args)
     return ok({{QStringLiteral("asset"), asset.id},
                {QStringLiteral("index"), index}, {QStringLiteral("degrees"), degrees},
                {QStringLiteral("changed"), changed}});
+}
+
+namespace {
+
+QJsonObject unknownRepairFile(const QString &fileId)
+{
+    return err("not_found",
+               QStringLiteral("file %1 is not in the Media Repair list — see repair_list").arg(fileId));
+}
+
+QString repairImageFormatName(RepairImageFormat format)
+{
+    return format == RepairImageFormat::jpg ? QStringLiteral("jpg") : QStringLiteral("png");
+}
+
+} // namespace
+
+QJsonObject McpDispatcher::opRepairHealth(const RepairHealthArgs &args)
+{
+    AssetLibrary *lib = m_controller->assetLibrary();
+    if (!lib || !lib->project() || !lib->project()->asset(args.asset))
+        return err("not_found", QStringLiteral("asset %1 not found").arg(args.asset));
+    const QString health = lib->mediaHealth(args.asset);
+    QJsonObject out{{QStringLiteral("asset"), args.asset},
+                    {QStringLiteral("health"), health.isEmpty() ? QStringLiteral("unknown") : health}};
+    if (const QString reason = lib->mediaHealthReason(args.asset); !reason.isEmpty())
+        out.insert(QStringLiteral("reason"), reason);
+    return ok(out);
+}
+
+QJsonObject McpDispatcher::opRepairList(const MediaNoArgs &)
+{
+    MediaRepairController *repair = m_controller->mediaRepair();
+    QJsonArray files;
+    const MediaRepairFileModel *model = repair->files();
+    for (int row = 0; row < model->rowCount(); ++row) {
+        const QModelIndex at = model->index(row);
+        QJsonObject file{
+            {QStringLiteral("file"), at.data(MediaRepairFileModel::FileIdRole).toString()},
+            {QStringLiteral("name"), at.data(MediaRepairFileModel::NameRole).toString()},
+            {QStringLiteral("path"), at.data(MediaRepairFileModel::PathRole).toString()},
+            {QStringLiteral("state"), at.data(MediaRepairFileModel::StateRole).toString()},
+            {QStringLiteral("progress"), at.data(MediaRepairFileModel::ProgressRole).toDouble()},
+            {QStringLiteral("verdict"), at.data(MediaRepairFileModel::VerdictRole).toString()},
+            {QStringLiteral("frames"), at.data(MediaRepairFileModel::FrameCountRole).toInt()},
+        };
+        const QString health = at.data(MediaRepairFileModel::HealthRole).toString();
+        file.insert(QStringLiteral("health"), health.isEmpty() ? QStringLiteral("unknown") : health);
+        if (const QString asset = at.data(MediaRepairFileModel::AssetIdRole).toString(); !asset.isEmpty())
+            file.insert(QStringLiteral("asset"), asset);
+        if (const QString error = at.data(MediaRepairFileModel::ErrorRole).toString(); !error.isEmpty())
+            file.insert(QStringLiteral("error"), error);
+        files.append(file);
+    }
+    return ok({{QStringLiteral("files"), files}, {QStringLiteral("current"), repair->currentFileId()}});
+}
+
+QJsonObject McpDispatcher::opRepairAddFile(const RepairAddFileArgs &args)
+{
+    MediaRepairController *repair = m_controller->mediaRepair();
+    const auto refused = [repair](const char *code) { return err(code, repair->lastError()); };
+    const QString assetId = args.asset.value_or(QString());
+    const QString path = localPath(args.path.value_or(QString()));
+    if (assetId.isEmpty() == path.isEmpty())
+        return err("bad_args", QStringLiteral("path or asset required (one of them)"));
+    const QString id = assetId.isEmpty() ? repair->addPath(path) : repair->addAssets({assetId}).value(0);
+    if (id.isEmpty())
+        return refused(assetId.isEmpty() ? "not_found" : "bad_args");
+    if (args.current.value_or(false))
+        repair->setCurrentFile(id);
+    return ok({{QStringLiteral("file"), id}});
+}
+
+QJsonObject McpDispatcher::opRepairRemoveFile(const RepairFileArgs &args)
+{
+    MediaRepairController *repair = m_controller->mediaRepair();
+    if (!repair->reportFor(args.file).valid)
+        return unknownRepairFile(args.file);
+    repair->removeFile(args.file);
+    return ok({{QStringLiteral("removed"), true}});
+}
+
+QJsonObject McpDispatcher::opRepairSetReference(const RepairSetReferenceArgs &args)
+{
+    MediaRepairController *repair = m_controller->mediaRepair();
+    if (!repair->reportFor(args.file).valid)
+        return unknownRepairFile(args.file);
+    const QString assetId = args.asset.value_or(QString());
+    const bool set = assetId.isEmpty()
+                         ? repair->setReferencePath(args.file, localPath(args.path.value_or(QString())))
+                         : repair->setReferenceAsset(args.file, assetId);
+    if (!set)
+        return err("bad_args", repair->lastError());
+    return ok({{QStringLiteral("file"), args.file},
+               {QStringLiteral("reference"), repair->reportFor(args.file).referencePath}});
+}
+
+QJsonObject McpDispatcher::opRepairScan(const RepairScanArgs &args)
+{
+    MediaRepairController *repair = m_controller->mediaRepair();
+    if (!repair->reportFor(args.file).valid)
+        return unknownRepairFile(args.file);
+    if (args.reference
+        && !repair->setReferencePath(args.file, localPath(*args.reference)))
+        return err("bad_args", repair->lastError());
+    const QString job = repair->scan(args.file);
+    if (job.isEmpty())
+        return err("failed", repair->lastError());
+    return ok({{QStringLiteral("job_id"), job}, {QStringLiteral("file"), args.file}});
+}
+
+QJsonObject McpDispatcher::opRepairReport(const RepairReportArgs &args)
+{
+    MediaRepairController *repair = m_controller->mediaRepair();
+    if (!repair->reportFor(args.file).valid)
+        return unknownRepairFile(args.file);
+    const MediaRepairReport r = repair->reportFor(args.file);
+    QJsonObject out{
+        {QStringLiteral("file"), r.fileId},
+        {QStringLiteral("name"), r.name},
+        {QStringLiteral("path"), r.path},
+        {QStringLiteral("state"), r.state},
+        {QStringLiteral("progress"), r.progress},
+        {QStringLiteral("verdict"), r.verdict},
+        {QStringLiteral("health"), r.health.isEmpty() ? QStringLiteral("unknown") : r.health},
+    };
+    if (!r.assetId.isEmpty())
+        out.insert(QStringLiteral("asset"), r.assetId);
+    if (!r.phase.isEmpty())
+        out.insert(QStringLiteral("phase"), r.phase);
+    if (!r.error.isEmpty())
+        out.insert(QStringLiteral("error"), r.error);
+    if (!r.referencePath.isEmpty())
+        out.insert(QStringLiteral("reference"), r.referencePath);
+    if (r.scanned) {
+        out.insert(QStringLiteral("file_size"), r.fileSize);
+        out.insert(QStringLiteral("container"), r.container);
+        out.insert(QStringLiteral("opens"), r.opens);
+        out.insert(QStringLiteral("has_index"), r.hasIndex);
+        out.insert(QStringLiteral("fragmented"), r.fragmented);
+        if (r.truncatedAt >= 0)
+            out.insert(QStringLiteral("truncated_at"), r.truncatedAt);
+        out.insert(QStringLiteral("codec"), r.codec);
+        out.insert(QStringLiteral("width"), r.width);
+        out.insert(QStringLiteral("height"), r.height);
+        out.insert(QStringLiteral("fps"), r.fps);
+        out.insert(QStringLiteral("duration"), r.durationSeconds);
+        out.insert(QStringLiteral("frames"), r.frameCount);
+        out.insert(QStringLiteral("keyframes"), r.keyframes);
+        out.insert(QStringLiteral("decoded_ok"), r.decodedOk);
+        out.insert(QStringLiteral("concealed"), r.concealed);
+        out.insert(QStringLiteral("errors"), r.errors);
+        out.insert(QStringLiteral("missing_samples"), r.missingSamples);
+        out.insert(QStringLiteral("carved"), r.carved);
+        if (r.carved) {
+            out.insert(QStringLiteral("recovered"), r.carvedComplete + r.carvedPartial);
+            out.insert(QStringLiteral("recovered_partial"), r.carvedPartial);
+            out.insert(QStringLiteral("recovered_keys"), r.carvedKeys);
+            out.insert(QStringLiteral("param_source"), r.paramSource);
+        }
+        out.insert(QStringLiteral("needs_reference"), r.needsReference);
+        out.insert(QStringLiteral("findings"), QJsonArray::fromStringList(r.findings));
+        if (r.cleanOutSeconds > r.cleanInSeconds)
+            out.insert(QStringLiteral("clean"), QJsonObject{{QStringLiteral("in"), r.cleanInSeconds},
+                                                            {QStringLiteral("out"), r.cleanOutSeconds}});
+        out.insert(QStringLiteral("can_export_frames"), r.canExportFrames);
+        out.insert(QStringLiteral("can_rebuild"), r.canRebuild);
+        out.insert(QStringLiteral("can_trim"), r.canTrim);
+    }
+    if (r.scanned && args.layout.value_or(false)) {
+        const int cells = args.cells.value_or(128);
+        const QList<int> map = repair->blockMapFor(args.file, cells, r.carved);
+        const QStringList kinds = repair->kindNames();
+        const QStringList healths = repair->healthNames();
+        QJsonArray runs;
+        for (int c = 0; c < map.size();) {
+            int end = c + 1;
+            while (end < map.size() && map.at(end) == map.at(c))
+                ++end;
+            const int cell = map.at(c);
+            const double from = r.fileSize * c / map.size();
+            const double to = r.fileSize * end / map.size();
+            QJsonObject run{{QStringLiteral("offset"), std::floor(from)},
+                            {QStringLiteral("size"), std::floor(to) - std::floor(from)},
+                            {QStringLiteral("kind"), kinds.value(cell & 0xff)},
+                            {QStringLiteral("health"), healths.value((cell >> 8) & 0xff)}};
+            if ((cell >> 16) & 0x1)
+                run.insert(QStringLiteral("partial"), true);
+            runs.append(run);
+            c = end;
+        }
+        out.insert(QStringLiteral("layout"), runs);
+    }
+    return ok(out);
+}
+
+QJsonObject McpDispatcher::opRepairExportFrames(const RepairExportFramesArgs &args)
+{
+    MediaRepairController *repair = m_controller->mediaRepair();
+    if (!repair->reportFor(args.file).valid)
+        return unknownRepairFile(args.file);
+    QString directory = localPath(args.directory.value_or(QString()));
+    if (directory.isEmpty())
+        directory = repair->suggestedOutputPath(args.file, QStringLiteral("frames"));
+    const QString format = repairImageFormatName(args.format.value_or(RepairImageFormat::png));
+    const bool import = args.import.value_or(false);
+    const QString job = repair->exportFrames(args.file, directory, args.first.value_or(0), args.last.value_or(-1),
+                                             args.keys_only.value_or(false), format, import);
+    if (job.isEmpty())
+        return err("failed", repair->lastError());
+    return ok({{QStringLiteral("job_id"), job}, {QStringLiteral("directory"), directory}});
+}
+
+QJsonObject McpDispatcher::opRepairRebuild(const RepairRebuildArgs &args)
+{
+    MediaRepairController *repair = m_controller->mediaRepair();
+    if (!repair->reportFor(args.file).valid)
+        return unknownRepairFile(args.file);
+    QString output = localPath(args.output.value_or(QString()));
+    if (output.isEmpty())
+        output = repair->suggestedOutputPath(args.file, QStringLiteral("rebuild"));
+    const QString job = repair->rebuildClip(args.file, output, args.fps.value_or(0), args.import.value_or(false));
+    if (job.isEmpty())
+        return err("failed", repair->lastError());
+    return ok({{QStringLiteral("job_id"), job}, {QStringLiteral("output"), output}});
+}
+
+QJsonObject McpDispatcher::opRepairTrim(const RepairTrimArgs &args)
+{
+    MediaRepairController *repair = m_controller->mediaRepair();
+    if (!repair->reportFor(args.file).valid)
+        return unknownRepairFile(args.file);
+    QString output = localPath(args.output.value_or(QString()));
+    if (output.isEmpty())
+        output = repair->suggestedOutputPath(args.file, QStringLiteral("trim"));
+    const bool import = args.import.value_or(false);
+    const QString job = repair->trimToClean(args.file, output, import);
+    if (job.isEmpty())
+        return err("failed", repair->lastError());
+    const MediaRepairReport r = repair->reportFor(args.file);
+    return ok({{QStringLiteral("job_id"), job},
+               {QStringLiteral("output"), output},
+               {QStringLiteral("in"), r.cleanInSeconds},
+               {QStringLiteral("out"), r.cleanOutSeconds}});
 }
 
 // timeline
@@ -4892,6 +5140,28 @@ QJsonObject McpDispatcher::opApplyDenoise(const ApplyDenoiseArgs &args)
 QJsonObject McpDispatcher::opCancelDenoise(const CancelDenoiseArgs &)
 {
     m_controller->denoise()->cancel();
+    return ok({{QStringLiteral("cancelled"), true}});
+}
+
+QJsonObject McpDispatcher::opVoiceIsolationStatus(const VoiceIsolationStatusArgs &)
+{
+    return ok({{QStringLiteral("available"), m_controller->voiceIsolation()->available()}});
+}
+
+QJsonObject McpDispatcher::opIsolateVoice(const IsolateVoiceArgs &args)
+{
+    const ClipRef ref = resolveClip(clipRef(args));
+    if (!ref.valid())
+        return clipRefError(clipRef(args));
+    const QString stem = args.stem == VoiceStem::accompaniment ? QStringLiteral("accompaniment")
+                                                               : QStringLiteral("vocals");
+    m_controller->voiceIsolation()->apply(ref.track, ref.clip, stem);
+    return ok(clipFeedback(ref, {{QStringLiteral("started"), true}}));
+}
+
+QJsonObject McpDispatcher::opCancelVoiceIsolation(const CancelVoiceIsolationArgs &)
+{
+    m_controller->voiceIsolation()->cancel();
     return ok({{QStringLiteral("cancelled"), true}});
 }
 

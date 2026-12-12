@@ -13,10 +13,23 @@
 namespace drift::mcp {
 
 enum class DepthQuality { draft, high };
+enum class VoiceStem { vocals, accompaniment };
 
 struct DenoiseStatusArgs {};
 
 struct CancelDenoiseArgs {};
+
+struct VoiceIsolationStatusArgs {};
+
+struct CancelVoiceIsolationArgs {};
+
+struct IsolateVoiceArgs
+{
+    std::optional<QString> clip;
+    std::optional<int> track;
+    std::optional<int> index;
+    VoiceStem stem{};
+};
 
 struct AiCapabilitiesArgs {};
 

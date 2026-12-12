@@ -502,11 +502,11 @@ void McpTest::catalogOpsIncludeWhen()
     const qsizetype compactSize = QJsonDocument(compact).toJson(QJsonDocument::Compact).size();
     // Raise for the bake ops, new_timeline/close_timeline, get/set_teleprompter, use_as_mask/convert_clip_to_mask,
     // slip_clip, mask_faces, the capture ops, the generator and text script ops, title templates, the beat-sync ops,
-    // set_clip_preserve_pitch and the chapter ops.
-    QVERIFY2(compactSize < 28500, qPrintable(QString::number(compactSize)));
+    // set_clip_preserve_pitch, the chapter ops, and the media repair and voice isolation ops.
+    QVERIFY2(compactSize < 30500, qPrintable(QString::number(compactSize)));
     const qsizetype briefSize = QJsonDocument(drift::mcp::catalogPayload({.brief = true}))
                                     .toJson(QJsonDocument::Compact).size();
-    QVERIFY2(briefSize < 13900, qPrintable(QString::number(briefSize))); // raise for the bake, animation, timeline, teleprompter, mask, generator, text script, title template, beat-sync, preserve pitch and chapter ops
+    QVERIFY2(briefSize < 14500, qPrintable(QString::number(briefSize))); // raise for the bake, animation, timeline, teleprompter, mask, generator, text script, title template, beat-sync, preserve pitch, chapter, repair and voice isolation ops
 
     const QJsonObject cat = drift::mcp::catalogPayload({.guide = true, .endpoints = true});
     const QJsonArray boxes = cat.value(QStringLiteral("toolboxes")).toArray();

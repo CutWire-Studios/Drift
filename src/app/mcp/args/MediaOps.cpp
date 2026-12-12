@@ -10,6 +10,13 @@ struct glz::meta<drift::mcp::PdfLayout>
 };
 
 template <>
+struct glz::meta<drift::mcp::RepairImageFormat>
+{
+    using enum drift::mcp::RepairImageFormat;
+    static constexpr auto value = glz::enumerate(png, jpg);
+};
+
+template <>
 struct glz::meta<drift::mcp::ImportUrlArgs>
 {
     using T = drift::mcp::ImportUrlArgs;
@@ -216,6 +223,78 @@ struct glz::json_schema<drift::mcp::SetAssetRotationArgs>
 {
     schema asset = kAssetRef;
     schema degrees{.description = "0, 90, 180, 270, or -1 for the file's tag", .minimum = -1, .maximum = 359};
+};
+
+template <>
+struct glz::json_schema<drift::mcp::RepairHealthArgs>
+{
+    schema asset{.description = "Asset id"};
+};
+
+template <>
+struct glz::json_schema<drift::mcp::RepairFileArgs>
+{
+    schema file{.description = "Media Repair file id"};
+};
+
+template <>
+struct glz::json_schema<drift::mcp::RepairAddFileArgs>
+{
+    schema path{.description = "Absolute path or file:// URL"};
+    schema asset{.description = "Video asset id, instead of path"};
+    schema current{.description = "Also make it the file the workspace shows (default false)"};
+};
+
+template <>
+struct glz::json_schema<drift::mcp::RepairSetReferenceArgs>
+{
+    schema file{.description = "Media Repair file id"};
+    schema path{.description = "Reference clip path"};
+    schema asset{.description = "Reference clip asset id"};
+};
+
+template <>
+struct glz::json_schema<drift::mcp::RepairScanArgs>
+{
+    schema file{.description = "Media Repair file id"};
+    schema reference{.description = "Reference clip path to set first (see repair_set_reference)"};
+};
+
+template <>
+struct glz::json_schema<drift::mcp::RepairReportArgs>
+{
+    schema file{.description = "Media Repair file id"};
+    schema layout{.description = "Include the byte layout (default false)"};
+    schema cells{.description = "Layout resolution", .defaultValue = int64_t(128), .minimum = 8, .maximum = 4096};
+};
+
+template <>
+struct glz::json_schema<drift::mcp::RepairExportFramesArgs>
+{
+    schema file{.description = "Media Repair file id"};
+    schema directory{.description = "Output folder; omitted = a new folder beside the source"};
+    schema first{.description = "First frame (default 0)"};
+    schema last{.description = "Last frame, inclusive (default: the end)"};
+    schema keys_only{.description = "Keyframes only (default false)"};
+    schema format{.description = "Image format", .defaultValue = std::string_view("png")};
+    schema import{.description = "Add the stills to the media bin (default false)"};
+};
+
+template <>
+struct glz::json_schema<drift::mcp::RepairRebuildArgs>
+{
+    schema file{.description = "Media Repair file id"};
+    schema output{.description = "Output .mp4 path; omitted = <name>_rebuilt.mp4 beside the source"};
+    schema fps{.description = "Frame rate; omitted = the file's own, else 30", .minimum = 1, .maximum = 240};
+    schema import{.description = "Add the clip to the media bin (default false)"};
+};
+
+template <>
+struct glz::json_schema<drift::mcp::RepairTrimArgs>
+{
+    schema file{.description = "Media Repair file id"};
+    schema output{.description = "Output path; omitted = <name>_trimmed beside the source"};
+    schema import{.description = "Add the copy to the media bin (default false)"};
 };
 
 namespace drift::mcp {
@@ -553,6 +632,95 @@ void addMediaOps(QList<RegisteredOp> &ops)
                        "re-encoded). degrees is absolute 0/90/180/270; -1 returns to the file's own rotation "
                        "tag. Clips already on the timeline keep their own correction — use set_clip_orientation "
                        "for those. Returns {asset, degrees, changed}.",
+    }));
+    ops.append(makeOp<&McpDispatcher::opRepairHealth>({
+        .name = "repair_health",
+        .toolbox = "media",
+        .when = "Is a bin video damaged?",
+        .description = "The quick structural check of a video asset's MP4/MOV container that runs on import (a few "
+                       "box headers, no decode): {asset, health, reason?}. health is ok, damaged or unknown; unknown "
+                       "for other containers and until the first check lands (a project just opened): "
+                       "wait_idle({kinds:[\"probe\"]}) and ask again. For the full picture add the file with "
+                       "repair_add_file and run repair_scan.",
+        .readOnly = true,
+        .idempotent = true,
+    }));
+    ops.append(makeOp<&McpDispatcher::opRepairList>({
+        .name = "repair_list",
+        .toolbox = "media",
+        .when = "Files in the Media Repair workspace",
+        .description = "The Media Repair file list: {files:[{file, name, path, asset?, health, state, progress, verdict, "
+                       "frames, error?}], current}. state is idle, scanning, done, failed or cancelled; verdict pending, "
+                       "healthy, damaged or unrecoverable. Session-only, not saved with the project.",
+        .readOnly = true,
+        .idempotent = true,
+    }));
+    ops.append(makeOp<&McpDispatcher::opRepairAddFile>({
+        .name = "repair_add_file",
+        .toolbox = "media",
+        .when = "Put a video in Media Repair",
+        .description = "Add a video file (path; it need not be in the bin, and a file whose index is lost usually "
+                       "can't be imported at all) or a bin asset to the Media Repair list. Returns {file} (the existing "
+                       "id when it is already listed). Then repair_scan.",
+    }));
+    ops.append(makeOp<&McpDispatcher::opRepairRemoveFile>({
+        .name = "repair_remove_file",
+        .toolbox = "media",
+        .when = "Take a file out of Media Repair",
+        .description = "Remove a file from the Media Repair list, cancelling its scan. Nothing on disk changes.",
+    }));
+    ops.append(makeOp<&McpDispatcher::opRepairSetReference>({
+        .name = "repair_set_reference",
+        .toolbox = "media",
+        .when = "Give a damaged file a reference clip",
+        .description = "Set the reference clip for a file: a healthy recording from the same camera and settings, "
+                       "whose codec settings let frames recovered from a file without its index be decoded "
+                       "(repair_report needs_reference:true asks for one). path or asset; neither clears it. Takes "
+                       "effect on the next repair_scan.",
+    }));
+    ops.append(makeOp<&McpDispatcher::opRepairScan>({
+        .name = "repair_scan",
+        .toolbox = "media",
+        .when = "Check a video for damage and find what is recoverable",
+        .description = "Scan a Media Repair file: walk the container, decode-check every frame when it opens, carve "
+                       "frames out of the raw data when its index is gone. Async: returns {job_id, file}; poll "
+                       "get_job or wait_idle({kinds:[\"repair\"]}), then read repair_report. cancel_job stops it. "
+                       "Scanning a file already being scanned returns that job.",
+    }));
+    ops.append(makeOp<&McpDispatcher::opRepairReport>({
+        .name = "repair_report",
+        .toolbox = "media",
+        .when = "What a scan found",
+        .description = "The file's state and its last scan: {file, name, path, state, progress, verdict, container, "
+                       "opens, has_index, truncated_at, codec, width, height, fps, duration, frames, decoded_ok, "
+                       "concealed, errors, carved, recovered, recovered_keys, param_source, needs_reference, "
+                       "findings:[sentences], clean:{in, out}?, can_export_frames, can_rebuild, can_trim}. frames "
+                       "counts what repair_export_frames addresses. layout:true adds the byte layout as runs "
+                       "{offset, size, kind, health, partial?} over `cells` equal slices of the file (the indexed "
+                       "layout, or the recovered one when carved).",
+        .readOnly = true,
+        .idempotent = true,
+    }));
+    ops.append(makeOp<&McpDispatcher::opRepairExportFrames>({
+        .name = "repair_export_frames",
+        .toolbox = "media",
+        .when = "Save stills from a damaged video",
+        .description = "Write frames of a scanned file as images (damaged ones get a _damaged suffix). Async: returns "
+                       "{job_id, directory}; the job result has outputs:[paths] (and assets when import is true).",
+    }));
+    ops.append(makeOp<&McpDispatcher::opRepairRebuild>({
+        .name = "repair_rebuild",
+        .toolbox = "media",
+        .when = "Rebuild a playable clip from a file without its index",
+        .description = "Wrap the frames recovered from a carved file (repair_report can_rebuild) into a new MP4, video "
+                       "only. Async: returns {job_id, output}.",
+    }));
+    ops.append(makeOp<&McpDispatcher::opRepairTrim>({
+        .name = "repair_trim",
+        .toolbox = "media",
+        .when = "Keep the clean part of a damaged video",
+        .description = "Stream-copy the longest clean stretch of a file that opens (repair_report clean, can_trim) into "
+                       "a new file, no re-encode. Async: returns {job_id, output, in, out}.",
     }));
 }
 

@@ -183,6 +183,11 @@ QStringList undoExemptOps()
         QStringLiteral("sfx_generate"),        QStringLiteral("local_tts_status"),
         QStringLiteral("add_voice"),           QStringLiteral("rename_voice"),
         QStringLiteral("remove_voice"),        QStringLiteral("voiceover_from_subtitles"),
+        // Media Repair: a session-only file list and files written outside the project.
+        QStringLiteral("repair_add_file"),     QStringLiteral("repair_remove_file"),
+        QStringLiteral("repair_set_reference"), QStringLiteral("repair_scan"),
+        QStringLiteral("repair_export_frames"), QStringLiteral("repair_rebuild"),
+        QStringLiteral("repair_trim"),
         // Saved with the project but kept out of undo, as the panel keeps it.
         QStringLiteral("set_teleprompter"),
         // Preset stores live on disk, outside the project and its history.

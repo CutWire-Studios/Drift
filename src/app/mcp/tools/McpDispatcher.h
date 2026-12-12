@@ -286,6 +286,16 @@ private:
     QJsonObject opStopRecording(const MediaNoArgs &args);
     QJsonObject opCancelRecording(const MediaNoArgs &args);
     QJsonObject opSetAssetRotation(const SetAssetRotationArgs &args);
+    QJsonObject opRepairHealth(const RepairHealthArgs &args);
+    QJsonObject opRepairList(const MediaNoArgs &args);
+    QJsonObject opRepairAddFile(const RepairAddFileArgs &args);
+    QJsonObject opRepairRemoveFile(const RepairFileArgs &args);
+    QJsonObject opRepairSetReference(const RepairSetReferenceArgs &args);
+    QJsonObject opRepairScan(const RepairScanArgs &args);
+    QJsonObject opRepairReport(const RepairReportArgs &args);
+    QJsonObject opRepairExportFrames(const RepairExportFramesArgs &args);
+    QJsonObject opRepairRebuild(const RepairRebuildArgs &args);
+    QJsonObject opRepairTrim(const RepairTrimArgs &args);
 
     // timeline
 
@@ -528,6 +538,9 @@ private:
     QJsonObject opDenoiseStatus(const DenoiseStatusArgs &);
     QJsonObject opApplyDenoise(const ApplyDenoiseArgs &args);
     QJsonObject opCancelDenoise(const CancelDenoiseArgs &);
+    QJsonObject opVoiceIsolationStatus(const VoiceIsolationStatusArgs &);
+    QJsonObject opIsolateVoice(const IsolateVoiceArgs &args);
+    QJsonObject opCancelVoiceIsolation(const CancelVoiceIsolationArgs &);
     QJsonObject opAiCapabilities(const AiCapabilitiesArgs &);
     QJsonObject opFaceDetectionStatus(const FaceDetectionStatusArgs &);
     QJsonObject opDetectFaces(const DetectFacesArgs &args);

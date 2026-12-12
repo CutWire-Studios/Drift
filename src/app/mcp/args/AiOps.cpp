@@ -10,6 +10,13 @@ struct glz::meta<drift::mcp::DepthQuality>
 };
 
 template <>
+struct glz::meta<drift::mcp::VoiceStem>
+{
+    using enum drift::mcp::VoiceStem;
+    static constexpr auto value = glz::enumerate(vocals, accompaniment);
+};
+
+template <>
 struct glz::json_schema<drift::mcp::MaskFacesArgs>
 {
     schema clip = drift::mcp::kClipRefClip;
@@ -44,6 +51,15 @@ struct glz::json_schema<drift::mcp::ApplyDenoiseArgs>
     schema clip = drift::mcp::kClipRefClip;
     schema track = drift::mcp::kClipRefTrack;
     schema index = drift::mcp::kClipRefIndex;
+};
+
+template <>
+struct glz::json_schema<drift::mcp::IsolateVoiceArgs>
+{
+    schema clip = drift::mcp::kClipRefClip;
+    schema track = drift::mcp::kClipRefTrack;
+    schema index = drift::mcp::kClipRefIndex;
+    schema stem{.description = "Stem to keep: vocals keeps the voice, accompaniment removes it"};
 };
 
 template <>
@@ -146,6 +162,29 @@ void addAiOps(QList<RegisteredOp> &ops)
         .toolbox = "ai",
         .when = "Abort a running apply_denoise",
         .description = "Cancel an in-flight denoise. Returns ok even when nothing was running.",
+    }));
+    ops.append(makeOp<&McpDispatcher::opVoiceIsolationStatus>({
+        .name = "voice_isolation_status",
+        .toolbox = "ai",
+        .when = "Check the stem-separation model is installed before isolate_voice",
+        .description = "Returns {available}. Check this before isolate_voice — the model ships separately.",
+        .readOnly = true,
+        .idempotent = true,
+    }));
+    ops.append(makeOp<&McpDispatcher::opIsolateVoice>({
+        .name = "isolate_voice",
+        .toolbox = "ai",
+        .when = "Split a clip's audio into vocals and accompaniment",
+        .description = "Run voice isolation over the clip, keeping the specified stem and adding it as a new audio clip "
+                       "above the original. This separates vocals from backing instruments. Async and with no progress "
+                       "field — re-read inspect({clips:true,detail:true}) and compare to detect completion. Cancel "
+                       "with cancel_voice_isolation.",
+    }));
+    ops.append(makeOp<&McpDispatcher::opCancelVoiceIsolation>({
+        .name = "cancel_voice_isolation",
+        .toolbox = "ai",
+        .when = "Abort a running isolate_voice",
+        .description = "Cancel an in-flight voice isolation. Returns ok even when nothing was running.",
     }));
     ops.append(makeOp<&McpDispatcher::opAiCapabilities>({
         .name = "ai_capabilities",
@@ -299,8 +338,9 @@ void addAiOps(QList<RegisteredOp> &ops)
         .name = "get_job",
         .toolbox = "ai",
         .when = "Progress of a background job",
-        .description = "State of a job started by transcribe, diarize, tts_generate, sfx_generate, add_voice or "
-                       "voiceover_from_subtitles: {id, kind, target, active, progress, status}; once active is "
+        .description = "State of a job started by transcribe, diarize, tts_generate, sfx_generate, add_voice, "
+                       "voiceover_from_subtitles or a repair_* op: {id, kind, target, active, progress, status}; "
+                       "once active is "
                        "false, ok plus result or error. inspect({detail:true}).jobs.list shows every recent job.",
         .readOnly = true,
         .idempotent = true,

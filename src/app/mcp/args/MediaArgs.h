@@ -203,4 +203,69 @@ struct SetAssetRotationArgs
     int degrees{};
 };
 
+enum class RepairImageFormat { png, jpg };
+
+struct RepairHealthArgs
+{
+    QString asset;
+};
+
+struct RepairFileArgs
+{
+    QString file;
+};
+
+struct RepairAddFileArgs
+{
+    std::optional<QString> path;
+    std::optional<QString> asset;
+    std::optional<bool> current;
+};
+
+struct RepairSetReferenceArgs
+{
+    QString file;
+    std::optional<QString> path;
+    std::optional<QString> asset;
+};
+
+struct RepairScanArgs
+{
+    QString file;
+    std::optional<QString> reference;
+};
+
+struct RepairReportArgs
+{
+    QString file;
+    std::optional<bool> layout;
+    std::optional<int> cells;
+};
+
+struct RepairExportFramesArgs
+{
+    QString file;
+    std::optional<QString> directory;
+    std::optional<int> first;
+    std::optional<int> last;
+    std::optional<bool> keys_only;
+    std::optional<RepairImageFormat> format;
+    std::optional<bool> import;
+};
+
+struct RepairRebuildArgs
+{
+    QString file;
+    std::optional<QString> output;
+    std::optional<double> fps;
+    std::optional<bool> import;
+};
+
+struct RepairTrimArgs
+{
+    QString file;
+    std::optional<QString> output;
+    std::optional<bool> import;
+};
+
 } // namespace drift::mcp
