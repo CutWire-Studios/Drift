@@ -82,6 +82,8 @@ public:
     // curved clip is split: each half has to keep playing exactly as it did before the cut.
     SpeedCurve subRange(double p0, double p1) const;
 
+    bool operator==(const SpeedCurve &other) const { return m_points == other.m_points; }
+
     QJsonArray toJson() const;
     static SpeedCurve fromJson(const QJsonArray &array);
 

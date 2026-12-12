@@ -1,65 +1,27 @@
 #include "core/project/Track.h"
 
+#include "core/project/ProjectJson.h"
+
 namespace drift {
 
-QString trackTypeToString(TrackType type)
+QString trackTypeToString(TrackType v)
 {
-    switch (type) {
-    case TrackType::Video:
-        return QStringLiteral("video");
-    case TrackType::Audio:
-        return QStringLiteral("audio");
-    case TrackType::Text:
-        return QStringLiteral("text");
-    case TrackType::Subtitle:
-        return QStringLiteral("subtitle");
-    case TrackType::Shape:
-        return QStringLiteral("shape");
-    case TrackType::Adjustment:
-        return QStringLiteral("adjustment");
-    }
-    return QStringLiteral("video");
+    return json::enumName(v);
 }
 
-TrackType trackTypeFromString(const QString &type)
+TrackType trackTypeFromString(const QString &s)
 {
-    if (type == QStringLiteral("audio"))
-        return TrackType::Audio;
-    if (type == QStringLiteral("text"))
-        return TrackType::Text;
-    if (type == QStringLiteral("subtitle"))
-        return TrackType::Subtitle;
-    if (type == QStringLiteral("shape"))
-        return TrackType::Shape;
-    if (type == QStringLiteral("adjustment"))
-        return TrackType::Adjustment;
-    return TrackType::Video;
+    return json::enumFromName<TrackType>(s).value_or(TrackType::Video);
 }
 
-QString adjustmentScopeToString(AdjustmentScope scope)
+QString adjustmentScopeToString(AdjustmentScope v)
 {
-    switch (scope) {
-    case AdjustmentScope::AllBelow:
-        return QStringLiteral("allBelow");
-    case AdjustmentScope::ParentTrack:
-        return QStringLiteral("parentTrack");
-    case AdjustmentScope::Range:
-        return QStringLiteral("range");
-    case AdjustmentScope::Camera:
-        return QStringLiteral("camera");
-    }
-    return QStringLiteral("allBelow");
+    return json::enumName(v);
 }
 
-AdjustmentScope adjustmentScopeFromString(const QString &scope)
+AdjustmentScope adjustmentScopeFromString(const QString &s)
 {
-    if (scope == QStringLiteral("parentTrack"))
-        return AdjustmentScope::ParentTrack;
-    if (scope == QStringLiteral("range"))
-        return AdjustmentScope::Range;
-    if (scope == QStringLiteral("camera"))
-        return AdjustmentScope::Camera;
-    return AdjustmentScope::AllBelow;
+    return json::enumFromName<AdjustmentScope>(s).value_or(AdjustmentScope::AllBelow);
 }
 
 bool Track::allowsClipType(ClipType clipType) const

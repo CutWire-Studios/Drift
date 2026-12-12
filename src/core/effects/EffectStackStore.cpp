@@ -1,6 +1,6 @@
 #include "core/effects/EffectStackStore.h"
 
-#include "core/base/Json.h"
+#include "core/effects/EffectJson.h"
 
 #include <QDebug>
 #include <QDir>
@@ -39,8 +39,8 @@ struct EffectStackRecord
     std::optional<QString> id;
     QString label;
     double sourceDurationUs = 0;
-    QVariantList effects;
-    QVariantList audioEffects;
+    QList<Effect> effects;
+    QList<Effect> audioEffects;
 };
 
 struct EffectStackLibrary
@@ -60,8 +60,8 @@ EffectStackRecord stackToRecord(const EffectStackPreset &preset)
         record.id = preset.id;
     record.label = preset.label;
     record.sourceDurationUs = static_cast<double>(preset.sourceDurationUs);
-    record.effects = effectsToJson(preset.effects).toVariantList();
-    record.audioEffects = effectsToJson(preset.audioEffects).toVariantList();
+    record.effects = preset.effects;
+    record.audioEffects = preset.audioEffects;
     return record;
 }
 
@@ -78,9 +78,41 @@ EffectStackPreset stackFromRecord(const EffectStackRecord &record)
     preset.id = record.id.value_or(QString());
     preset.label = record.label;
     preset.sourceDurationUs = static_cast<TimeUs>(record.sourceDurationUs);
-    preset.effects = effectsFromJson(QJsonArray::fromVariantList(record.effects));
-    preset.audioEffects = effectsFromJson(QJsonArray::fromVariantList(record.audioEffects));
+    preset.effects = record.effects;
+    preset.audioEffects = record.audioEffects;
     return preset;
+}
+
+// Presets saved before keyframes had tangents carry a track-wide interpolation, which the keyframe
+// slice rewrites before the typed read.
+template <class T>
+Expected<T> readStoreFile(QByteArrayView bytes)
+{
+    std::optional<json::Generic> doc = json::parseGeneric(bytes);
+    if (!doc)
+        return json::readTolerant<T>(bytes);
+    const auto migrateRecord = [](json::Generic &record) {
+        auto *object = record.get_if<json::Generic::object_t>();
+        if (!object)
+            return;
+        for (const char *key : {"effects", "audioEffects"}) {
+            const auto it = object->find(std::string_view(key));
+            auto *list = it != object->end() ? it->second.get_if<json::Generic::array_t>() : nullptr;
+            if (!list)
+                continue;
+            for (json::Generic &effect : *list)
+                migrateEffectJson(effect);
+        }
+    };
+    migrateRecord(*doc);
+    if (auto *object = doc->get_if<json::Generic::object_t>()) {
+        const auto it = object->find(std::string_view("presets"));
+        if (auto *presets = it != object->end() ? it->second.get_if<json::Generic::array_t>() : nullptr) {
+            for (json::Generic &record : *presets)
+                migrateRecord(record);
+        }
+    }
+    return json::readTolerant<T>(json::writeGeneric(*doc));
 }
 
 } // namespace
@@ -92,7 +124,7 @@ QJsonObject effectStackToJson(const EffectStackPreset &preset)
 
 EffectStackPreset effectStackFromJson(const QJsonObject &object)
 {
-    const auto record = json::readTolerant<EffectStackRecord>(QJsonDocument(object).toJson(QJsonDocument::Compact));
+    const auto record = readStoreFile<EffectStackRecord>(QJsonDocument(object).toJson(QJsonDocument::Compact));
     return record ? stackFromRecord(*record) : EffectStackPreset();
 }
 
@@ -130,7 +162,7 @@ void EffectStackStore::ensureLoaded() const
     if (!file.open(QIODevice::ReadOnly))
         return; // no library yet
 
-    const auto library = json::readTolerant<EffectStackLibrary>(file.readAll());
+    const auto library = readStoreFile<EffectStackLibrary>(file.readAll());
     if (!library) {
         qWarning().noquote() << "Could not read" << path << ":" << library.error();
         return;
@@ -264,7 +296,7 @@ QString EffectStackStore::importFromFile(const QString &path)
     if (!file.open(QIODevice::ReadOnly))
         return {};
 
-    const auto record = json::readTolerant<EffectStackRecord>(file.readAll());
+    const auto record = readStoreFile<EffectStackRecord>(file.readAll());
     if (!record)
         return {};
     EffectStackPreset incoming = stackFromRecord(*record);

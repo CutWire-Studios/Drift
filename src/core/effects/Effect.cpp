@@ -1,6 +1,6 @@
 #include "core/effects/Effect.h"
 
-#include "core/animation/AnimationJson.h"
+#include "core/effects/EffectJson.h"
 
 #include <QColor>
 #include <QDebug>
@@ -55,55 +55,37 @@ KeyframeTrack<double> keyframesFromJson(const QJsonObject &object)
     return *track;
 }
 
+void migrateEffectJson(json::Generic &effect)
+{
+    auto *object = effect.get_if<json::Generic::object_t>();
+    if (!object)
+        return;
+    const auto it = object->find(std::string_view("paramKeyframes"));
+    auto *tracks = it != object->end() ? it->second.get_if<json::Generic::object_t>() : nullptr;
+    if (!tracks)
+        return;
+    for (auto &entry : *tracks)
+        migrateKeyframesJson(entry.second);
+}
+
 QJsonArray effectsToJson(const QList<Effect> &effects)
 {
-    QJsonArray array;
-    for (const Effect &effect : effects) {
-        QJsonObject params;
-        for (auto it = effect.parameters.constBegin(); it != effect.parameters.constEnd(); ++it)
-            params.insert(it.key(), QJsonValue::fromVariant(it.value()));
-        QJsonObject paramKeyframes;
-        for (auto it = effect.paramKeyframes.constBegin(); it != effect.paramKeyframes.constEnd(); ++it) {
-            // Tangents live on the keys now, so an empty track no longer carries a user choice
-            // worth persisting the way a track-wide interpolation mode used to.
-            if (!it->isEmpty())
-                paramKeyframes.insert(it.key(), keyframesToJson(it.value()));
-        }
-        QJsonObject object{
-            {QStringLiteral("name"), effect.name},
-            {QStringLiteral("catalogId"), effect.catalogId},
-            {QStringLiteral("parameters"), params},
-        };
-        if (!effect.enabled)
-            object.insert(QStringLiteral("enabled"), false);
-        if (effect.fromStyle)
-            object.insert(QStringLiteral("fromStyle"), true);
-        if (!paramKeyframes.isEmpty())
-            object.insert(QStringLiteral("paramKeyframes"), paramKeyframes);
-        array.append(object);
-    }
-    return array;
+    return QJsonDocument::fromJson(json::write(effects)).array();
 }
 
 QList<Effect> effectsFromJson(const QJsonArray &array)
 {
-    QList<Effect> effects;
-    for (const QJsonValue &value : array) {
-        const QJsonObject object = value.toObject();
-        Effect effect;
-        effect.name = object.value(QStringLiteral("name")).toString();
-        effect.catalogId = object.value(QStringLiteral("catalogId")).toString();
-        effect.enabled = object.value(QStringLiteral("enabled")).toBool(true);
-        effect.fromStyle = object.value(QStringLiteral("fromStyle")).toBool(false);
-        const QJsonObject params = object.value(QStringLiteral("parameters")).toObject();
-        for (auto it = params.constBegin(); it != params.constEnd(); ++it)
-            effect.parameters.insert(it.key(), it.value().toVariant());
-        const QJsonObject paramKeyframes = object.value(QStringLiteral("paramKeyframes")).toObject();
-        for (auto it = paramKeyframes.constBegin(); it != paramKeyframes.constEnd(); ++it)
-            effect.paramKeyframes.insert(it.key(), keyframesFromJson(it.value().toObject()));
-        effects.append(effect);
+    json::Generic doc = json::toGeneric(array);
+    if (auto *list = doc.get_if<json::Generic::array_t>()) {
+        for (json::Generic &effect : *list)
+            migrateEffectJson(effect);
     }
-    return effects;
+    const Expected<QList<Effect>> effects = json::readGeneric<QList<Effect>>(doc);
+    if (!effects) {
+        qWarning().noquote() << "Ignoring unreadable effects:" << effects.error();
+        return {};
+    }
+    return *effects;
 }
 
 void rescaleEffectKeyframes(QList<Effect> &effects, TimeUs fromDurationUs, TimeUs toDurationUs)

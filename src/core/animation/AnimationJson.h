@@ -3,9 +3,11 @@
 // Glaze meta for the animation types. Include it first in a .cpp that reads or writes them; see
 // docs/dev-notes-project-v48.md section 2 for why this is not in the type headers.
 
+#include "core/animation/ClipAnimation.h"
 #include "core/animation/Easing.h"
 #include "core/animation/FadeShape.h"
 #include "core/animation/Keyframe.h"
+#include "core/animation/SpeedCurve.h"
 #include "core/base/Json.h"
 
 #include <QJsonArray>
@@ -17,6 +19,17 @@
 #include <string>
 #include <variant>
 #include <vector>
+
+// A member written only when it differs from its default; a read always sets it. The getter
+// returns an empty optional to leave the key out, which Glaze skips. `skipWhen` sees the parent
+// as `self`.
+#define DRIFT_JSON_SKIP_IF(Type, member, skipWhen)                                                     \
+    glz::custom<[](Type &self, const decltype(Type::member) &in) { self.member = in; },                \
+                [](const Type &self) -> std::optional<decltype(Type::member)> {                        \
+                    if (skipWhen)                                                                      \
+                        return std::nullopt;                                                           \
+                    return self.member;                                                                \
+                }>
 
 namespace drift::json {
 
@@ -305,11 +318,53 @@ struct glz::meta<drift::KeyframeTrack<T>>
         }>;
 };
 
+template <>
+struct glz::meta<drift::SpeedPoint>
+{
+    using T = drift::SpeedPoint;
+    static constexpr auto value = glz::object("corner", &T::corner, "inDx", &T::inDx, "inDy", &T::inDy, "outDx", &T::outDx,
+                                              "outDy", &T::outDy, "pos", &T::pos, "speed", &T::speed);
+};
+
+template <>
+struct glz::meta<drift::SpeedCurve>
+{
+    static constexpr auto value = glz::custom<
+        [](drift::SpeedCurve &curve, const std::vector<drift::SpeedPoint> &in) {
+            curve = drift::SpeedCurve{};
+            curve.setPoints(QList<drift::SpeedPoint>(in.begin(), in.end()));
+        },
+        [](const drift::SpeedCurve &curve) {
+            return std::vector<drift::SpeedPoint>(curve.points().begin(), curve.points().end());
+        }>;
+};
+
+// A body animation. The kind is left out when there is none, as the v48 layout has it; files
+// before that wrote "none", which drift::migrateClipAnimationJson removes.
+template <>
+struct glz::meta<drift::ClipAnimation>
+{
+    using T = drift::ClipAnimation;
+    static constexpr auto value = glz::object(
+        "curve", &T::curve,
+        "durationUs", &T::durationUs,
+        "kind", DRIFT_JSON_SKIP_IF(T, kindId, self.kindId.isEmpty()),
+        "parameters", DRIFT_JSON_SKIP_IF(T, parameters, self.parameters.isEmpty()),
+        "shape",
+        DRIFT_JSON_SKIP_IF(T, shape,
+                           !((self.curve == drift::FadeCurve::Custom && !self.shape.isEmpty())
+                             || (self.curve == drift::FadeCurve::Bezier && self.shape.hasHandles()))));
+};
+
 namespace drift {
 
 // Slice E1: a keyframe track's old track-wide `interpolation` ("hold" or "ease") becomes the
 // per-key tangents the reader used to apply after loading. Idempotent: a track without the key is
 // left alone. `track` is one keyframes object ({enabled?, keyframes}).
 void migrateKeyframesJson(json::Generic &track);
+
+// Slices C9-C11 over one animIn/animOut object: kind "none" becomes no kind, a `duration` in
+// seconds becomes `durationUs`, and the old `ease` becomes a `curve` (a missing one meant ease-out).
+void migrateClipAnimationJson(json::Generic &animation);
 
 } // namespace drift

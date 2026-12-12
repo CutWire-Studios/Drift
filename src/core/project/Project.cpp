@@ -1,5 +1,7 @@
 #include "core/project/Project.h"
 
+#include "core/project/ProjectJson.h"
+
 #include "core/base/CameraEuler.h"
 #include "core/project/clip/Clip.h"
 #include "core/project/SubtitleCue.h"
@@ -8,6 +10,7 @@
 #include <QDir>
 #include <QCoreApplication>
 #include <QCryptographicHash>
+#include <QDebug>
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -24,500 +27,120 @@ static_assert(std::is_aggregate_v<Bookmark>);
 
 namespace {
 
-// [x, y] for a corner, which is also exactly what files before format 32 wrote for a polygon point;
-// otherwise [x, y, inX, inY, outX, outY] with the tangent mode appended unless it is Corner.
-QJsonArray maskVertexToJson(const ShapeVertex &v)
+using json::Generic;
+using Object = Generic::object_t;
+
+template <class T>
+QJsonObject toObject(const T &value)
 {
-    QJsonArray a{v.p.x(), v.p.y()};
-    if (v.in.isNull() && v.out.isNull() && v.mode == TangentMode::Corner)
-        return a;
-    a.append(v.in.x());
-    a.append(v.in.y());
-    a.append(v.out.x());
-    a.append(v.out.y());
-    if (v.mode != TangentMode::Corner)
-        a.append(tangentModeToString(v.mode));
-    return a;
+    return QJsonDocument::fromJson(json::write(value)).object();
 }
 
-QVector<ShapeVertex> maskVerticesFromJson(const QJsonArray &array)
+template <class T>
+T readOrDefault(const Generic &doc, const char *what)
 {
-    QVector<ShapeVertex> out;
-    out.reserve(array.size());
-    for (const QJsonValue &value : array) {
-        const QJsonArray a = value.toArray();
-        if (a.size() < 2)
-            continue;
-        ShapeVertex v;
-        v.p = QPointF(a.at(0).toDouble(), a.at(1).toDouble());
-        if (a.size() >= 6) {
-            v.in = QPointF(a.at(2).toDouble(), a.at(3).toDouble());
-            v.out = QPointF(a.at(4).toDouble(), a.at(5).toDouble());
-        }
-        if (a.size() >= 7)
-            v.mode = tangentModeFromString(a.at(6).toString());
-        out.append(v);
+    Expected<T> value = json::readGeneric<T>(doc);
+    if (!value) {
+        qWarning().noquote() << "Ignoring an unreadable" << what << ":" << value.error();
+        return {};
     }
+    return std::move(*value);
+}
+
+Generic *member(Object &object, std::string_view key)
+{
+    const auto it = object.find(key);
+    return it == object.end() ? nullptr : &it->second;
+}
+
+QString stringOf(Object &object, std::string_view key)
+{
+    const Generic *value = member(object, key);
+    return value && value->is_string() ? QString::fromStdString(value->get_string()) : QString();
+}
+
+double numberOf(Object &object, std::string_view key, double fallback)
+{
+    const Generic *value = member(object, key);
+    return value && value->is_number() ? value->as_number() : fallback;
+}
+
+bool boolOf(Object &object, std::string_view key, bool fallback)
+{
+    const Generic *value = member(object, key);
+    return value && value->is_boolean() ? value->get_boolean() : fallback;
+}
+
+void put(Generic &doc, std::string_view key, Generic value)
+{
+    doc[key] = std::move(value);
+}
+
+Generic string(const QString &text)
+{
+    Generic out;
+    out.data = text.toStdString();
     return out;
 }
 
-QJsonObject maskToJson(const Mask &m)
+Generic integer(TimeUs value)
 {
-    QJsonArray points;
-    for (const ShapeVertex &v : m.vertices)
-        points.append(maskVertexToJson(v));
-
-    QJsonObject maskKeyframesJson;
-    for (auto it = m.keyframes.constBegin(); it != m.keyframes.constEnd(); ++it) {
-        if (it->isEmpty())
-            continue;
-        maskKeyframesJson.insert(it.key(), keyframesToJson(it.value()));
-    }
-
-    // One entry per shape key: [timeUs, [vertex, ...]]. An array rather than an object because
-    // the key is a time, and JSON object keys would force it through a string round trip.
-    QJsonArray pathKeys;
-    for (auto it = m.pathKeys.constBegin(); it != m.pathKeys.constEnd(); ++it) {
-        QJsonArray shape;
-        for (const ShapeVertex &v : it.value())
-            shape.append(maskVertexToJson(v));
-        pathKeys.append(QJsonArray{qint64(it.key()), shape});
-    }
-
-    QJsonObject object{
-        {QStringLiteral("shape"), maskShapeToString(m.shape)},
-        {QStringLiteral("op"), maskOpToString(m.op)},
-        {QStringLiteral("enabled"), m.enabled},
-        {QStringLiteral("name"), m.name},
-        {QStringLiteral("cropShape"), m.cropShape},
-        {QStringLiteral("x"), m.x},
-        {QStringLiteral("y"), m.y},
-        {QStringLiteral("w"), m.w},
-        {QStringLiteral("h"), m.h},
-        {QStringLiteral("rotation"), m.rotation},
-        {QStringLiteral("feather"), m.feather},
-        {QStringLiteral("roundness"), m.roundness},
-        {QStringLiteral("invert"), m.invert},
-        {QStringLiteral("points"), points},
-        {QStringLiteral("mediaPath"), m.mediaPath},
-        {QStringLiteral("mediaFgrPath"), m.mediaFgrPath},
-        {QStringLiteral("mediaSrcOffsetUs"), qint64(m.mediaSrcOffsetUs)},
-        {QStringLiteral("mediaFit"), maskMediaFitToString(m.mediaFit)},
-        {QStringLiteral("mediaChannel"), maskMediaChannelToString(m.mediaChannel)},
-        {QStringLiteral("mediaLoop"), m.mediaLoop},
-        {QStringLiteral("mediaTimeBase"), maskMediaTimeBaseToString(m.mediaTimeBase)},
-        {QStringLiteral("keyframes"), maskKeyframesJson},
-        {QStringLiteral("pathKeys"), pathKeys},
-    };
-    if (m.lockAspect)
-        object.insert(QStringLiteral("lockAspect"), true);
-    if (!m.sequenceId.isEmpty())
-        object.insert(QStringLiteral("sequenceId"), m.sequenceId);
-    if (m.faceSlot >= 0)
-        object.insert(QStringLiteral("faceSlot"), m.faceSlot);
-    if (!m.mediaPatches.isEmpty()) {
-        QJsonArray patches;
-        for (auto it = m.mediaPatches.constBegin(); it != m.mediaPatches.constEnd(); ++it)
-            patches.append(QJsonObject{{QStringLiteral("t"), qint64(it.key())}, {QStringLiteral("path"), it.value()}});
-        object.insert(QStringLiteral("patches"), patches);
-    }
-    return object;
+    Generic out;
+    out.data = int64_t(value);
+    return out;
 }
 
-Mask maskFromJson(const QJsonObject &o)
+Generic flag(bool value)
 {
-    Mask m;
-    if (o.isEmpty())
-        return m;
-    const QString shapeName = o.value(QStringLiteral("shape")).toString();
-    m.shape = maskShapeFromString(shapeName);
-    m.x = o.value(QStringLiteral("x")).toDouble(m.x);
-    m.y = o.value(QStringLiteral("y")).toDouble(m.y);
-    m.w = o.value(QStringLiteral("w")).toDouble(m.w);
-    m.h = o.value(QStringLiteral("h")).toDouble(m.h);
-    m.rotation = o.value(QStringLiteral("rotation")).toDouble(m.rotation);
-    m.feather = o.value(QStringLiteral("feather")).toDouble(m.feather);
-    m.roundness = o.value(QStringLiteral("roundness")).toDouble(m.roundness);
-    m.invert = o.value(QStringLiteral("invert")).toBool(m.invert);
-    m.lockAspect = o.value(QStringLiteral("lockAspect")).toBool(false);
-    m.sequenceId = o.value(QStringLiteral("sequenceId")).toString();
-    m.op = maskOpFromString(o.value(QStringLiteral("op")).toString());
-    m.enabled = o.value(QStringLiteral("enabled")).toBool(m.enabled);
-    m.name = o.value(QStringLiteral("name")).toString(m.name);
-    m.cropShape = o.value(QStringLiteral("cropShape")).toString();
-    m.faceSlot = o.value(QStringLiteral("faceSlot")).toInt(m.faceSlot);
-    // Media was called "matte" before v5 and only ever backed a segmentation cutout, so the old
-    // keys map straight across.
-    m.mediaPath = o.value(QStringLiteral("mediaPath"))
-                      .toString(o.value(QStringLiteral("mattePath")).toString(m.mediaPath));
-    m.mediaFgrPath = o.value(QStringLiteral("mediaFgrPath"))
-                         .toString(o.value(QStringLiteral("matteFgrPath")).toString(m.mediaFgrPath));
-    m.mediaSrcOffsetUs = TimeUs(
-        o.value(QStringLiteral("mediaSrcOffsetUs"))
-            .toInteger(o.value(QStringLiteral("matteSrcOffsetUs")).toInteger(m.mediaSrcOffsetUs)));
-    m.mediaFit = maskMediaFitFromString(o.value(QStringLiteral("mediaFit")).toString());
-    m.mediaChannel = maskMediaChannelFromString(o.value(QStringLiteral("mediaChannel")).toString());
-    m.mediaLoop = o.value(QStringLiteral("mediaLoop")).toBool(m.mediaLoop);
-    m.mediaTimeBase = maskMediaTimeBaseFromString(o.value(QStringLiteral("mediaTimeBase")).toString());
-    // Format 32 widened a vertex from [x, y] to the form maskVertexToJson writes. The corner form is
-    // unchanged, so a polygon from an older file reads as corner-only vertices with no migration pass.
-    m.vertices = maskVerticesFromJson(o.value(QStringLiteral("points")).toArray());
-
-    const QJsonObject maskKeyframesJson = o.value(QStringLiteral("keyframes")).toObject();
-    for (auto it = maskKeyframesJson.constBegin(); it != maskKeyframesJson.constEnd(); ++it)
-        m.keyframes.insert(it.key(), keyframesFromJson(it.value().toObject()));
-
-    for (const QJsonValue &value : o.value(QStringLiteral("pathKeys")).toArray()) {
-        const QJsonArray entry = value.toArray();
-        if (entry.size() < 2)
-            continue;
-        m.pathKeys.insert(TimeUs(entry.at(0).toInteger()), maskVerticesFromJson(entry.at(1).toArray()));
-    }
-
-    for (const QJsonValue &value : o.value(QStringLiteral("patches")).toArray()) {
-        const QJsonObject patch = value.toObject();
-        const QString path = patch.value(QStringLiteral("path")).toString();
-        if (!path.isEmpty())
-            m.mediaPatches.insert(TimeUs(patch.value(QStringLiteral("t")).toInteger()), path);
-    }
-
-    // A pre-v5 "matte" had no geometry: every consumer bailed out before reading the rect and
-    // bound the coverage map over the whole frame. Media *is* placed by that rect, so the
-    // serialized defaults (w = h = 0.6) would suddenly shrink an old cutout to 60% and crop the
-    // subject. Full-frame is what it always rendered as.
-    if (shapeName == QStringLiteral("matte")) {
-        m.x = 0.5;
-        m.y = 0.5;
-        m.w = 1.0;
-        m.h = 1.0;
-        m.rotation = 0.0;
-        m.feather = 0.0;
-    }
-    return m;
+    Generic out;
+    out.data = value;
+    return out;
 }
 
-QJsonObject transitionToJson(const Transition &t)
+Generic emptyArray()
 {
-    QJsonObject params;
-    for (auto it = t.parameters.constBegin(); it != t.parameters.constEnd(); ++it)
-        params.insert(it.key(), QJsonValue::fromVariant(it.value()));
-
-    // "kind" holds the transition package id. The pre-shader enum serialized the same strings,
-    // so projects written by older builds keep loading.
-    QJsonObject o{
-        {QStringLiteral("id"), t.id},
-        {QStringLiteral("fromClipId"), t.fromClipId},
-        {QStringLiteral("toClipId"), t.toClipId},
-        {QStringLiteral("kind"), t.kindId},
-        {QStringLiteral("parameters"), params},
-        {QStringLiteral("durationUs"), static_cast<double>(t.durationUs)},
-    };
-    // Written only when set, so a project with no eased transition round-trips byte-identically
-    // to what older builds produced.
-    if (t.easingCurve != FadeCurve::Linear) {
-        o.insert(QStringLiteral("easingCurve"), fadeCurveToString(t.easingCurve));
-        if ((t.easingCurve == FadeCurve::Custom && !t.easingShape.isEmpty())
-            || t.easingCurve == FadeCurve::Bezier) {
-            o.insert(QStringLiteral("easingShape"), t.easingShape.toJson());
-        }
-    }
-    return o;
+    Generic out;
+    out.data = Generic::array_t{};
+    return out;
 }
 
-Transition transitionFromJson(const QJsonObject &o)
+Generic emptyObject()
 {
-    Transition t;
-    if (o.isEmpty())
-        return t;
-    t.id = o.value(QStringLiteral("id")).toString();
-    t.fromClipId = o.value(QStringLiteral("fromClipId")).toString();
-    t.toClipId = o.value(QStringLiteral("toClipId")).toString();
-    const QString kind = o.value(QStringLiteral("kind")).toString();
-    if (!kind.isEmpty())
-        t.kindId = kind;
-    const QJsonObject params = o.value(QStringLiteral("parameters")).toObject();
-    for (auto it = params.constBegin(); it != params.constEnd(); ++it)
-        t.parameters.insert(it.key(), it.value().toVariant());
-    t.durationUs = static_cast<TimeUs>(o.value(QStringLiteral("durationUs")).toDouble(t.durationUs));
-    if (o.contains(QStringLiteral("easingCurve")))
-        t.easingCurve = fadeCurveFromString(o.value(QStringLiteral("easingCurve")).toString());
-    t.easingShape = FadeShape::fromJson(o.value(QStringLiteral("easingShape")));
-    return t;
+    Generic out;
+    out.data = Object{};
+    return out;
 }
 
-QJsonObject backgroundToJson(const Background &bg)
+QString mintId()
 {
-    QJsonObject object{
-        {QStringLiteral("kind"), backgroundKindToString(bg.kind)},
-        {QStringLiteral("color"), bg.color.name(QColor::HexArgb)},
-        {QStringLiteral("blurStrength"), bg.blurStrength},
-    };
-    // Keep the serialized background of existing 100% bakes identical.
-    if (bg.blurScalePercent != Background::minBlurScalePercent)
-        object.insert(QStringLiteral("blurScalePercent"), bg.blurScalePercent);
-    return object;
+    return QUuid::createUuid().toString(QUuid::WithoutBraces);
 }
 
-Background backgroundFromJson(const QJsonObject &o)
+// Old readers ignored a source frame that was not four numbers.
+void dropMalformedSourceFrame(Object &object)
 {
-    Background bg;
-    if (o.isEmpty())
-        return bg; // old projects: default solid black
-    bg.kind = backgroundKindFromString(o.value(QStringLiteral("kind")).toString());
-    bg.color = QColor(o.value(QStringLiteral("color")).toString(QStringLiteral("#ff000000")));
-    bg.blurStrength = o.value(QStringLiteral("blurStrength")).toDouble(bg.blurStrength);
-    // Version 47 added blur scale. Older projects default to 100%.
-    bg.blurScalePercent = o.value(QStringLiteral("blurScalePercent")).toInt(bg.blurScalePercent);
-    return bg;
+    const Generic *frame = member(object, "sourceFrame");
+    if (!frame)
+        return;
+    const auto *array = frame->get_if<Generic::array_t>();
+    const bool ok = array && array->size() == 4
+                    && std::ranges::all_of(*array, [](const Generic &item) { return item.is_number(); });
+    if (!ok)
+        object.erase(std::string_view("sourceFrame"));
 }
 
-QJsonArray cueWordsToJson(const QList<CueWord> &words)
-{
-    QJsonArray array;
-    for (const CueWord &word : words) {
-        QJsonObject object{
-            {QStringLiteral("startUs"), static_cast<double>(word.startUs)},
-            {QStringLiteral("endUs"), static_cast<double>(word.endUs)},
-            {QStringLiteral("text"), word.text},
-        };
-        if (word.role >= 0)
-            object.insert(QStringLiteral("role"), word.role);
-        if (!word.emoji.isEmpty())
-            object.insert(QStringLiteral("emoji"), word.emoji);
-        if (word.hidden)
-            object.insert(QStringLiteral("hidden"), true);
-        if (word.locked)
-            object.insert(QStringLiteral("locked"), true);
-        if (word.confidence >= 0.f)
-            object.insert(QStringLiteral("confidence"), std::round(word.confidence * 1000.0) / 1000.0);
-        if (word.style && !word.style->isDefault()) {
-            QJsonObject style{{QStringLiteral("color"), word.style->color},
-                              {QStringLiteral("scale"), word.style->scale}};
-            if (word.style->bold)
-                style.insert(QStringLiteral("bold"), true);
-            if (word.style->italic)
-                style.insert(QStringLiteral("italic"), true);
-            object.insert(QStringLiteral("style"), style);
-        }
-        array.append(object);
-    }
-    return array;
-}
-
-QList<CueWord> cueWordsFromJson(const QJsonArray &array)
-{
-    QList<CueWord> words;
-    for (const QJsonValue &value : array) {
-        const QJsonObject object = value.toObject();
-        CueWord word;
-        word.startUs = static_cast<TimeUs>(object.value(QStringLiteral("startUs")).toDouble());
-        word.endUs = static_cast<TimeUs>(object.value(QStringLiteral("endUs")).toDouble());
-        word.text = object.value(QStringLiteral("text")).toString();
-        word.role = object.value(QStringLiteral("role")).toInt(-1);
-        word.emoji = object.value(QStringLiteral("emoji")).toString();
-        word.hidden = object.value(QStringLiteral("hidden")).toBool();
-        word.locked = object.value(QStringLiteral("locked")).toBool();
-        word.confidence = static_cast<float>(object.value(QStringLiteral("confidence")).toDouble(-1.0));
-        if (object.contains(QStringLiteral("style"))) {
-            const QJsonObject style = object.value(QStringLiteral("style")).toObject();
-            WordStyleOverride ov;
-            ov.color = style.value(QStringLiteral("color")).toString();
-            ov.scale = style.value(QStringLiteral("scale")).toDouble(1.0);
-            ov.bold = style.value(QStringLiteral("bold")).toBool();
-            ov.italic = style.value(QStringLiteral("italic")).toBool();
-            word.style = ov;
-        }
-        words.append(word);
-    }
-    return words;
-}
-
-QJsonArray subtitleCuesToJson(const QList<SubtitleCue> &cues)
-{
-    QJsonArray array;
-    for (const SubtitleCue &cue : cues) {
-        QJsonObject object{
-            {QStringLiteral("startUs"), static_cast<double>(cue.startUs)},
-            {QStringLiteral("endUs"), static_cast<double>(cue.endUs)},
-            {QStringLiteral("text"), cue.text},
-        };
-        if (!cue.source.isEmpty())
-            object.insert(QStringLiteral("source"), cue.source);
-        if (!cue.words.isEmpty())
-            object.insert(QStringLiteral("words"), cueWordsToJson(cue.words));
-        if (!cue.styleId.isEmpty())
-            object.insert(QStringLiteral("styleId"), cue.styleId);
-        if (!cue.styleOverride.isEmpty())
-            object.insert(QStringLiteral("styleOverride"), cue.styleOverride);
-        array.append(object);
-    }
-    return array;
-}
-
-QList<SubtitleCue> subtitleCuesFromJson(const QJsonArray &array)
-{
-    QList<SubtitleCue> cues;
-    for (const QJsonValue &value : array) {
-        const QJsonObject object = value.toObject();
-        SubtitleCue cue;
-        cue.startUs = static_cast<TimeUs>(object.value(QStringLiteral("startUs")).toDouble());
-        cue.endUs = static_cast<TimeUs>(object.value(QStringLiteral("endUs")).toDouble());
-        cue.text = object.value(QStringLiteral("text")).toString();
-        cue.source = object.value(QStringLiteral("source")).toString();
-        cue.words = cueWordsFromJson(object.value(QStringLiteral("words")).toArray());
-        cue.styleId = object.value(QStringLiteral("styleId")).toString();
-        cue.styleOverride = object.value(QStringLiteral("styleOverride")).toObject();
-        cues.append(cue);
-    }
-    sortSubtitleCues(cues);
-    return cues;
-}
-
+// Clip animations are written with kind "none" in files before v48; the wrapper keeps that spelling
+// so files stay byte-identical until the format moves.
 QJsonObject clipToJson(const Clip &clip)
 {
-    QJsonObject json{
-        {QStringLiteral("id"), clip.id},
-        {QStringLiteral("assetId"), clip.assetId},
-        {QStringLiteral("linkId"), clip.linkId},
-        {QStringLiteral("sourceVideoClipId"), clip.sourceVideoClipId},
-        {QStringLiteral("linkLoose"), clip.linkLoose},
-        {QStringLiteral("suppressEmbeddedAudio"), clip.suppressEmbeddedAudio},
-        {QStringLiteral("audioStreamIndex"), clip.audioStreamIndex},
-        {QStringLiteral("type"), clipTypeToString(clip.type)},
-        {QStringLiteral("adjustmentKind"), adjustmentKindToString(clip.adjustmentKind)},
-        {QStringLiteral("linkedClipId"), clip.linkedClipId},
-        {QStringLiteral("name"), clip.name},
-        {QStringLiteral("textContent"), clip.textContent},
-        {QStringLiteral("textStyle"), textStyleToJson(clip.textStyle)},
-        {QStringLiteral("subtitleCues"), subtitleCuesToJson(clip.subtitleCues)},
-        {QStringLiteral("shapeStyle"), shapeStyleToJson(clip.shapeStyle)},
-        {QStringLiteral("path"), clip.path},
-        {QStringLiteral("thumbnailPath"), clip.thumbnailPath},
-        {QStringLiteral("filmstripPath"), clip.filmstripPath},
-        {QStringLiteral("emoji"), clip.emoji},
-        {QStringLiteral("blendMode"), blendModeToString(clip.blendMode)},
-        {QStringLiteral("speed"), clip.speed},
-        {QStringLiteral("speedCurve"), clip.speedCurve.toJson()},
-        {QStringLiteral("reverse"), clip.reverse},
-        {QStringLiteral("loop"), clip.loop},
-        {QStringLiteral("loopOffsetUs"), qint64(clip.loopOffsetUs)},
-        {QStringLiteral("flipH"), clip.flipH},
-        {QStringLiteral("flipV"), clip.flipV},
-        {QStringLiteral("mask"), maskToJson(clip.mask)},
-        {QStringLiteral("faceTrackPath"), clip.faceTrackPath},
-        {QStringLiteral("faceTrackSrcOffsetUs"), qint64(clip.faceTrackSrcOffsetUs)},
-        {QStringLiteral("depthPath"), clip.depthPath},
-        {QStringLiteral("stabilizeMode"), stabilizeModeToString(clip.stabilizeMode)},
-        {QStringLiteral("stabilizeSmoothing"), clip.stabilizeSmoothing},
-        {QStringLiteral("stabilizeTripod"), clip.stabilizeTripod},
-        {QStringLiteral("stabilizeAppliedSmoothing"), clip.stabilizeAppliedSmoothing},
-        {QStringLiteral("stabilizeAppliedTripod"), clip.stabilizeAppliedTripod},
-        {QStringLiteral("stabilizeAppliedMode"), stabilizeModeToString(clip.stabilizeAppliedMode)},
-        {QStringLiteral("stabilizeHasRestPose"), clip.stabilizeHasRestPose},
-        {QStringLiteral("stabilizeRestX"), clip.stabilizeRestX},
-        {QStringLiteral("stabilizeRestY"), clip.stabilizeRestY},
-        {QStringLiteral("stabilizeRestW"), clip.stabilizeRestW},
-        {QStringLiteral("stabilizeRestH"), clip.stabilizeRestH},
-        {QStringLiteral("stabilizeRestRot"), clip.stabilizeRestRot},
-        {QStringLiteral("fadeInUs"), static_cast<double>(clip.fadeInUs)},
-        {QStringLiteral("fadeOutUs"), static_cast<double>(clip.fadeOutUs)},
-        {QStringLiteral("fadeInCurve"), fadeCurveToString(clip.fadeInCurve)},
-        {QStringLiteral("fadeInShape"), clip.fadeInShape.toJson()},
-        {QStringLiteral("fadeOutCurve"), fadeCurveToString(clip.fadeOutCurve)},
-        {QStringLiteral("fadeOutShape"), clip.fadeOutShape.toJson()},
-        {QStringLiteral("animIn"), clipAnimationToJson(clip.animIn)},
-        {QStringLiteral("animOut"), clipAnimationToJson(clip.animOut)},
-        {QStringLiteral("timelineStartUs"), static_cast<double>(clip.timelineStart)},
-        {QStringLiteral("timelineDurationUs"), static_cast<double>(clip.timelineDuration)},
-        {QStringLiteral("srcInUs"), static_cast<double>(clip.srcIn)},
-        {QStringLiteral("srcOutUs"), static_cast<double>(clip.srcOut)},
-        {QStringLiteral("volume"), keyframesToJson(clip.volume)},
-        {QStringLiteral("pan"), clip.pan},
-        {QStringLiteral("opacity"), keyframesToJson(clip.opacity)},
-        {QStringLiteral("positionX"), keyframesToJson(clip.positionX)},
-        {QStringLiteral("positionY"), keyframesToJson(clip.positionY)},
-        {QStringLiteral("scaleX"), keyframesToJson(clip.scaleX)},
-        {QStringLiteral("scaleY"), keyframesToJson(clip.scaleY)},
-        {QStringLiteral("rotation"), keyframesToJson(clip.rotation)},
-        {QStringLiteral("rotationCorrection"), clip.rotationCorrection},
-        {QStringLiteral("effects"), effectsToJson(clip.effects)},
-        {QStringLiteral("audioEffects"), effectsToJson(clip.audioEffects)},
-    };
-    if (clip.hiddenInLane)
-        json.insert(QStringLiteral("hiddenInLane"), true);
-    if (!clip.enabled)
-        json.insert(QStringLiteral("enabled"), false);
-    if (clip.audioFadeInUs > 0)
-        json.insert(QStringLiteral("audioFadeInUs"), static_cast<double>(clip.audioFadeInUs));
-    if (clip.audioFadeOutUs > 0)
-        json.insert(QStringLiteral("audioFadeOutUs"), static_cast<double>(clip.audioFadeOutUs));
-    // Only vector clips carry a document, and an inline one can run to megabytes.
-    if (clip.type == ClipType::Vector)
-        json.insert(QStringLiteral("vector"), clip.vector.toJson());
-    if (clip.type == ClipType::Model3d)
-        json.insert(QStringLiteral("model3d"), clip.model3d.toJson());
-    if (clip.type == ClipType::Pdf)
-        json.insert(QStringLiteral("pdf"), clip.pdf.toJson());
-    if (clip.type == ClipType::Procedural || clip.type == ClipType::Generator)
-        json.insert(QStringLiteral("procedural"), clip.procedural.toJson());
-    if (!clip.textScript.isEmpty())
-        json.insert(QStringLiteral("textScript"), clip.textScript);
-    if (!clip.preservePitch)
-        json.insert(QStringLiteral("preservePitch"), false);
-    if (!clip.sequenceId.isEmpty())
-        json.insert(QStringLiteral("sequenceId"), clip.sequenceId);
-    if (clip.sourceFrame != QRectF(0, 0, 1, 1))
-        json.insert(QStringLiteral("sourceFrame"), drift::sourceFrameToJson(clip.sourceFrame));
-    if (clip.sourceFrameAngle != 0.0)
-        json.insert(QStringLiteral("sourceFrameAngle"), clip.sourceFrameAngle);
-    if (!clip.motionTrackers.isEmpty()) {
-        QJsonArray trackers;
-        for (const MotionTracker &tracker : clip.motionTrackers)
-            trackers.append(toJson(tracker));
-        json.insert(QStringLiteral("motionTrackers"), trackers);
+    QJsonObject object = toObject(clip);
+    for (const QString &key : {QStringLiteral("animIn"), QStringLiteral("animOut")}) {
+        QJsonObject anim = object.value(key).toObject();
+        if (!anim.contains(QStringLiteral("kind")))
+            anim.insert(QStringLiteral("kind"), QStringLiteral("none"));
+        object.insert(key, anim);
     }
-    if (clip.layer3d)
-        json.insert(QStringLiteral("layer3d"), true);
-    if (clip.depthOcclude)
-        json.insert(QStringLiteral("depthOcclude"), true);
-    if (clip.motionBlur != ClipMotionBlur{}) {
-        json.insert(QStringLiteral("motionBlur"),
-                    QJsonObject{{QStringLiteral("enabled"), clip.motionBlur.enabled},
-                                {QStringLiteral("shutterAngle"), clip.motionBlur.shutterAngle},
-                                {QStringLiteral("quality"),
-                                 motionBlurQualityToString(clip.motionBlur.quality)}});
-    }
-    if (clip.aimAtTarget)
-        json.insert(QStringLiteral("aimAtTarget"), true);
-    if (!clip.rotationX.isEmpty())
-        json.insert(QStringLiteral("rotationX"), keyframesToJson(clip.rotationX));
-    if (!clip.rotationY.isEmpty())
-        json.insert(QStringLiteral("rotationY"), keyframesToJson(clip.rotationY));
-    if (!clip.positionZ.isEmpty())
-        json.insert(QStringLiteral("z"), keyframesToJson(clip.positionZ));
-    if (!clip.perspective.isEmpty())
-        json.insert(QStringLiteral("perspective"), keyframesToJson(clip.perspective));
-    if (clip.frameW > 0.0)
-        json.insert(QStringLiteral("frameW"), clip.frameW);
-    if (clip.frameH > 0.0)
-        json.insert(QStringLiteral("frameH"), clip.frameH);
-    if (!clip.anchorX.isEmpty())
-        json.insert(QStringLiteral("anchorX"), keyframesToJson(clip.anchorX));
-    if (!clip.anchorY.isEmpty())
-        json.insert(QStringLiteral("anchorY"), keyframesToJson(clip.anchorY));
-    if (!clip.anchorZ.isEmpty())
-        json.insert(QStringLiteral("anchorZ"), keyframesToJson(clip.anchorZ));
-    if (!clip.label.isEmpty())
-        json.insert(QStringLiteral("label"), clip.label);
-    if (!clip.textWordRoles.isEmpty()) {
-        QJsonObject roles;
-        for (auto it = clip.textWordRoles.constBegin(); it != clip.textWordRoles.constEnd(); ++it)
-            roles.insert(QString::number(it.key()), it.value());
-        json.insert(QStringLiteral("textWordRoles"), roles);
-    }
-    if (!clip.generatedBy.isEmpty())
-        json.insert(QStringLiteral("generatedBy"), clip.generatedBy);
-    return json;
+    return object;
 }
 
 KeyframeTrack<double> singleKeyframe(double value)
@@ -582,321 +205,319 @@ void migrateClipFadeLayers(Clip &clip, int version)
     edge(clip.animOut, clip.fadeOutUs, clip.fadeOutCurve, clip.fadeOutShape);
 }
 
+} // namespace
+
+void normalizeClipAfterRead(Clip &clip)
+{
+    // Only meaningful with a 3D pose, so a file that somehow carries it without one is read as
+    // off rather than trusted: the compositor enforces the same rule.
+    clip.depthOcclude = clip.layer3d && clip.depthOcclude;
+}
+
+void migrateClipV1Json(json::Generic &clip, const QList<QString> &assetOrder)
+{
+    auto *old = clip.get_if<Object>();
+    if (!old)
+        return;
+    Generic out = emptyObject();
+    put(out, "id", string(mintId()));
+    for (const char *key : {"name", "path", "textContent", "thumbnailPath", "filmstripPath"}) {
+        if (const Generic *value = member(*old, key); value && value->is_string())
+            put(out, key, *value);
+    }
+    put(out, "type", string(clipTypeToString(clipTypeFromString(stringOf(*old, "kind")))));
+    if (const Generic *frame = member(*old, "sourceFrame"))
+        put(out, "sourceFrame", *frame);
+    if (const Generic *angle = member(*old, "sourceFrameAngle"); angle && angle->is_number())
+        put(out, "sourceFrameAngle", *angle);
+    put(out, "timelineStartUs", integer(secondsToUs(numberOf(*old, "start", 0.0))));
+    put(out, "timelineDurationUs", integer(secondsToUs(numberOf(*old, "duration", 0.0))));
+    put(out, "srcInUs", integer(secondsToUs(numberOf(*old, "inPoint", 0.0))));
+    put(out, "srcOutUs", integer(secondsToUs(numberOf(*old, "outPoint", 0.0))));
+    const int assetIndex = int(numberOf(*old, "assetIndex", -1));
+    if (assetIndex >= 0 && assetIndex < assetOrder.size())
+        put(out, "assetId", string(assetOrder.at(assetIndex)));
+    dropMalformedSourceFrame(*out.get_if<Object>());
+    clip = std::move(out);
+}
+
+void migrateClipJson(json::Generic &clip, int version, int canvasW, int canvasH, QString *legacyStabilizePath)
+{
+    auto *object = clip.get_if<Object>();
+    if (!object)
+        return;
+
+    if (!object->contains(std::string_view("id")))
+        put(clip, "id", string(mintId()));
+
+    // C4 then C3: a bake from before applied settings were recorded counts the current sliders as
+    // the ones it was made with, and the key itself is only an input to StabilizeController.
+    const QString stabilizePath = stringOf(*object, "stabilizePath");
+    if (!stabilizePath.isEmpty() && numberOf(*object, "stabilizeAppliedSmoothing", -1) < 0) {
+        put(clip, "stabilizeAppliedSmoothing", integer(TimeUs(numberOf(*object, "stabilizeSmoothing", 15))));
+        put(clip, "stabilizeAppliedTripod", flag(boolOf(*object, "stabilizeTripod", false)));
+        put(clip, "stabilizeAppliedMode", string(stabilizeModeToString(StabilizeMode::Bake)));
+    }
+    object->erase(std::string_view("stabilizePath"));
+    if (legacyStabilizePath)
+        *legacyStabilizePath = stabilizePath;
+
+    // C2: one shared fade curve and shape before the per-edge keys. A shape that is missing reads
+    // as the default diagonal, which an empty point list stands for.
+    const Generic legacyCurve = member(*object, "fadeCurve") ? *member(*object, "fadeCurve") : Generic{};
+    const Generic legacyShape = member(*object, "fadeShape") ? *member(*object, "fadeShape") : emptyArray();
+    for (const char *edge : {"fadeIn", "fadeOut"}) {
+        const std::string curveKey = std::string(edge) + "Curve";
+        const std::string shapeKey = std::string(edge) + "Shape";
+        if (!object->contains(std::string_view(curveKey)) && legacyCurve.is_string())
+            put(clip, curveKey, legacyCurve);
+        if (!object->contains(std::string_view(shapeKey)))
+            put(clip, shapeKey, legacyShape);
+    }
+    object->erase(std::string_view("fadeCurve"));
+    object->erase(std::string_view("fadeShape"));
+
+    // C1: a constant volume before it became a track. A missing one was full volume.
+    if (const Generic *volume = member(*object, "volume"); !volume || !volume->is_object()) {
+        const double constant = volume && volume->is_number() ? volume->as_number() : 1.0;
+        put(clip, "volume", json::toGeneric(singleKeyframe(constant)));
+    }
+
+    // C5-C7: the layout keys of the format the file was written in; the other format's are removed.
+    const auto isObjectMember = [&](std::string_view key) {
+        const Generic *value = member(*object, key);
+        return value && value->is_object();
+    };
+    if (version >= 31) {
+        for (const char *key : {"x", "y", "width", "height", "posX", "posY", "scale"})
+            object->erase(std::string_view(key));
+    } else {
+        for (const char *key : {"positionX", "positionY", "scaleX", "scaleY", "frameW", "frameH"})
+            object->erase(std::string_view(key));
+        if (isObjectMember("x") || isObjectMember("width")) {
+            const std::pair<const char *, const char *> renames[] = {
+                {"x", "positionX"}, {"y", "positionY"}, {"width", "scaleX"}, {"height", "scaleY"}};
+            for (const auto &[from, to] : renames) {
+                if (isObjectMember(from)) {
+                    Generic track = *member(*object, from);
+                    put(clip, to, std::move(track));
+                }
+                object->erase(std::string_view(from));
+            }
+            for (const char *key : {"posX", "posY", "scale"})
+                object->erase(std::string_view(key));
+        } else {
+            const auto legacyTrack = [&](std::string_view key) {
+                Generic *value = member(*object, key);
+                if (!value || !value->is_object())
+                    return KeyframeTrack<double>{};
+                migrateKeyframesJson(*value);
+                return readOrDefault<KeyframeTrack<double>>(*value, "keyframes");
+            };
+            const KeyframeTrack<double> posX = legacyTrack("posX");
+            const KeyframeTrack<double> posY = legacyTrack("posY");
+            const KeyframeTrack<double> scale = legacyTrack("scale");
+            Clip scratch;
+            applyLegacyFractionalLayout(scratch, posX, posY, scale, qMax(1, canvasW), qMax(1, canvasH));
+            put(clip, "positionX", json::toGeneric(scratch.positionX));
+            put(clip, "positionY", json::toGeneric(scratch.positionY));
+            put(clip, "scaleX", json::toGeneric(scratch.scaleX));
+            put(clip, "scaleY", json::toGeneric(scratch.scaleY));
+            for (const char *key : {"posX", "posY", "scale"})
+                object->erase(std::string_view(key));
+        }
+    }
+
+    for (const char *key : {"volume", "opacity", "positionX", "positionY", "scaleX", "scaleY", "rotation", "rotationX",
+                            "rotationY", "z", "perspective", "anchorX", "anchorY", "anchorZ"}) {
+        if (Generic *track = member(*object, key); track && track->is_object())
+            migrateKeyframesJson(*track);
+    }
+
+    // C8: any 3D pose track implies the 3D layer switch.
+    if (!boolOf(*object, "layer3d", false)) {
+        for (const char *key : {"rotationX", "rotationY", "z", "perspective", "anchorX", "anchorY", "anchorZ"}) {
+            Generic *track = member(*object, key);
+            Generic *keys = track && track->is_object() ? member(*track->get_if<Object>(), "keyframes") : nullptr;
+            const auto *array = keys ? keys->get_if<Generic::array_t>() : nullptr;
+            if (array && !array->empty()) {
+                put(clip, "layer3d", flag(true));
+                break;
+            }
+        }
+    }
+
+    // C9-C11: a missing slot reads as an empty animation, whose curve is the old ease-out default.
+    for (const char *key : {"animIn", "animOut"}) {
+        if (!member(*object, key))
+            put(clip, key, emptyObject());
+        migrateClipAnimationJson(*member(*object, key));
+    }
+
+    if (Generic *mask = member(*object, "mask"); mask && mask->is_object())
+        migrateMaskJson(*mask);
+    for (const char *key : {"effects", "audioEffects"}) {
+        Generic *list = member(*object, key);
+        auto *effects = list ? list->get_if<Generic::array_t>() : nullptr;
+        if (!effects)
+            continue;
+        for (Generic &effect : *effects)
+            migrateEffectJson(effect);
+    }
+    dropMalformedSourceFrame(*object);
+}
+
+void migrateAssetJson(json::Generic &asset, int version)
+{
+    auto *object = asset.get_if<Object>();
+    if (!object)
+        return;
+
+    if (version < 2) {
+        // R6: the v1 asset kept its length in seconds and had no id; nothing else of it was read.
+        Generic out = emptyObject();
+        put(out, "id", string(mintId()));
+        for (const char *key : {"name", "kind", "duration", "path", "thumbnailPath", "filmstripPath"}) {
+            if (const Generic *value = member(*object, key); value && value->is_string())
+                put(out, key, *value);
+        }
+        put(out, "durationUs", integer(secondsToUs(numberOf(*object, "durationSeconds", 0.0))));
+        if (const Generic *frame = member(*object, "sourceFrame"))
+            put(out, "sourceFrame", *frame);
+        dropMalformedSourceFrame(*out.get_if<Object>());
+        asset = std::move(out);
+        return;
+    }
+
+    if (!object->contains(std::string_view("id")))
+        put(asset, "id", string(mintId()));
+    // R12: an asset that never recorded whether it has audio, but has an audio format, has audio.
+    if (!object->contains(std::string_view("hasAudio"))
+        && (numberOf(*object, "channels", 0) > 0 || numberOf(*object, "sampleRate", 0) > 0))
+        put(asset, "hasAudio", flag(true));
+    dropMalformedSourceFrame(*object);
+}
+
+void migrateTrackJson(json::Generic &track)
+{
+    auto *object = track.get_if<Object>();
+    if (!object)
+        return;
+
+    // R10: projects before clipDisplay only had a waveform-instead-of-filmstrip flag.
+    if (!object->contains(std::string_view("clipDisplay")) && boolOf(*object, "showWaveform", false))
+        put(track, "clipDisplay", string(QStringLiteral("waveform")));
+    object->erase(std::string_view("showWaveform"));
+
+    // R11: the display used to be written as its number.
+    if (const Generic *display = member(*object, "clipDisplay"); display && display->is_number()) {
+        static const char *const names[] = {"video", "both", "waveform"};
+        put(track, "clipDisplay", string(QString::fromLatin1(names[qBound(0, int(display->as_number()), 2)])));
+    }
+}
+
+void migrateBookmarkJson(json::Generic &bookmark, int version)
+{
+    auto *object = bookmark.get_if<Object>();
+    if (!object)
+        return;
+
+    // R7: v1 wrote the time in seconds.
+    if (version < 2)
+        put(bookmark, "timeUs", integer(secondsToUs(numberOf(*object, "seconds", 0.0))));
+    object->erase(std::string_view("seconds"));
+
+    // A colour that is not a colour is a flag on the theme colour, as it always was.
+    if (const Generic *color = member(*object, "color");
+        color && !(color->is_string() && QColor::isValidColorName(QString::fromStdString(color->get_string()))))
+        object->erase(std::string_view("color"));
+}
+
+void migrateTransitionJson(json::Generic &transition)
+{
+    auto *object = transition.get_if<Object>();
+    if (object && !object->contains(std::string_view("easingShape")))
+        put(transition, "easingShape", emptyArray());
+}
+
+namespace {
+
+QJsonObject transitionToJson(const Transition &t)
+{
+    return toObject(t);
+}
+
+Transition transitionFromJson(const QJsonObject &o)
+{
+    if (o.isEmpty())
+        return {};
+    Generic doc = json::toGeneric(o);
+    migrateTransitionJson(doc);
+    return readOrDefault<Transition>(doc, "transition");
+}
+
+QJsonObject backgroundToJson(const Background &bg)
+{
+    return toObject(bg);
+}
+
+Background backgroundFromJson(const QJsonObject &o)
+{
+    if (o.isEmpty())
+        return {}; // old projects: default solid black
+    return readOrDefault<Background>(json::toGeneric(o), "background");
+}
+
 Clip clipFromJsonV2(const QJsonObject &object, int version, int canvasW = 1920, int canvasH = 1080)
 {
-    Clip clip;
-    clip.id = object.value(QStringLiteral("id")).toString(QUuid::createUuid().toString(QUuid::WithoutBraces));
-    clip.assetId = object.value(QStringLiteral("assetId")).toString();
-    clip.linkId = object.value(QStringLiteral("linkId")).toString();
-    clip.sourceVideoClipId = object.value(QStringLiteral("sourceVideoClipId")).toString();
-    clip.linkLoose = object.value(QStringLiteral("linkLoose")).toBool(false);
-    clip.suppressEmbeddedAudio = object.value(QStringLiteral("suppressEmbeddedAudio")).toBool(false);
-    clip.audioStreamIndex = object.value(QStringLiteral("audioStreamIndex")).toInt(0);
-    clip.type = clipTypeFromString(object.value(QStringLiteral("type")).toString());
-    clip.adjustmentKind =
-        adjustmentKindFromString(object.value(QStringLiteral("adjustmentKind")).toString());
-    clip.linkedClipId = object.value(QStringLiteral("linkedClipId")).toString();
-    clip.hiddenInLane = object.value(QStringLiteral("hiddenInLane")).toBool(false);
-    clip.name = object.value(QStringLiteral("name")).toString();
-    clip.label = object.value(QStringLiteral("label")).toString();
-    clip.generatedBy = object.value(QStringLiteral("generatedBy")).toString();
-    clip.textContent = object.value(QStringLiteral("textContent")).toString();
-    clip.textScript = object.value(QStringLiteral("textScript")).toString();
-    clip.textStyle = textStyleFromJson(object.value(QStringLiteral("textStyle")).toObject());
-    {
-        const QJsonObject roles = object.value(QStringLiteral("textWordRoles")).toObject();
-        for (auto it = roles.constBegin(); it != roles.constEnd(); ++it)
-            clip.textWordRoles.insert(it.key().toInt(), it.value().toInt());
-    }
-    clip.subtitleCues = subtitleCuesFromJson(object.value(QStringLiteral("subtitleCues")).toArray());
-    clip.shapeStyle = shapeStyleFromJson(object.value(QStringLiteral("shapeStyle")).toObject());
-    clip.vector = VectorSource::fromJson(object.value(QStringLiteral("vector")).toObject());
-    clip.model3d = Model3dSource::fromJson(object.value(QStringLiteral("model3d")).toObject());
-    clip.pdf = PdfSource::fromJson(object.value(QStringLiteral("pdf")).toObject());
-    clip.procedural = ProceduralSource::fromJson(object.value(QStringLiteral("procedural")).toObject());
-    clip.sequenceId = object.value(QStringLiteral("sequenceId")).toString();
-    clip.path = object.value(QStringLiteral("path")).toString();
-    clip.sourceFrame = drift::sourceFrameFromJson(object.value(QStringLiteral("sourceFrame")).toArray());
-    clip.sourceFrameAngle = drift::normalizedSourceAngle(object.value(QStringLiteral("sourceFrameAngle")).toDouble());
-    clip.thumbnailPath = object.value(QStringLiteral("thumbnailPath")).toString();
-    clip.filmstripPath = object.value(QStringLiteral("filmstripPath")).toString();
-    clip.emoji = object.value(QStringLiteral("emoji")).toString();
-    clip.blendMode = blendModeFromString(object.value(QStringLiteral("blendMode")).toString());
-    clip.speed = object.value(QStringLiteral("speed")).toDouble(1.0);
-    clip.preservePitch = object.value(QStringLiteral("preservePitch")).toBool(true);
-    clip.speedCurve = SpeedCurve::fromJson(object.value(QStringLiteral("speedCurve")).toArray());
-    clip.reverse = object.value(QStringLiteral("reverse")).toBool(false);
-    clip.loop = object.value(QStringLiteral("loop")).toBool(false);
-    clip.loopOffsetUs = object.value(QStringLiteral("loopOffsetUs")).toInteger(0);
-    clip.enabled = object.value(QStringLiteral("enabled")).toBool(true);
-    clip.flipH = object.value(QStringLiteral("flipH")).toBool(false);
-    clip.flipV = object.value(QStringLiteral("flipV")).toBool(false);
-    clip.mask = maskFromJson(object.value(QStringLiteral("mask")).toObject());
-    clip.faceTrackPath = object.value(QStringLiteral("faceTrackPath")).toString();
-    clip.faceTrackSrcOffsetUs =
-        TimeUs(object.value(QStringLiteral("faceTrackSrcOffsetUs")).toInteger(0));
-    clip.depthPath = object.value(QStringLiteral("depthPath")).toString();
-    for (const QJsonValue &value : object.value(QStringLiteral("motionTrackers")).toArray())
-        clip.motionTrackers.append(motionTrackerFromJson(value.toObject()));
-    clip.legacyStabilizePath = object.value(QStringLiteral("stabilizePath")).toString();
-    clip.stabilizeMode =
-        stabilizeModeFromString(object.value(QStringLiteral("stabilizeMode")).toString());
-    clip.stabilizeSmoothing = object.value(QStringLiteral("stabilizeSmoothing")).toInt(15);
-    clip.stabilizeTripod = object.value(QStringLiteral("stabilizeTripod")).toBool(false);
-    clip.stabilizeAppliedSmoothing = object.value(QStringLiteral("stabilizeAppliedSmoothing")).toInt(-1);
-    clip.stabilizeAppliedTripod = object.value(QStringLiteral("stabilizeAppliedTripod")).toBool(false);
-    clip.stabilizeAppliedMode =
-        stabilizeModeFromString(object.value(QStringLiteral("stabilizeAppliedMode")).toString());
-    clip.stabilizeHasRestPose = object.value(QStringLiteral("stabilizeHasRestPose")).toBool(false);
-    clip.stabilizeRestX = object.value(QStringLiteral("stabilizeRestX")).toDouble(0.0);
-    clip.stabilizeRestY = object.value(QStringLiteral("stabilizeRestY")).toDouble(0.0);
-    clip.stabilizeRestW = object.value(QStringLiteral("stabilizeRestW")).toDouble(0.0);
-    clip.stabilizeRestH = object.value(QStringLiteral("stabilizeRestH")).toDouble(0.0);
-    clip.stabilizeRestRot = object.value(QStringLiteral("stabilizeRestRot")).toDouble(0.0);
-    // Older projects stored a bake without recording which settings produced it.
-    // Treat the current sliders as applied so the inspector does not warn spuriously.
-    if (!clip.legacyStabilizePath.isEmpty() && clip.stabilizeAppliedSmoothing < 0) {
-        clip.stabilizeAppliedSmoothing = clip.stabilizeSmoothing;
-        clip.stabilizeAppliedTripod = clip.stabilizeTripod;
-        clip.stabilizeAppliedMode = StabilizeMode::Bake;
-    }
-    clip.fadeInUs = static_cast<TimeUs>(object.value(QStringLiteral("fadeInUs")).toDouble());
-    clip.fadeOutUs = static_cast<TimeUs>(object.value(QStringLiteral("fadeOutUs")).toDouble());
-    clip.audioFadeInUs = static_cast<TimeUs>(object.value(QStringLiteral("audioFadeInUs")).toDouble());
-    clip.audioFadeOutUs = static_cast<TimeUs>(object.value(QStringLiteral("audioFadeOutUs")).toDouble());
-    const FadeCurve legacyCurve = fadeCurveFromString(object.value(QStringLiteral("fadeCurve")).toString());
-    const FadeShape legacyShape = FadeShape::fromJson(object.value(QStringLiteral("fadeShape")));
-    clip.fadeInCurve = object.contains(QStringLiteral("fadeInCurve"))
-        ? fadeCurveFromString(object.value(QStringLiteral("fadeInCurve")).toString())
-        : legacyCurve;
-    clip.fadeInShape = object.contains(QStringLiteral("fadeInShape"))
-        ? FadeShape::fromJson(object.value(QStringLiteral("fadeInShape")))
-        : legacyShape;
-    clip.fadeOutCurve = object.contains(QStringLiteral("fadeOutCurve"))
-        ? fadeCurveFromString(object.value(QStringLiteral("fadeOutCurve")).toString())
-        : legacyCurve;
-    clip.fadeOutShape = object.contains(QStringLiteral("fadeOutShape"))
-        ? FadeShape::fromJson(object.value(QStringLiteral("fadeOutShape")))
-        : legacyShape;
-    clip.animIn = clipAnimationFromJson(object.value(QStringLiteral("animIn")).toObject());
-    clip.animOut = clipAnimationFromJson(object.value(QStringLiteral("animOut")).toObject());
-    migrateClipFadeLayers(clip, version);
-    clip.timelineStart = static_cast<TimeUs>(object.value(QStringLiteral("timelineStartUs")).toDouble());
-    clip.timelineDuration = static_cast<TimeUs>(object.value(QStringLiteral("timelineDurationUs")).toDouble());
-    clip.srcIn = static_cast<TimeUs>(object.value(QStringLiteral("srcInUs")).toDouble());
-    clip.srcOut = static_cast<TimeUs>(object.value(QStringLiteral("srcOutUs")).toDouble());
-    if (object.value(QStringLiteral("volume")).isObject()) {
-        clip.volume = keyframesFromJson(object.value(QStringLiteral("volume")).toObject());
-    } else {
-        clip.volume.setKeyframe(0, object.value(QStringLiteral("volume")).toDouble(1.0));
-    }
-    clip.pan = object.value(QStringLiteral("pan")).toDouble(0.0);
-    clip.opacity = keyframesFromJson(object.value(QStringLiteral("opacity")).toObject());
-    clip.rotation = keyframesFromJson(object.value(QStringLiteral("rotation")).toObject());
-    clip.rotationX = keyframesFromJson(object.value(QStringLiteral("rotationX")).toObject());
-    clip.rotationY = keyframesFromJson(object.value(QStringLiteral("rotationY")).toObject());
-    clip.positionZ = keyframesFromJson(object.value(QStringLiteral("z")).toObject());
-    clip.perspective = keyframesFromJson(object.value(QStringLiteral("perspective")).toObject());
-    clip.anchorX = keyframesFromJson(object.value(QStringLiteral("anchorX")).toObject());
-    clip.anchorY = keyframesFromJson(object.value(QStringLiteral("anchorY")).toObject());
-    clip.anchorZ = keyframesFromJson(object.value(QStringLiteral("anchorZ")).toObject());
-    clip.layer3d = object.value(QStringLiteral("layer3d")).toBool(false) || !clip.rotationX.isEmpty()
-                   || !clip.rotationY.isEmpty() || !clip.positionZ.isEmpty()
-                   || !clip.perspective.isEmpty() || !clip.anchorX.isEmpty() || !clip.anchorY.isEmpty()
-                   || !clip.anchorZ.isEmpty();
-    // Only meaningful with a 3D pose, so a file that somehow carries it without one is read as
-    // off rather than trusted — the compositor enforces the same rule.
-    clip.depthOcclude =
-        clip.layer3d && object.value(QStringLiteral("depthOcclude")).toBool(false);
-    const QJsonObject motionBlur = object.value(QStringLiteral("motionBlur")).toObject();
-    clip.motionBlur.enabled = motionBlur.value(QStringLiteral("enabled")).toBool(false);
-    clip.motionBlur.shutterAngle =
-        std::clamp(motionBlur.value(QStringLiteral("shutterAngle")).toDouble(180.0), 0.0, 360.0);
-    clip.motionBlur.quality =
-        motionBlurQualityFromString(motionBlur.value(QStringLiteral("quality")).toString());
-    clip.aimAtTarget = object.value(QStringLiteral("aimAtTarget")).toBool(false);
-    clip.rotationCorrection = object.value(QStringLiteral("rotationCorrection")).toInt(0);
-    clip.effects = effectsFromJson(object.value(QStringLiteral("effects")).toArray());
-    clip.audioEffects = effectsFromJson(object.value(QStringLiteral("audioEffects")).toArray());
+    Generic doc = json::toGeneric(object);
+    QString legacyStabilizePath;
+    migrateClipJson(doc, version, canvasW, canvasH, &legacyStabilizePath);
 
-    const bool hasPixelLayout = object.value(QStringLiteral("x")).isObject()
-                                || object.value(QStringLiteral("width")).isObject();
-    if (version >= 31) {
-        clip.positionX = keyframesFromJson(object.value(QStringLiteral("positionX")).toObject());
-        clip.positionY = keyframesFromJson(object.value(QStringLiteral("positionY")).toObject());
-        clip.scaleX = keyframesFromJson(object.value(QStringLiteral("scaleX")).toObject());
-        clip.scaleY = keyframesFromJson(object.value(QStringLiteral("scaleY")).toObject());
-        clip.frameW = object.value(QStringLiteral("frameW")).toDouble(0.0);
-        clip.frameH = object.value(QStringLiteral("frameH")).toDouble(0.0);
-    } else if (hasPixelLayout) {
-        clip.positionX = keyframesFromJson(object.value(QStringLiteral("x")).toObject());
-        clip.positionY = keyframesFromJson(object.value(QStringLiteral("y")).toObject());
-        clip.scaleX = keyframesFromJson(object.value(QStringLiteral("width")).toObject());
-        clip.scaleY = keyframesFromJson(object.value(QStringLiteral("height")).toObject());
-    } else {
-        applyLegacyFractionalLayout(clip,
-                                    keyframesFromJson(object.value(QStringLiteral("posX")).toObject()),
-                                    keyframesFromJson(object.value(QStringLiteral("posY")).toObject()),
-                                    keyframesFromJson(object.value(QStringLiteral("scale")).toObject()),
-                                    qMax(1, canvasW), qMax(1, canvasH));
-    }
+    // What a missing text, shape or source object read as, so a clip without them keeps it.
+    Clip clip;
+    clip.textStyle = textStyleFromJson({});
+    clip.shapeStyle = shapeStyleFromJson({});
+    clip.vector = VectorSource::fromJson({});
+    clip.model3d = Model3dSource::fromJson({});
+    clip.pdf = PdfSource::fromJson({});
+    clip.procedural = ProceduralSource::fromJson({});
+
+    const QByteArray bytes = json::writeGeneric(doc);
+    const std::string_view text(bytes.constData(), size_t(bytes.size()));
+    if (const auto ec = glz::read<json::detail::kReadOpts>(clip, text))
+        qWarning().noquote() << "Ignoring an unreadable clip:" << QString::fromStdString(glz::format_error(ec, text));
+    clip.legacyStabilizePath = legacyStabilizePath;
+    normalizeClipAfterRead(clip);
+    sortSubtitleCues(clip.subtitleCues);
+    migrateClipFadeLayers(clip, version);
     return clip;
 }
 
 Clip clipFromJsonV1(const QJsonObject &object, const QList<QString> &assetOrder)
 {
-    Clip clip;
-    clip.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
-    clip.name = object.value(QStringLiteral("name")).toString();
-    clip.path = object.value(QStringLiteral("path")).toString();
-    clip.sourceFrame = drift::sourceFrameFromJson(object.value(QStringLiteral("sourceFrame")).toArray());
-    clip.sourceFrameAngle = drift::normalizedSourceAngle(object.value(QStringLiteral("sourceFrameAngle")).toDouble());
-    clip.type = clipTypeFromString(object.value(QStringLiteral("kind")).toString());
-    clip.textContent = object.value(QStringLiteral("textContent")).toString();
-    clip.thumbnailPath = object.value(QStringLiteral("thumbnailPath")).toString();
-    clip.filmstripPath = object.value(QStringLiteral("filmstripPath")).toString();
-    clip.timelineStart = secondsToUs(object.value(QStringLiteral("start")).toDouble());
-    clip.timelineDuration = secondsToUs(object.value(QStringLiteral("duration")).toDouble());
-    clip.srcIn = secondsToUs(object.value(QStringLiteral("inPoint")).toDouble());
-    clip.srcOut = secondsToUs(object.value(QStringLiteral("outPoint")).toDouble());
-
-    const int assetIndex = object.value(QStringLiteral("assetIndex")).toInt(-1);
-    if (assetIndex >= 0 && assetIndex < assetOrder.size())
-        clip.assetId = assetOrder.at(assetIndex);
-
-    return clip;
+    Generic doc = json::toGeneric(object);
+    migrateClipV1Json(doc, assetOrder);
+    return readOrDefault<Clip>(doc, "clip");
 }
 
 QJsonObject assetToJson(const MediaAsset &asset)
 {
-    QJsonObject object{
-        {QStringLiteral("id"), asset.id},
-        {QStringLiteral("name"), asset.name},
-        {QStringLiteral("kind"), mediaKindToString(asset.kind)},
-        {QStringLiteral("durationUs"), static_cast<double>(asset.durationUs)},
-        {QStringLiteral("duration"), asset.durationLabel},
-        {QStringLiteral("path"), asset.path},
-        {QStringLiteral("width"), asset.width},
-        {QStringLiteral("height"), asset.height},
-        {QStringLiteral("fps"), asset.fps},
-        {QStringLiteral("rotationDegrees"), asset.rotationDegrees},
-        {QStringLiteral("rotationOverride"), asset.rotationOverride},
-        {QStringLiteral("trimInUs"), static_cast<double>(asset.trimInUs)},
-        {QStringLiteral("trimOutUs"), static_cast<double>(asset.trimOutUs)},
-        {QStringLiteral("sampleRate"), asset.sampleRate},
-        {QStringLiteral("channels"), asset.channels},
-        {QStringLiteral("codecName"), asset.codecName},
-        {QStringLiteral("thumbnailPath"), asset.thumbnailPath},
-        {QStringLiteral("filmstripPath"), asset.filmstripPath},
-    };
-    if (asset.hasAudioKnown)
-        object.insert(QStringLiteral("hasAudio"), asset.hasAudio);
-    if (asset.frameRateKnown)
-        object.insert(QStringLiteral("variableFrameRate"), asset.variableFrameRate);
-    if (asset.editFriendly)
-        object.insert(QStringLiteral("editFriendly"), true);
-    // Only when set, so a desktop project's JSON is byte-for-byte what it was before the key
-    // existed. Older builds ignore the key; a project without it simply reads back empty.
-    if (!asset.sourceUri.isEmpty())
-        object.insert(QStringLiteral("sourceUri"), asset.sourceUri);
-    if (!asset.folderId.isEmpty())
-        object.insert(QStringLiteral("folderId"), asset.folderId);
-    if (!asset.sequenceId.isEmpty())
-        object.insert(QStringLiteral("sequenceId"), asset.sequenceId);
-    if (!asset.generator.isEmpty())
-        object.insert(QStringLiteral("generator"), asset.generator);
-    if (!asset.generatedBy.isEmpty())
-        object.insert(QStringLiteral("generatedBy"), asset.generatedBy);
-    // Only when known, like the keys above: an older project round-trips unchanged.
-    if (drift::sourceFingerprintKnown(asset)) {
-        object.insert(QStringLiteral("sourceSize"), static_cast<double>(asset.sourceSize));
-        object.insert(QStringLiteral("sourceModifiedMs"), static_cast<double>(asset.sourceModifiedMs));
-    }
-    if (asset.sourceFrame != QRectF(0, 0, 1, 1))
-        object.insert(QStringLiteral("sourceFrame"), drift::sourceFrameToJson(asset.sourceFrame));
-    if (asset.rating != 0)
-        object.insert(QStringLiteral("rating"), asset.rating);
-    if (!asset.maskRole.isEmpty())
-        object.insert(QStringLiteral("maskRole"), asset.maskRole);
-    if (!asset.ranges.isEmpty()) {
-        QJsonArray ranges;
-        for (const drift::SourceRange &range : asset.ranges)
-            ranges.append(drift::toJson(range));
-        object.insert(QStringLiteral("ranges"), ranges);
-    }
-    if (!asset.markers.isEmpty()) {
-        QJsonArray markers;
-        for (const drift::SourceMarker &marker : asset.markers)
-            markers.append(drift::toJson(marker));
-        object.insert(QStringLiteral("markers"), markers);
-    }
-    return object;
+    return toObject(AssetEntry{asset, {}});
 }
 
 MediaAsset assetFromJsonV2(const QJsonObject &object)
 {
-    MediaAsset asset;
-    asset.id = object.value(QStringLiteral("id")).toString(QUuid::createUuid().toString(QUuid::WithoutBraces));
-    asset.name = object.value(QStringLiteral("name")).toString();
-    asset.kind = mediaKindFromString(object.value(QStringLiteral("kind")).toString());
-    asset.durationUs = static_cast<TimeUs>(object.value(QStringLiteral("durationUs")).toDouble());
-    asset.durationLabel = object.value(QStringLiteral("duration")).toString();
-    asset.path = object.value(QStringLiteral("path")).toString();
-    asset.sourceFrame = drift::sourceFrameFromJson(object.value(QStringLiteral("sourceFrame")).toArray());
-    asset.sourceUri = object.value(QStringLiteral("sourceUri")).toString();
-    asset.width = object.value(QStringLiteral("width")).toInt();
-    asset.height = object.value(QStringLiteral("height")).toInt();
-    asset.fps = object.value(QStringLiteral("fps")).toDouble();
-    asset.rotationDegrees = object.value(QStringLiteral("rotationDegrees")).toInt();
-    asset.rotationOverride = object.value(QStringLiteral("rotationOverride")).toInt(-1);
-    asset.trimInUs = static_cast<TimeUs>(object.value(QStringLiteral("trimInUs")).toDouble(0));
-    asset.trimOutUs = static_cast<TimeUs>(object.value(QStringLiteral("trimOutUs")).toDouble(-1));
-    asset.sampleRate = object.value(QStringLiteral("sampleRate")).toInt();
-    asset.channels = object.value(QStringLiteral("channels")).toInt();
-    asset.codecName = object.value(QStringLiteral("codecName")).toString();
-    asset.thumbnailPath = object.value(QStringLiteral("thumbnailPath")).toString();
-    asset.filmstripPath = object.value(QStringLiteral("filmstripPath")).toString();
-    asset.folderId = object.value(QStringLiteral("folderId")).toString();
-    asset.sequenceId = object.value(QStringLiteral("sequenceId")).toString();
-    asset.generator = object.value(QStringLiteral("generator")).toObject();
-    asset.generatedBy = object.value(QStringLiteral("generatedBy")).toString();
-    asset.sourceSize = static_cast<qint64>(object.value(QStringLiteral("sourceSize")).toDouble());
-    asset.sourceModifiedMs =
-        static_cast<qint64>(object.value(QStringLiteral("sourceModifiedMs")).toDouble());
-    asset.rating = qBound(-1, object.value(QStringLiteral("rating")).toInt(), 1);
-    asset.maskRole = object.value(QStringLiteral("maskRole")).toString();
-    for (const QJsonValue &value : object.value(QStringLiteral("ranges")).toArray())
-        asset.ranges.append(drift::sourceRangeFromJson(value.toObject()));
-    for (const QJsonValue &value : object.value(QStringLiteral("markers")).toArray())
-        asset.markers.append(drift::sourceMarkerFromJson(value.toObject()));
-    if (object.contains(QStringLiteral("variableFrameRate"))) {
-        asset.frameRateKnown = true;
-        asset.variableFrameRate = object.value(QStringLiteral("variableFrameRate")).toBool();
-    }
-    asset.editFriendly = object.value(QStringLiteral("editFriendly")).toBool();
-    if (object.contains(QStringLiteral("hasAudio"))) {
-        asset.hasAudioKnown = true;
-        asset.hasAudio = object.value(QStringLiteral("hasAudio")).toBool();
-    } else if (asset.channels > 0 || asset.sampleRate > 0) {
-        asset.hasAudioKnown = true;
-        asset.hasAudio = true;
-    }
-    return asset;
+    Generic doc = json::toGeneric(object);
+    migrateAssetJson(doc, 2);
+    return readOrDefault<AssetEntry>(doc, "asset").asset;
 }
 
 MediaAsset assetFromJsonV1(const QJsonObject &object)
 {
-    MediaAsset asset;
-    asset.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
-    asset.name = object.value(QStringLiteral("name")).toString();
-    asset.kind = mediaKindFromString(object.value(QStringLiteral("kind")).toString());
-    asset.durationLabel = object.value(QStringLiteral("duration")).toString();
-    asset.durationUs = secondsToUs(object.value(QStringLiteral("durationSeconds")).toDouble());
-    asset.path = object.value(QStringLiteral("path")).toString();
-    asset.sourceFrame = drift::sourceFrameFromJson(object.value(QStringLiteral("sourceFrame")).toArray());
-    asset.thumbnailPath = object.value(QStringLiteral("thumbnailPath")).toString();
-    asset.filmstripPath = object.value(QStringLiteral("filmstripPath")).toString();
-    return asset;
+    Generic doc = json::toGeneric(object);
+    migrateAssetJson(doc, 1);
+    return readOrDefault<AssetEntry>(doc, "asset").asset;
 }
 
 } // namespace

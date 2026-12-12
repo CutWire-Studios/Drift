@@ -1,5 +1,7 @@
 #include "core/project/media/MediaAsset.h"
 
+#include "core/project/ProjectJson.h"
+
 #include <QFileInfo>
 
 namespace drift {
@@ -23,46 +25,14 @@ bool isImageSuffix(const QString &path)
     return imageExtensions().contains(QFileInfo(path).suffix().toLower());
 }
 
-QString mediaKindToString(MediaKind kind)
+QString mediaKindToString(MediaKind v)
 {
-    switch (kind) {
-    case MediaKind::Video:
-        return QStringLiteral("video");
-    case MediaKind::Audio:
-        return QStringLiteral("audio");
-    case MediaKind::Image:
-        return QStringLiteral("image");
-    case MediaKind::Vector:
-        return QStringLiteral("vector");
-    case MediaKind::Model3d:
-        return QStringLiteral("model3d");
-    case MediaKind::Pdf:
-        return QStringLiteral("pdf");
-    case MediaKind::Composite:
-        return QStringLiteral("composite");
-    case MediaKind::Other:
-        break;
-    }
-    return QStringLiteral("other");
+    return json::enumName(v);
 }
 
-MediaKind mediaKindFromString(const QString &kind)
+MediaKind mediaKindFromString(const QString &s)
 {
-    if (kind == QStringLiteral("video"))
-        return MediaKind::Video;
-    if (kind == QStringLiteral("audio"))
-        return MediaKind::Audio;
-    if (kind == QStringLiteral("image"))
-        return MediaKind::Image;
-    if (kind == QStringLiteral("vector"))
-        return MediaKind::Vector;
-    if (kind == QStringLiteral("model3d"))
-        return MediaKind::Model3d;
-    if (kind == QStringLiteral("pdf"))
-        return MediaKind::Pdf;
-    if (kind == QStringLiteral("composite"))
-        return MediaKind::Composite;
-    return MediaKind::Other;
+    return json::enumFromName<MediaKind>(s).value_or(MediaKind::Other);
 }
 
 } // namespace drift

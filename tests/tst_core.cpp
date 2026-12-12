@@ -1,6 +1,6 @@
 #include <QtTest>
 
-#include "core/animation/AnimationJson.h"
+#include "core/project/ProjectJson.h"
 #include "core/project/media/SourceFrameFit.h"
 
 #include <QColor>
@@ -279,6 +279,8 @@ private slots:
     void placeClipStartNoOverlapPrefersLeftSlot();
     void clampTrimEdgesIgnoreExistingOverlaps();
     void backgroundSerialization();
+    void projectCoreJsonSlices();
+    void projectCoreJsonUnchanged();
     void fadeSerializationAndMultiplier();
     void clipAnimationSerializationAndSample();
     void clipAnimationUnknownKindAndParametersRoundTrip();
@@ -6308,6 +6310,191 @@ void CoreTest::backgroundSerialization()
         QCOMPARE(loaded.background().kind, drift::BackgroundKind::Color);
         QCOMPARE(loaded.background().color, QColor(Qt::black));
     }
+}
+
+// Each legacy branch of the project core types is a slice over the generic document; they rewrite an
+// old shape into the current one, and running one again changes nothing.
+void CoreTest::projectCoreJsonSlices()
+{
+    using drift::json::Generic;
+    const auto generic = [](const QJsonObject &object) { return drift::json::toGeneric(object); };
+    const auto object = [](const Generic &doc) { return drift::json::toQJson(doc).toObject(); };
+    const auto keyAt = [](const QJsonObject &track, int index) {
+        return track.value(QStringLiteral("keyframes")).toArray().at(index).toObject();
+    };
+    const auto idempotent = [](auto slice, Generic doc) {
+        slice(doc);
+        const QByteArray once = drift::json::writeGeneric(doc);
+        slice(doc);
+        QCOMPARE(drift::json::writeGeneric(doc), once);
+    };
+
+    // C1-C4, C8, C9-C11: a constant volume, shared fade keys, a stabilize bake, a pose track.
+    const QJsonObject legacyClip{
+        {QStringLiteral("volume"), 0.5},
+        {QStringLiteral("fadeCurve"), QStringLiteral("linear")},
+        {QStringLiteral("stabilizePath"), QStringLiteral("/tmp/s.mp4")},
+        {QStringLiteral("stabilizeSmoothing"), 20},
+        {QStringLiteral("rotationX"),
+         QJsonObject{{QStringLiteral("keyframes"),
+                      QJsonArray{QJsonObject{{QStringLiteral("timeUs"), 0}, {QStringLiteral("value"), 10.0}}}}}},
+        {QStringLiteral("animIn"), QJsonObject{{QStringLiteral("kind"), QStringLiteral("none")},
+                                               {QStringLiteral("duration"), 0.25},
+                                               {QStringLiteral("ease"), QStringLiteral("linear")}}},
+    };
+    Generic clip = generic(legacyClip);
+    QString stabilizePath;
+    drift::migrateClipJson(clip, 47, 1920, 1080, &stabilizePath);
+    const QJsonObject migrated = object(clip);
+    QVERIFY(!migrated.value(QStringLiteral("id")).toString().isEmpty());
+    QCOMPARE(keyAt(migrated.value(QStringLiteral("volume")).toObject(), 0).value(QStringLiteral("value")).toDouble(), 0.5);
+    QCOMPARE(migrated.value(QStringLiteral("fadeInCurve")).toString(), QStringLiteral("linear"));
+    QCOMPARE(migrated.value(QStringLiteral("fadeOutCurve")).toString(), QStringLiteral("linear"));
+    QVERIFY(!migrated.contains(QStringLiteral("fadeCurve")) && !migrated.contains(QStringLiteral("stabilizePath")));
+    QCOMPARE(stabilizePath, QStringLiteral("/tmp/s.mp4"));
+    QCOMPARE(migrated.value(QStringLiteral("stabilizeAppliedSmoothing")).toInt(), 20);
+    QVERIFY(migrated.value(QStringLiteral("layer3d")).toBool());
+    const QJsonObject animIn = migrated.value(QStringLiteral("animIn")).toObject();
+    QVERIFY(!animIn.contains(QStringLiteral("kind")) && !animIn.contains(QStringLiteral("ease")));
+    QCOMPARE(animIn.value(QStringLiteral("durationUs")).toInteger(), 250000);
+    QCOMPARE(animIn.value(QStringLiteral("curve")).toString(), QStringLiteral("linear"));
+    QCOMPARE(migrated.value(QStringLiteral("animOut")).toObject().value(QStringLiteral("curve")).toString(),
+             QStringLiteral("equalPower"));
+    QVERIFY(drift::json::readGeneric<drift::Clip>(clip).has_value());
+    idempotent([](Generic &doc) { drift::migrateClipJson(doc, 47, 1920, 1080); }, clip);
+
+    // C5, C7: a pixel layout before v31 is renamed, and v31 and later drop the old keys.
+    const QJsonObject track{{QStringLiteral("keyframes"),
+                             QJsonArray{QJsonObject{{QStringLiteral("timeUs"), 0}, {QStringLiteral("value"), 100.0}}}}};
+    Generic pixel = generic({{QStringLiteral("id"), QStringLiteral("p")}, {QStringLiteral("x"), track}});
+    drift::migrateClipJson(pixel, 30, 1920, 1080);
+    QVERIFY(object(pixel).contains(QStringLiteral("positionX")) && !object(pixel).contains(QStringLiteral("x")));
+    Generic modern = generic({{QStringLiteral("id"), QStringLiteral("p")}, {QStringLiteral("x"), track}});
+    drift::migrateClipJson(modern, 31, 1920, 1080);
+    QVERIFY(!object(modern).contains(QStringLiteral("x")));
+    // C6: fractional layout is placed on the canvas.
+    Generic fractional = generic({{QStringLiteral("id"), QStringLiteral("f")},
+                                  {QStringLiteral("scale"), QJsonObject{{QStringLiteral("keyframes"),
+                                       QJsonArray{QJsonObject{{QStringLiteral("timeUs"), 0}, {QStringLiteral("value"), 0.5}}}}}}});
+    drift::migrateClipJson(fractional, 20, 1000, 500);
+    QCOMPARE(keyAt(object(fractional).value(QStringLiteral("scaleX")).toObject(), 0).value(QStringLiteral("value")).toDouble(), 500.0);
+
+    // R8: a v1 clip.
+    Generic v1 = generic({{QStringLiteral("kind"), QStringLiteral("audio")}, {QStringLiteral("start"), 1.5},
+                          {QStringLiteral("assetIndex"), 1}});
+    drift::migrateClipV1Json(v1, {QStringLiteral("a0"), QStringLiteral("a1")});
+    QCOMPARE(object(v1).value(QStringLiteral("assetId")).toString(), QStringLiteral("a1"));
+    QCOMPARE(object(v1).value(QStringLiteral("timelineStartUs")).toInteger(), 1500000);
+    QCOMPARE(object(v1).value(QStringLiteral("type")).toString(), QStringLiteral("audio"));
+
+    // M1-M3: a pre-v5 matte and vertices of a length nothing wrote.
+    Generic matte = generic({{QStringLiteral("shape"), QStringLiteral("matte")},
+                             {QStringLiteral("mattePath"), QStringLiteral("/m.png")},
+                             {QStringLiteral("points"), QJsonArray{QJsonArray{0.1, 0.2, 0.3}, QJsonArray{1.0}}}});
+    drift::migrateMaskJson(matte);
+    const QJsonObject mask = object(matte);
+    QCOMPARE(mask.value(QStringLiteral("shape")).toString(), QStringLiteral("media"));
+    QCOMPARE(mask.value(QStringLiteral("mediaPath")).toString(), QStringLiteral("/m.png"));
+    QCOMPARE(mask.value(QStringLiteral("w")).toDouble(), 1.0);
+    QCOMPARE(mask.value(QStringLiteral("points")).toArray().size(), 1);
+    QCOMPARE(mask.value(QStringLiteral("points")).toArray().at(0).toArray().size(), 2);
+    idempotent([](Generic &doc) { drift::migrateMaskJson(doc); }, matte);
+    QVERIFY(!drift::json::read<drift::Mask>(R"({"points":[[1,2,3]]})").has_value());
+
+    // R6, R12: a v1 asset, and an asset that never said whether it has audio.
+    Generic v1Asset = generic({{QStringLiteral("name"), QStringLiteral("a")}, {QStringLiteral("durationSeconds"), 2.5},
+                               {QStringLiteral("width"), 99}});
+    drift::migrateAssetJson(v1Asset, 1);
+    QCOMPARE(object(v1Asset).value(QStringLiteral("durationUs")).toInteger(), 2500000);
+    QVERIFY(!object(v1Asset).contains(QStringLiteral("width")));
+    QVERIFY(!object(v1Asset).value(QStringLiteral("id")).toString().isEmpty());
+    Generic silent = generic({{QStringLiteral("id"), QStringLiteral("x")}, {QStringLiteral("channels"), 2}});
+    drift::migrateAssetJson(silent, 2);
+    QVERIFY(object(silent).value(QStringLiteral("hasAudio")).toBool());
+
+    // R10, R11: the track display as a flag or a number.
+    Generic waveform = generic({{QStringLiteral("showWaveform"), true}});
+    drift::migrateTrackJson(waveform);
+    QCOMPARE(object(waveform).value(QStringLiteral("clipDisplay")).toString(), QStringLiteral("waveform"));
+    Generic number = generic({{QStringLiteral("clipDisplay"), 7}});
+    drift::migrateTrackJson(number);
+    QCOMPARE(object(number).value(QStringLiteral("clipDisplay")).toString(), QStringLiteral("waveform"));
+    idempotent([](Generic &doc) { drift::migrateTrackJson(doc); }, number);
+
+    // R7: a v1 bookmark in seconds, with a colour that is not one.
+    Generic bookmark = generic({{QStringLiteral("seconds"), 1.5}, {QStringLiteral("color"), QStringLiteral("bogus")}});
+    drift::migrateBookmarkJson(bookmark, 1);
+    QCOMPARE(object(bookmark).value(QStringLiteral("timeUs")).toInteger(), 1500000);
+    QVERIFY(!object(bookmark).contains(QStringLiteral("color")));
+}
+
+// The meta writes exactly what the hand-written QJsonObject code did.
+void CoreTest::projectCoreJsonUnchanged()
+{
+    const auto compact = [](const auto &value) { return drift::json::write(value); };
+
+    drift::Bookmark bookmark;
+    bookmark.timeUs = 5;
+    bookmark.label = QStringLiteral("x");
+    bookmark.color = QColor(QStringLiteral("#ff0000"));
+    QCOMPARE(compact(bookmark), QByteArray(R"({"color":"#ff0000","label":"x","timeUs":5})"));
+    QCOMPARE(compact(drift::BinFolder{QStringLiteral("f"), QStringLiteral("n"), QString()}),
+             QByteArray(R"({"id":"f","name":"n","parentId":""})"));
+
+    drift::ClipAnimation anim;
+    QCOMPARE(compact(anim), QByteArray(R"({"curve":"smooth","durationUs":500000})"));
+    QCOMPARE(drift::clipAnimationToJson(anim).value(QStringLiteral("kind")).toString(), QStringLiteral("none"));
+    const drift::SpeedCurve flat = drift::SpeedCurve::flat(2.0);
+    QCOMPARE(flat.toJson().size(), 2);
+    QCOMPARE(flat.toJson().at(1).toObject().value(QStringLiteral("speed")).toDouble(), 2.0);
+    QCOMPARE(drift::SpeedCurve::fromJson(flat.toJson()), flat);
+
+    drift::Effect effect;
+    effect.name = QStringLiteral("blur");
+    QCOMPARE(compact(effect), QByteArray(R"({"catalogId":"","name":"blur","parameters":{}})"));
+    effect.enabled = false;
+    effect.paramKeyframes.insert(QStringLiteral("radius"), drift::KeyframeTrack<double>{});
+    QCOMPARE(compact(effect), QByteArray(R"({"catalogId":"","enabled":false,"name":"blur","parameters":{}})"));
+
+    drift::Mask mask;
+    mask.shape = drift::MaskShape::Freeform;
+    mask.vertices = {drift::ShapeVertex{.p = QPointF(0.5, 0.25)},
+                     drift::ShapeVertex{.p = QPointF(1, 1), .in = QPointF(0.1, 0), .out = QPointF(-0.1, 0),
+                                        .mode = drift::TangentMode::Mirrored}};
+    const Expected<drift::Mask> maskBack = drift::json::read<drift::Mask>(compact(mask));
+    QVERIFY(maskBack.has_value());
+    QCOMPARE(maskBack->vertices, mask.vertices);
+    QVERIFY(compact(mask).contains(R"("points":[[0.5,0.25],[1,1,0.1,0,-0.1,0,"mirrored"]])"));
+
+    drift::Transition transition;
+    transition.id = QStringLiteral("t");
+    QCOMPARE(compact(transition),
+             QByteArray(R"({"durationUs":500000,"fromClipId":"","id":"t","kind":"crossfade","parameters":{},"toClipId":""})"));
+    transition.easingCurve = drift::FadeCurve::Bezier;
+    QVERIFY(compact(transition).contains(R"("easingCurve":"bezier","easingShape":)"));
+
+    drift::Track track;
+    track.id = QStringLiteral("v1");
+    QVERIFY(compact(track).contains(R"("clipDisplay":"both")"));
+    QVERIFY(!compact(track).contains("number"));
+    const Expected<drift::Track> trackBack = drift::json::read<drift::Track>(compact(track));
+    QVERIFY(trackBack.has_value());
+    QCOMPARE(trackBack->clipDisplay, drift::Track::ClipDisplay::Both);
+
+    drift::AssetEntry entry;
+    entry.asset.id = QStringLiteral("a");
+    entry.extras.transcript = drift::json::toGeneric(QJsonObject{{QStringLiteral("engine"), QStringLiteral("w")}});
+    QVERIFY(compact(entry).contains(R"("transcript":{"engine":"w"})"));
+    const Expected<drift::AssetEntry> entryBack = drift::json::read<drift::AssetEntry>(compact(entry));
+    QVERIFY(entryBack.has_value() && entryBack->extras.transcript);
+
+    drift::SubtitleCue cue;
+    cue.text = QStringLiteral("hi");
+    drift::CueWord word;
+    word.text = QStringLiteral("hi");
+    word.confidence = 0.12345f;
+    cue.words = {word};
+    QVERIFY(compact(cue).contains(R"("confidence":0.123)"));
 }
 
 void CoreTest::fadeSerializationAndMultiplier()

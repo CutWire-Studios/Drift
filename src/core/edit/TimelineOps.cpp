@@ -2222,7 +2222,7 @@ bool sameTiming(const Clip &a, const Clip &b)
 {
     return a.timelineStart == b.timelineStart && a.timelineDuration == b.timelineDuration
            && a.srcIn == b.srcIn && a.srcOut == b.srcOut && a.speed == b.speed && a.reverse == b.reverse
-           && a.speedCurve.toJson() == b.speedCurve.toJson();
+           && a.speedCurve == b.speedCurve;
 }
 
 struct RetimedClip

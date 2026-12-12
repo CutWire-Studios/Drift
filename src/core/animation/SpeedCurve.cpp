@@ -1,7 +1,10 @@
 #include "core/animation/SpeedCurve.h"
 
+#include "core/animation/AnimationJson.h"
 #include "core/base/Bezier.h"
 
+#include <QDebug>
+#include <QJsonDocument>
 #include <QJsonObject>
 #include <QtGlobal>
 
@@ -212,41 +215,17 @@ SpeedCurve SpeedCurve::subRange(double p0, double p1) const
 
 QJsonArray SpeedCurve::toJson() const
 {
-    QJsonArray array;
-    for (const SpeedPoint &point : m_points) {
-        array.append(QJsonObject{
-            {QStringLiteral("pos"), point.pos},
-            {QStringLiteral("speed"), point.speed},
-            {QStringLiteral("inDx"), point.inDx},
-            {QStringLiteral("inDy"), point.inDy},
-            {QStringLiteral("outDx"), point.outDx},
-            {QStringLiteral("outDy"), point.outDy},
-            {QStringLiteral("corner"), point.corner},
-        });
-    }
-    return array;
+    return QJsonDocument::fromJson(json::write(*this)).array();
 }
 
 SpeedCurve SpeedCurve::fromJson(const QJsonArray &array)
 {
-    QList<SpeedPoint> points;
-    points.reserve(array.size());
-    for (const QJsonValue &value : array) {
-        const QJsonObject object = value.toObject();
-        SpeedPoint point;
-        point.pos = object.value(QStringLiteral("pos")).toDouble();
-        point.speed = object.value(QStringLiteral("speed")).toDouble(1.0);
-        point.inDx = object.value(QStringLiteral("inDx")).toDouble();
-        point.inDy = object.value(QStringLiteral("inDy")).toDouble();
-        point.outDx = object.value(QStringLiteral("outDx")).toDouble();
-        point.outDy = object.value(QStringLiteral("outDy")).toDouble();
-        point.corner = object.value(QStringLiteral("corner")).toBool();
-        points.append(point);
+    const Expected<SpeedCurve> curve = json::read<SpeedCurve>(QJsonDocument(array).toJson(QJsonDocument::Compact));
+    if (!curve) {
+        qWarning().noquote() << "Ignoring an unreadable speed curve:" << curve.error();
+        return {};
     }
-
-    SpeedCurve curve;
-    curve.setPoints(points);
-    return curve;
+    return *curve;
 }
 
 SpeedCurve SpeedCurve::flat(double speed)

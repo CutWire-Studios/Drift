@@ -1,6 +1,6 @@
 #include "core/animation/EasingPresetStore.h"
 
-#include "core/base/Json.h"
+#include "core/animation/AnimationJson.h"
 
 #include <QDebug>
 #include <QDir>
@@ -33,7 +33,7 @@ struct EasingPresetRecord
 {
     QString id;
     QString label;
-    QVariantMap spec;
+    EasingSpec spec;
 };
 
 struct EasingPresetLibrary
@@ -80,7 +80,7 @@ void EasingPresetStore::ensureLoaded() const
         UserEasingPreset preset;
         preset.id = record.id;
         preset.label = record.label;
-        preset.spec = EasingSpec::fromJson(QJsonObject::fromVariantMap(record.spec));
+        preset.spec = record.spec;
         if (!preset.id.startsWith(kIdPrefix) || preset.label.isEmpty())
             continue;
         m_presets.append(preset);
@@ -97,7 +97,7 @@ bool EasingPresetStore::save() const
 
     EasingPresetLibrary library;
     for (const UserEasingPreset &preset : m_presets)
-        library.presets.push_back({preset.id, preset.label, preset.spec.toJson().toVariantMap()});
+        library.presets.push_back({preset.id, preset.label, preset.spec});
 
     QSaveFile file(path);
     if (!file.open(QIODevice::WriteOnly))
