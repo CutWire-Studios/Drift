@@ -581,9 +581,24 @@ public:
 
     // The first half of applyProjectJson. Touches no controller state, so a load runs it on a
     // worker and hands the result to applyParsedProject on the GUI thread.
+    struct ParsedSession {
+        bool snapEnabled = true;
+        bool rippleEnabled = false;
+        bool allowClipOverlap = false;
+        std::optional<QString> mediaViewMode;
+        std::optional<bool> loopWorkArea;
+        bool hasPlayhead = false;
+        drift::TimeUs playheadUs = 0;
+        bool guidesPresent = false;
+        bool guidesEnabled = false;
+        QStringList guidesActive;
+        QList<drift::GuideSet> guideSets;
+        std::optional<int> historySteps;
+        std::optional<bool> historyPersist;
+    };
     struct ParsedProject {
         drift::Project project;
-        QJsonObject root;
+        std::optional<ParsedSession> session;
         std::optional<drift::StoredHistory> history;
         // A crash-recovery file: its history belongs to the session that crashed, so it is
         // restored in the "session" history mode too.

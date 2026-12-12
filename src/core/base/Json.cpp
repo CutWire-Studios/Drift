@@ -24,7 +24,11 @@ QDateTime dateTimeFromJson(const std::string &text, bool &ok)
         ok = true;
         return {};
     }
+    // ISODateWithMs is what we write. Files from before that are local ISODate with no milliseconds;
+    // Qt does not accept that spelling under ISODateWithMs.
     QDateTime d = QDateTime::fromString(QString::fromStdString(text), Qt::ISODateWithMs);
+    if (!d.isValid())
+        d = QDateTime::fromString(QString::fromStdString(text), Qt::ISODate);
     ok = d.isValid();
     return d;
 }

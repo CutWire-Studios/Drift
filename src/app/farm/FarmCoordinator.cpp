@@ -5,6 +5,7 @@
 #include "app/farm/RenderTask.h"
 #include "core/base/Json.h"
 #include "core/project/Project.h"
+#include "core/project/SaveFileJson.h"
 #include "engine/encode/export/Exporter.h"
 #include "engine/project/ProjectDependencies.h"
 
@@ -149,7 +150,7 @@ FarmCoordinator::JobPlan prepareJobPlan(const RenderJob &job, const QString &wor
 
     plan.projectFile = QDir(plan.workDir).filePath(QStringLiteral("project.json"));
     QFile out(plan.projectFile);
-    if (!out.open(QIODevice::WriteOnly) || out.write(QJsonDocument(project.toJson()).toJson(QJsonDocument::Compact)) < 0) {
+    if (!out.open(QIODevice::WriteOnly) || out.write(drift::writeProjectFile(project, {}, false)) < 0) {
         plan.error = QStringLiteral("Could not write the job's project copy");
         return plan;
     }

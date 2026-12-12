@@ -454,7 +454,10 @@ void ProjectFolderController::rescan()
     const QJsonObject incoming = parsed->project.toJson(true);
     if (current == incoming)
         return;
-    m_file->applyFolderProject(std::move(parsed->project), parsed->root,
+    const AppController::ParsedSession *session = parsed->session ? &*parsed->session : nullptr;
+    m_file->applyFolderProject(std::move(parsed->project), session && session->guidesPresent, session && session->guidesEnabled,
+                               session ? session->guidesActive : QStringList{},
+                               session ? session->guideSets : QList<drift::GuideSet>{},
                                tr("External edit: %1").arg(describe(changed)));
     emit filesChangedOnDisk(changed);
 }

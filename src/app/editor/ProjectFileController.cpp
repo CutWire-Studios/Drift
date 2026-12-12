@@ -1998,7 +1998,8 @@ void ProjectFileController::detachGenerated(const QString &clipId, const QString
     m_app->notifyTracksChanged();
 }
 
-void ProjectFileController::applyFolderProject(drift::Project project, const QJsonObject &root,
+void ProjectFileController::applyFolderProject(drift::Project project, bool guidesPresent, bool guidesEnabled,
+                                               QStringList guidesActive, QList<drift::GuideSet> guideSets,
                                                const QString &label)
 {
     const drift::Project before = m_app->m_project;
@@ -2008,18 +2009,15 @@ void ProjectFileController::applyFolderProject(drift::Project project, const QJs
     m_app->m_undoStack.push(new drift::ProjectSnapshotCommand(&m_app->m_project, before, std::move(project), label));
     m_app->m_project.setTranscripts(transcripts);
 
-    if (root.contains(QStringLiteral("guides"))) {
-        const QJsonObject guides = root.value(QStringLiteral("guides")).toObject();
-        m_app->m_preview->restoreGuidesEnabled(guides.value(QStringLiteral("enabled")).toBool(false));
+    if (guidesPresent) {
+        m_app->m_preview->restoreGuidesEnabled(guidesEnabled);
         m_app->m_projectGuideSets.clear();
-        for (const QJsonValue &value : guides.value(QStringLiteral("sets")).toArray()) {
-            drift::GuideSet set = drift::guideSetFromJson(value.toObject());
+        for (const drift::GuideSet &set : guideSets) {
             if (!set.id.isEmpty())
                 m_app->m_projectGuideSets.append(set);
         }
         m_app->m_activeGuideSets.clear();
-        for (const QJsonValue &value : guides.value(QStringLiteral("active")).toArray()) {
-            const QString id = value.toString();
+        for (const QString &id : guidesActive) {
             if (m_app->findGuideSet(id) && !m_app->m_activeGuideSets.contains(id))
                 m_app->m_activeGuideSets.append(id);
         }

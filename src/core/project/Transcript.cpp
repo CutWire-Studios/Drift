@@ -138,7 +138,7 @@ TranscriptJson transcriptToWire(const Transcript &t)
     TranscriptJson out;
     out.engine = t.engine;
     out.language = t.language;
-    out.createdAt = t.createdAt.toString(Qt::ISODate);
+    out.createdAt = t.createdAt;
     out.sourcePath = t.source.path;
     out.sourceSize = t.source.size;
     out.sourceMtime = t.source.mtimeMs;
@@ -181,7 +181,7 @@ bool transcriptFromWire(Transcript &t, const TranscriptJson &in)
     t = Transcript{};
     t.engine = in.engine;
     t.language = in.language;
-    t.createdAt = QDateTime::fromString(in.createdAt, Qt::ISODate);
+    t.createdAt = in.createdAt;
     t.source.path = in.sourcePath;
     t.source.size = in.sourceSize;
     t.source.mtimeMs = in.sourceMtime;

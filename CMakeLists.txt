@@ -666,6 +666,8 @@ add_library(driftcore STATIC
     src/core/project/Track.cpp
     src/core/project/Project.h
     src/core/project/Project.cpp
+    src/core/project/ProjectMigrateJson.h
+    src/core/project/ProjectMigrateJson.cpp
     src/core/interchange/premiere/PrprojReader.h
     src/core/interchange/premiere/PrprojReader.cpp
     src/core/interchange/premiere/MogrtReader.h

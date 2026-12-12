@@ -105,7 +105,7 @@ struct TranscriptJson
 {
     bool aligned = false;
     std::optional<std::vector<double>> c;
-    QString createdAt;
+    QDateTime createdAt;
     std::vector<int64_t> d;
     bool diarized = false;
     QString engine;

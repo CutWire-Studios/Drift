@@ -18,6 +18,7 @@
 #include "engine/project/ProjectDependencies.h"
 #include "engine/encode/export/Exporter.h"
 #include "engine/packages/assets/EmojiCatalog.h"
+#include "core/project/SaveFileJson.h"
 // Engine-internal by its own header comment, and included here only for releaseCaches(): the GPU
 // caches have no other owner outside src/engine to ask. A one-line forwarder on GpuCompositor
 // would restore the boundary.
@@ -55,15 +56,59 @@ using namespace drift::appcontroller_detail;
 
 QByteArray AppController::serializeProjectJson() const
 {
-    QJsonObject root = m_project.toJson();
-    const QJsonObject session = sessionJson();
-    for (auto it = session.constBegin(); it != session.constEnd(); ++it)
-        root.insert(it.key(), it.value());
-    if (persistsUndoHistory()) {
-        if (const QJsonObject history = historyJson(drift::captureHistory(m_undoStack)); !history.isEmpty())
-            root.insert(QStringLiteral("undoHistory"), history);
+    drift::SaveParts parts;
+    drift::json::wire::SessionDoc session;
+    session.playheadUs = m_playheadUs;
+    session.snapEnabled = m_snapEnabled;
+    session.rippleEnabled = m_rippleEnabled;
+    session.allowClipOverlap = m_allowClipOverlap;
+    session.mediaViewMode = m_mediaViewMode;
+    session.loopWorkArea = m_loopWorkAreaEnabled;
+    // History settings and guides are filled below from the same places sessionJson reads.
+    // sessionJson still serves the project folder's guide block.
+    const QJsonObject legacy = sessionJson();
+    if (legacy.contains(QStringLiteral("undoHistorySettings"))) {
+        const QJsonObject history = legacy.value(QStringLiteral("undoHistorySettings")).toObject();
+        drift::json::wire::UndoHistorySettings settings;
+        if (history.contains(QStringLiteral("steps")))
+            settings.steps = history.value(QStringLiteral("steps")).toInt();
+        if (history.contains(QStringLiteral("persist")))
+            settings.persist = history.value(QStringLiteral("persist")).toBool();
+        session.undoHistorySettings = settings;
     }
-    return QJsonDocument(root).toJson(QJsonDocument::Indented);
+    const QJsonObject guides = legacy.value(QStringLiteral("guides")).toObject();
+    drift::json::wire::GuidesDoc guidesDoc;
+    guidesDoc.enabled = guides.value(QStringLiteral("enabled")).toBool();
+    for (const QJsonValue &id : guides.value(QStringLiteral("active")).toArray())
+        guidesDoc.active.append(id.toString());
+    for (const QJsonValue &value : guides.value(QStringLiteral("sets")).toArray()) {
+        const drift::GuideSet set = drift::guideSetFromJson(value.toObject());
+        if (!set.id.isEmpty())
+            guidesDoc.sets.push_back(set);
+    }
+    session.guides = guidesDoc;
+    parts.session = std::move(session);
+    if (persistsUndoHistory()) {
+        const drift::HistoryDocument document = drift::historyToJson(drift::captureHistory(m_undoStack));
+        if (!document.json.isEmpty()) {
+            drift::json::wire::HistoryDoc history;
+            history.index = document.json.value(QStringLiteral("index")).toInt();
+            for (const QJsonValue &state : document.json.value(QStringLiteral("states")).toArray()) {
+                const auto project = drift::Project::fromJson(state.toObject());
+                if (project)
+                    history.states.push_back(project->toDoc(false));
+            }
+            for (const QJsonValue &step : document.json.value(QStringLiteral("steps")).toArray()) {
+                const QJsonObject object = step.toObject();
+                history.steps.push_back({object.value(QStringLiteral("before")).toInt(),
+                                         object.value(QStringLiteral("after")).toInt(),
+                                         object.value(QStringLiteral("text")).toString()});
+            }
+            if (!history.steps.empty())
+                parts.history = std::move(history);
+        }
+    }
+    return drift::writeProjectFile(m_project, parts, true);
 }
 
 // What a saved project records beside the project itself: view and editing state, read on the GUI
@@ -76,9 +121,6 @@ QJsonObject AppController::sessionJson() const
     root.insert(QStringLiteral("rippleEnabled"), m_rippleEnabled);
     root.insert(QStringLiteral("allowClipOverlap"), m_allowClipOverlap);
     root.insert(QStringLiteral("mediaViewMode"), m_mediaViewMode);
-    // Still written so a project saved here opens with the right view in builds that
-    // predate the tree mode.
-    root.insert(QStringLiteral("mediaGridMode"), mediaGridMode());
     root.insert(QStringLiteral("loopWorkArea"), m_loopWorkAreaEnabled);
     if (hasProjectHistorySettings()) {
         QJsonObject history;
@@ -161,29 +203,49 @@ Expected<> AppController::applyProjectJson(const QByteArray &data)
 
 Expected<AppController::ParsedProject> AppController::parseProjectJson(const QByteArray &data)
 {
-    const QJsonDocument document = QJsonDocument::fromJson(data);
-    if (!document.isObject())
-        return std::unexpected(QStringLiteral("Invalid project file"));
-    return parseProjectJson(document.object());
+    const auto loaded = drift::readProjectFile(data);
+    if (!loaded)
+        return std::unexpected(loaded.error());
+    ParsedProject parsed;
+    parsed.project = std::move(loaded->project);
+    parsed.history = std::move(loaded->history);
+    if (loaded->session || loaded->recovery) {
+        ParsedSession session;
+        if (const auto &doc = loaded->session) {
+            session.snapEnabled = doc->snapEnabled;
+            session.rippleEnabled = doc->rippleEnabled;
+            session.allowClipOverlap = doc->allowClipOverlap;
+            session.mediaViewMode = doc->mediaViewMode;
+            session.loopWorkArea = doc->loopWorkArea;
+            session.hasPlayhead = true;
+            session.playheadUs = doc->playheadUs;
+            if (doc->guides) {
+                session.guidesPresent = true;
+                session.guidesEnabled = doc->guides->enabled;
+                session.guidesActive = doc->guides->active;
+                for (const drift::GuideSet &set : doc->guides->sets)
+                    session.guideSets.append(set);
+            }
+            if (doc->undoHistorySettings) {
+                session.historySteps = doc->undoHistorySettings->steps;
+                session.historyPersist = doc->undoHistorySettings->persist;
+            }
+        }
+        parsed.session = std::move(session);
+    }
+    if (loaded->recovery)
+        parsed.fromRecovery = true;
+    return parsed;
 }
 
 Expected<AppController::ParsedProject> AppController::parseProjectJson(const QJsonObject &root)
 {
-    // Parse into a local and check before touching anything: a project we end up rejecting must
-    // leave the open one exactly as it was, session state included.
-    auto project = drift::Project::fromJson(root);
-    if (!project)
-        return std::unexpected(project.error());
-    ParsedProject parsed{std::move(*project), root, std::nullopt};
-    // A history that fails to decode is dropped; the project itself still opens.
-    if (root.contains(QStringLiteral("undoHistory")))
-        parsed.history = drift::historyFromJson(root.value(QStringLiteral("undoHistory")).toObject());
-    return parsed;
+    return parseProjectJson(QJsonDocument(root).toJson(QJsonDocument::Compact));
 }
 
 void AppController::applyParsedProject(ParsedProject parsed)
 {
-    const QJsonObject &root = parsed.root;
+    const ParsedSession *session = parsed.session ? &*parsed.session : nullptr;
 
     resetSessionState();
     m_project = std::move(parsed.project);
@@ -247,45 +309,37 @@ void AppController::applyParsedProject(ParsedProject parsed)
     m_projectFile->reportMissingCatalogEntries();
 
     setPlaying(false);
-    m_snapEnabled = root.value(QStringLiteral("snapEnabled")).toBool(true);
-    m_rippleEnabled = root.value(QStringLiteral("rippleEnabled")).toBool(false);
-    m_allowClipOverlap = root.value(QStringLiteral("allowClipOverlap")).toBool(false);
+    m_snapEnabled = session ? session->snapEnabled : true;
+    m_rippleEnabled = session ? session->rippleEnabled : false;
+    m_allowClipOverlap = session ? session->allowClipOverlap : false;
 
-    if (root.contains(QStringLiteral("mediaViewMode"))) {
-        setMediaViewMode(root.value(QStringLiteral("mediaViewMode")).toString());
-    } else if (root.contains(QStringLiteral("mediaGridMode"))) {
-        setMediaGridMode(root.value(QStringLiteral("mediaGridMode")).toBool(true));
-    }
+    if (session && session->mediaViewMode)
+        setMediaViewMode(*session->mediaViewMode);
 
-    if (root.contains(QStringLiteral("loopWorkArea"))) {
-        setLoopWorkAreaEnabled(root.value(QStringLiteral("loopWorkArea")).toBool(false));
-    } else {
+    if (session && session->loopWorkArea)
+        setLoopWorkAreaEnabled(*session->loopWorkArea);
+    else
         m_playback.setLoopWorkArea(m_loopWorkAreaEnabled);
-    }
 
     // Projects from before guides were saved keep whatever the session had.
-    if (root.contains(QStringLiteral("guides"))) {
-        const QJsonObject guides = root.value(QStringLiteral("guides")).toObject();
-        m_preview->restoreGuidesEnabled(guides.value(QStringLiteral("enabled")).toBool(false));
+    if (session && session->guidesPresent) {
+        m_preview->restoreGuidesEnabled(session->guidesEnabled);
         m_projectGuideSets.clear();
-        for (const QJsonValue &value : guides.value(QStringLiteral("sets")).toArray()) {
-            drift::GuideSet set = drift::guideSetFromJson(value.toObject());
+        for (const drift::GuideSet &set : session->guideSets) {
             if (!set.id.isEmpty())
                 m_projectGuideSets.append(set);
         }
         m_activeGuideSets.clear();
-        for (const QJsonValue &value : guides.value(QStringLiteral("active")).toArray()) {
-            const QString id = value.toString();
+        for (const QString &id : session->guidesActive) {
             if (findGuideSet(id) && !m_activeGuideSets.contains(id))
                 m_activeGuideSets.append(id);
         }
     }
 
-    if (root.contains(QStringLiteral("playheadUs"))) {
-        setPlayheadUs(static_cast<drift::TimeUs>(root.value(QStringLiteral("playheadUs")).toDouble()));
-    } else {
-        setPlayheadSeconds(root.value(QStringLiteral("playheadSeconds")).toDouble());
-    }
+    if (session && session->hasPlayhead)
+        setPlayheadUs(session->playheadUs);
+    else
+        setPlayheadSeconds(0);
 
     restoreFilmstripsAfterLoad();
     // Face Swap landmarks are derived from the photo and deliberately not bundled, so a project
@@ -299,13 +353,8 @@ void AppController::applyParsedProject(ParsedProject parsed)
     // recovery file's history is the crashed session's own, so "session" restores it.
     {
         // Before the history itself: the project's own setting decides whether it is restored.
-        const QJsonObject history = root.value(QStringLiteral("undoHistorySettings")).toObject();
-        m_projectHistorySteps = history.contains(QStringLiteral("steps"))
-                                    ? qMax(-1, history.value(QStringLiteral("steps")).toInt())
-                                    : kProjectHistoryUnset;
-        m_projectHistoryPersist = history.contains(QStringLiteral("persist"))
-                                      ? (history.value(QStringLiteral("persist")).toBool() ? 1 : 0)
-                                      : -1;
+        m_projectHistorySteps = session && session->historySteps ? *session->historySteps : kProjectHistoryUnset;
+        m_projectHistoryPersist = session && session->historyPersist ? (*session->historyPersist ? 1 : 0) : -1;
     }
     const bool restoreHistory =
         parsed.fromRecovery ? undoHistoryCap() != 0 : persistsUndoHistory();
@@ -1640,13 +1689,34 @@ QString AppController::historySnapshotDir()
            + QStringLiteral("/history");
 }
 
+namespace {
+
+// A snapshot file is named by the SHA-256 of its bytes. A file whose name no longer matches
+// (an older format whose bytes were rewritten, or a truncated write) is not a snapshot.
+bool snapshotBytesMatchName(const QFileInfo &info)
+{
+    QFile file(info.absoluteFilePath());
+    if (!file.open(QIODevice::ReadOnly))
+        return false;
+    const QString hash = QString::fromLatin1(
+        QCryptographicHash::hash(file.readAll(), QCryptographicHash::Sha256).toHex());
+    return hash.compare(info.completeBaseName(), Qt::CaseInsensitive) == 0;
+}
+
+} // namespace
+
 void AppController::pruneHistorySnapshots()
 {
     constexpr int kMax = 32;
     QDir dir(historySnapshotDir());
     if (!dir.exists())
         return;
-    QFileInfoList files = dir.entryInfoList({QStringLiteral("*.json")}, QDir::Files, QDir::Time);
+    const QFileInfoList all = dir.entryInfoList({QStringLiteral("*.json")}, QDir::Files, QDir::Time);
+    for (const QFileInfo &info : all) {
+        if (!snapshotBytesMatchName(info))
+            QFile::remove(info.absoluteFilePath());
+    }
+    const QFileInfoList files = dir.entryInfoList({QStringLiteral("*.json")}, QDir::Files, QDir::Time);
     for (int i = kMax; i < files.size(); ++i)
         QFile::remove(files.at(i).absoluteFilePath());
 }
@@ -1842,6 +1912,8 @@ drift::HistorySnapshotList AppController::listSnapshots() const
     const QFileInfoList files =
         dir.entryInfoList({QStringLiteral("*.json")}, QDir::Files, QDir::Time);
     for (const QFileInfo &info : files) {
+        if (!snapshotBytesMatchName(info))
+            continue;
         const QString hash = info.completeBaseName();
         snapshots.append(drift::HistorySnapshot{
             .hash = hash,
@@ -1872,6 +1944,8 @@ drift::HistoryJump AppController::restoreSnapshot(const QString &hash)
     const QFileInfoList files =
         dir.entryInfoList({QStringLiteral("*.json")}, QDir::Files, QDir::Name);
     for (const QFileInfo &info : files) {
+        if (!snapshotBytesMatchName(info))
+            continue;
         const QString name = info.completeBaseName();
         if (name.startsWith(needle, Qt::CaseInsensitive) || needle.startsWith(name, Qt::CaseInsensitive)) {
             ++matches;
@@ -1889,9 +1963,16 @@ drift::HistoryJump AppController::restoreSnapshot(const QString &hash)
     QFile file(path);
     if (!file.open(QIODevice::ReadOnly))
         return {.error = QStringLiteral("bad_args"), .detail = QStringLiteral("Could not read snapshot")};
-    const QByteArray json = file.readAll();
+    QByteArray json = file.readAll();
     const QString fileHash = QString::fromLatin1(
         QCryptographicHash::hash(json, QCryptographicHash::Sha256).toHex());
+    // Snapshots are the compact project object, with no version. A save file already has one.
+    const QJsonDocument snapshot = QJsonDocument::fromJson(json);
+    if (snapshot.isObject() && !snapshot.object().contains(QStringLiteral("version"))) {
+        json = QJsonDocument(QJsonObject{{QStringLiteral("version"), drift::Project::kCurrentVersion},
+                                         {QStringLiteral("project"), snapshot.object()}})
+                   .toJson(QJsonDocument::Compact);
+    }
     // Snapshots are hashed without transcripts; keep the session's so restoring one never loses them.
     const auto transcripts = m_project.transcripts();
     if (const auto applied = applyProjectJson(json); !applied) {

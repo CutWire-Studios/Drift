@@ -655,7 +655,7 @@ void migrateShapeStyleJson(json::Generic &style)
     if (!object->contains(std::string_view("layers"))) {
         Array layers;
         for (const TextShadingLayer &layer : legacyShapeLayers(*object))
-            layers.push_back(json::toGeneric(textShadingLayerToJson(layer)));
+            layers.push_back(json::toGeneric(layer));
         style["layers"].data = std::move(layers);
     }
     for (const char *key : {"fill", "fillSecondary", "fillKind", "stroke", "strokeWidth", "strokeStyle", "gradientAngle"})
@@ -681,12 +681,14 @@ void migrateShapeStyleJson(json::Generic &style)
     ShapeStyle probe;
     probe.layers.clear();
     for (json::Generic &layer : *layerList) {
-        probe.layers.append(textShadingLayerFromJson(json::toQJson(layer).toObject()));
-        TextShadingLayer &read = probe.layers.last();
-        if (read.id.isEmpty()) {
-            read.id = mintTextLayerId(probe.layers);
-            layer["id"].data = read.id.toStdString();
+        auto read = json::readGeneric<TextShadingLayer>(layer);
+        if (!read)
+            continue;
+        if (read->id.isEmpty()) {
+            read->id = mintTextLayerId(probe.layers);
+            layer["id"].data = read->id.toStdString();
         }
+        probe.layers.append(std::move(*read));
     }
     json::Generic *keyframes = member(style, "keyframes");
     auto *tracks = keyframes ? keyframes->get_if<Object>() : nullptr;
@@ -705,45 +707,8 @@ void migrateShapeStyleJson(json::Generic &style)
 
 QJsonObject shapeStyleToJson(const ShapeStyle &s)
 {
-    QJsonObject o = QJsonDocument::fromJson(json::write(s)).object();
-    // `smooth` stays for builds that predate the mode field; they read an Aligned vertex as
-    // mirrored and a Free one as a plain corner with handles, and neither changes the outline.
-    // v48 writes `mode` for every smooth vertex and drops `smooth`.
-    const auto addSmooth = [](QJsonArray &contours, const QVector<ShapeContour> &source) {
-        for (qsizetype c = 0; c < contours.size(); ++c) {
-            QJsonObject contour = contours.at(c).toObject();
-            QJsonArray vertices = contour.value(QStringLiteral("vertices")).toArray();
-            for (qsizetype v = 0; v < vertices.size(); ++v) {
-                QJsonObject vertex = vertices.at(v).toObject();
-                const TangentMode mode = source.at(c).vertices.at(v).mode;
-                if (mode == TangentMode::Mirrored)
-                    vertex.remove(QStringLiteral("mode"));
-                if (tangentModeIsSmooth(mode))
-                    vertex.insert(QStringLiteral("smooth"), true);
-                vertices.replace(v, vertex);
-            }
-            contour.insert(QStringLiteral("vertices"), vertices);
-            contours.replace(c, contour);
-        }
-    };
-    if (!s.contours.isEmpty()) {
-        QJsonArray contours = o.value(QStringLiteral("contours")).toArray();
-        addSmooth(contours, s.contours);
-        o.insert(QStringLiteral("contours"), contours);
-    }
-    if (!s.pathKeys.isEmpty()) {
-        QJsonArray keys = o.value(QStringLiteral("pathKeys")).toArray();
-        qsizetype i = 0;
-        for (auto it = s.pathKeys.constBegin(); it != s.pathKeys.constEnd(); ++it, ++i) {
-            QJsonObject key = keys.at(i).toObject();
-            QJsonArray contours = key.value(QStringLiteral("contours")).toArray();
-            addSmooth(contours, it.value());
-            key.insert(QStringLiteral("contours"), contours);
-            keys.replace(i, key);
-        }
-        o.insert(QStringLiteral("pathKeys"), keys);
-    }
-    return o;
+    // `mode` is the only vertex tangent key. `smooth` is rewritten on read by migrateShapeStyleJson.
+    return QJsonDocument::fromJson(json::write(s)).object();
 }
 
 ShapeStyle shapeStyleFromJson(const QJsonObject &o)

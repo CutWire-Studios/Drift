@@ -1,6 +1,9 @@
 #pragma once
 
 #include "core/base/Json.h"
+#include "core/edit/commands/ProjectCommands.h"
+#include "core/project/GuideSet.h"
+#include "core/project/ProjectJson.h"
 
 #include <QString>
 #include <QStringList>
@@ -16,8 +19,8 @@
 
 namespace drift::json::wire {
 
-using ProjectDocValue = glz::generic_i64;
-using GuideSetValue = glz::generic_i64;
+using ProjectDocValue = drift::ProjectDoc;
+using GuideSetValue = drift::GuideSet;
 
 struct RecoveryMeta
 {
@@ -123,6 +126,31 @@ struct glz::meta<drift::json::wire::HistoryDoc>
     using T = drift::json::wire::HistoryDoc;
     static constexpr auto value = glz::object("index", &T::index, "states", &T::states, "steps", &T::steps);
 };
+
+namespace drift {
+
+struct SaveParts
+{
+    std::optional<json::wire::SessionDoc> session;
+    std::optional<json::wire::HistoryDoc> history;
+    std::optional<json::wire::RecoveryMeta> recovery;
+};
+
+struct LoadedSave
+{
+    Project project;
+    std::optional<json::wire::SessionDoc> session;
+    std::optional<StoredHistory> history;
+    std::optional<json::wire::RecoveryMeta> recovery;
+};
+
+// Steps 1-6 of the load pipeline. A flat project document (version and tracks at the root) is
+// accepted too: older than the current format is migrated, a current one is wrapped.
+[[nodiscard]] Expected<LoadedSave> readProjectFile(QByteArrayView bytes);
+// A project-only file (farm task, snapshot, interchange) passes an empty SaveParts.
+[[nodiscard]] QByteArray writeProjectFile(const Project &project, const SaveParts &parts, bool pretty);
+
+} // namespace drift
 
 // "__recovery" sorts before the other keys, as QJsonObject wrote it.
 template <>

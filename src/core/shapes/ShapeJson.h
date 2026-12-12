@@ -4,6 +4,7 @@
 // them. The mask vertex array form is in effects/EffectJson.h and shares only ShapeVertex.
 
 #include "core/animation/AnimationJson.h"
+#include "core/text/TextJson.h"
 #include "core/shapes/ShapeStyle.h"
 #include "core/shapes/ShapeVertex.h"
 
@@ -159,19 +160,7 @@ struct glz::meta<drift::ShapeStyle>
         glz::custom<[](T &self, drift::json::wire::KeyframeMap &&in) { self.keyframes = std::move(in); },
                     [](const T &self) { return drift::json::wire::savedTracks(self.keyframes); }>,
         "kind", &T::kind,
-        "layers",
-        glz::custom<[](T &self, const std::vector<drift::json::Generic> &in) {
-                        self.layers.clear();
-                        for (const drift::json::Generic &layer : in)
-                            self.layers.append(drift::textShadingLayerFromJson(drift::json::toQJson(layer).toObject()));
-                    },
-                    [](const T &self) {
-                        std::vector<drift::json::Generic> out;
-                        out.reserve(size_t(self.layers.size()));
-                        for (const drift::TextShadingLayer &layer : self.layers)
-                            out.push_back(drift::json::toGeneric(drift::textShadingLayerToJson(layer)));
-                        return out;
-                    }>,
+        "layers", &T::layers,
         "pathKeys",
         glz::custom<[](T &self, const std::vector<drift::json::wire::ShapePathKeyJson> &in) {
                         self.pathKeys.clear();

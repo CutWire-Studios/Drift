@@ -26,6 +26,7 @@
 #include "core/project/media/ImageSequence.h"
 #include "core/animation/Keyframe.h"
 #include "core/project/Project.h"
+#include "core/project/SaveFileJson.h"
 #include "core/text/CaptionEmphasis.h"
 #include "core/text/CaptionPages.h"
 #include "core/project/clip/Stabilize.h"
@@ -138,6 +139,7 @@ private slots:
     void volumeKeyframeSerialization();
     void projectLoadsLegacyV1Format();
     void projectRejectsUnreadableDocuments();
+    void projectFormat49LoadsFlat48();
     void trackAllowsClipTypes();
     void subtitleCueSerialization();
     void subtitleCueLookup();
@@ -569,6 +571,8 @@ void CoreTest::legacyTrackInterpolationMigratesLosslessly()
         trackJson.insert(QStringLiteral("clips"), clips);
         tracks[0] = trackJson;
         projectJson.insert(QStringLiteral("tracks"), tracks);
+        // The legacy interpolation key is rewritten only for documents from before format 49.
+        projectJson.insert(QStringLiteral("version"), 48);
 
         const auto loadedParsed = drift::Project::fromJson(projectJson);
         QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
@@ -861,6 +865,7 @@ void CoreTest::clipPose3dRoundTrip()
     track.insert(QStringLiteral("clips"), clips);
     tracks.replace(0, track);
     json3d.insert(QStringLiteral("tracks"), tracks);
+    json3d.insert(QStringLiteral("version"), 48);
     const drift::Clip migrated = drift::Project::fromJson(json3d).value().tracks()[0].clips[0];
     QVERIFY(migrated.layer3d);
     QCOMPARE(migrated.rotationY.evaluateAt(0), -30.0);
@@ -1312,14 +1317,14 @@ void CoreTest::clipMotionBlurRoundTrip()
     clipObject.insert(QStringLiteral("motionBlur"),
                       QJsonObject{{QStringLiteral("enabled"), true},
                                   {QStringLiteral("shutterAngle"), 500.0},
-                                  {QStringLiteral("quality"), QStringLiteral("bogus")}});
+                                  {QStringLiteral("quality"), QStringLiteral("high")}});
     QJsonObject track = json.value(QStringLiteral("tracks")).toArray().at(0).toObject();
     track.insert(QStringLiteral("clips"), QJsonArray{clipObject});
     json.insert(QStringLiteral("tracks"), QJsonArray{track});
     loaded = drift::Project::fromJson(json);
     QVERIFY2(loaded.has_value(), loaded ? "" : qPrintable(loaded.error()));
     QCOMPARE(loaded->tracks()[0].clips[0].motionBlur.shutterAngle, 360.0);
-    QCOMPARE(loaded->tracks()[0].clips[0].motionBlur.quality, drift::MotionBlurQuality::Auto);
+    QCOMPARE(loaded->tracks()[0].clips[0].motionBlur.quality, drift::MotionBlurQuality::High);
 }
 
 void CoreTest::clipTransformSerialization()
@@ -1571,7 +1576,7 @@ void CoreTest::subtitleCueSerialization()
 
 void CoreTest::subtitleCueWordsRoundTripAndLegacy()
 {
-    QCOMPARE(drift::Project::kCurrentVersion, 48);
+    QCOMPARE(drift::Project::kCurrentVersion, 49);
     drift::Project project;
     project.tracks().clear();
     project.tracks().append(drift::Track{.type = drift::TrackType::Subtitle});
@@ -1592,7 +1597,7 @@ void CoreTest::subtitleCueWordsRoundTripAndLegacy()
     project.tracks()[0].clips.append(clip);
 
     QJsonObject json = project.toJson();
-    QCOMPARE(json.value(QStringLiteral("version")).toInt(), 48);
+    QCOMPARE(json.value(QStringLiteral("version")).toInt(), drift::Project::kCurrentVersion);
     const auto parsed = drift::Project::fromJson(json);
     QVERIFY2(parsed.has_value(), parsed ? "" : qPrintable(parsed.error()));
     drift::Project loaded = *parsed;
@@ -2443,8 +2448,8 @@ void CoreTest::blendModeRoundTripsEveryMode()
     track.insert(QStringLiteral("clips"), clips);
     tracks.replace(0, track);
     json.insert(QStringLiteral("tracks"), tracks);
-    const drift::Project loaded = drift::Project::fromJson(json).value();
-    QCOMPARE(loaded.tracks().at(0).clips.at(0).blendMode, drift::BlendMode::Normal);
+    const auto loaded = drift::Project::fromJson(json);
+    QVERIFY(!loaded.has_value());
 }
 
 void CoreTest::textStyleAndBlendModeSerialization()
@@ -2945,6 +2950,50 @@ void CoreTest::shapeStyleSerialization()
              drift::Project::kCurrentVersion);
 }
 
+void CoreTest::projectFormat49LoadsFlat48()
+{
+    drift::Project project;
+    project.setName(QStringLiteral("Round"));
+    project.setFps(24);
+    const QByteArray saved = drift::writeProjectFile(project, {}, false);
+    QVERIFY(saved.contains("\"version\":49"));
+    QVERIFY(saved.contains("\"project\":"));
+    const auto roundTrip = drift::readProjectFile(saved);
+    QVERIFY2(roundTrip.has_value(), roundTrip ? "" : qPrintable(roundTrip.error()));
+    QCOMPARE(roundTrip->project.name(), QStringLiteral("Round"));
+    QCOMPARE(roundTrip->project.fps(), 24);
+
+    // A flat version-48 document, including an integer clipDisplay, still loads.
+    const QJsonObject flat{
+        {QStringLiteral("version"), 48},
+        {QStringLiteral("projectName"), QStringLiteral("Flat")},
+        {QStringLiteral("fps"), 24},
+        {QStringLiteral("width"), 1280},
+        {QStringLiteral("height"), 720},
+        {QStringLiteral("sampleRate"), 48000},
+        {QStringLiteral("playheadSeconds"), 1.5},
+        {QStringLiteral("tracks"),
+         QJsonArray{QJsonObject{{QStringLiteral("id"), QStringLiteral("t1")},
+                                {QStringLiteral("type"), QStringLiteral("video")},
+                                {QStringLiteral("clipDisplay"), 1},
+                                {QStringLiteral("clips"), QJsonArray{}},
+                                {QStringLiteral("transitions"), QJsonArray{}}}}},
+        {QStringLiteral("assets"), QJsonArray{}},
+        {QStringLiteral("bookmarks"), QJsonArray{}},
+        {QStringLiteral("background"),
+         QJsonObject{{QStringLiteral("kind"), QStringLiteral("color")},
+                     {QStringLiteral("color"), QStringLiteral("#ff000000")}}},
+    };
+    const auto loaded = drift::readProjectFile(QJsonDocument(flat).toJson(QJsonDocument::Compact));
+    QVERIFY2(loaded.has_value(), loaded ? "" : qPrintable(loaded.error()));
+    QCOMPARE(loaded->project.name(), QStringLiteral("Flat"));
+    QCOMPARE(loaded->project.fps(), 24);
+    QCOMPARE(loaded->project.width(), 1280);
+    QCOMPARE(loaded->project.tracks().at(0).clipDisplay, drift::Track::ClipDisplay::Both);
+    QVERIFY(loaded->session);
+    QCOMPARE(loaded->session->playheadUs, drift::secondsToUs(1.5));
+}
+
 void CoreTest::sourceLabAnnotationsRoundTrip()
 {
     drift::Project project;
@@ -2963,7 +3012,7 @@ void CoreTest::sourceLabAnnotationsRoundTrip()
 
     const QJsonObject json = project.toJson();
     QCOMPARE(json.value(QStringLiteral("version")).toInt(), drift::Project::kCurrentVersion);
-    QCOMPARE(drift::Project::kCurrentVersion, 48);
+    QCOMPARE(drift::Project::kCurrentVersion, 49);
 
     const auto loadedParsed = drift::Project::fromJson(json);
     QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
@@ -4669,8 +4718,8 @@ void CoreTest::shapeContourJsonUnchanged()
     const QJsonObject json = drift::shapeStyleToJson(style);
     const QByteArray vertices =
         R"([{"closed":false,"vertices":[{"x":0.1,"y":0.2},)"
-        R"({"inX":-0.1,"inY":0,"outX":0.1,"outY":0,"smooth":true,"x":0.5,"y":0.5},)"
-        R"({"inX":-0.2,"inY":0,"mode":"aligned","outX":0.1,"outY":0,"smooth":true,"x":0.75,"y":0.5},)"
+        R"({"inX":-0.1,"inY":0,"mode":"mirrored","outX":0.1,"outY":0,"x":0.5,"y":0.5},)"
+        R"({"inX":-0.2,"inY":0,"mode":"aligned","outX":0.1,"outY":0,"x":0.75,"y":0.5},)"
         R"({"mode":"free","outX":0.2,"outY":0,"x":1,"y":1}]}])";
     QCOMPARE(compact(json.value(QStringLiteral("contours"))), vertices);
     QCOMPARE(json.value(QStringLiteral("fillRule")).toString(), QStringLiteral("evenodd"));
@@ -9942,7 +9991,7 @@ void CoreTest::textSolid3dFormat45Loads()
     QCOMPARE(read.textContent, QStringLiteral("Hello"));
     QCOMPARE(read.textStyle.solid3d, drift::TextSolid{});
     QVERIFY(!read.textStyle.solid3d.enabled);
-    QCOMPARE(loaded.toJson().value(QStringLiteral("version")).toInt(), 48);
+    QCOMPARE(loaded.toJson().value(QStringLiteral("version")).toInt(), drift::Project::kCurrentVersion);
 }
 
 void CoreTest::textStyleV7RoundTrip()
@@ -10418,7 +10467,7 @@ void CoreTest::transcriptJsonUnchanged()
     drift::Transcript t;
     t.engine = QStringLiteral("e");
     t.language = QStringLiteral("en");
-    t.createdAt = QDateTime(QDate(2024, 1, 2), QTime(3, 4, 5));
+    t.createdAt = QDateTime(QDate(2024, 1, 2), QTime(3, 4, 5), QTimeZone::UTC);
     t.source = {QStringLiteral("/a"), 10, 20};
     t.wordTimingsAligned = true;
     t.speakers = {{QStringLiteral("s0"), QStringLiteral("A")}};
@@ -10436,7 +10485,7 @@ void CoreTest::transcriptJsonUnchanged()
     um.interpolated = true;
     t.words = {hi, um};
     QCOMPARE(QJsonDocument(t.toJson()).toJson(QJsonDocument::Compact),
-             QByteArray(R"({"aligned":true,"c":[0.9,-1],"createdAt":"2024-01-02T03:04:05","d":[500,500],)"
+             QByteArray(R"({"aligned":true,"c":[0.9,-1],"createdAt":"2024-01-02T03:04:05.000Z","d":[500,500],)"
                         R"("diarized":false,"engine":"e","i":[1],"k":"wf","language":"en","s":[0,-1],)"
                         R"("sourceMtime":20,"sourcePath":"/a","sourceSize":10,)"
                         R"("speakers":[{"id":"s0","label":"A"}],"t":[1000,2000],"x":["hi","um"]})"));

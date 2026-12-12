@@ -3,6 +3,7 @@
 #include "core/base/Expected.h"
 #include "core/edit/commands/ProjectCommands.h"
 #include "core/interchange/InterchangeReport.h"
+#include "core/project/GuideSet.h"
 #include "core/project/Project.h"
 #include "core/project/folder/ProjectFolder.h"
 #include "engine/project/ProjectBundle.h"
@@ -253,7 +254,8 @@ public:
     quint64 documentRevision() const { return m_dirtyRevision; }
     QJsonObject currentDocument() const;
     // The folder changed on disk: the open project becomes `project` as one undo step.
-    void applyFolderProject(drift::Project project, const QJsonObject &root, const QString &label);
+    void applyFolderProject(drift::Project project, bool guidesPresent, bool guidesEnabled, QStringList guidesActive,
+                            QList<drift::GuideSet> guideSets, const QString &label);
     // Clears generatedBy on one clip (and its track), or on everything `script` made (every script when
     // empty). One undo step; not subject to the lock that generated clips are under.
     void detachGenerated(const QString &clipId, const QString &script);

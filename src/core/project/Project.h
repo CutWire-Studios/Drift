@@ -18,6 +18,7 @@
 #include <QStringList>
 
 #include <initializer_list>
+#include <optional>
 
 namespace drift {
 
@@ -153,11 +154,45 @@ struct Sequence
     TrackList tracks;
 };
 
+struct LegacyCarry;
+
+// One asset in a project document, with its transcript beside it when a save keeps transcripts.
+struct SavedAsset
+{
+    MediaAsset asset;
+    TranscriptPtr transcript;
+};
+
+// The `project` object of a save file. `version` lives on the save root, not here.
+struct ProjectDoc
+{
+    QList<SavedAsset> assets;
+    QString author;
+    Background background;
+    QList<BinFolder> binFolders;
+    QList<Bookmark> bookmarks;
+    QDateTime createdAt;
+    QString description;
+    int fps = 30;
+    int height = 1080;
+    QString id;
+    QDateTime modifiedAt;
+    QStringList openSequenceTabs;
+    QString projectName = QStringLiteral("Untitled Project");
+    int sampleRate = 48000;
+    QList<Sequence> sequences;
+    QString teleprompterScript;
+    QList<Track> tracks;
+    int width = 1920;
+    std::optional<TimeUs> workAreaInUs;
+    std::optional<TimeUs> workAreaOutUs;
+};
+
 // Root project document: tracks, assets, output settings.
 class Project
 {
 public:
-    static constexpr int kCurrentVersion = 48;
+    static constexpr int kCurrentVersion = 49;
 
     Project() { resetToDefaultTimeline(); }
 
@@ -322,6 +357,11 @@ public:
 
     [[nodiscard]] static Expected<Project> fromJson(const QJsonObject &object);
     QJsonObject toJson(bool includeTranscripts = true) const;
+    // The project object of a save. Transcripts are left out of undo snapshots and content hashes.
+    ProjectDoc toDoc(bool includeTranscripts = true) const;
+    // `fromVersion` is the save's version before it was rewritten to the current shape. `carry`
+    // holds legacy clip keys that only a struct migration reads.
+    [[nodiscard]] static Expected<Project> fromDoc(ProjectDoc doc, int fromVersion, const LegacyCarry *carry = nullptr);
     // Compact JSON of toJson(false); SHA-256 hex of those bytes. Undo history and on-disk
     // history snapshots share this so a file named <hash>.json hashes back to <hash>.
     // Transcripts are left out: they are not undoable state, and hashing hundreds of KB of

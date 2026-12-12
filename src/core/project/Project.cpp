@@ -1,6 +1,9 @@
 #include "core/project/Project.h"
 
+#include "core/project/sources/SourcesJson.h"
 #include "core/project/ProjectJson.h"
+#include "core/project/ProjectMigrateJson.h"
+#include "core/project/SaveFileJson.h"
 
 #include "core/base/CameraEuler.h"
 #include "core/project/clip/Clip.h"
@@ -1305,12 +1308,9 @@ void migrateClipLayoutTo31(const Project &project, Clip &clip)
 
 } // namespace
 
-Expected<Project> Project::fromJson(const QJsonObject &object)
+Expected<Project> Project::fromDoc(ProjectDoc doc, int version, const LegacyCarry *carry)
 {
     const auto fail = [](const QString &message) { return std::unexpected(message); };
-
-    // The earliest format did not write this key, hence the default rather than a required field.
-    const int version = object.value(QStringLiteral("version")).toInt(1);
 
     // Document format, which is bumped independently of the .drift container revision
     // ProjectBundle gates on — a newer document inside a 1.x container passes that check. Without
@@ -1325,121 +1325,71 @@ Expected<Project> Project::fromJson(const QJsonObject &object)
                         .arg(kCurrentVersion));
     }
 
-    // Every version writes a tracks array — an empty timeline included, as `[]`. Without this any
-    // JSON object at all, `{}` included, parses into a plausible-looking empty project.
-    if (!object.value(QStringLiteral("tracks")).isArray())
-        return fail(QCoreApplication::translate("Project", "This file isn’t a Drift project."));
-
     Project project;
+    project.setName(doc.projectName);
+    project.setFps(doc.fps);
+    project.setResolution(doc.width, doc.height);
+    project.setSampleRate(doc.sampleRate);
+    project.setBackground(doc.background);
 
-    project.setName(object.value(QStringLiteral("projectName")).toString(QStringLiteral("Untitled Project")));
-    project.setFps(object.value(QStringLiteral("fps")).toInt(30));
-    project.setResolution(object.value(QStringLiteral("width")).toInt(1920),
-                          object.value(QStringLiteral("height")).toInt(1080));
-    project.setSampleRate(object.value(QStringLiteral("sampleRate")).toInt(48000));
-    project.setBackground(backgroundFromJson(object.value(QStringLiteral("background")).toObject()));
-
-    const QJsonArray assetsArray = object.value(QStringLiteral("assets")).toArray();
-    for (const QJsonValue &value : assetsArray) {
-        const QJsonObject assetObject = value.toObject();
-        if (version >= 2) {
-            const QString id = project.addAsset(assetFromJsonV2(assetObject));
-            const QJsonObject transcript = assetObject.value(QStringLiteral("transcript")).toObject();
-            if (!transcript.isEmpty())
-                project.setTranscript(id, Transcript::fromJson(transcript));
-        } else {
-            project.addAsset(assetFromJsonV1(assetObject));
-        }
+    for (SavedAsset &entry : doc.assets) {
+        const QString id = project.addAsset(std::move(entry.asset));
+        if (entry.transcript)
+            project.setTranscript(id, std::move(entry.transcript));
     }
-
-    const QJsonArray binFoldersArray = object.value(QStringLiteral("binFolders")).toArray();
-    for (const QJsonValue &value : binFoldersArray) {
-        const QJsonObject folderObject = value.toObject();
-        BinFolder folder;
-        folder.id = folderObject.value(QStringLiteral("id")).toString();
-        folder.name = folderObject.value(QStringLiteral("name")).toString();
-        folder.parentId = folderObject.value(QStringLiteral("parentId")).toString();
+    for (const BinFolder &folder : doc.binFolders) {
         if (!folder.id.isEmpty())
             project.addBinFolder(folder);
     }
 
-    const auto tracksFromJson = [&](const QJsonArray &tracksArray) {
-        TrackList tracks;
-        tracks.reserve(tracksArray.size());
-        for (const QJsonValue &value : tracksArray) {
-            const QJsonObject trackObject = value.toObject();
-            Track track;
-            track.id = trackObject.value(QStringLiteral("id")).toString();
-            track.type = trackTypeFromString(
-                trackObject.value(QStringLiteral("type")).toString(QStringLiteral("video")));
-            track.adjustmentScope = adjustmentScopeFromString(
-                trackObject.value(QStringLiteral("adjustmentScope")).toString());
-            track.parentTrackId = trackObject.value(QStringLiteral("parentTrackId")).toString();
-            if (track.isTransformLayer())
-                track.spanEndTrackId = trackObject.value(QStringLiteral("spanEndTrackId")).toString();
-            track.name = trackObject.value(QStringLiteral("name")).toString();
-            track.number = qMax(0, trackObject.value(QStringLiteral("number")).toInt(0));
-            track.muted = trackObject.value(QStringLiteral("muted")).toBool(false);
-            track.hidden = trackObject.value(QStringLiteral("hidden")).toBool(false);
-            track.locked = trackObject.value(QStringLiteral("locked")).toBool(false);
-            track.solo = trackObject.value(QStringLiteral("solo")).toBool(false);
-            track.excludeFromExport = trackObject.value(QStringLiteral("excludeFromExport")).toBool(false);
-            track.generatedBy = trackObject.value(QStringLiteral("generatedBy")).toString();
-            track.volume = trackObject.value(QStringLiteral("volume")).toDouble(1.0);
-            track.pan = trackObject.value(QStringLiteral("pan")).toDouble(0.0);
-            // Projects before clipDisplay only had a waveform-instead-of-filmstrip flag.
-            if (trackObject.contains(QStringLiteral("clipDisplay")))
-                track.clipDisplay = static_cast<Track::ClipDisplay>(
-                    qBound(0, trackObject.value(QStringLiteral("clipDisplay")).toInt(1), 2));
-            else if (trackObject.value(QStringLiteral("showWaveform")).toBool(false))
-                track.clipDisplay = Track::ClipDisplay::Waveform;
-            track.showChannelWaveforms =
-                trackObject.value(QStringLiteral("showChannelWaveforms")).toBool(false);
-            track.heightScale = qBound(
-                0.6, trackObject.value(QStringLiteral("heightScale")).toDouble(1.0), 4.0);
-            track.lanesCollapsed = trackObject.value(QStringLiteral("lanesCollapsed")).toBool(false);
-
-            const QJsonArray clipsArray = trackObject.value(QStringLiteral("clips")).toArray();
-            for (const QJsonValue &clipValue : clipsArray) {
-                const QJsonObject clipObject = clipValue.toObject();
-                if (version >= 2)
-                    track.clips.append(clipFromJsonV2(clipObject, version, project.width(), project.height()));
-                else
-                    track.clips.append(clipFromJsonV1(clipObject, project.m_assetOrder));
+    const auto takeTracks = [&](QList<Track> tracks) {
+        for (Track &track : tracks) {
+            track.number = qMax(0, track.number);
+            track.heightScale = qBound(0.6, track.heightScale, 4.0);
+            if (!track.isTransformLayer())
+                track.spanEndTrackId.clear();
+            for (Clip &clip : track.clips) {
+                normalizeClipAfterRead(clip);
+                sortSubtitleCues(clip.subtitleCues);
+                migrateClipFadeLayers(clip, version);
             }
-
-            const QJsonArray transitionsArray = trackObject.value(QStringLiteral("transitions")).toArray();
-            for (const QJsonValue &transitionValue : transitionsArray)
-                track.transitions.append(transitionFromJson(transitionValue.toObject()));
-
-            tracks.append(track);
         }
-        return tracks;
+        return TrackList(std::move(tracks));
     };
 
-    // Rebuild tracks from JSON. The Project ctor seeds a 1-track default, so
-    // clearing first is required — otherwise only the first saved track loads.
+    // The Project ctor seeds a 1-track default, so clearing first is required — otherwise only
+    // the first saved track loads. An empty timeline is a real save (`[]`) and becomes that default.
     project.m_tracks.clear();
-    const QJsonArray tracksArray = object.value(QStringLiteral("tracks")).toArray();
-    if (tracksArray.isEmpty())
+    if (doc.tracks.isEmpty())
         project.resetToDefaultTimeline();
     else
-        project.m_tracks = tracksFromJson(tracksArray);
+        project.m_tracks = takeTracks(std::move(doc.tracks));
 
-    for (const QJsonValue &value : object.value(QStringLiteral("sequences")).toArray()) {
-        const QJsonObject sequenceObject = value.toObject();
-        Sequence sequence;
-        sequence.id = sequenceObject.value(QStringLiteral("id")).toString();
+    for (Sequence &sequence : doc.sequences) {
         if (sequence.id.isEmpty())
             continue;
-        sequence.tracks = tracksFromJson(sequenceObject.value(QStringLiteral("tracks")).toArray());
+        sequence.tracks = takeTracks(std::move(sequence.tracks));
         drift::ensureTrackIds(sequence.tracks);
-        project.m_sequences.insert(sequence.id, sequence);
+        project.m_sequences.insert(sequence.id, std::move(sequence));
     }
-    for (const QJsonValue &value : object.value(QStringLiteral("openSequenceTabs")).toArray()) {
-        const QString id = value.toString();
+    for (const QString &id : doc.openSequenceTabs) {
         if (project.m_sequences.contains(id) && !project.m_openSequenceTabs.contains(id))
             project.m_openSequenceTabs.append(id);
+    }
+
+    if (carry) {
+        const auto apply = [&](QList<Track> &tracks) {
+            for (Track &track : tracks) {
+                for (Clip &clip : track.clips) {
+                    if (const auto path = carry->stabilizePathByClipId.constFind(clip.id);
+                        path != carry->stabilizePathByClipId.cend())
+                        clip.legacyStabilizePath = path.value();
+                    if (const auto pose = carry->poseByClipId.constFind(clip.id); pose != carry->poseByClipId.cend())
+                        clip.model3d.legacyPose = pose.value();
+                }
+            }
+        };
+        project.forEachTrackList(apply);
     }
 
     // Lanes address their parent by id, so ids must exist before the migration runs; the second
@@ -1522,6 +1472,8 @@ Expected<Project> Project::fromJson(const QJsonObject &object)
     // Version 23 added the teleprompter script. Nothing to migrate; the bump is a gate so an older
     // build does not silently drop the script on save.
     // Version 22 moved the 3D world to After Effects' convention (migrateWorldTo22 above).
+    // Version 49 is the Glaze save root ({version, project, session, undoHistory, __recovery}).
+    // migrateToV49 rewrites older files, including flat version-48 documents, before this runs.
     // Version 48 added the clip motionBlur object. Absent means off; nothing to migrate. The bump is a
     // gate: an older build would drop the setting on save.
     // Version 47 added Background::blurScalePercent. Absent means 100%; nothing to migrate. The bump
@@ -1593,188 +1545,268 @@ Expected<Project> Project::fromJson(const QJsonObject &object)
     // Version 20 added stabilize tracker targets. Nothing to migrate; the bump is a gate, as for
     // versions 6 and 9. An older build would drop the targets and leave the clip unlocked.
 
-    project.m_bookmarks.clear();
-    const QJsonArray bookmarksArray = object.value(QStringLiteral("bookmarks")).toArray();
-    for (const QJsonValue &value : bookmarksArray) {
-        const QJsonObject bookmarkObject = value.toObject();
-        Bookmark bookmark;
-        if (version >= 2) {
-            bookmark.timeUs = static_cast<TimeUs>(bookmarkObject.value(QStringLiteral("timeUs")).toDouble());
-        } else {
-            bookmark.timeUs = secondsToUs(bookmarkObject.value(QStringLiteral("seconds")).toDouble());
-        }
-        bookmark.label = bookmarkObject.value(QStringLiteral("label")).toString();
-        // Optional and additive: a project written before bookmarks had colours, or by a build
-        // without them, simply leaves every flag on the theme colour.
-        const QString color = bookmarkObject.value(QStringLiteral("color")).toString();
-        if (!color.isEmpty() && QColor::isValidColorName(color))
-            bookmark.color = QColor(color);
-        project.m_bookmarks.append(bookmark);
-    }
+    project.m_bookmarks = std::move(doc.bookmarks);
 
     project.clearWorkArea();
-    if (object.contains(QStringLiteral("workAreaInUs"))) {
-        project.setWorkAreaInUs(static_cast<TimeUs>(object.value(QStringLiteral("workAreaInUs")).toDouble(-1)));
-        project.setWorkAreaOutUs(static_cast<TimeUs>(object.value(QStringLiteral("workAreaOutUs")).toDouble(-1)));
+    if (doc.workAreaInUs && doc.workAreaOutUs) {
+        project.setWorkAreaInUs(*doc.workAreaInUs);
+        project.setWorkAreaOutUs(*doc.workAreaOutUs);
         if (!project.hasWorkArea())
             project.clearWorkArea();
     }
 
     // After the track block: an empty timeline routes through resetToDefaultTimeline(), which mints
     // a fresh id and timestamps. Read them last so a saved project keeps its own.
-    const QString savedId = object.value(QStringLiteral("id")).toString();
-    if (!savedId.isEmpty())
-        project.m_id = savedId;
-    project.m_author = object.value(QStringLiteral("author")).toString();
-    project.m_description = object.value(QStringLiteral("description")).toString();
-    project.m_teleprompterScript = object.value(QStringLiteral("teleprompterScript")).toString();
-    const QDateTime created =
-        QDateTime::fromString(object.value(QStringLiteral("createdAt")).toString(), Qt::ISODate);
-    if (created.isValid())
-        project.m_createdAt = created;
-    const QDateTime modified =
-        QDateTime::fromString(object.value(QStringLiteral("modifiedAt")).toString(), Qt::ISODate);
-    project.m_modifiedAt = modified.isValid() ? modified : project.m_createdAt;
+    if (!doc.id.isEmpty())
+        project.m_id = doc.id;
+    project.m_author = doc.author;
+    project.m_description = doc.description;
+    project.m_teleprompterScript = doc.teleprompterScript;
+    if (doc.createdAt.isValid())
+        project.m_createdAt = doc.createdAt;
+    project.m_modifiedAt = doc.modifiedAt.isValid() ? doc.modifiedAt : project.m_createdAt;
 
     return project;
 }
 
-QJsonObject Project::toJson(bool includeTranscripts) const
+namespace {
+
+const auto tracksOf = [](const QList<Track> &tracks) {
+    QList<Track> out;
+    out.reserve(tracks.size());
+    for (const Track &track : tracks)
+        out.append(track);
+    return out;
+};
+
+} // namespace
+
+ProjectDoc Project::toDoc(bool includeTranscripts) const
 {
-    QJsonArray assetsArray;
+    ProjectDoc doc;
+    doc.projectName = m_name;
+    doc.id = m_id;
+    doc.author = m_author;
+    doc.description = m_description;
+    doc.teleprompterScript = m_teleprompterScript;
+    doc.createdAt = m_createdAt;
+    doc.modifiedAt = m_modifiedAt;
+    doc.fps = m_fps;
+    doc.width = m_width;
+    doc.height = m_height;
+    doc.sampleRate = m_sampleRate;
+    doc.background = m_background;
+    doc.bookmarks = m_bookmarks;
+    doc.openSequenceTabs = m_openSequenceTabs;
+    if (hasWorkArea()) {
+        doc.workAreaInUs = m_workAreaInUs;
+        doc.workAreaOutUs = m_workAreaOutUs;
+    }
+    // Written as if the main timeline were open, so which tab is active never changes the file.
+    doc.tracks = tracksOf(rootTracks());
+    QStringList sequenceIds = m_sequences.keys();
+    sequenceIds.sort();
+    for (const QString &id : sequenceIds) {
+        Sequence sequence;
+        sequence.id = id;
+        sequence.tracks = tracksOf(sequenceTracks(id));
+        doc.sequences.append(std::move(sequence));
+    }
     for (const QString &id : m_assetOrder) {
         const MediaAsset *assetPtr = asset(id);
         if (!assetPtr)
             continue;
-        QJsonObject assetObject = assetToJson(*assetPtr);
-        if (includeTranscripts) {
-            if (const TranscriptPtr transcript = m_transcripts.value(id))
-                assetObject.insert(QStringLiteral("transcript"), transcript->toJson());
-        }
-        assetsArray.append(assetObject);
+        SavedAsset saved{*assetPtr, {}};
+        if (includeTranscripts)
+            saved.transcript = m_transcripts.value(id);
+        doc.assets.append(std::move(saved));
     }
-
-    QJsonArray binFoldersArray;
     for (const QString &id : m_binFolderOrder) {
-        const BinFolder *folderPtr = binFolder(id);
-        if (folderPtr) {
-            binFoldersArray.append(QJsonObject{
-                {QStringLiteral("id"), folderPtr->id},
-                {QStringLiteral("name"), folderPtr->name},
-                {QStringLiteral("parentId"), folderPtr->parentId},
-            });
-        }
+        if (const BinFolder *folderPtr = binFolder(id))
+            doc.binFolders.append(*folderPtr);
     }
+    return doc;
+}
 
-    const auto tracksToJson = [](const QList<Track> &tracks) {
-        QJsonArray tracksArray;
-        for (const Track &track : tracks) {
-            QJsonArray clipsArray;
-            for (const Clip &clip : track.clips)
-                clipsArray.append(clipToJson(clip));
-
-            QJsonArray transitionsArray;
-            for (const Transition &transition : track.transitions)
-                transitionsArray.append(transitionToJson(transition));
-
-            QJsonObject trackObject{
-                {QStringLiteral("id"), track.id},
-                {QStringLiteral("type"), trackTypeToString(track.type)},
-                {QStringLiteral("adjustmentScope"), adjustmentScopeToString(track.adjustmentScope)},
-                {QStringLiteral("parentTrackId"), track.parentTrackId},
-                {QStringLiteral("name"), track.name},
-                {QStringLiteral("muted"), track.muted},
-                {QStringLiteral("hidden"), track.hidden},
-                {QStringLiteral("locked"), track.locked},
-                {QStringLiteral("solo"), track.solo},
-                {QStringLiteral("volume"), track.volume},
-                {QStringLiteral("pan"), track.pan},
-                {QStringLiteral("clipDisplay"), static_cast<int>(track.clipDisplay)},
-                {QStringLiteral("showChannelWaveforms"), track.showChannelWaveforms},
-                {QStringLiteral("heightScale"), track.heightScale},
-                {QStringLiteral("lanesCollapsed"), track.lanesCollapsed},
-                {QStringLiteral("clips"), clipsArray},
-                {QStringLiteral("transitions"), transitionsArray},
-            };
-            if (track.isTransformLayer())
-                trackObject.insert(QStringLiteral("spanEndTrackId"), track.spanEndTrackId);
-            if (track.number > 0)
-                trackObject.insert(QStringLiteral("number"), track.number);
-            // Written only when set, so projects without it stay byte-identical.
-            if (track.excludeFromExport)
-                trackObject.insert(QStringLiteral("excludeFromExport"), true);
-            if (!track.generatedBy.isEmpty())
-                trackObject.insert(QStringLiteral("generatedBy"), track.generatedBy);
-            tracksArray.append(trackObject);
-        }
-        return tracksArray;
-    };
-
-    // Written as if the main timeline were open, so which tab is active never changes the file.
-    const QJsonArray tracksArray = tracksToJson(rootTracks());
-    QJsonArray sequencesArray;
-    QStringList sequenceIds = m_sequences.keys();
-    sequenceIds.sort();
-    for (const QString &id : sequenceIds) {
-        sequencesArray.append(QJsonObject{
-            {QStringLiteral("id"), id},
-            {QStringLiteral("tracks"), tracksToJson(sequenceTracks(id))},
-        });
-    }
-
-    QJsonArray bookmarksArray;
-    for (const Bookmark &bookmark : m_bookmarks) {
-        QJsonObject bookmarkObject{
-            {QStringLiteral("timeUs"), static_cast<double>(bookmark.timeUs)},
-            {QStringLiteral("label"), bookmark.label},
-        };
-        // Written only when set, so a project with no coloured flags is byte-for-byte what an
-        // older build wrote and keeps opening in one.
-        if (bookmark.color.isValid())
-            bookmarkObject.insert(QStringLiteral("color"), bookmark.color.name());
-        bookmarksArray.append(bookmarkObject);
-    }
-
-    QJsonObject root{
-        {QStringLiteral("version"), kCurrentVersion},
-        {QStringLiteral("projectName"), m_name},
-        {QStringLiteral("id"), m_id},
-        {QStringLiteral("author"), m_author},
-        {QStringLiteral("description"), m_description},
-        {QStringLiteral("createdAt"), m_createdAt.toString(Qt::ISODate)},
-        {QStringLiteral("modifiedAt"), m_modifiedAt.toString(Qt::ISODate)},
-        {QStringLiteral("fps"), m_fps},
-        {QStringLiteral("width"), m_width},
-        {QStringLiteral("height"), m_height},
-        {QStringLiteral("sampleRate"), m_sampleRate},
-        {QStringLiteral("assets"), assetsArray},
-        {QStringLiteral("binFolders"), binFoldersArray},
-        {QStringLiteral("tracks"), tracksArray},
-        {QStringLiteral("bookmarks"), bookmarksArray},
-        {QStringLiteral("background"), backgroundToJson(m_background)},
-    };
-    if (!sequencesArray.isEmpty())
-        root.insert(QStringLiteral("sequences"), sequencesArray);
-    if (!m_teleprompterScript.isEmpty())
-        root.insert(QStringLiteral("teleprompterScript"), m_teleprompterScript);
-    if (!m_openSequenceTabs.isEmpty())
-        root.insert(QStringLiteral("openSequenceTabs"), QJsonArray::fromStringList(m_openSequenceTabs));
-    if (hasWorkArea()) {
-        root.insert(QStringLiteral("workAreaInUs"), static_cast<double>(m_workAreaInUs));
-        root.insert(QStringLiteral("workAreaOutUs"), static_cast<double>(m_workAreaOutUs));
-    }
-    return root;
+QJsonObject Project::toJson(bool includeTranscripts) const
+{
+    // Flat project document: version plus the project object. Save files split the root in
+    // writeProjectFile; the folder and the tests that round-trip a project keep this shape.
+    QJsonObject doc = QJsonDocument::fromJson(json::write(toDoc(includeTranscripts))).object();
+    doc.insert(QStringLiteral("version"), kCurrentVersion);
+    return doc;
 }
 
 QByteArray Project::toCompactJson() const
 {
-    return QJsonDocument(toJson(false)).toJson(QJsonDocument::Compact);
+    return json::write(toDoc(false));
 }
 
 QString Project::contentHash() const
 {
     return QString::fromLatin1(
         QCryptographicHash::hash(toCompactJson(), QCryptographicHash::Sha256).toHex());
+}
+
+namespace {
+
+using Generic = json::Generic;
+using Object = Generic::object_t;
+
+Generic *field(Object &object, std::string_view key)
+{
+    const auto it = object.find(key);
+    return it == object.end() ? nullptr : &it->second;
+}
+
+bool hasField(const Object &object, std::string_view key)
+{
+    return object.contains(key);
+}
+
+// A current flat project document ({version, tracks, ...}) is what toJson and the project folder
+// still hand around. The save root is {version, project}. Wrap the flat one so one reader handles both.
+void wrapFlatProject(Generic &root, int version)
+{
+    auto *object = root.get_if<Object>();
+    if (!object)
+        return;
+    // The project folder keeps guides next to the project document. A strict project object has
+    // no session keys, so they move up beside it, the way an old save's session keys do.
+    static constexpr const char *kSessionKeys[] = {
+        "playheadUs", "playheadSeconds", "snapEnabled", "rippleEnabled", "allowClipOverlap",
+        "mediaViewMode", "mediaGridMode", "loopWorkArea", "undoHistorySettings", "guides"};
+    Generic session;
+    session.data = Object{};
+    bool anySession = false;
+    for (const char *key : kSessionKeys) {
+        if (!hasField(*object, key))
+            continue;
+        const auto it = object->find(std::string_view(key));
+        session[key] = std::move(it->second);
+        object->erase(it);
+        anySession = true;
+    }
+    object->erase(std::string_view("version"));
+    Generic project = std::move(root);
+    root = Generic{};
+    root.data = Object{};
+    root["version"].data = int64_t(version);
+    root["project"] = std::move(project);
+    if (anySession)
+        root["session"] = std::move(session);
+}
+
+QString newerThanThisBuild(int version)
+{
+    return QCoreApplication::translate(
+               "Project",
+               "This project was saved by a newer version of Drift "
+               "(project format %1; this build reads up to %2).")
+        .arg(version)
+        .arg(Project::kCurrentVersion);
+}
+
+} // namespace
+
+Expected<Project> Project::fromJson(const QJsonObject &object)
+{
+    const auto loaded = readProjectFile(QJsonDocument(object).toJson(QJsonDocument::Compact));
+    if (!loaded)
+        return std::unexpected(loaded.error());
+    return std::move(loaded->project);
+}
+
+Expected<LoadedSave> readProjectFile(QByteArrayView bytes)
+{
+    Generic root;
+    const std::string_view text(bytes.data(), size_t(bytes.size()));
+    if (const auto ec = glz::read<json::detail::kReadOpts>(root, text))
+        return std::unexpected(QStringLiteral("Invalid project file"));
+    auto *object = root.get_if<Object>();
+    if (!object)
+        return std::unexpected(QStringLiteral("Invalid project file"));
+
+    int version = 1;
+    if (const Generic *value = field(*object, "version"); value && value->is_number())
+        version = int(value->as_number());
+    if (version > Project::kCurrentVersion)
+        return std::unexpected(newerThanThisBuild(version));
+
+    const bool flat = hasField(*object, "tracks") && !hasField(*object, "project");
+    LegacyCarry carry;
+    QList<MigratedState> migrated;
+    if (version < Project::kCurrentVersion)
+        migrateToV49(root, version, carry, migrated);
+    else if (flat)
+        wrapFlatProject(root, version);
+    object = root.get_if<Object>();
+    if (!object)
+        return std::unexpected(QStringLiteral("Invalid project file"));
+
+    Generic *projectValue = field(*object, "project");
+    auto *projectObject = projectValue ? projectValue->get_if<Object>() : nullptr;
+    const Generic *tracks = projectObject ? field(*projectObject, "tracks") : nullptr;
+    if (!tracks || !tracks->is_array())
+        return std::unexpected(QCoreApplication::translate("Project", "This file isn’t a Drift project."));
+
+    auto file = json::read<json::wire::SaveFile>(json::writeGeneric(root));
+    if (!file)
+        return std::unexpected(file.error());
+
+    auto project = Project::fromDoc(file->project, version, version < Project::kCurrentVersion ? &carry : nullptr);
+    if (!project)
+        return std::unexpected(project.error());
+
+    LoadedSave loaded;
+    loaded.project = std::move(*project);
+    loaded.session = file->session;
+    loaded.recovery = file->recovery;
+    if (file->undoHistory && !file->undoHistory->steps.empty()) {
+        StoredHistory history;
+        bool ok = true;
+        history.states.reserve(qsizetype(file->undoHistory->states.size()));
+        for (size_t i = 0; i < file->undoHistory->states.size(); ++i) {
+            int stateVersion = version;
+            const LegacyCarry *stateCarry = nullptr;
+            if (i < size_t(migrated.size())) {
+                stateVersion = migrated.at(int(i)).version;
+                stateCarry = &migrated.at(int(i)).carry;
+            }
+            auto state = Project::fromDoc(std::move(file->undoHistory->states[i]), stateVersion, stateCarry);
+            if (!state) {
+                ok = false;
+                break;
+            }
+            history.states.append(std::move(*state));
+        }
+        if (ok) {
+            for (const json::wire::HistoryStep &step : file->undoHistory->steps) {
+                if (step.before < 0 || step.before >= history.states.size() || step.after < 0
+                    || step.after >= history.states.size()) {
+                    ok = false;
+                    break;
+                }
+                history.steps.append({step.before, step.after, step.text});
+            }
+        }
+        if (ok) {
+            history.index = qBound(0, file->undoHistory->index, int(history.steps.size()));
+            loaded.history = std::move(history);
+        }
+    }
+    return loaded;
+}
+
+QByteArray writeProjectFile(const Project &project, const SaveParts &parts, bool pretty)
+{
+    json::wire::SaveFile file;
+    file.version = Project::kCurrentVersion;
+    file.project = project.toDoc(true);
+    file.session = parts.session;
+    file.undoHistory = parts.history;
+    file.recovery = parts.recovery;
+    return json::write(file, pretty);
 }
 
 namespace {

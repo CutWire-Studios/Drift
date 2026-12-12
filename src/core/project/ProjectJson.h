@@ -294,9 +294,13 @@ template <>
 struct glz::meta<drift::ClipMotionBlur>
 {
     using T = drift::ClipMotionBlur;
-    // Key order matches the v48 writer: enabled, shutterAngle, quality.
-    static constexpr auto value = glz::object("enabled", &T::enabled, "shutterAngle", &T::shutterAngle, "quality",
-                                              &T::quality);
+    // Key order matches the v48 writer: enabled, shutterAngle, quality. A hand-written angle past
+    // 360 is clamped; the enum itself stays strict.
+    static constexpr auto value = glz::object(
+        "enabled", &T::enabled, "shutterAngle",
+        glz::custom<[](T &self, double in) { self.shutterAngle = std::clamp(in, 0.0, 360.0); },
+                    [](const T &self) { return self.shutterAngle; }>,
+        "quality", &T::quality);
 };
 
 template <>
@@ -565,6 +569,52 @@ struct glz::meta<drift::MediaAsset>
                         return self.variableFrameRate;
                     }>,
         "width", &T::width);
+};
+
+template <>
+struct glz::meta<drift::SavedAsset>
+{
+    static constexpr auto value = glz::custom<
+        [](drift::SavedAsset &self, drift::AssetEntry &&in) {
+            self.asset = std::move(in.asset);
+            if (!in.extras.transcript)
+                return;
+            if (auto transcript = drift::json::readGeneric<drift::Transcript>(*in.extras.transcript))
+                self.transcript = std::make_shared<const drift::Transcript>(std::move(*transcript));
+        },
+        [](const drift::SavedAsset &self) {
+            drift::AssetEntry entry{self.asset, {}};
+            if (self.transcript)
+                entry.extras.transcript = drift::json::toGeneric(*self.transcript);
+            return entry;
+        }>;
+};
+
+template <>
+struct glz::meta<drift::ProjectDoc>
+{
+    using T = drift::ProjectDoc;
+    static constexpr auto value = glz::object(
+        "assets", &T::assets,
+        "author", &T::author,
+        "background", &T::background,
+        "binFolders", &T::binFolders,
+        "bookmarks", &T::bookmarks,
+        "createdAt", &T::createdAt,
+        "description", &T::description,
+        "fps", &T::fps,
+        "height", &T::height,
+        "id", &T::id,
+        "modifiedAt", &T::modifiedAt,
+        "openSequenceTabs", DRIFT_JSON_SKIP_IF(T, openSequenceTabs, self.openSequenceTabs.isEmpty()),
+        "projectName", &T::projectName,
+        "sampleRate", &T::sampleRate,
+        "sequences", DRIFT_JSON_SKIP_IF(T, sequences, self.sequences.isEmpty()),
+        "teleprompterScript", DRIFT_JSON_SKIP_IF(T, teleprompterScript, self.teleprompterScript.isEmpty()),
+        "tracks", &T::tracks,
+        "width", &T::width,
+        "workAreaInUs", &T::workAreaInUs,
+        "workAreaOutUs", &T::workAreaOutUs);
 };
 
 template <>
