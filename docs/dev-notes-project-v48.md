@@ -470,3 +470,76 @@ Rules for every part:
   Recommendation: `_i64`.
 - **D8.** Asset transcripts: nested through `glz::merge` (recommended, folder unchanged) or a
   top-level `transcripts` map.
+
+## 9. Switch-over checklist
+
+Part 4a (commit `refactor(project): prepare v48 save root and glaze consumers`) adds only
+`src/core/project/SaveFileJson.h`: `wire::SaveFile`, `SessionDoc`, `GuidesDoc`, `UndoHistorySettings`,
+`HistoryDoc`, `HistoryStep`, `RecoveryMeta`, with meta. It compiles and round-trips (checked with a
+scratch program) but nothing includes it yet, and no saved byte changes. Every consumer below needs
+either `Clip`/`Track`/`MediaAsset`/`Project` meta from parts 1-3 or the v48 bytes, so none could move
+earlier without a throwaway `QJsonObject` <-> `generic_i64` bridge. Line numbers are as of this commit.
+
+**Replace in `SaveFileJson.h` at switch-over:** `ProjectDocValue` -> `ProjectDoc`, `GuideSetValue` ->
+`GuideSet`. `project` and `version` are not required keys yet: add `requires_key` (or check after the
+read) so a file without `project` is "not a Drift project", as `Project.cpp:1691` does today.
+`SessionDoc::guides`, `loopWorkArea` and `mediaViewMode` are optional because the loader keeps the open
+session's value when the key is missing (`AppControllerProject.cpp:261-270,273-276`); keep them optional.
+`SessionDoc` has no `mediaGridMode` (D-decision in section 3); `migrateToV48` maps it first (R4).
+
+### New API (in `Project.cpp` / `ProjectFile`-style non-template functions, per section 2 rule 1)
+
+- `Expected<LoadedSave> readProjectFile(QByteArrayView)`: steps 1-6 of the load pipeline; returns
+  `{Project project; std::optional<SessionDoc> session; std::optional<StoredHistory> history;
+  std::optional<RecoveryMeta> recovery;}`. Replaces `ParsedProject::root`.
+- `QByteArray writeProjectFile(const Project &, const SaveParts &, bool pretty)` where `SaveParts` holds
+  `std::optional<SessionDoc>`, `std::optional<HistoryDoc>`, `std::optional<RecoveryMeta>`. A project-only
+  file (farm task, interchange hand-off, snapshot) passes none of them.
+
+### Call sites to flip
+
+| Where | Today | At switch-over |
+| :- | :- | :- |
+| `AppControllerProject.cpp:56-66` `serializeProjectJson` | `m_project.toJson()` + `sessionJson()` merged key by key + `historyJson`, `QJsonDocument::Indented` | `writeProjectFile(m_project, {sessionDoc(), history}, true)` |
+| `:71-103` `sessionJson` | `QJsonObject`; also writes `mediaGridMode` (`:79-81`) | return `SessionDoc`; drop `mediaGridMode`; `guides.sets` from `toGuideSet` per set |
+| `:162-181` `parseProjectJson(QByteArray)` / `(QJsonObject)` | `QJsonDocument::fromJson`, `Project::fromJson(root)`, `ParsedProject::root` kept for session keys | one `readProjectFile`; `ParsedProject` carries `std::optional<SessionDoc>` instead of `root`. The `QJsonObject` overload goes (callers: `ProjectFileController.cpp:565` `request.document`, `:1361`, bundle load `:1552`, `ProjectFolderController`) |
+| `:184-310` `applyParsedProject` | reads session keys from `root` incl. `playheadSeconds` (`:284-288`), `mediaGridMode` (`:254-258`), `undoHistorySettings` (`:302`) | read from `SessionDoc`; the R3/R4 fallbacks move to `migrateToV48` |
+| `AppController::historyJson` (`:1566`, `ProjectCommands.cpp:95-130` `historyToJson`) | `QJsonArray` of `Project::toJson(false)`, steps as objects | build `HistoryDoc`: `states` = `toDoc(false)` per state, same dedup by `state->hash()` |
+| `ProjectCommands.cpp:132-165` `historyFromJson` | `Project::fromJson(state)` per state | `Project::fromDoc(std::move(doc), originalVersion)` per state (pipeline step 6); the version comes from the save-file root |
+| `ProjectCommands.cpp:7-13` `HistoryState::hash` | `Project::contentHash()` | unchanged call; `Project::contentHash` hashes `json::write(toDoc(false))` |
+| `ProjectFileController.cpp:2293-2308` `writeRecoveryTemp` | project + session + `undoHistory` + `__recovery` merged, compact | `writeProjectFile(project, {session, history, RecoveryMeta{...}}, false)`; `meta` becomes `RecoveryMeta` through `writeRecoverySnapshot` (`:2328`) and its callers |
+| `:2446-2460` `detectRecoveryFile`, `:220,320` sweep | `__recovery` at the root, `collectJsonStrings` over the whole tree | unchanged: `__recovery` stays at the v47 and v48 root and the string walk is recursive |
+| `:565-575` `completeRequest` | `request.document` = merged `QJsonObject` | `BundleInfo`/`WriteRequest::document` -> `QByteArray` (raw JSON, `glz::raw_json` in the manifest struct), set from `writeProjectFile(..., false)`. Tests `tst_projectbundle.cpp:81,195,331`, `tst_skia.cpp:2421,2615` use `QJsonObject document` and must move in the same commit |
+| `ProjectBundle.cpp:315-316,590` | `root.value("document").toObject()` / `{"document", request.document}` | `glz::raw_json` field; `isEmpty` check becomes empty bytes |
+| `ProjectFileController.cpp:1361` | `QJsonDocument(project.toJson()).toJson(Compact)` then `parseProjectJson` | `writeProjectFile(project, {}, false)` |
+| `ProjectFileController.cpp:1905`, `ProjectFolderController.cpp:297,359,453-454,601` | `toJson(true)` as `QJsonObject`, compared with `==` | compare `json::write(toDoc(true))` bytes; `currentDocument()` returns `QByteArray` |
+| `ProjectFolder.cpp` (`splitProject(QJsonObject)`, `joinProject` -> `JoinResult::doc`) | `QJsonObject` tree; callers also in `HeadlessApp.cpp`, `McpProjectFolder.cpp`, `McpDispatcherExtended.cpp`, `ProjectLsp.cpp`, `ProjectTemplate.cpp`, `FarmCli.cpp`, `TemplateBatch.cpp`, `tst_farm.cpp`, `tst_interchange_vegas.cpp` | change `splitProject`/`joinProject`/`canonicalJson` to `glz::generic_i64` (keep `keyBefore`, own printer, 600-byte threshold via `json::write`) in one commit with those callers; `joinProject` yields a `ProjectDoc`-shaped value that `Project::fromDoc` reads. Needs the other files' owners, which is why it did not move in 4a |
+| `ProjectSchema.cpp` | hand-written field lists | `glz::write_json_schema<>` per kind plus folder-only keys; keep `schemaDescribesEveryKeyTheWriterEmits` |
+| `ProjectDiff.cpp:80-106,142-160,168` | `assetJson` / `clipJson` / `transitionJson` as `QJsonObject` | write `Clip`/`MediaAsset`/`Transition` to `glz::generic_i64` and walk `get_object()` (`fieldName` unchanged); `assetEdited` drops keys from the generic object and compares with `==`. `ProjectDiff.h` keeps `projectDiffToJson` unchanged |
+| `AppControllerTimeline.cpp:96-148` `trackContentById`, `firstGeneratedClipChange` | walk `project.toJson(false)` | iterate `Project::tracks()` / `forEachTrackList`; compare clips and transitions by `json::write` bytes (no `Clip::operator==`), `generatedBy` and `locked` read from the struct |
+| `AppControllerComposite.cpp:2170` | `clipJson(a) == clipJson(b)` | `json::write(a) == json::write(b)` |
+| `BakeFingerprint.cpp:149-160` | `project.toJson(false)`, `background`/`tracks`/`sequences` objects, `clipUiKeys` removed (`:89,123`) | walk the generic value of `toDoc(false)` the same way, or write clips individually and erase `clipUiKeys` from the generic object. Output bytes change with v48, so bump the schema (D2 below) |
+| `FarmCoordinator.cpp:152` | `QJsonDocument(project.toJson()).toJson(Compact)` | `writeProjectFile(project, {}, false)`; farm task file is `{version, project}` |
+| `RenderTask.cpp:36-55`, `RenderQueue.cpp:274-281` (`m_snapshot()` bytes), `main.cpp:424-430`, `McpController.cpp:1588` | `QJsonDocument::fromJson` then `Project::fromJson` | `readProjectFile(bytes)` and use `.project`; the bundle branch in `RenderTask.cpp:36-45` reads `info->document` bytes. A task file written by an older worker is a v47 flat file: `readProjectFile` migrates it |
+
+### Approved decisions to implement at switch-over (not applied in 4a)
+
+- **D1.** A history snapshot file whose name no longer matches its content hash is "not a snapshot" and is
+  pruned. Snapshot bytes are `Project::toCompactJson()` named by `Project::contentHash()` (SHA-256 of
+  those bytes, `AppControllerProject.cpp:1705,1747`). In v48 `toCompactJson` is the compact `toDoc(false)`
+  without a `version`, so a snapshot read back needs the document version wrapped in:
+  `restoreSnapshot` (`:1844` `applyProjectJson(json)`) must parse it as `{version: kCurrentVersion, project: <bytes>}`, or
+  write snapshots as a save file and hash those bytes. Mismatch handling, with the hash computed once
+  per file (at most 32 files, `kMax` at `:1592`):
+  - `pruneHistorySnapshots` (`:1590-1598`): remove every `*.json` whose `SHA-256(bytes) != completeBaseName()`
+    before the `kMax` trim, so stale v47 files do not take slots;
+  - `listSnapshots` (`:1788-1803`): skip a mismatched file;
+  - `restoreSnapshot` (`:1816-1832`): the prefix match ignores a mismatched file.
+- **D2.** Bump `kBakeSchemaVersion` from 1 to 2 (`BakeFingerprint.h:12`) in the same commit as the version
+  bump, because the fingerprint input (`BakeFingerprint.cpp:149-160`) changes bytes.
+
+### Other things the switch-over must keep identical
+
+- The sidecar threshold and canonical order in the project folder (`ProjectFormat.h:34`, `keyBefore`).
+- `MCP` views and goldens are regenerated, never edited by hand (`tests/data/mcp-golden`).
+- Version pin in `tst_core.cpp` and the new `bump-project-format` tests belong to the switch-over commit.
