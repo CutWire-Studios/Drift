@@ -413,6 +413,24 @@ namespace glz
          merge(dst.ExtAdvanced, src.ExtAdvanced);
       }
 
+      // Clang's pretty-printed lambda types include the source path, so a glz::custom member's
+      // schema name contains '/'. A $ref cannot, so those characters become '_'. Names without a
+      // slash are unchanged.
+      template <const std::string_view& Raw>
+      struct schema_id_impl
+      {
+         static constexpr auto storage = [] {
+            std::array<char, Raw.size()> out{};
+            for (std::size_t i = 0; i < Raw.size(); ++i)
+               out[i] = Raw[i] == '/' ? '_' : Raw[i];
+            return out;
+         }();
+         static constexpr std::string_view value{storage.data(), storage.size()};
+      };
+
+      template <class T>
+      inline constexpr std::string_view schema_id_v = schema_id_impl<name_v<T>>::value;
+
       template <class T = void>
       struct to_json_schema
       {
@@ -685,21 +703,21 @@ namespace glz
                      s.additionalProperties = std::move(inner);
                   }
                   else {
-                     auto& def = defs[name_v<InnerVT>];
+                     auto& def = defs[schema_id_v<InnerVT>];
                      if (!def.type) {
                         to_json_schema<InnerVT>::template op<Opts>(def, defs);
                      }
                      auto wrapper = std::make_shared<schema>();
-                     wrapper->anyOf = make_nullable_ref_anyof(join_v<chars<"#/$defs/">, name_v<InnerVT>>);
+                     wrapper->anyOf = make_nullable_ref_anyof(join_v<chars<"#/$defs/">, schema_id_v<InnerVT>>);
                      s.additionalProperties = std::move(wrapper);
                   }
                }
                else {
-                  auto& def = defs[name_v<ValueType>];
+                  auto& def = defs[schema_id_v<ValueType>];
                   if (!def.type) {
                      to_json_schema<ValueType>::template op<Opts>(def, defs);
                   }
-                  s.additionalProperties = make_ref_schema(join_v<chars<"#/$defs/">, name_v<ValueType>>);
+                  s.additionalProperties = make_ref_schema(join_v<chars<"#/$defs/">, schema_id_v<ValueType>>);
                }
             }
             else {
@@ -721,21 +739,21 @@ namespace glz
                      s.items = std::move(inner);
                   }
                   else {
-                     auto& def = defs[name_v<InnerV>];
+                     auto& def = defs[schema_id_v<InnerV>];
                      if (!def.type) {
                         to_json_schema<InnerV>::template op<Opts>(def, defs);
                      }
                      auto wrapper = std::make_shared<schema>();
-                     wrapper->anyOf = make_nullable_ref_anyof(join_v<chars<"#/$defs/">, name_v<InnerV>>);
+                     wrapper->anyOf = make_nullable_ref_anyof(join_v<chars<"#/$defs/">, schema_id_v<InnerV>>);
                      s.items = std::move(wrapper);
                   }
                }
                else {
-                  auto& def = defs[name_v<V>];
+                  auto& def = defs[schema_id_v<V>];
                   if (!def.type) {
                      to_json_schema<V>::template op<Opts>(def, defs);
                   }
-                  s.items = make_ref_schema(join_v<chars<"#/$defs/">, name_v<V>>);
+                  s.items = make_ref_schema(join_v<chars<"#/$defs/">, schema_id_v<V>>);
                }
             }
          }
@@ -760,21 +778,21 @@ namespace glz
                   s.additionalProperties = std::move(inner);
                }
                else {
-                  auto& def = defs[name_v<InnerV>];
+                  auto& def = defs[schema_id_v<InnerV>];
                   if (!def.type) {
                      to_json_schema<InnerV>::template op<Opts>(def, defs);
                   }
                   auto wrapper = std::make_shared<schema>();
-                  wrapper->anyOf = make_nullable_ref_anyof(join_v<chars<"#/$defs/">, name_v<InnerV>>);
+                  wrapper->anyOf = make_nullable_ref_anyof(join_v<chars<"#/$defs/">, schema_id_v<InnerV>>);
                   s.additionalProperties = std::move(wrapper);
                }
             }
             else {
-               auto& def = defs[name_v<V>];
+               auto& def = defs[schema_id_v<V>];
                if (!def.type) {
                   to_json_schema<V>::template op<Opts>(def, defs);
                }
-               s.additionalProperties = make_ref_schema(join_v<chars<"#/$defs/">, name_v<V>>);
+               s.additionalProperties = make_ref_schema(join_v<chars<"#/$defs/">, schema_id_v<V>>);
             }
          }
       };
@@ -846,11 +864,11 @@ namespace glz
                auto& content = (*alt.properties)[content_v<T>];
                constexpr bool is_complex = glaze_object_t<V> || reflectable<V> || array_t<V> || writable_map_t<V>;
                if constexpr (is_complex) {
-                  auto& def = defs[name_v<V>];
+                  auto& def = defs[schema_id_v<V>];
                   if (!def.type) {
                      to_json_schema<V>::template op<Opts>(def, defs);
                   }
-                  content.ref = join_v<chars<"#/$defs/">, name_v<V>>;
+                  content.ref = join_v<chars<"#/$defs/">, schema_id_v<V>>;
                }
                else {
                   to_json_schema<V>::template op<Opts>(content, defs);
@@ -930,11 +948,11 @@ namespace glz
                constexpr bool is_tagged_object = (glaze_object_t<V> || reflectable<V>) && !tag_v<T>.empty();
 
                if constexpr (is_complex && !is_tagged_object) {
-                  auto& def = defs[name_v<V>];
+                  auto& def = defs[schema_id_v<V>];
                   if (!def.type) {
                      to_json_schema<V>::template op<Opts>(def, defs);
                   }
-                  schema_val.ref = join_v<chars<"#/$defs/">, name_v<V>>;
+                  schema_val.ref = join_v<chars<"#/$defs/">, schema_id_v<V>>;
                }
                else {
                   to_json_schema<V>::template op<Opts>(schema_val, defs);
@@ -1150,7 +1168,7 @@ namespace glz
                   }
                   else {
                      // User explicitly set $ref via json_schema metadata, honor it
-                     auto& def = defs[name_v<val_t>];
+                     auto& def = defs[schema_id_v<val_t>];
                      if (!def.type) {
                         to_json_schema<val_t>::template op<Opts>(def, defs);
                      }
@@ -1159,22 +1177,22 @@ namespace glz
                else if constexpr (nullable_t<val_t>) {
                   // Canonicalize std::optional<T> (and other nullables) so the wrapper itself
                   // is never placed in $defs. Inner type T is referenced via anyOf + null.
-                  validate_ref<name_v<inner_val_t>>();
-                  auto& def = defs[name_v<inner_val_t>];
+                  validate_ref<schema_id_v<inner_val_t>>();
+                  auto& def = defs[schema_id_v<inner_val_t>];
                   if (!def.type) {
                      to_json_schema<inner_val_t>::template op<Opts>(def, defs);
                   }
                   if (!prop.ref) {
-                     prop.anyOf = make_nullable_ref_anyof(join_v<chars<"#/$defs/">, name_v<inner_val_t>>);
+                     prop.anyOf = make_nullable_ref_anyof(join_v<chars<"#/$defs/">, schema_id_v<inner_val_t>>);
                   }
                }
                else {
                   if (!prop.ref) {
-                     validate_ref<name_v<val_t>>();
-                     prop.ref = join_v<chars<"#/$defs/">, name_v<val_t>>;
+                     validate_ref<schema_id_v<val_t>>();
+                     prop.ref = join_v<chars<"#/$defs/">, schema_id_v<val_t>>;
                   }
 
-                  auto& def = defs[name_v<val_t>];
+                  auto& def = defs[schema_id_v<val_t>];
                   if (!def.type) {
                      to_json_schema<val_t>::template op<Opts>(def, defs);
                   }

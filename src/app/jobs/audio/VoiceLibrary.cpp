@@ -9,7 +9,10 @@
 #include "engine/decode/probe/MediaProbe.h"
 #include "engine/ml/speech/SpeechAudio.h"
 
+#include <QDebug>
 #include <QDir>
+
+#include <optional>
 #include <QFile>
 #include <QJsonObject>
 #include <QPointer>
@@ -52,12 +55,17 @@ QString modelVersion()
     return addon ? addon->version : QString();
 }
 
-VoiceMeta readMeta(const QString &dir)
+std::optional<VoiceMeta> readMeta(const QString &dir)
 {
     QFile file(QDir(dir).filePath(QStringLiteral("voice.json")));
     if (!file.open(QIODevice::ReadOnly))
-        return {};
-    return drift::json::readTolerant<VoiceMeta>(file.readAll()).value_or(VoiceMeta());
+        return VoiceMeta{};
+    const auto parsed = drift::json::readTolerant<VoiceMeta>(file.readAll());
+    if (!parsed) {
+        qWarning().noquote() << "Could not read" << file.fileName() << ":" << parsed.error();
+        return std::nullopt;
+    }
+    return *parsed;
 }
 
 bool writeMeta(const QString &dir, const VoiceMeta &meta)
@@ -94,10 +102,10 @@ VoiceLibrary::VoiceLibrary(AppController *app, TtsController *tts, QObject *pare
     for (const QString &name : dir.entryList(QDir::Dirs | QDir::NoDotAndDotDot)) {
         if (name.startsWith(QLatin1Char('_')))
             continue;
-        const VoiceMeta meta = readMeta(dir.filePath(name));
-        if (meta.name.isEmpty() || !QFile::exists(dir.filePath(name + QStringLiteral("/reference.flac"))))
+        const std::optional<VoiceMeta> meta = readMeta(dir.filePath(name));
+        if (!meta || meta->name.isEmpty() || !QFile::exists(dir.filePath(name + QStringLiteral("/reference.flac"))))
             continue;
-        saved.append({name, meta.name, meta.source, QDateTime::fromString(meta.created, Qt::ISODate), false});
+        saved.append({name, meta->name, meta->source, QDateTime::fromString(meta->created, Qt::ISODate), false});
     }
     std::sort(saved.begin(), saved.end(), [](const Entry &a, const Entry &b) { return a.created < b.created; });
     m_entries.append(saved);
@@ -283,9 +291,11 @@ void VoiceLibrary::rename(const QString &id, const QString &name)
     if (row < 0 || m_entries.at(row).builtIn || trimmed.isEmpty())
         return;
     const QString dir = voiceDir(id);
-    VoiceMeta meta = readMeta(dir);
-    meta.name = trimmed;
-    writeMeta(dir, meta);
+    std::optional<VoiceMeta> meta = readMeta(dir);
+    if (!meta)
+        return;
+    meta->name = trimmed;
+    writeMeta(dir, *meta);
     m_entries[row].name = trimmed;
     emit dataChanged(index(row), index(row), {NameRole, Qt::DisplayRole});
 }
@@ -372,9 +382,11 @@ Expected<drift::VoiceConditioning> VoiceLibrary::conditioning(const QString &id)
     }
 
     const QString version = modelVersion();
-    VoiceMeta meta = readMeta(dir);
+    std::optional<VoiceMeta> meta = readMeta(dir);
+    if (!meta)
+        return std::unexpected(QStringLiteral("Could not read this voice"));
     const QString cachePath = QDir(dir).filePath(QStringLiteral("conditioning.bin"));
-    if (meta.modelVersion == version && QFile::exists(cachePath)) {
+    if (meta->modelVersion == version && QFile::exists(cachePath)) {
         QFile file(cachePath);
         if (file.open(QIODevice::ReadOnly)) {
             if (auto cached = drift::VoiceConditioning::deserialize(file.readAll()))
@@ -392,9 +404,9 @@ Expected<drift::VoiceConditioning> VoiceLibrary::conditioning(const QString &id)
     if (!fresh)
         return std::unexpected(fresh.error());
     if (writeBytes(cachePath, fresh->serialize())) {
-        meta.modelId = kModelId;
-        meta.modelVersion = version;
-        writeMeta(dir, meta);
+        meta->modelId = kModelId;
+        meta->modelVersion = version;
+        writeMeta(dir, *meta);
     }
     return std::move(*fresh);
 }

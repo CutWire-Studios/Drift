@@ -2,6 +2,7 @@
 
 #include "core/base/Json.h"
 
+#include <QDebug>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -33,12 +34,17 @@ struct UploadState
 namespace {
 
 template <class T>
-T readJson(const QString &path)
+Expected<T> readJson(const QString &path)
 {
     QFile file(path);
     if (!file.open(QIODevice::ReadOnly))
-        return {};
-    return drift::json::readTolerant<T>(file.readAll()).value_or(T());
+        return T{};
+    auto parsed = drift::json::readTolerant<T>(file.readAll());
+    if (!parsed) {
+        qWarning().noquote() << "Could not read" << path << ":" << parsed.error();
+        return std::unexpected(parsed.error());
+    }
+    return std::move(*parsed);
 }
 
 void writeJson(const QString &path, const UploadState &state)
@@ -59,7 +65,7 @@ void touch(const QString &path)
 
 CrashInfo readCrashInfo(const QString &crashDir)
 {
-    const CrashFile file = readJson<CrashFile>(crashDir + QStringLiteral("/crash.json"));
+    const auto file = readJson<CrashFile>(crashDir + QStringLiteral("/crash.json")).value_or(CrashFile{});
     CrashInfo info;
     info.dir = crashDir;
     info.id = QFileInfo(crashDir).fileName();
@@ -122,29 +128,36 @@ void CrashStore::markShown(const CrashInfo &crash) const
 
 int CrashStore::attempts(const CrashInfo &crash) const
 {
-    return readJson<UploadState>(crash.dir + QStringLiteral("/upload.json")).attempts;
+    const auto state = readJson<UploadState>(crash.dir + QStringLiteral("/upload.json"));
+    return state ? state->attempts : 0;
 }
 
 void CrashStore::recordAttempt(const CrashInfo &crash) const
 {
-    UploadState state = readJson<UploadState>(crash.dir + QStringLiteral("/upload.json"));
-    ++state.attempts;
-    writeJson(crash.dir + QStringLiteral("/upload.json"), state);
+    auto state = readJson<UploadState>(crash.dir + QStringLiteral("/upload.json"));
+    if (!state)
+        return;
+    ++state->attempts;
+    writeJson(crash.dir + QStringLiteral("/upload.json"), *state);
 }
 
 void CrashStore::markDone(const CrashInfo &crash) const
 {
-    UploadState state = readJson<UploadState>(crash.dir + QStringLiteral("/upload.json"));
-    state.done = true;
-    writeJson(crash.dir + QStringLiteral("/upload.json"), state);
+    auto state = readJson<UploadState>(crash.dir + QStringLiteral("/upload.json"));
+    if (!state)
+        return;
+    state->done = true;
+    writeJson(crash.dir + QStringLiteral("/upload.json"), *state);
 }
 
 bool CrashStore::finished(const CrashInfo &crash, const QDateTime &now) const
 {
-    const UploadState state = readJson<UploadState>(crash.dir + QStringLiteral("/upload.json"));
-    if (state.done.value_or(false))
+    const auto state = readJson<UploadState>(crash.dir + QStringLiteral("/upload.json"));
+    if (!state)
+        return false;
+    if (state->done.value_or(false))
         return true;
-    if (state.attempts >= kMaxUploadAttempts)
+    if (state->attempts >= kMaxUploadAttempts)
         return true;
     return crash.crashedAt.isValid() && crash.crashedAt.daysTo(now) >= kUploadGiveUpDays;
 }

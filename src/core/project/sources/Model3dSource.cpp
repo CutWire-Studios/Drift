@@ -227,20 +227,20 @@ QJsonObject Model3dSource::toJson() const
     return QJsonDocument::fromJson(json::write(*this)).object();
 }
 
-Model3dSource Model3dSource::fromJson(const QJsonObject &o)
+Expected<Model3dSource> Model3dSource::fromJson(const QJsonObject &o)
 {
     if (o.isEmpty())
-        return {};
+        return Model3dSource{};
     json::Generic doc = json::toGeneric(o);
     const LegacyPose legacy = takeModel3dLegacyPoseJson(doc);
     migrateModel3dJson(doc);
     Expected<Model3dSource> m = json::readGeneric<Model3dSource>(doc);
     if (!m) {
-        qWarning().noquote() << "Ignoring unreadable 3D model:" << m.error();
-        return {};
+        qWarning().noquote() << "Unreadable 3D model:" << m.error();
+        return m;
     }
     m->legacyPose = legacy;
-    return *m;
+    return m;
 }
 
 namespace {

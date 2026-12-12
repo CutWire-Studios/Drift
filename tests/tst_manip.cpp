@@ -758,7 +758,7 @@ private slots:
                                                                 {QStringLiteral("inX"), -0.1}, {QStringLiteral("outX"), 0.1},
                                                                 {QStringLiteral("smooth"), true}},
                                                     QJsonObject{{QStringLiteral("x"), 0.9}, {QStringLiteral("y"), 0.9}}}}}});
-        const ShapeStyle old = shapeStyleFromJson(o);
+        const ShapeStyle old = shapeStyleFromJson(o).value();
         QCOMPARE(old.contours.size(), 1);
         QCOMPARE(old.contours.at(0).vertices.at(0).mode, TangentMode::Mirrored);
         QCOMPARE(old.contours.at(0).vertices.at(0).out, QPointF(0.1, 0.0));
@@ -775,7 +775,7 @@ private slots:
         QVERIFY(vertices.at(1).toObject().value(QStringLiteral("smooth")).toBool());
         QCOMPARE(vertices.at(1).toObject().value(QStringLiteral("mode")).toString(), QStringLiteral("aligned"));
         QVERIFY(!vertices.at(2).toObject().value(QStringLiteral("smooth")).toBool());
-        QCOMPARE(shapeStyleFromJson(written).contours, styled.contours);
+        QCOMPARE(shapeStyleFromJson(written).value().contours, styled.contours);
     }
 
     // ---- PathEditCore: the geometry behind the pen / path editor ----

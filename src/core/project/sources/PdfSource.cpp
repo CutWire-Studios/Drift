@@ -43,18 +43,16 @@ QJsonObject PdfSource::toJson() const
     return QJsonDocument::fromJson(json::write(*this)).object();
 }
 
-PdfSource PdfSource::fromJson(const QJsonObject &o)
+Expected<PdfSource> PdfSource::fromJson(const QJsonObject &o)
 {
     if (o.isEmpty())
-        return {};
+        return PdfSource{};
     json::Generic doc = json::toGeneric(o);
     migratePdfJson(doc);
-    const Expected<PdfSource> p = json::readGeneric<PdfSource>(doc);
-    if (!p) {
-        qWarning().noquote() << "Ignoring unreadable PDF source:" << p.error();
-        return {};
-    }
-    return *p;
+    Expected<PdfSource> p = json::readGeneric<PdfSource>(doc);
+    if (!p)
+        qWarning().noquote() << "Unreadable PDF source:" << p.error();
+    return p;
 }
 
 // E1

@@ -67,8 +67,13 @@
 // the sources part of the format, so they are carried as generic JSON through VectorSlotValue's
 // toJson / fromJson until that lands.
 #define DRIFT_JSON_SLOT_PARAMS(Type, member, skipWhen)                                                 \
-    glz::custom<[](Type &self, const drift::json::wire::SlotParams &in) {                              \
-                    self.member = drift::json::wire::slotParamsFromWire(in);                           \
+    glz::custom<[](Type &self, const drift::json::wire::SlotParams &in, glz::context &ctx) {           \
+                    auto parsed = drift::json::wire::slotParamsFromWire(in);                           \
+                    if (!parsed) {                                                                     \
+                        drift::json::rejectRead(ctx, "unreadable slot value", parsed.error());         \
+                        return;                                                                        \
+                    }                                                                                  \
+                    self.member = std::move(*parsed);                                                  \
                 },                                                                                     \
                 [](const Type &self) -> std::optional<drift::json::wire::SlotParams> {                 \
                     if (skipWhen)                                                                      \
@@ -84,17 +89,12 @@ inline SlotParams slotParamsToWire(const QMap<QString, VectorSlotValue> &params)
 {
     SlotParams out;
     for (auto it = params.constBegin(); it != params.constEnd(); ++it)
-        out.emplace(it.key().toStdString(), toGeneric(it->toJson()));
+        out.emplace(it.key().toStdString(), toGeneric(*it));
     return out;
 }
 
-inline QMap<QString, VectorSlotValue> slotParamsFromWire(const SlotParams &in)
-{
-    QMap<QString, VectorSlotValue> out;
-    for (const auto &[key, value] : in)
-        out.insert(QString::fromStdString(key), VectorSlotValue::fromJson(toQJson(value).toObject()));
-    return out;
-}
+// Defined in VectorSource.cpp, next to the VectorSlotValue meta.
+Expected<QMap<QString, VectorSlotValue>> slotParamsFromWire(const SlotParams &in);
 
 // A constant parameter is a bare number; one with a curve is this object.
 struct AnimatedParam
@@ -729,9 +729,11 @@ struct glz::meta<drift::TextRangeSelector>
                 putDouble(out.maxAmount, s.maxAmount, def.maxAmount);
                 break;
             case drift::TextSelectorDriver::Karaoke:
-                if (s.attackUs > 0)
+                // Parentheses: this lambda is a glz::custom template argument, and GCC treats a
+                // bare > as the end of that list.
+                if ((s.attackUs > 0))
                     out.attackUs = s.attackUs;
-                if (s.releaseUs > 0)
+                if ((s.releaseUs > 0))
                     out.releaseUs = s.releaseUs;
                 if (s.pulse)
                     out.pulse = true;
@@ -1180,14 +1182,12 @@ template <class T>
 // Text objects come from presets, the UI and MCP, so a key this build does not know is skipped
 // rather than rejected; everything else is as strict as read().
 template <class T>
-[[nodiscard]] T readTextGeneric(const Generic &doc, const char *what)
+[[nodiscard]] Expected<T> readTextGeneric(const Generic &doc, const char *what)
 {
     Expected<T> value = readTolerant<T>(writeGeneric(doc));
-    if (!value) {
-        qWarning().noquote() << "Ignoring an unreadable" << what << ":" << value.error();
-        return {};
-    }
-    return std::move(*value);
+    if (!value)
+        qWarning().noquote() << "Unreadable" << what << ":" << value.error();
+    return value;
 }
 
 // Reads over an existing value: keys the document lacks keep what `value` holds.

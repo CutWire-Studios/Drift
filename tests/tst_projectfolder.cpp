@@ -346,21 +346,24 @@ void TestProjectFolder::schemaDescribesEveryKeyTheWriterEmits()
     for (auto it = files.constBegin(); it != files.constEnd(); ++it) {
         const QString kindName = kindForPath(it.key());
         QVERIFY2(!kindName.isEmpty(), qPrintable(it.key()));
-        const KindDesc *kind = kindDescription(kindName);
-        QVERIFY2(kind, qPrintable(kindName));
+        const QJsonObject schema = schemaFor(kindName);
+        QVERIFY2(!schema.isEmpty(), qPrintable(kindName));
+        const QJsonValue extra = schema.value(QStringLiteral("additionalProperties"));
+        const bool closed = extra.isBool() && !extra.toBool();
+        const QJsonObject properties = schema.value(QStringLiteral("properties")).toObject();
         QJsonValue value;
         Problem problem;
         QVERIFY(parseJsonFile(it.key(), it.value(), &value, &problem));
         const QJsonObject object = value.toObject();
         for (const QString &key : object.keys()) {
-            if (kind->closed && !kind->field(key) && key != QLatin1String("$schema"))
+            if (closed && !properties.contains(key) && key != QLatin1String("$schema"))
                 missing.append(it.key() + QLatin1Char(':') + key);
         }
         if (kindName == QLatin1String("track")) {
-            const KindDesc *clipKind = kindDescription(QStringLiteral("clip"));
+            const QJsonObject clipProps = schemaFor(QStringLiteral("clip")).value(QStringLiteral("properties")).toObject();
             for (const QJsonValue &c : object.value(QStringLiteral("clips")).toArray()) {
                 for (const QString &key : c.toObject().keys()) {
-                    if (!clipKind->field(key))
+                    if (!clipProps.contains(key))
                         missing.append(it.key() + QStringLiteral(":clip.") + key);
                 }
             }

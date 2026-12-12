@@ -1,5 +1,7 @@
 #pragma once
 
+#include "core/base/Expected.h"
+
 #include <QColor>
 #include <QJsonObject>
 #include <QList>
@@ -58,7 +60,7 @@ struct GuideSet
 };
 
 QJsonObject guideSetToJson(const GuideSet &set);
-GuideSet guideSetFromJson(const QJsonObject &object);
+[[nodiscard]] Expected<GuideSet> guideSetFromJson(const QJsonObject &object);
 
 // Ids of the first three match the old single guide type, so saved settings keep working.
 const QList<GuideSet> &builtInGuideSets();

@@ -70,18 +70,16 @@ QJsonObject ProceduralSource::toJson() const
     return QJsonDocument::fromJson(json::write(*this)).object();
 }
 
-ProceduralSource ProceduralSource::fromJson(const QJsonObject &o)
+Expected<ProceduralSource> ProceduralSource::fromJson(const QJsonObject &o)
 {
     if (o.isEmpty())
-        return {};
+        return ProceduralSource{};
     json::Generic doc = json::toGeneric(o);
     migrateProceduralJson(doc);
-    const Expected<ProceduralSource> s = json::readGeneric<ProceduralSource>(doc);
-    if (!s) {
-        qWarning().noquote() << "Ignoring unreadable procedural source:" << s.error();
-        return {};
-    }
-    return *s;
+    Expected<ProceduralSource> s = json::readGeneric<ProceduralSource>(doc);
+    if (!s)
+        qWarning().noquote() << "Unreadable procedural source:" << s.error();
+    return s;
 }
 
 // E1

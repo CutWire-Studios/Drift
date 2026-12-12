@@ -690,7 +690,7 @@ void CoreTest::easingFunctionSerializationRoundTrip()
     track.setSegmentEasing(0, spec);
 
     const drift::KeyframeTrack<double> loaded =
-        drift::keyframesFromJson(drift::keyframesToJson(track));
+        drift::keyframesFromJson(drift::keyframesToJson(track)).value();
     QVERIFY(loaded.keyframes() == track.keyframes());
     QCOMPARE(loaded.keyframes().value(0).fn, drift::EasingFn::ElasticOut);
     QCOMPARE(loaded.keyframes().value(0).fnAmplitude, 1.5);
@@ -1706,7 +1706,7 @@ void CoreTest::captionCueStyleRoundTrip()
     style.caption.caseOverride = drift::TextCase::Upper;
     style.caption.emoji = drift::CaptionEmoji::Above;
     style.caption.autoEmphasis = true;
-    const drift::TextStyle back = drift::textStyleFromJson(drift::textStyleToJson(style));
+    const drift::TextStyle back = drift::textStyleFromJson(drift::textStyleToJson(style)).value();
     QCOMPARE(back.caption, style.caption);
     QVERIFY(!drift::textStyleToJson(drift::TextStyle{}).contains(QStringLiteral("caption")));
 
@@ -2687,10 +2687,10 @@ void CoreTest::textPresetEffectsRoundTrip()
     drift::Effect effect;
     effect.catalogId = QStringLiteral("text.rgb_split");
     effect.fromStyle = true;
-    const QList<drift::Effect> back = drift::effectsFromJson(drift::effectsToJson({effect}));
+    const QList<drift::Effect> back = drift::effectsFromJson(drift::effectsToJson({effect})).value();
     QCOMPARE(back.size(), 1);
     QVERIFY(back.first().fromStyle);
-    QVERIFY(!drift::effectsFromJson(drift::effectsToJson({drift::Effect{}})).first().fromStyle);
+    QVERIFY(!drift::effectsFromJson(drift::effectsToJson({drift::Effect{}})).value().first().fromStyle);
 
     for (const char *id : {"glitch", "glitch-caption"}) {
         const std::optional<drift::TextPreset> glitch = drift::textPresetForId(QLatin1String(id));
@@ -2716,7 +2716,7 @@ void CoreTest::longShadowAndGlowPropRoundTrip()
     layer.width = 180.0;
     const QJsonObject json = drift::textShadingLayerToJson(layer);
     QCOMPARE(json.value(QStringLiteral("extrudeMode")).toString(), QStringLiteral("long"));
-    const drift::TextShadingLayer back = drift::textShadingLayerFromJson(json);
+    const drift::TextShadingLayer back = drift::textShadingLayerFromJson(json).value();
     QVERIFY(back.extrudeLong);
     QCOMPARE(back.extrudeFade, 0.6);
     QCOMPARE(back.extrudeColorEnd, QColor(255, 0, 0, 0));
@@ -2735,7 +2735,7 @@ void CoreTest::longShadowAndGlowPropRoundTrip()
     flick.props.hasGlow = true;
     set.loop.animators = {flick};
     const quint64 before = drift::textAnimationSetHash(set);
-    const drift::TextAnimationSet round = drift::textAnimationSetFromJson(drift::textAnimationSetToJson(set));
+    const drift::TextAnimationSet round = drift::textAnimationSetFromJson(drift::textAnimationSetToJson(set)).value();
     QVERIFY(round.loop.animators.at(0).props.hasGlow);
     QCOMPARE(round.loop.animators.at(0).props.glow.value, 40.0);
     QCOMPARE(drift::textAnimationSetHash(round), before);
@@ -3267,7 +3267,7 @@ void CoreTest::motionTrackerJsonUnchanged()
                         R"("search":[0.3,0.4]}],"referenceUs":1000,"region":[[0,0],[1,0]],"solve":"perspective",)"
                         R"("targets":[{"anchor":"center","clipId":"c","mode":"stabilize","rest":[0.1,0.2,0.3,0.4,15],)"
                         R"("restCamera":[1,2,3],"via":"camera","zoom":2},{"anchor":"offset","clipId":"m","mode":"mask"}]})"));
-    const drift::MotionTracker back = drift::motionTrackerFromJson(drift::toJson(tracker));
+    const drift::MotionTracker back = drift::motionTrackerFromJson(drift::toJson(tracker)).value();
     QCOMPARE(drift::toJson(back), drift::toJson(tracker));
     QCOMPARE(back.targets.at(0).via, drift::TrackerTarget::Via::Camera);
     QCOMPARE(back.points.at(0).samples.value(1000).userKey, true);
@@ -3459,13 +3459,13 @@ void CoreTest::shapeStyleJsonSlices()
     QCOMPARE(drift::json::writeGeneric(slice), once);
 
     // The wrapper reads the same thing, and what it writes is read back unchanged.
-    const drift::ShapeStyle loaded = drift::shapeStyleFromJson(legacy);
+    const drift::ShapeStyle loaded = drift::shapeStyleFromJson(legacy).value();
     QCOMPARE(loaded.kind, drift::ShapeKind::Ellipse);
     QCOMPARE(loaded.contours.at(0).vertices.at(0).mode, drift::TangentMode::Mirrored);
     QCOMPARE(loaded.contours.at(0).vertices.at(1).mode, drift::TangentMode::Aligned);
     QCOMPARE(loaded.contours.at(0).vertices.at(2).mode, drift::TangentMode::Corner);
     QCOMPARE(loaded.keyframes.size(), 1);
-    QCOMPARE(drift::shapeStyleFromJson(drift::shapeStyleToJson(loaded)).contours, loaded.contours);
+    QCOMPARE(drift::shapeStyleFromJson(drift::shapeStyleToJson(loaded)).value().contours, loaded.contours);
 }
 
 void CoreTest::vectorSourceSerialization()
@@ -3546,13 +3546,13 @@ void CoreTest::vectorSourceSerialization()
     drift::VectorSource file;
     file.kind = drift::VectorKind::Svg;
     file.path = QStringLiteral("/media/icon.svg");
-    const drift::VectorSource fileLoaded = drift::VectorSource::fromJson(file.toJson());
+    const drift::VectorSource fileLoaded = drift::VectorSource::fromJson(file.toJson()).value();
     QCOMPARE(fileLoaded.kind, drift::VectorKind::Svg);
     QCOMPARE(fileLoaded.path, file.path);
     QVERIFY(!fileLoaded.isInline());
     QVERIFY(!fileLoaded.isEmpty());
     QVERIFY(drift::VectorSource().isEmpty());
-    QCOMPARE(drift::VectorSource::fromJson(QJsonObject()).loop, drift::VectorLoop::Hold);
+    QCOMPARE(drift::VectorSource::fromJson(QJsonObject()).value().loop, drift::VectorLoop::Hold);
 
     QCOMPARE(drift::clipTypeFromString(QStringLiteral("vector")), drift::ClipType::Vector);
     QCOMPARE(drift::clipTypeToString(drift::ClipType::Vector), QStringLiteral("vector"));
@@ -3583,7 +3583,7 @@ void CoreTest::vectorSourceJsonUnchanged()
                         R"("i":{"type":"image","value":"/x.png"},"n":{"type":"scalar","value":1.5},)"
                         R"("p":{"type":"vec2","value":[1,2.5]},"t":{"type":"text","value":"hi"}},)"
                         R"("source":"<svg/>","startOffsetUs":5,"title":"t","width":10})"));
-    const drift::VectorSource back = drift::VectorSource::fromJson(source.toJson());
+    const drift::VectorSource back = drift::VectorSource::fromJson(source.toJson()).value();
     QCOMPARE(back.fit, drift::VectorFit::Cover);
     QCOMPARE(back.loop, drift::VectorLoop::PingPong);
     QCOMPARE(back.slotValues, source.slotValues);
@@ -3665,14 +3665,14 @@ void CoreTest::textStyleKeyframesSerialization()
     fill->paint.gradient.stops = {{0.0, QColor(255, 0, 0)}, {1.0, QColor(1, 2, 3, 4)}};
     fill->paint.gradient.angle = 33.0;
     look.pathBend = -40.0;
-    const drift::TextStyle lookBack = drift::textStyleFromJson(drift::textStyleToJson(look));
+    const drift::TextStyle lookBack = drift::textStyleFromJson(drift::textStyleToJson(look)).value();
     const drift::TextShadingLayer *fillBack = drift::firstTextLayerOfKind(lookBack.layers, drift::TextLayerKind::Fill, false);
     QVERIFY(fillBack);
     QCOMPARE(fillBack->paint.kind, drift::TextPaintKind::Gradient);
     QCOMPARE(fillBack->paint.gradient.stops.last().color, QColor(1, 2, 3, 4));
     QCOMPARE(fillBack->paint.gradient.angle, 33.0);
     QCOMPARE(lookBack.pathBend, -40.0);
-    const drift::TextStyle bare = drift::textStyleFromJson(QJsonObject{{QStringLiteral("pixelSize"), 12}});
+    const drift::TextStyle bare = drift::textStyleFromJson(QJsonObject{{QStringLiteral("pixelSize"), 12}}).value();
     QCOMPARE(drift::firstTextLayerOfKind(bare.layers, drift::TextLayerKind::Fill, true)->paint.kind, drift::TextPaintKind::Solid);
     QCOMPARE(bare.pathBend, 0.0);
 
@@ -4140,7 +4140,7 @@ void CoreTest::proceduralAndPdfJsonUnchanged()
     QCOMPARE(compact(procedural.toJson()),
              QByteArray(R"({"packageId":"p","paramKeyframes":{"a":{"keyframes":[{"timeUs":0,"value":1}]}},)"
                         R"("parameters":{"a":1,"b":"x"},"seed":7})"));
-    const drift::ProceduralSource procBack = drift::ProceduralSource::fromJson(procedural.toJson());
+    const drift::ProceduralSource procBack = drift::ProceduralSource::fromJson(procedural.toJson()).value();
     QCOMPARE(procBack.packageId, QStringLiteral("p"));
     QCOMPARE(procBack.seed, 7);
     QCOMPARE(procBack.parameters.value(QStringLiteral("b")).toString(), QStringLiteral("x"));
@@ -4162,7 +4162,7 @@ void CoreTest::proceduralAndPdfJsonUnchanged()
                         R"([{"timeUs":0,"value":1},{"timeUs":1000000,"value":2}]}},"lastPage":0,"layout":"grid",)"
                         R"("pageCount":2,"pageSizes":[[612,792],[595.5,842]],"path":"/a.pdf","scrollX":0.5,)"
                         R"("scrollY":0,"zoom":1.25})"));
-    const drift::PdfSource pdfBack = drift::PdfSource::fromJson(pdf.toJson());
+    const drift::PdfSource pdfBack = drift::PdfSource::fromJson(pdf.toJson()).value();
     QCOMPARE(pdfBack.layout, drift::PdfLayout::Grid);
     QCOMPARE(pdfBack.pageSizes, pdf.pageSizes);
     QCOMPARE(pdfBack.keyframes.value(QStringLiteral("zoom")).keyframes().size(), 2);
@@ -4170,8 +4170,8 @@ void CoreTest::proceduralAndPdfJsonUnchanged()
     QJsonObject wild = pdf.toJson();
     wild.insert(QStringLiteral("zoom"), 1000.0);
     wild.insert(QStringLiteral("gridColumns"), 0);
-    QCOMPARE(drift::PdfSource::fromJson(wild).zoom, 64.0);
-    QCOMPARE(drift::PdfSource::fromJson(wild).gridColumns, 1);
+    QCOMPARE(drift::PdfSource::fromJson(wild).value().zoom, 64.0);
+    QCOMPARE(drift::PdfSource::fromJson(wild).value().gridColumns, 1);
 }
 
 void CoreTest::model3dSourceSerialization()
@@ -4261,7 +4261,7 @@ void CoreTest::model3dSourceSerialization()
     QVERIFY(!c.model3d.legacyPose.present);
     QVERIFY(c.model3d.isAnimated());
 
-    QCOMPARE(drift::Model3dSource::fromJson(QJsonObject()).loop, drift::VectorLoop::Loop);
+    QCOMPARE(drift::Model3dSource::fromJson(QJsonObject()).value().loop, drift::VectorLoop::Loop);
     QVERIFY(drift::Model3dSource().isEmpty());
     QVERIFY(!drift::Model3dSource().hasAabb());
     QCOMPARE(drift::Model3dSource().animationDurationUs(), 0);
@@ -4319,7 +4319,7 @@ void CoreTest::model3dJsonUnchanged()
     QVERIFY(!json.contains(QStringLiteral("keyframes")));
 
     m.keyframes[QStringLiteral("ambient")].setKeyframe(0, 0.5);
-    const drift::Model3dSource back = drift::Model3dSource::fromJson(m.toJson());
+    const drift::Model3dSource back = drift::Model3dSource::fromJson(m.toJson()).value();
     QCOMPARE(back.toJson(), m.toJson());
     QCOMPARE(back.keyframes.size(), 1);
     QCOMPARE(back.lights[1].color, QColor(QStringLiteral("#102030")));
@@ -4485,7 +4485,7 @@ void CoreTest::model3dKeyLightKeysMigrate()
         {QStringLiteral("lightIntensity"), 1.0},
         {QStringLiteral("keyframes"), QJsonObject{{QStringLiteral("lightYaw"), drift::keyframesToJson(sweep)},
                                                   {QStringLiteral("lightIntensity"), drift::keyframesToJson(fade)}}},
-    });
+    }).value();
     QVERIFY(m.lights[0].enabled);
     QVERIFY(!m.keyframes.contains(QStringLiteral("lightYaw")));
     QVERIFY(!m.keyframes.contains(QStringLiteral("lightIntensity")));
@@ -4505,7 +4505,7 @@ void CoreTest::model3dKeyLightKeysMigrate()
     QJsonObject current = m.toJson();
     QVERIFY(current.contains(QStringLiteral("light1_enabled")));
     current.insert(QStringLiteral("lightYaw"), 90.0);
-    QCOMPARE(drift::Model3dSource::fromJson(current).lights[0].x, m.lights[0].x);
+    QCOMPARE(drift::Model3dSource::fromJson(current).value().lights[0].x, m.lights[0].x);
 }
 
 // S5, S6 and S7 over a model object, each idempotent.
@@ -4681,7 +4681,7 @@ void CoreTest::shapePathStyleJsonRoundTrip()
     style.pathKeys.insert(0, style.contours);
     style.pathKeys.insert(drift::kUsPerSecond, moved);
 
-    const drift::ShapeStyle loaded = drift::shapeStyleFromJson(drift::shapeStyleToJson(style));
+    const drift::ShapeStyle loaded = drift::shapeStyleFromJson(drift::shapeStyleToJson(style)).value();
     QCOMPARE(loaded.kind, drift::ShapeKind::Path);
     QCOMPARE(loaded.fillRule, Qt::OddEvenFill);
     QCOMPARE(loaded.layers[1].cap, drift::StrokeCap::Square);
@@ -4695,7 +4695,7 @@ void CoreTest::shapePathStyleJsonRoundTrip()
     QVERIFY(!plain.contains(QStringLiteral("fillRule")));
     QCOMPARE(drift::shapeKindFromString(QStringLiteral("path")), drift::ShapeKind::Path);
     QCOMPARE(drift::shapeKindToString(drift::ShapeKind::XMark), QStringLiteral("x-mark"));
-    QVERIFY(drift::shapeStyleFromJson(drift::shapeStyleToJson(*&drift::shapeCatalogEntry(QStringLiteral("pie"))->style))
+    QVERIFY(drift::shapeStyleFromJson(drift::shapeStyleToJson(*&drift::shapeCatalogEntry(QStringLiteral("pie"))->style)).value()
                 .sweep == 270.0);
 }
 
@@ -4726,7 +4726,7 @@ void CoreTest::shapeContourJsonUnchanged()
     const QJsonObject key = json.value(QStringLiteral("pathKeys")).toArray().at(0).toObject();
     QCOMPARE(key.value(QStringLiteral("t")).toInteger(), 5);
     QCOMPARE(compact(key.value(QStringLiteral("contours"))), vertices);
-    const drift::ShapeStyle back = drift::shapeStyleFromJson(json);
+    const drift::ShapeStyle back = drift::shapeStyleFromJson(json).value();
     QCOMPARE(back.contours, style.contours);
     QCOMPARE(back.pathKeys, style.pathKeys);
     QCOMPARE(back.fillRule, Qt::OddEvenFill);
@@ -4774,7 +4774,7 @@ void CoreTest::shapeStrokeCapJson()
     layer.cap = drift::StrokeCap::Butt;
     const QJsonObject json = drift::textShadingLayerToJson(layer);
     QCOMPARE(json.value(QStringLiteral("cap")).toString(), QStringLiteral("butt"));
-    QCOMPARE(drift::textShadingLayerFromJson(json).cap, drift::StrokeCap::Butt);
+    QCOMPARE(drift::textShadingLayerFromJson(json).value().cap, drift::StrokeCap::Butt);
     QVERIFY(drift::textLayersHash({layer}) != drift::textLayersHash({drift::strokeLayer(4.0, Qt::white, QStringLiteral("stroke"))}));
 }
 
@@ -6285,12 +6285,12 @@ void CoreTest::clipAnimationProgressWindows()
 void CoreTest::textEaseParsesCubicBezier()
 {
     using namespace drift;
-    const TextEaseSpec e = textEaseSpecFromJson(QJsonValue(QStringLiteral("cubic-bezier(0.1, -0.4, 0.6, 1.2)")));
+    const TextEaseSpec e = textEaseSpecFromJson(QJsonValue(QStringLiteral("cubic-bezier(0.1, -0.4, 0.6, 1.2)"))).value();
     QCOMPARE(e.kind, TextEaseKind::Bezier);
     QCOMPARE(e.c1, QPointF(0.1, -0.4));
     QCOMPARE(e.c2, QPointF(0.6, 1.2));
-    QCOMPARE(textEaseSpecFromJson(QJsonValue(QStringLiteral("back"))).kind, TextEaseKind::Back);
-    QCOMPARE(textEaseSpecFromJson(QJsonValue(QStringLiteral("cubic-bezier(2,0,1,1)"))).kind,
+    QCOMPARE(textEaseSpecFromJson(QJsonValue(QStringLiteral("back"))).value().kind, TextEaseKind::Back);
+    QCOMPARE(textEaseSpecFromJson(QJsonValue(QStringLiteral("cubic-bezier(2,0,1,1)"))).value().kind,
              TextEaseKind::EaseOut);
 }
 
@@ -6377,13 +6377,13 @@ void CoreTest::keyframeTrackJsonUnchanged()
                         R"({"corner":true,"inDx":-100,"inDy":0,"outDx":0,"outDy":0.25,"timeUs":1000000,"value":2},)"
                         R"({"fn":"bounceOut","fnAmp":1,"fnPeriod":0.3,"timeUs":2000000,"value":1.5},)"
                         R"({"hold":true,"timeUs":4000000,"value":3}]})"));
-    const drift::KeyframeTrack<double> back = drift::keyframesFromJson(drift::keyframesToJson(track));
+    const drift::KeyframeTrack<double> back = drift::keyframesFromJson(drift::keyframesToJson(track)).value();
     QCOMPARE(back.keyframes(), track.keyframes());
     QVERIFY(back.enabled());
 
     track.setEnabled(false);
     QVERIFY(drift::keyframesToJson(track).value(QStringLiteral("enabled")) == false);
-    QVERIFY(!drift::keyframesFromJson(drift::keyframesToJson(track)).enabled());
+    QVERIFY(!drift::keyframesFromJson(drift::keyframesToJson(track)).value().enabled());
     QCOMPARE(compact(drift::keyframesToJson({})), QByteArray(R"({"keyframes":[]})"));
 
     // E1: a legacy track-wide "ease" becomes flat tangents at a third of each gap, and the slice
@@ -6398,11 +6398,11 @@ void CoreTest::keyframeTrackJsonUnchanged()
     const QByteArray once = drift::json::writeGeneric(slice);
     drift::migrateKeyframesJson(slice);
     QCOMPARE(drift::json::writeGeneric(slice), once);
-    const drift::KeyframeTrack<double> eased = drift::keyframesFromJson(legacy);
+    const drift::KeyframeTrack<double> eased = drift::keyframesFromJson(legacy).value();
     QCOMPARE(eased.keyframes().value(0).outDx, 1000000.0);
     QCOMPARE(eased.keyframes().value(3000000).inDx, -1000000.0);
     legacy.insert(QStringLiteral("interpolation"), QStringLiteral("hold"));
-    QVERIFY(drift::keyframesFromJson(legacy).keyframes().value(0).hold);
+    QVERIFY(drift::keyframesFromJson(legacy).value().keyframes().value(0).hold);
 }
 
 void CoreTest::bezierShapeRoundTrips()
@@ -9012,12 +9012,12 @@ void CoreTest::karaokeEnvelopeCoverage()
     QCOMPARE(karaokeCoverage(spoken, 0, bare), 0.0);
     QCOMPARE(karaokeCoverage(blur, 0, bare), 1.0);
 
-    const TextRangeSelector loaded = textRangeSelectorFromJson(textRangeSelectorToJson(blur));
+    const TextRangeSelector loaded = textRangeSelectorFromJson(textRangeSelectorToJson(blur)).value();
     QCOMPARE(loaded.attackUs, blur.attackUs);
     QCOMPARE(loaded.accumulate, true);
     QCOMPARE(loaded.pulse, false);
     spoken.pulse = true;
-    const TextRangeSelector pulsed = textRangeSelectorFromJson(textRangeSelectorToJson(spoken));
+    const TextRangeSelector pulsed = textRangeSelectorFromJson(textRangeSelectorToJson(spoken)).value();
     QCOMPARE(pulsed.releaseUs, spoken.releaseUs);
     QCOMPARE(pulsed.pulse, true);
     QCOMPARE(pulsed.ease.kind, TextEaseKind::Linear);
@@ -9084,7 +9084,7 @@ void CoreTest::captionHighlightAndUnderlineRoundTrip()
     active.underline.offset = 7.0;
     active.underline.color = QColor(1, 2, 3);
     style.roles = {WordRoleStyle{}, active};
-    const TextStyle loaded = textStyleFromJson(textStyleToJson(style));
+    const TextStyle loaded = textStyleFromJson(textStyleToJson(style)).value();
     QCOMPARE(loaded.roles.size(), 2);
     QVERIFY(loaded.roles.at(1) == active);
     QCOMPARE(loaded.roles.at(1).highlight.tweenMs, 180);
@@ -9114,7 +9114,7 @@ void CoreTest::textParticleAnimators()
     a.props.particles.textColor = false;
     a.props.particles.color = QColor(12, 200, 99, 128);
     a.props.particles.seed = 9;
-    const TextAnimator back = textAnimatorFromJson(textAnimatorToJson(a));
+    const TextAnimator back = textAnimatorFromJson(textAnimatorToJson(a)).value();
     QVERIFY(back.props.particles.enabled);
     QCOMPARE(back.props.particles.mode, TextParticleMode::Dust);
     QCOMPARE(back.props.particles.count, 1234);
@@ -9192,7 +9192,7 @@ void CoreTest::scrambleSliceEchoAnimators()
     a.props.echo.count = 6;
     a.props.echo.rainbow = true;
     a.props.echo.offsetX = 2.5;
-    const TextAnimator back = textAnimatorFromJson(textAnimatorToJson(a));
+    const TextAnimator back = textAnimatorFromJson(textAnimatorToJson(a)).value();
     QCOMPARE(back.props.slice.count, 7);
     QCOMPARE(back.props.slice.angleDeg, 12.0);
     QCOMPARE(back.props.slice.offsetPx, 90.0);
@@ -9421,7 +9421,7 @@ void CoreTest::textVideoFillRoundTrip()
     QCOMPARE(texture.value(QStringLiteral("videoOffset")).toDouble(), 1.5);
     QCOMPARE(texture.value(QStringLiteral("videoSpeed")).toDouble(), 0.5);
     QCOMPARE(texture.value(QStringLiteral("videoLoop")).toBool(true), false);
-    const drift::TextShadingLayer back = drift::textShadingLayerFromJson(json);
+    const drift::TextShadingLayer back = drift::textShadingLayerFromJson(json).value();
     QCOMPARE(back.paint.texture.source, drift::TextTextureSource::Video);
     QCOMPARE(back.paint.texture.path, QStringLiteral("/media/loop.mp4"));
     QCOMPARE(back.paint.texture.videoOffsetSec, 1.5);
@@ -9447,7 +9447,7 @@ void CoreTest::textVideoFillRoundTrip()
     drift::TextShadingLayer bin = back;
     bin.paint.texture.path.clear();
     bin.paint.texture.assetId = QStringLiteral("asset-1");
-    const drift::TextShadingLayer binBack = drift::textShadingLayerFromJson(drift::textShadingLayerToJson(bin));
+    const drift::TextShadingLayer binBack = drift::textShadingLayerFromJson(drift::textShadingLayerToJson(bin)).value();
     QCOMPARE(binBack.paint.texture.assetId, QStringLiteral("asset-1"));
     QVERIFY(binBack.paint.texture.path.isEmpty());
     QVERIFY(drift::videoFillOf(binBack));
@@ -9459,10 +9459,10 @@ void CoreTest::textVideoFillRoundTrip()
     style.boxEnabled = true;
     style.boxFrame = true;
     style.layers.first().knockout = true;
-    const drift::TextStyle loaded = drift::textStyleFromJson(drift::textStyleToJson(style));
+    const drift::TextStyle loaded = drift::textStyleFromJson(drift::textStyleToJson(style)).value();
     QVERIFY(loaded.boxFrame);
     QVERIFY(loaded.layers.first().knockout);
-    QVERIFY(!drift::textStyleFromJson(drift::textStyleToJson(drift::TextStyle{})).boxFrame);
+    QVERIFY(!drift::textStyleFromJson(drift::textStyleToJson(drift::TextStyle{})).value().boxFrame);
 }
 
 void CoreTest::textVideoFillTiming()
@@ -9679,7 +9679,7 @@ void CoreTest::textStyleMigratesFromV6()
         {QStringLiteral("keyframes"), QJsonObject{{QStringLiteral("outlineWidth"),
                                                    QJsonObject{{QStringLiteral("keyframes"), QJsonArray{QJsonObject{{QStringLiteral("time"), 0}, {QStringLiteral("value"), 5.0}}}}}}}},
     };
-    const drift::TextStyle s = drift::textStyleFromJson(v6);
+    const drift::TextStyle s = drift::textStyleFromJson(v6).value();
     QCOMPARE(s.layers.size(), 4);
     QCOMPARE(s.layers[0].id, QStringLiteral("shadow"));
     QVERIFY(s.layers[0].enabled);
@@ -9715,13 +9715,13 @@ void CoreTest::textStyleMigratesFromV6()
 
     // A Wave entrance was continuous; it becomes the loop slot.
     drift::TextStyle wave = drift::textStyleFromJson(QJsonObject{{QStringLiteral("animInKind"), QStringLiteral("wave")},
-                                                                 {QStringLiteral("animInUnit"), QStringLiteral("character")}});
+                                                                 {QStringLiteral("animInUnit"), QStringLiteral("character")}}).value();
     QVERIFY(!wave.animation.in.isActive());
     QCOMPARE(wave.animation.loop.presetId, QStringLiteral("wave"));
     // Pre-outlineEnabled files: a positive width means on.
-    QCOMPARE(drift::textStrokeWidth(drift::textStyleFromJson(QJsonObject{{QStringLiteral("outlineWidth"), 3.0}}), false), 3.0);
+    QCOMPARE(drift::textStrokeWidth(drift::textStyleFromJson(QJsonObject{{QStringLiteral("outlineWidth"), 3.0}}).value(), false), 3.0);
     // Nothing at all: one white fill, no animation.
-    const drift::TextStyle bare = drift::textStyleFromJson(QJsonObject{{QStringLiteral("pixelSize"), 12}});
+    const drift::TextStyle bare = drift::textStyleFromJson(QJsonObject{{QStringLiteral("pixelSize"), 12}}).value();
     QCOMPARE(bare.layers.size(), 4);
     QCOMPARE(bare.primaryColor(), QColor(Qt::white));
     QVERIFY(!bare.animation.isActive());
@@ -9737,12 +9737,12 @@ void CoreTest::textJsonKeepsItsBytes()
 
     const QJsonObject legacyLayer = QJsonDocument::fromJson(
         R"X({"kind":"stroke","strokeOutside":false,"width":4,"cap":"butt","miterLimit":500,"sketchLength":2,"sketchBoilFrames":99,"knockout":true,"trimStart":0.2,"trimEnd":0.8})X").object();
-    QCOMPARE(drift::textShadingLayerToJson(drift::textShadingLayerFromJson(legacyLayer)),
+    QCOMPARE(drift::textShadingLayerToJson(drift::textShadingLayerFromJson(legacyLayer).value()),
              QJsonDocument::fromJson(R"X({"blend":"normal","blur":0,"cap":"butt","dash":"solid","dashOffset":0,"enabled":true,"id":"","join":"round","kind":"stroke","knockout":true,"miterLimit":100,"offsetX":0,"offsetY":0,"opacity":1,"paint":{"color":"#ffffffff","kind":"solid"},"scope":"all","sketchBoilFrames":24,"sketchDeviation":0,"sketchLength":2,"sketchSeed":0,"spread":0,"strokeAlign":"center","trimEnd":0.8,"trimStart":0.2,"width":4})X").object());
 
     const QJsonObject legacyAnimator = QJsonDocument::fromJson(
         R"X({"selectors":[{"driver":"wiggle","domain":"lines","order":"random"}],"props":{"position":{"x":5,"y":{"value":1,"curve":{"keyframes":[{"timeUs":0,"value":1}]}},"unit":"em","maxPx":3},"scale":200,"trackingUnit":"box","slice":{"count":3},"scramble":{"charset":"ab"}},"name":"n"})X").object();
-    QCOMPARE(drift::textAnimatorToJson(drift::textAnimatorFromJson(legacyAnimator)),
+    QCOMPARE(drift::textAnimatorToJson(drift::textAnimatorFromJson(legacyAnimator).value()),
              QJsonDocument::fromJson(R"X({"name":"n","props":{"position":{"maxPx":3,"unit":"em","x":5,"y":{"curve":{"keyframes":[{"timeUs":0,"value":1}]},"value":1}},"scaleX":200,"scaleY":200,"scramble":{"charset":"ab","enabled":true,"rateHz":20},"slice":{"angleDeg":0,"count":3,"enabled":true,"offsetPx":120},"trackingUnit":"box"},"selectors":[{"domain":"line","driver":"wiggle","wave":"sine"}]})X").object());
 
     const auto sorted = [](const QByteArray &bytes) { return QJsonDocument::fromJson(bytes).toJson(QJsonDocument::Compact) == bytes; };
@@ -9856,7 +9856,7 @@ void CoreTest::textStyleKeepsEmptyLayersFromV48()
     QVERIFY(drift::json::write(*v48).contains("\"layers\":[]"));
 
     // Every reader before v48 turned that into one white fill, and the migration keeps doing so.
-    const drift::TextStyle old = drift::textStyleFromJson(QJsonDocument::fromJson(emptied).object());
+    const drift::TextStyle old = drift::textStyleFromJson(QJsonDocument::fromJson(emptied).object()).value();
     QCOMPARE(old.layers.size(), 1);
     QCOMPARE(old.primaryColor(), QColor(Qt::white));
     QCOMPARE(old.pixelSize, 40);
@@ -9920,7 +9920,7 @@ void CoreTest::textSolid3dRoundTrip()
     // Flat text carries no key, so projects without solid text stay byte-identical.
     drift::TextStyle flat;
     QVERIFY(!drift::textStyleToJson(flat).contains(QStringLiteral("solid3d")));
-    QVERIFY(!drift::textStyleFromJson(drift::textStyleToJson(flat)).solid3d.enabled);
+    QVERIFY(!drift::textStyleFromJson(drift::textStyleToJson(flat)).value().solid3d.enabled);
 
     drift::TextStyle s;
     s.solid3d.enabled = true;
@@ -9937,7 +9937,7 @@ void CoreTest::textSolid3dRoundTrip()
     s.solid3d.ambient = 0.2;
     const QJsonObject json = drift::textStyleToJson(s);
     QVERIFY(json.contains(QStringLiteral("solid3d")));
-    const drift::TextStyle back = drift::textStyleFromJson(json);
+    const drift::TextStyle back = drift::textStyleFromJson(json).value();
     QCOMPARE(back.solid3d, s.solid3d);
     // An unset colour stays unset (the darkened front colour), it does not come back black.
     QVERIFY(!back.solid3d.bevelColor.isValid());
@@ -9950,7 +9950,7 @@ void CoreTest::textSolid3dRoundTrip()
     solid.insert(QStringLiteral("bevelSegments"), 99);
     solid.insert(QStringLiteral("depth"), -3.0);
     wild.insert(QStringLiteral("solid3d"), solid);
-    const drift::TextStyle clamped = drift::textStyleFromJson(wild);
+    const drift::TextStyle clamped = drift::textStyleFromJson(wild).value();
     QCOMPARE(clamped.solid3d.bevelSegments, 8);
     QCOMPARE(clamped.solid3d.depth, 0.0);
 
@@ -10046,7 +10046,7 @@ void CoreTest::textStyleV7RoundTrip()
     const QJsonObject json = drift::textStyleToJson(s);
     QVERIFY(json.contains(QStringLiteral("layers")));
     QVERIFY(!json.contains(QStringLiteral("color")));
-    const drift::TextStyle back = drift::textStyleFromJson(json);
+    const drift::TextStyle back = drift::textStyleFromJson(json).value();
     QCOMPARE(drift::textStyleToJson(back), json);
     QCOMPARE(back.layers.size(), 4);
     QCOMPARE(back.layers[2].paint.gradient.stops.size(), 3);
@@ -10086,7 +10086,7 @@ void CoreTest::shaderTextSlotRoundTripsAndTimes()
     QVERIFY(!isShaderTextAnimationId(QStringLiteral("fade")));
     QCOMPARE(shaderTextAnimationPackageId(slot.presetId), QStringLiteral("text_glyph_rise"));
 
-    const TextAnimationSlot back = textAnimationSlotFromJson(textAnimationSlotToJson(slot));
+    const TextAnimationSlot back = textAnimationSlotFromJson(textAnimationSlotToJson(slot)).value();
     QCOMPARE(back.presetId, slot.presetId);
     QCOMPARE(back.params.value(QStringLiteral("rise")).scalar, 0.2);
     QCOMPARE(back.params.value(QStringLiteral("ease")).text, QStringLiteral("linear"));
@@ -11231,13 +11231,13 @@ void CoreTest::sourceLabAndGuideJsonUnchanged()
 
     const drift::SourceRange range{QStringLiteral("r"), 1000, 2000, 1, QStringLiteral("n"), QString()};
     QCOMPARE(compact(drift::toJson(range)), QByteArray(R"({"id":"r","inUs":1000,"name":"n","outUs":2000,"rating":1})"));
-    QCOMPARE(drift::sourceRangeFromJson(drift::toJson(range)), range);
+    QCOMPARE(drift::sourceRangeFromJson(drift::toJson(range)).value(), range);
     QJsonObject wildRange = drift::toJson(range);
     wildRange.insert(QStringLiteral("rating"), 5);
-    QCOMPARE(drift::sourceRangeFromJson(wildRange).rating, 1);
+    QCOMPARE(drift::sourceRangeFromJson(wildRange).value().rating, 1);
     const drift::SourceMarker marker{QStringLiteral("m"), 5, QString(), QStringLiteral("x")};
     QCOMPARE(compact(drift::toJson(marker)), QByteArray(R"({"id":"m","note":"x","timeUs":5})"));
-    QCOMPARE(drift::sourceMarkerFromJson(drift::toJson(marker)), marker);
+    QCOMPARE(drift::sourceMarkerFromJson(drift::toJson(marker)).value(), marker);
 
     drift::GuideSet set;
     set.id = QStringLiteral("s");
@@ -11261,7 +11261,7 @@ void CoreTest::sourceLabAndGuideJsonUnchanged()
              QByteArray(R"({"id":"s","items":[{"color":"#ffffff","id":"v1","kind":"v","locked":true,"opacity":0.5,"pos":0.25},)"
                         R"({"bottom":0.1,"color":"#ff0000","id":"r","kind":"rect","left":0.1,"opacity":0.5,"right":0.1,"top":0.1},)"
                         R"({"aspectH":5,"aspectW":4,"color":"#ffffff","id":"a","kind":"aspect","opacity":0.5}],"name":"n"})"));
-    const drift::GuideSet back = drift::guideSetFromJson(drift::guideSetToJson(set));
+    const drift::GuideSet back = drift::guideSetFromJson(drift::guideSetToJson(set)).value();
     QCOMPARE(back.items, set.items);
     QCOMPARE(drift::guideKindFromString(QStringLiteral("nonsense")), drift::GuideKind::Vertical);
     QCOMPARE(drift::guideKindToString(drift::GuideKind::Horizontal), QStringLiteral("h"));

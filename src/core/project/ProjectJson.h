@@ -3,11 +3,9 @@
 // Glaze meta for the project core types: clips, tracks, transitions, assets, cues and the small
 // project-level records. Include it first in a .cpp that reads or writes them.
 //
-// Fields of types another part of the format owns (text and shape styles, the media sources,
-// motion trackers, source ranges and transcripts) are carried as drift::json::Generic and go
-// through that type's own toJson/fromJson until its meta lands.
-
 #include "core/effects/EffectJson.h"
+#include "core/project/sources/SourcesJson.h"
+#include "core/tracking/TrackingJson.h"
 #include "core/project/BinFolder.h"
 #include "core/project/Project.h"
 #include "core/project/SubtitleCue.h"
@@ -205,7 +203,9 @@ struct glz::meta<drift::SubtitleCue>
         "startUs", &T::startUs,
         "styleId", DRIFT_JSON_SKIP_IF(T, styleId, self.styleId.isEmpty()),
         "styleOverride",
-        glz::custom<[](T &self, const drift::json::Generic &in) { self.styleOverride = drift::json::toQJson(in).toObject(); },
+        glz::custom<[](T &self, const drift::json::Generic &in, glz::context &ctx) {
+                        drift::json::readJsonObject(self.styleOverride, in, ctx);
+                    },
                     [](const T &self) -> std::optional<drift::json::Generic> {
                         if (self.styleOverride.isEmpty())
                             return std::nullopt;
@@ -351,44 +351,45 @@ struct glz::meta<drift::Clip>
         "loopOffsetUs", &T::loopOffsetUs,
         "mask", &T::mask,
         "motionBlur", DRIFT_JSON_SKIP_IF(T, motionBlur, self.motionBlur == drift::ClipMotionBlur{}),
-        "model3d", glz::custom<[](T &self, const drift::json::Generic &in) { self.model3d = drift::Model3dSource::fromJson(drift::json::toQJson(in).toObject()); },
+        "model3d", glz::custom<[](T &self, const drift::json::Generic &in, glz::context &ctx) {
+                        drift::json::readNested(self.model3d, in, ctx, "unreadable 3D model", false);
+                    },
                     [](const T &self) -> std::optional<drift::json::Generic> {
                         if (self.type != drift::ClipType::Model3d)
                             return std::nullopt;
-                        return drift::json::toGeneric(self.model3d.toJson());
+                        return drift::json::toGeneric(self.model3d);
                     }>,
-        "motionTrackers", glz::custom<[](T &self, const drift::json::Generic &in) { self.motionTrackers.clear();
-                        for (const QJsonValue &item : drift::json::toQJson(in).toArray())
-                            self.motionTrackers.append(drift::motionTrackerFromJson(item.toObject())); },
+        "motionTrackers", glz::custom<[](T &self, const drift::json::Generic &in, glz::context &ctx) {
+                        drift::json::readNestedList(self.motionTrackers, in, ctx, "unreadable motion tracker");
+                    },
                     [](const T &self) -> std::optional<drift::json::Generic> {
                         if (self.motionTrackers.isEmpty())
                             return std::nullopt;
-                        return [&] {
-                            QJsonArray trackers;
-                            for (const drift::MotionTracker &tracker : self.motionTrackers)
-                                trackers.append(drift::toJson(tracker));
-                            return drift::json::toGeneric(trackers);
-                        }();
+                        return drift::json::toGeneric(self.motionTrackers);
                     }>,
         "name", &T::name,
         "opacity", &T::opacity,
         "pan", &T::pan,
         "path", &T::path,
-        "pdf", glz::custom<[](T &self, const drift::json::Generic &in) { self.pdf = drift::PdfSource::fromJson(drift::json::toQJson(in).toObject()); },
+        "pdf", glz::custom<[](T &self, const drift::json::Generic &in, glz::context &ctx) {
+                        drift::json::readNested(self.pdf, in, ctx, "unreadable PDF source", false);
+                    },
                     [](const T &self) -> std::optional<drift::json::Generic> {
                         if (self.type != drift::ClipType::Pdf)
                             return std::nullopt;
-                        return drift::json::toGeneric(self.pdf.toJson());
+                        return drift::json::toGeneric(self.pdf);
                     }>,
         "perspective", DRIFT_JSON_SKIP_IF(T, perspective, self.perspective.isEmpty()),
         "positionX", &T::positionX,
         "positionY", &T::positionY,
         "preservePitch", DRIFT_JSON_SKIP_IF(T, preservePitch, self.preservePitch),
-        "procedural", glz::custom<[](T &self, const drift::json::Generic &in) { self.procedural = drift::ProceduralSource::fromJson(drift::json::toQJson(in).toObject()); },
+        "procedural", glz::custom<[](T &self, const drift::json::Generic &in, glz::context &ctx) {
+                        drift::json::readNested(self.procedural, in, ctx, "unreadable procedural source", false);
+                    },
                     [](const T &self) -> std::optional<drift::json::Generic> {
                         if (self.type != drift::ClipType::Procedural && self.type != drift::ClipType::Generator)
                             return std::nullopt;
-                        return drift::json::toGeneric(self.procedural.toJson());
+                        return drift::json::toGeneric(self.procedural);
                     }>,
         "reverse", &T::reverse,
         "rotation", &T::rotation,
@@ -398,8 +399,10 @@ struct glz::meta<drift::Clip>
         "scaleX", &T::scaleX,
         "scaleY", &T::scaleY,
         "sequenceId", DRIFT_JSON_SKIP_IF(T, sequenceId, self.sequenceId.isEmpty()),
-        "shapeStyle", glz::custom<[](T &self, const drift::json::Generic &in) { self.shapeStyle = drift::shapeStyleFromJson(drift::json::toQJson(in).toObject()); },
-                    [](const T &self) { return drift::json::toGeneric(drift::shapeStyleToJson(self.shapeStyle)); }>,
+        "shapeStyle", glz::custom<[](T &self, const drift::json::Generic &in, glz::context &ctx) {
+                        drift::json::readNested(self.shapeStyle, in, ctx, "unreadable shape style", false);
+                    },
+                    [](const T &self) { return drift::json::toGeneric(self.shapeStyle); }>,
         "sourceFrame", glz::custom<[](T &self, const QRectF &in) {
                         self.sourceFrame = drift::normalizedSourceFrame(in.x(), in.y(), in.width(), in.height());
                     },
@@ -435,8 +438,12 @@ struct glz::meta<drift::Clip>
         "suppressEmbeddedAudio", &T::suppressEmbeddedAudio,
         "textContent", &T::textContent,
         "textScript", DRIFT_JSON_SKIP_IF(T, textScript, self.textScript.isEmpty()),
-        "textStyle", glz::custom<[](T &self, const drift::json::Generic &in) { self.textStyle = drift::textStyleFromJson(drift::json::toQJson(in).toObject()); },
-                    [](const T &self) { return drift::json::toGeneric(drift::textStyleToJson(self.textStyle)); }>,
+        // Unknown keys stay allowed: presets, the UI and MCP still send fields this build does not
+        // know. A wrong type fails the clip.
+        "textStyle", glz::custom<[](T &self, const drift::json::Generic &in, glz::context &ctx) {
+                        drift::json::readNested(self.textStyle, in, ctx, "unreadable text style", true);
+                    },
+                    [](const T &self) { return drift::json::toGeneric(self.textStyle); }>,
         "textWordRoles", glz::custom<[](T &self, const std::map<std::string, int> &in) {
                         self.textWordRoles.clear();
                         for (const auto &[word, role] : in)
@@ -454,11 +461,13 @@ struct glz::meta<drift::Clip>
         "timelineDurationUs", &T::timelineDuration,
         "timelineStartUs", &T::timelineStart,
         "type", &T::type,
-        "vector", glz::custom<[](T &self, const drift::json::Generic &in) { self.vector = drift::VectorSource::fromJson(drift::json::toQJson(in).toObject()); },
+        "vector", glz::custom<[](T &self, const drift::json::Generic &in, glz::context &ctx) {
+                        drift::json::readNested(self.vector, in, ctx, "unreadable vector source", false);
+                    },
                     [](const T &self) -> std::optional<drift::json::Generic> {
                         if (self.type != drift::ClipType::Vector)
                             return std::nullopt;
-                        return drift::json::toGeneric(self.vector.toJson());
+                        return drift::json::toGeneric(self.vector);
                     }>,
         "volume", &T::volume,
         "z", DRIFT_JSON_SKIP_IF(T, positionZ, self.positionZ.isEmpty()));
@@ -481,7 +490,9 @@ struct glz::meta<drift::MediaAsset>
         "fps", &T::fps,
         "generatedBy", DRIFT_JSON_SKIP_IF(T, generatedBy, self.generatedBy.isEmpty()),
         "generator",
-        glz::custom<[](T &self, const drift::json::Generic &in) { self.generator = drift::json::toQJson(in).toObject(); },
+        glz::custom<[](T &self, const drift::json::Generic &in, glz::context &ctx) {
+                        drift::json::readJsonObject(self.generator, in, ctx);
+                    },
                     [](const T &self) -> std::optional<drift::json::Generic> {
                         if (self.generator.isEmpty())
                             return std::nullopt;
@@ -501,35 +512,25 @@ struct glz::meta<drift::MediaAsset>
         "id", &T::id,
         "kind", &T::kind,
         "markers",
-        glz::custom<[](T &self, const drift::json::Generic &in) {
-                        self.markers.clear();
-                        for (const QJsonValue &item : drift::json::toQJson(in).toArray())
-                            self.markers.append(drift::sourceMarkerFromJson(item.toObject()));
+        glz::custom<[](T &self, const drift::json::Generic &in, glz::context &ctx) {
+                        drift::json::readNestedList(self.markers, in, ctx, "unreadable source marker");
                     },
                     [](const T &self) -> std::optional<drift::json::Generic> {
                         if (self.markers.isEmpty())
                             return std::nullopt;
-                        QJsonArray markers;
-                        for (const drift::SourceMarker &marker : self.markers)
-                            markers.append(drift::toJson(marker));
-                        return drift::json::toGeneric(markers);
+                        return drift::json::toGeneric(self.markers);
                     }>,
         "maskRole", DRIFT_JSON_SKIP_IF(T, maskRole, self.maskRole.isEmpty()),
         "name", &T::name,
         "path", &T::path,
         "ranges",
-        glz::custom<[](T &self, const drift::json::Generic &in) {
-                        self.ranges.clear();
-                        for (const QJsonValue &item : drift::json::toQJson(in).toArray())
-                            self.ranges.append(drift::sourceRangeFromJson(item.toObject()));
+        glz::custom<[](T &self, const drift::json::Generic &in, glz::context &ctx) {
+                        drift::json::readNestedList(self.ranges, in, ctx, "unreadable source range");
                     },
                     [](const T &self) -> std::optional<drift::json::Generic> {
                         if (self.ranges.isEmpty())
                             return std::nullopt;
-                        QJsonArray ranges;
-                        for (const drift::SourceRange &range : self.ranges)
-                            ranges.append(drift::toJson(range));
-                        return drift::json::toGeneric(ranges);
+                        return drift::json::toGeneric(self.ranges);
                     }>,
         "rating",
         glz::custom<[](T &self, const int &in) { self.rating = qBound(-1, in, 1); },
@@ -575,12 +576,16 @@ template <>
 struct glz::meta<drift::SavedAsset>
 {
     static constexpr auto value = glz::custom<
-        [](drift::SavedAsset &self, drift::AssetEntry &&in) {
+        [](drift::SavedAsset &self, drift::AssetEntry &&in, glz::context &ctx) {
             self.asset = std::move(in.asset);
             if (!in.extras.transcript)
                 return;
-            if (auto transcript = drift::json::readGeneric<drift::Transcript>(*in.extras.transcript))
-                self.transcript = std::make_shared<const drift::Transcript>(std::move(*transcript));
+            auto transcript = drift::json::readGeneric<drift::Transcript>(*in.extras.transcript);
+            if (!transcript) {
+                drift::json::rejectRead(ctx, "unreadable transcript", transcript.error());
+                return;
+            }
+            self.transcript = std::make_shared<const drift::Transcript>(std::move(*transcript));
         },
         [](const drift::SavedAsset &self) {
             drift::AssetEntry entry{self.asset, {}};

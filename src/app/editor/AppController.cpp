@@ -975,7 +975,8 @@ AppController::AppController(AssetLibrary *assetLibrary, QObject *parent)
     QSettings settings;
     for (const QJsonValue &value :
          QJsonDocument::fromJson(settings.value(QStringLiteral("preview/guideSets")).toByteArray()).array())
-        m_guideLibrary.append(drift::guideSetFromJson(value.toObject()));
+        if (auto set = drift::guideSetFromJson(value.toObject()))
+            m_guideLibrary.append(std::move(*set));
     // Settings from before guide sets held a single guide type.
     m_activeGuideSets = settings.contains(QStringLiteral("preview/activeGuideSets"))
         ? settings.value(QStringLiteral("preview/activeGuideSets")).toStringList()

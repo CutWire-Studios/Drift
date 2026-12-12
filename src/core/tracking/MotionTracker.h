@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/base/Expected.h"
 #include "core/base/Time.h"
 
 #include <QJsonArray>
@@ -85,6 +86,6 @@ TrackerTarget::Mode trackerTargetModeFromString(const QString &mode);
 // Defined in GuideSet.cpp, which holds the Glaze meta for the tracking types until the project
 // switch-over gives them their own file.
 QJsonObject toJson(const MotionTracker &tracker);
-MotionTracker motionTrackerFromJson(const QJsonObject &object);
+[[nodiscard]] Expected<MotionTracker> motionTrackerFromJson(const QJsonObject &object);
 
 } // namespace drift

@@ -10,6 +10,8 @@
 #include "core/animation/SpeedCurve.h"
 #include "core/base/Json.h"
 
+#include <QDebug>
+#include <QList>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -80,6 +82,68 @@ template <class T>
 [[nodiscard]] Expected<T> readGeneric(const Generic &value)
 {
     return read<T>(writeGeneric(value));
+}
+
+// A nested value inside a document Glaze is already reading. A wrong JSON kind or a value that
+// will not parse sets ctx.error, so the parent read fails instead of keeping a default.
+inline void rejectRead(glz::context &ctx, const char *message, const QString &detail)
+{
+    qWarning().noquote() << message << detail;
+    ctx.error = glz::error_code::syntax_error;
+    ctx.custom_error_message = message;
+}
+
+template <class T>
+bool readNested(T &dest, const Generic &in, glz::context &ctx, const char *message, bool tolerant)
+{
+    if (!in.is_object()) {
+        rejectRead(ctx, "expected an object", {});
+        return false;
+    }
+    const QByteArray bytes = writeGeneric(in);
+    Expected<T> value = tolerant ? readTolerant<T>(bytes) : read<T>(bytes);
+    if (!value) {
+        rejectRead(ctx, message, value.error());
+        return false;
+    }
+    dest = std::move(*value);
+    return true;
+}
+
+template <class T>
+bool readNestedList(QList<T> &dest, const Generic &in, glz::context &ctx, const char *message)
+{
+    const auto *list = in.get_if<Generic::array_t>();
+    if (!list) {
+        rejectRead(ctx, "expected an array", {});
+        return false;
+    }
+    QList<T> out;
+    out.reserve(qsizetype(list->size()));
+    for (const Generic &item : *list) {
+        T one{};
+        if (!readNested(one, item, ctx, message, false))
+            return false;
+        out.append(std::move(one));
+    }
+    dest = std::move(out);
+    return true;
+}
+
+// styleOverride and generator stay free-form objects. Anything else is a type error.
+inline bool readJsonObject(QJsonObject &dest, const Generic &in, glz::context &ctx)
+{
+    if (!in.is_object()) {
+        rejectRead(ctx, "expected an object", {});
+        return false;
+    }
+    const QJsonValue value = toQJson(in);
+    if (!value.isObject()) {
+        rejectRead(ctx, "expected an object", {});
+        return false;
+    }
+    dest = value.toObject();
+    return true;
 }
 
 // The name table of a Glaze enum meta is the only one: the lenient UI and MCP parsers go through

@@ -331,14 +331,16 @@ QJsonObject textHighlightToJson(const TextHighlight &h)
     return json::writeTextObject(h);
 }
 
-TextHighlight textHighlightFromJson(const QJsonObject &o, const TextHighlight &fallback)
+Expected<TextHighlight> textHighlightFromJson(const QJsonObject &o, const TextHighlight &fallback)
 {
     if (o.isEmpty())
         return fallback;
     json::Generic doc = json::toGeneric(o);
     migrateHighlightJson(&doc);
     TextHighlight h = fallback;
-    return json::readTextOver(h, doc, "text highlight") ? h : fallback;
+    if (!json::readTextOver(h, doc, "text highlight"))
+        return std::unexpected(QStringLiteral("unreadable text highlight"));
+    return h;
 }
 
 QJsonObject wordAccentToJson(const WordAccent &a)
@@ -346,10 +348,10 @@ QJsonObject wordAccentToJson(const WordAccent &a)
     return json::writeTextObject(a);
 }
 
-WordAccent wordAccentFromJson(const QJsonObject &o)
+Expected<WordAccent> wordAccentFromJson(const QJsonObject &o)
 {
     if (o.isEmpty())
-        return {}; // projects predating style packs: no accent at all
+        return WordAccent{}; // projects predating style packs: no accent at all
     json::Generic doc = json::toGeneric(o);
     if (auto *object = doc.get_if<json::text::Object>())
         migrateHighlightJson(json::text::member(*object, "highlight"));
@@ -361,7 +363,7 @@ QJsonArray wordRolesToJson(const QList<WordRoleStyle> &roles)
     return QJsonDocument::fromJson(json::write(roles)).array();
 }
 
-QList<WordRoleStyle> wordRolesFromJson(const QJsonArray &array)
+Expected<QList<WordRoleStyle>> wordRolesFromJson(const QJsonArray &array)
 {
     json::Generic doc = json::toGeneric(array);
     migrateWordRolesJson(doc);
@@ -666,7 +668,11 @@ void migrateTextStyleJson(json::Generic &style)
         }
         if (Generic *animation = json::text::member(*object, "animation"))
             migrateTextAnimationSetJson(*animation);
-        layers = json::readTolerant<QList<TextShadingLayer>>(json::writeGeneric(*layersJson)).value_or(QList<TextShadingLayer>{});
+        Expected<QList<TextShadingLayer>> parsedLayers =
+            json::readTolerant<QList<TextShadingLayer>>(json::writeGeneric(*layersJson));
+        if (!parsedLayers)
+            return;
+        layers = std::move(*parsedLayers);
     }
 
     // T4: a keyframe key is a layer path; the flat names map onto the stack, and a key for a
@@ -695,10 +701,10 @@ void migrateTextStyleJson(json::Generic &style)
         migrateWordRolesJson(*roles);
 }
 
-TextStyle textStyleFromJson(const QJsonObject &o)
+Expected<TextStyle> textStyleFromJson(const QJsonObject &o)
 {
     if (o.isEmpty())
-        return {}; // old projects: keep defaults
+        return TextStyle{}; // old projects: keep defaults
     json::Generic doc = json::toGeneric(o);
     migrateTextStyleJson(doc);
     return json::readTextGeneric<TextStyle>(doc, "text style");
@@ -732,8 +738,10 @@ QJsonObject captionLayoutToJson(const CaptionLayout &l)
     return json::writeTextObject(l);
 }
 
-CaptionLayout captionLayoutFromJson(const QJsonObject &o)
+Expected<CaptionLayout> captionLayoutFromJson(const QJsonObject &o)
 {
+    if (o.isEmpty())
+        return CaptionLayout{};
     return json::readTextGeneric<CaptionLayout>(json::toGeneric(o), "caption layout");
 }
 
@@ -747,10 +755,13 @@ QJsonArray textPresetEffectsToJson(const QList<TextPresetEffect> &effects)
     return QJsonDocument::fromJson(json::write(effects)).array();
 }
 
-QList<TextPresetEffect> textPresetEffectsFromJson(const QJsonArray &array)
+Expected<QList<TextPresetEffect>> textPresetEffectsFromJson(const QJsonArray &array)
 {
-    QList<TextPresetEffect> effects = json::readTextGeneric<QList<TextPresetEffect>>(json::toGeneric(array), "preset effects");
-    effects.removeIf([](const TextPresetEffect &effect) { return effect.id.isEmpty(); });
+    Expected<QList<TextPresetEffect>> effects =
+        json::readTextGeneric<QList<TextPresetEffect>>(json::toGeneric(array), "preset effects");
+    if (!effects)
+        return effects;
+    effects->removeIf([](const TextPresetEffect &effect) { return effect.id.isEmpty(); });
     return effects;
 }
 
@@ -782,8 +793,16 @@ std::optional<TextPreset> textPresetFromJson(const QJsonObject &o)
     p.order = o.value(QStringLiteral("order")).toInt();
     for (const QJsonValue &tag : o.value(QStringLiteral("tags")).toArray())
         p.tags.append(tag.toString());
-    p.style = textStyleFromJson(o.value(QStringLiteral("style")).toObject());
-    p.effects = textPresetEffectsFromJson(o.value(QStringLiteral("effects")).toArray());
+    Expected<TextStyle> style = textStyleFromJson(o.value(QStringLiteral("style")).toObject());
+    if (!style)
+        return std::nullopt;
+    p.style = std::move(*style);
+    if (o.contains(QStringLiteral("effects"))) {
+        Expected<QList<TextPresetEffect>> effects = textPresetEffectsFromJson(o.value(QStringLiteral("effects")).toArray());
+        if (!effects)
+            return std::nullopt;
+        p.effects = std::move(*effects);
+    }
     return p;
 }
 

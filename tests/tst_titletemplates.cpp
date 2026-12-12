@@ -151,7 +151,7 @@ void TitleTemplatesTest::scrollSurvivesJson()
     drift::TextStyle s;
     s.scroll = drift::TextScroll::CrawlRight;
     s.scrollEnterOffscreen = false;
-    const drift::TextStyle back = drift::textStyleFromJson(drift::textStyleToJson(s));
+    const drift::TextStyle back = drift::textStyleFromJson(drift::textStyleToJson(s)).value();
     QCOMPARE(back.scroll, drift::TextScroll::CrawlRight);
     QVERIFY(!back.scrollEnterOffscreen);
     QVERIFY(back.scrollExitOffscreen);

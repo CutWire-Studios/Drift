@@ -711,18 +711,16 @@ QJsonObject shapeStyleToJson(const ShapeStyle &s)
     return QJsonDocument::fromJson(json::write(s)).object();
 }
 
-ShapeStyle shapeStyleFromJson(const QJsonObject &o)
+Expected<ShapeStyle> shapeStyleFromJson(const QJsonObject &o)
 {
     if (o.isEmpty())
-        return {};
+        return ShapeStyle{};
     json::Generic doc = json::toGeneric(o);
     migrateShapeStyleJson(doc);
-    const Expected<ShapeStyle> style = json::readGeneric<ShapeStyle>(doc);
-    if (!style) {
-        qWarning().noquote() << "Ignoring unreadable shape style:" << style.error();
-        return {};
-    }
-    return *style;
+    Expected<ShapeStyle> style = json::readGeneric<ShapeStyle>(doc);
+    if (!style)
+        qWarning().noquote() << "Unreadable shape style:" << style.error();
+    return style;
 }
 
 } // namespace drift

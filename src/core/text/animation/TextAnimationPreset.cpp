@@ -454,7 +454,8 @@ ResolvedPresetSlot resolvePresetSlot(const TextAnimationPreset &preset, const QM
             params.insert(it.key(), *it);
     }
     for (const QJsonValue &v : substituteTextAnimationParams(preset.animators, params, preset).toArray())
-        out.animators.append(textAnimatorFromJson(v.toObject()));
+        if (auto animator = textAnimatorFromJson(v.toObject()))
+            out.animators.append(std::move(*animator));
     if (out.animators.isEmpty())
         return out;
 
@@ -467,10 +468,11 @@ ResolvedPresetSlot resolvePresetSlot(const TextAnimationPreset &preset, const QM
         }
     }
     if (!preset.caret.isEmpty()) {
-        const TextCaret caret = textCaretFromJson(substituteTextAnimationParams(preset.caret, params, preset).toObject());
-        out.caret = caret;
-        if (caret.enabled && kind == TextAnimSlotKind::In)
-            out.delayUs = caret.leadUs;
+        if (auto caret = textCaretFromJson(substituteTextAnimationParams(preset.caret, params, preset).toObject())) {
+            if (caret->enabled && kind == TextAnimSlotKind::In)
+                out.delayUs = caret->leadUs;
+            out.caret = std::move(*caret);
+        }
     }
     if (kind == TextAnimSlotKind::Loop)
         out.periodUs = secondsToUs(scalarParam(params, QStringLiteral("period"), 0.0));

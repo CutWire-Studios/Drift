@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/base/Expected.h"
 #include "core/base/Time.h"
 
 #include <QJsonObject>
@@ -59,9 +60,9 @@ static_assert(std::is_aggregate_v<SourceMarker>);
 
 // Defined in Transcript.cpp, which holds their Glaze meta until the project switch-over.
 QJsonObject toJson(const SourceRange &range);
-SourceRange sourceRangeFromJson(const QJsonObject &object);
+[[nodiscard]] Expected<SourceRange> sourceRangeFromJson(const QJsonObject &object);
 QJsonObject toJson(const SourceMarker &marker);
-SourceMarker sourceMarkerFromJson(const QJsonObject &object);
+[[nodiscard]] Expected<SourceMarker> sourceMarkerFromJson(const QJsonObject &object);
 
 // Where source time `t` of a file lands in a render of [trimIn, ...) played at `speed`, clamped
 // to the render's length.

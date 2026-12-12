@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/effects/BlendMode.h"
+#include "core/base/Expected.h"
 #include "core/animation/Keyframe.h"
 #include "core/text/animation/TextParamSpec.h"
 #include "core/project/sources/VectorSource.h"
@@ -227,8 +228,8 @@ const QList<TextEffectSpec> &textShaderEffectSpecs();
 const TextEffectSpec *textShaderEffectSpec(const QString &id);
 
 QJsonObject textPaintToJson(const TextPaint &paint);
-TextPaint textPaintFromJson(const QJsonObject &o);
+[[nodiscard]] Expected<TextPaint> textPaintFromJson(const QJsonObject &o);
 QJsonObject textShadingLayerToJson(const TextShadingLayer &layer);
-TextShadingLayer textShadingLayerFromJson(const QJsonObject &o);
+[[nodiscard]] Expected<TextShadingLayer> textShadingLayerFromJson(const QJsonObject &o);
 
 } // namespace drift

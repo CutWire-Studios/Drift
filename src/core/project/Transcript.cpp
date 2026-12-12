@@ -219,14 +219,14 @@ QJsonObject toJson(const SourceRange &range)
     return QJsonDocument::fromJson(json::write(range)).object();
 }
 
-SourceRange sourceRangeFromJson(const QJsonObject &object)
+Expected<SourceRange> sourceRangeFromJson(const QJsonObject &object)
 {
-    const Expected<SourceRange> range = json::readGeneric<SourceRange>(json::toGeneric(object));
-    if (!range) {
-        qWarning().noquote() << "Ignoring unreadable source range:" << range.error();
-        return {};
-    }
-    return *range;
+    if (object.isEmpty())
+        return SourceRange{};
+    Expected<SourceRange> range = json::readGeneric<SourceRange>(json::toGeneric(object));
+    if (!range)
+        qWarning().noquote() << "Unreadable source range:" << range.error();
+    return range;
 }
 
 QJsonObject toJson(const SourceMarker &marker)
@@ -234,14 +234,14 @@ QJsonObject toJson(const SourceMarker &marker)
     return QJsonDocument::fromJson(json::write(marker)).object();
 }
 
-SourceMarker sourceMarkerFromJson(const QJsonObject &object)
+Expected<SourceMarker> sourceMarkerFromJson(const QJsonObject &object)
 {
-    const Expected<SourceMarker> marker = json::readGeneric<SourceMarker>(json::toGeneric(object));
-    if (!marker) {
-        qWarning().noquote() << "Ignoring unreadable source marker:" << marker.error();
-        return {};
-    }
-    return *marker;
+    if (object.isEmpty())
+        return SourceMarker{};
+    Expected<SourceMarker> marker = json::readGeneric<SourceMarker>(json::toGeneric(object));
+    if (!marker)
+        qWarning().noquote() << "Unreadable source marker:" << marker.error();
+    return marker;
 }
 
 QList<TranscriptPhrase> packTranscriptPhrases(const Transcript &transcript, TimeUs inUs, TimeUs outUs,

@@ -154,7 +154,7 @@ struct CaptionLayout
 };
 
 QJsonObject captionLayoutToJson(const CaptionLayout &layout);
-CaptionLayout captionLayoutFromJson(const QJsonObject &o);
+[[nodiscard]] Expected<CaptionLayout> captionLayoutFromJson(const QJsonObject &o);
 
 struct TextStyle
 {
@@ -284,7 +284,7 @@ struct TextPresetEffect
 };
 
 QJsonArray textPresetEffectsToJson(const QList<TextPresetEffect> &effects);
-QList<TextPresetEffect> textPresetEffectsFromJson(const QJsonArray &array);
+[[nodiscard]] Expected<QList<TextPresetEffect>> textPresetEffectsFromJson(const QJsonArray &array);
 
 struct TextPreset
 {
@@ -349,13 +349,13 @@ std::optional<TextStyle> textStyleForPresetId(const QString &id);
 // Shared with the project file format, which is why these live here rather than in Project.cpp:
 // the user preset store writes the same style objects and must inherit the same key migrations.
 QJsonObject textHighlightToJson(const TextHighlight &h);
-TextHighlight textHighlightFromJson(const QJsonObject &o, const TextHighlight &fallback);
+[[nodiscard]] Expected<TextHighlight> textHighlightFromJson(const QJsonObject &o, const TextHighlight &fallback);
 QJsonObject wordAccentToJson(const WordAccent &a);
-WordAccent wordAccentFromJson(const QJsonObject &o);
+[[nodiscard]] Expected<WordAccent> wordAccentFromJson(const QJsonObject &o);
 QJsonArray wordRolesToJson(const QList<WordRoleStyle> &roles);
-QList<WordRoleStyle> wordRolesFromJson(const QJsonArray &array);
+[[nodiscard]] Expected<QList<WordRoleStyle>> wordRolesFromJson(const QJsonArray &array);
 QJsonObject textStyleToJson(const TextStyle &s);
 // Reads both the v7 layered form and the flat v6 form (migrated into layers and preset slots).
-TextStyle textStyleFromJson(const QJsonObject &o);
+[[nodiscard]] Expected<TextStyle> textStyleFromJson(const QJsonObject &o);
 
 } // namespace drift

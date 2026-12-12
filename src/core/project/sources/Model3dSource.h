@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/animation/Keyframe.h"
+#include "core/base/Expected.h"
 #include "core/base/Time.h"
 #include "core/project/sources/VectorSource.h"
 
@@ -103,7 +104,7 @@ struct Model3dSource
     Model3dSource resolvedAt(TimeUs clipTimeUs) const;
 
     QJsonObject toJson() const;
-    static Model3dSource fromJson(const QJsonObject &o);
+    [[nodiscard]] static Expected<Model3dSource> fromJson(const QJsonObject &o);
 };
 
 // Fixed order: ambient, modelScale, modelScaleZ, then each light's x, y, z, intensity, radius, cone, aimX, aimY.

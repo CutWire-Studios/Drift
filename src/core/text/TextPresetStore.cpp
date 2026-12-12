@@ -64,8 +64,12 @@ TextPreset presetFromRecord(const TextPresetRecord &record, bool keepId)
     json::Generic style = record.style;
     migrateTextStyleJson(style);
     const auto *fields = style.get_if<json::Generic::object_t>();
-    if (fields && !fields->empty())
-        preset.style = json::readTextGeneric<TextStyle>(style, "text preset style");
+    if (fields && !fields->empty()) {
+        Expected<TextStyle> parsed = json::readTextGeneric<TextStyle>(style, "text preset style");
+        if (!parsed)
+            return {};
+        preset.style = std::move(*parsed);
+    }
     if (record.effects) {
         for (const TextPresetEffect &effect : *record.effects) {
             if (!effect.id.isEmpty())

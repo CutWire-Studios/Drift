@@ -39,17 +39,6 @@ QJsonObject toObject(const T &value)
     return QJsonDocument::fromJson(json::write(value)).object();
 }
 
-template <class T>
-T readOrDefault(const Generic &doc, const char *what)
-{
-    Expected<T> value = json::readGeneric<T>(doc);
-    if (!value) {
-        qWarning().noquote() << "Ignoring an unreadable" << what << ":" << value.error();
-        return {};
-    }
-    return std::move(*value);
-}
-
 Generic *member(Object &object, std::string_view key)
 {
     const auto it = object.find(key);
@@ -117,19 +106,6 @@ Generic emptyObject()
 QString mintId()
 {
     return QUuid::createUuid().toString(QUuid::WithoutBraces);
-}
-
-// Old readers ignored a source frame that was not four numbers.
-void dropMalformedSourceFrame(Object &object)
-{
-    const Generic *frame = member(object, "sourceFrame");
-    if (!frame)
-        return;
-    const auto *array = frame->get_if<Generic::array_t>();
-    const bool ok = array && array->size() == 4
-                    && std::ranges::all_of(*array, [](const Generic &item) { return item.is_number(); });
-    if (!ok)
-        object.erase(std::string_view("sourceFrame"));
 }
 
 // Clip animations are written with kind "none" in files before v48; the wrapper keeps that spelling
@@ -240,7 +216,6 @@ void migrateClipV1Json(json::Generic &clip, const QList<QString> &assetOrder)
     const int assetIndex = int(numberOf(*old, "assetIndex", -1));
     if (assetIndex >= 0 && assetIndex < assetOrder.size())
         put(out, "assetId", string(assetOrder.at(assetIndex)));
-    dropMalformedSourceFrame(*out.get_if<Object>());
     clip = std::move(out);
 }
 
@@ -310,18 +285,25 @@ void migrateClipJson(json::Generic &clip, int version, int canvasW, int canvasH,
             for (const char *key : {"posX", "posY", "scale"})
                 object->erase(std::string_view(key));
         } else {
-            const auto legacyTrack = [&](std::string_view key) {
+            const auto legacyTrack = [&](std::string_view key) -> std::optional<KeyframeTrack<double>> {
                 Generic *value = member(*object, key);
                 if (!value || !value->is_object())
                     return KeyframeTrack<double>{};
                 migrateKeyframesJson(*value);
-                return readOrDefault<KeyframeTrack<double>>(*value, "keyframes");
+                Expected<KeyframeTrack<double>> parsed = json::readGeneric<KeyframeTrack<double>>(*value);
+                if (!parsed) {
+                    qWarning().noquote() << "Unreadable keyframes:" << parsed.error();
+                    return std::nullopt;
+                }
+                return std::move(*parsed);
             };
-            const KeyframeTrack<double> posX = legacyTrack("posX");
-            const KeyframeTrack<double> posY = legacyTrack("posY");
-            const KeyframeTrack<double> scale = legacyTrack("scale");
+            const std::optional<KeyframeTrack<double>> posX = legacyTrack("posX");
+            const std::optional<KeyframeTrack<double>> posY = legacyTrack("posY");
+            const std::optional<KeyframeTrack<double>> scale = legacyTrack("scale");
+            if (!posX || !posY || !scale)
+                return;
             Clip scratch;
-            applyLegacyFractionalLayout(scratch, posX, posY, scale, qMax(1, canvasW), qMax(1, canvasH));
+            applyLegacyFractionalLayout(scratch, *posX, *posY, *scale, qMax(1, canvasW), qMax(1, canvasH));
             put(clip, "positionX", json::toGeneric(scratch.positionX));
             put(clip, "positionY", json::toGeneric(scratch.positionY));
             put(clip, "scaleX", json::toGeneric(scratch.scaleX));
@@ -372,7 +354,6 @@ void migrateClipJson(json::Generic &clip, int version, int canvasW, int canvasH,
         for (Generic &effect : *effects)
             migrateEffectJson(effect);
     }
-    dropMalformedSourceFrame(*object);
 }
 
 void migrateAssetJson(json::Generic &asset, int version)
@@ -392,7 +373,6 @@ void migrateAssetJson(json::Generic &asset, int version)
         put(out, "durationUs", integer(secondsToUs(numberOf(*object, "durationSeconds", 0.0))));
         if (const Generic *frame = member(*object, "sourceFrame"))
             put(out, "sourceFrame", *frame);
-        dropMalformedSourceFrame(*out.get_if<Object>());
         asset = std::move(out);
         return;
     }
@@ -403,7 +383,6 @@ void migrateAssetJson(json::Generic &asset, int version)
     if (!object->contains(std::string_view("hasAudio"))
         && (numberOf(*object, "channels", 0) > 0 || numberOf(*object, "sampleRate", 0) > 0))
         put(asset, "hasAudio", flag(true));
-    dropMalformedSourceFrame(*object);
 }
 
 void migrateTrackJson(json::Generic &track)
@@ -455,77 +434,9 @@ QJsonObject transitionToJson(const Transition &t)
     return toObject(t);
 }
 
-Transition transitionFromJson(const QJsonObject &o)
-{
-    if (o.isEmpty())
-        return {};
-    Generic doc = json::toGeneric(o);
-    migrateTransitionJson(doc);
-    return readOrDefault<Transition>(doc, "transition");
-}
-
-QJsonObject backgroundToJson(const Background &bg)
-{
-    return toObject(bg);
-}
-
-Background backgroundFromJson(const QJsonObject &o)
-{
-    if (o.isEmpty())
-        return {}; // old projects: default solid black
-    return readOrDefault<Background>(json::toGeneric(o), "background");
-}
-
-Clip clipFromJsonV2(const QJsonObject &object, int version, int canvasW = 1920, int canvasH = 1080)
-{
-    Generic doc = json::toGeneric(object);
-    QString legacyStabilizePath;
-    migrateClipJson(doc, version, canvasW, canvasH, &legacyStabilizePath);
-
-    // What a missing text, shape or source object read as, so a clip without them keeps it.
-    Clip clip;
-    clip.textStyle = textStyleFromJson({});
-    clip.shapeStyle = shapeStyleFromJson({});
-    clip.vector = VectorSource::fromJson({});
-    clip.model3d = Model3dSource::fromJson({});
-    clip.pdf = PdfSource::fromJson({});
-    clip.procedural = ProceduralSource::fromJson({});
-
-    const QByteArray bytes = json::writeGeneric(doc);
-    const std::string_view text(bytes.constData(), size_t(bytes.size()));
-    if (const auto ec = glz::read<json::detail::kReadOpts>(clip, text))
-        qWarning().noquote() << "Ignoring an unreadable clip:" << QString::fromStdString(glz::format_error(ec, text));
-    clip.legacyStabilizePath = legacyStabilizePath;
-    normalizeClipAfterRead(clip);
-    sortSubtitleCues(clip.subtitleCues);
-    migrateClipFadeLayers(clip, version);
-    return clip;
-}
-
-Clip clipFromJsonV1(const QJsonObject &object, const QList<QString> &assetOrder)
-{
-    Generic doc = json::toGeneric(object);
-    migrateClipV1Json(doc, assetOrder);
-    return readOrDefault<Clip>(doc, "clip");
-}
-
 QJsonObject assetToJson(const MediaAsset &asset)
 {
     return toObject(AssetEntry{asset, {}});
-}
-
-MediaAsset assetFromJsonV2(const QJsonObject &object)
-{
-    Generic doc = json::toGeneric(object);
-    migrateAssetJson(doc, 2);
-    return readOrDefault<AssetEntry>(doc, "asset").asset;
-}
-
-MediaAsset assetFromJsonV1(const QJsonObject &object)
-{
-    Generic doc = json::toGeneric(object);
-    migrateAssetJson(doc, 1);
-    return readOrDefault<AssetEntry>(doc, "asset").asset;
 }
 
 } // namespace

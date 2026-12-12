@@ -159,7 +159,8 @@ TextStyle captionCueStyle(const TextStyle &clipStyle, const SubtitleCue &cue)
         QJsonObject merged = textStyleToJson(style);
         for (auto it = cue.styleOverride.constBegin(); it != cue.styleOverride.constEnd(); ++it)
             merged.insert(it.key(), it.value());
-        style = textStyleFromJson(merged);
+        if (Expected<TextStyle> parsed = textStyleFromJson(merged))
+            style = std::move(*parsed);
     }
     if (style.caption.caseOverride != TextCase::None)
         style.textCase = style.caption.caseOverride;

@@ -429,10 +429,10 @@ QJsonObject textPaintToJson(const TextPaint &paint)
     return json::writeTextObject(paint);
 }
 
-TextPaint textPaintFromJson(const QJsonObject &o)
+Expected<TextPaint> textPaintFromJson(const QJsonObject &o)
 {
     if (o.isEmpty())
-        return {};
+        return TextPaint{};
     json::Generic doc = json::toGeneric(o);
     migrateTextPaintJson(doc);
     return json::readTextGeneric<TextPaint>(doc, "text paint");
@@ -443,8 +443,10 @@ QJsonObject textShadingLayerToJson(const TextShadingLayer &layer)
     return json::writeTextObject(layer);
 }
 
-TextShadingLayer textShadingLayerFromJson(const QJsonObject &o)
+Expected<TextShadingLayer> textShadingLayerFromJson(const QJsonObject &o)
 {
+    if (o.isEmpty())
+        return TextShadingLayer{};
     json::Generic doc = json::toGeneric(o);
     migrateTextShadingLayerJson(doc);
     return json::readTextGeneric<TextShadingLayer>(doc, "text layer");

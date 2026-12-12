@@ -13571,7 +13571,7 @@ void EngineTest::wordRolesRoundTrip()
     layer.scopeRole = 3;
     style.layers.append(layer);
 
-    const drift::TextStyle loaded = drift::textStyleFromJson(drift::textStyleToJson(style));
+    const drift::TextStyle loaded = drift::textStyleFromJson(drift::textStyleToJson(style)).value();
     QCOMPARE(loaded.roles.size(), 2);
     QVERIFY(loaded.roles.at(1) == active);
     QCOMPARE(loaded.layers.last().scope, drift::TextLayerScope::Role);

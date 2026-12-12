@@ -1383,17 +1383,20 @@ void AppController::applyTextStylePatch(drift::TextStyle &s, const QVariantMap &
         const QJsonObject patch = QJsonObject::fromVariantMap(m.value(QStringLiteral("caption")).toMap());
         for (auto it = patch.constBegin(); it != patch.constEnd(); ++it)
             caption.insert(it.key(), it.value());
-        s.caption = drift::captionLayoutFromJson(caption);
+        if (auto layout = drift::captionLayoutFromJson(caption))
+            s.caption = std::move(*layout);
     }
     if (m.contains(QStringLiteral("solid3d"))) {
         QJsonObject solid = drift::textSolidToJson(s.solid3d);
         const QJsonObject patch = QJsonObject::fromVariantMap(m.value(QStringLiteral("solid3d")).toMap());
         for (auto it = patch.constBegin(); it != patch.constEnd(); ++it)
             solid.insert(it.key(), it.value());
-        s.solid3d = drift::textSolidFromJson(solid);
+        if (auto solid3d = drift::textSolidFromJson(solid))
+            s.solid3d = std::move(*solid3d);
     }
     if (m.contains(QStringLiteral("roles")))
-        s.roles = drift::wordRolesFromJson(QJsonArray::fromVariantList(m.value(QStringLiteral("roles")).toList()));
+        if (auto roles = drift::wordRolesFromJson(QJsonArray::fromVariantList(m.value(QStringLiteral("roles")).toList())))
+            s.roles = std::move(*roles);
     if (m.contains(QStringLiteral("roleEdit"))) {
         const QVariantMap edit = m.value(QStringLiteral("roleEdit")).toMap();
         const int role = edit.value(QStringLiteral("role")).toInt();

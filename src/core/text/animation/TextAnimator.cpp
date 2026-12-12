@@ -1119,21 +1119,23 @@ QJsonValue textAnimParamToJson(const TextAnimParam &p)
     return json::toQJsonValue(json::write(p));
 }
 
-TextAnimParam textAnimParamFromJson(const QJsonValue &v, double fallback)
+Expected<TextAnimParam> textAnimParamFromJson(const QJsonValue &v, double fallback)
 {
-    TextAnimParam p(fallback);
-    if (v.isDouble()) {
-        p.value = v.toDouble();
-    } else if (v.isObject()) {
-        Generic doc = json::toGenericValue(v);
-        if (auto *object = doc.get_if<Object>()) {
-            if (!json::text::member(*object, "value"))
-                (*object)["value"] = json::text::number(fallback);
-            migrateParamJson(&doc);
-        }
-        p = json::readTextGeneric<TextAnimParam>(doc, "text animation parameter");
+    if (v.isDouble() || v.isNull() || v.isUndefined()) {
+        TextAnimParam p(fallback);
+        if (v.isDouble())
+            p.value = v.toDouble();
+        return p;
     }
-    return p;
+    if (!v.isObject())
+        return std::unexpected(QStringLiteral("text animation parameter must be a number or an object"));
+    Generic doc = json::toGenericValue(v);
+    if (auto *object = doc.get_if<Object>()) {
+        if (!json::text::member(*object, "value"))
+            (*object)["value"] = json::text::number(fallback);
+        migrateParamJson(&doc);
+    }
+    return json::readTextGeneric<TextAnimParam>(doc, "text animation parameter");
 }
 
 QJsonValue textEaseSpecToJson(const TextEaseSpec &e)
@@ -1141,10 +1143,12 @@ QJsonValue textEaseSpecToJson(const TextEaseSpec &e)
     return json::toQJsonValue(json::write(e));
 }
 
-TextEaseSpec textEaseSpecFromJson(const QJsonValue &v)
+Expected<TextEaseSpec> textEaseSpecFromJson(const QJsonValue &v)
 {
+    if (v.isNull() || v.isUndefined())
+        return TextEaseSpec{};
     if (!v.isString() && !v.isObject())
-        return {};
+        return std::unexpected(QStringLiteral("text ease must be a string or an object"));
     Generic doc = json::toGenericValue(v);
     migrateTextEaseJson(doc);
     return json::readTextGeneric<TextEaseSpec>(doc, "text ease");
@@ -1155,8 +1159,10 @@ QJsonObject textRangeSelectorToJson(const TextRangeSelector &s)
     return json::writeTextObject(s);
 }
 
-TextRangeSelector textRangeSelectorFromJson(const QJsonObject &o)
+Expected<TextRangeSelector> textRangeSelectorFromJson(const QJsonObject &o)
 {
+    if (o.isEmpty())
+        return TextRangeSelector{};
     Generic doc = json::toGeneric(o);
     migrateSelectorJson(doc);
     return json::readTextGeneric<TextRangeSelector>(doc, "text selector");
@@ -1174,8 +1180,10 @@ QJsonObject textAnimatorToJson(const TextAnimator &a)
     return json::writeTextObject(a);
 }
 
-TextAnimator textAnimatorFromJson(const QJsonObject &o)
+Expected<TextAnimator> textAnimatorFromJson(const QJsonObject &o)
 {
+    if (o.isEmpty())
+        return TextAnimator{};
     Generic doc = json::toGeneric(o);
     migrateTextAnimatorJson(doc);
     return json::readTextGeneric<TextAnimator>(doc, "text animator");
@@ -1186,10 +1194,10 @@ QJsonObject textCaretToJson(const TextCaret &c)
     return json::writeTextObject(c);
 }
 
-TextCaret textCaretFromJson(const QJsonObject &o)
+Expected<TextCaret> textCaretFromJson(const QJsonObject &o)
 {
     if (o.isEmpty())
-        return {};
+        return TextCaret{};
     Generic doc = json::toGeneric(o);
     migrateTextCaretJson(doc);
     return json::readTextGeneric<TextCaret>(doc, "text caret");
@@ -1200,8 +1208,10 @@ QJsonObject textAnimationSlotToJson(const TextAnimationSlot &s)
     return json::writeTextObject(s);
 }
 
-TextAnimationSlot textAnimationSlotFromJson(const QJsonObject &o)
+Expected<TextAnimationSlot> textAnimationSlotFromJson(const QJsonObject &o)
 {
+    if (o.isEmpty())
+        return TextAnimationSlot{};
     Generic doc = json::toGeneric(o);
     migrateTextAnimationSlotJson(doc);
     return json::readTextGeneric<TextAnimationSlot>(doc, "text animation slot");
@@ -1212,8 +1222,10 @@ QJsonObject textAnimationSetToJson(const TextAnimationSet &set)
     return json::writeTextObject(set);
 }
 
-TextAnimationSet textAnimationSetFromJson(const QJsonObject &o)
+Expected<TextAnimationSet> textAnimationSetFromJson(const QJsonObject &o)
 {
+    if (o.isEmpty())
+        return TextAnimationSet{};
     Generic doc = json::toGeneric(o);
     migrateTextAnimationSetJson(doc);
     return json::readTextGeneric<TextAnimationSet>(doc, "text animation");

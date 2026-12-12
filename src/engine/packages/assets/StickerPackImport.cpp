@@ -4,6 +4,7 @@
 #include "core/base/ZipArchive.h"
 
 #include <QCoreApplication>
+#include <QDebug>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -288,7 +289,14 @@ StickerPackLayout planStickerPack(const QStringList &imagePaths, const QByteArra
     StickerPackLayout layout;
     layout.name = fallbackName.trimmed().isEmpty() ? QCoreApplication::translate("StickerPackImport", "Custom stickers") : fallbackName.trimmed();
 
-    const ImportManifestJson root = drift::json::readTolerant<ImportManifestJson>(manifestJson).value_or(ImportManifestJson());
+    ImportManifestJson root;
+    if (!manifestJson.trimmed().isEmpty()) {
+        const auto parsed = drift::json::readTolerant<ImportManifestJson>(manifestJson);
+        if (!parsed)
+            qWarning().noquote() << "Could not read sticker manifest:" << parsed.error();
+        else
+            root = *parsed;
+    }
     const std::vector<ImportManifestCategoryJson> declared = root.categories.value_or(std::vector<ImportManifestCategoryJson>());
     if (const QString name = root.name.value_or(QString()).trimmed(); !name.isEmpty())
         layout.name = name;

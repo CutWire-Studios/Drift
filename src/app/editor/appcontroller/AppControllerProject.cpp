@@ -82,9 +82,8 @@ QByteArray AppController::serializeProjectJson() const
     for (const QJsonValue &id : guides.value(QStringLiteral("active")).toArray())
         guidesDoc.active.append(id.toString());
     for (const QJsonValue &value : guides.value(QStringLiteral("sets")).toArray()) {
-        const drift::GuideSet set = drift::guideSetFromJson(value.toObject());
-        if (!set.id.isEmpty())
-            guidesDoc.sets.push_back(set);
+        if (auto set = drift::guideSetFromJson(value.toObject()); set && !set->id.isEmpty())
+            guidesDoc.sets.push_back(std::move(*set));
     }
     session.guides = guidesDoc;
     parts.session = std::move(session);

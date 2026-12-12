@@ -37,10 +37,10 @@ QJsonObject textSolidToJson(const TextSolid &s)
     return json::writeTextObject(s);
 }
 
-TextSolid textSolidFromJson(const QJsonObject &o)
+Expected<TextSolid> textSolidFromJson(const QJsonObject &o)
 {
     if (o.isEmpty())
-        return {};
+        return TextSolid{};
     return json::readTextGeneric<TextSolid>(json::toGeneric(o), "text solid");
 }
 

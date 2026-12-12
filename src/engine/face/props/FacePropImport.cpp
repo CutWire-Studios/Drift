@@ -73,6 +73,47 @@ struct FacePropManifestFile
     std::optional<QVariantMap> params;
 };
 
+// Explicit metas: glaze's aggregate probe builds each member from glz::detail::any_t, and Clang
+// cannot construct std::optional<QStringList> that way (Qt's QList(const String&) then appends
+// ambiguously). Member pointers skip the probe.
+template <>
+struct glz::meta<FacePropParamsJson>
+{
+    using T = FacePropParamsJson;
+    static constexpr auto value = glz::object(
+        "occlusion", &T::occlusion, "occlusionDepth", &T::occlusionDepth, "occlusionOffset", &T::occlusionOffset,
+        "occlusionSize", &T::occlusionSize, "offsetX", &T::offsetX, "offsetY", &T::offsetY, "offsetZ", &T::offsetZ,
+        "rotX", &T::rotX, "rotY", &T::rotY, "rotZ", &T::rotZ, "scale", &T::scale);
+};
+
+template <>
+struct glz::meta<FacePropVariantJson>
+{
+    using T = FacePropVariantJson;
+    static constexpr auto value = glz::object(
+        "description", &T::description, "file", &T::file, "id", &T::id, "model", &T::model, "name", &T::name,
+        "params", &T::params, "tags", &T::tags, "thumbnail", &T::thumbnail);
+};
+
+template <>
+struct glz::meta<FacePropManifestJson>
+{
+    using T = FacePropManifestJson;
+    static constexpr auto value = glz::object(
+        "description", &T::description, "id", &T::id, "license", &T::license, "model", &T::model, "name", &T::name,
+        "params", &T::params, "schema", &T::schema, "tags", &T::tags, "thumbnail", &T::thumbnail, "type", &T::type,
+        "variants", &T::variants);
+};
+
+template <>
+struct glz::meta<FacePropManifestFile>
+{
+    using T = FacePropManifestFile;
+    static constexpr auto value = glz::object(
+        "description", &T::description, "id", &T::id, "license", &T::license, "model", &T::model, "name", &T::name,
+        "params", &T::params, "schema", &T::schema, "tags", &T::tags, "thumbnail", &T::thumbnail, "type", &T::type);
+};
+
 namespace {
 
 constexpr qint64 kMaxManifestBytes = 64 * 1024;

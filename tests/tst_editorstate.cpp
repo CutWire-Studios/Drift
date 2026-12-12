@@ -19737,7 +19737,7 @@ void EditorStateTest::trackingStabilizeIsOnePerClipAndSurvivesJson()
     stored.zoom = 1.75;
     stored.centerOnTrack = true;
     stored.restCamera = {1, 2, 3, 4, 5, 6};
-    const drift::MotionTracker back = drift::motionTrackerFromJson(drift::toJson(tracker));
+    const drift::MotionTracker back = drift::motionTrackerFromJson(drift::toJson(tracker)).value();
     QCOMPARE(back.targets.size(), 1);
     QVERIFY(back.targets.first().mode == drift::TrackerTarget::Mode::Stabilize);
     QVERIFY(back.targets.first().via == drift::TrackerTarget::Via::Camera);

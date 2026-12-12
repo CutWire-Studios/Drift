@@ -1,10 +1,91 @@
 #include "core/project/folder/ProjectSchema.h"
 
-#include "core/project/Project.h"
+#include "core/base/Json.h"
+#include "core/project/ProjectJson.h"
+#include "core/project/SaveFileJson.h"
 #include "core/project/folder/ProjectFormat.h"
 
+#include <QHash>
 #include <QJsonArray>
+#include <QJsonDocument>
 #include <QRegularExpression>
+
+namespace drift::projdir {
+
+// Folder files that are not one of the project structs. Glaze meta lives here, not in an anonymous
+// namespace: a reflected aggregate needs linkage.
+struct TemplateParamFile
+{
+    std::optional<QString> defaultValue;
+    std::optional<QString> label;
+    QString name;
+    std::optional<std::vector<QString>> options;
+    QString type;
+};
+
+struct TemplateFile
+{
+    std::optional<QString> data;
+    std::optional<QString> description;
+    QString name;
+    std::optional<QString> output;
+    std::vector<TemplateParamFile> params;
+};
+
+struct SequenceFile
+{
+    QString id;
+};
+
+struct BinFile
+{
+    QStringList assetOrder;
+    QList<BinFolder> folders;
+};
+
+struct MarkersFile
+{
+    QList<Bookmark> markers;
+};
+
+} // namespace drift::projdir
+
+template <>
+struct glz::meta<drift::projdir::TemplateParamFile>
+{
+    using T = drift::projdir::TemplateParamFile;
+    static constexpr auto value = glz::object("default", &T::defaultValue, "label", &T::label, "name", &T::name,
+                                              "options", &T::options, "type", &T::type);
+};
+
+template <>
+struct glz::meta<drift::projdir::TemplateFile>
+{
+    using T = drift::projdir::TemplateFile;
+    static constexpr auto value = glz::object("data", &T::data, "description", &T::description, "name", &T::name,
+                                              "output", &T::output, "params", &T::params);
+};
+
+template <>
+struct glz::meta<drift::projdir::SequenceFile>
+{
+    using T = drift::projdir::SequenceFile;
+    static constexpr auto value = glz::object("id", &T::id);
+};
+
+template <>
+struct glz::meta<drift::projdir::BinFile>
+{
+    using T = drift::projdir::BinFile;
+    static constexpr auto value = glz::object("assetOrder", &T::assetOrder, "folders", &T::folders);
+};
+
+template <>
+struct glz::meta<drift::projdir::MarkersFile>
+{
+    using T = drift::projdir::MarkersFile;
+    static constexpr auto value = glz::object("markers", &T::markers);
+};
 
 namespace drift::projdir {
 
@@ -321,108 +402,149 @@ QList<KindDesc> build()
     return kinds;
 }
 
-QJsonObject typeSchema(const FieldDesc &field)
+template <class T>
+QJsonObject glazeSchema()
 {
-    const auto itemSchema = [](const QString &items) -> QJsonObject {
-        if (items == QLatin1String("clip"))
-            return {{QStringLiteral("$ref"), QStringLiteral("#/$defs/clip")}};
-        if (items.isEmpty() || items == QLatin1String("any"))
-            return {};
-        return {{QStringLiteral("type"), items}};
-    };
-    QJsonObject out;
-    if (field.type == QLatin1String("keyframes")) {
-        out.insert(QStringLiteral("$ref"), QStringLiteral("#/$defs/keyframes"));
-    } else if (field.type == QLatin1String("effects")) {
-        out = {{QStringLiteral("type"), QStringLiteral("array")},
-               {QStringLiteral("items"), QJsonObject{{QStringLiteral("$ref"), QStringLiteral("#/$defs/effect")}}}};
-    } else if (field.type == QLatin1String("any")) {
-        // no constraint
-    } else {
-        out.insert(QStringLiteral("type"), field.type);
-        if (field.type == QLatin1String("array") && !field.items.isEmpty())
-            out.insert(QStringLiteral("items"), itemSchema(field.items));
-    }
-    if (!field.enumValues.isEmpty())
-        out.insert(QStringLiteral("enum"), QJsonArray::fromStringList(field.enumValues));
-    if (!field.doc.isEmpty())
-        out.insert(QStringLiteral("description"), field.doc);
-    return out;
+    const auto written = glz::write_json_schema<T>();
+    if (!written)
+        return {};
+    return QJsonDocument::fromJson(QByteArray::fromStdString(*written)).object();
 }
 
-QJsonObject objectSchema(const KindDesc &kind)
+QJsonObject resolved(const QJsonObject &root, QJsonObject prop)
 {
-    QJsonObject properties{
-        {QStringLiteral("$schema"), QJsonObject{{QStringLiteral("type"), QStringLiteral("string")}}},
-    };
-    QJsonArray required;
+    if (prop.contains(QStringLiteral("$ref")))
+        prop = root.value(QStringLiteral("$defs")).toObject().value(prop.value(QStringLiteral("$ref")).toString().mid(QStringLiteral("#/$defs/").size())).toObject();
+    const QJsonArray anyOf = prop.value(QStringLiteral("anyOf")).toArray();
+    if (!anyOf.isEmpty()) {
+        for (const QJsonValue &item : anyOf) {
+            const QJsonObject one = item.toObject();
+            if (one.value(QStringLiteral("type")).toString() == QLatin1String("null"))
+                continue;
+            return resolved(root, one);
+        }
+    }
+    return prop;
+}
+
+void overlayDocs(QJsonObject *schema, const KindDesc &kind)
+{
+    QJsonObject properties = schema->value(QStringLiteral("properties")).toObject();
+    QJsonArray required = schema->value(QStringLiteral("required")).toArray();
     for (const FieldDesc &field : kind.fields) {
-        properties.insert(field.key, typeSchema(field));
-        if (field.required)
+        if (!properties.contains(field.key)) {
+            // Folder-only keys (sidecars, and $schema handled below) are not members of the struct.
+            QJsonObject prop;
+            if (field.type == QLatin1String("array")) {
+                prop.insert(QStringLiteral("type"), QStringLiteral("array"));
+                if (!field.items.isEmpty() && field.items != QLatin1String("any"))
+                    prop.insert(QStringLiteral("items"), QJsonObject{{QStringLiteral("type"), field.items}});
+            } else if (field.type == QLatin1String("string") || field.type == QLatin1String("number")
+                       || field.type == QLatin1String("integer") || field.type == QLatin1String("boolean")
+                       || field.type == QLatin1String("object")) {
+                prop.insert(QStringLiteral("type"), field.type);
+            }
+            if (!field.enumValues.isEmpty())
+                prop.insert(QStringLiteral("enum"), QJsonArray::fromStringList(field.enumValues));
+            if (!field.doc.isEmpty())
+                prop.insert(QStringLiteral("description"), field.doc);
+            if (!prop.isEmpty())
+                properties.insert(field.key, prop);
+        }
+        if (!properties.contains(field.key))
+            continue;
+        if (!field.doc.isEmpty()) {
+            QJsonObject prop = properties.value(field.key).toObject();
+            if (!prop.contains(QStringLiteral("description")))
+                prop.insert(QStringLiteral("description"), field.doc);
+            properties.insert(field.key, prop);
+        }
+        if (field.required && !required.contains(field.key))
             required.append(field.key);
     }
-    QJsonObject out{
-        {QStringLiteral("type"), QStringLiteral("object")},
-        {QStringLiteral("properties"), properties},
-    };
+    properties.insert(QStringLiteral("$schema"), QJsonObject{{QStringLiteral("type"), QStringLiteral("string")}});
+    schema->insert(QStringLiteral("properties"), properties);
     if (!required.isEmpty())
-        out.insert(QStringLiteral("required"), required);
+        schema->insert(QStringLiteral("required"), required);
     if (kind.closed && !kind.fields.isEmpty())
-        out.insert(QStringLiteral("additionalProperties"), false);
+        schema->insert(QStringLiteral("additionalProperties"), false);
+}
+
+void finish(QJsonObject *schema, const KindDesc &kind)
+{
+    schema->insert(QStringLiteral("$schema"), QStringLiteral("https://json-schema.org/draft/2020-12/schema"));
+    schema->insert(QStringLiteral("$id"), QStringLiteral("drift:%1").arg(kind.kind));
+    schema->insert(QStringLiteral("title"), kind.title);
+    if (!kind.doc.isEmpty())
+        schema->insert(QStringLiteral("description"), kind.doc);
+}
+
+// Glaze inlines a type that is used once, so a clip is the items schema of `clips` rather than a
+// named $def. The folder schema, the lint and the tests look it up as `$defs/clip`.
+QJsonObject clipObject(const QJsonObject &track)
+{
+    QJsonObject defs = track.value(QStringLiteral("$defs")).toObject();
+    for (auto it = defs.constBegin(); it != defs.constEnd(); ++it) {
+        const QJsonObject props = it->toObject().value(QStringLiteral("properties")).toObject();
+        if (props.contains(QStringLiteral("timelineStartUs")))
+            return it->toObject();
+    }
+    const QJsonObject clips = resolved(track, track.value(QStringLiteral("properties")).toObject().value(QStringLiteral("clips")).toObject());
+    return resolved(track, clips.value(QStringLiteral("items")).toObject());
+}
+
+QJsonArray constantsOf(const QJsonObject &property)
+{
+    QJsonArray out;
+    for (const QJsonValue &item : property.value(QStringLiteral("oneOf")).toArray()) {
+        const QJsonValue constant = item.toObject().value(QStringLiteral("const"));
+        if (constant.isString())
+            out.append(constant);
+    }
     return out;
 }
 
-QJsonObject sharedDefs()
+void materialiseEnums(const QJsonObject &root, QJsonObject *object)
 {
-    const QJsonObject number{{QStringLiteral("type"), QStringLiteral("number")}};
-    QJsonObject keyframe{
-        {QStringLiteral("type"), QStringLiteral("object")},
-        {QStringLiteral("required"), QJsonArray{QStringLiteral("timeUs"), QStringLiteral("value")}},
-        {QStringLiteral("properties"),
-         QJsonObject{
-             {QStringLiteral("timeUs"),
-              QJsonObject{{QStringLiteral("type"), QStringLiteral("number")},
-                          {QStringLiteral("description"),
-                           QStringLiteral("Time in microseconds from the clip's start.")}}},
-             {QStringLiteral("value"), number},
-             {QStringLiteral("hold"), QJsonObject{{QStringLiteral("type"), QStringLiteral("boolean")},
-                                                  {QStringLiteral("description"), QStringLiteral("Stay at this value until the next key.")}}},
-             {QStringLiteral("corner"), QJsonObject{{QStringLiteral("type"), QStringLiteral("boolean")}}},
-             {QStringLiteral("inDx"), number}, {QStringLiteral("inDy"), number},
-             {QStringLiteral("outDx"), number}, {QStringLiteral("outDy"), number},
-             {QStringLiteral("fn"), QJsonObject{{QStringLiteral("type"), QStringLiteral("string")}}},
-             {QStringLiteral("fnAmp"), number}, {QStringLiteral("fnPeriod"), number},
-         }},
-    };
-    QJsonObject keyframes{
-        {QStringLiteral("type"), QStringLiteral("object")},
-        {QStringLiteral("properties"),
-         QJsonObject{
-             {QStringLiteral("keyframes"),
-              QJsonObject{{QStringLiteral("type"), QStringLiteral("array")},
-                          {QStringLiteral("items"), keyframe}}},
-             {QStringLiteral("enabled"), QJsonObject{{QStringLiteral("type"), QStringLiteral("boolean")}}},
-         }},
-    };
-    QJsonObject effect{
-        {QStringLiteral("type"), QStringLiteral("object")},
-        {QStringLiteral("properties"),
-         QJsonObject{
-             {QStringLiteral("catalogId"),
-              QJsonObject{{QStringLiteral("type"), QStringLiteral("string")},
-                          {QStringLiteral("description"),
-                           QStringLiteral("Effect id from the catalog (list_effects), e.g. adjust.contrast.")}}},
-             {QStringLiteral("name"), QJsonObject{{QStringLiteral("type"), QStringLiteral("string")}}},
-             {QStringLiteral("enabled"), QJsonObject{{QStringLiteral("type"), QStringLiteral("boolean")}}},
-             {QStringLiteral("parameters"),
-              QJsonObject{{QStringLiteral("type"), QStringLiteral("object")},
-                          {QStringLiteral("description"), QStringLiteral("Parameter values by key.")}}},
-             {QStringLiteral("paramKeyframes"),
-              QJsonObject{{QStringLiteral("type"), QStringLiteral("object")},
-                          {QStringLiteral("additionalProperties"), QJsonObject{{QStringLiteral("$ref"), QStringLiteral("#/$defs/keyframes")}}}}},
-         }},
-    };
-    return {{QStringLiteral("keyframes"), keyframes}, {QStringLiteral("effect"), effect}};
+    QJsonObject properties = object->value(QStringLiteral("properties")).toObject();
+    for (auto it = properties.begin(); it != properties.end(); ++it) {
+        QJsonObject prop = it->toObject();
+        const QJsonObject full = resolved(root, prop);
+        const QJsonArray values = constantsOf(full);
+        if (!values.isEmpty()) {
+            prop.insert(QStringLiteral("enum"), values);
+            prop.insert(QStringLiteral("type"), QStringLiteral("string"));
+        } else {
+            if (full.contains(QStringLiteral("enum")))
+                prop.insert(QStringLiteral("enum"), full.value(QStringLiteral("enum")));
+            if (full.contains(QStringLiteral("type")))
+                prop.insert(QStringLiteral("type"), full.value(QStringLiteral("type")));
+        }
+        it.value() = prop;
+    }
+    object->insert(QStringLiteral("properties"), properties);
+}
+
+void aliasClip(QJsonObject *schema)
+{
+    QJsonObject clip = clipObject(*schema);
+    if (clip.isEmpty())
+        return;
+    materialiseEnums(*schema, &clip);
+    QJsonObject defs = schema->value(QStringLiteral("$defs")).toObject();
+    defs.insert(QStringLiteral("clip"), clip);
+    schema->insert(QStringLiteral("$defs"), defs);
+}
+
+QJsonObject clipSchema()
+{
+    QJsonObject track = glazeSchema<drift::Track>();
+    aliasClip(&track);
+    QJsonObject clip = track.value(QStringLiteral("$defs")).toObject().value(QStringLiteral("clip")).toObject();
+    if (!clip.contains(QStringLiteral("type")))
+        clip.insert(QStringLiteral("type"), QStringLiteral("object"));
+    clip.insert(QStringLiteral("$defs"), track.value(QStringLiteral("$defs")));
+    return clip;
 }
 
 } // namespace
@@ -504,25 +626,72 @@ QString schemaRefFor(const QString &relPath)
 
 QJsonObject schemaFor(const QString &kind)
 {
+    static QHash<QString, QJsonObject> cache;
+    if (const auto it = cache.constFind(kind); it != cache.cend())
+        return *it;
     const KindDesc *desc = kindDescription(kind);
     if (!desc)
         return {};
-    QJsonObject schema = objectSchema(*desc);
-    schema.insert(QStringLiteral("$schema"), QStringLiteral("https://json-schema.org/draft/2020-12/schema"));
-    schema.insert(QStringLiteral("$id"), QStringLiteral("drift:%1").arg(kind));
-    schema.insert(QStringLiteral("title"), desc->title);
-    if (!desc->doc.isEmpty())
-        schema.insert(QStringLiteral("description"), desc->doc);
-    if (kind == QLatin1String("transcript")) {
-        schema.remove(QStringLiteral("properties"));
+
+    QJsonObject schema;
+    if (kind == QLatin1String("project")) {
+        schema = glazeSchema<drift::ProjectDoc>();
+        QJsonObject properties = schema.value(QStringLiteral("properties")).toObject();
+        for (const char *key : {"assets", "binFolders", "tracks", "bookmarks", "sequences", "guides"})
+            properties.remove(QLatin1String(key));
+        properties.insert(QStringLiteral("version"),
+                          QJsonObject{{QStringLiteral("type"), QStringLiteral("integer")},
+                                      {QStringLiteral("description"),
+                                       QStringLiteral("Project format version; the editor refuses newer ones.")}});
+        schema.insert(QStringLiteral("properties"), properties);
+    } else if (kind == QLatin1String("asset")) {
+        schema = glazeSchema<drift::MediaAsset>();
+    } else if (kind == QLatin1String("track")) {
+        schema = glazeSchema<drift::Track>();
+        aliasClip(&schema);
+    } else if (kind == QLatin1String("clip")) {
+        schema = clipSchema();
+    } else if (kind == QLatin1String("bin")) {
+        schema = glazeSchema<BinFile>();
+    } else if (kind == QLatin1String("markers")) {
+        schema = glazeSchema<MarkersFile>();
+    } else if (kind == QLatin1String("guides")) {
+        schema = glazeSchema<drift::json::wire::GuidesDoc>();
+    } else if (kind == QLatin1String("template")) {
+        schema = glazeSchema<TemplateFile>();
+    } else if (kind == QLatin1String("sequence")) {
+        schema = glazeSchema<SequenceFile>();
+    } else if (kind == QLatin1String("transcript")) {
+        schema = QJsonObject{{QStringLiteral("type"), QStringLiteral("object")}};
+    } else if (kind.startsWith(QLatin1String("sidecar."))) {
+        const QString group = kind.mid(QStringLiteral("sidecar.").size());
+        const QJsonObject clip = clipSchema();
+        const QJsonObject clipProps = clip.value(QStringLiteral("properties")).toObject();
+        QJsonObject properties;
+        for (const SidecarGroup &candidate : sidecarGroups()) {
+            if (candidate.name != group)
+                continue;
+            for (const QString &key : candidate.keys) {
+                if (clipProps.contains(key))
+                    properties.insert(key, clipProps.value(key));
+            }
+        }
+        schema = QJsonObject{{QStringLiteral("type"), QStringLiteral("object")},
+                             {QStringLiteral("properties"), properties},
+                             {QStringLiteral("$defs"), clip.value(QStringLiteral("$defs"))}};
     }
-    QJsonObject defs = sharedDefs();
-    if (kind == QLatin1String("track")) {
-        QJsonObject clip = objectSchema(*kindDescription(QStringLiteral("clip")));
-        defs.insert(QStringLiteral("clip"), clip);
-    }
-    schema.insert(QStringLiteral("$defs"), defs);
+
+    if (kind != QLatin1String("transcript"))
+        overlayDocs(&schema, *desc);
+    finish(&schema, *desc);
+    cache.insert(kind, schema);
     return schema;
+}
+
+QJsonObject schemaProperty(const QString &kind, const QString &key)
+{
+    const QJsonObject root = schemaFor(kind);
+    return resolved(root, root.value(QStringLiteral("properties")).toObject().value(key).toObject());
 }
 
 FileMap schemaFiles()

@@ -43,16 +43,16 @@ void migrateKeyframesJson(json::Generic &track)
     track = json::toGeneric(*parsed);
 }
 
-KeyframeTrack<double> keyframesFromJson(const QJsonObject &object)
+Expected<KeyframeTrack<double>> keyframesFromJson(const QJsonObject &object)
 {
+    if (object.isEmpty())
+        return KeyframeTrack<double>{};
     json::Generic doc = json::toGeneric(object);
     migrateKeyframesJson(doc);
-    const Expected<KeyframeTrack<double>> track = json::readGeneric<KeyframeTrack<double>>(doc);
-    if (!track) {
-        qWarning().noquote() << "Ignoring unreadable keyframes:" << track.error();
-        return {};
-    }
-    return *track;
+    Expected<KeyframeTrack<double>> track = json::readGeneric<KeyframeTrack<double>>(doc);
+    if (!track)
+        qWarning().noquote() << "Unreadable keyframes:" << track.error();
+    return track;
 }
 
 void migrateEffectJson(json::Generic &effect)
@@ -73,19 +73,17 @@ QJsonArray effectsToJson(const QList<Effect> &effects)
     return QJsonDocument::fromJson(json::write(effects)).array();
 }
 
-QList<Effect> effectsFromJson(const QJsonArray &array)
+Expected<QList<Effect>> effectsFromJson(const QJsonArray &array)
 {
     json::Generic doc = json::toGeneric(array);
     if (auto *list = doc.get_if<json::Generic::array_t>()) {
         for (json::Generic &effect : *list)
             migrateEffectJson(effect);
     }
-    const Expected<QList<Effect>> effects = json::readGeneric<QList<Effect>>(doc);
-    if (!effects) {
-        qWarning().noquote() << "Ignoring unreadable effects:" << effects.error();
-        return {};
-    }
-    return *effects;
+    Expected<QList<Effect>> effects = json::readGeneric<QList<Effect>>(doc);
+    if (!effects)
+        qWarning().noquote() << "Unreadable effects:" << effects.error();
+    return effects;
 }
 
 void rescaleEffectKeyframes(QList<Effect> &effects, TimeUs fromDurationUs, TimeUs toDurationUs)

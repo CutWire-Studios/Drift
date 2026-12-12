@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/animation/Keyframe.h"
+#include "core/base/Expected.h"
 #include "core/base/Time.h"
 #include "core/project/sources/VectorSource.h"
 
@@ -337,19 +338,19 @@ TextCaret::Shape textCaretShapeFromString(const QString &shape);
 // JSON. A constant param is written as a plain number, a curve as {value, curve}. Defaults are
 // omitted on write and restored on read, so preset files stay short.
 QJsonValue textAnimParamToJson(const TextAnimParam &param);
-TextAnimParam textAnimParamFromJson(const QJsonValue &value, double fallback);
+[[nodiscard]] Expected<TextAnimParam> textAnimParamFromJson(const QJsonValue &value, double fallback);
 QJsonValue textEaseSpecToJson(const TextEaseSpec &ease);
-TextEaseSpec textEaseSpecFromJson(const QJsonValue &value);
+[[nodiscard]] Expected<TextEaseSpec> textEaseSpecFromJson(const QJsonValue &value);
 QJsonObject textRangeSelectorToJson(const TextRangeSelector &selector);
-TextRangeSelector textRangeSelectorFromJson(const QJsonObject &o);
+[[nodiscard]] Expected<TextRangeSelector> textRangeSelectorFromJson(const QJsonObject &o);
 QJsonObject textAnimatorToJson(const TextAnimator &animator);
-TextAnimator textAnimatorFromJson(const QJsonObject &o);
+[[nodiscard]] Expected<TextAnimator> textAnimatorFromJson(const QJsonObject &o);
 QJsonObject textCaretToJson(const TextCaret &caret);
-TextCaret textCaretFromJson(const QJsonObject &o);
+[[nodiscard]] Expected<TextCaret> textCaretFromJson(const QJsonObject &o);
 QJsonObject textAnimationSlotToJson(const TextAnimationSlot &slot);
-TextAnimationSlot textAnimationSlotFromJson(const QJsonObject &o);
+[[nodiscard]] Expected<TextAnimationSlot> textAnimationSlotFromJson(const QJsonObject &o);
 QJsonObject textAnimationSetToJson(const TextAnimationSet &set);
-TextAnimationSet textAnimationSetFromJson(const QJsonObject &o);
+[[nodiscard]] Expected<TextAnimationSet> textAnimationSetFromJson(const QJsonObject &o);
 // Everything that changes the evaluated motion (cache keys).
 quint64 textAnimationSetHash(const TextAnimationSet &set);
 

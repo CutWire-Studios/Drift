@@ -146,7 +146,9 @@ drift::VectorSlotValue slotValueFromVariant(const QVariant &v, drift::VectorSlot
     if (v.userType() == QMetaType::QVariantMap) {
         const QVariantMap m = v.toMap();
         if (m.contains(QStringLiteral("type")))
-            return drift::VectorSlotValue::fromJson(QJsonObject::fromVariantMap(m));
+            if (auto slot = drift::VectorSlotValue::fromJson(QJsonObject::fromVariantMap(m)))
+                return *slot;
+            return {};
     }
     switch (hint) {
     case drift::VectorSlotValue::Type::Color:
@@ -435,7 +437,8 @@ void applyTextAnimationSlotPatch(drift::TextAnimationSlot *slot, const QVariantM
     if (m.contains(QStringLiteral("animators"))) {
         slot->animators.clear();
         for (const QVariant &v : m.value(QStringLiteral("animators")).toList())
-            slot->animators.append(drift::textAnimatorFromJson(QJsonObject::fromVariantMap(v.toMap())));
+            if (auto animator = drift::textAnimatorFromJson(QJsonObject::fromVariantMap(v.toMap())))
+                slot->animators.append(std::move(*animator));
         slot->presetId.clear();
         slot->params.clear();
         slot->enabled = true;
@@ -668,9 +671,11 @@ QJsonObject deepMergeJson(QJsonObject base, const QJsonObject &patch)
 void applyTextLayerPatch(drift::TextShadingLayer *layer, const QVariantMap &patch)
 {
     const QString id = layer->id;
-    *layer = drift::textShadingLayerFromJson(
-        deepMergeJson(drift::textShadingLayerToJson(*layer), QJsonObject::fromVariantMap(patch)));
-    layer->id = id;
+    if (auto parsed = drift::textShadingLayerFromJson(
+            deepMergeJson(drift::textShadingLayerToJson(*layer), QJsonObject::fromVariantMap(patch)))) {
+        *layer = std::move(*parsed);
+        layer->id = id;
+    }
 }
 
 bool applyLayerStackPatch(QList<drift::TextShadingLayer> &stack, const QVariantMap &m,
@@ -680,7 +685,10 @@ bool applyLayerStackPatch(QList<drift::TextShadingLayer> &stack, const QVariantM
     if (m.contains(QStringLiteral("layers"))) {
         QList<drift::TextShadingLayer> layers;
         for (const QVariant &v : m.value(QStringLiteral("layers")).toList()) {
-            drift::TextShadingLayer layer = drift::textShadingLayerFromJson(QJsonObject::fromVariantMap(v.toMap()));
+            auto parsed = drift::textShadingLayerFromJson(QJsonObject::fromVariantMap(v.toMap()));
+            if (!parsed)
+                continue;
+            drift::TextShadingLayer layer = std::move(*parsed);
             if (layer.id.isEmpty() || drift::findTextLayer(layers, layer.id))
                 layer.id = drift::mintTextLayerId(layers);
             layers.append(layer);
@@ -757,7 +765,8 @@ void applyTextHighlightPatch(drift::TextHighlight *highlight, const QVariantMap 
     if (m.contains(QStringLiteral("tweenMs")))
         highlight->tweenMs = qBound(0, m.value(QStringLiteral("tweenMs")).toInt(), 2000);
     if (m.contains(QStringLiteral("ease")))
-        highlight->ease = drift::textEaseSpecFromJson(QJsonValue::fromVariant(m.value(QStringLiteral("ease"))));
+        if (auto ease = drift::textEaseSpecFromJson(QJsonValue::fromVariant(m.value(QStringLiteral("ease")))))
+            highlight->ease = std::move(*ease);
 }
 
 drift::WordAccentView wordAccentToView(const drift::WordAccent &a)

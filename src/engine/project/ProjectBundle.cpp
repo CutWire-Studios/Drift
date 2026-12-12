@@ -1,8 +1,10 @@
 #include "engine/project/ProjectBundle.h"
 
+#include "core/base/Json.h"
 #include "core/project/media/ImageSequence.h"
 
 #include <QCoreApplication>
+#include <QDebug>
 #include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
@@ -16,6 +18,22 @@
 #include <zstd.h>
 
 #include <algorithm>
+#include <optional>
+
+template <>
+struct glz::meta<drift::bundle::AddonRef>
+{
+    using T = drift::bundle::AddonRef;
+    static constexpr auto value = glz::object(
+        "fontFamilies",
+        glz::custom<[](T &self, const QStringList &in) { self.fontFamilies = in; },
+                    [](const T &self) -> std::optional<QStringList> {
+                        if (self.fontFamilies.isEmpty())
+                            return std::nullopt;
+                        return self.fontFamilies;
+                    }>,
+        "id", &T::id, "kinds", &T::kinds, "name", &T::name, "version", &T::version);
+};
 
 namespace drift::bundle {
 namespace {
@@ -136,30 +154,14 @@ struct BlobRecord
 
 QJsonObject addonToJson(const AddonRef &addon)
 {
-    QJsonArray kinds;
-    for (const QString &kind : addon.kinds)
-        kinds.append(kind);
-    QJsonObject object{
-        {QStringLiteral("id"), addon.id},
-        {QStringLiteral("version"), addon.version},
-        {QStringLiteral("name"), addon.name},
-        {QStringLiteral("kinds"), kinds},
-    };
-    if (!addon.fontFamilies.isEmpty())
-        object.insert(QStringLiteral("fontFamilies"), QJsonArray::fromStringList(addon.fontFamilies));
-    return object;
+    return QJsonDocument::fromJson(drift::json::write(addon)).object();
 }
 
-AddonRef addonFromJson(const QJsonObject &object)
+Expected<AddonRef> addonFromJson(const QJsonObject &object)
 {
-    AddonRef addon;
-    addon.id = object.value(QStringLiteral("id")).toString();
-    addon.version = object.value(QStringLiteral("version")).toString();
-    addon.name = object.value(QStringLiteral("name")).toString();
-    for (const QJsonValue &value : object.value(QStringLiteral("kinds")).toArray())
-        addon.kinds.append(value.toString());
-    for (const QJsonValue &value : object.value(QStringLiteral("fontFamilies")).toArray())
-        addon.fontFamilies.append(value.toString());
+    Expected<AddonRef> addon = drift::json::read<AddonRef>(QJsonDocument(object).toJson(QJsonDocument::Compact));
+    if (!addon)
+        qWarning().noquote() << "Unreadable addon record:" << addon.error();
     return addon;
 }
 
@@ -392,8 +394,14 @@ QByteArray rawObjectMember(const QByteArray &json, const QByteArray &quotedKey)
     info->modifiedAt =
         QDateTime::fromString(project.value(QStringLiteral("modifiedAt")).toString(), Qt::ISODate);
 
-    for (const QJsonValue &value : root.value(QStringLiteral("addons")).toArray())
-        info->addons.append(addonFromJson(value.toObject()));
+    for (const QJsonValue &value : root.value(QStringLiteral("addons")).toArray()) {
+        if (!value.isObject())
+            return std::unexpected(QCoreApplication::translate("ProjectBundle", "project manifest has an addon that is not an object"));
+        auto addon = addonFromJson(value.toObject());
+        if (!addon)
+            return std::unexpected(addon.error());
+        info->addons.append(std::move(*addon));
+    }
 
     // Entries are contiguous and ascending: extraction walks the file forward.
     quint64 expectedOffset = 0;

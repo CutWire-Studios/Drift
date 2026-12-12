@@ -91,15 +91,31 @@ QJsonObject VectorSlotValue::toJson() const
     return QJsonDocument::fromJson(json::write(*this)).object();
 }
 
-VectorSlotValue VectorSlotValue::fromJson(const QJsonObject &o)
+Expected<VectorSlotValue> VectorSlotValue::fromJson(const QJsonObject &o)
 {
-    const Expected<VectorSlotValue> v = json::readGeneric<VectorSlotValue>(json::toGeneric(o));
-    if (!v) {
-        qWarning().noquote() << "Ignoring unreadable vector slot value:" << v.error();
-        return {};
-    }
-    return *v;
+    if (o.isEmpty())
+        return VectorSlotValue{};
+    Expected<VectorSlotValue> v = json::readGeneric<VectorSlotValue>(json::toGeneric(o));
+    if (!v)
+        qWarning().noquote() << "Unreadable vector slot value:" << v.error();
+    return v;
 }
+
+namespace json::wire {
+
+Expected<QMap<QString, VectorSlotValue>> slotParamsFromWire(const SlotParams &in)
+{
+    QMap<QString, VectorSlotValue> out;
+    for (const auto &[key, value] : in) {
+        Expected<VectorSlotValue> slot = readGeneric<VectorSlotValue>(value);
+        if (!slot)
+            return std::unexpected(slot.error());
+        out.insert(QString::fromStdString(key), std::move(*slot));
+    }
+    return out;
+}
+
+} // namespace json::wire
 
 namespace json::wire {
 
@@ -194,18 +210,16 @@ QJsonObject VectorSource::toJson() const
     return QJsonDocument::fromJson(json::write(*this)).object();
 }
 
-VectorSource VectorSource::fromJson(const QJsonObject &o)
+Expected<VectorSource> VectorSource::fromJson(const QJsonObject &o)
 {
     if (o.isEmpty())
-        return {};
+        return VectorSource{};
     json::Generic doc = json::toGeneric(o);
     migrateVectorJson(doc);
-    const Expected<VectorSource> v = json::readGeneric<VectorSource>(doc);
-    if (!v) {
-        qWarning().noquote() << "Ignoring unreadable vector source:" << v.error();
-        return {};
-    }
-    return *v;
+    Expected<VectorSource> v = json::readGeneric<VectorSource>(doc);
+    if (!v)
+        qWarning().noquote() << "Unreadable vector source:" << v.error();
+    return v;
 }
 
 // E1

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/animation/Keyframe.h"
+#include "core/base/Expected.h"
 #include "core/base/Time.h"
 
 #include <QJsonArray>
@@ -47,10 +48,10 @@ struct Effect
 
 QJsonObject keyframesToJson(const KeyframeTrack<double> &track);
 // Also migrates the pre-tangent "interpolation" field older projects carry.
-KeyframeTrack<double> keyframesFromJson(const QJsonObject &object);
+[[nodiscard]] Expected<KeyframeTrack<double>> keyframesFromJson(const QJsonObject &object);
 
 QJsonArray effectsToJson(const QList<Effect> &effects);
-QList<Effect> effectsFromJson(const QJsonArray &array);
+[[nodiscard]] Expected<QList<Effect>> effectsFromJson(const QJsonArray &array);
 
 // Moves every keyframe on `effects` off a clip of `fromDurationUs` and onto one of
 // `toDurationUs`, keeping each key at the same fraction of the clip. This is what lets a stack

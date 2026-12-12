@@ -75,14 +75,14 @@ QJsonObject guideSetToJson(const GuideSet &set)
     return QJsonDocument::fromJson(json::write(set)).object();
 }
 
-GuideSet guideSetFromJson(const QJsonObject &object)
+Expected<GuideSet> guideSetFromJson(const QJsonObject &object)
 {
-    const Expected<GuideSet> set = json::readGeneric<GuideSet>(json::toGeneric(object));
-    if (!set) {
-        qWarning().noquote() << "Ignoring unreadable guide set:" << set.error();
-        return {};
-    }
-    return *set;
+    if (object.isEmpty())
+        return GuideSet{};
+    Expected<GuideSet> set = json::readGeneric<GuideSet>(json::toGeneric(object));
+    if (!set)
+        qWarning().noquote() << "Unreadable guide set:" << set.error();
+    return set;
 }
 
 QString motionTrackerKindToString(MotionTracker::Kind kind)
@@ -120,14 +120,14 @@ QJsonObject toJson(const MotionTracker &tracker)
     return QJsonDocument::fromJson(json::write(tracker)).object();
 }
 
-MotionTracker motionTrackerFromJson(const QJsonObject &object)
+Expected<MotionTracker> motionTrackerFromJson(const QJsonObject &object)
 {
-    const Expected<MotionTracker> tracker = json::readGeneric<MotionTracker>(json::toGeneric(object));
-    if (!tracker) {
-        qWarning().noquote() << "Ignoring unreadable motion tracker:" << tracker.error();
-        return {};
-    }
-    return *tracker;
+    if (object.isEmpty())
+        return MotionTracker{};
+    Expected<MotionTracker> tracker = json::readGeneric<MotionTracker>(json::toGeneric(object));
+    if (!tracker)
+        qWarning().noquote() << "Unreadable motion tracker:" << tracker.error();
+    return tracker;
 }
 
 // Opacities match Theme.guideMedium (0x80) and Theme.guideWeak (0x66), which drew these before.

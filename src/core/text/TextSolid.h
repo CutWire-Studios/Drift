@@ -1,5 +1,7 @@
 #pragma once
 
+#include "core/base/Expected.h"
+
 #include <QColor>
 #include <QJsonObject>
 #include <QString>
@@ -41,6 +43,6 @@ struct TextSolid
 
 // Every key, written only when the solid differs from the default.
 QJsonObject textSolidToJson(const TextSolid &solid);
-TextSolid textSolidFromJson(const QJsonObject &o);
+[[nodiscard]] Expected<TextSolid> textSolidFromJson(const QJsonObject &o);
 
 } // namespace drift

@@ -421,13 +421,12 @@ QJsonObject projectView(const QJsonObject &doc)
 // are lists.
 void coerceLists(QJsonObject &object, const QString &kindName)
 {
-    const KindDesc *kind = kindDescription(kindName);
-    if (!kind)
+    if (kindDescription(kindName) == nullptr)
         return;
     for (auto it = object.begin(); it != object.end(); ++it) {
-        const FieldDesc *field = kind->field(it.key());
-        if (field && (field->type == QLatin1String("array") || field->type == QLatin1String("effects"))
-            && it.value().isObject() && it.value().toObject().isEmpty())
+        const QJsonObject property = schemaProperty(kindName, it.key());
+        if (property.value(QStringLiteral("type")).toString() == QLatin1String("array") && it.value().isObject()
+            && it.value().toObject().isEmpty())
             it.value() = QJsonArray();
     }
 }
