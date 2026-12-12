@@ -1,7 +1,7 @@
-#include "core/project/Transcript.h"
+#include "core/project/sources/SourcesJson.h"
 
+#include <QDebug>
 #include <QFileInfo>
-#include <QJsonArray>
 #include <QRegularExpression>
 #include <QSet>
 
@@ -118,100 +118,130 @@ int Transcript::speechTokenCount() const
 
 QJsonObject Transcript::toJson() const
 {
-    // Columns rather than an object per token: an hour of speech is ~10k tokens, and this keeps
-    // it to a few hundred KB inside the project file.
-    QJsonArray starts, durations, texts, speakerCol, confidences;
-    QString kinds;
-    kinds.reserve(words.size());
-    bool anySpeaker = false;
-    bool anyConfidence = false;
-    QJsonArray interpolated;
-    for (int i = 0; i < words.size(); ++i) {
-        const TranscriptWord &w = words.at(i);
-        starts.append(static_cast<double>(w.startUs / kUsPerMs));
-        durations.append(static_cast<double>((w.endUs - w.startUs) / kUsPerMs));
-        texts.append(w.text);
-        speakerCol.append(w.speaker);
-        anySpeaker |= w.speaker >= 0;
-        confidences.append(std::isnan(w.confidence) ? -1.0 : std::round(w.confidence * 1000.0) / 1000.0);
-        anyConfidence |= !std::isnan(w.confidence);
-        kinds.append(typeCode(w.type));
-        if (w.interpolated)
-            interpolated.append(i);
-    }
-    QJsonObject obj{
-        {QStringLiteral("engine"), engine},
-        {QStringLiteral("language"), language},
-        {QStringLiteral("createdAt"), createdAt.toString(Qt::ISODate)},
-        {QStringLiteral("sourcePath"), source.path},
-        {QStringLiteral("sourceSize"), static_cast<double>(source.size)},
-        {QStringLiteral("sourceMtime"), static_cast<double>(source.mtimeMs)},
-        {QStringLiteral("aligned"), wordTimingsAligned},
-        {QStringLiteral("diarized"), diarized},
-        {QStringLiteral("t"), starts},
-        {QStringLiteral("d"), durations},
-        {QStringLiteral("x"), texts},
-        {QStringLiteral("k"), kinds},
-    };
-    if (anySpeaker)
-        obj.insert(QStringLiteral("s"), speakerCol);
-    if (anyConfidence)
-        obj.insert(QStringLiteral("c"), confidences);
-    if (!interpolated.isEmpty())
-        obj.insert(QStringLiteral("i"), interpolated);
-    if (!speakers.isEmpty()) {
-        QJsonArray arr;
-        for (const TranscriptSpeaker &s : speakers)
-            arr.append(QJsonObject{{QStringLiteral("id"), s.id}, {QStringLiteral("label"), s.label}});
-        obj.insert(QStringLiteral("speakers"), arr);
-    }
-    return obj;
+    return QJsonDocument::fromJson(json::write(*this)).object();
 }
 
 TranscriptPtr Transcript::fromJson(const QJsonObject &obj)
 {
-    const QJsonArray starts = obj.value(QStringLiteral("t")).toArray();
-    const QJsonArray durations = obj.value(QStringLiteral("d")).toArray();
-    const QJsonArray texts = obj.value(QStringLiteral("x")).toArray();
-    const QString kinds = obj.value(QStringLiteral("k")).toString();
-    if (starts.size() != durations.size() || starts.size() != texts.size())
+    const Expected<Transcript> transcript = json::readGeneric<Transcript>(json::toGeneric(obj));
+    if (!transcript)
         return nullptr;
-    const QJsonArray speakerCol = obj.value(QStringLiteral("s")).toArray();
-    const QJsonArray confidences = obj.value(QStringLiteral("c")).toArray();
+    return std::make_shared<const Transcript>(*transcript);
+}
 
-    auto t = std::make_shared<Transcript>();
-    t->engine = obj.value(QStringLiteral("engine")).toString();
-    t->language = obj.value(QStringLiteral("language")).toString();
-    t->createdAt = QDateTime::fromString(obj.value(QStringLiteral("createdAt")).toString(), Qt::ISODate);
-    t->source.path = obj.value(QStringLiteral("sourcePath")).toString();
-    t->source.size = static_cast<qint64>(obj.value(QStringLiteral("sourceSize")).toDouble());
-    t->source.mtimeMs = static_cast<qint64>(obj.value(QStringLiteral("sourceMtime")).toDouble());
-    t->wordTimingsAligned = obj.value(QStringLiteral("aligned")).toBool();
-    t->diarized = obj.value(QStringLiteral("diarized")).toBool();
-    for (const QJsonValue &v : obj.value(QStringLiteral("speakers")).toArray()) {
-        const QJsonObject s = v.toObject();
-        t->speakers.append({s.value(QStringLiteral("id")).toString(), s.value(QStringLiteral("label")).toString()});
+namespace json::wire {
+
+TranscriptJson transcriptToWire(const Transcript &t)
+{
+    // Columns rather than an object per token: an hour of speech is ~10k tokens, and this keeps
+    // it to a few hundred KB inside the project file.
+    TranscriptJson out;
+    out.engine = t.engine;
+    out.language = t.language;
+    out.createdAt = t.createdAt.toString(Qt::ISODate);
+    out.sourcePath = t.source.path;
+    out.sourceSize = t.source.size;
+    out.sourceMtime = t.source.mtimeMs;
+    out.aligned = t.wordTimingsAligned;
+    out.diarized = t.diarized;
+    std::vector<int> speakerCol;
+    std::vector<double> confidences;
+    std::vector<int> interpolated;
+    bool anySpeaker = false;
+    bool anyConfidence = false;
+    out.k.reserve(t.words.size());
+    for (int i = 0; i < t.words.size(); ++i) {
+        const TranscriptWord &w = t.words.at(i);
+        out.t.push_back(w.startUs / kUsPerMs);
+        out.d.push_back((w.endUs - w.startUs) / kUsPerMs);
+        out.x.push_back(w.text);
+        speakerCol.push_back(w.speaker);
+        anySpeaker |= w.speaker >= 0;
+        confidences.push_back(std::isnan(w.confidence) ? -1.0 : std::round(w.confidence * 1000.0) / 1000.0);
+        anyConfidence |= !std::isnan(w.confidence);
+        out.k.append(typeCode(w.type));
+        if (w.interpolated)
+            interpolated.push_back(i);
     }
-    t->words.reserve(starts.size());
-    for (int i = 0; i < starts.size(); ++i) {
+    if (anySpeaker)
+        out.s = std::move(speakerCol);
+    if (anyConfidence)
+        out.c = std::move(confidences);
+    if (!interpolated.empty())
+        out.i = std::move(interpolated);
+    if (!t.speakers.isEmpty())
+        out.speakers = std::vector<TranscriptSpeaker>(t.speakers.begin(), t.speakers.end());
+    return out;
+}
+
+bool transcriptFromWire(Transcript &t, const TranscriptJson &in)
+{
+    if (in.t.size() != in.d.size() || in.t.size() != in.x.size())
+        return false;
+    t = Transcript{};
+    t.engine = in.engine;
+    t.language = in.language;
+    t.createdAt = QDateTime::fromString(in.createdAt, Qt::ISODate);
+    t.source.path = in.sourcePath;
+    t.source.size = in.sourceSize;
+    t.source.mtimeMs = in.sourceMtime;
+    t.wordTimingsAligned = in.aligned;
+    t.diarized = in.diarized;
+    if (in.speakers)
+        t.speakers = QList<TranscriptSpeaker>(in.speakers->begin(), in.speakers->end());
+    t.words.reserve(qsizetype(in.t.size()));
+    for (size_t i = 0; i < in.t.size(); ++i) {
         TranscriptWord w;
-        w.startUs = static_cast<TimeUs>(starts.at(i).toDouble()) * kUsPerMs;
-        w.endUs = w.startUs + static_cast<TimeUs>(durations.at(i).toDouble()) * kUsPerMs;
-        w.text = texts.at(i).toString();
-        if (i < speakerCol.size())
-            w.speaker = static_cast<qint16>(speakerCol.at(i).toInt(-1));
-        if (i < confidences.size() && confidences.at(i).toDouble(-1) >= 0)
-            w.confidence = static_cast<float>(confidences.at(i).toDouble());
-        if (i < kinds.size())
-            w.type = typeFromCode(kinds.at(i));
-        t->words.append(w);
+        w.startUs = in.t[i] * kUsPerMs;
+        w.endUs = w.startUs + in.d[i] * kUsPerMs;
+        w.text = in.x[i];
+        if (in.s && i < in.s->size())
+            w.speaker = static_cast<qint16>((*in.s)[i]);
+        if (in.c && i < in.c->size() && (*in.c)[i] >= 0)
+            w.confidence = static_cast<float>((*in.c)[i]);
+        if (i < size_t(in.k.size()))
+            w.type = typeFromCode(in.k.at(qsizetype(i)));
+        t.words.append(w);
     }
-    for (const QJsonValue &v : obj.value(QStringLiteral("i")).toArray()) {
-        const int idx = v.toInt(-1);
-        if (idx >= 0 && idx < t->words.size())
-            t->words[idx].interpolated = true;
+    if (in.i) {
+        for (const int idx : *in.i) {
+            if (idx >= 0 && idx < t.words.size())
+                t.words[idx].interpolated = true;
+        }
     }
-    return t;
+    return true;
+}
+
+} // namespace json::wire
+
+QJsonObject toJson(const SourceRange &range)
+{
+    return QJsonDocument::fromJson(json::write(range)).object();
+}
+
+SourceRange sourceRangeFromJson(const QJsonObject &object)
+{
+    const Expected<SourceRange> range = json::readGeneric<SourceRange>(json::toGeneric(object));
+    if (!range) {
+        qWarning().noquote() << "Ignoring unreadable source range:" << range.error();
+        return {};
+    }
+    return *range;
+}
+
+QJsonObject toJson(const SourceMarker &marker)
+{
+    return QJsonDocument::fromJson(json::write(marker)).object();
+}
+
+SourceMarker sourceMarkerFromJson(const QJsonObject &object)
+{
+    const Expected<SourceMarker> marker = json::readGeneric<SourceMarker>(json::toGeneric(object));
+    if (!marker) {
+        qWarning().noquote() << "Ignoring unreadable source marker:" << marker.error();
+        return {};
+    }
+    return *marker;
 }
 
 QList<TranscriptPhrase> packTranscriptPhrases(const Transcript &transcript, TimeUs inUs, TimeUs outUs,

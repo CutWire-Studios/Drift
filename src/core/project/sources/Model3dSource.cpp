@@ -1,9 +1,7 @@
-#include "core/project/sources/Model3dSource.h"
-
-#include "core/effects/Effect.h"
+#include "core/project/sources/SourcesJson.h"
 
 #include <QCoreApplication>
-#include <QJsonArray>
+#include <QDebug>
 
 #include <algorithm>
 #include <cmath>
@@ -90,21 +88,28 @@ QVector3D sunPosition(double yawDeg, double pitchDeg, double aspect)
                      float(-kSunDistance * dz));
 }
 
+// What a model from before format 15 carried for its one directional key light.
+struct LegacyKeyLight
+{
+    double yaw = 30.0;
+    double pitch = 20.0;
+    double intensity = 1.0;
+    KeyframeTrack<double> yawTrack;
+    KeyframeTrack<double> pitchTrack;
+    KeyframeTrack<double> intensityTrack;
+};
+
 // Before format 15 a model had one directional key light (lightYaw, lightPitch, lightIntensity).
 // It becomes light 1, stood out along that direction; keys on any of the three are resampled onto
 // the light's position and brightness at the same times.
-void migrateKeyLight(Model3dSource &m, const QJsonObject &o, double aspect)
+void migrateKeyLight(Model3dSource &m, const LegacyKeyLight &legacy, double aspect)
 {
-    const double yaw = o.value(QStringLiteral("lightYaw")).toDouble(30.0);
-    const double pitch = o.value(QStringLiteral("lightPitch")).toDouble(20.0);
-    const double intensity = std::max(0.0, o.value(QStringLiteral("lightIntensity")).toDouble(1.0));
-    const auto take = [&m](const char *key) {
-        KeyframeTrack<double> track = m.keyframes.take(QLatin1String(key));
-        return !track.isEmpty() && track.enabled() ? track : KeyframeTrack<double>();
-    };
-    const KeyframeTrack<double> yawTrack = take("lightYaw");
-    const KeyframeTrack<double> pitchTrack = take("lightPitch");
-    const KeyframeTrack<double> intensityTrack = take("lightIntensity");
+    const double yaw = legacy.yaw;
+    const double pitch = legacy.pitch;
+    const double intensity = std::max(0.0, legacy.intensity);
+    const KeyframeTrack<double> &yawTrack = legacy.yawTrack;
+    const KeyframeTrack<double> &pitchTrack = legacy.pitchTrack;
+    const KeyframeTrack<double> &intensityTrack = legacy.intensityTrack;
 
     m.lights = defaultModelLights();
     ModelLight &light = m.lights[0];
@@ -219,96 +224,72 @@ Model3dSource Model3dSource::resolvedAt(TimeUs clipTimeUs) const
 
 QJsonObject Model3dSource::toJson() const
 {
-    QJsonArray animsJson;
-    for (const Model3dAnimationRef &a : animations) {
-        animsJson.append(QJsonObject{
-            {QStringLiteral("name"), a.name},
-            {QStringLiteral("durationUs"), static_cast<double>(a.durationUs)},
-        });
+    return QJsonDocument::fromJson(json::write(*this)).object();
+}
+
+Model3dSource Model3dSource::fromJson(const QJsonObject &o)
+{
+    if (o.isEmpty())
+        return {};
+    json::Generic doc = json::toGeneric(o);
+    const LegacyPose legacy = takeModel3dLegacyPoseJson(doc);
+    migrateModel3dJson(doc);
+    Expected<Model3dSource> m = json::readGeneric<Model3dSource>(doc);
+    if (!m) {
+        qWarning().noquote() << "Ignoring unreadable 3D model:" << m.error();
+        return {};
     }
-    QJsonObject o{
-        {QStringLiteral("path"), path},
-        {QStringLiteral("animations"), animsJson},
-        {QStringLiteral("aabbMin"),
-         QJsonArray{double(aabbMin.x()), double(aabbMin.y()), double(aabbMin.z())}},
-        {QStringLiteral("aabbMax"),
-         QJsonArray{double(aabbMax.x()), double(aabbMax.y()), double(aabbMax.z())}},
-        {QStringLiteral("animation"), animation},
-        {QStringLiteral("loop"), vectorLoopToString(loop)},
-        {QStringLiteral("startOffsetUs"), static_cast<double>(startOffsetUs)},
-    };
-    for (const QString &key : model3dKeyframeProperties()) {
-        double v = 0.0;
-        model3dScalar(*this, key, &v);
-        o.insert(key, v);
-    }
-    for (int n = 0; n < kModelLightCount; ++n) {
-        const QString prefix = QStringLiteral("light%1_").arg(n + 1);
-        o.insert(prefix + QLatin1String("enabled"), lights[n].enabled);
-        o.insert(prefix + QLatin1String("color"), lights[n].color.name());
-    }
-    QJsonObject keyframesJson;
-    for (auto it = keyframes.cbegin(); it != keyframes.cend(); ++it) {
-        if (!it->isEmpty())
-            keyframesJson.insert(it.key(), keyframesToJson(it.value()));
-    }
-    if (!keyframesJson.isEmpty())
-        o.insert(QStringLiteral("keyframes"), keyframesJson);
-    return o;
+    m->legacyPose = legacy;
+    return *m;
 }
 
 namespace {
 
-QVector3D vec3FromJson(const QJsonValue &v)
+using Object = json::Generic::object_t;
+
+json::Generic *member(json::Generic &value, std::string_view key)
 {
-    const QJsonArray a = v.toArray();
-    if (a.size() != 3)
+    auto *object = value.get_if<Object>();
+    if (!object)
+        return nullptr;
+    const auto it = object->find(key);
+    return it == object->end() ? nullptr : &it->second;
+}
+
+double numberOr(json::Generic &object, std::string_view key, double fallback)
+{
+    const json::Generic *value = member(object, key);
+    return value && value->is_number() ? value->as_number() : fallback;
+}
+
+KeyframeTrack<double> trackFromJson(json::Generic &track)
+{
+    migrateKeyframesJson(track);
+    const Expected<KeyframeTrack<double>> parsed = json::readGeneric<KeyframeTrack<double>>(track);
+    if (!parsed) {
+        qWarning().noquote() << "Ignoring unreadable keyframes:" << parsed.error();
         return {};
-    return QVector3D(float(a.at(0).toDouble()), float(a.at(1).toDouble()),
-                     float(a.at(2).toDouble()));
+    }
+    return *parsed;
 }
 
 } // namespace
 
-Model3dSource Model3dSource::fromJson(const QJsonObject &o)
+// S5
+Model3dSource::LegacyPose takeModel3dLegacyPoseJson(json::Generic &model)
 {
-    Model3dSource m;
-    if (o.isEmpty())
-        return m;
-    m.path = o.value(QStringLiteral("path")).toString();
-    const QJsonArray animsJson = o.value(QStringLiteral("animations")).toArray();
-    for (const QJsonValue &v : animsJson) {
-        const QJsonObject a = v.toObject();
-        Model3dAnimationRef ref;
-        ref.name = a.value(QStringLiteral("name")).toString();
-        ref.durationUs = static_cast<TimeUs>(a.value(QStringLiteral("durationUs")).toDouble());
-        m.animations.append(ref);
-    }
-    m.aabbMin = vec3FromJson(o.value(QStringLiteral("aabbMin")));
-    m.aabbMax = vec3FromJson(o.value(QStringLiteral("aabbMax")));
-    m.animation = o.value(QStringLiteral("animation")).toInt();
-    m.loop = vectorLoopFromString(o.value(QStringLiteral("loop")).toString());
-    m.startOffsetUs = static_cast<TimeUs>(o.value(QStringLiteral("startOffsetUs")).toDouble());
-    for (const QString &key : model3dKeyframeProperties()) {
-        if (o.contains(key))
-            setModel3dScalar(m, key, o.value(key).toDouble());
-    }
-    for (int n = 1; n <= kModelLightCount; ++n) {
-        for (const char *option : {"enabled", "color"}) {
-            const QString key = QStringLiteral("light%1_%2").arg(n).arg(QLatin1String(option));
-            if (o.contains(key))
-                setModel3dLightOption(m, key, o.value(key).toVariant());
-        }
-    }
-    static const QStringList legacyKeys{QStringLiteral("scale"), QStringLiteral("depth"),
-                                        QStringLiteral("rotX"), QStringLiteral("rotY"),
-                                        QStringLiteral("rotZ")};
-    LegacyPose &legacy = m.legacyPose;
+    Model3dSource::LegacyPose legacy;
+    auto *object = model.get_if<Object>();
+    if (!object)
+        return legacy;
+    static const QStringList legacyKeys{QStringLiteral("scale"), QStringLiteral("depth"), QStringLiteral("rotX"),
+                                        QStringLiteral("rotY"), QStringLiteral("rotZ")};
     for (const QString &key : legacyKeys) {
-        if (!o.contains(key))
+        const std::string name = key.toStdString();
+        if (!object->contains(std::string_view(name)))
             continue;
         legacy.present = true;
-        const double v = o.value(key).toDouble();
+        const double v = numberOr(model, name, 0.0);
         if (key == legacyKeys.at(0))
             legacy.scale = std::max(0.01, v);
         else if (key == legacyKeys.at(1))
@@ -319,24 +300,153 @@ Model3dSource Model3dSource::fromJson(const QJsonObject &o)
             legacy.rotY = v;
         else
             legacy.rotZ = v;
+        object->erase(std::string_view(name));
     }
-    const QJsonObject keyframesJson = o.value(QStringLiteral("keyframes")).toObject();
-    for (auto it = keyframesJson.constBegin(); it != keyframesJson.constEnd(); ++it) {
-        if (legacyKeys.contains(it.key())) {
-            legacy.present = true;
-            legacy.keyframes.insert(it.key(), keyframesFromJson(it.value().toObject()));
-        } else {
-            m.keyframes.insert(it.key(), keyframesFromJson(it.value().toObject()));
-        }
+    json::Generic *keyframes = member(model, "keyframes");
+    auto *tracks = keyframes ? keyframes->get_if<Object>() : nullptr;
+    if (!tracks)
+        return legacy;
+    for (const QString &key : legacyKeys) {
+        const std::string name = key.toStdString();
+        const auto it = tracks->find(std::string_view(name));
+        if (it == tracks->end())
+            continue;
+        legacy.present = true;
+        legacy.keyframes.insert(key, trackFromJson(it->second));
+        tracks->erase(std::string_view(name));
     }
-    if (o.contains(QStringLiteral("lightYaw")) && !o.contains(QStringLiteral("light1_enabled"))) {
-        // The clip's rect is the box's front face, so the box gives the light frame's aspect.
-        const QVector3D extent = m.aabbMax - m.aabbMin;
-        const double aspect = extent.x() > 1e-6f && extent.y() > 1e-6f ? double(extent.x()) / extent.y() : 1.0;
-        migrateKeyLight(m, o, aspect);
-    }
-    return m;
+    return legacy;
 }
+
+// E1, S6 and S7
+void migrateModel3dJson(json::Generic &model)
+{
+    auto *object = model.get_if<Object>();
+    if (!object || object->empty())
+        return;
+    json::Generic *keyframes = member(model, "keyframes");
+    auto *tracks = keyframes ? keyframes->get_if<Object>() : nullptr;
+    if (tracks) {
+        for (auto &entry : *tracks)
+            migrateKeyframesJson(entry.second);
+    }
+    if (!object->contains(std::string_view("loop")))
+        model["loop"].data = std::string("hold");
+
+    const bool keyLight = object->contains(std::string_view("lightYaw")) && !object->contains(std::string_view("light1_enabled"));
+    LegacyKeyLight legacy;
+    if (keyLight) {
+        legacy.yaw = numberOr(model, "lightYaw", legacy.yaw);
+        legacy.pitch = numberOr(model, "lightPitch", legacy.pitch);
+        legacy.intensity = numberOr(model, "lightIntensity", legacy.intensity);
+        // A disabled or empty track is no track, as it never moved the light.
+        const auto take = [tracks](const char *key) {
+            KeyframeTrack<double> track;
+            if (tracks) {
+                const auto it = tracks->find(std::string_view(key));
+                if (it != tracks->end()) {
+                    track = trackFromJson(it->second);
+                    tracks->erase(std::string_view(key));
+                }
+            }
+            return !track.isEmpty() && track.enabled() ? track : KeyframeTrack<double>();
+        };
+        legacy.yawTrack = take("lightYaw");
+        legacy.pitchTrack = take("lightPitch");
+        legacy.intensityTrack = take("lightIntensity");
+    }
+    for (const char *key : {"lightYaw", "lightPitch", "lightIntensity"})
+        object->erase(std::string_view(key));
+    if (!keyLight)
+        return;
+
+    Expected<Model3dSource> parsed = json::readGeneric<Model3dSource>(model);
+    if (!parsed)
+        return;
+    // The clip's rect is the box's front face, so the box gives the light frame's aspect.
+    const QVector3D extent = parsed->aabbMax - parsed->aabbMin;
+    const double aspect = extent.x() > 1e-6f && extent.y() > 1e-6f ? double(extent.x()) / extent.y() : 1.0;
+    migrateKeyLight(*parsed, legacy, aspect);
+    model = json::toGeneric(*parsed);
+}
+
+namespace json::wire {
+
+void model3dFromWire(Model3dSource &m, const Model3dJson &in)
+{
+    m = Model3dSource{};
+    m.path = in.path;
+    for (const Model3dAnimationRef &a : in.animations)
+        m.animations.append(a);
+    m.aabbMin = QVector3D(float(in.aabbMin[0]), float(in.aabbMin[1]), float(in.aabbMin[2]));
+    m.aabbMax = QVector3D(float(in.aabbMax[0]), float(in.aabbMax[1]), float(in.aabbMax[2]));
+    m.animation = in.animation;
+    if (in.loop)
+        m.loop = *in.loop;
+    m.startOffsetUs = in.startOffsetUs;
+    const auto scalar = [&m](const char *key, const std::optional<double> &value) {
+        if (value)
+            setModel3dScalar(m, QString::fromLatin1(key), *value);
+    };
+    scalar("ambient", in.ambient);
+    scalar("modelScale", in.modelScale);
+    scalar("modelScaleZ", in.modelScaleZ);
+#define DRIFT_LIGHT_READ(n)                                                                            \
+    scalar("light" #n "_aimX", in.light##n##_aimX);                                                    \
+    scalar("light" #n "_aimY", in.light##n##_aimY);                                                    \
+    scalar("light" #n "_cone", in.light##n##_cone);                                                    \
+    scalar("light" #n "_intensity", in.light##n##_intensity);                                          \
+    scalar("light" #n "_radius", in.light##n##_radius);                                                \
+    scalar("light" #n "_x", in.light##n##_x);                                                          \
+    scalar("light" #n "_y", in.light##n##_y);                                                          \
+    scalar("light" #n "_z", in.light##n##_z);                                                          \
+    if (in.light##n##_enabled)                                                                         \
+        setModel3dLightOption(m, QStringLiteral("light" #n "_enabled"), *in.light##n##_enabled);       \
+    if (in.light##n##_color)                                                                           \
+        setModel3dLightOption(m, QStringLiteral("light" #n "_color"), *in.light##n##_color);
+    DRIFT_LIGHT_READ(1)
+    DRIFT_LIGHT_READ(2)
+    DRIFT_LIGHT_READ(3)
+    DRIFT_LIGHT_READ(4)
+#undef DRIFT_LIGHT_READ
+    if (in.keyframes)
+        m.keyframes = *in.keyframes;
+}
+
+Model3dJson model3dToWire(const Model3dSource &m)
+{
+    Model3dJson out;
+    out.path = m.path;
+    out.animations.assign(m.animations.begin(), m.animations.end());
+    out.aabbMin = {double(m.aabbMin.x()), double(m.aabbMin.y()), double(m.aabbMin.z())};
+    out.aabbMax = {double(m.aabbMax.x()), double(m.aabbMax.y()), double(m.aabbMax.z())};
+    out.animation = m.animation;
+    out.loop = m.loop;
+    out.startOffsetUs = m.startOffsetUs;
+    out.ambient = m.ambient;
+    out.modelScale = m.modelScale;
+    out.modelScaleZ = m.modelScaleZ;
+#define DRIFT_LIGHT_WRITE(n)                                                                           \
+    out.light##n##_aimX = m.lights[n - 1].aimX;                                                        \
+    out.light##n##_aimY = m.lights[n - 1].aimY;                                                        \
+    out.light##n##_color = m.lights[n - 1].color.name();                                               \
+    out.light##n##_cone = m.lights[n - 1].cone;                                                        \
+    out.light##n##_enabled = m.lights[n - 1].enabled;                                                  \
+    out.light##n##_intensity = m.lights[n - 1].intensity;                                              \
+    out.light##n##_radius = m.lights[n - 1].radius;                                                    \
+    out.light##n##_x = m.lights[n - 1].x;                                                              \
+    out.light##n##_y = m.lights[n - 1].y;                                                              \
+    out.light##n##_z = m.lights[n - 1].z;
+    DRIFT_LIGHT_WRITE(1)
+    DRIFT_LIGHT_WRITE(2)
+    DRIFT_LIGHT_WRITE(3)
+    DRIFT_LIGHT_WRITE(4)
+#undef DRIFT_LIGHT_WRITE
+    out.keyframes = savedTracks(m.keyframes);
+    return out;
+}
+
+} // namespace json::wire
 
 const QStringList &model3dKeyframeProperties()
 {

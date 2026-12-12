@@ -543,3 +543,24 @@ session's value when the key is missing (`AppControllerProject.cpp:261-270,273-2
 - The sidecar threshold and canonical order in the project folder (`ProjectFormat.h:34`, `keyBefore`).
 - `MCP` views and goldens are regenerated, never edited by hand (`tests/data/mcp-golden`).
 - Version pin in `tst_core.cpp` and the new `bump-project-format` tests belong to the switch-over commit.
+
+### Left for the switch-over by the sources, shapes and tracking part
+
+- **Stop writing `smooth` (D6).** `shapeStyleToJson` (`ShapeStyle.cpp`) still adds `smooth: true` to every
+  mirrored or aligned vertex and removes `mode` for a mirrored one, so the bytes match v47. The `ShapeContour` meta
+  already writes `mode` for every non-corner vertex and has no `smooth`; delete the `addSmooth` pass in the wrapper.
+  `migrateShapeStyleJson` (S2) converts and drops `smooth` on read.
+- **`ShapeStyle::layers`** still goes through `textShadingLayerToJson`/`FromJson` as `json::Generic` in `ShapeJson.h`;
+  replace it with the `TextShadingLayer` meta once `TextJson.h` has it. Layers without an id are given one in
+  `migrateShapeStyleJson`, not in the reader.
+- **Transcript `createdAt`** is a `QString` in `TranscriptJson` (local time, no milliseconds, as v47). Move it to the
+  `QDateTime` adapter.
+- **Slices Part 4 calls** (all in `SourcesJson.h` or `ShapeJson.h`): `takeModel3dLegacyPoseJson` (S5, into
+  `LegacyCarry`; it is meant to run before `migrateModel3dJson`), `migrateModel3dJson` (E1, S6, S7),
+  `migrateVectorJson`, `migratePdfJson`, `migrateProceduralJson` (E1), `migrateShapeStyleJson` (S1-S4, E1).
+- **Wrappers hosted in a borrowed `.cpp`** because this part may not add files to `CMakeLists.txt`:
+  `toJson(MotionTracker)`/`motionTrackerFromJson` and the tracker enum strings are in `GuideSet.cpp`;
+  `toJson(SourceRange/SourceMarker)`/`source*FromJson` are in `Transcript.cpp`. Move them with their
+  `TrackingJson.h`/`SourcesJson.h` meta when the wrappers are removed.
+- **Enum strings** `tangentMode*` (`ShapeStyle.cpp`), `guideKind*` (`GuideSet.cpp`) and `motionTracker*`/`trackerTargetMode*`
+  (`GuideSet.cpp`) are now out of line and built from the meta name tables.

@@ -1,108 +1,133 @@
-#include "core/project/GuideSet.h"
+#include "core/project/sources/SourcesJson.h"
+#include "core/tracking/TrackingJson.h"
 
-#include <QJsonArray>
+#include <QDebug>
 #include <QtGlobal>
 
 namespace drift {
 
 QString guideKindToString(GuideKind kind)
 {
-    switch (kind) {
-    case GuideKind::Horizontal:
-        return QStringLiteral("h");
-    case GuideKind::Rect:
-        return QStringLiteral("rect");
-    case GuideKind::Aspect:
-        return QStringLiteral("aspect");
-    case GuideKind::Vertical:
-    default:
-        return QStringLiteral("v");
-    }
+    return json::enumName(kind);
 }
 
 GuideKind guideKindFromString(const QString &kind)
 {
-    if (kind == QLatin1String("h"))
-        return GuideKind::Horizontal;
-    if (kind == QLatin1String("rect"))
-        return GuideKind::Rect;
-    if (kind == QLatin1String("aspect"))
-        return GuideKind::Aspect;
-    return GuideKind::Vertical;
+    return json::enumFromName<GuideKind>(kind).value_or(GuideKind::Vertical);
 }
 
-static QJsonObject guideItemToJson(const GuideItem &item)
-{
-    QJsonObject o{
-        {QStringLiteral("id"), item.id},
-        {QStringLiteral("kind"), guideKindToString(item.kind)},
-        {QStringLiteral("color"), item.color.name(QColor::HexRgb)},
-        {QStringLiteral("opacity"), item.opacity},
-    };
-    if (item.locked)
-        o.insert(QStringLiteral("locked"), true);
-    switch (item.kind) {
-    case GuideKind::Horizontal:
-    case GuideKind::Vertical:
-        o.insert(QStringLiteral("pos"), item.pos);
-        break;
-    case GuideKind::Rect:
-        o.insert(QStringLiteral("left"), item.left);
-        o.insert(QStringLiteral("top"), item.top);
-        o.insert(QStringLiteral("right"), item.right);
-        o.insert(QStringLiteral("bottom"), item.bottom);
-        break;
-    case GuideKind::Aspect:
-        o.insert(QStringLiteral("aspectW"), item.aspectW);
-        o.insert(QStringLiteral("aspectH"), item.aspectH);
-        break;
-    }
-    return o;
-}
+namespace json::wire {
 
-static GuideItem guideItemFromJson(const QJsonObject &o)
+void guideItemFromWire(GuideItem &item, const GuideItemJson &in)
 {
-    GuideItem item;
-    item.id = o.value(QStringLiteral("id")).toString();
-    item.kind = guideKindFromString(o.value(QStringLiteral("kind")).toString());
-    item.pos = qBound(0.0, o.value(QStringLiteral("pos")).toDouble(0.5), 1.0);
-    item.left = qBound(0.0, o.value(QStringLiteral("left")).toDouble(), 0.5);
-    item.top = qBound(0.0, o.value(QStringLiteral("top")).toDouble(), 0.5);
-    item.right = qBound(0.0, o.value(QStringLiteral("right")).toDouble(), 0.5);
-    item.bottom = qBound(0.0, o.value(QStringLiteral("bottom")).toDouble(), 0.5);
-    item.aspectW = o.value(QStringLiteral("aspectW")).toDouble(16);
-    item.aspectH = o.value(QStringLiteral("aspectH")).toDouble(9);
+    item = GuideItem{};
+    item.id = in.id;
+    item.kind = in.kind;
+    item.pos = qBound(0.0, in.pos.value_or(0.5), 1.0);
+    item.left = qBound(0.0, in.left.value_or(0.0), 0.5);
+    item.top = qBound(0.0, in.top.value_or(0.0), 0.5);
+    item.right = qBound(0.0, in.right.value_or(0.0), 0.5);
+    item.bottom = qBound(0.0, in.bottom.value_or(0.0), 0.5);
+    item.aspectW = in.aspectW.value_or(16.0);
+    item.aspectH = in.aspectH.value_or(9.0);
     if (item.aspectW <= 0 || item.aspectH <= 0) {
         item.aspectW = 16;
         item.aspectH = 9;
     }
-    const QColor color(o.value(QStringLiteral("color")).toString());
+    const QColor color(in.color);
     item.color = color.isValid() ? color : QColor(Qt::white);
-    item.opacity = qBound(0.0, o.value(QStringLiteral("opacity")).toDouble(0.5), 1.0);
-    item.locked = o.value(QStringLiteral("locked")).toBool(false);
-    return item;
+    item.opacity = qBound(0.0, in.opacity, 1.0);
+    item.locked = in.locked.value_or(false);
 }
+
+GuideItemJson guideItemToWire(const GuideItem &item)
+{
+    GuideItemJson out;
+    out.id = item.id;
+    out.kind = item.kind;
+    out.color = item.color.name(QColor::HexRgb);
+    out.opacity = item.opacity;
+    if (item.locked)
+        out.locked = true;
+    switch (item.kind) {
+    case GuideKind::Horizontal:
+    case GuideKind::Vertical:
+        out.pos = item.pos;
+        break;
+    case GuideKind::Rect:
+        out.left = item.left;
+        out.top = item.top;
+        out.right = item.right;
+        out.bottom = item.bottom;
+        break;
+    case GuideKind::Aspect:
+        out.aspectW = item.aspectW;
+        out.aspectH = item.aspectH;
+        break;
+    }
+    return out;
+}
+
+} // namespace json::wire
 
 QJsonObject guideSetToJson(const GuideSet &set)
 {
-    QJsonArray items;
-    for (const GuideItem &item : set.items)
-        items.append(guideItemToJson(item));
-    return QJsonObject{
-        {QStringLiteral("id"), set.id},
-        {QStringLiteral("name"), set.name},
-        {QStringLiteral("items"), items},
-    };
+    return QJsonDocument::fromJson(json::write(set)).object();
 }
 
 GuideSet guideSetFromJson(const QJsonObject &object)
 {
-    GuideSet set;
-    set.id = object.value(QStringLiteral("id")).toString();
-    set.name = object.value(QStringLiteral("name")).toString();
-    for (const QJsonValue &value : object.value(QStringLiteral("items")).toArray())
-        set.items.append(guideItemFromJson(value.toObject()));
-    return set;
+    const Expected<GuideSet> set = json::readGeneric<GuideSet>(json::toGeneric(object));
+    if (!set) {
+        qWarning().noquote() << "Ignoring unreadable guide set:" << set.error();
+        return {};
+    }
+    return *set;
+}
+
+QString motionTrackerKindToString(MotionTracker::Kind kind)
+{
+    return json::enumName(kind);
+}
+
+MotionTracker::Kind motionTrackerKindFromString(const QString &kind)
+{
+    return json::enumFromName<MotionTracker::Kind>(kind).value_or(MotionTracker::Kind::Point);
+}
+
+QString motionTrackerSolveToString(MotionTracker::Solve solve)
+{
+    return json::enumName(solve);
+}
+
+MotionTracker::Solve motionTrackerSolveFromString(const QString &solve)
+{
+    return json::enumFromName<MotionTracker::Solve>(solve).value_or(MotionTracker::Solve::Translate);
+}
+
+QString trackerTargetModeToString(TrackerTarget::Mode mode)
+{
+    return json::enumName(mode);
+}
+
+TrackerTarget::Mode trackerTargetModeFromString(const QString &mode)
+{
+    return json::enumFromName<TrackerTarget::Mode>(mode).value_or(TrackerTarget::Mode::Mask);
+}
+
+QJsonObject toJson(const MotionTracker &tracker)
+{
+    return QJsonDocument::fromJson(json::write(tracker)).object();
+}
+
+MotionTracker motionTrackerFromJson(const QJsonObject &object)
+{
+    const Expected<MotionTracker> tracker = json::readGeneric<MotionTracker>(json::toGeneric(object));
+    if (!tracker) {
+        qWarning().noquote() << "Ignoring unreadable motion tracker:" << tracker.error();
+        return {};
+    }
+    return *tracker;
 }
 
 // Opacities match Theme.guideMedium (0x80) and Theme.guideWeak (0x66), which drew these before.

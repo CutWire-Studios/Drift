@@ -1,9 +1,7 @@
-#include "core/project/sources/PdfSource.h"
-
-#include "core/effects/Effect.h"
+#include "core/project/sources/SourcesJson.h"
 
 #include <QCoreApplication>
-#include <QJsonArray>
+#include <QDebug>
 
 #include <algorithm>
 #include <cmath>
@@ -12,24 +10,12 @@ namespace drift {
 
 QString pdfLayoutToString(PdfLayout layout)
 {
-    switch (layout) {
-    case PdfLayout::Column:
-        break;
-    case PdfLayout::Row:
-        return QStringLiteral("row");
-    case PdfLayout::Grid:
-        return QStringLiteral("grid");
-    }
-    return QStringLiteral("column");
+    return json::enumName(layout);
 }
 
 PdfLayout pdfLayoutFromString(const QString &layout)
 {
-    if (layout == QStringLiteral("row"))
-        return PdfLayout::Row;
-    if (layout == QStringLiteral("grid"))
-        return PdfLayout::Grid;
-    return PdfLayout::Column;
+    return json::enumFromName<PdfLayout>(layout).value_or(PdfLayout::Column);
 }
 
 bool PdfSource::isAnimated() const
@@ -54,61 +40,76 @@ PdfSource PdfSource::resolvedAt(TimeUs clipTimeUs) const
 
 QJsonObject PdfSource::toJson() const
 {
-    QJsonArray sizesJson;
-    for (const QSizeF &s : pageSizes)
-        sizesJson.append(QJsonArray{s.width(), s.height()});
-    QJsonObject o{
-        {QStringLiteral("path"), path},
-        {QStringLiteral("pageCount"), pageCount},
-        {QStringLiteral("pageSizes"), sizesJson},
-        {QStringLiteral("firstPage"), firstPage},
-        {QStringLiteral("lastPage"), lastPage},
-        {QStringLiteral("layout"), pdfLayoutToString(layout)},
-        {QStringLiteral("gridColumns"), gridColumns},
-        {QStringLiteral("gap"), gap},
-    };
-    for (const QString &key : pdfKeyframeProperties()) {
-        double v = 0.0;
-        pdfScalar(*this, key, &v);
-        o.insert(key, v);
-    }
-    QJsonObject keyframesJson;
-    for (auto it = keyframes.cbegin(); it != keyframes.cend(); ++it) {
-        if (!it->isEmpty())
-            keyframesJson.insert(it.key(), keyframesToJson(it.value()));
-    }
-    if (!keyframesJson.isEmpty())
-        o.insert(QStringLiteral("keyframes"), keyframesJson);
-    return o;
+    return QJsonDocument::fromJson(json::write(*this)).object();
 }
 
 PdfSource PdfSource::fromJson(const QJsonObject &o)
 {
-    PdfSource p;
     if (o.isEmpty())
-        return p;
-    p.path = o.value(QStringLiteral("path")).toString();
-    p.pageCount = std::max(0, o.value(QStringLiteral("pageCount")).toInt());
-    const QJsonArray sizesJson = o.value(QStringLiteral("pageSizes")).toArray();
-    for (const QJsonValue &v : sizesJson) {
-        const QJsonArray a = v.toArray();
-        p.pageSizes.append(a.size() == 2 ? QSizeF(a.at(0).toDouble(), a.at(1).toDouble())
-                                         : QSizeF());
+        return {};
+    json::Generic doc = json::toGeneric(o);
+    migratePdfJson(doc);
+    const Expected<PdfSource> p = json::readGeneric<PdfSource>(doc);
+    if (!p) {
+        qWarning().noquote() << "Ignoring unreadable PDF source:" << p.error();
+        return {};
     }
-    p.firstPage = std::max(1, o.value(QStringLiteral("firstPage")).toInt(1));
-    p.lastPage = std::max(0, o.value(QStringLiteral("lastPage")).toInt(0));
-    p.layout = pdfLayoutFromString(o.value(QStringLiteral("layout")).toString());
-    p.gridColumns = std::max(1, o.value(QStringLiteral("gridColumns")).toInt(2));
-    p.gap = std::max(0.0, o.value(QStringLiteral("gap")).toDouble(12.0));
-    for (const QString &key : pdfKeyframeProperties()) {
-        if (o.contains(key))
-            setPdfScalar(p, key, o.value(key).toDouble());
-    }
-    const QJsonObject keyframesJson = o.value(QStringLiteral("keyframes")).toObject();
-    for (auto it = keyframesJson.constBegin(); it != keyframesJson.constEnd(); ++it)
-        p.keyframes.insert(it.key(), keyframesFromJson(it.value().toObject()));
-    return p;
+    return *p;
 }
+
+// E1
+void migratePdfJson(json::Generic &source)
+{
+    auto *object = source.get_if<json::Generic::object_t>();
+    if (!object)
+        return;
+    const auto it = object->find(std::string_view("keyframes"));
+    auto *tracks = it != object->end() ? it->second.get_if<json::Generic::object_t>() : nullptr;
+    if (!tracks)
+        return;
+    for (auto &entry : *tracks)
+        migrateKeyframesJson(entry.second);
+}
+
+namespace json::wire {
+
+void pdfFromWire(PdfSource &p, const PdfJson &in)
+{
+    p = PdfSource{};
+    p.path = in.path;
+    p.pageCount = std::max(0, in.pageCount);
+    p.pageSizes = QVector<QSizeF>(in.pageSizes.begin(), in.pageSizes.end());
+    p.firstPage = std::max(1, in.firstPage);
+    p.lastPage = std::max(0, in.lastPage);
+    p.layout = in.layout;
+    p.gridColumns = std::max(1, in.gridColumns);
+    p.gap = std::max(0.0, in.gap);
+    setPdfScalar(p, QStringLiteral("scrollX"), in.scrollX);
+    setPdfScalar(p, QStringLiteral("scrollY"), in.scrollY);
+    setPdfScalar(p, QStringLiteral("zoom"), in.zoom);
+    if (in.keyframes)
+        p.keyframes = *in.keyframes;
+}
+
+PdfJson pdfToWire(const PdfSource &p)
+{
+    PdfJson out;
+    out.path = p.path;
+    out.pageCount = p.pageCount;
+    out.pageSizes.assign(p.pageSizes.begin(), p.pageSizes.end());
+    out.firstPage = p.firstPage;
+    out.lastPage = p.lastPage;
+    out.layout = p.layout;
+    out.gridColumns = p.gridColumns;
+    out.gap = p.gap;
+    out.scrollX = p.scrollX;
+    out.scrollY = p.scrollY;
+    out.zoom = p.zoom;
+    out.keyframes = savedTracks(p.keyframes);
+    return out;
+}
+
+} // namespace json::wire
 
 const QStringList &pdfKeyframeProperties()
 {

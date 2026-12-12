@@ -1,107 +1,49 @@
-#include "core/project/sources/VectorSource.h"
-
-#include "core/effects/Effect.h"
+#include "core/project/sources/SourcesJson.h"
 
 #include <QCoreApplication>
 #include <QCryptographicHash>
-#include <QJsonArray>
+#include <QDebug>
 
 namespace drift {
 
 QString vectorKindToString(VectorKind kind)
 {
-    switch (kind) {
-    case VectorKind::Lottie:
-        return QStringLiteral("lottie");
-    case VectorKind::Svg:
-        return QStringLiteral("svg");
-    }
-    return QStringLiteral("lottie");
+    return json::enumName(kind);
 }
 
 VectorKind vectorKindFromString(const QString &kind)
 {
-    if (kind == QStringLiteral("svg"))
-        return VectorKind::Svg;
-    return VectorKind::Lottie;
+    return json::enumFromName<VectorKind>(kind).value_or(VectorKind::Lottie);
 }
 
 QString vectorFitToString(VectorFit fit)
 {
-    switch (fit) {
-    case VectorFit::Contain:
-        return QStringLiteral("contain");
-    case VectorFit::Cover:
-        return QStringLiteral("cover");
-    case VectorFit::Stretch:
-        return QStringLiteral("stretch");
-    }
-    return QStringLiteral("contain");
+    return json::enumName(fit);
 }
 
 VectorFit vectorFitFromString(const QString &fit)
 {
-    if (fit == QStringLiteral("cover"))
-        return VectorFit::Cover;
-    if (fit == QStringLiteral("stretch"))
-        return VectorFit::Stretch;
-    return VectorFit::Contain;
+    return json::enumFromName<VectorFit>(fit).value_or(VectorFit::Contain);
 }
 
 QString vectorLoopToString(VectorLoop loop)
 {
-    switch (loop) {
-    case VectorLoop::Hold:
-        return QStringLiteral("hold");
-    case VectorLoop::Loop:
-        return QStringLiteral("loop");
-    case VectorLoop::PingPong:
-        return QStringLiteral("pingpong");
-    case VectorLoop::Hide:
-        return QStringLiteral("hide");
-    }
-    return QStringLiteral("hold");
+    return json::enumName(loop);
 }
 
 VectorLoop vectorLoopFromString(const QString &loop)
 {
-    if (loop == QStringLiteral("loop"))
-        return VectorLoop::Loop;
-    if (loop == QStringLiteral("pingpong"))
-        return VectorLoop::PingPong;
-    if (loop == QStringLiteral("hide"))
-        return VectorLoop::Hide;
-    return VectorLoop::Hold;
+    return json::enumFromName<VectorLoop>(loop).value_or(VectorLoop::Hold);
 }
 
 QString vectorSlotTypeToString(VectorSlotValue::Type type)
 {
-    switch (type) {
-    case VectorSlotValue::Type::Color:
-        return QStringLiteral("color");
-    case VectorSlotValue::Type::Scalar:
-        return QStringLiteral("scalar");
-    case VectorSlotValue::Type::Vec2:
-        return QStringLiteral("vec2");
-    case VectorSlotValue::Type::Text:
-        return QStringLiteral("text");
-    case VectorSlotValue::Type::Image:
-        return QStringLiteral("image");
-    }
-    return QStringLiteral("scalar");
+    return json::enumName(type);
 }
 
 VectorSlotValue::Type vectorSlotTypeFromString(const QString &type)
 {
-    if (type == QStringLiteral("color"))
-        return VectorSlotValue::Type::Color;
-    if (type == QStringLiteral("vec2"))
-        return VectorSlotValue::Type::Vec2;
-    if (type == QStringLiteral("text"))
-        return VectorSlotValue::Type::Text;
-    if (type == QStringLiteral("image"))
-        return VectorSlotValue::Type::Image;
-    return VectorSlotValue::Type::Scalar;
+    return json::enumFromName<VectorSlotValue::Type>(type).value_or(VectorSlotValue::Type::Scalar);
 }
 
 VectorSlotValue VectorSlotValue::fromColor(const QColor &c)
@@ -146,53 +88,87 @@ VectorSlotValue VectorSlotValue::fromImage(const QString &path)
 
 QJsonObject VectorSlotValue::toJson() const
 {
-    QJsonObject o{{QStringLiteral("type"), vectorSlotTypeToString(type)}};
-    switch (type) {
-    case Type::Color:
-        o.insert(QStringLiteral("value"), color.name(QColor::HexArgb));
-        break;
-    case Type::Scalar:
-        o.insert(QStringLiteral("value"), scalar);
-        break;
-    case Type::Vec2:
-        o.insert(QStringLiteral("value"), QJsonArray{vec2.x(), vec2.y()});
-        break;
-    case Type::Text:
-        o.insert(QStringLiteral("value"), text);
-        break;
-    case Type::Image:
-        o.insert(QStringLiteral("value"), image);
-        break;
-    }
-    return o;
+    return QJsonDocument::fromJson(json::write(*this)).object();
 }
 
 VectorSlotValue VectorSlotValue::fromJson(const QJsonObject &o)
 {
-    VectorSlotValue v;
-    v.type = vectorSlotTypeFromString(o.value(QStringLiteral("type")).toString());
-    const QJsonValue value = o.value(QStringLiteral("value"));
-    switch (v.type) {
-    case Type::Color:
-        v.color = QColor(value.toString());
-        break;
-    case Type::Scalar:
-        v.scalar = value.toDouble();
-        break;
-    case Type::Vec2: {
-        const QJsonArray a = value.toArray();
-        v.vec2 = QPointF(a.at(0).toDouble(), a.at(1).toDouble());
-        break;
+    const Expected<VectorSlotValue> v = json::readGeneric<VectorSlotValue>(json::toGeneric(o));
+    if (!v) {
+        qWarning().noquote() << "Ignoring unreadable vector slot value:" << v.error();
+        return {};
     }
-    case Type::Text:
-        v.text = value.toString();
-        break;
-    case Type::Image:
-        v.image = value.toString();
-        break;
-    }
-    return v;
+    return *v;
 }
+
+namespace json::wire {
+
+bool vectorSlotFromWire(VectorSlotValue &v, const VectorSlotJson &in)
+{
+    v = VectorSlotValue{};
+    v.type = in.type;
+    const Generic &value = in.value;
+    // A missing value keeps the type's zero, as it always has.
+    if (value.is_null())
+        return true;
+    switch (v.type) {
+    case VectorSlotValue::Type::Color:
+        return value.is_string() && detail::colorFromJson(value.get_string(), v.color);
+    case VectorSlotValue::Type::Scalar:
+        if (!value.is_number())
+            return false;
+        v.scalar = value.as_number();
+        return true;
+    case VectorSlotValue::Type::Vec2: {
+        const auto *a = value.get_if<Generic::array_t>();
+        if (!a || a->size() != 2 || !(*a)[0].is_number() || !(*a)[1].is_number())
+            return false;
+        v.vec2 = QPointF((*a)[0].as_number(), (*a)[1].as_number());
+        return true;
+    }
+    case VectorSlotValue::Type::Text:
+        if (!value.is_string())
+            return false;
+        v.text = QString::fromStdString(value.get_string());
+        return true;
+    case VectorSlotValue::Type::Image:
+        if (!value.is_string())
+            return false;
+        v.image = QString::fromStdString(value.get_string());
+        return true;
+    }
+    return false;
+}
+
+VectorSlotJson vectorSlotToWire(const VectorSlotValue &v)
+{
+    VectorSlotJson out;
+    out.type = v.type;
+    switch (v.type) {
+    case VectorSlotValue::Type::Color:
+        out.value.data = v.color.name(QColor::HexArgb).toStdString();
+        break;
+    case VectorSlotValue::Type::Scalar:
+        out.value.data = v.scalar;
+        break;
+    case VectorSlotValue::Type::Vec2: {
+        Generic::array_t point(2);
+        point[0].data = v.vec2.x();
+        point[1].data = v.vec2.y();
+        out.value.data = std::move(point);
+        break;
+    }
+    case VectorSlotValue::Type::Text:
+        out.value.data = v.text.toStdString();
+        break;
+    case VectorSlotValue::Type::Image:
+        out.value.data = v.image.toStdString();
+        break;
+    }
+    return out;
+}
+
+} // namespace json::wire
 
 bool VectorSlotValue::operator==(const VectorSlotValue &other) const
 {
@@ -215,59 +191,35 @@ bool VectorSlotValue::operator==(const VectorSlotValue &other) const
 
 QJsonObject VectorSource::toJson() const
 {
-    QJsonObject slotsJson;
-    for (auto it = slotValues.cbegin(); it != slotValues.cend(); ++it)
-        slotsJson.insert(it.key(), it.value().toJson());
-    QJsonObject o{
-        {QStringLiteral("kind"), vectorKindToString(kind)},
-        {QStringLiteral("source"), source},
-        {QStringLiteral("path"), path},
-        {QStringLiteral("hash"), hash},
-        {QStringLiteral("width"), width},
-        {QStringLiteral("height"), height},
-        {QStringLiteral("fps"), fps},
-        {QStringLiteral("durationUs"), static_cast<double>(durationUs)},
-        {QStringLiteral("title"), title},
-        {QStringLiteral("fit"), vectorFitToString(fit)},
-        {QStringLiteral("loop"), vectorLoopToString(loop)},
-        {QStringLiteral("startOffsetUs"), static_cast<double>(startOffsetUs)},
-        {QStringLiteral("slots"), slotsJson},
-    };
-    QJsonObject keyframesJson;
-    for (auto it = keyframes.cbegin(); it != keyframes.cend(); ++it) {
-        if (!it->isEmpty())
-            keyframesJson.insert(it.key(), keyframesToJson(it.value()));
-    }
-    // Only animated sources carry the key, so projects without one stay byte-identical.
-    if (!keyframesJson.isEmpty())
-        o.insert(QStringLiteral("keyframes"), keyframesJson);
-    return o;
+    return QJsonDocument::fromJson(json::write(*this)).object();
 }
 
 VectorSource VectorSource::fromJson(const QJsonObject &o)
 {
-    VectorSource v;
     if (o.isEmpty())
-        return v;
-    v.kind = vectorKindFromString(o.value(QStringLiteral("kind")).toString());
-    v.source = o.value(QStringLiteral("source")).toString();
-    v.path = o.value(QStringLiteral("path")).toString();
-    v.hash = o.value(QStringLiteral("hash")).toString();
-    v.width = o.value(QStringLiteral("width")).toInt();
-    v.height = o.value(QStringLiteral("height")).toInt();
-    v.fps = o.value(QStringLiteral("fps")).toDouble();
-    v.durationUs = static_cast<TimeUs>(o.value(QStringLiteral("durationUs")).toDouble());
-    v.title = o.value(QStringLiteral("title")).toString();
-    v.fit = vectorFitFromString(o.value(QStringLiteral("fit")).toString());
-    v.loop = vectorLoopFromString(o.value(QStringLiteral("loop")).toString());
-    v.startOffsetUs = static_cast<TimeUs>(o.value(QStringLiteral("startOffsetUs")).toDouble());
-    const QJsonObject slotsJson = o.value(QStringLiteral("slots")).toObject();
-    for (auto it = slotsJson.constBegin(); it != slotsJson.constEnd(); ++it)
-        v.slotValues.insert(it.key(), VectorSlotValue::fromJson(it.value().toObject()));
-    const QJsonObject keyframesJson = o.value(QStringLiteral("keyframes")).toObject();
-    for (auto it = keyframesJson.constBegin(); it != keyframesJson.constEnd(); ++it)
-        v.keyframes.insert(it.key(), keyframesFromJson(it.value().toObject()));
-    return v;
+        return {};
+    json::Generic doc = json::toGeneric(o);
+    migrateVectorJson(doc);
+    const Expected<VectorSource> v = json::readGeneric<VectorSource>(doc);
+    if (!v) {
+        qWarning().noquote() << "Ignoring unreadable vector source:" << v.error();
+        return {};
+    }
+    return *v;
+}
+
+// E1
+void migrateVectorJson(json::Generic &source)
+{
+    auto *object = source.get_if<json::Generic::object_t>();
+    if (!object)
+        return;
+    const auto it = object->find(std::string_view("keyframes"));
+    auto *tracks = it != object->end() ? it->second.get_if<json::Generic::object_t>() : nullptr;
+    if (!tracks)
+        return;
+    for (auto &entry : *tracks)
+        migrateKeyframesJson(entry.second);
 }
 
 bool VectorSource::isAnimated() const

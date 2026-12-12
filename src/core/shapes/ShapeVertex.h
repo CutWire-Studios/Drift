@@ -16,31 +16,8 @@ inline bool tangentModeIsSmooth(TangentMode mode)
     return mode == TangentMode::Mirrored || mode == TangentMode::Aligned;
 }
 
-inline QString tangentModeToString(TangentMode mode)
-{
-    switch (mode) {
-    case TangentMode::Mirrored:
-        return QStringLiteral("mirrored");
-    case TangentMode::Aligned:
-        return QStringLiteral("aligned");
-    case TangentMode::Free:
-        return QStringLiteral("free");
-    case TangentMode::Corner:
-        break;
-    }
-    return QStringLiteral("corner");
-}
-
-inline TangentMode tangentModeFromString(const QString &s)
-{
-    if (s == QLatin1String("mirrored"))
-        return TangentMode::Mirrored;
-    if (s == QLatin1String("aligned"))
-        return TangentMode::Aligned;
-    if (s == QLatin1String("free"))
-        return TangentMode::Free;
-    return TangentMode::Corner;
-}
+QString tangentModeToString(TangentMode mode);
+TangentMode tangentModeFromString(const QString &s);
 
 // in / out are tangent handles as offsets from p; both zero = a corner.
 struct ShapeVertex

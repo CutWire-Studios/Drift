@@ -1,69 +1,12 @@
-#include "core/shapes/ShapeStyle.h"
-
-#include "core/effects/Effect.h"
+#include "core/shapes/ShapeJson.h"
 
 #include <QCoreApplication>
+#include <QDebug>
 #include <QJsonArray>
 #include <algorithm>
 
 namespace drift {
 namespace {
-
-struct KindName
-{
-    ShapeKind kind;
-    const char *name;
-};
-
-// The first five names are what projects saved before the roster grew still contain, so they must
-// not change.
-constexpr KindName kKindNames[] = {
-    {ShapeKind::Rectangle, "rectangle"},
-    {ShapeKind::Square, "square"},
-    {ShapeKind::Triangle, "triangle"},
-    {ShapeKind::Pentagon, "pentagon"},
-    {ShapeKind::Hexagon, "hexagon"},
-    {ShapeKind::RoundedRectangle, "rounded-rectangle"},
-    {ShapeKind::Ellipse, "ellipse"},
-    {ShapeKind::RightTriangle, "right-triangle"},
-    {ShapeKind::Diamond, "diamond"},
-    {ShapeKind::Octagon, "octagon"},
-    {ShapeKind::Parallelogram, "parallelogram"},
-    {ShapeKind::Trapezoid, "trapezoid"},
-    {ShapeKind::Arrow, "arrow"},
-    {ShapeKind::DoubleArrow, "double-arrow"},
-    {ShapeKind::BlockArrow, "block-arrow"},
-    {ShapeKind::CurvedArrow, "curved-arrow"},
-    {ShapeKind::Chevron, "chevron"},
-    {ShapeKind::SpeechBubble, "speech-bubble"},
-    {ShapeKind::SpeechBubbleRect, "speech-bubble-rect"},
-    {ShapeKind::ThoughtBubble, "thought-bubble"},
-    {ShapeKind::Callout, "callout"},
-    {ShapeKind::Star, "star"},
-    {ShapeKind::LightningBolt, "lightning-bolt"},
-    {ShapeKind::Cloud, "cloud"},
-    {ShapeKind::Heart, "heart"},
-    {ShapeKind::Cross, "cross"},
-    {ShapeKind::Burst, "burst"},
-    {ShapeKind::Banner, "banner"},
-    {ShapeKind::Path, "path"},
-    {ShapeKind::Ring, "ring"},
-    {ShapeKind::Pie, "pie"},
-    {ShapeKind::Arc, "arc"},
-    {ShapeKind::Crescent, "crescent"},
-    {ShapeKind::Pill, "pill"},
-    {ShapeKind::Frame, "frame"},
-    {ShapeKind::Polygon, "polygon"},
-    {ShapeKind::Gear, "gear"},
-    {ShapeKind::Seal, "seal"},
-    {ShapeKind::Shield, "shield"},
-    {ShapeKind::Teardrop, "teardrop"},
-    {ShapeKind::LocationPin, "location-pin"},
-    {ShapeKind::Tag, "tag"},
-    {ShapeKind::Bookmark, "bookmark"},
-    {ShapeKind::Checkmark, "checkmark"},
-    {ShapeKind::XMark, "x-mark"},
-};
 
 ShapeStyle makeStyle(ShapeKind kind, const QColor &fill, const QColor &fillSecondary)
 {
@@ -285,21 +228,25 @@ QList<ShapeCatalogEntry> buildCatalog()
 
 } // namespace
 
+QString tangentModeToString(TangentMode mode)
+{
+    return json::enumName(mode);
+}
+
+TangentMode tangentModeFromString(const QString &s)
+{
+    return json::enumFromName<TangentMode>(s).value_or(TangentMode::Corner);
+}
+
 QString shapeKindToString(ShapeKind kind)
 {
-    for (const KindName &entry : kKindNames) {
-        if (entry.kind == kind)
-            return QString::fromLatin1(entry.name);
-    }
-    return QStringLiteral("rectangle");
+    return json::enumName(kind);
 }
 
 ShapeKind shapeKindFromString(const QString &kind)
 {
-    for (const KindName &entry : kKindNames) {
-        if (kind == QLatin1String(entry.name))
-            return entry.kind;
-    }
+    if (const std::optional<ShapeKind> named = json::enumFromName<ShapeKind>(kind))
+        return *named;
     // Catalog ids are not all kind names ("circle" is an ellipse), and the UI addresses shapes by
     // id, so fall back to a catalog lookup before giving up.
     if (const ShapeCatalogEntry *entry = shapeCatalogEntry(kind))
@@ -616,119 +563,35 @@ bool shapeTimeDrivenPaint(const ShapeStyle &style)
 
 namespace {
 
-QJsonArray contoursToJson(const QVector<ShapeContour> &contours)
-{
-    QJsonArray out;
-    for (const ShapeContour &c : contours) {
-        QJsonArray vertices;
-        for (const ShapeVertex &v : c.vertices) {
-            QJsonObject o{{QStringLiteral("x"), v.p.x()}, {QStringLiteral("y"), v.p.y()}};
-            if (!v.in.isNull()) {
-                o.insert(QStringLiteral("inX"), v.in.x());
-                o.insert(QStringLiteral("inY"), v.in.y());
-            }
-            if (!v.out.isNull()) {
-                o.insert(QStringLiteral("outX"), v.out.x());
-                o.insert(QStringLiteral("outY"), v.out.y());
-            }
-            // `smooth` stays for builds that predate the mode field; they read an Aligned vertex as
-            // mirrored and a Free one as a plain corner with handles, and neither changes the outline.
-            if (v.smooth())
-                o.insert(QStringLiteral("smooth"), true);
-            if (v.mode == TangentMode::Aligned || v.mode == TangentMode::Free)
-                o.insert(QStringLiteral("mode"), tangentModeToString(v.mode));
-            vertices.append(o);
-        }
-        out.append(QJsonObject{{QStringLiteral("closed"), c.closed}, {QStringLiteral("vertices"), vertices}});
-    }
-    return out;
-}
-
-QVector<ShapeContour> contoursFromJson(const QJsonArray &array)
-{
-    QVector<ShapeContour> out;
-    for (const QJsonValue &cv : array) {
-        const QJsonObject co = cv.toObject();
-        ShapeContour c;
-        c.closed = co.value(QStringLiteral("closed")).toBool(true);
-        for (const QJsonValue &vv : co.value(QStringLiteral("vertices")).toArray()) {
-            const QJsonObject o = vv.toObject();
-            ShapeVertex v;
-            v.p = QPointF(o.value(QStringLiteral("x")).toDouble(), o.value(QStringLiteral("y")).toDouble());
-            v.in = QPointF(o.value(QStringLiteral("inX")).toDouble(), o.value(QStringLiteral("inY")).toDouble());
-            v.out = QPointF(o.value(QStringLiteral("outX")).toDouble(), o.value(QStringLiteral("outY")).toDouble());
-            v.mode = o.contains(QStringLiteral("mode"))
-                         ? tangentModeFromString(o.value(QStringLiteral("mode")).toString())
-                         : (o.value(QStringLiteral("smooth")).toBool(false) ? TangentMode::Mirrored
-                                                                           : TangentMode::Corner);
-            c.vertices.append(v);
-        }
-        out.append(c);
-    }
-    return out;
-}
-
-} // namespace
-
-QJsonObject shapeStyleToJson(const ShapeStyle &s)
-{
-    QJsonArray layers;
-    for (const TextShadingLayer &layer : s.layers)
-        layers.append(textShadingLayerToJson(layer));
-    QJsonObject o{
-        {QStringLiteral("kind"), shapeKindToString(s.kind)},
-        {QStringLiteral("layers"), layers},
-        {QStringLiteral("cornerRadius"), s.cornerRadius},
-        {QStringLiteral("points"), s.points},
-        {QStringLiteral("innerRatio"), s.innerRatio},
-        {QStringLiteral("headSize"), s.headSize},
-        {QStringLiteral("thickness"), s.thickness},
-        {QStringLiteral("tailX"), s.tailX},
-        {QStringLiteral("tailSize"), s.tailSize},
-        {QStringLiteral("sweep"), s.sweep},
-    };
-    if (!s.contours.isEmpty())
-        o.insert(QStringLiteral("contours"), contoursToJson(s.contours));
-    if (s.fillRule != Qt::WindingFill)
-        o.insert(QStringLiteral("fillRule"), QStringLiteral("evenodd"));
-    if (!s.pathKeys.isEmpty()) {
-        QJsonArray keys;
-        for (auto it = s.pathKeys.constBegin(); it != s.pathKeys.constEnd(); ++it)
-            keys.append(QJsonObject{{QStringLiteral("t"), qint64(it.key())},
-                                    {QStringLiteral("contours"), contoursToJson(it.value())}});
-        o.insert(QStringLiteral("pathKeys"), keys);
-    }
-    QJsonObject keyframesJson;
-    for (auto it = s.keyframes.constBegin(); it != s.keyframes.constEnd(); ++it) {
-        if (!it->isEmpty())
-            keyframesJson.insert(it.key(), keyframesToJson(it.value()));
-    }
-    if (!keyframesJson.isEmpty())
-        o.insert(QStringLiteral("keyframes"), keyframesJson);
-    return o;
-}
-
-namespace {
+using Object = json::Generic::object_t;
+using Array = json::Generic::array_t;
 
 // The flat look projects before format 8 wrote: one fill (none / solid / two-stop linear or
 // radial gradient) under one stroke. Disabled layers are still created so toggling one back on
 // restores the old colour or width. The old stroke was inset by half its width so it stayed
 // inside the layout rect, which is what Inside reproduces.
-QList<TextShadingLayer> legacyShapeLayersFromJson(const QJsonObject &o)
+QList<TextShadingLayer> legacyShapeLayers(const Object &o)
 {
-    const auto color = [&](const char *key, const QColor &fallback) {
-        return QColor(o.value(QLatin1String(key)).toString(fallback.name(QColor::HexArgb)));
+    const auto string = [&o](const char *key, const QString &fallback) {
+        const auto it = o.find(std::string_view(key));
+        return it != o.end() && it->second.is_string() ? QString::fromStdString(it->second.get_string()) : fallback;
+    };
+    const auto number = [&o](const char *key, double fallback) {
+        const auto it = o.find(std::string_view(key));
+        return it != o.end() && it->second.is_number() ? it->second.as_number() : fallback;
+    };
+    const auto color = [&string](const char *key, const QColor &fallback) {
+        return QColor(string(key, fallback.name(QColor::HexArgb)));
     };
     const QColor fill = color("fill", QColor(0, 180, 255));
     const QColor secondary = color("fillSecondary", QColor(122, 0, 255));
-    const QString fillKind = o.value(QStringLiteral("fillKind")).toString(QStringLiteral("solid"));
-    const QString strokeStyle = o.value(QStringLiteral("strokeStyle")).toString(QStringLiteral("solid"));
+    const QString fillKind = string("fillKind", QStringLiteral("solid"));
+    const QString strokeStyle = string("strokeStyle", QStringLiteral("solid"));
 
-    QList<TextShadingLayer> layers = defaultShapeLayers(fill, secondary, color("stroke", Qt::white),
-                                                        o.value(QStringLiteral("strokeWidth")).toDouble(4.0));
+    QList<TextShadingLayer> layers = defaultShapeLayers(fill, secondary, color("stroke", Qt::white), number("strokeWidth", 4.0));
     TextShadingLayer &fillLayer = layers[0];
     TextShadingLayer &strokeLayer_ = layers[1];
-    fillLayer.paint.gradient.angle = o.value(QStringLiteral("gradientAngle")).toDouble(90.0);
+    fillLayer.paint.gradient.angle = number("gradientAngle", 90.0);
     if (fillKind == QLatin1String("none")) {
         fillLayer.enabled = false;
     } else if (fillKind == QLatin1String("linear") || fillKind == QLatin1String("radial")) {
@@ -743,50 +606,158 @@ QList<TextShadingLayer> legacyShapeLayersFromJson(const QJsonObject &o)
     return layers;
 }
 
+json::Generic *member(json::Generic &value, std::string_view key)
+{
+    auto *object = value.get_if<Object>();
+    if (!object)
+        return nullptr;
+    const auto it = object->find(key);
+    return it == object->end() ? nullptr : &it->second;
+}
+
+// S2: before the mode field a smooth vertex was a bool, which meant mirrored.
+void migrateContoursJson(json::Generic &contours)
+{
+    auto *list = contours.get_if<Array>();
+    if (!list)
+        return;
+    for (json::Generic &contour : *list) {
+        json::Generic *vertices = member(contour, "vertices");
+        auto *vertexList = vertices ? vertices->get_if<Array>() : nullptr;
+        if (!vertexList)
+            continue;
+        for (json::Generic &vertex : *vertexList) {
+            json::Generic *smooth = member(vertex, "smooth");
+            if (!smooth)
+                continue;
+            const bool mirrored = smooth->is_boolean() && smooth->get_boolean();
+            auto &fields = vertex.get_object();
+            fields.erase(std::string_view("smooth"));
+            if (mirrored && !fields.contains(std::string_view("mode")))
+                vertex["mode"].data = std::string("mirrored");
+        }
+    }
+}
+
 } // namespace
+
+void migrateShapeStyleJson(json::Generic &style)
+{
+    auto *object = style.get_if<Object>();
+    if (!object || object->empty())
+        return;
+
+    // S3
+    if (json::Generic *kind = member(style, "kind"); kind && kind->is_string())
+        kind->data = shapeKindToString(shapeKindFromString(QString::fromStdString(kind->get_string()))).toStdString();
+
+    // S1
+    if (!object->contains(std::string_view("layers"))) {
+        Array layers;
+        for (const TextShadingLayer &layer : legacyShapeLayers(*object))
+            layers.push_back(json::toGeneric(textShadingLayerToJson(layer)));
+        style["layers"].data = std::move(layers);
+    }
+    for (const char *key : {"fill", "fillSecondary", "fillKind", "stroke", "strokeWidth", "strokeStyle", "gradientAngle"})
+        object->erase(std::string_view(key));
+
+    // S2
+    if (json::Generic *contours = member(style, "contours"))
+        migrateContoursJson(*contours);
+    if (json::Generic *keys = member(style, "pathKeys")) {
+        if (auto *list = keys->get_if<Array>()) {
+            for (json::Generic &key : *list) {
+                if (json::Generic *contours = member(key, "contours"))
+                    migrateContoursJson(*contours);
+            }
+        }
+    }
+
+    // S4 and E1. The keyframe key check needs the layers as they will be read, with the ids the
+    // reader mints for any that lack one; those ids are written back so the reader sees the same.
+    auto *layerList = style["layers"].get_if<Array>();
+    if (!layerList)
+        return;
+    ShapeStyle probe;
+    probe.layers.clear();
+    for (json::Generic &layer : *layerList) {
+        probe.layers.append(textShadingLayerFromJson(json::toQJson(layer).toObject()));
+        TextShadingLayer &read = probe.layers.last();
+        if (read.id.isEmpty()) {
+            read.id = mintTextLayerId(probe.layers);
+            layer["id"].data = read.id.toStdString();
+        }
+    }
+    json::Generic *keyframes = member(style, "keyframes");
+    auto *tracks = keyframes ? keyframes->get_if<Object>() : nullptr;
+    if (!tracks)
+        return;
+    std::vector<std::string> dropped;
+    for (auto &entry : *tracks) {
+        if (shapeKeyframeCanonicalKey(QString::fromStdString(std::string(entry.first)), probe).isEmpty())
+            dropped.emplace_back(entry.first);
+        else
+            migrateKeyframesJson(entry.second);
+    }
+    for (const std::string &key : dropped)
+        tracks->erase(std::string_view(key));
+}
+
+QJsonObject shapeStyleToJson(const ShapeStyle &s)
+{
+    QJsonObject o = QJsonDocument::fromJson(json::write(s)).object();
+    // `smooth` stays for builds that predate the mode field; they read an Aligned vertex as
+    // mirrored and a Free one as a plain corner with handles, and neither changes the outline.
+    // v48 writes `mode` for every smooth vertex and drops `smooth`.
+    const auto addSmooth = [](QJsonArray &contours, const QVector<ShapeContour> &source) {
+        for (qsizetype c = 0; c < contours.size(); ++c) {
+            QJsonObject contour = contours.at(c).toObject();
+            QJsonArray vertices = contour.value(QStringLiteral("vertices")).toArray();
+            for (qsizetype v = 0; v < vertices.size(); ++v) {
+                QJsonObject vertex = vertices.at(v).toObject();
+                const TangentMode mode = source.at(c).vertices.at(v).mode;
+                if (mode == TangentMode::Mirrored)
+                    vertex.remove(QStringLiteral("mode"));
+                if (tangentModeIsSmooth(mode))
+                    vertex.insert(QStringLiteral("smooth"), true);
+                vertices.replace(v, vertex);
+            }
+            contour.insert(QStringLiteral("vertices"), vertices);
+            contours.replace(c, contour);
+        }
+    };
+    if (!s.contours.isEmpty()) {
+        QJsonArray contours = o.value(QStringLiteral("contours")).toArray();
+        addSmooth(contours, s.contours);
+        o.insert(QStringLiteral("contours"), contours);
+    }
+    if (!s.pathKeys.isEmpty()) {
+        QJsonArray keys = o.value(QStringLiteral("pathKeys")).toArray();
+        qsizetype i = 0;
+        for (auto it = s.pathKeys.constBegin(); it != s.pathKeys.constEnd(); ++it, ++i) {
+            QJsonObject key = keys.at(i).toObject();
+            QJsonArray contours = key.value(QStringLiteral("contours")).toArray();
+            addSmooth(contours, it.value());
+            key.insert(QStringLiteral("contours"), contours);
+            keys.replace(i, key);
+        }
+        o.insert(QStringLiteral("pathKeys"), keys);
+    }
+    return o;
+}
 
 ShapeStyle shapeStyleFromJson(const QJsonObject &o)
 {
-    ShapeStyle s;
     if (o.isEmpty())
-        return s;
-    s.kind = shapeKindFromString(o.value(QStringLiteral("kind")).toString());
-    if (o.contains(QStringLiteral("layers"))) {
-        s.layers.clear();
-        for (const QJsonValue &v : o.value(QStringLiteral("layers")).toArray())
-            s.layers.append(textShadingLayerFromJson(v.toObject()));
-        for (TextShadingLayer &layer : s.layers) {
-            if (layer.id.isEmpty())
-                layer.id = mintTextLayerId(s.layers);
-        }
-    } else {
-        s.layers = legacyShapeLayersFromJson(o);
+        return {};
+    json::Generic doc = json::toGeneric(o);
+    migrateShapeStyleJson(doc);
+    const Expected<ShapeStyle> style = json::readGeneric<ShapeStyle>(doc);
+    if (!style) {
+        qWarning().noquote() << "Ignoring unreadable shape style:" << style.error();
+        return {};
     }
-    // Geometry knobs default to the struct value, so a project saved before shapes gained them
-    // still loads.
-    s.cornerRadius = o.value(QStringLiteral("cornerRadius")).toDouble(s.cornerRadius);
-    s.points = o.value(QStringLiteral("points")).toInt(s.points);
-    s.innerRatio = o.value(QStringLiteral("innerRatio")).toDouble(s.innerRatio);
-    s.headSize = o.value(QStringLiteral("headSize")).toDouble(s.headSize);
-    s.thickness = o.value(QStringLiteral("thickness")).toDouble(s.thickness);
-    s.tailX = o.value(QStringLiteral("tailX")).toDouble(s.tailX);
-    s.tailSize = o.value(QStringLiteral("tailSize")).toDouble(s.tailSize);
-    s.sweep = o.value(QStringLiteral("sweep")).toDouble(s.sweep);
-    s.contours = contoursFromJson(o.value(QStringLiteral("contours")).toArray());
-    s.fillRule = o.value(QStringLiteral("fillRule")).toString() == QLatin1String("evenodd") ? Qt::OddEvenFill
-                                                                                          : Qt::WindingFill;
-    for (const QJsonValue &v : o.value(QStringLiteral("pathKeys")).toArray()) {
-        const QJsonObject key = v.toObject();
-        s.pathKeys.insert(TimeUs(key.value(QStringLiteral("t")).toInteger()),
-                          contoursFromJson(key.value(QStringLiteral("contours")).toArray()));
-    }
-    const QJsonObject keyframesJson = o.value(QStringLiteral("keyframes")).toObject();
-    for (auto it = keyframesJson.constBegin(); it != keyframesJson.constEnd(); ++it) {
-        const QString canonical = shapeKeyframeCanonicalKey(it.key(), s);
-        if (!canonical.isEmpty())
-            s.keyframes.insert(canonical, keyframesFromJson(it.value().toObject()));
-    }
-    return s;
+    return *style;
 }
 
 } // namespace drift
