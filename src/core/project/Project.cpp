@@ -328,6 +328,11 @@ void migrateClipJson(json::Generic &clip, int version, int canvasW, int canvasH,
         }
     }
 
+    // The file keys are timelineStartUs and timelineDurationUs. QJson ignored the unsuffixed
+    // names, but a strict read stops on them, so later keys such as type never load.
+    object->erase(std::string_view("timelineStart"));
+    object->erase(std::string_view("timelineDuration"));
+
     for (const char *key : {"volume", "opacity", "positionX", "positionY", "scaleX", "scaleY", "rotation", "rotationX",
                             "rotationY", "z", "perspective", "anchorX", "anchorY", "anchorZ"}) {
         if (Generic *track = member(*object, key); track && track->is_object())
