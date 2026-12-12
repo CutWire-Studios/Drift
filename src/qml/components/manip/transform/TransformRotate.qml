@@ -51,7 +51,7 @@ Item {
         shape: "dot"
         space: rotate.clipBox.stage
         visualSize: rotate.manip.touch ? 16 : 9
-        cursor: "rotate:" + ((rotate.placement === 1 ? 90 : -90) + rotate.clipBox.layoutRotation)
+        cursor: "rotate"
         x: rotate.clipBox.width / 2 - width / 2
         y: (rotate.placement === 0 ? -rotate.stalk
             : rotate.placement === 1 ? rotate.clipBox.height + rotate.stalk
@@ -73,8 +73,7 @@ Item {
             space: rotate.clipBox.stage
             visualSize: 0
             mouseHitSize: 22
-            cursor: "rotate:" + (Math.atan2(modelData.dy, modelData.dx) * 180 / Math.PI
-                                 + rotate.clipBox.layoutRotation)
+            cursor: "rotate"
             x: (modelData.dx < 0 ? 0 : rotate.clipBox.width) + modelData.dx * rotate.zoneOffset - width / 2
             y: (modelData.dy < 0 ? 0 : rotate.clipBox.height) + modelData.dy * rotate.zoneOffset - height / 2
 
