@@ -1,6 +1,7 @@
 #include "core/text/TextStyle.h"
 
 #include "core/effects/Effect.h"
+#include "core/text/TextJson.h"
 #include "core/text/animation/TextAnimationPreset.h"
 #include "core/text/TextLook.h"
 #include "core/text/TextPresetStore.h"
@@ -13,6 +14,8 @@
 #include <QJsonDocument>
 #include <QMutex>
 #include <QMutexLocker>
+#include <QRandomGenerator>
+#include <QSet>
 #include <QStandardPaths>
 
 #include <algorithm>
@@ -27,68 +30,32 @@ namespace drift {
 
 QString textAlignToString(TextAlign align)
 {
-    switch (align) {
-    case TextAlign::Left:
-        return QStringLiteral("left");
-    case TextAlign::Right:
-        return QStringLiteral("right");
-    case TextAlign::Center:
-        return QStringLiteral("center");
-    }
-    return QStringLiteral("center");
+    return json::enumName(align);
 }
 
 TextAlign textAlignFromString(const QString &align)
 {
-    if (align == QStringLiteral("left"))
-        return TextAlign::Left;
-    if (align == QStringLiteral("right"))
-        return TextAlign::Right;
-    return TextAlign::Center;
+    return json::enumFromName<TextAlign>(align).value_or(TextAlign::Center);
 }
 
 QString textVAlignToString(TextVAlign valign)
 {
-    switch (valign) {
-    case TextVAlign::Top:
-        return QStringLiteral("top");
-    case TextVAlign::Bottom:
-        return QStringLiteral("bottom");
-    case TextVAlign::Middle:
-        return QStringLiteral("center");
-    }
-    return QStringLiteral("center");
+    return json::enumName(valign);
 }
 
 TextVAlign textVAlignFromString(const QString &valign)
 {
-    if (valign == QStringLiteral("top"))
-        return TextVAlign::Top;
-    if (valign == QStringLiteral("bottom"))
-        return TextVAlign::Bottom;
-    return TextVAlign::Middle;
+    return json::enumFromName<TextVAlign>(valign == QLatin1String("middle") ? QStringLiteral("center") : valign).value_or(TextVAlign::Middle);
 }
 
 QString textScrollToString(TextScroll scroll)
 {
-    switch (scroll) {
-    case TextScroll::RollUp: return QStringLiteral("rollUp");
-    case TextScroll::CrawlLeft: return QStringLiteral("crawlLeft");
-    case TextScroll::CrawlRight: return QStringLiteral("crawlRight");
-    case TextScroll::None: break;
-    }
-    return QStringLiteral("none");
+    return json::enumName(scroll);
 }
 
 TextScroll textScrollFromString(const QString &scroll)
 {
-    if (scroll == QLatin1String("rollUp"))
-        return TextScroll::RollUp;
-    if (scroll == QLatin1String("crawlLeft"))
-        return TextScroll::CrawlLeft;
-    if (scroll == QLatin1String("crawlRight"))
-        return TextScroll::CrawlRight;
-    return TextScroll::None;
+    return json::enumFromName<TextScroll>(scroll).value_or(TextScroll::None);
 }
 
 QPointF textScrollOffset(const TextStyle &style, const QRectF &rest, const QSizeF &canvas,
@@ -115,32 +82,12 @@ QPointF textScrollOffset(const TextStyle &style, const QRectF &rest, const QSize
 
 QString textCaseToString(TextCase textCase)
 {
-    switch (textCase) {
-    case TextCase::None:
-        return QStringLiteral("none");
-    case TextCase::Upper:
-        return QStringLiteral("upper");
-    case TextCase::Lower:
-        return QStringLiteral("lower");
-    case TextCase::Title:
-        return QStringLiteral("title");
-    case TextCase::Sentence:
-        return QStringLiteral("sentence");
-    }
-    return QStringLiteral("none");
+    return json::enumName(textCase);
 }
 
 TextCase textCaseFromString(const QString &textCase)
 {
-    if (textCase == QStringLiteral("upper"))
-        return TextCase::Upper;
-    if (textCase == QStringLiteral("lower"))
-        return TextCase::Lower;
-    if (textCase == QStringLiteral("title"))
-        return TextCase::Title;
-    if (textCase == QStringLiteral("sentence"))
-        return TextCase::Sentence;
-    return TextCase::None;
+    return json::enumFromName<TextCase>(textCase).value_or(TextCase::None);
 }
 
 QString applyTextCase(const QString &text, TextCase textCase)
@@ -188,44 +135,12 @@ QString applyTextCase(const QString &text, TextCase textCase)
 
 QString wordAccentRuleToString(WordAccentRule rule)
 {
-    switch (rule) {
-    case WordAccentRule::FirstWord:
-        return QStringLiteral("firstWord");
-    case WordAccentRule::LastWord:
-        return QStringLiteral("lastWord");
-    case WordAccentRule::EveryOther:
-        return QStringLiteral("everyOther");
-    case WordAccentRule::EveryNth:
-        return QStringLiteral("everyNth");
-    case WordAccentRule::LongestWord:
-        return QStringLiteral("longestWord");
-    case WordAccentRule::RandomStable:
-        return QStringLiteral("randomStable");
-    case WordAccentRule::Karaoke:
-        return QStringLiteral("karaoke");
-    case WordAccentRule::None:
-        return QStringLiteral("none");
-    }
-    return QStringLiteral("none");
+    return json::enumName(rule);
 }
 
 WordAccentRule wordAccentRuleFromString(const QString &rule)
 {
-    if (rule == QStringLiteral("firstWord"))
-        return WordAccentRule::FirstWord;
-    if (rule == QStringLiteral("lastWord"))
-        return WordAccentRule::LastWord;
-    if (rule == QStringLiteral("everyOther"))
-        return WordAccentRule::EveryOther;
-    if (rule == QStringLiteral("everyNth"))
-        return WordAccentRule::EveryNth;
-    if (rule == QStringLiteral("longestWord"))
-        return WordAccentRule::LongestWord;
-    if (rule == QStringLiteral("randomStable"))
-        return WordAccentRule::RandomStable;
-    if (rule == QStringLiteral("karaoke"))
-        return WordAccentRule::Karaoke;
-    return WordAccentRule::None;
+    return json::enumFromName<WordAccentRule>(rule).value_or(WordAccentRule::None);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -383,131 +298,74 @@ std::optional<TextStyle> textStyleForPresetId(const QString &id)
 // ---------------------------------------------------------------------------------------------
 // Highlight / accent JSON
 
+namespace {
+
+void migrateHighlightJson(json::Generic *highlight)
+{
+    auto *object = highlight ? highlight->get_if<json::text::Object>() : nullptr;
+    if (!object)
+        return;
+    if (json::Generic *ease = json::text::member(*object, "ease"))
+        migrateTextEaseJson(*ease);
+}
+
+// A role's underline block was read as enabled unless it said otherwise.
+void migrateWordRolesJson(json::Generic &roles)
+{
+    auto *list = roles.get_if<json::Generic::array_t>();
+    if (!list)
+        return;
+    for (json::Generic &role : *list) {
+        auto *object = role.get_if<json::text::Object>();
+        if (!object)
+            continue;
+        migrateHighlightJson(json::text::member(*object, "highlight"));
+        json::text::enableByDefault(*object, "underline");
+    }
+}
+
+} // namespace
+
 QJsonObject textHighlightToJson(const TextHighlight &h)
 {
-    QJsonObject o{
-        {QStringLiteral("enabled"), h.enabled},
-        {QStringLiteral("color"), h.color.name(QColor::HexArgb)},
-        {QStringLiteral("padding"), h.padding},
-        {QStringLiteral("radius"), h.radius},
-    };
-    if (h.tweenMs > 0) {
-        o.insert(QStringLiteral("tweenMs"), h.tweenMs);
-        o.insert(QStringLiteral("ease"), textEaseSpecToJson(h.ease));
-    }
-    return o;
+    return json::writeTextObject(h);
 }
 
 TextHighlight textHighlightFromJson(const QJsonObject &o, const TextHighlight &fallback)
 {
-    TextHighlight h = fallback;
     if (o.isEmpty())
-        return h;
-    h.enabled = o.value(QStringLiteral("enabled")).toBool(h.enabled);
-    h.color = QColor(o.value(QStringLiteral("color")).toString(h.color.name(QColor::HexArgb)));
-    h.padding = o.value(QStringLiteral("padding")).toDouble(h.padding);
-    h.radius = o.value(QStringLiteral("radius")).toDouble(h.radius);
-    h.tweenMs = qMax(0, o.value(QStringLiteral("tweenMs")).toInt(h.tweenMs));
-    if (o.contains(QStringLiteral("ease")))
-        h.ease = textEaseSpecFromJson(o.value(QStringLiteral("ease")));
-    return h;
+        return fallback;
+    json::Generic doc = json::toGeneric(o);
+    migrateHighlightJson(&doc);
+    TextHighlight h = fallback;
+    return json::readTextOver(h, doc, "text highlight") ? h : fallback;
 }
 
 QJsonObject wordAccentToJson(const WordAccent &a)
 {
-    return QJsonObject{
-        {QStringLiteral("rule"), wordAccentRuleToString(a.rule)},
-        {QStringLiteral("n"), a.n},
-        {QStringLiteral("phase"), a.phase},
-        {QStringLiteral("colorEnabled"), a.colorEnabled},
-        {QStringLiteral("color"), a.color.name(QColor::HexArgb)},
-        {QStringLiteral("sizeScale"), a.sizeScale},
-        {QStringLiteral("outlineEnabled"), a.outlineEnabled},
-        {QStringLiteral("outlineWidth"), a.outlineWidth},
-        {QStringLiteral("outlineColor"), a.outlineColor.name(QColor::HexArgb)},
-        {QStringLiteral("highlight"), textHighlightToJson(a.highlight)},
-    };
+    return json::writeTextObject(a);
 }
 
 WordAccent wordAccentFromJson(const QJsonObject &o)
 {
-    WordAccent a;
     if (o.isEmpty())
-        return a; // projects predating style packs: no accent at all
-    a.rule = wordAccentRuleFromString(o.value(QStringLiteral("rule")).toString());
-    a.n = o.value(QStringLiteral("n")).toInt(a.n);
-    a.phase = o.value(QStringLiteral("phase")).toInt(a.phase);
-    a.colorEnabled = o.value(QStringLiteral("colorEnabled")).toBool(a.colorEnabled);
-    a.color = QColor(o.value(QStringLiteral("color")).toString(a.color.name(QColor::HexArgb)));
-    a.sizeScale = o.value(QStringLiteral("sizeScale")).toDouble(a.sizeScale);
-    a.outlineEnabled = o.value(QStringLiteral("outlineEnabled")).toBool(a.outlineEnabled);
-    a.outlineWidth = o.value(QStringLiteral("outlineWidth")).toDouble(a.outlineWidth);
-    a.outlineColor = QColor(o.value(QStringLiteral("outlineColor")).toString(a.outlineColor.name(QColor::HexArgb)));
-    a.highlight = textHighlightFromJson(o.value(QStringLiteral("highlight")).toObject(), a.highlight);
-    return a;
+        return {}; // projects predating style packs: no accent at all
+    json::Generic doc = json::toGeneric(o);
+    if (auto *object = doc.get_if<json::text::Object>())
+        migrateHighlightJson(json::text::member(*object, "highlight"));
+    return json::readTextGeneric<WordAccent>(doc, "word accent");
 }
 
 QJsonArray wordRolesToJson(const QList<WordRoleStyle> &roles)
 {
-    QJsonArray array;
-    for (const WordRoleStyle &r : roles) {
-        QJsonObject o{
-            {QStringLiteral("colorEnabled"), r.colorEnabled},
-            {QStringLiteral("color"), r.color.name(QColor::HexArgb)},
-            {QStringLiteral("scale"), r.scale},
-            {QStringLiteral("strokeEnabled"), r.strokeEnabled},
-            {QStringLiteral("strokeColor"), r.strokeColor.name(QColor::HexArgb)},
-            {QStringLiteral("strokeWidth"), r.strokeWidth},
-            {QStringLiteral("highlight"), textHighlightToJson(r.highlight)},
-        };
-        if (r.weight > 0)
-            o.insert(QStringLiteral("weight"), r.weight);
-        if (r.italic >= 0)
-            o.insert(QStringLiteral("italic"), r.italic == 1);
-        if (!r.fontFamily.isEmpty())
-            o.insert(QStringLiteral("fontFamily"), r.fontFamily);
-        if (r.underline.enabled)
-            o.insert(QStringLiteral("underline"),
-                     QJsonObject{{QStringLiteral("enabled"), true},
-                                 {QStringLiteral("color"), r.underline.color.name(QColor::HexArgb)},
-                                 {QStringLiteral("width"), r.underline.width},
-                                 {QStringLiteral("offset"), r.underline.offset},
-                                 {QStringLiteral("sweep"), r.underline.sweep}});
-        if (!r.emphasisAnimation.isEmpty())
-            o.insert(QStringLiteral("emphasisAnimation"), r.emphasisAnimation);
-        array.append(o);
-    }
-    return array;
+    return QJsonDocument::fromJson(json::write(roles)).array();
 }
 
 QList<WordRoleStyle> wordRolesFromJson(const QJsonArray &array)
 {
-    QList<WordRoleStyle> roles;
-    for (const QJsonValue &v : array) {
-        const QJsonObject o = v.toObject();
-        WordRoleStyle r;
-        r.colorEnabled = o.value(QStringLiteral("colorEnabled")).toBool(r.colorEnabled);
-        r.color = QColor(o.value(QStringLiteral("color")).toString(r.color.name(QColor::HexArgb)));
-        r.scale = o.value(QStringLiteral("scale")).toDouble(r.scale);
-        r.weight = o.value(QStringLiteral("weight")).toInt(0);
-        r.italic = o.contains(QStringLiteral("italic")) ? (o.value(QStringLiteral("italic")).toBool() ? 1 : 0) : -1;
-        r.fontFamily = o.value(QStringLiteral("fontFamily")).toString();
-        r.strokeEnabled = o.value(QStringLiteral("strokeEnabled")).toBool(r.strokeEnabled);
-        r.strokeColor = QColor(o.value(QStringLiteral("strokeColor")).toString(r.strokeColor.name(QColor::HexArgb)));
-        r.strokeWidth = o.value(QStringLiteral("strokeWidth")).toDouble(r.strokeWidth);
-        r.highlight = textHighlightFromJson(o.value(QStringLiteral("highlight")).toObject(), r.highlight);
-        const QJsonObject underline = o.value(QStringLiteral("underline")).toObject();
-        if (!underline.isEmpty()) {
-            r.underline.enabled = underline.value(QStringLiteral("enabled")).toBool(true);
-            r.underline.color = QColor(underline.value(QStringLiteral("color")).toString(r.underline.color.name(QColor::HexArgb)));
-            r.underline.width = underline.value(QStringLiteral("width")).toDouble(r.underline.width);
-            r.underline.offset = underline.value(QStringLiteral("offset")).toDouble(r.underline.offset);
-            r.underline.sweep = underline.value(QStringLiteral("sweep")).toBool(false);
-        }
-        r.emphasisAnimation = o.value(QStringLiteral("emphasisAnimation")).toString();
-        roles.append(r);
-    }
-    return roles;
+    json::Generic doc = json::toGeneric(array);
+    migrateWordRolesJson(doc);
+    return json::readTextGeneric<QList<WordRoleStyle>>(doc, "word roles");
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -665,65 +523,7 @@ TextStyle TextStyle::resolvedAt(TimeUs clipTimeUs) const
 
 QJsonObject textStyleToJson(const TextStyle &s)
 {
-    QJsonObject keyframesJson;
-    for (auto it = s.keyframes.constBegin(); it != s.keyframes.constEnd(); ++it) {
-        if (!it->isEmpty())
-            keyframesJson.insert(it.key(), keyframesToJson(it.value()));
-    }
-    QJsonArray layers;
-    for (const TextShadingLayer &layer : s.layers)
-        layers.append(textShadingLayerToJson(layer));
-    QJsonObject lookParams;
-    for (auto it = s.lookParams.constBegin(); it != s.lookParams.constEnd(); ++it)
-        lookParams.insert(it.key(), it->toJson());
-    QJsonObject json{
-        {QStringLiteral("packId"), s.packId},
-        {QStringLiteral("fontFamily"), s.fontFamily},
-        {QStringLiteral("pixelSize"), s.pixelSize},
-        {QStringLiteral("fontWeight"), s.fontWeight},
-        {QStringLiteral("italic"), s.italic},
-        {QStringLiteral("layers"), layers},
-        {QStringLiteral("pathBend"), s.pathBend},
-        {QStringLiteral("align"), textAlignToString(s.align)},
-        {QStringLiteral("valign"), textVAlignToString(s.valign)},
-        {QStringLiteral("wordWrap"), s.wordWrap},
-        {QStringLiteral("lineHeight"), s.lineHeight},
-        {QStringLiteral("letterSpacing"), s.letterSpacing},
-        {QStringLiteral("textCase"), textCaseToString(s.textCase)},
-        {QStringLiteral("boxEnabled"), s.boxEnabled},
-        {QStringLiteral("boxColor"), s.boxColor.name(QColor::HexArgb)},
-        {QStringLiteral("boxPadding"), s.boxPadding},
-        {QStringLiteral("boxRadius"), s.boxRadius},
-        {QStringLiteral("boxFrame"), s.boxFrame},
-        {QStringLiteral("wordHighlight"), textHighlightToJson(s.wordHighlight)},
-        {QStringLiteral("underlineEnabled"), s.underlineEnabled},
-        {QStringLiteral("underlineColor"), s.underlineColor.name(QColor::HexArgb)},
-        {QStringLiteral("underlineWidth"), s.underlineWidth},
-        {QStringLiteral("underlineOffset"), s.underlineOffset},
-        {QStringLiteral("strikethroughEnabled"), s.strikethroughEnabled},
-        {QStringLiteral("accent"), wordAccentToJson(s.accent)},
-        {QStringLiteral("animation"), textAnimationSetToJson(s.animation)},
-    };
-    if (!s.roles.isEmpty())
-        json.insert(QStringLiteral("roles"), wordRolesToJson(s.roles));
-    if (!s.caption.isDefault())
-        json.insert(QStringLiteral("caption"), captionLayoutToJson(s.caption));
-    if (s.solid3d != TextSolid{})
-        json.insert(QStringLiteral("solid3d"), textSolidToJson(s.solid3d));
-    // Only scrolling styles carry the keys: projects without a scroll stay byte-identical.
-    if (s.scroll != TextScroll::None) {
-        json.insert(QStringLiteral("scroll"), textScrollToString(s.scroll));
-        json.insert(QStringLiteral("scrollEnterOffscreen"), s.scrollEnterOffscreen);
-        json.insert(QStringLiteral("scrollExitOffscreen"), s.scrollExitOffscreen);
-    }
-    if (!s.lookId.isEmpty()) {
-        json.insert(QStringLiteral("lookId"), s.lookId);
-        json.insert(QStringLiteral("lookParams"), lookParams);
-    }
-    // Only animated styles carry the key: projects without text animation stay byte-identical.
-    if (!keyframesJson.isEmpty())
-        json.insert(QStringLiteral("keyframes"), keyframesJson);
-    return json;
+    return json::writeTextObject(s);
 }
 
 namespace {
@@ -789,76 +589,119 @@ TextAnimationSet legacyAnimationFromJson(const QJsonObject &o)
 
 } // namespace
 
+namespace {
+
+// The flat keys a style before the layer stack carried; the layers and the animation replace them.
+const char *const kFlatStyleKeys[] = {
+    "shadowEnabled", "shadowColor", "shadowOffsetX", "shadowOffsetY", "shadowBlur", "shadowOpacity",
+    "glowEnabled", "glowColor", "glowRadius", "glowOpacity",
+    "outlineEnabled", "outlineWidth", "outlineColor",
+    "color", "fillKind", "colorSecondary", "gradientAngle",
+    "animInKind", "animInDurationUs", "animInEase", "animInUnit", "animInStaggerUs", "animInOrder",
+    "animOutKind", "animOutDurationUs", "animOutEase", "animOutUnit", "animOutStaggerUs", "animOutOrder",
+    "lookId", "lookParams", "animation",
+};
+
+QString mintLayerId(const QSet<QString> &used)
+{
+    for (;;) {
+        const QString id = QStringLiteral("l%1").arg(QRandomGenerator::global()->bounded(0x1000000u), 6, 16, QLatin1Char('0'));
+        if (!used.contains(id))
+            return id;
+    }
+}
+
+} // namespace
+
+void migrateTextStyleJson(json::Generic &style)
+{
+    using json::Generic;
+    using json::text::Object;
+    auto *object = style.get_if<Object>();
+    if (!object || object->empty())
+        return; // old projects: keep defaults
+
+    // T1: projects written before the weight ladder only had a bold flag.
+    if (!json::text::member(*object, "fontWeight")) {
+        const Generic *bold = json::text::member(*object, "bold");
+        const bool isBold = bold && bold->is_boolean() ? bold->get_boolean() : true;
+        (*object)["fontWeight"] = json::text::integer(isBold ? 700 : 400);
+    }
+    object->erase(std::string_view("bold"));
+    // The inspector and some packs spell the middle alignment "middle".
+    json::text::renameValue(*object, "valign", "middle", "center");
+
+    QList<TextShadingLayer> layers;
+    if (!json::text::member(*object, "layers")) {
+        // T2, T3: version 6 and older, the flat look and the animIn/animOut kinds.
+        const QJsonObject legacy = json::toQJson(style).toObject();
+        layers = legacyLayersFromJson(legacy);
+        const TextAnimationSet animation = legacyAnimationFromJson(legacy);
+        for (const char *key : kFlatStyleKeys)
+            object->erase(std::string_view(key));
+        (*object)["layers"] = json::toGeneric(layers);
+        (*object)["animation"] = json::toGeneric(animation);
+    } else {
+        Generic *layersJson = json::text::member(*object, "layers");
+        if (auto *list = layersJson->get_if<Generic::array_t>()) {
+            for (Generic &layer : *list)
+                migrateTextShadingLayerJson(layer);
+            // Every reader before v48 turned an empty stack into one white fill; v48 keeps it empty.
+            if (list->empty())
+                list->push_back(json::toGeneric(solidFillLayer(Qt::white)));
+            QSet<QString> used;
+            for (Generic &layer : *list) {
+                if (auto *fields = layer.get_if<Object>())
+                    used.insert(QString::fromStdString(json::text::stringOf(json::text::member(*fields, "id"))).toLower());
+            }
+            used.remove(QString());
+            for (Generic &layer : *list) {
+                auto *fields = layer.get_if<Object>();
+                if (fields && json::text::stringOf(json::text::member(*fields, "id")).empty()) {
+                    const QString id = mintLayerId(used);
+                    used.insert(id);
+                    (*fields)["id"] = json::text::string(id.toStdString());
+                }
+            }
+        }
+        if (Generic *animation = json::text::member(*object, "animation"))
+            migrateTextAnimationSetJson(*animation);
+        layers = json::readTolerant<QList<TextShadingLayer>>(json::writeGeneric(*layersJson)).value_or(QList<TextShadingLayer>{});
+    }
+
+    // T4: a keyframe key is a layer path; the flat names map onto the stack, and a key for a
+    // field the style does not have is dropped.
+    if (Object *keyframes = json::text::objectAt(*object, "keyframes")) {
+        TextStyle probe;
+        probe.layers = layers;
+        Object kept;
+        for (auto &[key, track] : *keyframes) {
+            const QString canonical = textKeyframeCanonicalKey(QString::fromStdString(key), probe);
+            if (canonical.isEmpty())
+                continue;
+            migrateKeyframesJson(track);
+            kept[canonical.toStdString()] = std::move(track);
+        }
+        if (kept.empty())
+            object->erase(std::string_view("keyframes"));
+        else
+            *keyframes = std::move(kept);
+    }
+
+    migrateHighlightJson(json::text::member(*object, "wordHighlight"));
+    if (Object *accent = json::text::objectAt(*object, "accent"))
+        migrateHighlightJson(json::text::member(*accent, "highlight"));
+    if (Generic *roles = json::text::member(*object, "roles"))
+        migrateWordRolesJson(*roles);
+}
+
 TextStyle textStyleFromJson(const QJsonObject &o)
 {
-    TextStyle s;
     if (o.isEmpty())
-        return s; // old projects: keep defaults
-    s.packId = o.value(QStringLiteral("packId")).toString(s.packId);
-    s.fontFamily = o.value(QStringLiteral("fontFamily")).toString(s.fontFamily);
-    s.pixelSize = o.value(QStringLiteral("pixelSize")).toInt(s.pixelSize);
-    // Projects written before the weight ladder only had a bold flag.
-    if (o.contains(QStringLiteral("fontWeight")))
-        s.fontWeight = qBound(1, o.value(QStringLiteral("fontWeight")).toInt(s.fontWeight), 1000);
-    else
-        s.fontWeight = o.value(QStringLiteral("bold")).toBool(true) ? 700 : 400;
-    s.italic = o.value(QStringLiteral("italic")).toBool(s.italic);
-    s.pathBend = o.value(QStringLiteral("pathBend")).toDouble(s.pathBend);
-    s.align = textAlignFromString(o.value(QStringLiteral("align")).toString());
-    s.valign = textVAlignFromString(o.value(QStringLiteral("valign")).toString());
-    s.wordWrap = o.value(QStringLiteral("wordWrap")).toBool(s.wordWrap);
-    s.scroll = textScrollFromString(o.value(QStringLiteral("scroll")).toString());
-    s.scrollEnterOffscreen = o.value(QStringLiteral("scrollEnterOffscreen")).toBool(s.scrollEnterOffscreen);
-    s.scrollExitOffscreen = o.value(QStringLiteral("scrollExitOffscreen")).toBool(s.scrollExitOffscreen);
-    s.lineHeight = o.value(QStringLiteral("lineHeight")).toDouble(s.lineHeight);
-    s.letterSpacing = o.value(QStringLiteral("letterSpacing")).toDouble(s.letterSpacing);
-    s.textCase = textCaseFromString(o.value(QStringLiteral("textCase")).toString());
-    s.boxEnabled = o.value(QStringLiteral("boxEnabled")).toBool(s.boxEnabled);
-    s.boxColor = QColor(o.value(QStringLiteral("boxColor")).toString(s.boxColor.name(QColor::HexArgb)));
-    s.boxPadding = o.value(QStringLiteral("boxPadding")).toDouble(s.boxPadding);
-    s.boxRadius = o.value(QStringLiteral("boxRadius")).toDouble(s.boxRadius);
-    s.boxFrame = o.value(QStringLiteral("boxFrame")).toBool(s.boxFrame);
-    s.wordHighlight =
-        textHighlightFromJson(o.value(QStringLiteral("wordHighlight")).toObject(), s.wordHighlight);
-    s.underlineEnabled = o.value(QStringLiteral("underlineEnabled")).toBool(s.underlineEnabled);
-    s.underlineColor = QColor(o.value(QStringLiteral("underlineColor")).toString(s.underlineColor.name(QColor::HexArgb)));
-    s.underlineWidth = o.value(QStringLiteral("underlineWidth")).toDouble(s.underlineWidth);
-    s.underlineOffset = o.value(QStringLiteral("underlineOffset")).toDouble(s.underlineOffset);
-    s.strikethroughEnabled = o.value(QStringLiteral("strikethroughEnabled")).toBool(s.strikethroughEnabled);
-    s.accent =wordAccentFromJson(o.value(QStringLiteral("accent")).toObject());
-    s.roles = wordRolesFromJson(o.value(QStringLiteral("roles")).toArray());
-    s.caption = captionLayoutFromJson(o.value(QStringLiteral("caption")).toObject());
-    s.solid3d = textSolidFromJson(o.value(QStringLiteral("solid3d")).toObject());
-
-    if (o.contains(QStringLiteral("layers"))) {
-        s.layers.clear();
-        for (const QJsonValue &v : o.value(QStringLiteral("layers")).toArray())
-            s.layers.append(textShadingLayerFromJson(v.toObject()));
-        if (s.layers.isEmpty())
-            s.layers = {solidFillLayer(Qt::white)};
-        for (TextShadingLayer &layer : s.layers) {
-            if (layer.id.isEmpty())
-                layer.id = mintTextLayerId(s.layers);
-        }
-        s.lookId = o.value(QStringLiteral("lookId")).toString();
-        const QJsonObject lookParams = o.value(QStringLiteral("lookParams")).toObject();
-        for (auto it = lookParams.constBegin(); it != lookParams.constEnd(); ++it)
-            s.lookParams.insert(it.key(), VectorSlotValue::fromJson(it->toObject()));
-        s.animation = textAnimationSetFromJson(o.value(QStringLiteral("animation")).toObject());
-    } else {
-        // Version 6 and older: the flat look and the animIn/animOut kinds. Kept for good — the
-        // user preset library and exported style files share this reader.
-        s.layers = legacyLayersFromJson(o);
-        s.animation = legacyAnimationFromJson(o);
-    }
-
-    const QJsonObject keyframesJson = o.value(QStringLiteral("keyframes")).toObject();
-    for (auto it = keyframesJson.constBegin(); it != keyframesJson.constEnd(); ++it) {
-        const QString canonical = textKeyframeCanonicalKey(it.key(), s);
-        if (!canonical.isEmpty())
-            s.keyframes.insert(canonical, keyframesFromJson(it.value().toObject()));
-    }
-    return s;
+        return {}; // old projects: keep defaults
+    json::Generic doc = json::toGeneric(o);
+    migrateTextStyleJson(doc);
+    return json::readTextGeneric<TextStyle>(doc, "text style");
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -866,86 +709,32 @@ TextStyle textStyleFromJson(const QJsonObject &o)
 
 QString captionChunkingToString(CaptionChunking chunking)
 {
-    switch (chunking) {
-    case CaptionChunking::Page:
-        return QStringLiteral("page");
-    case CaptionChunking::Accumulate:
-        return QStringLiteral("accumulate");
-    case CaptionChunking::SingleWord:
-        return QStringLiteral("singleWord");
-    case CaptionChunking::KaraokeLine:
-        return QStringLiteral("karaokeLine");
-    case CaptionChunking::Cues:
-        break;
-    }
-    return QStringLiteral("cues");
+    return json::enumName(chunking);
 }
 
 CaptionChunking captionChunkingFromString(const QString &chunking)
 {
-    if (chunking == QLatin1String("page"))
-        return CaptionChunking::Page;
-    if (chunking == QLatin1String("accumulate"))
-        return CaptionChunking::Accumulate;
-    if (chunking == QLatin1String("singleWord"))
-        return CaptionChunking::SingleWord;
-    if (chunking == QLatin1String("karaokeLine"))
-        return CaptionChunking::KaraokeLine;
-    return CaptionChunking::Cues;
+    return json::enumFromName<CaptionChunking>(chunking).value_or(CaptionChunking::Cues);
 }
 
 QString captionEmojiToString(CaptionEmoji emoji)
 {
-    switch (emoji) {
-    case CaptionEmoji::Above:
-        return QStringLiteral("above");
-    case CaptionEmoji::Inline:
-        return QStringLiteral("inline");
-    case CaptionEmoji::Off:
-        break;
-    }
-    return QStringLiteral("off");
+    return json::enumName(emoji);
 }
 
 CaptionEmoji captionEmojiFromString(const QString &emoji)
 {
-    if (emoji == QLatin1String("above"))
-        return CaptionEmoji::Above;
-    if (emoji == QLatin1String("inline"))
-        return CaptionEmoji::Inline;
-    return CaptionEmoji::Off;
+    return json::enumFromName<CaptionEmoji>(emoji).value_or(CaptionEmoji::Off);
 }
 
 QJsonObject captionLayoutToJson(const CaptionLayout &l)
 {
-    return QJsonObject{
-        {QStringLiteral("chunking"), captionChunkingToString(l.chunking)},
-        {QStringLiteral("wordsPerLine"), l.wordsPerLine},
-        {QStringLiteral("linesPerPage"), l.linesPerPage},
-        {QStringLiteral("maxChars"), l.maxChars},
-        {QStringLiteral("pauseBreakMs"), l.pauseBreakMs},
-        {QStringLiteral("positionY"), l.positionY},
-        {QStringLiteral("caseOverride"), textCaseToString(l.caseOverride)},
-        {QStringLiteral("hidePunctuation"), l.hidePunctuation},
-        {QStringLiteral("emoji"), captionEmojiToString(l.emoji)},
-        {QStringLiteral("autoEmphasis"), l.autoEmphasis},
-    };
+    return json::writeTextObject(l);
 }
 
 CaptionLayout captionLayoutFromJson(const QJsonObject &o)
 {
-    CaptionLayout l;
-    l.chunking = captionChunkingFromString(o.value(QStringLiteral("chunking")).toString());
-    l.wordsPerLine = qBound(0, o.value(QStringLiteral("wordsPerLine")).toInt(l.wordsPerLine), 32);
-    l.linesPerPage = qBound(1, o.value(QStringLiteral("linesPerPage")).toInt(l.linesPerPage), 8);
-    l.maxChars = qBound(1, o.value(QStringLiteral("maxChars")).toInt(l.maxChars), 200);
-    l.pauseBreakMs = qBound(0, o.value(QStringLiteral("pauseBreakMs")).toInt(l.pauseBreakMs), 60000);
-    l.positionY = o.value(QStringLiteral("positionY")).toDouble(l.positionY);
-    l.caseOverride = textCaseFromString(o.value(QStringLiteral("caseOverride")).toString());
-    l.hidePunctuation = o.value(QStringLiteral("hidePunctuation")).toBool(l.hidePunctuation);
-    l.emoji = captionEmojiFromString(o.value(QStringLiteral("emoji")).toString());
-    l.autoEmphasis = o.value(QStringLiteral("autoEmphasis")).toBool(l.autoEmphasis);
-    return l;
+    return json::readTextGeneric<CaptionLayout>(json::toGeneric(o), "caption layout");
 }
 
 bool textPresetIsCaption(const TextPreset &preset)
@@ -955,30 +744,13 @@ bool textPresetIsCaption(const TextPreset &preset)
 
 QJsonArray textPresetEffectsToJson(const QList<TextPresetEffect> &effects)
 {
-    QJsonArray array;
-    for (const TextPresetEffect &effect : effects) {
-        QJsonObject params;
-        for (auto it = effect.params.constBegin(); it != effect.params.constEnd(); ++it)
-            params.insert(it.key(), QJsonValue::fromVariant(it.value()));
-        array.append(QJsonObject{{QStringLiteral("id"), effect.id}, {QStringLiteral("params"), params}});
-    }
-    return array;
+    return QJsonDocument::fromJson(json::write(effects)).array();
 }
 
 QList<TextPresetEffect> textPresetEffectsFromJson(const QJsonArray &array)
 {
-    QList<TextPresetEffect> effects;
-    for (const QJsonValue &value : array) {
-        const QJsonObject o = value.toObject();
-        TextPresetEffect effect;
-        effect.id = o.value(QStringLiteral("id")).toString();
-        if (effect.id.isEmpty())
-            continue;
-        const QJsonObject params = o.value(QStringLiteral("params")).toObject();
-        for (auto it = params.constBegin(); it != params.constEnd(); ++it)
-            effect.params.insert(it.key(), it.value().toVariant());
-        effects.append(effect);
-    }
+    QList<TextPresetEffect> effects = json::readTextGeneric<QList<TextPresetEffect>>(json::toGeneric(array), "preset effects");
+    effects.removeIf([](const TextPresetEffect &effect) { return effect.id.isEmpty(); });
     return effects;
 }
 

@@ -1,5 +1,7 @@
 #include "core/text/TextPresetStore.h"
 
+#include "core/text/TextJson.h"
+
 #include "core/base/Json.h"
 
 #include <QDebug>
@@ -29,7 +31,7 @@ struct TextPresetRecord
     QString id;
     QString label;
     QString sampleText;
-    QVariantMap style;
+    json::Generic style;
     std::optional<std::vector<TextPresetEffect>> effects;
 };
 
@@ -43,8 +45,7 @@ namespace {
 
 TextPresetRecord presetToRecord(const TextPreset &preset)
 {
-    TextPresetRecord record{preset.id, preset.label, preset.sampleText,
-                            textStyleToJson(preset.style).toVariantMap(), std::nullopt};
+    TextPresetRecord record{preset.id, preset.label, preset.sampleText, json::toGeneric(preset.style), std::nullopt};
     if (!preset.effects.isEmpty())
         record.effects = std::vector<TextPresetEffect>(preset.effects.begin(), preset.effects.end());
     return record;
@@ -60,7 +61,11 @@ TextPreset presetFromRecord(const TextPresetRecord &record, bool keepId)
         preset.id = record.id;
     preset.label = record.label;
     preset.sampleText = record.sampleText;
-    preset.style = textStyleFromJson(QJsonObject::fromVariantMap(record.style));
+    json::Generic style = record.style;
+    migrateTextStyleJson(style);
+    const auto *fields = style.get_if<json::Generic::object_t>();
+    if (fields && !fields->empty())
+        preset.style = json::readTextGeneric<TextStyle>(style, "text preset style");
     if (record.effects) {
         for (const TextPresetEffect &effect : *record.effects) {
             if (!effect.id.isEmpty())
@@ -253,7 +258,8 @@ QString TextPresetStore::importFromFile(const QString &path)
         return {};
 
     const auto record = json::readTolerant<TextPresetRecord>(file.readAll());
-    if (!record || record->style.isEmpty())
+    const auto *fields = record ? record->style.get_if<json::Generic::object_t>() : nullptr;
+    if (!fields || fields->empty())
         return {};
 
     const TextPreset incoming = presetFromRecord(*record, false);

@@ -72,40 +72,6 @@ QJsonObject standardStaggerSelector()
     };
 }
 
-// Walk the recipe replacing "{id}" strings and {"$": id, "mul": k, "add": c} objects.
-QJsonValue substitute(const QJsonValue &v, const QMap<QString, VectorSlotValue> &params)
-{
-    if (v.isString()) {
-        const QString s = v.toString();
-        if (s.size() > 2 && s.startsWith(QLatin1Char('{')) && s.endsWith(QLatin1Char('}'))) {
-            const auto it = params.constFind(s.mid(1, s.size() - 2));
-            if (it != params.constEnd())
-                return slotValueToJson(*it);
-        }
-        return v;
-    }
-    if (v.isArray()) {
-        QJsonArray out;
-        for (const QJsonValue &item : v.toArray())
-            out.append(substitute(item, params));
-        return out;
-    }
-    if (v.isObject()) {
-        const QJsonObject o = v.toObject();
-        if (o.contains(QStringLiteral("$"))) {
-            const auto it = params.constFind(o.value(QStringLiteral("$")).toString());
-            double value = it != params.constEnd() ? it->scalar : 0.0;
-            value = value * o.value(QStringLiteral("mul")).toDouble(1.0) + o.value(QStringLiteral("add")).toDouble(0.0);
-            return value;
-        }
-        QJsonObject out;
-        for (auto it = o.constBegin(); it != o.constEnd(); ++it)
-            out.insert(it.key(), substitute(it.value(), params));
-        return out;
-    }
-    return v;
-}
-
 void negateParam(TextAnimParam &p)
 {
     p.value = -p.value;
@@ -133,6 +99,48 @@ bool hasStaggerSelector(const QList<TextAnimator> &animators)
 }
 
 } // namespace
+
+// Walk the recipe replacing "{id}" strings and {"$": id, "mul": k, "add": c} objects. A bool
+// parameter is substituted as a JSON bool: the recipe's flags are bools. Not in a header: only the
+// resolver and its test call it.
+QJsonValue substituteTextAnimationParams(const QJsonValue &v, const QMap<QString, VectorSlotValue> &params,
+                                         const TextAnimationPreset &preset)
+{
+    if (v.isString()) {
+        const QString s = v.toString();
+        if (s.size() > 2 && s.startsWith(QLatin1Char('{')) && s.endsWith(QLatin1Char('}'))) {
+            const QString id = s.mid(1, s.size() - 2);
+            const auto it = params.constFind(id);
+            if (it != params.constEnd()) {
+                const TextAnimParamSpec *spec = preset.param(id);
+                if (spec && spec->type == TextAnimParamSpec::Type::Bool)
+                    return it->scalar > 0.5;
+                return slotValueToJson(*it);
+            }
+        }
+        return v;
+    }
+    if (v.isArray()) {
+        QJsonArray out;
+        for (const QJsonValue &item : v.toArray())
+            out.append(substituteTextAnimationParams(item, params, preset));
+        return out;
+    }
+    if (v.isObject()) {
+        const QJsonObject o = v.toObject();
+        if (o.contains(QStringLiteral("$"))) {
+            const auto it = params.constFind(o.value(QStringLiteral("$")).toString());
+            double value = it != params.constEnd() ? it->scalar : 0.0;
+            value = value * o.value(QStringLiteral("mul")).toDouble(1.0) + o.value(QStringLiteral("add")).toDouble(0.0);
+            return value;
+        }
+        QJsonObject out;
+        for (auto it = o.constBegin(); it != o.constEnd(); ++it)
+            out.insert(it.key(), substituteTextAnimationParams(it.value(), params, preset));
+        return out;
+    }
+    return v;
+}
 
 const QList<TextAnimParamSpec> &textAnimationCommonParams()
 {
@@ -445,7 +453,7 @@ ResolvedPresetSlot resolvePresetSlot(const TextAnimationPreset &preset, const QM
         if (params.contains(it.key()))
             params.insert(it.key(), *it);
     }
-    for (const QJsonValue &v : substitute(preset.animators, params).toArray())
+    for (const QJsonValue &v : substituteTextAnimationParams(preset.animators, params, preset).toArray())
         out.animators.append(textAnimatorFromJson(v.toObject()));
     if (out.animators.isEmpty())
         return out;
@@ -459,7 +467,7 @@ ResolvedPresetSlot resolvePresetSlot(const TextAnimationPreset &preset, const QM
         }
     }
     if (!preset.caret.isEmpty()) {
-        const TextCaret caret = textCaretFromJson(substitute(preset.caret, params).toObject());
+        const TextCaret caret = textCaretFromJson(substituteTextAnimationParams(preset.caret, params, preset).toObject());
         out.caret = caret;
         if (caret.enabled && kind == TextAnimSlotKind::In)
             out.delayUs = caret.leadUs;

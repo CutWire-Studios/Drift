@@ -1,5 +1,7 @@
 #include "core/text/animation/TextAnimator.h"
 
+#include "core/text/TextJson.h"
+
 #include "core/animation/Easing.h"
 #include "core/base/Bezier.h"
 #include "core/text/animation/TextParamSpec.h"
@@ -17,70 +19,22 @@ namespace drift {
 
 QString textAnimOrderToString(TextAnimOrder order)
 {
-    switch (order) {
-    case TextAnimOrder::Backward:
-        return QStringLiteral("backward");
-    case TextAnimOrder::CenterOut:
-        return QStringLiteral("centerOut");
-    case TextAnimOrder::Random:
-        return QStringLiteral("random");
-    case TextAnimOrder::Forward:
-        return QStringLiteral("forward");
-    }
-    return QStringLiteral("forward");
+    return json::enumName(order);
 }
 
 TextAnimOrder textAnimOrderFromString(const QString &order)
 {
-    if (order == QStringLiteral("backward"))
-        return TextAnimOrder::Backward;
-    if (order == QStringLiteral("centerOut"))
-        return TextAnimOrder::CenterOut;
-    if (order == QStringLiteral("random"))
-        return TextAnimOrder::Random;
-    return TextAnimOrder::Forward;
+    return json::enumFromName<TextAnimOrder>(order).value_or(TextAnimOrder::Forward);
 }
 
 QString textEaseKindToString(TextEaseKind kind)
 {
-    switch (kind) {
-    case TextEaseKind::Linear:
-        return QStringLiteral("linear");
-    case TextEaseKind::EaseIn:
-        return QStringLiteral("easeIn");
-    case TextEaseKind::EaseOut:
-        return QStringLiteral("easeOut");
-    case TextEaseKind::EaseInOut:
-        return QStringLiteral("easeInOut");
-    case TextEaseKind::Back:
-        return QStringLiteral("back");
-    case TextEaseKind::Bounce:
-        return QStringLiteral("bounce");
-    case TextEaseKind::Smooth:
-        return QStringLiteral("smooth");
-    case TextEaseKind::Bezier:
-        return QStringLiteral("bezier");
-    }
-    return QStringLiteral("easeOut");
+    return json::enumName(kind);
 }
 
 TextEaseKind textEaseKindFromString(const QString &kind)
 {
-    if (kind == QStringLiteral("linear"))
-        return TextEaseKind::Linear;
-    if (kind == QStringLiteral("easeIn"))
-        return TextEaseKind::EaseIn;
-    if (kind == QStringLiteral("easeInOut"))
-        return TextEaseKind::EaseInOut;
-    if (kind == QStringLiteral("back"))
-        return TextEaseKind::Back;
-    if (kind == QStringLiteral("bounce"))
-        return TextEaseKind::Bounce;
-    if (kind == QStringLiteral("smooth"))
-        return TextEaseKind::Smooth;
-    if (kind == QStringLiteral("bezier"))
-        return TextEaseKind::Bezier;
-    return TextEaseKind::EaseOut;
+    return json::enumFromName<TextEaseKind>(kind).value_or(TextEaseKind::EaseOut);
 }
 
 namespace {
@@ -1000,81 +954,137 @@ Bounds animationBounds(const ResolvedSlots &resolved, const EvalContext &ctx)
 // ---------------------------------------------------------------------------------------------
 // JSON and enum spellings
 
-#include "core/effects/Effect.h"
-
-#include <QJsonArray>
-
 namespace drift {
 
 namespace {
 
-template<typename E, size_t N>
-QString enumToString(E value, const char *const (&names)[N])
+using json::Generic;
+using json::text::Object;
+
+// A parameter is a number or {value, curve}; only the curve has anything to migrate (E1).
+void migrateParamJson(Generic *param)
 {
-    const size_t i = static_cast<size_t>(value);
-    return QLatin1String(i < N ? names[i] : names[0]);
+    Object *object = param ? param->get_if<Object>() : nullptr;
+    if (!object)
+        return;
+    if (Generic *curve = json::text::member(*object, "curve"))
+        migrateKeyframesJson(*curve);
 }
 
-template<typename E, size_t N>
-E enumFromString(const QString &s, const char *const (&names)[N], E fallback)
+void migrateSelectorJson(Generic &selector)
 {
-    for (size_t i = 0; i < N; ++i)
-        if (s == QLatin1String(names[i]))
-            return static_cast<E>(i);
-    return fallback;
-}
-
-const char *const kDriverNames[] = {"curves", "stagger", "wiggle", "karaoke"};
-// "character" means the drawn characters (spaces were never emitted by the layout); the
-// with-spaces domain exists for AE parity.
-const char *const kDomainNames[] = {"block", "characterWithSpaces", "character", "word", "line"};
-const char *const kUnitsNames[] = {"percent", "index"};
-const char *const kShapeNames[] = {"square", "rampUp", "rampDown", "triangle", "round", "smooth"};
-const char *const kModeNames[] = {"add", "subtract", "intersect", "min", "max", "difference"};
-const char *const kWaveNames[] = {"sine", "triangle", "noise"};
-const char *const kLengthNames[] = {"px", "em", "box"};
-const char *const kGroupingNames[] = {"character", "word", "line", "all"};
-const char *const kSlotNames[] = {"in", "out", "loop"};
-const char *const kCaretNames[] = {"bar", "underscore", "block"};
-
-QJsonArray pointToJson(const QPointF &p)
-{
-    return QJsonArray{p.x(), p.y()};
-}
-
-QPointF pointFromJson(const QJsonValue &v, const QPointF &fallback)
-{
-    const QJsonArray a = v.toArray();
-    return a.size() == 2 ? QPointF(a.at(0).toDouble(), a.at(1).toDouble()) : fallback;
-}
-
-// Preset params substitute booleans as 0 / 1, so a flag may arrive as a number.
-bool jsonBool(const QJsonValue &v, bool fallback)
-{
-    if (v.isBool())
-        return v.toBool();
-    if (v.isDouble())
-        return v.toDouble() > 0.5;
-    return fallback;
-}
-
-void putParam(QJsonObject &o, const QString &key, const TextAnimParam &p, double def)
-{
-    if (!p.isConstant() || !qFuzzyCompare(p.value + 1.0, def + 1.0))
-        o.insert(key, textAnimParamToJson(p));
-}
-
-void putDouble(QJsonObject &o, const QString &key, double v, double def)
-{
-    if (!qFuzzyCompare(v + 1.0, def + 1.0))
-        o.insert(key, v);
+    auto *object = selector.get_if<Object>();
+    if (!object)
+        return;
+    // T10: the gallery's unit names are the current ones; the older domain spellings map onto them.
+    if (json::text::member(*object, "domain")) {
+        json::text::renameValue(*object, "domain", "all", "block");
+        json::text::renameValue(*object, "domain", "chars", "character");
+        json::text::renameValue(*object, "domain", "characters", "character");
+        json::text::renameValue(*object, "domain", "characterNoSpaces", "character");
+        json::text::renameValue(*object, "domain", "words", "word");
+        json::text::renameValue(*object, "domain", "lines", "line");
+    } else {
+        // T11
+        (*object)["domain"] = json::text::string("word");
+    }
+    json::text::numberToBool(*object, "pulse");
+    json::text::numberToBool(*object, "accumulate");
+    if (Generic *ease = json::text::member(*object, "ease"))
+        migrateTextEaseJson(*ease);
+    for (const char *key : {"start", "end", "offset", "amount", "easeLo", "easeHi", "smoothness"})
+        migrateParamJson(json::text::member(*object, key));
 }
 
 } // namespace
 
-QString textSelectorDriverToString(TextSelectorDriver d) { return enumToString(d, kDriverNames); }
-TextSelectorDriver textSelectorDriverFromString(const QString &s) { return enumFromString(s, kDriverNames, TextSelectorDriver::Stagger); }
-QString textSelectorDomainToString(TextSelectorDomain d) { return enumToString(d, kDomainNames); }
+void migrateTextEaseJson(json::Generic &ease)
+{
+    if (!ease.is_string())
+        return;
+    const QString text = QString::fromStdString(ease.get_string());
+    if (!text.startsWith(QLatin1String("cubic-bezier(")))
+        return;
+    // T14: an out-of-range CSS string was always the default ease.
+    const std::optional<EasingSpec> css = EasingSpec::parseCss(text);
+    if (css && css->kind == EasingSpec::Kind::Bezier)
+        ease = json::toGeneric(json::wire::BezierEase{QPointF(css->x1, css->y1), QPointF(css->x2, css->y2), "bezier"});
+    else
+        ease.data = std::string("easeOut");
+}
+
+void migrateTextAnimatorJson(json::Generic &animator)
+{
+    auto *object = animator.get_if<Object>();
+    if (!object)
+        return;
+    json::text::numberToBool(*object, "enabled");
+    json::text::numberToBool(*object, "collapseHidden");
+    if (auto *selectors = json::text::member(*object, "selectors"); selectors && selectors->is_array()) {
+        for (Generic &selector : selectors->get_array())
+            migrateSelectorJson(selector);
+    }
+    Object *props = json::text::objectAt(*object, "props");
+    if (!props)
+        return;
+    // T12: `scale` is the shorthand for a uniform scale, and wins over scaleX / scaleY.
+    if (Generic *scale = json::text::member(*props, "scale")) {
+        const Generic uniform = *scale;
+        (*props)["scaleX"] = uniform;
+        (*props)["scaleY"] = uniform;
+        props->erase(std::string_view("scale"));
+    }
+    for (const char *key : {"scaleX", "scaleY", "rotation", "skew", "opacity", "fillOpacity", "strokeOpacity", "glow",
+                            "blur", "tracking", "lineSpacing", "strokeWidth"})
+        migrateParamJson(json::text::member(*props, key));
+    if (Object *position = json::text::objectAt(*props, "position")) {
+        migrateParamJson(json::text::member(*position, "x"));
+        migrateParamJson(json::text::member(*position, "y"));
+    }
+    for (const char *key : {"wipe", "slice", "scramble", "echo", "particles"})
+        json::text::enableByDefault(*props, key);
+    if (Object *echo = json::text::objectAt(*props, "echo"))
+        json::text::numberToBool(*echo, "rainbow");
+    if (Object *particles = json::text::objectAt(*props, "particles")) {
+        json::text::numberToBool(*particles, "additive");
+        json::text::numberToBool(*particles, "textColor");
+    }
+}
+
+void migrateTextCaretJson(json::Generic &caret)
+{
+    if (auto *object = caret.get_if<Object>())
+        json::text::numberToBool(*object, "enabled");
+}
+
+void migrateTextAnimationSlotJson(json::Generic &slot)
+{
+    auto *object = slot.get_if<Object>();
+    if (!object)
+        return;
+    json::text::numberToBool(*object, "enabled");
+    if (auto *animators = json::text::member(*object, "animators"); animators && animators->is_array()) {
+        for (Generic &animator : animators->get_array())
+            migrateTextAnimatorJson(animator);
+    }
+}
+
+void migrateTextAnimationSetJson(json::Generic &set)
+{
+    auto *object = set.get_if<Object>();
+    if (!object)
+        return;
+    for (const char *key : {"in", "out", "loop"}) {
+        if (Generic *slot = json::text::member(*object, key))
+            migrateTextAnimationSlotJson(*slot);
+    }
+    if (Generic *caret = json::text::member(*object, "caret"))
+        migrateTextCaretJson(*caret);
+}
+
+QString textSelectorDriverToString(TextSelectorDriver d) { return json::enumName(d); }
+TextSelectorDriver textSelectorDriverFromString(const QString &s) { return json::enumFromName<TextSelectorDriver>(s).value_or(TextSelectorDriver::Stagger); }
+QString textSelectorDomainToString(TextSelectorDomain d) { return json::enumName(d); }
 TextSelectorDomain textSelectorDomainFromString(const QString &s)
 {
     if (s == QLatin1String("all"))
@@ -1085,30 +1095,28 @@ TextSelectorDomain textSelectorDomainFromString(const QString &s)
         return TextSelectorDomain::Words;
     if (s == QLatin1String("lines"))
         return TextSelectorDomain::Lines;
-    return enumFromString(s, kDomainNames, TextSelectorDomain::Words);
+    return json::enumFromName<TextSelectorDomain>(s).value_or(TextSelectorDomain::Words);
 }
-QString textSelectorUnitsToString(TextSelectorUnits u) { return enumToString(u, kUnitsNames); }
-TextSelectorUnits textSelectorUnitsFromString(const QString &s) { return enumFromString(s, kUnitsNames, TextSelectorUnits::Percent); }
-QString textSelectorShapeToString(TextSelectorShape v) { return enumToString(v, kShapeNames); }
-TextSelectorShape textSelectorShapeFromString(const QString &s) { return enumFromString(s, kShapeNames, TextSelectorShape::Square); }
-QString textSelectorModeToString(TextSelectorMode v) { return enumToString(v, kModeNames); }
-TextSelectorMode textSelectorModeFromString(const QString &s) { return enumFromString(s, kModeNames, TextSelectorMode::Add); }
-QString textWiggleWaveToString(TextWiggleWave v) { return enumToString(v, kWaveNames); }
-TextWiggleWave textWiggleWaveFromString(const QString &s) { return enumFromString(s, kWaveNames, TextWiggleWave::Sine); }
-QString textLengthUnitToString(TextLengthUnit v) { return enumToString(v, kLengthNames); }
-TextLengthUnit textLengthUnitFromString(const QString &s) { return enumFromString(s, kLengthNames, TextLengthUnit::Px); }
-QString textAnchorGroupingToString(TextAnchorGrouping v) { return enumToString(v, kGroupingNames); }
-TextAnchorGrouping textAnchorGroupingFromString(const QString &s) { return enumFromString(s, kGroupingNames, TextAnchorGrouping::Character); }
-QString textAnimSlotKindToString(TextAnimSlotKind v) { return enumToString(v, kSlotNames); }
-TextAnimSlotKind textAnimSlotKindFromString(const QString &s) { return enumFromString(s, kSlotNames, TextAnimSlotKind::In); }
-QString textCaretShapeToString(TextCaret::Shape v) { return enumToString(v, kCaretNames); }
-TextCaret::Shape textCaretShapeFromString(const QString &s) { return enumFromString(s, kCaretNames, TextCaret::Shape::Bar); }
+QString textSelectorUnitsToString(TextSelectorUnits u) { return json::enumName(u); }
+TextSelectorUnits textSelectorUnitsFromString(const QString &s) { return json::enumFromName<TextSelectorUnits>(s).value_or(TextSelectorUnits::Percent); }
+QString textSelectorShapeToString(TextSelectorShape v) { return json::enumName(v); }
+TextSelectorShape textSelectorShapeFromString(const QString &s) { return json::enumFromName<TextSelectorShape>(s).value_or(TextSelectorShape::Square); }
+QString textSelectorModeToString(TextSelectorMode v) { return json::enumName(v); }
+TextSelectorMode textSelectorModeFromString(const QString &s) { return json::enumFromName<TextSelectorMode>(s).value_or(TextSelectorMode::Add); }
+QString textWiggleWaveToString(TextWiggleWave v) { return json::enumName(v); }
+TextWiggleWave textWiggleWaveFromString(const QString &s) { return json::enumFromName<TextWiggleWave>(s).value_or(TextWiggleWave::Sine); }
+QString textLengthUnitToString(TextLengthUnit v) { return json::enumName(v); }
+TextLengthUnit textLengthUnitFromString(const QString &s) { return json::enumFromName<TextLengthUnit>(s).value_or(TextLengthUnit::Px); }
+QString textAnchorGroupingToString(TextAnchorGrouping v) { return json::enumName(v); }
+TextAnchorGrouping textAnchorGroupingFromString(const QString &s) { return json::enumFromName<TextAnchorGrouping>(s).value_or(TextAnchorGrouping::Character); }
+QString textAnimSlotKindToString(TextAnimSlotKind v) { return json::enumName(v); }
+TextAnimSlotKind textAnimSlotKindFromString(const QString &s) { return json::enumFromName<TextAnimSlotKind>(s).value_or(TextAnimSlotKind::In); }
+QString textCaretShapeToString(TextCaret::Shape v) { return json::enumName(v); }
+TextCaret::Shape textCaretShapeFromString(const QString &s) { return json::enumFromName<TextCaret::Shape>(s).value_or(TextCaret::Shape::Bar); }
 
 QJsonValue textAnimParamToJson(const TextAnimParam &p)
 {
-    if (p.isConstant())
-        return p.value;
-    return QJsonObject{{QStringLiteral("value"), p.value}, {QStringLiteral("curve"), keyframesToJson(p.curve)}};
+    return json::toQJsonValue(json::write(p));
 }
 
 TextAnimParam textAnimParamFromJson(const QJsonValue &v, double fallback)
@@ -1117,127 +1125,41 @@ TextAnimParam textAnimParamFromJson(const QJsonValue &v, double fallback)
     if (v.isDouble()) {
         p.value = v.toDouble();
     } else if (v.isObject()) {
-        const QJsonObject o = v.toObject();
-        p.value = o.value(QStringLiteral("value")).toDouble(fallback);
-        p.curve = keyframesFromJson(o.value(QStringLiteral("curve")).toObject());
+        Generic doc = json::toGenericValue(v);
+        if (auto *object = doc.get_if<Object>()) {
+            if (!json::text::member(*object, "value"))
+                (*object)["value"] = json::text::number(fallback);
+            migrateParamJson(&doc);
+        }
+        p = json::readTextGeneric<TextAnimParam>(doc, "text animation parameter");
     }
     return p;
 }
 
 QJsonValue textEaseSpecToJson(const TextEaseSpec &e)
 {
-    if (e.kind != TextEaseKind::Bezier)
-        return textEaseKindToString(e.kind);
-    return QJsonObject{{QStringLiteral("kind"), QStringLiteral("bezier")},
-                       {QStringLiteral("c1"), pointToJson(e.c1)},
-                       {QStringLiteral("c2"), pointToJson(e.c2)}};
+    return json::toQJsonValue(json::write(e));
 }
 
 TextEaseSpec textEaseSpecFromJson(const QJsonValue &v)
 {
-    TextEaseSpec e;
-    if (v.isString() && v.toString().startsWith(QStringLiteral("cubic-bezier("))) {
-        if (const std::optional<EasingSpec> css = EasingSpec::parseCss(v.toString());
-            css && css->kind == EasingSpec::Kind::Bezier) {
-            e.kind = TextEaseKind::Bezier;
-            e.c1 = QPointF(css->x1, css->y1);
-            e.c2 = QPointF(css->x2, css->y2);
-        }
-    } else if (v.isString()) {
-        e.kind = textEaseKindFromString(v.toString());
-    } else if (v.isObject()) {
-        const QJsonObject o = v.toObject();
-        e.kind = textEaseKindFromString(o.value(QStringLiteral("kind")).toString());
-        e.c1 = pointFromJson(o.value(QStringLiteral("c1")), e.c1);
-        e.c2 = pointFromJson(o.value(QStringLiteral("c2")), e.c2);
-    }
-    return e;
+    if (!v.isString() && !v.isObject())
+        return {};
+    Generic doc = json::toGenericValue(v);
+    migrateTextEaseJson(doc);
+    return json::readTextGeneric<TextEaseSpec>(doc, "text ease");
 }
 
 QJsonObject textRangeSelectorToJson(const TextRangeSelector &s)
 {
-    const TextRangeSelector def;
-    QJsonObject o{{QStringLiteral("driver"), textSelectorDriverToString(s.driver)},
-                  {QStringLiteral("domain"), textSelectorDomainToString(s.domain)}};
-    if (s.mode != def.mode)
-        o.insert(QStringLiteral("mode"), textSelectorModeToString(s.mode));
-    switch (s.driver) {
-    case TextSelectorDriver::Curves:
-        o.insert(QStringLiteral("units"), textSelectorUnitsToString(s.units));
-        o.insert(QStringLiteral("shape"), textSelectorShapeToString(s.shape));
-        putParam(o, QStringLiteral("start"), s.start, 0.0);
-        putParam(o, QStringLiteral("end"), s.end, s.units == TextSelectorUnits::Percent ? 100.0 : kTextSelectorIndexEnd);
-        putParam(o, QStringLiteral("offset"), s.offset, 0.0);
-        putParam(o, QStringLiteral("amount"), s.amount, 100.0);
-        putParam(o, QStringLiteral("easeLo"), s.easeLo, 0.0);
-        putParam(o, QStringLiteral("easeHi"), s.easeHi, 0.0);
-        putParam(o, QStringLiteral("smoothness"), s.smoothness, 100.0);
-        break;
-    case TextSelectorDriver::Stagger:
-        o.insert(QStringLiteral("staggerUs"), static_cast<qint64>(s.staggerUs));
-        o.insert(QStringLiteral("durationUs"), static_cast<qint64>(s.durationUs));
-        o.insert(QStringLiteral("ease"), textEaseSpecToJson(s.ease));
-        o.insert(QStringLiteral("order"), textAnimOrderToString(s.order));
-        break;
-    case TextSelectorDriver::Wiggle:
-        o.insert(QStringLiteral("wave"), textWiggleWaveToString(s.wave));
-        putDouble(o, QStringLiteral("frequencyHz"), s.frequencyHz, def.frequencyHz);
-        putDouble(o, QStringLiteral("spatialPhaseDeg"), s.spatialPhaseDeg, def.spatialPhaseDeg);
-        putDouble(o, QStringLiteral("temporalPhaseDeg"), s.temporalPhaseDeg, def.temporalPhaseDeg);
-        putDouble(o, QStringLiteral("minAmount"), s.minAmount, def.minAmount);
-        putDouble(o, QStringLiteral("maxAmount"), s.maxAmount, def.maxAmount);
-        break;
-    case TextSelectorDriver::Karaoke:
-        if (s.attackUs > 0)
-            o.insert(QStringLiteral("attackUs"), static_cast<qint64>(s.attackUs));
-        if (s.releaseUs > 0)
-            o.insert(QStringLiteral("releaseUs"), static_cast<qint64>(s.releaseUs));
-        if (s.pulse)
-            o.insert(QStringLiteral("pulse"), true);
-        if (s.accumulate)
-            o.insert(QStringLiteral("accumulate"), true);
-        if ((s.attackUs > 0 || s.releaseUs > 0) && s.ease.kind != def.ease.kind)
-            o.insert(QStringLiteral("ease"), textEaseSpecToJson(s.ease));
-        break;
-    }
-    if (s.seed != 0)
-        o.insert(QStringLiteral("seed"), static_cast<qint64>(s.seed));
-    return o;
+    return json::writeTextObject(s);
 }
 
 TextRangeSelector textRangeSelectorFromJson(const QJsonObject &o)
 {
-    TextRangeSelector s;
-    s.driver = textSelectorDriverFromString(o.value(QStringLiteral("driver")).toString());
-    s.domain = textSelectorDomainFromString(o.value(QStringLiteral("domain")).toString(QStringLiteral("word")));
-    s.mode = textSelectorModeFromString(o.value(QStringLiteral("mode")).toString());
-    s.units = textSelectorUnitsFromString(o.value(QStringLiteral("units")).toString());
-    s.shape = textSelectorShapeFromString(o.value(QStringLiteral("shape")).toString());
-    s.start = textAnimParamFromJson(o.value(QStringLiteral("start")), 0.0);
-    s.end = textAnimParamFromJson(o.value(QStringLiteral("end")),
-                                  s.units == TextSelectorUnits::Percent ? 100.0 : kTextSelectorIndexEnd);
-    s.offset = textAnimParamFromJson(o.value(QStringLiteral("offset")), 0.0);
-    s.amount = textAnimParamFromJson(o.value(QStringLiteral("amount")), 100.0);
-    s.easeLo = textAnimParamFromJson(o.value(QStringLiteral("easeLo")), 0.0);
-    s.easeHi = textAnimParamFromJson(o.value(QStringLiteral("easeHi")), 0.0);
-    s.smoothness = textAnimParamFromJson(o.value(QStringLiteral("smoothness")), 100.0);
-    s.staggerUs = o.value(QStringLiteral("staggerUs")).toInteger(s.staggerUs);
-    s.durationUs = o.value(QStringLiteral("durationUs")).toInteger(s.durationUs);
-    if (o.contains(QStringLiteral("ease")))
-        s.ease = textEaseSpecFromJson(o.value(QStringLiteral("ease")));
-    s.order = textAnimOrderFromString(o.value(QStringLiteral("order")).toString());
-    s.wave = textWiggleWaveFromString(o.value(QStringLiteral("wave")).toString());
-    s.frequencyHz = o.value(QStringLiteral("frequencyHz")).toDouble(s.frequencyHz);
-    s.spatialPhaseDeg = o.value(QStringLiteral("spatialPhaseDeg")).toDouble(s.spatialPhaseDeg);
-    s.temporalPhaseDeg = o.value(QStringLiteral("temporalPhaseDeg")).toDouble(s.temporalPhaseDeg);
-    s.minAmount = o.value(QStringLiteral("minAmount")).toDouble(s.minAmount);
-    s.maxAmount = o.value(QStringLiteral("maxAmount")).toDouble(s.maxAmount);
-    s.attackUs = o.value(QStringLiteral("attackUs")).toInteger(0);
-    s.releaseUs = o.value(QStringLiteral("releaseUs")).toInteger(0);
-    s.pulse = jsonBool(o.value(QStringLiteral("pulse")), false);
-    s.accumulate = jsonBool(o.value(QStringLiteral("accumulate")), false);
-    s.seed = static_cast<quint32>(o.value(QStringLiteral("seed")).toInteger(0));
-    return s;
+    Generic doc = json::toGeneric(o);
+    migrateSelectorJson(doc);
+    return json::readTextGeneric<TextRangeSelector>(doc, "text selector");
 }
 
 double TextAnimParticles::reachPx() const
@@ -1247,342 +1169,54 @@ double TextAnimParticles::reachPx() const
     return std::min(600.0, travel + fall + size * 2.0 + 4.0);
 }
 
-namespace {
-
-QString particleModeName(TextParticleMode m)
-{
-    switch (m) {
-    case TextParticleMode::Disintegrate:
-        return QStringLiteral("disintegrate");
-    case TextParticleMode::Dust:
-        return QStringLiteral("dust");
-    case TextParticleMode::Sparkle:
-        return QStringLiteral("sparkle");
-    }
-    return QStringLiteral("disintegrate");
-}
-
-QJsonObject textParticlesToJson(const TextAnimParticles &q)
-{
-    return QJsonObject{{QStringLiteral("enabled"), true},
-                       {QStringLiteral("mode"), particleModeName(q.mode)},
-                       {QStringLiteral("count"), q.count},
-                       {QStringLiteral("revealAngle"), q.revealAngle},
-                       {QStringLiteral("scatter"), q.scatter},
-                       {QStringLiteral("rate"), q.rate},
-                       {QStringLiteral("size"), q.size},
-                       {QStringLiteral("sizeVar"), q.sizeVar},
-                       {QStringLiteral("life"), q.life},
-                       {QStringLiteral("lifeVar"), q.lifeVar},
-                       {QStringLiteral("speed"), q.speed},
-                       {QStringLiteral("speedVar"), q.speedVar},
-                       {QStringLiteral("direction"), q.direction},
-                       {QStringLiteral("spread"), q.spread},
-                       {QStringLiteral("gravity"), q.gravity},
-                       {QStringLiteral("wind"), q.wind},
-                       {QStringLiteral("drag"), q.drag},
-                       {QStringLiteral("turbulence"), q.turbulence},
-                       {QStringLiteral("sprite"), q.sprite},
-                       {QStringLiteral("additive"), q.additive},
-                       {QStringLiteral("textColor"), q.textColor},
-                       {QStringLiteral("color"), q.color.name(QColor::HexArgb)},
-                       {QStringLiteral("seed"), q.seed}};
-}
-
-TextAnimParticles textParticlesFromJson(const QJsonObject &o)
-{
-    TextAnimParticles q;
-    q.enabled = jsonBool(o.value(QStringLiteral("enabled")), true);
-    const QString mode = o.value(QStringLiteral("mode")).toString();
-    q.mode = mode == QLatin1String("dust")      ? TextParticleMode::Dust
-             : mode == QLatin1String("sparkle") ? TextParticleMode::Sparkle
-                                                : TextParticleMode::Disintegrate;
-    const auto num = [&](const char *key, double fallback) { return o.value(QLatin1String(key)).toDouble(fallback); };
-    q.count = std::clamp(o.value(QStringLiteral("count")).toInt(q.count), 1, 20000);
-    q.revealAngle = num("revealAngle", q.revealAngle);
-    q.scatter = std::clamp(num("scatter", q.scatter), 0.0, 1.0);
-    q.rate = num("rate", q.rate);
-    q.size = num("size", q.size);
-    q.sizeVar = num("sizeVar", q.sizeVar);
-    q.life = std::max(0.05, num("life", q.life));
-    q.lifeVar = num("lifeVar", q.lifeVar);
-    q.speed = num("speed", q.speed);
-    q.speedVar = num("speedVar", q.speedVar);
-    q.direction = num("direction", q.direction);
-    q.spread = num("spread", q.spread);
-    q.gravity = num("gravity", q.gravity);
-    q.wind = num("wind", q.wind);
-    q.drag = num("drag", q.drag);
-    q.turbulence = num("turbulence", q.turbulence);
-    q.sprite = std::clamp(o.value(QStringLiteral("sprite")).toInt(q.sprite), 0, 6);
-    q.additive = jsonBool(o.value(QStringLiteral("additive")), q.additive);
-    q.textColor = jsonBool(o.value(QStringLiteral("textColor")), q.textColor);
-    if (o.contains(QStringLiteral("color")))
-        q.color = QColor(o.value(QStringLiteral("color")).toString());
-    q.seed = o.value(QStringLiteral("seed")).toInt(q.seed);
-    return q;
-}
-
-} // namespace
-
 QJsonObject textAnimatorToJson(const TextAnimator &a)
 {
-    const TextAnimatorProps &p = a.props;
-    QJsonObject props;
-    if (!p.position.x.isConstant() || !p.position.y.isConstant() || !qFuzzyIsNull(p.position.x.value)
-        || !qFuzzyIsNull(p.position.y.value)) {
-        QJsonObject pos{{QStringLiteral("x"), textAnimParamToJson(p.position.x)},
-                        {QStringLiteral("y"), textAnimParamToJson(p.position.y)},
-                        {QStringLiteral("unit"), textLengthUnitToString(p.position.unit)}};
-        if (p.position.maxPx > 0.0)
-            pos.insert(QStringLiteral("maxPx"), p.position.maxPx);
-        props.insert(QStringLiteral("position"), pos);
-    }
-    putParam(props, QStringLiteral("scaleX"), p.scaleX, 100.0);
-    putParam(props, QStringLiteral("scaleY"), p.scaleY, 100.0);
-    putParam(props, QStringLiteral("rotation"), p.rotation, 0.0);
-    putParam(props, QStringLiteral("skew"), p.skew, 0.0);
-    if (p.hasOpacity)
-        props.insert(QStringLiteral("opacity"), textAnimParamToJson(p.opacity));
-    if (p.hasFillOpacity)
-        props.insert(QStringLiteral("fillOpacity"), textAnimParamToJson(p.fillOpacity));
-    if (p.hasStrokeOpacity)
-        props.insert(QStringLiteral("strokeOpacity"), textAnimParamToJson(p.strokeOpacity));
-    if (p.hasGlow)
-        props.insert(QStringLiteral("glow"), textAnimParamToJson(p.glow));
-    if (p.hasFillColor)
-        props.insert(QStringLiteral("fillColor"), p.fillColor.name(QColor::HexArgb));
-    if (p.hasStrokeColor)
-        props.insert(QStringLiteral("strokeColor"), p.strokeColor.name(QColor::HexArgb));
-    putParam(props, QStringLiteral("blur"), p.blur, 0.0);
-    putParam(props, QStringLiteral("tracking"), p.tracking, 0.0);
-    if (p.trackingUnit != TextLengthUnit::Px)
-        props.insert(QStringLiteral("trackingUnit"), textLengthUnitToString(p.trackingUnit));
-    putParam(props, QStringLiteral("lineSpacing"), p.lineSpacing, 0.0);
-    putParam(props, QStringLiteral("strokeWidth"), p.strokeWidth, 0.0);
-    if (p.wipe.enabled)
-        props.insert(QStringLiteral("wipe"), QJsonObject{{QStringLiteral("enabled"), true},
-                                                         {QStringLiteral("angleDeg"), p.wipe.angleDeg},
-                                                         {QStringLiteral("softness"), p.wipe.softness}});
-    if (p.slice.enabled)
-        props.insert(QStringLiteral("slice"), QJsonObject{{QStringLiteral("enabled"), true},
-                                                          {QStringLiteral("count"), p.slice.count},
-                                                          {QStringLiteral("angleDeg"), p.slice.angleDeg},
-                                                          {QStringLiteral("offsetPx"), p.slice.offsetPx}});
-    if (p.scramble.enabled)
-        props.insert(QStringLiteral("scramble"), QJsonObject{{QStringLiteral("enabled"), true},
-                                                             {QStringLiteral("charset"), p.scramble.charset},
-                                                             {QStringLiteral("rateHz"), p.scramble.rateHz}});
-    if (p.echo.enabled)
-        props.insert(QStringLiteral("echo"), QJsonObject{{QStringLiteral("enabled"), true},
-                                                         {QStringLiteral("count"), p.echo.count},
-                                                         {QStringLiteral("scaleStep"), p.echo.scaleStep},
-                                                         {QStringLiteral("offsetX"), p.echo.offsetX},
-                                                         {QStringLiteral("offsetY"), p.echo.offsetY},
-                                                         {QStringLiteral("width"), p.echo.width},
-                                                         {QStringLiteral("rainbow"), p.echo.rainbow},
-                                                         {QStringLiteral("speedHz"), p.echo.speedHz},
-                                                         {QStringLiteral("color"), p.echo.color.name(QColor::HexArgb)}});
-    if (p.particles.enabled)
-        props.insert(QStringLiteral("particles"), textParticlesToJson(p.particles));
-    QJsonArray selectors;
-    for (const TextRangeSelector &s : a.selectors)
-        selectors.append(textRangeSelectorToJson(s));
-    QJsonObject o{{QStringLiteral("selectors"), selectors}, {QStringLiteral("props"), props}};
-    if (!a.name.isEmpty())
-        o.insert(QStringLiteral("name"), a.name);
-    if (!a.enabled)
-        o.insert(QStringLiteral("enabled"), false);
-    if (a.collapseHidden)
-        o.insert(QStringLiteral("collapseHidden"), true);
-    return o;
+    return json::writeTextObject(a);
 }
 
 TextAnimator textAnimatorFromJson(const QJsonObject &o)
 {
-    TextAnimator a;
-    a.name = o.value(QStringLiteral("name")).toString();
-    a.enabled = jsonBool(o.value(QStringLiteral("enabled")), true);
-    a.collapseHidden = jsonBool(o.value(QStringLiteral("collapseHidden")), false);
-    for (const QJsonValue &v : o.value(QStringLiteral("selectors")).toArray())
-        a.selectors.append(textRangeSelectorFromJson(v.toObject()));
-    const QJsonObject props = o.value(QStringLiteral("props")).toObject();
-    TextAnimatorProps &p = a.props;
-    const QJsonObject pos = props.value(QStringLiteral("position")).toObject();
-    if (!pos.isEmpty()) {
-        p.position.x = textAnimParamFromJson(pos.value(QStringLiteral("x")), 0.0);
-        p.position.y = textAnimParamFromJson(pos.value(QStringLiteral("y")), 0.0);
-        p.position.unit = textLengthUnitFromString(pos.value(QStringLiteral("unit")).toString());
-        p.position.maxPx = pos.value(QStringLiteral("maxPx")).toDouble(0.0);
-    }
-    p.scaleX = textAnimParamFromJson(props.value(QStringLiteral("scaleX")), 100.0);
-    p.scaleY = textAnimParamFromJson(props.value(QStringLiteral("scaleY")), 100.0);
-    if (props.contains(QStringLiteral("scale"))) { // shorthand for a uniform scale
-        p.scaleX = textAnimParamFromJson(props.value(QStringLiteral("scale")), 100.0);
-        p.scaleY = p.scaleX;
-    }
-    p.rotation = textAnimParamFromJson(props.value(QStringLiteral("rotation")), 0.0);
-    p.skew = textAnimParamFromJson(props.value(QStringLiteral("skew")), 0.0);
-    p.hasOpacity = props.contains(QStringLiteral("opacity"));
-    p.opacity = textAnimParamFromJson(props.value(QStringLiteral("opacity")), 100.0);
-    p.hasFillOpacity = props.contains(QStringLiteral("fillOpacity"));
-    p.fillOpacity = textAnimParamFromJson(props.value(QStringLiteral("fillOpacity")), 100.0);
-    p.hasStrokeOpacity = props.contains(QStringLiteral("strokeOpacity"));
-    p.strokeOpacity = textAnimParamFromJson(props.value(QStringLiteral("strokeOpacity")), 100.0);
-    p.hasGlow = props.contains(QStringLiteral("glow"));
-    p.glow = textAnimParamFromJson(props.value(QStringLiteral("glow")), 100.0);
-    p.hasFillColor = props.contains(QStringLiteral("fillColor"));
-    p.fillColor = QColor(props.value(QStringLiteral("fillColor")).toString());
-    p.hasStrokeColor = props.contains(QStringLiteral("strokeColor"));
-    p.strokeColor = QColor(props.value(QStringLiteral("strokeColor")).toString());
-    p.blur = textAnimParamFromJson(props.value(QStringLiteral("blur")), 0.0);
-    p.tracking = textAnimParamFromJson(props.value(QStringLiteral("tracking")), 0.0);
-    p.trackingUnit = textLengthUnitFromString(props.value(QStringLiteral("trackingUnit")).toString());
-    p.lineSpacing = textAnimParamFromJson(props.value(QStringLiteral("lineSpacing")), 0.0);
-    p.strokeWidth = textAnimParamFromJson(props.value(QStringLiteral("strokeWidth")), 0.0);
-    const QJsonObject wipe = props.value(QStringLiteral("wipe")).toObject();
-    if (!wipe.isEmpty()) {
-        p.wipe.enabled = jsonBool(wipe.value(QStringLiteral("enabled")), true);
-        p.wipe.angleDeg = wipe.value(QStringLiteral("angleDeg")).toDouble(p.wipe.angleDeg);
-        p.wipe.softness = wipe.value(QStringLiteral("softness")).toDouble(p.wipe.softness);
-    }
-    const QJsonObject slice = props.value(QStringLiteral("slice")).toObject();
-    if (!slice.isEmpty()) {
-        p.slice.enabled = jsonBool(slice.value(QStringLiteral("enabled")), true);
-        p.slice.count = slice.value(QStringLiteral("count")).toInt(p.slice.count);
-        p.slice.angleDeg = slice.value(QStringLiteral("angleDeg")).toDouble(p.slice.angleDeg);
-        p.slice.offsetPx = slice.value(QStringLiteral("offsetPx")).toDouble(p.slice.offsetPx);
-    }
-    const QJsonObject scramble = props.value(QStringLiteral("scramble")).toObject();
-    if (!scramble.isEmpty()) {
-        p.scramble.enabled = jsonBool(scramble.value(QStringLiteral("enabled")), true);
-        p.scramble.charset = scramble.value(QStringLiteral("charset")).toString();
-        p.scramble.rateHz = scramble.value(QStringLiteral("rateHz")).toDouble(p.scramble.rateHz);
-    }
-    const QJsonObject particles = props.value(QStringLiteral("particles")).toObject();
-    if (!particles.isEmpty())
-        p.particles = textParticlesFromJson(particles);
-    const QJsonObject echo = props.value(QStringLiteral("echo")).toObject();
-    if (!echo.isEmpty()) {
-        p.echo.enabled = jsonBool(echo.value(QStringLiteral("enabled")), true);
-        p.echo.count = echo.value(QStringLiteral("count")).toInt(p.echo.count);
-        p.echo.scaleStep = echo.value(QStringLiteral("scaleStep")).toDouble(p.echo.scaleStep);
-        p.echo.offsetX = echo.value(QStringLiteral("offsetX")).toDouble(p.echo.offsetX);
-        p.echo.offsetY = echo.value(QStringLiteral("offsetY")).toDouble(p.echo.offsetY);
-        p.echo.width = echo.value(QStringLiteral("width")).toDouble(p.echo.width);
-        p.echo.rainbow = jsonBool(echo.value(QStringLiteral("rainbow")), false);
-        p.echo.speedHz = echo.value(QStringLiteral("speedHz")).toDouble(p.echo.speedHz);
-        if (echo.contains(QStringLiteral("color")))
-            p.echo.color = QColor(echo.value(QStringLiteral("color")).toString());
-    }
-    return a;
+    Generic doc = json::toGeneric(o);
+    migrateTextAnimatorJson(doc);
+    return json::readTextGeneric<TextAnimator>(doc, "text animator");
 }
 
 QJsonObject textCaretToJson(const TextCaret &c)
 {
-    return QJsonObject{
-        {QStringLiteral("enabled"), c.enabled},
-        {QStringLiteral("leadUs"), static_cast<qint64>(c.leadUs)},
-        {QStringLiteral("blinkOnUs"), static_cast<qint64>(c.blinkOnUs)},
-        {QStringLiteral("blinkOffUs"), static_cast<qint64>(c.blinkOffUs)},
-        {QStringLiteral("holdAfterUs"), static_cast<qint64>(c.holdAfterUs)},
-        {QStringLiteral("widthEm"), c.widthEm},
-        {QStringLiteral("heightEm"), c.heightEm},
-        {QStringLiteral("shape"), textCaretShapeToString(c.shape)},
-        {QStringLiteral("color"), c.color.isValid() ? c.color.name(QColor::HexArgb) : QString()},
-    };
+    return json::writeTextObject(c);
 }
 
 TextCaret textCaretFromJson(const QJsonObject &o)
 {
-    TextCaret c;
     if (o.isEmpty())
-        return c;
-    c.enabled = jsonBool(o.value(QStringLiteral("enabled")), c.enabled);
-    c.leadUs = o.value(QStringLiteral("leadUs")).toInteger(c.leadUs);
-    c.blinkOnUs = o.value(QStringLiteral("blinkOnUs")).toInteger(c.blinkOnUs);
-    c.blinkOffUs = o.value(QStringLiteral("blinkOffUs")).toInteger(c.blinkOffUs);
-    c.holdAfterUs = o.value(QStringLiteral("holdAfterUs")).toInteger(c.holdAfterUs);
-    c.widthEm = o.value(QStringLiteral("widthEm")).toDouble(c.widthEm);
-    c.heightEm = o.value(QStringLiteral("heightEm")).toDouble(c.heightEm);
-    c.shape = textCaretShapeFromString(o.value(QStringLiteral("shape")).toString());
-    const QString color = o.value(QStringLiteral("color")).toString();
-    c.color = color.isEmpty() ? QColor() : QColor(color);
-    return c;
+        return {};
+    Generic doc = json::toGeneric(o);
+    migrateTextCaretJson(doc);
+    return json::readTextGeneric<TextCaret>(doc, "text caret");
 }
 
 QJsonObject textAnimationSlotToJson(const TextAnimationSlot &s)
 {
-    QJsonObject o;
-    if (!s.presetId.isEmpty())
-        o.insert(QStringLiteral("preset"), s.presetId);
-    if (!s.params.isEmpty()) {
-        QJsonObject params;
-        for (auto it = s.params.constBegin(); it != s.params.constEnd(); ++it)
-            params.insert(it.key(), it->toJson());
-        o.insert(QStringLiteral("params"), params);
-    }
-    if (s.presetId.isEmpty() && !s.animators.isEmpty()) {
-        QJsonArray animators;
-        for (const TextAnimator &a : s.animators)
-            animators.append(textAnimatorToJson(a));
-        o.insert(QStringLiteral("animators"), animators);
-    }
-    if (s.delayUs != 0)
-        o.insert(QStringLiteral("delayUs"), static_cast<qint64>(s.delayUs));
-    if (s.durationUs != 0)
-        o.insert(QStringLiteral("durationUs"), static_cast<qint64>(s.durationUs));
-    if (s.periodUs != 0)
-        o.insert(QStringLiteral("periodUs"), static_cast<qint64>(s.periodUs));
-    if (!s.enabled)
-        o.insert(QStringLiteral("enabled"), false);
-    return o;
+    return json::writeTextObject(s);
 }
 
 TextAnimationSlot textAnimationSlotFromJson(const QJsonObject &o)
 {
-    TextAnimationSlot s;
-    s.presetId = o.value(QStringLiteral("preset")).toString();
-    const QJsonObject params = o.value(QStringLiteral("params")).toObject();
-    for (auto it = params.constBegin(); it != params.constEnd(); ++it)
-        s.params.insert(it.key(), VectorSlotValue::fromJson(it->toObject()));
-    for (const QJsonValue &v : o.value(QStringLiteral("animators")).toArray())
-        s.animators.append(textAnimatorFromJson(v.toObject()));
-    s.delayUs = o.value(QStringLiteral("delayUs")).toInteger(0);
-    s.durationUs = o.value(QStringLiteral("durationUs")).toInteger(0);
-    s.periodUs = o.value(QStringLiteral("periodUs")).toInteger(0);
-    s.enabled = jsonBool(o.value(QStringLiteral("enabled")), true);
-    return s;
+    Generic doc = json::toGeneric(o);
+    migrateTextAnimationSlotJson(doc);
+    return json::readTextGeneric<TextAnimationSlot>(doc, "text animation slot");
 }
 
 QJsonObject textAnimationSetToJson(const TextAnimationSet &set)
 {
-    QJsonObject o;
-    if (set.in.isActive() || !set.in.enabled)
-        o.insert(QStringLiteral("in"), textAnimationSlotToJson(set.in));
-    if (set.out.isActive() || !set.out.enabled)
-        o.insert(QStringLiteral("out"), textAnimationSlotToJson(set.out));
-    if (set.loop.isActive() || !set.loop.enabled)
-        o.insert(QStringLiteral("loop"), textAnimationSlotToJson(set.loop));
-    if (set.caret.enabled)
-        o.insert(QStringLiteral("caret"), textCaretToJson(set.caret));
-    if (set.anchorGrouping != TextAnchorGrouping::Character)
-        o.insert(QStringLiteral("anchorGrouping"), textAnchorGroupingToString(set.anchorGrouping));
-    if (!set.anchorAlignment.isNull())
-        o.insert(QStringLiteral("anchorAlignment"), pointToJson(set.anchorAlignment));
-    return o;
+    return json::writeTextObject(set);
 }
 
 TextAnimationSet textAnimationSetFromJson(const QJsonObject &o)
 {
-    TextAnimationSet set;
-    set.in = textAnimationSlotFromJson(o.value(QStringLiteral("in")).toObject());
-    set.out = textAnimationSlotFromJson(o.value(QStringLiteral("out")).toObject());
-    set.loop = textAnimationSlotFromJson(o.value(QStringLiteral("loop")).toObject());
-    set.caret = textCaretFromJson(o.value(QStringLiteral("caret")).toObject());
-    set.anchorGrouping = textAnchorGroupingFromString(o.value(QStringLiteral("anchorGrouping")).toString());
-    set.anchorAlignment = pointFromJson(o.value(QStringLiteral("anchorAlignment")), QPointF());
-    return set;
+    Generic doc = json::toGeneric(o);
+    migrateTextAnimationSetJson(doc);
+    return json::readTextGeneric<TextAnimationSet>(doc, "text animation");
 }
 
 quint64 textAnimationSetHash(const TextAnimationSet &set)
