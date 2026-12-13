@@ -382,6 +382,7 @@ private slots:
     void activePreviewWarmDoesNotQueueObsoleteFrames();
     void previewReadAheadYieldsToPlayback();
     void sequentialVideoCutsBuildPreviewScenes();
+    void compositorSamplesSubpixelImageMotion();
     void compositorFramesOriginalVideoBeforeScaling();
     void compositorDefaultRenderStaysFullResolution();
     void compositorPreviewScaleRendersLowerResolution();
@@ -9611,6 +9612,56 @@ void EngineTest::compositorPreviewScaleRendersLowerResolution()
 
     const QImage fullFrame = compositor.compositeAt(0);
     QCOMPARE(fullFrame.size(), QSize(192, 108));
+}
+
+void EngineTest::compositorSamplesSubpixelImageMotion()
+{
+    if (!GpuCompositor::isAvailable())
+        QSKIP("No GPU compositor available");
+    QImage source(8, 8, QImage::Format_RGBA8888);
+    source.fill(Qt::transparent);
+    source.setPixelColor(3, 3, Qt::white);
+    const auto sample = [](const QImage &frame) {
+        double mass = 0, x = 0, y = 0;
+        for (int row = 0; row < frame.height(); ++row) {
+            for (int col = 0; col < frame.width(); ++col) {
+                const double value = frame.pixelColor(col, row).redF();
+                mass += value;
+                x += (col + 0.5) * value;
+                y += (row + 0.5) * value;
+            }
+        }
+        return std::pair<QPointF, double>{QPointF(x / mass, y / mass), mass};
+    };
+    QPointF first;
+    for (int step = 0; step < 4; ++step) {
+        const double offset = step * 0.25;
+        GpuLayer layer;
+        layer.source = source;
+        layer.rect = QRectF(20 + offset, 20 + offset, 8, 8);
+        layer.valid = true;
+        GpuItem item;
+        item.layer = layer;
+        GpuScene scene;
+        scene.canvasSize = QSize(64, 64);
+        scene.backgroundColor = Qt::black;
+        scene.items.append(item);
+        const QImage frame = GpuCompositor::render(scene);
+        QVERIFY(!frame.isNull());
+        const auto [at, mass] = sample(frame);
+        if (step == 0)
+            first = at;
+        // A fractional transform must redistribute coverage, not wait for a whole pixel jump.
+        QVERIFY2(std::abs(at.x() - first.x() - offset) < 0.025,
+                 qPrintable(QStringLiteral("step %1, X displacement %2").arg(step).arg(at.x() - first.x())));
+        QVERIFY2(std::abs(at.y() - first.y() - offset) < 0.025,
+                 qPrintable(QStringLiteral("step %1, Y displacement %2").arg(step).arg(at.y() - first.y())));
+        // The white texel's total coverage must survive the resample. Filtering straight RGBA
+        // multiplies every partially covered fragment by its own alpha and loses mass; a
+        // premultiplied copy keeps it inside the layer's bounding box.
+        QVERIFY2(std::abs(mass - 1.0) < 0.05,
+                 qPrintable(QStringLiteral("step %1, red mass %2").arg(step).arg(mass)));
+    }
 }
 
 void EngineTest::compositorPreviewScaleMapsProjectPixelLayout()

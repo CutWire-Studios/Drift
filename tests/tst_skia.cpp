@@ -461,7 +461,22 @@ void SkiaTest::restoresGlState()
         QOpenGLExtraFunctions *gl = rt.functions();
         auto *sk = skia::SkiaRuntime::acquire(rt);
         QVERIFY(sk);
+        // A leftover nearest sampler must not override the compositor's texture filters.
+        GLuint sampler = 0;
+        gl->glGenSamplers(1, &sampler);
+        gl->glSamplerParameteri(sampler, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        gl->glSamplerParameteri(sampler, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        gl->glBindSampler(0, sampler);
+        gl->glBindSampler(3, sampler);
         gl::GlTarget target = sk->paintToTarget(rt, gl, TwoSquares());
+        GLint sampler0 = -1, sampler3 = -1;
+        gl->glGetIntegeri_v(GL_SAMPLER_BINDING, 0, &sampler0);
+        gl->glGetIntegeri_v(GL_SAMPLER_BINDING, 3, &sampler3);
+        gl->glBindSampler(0, 0);
+        gl->glBindSampler(3, 0);
+        gl->glDeleteSamplers(1, &sampler);
+        QCOMPARE(sampler0, 0);
+        QCOMPARE(sampler3, 0);
         QVERIFY(target.isValid());
         rt.releaseTarget(std::move(target));
 

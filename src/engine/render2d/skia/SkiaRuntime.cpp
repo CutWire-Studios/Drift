@@ -186,6 +186,13 @@ static void restoreGlState(QOpenGLExtraFunctions *gl)
     gl->glBlendEquation(GL_FUNC_ADD);
     gl->glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
     gl->glBindVertexArray(0);
+    // Ganesh binds sampler objects for glyph atlases and other textures. Those override
+    // glTexParameteri on subsequent compositor passes, including image mip filtering.
+    // Our passes use texture-owned sampling, so leave no fragment sampler bound.
+    GLint textureUnits = 0;
+    gl->glGetIntegerv(GL_MAX_TEXTURE_IMAGE_UNITS, &textureUnits);
+    for (GLint unit = 0; unit < textureUnits; ++unit)
+        gl->glBindSampler(GLuint(unit), 0);
     gl->glActiveTexture(GL_TEXTURE0);
     gl->glBindTexture(GL_TEXTURE_2D, 0);
     gl->glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
