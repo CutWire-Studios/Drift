@@ -6,6 +6,7 @@
 #include "app/mcp/McpController.h"
 
 #include "core/text/TextPresetStore.h"
+#include "ui/manip/SnapService.h"
 #include "engine/packages/assets/FontCatalog.h"
 // Engine-internal by its own header comment, and included here only for releaseCaches(): the GPU
 // caches have no other owner outside src/engine to ask. A one-line forwarder on GpuCompositor
@@ -2396,12 +2397,13 @@ void AppController::setClipRotationSnap(int trackIndex, int clipIndex, double de
     if (clip.type == drift::ClipType::Audio)
         return;
 
-    // Normalize to (-180, 180]
-    double snapped = degrees;
-    while (snapped > 180.0)
-        snapped -= 360.0;
-    while (snapped <= -180.0)
-        snapped += 360.0;
+    // The chip sets the orientation within the clip's current turn, so a spin keeps its turn count.
+    double snapped = std::remainder(degrees, 360.0);
+    const drift::TimeUs relative = qMax<drift::TimeUs>(0, m_playheadUs - clip.timelineStart);
+    const double turns = drift::manip::rotationTurns(clipTransformValue(clip.rotation, relative, 0.0));
+    if (turns < 0.0 && snapped == 180.0)
+        snapped = -180.0;
+    snapped += turns * 360.0;
 
     const drift::Project before = m_project;
     // Snap replaces the rotation curve with a single constant key so inspector

@@ -465,33 +465,30 @@ Item {
             "kind": "rotate", "device": device,
             "toLocal": toLocal, "pivotLocal": Qt.point(pivotX * sx, pivotY * sy),
             "pivotStage": Qt.point(box.positionX * sx, box.positionY * sy),
-            "startRotation": box.rotation, "grab": 0, "detent": null
+            "startRotation": box.rotation, "turned": box.rotation, "lastAngle": 0, "detent": null
         }
         // Turning starts from where the grip was taken, so grabbing it does not snap the clip to the
         // pointer.
-        g.grab = box.rotation - pointerAngle(p, toLocal)
+        g.lastAngle = pointerAngle(p, toLocal)
         liveRotation = box.rotation
-    }
-
-    function normalizeDeg(deg) {
-        let d = deg % 360
-        if (d > 180)
-            d -= 360
-        if (d <= -180)
-            d += 360
-        return d
     }
 
     function rotateTo(p, mods) {
         if (!g || g.kind !== "rotate")
             return
-        let deg = normalizeDeg(pointerAngle(p, g.toLocal) + g.grab)
+        // Summed step by step rather than read off the pointer, so circling the pivot keeps counting
+        // whole turns instead of wrapping at 180.
+        const angle = pointerAngle(p, g.toLocal)
+        const step = angle - g.lastAngle
+        g.turned += step - 360 * Math.round(step / 360)
+        g.lastAngle = angle
+        let deg = g.turned
         if (Manip.fromQtFlags(mods).constrain) {
-            deg = normalizeDeg(Manip.constrainAngle(deg, 15))
+            deg = Manip.constrainAngle(deg, 15)
         } else if (g.device !== DragSession.Mouse && !manip.modifiersFor(mods).noSnap) {
             // No Shift on a finger: a step pulls the angle in as it passes, with a tick.
-            const nearest = normalizeDeg(Manip.constrainAngle(deg, 15))
-            if (Math.abs(normalizeDeg(nearest - deg)) <= 4) {
+            const nearest = Manip.constrainAngle(deg, 15)
+            if (Math.abs(nearest - deg) <= 4) {
                 deg = nearest
                 if (g.detent !== nearest)
                     Haptics.detent()
@@ -510,7 +507,7 @@ Item {
     }
 
     function rotateTyped(value) {
-        applyRotation(normalizeDeg(value))
+        applyRotation(value)
     }
 
     // ---- anchor --------------------------------------------------------------------------------

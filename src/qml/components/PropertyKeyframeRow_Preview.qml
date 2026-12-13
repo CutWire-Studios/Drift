@@ -3,7 +3,7 @@ import Drift
 
 Item {
     implicitWidth: 360
-    implicitHeight: 420
+    implicitHeight: 480
 
     readonly property bool previewReady: mock.ready
 
@@ -37,6 +37,16 @@ Item {
             width: parent.width
             propDef: ({ "key": "rotation", "label": "Rotation", "def": 0, "decimals": 1 })
             keyframeList: []
+            unit: "°"
+        }
+        PropertyKeyframeRow {
+            width: parent.width
+            propDef: ({ "key": "rotation", "label": "Rotation (turns)", "def": 810, "decimals": 1 })
+            keyframeList: []
+            useSlider: true
+            turns: true
+            sliderFrom: -180
+            sliderTo: 180
             unit: "°"
         }
     }

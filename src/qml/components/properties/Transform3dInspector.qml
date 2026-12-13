@@ -417,8 +417,6 @@ Item {
                 values: root.rotationNow
                 keyNames: ["rotationX", "rotationY", "rotation"]
                 decimals: 1
-                from: -3600
-                to: 3600
                 unit: "°"
                 resetTip: qsTr("Reset rotation")
                 SearchAnchor {

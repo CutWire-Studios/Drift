@@ -151,7 +151,7 @@ drift::KeyframeCurveSeries toView(const Series &s)
 bool hasFixedRange(const QString &id, bool hasRange)
 {
     return hasRange || id == QLatin1String("opacity") || id == QLatin1String("volume")
-           || id == QLatin1String("rotation") || id == QLatin1String("mask.rotation")
+           || id == QLatin1String("mask.rotation")
            || id == QLatin1String("mask.x") || id == QLatin1String("mask.y") || id == QLatin1String("mask.w")
            || id == QLatin1String("mask.h");
 }
@@ -163,7 +163,7 @@ Range valueRange(const QString &id, const QList<Point> &points, double base, boo
         return {0, 1};
     if (id == QLatin1String("volume"))
         return {0, 2};
-    if (id == QLatin1String("rotation") || id == QLatin1String("mask.rotation"))
+    if (id == QLatin1String("mask.rotation"))
         return {-180, 180};
     if (id == QLatin1String("mask.x") || id == QLatin1String("mask.y") || id == QLatin1String("mask.w")
         || id == QLatin1String("mask.h"))

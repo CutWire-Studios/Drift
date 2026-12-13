@@ -67,14 +67,14 @@ struct glz::json_schema<drift::mcp::SetTransformArgs>
     schema scaleX{.description = "Horizontal scale factor, 1 = fit size (not source resolution); scales about the anchor"};
     schema scaleY{.description = "Vertical scale factor, 1 = fit size; scales about the anchor"};
     schema scale{.description = "Uniform scale: sets scaleX and scaleY to this value; an explicit scaleX/scaleY wins"};
-    schema rotation{.description = "Degrees clockwise"};
+    schema rotation{.description = "Degrees clockwise, unbounded: beyond +-180 counts whole turns (keys 0 then 1080 spin three times)"};
     schema layer3d{.description = "Make the clip a 3D layer (true) or flat (false). Writing any of the 3D fields below turns it on; false resets them to 0 and the default perspective"};
     schema depth_occlude{.description = "Occlude by depth: this 3D layer hides and is hidden by other depth-occluding 3D layers (model and procedural clips) by z instead of track order. Needs a 3D layer with blend mode Normal; set it on every clip that should sort"};
     schema motion_blur{.description = "Turn transform motion blur on or off: blurs the clip's own keyframed and animated movement (position, scale, rotation, parent transforms). Movement inside the footage is not blurred: add the `motion.blur` effect (\"Video Motion Blur\") for that. Plain value, not keyframed; refused on audio, camera, transform-layer, model and procedural clips"};
     schema shutter_angle{.description = "Motion blur shutter angle in degrees, 0-360 (default 180); larger blurs more of the keyframed movement", .minimum = 0.0, .maximum = 360.0};
     schema motion_blur_quality{.description = "Motion blur sample quality"};
-    schema rotationX{.description = "Rotation about X in degrees (right-handed; + tips the top edge toward the viewer)"};
-    schema rotationY{.description = "Rotation about Y in degrees (right-handed; + swings the right edge toward the viewer)"};
+    schema rotationX{.description = "Rotation about X in degrees (right-handed; + tips the top edge toward the viewer); unbounded, beyond +-180 counts whole turns"};
+    schema rotationY{.description = "Rotation about Y in degrees (right-handed; + swings the right edge toward the viewer); unbounded, beyond +-180 counts whole turns"};
     schema z{.description = "Position Z in pixels; + away from the viewer, - toward it (After Effects' convention)"};
     schema anchorX{.description = "Anchor X in frame pixels (unscaled, from the frame's left edge): the pivot for scale and rotation, and the point positionX/Y places. Unset = the frame centre"};
     schema anchorY{.description = "Anchor Y in frame pixels from the frame's top edge. Unset = the frame centre"};

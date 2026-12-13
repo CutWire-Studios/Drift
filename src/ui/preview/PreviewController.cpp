@@ -2145,14 +2145,8 @@ void PreviewController::applyGroupTransform(const QList<PreviewBox> &startBoxes,
         } else {
             m_app.previewSetClipPosition(trackIndex, clipIndex, local.x(), local.y());
         }
-        if (rotationDeg != 0.0) {
-            double deg = std::fmod(box.rotation + rotationDeg, 360.0);
-            if (deg > 180.0)
-                deg -= 360.0;
-            if (deg <= -180.0)
-                deg += 360.0;
-            m_app.previewSetClipRotation(trackIndex, clipIndex, deg);
-        }
+        if (rotationDeg != 0.0)
+            m_app.previewSetClipRotation(trackIndex, clipIndex, box.rotation + rotationDeg);
     }
 }
 

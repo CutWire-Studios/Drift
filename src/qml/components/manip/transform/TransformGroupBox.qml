@@ -129,7 +129,8 @@ Item {
         begin("rotate", device, qsTr("Rotate clips"), p)
         const b = group.bounds
         g.pivot = Qt.point(b.x + b.width / 2, b.y + b.height / 2)
-        g.start = pointerAngle(p)
+        g.lastAngle = pointerAngle(p)
+        g.turned = 0
         g.detent = null
         liveRect = b
     }
@@ -137,12 +138,17 @@ Item {
     function rotateTo(p, mods) {
         if (!g || g.kind !== "rotate")
             return
-        let deg = normalizeDeg(pointerAngle(p) - g.start)
+        // Summed step by step so circling the pivot keeps counting whole turns.
+        const angle = pointerAngle(p)
+        const step = angle - g.lastAngle
+        g.turned += step - 360 * Math.round(step / 360)
+        g.lastAngle = angle
+        let deg = g.turned
         if (Manip.fromQtFlags(mods).constrain) {
-            deg = normalizeDeg(Manip.constrainAngle(deg, 15))
+            deg = Manip.constrainAngle(deg, 15)
         } else if (g.device !== DragSession.Mouse && !manip.modifiersFor(mods).noSnap) {
-            const nearest = normalizeDeg(Manip.constrainAngle(deg, 15))
-            if (Math.abs(normalizeDeg(nearest - deg)) <= 4) {
+            const nearest = Manip.constrainAngle(deg, 15)
+            if (Math.abs(nearest - deg) <= 4) {
                 deg = nearest
                 if (g.detent !== nearest)
                     Haptics.detent()
@@ -154,15 +160,6 @@ Item {
         liveRotation = deg
         EditorState.preview.applyGroupTransform(g.boxes, g.pivot.x, g.pivot.y, 1, 1, deg, 0, 0)
         showHud(Math.round(deg) + "°", p)
-    }
-
-    function normalizeDeg(deg) {
-        let d = deg % 360
-        if (d > 180)
-            d -= 360
-        if (d <= -180)
-            d += 360
-        return d
     }
 
     Rectangle {

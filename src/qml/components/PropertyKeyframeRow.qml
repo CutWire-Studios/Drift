@@ -26,6 +26,9 @@ Column {
     // Snaps the slider to multiples of this (whole-number effect params); 0 is continuous.
     property real sliderStep: 0
     property var sliderGradient: []
+    // A rotation: the value is unbounded, the slider covers the angle within the current turn
+    // (sliderFrom..sliderTo should be -180..180) and a turns field beside it counts whole turns.
+    property bool turns: false
     // Static values can be dragged during playback. Keyed ones (or any with Auto keyframes on)
     // stay locked: the write lands at the moving playhead, dropping a key per move.
     property bool editableWhilePlaying: false
@@ -86,6 +89,17 @@ Column {
         return valueAtPlayhead()
     }
     readonly property real displayedValue: editing ? liveValue : currentValue
+    readonly property real shownTurns: turns ? Manip.rotationTurns(displayedValue) : 0
+    // The turn a slider drag works within, taken at its press.
+    property real sliderTurns: 0
+
+    function withinTurn(v) {
+        return v - Manip.rotationTurns(v) * 360
+    }
+
+    function setTurns(n) {
+        commitValue(n * 360 + withinTurn(currentValue))
+    }
 
     function bumpValue() {
         liveSynced = false
@@ -126,6 +140,8 @@ Column {
     }
 
     function displayReadout(v) {
+        if (turns)
+            v = withinTurn(v)
         if (percent)
             return Math.round(v * 100) + "%"
         const body = Number(v * displayFactor).toFixed(propDef.decimals)
@@ -191,7 +207,7 @@ Column {
     property real scrubStart: 0
 
     function limitValue(v) {
-        if (useSlider) {
+        if (useSlider && !turns) {
             v = Math.max(sliderFrom, Math.min(sliderTo, v))
             if (sliderStep > 0)
                 v = sliderFrom + Math.round((v - sliderFrom) / sliderStep) * sliderStep
@@ -704,8 +720,9 @@ Column {
                 id: valueSlider
                 lockWhilePlaying: !root.editableWhilePlaying || root.animated || EditorState.autoKeyEnabled
                 label: root.propDef.label
-                width: root.compactRow ? parent.width - readoutBox.width - parent.spacing
-                                       : (root.phoneLayout ? parent.width : parent.width - readoutBox.width - parent.spacing)
+                width: (root.compactRow ? parent.width - readoutBox.width - parent.spacing
+                                        : (root.phoneLayout ? parent.width : parent.width - readoutBox.width - parent.spacing))
+                       - (turnsBox.visible ? turnsBox.width + parent.spacing : 0)
                 height: root.compactRow ? Theme.androidControlHeight
                                         : (root.phoneLayout ? Theme.androidRowHeight : implicitHeight)
                 containmentMask: root.compactRow ? sliderHit : null
@@ -730,7 +747,7 @@ Column {
                 // displayedValue, so a scrub on the readout moves the thumb along with it.
                 Binding on value {
                     when: !valueSlider.pressed
-                    value: root.displayedValue
+                    value: root.turns ? root.withinTurn(root.displayedValue) : root.displayedValue
                 }
                 Canvas {
                     id: gradientTrack
@@ -768,28 +785,130 @@ Column {
                     }
                 }
                 onMoved: {
-                    root.liveValue = value
                     // Keyboard nudges arrive without a press.
                     if (!pressed) {
                         root.captureAspect()
+                        root.sliderTurns = root.shownTurns
                         EditorState.showKeyframeGraphProperty(root.propDef.key)
                     }
+                    const v = root.turns ? root.sliderTurns * 360 + value : value
+                    root.liveValue = v
                     EditorState.previewSetClipKeyframe(
                         EditorState.selectedTrack, EditorState.selectedClip, root.propDef.key,
-                        EditorState.playheadSeconds, value)
-                    root.previewPartner(value)
+                        EditorState.playheadSeconds, v)
+                    root.previewPartner(v)
                 }
                 onPressedChanged: {
                     if (pressed) {
                         root.captureAspect()
+                        root.sliderTurns = root.shownTurns
                         root.editing = true
-                        root.liveValue = value
+                        root.liveValue = root.turns ? root.sliderTurns * 360 + value : value
                         EditorState.showKeyframeGraphProperty(root.propDef.key)
                         EditorState.beginPreviewDrag(qsTr("Edit %1").arg(root.propDef.label))
                     } else {
                         EditorState.commitPreviewDrag()
                         root.editing = false
                     }
+                }
+            }
+
+            // Whole turns of a rotation, edited like the readout: drag to step, click to type.
+            Item {
+                id: turnsBox
+                visible: root.turns
+                width: Math.max(root.compactRow ? 36 : 40,
+                                turnsText.implicitWidth + (root.compactRow ? Theme.spacingSm : Theme.spacingMd) * 2)
+                height: readoutBox.height
+                anchors.verticalCenter: parent.verticalCenter
+
+                property bool typing: false
+
+                function startTyping() {
+                    turnsField.text = String(Manip.rotationTurns(root.currentValue))
+                    typing = true
+                    turnsField.forceActiveFocus()
+                    turnsField.selectAll()
+                }
+
+                function finishTyping(apply) {
+                    if (!typing)
+                        return
+                    typing = false
+                    const n = parseInt(turnsField.text, 10)
+                    if (apply && !isNaN(n))
+                        root.setTurns(n)
+                }
+
+                Rectangle {
+                    anchors.fill: parent
+                    visible: !turnsBox.typing
+                    radius: Theme.c.propertyKeyframeRow.radius
+                    color: turnsArea.scrubbing ? Theme.c.propertyKeyframeRow.backgroundHover : "transparent"
+                }
+
+                Text {
+                    id: turnsText
+                    anchors.right: parent.right
+                    anchors.rightMargin: root.compactRow ? Theme.spacingSm : Theme.spacingMd
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: !turnsBox.typing
+                    text: root.shownTurns + "×"
+                    color: root.shownTurns !== 0 ? Theme.c.propertyKeyframeRow.foreground
+                                                 : Theme.c.propertyKeyframeRow.foregroundMuted
+                    font.family: root.phoneLayout ? Theme.fontFamily : Theme.monoFontFamily
+                    font.pixelSize: Theme.fontSizeSm
+                }
+
+                ThemedTextField {
+                    id: turnsField
+                    anchors.fill: parent
+                    visible: turnsBox.typing
+                    implicitHeight: Theme.controlHeightSm
+                    topPadding: 0
+                    bottomPadding: 0
+                    leftPadding: Theme.spacingSm
+                    rightPadding: Theme.spacingSm
+                    horizontalAlignment: TextInput.AlignRight
+                    verticalAlignment: TextInput.AlignVCenter
+                    inputMethodHints: Qt.ImhFormattedNumbersOnly
+                    validator: IntValidator {}
+                    onAccepted: turnsBox.finishTyping(true)
+                    onActiveFocusChanged: if (!activeFocus)
+                        turnsBox.finishTyping(true)
+                    Keys.onEscapePressed: turnsBox.finishTyping(false)
+                    Keys.onUpPressed: text = String((parseInt(text, 10) || 0) + 1)
+                    Keys.onDownPressed: text = String((parseInt(text, 10) || 0) - 1)
+                }
+
+                ScrubArea {
+                    id: turnsArea
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    enabled: valueSlider.enabled
+                    editing: turnsBox.typing
+                    onScrubStarted: root.beginScrub()
+                    // A turn per 20 px: whole turns only, so the angle within the turn holds.
+                    onScrubbed: steps => {
+                        root.liveValue = root.scrubStart + Math.round(steps / 20) * 360
+                        EditorState.previewSetClipKeyframe(EditorState.selectedTrack, EditorState.selectedClip,
+                                                           root.propDef.key, EditorState.playheadSeconds,
+                                                           root.liveValue)
+                    }
+                    onScrubFinished: root.endScrub()
+                    onActivated: turnsBox.startTyping()
+                }
+
+                // ScrubArea lets touch presses through; a tap types the count.
+                TapHandler {
+                    acceptedDevices: PointerDevice.TouchScreen
+                    enabled: valueSlider.enabled && !turnsBox.typing
+                    onTapped: turnsBox.startTyping()
+                }
+
+                ThemedToolTip {
+                    text: qsTr("Whole turns: drag to add or remove turns, click to type a count")
+                    visible: turnsArea.containsMouse && !turnsBox.typing && !turnsArea.scrubbing
                 }
             }
 

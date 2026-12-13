@@ -69,5 +69,10 @@ double ManipService::constrainAngle(double degrees, double stepDeg) const
     return drift::manip::constrainAngle(degrees, stepDeg);
 }
 
+double ManipService::rotationTurns(double degrees) const
+{
+    return drift::manip::rotationTurns(degrees);
+}
+
 } // namespace drift::manip
 

@@ -679,6 +679,7 @@ Item {
                 resetGroup: "rotation"
                 keyframeList: root.clipData.keyframes.rotation.points
                 useSlider: true
+                turns: true
                 sliderFrom: -180
                 sliderTo: 180
                 unit: "°"
@@ -701,9 +702,10 @@ Item {
                     delegate: ThemedChip {
                         required property int modelData
                         text: modelData + "°"
+                        // Any turn of the chip's angle: the chip keeps the turn count.
                         selected: {
-                            const cur = EditorState.selectedClipRotationAtPlayhead
-                            return Math.abs(cur - modelData) < 0.5
+                            const off = ((EditorState.selectedClipRotationAtPlayhead - modelData) % 360 + 360) % 360
+                            return off < 0.5 || off > 359.5
                         }
                         onClicked: EditorState.setClipRotationSnap(
                                        EditorState.selectedTrack, EditorState.selectedClip,

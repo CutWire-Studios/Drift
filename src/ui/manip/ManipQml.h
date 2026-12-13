@@ -120,6 +120,7 @@ public:
     Q_INVOKABLE drift::manip::SnapValueResult snapValue(double value, const QList<double> &targets,
                                                         double screenPerUnit, bool noSnap) const;
     Q_INVOKABLE double constrainAngle(double degrees, double stepDeg = 15.0) const;
+    Q_INVOKABLE double rotationTurns(double degrees) const;
 
 signals:
     void snapToleranceChanged();
