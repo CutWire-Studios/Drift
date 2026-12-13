@@ -469,9 +469,15 @@ void SkiaTest::restoresGlState()
         gl->glBindSampler(0, sampler);
         gl->glBindSampler(3, sampler);
         gl::GlTarget target = sk->paintToTarget(rt, gl, TwoSquares());
-        GLint sampler0 = -1, sampler3 = -1;
-        gl->glGetIntegeri_v(GL_SAMPLER_BINDING, 0, &sampler0);
-        gl->glGetIntegeri_v(GL_SAMPLER_BINDING, 3, &sampler3);
+        // GL_SAMPLER_BINDING is per active texture unit, not an indexed query: Mesa accepts
+        // glGetIntegeri_v for it, but macOS raises GL_INVALID_ENUM and leaves the output untouched.
+        GLint activeUnit = 0, sampler0 = -1, sampler3 = -1;
+        gl->glGetIntegerv(GL_ACTIVE_TEXTURE, &activeUnit);
+        gl->glActiveTexture(GL_TEXTURE0);
+        gl->glGetIntegerv(GL_SAMPLER_BINDING, &sampler0);
+        gl->glActiveTexture(GL_TEXTURE3);
+        gl->glGetIntegerv(GL_SAMPLER_BINDING, &sampler3);
+        gl->glActiveTexture(GLenum(activeUnit));
         gl->glBindSampler(0, 0);
         gl->glBindSampler(3, 0);
         gl->glDeleteSamplers(1, &sampler);
@@ -3363,7 +3369,11 @@ void SkiaTest::textPieceMotionMatchesGolden()
             for (int x = 0; x < image.width() * 4; ++x)
                 off += qAbs(int(a[x]) - int(b[x])) > 3;
         }
-        QVERIFY2(off == 0, qPrintable(QStringLiteral("%1: %2 differing bytes").arg(QLatin1String(sc.name)).arg(off)));
+        // Glyph anti-aliasing differs by font scaler and CPU (CoreText/NEON vs FreeType/x86), so
+        // allow 1% of bytes; a wrong piece matrix moves whole glyphs and blows far past that.
+        const int budget = image.width() * image.height() * 4 / 100;
+        QVERIFY2(off <= budget, qPrintable(QStringLiteral("%1: %2 differing bytes (budget %3)")
+                                               .arg(QLatin1String(sc.name)).arg(off).arg(budget)));
     }
 }
 
