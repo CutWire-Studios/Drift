@@ -544,8 +544,8 @@
         <translation>Pumili ng larawan sa background</translation>
     </message>
     <message>
-        <source>Images (*.png *.jpg *.jpeg *.webp *.bmp)</source>
-        <translation>Mga Larawan (*.png *.jpg *.jpeg *.webp *.bmp)</translation>
+        <source>Images (%1)</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Fill canvas</source>
@@ -4838,6 +4838,10 @@
         <translation>Composite</translation>
     </message>
     <message>
+        <source>Main timeline</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Timeline %1</source>
         <translation>Timeline %1</translation>
     </message>
@@ -6130,6 +6134,10 @@
     </message>
     <message>
         <source>Current frame export failed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The timeline to export is no longer in the project</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -12507,6 +12515,10 @@
         <source>Re-render first</source>
         <translation>I-render muna muli</translation>
     </message>
+    <message>
+        <source>Timeline</source>
+        <translation type="unfinished">Timeline</translation>
+    </message>
     <message numerus="yes">
         <source>Embed %n bookmark(s) as chapters</source>
         <translation type="unfinished">
@@ -13212,10 +13224,6 @@
         <translation>Hindi makasulat sa %1</translation>
     </message>
     <message>
-        <source>prop.json is not valid JSON</source>
-        <translation>Ang prop.json ay hindi wastong JSON</translation>
-    </message>
-    <message>
         <source>prop.json is not a face prop</source>
         <translation>Ang prop.json ay hindi isang face prop</translation>
     </message>
@@ -13244,16 +13252,8 @@
         <translation>Ang param “%1” ay dapat isang numero</translation>
     </message>
     <message>
-        <source>param “occlusion” must be true or false</source>
-        <translation>Ang param “occlusion” ay dapat true o false</translation>
-    </message>
-    <message>
-        <source>variants must be a list</source>
-        <translation>Dapat isang listahan ang mga variant</translation>
-    </message>
-    <message>
-        <source>a variant must be an object</source>
-        <translation>Dapat isang object ang variant</translation>
+        <source>prop.json is not valid JSON: %1</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>invalid variant id “%1”</source>
@@ -18688,8 +18688,8 @@
         <translation>Pumili ng mask image o video</translation>
     </message>
     <message>
-        <source>Media files (*.png *.jpg *.jpeg *.webp *.heic *.heif *.avif *.tif *.tiff *.bmp *.gif *.mp4 *.mov *.mkv *.webm)</source>
-        <translation>Mga media file (*.png *.jpg *.jpeg *.webp *.heic *.heif *.avif *.tif *.tiff *.bmp *.gif *.mp4 *.mov *.mkv *.webm)</translation>
+        <source>Media files (%1)</source>
+        <translation type="unfinished">Mga media file (%1)</translation>
     </message>
     <message>
         <source>All files (*)</source>
@@ -21217,8 +21217,8 @@
         <translation>Imahe ng Texture</translation>
     </message>
     <message>
-        <source>Images (*.png *.jpg *.jpeg *.webp)</source>
-        <translation>Mga Imahe (*.png *.jpg *.jpeg *.webp)</translation>
+        <source>Images (%1)</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Texture Video</source>
@@ -22521,6 +22521,10 @@ Kung nag-i-stutter ang playback, subukan ang isa pa.</translation>
         <translation>na-save ang proyektong ito ng isang mas bagong bersyon ng Drift (format %1) — mag-update upang buksan ito</translation>
     </message>
     <message>
+        <source>project manifest has an addon that is not an object</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>project blob table is not contiguous</source>
         <translation>hindi magkakasunod ang blob table ng proyekto</translation>
     </message>
@@ -22551,6 +22555,10 @@ Kung nag-i-stutter ang playback, subukan ang isa pa.</translation>
     <message>
         <source>cannot compress %1</source>
         <translation>hindi ma-compress ang %1</translation>
+    </message>
+    <message>
+        <source>cannot build the project manifest</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>project is too large to save</source>
@@ -33416,8 +33424,8 @@ Kung nag-i-stutter ang playback, subukan ang isa pa.</translation>
         <translation>Imahe ng Slot</translation>
     </message>
     <message>
-        <source>Images (*.png *.jpg *.jpeg *.webp)</source>
-        <translation>Mga Imahe (*.png *.jpg *.jpeg *.webp)</translation>
+        <source>Images (%1)</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -38745,6 +38753,10 @@ Kung nag-i-stutter ang playback, subukan ang isa pa.</translation>
         <translation>Dapat ang unang window ang pangunahing window.</translation>
     </message>
     <message>
+        <source>The workspace could not be read.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Workspace</source>
         <translation>Workspace</translation>
     </message>
@@ -39044,10 +39056,6 @@ Kung nag-i-stutter ang playback, subukan ang isa pa.</translation>
     <message>
         <source>That folder isn’t valid</source>
         <translation type="unfinished">Hindi wasto ang folder na iyon</translation>
-    </message>
-    <message>
-        <source>The project snapshot isn’t valid</source>
-        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>No bookmarks to export as chapters</source>

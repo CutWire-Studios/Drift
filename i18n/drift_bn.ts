@@ -544,8 +544,8 @@
         <translation>ব্যাকগ্রাউন্ড ছবি বেছে নিন</translation>
     </message>
     <message>
-        <source>Images (*.png *.jpg *.jpeg *.webp *.bmp)</source>
-        <translation>ছবি (*.png *.jpg *.jpeg *.webp *.bmp)</translation>
+        <source>Images (%1)</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Fill canvas</source>
@@ -4838,6 +4838,10 @@
         <translation>কম্পোজিট</translation>
     </message>
     <message>
+        <source>Main timeline</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Timeline %1</source>
         <translation>টাইমলাইন %1</translation>
     </message>
@@ -6126,6 +6130,10 @@
     </message>
     <message>
         <source>Current frame export failed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The timeline to export is no longer in the project</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -12507,6 +12515,10 @@
         <source>Re-render first</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Timeline</source>
+        <translation type="unfinished">টাইমলাইন</translation>
+    </message>
     <message numerus="yes">
         <source>Embed %n bookmark(s) as chapters</source>
         <translation type="unfinished">
@@ -13212,10 +13224,6 @@
         <translation>%1 এ লিখতে পারিনি</translation>
     </message>
     <message>
-        <source>prop.json is not valid JSON</source>
-        <translation>prop.json বৈধ JSON নয়</translation>
-    </message>
-    <message>
         <source>prop.json is not a face prop</source>
         <translation>prop.json ফেস প্রপ নয়</translation>
     </message>
@@ -13244,16 +13252,8 @@
         <translation>প্যারাম &quot; %1 &quot; একটি সংখ্যা হতে হবে</translation>
     </message>
     <message>
-        <source>param “occlusion” must be true or false</source>
-        <translation>পরম &quot;অবরোধ&quot; সত্য বা মিথ্যা হতে হবে</translation>
-    </message>
-    <message>
-        <source>variants must be a list</source>
-        <translation>ভেরিয়েন্ট অবশ্যই একটি তালিকা হতে হবে</translation>
-    </message>
-    <message>
-        <source>a variant must be an object</source>
-        <translation>একটি বৈকল্পিক একটি বস্তু হতে হবে</translation>
+        <source>prop.json is not valid JSON: %1</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>invalid variant id “%1”</source>
@@ -18688,8 +18688,8 @@
         <translation>একটি মাস্ক ছবি বা ভিডিও চয়ন করুন</translation>
     </message>
     <message>
-        <source>Media files (*.png *.jpg *.jpeg *.webp *.heic *.heif *.avif *.tif *.tiff *.bmp *.gif *.mp4 *.mov *.mkv *.webm)</source>
-        <translation>মিডিয়া ফাইল (*.png *.jpg *.jpeg *.webp *.heic *.heif *.avif *.tif *.tiff *.bmp *.gif *.mp4 *.mov *.mkv *.webm)</translation>
+        <source>Media files (%1)</source>
+        <translation type="unfinished">মিডিয়া ফাইল (%1)</translation>
     </message>
     <message>
         <source>All files (*)</source>
@@ -21217,8 +21217,8 @@
         <translation>টেক্সচার ইমেজ</translation>
     </message>
     <message>
-        <source>Images (*.png *.jpg *.jpeg *.webp)</source>
-        <translation>ছবি (*.png *.jpg *.jpeg *.webp)</translation>
+        <source>Images (%1)</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Texture Video</source>
@@ -22520,6 +22520,10 @@ If playback stutters, try another.</source>
         <translation>এই প্রকল্পটি Driftের একটি নতুন সংস্করণ (ফর্ম্যাট %1) দ্বারা সংরক্ষিত হয়েছে — এটি খুলতে আপডেট করুন</translation>
     </message>
     <message>
+        <source>project manifest has an addon that is not an object</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>project blob table is not contiguous</source>
         <translation>প্রকল্প ব্লব টেবিল সংলগ্ন নয়</translation>
     </message>
@@ -22550,6 +22554,10 @@ If playback stutters, try another.</source>
     <message>
         <source>cannot compress %1</source>
         <translation>%1 সংকুচিত করতে পারে না</translation>
+    </message>
+    <message>
+        <source>cannot build the project manifest</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>project is too large to save</source>
@@ -33415,8 +33423,8 @@ If playback stutters, try another.</source>
         <translation>স্লট চিত্র</translation>
     </message>
     <message>
-        <source>Images (*.png *.jpg *.jpeg *.webp)</source>
-        <translation>ছবি (*.png *.jpg *.jpeg *.webp)</translation>
+        <source>Images (%1)</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -38744,6 +38752,10 @@ If playback stutters, try another.</source>
         <translation>প্রথম উইন্ডোটি অবশ্যই প্রধান উইন্ডো হতে হবে।</translation>
     </message>
     <message>
+        <source>The workspace could not be read.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Workspace</source>
         <translation>কর্মক্ষেত্র</translation>
     </message>
@@ -39043,10 +39055,6 @@ If playback stutters, try another.</source>
     <message>
         <source>That folder isn’t valid</source>
         <translation type="unfinished">ফোল্ডারটি বৈধ নয়</translation>
-    </message>
-    <message>
-        <source>The project snapshot isn’t valid</source>
-        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>No bookmarks to export as chapters</source>

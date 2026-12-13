@@ -544,8 +544,8 @@
         <translation>පසුබිම් පින්තූරය තෝරන්න</translation>
     </message>
     <message>
-        <source>Images (*.png *.jpg *.jpeg *.webp *.bmp)</source>
-        <translation>පින්තූර (*.png *.jpg *.jpeg *.webp *.bmp)</translation>
+        <source>Images (%1)</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Fill canvas</source>
@@ -4838,6 +4838,10 @@
         <translation>සංයුක්තය (Composite)</translation>
     </message>
     <message>
+        <source>Main timeline</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Timeline %1</source>
         <translation>කාලරේඛාව %1</translation>
     </message>
@@ -6126,6 +6130,10 @@
     </message>
     <message>
         <source>Current frame export failed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The timeline to export is no longer in the project</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -12507,6 +12515,10 @@
         <source>Re-render first</source>
         <translation>පළමුව නැවත රෙන්ඩර් කරන්න</translation>
     </message>
+    <message>
+        <source>Timeline</source>
+        <translation type="unfinished">කාලරේඛාව</translation>
+    </message>
     <message numerus="yes">
         <source>Embed %n bookmark(s) as chapters</source>
         <translation type="unfinished">
@@ -13212,10 +13224,6 @@
         <translation>%1 වෙත ලිවීමට නොහැකි විය</translation>
     </message>
     <message>
-        <source>prop.json is not valid JSON</source>
-        <translation>prop.json වලංගු JSON නොවේ</translation>
-    </message>
-    <message>
         <source>prop.json is not a face prop</source>
         <translation>prop.json මුහුණු ප්‍රොප් එකක් නොවේ</translation>
     </message>
@@ -13244,16 +13252,8 @@
         <translation>“%1” පරාමිතිය සංඛ්‍යාවක් විය යුතුය</translation>
     </message>
     <message>
-        <source>param “occlusion” must be true or false</source>
-        <translation>“occlusion” පරාමිතිය true හෝ false විය යුතුය</translation>
-    </message>
-    <message>
-        <source>variants must be a list</source>
-        <translation>ප්‍රභේද ලැයිස්තුවක් විය යුතුය</translation>
-    </message>
-    <message>
-        <source>a variant must be an object</source>
-        <translation>ප්‍රභේදයක් වස්තුවක් විය යුතුය</translation>
+        <source>prop.json is not valid JSON: %1</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>invalid variant id “%1”</source>
@@ -18688,8 +18688,8 @@
         <translation>ආවරණ පින්තූරයක් හෝ වීඩියෝවක් තෝරන්න</translation>
     </message>
     <message>
-        <source>Media files (*.png *.jpg *.jpeg *.webp *.heic *.heif *.avif *.tif *.tiff *.bmp *.gif *.mp4 *.mov *.mkv *.webm)</source>
-        <translation>මාධ්‍ය ගොනු (*.png *.jpg *.jpeg *.webp *.heic *.heif *.avif *.tif *.tiff *.bmp *.gif *.mp4 *.mov *.mkv *.webm)</translation>
+        <source>Media files (%1)</source>
+        <translation type="unfinished">මාධ්‍ය ගොනු (%1)</translation>
     </message>
     <message>
         <source>All files (*)</source>
@@ -21217,8 +21217,8 @@
         <translation>Texture පින්තූරය</translation>
     </message>
     <message>
-        <source>Images (*.png *.jpg *.jpeg *.webp)</source>
-        <translation>පින්තූර (*.png *.jpg *.jpeg *.webp)</translation>
+        <source>Images (%1)</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Texture Video</source>
@@ -22520,6 +22520,10 @@ If playback stutters, try another.</source>
         <translation>මෙම ව්‍යාපෘතිය Drift හි නව අනුවාදයකින් සුරකින ලද්දකි (ආකෘතිය %1) — එය විවෘත කිරීමට යාවත්කාලීන කරන්න</translation>
     </message>
     <message>
+        <source>project manifest has an addon that is not an object</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>project blob table is not contiguous</source>
         <translation>ව්‍යාපෘති blob වගුව අඛණ්ඩව නැත</translation>
     </message>
@@ -22550,6 +22554,10 @@ If playback stutters, try another.</source>
     <message>
         <source>cannot compress %1</source>
         <translation>%1 සම්පීඩනය කළ නොහැක</translation>
+    </message>
+    <message>
+        <source>cannot build the project manifest</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>project is too large to save</source>
@@ -33415,8 +33423,8 @@ If playback stutters, try another.</source>
         <translation>Slot පින්තූරය</translation>
     </message>
     <message>
-        <source>Images (*.png *.jpg *.jpeg *.webp)</source>
-        <translation>පින්තූර (*.png *.jpg *.jpeg *.webp)</translation>
+        <source>Images (%1)</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -38744,6 +38752,10 @@ If playback stutters, try another.</source>
         <translation>පළමු කවුළුව ප්‍රධාන කවුළුව විය යුතුය.</translation>
     </message>
     <message>
+        <source>The workspace could not be read.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Workspace</source>
         <translation>වැඩබිම</translation>
     </message>
@@ -39043,10 +39055,6 @@ If playback stutters, try another.</source>
     <message>
         <source>That folder isn’t valid</source>
         <translation type="unfinished">එම ෆෝල්ඩරය වලංගු නොවේ</translation>
-    </message>
-    <message>
-        <source>The project snapshot isn’t valid</source>
-        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>No bookmarks to export as chapters</source>

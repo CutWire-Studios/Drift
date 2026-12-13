@@ -544,8 +544,8 @@
         <translation>Выбрать фоновое изображение</translation>
     </message>
     <message>
-        <source>Images (*.png *.jpg *.jpeg *.webp *.bmp)</source>
-        <translation>Изображения (*.png *.jpg *.jpeg *.webp *.bmp)</translation>
+        <source>Images (%1)</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Fill canvas</source>
@@ -4850,6 +4850,10 @@
         <translation>Композиция</translation>
     </message>
     <message>
+        <source>Main timeline</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Timeline %1</source>
         <translation>Таймлайн %1</translation>
     </message>
@@ -6147,6 +6151,10 @@
     </message>
     <message>
         <source>Current frame export failed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The timeline to export is no longer in the project</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -12560,6 +12568,10 @@
         <source>Re-render first</source>
         <translation>Сначала перерендерить</translation>
     </message>
+    <message>
+        <source>Timeline</source>
+        <translation type="unfinished">Таймлайн</translation>
+    </message>
     <message numerus="yes">
         <source>Embed %n bookmark(s) as chapters</source>
         <translation type="unfinished">
@@ -13268,10 +13280,6 @@
         <translation>Не удалось записать в %1</translation>
     </message>
     <message>
-        <source>prop.json is not valid JSON</source>
-        <translation>prop.json не является допустимым JSON</translation>
-    </message>
-    <message>
         <source>prop.json is not a face prop</source>
         <translation>prop.json не описывает объект для лица</translation>
     </message>
@@ -13300,16 +13308,8 @@
         <translation>Параметр «%1» должен быть числом</translation>
     </message>
     <message>
-        <source>param “occlusion” must be true or false</source>
-        <translation>Параметр «occlusion» должен иметь значение true или false</translation>
-    </message>
-    <message>
-        <source>variants must be a list</source>
-        <translation>variants должно быть списком</translation>
-    </message>
-    <message>
-        <source>a variant must be an object</source>
-        <translation>вариант должен быть объектом</translation>
+        <source>prop.json is not valid JSON: %1</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>invalid variant id “%1”</source>
@@ -18764,8 +18764,8 @@
         <translation>Выберите изображение или видео для маски</translation>
     </message>
     <message>
-        <source>Media files (*.png *.jpg *.jpeg *.webp *.heic *.heif *.avif *.tif *.tiff *.bmp *.gif *.mp4 *.mov *.mkv *.webm)</source>
-        <translation>Медиафайлы (*.png *.jpg *.jpeg *.webp *.heic *.heif *.avif *.tif *.tiff *.bmp *.gif *.mp4 *.mov *.mkv *.webm)</translation>
+        <source>Media files (%1)</source>
+        <translation type="unfinished">Медиафайлы (%1)</translation>
     </message>
     <message>
         <source>All files (*)</source>
@@ -21315,8 +21315,8 @@
         <translation>Изображение текстуры</translation>
     </message>
     <message>
-        <source>Images (*.png *.jpg *.jpeg *.webp)</source>
-        <translation>Изображения (*.png *.jpg *.jpeg *.webp)</translation>
+        <source>Images (%1)</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Texture Video</source>
@@ -22623,6 +22623,10 @@ If playback stutters, try another.</source>
         <translation>Проект сохранён более новой версией Drift (формат %1) — обновите приложение, чтобы открыть его</translation>
     </message>
     <message>
+        <source>project manifest has an addon that is not an object</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>project blob table is not contiguous</source>
         <translation>Таблица блоков проекта содержит пропуски</translation>
     </message>
@@ -22653,6 +22657,10 @@ If playback stutters, try another.</source>
     <message>
         <source>cannot compress %1</source>
         <translation>Не удалось сжать %1</translation>
+    </message>
+    <message>
+        <source>cannot build the project manifest</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>project is too large to save</source>
@@ -33547,8 +33555,8 @@ If playback stutters, try another.</source>
         <translation>Изображение ячейки</translation>
     </message>
     <message>
-        <source>Images (*.png *.jpg *.jpeg *.webp)</source>
-        <translation>Изображения (*.png *.jpg *.jpeg *.webp)</translation>
+        <source>Images (%1)</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -38887,6 +38895,10 @@ If playback stutters, try another.</source>
         <translation>Первое окно должно быть главным.</translation>
     </message>
     <message>
+        <source>The workspace could not be read.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Workspace</source>
         <translation>Рабочее пространство</translation>
     </message>
@@ -39186,10 +39198,6 @@ If playback stutters, try another.</source>
     <message>
         <source>That folder isn’t valid</source>
         <translation type="unfinished">Эта папка недопустима</translation>
-    </message>
-    <message>
-        <source>The project snapshot isn’t valid</source>
-        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>No bookmarks to export as chapters</source>

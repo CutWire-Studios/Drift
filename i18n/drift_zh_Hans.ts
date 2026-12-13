@@ -544,8 +544,8 @@
         <translation>选择背景图像</translation>
     </message>
     <message>
-        <source>Images (*.png *.jpg *.jpeg *.webp *.bmp)</source>
-        <translation>图像 (*.png *.jpg *.jpeg *.webp *.bmp)</translation>
+        <source>Images (%1)</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Fill canvas</source>
@@ -4826,6 +4826,10 @@
         <translation>合成</translation>
     </message>
     <message>
+        <source>Main timeline</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Timeline %1</source>
         <translation>时间线 %1</translation>
     </message>
@@ -6105,6 +6109,10 @@
     </message>
     <message>
         <source>Current frame export failed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The timeline to export is no longer in the project</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -12454,6 +12462,10 @@
         <source>Re-render first</source>
         <translation>先重新渲染</translation>
     </message>
+    <message>
+        <source>Timeline</source>
+        <translation type="unfinished">时间线</translation>
+    </message>
     <message numerus="yes">
         <source>Embed %n bookmark(s) as chapters</source>
         <translation type="unfinished">
@@ -13156,10 +13168,6 @@
         <translation>无法写入 %1</translation>
     </message>
     <message>
-        <source>prop.json is not valid JSON</source>
-        <translation>prop.json 不是有效的 JSON</translation>
-    </message>
-    <message>
         <source>prop.json is not a face prop</source>
         <translation>prop.json 不是面部道具</translation>
     </message>
@@ -13188,16 +13196,8 @@
         <translation>参数 “%1” 必须是数字</translation>
     </message>
     <message>
-        <source>param “occlusion” must be true or false</source>
-        <translation>参数 “occlusion” 必须为 true 或 false</translation>
-    </message>
-    <message>
-        <source>variants must be a list</source>
-        <translation>variants 必须是列表</translation>
-    </message>
-    <message>
-        <source>a variant must be an object</source>
-        <translation>每个变体必须是对象</translation>
+        <source>prop.json is not valid JSON: %1</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>invalid variant id “%1”</source>
@@ -18612,8 +18612,8 @@
         <translation>选择蒙版图像或视频</translation>
     </message>
     <message>
-        <source>Media files (*.png *.jpg *.jpeg *.webp *.heic *.heif *.avif *.tif *.tiff *.bmp *.gif *.mp4 *.mov *.mkv *.webm)</source>
-        <translation>媒体文件 (*.png *.jpg *.jpeg *.webp *.heic *.heif *.avif *.tif *.tiff *.bmp *.gif *.mp4 *.mov *.mkv *.webm)</translation>
+        <source>Media files (%1)</source>
+        <translation type="unfinished">媒体文件 (%1)</translation>
     </message>
     <message>
         <source>All files (*)</source>
@@ -21119,8 +21119,8 @@
         <translation>纹理图像</translation>
     </message>
     <message>
-        <source>Images (*.png *.jpg *.jpeg *.webp)</source>
-        <translation>图像（*.png *.jpg *.jpeg *.webp）</translation>
+        <source>Images (%1)</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Texture Video</source>
@@ -22418,6 +22418,10 @@ If playback stutters, try another.</source>
         <translation>此项目由更新版本的 Drift 保存（格式 %1）——请更新后打开</translation>
     </message>
     <message>
+        <source>project manifest has an addon that is not an object</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>project blob table is not contiguous</source>
         <translation>项目 blob 表不连续</translation>
     </message>
@@ -22448,6 +22452,10 @@ If playback stutters, try another.</source>
     <message>
         <source>cannot compress %1</source>
         <translation>无法压缩 %1</translation>
+    </message>
+    <message>
+        <source>cannot build the project manifest</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>project is too large to save</source>
@@ -33284,8 +33292,8 @@ If playback stutters, try another.</source>
         <translation>槽位图片</translation>
     </message>
     <message>
-        <source>Images (*.png *.jpg *.jpeg *.webp)</source>
-        <translation>图片 (*.png *.jpg *.jpeg *.webp)</translation>
+        <source>Images (%1)</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -38602,6 +38610,10 @@ If playback stutters, try another.</source>
         <translation>第一个窗口必须是主窗口。</translation>
     </message>
     <message>
+        <source>The workspace could not be read.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Workspace</source>
         <translation>工作区</translation>
     </message>
@@ -38901,10 +38913,6 @@ If playback stutters, try another.</source>
     <message>
         <source>That folder isn’t valid</source>
         <translation type="unfinished">该文件夹无效</translation>
-    </message>
-    <message>
-        <source>The project snapshot isn’t valid</source>
-        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>No bookmarks to export as chapters</source>

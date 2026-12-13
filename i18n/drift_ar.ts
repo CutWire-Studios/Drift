@@ -544,8 +544,8 @@
         <translation>اختيار صورة الخلفية</translation>
     </message>
     <message>
-        <source>Images (*.png *.jpg *.jpeg *.webp *.bmp)</source>
-        <translation>الصور (*.png *.jpg *.jpeg *.webp *.bmp)</translation>
+        <source>Images (%1)</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Fill canvas</source>
@@ -4710,6 +4710,10 @@
         <translation>تم فك المقطع المركب</translation>
     </message>
     <message>
+        <source>Main timeline</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Timeline %1</source>
         <translation>المخطط الزمني %1</translation>
     </message>
@@ -6198,6 +6202,10 @@
     </message>
     <message>
         <source>Current frame export failed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The timeline to export is no longer in the project</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -12719,6 +12727,10 @@
         <source>Re-render first</source>
         <translation>إعادة المعالجة أولاً</translation>
     </message>
+    <message>
+        <source>Timeline</source>
+        <translation type="unfinished">المخطط الزمني</translation>
+    </message>
     <message numerus="yes">
         <source>Embed %n bookmark(s) as chapters</source>
         <translation type="unfinished">
@@ -13436,10 +13448,6 @@
         <translation>تعذرت الكتابة إلى %1</translation>
     </message>
     <message>
-        <source>prop.json is not valid JSON</source>
-        <translation>prop.json ليس ملف JSON صالحًا</translation>
-    </message>
-    <message>
         <source>prop.json is not a face prop</source>
         <translation>prop.json ليس إكسسوار وجه</translation>
     </message>
@@ -13468,16 +13476,8 @@
         <translation>يجب أن تكون المعلمة “%1” رقمًا</translation>
     </message>
     <message>
-        <source>param “occlusion” must be true or false</source>
-        <translation>يجب أن تكون المعلمة “occlusion” إما true أو false</translation>
-    </message>
-    <message>
-        <source>variants must be a list</source>
-        <translation>يجب أن تكون المتغيرات قائمة</translation>
-    </message>
-    <message>
-        <source>a variant must be an object</source>
-        <translation>يجب أن يكون المتغير كائنًا</translation>
+        <source>prop.json is not valid JSON: %1</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>invalid variant id “%1”</source>
@@ -18992,8 +18992,8 @@
         <translation>اختر صورة أو فيديو للقناع</translation>
     </message>
     <message>
-        <source>Media files (*.png *.jpg *.jpeg *.webp *.heic *.heif *.avif *.tif *.tiff *.bmp *.gif *.mp4 *.mov *.mkv *.webm)</source>
-        <translation>ملفات الوسائط (*.png *.jpg *.jpeg *.webp *.heic *.heif *.avif *.tif *.tiff *.bmp *.gif *.mp4 *.mov *.mkv *.webm)</translation>
+        <source>Media files (%1)</source>
+        <translation type="unfinished">ملفات الوسائط (%1)</translation>
     </message>
     <message>
         <source>All files (*)</source>
@@ -21609,8 +21609,8 @@
         <translation>صورة النقش</translation>
     </message>
     <message>
-        <source>Images (*.png *.jpg *.jpeg *.webp)</source>
-        <translation>الصور (*.png *.jpg *.jpeg *.webp)</translation>
+        <source>Images (%1)</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Texture Video</source>
@@ -22932,6 +22932,10 @@ If playback stutters, try another.</source>
         <translation>تم حفظ هذا المشروع بإصدار أحدث من Drift (التنسيق %1) — حدِّث لفتحه</translation>
     </message>
     <message>
+        <source>project manifest has an addon that is not an object</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>project blob table is not contiguous</source>
         <translation>جدول blob للمشروع غير متصل</translation>
     </message>
@@ -22962,6 +22966,10 @@ If playback stutters, try another.</source>
     <message>
         <source>cannot compress %1</source>
         <translation>لا يمكن ضغط %1</translation>
+    </message>
+    <message>
+        <source>cannot build the project manifest</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>project is too large to save</source>
@@ -33943,8 +33951,8 @@ If playback stutters, try another.</source>
         <translation>صورة الخانة</translation>
     </message>
     <message>
-        <source>Images (*.png *.jpg *.jpeg *.webp)</source>
-        <translation>الصور (*.png *.jpg *.jpeg *.webp)</translation>
+        <source>Images (%1)</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -39316,6 +39324,10 @@ If playback stutters, try another.</source>
         <translation>يجب أن تكون النافذة الأولى هي النافذة الرئيسية.</translation>
     </message>
     <message>
+        <source>The workspace could not be read.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Workspace</source>
         <translation>مساحة العمل</translation>
     </message>
@@ -39615,10 +39627,6 @@ If playback stutters, try another.</source>
     <message>
         <source>That folder isn’t valid</source>
         <translation type="unfinished">ذلك المجلد غير صالح</translation>
-    </message>
-    <message>
-        <source>The project snapshot isn’t valid</source>
-        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>No bookmarks to export as chapters</source>

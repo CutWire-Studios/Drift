@@ -544,7 +544,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Images (*.png *.jpg *.jpeg *.webp *.bmp)</source>
+        <source>Images (%1)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -4838,6 +4838,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Main timeline</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Timeline %1</source>
         <translation type="unfinished"></translation>
     </message>
@@ -6126,6 +6130,10 @@
     </message>
     <message>
         <source>Current frame export failed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The timeline to export is no longer in the project</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -12507,6 +12515,10 @@
         <source>Re-render first</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Timeline</source>
+        <translation type="unfinished"></translation>
+    </message>
     <message numerus="yes">
         <source>Embed %n bookmark(s) as chapters</source>
         <translation type="unfinished">
@@ -13212,10 +13224,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>prop.json is not valid JSON</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>prop.json is not a face prop</source>
         <translation type="unfinished"></translation>
     </message>
@@ -13244,15 +13252,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>param “occlusion” must be true or false</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>variants must be a list</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>a variant must be an object</source>
+        <source>prop.json is not valid JSON: %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -18688,7 +18688,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Media files (*.png *.jpg *.jpeg *.webp *.heic *.heif *.avif *.tif *.tiff *.bmp *.gif *.mp4 *.mov *.mkv *.webm)</source>
+        <source>Media files (%1)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -21217,7 +21217,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Images (*.png *.jpg *.jpeg *.webp)</source>
+        <source>Images (%1)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -22514,6 +22514,10 @@ If playback stutters, try another.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>project manifest has an addon that is not an object</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>project blob table is not contiguous</source>
         <translation type="unfinished"></translation>
     </message>
@@ -22543,6 +22547,10 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>cannot compress %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>cannot build the project manifest</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -33407,7 +33415,7 @@ If playback stutters, try another.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Images (*.png *.jpg *.jpeg *.webp)</source>
+        <source>Images (%1)</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -38736,6 +38744,10 @@ If playback stutters, try another.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>The workspace could not be read.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Workspace</source>
         <translation type="unfinished"></translation>
     </message>
@@ -39034,10 +39046,6 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>That folder isn’t valid</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The project snapshot isn’t valid</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

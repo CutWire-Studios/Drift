@@ -544,8 +544,8 @@
         <translation>배경 이미지 선택</translation>
     </message>
     <message>
-        <source>Images (*.png *.jpg *.jpeg *.webp *.bmp)</source>
-        <translation>이미지 (*.png *.jpg *.jpeg *.webp *.bmp)</translation>
+        <source>Images (%1)</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Fill canvas</source>
@@ -4826,6 +4826,10 @@
         <translation>컴포지트</translation>
     </message>
     <message>
+        <source>Main timeline</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Timeline %1</source>
         <translation>타임라인 %1</translation>
     </message>
@@ -6105,6 +6109,10 @@
     </message>
     <message>
         <source>Current frame export failed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The timeline to export is no longer in the project</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -12454,6 +12462,10 @@
         <source>Re-render first</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Timeline</source>
+        <translation type="unfinished">타임라인</translation>
+    </message>
     <message numerus="yes">
         <source>Embed %n bookmark(s) as chapters</source>
         <translation type="unfinished">
@@ -13156,10 +13168,6 @@
         <translation>%1에 쓸 수 없습니다</translation>
     </message>
     <message>
-        <source>prop.json is not valid JSON</source>
-        <translation>prop.json이 올바른 JSON이 아닙니다</translation>
-    </message>
-    <message>
         <source>prop.json is not a face prop</source>
         <translation>prop.json이 얼굴 소품이 아닙니다</translation>
     </message>
@@ -13188,16 +13196,8 @@
         <translation>매개변수 “%1”은(는) 숫자여야 합니다</translation>
     </message>
     <message>
-        <source>param “occlusion” must be true or false</source>
-        <translation>매개변수 “occlusion”은(는) true 또는 false여야 합니다</translation>
-    </message>
-    <message>
-        <source>variants must be a list</source>
-        <translation>variants는 목록이어야 합니다</translation>
-    </message>
-    <message>
-        <source>a variant must be an object</source>
-        <translation>variant는 객체여야 합니다</translation>
+        <source>prop.json is not valid JSON: %1</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>invalid variant id “%1”</source>
@@ -18612,8 +18612,8 @@
         <translation>마스크 이미지 또는 동영상 선택</translation>
     </message>
     <message>
-        <source>Media files (*.png *.jpg *.jpeg *.webp *.heic *.heif *.avif *.tif *.tiff *.bmp *.gif *.mp4 *.mov *.mkv *.webm)</source>
-        <translation>미디어 파일 (*.png *.jpg *.jpeg *.webp *.heic *.heif *.avif *.tif *.tiff *.bmp *.gif *.mp4 *.mov *.mkv *.webm)</translation>
+        <source>Media files (%1)</source>
+        <translation type="unfinished">미디어 파일(%1)</translation>
     </message>
     <message>
         <source>All files (*)</source>
@@ -21119,8 +21119,8 @@
         <translation>텍스처 이미지</translation>
     </message>
     <message>
-        <source>Images (*.png *.jpg *.jpeg *.webp)</source>
-        <translation>이미지 (*.png *.jpg *.jpeg *.webp)</translation>
+        <source>Images (%1)</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Texture Video</source>
@@ -22411,6 +22411,10 @@ If playback stutters, try another.</source>
         <translation>이 프로젝트는 더 최신 버전의 Drift에서 저장되었습니다(형식 %1) — 열려면 업데이트하세요</translation>
     </message>
     <message>
+        <source>project manifest has an addon that is not an object</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>project blob table is not contiguous</source>
         <translation>프로젝트 블롭 테이블이 연속적이지 않습니다</translation>
     </message>
@@ -22441,6 +22445,10 @@ If playback stutters, try another.</source>
     <message>
         <source>cannot compress %1</source>
         <translation>%1을(를) 압축할 수 없습니다</translation>
+    </message>
+    <message>
+        <source>cannot build the project manifest</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>project is too large to save</source>
@@ -33275,8 +33283,8 @@ If playback stutters, try another.</source>
         <translation>슬롯 이미지</translation>
     </message>
     <message>
-        <source>Images (*.png *.jpg *.jpeg *.webp)</source>
-        <translation>이미지 (*.png *.jpg *.jpeg *.webp)</translation>
+        <source>Images (%1)</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -38593,6 +38601,10 @@ If playback stutters, try another.</source>
         <translation>첫 번째 창은 기본 창이어야 합니다.</translation>
     </message>
     <message>
+        <source>The workspace could not be read.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Workspace</source>
         <translation>작업 공간</translation>
     </message>
@@ -38892,10 +38904,6 @@ If playback stutters, try another.</source>
     <message>
         <source>That folder isn’t valid</source>
         <translation type="unfinished">해당 폴더가 올바르지 않습니다</translation>
-    </message>
-    <message>
-        <source>The project snapshot isn’t valid</source>
-        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>No bookmarks to export as chapters</source>

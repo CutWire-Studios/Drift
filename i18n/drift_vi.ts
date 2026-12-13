@@ -544,8 +544,8 @@
         <translation>Chọn hình nền</translation>
     </message>
     <message>
-        <source>Images (*.png *.jpg *.jpeg *.webp *.bmp)</source>
-        <translation>Hình ảnh (*.png *.jpg *.jpeg *.webp *.bmp)</translation>
+        <source>Images (%1)</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Fill canvas</source>
@@ -4834,6 +4834,10 @@
         <translation>Tổ hợp</translation>
     </message>
     <message>
+        <source>Main timeline</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Timeline %1</source>
         <translation>Dòng thời gian %1</translation>
     </message>
@@ -6113,6 +6117,10 @@
     </message>
     <message>
         <source>Current frame export failed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The timeline to export is no longer in the project</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -12454,6 +12462,10 @@
         <source>Re-render first</source>
         <translation>Kết xuất lại trước</translation>
     </message>
+    <message>
+        <source>Timeline</source>
+        <translation type="unfinished">Dòng thời gian</translation>
+    </message>
     <message numerus="yes">
         <source>Embed %n bookmark(s) as chapters</source>
         <translation type="unfinished">
@@ -13156,10 +13168,6 @@
         <translation>Không thể ghi vào %1</translation>
     </message>
     <message>
-        <source>prop.json is not valid JSON</source>
-        <translation>prop.json không phải là JSON hợp lệ</translation>
-    </message>
-    <message>
         <source>prop.json is not a face prop</source>
         <translation>prop.json không phải là một đạo cụ khuôn mặt</translation>
     </message>
@@ -13188,16 +13196,8 @@
         <translation>thông số “%1” phải là một số</translation>
     </message>
     <message>
-        <source>param “occlusion” must be true or false</source>
-        <translation>thông số “occlusion” phải đúng hoặc sai</translation>
-    </message>
-    <message>
-        <source>variants must be a list</source>
-        <translation>các biến thể phải là một danh sách</translation>
-    </message>
-    <message>
-        <source>a variant must be an object</source>
-        <translation>một biến thể phải là một đối tượng</translation>
+        <source>prop.json is not valid JSON: %1</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>invalid variant id “%1”</source>
@@ -18612,8 +18612,8 @@
         <translation>Chọn một mặt nạ hình ảnh hoặc video</translation>
     </message>
     <message>
-        <source>Media files (*.png *.jpg *.jpeg *.webp *.heic *.heif *.avif *.tif *.tiff *.bmp *.gif *.mp4 *.mov *.mkv *.webm)</source>
-        <translation>Tệp phương tiện (*.png *.jpg *.jpeg *.webp *.heic *.heif *.avif *.tif *.tiff *.bmp *.gif *.mp4 *.mov *.mkv *.webm)</translation>
+        <source>Media files (%1)</source>
+        <translation type="unfinished">Tệp phương tiện (%1)</translation>
     </message>
     <message>
         <source>All files (*)</source>
@@ -21119,8 +21119,8 @@
         <translation>Hình ảnh kết cấu</translation>
     </message>
     <message>
-        <source>Images (*.png *.jpg *.jpeg *.webp)</source>
-        <translation>Hình ảnh (*.png *.jpg *.jpeg *.webp)</translation>
+        <source>Images (%1)</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Texture Video</source>
@@ -22418,6 +22418,10 @@ Nếu phát lại bị giật, hãy thử cách khác.</translation>
         <translation>dự án này đã được lưu bằng phiên bản mới hơn của Drift (định dạng %1) — cập nhật để mở nó</translation>
     </message>
     <message>
+        <source>project manifest has an addon that is not an object</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>project blob table is not contiguous</source>
         <translation>bảng blob dự án không liền kề</translation>
     </message>
@@ -22448,6 +22452,10 @@ Nếu phát lại bị giật, hãy thử cách khác.</translation>
     <message>
         <source>cannot compress %1</source>
         <translation>không thể nén %1</translation>
+    </message>
+    <message>
+        <source>cannot build the project manifest</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>project is too large to save</source>
@@ -33284,8 +33292,8 @@ Nếu phát lại bị giật, hãy thử cách khác.</translation>
         <translation>Vùng hình ảnh</translation>
     </message>
     <message>
-        <source>Images (*.png *.jpg *.jpeg *.webp)</source>
-        <translation>Hình ảnh (*.png *.jpg *.jpeg *.webp)</translation>
+        <source>Images (%1)</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -38602,6 +38610,10 @@ Nếu phát lại bị giật, hãy thử cách khác.</translation>
         <translation>Cửa sổ đầu tiên phải là cửa sổ chính.</translation>
     </message>
     <message>
+        <source>The workspace could not be read.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Workspace</source>
         <translation>Vùng làm việc</translation>
     </message>
@@ -38901,10 +38913,6 @@ Nếu phát lại bị giật, hãy thử cách khác.</translation>
     <message>
         <source>That folder isn’t valid</source>
         <translation type="unfinished">Thư mục đó không hợp lệ</translation>
-    </message>
-    <message>
-        <source>The project snapshot isn’t valid</source>
-        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>No bookmarks to export as chapters</source>

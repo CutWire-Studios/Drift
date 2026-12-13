@@ -544,8 +544,8 @@
         <translation>背景画像を選択</translation>
     </message>
     <message>
-        <source>Images (*.png *.jpg *.jpeg *.webp *.bmp)</source>
-        <translation>画像 (*.png *.jpg *.jpeg *.webp *.bmp)</translation>
+        <source>Images (%1)</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Fill canvas</source>
@@ -4810,6 +4810,10 @@
         <translation>コンポジット</translation>
     </message>
     <message>
+        <source>Main timeline</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Timeline %1</source>
         <translation>タイムライン %1</translation>
     </message>
@@ -6089,6 +6093,10 @@
     </message>
     <message>
         <source>Current frame export failed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The timeline to export is no longer in the project</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -12454,6 +12462,10 @@
         <source>Re-render first</source>
         <translation>先に再レンダー</translation>
     </message>
+    <message>
+        <source>Timeline</source>
+        <translation type="unfinished">タイムライン</translation>
+    </message>
     <message numerus="yes">
         <source>Embed %n bookmark(s) as chapters</source>
         <translation type="unfinished">
@@ -13156,10 +13168,6 @@
         <translation>%1 に書き込めませんでした</translation>
     </message>
     <message>
-        <source>prop.json is not valid JSON</source>
-        <translation>prop.json は有効な JSON ではありません</translation>
-    </message>
-    <message>
         <source>prop.json is not a face prop</source>
         <translation>prop.json はフェイスプロップではありません</translation>
     </message>
@@ -13188,16 +13196,8 @@
         <translation>パラメーター “%1” は数値である必要があります</translation>
     </message>
     <message>
-        <source>param “occlusion” must be true or false</source>
-        <translation>パラメーター “occlusion” は true または false である必要があります</translation>
-    </message>
-    <message>
-        <source>variants must be a list</source>
-        <translation>variants はリストである必要があります</translation>
-    </message>
-    <message>
-        <source>a variant must be an object</source>
-        <translation>variant はオブジェクトである必要があります</translation>
+        <source>prop.json is not valid JSON: %1</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>invalid variant id “%1”</source>
@@ -18612,8 +18612,8 @@
         <translation>マスク画像またはビデオを選択してください</translation>
     </message>
     <message>
-        <source>Media files (*.png *.jpg *.jpeg *.webp *.heic *.heif *.avif *.tif *.tiff *.bmp *.gif *.mp4 *.mov *.mkv *.webm)</source>
-        <translation>メディアファイル (*.png *.jpg *.jpeg *.webp *.heic *.heif *.avif *.tif *.tiff *.bmp *.gif *.mp4 *.mov *.mkv *.webm)</translation>
+        <source>Media files (%1)</source>
+        <translation type="unfinished">メディアファイル (%1)</translation>
     </message>
     <message>
         <source>All files (*)</source>
@@ -21119,8 +21119,8 @@
         <translation>テクスチャ画像</translation>
     </message>
     <message>
-        <source>Images (*.png *.jpg *.jpeg *.webp)</source>
-        <translation>画像 (*.png *.jpg *.jpeg *.webp)</translation>
+        <source>Images (%1)</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Texture Video</source>
@@ -22418,6 +22418,10 @@ If playback stutters, try another.</source>
         <translation>このプロジェクトは新しいバージョンの Drift で保存されました (フォーマット %1) — 開くにはアップデートしてください</translation>
     </message>
     <message>
+        <source>project manifest has an addon that is not an object</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>project blob table is not contiguous</source>
         <translation>プロジェクト BLOB テーブルが連続していません</translation>
     </message>
@@ -22448,6 +22452,10 @@ If playback stutters, try another.</source>
     <message>
         <source>cannot compress %1</source>
         <translation>%1 を圧縮できません</translation>
+    </message>
+    <message>
+        <source>cannot build the project manifest</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>project is too large to save</source>
@@ -33284,8 +33292,8 @@ If playback stutters, try another.</source>
         <translation>スロット画像</translation>
     </message>
     <message>
-        <source>Images (*.png *.jpg *.jpeg *.webp)</source>
-        <translation>画像 (*.png *.jpg *.jpeg *.webp)</translation>
+        <source>Images (%1)</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -38602,6 +38610,10 @@ If playback stutters, try another.</source>
         <translation>最初のウィンドウはメインウィンドウである必要があります。</translation>
     </message>
     <message>
+        <source>The workspace could not be read.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Workspace</source>
         <translation>ワークスペース</translation>
     </message>
@@ -38901,10 +38913,6 @@ If playback stutters, try another.</source>
     <message>
         <source>That folder isn’t valid</source>
         <translation type="unfinished">そのフォルダーは無効です</translation>
-    </message>
-    <message>
-        <source>The project snapshot isn’t valid</source>
-        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>No bookmarks to export as chapters</source>

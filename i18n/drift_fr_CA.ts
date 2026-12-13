@@ -544,8 +544,8 @@
         <translation>Choisir l&apos;image d&apos;arrière-plan</translation>
     </message>
     <message>
-        <source>Images (*.png *.jpg *.jpeg *.webp *.bmp)</source>
-        <translation>Images (*.png *.jpg *.jpeg *.webp *.bmp)</translation>
+        <source>Images (%1)</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Fill canvas</source>
@@ -4842,6 +4842,10 @@
         <translation>Composite</translation>
     </message>
     <message>
+        <source>Main timeline</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Timeline %1</source>
         <translation>Ligne du temps %1</translation>
     </message>
@@ -6130,6 +6134,10 @@
     </message>
     <message>
         <source>Current frame export failed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The timeline to export is no longer in the project</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -12507,6 +12515,10 @@
         <source>Re-render first</source>
         <translation>Recalculer d’abord</translation>
     </message>
+    <message>
+        <source>Timeline</source>
+        <translation type="unfinished">Ligne du temps</translation>
+    </message>
     <message numerus="yes">
         <source>Embed %n bookmark(s) as chapters</source>
         <translation type="unfinished">
@@ -13212,10 +13224,6 @@
         <translation>Impossible d&apos;écrire dans %1</translation>
     </message>
     <message>
-        <source>prop.json is not valid JSON</source>
-        <translation>prop.json n&apos;est pas un fichier JSON valide</translation>
-    </message>
-    <message>
         <source>prop.json is not a face prop</source>
         <translation>prop.json n&apos;est pas un accessoire de visage</translation>
     </message>
@@ -13244,16 +13252,8 @@
         <translation>le paramètre « %1 » doit être un nombre</translation>
     </message>
     <message>
-        <source>param “occlusion” must be true or false</source>
-        <translation>le paramètre « occlusion » doit être true ou false</translation>
-    </message>
-    <message>
-        <source>variants must be a list</source>
-        <translation>les variantes doivent être une liste</translation>
-    </message>
-    <message>
-        <source>a variant must be an object</source>
-        <translation>une variante doit être un objet</translation>
+        <source>prop.json is not valid JSON: %1</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>invalid variant id “%1”</source>
@@ -18689,8 +18689,8 @@
         <translation>Choisir une image ou une vidéo de masque</translation>
     </message>
     <message>
-        <source>Media files (*.png *.jpg *.jpeg *.webp *.heic *.heif *.avif *.tif *.tiff *.bmp *.gif *.mp4 *.mov *.mkv *.webm)</source>
-        <translation>Fichiers médias (*.png *.jpg *.jpeg *.webp *.heic *.heif *.avif *.tif *.tiff *.bmp *.gif *.mp4 *.mov *.mkv *.webm)</translation>
+        <source>Media files (%1)</source>
+        <translation type="unfinished">Fichiers médias (%1)</translation>
     </message>
     <message>
         <source>All files (*)</source>
@@ -21218,8 +21218,8 @@
         <translation>Image de texture</translation>
     </message>
     <message>
-        <source>Images (*.png *.jpg *.jpeg *.webp)</source>
-        <translation>Images (*.png *.jpg *.jpeg *.webp)</translation>
+        <source>Images (%1)</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Texture Video</source>
@@ -22521,6 +22521,10 @@ En cas de saccades à la lecture, essayez un autre mode.</translation>
         <translation>Ce projet a été enregistré par une version plus récente de Drift (format %1) — mettez à jour pour l&apos;ouvrir</translation>
     </message>
     <message>
+        <source>project manifest has an addon that is not an object</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>project blob table is not contiguous</source>
         <translation>La table des blobs du projet n&apos;est pas contiguë</translation>
     </message>
@@ -22551,6 +22555,10 @@ En cas de saccades à la lecture, essayez un autre mode.</translation>
     <message>
         <source>cannot compress %1</source>
         <translation>Impossible de compresser %1</translation>
+    </message>
+    <message>
+        <source>cannot build the project manifest</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>project is too large to save</source>
@@ -33418,8 +33426,8 @@ En cas de saccades à la lecture, essayez un autre mode.</translation>
         <translation>Image de l&apos;emplacement</translation>
     </message>
     <message>
-        <source>Images (*.png *.jpg *.jpeg *.webp)</source>
-        <translation>Images (*.png *.jpg *.jpeg *.webp)</translation>
+        <source>Images (%1)</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -38747,6 +38755,10 @@ En cas de saccades à la lecture, essayez un autre mode.</translation>
         <translation>La première fenêtre doit être la fenêtre principale.</translation>
     </message>
     <message>
+        <source>The workspace could not be read.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Workspace</source>
         <translation>Espace de travail</translation>
     </message>
@@ -39046,10 +39058,6 @@ En cas de saccades à la lecture, essayez un autre mode.</translation>
     <message>
         <source>That folder isn’t valid</source>
         <translation type="unfinished">Ce dossier n&apos;est pas valide</translation>
-    </message>
-    <message>
-        <source>The project snapshot isn’t valid</source>
-        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>No bookmarks to export as chapters</source>
