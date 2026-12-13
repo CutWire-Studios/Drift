@@ -505,24 +505,6 @@ Item {
                 }
             }
 
-            IconButton {
-                glyph: Theme.icons.image
-                variant: "ghost"
-                tooltip: qsTr("Save current frame as PNG")
-                enabled: !EditorState.exportInProgress && !EditorState.imageExportInProgress
-                anchors.verticalCenter: parent.verticalCenter
-                onClicked: root.exportImage()
-            }
-
-            IconButton {
-                glyph: Theme.icons.copy
-                variant: "ghost"
-                tooltip: qsTr("Copy current frame")
-                enabled: !EditorState.exportInProgress && !EditorState.imageExportInProgress
-                anchors.verticalCenter: parent.verticalCenter
-                onClicked: EditorState.copyCurrentFrame()
-            }
-
             EditorHeaderExportButton {
                 onExportRequested: root.exportVideo()
             }

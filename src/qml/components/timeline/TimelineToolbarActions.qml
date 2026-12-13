@@ -82,12 +82,14 @@ QtObject {
                     body: qsTr("Move, scale and rotate the selected clips together as one."),
                     illustration: illTransformLayer },
         "camera": { glyph: Theme.icons.video, label: qsTr("Add camera"), shortcut: "addCamera",
-                    body: qsTr("One viewpoint the whole timeline is seen through. Use it for pans and zooms.") }
+                    body: qsTr("One viewpoint the whole timeline is seen through. Use it for pans and zooms.") },
+        "saveFrame": { glyph: Theme.icons.image, label: qsTr("Save current frame as PNG") },
+        "copyFrame": { glyph: Theme.icons.copy, label: qsTr("Copy current frame") }
     })
 
     readonly property var defaultToolbarItems: [
         "select", "cut", "slip", "deleteLeft", "deleteRight", "separator", "undo", "redo", "delete", "separator",
-        "separateAudio", "unlink", "link"
+        "separateAudio", "unlink", "link", "separator", "saveFrame", "copyFrame"
     ]
     readonly property var defaultMenuItems: [
         "trimStart", "trimEnd", "separator", "copy", "paste", "duplicate", "separator",

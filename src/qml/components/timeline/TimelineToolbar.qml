@@ -73,6 +73,8 @@ Item {
         case "adjustmentLayer": EditorState.addAdjustmentClip(-1, -1); break
         case "transformLayer": EditorState.addTransformLayerForSelection(); break
         case "camera": EditorState.addCameraTrack(); break
+        case "saveFrame": ShellBridge.main.saveCurrentFrame(); break
+        case "copyFrame": EditorState.copyCurrentFrame(); break
         }
     }
 
@@ -87,6 +89,8 @@ Item {
         case "clearWorkArea": return EditorState.workAreaInSeconds >= 0
                                      || EditorState.workAreaOutSeconds >= 0
         case "merge": return EditorState.mergeAvailable
+        case "saveFrame":
+        case "copyFrame": return !EditorState.exportInProgress && !EditorState.imageExportInProgress
         }
         return true
     }

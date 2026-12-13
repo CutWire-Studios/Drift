@@ -892,6 +892,10 @@ EditorWindow {
 
     // Opened from the header's Settings menu. Every preference lives here now; the
     // assets rail no longer carries a settings tab.
+    function saveCurrentFrame(): void {
+        editorHeader.exportImage()
+    }
+
     function openAgentAccess(): void {
         editorHeader.openAgentAccess()
     }

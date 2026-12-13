@@ -93,6 +93,7 @@ AppWindow {
     function requestOpenRecentProject(path: string): void {}
     function rerunQuickSetup(): void {}
     function restartToApplyShell(): void {}
+    function saveCurrentFrame(): void {}
     function saveProject(): bool { return false }
     function showHome(): void {}
     function switchShell(target: string): void {}
