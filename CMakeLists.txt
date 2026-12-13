@@ -1361,7 +1361,7 @@ endif()
 option(DRIFT_FETCH_LIBREMIDI "Download libremidi when DRIFT_LIBREMIDI_DIR is not set" ON)
 set(DRIFT_LIBREMIDI_DIR "" CACHE STRING
     "libremidi source tree, absolute or relative to this file; overrides DRIFT_FETCH_LIBREMIDI")
-set(DRIFT_LIBREMIDI_TAG "v5.4.3" CACHE STRING "libremidi release tag to fetch when DRIFT_LIBREMIDI_DIR is unset (pinned in third_party/sources.lock)")
+set(DRIFT_LIBREMIDI_TAG "1f62921ad06ea7cde180d3dd392d24e6b3e07627" CACHE STRING "libremidi tag or commit to fetch when DRIFT_LIBREMIDI_DIR is unset (pinned in third_party/sources.lock)")
 
 if(NOT EMSCRIPTEN AND NOT ANDROID)
     set(LIBREMIDI_EXAMPLES OFF CACHE BOOL "" FORCE)

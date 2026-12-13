@@ -12,7 +12,7 @@
 # then run the deps mirror workflow before merging. CI's mirror-sources.py check fails until the
 # mirror has it.
 juce@8.0.15 22876927 b5408de3ac09db83200783e6410ed771c1ac5794625b48fb4c213ea586bb42cb9a2dd37a5bb20aed4cf6341c35493e1c993416ab3485d4c349af483465c674a1 https://github.com/juce-framework/JUCE/archive/refs/tags/8.0.15.tar.gz
-libremidi@v5.4.3 15732349 7eac753eedb7cb420881182516b8d9af710dde3d70c9decf0650dbd5d08a0b1c798b79454aa1d18db07fb6761d6d05d91312e546c57d67cfb815dce731709aab https://github.com/celtera/libremidi/archive/refs/tags/v5.4.3.tar.gz
+libremidi@1f62921ad06ea7cde180d3dd392d24e6b3e07627 15817432 a0967725a7c523a167670a64b8b947bcdfb167e819e8ae762520643b9cae2a84440075119601b5c7faa67ab043c2eb03212cc0a9ae7718aad5092f4a986cc62c https://github.com/celtera/libremidi/archive/1f62921ad06ea7cde180d3dd392d24e6b3e07627.tar.gz
 sdl3@release-3.2.0 15776789 b7722883e83cc609b0696f3b9459724912b53fbe6132ea63ad0b302f0821ff79e9497a8d7ad522854c88d6a6607fc5edec88a8f8c3d6f748f9e313b4e84b9b32 https://github.com/libsdl-org/SDL/releases/download/release-3.2.0/SDL3-3.2.0.tar.gz
 x264@b35605ace3ddf7c1a5d67a2eb553f034aef41d55 848719 0d5f02bec8880af0fe2787df82df78a667df1f3a0ff72003ac9999e5438da10262590c43388749db2df419ef768679c3f2400e6eb245664d3b8391d4428aeb54 https://code.videolan.org/videolan/x264/-/archive/b35605ace3ddf7c1a5d67a2eb553f034aef41d55/x264-b35605ace3ddf7c1a5d67a2eb553f034aef41d55.tar.bz2
 dav1d@1.5.4 1038852 75ab7c922bc9647d73534c9f6c95a514748557adbf7a4debf95eee52ef1db681012cbaad165a46141d904cdd01c1e6319cdea33d254afb5c6b3d968679e55b98 https://downloads.videolan.org/pub/videolan/dav1d/1.5.4/dav1d-1.5.4.tar.xz
