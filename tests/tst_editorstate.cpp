@@ -4950,7 +4950,8 @@ void EditorStateTest::guidesTravelWithProject()
 
     // A custom set from another machine's library rides along in the file.
     QJsonObject root = QJsonDocument::fromJson(readFile(jsonPath)).object();
-    QJsonObject guides = root.value(QStringLiteral("guides")).toObject();
+    QJsonObject session = root.value(QStringLiteral("session")).toObject();
+    QJsonObject guides = session.value(QStringLiteral("guides")).toObject();
     QCOMPARE(guides.value(QStringLiteral("active")).toArray().size(), 2);
     QVERIFY(guides.value(QStringLiteral("sets")).toArray().isEmpty());
     drift::GuideSet custom{QStringLiteral("custom-1"), QStringLiteral("Mine"), false, {}};
@@ -4960,7 +4961,8 @@ void EditorStateTest::guidesTravelWithProject()
     custom.items.append(line);
     guides.insert(QStringLiteral("active"), QJsonArray{QStringLiteral("custom-1")});
     guides.insert(QStringLiteral("sets"), QJsonArray{drift::guideSetToJson(custom)});
-    root.insert(QStringLiteral("guides"), guides);
+    session.insert(QStringLiteral("guides"), guides);
+    root.insert(QStringLiteral("session"), session);
     {
         QFile file(jsonPath);
         QVERIFY(file.open(QIODevice::WriteOnly | QIODevice::Truncate));
@@ -4984,7 +4986,8 @@ void EditorStateTest::guidesTravelWithProject()
 
     // Saving again keeps the copy, since this library still does not have it.
     state.projectFile()->saveProjectJson(QUrl::fromLocalFile(jsonPath));
-    guides = QJsonDocument::fromJson(readFile(jsonPath)).object().value(QStringLiteral("guides")).toObject();
+    guides = QJsonDocument::fromJson(readFile(jsonPath)).object().value(QStringLiteral("session")).toObject()
+                 .value(QStringLiteral("guides")).toObject();
     QCOMPARE(guides.value(QStringLiteral("sets")).toArray().size(), 1);
 
     // Undo leaves guide state alone.
@@ -5157,6 +5160,8 @@ void EditorStateTest::legacyStabilizedRenderBecomesBinAsset()
     track.insert(QStringLiteral("clips"), clips);
     tracks.replace(0, track);
     root.insert(QStringLiteral("tracks"), tracks);
+    // stabilizePath is a pre-v49 key, read only through the load-time migration.
+    root.insert(QStringLiteral("version"), 48);
     const QString jsonPath = dir.filePath(QStringLiteral("project.json"));
     {
         QFile file(jsonPath);
@@ -7485,9 +7490,10 @@ void EditorStateTest::keyframeCurvesModelHitTestsMarqueesAndFits()
     QCOMPARE(curves.valueDelta(rotation, -100), 0.0);
 
     curves.setNormalize(true);
+    // Rotation can span several turns, so it has no fixed range: normalizing uses its padded keys.
     const drift::KeyframeCurveSeries own = curves.series().first();
-    QCOMPARE(own.valueMin, -180.0);
-    QCOMPARE(own.valueMax, 180.0);
+    QCOMPARE(own.valueMin, 9.0);
+    QCOMPARE(own.valueMax, 22.0);
 }
 
 void EditorStateTest::keyframeScaleMathMatchesTheCanvasBox()

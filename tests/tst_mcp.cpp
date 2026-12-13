@@ -6808,7 +6808,7 @@ void McpTest::audioToolboxReturnsSchemas()
     const QJsonObject payload = drift::mcp::toolboxPayload(QStringLiteral("audio"));
     QVERIFY(payload.value(QStringLiteral("ok")).toBool());
     const QJsonArray tools = payload.value(QStringLiteral("tools")).toArray();
-    QCOMPARE(tools.size(), 24);
+    QCOMPARE(tools.size(), 25);
 
     QStringList names;
     for (const QJsonValue &v : tools) {

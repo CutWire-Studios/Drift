@@ -13640,8 +13640,8 @@ void EngineTest::wordRolesRoundTrip()
         {QStringLiteral("id"), QStringLiteral("c1")},
         {QStringLiteral("type"), QStringLiteral("text")},
         {QStringLiteral("textContent"), QStringLiteral("a b c")},
-        {QStringLiteral("timelineStart"), 0},
-        {QStringLiteral("timelineDuration"), 1000000},
+        {QStringLiteral("timelineStartUs"), 0},
+        {QStringLiteral("timelineDurationUs"), 1000000},
         {QStringLiteral("textWordRoles"), QJsonObject{{QStringLiteral("1"), 3}, {QStringLiteral("2"), 2}}},
     };
     const QJsonObject project{

@@ -770,11 +770,12 @@ private slots:
         const QJsonObject written = shapeStyleToJson(styled);
         const QJsonArray vertices = written.value(QStringLiteral("contours")).toArray().at(0).toObject()
                                         .value(QStringLiteral("vertices")).toArray();
-        QVERIFY(vertices.at(0).toObject().value(QStringLiteral("smooth")).toBool());
-        QVERIFY(!vertices.at(0).toObject().contains(QStringLiteral("mode")));
-        QVERIFY(vertices.at(1).toObject().value(QStringLiteral("smooth")).toBool());
+        // `smooth` is read but no longer written: `mode` is the only tangent key.
+        for (const QJsonValue &vertex : vertices)
+            QVERIFY(!vertex.toObject().contains(QStringLiteral("smooth")));
+        QCOMPARE(vertices.at(0).toObject().value(QStringLiteral("mode")).toString(), QStringLiteral("mirrored"));
         QCOMPARE(vertices.at(1).toObject().value(QStringLiteral("mode")).toString(), QStringLiteral("aligned"));
-        QVERIFY(!vertices.at(2).toObject().value(QStringLiteral("smooth")).toBool());
+        QCOMPARE(vertices.at(2).toObject().value(QStringLiteral("mode")).toString(), QStringLiteral("free"));
         QCOMPARE(shapeStyleFromJson(written).value().contours, styled.contours);
     }
 

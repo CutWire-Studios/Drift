@@ -430,9 +430,12 @@ void Transform3dTest::anchorTracksRoundTripAndKeyframe()
     clip.anchorX.setKeyframe(drift::secondsToUs(1.0), 110.0);
     clip.anchorZ.setKeyframe(0, -30.0);
     project.tracks()[0].clips.append(clip);
-    const drift::Project back = drift::Project::fromJson(project.toJson()).value();
+    // A file from before the saved layer3d switch: only the pose tracks that carry data make a
+    // layer 3D, the anchor included.
+    QJsonObject json = project.toJson();
+    json.insert(QStringLiteral("version"), 48);
+    const drift::Project back = drift::Project::fromJson(json).value();
     const drift::Clip &loaded = back.tracks()[0].clips[0];
-    // Only the pose tracks that carry data make a layer 3D, the anchor included.
     QVERIFY(loaded.layer3d);
     QCOMPARE(loaded.anchorX.evaluateAt(drift::secondsToUs(0.5)), 60.0);
     QVERIFY(loaded.anchorY.isEmpty());
