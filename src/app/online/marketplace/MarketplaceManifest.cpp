@@ -116,6 +116,21 @@ const QSet<QString> kSourceBound = {
 };
 const QSet<QString> kReservedPages = {QStringLiteral("item"), QStringLiteral("downloads")};
 
+// The server writes an absent field as null (`"mediaKind":null`, `"children":null`,
+// `"quota":null`), which Glaze refuses to read into a QString, list or struct. A null member
+// keeps the field's default instead; otherwise this is drift::json::readTolerant().
+struct ManifestReadOpts : drift::json::detail::ReadOpts
+{
+    bool skip_null_members_on_read = true;
+};
+
+constexpr ManifestReadOpts kManifestReadOpts = [] {
+    ManifestReadOpts o{};
+    o.null_terminated = false;
+    o.error_on_unknown_keys = false;
+    return o;
+}();
+
 QString normalizedLanguage(QString code)
 {
     return code.replace(QLatin1Char('_'), QLatin1Char('-')).toLower();
@@ -239,10 +254,10 @@ QString MarketplaceManifest::uiLanguage()
 
 Expected<MarketLayout> MarketplaceManifest::parse(QByteArrayView json, const QString &language)
 {
-    auto parsed = drift::json::readTolerant<wire::Document>(json);
-    if (!parsed)
-        return std::unexpected(parsed.error());
-    wire::Document &doc = *parsed;
+    wire::Document doc;
+    const std::string_view text(json.data(), size_t(json.size()));
+    if (const auto ec = glz::read<kManifestReadOpts>(doc, text))
+        return std::unexpected(QString::fromStdString(glz::format_error(ec, text)));
     if (doc.schema != kSupportedSchema)
         return MarketLayout{};
 

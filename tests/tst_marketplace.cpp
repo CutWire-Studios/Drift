@@ -138,6 +138,7 @@ private slots:
     void pruneDropsReservedAndEmptyPages();
     void pruneRejectsNewerSchema();
     void pruneLocalizesTitles();
+    void parseTreatsNullAsAbsent();
 
     void bundledDefaultLoadsOffline();
     void cacheServedWhenOffline();
@@ -242,6 +243,36 @@ void TestMarketplace::pruneRejectsNewerSchema()
     const auto out = parseLayout(m);
     QVERIFY(out);
     QVERIFY(out->pages.isEmpty());
+}
+
+void TestMarketplace::parseTreatsNullAsAbsent()
+{
+    QJsonObject m = manifestJson();
+    m["sources"] = QJsonDocument::fromJson(R"({
+      "drift-assets": {"kind":"drift-assets","label":"Drift Assets","mediaKind":null,
+                       "categories":[{"id":"x","label":"X","children":null}],
+                       "providers":null,"sorts":null},
+      "stock.music": {"kind":"stock","label":"Music","categories":null,
+                      "providers":[{"id":"p","label":"P","quota":null}]},
+      "stock.video": {"kind":"stock","label":"Video",
+                      "providers":[{"id":"q","label":"Q","quota":{"limit":5,"window":"day","remaining":null}}]}
+    })").object();
+    const auto out = parseLayout(m);
+    QVERIFY2(out, out ? "" : qPrintable(out.error()));
+    QCOMPARE(out->sources.size(), 3);
+    for (const MarketSource &source : out->sources) {
+        if (source.id == QLatin1String("drift-assets")) {
+            QVERIFY(source.mediaKind.isEmpty());
+            QCOMPARE(source.categories.size(), 1);
+            QVERIFY(source.providers.isEmpty());
+        } else if (source.id == QLatin1String("stock.music")) {
+            QCOMPARE(source.providers.size(), 1);
+        } else if (source.id == QLatin1String("stock.video")) {
+            QCOMPARE(source.providers.size(), 1);
+            QCOMPARE(source.providers.first().quota.limit, 5);
+            QVERIFY(!source.providers.first().quota.hasRemaining);
+        }
+    }
 }
 
 void TestMarketplace::pruneLocalizesTitles()
