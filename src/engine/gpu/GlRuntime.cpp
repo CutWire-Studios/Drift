@@ -251,7 +251,7 @@ QByteArray translateShaderSource(QByteArray body, bool fragment, const char *ext
                                  const char *prelude = nullptr)
 {
     if (body.startsWith("#version")) {
-        const int newline = body.indexOf('\n');
+        const qsizetype newline = body.indexOf('\n');
         body = (newline < 0) ? QByteArray() : body.mid(newline + 1);
     }
     if (prelude)
@@ -1995,7 +1995,7 @@ bool GlRuntime::ensureExportNv12Slot(QOpenGLExtraFunctions *gl, int slot, int wi
         gl->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
         gl->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
         gl->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-        gl->glTexImage2D(GL_TEXTURE_2D, 0, internal, w, h, 0, format, GL_UNSIGNED_BYTE, nullptr);
+        gl->glTexImage2D(GL_TEXTURE_2D, 0, static_cast<GLint>(internal), w, h, 0, format, GL_UNSIGNED_BYTE, nullptr);
 
         gl->glGenFramebuffers(1, fbo);
         gl->glBindFramebuffer(GL_FRAMEBUFFER, *fbo);
@@ -2417,7 +2417,7 @@ void GlRuntime::stashCurrentUploadSlot()
 {
     if (m_currentUploadSlot < 0 || m_currentUploadSlot >= int(m_uploadSlots.size()))
         return;
-    VideoUploadSlot &slot = m_uploadSlots[m_currentUploadSlot];
+    VideoUploadSlot &slot = m_uploadSlots[static_cast<std::size_t>(m_currentUploadSlot)];
     slot.cudaY = m_cudaYResource;
     slot.cudaUv = m_cudaUvResource;
     slot.cudaDevice = m_cudaResourceDevice;
@@ -2437,7 +2437,7 @@ void GlRuntime::selectUploadSlot(int index)
         m_cudaTexW = m_cudaTexH = 0;
         return;
     }
-    VideoUploadSlot &slot = m_uploadSlots[index];
+    VideoUploadSlot &slot = m_uploadSlots[static_cast<std::size_t>(index)];
     slot.lastUse = ++m_uploadUseCounter;
     m_videoY = slot.y;
     m_videoUV = slot.uv;
@@ -2455,7 +2455,7 @@ void GlRuntime::releaseUploadSlot(QOpenGLExtraFunctions *gl, int index)
     // Unregistering works on the current view, so make this slot current for it.
     selectUploadSlot(index);
     unregisterCudaResources();
-    VideoUploadSlot &slot = m_uploadSlots[index];
+    VideoUploadSlot &slot = m_uploadSlots[static_cast<std::size_t>(index)];
     if (gl) {
         if (slot.y)
             gl->glDeleteTextures(1, &slot.y);
@@ -2483,11 +2483,11 @@ bool GlRuntime::ensureVideoUploadTextures(QOpenGLExtraFunctions *gl, int width, 
     int sameSize = 0;
     int oldest = -1;
     for (int i = 0; i < int(m_uploadSlots.size()); ++i) {
-        const VideoUploadSlot &slot = m_uploadSlots[i];
+        const VideoUploadSlot &slot = m_uploadSlots[static_cast<std::size_t>(i)];
         if (slot.w != width || slot.h != height)
             continue;
         ++sameSize;
-        if (oldest < 0 || slot.lastUse < m_uploadSlots[oldest].lastUse)
+        if (oldest < 0 || slot.lastUse < m_uploadSlots[static_cast<std::size_t>(oldest)].lastUse)
             oldest = i;
     }
     if (sameSize >= kUploadSlotsPerSize) {
@@ -2498,7 +2498,8 @@ bool GlRuntime::ensureVideoUploadTextures(QOpenGLExtraFunctions *gl, int width, 
     if (int(m_uploadSlots.size()) >= kMaxUploadSlots) {
         int evict = 0;
         for (int i = 1; i < int(m_uploadSlots.size()); ++i) {
-            if (m_uploadSlots[i].lastUse < m_uploadSlots[evict].lastUse)
+            if (m_uploadSlots[static_cast<std::size_t>(i)].lastUse
+                < m_uploadSlots[static_cast<std::size_t>(evict)].lastUse)
                 evict = i;
         }
         releaseUploadSlot(gl, evict);
@@ -2527,7 +2528,7 @@ bool GlRuntime::ensureVideoUploadTextures(QOpenGLExtraFunctions *gl, int width, 
 
     m_videoTexW = width;
     m_videoTexH = height;
-    VideoUploadSlot &slot = m_uploadSlots[m_currentUploadSlot];
+    VideoUploadSlot &slot = m_uploadSlots[static_cast<std::size_t>(m_currentUploadSlot)];
     slot.y = m_videoY;
     slot.uv = m_videoUV;
     slot.w = width;
@@ -2590,7 +2591,7 @@ bool GlRuntime::uploadPlanePbo(QOpenGLExtraFunctions *gl, GLuint texture, int te
         auto *out = static_cast<uint8_t *>(dst);
         const int rowBytes = qMin(packedWidth, srcPitch);
         for (int y = 0; y < texH; ++y)
-            memcpy(out + size_t(y) * packedWidth, src + size_t(y) * srcPitch, size_t(rowBytes));
+            memcpy(out + size_t(y) * size_t(packedWidth), src + size_t(y) * size_t(srcPitch), size_t(rowBytes));
     }
     gl->glUnmapBuffer(GL_PIXEL_UNPACK_BUFFER);
     gl->glBindTexture(GL_TEXTURE_2D, texture);
@@ -3066,8 +3067,8 @@ bool GlRuntime::importVaapiNv12(QOpenGLExtraFunctions *gl, const AVFrame *frame)
     VaDrmPrimeSurfaceDescriptor desc{};
     for (auto &object : desc.objects)
         object.fd = -1;
-    const auto surface = VASurfaceID(uintptr_t(frame->data[3]));
-    if (api.vaExportSurfaceHandle(display, surface, kVaMemTypeDrmPrime2,
+    const auto vaSurface = VASurfaceID(uintptr_t(frame->data[3]));
+    if (api.vaExportSurfaceHandle(display, vaSurface, kVaMemTypeDrmPrime2,
                                   kVaExportReadOnly | kVaExportSeparateLayers, &desc)
         != kVaStatusSuccess) {
         logVaapiImportOnce("vaExportSurfaceHandle failed");
@@ -4127,14 +4128,14 @@ void setPackageUniforms(QOpenGLShaderProgram *program, const drift::GpuEffectDef
         for (int s = 0; s < 3; ++s) {
             const int loc = program->uniformLocation(sampler.key + QLatin1String(kAudioScalarSuffixes[s]));
             if (loc >= 0)
-                program->setUniformValue(loc, scalars[s]);
+                program->setUniformValue(loc, scalars[static_cast<std::size_t>(s)]);
         }
     }
     const std::array<float, 3> global = aux ? aux->globalAudio : std::array<float, 3>{};
     for (int s = 0; s < 3; ++s) {
         const int loc = program->uniformLocation(kGlobalAudioUniforms[s]);
         if (loc >= 0)
-            program->setUniformValue(loc, global[s]);
+            program->setUniformValue(loc, global[static_cast<std::size_t>(s)]);
     }
 
     for (auto it = parameters.constBegin(); it != parameters.constEnd(); ++it) {
@@ -4167,7 +4168,7 @@ void setPackageUniforms(QOpenGLShaderProgram *program, const drift::GpuEffectDef
             const auto array = value.value<drift::GpuFloatArray>();
             if (array.tupleSize > 0 && !array.values.isEmpty()) {
                 program->setUniformValueArray(loc, array.values.constData(),
-                                              array.values.size() / array.tupleSize,
+                                              static_cast<int>(array.values.size() / array.tupleSize),
                                               array.tupleSize);
             }
         } else if (value.typeId() == QMetaType::QVector2D) {
@@ -4577,7 +4578,7 @@ GlTarget runPipeline(GlRuntime &rt, QOpenGLExtraFunctions *gl, const QString &ca
             if (failed)
                 break;
 
-            gl->glActiveTexture(GL_TEXTURE0 + texUnit);
+            gl->glActiveTexture(static_cast<GLenum>(GL_TEXTURE0 + texUnit));
             gl->glBindTexture(GL_TEXTURE_2D, tex);
             if (texUnit == 0)
                 program->setUniformValue("u_currentTexture", 0);
@@ -4621,7 +4622,7 @@ GlTarget runPipeline(GlRuntime &rt, QOpenGLExtraFunctions *gl, const QString &ca
                     }
                     continue;
                 }
-                gl->glActiveTexture(GL_TEXTURE0 + unit);
+                gl->glActiveTexture(static_cast<GLenum>(GL_TEXTURE0 + unit));
                 gl->glBindTexture(GL_TEXTURE_2D, paramTextures[size_t(p)]);
                 program->setUniformValue(loc, unit);
             }
@@ -4695,7 +4696,7 @@ GlTarget runPipeline(GlRuntime &rt, QOpenGLExtraFunctions *gl, const QString &ca
                 const int have = aux ? qBound(0, aux->futureCount, 2) : 0;
                 for (int k = 0; k < 2; ++k) {
                     const GLuint tex = have > 0 ? aux->future[size_t(qMin(k, have - 1))] : sourceTexAt(0);
-                    gl->glActiveTexture(GL_TEXTURE0 + kFutureTextureUnit - k);
+                    gl->glActiveTexture(static_cast<GLenum>(GL_TEXTURE0 + kFutureTextureUnit - k));
                     gl->glBindTexture(GL_TEXTURE_2D, tex);
                     program->setUniformValue(k == 0 ? "u_futureTexture1" : "u_futureTexture2",
                                              kFutureTextureUnit - k);

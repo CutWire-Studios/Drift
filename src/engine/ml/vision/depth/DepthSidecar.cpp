@@ -141,6 +141,7 @@ Expected<> DepthSidecarWriter::writeFrame(TimeUs ptsUs, const float *disparity)
 {
     const int w = d->size.width();
     const int h = d->size.height();
+    const std::size_t ww = static_cast<std::size_t>(w);
     const size_t count = size_t(w) * size_t(h);
 
     float lo = std::numeric_limits<float>::max();
@@ -171,12 +172,12 @@ Expected<> DepthSidecarWriter::writeFrame(TimeUs ptsUs, const float *disparity)
     auto *high = reinterpret_cast<uchar *>(d->planes.data());
     uchar *low = high + count;
     for (int y = 0; y < h; ++y) {
-        const quint16 *row = d->quantised.data() + size_t(y) * w;
+        const quint16 *row = d->quantised.data() + static_cast<std::size_t>(y) * ww;
         quint16 prev = 0;
         for (int x = 0; x < w; ++x) {
             const quint16 delta = quint16(row[x] - prev);
             prev = row[x];
-            const size_t i = size_t(y) * w + x;
+            const size_t i = static_cast<std::size_t>(y) * ww + static_cast<std::size_t>(x);
             high[i] = uchar(delta >> 8);
             low[i] = uchar(delta & 0xff);
         }
@@ -276,6 +277,7 @@ std::shared_ptr<const DepthFrame> DepthSidecar::Impl::decode(int i) const
     const IndexEntry &e = index[size_t(i)];
     const int w = int(header.width);
     const int h = int(header.height);
+    const std::size_t ww = static_cast<std::size_t>(w);
     const size_t count = size_t(w) * size_t(h);
 
     if (!file.seek(qint64(e.offset)))
@@ -304,7 +306,7 @@ std::shared_ptr<const DepthFrame> DepthSidecar::Impl::decode(int i) const
     for (int y = 0; y < h; ++y) {
         quint16 value = 0;
         for (int x = 0; x < w; ++x) {
-            const size_t k = size_t(y) * w + x;
+            const size_t k = static_cast<std::size_t>(y) * ww + static_cast<std::size_t>(x);
             value = quint16(value + quint16((high[k] << 8) | low[k]));
             const float disparity = e.lo + float(value) * frameScale;
             const float n = (disparity - header.globalLo) * toNorm;
@@ -431,7 +433,8 @@ double DepthSidecar::sample(TimeUs sourceUs, double nx, double ny) const
     const int y1 = std::min(y0 + 1, h - 1);
     const double tx = fx - x0;
     const double ty = fy - y0;
-    const auto v = [&](int x, int y) { return double(frame->values[size_t(y) * w + x]); };
+    const std::size_t ww = static_cast<std::size_t>(w);
+    const auto v = [&](int x, int y) { return double(frame->values[static_cast<std::size_t>(y) * ww + static_cast<std::size_t>(x)]); };
     const double top = v(x0, y0) * (1.0 - tx) + v(x1, y0) * tx;
     const double bottom = v(x0, y1) * (1.0 - tx) + v(x1, y1) * tx;
     return (top * (1.0 - ty) + bottom * ty) / 65535.0;

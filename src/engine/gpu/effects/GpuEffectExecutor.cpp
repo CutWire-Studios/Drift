@@ -92,7 +92,8 @@ QImage GpuEffectExecutor::applyChain(const QList<ChainStep> &steps, const QImage
                 continue;
 
             const std::vector<const GlTarget *> sources{&current};
-            PipelineAux aux{step.depth};
+            PipelineAux aux;
+            aux.depth = step.depth;
             aux.frameRate = frameRate;
             GlTarget maskTarget;
             if (step.gpu->needsMask && !step.mask.isNull()) {
@@ -145,7 +146,7 @@ QImage GpuEffectExecutor::apply(const QString &cacheKey, const drift::GpuEffectD
 
         const QSize canvasSize = fallback.size();
         std::vector<GlTarget> sourceTargets;
-        sourceTargets.reserve(sources.size());
+        sourceTargets.reserve(static_cast<size_t>(sources.size()));
         bool promoteFailed = false;
         for (const QImage &src : sources) {
             // A null source (e.g. a transition side with no media) becomes

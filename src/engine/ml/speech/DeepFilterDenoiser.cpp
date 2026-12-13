@@ -323,9 +323,9 @@ std::vector<float> DeepFilterDenoiser::denoise(const std::vector<float> &pcm,
     // would produce an audible level jump. Initial values are the reference's.
     std::vector<float> erbState(kErbBands);
     std::vector<float> specState(kDfBins);
-    for (int b = 0; b < kErbBands; ++b)
+    for (size_t b = 0; b < kErbBands; ++b)
         erbState[b] = -60.0f + (-90.0f - -60.0f) * float(b) / float(kErbBands - 1);
-    for (int f = 0; f < kDfBins; ++f)
+    for (size_t f = 0; f < kDfBins; ++f)
         specState[f] = 0.001f + (0.0001f - 0.001f) * float(f) / float(kDfBins - 1);
 
     // The state as it stood at the first frame of the next window's run-up, so that window can
@@ -356,14 +356,14 @@ std::vector<float> DeepFilterDenoiser::denoise(const std::vector<float> &pcm,
         const int snapshotAt = std::max(0, winEnd - kWarmupFrames);
 
         for (int t = from; t < to; ++t) {
-            const int i = t - from;
+            const size_t i = static_cast<size_t>(t - from);
 
             if (t == snapshotAt) {
                 erbSnapshot = erbState;
                 specSnapshot = specState;
             }
 
-            for (int n = 0; n < kFftSize; ++n)
+            for (size_t n = 0; n < kFftSize; ++n)
                 d->timeBuf[n] = padded[size_t(t) * kHop + n] * d->window[n];
             d->fwdFn(d->fwdTx, d->specBuf, d->timeBuf, sizeof(float));
 
@@ -375,7 +375,7 @@ std::vector<float> DeepFilterDenoiser::denoise(const std::vector<float> &pcm,
             // ERB feature: mean power per band, to dB, then subtract an exponential running mean
             // and scale. The /40 and the 1e-10 floor are the reference's.
             float *erbOut = featErb.data() + size_t(i) * kErbBands;
-            for (int b = 0; b < kErbBands; ++b) {
+            for (size_t b = 0; b < kErbBands; ++b) {
                 float acc = 0.0f;
                 for (int k = 0; k < kFreqBins; ++k) {
                     const float w = d->erbFwd[size_t(k) * kErbBands + b];
@@ -392,14 +392,14 @@ std::vector<float> DeepFilterDenoiser::denoise(const std::vector<float> &pcm,
 
             // Spectral feature: the low bins divided by the square root of an exponential running
             // mean of their magnitude. Real and imaginary parts are separate tensor channels.
-            for (int f = 0; f < kDfBins; ++f) {
+            for (size_t f = 0; f < kDfBins; ++f) {
                 const float re = frameSpec[2 * f];
                 const float im = frameSpec[2 * f + 1];
                 const float mag = std::hypot(re, im);
                 specState[f] = mag * (1.0f - kNormAlpha) + specState[f] * kNormAlpha;
                 const float norm = std::sqrt(std::max(specState[f], 1e-12f));
-                featSpec[(size_t(0) * tin + i) * kDfBins + f] = re / norm;
-                featSpec[(size_t(1) * tin + i) * kDfBins + f] = im / norm;
+                featSpec[(size_t(0) * size_t(tin) + i) * kDfBins + f] = re / norm;
+                featSpec[(size_t(1) * size_t(tin) + i) * kDfBins + f] = im / norm;
             }
         }
 
@@ -435,13 +435,13 @@ std::vector<float> DeepFilterDenoiser::denoise(const std::vector<float> &pcm,
         std::vector<float> outSpec(size_t(kFreqBins) * 2, 0.0f);
 
         for (int t = winStart; t < winEnd; ++t) {
-            const int i = t - from;
+            const size_t i = static_cast<size_t>(t - from);
             const float *frameSpec = spec.data() + size_t(i) * kFreqBins * 2;
 
             // Broadcast the 32 band gains back over their bins and apply.
-            for (int k = 0; k < kFreqBins; ++k) {
+            for (size_t k = 0; k < kFreqBins; ++k) {
                 float gain = 0.0f;
-                for (int b = 0; b < kErbBands; ++b)
+                for (size_t b = 0; b < kErbBands; ++b)
                     gain += d->erbInv[size_t(b) * kFreqBins + k] * erbMask[size_t(i) * kErbBands + b];
                 outSpec[2 * k] = frameSpec[2 * k] * gain;
                 outSpec[2 * k + 1] = frameSpec[2 * k + 1] * gain;
@@ -450,15 +450,15 @@ std::vector<float> DeepFilterDenoiser::denoise(const std::vector<float> &pcm,
             // Deep filter over the low bins: a complex FIR across frames, replacing the masked
             // values entirely. Tap j reads frame (t + j - lookahead), so the filter spans two
             // frames either side of the current one.
-            for (int f = 0; f < kDfBins; ++f) {
+            for (size_t f = 0; f < kDfBins; ++f) {
                 float re = 0.0f;
                 float im = 0.0f;
                 for (int j = 0; j < kDfOrder; ++j) {
-                    const int src = i + j - kDfLookahead;
+                    const int src = static_cast<int>(i) + j - kDfLookahead;
                     if (src < 0 || src >= tin)
                         continue;
                     const float *s = spec.data() + size_t(src) * kFreqBins * 2;
-                    const size_t c = ((size_t(j) * tin + i) * kDfBins + f) * 2;
+                    const size_t c = ((size_t(j) * size_t(tin) + i) * kDfBins + f) * 2;
                     const float cr = dfCoefs[c];
                     const float ci = dfCoefs[c + 1];
                     re += s[2 * f] * cr - s[2 * f + 1] * ci;
@@ -474,7 +474,7 @@ std::vector<float> DeepFilterDenoiser::denoise(const std::vector<float> &pcm,
             d->invFn(d->invTx, d->timeBuf, d->specBuf, sizeof(float));
 
             float *dst = synth.data() + size_t(t) * kHop;
-            for (int n = 0; n < kFftSize; ++n)
+            for (size_t n = 0; n < kFftSize; ++n)
                 dst[n] += d->timeBuf[n] * d->window[n];
         }
 

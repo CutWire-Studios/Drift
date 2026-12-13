@@ -84,11 +84,11 @@ Expected<> denoiseAudioRange(const QString &input, TimeUs inUs, TimeUs outUs,
 
     // The model is mono, so each channel goes through separately and the stereo image is kept.
     std::vector<float> mono(size_t(have), 0.0f);
-    for (int ch = 0; ch < 2; ++ch) {
+    for (size_t ch = 0; ch < 2; ++ch) {
         for (int64_t i = 0; i < have; ++i)
             mono[size_t(i)] = interleaved[size_t(i) * 2 + ch];
 
-        const double base = 0.25 + 0.35 * ch;
+        const double base = 0.25 + 0.35 * static_cast<double>(ch);
         const std::vector<float> clean =
             dn.denoise(mono, [&](double f) { return report(base + 0.35 * f); });
         if (clean.empty())

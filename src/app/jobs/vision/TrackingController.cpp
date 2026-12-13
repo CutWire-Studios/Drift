@@ -2916,7 +2916,9 @@ bool TrackingController::addTarget(Clip &host, MotionTracker &tracker, const QSt
         }
         if (hadClipLock)
             reapplyHost(host.id, tracker.id);
-        drift::TrackerTarget target{targetClipId, targetMode};
+        drift::TrackerTarget target;
+        target.clipId = targetClipId;
+        target.mode = targetMode;
         target.via = via;
         target.zoom = zoom;
         target.centerOnTrack = center;
@@ -3000,7 +3002,9 @@ bool TrackingController::addTarget(Clip &host, MotionTracker &tracker, const QSt
         }
     }
     if (!found) {
-        drift::TrackerTarget target{targetClipId, targetMode};
+        drift::TrackerTarget target;
+        target.clipId = targetClipId;
+        target.mode = targetMode;
         int t = -1;
         int c = -1;
         if (targetMode == drift::TrackerTarget::Mode::FollowClip
@@ -3509,16 +3513,16 @@ QString TrackingController::applyTargets(const QString &clipId, const QString &t
                     const QPointF q2((moved.x() / px.width() - 0.5) * now.w, (moved.y() / px.height() - 0.5) * now.h);
                     return now.centre + rotated(q2, now.rotation);
                 };
-                const QPointF c = carry(centre0);
-                const QPointF e = carry(centre0 + QPointF(1.0, 0.0)) - c;
+                const QPointF carried = carry(centre0);
+                const QPointF e = carry(centre0 + QPointF(1.0, 0.0)) - carried;
                 Pose pose;
                 pose.t = frames[i].timelineUs - owner.timelineStart;
                 pose.rotation = rotation0 + (writesRotation ? qRadiansToDegrees(std::atan2(e.y(), e.x())) : 0.0);
                 const double scale = writesScale ? std::hypot(e.x(), e.y()) : 1.0;
                 pose.w = w0 * scale;
                 pose.h = h0 * scale;
-                pose.x = c.x() - pose.w / 2.0;
-                pose.y = c.y() - pose.h / 2.0;
+                pose.x = carried.x() - pose.w / 2.0;
+                pose.y = carried.y() - pose.h / 2.0;
                 poses.append(pose);
             }
             unwrapRotation(&poses);

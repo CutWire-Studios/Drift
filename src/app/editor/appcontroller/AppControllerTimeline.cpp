@@ -345,7 +345,13 @@ void AppController::startFocusedClipLoudness(bool normalize, double targetLufs)
     if (!isValidClipIndex(m_selectedTrack, m_selectedClip)) {
         emit loudnessFinished({.ok = false,
                                .detail = normalize ? tr("Select a clip to normalize")
-                                                   : tr("Select a clip to measure")});
+                                                   : tr("Select a clip to measure"),
+                               .error = {},
+                               .lufs = 0.0,
+                               .truePeakDb = 0.0,
+                               .duration = 0.0,
+                               .targetLufs = 0.0,
+                               .clipping = false});
         return;
     }
     // The clip is tracked by id: the selection indices can move while the measurement runs.
@@ -393,16 +399,34 @@ void AppController::startFocusedClipLoudness(bool normalize, double targetLufs)
                     return;
                 drift::LoudnessOutcome result;
                 if (!measured.ok) {
-                    result = {.ok = false, .detail = tr("No audio in range")};
+                    result = {.ok = false,
+                              .detail = tr("No audio in range"),
+                              .error = {},
+                              .lufs = 0.0,
+                              .truePeakDb = 0.0,
+                              .duration = 0.0,
+                              .targetLufs = 0.0,
+                              .clipping = false};
                 } else if (!normalize) {
                     result = {.ok = true,
+                              .detail = {},
+                              .error = {},
                               .lufs = measured.integratedLufs,
                               .truePeakDb = measured.truePeakDb,
-                              .duration = measured.durationSeconds};
+                              .duration = measured.durationSeconds,
+                              .targetLufs = 0.0,
+                              .clipping = false};
                 } else {
                     const QPair<int, int> at = self->m_mcpController->locateClip(clipId);
                     if (at.first < 0) {
-                        result = {.ok = false, .detail = tr("The clip is no longer in the timeline")};
+                        result = {.ok = false,
+                                  .detail = tr("The clip is no longer in the timeline"),
+                                  .error = {},
+                                  .lufs = 0.0,
+                                  .truePeakDb = 0.0,
+                                  .duration = 0.0,
+                                  .targetLufs = 0.0,
+                                  .clipping = false};
                     } else {
                         const QJsonObject gain = self->m_mcpController
                                                      ->applyNormalizeGain(at.first, at.second,
@@ -3707,7 +3731,7 @@ AppController::GapCloseResult AppController::closeGapAllTracksAt(int trackIndex,
         return t >= 0 && t < before.tracks().size() ? localizedTrackLabel(before.tracks().at(t))
                                                     : QString::number(t);
     };
-    const auto clipLabel = [this, &before](const QString &id) {
+    const auto clipLabel = [&before](const QString &id) {
         for (const drift::Track &track : before.tracks())
             for (const drift::Clip &clip : track.clips)
                 if (clip.id == id)
@@ -4033,8 +4057,8 @@ AppController::SequenceResult AppController::setTrackSequence(int trackIndex, co
             continue;
         drift::Clip clip;
         QString code;
-        if (const auto built = buildClipFromAsset(entry.assetIndex, trackIndex, entry.srcInUs, entry.srcOutUs, &clip, &code); !built)
-            return fail(code.toLatin1().constData(), QStringLiteral("Entry %1: %2").arg(i).arg(built.error()));
+        if (const auto clipBuilt = buildClipFromAsset(entry.assetIndex, trackIndex, entry.srcInUs, entry.srcOutUs, &clip, &code); !clipBuilt)
+            return fail(code.toLatin1().constData(), QStringLiteral("Entry %1: %2").arg(i).arg(clipBuilt.error()));
         built.insert(i, clip);
     }
 
@@ -5030,7 +5054,7 @@ int AppController::addBookmarksAtTimes(const QList<double> &times, double from, 
             ++n;
             continue;
         }
-        marks.append(drift::Bookmark{at, QStringLiteral("%1 %2").arg(labelPrefix).arg(n)});
+        marks.append(drift::Bookmark{at, QStringLiteral("%1 %2").arg(labelPrefix).arg(n), {}});
         ++added;
         ++n;
     }
@@ -5151,7 +5175,7 @@ int AppController::importClipChapters(int trackIndex, int clipIndex)
             continue;
 
         const QString title = ch.title.trimmed();
-        marks.append(drift::Bookmark{at, title.isEmpty() ? tr("Chapter %1").arg(i + 1) : title});
+        marks.append(drift::Bookmark{at, title.isEmpty() ? tr("Chapter %1").arg(i + 1) : title, {}});
         ++added;
     }
 

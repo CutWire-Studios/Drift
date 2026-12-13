@@ -36,8 +36,8 @@ QList<SilenceSpan> findSilence(const float *mono, qint64 frames, int sampleRate,
         if (quiet && run < 0)
             run = w;
         if (!quiet && run >= 0) {
-            const double start = run * winSeconds;
-            const double end = w * winSeconds;
+            const double start = static_cast<double>(run) * winSeconds;
+            const double end = static_cast<double>(w) * winSeconds;
             if (end - start >= params.minSilence) {
                 SilenceSpan span;
                 span.start = run == 0 ? start : start + params.padding;
@@ -97,7 +97,8 @@ AudioOffsetResult findAudioOffset(const std::vector<float> &anchorIn, const std:
 
     // Spectra hold size/2 + 1 complex bins; the spare floats keep a packed Nyquist from overrunning.
     const size_t specFloats = size_t(size) + 4;
-    AlignedBuffer timeA(size), timeB(size), specA(specFloats), specB(specFloats), corr(size);
+    const size_t sizeCount = size_t(size);
+    AlignedBuffer timeA(sizeCount), timeB(sizeCount), specA(specFloats), specB(specFloats), corr(sizeCount);
     if (!timeA.data || !timeB.data || !specA.data || !specB.data || !corr.data)
         return result;
 

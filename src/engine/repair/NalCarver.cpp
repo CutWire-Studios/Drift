@@ -403,10 +403,10 @@ Candidate probe(RepairFile &file, int64_t begin, int64_t end, const CarveOptions
 QByteArray readX264Options(RepairFile &file, int64_t payload, int64_t len)
 {
     const QByteArray sei = file.read(payload, std::min<int64_t>(len, 8192));
-    const int at = sei.indexOf("options: ");
+    const qsizetype at = sei.indexOf("options: ");
     if (at < 0 || !sei.contains("x264"))
         return {};
-    int stop = sei.indexOf('\0', at);
+    qsizetype stop = sei.indexOf('\0', at);
     if (stop < 0)
         stop = sei.size();
     return sei.mid(at + 9, stop - at - 9);

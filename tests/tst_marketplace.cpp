@@ -606,7 +606,7 @@ void TestMarketplace::communityRoutesByKind()
     for (const QString &kind : {QStringLiteral("effect"), QStringLiteral("look"), QStringLiteral("effect-template")}) {
         community.setHandler(kind, [&received, kind](const QString &path) {
             QFile f(path);
-            f.open(QIODevice::ReadOnly);
+            static_cast<void>(f.open(QIODevice::ReadOnly));
             received.insert(kind, f.readAll());
             return QStringLiteral("installed-") + kind;
         });

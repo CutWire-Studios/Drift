@@ -1421,7 +1421,14 @@ QString AppController::createTimeline(const QString &name, const QString &folder
     }
 
     drift::TrackList tracks;
-    tracks.append(drift::Track{.type = drift::TrackType::Video});
+    tracks.append(drift::Track{.id = {},
+                               .type = drift::TrackType::Video,
+                               .clips = {},
+                               .transitions = {},
+                               .name = {},
+                               .generatedBy = {},
+                               .parentTrackId = {},
+                               .spanEndTrackId = {}});
     drift::MediaAsset asset;
     asset.kind = drift::MediaKind::Composite;
     asset.name = timelineName;

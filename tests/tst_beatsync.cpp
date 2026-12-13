@@ -66,7 +66,7 @@ void BeatSyncTest::tracksJitteredClickTrack()
 
     const AudioBeatAnalysis a = AudioOnsets::analyze(pcm.data(), int(pcm.size()), kRate, 0.0);
     QVERIFY2(std::abs(a.bpm - bpm) < bpm * 0.02, qPrintable(QStringLiteral("bpm %1").arg(a.bpm)));
-    QVERIFY(a.beats.size() >= truth.size() - 2);
+    QVERIFY(a.beats.size() >= static_cast<qsizetype>(truth.size()) - 2);
 
     int matched = 0;
     for (const double t : truth) {

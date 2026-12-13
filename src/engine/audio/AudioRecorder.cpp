@@ -32,9 +32,9 @@ void unpackToStereoFloat(const char *srcBytes, qint64 byteCount, const QAudioFor
     switch (format.sampleFormat()) {
     case QAudioFormat::Float: {
         const auto *src = reinterpret_cast<const float *>(srcBytes);
-        for (int f = 0; f < frames; ++f) {
-            float left = src[f * channels];
-            float right = channels > 1 ? src[f * channels + 1] : left;
+        for (std::size_t f = 0; f < static_cast<std::size_t>(frames); ++f) {
+            float left = src[f * static_cast<std::size_t>(channels)];
+            float right = channels > 1 ? src[f * static_cast<std::size_t>(channels) + 1] : left;
             outStereo[f * 2] = left;
             outStereo[f * 2 + 1] = right;
         }
@@ -43,9 +43,9 @@ void unpackToStereoFloat(const char *srcBytes, qint64 byteCount, const QAudioFor
     case QAudioFormat::Int16: {
         const auto *src = reinterpret_cast<const int16_t *>(srcBytes);
         constexpr float kScale = 1.0f / 32768.0f;
-        for (int f = 0; f < frames; ++f) {
-            float left = static_cast<float>(src[f * channels]) * kScale;
-            float right = channels > 1 ? static_cast<float>(src[f * channels + 1]) * kScale : left;
+        for (std::size_t f = 0; f < static_cast<std::size_t>(frames); ++f) {
+            float left = static_cast<float>(src[f * static_cast<std::size_t>(channels)]) * kScale;
+            float right = channels > 1 ? static_cast<float>(src[f * static_cast<std::size_t>(channels) + 1]) * kScale : left;
             outStereo[f * 2] = left;
             outStereo[f * 2 + 1] = right;
         }
@@ -54,9 +54,9 @@ void unpackToStereoFloat(const char *srcBytes, qint64 byteCount, const QAudioFor
     case QAudioFormat::Int32: {
         const auto *src = reinterpret_cast<const int32_t *>(srcBytes);
         constexpr float kScale = 1.0f / 2147483648.0f;
-        for (int f = 0; f < frames; ++f) {
-            float left = static_cast<float>(src[f * channels]) * kScale;
-            float right = channels > 1 ? static_cast<float>(src[f * channels + 1]) * kScale : left;
+        for (std::size_t f = 0; f < static_cast<std::size_t>(frames); ++f) {
+            float left = static_cast<float>(src[f * static_cast<std::size_t>(channels)]) * kScale;
+            float right = channels > 1 ? static_cast<float>(src[f * static_cast<std::size_t>(channels) + 1]) * kScale : left;
             outStereo[f * 2] = left;
             outStereo[f * 2 + 1] = right;
         }
@@ -65,9 +65,9 @@ void unpackToStereoFloat(const char *srcBytes, qint64 byteCount, const QAudioFor
     case QAudioFormat::UInt8: {
         const auto *src = reinterpret_cast<const uint8_t *>(srcBytes);
         constexpr float kScale = 1.0f / 128.0f;
-        for (int f = 0; f < frames; ++f) {
-            float left = (static_cast<float>(src[f * channels]) - 128.0f) * kScale;
-            float right = channels > 1 ? (static_cast<float>(src[f * channels + 1]) - 128.0f) * kScale : left;
+        for (std::size_t f = 0; f < static_cast<std::size_t>(frames); ++f) {
+            float left = (static_cast<float>(src[f * static_cast<std::size_t>(channels)]) - 128.0f) * kScale;
+            float right = channels > 1 ? (static_cast<float>(src[f * static_cast<std::size_t>(channels) + 1]) - 128.0f) * kScale : left;
             outStereo[f * 2] = left;
             outStereo[f * 2 + 1] = right;
         }
@@ -212,7 +212,7 @@ private:
         const int frames = static_cast<int>(stereoPcm.size() / 2);
         const int samplesPerPeak = std::max(1, m_sampleRate / 50);
 
-        for (int i = 0; i < frames; ++i) {
+        for (std::size_t i = 0; i < static_cast<std::size_t>(frames); ++i) {
             const float sampleL = std::abs(stereoPcm[i * 2]);
             const float sampleR = std::abs(stereoPcm[i * 2 + 1]);
             const float framePeak = std::max(sampleL, sampleR);

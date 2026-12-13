@@ -69,7 +69,14 @@ QVariantMap AppController::insertTitleTemplate(const QString &templateId, double
             }
         }
         if (target < 0) {
-            tracks.insert(ceiling, drift::Track{.type = type});
+            tracks.insert(ceiling, drift::Track{.id = {},
+                                                .type = type,
+                                                .clips = {},
+                                                .transitions = {},
+                                                .name = {},
+                                                .generatedBy = {},
+                                                .parentTrackId = {},
+                                                .spanEndTrackId = {}});
             target = ceiling;
         }
         ceiling = target;

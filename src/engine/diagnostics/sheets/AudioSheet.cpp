@@ -135,7 +135,7 @@ Spectrogram logSpectrogram(const float *mono, qint64 frames, int sampleRate, int
     RealFft fft(kSpecFft);
     if (!mono || frames <= 0 || columns <= 0 || rows <= 0 || !fft.ok())
         return out;
-    const int hop = std::max<qint64>(64, frames / columns);
+    const int hop = static_cast<int>(std::max<qint64>(64, frames / columns));
     const qint64 padded = frames + kSpecFft;
     const int count = int(std::max<qint64>(1, 1 + (padded - kSpecFft) / hop));
 
@@ -597,14 +597,14 @@ QImage render(const Input &in, const Options &opt)
             for (int c = 0; c < cols; ++c) {
                 const qint64 a0 = n * c / cols;
                 const qint64 a1 = std::max(a0 + 1, n * (c + 1) / cols);
-                float lo = 0.0f;
+                float loSample = 0.0f;
                 float hi = 0.0f;
                 for (qint64 i = a0; i < a1 && i < n; ++i) {
-                    lo = std::min(lo, in.mono[i]);
+                    loSample = std::min(loSample, in.mono[i]);
                     hi = std::max(hi, in.mono[i]);
                 }
                 const double yl = mid - std::clamp(double(hi) / sc, -1.0, 1.0) * half;
-                const double yh = mid - std::clamp(double(lo) / sc, -1.0, 1.0) * half;
+                const double yh = mid - std::clamp(double(loSample) / sc, -1.0, 1.0) * half;
                 p.drawLine(QPointF(l.rect.left() + c + 0.5, yl), QPointF(l.rect.left() + c + 0.5, std::max(yh, yl + 1.0)));
             }
         }

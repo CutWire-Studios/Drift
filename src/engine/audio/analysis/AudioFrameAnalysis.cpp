@@ -208,7 +208,7 @@ std::shared_ptr<const OnsetTimes> onsetsFor(const drift::Project &project, const
 
         QMutexLocker lock(&onsetCacheMutex());
         auto &cache = onsetCache();
-        for (int i = cache.size() - 1; i >= 0; --i) {
+        for (qsizetype i = cache.size() - 1; i >= 0; --i) {
             if (cache.at(i).key == key)
                 cache.removeAt(i);
         }
@@ -269,11 +269,11 @@ QByteArray AudioFrame::rgba() const
 {
     QByteArray out(kTextureBins * 2 * 4, '\0');
     auto *pixels = reinterpret_cast<unsigned char *>(out.data());
-    for (int row = 0; row < 2; ++row) {
+    for (std::size_t row = 0; row < 2; ++row) {
         const std::array<float, 512> &values = row == 0 ? spectrum : wave;
-        for (int x = 0; x < kTextureBins; ++x) {
+        for (std::size_t x = 0; x < static_cast<std::size_t>(kTextureBins); ++x) {
             const auto byte = static_cast<unsigned char>(std::lround(unit(values[x]) * 255.0f));
-            unsigned char *px = pixels + (row * kTextureBins + x) * 4;
+            unsigned char *px = pixels + (row * static_cast<std::size_t>(kTextureBins) + x) * 4;
             px[0] = px[1] = px[2] = byte;
             px[3] = 255;
         }
@@ -290,10 +290,10 @@ AudioFrame analyzeWindow(const float *mono, int sampleRate)
     AudioFrame frame;
 
     constexpr int kWavePerBin = kWindowFrames / kTextureBins;
-    for (int x = 0; x < kTextureBins; ++x) {
+    for (std::size_t x = 0; x < static_cast<std::size_t>(kTextureBins); ++x) {
         double sum = 0.0;
         for (int j = 0; j < kWavePerBin; ++j)
-            sum += mono[x * kWavePerBin + j];
+            sum += mono[x * static_cast<std::size_t>(kWavePerBin) + static_cast<std::size_t>(j)];
         frame.wave[x] = unit((sum / kWavePerBin + 1.0) / 2.0);
     }
 
@@ -325,7 +325,7 @@ AudioFrame analyzeWindow(const float *mono, int sampleRate)
     const double magnitudeScale = 2.0 / windowSum;
     std::vector<double> db(kFftBins);
     std::vector<double> power(kFftBins);
-    for (int i = 0; i < kFftBins; ++i) {
+    for (std::size_t i = 0; i < static_cast<std::size_t>(kFftBins); ++i) {
         const double re = out.get()[2 * i];
         const double im = out.get()[2 * i + 1];
         const double magnitude = std::hypot(re, im) * magnitudeScale;
@@ -337,30 +337,31 @@ AudioFrame analyzeWindow(const float *mono, int sampleRate)
     // none at the bottom of the range; they read the FFT bin nearest their centre.
     constexpr double kLowest = std::numeric_limits<double>::lowest();
     std::vector<double> maxDb(kTextureBins, kLowest);
-    for (int i = 0; i < kFftBins; ++i) {
+    for (std::size_t i = 0; i < static_cast<std::size_t>(kFftBins); ++i) {
         const double hz = static_cast<double>(i) * sampleRate / kWindowFrames;
         if (hz < kMinHz || hz >= kMaxHz)
             continue;
-        const int k = std::min(kTextureBins - 1,
+        const std::size_t k = static_cast<std::size_t>(std::min(kTextureBins - 1,
                                static_cast<int>(std::floor(std::log(hz / kMinHz) / std::log(kLogRatio)
-                                                           * kTextureBins)));
+                                                           * kTextureBins))));
         maxDb[k] = std::max(maxDb[k], db[i]);
     }
-    for (int k = 0; k < kTextureBins; ++k) {
+    for (std::size_t k = 0; k < static_cast<std::size_t>(kTextureBins); ++k) {
         if (maxDb[k] != kLowest)
             continue;
-        const double centre = kMinHz * std::pow(kMaxHz / kMinHz, (k + 0.5) / kTextureBins);
+        const double centre =
+            kMinHz * std::pow(kMaxHz / kMinHz, (static_cast<double>(k) + 0.5) / kTextureBins);
         const int i = std::clamp(static_cast<int>(std::lround(centre * kWindowFrames / sampleRate)), 0,
                                  kFftBins - 1);
-        maxDb[k] = db[i];
+        maxDb[k] = db[static_cast<std::size_t>(i)];
     }
-    for (int k = 0; k < kTextureBins; ++k)
+    for (std::size_t k = 0; k < static_cast<std::size_t>(kTextureBins); ++k)
         frame.spectrum[k] = ratio(maxDb[k], kSpectrumLowDb, kSpectrumHighDb);
 
     // Mean power of the bins below 150 Hz, DC included.
     double bassPower = 0.0;
     int bassBins = 0;
-    for (int i = 0; i < kFftBins && static_cast<double>(i) * sampleRate / kWindowFrames < kBassHz; ++i) {
+    for (std::size_t i = 0; i < static_cast<std::size_t>(kFftBins) && static_cast<double>(i) * sampleRate / kWindowFrames < kBassHz; ++i) {
         bassPower += power[i];
         ++bassBins;
     }

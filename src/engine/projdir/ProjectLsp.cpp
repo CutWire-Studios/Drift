@@ -119,9 +119,9 @@ QList<QJsonObject> ProjectLsp::publish()
 
 bool ProjectLsp::keyAt(const QByteArray &text, int line, int character, KeyAt *out)
 {
-    int offset = 0;
+    qsizetype offset = 0;
     for (int l = 0; l < line; ++l) {
-        const int next = text.indexOf('\n', offset);
+        const qsizetype next = text.indexOf('\n', offset);
         if (next < 0)
             return false;
         offset = next + 1;

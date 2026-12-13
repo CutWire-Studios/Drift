@@ -1859,7 +1859,7 @@ void EngineTest::sceneCameraClipDrivesTheWholeTimeline()
     drift::Project project;
     project.setResolution(canvas.width(), canvas.height());
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
     project.ensureTrackIds();
 
     // A small card dead centre, so a pan has room to move it without clipping.
@@ -1869,7 +1869,7 @@ void EngineTest::sceneCameraClipDrivesTheWholeTimeline()
     card.path = whitePath;
     card.timelineDuration = drift::secondsToUs(4.0);
     card.srcOut = card.timelineDuration;
-    setTestRect(card, {60.0}, {60.0}, {40.0}, {40.0});
+    setTestRect(card, 60.0, 60.0, 40.0, 40.0);
     project.tracks()[0].clips.append(card);
 
     FrameCompositor compositor;
@@ -2107,7 +2107,7 @@ void EngineTest::clipGizmoWorksThroughAView()
 
     // A camera at rest with the clip's own lens is the clip's own eye: same gizmo either way.
     const drift::SceneCamera3d rest = legacyCamera(pose.canvas, 0, 0, 0, 0, 0, 0, pose.pose3d.perspective);
-    View restView{true, drift::cameraViewProjection(rest, pose.canvas)};
+    View restView{true, drift::cameraViewProjection(rest, pose.canvas), false, {}, {}, {}};
     const Geometry legacy = geometry(pose, Tool::Move, Orientation::World, scale);
     const Geometry viewed = geometry(pose, Tool::Move, Orientation::World, scale, 1.0, restView);
     QVERIFY(legacy.valid && viewed.valid);
@@ -2124,7 +2124,7 @@ void EngineTest::clipGizmoWorksThroughAView()
     // to where the centre would be 60 px further along X moves the clip by exactly that.
     const drift::SceneCamera3d camera = legacyCamera(pose.canvas, 140, 0, 300, 12, -30, 0, pose.pose3d.perspective);
     const QMatrix4x4 worldToCanvas = drift::cameraViewProjection(camera, pose.canvas);
-    const View view{true, worldToCanvas};
+    const View view{true, worldToCanvas, false, {}, {}, {}};
     const auto onOverlay = [&](const QVector3D &world) {
         const QVector4D h = worldToCanvas.map(QVector4D(world, 1.f));
         return QPointF(h.x() / h.w(), h.y() / h.w()) * scale;
@@ -2682,8 +2682,8 @@ void EngineTest::depthOcclusionHidesLayerBehindNearerPixels()
 
     drift::Project project;
     project.setResolution(canvas.width(), canvas.height());
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video}); // top
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video}); // bottom
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}}); // top
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}}); // bottom
 
     drift::Clip below;
     below.id = QStringLiteral("below");
@@ -2735,7 +2735,7 @@ void EngineTest::depthOcclusionHidesLayerBehindNearerPixels()
     middle.id = QStringLiteral("middle");
     middle.path = bluePath;
     middle.depthPath.clear();
-    project.tracks().insert(1, drift::Track{.type = drift::TrackType::Video});
+    project.tracks().insert(1, drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
     project.tracks()[1].clips.append(middle);
     QVERIFY(compositor.compositeAt(500'000).pixelColor(8, 18).red() > 200);
 
@@ -3977,7 +3977,7 @@ void EngineTest::compositorRendersProceduralClip()
     drift::Project project;
     project.setResolution(200, 100);
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Shape});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Shape, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
     drift::Clip clip;
     clip.id = QStringLiteral("proc");
     clip.type = drift::ClipType::Procedural;
@@ -4161,7 +4161,7 @@ void EngineTest::compositorRendersModelClip()
     drift::Project project;
     project.setResolution(200, 100);
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Shape});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Shape, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
     drift::Clip clip;
     clip.id = QStringLiteral("model");
     clip.type = drift::ClipType::Model3d;
@@ -7551,7 +7551,7 @@ void EngineTest::clipReaderAppliesDisplayRotation()
     project.setResolution(expectedSize.width(), expectedSize.height());
     project.setFps(30);
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
 
     drift::Clip clip;
     clip.id = QStringLiteral("rot");
@@ -7674,8 +7674,8 @@ void EngineTest::hardwareDecodeSurvivesScrubbing()
     project.setFps(25);
     project.tracks().clear();
     // Two overlapping clips of one file: shares a reader, halves the hw preview cache.
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
     for (int t = 0; t < 2; ++t) {
         drift::Clip c;
         c.id = QStringLiteral("c%1").arg(t);
@@ -7737,7 +7737,7 @@ void EngineTest::vaapiPreviewMatchesSoftwareDecode()
         project.setResolution(size.width(), size.height());
         project.setFps(25);
         project.tracks().clear();
-        project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+        project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
 
         drift::Clip clip;
         clip.id = QStringLiteral("hd");
@@ -8120,7 +8120,7 @@ void EngineTest::cudaInteropUploadsAFrameWithoutBlanking()
     project.setResolution(640, 480);
     project.setFps(30);
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
 
     drift::Clip clip;
     clip.id = QStringLiteral("cuda");
@@ -8228,16 +8228,16 @@ void EngineTest::diagnosticsReportTextIsPinned()
     debug.codecs = {{.name = QStringLiteral("H264"), .software = true, .hardware = true,
                      .softwareName = QStringLiteral("h264"), .hardwareName = QStringLiteral("h264_vaapi")},
                     {.name = QStringLiteral("AV1"), .software = true, .hardware = false,
-                     .softwareName = QStringLiteral("libdav1d")}};
+                     .softwareName = QStringLiteral("libdav1d"), .hardwareName = {}}};
     debug.encoders = {{.name = QStringLiteral("H264"), .software = true, .hardware = true,
                        .softwareName = QStringLiteral("libx264"),
                        .hardwareName = QStringLiteral("h264_nvenc, h264_vaapi")},
-                      {.name = QStringLiteral("VP8")}};
+                      {.name = QStringLiteral("VP8"), .software = false, .hardware = false, .softwareName = {}, .hardwareName = {}}};
     debug.hints = {{.id = QStringLiteral("one"), .title = QStringLiteral("First hint"),
                     .detail = QStringLiteral("Do the first thing."),
-                    .command = QStringLiteral("flatpak install x")},
+                    .command = QStringLiteral("flatpak install x"), .action = {}},
                    {.id = QStringLiteral("two"), .title = QStringLiteral("Second hint"),
-                    .detail = QStringLiteral("Do the second thing."), .action = QStringLiteral("addons")}};
+                    .detail = QStringLiteral("Do the second thing."), .command = {}, .action = QStringLiteral("addons")}};
     const QString codecTables = QStringLiteral(
         "\n## Video decoders\n"
         "| Codec | Software | Hardware | SW | HW |\n"
@@ -8268,10 +8268,10 @@ void EngineTest::diagnosticsReportTextIsPinned()
                          .entries = {{.label = QStringLiteral("Renderer"), .value = QStringLiteral("Test GL")},
                                      {.label = QStringLiteral("Frames dropped"), .value = QStringLiteral("3")}}};
     playback.hints = {{.id = QStringLiteral("cadence-beat"), .title = QStringLiteral("Cadence"),
-                       .detail = QStringLiteral("Motion judders.")}};
+                       .detail = QStringLiteral("Motion judders."), .command = {}, .action = {}}};
     const QList<drift::BenchmarkResult> benchmarks{
         {.key = QStringLiteral("reference"),
-         .path = QStringLiteral("/tmp/bench.mp4"),
+         .path = QStringLiteral("/tmp/bench.mp4"), .error = {},
          .source = QStringLiteral("h264 1920x1080 @ 60.00 fps"),
          .sourceFps = 60.0,
          .decoder = QStringLiteral("h264"),
@@ -8286,7 +8286,7 @@ void EngineTest::diagnosticsReportTextIsPinned()
          .frameBudgetMs = 1000.0 / 60.0},
         {.key = QStringLiteral("timeline"),
          .path = QStringLiteral("/tmp/clip.mov"),
-         .error = QStringLiteral("That file has no video stream.")},
+         .error = QStringLiteral("That file has no video stream."), .source = {}, .sourceFps = 0.0, .decoder = {}, .hardware = false, .uploadPath = {}, .decodePerFrameMs = 0.0, .readbackPerFrameMs = 0.0, .readbackCostMs = 0.0, .hasComposite = false, .compositePerFrameMs = 0.0, .compositeCostMs = 0.0, .frameBudgetMs = 0.0},
     };
     QCOMPARE(PlaybackDiagnostics::formatPlainText(playback, benchmarks),
              QStringLiteral("# Drift playback diagnostics\n\n"
@@ -8311,7 +8311,7 @@ void EngineTest::diagnosticsReportTextIsPinned()
     // No live rows, no findings, no timeline clip, and no GPU compositor to time.
     const QList<drift::BenchmarkResult> bare{
         {.key = QStringLiteral("reference"),
-         .path = QStringLiteral("/tmp/bench.mp4"),
+         .path = QStringLiteral("/tmp/bench.mp4"), .error = {},
          .source = QStringLiteral("vp9 1280x720 @ 30.00 fps"),
          .sourceFps = 30.0,
          .decoder = QStringLiteral("vp9_vaapi"),
@@ -8319,7 +8319,7 @@ void EngineTest::diagnosticsReportTextIsPinned()
          .uploadPath = QStringLiteral("vaapi"),
          .decodePerFrameMs = 2.0,
          .readbackPerFrameMs = 2.0,
-         .readbackCostMs = 0.0},
+         .readbackCostMs = 0.0, .hasComposite = false, .compositePerFrameMs = 0.0, .compositeCostMs = 0.0, .frameBudgetMs = 0.0},
     };
     QCOMPARE(PlaybackDiagnostics::formatPlainText(drift::PlaybackDiagnosticsInfo{}, bare),
              QStringLiteral("# Drift playback diagnostics\n\n"
@@ -8587,7 +8587,7 @@ void EngineTest::cudaInteropSurvivesTwoDecoders()
     project.setResolution(640, 480);
     project.setFps(30);
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
     for (int i = 0; i < 2; ++i) {
         drift::Clip clip;
         clip.id = QStringLiteral("clip%1").arg(i);
@@ -9139,7 +9139,7 @@ void EngineTest::sequentialVideoCutsBuildPreviewScenes()
     project.setResolution(128, 72);
     project.setFps(25);
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
     for (int i = 0; i < kClips; ++i) {
         drift::Clip clip;
         clip.id = QStringLiteral("cut-%1").arg(i);
@@ -9379,7 +9379,7 @@ void EngineTest::audioMixerOverlappingSameFileClips()
     constexpr drift::TimeUs kSpanUs = kBStartUs + kClipDurUs;
 
     drift::Project project;
-    drift::Track track{.type = drift::TrackType::Audio};
+    drift::Track track{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
 
     drift::Clip a;
     a.id = QStringLiteral("clip-a");
@@ -9564,7 +9564,7 @@ void EngineTest::compositorDefaultRenderStaysFullResolution()
     drift::Project project;
     project.setResolution(192, 108);
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Shape});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Shape, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
 
     drift::Clip clip;
     clip.id = QStringLiteral("shape");
@@ -9590,7 +9590,7 @@ void EngineTest::compositorPreviewScaleRendersLowerResolution()
     drift::Project project;
     project.setResolution(192, 108);
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Shape});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Shape, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
 
     drift::Clip clip;
     clip.id = QStringLiteral("shape");
@@ -9623,7 +9623,7 @@ void EngineTest::compositorPreviewScaleMapsProjectPixelLayout()
     drift::Project project;
     project.setResolution(200, 100);
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Shape});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Shape, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
 
     drift::Clip clip;
     clip.id = QStringLiteral("shape");
@@ -9703,7 +9703,7 @@ void EngineTest::compositorAppliesFaceWarpFromBakedTrack()
         drift::Project project;
         project.setResolution(64, 64);
         project.tracks().clear();
-        project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+        project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
 
         drift::Clip clip;
         clip.id = QStringLiteral("c");
@@ -9766,8 +9766,8 @@ void EngineTest::compositorAppliesMultiplyBlendMode()
         drift::Project project;
         project.setResolution(64, 64);
         project.tracks().clear();
-        project.tracks().append(drift::Track{.type = drift::TrackType::Shape});
-        project.tracks().append(drift::Track{.type = drift::TrackType::Shape});
+        project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Shape, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
+        project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Shape, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
 
         // Index 0 is the topmost track and composites in front, so the
         // multiplied foreground goes on track 0 and the background on track 1.
@@ -9840,8 +9840,8 @@ void EngineTest::compositorAppliesExtendedBlendModes()
     drift::Project project;
     project.setResolution(64, 64);
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Shape});
-    project.tracks().append(drift::Track{.type = drift::TrackType::Shape});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Shape, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Shape, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
 
     drift::Clip top;
     top.id = QStringLiteral("top");
@@ -9936,7 +9936,7 @@ void EngineTest::compositorRendersCompositeClip()
     inner.shapeStyle.kind = drift::ShapeKind::Rectangle;
     inner.shapeStyle.setSolidFill(QColor(255, 0, 0));
     const QString sequenceId =
-        project.addSequence({drift::Track{.type = drift::TrackType::Shape, .clips = {inner}}});
+        project.addSequence({drift::Track{.id = {}, .type = drift::TrackType::Shape, .clips = {inner}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}}});
 
     // The instance starts 1 s into the composite and draws it into the top-left quarter.
     drift::Clip outer;
@@ -9987,7 +9987,7 @@ void EngineTest::audioMixerPlaysCompositeClip()
     inner.srcIn = kInnerSrcInUs;
     inner.srcOut = kInnerSrcInUs + inner.timelineDuration;
     const QString sequenceId =
-        project.addSequence({drift::Track{.type = drift::TrackType::Audio, .clips = {inner}}});
+        project.addSequence({drift::Track{.id = {}, .type = drift::TrackType::Audio, .clips = {inner}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}}});
 
     drift::Clip outer;
     outer.id = QStringLiteral("outer");
@@ -10022,7 +10022,7 @@ void EngineTest::compositorRendersShapeClip()
     drift::Project project;
     project.setResolution(128, 128);
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Shape});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Shape, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
 
     drift::Clip clip;
     clip.id = QStringLiteral("shape");
@@ -10338,7 +10338,7 @@ void EngineTest::compositorOnlyPresetsUseCompositorPath()
     QVERIFY(bloom);
     QVERIFY(bloom->isGpu);
     QVERIFY(bloom->gpu.valid);
-    QCOMPARE(buildFilterGraphForEffect({.catalogId = bloom->meta.id}), QString());
+    QCOMPARE(buildFilterGraphForEffect({.name = {}, .parameters = {}, .paramKeyframes = {}, .catalogId = bloom->meta.id, .enabled = true, .fromStyle = false}), QString());
 
     if (!GpuEffectExecutor::instance().isAvailable())
         QSKIP("OpenGL offscreen context unavailable");
@@ -10376,7 +10376,7 @@ void EngineTest::effectPackageLoaderParsesGaussianBlur()
     QVERIFY(cataloged);
     QVERIFY(cataloged->isGpu);
     QVERIFY(cataloged->gpu.valid);
-    QCOMPARE(buildFilterGraphForEffect({.catalogId = cataloged->meta.id}), QString());
+    QCOMPARE(buildFilterGraphForEffect({.name = {}, .parameters = {}, .paramKeyframes = {}, .catalogId = cataloged->meta.id, .enabled = true, .fromStyle = false}), QString());
 }
 
 void EngineTest::effectPackageLoaderRejectsReservedUniform()
@@ -10489,7 +10489,7 @@ struct HistoryProject
         project.setResolution(64, 64);
         project.setFps(25);
         project.tracks().clear();
-        project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+        project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
         drift::Clip clip;
         clip.id = QStringLiteral("video");
         clip.type = drift::ClipType::Video;
@@ -11193,7 +11193,8 @@ void EngineTest::effectPackageLoaderParsesBufferFormat()
         const QString pkg = dir.filePath(name);
         QDir().mkpath(pkg);
         QFile json(QDir(pkg).filePath(QStringLiteral("effect.json")));
-        json.open(QIODevice::WriteOnly | QIODevice::Text);
+        if (!json.open(QIODevice::WriteOnly | QIODevice::Text))
+            return QString();
         json.write(QStringLiteral(R"({
           "id": "test.%1", "displayName": "%1", "category": "time", "backend": "gpu",
           %3 "parameters": [],
@@ -11206,7 +11207,8 @@ void EngineTest::effectPackageLoaderParsesBufferFormat()
         })").arg(name, bufferJson, features).toUtf8());
         json.close();
         QFile frag(QDir(pkg).filePath(QStringLiteral("main.frag")));
-        frag.open(QIODevice::WriteOnly | QIODevice::Text);
+        if (!frag.open(QIODevice::WriteOnly | QIODevice::Text))
+            return QString();
         frag.write("#version 330 core\nin vec2 v_texCoord; out vec4 fragColor;\nuniform sampler2D u_currentTexture;\n"
                    "void main(){ fragColor = texture(u_currentTexture, v_texCoord); }\n");
         return pkg;
@@ -11247,7 +11249,8 @@ QString writeFloatRoundTripFixture(const QTemporaryDir &dir)
     const QString pkg = dir.filePath(QStringLiteral("float_roundtrip"));
     QDir().mkpath(pkg);
     QFile json(QDir(pkg).filePath(QStringLiteral("effect.json")));
-    json.open(QIODevice::WriteOnly | QIODevice::Text);
+    if (!json.open(QIODevice::WriteOnly | QIODevice::Text))
+        return QString();
     json.write(R"({
       "id": "test.float_roundtrip", "displayName": "float", "category": "time", "backend": "gpu",
       "nextFeatures": ["buffer:float"], "parameters": [],
@@ -11261,11 +11264,13 @@ QString writeFloatRoundTripFixture(const QTemporaryDir &dir)
     json.close();
     const char *head = "#version 330 core\nin vec2 v_texCoord; out vec4 fragColor;\nuniform sampler2D u_currentTexture;\n";
     QFile write(QDir(pkg).filePath(QStringLiteral("write.frag")));
-    write.open(QIODevice::WriteOnly | QIODevice::Text);
+    if (!write.open(QIODevice::WriteOnly | QIODevice::Text))
+        return QString();
     write.write(QByteArray(head) + "void main(){ fragColor = vec4(-3.5, 7.0, 0.0, 1.0); }\n");
     write.close();
     QFile read(QDir(pkg).filePath(QStringLiteral("read.frag")));
-    read.open(QIODevice::WriteOnly | QIODevice::Text);
+    if (!read.open(QIODevice::WriteOnly | QIODevice::Text))
+        return QString();
     read.write(QByteArray(head)
                + "void main(){ vec4 v = texture(u_currentTexture, v_texCoord);"
                  " bool ok = abs(v.r + 3.5) < 0.01 && abs(v.g - 7.0) < 0.01;"
@@ -11922,8 +11927,8 @@ void EngineTest::trackParamResolvesItsSourceClip()
     drift::Project project;
     project.setResolution(160, 160);
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
     project.tracks()[1].hidden = true;
     project.ensureTrackIds();
     const QString matteTrackId = project.tracks().at(1).id;
@@ -12099,7 +12104,7 @@ void EngineTest::rgbSplitShiftsColorChannels()
     const EffectPresetEntry *def = effectDefForId(QStringLiteral("stylize.rgb_split"));
     QVERIFY(def);
     QCOMPARE(def->meta.id, QStringLiteral("rgb_split"));
-    QCOMPARE(buildFilterGraphForEffect({.catalogId = QStringLiteral("rgb_split")}), QString());
+    QCOMPARE(buildFilterGraphForEffect({.name = {}, .parameters = {}, .paramKeyframes = {}, .catalogId = QStringLiteral("rgb_split"), .enabled = true, .fromStyle = false}), QString());
 }
 
 static QImage makeBlockGlitchTestImage()
@@ -12139,7 +12144,7 @@ void EngineTest::blockGlitchDeterministicForSameTimeAndSeed()
     const EffectPresetEntry *def = effectDefForId(QStringLiteral("block_glitch"));
     QVERIFY(def);
     QVERIFY(def->isGpu);
-    QCOMPARE(buildFilterGraphForEffect({.catalogId = QStringLiteral("block_glitch")}), QString());
+    QCOMPARE(buildFilterGraphForEffect({.name = {}, .parameters = {}, .paramKeyframes = {}, .catalogId = QStringLiteral("block_glitch"), .enabled = true, .fromStyle = false}), QString());
 }
 
 void EngineTest::blockGlitchChangesWithTimelineTime()
@@ -12202,7 +12207,7 @@ void EngineTest::scanlineGlitchDeterministicAtFixedTime()
     const EffectPresetEntry *def = effectDefForId(QStringLiteral("scanline_glitch"));
     QVERIFY(def);
     QVERIFY(def->isGpu);
-    QCOMPARE(buildFilterGraphForEffect({.catalogId = QStringLiteral("scanline_glitch")}), QString());
+    QCOMPARE(buildFilterGraphForEffect({.name = {}, .parameters = {}, .paramKeyframes = {}, .catalogId = QStringLiteral("scanline_glitch"), .enabled = true, .fromStyle = false}), QString());
 }
 
 void EngineTest::scanlineGlitchVisualChangeAtNonzeroSettings()
@@ -12275,7 +12280,7 @@ void EngineTest::vhsCrtNonzeroModifiesOutput()
     const EffectPresetEntry *def = effectDefForId(QStringLiteral("vhs_crt"));
     QVERIFY(def);
     QVERIFY(def->isGpu);
-    QCOMPARE(buildFilterGraphForEffect({.catalogId = QStringLiteral("vhs_crt")}), QString());
+    QCOMPARE(buildFilterGraphForEffect({.name = {}, .parameters = {}, .paramKeyframes = {}, .catalogId = QStringLiteral("vhs_crt"), .enabled = true, .fromStyle = false}), QString());
 }
 
 void EngineTest::vhsCrtDeterministicAtFixedTime()
@@ -12369,7 +12374,7 @@ void EngineTest::bloomGlowBrightSpotBleedsToNeighbors()
     const EffectPresetEntry *def = effectDefForId(QStringLiteral("bloom_glow"));
     QVERIFY(def);
     QVERIFY(def->isGpu);
-    QCOMPARE(buildFilterGraphForEffect({.catalogId = QStringLiteral("bloom_glow")}), QString());
+    QCOMPARE(buildFilterGraphForEffect({.name = {}, .parameters = {}, .paramKeyframes = {}, .catalogId = QStringLiteral("bloom_glow"), .enabled = true, .fromStyle = false}), QString());
 }
 
 void EngineTest::bloomGlowKeepsPremultipliedAlpha()
@@ -12444,7 +12449,7 @@ void EngineTest::rippleWaterNonzeroDisplacementChangesOutput()
     const EffectPresetEntry *def = effectDefForId(QStringLiteral("ripple_water"));
     QVERIFY(def);
     QVERIFY(def->isGpu);
-    QCOMPARE(buildFilterGraphForEffect({.catalogId = QStringLiteral("ripple_water")}), QString());
+    QCOMPARE(buildFilterGraphForEffect({.name = {}, .parameters = {}, .paramKeyframes = {}, .catalogId = QStringLiteral("ripple_water"), .enabled = true, .fromStyle = false}), QString());
 }
 
 static QImage makeHighContrastRectangleImage()
@@ -12504,7 +12509,7 @@ void EngineTest::edgeNeonHighContrastRectangleGlow()
     QVERIFY(def);
     QVERIFY(def->isGpu);
     QCOMPARE(def->fixedParams.value(QStringLiteral("color")).toString(), QStringLiteral("#00ffff"));
-    QCOMPARE(buildFilterGraphForEffect({.catalogId = QStringLiteral("edge_neon")}), QString());
+    QCOMPARE(buildFilterGraphForEffect({.name = {}, .parameters = {}, .paramKeyframes = {}, .catalogId = QStringLiteral("edge_neon"), .enabled = true, .fromStyle = false}), QString());
 }
 
 static drift::Effect makeDigitalGlitchEffect()
@@ -12548,7 +12553,7 @@ void EngineTest::digitalGlitchDeterministicForFixedTimeAndSeed()
     const EffectPresetEntry *def = effectDefForId(QStringLiteral("digital_glitch"));
     QVERIFY(def);
     QVERIFY(def->isGpu);
-    QCOMPARE(buildFilterGraphForEffect({.catalogId = QStringLiteral("digital_glitch")}), QString());
+    QCOMPARE(buildFilterGraphForEffect({.name = {}, .parameters = {}, .paramKeyframes = {}, .catalogId = QStringLiteral("digital_glitch"), .enabled = true, .fromStyle = false}), QString());
 
     drift::Effect otherSeed = effect;
     otherSeed.parameters.insert(QStringLiteral("seed"), 99.0);
@@ -12607,7 +12612,7 @@ void EngineTest::filmBurnAddsWarmLeakContribution()
     QVERIFY(def);
     QVERIFY(def->isGpu);
     QCOMPARE(def->fixedParams.value(QStringLiteral("position")).toString(), QStringLiteral("left"));
-    QCOMPARE(buildFilterGraphForEffect({.catalogId = QStringLiteral("film_burn")}), QString());
+    QCOMPARE(buildFilterGraphForEffect({.name = {}, .parameters = {}, .paramKeyframes = {}, .catalogId = QStringLiteral("film_burn"), .enabled = true, .fromStyle = false}), QString());
 }
 
 // The blurred background must include the foreground's lane effects.
@@ -12631,7 +12636,7 @@ void EngineTest::blurredBackgroundCarriesLaneEffects()
     background.kind = drift::BackgroundKind::Blur;
     project.setBackground(background);
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
     drift::Clip clip;
     clip.id = QStringLiteral("still");
     clip.type = drift::ClipType::Image;
@@ -12704,7 +12709,7 @@ void EngineTest::blurredBackgroundScaleCropsRotatedForeground()
     clip.timelineDuration = drift::secondsToUs(2.0);
     clip.srcOut = clip.timelineDuration;
     clip.rotation.setKeyframe(0, 45.0);
-    project.tracks() = {drift::Track{.type = drift::TrackType::Video, .clips = {clip}}};
+    project.tracks() = {drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {clip}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}}};
 
     drift::Clip incoming = clip;
     incoming.id = QStringLiteral("incoming");
@@ -12714,7 +12719,7 @@ void EngineTest::blurredBackgroundScaleCropsRotatedForeground()
     project.tracks()[0].clips.append(incoming);
     project.tracks()[0].transitions.append(drift::Transition{
         .id = QStringLiteral("crossfade"), .fromClipId = clip.id, .toClipId = incoming.id,
-        .kindId = QStringLiteral("crossfade"), .durationUs = drift::secondsToUs(1.0),
+        .kindId = QStringLiteral("crossfade"), .parameters = {}, .durationUs = drift::secondsToUs(1.0), .easingCurve = drift::FadeCurve::Linear, .easingShape = {},
     });
     project.ensureTrackIds();
 
@@ -12790,8 +12795,8 @@ void EngineTest::blurredBackgroundLeavesOutLayersAbove()
     overlay.id = QStringLiteral("overlay");
     overlay.path = redPath;
     overlay.positionX.setKeyframe(0, 96.0);
-    project.tracks() = {drift::Track{.type = drift::TrackType::Video, .clips = {overlay}},
-                        drift::Track{.type = drift::TrackType::Video, .clips = {base}}};
+    project.tracks() = {drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {overlay}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}},
+                        drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {base}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}}};
     project.ensureTrackIds();
 
     FrameCompositor compositor;
@@ -12849,7 +12854,7 @@ void EngineTest::shockwavePulseChangesPixelsNearWavefront()
     const EffectPresetEntry *def = effectDefForId(QStringLiteral("shockwave_pulse"));
     QVERIFY(def);
     QVERIFY(def->isGpu);
-    QCOMPARE(buildFilterGraphForEffect({.catalogId = QStringLiteral("shockwave_pulse")}), QString());
+    QCOMPARE(buildFilterGraphForEffect({.name = {}, .parameters = {}, .paramKeyframes = {}, .catalogId = QStringLiteral("shockwave_pulse"), .enabled = true, .fromStyle = false}), QString());
 }
 
 void EngineTest::compositorCrossfadeBetweenShapeClips()
@@ -12860,7 +12865,7 @@ void EngineTest::compositorCrossfadeBetweenShapeClips()
     drift::Project project;
     project.setResolution(128, 128);
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
 
     drift::Clip clipA;
     clipA.id = QStringLiteral("a");
@@ -12909,7 +12914,7 @@ static void appendRedBlueShapeTransition(drift::Project &project, const QString 
 {
     project.setResolution(128, 128);
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
 
     drift::Clip clipA;
     clipA.id = QStringLiteral("a");
@@ -13116,7 +13121,7 @@ void EngineTest::textClipRendersInsideTransition()
     drift::Project project;
     project.setResolution(128, 128);
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
 
     drift::Clip text;
     text.id = QStringLiteral("a");
@@ -13814,7 +13819,7 @@ void EngineTest::textClipCarriesGpuEffects()
     drift::Project project;
     project.setResolution(128, 128);
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Text});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Text, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
 
     drift::Clip clip = makeTextClip(QStringLiteral("FX"), QRectF(0, 0, 128, 128));
     clip.textStyle.fontFamily = QStringLiteral("Anton");
@@ -13851,7 +13856,7 @@ void EngineTest::textSlotsBuildShaderAnimations()
     drift::Project project;
     project.setResolution(128, 128);
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Text});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Text, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
     drift::Clip clip = makeTextClip(QStringLiteral("FX"), QRectF(0, 0, 128, 128));
     clip.textStyle.fontFamily = QStringLiteral("Anton");
     clip.textStyle.pixelSize = 48;
@@ -13962,7 +13967,7 @@ void main() {
         drift::Project project;
         project.setResolution(1024, 160);
         project.tracks().clear();
-        project.tracks().append(drift::Track{.type = drift::TrackType::Text});
+        project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Text, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
         drift::Clip clip = makeTextClip(QStringLiteral("A   B   C   D   E   F   G   H"), QRectF(0, 0, 1024, 160));
         clip.textStyle.fontFamily = QStringLiteral("Anton");
         clip.textStyle.pixelSize = 56;
@@ -14004,7 +14009,7 @@ void main() {
         drift::Project project;
         project.setResolution(1280, 160);
         project.tracks().clear();
-        project.tracks().append(drift::Track{.type = drift::TrackType::Text});
+        project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Text, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
         drift::Clip clip = makeTextClip(QStringLiteral("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123"), QRectF(0, 0, 1280, 160));
         clip.textStyle.fontFamily = QStringLiteral("Anton");
         clip.textStyle.pixelSize = 40;
@@ -14045,7 +14050,7 @@ void EngineTest::textAnimationFadesAndSlides()
     drift::Project project;
     project.setResolution(128, 128);
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Text});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Text, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
 
     drift::Clip clip = makeTextClip(QStringLiteral("IN"), QRectF(0, 0, 128, 128));
     clip.textStyle.fontFamily = QStringLiteral("Anton");
@@ -14084,7 +14089,7 @@ void EngineTest::clipBodyAnimationFadeRampsOpacity()
     drift::Project project;
     project.setResolution(128, 128);
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Shape});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Shape, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
 
     drift::Clip clip;
     clip.id = QStringLiteral("body");
@@ -14114,7 +14119,7 @@ void EngineTest::vectorLayerRasterFollowsItsDrawnScale()
     drift::Project project;
     project.setResolution(400, 400);
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Shape});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Shape, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
 
     drift::Clip clip;
     clip.id = QStringLiteral("zoom");
@@ -14223,12 +14228,12 @@ void EngineTest::sequenceMaskRevealsWhereTheNestedSequenceIsOpaque()
         drift::Project project;
         project.setResolution(128, 128);
         project.tracks().clear();
-        project.tracks().append(drift::Track{.type = drift::TrackType::Shape});
+        project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Shape, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
         project.tracks()[0].clips.append(
             sequenceMaskTestShape(QStringLiteral("masked"), QColor(0, 255, 0), 0.0, 128.0));
         const QString sequenceId = project.addSequence(
-            {drift::Track{.type = drift::TrackType::Shape,
-                          .clips = {sequenceMaskTestShape(QStringLiteral("matte"), matteColor, 0.0, 64.0)}}});
+            {drift::Track{.id = {}, .type = drift::TrackType::Shape,
+                          .clips = {sequenceMaskTestShape(QStringLiteral("matte"), matteColor, 0.0, 64.0)}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}}});
         const drift::ClipRef added = drift::addLaneMask(project, 0, sequenceMaskTestMask(sequenceId, channel, invert),
                                                         0, drift::secondsToUs(2.0));
         if (added.trackIndex < 0)
@@ -14266,11 +14271,11 @@ void EngineTest::sequenceMaskInsideItsOwnSequenceDoesNotRecurse()
     drift::Project project;
     project.setResolution(128, 128);
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Shape});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Shape, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
 
     const QString sequenceId = project.addSequence(
-        {drift::Track{.type = drift::TrackType::Shape,
-                      .clips = {sequenceMaskTestShape(QStringLiteral("inner"), QColor(0, 255, 0), 0.0, 128.0)}}});
+        {drift::Track{.id = {}, .type = drift::TrackType::Shape,
+                      .clips = {sequenceMaskTestShape(QStringLiteral("inner"), QColor(0, 255, 0), 0.0, 128.0)}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}}});
     project.activateSequence(sequenceId);
     QVERIFY(drift::addLaneMask(project, 0, sequenceMaskTestMask(sequenceId, drift::MaskMediaChannel::Alpha, false),
                                0, drift::secondsToUs(2.0))
@@ -14389,7 +14394,7 @@ void EngineTest::maskRoundnessRoundsRectangleCorners()
 
     drift::Project project;
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
     drift::Clip clip;
     clip.id = QStringLiteral("c");
     clip.type = drift::ClipType::Video;
@@ -14453,7 +14458,7 @@ void EngineTest::splitMaskRevealsOneSideOfASeam()
     mask.rotation = 30.0;
     drift::Project project;
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
     drift::Clip clip;
     clip.id = QStringLiteral("c");
     clip.type = drift::ClipType::Video;
@@ -14557,7 +14562,7 @@ void EngineTest::maskAdjustmentLaneMasksItsParentsClips()
     drift::Project project;
     project.setResolution(64, 64);
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
 
     drift::Clip clip;
     clip.id = QStringLiteral("c");
@@ -14618,7 +14623,7 @@ void EngineTest::maskLaneOpsCombineAcrossLanes()
     drift::Project project;
     project.setResolution(64, 64);
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
 
     drift::Clip clip;
     clip.id = QStringLiteral("c");
@@ -14690,7 +14695,7 @@ PatchedCutout makePatchedCutout(const QTemporaryDir &dir, double patchSecond)
 
     out.project.setResolution(64, 64);
     out.project.tracks().clear();
-    out.project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    out.project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
     drift::Clip clip;
     clip.id = QStringLiteral("c");
     clip.type = drift::ClipType::Image;
@@ -14788,7 +14793,7 @@ void EngineTest::soleMediaMaskCarriesTheDecontaminatedForeground()
     drift::Project project;
     project.setResolution(64, 64);
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
 
     drift::Clip clip;
     clip.id = QStringLiteral("c");
@@ -14885,7 +14890,7 @@ void EngineTest::effectsApplyOnTopOfTheCutoutForeground()
     drift::Project project;
     project.setResolution(64, 64);
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
 
     drift::Clip clip;
     clip.id = QStringLiteral("c");
@@ -14953,7 +14958,7 @@ void EngineTest::maskEffectReadsTheMaskAndDrawsTheClipWhole()
     drift::Project project;
     project.setResolution(64, 64);
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
 
     drift::Clip clip;
     clip.id = QStringLiteral("c");
@@ -14993,7 +14998,7 @@ void EngineTest::aVideoEffectsAdjustmentKeepsItsOwnMask()
     drift::Project project;
     project.setResolution(64, 64);
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Adjustment});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Adjustment, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
 
     drift::Clip adjustment;
     adjustment.id = QStringLiteral("adj");
@@ -15070,7 +15075,7 @@ void EngineTest::pinnedLaneAdjustmentsStayOnTheirOwnClip()
     drift::Project project;
     project.setResolution(64, 64);
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
     for (const QString &id : {QStringLiteral("a"), QStringLiteral("b")}) {
         drift::Clip clip;
         clip.id = id;
@@ -15141,7 +15146,7 @@ drift::Project transformLayerProject(const drift::Clip &child, const drift::Clip
     drift::Project project;
     project.setResolution(64, 64);
     project.tracks().clear();
-    drift::Track shapes{.type = drift::TrackType::Shape};
+    drift::Track shapes{.id = {}, .type = drift::TrackType::Shape, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
     shapes.id = QStringLiteral("shapes");
     shapes.clips.append(child);
     project.tracks().append(shapes);
@@ -15221,7 +15226,7 @@ void EngineTest::scalingAboutTheCentreKeepsTheCentre()
     drift::Project project;
     project.setResolution(200, 100);
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Shape});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Shape, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
     drift::Clip clip = solidShape(QStringLiteral("c"), QRectF(), Qt::red);
     clip.positionX = {};
     clip.positionY = {};
@@ -15419,7 +15424,7 @@ void EngineTest::transformParentReachesEveryCoveredLayer()
     drift::Project project;
     project.setResolution(64, 64);
     project.tracks().clear();
-    drift::Track video{.type = drift::TrackType::Shape};
+    drift::Track video{.id = {}, .type = drift::TrackType::Shape, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
     video.id = QStringLiteral("v");
     drift::Clip a = solidShape(QStringLiteral("a"), QRectF(0, 0, 32, 32), Qt::red);
     a.timelineDuration = drift::secondsToUs(2.0);
@@ -15434,7 +15439,7 @@ void EngineTest::transformParentReachesEveryCoveredLayer()
     transition.durationUs = drift::secondsToUs(1.0);
     video.transitions.append(transition);
 
-    drift::Track standalone{.type = drift::TrackType::Adjustment};
+    drift::Track standalone{.id = {}, .type = drift::TrackType::Adjustment, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
     drift::Clip effects;
     effects.id = QStringLiteral("fx");
     effects.type = drift::ClipType::Adjustment;
@@ -15444,9 +15449,9 @@ void EngineTest::transformParentReachesEveryCoveredLayer()
     effects.effects.append(brightness);
     standalone.clips.append(effects);
 
-    drift::Track inner{.type = drift::TrackType::Shape};
+    drift::Track inner{.id = {}, .type = drift::TrackType::Shape, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
     inner.clips.append(solidShape(QStringLiteral("n"), QRectF(0, 0, 16, 16), Qt::green));
-    drift::Track composites{.type = drift::TrackType::Video};
+    drift::Track composites{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
     drift::Clip composite;
     composite.id = QStringLiteral("comp");
     composite.type = drift::ClipType::Composite;
@@ -15455,7 +15460,7 @@ void EngineTest::transformParentReachesEveryCoveredLayer()
     composite.srcOut = composite.timelineDuration;
     composites.clips.append(composite);
 
-    drift::Track models{.type = drift::TrackType::Shape};
+    drift::Track models{.id = {}, .type = drift::TrackType::Shape, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
     drift::Clip model;
     model.id = QStringLiteral("model");
     model.type = drift::ClipType::Model3d;
@@ -15511,7 +15516,7 @@ void EngineTest::exporterProducesPlayableFileWithBackground()
     project.setResolution(160, 90);
     project.setFps(25);
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Shape});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Shape, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
 
     // A small centered shape so the canvas corners show the background.
     drift::Clip clip;
@@ -15603,7 +15608,7 @@ void EngineTest::exporterProducesAudioOnlyMp3()
     project.setResolution(160, 90);
     project.setFps(25);
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Shape});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Shape, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
 
     drift::Clip clip;
     clip.id = QStringLiteral("shape");
@@ -15646,7 +15651,7 @@ void EngineTest::exporterTagsSdrBt709ColorMetadata()
     project.setResolution(160, 90);
     project.setFps(25);
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Shape});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Shape, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
 
     drift::Clip clip;
     clip.id = QStringLiteral("shape");
@@ -15948,7 +15953,7 @@ void EngineTest::exporterHardwareEncodeProducesPlayableFile()
     project.setResolution(160, 90);
     project.setFps(25);
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Shape});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Shape, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
 
     drift::Clip clip;
     clip.id = QStringLiteral("shape");
@@ -15996,7 +16001,7 @@ drift::Project frameRateTestProject(int projectFps)
     project.setResolution(160, 90);
     project.setFps(projectFps);
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Shape});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Shape, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
 
     drift::Clip clip;
     clip.id = QStringLiteral("shape");
@@ -16313,9 +16318,9 @@ void EngineTest::exporterEmbedsChaptersWhenEnabled()
 
     drift::Project project = frameRateTestProject(25);
     project.tracks()[0].clips[0].timelineDuration = drift::secondsToUs(2.0);
-    project.bookmarks().append(drift::Bookmark{.timeUs = 0, .label = QStringLiteral("Intro")});
+    project.bookmarks().append(drift::Bookmark{.timeUs = 0, .label = QStringLiteral("Intro"), .color = {}});
     project.bookmarks().append(
-        drift::Bookmark{.timeUs = drift::secondsToUs(1.0), .label = QStringLiteral("Part 2")});
+        drift::Bookmark{.timeUs = drift::secondsToUs(1.0), .label = QStringLiteral("Part 2"), .color = {}});
 
     ExportSettings settings = Exporter::defaultSettings();
     settings.targetHeight = 0;
@@ -16428,7 +16433,7 @@ void EngineTest::exporterFrameRateAddsRealDetailToSlowedClips()
     project.setResolution(64, 64);
     project.setFps(30);
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
 
     drift::Clip clip;
     clip.id = QStringLiteral("slowmo");
@@ -16567,7 +16572,7 @@ void EngineTest::mixerHasNoBlockBoundaryDropout()
 
     drift::Project project;
     project.setSampleRate(kRate);
-    drift::Track track{.type = drift::TrackType::Audio};
+    drift::Track track{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
     drift::Clip clip;
     clip.id = QStringLiteral("tone");
     clip.type = drift::ClipType::Audio;
@@ -16639,7 +16644,7 @@ drift::Project makeRetimedToneProject(const QString &path, double speed, bool re
     drift::Project project;
     project.setSampleRate(kToneRate);
     project.tracks().clear(); // drop the default timeline so the clip is the only thing in the mix
-    drift::Track track{.type = drift::TrackType::Audio};
+    drift::Track track{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
     drift::Clip clip;
     clip.id = QStringLiteral("tone");
     clip.type = drift::ClipType::Audio;
@@ -17327,7 +17332,7 @@ void EngineTest::mixerSurvivesConcurrentClipAudioReset()
 
     drift::Project project;
     project.setSampleRate(kRate);
-    drift::Track track{.type = drift::TrackType::Audio};
+    drift::Track track{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
     drift::Clip clip;
     clip.id = QStringLiteral("tone");
     clip.type = drift::ClipType::Audio;
@@ -17344,7 +17349,7 @@ void EngineTest::mixerSurvivesConcurrentClipAudioReset()
 
     // A retimed clip with no effect chain reaches the same per-clip state through a different door:
     // it needs its stretcher whether or not it has a rack.
-    drift::Track retimedTrack{.type = drift::TrackType::Audio};
+    drift::Track retimedTrack{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
     drift::Clip retimed = clip;
     retimed.id = QStringLiteral("tone-slow");
     retimed.audioEffects.clear();
@@ -19180,8 +19185,8 @@ void EngineTest::compositorBlendsAlphaVideoOverStill()
     project.setResolution(64, 64);
     project.setFps(25);
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
 
     drift::Clip overlay;
     overlay.id = QStringLiteral("alpha");
@@ -19233,7 +19238,7 @@ void EngineTest::exporterPreservesVp9Alpha()
     bg.kind = drift::BackgroundKind::Transparent;
     project.setBackground(bg);
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
 
     drift::Clip clip;
     clip.id = QStringLiteral("alpha");
@@ -19549,7 +19554,7 @@ void EngineTest::mixerDoesNotLeakPastClipEnd()
     constexpr int kRate = 48000;
     drift::Project project;
     project.setSampleRate(kRate);
-    drift::Track track{.type = drift::TrackType::Audio};
+    drift::Track track{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
     // 0.5 s does not fall on a 1024-frame boundary, so the last block overhangs the clip's end.
     track.clips.append(toneSlice(path, QStringLiteral("a"), 0, 0, 500'000));
     project.tracks().append(track);
@@ -19576,7 +19581,7 @@ void EngineTest::declickRemovesStepAtCut()
     auto worstStep = [&](drift::TimeUs declickUs, float *amplitudeOut) {
         drift::Project project;
         project.setSampleRate(kRate);
-        drift::Track track{.type = drift::TrackType::Audio};
+        drift::Track track{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
         drift::Clip a = toneSlice(path, QStringLiteral("a"), 0, 0, 500'000);
         // A ends at a zero crossing; B resumes the tone at its peak, so a hard cut is a full-scale step.
         drift::Clip b = toneSlice(path, QStringLiteral("b"), 500'000, 1'000'568, 500'000);
@@ -19941,7 +19946,7 @@ QVector<float> mixButtCrossfade(const QString &path, drift::Clip a, drift::Clip 
 {
     drift::Project project;
     project.setSampleRate(48000);
-    drift::Track track{.type = drift::TrackType::Audio};
+    drift::Track track{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
     track.clips = {a, b};
     drift::Transition t;
     t.id = QStringLiteral("t");
@@ -20476,7 +20481,8 @@ void EngineTest::splatPlyRejectsBadFiles()
     QVERIFY(tmp.isValid());
     auto write = [&](const char *name, const QByteArray &bytes) {
         QFile f(tmp.filePath(name));
-        f.open(QIODevice::WriteOnly);
+        if (!f.open(QIODevice::WriteOnly))
+            return QString();
         f.write(bytes);
         return tmp.filePath(name);
     };
@@ -20779,7 +20785,7 @@ drift::Project soloTestProject(const QString &toneA, const QString &toneB)
     project.setSampleRate(48000);
     const QString paths[2] = {toneA, toneB};
     for (int i = 0; i < 2; ++i) {
-        drift::Track track{.type = drift::TrackType::Audio};
+        drift::Track track{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
         drift::Clip clip;
         clip.id = QStringLiteral("tone%1").arg(i);
         clip.type = drift::ClipType::Audio;
@@ -20865,7 +20871,7 @@ void EngineTest::exportAutoRangeSkipsSilencedAudio()
     drift::Project project;
     project.tracks().clear();
     const auto addTrack = [&](drift::TrackType type, double seconds) {
-        drift::Track track{.type = type};
+        drift::Track track{.id = {}, .type = type, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
         drift::Clip clip;
         clip.id = QStringLiteral("c%1").arg(project.tracks().size());
         clip.type = type == drift::TrackType::Audio ? drift::ClipType::Audio : drift::ClipType::Video;
@@ -21602,7 +21608,7 @@ void EngineTest::bakeWriterStoresClosedGopsAndReplacesOverlap()
     project.setResolution(64, 64);
     project.setFps(30);
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Shape});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Shape, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
     drift::Clip clip;
     clip.id = QStringLiteral("shape");
     clip.type = drift::ClipType::Shape;
@@ -21700,7 +21706,7 @@ drift::Project movingShapeProject()
     project.setResolution(64, 64);
     project.setFps(30);
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Shape});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Shape, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
     drift::Clip clip;
     clip.id = QStringLiteral("shape");
     clip.type = drift::ClipType::Shape;
@@ -21882,7 +21888,7 @@ drift::Project motionBlurProject(const QString &imagePath, bool moving, bool blu
     background.kind = drift::BackgroundKind::Transparent;
     project.setBackground(background);
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
     drift::Clip clip;
     clip.id = QStringLiteral("img");
     clip.type = drift::ClipType::Image;

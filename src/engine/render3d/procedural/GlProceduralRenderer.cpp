@@ -115,7 +115,7 @@ GLuint vaoFor(QOpenGLExtraFunctions *gl, ProceduralMeshGpu &gpu, const Procedura
 {
     std::string signature;
     for (size_t i = 0; i < mesh.custom.size(); ++i) {
-        const int slot = program.customNames.indexOf(QString::fromStdString(mesh.custom[i].name));
+        const qsizetype slot = program.customNames.indexOf(QString::fromStdString(mesh.custom[i].name));
         if (slot >= 0 && shape.custom[i])
             signature += mesh.custom[i].name + '@' + std::to_string(program.customLocations[slot]) + ';';
     }
@@ -141,7 +141,7 @@ GLuint vaoFor(QOpenGLExtraFunctions *gl, ProceduralMeshGpu &gpu, const Procedura
     if (gpu.color)
         attribute(3, gpu.color, 4);
     for (size_t i = 0; i < mesh.custom.size(); ++i) {
-        const int slot = program.customNames.indexOf(QString::fromStdString(mesh.custom[i].name));
+        const qsizetype slot = program.customNames.indexOf(QString::fromStdString(mesh.custom[i].name));
         if (slot >= 0 && gpu.custom[i])
             attribute(GLuint(program.customLocations[slot]), gpu.custom[i], mesh.custom[i].components);
     }

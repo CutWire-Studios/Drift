@@ -636,7 +636,7 @@ private slots:
     {
         drift::Project project;
         project.tracks().clear();
-        project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+        project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
         drift::Clip clip;
         clip.id = QStringLiteral("mask-clip");
         clip.type = drift::ClipType::Adjustment;

@@ -137,7 +137,8 @@ public:
     QJsonObject inspect(bool includeClips, int sinceRevision = -1, bool detail = false,
                         bool includeCues = false) const
     {
-        return inspect(InspectOptions{includeClips, detail, includeCues, false, sinceRevision});
+        return inspect(
+            InspectOptions{includeClips, detail, includeCues, false, sinceRevision, -1, {}, {}, {}, false});
     }
     int revision() const { return m_editRevision; }
     // AppController bumps this from every edit path, including ones that never touch MCP.

@@ -83,6 +83,7 @@ void appendJsonString(char *out, size_t capacity, const char *text)
 
 const void *faultingPc(const ucontext_t *context, const siginfo_t *info)
 {
+    Q_UNUSED(info); // only the fallback branch below reads it
 #if defined(Q_OS_LINUX) && defined(__x86_64__)
     return reinterpret_cast<const void *>(context->uc_mcontext.gregs[REG_RIP]);
 #elif defined(Q_OS_LINUX) && defined(__aarch64__)

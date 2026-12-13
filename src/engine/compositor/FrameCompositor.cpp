@@ -269,7 +269,7 @@ bool maskMediaIsStillImage(const QString &path)
             out.insert(suffix.toLower());
         return out;
     }();
-    const int dot = path.lastIndexOf(QLatin1Char('.'));
+    const qsizetype dot = path.lastIndexOf(QLatin1Char('.'));
     if (dot < 0)
         return false;
     return suffixes.contains(path.mid(dot + 1).toLower());
@@ -960,7 +960,8 @@ std::unordered_map<StillKey, QImage, StillKeyHash> g_stillCache;
 // smaller, so a sticker costs as much as a full frame — 32 of them is ~265 MB of RGBA8888 at
 // 1080p export scale. The count cap alone never noticed that.
 QList<StillKey> g_stillLru;
-qint64 g_stillBytes = 0;
+// Only read by the Android byte cap below; maintained unconditionally so the accounting stays in one place.
+[[maybe_unused]] qint64 g_stillBytes = 0;
 constexpr size_t kMaxStillEntries = 32;
 #ifdef Q_OS_ANDROID
 // Phones only. A desktop canvas at 4K makes one entry ~33 MB, so any fixed byte cap worth having
@@ -1286,13 +1287,13 @@ void fillGpuLayerPast(GpuLayer &layer, const drift::Clip &clip, drift::TimeUs ti
     std::vector<PreviewVideoFrame> frames =
         readNeighbourFrames(clip, timelineUs, rate, -reachable, -1, maxWidth, maxHeight);
     // The newest frames matter most: drop from the oldest end at the first one that failed.
-    int usable = 0;
-    while (usable < int(frames.size()) && frames[frames.size() - 1 - usable].isValid())
+    std::size_t usable = 0;
+    while (usable < frames.size() && frames[frames.size() - 1 - usable].isValid())
         ++usable;
-    frames.erase(frames.begin(), frames.end() - usable);
+    frames.erase(frames.begin(), frames.end() - static_cast<std::ptrdiff_t>(usable));
     {
         QMutexLocker lock(&t_exactTracker->mutex);
-        t_exactTracker->entries[{t_historyScope, streamIdFor(clip.id)}].have = usable;
+        t_exactTracker->entries[{t_historyScope, streamIdFor(clip.id)}].have = static_cast<int>(usable);
     }
     layer.pastVideo = std::move(frames);
 }
@@ -1316,8 +1317,8 @@ void fillGpuLayerFuture(GpuLayer &layer, const drift::Clip &clip, drift::TimeUs 
         return;
     std::vector<PreviewVideoFrame> frames =
         readNeighbourFrames(clip, timelineUs, rate, 1, reachable, maxWidth, maxHeight);
-    int usable = 0;
-    while (usable < int(frames.size()) && frames[usable].isValid())
+    std::size_t usable = 0;
+    while (usable < frames.size() && frames[usable].isValid())
         ++usable;
     frames.resize(usable);
     layer.futureVideo = std::move(frames);
@@ -1579,7 +1580,7 @@ QMap<QString, QVariant> shaderSlotParameters(const drift::TextAnimationSlot &slo
             params.insert(spec.key, it->scalar > 0.5);
             break;
         case drift::EffectParamType::Enum:
-            if (const int index = spec.options.indexOf(it->text); index >= 0)
+            if (const qsizetype index = spec.options.indexOf(it->text); index >= 0)
                 params.insert(spec.key, double(index));
             break;
         case drift::EffectParamType::Color:
@@ -2890,7 +2891,7 @@ GpuScene buildGpuScene(const drift::Project &project, drift::TimeUs timelineUs, 
     const QRectF blurCanvasRect(QPointF(0, 0), QSizeF(width, height));
     bool blurReferenceChosen = false;
     const QList<drift::Track> &tracks = project.tracks();
-    for (int ti = tracks.size() - 1; ti >= 0; --ti) {
+    for (int ti = static_cast<int>(tracks.size() - 1); ti >= 0; --ti) {
         const drift::Track &track = tracks.at(ti);
         if (track.hidden || track.type == drift::TrackType::Audio)
             continue;

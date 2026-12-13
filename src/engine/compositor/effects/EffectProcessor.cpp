@@ -186,7 +186,7 @@ QImage EffectProcessor::applyEffects(const QImage &input, const QList<drift::Eff
             if (def->needsFace)
                 drift::applyFaceUniforms(&params, faceSlots);
             gpuChain.append(GpuEffectExecutor::ChainStep{def->meta.id, &def->gpu, nullptr, params, {},
-                                                         def->needsDepth ? depth : nullptr});
+                                                         def->needsDepth ? depth : nullptr, {}});
             continue;
         }
 

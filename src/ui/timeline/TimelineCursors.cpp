@@ -185,7 +185,6 @@ Spec specFor(TimelineCursorKind kind)
 {
     Spec s;
     Glyph &g = s.glyph;
-    const QTransform mirror = QTransform().translate(24, 0).scale(-1, 1);
 
     switch (kind) {
     case TimelineCursorKind::Move:

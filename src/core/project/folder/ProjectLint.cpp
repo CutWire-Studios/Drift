@@ -482,17 +482,17 @@ void locateKey(const QByteArray &bytes, const QString &key, const QString &value
     const QRegularExpressionMatch match = QRegularExpression(pattern).match(text);
     if (!match.hasMatch())
         return;
-    const int offset = match.capturedStart();
+    const qsizetype offset = match.capturedStart();
     int l = 1;
-    int lastBreak = -1;
-    for (int i = 0; i < offset; ++i) {
+    qsizetype lastBreak = -1;
+    for (qsizetype i = 0; i < offset; ++i) {
         if (text.at(i) == QLatin1Char('\n')) {
             ++l;
             lastBreak = i;
         }
     }
     *line = l;
-    *column = offset - lastBreak;
+    *column = static_cast<int>(offset - lastBreak);
 }
 
 QList<Problem> lintProject(const FileMap &files, const QString &rootDir, const LintContext &context)

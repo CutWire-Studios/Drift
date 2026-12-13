@@ -175,7 +175,7 @@ QList<drift::ShapeView> AppController::builtinShapes() const
     for (const drift::ShapeCatalogEntry &entry : drift::shapeCatalog()) {
         // Several ids share a kind, so the inspector matches a clip's stored kind on this.
         out.append(drift::ShapeView{entry.id, entry.label, entry.category,
-                                    drift::shapeKindToString(entry.style.kind), entry.aspect});
+                                    drift::shapeKindToString(entry.style.kind), entry.aspect, false, {}});
     }
     for (const drift::UserShape &shape : drift::UserShapeStore::instance().all()) {
         // image://shape/<thumbnail> is what a card loads; the revision keeps a deleted and
@@ -1090,7 +1090,14 @@ drift::AssetDropPlan AppController::planAssetDrop(const QString &kind, const QSt
         const double duration = drift::usToSeconds(*type == drift::ClipType::Text
                                                        ? drift::kTextClipDurationUs
                                                        : drift::imageClipDurationUs());
-        drift::AssetDropPlan plan{.accepted = true, .landingStart = at, .landingDuration = duration};
+        drift::AssetDropPlan plan{.accepted = true,
+                                  .mode = {},
+                                  .message = {},
+                                  .track = -1,
+                                  .clip = -1,
+                                  .newTrackIndex = -1,
+                                  .landingStart = at,
+                                  .landingDuration = duration};
         if (newTrackIndex >= 0 || !onTrack || !trackAcceptsDropKind(trackIndex, kind)) {
             plan.mode = QStringLiteral("newTrack");
             plan.newTrackIndex = newTrackIndex >= 0 ? qMin(newTrackIndex, trackCount) : 0;
@@ -1109,7 +1116,14 @@ drift::AssetDropPlan AppController::planAssetDrop(const QString &kind, const QSt
         const int left = transitionJunctionAt(trackIndex, at);
         if (left < 0)
             return rejectDrop(tr("Drop a transition where two clips meet."));
-        return {.accepted = true, .mode = QStringLiteral("junction"), .track = trackIndex, .clip = left};
+        return {.accepted = true,
+                .mode = QStringLiteral("junction"),
+                .message = {},
+                .track = trackIndex,
+                .clip = left,
+                .newTrackIndex = -1,
+                .landingStart = 0.0,
+                .landingDuration = 0.0};
     }
 
     if (!isClipTargetedKind(kind))
@@ -1131,7 +1145,14 @@ drift::AssetDropPlan AppController::planAssetDrop(const QString &kind, const QSt
                                   ? tr("Audio effects go on clips with sound.")
                                   : tr("That goes on a video, image, shape or text clip."));
         }
-        return {.accepted = true, .mode = QStringLiteral("clip"), .track = trackIndex, .clip = clipIndex};
+        return {.accepted = true,
+                .mode = QStringLiteral("clip"),
+                .message = {},
+                .track = trackIndex,
+                .clip = clipIndex,
+                .newTrackIndex = -1,
+                .landingStart = 0.0,
+                .landingDuration = 0.0};
     }
 
     // Over empty track. An effect there becomes an adjustment layer over whatever is below it,
@@ -1146,8 +1167,14 @@ drift::AssetDropPlan AppController::planAssetDrop(const QString &kind, const QSt
         const drift::TimeUs duration = kind == QLatin1String("maskMedia")
                                            ? m_masking->assetMaskDurationUs(payload.toInt())
                                            : drift::imageClipDurationUs();
-        return {.accepted = true, .mode = QStringLiteral("gap"), .track = trackIndex,
-                .landingStart = at, .landingDuration = drift::usToSeconds(duration)};
+        return {.accepted = true,
+                .mode = QStringLiteral("gap"),
+                .message = {},
+                .track = trackIndex,
+                .clip = -1,
+                .newTrackIndex = -1,
+                .landingStart = at,
+                .landingDuration = drift::usToSeconds(duration)};
     }
     return rejectDrop(tr("Drop that onto a clip to apply it."));
 }
@@ -1591,7 +1618,9 @@ drift::AssetSetupSuggestion AppController::suggestedProjectSetupForAsset(int ass
     drift::AssetSetupSuggestion out{.width = m_project.width(),
                                     .height = m_project.height(),
                                     .fps = double(m_project.fps()),
-                                    .aspect = QStringLiteral("custom")};
+                                    .aspect = QStringLiteral("custom"),
+                                    .name = {},
+                                    .kind = {}};
     if (!m_assetLibrary)
         return out;
 

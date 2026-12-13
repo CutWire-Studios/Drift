@@ -104,8 +104,8 @@ QColor colorFrom(const QJsonValue &v)
     const QJsonArray a = k.toArray();
     if (a.size() < 3)
         return QColor();
-    return QColor::fromRgbF(std::clamp(a.at(0).toDouble(), 0.0, 1.0), std::clamp(a.at(1).toDouble(), 0.0, 1.0),
-                            std::clamp(a.at(2).toDouble(), 0.0, 1.0), a.size() > 3 ? std::clamp(a.at(3).toDouble(), 0.0, 1.0) : 1.0);
+    return QColor::fromRgbF(static_cast<float>(std::clamp(a.at(0).toDouble(), 0.0, 1.0)), static_cast<float>(std::clamp(a.at(1).toDouble(), 0.0, 1.0)),
+                            static_cast<float>(std::clamp(a.at(2).toDouble(), 0.0, 1.0)), static_cast<float>(a.size() > 3 ? std::clamp(a.at(3).toDouble(), 0.0, 1.0) : 1.0));
 }
 
 std::optional<TextRangeSelector> selectorFrom(const QJsonObject &s, const Comp &comp, QStringList *warnings)

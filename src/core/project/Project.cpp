@@ -458,9 +458,9 @@ QJsonObject transitionJson(const Transition &transition)
 
 void Project::resetToDefaultTimeline()
 {
-    m_tracks = {
-        {.type = TrackType::Video},
-    };
+    Track track;
+    track.type = TrackType::Video;
+    m_tracks = {track};
     ensureTrackIds();
     m_id = QUuid::createUuid().toString(QUuid::WithoutBraces);
     m_createdAt = QDateTime::currentDateTimeUtc();
@@ -801,7 +801,7 @@ QString Project::textureSourcePath(const TextTexture &texture) const
 
 int Project::assetIndex(const QString &id) const
 {
-    return m_assetOrder.indexOf(id);
+    return static_cast<int>(m_assetOrder.indexOf(id));
 }
 
 QString Project::assetIdAt(int index) const
@@ -836,7 +836,7 @@ const BinFolder *Project::binFolder(const QString &id) const
 
 int Project::binFolderIndex(const QString &id) const
 {
-    return m_binFolderOrder.indexOf(id);
+    return static_cast<int>(m_binFolderOrder.indexOf(id));
 }
 
 QString Project::binFolderIdAt(int index) const

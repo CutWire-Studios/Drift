@@ -65,7 +65,7 @@ QString nvidiaModelForSlot(const QString &slot)
         const QByteArray line = file.readLine();
         if (!line.startsWith("Model:"))
             continue;
-        const int colon = line.indexOf(':');
+        const qsizetype colon = line.indexOf(':');
         if (colon < 0)
             continue;
         return QString::fromUtf8(line.mid(colon + 1).trimmed());

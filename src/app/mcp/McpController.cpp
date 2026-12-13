@@ -166,7 +166,11 @@ McpController::McpController(AppController *app, QObject *parent)
                                                           .time = QDateTime::currentMSecsSinceEpoch(),
                                                           .tool = tool,
                                                           .summary = summary,
-                                                          .pending = true});
+                                                          .source = {},
+                                                          .pending = true,
+                                                          .ok = true,
+                                                          .error = {},
+                                                          .ms = 0});
                 while (m_toolLog.size() > kMaxToolLog)
                     m_toolLog.removeFirst();
                 emit toolLogChanged();
@@ -979,7 +983,7 @@ QJsonObject McpController::inspect(const InspectOptions &options) const
                     }
                 } else {
                     const QVariantMap compact = compactClip(t, c, false);
-                    QJsonObject row = QJsonObject::fromVariantMap(compact);
+                    QJsonObject clipRow = QJsonObject::fromVariantMap(compact);
                     if (includeCues) {
                         QJsonArray cues;
                         for (const drift::SubtitleCue &cue : track.clips.at(c).subtitleCues) {
@@ -989,9 +993,9 @@ QJsonObject McpController::inspect(const InspectOptions &options) const
                                 {QStringLiteral("text"), cue.text},
                             });
                         }
-                        row.insert(QStringLiteral("subtitleCues"), cues);
+                        clipRow.insert(QStringLiteral("subtitleCues"), cues);
                     }
-                    clips.append(trimmed(row));
+                    clips.append(trimmed(clipRow));
                 }
             }
             row.insert(QStringLiteral("items"), clips);
@@ -1899,12 +1903,12 @@ QVector<float> blockingMixedPeaks(const drift::Project &snap, double startSecond
     const drift::TimeUs startUs = drift::secondsToUs(startSeconds);
     auto raw = std::make_shared<QVector<float>>();
     QEventLoop loop;
-    (void)QtConcurrent::run([snap, startUs, frames, rate, buckets, raw, &loop]() {
+    (void)QtConcurrent::run([snap, startUs, frames, buckets, raw, &loop]() {
         AudioMixer mixer;
         mixer.setProject(&snap);
         *raw = MediaWaveform::mixedPeaks(
             frames, rate, static_cast<int>(qMin<qint64>(buckets, frames)),
-            [&mixer, startUs, rate](float *out, qint64 frameOffset, int maxFrames) {
+            [&mixer, startUs](float *out, qint64 frameOffset, int maxFrames) {
                 const drift::TimeUs at = startUs + frameOffset * drift::kUsPerSecond / rate;
                 mixer.mix(at, maxFrames, rate, out);
                 return maxFrames;
@@ -2643,7 +2647,6 @@ namespace {
 
 // Caps for the audio reads. The MCP transport has no chunking — textResult serialises one
 // compact JSON block and writes it whole — so every unbounded array needs a ceiling here.
-constexpr int kMcpDefaultBuckets = 400;
 constexpr int kMcpMaxBuckets = 4096;   // matches waveformPeaksRange
 constexpr double kMcpMaxWaveformSeconds = 3600.0;
 constexpr double kMcpMaxBeatSeconds = 600.0;  // bounds the windowed mix to ~53 MB of mono
@@ -2744,13 +2747,13 @@ QJsonObject McpController::waveformForTimeline(double startSeconds, double durSe
     const drift::Project snap = m_app->m_project;
     auto raw = std::make_shared<QVector<float>>();
     QEventLoop loop;
-    (void)QtConcurrent::run([snap, startUs, frames, rate, buckets, raw, &loop]() {
+    (void)QtConcurrent::run([snap, startUs, frames, buckets, raw, &loop]() {
         AudioMixer mixer;
         mixer.setProject(&snap);
         const int peakBuckets = static_cast<int>(qMin<qint64>(buckets, frames));
         *raw = MediaWaveform::mixedPeaks(
             frames, rate, peakBuckets,
-            [&mixer, startUs, rate](float *out, qint64 frameOffset, int maxFrames) {
+            [&mixer, startUs](float *out, qint64 frameOffset, int maxFrames) {
                 const drift::TimeUs at = startUs + frameOffset * drift::kUsPerSecond / rate;
                 mixer.mix(at, maxFrames, rate, out);
                 return maxFrames;
@@ -3396,12 +3399,12 @@ QVector<float> blockingSpeechPeaks(const drift::Project &snap, double startSecon
     const drift::TimeUs startUs = drift::secondsToUs(startSeconds);
     auto raw = std::make_shared<QVector<float>>();
     QEventLoop loop;
-    (void)QtConcurrent::run([snap, startUs, frames, rate, buckets, raw, &loop]() {
+    (void)QtConcurrent::run([snap, startUs, frames, buckets, raw, &loop]() {
         AudioMixer mixer;
         mixer.setProject(&snap);
         *raw = MediaWaveform::speechPeaks(
             frames, rate, buckets,
-            [&mixer, startUs, rate](float *out, qint64 frameOffset, int maxFrames) {
+            [&mixer, startUs](float *out, qint64 frameOffset, int maxFrames) {
                 const drift::TimeUs at = startUs + frameOffset * drift::kUsPerSecond / rate;
                 mixer.mix(at, maxFrames, rate, out);
                 return maxFrames;
@@ -3422,7 +3425,7 @@ std::vector<float> blockingMixMono16k(const drift::Project &snap, double startSe
     const drift::TimeUs startUs = drift::secondsToUs(startSeconds);
     auto mono = std::make_shared<std::vector<float>>();
     QEventLoop loop;
-    (void)QtConcurrent::run([snap, startUs, frames, rate, mono, &loop]() {
+    (void)QtConcurrent::run([snap, startUs, frames, mono, &loop]() {
         AudioMixer mixer;
         mixer.setProject(&snap);
         mono->resize(static_cast<size_t>(frames));

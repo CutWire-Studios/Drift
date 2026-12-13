@@ -146,18 +146,18 @@ int main(int argc, char *argv[])
     }
 
     for (int i = 0; i < frames; ++i) {
-        const drift::TimeUs t = static_cast<drift::TimeUs>(i) * step;
+        const drift::TimeUs frameTime = static_cast<drift::TimeUs>(i) * step;
         timer.start();
         if (nv12Path) {
             GpuScene scene;
-            if (!compositor.buildSceneAt(t, options, &scene)) {
-                err << "null scene at " << t << "\n";
+            if (!compositor.buildSceneAt(frameTime, options, &scene)) {
+                err << "null scene at " << frameTime << "\n";
                 return 1;
             }
             const int slot = nv12Slot;
             nv12Slot ^= 1;
             if (!GpuCompositor::beginExportNv12(scene, project.width(), project.height(), slot)) {
-                err << "nv12 pack failed at " << t << "\n";
+                err << "nv12 pack failed at " << frameTime << "\n";
                 return 1;
             }
             if (i > 0) {
@@ -165,23 +165,23 @@ int main(int argc, char *argv[])
                 if (!GpuCompositor::finishExportNv12(prev, nv12Y.data(), project.width(),
                                                      nv12Uv.data(), project.width(), project.width(),
                                                      project.height())) {
-                    err << "nv12 map failed at " << t << "\n";
+                    err << "nv12 map failed at " << frameTime << "\n";
                     return 1;
                 }
             }
             samples.push_back(timer.nsecsElapsed() / 1e6);
         } else if (texturePath) {
-            const GpuFrameTexture frame = compositor.compositeToTextureAt(t, options);
+            const GpuFrameTexture frame = compositor.compositeToTextureAt(frameTime, options);
             samples.push_back(timer.nsecsElapsed() / 1e6);
             if (!frame.isValid()) {
-                err << "null texture at " << t << "\n";
+                err << "null texture at " << frameTime << "\n";
                 return 1;
             }
         } else {
-            const QImage frame = compositor.compositeAt(t, options);
+            const QImage frame = compositor.compositeAt(frameTime, options);
             samples.push_back(timer.nsecsElapsed() / 1e6);
             if (frame.isNull()) {
-                err << "null frame at " << t << "\n";
+                err << "null frame at " << frameTime << "\n";
                 return 1;
             }
         }
@@ -199,10 +199,10 @@ int main(int argc, char *argv[])
     // Optional golden dump: benchcomposite <a> <b> <scale> <out_prefix>
     if (args.size() > 4) {
         const QString prefix = args.at(4);
-        for (const drift::TimeUs t : {drift::TimeUs(1'000'000), drift::TimeUs(4'800'000),
-                                      drift::TimeUs(7'000'000)}) {
-            const QImage frame = compositor.compositeAt(t, options);
-            frame.save(QStringLiteral("%1_%2.png").arg(prefix).arg(t));
+        for (const drift::TimeUs frameTime : {drift::TimeUs(1'000'000), drift::TimeUs(4'800'000),
+                                              drift::TimeUs(7'000'000)}) {
+            const QImage frame = compositor.compositeAt(frameTime, options);
+            frame.save(QStringLiteral("%1_%2.png").arg(prefix).arg(frameTime));
         }
     }
 

@@ -57,7 +57,7 @@ EffectParamSpec choice(const QString &key, const QString &label, const QStringLi
     p.type = EffectParamType::Enum;
     p.options = options;
     p.min = 0;
-    p.max = options.size() - 1;
+    p.max = static_cast<double>(options.size() - 1);
     p.defaultValue = def;
     return p;
 }

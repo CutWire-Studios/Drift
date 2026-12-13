@@ -681,7 +681,7 @@ bool AppController::generateSubtitlesForSources(QList<SubtitleSource> sources, c
 
         setProgress(0.96, tr("Building caption track…"));
 
-        auto sampleToUs = [rate](size_t sample) {
+        auto sampleToUs = [](size_t sample) {
             return static_cast<drift::TimeUs>((static_cast<int64_t>(sample) * drift::kUsPerSecond) / rate);
         };
 

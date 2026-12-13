@@ -48,7 +48,6 @@ constexpr double kOctaveAcceptance = 0.55;
 // Two octaves scoring this close to each other means the answer is not really decided.
 constexpr double kOctaveAmbiguous = 0.9;
 constexpr double kMinTempoConfidence = 0.25;
-constexpr double kMinAnalysisSec = AudioOnsets::kMinAnalysisSec;
 
 // Analysis-frame index -> seconds within the unpadded input.
 inline double frameToSeconds(double frame, int sampleRate)
@@ -90,22 +89,22 @@ std::vector<float> onsetEnvelope(const float *mono, int frameCount, TxScratch &t
         return {};
 
     std::vector<float> hann(kNFft);
-    for (int n = 0; n < kNFft; ++n)
-        hann[n] = 0.5f * (1.0f - std::cos(2.0 * M_PI * n / kNFft)); // periodic Hann
+    for (std::size_t n = 0; n < static_cast<std::size_t>(kNFft); ++n)
+        hann[n] = static_cast<float>(0.5 * (1.0 - std::cos(2.0 * M_PI * static_cast<double>(n) / kNFft))); // periodic Hann
 
     std::vector<float> prevMag(kNBins, 0.0f);
     std::vector<float> mag(kNBins, 0.0f);
-    std::vector<float> odf(frames, 0.0f);
+    std::vector<float> odf(static_cast<std::size_t>(frames), 0.0f);
     auto *cout = static_cast<float *>(tx.out); // interleaved re,im
 
-    for (int t = 0; t < frames; ++t) {
-        const int start = t * kHop;
-        for (int i = 0; i < kNFft; ++i)
+    for (std::size_t t = 0; t < static_cast<std::size_t>(frames); ++t) {
+        const std::size_t start = t * static_cast<std::size_t>(kHop);
+        for (std::size_t i = 0; i < static_cast<std::size_t>(kNFft); ++i)
             tx.in[i] = mono[start + i] * hann[i];
         tx.fn(tx.tx, cout, tx.in, sizeof(float));
 
         float flux = 0.0f;
-        for (int k = 0; k < kNBins; ++k) {
+        for (std::size_t k = 0; k < static_cast<std::size_t>(kNBins); ++k) {
             const float re = cout[2 * k];
             const float im = cout[2 * k + 1];
             mag[k] = std::log1p(std::sqrt(re * re + im * im));
@@ -129,33 +128,35 @@ QList<AudioOnset> pickPeaks(const std::vector<float> &odf, int sampleRate, doubl
 {
     QList<AudioOnset> out;
     const double framesPerSec = static_cast<double>(sampleRate) / kHop;
-    const int n = static_cast<int>(odf.size());
+    const std::size_t n = odf.size();
     const int half = std::max(1, static_cast<int>(kMedianWindowSec * framesPerSec));
     const int refractory = std::max(1, static_cast<int>(kRefractorySec * framesPerSec));
 
     std::vector<float> window;
-    window.reserve(2 * half + 1);
-    int lastPeak = -refractory;
+    window.reserve(static_cast<std::size_t>(2 * half + 1));
+    std::size_t lastPeak = 0;
+    bool havePeak = false;
     float strongest = 0.0f;
 
-    for (int t = 1; t + 1 < n; ++t) {
+    for (std::size_t t = 1; t + 1 < n; ++t) {
         if (odf[t] < odf[t - 1] || odf[t] < odf[t + 1])
             continue;
-        if (t - lastPeak < refractory)
+        if (havePeak && t - lastPeak < static_cast<std::size_t>(refractory))
             continue;
 
-        const int lo = std::max(0, t - half);
-        const int hi = std::min(n, t + half + 1);
-        window.assign(odf.begin() + lo, odf.begin() + hi);
+        const std::size_t lo = t > static_cast<std::size_t>(half) ? t - static_cast<std::size_t>(half) : 0;
+        const std::size_t hi = std::min(n, t + static_cast<std::size_t>(half) + 1);
+        window.assign(odf.begin() + static_cast<std::ptrdiff_t>(lo), odf.begin() + static_cast<std::ptrdiff_t>(hi));
         const auto mid = window.begin() + window.size() / 2;
         std::nth_element(window.begin(), mid, window.end());
         const double threshold = *mid * kMedianScale + kThresholdFloor;
         if (odf[t] < threshold)
             continue;
 
-        out.append({startSeconds + frameToSeconds(t, sampleRate), odf[t]});
+        out.append({startSeconds + frameToSeconds(static_cast<double>(t), sampleRate), odf[t]});
         strongest = std::max(strongest, odf[t]);
         lastPeak = t;
+        havePeak = true;
     }
 
     if (strongest > 1e-9f) {
@@ -171,19 +172,19 @@ QList<AudioOnset> pickPeaks(const std::vector<float> &odf, int sampleRate, doubl
 int estimatePeriod(const std::vector<float> &odf, double framesPerSec, double &confidence)
 {
     confidence = 0.0;
-    const int n = static_cast<int>(odf.size());
+    const std::size_t n = odf.size();
     const int minLag = std::max(1, static_cast<int>(framesPerSec * 60.0 / kMaxBpm));
-    const int maxLag = std::min(n / 2, static_cast<int>(framesPerSec * 60.0 / kMinBpm));
+    const int maxLag = std::min(static_cast<int>(n / 2), static_cast<int>(framesPerSec * 60.0 / kMinBpm));
     if (maxLag <= minLag)
         return 0;
 
     double mean = 0.0;
     for (float v : odf)
         mean += v;
-    mean /= n;
+    mean /= static_cast<double>(n);
 
     std::vector<double> centered(n);
-    for (int i = 0; i < n; ++i)
+    for (std::size_t i = 0; i < n; ++i)
         centered[i] = odf[i] - mean;
 
     double best = 0.0;
@@ -192,13 +193,14 @@ int estimatePeriod(const std::vector<float> &odf, double framesPerSec, double &c
     std::vector<double> raw(static_cast<size_t>(maxLag) + 1, 0.0);
     for (int lag = minLag; lag <= maxLag; ++lag) {
         double acc = 0.0;
-        for (int i = lag; i < n; ++i)
-            acc += centered[i] * centered[i - lag];
+        const std::size_t lagSize = static_cast<std::size_t>(lag);
+        for (std::size_t i = lagSize; i < n; ++i)
+            acc += centered[i] * centered[i - lagSize];
         // Biased estimator: divide by the whole length, not by the number of overlapping samples.
         // The unbiased form divides by a shrinking count, which inflates long lags exactly where
         // the half-time candidate sits — and at the end of the search range there is nothing left
         // to out-score it.
-        acc /= n;
+        acc /= static_cast<double>(n);
         raw[static_cast<size_t>(lag)] = acc;
 
         const double bpm = 60.0 * framesPerSec / lag;
@@ -258,18 +260,18 @@ int estimatePeriod(const std::vector<float> &odf, double framesPerSec, double &c
 std::vector<int> trackBeats(const std::vector<float> &odf, int period)
 {
     constexpr double kTightness = 100.0;
-    const int n = static_cast<int>(odf.size());
-    if (period < 2 || n < 2 * period)
+    const std::size_t n = odf.size();
+    if (period < 2 || n < static_cast<std::size_t>(period) * 2)
         return {};
 
     double mean = 0.0;
     for (float v : odf)
         mean += v;
-    mean /= n;
+    mean /= static_cast<double>(n);
     double var = 0.0;
     for (float v : odf)
         var += (v - mean) * (v - mean);
-    const double sd = std::sqrt(var / n);
+    const double sd = std::sqrt(var / static_cast<double>(n));
     if (sd < 1e-9)
         return {};
 
@@ -279,12 +281,13 @@ std::vector<int> trackBeats(const std::vector<float> &odf, int period)
         kernel[static_cast<size_t>(k + period)] = std::exp(-0.5 * x * x);
     }
     std::vector<double> local(n, 0.0);
-    for (int i = 0; i < n; ++i) {
+    const std::size_t periodSize = static_cast<std::size_t>(period);
+    for (std::size_t i = 0; i < n; ++i) {
         double acc = 0.0;
-        const int lo = std::max(0, i - period);
-        const int hi = std::min(n - 1, i + period);
-        for (int j = lo; j <= hi; ++j)
-            acc += (odf[j] / sd) * kernel[static_cast<size_t>(i - j + period)];
+        const std::size_t lo = i > periodSize ? i - periodSize : 0;
+        const std::size_t hi = std::min(n - 1, i + periodSize);
+        for (std::size_t j = lo; j <= hi; ++j)
+            acc += (odf[j] / sd) * kernel[i + periodSize - j];
         local[i] = acc;
     }
     const double localMax = *std::max_element(local.begin(), local.end());
@@ -300,12 +303,13 @@ std::vector<int> trackBeats(const std::vector<float> &odf, int period)
     std::vector<double> cum(local);
     std::vector<int> back(n, -1);
     bool firstBeat = true;
-    for (int i = 0; i < n; ++i) {
+    for (std::size_t i = 0; i < n; ++i) {
         double bestScore = -1e300;
         int bestW = winLo;
         for (int w = winLo; w <= winHi; ++w) {
-            const int idx = i + w;
-            const double score = penalty[static_cast<size_t>(w - winLo)] + (idx >= 0 ? cum[idx] : 0.0);
+            const qsizetype idx = static_cast<qsizetype>(i) + w;
+            const double score =
+                penalty[static_cast<size_t>(w - winLo)] + (idx >= 0 ? cum[static_cast<std::size_t>(idx)] : 0.0);
             if (score > bestScore) {
                 bestScore = score;
                 bestW = w;
@@ -314,13 +318,14 @@ std::vector<int> trackBeats(const std::vector<float> &odf, int period)
         if (firstBeat && local[i] < 0.01 * localMax)
             continue;
         cum[i] = local[i] + bestScore;
-        back[i] = (i + bestW >= 0) ? i + bestW : -1;
+        const qsizetype backIdx = static_cast<qsizetype>(i) + bestW;
+        back[i] = backIdx >= 0 ? static_cast<int>(backIdx) : -1;
         firstBeat = false;
     }
 
     std::vector<double> peaks;
     std::vector<char> isPeak(n, 0);
-    for (int i = 0; i < n; ++i) {
+    for (std::size_t i = 0; i < n; ++i) {
         const double l = i > 0 ? cum[i - 1] : cum[i];
         const double r = i + 1 < n ? cum[i + 1] : cum[i];
         if (cum[i] > l && cum[i] >= r) {
@@ -332,9 +337,9 @@ std::vector<int> trackBeats(const std::vector<float> &odf, int period)
         return {};
     std::nth_element(peaks.begin(), peaks.begin() + peaks.size() / 2, peaks.end());
     const double med = peaks[peaks.size() / 2];
-    int tail = -1;
-    for (int i = n - 1; i >= 0; --i) {
-        if (isPeak[i] && cum[i] * 2.0 > med) {
+    qsizetype tail = -1;
+    for (qsizetype i = static_cast<qsizetype>(n) - 1; i >= 0; --i) {
+        if (isPeak[static_cast<std::size_t>(i)] && cum[static_cast<std::size_t>(i)] * 2.0 > med) {
             tail = i;
             break;
         }
@@ -343,8 +348,8 @@ std::vector<int> trackBeats(const std::vector<float> &odf, int period)
         return {};
 
     std::vector<int> beats;
-    for (int i = tail; i >= 0; i = back[i])
-        beats.push_back(i);
+    for (qsizetype i = tail; i >= 0; i = back[static_cast<std::size_t>(i)])
+        beats.push_back(static_cast<int>(i));
     std::reverse(beats.begin(), beats.end());
     if (beats.size() < 3)
         return beats;
@@ -353,21 +358,22 @@ std::vector<int> trackBeats(const std::vector<float> &odf, int period)
     double rms = 0.0;
     for (double v : local)
         rms += v * v;
-    rms = std::sqrt(rms / n);
-    const int m = static_cast<int>(beats.size());
+    rms = std::sqrt(rms / static_cast<double>(n));
+    const std::size_t m = beats.size();
     std::vector<double> smooth(m);
-    for (int i = 0; i < m; ++i) {
-        const double prev = i > 0 ? local[beats[i - 1]] : 0.0;
-        const double next = i + 1 < m ? local[beats[i + 1]] : 0.0;
-        smooth[i] = local[beats[i]] + 0.5 * (prev + next);
+    for (std::size_t i = 0; i < m; ++i) {
+        const double prev = i > 0 ? local[static_cast<std::size_t>(beats[i - 1])] : 0.0;
+        const double next = i + 1 < m ? local[static_cast<std::size_t>(beats[i + 1])] : 0.0;
+        smooth[i] = local[static_cast<std::size_t>(beats[i])] + 0.5 * (prev + next);
     }
-    int first = 0;
+    std::size_t first = 0;
     while (first < m && smooth[first] <= 0.5 * rms)
         ++first;
-    int last = m;
+    std::size_t last = m;
     while (last > first && smooth[last - 1] <= 0.5 * rms)
         --last;
-    return std::vector<int>(beats.begin() + first, beats.begin() + last);
+    return std::vector<int>(beats.begin() + static_cast<std::ptrdiff_t>(first),
+                            beats.begin() + static_cast<std::ptrdiff_t>(last));
 }
 
 } // namespace
@@ -394,7 +400,7 @@ AudioBeatAnalysis AudioOnsets::analyze(const float *mono, int frameCount, int sa
     result.onsets = pickPeaks(odf, sampleRate, startSeconds);
 
     const double durationSec = static_cast<double>(frameCount) / sampleRate;
-    if (durationSec < kMinAnalysisSec)
+    if (durationSec < AudioOnsets::kMinAnalysisSec)
         return result;
 
     double confidence = 0.0;
@@ -420,7 +426,8 @@ AudioBeatAnalysis AudioOnsets::analyze(const float *mono, int frameCount, int sa
     // The tracked beats average out the one-frame quantisation of the autocorrelation lag. Only
     // trusted when it agrees with the lag, otherwise a tracker that wandered would set the tempo.
     if (result.beats.size() >= 8) {
-        const double interval = (result.beats.last() - result.beats.first()) / (result.beats.size() - 1);
+        const double interval =
+            (result.beats.last() - result.beats.first()) / static_cast<double>(result.beats.size() - 1);
         const double refined = 60.0 / interval;
         if (std::abs(refined - result.bpm) < 0.05 * result.bpm)
             result.bpm = refined;

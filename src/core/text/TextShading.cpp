@@ -266,7 +266,7 @@ const TextShadingLayer *firstTextLayerOfKind(const QList<TextShadingLayer> &laye
                                              bool enabledOnly)
 {
     // Front-most first: the topmost fill is "the" colour of the text.
-    for (int i = layers.size() - 1; i >= 0; --i) {
+    for (qsizetype i = layers.size() - 1; i >= 0; --i) {
         const TextShadingLayer &layer = layers.at(i);
         if (layer.kind == kind && (!enabledOnly || layer.enabled))
             return &layer;
@@ -276,7 +276,7 @@ const TextShadingLayer *firstTextLayerOfKind(const QList<TextShadingLayer> &laye
 
 TextShadingLayer *firstTextLayerOfKind(QList<TextShadingLayer> &layers, TextLayerKind kind, bool enabledOnly)
 {
-    for (int i = layers.size() - 1; i >= 0; --i) {
+    for (qsizetype i = layers.size() - 1; i >= 0; --i) {
         TextShadingLayer &layer = layers[i];
         if (layer.kind == kind && (!enabledOnly || layer.enabled))
             return &layer;
@@ -459,7 +459,7 @@ bool parseLayerKey(const QString &key, LayerKeyPath *out)
 {
     if (!key.startsWith(QLatin1String("layer.")))
         return false;
-    const int dot = key.indexOf(QLatin1Char('.'), 6);
+    const qsizetype dot = key.indexOf(QLatin1Char('.'), 6);
     if (dot < 0)
         return false;
     out->layerId = key.mid(6, dot - 6);
@@ -609,13 +609,13 @@ bool setShadingLayerScalar(TextShadingLayer &l, const QString &field, double val
     else if (field == QLatin1String("sketchSeed"))
         l.sketchSeed = qMax(0, qRound(value));
     else if (field == QLatin1String("color.r"))
-        l.paint.color.setRedF(qBound(0.0, value, 1.0));
+        l.paint.color.setRedF(static_cast<float>(qBound(0.0, value, 1.0)));
     else if (field == QLatin1String("color.g"))
-        l.paint.color.setGreenF(qBound(0.0, value, 1.0));
+        l.paint.color.setGreenF(static_cast<float>(qBound(0.0, value, 1.0)));
     else if (field == QLatin1String("color.b"))
-        l.paint.color.setBlueF(qBound(0.0, value, 1.0));
+        l.paint.color.setBlueF(static_cast<float>(qBound(0.0, value, 1.0)));
     else if (field == QLatin1String("color.a"))
-        l.paint.color.setAlphaF(qBound(0.0, value, 1.0));
+        l.paint.color.setAlphaF(static_cast<float>(qBound(0.0, value, 1.0)));
     else if (field == QLatin1String("gradient.angle"))
         l.paint.gradient.angle = value;
     else if (field == QLatin1String("gradient.offset"))

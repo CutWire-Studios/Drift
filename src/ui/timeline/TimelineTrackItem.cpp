@@ -1297,7 +1297,7 @@ void TimelineTrackItem::appendClip(int index, const QRectF &baseRect, bool selec
         const double gap = 3.0;
         const double right = rect.right() - 4.0;
         const double chipTop = contentRect.center().y() - chipH / 2.0;
-        const auto labelOf = [this](const EffectBadge &fx) {
+        const auto labelOf = [](const EffectBadge &fx) {
             const QString label = fx.label;
             return label.isEmpty() ? tr("Effect") : label;
         };

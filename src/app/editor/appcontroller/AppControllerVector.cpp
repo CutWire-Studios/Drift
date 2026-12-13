@@ -547,7 +547,7 @@ drift::Model3dClipResult AppController::addModel3dClip(const QString &path, int 
     clip.srcOut = duration;
     QVariantMap options = opts;
     options.remove(QStringLiteral("duration"));
-    placeModelClipLayout(clip, m_project.width(), m_project.height());
+    placeModelClipLayout(clip, m_project.height());
     const QStringList unknown = applyModel3dOptions(clip, options, m_project.height());
 
     track.clips.append(clip);

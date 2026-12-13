@@ -201,7 +201,7 @@ double medianOf(QList<double> values)
 {
     if (values.isEmpty())
         return 0.0;
-    const int mid = values.size() / 2;
+    const qsizetype mid = values.size() / 2;
     std::nth_element(values.begin(), values.begin() + mid, values.end());
     const double upper = values.at(mid);
     if (values.size() % 2 != 0)
@@ -300,7 +300,7 @@ double percentileOf(QList<double> values, double fraction)
         return values.first();
 
     std::sort(values.begin(), values.end());
-    const double position = std::clamp(fraction, 0.0, 1.0) * (values.size() - 1);
+    const double position = std::clamp(fraction, 0.0, 1.0) * static_cast<double>(values.size() - 1);
     const int lower = int(position);
     const int upper = std::min(lower + 1, int(values.size()) - 1);
     const double weight = position - lower;
@@ -529,7 +529,7 @@ void applyObjectLabels(const SceneDetectRequest &request, SceneAnalysis *analysi
         weights.append(meanArea * std::min(1.0, meanCount / 3.0));
 
         if (progress
-            && !progress(double(i + 1) / analysis->scenes.size(),
+            && !progress(double(i + 1) / static_cast<double>(analysis->scenes.size()),
                          QObject::tr("Identifying objects in scene %1 of %2…")
                              .arg(i + 1)
                              .arg(analysis->scenes.size()))) {

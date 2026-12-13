@@ -27,7 +27,7 @@ int finishEdit(const QList<SubtitleCue> &before, QList<SubtitleCue> &cues)
     return changed;
 }
 
-QList<bool> maskOf(int size, const QList<int> &idx)
+QList<bool> maskOf(qsizetype size, const QList<int> &idx)
 {
     QList<bool> mask(size, false);
     for (int i : idx)

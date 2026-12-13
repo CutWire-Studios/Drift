@@ -505,7 +505,8 @@ ScriptOutcome runScripts(const QJsonObject &startDoc, const ScriptInput &input)
         limits.deadline = std::chrono::milliseconds(3000);
         LuaSandbox sandbox(limits);
         lua_State *L = sandbox.state();
-        RunState runState{&input};
+        RunState runState;
+        runState.input = &input;
         lua_pushlightuserdata(L, &runState);
         lua_setfield(L, LUA_REGISTRYINDEX, "drift.projdir.state");
         lua_pushcfunction(L, luaData);

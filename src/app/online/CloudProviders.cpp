@@ -167,7 +167,7 @@ void CloudProviders::testKey(const QString &provider)
 QJsonObject CloudProviders::statusJson() const
 {
     QJsonObject out;
-    for (const QString provider : {QString::fromLatin1(kElevenLabs), QString::fromLatin1(kFish)}) {
+    for (const QString &provider : {QString::fromLatin1(kElevenLabs), QString::fromLatin1(kFish)}) {
         QJsonObject p{{QStringLiteral("configured"), configured(provider)},
                       {QStringLiteral("key_source"), !configured(provider) ? QStringLiteral("none")
                                                      : keyFromEnvironment(provider) ? QStringLiteral("env")
@@ -471,6 +471,12 @@ std::shared_ptr<Transcript> speechToText(const QString &key, const QString &mode
                                          const QStringList &keyterms, const CancelFn &cancel,
                                          const ProgressFn &uploadProgress, CloudError *error)
 {
+    QFile file(audioPath);
+    if (!file.open(QIODevice::ReadOnly)) {
+        if (error)
+            *error = {QStringLiteral("bad_args"), QStringLiteral("Could not read audio file: %1").arg(audioPath)};
+        return nullptr;
+    }
     const Response r = run(
         [&](QNetworkAccessManager &nam) {
             auto *multi = new QHttpMultiPart(QHttpMultiPart::FormDataType);
@@ -488,9 +494,8 @@ std::shared_ptr<Transcript> speechToText(const QString &key, const QString &mode
             filePart.setHeader(QNetworkRequest::ContentDispositionHeader,
                                QStringLiteral("form-data; name=\"file\"; filename=\"audio.flac\""));
             filePart.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("audio/flac"));
-            auto *file = new QFile(audioPath, multi);
-            file->open(QIODevice::ReadOnly);
-            filePart.setBodyDevice(file);
+            file.seek(0);
+            filePart.setBodyDevice(&file);
             multi->append(filePart);
             QNetworkReply *reply = nam.post(elevenRequest(QStringLiteral("/v1/speech-to-text"), key, 60 * 60 * 1000), multi);
             multi->setParent(reply);

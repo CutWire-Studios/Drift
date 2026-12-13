@@ -36,7 +36,7 @@ QMatrix4x4 localMatrix(const ModelNode &node, const QVector3D &t, const QQuatern
 void sampleModelAnimSampler(const ModelAnimSampler &sampler, double tSec, float *out)
 {
     const int n = sampler.components;
-    const int keys = sampler.times.size();
+    const int keys = static_cast<int>(sampler.times.size());
     const int perKey = sampler.interp == ModelAnimSampler::Interp::CubicSpline ? 3 * n : n;
     if (keys <= 0 || sampler.values.size() < keys * perKey) {
         for (int i = 0; i < n; ++i)
@@ -132,7 +132,7 @@ void sampleModelAnimSampler(const ModelAnimSampler &sampler, double tSec, float 
 
 ModelPose evaluateModelPose(const ModelRig &rig, int animIndex, double tSec)
 {
-    const int nodeCount = rig.nodes.size();
+    const int nodeCount = static_cast<int>(rig.nodes.size());
     QVector<QVector3D> t(nodeCount);
     QVector<QQuaternion> r(nodeCount);
     QVector<QVector3D> s(nodeCount);

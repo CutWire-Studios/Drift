@@ -152,7 +152,7 @@ Expected<CubeLut> parseCube(const QByteArray &data)
     for (const QByteArray &rawLine : body.split('\n')) {
         QString line = QString::fromUtf8(rawLine).trimmed();
         if (!line.startsWith(QLatin1String("TITLE"))) {
-            const int comment = line.indexOf(QLatin1Char('#'));
+            const qsizetype comment = line.indexOf(QLatin1Char('#'));
             if (comment >= 0)
                 line = line.left(comment).trimmed();
         }
@@ -163,8 +163,8 @@ Expected<CubeLut> parseCube(const QByteArray &data)
             const QStringList tokens = line.simplified().split(QLatin1Char(' '));
             const QString &keyword = tokens.first();
             if (keyword == QLatin1String("TITLE")) {
-                const int open = line.indexOf(QLatin1Char('"'));
-                const int close = line.lastIndexOf(QLatin1Char('"'));
+                const qsizetype open = line.indexOf(QLatin1Char('"'));
+                const qsizetype close = line.lastIndexOf(QLatin1Char('"'));
                 title = (open >= 0 && close > open) ? line.mid(open + 1, close - open - 1) : QString();
             } else if (keyword == QLatin1String("LUT_3D_SIZE")) {
                 if (tokens.size() != 2 || !parseIntIn(tokens.at(1), kMinSize, kMax3DSize, &size3d))
@@ -259,11 +259,11 @@ CubeLut identityLut(int n)
 {
     CubeLut lut;
     lut.size = n;
-    lut.rgb.resize(size_t(n) * n * n * 3);
+    lut.rgb.resize(size_t(n) * size_t(n) * size_t(n) * 3);
     for (int b = 0; b < n; ++b) {
         for (int g = 0; g < n; ++g) {
             for (int r = 0; r < n; ++r) {
-                const size_t offset = ((size_t(b) * n + size_t(g)) * n + size_t(r)) * 3;
+                const size_t offset = ((size_t(b) * size_t(n) + size_t(g)) * size_t(n) + size_t(r)) * 3;
                 lut.rgb[offset + 0] = float(r) / float(n - 1);
                 lut.rgb[offset + 1] = float(g) / float(n - 1);
                 lut.rgb[offset + 2] = float(b) / float(n - 1);
@@ -280,12 +280,12 @@ CubeLut resampledLut(const CubeLut &lut, int n)
         return out;
     out.size = n;
     out.title = lut.title;
-    out.rgb.resize(size_t(n) * n * n * 3);
+    out.rgb.resize(size_t(n) * size_t(n) * size_t(n) * 3);
     for (int b = 0; b < n; ++b) {
         for (int g = 0; g < n; ++g) {
             for (int r = 0; r < n; ++r) {
                 const float in[3] = {float(r) / float(n - 1), float(g) / float(n - 1), float(b) / float(n - 1)};
-                const size_t offset = ((size_t(b) * n + size_t(g)) * n + size_t(r)) * 3;
+                const size_t offset = ((size_t(b) * size_t(n) + size_t(g)) * size_t(n) + size_t(r)) * 3;
                 sampleTrilinear(lut, in, &out.rgb[offset]);
             }
         }

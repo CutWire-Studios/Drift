@@ -117,7 +117,7 @@ HistoryDocument historyToJson(const HistoryCapture &capture)
         const auto it = stateIndex.constFind(hash);
         if (it != stateIndex.constEnd())
             return it.value();
-        const int index = states.size();
+        const int index = static_cast<int>(states.size());
         states.append(state->project().toJson(false));
         stateIndex.insert(hash, index);
         document.states.append(state);
@@ -193,7 +193,7 @@ std::optional<StoredHistory> historyFromJson(const QJsonObject &object)
             return std::nullopt;
         history.steps.append({before, after, step.value(QStringLiteral("text")).toString()});
     }
-    history.index = qBound(0, object.value(QStringLiteral("index")).toInt(history.steps.size()),
+    history.index = qBound(0, object.value(QStringLiteral("index")).toInt(static_cast<int>(history.steps.size())),
                            static_cast<int>(history.steps.size()));
     return history;
 }

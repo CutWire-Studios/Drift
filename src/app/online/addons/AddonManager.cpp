@@ -1107,7 +1107,7 @@ void AddonManager::startDownload(const QString &id)
     QNetworkReply *reply = transfer->reply;
     const double total = addon.downloadSize;
 
-    connect(reply, &QNetworkReply::readyRead, this, [this, transfer] {
+    connect(reply, &QNetworkReply::readyRead, this, [transfer] {
         if (!transfer->reply)
             return;
         // An error body (e.g. an expired link's 403 JSON) would corrupt the .part a retry resumes.

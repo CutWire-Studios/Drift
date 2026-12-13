@@ -1733,12 +1733,30 @@ drift::HistoryJump AppController::jumpToHistory(int index, const QString &hash)
     if (!hash.trimmed().isEmpty()) {
         target = historyIndexForHash(hash);
         if (target < 0)
-            return {.error = QStringLiteral("not_found"), .detail = QStringLiteral("No history entry matches that hash")};
+            return {.ok = false,
+                    .error = QStringLiteral("not_found"),
+                    .detail = QStringLiteral("No history entry matches that hash"),
+                    .index = 0,
+                    .hash = {},
+                    .shortHash = {},
+                    .reset = false};
     } else if (index < 0) {
-        return {.error = QStringLiteral("bad_args"), .detail = QStringLiteral("index or hash required")};
+        return {.ok = false,
+                .error = QStringLiteral("bad_args"),
+                .detail = QStringLiteral("index or hash required"),
+                .index = 0,
+                .hash = {},
+                .shortHash = {},
+                .reset = false};
     }
     if (target < 0 || target > m_undoStack.count())
-        return {.error = QStringLiteral("bad_args"), .detail = QStringLiteral("index out of range")};
+        return {.ok = false,
+                .error = QStringLiteral("bad_args"),
+                .detail = QStringLiteral("index out of range"),
+                .index = 0,
+                .hash = {},
+                .shortHash = {},
+                .reset = false};
     // Same as AppController::undo()/redo(): the selection is carried across by clip id, or the
     // jump leaves it on whatever clip now sits at the old indices.
     captureSelectionClipIds();
@@ -1754,9 +1772,12 @@ drift::HistoryJump AppController::jumpToHistory(int index, const QString &hash)
     const QString at = historyHashAt(m_undoStack.index());
     return {
         .ok = true,
+        .error = {},
+        .detail = {},
         .index = m_undoStack.index(),
         .hash = at,
         .shortHash = historyShortHash(at),
+        .reset = false,
     };
 }
 
@@ -1773,10 +1794,17 @@ drift::HistorySettings AppController::historySettings() const
 drift::HistoryLimitResult AppController::setHistoryLimit(bool reset, std::optional<int> steps, std::optional<bool> persist)
 {
     if (!reset && !steps && !persist)
-        return {.error = QStringLiteral("bad_args"), .detail = QStringLiteral("steps, persist or reset required")};
+        return {.ok = false,
+                .error = QStringLiteral("bad_args"),
+                .detail = QStringLiteral("steps, persist or reset required"),
+                .settings = {},
+                .stepsKept = 0};
     if (steps && *steps < -1)
-        return {.error = QStringLiteral("bad_args"),
-                .detail = QStringLiteral("steps must be -1 (no limit), 0 (no history) or more")};
+        return {.ok = false,
+                .error = QStringLiteral("bad_args"),
+                .detail = QStringLiteral("steps must be -1 (no limit), 0 (no history) or more"),
+                .settings = {},
+                .stepsKept = 0};
     const int stepsBefore = m_projectHistorySteps;
     const int persistBefore = m_projectHistoryPersist;
     if (reset) {
@@ -1792,7 +1820,7 @@ drift::HistoryLimitResult AppController::setHistoryLimit(bool reset, std::option
         m_projectFile->setDirty(true);
     scheduleUndoHistoryTrim();
     flushUndoHistoryTrim();
-    return {.ok = true, .settings = historySettings(), .stepsKept = m_undoStack.count()};
+    return {.ok = true, .error = {}, .detail = {}, .settings = historySettings(), .stepsKept = m_undoStack.count()};
 }
 
 drift::HistoryStats AppController::historyStats(bool size)
@@ -1851,30 +1879,69 @@ drift::HistoryTake AppController::takeSnapshot(const QString &label)
     const QByteArray json = historyJsonAt(current);
     const QString hash = historyHashAt(current);
     if (json.isEmpty() || hash.isEmpty())
-        return {.error = QStringLiteral("bad_args"), .detail = QStringLiteral("Nothing to snapshot")};
+        return {.ok = false,
+                .error = QStringLiteral("bad_args"),
+                .detail = QStringLiteral("Nothing to snapshot"),
+                .hash = {},
+                .shortHash = {},
+                .path = {},
+                .index = 0,
+                .existed = false,
+                .bytes = 0,
+                .label = {}};
 
     const QString dir = historySnapshotDir();
     if (!QDir().mkpath(dir))
-        return {.error = QStringLiteral("bad_args"), .detail = QStringLiteral("Could not create history folder")};
+        return {.ok = false,
+                .error = QStringLiteral("bad_args"),
+                .detail = QStringLiteral("Could not create history folder"),
+                .hash = {},
+                .shortHash = {},
+                .path = {},
+                .index = 0,
+                .existed = false,
+                .bytes = 0,
+                .label = {}};
     const QString path = dir + QLatin1Char('/') + hash + QStringLiteral(".json");
     bool existed = QFile::exists(path);
     if (!existed) {
         QSaveFile file(path);
         if (!file.open(QIODevice::WriteOnly))
-            return {.error = QStringLiteral("bad_args"), .detail = QStringLiteral("Could not write snapshot")};
+            return {.ok = false,
+                    .error = QStringLiteral("bad_args"),
+                    .detail = QStringLiteral("Could not write snapshot"),
+                    .hash = {},
+                    .shortHash = {},
+                    .path = {},
+                    .index = 0,
+                    .existed = false,
+                    .bytes = 0,
+                    .label = {}};
         file.write(json);
         if (!file.commit())
-            return {.error = QStringLiteral("bad_args"), .detail = QStringLiteral("Could not write snapshot")};
+            return {.ok = false,
+                    .error = QStringLiteral("bad_args"),
+                    .detail = QStringLiteral("Could not write snapshot"),
+                    .hash = {},
+                    .shortHash = {},
+                    .path = {},
+                    .index = 0,
+                    .existed = false,
+                    .bytes = 0,
+                    .label = {}};
         pruneHistorySnapshots();
     }
     drift::HistoryTake reply{
         .ok = true,
+        .error = {},
+        .detail = {},
         .hash = hash,
         .shortHash = historyShortHash(hash),
         .path = path,
         .index = current,
         .existed = existed,
         .bytes = json.size(),
+        .label = {},
     };
     if (!label.trimmed().isEmpty())
         reply.label = label.trimmed();
@@ -1912,7 +1979,13 @@ drift::HistoryJump AppController::restoreSnapshot(const QString &hash)
     using namespace drift::mcp;
     const QString needle = hash.trimmed();
     if (needle.size() < 8)
-        return {.error = QStringLiteral("bad_args"), .detail = QStringLiteral("hash required")};
+        return {.ok = false,
+                .error = QStringLiteral("bad_args"),
+                .detail = QStringLiteral("hash required"),
+                .index = 0,
+                .hash = {},
+                .shortHash = {},
+                .reset = false};
 
     flushUndoHistoryTrim(); // resolve against the stack as it will stay
     const int onStack = historyIndexForHash(needle);
@@ -1939,11 +2012,23 @@ drift::HistoryJump AppController::restoreSnapshot(const QString &hash)
         }
     }
     if (matches != 1 || path.isEmpty())
-        return {.error = QStringLiteral("not_found"), .detail = QStringLiteral("No snapshot matches that hash")};
+        return {.ok = false,
+                .error = QStringLiteral("not_found"),
+                .detail = QStringLiteral("No snapshot matches that hash"),
+                .index = 0,
+                .hash = {},
+                .shortHash = {},
+                .reset = false};
 
     QFile file(path);
     if (!file.open(QIODevice::ReadOnly))
-        return {.error = QStringLiteral("bad_args"), .detail = QStringLiteral("Could not read snapshot")};
+        return {.ok = false,
+                .error = QStringLiteral("bad_args"),
+                .detail = QStringLiteral("Could not read snapshot"),
+                .index = 0,
+                .hash = {},
+                .shortHash = {},
+                .reset = false};
     QByteArray json = file.readAll();
     const QString fileHash = QString::fromLatin1(
         QCryptographicHash::hash(json, QCryptographicHash::Sha256).toHex());
@@ -1957,8 +2042,13 @@ drift::HistoryJump AppController::restoreSnapshot(const QString &hash)
     // Snapshots are hashed without transcripts; keep the session's so restoring one never loses them.
     const auto transcripts = m_project.transcripts();
     if (const auto applied = applyProjectJson(json); !applied) {
-        return {.error = QStringLiteral("bad_args"),
-                .detail = applied.error().isEmpty() ? QStringLiteral("Snapshot refused") : applied.error()};
+        return {.ok = false,
+                .error = QStringLiteral("bad_args"),
+                .detail = applied.error().isEmpty() ? QStringLiteral("Snapshot refused") : applied.error(),
+                .index = 0,
+                .hash = {},
+                .shortHash = {},
+                .reset = false};
     }
     for (auto it = transcripts.cbegin(); it != transcripts.cend(); ++it) {
         if (!m_project.transcript(it.key()))
@@ -1970,6 +2060,8 @@ drift::HistoryJump AppController::restoreSnapshot(const QString &hash)
     }
     return {
         .ok = true,
+        .error = {},
+        .detail = {},
         .index = 0,
         .hash = fileHash,
         .shortHash = historyShortHash(fileHash),

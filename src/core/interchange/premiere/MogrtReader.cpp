@@ -41,8 +41,8 @@ QColor parseColorValue(const QJsonValue &val)
             double a = arr.size() >= 4 ? arr.at(3).toDouble() : 1.0;
             // Scale if in 0.0 - 1.0 range
             if (r <= 1.0 && g <= 1.0 && b <= 1.0) {
-                return QColor::fromRgbF(qBound(0.0, r, 1.0), qBound(0.0, g, 1.0),
-                                        qBound(0.0, b, 1.0), qBound(0.0, a, 1.0));
+                return QColor::fromRgbF(static_cast<float>(qBound(0.0, r, 1.0)), static_cast<float>(qBound(0.0, g, 1.0)),
+                                        static_cast<float>(qBound(0.0, b, 1.0)), static_cast<float>(qBound(0.0, a, 1.0)));
             }
             return QColor(qBound(0, static_cast<int>(r), 255),
                           qBound(0, static_cast<int>(g), 255),
@@ -545,9 +545,9 @@ Expected<> applyTemplateToProject(const MogrtTemplate &tmpl,
 
     // 4. Instantiate visual and text clips on timeline
     // Find or create video track for background/overlay graphics
-    int visualTrackIdx = -1;
-    int textTrackIdx = -1;
-    int audioTrackIdx = -1;
+    qsizetype visualTrackIdx = -1;
+    qsizetype textTrackIdx = -1;
+    qsizetype audioTrackIdx = -1;
 
     for (int i = 0; i < project.tracks().size(); ++i) {
         if (project.tracks().at(i).type == TrackType::Video) {

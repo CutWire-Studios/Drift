@@ -79,7 +79,7 @@ TimeUs parseFcpxmlTime(const QString &str)
     if (s.endsWith(QLatin1Char('s'), Qt::CaseInsensitive))
         s.chop(1);
 
-    const int slashIdx = s.indexOf(QLatin1Char('/'));
+    const qsizetype slashIdx = s.indexOf(QLatin1Char('/'));
     if (slashIdx > 0) {
         const double num = s.left(slashIdx).toDouble();
         const double den = s.mid(slashIdx + 1).toDouble();

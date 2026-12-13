@@ -45,7 +45,8 @@ public:
     sk_sp<SkData> load(const char resourcePath[], const char resourceName[]) const override
     {
         const QByteArray bytes = read(resourcePath, resourceName);
-        return bytes.isEmpty() ? nullptr : SkData::MakeWithCopy(bytes.constData(), bytes.size());
+        return bytes.isEmpty() ? nullptr : SkData::MakeWithCopy(bytes.constData(),
+                                                                static_cast<std::size_t>(bytes.size()));
     }
 
     sk_sp<skresources::ImageAsset> loadImageAsset(const char resourcePath[], const char resourceName[],
@@ -59,7 +60,7 @@ public:
         const QByteArray bytes = read("", url);
         if (!bytes.isEmpty()) {
             if (sk_sp<SkTypeface> tf = systemFontMgr()->makeFromData(
-                    SkData::MakeWithCopy(bytes.constData(), bytes.size())))
+                    SkData::MakeWithCopy(bytes.constData(), static_cast<std::size_t>(bytes.size()))))
                 return tf;
         }
         return systemFontMgr()->matchFamilyStyle(name, SkFontStyle());
@@ -70,7 +71,7 @@ private:
     {
         const QString name = QString::fromUtf8(resourceName);
         if (name.startsWith(QLatin1String("data:"))) {
-            const int comma = name.indexOf(QLatin1Char(','));
+            const qsizetype comma = name.indexOf(QLatin1Char(','));
             if (comma < 0)
                 return {};
             const QByteArray payload = name.mid(comma + 1).toLatin1();
@@ -106,7 +107,8 @@ sk_sp<SkImage> imageFromQImage(const QImage &image)
     const QImage premul = image.convertToFormat(QImage::Format_ARGB32_Premultiplied);
     const SkImageInfo info = SkImageInfo::Make(premul.width(), premul.height(),
                                                kBGRA_8888_SkColorType, kPremul_SkAlphaType);
-    return SkImages::RasterFromPixmapCopy(SkPixmap(info, premul.constBits(), premul.bytesPerLine()));
+    return SkImages::RasterFromPixmapCopy(
+        SkPixmap(info, premul.constBits(), static_cast<std::size_t>(premul.bytesPerLine())));
 }
 
 sk_sp<skresources::ImageAsset> imageAssetFromFile(const QString &path)

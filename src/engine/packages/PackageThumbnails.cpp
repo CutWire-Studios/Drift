@@ -38,7 +38,7 @@ QImage makeTestCard(QSize size)
 
     QLinearGradient hue(0, 0, w, 0);
     for (int i = 0; i <= 6; ++i)
-        hue.setColorAt(i / 6.0, QColor::fromHsvF((i % 6) / 6.0, 1.0, 1.0));
+        hue.setColorAt(i / 6.0, QColor::fromHsvF(static_cast<float>(i % 6) / 6.0f, 1.0f, 1.0f));
     p.fillRect(QRectF(0, h * 0.85, w, h * 0.15 + 1), hue);
     p.end();
     return image;

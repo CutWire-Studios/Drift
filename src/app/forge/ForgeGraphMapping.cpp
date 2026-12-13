@@ -12,7 +12,11 @@ namespace {
 
 NodePortView inputItem(const ForgeDoc &doc, const ForgeNode &node, const InputDef &in, bool connected)
 {
-    NodePortView m{in.id, in.label, socketTypeName(in.type), connected};
+    NodePortView m;
+    m.id = in.id;
+    m.label = in.label;
+    m.type = socketTypeName(in.type);
+    m.connected = connected;
     m.widget = in.widget;
     if (in.min) {
         m.hasMin = true;
@@ -112,7 +116,12 @@ QList<NodeItem> nodeItems(const ForgeDoc &doc, const QMap<QString, QString> &nod
             bool connected = false;
             for (const ForgeEdge &e : doc.edges)
                 connected = connected || (e.from == n.id && e.fromSocket == o.id);
-            item.outputs.append({o.id, o.label, socketTypeName(o.type), connected});
+            NodePortView out;
+            out.id = o.id;
+            out.label = o.label;
+            out.type = socketTypeName(o.type);
+            out.connected = connected;
+            item.outputs.append(out);
         }
         for (const InputDef &in : def->inputs) {
             bool connected = false;

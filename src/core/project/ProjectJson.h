@@ -633,7 +633,8 @@ template <>
 struct glz::meta<drift::AssetEntry>
 {
     using T = drift::AssetEntry;
-    static constexpr auto value = glz::merge{&T::asset, &T::extras};
+    static constexpr auto value =
+        glz::merge<decltype(&T::asset), decltype(&T::extras)>{{{{&T::asset}, {&T::extras}}}};
 };
 
 namespace drift {

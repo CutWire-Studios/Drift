@@ -122,7 +122,7 @@ void migrateKeyLight(Model3dSource &m, const LegacyKeyLight &legacy, double aspe
     setModel3dScalar(m, QStringLiteral("light1_z"), at.z());
     setModel3dScalar(m, QStringLiteral("light1_intensity"), intensity * kSunGain);
     for (int n = 1; n < kModelLightCount; ++n)
-        m.lights[n].enabled = false;
+        m.lights[static_cast<std::size_t>(n)].enabled = false;
 
     QList<TimeUs> times = yawTrack.keyframes().keys();
     times.append(pitchTrack.keyframes().keys());

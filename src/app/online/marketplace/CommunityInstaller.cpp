@@ -210,7 +210,8 @@ void CommunityInstaller::finishDownload(const std::shared_ptr<Install> &install,
     m_results.insert(install->itemId, result);
     setState(install, QStringLiteral("installed"));
     publish(install, QStringLiteral("done"), tr("Installed"), 1, 0, 0,
-            DownloadResult{.kind = result.kind, .itemId = result.itemId, .id = result.id});
+            DownloadResult{.path = {}, .assetId = {}, .destinationDir = {}, .kind = result.kind,
+                           .itemId = result.itemId, .id = result.id, .addonId = {}});
     emit installed(install->source, install->itemId, result);
 }
 

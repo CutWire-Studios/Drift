@@ -13,8 +13,8 @@ class RealFft
 public:
     explicit RealFft(int size) : m_size(size)
     {
-        m_in.reset(static_cast<float *>(av_malloc(sizeof(float) * size)));
-        m_out.reset(static_cast<float *>(av_malloc(sizeof(float) * 2 * (size / 2 + 1 + 1))));
+        m_in.reset(static_cast<float *>(av_malloc(sizeof(float) * static_cast<std::size_t>(size))));
+        m_out.reset(static_cast<float *>(av_malloc(sizeof(float) * 2 * (static_cast<std::size_t>(size) / 2 + 2))));
         float scale = 1.0f;
         AVTXContext *tx = nullptr;
         const int rc = av_tx_init(&tx, &m_fn, AV_TX_FLOAT_RDFT, 0, size, &scale, 0);

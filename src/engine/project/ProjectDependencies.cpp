@@ -107,7 +107,7 @@ QStringList documentResources(const QString &documentPath)
 }
 
 void addAddon(const addon::InstalledAddon *installed, const QString &kind,
-              QList<AddonRef> *out, QHash<QString, int> *seen)
+              QList<AddonRef> *out, QHash<QString, qsizetype> *seen)
 {
     if (!installed)
         return;
@@ -275,7 +275,7 @@ QList<MediaEntry> collectMedia(const Project &project, bool embedSource)
 QList<AddonRef> collectAddons(const Project &project)
 {
     QList<AddonRef> addons;
-    QHash<QString, int> seen;
+    QHash<QString, qsizetype> seen;
 
     const auto addForPath = [&](const QString &path, const QString &kind) {
         addAddon(addon::addonForPath(path), kind, &addons, &seen);

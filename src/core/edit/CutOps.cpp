@@ -141,11 +141,11 @@ Expected<QList<Clip>> segmentsFromSourceRanges(const Clip &src, QList<TimeRangeU
         seg.srcIn = r.startUs;
         seg.srcOut = r.endUs;
         seg.timelineStart = cursor;
-        seg.timelineDuration = qMax<TimeUs>(1, static_cast<TimeUs>(llround(r.length() / speed)));
+        seg.timelineDuration = qMax<TimeUs>(1, static_cast<TimeUs>(llround(static_cast<double>(r.length()) / speed)));
         // Where this range's first played frame sat on src's own clock, so its curves come along.
         const TimeUs playStartSource = src.reverse ? r.endUs : r.startUs;
         const TimeUs localOffset = static_cast<TimeUs>(llround(
-            (src.reverse ? src.srcOut - playStartSource : playStartSource - src.srcIn) / speed));
+            static_cast<double>(src.reverse ? src.srcOut - playStartSource : playStartSource - src.srcIn) / speed));
         shiftClipKeyframes(seg, -localOffset);
         cursor += seg.timelineDuration;
         out.append(seg);

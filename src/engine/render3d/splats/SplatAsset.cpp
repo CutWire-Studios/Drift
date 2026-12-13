@@ -104,7 +104,7 @@ public:
             const QString name = e.path.section(QLatin1Char('/'), -1);
             if (!isMetaName(name))
                 continue;
-            const int depth = e.path.count(QLatin1Char('/'));
+            const int depth = static_cast<int>(e.path.count(QLatin1Char('/')));
             const bool lod = name == QLatin1String("lod-meta.json");
             if (depth < bestDepth || (depth == bestDepth && lod && !bestLod)) {
                 best = e.path;
@@ -539,12 +539,12 @@ PlyHeader readPlyHeader(QFile &f)
     constexpr qint64 kMaxHeader = 1 << 20;
     f.seek(0);
     const QByteArray head = f.read(kMaxHeader);
-    const int end = head.indexOf("end_header");
+    const qsizetype end = head.indexOf("end_header");
     if (!head.startsWith("ply") || end < 0) {
         h.error = QStringLiteral("Not a PLY file");
         return h;
     }
-    int nl = head.indexOf('\n', end);
+    qsizetype nl = head.indexOf('\n', end);
     if (nl < 0) {
         h.error = QStringLiteral("Truncated PLY header");
         return h;
@@ -709,7 +709,7 @@ bool plyLooksLikeSplat(const QString &path)
     if (!f.open(QIODevice::ReadOnly))
         return false;
     const QByteArray head = f.read(64 * 1024);
-    const int end = head.indexOf("end_header");
+    const qsizetype end = head.indexOf("end_header");
     if (!head.startsWith("ply") || end < 0)
         return false;
     const QByteArray hdr = head.left(end);

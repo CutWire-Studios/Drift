@@ -161,7 +161,7 @@ bool AudioEffectRack::configure(const QVector<AudioEffectSpec> &specs, int sampl
             latency += chain->latencySamples();
             preroll = std::max(preroll,
                                static_cast<int>((static_cast<int64_t>(spec.prerollMs) * sampleRate) / 1000));
-            m_impl->chains.push_back(RackChain{std::move(chain), i, {}});
+            m_impl->chains.push_back(RackChain{std::move(chain), i, {}, {}, 0});
         }
 
         // Latency has to be covered or output arrives late; preroll has to be covered or tails

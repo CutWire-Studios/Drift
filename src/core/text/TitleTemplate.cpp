@@ -394,7 +394,7 @@ namespace {
 
 double fraction(double v)
 {
-    return qRound64(v * 100000.0) / 100000.0;
+    return static_cast<double>(qRound64(v * 100000.0)) / 100000.0;
 }
 
 QString colorName(const QColor &c)

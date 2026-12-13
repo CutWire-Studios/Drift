@@ -59,9 +59,6 @@ private:
     GpuEffectExecutor() = default;
     bool ensureContext();
     void releaseGl();
-
-    bool m_triedInit = false;
-    bool m_available = false;
 };
 
 // Transition ids share a namespace with effect ids in the program cache.

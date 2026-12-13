@@ -187,7 +187,8 @@ int runWorkerMode(QCoreApplication &app)
                     const int percent = static_cast<int>(fraction * 100.0);
                     if (percent != lastPercent) {
                         lastPercent = percent;
-                        emitLine({.event = QStringLiteral("progress"), .fraction = fraction});
+                        emitLine({.event = QStringLiteral("progress"), .fraction = fraction, .ok = {},
+                                  .error = {}, .frames = {}, .outputPath = {}});
                     }
                     return !cancelRequested.load();
                 });
@@ -210,7 +211,8 @@ int runWorkerMode(QCoreApplication &app)
     });
     reader.detach();
 
-    emitLine({.event = QStringLiteral("ready")});
+    emitLine({.event = QStringLiteral("ready"), .fraction = {}, .ok = {}, .error = {}, .frames = {},
+              .outputPath = {}});
     app.exec();
     // The reader is parked in a blocking read nothing can wake; leave without unwinding into it.
     std::fflush(stdout);

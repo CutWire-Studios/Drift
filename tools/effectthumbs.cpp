@@ -589,7 +589,9 @@ QImage lastSceneFrame(const QString &video, int canvas, const EffectPresetEntry 
     project.setResolution(canvas, canvas);
     project.setFps(kSceneFps);
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {},
+                                         .transitions = {}, .name = {}, .generatedBy = {},
+                                         .parentTrackId = {}, .spanEndTrackId = {}});
     project.ensureTrackIds();
 
     drift::Clip clip;

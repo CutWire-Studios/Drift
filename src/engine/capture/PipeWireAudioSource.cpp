@@ -63,11 +63,15 @@ void onStateChanged(void *userData, enum pw_stream_state old, enum pw_stream_sta
                               Q_ARG(QString, text));
 }
 
-const pw_stream_events kEvents = {
-    .version = PW_VERSION_STREAM_EVENTS,
-    .state_changed = onStateChanged,
-    .process = onProcess,
-};
+// Value-initialised so callbacks this build does not use stay null without naming every
+// field pw_stream_events may grow in newer PipeWire headers.
+const pw_stream_events kEvents = [] {
+    pw_stream_events events{};
+    events.version = PW_VERSION_STREAM_EVENTS;
+    events.state_changed = onStateChanged;
+    events.process = onProcess;
+    return events;
+}();
 
 } // namespace
 
@@ -166,7 +170,7 @@ Expected<> PipeWireAudioSource::start(int sampleRate, int channels)
     d->listenerAdded = false; // pw_stream_new_simple installed the listener itself
 
     uint8_t buffer[1024];
-    spa_pod_builder builder = SPA_POD_BUILDER_INIT(buffer, sizeof(buffer));
+    spa_pod_builder builder{buffer, sizeof(buffer), 0, {0, 0, nullptr}, {0, nullptr}};
     spa_audio_info_raw info = {};
     // Interleaved float32, exactly what CaptureWriter::writeAudio takes, so nothing has to be
     // converted between here and the encoder.

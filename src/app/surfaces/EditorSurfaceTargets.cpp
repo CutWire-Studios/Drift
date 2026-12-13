@@ -535,9 +535,9 @@ double EditorSurfaceTargets::current(const QString &id) const
             return kNan;
         const QStringList p = id.split(QLatin1Char('.'));
         if (p.size() == 2) {
-            for (const ColorSpec &s : kColorSliders) {
-                if (p.at(1) == QLatin1String(s.id))
-                    return std::clamp((target.param(p.at(1)).toDouble() - s.min) / (s.max - s.min), 0.0, 1.0);
+            for (const ColorSpec &spec : kColorSliders) {
+                if (p.at(1) == QLatin1String(spec.id))
+                    return std::clamp((target.param(p.at(1)).toDouble() - spec.min) / (spec.max - spec.min), 0.0, 1.0);
             }
             return kNan;
         }

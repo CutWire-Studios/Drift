@@ -90,7 +90,7 @@ bool readTensor(QDataStream &in, std::vector<T> &data, std::vector<int64_t> &sha
             return false;
     }
     data.resize(size_t(count));
-    const int bytes = int(count * sizeof(T));
+    const int bytes = int(static_cast<size_t>(count) * sizeof(T));
     return in.readRawData(reinterpret_cast<char *>(data.data()), bytes) == bytes;
 }
 
@@ -281,7 +281,7 @@ Expected<std::vector<float>> ChatterboxTts::Impl::generateChunk(
         return embedTokens->Run(Ort::RunOptions{nullptr}, embIn, in, 3, embOut, 1);
     };
 
-    const double expectedTokens = std::max<double>(60.0, text.size() * 2.0);
+    const double expectedTokens = std::max<double>(60.0, static_cast<double>(text.size()) * 2.0);
     auto report = [&](double frac) {
         if (progress && !progress(base + span * std::clamp(frac, 0.0, 1.0))) {
             *cancelled = true;
@@ -514,7 +514,8 @@ Expected<VoiceConditioning> ChatterboxTts::encodeVoice(const std::vector<float> 
         return std::unexpected(QStringLiteral("The reference voice has no audio."));
 
     std::vector<float> audio(pcm24k.begin(),
-                             pcm24k.begin() + std::min<size_t>(pcm24k.size(), kMaxVoiceSamples));
+                             pcm24k.begin() + static_cast<qsizetype>(
+                                                  std::min(pcm24k.size(), size_t(kMaxVoiceSamples))));
     try {
         const int64_t shape[] = {1, int64_t(audio.size())};
         Ort::Value in = Ort::Value::CreateTensor<float>(drift::ort::cpuMemory(), audio.data(),

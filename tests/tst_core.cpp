@@ -421,7 +421,7 @@ void CoreTest::disabledKeyframesFreezeAtFirstKey()
     // The switch survives a save/load round trip.
     drift::Project project;
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
     drift::Clip clip;
     clip.id = QStringLiteral("clip-kf");
     clip.type = drift::ClipType::Text;
@@ -899,7 +899,7 @@ void CoreTest::projectSerializationRoundTrip()
     clip.srcOut = drift::secondsToUs(5.0);
     project.tracks()[0].clips.append(clip);
 
-    project.bookmarks().append({.timeUs = drift::secondsToUs(3.0), .label = QStringLiteral("Mark")});
+    project.bookmarks().append({.timeUs = drift::secondsToUs(3.0), .label = QStringLiteral("Mark"), .color = {}});
     project.setWorkAreaInUs(drift::secondsToUs(1.0));
     project.setWorkAreaOutUs(drift::secondsToUs(4.0));
 
@@ -928,7 +928,7 @@ void CoreTest::bookmarkColourRoundTrip()
                                 .label = QStringLiteral("Intro"),
                                 .color = QColor(QStringLiteral("#e5484d"))});
     project.bookmarks().append(
-        {.timeUs = drift::secondsToUs(2.0), .label = QStringLiteral("Plain")});
+        {.timeUs = drift::secondsToUs(2.0), .label = QStringLiteral("Plain"), .color = {}});
 
     const QJsonObject json = project.toJson();
     // A flag on the theme colour writes no colour at all, so projects that never used one are
@@ -961,7 +961,7 @@ void CoreTest::compositeSequenceRoundTrip()
     inner.timelineStart = 0;
     inner.timelineDuration = drift::secondsToUs(4.0);
     inner.srcOut = inner.timelineDuration;
-    drift::TrackList innerTracks = {drift::Track{.type = drift::TrackType::Shape, .clips = {inner}}};
+    drift::TrackList innerTracks = {drift::Track{.id = {}, .type = drift::TrackType::Shape, .clips = {inner}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}}};
     const QString sequenceId = project.addSequence(innerTracks);
 
     drift::MediaAsset asset;
@@ -1004,7 +1004,7 @@ void CoreTest::activateSequenceSwapsTracks()
     drift::Project project;
     const QString mainTrackId = project.tracks().at(0).id;
     const QString sequenceId =
-        project.addSequence({drift::Track{.type = drift::TrackType::Audio}});
+        project.addSequence({drift::Track{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}}});
 
     QVERIFY(!project.activateSequence(QStringLiteral("missing")));
     QVERIFY(project.activateSequence(sequenceId));
@@ -1013,7 +1013,7 @@ void CoreTest::activateSequenceSwapsTracks()
     QCOMPARE(project.rootTracks().at(0).id, mainTrackId);
 
     // Edits made while open land in the sequence, and a snapshot carries them independently.
-    project.tracks().append(drift::Track{.type = drift::TrackType::Text});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Text, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
     const drift::Project snapshot = project.detachedCopy();
     QVERIFY(project.activateSequence({}));
     QCOMPARE(project.tracks().at(0).id, mainTrackId);
@@ -1038,13 +1038,13 @@ void CoreTest::exportViewLeavesOutReviewTracks()
     script.id = QStringLiteral("script");
     script.type = drift::ClipType::Subtitle;
     script.timelineDuration = drift::secondsToUs(10.0);
-    drift::Track review{.id = QStringLiteral("review"), .type = drift::TrackType::Subtitle, .clips = {script}};
+    drift::Track review{.id = QStringLiteral("review"), .type = drift::TrackType::Subtitle, .clips = {script}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     review.excludeFromExport = true;
     review.solo = true;
     project.tracks().append(review);
-    drift::Track innerReview{.id = QStringLiteral("inner-review"), .type = drift::TrackType::Text};
+    drift::Track innerReview{.id = QStringLiteral("inner-review"), .type = drift::TrackType::Text, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     innerReview.excludeFromExport = true;
-    const QString sequenceId = project.addSequence({innerReview, drift::Track{.id = QStringLiteral("inner-kept"), .type = drift::TrackType::Shape}});
+    const QString sequenceId = project.addSequence({innerReview, drift::Track{.id = QStringLiteral("inner-kept"), .type = drift::TrackType::Shape, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}}});
     QVERIFY(project.hasExportExcludedTracks());
 
     // Saved only when set, and loaded back.
@@ -1285,7 +1285,7 @@ void CoreTest::clipMotionBlurRoundTrip()
 {
     drift::Project project;
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Text});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Text, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
     drift::Clip clip;
     clip.id = QStringLiteral("clip-mb");
     clip.type = drift::ClipType::Text;
@@ -1331,7 +1331,7 @@ void CoreTest::clipTransformSerialization()
 {
     drift::Project project;
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Text});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Text, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
 
     drift::Clip clip;
     clip.id = QStringLiteral("clip-transform");
@@ -1414,7 +1414,7 @@ void CoreTest::volumeKeyframeSerialization()
 {
     drift::Project project;
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Audio});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
 
     drift::Clip clip;
     clip.id = QStringLiteral("clip-volume");
@@ -1522,22 +1522,22 @@ void CoreTest::projectRejectsUnreadableDocuments()
 
 void CoreTest::trackAllowsClipTypes()
 {
-    drift::Track videoTrack{.type = drift::TrackType::Video};
+    drift::Track videoTrack{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     QVERIFY(videoTrack.allowsClipType(drift::ClipType::Video));
     QVERIFY(!videoTrack.allowsClipType(drift::ClipType::Image));
     QVERIFY(!videoTrack.allowsClipType(drift::ClipType::Audio));
 
-    drift::Track audioTrack{.type = drift::TrackType::Audio};
+    drift::Track audioTrack{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     QVERIFY(audioTrack.allowsClipType(drift::ClipType::Audio));
     QVERIFY(!audioTrack.allowsClipType(drift::ClipType::Video));
 
-    drift::Track shapeTrack{.type = drift::TrackType::Shape};
+    drift::Track shapeTrack{.id = {}, .type = drift::TrackType::Shape, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     QVERIFY(shapeTrack.allowsClipType(drift::ClipType::Image));
     QVERIFY(shapeTrack.allowsClipType(drift::ClipType::Shape));
     QVERIFY(shapeTrack.allowsClipType(drift::ClipType::Vector));
     QVERIFY(!shapeTrack.allowsClipType(drift::ClipType::Video));
 
-    drift::Track subtitleTrack{.type = drift::TrackType::Subtitle};
+    drift::Track subtitleTrack{.id = {}, .type = drift::TrackType::Subtitle, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     QVERIFY(subtitleTrack.allowsClipType(drift::ClipType::Subtitle));
     QVERIFY(!subtitleTrack.allowsClipType(drift::ClipType::Text));
 }
@@ -1546,7 +1546,7 @@ void CoreTest::subtitleCueSerialization()
 {
     drift::Project project;
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Subtitle});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Subtitle, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
 
     drift::Clip clip;
     clip.id = QStringLiteral("clip-subtitle");
@@ -1555,8 +1555,8 @@ void CoreTest::subtitleCueSerialization()
     clip.timelineStart = 0;
     clip.timelineDuration = drift::secondsToUs(30.0);
     clip.subtitleCues = {
-        {drift::secondsToUs(1.0), drift::secondsToUs(4.0), QStringLiteral("Hello")},
-        {drift::secondsToUs(5.0), drift::secondsToUs(8.0), QStringLiteral("World"), QStringLiteral("asset-1")},
+        {drift::secondsToUs(1.0), drift::secondsToUs(4.0), QStringLiteral("Hello"), {}, {}, {}, {}},
+        {drift::secondsToUs(5.0), drift::secondsToUs(8.0), QStringLiteral("World"), QStringLiteral("asset-1"), {}, {}, {}},
     };
     project.tracks()[0].clips.append(clip);
 
@@ -1579,21 +1579,21 @@ void CoreTest::subtitleCueWordsRoundTripAndLegacy()
     QCOMPARE(drift::Project::kCurrentVersion, 49);
     drift::Project project;
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Subtitle});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Subtitle, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
     drift::Clip clip;
     clip.id = QStringLiteral("clip-subtitle");
     clip.type = drift::ClipType::Subtitle;
     clip.timelineDuration = drift::secondsToUs(10.0);
-    drift::SubtitleCue withWords{drift::secondsToUs(1.0), drift::secondsToUs(3.0), QStringLiteral("Hello world")};
-    drift::CueWord a{0, drift::secondsToUs(0.5), QStringLiteral("Hello")};
+    drift::SubtitleCue withWords{drift::secondsToUs(1.0), drift::secondsToUs(3.0), QStringLiteral("Hello world"), {}, {}, {}, {}};
+    drift::CueWord a{0, drift::secondsToUs(0.5), QStringLiteral("Hello"), -1, {}, false, {}};
     a.role = 2;
     a.emoji = QStringLiteral("x");
-    drift::CueWord b{drift::secondsToUs(0.7), drift::secondsToUs(2.0), QStringLiteral("world")};
+    drift::CueWord b{drift::secondsToUs(0.7), drift::secondsToUs(2.0), QStringLiteral("world"), -1, {}, false, {}};
     b.hidden = true;
     b.style = drift::WordStyleOverride{QStringLiteral("#ff0000"), 1.5};
     withWords.words = {a, b};
     clip.subtitleCues = {withWords,
-                         {drift::secondsToUs(4.0), drift::secondsToUs(5.0), QStringLiteral("Plain")}};
+                         {drift::secondsToUs(4.0), drift::secondsToUs(5.0), QStringLiteral("Plain"), {}, {}, {}, {}}};
     project.tracks()[0].clips.append(clip);
 
     QJsonObject json = project.toJson();
@@ -1632,10 +1632,10 @@ namespace {
 // "one two ... " eight words, 0.5 s each from 0, in a single cue.
 QList<drift::SubtitleCue> captionTestCues(const QString &text = QStringLiteral("One two, three four five six seven eight."))
 {
-    drift::SubtitleCue cue{0, drift::secondsToUs(4.0), text};
+    drift::SubtitleCue cue{0, drift::secondsToUs(4.0), text, {}, {}, {}, {}};
     int i = 0;
     for (const QString &token : text.split(QLatin1Char(' '))) {
-        cue.words.append({drift::secondsToUs(0.5 * i), drift::secondsToUs(0.5 * i + 0.4), token});
+        cue.words.append({drift::secondsToUs(0.5 * i), drift::secondsToUs(0.5 * i + 0.4), token, -1, {}, false, {}});
         ++i;
     }
     return {cue};
@@ -1712,15 +1712,15 @@ void CoreTest::captionCueStyleRoundTrip()
 
     drift::Project project;
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Subtitle});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Subtitle, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
     drift::Clip clip;
     clip.id = QStringLiteral("c");
     clip.type = drift::ClipType::Subtitle;
     clip.timelineDuration = drift::secondsToUs(10.0);
-    drift::SubtitleCue styled{0, drift::secondsToUs(2.0), QStringLiteral("hello there")};
+    drift::SubtitleCue styled{0, drift::secondsToUs(2.0), QStringLiteral("hello there"), {}, {}, {}, {}};
     styled.styleId = QStringLiteral("hormozi");
     styled.styleOverride = QJsonObject{{QStringLiteral("pixelSize"), 120}};
-    drift::SubtitleCue plain{drift::secondsToUs(3.0), drift::secondsToUs(4.0), QStringLiteral("plain")};
+    drift::SubtitleCue plain{drift::secondsToUs(3.0), drift::secondsToUs(4.0), QStringLiteral("plain"), {}, {}, {}, {}};
     clip.subtitleCues = {styled, plain};
     project.tracks()[0].clips.append(clip);
 
@@ -1753,7 +1753,7 @@ QList<drift::CueWord> wordsOf(const QString &text)
     QList<drift::CueWord> out;
     drift::TimeUs t = 0;
     for (const QString &token : text.split(QLatin1Char(' '))) {
-        out.append({t, t + 500000, token});
+        out.append({t, t + 500000, token, -1, {}, false, {}});
         t += 500000;
     }
     return out;
@@ -1765,7 +1765,7 @@ void CoreTest::captionPageCacheSeesWordStyleOverrides()
     drift::TextStyle clipStyle;
     clipStyle.caption.chunking = drift::CaptionChunking::Accumulate;
     clipStyle.caption.wordsPerLine = 2;
-    drift::SubtitleCue cue{0, drift::secondsToUs(2.0), QStringLiteral("alpha beta gamma")};
+    drift::SubtitleCue cue{0, drift::secondsToUs(2.0), QStringLiteral("alpha beta gamma"), {}, {}, {}, {}};
     cue.words = wordsOf(QStringLiteral("alpha beta gamma"));
     cue.words[0].style = drift::WordStyleOverride{QStringLiteral("#ff0000"), 1.0};
     const auto red = drift::captionPagesForClip(clipStyle, {cue});
@@ -1797,7 +1797,7 @@ void CoreTest::captionEmojiOnePerPageAndLocks()
     style.caption.linesPerPage = 1;
     style.caption.maxChars = 100;
     style.caption.emoji = drift::CaptionEmoji::Inline;
-    drift::SubtitleCue cue{0, drift::secondsToUs(2.0), QStringLiteral("money cash today fire")};
+    drift::SubtitleCue cue{0, drift::secondsToUs(2.0), QStringLiteral("money cash today fire"), {}, {}, {}, {}};
     cue.words = wordsOf(cue.text);
     QList<drift::SubtitleCue> cues{cue};
 
@@ -1838,7 +1838,7 @@ void CoreTest::captionEmojiOnePerPageAndLocks()
 
     drift::Project project;
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Subtitle});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Subtitle, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
     drift::Clip clip;
     clip.type = drift::ClipType::Subtitle;
     clip.timelineDuration = drift::secondsToUs(10.0);
@@ -1857,17 +1857,17 @@ void CoreTest::captionEmojiOnePerPageAndLocks()
 
 void CoreTest::subtitleCueWordsActiveIndex()
 {
-    drift::SubtitleCue cue{drift::secondsToUs(2.0), drift::secondsToUs(6.0), QStringLiteral("one two three")};
-    cue.words = {{0, drift::secondsToUs(1.0), QStringLiteral("one")},
-                 {drift::secondsToUs(1.5), drift::secondsToUs(2.0), QStringLiteral("two")},
-                 {drift::secondsToUs(3.0), drift::secondsToUs(4.0), QStringLiteral("three")}};
+    drift::SubtitleCue cue{drift::secondsToUs(2.0), drift::secondsToUs(6.0), QStringLiteral("one two three"), {}, {}, {}, {}};
+    cue.words = {{0, drift::secondsToUs(1.0), QStringLiteral("one"), -1, {}, false, {}},
+                 {drift::secondsToUs(1.5), drift::secondsToUs(2.0), QStringLiteral("two"), -1, {}, false, {}},
+                 {drift::secondsToUs(3.0), drift::secondsToUs(4.0), QStringLiteral("three"), -1, {}, false, {}}};
     QCOMPARE(drift::activeWordIndexAt(cue, drift::secondsToUs(1.0)), -1);
     QCOMPARE(drift::activeWordIndexAt(cue, drift::secondsToUs(2.5)), 0);
     QCOMPARE(drift::activeWordIndexAt(cue, drift::secondsToUs(3.2)), 0);
     QCOMPARE(drift::activeWordIndexAt(cue, drift::secondsToUs(3.6)), 1);
     QCOMPARE(drift::activeWordIndexAt(cue, drift::secondsToUs(5.5)), 2);
 
-    drift::SubtitleCue legacy{cue.startUs, cue.endUs, cue.text};
+    drift::SubtitleCue legacy{cue.startUs, cue.endUs, cue.text, {}, {}, {}, {}};
     QCOMPARE(drift::activeWordIndexAt(legacy, drift::secondsToUs(2.0)),
              drift::activeWordIndexAt(cue.text, cue.startUs, cue.endUs, drift::secondsToUs(2.0)));
     QCOMPARE(drift::activeWordIndexAt(legacy, drift::secondsToUs(5.9)), 2);
@@ -1875,16 +1875,16 @@ void CoreTest::subtitleCueWordsActiveIndex()
 
 void CoreTest::subtitleCueWordsRediffKeepsTimes()
 {
-    drift::SubtitleCue cue{0, drift::secondsToUs(4.0), QStringLiteral("the quick fox")};
-    cue.words = {{0, drift::secondsToUs(1.0), QStringLiteral("the")},
-                 {drift::secondsToUs(1.0), drift::secondsToUs(3.0), QStringLiteral("quick")},
-                 {drift::secondsToUs(3.0), drift::secondsToUs(4.0), QStringLiteral("fox")}};
+    drift::SubtitleCue cue{0, drift::secondsToUs(4.0), QStringLiteral("the quick fox"), {}, {}, {}, {}};
+    cue.words = {{0, drift::secondsToUs(1.0), QStringLiteral("the"), -1, {}, false, {}},
+                 {drift::secondsToUs(1.0), drift::secondsToUs(3.0), QStringLiteral("quick"), -1, {}, false, {}},
+                 {drift::secondsToUs(3.0), drift::secondsToUs(4.0), QStringLiteral("fox"), -1, {}, false, {}}};
     cue.words[1].role = 3;
 
     cue.text = QStringLiteral("the quick brown fox");
     drift::syncCueWords(cue);
     QCOMPARE(cue.words.size(), 4);
-    QCOMPARE(cue.words[0], (drift::CueWord{0, drift::secondsToUs(1.0), QStringLiteral("the")}));
+    QCOMPARE(cue.words[0], (drift::CueWord{0, drift::secondsToUs(1.0), QStringLiteral("the"), -1, {}, false, {}}));
     QCOMPARE(cue.words[1].role, 3);
     QCOMPARE(cue.words[1].endUs, drift::secondsToUs(3.0));
     QCOMPARE(cue.words[2].text, QStringLiteral("brown"));
@@ -1905,16 +1905,16 @@ void CoreTest::subtitleCueWordsRediffKeepsTimes()
     QVERIFY(cue.words[0].endUs <= cue.words[1].startUs);
     QVERIFY(cue.words[3].startUs >= cue.words[2].endUs);
 
-    drift::SubtitleCue legacy{0, drift::secondsToUs(1.0), QStringLiteral("x")};
+    drift::SubtitleCue legacy{0, drift::secondsToUs(1.0), QStringLiteral("x"), {}, {}, {}, {}};
     drift::syncCueWords(legacy);
     QVERIFY(legacy.words.isEmpty());
 }
 
 void CoreTest::subtitleCueWordsFollowEdits()
 {
-    drift::SubtitleCue cue{drift::secondsToUs(10.0), drift::secondsToUs(14.0), QStringLiteral("a b")};
-    cue.words = {{0, drift::secondsToUs(2.0), QStringLiteral("a")},
-                 {drift::secondsToUs(2.0), drift::secondsToUs(4.0), QStringLiteral("b")}};
+    drift::SubtitleCue cue{drift::secondsToUs(10.0), drift::secondsToUs(14.0), QStringLiteral("a b"), {}, {}, {}, {}};
+    cue.words = {{0, drift::secondsToUs(2.0), QStringLiteral("a"), -1, {}, false, {}},
+                 {drift::secondsToUs(2.0), drift::secondsToUs(4.0), QStringLiteral("b"), -1, {}, false, {}}};
 
     QList<drift::SubtitleCue> cues{cue};
     drift::shiftCues(cues, {0}, drift::secondsToUs(1.0), drift::SubtitleEdges::Both);
@@ -1979,8 +1979,8 @@ void CoreTest::subtitleCueWordsFromVttTimestamps()
 void CoreTest::subtitleCueLookup()
 {
     QList<drift::SubtitleCue> cues;
-    cues.append({drift::secondsToUs(1.0), drift::secondsToUs(3.0), QStringLiteral("A")});
-    cues.append({drift::secondsToUs(4.0), drift::secondsToUs(6.0), QStringLiteral("B")});
+    cues.append({drift::secondsToUs(1.0), drift::secondsToUs(3.0), QStringLiteral("A"), {}, {}, {}, {}});
+    cues.append({drift::secondsToUs(4.0), drift::secondsToUs(6.0), QStringLiteral("B"), {}, {}, {}, {}});
 
     const drift::SubtitleCue *active =
         drift::activeSubtitleCueAt(cues, drift::secondsToUs(2.5));
@@ -1996,7 +1996,7 @@ void CoreTest::subtitleCuePacking()
     QList<drift::SubtitleCue> input;
     input.append({drift::secondsToUs(0.0), drift::secondsToUs(10.0),
                   QStringLiteral("Hello everyone welcome to the show today we will talk about "
-                                 "video editing and automatic subtitles.")});
+                                 "video editing and automatic subtitles."), {}, {}, {}, {}});
 
     const QList<drift::SubtitleCue> packed = drift::packSubtitleCues(input, 42, 1);
     QVERIFY(packed.size() >= 2);
@@ -2012,7 +2012,7 @@ void CoreTest::subtitleCuePacking()
     // Short cues under the limit stay as a single cue.
     QList<drift::SubtitleCue> shortInput;
     shortInput.append(
-        {drift::secondsToUs(1.0), drift::secondsToUs(2.0), QStringLiteral("Hi there")});
+        {drift::secondsToUs(1.0), drift::secondsToUs(2.0), QStringLiteral("Hi there"), {}, {}, {}, {}});
     const QList<drift::SubtitleCue> shortPacked = drift::packSubtitleCues(shortInput, 42, 1);
     QCOMPARE(shortPacked.size(), 1);
     QCOMPARE(shortPacked.first().text, QStringLiteral("Hi there"));
@@ -2039,7 +2039,7 @@ timedCues(std::initializer_list<std::pair<drift::TimeUs, drift::TimeUs>> spans)
 {
     QList<drift::SubtitleCue> cues;
     for (const auto &span : spans)
-        cues.append({span.first, span.second, QStringLiteral("x")});
+        cues.append({span.first, span.second, QStringLiteral("x"), {}, {}, {}, {}});
     return cues;
 }
 
@@ -2215,7 +2215,7 @@ void CoreTest::subtitleScopeIndexList()
 {
     QList<drift::SubtitleCue> cues;
     for (int s = 0; s < 5; ++s)
-        cues.append({drift::secondsToUs(s), drift::secondsToUs(s + 0.5), QStringLiteral("x")});
+        cues.append({drift::secondsToUs(s), drift::secondsToUs(s + 0.5), QStringLiteral("x"), {}, {}, {}, {}});
 
     QCOMPARE(drift::subtitleScopeIndices(cues, 0, {}, 0), QList<int>({0, 1, 2, 3, 4}));
     QCOMPARE(drift::subtitleScopeIndices(cues, 1, {4, 1, 1, 9, -1}, 0), QList<int>({1, 4}));
@@ -2226,9 +2226,9 @@ void CoreTest::subtitleScopeIndexList()
 void CoreTest::srtRoundTrip()
 {
     QList<drift::SubtitleCue> cues;
-    cues.append({drift::secondsToUs(1.0), drift::secondsToUs(4.0), QStringLiteral("Hello")});
+    cues.append({drift::secondsToUs(1.0), drift::secondsToUs(4.0), QStringLiteral("Hello"), {}, {}, {}, {}});
     cues.append({drift::secondsToUs(65.5), drift::secondsToUs(70.25),
-                 QStringLiteral("Line one\nLine two")});
+                 QStringLiteral("Line one\nLine two"), {}, {}, {}, {}});
 
     const QString srt = drift::writeSrt(cues);
     QVERIFY(srt.contains(QStringLiteral("00:00:01,000 --> 00:00:04,000")));
@@ -2299,9 +2299,9 @@ void CoreTest::srtDetailedEndBeforeStartError()
 void CoreTest::vttRoundTrip()
 {
     QList<drift::SubtitleCue> cues;
-    cues.append({drift::secondsToUs(1.0), drift::secondsToUs(4.0), QStringLiteral("Hello")});
+    cues.append({drift::secondsToUs(1.0), drift::secondsToUs(4.0), QStringLiteral("Hello"), {}, {}, {}, {}});
     cues.append({drift::secondsToUs(65.5), drift::secondsToUs(70.25),
-                 QStringLiteral("Line one\nLine two")});
+                 QStringLiteral("Line one\nLine two"), {}, {}, {}, {}});
 
     const QString vtt = drift::writeVtt(cues);
     QVERIFY(vtt.startsWith(QStringLiteral("WEBVTT\n\n")));
@@ -2378,10 +2378,10 @@ void CoreTest::multiTrackSerializationRoundTrip()
 {
     drift::Project project;
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video, .muted = true});
-    project.tracks().append(drift::Track{.type = drift::TrackType::Audio, .clipDisplay = drift::Track::ClipDisplay::Waveform});
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video, .hidden = true});
-    project.tracks().append(drift::Track{.type = drift::TrackType::Text});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .muted = true, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .clipDisplay = drift::Track::ClipDisplay::Waveform, .parentTrackId = {}, .spanEndTrackId = {}});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .hidden = true, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Text, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
 
     drift::Clip clip;
     clip.id = QStringLiteral("clip-v2");
@@ -2413,7 +2413,7 @@ void CoreTest::blendModeRoundTripsEveryMode()
         const auto mode = drift::BlendMode(i);
         drift::Project project;
         project.tracks().clear();
-        project.tracks().append(drift::Track{.type = drift::TrackType::Text});
+        project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Text, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
         drift::Clip clip;
         clip.id = QStringLiteral("clip-blend");
         clip.type = drift::ClipType::Text;
@@ -2430,7 +2430,7 @@ void CoreTest::blendModeRoundTripsEveryMode()
     QJsonObject json = [] {
         drift::Project project;
         project.tracks().clear();
-        project.tracks().append(drift::Track{.type = drift::TrackType::Text});
+        project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Text, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
         drift::Clip clip;
         clip.id = QStringLiteral("clip-blend");
         clip.type = drift::ClipType::Text;
@@ -2456,7 +2456,7 @@ void CoreTest::textStyleAndBlendModeSerialization()
 {
     drift::Project project;
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Text});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Text, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
 
     drift::Clip clip;
     clip.id = QStringLiteral("clip-textstyle");
@@ -2484,7 +2484,7 @@ void CoreTest::textStyleAndBlendModeSerialization()
     clip.textStyle.boxPadding = 12.0;
     clip.textStyle.boxRadius = 5.0;
     clip.textStyle.packId = QStringLiteral("hormozi");
-    clip.textStyle.wordHighlight = {true, QColor(12, 34, 56), 9.0, 3.0};
+    clip.textStyle.wordHighlight = {true, QColor(12, 34, 56), 9.0, 3.0, 0, {}};
     clip.textStyle.underlineEnabled = true;
     clip.textStyle.underlineColor = QColor(200, 100, 50);
     clip.textStyle.underlineWidth = 7.5;
@@ -2498,7 +2498,7 @@ void CoreTest::textStyleAndBlendModeSerialization()
     clip.textStyle.accent.outlineEnabled = true;
     clip.textStyle.accent.outlineWidth = 4.5;
     clip.textStyle.accent.outlineColor = QColor(1, 2, 3);
-    clip.textStyle.accent.highlight = {true, QColor(60, 70, 80), 11.0, 6.0};
+    clip.textStyle.accent.highlight = {true, QColor(60, 70, 80), 11.0, 6.0, 0, {}};
     clip.textStyle.animation.in = drift::legacyTextAnimationSlot(
         QStringLiteral("pop"), drift::secondsToUs(0.3), QStringLiteral("back"), QStringLiteral("block"), 60000, QStringLiteral("forward"));
     clip.textStyle.animation.out = drift::legacyTextAnimationSlot(
@@ -2858,7 +2858,7 @@ void CoreTest::shapeStyleSerialization()
 {
     drift::Project project;
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Shape});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Shape, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
 
     drift::Clip clip;
     clip.id = QStringLiteral("clip-shape");
@@ -3040,7 +3040,7 @@ void CoreTest::maskFramePatchesRoundTripAndLookUpByMediaTime()
 {
     drift::Project project;
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
     drift::Clip clip;
     clip.id = QStringLiteral("clip-cutout");
     clip.type = drift::ClipType::Adjustment;
@@ -3083,7 +3083,7 @@ void CoreTest::maskFaceSlotRoundTrip()
 {
     drift::Project project;
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
 
     drift::Clip generated;
     generated.id = QStringLiteral("mask-face");
@@ -3126,7 +3126,7 @@ void CoreTest::projectWithoutMaskPatchesLoadsEmpty()
 {
     drift::Project project;
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
     drift::Clip clip;
     clip.id = QStringLiteral("clip-plain");
     clip.type = drift::ClipType::Adjustment;
@@ -3159,7 +3159,7 @@ void CoreTest::maskingTrackingFieldsRoundTrip()
     project.addAsset(asset);
 
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
     drift::Clip clip;
     clip.id = QStringLiteral("clip-mask");
     clip.timelineDuration = drift::secondsToUs(4.0);
@@ -3180,7 +3180,7 @@ void CoreTest::maskingTrackingFieldsRoundTrip()
     tracker.points.append(point);
     tracker.planarRegion = {QPointF(0.1, 0.1), QPointF(0.9, 0.1), QPointF(0.9, 0.9), QPointF(0.1, 0.9)};
     tracker.homographies.insert(drift::secondsToUs(2), std::array<double, 9>{1, 0, 0.1, 0, 1, 0.2, 0, 0, 1});
-    tracker.targets.append(drift::TrackerTarget{QStringLiteral("adj-1"), drift::TrackerTarget::Mode::FollowClip});
+    tracker.targets.append(drift::TrackerTarget{QStringLiteral("adj-1"), drift::TrackerTarget::Mode::FollowClip, false, false, {}, 0, drift::TrackerTarget::Via::Clip, 1.0, {}});
     clip.motionTrackers.append(tracker);
     project.tracks()[0].clips.append(clip);
 
@@ -3259,7 +3259,7 @@ void CoreTest::motionTrackerJsonUnchanged()
     target.zoom = 2.0;
     target.restCamera = {1, 2, 3};
     tracker.targets.append(target);
-    tracker.targets.append(drift::TrackerTarget{QStringLiteral("m"), drift::TrackerTarget::Mode::Mask});
+    tracker.targets.append(drift::TrackerTarget{QStringLiteral("m"), drift::TrackerTarget::Mode::Mask, false, false, {}, 0, drift::TrackerTarget::Via::Clip, 1.0, {}});
 
     QCOMPARE(QJsonDocument(drift::toJson(tracker)).toJson(QJsonDocument::Compact),
              QByteArray(R"({"homographies":[[1000,1,0,0,0,1,0,0,0,1]],"id":"t1","kind":"planar","minConfidence":0.5,)"
@@ -3472,7 +3472,7 @@ void CoreTest::vectorSourceSerialization()
 {
     drift::Project project;
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Shape});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Shape, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
 
     drift::Clip clip;
     clip.id = QStringLiteral("clip-vector");
@@ -3641,7 +3641,7 @@ void CoreTest::textStyleKeyframesSerialization()
     // Through the whole project file.
     drift::Project project;
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Text});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Text, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
     drift::Clip clip;
     clip.id = QStringLiteral("t");
     clip.type = drift::ClipType::Text;
@@ -4071,15 +4071,15 @@ void CoreTest::vectorClipIsSyntheticOnGraphicTracks()
 
 void CoreTest::proceduralSourceSerializationAndSplit()
 {
-    drift::Track shapeTrack{.type = drift::TrackType::Shape};
+    drift::Track shapeTrack{.id = {}, .type = drift::TrackType::Shape, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     QVERIFY(shapeTrack.allowsClipType(drift::ClipType::Procedural));
-    QVERIFY(!drift::Track{.type = drift::TrackType::Video}.allowsClipType(drift::ClipType::Procedural));
+    QVERIFY(!(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}}).allowsClipType(drift::ClipType::Procedural));
     QCOMPARE(drift::clipTypeFromString(drift::clipTypeToString(drift::ClipType::Procedural)),
              drift::ClipType::Procedural);
 
     drift::Project project;
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Shape});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Shape, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
     drift::Clip clip;
     clip.id = QStringLiteral("clip-proc");
     clip.type = drift::ClipType::Procedural;
@@ -4178,7 +4178,7 @@ void CoreTest::model3dSourceSerialization()
 {
     drift::Project project;
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Shape});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Shape, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
 
     drift::Clip clip;
     clip.id = QStringLiteral("clip-model");
@@ -4272,9 +4272,9 @@ void CoreTest::model3dSourceSerialization()
     QCOMPARE(drift::mediaKindToString(drift::MediaKind::Model3d), QStringLiteral("model3d"));
 
     QCOMPARE(drift::trackTypeForClipType(drift::ClipType::Model3d), drift::TrackType::Shape);
-    drift::Track shapeTrack{.type = drift::TrackType::Shape};
+    drift::Track shapeTrack{.id = {}, .type = drift::TrackType::Shape, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     QVERIFY(shapeTrack.allowsClipType(drift::ClipType::Model3d));
-    drift::Track videoTrack{.type = drift::TrackType::Video};
+    drift::Track videoTrack{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     QVERIFY(!videoTrack.allowsClipType(drift::ClipType::Model3d));
     drift::Clip synthetic;
     synthetic.type = drift::ClipType::Model3d;
@@ -4409,7 +4409,7 @@ void CoreTest::model3dPoseMigratesToTransform()
     drift::Project legacy;
     legacy.setResolution(1920, 1080);
     legacy.tracks().clear();
-    legacy.tracks().append(drift::Track{.type = drift::TrackType::Shape});
+    legacy.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Shape, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
     drift::Clip clip;
     clip.id = QStringLiteral("m");
     clip.type = drift::ClipType::Model3d;
@@ -5287,7 +5287,7 @@ void CoreTest::stabilizeModeSerialization()
 {
     drift::Project project;
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
 
     drift::Clip clip;
     clip.id = QStringLiteral("clip-stab");
@@ -5684,7 +5684,7 @@ void CoreTest::subtitleClipsMergeWithGaps()
         return clip;
     };
     auto cue = [](double s, double e, const QString &text) {
-        return drift::SubtitleCue{drift::secondsToUs(s), drift::secondsToUs(e), text};
+        return drift::SubtitleCue{drift::secondsToUs(s), drift::secondsToUs(e), text, {}, {}, {}, {}};
     };
 
     drift::Clip a = subtitleClip(QStringLiteral("a"), 10.0, 2.0, {cue(0.0, 1.0, QStringLiteral("one"))});
@@ -5739,13 +5739,13 @@ void CoreTest::subtitleClipsMergeWithGaps()
 void CoreTest::subtitlesFollowRetimedClip()
 {
     auto cue = [](double s, double e, const QString &text, const QString &source) {
-        return drift::SubtitleCue{drift::secondsToUs(s), drift::secondsToUs(e), text, source};
+        return drift::SubtitleCue{drift::secondsToUs(s), drift::secondsToUs(e), text, source, {}, {}, {}};
     };
 
     drift::Project project;
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Subtitle});
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Subtitle, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
 
     // A 10 s clip at 2 s, with captions generated across all of it.
     drift::Clip video;
@@ -5811,7 +5811,7 @@ void CoreTest::clipLinkFieldsSerialization()
 {
     drift::Project project;
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
 
     drift::Clip clip;
     clip.id = QStringLiteral("clip-v");
@@ -5835,7 +5835,7 @@ void CoreTest::maskAndTransitionSerialization()
 {
     drift::Project project;
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
 
     drift::Clip clipA;
     clipA.id = QStringLiteral("clip-a");
@@ -5882,7 +5882,7 @@ void CoreTest::matteMaskSerialization()
 {
     drift::Project project;
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
 
     drift::Clip clip;
     clip.id = QStringLiteral("clip-matte");
@@ -5972,7 +5972,7 @@ void CoreTest::faceTrackSerialization()
 {
     drift::Project project;
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
 
     drift::Clip clip;
     clip.id = QStringLiteral("clip-face");
@@ -6021,7 +6021,7 @@ void CoreTest::emojiClipSerialization()
 {
     drift::Project project;
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
 
     drift::Clip clip;
     clip.id = QStringLiteral("clip-emoji");
@@ -6065,7 +6065,7 @@ static drift::Project projectWithTransition(const QString &kindId,
 {
     drift::Project project;
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
 
     drift::Clip clipA;
     clipA.id = QStringLiteral("a");
@@ -6842,7 +6842,7 @@ void CoreTest::projectCoreJsonUnchanged()
 
     drift::Mask mask;
     mask.shape = drift::MaskShape::Freeform;
-    mask.vertices = {drift::ShapeVertex{.p = QPointF(0.5, 0.25)},
+    mask.vertices = {drift::ShapeVertex{.p = QPointF(0.5, 0.25), .in = {}, .out = {}},
                      drift::ShapeVertex{.p = QPointF(1, 1), .in = QPointF(0.1, 0), .out = QPointF(-0.1, 0),
                                         .mode = drift::TangentMode::Mirrored}};
     const Expected<drift::Mask> maskBack = drift::json::read<drift::Mask>(compact(mask));
@@ -6885,7 +6885,7 @@ void CoreTest::fadeSerializationAndMultiplier()
 {
     drift::Project project;
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
 
     drift::Clip clip;
     clip.id = QStringLiteral("fade-clip");
@@ -6957,7 +6957,7 @@ void CoreTest::clipAnimationSerializationAndSample()
 {
     drift::Project project;
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
 
     drift::Clip clip;
     clip.id = QStringLiteral("anim-clip");
@@ -7037,7 +7037,7 @@ void CoreTest::clipAnimationUnknownKindAndParametersRoundTrip()
     // And it survives a whole-project save and load unchanged.
     drift::Project project;
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
     drift::Clip clip;
     clip.id = QStringLiteral("c");
     clip.type = drift::ClipType::Shape;
@@ -7160,7 +7160,7 @@ QJsonObject makeV30Project(drift::ClipType type, const drift::MediaAsset *asset,
     drift::Project project;
     project.setResolution(1920, 1080);
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
     drift::Clip clip;
     clip.id = QStringLiteral("c");
     clip.type = type;
@@ -7337,7 +7337,7 @@ void CoreTest::layoutV31RoundTrip()
 {
     drift::Project project;
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
     drift::Clip clip;
     clip.id = QStringLiteral("c");
     clip.type = drift::ClipType::Image;
@@ -7466,7 +7466,7 @@ void CoreTest::transformLayerRoundTrips()
 {
     drift::Project project;
     project.tracks().clear();
-    drift::Track layer{.type = drift::TrackType::Adjustment};
+    drift::Track layer{.id = {}, .type = drift::TrackType::Adjustment, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     layer.id = QStringLiteral("layer");
     layer.adjustmentScope = drift::AdjustmentScope::Range;
     layer.spanEndTrackId = QStringLiteral("v2");
@@ -7482,13 +7482,13 @@ void CoreTest::transformLayerRoundTrips()
     // Its box shows the whole canvas, so a canvas resize scales it like a composite's.
     QVERIFY(drift::clipBoxIsCanvasReferenced(transform));
     project.tracks().append(layer);
-    drift::Track v1{.type = drift::TrackType::Video};
+    drift::Track v1{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     v1.id = QStringLiteral("v1");
-    drift::Track v2{.type = drift::TrackType::Video};
+    drift::Track v2{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     v2.id = QStringLiteral("v2");
     project.tracks().append(v1);
     project.tracks().append(v2);
-    drift::Track effects{.type = drift::TrackType::Adjustment};
+    drift::Track effects{.id = {}, .type = drift::TrackType::Adjustment, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     QVERIFY(!effects.acceptsClip(transform));
 
     const QJsonObject json = project.toJson();
@@ -7511,7 +7511,7 @@ namespace {
 
 drift::Track namedTrack(drift::TrackType type, const QString &id)
 {
-    drift::Track track{.type = type};
+    drift::Track track{.id = {}, .type = type, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     track.id = id;
     return track;
 }
@@ -7597,15 +7597,15 @@ void CoreTest::cameraLayerRoundTripsAndNormalizes()
     QVERIFY(project.tracks().at(0).acceptsClip(camera));
     project.tracks()[0].clips.append(camera);
 
-    drift::Track v1{.type = drift::TrackType::Video};
+    drift::Track v1{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     v1.id = QStringLiteral("v1");
     project.tracks().append(v1);
     project.ensureTrackIds();
 
     // A camera clip belongs on a camera track and nowhere else.
-    drift::Track effects{.type = drift::TrackType::Adjustment};
+    drift::Track effects{.id = {}, .type = drift::TrackType::Adjustment, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     QVERIFY(!effects.acceptsClip(camera));
-    drift::Track range{.type = drift::TrackType::Adjustment};
+    drift::Track range{.id = {}, .type = drift::TrackType::Adjustment, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     range.adjustmentScope = drift::AdjustmentScope::Range;
     QVERIFY(!range.acceptsClip(camera));
 
@@ -7657,7 +7657,7 @@ void CoreTest::cameraLayerRoundTripsAndNormalizes()
     // ...and with no camera track at all, one is made for it.
     drift::Project orphan;
     orphan.tracks().clear();
-    orphan.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    orphan.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
     orphan.tracks()[0].clips.append(drift::makeCameraClip(0, drift::secondsToUs(1.0)));
     orphan.ensureTrackIds();
     drift::normalizeCameraLayers(orphan.tracks());
@@ -7747,8 +7747,8 @@ void CoreTest::trackNumbersStayPutWhenTracksAreAdded()
     QCOMPARE(tracks.at(0).number, 1);
 
     // New tracks go on top and take the next free number of their kind.
-    tracks.prepend(drift::Track{.type = drift::TrackType::Video});
-    tracks.prepend(drift::Track{.type = drift::TrackType::Audio});
+    tracks.prepend(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
+    tracks.prepend(drift::Track{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
     drift::ensureTrackIds(tracks);
     QCOMPARE(tracks.at(2).number, 1);
     QCOMPARE(tracks.at(1).number, 2);
@@ -7772,13 +7772,13 @@ void CoreTest::trackNumbersStayPutWhenTracksAreAdded()
 
     // Kinds count on their own: transform layers apart from adjustment tracks; nested lanes and
     // the camera layer show no number.
-    drift::Track adjustment{.type = drift::TrackType::Adjustment};
-    drift::Track transform{.type = drift::TrackType::Adjustment};
+    drift::Track adjustment{.id = {}, .type = drift::TrackType::Adjustment, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
+    drift::Track transform{.id = {}, .type = drift::TrackType::Adjustment, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     transform.adjustmentScope = drift::AdjustmentScope::Range;
-    drift::Track lane{.type = drift::TrackType::Adjustment};
+    drift::Track lane{.id = {}, .type = drift::TrackType::Adjustment, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     lane.adjustmentScope = drift::AdjustmentScope::ParentTrack;
     lane.parentTrackId = tracks.at(1).id;
-    drift::Track camera{.type = drift::TrackType::Adjustment};
+    drift::Track camera{.id = {}, .type = drift::TrackType::Adjustment, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     camera.adjustmentScope = drift::AdjustmentScope::Camera;
     tracks.prepend(lane);
     tracks.prepend(adjustment);
@@ -7832,23 +7832,23 @@ void CoreTest::trackNumbersAreAssignedOnLoad()
 
 void CoreTest::trackDefaultLabelUsesTheNumber()
 {
-    drift::Track video{.type = drift::TrackType::Video};
+    drift::Track video{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     video.number = 3;
     QCOMPARE(drift::trackDefaultLabel(video), QStringLiteral("Video 3"));
     video.name = QStringLiteral("B-roll");
     QCOMPARE(drift::trackDefaultLabel(video), QStringLiteral("B-roll"));
-    drift::Track transform{.type = drift::TrackType::Adjustment};
+    drift::Track transform{.id = {}, .type = drift::TrackType::Adjustment, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     transform.adjustmentScope = drift::AdjustmentScope::Range;
     transform.number = 1;
     QCOMPARE(drift::trackDefaultLabel(transform), QStringLiteral("Transform 1"));
-    drift::Track camera{.type = drift::TrackType::Adjustment};
+    drift::Track camera{.id = {}, .type = drift::TrackType::Adjustment, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     camera.adjustmentScope = drift::AdjustmentScope::Camera;
     QCOMPARE(drift::trackDefaultLabel(camera), QStringLiteral("Camera"));
-    drift::Track shape{.type = drift::TrackType::Shape};
+    drift::Track shape{.id = {}, .type = drift::TrackType::Shape, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     shape.number = 2;
     QCOMPARE(drift::trackDefaultLabel(shape), QStringLiteral("Graphic 2"));
     // A nested lane is named after what it holds, as its row in the timeline is.
-    drift::Track lane{.type = drift::TrackType::Adjustment};
+    drift::Track lane{.id = {}, .type = drift::TrackType::Adjustment, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     lane.adjustmentScope = drift::AdjustmentScope::ParentTrack;
     lane.parentTrackId = QStringLiteral("v");
     QCOMPARE(drift::trackDefaultLabel(lane), QStringLiteral("Effects"));
@@ -8113,7 +8113,7 @@ void CoreTest::retargetClipToSourceKeepsAGeometricMask()
 {
     drift::Project project;
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
     project.tracks()[0].clips.append(makeAngleClip(QStringLiteral("cam1.mp4"),
                                                    drift::secondsToUs(1.0),
                                                    drift::secondsToUs(2.0), 0));
@@ -8149,7 +8149,7 @@ void CoreTest::addLinkedMaskStacksRatherThanReplacing()
 {
     drift::Project project;
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
     project.tracks()[0].clips.append(makeAngleClip(QStringLiteral("cam1.mp4"),
                                                    drift::secondsToUs(1.0),
                                                    drift::secondsToUs(2.0), 0));
@@ -8192,7 +8192,7 @@ void CoreTest::laneMaskIsUnpinnedAndSurvivesTheLiftPass()
 {
     drift::Project project;
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
     project.tracks()[0].clips.append(makeAngleClip(QStringLiteral("cam1.mp4"),
                                                    drift::secondsToUs(0.0),
                                                    drift::secondsToUs(4.0), 0));
@@ -9026,8 +9026,8 @@ void CoreTest::karaokeEnvelopeCoverage()
     plain.driver = TextSelectorDriver::Karaoke;
     QVERIFY(!textRangeSelectorToJson(plain).contains(QStringLiteral("attackUs")));
     TextAnimationSet a, b;
-    a.loop.animators = {TextAnimator{.selectors = {spoken}}};
-    b.loop.animators = {TextAnimator{.selectors = {plain}}};
+    a.loop.animators = {TextAnimator{.name = {}, .selectors = {spoken}, .props = {}}};
+    b.loop.animators = {TextAnimator{.name = {}, .selectors = {plain}, .props = {}}};
     QVERIFY(textAnimationSetHash(a) != textAnimationSetHash(b));
 }
 
@@ -9384,7 +9384,7 @@ void CoreTest::textVideoFillMigratesToBinAsset()
     clip.id = QStringLiteral("text");
     clip.type = drift::ClipType::Text;
     clip.textStyle.layers = {videoLayer(QStringLiteral("/media/loop.mp4")), videoLayer(QStringLiteral("/elsewhere/other.mp4"))};
-    drift::Track track{.type = drift::TrackType::Text};
+    drift::Track track{.id = {}, .type = drift::TrackType::Text, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     track.clips.append(clip);
     project.tracks() = {track};
 
@@ -9960,7 +9960,7 @@ void CoreTest::textSolid3dRoundTrip()
     clip.id = QStringLiteral("t");
     clip.type = drift::ClipType::Text;
     clip.textStyle = s;
-    drift::Track track{.type = drift::TrackType::Text};
+    drift::Track track{.id = {}, .type = drift::TrackType::Text, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     track.clips.append(clip);
     project.tracks() = {track};
     const drift::Project loaded = drift::Project::fromJson(project.toJson()).value();
@@ -9978,7 +9978,7 @@ void CoreTest::textSolid3dFormat45Loads()
     clip.id = QStringLiteral("t");
     clip.type = drift::ClipType::Text;
     clip.textContent = QStringLiteral("Hello");
-    drift::Track track{.type = drift::TrackType::Text};
+    drift::Track track{.id = {}, .type = drift::TrackType::Text, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     track.clips.append(clip);
     project.tracks() = {track};
     QJsonObject json = project.toJson();
@@ -10711,7 +10711,7 @@ void CoreTest::transcriptSurvivesUndoRedo()
 // A subtitle clip's generated "Subtitles (N)" follows its cue count; a name someone chose stays.
 void CoreTest::subtitleNamesFollowCuesOnlyWhenGenerated()
 {
-    QList<drift::SubtitleCue> cues{{0, 1000, QStringLiteral("a")}, {1000, 2000, QStringLiteral("b")}};
+    QList<drift::SubtitleCue> cues{{0, 1000, QStringLiteral("a"), {}, {}, {}, {}}, {1000, 2000, QStringLiteral("b"), {}, {}, {}, {}}};
     QVERIFY(drift::isGeneratedSubtitleClipName(QString()));
     QVERIFY(drift::isGeneratedSubtitleClipName(QStringLiteral("Subtitles")));
     QVERIFY(drift::isGeneratedSubtitleClipName(QStringLiteral("Subtitles (12)")));
@@ -10728,7 +10728,7 @@ void CoreTest::subtitleNamesFollowCuesOnlyWhenGenerated()
     first.type = drift::ClipType::Subtitle;
     first.timelineDuration = drift::secondsToUs(2.0);
     first.srcOut = first.timelineDuration;
-    first.subtitleCues = {drift::SubtitleCue{0, drift::secondsToUs(1.0), QStringLiteral("one")}};
+    first.subtitleCues = {drift::SubtitleCue{0, drift::secondsToUs(1.0), QStringLiteral("one"), {}, {}, {}, {}}};
     first.name = drift::subtitleClipName(first.subtitleCues);
     drift::Clip second = first;
     second.timelineStart = drift::secondsToUs(2.0);
@@ -10773,16 +10773,16 @@ double rippleStart(const drift::Project &project, const char *id)
 void CoreTest::rippleGroupsFollowLinksAcrossTracks()
 {
     drift::Project project;
-    drift::Track v1{.type = drift::TrackType::Video};
+    drift::Track v1{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     v1.clips = {rippleClip("a", 0, 2), rippleClip("b", 2, 2, "ab"), rippleClip("c", 5, 1)};
-    drift::Track a1{.type = drift::TrackType::Audio};
+    drift::Track a1{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     // b's audio starts earlier (a J-cut); d links on to a third track.
     a1.clips = {rippleClip("b-audio", 1.5, 2.5, "ab"), rippleClip("d", 4, 1, "dv")};
-    drift::Track v2{.type = drift::TrackType::Video};
+    drift::Track v2{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     v2.clips = {rippleClip("d-video", 4, 1, "dv"), rippleClip("e", 7, 1)};
-    drift::Track other{.type = drift::TrackType::Audio};
+    drift::Track other{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     other.clips = {rippleClip("music", 3, 4)};
-    drift::Track lane{.type = drift::TrackType::Adjustment};
+    drift::Track lane{.id = {}, .type = drift::TrackType::Adjustment, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     lane.clips = {rippleClip("grade", 2, 2)};
     project.tracks() = {v1, a1, v2, other, lane};
 
@@ -10812,19 +10812,19 @@ void CoreTest::closeGapOnEmptyTracksMovesEveryFreeTrack()
 {
     const auto sec = [](double v) { return drift::secondsToUs(v); };
     drift::Project project;
-    drift::Track v1{.type = drift::TrackType::Video};
+    drift::Track v1{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     v1.clips = {rippleClip("a", 0, 10), rippleClip("b", 12, 2)};
-    drift::Track a1{.type = drift::TrackType::Audio};
+    drift::Track a1{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     a1.clips = {rippleClip("m1", 0, 10), rippleClip("m2", 12, 8)};
-    drift::Track a2{.type = drift::TrackType::Audio};
+    drift::Track a2{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     a2.clips = {rippleClip("span", 9, 4), rippleClip("tail", 15, 1)};
-    drift::Track t1{.type = drift::TrackType::Text};
+    drift::Track t1{.id = {}, .type = drift::TrackType::Text, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     t1.locked = true;
     t1.clips = {rippleClip("t", 13, 1)};
-    drift::Track adj{.type = drift::TrackType::Adjustment};
+    drift::Track adj{.id = {}, .type = drift::TrackType::Adjustment, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     adj.clips = {rippleClip("g", 12, 1)};
     // A nested lane's pinned clip sits in the gap; it neither blocks nor moves.
-    drift::Track lane{.type = drift::TrackType::Adjustment};
+    drift::Track lane{.id = {}, .type = drift::TrackType::Adjustment, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     lane.adjustmentScope = drift::AdjustmentScope::ParentTrack;
     lane.parentTrackId = QStringLiteral("p");
     drift::Clip pinned = rippleClip("pin", 10.5, 1);
@@ -10851,11 +10851,11 @@ void CoreTest::closeGapOnEmptyTracksMovesEveryFreeTrack()
 
     // A linked group with a clip in the gap on one track stays as a whole, the other track reported.
     drift::Project linked;
-    drift::Track lv1{.type = drift::TrackType::Video};
+    drift::Track lv1{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     lv1.clips = {rippleClip("a", 0, 10), rippleClip("b", 12, 2)};
-    drift::Track lv2{.type = drift::TrackType::Video};
+    drift::Track lv2{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     lv2.clips = {rippleClip("x", 12, 2, "L")};
-    drift::Track la3{.type = drift::TrackType::Audio};
+    drift::Track la3{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     la3.clips = {rippleClip("z", 10.5, 0.5), rippleClip("y", 12, 2, "L")};
     linked.tracks() = {lv1, lv2, la3};
     drift::EmptyTracksGapClose linkedResult;
@@ -10871,9 +10871,9 @@ void CoreTest::closeGapOnEmptyTracksMovesEveryFreeTrack()
     QCOMPARE(linkedResult.skipped.at(1).reason, QStringLiteral("clip_in_gap"));
 
     // The origin's own group cannot close: false, nothing changed, and the reason says why.
-    drift::Track ov{.type = drift::TrackType::Video};
+    drift::Track ov{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     ov.clips = {rippleClip("a", 0, 10), rippleClip("b", 12, 2, "L")};
-    drift::Track oa{.type = drift::TrackType::Audio};
+    drift::Track oa{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     oa.clips = {rippleClip("z", 10.5, 0.5), rippleClip("y", 12, 2, "L")};
     drift::Project origin;
     origin.tracks() = {ov, oa};
@@ -10891,9 +10891,9 @@ void CoreTest::closeRippleRangesShiftsEachGroupOnce()
     // A linked pair deleted from video and audio: one cleared range per track, but the following
     // pair moves back once (2 s), not once per track.
     drift::Project project;
-    drift::Track v1{.type = drift::TrackType::Video};
+    drift::Track v1{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     v1.clips = {rippleClip("next", 6, 2, "n")};
-    drift::Track a1{.type = drift::TrackType::Audio};
+    drift::Track a1{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     a1.clips = {rippleClip("next-audio", 6, 2, "n")};
     project.tracks() = {v1, a1};
     QStringList moved;
@@ -10904,7 +10904,7 @@ void CoreTest::closeRippleRangesShiftsEachGroupOnce()
 
     // Overlapping cleared ranges close by their union (6 s), not the sum (8 s).
     drift::Project overlap;
-    drift::Track single{.type = drift::TrackType::Video};
+    drift::Track single{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     single.clips = {rippleClip("later", 10, 1)};
     overlap.tracks() = {single};
     QVERIFY(drift::closeRippleRanges(overlap, {{0, 0, drift::secondsToUs(4)}, {0, drift::secondsToUs(2), drift::secondsToUs(6)}}));
@@ -10914,9 +10914,9 @@ void CoreTest::closeRippleRangesShiftsEachGroupOnce()
     // the delete: the two followers close together over the union, once.
     {
         drift::Project was;
-        drift::Track wv{.type = drift::TrackType::Video};
+        drift::Track wv{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
         wv.clips = {rippleClip("v", 2, 2, "only"), rippleClip("v-next", 6, 1)};
-        drift::Track wa{.type = drift::TrackType::Audio};
+        drift::Track wa{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
         wa.clips = {rippleClip("a", 1, 3, "only"), rippleClip("a-next", 6, 1)};
         was.tracks() = {wv, wa};
         drift::Project now = was;
@@ -10932,9 +10932,9 @@ void CoreTest::closeRippleRangesShiftsEachGroupOnce()
     // An earlier loose partner shifted with its clip would land on a clip that stayed: refused.
     {
         drift::Project loose;
-        drift::Track lv{.type = drift::TrackType::Video};
+        drift::Track lv{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
         lv.clips = {rippleClip("follower", 7, 1, "l")};
-        drift::Track la{.type = drift::TrackType::Audio};
+        drift::Track la{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
         la.clips = {rippleClip("still", 0, 1), rippleClip("partner", 2, 1, "l")};
         loose.tracks() = {lv, la};
         QString hit;
@@ -10946,9 +10946,9 @@ void CoreTest::closeRippleRangesShiftsEachGroupOnce()
 
     // A clip of the group inside a range to close blocks it, and nothing changes.
     drift::Project blocked;
-    drift::Track bv{.type = drift::TrackType::Video};
+    drift::Track bv{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     bv.clips = {rippleClip("pair", 6, 2, "p")};
-    drift::Track ba{.type = drift::TrackType::Audio};
+    drift::Track ba{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     ba.clips = {rippleClip("inside", 1, 1), rippleClip("pair-audio", 6, 2, "p")};
     blocked.tracks() = {bv, ba};
     QString blocker;
@@ -10959,11 +10959,11 @@ void CoreTest::closeRippleRangesShiftsEachGroupOnce()
     // Two earlier partners: one lands exactly on 0, the other would cross it. The blocker is the
     // one that clamped.
     drift::Project clamping;
-    drift::Track cv{.type = drift::TrackType::Video};
+    drift::Track cv{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     cv.clips = {rippleClip("first", 3, 1), rippleClip("later", 6, 1, "c")};
-    drift::Track ca{.type = drift::TrackType::Audio};
+    drift::Track ca{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     ca.clips = {rippleClip("lands-on-zero", 2, 1, "c")};
-    drift::Track cb{.type = drift::TrackType::Audio};
+    drift::Track cb{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     cb.clips = {rippleClip("crosses-zero", 1, 1, "c")};
     clamping.tracks() = {cv, ca, cb};
     blocker.clear();
@@ -11089,7 +11089,7 @@ void CoreTest::audioFadesRoundTripAndLeaveOpacity()
     clip.srcOut = drift::secondsToUs(2);
     clip.audioFadeInUs = drift::secondsToUs(0.03);
     clip.audioFadeOutUs = drift::secondsToUs(0.05);
-    project.tracks() = {drift::Track{.type = drift::TrackType::Audio}};
+    project.tracks() = {drift::Track{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}}};
     project.tracks()[0].clips.append(clip);
     const drift::Project back = drift::Project::fromJson(project.toJson()).value();
     QCOMPARE(back.tracks().at(0).clips.at(0).audioFadeInUs, drift::secondsToUs(0.03));
@@ -11296,7 +11296,7 @@ void CoreTest::audioHandlesForwardReverseSpeed()
 
 void CoreTest::audioTransitionEdgeOwnsButtCutOnly()
 {
-    drift::Track track{.type = drift::TrackType::Audio};
+    drift::Track track{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     drift::Clip a;
     a.id = QStringLiteral("a");
     a.srcIn = 0;
@@ -11340,7 +11340,7 @@ void CoreTest::transcriptWordsFollowClipsOnTimeline()
     asset.kind = drift::MediaKind::Audio;
     project.addAsset(asset);
     project.setTranscript(QStringLiteral("a1"), sampleTranscript());
-    project.tracks() = {drift::Track{.type = drift::TrackType::Audio}};
+    project.tracks() = {drift::Track{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}}};
     // Plays source 2.5–4 s at 2x from timeline 10 s, then source 0–1 s reversed at 20 s.
     drift::Clip fast;
     fast.id = QStringLiteral("fast");
@@ -11381,7 +11381,7 @@ void CoreTest::transcriptWordsFollowTrackAudibility()
     asset.kind = drift::MediaKind::Audio;
     project.addAsset(asset);
     project.setTranscript(QStringLiteral("a1"), sampleTranscript());
-    project.tracks() = {drift::Track{.type = drift::TrackType::Audio}, drift::Track{.type = drift::TrackType::Audio}};
+    project.tracks() = {drift::Track{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}}, drift::Track{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}}};
     drift::Clip a;
     a.id = QStringLiteral("a");
     a.assetId = QStringLiteral("a1");
@@ -11550,7 +11550,7 @@ void CoreTest::clipLabelsRoundTripAndNumberCopies()
 {
     // Saved and loaded; an unlabelled clip writes no key.
     drift::Project project;
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
     drift::Clip intro;
     intro.id = QStringLiteral("intro");
     intro.type = drift::ClipType::Text;
@@ -11595,7 +11595,7 @@ void CoreTest::clipLabelsRoundTripAndNumberCopies()
     fresh.id = QStringLiteral("fresh");
     fresh.label = QStringLiteral("outro");
     after.tracks()[0].clips += {copy, tail, fresh};
-    after.tracks().append(drift::Track{.type = drift::TrackType::Audio});
+    after.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
     after.tracks()[1].clips = {tailAudio};
     QCOMPARE(drift::numberCopiedLabels(project, after), 3);
     const auto labelOf = [&after](const QString &id) {
@@ -11643,7 +11643,7 @@ void CoreTest::clipLabelsRoundTripAndNumberCopies()
 void CoreTest::diffProjectsReportsClipChanges()
 {
     drift::Project from;
-    drift::Track video{.id = QStringLiteral("v1"), .type = drift::TrackType::Video};
+    drift::Track video{.id = QStringLiteral("v1"), .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     const auto clip = [](const char *id, double start, double dur) {
         drift::Clip c;
         c.id = QString::fromLatin1(id);
@@ -11675,7 +11675,7 @@ void CoreTest::diffProjectsReportsClipChanges()
     b.timelineStart = drift::secondsToUs(5);
     to.tracks()[0].clips.removeAt(1);
     to.tracks()[0].clips.removeAt(1);
-    drift::Track second{.id = QStringLiteral("v2"), .type = drift::TrackType::Video};
+    drift::Track second{.id = QStringLiteral("v2"), .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     second.clips = {b};
     to.tracks().append(second);
 
@@ -11713,7 +11713,7 @@ void CoreTest::diffProjectsReportsClipChanges()
     // Opening a composite swaps the open tracks: not an edit. An edit inside it is reported with
     // its sequence.
     drift::Project nested = from;
-    drift::Track inner{.id = QStringLiteral("inner"), .type = drift::TrackType::Video};
+    drift::Track inner{.id = QStringLiteral("inner"), .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     inner.clips = {clip("n", 0, 1)};
     const QString sequence = nested.addSequence({inner});
     drift::Project opened = nested;
@@ -11727,13 +11727,13 @@ void CoreTest::diffProjectsReportsClipChanges()
 
     // Project-level state: bookmarks and the background are edits too.
     drift::Project marked = from;
-    marked.bookmarks().append({drift::secondsToUs(1), QStringLiteral("here")});
+    marked.bookmarks().append({drift::secondsToUs(1), QStringLiteral("here"), {}});
     QCOMPARE(drift::diffProjects(from, marked).settings, QStringList{QStringLiteral("bookmarks")});
 
     // A duplicated id on two tracks is matched by occurrence: identical states are identical, and
     // removing the second copy is reported.
     drift::Project twins = from;
-    drift::Track twinTrack{.id = QStringLiteral("v3"), .type = drift::TrackType::Video};
+    drift::Track twinTrack{.id = QStringLiteral("v3"), .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     twinTrack.clips = {clip("a", 9, 1)};
     twins.tracks().append(twinTrack);
     QVERIFY(drift::diffProjects(twins, twins).isEmpty());
@@ -11746,7 +11746,7 @@ void CoreTest::diffProjectsReportsClipChanges()
 
     // A real id that looks like a duplicate's key ("a#1") is still its own clip.
     drift::Project lookalike = twins;
-    drift::Track lookalikeTrack{.id = QStringLiteral("v4"), .type = drift::TrackType::Video};
+    drift::Track lookalikeTrack{.id = QStringLiteral("v4"), .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     lookalikeTrack.clips = {clip("a#1", 20, 3)};
     lookalike.tracks().append(lookalikeTrack);
     QVERIFY(drift::diffProjects(lookalike, lookalike).isEmpty());
@@ -11863,7 +11863,7 @@ void CoreTest::muteAllButClipClearsSolo()
     drift::Project project;
     project.tracks().clear();
     for (int i = 0; i < 2; ++i) {
-        drift::Track track{.type = drift::TrackType::Audio};
+        drift::Track track{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
         drift::Clip clip;
         clip.id = QStringLiteral("clip%1").arg(i);
         clip.type = drift::ClipType::Audio;
@@ -12216,7 +12216,8 @@ void CoreTest::detectImportFormatByExtensionAndContent()
     const auto make = [&](const QString &name, const QByteArray &content) {
         const QString path = dir.filePath(name);
         QFile f(path);
-        f.open(QIODevice::WriteOnly);
+        if (!f.open(QIODevice::WriteOnly))
+            QTest::qFail("cannot create fixture file", __FILE__, __LINE__);
         f.write(content);
         f.close();
         return path;
@@ -12355,8 +12356,8 @@ void CoreTest::timelineExporterRoundTripsFcpxmlEdlOtioAndTsv()
     p.setFps(24);
     p.setResolution(1920, 1080);
     if (p.tracks().isEmpty())
-        p.tracks().append(drift::Track{.id = QStringLiteral("v1"), .type = drift::TrackType::Video});
-    p.tracks().append(drift::Track{.id = QStringLiteral("a1"), .type = drift::TrackType::Audio});
+        p.tracks().append(drift::Track{.id = QStringLiteral("v1"), .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
+    p.tracks().append(drift::Track{.id = QStringLiteral("a1"), .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
 
     drift::Clip vClip;
     vClip.id = QStringLiteral("v1");

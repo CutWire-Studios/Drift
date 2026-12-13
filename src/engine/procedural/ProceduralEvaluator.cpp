@@ -386,7 +386,7 @@ void finalize(ProceduralScene &scene)
                 scene.aabbValid = true;
                 return;
             }
-            for (int a = 0; a < 3; ++a) {
+            for (std::size_t a = 0; a < 3; ++a) {
                 scene.aabbMin[a] = std::min(scene.aabbMin[a], p[a]);
                 scene.aabbMax[a] = std::max(scene.aabbMax[a], p[a]);
             }

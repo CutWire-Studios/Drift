@@ -1190,6 +1190,7 @@ void SegmentationController::finalizeSegmentation(const QString &clipId, const Q
                                          const QString &matteFgrPath,
                                          drift::TimeUs matteSrcOffsetUs, const QString &outputMode)
 {
+    Q_UNUSED(outputMode);
     int trackIndex = -1;
     int clipIndex = -1;
     for (int t = 0; t < m_app->m_project.tracks().size() && trackIndex < 0; ++t) {

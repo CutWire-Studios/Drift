@@ -245,7 +245,7 @@ QString commonTopFolder(const QStringList &paths)
 {
     QString top;
     for (const QString &path : paths) {
-        const int slash = path.indexOf(QLatin1Char('/'));
+        const qsizetype slash = path.indexOf(QLatin1Char('/'));
         if (slash < 0)
             return {};
         const QString first = path.left(slash);
@@ -341,7 +341,7 @@ StickerPackLayout planStickerPack(const QStringList &imagePaths, const QByteArra
     QHash<QString, QStringList> byFolder;
     QStringList folderOrder;
     for (const QString &path : std::as_const(images)) {
-        const int slash = path.indexOf(QLatin1Char('/'));
+        const qsizetype slash = path.indexOf(QLatin1Char('/'));
         if (slash < 0) {
             rootFiles.append(path);
             continue;

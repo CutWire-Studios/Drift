@@ -96,7 +96,7 @@ QList<int> captionEmphasisRoles(const QList<CueWord> &words)
         const QString letters = w.text.trimmed();
         const bool name = !number && i > 0 && !afterSentenceEnd && !letters.isEmpty() && letters.front().isUpper();
         const bool shout = letters.size() > 1 && letters == letters.toUpper() && letters.front().isLetter();
-        double score = std::clamp((token.size() - 3) * 0.4, 0.0, 2.4);
+        double score = std::clamp((static_cast<double>(token.size()) - 3) * 0.4, 0.0, 2.4);
         if (number)
             score += 4.0;
         if (name)
@@ -107,7 +107,7 @@ QList<int> captionEmphasisRoles(const QList<CueWord> &words)
             picks.append({i, score, number ? 3 : (name ? 4 : 2)});
     }
     std::stable_sort(picks.begin(), picks.end(), [](const Pick &a, const Pick &b) { return a.score > b.score; });
-    const int limit = std::max<int>(1, (words.size() + 3) / 4);
+    const qsizetype limit = std::max<qsizetype>(1, (words.size() + 3) / 4);
     QList<int> roles(words.size(), -1);
     for (int k = 0; k < picks.size() && k < limit; ++k)
         roles[picks.at(k).index] = picks.at(k).role;
@@ -141,7 +141,7 @@ int applyCaptionEmphasis(QList<SubtitleCue> &cues, const TextStyle &clipStyle, i
                          bool emoji, bool roles)
 {
     const int from = std::max(0, firstCue);
-    const int to = lastCue < 0 ? static_cast<int>(cues.size()) - 1 : std::min<int>(lastCue, cues.size() - 1);
+    const qsizetype to = lastCue < 0 ? cues.size() - 1 : std::min<qsizetype>(lastCue, cues.size() - 1);
     for (SubtitleCue &cue : cues) {
         if (cue.words.isEmpty() && !cue.text.trimmed().isEmpty())
             cue.words = cueWordsOrEstimated(cue);

@@ -39,10 +39,10 @@ float frameSampleAbs(const AVFrame *frame, int channels, int channel, int sample
         return qAbs(reinterpret_cast<const int16_t *>(frame->data[0])[sample * channels + channel])
             / 32768.0f;
     case AV_SAMPLE_FMT_S32P:
-        return qAbs(reinterpret_cast<const int32_t *>(frame->extended_data[channel])[sample])
+        return static_cast<float>(qAbs(reinterpret_cast<const int32_t *>(frame->extended_data[channel])[sample]))
             / 2147483648.0f;
     case AV_SAMPLE_FMT_S32:
-        return qAbs(reinterpret_cast<const int32_t *>(frame->data[0])[sample * channels + channel])
+        return static_cast<float>(qAbs(reinterpret_cast<const int32_t *>(frame->data[0])[sample * channels + channel]))
             / 2147483648.0f;
     case AV_SAMPLE_FMT_DBLP:
         return static_cast<float>(
@@ -389,8 +389,8 @@ QVector<float> MediaWaveform::peaksForRange(const QString &sourcePath, double st
     QVector<float> merged = perChannel.channels.first();
     for (int c = 1; c < perChannel.channels.size(); ++c) {
         const QVector<float> &channel = perChannel.channels.at(c);
-        const int n = qMin(merged.size(), channel.size());
-        for (int i = 0; i < n; ++i)
+        const qsizetype n = qMin(merged.size(), channel.size());
+        for (qsizetype i = 0; i < n; ++i)
             merged[i] = qMax(merged[i], channel.at(i));
     }
     return merged;
@@ -468,7 +468,7 @@ MediaWaveform::PerChannel MediaWaveform::peaksForRangePerChannel(const QString &
                                 ? decoded->best_effort_timestamp
                                 : decoded->pts;
         if (pts != AV_NOPTS_VALUE) {
-            cursorSeconds = (pts - startTimeTs) * av_q2d(stream->time_base);
+            cursorSeconds = static_cast<double>(pts - startTimeTs) * av_q2d(stream->time_base);
             cursorValid = true;
         } else if (!cursorValid) {
             // No timestamps at all: assume the seek landed exactly on the requested time.

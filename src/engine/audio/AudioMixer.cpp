@@ -117,9 +117,9 @@ namespace {
 // to a block of the audio a cut was meant to remove, and a click where it stops.
 void silencePastEnd(QVector<float> &out, drift::TimeUs winStartUs, drift::TimeUs audibleEndUs, int sampleRate)
 {
-    const int frames = out.size() / 2;
+    const qsizetype frames = out.size() / 2;
     const int64_t tail = ((audibleEndUs - winStartUs) * sampleRate + drift::kUsPerSecond - 1) / drift::kUsPerSecond;
-    for (int i = static_cast<int>(std::clamp<int64_t>(tail, 0, frames)); i < frames; ++i) {
+    for (qsizetype i = std::clamp<qsizetype>(static_cast<qsizetype>(tail), 0, frames); i < frames; ++i) {
         out[i * 2] = 0.0f;
         out[i * 2 + 1] = 0.0f;
     }
@@ -445,7 +445,7 @@ void accumulateClipAudio(const drift::Project &project, const drift::Clip &clip,
                                   &state.retimer, source, audibleStartUs, audibleEndUs);
     }
 
-    const int frames = qMin(sampleCount, chunk.size() / 2);
+    const int frames = static_cast<int>(qMin(static_cast<qsizetype>(sampleCount), chunk.size() / 2));
     // Pan is a plain scalar, so it is constant across the block — hoisted out of the loop.
     float panL = 1.0f;
     float panR = 1.0f;

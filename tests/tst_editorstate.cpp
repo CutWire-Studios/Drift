@@ -743,7 +743,7 @@ void EditorStateTest::addingAPositionKeyframeKeepsTheClipWhereItIs()
     AssetLibrary library;
     AppController state(&library);
     state.project()->tracks().clear();
-    state.project()->tracks().append(drift::Track{.type = drift::TrackType::Video});
+    state.project()->tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
     drift::Clip clip;
     clip.id = QStringLiteral("clip-0");
     clip.type = drift::ClipType::Video;
@@ -1440,10 +1440,10 @@ void EditorStateTest::cameraGizmoMovesAndTurnsTheEye()
     QCOMPARE(shots.size(), 3);
     for (int i = 0; i < shots.size(); ++i) {
         for (int j = i + 1; j < shots.size(); ++j) {
-            const drift::Clip &a = shots.at(i);
-            const drift::Clip &b = shots.at(j);
-            QVERIFY(a.timelineStart + a.timelineDuration <= b.timelineStart
-                    || b.timelineStart + b.timelineDuration <= a.timelineStart);
+            const drift::Clip &first = shots.at(i);
+            const drift::Clip &second = shots.at(j);
+            QVERIFY(first.timelineStart + first.timelineDuration <= second.timelineStart
+                    || second.timelineStart + second.timelineDuration <= first.timelineStart);
         }
     }
     state.setPlayheadSeconds(0.0);
@@ -1578,7 +1578,7 @@ void setUpTransformTracks(AppController &state)
     project.setResolution(1920, 1080);
     project.tracks().clear();
     for (const QString &id : {QStringLiteral("s1"), QStringLiteral("s2"), QStringLiteral("s3")}) {
-        drift::Track track{.type = drift::TrackType::Shape};
+        drift::Track track{.id = {}, .type = drift::TrackType::Shape, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
         track.id = id;
         project.tracks().append(track);
     }
@@ -1740,7 +1740,7 @@ void EditorStateTest::linkedVideoMovesWithItsAudioAndAdjustments()
     for (const auto &spec : {std::pair{QStringLiteral("v1"), drift::TrackType::Video},
                              std::pair{QStringLiteral("v2"), drift::TrackType::Video},
                              std::pair{QStringLiteral("a1"), drift::TrackType::Audio}}) {
-        drift::Track track{.type = spec.second};
+        drift::Track track{.id = {}, .type = spec.second, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
         track.id = spec.first;
         project.tracks().append(track);
     }
@@ -1806,7 +1806,7 @@ void EditorStateTest::pasteSelectsWhatItPastedWhenATrackIsAdded()
     AssetLibrary library;
     AppController state(&library);
     setUpTransformTracks(state);
-    drift::Track text{.type = drift::TrackType::Text};
+    drift::Track text{.id = {}, .type = drift::TrackType::Text, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
     drift::Clip caption;
     caption.id = QStringLiteral("caption");
     caption.type = drift::ClipType::Text;
@@ -2085,7 +2085,7 @@ void EditorStateTest::dissolveCompositeKeepsTrackNumbers()
         filler.timelineDuration = end;
         state.project()->tracks()[t].clips = {filler};
     }
-    drift::Track top{.type = drift::TrackType::Video};
+    drift::Track top{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
     drift::Clip topFiller;
     topFiller.id = QStringLiteral("filler-top");
     topFiller.type = drift::ClipType::Text;
@@ -4456,7 +4456,7 @@ void EditorStateTest::removeAssetsRefusesBatchWithInUseAsset()
     clip.type = drift::ClipType::Video;
     clip.timelineStart = 0;
     clip.timelineDuration = drift::secondsToUs(2.0);
-    drift::Track track{.type = drift::TrackType::Video};
+    drift::Track track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
     track.clips.append(clip);
     project.tracks().append(track);
     library.syncToProject();
@@ -5549,7 +5549,7 @@ void EditorStateTest::sourceLabReplaceWithSpeedRebasesEverything()
         return clip;
     };
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
     project.tracks()[0].clips.append(makeClip(QStringLiteral("mid"), 1'500'000, 2'500'000, 0));
     project.tracks()[0].clips.append(makeClip(QStringLiteral("early"), 0, 500'000, 2'000'000));
 
@@ -5732,8 +5732,8 @@ void EditorStateTest::stabilizeRendersRangeIntoBinAndSwapsClip()
     audio.suppressEmbeddedAudio = false;
     audio.volume.setKeyframe(0, 0.5);
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
-    project.tracks().append(drift::Track{.type = drift::TrackType::Audio});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
     project.tracks()[0].clips.append(video);
     project.tracks()[1].clips.append(audio);
     state.selectClip(0, 0);
@@ -7625,7 +7625,7 @@ void EditorStateTest::behindSubjectTargetsAChosenClip()
     drift::Project &project = *state.project();
     project.tracks().clear();
     for (int i = 0; i < 3; ++i)
-        project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+        project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
 
     // A title on top, two stills beneath it, the lower one estimated.
     const auto still = [&](const QString &id, const QString &name, int track) {
@@ -7905,7 +7905,7 @@ void EditorStateTest::multiSelectClipboardGuidesAndShortcuts()
 static void appendAdjacentShapeClips(drift::Project &project, drift::TimeUs gapUs = 0)
 {
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
 
     drift::Clip clipA;
     clipA.id = QStringLiteral("clip-a");
@@ -7926,7 +7926,7 @@ static void appendAdjacentShapeClips(drift::Project &project, drift::TimeUs gapU
 static void appendCombinedVideoClip(drift::Project &project)
 {
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
 
     drift::MediaAsset asset;
     asset.id = QStringLiteral("asset-video");
@@ -7956,8 +7956,8 @@ static void appendCombinedVideoClip(drift::Project &project)
 static void appendLinkedVideoAudioPair(drift::Project &project)
 {
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
-    project.tracks().append(drift::Track{.type = drift::TrackType::Audio});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
 
     drift::MediaAsset asset;
     asset.id = QStringLiteral("asset-video");
@@ -8007,7 +8007,7 @@ static void appendLinkedVideoAudioPair(drift::Project &project)
 static void appendSubtitleLane(drift::Project &project)
 {
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Subtitle});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Subtitle, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
     const double starts[] = {0.0, 5.0, 12.0};
     for (int i = 0; i < 3; ++i) {
         drift::Clip clip;
@@ -8017,7 +8017,7 @@ static void appendSubtitleLane(drift::Project &project)
         clip.timelineDuration = drift::secondsToUs(2.0);
         clip.srcOut = clip.timelineDuration;
         clip.textStyle.pixelSize = 40 + i;
-        clip.subtitleCues = {drift::SubtitleCue{0, drift::secondsToUs(1.0), QStringLiteral("cue %1").arg(i)}};
+        clip.subtitleCues = {drift::SubtitleCue{0, drift::secondsToUs(1.0), QStringLiteral("cue %1").arg(i), {}, {}, {}, {}}};
         project.tracks()[0].clips.append(clip);
     }
 }
@@ -8125,7 +8125,7 @@ static void fillCues(drift::Project &project, int count)
     clip.subtitleCues.clear();
     for (int i = 0; i < count; ++i) {
         clip.subtitleCues.append(drift::SubtitleCue{drift::secondsToUs(i * 2.0), drift::secondsToUs(i * 2.0 + 1.0),
-                                                    QStringLiteral("cue %1").arg(i)});
+                                                    QStringLiteral("cue %1").arg(i), {}, {}, {}, {}});
     }
 }
 
@@ -8481,7 +8481,7 @@ void EditorStateTest::subtitleFileRoundTripVtt()
     file.close();
 
     state.project()->tracks()[0].clips[0].subtitleCues.clear();
-    state.project()->tracks()[0].clips[0].subtitleCues.append(drift::SubtitleCue{0, 1000, QStringLiteral("x")});
+    state.project()->tracks()[0].clips[0].subtitleCues.append(drift::SubtitleCue{0, 1000, QStringLiteral("x"), {}, {}, {}, {}});
     QVERIFY(subs->importFile(0, 0, vtt));
     const auto &cues = state.project()->tracks()[0].clips[0].subtitleCues;
     QCOMPARE(cues.size(), 3);
@@ -8497,7 +8497,7 @@ void EditorStateTest::generateSubtitlesRefusesOverlappingSources()
     drift::Clip other = state.project()->tracks().at(0).clips.at(0);
     other.id = QStringLiteral("clip-video-2");
     other.timelineStart = drift::secondsToUs(2.0);
-    state.project()->tracks().append(drift::Track{.type = drift::TrackType::Video});
+    state.project()->tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
     state.project()->tracks()[1].clips.append(other);
 
     state.setSelection({clipPair(0, 0), clipPair(1, 0)});
@@ -9500,7 +9500,7 @@ namespace {
 void buildOneClipProject(AppController &state, double startSeconds, double durationSeconds)
 {
     state.project()->tracks().clear();
-    state.project()->tracks().append(drift::Track{.type = drift::TrackType::Video});
+    state.project()->tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
 
     drift::Clip clip;
     clip.id = QStringLiteral("clip-a");
@@ -9552,8 +9552,8 @@ void EditorStateTest::dropShapeOnTrackUsesThatTrack()
     AssetLibrary library;
     AppController state(&library);
     state.project()->tracks().clear();
-    state.project()->tracks().append(drift::Track{.type = drift::TrackType::Shape});
-    state.project()->tracks().append(drift::Track{.type = drift::TrackType::Shape});
+    state.project()->tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Shape, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
+    state.project()->tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Shape, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
     const QString shape = firstShapeId(state);
 
     const drift::AssetDropPlan plan = state.planAssetDrop(QStringLiteral("shape"), shape, 1, 2.0, -1);
@@ -9563,7 +9563,7 @@ void EditorStateTest::dropShapeOnTrackUsesThatTrack()
     QCOMPARE(state.project()->tracks().at(1).clips.size(), 1);
 
     // A track that cannot take the kind is not a landing spot; the drop asks for a new track.
-    state.project()->tracks().append(drift::Track{.type = drift::TrackType::Audio});
+    state.project()->tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
     const drift::AssetDropPlan onAudio = state.planAssetDrop(QStringLiteral("shape"), shape, 2, 2.0, -1);
     QCOMPARE(onAudio.mode, QStringLiteral("newTrack"));
 }
@@ -9577,8 +9577,8 @@ void EditorStateTest::stickerLandsOnRequestedTrack()
     if (stickers.isEmpty())
         QSKIP("no built-in stickers in this build");
     state.project()->tracks().clear();
-    state.project()->tracks().append(drift::Track{.type = drift::TrackType::Shape});
-    state.project()->tracks().append(drift::Track{.type = drift::TrackType::Shape});
+    state.project()->tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Shape, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
+    state.project()->tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Shape, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
 
     state.addStickerClip(stickers.first().id, 0.0, 1);
     QCOMPARE(state.project()->tracks().at(0).clips.size(), 0);
@@ -9629,7 +9629,7 @@ void EditorStateTest::dropRejectsClipKindOverEmptyNonVideoTrack()
     AssetLibrary library;
     AppController state(&library);
     state.project()->tracks().clear();
-    state.project()->tracks().append(drift::Track{.type = drift::TrackType::Audio});
+    state.project()->tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
 
     const drift::AssetDropPlan plan = state.planAssetDrop(QStringLiteral("template"), QStringLiteral("x"), 0, 1.0, -1);
     QVERIFY(!plan.accepted);
@@ -9851,8 +9851,8 @@ void EditorStateTest::trimmingCarriesTheLinkedAudioPartner()
     // An A/V pair as separateAudio leaves it: same linkId, no linkedClipId (that field is the
     // directional pin adjustments use, and confusing the two silently unlinks the audio).
     state.project()->tracks().clear();
-    state.project()->tracks().append(drift::Track{.type = drift::TrackType::Video});
-    state.project()->tracks().append(drift::Track{.type = drift::TrackType::Audio});
+    state.project()->tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
+    state.project()->tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
 
     drift::Clip video;
     video.id = QStringLiteral("v");
@@ -9895,7 +9895,7 @@ void EditorStateTest::previewTrimMatchesTheCommittedTrim()
                 AppController state(&library);
                 state.setSnapEnabled(snap);
                 state.project()->tracks().clear();
-                state.project()->tracks().append(drift::Track{.type = drift::TrackType::Video});
+                state.project()->tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
                 for (int c = 0; c < 3; ++c) {
                     drift::Clip clip;
                     clip.id = QStringLiteral("clip-%1").arg(c);
@@ -9944,8 +9944,8 @@ void buildSlipProject(AppController &state, int link = 0)
     media.durationUs = drift::secondsToUs(10.0);
     state.project()->addAsset(media);
     state.project()->tracks().clear();
-    state.project()->tracks().append(drift::Track{.type = drift::TrackType::Video});
-    state.project()->tracks().append(drift::Track{.type = drift::TrackType::Audio});
+    state.project()->tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
+    state.project()->tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
     const auto make = [&](drift::ClipType type, const QString &id) {
         drift::Clip clip;
         clip.id = id;
@@ -10056,7 +10056,7 @@ void EditorStateTest::previewSlipRefusesWhatSlipRefuses()
         AssetLibrary library;
         AppController state(&library);
         state.project()->tracks().clear();
-        state.project()->tracks().append(drift::Track{.type = drift::TrackType::Video});
+        state.project()->tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
         drift::Clip text;
         text.id = QStringLiteral("t1");
         text.type = drift::ClipType::Text;
@@ -10363,7 +10363,7 @@ void EditorStateTest::trimmingOverlapClampsStaleTransitionDuration()
     state.setSnapEnabled(false);
 
     state.project()->tracks().clear();
-    state.project()->tracks().append(drift::Track{.type = drift::TrackType::Video});
+    state.project()->tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
 
     drift::Clip clipA;
     clipA.id = QStringLiteral("clip-a");
@@ -10801,7 +10801,7 @@ void EditorStateTest::denoiseAddsCleanedClipOnTrackAbove()
     AppController state(&library);
 
     drift::Project &project = *state.project();
-    drift::Track track{.type = drift::TrackType::Audio};
+    drift::Track track{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
     drift::Clip clip;
     clip.id = QStringLiteral("src-clip");
     clip.type = drift::ClipType::Audio;
@@ -10816,7 +10816,7 @@ void EditorStateTest::denoiseAddsCleanedClipOnTrackAbove()
     // here. A video track sits above the audio one, so "directly above the clip's own track" is
     // distinguishable from "at the very top of the timeline".
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
     project.tracks().append(track);
     const int sourceTrack = 1;
 
@@ -10877,7 +10877,7 @@ void EditorStateTest::audioRecordingVoiceoverWorkflow()
     // Set up project with a 10s audio track
     drift::Project &project = *state.project();
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Audio});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
     drift::Clip existingClip;
     existingClip.id = QStringLiteral("existing-audio");
     existingClip.type = drift::ClipType::Audio;
@@ -11091,7 +11091,7 @@ void appendTestClips(AppController &state, int trackCount, int clipsPerTrack)
     drift::Project &project = *state.project();
     project.tracks().clear();
     for (int track = 0; track < trackCount; ++track) {
-        project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+        project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
         for (int i = 0; i < clipsPerTrack; ++i) {
             drift::Clip clip;
             clip.id = QStringLiteral("clip-%1-%2").arg(track).arg(i);
@@ -11226,7 +11226,7 @@ void EditorStateTest::splitShortcutFollowsSelection()
     drift::Project &project = *state.project();
     project.tracks().clear();
     for (int track = 0; track < 2; ++track) {
-        project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+        project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
         drift::Clip clip;
         clip.id = QStringLiteral("clip-%1").arg(track);
         clip.type = drift::ClipType::Video;
@@ -11450,8 +11450,8 @@ void EditorStateTest::audioMixerTrackControlsAndMetering()
     // Set up project with 2 audio tracks
     drift::Project &project = *state.project();
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Audio});
-    project.tracks().append(drift::Track{.type = drift::TrackType::Audio});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
 
     // Initial track values
     QCOMPARE(state.trackSolo(0), false);
@@ -11508,7 +11508,7 @@ namespace {
 
 void addSoloTestAudioTrack(drift::Project &project, const QString &clipId)
 {
-    drift::Track track{.type = drift::TrackType::Audio};
+    drift::Track track{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
     drift::Clip clip;
     clip.id = clipId;
     clip.type = drift::ClipType::Audio;
@@ -11544,7 +11544,7 @@ void EditorStateTest::activeAudioClipFollowsSolo()
     project.tracks()[0].muted = false;
     state.setTrackSolo(0, false);
 
-    drift::Track video{.type = drift::TrackType::Video};
+    drift::Track video{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
     drift::Clip clip;
     clip.id = QStringLiteral("v0");
     clip.type = drift::ClipType::Video;
@@ -11674,11 +11674,6 @@ QPointF shapeCanvasPoint(const drift::Clip &clip, const QPointF &u, const QSizeF
     const QPointF d = turn.map(QPointF((u.x() * layout.frameW - layout.anchorX) * layout.scaleX,
                                        (u.y() * layout.frameH - layout.anchorY) * layout.scaleY));
     return QPointF(layout.posX + d.x(), layout.posY + d.y());
-}
-
-QVariantMap shapeVertex(double x, double y)
-{
-    return {{"x", x}, {"y", y}};
 }
 
 } // namespace
@@ -11991,12 +11986,12 @@ void EditorStateTest::speedCurveOnAudioClipRetimesAndReplaces()
     clip.volume.setKeyframe(0, 1.0);
     clip.volume.setKeyframe(drift::secondsToUs(4.0), 0.0);
 
-    drift::Track track{.type = drift::TrackType::Audio};
+    drift::Track track{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
     track.clips.append(clip);
     // A video track above the audio one, so "directly above the clip's own track" is
     // distinguishable from "at the very top".
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
     project.tracks().append(track);
     const int sourceTrack = 1;
 
@@ -12136,7 +12131,7 @@ void EditorStateTest::speedCurveSessionExposesTrimmedSourceWindow()
     clip.srcIn = drift::secondsToUs(5.0);
     clip.srcOut = drift::secondsToUs(12.0);
 
-    drift::Track track{.type = drift::TrackType::Video};
+    drift::Track track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
     track.clips.append(clip);
     project.tracks().clear();
     project.tracks().append(track);
@@ -12236,7 +12231,7 @@ void EditorStateTest::replaceSourceRebindsClipsAndClampsTrim()
         clip.srcIn = drift::secondsToUs(1.0);
         clip.srcOut = drift::secondsToUs(9.0);
         clip.timelineDuration = drift::secondsToUs(8.0);
-        clip.effects.append(drift::Effect{.name = QStringLiteral("gblur")});
+        clip.effects.append(drift::Effect{.name = QStringLiteral("gblur"), .parameters = {}, .paramKeyframes = {}, .catalogId = {}, .enabled = true, .fromStyle = false});
         clip.faceTrackPath = QStringLiteral("/tmp/stale.landmarks");
         clip.depthPath = QStringLiteral("/tmp/stale.driftdepth");
         clip.faceTrackSrcOffsetUs = drift::secondsToUs(1.0);
@@ -13026,15 +13021,15 @@ void appendStackedCameras(drift::Project &project)
     addAsset(QStringLiteral("asset-cam2"), QStringLiteral("/tmp/cam2.mp4"), 200.0);
     addAsset(QStringLiteral("asset-cam3"), QStringLiteral("/tmp/cam3.mp4"), 60.0);
 
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
     addClip(project.tracks()[0], QStringLiteral("cam1"), QStringLiteral("asset-cam1"),
             QStringLiteral("/tmp/cam1.mp4"), 0.0, 10.0, 0.0);
 
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
     addClip(project.tracks()[1], QStringLiteral("cam2"), QStringLiteral("asset-cam2"),
             QStringLiteral("/tmp/cam2.mp4"), 0.0, 10.0, 100.0);
 
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
     addClip(project.tracks()[2], QStringLiteral("cam3"), QStringLiteral("asset-cam3"),
             QStringLiteral("/tmp/cam3.mp4"), 0.0, 10.0, 50.0);
 }
@@ -13334,7 +13329,7 @@ namespace {
 void appendTwoVideoClips(drift::Project &project)
 {
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
 
     for (int i = 0; i < 2; ++i) {
         drift::Clip clip;
@@ -13374,7 +13369,7 @@ void EditorStateTest::retimeKeepsDisabledKeyframeTrackDisabled()
     clip.srcIn = 0;
     clip.srcOut = drift::secondsToUs(4.0);
 
-    drift::Track track{.type = drift::TrackType::Video};
+    drift::Track track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
     track.clips.append(clip);
     state.project()->tracks().clear();
     state.project()->tracks().append(track);
@@ -13745,7 +13740,7 @@ void EditorStateTest::multiTrackAudioSelectionAndExtraction()
     clip.srcIn = 0;
     clip.srcOut = clip.timelineDuration;
     state.project()->tracks().clear();
-    state.project()->tracks().append(drift::Track{.type = drift::TrackType::Video});
+    state.project()->tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
     state.project()->tracks()[0].clips.append(clip);
     state.selectClip(0, 0);
 
@@ -13783,11 +13778,11 @@ void EditorStateTest::multiTrackAudioSelectionAndExtraction()
     for (const drift::Track &track : state.project()->tracks()) {
         if (track.type != drift::TrackType::Audio)
             continue;
-        for (const drift::Clip &clip : track.clips) {
-            if (clip.sourceVideoClipId == videoClip.id && clip.linkId == videoClip.linkId) {
-                if (clip.audioStreamIndex == 0)
+        for (const drift::Clip &audioClip : track.clips) {
+            if (audioClip.sourceVideoClipId == videoClip.id && audioClip.linkId == videoClip.linkId) {
+                if (audioClip.audioStreamIndex == 0)
                     hasAudioTrack1 = true;
-                else if (clip.audioStreamIndex == 1)
+                else if (audioClip.audioStreamIndex == 1)
                     hasAudioTrack2 = true;
             }
         }
@@ -13813,7 +13808,7 @@ void EditorStateTest::panAndChannelWaveformsPersistAndUndo()
     clip.srcIn = 0;
     clip.srcOut = clip.timelineDuration;
     state.project()->tracks().clear();
-    state.project()->tracks().append(drift::Track{.type = drift::TrackType::Audio});
+    state.project()->tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
     state.project()->tracks()[0].clips.append(clip);
     state.selectClip(0, 0);
 
@@ -13866,8 +13861,8 @@ void EditorStateTest::undoRevertsClipPropertyEdits()
         clip.srcOut = clip.timelineDuration;
         state.project()->tracks().clear();
         state.project()->tracks().append(drift::Track{
-            .type = type == drift::ClipType::Audio ? drift::TrackType::Audio
-                                                   : drift::TrackType::Video});
+            .id = {}, .type = type == drift::ClipType::Audio ? drift::TrackType::Audio
+                                                   : drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
         state.project()->tracks()[0].clips.append(clip);
         state.selectClip(0, 0);
     };
@@ -13976,7 +13971,7 @@ void EditorStateTest::separateAudioCarriesAudioEffectsAndSpeedCurve()
     clip.speedCurve = drift::SpeedCurve::flat(0.5);
     clip.syncDurationFromSpeedCurve();
     state.project()->tracks().clear();
-    state.project()->tracks().append(drift::Track{.type = drift::TrackType::Video});
+    state.project()->tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
     state.project()->tracks()[0].clips.append(clip);
     state.selectClip(0, 0);
 
@@ -14055,7 +14050,7 @@ void EditorStateTest::volumeIsAnAnimatedPropertyOnAudioClips()
     clip.srcIn = 0;
     clip.srcOut = clip.timelineDuration;
     state.project()->tracks().clear();
-    state.project()->tracks().append(drift::Track{.type = drift::TrackType::Audio});
+    state.project()->tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
     state.project()->tracks()[0].clips.append(clip);
     state.selectClip(0, 0);
 
@@ -14112,7 +14107,7 @@ void EditorStateTest::channelCountIsKnownBeforeAnythingDecodes()
     clip.srcIn = 0;
     clip.srcOut = clip.timelineDuration;
     state.project()->tracks().clear();
-    state.project()->tracks().append(drift::Track{.type = drift::TrackType::Audio});
+    state.project()->tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
     state.project()->tracks()[0].clips.append(clip);
 
     // No peaks have been requested, so nothing has decoded — the toggle's condition must hold
@@ -14264,7 +14259,7 @@ void EditorStateTest::transitionPartnerIsTheNearestClipNotTheEarliest()
     AssetLibrary library;
     AppController state(&library);
     state.project()->tracks().clear();
-    state.project()->tracks().append(drift::Track{.type = drift::TrackType::Video});
+    state.project()->tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
 
     const auto addClip = [&](const QString &id, double start, double duration) {
         drift::Clip clip;
@@ -14650,7 +14645,7 @@ void EditorStateTest::removeAllEffectsKeepsTheSelectionOnItsClips()
     AssetLibrary library;
     AppController state(&library);
     appendTwoVideoClips(*state.project());
-    drift::Track second{.type = drift::TrackType::Video};
+    drift::Track second{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
     drift::Clip other;
     other.id = QStringLiteral("other");
     other.type = drift::ClipType::Video;
@@ -14733,7 +14728,7 @@ void EditorStateTest::splitPiecesGetDistinctNames()
     QCOMPARE(again.at(3).name, QStringLiteral("Shot 1 (2)"));
 
     // Subtitle halves keep the names the split derives from their own cues.
-    state.project()->tracks().append(drift::Track{.type = drift::TrackType::Subtitle});
+    state.project()->tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Subtitle, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
     const int subs = state.project()->tracks().size() - 1;
     drift::Clip sub;
     sub.id = QStringLiteral("subs");
@@ -14742,7 +14737,7 @@ void EditorStateTest::splitPiecesGetDistinctNames()
     sub.srcOut = sub.timelineDuration;
     for (int i = 0; i < 5; ++i)
         sub.subtitleCues.append(drift::SubtitleCue{drift::secondsToUs(i), drift::secondsToUs(i + 0.9),
-                                                   QStringLiteral("cue %1").arg(i)});
+                                                   QStringLiteral("cue %1").arg(i), {}, {}, {}, {}});
     sub.name = drift::subtitleClipName(sub.subtitleCues);
     state.project()->tracks()[subs].clips.append(sub);
     state.splitClipAt(subs, 0, 1.0); // one cue | four cues
@@ -15714,7 +15709,7 @@ void EditorStateTest::convertClipToMaskMakesALaneMatteBelow()
     under.timelineStart = 0;
     under.timelineDuration = drift::secondsToUs(6.0);
     under.srcOut = under.timelineDuration;
-    state.project()->tracks().append(drift::Track{.type = drift::TrackType::Video});
+    state.project()->tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
     state.project()->tracks()[1].clips.append(under);
 
     drift::Clip &top = state.project()->tracks()[0].clips[0];
@@ -15752,8 +15747,8 @@ void EditorStateTest::useTextClipAsSequenceMask()
     AssetLibrary library;
     AppController state(&library);
     state.project()->tracks().clear();
-    state.project()->tracks().append(drift::Track{.type = drift::TrackType::Video});
-    state.project()->tracks().append(drift::Track{.type = drift::TrackType::Video});
+    state.project()->tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
+    state.project()->tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
 
     drift::Clip text;
     text.id = QStringLiteral("title");
@@ -17893,10 +17888,10 @@ void EditorStateTest::closeGapOnAllTracksKeepsUnlinkedAudioInSync()
 {
     AssetLibrary library;
     TestController state(&library);
-    drift::Track v1{.type = drift::TrackType::Video};
+    drift::Track v1{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
     v1.number = 1;
     v1.clips = {gapClip("a", 0, 2), gapClip("b", 4, 2)};
-    drift::Track a1{.type = drift::TrackType::Audio};
+    drift::Track a1{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
     a1.number = 1;
     a1.clips = {gapClip("m1", 0, 2, drift::ClipType::Audio), gapClip("m2", 4, 5, drift::ClipType::Audio)};
     state.project()->tracks() = {v1, a1};
@@ -17916,13 +17911,13 @@ void EditorStateTest::closeGapOnAllTracksReportsBlockedAndLockedTracks()
 {
     AssetLibrary library;
     TestController state(&library);
-    drift::Track v1{.type = drift::TrackType::Video};
+    drift::Track v1{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
     v1.number = 1;
     v1.clips = {gapClip("a", 0, 2), gapClip("b", 4, 2)};
-    drift::Track a2{.type = drift::TrackType::Audio};
+    drift::Track a2{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
     a2.number = 2;
     a2.clips = {gapClip("span", 1, 4, drift::ClipType::Audio), gapClip("tail", 7, 1, drift::ClipType::Audio)};
-    drift::Track v2{.type = drift::TrackType::Video};
+    drift::Track v2{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
     v2.number = 2;
     v2.locked = true;
     v2.clips = {gapClip("held", 5, 1)};
@@ -17953,11 +17948,11 @@ void EditorStateTest::closeGapOnAllTracksFindsAClipEndingOnTheGapStart()
         clip.srcOut = dur;
         return clip;
     };
-    drift::Track v1{.type = drift::TrackType::Video};
+    drift::Track v1{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
     v1.number = 1;
     v1.clips = {clipUs("a", 0, 8'040'000, drift::ClipType::Video),
                 clipUs("b", 10'000'000, 2'000'000, drift::ClipType::Video)};
-    drift::Track a1{.type = drift::TrackType::Audio};
+    drift::Track a1{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
     a1.number = 1;
     a1.clips = {clipUs("m", 10'000'000, 3'000'000, drift::ClipType::Audio)};
     state.project()->tracks() = {v1, a1};
@@ -17982,7 +17977,7 @@ void EditorStateTest::closeGapOnAllTracksRefusesWithNamesAndChangesNothing()
 {
     AssetLibrary library;
     TestController state(&library);
-    drift::Track v1{.type = drift::TrackType::Video};
+    drift::Track v1{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
     v1.number = 1;
     v1.clips = {gapClip("a", 0, 2), gapClip("b", 4, 2)};
     state.project()->tracks() = {v1};
@@ -18004,7 +17999,7 @@ void EditorStateTest::closeGapOnAllTracksRefusesWithNamesAndChangesNothing()
     state.project()->tracks()[0].clips[1].name = QStringLiteral("Interview");
     state.project()->tracks()[0].clips[0].timelineDuration = drift::secondsToUs(3.0);
     state.project()->tracks()[0].clips[1].timelineStart = drift::secondsToUs(4.0);
-    drift::Track a1{.type = drift::TrackType::Audio};
+    drift::Track a1{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
     a1.number = 1;
     drift::Clip over = gapClip("over", 1, 4, drift::ClipType::Audio);
     over.name = QStringLiteral("Voice");
@@ -18021,7 +18016,7 @@ void EditorStateTest::closeGapOnAllTracksRefusesWithNamesAndChangesNothing()
     unchanged();
 
     // An adjustment track is never the origin (close_gaps refuses it too).
-    drift::Track fx{.type = drift::TrackType::Adjustment};
+    drift::Track fx{.id = {}, .type = drift::TrackType::Adjustment, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
     fx.number = 1;
     fx.clips = {gapClip("g1", 0, 1, drift::ClipType::Adjustment), gapClip("g2", 3, 1, drift::ClipType::Adjustment)};
     state.project()->tracks().append(fx);
@@ -18040,10 +18035,10 @@ void EditorStateTest::closeGapOnAllTracksActsOnOpenTimelineOnly()
     state.notifyTracksChanged();
     state.newTimeline();
     QVERIFY(!state.activeSequenceId().isEmpty());
-    drift::Track v1{.type = drift::TrackType::Video};
+    drift::Track v1{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
     v1.number = 1;
     v1.clips = {gapClip("ca", 0, 2), gapClip("cb", 4, 2)};
-    drift::Track a1{.type = drift::TrackType::Audio};
+    drift::Track a1{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
     a1.number = 1;
     a1.clips = {gapClip("cm", 4, 3, drift::ClipType::Audio)};
     state.project()->tracks() = {v1, a1};
@@ -18444,7 +18439,7 @@ void EditorStateTest::rippleDeleteMovesTracksJoinedThroughAThirdTrack()
         project.tracks()[t].clips[1].timelineStart = drift::secondsToUs(6.0);
     // A second audio track, joined to the first (not to the video track) by a pair of its own, and
     // a clip after it that nothing links: the old close moved the partner but left this one behind.
-    project.tracks().append(drift::Track{.type = drift::TrackType::Audio});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
     drift::Clip bridge = project.tracks().at(1).clips.at(1);
     bridge.id = QStringLiteral("bridge");
     bridge.linkId = QStringLiteral("link-3");
@@ -18526,7 +18521,7 @@ void EditorStateTest::rippleDeleteKeepsTheGapWhenALinkedTrackIsLocked()
     for (int t = 0; t < 2; ++t)
         project.tracks()[t].clips[1].timelineStart = drift::secondsToUs(6.0);
     // A locked track joined to the group only through the followers' link.
-    project.tracks().append(drift::Track{.type = drift::TrackType::Audio});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
     drift::Clip partner = project.tracks().at(1).clips.at(1);
     partner.id = QStringLiteral("locked-partner");
     project.tracks()[2].clips.append(partner);
@@ -18661,13 +18656,13 @@ void EditorStateTest::rippleDeleteClosesEachGroupOnItsOwn()
     for (int t = 0; t < 2; ++t)
         project.tracks()[t].clips[1].timelineStart = drift::secondsToUs(6.0);
     // A locked track joined to the pair's group through the followers' link.
-    project.tracks().append(drift::Track{.type = drift::TrackType::Audio});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
     drift::Clip partner = project.tracks().at(1).clips.at(1);
     partner.id = QStringLiteral("locked-partner");
     project.tracks()[2].clips.append(partner);
     project.tracks()[2].locked = true;
     // An unrelated track with a clip to delete and one after it.
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
     drift::Clip lone = project.tracks().at(0).clips.at(1);
     lone.id = QStringLiteral("lone");
     lone.linkId.clear();
@@ -18752,7 +18747,7 @@ void EditorStateTest::rippleDeleteClosesALaterGroupAfterARefusal()
     project.tracks()[0].clips.append(inside);
     project.tracks()[0].clips.append(stays);
     // An unrelated track with a clip to delete and one after it.
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
     drift::Clip lone = stays;
     lone.id = QStringLiteral("lone");
     lone.timelineStart = 0;
@@ -19519,7 +19514,7 @@ void EditorStateTest::trackingFollowClipOffsetsTransformKeys()
     follower.timelineDuration = drift::secondsToUs(2.0);
     follower.srcOut = follower.timelineDuration;
     setTestRect(follower, 100.0, 50.0, 200.0, 100.0);
-    state.project()->tracks().append(drift::Track{.type = drift::TrackType::Video});
+    state.project()->tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
     state.project()->tracks()[1].clips.append(follower);
 
     const QString id = state.tracking()->addPointTracker(0, 0, 0.5, 0.5);
@@ -19998,7 +19993,7 @@ void EditorStateTest::trackingSurvivesProjectRoundTrip()
     const QString id = state.tracking()->addPointTracker(0, 0, 0.4, 0.6);
     drift::MotionTracker &tracker = fx.tracker(QStringLiteral("clip-0"), id);
     tracker.points[0].samples.insert(5 * fx.frame, drift::TrackSample{QPointF(0.41, 0.6), 0.8f, false});
-    tracker.targets.append(drift::TrackerTarget{maskId, drift::TrackerTarget::Mode::Mask});
+    tracker.targets.append(drift::TrackerTarget{maskId, drift::TrackerTarget::Mode::Mask, false, false, {}, 0, drift::TrackerTarget::Via::Clip, 1.0, {}});
 
     const auto loadedParsed = drift::Project::fromJson(state.project()->toJson());
     QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
@@ -20703,7 +20698,7 @@ void EditorStateTest::bakeFingerprintTracksTransitionPartner()
     project.setResolution(1280, 720);
     project.setFps(30);
     project.tracks().clear();
-    drift::Track track{.type = drift::TrackType::Shape};
+    drift::Track track{.id = {}, .type = drift::TrackType::Shape, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
     track.id = QStringLiteral("t1");
     drift::Clip a = boxShape(QStringLiteral("a"), QRectF(0, 0, 100, 100)); // 0 s – 5 s
     drift::Clip b = boxShape(QStringLiteral("b"), QRectF(0, 0, 100, 100));
@@ -20752,7 +20747,7 @@ void EditorStateTest::bakeFingerprintTracksTransitionsByWindow()
     project.setResolution(1280, 720);
     project.setFps(30);
     project.tracks().clear();
-    drift::Track track{.type = drift::TrackType::Shape};
+    drift::Track track{.id = {}, .type = drift::TrackType::Shape, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
     track.id = QStringLiteral("t1");
     drift::Clip a = boxShape(QStringLiteral("a"), QRectF(0, 0, 100, 100)); // 0 s – 5 s
     drift::Clip b = boxShape(QStringLiteral("b"), QRectF(0, 0, 100, 100));
@@ -20841,7 +20836,7 @@ void EditorStateTest::bakeFingerprintTracksRangeEdits()
     project.setFps(30);
     project.tracks().clear();
     for (const QString &id : {QStringLiteral("t1"), QStringLiteral("t2")}) {
-        drift::Track track{.type = drift::TrackType::Shape};
+        drift::Track track{.id = {}, .type = drift::TrackType::Shape, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
         track.id = id;
         project.tracks().append(track);
     }
@@ -20902,7 +20897,7 @@ void EditorStateTest::unsafeProjectIdStaysInItsFolders()
     AssetLibrary library;
     TestController state(&library);
     drift::Project &project = *state.project();
-    drift::Track track{.type = drift::TrackType::Shape};
+    drift::Track track{.id = {}, .type = drift::TrackType::Shape, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
     track.id = QStringLiteral("s1");
     track.clips.append(boxShape(QStringLiteral("in"), QRectF(0, 0, 100, 100)));
     project.tracks().append(track);
@@ -20934,7 +20929,7 @@ void EditorStateTest::bakeFingerprintIgnoresMixAndExportFlags()
     project.setFps(30);
     project.tracks().clear();
     for (const QString &id : {QStringLiteral("t1"), QStringLiteral("t2")}) {
-        drift::Track track{.type = drift::TrackType::Shape};
+        drift::Track track{.id = {}, .type = drift::TrackType::Shape, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
         track.id = id;
         project.tracks().append(track);
     }
@@ -20963,7 +20958,7 @@ void EditorStateTest::bakeFingerprintIgnoresMixAndExportFlags()
     // A track with nothing in the range: hiding it or adding an empty one changes nothing there...
     project.tracks()[1].hidden = true;
     QCOMPARE(drift::bakeFingerprint(project, 0, 60), original);
-    drift::Track empty{.type = drift::TrackType::Video};
+    drift::Track empty{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
     empty.id = QStringLiteral("t3");
     project.tracks().insert(0, empty);
     QCOMPARE(drift::bakeFingerprint(project, 0, 60), original);
@@ -20971,7 +20966,7 @@ void EditorStateTest::bakeFingerprintIgnoresMixAndExportFlags()
     QVERIFY(drift::bakeFingerprint(project, 300, 360) != later);
     // Muting or soloing an Audio or Video track changes the Timeline mix audio-reactive visuals read,
     // so it does stale a bake whose range holds a clip on it.
-    drift::Track audio{.type = drift::TrackType::Audio};
+    drift::Track audio{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
     audio.id = QStringLiteral("a1");
     audio.clips.append(boxShape(QStringLiteral("snd"), QRectF(0, 0, 100, 100)));
     project.tracks().append(audio);
@@ -21007,7 +21002,7 @@ void EditorStateTest::bakeStaysFreshAfterMuteSoloAndExclude()
     TestController state(&library);
     state.project()->tracks().clear();
     for (const QString &id : {QStringLiteral("t1"), QStringLiteral("t2")}) {
-        drift::Track track{.type = drift::TrackType::Shape};
+        drift::Track track{.id = {}, .type = drift::TrackType::Shape, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
         track.id = id;
         state.project()->tracks().append(track);
     }
@@ -21058,15 +21053,15 @@ void EditorStateTest::bakeFingerprintTracksTransformSpanEndMoves()
     project.setResolution(1280, 720);
     project.setFps(30);
     project.tracks().clear();
-    drift::Track layer{.type = drift::TrackType::Adjustment};
+    drift::Track layer{.id = {}, .type = drift::TrackType::Adjustment, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
     layer.id = QStringLiteral("L");
     layer.adjustmentScope = drift::AdjustmentScope::Range;
     layer.spanEndTrackId = QStringLiteral("E");
-    drift::Track a{.type = drift::TrackType::Shape};
+    drift::Track a{.id = {}, .type = drift::TrackType::Shape, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
     a.id = QStringLiteral("A");
-    drift::Track e{.type = drift::TrackType::Shape};
+    drift::Track e{.id = {}, .type = drift::TrackType::Shape, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
     e.id = QStringLiteral("E");
-    drift::Track b{.type = drift::TrackType::Shape};
+    drift::Track b{.id = {}, .type = drift::TrackType::Shape, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
     b.id = QStringLiteral("B");
     layer.clips.append(boxShape(QStringLiteral("l"), QRectF(0, 0, 100, 100)));
     a.clips.append(boxShape(QStringLiteral("a"), QRectF(0, 0, 100, 100)));
@@ -21105,7 +21100,7 @@ void addProResTestAsset(drift::Project &project, AssetLibrary &library, const QS
     clip.type = drift::ClipType::Video;
     clip.timelineStart = 0;
     clip.timelineDuration = drift::secondsToUs(2.0);
-    drift::Track track{.type = drift::TrackType::Video};
+    drift::Track track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
     track.id = QStringLiteral("track-") + id;
     track.clips.append(clip);
     project.tracks().append(track);

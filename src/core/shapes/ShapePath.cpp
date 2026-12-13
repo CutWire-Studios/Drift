@@ -62,7 +62,7 @@ void addEllipseHole(QPainterPath &path, const QRectF &rect)
 void addPolygonHole(QPainterPath &path, const QVector<QPointF> &pts)
 {
     path.moveTo(pts.last());
-    for (int i = pts.size() - 2; i >= 0; --i)
+    for (qsizetype i = pts.size() - 2; i >= 0; --i)
         path.lineTo(pts.at(i));
     path.closeSubpath();
 }
@@ -394,11 +394,11 @@ QPainterPath contoursPath(const QVector<ShapeContour> &contours, const QRectF &b
     QPainterPath path;
     path.setFillRule(rule);
     for (const ShapeContour &c : contours) {
-        const int n = c.vertices.size();
+        const qsizetype n = c.vertices.size();
         if (n < 2)
             continue;
         path.moveTo(map(c.vertices.first().p));
-        const int segments = c.closed ? n : n - 1;
+        const qsizetype segments = c.closed ? n : n - 1;
         for (int i = 0; i < segments; ++i) {
             const ShapeVertex &a = c.vertices.at(i);
             const ShapeVertex &b = c.vertices.at((i + 1) % n);
@@ -682,11 +682,11 @@ QString contoursToSvgPath(const QVector<ShapeContour> &contours, const QSizeF &s
 
     QString out;
     for (const ShapeContour &c : contours) {
-        const int n = c.vertices.size();
+        const qsizetype n = c.vertices.size();
         if (n < 2)
             continue;
         out += QStringLiteral("M %1 ").arg(pt(c.vertices.first().p));
-        const int segments = c.closed ? n : n - 1;
+        const qsizetype segments = c.closed ? n : n - 1;
         for (int i = 0; i < segments; ++i) {
             const ShapeVertex &a = c.vertices.at(i);
             const ShapeVertex &b = c.vertices.at((i + 1) % n);

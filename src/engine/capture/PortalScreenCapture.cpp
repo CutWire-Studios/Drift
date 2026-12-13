@@ -71,7 +71,6 @@ constexpr const char *kSessionIface = "org.freedesktop.portal.Session";
 
 constexpr uint kSourceMonitor = 1;
 constexpr uint kSourceWindow = 2;
-constexpr uint kCursorHidden = 1;
 constexpr uint kCursorEmbedded = 2;
 
 // Unique per call, so the Request object path can be worked out and subscribed to *before* the
@@ -194,8 +193,8 @@ void PortalScreenCapture::Impl::call(const QString &method, const QVariantList &
                                      const QString &token,
                                      std::function<void(const QVariantMap &)> onOk)
 {
-    auto *request = new PortalRequest(bus, requestPathFor(bus, token), owner);
-    QObject::connect(request, &PortalRequest::done, owner,
+    auto *portalRequest = new PortalRequest(bus, requestPathFor(bus, token), owner);
+    QObject::connect(portalRequest, &PortalRequest::done, owner,
                      [this, onOk](uint response, const QVariantMap &results) {
                          // 1 is the user closing the picker: an ordinary outcome, not a fault,
                          // and not something to show them an error about.
@@ -271,13 +270,14 @@ void onStreamParamChanged(void *userData, uint32_t id, const struct spa_pod *par
     // has to be imported through EGL on the render thread to be read at all, and this encodes on
     // the CPU anyway — so the import would buy nothing and couple capture to the GL context.
     uint8_t buffer[1024];
-    spa_pod_builder builder = SPA_POD_BUILDER_INIT(buffer, sizeof(buffer));
+    spa_pod_builder builder{buffer, sizeof(buffer), 0, {0, 0, nullptr}, {0, nullptr}};
     const spa_pod *params[1];
-    params[0] = static_cast<const spa_pod *>(spa_pod_builder_add_object(
-        &builder, SPA_TYPE_OBJECT_ParamBuffers, SPA_PARAM_Buffers,
-        SPA_PARAM_BUFFERS_buffers, SPA_POD_CHOICE_RANGE_Int(4, 2, 8),
-        SPA_PARAM_BUFFERS_dataType,
-        SPA_POD_CHOICE_FLAGS_Int(1 << SPA_DATA_MemPtr | 1 << SPA_DATA_MemFd)));
+    spa_pod_frame addFrame;
+    spa_pod_builder_push_object(&builder, &addFrame, SPA_TYPE_OBJECT_ParamBuffers, SPA_PARAM_Buffers);
+    spa_pod_builder_add(&builder, SPA_PARAM_BUFFERS_buffers, SPA_POD_CHOICE_RANGE_Int(4, 2, 8),
+                        SPA_PARAM_BUFFERS_dataType,
+                        SPA_POD_CHOICE_FLAGS_Int(1 << SPA_DATA_MemPtr | 1 << SPA_DATA_MemFd), 0);
+    params[0] = static_cast<const spa_pod *>(spa_pod_builder_pop(&builder, &addFrame));
     pw_stream_update_params(impl->stream, params, 1);
 
     const QSize size = impl->frameSize;
@@ -345,12 +345,16 @@ void onStreamStateChanged(void *userData, enum pw_stream_state old, enum pw_stre
                               Q_ARG(QString, text));
 }
 
-const pw_stream_events kStreamEvents = {
-    .version = PW_VERSION_STREAM_EVENTS,
-    .state_changed = onStreamStateChanged,
-    .param_changed = onStreamParamChanged,
-    .process = onStreamProcess,
-};
+// Value-initialised so callbacks this build does not use stay null without naming every
+// field pw_stream_events may grow in newer PipeWire headers.
+const pw_stream_events kStreamEvents = [] {
+    pw_stream_events events{};
+    events.version = PW_VERSION_STREAM_EVENTS;
+    events.state_changed = onStreamStateChanged;
+    events.param_changed = onStreamParamChanged;
+    events.process = onStreamProcess;
+    return events;
+}();
 
 } // namespace
 
@@ -394,26 +398,27 @@ Expected<> PortalScreenCapture::Impl::startPipeWire(uint nodeId, int fd)
     listenerAdded = true;
 
     uint8_t buffer[2048];
-    spa_pod_builder builder = SPA_POD_BUILDER_INIT(buffer, sizeof(buffer));
+    spa_pod_builder builder{buffer, sizeof(buffer), 0, {0, 0, nullptr}, {0, nullptr}};
     const spa_pod *params[1];
     // Size and rate are left as wide ranges: the portal decides what the user shared, and a
     // narrow request here is how negotiation fails on a display this code never anticipated.
-    spa_rectangle minSize = SPA_RECTANGLE(1, 1);
-    spa_rectangle maxSize = SPA_RECTANGLE(8192, 8192);
-    spa_rectangle defSize = SPA_RECTANGLE(1920, 1080);
-    spa_fraction minRate = SPA_FRACTION(0, 1);
-    spa_fraction maxRate = SPA_FRACTION(240, 1);
-    spa_fraction defRate = SPA_FRACTION(30, 1);
-    params[0] = static_cast<const spa_pod *>(spa_pod_builder_add_object(
-        &builder, SPA_TYPE_OBJECT_Format, SPA_PARAM_EnumFormat,
-        SPA_FORMAT_mediaType, SPA_POD_Id(SPA_MEDIA_TYPE_video),
-        SPA_FORMAT_mediaSubtype, SPA_POD_Id(SPA_MEDIA_SUBTYPE_raw),
-        SPA_FORMAT_VIDEO_format,
-        SPA_POD_CHOICE_ENUM_Id(5, kAcceptedFormats[0], kAcceptedFormats[0], kAcceptedFormats[1],
+    spa_rectangle minSize{1, 1};
+    spa_rectangle maxSize{8192, 8192};
+    spa_rectangle defSize{1920, 1080};
+    spa_fraction minRate{0, 1};
+    spa_fraction maxRate{240, 1};
+    spa_fraction defRate{30, 1};
+    spa_pod_frame addFrame;
+    spa_pod_builder_push_object(&builder, &addFrame, SPA_TYPE_OBJECT_Format, SPA_PARAM_EnumFormat);
+    spa_pod_builder_add(&builder, SPA_FORMAT_mediaType, SPA_POD_Id(SPA_MEDIA_TYPE_video),
+                        SPA_FORMAT_mediaSubtype, SPA_POD_Id(SPA_MEDIA_SUBTYPE_raw),
+                        SPA_FORMAT_VIDEO_format,
+                        SPA_POD_CHOICE_ENUM_Id(5, kAcceptedFormats[0], kAcceptedFormats[0], kAcceptedFormats[1],
                                kAcceptedFormats[2], kAcceptedFormats[3]),
-        SPA_FORMAT_VIDEO_size, SPA_POD_CHOICE_RANGE_Rectangle(&defSize, &minSize, &maxSize),
-        SPA_FORMAT_VIDEO_framerate,
-        SPA_POD_CHOICE_RANGE_Fraction(&defRate, &minRate, &maxRate)));
+                        SPA_FORMAT_VIDEO_size, SPA_POD_CHOICE_RANGE_Rectangle(&defSize, &minSize, &maxSize),
+                        SPA_FORMAT_VIDEO_framerate,
+                        SPA_POD_CHOICE_RANGE_Fraction(&defRate, &minRate, &maxRate), 0);
+    params[0] = static_cast<const spa_pod *>(spa_pod_builder_pop(&builder, &addFrame));
 
     const int rc = pw_stream_connect(stream, PW_DIRECTION_INPUT, nodeId,
                                      static_cast<pw_stream_flags>(PW_STREAM_FLAG_AUTOCONNECT

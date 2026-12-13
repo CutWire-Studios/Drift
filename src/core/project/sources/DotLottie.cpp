@@ -83,7 +83,7 @@ Expected<QStringList> unpackDotLottie(const QString &archivePath, const QString 
     // Manifest order, then anything the manifest forgot.
     std::stable_sort(animations.begin(), animations.end(), [&](const zip::Entry &a, const zip::Entry &b) {
         auto rank = [&](const zip::Entry &e) {
-            const int i = animationIds.indexOf(QFileInfo(e.path).completeBaseName());
+            const qsizetype i = animationIds.indexOf(QFileInfo(e.path).completeBaseName());
             return i < 0 ? animationIds.size() : i;
         };
         return rank(a) < rank(b);

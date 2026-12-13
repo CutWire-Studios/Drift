@@ -96,7 +96,7 @@ QList<int> graphemeBoundaries(const QString &source, int from, int to)
     QTextBoundaryFinder finder(QTextBoundaryFinder::Grapheme, source);
     finder.setPosition(from);
     while (finder.toNextBoundary() > 0 && finder.position() < to)
-        stops.append(finder.position());
+        stops.append(static_cast<int>(finder.position()));
     stops.append(to);
     return stops;
 }
@@ -138,7 +138,7 @@ static bool accentedWord(const drift::WordAccent &accent, int index, int count, 
         return index == longestIndex;
     case drift::WordAccentRule::RandomStable: {
         // Stable per-index draw so the same words stay accented across frames. ~1 word in 3.
-        const quint32 h = qHash(static_cast<quint32>(index) * 2654435761u) ^ 0x9e3779b9u;
+        const quint32 h = static_cast<quint32>(qHash(static_cast<quint32>(index) * 2654435761u) ^ 0x9e3779b9u);
         return (h & 0xffffu) < 0x5555u;
     }
     case drift::WordAccentRule::Karaoke:
@@ -216,9 +216,9 @@ void appendUtf8(std::string &out, char32_t cp)
 Utf8Text toUtf8(const QString &source)
 {
     Utf8Text out;
-    const int n = source.size();
+    const qsizetype n = source.size();
     out.u8At.resize(n + 1);
-    for (int i = 0; i < n;) {
+    for (qsizetype i = 0; i < n;) {
         const QChar c = source.at(i);
         char32_t cp = c.unicode();
         int units = 1;
@@ -232,12 +232,12 @@ Utf8Text toUtf8(const QString &source)
         for (int k = 0; k < units; ++k)
             out.u8At[i + k] = offset;
         appendUtf8(out.text, cp);
-        while (out.u16At.size() < out.text.size())
-            out.u16At.append(i);
+        while (out.u16At.size() < static_cast<qsizetype>(out.text.size()))
+            out.u16At.append(static_cast<int>(i));
         i += units;
     }
     out.u8At[n] = int(out.text.size());
-    out.u16At.append(n);
+    out.u16At.append(static_cast<int>(n));
     return out;
 }
 
@@ -366,7 +366,7 @@ TextLayoutResult layoutStyledText(const QString &text, const drift::TextStyle &s
         int role = 0;
         if (i < marks.size() && marks.at(i).role >= 0)
             role = qMin(marks.at(i).role, drift::kWordRoleCount - 1);
-        else if (ruleRole > 0 && accentedWord(style.accent, i, ranges.size(), longestIndex))
+        else if (ruleRole > 0 && accentedWord(style.accent, i, static_cast<int>(ranges.size()), longestIndex))
             role = ruleRole;
         wordRole.append(role);
     }
@@ -416,7 +416,7 @@ TextLayoutResult layoutStyledText(const QString &text, const drift::TextStyle &s
         }
         if (found < 0) {
             variants.append({px, font, factor});
-            found = variants.size() - 1;
+            found = static_cast<int>(variants.size() - 1);
         }
         variantOfWord[i] = found;
     }
@@ -433,7 +433,7 @@ TextLayoutResult layoutStyledText(const QString &text, const drift::TextStyle &s
 
     // Grapheme ordinal of every text position, spaces included, for the animator's character
     // domain.
-    const QList<int> graphemes = graphemeBoundaries(source, 0, source.size());
+    const QList<int> graphemes = graphemeBoundaries(source, 0, static_cast<int>(source.size()));
     QList<int> graphemeAt(source.size() + 1, 0);
     {
         int ordinal = 0;
@@ -577,7 +577,7 @@ TextLayoutResult layoutStyledText(const QString &text, const drift::TextStyle &s
     steps.reserve(lineCount);
     double totalH = 0.0;
     for (int i = 0; i < lineCount; ++i) {
-        const double natural = mixedSizes ? lines[i].fAscent + lines[i].fDescent
+        const double natural = mixedSizes ? lines[static_cast<std::size_t>(i)].fAscent + lines[static_cast<std::size_t>(i)].fDescent
                                           : baseMetrics.ascent + baseMetrics.descent + baseMetrics.leading;
         const double step = natural * qMax(0.1, style.lineHeight);
         steps.append(step);
@@ -594,7 +594,7 @@ TextLayoutResult layoutStyledText(const QString &text, const drift::TextStyle &s
     QList<StyledWord> words;
     double y = 0.0;
     for (int i = 0; i < lineCount; ++i) {
-        const skt::LineMetrics &lm = lines[i];
+        const skt::LineMetrics &lm = lines[static_cast<std::size_t>(i)];
         const double lineTop = y;
         y += steps.at(i);
 
@@ -724,7 +724,7 @@ TextLayoutResult layoutStyledText(const QString &text, const drift::TextStyle &s
                 if (wi < marks.size())
                     word.markColor = marks.at(wi).color;
                 word.charIndex = graphemeAt.at(from);
-                word.nonSpaceIndex = words.size();
+                word.nonSpaceIndex = static_cast<int>(words.size());
                 word.textStart = from;
                 word.textLength = to - from;
                 words.append(word);
@@ -834,7 +834,9 @@ int lineOfBox(const std::vector<skt::LineMetrics> &lines, const skt::TextBox &bo
     int best = 0;
     double bestDistance = std::numeric_limits<double>::max();
     for (int i = 0; i < int(lines.size()); ++i) {
-        const double distance = std::abs(mid - (lines[i].fBaseline - lines[i].fAscent * 0.5 + lines[i].fDescent * 0.5));
+        const double distance = std::abs(mid - (lines[static_cast<std::size_t>(i)].fBaseline
+                                                - lines[static_cast<std::size_t>(i)].fAscent * 0.5
+                                                + lines[static_cast<std::size_t>(i)].fDescent * 0.5));
         if (distance < bestDistance) {
             bestDistance = distance;
             best = i;
@@ -1235,8 +1237,9 @@ std::shared_ptr<const FragmentSet> fragmentsFor(const QString &text, const drift
     }
     QString source = text;
     source.replace(QLatin1Char('\n'), QChar::LineSeparator);
-    set->domains.chars = qMax(1, graphemeBoundaries(source, 0, source.size()).size() - 1);
-    set->domains.nonSpaceChars = set->frags.size();
+    set->domains.chars =
+        qMax(1, static_cast<int>(graphemeBoundaries(source, 0, static_cast<int>(source.size())).size() - 1));
+    set->domains.nonSpaceChars = static_cast<int>(set->frags.size());
     set->domains.words = words;
     set->domains.lines = lines;
     set->ink = paintedBounds(set->frags, style, renderScale);
@@ -1327,7 +1330,7 @@ bool styleFollowsWordTiming(const drift::TextStyle &style, const drift::textanim
 QList<RoleEmphasis> roleEmphasisFor(const drift::TextStyle &style)
 {
     QList<RoleEmphasis> out;
-    for (int r = 1; r < qMin<int>(style.roles.size(), drift::kWordRoleCount); ++r) {
+    for (int r = 1; r < qMin<int>(static_cast<int>(style.roles.size()), drift::kWordRoleCount); ++r) {
         const QString id = style.roles.at(r).emphasisAnimation;
         if (id.isEmpty())
             continue;

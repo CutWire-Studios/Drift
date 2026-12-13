@@ -408,7 +408,7 @@ RvmResult RvmMatter::Track::step(const QImage &frame)
 
     const int64_t srcShape[4] = {1, 3, padH, padW};
     const int64_t ratioShape[1] = {1};
-    const qsizetype srcCount = qsizetype(3) * padH * padW;
+    const std::size_t srcCount = std::size_t(3) * std::size_t(padH) * std::size_t(padW);
 
     try {
         const Ort::MemoryInfo &mem = drift::ort::cpuMemory();
@@ -452,7 +452,7 @@ RvmResult RvmMatter::Track::step(const QImage &frame)
         }
 
         s->recurrent.clear();
-        for (int i = 0; i < kRecurrentCount; ++i)
+        for (std::size_t i = 0; i < static_cast<std::size_t>(kRecurrentCount); ++i)
             s->recurrent.push_back(std::move(outputs[2 + i]));
     } catch (const Ort::Exception &e) {
         result.error = QStringLiteral("Video matting failed: ") + QString::fromUtf8(e.what());

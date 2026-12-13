@@ -134,7 +134,7 @@ DecodeScanResult decodeScan(const QString &path, const std::atomic<bool> *cancel
         }
         if (video && packet->dts != AV_NOPTS_VALUE) {
             const int64_t dtsUs = av_rescale_q(packet->dts, stream->time_base, AVRational{1, 1'000'000});
-            if (lastDts != INT64_MIN && frameUs > 0 && dtsUs - lastDts > 2.5 * frameUs)
+            if (lastDts != INT64_MIN && frameUs > 0 && static_cast<double>(dtsUs - lastDts) > 2.5 * frameUs)
                 ++result.timestampGaps;
             lastDts = dtsUs;
         }

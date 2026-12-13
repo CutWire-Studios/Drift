@@ -1545,10 +1545,10 @@ QJsonObject McpDispatcher::opMakeTransformLayer(const MakeTransformLayerArgs &ar
     if (made.isEmpty())
         return err("bad_args", QStringLiteral("None of the clips is on a video, text, subtitle or graphic track"));
     const QString id = made.value(QStringLiteral("id")).toString();
-    ClipRef ref = resolveClip(ClipRefArgs{.clip = id});
+    ClipRef ref = resolveClip(ClipRefArgs{.clip = id, .track = {}, .index = {}});
     if (args.name && ref.valid()) {
         m_controller->setClipName(ref.track, ref.clip, *args.name);
-        ref = resolveClip(ClipRefArgs{.clip = id});
+        ref = resolveClip(ClipRefArgs{.clip = id, .track = {}, .index = {}});
     }
     return ok({{QStringLiteral("clip"), id},
                {QStringLiteral("track"), ref.track},
@@ -1569,10 +1569,10 @@ QJsonObject McpDispatcher::opAddCamera(const AddCameraArgs &args)
     const QString id = m_controller->selectedClipData().id;
     if (id.isEmpty())
         return err("failed", QStringLiteral("Could not add the camera"));
-    ClipRef ref = resolveClip(ClipRefArgs{.clip = id});
+    ClipRef ref = resolveClip(ClipRefArgs{.clip = id, .track = {}, .index = {}});
     if (args.name && ref.valid()) {
         m_controller->setClipName(ref.track, ref.clip, *args.name);
-        ref = resolveClip(ClipRefArgs{.clip = id});
+        ref = resolveClip(ClipRefArgs{.clip = id, .track = {}, .index = {}});
     }
     return ok({{QStringLiteral("clip"), id},
                {QStringLiteral("track"), ref.track},
@@ -1641,7 +1641,7 @@ QJsonObject McpDispatcher::opAddTrack(const AddTrackArgs &args)
         m_controller->addTransformTrack();
         if (!endId.isEmpty())
             m_controller->setTransformSpan(0, endId);
-        const ClipRef ref = resolveClip(ClipRefArgs{.track = 0, .index = 0});
+        const ClipRef ref = resolveClip(ClipRefArgs{.clip = {}, .track = 0, .index = 0});
         return ok({{QStringLiteral("track"), 0},
                    {QStringLiteral("type"), type},
                    {QStringLiteral("clip"), ref.id},
@@ -1734,7 +1734,7 @@ QJsonObject McpDispatcher::opPlaceClip(const PlaceClipArgs &args)
     const QPair<int, int> loc = m_controller->mcp()->locateClip(newId);
     ClipRef ref{loc.first, loc.second, newId};
     moveClipToRequested(ref, at);
-    const ClipRef placedRef = resolveClip(ClipRefArgs{.clip = newId});
+    const ClipRef placedRef = resolveClip(ClipRefArgs{.clip = newId, .track = {}, .index = {}});
     const QVariantMap clip = m_controller->mcp()->compactClip(placedRef.track, placedRef.clip);
     const double placed = clip.value(QStringLiteral("start")).toDouble();
     QJsonObject extra{{QStringLiteral("requested"), at}};
@@ -1762,7 +1762,7 @@ QJsonObject McpDispatcher::opInsertClip(const InsertClipArgs &args)
     } else {
         const bool after = args.after.has_value();
         const QString neighbour = (after ? *args.after : *args.before).trimmed();
-        const ClipRef ref = resolveClip(ClipRefArgs{.clip = neighbour});
+        const ClipRef ref = resolveClip(ClipRefArgs{.clip = neighbour, .track = {}, .index = {}});
         if (!ref.valid())
             return err("not_found", QStringLiteral("No clip %1").arg(neighbour));
         if (track >= 0 && track != ref.track)
@@ -1795,7 +1795,7 @@ QJsonObject McpDispatcher::opInsertClip(const InsertClipArgs &args)
 
     QJsonArray movedJson;
     for (const QString &movedId : inserted.moved) {
-        const ClipRef ref = resolveClip(ClipRefArgs{.clip = movedId});
+        const ClipRef ref = resolveClip(ClipRefArgs{.clip = movedId, .track = {}, .index = {}});
         if (!ref.valid())
             continue;
         movedJson.append(QJsonObject{
@@ -1804,7 +1804,7 @@ QJsonObject McpDispatcher::opInsertClip(const InsertClipArgs &args)
              drift::mcpdetail::round3(drift::usToSeconds(
                  m_controller->project()->tracks().at(ref.track).clips.at(ref.clip).timelineStart))}});
     }
-    const ClipRef placed = resolveClip(ClipRefArgs{.clip = inserted.id});
+    const ClipRef placed = resolveClip(ClipRefArgs{.clip = inserted.id, .track = {}, .index = {}});
     QJsonObject extra{{QStringLiteral("moved"), movedJson}};
     // A transition at the cut no longer has two touching clips, so it goes.
     if (!inserted.removedTransitions.isEmpty())
@@ -1842,7 +1842,7 @@ QJsonObject McpDispatcher::opSetSequence(const SetSequenceArgs &args)
             return err("bad_args", QStringLiteral("Entry %1: give exactly one of clip, asset").arg(i));
         AppController::SequenceEntry entry;
         if (hasClip) {
-            const ClipRef ref = resolveClip(ClipRefArgs{.clip = item.clip});
+            const ClipRef ref = resolveClip(ClipRefArgs{.clip = item.clip, .track = {}, .index = {}});
             if (!ref.valid())
                 return err("not_found", QStringLiteral("Entry %1: no clip %2").arg(i).arg(item.clip->trimmed()));
             entry.clipId = ref.id;
@@ -1868,7 +1868,7 @@ QJsonObject McpDispatcher::opSetSequence(const SetSequenceArgs &args)
 
     QJsonArray clips;
     for (const QString &id : result.order) {
-        const ClipRef ref = resolveClip(ClipRefArgs{.clip = id});
+        const ClipRef ref = resolveClip(ClipRefArgs{.clip = id, .track = {}, .index = {}});
         if (!ref.valid())
             continue;
         const drift::Clip &clip = m_controller->project()->tracks().at(ref.track).clips.at(ref.clip);
@@ -1900,7 +1900,7 @@ QJsonObject McpDispatcher::opReplaceClip(const ReplaceClipArgs &args)
         ref.track, ref.clip, asset, inUs, outUs, args.ripple.value_or(true));
     if (!replaced.error.isEmpty())
         return err(replaced.errorCode.toLatin1().constData(), replaced.error);
-    const ClipRef after = resolveClip(ClipRefArgs{.clip = ref.id});
+    const ClipRef after = resolveClip(ClipRefArgs{.clip = ref.id, .track = {}, .index = {}});
     AppController::ReorderResult moved;
     moved.moved = replaced.moved;
     moved.removedTransitions = replaced.removedTransitions;
@@ -1935,7 +1935,7 @@ QJsonObject McpDispatcher::opMoveClip(const MoveClipArgs &args)
         const AppController::ReorderResult result = m_controller->moveClipNextTo(ref.id, neighbour, hasAfter);
         if (!result.error.isEmpty())
             return err(result.errorCode.toLatin1().constData(), result.error);
-        const ClipRef after = resolveClip(ClipRefArgs{.clip = ref.id});
+        const ClipRef after = resolveClip(ClipRefArgs{.clip = ref.id, .track = {}, .index = {}});
         return ok(clipFeedback(after, reorderReply(result, *m_controller->project())));
     }
     const double requested = *args.at;
@@ -1945,7 +1945,7 @@ QJsonObject McpDispatcher::opMoveClip(const MoveClipArgs &args)
     } else {
         m_controller->setClipStart(ref.track, ref.clip, requested);
     }
-    const ClipRef after = resolveClip(ClipRefArgs{.clip = ref.id});
+    const ClipRef after = resolveClip(ClipRefArgs{.clip = ref.id, .track = {}, .index = {}});
     const QVariantMap clip = m_controller->mcp()->compactClip(after.track, after.clip);
     const double placed = clip.value(QStringLiteral("start")).toDouble();
     QJsonObject extra{{QStringLiteral("requested"), requested}, {QStringLiteral("placed"), placed}};
@@ -1963,7 +1963,7 @@ QJsonObject McpDispatcher::opSetDuration(const SetDurationArgs &args)
     if (requested <= 0)
         return err("bad_args", QStringLiteral("duration must be > 0"));
     m_controller->setClipDuration(ref.track, ref.clip, requested);
-    const ClipRef after = resolveClip(ClipRefArgs{.clip = ref.id});
+    const ClipRef after = resolveClip(ClipRefArgs{.clip = ref.id, .track = {}, .index = {}});
     const QVariantMap clip = m_controller->mcp()->compactClip(after.track, after.clip);
     QJsonObject extra{{QStringLiteral("requested"), requested},
                       {QStringLiteral("dur"), clip.value(QStringLiteral("duration")).toDouble()}};
@@ -1979,7 +1979,7 @@ QJsonObject McpDispatcher::opSetTrim(const SetTrimArgs &args)
     const double out = args.out;
     if (!args.ripple.value_or(false)) {
         m_controller->setClipTrim(ref.track, ref.clip, in, out);
-        const ClipRef after = resolveClip(ClipRefArgs{.clip = ref.id});
+        const ClipRef after = resolveClip(ClipRefArgs{.clip = ref.id, .track = {}, .index = {}});
         return ok(clipFeedback(after));
     }
     const auto trimmed = m_controller->setClipTrimRippled(ref.track, ref.clip, in, out);
@@ -1988,14 +1988,14 @@ QJsonObject McpDispatcher::opSetTrim(const SetTrimArgs &args)
     const QStringList &movedIds = *trimmed;
     QJsonArray moved;
     for (const QString &id : movedIds) {
-        const ClipRef m = resolveClip(ClipRefArgs{.clip = id});
+        const ClipRef m = resolveClip(ClipRefArgs{.clip = id, .track = {}, .index = {}});
         if (m.valid())
             moved.append(QJsonObject{{QStringLiteral("id"), id},
                                      {QStringLiteral("start"),
                                       drift::mcpdetail::round3(drift::usToSeconds(
                                           m_controller->project()->tracks().at(m.track).clips.at(m.clip).timelineStart))}});
     }
-    const ClipRef after = resolveClip(ClipRefArgs{.clip = ref.id});
+    const ClipRef after = resolveClip(ClipRefArgs{.clip = ref.id, .track = {}, .index = {}});
     return ok(clipFeedback(after, {{QStringLiteral("moved"), moved}}));
 }
 
@@ -2017,7 +2017,7 @@ QJsonObject McpDispatcher::opSlipClip(const SlipClipArgs &args)
     const AppController::SlipResult r = m_controller->slipClip(ref.track, ref.clip, delta);
     if (!r.error.isEmpty())
         return err(r.errorCode.toLatin1().constData(), r.error);
-    const ClipRef after = resolveClip(ClipRefArgs{.clip = ref.id});
+    const ClipRef after = resolveClip(ClipRefArgs{.clip = ref.id, .track = {}, .index = {}});
     QJsonObject extra{{QStringLiteral("requested"), requested},
                       {QStringLiteral("slipped"), drift::mcpdetail::round3(drift::usToSeconds(r.appliedUs))}};
     if (r.limit != 0)
@@ -2056,11 +2056,11 @@ QJsonObject McpDispatcher::opMoveToTrack(const MoveToTrackArgs &args)
     } else {
         m_controller->moveClipToTrack(ref.track, ref.clip, toTrack, at);
     }
-    const ClipRef after = resolveClip(ClipRefArgs{.clip = ref.id});
+    const ClipRef after = resolveClip(ClipRefArgs{.clip = ref.id, .track = {}, .index = {}});
     if (!after.valid())
         return err("type_mismatch", QStringLiteral("Move refused (type or locked)"));
     moveClipToRequested(after, at);
-    const ClipRef placed = resolveClip(ClipRefArgs{.clip = ref.id});
+    const ClipRef placed = resolveClip(ClipRefArgs{.clip = ref.id, .track = {}, .index = {}});
     return ok(clipFeedback(placed));
 }
 
@@ -2242,7 +2242,7 @@ QJsonObject McpDispatcher::opSetTransform(const SetTransformArgs &args)
         return err("bad_args", QStringLiteral("at must be >= 0 timeline seconds"));
     if (const auto set = m_controller->mcp()->setClipCanvas(ref.track, ref.clip, patch, at); !set)
         return err("bad_args", set.error().isEmpty() ? QStringLiteral("Transform refused") : set.error());
-    const ClipRef after = resolveClip(ClipRefArgs{.clip = ref.id});
+    const ClipRef after = resolveClip(ClipRefArgs{.clip = ref.id, .track = {}, .index = {}});
     QJsonObject extra;
     const QJsonArray parented = transformedBy(after.track);
     if (!parented.isEmpty())
@@ -2256,7 +2256,7 @@ QJsonObject McpDispatcher::opResetTransform(const ResetTransformArgs &args)
     if (!ref.valid())
         return clipRefError(clipRef(args));
     m_controller->resetClipTransform(ref.track, ref.clip);
-    const ClipRef after = resolveClip(ClipRefArgs{.clip = ref.id});
+    const ClipRef after = resolveClip(ClipRefArgs{.clip = ref.id, .track = {}, .index = {}});
     QJsonObject extra;
     const QJsonArray parented = transformedBy(after.track);
     if (!parented.isEmpty())
@@ -2331,7 +2331,7 @@ QJsonObject McpDispatcher::opAddText(const AddTextArgs &args)
     const QPair<int, int> loc = m_controller->mcp()->locateClip(newId);
     const ClipRef ref{loc.first, loc.second, newId};
     moveClipToRequested(ref, at);
-    const ClipRef after = resolveClip(ClipRefArgs{.clip = newId});
+    const ClipRef after = resolveClip(ClipRefArgs{.clip = newId, .track = {}, .index = {}});
     return ok(clipFeedback(after));
 }
 
@@ -2374,7 +2374,7 @@ QJsonObject McpDispatcher::opSetText(const SetTextArgs &args)
                 return bad;
         m_controller->patchTextStyle(ref.track, ref.clip, style);
     }
-    const ClipRef after = resolveClip(ClipRefArgs{.clip = ref.id});
+    const ClipRef after = resolveClip(ClipRefArgs{.clip = ref.id, .track = {}, .index = {}});
     return ok(clipFeedback(after));
 }
 
@@ -2458,7 +2458,7 @@ QJsonObject McpDispatcher::opAddEffect(const AddEffectArgs &args)
 
 QJsonObject McpDispatcher::opRemoveEffect(const RemoveEffectArgs &args)
 {
-    const ClipRefArgs clipArg{.clip = args.clip};
+    const ClipRefArgs clipArg{.clip = args.clip, .track = {}, .index = {}};
     const ClipRef ref = resolveClip(clipArg);
     if (!ref.valid())
         return clipRefError(clipArg);
@@ -2583,7 +2583,7 @@ QJsonObject McpDispatcher::opRemoveAllEffects(const RemoveAllEffectsArgs &args)
 
 QJsonObject McpDispatcher::opSetEffectParam(const SetEffectParamArgs &args)
 {
-    const ClipRefArgs clipArg{.clip = args.clip};
+    const ClipRefArgs clipArg{.clip = args.clip, .track = {}, .index = {}};
     const ClipRef ref = resolveClip(clipArg);
     if (!ref.valid())
         return clipRefError(clipArg);
@@ -2647,7 +2647,7 @@ QJsonObject McpDispatcher::effectHost(const QString &clipId, bool audio, QJsonOb
 
 QJsonObject McpDispatcher::opRemoveAudioEffect(const RemoveAudioEffectArgs &args)
 {
-    const ClipRefArgs clipArg{.clip = args.clip};
+    const ClipRefArgs clipArg{.clip = args.clip, .track = {}, .index = {}};
     const ClipRef ref = resolveClip(clipArg);
     if (!ref.valid())
         return clipRefError(clipArg);
@@ -2664,7 +2664,7 @@ QJsonObject McpDispatcher::opRemoveAudioEffect(const RemoveAudioEffectArgs &args
 
 QJsonObject McpDispatcher::opSetAudioEffectParam(const SetAudioEffectParamArgs &args)
 {
-    const ClipRefArgs clipArg{.clip = args.clip};
+    const ClipRefArgs clipArg{.clip = args.clip, .track = {}, .index = {}};
     const ClipRef ref = resolveClip(clipArg);
     if (!ref.valid())
         return clipRefError(clipArg);
@@ -3128,7 +3128,7 @@ QJsonObject McpDispatcher::opSetKeyframe(const SetKeyframeArgs &args)
         return err("bad_args", QStringLiteral("%1 has no property \"%2\"; the spellings are in the set_keyframe schema")
                                    .arg(ref.id, prop));
     }
-    const ClipRef after = resolveClip(ClipRefArgs{.clip = ref.id});
+    const ClipRef after = resolveClip(ClipRefArgs{.clip = ref.id, .track = {}, .index = {}});
     return ok(clipFeedback(after, {{QStringLiteral("prop"), prop}, {QStringLiteral("at"), args.at}}));
 }
 
@@ -3166,7 +3166,7 @@ QJsonObject McpDispatcher::opSetKeyframes(const SetKeyframesArgs &args)
     QJsonObject written;
     for (const AppController::KeyframeBatch &batch : batches)
         written.insert(batch.prop, int(batch.keys.size()));
-    const ClipRef after = resolveClip(ClipRefArgs{.clip = ref.id});
+    const ClipRef after = resolveClip(ClipRefArgs{.clip = ref.id, .track = {}, .index = {}});
     return ok(clipFeedback(after, {{QStringLiteral("written"), written}}));
 }
 
@@ -3411,7 +3411,7 @@ QJsonObject McpDispatcher::opClearSpeedCurve(const ClearSpeedCurveArgs &args)
     if (!ref.valid())
         return clipRefError(clipRef(args));
     m_controller->clearClipSpeedCurve(ref.track, ref.clip);
-    const ClipRef after = resolveClip(ClipRefArgs{.clip = ref.id});
+    const ClipRef after = resolveClip(ClipRefArgs{.clip = ref.id, .track = {}, .index = {}});
     return ok(clipFeedback(after));
 }
 

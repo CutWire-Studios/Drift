@@ -98,7 +98,7 @@ private:
 
     void scheduleBatch();
     void runBatch();
-    void applyBatch(const QString &sourcePath, int firstBlock, int streamOrdinal,
+    void applyBatch(const QString &sourcePath, int streamOrdinal,
                     const MediaWaveform::PerChannel &decoded, const QList<int> &requested,
                     bool aborted);
     // Drop a stream's stored blocks. Blocks decoded before the flip to per-channel hold only

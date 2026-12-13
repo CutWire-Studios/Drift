@@ -262,7 +262,7 @@ TemplateBatchSummary RenderQueue::addTemplateBatch(const QString &folder, const 
 ChapterBatchSummary RenderQueue::addChapterBatch(const QUrl &outputDir, const drift::ExportOptions &settings,
                                                  const QString &target, bool hold)
 {
-    const auto failed = [](const QString &error) { return ChapterBatchSummary{.error = error}; };
+    const auto failed = [](const QString &error) { return ChapterBatchSummary{.jobIds = {}, .error = error}; };
 
     if (!m_snapshot)
         return failed(tr("There is no project to queue"));

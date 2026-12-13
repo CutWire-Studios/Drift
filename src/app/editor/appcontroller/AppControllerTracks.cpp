@@ -653,7 +653,14 @@ void AppController::addTrack(const QString &type)
     }
 
     const drift::Project before = m_project;
-    m_project.tracks().prepend(drift::Track{.type = drift::trackTypeFromString(normalized)});
+    m_project.tracks().prepend(drift::Track{.id = {},
+                         .type = drift::trackTypeFromString(normalized),
+                         .clips = {},
+                         .transitions = {},
+                         .name = {},
+                         .generatedBy = {},
+                         .parentTrackId = {},
+                         .spanEndTrackId = {}});
     pushProjectEdit(before, tr("Add track"));
     finishEdit(tr("Track added"));
 }
@@ -673,7 +680,14 @@ void AppController::insertTrack(const QString &type, int index)
     const QString transitionTrackId = trackIdAt(m_selectedTransitionTrack);
 
     m_project.tracks().insert(qBound(0, index, int(m_project.tracks().size())),
-                              drift::Track{.type = drift::trackTypeFromString(normalized)});
+                              drift::Track{.id = {},
+                         .type = drift::trackTypeFromString(normalized),
+                         .clips = {},
+                         .transitions = {},
+                         .name = {},
+                         .generatedBy = {},
+                         .parentTrackId = {},
+                         .spanEndTrackId = {}});
     normalizeAdjustmentLanes(m_project);
 
     restoreSelectionByTrackId(selection);
@@ -787,6 +801,7 @@ void AppController::addBookmark(double seconds, const QString &label)
     m_project.bookmarks().append({
         .timeUs = qMax<drift::TimeUs>(0, drift::secondsToUs(seconds)),
         .label = label.isEmpty() ? QStringLiteral("Bookmark") : label,
+        .color = {},
     });
     pushProjectEdit(before, tr("Add bookmark"));
     finishEdit(tr("Bookmark added"));
@@ -2178,7 +2193,7 @@ QList<double> AppController::subtitleWaveformPeaks(double startSeconds, double d
                 // readers decode forward instead of re-seeking.
                 peaks = MediaWaveform::voicePeaks(
                     frames, rate, peakBuckets,
-                    [&mixer, startUs, rate](float *out, qint64 frameOffset, int maxFrames) {
+                    [&mixer, startUs](float *out, qint64 frameOffset, int maxFrames) {
                         const drift::TimeUs at =
                             startUs + frameOffset * drift::kUsPerSecond / rate;
                         mixer.mix(at, maxFrames, rate, out);

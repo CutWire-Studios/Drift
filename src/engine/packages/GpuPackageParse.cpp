@@ -272,7 +272,7 @@ Expected<> parseParameters(const std::vector<ParamDoc> &params, QList<drift::Eff
                 return std::unexpected(QStringLiteral("parameter '%1' needs at least two options").arg(spec.key));
             }
             spec.min = 0.0;
-            spec.max = spec.options.size() - 1;
+            spec.max = static_cast<double>(spec.options.size() - 1);
         }
         spec.desktopGlOnly = p.desktopGlOnly;
         spec.group = p.group;
@@ -346,13 +346,13 @@ Expected<> parseParameters(const std::vector<ParamDoc> &params, QList<drift::Eff
             for (const QVariant &sv : listOf(defV)) {
                 const QVariantMap stop = mapOf(sv);
                 const QString color = stringOf(stop.value(QStringLiteral("color")));
-                GradientStopOut out;
-                if (!normalizeRgbaHex(color, &out.color)) {
+                GradientStopOut stopOut;
+                if (!normalizeRgbaHex(color, &stopOut.color)) {
                     return std::unexpected(QStringLiteral("parameter '%1' has an invalid gradient colour '%2'")
                                        .arg(spec.key, color));
                 }
-                out.position = qBound(0.0, numberOr(stop.value(QStringLiteral("position")), 0.0), 1.0);
-                stops.push_back(out);
+                stopOut.position = qBound(0.0, numberOr(stop.value(QStringLiteral("position")), 0.0), 1.0);
+                stops.push_back(stopOut);
             }
             if (stops.empty()) {
                 return std::unexpected(QStringLiteral("parameter '%1' needs at least one gradient stop").arg(spec.key));

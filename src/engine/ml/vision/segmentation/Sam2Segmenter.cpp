@@ -167,7 +167,7 @@ bool Sam2Segmenter::Impl::loadConstants(const QString &dir)
             return false;
         }
         for (int c = 0; c < kMemDim; ++c)
-            temporalPe[size_t(r) * kMemDim + c] = float(row[size_t(c)]);
+            temporalPe[size_t(r) * static_cast<std::size_t>(kMemDim) + static_cast<std::size_t>(c)] = float(row[size_t(c)]);
     }
 
     for (size_t i = 0; i < 3 && i < obj.image_mean.size(); ++i)
@@ -315,9 +315,9 @@ Sam2Embedding Sam2Segmenter::encode(const QImage &frame)
     for (int y = 0; y < kImageSize; ++y) {
         const uchar *row = scaled.constScanLine(y);
         for (int x = 0; x < kImageSize; ++x) {
-            const size_t idx = size_t(y) * kImageSize + x;
+            const size_t idx = static_cast<std::size_t>(y) * static_cast<std::size_t>(kImageSize) + static_cast<std::size_t>(x);
             for (int c = 0; c < 3; ++c)
-                input[c * plane + idx] = (row[x * 3 + c] / 255.0f - d->imageMean[c]) / d->imageStd[c];
+                input[static_cast<std::size_t>(c) * plane + idx] = (row[x * 3 + c] / 255.0f - d->imageMean[c]) / d->imageStd[c];
         }
     }
 
@@ -446,7 +446,7 @@ Sam2Result Sam2Segmenter::Impl::runDecoder(const Sam2Embedding &embedding,
     for (int y = 0; y < maskH; ++y) {
         uchar *row = logitImage.scanLine(y);
         for (int x = 0; x < maskW; ++x) {
-            const float v = maskLogits[size_t(y) * maskW + x];
+            const float v = maskLogits[static_cast<std::size_t>(y) * static_cast<std::size_t>(maskW) + static_cast<std::size_t>(x)];
             const float t = 1.0f / (1.0f + std::exp(-v)); // sigmoid: 0.5 == logit 0
             row[x] = uchar(std::clamp(int(t * 255.0f + 0.5f), 0, 255));
         }
@@ -600,11 +600,11 @@ Expected<> Sam2Segmenter::Track::State::buildMemory(std::vector<float> *memory,
     auto writeBlock = [&](int slot, const std::vector<float> &tokens, const std::vector<float> &pos,
                           int peRow) {
         const size_t base = size_t(slot) * kImageTokens * kMemDim;
-        std::copy(tokens.begin(), tokens.end(), memory->begin() + base);
+        std::copy(tokens.begin(), tokens.end(), memory->begin() + static_cast<std::ptrdiff_t>(base));
         for (int t = 0; t < kImageTokens; ++t) {
             for (int c = 0; c < kMemDim; ++c) {
-                (*memoryPos)[base + size_t(t) * kMemDim + c] =
-                    pos[size_t(t) * kMemDim + c] + d->temporalPe[size_t(peRow) * kMemDim + c];
+                (*memoryPos)[base + size_t(t) * static_cast<std::size_t>(kMemDim) + static_cast<std::size_t>(c)] =
+                    pos[size_t(t) * static_cast<std::size_t>(kMemDim) + static_cast<std::size_t>(c)] + d->temporalPe[size_t(peRow) * static_cast<std::size_t>(kMemDim) + static_cast<std::size_t>(c)];
             }
         }
     };
@@ -619,7 +619,7 @@ Expected<> Sam2Segmenter::Track::State::buildMemory(std::vector<float> *memory,
             continue;
         }
         const int idx = int(recentTokens.size()) - 1 - back;
-        writeBlock(slot, recentTokens[idx], recentPos[idx], slot - 1);
+        writeBlock(slot, recentTokens[static_cast<std::size_t>(idx)], recentPos[static_cast<std::size_t>(idx)], slot - 1);
     }
 
     const size_t pointerBase = size_t(kNumMaskMem) * kImageTokens * kMemDim;
@@ -633,7 +633,7 @@ Expected<> Sam2Segmenter::Track::State::buildMemory(std::vector<float> *memory,
     for (int i = 0; i < kMaxObjectPointers; ++i) {
         const int back = std::min(i, available - 1); // pad by duplicating the newest
         const int idx = available - 1 - back;
-        diffs.push_back(float(frameIndex - pointerFrames[idx]) / denom);
+        diffs.push_back(float(frameIndex - pointerFrames[static_cast<std::size_t>(idx)]) / denom);
     }
 
     std::vector<float> pointerPos;
@@ -657,14 +657,14 @@ Expected<> Sam2Segmenter::Track::State::buildMemory(std::vector<float> *memory,
     for (int i = 0; i < kMaxObjectPointers; ++i) {
         const int back = std::min(i, available - 1);
         const int idx = available - 1 - back;
-        const std::vector<float> &ptr = pointers[idx];
+        const std::vector<float> &ptr = pointers[static_cast<std::size_t>(idx)];
         if (ptr.size() < size_t(kHiddenDim))
             continue;
         for (int part = 0; part < kPartsPerPointer; ++part) {
-            const size_t token = pointerBase + (size_t(i) * kPartsPerPointer + part) * kMemDim;
+            const size_t token = pointerBase + (size_t(i) * static_cast<std::size_t>(kPartsPerPointer) + static_cast<std::size_t>(part)) * static_cast<std::size_t>(kMemDim);
             for (int c = 0; c < kMemDim; ++c) {
-                (*memory)[token + c] = ptr[size_t(part) * kMemDim + c];
-                (*memoryPos)[token + c] = pointerPos[size_t(i) * kMemDim + c];
+                (*memory)[token + static_cast<std::size_t>(c)] = ptr[size_t(part) * static_cast<std::size_t>(kMemDim) + static_cast<std::size_t>(c)];
+                (*memoryPos)[token + static_cast<std::size_t>(c)] = pointerPos[size_t(i) * static_cast<std::size_t>(kMemDim) + static_cast<std::size_t>(c)];
             }
         }
     }
@@ -680,7 +680,7 @@ Expected<std::vector<float>> Sam2Segmenter::Track::State::attend(
         std::vector<float> out(size_t(kImageTokens) * kHiddenDim);
         for (int c = 0; c < kHiddenDim; ++c) {
             for (int t = 0; t < kImageTokens; ++t)
-                out[size_t(t) * kHiddenDim + c] = nchw[size_t(c) * kImageTokens + t];
+                out[size_t(t) * static_cast<std::size_t>(kHiddenDim) + static_cast<std::size_t>(c)] = nchw[size_t(c) * static_cast<std::size_t>(kImageTokens) + static_cast<std::size_t>(t)];
         }
         return out;
     };

@@ -67,7 +67,7 @@ QString readKeyValueFile(const QString &path, const QString &key)
         const QByteArray line = file.readLine().trimmed();
         if (line.startsWith('#') || !line.contains('='))
             continue;
-        const int eq = line.indexOf('=');
+        const qsizetype eq = line.indexOf('=');
         if (QString::fromUtf8(line.left(eq)) != key)
             continue;
         QByteArray value = line.mid(eq + 1);
@@ -101,7 +101,7 @@ QString cpuModel()
         QString hardware;
         while (!cpu.atEnd()) {
             const QByteArray line = cpu.readLine();
-            const int colon = line.indexOf(':');
+            const qsizetype colon = line.indexOf(':');
             if (colon < 0)
                 continue;
             const QByteArray key = line.left(colon).trimmed();

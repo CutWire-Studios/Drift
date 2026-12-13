@@ -40,7 +40,7 @@ QString writeProject(const QTemporaryDir &dir, const QString &name)
 {
     const QString path = dir.filePath(name);
     QFile file(path);
-    file.open(QIODevice::WriteOnly);
+    static_cast<void>(file.open(QIODevice::WriteOnly));
     file.write("{}");
     return path;
 }

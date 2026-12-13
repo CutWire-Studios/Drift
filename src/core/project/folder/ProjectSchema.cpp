@@ -617,7 +617,7 @@ QString schemaRefFor(const QString &relPath)
     const QString kind = kindForPath(relPath);
     if (kind.isEmpty())
         return {};
-    const int depth = relPath.count(QLatin1Char('/'));
+    const qsizetype depth = relPath.count(QLatin1Char('/'));
     QString prefix;
     for (int i = 0; i < depth; ++i)
         prefix += QStringLiteral("../");

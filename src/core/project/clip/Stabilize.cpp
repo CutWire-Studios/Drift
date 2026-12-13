@@ -14,7 +14,7 @@ double medianInPlace(QVector<double> &values)
 {
     if (values.isEmpty())
         return 0.0;
-    const int mid = values.size() / 2;
+    const qsizetype mid = values.size() / 2;
     std::nth_element(values.begin(), values.begin() + mid, values.end());
     const double upper = values.at(mid);
     if (values.size() % 2)
@@ -148,11 +148,11 @@ QVector<QPointF> smoothPath(const QVector<QPointF> &path, int radius)
         return path;
 
     QVector<QPointF> out(path.size());
-    for (int i = 0; i < path.size(); ++i) {
-        const int a = qMax(0, i - radius);
-        const int b = qMin(path.size() - 1, i + radius);
+    for (qsizetype i = 0; i < path.size(); ++i) {
+        const qsizetype a = qMax<qsizetype>(0, i - radius);
+        const qsizetype b = qMin<qsizetype>(path.size() - 1, i + radius);
         QPointF sum;
-        for (int k = a; k <= b; ++k)
+        for (qsizetype k = a; k <= b; ++k)
             sum += path.at(k);
         const double n = static_cast<double>(b - a + 1);
         out[i] = QPointF(sum.x() / n, sum.y() / n);
@@ -242,7 +242,7 @@ QVector<QPointF> readTrfFrameTranslations(const QString &path)
 
 QVector<int> piecewiseLinearBreakpoints(const QVector<QPointF> &points, double epsilon)
 {
-    const int n = points.size();
+    const qsizetype n = points.size();
     QVector<int> keys;
     if (n <= 0)
         return keys;

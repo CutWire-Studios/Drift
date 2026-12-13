@@ -304,7 +304,7 @@ QImage SkiaRuntime::rasterize(const VectorPainter &painter)
     sk_sp<SkSurface> surface = SkSurfaces::WrapPixels(
         SkImageInfo::Make(size.width(), size.height(), kBGRA_8888_SkColorType,
                           kPremul_SkAlphaType),
-        image.bits(), image.bytesPerLine(), &props);
+        image.bits(), static_cast<std::size_t>(image.bytesPerLine()), &props);
     if (!surface)
         return {};
     painter.paint(*surface->getCanvas());

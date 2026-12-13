@@ -76,7 +76,7 @@ QList<DuckSpan> levelSpeechSpans(const float *mono, qint64 frames, int rate, dou
         if (loud && runStart < 0)
             runStart = int(w);
         if (!loud && runStart >= 0) {
-            runs.append({startSeconds + runStart * windowSeconds, startSeconds + w * windowSeconds});
+            runs.append({startSeconds + runStart * windowSeconds, startSeconds + static_cast<double>(w) * windowSeconds});
             runStart = -1;
         }
     }

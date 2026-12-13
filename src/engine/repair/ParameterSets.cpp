@@ -30,7 +30,7 @@ public:
     }
     void bit(uint32_t b)
     {
-        m_cur = uint8_t((m_cur << 1) | (b & 1));
+        m_cur = uint8_t((uint32_t(m_cur) << 1) | (b & 1u));
         if (++m_n == 8) {
             m_bytes.append(char(m_cur));
             m_cur = 0;
@@ -76,7 +76,7 @@ private:
 int optionInt(const QList<QByteArray> &pairs, const char *key, int fallback)
 {
     for (const QByteArray &p : pairs) {
-        const int eq = p.indexOf('=');
+        const qsizetype eq = p.indexOf('=');
         if (eq > 0 && p.left(eq) == key) {
             bool ok = false;
             const double v = p.mid(eq + 1).split(':').first().toDouble(&ok);
@@ -246,7 +246,7 @@ bool parameterSetsDecode(RepairFile &file, const CarveResult &carve, const QByte
 {
     std::vector<int> keys;
     for (int i = 0; i < int(carve.units.size()) && keys.size() < 2; ++i) {
-        if (carve.units[i].key && carve.units[i].complete)
+        if (carve.units[static_cast<size_t>(i)].key && carve.units[static_cast<size_t>(i)].complete)
             keys.push_back(i);
     }
     if (keys.empty())
@@ -266,8 +266,8 @@ bool parameterSetsDecode(RepairFile &file, const CarveResult &carve, const QByte
     // The keyframe and the two pictures after it: a wrong frame_num or POC field width only
     // shows once a predicted picture references the keyframe.
     int last = keys[0];
-    while (last + 1 < int(carve.units.size()) && last < keys[0] + 2 && carve.units[last + 1].complete
-           && !carve.units[last + 1].key)
+    while (last + 1 < int(carve.units.size()) && last < keys[0] + 2 && carve.units[static_cast<size_t>(last + 1)].complete
+           && !carve.units[static_cast<size_t>(last + 1)].key)
         ++last;
     const auto first = decoder.decodeRange(carve.nals, carve.units, keys[0], last, onFrame);
     if (first.frames == 0 || first.sendErrors > 0 || !clean)

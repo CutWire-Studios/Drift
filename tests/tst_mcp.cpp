@@ -504,11 +504,11 @@ void McpTest::catalogOpsIncludeWhen()
     // slip_clip, mask_faces, the capture ops, the generator and text script ops, title templates, the beat-sync ops,
     // set_clip_preserve_pitch, the chapter ops, and the media repair and voice isolation ops.
     QVERIFY2(compactSize < 30500, qPrintable(QString::number(compactSize)));
-    const qsizetype briefSize = QJsonDocument(drift::mcp::catalogPayload({.brief = true}))
+    const qsizetype briefSize = QJsonDocument(drift::mcp::catalogPayload({.brief = true, .guide = {}, .endpoints = {}}))
                                     .toJson(QJsonDocument::Compact).size();
     QVERIFY2(briefSize < 14500, qPrintable(QString::number(briefSize))); // raise for the bake, animation, timeline, teleprompter, mask, generator, text script, title template, beat-sync, preserve pitch, chapter, repair and voice isolation ops
 
-    const QJsonObject cat = drift::mcp::catalogPayload({.guide = true, .endpoints = true});
+    const QJsonObject cat = drift::mcp::catalogPayload({.brief = {}, .guide = true, .endpoints = true});
     const QJsonArray boxes = cat.value(QStringLiteral("toolboxes")).toArray();
     QVERIFY(cat.contains(QStringLiteral("endpoints")));
     QVERIFY(cat.contains(QStringLiteral("guide")));
@@ -819,7 +819,7 @@ void McpTest::deleteClipWithEffectsRemovesPinnedAdjustments()
     AssetLibrary library;
     AppController state(&library);
     state.project()->tracks().clear();
-    state.project()->tracks().append(drift::Track{.type = drift::TrackType::Video});
+    state.project()->tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
     for (int i = 0; i < 2; ++i) {
         drift::Clip clip;
         clip.id = QStringLiteral("clip-%1").arg(i);
@@ -833,7 +833,7 @@ void McpTest::deleteClipWithEffectsRemovesPinnedAdjustments()
     state.project()->ensureTrackIds();
 
     drift::mcp::McpDispatcher dispatcher(&state);
-    for (const QString id : {QStringLiteral("clip-0"), QStringLiteral("clip-1")}) {
+    for (const QString &id : {QStringLiteral("clip-0"), QStringLiteral("clip-1")}) {
         const QJsonObject added = dispatcher.applyOne(
             QStringLiteral("add_effect"),
             {{QStringLiteral("clip"), id}, {QStringLiteral("effect"), QStringLiteral("adjust.contrast")}});
@@ -876,7 +876,7 @@ void McpTest::copyEffectsGradesSeveralClipsInOneStep()
     AssetLibrary library;
     AppController state(&library);
     state.project()->tracks().clear();
-    state.project()->tracks().append(drift::Track{.type = drift::TrackType::Video});
+    state.project()->tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
     for (int i = 0; i < 3; ++i) {
         drift::Clip clip;
         clip.id = QStringLiteral("clip-%1").arg(i);
@@ -958,7 +958,7 @@ void McpTest::copyEffectsGradesSeveralClipsInOneStep()
 
     // Targets on two tracks, the first on the top track with no effect lane yet: minting its lane
     // shifts the second target's track, which is why targets are located again by id.
-    state.project()->tracks().prepend(drift::Track{.type = drift::TrackType::Video});
+    state.project()->tracks().prepend(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
     drift::Clip top;
     top.id = QStringLiteral("top");
     top.type = drift::ClipType::Video;
@@ -1001,7 +1001,7 @@ void McpTest::removeAllEffectsOp()
     AssetLibrary library;
     AppController state(&library);
     state.project()->tracks().clear();
-    state.project()->tracks().append(drift::Track{.type = drift::TrackType::Video});
+    state.project()->tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
     drift::Clip clip;
     clip.id = QStringLiteral("graded");
     clip.type = drift::ClipType::Video;
@@ -1192,13 +1192,13 @@ void McpTest::subtitleClipKeepsItsChosenName()
     AssetLibrary library;
     AppController state(&library);
     state.project()->tracks().clear();
-    state.project()->tracks().append(drift::Track{.type = drift::TrackType::Subtitle});
+    state.project()->tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Subtitle, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
     drift::Clip clip;
     clip.id = QStringLiteral("subs");
     clip.type = drift::ClipType::Subtitle;
     clip.timelineDuration = drift::secondsToUs(4.0);
     clip.srcOut = clip.timelineDuration;
-    clip.subtitleCues = {drift::SubtitleCue{0, drift::secondsToUs(1.0), QStringLiteral("one")}};
+    clip.subtitleCues = {drift::SubtitleCue{0, drift::secondsToUs(1.0), QStringLiteral("one"), {}, {}, {}, {}}};
     clip.name = drift::subtitleClipName(clip.subtitleCues);
     state.project()->tracks()[0].clips.append(clip);
     drift::mcp::McpDispatcher dispatcher(&state);
@@ -1207,7 +1207,7 @@ void McpTest::subtitleClipKeepsItsChosenName()
                                                   {{QStringLiteral("clip"), QStringLiteral("subs")},
                                                    {QStringLiteral("name"), QStringLiteral("VO script")}});
     QVERIFY2(named.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(named).toJson()));
-    QList<drift::SubtitleCueView> cues{{0.0, 1.0, QStringLiteral("one")}, {1.5, 2.5, QStringLiteral("two")}};
+    QList<drift::SubtitleCueView> cues{{0.0, 1.0, QStringLiteral("one"), {}, {}, {}, {}}, {1.5, 2.5, QStringLiteral("two"), {}, {}, {}, {}}};
     state.setSubtitleCues(0, 0, cues);
     QCOMPARE(state.project()->tracks().at(0).clips.at(0).subtitleCues.size(), 2);
     QCOMPARE(state.project()->tracks().at(0).clips.at(0).name, QStringLiteral("VO script"));
@@ -1228,7 +1228,7 @@ void McpTest::setSubtitleCuesKeepsPerWordData()
     AssetLibrary library;
     AppController state(&library);
     state.project()->tracks().clear();
-    state.project()->tracks().append(drift::Track{.type = drift::TrackType::Subtitle});
+    state.project()->tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Subtitle, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
     drift::Clip clip;
     clip.id = QStringLiteral("subs");
     clip.type = drift::ClipType::Subtitle;
@@ -1280,13 +1280,13 @@ void McpTest::subtitleWordTools()
     AssetLibrary library;
     AppController state(&library);
     state.project()->tracks().clear();
-    state.project()->tracks().append(drift::Track{.type = drift::TrackType::Subtitle});
+    state.project()->tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Subtitle, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
     drift::Clip clip;
     clip.id = QStringLiteral("subs");
     clip.type = drift::ClipType::Subtitle;
     clip.timelineDuration = drift::secondsToUs(4.0);
     clip.srcOut = clip.timelineDuration;
-    clip.subtitleCues = {drift::SubtitleCue{0, drift::secondsToUs(2.0), QStringLiteral("big breaking news")}};
+    clip.subtitleCues = {drift::SubtitleCue{0, drift::secondsToUs(2.0), QStringLiteral("big breaking news"), {}, {}, {}, {}}};
     state.project()->tracks()[0].clips.append(clip);
     drift::mcp::McpDispatcher dispatcher(&state);
     const auto cues = [&]() { return state.project()->tracks().at(0).clips.at(0).subtitleCues; };
@@ -1319,16 +1319,16 @@ void McpTest::splittingANamedSubtitleClipNumbersThePieces()
     AssetLibrary library;
     AppController state(&library);
     state.project()->tracks().clear();
-    state.project()->tracks().append(drift::Track{.type = drift::TrackType::Subtitle});
+    state.project()->tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Subtitle, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
     const auto subtitleClip = [](const QString &id) {
         drift::Clip clip;
         clip.id = id;
         clip.type = drift::ClipType::Subtitle;
         clip.timelineDuration = drift::secondsToUs(4.0);
         clip.srcOut = clip.timelineDuration;
-        clip.subtitleCues = {drift::SubtitleCue{0, drift::secondsToUs(1.0), QStringLiteral("one")},
+        clip.subtitleCues = {drift::SubtitleCue{0, drift::secondsToUs(1.0), QStringLiteral("one"), {}, {}, {}, {}},
                              drift::SubtitleCue{drift::secondsToUs(2.5), drift::secondsToUs(3.5),
-                                                QStringLiteral("two")}};
+                                                QStringLiteral("two"), {}, {}, {}, {}}};
         clip.name = drift::subtitleClipName(clip.subtitleCues);
         return clip;
     };
@@ -1447,7 +1447,7 @@ void McpTest::insertClipRipplesTheTrack()
     // after it on that track. Inserting before b moves both, so A/V stays in sync and nothing
     // lands on the clip that would otherwise have stayed.
     {
-        drift::Track audioTrack{.type = drift::TrackType::Audio};
+        drift::Track audioTrack{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
         const QPair<int, int> locB = state.mcp()->locateClip(b);
         drift::Clip &video = state.project()->tracks()[locB.first].clips[locB.second];
         video.linkId = QStringLiteral("b-link");
@@ -1596,7 +1596,7 @@ void McpTest::deleteClipsClosesTheSpace()
     // Linked audio: ids[1] and ids[3] get audio partners on another track. Deleting ids[1] clears
     // its range on both tracks; the following pair moves back once (2 s), not once per track.
     {
-        drift::Track audioTrack{.type = drift::TrackType::Audio};
+        drift::Track audioTrack{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
         for (const int i : {1, 3}) {
             const QPair<int, int> loc = state.mcp()->locateClip(ids.at(i));
             drift::Clip &video = state.project()->tracks()[loc.first].clips[loc.second];
@@ -1875,7 +1875,7 @@ void McpTest::slipClipKeepsPlacement()
     QVERIFY(slip({{QStringLiteral("in"), 3.0}}).value(QStringLiteral("ok")).toBool());
 
     // 6. Linked audio slips with the clip; a loose link keeps its own range.
-    drift::Track audioTrack{.type = drift::TrackType::Audio};
+    drift::Track audioTrack{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     {
         const QPair<int, int> loc = state.mcp()->locateClip(id);
         drift::Clip &video = state.project()->tracks()[loc.first].clips[loc.second];
@@ -1941,7 +1941,7 @@ void McpTest::slipClipKeepsPlacement()
 
     // 11. A generated caption follows its words; a cue whose words slip out is removed.
     {
-        drift::Track subs{.type = drift::TrackType::Subtitle};
+        drift::Track subs{.id = {}, .type = drift::TrackType::Subtitle, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
         drift::Clip sub;
         sub.id = QStringLiteral("slip-subs");
         sub.type = drift::ClipType::Subtitle;
@@ -1949,8 +1949,8 @@ void McpTest::slipClipKeepsPlacement()
         sub.timelineDuration = drift::secondsToUs(3.0);
         sub.srcOut = sub.timelineDuration;
         sub.subtitleCues = {
-            drift::SubtitleCue{0, drift::secondsToUs(1.0), QStringLiteral("gone"), media.id},
-            drift::SubtitleCue{drift::secondsToUs(1.0), drift::secondsToUs(2.0), QStringLiteral("kept"), media.id}};
+            drift::SubtitleCue{0, drift::secondsToUs(1.0), QStringLiteral("gone"), media.id, {}, {}, {}},
+            drift::SubtitleCue{drift::secondsToUs(1.0), drift::secondsToUs(2.0), QStringLiteral("kept"), media.id, {}, {}, {}}};
         subs.clips.append(sub);
         state.project()->tracks().append(subs);
     }
@@ -2011,7 +2011,7 @@ void McpTest::slipClipEdgeCases()
     };
     // A caption track holding one clip over [start, start + cueSeconds.size() s) with one cue per second.
     const auto addCaption = [&](const QString &capId, const QString &assetId, double start, int cues) {
-        drift::Track subs{.id = capId + QStringLiteral("-track"), .type = drift::TrackType::Subtitle};
+        drift::Track subs{.id = capId + QStringLiteral("-track"), .type = drift::TrackType::Subtitle, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
         drift::Clip sub;
         sub.id = capId;
         sub.type = drift::ClipType::Subtitle;
@@ -2020,7 +2020,7 @@ void McpTest::slipClipEdgeCases()
         sub.srcOut = sub.timelineDuration;
         for (int i = 0; i < cues; ++i)
             sub.subtitleCues.append(drift::SubtitleCue{drift::secondsToUs(double(i)), drift::secondsToUs(double(i + 1)),
-                                                       QStringLiteral("cue%1").arg(i), assetId});
+                                                       QStringLiteral("cue%1").arg(i), assetId, {}, {}, {}});
         subs.clips.append(sub);
         state.project()->tracks().append(subs);
     };
@@ -2040,7 +2040,7 @@ void McpTest::slipClipEdgeCases()
     // emptied caption clip is removed, the reply lists it, undo restores it.
     for (const double by : {4.0, 3.0, -3.0}) {
         state.project()->tracks().clear();
-        state.project()->tracks().append(drift::Track{.type = drift::TrackType::Video});
+        state.project()->tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
         const QString id = insert(0, 3.0, 6.0, 2.0);
         QVERIFY(!id.isEmpty());
         addCaption(QStringLiteral("far-subs"), media.id, 2.0, 3);
@@ -2059,7 +2059,7 @@ void McpTest::slipClipEdgeCases()
     // 2. Rounding: by 4.35 lands on exactly 7.35 s, not 7.349999.
     {
         state.project()->tracks().clear();
-        state.project()->tracks().append(drift::Track{.type = drift::TrackType::Video});
+        state.project()->tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
         const QString id = insert(0, 1.0, 2.0, 0.0);
         QVERIFY(slip(id, 4.35).value(QStringLiteral("ok")).toBool());
         QCOMPARE(clipOf(id).srcIn, qRound64(5.35 * 1e6));
@@ -2068,7 +2068,7 @@ void McpTest::slipClipEdgeCases()
     // 3. A looped clip slipped by exactly its range is a no-op: no undo step.
     {
         state.project()->tracks().clear();
-        state.project()->tracks().append(drift::Track{.type = drift::TrackType::Video});
+        state.project()->tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
         const QString id = insert(0, 3.0, 6.0, 0.0);
         QVERIFY(dispatcher.applyOne(QStringLiteral("set_clip_loop"), {{QStringLiteral("clip"), id}, {QStringLiteral("loop"), true}})
                     .value(QStringLiteral("ok")).toBool());
@@ -2085,7 +2085,7 @@ void McpTest::slipClipEdgeCases()
     // 4. A caption spanning two clips of the same media: slipping one moves only its words.
     {
         state.project()->tracks().clear();
-        state.project()->tracks().append(drift::Track{.type = drift::TrackType::Video});
+        state.project()->tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
         const QString a = insert(0, 0.0, 2.0, 0.0);
         const QString b = insert(0, 4.0, 6.0, 2.0);
         addCaption(QStringLiteral("span-subs"), media.id, 0.0, 4);
@@ -2123,7 +2123,7 @@ void McpTest::slipClipEdgeCases()
     // 5. A composite slips its nested window.
     {
         state.project()->tracks().clear();
-        state.project()->tracks().append(drift::Track{.type = drift::TrackType::Video});
+        state.project()->tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
         const QString inner = insert(0, 0.0, 10.0, 0.0);
         QVERIFY(dispatcher.applyOne(QStringLiteral("select_clips"), {{QStringLiteral("clips"), QJsonArray{inner}}})
                     .value(QStringLiteral("ok")).toBool());
@@ -2145,7 +2145,7 @@ void McpTest::slipClipEdgeCases()
     // 6. Speed retimes captions too (same helper): doubling the speed halves a cue.
     {
         state.project()->tracks().clear();
-        state.project()->tracks().append(drift::Track{.type = drift::TrackType::Video});
+        state.project()->tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
         const QString id = insert(0, 3.0, 6.0, 2.0);
         addCaption(QStringLiteral("speed-subs"), media.id, 2.0, 3);
         const QJsonObject r = dispatcher.applyOne(QStringLiteral("set_clip_speed"),
@@ -2159,7 +2159,7 @@ void McpTest::slipClipEdgeCases()
     // 7. Atomic batch: a failing second op rolls the slip back, captions included.
     {
         state.project()->tracks().clear();
-        state.project()->tracks().append(drift::Track{.type = drift::TrackType::Video});
+        state.project()->tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
         const QString id = insert(0, 3.0, 6.0, 2.0);
         addCaption(QStringLiteral("atomic-subs"), media.id, 2.0, 3);
         const int steps = int(state.undoHistory().size());
@@ -2183,7 +2183,7 @@ void McpTest::slipClipEdgeCases()
     // effect pinned to it), though the caption's own span did not collapse.
     {
         state.project()->tracks().clear();
-        state.project()->tracks().append(drift::Track{.type = drift::TrackType::Video});
+        state.project()->tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
         const QString id = insert(0, 3.0, 6.0, 2.0);
         addCaption(QStringLiteral("partial-subs"), media.id, 2.0, 1);
         {
@@ -2191,7 +2191,7 @@ void McpTest::slipClipEdgeCases()
             cap.timelineDuration = drift::secondsToUs(3.0);
             cap.srcOut = cap.timelineDuration;
         }
-        drift::Track adj{.type = drift::TrackType::Adjustment};
+        drift::Track adj{.id = {}, .type = drift::TrackType::Adjustment, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
         drift::Clip pinned;
         pinned.id = QStringLiteral("partial-pinned");
         pinned.type = drift::ClipType::Adjustment;
@@ -2253,7 +2253,7 @@ void McpTest::slipClipEdgeCases()
     // nothing changed, the selection where it was.
     for (const bool lockLane : {false, true}) {
         state.project()->tracks().clear();
-        state.project()->tracks().append(drift::Track{.type = drift::TrackType::Video});
+        state.project()->tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
         const QString id = insert(0, 3.0, 6.0, 2.0);
         addCaption(QStringLiteral("lock-subs"), media.id, 2.0, 1);
         {
@@ -2262,7 +2262,7 @@ void McpTest::slipClipEdgeCases()
             cap.srcOut = cap.timelineDuration;
         }
         state.project()->ensureTrackIds();
-        drift::Track adj{.type = drift::TrackType::Adjustment};
+        drift::Track adj{.id = {}, .type = drift::TrackType::Adjustment, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
         adj.adjustmentScope = drift::AdjustmentScope::ParentTrack;
         adj.parentTrackId = state.project()->tracks().at(0).id;
         drift::Clip pinned;
@@ -2301,7 +2301,7 @@ void McpTest::slipClipEdgeCases()
     // 9. Removing a caption clip keeps the selection on the same clips (it is index based).
     for (const int selected : {0, 1, 2}) {
         state.project()->tracks().clear();
-        state.project()->tracks().append(drift::Track{.type = drift::TrackType::Video});
+        state.project()->tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
         const QString id = insert(0, 3.0, 6.0, 2.0);
         addCaption(QStringLiteral("sel0"), media.id, 2.0, 1); // C0: its only cue slips out
         {
@@ -2392,7 +2392,7 @@ void McpTest::rippleTrimMovesTheRest()
 
     // Linked audio: the middle clip's partner takes the same trim, and the last clip's partner
     // moves with it. A clip in the space a shorter trim gives up refuses it.
-    drift::Track audioTrack{.type = drift::TrackType::Audio};
+    drift::Track audioTrack{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     for (const int i : {1, 2}) {
         const QPair<int, int> loc = state.mcp()->locateClip(ids.at(i));
         drift::Clip &video = state.project()->tracks()[loc.first].clips[loc.second];
@@ -2440,7 +2440,7 @@ void McpTest::rippleTrimMovesTheRest()
     // A free adjustment clip: its locked track refuses the trim; unlocked, the trim leaves the
     // other adjustments alone (an adjustment track never ripples).
     {
-        drift::Track lane{.type = drift::TrackType::Adjustment};
+        drift::Track lane{.id = {}, .type = drift::TrackType::Adjustment, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
         drift::Clip adj;
         adj.id = QStringLiteral("free-grade");
         adj.type = drift::ClipType::Adjustment;
@@ -2556,7 +2556,7 @@ void McpTest::closeGapsClosesEveryHole()
 
     // A clip on a linked track sitting in a gap: that gap stays open, the others close.
     {
-        drift::Track audioTrack{.type = drift::TrackType::Audio};
+        drift::Track audioTrack{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
         const QPair<int, int> loc = state.mcp()->locateClip(ids.at(2));
         drift::Clip &video = state.project()->tracks()[loc.first].clips[loc.second];
         video.linkId = QStringLiteral("link");
@@ -2587,7 +2587,7 @@ void McpTest::closeGapsClosesEveryHole()
 
     // An adjustment track is refused rather than reported closed with nothing moved.
     {
-        drift::Track adjustment{.type = drift::TrackType::Adjustment};
+        drift::Track adjustment{.id = {}, .type = drift::TrackType::Adjustment, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
         drift::Clip grade;
         grade.id = QStringLiteral("free-grade");
         grade.type = drift::ClipType::Adjustment;
@@ -2777,7 +2777,7 @@ void McpTest::reorderClipsKeepsTheSpacing()
 
     // Adjustment clips follow what they apply to: refused rather than half moved.
     {
-        drift::Track adjustment{.type = drift::TrackType::Adjustment};
+        drift::Track adjustment{.id = {}, .type = drift::TrackType::Adjustment, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
         for (const auto &[id, at] : {std::pair{"adj-1", 0.0}, std::pair{"adj-2", 1.0}}) {
             drift::Clip grade;
             grade.id = QString::fromLatin1(id);
@@ -2797,7 +2797,7 @@ void McpTest::reorderClipsKeepsTheSpacing()
 
     // A's linked audio goes with it; a clip on the audio track between moves with B and C.
     {
-        drift::Track audioTrack{.type = drift::TrackType::Audio};
+        drift::Track audioTrack{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
         drift::Clip &video = state.project()->tracks()[track].clips[state.mcp()->locateClip(a).second];
         video.linkId = QStringLiteral("a-link");
         drift::Clip partner = video;
@@ -2937,7 +2937,7 @@ void McpTest::replaceClipKeepsTheSlot()
         partner.id = QStringLiteral("a-audio");
         partner.type = drift::ClipType::Audio;
         const QString oldAsset = partner.assetId;
-        drift::Track audioTrack{.type = drift::TrackType::Audio};
+        drift::Track audioTrack{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
         audioTrack.clips = {partner};
         state.project()->tracks().append(audioTrack);
         QVERIFY(replace({}).value(QStringLiteral("ok")).toBool());
@@ -3081,7 +3081,7 @@ void McpTest::setSequenceLaysOutTheTrack()
         drift::Clip partner = video;
         partner.id = QStringLiteral("a-audio");
         partner.type = drift::ClipType::Audio;
-        drift::Track audioTrack{.type = drift::TrackType::Audio};
+        drift::Track audioTrack{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
         audioTrack.clips = {partner};
         state.project()->tracks().append(audioTrack);
         QVERIFY(sequence({entry(b), entry(a)}).value(QStringLiteral("ok")).toBool());
@@ -3143,7 +3143,7 @@ void McpTest::setClipLoopRepeatsTheRange()
     AssetLibrary library;
     AppController state(&library);
     state.project()->tracks().clear();
-    state.project()->tracks().append(drift::Track{.type = drift::TrackType::Video});
+    state.project()->tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
     drift::Clip video;
     video.id = QStringLiteral("clip-video");
     video.type = drift::ClipType::Video;
@@ -3198,7 +3198,7 @@ void McpTest::setClipPreservePitch()
     AssetLibrary library;
     AppController state(&library);
     state.project()->tracks().clear();
-    state.project()->tracks().append(drift::Track{.type = drift::TrackType::Video});
+    state.project()->tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
     drift::Clip video;
     video.id = QStringLiteral("clip-video");
     video.type = drift::ClipType::Video;
@@ -3247,7 +3247,7 @@ void McpTest::clipLabelsSurviveSplitsAndFind()
     AssetLibrary library;
     AppController state(&library);
     state.project()->tracks().clear();
-    state.project()->tracks().append(drift::Track{.type = drift::TrackType::Video});
+    state.project()->tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
     for (int i = 0; i < 2; ++i) {
         drift::Clip clip;
         clip.id = QStringLiteral("clip-%1").arg(i);
@@ -3334,7 +3334,7 @@ void McpTest::inspectFiltersTracksAndFields()
     AppController state(&library);
     state.project()->tracks().clear();
     for (int t = 0; t < 3; ++t) {
-        state.project()->tracks().append(drift::Track{.type = drift::TrackType::Video});
+        state.project()->tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
         drift::Clip clip;
         clip.id = QStringLiteral("clip-%1").arg(t);
         clip.type = drift::ClipType::Text;
@@ -3396,7 +3396,7 @@ void McpTest::changeFeedListsEditsBySource()
     AssetLibrary library;
     AppController state(&library);
     state.project()->tracks().clear();
-    state.project()->tracks().append(drift::Track{.type = drift::TrackType::Video});
+    state.project()->tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
     for (int i = 0; i < 2; ++i) {
         drift::Clip clip;
         clip.id = QStringLiteral("clip-%1").arg(i);
@@ -3538,7 +3538,7 @@ void McpTest::dirtyDetailTellsTimelineFromView()
     AssetLibrary library;
     AppController state(&library);
     state.project()->tracks().clear();
-    state.project()->tracks().append(drift::Track{.type = drift::TrackType::Video});
+    state.project()->tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
     drift::Clip clip;
     clip.id = QStringLiteral("clip-0");
     clip.type = drift::ClipType::Text;
@@ -3615,7 +3615,7 @@ void McpTest::setTransformKeysOnlyInsideTheClip()
     // Auto-key is a persisted setting: put it back so later tests (and runs) start with it off.
     const auto restoreAutoKey = qScopeGuard([&] { state.setAutoKeyEnabled(false); });
     state.project()->tracks().clear();
-    state.project()->tracks().append(drift::Track{.type = drift::TrackType::Video});
+    state.project()->tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
     drift::Clip clip;
     clip.id = QStringLiteral("shot");
     clip.type = drift::ClipType::Video;
@@ -3763,7 +3763,7 @@ void McpTest::setEffectEnabledTargetsOneEffect()
     AssetLibrary library;
     AppController state(&library);
     state.project()->tracks().clear();
-    state.project()->tracks().append(drift::Track{.type = drift::TrackType::Video});
+    state.project()->tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
     drift::Clip clip;
     clip.id = QStringLiteral("graded");
     clip.type = drift::ClipType::Video;
@@ -3772,7 +3772,7 @@ void McpTest::setEffectEnabledTargetsOneEffect()
     state.project()->tracks()[0].clips.append(clip);
 
     drift::mcp::McpDispatcher dispatcher(&state);
-    for (const QString effect : {QStringLiteral("adjust.contrast"), QStringLiteral("film_grain"), QStringLiteral("adjust.contrast")}) {
+    for (const QString &effect : {QStringLiteral("adjust.contrast"), QStringLiteral("film_grain"), QStringLiteral("adjust.contrast")}) {
         const QJsonObject added = dispatcher.applyOne(QStringLiteral("add_effect"),
                                                       {{QStringLiteral("clip"), QStringLiteral("graded")}, {QStringLiteral("effect"), effect}});
         QVERIFY2(added.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(added).toJson()));
@@ -3865,7 +3865,7 @@ void McpTest::setEffectEnabledTargetsOneEffect()
              QStringLiteral("bad_args"));
 
     // A blank clip id is no way around it either; nothing changes.
-    for (const QString blank : {QString(), QStringLiteral("  ")}) {
+    for (const QString &blank : {QString(), QStringLiteral("  ")}) {
         QCOMPARE(dispatcher.applyOne(QStringLiteral("remove_effect"),
                                      {{QStringLiteral("clip"), blank}, {QStringLiteral("track"), 0},
                                       {QStringLiteral("index"), 1}})
@@ -4943,7 +4943,7 @@ void McpTest::undoToCarriesTheSelectionById()
     AssetLibrary library;
     AppController state(&library);
     state.project()->tracks().clear();
-    state.project()->tracks().append(drift::Track{.type = drift::TrackType::Video});
+    state.project()->tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
     for (int i = 0; i < 2; ++i) {
         drift::Clip clip;
         clip.id = QStringLiteral("clip-%1").arg(i);
@@ -5423,7 +5423,7 @@ void McpTest::relinkMediaMovesAFolder()
     AppController state(&library);
     drift::mcp::McpDispatcher dispatcher(&state);
     drift::Project &project = *state.project();
-    drift::Track video{.type = drift::TrackType::Video};
+    drift::Track video{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     video.id = QStringLiteral("v");
     const auto addAsset = [&](const QString &id, const QString &path, bool used) {
         drift::MediaAsset media;
@@ -5849,7 +5849,7 @@ void McpTest::inspectDetailRowIsCompact()
                     .value(QStringLiteral("ok"))
                     .toBool());
     }
-    drift::Track videoTrack{.type = drift::TrackType::Video};
+    drift::Track videoTrack{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     drift::Clip video;
     video.id = QStringLiteral("plain-video");
     video.type = drift::ClipType::Video;
@@ -5967,7 +5967,7 @@ void McpTest::mergeClipsMergesSubtitleTrack()
 
     drift::Project &project = *state.project();
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Subtitle});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Subtitle, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
     for (int i = 0; i < 3; ++i) {
         drift::Clip clip;
         clip.id = QStringLiteral("sub-%1").arg(i);
@@ -5975,7 +5975,7 @@ void McpTest::mergeClipsMergesSubtitleTrack()
         clip.timelineStart = drift::secondsToUs(4.0 * i);
         clip.timelineDuration = drift::secondsToUs(2.0);
         clip.srcOut = clip.timelineDuration;
-        clip.subtitleCues = {drift::SubtitleCue{0, drift::secondsToUs(1.0), QStringLiteral("c%1").arg(i)}};
+        clip.subtitleCues = {drift::SubtitleCue{0, drift::secondsToUs(1.0), QStringLiteral("c%1").arg(i), {}, {}, {}, {}}};
         project.tracks()[0].clips.append(clip);
     }
 
@@ -5999,8 +5999,8 @@ void McpTest::generateSubtitlesRejectsOverlappingSources()
 
     drift::Project &project = *state.project();
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Audio});
-    project.tracks().append(drift::Track{.type = drift::TrackType::Audio});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
     for (int i = 0; i < 2; ++i) {
         drift::Clip clip;
         clip.id = QStringLiteral("audio-%1").arg(i);
@@ -6892,7 +6892,7 @@ void McpTest::clipAnalysisIgnoresOtherTracksSolo()
 
     // Move the second clip onto a track of its own, then solo that track.
     drift::Project &project = *state.project();
-    drift::Track other{.type = drift::TrackType::Audio};
+    drift::Track other{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     for (drift::Track &track : project.tracks()) {
         for (int i = 0; i < track.clips.size(); ++i) {
             if (track.clips.at(i).id == second) {
@@ -7797,7 +7797,7 @@ void McpTest::sceneWorkflowEndToEnd()
     AppController state(&library);
 
     drift::Project &project = *state.project();
-    drift::Track track{.type = drift::TrackType::Video};
+    drift::Track track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     drift::Clip clip;
     clip.id = QStringLiteral("scene-clip");
     clip.type = drift::ClipType::Video;
@@ -8043,7 +8043,7 @@ void McpTest::selectionBasedOpsExcludePlayheadOps()
     QVERIFY(!ops.contains(QStringLiteral("freeze_frame")));
     QVERIFY(!ops.contains(QStringLiteral("paste_at_playhead")));
 
-    const QJsonObject cat = drift::mcp::catalogPayload({.guide = true});
+    const QJsonObject cat = drift::mcp::catalogPayload({.brief = {}, .guide = true, .endpoints = {}});
     const QString guide = cat.value(QStringLiteral("guide")).toString();
     QVERIFY(guide.contains(QStringLiteral("freeze_frame and paste_at_playhead are playhead-based")));
 }
@@ -8633,11 +8633,11 @@ void McpTest::closeGapAllTracksMovesEmptyTracks()
     drift::mcp::McpDispatcher dispatcher(&state);
     constexpr auto V = drift::ClipType::Video;
     constexpr auto A = drift::ClipType::Audio;
-    drift::Track v1{.type = drift::TrackType::Video};
+    drift::Track v1{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     v1.clips = {gapTestClip("a", 0, 2, V), gapTestClip("b", 4, 2, V)};
-    drift::Track a1{.type = drift::TrackType::Audio};
+    drift::Track a1{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     a1.clips = {gapTestClip("m1", 0, 2, A), gapTestClip("m2", 4, 5, A)};
-    drift::Track a2{.type = drift::TrackType::Audio};
+    drift::Track a2{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     a2.clips = {gapTestClip("span", 1, 4, A)};
     state.project()->tracks() = {v1, a1, a2};
     state.notifyTracksChanged();
@@ -8696,9 +8696,9 @@ void McpTest::closeGapsAllTracksClosesEachHole()
     constexpr auto V = drift::ClipType::Video;
     constexpr auto A = drift::ClipType::Audio;
     // V1 holes: [2,4) and [6,8). A1 is empty over the first and has a clip in the second.
-    drift::Track v1{.type = drift::TrackType::Video};
+    drift::Track v1{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     v1.clips = {gapTestClip("a", 0, 2, V), gapTestClip("b", 4, 2, V), gapTestClip("c", 8, 2, V)};
-    drift::Track a1{.type = drift::TrackType::Audio};
+    drift::Track a1{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     a1.clips = {gapTestClip("m1", 0, 2, A), gapTestClip("mid", 7, 0.5, A), gapTestClip("m3", 9, 1, A)};
     state.project()->tracks() = {v1, a1};
     state.notifyTracksChanged();
@@ -8753,11 +8753,11 @@ void McpTest::closeGapAllTracksSnapsAndRefusesCleanly()
 
     // `at` copied from a reply is rounded to milliseconds: 2.033 for a clip ending at 2033333 us.
     {
-        drift::Track v1{.type = drift::TrackType::Video};
+        drift::Track v1{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
         v1.clips = {gapTestClip("a", 0, 1, V), gapTestClip("b", 4, 2, V)};
         v1.clips[0].timelineDuration = 2'033'333;
         v1.clips[0].srcOut = 2'033'333;
-        drift::Track a1{.type = drift::TrackType::Audio};
+        drift::Track a1{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
         a1.clips = {gapTestClip("m", 4, 3, A)};
         state.project()->tracks() = {v1, a1};
         state.notifyTracksChanged();
@@ -8778,9 +8778,9 @@ void McpTest::closeGapAllTracksSnapsAndRefusesCleanly()
 
     // close_gaps with from/to: only the hole inside the range closes, on every empty track.
     {
-        drift::Track v1{.type = drift::TrackType::Video};
+        drift::Track v1{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
         v1.clips = {gapTestClip("a", 0, 2, V), gapTestClip("b", 4, 2, V), gapTestClip("c", 8, 2, V)};
-        drift::Track a1{.type = drift::TrackType::Audio};
+        drift::Track a1{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
         a1.clips = {gapTestClip("x", 0, 1, A), gapTestClip("y", 9, 3, A)};
         state.project()->tracks() = {v1, a1};
         state.notifyTracksChanged();
@@ -8797,13 +8797,13 @@ void McpTest::closeGapAllTracksSnapsAndRefusesCleanly()
 
     // Skipped tracks within one gap come back in track order.
     {
-        drift::Track v1{.type = drift::TrackType::Video};
+        drift::Track v1{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
         v1.clips = {gapTestClip("a", 0, 2, V), gapTestClip("b", 4, 2, V)};
-        drift::Track a1{.type = drift::TrackType::Audio};
+        drift::Track a1{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
         a1.clips = {gapTestClip("s1", 1, 4, A), gapTestClip("t1", 7, 1, A)};
-        drift::Track a2{.type = drift::TrackType::Audio};
+        drift::Track a2{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
         a2.clips = {gapTestClip("s2", 1, 4, A), gapTestClip("t2", 7, 1, A)};
-        drift::Track a3{.type = drift::TrackType::Audio};
+        drift::Track a3{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
         a3.clips = {gapTestClip("s3", 1, 4, A), gapTestClip("t3", 7, 1, A)};
         state.project()->tracks() = {v1, a1, a2, a3};
         state.notifyTracksChanged();
@@ -8817,11 +8817,11 @@ void McpTest::closeGapAllTracksSnapsAndRefusesCleanly()
 
     // Refusals say why with ids, and change nothing (no undo step).
     {
-        drift::Track v1{.type = drift::TrackType::Video};
+        drift::Track v1{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
         v1.clips = {gapTestClip("a", 0, 2, V), gapTestClip("b", 4, 2, V)};
-        drift::Track fx{.type = drift::TrackType::Adjustment};
+        drift::Track fx{.id = {}, .type = drift::TrackType::Adjustment, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
         fx.clips = {gapTestClip("g1", 0, 1, drift::ClipType::Adjustment), gapTestClip("g2", 3, 1, drift::ClipType::Adjustment)};
-        drift::Track a1{.type = drift::TrackType::Audio};
+        drift::Track a1{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
         a1.clips = {gapTestClip("over", 1, 4, A)};
         v1.clips[0].linkId = QStringLiteral("pair");
         a1.clips[0].linkId = QStringLiteral("pair");
@@ -10710,7 +10710,7 @@ void McpTest::authoredEffectTimeHistory()
     QVERIFY(def->gpu.needsPrevOutput);
 
     state.project()->tracks().clear();
-    state.project()->tracks().append(drift::Track{.type = drift::TrackType::Video});
+    state.project()->tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
     drift::Clip clip;
     clip.id = QStringLiteral("v");
     clip.type = drift::ClipType::Video;
@@ -11235,7 +11235,7 @@ void McpTest::setClipCropFitsStraighten()
         clip.srcOut = drift::secondsToUs(5.0);
         return clip;
     };
-    drift::Track track{.type = drift::TrackType::Video};
+    drift::Track track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     track.clips.append(addClip(QStringLiteral("fit-clip"), 1920, 1080));
     track.clips.append(addClip(QStringLiteral("nosize-clip"), 0, 0));
     state.project()->tracks().clear();
@@ -11352,7 +11352,7 @@ void McpTest::clipCropRoundTrip()
     asset.height = 1080;
     state.project()->addAsset(asset);
 
-    drift::Track track{.type = drift::TrackType::Video};
+    drift::Track track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     drift::Clip video;
     video.id = QStringLiteral("crop-clip");
     video.type = drift::ClipType::Video;
@@ -11816,7 +11816,7 @@ void McpTest::transformLayerTools()
     drift::mcp::McpDispatcher dispatcher(&state);
     state.project()->tracks().clear();
     for (const QString &name : {QStringLiteral("top"), QStringLiteral("bottom")}) {
-        drift::Track track{.type = drift::TrackType::Text};
+        drift::Track track{.id = {}, .type = drift::TrackType::Text, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
         drift::Clip clip;
         clip.id = name;
         clip.name = name;
@@ -11857,7 +11857,7 @@ void McpTest::transformLayerTools()
     QCOMPARE(r.value(QStringLiteral("parented")).toArray(), QJsonArray{0});
 
     // inspect: the layer's scope and span, the covered tracks' parent, the clip's kind.
-    const QJsonObject inspect = state.mcp()->inspect({true, false, false, false, -1, -1, QString()});
+    const QJsonObject inspect = state.mcp()->inspect({true, false, false, false, -1, -1, QString(), {}, {}});
     const QJsonArray rows = inspect.value(QStringLiteral("tracks")).toArray();
     const QJsonObject layerRow = rows.at(0).toObject();
     QCOMPARE(layerRow.value(QStringLiteral("scope")).toString(), QStringLiteral("range"));
@@ -11969,7 +11969,7 @@ void McpTest::effectParamWritesRejectUnknownKeys()
     QCOMPARE(badIndex.value(QStringLiteral("error")).toString(), QStringLiteral("not_found"));
 
     // And the typo was not left behind in the project.
-    const QJsonObject row = state.mcp()->inspect({true, true, false, false, 0, 0, QString()});
+    const QJsonObject row = state.mcp()->inspect({true, true, false, false, 0, 0, QString(), {}, {}});
     QVERIFY2(!QJsonDocument(row).toJson(QJsonDocument::Compact).contains("contrastt"),
              "the rejected key was stored anyway");
 }
@@ -12940,7 +12940,7 @@ void McpTest::addEffectReportsHost()
         QCOMPARE(host.value(QStringLiteral("kind")).toString(), QStringLiteral("adjustment"));
         QVERIFY(!host.value(QStringLiteral("clip")).toString().isEmpty());
         const QJsonObject row = state.mcp()->inspect({true, true, false, false, -1, -1,
-                                                  host.value(QStringLiteral("clip")).toString()});
+                                                  host.value(QStringLiteral("clip")).toString(), {}, {}});
         QVERIFY(row.value(QStringLiteral("ok")).toBool());
     }
 }
@@ -12969,7 +12969,7 @@ void McpTest::splitClipKeepsEffectsOnBothHalves()
              qPrintable(QJsonDocument(split).toJson(QJsonDocument::Compact)));
 
     for (const QJsonValue &id : split.value(QStringLiteral("clips")).toArray()) {
-        const QJsonObject row = state.mcp()->inspect({true, true, false, false, -1, -1, id.toString()});
+        const QJsonObject row = state.mcp()->inspect({true, true, false, false, -1, -1, id.toString(), {}, {}});
         QVERIFY2(row.value(QStringLiteral("ok")).toBool(), qPrintable(id.toString()));
         int effects = 0;
         for (const QJsonValue &track : row.value(QStringLiteral("tracks")).toArray()) {
@@ -13714,8 +13714,8 @@ void McpTest::setMaskAcceptsPointPairs()
 static void addTitleOverVideo(AppController &state)
 {
     state.project()->tracks().clear();
-    state.project()->tracks().append(drift::Track{.type = drift::TrackType::Video});
-    state.project()->tracks().append(drift::Track{.type = drift::TrackType::Video});
+    state.project()->tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
+    state.project()->tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
     drift::Clip text;
     text.id = QStringLiteral("title"); text.type = drift::ClipType::Text; text.name = QStringLiteral("Big Title");
     text.timelineStart = drift::secondsToUs(1.0); text.timelineDuration = drift::secondsToUs(3.0); text.srcOut = text.timelineDuration;
@@ -13761,7 +13761,7 @@ void McpTest::useAsMaskMovesClipsIntoALiveMask()
     drift::mcp::McpDispatcher dispatcher(&state);
     addTitleOverVideo(state);
     // An unlinked audio clip on its own track, for the type_mismatch refusal below.
-    state.project()->tracks().append(drift::Track{.type = drift::TrackType::Audio});
+    state.project()->tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
     drift::Clip aud;
     aud.id = QStringLiteral("aud"); aud.type = drift::ClipType::Audio;
     aud.timelineDuration = drift::secondsToUs(2.0); aud.srcOut = aud.timelineDuration;
@@ -14936,7 +14936,7 @@ void McpTest::getWaveformWordsFollowTrackAudibility()
 
     drift::Project &project = *state.project();
     QString aAsset, bAsset;
-    drift::Track other{.type = drift::TrackType::Audio};
+    drift::Track other{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     for (drift::Track &track : project.tracks()) {
         for (int i = 0; i < track.clips.size(); ++i) {
             if (track.clips.at(i).id == a)
@@ -16147,7 +16147,7 @@ void McpTest::validateProjectListsProblems()
         c.srcOut = c.timelineDuration;
         return c;
     };
-    drift::Track video{.type = drift::TrackType::Video};
+    drift::Track video{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     video.id = QStringLiteral("v");
     drift::Clip past = clip(QStringLiteral("past"), 0, 6);   // 6 s of a 4 s file
     drift::Clip other = clip(QStringLiteral("other"), 5, 2); // overlaps "past", plays another file
@@ -16169,7 +16169,7 @@ void McpTest::validateProjectListsProblems()
     video.transitions.append(drift::Transition{});
     video.transitions.last().fromClipId = past.id;
     video.transitions.last().toClipId = QStringLiteral("gone-clip");
-    drift::Track lane{.type = drift::TrackType::Adjustment};
+    drift::Track lane{.id = {}, .type = drift::TrackType::Adjustment, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     lane.id = QStringLiteral("lane");
     lane.adjustmentScope = drift::AdjustmentScope::ParentTrack;
     lane.parentTrackId = video.id;
@@ -16183,7 +16183,7 @@ void McpTest::validateProjectListsProblems()
     emptyLane.id = QStringLiteral("empty-lane");
     emptyLane.clips.clear();
     // Two clips inside a long one: both overlap it.
-    drift::Track titles{.type = drift::TrackType::Text};
+    drift::Track titles{.id = {}, .type = drift::TrackType::Text, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     titles.id = QStringLiteral("titles");
     for (const auto &[id, start, dur] : {std::tuple{QStringLiteral("long"), 0.0, 10.0}, std::tuple{QStringLiteral("in1"), 2.0, 1.0},
                                          std::tuple{QStringLiteral("in2"), 5.0, 1.0}}) {
@@ -16195,7 +16195,7 @@ void McpTest::validateProjectListsProblems()
         titles.clips.append(text);
     }
     // A recording keeps only its path, and that file is gone.
-    drift::Track voice{.type = drift::TrackType::Audio};
+    drift::Track voice{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     voice.id = QStringLiteral("voice");
     drift::Clip recording;
     recording.id = QStringLiteral("recording");
@@ -16205,7 +16205,7 @@ void McpTest::validateProjectListsProblems()
     voice.clips = {recording};
     // A crossfade with one clip doesn't hide an overlap with another still running: A [0,10),
     // B [2,8), C [5,12) with A→C faded; B overlaps A, and C overlaps B.
-    drift::Track shapes{.type = drift::TrackType::Shape};
+    drift::Track shapes{.id = {}, .type = drift::TrackType::Shape, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     shapes.id = QStringLiteral("shapes");
     for (const auto &[id, start, dur] : {std::tuple{QStringLiteral("A"), 0.0, 10.0}, std::tuple{QStringLiteral("B"), 2.0, 6.0},
                                          std::tuple{QStringLiteral("C"), 5.0, 7.0}}) {
@@ -16294,7 +16294,7 @@ void McpTest::validateProjectListsProblems()
     inner2.id = QStringLiteral("inner2");
     inner2.timelineStart = drift::secondsToUs(1.0);
     const QString sequenceId = project.addSequence({drift::Track{.id = QStringLiteral("inner"), .type = drift::TrackType::Shape,
-                                                                 .clips = {inner1, inner2}}});
+                                                                 .clips = {inner1, inner2}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}}});
     const auto innerOverlap = [&](const QJsonObject &r) {
         for (const QJsonValue &row : r.value(QStringLiteral("problems")).toArray()) {
             const QJsonObject p = row.toObject();

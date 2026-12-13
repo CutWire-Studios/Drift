@@ -306,7 +306,7 @@ void fitClipLayoutToCanvas(drift::Clip &clip, int mediaW, int mediaH, int canvas
 
 // A new model clip's rect is its bounding box's front face, with the largest rest extent half the
 // canvas height across, centred. Models are always 3D layers.
-void placeModelClipLayout(drift::Clip &clip, int canvasW, int canvasH);
+void placeModelClipLayout(drift::Clip &clip, int canvasH);
 
 // Fills what the inspector and the overlay need from the .glb (animation list, rest bounds) so
 // neither ever parses on the GUI thread; the loader's cache makes this a hit after the first.

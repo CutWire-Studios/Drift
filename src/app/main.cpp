@@ -838,9 +838,9 @@ int main(int argc, char *argv[])
                      "(same version as qt6-base).");
         }
         QStringList missing;
-        for (const char *format : {"webp", "tiff"}) {
-            if (!formats.contains(QByteArray(format)))
-                missing.append(QString::fromLatin1(format));
+        for (const char *fmt : {"webp", "tiff"}) {
+            if (!formats.contains(QByteArray(fmt)))
+                missing.append(QString::fromLatin1(fmt));
         }
         if (!missing.isEmpty()) {
             qWarning("Qt ImageFormats plugins missing (%s): those stills will not decode. "

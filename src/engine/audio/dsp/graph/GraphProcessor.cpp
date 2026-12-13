@@ -82,11 +82,11 @@ struct GraphProcessor::Impl
             for (auto &node : nodes)
                 node->prepare(spec);
         }
-        void process(juce::dsp::AudioBlock<float> &block, Impl &graph)
+        void process(juce::dsp::AudioBlock<float> &block, Impl &impl)
         {
             for (auto &node : nodes) {
-                node->process(block, graph);
-                graph.observe(node->desc->flat, block);
+                node->process(block, impl);
+                impl.observe(node->desc->flat, block);
             }
         }
         void reset()
@@ -213,9 +213,9 @@ struct GraphProcessor::Impl
             resetRamp(blend, blend.getTargetValue());
         }
 
-        void setCrossovers(const float *hz, double sampleRate)
+        void setCrossovers(const float *hz, double rate)
         {
-            const float limit = static_cast<float>(sampleRate * 0.45);
+            const float limit = static_cast<float>(rate * 0.45);
             float floor = 0.0f;
             std::vector<float> f(crossovers.size());
             for (size_t j = 0; j < crossovers.size(); ++j) {
@@ -230,7 +230,7 @@ struct GraphProcessor::Impl
             }
         }
 
-        void process(juce::dsp::AudioBlock<float> &block, Impl &graph) override
+        void process(juce::dsp::AudioBlock<float> &block, Impl &impl) override
         {
             const int channels = static_cast<int>(block.getNumChannels());
             const int frames = static_cast<int>(block.getNumSamples());
@@ -260,7 +260,7 @@ struct GraphProcessor::Impl
             for (size_t j = 0; j < laneCount; ++j) {
                 juce::dsp::AudioBlock<float> lane =
                     juce::dsp::AudioBlock<float>(buffers[j]).getSubBlock(0, size_t(frames)).getSubsetChannelBlock(0, size_t(channels));
-                lanes[j].process(lane, graph);
+                lanes[j].process(lane, impl);
                 if (alignSamples[j] > 0) {
                     for (int channel = 0; channel < channels; ++channel) {
                         for (int i = 0; i < frames; ++i) {
@@ -414,15 +414,15 @@ struct GraphProcessor::Impl
         return juce::jlimit(spec.min, spec.max, params[size_t(knob.param)]);
     }
 
-    float modKnob(const ModRt &m, int index) const
+    float modKnob(const ModRt &mod, int index) const
     {
-        const KnobSpec &spec = m.spec->knobs[size_t(index)];
-        return paramOr(m.desc->knobs[size_t(index)], m.literals[size_t(index)], spec);
+        const KnobSpec &spec = mod.spec->knobs[size_t(index)];
+        return paramOr(mod.desc->knobs[size_t(index)], mod.literals[size_t(index)], spec);
     }
 
-    float rateOf(const ModRt &m) const
+    float rateOf(const ModRt &mod) const
     {
-        return m.desc->type == "lfo" ? modKnob(m, 1) : modKnob(m, 0);
+        return mod.desc->type == "lfo" ? modKnob(mod, 1) : modKnob(mod, 0);
     }
 
     // Recomputes every modulator output and pushes knob values for the coming slice. Reads state
@@ -430,31 +430,31 @@ struct GraphProcessor::Impl
     void control()
     {
         for (size_t i = 0; i < modulators.size(); ++i) {
-            ModRt &m = modulators[i];
-            const std::string &type = m.desc->type;
+            ModRt &mod = modulators[i];
+            const std::string &type = mod.desc->type;
             if (type == "lfo") {
-                const double position = m.phase + modKnob(m, 2);
+                const double position = mod.phase + modKnob(mod, 2);
                 const double p = position - std::floor(position);
-                switch (static_cast<int>(std::lround(modKnob(m, 0)))) {
-                case 1: m.value = float(p < 0.25 ? 4.0 * p : p < 0.75 ? 2.0 - 4.0 * p : 4.0 * p - 4.0); break;
-                case 2: m.value = p < 0.5 ? 1.0f : -1.0f; break;
-                case 3: m.value = float(2.0 * p - 1.0); break;
-                case 4: m.value = cycleNoise(static_cast<int64_t>(std::floor(position))); break;
-                default: m.value = float(std::sin(2.0 * juce::MathConstants<double>::pi * p)); break;
+                switch (static_cast<int>(std::lround(modKnob(mod, 0)))) {
+                case 1: mod.value = float(p < 0.25 ? 4.0 * p : p < 0.75 ? 2.0 - 4.0 * p : 4.0 * p - 4.0); break;
+                case 2: mod.value = p < 0.5 ? 1.0f : -1.0f; break;
+                case 3: mod.value = float(2.0 * p - 1.0); break;
+                case 4: mod.value = cycleNoise(static_cast<int64_t>(std::floor(position))); break;
+                default: mod.value = float(std::sin(2.0 * juce::MathConstants<double>::pi * p)); break;
                 }
             } else if (type == "envelope") {
-                m.value = juce::jlimit(0.0f, 1.0f, m.envelope * modKnob(m, 2));
-            } else if (!m.steps.empty()) {
-                const int count = static_cast<int>(m.steps.size());
-                const double whole = std::floor(m.phase);
+                mod.value = juce::jlimit(0.0f, 1.0f, mod.envelope * modKnob(mod, 2));
+            } else if (!mod.steps.empty()) {
+                const int count = static_cast<int>(mod.steps.size());
+                const double whole = std::floor(mod.phase);
                 const int index = static_cast<int>(((static_cast<int64_t>(whole) % count) + count) % count);
-                const float current = m.steps[size_t(index)];
-                const float previous = m.steps[size_t((index + count - 1) % count)];
-                const float glide = modKnob(m, 1);
-                const float frac = static_cast<float>(m.phase - whole);
-                m.value = glide > 0.0f && frac < glide ? previous + (current - previous) * (frac / glide) : current;
+                const float current = mod.steps[size_t(index)];
+                const float previous = mod.steps[size_t((index + count - 1) % count)];
+                const float glide = modKnob(mod, 1);
+                const float frac = static_cast<float>(mod.phase - whole);
+                mod.value = glide > 0.0f && frac < glide ? previous + (current - previous) * (frac / glide) : current;
             }
-            modValues[i] = m.value;
+            modValues[i] = mod.value;
         }
 
         for (NodeRt *node : nodes)
@@ -526,15 +526,15 @@ struct GraphProcessor::Impl
     void finishSlice()
     {
         const double seconds = kSlice / sampleRate;
-        for (ModRt &m : modulators) {
-            if (m.desc->type == "envelope") {
-                const Tap &source = taps[m.desc->source >= 0 ? size_t(m.desc->source) : inputSlot()];
+        for (ModRt &mod : modulators) {
+            if (mod.desc->type == "envelope") {
+                const Tap &source = taps[mod.desc->source >= 0 ? size_t(mod.desc->source) : inputSlot()];
                 const float target = source.slicePeak;
-                const float ms = target > m.envelope ? modKnob(m, 0) : modKnob(m, 1);
+                const float ms = target > mod.envelope ? modKnob(mod, 0) : modKnob(mod, 1);
                 const float coeff = static_cast<float>(1.0 - std::exp(-seconds * 1000.0 / ms));
-                m.envelope += (target - m.envelope) * coeff;
+                mod.envelope += (target - mod.envelope) * coeff;
             } else {
-                m.phase += rateOf(m) * seconds;
+                mod.phase += rateOf(mod) * seconds;
             }
         }
         for (Tap &tap : taps) {
@@ -550,9 +550,9 @@ struct GraphProcessor::Impl
     void seed()
     {
         sliceFrame = 0;
-        for (ModRt &m : modulators) {
-            m.phase = rateOf(m) * clipTime;
-            m.envelope = 0.0f;
+        for (ModRt &mod : modulators) {
+            mod.phase = rateOf(mod) * clipTime;
+            mod.envelope = 0.0f;
         }
         for (Tap &tap : taps)
             tap = Tap{};

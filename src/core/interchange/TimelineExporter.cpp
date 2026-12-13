@@ -31,7 +31,7 @@ QString fcpxmlTimeString(TimeUs us, double fps)
     if (us <= 0)
         return QStringLiteral("0/1s");
     const qint64 denom = qMax<qint64>(1, llround(fps * 100.0));
-    const qint64 num = llround((static_cast<double>(us) / static_cast<double>(kUsPerSecond)) * denom);
+    const qint64 num = llround((static_cast<double>(us) / static_cast<double>(kUsPerSecond)) * static_cast<double>(denom));
     return QStringLiteral("%1/%2s").arg(num).arg(denom);
 }
 

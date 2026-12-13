@@ -220,9 +220,10 @@ void DeEsserProcessor::process(juce::dsp::AudioBlock<float> &block)
 
     // Isolate the sibilance band in a scratch copy; the dry signal stays in `block`.
     for (int channel = 0; channel < channels; ++channel)
-        m_band.copyFrom(channel, 0, block.getChannelPointer(channel), frames);
+        m_band.copyFrom(channel, 0, block.getChannelPointer(static_cast<std::size_t>(channel)), frames);
 
-    juce::dsp::AudioBlock<float> bandBlock(m_band.getArrayOfWritePointers(), channels, 0, frames);
+    juce::dsp::AudioBlock<float> bandBlock(m_band.getArrayOfWritePointers(), static_cast<std::size_t>(channels), 0,
+                                           static_cast<std::size_t>(frames));
     juce::dsp::ProcessContextReplacing<float> context(bandBlock);
     m_sibilance.process(context);
 

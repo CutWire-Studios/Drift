@@ -71,7 +71,7 @@ QByteArray decompressGzip(const QByteArray &data)
             return {};
         }
 
-        const int have = sizeof(buffer) - strm.avail_out;
+        const qsizetype have = static_cast<qsizetype>(sizeof(buffer) - strm.avail_out);
         if (have > 0)
             out.append(buffer, have);
     }

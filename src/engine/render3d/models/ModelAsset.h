@@ -115,7 +115,7 @@ struct ModelRig
     QVector3D restAabbMin{-0.5f, -0.5f, -0.5f};
     QVector3D restAabbMax{0.5f, 0.5f, 0.5f};
 
-    int vertexCount() const { return vertices.size() / 16; }
+    int vertexCount() const { return static_cast<int>(vertices.size() / 16); }
 };
 
 inline constexpr int kRigVertStride = 16;
@@ -150,7 +150,7 @@ struct ModelAsset
     // message in the negative-cache warning via loadModelAssetCached's last-warn channel.
     QString warning;
 
-    int vertexCount() const { return vertices.size() / 8; }
+    int vertexCount() const { return static_cast<int>(vertices.size() / 8); }
 };
 
 // Soft caps. Enforced before cgltf_parse (file size) and after unpack (vertex count) so a hostile

@@ -280,7 +280,7 @@ Project shapeProject(const ShapeStyle &style)
     Project project;
     project.setResolution(160, 120);
     project.tracks().clear();
-    project.tracks().append(Track{.type = TrackType::Shape});
+    project.tracks().append(Track{.id = {}, .type = TrackType::Shape, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
     Clip clip;
     clip.id = QStringLiteral("shape");
     clip.type = ClipType::Shape;
@@ -1217,7 +1217,7 @@ void SkiaTest::keyframedTextGrowsOverTime()
     Project project;
     project.setResolution(400, 160);
     project.tracks().clear();
-    project.tracks().append(Track{.type = TrackType::Text});
+    project.tracks().append(Track{.id = {}, .type = TrackType::Text, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
     clip.id = QStringLiteral("g");
     clip.timelineStart = 0;
     clip.timelineDuration = secondsToUs(3.0);
@@ -1880,7 +1880,7 @@ void SkiaTest::videoFillSourceTravelsWithTheBundle()
     TextShadingLayer fromPath = videoLayer(QStringLiteral("path"), QString());
     fromPath.paint.texture.path = QStringLiteral("/media/loose/other.mp4");
     clip.textStyle.layers = {fromBin, fromPath};
-    Track track{.type = TrackType::Text};
+    Track track{.id = {}, .type = TrackType::Text, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
     track.clips.append(clip);
     project.tracks() = {track};
 
@@ -2380,7 +2380,7 @@ Project textProject(const QString &family, int weight)
 {
     Project project;
     project.tracks().clear();
-    project.tracks().append(Track{.type = TrackType::Text});
+    project.tracks().append(Track{.id = {}, .type = TrackType::Text, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
     Clip clip;
     clip.id = QStringLiteral("title");
     clip.name = QStringLiteral("Title");
@@ -2526,7 +2526,7 @@ void SkiaTest::missingFontsCoverRolesCuesAndAddons()
     cue.text = QStringLiteral("hi");
     cue.styleOverride = QJsonObject{{QStringLiteral("fontFamily"), QStringLiteral("Missing Cue Font")}};
     captions.subtitleCues = {cue};
-    project.tracks().append(Track{.type = TrackType::Subtitle});
+    project.tracks().append(Track{.id = {}, .type = TrackType::Subtitle, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
     project.tracks()[1].clips.append(captions);
 
     const QList<drift::bundle::MissingFont> missing = drift::bundle::collectMissingFonts(project);
@@ -2894,7 +2894,7 @@ void SkiaTest::inlineDecorRendersAndExportNeverCarriesIt()
     Project project;
     project.setResolution(400, 160);
     project.tracks().clear();
-    project.tracks().append(Track{.type = TrackType::Text});
+    project.tracks().append(Track{.id = {}, .type = TrackType::Text, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
     Clip clip;
     clip.id = QStringLiteral("edited");
     clip.type = ClipType::Text;
@@ -3639,7 +3639,7 @@ Project projectWith(int w, int h, const QList<Clip> &clipsTopFirst)
     project.setResolution(w, h);
     project.tracks().clear();
     for (const Clip &clip : clipsTopFirst) {
-        Track track{.type = clip.type == ClipType::Model3d ? TrackType::Shape : TrackType::Text};
+        Track track{.id = {}, .type = clip.type == ClipType::Model3d ? TrackType::Shape : TrackType::Text, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}};
         track.clips.append(clip);
         project.tracks().append(track);
     }

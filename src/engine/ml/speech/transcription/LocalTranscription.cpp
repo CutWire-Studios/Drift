@@ -59,7 +59,7 @@ QList<TranscriptWord> interpolatedWords(const QString &text, TimeUs startUs, Tim
         w.endUs = i + 1 == words.size()
                       ? endUs
                       : cursor + static_cast<TimeUs>(static_cast<double>(std::max(1, static_cast<int>(words.at(i).size())))
-                                                     / total * span);
+                                                     / total * static_cast<double>(span));
         w.interpolated = true;
         cursor = w.endUs;
         out.append(w);
@@ -184,7 +184,7 @@ LocalTranscribeResult transcribeLocal(const std::vector<float> &pcmIn, TimeUs of
                 wordSegment.append(k);
             }
         }
-        if (!report(0.65 + (options.diarize ? 0.3 : 0.35) * (static_cast<double>(j + 1) / segments.size()),
+        if (!report(0.65 + (options.diarize ? 0.3 : 0.35) * (static_cast<double>(j + 1) / static_cast<double>(segments.size())),
                     QStringLiteral("Timing words…"))) {
             result.cancelled = true;
             return result;

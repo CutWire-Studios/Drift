@@ -336,6 +336,7 @@ QList<Detection> FaceLandmarker::Impl::runDetector(const QImage &frame)
 {
     QList<Detection> out;
     const int n = detectorSize;
+    const std::size_t nn = static_cast<std::size_t>(n);
 
     // Letterbox rather than stretch: a squashed face costs the detector recall, and undoing a
     // uniform scale afterwards is exact.
@@ -349,12 +350,12 @@ QList<Detection> FaceLandmarker::Impl::runDetector(const QImage &frame)
         frame.scaled(fitW, fitH, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
 
     // BGR, 0..255, no normalization — what YuNet was exported to expect.
-    std::vector<float> input(size_t(3) * n * n, 0.0f);
-    const size_t plane = size_t(n) * n;
+    std::vector<float> input(3 * nn * nn, 0.0f);
+    const size_t plane = nn * nn;
     for (int y = 0; y < fitH; ++y) {
         const uchar *row = fitted.constScanLine(y);
         for (int x = 0; x < fitW; ++x) {
-            const size_t idx = size_t(y + padY) * n + (x + padX);
+            const size_t idx = static_cast<std::size_t>(y + padY) * nn + static_cast<std::size_t>(x + padX);
             input[0 * plane + idx] = row[x * 3 + 2];
             input[1 * plane + idx] = row[x * 3 + 1];
             input[2 * plane + idx] = row[x * 3 + 0];
@@ -412,15 +413,17 @@ QList<Detection> FaceLandmarker::Impl::runDetector(const QImage &frame)
 
             const int col = i % cols;
             const int row = i / cols;
-            const double cx = (col + bbox[i * 4 + 0]) * stride;
-            const double cy = (row + bbox[i * 4 + 1]) * stride;
-            const double w = std::exp(bbox[i * 4 + 2]) * stride;
-            const double h = std::exp(bbox[i * 4 + 3]) * stride;
+            const double cx = (static_cast<float>(col) + bbox[i * 4 + 0]) * static_cast<float>(stride);
+            const double cy = (static_cast<float>(row) + bbox[i * 4 + 1]) * static_cast<float>(stride);
+            const double w = std::exp(bbox[i * 4 + 2]) * static_cast<float>(stride);
+            const double h = std::exp(bbox[i * 4 + 3]) * static_cast<float>(stride);
 
             Candidate c;
             c.box = QRectF(cx - w / 2.0, cy - h / 2.0, w, h);
-            c.rightEye = QPointF((col + kps[i * 10 + 0]) * stride, (row + kps[i * 10 + 1]) * stride);
-            c.leftEye = QPointF((col + kps[i * 10 + 2]) * stride, (row + kps[i * 10 + 3]) * stride);
+            c.rightEye = QPointF((static_cast<float>(col) + kps[i * 10 + 0]) * static_cast<float>(stride),
+                                 (static_cast<float>(row) + kps[i * 10 + 1]) * static_cast<float>(stride));
+            c.leftEye = QPointF((static_cast<float>(col) + kps[i * 10 + 2]) * static_cast<float>(stride),
+                                (static_cast<float>(row) + kps[i * 10 + 3]) * static_cast<float>(stride));
             c.score = score;
             candidates.append(c);
         }
@@ -448,12 +451,12 @@ QList<Detection> FaceLandmarker::Impl::runDetector(const QImage &frame)
         const QPointF rightEye((c.rightEye.x() - padX) / scale, (c.rightEye.y() - padY) / scale);
         const QPointF leftEye((c.leftEye.x() - padX) / scale, (c.leftEye.y() - padY) / scale);
 
-        Detection d;
-        d.center = center;
-        d.size = std::max(c.box.width(), c.box.height()) / scale * roiScale;
-        d.angle = std::atan2(leftEye.y() - rightEye.y(), leftEye.x() - rightEye.x());
-        d.score = c.score;
-        out.append(d);
+        Detection det;
+        det.center = center;
+        det.size = std::max(c.box.width(), c.box.height()) / scale * roiScale;
+        det.angle = std::atan2(leftEye.y() - rightEye.y(), leftEye.x() - rightEye.x());
+        det.score = c.score;
+        out.append(det);
     }
 
     std::sort(out.begin(), out.end(),
@@ -465,6 +468,7 @@ FaceAnchors FaceLandmarker::Impl::runLandmark(const QImage &frame, const Detecti
 {
     FaceAnchors anchors;
     const int n = landmarkSize;
+    const std::size_t nn = static_cast<std::size_t>(n);
     const double cosA = std::cos(roi.angle);
     const double sinA = std::sin(roi.angle);
 
@@ -477,16 +481,16 @@ FaceAnchors FaceLandmarker::Impl::runLandmark(const QImage &frame, const Detecti
                        roi.center.y() + nx * sinA + ny * cosA);
     };
 
-    std::vector<float> input(size_t(3) * n * n);
-    const size_t plane = size_t(n) * n;
+    std::vector<float> input(3 * nn * nn);
+    const size_t plane = nn * nn;
     for (int y = 0; y < n; ++y) {
         for (int x = 0; x < n; ++x) {
             const QPointF p = toFrame(x + 0.5, y + 0.5);
             float rgb[3];
             sampleRgb(frame, p.x(), p.y(), rgb);
-            const size_t idx = size_t(y) * n + x;
+            const size_t idx = static_cast<std::size_t>(y) * nn + static_cast<std::size_t>(x);
             for (int c = 0; c < 3; ++c)
-                input[c * plane + idx] = rgb[c] / 255.0f;
+                input[static_cast<std::size_t>(c) * plane + idx] = rgb[c] / 255.0f;
         }
     }
 
@@ -585,9 +589,9 @@ FaceAnchors FaceLandmarker::Impl::runLandmark(const QImage &frame, const Detecti
     double maxX = 0.0;
     double maxY = 0.0;
     for (const QPointF &p : oval) {
-        const QPointF d = p - centroid;
-        maxX = std::max(maxX, std::abs(d.x() * c - d.y() * s));
-        maxY = std::max(maxY, std::abs(d.x() * s + d.y() * c));
+        const QPointF delta = p - centroid;
+        maxX = std::max(maxX, std::abs(delta.x() * c - delta.y() * s));
+        maxY = std::max(maxY, std::abs(delta.x() * s + delta.y() * c));
     }
     anchors.faceRx = maxX;
     anchors.faceRy = maxY;

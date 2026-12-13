@@ -181,7 +181,8 @@ void SfxLibrary::finish(const std::shared_ptr<Install> &install)
     }
     setState(install->id, QStringLiteral("installed"));
     publishStatus(install, QStringLiteral("done"), tr("In the media bin"), 1, 0, 0,
-                  DownloadResult{.path = install->path, .assetId = ids.first()});
+                  DownloadResult{.path = install->path, .assetId = ids.first(), .destinationDir = {},
+                                 .kind = {}, .itemId = {}, .id = {}, .addonId = {}});
     emit ready(install->id, ids.first());
 }
 

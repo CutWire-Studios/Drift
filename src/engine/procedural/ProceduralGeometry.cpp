@@ -31,7 +31,7 @@ bool ProceduralMesh::bounds(std::array<float, 3> &mn, std::array<float, 3> &mx) 
     mn = {position[0], position[1], position[2]};
     mx = mn;
     for (std::size_t i = 1; i < n; ++i)
-        for (int a = 0; a < 3; ++a) {
+        for (std::size_t a = 0; a < 3; ++a) {
             mn[a] = std::min(mn[a], position[i * 3 + a]);
             mx[a] = std::max(mx[a], position[i * 3 + a]);
         }
@@ -56,12 +56,12 @@ const std::array<std::uint8_t, 512> &permutation()
     static const std::array<std::uint8_t, 512> table = [] {
         std::array<std::uint8_t, 512> t{};
         std::array<std::uint8_t, 256> p{};
-        for (int i = 0; i < 256; ++i)
+        for (std::size_t i = 0; i < 256; ++i)
             p[i] = std::uint8_t(i);
         std::uint64_t s = 0x5EEDF00DCAFEull;
         for (int i = 255; i > 0; --i)
-            std::swap(p[i], p[splitmix64(s) % std::uint64_t(i + 1)]);
-        for (int i = 0; i < 512; ++i)
+            std::swap(p[static_cast<std::size_t>(i)], p[splitmix64(s) % std::uint64_t(i + 1)]);
+        for (std::size_t i = 0; i < 512; ++i)
             t[i] = p[i & 255];
         return t;
     }();
@@ -85,13 +85,15 @@ float proceduralPerlin(float x, float y, float z)
 {
     const auto &p = permutation();
     const float fx = std::floor(x), fy = std::floor(y), fz = std::floor(z);
-    const int X = int(std::int64_t(fx) & 255), Y = int(std::int64_t(fy) & 255), Z = int(std::int64_t(fz) & 255);
+    const std::size_t X = static_cast<std::size_t>(std::int64_t(fx) & 255);
+    const std::size_t Y = static_cast<std::size_t>(std::int64_t(fy) & 255);
+    const std::size_t Z = static_cast<std::size_t>(std::int64_t(fz) & 255);
     x -= fx;
     y -= fy;
     z -= fz;
     const float u = fade(x), v = fade(y), w = fade(z);
-    const int A = p[X] + Y, AA = p[A] + Z, AB = p[A + 1] + Z;
-    const int B = p[X + 1] + Y, BA = p[B] + Z, BB = p[B + 1] + Z;
+    const std::size_t A = std::size_t(p[X]) + Y, AA = std::size_t(p[A]) + Z, AB = std::size_t(p[A + 1]) + Z;
+    const std::size_t B = std::size_t(p[X + 1]) + Y, BA = std::size_t(p[B]) + Z, BB = std::size_t(p[B + 1]) + Z;
     return lerpf(w,
                  lerpf(v, lerpf(u, grad(p[AA], x, y, z), grad(p[BA], x - 1, y, z)),
                        lerpf(u, grad(p[AB], x, y - 1, z), grad(p[BB], x - 1, y - 1, z))),
@@ -109,7 +111,7 @@ float proceduralSimplex(float x, float y, float z)
     const int i = int(std::floor(x + s)), j = int(std::floor(y + s)), k = int(std::floor(z + s));
     const float t = float(i + j + k) * G3;
     const float x0 = x - (float(i) - t), y0 = y - (float(j) - t), z0 = z - (float(k) - t);
-    int i1, j1, k1, i2, j2, k2;
+    std::size_t i1, j1, k1, i2, j2, k2;
     if (x0 >= y0) {
         if (y0 >= z0) { i1 = 1; j1 = 0; k1 = 0; i2 = 1; j2 = 1; k2 = 0; }
         else if (x0 >= z0) { i1 = 1; j1 = 0; k1 = 0; i2 = 1; j2 = 0; k2 = 1; }
@@ -119,15 +121,18 @@ float proceduralSimplex(float x, float y, float z)
         else if (x0 < z0) { i1 = 0; j1 = 1; k1 = 0; i2 = 0; j2 = 1; k2 = 1; }
         else { i1 = 0; j1 = 1; k1 = 0; i2 = 1; j2 = 1; k2 = 0; }
     }
-    const float x1 = x0 - i1 + G3, y1 = y0 - j1 + G3, z1 = z0 - k1 + G3;
-    const float x2 = x0 - i2 + 2.f * G3, y2 = y0 - j2 + 2.f * G3, z2 = z0 - k2 + 2.f * G3;
+    const float x1 = x0 - static_cast<float>(i1) + G3, y1 = y0 - static_cast<float>(j1) + G3,
+                z1 = z0 - static_cast<float>(k1) + G3;
+    const float x2 = x0 - static_cast<float>(i2) + 2.f * G3, y2 = y0 - static_cast<float>(j2) + 2.f * G3,
+                z2 = z0 - static_cast<float>(k2) + 2.f * G3;
     const float x3 = x0 - 1.f + 3.f * G3, y3 = y0 - 1.f + 3.f * G3, z3 = z0 - 1.f + 3.f * G3;
-    const int ii = i & 255, jj = j & 255, kk = k & 255;
-    auto corner = [&](int di, int dj, int dk, float cx, float cy, float cz) {
+    const std::size_t ii = static_cast<std::size_t>(i & 255), jj = static_cast<std::size_t>(j & 255),
+                      kk = static_cast<std::size_t>(k & 255);
+    auto corner = [&](std::size_t di, std::size_t dj, std::size_t dk, float cx, float cy, float cz) {
         float tt = 0.6f - cx * cx - cy * cy - cz * cz;
         if (tt < 0.f)
             return 0.f;
-        const int *g = g3[perm[ii + di + perm[jj + dj + perm[kk + dk]]] % 12];
+        const int *g = g3[perm[ii + di + std::size_t(perm[jj + dj + std::size_t(perm[kk + dk])])] % 12];
         tt *= tt;
         return tt * tt * (float(g[0]) * cx + float(g[1]) * cy + float(g[2]) * cz);
     };
@@ -1018,7 +1023,7 @@ void fixWinding(ProceduralMesh &m)
         const float e2[3] = {p2[0] - p0[0], p2[1] - p0[1], p2[2] - p0[2]};
         const float n[3] = {e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]};
         float d = 0.f;
-        for (int a = 0; a < 3; ++a)
+        for (std::size_t a = 0; a < 3; ++a)
             d += n[a] * (m.normal[i0 * 3 + a] + m.normal[i1 * 3 + a] + m.normal[i2 * 3 + a]);
         if (d < 0.f)
             std::swap(m.indices[t + 1], m.indices[t + 2]);

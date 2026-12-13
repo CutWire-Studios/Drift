@@ -21,10 +21,10 @@ QString stripPunctuation(const QString &word)
     return out;
 }
 
-QString joinWords(const QList<CueWord> &words, int upTo, int wordsPerLine)
+QString joinWords(const QList<CueWord> &words, qsizetype upTo, int wordsPerLine)
 {
     QString text;
-    for (int i = 0; i < upTo; ++i) {
+    for (qsizetype i = 0; i < upTo; ++i) {
         if (i > 0)
             text += (wordsPerLine > 0 && i % wordsPerLine == 0) ? QLatin1Char('\n') : QLatin1Char(' ');
         text += words.at(i).text;

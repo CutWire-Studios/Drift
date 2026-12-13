@@ -97,7 +97,7 @@ std::shared_ptr<const ModelDrawRequest> makeDrawRequest(const RenderRequest &req
 
     if (asset->rig && !asset->rig->animations.isEmpty()) {
         const int animIndex =
-            qBound(0, request.source.animation, asset->rig->animations.size() - 1);
+            qBound(0, request.source.animation, static_cast<int>(asset->rig->animations.size() - 1));
         const TimeUs durationUs = modelAnimationDurationUs(*asset, animIndex);
         TimeUs animUs = 0;
         // Offset first, then fold by the loop mode against the chosen animation's length.

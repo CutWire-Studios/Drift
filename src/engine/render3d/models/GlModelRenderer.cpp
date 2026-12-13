@@ -427,7 +427,8 @@ void drawModelPrimitives(QOpenGLExtraFunctions *gl, QOpenGLShaderProgram *prog,
         const ModelMaterial &mat = materials.at(qBound(0, prim.material, materials.size() - 1));
         bindModelMaterial(gl, prog, mat, textures, depthWrite, forceBlend);
         gl->glDrawElements(GL_TRIANGLES, prim.indexCount, GL_UNSIGNED_INT,
-                           reinterpret_cast<void *>(qint64(prim.firstIndex) * sizeof(uint32_t)));
+                           reinterpret_cast<void *>(static_cast<uintptr_t>(static_cast<std::size_t>(prim.firstIndex)
+                                                                          * sizeof(uint32_t))));
     };
 
     if (forceBlend) {
@@ -760,7 +761,7 @@ void ensureHeadProxy(GlRuntime &rt, QOpenGLExtraFunctions *gl)
     QVector<float> verts;
     QVector<uint32_t> indices;
     buildUvSphere(24, 16, &verts, &indices);
-    rt.headProxy.indexCount = indices.size();
+    rt.headProxy.indexCount = static_cast<int>(indices.size());
     gl->glGenVertexArrays(1, &rt.headProxy.vao);
     gl->glGenBuffers(1, &rt.headProxy.vbo);
     gl->glGenBuffers(1, &rt.headProxy.ibo);
@@ -785,7 +786,7 @@ bool uploadFaceMeshGpu(GlRuntime &rt, QOpenGLExtraFunctions *gl, const QString &
     if (pos.isEmpty() || rest.indices.isEmpty())
         return false;
 
-    const int vertexCount = pos.size();
+    const int vertexCount = static_cast<int>(pos.size());
     QVector<float> verts(vertexCount * 8);
     for (int i = 0; i < vertexCount; ++i) {
         const QVector3D &p = pos.at(i);
@@ -830,7 +831,7 @@ bool uploadFaceMeshGpu(GlRuntime &rt, QOpenGLExtraFunctions *gl, const QString &
         gl->glBufferSubData(GL_ARRAY_BUFFER, 0, vboBytes, verts.constData());
     }
 
-    const int indexCount = rest.indices.size();
+    const int indexCount = static_cast<int>(rest.indices.size());
     if (gpu.path != path || gpu.indexCount != indexCount) {
         gl->glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, gpu.ibo);
         gl->glBufferData(GL_ELEMENT_ARRAY_BUFFER,

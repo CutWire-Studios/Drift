@@ -199,7 +199,7 @@ QString GoldenFixture::build()
     drift::Project &project = *state.project();
     project.tracks().clear();
     for (int i = 0; i < 8; ++i)
-        project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+        project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
     project.tracks()[6].type = drift::TrackType::Audio;
     addFreeAdjustment(drift::AdjustmentKind::VideoEffects, 0);
     addFreeAdjustment(drift::AdjustmentKind::AudioEffects, 1);
@@ -1192,11 +1192,17 @@ void McpGoldenTest::marketDownloadResults()
     };
     push(QStringLiteral("stock:full"), QStringLiteral("stock"),
          {.path = QStringLiteral("/tmp/a.mp4"), .assetId = QStringLiteral("asset-1"),
-          .destinationDir = QStringLiteral("/tmp"), .hasDestinationDir = true});
-    push(QStringLiteral("stock:bare"), QStringLiteral("stock"), {.hasDestinationDir = true});
+          .destinationDir = QStringLiteral("/tmp"), .kind = {}, .itemId = {}, .id = {}, .addonId = {},
+          .hasDestinationDir = true});
+    push(QStringLiteral("stock:bare"), QStringLiteral("stock"),
+         {.path = {}, .assetId = {}, .destinationDir = {}, .kind = {}, .itemId = {}, .id = {}, .addonId = {},
+          .hasDestinationDir = true});
     push(QStringLiteral("community:look"), QStringLiteral("community"),
-         {.kind = QStringLiteral("look"), .itemId = QStringLiteral("item-1"), .id = QStringLiteral("look-1")});
-    push(QStringLiteral("addon:demo"), QStringLiteral("addon"), {.addonId = QStringLiteral("demo")});
+         {.path = {}, .assetId = {}, .destinationDir = {}, .kind = QStringLiteral("look"),
+          .itemId = QStringLiteral("item-1"), .id = QStringLiteral("look-1"), .addonId = {}});
+    push(QStringLiteral("addon:demo"), QStringLiteral("addon"),
+         {.path = {}, .assetId = {}, .destinationDir = {}, .kind = {}, .itemId = {}, .id = {},
+          .addonId = QStringLiteral("demo")});
     push(QStringLiteral("sfx:none"), QStringLiteral("sfx"), {});
 
     // DownloadCenter keeps jobs in a QHash, so the reply order changes between runs.

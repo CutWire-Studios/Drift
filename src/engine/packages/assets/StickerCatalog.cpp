@@ -74,12 +74,12 @@ bool loadPackage(const QString &dir, StickerPack *out)
     }
 
     for (const StickerManifestSticker &item : root->stickers.value_or(std::vector<StickerManifestSticker>())) {
-        const QString file = item.file.value_or(QString());
+        const QString entryFile = item.file.value_or(QString());
         const QString id = item.id.value_or(QString());
-        if (file.isEmpty() || id.isEmpty())
+        if (entryFile.isEmpty() || id.isEmpty())
             continue;
 
-        const QString path = QDir(dir).filePath(file);
+        const QString path = QDir(dir).filePath(entryFile);
         if (!QFileInfo::exists(path))
             continue;
 

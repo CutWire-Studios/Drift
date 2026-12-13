@@ -547,8 +547,8 @@ QString PlaybackEngine::decodeMode() const
 QList<drift::DecodeModeOption> PlaybackEngine::decodeModes() const
 {
     QList<drift::DecodeModeOption> modes;
-    modes.append({.id = QStringLiteral("auto"), .label = tr("Auto")});
-    modes.append({.id = QStringLiteral("software"), .label = tr("Software")});
+    modes.append({.id = QStringLiteral("auto"), .label = tr("Auto"), .note = {}});
+    modes.append({.id = QStringLiteral("software"), .label = tr("Software"), .note = {}});
     // Only backends whose device opens here, so every listed choice is one that runs.
     for (const drift::hwaccel::Backend backend : drift::hwaccel::availableDecodeBackends()) {
         const drift::hwaccel::RenderMatchInfo match = drift::hwaccel::describeRenderMatch(backend);

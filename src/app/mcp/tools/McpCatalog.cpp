@@ -744,7 +744,7 @@ QJsonObject searchOps(const QString &q, int limit, bool schema)
 
 QString homepageHtml()
 {
-    const QJsonObject cat = catalogPayload({.brief = true, .endpoints = true});
+    const QJsonObject cat = catalogPayload({.brief = true, .guide = {}, .endpoints = true});
     QString body = QStringLiteral(
         "<!doctype html><meta charset=utf-8><title>Drift MCP</title>"
         "<body style='font:14px/1.45 system-ui;max-width:42rem;margin:2rem auto;padding:0 1rem'>"

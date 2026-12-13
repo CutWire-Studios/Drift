@@ -25,7 +25,7 @@ QList<BeatCutSlot> planBeatCut(const QList<double> &beats, const QList<double> &
 
     const int step = qMax(1, options.beatsPerCut);
     const int perBar = qMax(1, options.beatsPerBar);
-    const double period = (beats.last() - beats.first()) / (beats.size() - 1);
+    const double period = (beats.last() - beats.first()) / static_cast<double>(beats.size() - 1);
     const double minFirst = 0.5 * period;
 
     int anchor = -1;
@@ -47,7 +47,7 @@ QList<BeatCutSlot> planBeatCut(const QList<double> &beats, const QList<double> &
     if (options.endSeconds - bounds.last() >= 0.5 * period * step)
         bounds.append(options.endSeconds);
 
-    const int count = qMin<int>(bounds.size() - 1, available.size());
+    const qsizetype count = qMin<qsizetype>(bounds.size() - 1, available.size());
     for (int i = 0; i < count; ++i) {
         const double slot = bounds.at(i + 1) - bounds.at(i);
         const double len = qMin(slot, available.at(i));

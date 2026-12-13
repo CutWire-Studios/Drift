@@ -32,7 +32,7 @@ TimeUs parseTimecode(const QString &tc, double fps)
     const qint64 f = parts[3].toLongLong();
 
     const double effectiveFps = fps > 0.0 ? fps : 24.0;
-    const double totalFrames = (h * 3600.0 + m * 60.0 + s) * effectiveFps + static_cast<double>(f);
+    const double totalFrames = (static_cast<double>(h) * 3600.0 + static_cast<double>(m) * 60.0 + static_cast<double>(s)) * effectiveFps + static_cast<double>(f);
     return static_cast<TimeUs>(llround((totalFrames * 1000000.0) / effectiveFps));
 }
 

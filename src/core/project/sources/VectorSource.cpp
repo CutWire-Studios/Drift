@@ -274,7 +274,7 @@ bool parseSvgOverrideKey(const QString &slot, SvgOverrideKey *out)
 {
     if (!slot.startsWith(QLatin1String("svg.")))
         return false;
-    const int dot = slot.lastIndexOf(QLatin1Char('.'));
+    const qsizetype dot = slot.lastIndexOf(QLatin1Char('.'));
     const QString prop = slot.mid(dot + 1);
     if (!svgOverrideProps().contains(prop))
         return false;
@@ -326,7 +326,7 @@ bool splitSlotChannel(const VectorSource &source, const QString &key, QString *s
         *channel = QChar();
         return true;
     }
-    const int dot = key.lastIndexOf(QLatin1Char('.'));
+    const qsizetype dot = key.lastIndexOf(QLatin1Char('.'));
     if (dot < 0 || dot + 2 != key.size() || !channels.contains(key.at(dot + 1)))
         return false;
     const QString base = key.left(dot);
@@ -398,16 +398,16 @@ bool setVectorSlotScalar(VectorSource &source, const QString &key, double value)
     const double clamped = qBound(0.0, value, 1.0);
     switch (channel.toLatin1()) {
     case 'r':
-        v.color.setRedF(clamped);
+        v.color.setRedF(static_cast<float>(clamped));
         break;
     case 'g':
-        v.color.setGreenF(clamped);
+        v.color.setGreenF(static_cast<float>(clamped));
         break;
     case 'b':
-        v.color.setBlueF(clamped);
+        v.color.setBlueF(static_cast<float>(clamped));
         break;
     default:
-        v.color.setAlphaF(clamped);
+        v.color.setAlphaF(static_cast<float>(clamped));
         break;
     }
     return true;

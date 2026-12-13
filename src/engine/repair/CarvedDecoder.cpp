@@ -119,16 +119,16 @@ CarvedDecoder::Stats CarvedDecoder::decodeRange(const std::vector<CarvedNal> &na
     first = std::clamp(first, 0, int(units.size()) - 1);
     last = std::clamp(last, first, int(units.size()) - 1);
     int start = first;
-    while (start > 0 && !units[start].key)
+    while (start > 0 && !units[static_cast<size_t>(start)].key)
         --start;
-    if (!units[start].key)
+    if (!units[static_cast<size_t>(start)].key)
         return stats; // nothing before the first keyframe can be decoded
     avcodec_flush_buffers(m_ctx.get());
     bool stop = false;
     for (int i = start; i <= last && !stop; ++i) {
         if (cancel && cancel->load(std::memory_order_relaxed))
             return stats;
-        if (!send(annexB(nals, units[i]), i, stats, onFrame, stop))
+        if (!send(annexB(nals, units[static_cast<size_t>(i)]), i, stats, onFrame, stop))
             break;
     }
     if (!stop) {
@@ -150,11 +150,11 @@ CarvedDecoder::Stats CarvedDecoder::decodeKeys(const std::vector<CarvedNal> &nal
     last = std::clamp(last, first, int(units.size()) - 1);
     bool stop = false;
     for (int i = first; i <= last && !stop; ++i) {
-        if (!units[i].key)
+        if (!units[static_cast<size_t>(i)].key)
             continue;
         if (cancel && cancel->load(std::memory_order_relaxed))
             break;
-        send(annexB(nals, units[i]), i, stats, onFrame, stop);
+        send(annexB(nals, units[static_cast<size_t>(i)]), i, stats, onFrame, stop);
         // Drain so the keyframe comes out now, then reset for the next one.
         if (!stop) {
             avcodec_send_packet(m_ctx.get(), nullptr);

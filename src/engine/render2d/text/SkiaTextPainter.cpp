@@ -48,11 +48,6 @@ SkRect toSkRect(const QRectF &r)
     return SkRect::MakeXYWH(float(r.x()), float(r.y()), float(r.width()), float(r.height()));
 }
 
-QRectF fromSkRect(const SkRect &r)
-{
-    return QRectF(r.left(), r.top(), r.width(), r.height());
-}
-
 // One laid-out piece with its geometry already in Skia form, so paint() only issues draws.
 struct Piece
 {
@@ -101,12 +96,13 @@ std::shared_ptr<const BlockGeometry> geometryFor(const text::FragmentSet &set)
         piece.role = word.role;
         piece.markColor = word.markColor;
         if (word.geometry) {
-            const text::PieceGeometry &geometry = *word.geometry;
+            const text::PieceGeometry &pieceGeometry = *word.geometry;
             if (word.colour) {
-                piece.emoji = SkTextBlob::MakeFromPosGlyphs(geometry.glyphs, geometry.positions, geometry.font);
+                piece.emoji = SkTextBlob::MakeFromPosGlyphs(pieceGeometry.glyphs, pieceGeometry.positions,
+                                                            pieceGeometry.font);
             } else {
-                piece.glyphs = geometry.path;
-                piece.font = geometry.font;
+                piece.glyphs = pieceGeometry.path;
+                piece.font = pieceGeometry.font;
             }
         }
         geometry->pieces.append(piece);
@@ -203,7 +199,7 @@ sk_sp<SkShader> wipeShader(const QRectF &box, double angleDeg, double progress, 
 QColor withAlpha(const QColor &c, double factor)
 {
     QColor out = c;
-    out.setAlphaF(qBound(0.0, c.alphaF() * factor, 1.0));
+    out.setAlphaF(static_cast<float>(qBound(0.0, c.alphaF() * factor, 1.0)));
     return out;
 }
 
@@ -408,7 +404,7 @@ private:
             SkPaint paint;
             paint.setAntiAlias(true);
             paint.setColor(SkColorSetARGB(uint8_t(qBound(0, qRound(props(i).opacity * 255.0), 255)),
-                                          code(i, m_pieces.size()), code(piece.wordIndex, words),
+                                          code(i, static_cast<int>(m_pieces.size())), code(piece.wordIndex, words),
                                           code(piece.line, lines)));
             canvas.save();
             canvas.concat(m_matrices.at(i));
@@ -901,7 +897,7 @@ private:
                 continue;
             QColor color = echo.color;
             if (echo.rainbow)
-                color = QColor::fromHsvF(std::fmod(f / count * 0.85, 1.0), 0.85, 1.0);
+                color = QColor::fromHsvF(static_cast<float>(std::fmod(f / count * 0.85, 1.0)), 0.85f, 1.0f);
             stroke.setColor(toSkColor(withAlpha(color, alpha)));
             canvas.save();
             canvas.translate(float(echo.offsetX * f * m_scale), float(echo.offsetY * f * m_scale));
@@ -1527,7 +1523,7 @@ TextPainterResult makeTextPainter(const Clip &clip, const QString &text, const Q
 int textGrainsCacheCount()
 {
     QMutexLocker lock(&g_grainsMutex);
-    return g_grainsCache.count();
+    return static_cast<int>(g_grainsCache.count());
 }
 
 void clearTextGeometryCache()

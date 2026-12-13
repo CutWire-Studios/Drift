@@ -145,10 +145,11 @@ drift::VectorSlotValue slotValueFromVariant(const QVariant &v, drift::VectorSlot
 {
     if (v.userType() == QMetaType::QVariantMap) {
         const QVariantMap m = v.toMap();
-        if (m.contains(QStringLiteral("type")))
+        if (m.contains(QStringLiteral("type"))) {
             if (auto slot = drift::VectorSlotValue::fromJson(QJsonObject::fromVariantMap(m)))
                 return *slot;
             return {};
+        }
     }
     switch (hint) {
     case drift::VectorSlotValue::Type::Color:
@@ -1165,7 +1166,7 @@ drift::Model3dSourceView model3dSourceToView(const drift::Model3dSource &m, drif
 }
 
 QList<QPair<QString, double>> legacyModel3dPoseWrites(const drift::Clip &clip, const QString &key,
-                                                      double value, drift::TimeUs relative,
+                                                      double value, drift::TimeUs /*relative*/,
                                                       double projectHeight)
 {
     if (clip.type != drift::ClipType::Model3d)
@@ -1837,7 +1838,7 @@ void fitClipLayoutToCanvas(drift::Clip &clip, int mediaW, int mediaH, int canvas
     clip.frameH = mediaH * scale;
 }
 
-void placeModelClipLayout(drift::Clip &clip, int canvasW, int canvasH)
+void placeModelClipLayout(drift::Clip &clip, int canvasH)
 {
     const QSizeF face =
         drift::modelClipFaceSize(clip.model3d.aabbMin, clip.model3d.aabbMax, 0.5 * canvasH);
@@ -1906,7 +1907,7 @@ void applyAssetLayout(drift::Clip &clip, const drift::AssetView &asset, int canv
         }
     }
     if (clip.type == drift::ClipType::Model3d)
-        placeModelClipLayout(clip, canvasW, canvasH);
+        placeModelClipLayout(clip, canvasH);
     else
         fitClipLayoutToCanvas(clip, mediaW, mediaH, canvasW, canvasH);
     clip.rotationCorrection = asset.rotationCorrection;

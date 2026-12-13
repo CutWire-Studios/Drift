@@ -574,7 +574,7 @@ IndexWalk walkIsoBmff(RepairFile &file, const std::atomic<bool> *cancel)
     while (at + 8 <= fileSize) {
         if (cancel && cancel->load(std::memory_order_relaxed))
             return walk;
-        const uint8_t *h = file.peek(at, std::min<int64_t>(16, fileSize - at));
+        const uint8_t *h = file.peek(at, static_cast<int>(std::min<int64_t>(16, fileSize - at)));
         if (!h)
             break;
         uint64_t size = rd32(h);

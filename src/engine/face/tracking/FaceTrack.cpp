@@ -344,7 +344,7 @@ FaceAnchors FaceTrack::sample(TimeUs relativeUs, int faceIndex) const
         const FaceTrackFrame &f = frames.first();
         return faceIndex < f.faces.size() ? f.faces.at(faceIndex) : FaceAnchors{};
     }
-    if (exact >= frames.size() - 1) {
+    if (exact >= static_cast<double>(frames.size() - 1)) {
         const FaceTrackFrame &f = frames.last();
         return faceIndex < f.faces.size() ? f.faces.at(faceIndex) : FaceAnchors{};
     }
@@ -547,7 +547,7 @@ struct SmoothAccumulator
 
 void smoothFaceTrack(FaceTrack *track, int radius)
 {
-    const int frameCount = track->frames.size();
+    const qsizetype frameCount = track->frames.size();
     if (frameCount < 3 || radius < 1)
         return;
 

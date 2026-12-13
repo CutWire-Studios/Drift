@@ -185,8 +185,8 @@ sk_sp<SkShader> gradientShaderFor(const TextGradient &g, const QRectF &box, doub
         return nullptr;
     std::vector<SkColor4f> colors;
     std::vector<float> positions;
-    colors.reserve(g.stops.size());
-    positions.reserve(g.stops.size());
+    colors.reserve(static_cast<std::size_t>(g.stops.size()));
+    positions.reserve(static_cast<std::size_t>(g.stops.size()));
     float last = 0.0f;
     for (const TextGradientStop &stop : g.stops) {
         colors.push_back(SkColor4f::FromColor(toSkColor(stop.color)));

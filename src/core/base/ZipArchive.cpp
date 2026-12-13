@@ -9,8 +9,6 @@ namespace {
 
 constexpr quint32 kZipLocalHeaderMagic = 0x04034b50;
 constexpr quint32 kZipCentralDirMagic = 0x02014b50;
-constexpr quint32 kZipEOCDMagic = 0x06054b50;
-
 quint16 readU16(const char *p)
 {
     const auto *b = reinterpret_cast<const uchar *>(p);
@@ -43,7 +41,7 @@ qint64 findEOCD(QFile &file)
         return -1;
 
     const QByteArray buf = file.read(scanLen);
-    for (int i = buf.size() - 22; i >= 0; --i) {
+    for (qsizetype i = buf.size() - 22; i >= 0; --i) {
         if (static_cast<uchar>(buf[i]) == 0x50
             && static_cast<uchar>(buf[i + 1]) == 0x4b
             && static_cast<uchar>(buf[i + 2]) == 0x05
@@ -100,7 +98,7 @@ QByteArray decompressRawDeflate(const QByteArray &compressed, quint32 uncompress
         strm.next_out = reinterpret_cast<Bytef *>(buffer);
         strm.avail_out = sizeof(buffer);
         ret = inflate(&strm, Z_NO_FLUSH);
-        const int have = sizeof(buffer) - strm.avail_out;
+        const qsizetype have = static_cast<qsizetype>(sizeof(buffer) - strm.avail_out);
         if (have > 0)
             out.append(buffer, have);
         if (ret == Z_STREAM_END)

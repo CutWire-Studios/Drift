@@ -164,7 +164,7 @@ void CurveGraphModel::setupPolyline()
     m_gridY = {0.25, 0.5, 0.75};
     m_emphasisY = {};
     m_gridLabelSuffix.clear();
-    m_points = {GraphPoint{0, 0}, GraphPoint{1, 1}};
+    m_points = {GraphPoint{0, 0, {}, false, false, false, true, {}}, GraphPoint{1, 1, {}, false, false, false, true, {}}};
     applyLocks();
     resetView();
     emit setupChanged();
@@ -193,7 +193,7 @@ void CurveGraphModel::setupSpeed(double minSpeed, double maxSpeed)
     m_gridY = {0.1, 0.5, 1, 2, 5, 10, 25, 100};
     m_emphasisY = {1};
     m_gridLabelSuffix = QStringLiteral("×");
-    m_points = {GraphPoint{0, 1}, GraphPoint{1, 1}};
+    m_points = {GraphPoint{0, 1, {}, false, false, false, true, {}}, GraphPoint{1, 1, {}, false, false, false, true, {}}};
     applyLocks();
     resetView();
     emit setupChanged();
@@ -223,7 +223,7 @@ void CurveGraphModel::setupColor(bool hue, std::function<double(double)> eval)
     m_gridY = {};
     m_emphasisY = {};
     m_gridLabelSuffix.clear();
-    m_points = {GraphPoint{0, hue ? 0.5 : 0.0}, GraphPoint{1, hue ? 0.5 : 1.0}};
+    m_points = {GraphPoint{0, hue ? 0.5 : 0.0, {}, false, false, false, true, {}}, GraphPoint{1, hue ? 0.5 : 1.0, {}, false, false, false, true, {}}};
     applyLocks();
     resetView();
     emit setupChanged();
@@ -1385,10 +1385,10 @@ void CurveGraphModel::resetCurve()
             m_points[1].t = {-1.0 / 3.0, -1.0 / 3.0, 0, 0};
             break;
         case Kind::Polyline:
-            m_points = {GraphPoint{0, 0}, GraphPoint{1, 1}};
+            m_points = {GraphPoint{0, 0, {}, false, false, false, true, {}}, GraphPoint{1, 1, {}, false, false, false, true, {}}};
             break;
         case Kind::Speed:
-            m_points = {GraphPoint{0, 1}, GraphPoint{1, 1}};
+            m_points = {GraphPoint{0, 1, {}, false, false, false, true, {}}, GraphPoint{1, 1, {}, false, false, false, true, {}}};
             break;
         case Kind::Color:
             m_points = {GraphPoint{0, m_hue ? 0.5 : 0.0, {}, true, false, false, false, QStringLiteral("spline")},

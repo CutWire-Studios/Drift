@@ -151,8 +151,8 @@ Expected<> renderReversed(const QString &sourcePath, TimeUs coverInUs, TimeUs co
 
         // Descending source order is what makes the file play backwards; each frame keeps the
         // exact mirror of its own timestamp, so the mapping holds on variable-rate sources.
-        for (int i = int(batch.size()) - 1; i >= 0; --i) {
-            if (const auto written = encoder.writeFrame(batch[i].get(), coverOutTs - batch[i]->pts);
+        for (size_t i = batch.size(); i > 0; --i) {
+            if (const auto written = encoder.writeFrame(batch[i - 1].get(), coverOutTs - batch[i - 1]->pts);
                 !written) {
                 encoder.abort();
                 return written;

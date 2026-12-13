@@ -211,7 +211,7 @@ void Transform3dTest::migrationKeepsClipWorldMatrices()
     clip.scaleX.setKeyframe(0, oldRect.width());
     clip.scaleY.setKeyframe(0, oldRect.height());
     old.tracks().clear();
-    old.tracks().append(drift::Track{.type = drift::TrackType::Shape});
+    old.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Shape, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
     old.tracks()[0].clips.append(clip);
 
     // The file as format 21 wrote it: same JSON, the old version number.
@@ -338,7 +338,7 @@ void Transform3dTest::migrationKeepsPerspectiveAndConvertsCameras()
 {
     drift::Project old;
     old.tracks().clear();
-    old.tracks().append(drift::Track{.type = drift::TrackType::Shape});
+    old.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Shape, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
 
     drift::Clip lensless;
     lensless.id = QStringLiteral("lensless");

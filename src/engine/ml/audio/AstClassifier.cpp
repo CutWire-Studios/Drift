@@ -255,7 +255,7 @@ QString AstClassifier::labelName(int index) const
 
 int AstClassifier::labelIndex(const QString &label) const
 {
-    return d->labels.indexOf(label);
+    return static_cast<int>(d->labels.indexOf(label));
 }
 
 AstSummary AstClassifier::summarise(const std::vector<float> &p, int topCount, float minProbability) const

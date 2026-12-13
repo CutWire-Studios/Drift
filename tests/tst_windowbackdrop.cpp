@@ -32,7 +32,7 @@ bool WindowBackdropTest::writeTheme(const QString &path, const char *json)
     QFile file(path);
     if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate))
         return false;
-    return file.write(json) == qstrlen(json);
+    return file.write(json) == static_cast<qint64>(qstrlen(json));
 }
 
 void WindowBackdropTest::supportedBackdropsMatchPlatform()

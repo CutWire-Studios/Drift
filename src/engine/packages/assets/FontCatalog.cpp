@@ -64,7 +64,7 @@ struct FontFamilyJson
 namespace {
 
 QList<FontFamilyEntry> g_catalog;
-QHash<QString, int> g_familyIndex; // lowercased family name -> index
+QHash<QString, qsizetype> g_familyIndex; // lowercased family name -> index
 QMutex g_mutex;
 bool g_initialized = false;
 
@@ -326,7 +326,7 @@ bool removeUserFont(const QString &family)
 {
     QMutexLocker lock(&g_userMutex);
     bool removed = false;
-    for (int i = g_userFonts.size() - 1; i >= 0; --i) {
+    for (qsizetype i = g_userFonts.size() - 1; i >= 0; --i) {
         const UserFont &font = g_userFonts.at(i);
         if (!font.families.contains(family))
             continue;

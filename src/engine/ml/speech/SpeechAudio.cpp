@@ -49,11 +49,12 @@ std::vector<float> readMono(const QString &path, TimeUs inUs, TimeUs outUs, int 
         if (got <= 0)
             break;
         const size_t base = mono.size();
-        mono.resize(base + got);
-        for (int i = 0; i < got; ++i)
-            mono[base + i] = 0.5f * (stereo[i * 2] + stereo[i * 2 + 1]);
+        const size_t gotCount = static_cast<size_t>(got);
+        mono.resize(base + gotCount);
+        for (size_t i = 0; i < gotCount; ++i)
+            mono[base + i] = 0.5f * (stereo[static_cast<qsizetype>(i * 2)] + stereo[static_cast<qsizetype>(i * 2 + 1)]);
         pos += (static_cast<int64_t>(got) * kUsPerSecond) / sampleRate;
-        if (progress && !progress(std::min(1.0, static_cast<double>(pos - inUs) / spanUs))) {
+        if (progress && !progress(std::min(1.0, static_cast<double>(pos - inUs) / static_cast<double>(spanUs)))) {
             if (cancelled)
                 *cancelled = true;
             return {};

@@ -50,7 +50,9 @@ drift::MaskView sampleMask()
     mask.points = {{0.1, 0.2, 0, 0, 0, 0, QStringLiteral("corner")}, {0.5, 0.5, 0.1, 0.1, 0.2, 0.2, QStringLiteral("smooth")}};
     mask.animated = true;
     mask.pathKeyCount = 2;
-    mask.keyframes = {{QStringLiteral("x"), {{0.0, 0.5}, {1.0, 0.25}}}, {QStringLiteral("feather"), {{0.5, 3.0}}}};
+    mask.keyframes = {{QStringLiteral("x"),
+                       {{0.0, 0.5, 0, 0, 0, 0, false, false, {}, false, {}}, {1.0, 0.25, 0, 0, 0, 0, false, false, {}, false, {}}}},
+                      {QStringLiteral("feather"), {{0.5, 3.0, 0, 0, 0, 0, false, false, {}, false, {}}}}};
     return mask;
 }
 

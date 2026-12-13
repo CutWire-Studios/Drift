@@ -285,8 +285,8 @@ bool buildFilterGraph(const AVCodecContext *dec, const AVStream *stream, const Q
     ok = ok && avfilter_graph_segment_init(segment, 0) >= 0
         && avfilter_graph_segment_link(segment, 0, &freeInputs, &freeOutputs) >= 0
         && freeInputs && !freeInputs->next && freeOutputs && !freeOutputs->next
-        && avfilter_link(src, 0, freeInputs->filter_ctx, freeInputs->pad_idx) >= 0
-        && avfilter_link(freeOutputs->filter_ctx, freeOutputs->pad_idx, sink, 0) >= 0
+        && avfilter_link(src, 0, freeInputs->filter_ctx, static_cast<unsigned int>(freeInputs->pad_idx)) >= 0
+        && avfilter_link(freeOutputs->filter_ctx, static_cast<unsigned int>(freeOutputs->pad_idx), sink, 0) >= 0
         && avfilter_graph_config(graph.get(), nullptr) >= 0;
     avfilter_inout_free(&freeInputs);
     avfilter_inout_free(&freeOutputs);
@@ -888,7 +888,7 @@ bool isAudioContainer(const QString &container)
             break;
 
         const int maxOut = swr_get_out_samples(swr.get(), frame->nb_samples);
-        scratch.resize(std::max(0, maxOut) * channels);
+        scratch.resize(static_cast<size_t>(std::max(0, maxOut) * channels));
         uint8_t *outData[1] = {reinterpret_cast<uint8_t *>(scratch.data())};
         const int converted = swr_convert(swr.get(), outData, maxOut,
                                           const_cast<const uint8_t **>(frame->data), frame->nb_samples);
@@ -1645,7 +1645,7 @@ void Mp4Writer::teardown()
             return true;
         }
         const int maxOut = swr_get_out_samples(swr.get(), decoded->nb_samples);
-        pcm.resize(std::max(0, maxOut) * 2);
+        pcm.resize(static_cast<size_t>(std::max(0, maxOut) * 2));
         uint8_t *outData[1] = {reinterpret_cast<uint8_t *>(pcm.data())};
         const int converted = swr_convert(swr.get(), outData, maxOut,
                                           const_cast<const uint8_t **>(decoded->data),
@@ -2147,7 +2147,7 @@ Expected<> remuxRange(const QString &input, const QString &output, TimeUs inUs, 
         const bool isRef = si == ref;
         const int64_t dts = packet->dts != AV_NOPTS_VALUE ? packet->dts : packet->pts;
         const int64_t pts = packet->pts != AV_NOPTS_VALUE ? packet->pts : packet->dts;
-        if (map[si] < 0 || pts == AV_NOPTS_VALUE) {
+        if (map[static_cast<size_t>(si)] < 0 || pts == AV_NOPTS_VALUE) {
             av_packet_unref(packet.get());
             continue;
         }
@@ -2177,8 +2177,8 @@ Expected<> remuxRange(const QString &input, const QString &output, TimeUs inUs, 
         packet->pts -= shift;
         if (packet->dts != AV_NOPTS_VALUE)
             packet->dts -= shift;
-        av_packet_rescale_ts(packet.get(), ist->time_base, out->streams[map[si]]->time_base);
-        packet->stream_index = map[si];
+        av_packet_rescale_ts(packet.get(), ist->time_base, out->streams[map[static_cast<size_t>(si)]]->time_base);
+        packet->stream_index = map[static_cast<size_t>(si)];
         packet->pos = -1;
         const int wrc = av_interleaved_write_frame(out.get(), packet.get());
         av_packet_unref(packet.get());
@@ -2187,7 +2187,7 @@ Expected<> remuxRange(const QString &input, const QString &output, TimeUs inUs, 
             ok = false;
             break;
         }
-        if (isRef && span > 0 && onProgress && !onProgress(std::clamp((ptsUs - startUs) / span, 0.0, 1.0))) {
+        if (isRef && span > 0 && onProgress && !onProgress(std::clamp(static_cast<double>(ptsUs - startUs) / span, 0.0, 1.0))) {
             error = trEdit("Cancelled");
             ok = false;
         }

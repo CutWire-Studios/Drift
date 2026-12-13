@@ -1090,26 +1090,6 @@ void setClipFrameBox(drift::Clip &clip, double x, double y, double w, double h)
 }
 
 } // namespace drift::appdetail
-namespace {
-
-// Both halves of a split keep the same effects, but only one keeps the original clip id. Where the
-// surviving half is given a fresh id, the adjustment would be left pinned to an id nothing answers
-// to and syncLinkedAdjustments would quietly unlink it.
-void repointLinkedAdjustments(drift::Project &project, int parentTrackIndex, const QString &fromClipId,
-                              const QString &toClipId)
-{
-    if (fromClipId.isEmpty() || toClipId.isEmpty() || fromClipId == toClipId)
-        return;
-
-    for (const int laneIndex : drift::adjustmentLaneIndexes(project, parentTrackIndex)) {
-        drift::Track &lane = project.tracks()[laneIndex];
-        for (drift::Clip &adjustment : lane.clips) {
-            if (adjustment.linkedClipId == fromClipId)
-                adjustment.linkedClipId = toClipId;
-        }
-    }
-}
-} // namespace
 
 ClipView AppController::clipToView(const drift::Clip &clip, const drift::Clip *videoEffectHost,
                                    const drift::Clip *audioEffectHost,

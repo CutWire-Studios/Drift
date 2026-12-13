@@ -191,7 +191,7 @@ Expected<> AudioFileWriter::writeFrames(const float *interleaved, int frames)
     if (frames <= 0)
         return {};
 
-    d->pending.insert(d->pending.end(), interleaved, interleaved + size_t(frames) * d->channels);
+    d->pending.insert(d->pending.end(), interleaved, interleaved + size_t(frames) * size_t(d->channels));
 
     const size_t block = size_t(d->frameSize) * size_t(d->channels);
     size_t offset = 0;
@@ -200,7 +200,7 @@ Expected<> AudioFileWriter::writeFrames(const float *interleaved, int frames)
             return result;
         offset += block;
     }
-    d->pending.erase(d->pending.begin(), d->pending.begin() + offset);
+    d->pending.erase(d->pending.begin(), d->pending.begin() + static_cast<std::ptrdiff_t>(offset));
     return {};
 }
 

@@ -168,7 +168,7 @@ namespace {
 QColor withAlpha(const QColor &c, double factor)
 {
     QColor out = c;
-    out.setAlphaF(qBound(0.0, c.alphaF() * factor, 1.0));
+    out.setAlphaF(static_cast<float>(qBound(0.0, c.alphaF() * factor, 1.0)));
     return out;
 }
 
@@ -184,17 +184,17 @@ void applyShadingPaint(SkPaint &paint, const TextPaint &tp, const QRectF &box, d
         paint.setColor(toSkColor(withAlpha(tp.color, alpha)));
         break;
     case TextPaintKind::Gradient:
-        paint.setColor(SkColorSetARGB(qRound(alpha * 255.0), 0, 0, 0));
+        paint.setColor(SkColorSetARGB(static_cast<unsigned int>(qRound(alpha * 255.0)), 0u, 0u, 0u));
         paint.setShader(gradientShaderFor(tp.gradient, box, timeSec));
         break;
     case TextPaintKind::Texture:
-        paint.setColor(SkColorSetARGB(qRound(alpha * 255.0), 0, 0, 0));
+        paint.setColor(SkColorSetARGB(static_cast<unsigned int>(qRound(alpha * 255.0)), 0u, 0u, 0u));
         paint.setShader(textureShaderFor(tp.texture, box));
         if (!paint.getShader())
             paint.setColor(toSkColor(withAlpha(tp.color, alpha)));
         break;
     case TextPaintKind::Effect: {
-        paint.setColor(SkColorSetARGB(qRound(alpha * 255.0), 0, 0, 0));
+        paint.setColor(SkColorSetARGB(static_cast<unsigned int>(qRound(alpha * 255.0)), 0u, 0u, 0u));
         sk_sp<SkShader> base = SkShaders::Color(toSkColor(tp.color));
         paint.setShader(effectShaderFor(tp.effect, std::move(base), box, timeSec, progress, frameRate));
         if (!paint.getShader())
@@ -265,7 +265,7 @@ sk_sp<SkPathEffect> strokePathEffectFor(const TextShadingLayer &layer, double st
     const QList<double> pattern = strokeDashIntervals(layer.dash);
     if (!pattern.isEmpty() && strokeWidthPx > 0.0) {
         std::vector<SkScalar> intervals;
-        intervals.reserve(pattern.size());
+        intervals.reserve(static_cast<std::size_t>(pattern.size()));
         for (double run : pattern)
             intervals.push_back(float(qMax(0.01, run) * strokeWidthPx));
         sk_sp<SkPathEffect> dash = SkDashPathEffect::Make(SkSpan<const SkScalar>(intervals),

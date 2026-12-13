@@ -2104,7 +2104,7 @@ void AssetLibrary::linkProxy(const QString &assetId, const QUrl &file)
         QString pattern;
         QString error;
         int otherMatches = 0;
-        const auto seconds = [this](drift::TimeUs us) {
+        const auto seconds = [](drift::TimeUs us) {
             return tr("%1 s").arg(QString::number(drift::usToSeconds(us), 'f', 2));
         };
 

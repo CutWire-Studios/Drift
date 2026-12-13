@@ -126,7 +126,7 @@ QString styleProperty(const QXmlStreamAttributes &attrs, const QString &name)
     if (!direct.isEmpty())
         return direct;
     for (const QString &declaration : attrs.value(QStringLiteral("style")).toString().split(u';')) {
-        const int colon = declaration.indexOf(u':');
+        const qsizetype colon = declaration.indexOf(u':');
         if (colon > 0 && declaration.left(colon).trimmed() == name)
             return declaration.mid(colon + 1).trimmed();
     }

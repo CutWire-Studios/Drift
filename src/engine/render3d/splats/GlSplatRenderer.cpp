@@ -387,7 +387,8 @@ GlTarget drawSplatClip(GlRuntime &rt, QOpenGLExtraFunctions *gl, const model3d::
 
         prog->bind();
         prog->setUniformValue("u_mvp", mvp);
-        prog->setUniformValue("u_halfViewport", QVector2D(outW * 0.5f, outH * 0.5f));
+        prog->setUniformValue("u_halfViewport",
+                              QVector2D(static_cast<float>(outW) * 0.5f, static_cast<float>(outH) * 0.5f));
         prog->setUniformValue("u_width", splat->texWidth);
         prog->setUniformValue("u_splats", 0);
         gl->glActiveTexture(GL_TEXTURE0);

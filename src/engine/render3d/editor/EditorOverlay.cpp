@@ -40,7 +40,7 @@ void addDashed(QList<EditorLine> &out, const QVector3D &a, const QVector3D &b, c
         return;
     const int pieces = std::clamp(int(length / dash), 1, 64);
     for (int i = 0; i < pieces; i += 2)
-        addLine(out, a + (b - a) * (float(i) / pieces), a + (b - a) * (float(i + 1) / pieces), color, width);
+        addLine(out, a + (b - a) * (float(i) / float(pieces)), a + (b - a) * (float(i + 1) / float(pieces)), color, width);
 }
 
 void addCircle(QList<EditorLine> &out, const QVector3D &centre, const QVector3D &u, const QVector3D &v,
@@ -157,8 +157,8 @@ QList<EditorLine> buildEditorOverlay(const EditorOverlayInput &input)
         right.normalize();
         const QVector3D up = QVector3D::crossProduct(right, forward);
         // The far plane can sit at 1e5; the frame drawn is the one at the target, capped by it.
-        const float reach = float(std::min(double(focus), f.farPlane));
-        const float halfH = reach * float(std::tan(f.fov * 0.5));
+        const float farReach = float(std::min(double(focus), f.farPlane));
+        const float halfH = farReach * float(std::tan(f.fov * 0.5));
         const float halfW = halfH * float(f.aspect);
         const auto plane = [&](float distance, float scale) {
             const QVector3D c = f.eye + forward * distance;
@@ -167,19 +167,19 @@ QList<EditorLine> buildEditorOverlay(const EditorOverlayInput &input)
             return QList<QVector3D>{c - r - u, c + r - u, c + r + u, c - r + u};
         };
         const QColor body = f.selected ? kSelected : kCamera;
-        const QList<QVector3D> frame = plane(reach, 1.f);
+        const QList<QVector3D> frame = plane(farReach, 1.f);
         for (const QVector3D &corner : frame)
             addLine(out, f.eye, corner, kCameraRays, 1.f);
         addLoop(out, frame, body, f.selected ? 2.f : 1.5f);
         const float t = 0.15f;
-        const QList<QVector3D> nearFrame = plane(reach * t, t);
+        const QList<QVector3D> nearFrame = plane(farReach * t, t);
         for (const QVector3D &corner : nearFrame)
             addLine(out, f.eye, corner, body, 2.f);
         addLoop(out, nearFrame, body, 2.f);
-        const QVector3D top = f.eye + forward * reach * t + up * halfH * t * 1.6f;
+        const QVector3D top = f.eye + forward * farReach * t + up * halfH * t * 1.6f;
         addLoop(out,
-                {f.eye + forward * reach * t + up * halfH * t * 1.1f - right * halfW * t * 0.5f,
-                 f.eye + forward * reach * t + up * halfH * t * 1.1f + right * halfW * t * 0.5f, top},
+                {f.eye + forward * farReach * t + up * halfH * t * 1.1f - right * halfW * t * 0.5f,
+                 f.eye + forward * farReach * t + up * halfH * t * 1.1f + right * halfW * t * 0.5f, top},
                 body, 2.f);
     }
 

@@ -35,7 +35,7 @@ drift::DiagnosticsEntry row(const QString &label, const QString &value)
 // DebugReport's hint type, so the dialog can render both with one delegate.
 drift::DiagnosticsHint hint(const QString &id, const QString &title, const QString &detail)
 {
-    return {.id = id, .title = title, .detail = detail};
+    return {.id = id, .title = title, .detail = detail, .command = {}, .action = {}};
 }
 
 QString msText(double ms)
@@ -180,7 +180,9 @@ drift::BenchmarkResult PlaybackDiagnostics::benchmarkClip(const QString &path, c
         project.setResolution(w, h);
         project.setFps(int(std::lround(fps)));
         project.tracks().clear();
-        project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+        project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {},
+                                             .transitions = {}, .name = {}, .generatedBy = {},
+                                             .parentTrackId = {}, .spanEndTrackId = {}});
 
         drift::Clip clip;
         clip.id = QStringLiteral("__bench__");

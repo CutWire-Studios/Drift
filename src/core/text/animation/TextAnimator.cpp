@@ -273,7 +273,7 @@ TimeUs derivedSlotDuration(const TextAnimationSlot &slot, const QList<TextAnimat
             if (sel.driver != TextSelectorDriver::Stagger)
                 continue;
             const double maxSlot = maxReindex(domainSize(sel.domain, domains), sel.order);
-            longest = std::max(longest, static_cast<TimeUs>(maxSlot * sel.staggerUs) + sel.durationUs);
+            longest = std::max(longest, static_cast<TimeUs>(maxSlot * static_cast<double>(sel.staggerUs)) + sel.durationUs);
         }
     }
     return longest > 0 ? longest : 400000;
@@ -371,8 +371,8 @@ double lerp(double a, double b, double t)
 
 QColor lerpColor(const QColor &a, const QColor &b, double t)
 {
-    return QColor::fromRgbF(lerp(a.redF(), b.redF(), t), lerp(a.greenF(), b.greenF(), t),
-                            lerp(a.blueF(), b.blueF(), t), lerp(a.alphaF(), b.alphaF(), t));
+    return QColor::fromRgbF(static_cast<float>(lerp(a.redF(), b.redF(), t)), static_cast<float>(lerp(a.greenF(), b.greenF(), t)),
+                            static_cast<float>(lerp(a.blueF(), b.blueF(), t)), static_cast<float>(lerp(a.alphaF(), b.alphaF(), t)));
 }
 
 // The props that stay per fragment even for a whole-block animator.
@@ -453,22 +453,22 @@ void applyBlockProps(const TextAnimatorProps &p, double a, double progress, Bloc
 void applyLineAdjustments(const QList<FragmentInfo> &fragments, bool collapseHidden, double alignFactor,
                           QList<FragmentProps> &props)
 {
-    const int n = fragments.size();
-    int first = 0;
+    const qsizetype n = fragments.size();
+    qsizetype first = 0;
     double lineOffsetY = 0.0;
     bool firstLine = true;
     while (first < n) {
-        int last = first;
+        qsizetype last = first;
         while (last + 1 < n && fragments[last + 1].lineIndex == fragments[first].lineIndex)
             ++last;
-        const int count = last - first + 1;
+        const qsizetype count = last - first + 1;
 
         double totalTracking = 0.0;
         double totalSpacing = 0.0;
         QList<double> before(count), after(count);
-        for (int i = first; i <= last; ++i) {
+        for (qsizetype i = first; i <= last; ++i) {
             const FragmentProps &p = props[i];
-            const int k = i - first;
+            const qsizetype k = i - first;
             if (collapseHidden && p.hidden) {
                 before[k] = 0.0;
                 after[k] = -fragments[i].advance;
@@ -481,12 +481,12 @@ void applyLineAdjustments(const QList<FragmentInfo> &fragments, bool collapseHid
         }
         const double alignOffset = -totalTracking * alignFactor;
         if (!firstLine && count > 0)
-            lineOffsetY += totalSpacing / count;
+            lineOffsetY += totalSpacing / static_cast<double>(count);
         firstLine = false;
 
         double acc = 0.0;
-        for (int i = first; i <= last; ++i) {
-            const int k = i - first;
+        for (qsizetype i = first; i <= last; ++i) {
+            const qsizetype k = i - first;
             props[i].dx += alignOffset + acc + before[k];
             props[i].dy += lineOffsetY;
             acc += before[k] + after[k];
@@ -642,7 +642,7 @@ double reindexForOrder(int index, int count, TextAnimOrder order, quint32 seed)
     case TextAnimOrder::Random: {
         // Stable per-index pseudo-random slot so the shuffle holds still across frames. Seed 0
         // is the legacy table; other seeds give a different, equally stable shuffle.
-        const quint32 h = qHash(static_cast<quint32>(index) * 2654435761u ^ seed) ^ 0x9e3779b9u;
+        const quint32 h = static_cast<quint32>(qHash(static_cast<quint32>(index) * 2654435761u ^ seed)) ^ 0x9e3779b9u;
         return (h & 0xffffu) / 65535.0 * (count - 1);
     }
     }
@@ -674,7 +674,7 @@ char32_t scrambleGlyph(const TextAnimScramble &scramble, int seed, TimeUs timeli
     const double rate = std::max(0.1, scramble.rateHz);
     const qint64 tick = static_cast<qint64>(std::floor(static_cast<double>(timelineUs) / 1e6 * rate));
     const double h = hash01(static_cast<quint32>(seed) + 1u, static_cast<quint32>(tick));
-    return static_cast<char32_t>(set.at(std::min<int>(set.size() - 1, static_cast<int>(h * set.size()))));
+    return static_cast<char32_t>(set.at(std::min<qsizetype>(set.size() - 1, static_cast<qsizetype>(h * static_cast<double>(set.size())))));
 }
 
 double karaokeCoverage(const TextRangeSelector &sel, int wordIndex, const EvalContext &ctx)
@@ -733,7 +733,7 @@ Frame evaluateTextAnimation(const TextAnimationSet &set, const ResolvedSlots &re
                             const EvalContext &ctx)
 {
     Frame frame;
-    const int n = fragments.size();
+    const qsizetype n = fragments.size();
     frame.props.resize(n);
 
     const SlotTime inTime = slotTimeFor(TextAnimSlotKind::In, set.in, resolved.in, domains, ctx);
@@ -868,7 +868,7 @@ void applyWordAnimation(Frame &frame, const TextAnimationSet &set, const Resolve
     }
     Domains d;
     d.chars = last.charIndex - first.charIndex + 1;
-    d.nonSpaceChars = idx.size();
+    d.nonSpaceChars = static_cast<int>(idx.size());
     d.words = 1;
     d.lines = last.lineIndex - first.lineIndex + 1;
 

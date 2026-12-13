@@ -169,10 +169,10 @@ QList<drift::KeyframeGridTick> KeyframeCurvesModel::gridTicks() const
 drift::KeyframeLabelRange KeyframeCurvesModel::labelRange() const
 {
     if (!m_normalize)
-        return {.min = m_vMin, .max = m_vMax, .labelled = true};
+        return {.min = m_vMin, .max = m_vMax, .labelled = true, .hasColor = false, .color = {}};
     if (const Series *s = focusedSeries())
         return {.min = s->valueMin, .max = s->valueMax, .labelled = true, .hasColor = true, .color = s->color};
-    return {.min = 0.0, .max = 1.0, .labelled = false};
+    return {.min = 0.0, .max = 1.0, .labelled = false, .hasColor = false, .color = {}};
 }
 
 void KeyframeCurvesModel::rebuild()

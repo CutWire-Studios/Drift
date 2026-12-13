@@ -402,8 +402,8 @@ AudioLevelEnvelopes levelEnvelopes(const float *m, qint64 n)
 
 bool isLocalMax(const QVector<float> &s, int i, int half)
 {
-    const int n = s.size();
-    for (int k = std::max(0, i - half); k <= std::min(n - 1, i + half); ++k) {
+    const qsizetype n = s.size();
+    for (int k = std::max(0, i - half); k <= std::min(n - 1, static_cast<qsizetype>(i + half)); ++k) {
         if (s[k] > s[i])
             return false;
     }
@@ -419,7 +419,7 @@ QList<AudioEvent> findSwells(const AudioLevelEnvelopes &levels, const QList<Audi
     const char *names[2] = {"full", "high"};
     for (int bi = 0; bi < 2; ++bi) {
         const QVector<float> &s = *bands[bi];
-        const int n = s.size();
+        const qsizetype n = s.size();
         for (int i = 0; i < n; ++i) {
             if (s[i] <= -70.0f || !isLocalMax(s, i, 15))
                 continue;
@@ -433,7 +433,7 @@ QList<AudioEvent> findSwells(const AudioLevelEnvelopes &levels, const QList<Audi
             }
             const double rise = double(s[i]) - s[j];
             const double dur = (i - j) / 100.0;
-            const int afterEnd = std::min(n, i + 100);
+            const qsizetype afterEnd = std::min(n, static_cast<qsizetype>(i + 100));
             if (rise < kSwellRiseDb || dur < 0.25 || afterEnd - i < 10)
                 continue;
             float afterMin = s[i];
@@ -590,7 +590,9 @@ AudioEventsResult AudioEvents::analyze(const float *mono, qint64 frameCount, int
             if (pre.size() >= 20) {
                 bed = median(pre);
             } else {
-                std::vector<double> head(kw.begin(), kw.begin() + std::min<size_t>(kw.size(), size_t(j) + 2000));
+                std::vector<double> head(kw.begin(),
+                                         kw.begin() + static_cast<std::ptrdiff_t>(
+                                                          std::min<size_t>(kw.size(), size_t(j) + 2000)));
                 bed = percentile(std::move(head), 10.0);
             }
             bed = std::max(bed, -80.0);

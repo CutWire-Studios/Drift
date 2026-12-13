@@ -136,7 +136,7 @@ TimeUs SpeedCurve::sourceOffsetForTimelineOffset(TimeUs timelineOffsetUs, TimeUs
         return timelineOffsetUs;
 
     double local = 0.0;
-    const int i = bucketForUnitTime(static_cast<double>(timelineOffsetUs) / sourceSpanUs, &local);
+    const int i = bucketForUnitTime(static_cast<double>(timelineOffsetUs) / static_cast<double>(sourceSpanUs), &local);
 
     const double dp = 1.0 / kSamples;
     const double v0 = m_speeds.at(i);
@@ -160,7 +160,7 @@ TimeUs SpeedCurve::timelineOffsetForSourceOffset(TimeUs sourceOffsetUs, TimeUs s
     if (isEmpty() || sourceSpanUs <= 0)
         return sourceOffsetUs;
 
-    const double x = qBound(0.0, static_cast<double>(sourceOffsetUs) / sourceSpanUs, 1.0) * kSamples;
+    const double x = qBound(0.0, static_cast<double>(sourceOffsetUs) / static_cast<double>(sourceSpanUs), 1.0) * kSamples;
     const int i = qMin(static_cast<int>(x), kSamples - 1);
     const double frac = x - i;
 
@@ -180,7 +180,7 @@ double SpeedCurve::speedAtTimelineOffset(TimeUs timelineOffsetUs, TimeUs sourceS
         return 1.0;
 
     double local = 0.0;
-    const int i = bucketForUnitTime(static_cast<double>(timelineOffsetUs) / sourceSpanUs, &local);
+    const int i = bucketForUnitTime(static_cast<double>(timelineOffsetUs) / static_cast<double>(sourceSpanUs), &local);
 
     const double dp = 1.0 / kSamples;
     const double v0 = m_speeds.at(i);

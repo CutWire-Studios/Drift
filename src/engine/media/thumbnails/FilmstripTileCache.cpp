@@ -79,7 +79,7 @@ void FilmstripTileCache::forgetSource(const QString &sourcePath)
     }
     m_failed.remove(sourcePath);
     m_emptyBatches.remove(sourcePath);
-    for (int i = m_queue.size() - 1; i >= 0; --i) {
+    for (qsizetype i = m_queue.size() - 1; i >= 0; --i) {
         const Request &request = m_queue.at(i);
         if (request.sourcePath != sourcePath)
             continue;
@@ -175,7 +175,7 @@ void FilmstripTileCache::runBatch()
     // Newest first: those are the tiles the viewport asked for most recently.
     const Request newest = m_queue.last();
     QList<qint64> indices;
-    for (int i = m_queue.size() - 1; i >= 0 && indices.size() < kBatchSize; --i) {
+    for (qsizetype i = m_queue.size() - 1; i >= 0 && indices.size() < kBatchSize; --i) {
         const Request &request = m_queue.at(i);
         if (request.sourcePath != newest.sourcePath || request.level != newest.level
             || request.rotationCorrection != newest.rotationCorrection)

@@ -669,7 +669,7 @@ Project vectorProject(VectorSource source, double speed, bool reverse)
     Project project;
     project.setResolution(200, 100);
     project.tracks().clear();
-    project.tracks().append(Track{.type = TrackType::Shape});
+    project.tracks().append(Track{.id = {}, .type = TrackType::Shape, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
     Clip clip;
     clip.id = QStringLiteral("vec");
     clip.type = ClipType::Vector;

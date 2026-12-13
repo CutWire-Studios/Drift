@@ -54,7 +54,12 @@ bool routed(const Rack &rack, const QString &to, const QString &knob)
 
 NodePortView audioPort(const QString &id, const QString &label, bool connected = true)
 {
-    return {id, label, QStringLiteral("audio"), connected};
+    NodePortView m;
+    m.id = id;
+    m.label = label;
+    m.type = QStringLiteral("audio");
+    m.connected = connected;
+    return m;
 }
 
 // Sets the exposed name (a bound value) or the number/flag the control holds.
@@ -73,7 +78,10 @@ void setValue(NodePortView &port, const ForgeDoc &doc, const KnobValue &v, bool 
 NodePortView knobInput(const ForgeDoc &doc, const QString &id, const KnobSpec &k, const KnobValue &v, bool connected,
                        bool routable)
 {
-    NodePortView m{id, QString::fromLatin1(k.label), QString(), connected};
+    NodePortView m;
+    m.id = id;
+    m.label = QString::fromLatin1(k.label);
+    m.connected = connected;
     switch (k.scale) {
     case Scale::Toggle:
         m.widget = QStringLiteral("toggle");
@@ -105,8 +113,10 @@ NodePortView knobInput(const ForgeDoc &doc, const QString &id, const KnobSpec &k
 NodePortView plainInput(const QString &id, const QString &label, const QString &widget, const QVariant &value,
                         const QList<NodePortChoice> &options = {})
 {
-    NodePortView m{id, label, widget == QLatin1String("toggle") ? QStringLiteral("bool") : QStringLiteral("float"),
-                   false};
+    NodePortView m;
+    m.id = id;
+    m.label = label;
+    m.type = widget == QLatin1String("toggle") ? QStringLiteral("bool") : QStringLiteral("float");
     m.hidePort = true;
     m.widget = widget;
     m.value = value;
@@ -182,7 +192,10 @@ NodeItem splitNode(const ForgeDoc &doc, const RackItem &item)
         n.inputs.append(plainInput(QStringLiteral("crossfade"), QStringLiteral("Blend lanes"),
                                    QStringLiteral("toggle"), item.crossfade));
         if (item.crossfade) {
-            NodePortView blend{QStringLiteral("blend"), QStringLiteral("Blend"), QStringLiteral("float"), false};
+            NodePortView blend;
+            blend.id = QStringLiteral("blend");
+            blend.label = QStringLiteral("Blend");
+            blend.type = QStringLiteral("float");
             blend.hidePort = true;
             blend.widget = QStringLiteral("slider");
             blend.hasMin = true;
@@ -195,8 +208,10 @@ NodeItem splitNode(const ForgeDoc &doc, const RackItem &item)
     }
     if (item.mode == QLatin1String("bands") && item.crossovers) {
         for (int i = 0; i < item.crossovers->size(); ++i) {
-            NodePortView c{QStringLiteral("crossover%1").arg(i), QStringLiteral("Crossover %1").arg(i + 1),
-                           QStringLiteral("float"), false};
+            NodePortView c;
+            c.id = QStringLiteral("crossover%1").arg(i);
+            c.label = QStringLiteral("Crossover %1").arg(i + 1);
+            c.type = QStringLiteral("float");
             c.hidePort = true;
             c.widget = QStringLiteral("slider");
             c.hasMin = true;
@@ -250,9 +265,13 @@ NodeItem modulatorNode(const ForgeDoc &doc, const Rack &rack, const Modulator &m
         n.inputs.append(plainInput(QStringLiteral("source"), QStringLiteral("Listens to"), QStringLiteral("choice"),
                                    m.source.isEmpty() ? QStringLiteral("input") : m.source, options));
     }
-    n.outputs.append({QStringLiteral("out"), QStringLiteral("Modulation"), QStringLiteral("mod"),
-                      std::any_of(rack.routes.cbegin(), rack.routes.cend(),
-                                  [&](const ModRoute &r) { return r.from == m.id; })});
+    NodePortView out;
+    out.id = QStringLiteral("out");
+    out.label = QStringLiteral("Modulation");
+    out.type = QStringLiteral("mod");
+    out.connected = std::any_of(rack.routes.cbegin(), rack.routes.cend(),
+                                [&](const ModRoute &r) { return r.from == m.id; });
+    n.outputs.append(out);
     return n;
 }
 

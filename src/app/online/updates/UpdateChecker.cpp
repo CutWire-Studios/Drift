@@ -98,7 +98,8 @@ QString shellSingleQuote(const QString &text)
     return out;
 }
 
-QString powerShellQuote(const QString &text)
+// Only called from the Windows install branch in launchStagedInstall().
+[[maybe_unused]] QString powerShellQuote(const QString &text)
 {
     QString escaped = text;
     escaped.replace(QLatin1Char('\''), QLatin1String("''"));
@@ -589,6 +590,7 @@ void UpdateChecker::finishCheck(const QString &version, bool manual)
 
 bool UpdateChecker::applyRelease(const QByteArray &json, bool manual, const QString &expectedVersion)
 {
+    Q_UNUSED(manual);
     const auto parsed = drift::json::readTolerant<drift::wire::GithubRelease>(json);
     if (!parsed) {
         qWarning().noquote() << "UpdateChecker: unreadable release:" << parsed.error();

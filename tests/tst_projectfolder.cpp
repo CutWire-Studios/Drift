@@ -120,7 +120,7 @@ Project TestProjectFolder::sample(const QString &root)
     inner.id = QStringLiteral("inner");
     inner.type = ClipType::Shape;
     inner.timelineDuration = secondsToUs(4);
-    project.addSequence(TrackList{Track{.type = TrackType::Shape, .clips = {inner}}});
+    project.addSequence(TrackList{Track{.id = {}, .type = TrackType::Shape, .clips = {inner}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}}});
     Bookmark mark;
     mark.timeUs = secondsToUs(3);
     mark.label = QStringLiteral("hit");

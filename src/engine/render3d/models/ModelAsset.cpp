@@ -321,7 +321,7 @@ std::shared_ptr<ModelRig> buildRig(const cgltf_data *data,
 
     // Skins: rows after the per-node ones.
     QHash<const cgltf_skin *, int> skinIndex;
-    int paletteRows = rig->nodes.size();
+    int paletteRows = static_cast<int>(rig->nodes.size());
     for (cgltf_size si = 0; si < data->skins_count; ++si) {
         const cgltf_skin *skin = &data->skins[si];
         ModelSkin out;
@@ -337,7 +337,7 @@ std::shared_ptr<ModelRig> buildRig(const cgltf_data *data,
             }
         }
         paletteRows += out.joints.size();
-        skinIndex.insert(skin, rig->skins.size());
+        skinIndex.insert(skin, static_cast<int>(rig->skins.size()));
         rig->skins.append(out);
     }
     if (paletteRows > kMaxModelPaletteRows) {
@@ -428,13 +428,13 @@ std::shared_ptr<ModelRig> buildRig(const cgltf_data *data,
     bool overflow = false;
 
     for (int ni = 0; ni < int(ordered.size()) && !overflow; ++ni) {
-        const cgltf_node *node = ordered[ni];
+        const cgltf_node *node = ordered[static_cast<std::size_t>(ni)];
         if (!node->mesh)
             continue;
         const cgltf_mesh *mesh = node->mesh;
         const int skinSlot = node->skin ? skinIndex.value(node->skin, -1) : -1;
         const int skinBase = skinSlot >= 0 ? rig->skins[skinSlot].paletteBase : 0;
-        const int skinJoints = skinSlot >= 0 ? rig->skins[skinSlot].joints.size() : 0;
+        const int skinJoints = skinSlot >= 0 ? static_cast<int>(rig->skins[skinSlot].joints.size()) : 0;
 
         for (cgltf_size pi = 0; pi < mesh->primitives_count; ++pi) {
             const cgltf_primitive *prim = &mesh->primitives[pi];
@@ -498,7 +498,7 @@ std::shared_ptr<ModelRig> buildRig(const cgltf_data *data,
             }
 
             ModelPrimitive outPrim;
-            outPrim.firstIndex = rig->indices.size();
+            outPrim.firstIndex = static_cast<int>(rig->indices.size());
             outPrim.node = ni;
             outPrim.material = 0;
             if (prim->material) {
@@ -682,16 +682,16 @@ std::shared_ptr<const ModelAsset> loadModelAsset(const QString &path, QString *w
 
     for (cgltf_size ai = 0; ai < data->animations_count; ++ai) {
         const cgltf_animation *anim = &data->animations[ai];
-        ModelAnimationInfo info;
-        info.name = anim->name ? QString::fromUtf8(anim->name) : QString();
+        ModelAnimationInfo animInfo;
+        animInfo.name = anim->name ? QString::fromUtf8(anim->name) : QString();
         double maxSec = 0.0;
         for (cgltf_size si = 0; si < anim->samplers_count; ++si) {
             const cgltf_accessor *input = anim->samplers[si].input;
             if (input && input->has_max)
                 maxSec = std::max(maxSec, double(input->max[0]));
         }
-        info.durationUs = qint64(std::llround(maxSec * 1'000'000.0));
-        asset->animations.append(info);
+        animInfo.durationUs = qint64(std::llround(maxSec * 1'000'000.0));
+        asset->animations.append(animInfo);
     }
 
     const QString baseDir = info.absolutePath();
@@ -740,7 +740,7 @@ std::shared_ptr<const ModelAsset> loadModelAsset(const QString &path, QString *w
             notes.append(QStringLiteral("undecodable image"));
             continue;
         }
-        imageIndex.insert(img, asset->images.size());
+        imageIndex.insert(img, static_cast<int>(asset->images.size()));
         asset->images.append(decoded);
     }
 
@@ -790,7 +790,7 @@ std::shared_ptr<const ModelAsset> loadModelAsset(const QString &path, QString *w
             notes.append(QStringLiteral("extra material textures ignored"));
         }
 
-        materialIndex.insert(src, asset->materials.size());
+        materialIndex.insert(src, static_cast<int>(asset->materials.size()));
         asset->materials.append(mat);
     }
     if (asset->materials.isEmpty()) {
@@ -874,7 +874,7 @@ std::shared_ptr<const ModelAsset> loadModelAsset(const QString &path, QString *w
             }
 
             ModelPrimitive outPrim;
-            outPrim.firstIndex = asset->indices.size();
+            outPrim.firstIndex = static_cast<int>(asset->indices.size());
             outPrim.material = 0;
             if (prim->material) {
                 const auto it = materialIndex.constFind(prim->material);

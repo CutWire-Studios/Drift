@@ -263,6 +263,7 @@ QList<Detection> ObjectDetector::detect(const QImage &frame)
         return {};
 
     const int size = d->inputSize;
+    const std::size_t sz = static_cast<std::size_t>(size);
     const double ratio = letterboxRatio(frame.width(), frame.height(), size);
     if (ratio <= 0.0)
         return {};
@@ -276,12 +277,12 @@ QList<Detection> ObjectDetector::detect(const QImage &frame)
     // YOLOX takes planar BGR at the raw 0..255 scale — no mean/std normalisation, unlike most
     // detectors — padded with 114 grey. The image sits at the top-left rather than centred,
     // which is why mapping boxes back is a plain divide by `ratio` with no offset.
-    std::vector<float> input(size_t(3) * size * size, 114.0f);
-    const size_t plane = size_t(size) * size;
+    std::vector<float> input(3 * sz * sz, 114.0f);
+    const size_t plane = sz * sz;
     for (int y = 0; y < scaled.height(); ++y) {
         const uchar *row = scaled.constScanLine(y);
         for (int x = 0; x < scaled.width(); ++x) {
-            const size_t at = size_t(y) * size + x;
+            const size_t at = static_cast<std::size_t>(y) * sz + static_cast<std::size_t>(x);
             input[at] = float(row[x * 4 + 2]);              // B
             input[plane + at] = float(row[x * 4 + 1]);      // G
             input[2 * plane + at] = float(row[x * 4]);      // R

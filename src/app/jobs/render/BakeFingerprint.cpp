@@ -259,9 +259,9 @@ void hashTimeline(QCryptographicHash &hash, const Prepared &p, const Timeline &t
                 // overlap (audioTransitionEdgeFor).
                 const bool ownsFades = hasWindow && !(to->start < from->end && to->start >= from->start);
                 hash.addData(transition.from.toUtf8());
-                hash.addData("\x1f", 1);
+                hash.addData(QByteArrayView("\x1f", 1));
                 hash.addData(transition.to.toUtf8());
-                hash.addData(ownsFades ? "\x1fw" : "\x1f-", 2);
+                hash.addData(QByteArrayView(ownsFades ? "\x1fw" : "\x1f-", 2));
                 continue;
             }
             hash.addData(transition.bytes);

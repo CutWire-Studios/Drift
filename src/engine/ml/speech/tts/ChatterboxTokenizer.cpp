@@ -211,7 +211,7 @@ QString ChatterboxTokenizer::cangjie(const QString &text)
             continue;
         }
         QString code = it.value();
-        const int index = cjToWords.value(code).indexOf(ch);
+        const qsizetype index = cjToWords.value(code).indexOf(ch);
         if (index > 0)
             code += QString::number(index);
         for (const QChar c : code)
@@ -305,7 +305,7 @@ void ChatterboxTokenizer::encodeWord(const QString &word, std::vector<int64_t> &
         }
         if (best < 0)
             break;
-        syms[best].text += syms[best + 1].text;
+        syms[static_cast<size_t>(best)].text += syms[static_cast<size_t>(best) + 1].text;
         syms.erase(syms.begin() + best + 1);
     }
 

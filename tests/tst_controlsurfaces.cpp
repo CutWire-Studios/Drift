@@ -239,7 +239,7 @@ private slots:
     {
         FakeTargets t;
         SurfaceDevice d = device("mcu");
-        d.defaults = {{"fader", "vol", "Volume", false, 1.0}};
+        d.defaults = {{"fader", "vol", "Volume", false, 1.0, {}}};
         {
             ControlSurfaceManager m(&t);
             m.registerDevice(d);

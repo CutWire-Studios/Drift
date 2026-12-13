@@ -498,7 +498,7 @@ Expected<> ensureLoaded()
     // behind the headers still exposes everything the engine uses, and refusing it would strand
     // anyone whose addon has not been updated yet.
     for (int version = ORT_API_VERSION; version >= kMinApiVersion && !api; --version) {
-        api = base->GetApi(version);
+        api = base->GetApi(static_cast<uint32_t>(version));
         if (api)
             g_apiVersion = version;
     }

@@ -72,8 +72,9 @@ std::vector<int> clusterEmbeddings(std::vector<float> e, int rows, int dim, int 
         return {};
     if (rows == 1)
         return {0};
+    const size_t dimSize = static_cast<size_t>(dim);
     for (int i = 0; i < rows; ++i) {
-        float *v = e.data() + static_cast<size_t>(i) * dim;
+        float *v = e.data() + static_cast<size_t>(i) * dimSize;
         double n = 0.0;
         for (int k = 0; k < dim; ++k)
             n += double(v[k]) * v[k];
@@ -82,24 +83,24 @@ std::vector<int> clusterEmbeddings(std::vector<float> e, int rows, int dim, int 
             v[k] *= inv;
     }
     auto distance = [&](int a, int b) {
-        const float *x = e.data() + static_cast<size_t>(a) * dim;
-        const float *y = e.data() + static_cast<size_t>(b) * dim;
+        const float *x = e.data() + static_cast<size_t>(a) * dimSize;
+        const float *y = e.data() + static_cast<size_t>(b) * dimSize;
         double dot = 0.0;
         for (int k = 0; k < dim; ++k)
             dot += double(x[k]) * y[k];
         return static_cast<float>(std::max(0.0, 1.0 - dot));
     };
 
-    const int m = std::min(rows, kMaxClusteredEmbeddings);
+    const size_t m = static_cast<size_t>(std::min(rows, kMaxClusteredEmbeddings));
     // Evenly spaced subset when there are too many to cluster directly.
     std::vector<int> pick(m);
-    for (int i = 0; i < m; ++i)
-        pick[i] = static_cast<int>(static_cast<int64_t>(i) * rows / m);
+    for (size_t i = 0; i < m; ++i)
+        pick[i] = static_cast<int>(static_cast<int64_t>(i) * rows / static_cast<int64_t>(m));
 
-    std::vector<float> dist(static_cast<size_t>(m) * m, 0.0f);
-    for (int i = 0; i < m; ++i)
-        for (int j = i + 1; j < m; ++j)
-            dist[static_cast<size_t>(i) * m + j] = dist[static_cast<size_t>(j) * m + i] = distance(pick[i], pick[j]);
+    std::vector<float> dist(m * m, 0.0f);
+    for (size_t i = 0; i < m; ++i)
+        for (size_t j = i + 1; j < m; ++j)
+            dist[i * m + j] = dist[j * m + i] = distance(pick[i], pick[j]);
 
     // Nearest-neighbour chain: O(m²) complete linkage (Lance–Williams: d(k, i∪j) = max).
     struct Merge
@@ -111,11 +112,11 @@ std::vector<int> clusterEmbeddings(std::vector<float> e, int rows, int dim, int 
     std::vector<char> active(m, 1);
     std::vector<int> chain;
     chain.reserve(m);
-    int remaining = m;
+    size_t remaining = m;
     while (remaining > 1) {
         if (chain.empty()) {
-            for (int i = 0; i < m; ++i) {
-                if (active[i]) {
+            for (int i = 0; i < static_cast<int>(m); ++i) {
+                if (active[static_cast<size_t>(i)]) {
                     chain.push_back(i);
                     break;
                 }
@@ -125,10 +126,10 @@ std::vector<int> clusterEmbeddings(std::vector<float> e, int rows, int dim, int 
         const int prev = chain.size() > 1 ? chain[chain.size() - 2] : -1;
         int best = -1;
         float bestD = std::numeric_limits<float>::infinity();
-        for (int j = 0; j < m; ++j) {
-            if (j == top || !active[j])
+        for (int j = 0; j < static_cast<int>(m); ++j) {
+            if (j == top || !active[static_cast<size_t>(j)])
                 continue;
-            const float dj = dist[static_cast<size_t>(top) * m + j];
+            const float dj = dist[static_cast<size_t>(top) * m + static_cast<size_t>(j)];
             // Ties go to the previous chain element so the chain terminates.
             if (dj < bestD || (dj == bestD && j == prev)) {
                 bestD = dj;
@@ -141,13 +142,13 @@ std::vector<int> clusterEmbeddings(std::vector<float> e, int rows, int dim, int 
             const int keep = std::min(top, prev);
             const int gone = std::max(top, prev);
             merges.push_back({keep, gone, bestD});
-            for (int k = 0; k < m; ++k) {
-                if (!active[k] || k == keep || k == gone)
+            for (int k = 0; k < static_cast<int>(m); ++k) {
+                if (!active[static_cast<size_t>(k)] || k == keep || k == gone)
                     continue;
-                const float v = std::max(dist[static_cast<size_t>(keep) * m + k], dist[static_cast<size_t>(gone) * m + k]);
-                dist[static_cast<size_t>(keep) * m + k] = dist[static_cast<size_t>(k) * m + keep] = v;
+                const float v = std::max(dist[static_cast<size_t>(keep) * m + static_cast<size_t>(k)], dist[static_cast<size_t>(gone) * m + static_cast<size_t>(k)]);
+                dist[static_cast<size_t>(keep) * m + static_cast<size_t>(k)] = dist[static_cast<size_t>(k) * m + static_cast<size_t>(keep)] = v;
             }
-            active[gone] = 0;
+            active[static_cast<size_t>(gone)] = 0;
             --remaining;
         } else {
             chain.push_back(best);
@@ -159,39 +160,39 @@ std::vector<int> clusterEmbeddings(std::vector<float> e, int rows, int dim, int 
     std::vector<int> parent(m);
     std::iota(parent.begin(), parent.end(), 0);
     auto find = [&](int x) {
-        while (parent[x] != x)
-            x = parent[x] = parent[parent[x]];
+        while (parent[static_cast<size_t>(x)] != x)
+            x = parent[static_cast<size_t>(x)] = parent[static_cast<size_t>(parent[static_cast<size_t>(x)])];
         return x;
     };
-    const int mergesToApply = numClusters > 0 ? std::max(0, m - numClusters) : static_cast<int>(merges.size());
-    for (int i = 0; i < static_cast<int>(merges.size()) && i < mergesToApply; ++i) {
+    const int mergesToApply = numClusters > 0 ? std::max(0, static_cast<int>(m) - numClusters) : static_cast<int>(merges.size());
+    for (size_t i = 0; i < merges.size() && i < static_cast<size_t>(mergesToApply); ++i) {
         if (numClusters <= 0 && merges[i].height > threshold)
             break;
-        parent[find(merges[i].a)] = find(merges[i].b);
+        parent[static_cast<size_t>(find(merges[i].a))] = find(merges[i].b);
     }
     std::vector<int> subsetLabel(m, -1);
     QHash<int, int> rootToLabel;
-    for (int i = 0; i < m; ++i) {
-        const int r = find(i);
+    for (size_t i = 0; i < m; ++i) {
+        const int r = find(static_cast<int>(i));
         if (!rootToLabel.contains(r))
-            rootToLabel.insert(r, rootToLabel.size());
+            rootToLabel.insert(r, static_cast<int>(rootToLabel.size()));
         subsetLabel[i] = rootToLabel.value(r);
     }
-    if (m == rows)
+    if (m == static_cast<size_t>(rows))
         return subsetLabel;
 
     // Everything outside the subset joins the nearest cluster centre.
-    const int k = rootToLabel.size();
-    std::vector<float> centre(static_cast<size_t>(k) * dim, 0.0f);
-    for (int i = 0; i < m; ++i)
+    const qsizetype k = rootToLabel.size();
+    std::vector<float> centre(static_cast<size_t>(k) * dimSize, 0.0f);
+    for (size_t i = 0; i < m; ++i)
         for (int c = 0; c < dim; ++c)
-            centre[static_cast<size_t>(subsetLabel[i]) * dim + c] += e[static_cast<size_t>(pick[i]) * dim + c];
-    std::vector<int> labels(rows, 0);
-    for (int i = 0; i < rows; ++i) {
+            centre[static_cast<size_t>(subsetLabel[i]) * dimSize + static_cast<size_t>(c)] += e[static_cast<size_t>(pick[i]) * dimSize + static_cast<size_t>(c)];
+    std::vector<int> labels(static_cast<size_t>(rows), 0);
+    for (size_t i = 0; i < static_cast<size_t>(rows); ++i) {
         float best = -2.0f;
         for (int c = 0; c < k; ++c) {
-            const float *cv = centre.data() + static_cast<size_t>(c) * dim;
-            const float *v = e.data() + static_cast<size_t>(i) * dim;
+            const float *cv = centre.data() + static_cast<size_t>(c) * dimSize;
+            const float *v = e.data() + i * dimSize;
             double dot = 0.0, n = 0.0;
             for (int q = 0; q < dim; ++q) {
                 dot += double(cv[q]) * v[q];
@@ -244,7 +245,7 @@ void assignSpeakers(Transcript &transcript, const QList<DiarizeSegment> &segment
         if (w.speaker < 0)
             continue;
         if (!renumber.contains(w.speaker))
-            renumber.insert(w.speaker, renumber.size());
+            renumber.insert(w.speaker, static_cast<int>(renumber.size()));
         w.speaker = static_cast<qint16>(renumber.value(w.speaker));
         maxSpeaker = std::max<int>(maxSpeaker, w.speaker);
     }
@@ -322,14 +323,14 @@ bool SpeakerDiarizer::Impl::ensureLoaded()
     embOut = ort::sessionNames(*embedding, false).front();
 
     // pyannote's powerset: class 0 = nobody, then each speaker alone, then each pair.
-    powerset.assign(numClasses, std::vector<int>(numSpeakers, 0));
+    powerset.assign(static_cast<size_t>(numClasses), std::vector<int>(static_cast<size_t>(numSpeakers), 0));
     int k = 1;
     for (int j = 0; j < numSpeakers && k < numClasses; ++j, ++k)
-        powerset[k][j] = 1;
+        powerset[static_cast<size_t>(k)][static_cast<size_t>(j)] = 1;
     if (powersetMax >= 2) {
         for (int j = 0; j < numSpeakers; ++j)
             for (int m = j + 1; m < numSpeakers && k < numClasses; ++m, ++k)
-                powerset[k][j] = powerset[k][m] = 1;
+                powerset[static_cast<size_t>(k)][static_cast<size_t>(j)] = powerset[static_cast<size_t>(k)][static_cast<size_t>(m)] = 1;
     }
     loaded = true;
     return true;
@@ -414,7 +415,7 @@ QList<DiarizeSegment> SpeakerDiarizer::diarize(const std::vector<float> &pcm, co
         hasLast = ((n - ws) % sh) > 0;
     }
     const int totalChunks = numChunks + (hasLast ? 1 : 0);
-    std::vector<float> buf(ws);
+    std::vector<float> buf(static_cast<size_t>(ws));
     try {
         for (int c = 0; c < totalChunks; ++c) {
             const float *p;
@@ -424,15 +425,15 @@ QList<DiarizeSegment> SpeakerDiarizer::diarize(const std::vector<float> &pcm, co
                 std::copy(pcm.begin() + from, pcm.end(), buf.begin());
                 p = buf.data();
             } else {
-                p = pcm.data() + static_cast<size_t>(c) * sh;
+                p = pcm.data() + static_cast<size_t>(c) * static_cast<size_t>(sh);
             }
             const std::vector<float> logits = d->segmentChunk(p);
             const int frames = static_cast<int>(logits.size()) / d->numClasses;
-            Labels l(frames, std::vector<int>(d->numSpeakers, 0));
+            Labels l(static_cast<size_t>(frames), std::vector<int>(static_cast<size_t>(d->numSpeakers), 0));
             for (int f = 0; f < frames; ++f) {
-                const float *row = logits.data() + static_cast<size_t>(f) * d->numClasses;
+                const float *row = logits.data() + static_cast<size_t>(f) * static_cast<size_t>(d->numClasses);
                 const int cls = static_cast<int>(std::max_element(row, row + d->numClasses) - row);
-                l[f] = d->powerset[cls];
+                l[static_cast<size_t>(f)] = d->powerset[static_cast<size_t>(cls)];
             }
             labels.push_back(std::move(l));
             if (!report(0.5 * (c + 1) / totalChunks))
@@ -446,23 +447,23 @@ QList<DiarizeSegment> SpeakerDiarizer::diarize(const std::vector<float> &pcm, co
     const int chunkFrames = static_cast<int>(labels.front().size());
     const int C = static_cast<int>(labels.size());
     const int gridFrames = (ws + (C - 1) * sh) / d->rfShift + 1;
-    auto chunkStartFrame = [&](int c) { return static_cast<int>(static_cast<float>(c) * sh / d->rfShift + 0.5f); };
+    auto chunkStartFrame = [&](int c) { return static_cast<int>(static_cast<float>(c) * static_cast<float>(sh) / static_cast<float>(d->rfShift) + 0.5f); };
 
     // 2. How many people speak at each frame, averaged over overlapping windows.
-    std::vector<int> speakersPerFrame(gridFrames, 0);
+    std::vector<int> speakersPerFrame(static_cast<size_t>(gridFrames), 0);
     {
-        std::vector<float> count(gridFrames, 0.0f), weight(gridFrames, 0.0f);
+        std::vector<float> count(static_cast<size_t>(gridFrames), 0.0f), weight(static_cast<size_t>(gridFrames), 0.0f);
         for (int c = 0; c < C; ++c) {
             const int s0 = chunkStartFrame(c);
             for (int f = 0; f < chunkFrames && s0 + f < gridFrames; ++f) {
                 int active = 0;
-                for (int v : labels[c][f])
+                for (int v : labels[static_cast<size_t>(c)][static_cast<size_t>(f)])
                     active += v;
-                count[s0 + f] += active;
-                weight[s0 + f] += 1.0f;
+                count[static_cast<size_t>(s0 + f)] += static_cast<float>(active);
+                weight[static_cast<size_t>(s0 + f)] += 1.0f;
             }
         }
-        for (int f = 0; f < gridFrames; ++f)
+        for (size_t f = 0; f < static_cast<size_t>(gridFrames); ++f)
             speakersPerFrame[f] = static_cast<int>(count[f] / (weight[f] + 1e-12f) + 0.5f);
     }
     if (*std::max_element(speakersPerFrame.begin(), speakersPerFrame.end()) == 0)
@@ -479,7 +480,7 @@ QList<DiarizeSegment> SpeakerDiarizer::diarize(const std::vector<float> &pcm, co
             QList<QPair<double, double>> segs;
             int start = -1;
             for (int f = 0; f <= last + 1; ++f) {
-                const bool on = f <= last && labels[0][f][spk];
+                const bool on = f <= last && labels[0][static_cast<size_t>(f)][static_cast<size_t>(spk)];
                 if (on && start < 0)
                     start = f;
                 else if (!on && start >= 0) {
@@ -503,7 +504,7 @@ QList<DiarizeSegment> SpeakerDiarizer::diarize(const std::vector<float> &pcm, co
         QHash<int, int> renumber;
         for (DiarizeSegment &s : out) {
             if (!renumber.contains(s.speaker))
-                renumber.insert(s.speaker, renumber.size());
+                renumber.insert(s.speaker, static_cast<int>(renumber.size()));
             s.speaker = renumber.value(s.speaker);
         }
         report(1.0);
@@ -524,9 +525,9 @@ QList<DiarizeSegment> SpeakerDiarizer::diarize(const std::vector<float> &pcm, co
             int solo = 0;
             for (int f = 0; f < chunkFrames; ++f) {
                 int active = 0;
-                for (int v : labels[c][f])
+                for (int v : labels[static_cast<size_t>(c)][static_cast<size_t>(f)])
                     active += v;
-                solo += (active < 2 && labels[c][f][s]) ? 1 : 0;
+                solo += (active < 2 && labels[static_cast<size_t>(c)][static_cast<size_t>(f)][static_cast<size_t>(s)]) ? 1 : 0;
             }
             if (solo < 10)
                 continue;
@@ -536,16 +537,16 @@ QList<DiarizeSegment> SpeakerDiarizer::diarize(const std::vector<float> &pcm, co
                 bool on = false;
                 if (f < chunkFrames) {
                     int active = 0;
-                    for (int v : labels[c][f])
+                    for (int v : labels[static_cast<size_t>(c)][static_cast<size_t>(f)])
                         active += v;
-                    on = active < 2 && labels[c][f][s];
+                    on = active < 2 && labels[static_cast<size_t>(c)][static_cast<size_t>(f)][static_cast<size_t>(s)];
                 }
                 if (on && start < 0) {
                     start = f;
                 } else if (!on && start >= 0) {
                     const int endFrame = f < chunkFrames ? f : chunkFrames - 1;
-                    cs.samples.push_back({static_cast<int>(static_cast<float>(start) / chunkFrames * ws) + offset,
-                                          static_cast<int>(static_cast<float>(endFrame) / chunkFrames * ws) + offset});
+                    cs.samples.push_back({static_cast<int>(static_cast<float>(start) / static_cast<float>(chunkFrames) * static_cast<float>(ws)) + offset,
+                                          static_cast<int>(static_cast<float>(endFrame) / static_cast<float>(chunkFrames) * static_cast<float>(ws)) + offset});
                     start = -1;
                 }
             }
@@ -569,7 +570,7 @@ QList<DiarizeSegment> SpeakerDiarizer::diarize(const std::vector<float> &pcm, co
             if (frames <= 0)
                 continue;
             if (d->embGlobalMean) {
-                for (int b = 0; b < KaldiFbank::kBins; ++b) {
+                for (size_t b = 0; b < KaldiFbank::kBins; ++b) {
                     double mean = 0.0;
                     for (int f = 0; f < frames; ++f)
                         mean += feats[static_cast<size_t>(f) * KaldiFbank::kBins + b];
@@ -592,7 +593,7 @@ QList<DiarizeSegment> SpeakerDiarizer::diarize(const std::vector<float> &pcm, co
             dim = thisDim;
             embeddings.insert(embeddings.end(), v, v + thisDim);
             valid.push_back(static_cast<int>(i));
-            if (!report(0.5 + 0.45 * (i + 1) / pairs.size()))
+            if (!report(0.5 + 0.45 * (static_cast<double>(i) + 1.0) / static_cast<double>(pairs.size())))
                 return {};
         }
     } catch (const Ort::Exception &e) {
@@ -607,17 +608,17 @@ QList<DiarizeSegment> SpeakerDiarizer::diarize(const std::vector<float> &pcm, co
     const std::vector<int> cluster =
         clusterEmbeddings(embeddings, static_cast<int>(valid.size()), dim, params.numSpeakers, params.threshold);
     const int numClusters = *std::max_element(cluster.begin(), cluster.end()) + 1;
-    std::vector<std::vector<int>> localToGlobal(C, std::vector<int>(d->numSpeakers, -1));
+    std::vector<std::vector<int>> localToGlobal(static_cast<size_t>(C), std::vector<int>(static_cast<size_t>(d->numSpeakers), -1));
     for (size_t k = 0; k < valid.size(); ++k)
-        localToGlobal[pairs[valid[k]].chunk][pairs[valid[k]].speaker] = cluster[k];
+        localToGlobal[static_cast<size_t>(pairs[static_cast<size_t>(valid[k])].chunk)][static_cast<size_t>(pairs[static_cast<size_t>(valid[k])].speaker)] = cluster[k];
 
-    std::vector<std::vector<int>> speakerCount(gridFrames, std::vector<int>(numClusters, 0));
+    std::vector<std::vector<int>> speakerCount(static_cast<size_t>(gridFrames), std::vector<int>(static_cast<size_t>(numClusters), 0));
     for (int c = 0; c < C; ++c) {
         const int s0 = chunkStartFrame(c);
         for (int f = 0; f < chunkFrames && s0 + f < gridFrames; ++f)
             for (int s = 0; s < d->numSpeakers; ++s)
-                if (labels[c][f][s] && localToGlobal[c][s] >= 0)
-                    speakerCount[s0 + f][localToGlobal[c][s]] += 1;
+                if (labels[static_cast<size_t>(c)][static_cast<size_t>(f)][static_cast<size_t>(s)] && localToGlobal[static_cast<size_t>(c)][static_cast<size_t>(s)] >= 0)
+                    speakerCount[static_cast<size_t>(s0 + f)][static_cast<size_t>(localToGlobal[static_cast<size_t>(c)][static_cast<size_t>(s)])] += 1;
     }
     int lastFrame = gridFrames - 1;
     if (hasLast)
@@ -626,17 +627,17 @@ QList<DiarizeSegment> SpeakerDiarizer::diarize(const std::vector<float> &pcm, co
         lastFrame = std::min(lastFrame, n / d->rfShift);
 
     // 5. Each frame keeps its speakers_per_frame most-present clusters.
-    std::vector<std::vector<int>> finalLabels(lastFrame + 1, std::vector<int>(numClusters, 0));
+    std::vector<std::vector<int>> finalLabels(static_cast<size_t>(lastFrame + 1), std::vector<int>(static_cast<size_t>(numClusters), 0));
     for (int f = 0; f <= lastFrame; ++f) {
-        const int k = std::min(speakersPerFrame[f], numClusters);
+        const int k = std::min(speakersPerFrame[static_cast<size_t>(f)], numClusters);
         if (k == 0)
             continue;
-        std::vector<int> order(numClusters);
+        std::vector<int> order(static_cast<size_t>(numClusters));
         std::iota(order.begin(), order.end(), 0);
         std::stable_sort(order.begin(), order.end(),
-                         [&](int a, int b) { return speakerCount[f][a] > speakerCount[f][b]; });
+                         [&](int a, int b) { return speakerCount[static_cast<size_t>(f)][static_cast<size_t>(a)] > speakerCount[static_cast<size_t>(f)][static_cast<size_t>(b)]; });
         for (int i = 0; i < k; ++i)
-            finalLabels[f][order[i]] = 1;
+            finalLabels[static_cast<size_t>(f)][static_cast<size_t>(order[static_cast<size_t>(i)])] = 1;
     }
 
     // 6. Frames to time, merge short gaps, drop blips.
@@ -645,12 +646,12 @@ QList<DiarizeSegment> SpeakerDiarizer::diarize(const std::vector<float> &pcm, co
     QList<DiarizeSegment> out;
     for (int spk = 0; spk < numClusters; ++spk) {
         QList<QPair<double, double>> segs;
-        int start = finalLabels[0][spk] ? 0 : -1;
+        int start = finalLabels[0][static_cast<size_t>(spk)] ? 0 : -1;
         for (int f = 1; f <= lastFrame; ++f) {
-            if (start >= 0 && !finalLabels[f][spk]) {
+            if (start >= 0 && !finalLabels[static_cast<size_t>(f)][static_cast<size_t>(spk)]) {
                 segs.append({start * scale + offset, f * scale + offset});
                 start = -1;
-            } else if (start < 0 && finalLabels[f][spk]) {
+            } else if (start < 0 && finalLabels[static_cast<size_t>(f)][static_cast<size_t>(spk)]) {
                 start = f;
             }
         }
@@ -674,7 +675,7 @@ QList<DiarizeSegment> SpeakerDiarizer::diarize(const std::vector<float> &pcm, co
     QHash<int, int> renumber;
     for (DiarizeSegment &s : out) {
         if (!renumber.contains(s.speaker))
-            renumber.insert(s.speaker, renumber.size());
+            renumber.insert(s.speaker, static_cast<int>(renumber.size()));
         s.speaker = renumber.value(s.speaker);
     }
     report(1.0);

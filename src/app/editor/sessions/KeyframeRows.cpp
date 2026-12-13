@@ -7,11 +7,6 @@ namespace KeyframeRows {
 
 namespace {
 
-bool sameKey(const QString &a, double sa, const QString &b, double sb)
-{
-    return a == b && qRound64(sa * 1e6) == qRound64(sb * 1e6);
-}
-
 // A transform lane with one key at the clip's start and nothing animated is just the static value.
 QList<drift::KeyframePointView> visibleKeys(bool animated, const QString &group, const QList<drift::KeyframePointView> &keys,
                                      double clipStart)

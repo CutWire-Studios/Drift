@@ -147,6 +147,9 @@ void spawn(State &s, const Params &p, quint64 seed, double aspect, double burstX
             y += std::sin(th) * r * p.emitterH * kUnitsHigh * 0.5;
             break;
         }
+        case EmitterShape::TextMask:
+            // Text-mask particles are seeded from the glyph pixels, not this emitter.
+            break;
         }
     }
     s.alive.push_back(makeParticle(p, seed, id, x, y));

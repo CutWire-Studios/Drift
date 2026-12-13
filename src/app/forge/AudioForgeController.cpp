@@ -159,7 +159,7 @@ AudioForgeController::~AudioForgeController()
 ForgeMetaView AudioForgeController::meta() const
 {
     const ForgeMeta &m = m_doc.meta;
-    return {m.id, m.displayName, m.category, m.description, m.author, m.version};
+    return {m.id, m.displayName, m.category, m.description, m.author, m.version, {}};
 }
 
 QStringList AudioForgeController::categories() const
@@ -840,7 +840,7 @@ Expected<> AudioForgeController::buildPackage(PackageContents *out)
 ForgeResult AudioForgeController::install(bool overwrite)
 {
     const auto fail = [](const QString &text, const char *code = "error") {
-        return ForgeResult{.error = text, .code = QString::fromLatin1(code)};
+        return ForgeResult{.id = {}, .path = {}, .warning = {}, .error = text, .code = QString::fromLatin1(code)};
     };
     PackageContents contents;
     if (const auto built = buildPackage(&contents); !built)
@@ -859,7 +859,7 @@ ForgeResult AudioForgeController::install(bool overwrite)
     if (!reply.value("ok").toBool())
         return fail(reply.value("detail").toString(reply.value("error").toString()), "install");
     m_canEdit.clear();
-    ForgeResult result{.ok = true, .id = id};
+    ForgeResult result{.ok = true, .id = id, .path = {}, .warning = {}, .error = {}, .code = {}};
     if (reply.contains("warning"))
         result.warning = reply.value("warning").toString();
     return result;
@@ -867,7 +867,7 @@ ForgeResult AudioForgeController::install(bool overwrite)
 
 ForgeResult AudioForgeController::exportDriftfx(const QUrl &url)
 {
-    const auto fail = [](const QString &text) { return ForgeResult{.error = text}; };
+    const auto fail = [](const QString &text) { return ForgeResult{.id = {}, .path = {}, .warning = {}, .error = text, .code = {}}; };
     PackageContents contents;
     QString error;
     if (const auto built = buildPackage(&contents); !built)
@@ -892,12 +892,12 @@ ForgeResult AudioForgeController::exportDriftfx(const QUrl &url)
     if (const auto written = drift::addon::writeUserPackage(dir, drift::forge::packageKind(kPackageKind)->subdir, meta, path);
         !written)
         return fail(written.error());
-    return {.ok = true, .path = path};
+    return {.ok = true, .id = {}, .path = path, .warning = {}, .error = {}, .code = {}};
 }
 
 ForgeResult AudioForgeController::exportFolder(const QUrl &url)
 {
-    const auto fail = [](const QString &text) { return ForgeResult{.error = text}; };
+    const auto fail = [](const QString &text) { return ForgeResult{.id = {}, .path = {}, .warning = {}, .error = text, .code = {}}; };
     PackageContents contents;
     QString error;
     if (const auto built = buildPackage(&contents); !built)
@@ -909,7 +909,7 @@ ForgeResult AudioForgeController::exportFolder(const QUrl &url)
         return fail(tr("%1 already exists and is not a package folder.").arg(dir));
     if (!(error = stageForExport(contents, dir)).isEmpty())
         return fail(error);
-    return {.ok = true, .path = dir};
+    return {.ok = true, .id = {}, .path = dir, .warning = {}, .error = {}, .code = {}};
 }
 
 QString AudioForgeController::projectDir(const QString &id) const

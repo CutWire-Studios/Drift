@@ -204,9 +204,9 @@ QByteArray compressBytes(const QByteArray &raw, int level, bool longRange = fals
 
 // Skip one JSON value starting at i. i advances past it. Strings, numbers and the literals are
 // copied through unchanged, which is what keeps a spliced document byte-identical on read.
-bool skipJsonValue(const QByteArray &json, int &i)
+bool skipJsonValue(const QByteArray &json, qsizetype &i)
 {
-    const int n = json.size();
+    const qsizetype n = json.size();
     if (i >= n)
         return false;
     const char c = json.at(i);
@@ -289,8 +289,8 @@ bool skipJsonValue(const QByteArray &json, int &i)
 // The raw bytes of a top-level member, so a document stored by splicing is returned unchanged.
 QByteArray rawObjectMember(const QByteArray &json, const QByteArray &quotedKey)
 {
-    int i = 0;
-    const int n = json.size();
+    qsizetype i = 0;
+    const qsizetype n = json.size();
     const auto skipWs = [&] {
         while (i < n && (json.at(i) == ' ' || json.at(i) == '\n' || json.at(i) == '\r' || json.at(i) == '\t'))
             ++i;
@@ -305,7 +305,7 @@ QByteArray rawObjectMember(const QByteArray &json, const QByteArray &quotedKey)
             return {};
         if (i >= n || json.at(i) != '"')
             return {};
-        const int keyStart = i;
+        const qsizetype keyStart = i;
         if (!skipJsonValue(json, i))
             return {};
         const QByteArray key = json.mid(keyStart, i - keyStart);
@@ -314,7 +314,7 @@ QByteArray rawObjectMember(const QByteArray &json, const QByteArray &quotedKey)
             return {};
         ++i;
         skipWs();
-        const int valueStart = i;
+        const qsizetype valueStart = i;
         if (!skipJsonValue(json, i))
             return {};
         if (key == quotedKey)
@@ -595,7 +595,7 @@ Expected<> write(const QString &path, const WriteRequest &request, const Progres
             blob.storedSize = blob.size;
             blob.offset = offset;
             blob.fileName = name;
-            entry.blob = blobs.size();
+            entry.blob = static_cast<int>(blobs.size());
             entry.fileName = name;
             blobByPath.insert(key, entry.blob);
             blobs.append(blob);
@@ -656,7 +656,7 @@ Expected<> write(const QString &path, const WriteRequest &request, const Progres
         }
         blob.fileName = name;
 
-        entry.blob = blobs.size();
+        entry.blob = static_cast<int>(blobs.size());
         entry.fileName = name;
         blobByPath.insert(key, entry.blob);
         blobs.append(blob);

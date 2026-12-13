@@ -169,7 +169,7 @@ QList<drift::KeyframePropEntry> KeyframeController::animatableProperties(int tra
                 }
             }
         }
-        if (const drift::Clip *host = m_app->effectHostClip(track, clip, drift::AdjustmentKind::Mask)) {
+        if (m_app->effectHostClip(track, clip, drift::AdjustmentKind::Mask)) {
             const QStringList labels = {tr("Center X"), tr("Center Y"), tr("Width"),
                                         tr("Height"), tr("Rotation"), tr("Feather"), tr("Roundness")};
             const QStringList &keys = drift::maskKeyframeProperties();

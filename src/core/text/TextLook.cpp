@@ -235,7 +235,7 @@ bool applyTextLook(TextStyle &style, const QString &id, const QMap<QString, Vect
         layers = {fill};
         style.boxEnabled = true;
         QColor bg = col("color", Qt::black);
-        bg.setAlphaF(1.0 - num("transparency", 0.2));
+        bg.setAlphaF(static_cast<float>(1.0 - num("transparency", 0.2)));
         style.boxColor = bg;
         style.boxPadding = num("spread", 12) * scale;
         style.boxRadius = num("roundness", 8) * scale;

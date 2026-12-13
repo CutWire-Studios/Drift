@@ -467,7 +467,7 @@ QMatrix4x4 modelMatrixFor(const GpuLayer &layer, const QSize &canvas)
         const QSizeF canvasF(canvas);
         QMatrix4x4 ndc;
         ndc.translate(-1.f, -1.f);
-        ndc.scale(2.f / canvas.width(), 2.f / canvas.height());
+        ndc.scale(2.f / static_cast<float>(canvas.width()), 2.f / static_cast<float>(canvas.height()));
         return ndc
                * drift::viewQuadToCanvas(layer.viewProj, layer.rect, layer.rotation, layer.flipH,
                                          layer.flipV, layer.pose3d, layer.parent, layer.hasParent,
@@ -476,7 +476,7 @@ QMatrix4x4 modelMatrixFor(const GpuLayer &layer, const QSize &canvas)
     if (layer.hasParent && !layer.screenSpace) {
         QMatrix4x4 m;
         m.translate(-1.f, -1.f);
-        m.scale(2.f / canvas.width(), 2.f / canvas.height());
+        m.scale(2.f / static_cast<float>(canvas.width()), 2.f / static_cast<float>(canvas.height()));
         const QMatrix4x4 quad =
             layer.pose3d.isActive()
                 ? drift::clipQuadToCanvas(layer.rect, layer.rotation, layer.flipH, layer.flipV,
@@ -487,7 +487,7 @@ QMatrix4x4 modelMatrixFor(const GpuLayer &layer, const QSize &canvas)
     if (layer.pose3d.isActive()) {
         QMatrix4x4 m;
         m.translate(-1.f, -1.f);
-        m.scale(2.f / canvas.width(), 2.f / canvas.height());
+        m.scale(2.f / static_cast<float>(canvas.width()), 2.f / static_cast<float>(canvas.height()));
         return m
                * drift::clipQuadToCanvas(layer.rect, layer.rotation, layer.flipH, layer.flipV,
                                          layer.pose3d, QSizeF(canvas));
@@ -500,7 +500,7 @@ QMatrix4x4 modelMatrixFor(const GpuLayer &layer, const QSize &canvas)
     QMatrix4x4 m;
     // px → NDC
     m.translate(float(2.0 * cx / canvas.width() - 1.0), float(2.0 * cy / canvas.height() - 1.0));
-    m.scale(2.f / canvas.width(), 2.f / canvas.height());
+    m.scale(2.f / static_cast<float>(canvas.width()), 2.f / static_cast<float>(canvas.height()));
     // The rotation runs in pixel space, between the px → NDC step and the quad's
     // own sizing: rotating the unrotated unit quad first and applying the layer
     // size after would shear it whenever the layer or the canvas is not square.
@@ -654,7 +654,8 @@ GlTarget applyTextVideoFillStep(GlRuntime &rt, QOpenGLExtraFunctions *gl, GlTarg
     program->setUniformValue("u_video", 2);
     program->setUniformValue("u_above", 3);
     program->setUniformValue("u_hasAbove", above.isValid() ? 1 : 0);
-    program->setUniformValue("u_baseSize", QVector2D(baseSize.width(), baseSize.height()));
+    program->setUniformValue("u_baseSize",
+                             QVector2D(static_cast<float>(baseSize.width()), static_cast<float>(baseSize.height())));
     program->setUniformValue("u_map", QMatrix3x3(rows));
     program->setUniformValue("u_tile", step.texture.tile ? 1 : 0);
     gl->glActiveTexture(GL_TEXTURE0);
@@ -774,9 +775,13 @@ GlTarget straightenCropTarget(GlRuntime &rt, QOpenGLExtraFunctions *gl, GlTarget
     gl->glDisable(GL_BLEND);
     program->bind();
     program->setUniformValue("u_layer", 0);
-    program->setUniformValue("u_frame", QVector4D(crop.x(), crop.y(), crop.width(), crop.height()));
-    program->setUniformValue("u_size", QVector2D(source.width, source.height));
-    program->setUniformValue("u_turn", QVector2D(std::cos(radians), std::sin(radians)));
+    program->setUniformValue("u_frame",
+                             QVector4D(static_cast<float>(crop.x()), static_cast<float>(crop.y()),
+                                       static_cast<float>(crop.width()), static_cast<float>(crop.height())));
+    program->setUniformValue("u_size",
+                             QVector2D(static_cast<float>(source.width), static_cast<float>(source.height)));
+    program->setUniformValue("u_turn", QVector2D(static_cast<float>(std::cos(radians)),
+                                                 static_cast<float>(std::sin(radians))));
     gl->glActiveTexture(GL_TEXTURE0);
     gl->glBindTexture(GL_TEXTURE_2D, source.texture());
     bindQuad(rt, gl);
@@ -1057,7 +1062,7 @@ GlTarget buildLayerTarget(GlRuntime &rt, QOpenGLExtraFunctions *gl, const GpuLay
         const int have = int(layer.pastVideo.size());
         const int last = history.pastRecorded() + history.pastMissing(have);
         for (int age = history.pastRecorded() + 1; age <= last; ++age) {
-            GlTarget past = videoSourceTarget(rt, gl, layer.pastVideo[have - age], layer.videoCrop,
+            GlTarget past = videoSourceTarget(rt, gl, layer.pastVideo[static_cast<std::size_t>(have - age)], layer.videoCrop,
                                               layer.videoCropAngle);
             if (!past.isValid())
                 break;
@@ -1127,7 +1132,8 @@ GlTarget buildLayerTarget(GlRuntime &rt, QOpenGLExtraFunctions *gl, const GpuLay
                 if (otherDef && otherDef->isGpu && otherDef->gpu.valid)
                     most = qMax(most, otherDef->gpu.padding);
             }
-            const QPoint wanted(qRound(target.width * most), qRound(target.height * most));
+            const QPoint wanted(qRound(static_cast<float>(target.width) * most),
+                                qRound(static_cast<float>(target.height) * most));
             // Clamped to what a target can hold, which a long shadow on an 8K frame could overshoot.
             const int limit = 8192;
             if (target.width + 2 * wanted.x() <= limit && target.height + 2 * wanted.y() <= limit) {
@@ -1164,7 +1170,9 @@ GlTarget buildLayerTarget(GlRuntime &rt, QOpenGLExtraFunctions *gl, const GpuLay
 
         // Audio goes after the track inputs: rendering one can run a layer that uploads its own
         // analysis under the same key.
-        PipelineAux aux{layer.depth, clipMask.isValid() ? clipMask.texture() : 0u};
+        PipelineAux aux;
+        aux.depth = layer.depth;
+        aux.clipMask = clipMask.isValid() ? clipMask.texture() : 0u;
         aux.frameRate = layer.frameRate;
         aux.contentRect = contentRect;
         if (def->gpu.needsGlyphIndex && glyphIndex.isValid() && glyphIndex.size() == target.size()) {
@@ -1251,9 +1259,9 @@ void drawReliefGrid(QOpenGLExtraFunctions *gl, const QSize &depthSize)
     std::vector<float> vertices;
     vertices.reserve(size_t(cols + 1) * size_t(rows + 1) * 4);
     for (int j = 0; j <= rows; ++j) {
-        const float v = float(j) / rows;
+        const float v = float(j) / float(rows);
         for (int i = 0; i <= cols; ++i) {
-            const float u = float(i) / cols;
+            const float u = float(i) / float(cols);
             vertices.insert(vertices.end(), {u * 2.f - 1.f, v * 2.f - 1.f, u, v});
         }
     }
@@ -1476,7 +1484,8 @@ void featherCoverage(GlRuntime &rt, QOpenGLExtraFunctions *gl, GlTarget &coverag
         gl->glDisable(GL_BLEND);
         blur->bind();
         blur->setUniformValue("u_currentTexture", 0);
-        blur->setUniformValue("u_step", QVector2D(dx / in.width, dy / in.height));
+        blur->setUniformValue("u_step", QVector2D(dx / static_cast<float>(in.width),
+                                                  dy / static_cast<float>(in.height)));
         gl->glActiveTexture(GL_TEXTURE0);
         gl->glBindTexture(GL_TEXTURE_2D, in.texture());
         gl->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
@@ -2290,8 +2299,10 @@ bool drawBlurBackground(GlRuntime &rt, QOpenGLExtraFunctions *gl, GlTarget &out,
         blur->setUniformValue("u_currentTexture", 0);
         blur->setUniformValue("u_radius", radius);
         blur->setUniformValue("u_texel", texel);
-        blur->setUniformValue("u_srcRect", QVector4D(srcRect.x(), srcRect.y(),
-                                                     srcRect.width(), srcRect.height()));
+        blur->setUniformValue("u_srcRect", QVector4D(static_cast<float>(srcRect.x()),
+                                                     static_cast<float>(srcRect.y()),
+                                                     static_cast<float>(srcRect.width()),
+                                                     static_cast<float>(srcRect.height())));
         blur->setUniformValue("u_useSrcRect", mapRect ? 1.f : 0.f);
         gl->glActiveTexture(GL_TEXTURE0);
         gl->glBindTexture(GL_TEXTURE_2D, in.texture());
@@ -2616,7 +2627,8 @@ void composeOnGlThread(GlRuntime &rt, const GpuScene &scene, GlTarget &outCanvas
         GlTarget mixed;
         if (item.transitionGpu && item.transitionGpu->valid) {
             const std::vector<const GlTarget *> sources{&fromTarget, &toTarget};
-            PipelineAux aux{nullptr, fromMask.isValid() ? fromMask.texture() : 0u};
+            PipelineAux aux;
+            aux.clipMask = fromMask.isValid() ? fromMask.texture() : 0u;
             aux.frameRate = item.from.frameRate;
             mixed = runPipeline(rt, gl, item.transitionKey, *item.transitionGpu, sources,
                                 item.transitionParams, item.transitionTimeUs, item.progress, canvasSize,

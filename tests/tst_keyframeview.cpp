@@ -124,7 +124,7 @@ struct Rig
             ++tangentWrites;
         };
         ops.removeKeys = [this](const QList<drift::KeyframeRef> &refs) { removed = refs; };
-        ops.snapTime = [this](double seconds, const QList<drift::KeyframeRef> &, bool noSnap) {
+        ops.snapTime = [](double seconds, const QList<drift::KeyframeRef> &, bool noSnap) {
             const double framed = std::round(seconds * 2) / 2;
             if (!noSnap && std::abs(seconds - 1.2) < 0.1)
                 return 1.2;

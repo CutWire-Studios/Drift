@@ -32,7 +32,7 @@ constexpr float kLogGain = 4.0f;
 // the loudest of the bucket span otherwise, so a single transient still shows.
 float sampleAt(const QVector<float> &buckets, int x, int width)
 {
-    const int count = buckets.size();
+    const int count = static_cast<int>(buckets.size());
     if (count == 0)
         return 0.0f;
     if (count == width)
@@ -155,8 +155,8 @@ QImage render(const Input &in, const Options &opt)
     }
 
     if (spec && specH > 0) {
-        const int columns = in.spectrogram.size();
-        const int bins = in.spectrogram.first().size();
+        const int columns = static_cast<int>(in.spectrogram.size());
+        const int bins = static_cast<int>(in.spectrogram.first().size());
         const int top = laneArea + wordsH;
         for (int x = 0; x < width; ++x) {
             const QVector<float> &column = in.spectrogram.at(int(qint64(x) * columns / width));
@@ -227,7 +227,8 @@ QVector<QVector<float>> spectrogram(const float *mono, qint64 frameCount, int sa
 
     std::vector<float> hann(kNFft);
     for (int n = 0; n < kNFft; ++n)
-        hann[n] = 0.5f * (1.0f - std::cos(2.0 * M_PI * n / kNFft)); // periodic Hann
+        hann[static_cast<std::size_t>(n)] =
+            static_cast<float>(0.5f * (1.0f - std::cos(2.0 * M_PI * n / kNFft))); // periodic Hann
 
     // FFT bin -> log band, or -1 below minHz.
     const double nyquist = sampleRate / 2.0;
@@ -238,23 +239,23 @@ QVector<QVector<float>> spectrogram(const float *mono, qint64 frameCount, int sa
         const double hz = double(k) * sampleRate / kNFft;
         if (hz < minHz)
             continue;
-        band[k] = std::min(bins - 1, int(std::log(hz / minHz) / span * bins));
+        band[static_cast<std::size_t>(k)] = std::min(bins - 1, int(std::log(hz / minHz) / span * bins));
     }
 
     QVector<QVector<float>> result(columns, QVector<float>(bins, 0.0f));
     for (qint64 t = 0; t < frames; ++t) {
         const float *src = mono + t * kHop;
         for (int i = 0; i < kNFft; ++i)
-            in[i] = src[i] * hann[i];
+            in[static_cast<std::size_t>(i)] = src[i] * hann[static_cast<std::size_t>(i)];
         fn(tx.get(), out.get(), in.get(), sizeof(float));
         QVector<float> &column = result[int(t * columns / frames)];
         for (int k = 0; k < kNBins; ++k) {
-            if (band[k] < 0)
+            if (band[static_cast<std::size_t>(k)] < 0)
                 continue;
-            const float re = out[2 * k];
-            const float im = out[2 * k + 1];
+            const float re = out[static_cast<std::size_t>(2 * k)];
+            const float im = out[static_cast<std::size_t>(2 * k + 1)];
             const float mag = std::sqrt(re * re + im * im);
-            column[band[k]] = std::max(column[band[k]], mag);
+            column[band[static_cast<std::size_t>(k)]] = std::max(column[band[static_cast<std::size_t>(k)]], mag);
         }
     }
 

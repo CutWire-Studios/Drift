@@ -25,7 +25,7 @@ bool isGeneratedSubtitleClipName(const QString &name)
     // Exactly what subtitleClipName() emits for a count: a positive decimal, no sign, padding or
     // leading zero -- so "Subtitles (-1)" or "Subtitles (002)", which it never makes, stay chosen.
     const auto countedForm = [&name](const QString &pattern) {
-        const int at = pattern.indexOf(QStringLiteral("%1"));
+        const qsizetype at = pattern.indexOf(QStringLiteral("%1"));
         if (at < 0)
             return false;
         const QString prefix = pattern.left(at);
@@ -105,7 +105,7 @@ QList<TimedWord> wordsFromCue(const SubtitleCue &cue)
             tw.endUs = cue.endUs;
         } else {
             const TimeUs dur =
-                static_cast<TimeUs>((static_cast<double>(weights.at(i)) / totalWeight) * span);
+                static_cast<TimeUs>((static_cast<double>(weights.at(i)) / totalWeight) * static_cast<double>(span));
             tw.endUs = std::min(cue.endUs, cursor + std::max<TimeUs>(1, dur));
         }
         if (tw.endUs <= tw.startUs)
@@ -293,8 +293,8 @@ void retimeCueWords(SubtitleCue &cue, TimeUs oldStartUs, TimeUs oldEndUs)
         const double factor = static_cast<double>(cue.endUs - cue.startUs)
                               / static_cast<double>(std::max<TimeUs>(1, oldEndUs - oldStartUs));
         for (CueWord &w : cue.words) {
-            w.startUs = std::llround(w.startUs * factor);
-            w.endUs = std::llround(w.endUs * factor);
+            w.startUs = std::llround(static_cast<double>(w.startUs) * factor);
+            w.endUs = std::llround(static_cast<double>(w.endUs) * factor);
         }
     } else if (startDelta != 0) {
         for (CueWord &w : cue.words) {
@@ -310,8 +310,8 @@ void syncCueWords(SubtitleCue &cue)
     if (cue.words.isEmpty())
         return;
     const QStringList tokens = trimmedTokens(cue.text);
-    const int n = tokens.size();
-    const int m = cue.words.size();
+    const qsizetype n = tokens.size();
+    const qsizetype m = cue.words.size();
     bool same = n == m;
     for (int i = 0; same && i < n; ++i)
         same = cue.words.at(i).text == tokens.at(i);
@@ -320,8 +320,8 @@ void syncCueWords(SubtitleCue &cue)
 
     // Longest common subsequence of old words and new tokens: matched words keep their time.
     QList<QList<int>> lcs(m + 1, QList<int>(n + 1, 0));
-    for (int i = m - 1; i >= 0; --i) {
-        for (int j = n - 1; j >= 0; --j) {
+    for (qsizetype i = m - 1; i >= 0; --i) {
+        for (qsizetype j = n - 1; j >= 0; --j) {
             lcs[i][j] = cue.words.at(i).text == tokens.at(j) ? lcs[i + 1][j + 1] + 1
                                                              : std::max(lcs[i + 1][j], lcs[i][j + 1]);
         }
@@ -332,14 +332,14 @@ void syncCueWords(SubtitleCue &cue)
     int i = 0;
     int j = 0;
     TimeUs gapStart = 0;
-    const auto fillGap = [&](int from, int to, TimeUs gapEnd) {
+    const auto fillGap = [&](qsizetype from, qsizetype to, TimeUs gapEnd) {
         gapEnd = std::max(gapEnd, gapStart);
         int total = 0;
-        for (int k = from; k < to; ++k)
+        for (qsizetype k = from; k < to; ++k)
             total += std::max<qsizetype>(1, tokens.at(k).size());
         TimeUs cursor = gapStart;
         int done = 0;
-        for (int k = from; k < to; ++k) {
+        for (qsizetype k = from; k < to; ++k) {
             done += std::max<qsizetype>(1, tokens.at(k).size());
             CueWord w;
             w.text = tokens.at(k);
@@ -548,7 +548,7 @@ int activeWordIndexAt(const QString &text, TimeUs startUs, TimeUs endUs, TimeUs 
             return i;
     }
     // Past the last word's end (rounding, or the window overrunning the text): keep it lit.
-    return words.isEmpty() ? -1 : words.size() - 1;
+    return words.isEmpty() ? -1 : static_cast<int>(words.size() - 1);
 }
 
 const SubtitleCue *activeSubtitleCueAt(const QList<SubtitleCue> &cues, TimeUs localUs)
@@ -610,7 +610,7 @@ QList<SubtitleCue> packSubtitleCues(const QList<SubtitleCue> &cues, int maxLineW
 
     QList<SubtitleCue> packed;
     QList<TimedWord> subtitle;
-    int lineLen = 0;
+    qsizetype lineLen = 0;
     int lineCount = 1;
     int wordCount = 0;
     TimeUs lastStart = words.first().startUs;

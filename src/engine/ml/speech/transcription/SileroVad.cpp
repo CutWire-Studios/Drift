@@ -150,15 +150,15 @@ std::vector<float> SileroVad::probabilities(const std::vector<float> &pcm,
         // Context = the tail of the previous window, as the reference wrapper feeds it.
         std::copy(frame.end() - kContextSamples, frame.end(), frame.begin());
         const size_t base = w * kWindowSamples;
-        for (int i = 0; i < kWindowSamples; ++i)
-            frame[kContextSamples + i] = base + i < pcm.size() ? pcm[base + i] : 0.0f;
+        for (size_t i = 0; i < kWindowSamples; ++i)
+            frame[static_cast<size_t>(kContextSamples) + i] = base + i < pcm.size() ? pcm[base + i] : 0.0f;
 
         std::array<Ort::Value, 3> inputs{Ort::Value{nullptr}, Ort::Value{nullptr}, Ort::Value{nullptr}};
-        inputs[inX] = Ort::Value::CreateTensor<float>(ort::cpuMemory(), frame.data(), frame.size(),
+        inputs[static_cast<size_t>(inX)] = Ort::Value::CreateTensor<float>(ort::cpuMemory(), frame.data(), frame.size(),
                                                       xShape.data(), xShape.size());
-        inputs[inState] = Ort::Value::CreateTensor<float>(ort::cpuMemory(), state.data(), state.size(),
+        inputs[static_cast<size_t>(inState)] = Ort::Value::CreateTensor<float>(ort::cpuMemory(), state.data(), state.size(),
                                                           stateShape.data(), stateShape.size());
-        inputs[inSr] = Ort::Value::CreateTensor<int64_t>(ort::cpuMemory(), &sr, 1, nullptr, 0);
+        inputs[static_cast<size_t>(inSr)] = Ort::Value::CreateTensor<int64_t>(ort::cpuMemory(), &sr, 1, nullptr, 0);
         try {
             std::vector<Ort::Value> out = d->session->Run(Ort::RunOptions{nullptr}, inN.data(), inputs.data(),
                                                           inputs.size(), outN.data(), outN.size());
@@ -170,7 +170,7 @@ std::vector<float> SileroVad::probabilities(const std::vector<float> &pcm,
             qWarning() << "[vad] inference failed:" << d->error;
             return {};
         }
-        if (progress && (w % 256) == 0 && !progress(static_cast<double>(w) / windows))
+        if (progress && (w % 256) == 0 && !progress(static_cast<double>(w) / static_cast<double>(windows)))
             return {};
     }
     return probs;

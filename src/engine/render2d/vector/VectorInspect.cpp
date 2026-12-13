@@ -227,7 +227,7 @@ QString svgPresentation(const QXmlStreamAttributes &attrs, const QString &name)
         return attrs.value(name).toString().trimmed();
     const QString style = attrs.value(QStringLiteral("style")).toString();
     for (const QString &decl : style.split(QLatin1Char(';'), Qt::SkipEmptyParts)) {
-        const int colon = decl.indexOf(QLatin1Char(':'));
+        const qsizetype colon = decl.indexOf(QLatin1Char(':'));
         if (colon > 0 && decl.left(colon).trimmed() == name)
             return decl.mid(colon + 1).trimmed();
     }
@@ -468,7 +468,7 @@ SvgScan scanSvg(const QByteArray &data)
         return scan;
     }
     QString rewritten = text;
-    for (int i = insertions.size() - 1; i >= 0; --i)
+    for (qsizetype i = insertions.size() - 1; i >= 0; --i)
         rewritten.insert(insertions.at(i).first, QStringLiteral(" id=\"%1\"").arg(insertions.at(i).second));
     scan.rewritten = rewritten.toUtf8();
     return scan;

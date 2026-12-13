@@ -62,7 +62,7 @@ QByteArray decompressGzip(const QByteArray &data)
             return {};
         }
 
-        const int have = sizeof(buffer) - strm.avail_out;
+        const qsizetype have = static_cast<qsizetype>(sizeof(buffer) - strm.avail_out);
         if (have > 0)
             out.append(buffer, have);
     }
@@ -414,7 +414,7 @@ Expected<Project> readProjectData(const QByteArray &data, const QString &sourceD
         if (pName == QLatin1String("kdenlive:docproperties.folders")) {
             const QStringList pairs = val.split(QLatin1Char(','), Qt::SkipEmptyParts);
             for (const QString &pair : pairs) {
-                const int colon = pair.indexOf(QLatin1Char(':'));
+                const qsizetype colon = pair.indexOf(QLatin1Char(':'));
                 if (colon > 0) {
                     const QString fid = pair.left(colon).trimmed();
                     const QString fname = pair.mid(colon + 1).trimmed();
@@ -423,7 +423,7 @@ Expected<Project> readProjectData(const QByteArray &data, const QString &sourceD
             }
         } else if (pName.startsWith(QLatin1String("kdenlive:folder."))) {
             const QString sub = pName.mid(16); // after "kdenlive:folder."
-            const int dot = sub.indexOf(QLatin1Char('.'));
+            const qsizetype dot = sub.indexOf(QLatin1Char('.'));
             if (dot > 0) {
                 const QString fid = sub.left(dot);
                 const QString attr = sub.mid(dot + 1);
@@ -555,7 +555,7 @@ Expected<Project> readProjectData(const QByteArray &data, const QString &sourceD
 
         // timewarp resource is "<speed>:<path>", the path itself possibly "C:/...".
         if (service == QLatin1String("timewarp")) {
-            const int colon = prod.resource.indexOf(QLatin1Char(':'));
+            const qsizetype colon = prod.resource.indexOf(QLatin1Char(':'));
             bool ok = false;
             const double prefixSpeed = colon > 0 ? prod.resource.left(colon).toDouble(&ok) : 0.0;
             const double speed = warpSpeed.isEmpty() ? (ok ? prefixSpeed : 1.0) : warpSpeed.toDouble();
@@ -657,9 +657,9 @@ Expected<Project> readProjectData(const QByteArray &data, const QString &sourceD
     QSet<QString> expandedTractors;
     QMap<QString, QDomElement> tractorsById;
     QDomElement rootTractor;
-    for (auto tr = root.firstChildElement(QStringLiteral("tractor")); !tr.isNull(); tr = tr.nextSiblingElement(QStringLiteral("tractor"))) {
-        tractorsById.insert(tr.attribute(QStringLiteral("id")), tr);
-        rootTractor = tr;
+    for (auto tractorEl = root.firstChildElement(QStringLiteral("tractor")); !tractorEl.isNull(); tractorEl = tractorEl.nextSiblingElement(QStringLiteral("tractor"))) {
+        tractorsById.insert(tractorEl.attribute(QStringLiteral("id")), tractorEl);
+        rootTractor = tractorEl;
     }
 
     // Kdenlive's per-track volume/panner/level filters and its track-compositing transitions carry
