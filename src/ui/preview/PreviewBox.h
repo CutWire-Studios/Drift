@@ -62,6 +62,8 @@ struct PreviewBox
     Q_PROPERTY(bool hasAnchorY MEMBER hasAnchorY FINAL)
     Q_PROPERTY(bool layer3d MEMBER layer3d FINAL)
     Q_PROPERTY(int pixelSize MEMBER pixelSize FINAL)
+    Q_PROPERTY(QString textLayoutMode MEMBER textLayoutMode FINAL)
+    Q_PROPERTY(QRectF textInkGuide MEMBER textInkGuide FINAL)
     Q_PROPERTY(bool parentActive MEMBER parentActive FINAL)
     Q_PROPERTY(bool parentAffine MEMBER parentAffine FINAL)
     Q_PROPERTY(QList<double> parent MEMBER parent FINAL)
@@ -109,6 +111,8 @@ public:
     bool hasAnchorY = false;
     bool layer3d = false;
     int pixelSize = 0;
+    QString textLayoutMode;
+    QRectF textInkGuide;
     bool parentActive = false;
     bool parentAffine = false;
     QList<double> parent;

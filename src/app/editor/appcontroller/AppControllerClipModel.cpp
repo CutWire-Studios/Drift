@@ -1149,6 +1149,8 @@ ClipView AppController::clipToView(const drift::Clip &clip, const drift::Clip *v
     view.filmstripPath = clip.filmstripPath;
     view.textContent = clip.textContent;
     view.textStyle = textStyleToView(clip.textStyle, clip.timelineStart);
+    view.textLayoutMode = drift::textLayoutModeToString(clip.textLayoutMode);
+    view.textPaddingInsideBounds = clip.textPaddingInsideBounds;
     view.solid3dFallback = clip.textStyle.solid3d.enabled ? FrameCompositor::solid3dFallbackReason(clip.id) : QString();
     for (const drift::SubtitleCue &cue : clip.subtitleCues)
         view.subtitleCues.append({drift::usToSeconds(cue.startUs), drift::usToSeconds(cue.endUs), cue.text, cue.source,

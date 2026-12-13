@@ -69,6 +69,10 @@ struct ClipMotionBlur
     bool operator==(const ClipMotionBlur &) const = default;
 };
 
+enum class TextLayoutMode { FixedBox, AutoHeight };
+QString textLayoutModeToString(TextLayoutMode mode);
+TextLayoutMode textLayoutModeFromString(const QString &mode);
+
 struct Clip
 {
     QString id;
@@ -123,6 +127,8 @@ struct Clip
     // Text clips: a Lua script that returns the text for each frame. Empty = textContent is shown as is.
     QString textScript;
     TextStyle textStyle; // meaningful when type == Text or Subtitle
+    TextLayoutMode textLayoutMode = TextLayoutMode::FixedBox;
+    bool textPaddingInsideBounds = false;
     QList<SubtitleCue> subtitleCues; // only meaningful when type == Subtitle
     ShapeStyle shapeStyle; // only meaningful when type == Shape
     VectorSource vector;   // only meaningful when type == Vector

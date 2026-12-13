@@ -176,6 +176,7 @@ ManipOverlay {
             const x = a[i]
             const y = b[i]
             if (x.track !== y.track || x.clip !== y.clip || x.kind !== y.kind
+                    || x.textLayoutMode !== y.textLayoutMode || x.textInkGuide !== y.textInkGuide
                     || x.x !== y.x || x.y !== y.y
                     || x.width !== y.width || x.height !== y.height
                     || x.rotation !== y.rotation
@@ -203,14 +204,14 @@ ManipOverlay {
         return true
     }
 
-    function refreshOverlay() {
+    function refreshOverlay(endingGesture = false) {
         // Rebuilding the model mid-drag would destroy the delegate that owns the grab. A burst of
         // nudges is no drag: each key's result has to show for the next one to build on.
         if (EditorState.drag.interacting && EditorState.drag.kind !== "nudge")
             return
         // Playhead ticks ~60 Hz; rebuilding grips every tick during playback is wasted work and
         // stalls the UI on long timelines.
-        if (EditorState.playing)
+        if (EditorState.playing && !endingGesture)
             return
         const camera = EditorState.preview.cameraBox(viewport)
         cameraBox = camera.kind === "camera" ? camera : null
@@ -386,6 +387,7 @@ ManipOverlay {
     // The boxes' own live state follows the session: whichever way it closed, nothing may keep
     // writing to the project from a pointer that is still down.
     function resetGestures() {
+        refreshOverlay(activeBox !== null)
         for (let i = 0; i < clipRepeater.count; ++i) {
             const item = clipRepeater.itemAt(i)
             if (item)
@@ -398,7 +400,6 @@ ManipOverlay {
         snapLinesY = []
         lastGuideX = -1
         lastGuideY = -1
-        Qt.callLater(refreshOverlay)
     }
 
     function freshBoxes() {

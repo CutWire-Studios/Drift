@@ -1,4 +1,5 @@
 #include "app/editor/appcontroller/AppControllerInternal.h"
+#include "engine/render2d/text/TextLayout.h"
 #include "app/editor/AppControllerDetail.h"
 #include "app/bin/AssetLibrary.h"
 #include "core/text/animation/TextAnimationPreset.h"
@@ -861,6 +862,12 @@ drift::TextStyleView textStyleToView(const drift::TextStyle &s, drift::TimeUs ti
     view.boxEnabled = s.boxEnabled;
     view.boxColor = s.boxColor.name(QColor::HexArgb);
     view.boxPadding = s.boxPadding;
+    const QMarginsF padding = s.boxPaddingInsets();
+    view.boxPaddingLeft = padding.left();
+    view.boxPaddingTop = padding.top();
+    view.boxPaddingRight = padding.right();
+    view.boxPaddingBottom = padding.bottom();
+    view.boxBorder = shadingLayerToView(s.boxBorder);
     view.boxRadius = s.boxRadius;
     view.boxFrame = s.boxFrame;
     view.wordHighlight = textHighlightToView(s.wordHighlight);
@@ -980,6 +987,7 @@ QVariantMap textStyleViewToVariant(const drift::TextStyleView &view)
     for (const drift::ShadingLayerView &layer : view.layers)
         layers.append(shadingLayerViewToVariant(layer));
     m.insert(QStringLiteral("layers"), layers);
+    m.insert(QStringLiteral("boxBorder"), shadingLayerViewToVariant(view.boxBorder));
     m.insert(QStringLiteral("lookParams"), entriesToMap(view.lookParams));
     m.insert(QStringLiteral("animation"), textAnimationSetViewToVariant(view.animation));
     // Only scrolling styles carry the keys, which keeps agent-facing clip rows small.
@@ -1940,7 +1948,14 @@ void applyDefaultVisualLayout(drift::Clip &clip, int canvasW, int canvasH, doubl
         return;
     }
     if (clip.type == drift::ClipType::Text) {
-        setClipFrameBox(clip, 0, canvasH * 0.35, canvasW, canvasH * 0.30);
+        clip.textLayoutMode = drift::TextLayoutMode::AutoHeight;
+        clip.textPaddingInsideBounds = true;
+        const QString content = clip.textContent.isEmpty() ? clip.name : clip.textContent;
+        const QSizeF unwrapped = drift::text::naturalTextSize(content, clip.textStyle, 1.0e6);
+        const QMarginsF padding = drift::text::textBoxPadding(clip.textStyle, true);
+        const double w = qBound(1.0, unwrapped.width() + padding.left() + padding.right(), canvasW * 0.8);
+        const double h = drift::text::naturalTextBoxSize(content, clip.textStyle, w, true).height();
+        setClipFrameBox(clip, (canvasW - w) * 0.5, (canvasH - h) * 0.5, w, h);
         return;
     }
     if (clip.type == drift::ClipType::Subtitle) {
