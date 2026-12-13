@@ -8528,21 +8528,6 @@
     </message>
 </context>
 <context>
-    <name>AutoZoomSection_Preview</name>
-    <message>
-        <source>Bound to the selection</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Empty unless the selected clip has a pointer sidecar.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Forced visible</source>
-        <translation type="unfinished"></translation>
-    </message>
-</context>
-<context>
     <name>BakeController</name>
     <message>
         <source>Pre-rendered sections are of the main timeline. Switch to it to pre-render.</source>
@@ -32205,17 +32190,6 @@ Se a reprodução travar, experimente outro.</translation>
     </message>
 </context>
 <context>
-    <name>TextAnimPresetTile_Preview</name>
-    <message>
-        <source>Fade</source>
-        <translation type="unfinished">Fade</translation>
-    </message>
-    <message>
-        <source>Glyph Rise</source>
-        <translation type="unfinished"></translation>
-    </message>
-</context>
-<context>
     <name>TextAssetsTab</name>
     <message>
         <source>Drift text style (*.drifttextstyle)</source>
@@ -33361,13 +33335,6 @@ Se a reprodução travar, experimente outro.</translation>
     </message>
 </context>
 <context>
-    <name>TextInspectorSolidSection_Preview</name>
-    <message>
-        <source>Emoji have no outline to extrude.</source>
-        <translation type="unfinished"></translation>
-    </message>
-</context>
-<context>
     <name>TextInspectorSpacingSection</name>
     <message>
         <source>Spacing</source>
@@ -34507,29 +34474,6 @@ Se a reprodução travar, experimente outro.</translation>
     <message>
         <source>Click or drag to seek, Alt-drag to set the work area</source>
         <translation type="unfinished"></translation>
-    </message>
-</context>
-<context>
-    <name>TimelineRegionBar_Preview</name>
-    <message>
-        <source>playhead: %1 s</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>drawing: %1 - %2 s</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>drawing: idle (hold Alt and drag)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>work area: %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>none</source>
-        <translation type="unfinished">nenhum</translation>
     </message>
 </context>
 <context>

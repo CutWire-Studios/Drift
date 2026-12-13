@@ -8491,21 +8491,6 @@
     </message>
 </context>
 <context>
-    <name>AutoZoomSection_Preview</name>
-    <message>
-        <source>Bound to the selection</source>
-        <translation>選択に連動</translation>
-    </message>
-    <message>
-        <source>Empty unless the selected clip has a pointer sidecar.</source>
-        <translation>選択したクリップにポインターのサイドカーファイルがない場合は空です。</translation>
-    </message>
-    <message>
-        <source>Forced visible</source>
-        <translation>強制的に表示</translation>
-    </message>
-</context>
-<context>
     <name>BakeController</name>
     <message>
         <source>Pre-rendered sections are of the main timeline. Switch to it to pre-render.</source>
@@ -32074,17 +32059,6 @@ If playback stutters, try another.</source>
     </message>
 </context>
 <context>
-    <name>TextAnimPresetTile_Preview</name>
-    <message>
-        <source>Fade</source>
-        <translation type="unfinished">フェード</translation>
-    </message>
-    <message>
-        <source>Glyph Rise</source>
-        <translation type="unfinished"></translation>
-    </message>
-</context>
-<context>
     <name>TextAssetsTab</name>
     <message>
         <source>Drift text style (*.drifttextstyle)</source>
@@ -33230,13 +33204,6 @@ If playback stutters, try another.</source>
     </message>
 </context>
 <context>
-    <name>TextInspectorSolidSection_Preview</name>
-    <message>
-        <source>Emoji have no outline to extrude.</source>
-        <translation type="unfinished"></translation>
-    </message>
-</context>
-<context>
     <name>TextInspectorSpacingSection</name>
     <message>
         <source>Spacing</source>
@@ -34375,29 +34342,6 @@ If playback stutters, try another.</source>
     <message>
         <source>Click or drag to seek, Alt-drag to set the work area</source>
         <translation type="unfinished"></translation>
-    </message>
-</context>
-<context>
-    <name>TimelineRegionBar_Preview</name>
-    <message>
-        <source>playhead: %1 s</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>drawing: %1 - %2 s</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>drawing: idle (hold Alt and drag)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>work area: %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>none</source>
-        <translation type="unfinished">なし</translation>
     </message>
 </context>
 <context>
