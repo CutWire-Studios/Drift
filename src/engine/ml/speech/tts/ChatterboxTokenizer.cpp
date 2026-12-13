@@ -39,6 +39,14 @@ struct TokenizerTemplatePiece
 {
     std::optional<QVariant> Sequence;
     std::optional<TokenizerSpecialTokenRef> SpecialToken;
+
+    // Explicit fields skip Glaze's aggregate member count, which on MSVC 14.52 tests
+    // optional<QVariant> against QVariant constructors taking incomplete Qt types and fails.
+    struct glaze // NOLINT(readability-identifier-naming): Glaze looks up this exact name
+    {
+        using T = TokenizerTemplatePiece;
+        static constexpr auto value = glz::object("Sequence", &T::Sequence, "SpecialToken", &T::SpecialToken);
+    };
 };
 
 struct TokenizerPostProcessor
