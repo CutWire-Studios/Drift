@@ -73,7 +73,7 @@ Item {
         root.active = true
         Qt.callLater(function () {
             field.forceActiveFocus()
-            (Qt.inputMethod as InputMethod).show()
+            InputMethod.show()
         })
     }
 
@@ -124,7 +124,7 @@ Item {
         root.commit()
         root.active = false
         field.focus = false
-        (Qt.inputMethod as InputMethod).hide()
+        InputMethod.hide()
     }
 
     function patchCue(patch) {

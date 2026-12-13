@@ -23,10 +23,12 @@ Item {
     property var panel
     readonly property var trackRow: parent
     property var timelineColumn
-    // Filled by Repeater when used as a delegate (AOT-safe).
+    // Filled by Repeater when used as a delegate (AOT-safe). index is the row in the filtered
+    // overlay model; the clip's index on the track is the source row.
     required property int index
+    required property int sourceIndex
     property int trackIndex
-    property int clipIndex: index
+    property int clipIndex: sourceIndex
     // Wider trim hit areas for phones; desktop leaves this false.
     property bool touchMode: false
     // The renderer, told about the live trim so it draws the body where the edge currently is.

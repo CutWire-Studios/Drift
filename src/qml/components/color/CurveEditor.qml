@@ -28,14 +28,17 @@ Item {
         sat: qsTr("Hue vs Saturation: make one color more or less vivid"),
         lum: qsTr("Hue vs Luminance: brighten or darken one color")
     })
-    readonly property curveChannelColors channelColors: hueMode
-        ? ({ hue: Theme.c.colorGradeCurveChannels.hue,
-             sat: Theme.c.colorGradeCurveChannels.sat,
-             lum: Theme.c.colorGradeCurveChannels.lum })
-        : ({ master: Theme.c.colorGradeCurveChannels.master,
-             r: Theme.c.colorGradeCurveChannels.r,
-             g: Theme.c.colorGradeCurveChannels.g,
-             b: Theme.c.colorGradeCurveChannels.b })
+    // One object literal, not a ternary: a structured value is only built from a literal, and a
+    // partial map (hue keys or RGB keys) does not convert.
+    readonly property curveChannelColors channelColors: ({
+        master: Theme.c.colorGradeCurveChannels.master,
+        r: Theme.c.colorGradeCurveChannels.r,
+        g: Theme.c.colorGradeCurveChannels.g,
+        b: Theme.c.colorGradeCurveChannels.b,
+        hue: Theme.c.colorGradeCurveChannels.hue,
+        sat: Theme.c.colorGradeCurveChannels.sat,
+        lum: Theme.c.colorGradeCurveChannels.lum
+    })
     readonly property real handleRadius: Theme.touchInput ? 8 : 5
     implicitWidth: 240
     readonly property bool hasSelection: plot.selected >= 0

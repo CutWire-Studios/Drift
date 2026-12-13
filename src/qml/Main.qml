@@ -171,9 +171,8 @@ EditorWindow {
         value: {
             if (Qt.platform.os !== "android" && Qt.platform.os !== "ios")
                 return 0
-            const im = Qt.inputMethod as InputMethod
-            const r = im.keyboardRectangle
-            return im.visible && r.height > 0 ? Math.max(0, window.height - r.y) : 0
+            const r = InputMethod.keyboardRectangle
+            return InputMethod.visible && r.height > 0 ? Math.max(0, window.height - r.y) : 0
         }
     }
     onHeightChanged: geometrySettleTimer.restart()

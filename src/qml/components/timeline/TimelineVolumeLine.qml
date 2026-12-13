@@ -20,8 +20,10 @@ MouseArea {
     preventStealing: true
     acceptedButtons: Qt.LeftButton
     cursorShape: Qt.SizeVerCursor
+    // The parameter type is what makes this contains(QPointF). Without it Qt ignores the mask
+    // and the whole clip grabs the press.
     containmentMask: QtObject {
-        function contains(point) {
+        function contains(point: point): bool {
             return line.owner.trackClips.volumeLineHit(line.owner.clipId, point.x, point.y)
         }
     }

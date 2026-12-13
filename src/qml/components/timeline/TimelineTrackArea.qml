@@ -242,7 +242,6 @@ Item {
             panel: area.panel
             timelineColumn: area.timelineColumn
             trackIndex: area.trackIndex
-            clipIndex: model.sourceIndex
             touchMode: area.touchMode
         }
     }
