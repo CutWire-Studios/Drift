@@ -1,5 +1,7 @@
 #include "ui/timeline/TimelineViewState.h"
 
+#include <QVariant>
+
 #include <algorithm>
 
 TimelineViewState::TimelineViewState(QObject *parent)
