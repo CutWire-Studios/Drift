@@ -9615,7 +9615,7 @@ void EngineTest::compositorSamplesSubpixelImageMotion()
     QImage source(8, 8, QImage::Format_RGBA8888);
     source.fill(Qt::transparent);
     source.setPixelColor(3, 3, Qt::white);
-    const auto centroid = [](const QImage &frame) {
+    const auto sample = [](const QImage &frame) {
         double mass = 0, x = 0, y = 0;
         for (int row = 0; row < frame.height(); ++row) {
             for (int col = 0; col < frame.width(); ++col) {
@@ -9625,7 +9625,7 @@ void EngineTest::compositorSamplesSubpixelImageMotion()
                 y += (row + 0.5) * value;
             }
         }
-        return QPointF(x / mass, y / mass);
+        return std::pair<QPointF, double>{QPointF(x / mass, y / mass), mass};
     };
     QPointF first;
     for (int step = 0; step < 4; ++step) {
@@ -9642,7 +9642,7 @@ void EngineTest::compositorSamplesSubpixelImageMotion()
         scene.items.append(item);
         const QImage frame = GpuCompositor::render(scene);
         QVERIFY(!frame.isNull());
-        const QPointF at = centroid(frame);
+        const auto [at, mass] = sample(frame);
         if (step == 0)
             first = at;
         // A fractional transform must redistribute coverage, not wait for a whole pixel jump.
@@ -9650,6 +9650,11 @@ void EngineTest::compositorSamplesSubpixelImageMotion()
                  qPrintable(QStringLiteral("step %1, X displacement %2").arg(step).arg(at.x() - first.x())));
         QVERIFY2(std::abs(at.y() - first.y() - offset) < 0.025,
                  qPrintable(QStringLiteral("step %1, Y displacement %2").arg(step).arg(at.y() - first.y())));
+        // The white texel's total coverage must survive the resample. Filtering straight RGBA
+        // multiplies every partially covered fragment by its own alpha and loses mass; a
+        // premultiplied copy keeps it inside the layer's bounding box.
+        QVERIFY2(std::abs(mass - 1.0) < 0.05,
+                 qPrintable(QStringLiteral("step %1, red mass %2").arg(step).arg(mass)));
     }
 }
 
