@@ -18,6 +18,9 @@ Popup {
     }
 
     padding: Theme.spacingLg
+    // Non-negative margins make the Popup shift/flip to stay inside the window, so the extra
+    // background rows cannot run off the bottom edge on a small window or a phone.
+    margins: Theme.spacingSm
     // Not modal, and pressing the parent button does not count as outside, so that button can
     // toggle the menu instead of closing and reopening it.
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
