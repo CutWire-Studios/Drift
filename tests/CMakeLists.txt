@@ -541,10 +541,10 @@ target_compile_definitions(tst_voicelibrary PRIVATE DRIFT_VERSION="${PROJECT_VER
 add_test(NAME VoiceLibrary COMMAND tst_voicelibrary)
 set_tests_properties(VoiceLibrary PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
-find_program(DRIFT_QMLTESTRUNNER NAMES qmltestrunner
-    HINTS "${QT_HOST_PATH}/bin" "${Qt6_DIR}/../../../bin")
-if(DRIFT_QMLTESTRUNNER)
-    add_test(NAME MarkerNameInput COMMAND "${DRIFT_QMLTESTRUNNER}"
+# The Qt target, not find_program: distros that ship Qt 5 next to Qt 6 put Qt 5's qmltestrunner
+# on PATH in the same bin directory.
+if(TARGET Qt6::qmltestrunner)
+    add_test(NAME MarkerNameInput COMMAND Qt6::qmltestrunner
         -input "${CMAKE_CURRENT_SOURCE_DIR}/qml/markers")
     set_tests_properties(MarkerNameInput PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 endif()
