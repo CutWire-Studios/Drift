@@ -3400,6 +3400,9 @@ if(DRIFT_QML_PREVIEWS AND NOT ANDROID AND NOT EMSCRIPTEN)
         src/qml/PreviewMockData.qml
         ${DRIFT_QML_PREVIEW_FIXTURES}
     )
+    # Previews only build in Debug, so their strings would make the catalogues depend on build type.
+    set_property(TARGET drift APPEND PROPERTY QT_EXCLUDE_SOURCES_FROM_TRANSLATION
+        src/qml/PreviewHost.qml src/qml/PreviewMockData.qml ${DRIFT_QML_PREVIEW_FIXTURES})
     target_compile_definitions(drift PRIVATE DRIFT_QML_PREVIEWS)
     target_compile_definitions(drift PRIVATE
         "DRIFT_PREVIEW_MEDIA_DIR=\"${CMAKE_CURRENT_SOURCE_DIR}/tests/data/preview-media\"")
