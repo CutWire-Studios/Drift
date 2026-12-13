@@ -421,7 +421,7 @@ void addAudioOps(QList<RegisteredOp> &ops)
     ops.append(makeOp<&McpDispatcher::opAdjustVolume>({
         .name = "adjust_volume",
         .toolbox = "audio",
-        .when = "Make a clip louder or quieter by a number of decibels, keeping its volume animation",
+        .when = "Make a clip louder or quieter by decibels, keeping its volume keys",
         .description = "Shift the clip's whole volume (every key) by gain_db decibels; keys clamp to 0..2. "
                        "Unlike set_volume this keeps the shape of a keyframed curve, the same as dragging the "
                        "volume line on the timeline. Returns {id, volume} with the volume at the clip's start.",
