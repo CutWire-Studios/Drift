@@ -285,6 +285,11 @@ struct OpenCompositeArgs
     std::optional<bool> main;
 };
 
+struct MakeCompositeArgs
+{
+    std::optional<QString> name;
+};
+
 struct NewTimelineArgs
 {
     std::optional<QString> name;

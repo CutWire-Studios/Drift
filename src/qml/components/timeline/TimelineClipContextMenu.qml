@@ -629,7 +629,7 @@ ThemedContextMenu {
                 text: qsTr("Make composite")
                 icon.name: Theme.icons.layers
                 visible: EditorState.makeCompositeAvailable
-                onTriggered: EditorState.makeCompositeFromSelection()
+                onTriggered: EditorState.requestMakeComposite()
             }
             ThemedMenuItem {
                 text: EditorState.selection.length > 1 ? qsTr("Transform together")

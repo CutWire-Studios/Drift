@@ -168,6 +168,7 @@ private slots:
     void snapTimeEnabled();
     void addingAPositionKeyframeKeepsTheClipWhereItIs();
     void compositeFromSelectionUndoRedo();
+    void compositeUsesGivenNameOrDefault();
     void compositeClipGetsAPreviewBox();
     void cameraMovesThePreviewOverlayWithThePicture();
     void cameraGizmoMovesAndTurnsTheEye();
@@ -1152,6 +1153,27 @@ void EditorStateTest::compositeFromSelectionUndoRedo()
     state.redo();
     QCOMPARE(state.project()->tracks().at(0).clips.at(0).type, drift::ClipType::Composite);
     QCOMPARE(library.count(), 2);
+}
+
+void EditorStateTest::compositeUsesGivenNameOrDefault()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    setUpTwoClipSelection(library, state);
+
+    const QString defaultName = state.nextCompositeName();
+    QSignalSpy requested(&state, &AppController::compositeNameRequested);
+    state.requestMakeComposite();
+    QCOMPARE(requested.count(), 1);
+
+    state.makeCompositeFromSelection(QStringLiteral("  Intro  "));
+    QCOMPARE(state.project()->tracks().at(0).clips.at(0).name, QStringLiteral("Intro"));
+
+    state.undo();
+    state.setSelection({ClipRefView{0, 0}, ClipRefView{0, 1}});
+    QVERIFY(state.canMakeCompositeFromSelection());
+    state.makeCompositeFromSelection(QStringLiteral("   "));
+    QCOMPARE(state.project()->tracks().at(0).clips.at(0).name, defaultName);
 }
 
 // The bug this guards: the overlay used to place a clip's outline and grips with the eye fixed at

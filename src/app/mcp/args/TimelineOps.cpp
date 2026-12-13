@@ -336,6 +336,12 @@ struct glz::json_schema<drift::mcp::OpenCompositeArgs>
 };
 
 template <>
+struct glz::json_schema<drift::mcp::MakeCompositeArgs>
+{
+    schema name{.description = "Composite name (default: the first free \"Composite N\")"};
+};
+
+template <>
 struct glz::json_schema<drift::mcp::NewTimelineArgs>
 {
     schema name{.description = "Timeline name (default: the first free \"Timeline N\")"};
@@ -977,7 +983,7 @@ void addTimelineOps(QList<RegisteredOp> &ops)
                        "timeline and put one composite clip in their place, plus a composite item in the bin. "
                        "Acts on the current selection — call select_clips first. Only on the main timeline (one "
                        "level of nesting: not inside a composite or a new_timeline timeline), and "
-                       "the selection must not already contain a composite. Returns {clip, sequence, asset}.",
+                       "the selection must not already contain a composite. Optional name (default \"Composite N\"). Returns {clip, sequence, asset}.",
     }));
     ops.append(makeOp<&McpDispatcher::opDissolveComposite>({
         .name = "dissolve_composite",

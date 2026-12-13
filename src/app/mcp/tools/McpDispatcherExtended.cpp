@@ -1968,12 +1968,12 @@ QJsonObject McpDispatcher::opLinkClips(const TimelineNoArgs &)
     return ok({});
 }
 
-QJsonObject McpDispatcher::opMakeComposite(const TimelineNoArgs &)
+QJsonObject McpDispatcher::opMakeComposite(const MakeCompositeArgs &args)
 {
     if (!m_controller->canMakeCompositeFromSelection())
         return err("bad_args", QStringLiteral(
             "Select clips on the main timeline first; composites cannot contain composites"));
-    m_controller->makeCompositeFromSelection();
+    m_controller->makeCompositeFromSelection(args.name.value_or(QString()));
     const drift::Project *project = m_controller->project();
     const int track = m_controller->selectedTrack();
     const int index = m_controller->selectedClip();

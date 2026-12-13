@@ -675,7 +675,23 @@ QString AppController::moveClipsToNewSequence(const QSet<QString> &ids, drift::T
     return sequenceId;
 }
 
-void AppController::makeCompositeFromSelection()
+QString AppController::nextCompositeName() const
+{
+    int compositeCount = 0;
+    for (const drift::MediaAsset &existing : m_project.assets()) {
+        if (existing.kind == drift::MediaKind::Composite)
+            ++compositeCount;
+    }
+    return tr("Composite %1").arg(compositeCount + 1);
+}
+
+void AppController::requestMakeComposite()
+{
+    if (canMakeCompositeFromSelection())
+        emit compositeNameRequested();
+}
+
+void AppController::makeCompositeFromSelection(const QString &name)
 {
     if (!canMakeCompositeFromSelection())
         return;
@@ -710,14 +726,9 @@ void AppController::makeCompositeFromSelection()
 
     const QString sequenceId = moveClipsToNewSequence(ids, startUs);
 
-    int compositeCount = 0;
-    for (const drift::MediaAsset &existing : m_project.assets()) {
-        if (existing.kind == drift::MediaKind::Composite)
-            ++compositeCount;
-    }
     drift::MediaAsset asset;
     asset.kind = drift::MediaKind::Composite;
-    asset.name = tr("Composite %1").arg(compositeCount + 1);
+    asset.name = name.trimmed().isEmpty() ? nextCompositeName() : name.trimmed();
     asset.sequenceId = sequenceId;
     asset.durationUs = endUs - startUs;
     asset.width = m_project.width();

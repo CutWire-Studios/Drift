@@ -1665,7 +1665,11 @@ public:
     // Composite clips: a nested timeline played as one clip. Making one moves the selection (and
     // its linked partners) into a new sequence and leaves a composite clip in its place.
     Q_INVOKABLE bool canMakeCompositeFromSelection() const;
-    Q_INVOKABLE void makeCompositeFromSelection();
+    // An empty name falls back to nextCompositeName().
+    Q_INVOKABLE void makeCompositeFromSelection(const QString &name = {});
+    Q_INVOKABLE QString nextCompositeName() const;
+    // GUI entry point: asks the UI for a name (compositeNameRequested) instead of creating directly.
+    Q_INVOKABLE void requestMakeComposite();
     // Turns a composite back into its own clips at their original times. The composite's effects,
     // transform, fades and keyframes are discarded; ramped, reversed and non-1x composites refuse.
     Q_INVOKABLE bool canDissolveComposite(int trackIndex, int clipIndex) const;
@@ -2429,6 +2433,7 @@ public:
                                          int rotationCorrection = 0) const;
 
 signals:
+    void compositeNameRequested();
     void solid3dFallbackChanged(const QString &clipId);
     void userTextAnimationPresetsChanged();
     void easingPresetsChanged();

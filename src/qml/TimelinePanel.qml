@@ -2571,6 +2571,21 @@ PanelFrame {
     }
 
     NameDialog {
+        id: compositeNameDialog
+        acceptText: qsTr("Create")
+        allowEmpty: true
+        placeholder: EditorState.nextCompositeName()
+        onSubmitted: function(name) { EditorState.makeCompositeFromSelection(name) }
+    }
+
+    Connections {
+        target: EditorState
+        function onCompositeNameRequested() {
+            compositeNameDialog.openWith(qsTr("Composite name"), EditorState.nextCompositeName())
+        }
+    }
+
+    NameDialog {
         id: titleTemplateNameDialog
         placeholder: qsTr("My lower third")
         onSubmitted: function(name) { EditorState.saveSelectionAsTitleTemplate(name) }

@@ -323,7 +323,7 @@ private:
     QJsonObject opSeparateAudio(const TimelineNoArgs &args);
     QJsonObject opUnlinkAudio(const TimelineNoArgs &args);
     QJsonObject opLinkClips(const TimelineNoArgs &args);
-    QJsonObject opMakeComposite(const TimelineNoArgs &args);
+    QJsonObject opMakeComposite(const MakeCompositeArgs &args);
     QJsonObject opDissolveComposite(const TimelineNoArgs &args);
     QJsonObject opOpenComposite(const OpenCompositeArgs &args);
     QJsonObject opListComposites(const TimelineNoArgs &args);

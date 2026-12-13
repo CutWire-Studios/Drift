@@ -377,7 +377,7 @@ AndroidBottomSheet {
             EditorState.dissolveComposite(track, clipIndex)
             break
         case "makeComposite":
-            EditorState.makeCompositeFromSelection()
+            EditorState.requestMakeComposite()
             break
         case "transformTogether":
             EditorState.makeTransformLayerFromSelection()

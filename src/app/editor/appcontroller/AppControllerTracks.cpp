@@ -1687,8 +1687,7 @@ void AppController::triggerAction(const QString &actionId)
     else if (actionId == QStringLiteral("swapWithNext"))
         swapWithNeighbour(m_selectedTrack, m_selectedClip, true);
     else if (actionId == QStringLiteral("makeComposite")) {
-        if (canMakeCompositeFromSelection())
-            makeCompositeFromSelection();
+        requestMakeComposite();
     } else if (actionId == QStringLiteral("openComposite")) {
         if (isValidClipIndex(m_selectedTrack, m_selectedClip)
             && m_project.tracks().at(m_selectedTrack).clips.at(m_selectedClip).type == drift::ClipType::Composite)
