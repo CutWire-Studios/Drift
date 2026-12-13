@@ -124,7 +124,8 @@ private slots:
         QCOMPARE(t.sets.last().second, 1.0);
 
         bool sawNote = false;
-        for (const drift::SurfaceDeviceControl &c : m.devices().first().controls)
+        const QList<drift::SurfaceDeviceEntry> devices = m.devices();
+        for (const drift::SurfaceDeviceControl &c : devices.first().controls)
             sawNote |= c.id == "note.1.60";
         QVERIFY(sawNote);
     }
