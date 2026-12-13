@@ -3672,7 +3672,8 @@ endif()
 
 if(Qt6LinguistTools_FOUND)
     # Catalogs, project/SRT errors and reverse-proxy messages live on driftengine/driftcore, which
-    # qt_add_translations(drift) does not scan on its own.
+    # qt_add_translations(drift) does not scan on its own. PortalScreenCapture is only compiled on
+    # Linux; listing it keeps the catalogues identical on every platform.
     file(GLOB DRIFT_TS_FILES CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/i18n/drift_*.ts")
     qt_add_translations(drift
         TS_FILES
@@ -3689,6 +3690,7 @@ if(Qt6LinguistTools_FOUND)
             src/engine/encode/proxies/ProxyEncoder.cpp
             src/engine/encode/proxies/PreviewProxyRenderer.cpp
             src/engine/encode/MediaEditor.cpp
+            src/engine/capture/PortalScreenCapture.cpp
             src/engine/project/ProjectBundle.cpp
             src/engine/face/props/FacePropImport.cpp
             src/engine/packages/assets/StickerPackImport.cpp
