@@ -105,9 +105,11 @@ struct glz::detail::to_json_schema<T>
     template <auto Opts>
     static void op(auto &s, auto &)
     {
-        s.type = sv{"string"};
-        std::vector<sv> names;
-        for (const sv name : glz::reflect<T>::keys)
+        // This specialization is defined outside namespace glz. GCC does not search that
+        // namespace for an unqualified name here; Clang does. glz::sv is std::string_view.
+        s.type = glz::sv{"string"};
+        std::vector<glz::sv> names;
+        for (const glz::sv name : glz::reflect<T>::keys)
             names.push_back(name);
         s.enumeration = std::move(names);
     }
