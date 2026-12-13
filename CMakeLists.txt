@@ -712,6 +712,10 @@ target_include_directories(driftcore SYSTEM PUBLIC ${CMAKE_SOURCE_DIR}/third_par
 target_compile_options(driftcore PUBLIC
     $<$<COMPILE_LANG_AND_ID:CXX,MSVC>:/Zc:preprocessor>
     $<$<COMPILE_LANG_AND_ID:CXX,MSVC>:/Zc:lambda>)
+# Project.cpp's Glaze instantiations exceed MSVC's 65,535-section COFF limit (C1128).
+if(MSVC)
+    set_source_files_properties(src/core/project/Project.cpp PROPERTIES COMPILE_OPTIONS "/bigobj")
+endif()
 
 file(GLOB DRIFT_TEXT_ANIMATION_FILES CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/presets/text-animations/*.json")
 qt_add_resources(driftcore "drift_text_animations"
