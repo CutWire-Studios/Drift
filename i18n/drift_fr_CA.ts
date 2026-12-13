@@ -2495,6 +2495,14 @@
         <translation>Repère</translation>
     </message>
     <message>
+        <source>Create</source>
+        <translation type="unfinished">Créer</translation>
+    </message>
+    <message>
+        <source>Composite name</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>My lower third</source>
         <translation type="unfinished"></translation>
     </message>
@@ -5506,6 +5514,22 @@
     <message>
         <source>Keyframes set</source>
         <translation>Images clés définies</translation>
+    </message>
+    <message>
+        <source>Fill frame</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fit to frame</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clip fills the frame</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clip fits the frame</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Reframed, but the crop enlarges the source %1x</source>
@@ -21795,6 +21819,18 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>A screen recording is already starting.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This desktop has no screen-sharing portal, so Drift cannot record the screen. Install xdg-desktop-portal and a backend for your desktop.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The screen-sharing portal returned no session.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>The desktop shared nothing to record.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -34464,6 +34500,14 @@ En cas de saccades à la lecture, essayez un autre mode.</translation>
         <translation>Nom du clip</translation>
     </message>
     <message>
+        <source>Create</source>
+        <translation type="unfinished">Créer</translation>
+    </message>
+    <message>
+        <source>Composite name</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>My lower third</source>
         <translation type="unfinished"></translation>
     </message>
@@ -36666,8 +36710,24 @@ En cas de saccades à la lecture, essayez un autre mode.</translation>
         <translation type="unfinished">Zoomer sur les clics</translation>
     </message>
     <message>
+        <source>Fit to frame</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fill frame</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Reset all</source>
         <translation>Tout réinitialiser</translation>
+    </message>
+    <message>
+        <source>Fit</source>
+        <translation type="unfinished">Ajuster</translation>
+    </message>
+    <message>
+        <source>Fill</source>
+        <translation type="unfinished">Remplissage</translation>
     </message>
     <message>
         <source>Rotation</source>

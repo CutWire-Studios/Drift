@@ -2495,6 +2495,14 @@
         <translation>Bookmark</translation>
     </message>
     <message>
+        <source>Create</source>
+        <translation type="unfinished">Lumikha</translation>
+    </message>
+    <message>
+        <source>Composite name</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>My lower third</source>
         <translation type="unfinished"></translation>
     </message>
@@ -5502,6 +5510,22 @@
     <message>
         <source>Keyframes set</source>
         <translation>Naitakda ang mga keyframe</translation>
+    </message>
+    <message>
+        <source>Fill frame</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fit to frame</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clip fills the frame</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clip fits the frame</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Reframed, but the crop enlarges the source %1x</source>
@@ -21794,6 +21818,18 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>A screen recording is already starting.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This desktop has no screen-sharing portal, so Drift cannot record the screen. Install xdg-desktop-portal and a backend for your desktop.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The screen-sharing portal returned no session.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>The desktop shared nothing to record.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -34462,6 +34498,14 @@ Kung nag-i-stutter ang playback, subukan ang isa pa.</translation>
         <translation>Pangalan ng clip</translation>
     </message>
     <message>
+        <source>Create</source>
+        <translation type="unfinished">Lumikha</translation>
+    </message>
+    <message>
+        <source>Composite name</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>My lower third</source>
         <translation type="unfinished"></translation>
     </message>
@@ -36664,8 +36708,24 @@ Kung nag-i-stutter ang playback, subukan ang isa pa.</translation>
         <translation type="unfinished">Mag-zoom sa mga click</translation>
     </message>
     <message>
+        <source>Fit to frame</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fill frame</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Reset all</source>
         <translation>I-reset lahat</translation>
+    </message>
+    <message>
+        <source>Fit</source>
+        <translation type="unfinished">Iakma</translation>
+    </message>
+    <message>
+        <source>Fill</source>
+        <translation type="unfinished">Punuin</translation>
     </message>
     <message>
         <source>Rotation</source>

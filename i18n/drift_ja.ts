@@ -2493,6 +2493,14 @@
         <translation>ブックマーク</translation>
     </message>
     <message>
+        <source>Create</source>
+        <translation type="unfinished">作成</translation>
+    </message>
+    <message>
+        <source>Composite name</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>My lower third</source>
         <translation type="unfinished"></translation>
     </message>
@@ -5472,6 +5480,22 @@
     <message>
         <source>Keyframes set</source>
         <translation>キーフレームを設定しました</translation>
+    </message>
+    <message>
+        <source>Fill frame</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fit to frame</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clip fills the frame</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clip fits the frame</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Reframed, but the crop enlarges the source %1x</source>
@@ -21691,6 +21715,18 @@
         <translation>デスクトップが画面の共有を拒否しました。</translation>
     </message>
     <message>
+        <source>A screen recording is already starting.</source>
+        <translation type="unfinished">画面録画は既に開始中です。</translation>
+    </message>
+    <message>
+        <source>This desktop has no screen-sharing portal, so Drift cannot record the screen. Install xdg-desktop-portal and a backend for your desktop.</source>
+        <translation type="unfinished">このデスクトップには画面共有ポータルがないため、Drift は画面を録画できません。xdg-desktop-portal と、お使いのデスクトップ用のバックエンドをインストールしてください。</translation>
+    </message>
+    <message>
+        <source>The screen-sharing portal returned no session.</source>
+        <translation type="unfinished">画面共有ポータルからセッションが返されませんでした。</translation>
+    </message>
+    <message>
         <source>The desktop shared nothing to record.</source>
         <translation>デスクトップから録画する対象が共有されませんでした。</translation>
     </message>
@@ -34329,6 +34365,14 @@ If playback stutters, try another.</source>
         <translation>クリップ名</translation>
     </message>
     <message>
+        <source>Create</source>
+        <translation type="unfinished">作成</translation>
+    </message>
+    <message>
+        <source>Composite name</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>My lower third</source>
         <translation type="unfinished"></translation>
     </message>
@@ -36526,8 +36570,24 @@ If playback stutters, try another.</source>
         <translation>クリックにズーム</translation>
     </message>
     <message>
+        <source>Fit to frame</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fill frame</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Reset all</source>
         <translation>すべてリセット</translation>
+    </message>
+    <message>
+        <source>Fit</source>
+        <translation type="unfinished">フィット</translation>
+    </message>
+    <message>
+        <source>Fill</source>
+        <translation type="unfinished">フィル</translation>
     </message>
     <message>
         <source>Rotation</source>

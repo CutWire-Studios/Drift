@@ -2503,6 +2503,14 @@
         <translation>إشارة مرجعية</translation>
     </message>
     <message>
+        <source>Create</source>
+        <translation type="unfinished">إنشاء</translation>
+    </message>
+    <message>
+        <source>Composite name</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>My lower third</source>
         <translation type="unfinished"></translation>
     </message>
@@ -5510,6 +5518,22 @@
     <message>
         <source>Keyframes set</source>
         <translation>تم تعيين الإطارات المفتاحية</translation>
+    </message>
+    <message>
+        <source>Fill frame</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fit to frame</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clip fills the frame</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clip fits the frame</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Reframed, but the crop enlarges the source %1x</source>
@@ -22206,6 +22230,18 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>A screen recording is already starting.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This desktop has no screen-sharing portal, so Drift cannot record the screen. Install xdg-desktop-portal and a backend for your desktop.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The screen-sharing portal returned no session.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>The desktop shared nothing to record.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -34993,6 +35029,14 @@ If playback stutters, try another.</source>
         <translation>اسم المقطع</translation>
     </message>
     <message>
+        <source>Create</source>
+        <translation type="unfinished">إنشاء</translation>
+    </message>
+    <message>
+        <source>Composite name</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>My lower third</source>
         <translation type="unfinished"></translation>
     </message>
@@ -37215,8 +37259,24 @@ If playback stutters, try another.</source>
         <translation type="unfinished">التكبير إلى النقرات</translation>
     </message>
     <message>
+        <source>Fit to frame</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fill frame</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Reset all</source>
         <translation>إعادة تعيين الكل</translation>
+    </message>
+    <message>
+        <source>Fit</source>
+        <translation type="unfinished">ملاءمة</translation>
+    </message>
+    <message>
+        <source>Fill</source>
+        <translation type="unfinished">تعبئة</translation>
     </message>
     <message>
         <source>Rotation</source>
