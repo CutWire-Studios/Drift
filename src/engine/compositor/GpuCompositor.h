@@ -144,6 +144,9 @@ struct GpuLayer
     QRectF videoCrop{0, 0, 1, 1};
     // Straighten applied before videoCrop is cut (Clip::sourceFrameAngle), degrees clockwise.
     double videoCropAngle = 0.0;
+    // The largest the decoded media is drawn across the clip's scale keys, in canvas pixels. A
+    // smaller source is enlarged to it before the effect chain runs. Empty for every other layer.
+    QSize effectSize;
     // Skia-drawn content (text, shapes, Lottie). Declared whether or not Skia is compiled in so
     // the struct has one layout; without DRIFT_WITH_SKIA nothing ever sets it. When Skia cannot
     // draw it, `source` is the fallback if the builder filled one.

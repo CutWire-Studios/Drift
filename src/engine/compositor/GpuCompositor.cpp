@@ -987,6 +987,43 @@ GpuLayer withContentPad(const GpuLayer &layer, const GlTarget &target, QPoint pa
     return grown;
 }
 
+GlTarget premultipliedLayerCopy(GlRuntime &rt, QOpenGLExtraFunctions *gl, const GlTarget &src);
+
+// `source` enlarged at its own aspect until it covers `size`, premultiplied. Releases `source`;
+// returns it unchanged when it already covers `size` or the copy cannot be made.
+GlTarget enlargedForEffects(GlRuntime &rt, QOpenGLExtraFunctions *gl, GlTarget source, const QSize &size)
+{
+    GLint maxTexture = 0;
+    gl->glGetIntegerv(GL_MAX_TEXTURE_SIZE, &maxTexture);
+    // The same ceiling the padding below holds a target to.
+    const int maxEdge = maxTexture > 0 ? qMin(int(maxTexture), 8192) : 4096;
+    const double factor =
+        qMin(double(maxEdge) / qMax(source.width, source.height),
+             qMax(double(size.width()) / source.width, double(size.height()) / source.height));
+    // The draw's own bilinear tap is as good as a copy for an enlargement this small.
+    if (factor <= 1.05)
+        return source;
+
+    // Bilinear taps over straight alpha pull the black of transparent texels into the edges.
+    GlTarget premultiplied;
+    if (!source.premultiplied) {
+        premultiplied = premultipliedLayerCopy(rt, gl, source);
+        if (!premultiplied.isValid())
+            return source;
+    }
+    GlTarget out = rt.acquireTarget(qRound(source.width * factor), qRound(source.height * factor));
+    const GLuint texture = premultiplied.isValid() ? premultiplied.texture() : source.texture();
+    if (!out.isValid() || !blitTextureToTarget(rt, gl, texture, out)) {
+        rt.releaseTarget(std::move(out));
+        rt.releaseTarget(std::move(premultiplied));
+        return source;
+    }
+    out.premultiplied = true;
+    rt.releaseTarget(std::move(premultiplied));
+    rt.releaseTarget(std::move(source));
+    return out;
+}
+
 // `modelDepth`: for a model layer that takes part in depth occlusion, its packed depth.
 // `padOut`: set to the pixels a "padding" effect added per side, (0, 0) when none did.
 GlTarget buildLayerTarget(GlRuntime &rt, QOpenGLExtraFunctions *gl, const GpuLayer &layer,
@@ -1038,6 +1075,14 @@ GlTarget buildLayerTarget(GlRuntime &rt, QOpenGLExtraFunctions *gl, const GpuLay
     }
     if (!target.isValid())
         return {};
+
+    // Effects run on the target's texels, and the layer is only scaled to its rect afterwards. On
+    // media smaller than its rect every hard edge an effect makes (contrast, threshold, outlines)
+    // would be magnified with the frame into visible blocks (#661), so the chain runs at the drawn
+    // size instead. Pixel-sized params are texels of this target, so on an enlarged clip they read
+    // in canvas pixels rather than source pixels.
+    if (!layer.effects.isEmpty() && !layer.effectSize.isEmpty())
+        target = enlargedForEffects(rt, gl, std::move(target), layer.effectSize);
 
     // Effects and the cutout swap work on straight alpha; a layer with neither keeps Skia's
     // premultiplied pixels all the way to the draw.

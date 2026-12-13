@@ -616,10 +616,19 @@ double maxTrackValue(const drift::KeyframeTrack<double> &track, double defaultVa
     return value;
 }
 
+// The largest rect the clip ever reaches, in canvas pixels: a function of the keys, not the time,
+// so everything sized from it keeps one size across a zoom.
+QSize largestClipRect(const drift::Clip &clip, int projectWidth, int projectHeight, double renderScale)
+{
+    return QSize(
+        qCeil((clip.frameW > 0.0 ? clip.frameW : projectWidth) * maxTrackValue(clip.scaleX, 1.0) * renderScale),
+        qCeil((clip.frameH > 0.0 ? clip.frameH : projectHeight) * maxTrackValue(clip.scaleY, 1.0) * renderScale));
+}
+
 // Media bounded by the canvas alone goes soft once a scale key zooms past it (#384). Bound it by
-// the largest rect the clip ever reaches instead: a function of the keys, not the time, so the
-// still cache and the decoder's frame cache keep one size across the zoom. The edge cap keeps the
-// upload under the texture limits that are common on each platform.
+// the largest rect the clip ever reaches instead, so the still cache and the decoder's frame cache
+// keep one size across the zoom. The edge cap keeps the upload under the texture limits that are
+// common on each platform.
 QSize decodeBoundForClip(const drift::Clip &clip, int projectWidth, int projectHeight, double renderScale,
                        int canvasWidth, int canvasHeight)
 {
@@ -628,9 +637,9 @@ QSize decodeBoundForClip(const drift::Clip &clip, int projectWidth, int projectH
 #else
     constexpr int kMaxEdge = 16384;
 #endif
-    const int w = qCeil((clip.frameW > 0.0 ? clip.frameW : projectWidth) * maxTrackValue(clip.scaleX, 1.0) * renderScale);
-    const int h = qCeil((clip.frameH > 0.0 ? clip.frameH : projectHeight) * maxTrackValue(clip.scaleY, 1.0) * renderScale);
-    return QSize(qMax(canvasWidth, qMin(w, kMaxEdge)), qMax(canvasHeight, qMin(h, kMaxEdge)));
+    const QSize largest = largestClipRect(clip, projectWidth, projectHeight, renderScale);
+    return QSize(qMax(canvasWidth, qMin(largest.width(), kMaxEdge)),
+                 qMax(canvasHeight, qMin(largest.height(), kMaxEdge)));
 }
 
 // Every video frame this composite will need, so the readers can decode them
@@ -2322,6 +2331,7 @@ GpuLayer buildGpuLayer(const drift::Project &project, const drift::Clip &clip,
                                          bound.width(), bound.height());
         }
         layer.effects = clipEffects;
+        layer.effectSize = largestClipRect(clip, projectWidth, projectHeight, renderScale);
     }
 
     if (!layer.hasPixels())
