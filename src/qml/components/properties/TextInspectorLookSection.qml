@@ -4,7 +4,6 @@ import Drift
 CollapsibleSection {
     id: root
     property var inspector
-    property alias boxPaddingField: decorations.boxPaddingField
     property alias boxRadiusField: decorations.boxRadiusField
     property alias wordHighlightPaddingField: decorations.wordHighlightPaddingField
     property alias wordHighlightRadiusField: decorations.wordHighlightRadiusField

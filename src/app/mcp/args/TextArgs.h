@@ -47,6 +47,7 @@ struct SaveTitleTemplateArgs
 
 struct SetTextArgs
 {
+    std::optional<QString> layoutMode;
     std::optional<QString> clip;
     std::optional<int> track;
     std::optional<int> index;

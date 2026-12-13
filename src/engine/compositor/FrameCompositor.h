@@ -134,6 +134,7 @@ public:
     struct TextEditGeometry
     {
         std::shared_ptr<const drift::text::FragmentSet> set;
+        QRectF boundsRect;
         QRectF layoutRect;
         double rotation = 0.0; // degrees clockwise about layoutRect.center()
         // The render scale the text is painted at: renderScale times the clip's scale.

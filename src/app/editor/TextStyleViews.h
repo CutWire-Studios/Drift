@@ -486,6 +486,11 @@ struct TextStyleView
     Q_PROPERTY(bool boxEnabled MEMBER boxEnabled FINAL)
     Q_PROPERTY(QString boxColor MEMBER boxColor FINAL)
     Q_PROPERTY(double boxPadding MEMBER boxPadding FINAL)
+    Q_PROPERTY(double boxPaddingLeft MEMBER boxPaddingLeft FINAL)
+    Q_PROPERTY(double boxPaddingTop MEMBER boxPaddingTop FINAL)
+    Q_PROPERTY(double boxPaddingRight MEMBER boxPaddingRight FINAL)
+    Q_PROPERTY(double boxPaddingBottom MEMBER boxPaddingBottom FINAL)
+    Q_PROPERTY(drift::ShadingLayerView boxBorder MEMBER boxBorder FINAL)
     Q_PROPERTY(double boxRadius MEMBER boxRadius FINAL)
     Q_PROPERTY(drift::TextHighlightView wordHighlight MEMBER wordHighlight FINAL)
     Q_PROPERTY(bool underlineEnabled MEMBER underlineEnabled FINAL)
@@ -541,6 +546,11 @@ public:
     bool boxEnabled = false;
     QString boxColor;
     double boxPadding = 8.0;
+    double boxPaddingLeft = 8.0;
+    double boxPaddingTop = 8.0;
+    double boxPaddingRight = 8.0;
+    double boxPaddingBottom = 8.0;
+    ShadingLayerView boxBorder;
     double boxRadius = 0.0;
     TextHighlightView wordHighlight;
     bool underlineEnabled = false;

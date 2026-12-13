@@ -301,6 +301,8 @@ public:
                                          double scaleX, double scaleY, double rotationDeg, double dx,
                                          double dy);
     Q_INVOKABLE QList<drift::PreviewBox> clipsAtPlayhead(int viewport = 0) const;
+    Q_INVOKABLE QRectF textPaddingGuideAtPlayhead(int trackIndex, int clipIndex) const;
+    Q_INVOKABLE double textFontDisplayScale(int trackIndex, int clipIndex, double atSeconds) const;
     // Topmost visible clip under a canvas point at the playhead, rotation-aware; track -1 if none.
     Q_INVOKABLE drift::PreviewBox clipAtCanvasPoint(double canvasX, double canvasY, int viewport = 0) const;
     // A canvas tap, front to back: a plain tap selects the frontmost unlocked clip under the point,

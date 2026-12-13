@@ -427,11 +427,38 @@ private:
         const bool decorations = paintsDecorations();
 
         if (decorations && m_style.boxEnabled && !m_set->ink.isEmpty()) {
-            const double padding = m_style.boxPadding * m_scale;
-            const QRectF box = (m_style.boxFrame ? m_frameRect : m_set->ink).adjusted(-padding, -padding, padding, padding);
+            const QMarginsF padding = m_style.boxPaddingInsets() * m_scale;
+            const QRectF box = (m_style.boxFrame ? m_frameRect : m_set->ink).marginsAdded(padding);
             fill.setColor(toSkColor(m_style.boxColor));
             const float r = float(m_style.boxRadius * m_scale);
             canvas.drawRoundRect(toSkRect(box), r, r, fill);
+            const TextShadingLayer &border = m_style.boxBorder;
+            const double width = qMax(0.0, border.width) * m_scale;
+            if (border.enabled && border.opacity > 0.0 && width > 0.0) {
+                const ShadingLayerGroup group = beginShadingLayer(canvas, border, m_scale);
+                canvas.save();
+                canvas.translate(float(border.offsetX * m_scale), float(border.offsetY * m_scale));
+                SkPaint stroke;
+                stroke.setAntiAlias(true);
+                stroke.setStyle(SkPaint::kStroke_Style);
+                applyStrokeJoin(stroke, border.join, border.miterLimit);
+                stroke.setStrokeCap(SkPaint::kRound_Cap);
+                stroke.setStrokeWidth(float(border.strokeAlign == StrokeAlign::Center ? width : width * 2.0));
+                stroke.setPathEffect(strokePathEffectFor(border, width, m_scale, m_timeSec, m_frameRate));
+                applyShadingPaint(stroke, border.paint, box, m_timeSec, 1.0, -1.0, m_frameRate);
+                const SkRRect outline = SkRRect::MakeRectXY(toSkRect(box), r, r);
+                if (border.strokeAlign == StrokeAlign::Inside)
+                    canvas.clipRRect(outline, SkClipOp::kIntersect, true);
+                else if (border.strokeAlign == StrokeAlign::Outside)
+                    canvas.clipRRect(outline, SkClipOp::kDifference, true);
+                // A square frame has actual corners for the selected stroke join.
+                if (outline.isRect())
+                    canvas.drawRect(outline.rect(), stroke);
+                else
+                    canvas.drawRRect(outline, stroke);
+                canvas.restore();
+                endShadingLayer(canvas, group);
+            }
         }
 
         // Pills follow the straight cell geometry, which a bent line no longer has.

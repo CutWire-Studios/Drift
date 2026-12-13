@@ -1095,6 +1095,8 @@ public:
                                              double scaleX, double scaleY);
     // Text box edits change the wrap frame (frameW/frameH, project px) and the position, never the
     // glyph size.
+    Q_INVOKABLE void setTextLayoutMode(int trackIndex, int clipIndex, const QString &mode);
+    Q_INVOKABLE double textAutoHeight(int trackIndex, int clipIndex, double widthPixels) const;
     Q_INVOKABLE void previewSetTextRect(int trackIndex, int clipIndex, double posX, double posY,
                                         double frameW, double frameH);
     Q_INVOKABLE void previewSetClipRotation(int trackIndex, int clipIndex, double degrees);

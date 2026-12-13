@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import QtQuick.Shapes
 import Drift
 
 // One clip's frame on the transform overlay, and every gesture that edits it: move, resize,
@@ -59,6 +60,7 @@ Item {
     visible: (!isTransform || selected) && !childOfMovingLayer && !movedByGroupGizmo
     enabled: visible
     readonly property bool isText: box.kind === "text"
+    readonly property bool autoHeightText: isText && box.textLayoutMode === "autoHeight"
     // The gizmo's live pose while it drags this clip: the model is not rebuilt mid-drag.
     readonly property var gizmoPose: manip.gizmoLive && manip.gizmoLive.track === box.track
                                      && manip.gizmoLive.clip === box.clip ? manip.gizmoLive : null
@@ -89,6 +91,7 @@ Item {
     property real liveW: -1
     property real liveH: -1
     property real liveRotation: 1e9
+    property rect liveInkGuide
     // Where the pivot sits in the frame, in layout px from its top-left, while a drag moves it.
     property real livePivotX: -1e12
     property real livePivotY: -1e12
@@ -286,6 +289,7 @@ Item {
         const throughPose = is3d || viaCamera
         const pp = throughPose ? p : toParentLocal(p)
         const toLocal = throughPose ? overlayToLocalMapper() : null
+        liveInkGuide = box.textInkGuide
         g = {
             "kind": "resize", "device": device,
             "dx": grip.dx, "dy": grip.dy, "isCorner": grip.dx !== 0 && grip.dy !== 0,
@@ -329,7 +333,9 @@ Item {
 
         let locked = false
         if (g.isCorner) {
-            if (g.device !== DragSession.Mouse && manip.touchBarItem)
+            if (autoHeightText)
+                locked = true
+            else if (g.device !== DragSession.Mouse && manip.touchBarItem)
                 locked = manip.touchBarItem.lockRatio
             else
                 locked = lockedByDefault !== Manip.fromQtFlags(mods).constrain
@@ -386,7 +392,7 @@ Item {
         manip.publishGuides(guideX, guideY, sx, sy)
         g.locked = locked
         applySize(w, h, aboutPosition)
-        showHud(Math.round(w) + "×" + Math.round(h), p)
+        showHud(Math.round(g.w) + "×" + Math.round(g.h), p)
     }
 
     // Writes a size reached by the pointer or typed in. The opposite edge or corner stays put unless
@@ -394,6 +400,11 @@ Item {
     function applySize(w, h, aboutPosition) {
         const a = layoutRotation * Math.PI / 180
         const kw = w / dragStartW
+        if (autoHeightText && !g.isCorner) {
+            const frameW = Math.max(1, g.startFrameW * kw)
+            h = Math.max(1, EditorState.textAutoHeight(box.track, box.clip, frameW)
+                             * Math.abs(g.startScaleY))
+        }
         const kh = h / dragStartH
         const offX = g.startPosX - dragStartX
         const offY = g.startPosY - dragStartY
@@ -430,6 +441,8 @@ Item {
             EditorState.previewSetClipPlacement(box.track, box.clip, posX, posY,
                                                 g.startScaleX * kw, g.startScaleY * kh)
         }
+        if (isText)
+            liveInkGuide = EditorState.preview.textPaddingGuideAtPlayhead(box.track, box.clip)
     }
 
     function resizeTyped(value) {
@@ -669,6 +682,29 @@ Item {
         }
     }
 
+    Shape {
+        id: paddingGuide
+        readonly property rect guideRect: handle.resizing ? handle.liveInkGuide : handle.box.textInkGuide
+        x: guideRect.x * handle.sx
+        y: guideRect.y * handle.sy
+        width: guideRect.width * handle.sx
+        height: guideRect.height * handle.sy
+        visible: handle.selected && handle.isText && width > 0 && height > 0
+        preferredRendererType: Shape.CurveRenderer
+
+        ShapePath {
+            strokeColor: Theme.c.transformOverlayBoxBorder.borderSelected
+            strokeWidth: 1
+            strokeStyle: ShapePath.DashLine
+            dashPattern: [4, 3]
+            fillColor: "transparent"
+            PathLine { x: paddingGuide.width; y: 0 }
+            PathLine { x: paddingGuide.width; y: paddingGuide.height }
+            PathLine { x: 0; y: paddingGuide.height }
+            PathLine { x: 0; y: 0 }
+        }
+    }
+
     // "Name · n clips" over a selected layer's frame.
     Rectangle {
         visible: handle.isTransform && handle.selected
@@ -742,8 +778,7 @@ Item {
                ? [
                    { dx: -1, dy:  0 },
                    { dx:  1, dy:  0 },
-                   { dx:  0, dy: -1 },
-                   { dx:  0, dy:  1 },
+                   ...(handle.autoHeightText ? [] : [{ dx: 0, dy: -1 }, { dx: 0, dy: 1 }]),
                    { dx: -1, dy: -1 },
                    { dx:  1, dy:  1 },
                    { dx:  1, dy: -1 },

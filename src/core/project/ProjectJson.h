@@ -437,6 +437,10 @@ struct glz::meta<drift::Clip>
         "subtitleCues", &T::subtitleCues,
         "suppressEmbeddedAudio", &T::suppressEmbeddedAudio,
         "textContent", &T::textContent,
+        "textLayoutMode", glz::custom<[](T &self, const QString &mode) {
+            self.textLayoutMode = drift::textLayoutModeFromString(mode);
+        }, [](const T &self) { return drift::textLayoutModeToString(self.textLayoutMode); }>,
+        "textPaddingInsideBounds", DRIFT_JSON_SKIP_IF(T, textPaddingInsideBounds, !self.textPaddingInsideBounds),
         "textScript", DRIFT_JSON_SKIP_IF(T, textScript, self.textScript.isEmpty()),
         // Unknown keys stay allowed: presets, the UI and MCP still send fields this build does not
         // know. A wrong type fails the clip.

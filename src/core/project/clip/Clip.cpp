@@ -9,6 +9,18 @@ QString clipTypeToString(ClipType v)
     return json::enumName(v);
 }
 
+QString textLayoutModeToString(TextLayoutMode mode)
+{
+    return mode == TextLayoutMode::AutoHeight ? QStringLiteral("autoHeight")
+                                               : QStringLiteral("fixedBox");
+}
+
+TextLayoutMode textLayoutModeFromString(const QString &mode)
+{
+    return mode == QStringLiteral("autoHeight") ? TextLayoutMode::AutoHeight
+                                                 : TextLayoutMode::FixedBox;
+}
+
 ClipType clipTypeFromString(const QString &type)
 {
     return json::enumFromName<ClipType>(type).value_or(ClipType::Video);

@@ -771,7 +771,8 @@ static bool allowedInAtomic(const QString &tool)
         QStringLiteral("copy_selection"), QStringLiteral("cut_selection"), QStringLiteral("copy_clip_effects"),
         // files and on-disk stores
         QStringLiteral("freeze_frame"), QStringLiteral("export_subtitle_file"), QStringLiteral("export_asset_image"),
-        QStringLiteral("export_with_preset"), QStringLiteral("save_text_preset"), QStringLiteral("save_effect_preset"),
+        QStringLiteral("export_with_preset"), QStringLiteral("save_text_preset"), QStringLiteral("update_text_preset"),
+        QStringLiteral("save_effect_preset"),
         QStringLiteral("import_text_animation"),
         // background work that lands later, and probes
         QStringLiteral("generate_subtitles"), QStringLiteral("set_clip_reverse"), QStringLiteral("stabilize_clip"),
@@ -2372,6 +2373,12 @@ QJsonObject McpDispatcher::opSetText(const SetTextArgs &args)
         return clipRefError(clipRef(args));
     if (const QJsonObject wrong = requireKind(ref, {QStringLiteral("text"), QStringLiteral("subtitle")}, "set_text"); !wrong.isEmpty())
         return wrong;
+    if (args.layoutMode) {
+        if (const QJsonObject wrong = requireKind(ref, {QStringLiteral("text")}, "set_text"); !wrong.isEmpty())
+            return wrong;
+        if (*args.layoutMode != QLatin1String("autoHeight") && *args.layoutMode != QLatin1String("fixedBox"))
+            return err("bad_args", QStringLiteral("layoutMode must be autoHeight or fixedBox"));
+    }
     if (args.text)
         m_controller->setClipTextContent(ref.track, ref.clip, *args.text);
     if (args.wordRoles) {
@@ -2389,6 +2396,8 @@ QJsonObject McpDispatcher::opSetText(const SetTextArgs &args)
                 return bad;
         m_controller->patchTextStyle(ref.track, ref.clip, style);
     }
+    if (args.layoutMode)
+        m_controller->setTextLayoutMode(ref.track, ref.clip, *args.layoutMode);
     const ClipRef after = resolveClip(ClipRefArgs{.clip = ref.id, .track = {}, .index = {}});
     return ok(clipFeedback(after));
 }
