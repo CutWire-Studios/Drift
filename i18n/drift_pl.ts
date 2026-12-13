@@ -11430,14 +11430,6 @@
         <translation>Nie udało się zapisać projektu, a Twoje zmiany nie są jeszcze zapisane na dysku.</translation>
     </message>
     <message>
-        <source>Save current frame as PNG</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Copy current frame</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Untitled Project</source>
         <translation>Projekt bez tytułu</translation>
     </message>
@@ -22144,6 +22136,17 @@ Jeśli odtwarzanie się zacina, spróbuj innego.</translation>
     <message>
         <source>Keep mask handles on the preview while another clip is selected</source>
         <translation>Zachowaj uchwyty maski na podglądzie, gdy wybrany jest inny klip</translation>
+    </message>
+</context>
+<context>
+    <name>PreviewOsdCluster</name>
+    <message>
+        <source>Save current frame as PNG</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Copy current frame</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -34957,6 +34960,14 @@ Jeśli odtwarzanie się zacina, spróbuj innego.</translation>
     <message>
         <source>One viewpoint the whole timeline is seen through. Use it for pans and zooms.</source>
         <translation>Jeden punkt widzenia, przez który widoczna jest cała oś czasu. Używaj do panoram i zbliżeń.</translation>
+    </message>
+    <message>
+        <source>Save current frame as PNG</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Copy current frame</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Add camera</source>

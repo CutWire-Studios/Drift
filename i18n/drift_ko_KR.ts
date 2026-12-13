@@ -11332,14 +11332,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Save current frame as PNG</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Copy current frame</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Untitled Project</source>
         <translation>제목 없는 프로젝트</translation>
     </message>
@@ -21931,6 +21923,17 @@ If playback stutters, try another.</source>
     <message>
         <source>Keep mask handles on the preview while another clip is selected</source>
         <translation>다른 클립을 선택한 상태에서도 미리보기에 마스크 핸들을 유지</translation>
+    </message>
+</context>
+<context>
+    <name>PreviewOsdCluster</name>
+    <message>
+        <source>Save current frame as PNG</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Copy current frame</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -34679,6 +34682,14 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>One viewpoint the whole timeline is seen through. Use it for pans and zooms.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save current frame as PNG</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Copy current frame</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

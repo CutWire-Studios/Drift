@@ -11381,14 +11381,6 @@
         <translation>ව්‍යාපෘතිය සුරැකීමට නොහැකි වූ අතර, ඔබේ වෙනස්කම් තවමත් තැටියේ නොමැත.</translation>
     </message>
     <message>
-        <source>Save current frame as PNG</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Copy current frame</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Untitled Project</source>
         <translation>නම් නොකළ ව්‍යාපෘතිය</translation>
     </message>
@@ -22040,6 +22032,17 @@ If playback stutters, try another.</source>
     <message>
         <source>Keep mask handles on the preview while another clip is selected</source>
         <translation>වෙනත් ක්ලිපයක් තෝරාගෙන ඇති විටද පෙරදසුන මත ආවරණ හැන්ඩල තබාගන්න</translation>
+    </message>
+</context>
+<context>
+    <name>PreviewOsdCluster</name>
+    <message>
+        <source>Save current frame as PNG</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Copy current frame</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -34822,6 +34825,14 @@ If playback stutters, try another.</source>
     <message>
         <source>One viewpoint the whole timeline is seen through. Use it for pans and zooms.</source>
         <translation>සම්පූර්ණ කාලරේඛාවම දකින එක් දසුන් ලක්ෂ්‍යයකි. පෑන් කිරීම් සහ විශාලනයන් සඳහා එය භාවිත කරන්න.</translation>
+    </message>
+    <message>
+        <source>Save current frame as PNG</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Copy current frame</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Add camera</source>

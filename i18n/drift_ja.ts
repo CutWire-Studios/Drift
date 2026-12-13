@@ -11332,14 +11332,6 @@
         <translation>プロジェクトを保存できず、変更はまだディスクに書き込まれていません。</translation>
     </message>
     <message>
-        <source>Save current frame as PNG</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Copy current frame</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Untitled Project</source>
         <translation>無題のプロジェクト</translation>
     </message>
@@ -21938,6 +21930,17 @@ If playback stutters, try another.</source>
     <message>
         <source>Keep mask handles on the preview while another clip is selected</source>
         <translation>別のクリップが選択されている間も、プレビュー上にマスクのハンドルを表示したままにする</translation>
+    </message>
+</context>
+<context>
+    <name>PreviewOsdCluster</name>
+    <message>
+        <source>Save current frame as PNG</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Copy current frame</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -34681,6 +34684,14 @@ If playback stutters, try another.</source>
     <message>
         <source>One viewpoint the whole timeline is seen through. Use it for pans and zooms.</source>
         <translation>タイムライン全体を貫く 1 つの視点です。パンやズームに使用します。</translation>
+    </message>
+    <message>
+        <source>Save current frame as PNG</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Copy current frame</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Add camera</source>

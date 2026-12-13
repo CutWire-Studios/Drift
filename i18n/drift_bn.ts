@@ -11381,14 +11381,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Save current frame as PNG</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Copy current frame</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Untitled Project</source>
         <translation>শিরোনামহীন প্রকল্প</translation>
     </message>
@@ -22040,6 +22032,17 @@ If playback stutters, try another.</source>
     <message>
         <source>Keep mask handles on the preview while another clip is selected</source>
         <translation>অন্য ক্লিপ নির্বাচন করার সময় প্রিভিউতে মাস্ক হ্যান্ডলগুলি রাখুন</translation>
+    </message>
+</context>
+<context>
+    <name>PreviewOsdCluster</name>
+    <message>
+        <source>Save current frame as PNG</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Copy current frame</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -34821,6 +34824,14 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>One viewpoint the whole timeline is seen through. Use it for pans and zooms.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save current frame as PNG</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Copy current frame</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

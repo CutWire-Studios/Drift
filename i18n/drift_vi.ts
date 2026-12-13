@@ -11328,14 +11328,6 @@
         <translation>Lưu dự án</translation>
     </message>
     <message>
-        <source>Save current frame as PNG</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Copy current frame</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Name your project</source>
         <translation>Tên dự án của bạn</translation>
     </message>
@@ -21938,6 +21930,17 @@ Nếu phát lại bị giật, hãy thử cách khác.</translation>
     <message>
         <source>Keep mask handles on the preview while another clip is selected</source>
         <translation>Giữ tay cầm mặt nạ trên xem trước khi clip khác được chọn</translation>
+    </message>
+</context>
+<context>
+    <name>PreviewOsdCluster</name>
+    <message>
+        <source>Save current frame as PNG</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Copy current frame</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -34689,6 +34692,14 @@ Nếu phát lại bị giật, hãy thử cách khác.</translation>
     <message>
         <source>One viewpoint the whole timeline is seen through. Use it for pans and zooms.</source>
         <translation>Một góc nhìn chung mà toàn bộ dòng thời gian đi qua. Dùng để lia và thu phóng.</translation>
+    </message>
+    <message>
+        <source>Save current frame as PNG</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Copy current frame</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Add camera</source>
