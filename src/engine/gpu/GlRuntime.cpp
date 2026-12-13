@@ -1812,6 +1812,17 @@ GlTarget GlRuntime::acquireTarget(int width, int height, bool wantDepth, bool fl
         --m_pooledTargets;
         m_pooledTargetBytes -= size_t(target.width) * size_t(target.height)
                                * targetBytesPerPixel(wantDepth, floatColor);
+        // A previous user may have left mipmaps or a linear filter on this texture. Qt creates
+        // FBO textures as nearest, and effects that never set a filter sample whatever is left,
+        // so a reused target would not match one allocated fresh.
+        if (QOpenGLExtraFunctions *gl = functions()) {
+            gl->glBindTexture(GL_TEXTURE_2D, target.texture());
+            gl->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+            gl->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+            gl->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+            gl->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+            gl->glBindTexture(GL_TEXTURE_2D, 0);
+        }
         return target;
     }
 
