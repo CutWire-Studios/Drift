@@ -4558,6 +4558,10 @@
         <translation>ফেইড সামঞ্জস্য করুন</translation>
     </message>
     <message>
+        <source>Adjust volume</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Mask changed</source>
         <translation>মাস্ক পরিবর্তন করা হয়েছে</translation>
     </message>
@@ -23499,6 +23503,10 @@ If playback stutters, try another.</source>
         <translation>পরবর্তী কীফ্রেম</translation>
     </message>
     <message>
+        <source>Whole turns: drag to add or remove turns, click to type a count</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Drag to adjust, click to type an exact %1</source>
         <translation>সামঞ্জস্য করতে টানুন, একটি নির্দিষ্ট %1 টাইপ করতে ক্লিক করুন</translation>
     </message>
@@ -34931,6 +34939,14 @@ If playback stutters, try another.</source>
 <context>
     <name>TimelineTrackItem</name>
     <message>
+        <source>Muted</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 dB</source>
+        <translation type="unfinished">%1 dB</translation>
+    </message>
+    <message>
         <source>Procedural package not found. The clip renders nothing until it is installed again.</source>
         <translation>প্রসিডিউরাল প্যাকেজ পাওয়া যায়নি। এটি পুনরায় ইনস্টল না করা পর্যন্ত ক্লিপটি কিছুই রেন্ডার করবে না।</translation>
     </message>
@@ -34999,6 +35015,13 @@ If playback stutters, try another.</source>
     <message>
         <source>Trim clip</source>
         <translation>ট্রিম ক্লিপ</translation>
+    </message>
+</context>
+<context>
+    <name>TimelineVolumeLine</name>
+    <message>
+        <source>Adjust volume</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>

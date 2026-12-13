@@ -4558,6 +4558,10 @@
         <translation>I-adjust ang fade</translation>
     </message>
     <message>
+        <source>Adjust volume</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Mask changed</source>
         <translation>Nabago ang mask</translation>
     </message>
@@ -23500,6 +23504,10 @@ Kung nag-i-stutter ang playback, subukan ang isa pa.</translation>
         <translation>Susunod na keyframe</translation>
     </message>
     <message>
+        <source>Whole turns: drag to add or remove turns, click to type a count</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Drag to adjust, click to type an exact %1</source>
         <translation>I-drag upang i-adjust, i-click upang mag-type ng eksaktong %1</translation>
     </message>
@@ -34932,6 +34940,14 @@ Kung nag-i-stutter ang playback, subukan ang isa pa.</translation>
 <context>
     <name>TimelineTrackItem</name>
     <message>
+        <source>Muted</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 dB</source>
+        <translation type="unfinished">%1 dB</translation>
+    </message>
+    <message>
         <source>Procedural package not found. The clip renders nothing until it is installed again.</source>
         <translation>Hindi nahanap ang procedural package. Walang nire-render ang clip hanggang sa mai-install itong muli.</translation>
     </message>
@@ -35000,6 +35016,13 @@ Kung nag-i-stutter ang playback, subukan ang isa pa.</translation>
     <message>
         <source>Trim clip</source>
         <translation>I-trim ang clip</translation>
+    </message>
+</context>
+<context>
+    <name>TimelineVolumeLine</name>
+    <message>
+        <source>Adjust volume</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>

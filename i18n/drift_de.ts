@@ -4558,6 +4558,10 @@
         <translation>Blende anpassen</translation>
     </message>
     <message>
+        <source>Adjust volume</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Mask changed</source>
         <translation>Maske geändert</translation>
     </message>
@@ -23500,6 +23504,10 @@ Wenn die Wiedergabe ruckelt, probiere eine andere Option.</translation>
         <translation>Nächster Keyframe</translation>
     </message>
     <message>
+        <source>Whole turns: drag to add or remove turns, click to type a count</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Drag to adjust, click to type an exact %1</source>
         <translation>Zum Anpassen ziehen, klicken zum Eingeben eines genauen Werts für %1</translation>
     </message>
@@ -34932,6 +34940,14 @@ Wenn die Wiedergabe ruckelt, probiere eine andere Option.</translation>
 <context>
     <name>TimelineTrackItem</name>
     <message>
+        <source>Muted</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 dB</source>
+        <translation type="unfinished">%1 dB</translation>
+    </message>
+    <message>
         <source>Procedural package not found. The clip renders nothing until it is installed again.</source>
         <translation>Prozedurales Paket nicht gefunden. Der Clip rendert nichts, bis es wieder installiert wird.</translation>
     </message>
@@ -35000,6 +35016,13 @@ Wenn die Wiedergabe ruckelt, probiere eine andere Option.</translation>
     <message>
         <source>Trim clip</source>
         <translation>Clip trimmen</translation>
+    </message>
+</context>
+<context>
+    <name>TimelineVolumeLine</name>
+    <message>
+        <source>Adjust volume</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>

@@ -4562,6 +4562,10 @@
         <translation>Ajuster le fondu</translation>
     </message>
     <message>
+        <source>Adjust volume</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Mask changed</source>
         <translation>Masque modifié</translation>
     </message>
@@ -23500,6 +23504,10 @@ En cas de saccades à la lecture, essayez un autre mode.</translation>
         <translation>Image clé suivante</translation>
     </message>
     <message>
+        <source>Whole turns: drag to add or remove turns, click to type a count</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Drag to adjust, click to type an exact %1</source>
         <translation>Faites glisser pour ajuster, cliquez pour saisir un %1 exact</translation>
     </message>
@@ -34934,6 +34942,14 @@ En cas de saccades à la lecture, essayez un autre mode.</translation>
 <context>
     <name>TimelineTrackItem</name>
     <message>
+        <source>Muted</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 dB</source>
+        <translation type="unfinished">%1 dB</translation>
+    </message>
+    <message>
         <source>Procedural package not found. The clip renders nothing until it is installed again.</source>
         <translation>Paquet procédural introuvable. Le clip ne rend rien tant qu’il n’est pas réinstallé.</translation>
     </message>
@@ -35002,6 +35018,13 @@ En cas de saccades à la lecture, essayez un autre mode.</translation>
     <message>
         <source>Trim clip</source>
         <translation>Raccourcir le clip</translation>
+    </message>
+</context>
+<context>
+    <name>TimelineVolumeLine</name>
+    <message>
+        <source>Adjust volume</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>

@@ -4446,6 +4446,10 @@
         <translation>ضبط التلاشي</translation>
     </message>
     <message>
+        <source>Adjust volume</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Mask changed</source>
         <translation>تم تغيير القناع</translation>
     </message>
@@ -23963,6 +23967,10 @@ If playback stutters, try another.</source>
         <translation>الإطار المفتاحي التالي</translation>
     </message>
     <message>
+        <source>Whole turns: drag to add or remove turns, click to type a count</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Drag to adjust, click to type an exact %1</source>
         <translation>اسحب للضبط، أو انقر لكتابة %1 بدقة</translation>
     </message>
@@ -35467,6 +35475,14 @@ If playback stutters, try another.</source>
 <context>
     <name>TimelineTrackItem</name>
     <message>
+        <source>Muted</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 dB</source>
+        <translation type="unfinished">%1 ديسيبل</translation>
+    </message>
+    <message>
         <source>Procedural package not found. The clip renders nothing until it is installed again.</source>
         <translation>لم يتم العثور على الحزمة الإجرائية. لن يعالج المقطع أي شيء حتى يتم تثبيتها مجددًا.</translation>
     </message>
@@ -35535,6 +35551,13 @@ If playback stutters, try another.</source>
     <message>
         <source>Trim clip</source>
         <translation>قص المقطع</translation>
+    </message>
+</context>
+<context>
+    <name>TimelineVolumeLine</name>
+    <message>
+        <source>Adjust volume</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>

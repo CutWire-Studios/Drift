@@ -4558,6 +4558,10 @@
         <translation>Ajustar fade</translation>
     </message>
     <message>
+        <source>Adjust volume</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Mask changed</source>
         <translation>Máscara alterada</translation>
     </message>
@@ -23499,6 +23503,10 @@ Se a reprodução travar, experimente outro.</translation>
         <translation>Próximo quadro-chave</translation>
     </message>
     <message>
+        <source>Whole turns: drag to add or remove turns, click to type a count</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Drag to adjust, click to type an exact %1</source>
         <translation>Arraste para ajustar, clique para digitar um %1 exato</translation>
     </message>
@@ -34931,6 +34939,14 @@ Se a reprodução travar, experimente outro.</translation>
 <context>
     <name>TimelineTrackItem</name>
     <message>
+        <source>Muted</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 dB</source>
+        <translation type="unfinished">%1 dB</translation>
+    </message>
+    <message>
         <source>Procedural package not found. The clip renders nothing until it is installed again.</source>
         <translation>Pacote procedural não encontrado. O clipe não renderiza nada até ser instalado novamente.</translation>
     </message>
@@ -34999,6 +35015,13 @@ Se a reprodução travar, experimente outro.</translation>
     <message>
         <source>Trim clip</source>
         <translation>Aparar clipe</translation>
+    </message>
+</context>
+<context>
+    <name>TimelineVolumeLine</name>
+    <message>
+        <source>Adjust volume</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>

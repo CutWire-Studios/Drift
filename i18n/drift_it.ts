@@ -4558,6 +4558,10 @@
         <translation>Regola dissolvenza</translation>
     </message>
     <message>
+        <source>Adjust volume</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Mask changed</source>
         <translation>Maschera modificata</translation>
     </message>
@@ -23499,6 +23503,10 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
         <translation>Fotogramma chiave successivo</translation>
     </message>
     <message>
+        <source>Whole turns: drag to add or remove turns, click to type a count</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Drag to adjust, click to type an exact %1</source>
         <translation>Trascina per regolare, fai clic per digitare un valore esatto di %1</translation>
     </message>
@@ -34931,6 +34939,14 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
 <context>
     <name>TimelineTrackItem</name>
     <message>
+        <source>Muted</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 dB</source>
+        <translation type="unfinished">%1 dB</translation>
+    </message>
+    <message>
         <source>Procedural package not found. The clip renders nothing until it is installed again.</source>
         <translation>Pacchetto procedurale non trovato. La clip non eseguirà il rendering di nulla finché non verrà installato di nuovo.</translation>
     </message>
@@ -34999,6 +35015,13 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
     <message>
         <source>Trim clip</source>
         <translation>Ritaglia clip</translation>
+    </message>
+</context>
+<context>
+    <name>TimelineVolumeLine</name>
+    <message>
+        <source>Adjust volume</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>

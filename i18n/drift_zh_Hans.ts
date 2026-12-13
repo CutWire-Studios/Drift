@@ -4546,6 +4546,10 @@
         <translation>调整淡入淡出</translation>
     </message>
     <message>
+        <source>Adjust volume</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Mask changed</source>
         <translation>蒙版已更改</translation>
     </message>
@@ -23384,6 +23388,10 @@ If playback stutters, try another.</source>
         <translation>下一个关键帧</translation>
     </message>
     <message>
+        <source>Whole turns: drag to add or remove turns, click to type a count</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Drag to adjust, click to type an exact %1</source>
         <translation>拖动调整，点击输入精确的 %1</translation>
     </message>
@@ -34798,6 +34806,14 @@ If playback stutters, try another.</source>
 <context>
     <name>TimelineTrackItem</name>
     <message>
+        <source>Muted</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 dB</source>
+        <translation type="unfinished">%1 dB</translation>
+    </message>
+    <message>
         <source>Procedural package not found. The clip renders nothing until it is installed again.</source>
         <translation>未找到程序包。在重新安装前该片段不会渲染任何内容。</translation>
     </message>
@@ -34866,6 +34882,13 @@ If playback stutters, try another.</source>
     <message>
         <source>Trim clip</source>
         <translation>修剪片段</translation>
+    </message>
+</context>
+<context>
+    <name>TimelineVolumeLine</name>
+    <message>
+        <source>Adjust volume</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>

@@ -4546,6 +4546,10 @@
         <translation>Điều chỉnh độ mờ</translation>
     </message>
     <message>
+        <source>Adjust volume</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Mask changed</source>
         <translation>Mặt nạ đã thay đổi</translation>
     </message>
@@ -23384,6 +23388,10 @@ Nếu phát lại bị giật, hãy thử cách khác.</translation>
         <translation>Keyframe kế tiếp</translation>
     </message>
     <message>
+        <source>Whole turns: drag to add or remove turns, click to type a count</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Drag to adjust, click to type an exact %1</source>
         <translation>Kéo để điều chỉnh, nhấp để nhập chính xác %1</translation>
     </message>
@@ -34798,6 +34806,14 @@ Nếu phát lại bị giật, hãy thử cách khác.</translation>
 <context>
     <name>TimelineTrackItem</name>
     <message>
+        <source>Muted</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 dB</source>
+        <translation type="unfinished">%1 dB</translation>
+    </message>
+    <message>
         <source>Procedural package not found. The clip renders nothing until it is installed again.</source>
         <translation>Không tìm thấy gói thủ tục. Clip sẽ không kết xuất gì cho đến khi nó được cài đặt lại.</translation>
     </message>
@@ -34866,6 +34882,13 @@ Nếu phát lại bị giật, hãy thử cách khác.</translation>
     <message>
         <source>Trim clip</source>
         <translation>Cắt clip</translation>
+    </message>
+</context>
+<context>
+    <name>TimelineVolumeLine</name>
+    <message>
+        <source>Adjust volume</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>

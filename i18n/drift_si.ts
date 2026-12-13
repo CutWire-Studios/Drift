@@ -4558,6 +4558,10 @@
         <translation>Fade සකසන්න</translation>
     </message>
     <message>
+        <source>Adjust volume</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Mask changed</source>
         <translation>ආවරණය (Mask) වෙනස් විය</translation>
     </message>
@@ -23499,6 +23503,10 @@ If playback stutters, try another.</source>
         <translation>මීළඟ කීෆ්‍රේමය</translation>
     </message>
     <message>
+        <source>Whole turns: drag to add or remove turns, click to type a count</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Drag to adjust, click to type an exact %1</source>
         <translation>ගළපා ගැනීමට අදින්න, නිශ්චිත %1ක් ටයිප් කිරීමට ක්ලික් කරන්න</translation>
     </message>
@@ -34931,6 +34939,14 @@ If playback stutters, try another.</source>
 <context>
     <name>TimelineTrackItem</name>
     <message>
+        <source>Muted</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 dB</source>
+        <translation type="unfinished">%1 dB</translation>
+    </message>
+    <message>
         <source>Procedural package not found. The clip renders nothing until it is installed again.</source>
         <translation>Procedural පැකේජය සොයාගත නොහැකි විය. එය නැවත ස්ථාපනය කරන තුරු ක්ලිපය කිසිවක් රෙන්ඩර් නොකරයි.</translation>
     </message>
@@ -34999,6 +35015,13 @@ If playback stutters, try another.</source>
     <message>
         <source>Trim clip</source>
         <translation>ක්ලිපය කප්පාදු කරන්න</translation>
+    </message>
+</context>
+<context>
+    <name>TimelineVolumeLine</name>
+    <message>
+        <source>Adjust volume</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>

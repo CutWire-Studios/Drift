@@ -4546,6 +4546,10 @@
         <translation>페이드 조정</translation>
     </message>
     <message>
+        <source>Adjust volume</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Mask changed</source>
         <translation>마스크가 변경됨</translation>
     </message>
@@ -23377,6 +23381,10 @@ If playback stutters, try another.</source>
         <translation>다음 키프레임</translation>
     </message>
     <message>
+        <source>Whole turns: drag to add or remove turns, click to type a count</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Drag to adjust, click to type an exact %1</source>
         <translation>드래그하여 조정하고, 클릭하여 정확한 %1 입력</translation>
     </message>
@@ -34789,6 +34797,14 @@ If playback stutters, try another.</source>
 <context>
     <name>TimelineTrackItem</name>
     <message>
+        <source>Muted</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 dB</source>
+        <translation type="unfinished">%1 dB</translation>
+    </message>
+    <message>
         <source>Procedural package not found. The clip renders nothing until it is installed again.</source>
         <translation>프로시저럴 패키지를 찾을 수 없습니다. 다시 설치할 때까지 클립이 아무것도 렌더링하지 않습니다.</translation>
     </message>
@@ -34857,6 +34873,13 @@ If playback stutters, try another.</source>
     <message>
         <source>Trim clip</source>
         <translation>클립 자르기</translation>
+    </message>
+</context>
+<context>
+    <name>TimelineVolumeLine</name>
+    <message>
+        <source>Adjust volume</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
