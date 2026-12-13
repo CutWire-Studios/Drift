@@ -709,13 +709,12 @@ target_link_libraries(driftcore PUBLIC Qt6::Core Qt6::Gui Qt6::Xml ZLIB::ZLIB)
 # Glaze is PUBLIC: core/base/Json.h exposes its types, and every target serialises through it.
 target_include_directories(driftcore SYSTEM PUBLIC ${CMAKE_SOURCE_DIR}/third_party/glaze/include)
 # Glaze's own CMake sets these for real MSVC only (not clang-cl): it needs a conforming preprocessor.
+# Glaze instantiations also push sources that serialise through it (and AUTOMOC's
+# mocs_compilation.cpp) past MSVC's 65,535-section COFF limit (C1128), hence /bigobj.
 target_compile_options(driftcore PUBLIC
     $<$<COMPILE_LANG_AND_ID:CXX,MSVC>:/Zc:preprocessor>
-    $<$<COMPILE_LANG_AND_ID:CXX,MSVC>:/Zc:lambda>)
-# Project.cpp's Glaze instantiations exceed MSVC's 65,535-section COFF limit (C1128).
-if(MSVC)
-    set_source_files_properties(src/core/project/Project.cpp PROPERTIES COMPILE_OPTIONS "/bigobj")
-endif()
+    $<$<COMPILE_LANG_AND_ID:CXX,MSVC>:/Zc:lambda>
+    $<$<COMPILE_LANG_AND_ID:CXX,MSVC>:/bigobj>)
 
 file(GLOB DRIFT_TEXT_ANIMATION_FILES CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/presets/text-animations/*.json")
 qt_add_resources(driftcore "drift_text_animations"
