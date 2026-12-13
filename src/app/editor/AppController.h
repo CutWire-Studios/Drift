@@ -2011,6 +2011,9 @@ public:
     // An empty `kind` when the clipboard holds no easing.
     Q_INVOKABLE drift::EasingSpecView easingFromClipboard() const;
     Q_INVOKABLE void resetClipTransform(int trackIndex, int clipIndex);
+    // Uniform scale so the clip's frame sits inside (fill = covers) the canvas, centred. Rotation,
+    // opacity and flips are untouched; animated tracks take a key at the playhead like any edit.
+    Q_INVOKABLE bool fitClipToFrame(int trackIndex, int clipIndex, bool fill);
     Q_INVOKABLE void resetClipTransformGroup(int trackIndex, int clipIndex, const QString &group);
     Q_INVOKABLE QList<EffectCatalogItem> effectCatalog() const;
     Q_INVOKABLE QList<CatalogCategory> effectCategories() const;

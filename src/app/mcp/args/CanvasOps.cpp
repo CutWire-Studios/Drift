@@ -27,6 +27,7 @@ DRIFT_ENUM_META(CanvasStyleLayerKind, "fill", fill, "stroke", stroke, "shadow", 
                 extrude);
 DRIFT_ENUM_META(CanvasStabilizeMode, "bake", bake, "keyframes", keyframes);
 DRIFT_ENUM_META(CanvasReframeMode, "face", face, "center", center, "motion", motion);
+DRIFT_ENUM_META(FitFrameMode, "fit", fit, "fill", fill);
 DRIFT_ENUM_META(MotionBlurQualityArg, "auto", automatic, "low", low, "high", high);
 DRIFT_ENUM_META(CanvasMaskShape, "none", none, "rectangle", rectangle, "ellipse", ellipse, "star", star, "heart",
                 heart, "bars", bars, "split", split, "freeform", freeform, "media", media, "matte", matte,
@@ -89,6 +90,15 @@ struct glz::json_schema<drift::mcp::ResetTransformArgs>
     schema clip = drift::mcp::kClipRefClip;
     schema track = drift::mcp::kClipRefTrack;
     schema index = drift::mcp::kClipRefIndex;
+};
+
+template <>
+struct glz::json_schema<drift::mcp::FitClipToFrameArgs>
+{
+    schema clip = drift::mcp::kClipRefClip;
+    schema track = drift::mcp::kClipRefTrack;
+    schema index = drift::mcp::kClipRefIndex;
+    schema mode{.description = "fit = whole frame inside the canvas (letterbox); fill = covers the canvas (crops)"};
 };
 
 template <>
@@ -565,6 +575,15 @@ void addCanvasOps(QList<RegisteredOp> &ops)
         .when = "Reset a clip's position, size and rotation",
         .description = "Reset position (canvas centre), scale (1), rotation, 3D rotation/position Z/anchor/perspective (and the 3D layer switch), opacity, and flips to defaults. "
                        "Video, image and vector clips return to their own shape fitted and centred on the canvas; other clips fill the canvas.",
+    }));
+    ops.append(makeOp<&McpDispatcher::opFitClipToFrame>({
+        .name = "fit_clip_to_frame",
+        .toolbox = "canvas",
+        .when = "Scale a clip to fit or fill the canvas",
+        .description = "Scale a clip uniformly so its whole frame fits inside the canvas (mode fit, letterbox) or covers it "
+                       "(mode fill, crops the overflow), and centre it. Rotation, opacity and flips are untouched. "
+                       "If scale or position is already animated (2+ keys), or autoKey is on, the write keys at the "
+                       "playhead; otherwise it sets plain values. Fails bad_args on audio clips.",
     }));
     ops.append(makeOp<&McpDispatcher::opSetFlip>({
         .name = "set_flip",

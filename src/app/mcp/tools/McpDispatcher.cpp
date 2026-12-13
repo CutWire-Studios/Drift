@@ -2264,6 +2264,21 @@ QJsonObject McpDispatcher::opResetTransform(const ResetTransformArgs &args)
     return ok(clipFeedback(after, extra));
 }
 
+QJsonObject McpDispatcher::opFitClipToFrame(const FitClipToFrameArgs &args)
+{
+    const ClipRef ref = resolveClip(clipRef(args));
+    if (!ref.valid())
+        return clipRefError(clipRef(args));
+    if (!m_controller->fitClipToFrame(ref.track, ref.clip, args.mode == FitFrameMode::fill))
+        return err("bad_args", QStringLiteral("Cannot fit this clip: audio clip, or scale/position is animated and Auto keyframes is off"));
+    const ClipRef after = resolveClip(ClipRefArgs{.clip = ref.id, .track = {}, .index = {}});
+    QJsonObject extra;
+    const QJsonArray parented = transformedBy(after.track);
+    if (!parented.isEmpty())
+        extra.insert(QStringLiteral("parented"), parented);
+    return ok(clipFeedback(after, extra));
+}
+
 QJsonObject McpDispatcher::opSeek(const SeekArgs &args)
 {
     m_controller->setPlayheadSeconds(args.at);

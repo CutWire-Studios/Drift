@@ -176,6 +176,7 @@ private slots:
     void undoRestoresEditsMadeThroughEarlierPointers();
     void compositeClipSpeedRetimesToFit();
     void importedMediaIsCentredAndResetsToItsFit();
+    void fitClipToFrameFitsAndFills();
     void transformTogetherWrapsTheSelection();
     void transformLayerParentsPreviewBoxes();
     void transformSpanOptionsAndValidation();
@@ -1514,6 +1515,42 @@ void EditorStateTest::compositeClipSpeedRetimesToFit()
     state.speedCurve()->begin(0, 0, true);
     QVERIFY(state.speedCurve()->active());
     state.speedCurve()->end();
+}
+
+void EditorStateTest::fitClipToFrameFitsAndFills()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    state.project()->setResolution(1920, 1080);
+    drift::MediaAsset asset;
+    asset.name = QStringLiteral("portrait.mp4");
+    asset.kind = drift::MediaKind::Video;
+    asset.path = QStringLiteral("/nonexistent/portrait.mp4");
+    asset.durationUs = drift::secondsToUs(5.0);
+    asset.width = 1000;
+    asset.height = 2000;
+    state.project()->addAsset(asset);
+    library.syncToProject();
+    state.addClipFromAssetAt(0, 0, 0.0);
+
+    const auto box = [&state]() {
+        const drift::Clip &clip = state.project()->tracks().at(0).clips.at(0);
+        return drift::clipLayoutAt(clip, 0, QSizeF(1920, 1080));
+    };
+    state.project()->tracks()[0].clips[0].positionX.setKeyframe(0, 100.0);
+
+    QVERIFY(state.fitClipToFrame(0, 0, true));
+    drift::ClipLayout layout = box();
+    QCOMPARE(layout.frameW * layout.scaleX, 1920.0);
+    QCOMPARE(layout.frameH * layout.scaleY, 3840.0);
+    QCOMPARE(layout.posX, 960.0);
+    QCOMPARE(layout.posY, 540.0);
+
+    QVERIFY(state.fitClipToFrame(0, 0, false));
+    layout = box();
+    QCOMPARE(layout.frameH * layout.scaleY, 1080.0);
+    QCOMPARE(layout.frameW * layout.scaleX, 540.0);
+    QCOMPARE(layout.posX, 960.0);
 }
 
 void EditorStateTest::importedMediaIsCentredAndResetsToItsFit()

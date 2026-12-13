@@ -29,6 +29,7 @@ enum class CanvasCropUnits { normalized, pixels };
 enum class CanvasStyleLayerKind { fill, stroke, shadow, glow, extrude };
 enum class CanvasStabilizeMode { bake, keyframes };
 enum class CanvasReframeMode { face, center, motion };
+enum class FitFrameMode { fit, fill };
 enum class MotionBlurQualityArg { automatic, low, high };
 
 enum class CanvasMaskShape { none, rectangle, ellipse, star, heart, bars, split, freeform, media, matte, sequence };
@@ -98,6 +99,14 @@ struct ResetTransformArgs
     std::optional<QString> clip;
     std::optional<int> track;
     std::optional<int> index;
+};
+
+struct FitClipToFrameArgs
+{
+    std::optional<QString> clip;
+    std::optional<int> track;
+    std::optional<int> index;
+    FitFrameMode mode = FitFrameMode::fit;
 };
 
 struct SetFlipArgs

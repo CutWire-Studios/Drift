@@ -924,16 +924,45 @@ Item {
             }
 
             SearchAnchor {
+                searchId: "transform-fit-frame"
+                title: qsTr("Fit to frame")
+                keywords: "fit scale canvas letterbox frame size contain"
+                target: transformFitButton
+            }
+            SearchAnchor {
+                searchId: "transform-fill-frame"
+                title: qsTr("Fill frame")
+                keywords: "fill scale canvas crop cover frame size"
+                target: transformFillButton
+            }
+            SearchAnchor {
                 searchId: "transform-reset-size"
                 title: qsTr("Reset all")
                 keywords: "fit position size transform opacity rotation flip"
                 target: transformResetButton
             }
-            ThemedButton {
-                id: transformResetButton
-                text: qsTr("Reset all")
-                onClicked: EditorState.resetClipTransform(
-                               EditorState.selectedTrack, EditorState.selectedClip)
+            Row {
+                spacing: Theme.spacingSm
+                ThemedButton {
+                    id: transformFitButton
+                    visible: root.clipKind !== "audio"
+                    text: qsTr("Fit")
+                    onClicked: EditorState.fitClipToFrame(
+                                   EditorState.selectedTrack, EditorState.selectedClip, false)
+                }
+                ThemedButton {
+                    id: transformFillButton
+                    visible: root.clipKind !== "audio"
+                    text: qsTr("Fill")
+                    onClicked: EditorState.fitClipToFrame(
+                                   EditorState.selectedTrack, EditorState.selectedClip, true)
+                }
+                ThemedButton {
+                    id: transformResetButton
+                    text: qsTr("Reset all")
+                    onClicked: EditorState.resetClipTransform(
+                                   EditorState.selectedTrack, EditorState.selectedClip)
+                }
             }
         }
     }

@@ -1201,6 +1201,45 @@ void AppController::resetClipTransform(int trackIndex, int clipIndex)
     finishEdit(tr("Transform reset"));
 }
 
+bool AppController::fitClipToFrame(int trackIndex, int clipIndex, bool fill)
+{
+    if (!isValidClipIndex(trackIndex, clipIndex))
+        return false;
+    drift::Clip &clip = m_project.tracks()[trackIndex].clips[clipIndex];
+    if (clip.type == drift::ClipType::Audio)
+        return false;
+
+    const double canvasW = qMax(1, m_project.width());
+    const double canvasH = qMax(1, m_project.height());
+    const QSizeF base = drift::clipFitFrameSize(m_project, clip);
+    if (base.width() <= 0.0 || base.height() <= 0.0)
+        return false;
+    const double ratioW = canvasW / base.width();
+    const double ratioH = canvasH / base.height();
+    const double scale = fill ? qMax(ratioW, ratioH) : qMin(ratioW, ratioH);
+
+    const drift::Project before = m_project;
+    const drift::TimeUs relative = qMax<drift::TimeUs>(0, m_playheadUs - clip.timelineStart);
+    // An untouched track already means the default, so it stays empty rather than gaining a key.
+    const auto write = [&](drift::KeyframeTrack<double> &track, double value, double fallback) {
+        if (track.isEmpty() && qFuzzyCompare(value + 1.0, fallback + 1.0))
+            return true;
+        return writeKeyframeValue(track, relative, value, m_autoKeyEnabled, false);
+    };
+    bool wrote = write(clip.scaleX, scale, 1.0);
+    wrote = write(clip.scaleY, scale, 1.0) && wrote;
+    wrote = write(clip.positionX, canvasW / 2.0, canvasW / 2.0) && wrote;
+    wrote = write(clip.positionY, canvasH / 2.0, canvasH / 2.0) && wrote;
+    if (!wrote) {
+        m_project = before;
+        emit transformBlocked(tr("Turn on Auto keyframes to change this"));
+        return false;
+    }
+    pushProjectEdit(before, fill ? tr("Fill frame") : tr("Fit to frame"));
+    finishEdit(fill ? tr("Clip fills the frame") : tr("Clip fits the frame"));
+    return true;
+}
+
 void AppController::resetClipTransformGroup(int trackIndex, int clipIndex, const QString &group)
 {
     if (trackIndex < 0 || trackIndex >= m_project.tracks().size())

@@ -180,6 +180,7 @@ private:
     QJsonObject opSetOverlap(const SetOverlapArgs &args);
     QJsonObject opSetTransform(const SetTransformArgs &args);
     QJsonObject opResetTransform(const ResetTransformArgs &args);
+    QJsonObject opFitClipToFrame(const FitClipToFrameArgs &args);
     QJsonObject opSeek(const SeekArgs &args);
     QJsonObject opPlay(const PlaybackNoArgs &args);
     QJsonObject opPause(const PlaybackNoArgs &args);
