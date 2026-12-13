@@ -488,11 +488,17 @@ private slots:
         s.setHooks(h);
         s.setNudgeWindowMs(1500);
 
+        QElapsedTimer clock;
+        clock.start();
         s.nudge();
         QTest::qWait(50);
         s.nudge();
         QTest::qWait(50);
         s.nudge();
+        // A stalled runner (macOS CI has taken longer than the whole window over a 50 ms wait)
+        // lets the window close between nudges, which says nothing about coalescing.
+        if (clock.elapsed() >= 1500)
+            QSKIP(qPrintable(QStringLiteral("runner stalled: nudges took %1 ms").arg(clock.elapsed())));
         QCOMPARE(begins, 1);
         QCOMPARE(commits, 0);
         QVERIFY(s.interacting());
