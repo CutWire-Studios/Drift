@@ -670,9 +670,9 @@ jobs:
           test -f "${GITHUB_WORKSPACE}/emoji-fonts/HarmonyOS_4.0.ttf"
           test -f "${GITHUB_WORKSPACE}/../drift-addons/staging/effects-core/effects/turbulent_displace/effect.json"
 
-      # Homebrew, not install-qt-action, and not the pinned FFmpeg the Linux job uses: Homebrew's
-      # Qt links the same FFmpeg Drift does, so there is no second libavcodec in the process to
-      # keep ABI-compatible. This is what package.yml's macos job does; keep the two in step.
+      # Homebrew, not install-qt-action, and not the pinned FFmpeg the Linux job uses: the Qt
+      # FFmpeg plugin built below links the same FFmpeg Drift does, so there is no second
+      # libavcodec in the process to keep ABI-compatible. This is what package.yml's macos job does; keep the two in step.
       # Note the consequence — this job tests against Homebrew's FFmpeg 8.x while Linux tests
       # against the n7.1 pin.
       - name: Install dependencies
@@ -710,6 +710,23 @@ jobs:
         with:
           path: ${{ github.workspace }}/vcpkg_bincache
           key: vcpkg-manifest-macos-arm64-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'cmake/vcpkg-triplets/**', 'cmake/vcpkg-ports/**') }}
+
+      # Homebrew's Qt has no FFmpeg multimedia backend on macOS (FFmpegAbi fails without it); the
+      # script builds it against the Homebrew Qt and FFmpeg just installed. Same steps as
+      # package.yml's macos job.
+      - name: Resolve Qt FFmpeg plugin cache key
+        id: qt-ffmpeg-key
+        run: |
+          echo "key=v1-qt-ffmpeg-plugin-arm64-$(brew list --versions qtmultimedia | awk '{print $NF}')-ffmpeg-$(brew list --versions ffmpeg | awk '{print $NF}')-${{ hashFiles('third_party/build-qt-ffmpeg-plugin.sh') }}" >> "$GITHUB_OUTPUT"
+
+      - name: Restore Qt FFmpeg plugin
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: third_party/prebuilt/qt-ffmpeg-plugin/arm64
+          key: ${{ steps.qt-ffmpeg-key.outputs.key }}
+
+      - name: Build Qt FFmpeg plugin
+        run: third_party/build-qt-ffmpeg-plugin.sh
 
       # Runs after Install dependencies because the unpacker needs zstd from Homebrew.
       - name: Fetch test models and ONNX Runtime
