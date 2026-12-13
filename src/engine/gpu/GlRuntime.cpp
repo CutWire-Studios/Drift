@@ -389,8 +389,21 @@ vec4 driftGlyphCode(vec2 uv)
 {
     if (u_glyphCounts.w < 0.5)
         return vec4(0.0);
-    vec4 c = texelFetch(u_glyphIndex, ivec2(clamp(uv, 0.0, 0.9999) * vec2(textureSize(u_glyphIndex, 0))), 0);
-    return c.a > 0.02 ? vec4(c.rgb / c.a, c.a) : vec4(0.0);
+    // The map is 8-bit and premultiplied. A rotated or scaled edge bilinear-filters that down to a
+    // couple of levels, and dividing those back out lands in the next glyph's code. The opaque
+    // interior, a pixel away, still holds the code exactly, and the gaps between letters are wider
+    // than this neighbourhood.
+    ivec2 size = textureSize(u_glyphIndex, 0);
+    ivec2 p = ivec2(clamp(uv, 0.0, 0.9999) * vec2(size));
+    vec4 best = texelFetch(u_glyphIndex, clamp(p, ivec2(0), size - 1), 0);
+    for (int dy = -1; dy <= 1; ++dy) {
+        for (int dx = -1; dx <= 1; ++dx) {
+            vec4 c = texelFetch(u_glyphIndex, clamp(p + ivec2(dx, dy), ivec2(0), size - 1), 0);
+            if (c.a > best.a)
+                best = c;
+        }
+    }
+    return best.a > 0.02 ? vec4(best.rgb / best.a, best.a) : vec4(0.0);
 }
 
 // 0-based glyph ordinal at uv in reading order, -1 where no glyph is drawn.
