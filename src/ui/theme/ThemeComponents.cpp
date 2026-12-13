@@ -580,6 +580,7 @@ ThemeComponents::ThemeComponents(QQmlPropertyMap *source, QObject *parent)
     , m_timelineTransitionToffee(new ThemeGroupTimelineTransitionToffee(this))
     , m_timelineTrimGrip(new ThemeGroupTimelineTrimGrip(this))
     , m_timelineTrimHandle(new ThemeGroupTimelineTrimHandle(this))
+    , m_timelineVolumeLine(new ThemeGroupTimelineVolumeLine(this))
     , m_timelineWorkAreaEdge(new ThemeGroupTimelineWorkAreaEdge(this))
     , m_timelineWorkAreaShade(new ThemeGroupTimelineWorkAreaShade(this))
     , m_titleTemplateCard(new ThemeGroupTitleTemplateCard(this))
@@ -1229,6 +1230,7 @@ QStringList ThemeComponents::keys() const
         QStringLiteral("timelineTransitionToffee"),
         QStringLiteral("timelineTrimGrip"),
         QStringLiteral("timelineTrimHandle"),
+        QStringLiteral("timelineVolumeLine"),
         QStringLiteral("timelineWorkAreaEdge"),
         QStringLiteral("timelineWorkAreaShade"),
         QStringLiteral("titleTemplateCard"),
@@ -1877,6 +1879,7 @@ void ThemeComponents::load(const QVariantMap &group)
     m_timelineTransitionToffee->load(group.value(QStringLiteral("timelineTransitionToffee")).toMap());
     m_timelineTrimGrip->load(group.value(QStringLiteral("timelineTrimGrip")).toMap());
     m_timelineTrimHandle->load(group.value(QStringLiteral("timelineTrimHandle")).toMap());
+    m_timelineVolumeLine->load(group.value(QStringLiteral("timelineVolumeLine")).toMap());
     m_timelineWorkAreaEdge->load(group.value(QStringLiteral("timelineWorkAreaEdge")).toMap());
     m_timelineWorkAreaShade->load(group.value(QStringLiteral("timelineWorkAreaShade")).toMap());
     m_titleTemplateCard->load(group.value(QStringLiteral("titleTemplateCard")).toMap());

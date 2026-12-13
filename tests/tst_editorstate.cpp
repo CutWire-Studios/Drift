@@ -18119,6 +18119,13 @@ void EditorStateTest::timelineLayoutCullsTilesAndHits()
     QCOMPARE(hitZone(clip, {105.0, 20.0}, 14.0, 10.0), Zone::Hover);
     QCOMPARE(hitZone(clip, {95.0, 20.0}, 14.0, 10.0), Zone::Hover);
     QCOMPARE(hitZone(clip, {80.0, 20.0}, 14.0, 10.0), Zone::None);
+
+    QCOMPARE(volumeLineFraction(0.0), 0.0);
+    QCOMPARE(volumeLineFraction(2.0), 1.0);
+    QVERIFY(qAbs(volumeLineFraction(1.0) - 30.0 / 36.0) < 1e-9);
+    QCOMPARE(volumeFromLineFraction(0.0), 0.0);
+    QVERIFY(qAbs(volumeFromLineFraction(volumeLineFraction(0.5)) - 0.5) < 1e-9);
+    QVERIFY(volumeFromLineFraction(1.0) > 1.99 && volumeFromLineFraction(1.0) <= 2.0);
 }
 
 // The QML overlay exists only for the clips that need trim handles: the selected ones.

@@ -124,6 +124,15 @@ struct glz::json_schema<drift::mcp::SetVolumeArgs>
 };
 
 template <>
+struct glz::json_schema<drift::mcp::AdjustVolumeArgs>
+{
+    schema clip = drift::mcp::kClipRefClip;
+    schema track = drift::mcp::kClipRefTrack;
+    schema index = drift::mcp::kClipRefIndex;
+    schema gain_db{.description = "Decibels to add to the whole volume curve (negative is quieter)", .minimum = -100.0, .maximum = 100.0};
+};
+
+template <>
 struct glz::json_schema<drift::mcp::DetectSilenceArgs>
 {
     schema clip = drift::mcp::kClipRefClip;
@@ -408,6 +417,14 @@ void addAudioOps(QList<RegisteredOp> &ops)
                        "volume keyframe, a call without `at` retargets the key nearest the playhead rather than "
                        "flattening the animation — read the keys back with list_keyframes({prop:\"volume\"}). "
                        "Track-level volume does not exist; mute a whole lane with set_track, or hear one alone with its solo.",
+    }));
+    ops.append(makeOp<&McpDispatcher::opAdjustVolume>({
+        .name = "adjust_volume",
+        .toolbox = "audio",
+        .when = "Make a clip louder or quieter by a number of decibels, keeping its volume animation",
+        .description = "Shift the clip's whole volume (every key) by gain_db decibels; keys clamp to 0..2. "
+                       "Unlike set_volume this keeps the shape of a keyframed curve, the same as dragging the "
+                       "volume line on the timeline. Returns {id, volume} with the volume at the clip's start.",
     }));
     ops.append(makeOp<&McpDispatcher::opClearBeatAnalysis>({
         .name = "clear_beat_analysis",

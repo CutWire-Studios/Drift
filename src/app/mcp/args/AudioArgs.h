@@ -109,6 +109,14 @@ struct SetVolumeArgs
     std::optional<double> at;
 };
 
+struct AdjustVolumeArgs
+{
+    std::optional<QString> clip;
+    std::optional<int> track;
+    std::optional<int> index;
+    double gain_db{};
+};
+
 struct ClearBeatAnalysisArgs
 {
 };

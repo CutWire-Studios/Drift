@@ -25,6 +25,9 @@
 #include <QTemporaryDir>
 
 #include <QScopedValueRollback>
+
+#include <algorithm>
+#include <cmath>
 using namespace drift::appdetail;
 using drift::mcpdetail::findClipById;
 using drift::mcpdetail::runBeatAnalysis;
@@ -189,6 +192,26 @@ QList<drift::SubtitleCue> subtitleCuesFromViews(const QList<drift::SubtitleCueVi
 }
 
 constexpr drift::TimeUs kDefaultSubtitleCueDurationUs = 3 * drift::kUsPerSecond;
+
+// Every key of `source` multiplied by the same gain, tangents included so the curve keeps its shape.
+// An empty track is the implicit unity gain.
+void writeOffsetVolume(drift::Clip &clip, const drift::Clip &source, double gainDb)
+{
+    // A drag to the bottom of the line asks for silence, which no finite offset reaches.
+    const double factor = gainDb <= -120.0 ? 0.0 : std::pow(10.0, gainDb / 20.0);
+    drift::KeyframeTrack<double> out;
+    out.setEnabled(source.volume.enabled());
+    if (source.volume.isEmpty() && !qFuzzyCompare(factor, 1.0))
+        out.setKeyframe(0, std::clamp(factor, 0.0, 2.0));
+    for (auto it = source.volume.keyframes().constBegin(); it != source.volume.keyframes().constEnd(); ++it) {
+        drift::Keyframe<double> key = it.value();
+        key.value = std::clamp(key.value * factor, 0.0, 2.0);
+        key.inDy *= factor;
+        key.outDy *= factor;
+        out.setKeyframe(it.key(), key);
+    }
+    clip.volume = out;
+}
 } // namespace
 
 void AppController::beginPreviewDrag(const QString &undoText)
@@ -524,6 +547,44 @@ void AppController::previewSetClipFade(int trackIndex, int clipIndex, double fad
     clip.fadeOutUs = fout;
     syncLinkedPartnersFrom(m_project, clip);
     emitPreviewFrame();
+}
+
+void AppController::previewOffsetClipVolume(int trackIndex, int clipIndex, double gainDb)
+{
+    if (trackIndex < 0 || trackIndex >= m_project.tracks().size())
+        return;
+
+    drift::Track &track = m_project.tracks()[trackIndex];
+    if (clipIndex < 0 || clipIndex >= track.clips.size())
+        return;
+
+    if (!m_previewDragActive)
+        beginPreviewDrag(tr("Adjust volume"));
+
+    drift::Clip &clip = track.clips[clipIndex];
+    // Volume is per clip: a linked partner keeps its own level.
+    const drift::Clip &original = m_previewDragBefore.tracks().at(trackIndex).clips.at(clipIndex);
+    writeOffsetVolume(clip, original, gainDb);
+    m_previewDragDirty = true;
+    emitPreviewFrame();
+}
+
+bool AppController::offsetClipVolume(int trackIndex, int clipIndex, double gainDb)
+{
+    if (trackIndex < 0 || trackIndex >= m_project.tracks().size())
+        return false;
+    drift::Track &track = m_project.tracks()[trackIndex];
+    if (clipIndex < 0 || clipIndex >= track.clips.size())
+        return false;
+
+    const drift::Project before = m_project;
+    drift::Clip &clip = track.clips[clipIndex];
+    writeOffsetVolume(clip, before.tracks().at(trackIndex).clips.at(clipIndex), gainDb);
+    if (clip.volume.keyframes() == before.tracks().at(trackIndex).clips.at(clipIndex).volume.keyframes())
+        return false;
+    pushProjectEdit(before, tr("Adjust volume"));
+    finishEdit(tr("Adjust volume"));
+    return true;
 }
 
 void AppController::previewSetClipMask(int trackIndex, int clipIndex, const drift::MaskView &mask)

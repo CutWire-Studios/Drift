@@ -45,6 +45,9 @@ public:
     struct PerChannel
     {
         QVector<QVector<float>> channels; // channels[channel][bucket]
+        // RMS over the same buckets, shaped like `channels`. Peaks pin speech near full scale
+        // on any normalised source; RMS follows loudness, so pauses and loud passages read.
+        QVector<QVector<float>> rms;
         QStringList channelNames;         // parallel to `channels` when the layout is known
     };
 

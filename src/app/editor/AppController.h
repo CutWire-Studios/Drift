@@ -1117,6 +1117,9 @@ public:
     Q_INVOKABLE void previewSetClipSpeed(int trackIndex, int clipIndex, double speed);
     Q_INVOKABLE void previewSetClipMask(int trackIndex, int clipIndex, const drift::MaskView &mask);
     Q_INVOKABLE void previewSetClipFade(int trackIndex, int clipIndex, double fadeInSeconds, double fadeOutSeconds);
+    // Shifts the whole volume curve by `gainDb`, measured against the curve as it was when the drag
+    // began, so the clip keeps its shape. Commit with commitPreviewDrag().
+    Q_INVOKABLE void previewOffsetClipVolume(int trackIndex, int clipIndex, double gainDb);
     Q_INVOKABLE void commitPreviewDrag();
     Q_INVOKABLE void cancelPreviewDrag();
     // Folds every committed edit between the two calls into one undo step, for controls that
@@ -1598,6 +1601,8 @@ public:
     Q_INVOKABLE void setClipBlendMode(int trackIndex, int clipIndex, const QString &mode);
     // False for a clip without audio to retime (anything but video and audio).
     Q_INVOKABLE bool setClipPreservePitch(int trackIndex, int clipIndex, bool preservePitch);
+    // The same shift as previewOffsetClipVolume, as one undo step. False when nothing changed.
+    bool offsetClipVolume(int trackIndex, int clipIndex, double gainDb);
     Q_INVOKABLE bool setClipSpeed(int trackIndex, int clipIndex, double speed);
     Q_INVOKABLE void setClipReverse(int trackIndex, int clipIndex, bool reverse);
     // Repeats the clip's In/Out range for as long as the clip runs (video and audio clips, not on a

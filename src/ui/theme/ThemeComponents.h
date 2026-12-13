@@ -576,6 +576,7 @@ class ThemeGroupTimelineTransitionEar;
 class ThemeGroupTimelineTransitionToffee;
 class ThemeGroupTimelineTrimGrip;
 class ThemeGroupTimelineTrimHandle;
+class ThemeGroupTimelineVolumeLine;
 class ThemeGroupTimelineWorkAreaEdge;
 class ThemeGroupTimelineWorkAreaShade;
 class ThemeGroupTitleTemplateCard;
@@ -1233,6 +1234,7 @@ class ThemeComponents : public QObject
     Q_PROPERTY(ThemeGroupTimelineTransitionToffee *timelineTransitionToffee READ timelineTransitionToffee CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupTimelineTrimGrip *timelineTrimGrip READ timelineTrimGrip CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupTimelineTrimHandle *timelineTrimHandle READ timelineTrimHandle CONSTANT FINAL)
+    Q_PROPERTY(ThemeGroupTimelineVolumeLine *timelineVolumeLine READ timelineVolumeLine CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupTimelineWorkAreaEdge *timelineWorkAreaEdge READ timelineWorkAreaEdge CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupTimelineWorkAreaShade *timelineWorkAreaShade READ timelineWorkAreaShade CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupTitleTemplateCard *titleTemplateCard READ titleTemplateCard CONSTANT FINAL)
@@ -1880,6 +1882,7 @@ public:
     ThemeGroupTimelineTransitionToffee *timelineTransitionToffee() const { return m_timelineTransitionToffee; }
     ThemeGroupTimelineTrimGrip *timelineTrimGrip() const { return m_timelineTrimGrip; }
     ThemeGroupTimelineTrimHandle *timelineTrimHandle() const { return m_timelineTrimHandle; }
+    ThemeGroupTimelineVolumeLine *timelineVolumeLine() const { return m_timelineVolumeLine; }
     ThemeGroupTimelineWorkAreaEdge *timelineWorkAreaEdge() const { return m_timelineWorkAreaEdge; }
     ThemeGroupTimelineWorkAreaShade *timelineWorkAreaShade() const { return m_timelineWorkAreaShade; }
     ThemeGroupTitleTemplateCard *titleTemplateCard() const { return m_titleTemplateCard; }
@@ -2533,6 +2536,7 @@ private:
     ThemeGroupTimelineTransitionToffee *m_timelineTransitionToffee = nullptr;
     ThemeGroupTimelineTrimGrip *m_timelineTrimGrip = nullptr;
     ThemeGroupTimelineTrimHandle *m_timelineTrimHandle = nullptr;
+    ThemeGroupTimelineVolumeLine *m_timelineVolumeLine = nullptr;
     ThemeGroupTimelineWorkAreaEdge *m_timelineWorkAreaEdge = nullptr;
     ThemeGroupTimelineWorkAreaShade *m_timelineWorkAreaShade = nullptr;
     ThemeGroupTitleTemplateCard *m_titleTemplateCard = nullptr;

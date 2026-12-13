@@ -1978,6 +1978,26 @@ void ThemeGroupTimelineToolbarTimecode::load(const QVariantMap &group)
         emit changed();
 }
 
+ThemeGroupTimelineVolumeLine::ThemeGroupTimelineVolumeLine(QObject *parent)
+    : QObject(parent)
+{
+}
+
+QStringList ThemeGroupTimelineVolumeLine::keys() const
+{
+    return {
+        QStringLiteral("line"),
+    };
+}
+
+void ThemeGroupTimelineVolumeLine::load(const QVariantMap &group)
+{
+    bool dirty = false;
+    dirty |= assign(m_line, group.value(QStringLiteral("line")));
+    if (dirty)
+        emit changed();
+}
+
 ThemeGroupToolSelectIllustration::ThemeGroupToolSelectIllustration(QObject *parent)
     : QObject(parent)
 {

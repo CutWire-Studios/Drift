@@ -369,9 +369,9 @@ void WaveformBlockCache::applyBatch(const QString &sourcePath, int streamOrdinal
             continue;
 
         // Split the one decode back into per-block entries so panning reuses them piecemeal.
-        QVector<float> merged = decoded.channels.first().mid(from, kPeaksPerBlock);
+        QVector<float> merged = decoded.rms.first().mid(from, kPeaksPerBlock);
         for (int c = 1; c < channels; ++c) {
-            const QVector<float> &channel = decoded.channels.at(c);
+            const QVector<float> &channel = decoded.rms.at(c);
             for (int j = 0; j < merged.size() && from + j < channel.size(); ++j)
                 merged[j] = qMax(merged[j], channel.at(from + j));
         }
@@ -383,7 +383,7 @@ void WaveformBlockCache::applyBatch(const QString &sourcePath, int streamOrdinal
         // storing merged-only now would strand the lane with nothing to draw.
         if (state.perChannel) {
             for (int c = 0; c < channels; ++c) {
-                const QVector<float> lane = decoded.channels.at(c).mid(from, kPeaksPerBlock);
+                const QVector<float> lane = decoded.rms.at(c).mid(from, kPeaksPerBlock);
                 m_storedPeaks += lane.size();
                 m_blocks.insert(keyFor(sourcePath, block, streamOrdinal, c), lane);
             }

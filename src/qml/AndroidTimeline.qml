@@ -511,6 +511,7 @@ Item {
             "waveformBarBackground": Theme.c.androidTimeline.waveformBarBackground,
             "fadeFill": Theme.c.androidTimeline.fadeFill,
             "fadeStroke": Theme.c.androidTimeline.fadeStroke,
+            "volumeLine": Theme.c.timelineVolumeLine.line,
             "disabledChipForegroundOpacity": Theme.c.androidTimeline.disabledChipForegroundOpacity,
             "clipEdgeOpacity": Theme.c.androidTimeline.clipEdgeOpacity,
             "effectDropTintOpacity": Theme.c.androidTimeline.effectDropTintOpacity,

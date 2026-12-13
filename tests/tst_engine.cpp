@@ -16931,6 +16931,29 @@ void EngineTest::perChannelPeaksFoldToTheMergedEnvelope()
                  qPrintable(QStringLiteral("channel %1 ratio %2, expected %3")
                                 .arg(c).arg(actual).arg(expected)));
     }
+
+    // The RMS the timeline draws comes out of the same decode: same shape, never above the
+    // bucket's peak, and following each channel's own gain.
+    QCOMPARE(perChannel.rms.size(), perChannel.channels.size());
+    QList<double> levels;
+    for (int c = 0; c < perChannel.rms.size(); ++c) {
+        const QVector<float> &rms = perChannel.rms.at(c);
+        QCOMPARE(rms.size(), perChannel.channels.at(c).size());
+        double level = 0.0;
+        for (int i = 0; i < rms.size(); ++i) {
+            QVERIFY(rms.at(i) <= perChannel.channels.at(c).at(i) + 1e-6f);
+            level = qMax(level, static_cast<double>(rms.at(i)));
+        }
+        levels.append(level);
+    }
+    QVERIFY2(levels.first() > 0.0, qPrintable(QString::number(levels.first())));
+    for (int c = 1; c < levels.size(); ++c) {
+        const double expected = gains.at(c) / gains.first();
+        const double actual = levels.at(c) / levels.first();
+        QVERIFY2(qAbs(actual - expected) < 0.05,
+                 qPrintable(QStringLiteral("channel %1 rms ratio %2, expected %3")
+                                .arg(c).arg(actual).arg(expected)));
+    }
 }
 
 // A balance law, not a constant-power pan: centre has to be exactly unity or every project that

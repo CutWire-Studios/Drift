@@ -743,6 +743,96 @@ TimelineClipInfo TimelineTrackItem::clipInfo(int index) const
     return {row.id, row.start, row.duration, row.kind, row.adjustmentKind};
 }
 
+namespace {
+
+constexpr double kVolumeLineWidth = 1.5;
+constexpr double kVolumeLineReach = 4.0;
+
+// The volume keys are over the whole clip, so `x` is measured from its left edge and `width` is
+// the whole clip's, whichever repeat it falls in.
+double volumeGainAt(const TimelineClipsModel::Row &row, double x, double width)
+{
+    if (row.volumeTyped.isEmpty() || width <= 0.0)
+        return 1.0;
+    return std::clamp(row.volumeTyped.evaluateAt(drift::secondsToUs(x / width * row.duration)), 0.0,
+                      2.0);
+}
+
+} // namespace
+
+int TimelineTrackItem::volumeLineRow(const QString &clipId, QRectF *area, QRectF *rect) const
+{
+    if (!m_clips || !m_viewState || !m_editor)
+        return -1;
+    const bool audio = m_trackType == QLatin1String("audio");
+    if (!audio && !(m_trackType == QLatin1String("video") && m_clipDisplay == 2))
+        return -1;
+    const auto &rows = m_clips->rows();
+    for (int i = 0; i < rows.size(); ++i) {
+        const TimelineClipsModel::Row &row = rows.at(i);
+        if (row.id != clipId)
+            continue;
+        if (row.path.isEmpty() || (!audio && !row.hasEmbeddedAudio))
+            return -1;
+        *rect = effectiveRect(i);
+        const double band = std::min(m_viewState->styleValues().headerBandHeight,
+                                     std::max(0.0, rect->height() * 0.5));
+        *area = QRectF(rect->left(), rect->top() + band, rect->width(),
+                       std::max(0.0, rect->height() - band));
+        return area->height() > 0.0 ? i : -1;
+    }
+    return -1;
+}
+
+bool TimelineTrackItem::volumeLineHit(const QString &clipId, double x, double y) const
+{
+    QRectF area;
+    QRectF rect;
+    const int index = volumeLineRow(clipId, &area, &rect);
+    if (index < 0 || x < 0.0 || x > rect.width())
+        return false;
+    const double lineY = area.bottom() - rect.top()
+                         - timelinelayout::volumeLineFraction(volumeGainAt(m_clips->rows().at(index), x, rect.width()))
+                               * area.height();
+    return std::abs(y - lineY) <= kVolumeLineReach;
+}
+
+double TimelineTrackItem::volumeLineGain(const QString &clipId, double x) const
+{
+    QRectF area;
+    QRectF rect;
+    const int index = volumeLineRow(clipId, &area, &rect);
+    return index >= 0 ? volumeGainAt(m_clips->rows().at(index), x, rect.width()) : 0.0;
+}
+
+double TimelineTrackItem::volumeDragDeltaDb(const QString &clipId, double pressGain, double y) const
+{
+    QRectF area;
+    QRectF rect;
+    if (volumeLineRow(clipId, &area, &rect) < 0)
+        return 0.0;
+    const double newGain = timelinelayout::volumeFromLineFraction(
+        (area.bottom() - rect.top() - y) / area.height());
+    if (newGain <= 0.0)
+        return -200.0;
+    // A muted clip has no level to scale from, so it comes back up from the bottom of the line.
+    const double refGain = pressGain > 0.0 ? pressGain : timelinelayout::volumeFromLineFraction(1e-9);
+    return 20.0 * std::log10(newGain / refGain);
+}
+
+QString TimelineTrackItem::volumeDragLabel(const QString &clipId, double y) const
+{
+    QRectF area;
+    QRectF rect;
+    if (volumeLineRow(clipId, &area, &rect) < 0)
+        return {};
+    const double gain = timelinelayout::volumeFromLineFraction(
+        (area.bottom() - rect.top() - y) / area.height());
+    if (gain <= 0.0)
+        return tr("Muted");
+    return tr("%1 dB").arg(20.0 * std::log10(gain), 0, 'f', 1);
+}
+
 void TimelineTrackItem::setLivePreview(const QString &clipId, bool active, double start,
                                        double duration, double inPoint, double outPoint)
 {
@@ -1172,6 +1262,9 @@ void TimelineTrackItem::appendClip(int index, const QRectF &baseRect, bool selec
                           looping ? row.id + QLatin1Char('#') + QString::number(p.number) : row.id,
                           rect.left(), rect.width(), rect, clipRadius, clipCorners);
         }
+        if (!showWaveformBar && m_editor && !row.path.isEmpty()
+            && (m_trackType == QLatin1String("audio") || row.hasEmbeddedAudio))
+            buildVolumeLine(index, area, rect, clipRadius, clipCorners);
     }
 
     // A hairline where each repeat starts over.
@@ -1624,6 +1717,41 @@ void TimelineTrackItem::buildWaveform(int index, const QRectF &area, double clip
             *bottom = std::min(*bottom, clipRect.bottom() - inset);
     };
 
+    // Separate bars rather than a solid fill: with a column per pixel, neighbouring peaks merge
+    // into one block and pauses between words disappear. The grid is anchored to source time, so
+    // bars stay with their audio while scrolling or trimming instead of shimmering.
+    constexpr int kBarWidth = 2;
+    constexpr int kBarPitch = 3;
+    const qint64 gridOrigin = qint64(std::floor(inPoint / srcPerPx + span.left));
+    const int firstBar = -int(((gridOrigin % kBarPitch) + kBarPitch) % kBarPitch);
+    const auto drawBars = [&](const QVector<float> &values, double mid, double scale, double cap,
+                              bool hairline) {
+        for (int b = firstBar; b < w; b += kBarPitch) {
+            const int c0 = std::max(0, b);
+            const int c1 = std::min(w, b + kBarWidth);
+            if (c1 <= c0)
+                continue;
+            double level = 0.0;
+            for (int x = c0; x < c1; ++x)
+                level = std::max(level, columnPeak(values, x));
+            const int centre = (c0 + c1 - 1) / 2;
+            double amp = std::min(level * scale * volumeAt(centre), cap);
+            if (hairline)
+                amp = std::max(0.5, amp);
+            else if (amp <= 0.5)
+                continue;
+            const double x0 = left + c0 - ox;
+            const double x1 = left + c1 - ox;
+            double y0 = mid - amp;
+            double y1 = mid + amp;
+            fitColumn(centre, &y0, &y1);
+            if (y1 <= y0)
+                continue;
+            appendQuad(m_over, vertex(x0, y0, color), vertex(x1, y0, color), vertex(x1, y1, color),
+                       vertex(x0, y1, color));
+        }
+    };
+
     if (laneCount > 1 && cached.lanes.size() == laneCount) {
         const double laneH = area.height() / laneCount;
         for (int c = 0; c < laneCount; ++c) {
@@ -1632,18 +1760,7 @@ void TimelineTrackItem::buildWaveform(int index, const QRectF &area, double clip
                 continue;
             const double mid = area.top() + c * laneH + laneH / 2.0;
             const double half = (laneH / 2.0) * 0.85;
-            for (int x = 0; x < w; ++x) {
-                const double amp = std::max(0.5, std::min(columnPeak(values, x) * half * volumeAt(x),
-                                                          laneH / 2.0));
-                const double x0 = left + x - ox;
-                double y0 = mid - amp;
-                double y1 = mid + amp;
-                fitColumn(x, &y0, &y1);
-                if (y1 <= y0)
-                    continue;
-                appendQuad(m_over, vertex(x0, y0, color), vertex(x0 + 1.0, y0, color),
-                           vertex(x0 + 1.0, y1, color), vertex(x0, y1, color));
-            }
+            drawBars(values, mid, half, laneH / 2.0, true);
         }
         QColor divider = s.panelBorder;
         divider.setAlphaF(divider.alphaF() * s.waveformDividerOpacity);
@@ -1666,22 +1783,78 @@ void TimelineTrackItem::buildWaveform(int index, const QRectF &area, double clip
 
     if (cached.peaks.isEmpty())
         return;
-    const double mid = area.top() + area.height() / 2.0;
     const double halfHeight = area.height() / 2.0;
+    drawBars(cached.peaks, area.top() + halfHeight, halfHeight * 0.9, halfHeight, false);
+}
+
+void TimelineTrackItem::buildVolumeLine(int index, const QRectF &area, const QRectF &clipRect,
+                                        double clipRadius, int clipCorners)
+{
+    const TimelineClipsModel::Row &row = m_clips->rows().at(index);
+    if (area.height() <= 0.0)
+        return;
+    const double ox = m_originX;
+    const QColor color = m_viewState->styleValues().volumeLine;
+    const double half = kVolumeLineWidth / 2.0;
+
+    const timelinelayout::Span span =
+        timelinelayout::waveformSpan(clipRect.left(), clipRect.width(), m_window, kWaveformWindowMax);
+    const int w = int(std::floor(span.width));
+    if (w < 1)
+        return;
+    const double left = clipRect.left() + span.left;
+
+    const auto yAt = [&](int x) {
+        const double gain = volumeGainAt(row, span.left + x, clipRect.width());
+        return area.bottom() - timelinelayout::volumeLineFraction(gain) * area.height();
+    };
+    // Keeps the line inside the clip's rounded corners, like the waveform columns.
+    const auto fit = [&](double xa, double *top, double *bottom) {
+        const double dl = xa - clipRect.left();
+        const double dr = clipRect.right() - xa;
+        const bool leftSide = dl < dr;
+        const double d = std::max(0.0, std::min(dl, dr));
+        if (clipRadius < 0.5 || d >= clipRadius)
+            return;
+        const double dx = clipRadius - d;
+        const double inset = clipRadius - std::sqrt(std::max(0.0, clipRadius * clipRadius - dx * dx));
+        if (clipCorners & (leftSide ? TopLeft : TopRight))
+            *top = std::max(*top, clipRect.top() + inset);
+        if (clipCorners & (leftSide ? BottomLeft : BottomRight))
+            *bottom = std::min(*bottom, clipRect.bottom() - inset);
+    };
+    const auto nearCorner = [&](int x) {
+        const double xa = left + x;
+        return std::min(xa - clipRect.left(), clipRect.right() - xa) < clipRadius + 1.0;
+    };
+    const auto addSegment = [&](int xa, double ya, int xb, double yb) {
+        double topA = ya - half;
+        double botA = ya + half;
+        double topB = yb - half;
+        double botB = yb + half;
+        fit(left + xa, &topA, &botA);
+        fit(left + xb, &topB, &botB);
+        if (botA <= topA || botB <= topB)
+            return;
+        appendQuad(m_over, vertex(left + xa - ox, topA, color), vertex(left + xb - ox, topB, color),
+                   vertex(left + xb - ox, botB, color), vertex(left + xa - ox, botA, color));
+    };
+
+    // A flat stretch is one quad; only a changing level, or the rounded ends, cost one per column.
+    double y0 = yAt(0);
+    int runStart = 0;
     for (int x = 0; x < w; ++x) {
-        const double amp = std::min(columnPeak(cached.peaks, x) * halfHeight * 0.9 * volumeAt(x),
-                                    halfHeight);
-        if (amp <= 0.5)
+        const double y1 = yAt(x + 1);
+        if (std::abs(y1 - y0) < 0.01 && !nearCorner(x) && !nearCorner(x + 1))
             continue;
-        const double x0 = left + x - ox;
-        double y0 = mid - amp;
-        double y1 = mid + amp;
-        fitColumn(x, &y0, &y1);
-        if (y1 <= y0)
-            continue;
-        appendQuad(m_over, vertex(x0, y0, color), vertex(x0 + 1.0, y0, color),
-                   vertex(x0 + 1.0, y1, color), vertex(x0, y1, color));
+        if (x > runStart)
+            addSegment(runStart, y0, x, y0);
+        addSegment(x, y0, x + 1, y1);
+        y0 = y1;
+        runStart = x + 1;
     }
+    if (w > runStart)
+        addSegment(runStart, y0, w, y0);
 }
 
 void TimelineTrackItem::buildFilmstrip(int index, const QRectF &body, const QRectF &clipRect,

@@ -12,7 +12,8 @@
 
 #include <atomic>
 
-// On-demand audio peaks for the timeline.
+// On-demand audio levels for the timeline. Despite the "peaks" naming, each stored value is
+// the RMS of its 10 ms bucket (MediaWaveform::PerChannel::rms), which is what the lanes draw.
 //
 // Decoding a whole file up front costs minutes on a multi-hour source and nothing renders
 // until it finishes. Instead the source is cut into fixed-length blocks and only the blocks

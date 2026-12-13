@@ -226,6 +226,7 @@ PanelFrame {
             "waveformBarBackground": Theme.c.timelineClipItem.waveformBarBackground,
             "fadeFill": Theme.c.timelineClipItem.fadeFill,
             "fadeStroke": Theme.c.timelineClipItem.fadeStroke,
+            "volumeLine": Theme.c.timelineVolumeLine.line,
             "disabledChipForegroundOpacity": Theme.c.timelineClipItem.disabledChipForegroundOpacity,
             "clipEdgeOpacity": Theme.c.timelineClipItem.clipEdgeOpacity,
             "effectDropTintOpacity": Theme.c.timelineClipItem.effectDropTintOpacity,

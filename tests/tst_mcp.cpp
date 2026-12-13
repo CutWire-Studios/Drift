@@ -303,6 +303,7 @@ private slots:
     void splitOnBeatsCutsAndUndoesAsOneStep();
     void snapClipsToBeatsRespectsMaxDistance();
     void setVolumeRoundTrips();
+    void adjustVolumeShiftsWholeCurve();
     void writingAtAKeyframeReadbackTimeReusesTheKey();
     void keyframeWritesStayInsideTheClip();
     void keyframeEasingThroughMcp();
@@ -7227,6 +7228,35 @@ void McpTest::duckUnderIsIdempotentAndKeepsTheEnvelope()
                                 .arg(a.value(QStringLiteral("value")).toDouble())
                                 .arg(b.value(QStringLiteral("value")).toDouble())));
     }
+}
+
+void McpTest::adjustVolumeShiftsWholeCurve()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    drift::mcp::McpDispatcher dispatcher(&state);
+    const QJsonObject text = dispatcher.applyOne(
+        QStringLiteral("add_text"),
+        {{QStringLiteral("text"), QStringLiteral("A")}, {QStringLiteral("at"), 0.0}});
+    QVERIFY(text.value(QStringLiteral("ok")).toBool());
+    const QString clip = text.value(QStringLiteral("id")).toString();
+
+    QVERIFY(dispatcher.applyOne(QStringLiteral("set_volume"),
+                                {{QStringLiteral("clip"), clip}, {QStringLiteral("value"), 0.5}})
+                .value(QStringLiteral("ok")).toBool());
+    const QJsonObject up = dispatcher.applyOne(
+        QStringLiteral("adjust_volume"), {{QStringLiteral("clip"), clip}, {QStringLiteral("gain_db"), 6.0}});
+    QVERIFY2(up.value(QStringLiteral("ok")).toBool(),
+             qPrintable(QJsonDocument(up).toJson(QJsonDocument::Compact)));
+    QVERIFY(qAbs(up.value(QStringLiteral("volume")).toDouble() - 0.5 * std::pow(10.0, 6.0 / 20.0)) < 0.002);
+
+    const QJsonObject loud = dispatcher.applyOne(
+        QStringLiteral("adjust_volume"), {{QStringLiteral("clip"), clip}, {QStringLiteral("gain_db"), 60.0}});
+    QCOMPARE(loud.value(QStringLiteral("volume")).toDouble(), 2.0);
+
+    const QJsonObject bad = dispatcher.applyOne(
+        QStringLiteral("adjust_volume"), {{QStringLiteral("clip"), clip}, {QStringLiteral("gain_db"), 500.0}});
+    QCOMPARE(bad.value(QStringLiteral("error")).toString(), QStringLiteral("bad_args"));
 }
 
 void McpTest::normalizeVolumeIsRelativeAndIdempotent()

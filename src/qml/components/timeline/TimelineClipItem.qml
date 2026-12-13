@@ -143,6 +143,7 @@ Item {
     // Subtitles keep cue-owned timing; text clips use the same edge fades as video. On touch the
     // fades live in the toolbar's Fade sheet: a dot a finger can hit sits right next to the trim
     // handle, and one of the two always got grabbed instead of the other.
+    // The volume line follows the same policy: it is a pointer-only grab.
     readonly property bool timelineFadeHandles: trackType !== "subtitle" && !touchMode
                                                  && panel.timelineTool !== "slip"
 
@@ -330,6 +331,11 @@ Item {
             }
         }
         onLoaded: clipItem.popupContextMenu(item)
+    }
+
+    // Below the trim handles and fade dots, which keep the corners; the hit band is the line only.
+    TimelineVolumeLine {
+        owner: clipItem
     }
 
     // Fade dots sit above trim handles so they stay

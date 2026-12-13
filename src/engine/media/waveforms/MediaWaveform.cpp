@@ -432,6 +432,8 @@ MediaWaveform::PerChannel MediaWaveform::peaksForRangePerChannel(const QString &
         return {};
 
     QVector<QVector<float>> buckets(channelCount, QVector<float>(bucketCount, 0.0f));
+    QVector<QVector<double>> squares(channelCount, QVector<double>(bucketCount, 0.0));
+    QVector<int> sampleCounts(bucketCount, 0);
     const QStringList channelNames = channelNamesOf(&codecCtx->ch_layout);
 
     // Stream timestamps are offset by start_time in some containers (MPEG-TS especially), and
@@ -493,9 +495,12 @@ MediaWaveform::PerChannel MediaWaveform::peaksForRangePerChannel(const QString &
                 continue;
 
             for (int c = 0; c < channels && c < buckets.size(); ++c) {
+                const float sample = frameSampleAbs(decoded, channels, c, s);
                 float &bucket = buckets[c][idx];
-                bucket = qMax(bucket, frameSampleAbs(decoded, channels, c, s));
+                bucket = qMax(bucket, sample);
+                squares[c][idx] += static_cast<double>(sample) * sample;
             }
+            ++sampleCounts[idx];
             anySample = true;
         }
     };
@@ -526,8 +531,17 @@ MediaWaveform::PerChannel MediaWaveform::peaksForRangePerChannel(const QString &
     if (!anySample)
         return {};
 
+    QVector<QVector<float>> rms(channelCount, QVector<float>(bucketCount, 0.0f));
+    for (int c = 0; c < channelCount; ++c) {
+        for (int i = 0; i < bucketCount; ++i) {
+            if (sampleCounts.at(i) > 0)
+                rms[c][i] = static_cast<float>(std::sqrt(squares.at(c).at(i) / sampleCounts.at(i)));
+        }
+    }
+
     PerChannel result;
     result.channels = buckets;
+    result.rms = rms;
     result.channelNames = channelNames;
     return result;
 }

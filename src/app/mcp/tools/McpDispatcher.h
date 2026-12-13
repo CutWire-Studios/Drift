@@ -569,6 +569,7 @@ private:
     QJsonObject opAddBeatMarkers(const AddBeatMarkersArgs &args);
     QJsonObject opAutoCutToBeat(const AutoCutToBeatArgs &args);
     QJsonObject opSetVolume(const SetVolumeArgs &args);
+    QJsonObject opAdjustVolume(const AdjustVolumeArgs &args);
     QJsonObject opClearBeatAnalysis(const ClearBeatAnalysisArgs &args);
     QJsonObject opDetectSilence(const DetectSilenceArgs &args);
     QJsonObject opRemoveSilence(const RemoveSilenceArgs &args);

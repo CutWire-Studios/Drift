@@ -5425,6 +5425,18 @@ QJsonObject McpDispatcher::opSetVolume(const SetVolumeArgs &args)
                                               args.at.value_or(0.0));
 }
 
+QJsonObject McpDispatcher::opAdjustVolume(const AdjustVolumeArgs &args)
+{
+    const ClipRef ref = resolveClip(clipRef(args));
+    if (!ref.valid())
+        return clipRefError(clipRef(args));
+    m_controller->offsetClipVolume(ref.track, ref.clip, args.gain_db);
+    const drift::Clip &clip = m_controller->project()->tracks().at(ref.track).clips.at(ref.clip);
+    return ok({{QStringLiteral("id"), clip.id},
+               {QStringLiteral("volume"),
+                drift::mcpdetail::round3(clip.volume.isEmpty() ? 1.0 : clip.volume.evaluateAt(0))}});
+}
+
 QJsonObject McpDispatcher::opClearBeatAnalysis(const ClearBeatAnalysisArgs &)
 {
     m_controller->clearBeatAnalysis();

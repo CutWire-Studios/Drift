@@ -42,6 +42,7 @@ struct TimelineViewStyle
     Q_PROPERTY(QColor waveformBarBackground MEMBER waveformBarBackground FINAL)
     Q_PROPERTY(QColor fadeFill MEMBER fadeFill FINAL)
     Q_PROPERTY(QColor fadeStroke MEMBER fadeStroke FINAL)
+    Q_PROPERTY(QColor volumeLine MEMBER volumeLine FINAL)
     Q_PROPERTY(double disabledChipForegroundOpacity MEMBER disabledChipForegroundOpacity FINAL)
     Q_PROPERTY(double clipEdgeOpacity MEMBER clipEdgeOpacity FINAL)
     Q_PROPERTY(double effectDropTintOpacity MEMBER effectDropTintOpacity FINAL)
@@ -113,6 +114,7 @@ public:
     QColor waveformBarBackground{0, 0, 0, 89};
     QColor fadeFill{0, 0, 0, 97};
     QColor fadeStroke{255, 255, 255, 230};
+    QColor volumeLine{Qt::white};
     double disabledChipForegroundOpacity = 0.55;
     double clipEdgeOpacity = 0.7255;
     double effectDropTintOpacity = 0.28;

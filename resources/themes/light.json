@@ -1908,6 +1908,9 @@
       "foreground": "$semantic.onMedia",
       "foregroundOpacity": 0.9
     },
+    "timelineVolumeLine": {
+      "line": "$semantic.onMedia"
+    },
     "timelineTrimHandle": {
       "radius": "$metrics.radius.xs",
       "background": "$semantic.primary",

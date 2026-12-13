@@ -2404,6 +2404,28 @@ private:
     QColor m_foregroundMuted;
 };
 
+class ThemeGroupTimelineVolumeLine : public QObject
+{
+    Q_OBJECT
+    QML_ANONYMOUS
+    Q_PROPERTY(QColor line READ line NOTIFY changed FINAL)
+
+public:
+    explicit ThemeGroupTimelineVolumeLine(QObject *parent);
+
+    QColor line() const { return m_line; }
+
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
+    Q_INVOKABLE QStringList keys() const;
+    void load(const QVariantMap &group);
+
+signals:
+    void changed();
+
+private:
+    QColor m_line;
+};
+
 class ThemeGroupToolSelectIllustration : public QObject
 {
     Q_OBJECT
