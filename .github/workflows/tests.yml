@@ -173,7 +173,7 @@ jobs:
             build-essential ninja-build pkg-config git xvfb ccache fonts-noto-core \
             libgl1-mesa-dev libegl1-mesa-dev libglib2.0-dev libdbus-1-dev \
             libzstd-dev libssl-dev libsoundtouch-dev zlib1g-dev \
-            libpulse-dev libasound2-dev \
+            libpulse-dev libasound2-dev libpipewire-0.3-dev \
             libva2 libva-drm2 libva-x11-2 \
             libfontconfig1-dev libfreetype6-dev libxkbcommon-dev libxkbcommon-x11-dev \
             clang-20 lld-20 lld libharfbuzz-dev libicu-dev libexpat1-dev libpng-dev \
@@ -387,7 +387,7 @@ jobs:
             build-essential ninja-build pkg-config git xvfb ccache fonts-noto-core \
             libgl1-mesa-dev libegl1-mesa-dev libglib2.0-dev libdbus-1-dev \
             libzstd-dev libssl-dev libsoundtouch-dev zlib1g-dev \
-            libpulse-dev libasound2-dev \
+            libpulse-dev libasound2-dev libpipewire-0.3-dev \
             libva2 libva-drm2 libva-x11-2 \
             libfontconfig1-dev libfreetype6-dev libxkbcommon-dev libxkbcommon-x11-dev \
             clang-20 libclang-rt-20-dev lld-20 libharfbuzz-dev libicu-dev libexpat1-dev libpng-dev \
