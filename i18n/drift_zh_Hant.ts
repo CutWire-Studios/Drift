@@ -21879,6 +21879,34 @@ If playback stutters, try another.</source>
 如果播放卡頓，可以嘗試其他選項。</translation>
     </message>
     <message>
+        <source>Background</source>
+        <translation type="unfinished">背景</translation>
+    </message>
+    <message>
+        <source>Solid color</source>
+        <translation type="unfinished">純色</translation>
+    </message>
+    <message>
+        <source>Blur</source>
+        <translation type="unfinished">模糊</translation>
+    </message>
+    <message>
+        <source>Transparent</source>
+        <translation type="unfinished">透明</translation>
+    </message>
+    <message>
+        <source>Fill behind clips that don’t cover the whole screen.</source>
+        <translation type="unfinished">片段未鋪滿整個畫面時其背後的填充。</translation>
+    </message>
+    <message>
+        <source>Blur strength</source>
+        <translation type="unfinished">模糊強度</translation>
+    </message>
+    <message>
+        <source>Blur scale</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Keep mask handles up</source>
         <translation>保持遮罩控制柄顯示</translation>
     </message>

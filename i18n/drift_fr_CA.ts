@@ -21982,6 +21982,34 @@ Matériel est recommandé pour les vidéos 4K de haute qualité et utilise un se
 En cas de saccades à la lecture, essayez un autre mode.</translation>
     </message>
     <message>
+        <source>Background</source>
+        <translation type="unfinished">Arrière-plan</translation>
+    </message>
+    <message>
+        <source>Solid color</source>
+        <translation type="unfinished">Couleur unie</translation>
+    </message>
+    <message>
+        <source>Blur</source>
+        <translation type="unfinished">Flou</translation>
+    </message>
+    <message>
+        <source>Transparent</source>
+        <translation type="unfinished">Transparent</translation>
+    </message>
+    <message>
+        <source>Fill behind clips that don’t cover the whole screen.</source>
+        <translation type="unfinished">Remplissage derrière les clips qui ne couvrent pas tout l’écran.</translation>
+    </message>
+    <message>
+        <source>Blur strength</source>
+        <translation type="unfinished">Intensité du flou</translation>
+    </message>
+    <message>
+        <source>Blur scale</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Keep mask handles up</source>
         <translation>Garder les poignées de masque affichées</translation>
     </message>

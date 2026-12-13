@@ -21879,6 +21879,34 @@ Phần cứng tốt hơn cho 4K chất lượng cao, và chỉ dùng một bộ 
 Nếu phát lại bị giật, hãy thử cách khác.</translation>
     </message>
     <message>
+        <source>Background</source>
+        <translation type="unfinished">Hình nền</translation>
+    </message>
+    <message>
+        <source>Solid color</source>
+        <translation type="unfinished">Màu đặc</translation>
+    </message>
+    <message>
+        <source>Blur</source>
+        <translation type="unfinished">Làm mờ</translation>
+    </message>
+    <message>
+        <source>Transparent</source>
+        <translation type="unfinished">Trong suốt</translation>
+    </message>
+    <message>
+        <source>Fill behind clips that don’t cover the whole screen.</source>
+        <translation type="unfinished">Tô lấp phía sau các clip không bao phủ toàn bộ màn hình.</translation>
+    </message>
+    <message>
+        <source>Blur strength</source>
+        <translation type="unfinished">Độ mờ</translation>
+    </message>
+    <message>
+        <source>Blur scale</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Keep mask handles up</source>
         <translation>Giữ tay cầm mặt nạ luôn bật</translation>
     </message>

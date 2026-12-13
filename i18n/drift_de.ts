@@ -21982,6 +21982,34 @@ Hardware ist besser für hochwertiges 4K und erzwingt einen GPU-Decoder.
 Wenn die Wiedergabe ruckelt, probiere eine andere Option.</translation>
     </message>
     <message>
+        <source>Background</source>
+        <translation type="unfinished">Hintergrund</translation>
+    </message>
+    <message>
+        <source>Solid color</source>
+        <translation type="unfinished">Volltonfarbe</translation>
+    </message>
+    <message>
+        <source>Blur</source>
+        <translation type="unfinished">Weichzeichnen</translation>
+    </message>
+    <message>
+        <source>Transparent</source>
+        <translation type="unfinished">Transparent</translation>
+    </message>
+    <message>
+        <source>Fill behind clips that don’t cover the whole screen.</source>
+        <translation type="unfinished">Füllung hinter Clips, die nicht den gesamten Bildschirm ausfüllen.</translation>
+    </message>
+    <message>
+        <source>Blur strength</source>
+        <translation type="unfinished">Weichzeichnungsstärke</translation>
+    </message>
+    <message>
+        <source>Blur scale</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Keep mask handles up</source>
         <translation>Masken-Anfasser sichtbar lassen</translation>
     </message>

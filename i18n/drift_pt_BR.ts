@@ -21981,6 +21981,34 @@ Hardware é melhor para 4K de alta qualidade e força um único decodificador de
 Se a reprodução travar, experimente outro.</translation>
     </message>
     <message>
+        <source>Background</source>
+        <translation type="unfinished">Fundo</translation>
+    </message>
+    <message>
+        <source>Solid color</source>
+        <translation type="unfinished">Cor sólida</translation>
+    </message>
+    <message>
+        <source>Blur</source>
+        <translation type="unfinished">Desfoque</translation>
+    </message>
+    <message>
+        <source>Transparent</source>
+        <translation type="unfinished">Transparente</translation>
+    </message>
+    <message>
+        <source>Fill behind clips that don’t cover the whole screen.</source>
+        <translation type="unfinished">Preenchimento atrás dos clipes que não cobrem a tela inteira.</translation>
+    </message>
+    <message>
+        <source>Blur strength</source>
+        <translation type="unfinished">Intensidade do desfoque</translation>
+    </message>
+    <message>
+        <source>Blur scale</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Keep mask handles up</source>
         <translation>Manter alças da máscara visíveis</translation>
     </message>

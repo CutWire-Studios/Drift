@@ -21872,6 +21872,34 @@ If playback stutters, try another.</source>
         <translation>미리보기를 위해 동영상을 디코딩하는 방식입니다.\n자동은 클립마다 선택합니다: 고화질 4K에는 하드웨어, 그 외에는 소프트웨어를 사용합니다.\n소프트웨어는 대부분의 클립에서 더 부드럽지만 CPU를 더 사용합니다.\n하드웨어는 고화질 4K에 적합하며 GPU 디코더 하나를 사용합니다.\n재생이 끊기면 다른 옵션을 사용해 보세요.</translation>
     </message>
     <message>
+        <source>Background</source>
+        <translation type="unfinished">배경</translation>
+    </message>
+    <message>
+        <source>Solid color</source>
+        <translation type="unfinished">단색</translation>
+    </message>
+    <message>
+        <source>Blur</source>
+        <translation type="unfinished">블러</translation>
+    </message>
+    <message>
+        <source>Transparent</source>
+        <translation type="unfinished">투명</translation>
+    </message>
+    <message>
+        <source>Fill behind clips that don’t cover the whole screen.</source>
+        <translation type="unfinished">화면 전체를 채우지 않는 클립 뒤를 채웁니다.</translation>
+    </message>
+    <message>
+        <source>Blur strength</source>
+        <translation type="unfinished">블러 강도</translation>
+    </message>
+    <message>
+        <source>Blur scale</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Keep mask handles up</source>
         <translation>마스크 핸들 항상 표시</translation>
     </message>

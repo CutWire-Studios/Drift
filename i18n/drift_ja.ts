@@ -21879,6 +21879,34 @@ If playback stutters, try another.</source>
 再生がカクつく場合は、別の設定を試してください。</translation>
     </message>
     <message>
+        <source>Background</source>
+        <translation type="unfinished">背景</translation>
+    </message>
+    <message>
+        <source>Solid color</source>
+        <translation type="unfinished">単色</translation>
+    </message>
+    <message>
+        <source>Blur</source>
+        <translation type="unfinished">ブラー</translation>
+    </message>
+    <message>
+        <source>Transparent</source>
+        <translation type="unfinished">透明</translation>
+    </message>
+    <message>
+        <source>Fill behind clips that don’t cover the whole screen.</source>
+        <translation type="unfinished">画面全体を覆っていないクリップの背面を塗りつぶします。</translation>
+    </message>
+    <message>
+        <source>Blur strength</source>
+        <translation type="unfinished">ブラーの強さ</translation>
+    </message>
+    <message>
+        <source>Blur scale</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Keep mask handles up</source>
         <translation>マスクハンドルを常に表示</translation>
     </message>

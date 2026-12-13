@@ -21981,6 +21981,34 @@ If playback stutters, try another.</source>
 ධාවනය ඇනහිටින්නේ නම්, වෙනත් එකක් උත්සාහ කරන්න.</translation>
     </message>
     <message>
+        <source>Background</source>
+        <translation type="unfinished">පසුබිම</translation>
+    </message>
+    <message>
+        <source>Solid color</source>
+        <translation type="unfinished">තනි වර්ණය</translation>
+    </message>
+    <message>
+        <source>Blur</source>
+        <translation type="unfinished">බොඳ කිරීම</translation>
+    </message>
+    <message>
+        <source>Transparent</source>
+        <translation type="unfinished">පාරදෘශ්‍ය</translation>
+    </message>
+    <message>
+        <source>Fill behind clips that don’t cover the whole screen.</source>
+        <translation type="unfinished">සම්පූර්ණ තිරය ආවරණය නොකරන ක්ලිප් පිටුපසින් පුරවන්න.</translation>
+    </message>
+    <message>
+        <source>Blur strength</source>
+        <translation type="unfinished">බොඳ කිරීමේ ප්‍රබලතාව</translation>
+    </message>
+    <message>
+        <source>Blur scale</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Keep mask handles up</source>
         <translation>ආවරණ හැන්ඩල පෙනෙන සේ තබන්න</translation>
     </message>

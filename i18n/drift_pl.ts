@@ -22085,6 +22085,34 @@ Sprzętowe jest lepsze dla wysokiej jakości 4K i wymusza jeden dekoder GPU.
 Jeśli odtwarzanie się zacina, spróbuj innego.</translation>
     </message>
     <message>
+        <source>Background</source>
+        <translation type="unfinished">Tło</translation>
+    </message>
+    <message>
+        <source>Solid color</source>
+        <translation type="unfinished">Jednolity kolor</translation>
+    </message>
+    <message>
+        <source>Blur</source>
+        <translation type="unfinished">Rozmycie</translation>
+    </message>
+    <message>
+        <source>Transparent</source>
+        <translation type="unfinished">Przezroczysty</translation>
+    </message>
+    <message>
+        <source>Fill behind clips that don’t cover the whole screen.</source>
+        <translation type="unfinished">Wypełnienie za klipami, które nie pokrywają całego ekranu.</translation>
+    </message>
+    <message>
+        <source>Blur strength</source>
+        <translation type="unfinished">Siła rozmycia</translation>
+    </message>
+    <message>
+        <source>Blur scale</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Keep mask handles up</source>
         <translation>Utrzymuj uchwyty maski widoczne</translation>
     </message>

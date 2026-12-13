@@ -21981,6 +21981,34 @@ If playback stutters, try another.</source>
 প্লেব্যাক আটকে গেলে অন্য বিকল্প চেষ্টা করুন.</translation>
     </message>
     <message>
+        <source>Background</source>
+        <translation type="unfinished">পটভূমি</translation>
+    </message>
+    <message>
+        <source>Solid color</source>
+        <translation type="unfinished">একরঙা</translation>
+    </message>
+    <message>
+        <source>Blur</source>
+        <translation type="unfinished">ঝাপসা</translation>
+    </message>
+    <message>
+        <source>Transparent</source>
+        <translation type="unfinished">স্বচ্ছ</translation>
+    </message>
+    <message>
+        <source>Fill behind clips that don’t cover the whole screen.</source>
+        <translation type="unfinished">পুরো স্ক্রিন জুড়ে না থাকা ক্লিপগুলির পেছনে পূরণ করুন।</translation>
+    </message>
+    <message>
+        <source>Blur strength</source>
+        <translation type="unfinished">ঝাপসা শক্তি</translation>
+    </message>
+    <message>
+        <source>Blur scale</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Keep mask handles up</source>
         <translation>মাস্কের হ্যান্ডলগুলি উপরে রাখুন</translation>
     </message>

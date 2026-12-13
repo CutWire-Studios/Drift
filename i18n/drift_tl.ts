@@ -21982,6 +21982,34 @@ Mas maganda ang hardware para sa mataas na kalidad na 4K, at nagpapatupad ng isa
 Kung nag-i-stutter ang playback, subukan ang isa pa.</translation>
     </message>
     <message>
+        <source>Background</source>
+        <translation type="unfinished">Background</translation>
+    </message>
+    <message>
+        <source>Solid color</source>
+        <translation type="unfinished">Solid na kulay</translation>
+    </message>
+    <message>
+        <source>Blur</source>
+        <translation type="unfinished">Blur</translation>
+    </message>
+    <message>
+        <source>Transparent</source>
+        <translation type="unfinished">Transparent</translation>
+    </message>
+    <message>
+        <source>Fill behind clips that don’t cover the whole screen.</source>
+        <translation type="unfinished">Punuin ang likod ng mga clip na hindi sumasakop sa buong screen.</translation>
+    </message>
+    <message>
+        <source>Blur strength</source>
+        <translation type="unfinished">Lakas ng blur</translation>
+    </message>
+    <message>
+        <source>Blur scale</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Keep mask handles up</source>
         <translation>Panatilihing nakataas ang mga mask handle</translation>
     </message>
