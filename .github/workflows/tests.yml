@@ -845,7 +845,9 @@ jobs:
   windows:
     name: CTest (Windows)
     runs-on: windows-2025-vs2026
-    timeout-minutes: 120
+    # A cold MSVC build can still be compiling generated QML after two hours.
+    # Allow it to finish, populate ccache and run the tests at the memory-safe parallelism below.
+    timeout-minutes: 240
     permissions:
       contents: read
       actions: write
