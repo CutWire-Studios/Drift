@@ -21715,18 +21715,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>A screen recording is already starting.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>This desktop has no screen-sharing portal, so Drift cannot record the screen. Install xdg-desktop-portal and a backend for your desktop.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The screen-sharing portal returned no session.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>The desktop shared nothing to record.</source>
         <translation type="unfinished"></translation>
     </message>

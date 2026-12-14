@@ -21715,18 +21715,6 @@
         <translation>デスクトップが画面の共有を拒否しました。</translation>
     </message>
     <message>
-        <source>A screen recording is already starting.</source>
-        <translation type="unfinished">画面録画は既に開始中です。</translation>
-    </message>
-    <message>
-        <source>This desktop has no screen-sharing portal, so Drift cannot record the screen. Install xdg-desktop-portal and a backend for your desktop.</source>
-        <translation type="unfinished">このデスクトップには画面共有ポータルがないため、Drift は画面を録画できません。xdg-desktop-portal と、お使いのデスクトップ用のバックエンドをインストールしてください。</translation>
-    </message>
-    <message>
-        <source>The screen-sharing portal returned no session.</source>
-        <translation type="unfinished">画面共有ポータルからセッションが返されませんでした。</translation>
-    </message>
-    <message>
         <source>The desktop shared nothing to record.</source>
         <translation>デスクトップから録画する対象が共有されませんでした。</translation>
     </message>
