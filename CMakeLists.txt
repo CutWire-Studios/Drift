@@ -2512,6 +2512,7 @@ qt_add_qml_module(drift
         src/qml/components/properties/TextInspectorTextPage.qml
         src/qml/components/properties/TextInspectorTabBar.qml
         src/qml/components/properties/TextInspectorStylePage.qml
+        src/qml/components/properties/SavedTextStyleDialog.qml
         src/qml/components/properties/TextInspectorSpacingSection.qml
         src/qml/components/properties/TextInspectorScrollSection.qml
         src/qml/components/properties/TextInspectorPresetSection.qml

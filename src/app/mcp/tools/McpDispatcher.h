@@ -408,6 +408,9 @@ private:
     QJsonObject opApplyTextPreset(const ApplyTextPresetArgs &args);
     QJsonObject opApplyUserTextPreset(const ApplyUserTextPresetArgs &args);
     QJsonObject opListUserTextPresets(const ListUserTextPresetsArgs &args);
+    QJsonObject opUpdateTextPreset(const UpdateTextPresetArgs &args);
+    QJsonObject opApplySavedTextPreset(const ApplySavedTextPresetArgs &args);
+    QJsonObject opRefreshTextStyle(const RefreshTextStyleArgs &args);
     QJsonObject opSaveTextPreset(const SaveTextPresetArgs &args);
     QJsonObject opRenameUserTextPreset(const RenameUserTextPresetArgs &args);
     QJsonObject opDeleteUserTextPreset(const DeleteUserTextPresetArgs &args);

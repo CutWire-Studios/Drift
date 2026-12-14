@@ -46,19 +46,26 @@ QList<drift::TextParamSpecView> paramSpecsToList(const QList<drift::TextAnimPara
 // ---------------------------------------------------------------------------------------------
 // Text layers, looks and animation slots
 
-drift::Clip *AppController::textClipAt(int trackIndex, int clipIndex)
+const drift::Clip *AppController::textClipAt(int trackIndex, int clipIndex) const
 {
     if (trackIndex < 0 || trackIndex >= m_project.tracks().size())
         return nullptr;
-    drift::Track &track = m_project.tracks()[trackIndex];
+    const drift::Track &track = m_project.tracks()[trackIndex];
     if (clipIndex < 0 || clipIndex >= track.clips.size())
         return nullptr;
-    drift::Clip &clip = track.clips[clipIndex];
+    const drift::Clip &clip = track.clips[clipIndex];
     // A countdown generator draws its number with the clip's text style, so it edits like text.
     if (clip.type != drift::ClipType::Text && clip.type != drift::ClipType::Subtitle
         && clip.type != drift::ClipType::Generator)
         return nullptr;
     return &clip;
+}
+
+drift::Clip *AppController::textClipAt(int trackIndex, int clipIndex)
+{
+    if (!std::as_const(*this).textClipAt(trackIndex, clipIndex))
+        return nullptr;
+    return &m_project.tracks()[trackIndex].clips[clipIndex];
 }
 
 drift::Clip *AppController::styledClipAt(int trackIndex, int clipIndex, bool textOnly)
@@ -108,7 +115,6 @@ void detachFromLook(const LayerStack &stack)
         return;
     stack.text->lookId.clear();
     stack.text->lookParams.clear();
-    stack.text->packId.clear();
 }
 
 int layerIndexOf(const QList<drift::TextShadingLayer> &layers, const QString &layerId)
@@ -355,7 +361,6 @@ void AppController::patchTextAnimationSlot(int trackIndex, int clipIndex, const 
         return;
     const drift::Project before = m_project;
     applyTextAnimationSetPatch(&clip->textStyle.animation, QVariantMap{{slot, patch}});
-    clip->textStyle.packId.clear();
     pushProjectEdit(before, tr("Edit text animation"));
     finishEdit(tr("Text animation updated"));
 }
@@ -509,7 +514,6 @@ void AppController::applyTextLook(int trackIndex, int clipIndex, const QString &
     QMap<QString, drift::VectorSlotValue> typed;
     mergeParamsFromMap(&typed, entriesToMap(params), look->params);
     drift::applyTextLook(clip->textStyle, lookId, typed);
-    clip->textStyle.packId.clear();
     pushProjectEdit(before, tr("Apply text look"));
     finishEdit(tr("Look applied"));
 }

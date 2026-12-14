@@ -1576,7 +1576,7 @@ void CoreTest::subtitleCueSerialization()
 
 void CoreTest::subtitleCueWordsRoundTripAndLegacy()
 {
-    QCOMPARE(drift::Project::kCurrentVersion, 49);
+    QCOMPARE(drift::Project::kCurrentVersion, 50);
     drift::Project project;
     project.tracks().clear();
     project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Subtitle, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
@@ -2956,7 +2956,7 @@ void CoreTest::projectFormat49LoadsFlat48()
     project.setName(QStringLiteral("Round"));
     project.setFps(24);
     const QByteArray saved = drift::writeProjectFile(project, {}, false);
-    QVERIFY(saved.contains("\"version\":49"));
+    QVERIFY(saved.contains("\"version\":50"));
     QVERIFY(saved.contains("\"project\":"));
     const auto roundTrip = drift::readProjectFile(saved);
     QVERIFY2(roundTrip.has_value(), roundTrip ? "" : qPrintable(roundTrip.error()));
@@ -3012,7 +3012,7 @@ void CoreTest::sourceLabAnnotationsRoundTrip()
 
     const QJsonObject json = project.toJson();
     QCOMPARE(json.value(QStringLiteral("version")).toInt(), drift::Project::kCurrentVersion);
-    QCOMPARE(drift::Project::kCurrentVersion, 49);
+    QCOMPARE(drift::Project::kCurrentVersion, 50);
 
     const auto loadedParsed = drift::Project::fromJson(json);
     QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
@@ -8408,6 +8408,19 @@ void CoreTest::userTextPresetsRoundTrip()
     QVERIFY(drift::textStyleToJson(store.presetForId(importedId)->style)
             == drift::textStyleToJson(expected));
     QFile::remove(exportPath);
+
+    drift::TextStyle edited = expected;
+    edited.boxEnabled = true;
+    edited.pixelSize = 37.0;
+    QVERIFY(store.update(id, edited));
+    QVERIFY(!store.update(QStringLiteral("user:missing"), edited));
+    store.reload();
+    const auto updated = store.presetForId(id);
+    QVERIFY(updated.has_value());
+    QCOMPARE(updated->label, QStringLiteral("Renamed"));
+    QCOMPARE(updated->sampleText, QStringLiteral("Hello there"));
+    QCOMPARE(updated->style.pixelSize, 37.0);
+    QCOMPARE(store.presetForId(importedId)->style.pixelSize, expected.pixelSize);
 
     QVERIFY(store.remove(id));
     QVERIFY(!store.remove(id));

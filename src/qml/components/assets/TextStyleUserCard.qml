@@ -11,11 +11,12 @@ Column {
     signal exportRequested(var preset)
     signal renameRequested(var preset)
     signal deleteRequested(var preset)
+    signal updateReferencesRequested(var preset)
     width: cardSize
     spacing: Theme.spacingSm
 
     opacity: userDrag.active ? Theme.c.textStyleUserCard.dragOpacity : 1
-    scale: userDrag.active ? 1.04 : userDrag.pressed ? 0.97 : (userDrag.hovered ? 1.02 : 1.0)
+    scale: userDrag.active ? 1.04 : userDrag.pressed ? 0.97 : (cardHover.hovered ? 1.02 : 1.0)
     Behavior on scale {
         NumberAnimation { duration: Theme.durationFast; easing.type: Theme.easing }
     }
@@ -24,7 +25,12 @@ Column {
         width: parent.width
         height: Math.round(width * 0.55)
         presetId: root.modelData.id
-        hovered: userDrag.hovered
+        hovered: cardHover.hovered
+
+        HoverHandler {
+            id: cardHover
+            blocking: false
+        }
 
         AssetDragSource {
             id: userDrag
@@ -43,14 +49,18 @@ Column {
 
         ThemedToolTip {
             text: qsTr("%1 — click to add at the playhead, or drag to the timeline. Double-click it on the preview to edit.").arg(root.modelData.label)
-            visible: userDrag.hovered && !userDrag.active
+            visible: cardHover.hovered && !userDrag.active && !menuButton.hovered
+                     && !quickAdd.hovered && !cardMenu.visible
         }
 
         IconButton {
+            id: menuButton
+            objectName: "savedStyleOptions"
+            z: 6
             anchors.top: parent.top
             anchors.right: parent.right
             anchors.margins: 2
-            visible: userDrag.hovered || cardMenu.visible
+            visible: cardHover.hovered || hovered || visualFocus || cardMenu.visible || Theme.touchUi
             glyph: Theme.icons.ellipsis
             variant: "ghost"
             buttonSize: 20
@@ -60,17 +70,27 @@ Column {
         }
 
         AssetQuickAddButton {
+            id: quickAdd
             z: 5
             anchors.right: parent.right
             anchors.bottom: parent.bottom
             anchors.margins: 4
-            revealed: userDrag.hovered
+            revealed: cardHover.hovered
             tooltip: qsTr("Add at playhead")
             onClicked: userDrag.tapped(1)
         }
 
         ThemedContextMenu {
             id: cardMenu
+            objectName: "savedStyleMenu"
+
+            ThemedMenuItem {
+                text: qsTr("Apply Updates…")
+                icon.name: Theme.icons.check
+                onTriggered: root.updateReferencesRequested(root.modelData)
+            }
+
+            ThemedMenuSeparator { }
 
             ThemedMenuItem {
                 text: qsTr("Rename…")
@@ -96,7 +116,7 @@ Column {
         text: root.modelData.label
         elide: Text.ElideRight
         horizontalAlignment: Text.AlignHCenter
-        color: userDrag.hovered ? Theme.c.textStyleUserCard.foregroundHover : Theme.c.textStyleUserCard.foregroundMuted
+        color: cardHover.hovered ? Theme.c.textStyleUserCard.foregroundHover : Theme.c.textStyleUserCard.foregroundMuted
         font.family: Theme.fontFamily
         font.pixelSize: Theme.fontSizeXs
 

@@ -251,6 +251,31 @@ struct glz::json_schema<drift::mcp::ApplyUserTextPresetArgs>
 };
 
 template <>
+struct glz::json_schema<drift::mcp::UpdateTextPresetArgs>
+{
+    schema clip = drift::mcp::kClipRefClip;
+    schema track = drift::mcp::kClipRefTrack;
+    schema index = drift::mcp::kClipRefIndex;
+    schema scope{.description = "matching (default), preset, or all"};
+};
+
+template <>
+struct glz::json_schema<drift::mcp::ApplySavedTextPresetArgs>
+{
+    schema preset{.description = "Saved preset id from list_user_text_presets"};
+    schema skipLocalChanges{.description = "Skip elements with local style edits (default true)"};
+};
+
+template <>
+struct glz::json_schema<drift::mcp::RefreshTextStyleArgs>
+{
+    schema clip = drift::mcp::kClipRefClip;
+    schema track = drift::mcp::kClipRefTrack;
+    schema index = drift::mcp::kClipRefIndex;
+    schema resetLocalChanges{.description = "Discard local style edits and apply the latest saved style (default false)"};
+};
+
+template <>
 struct glz::json_schema<drift::mcp::SaveTextPresetArgs>
 {
     schema clip = drift::mcp::kClipRefClip;
@@ -529,6 +554,26 @@ void addTextOps(QList<RegisteredOp> &ops)
         .when = "Apply a saved text style",
         .description = "Apply a user-saved text style from list_user_text_presets.",
     }));
+    ops.append(makeOp<&McpDispatcher::opUpdateTextPreset>({
+        .name = "update_text_preset",
+        .toolbox = "text",
+        .when = "Update an existing saved text style",
+        .description = "Update the source user preset from this clip. Matching skips local edits on other references; preset updates only the library; all also updates locally modified references.",
+    }));
+    ops.append(makeOp<&McpDispatcher::opApplySavedTextPreset>({
+        .name = "apply_saved_text_preset",
+        .toolbox = "text",
+        .when = "Refresh text elements referencing a saved style",
+        .description = "Apply the latest saved style to text elements that reference it in the current project. Local style edits are skipped by default.",
+    }));
+
+    ops.append(makeOp<&McpDispatcher::opRefreshTextStyle>({
+        .name = "refresh_text_style",
+        .toolbox = "text",
+        .when = "Update or reset one text element to its saved style",
+        .description = "Update one text element to the latest version of its referenced style, with an explicit option to reset local edits.",
+    }));
+
     ops.append(makeOp<&McpDispatcher::opSaveTextPreset>({
         .name = "save_text_preset",
         .toolbox = "text",

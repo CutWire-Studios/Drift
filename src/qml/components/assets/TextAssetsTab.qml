@@ -313,6 +313,10 @@ Item {
             onExportRequested: (preset) => root.exportStyle(preset)
             onRenameRequested: (preset) => renameDialog.openFor(preset)
             onDeleteRequested: (preset) => deleteDialog.openFor(preset)
+            onUpdateReferencesRequested: (preset) => {
+                applyStyleDialog.presetId = preset.id
+                applyStyleDialog.openFor(EditorState.textPresetTargets(preset.id, -1, -1))
+            }
         }
     }
 
@@ -327,6 +331,13 @@ Item {
         hint: qsTr("Style some text, then use “Save style…” in the properties Text tab to keep it here.")
         actionText: qsTr("Import")
         onActionTriggered: root.importStyle()
+    }
+
+    SavedTextStyleDialog {
+        id: applyStyleDialog
+        property string presetId: ""
+        onConfirmed: skipLocalChanges =>
+            EditorState.applySavedTextPreset(presetId, skipLocalChanges)
     }
 
     NameDialog {

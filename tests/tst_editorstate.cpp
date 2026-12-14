@@ -211,6 +211,7 @@ private slots:
     void channelCountIsKnownBeforeAnythingDecodes();
     void separateAudioCarriesAudioEffectsAndSpeedCurve();
     void addTextClip();
+    void savedTextStyleRefreshesReferences();
     void inlineTextEditCommitsOneUndoStepAndCancelRestores();
     void audioAdjustmentTrackArrivesWithAClip();
     void dropShapeOnNewTrackIsOneUndo();
@@ -801,6 +802,106 @@ void EditorStateTest::audioAdjustmentTrackArrivesWithAClip()
     state.undo();
     for (const drift::Track &t : state.project()->tracks())
         QVERIFY(!t.isAdjustment());
+}
+
+void EditorStateTest::savedTextStyleRefreshesReferences()
+{
+    QStandardPaths::setTestModeEnabled(true);
+    auto &store = drift::TextPresetStore::instance();
+    store.reload();
+    const auto restore = qScopeGuard([&] {
+        QStandardPaths::setTestModeEnabled(false);
+        store.reload();
+    });
+
+    AssetLibrary library;
+    AppController state(&library);
+    state.addTextClip(QStringLiteral("Source"), 0.0);
+    const int track = state.selectedTrack();
+    const int source = state.selectedClip();
+    const QString id = state.saveTextStyleAsPreset(track, source, QStringLiteral("Saved style regression"));
+    QVERIFY(drift::isUserTextPresetId(id));
+    const auto removePreset = qScopeGuard([&] { store.remove(id); });
+
+    state.addTextClip(QStringLiteral("Older look A"), 6.0, id, track);
+    const int older = state.selectedClip();
+    state.addTextClip(QStringLiteral("Older look B"), 12.0, id, track);
+    const int gallery = state.selectedClip();
+    state.addTextClip(QStringLiteral("Locally edited"), 18.0, id, track);
+    const int local = state.selectedClip();
+    state.addTextClip(QStringLiteral("Unrelated"), 24.0, {}, track);
+    const int unrelated = state.selectedClip();
+
+    auto style = [&](int index) { return state.clipAt(track, index).textStyle; };
+    auto setSize = [&](int index, int size) {
+        auto next = style(index);
+        next.pixelSize = size;
+        state.setTextStyle(track, index, next);
+    };
+    const int originalSize = style(source).pixelSize;
+    setSize(local, 121);
+    setSize(source, 91);
+    const QVariantMap saved = state.updateTextStylePreset(track, source, QStringLiteral("preset"));
+    QVERIFY(saved.value(QStringLiteral("ok")).toBool());
+    QCOMPARE(saved.value(QStringLiteral("updatedCount")).toInt(), 0);
+    state.project()->tracks()[track].clips[gallery].textStyle.keyframes[QStringLiteral("pixelSize")]
+        .setKeyframe(0, 75.0);
+    QCOMPARE(style(gallery).pixelSize, originalSize);
+    QCOMPARE(style(local).packId, id);
+
+    const auto reopened = drift::Project::fromJson(state.project()->toJson());
+    QVERIFY(reopened);
+    const auto &olderStyle = reopened->tracks().at(track).clips.at(older).textStyle;
+    QVERIFY(!olderStyle.presetStyleFingerprint.isEmpty());
+    QCOMPARE(olderStyle.presetStyleFingerprint,
+             state.project()->tracks().at(track).clips.at(older).textStyle.presetStyleFingerprint);
+
+    // Elements authored before revision tracking only have the preset id and original look.
+    state.project()->tracks()[track].clips[gallery].textStyle.presetStyleFingerprint.clear();
+    store.reload();
+    QVERIFY(state.textPresetStatus(track, gallery).value(QStringLiteral("outdated")).toBool());
+    QVERIFY(state.textPresetStatus(track, local).value(QStringLiteral("modified")).toBool());
+    const QVariantMap targets = state.textPresetTargets(id, -1, -1);
+    QCOMPARE(targets.value(QStringLiteral("matchingCount")).toInt(), 2);
+    QCOMPARE(targets.value(QStringLiteral("modifiedCount")).toInt(), 1);
+
+    QVERIFY(state.refreshTextStyle(track, older, false));
+    QCOMPARE(style(older).pixelSize, 91);
+    QVERIFY(!state.refreshTextStyle(track, local, false));
+    const QVariantMap applied = state.applySavedTextPreset(id, true);
+    QVERIFY(applied.value(QStringLiteral("ok")).toBool());
+    QCOMPARE(applied.value(QStringLiteral("updatedCount")).toInt(), 1);
+    QCOMPARE(applied.value(QStringLiteral("preservedCount")).toInt(), 1);
+    QCOMPARE(style(gallery).pixelSize, 91);
+    QCOMPARE(style(local).pixelSize, 121);
+    QCOMPARE(style(unrelated).pixelSize, originalSize);
+
+    QVERIFY(state.refreshTextStyle(track, local, true));
+    QCOMPARE(style(local).pixelSize, 91);
+    QVERIFY(!state.textPresetStatus(track, local).value(QStringLiteral("modified")).toBool());
+    QCOMPARE(state.project()->tracks().at(track).clips.at(local).textContent,
+             QStringLiteral("Locally edited"));
+
+    setSize(local, 131);
+    setSize(source, 98);
+    QCOMPARE(state.updateTextStylePreset(track, source, QStringLiteral("matching"))
+                 .value(QStringLiteral("updatedCount")).toInt(), 2);
+    QCOMPARE(style(local).pixelSize, 131);
+    const QVariantMap overwrite = state.applySavedTextPreset(id, false);
+    QCOMPARE(overwrite.value(QStringLiteral("updatedCount")).toInt(), 1);
+    QCOMPARE(style(local).pixelSize, 98);
+    const auto &keys = state.project()->tracks().at(track).clips.at(gallery).textStyle.keyframes;
+    QVERIFY(keys.contains(QStringLiteral("pixelSize")));
+    QCOMPARE(keys.value(QStringLiteral("pixelSize")).evaluateAt(0), 75.0);
+
+    setSize(source, 104);
+    const QString copy = state.saveTextStyleAsPreset(track, source, QStringLiteral("Saved style variant"));
+    QVERIFY(drift::isUserTextPresetId(copy));
+    QVERIFY(copy != id);
+    const auto removeCopy = qScopeGuard([&] { store.remove(copy); });
+    QCOMPARE(style(source).packId, copy);
+    QCOMPARE(store.presetForId(copy)->style.pixelSize, 104);
+    QCOMPARE(store.presetForId(id)->style.pixelSize, 98);
 }
 
 void EditorStateTest::addTextClip()

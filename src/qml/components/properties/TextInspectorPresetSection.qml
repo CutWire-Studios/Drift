@@ -23,19 +23,65 @@ CollapsibleSection {
     TextStylePackPicker {
         width: parent.width
         packId: inspector.textStyle.packId || ""
+        modified: inspector.presetStatus.modified === true
         onPackPicked: id => EditorState.applyTextPreset(
                            EditorState.selectedTrack,
                            EditorState.selectedClip,
                            id)
     }
 
+    Row {
+        width: parent.width
+        spacing: Theme.spacingSm
+        visible: inspector.presetStatus.hasOrigin === true
+                 && inspector.presetStatus.isUser === true
+                 && inspector.presetStatus.modified === true
+
+        ThemedButton {
+            width: (parent.width - parent.spacing) / 2
+            variant: "primary"
+            text: qsTr("Update style…")
+            tooltip: qsTr("Save this look and choose which text elements using the style will update")
+            onClicked: inspector.openUpdateStyle()
+        }
+        ThemedButton {
+            width: (parent.width - parent.spacing) / 2
+            variant: "secondary"
+            text: qsTr("Save as new…")
+            tooltip: qsTr("Save this text's style as a new reusable preset")
+            onClicked: inspector.openSaveStyle()
+        }
+    }
+
     ThemedButton {
         width: parent.width
+        visible: !(inspector.presetStatus.hasOrigin === true
+                   && inspector.presetStatus.isUser === true
+                   && inspector.presetStatus.modified === true)
         variant: "secondary"
         glyph: Theme.icons.save
-        text: qsTr("Save style…")
-        tooltip: qsTr("Save this text's style as a reusable preset")
+        text: inspector.presetStatus.hasOrigin === true ? qsTr("Save as new…")
+                                                        : qsTr("Save style…")
+        tooltip: inspector.presetStatus.hasOrigin === true
+                 ? qsTr("Save this text's style as a new reusable preset")
+                 : qsTr("Save this text's style as a reusable preset")
         onClicked: inspector.openSaveStyle()
+    }
+
+    ThemedButton {
+        width: parent.width
+        visible: inspector.presetStatus.outdated === true
+        variant: "secondary"
+        text: qsTr("Update to latest")
+        onClicked: EditorState.refreshTextStyle(EditorState.selectedTrack, EditorState.selectedClip, false)
+    }
+
+    ThemedButton {
+        width: parent.width
+        visible: inspector.presetStatus.modified === true
+        variant: "secondary"
+        text: qsTr("Reset to saved style…")
+        onClicked: inspector.openResetStyle()
     }
 
     Row {

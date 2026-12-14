@@ -1052,6 +1052,7 @@ struct glz::meta<drift::TextStyle>
         "packId", &T::packId,
         "pathBend", &T::pathBend,
         "pixelSize", &T::pixelSize,
+        "presetStyleFingerprint", DRIFT_JSON_SKIP_IF(T, presetStyleFingerprint, self.presetStyleFingerprint.isEmpty()),
         "roles", DRIFT_JSON_SKIP_IF(T, roles, self.roles.isEmpty()),
         "scroll", DRIFT_JSON_SKIP_IF(T, scroll, self.scroll == drift::TextScroll::None),
         "scrollEnterOffscreen", DRIFT_JSON_SKIP_IF(T, scrollEnterOffscreen, self.scroll == drift::TextScroll::None),
