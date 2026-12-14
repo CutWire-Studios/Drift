@@ -163,9 +163,10 @@ qt_add_executable(tst_manip
     ../src/ui/manip/PathEditCore.cpp
     ../src/ui/manip/StrokeSmoother.cpp
     ../src/ui/manip/CurveGraphModel.cpp
-    ../src/ui/manip/ClipFrameMapper.cpp)
+    ../src/ui/manip/ClipFrameMapper.cpp
+    ../src/ui/preview/ToolCursor.cpp)
 target_include_directories(tst_manip PRIVATE ../src)
-target_link_libraries(tst_manip PRIVATE Qt6::Test Qt6::Core Qt6::Gui driftengine driftcore)
+target_link_libraries(tst_manip PRIVATE Qt6::Test Qt6::Core Qt6::Gui Qt6::Quick driftengine driftcore)
 add_test(NAME Manip COMMAND tst_manip)
 
 qt_add_executable(tst_colorwheel tst_colorwheel.cpp)

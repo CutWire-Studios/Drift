@@ -44,14 +44,14 @@ void drawCrosshair(QPainter &p, double gap)
     });
 }
 
-void fillTwice(QPainter &p, const QPainterPath &path)
+void fillTwice(QPainter &p, const QPainterPath &path, double outline = 2.5)
 {
-    p.setPen(QPen(QColor(0, 0, 0, 200), 2.5, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    p.setPen(QPen(QColor(0, 0, 0, 200), outline, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
     p.setBrush(Qt::white);
     p.drawPath(path);
 }
 
-// "resize:45" and "rotate:30" carry an angle in degrees; anything unparsable reads as 0.
+// Resize shapes carry an angle in degrees; anything unparsable reads as 0.
 double angleOf(const QString &shape)
 {
     const int colon = shape.indexOf(QLatin1Char(':'));
@@ -83,24 +83,25 @@ void drawResizeArrow(QPainter &p, double degrees)
     p.restore();
 }
 
-// A quarter-circle arrow whose middle points away from the object; the angle is where it sits.
-void drawRotateArrow(QPainter &p, double degrees)
+void drawRotateArrow(QPainter &p)
 {
-    constexpr double r = 9.0;
-    p.save();
-    p.translate(kCenter, kCenter);
-    p.rotate(degrees);
-    p.setBrush(Qt::NoBrush);
-    strokeTwice(p, [&] {
-        p.drawArc(QRectF(-r, -r, 2 * r, 2 * r), 45 * 16, 90 * 16);
-        const QPointF a(r * std::cos(M_PI / 4), -r * std::sin(M_PI / 4));
-        const QPointF c(r * std::cos(M_PI / 4), r * std::sin(M_PI / 4));
-        p.drawLine(a, a + QPointF(-4, -1));
-        p.drawLine(a, a + QPointF(0.5, 4));
-        p.drawLine(c, c + QPointF(-4, 1));
-        p.drawLine(c, c + QPointF(0.5, -4));
-    });
-    p.restore();
+    constexpr double outer = 8.5;
+    constexpr double inner = 5.25;
+    constexpr double start = 10.0;
+    constexpr double sweep = -280.0;
+    constexpr double headY = kCenter - (outer + inner) / 2.0;
+    const QRectF outerRect(kCenter - outer, kCenter - outer, 2 * outer, 2 * outer);
+    const QRectF innerRect(kCenter - inner, kCenter - inner, 2 * inner, 2 * inner);
+    QPainterPath path;
+    path.arcMoveTo(outerRect, start);
+    path.arcTo(outerRect, start, sweep);
+    path.lineTo(kCenter, headY - 3.5);
+    path.lineTo(kCenter + 6.0, headY);
+    path.lineTo(kCenter, headY + 3.5);
+    path.lineTo(kCenter, kCenter - inner);
+    path.arcTo(innerRect, start + sweep, -sweep);
+    path.closeSubpath();
+    fillTwice(p, path, 1.5);
 }
 
 void drawShape(QPainter &p, const QString &shape)
@@ -112,8 +113,8 @@ void drawShape(QPainter &p, const QString &shape)
         drawResizeArrow(p, angleOf(shape));
         return;
     }
-    if (shape.startsWith(QLatin1String("rotate"))) {
-        drawRotateArrow(p, angleOf(shape));
+    if (shape == QLatin1String("rotate")) {
+        drawRotateArrow(p);
         return;
     }
     if (shape == "move") {
@@ -204,24 +205,24 @@ void drawShape(QPainter &p, const QString &shape)
     }
 }
 
-// Oriented shapes snap to 5 degrees so a continuous rotation cannot grow the cache without bound.
+// Transform edges use the closest native direction. Quantize drawn crop cursors
+// separately so rotating a crop cannot grow the bitmap cache without bound.
 QString canonicalShape(const QString &shape)
 {
-    const bool resize = shape.startsWith(QLatin1String("resize:"));
-    if (!resize && !shape.startsWith(QLatin1String("rotate:")))
+    const bool native = shape.startsWith(QLatin1String("resize-native:"));
+    if (!native && !shape.startsWith(QLatin1String("resize:")))
         return shape;
-    const double period = resize ? 180.0 : 360.0;
-    double a = std::fmod(angleOf(shape), period);
-    if (a < 0)
-        a += period;
-    const int step = int(std::lround(a / 5.0)) * 5 % int(period);
-    return shape.left(7) + QString::number(step);
+    const int step = native ? 45 : 5;
+    double angle = std::fmod(angleOf(shape), 180.0);
+    if (angle < 0)
+        angle += 180.0;
+    const int rounded = int(std::lround(angle / step)) * step % 180;
+    return QStringLiteral("resize:") + QString::number(rounded);
 }
 
-QPixmap cursorPixmap(const QString &requested, qreal dpr)
+QPixmap cursorPixmap(const QString &shape, qreal dpr)
 {
     static QHash<QString, QPixmap> cache;
-    const QString shape = canonicalShape(requested);
     const QString key = shape + QLatin1Char('@') + QString::number(dpr);
     auto it = cache.constFind(key);
     if (it != cache.constEnd())
@@ -289,8 +290,24 @@ void ToolCursor::apply()
         m_applied = true;
         return;
     }
-    const qreal dpr = m_target->window() ? m_target->window()->devicePixelRatio() : 1.0;
-    m_target->setCursor(QCursor(cursorPixmap(m_shape, dpr), int(kCenter), int(kCenter)));
+    // Native cursors stay sharp when the operating system scales the desktop.
+    const QString shape = canonicalShape(m_shape);
+    Qt::CursorShape native = Qt::BitmapCursor;
+    if (shape == QLatin1String("resize:0"))
+        native = Qt::SizeHorCursor;
+    else if (shape == QLatin1String("resize:45"))
+        native = Qt::SizeFDiagCursor;
+    else if (shape == QLatin1String("resize:90"))
+        native = Qt::SizeVerCursor;
+    else if (shape == QLatin1String("resize:135"))
+        native = Qt::SizeBDiagCursor;
+
+    if (native == Qt::BitmapCursor) {
+        const qreal dpr = m_target->window() ? m_target->window()->devicePixelRatio() : 1.0;
+        m_target->setCursor(QCursor(cursorPixmap(shape, dpr), int(kCenter), int(kCenter)));
+    } else {
+        m_target->setCursor(QCursor(native));
+    }
     m_applied = true;
 }
 

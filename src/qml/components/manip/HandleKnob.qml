@@ -4,7 +4,7 @@ import Drift
 // One grip on a canvas: 8 px to look at, 14 px to hit with a mouse and 48 dp with a finger. The
 // area is always the larger one; which reach applies is decided per press from the event's own
 // source, so a touchscreen laptop gets both. Modifiers come from the event, never from polling.
-// `cursor` is a Qt.CursorShape, or a ToolCursor shape string such as "resize:45" or "rotate:90"
+// `cursor` is a Qt.CursorShape, or a ToolCursor shape string such as "resize:45" or "rotate"
 // (set it once per knob: a ToolCursor that goes back to empty drops the cursor of the area too).
 Item {
     id: knob
@@ -125,6 +125,9 @@ Item {
         anchors.centerIn: parent
         width: knob.mouseHitSize
         height: knob.mouseHitHeight
+        // Keep cursor hit-testing above the MouseArea's arrow fallback. The MouseArea
+        // still owns input over the larger hit area.
+        z: 1
     }
 
     ToolCursor {

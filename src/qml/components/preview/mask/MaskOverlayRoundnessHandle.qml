@@ -16,7 +16,7 @@ HandleKnob {
     shape: "dot"
     space: knob.mask
     visualSize: Theme.touchInput ? 14 : 8
-    cursor: "resize:" + (45 + knob.mask.rotation)
+    cursor: "resize-native:" + (45 + knob.mask.rotation)
     x: minInset + roundness * maxRadius - width / 2
     y: x
 

@@ -24,7 +24,7 @@ HandleKnob {
     space: crop.stage
     visualSize: isCorner ? armLength : barLength
     bracketAngle: isCorner ? (dx < 0 ? (dy < 0 ? 0 : 270) : (dy < 0 ? 90 : 180)) : (dx !== 0 ? 90 : 0)
-    cursor: "resize:" + (direction + crop.stageRotation)
+    cursor: "resize-native:" + (direction + crop.stageRotation)
     enabled: crop.editable
 
     x: crop.frameRect.x + (dx === 0 ? crop.frameRect.width / 2 : (dx < 0 ? 0 : crop.frameRect.width))

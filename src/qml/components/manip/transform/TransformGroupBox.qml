@@ -227,7 +227,7 @@ Item {
             shape: isCorner ? "square" : "dot"
             space: group.stage
             visualSize: group.manip.touch ? 14 : 8
-            cursor: "resize:" + ((isCorner ? (dx === dy ? 45 : 135) : (dx !== 0 ? 0 : 90)) + group.liveRotation)
+            cursor: "resize-native:" + ((isCorner ? (dx === dy ? 45 : 135) : (dx !== 0 ? 0 : 90)) + group.liveRotation)
             x: (dx === 0 ? group.width / 2 : (dx < 0 ? 0 : group.width)) - width / 2
             y: (dy === 0 ? group.height / 2 : (dy < 0 ? 0 : group.height)) - height / 2
 
@@ -250,7 +250,7 @@ Item {
         shape: "dot"
         space: group.stage
         visualSize: group.manip.touch ? 16 : 9
-        cursor: "rotate:" + (-90 + group.liveRotation)
+        cursor: "rotate"
         x: group.width / 2 - width / 2
         y: -(group.manip.touch ? 44 : 28) - height / 2
 
