@@ -306,7 +306,8 @@ jobs:
         if: always() && steps.test.outcome != 'skipped'
         shell: bash
         run: |
-          skipped="$(grep -ho 'SKIP   : [^<]*' build/ctest-junit.xml 2>/dev/null \
+          if [ ! -f build/ctest-junit.xml ]; then exit 0; fi
+          skipped="$((grep -ho 'SKIP   : [^<]*' build/ctest-junit.xml || true) \
             | sed -e 's/&quot;/"/g' -e "s/&apos;/'/g" -e 's/&lt;/</g' -e 's/&gt;/>/g' -e 's/&amp;/\&/g' \
             | sort | uniq)"
           {
@@ -642,7 +643,7 @@ jobs:
     name: CTest (macOS)
     if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
     runs-on: macos-15
-    timeout-minutes: 90
+    timeout-minutes: 120
     permissions:
       contents: read
       actions: write
@@ -682,13 +683,15 @@ jobs:
 
       # Same manifest, vcpkg checkout and mirror as the Windows jobs. The arm64-osx-drift
       # triplet builds static libraries for Drift's oldest macOS, so nothing is added to the bundle.
+      # Keyed by runner (macos-15) so it does not collide with package.yml's macos-26 Xcode/ABI hashes.
       - name: Restore vcpkg binary cache
         id: vcpkg-cache
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ${{ github.workspace }}/vcpkg_bincache
-          key: vcpkg-manifest-macos-arm64-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'cmake/vcpkg-triplets/**', 'cmake/vcpkg-ports/**') }}
+          key: vcpkg-manifest-macos-15-arm64-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'cmake/vcpkg-triplets/**', 'cmake/vcpkg-ports/**') }}
           restore-keys: |
+            vcpkg-manifest-macos-15-arm64-
             vcpkg-manifest-macos-arm64-
 
       - name: Install vcpkg dependencies
@@ -705,11 +708,11 @@ jobs:
           ./vcpkg/vcpkg install --triplet arm64-osx-drift --x-install-root=vcpkg_installed
 
       - name: Save vcpkg binary cache
-        if: always() && steps.vcpkg-cache.outputs.cache-hit != 'true'
+        if: github.ref == 'refs/heads/main' && steps.vcpkg-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ${{ github.workspace }}/vcpkg_bincache
-          key: vcpkg-manifest-macos-arm64-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'cmake/vcpkg-triplets/**', 'cmake/vcpkg-ports/**') }}
+          key: vcpkg-manifest-macos-15-arm64-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'cmake/vcpkg-triplets/**', 'cmake/vcpkg-ports/**') }}
 
       # Homebrew's Qt has no FFmpeg multimedia backend on macOS (FFmpegAbi fails without it); the
       # script builds it against the Homebrew Qt and FFmpeg just installed. Same steps as
@@ -816,7 +819,8 @@ jobs:
         if: always() && steps.test.outcome != 'skipped'
         shell: bash
         run: |
-          skipped="$(grep -ho 'SKIP   : [^<]*' build/ctest-junit.xml 2>/dev/null \
+          if [ ! -f build/ctest-junit.xml ]; then exit 0; fi
+          skipped="$((grep -ho 'SKIP   : [^<]*' build/ctest-junit.xml || true) \
             | sed -e 's/&quot;/"/g' -e "s/&apos;/'/g" -e 's/&lt;/</g' -e 's/&gt;/>/g' -e 's/&amp;/\&/g' \
             | sort | uniq)"
           {
@@ -934,7 +938,7 @@ jobs:
           .\vcpkg\vcpkg.exe install --triplet x64-windows-drift --x-install-root=vcpkg_installed
 
       - name: Save vcpkg binary cache
-        if: always() && github.ref == 'refs/heads/main' && steps.vcpkg-cache.outputs.cache-hit != 'true'
+        if: github.ref == 'refs/heads/main' && steps.vcpkg-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ${{ github.workspace }}\vcpkg_bincache
@@ -1068,7 +1072,8 @@ jobs:
         if: always() && steps.test.outcome != 'skipped'
         shell: bash
         run: |
-          skipped="$(grep -ho 'SKIP   : [^<]*' build/ctest-junit.xml 2>/dev/null \
+          if [ ! -f build/ctest-junit.xml ]; then exit 0; fi
+          skipped="$((grep -ho 'SKIP   : [^<]*' build/ctest-junit.xml || true) \
             | sed -e 's/&quot;/"/g' -e "s/&apos;/'/g" -e 's/&lt;/</g' -e 's/&gt;/>/g' -e 's/&amp;/\&/g' \
             | sort | uniq)"
           {

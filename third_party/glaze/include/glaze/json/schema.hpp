@@ -1117,13 +1117,18 @@ namespace glz
                            return i;
                         }
                      }
-                     // For modify types, try matching by original C++ member name
-                     if constexpr (modify_t<std::decay_t<T>> && I < count_members<std::decay_t<T>>) {
-                        constexpr sv original_name = member_names<std::decay_t<T>>[I];
-                        if constexpr (original_name != key) {
-                           for (size_t i = 0; i < json_schema_size; ++i) {
-                              if (schema_keys[i] == original_name) {
-                                 return i;
+                     // For modify types, try matching by original C++ member name.
+                     // Keep modify_t in its own if constexpr so MSVC discards member_names<T>
+                     // before I is substituted (non-modify types with explicit glz::meta must not
+                     // trigger count_members<T>).
+                     if constexpr (modify_t<std::decay_t<T>>) {
+                        if constexpr (I < count_members<std::decay_t<T>>) {
+                           constexpr sv original_name = member_names<std::decay_t<T>>[I];
+                           if constexpr (original_name != key) {
+                              for (size_t i = 0; i < json_schema_size; ++i) {
+                                 if (schema_keys[i] == original_name) {
+                                    return i;
+                                 }
                               }
                            }
                         }
