@@ -241,7 +241,10 @@ Item {
             } else if (EditorState.exportByAgent && exportProgressDialogLoader.item) {
                 // An agent's export has no one waiting on the "Export finished" state; the
                 // toast reports the result and the agent gets it from export_status.
+                // Loader.item is typed as Item in qmllint; it is an ExportProgressDialog at runtime.
+                // qmllint disable missing-property
                 exportProgressDialogLoader.item.close()
+                // qmllint enable missing-property
             }
         }
     }

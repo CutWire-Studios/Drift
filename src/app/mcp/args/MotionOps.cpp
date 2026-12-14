@@ -30,6 +30,16 @@ struct glz::meta<drift::mcp::AddSvgArgs>
     static constexpr auto modify = glz::object("slots", &T::slots_);
 };
 
+// Explicit fields skip Glaze's aggregate member count, which on MSVC 14.52 tests
+// optional<QVariant> against QVariant constructors taking incomplete Qt types and fails.
+template <>
+struct glz::meta<drift::mcp::SetLottieSlotArgs>
+{
+    using T = drift::mcp::SetLottieSlotArgs;
+    static constexpr auto value =
+        glz::object("clip", &T::clip, "track", &T::track, "index", &T::index, "name", &T::name, "value", &T::value);
+};
+
 template <>
 struct glz::json_schema<drift::mcp::AddLottieArgs>
 {

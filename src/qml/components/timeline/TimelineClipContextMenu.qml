@@ -102,8 +102,11 @@ ThemedContextMenu {
         const sub = moveToTrackMenuComponent.createObject(null)
         for (let i = 0; i < targets.length; i++) {
             const label = targets[i].name || owner.panel.trackNameAt(targets[i].index)
+            // createObject is typed as QObject in qmllint; it is a ThemedContextMenu at runtime.
+            // qmllint disable missing-property
             sub.addItem(moveToTrackItemComponent.createObject(null,
                 { text: label, targetTrack: targets[i].index }))
+            // qmllint enable missing-property
         }
         more.addMenu(sub)
     }
