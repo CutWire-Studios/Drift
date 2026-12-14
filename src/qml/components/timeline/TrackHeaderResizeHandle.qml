@@ -22,7 +22,7 @@ Item {
     anchors.right: parent.right
     anchors.top: parent.top
     anchors.bottom: parent.bottom
-    // Keep the desktop divider and its double-click target clear of the header buttons.
+    // Keep the desktop divider clear of the rightmost header toggle (its hit area ends at width - 4).
     width: phone ? 20 : 4
     z: 50
 
@@ -44,6 +44,7 @@ Item {
 
         property real dragStartX: 0
         property real dragStartWidth: 0
+        property real lastClickMs: 0
 
         TimelineCursorRequest {
             kind: "trackResizeH"
@@ -58,12 +59,20 @@ Item {
         onMoved: (point, modifiers, device) => {
             const w = Math.round(dragStartWidth + point.x - dragStartX)
             widthHandle.setWidth(w)
-            EditorState.drag.update(qsTr("%1 px").arg(w))
+            EditorState.drag.update(qsTr("%1 px").arg(Math.round(widthHandle.column.labelsWidth)))
             const scenePoint = widthHandle.column.mapToItem(null, point.x, point.y)
             widthHandle.column.setDragPointer(scenePoint.x, scenePoint.y)
         }
         onReleased: EditorState.drag.commit()
-
+        onClicked: {
+            const now = Date.now()
+            if (now - lastClickMs > Qt.styleHints.mouseDoubleClickInterval) {
+                lastClickMs = now
+                return
+            }
+            lastClickMs = 0
+            widthHandle.setWidth(widthHandle.defaultWidth)
+        }
 
         Connections {
             target: EditorState.drag
@@ -72,11 +81,6 @@ Item {
                     widthHandle.setWidth(mouseStrip.dragStartWidth)
             }
         }
-    }
-
-    TapHandler {
-        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchScreen
-        onDoubleTapped: widthHandle.setWidth(widthHandle.defaultWidth)
     }
 
     Rectangle {
