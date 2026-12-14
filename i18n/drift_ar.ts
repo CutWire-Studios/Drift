@@ -4506,6 +4506,14 @@
         <translation>تم تحديث إشارة الترجمة</translation>
     </message>
     <message>
+        <source>Change text box mode</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Text box mode updated</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Edit text style</source>
         <translation>تعديل نمط النص</translation>
     </message>
@@ -33296,12 +33304,116 @@ If playback stutters, try another.</source>
         <translation>المسافة بين النص وحافة مربع الخلفية</translation>
     </message>
     <message>
+        <source>Left</source>
+        <translation type="unfinished">اليسار</translation>
+    </message>
+    <message>
+        <source>Top</source>
+        <translation type="unfinished">الأعلى</translation>
+    </message>
+    <message>
+        <source>Right</source>
+        <translation type="unfinished">اليمين</translation>
+    </message>
+    <message>
+        <source>Bottom</source>
+        <translation type="unfinished">الأسفل</translation>
+    </message>
+    <message>
         <source>Corner radius</source>
         <translation>نصف قطر الزاوية</translation>
     </message>
     <message>
         <source>Roundness of the background box corners</source>
         <translation>درجة استدارة زوايا مربع الخلفية</translation>
+    </message>
+    <message>
+        <source>Border</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Draw a stroke around the background box</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Centre</source>
+        <translation type="unfinished">الوسط</translation>
+    </message>
+    <message>
+        <source>Outside</source>
+        <translation type="unfinished">الخارج</translation>
+    </message>
+    <message>
+        <source>Inside</source>
+        <translation type="unfinished">الداخل</translation>
+    </message>
+    <message>
+        <source>Miter</source>
+        <translation type="unfinished">زاوية حادة (Miter)</translation>
+    </message>
+    <message>
+        <source>Round</source>
+        <translation type="unfinished">مستدير</translation>
+    </message>
+    <message>
+        <source>Bevel</source>
+        <translation type="unfinished">مشطوب</translation>
+    </message>
+    <message>
+        <source>Solid</source>
+        <translation type="unfinished">لون خالص</translation>
+    </message>
+    <message>
+        <source>Dashed</source>
+        <translation type="unfinished">متقطع</translation>
+    </message>
+    <message>
+        <source>Dotted</source>
+        <translation type="unfinished">منقوط</translation>
+    </message>
+    <message>
+        <source>Dash-dot</source>
+        <translation type="unfinished">شرطة ونقطة</translation>
+    </message>
+    <message>
+        <source>Turn on Background to show its border</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose border colour</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Width</source>
+        <translation type="unfinished">العرض</translation>
+    </message>
+    <message>
+        <source>Opacity</source>
+        <translation type="unfinished">العتامة</translation>
+    </message>
+    <message>
+        <source>Placement</source>
+        <translation type="unfinished">الموضع</translation>
+    </message>
+    <message>
+        <source>Blend</source>
+        <translation type="unfinished">المزج</translation>
+    </message>
+    <message>
+        <source>Join</source>
+        <translation type="unfinished">الوصلة</translation>
+    </message>
+    <message>
+        <source>How the stroke turns a corner: sharp, rounded or cut off</source>
+        <translation type="unfinished">كيفية التفاف الخط الخارجي عند الزاوية: حاد، أو مستدير، أو مقطوع</translation>
+    </message>
+    <message>
+        <source>Dash</source>
+        <translation type="unfinished">الشرطة</translation>
+    </message>
+    <message>
+        <source>Dash offset</source>
+        <translation type="unfinished">إزاحة الشرطة</translation>
     </message>
     <message>
         <source>Word highlight</source>
@@ -33910,6 +34022,26 @@ If playback stutters, try another.</source>
     <message>
         <source>Line height, letter spacing, wrapping and bend</source>
         <translation>ارتفاع السطر، وتباعد الأحرف، والتفاف النص، والانحناء</translation>
+    </message>
+    <message>
+        <source>Text box</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Auto height</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fixed box</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Height follows the text. Drag the side handles to change wrapping.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Width and height are resized independently.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Line height</source>

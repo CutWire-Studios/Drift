@@ -4606,6 +4606,14 @@
         <translation>Đã cập nhật đoạn phụ đề</translation>
     </message>
     <message>
+        <source>Change text box mode</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Text box mode updated</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Edit text style</source>
         <translation>Chỉnh sửa kiểu văn bản</translation>
     </message>
@@ -32637,12 +32645,116 @@ Nếu phát lại bị giật, hãy thử cách khác.</translation>
         <translation>Khoảng cách giữa chữ và mép hộp nền</translation>
     </message>
     <message>
+        <source>Left</source>
+        <translation type="unfinished">Trái</translation>
+    </message>
+    <message>
+        <source>Top</source>
+        <translation type="unfinished">Trên</translation>
+    </message>
+    <message>
+        <source>Right</source>
+        <translation type="unfinished">Phải</translation>
+    </message>
+    <message>
+        <source>Bottom</source>
+        <translation type="unfinished">Dưới</translation>
+    </message>
+    <message>
         <source>Corner radius</source>
         <translation>Bán kính góc</translation>
     </message>
     <message>
         <source>Roundness of the background box corners</source>
         <translation>Độ tròn của các góc hộp nền</translation>
+    </message>
+    <message>
+        <source>Border</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Draw a stroke around the background box</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Centre</source>
+        <translation type="unfinished">Giữa</translation>
+    </message>
+    <message>
+        <source>Outside</source>
+        <translation type="unfinished">Bên ngoài</translation>
+    </message>
+    <message>
+        <source>Inside</source>
+        <translation type="unfinished">Bên trong</translation>
+    </message>
+    <message>
+        <source>Miter</source>
+        <translation type="unfinished">Góc nhọn</translation>
+    </message>
+    <message>
+        <source>Round</source>
+        <translation type="unfinished">Bo tròn</translation>
+    </message>
+    <message>
+        <source>Bevel</source>
+        <translation type="unfinished">Vát góc</translation>
+    </message>
+    <message>
+        <source>Solid</source>
+        <translation type="unfinished">Đậm đặc</translation>
+    </message>
+    <message>
+        <source>Dashed</source>
+        <translation type="unfinished">Nét đứt</translation>
+    </message>
+    <message>
+        <source>Dotted</source>
+        <translation type="unfinished">Nét chấm</translation>
+    </message>
+    <message>
+        <source>Dash-dot</source>
+        <translation type="unfinished">Nét đứt-chấm</translation>
+    </message>
+    <message>
+        <source>Turn on Background to show its border</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose border colour</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Width</source>
+        <translation type="unfinished">Chiều rộng</translation>
+    </message>
+    <message>
+        <source>Opacity</source>
+        <translation type="unfinished">Độ mờ</translation>
+    </message>
+    <message>
+        <source>Placement</source>
+        <translation type="unfinished">Vị trí đặt</translation>
+    </message>
+    <message>
+        <source>Blend</source>
+        <translation type="unfinished">Trộn</translation>
+    </message>
+    <message>
+        <source>Join</source>
+        <translation type="unfinished">Kiểu nối</translation>
+    </message>
+    <message>
+        <source>How the stroke turns a corner: sharp, rounded or cut off</source>
+        <translation type="unfinished">Cách nét vẽ đi qua góc: nhọn, bo tròn hoặc cắt vát</translation>
+    </message>
+    <message>
+        <source>Dash</source>
+        <translation type="unfinished">Nét đứt</translation>
+    </message>
+    <message>
+        <source>Dash offset</source>
+        <translation type="unfinished">Độ lệch nét đứt</translation>
     </message>
     <message>
         <source>Word highlight</source>
@@ -33251,6 +33363,26 @@ Nếu phát lại bị giật, hãy thử cách khác.</translation>
     <message>
         <source>Line height, letter spacing, wrapping and bend</source>
         <translation>Chiều cao dòng, khoảng cách chữ, xuống dòng và uốn cong</translation>
+    </message>
+    <message>
+        <source>Text box</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Auto height</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fixed box</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Height follows the text. Drag the side handles to change wrapping.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Width and height are resized independently.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Line height</source>

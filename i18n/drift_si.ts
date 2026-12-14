@@ -4618,6 +4618,14 @@
         <translation>උපසිරැසි ඛණ්ඩය යාවත්කාලීන විය</translation>
     </message>
     <message>
+        <source>Change text box mode</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Text box mode updated</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Edit text style</source>
         <translation>පෙළ විලාසය සංස්කරණය කරන්න</translation>
     </message>
@@ -32768,12 +32776,116 @@ If playback stutters, try another.</source>
         <translation>පෙළ සහ එහි පසුබිම් කොටුවේ දාරය අතර ඉඩ</translation>
     </message>
     <message>
+        <source>Left</source>
+        <translation type="unfinished">වම</translation>
+    </message>
+    <message>
+        <source>Top</source>
+        <translation type="unfinished">ඉහළ</translation>
+    </message>
+    <message>
+        <source>Right</source>
+        <translation type="unfinished">දකුණ</translation>
+    </message>
+    <message>
+        <source>Bottom</source>
+        <translation type="unfinished">පහළ</translation>
+    </message>
+    <message>
         <source>Corner radius</source>
         <translation>කොන් අරය</translation>
     </message>
     <message>
         <source>Roundness of the background box corners</source>
         <translation>පසුබිම් කොටුවේ කොනවල වටකුරු බව</translation>
+    </message>
+    <message>
+        <source>Border</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Draw a stroke around the background box</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Centre</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Outside</source>
+        <translation type="unfinished">පිටත</translation>
+    </message>
+    <message>
+        <source>Inside</source>
+        <translation type="unfinished">ඇතුළත</translation>
+    </message>
+    <message>
+        <source>Miter</source>
+        <translation type="unfinished">Miter</translation>
+    </message>
+    <message>
+        <source>Round</source>
+        <translation type="unfinished">වටකුරු</translation>
+    </message>
+    <message>
+        <source>Bevel</source>
+        <translation type="unfinished">Bevel</translation>
+    </message>
+    <message>
+        <source>Solid</source>
+        <translation type="unfinished">තනි පැහැය (Solid)</translation>
+    </message>
+    <message>
+        <source>Dashed</source>
+        <translation type="unfinished">කඩඉරි සහිත (Dashed)</translation>
+    </message>
+    <message>
+        <source>Dotted</source>
+        <translation type="unfinished">තිත් සහිත (Dotted)</translation>
+    </message>
+    <message>
+        <source>Dash-dot</source>
+        <translation type="unfinished">කඩඉරි-තිත් (Dash-dot)</translation>
+    </message>
+    <message>
+        <source>Turn on Background to show its border</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose border colour</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Width</source>
+        <translation type="unfinished">පළල</translation>
+    </message>
+    <message>
+        <source>Opacity</source>
+        <translation type="unfinished">පාරාන්ධතාව</translation>
+    </message>
+    <message>
+        <source>Placement</source>
+        <translation type="unfinished">ස්ථානගත කිරීම</translation>
+    </message>
+    <message>
+        <source>Blend</source>
+        <translation type="unfinished">මුසු කරන්න (Blend)</translation>
+    </message>
+    <message>
+        <source>Join</source>
+        <translation type="unfinished">සන්ධිය (Join)</translation>
+    </message>
+    <message>
+        <source>How the stroke turns a corner: sharp, rounded or cut off</source>
+        <translation type="unfinished">ස්ට්‍රෝකය කොනක් හරවන ආකාරය: තියුණු, වටකුරු හෝ කපා දැමූ</translation>
+    </message>
+    <message>
+        <source>Dash</source>
+        <translation type="unfinished">කඩඉරි (Dash)</translation>
+    </message>
+    <message>
+        <source>Dash offset</source>
+        <translation type="unfinished">Dash විස්ථාපනය</translation>
     </message>
     <message>
         <source>Word highlight</source>
@@ -33382,6 +33494,26 @@ If playback stutters, try another.</source>
     <message>
         <source>Line height, letter spacing, wrapping and bend</source>
         <translation>පේළි උස, අකුරු පරතරය, පේළි එතීම සහ නැමීම</translation>
+    </message>
+    <message>
+        <source>Text box</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Auto height</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fixed box</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Height follows the text. Drag the side handles to change wrapping.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Width and height are resized independently.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Line height</source>

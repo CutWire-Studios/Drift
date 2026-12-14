@@ -4622,6 +4622,14 @@
         <translation>Indice de sous-titre mis à jour</translation>
     </message>
     <message>
+        <source>Change text box mode</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Text box mode updated</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Edit text style</source>
         <translation>Modifier le style du texte</translation>
     </message>
@@ -32771,12 +32779,116 @@ En cas de saccades à la lecture, essayez un autre mode.</translation>
         <translation>Espace entre le texte et le bord de sa boîte d&apos;arrière-plan</translation>
     </message>
     <message>
+        <source>Left</source>
+        <translation type="unfinished">Gauche</translation>
+    </message>
+    <message>
+        <source>Top</source>
+        <translation type="unfinished">Haut</translation>
+    </message>
+    <message>
+        <source>Right</source>
+        <translation type="unfinished">Droite</translation>
+    </message>
+    <message>
+        <source>Bottom</source>
+        <translation type="unfinished">Bas</translation>
+    </message>
+    <message>
         <source>Corner radius</source>
         <translation>Rayon des coins</translation>
     </message>
     <message>
         <source>Roundness of the background box corners</source>
         <translation>Arrondi des coins de la boîte d&apos;arrière-plan</translation>
+    </message>
+    <message>
+        <source>Border</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Draw a stroke around the background box</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Centre</source>
+        <translation type="unfinished">Centre</translation>
+    </message>
+    <message>
+        <source>Outside</source>
+        <translation type="unfinished">Extérieur</translation>
+    </message>
+    <message>
+        <source>Inside</source>
+        <translation type="unfinished">Intérieur</translation>
+    </message>
+    <message>
+        <source>Miter</source>
+        <translation type="unfinished">Onglet</translation>
+    </message>
+    <message>
+        <source>Round</source>
+        <translation type="unfinished">Arrondi</translation>
+    </message>
+    <message>
+        <source>Bevel</source>
+        <translation type="unfinished">Biseau</translation>
+    </message>
+    <message>
+        <source>Solid</source>
+        <translation type="unfinished">Uni</translation>
+    </message>
+    <message>
+        <source>Dashed</source>
+        <translation type="unfinished">Tiretée</translation>
+    </message>
+    <message>
+        <source>Dotted</source>
+        <translation type="unfinished">Pointillée</translation>
+    </message>
+    <message>
+        <source>Dash-dot</source>
+        <translation type="unfinished">Tiret-point</translation>
+    </message>
+    <message>
+        <source>Turn on Background to show its border</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose border colour</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Width</source>
+        <translation type="unfinished">Largeur</translation>
+    </message>
+    <message>
+        <source>Opacity</source>
+        <translation type="unfinished">Opacité</translation>
+    </message>
+    <message>
+        <source>Placement</source>
+        <translation type="unfinished">Disposition</translation>
+    </message>
+    <message>
+        <source>Blend</source>
+        <translation type="unfinished">Mélange</translation>
+    </message>
+    <message>
+        <source>Join</source>
+        <translation type="unfinished">Jonction</translation>
+    </message>
+    <message>
+        <source>How the stroke turns a corner: sharp, rounded or cut off</source>
+        <translation type="unfinished">Façon dont le contour forme un angle : pointu, arrondi ou coupé</translation>
+    </message>
+    <message>
+        <source>Dash</source>
+        <translation type="unfinished">Tiret</translation>
+    </message>
+    <message>
+        <source>Dash offset</source>
+        <translation type="unfinished">Décalage des tirets</translation>
     </message>
     <message>
         <source>Word highlight</source>
@@ -33385,6 +33497,26 @@ En cas de saccades à la lecture, essayez un autre mode.</translation>
     <message>
         <source>Line height, letter spacing, wrapping and bend</source>
         <translation>Hauteur de ligne, espacement des lettres, retour à la ligne et courbure</translation>
+    </message>
+    <message>
+        <source>Text box</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Auto height</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fixed box</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Height follows the text. Drag the side handles to change wrapping.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Width and height are resized independently.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Line height</source>

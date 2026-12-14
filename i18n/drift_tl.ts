@@ -4618,6 +4618,14 @@
         <translation>Na-update ang cue ng subtitle</translation>
     </message>
     <message>
+        <source>Change text box mode</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Text box mode updated</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Edit text style</source>
         <translation>I-edit ang estilo ng teksto</translation>
     </message>
@@ -32769,12 +32777,116 @@ Kung nag-i-stutter ang playback, subukan ang isa pa.</translation>
         <translation>Puwang sa pagitan ng teksto at ng gilid ng background box nito</translation>
     </message>
     <message>
+        <source>Left</source>
+        <translation type="unfinished">Kaliwa</translation>
+    </message>
+    <message>
+        <source>Top</source>
+        <translation type="unfinished">Itaas</translation>
+    </message>
+    <message>
+        <source>Right</source>
+        <translation type="unfinished">Kanan</translation>
+    </message>
+    <message>
+        <source>Bottom</source>
+        <translation type="unfinished">Ibaba</translation>
+    </message>
+    <message>
         <source>Corner radius</source>
         <translation>Radius ng sulok</translation>
     </message>
     <message>
         <source>Roundness of the background box corners</source>
         <translation>Kabilugan ng mga sulok ng background box</translation>
+    </message>
+    <message>
+        <source>Border</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Draw a stroke around the background box</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Centre</source>
+        <translation type="unfinished">Gitna</translation>
+    </message>
+    <message>
+        <source>Outside</source>
+        <translation type="unfinished">Sa Labas</translation>
+    </message>
+    <message>
+        <source>Inside</source>
+        <translation type="unfinished">Sa Loob</translation>
+    </message>
+    <message>
+        <source>Miter</source>
+        <translation type="unfinished">Miter</translation>
+    </message>
+    <message>
+        <source>Round</source>
+        <translation type="unfinished">Pabilog</translation>
+    </message>
+    <message>
+        <source>Bevel</source>
+        <translation type="unfinished">Bevel</translation>
+    </message>
+    <message>
+        <source>Solid</source>
+        <translation type="unfinished">Solid</translation>
+    </message>
+    <message>
+        <source>Dashed</source>
+        <translation type="unfinished">Dashed</translation>
+    </message>
+    <message>
+        <source>Dotted</source>
+        <translation type="unfinished">Dotted</translation>
+    </message>
+    <message>
+        <source>Dash-dot</source>
+        <translation type="unfinished">Dash-dot</translation>
+    </message>
+    <message>
+        <source>Turn on Background to show its border</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose border colour</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Width</source>
+        <translation type="unfinished">Lapad</translation>
+    </message>
+    <message>
+        <source>Opacity</source>
+        <translation type="unfinished">Opacity</translation>
+    </message>
+    <message>
+        <source>Placement</source>
+        <translation type="unfinished">Pagkakalagay</translation>
+    </message>
+    <message>
+        <source>Blend</source>
+        <translation type="unfinished">Blend</translation>
+    </message>
+    <message>
+        <source>Join</source>
+        <translation type="unfinished">Join</translation>
+    </message>
+    <message>
+        <source>How the stroke turns a corner: sharp, rounded or cut off</source>
+        <translation type="unfinished">Kung paano lumiliko ang stroke sa sulok: matulis, pabilog, o putol</translation>
+    </message>
+    <message>
+        <source>Dash</source>
+        <translation type="unfinished">Dash</translation>
+    </message>
+    <message>
+        <source>Dash offset</source>
+        <translation type="unfinished">Offset ng dash</translation>
     </message>
     <message>
         <source>Word highlight</source>
@@ -33383,6 +33495,26 @@ Kung nag-i-stutter ang playback, subukan ang isa pa.</translation>
     <message>
         <source>Line height, letter spacing, wrapping and bend</source>
         <translation>Taas ng linya, puwang ng titik, pag-wrap at pagbaluktot</translation>
+    </message>
+    <message>
+        <source>Text box</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Auto height</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fixed box</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Height follows the text. Drag the side handles to change wrapping.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Width and height are resized independently.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Line height</source>

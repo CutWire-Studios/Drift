@@ -4630,6 +4630,14 @@
         <translation>Реплика субтитров изменена</translation>
     </message>
     <message>
+        <source>Change text box mode</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Text box mode updated</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Edit text style</source>
         <translation>Изменить стиль текста</translation>
     </message>
@@ -32900,12 +32908,116 @@ If playback stutters, try another.</source>
         <translation>Расстояние между текстом и краем фонового прямоугольника</translation>
     </message>
     <message>
+        <source>Left</source>
+        <translation type="unfinished">Слева</translation>
+    </message>
+    <message>
+        <source>Top</source>
+        <translation type="unfinished">Сверху</translation>
+    </message>
+    <message>
+        <source>Right</source>
+        <translation type="unfinished">Справа</translation>
+    </message>
+    <message>
+        <source>Bottom</source>
+        <translation type="unfinished">Снизу</translation>
+    </message>
+    <message>
         <source>Corner radius</source>
         <translation>Радиус углов</translation>
     </message>
     <message>
         <source>Roundness of the background box corners</source>
         <translation>Скругление углов фонового прямоугольника</translation>
+    </message>
+    <message>
+        <source>Border</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Draw a stroke around the background box</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Centre</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Outside</source>
+        <translation type="unfinished">Снаружи</translation>
+    </message>
+    <message>
+        <source>Inside</source>
+        <translation type="unfinished">Внутри</translation>
+    </message>
+    <message>
+        <source>Miter</source>
+        <translation type="unfinished">Острое</translation>
+    </message>
+    <message>
+        <source>Round</source>
+        <translation type="unfinished">Скруглённое</translation>
+    </message>
+    <message>
+        <source>Bevel</source>
+        <translation type="unfinished">Скошенное</translation>
+    </message>
+    <message>
+        <source>Solid</source>
+        <translation type="unfinished">Сплошной цвет</translation>
+    </message>
+    <message>
+        <source>Dashed</source>
+        <translation type="unfinished">Штриховая</translation>
+    </message>
+    <message>
+        <source>Dotted</source>
+        <translation type="unfinished">Пунктирная</translation>
+    </message>
+    <message>
+        <source>Dash-dot</source>
+        <translation type="unfinished">Штрихпунктирная</translation>
+    </message>
+    <message>
+        <source>Turn on Background to show its border</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose border colour</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Width</source>
+        <translation type="unfinished">Ширина</translation>
+    </message>
+    <message>
+        <source>Opacity</source>
+        <translation type="unfinished">Непрозрачность</translation>
+    </message>
+    <message>
+        <source>Placement</source>
+        <translation type="unfinished">Расположение</translation>
+    </message>
+    <message>
+        <source>Blend</source>
+        <translation type="unfinished">Смешивание</translation>
+    </message>
+    <message>
+        <source>Join</source>
+        <translation type="unfinished">Соединение</translation>
+    </message>
+    <message>
+        <source>How the stroke turns a corner: sharp, rounded or cut off</source>
+        <translation type="unfinished">Как обводка огибает угол: остро, со скруглением или со срезом</translation>
+    </message>
+    <message>
+        <source>Dash</source>
+        <translation type="unfinished">Штрих</translation>
+    </message>
+    <message>
+        <source>Dash offset</source>
+        <translation type="unfinished">Смещение штриха</translation>
     </message>
     <message>
         <source>Word highlight</source>
@@ -33514,6 +33626,26 @@ If playback stutters, try another.</source>
     <message>
         <source>Line height, letter spacing, wrapping and bend</source>
         <translation>Высота строки, межбуквенный интервал, перенос и изгиб</translation>
+    </message>
+    <message>
+        <source>Text box</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Auto height</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fixed box</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Height follows the text. Drag the side handles to change wrapping.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Width and height are resized independently.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Line height</source>

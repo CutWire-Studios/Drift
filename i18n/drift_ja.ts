@@ -4590,6 +4590,14 @@
         <translation>字幕キューを更新しました</translation>
     </message>
     <message>
+        <source>Change text box mode</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Text box mode updated</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Edit text style</source>
         <translation>テキストスタイルを編集</translation>
     </message>
@@ -32637,12 +32645,116 @@ If playback stutters, try another.</source>
         <translation>テキストと背景ボックスの端との間隔</translation>
     </message>
     <message>
+        <source>Left</source>
+        <translation type="unfinished">左</translation>
+    </message>
+    <message>
+        <source>Top</source>
+        <translation type="unfinished">上</translation>
+    </message>
+    <message>
+        <source>Right</source>
+        <translation type="unfinished">右</translation>
+    </message>
+    <message>
+        <source>Bottom</source>
+        <translation type="unfinished">下</translation>
+    </message>
+    <message>
         <source>Corner radius</source>
         <translation>角の丸み</translation>
     </message>
     <message>
         <source>Roundness of the background box corners</source>
         <translation>背景ボックスの角の丸み</translation>
+    </message>
+    <message>
+        <source>Border</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Draw a stroke around the background box</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Centre</source>
+        <translation type="unfinished">中央</translation>
+    </message>
+    <message>
+        <source>Outside</source>
+        <translation type="unfinished">外側</translation>
+    </message>
+    <message>
+        <source>Inside</source>
+        <translation type="unfinished">内側</translation>
+    </message>
+    <message>
+        <source>Miter</source>
+        <translation type="unfinished">マイター</translation>
+    </message>
+    <message>
+        <source>Round</source>
+        <translation type="unfinished">ラウンド</translation>
+    </message>
+    <message>
+        <source>Bevel</source>
+        <translation type="unfinished">ベベル</translation>
+    </message>
+    <message>
+        <source>Solid</source>
+        <translation type="unfinished">単色</translation>
+    </message>
+    <message>
+        <source>Dashed</source>
+        <translation type="unfinished">破線</translation>
+    </message>
+    <message>
+        <source>Dotted</source>
+        <translation type="unfinished">点線</translation>
+    </message>
+    <message>
+        <source>Dash-dot</source>
+        <translation type="unfinished">一点鎖線</translation>
+    </message>
+    <message>
+        <source>Turn on Background to show its border</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose border colour</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Width</source>
+        <translation type="unfinished">幅</translation>
+    </message>
+    <message>
+        <source>Opacity</source>
+        <translation type="unfinished">不透明度</translation>
+    </message>
+    <message>
+        <source>Placement</source>
+        <translation type="unfinished">配置</translation>
+    </message>
+    <message>
+        <source>Blend</source>
+        <translation type="unfinished">ブレンド</translation>
+    </message>
+    <message>
+        <source>Join</source>
+        <translation type="unfinished">結合</translation>
+    </message>
+    <message>
+        <source>How the stroke turns a corner: sharp, rounded or cut off</source>
+        <translation type="unfinished">ストロークが角でどのように曲がるか: 尖らせる、丸める、切り落とす</translation>
+    </message>
+    <message>
+        <source>Dash</source>
+        <translation type="unfinished">破線</translation>
+    </message>
+    <message>
+        <source>Dash offset</source>
+        <translation type="unfinished">破線オフセット</translation>
     </message>
     <message>
         <source>Word highlight</source>
@@ -33251,6 +33363,26 @@ If playback stutters, try another.</source>
     <message>
         <source>Line height, letter spacing, wrapping and bend</source>
         <translation>行の高さ、文字間隔、折り返し、ベンド</translation>
+    </message>
+    <message>
+        <source>Text box</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Auto height</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fixed box</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Height follows the text. Drag the side handles to change wrapping.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Width and height are resized independently.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Line height</source>

@@ -4618,6 +4618,14 @@
         <translation>সাবটাইটেল কিউ আপডেট করা হয়েছে।</translation>
     </message>
     <message>
+        <source>Change text box mode</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Text box mode updated</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Edit text style</source>
         <translation>টেক্সট শৈলী সম্পাদনা করুন</translation>
     </message>
@@ -32768,12 +32776,116 @@ If playback stutters, try another.</source>
         <translation>টেক্সট এবং এর পটভূমি বাক্সের প্রান্তের মধ্যে স্থান</translation>
     </message>
     <message>
+        <source>Left</source>
+        <translation type="unfinished">বাম</translation>
+    </message>
+    <message>
+        <source>Top</source>
+        <translation type="unfinished">শীর্ষ</translation>
+    </message>
+    <message>
+        <source>Right</source>
+        <translation type="unfinished">ডান</translation>
+    </message>
+    <message>
+        <source>Bottom</source>
+        <translation type="unfinished">নীচে</translation>
+    </message>
+    <message>
         <source>Corner radius</source>
         <translation>কোণার ব্যাসার্ধ</translation>
     </message>
     <message>
         <source>Roundness of the background box corners</source>
         <translation>ব্যাকগ্রাউন্ড বক্স কোণার গোলাকার</translation>
+    </message>
+    <message>
+        <source>Border</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Draw a stroke around the background box</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Centre</source>
+        <translation type="unfinished">কেন্দ্র</translation>
+    </message>
+    <message>
+        <source>Outside</source>
+        <translation type="unfinished">বাইরে</translation>
+    </message>
+    <message>
+        <source>Inside</source>
+        <translation type="unfinished">ভিতরে</translation>
+    </message>
+    <message>
+        <source>Miter</source>
+        <translation type="unfinished">মাইটার</translation>
+    </message>
+    <message>
+        <source>Round</source>
+        <translation type="unfinished">গোল</translation>
+    </message>
+    <message>
+        <source>Bevel</source>
+        <translation type="unfinished">বেভেল</translation>
+    </message>
+    <message>
+        <source>Solid</source>
+        <translation type="unfinished">কঠিন</translation>
+    </message>
+    <message>
+        <source>Dashed</source>
+        <translation type="unfinished">ড্যাশ করা</translation>
+    </message>
+    <message>
+        <source>Dotted</source>
+        <translation type="unfinished">বিন্দুযুক্ত</translation>
+    </message>
+    <message>
+        <source>Dash-dot</source>
+        <translation type="unfinished">ড্যাশ-ডট</translation>
+    </message>
+    <message>
+        <source>Turn on Background to show its border</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose border colour</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Width</source>
+        <translation type="unfinished">প্রস্থ</translation>
+    </message>
+    <message>
+        <source>Opacity</source>
+        <translation type="unfinished">অস্বচ্ছতা</translation>
+    </message>
+    <message>
+        <source>Placement</source>
+        <translation type="unfinished">বসানো</translation>
+    </message>
+    <message>
+        <source>Blend</source>
+        <translation type="unfinished">মিশ্রিত করুন</translation>
+    </message>
+    <message>
+        <source>Join</source>
+        <translation type="unfinished">সংযোগ</translation>
+    </message>
+    <message>
+        <source>How the stroke turns a corner: sharp, rounded or cut off</source>
+        <translation type="unfinished">স্ট্রোক যেভাবে কোণা ঘোরে: সূক্ষ্ম, গোলাকার বা কাটা</translation>
+    </message>
+    <message>
+        <source>Dash</source>
+        <translation type="unfinished">ড্যাশ</translation>
+    </message>
+    <message>
+        <source>Dash offset</source>
+        <translation type="unfinished">ড্যাশ অফসেট</translation>
     </message>
     <message>
         <source>Word highlight</source>
@@ -33382,6 +33494,26 @@ If playback stutters, try another.</source>
     <message>
         <source>Line height, letter spacing, wrapping and bend</source>
         <translation>লাইনের উচ্চতা, অক্ষর ব্যবধান, মোড়ানো এবং বাঁক</translation>
+    </message>
+    <message>
+        <source>Text box</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Auto height</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fixed box</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Height follows the text. Drag the side handles to change wrapping.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Width and height are resized independently.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Line height</source>

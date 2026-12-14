@@ -4606,6 +4606,14 @@
         <translation>자막 항목이 업데이트됨</translation>
     </message>
     <message>
+        <source>Change text box mode</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Text box mode updated</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Edit text style</source>
         <translation>텍스트 스타일 편집</translation>
     </message>
@@ -32628,12 +32636,116 @@ If playback stutters, try another.</source>
         <translation>텍스트와 배경 상자 가장자리 사이의 공간</translation>
     </message>
     <message>
+        <source>Left</source>
+        <translation type="unfinished">왼쪽</translation>
+    </message>
+    <message>
+        <source>Top</source>
+        <translation type="unfinished">위</translation>
+    </message>
+    <message>
+        <source>Right</source>
+        <translation type="unfinished">오른쪽</translation>
+    </message>
+    <message>
+        <source>Bottom</source>
+        <translation type="unfinished">아래</translation>
+    </message>
+    <message>
         <source>Corner radius</source>
         <translation>모서리 반경</translation>
     </message>
     <message>
         <source>Roundness of the background box corners</source>
         <translation>배경 상자 모서리의 둥근 정도</translation>
+    </message>
+    <message>
+        <source>Border</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Draw a stroke around the background box</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Centre</source>
+        <translation type="unfinished">가운데</translation>
+    </message>
+    <message>
+        <source>Outside</source>
+        <translation type="unfinished">바깥쪽</translation>
+    </message>
+    <message>
+        <source>Inside</source>
+        <translation type="unfinished">안쪽</translation>
+    </message>
+    <message>
+        <source>Miter</source>
+        <translation type="unfinished">마이터</translation>
+    </message>
+    <message>
+        <source>Round</source>
+        <translation type="unfinished">라운드</translation>
+    </message>
+    <message>
+        <source>Bevel</source>
+        <translation type="unfinished">베벨</translation>
+    </message>
+    <message>
+        <source>Solid</source>
+        <translation type="unfinished">단색</translation>
+    </message>
+    <message>
+        <source>Dashed</source>
+        <translation type="unfinished">점선</translation>
+    </message>
+    <message>
+        <source>Dotted</source>
+        <translation type="unfinished">도트</translation>
+    </message>
+    <message>
+        <source>Dash-dot</source>
+        <translation type="unfinished">일점쇄선</translation>
+    </message>
+    <message>
+        <source>Turn on Background to show its border</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose border colour</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Width</source>
+        <translation type="unfinished">너비</translation>
+    </message>
+    <message>
+        <source>Opacity</source>
+        <translation type="unfinished">불투명도</translation>
+    </message>
+    <message>
+        <source>Placement</source>
+        <translation type="unfinished">배치</translation>
+    </message>
+    <message>
+        <source>Blend</source>
+        <translation type="unfinished">혼합</translation>
+    </message>
+    <message>
+        <source>Join</source>
+        <translation type="unfinished">조인</translation>
+    </message>
+    <message>
+        <source>How the stroke turns a corner: sharp, rounded or cut off</source>
+        <translation type="unfinished">선이 모서리에서 꺾이는 방식: 뾰족하게, 둥글게 또는 각지게 잘라냄</translation>
+    </message>
+    <message>
+        <source>Dash</source>
+        <translation type="unfinished">대시</translation>
+    </message>
+    <message>
+        <source>Dash offset</source>
+        <translation type="unfinished">대시 오프셋</translation>
     </message>
     <message>
         <source>Word highlight</source>
@@ -33242,6 +33354,26 @@ If playback stutters, try another.</source>
     <message>
         <source>Line height, letter spacing, wrapping and bend</source>
         <translation>줄 높이, 문자 간격, 줄 바꿈 및 굽히기</translation>
+    </message>
+    <message>
+        <source>Text box</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Auto height</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fixed box</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Height follows the text. Drag the side handles to change wrapping.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Width and height are resized independently.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Line height</source>

@@ -4634,6 +4634,14 @@
         <translation>Untertiteleintrag aktualisiert</translation>
     </message>
     <message>
+        <source>Change text box mode</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Text box mode updated</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Edit text style</source>
         <translation>Textstil bearbeiten</translation>
     </message>
@@ -32769,12 +32777,116 @@ Wenn die Wiedergabe ruckelt, probiere eine andere Option.</translation>
         <translation>Abstand zwischen dem Text und dem Rand seiner Hintergrundbox</translation>
     </message>
     <message>
+        <source>Left</source>
+        <translation type="unfinished">Links</translation>
+    </message>
+    <message>
+        <source>Top</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Right</source>
+        <translation type="unfinished">Rechts</translation>
+    </message>
+    <message>
+        <source>Bottom</source>
+        <translation type="unfinished">Unten</translation>
+    </message>
+    <message>
         <source>Corner radius</source>
         <translation>Eckenradius</translation>
     </message>
     <message>
         <source>Roundness of the background box corners</source>
         <translation>Rundung der Ecken der Hintergrundbox</translation>
+    </message>
+    <message>
+        <source>Border</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Draw a stroke around the background box</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Centre</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Outside</source>
+        <translation type="unfinished">Außen</translation>
+    </message>
+    <message>
+        <source>Inside</source>
+        <translation type="unfinished">Innen</translation>
+    </message>
+    <message>
+        <source>Miter</source>
+        <translation type="unfinished">Gehrung</translation>
+    </message>
+    <message>
+        <source>Round</source>
+        <translation type="unfinished">Abgerundet</translation>
+    </message>
+    <message>
+        <source>Bevel</source>
+        <translation type="unfinished">Abgeschrägt</translation>
+    </message>
+    <message>
+        <source>Solid</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Dashed</source>
+        <translation type="unfinished">Gestrichelt</translation>
+    </message>
+    <message>
+        <source>Dotted</source>
+        <translation type="unfinished">Gepunktet</translation>
+    </message>
+    <message>
+        <source>Dash-dot</source>
+        <translation type="unfinished">Strich-Punkt</translation>
+    </message>
+    <message>
+        <source>Turn on Background to show its border</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose border colour</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Width</source>
+        <translation type="unfinished">Breite</translation>
+    </message>
+    <message>
+        <source>Opacity</source>
+        <translation type="unfinished">Deckkraft</translation>
+    </message>
+    <message>
+        <source>Placement</source>
+        <translation type="unfinished">Positionierung</translation>
+    </message>
+    <message>
+        <source>Blend</source>
+        <translation type="unfinished">Mischmodus</translation>
+    </message>
+    <message>
+        <source>Join</source>
+        <translation type="unfinished">Ecken</translation>
+    </message>
+    <message>
+        <source>How the stroke turns a corner: sharp, rounded or cut off</source>
+        <translation type="unfinished">Wie die Kontur um eine Ecke läuft: spitz, abgerundet oder abgeschrägt</translation>
+    </message>
+    <message>
+        <source>Dash</source>
+        <translation type="unfinished">Strichelung</translation>
+    </message>
+    <message>
+        <source>Dash offset</source>
+        <translation type="unfinished">Strichversatz</translation>
     </message>
     <message>
         <source>Word highlight</source>
@@ -33383,6 +33495,26 @@ Wenn die Wiedergabe ruckelt, probiere eine andere Option.</translation>
     <message>
         <source>Line height, letter spacing, wrapping and bend</source>
         <translation>Zeilenhöhe, Zeichenabstand, Umbruch und Krümmung</translation>
+    </message>
+    <message>
+        <source>Text box</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Auto height</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fixed box</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Height follows the text. Drag the side handles to change wrapping.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Width and height are resized independently.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Line height</source>

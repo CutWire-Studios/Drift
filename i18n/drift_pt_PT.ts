@@ -4618,6 +4618,14 @@
         <translation>Entrada de legenda atualizada</translation>
     </message>
     <message>
+        <source>Change text box mode</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Text box mode updated</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Edit text style</source>
         <translation>Editar estilo de texto</translation>
     </message>
@@ -32769,12 +32777,116 @@ Se a reprodução engasgar, experimente outro.</translation>
         <translation>Espaço entre o texto e a extremidade da caixa de fundo</translation>
     </message>
     <message>
+        <source>Left</source>
+        <translation type="unfinished">Esquerda</translation>
+    </message>
+    <message>
+        <source>Top</source>
+        <translation type="unfinished">Superior</translation>
+    </message>
+    <message>
+        <source>Right</source>
+        <translation type="unfinished">Direita</translation>
+    </message>
+    <message>
+        <source>Bottom</source>
+        <translation type="unfinished">Inferior</translation>
+    </message>
+    <message>
         <source>Corner radius</source>
         <translation>Raio dos cantos</translation>
     </message>
     <message>
         <source>Roundness of the background box corners</source>
         <translation>Arredondamento dos cantos da caixa de fundo</translation>
+    </message>
+    <message>
+        <source>Border</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Draw a stroke around the background box</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Centre</source>
+        <translation type="unfinished">Centro</translation>
+    </message>
+    <message>
+        <source>Outside</source>
+        <translation type="unfinished">Externo</translation>
+    </message>
+    <message>
+        <source>Inside</source>
+        <translation type="unfinished">Interno</translation>
+    </message>
+    <message>
+        <source>Miter</source>
+        <translation type="unfinished">Esquadria</translation>
+    </message>
+    <message>
+        <source>Round</source>
+        <translation type="unfinished">Redonda</translation>
+    </message>
+    <message>
+        <source>Bevel</source>
+        <translation type="unfinished">Chanfro</translation>
+    </message>
+    <message>
+        <source>Solid</source>
+        <translation type="unfinished">Sólido</translation>
+    </message>
+    <message>
+        <source>Dashed</source>
+        <translation type="unfinished">Tracejado</translation>
+    </message>
+    <message>
+        <source>Dotted</source>
+        <translation type="unfinished">Pontilhado</translation>
+    </message>
+    <message>
+        <source>Dash-dot</source>
+        <translation type="unfinished">Traço e ponto</translation>
+    </message>
+    <message>
+        <source>Turn on Background to show its border</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose border colour</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Width</source>
+        <translation type="unfinished">Largura</translation>
+    </message>
+    <message>
+        <source>Opacity</source>
+        <translation type="unfinished">Opacidade</translation>
+    </message>
+    <message>
+        <source>Placement</source>
+        <translation type="unfinished">Posicionamento</translation>
+    </message>
+    <message>
+        <source>Blend</source>
+        <translation type="unfinished">Fusão</translation>
+    </message>
+    <message>
+        <source>Join</source>
+        <translation type="unfinished">Junção</translation>
+    </message>
+    <message>
+        <source>How the stroke turns a corner: sharp, rounded or cut off</source>
+        <translation type="unfinished">Como o traço vira uma esquina: aguda, arredondada ou cortada</translation>
+    </message>
+    <message>
+        <source>Dash</source>
+        <translation type="unfinished">Tracejado</translation>
+    </message>
+    <message>
+        <source>Dash offset</source>
+        <translation type="unfinished">Deslocamento do tracejado</translation>
     </message>
     <message>
         <source>Word highlight</source>
@@ -33383,6 +33495,26 @@ Se a reprodução engasgar, experimente outro.</translation>
     <message>
         <source>Line height, letter spacing, wrapping and bend</source>
         <translation>Altura da linha, espaçamento entre letras, quebra de texto e curvatura</translation>
+    </message>
+    <message>
+        <source>Text box</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Auto height</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fixed box</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Height follows the text. Drag the side handles to change wrapping.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Width and height are resized independently.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Line height</source>

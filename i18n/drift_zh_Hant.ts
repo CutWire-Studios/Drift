@@ -4606,6 +4606,14 @@
         <translation>字幕條目已更新</translation>
     </message>
     <message>
+        <source>Change text box mode</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Text box mode updated</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Edit text style</source>
         <translation>編輯文本樣式</translation>
     </message>
@@ -32637,12 +32645,116 @@ If playback stutters, try another.</source>
         <translation>文字與其背景框邊緣之間的間距</translation>
     </message>
     <message>
+        <source>Left</source>
+        <translation type="unfinished">左</translation>
+    </message>
+    <message>
+        <source>Top</source>
+        <translation type="unfinished">上</translation>
+    </message>
+    <message>
+        <source>Right</source>
+        <translation type="unfinished">右</translation>
+    </message>
+    <message>
+        <source>Bottom</source>
+        <translation type="unfinished">下</translation>
+    </message>
+    <message>
         <source>Corner radius</source>
         <translation>圓角半徑</translation>
     </message>
     <message>
         <source>Roundness of the background box corners</source>
         <translation>背景框角落的圓角程度</translation>
+    </message>
+    <message>
+        <source>Border</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Draw a stroke around the background box</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Centre</source>
+        <translation type="unfinished">居中</translation>
+    </message>
+    <message>
+        <source>Outside</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Inside</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Miter</source>
+        <translation type="unfinished">斜接</translation>
+    </message>
+    <message>
+        <source>Round</source>
+        <translation type="unfinished">圓角</translation>
+    </message>
+    <message>
+        <source>Bevel</source>
+        <translation type="unfinished">斜角</translation>
+    </message>
+    <message>
+        <source>Solid</source>
+        <translation type="unfinished">純色</translation>
+    </message>
+    <message>
+        <source>Dashed</source>
+        <translation type="unfinished">虛線</translation>
+    </message>
+    <message>
+        <source>Dotted</source>
+        <translation type="unfinished">點線</translation>
+    </message>
+    <message>
+        <source>Dash-dot</source>
+        <translation type="unfinished">點劃線</translation>
+    </message>
+    <message>
+        <source>Turn on Background to show its border</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose border colour</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Width</source>
+        <translation type="unfinished">寬度</translation>
+    </message>
+    <message>
+        <source>Opacity</source>
+        <translation type="unfinished">不透明度</translation>
+    </message>
+    <message>
+        <source>Placement</source>
+        <translation type="unfinished">位置</translation>
+    </message>
+    <message>
+        <source>Blend</source>
+        <translation type="unfinished">混合</translation>
+    </message>
+    <message>
+        <source>Join</source>
+        <translation type="unfinished">連接點</translation>
+    </message>
+    <message>
+        <source>How the stroke turns a corner: sharp, rounded or cut off</source>
+        <translation type="unfinished">描邊轉角方式：尖銳、圓弧或平切</translation>
+    </message>
+    <message>
+        <source>Dash</source>
+        <translation type="unfinished">虛線長度</translation>
+    </message>
+    <message>
+        <source>Dash offset</source>
+        <translation type="unfinished">虛線偏移</translation>
     </message>
     <message>
         <source>Word highlight</source>
@@ -33251,6 +33363,26 @@ If playback stutters, try another.</source>
     <message>
         <source>Line height, letter spacing, wrapping and bend</source>
         <translation>行高、字間距、換行與彎曲</translation>
+    </message>
+    <message>
+        <source>Text box</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Auto height</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fixed box</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Height follows the text. Drag the side handles to change wrapping.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Width and height are resized independently.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Line height</source>
