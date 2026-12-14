@@ -4694,6 +4694,38 @@
         <translation>Redimensionar texto</translation>
     </message>
     <message>
+        <source>This is not a saved style</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Apply saved text style</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Text style applied</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Reset to saved text style</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Update text style</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Unknown update scope</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No text element selected</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not update the text style</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Blend mode changed</source>
         <translation>Modo de fusão alterado</translation>
     </message>
@@ -25071,6 +25103,67 @@ Se a reprodução engasgar, experimente outro.</translation>
     </message>
 </context>
 <context>
+    <name>SavedTextStyleDialog</name>
+    <message>
+        <source>Update “%1”?</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Apply updated “%1” style?</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Update text elements using “%1”?</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Update style</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Apply updates</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Updating this style will overwrite the shared style “%1”.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Apply the updated style to other text elements in this project that use it?</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Apply the latest saved style to text elements in this project that reference it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Skip text elements with local style changes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>1 text element will update.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>%n text elements will update.</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>1 text element with local changes will be skipped.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>%n text elements with local changes will be skipped.</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>SceneDetectController</name>
     <message>
         <source>Already looking for scenes</source>
@@ -32506,6 +32599,22 @@ Se a reprodução engasgar, experimente outro.</translation>
         <translation>Renomear animação</translation>
     </message>
     <message>
+        <source>Reset to saved style?</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Reset style</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation type="unfinished">Cancelar</translation>
+    </message>
+    <message>
+        <source>Discard this text element’s local style changes and use the latest saved version of “%1”.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Rename</source>
         <translation>Renomear</translation>
     </message>
@@ -32998,12 +33107,36 @@ Se a reprodução engasgar, experimente outro.</translation>
         <translation>Tipo de letra, cor e efeito com um toque. Guarde o seu para o reutilizar.</translation>
     </message>
     <message>
+        <source>Update style…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save this look and choose which text elements using the style will update</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save as new…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save this text&apos;s style as a new reusable preset</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Save style…</source>
         <translation>Guardar estilo…</translation>
     </message>
     <message>
         <source>Save this text&apos;s style as a reusable preset</source>
         <translation>Guardar o estilo deste texto como uma predefinição reutilizável</translation>
+    </message>
+    <message>
+        <source>Update to latest</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Reset to saved style…</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Apply to all captions</source>
@@ -33661,6 +33794,10 @@ Se a reprodução engasgar, experimente outro.</translation>
         <translation>Personalizado</translation>
     </message>
     <message>
+        <source>%1 · Modified</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Text preset</source>
         <translation>Predefinição de texto</translation>
     </message>
@@ -33697,6 +33834,10 @@ Se a reprodução engasgar, experimente outro.</translation>
     <message>
         <source>Add at playhead</source>
         <translation>Adicionar no cursor de reprodução</translation>
+    </message>
+    <message>
+        <source>Apply Updates…</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Rename…</source>
