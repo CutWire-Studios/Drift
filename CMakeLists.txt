@@ -3673,13 +3673,16 @@ endif()
 if(Qt6LinguistTools_FOUND)
     # Catalogs, project/SRT errors and reverse-proxy messages live on driftengine/driftcore, which
     # qt_add_translations(drift) does not scan on its own. PortalScreenCapture is only compiled on
-    # Linux; listing it keeps the catalogues identical on every platform.
+    # Linux; listing it with src/ on the include path keeps its drift::PortalScreenCapture context
+    # identical on every platform.
     file(GLOB DRIFT_TS_FILES CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/i18n/drift_*.ts")
     qt_add_translations(drift
         TS_FILES
             "${CMAKE_SOURCE_DIR}/i18n/drift.ts"
             ${DRIFT_TS_FILES}
         RESOURCE_PREFIX "/i18n"
+        INCLUDE_DIRECTORIES
+            "${CMAKE_SOURCE_DIR}/src"
         SOURCES
             src/engine/packages/effects/EffectCatalog.cpp
             src/engine/packages/effects/EffectTemplateCatalog.cpp
