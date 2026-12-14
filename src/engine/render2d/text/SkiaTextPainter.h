@@ -93,6 +93,8 @@ struct TextPaintRequest
     // Also build `TextPainterResult::glyphIndex`. The set should be split into characters, or the
     // index tells words apart rather than glyphs.
     bool wantGlyphIndex = false;
+    // Keep the full-frame background anchored when padded glyphs align to their ink.
+    QPointF frameBackgroundOffset;
 };
 
 TextPainterResult makeTextPainter(const TextPaintRequest &request);

@@ -1753,8 +1753,11 @@ QRectF fillTextLayer(GpuLayer &layer, const drift::TextStyle &style, const QStri
     if (!makeTextRequest(request, style, text, layoutRect, renderScale, words, marks, windowStartUs, windowDurationUs,
                          timelineUs, projectFps, atRest, glyphIndex, worldScale, clipRotation))
         return {};
-    if (paddingInsideBounds && style.boxEnabled && !style.boxFrame)
+    if (paddingInsideBounds && style.boxEnabled) {
         request.layoutRect = alignPaddedInk(layoutRect, style, request.set->ink);
+        if (style.boxFrame)
+            request.frameBackgroundOffset = layoutRect.topLeft() - request.layoutRect.topLeft();
+    }
     *block = request.frame.block;
     if (setOut)
         *setOut = request.set;
@@ -3183,7 +3186,7 @@ FrameCompositor::TextEditGeometry FrameCompositor::textEditGeometry(const drift:
     }
     out.layoutRect = drift::text::textContentRect(out.boundsRect, style, clip.textPaddingInsideBounds, out.contentScale);
     out.set = textFragments(style, renderedText, out.layoutRect, out.contentScale, marks);
-    if (out.set && clip.textPaddingInsideBounds && style.boxEnabled && !style.boxFrame)
+    if (out.set && clip.textPaddingInsideBounds && style.boxEnabled)
         out.layoutRect = alignPaddedInk(out.layoutRect, style, out.set->ink);
 #else
     Q_UNUSED(renderedText);
