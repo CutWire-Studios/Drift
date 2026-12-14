@@ -37,13 +37,13 @@ Popup {
     function _refresh() {
         if (_grabbing || !parent || !parent.parent)
             return
-        _grabbing = true
         const target = parent.parent
-        target.grabToImage(function (result) {
+        // Qt already scales the grab to the window's device pixel ratio.
+        _grabbing = target.grabToImage(function (result) {
             root._grabbing = false
             root._grab = result
             root._sample()
-        }, Qt.size(Math.round(target.width * area.dpr), Math.round(target.height * area.dpr)))
+        })
     }
 
     function _sample() {
