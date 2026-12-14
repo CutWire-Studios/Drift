@@ -1637,18 +1637,7 @@ void AppController::applyTextStylePatch(drift::TextStyle &s, const QVariantMap &
     applyLegacyTextAnimationPatch(&s.animation, QStringLiteral("animIn"), m.value(QStringLiteral("animIn")).toMap());
     applyLegacyTextAnimationPatch(&s.animation, QStringLiteral("animOut"), m.value(QStringLiteral("animOut")).toMap());
 
-    // A hand-edited style is no longer the pack it came from, so the picker stops showing one as
-    // selected. Alignment and wrapping are layout, not look, and leave the pack intact.
-    static const QSet<QString> kLayoutOnlyKeys = {QStringLiteral("align"), QStringLiteral("valign"),
-                                                  QStringLiteral("wordWrap"), QStringLiteral("scroll"),
-                                                  QStringLiteral("scrollEnterOffscreen"),
-                                                  QStringLiteral("scrollExitOffscreen")};
-    for (auto it = m.constBegin(); it != m.constEnd(); ++it) {
-        if (!kLayoutOnlyKeys.contains(it.key())) {
-            s.packId.clear();
-            break;
-        }
-    }
+    // Keep the originating preset so the inspector can show changes and update matching clips.
 }
 
 namespace {
@@ -1683,6 +1672,7 @@ void AppController::applyTextPreset(int trackIndex, int clipIndex, const QString
     const drift::TextStyle old = clip.textStyle;
     clip.textStyle = preset->style;
     clip.textStyle.packId = presetId;
+    clip.textStyle.presetStyleFingerprint = drift::textPresetStyleFingerprint(clip.textStyle);
     clip.textStyle.scroll = old.scroll;
     clip.textStyle.scrollEnterOffscreen = old.scrollEnterOffscreen;
     clip.textStyle.scrollExitOffscreen = old.scrollExitOffscreen;
@@ -1755,6 +1745,7 @@ QString AppController::saveTextStyleAsPreset(int trackIndex, int clipIndex, cons
     // instead of continuing to read "Custom".
     const drift::Project before = m_project;
     clip.textStyle.packId = presetId;
+    clip.textStyle.presetStyleFingerprint = drift::textPresetStyleFingerprint(clip.textStyle);
     pushProjectEdit(before, tr("Save text style"));
     finishEdit(tr("Text style saved"));
     return presetId;
@@ -2015,6 +2006,184 @@ double AppController::textAutoHeight(int trackIndex, int clipIndex, double width
     const double sy = qMax(1e-6, qAbs(layout.scaleY));
     return drift::text::naturalTextBoxSize(renderedText, style, qMax(1.0, widthPixels) * sx,
         clip.textPaddingInsideBounds, qMin(sx, sy), drift::text::wordMarksFromRoles(clip.textWordRoles)).height() / sy;
+}
+
+namespace {
+
+bool usesTextPreset(const drift::Clip &clip, const QString &presetId)
+{
+    return (clip.type == drift::ClipType::Text || clip.type == drift::ClipType::Subtitle)
+           && clip.textStyle.packId == presetId;
+}
+
+void copySavedLook(drift::Clip &clip, const drift::TextStyle &look, const QString &fingerprint)
+{
+    drift::TextStyle next = look;
+    next.packId = clip.textStyle.packId;
+    next.presetStyleFingerprint = fingerprint;
+    next.keyframes = clip.textStyle.keyframes;
+    next.scroll = clip.textStyle.scroll;
+    next.scrollEnterOffscreen = clip.textStyle.scrollEnterOffscreen;
+    next.scrollExitOffscreen = clip.textStyle.scrollExitOffscreen;
+    clip.textStyle = std::move(next);
+}
+
+struct PresetTargetCounts
+{
+    int update = 0;
+    int local = 0;
+};
+
+PresetTargetCounts applyLookToReferences(drift::Project &project, const drift::TextPreset &previous,
+                                        const drift::TextStyle &look, const QString &sourceId,
+                                        bool skipLocalChanges)
+{
+    const QString previousFingerprint = drift::textPresetStyleFingerprint(previous.style);
+    const QString nextFingerprint = drift::textPresetStyleFingerprint(look);
+    PresetTargetCounts counts;
+    project.forEachTrackList([&](QList<drift::Track> &tracks) {
+        for (drift::Track &track : tracks) {
+            for (drift::Clip &clip : track.clips) {
+                if (clip.id == sourceId || !usesTextPreset(clip, previous.id))
+                    continue;
+                const auto state = drift::textPresetReferenceState(clip.textStyle, previous,
+                                                                  previousFingerprint);
+                if (skipLocalChanges && state == drift::TextPresetReferenceState::Modified) {
+                    ++counts.local;
+                    continue;
+                }
+                if (drift::textPresetStyleFingerprint(clip.textStyle) == nextFingerprint)
+                    continue;
+                copySavedLook(clip, look, nextFingerprint);
+                ++counts.update;
+            }
+        }
+    });
+    return counts;
+}
+
+} // namespace
+
+QVariantMap AppController::textPresetStatus(int trackIndex, int clipIndex) const
+{
+    const drift::Clip *clip = textClipAt(trackIndex, clipIndex);
+    if (!clip)
+        return {};
+    const auto preset = drift::textPresetForId(clip->textStyle.packId);
+    if (!preset)
+        return {};
+    const auto state = drift::textPresetReferenceState(clip->textStyle, *preset,
+                                                      drift::textPresetStyleFingerprint(preset->style));
+    return {{QStringLiteral("id"), preset->id},
+            {QStringLiteral("label"), preset->label},
+            {QStringLiteral("hasOrigin"), true},
+            {QStringLiteral("isUser"), drift::isUserTextPresetId(preset->id)},
+            {QStringLiteral("modified"), state == drift::TextPresetReferenceState::Modified},
+            {QStringLiteral("outdated"), state == drift::TextPresetReferenceState::Outdated}};
+}
+
+QVariantMap AppController::textPresetTargets(const QString &id, int trackIndex, int clipIndex) const
+{
+    const auto preset = drift::TextPresetStore::instance().presetForId(id);
+    if (!preset)
+        return {};
+    const drift::Clip *source = textClipAt(trackIndex, clipIndex);
+    const QString oldFingerprint = drift::textPresetStyleFingerprint(preset->style);
+    const QString nextFingerprint = source ? drift::textPresetStyleFingerprint(source->textStyle)
+                                          : oldFingerprint;
+    PresetTargetCounts counts;
+    m_project.forEachTrackList([&](const QList<drift::Track> &tracks) {
+        for (const drift::Track &track : tracks) {
+            for (const drift::Clip &clip : track.clips) {
+                if (&clip == source || !usesTextPreset(clip, id))
+                    continue;
+                const auto state = drift::textPresetReferenceState(clip.textStyle, *preset, oldFingerprint);
+                if (state == drift::TextPresetReferenceState::Modified)
+                    ++counts.local;
+                else if (drift::textPresetStyleFingerprint(clip.textStyle) != nextFingerprint)
+                    ++counts.update;
+            }
+        }
+    });
+    return {{QStringLiteral("label"), preset->label},
+            {QStringLiteral("matchingCount"), counts.update},
+            {QStringLiteral("modifiedCount"), counts.local}};
+}
+
+QVariantMap AppController::applySavedTextPreset(const QString &id, bool skipLocalChanges)
+{
+    const auto preset = drift::TextPresetStore::instance().presetForId(id);
+    if (!preset)
+        return {{QStringLiteral("ok"), false}, {QStringLiteral("error"), tr("This is not a saved style")}};
+    const drift::Project before = m_project;
+    const auto counts = applyLookToReferences(m_project, *preset, preset->style, {}, skipLocalChanges);
+    if (counts.update > 0) {
+        pushProjectEdit(before, tr("Apply saved text style"));
+        finishEdit(tr("Text style applied"));
+    }
+    return {{QStringLiteral("ok"), true},
+            {QStringLiteral("updatedCount"), counts.update},
+            {QStringLiteral("preservedCount"), counts.local}};
+}
+
+bool AppController::refreshTextStyle(int trackIndex, int clipIndex, bool resetLocalChanges)
+{
+    drift::Clip *clip = textClipAt(trackIndex, clipIndex);
+    if (!clip)
+        return false;
+    const auto preset = drift::textPresetForId(clip->textStyle.packId);
+    if (!preset)
+        return false;
+    const QString latest = drift::textPresetStyleFingerprint(preset->style);
+    const auto state = drift::textPresetReferenceState(clip->textStyle, *preset, latest);
+    if (state == drift::TextPresetReferenceState::Current
+        || (!resetLocalChanges && state == drift::TextPresetReferenceState::Modified))
+        return false;
+
+    const drift::Project before = m_project;
+    // The snapshot shares the track storage; get a writable pointer after copying it.
+    clip = textClipAt(trackIndex, clipIndex);
+    copySavedLook(*clip, preset->style, latest);
+    pushProjectEdit(before, resetLocalChanges ? tr("Reset to saved text style") : tr("Update text style"));
+    finishEdit(tr("Text style applied"));
+    return true;
+}
+
+QVariantMap AppController::updateTextStylePreset(int trackIndex, int clipIndex, const QString &scope)
+{
+    if (scope != QLatin1String("matching") && scope != QLatin1String("all")
+        && scope != QLatin1String("preset"))
+        return {{QStringLiteral("ok"), false}, {QStringLiteral("error"), tr("Unknown update scope")}};
+    const drift::Clip *source = textClipAt(trackIndex, clipIndex);
+    if (!source)
+        return {{QStringLiteral("ok"), false}, {QStringLiteral("error"), tr("No text element selected")}};
+
+    const QString sourceId = source->id;
+    const QString presetId = source->textStyle.packId;
+    const auto previous = drift::TextPresetStore::instance().presetForId(presetId);
+    if (!previous)
+        return {{QStringLiteral("ok"), false}, {QStringLiteral("error"), tr("This is not a saved style")}};
+
+    const drift::TextStyle savedStyle = drift::savedTextPresetStyle(source->textStyle);
+    if (!drift::TextPresetStore::instance().update(presetId, savedStyle)) {
+        setLastMessage(tr("Could not update the text style"), QStringLiteral("error"));
+        return {{QStringLiteral("ok"), false},
+                {QStringLiteral("error"), tr("Could not update the text style")}};
+    }
+
+    const drift::Project before = m_project;
+    textClipAt(trackIndex, clipIndex)->textStyle.presetStyleFingerprint
+        = drift::textPresetStyleFingerprint(savedStyle);
+    const auto counts = scope == QLatin1String("preset")
+        ? PresetTargetCounts{}
+        : applyLookToReferences(m_project, *previous, savedStyle, sourceId, scope == QLatin1String("matching"));
+
+    emit userTextPresetsChanged();
+    pushProjectEdit(before, tr("Update text style"));
+    finishEdit(tr("Text style updated"));
+    return {{QStringLiteral("ok"), true},
+            {QStringLiteral("updatedCount"), counts.update},
+            {QStringLiteral("preservedCount"), counts.local}};
 }
 
 void AppController::setClipBlendMode(int trackIndex, int clipIndex, const QString &mode)

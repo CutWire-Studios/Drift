@@ -22,6 +22,13 @@ Item {
                                          && (clipKind === "text" || clipKind === "subtitle" || clipKind === "generator")
     readonly property textStyleView textStyle: clipData.textStyle
 
+    property int userStyleRevision: 0
+    readonly property var presetStatus: {
+        void clipDataRevision
+        void userStyleRevision
+        return hasTextStyle ? EditorState.textPresetStatus(EditorState.selectedTrack, EditorState.selectedClip) : ({})
+    }
+
     // The selected family's real weight ladder — never an invented one. Single-weight display faces
     // (Anton, Bebas Neue, Pacifico...) expose exactly one entry and no italic.
     readonly property var fontFamilyInfo: {
@@ -182,6 +189,24 @@ Item {
         previewStopTimer.stop()
         EditorState.playing = false
     }
+    function openUpdateStyle() {
+        const track = EditorState.selectedTrack
+        const index = EditorState.selectedClip
+        updateStyleDialog.targetTrack = track
+        updateStyleDialog.targetIndex = index
+        updateStyleDialog.targetId = root.clipData.id
+        updateStyleDialog.presetId = root.presetStatus.id
+        updateStyleDialog.openFor({ label: root.presetStatus.label })
+    }
+
+    function openResetStyle() {
+        resetStyleDialog.targetTrack = EditorState.selectedTrack
+        resetStyleDialog.targetIndex = EditorState.selectedClip
+        resetStyleDialog.targetId = root.clipData.id
+        resetStyleDialog.styleLabel = root.presetStatus.label
+        resetStyleDialog.open()
+    }
+
     function openSaveStyle() {
         saveStyleDialog.openWith(qsTr("Save text style"),
                                  qsTr("My style %1").arg(EditorState.userTextPresets().length + 1))
@@ -489,6 +514,62 @@ Item {
     Connections {
         target: EditorState
         function onUserTextAnimationPresetsChanged() { root.userAnimTick++ }
+        function onUserTextPresetsChanged() { root.userStyleRevision++ }
+    }
+
+    SavedTextStyleDialog {
+        id: updateStyleDialog
+        saving: true
+        property int targetTrack: -1
+        property int targetIndex: -1
+        property string targetId: ""
+        property string presetId: ""
+        property bool offerApply: false
+
+        onConfirmed: {
+            if (EditorState.clipAt(targetTrack, targetIndex).id !== targetId
+                || EditorState.textPresetStatus(targetTrack, targetIndex).id !== presetId)
+                return
+            offerApply = EditorState.updateTextStylePreset(targetTrack, targetIndex, "preset").ok
+        }
+
+        onClosed: {
+            if (!offerApply)
+                return
+            offerApply = false
+            applyUpdatedStyleDialog.presetId = presetId
+            applyUpdatedStyleDialog.openFor(EditorState.textPresetTargets(presetId, -1, -1))
+        }
+    }
+
+    SavedTextStyleDialog {
+        id: applyUpdatedStyleDialog
+        afterUpdate: true
+        property string presetId: ""
+        onConfirmed: skipLocalChanges => EditorState.applySavedTextPreset(presetId, skipLocalChanges)
+    }
+
+    ThemedDialog {
+        id: resetStyleDialog
+        title: qsTr("Reset to saved style?")
+        acceptText: qsTr("Reset style")
+        rejectText: qsTr("Cancel")
+        property int targetTrack: -1
+        property int targetIndex: -1
+        property string targetId: ""
+        property string styleLabel: ""
+        contentItem: Text {
+            text: qsTr("Discard this text element’s local style changes and use the latest saved version of “%1”.")
+                .arg(resetStyleDialog.styleLabel)
+            wrapMode: Text.WordWrap
+            color: Theme.c.textInspectorPresetSection.foregroundMuted
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontSizeSm
+        }
+        onAccepted: {
+            if (EditorState.clipAt(targetTrack, targetIndex).id === targetId)
+                EditorState.refreshTextStyle(targetTrack, targetIndex, true)
+        }
     }
 
     NameDialog {

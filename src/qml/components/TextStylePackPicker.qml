@@ -8,6 +8,7 @@ Item {
     id: root
 
     property string packId: ""
+    property bool modified: false
     signal packPicked(string packId)
 
     readonly property list<textPresetView> presets: EditorState.textPresets()
@@ -46,11 +47,11 @@ Item {
             return qsTr("Custom")
         for (let i = 0; i < root.userPresets.length; ++i) {
             if (root.userPresets[i].id === root.packId)
-                return root.userPresets[i].label
+                return root.modified ? qsTr("%1 · Modified").arg(root.userPresets[i].label) : root.userPresets[i].label
         }
         for (let j = 0; j < root.presets.length; ++j) {
             if (root.presets[j].id === root.packId)
-                return root.presets[j].label
+                return root.modified ? qsTr("%1 · Modified").arg(root.presets[j].label) : root.presets[j].label
         }
         return qsTr("Custom")
     }

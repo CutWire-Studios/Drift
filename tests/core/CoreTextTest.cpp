@@ -579,6 +579,19 @@ void CoreTest::userTextPresetsRoundTrip()
             == drift::textStyleToJson(expected));
     QFile::remove(exportPath);
 
+    drift::TextStyle edited = expected;
+    edited.boxEnabled = true;
+    edited.pixelSize = 37.0;
+    QVERIFY(store.update(id, edited));
+    QVERIFY(!store.update(QStringLiteral("user:missing"), edited));
+    store.reload();
+    const auto updated = store.presetForId(id);
+    QVERIFY(updated.has_value());
+    QCOMPARE(updated->label, QStringLiteral("Renamed"));
+    QCOMPARE(updated->sampleText, QStringLiteral("Hello there"));
+    QCOMPARE(updated->style.pixelSize, 37.0);
+    QCOMPARE(store.presetForId(importedId)->style.pixelSize, expected.pixelSize);
+
     QVERIFY(store.remove(id));
     QVERIFY(!store.remove(id));
     store.reload();

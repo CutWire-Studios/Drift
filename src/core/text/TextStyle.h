@@ -159,7 +159,8 @@ QJsonObject captionLayoutToJson(const CaptionLayout &layout);
 
 struct TextStyle
 {
-    QString packId; // last applied style pack; cleared once the style is hand-edited
+    QString packId; // saved style this element references
+    QString presetStyleFingerprint; // base look last applied to this element
     QString fontFamily = QStringLiteral("Inter");
     int pixelSize = 64; // at project height
     int fontWeight = 700; // 1..1000; static fonts snap to their nearest face, variable fonts use it as wght
@@ -337,6 +338,7 @@ struct TextPreset
     QStringList tags; // gallery chips: trending, word-pop, karaoke, box, minimal, emoji, cinematic
     bool builtIn = true;
     bool fromAddon = false;
+    QStringList earlierStyleFingerprints; // look revisions for projects that predate reference fingerprints
 };
 
 bool textPresetIsCaption(const TextPreset &preset);

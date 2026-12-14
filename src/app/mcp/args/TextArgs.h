@@ -207,6 +207,28 @@ struct ListUserTextPresetsArgs
 {
 };
 
+struct UpdateTextPresetArgs
+{
+    std::optional<QString> clip;
+    std::optional<int> track;
+    std::optional<int> index;
+    QString scope = QStringLiteral("matching");
+};
+
+struct ApplySavedTextPresetArgs
+{
+    QString preset;
+    std::optional<bool> skipLocalChanges;
+};
+
+struct RefreshTextStyleArgs
+{
+    std::optional<QString> clip;
+    std::optional<int> track;
+    std::optional<int> index;
+    std::optional<bool> resetLocalChanges;
+};
+
 struct SaveTextPresetArgs
 {
     std::optional<QString> clip;

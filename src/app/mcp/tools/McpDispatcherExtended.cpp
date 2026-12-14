@@ -3402,6 +3402,40 @@ QJsonObject McpDispatcher::opListUserTextPresets(const ListUserTextPresetsArgs &
     return ok({{QStringLiteral("presets"), compactCatalogList(drift::json::toVariantList(m_controller->userTextPresets()))}});
 }
 
+QJsonObject McpDispatcher::opUpdateTextPreset(const UpdateTextPresetArgs &args)
+{
+    const ClipRef ref = resolveClip(clipRef(args));
+    if (!ref.valid())
+        return clipRefError(clipRef(args));
+    if (const QJsonObject wrong = requireKind(ref, {QStringLiteral("text"), QStringLiteral("subtitle")},
+                                              "update_text_preset"); !wrong.isEmpty())
+        return wrong;
+    const auto result = m_controller->updateTextStylePreset(ref.track, ref.clip, args.scope);
+    if (!result.value(QStringLiteral("ok")).toBool())
+        return err("bad_args", result.value(QStringLiteral("error")).toString());
+    return QJsonObject::fromVariantMap(result);
+}
+
+QJsonObject McpDispatcher::opApplySavedTextPreset(const ApplySavedTextPresetArgs &args)
+{
+    const QVariantMap result = m_controller->applySavedTextPreset(args.preset, args.skipLocalChanges.value_or(true));
+    if (!result.value(QStringLiteral("ok")).toBool())
+        return err("bad_args", result.value(QStringLiteral("error")).toString());
+    return QJsonObject::fromVariantMap(result);
+}
+
+QJsonObject McpDispatcher::opRefreshTextStyle(const RefreshTextStyleArgs &args)
+{
+    const ClipRef ref = resolveClip(clipRef(args));
+    if (!ref.valid())
+        return clipRefError(clipRef(args));
+    if (const QJsonObject wrong = requireKind(ref, {QStringLiteral("text"), QStringLiteral("subtitle")},
+                                              "refresh_text_style"); !wrong.isEmpty())
+        return wrong;
+    const bool updated = m_controller->refreshTextStyle(ref.track, ref.clip, args.resetLocalChanges.value_or(false));
+    return ok({{QStringLiteral("updated"), updated}});
+}
+
 QJsonObject McpDispatcher::opSaveTextPreset(const SaveTextPresetArgs &args)
 {
     const ClipRef ref = resolveClip(clipRef(args));

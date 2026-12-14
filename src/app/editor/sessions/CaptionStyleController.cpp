@@ -142,6 +142,8 @@ void CaptionStyleController::previewStyle(int track, int clip, const QString &st
     }
     drift::TextStyle next = *preset;
     next.packId = styleId;
+    if (!styleId.isEmpty())
+        next.presetStyleFingerprint = drift::textPresetStyleFingerprint(next);
     next.scroll = m_previewBackup.scroll;
     next.scrollEnterOffscreen = m_previewBackup.scrollEnterOffscreen;
     next.scrollExitOffscreen = m_previewBackup.scrollExitOffscreen;
@@ -293,7 +295,10 @@ void CaptionStyleController::setCustomization(int track, int clip, const QVarian
         s.caption.autoEmphasis = m.value(QStringLiteral("autoEmphasis")).toBool();
     if (has("positionY"))
         s.caption.positionY = std::clamp(m.value(QStringLiteral("positionY")).toDouble(), -1.0, 1.0);
-    s.packId.clear();
+    if (!drift::isUserTextPresetId(s.packId)) {
+        s.packId.clear();
+        s.presetStyleFingerprint.clear();
+    }
     m_app->emitPreviewEdit(track, clip, {QStringLiteral("style.*")});
     emit appliedChanged();
 }

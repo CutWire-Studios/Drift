@@ -1586,6 +1586,11 @@ public:
     Q_INVOKABLE int titleTemplateSelectionCount() const;
     Q_INVOKABLE bool deleteUserTitleTemplate(const QString &templateId);
     Q_INVOKABLE QString saveTextStyleAsPreset(int trackIndex, int clipIndex, const QString &label);
+    Q_INVOKABLE QVariantMap textPresetStatus(int trackIndex, int clipIndex) const;
+    Q_INVOKABLE QVariantMap textPresetTargets(const QString &id, int trackIndex, int clipIndex) const;
+    Q_INVOKABLE QVariantMap applySavedTextPreset(const QString &id, bool skipLocalChanges);
+    Q_INVOKABLE bool refreshTextStyle(int trackIndex, int clipIndex, bool resetLocalChanges);
+    Q_INVOKABLE QVariantMap updateTextStylePreset(int trackIndex, int clipIndex, const QString &scope);
     Q_INVOKABLE bool renameUserTextPreset(const QString &presetId, const QString &label);
     Q_INVOKABLE bool deleteUserTextPreset(const QString &presetId);
     Q_INVOKABLE bool exportUserTextPreset(const QString &presetId, const QUrl &fileUrl);
@@ -3233,6 +3238,7 @@ protected:
         drift::TimeUs playheadUs = 0;
     } m_transitionPreview;
     drift::Clip *textClipAt(int trackIndex, int clipIndex);
+    const drift::Clip *textClipAt(int trackIndex, int clipIndex) const;
     // A text, subtitle or shape clip: anything that carries a shading stack.
     drift::Clip *styledClipAt(int trackIndex, int clipIndex, bool textOnly = false);
     static void applyTextStylePatch(drift::TextStyle &style, const QVariantMap &patch);

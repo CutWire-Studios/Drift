@@ -131,7 +131,7 @@ void GeneratorsTest::kindsAndPresetsAreConsistent()
 
 void GeneratorsTest::projectRoundTrip()
 {
-    QCOMPARE(Project::kCurrentVersion, 50);
+    QCOMPARE(Project::kCurrentVersion, 51);
     Project project;
     project.tracks().clear();
     Track track;
