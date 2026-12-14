@@ -288,7 +288,7 @@ public:
           m_grouping(request.anchorGrouping),
           m_alignment(request.anchorAlignment), m_activeWord(request.activeWordIndex), m_fx(std::move(fx)),
           m_pass(request.fillPass), m_layerFrom(request.layerFrom), m_layerTo(request.layerTo),
-          m_frameRect(QPointF(0, 0), request.layoutRect.size()), m_grains(std::move(grains))
+          m_frameRect(request.frameBackgroundOffset, request.layoutRect.size()), m_grains(std::move(grains))
     {
         m_style.keyframes.clear();
         for (int r = 0; r < kWordRoleCount; ++r)
@@ -1385,6 +1385,7 @@ TextPainterResult makeTextPainter(const TextPaintRequest &request)
                             + env.maxGrow * qMax(request.layoutRect.width(), request.layoutRect.height()) * 0.5
                             + env.maxExtraPx;
     double bleed = (text::bleedFor(style) + style.pixelSize * (maxWordScale - 1.0)) * scale + envelope;
+    bleed += qMax(qAbs(request.frameBackgroundOffset.x()), qAbs(request.frameBackgroundOffset.y()));
     const double worldScale = request.worldScale > 0.0 ? request.worldScale : scale;
     bool longShadow = false;
     for (const TextShadingLayer &layer : style.layers) {
@@ -1416,6 +1417,7 @@ TextPainterResult makeTextPainter(const TextPaintRequest &request)
     const auto keyFor = [&](const TextPaintRequest &r) {
         return cacheable ? qHashMulti(request.set->key, text::styleHash(style), imageW, imageH, qRound(scale * 1000.0),
                                       request.frame.poseHash, activeWord, fx.hash, static_cast<int>(r.fillPass),
+                                      r.frameBackgroundOffset.x(), r.frameBackgroundOffset.y(),
                                       longShadow ? qRound(worldScale * 1000.0) : 0,
                                       longShadow ? qRound(request.clipRotationDeg * 100.0) : 0, r.layerFrom, r.layerTo)
                          : 0;
