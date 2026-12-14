@@ -38,7 +38,9 @@ ThemedDialog {
         _sat = c.hsvSaturation
         _val = c.hsvValue
         _alpha = c.a
-        _apply()
+        selectedColor = c
+        if (!hexField.activeFocus)
+            hexField.text = _hex(c)
     }
 
     function _apply() {
@@ -211,15 +213,17 @@ ThemedDialog {
             ThemedTextField {
                 id: hexField
                 width: parent.width - compare.width - pickButton.width - parent.spacing * 2
-                readonly property bool validHex: /^#?([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(text.trim())
+                function isValidHex(value) {
+                    return /^#?(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(value)
+                }
+                readonly property bool validHex: isValidHex(text.trim())
                 errorText: validHex || text.length === 0 ? "" : qsTr("Enter a color like #FF0000")
                 inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
                 Accessible.name: qsTr("Hex colour")
                 onTextEdited: {
-                    if (!validHex)
-                        return
-                    const t = text.trim()
-                    root._load(Qt.color(t.startsWith("#") ? t : "#" + t))
+                    const value = text.trim()
+                    if (isValidHex(value))
+                        root._load(Qt.color(value.startsWith("#") ? value : "#" + value))
                 }
                 onEditingFinished: text = root._hex(root.selectedColor)
             }
@@ -237,12 +241,7 @@ ThemedDialog {
 
     ColorEyedropper {
         id: eyedropper
-        onPicked: (value) => {
-            const a = root._alpha
-            root._load(value)
-            root._alpha = a
-            root._apply()
-        }
+        onPicked: value => root._load(Qt.rgba(value.r, value.g, value.b, root._alpha))
         onClosed: {
             root.eyedropperEnded()
             root.dim = true
