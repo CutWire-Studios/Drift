@@ -4590,6 +4590,38 @@
         <translation>تغيير حجم النص</translation>
     </message>
     <message>
+        <source>This is not a saved style</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Apply saved text style</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Text style applied</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Reset to saved text style</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Update text style</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Unknown update scope</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No text element selected</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not update the text style</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Blend mode changed</source>
         <translation>تم تغيير وضع المزج</translation>
     </message>
@@ -25534,6 +25566,75 @@ If playback stutters, try another.</source>
     </message>
 </context>
 <context>
+    <name>SavedTextStyleDialog</name>
+    <message>
+        <source>Update “%1”?</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Apply updated “%1” style?</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Update text elements using “%1”?</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Update style</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Apply updates</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Updating this style will overwrite the shared style “%1”.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Apply the updated style to other text elements in this project that use it?</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Apply the latest saved style to text elements in this project that reference it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Skip text elements with local style changes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>1 text element will update.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>%n text elements will update.</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>1 text element with local changes will be skipped.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>%n text elements with local changes will be skipped.</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>SceneDetectController</name>
     <message>
         <source>Already looking for scenes</source>
@@ -33029,6 +33130,22 @@ If playback stutters, try another.</source>
         <translation>إعادة تسمية التحريك</translation>
     </message>
     <message>
+        <source>Reset to saved style?</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Reset style</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation type="unfinished">إلغاء</translation>
+    </message>
+    <message>
+        <source>Discard this text element’s local style changes and use the latest saved version of “%1”.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Rename</source>
         <translation>إعادة التسمية</translation>
     </message>
@@ -33625,12 +33742,36 @@ If playback stutters, try another.</source>
         <translation>الخط واللون والتأثير بنقرة واحدة. احفظ نمطك الخاص لإعادة استخدامه.</translation>
     </message>
     <message>
+        <source>Update style…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save this look and choose which text elements using the style will update</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save as new…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save this text&apos;s style as a new reusable preset</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Save style…</source>
         <translation>حفظ النمط…</translation>
     </message>
     <message>
         <source>Save this text&apos;s style as a reusable preset</source>
         <translation>حفظ نمط هذا النص كإعداد مسبق قابل لإعادة الاستخدام</translation>
+    </message>
+    <message>
+        <source>Update to latest</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Reset to saved style…</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Apply to all captions</source>
@@ -34308,6 +34449,10 @@ If playback stutters, try another.</source>
         <translation>مخصص</translation>
     </message>
     <message>
+        <source>%1 · Modified</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Text preset</source>
         <translation>إعداد مسبق للنص</translation>
     </message>
@@ -34344,6 +34489,10 @@ If playback stutters, try another.</source>
     <message>
         <source>Add at playhead</source>
         <translation>إضافة عند مؤشر التشغيل</translation>
+    </message>
+    <message>
+        <source>Apply Updates…</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Rename…</source>
