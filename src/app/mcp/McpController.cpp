@@ -592,6 +592,11 @@ QJsonObject mcpDetailRow(const QVariantMap &clipMap, const QVariantMap &transfor
             style.remove(QStringLiteral("lookId"));
             style.remove(QStringLiteral("lookParams"));
         }
+        if (!style.value(QStringLiteral("boxEnabled")).toBool()) {
+            for (const char *key : {"boxEnabled", "boxColor", "boxPadding", "boxPaddingLeft", "boxPaddingTop",
+                                    "boxPaddingRight", "boxPaddingBottom", "boxRadius", "boxBorder", "boxFrame"})
+                style.remove(QLatin1String(key));
+        }
         QVariantMap animation = style.value(QStringLiteral("animation")).toMap();
         if (!animation.value(QStringLiteral("caret")).toMap().value(QStringLiteral("enabled")).toBool())
             animation.remove(QStringLiteral("caret"));
