@@ -613,7 +613,7 @@ ManipOverlay {
                 HandleKnob {
                     visible: pointGrips.live && pointGrips.info.sw > pointGrips.info.pw + 1
                     shape: "diamond"
-                    cursor: "resize:" + (45 + pointGrips.clipRotation)
+                    cursor: "resize-native:" + (45 + pointGrips.clipRotation)
                     x: (pointGrips.info.x || 0) + (pointGrips.info.sw || 0) / 2 - width / 2
                     y: (pointGrips.info.y || 0) + (pointGrips.info.sh || 0) / 2 - height / 2
                     onPressed: (point, modifiers, device) => root.beginDrag("search", pointGrips.index, point, false, device)
@@ -624,7 +624,7 @@ ManipOverlay {
                 HandleKnob {
                     visible: pointGrips.live
                     shape: "square"
-                    cursor: "resize:" + (45 + pointGrips.clipRotation)
+                    cursor: "resize-native:" + (45 + pointGrips.clipRotation)
                     x: (pointGrips.info.x || 0) + (pointGrips.info.pw || 0) / 2 - width / 2
                     y: (pointGrips.info.y || 0) + (pointGrips.info.ph || 0) / 2 - height / 2
                     onPressed: (point, modifiers, device) => root.beginDrag("pattern", pointGrips.index, point, false, device)

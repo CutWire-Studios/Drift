@@ -15,10 +15,13 @@
 #include "ui/manip/PathEditCore.h"
 #include "ui/manip/SnapService.h"
 #include "ui/manip/StrokeSmoother.h"
+#include "ui/preview/ToolCursor.h"
 
+#include <QCursor>
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QPainterPath>
+#include <QQuickItem>
 
 #include <cmath>
 #include <numbers>
@@ -1792,6 +1795,42 @@ private slots:
         QVERIFY(s.setSelectedSmooth(false));
         p = s.points()[1];
         QCOMPARE(p.outDx, 0.0);
+    }
+
+    void toolCursorMapsNativeResizeAndRotate()
+    {
+        QQuickItem item;
+        ToolCursor cursor;
+        cursor.setTarget(&item);
+
+        const auto expectShape = [&](const char *name, Qt::CursorShape expected) {
+            cursor.setShape(QLatin1String(name));
+            QCOMPARE(item.cursor().shape(), expected);
+        };
+
+        expectShape("resize-native:0", Qt::SizeHorCursor);
+        expectShape("resize-native:20", Qt::SizeHorCursor);
+        expectShape("resize-native:23", Qt::SizeFDiagCursor);
+        expectShape("resize-native:45", Qt::SizeFDiagCursor);
+        expectShape("resize-native:68", Qt::SizeVerCursor);
+        expectShape("resize-native:90", Qt::SizeVerCursor);
+        expectShape("resize-native:135", Qt::SizeBDiagCursor);
+        expectShape("resize-native:179", Qt::SizeHorCursor);
+        expectShape("resize-native:-45", Qt::SizeBDiagCursor);
+        expectShape("resize-native:-1", Qt::SizeHorCursor);
+        expectShape("resize-native:225", Qt::SizeFDiagCursor);
+
+        expectShape("resize:45", Qt::SizeFDiagCursor);
+        expectShape("resize:20", Qt::BitmapCursor);
+        QVERIFY(!item.cursor().pixmap().isNull());
+
+        expectShape("rotate", Qt::BitmapCursor);
+        QVERIFY(!item.cursor().pixmap().isNull());
+
+        expectShape("busy", Qt::BusyCursor);
+
+        cursor.setShape(QString());
+        QCOMPARE(item.cursor().shape(), Qt::ArrowCursor);
     }
 };
 

@@ -101,7 +101,7 @@ void drawRotateArrow(QPainter &p)
     path.lineTo(kCenter, kCenter - inner);
     path.arcTo(innerRect, start + sweep, -sweep);
     path.closeSubpath();
-    fillTwice(p, path, 1.0);
+    fillTwice(p, path, 1.5);
 }
 
 void drawShape(QPainter &p, const QString &shape)
