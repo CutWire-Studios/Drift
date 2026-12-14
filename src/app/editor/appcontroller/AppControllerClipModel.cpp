@@ -1354,7 +1354,8 @@ QVariantMap clipViewToVariant(const ClipView &view)
         audioEffects.append(audioEffectViewToVariant(effect));
     m.insert(QStringLiteral("audioEffects"), audioEffects);
 
-    for (const char *key : {"vector", "model3d", "pdf", "procedural", "generator", "textScript", "textWordRoles", "caps"})
+    for (const char *key : {"vector", "model3d", "pdf", "procedural", "generator", "textScript", "textWordRoles",
+                            "textLayoutMode", "textPaddingInsideBounds", "caps"})
         m.remove(QLatin1String(key));
     if (view.kind == QLatin1String("vector"))
         m.insert(QStringLiteral("vector"), vectorSourceViewToVariant(view.vector));
@@ -1381,6 +1382,9 @@ QVariantMap clipViewToVariant(const ClipView &view)
     }
     if (view.kind == QLatin1String("text") && !view.textScript.isEmpty())
         m.insert(QStringLiteral("textScript"), view.textScript);
+    if (view.kind == QLatin1String("text") && view.textLayoutMode != QLatin1String("fixedBox")
+        && !view.textLayoutMode.isEmpty())
+        m.insert(QStringLiteral("textLayoutMode"), view.textLayoutMode);
     if (!view.textWordRoles.isEmpty())
         m.insert(QStringLiteral("textWordRoles"), entriesToMap(view.textWordRoles));
     return m;

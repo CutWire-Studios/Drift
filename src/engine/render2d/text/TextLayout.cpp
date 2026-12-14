@@ -64,9 +64,7 @@ quint64 styleHash(const drift::TextStyle &s)
                       s.pathBend, static_cast<int>(s.align), static_cast<int>(s.valign), s.wraps(),
                       s.lineHeight, s.letterSpacing, static_cast<int>(s.textCase), s.boxEnabled,
                       s.boxColor.rgba(), s.boxPadding, s.boxPaddingLeft, s.boxPaddingTop, s.boxPaddingRight,
-                      s.boxPaddingBottom, s.boxBorder.width, s.boxBorder.enabled, s.boxBorder.opacity,
-                      s.boxBorder.paint.color.rgba(), static_cast<int>(s.boxBorder.strokeAlign),
-                      static_cast<int>(s.boxBorder.dash), s.boxBorder.dashOffset, static_cast<int>(s.boxBorder.join),
+                      s.boxPaddingBottom, drift::textLayersHash({s.boxBorder}),
                       s.boxRadius, s.boxFrame, highlightHash(s.wordHighlight), s.underlineEnabled,
                       s.underlineColor.rgba(), s.underlineWidth, s.underlineOffset, s.strikethroughEnabled,
                       qHashMulti(0, static_cast<int>(a.rule), a.n, a.phase));

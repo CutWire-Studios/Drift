@@ -10018,6 +10018,11 @@ void CoreTest::textBoxGeometryRoundTrip()
     project.tracks().clear();
     project.tracks().append(track);
 
+    const QByteArray styleBytes = drift::json::write(clip.textStyle);
+    QCOMPARE(QJsonDocument::fromJson(styleBytes).toJson(QJsonDocument::Compact), styleBytes);
+    QVERIFY(!drift::json::write(drift::TextStyle{}).contains("\"boxBorder\""));
+    QVERIFY(!drift::json::write(drift::TextStyle{}).contains("\"boxPaddingLeft\""));
+
     const auto loaded = drift::readProjectFile(drift::writeProjectFile(project, {}, false));
     QVERIFY2(loaded.has_value(), loaded ? "" : qPrintable(loaded.error()));
     const auto &result = loaded->project.tracks().first().clips.first();
@@ -10035,6 +10040,7 @@ void CoreTest::textBoxGeometryRoundTrip()
     const drift::Clip oldClip;
     QCOMPARE(oldClip.textLayoutMode, drift::TextLayoutMode::FixedBox);
     QVERIFY(!oldClip.textPaddingInsideBounds);
+    QVERIFY(!drift::json::write(oldClip).contains("\"textLayoutMode\""));
 }
 
 void CoreTest::textStyleV7RoundTrip()

@@ -1968,8 +1968,11 @@ QList<PreviewBox> PreviewController::clipsAtPlayhead(int viewport) const
                     const QString &text = clip.textContent.isEmpty() ? clip.name : clip.textContent;
                     const auto geometry = FrameCompositor::textEditGeometry(
                         clip, text, m_app.m_playheadUs, canvasWidth, canvasHeight, 1.0);
-                    if (autoHeight)
+                    if (autoHeight) {
+                        entry.y = geometry.boundsRect.y();
                         entry.height = geometry.boundsRect.height();
+                        entry.frameH = geometry.boundsRect.height() / qMax(1e-6, qAbs(entry.scaleY));
+                    }
                     if (guide)
                         entry.textInkGuide = textPaddingGuide(geometry);
                 }

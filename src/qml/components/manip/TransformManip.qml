@@ -387,9 +387,9 @@ ManipOverlay {
     // The boxes' own live state follows the session: whichever way it closed, nothing may keep
     // writing to the project from a pointer that is still down.
     function resetGestures() {
-        refreshOverlay(activeBox !== null)
+        const hadBox = activeBox !== null
         for (let i = 0; i < clipRepeater.count; ++i) {
-            const item = clipRepeater.itemAt(i)
+            const item = clipRepeater.itemAt(i) as TransformClipBox
             if (item)
                 item.clearGesture()
         }
@@ -400,6 +400,7 @@ ManipOverlay {
         snapLinesY = []
         lastGuideX = -1
         lastGuideY = -1
+        refreshOverlay(hadBox)
     }
 
     function freshBoxes() {

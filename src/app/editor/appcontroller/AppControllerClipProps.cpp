@@ -1321,17 +1321,22 @@ void AppController::setTextLayoutMode(int trackIndex, int clipIndex, const QStri
             track.keyframeRef(time)->value += delta;
     };
     if (upgradeBounds && clip->textStyle.boxEnabled) {
+        const drift::TimeUs relative = qMax<drift::TimeUs>(0, m_playheadUs - clip->timelineStart);
+        const auto layout = drift::clipLayoutAt(*clip, relative, QSizeF(m_project.width(), m_project.height()));
+        const double sx = qMax(1e-6, qAbs(layout.scaleX));
+        const double sy = qMax(1e-6, qAbs(layout.scaleY));
+        const double contentScale = qMin(sx, sy);
         const double left = qMax(0.0, clip->textStyle.boxPaddingInsets().left());
         const double top = qMax(0.0, clip->textStyle.boxPaddingInsets().top());
         const double right = qMax(0.0, clip->textStyle.boxPaddingInsets().right());
         const double bottom = qMax(0.0, clip->textStyle.boxPaddingInsets().bottom());
-        clip->frameW = qMax(1.0, clip->frameW + left + right);
-        clip->frameH = qMax(1.0, clip->frameH + top + bottom);
-        offset(clip->positionX, (right - left) * 0.5, m_project.width() * 0.5);
-        offset(clip->positionY, (bottom - top) * 0.5, m_project.height() * 0.5);
+        clip->frameW = qMax(1.0, clip->frameW + (left + right) * contentScale / sx);
+        clip->frameH = qMax(1.0, clip->frameH + (top + bottom) * contentScale / sy);
+        offset(clip->positionX, (right - left) * 0.5 * contentScale, m_project.width() * 0.5);
+        offset(clip->positionY, (bottom - top) * 0.5 * contentScale, m_project.height() * 0.5);
     }
     clip->textPaddingInsideBounds = true;
-    if (modeChanged && next == drift::TextLayoutMode::FixedBox)
+    if (modeChanged)
         clip->frameH = textAutoHeight(trackIndex, clipIndex, clip->frameW);
     clip->textLayoutMode = next;
     const QPointF correction = beforeBaseline - baselineOnCanvas();

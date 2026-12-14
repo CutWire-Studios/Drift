@@ -771,8 +771,7 @@ static bool allowedInAtomic(const QString &tool)
         QStringLiteral("copy_selection"), QStringLiteral("cut_selection"), QStringLiteral("copy_clip_effects"),
         // files and on-disk stores
         QStringLiteral("freeze_frame"), QStringLiteral("export_subtitle_file"), QStringLiteral("export_asset_image"),
-        QStringLiteral("export_with_preset"), QStringLiteral("save_text_preset"), QStringLiteral("update_text_preset"),
-        QStringLiteral("save_effect_preset"),
+        QStringLiteral("export_with_preset"), QStringLiteral("save_text_preset"), QStringLiteral("save_effect_preset"),
         QStringLiteral("import_text_animation"),
         // background work that lands later, and probes
         QStringLiteral("generate_subtitles"), QStringLiteral("set_clip_reverse"), QStringLiteral("stabilize_clip"),

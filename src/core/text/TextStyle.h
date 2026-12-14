@@ -199,12 +199,28 @@ struct TextStyle
     double boxPaddingTop = -1.0;
     double boxPaddingRight = -1.0;
     double boxPaddingBottom = -1.0;
-    TextShadingLayer boxBorder = [] {
+    static TextShadingLayer defaultBoxBorder()
+    {
         auto layer = strokeLayer(2.0, Qt::white, QStringLiteral("box-border"));
         layer.enabled = false;
         layer.strokeAlign = StrokeAlign::Inside;
         return layer;
-    }();
+    }
+
+    TextShadingLayer boxBorder = defaultBoxBorder();
+
+    bool isDefaultBoxBorder() const
+    {
+        return !boxBorder.enabled && boxBorder.kind == TextLayerKind::Stroke
+            && boxBorder.paint.kind == TextPaintKind::Solid && boxBorder.paint.color == QColor(Qt::white)
+            && qFuzzyCompare(boxBorder.opacity, 1.0) && boxBorder.blend == BlendMode::Normal
+            && qFuzzyIsNull(boxBorder.offsetX) && qFuzzyIsNull(boxBorder.offsetY)
+            && qFuzzyIsNull(boxBorder.blur) && qFuzzyCompare(boxBorder.width, 2.0)
+            && qFuzzyIsNull(boxBorder.spread) && boxBorder.strokeAlign == StrokeAlign::Inside
+            && boxBorder.dash == StrokeDash::Solid && boxBorder.join == StrokeJoin::Round
+            && boxBorder.cap == StrokeCap::Round && qFuzzyCompare(boxBorder.miterLimit, 4.0)
+            && qFuzzyIsNull(boxBorder.dashOffset);
+    }
 
     QMarginsF boxPaddingInsets() const
     {

@@ -144,9 +144,9 @@ CollapsibleSection {
 
         readonly property var border: inspector.textStyle.boxBorder || ({})
         readonly property var paint: border.paint || ({})
-        readonly property var blendModes: ["normal", "multiply", "screen", "overlay", "add", "darken", "lighten"]
-        readonly property var blendLabels: [qsTr("Normal"), qsTr("Multiply"), qsTr("Screen"), qsTr("Overlay"),
-                                             qsTr("Add"), qsTr("Darken"), qsTr("Lighten")]
+        readonly property var blendModes: BlendModes.ids
+        readonly property var blendLabels: BlendModes.labels
+        readonly property var blendSections: BlendModes.sections
         readonly property var placements: ["center", "outside", "inside"]
         readonly property var placementLabels: [qsTr("Centre"), qsTr("Outside"), qsTr("Inside")]
         readonly property var joins: ["miter", "round", "bevel"]
@@ -167,6 +167,8 @@ CollapsibleSection {
         ColorSwatchField {
             hex: borderSection.paint.color || "#ffffffff"
             tooltip: qsTr("Choose border colour")
+            livePreview: true
+            onPreviewed: value => inspector.previewTextGroupKey("boxBorder", "paint", { "kind": "solid", "color": value })
             onEdited: value => inspector.setTextGroupKey("boxBorder", "paint", { "kind": "solid", "color": value })
         }
 
@@ -220,6 +222,7 @@ CollapsibleSection {
                 ThemedComboBox {
                     width: parent.width
                     model: borderSection.blendLabels
+                    sections: borderSection.blendSections
                     currentIndex: Math.max(0, borderSection.blendModes.indexOf(borderSection.border.blend || "normal"))
                     onActivated: inspector.setTextGroupKey("boxBorder", "blend", borderSection.blendModes[currentIndex])
                 }

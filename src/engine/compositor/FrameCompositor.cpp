@@ -1796,7 +1796,7 @@ QRectF fillTextLayer(GpuLayer &layer, const drift::TextStyle &style, const QStri
 #else
     Q_UNUSED(layer); Q_UNUSED(style); Q_UNUSED(text); Q_UNUSED(layoutRect); Q_UNUSED(renderScale);
     Q_UNUSED(words); Q_UNUSED(marks); Q_UNUSED(windowStartUs); Q_UNUSED(windowDurationUs); Q_UNUSED(timelineUs); Q_UNUSED(fillRead); Q_UNUSED(glyphIndex);
-    Q_UNUSED(setOut);
+    Q_UNUSED(setOut); Q_UNUSED(paddingInsideBounds);
     static bool warned = false;
     if (!warned) {
         warned = true;
@@ -2041,15 +2041,18 @@ GpuLayer buildGpuLayer(const drift::Project &project, const drift::Clip &clip,
     }
 
     QString renderedText;
+    QRectF textBoundsRect = layoutRect;
     if (clip.type == drift::ClipType::Text) {
         const bool scripted = !clip.textScript.isEmpty() && !editingText;
         renderedText = scripted ? drift::scriptedTextAt(project, clip, timelineUs).text
             : (editingText || !clip.textContent.isEmpty() ? clip.textContent : clip.name);
         if (clip.textLayoutMode == drift::TextLayoutMode::AutoHeight) {
             const auto marks = drift::text::wordMarksFromRoles(clip.textWordRoles);
-            layoutRect.setHeight(drift::text::naturalTextBoxSize(
-                renderedText, textClip->textStyle, w, clip.textPaddingInsideBounds, contentRenderScale, marks).height());
+            const double autoH = drift::text::naturalTextBoxSize(
+                renderedText, textClip->textStyle, w, clip.textPaddingInsideBounds, contentRenderScale, marks).height();
+            layoutRect = QRectF(layoutRect.x(), layoutRect.center().y() - autoH * 0.5, layoutRect.width(), autoH);
         }
+        textBoundsRect = layoutRect;
         destRect = layoutRect;
         layoutRect = drift::text::textContentRect(layoutRect, textClip->textStyle,
                                                  clip.textPaddingInsideBounds, contentRenderScale);
@@ -2150,6 +2153,17 @@ GpuLayer buildGpuLayer(const drift::Project &project, const drift::Clip &clip,
             rasterRect = layoutRect;
         }
         if (!solidText) {
+            // The GPU layer rotates around destRect.center(); when asymmetric padding or ink
+            // alignment shifts the content rect off textBoundsRect.center(), rotate that offset so
+            // the layer still pivots about the clip bounds like the overlay and inline editor.
+            const QPointF offset = rasterRect.center() - textBoundsRect.center();
+            if (!qFuzzyIsNull(rotation) && (!qFuzzyIsNull(offset.x()) || !qFuzzyIsNull(offset.y()))) {
+                const double rad = qDegreesToRadians(rotation);
+                const double c = std::cos(rad);
+                const double s = std::sin(rad);
+                rasterRect.translate(offset.x() * c - offset.y() * s - offset.x(),
+                                     offset.x() * s + offset.y() * c - offset.y());
+            }
             layer.effects = resolvedClipEffects(clip, clipTimeUs);
             destRect = rasterRect;
             appendTextShaderAnims(textShaderAnims, textClip->textStyle.animation, clip.timelineStart,
@@ -3161,9 +3175,12 @@ FrameCompositor::TextEditGeometry FrameCompositor::textEditGeometry(const drift:
                                        ? clip.textStyle.resolvedAt(timelineUs - clip.timelineStart)
                                        : clip.textStyle;
     const auto marks = drift::text::wordMarksFromRoles(clip.textWordRoles);
-    if (clip.type == drift::ClipType::Text && clip.textLayoutMode == drift::TextLayoutMode::AutoHeight)
-        out.boundsRect.setHeight(drift::text::naturalTextBoxSize(renderedText, style, out.boundsRect.width(),
-            clip.textPaddingInsideBounds, out.contentScale, marks).height());
+    if (clip.type == drift::ClipType::Text && clip.textLayoutMode == drift::TextLayoutMode::AutoHeight) {
+        const double autoH = drift::text::naturalTextBoxSize(renderedText, style, out.boundsRect.width(),
+            clip.textPaddingInsideBounds, out.contentScale, marks).height();
+        out.boundsRect = QRectF(out.boundsRect.x(), out.boundsRect.center().y() - autoH * 0.5,
+                                out.boundsRect.width(), autoH);
+    }
     out.layoutRect = drift::text::textContentRect(out.boundsRect, style, clip.textPaddingInsideBounds, out.contentScale);
     out.set = textFragments(style, renderedText, out.layoutRect, out.contentScale, marks);
     if (out.set && clip.textPaddingInsideBounds && style.boxEnabled && !style.boxFrame)

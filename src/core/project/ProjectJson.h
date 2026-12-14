@@ -439,7 +439,11 @@ struct glz::meta<drift::Clip>
         "textContent", &T::textContent,
         "textLayoutMode", glz::custom<[](T &self, const QString &mode) {
             self.textLayoutMode = drift::textLayoutModeFromString(mode);
-        }, [](const T &self) { return drift::textLayoutModeToString(self.textLayoutMode); }>,
+        }, [](const T &self) -> std::optional<QString> {
+            if (self.textLayoutMode == drift::TextLayoutMode::FixedBox)
+                return std::nullopt;
+            return drift::textLayoutModeToString(self.textLayoutMode);
+        }>,
         "textPaddingInsideBounds", DRIFT_JSON_SKIP_IF(T, textPaddingInsideBounds, !self.textPaddingInsideBounds),
         "textScript", DRIFT_JSON_SKIP_IF(T, textScript, self.textScript.isEmpty()),
         // Unknown keys stay allowed: presets, the UI and MCP still send fields this build does not
