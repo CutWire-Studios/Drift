@@ -361,6 +361,8 @@ struct ClipView
     Q_PROPERTY(QString filmstripPath MEMBER filmstripPath FINAL)
     Q_PROPERTY(QString textContent MEMBER textContent FINAL)
     Q_PROPERTY(drift::TextStyleView textStyle MEMBER textStyle FINAL)
+    Q_PROPERTY(QString textLayoutMode MEMBER textLayoutMode FINAL)
+    Q_PROPERTY(bool textPaddingInsideBounds MEMBER textPaddingInsideBounds FINAL)
     Q_PROPERTY(QString solid3dFallback MEMBER solid3dFallback FINAL)
     Q_PROPERTY(QList<drift::SubtitleCueView> subtitleCues MEMBER subtitleCues FINAL)
     Q_PROPERTY(drift::ShapeStyleView shapeStyle MEMBER shapeStyle FINAL)
@@ -456,6 +458,8 @@ public:
     QString filmstripPath;
     QString textContent;
     drift::TextStyleView textStyle;
+    QString textLayoutMode;
+    bool textPaddingInsideBounds = false;
     QString solid3dFallback;
     QList<drift::SubtitleCueView> subtitleCues;
     drift::ShapeStyleView shapeStyle;

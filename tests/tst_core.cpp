@@ -204,6 +204,7 @@ private slots:
     void textAnimationVariantsRoundTrip();
     void textPresetBoolParamsSubstituteAsBools();
     void textStyleV7RoundTrip();
+    void textBoxGeometryRoundTrip();
     void textSolid3dRoundTrip();
     void textSolid3dFormat45Loads();
     void textAnimationPresetsAreWellFormed();
@@ -1576,7 +1577,7 @@ void CoreTest::subtitleCueSerialization()
 
 void CoreTest::subtitleCueWordsRoundTripAndLegacy()
 {
-    QCOMPARE(drift::Project::kCurrentVersion, 49);
+    QCOMPARE(drift::Project::kCurrentVersion, 50);
     drift::Project project;
     project.tracks().clear();
     project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Subtitle, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
@@ -2956,7 +2957,7 @@ void CoreTest::projectFormat49LoadsFlat48()
     project.setName(QStringLiteral("Round"));
     project.setFps(24);
     const QByteArray saved = drift::writeProjectFile(project, {}, false);
-    QVERIFY(saved.contains("\"version\":49"));
+    QVERIFY(saved.contains("\"version\":50"));
     QVERIFY(saved.contains("\"project\":"));
     const auto roundTrip = drift::readProjectFile(saved);
     QVERIFY2(roundTrip.has_value(), roundTrip ? "" : qPrintable(roundTrip.error()));
@@ -3012,7 +3013,7 @@ void CoreTest::sourceLabAnnotationsRoundTrip()
 
     const QJsonObject json = project.toJson();
     QCOMPARE(json.value(QStringLiteral("version")).toInt(), drift::Project::kCurrentVersion);
-    QCOMPARE(drift::Project::kCurrentVersion, 49);
+    QCOMPARE(drift::Project::kCurrentVersion, 50);
 
     const auto loadedParsed = drift::Project::fromJson(json);
     QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
@@ -9992,6 +9993,54 @@ void CoreTest::textSolid3dFormat45Loads()
     QCOMPARE(read.textStyle.solid3d, drift::TextSolid{});
     QVERIFY(!read.textStyle.solid3d.enabled);
     QCOMPARE(loaded.toJson().value(QStringLiteral("version")).toInt(), drift::Project::kCurrentVersion);
+}
+
+void CoreTest::textBoxGeometryRoundTrip()
+{
+    drift::Project project;
+    drift::Track track;
+    track.type = drift::TrackType::Text;
+    drift::Clip clip;
+    clip.id = QStringLiteral("text-box");
+    clip.type = drift::ClipType::Text;
+    clip.textContent = QStringLiteral("Padding");
+    clip.timelineDuration = drift::secondsToUs(5.0);
+    clip.textLayoutMode = drift::TextLayoutMode::AutoHeight;
+    clip.textPaddingInsideBounds = true;
+    clip.textStyle.boxEnabled = true;
+    clip.textStyle.boxPadding = 12.0;
+    clip.textStyle.boxPaddingLeft = 23.0;
+    clip.textStyle.boxPaddingRight = 47.0;
+    clip.textStyle.boxBorder.enabled = true;
+    clip.textStyle.boxBorder.width = 7.0;
+    clip.textStyle.boxBorder.dash = drift::StrokeDash::Dash;
+    track.clips.append(clip);
+    project.tracks().clear();
+    project.tracks().append(track);
+
+    const QByteArray styleBytes = drift::json::write(clip.textStyle);
+    QCOMPARE(QJsonDocument::fromJson(styleBytes).toJson(QJsonDocument::Compact), styleBytes);
+    QVERIFY(!drift::json::write(drift::TextStyle{}).contains("\"boxBorder\""));
+    QVERIFY(!drift::json::write(drift::TextStyle{}).contains("\"boxPaddingLeft\""));
+
+    const auto loaded = drift::readProjectFile(drift::writeProjectFile(project, {}, false));
+    QVERIFY2(loaded.has_value(), loaded ? "" : qPrintable(loaded.error()));
+    const auto &result = loaded->project.tracks().first().clips.first();
+    QCOMPARE(result.textLayoutMode, drift::TextLayoutMode::AutoHeight);
+    QVERIFY(result.textPaddingInsideBounds);
+    QCOMPARE(result.textStyle.boxPaddingInsets(), QMarginsF(23.0, 12.0, 47.0, 12.0));
+    QVERIFY(result.textStyle.boxBorder.enabled);
+    QCOMPARE(result.textStyle.boxBorder.width, 7.0);
+    QCOMPARE(result.textStyle.boxBorder.dash, drift::StrokeDash::Dash);
+
+    const auto legacy = drift::textStyleFromJson({{QStringLiteral("boxPadding"), 17.0}});
+    QVERIFY(legacy.has_value());
+    QCOMPARE(legacy->boxPaddingInsets(), QMarginsF(17.0, 17.0, 17.0, 17.0));
+    QVERIFY(!legacy->boxBorder.enabled);
+    const drift::Clip oldClip;
+    QCOMPARE(oldClip.textLayoutMode, drift::TextLayoutMode::FixedBox);
+    QVERIFY(!oldClip.textPaddingInsideBounds);
+    QVERIFY(!drift::json::write(oldClip).contains("\"textLayoutMode\""));
 }
 
 void CoreTest::textStyleV7RoundTrip()

@@ -4,7 +4,6 @@ import Drift
 Column {
     id: root
     property var inspector
-    property alias boxPaddingField: lookSection.boxPaddingField
     property alias boxRadiusField: lookSection.boxRadiusField
     property alias wordHighlightPaddingField: lookSection.wordHighlightPaddingField
     property alias wordHighlightRadiusField: lookSection.wordHighlightRadiusField

@@ -82,6 +82,7 @@ struct glz::json_schema<drift::mcp::SetTextArgs>
     schema track = drift::mcp::kClipRefTrack;
     schema index = drift::mcp::kClipRefIndex;
     schema text{.description = "New content"};
+    schema layoutMode{.description = "Text box sizing (autoHeight or fixedBox)"};
     schema wordRoles{.description = "{word index: role}; role -1 returns the word to the accent rule (text clips)"};
     schema style{.description = "Partial TextStyle patch, free-form: only the keys given change. Keys as in inspect clip.textStyle: "
                               "fontFamily, fontWeight (1-1000), pixelSize (8-800), layers (the whole shading stack, replaced as "
@@ -90,7 +91,7 @@ struct glz::json_schema<drift::mcp::SetTextArgs>
                               "italic, align (left|center|right), valign (top|center|bottom), lineHeight (0.5-4), letterSpacing, "
                               "textCase (none|upper|lower|title|sentence), wordWrap, pathBend (-100..100), scroll "
                               "(none|rollUp|crawlLeft|crawlRight), scrollEnterOffscreen, scrollExitOffscreen, boxEnabled, "
-                              "boxColor, boxPadding, boxRadius, boxFrame, underline*/strikethroughEnabled, wordHighlight, "
+                              "boxColor, boxPadding, boxPaddingLeft/Top/Right/Bottom, boxBorder (stroke fields), boxRadius, boxFrame, underline*/strikethroughEnabled, wordHighlight, "
                               "accent {rule, n, phase, colorEnabled, color, sizeScale, outline*, highlight}, roles (palette for "
                               "wordRoles), lookId (\"\" clears the look bookkeeping and packId; use apply_text_look to apply "
                               "one), and the legacy fillKind, colorSecondary, gradientAngle, outline*, shadow*, glow*."};

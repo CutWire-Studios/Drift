@@ -7,6 +7,7 @@
 #include "core/base/Time.h"
 
 #include <QColor>
+#include <QMarginsF>
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QList>
@@ -193,7 +194,41 @@ struct TextStyle
 
     bool boxEnabled = false; // filled background behind the whole block
     QColor boxColor = QColor(0, 0, 0, 128);
-    double boxPadding = 8.0;
+    double boxPadding = 8.0; // uniform fallback for existing styles and keyframes
+    double boxPaddingLeft = -1.0;
+    double boxPaddingTop = -1.0;
+    double boxPaddingRight = -1.0;
+    double boxPaddingBottom = -1.0;
+    static TextShadingLayer defaultBoxBorder()
+    {
+        auto layer = strokeLayer(2.0, Qt::white, QStringLiteral("box-border"));
+        layer.enabled = false;
+        layer.strokeAlign = StrokeAlign::Inside;
+        return layer;
+    }
+
+    TextShadingLayer boxBorder = defaultBoxBorder();
+
+    bool isDefaultBoxBorder() const
+    {
+        return !boxBorder.enabled && boxBorder.kind == TextLayerKind::Stroke
+            && boxBorder.paint.kind == TextPaintKind::Solid && boxBorder.paint.color == QColor(Qt::white)
+            && qFuzzyCompare(boxBorder.opacity, 1.0) && boxBorder.blend == BlendMode::Normal
+            && qFuzzyIsNull(boxBorder.offsetX) && qFuzzyIsNull(boxBorder.offsetY)
+            && qFuzzyIsNull(boxBorder.blur) && qFuzzyCompare(boxBorder.width, 2.0)
+            && qFuzzyIsNull(boxBorder.spread) && boxBorder.strokeAlign == StrokeAlign::Inside
+            && boxBorder.dash == StrokeDash::Solid && boxBorder.join == StrokeJoin::Round
+            && boxBorder.cap == StrokeCap::Round && qFuzzyCompare(boxBorder.miterLimit, 4.0)
+            && qFuzzyIsNull(boxBorder.dashOffset);
+    }
+
+    QMarginsF boxPaddingInsets() const
+    {
+        return {boxPaddingLeft >= 0.0 ? boxPaddingLeft : boxPadding,
+                boxPaddingTop >= 0.0 ? boxPaddingTop : boxPadding,
+                boxPaddingRight >= 0.0 ? boxPaddingRight : boxPadding,
+                boxPaddingBottom >= 0.0 ? boxPaddingBottom : boxPadding};
+    }
     double boxRadius = 0.0;
     // The box spans the clip's frame instead of the text's ink; with a knockout fill layer the text
     // becomes a hole in that panel.

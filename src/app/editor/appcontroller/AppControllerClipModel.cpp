@@ -1149,6 +1149,8 @@ ClipView AppController::clipToView(const drift::Clip &clip, const drift::Clip *v
     view.filmstripPath = clip.filmstripPath;
     view.textContent = clip.textContent;
     view.textStyle = textStyleToView(clip.textStyle, clip.timelineStart);
+    view.textLayoutMode = drift::textLayoutModeToString(clip.textLayoutMode);
+    view.textPaddingInsideBounds = clip.textPaddingInsideBounds;
     view.solid3dFallback = clip.textStyle.solid3d.enabled ? FrameCompositor::solid3dFallbackReason(clip.id) : QString();
     for (const drift::SubtitleCue &cue : clip.subtitleCues)
         view.subtitleCues.append({drift::usToSeconds(cue.startUs), drift::usToSeconds(cue.endUs), cue.text, cue.source,
@@ -1352,7 +1354,8 @@ QVariantMap clipViewToVariant(const ClipView &view)
         audioEffects.append(audioEffectViewToVariant(effect));
     m.insert(QStringLiteral("audioEffects"), audioEffects);
 
-    for (const char *key : {"vector", "model3d", "pdf", "procedural", "generator", "textScript", "textWordRoles", "caps"})
+    for (const char *key : {"vector", "model3d", "pdf", "procedural", "generator", "textScript", "textWordRoles",
+                            "textLayoutMode", "textPaddingInsideBounds", "caps"})
         m.remove(QLatin1String(key));
     if (view.kind == QLatin1String("vector"))
         m.insert(QStringLiteral("vector"), vectorSourceViewToVariant(view.vector));
@@ -1379,6 +1382,9 @@ QVariantMap clipViewToVariant(const ClipView &view)
     }
     if (view.kind == QLatin1String("text") && !view.textScript.isEmpty())
         m.insert(QStringLiteral("textScript"), view.textScript);
+    if (view.kind == QLatin1String("text") && view.textLayoutMode != QLatin1String("fixedBox")
+        && !view.textLayoutMode.isEmpty())
+        m.insert(QStringLiteral("textLayoutMode"), view.textLayoutMode);
     if (!view.textWordRoles.isEmpty())
         m.insert(QStringLiteral("textWordRoles"), entriesToMap(view.textWordRoles));
     return m;

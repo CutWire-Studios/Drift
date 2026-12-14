@@ -1,6 +1,7 @@
 #include "engine/compositor/FrameCompositor.h"
 #include "engine/platform/AndroidUri.h"
 #include "app/editor/appcontroller/AppControllerInternal.h"
+#include "engine/render2d/text/TextLayout.h"
 #include "app/mcp/ViewJson.h"
 #include "engine/packages/effects/EffectCatalog.h"
 #include "app/mcp/McpController.h"
@@ -920,7 +921,7 @@ bool AppController::inlineEditLayout(FrameCompositor::TextEditGeometry *geometry
         return false;
     // Block-local render px -> canvas project px: into the layout rect, turned about its centre
     // the way the layer is, then back from render scale.
-    const QPointF centre = geometry->layoutRect.center();
+    const QPointF centre = geometry->boundsRect.center();
     QTransform transform;
     transform.scale(1.0 / *scale, 1.0 / *scale);
     transform.translate(centre.x(), centre.y());
@@ -1282,6 +1283,69 @@ void AppController::seekToSubtitleCue(int trackIndex, int clipIndex, int cueInde
     setPlayheadSeconds(drift::usToSeconds(clip.timelineStart + clip.subtitleCues.at(cueIndex).startUs));
 }
 
+void AppController::setTextLayoutMode(int trackIndex, int clipIndex, const QString &mode)
+{
+    drift::Clip *clip = textClipAt(trackIndex, clipIndex);
+    if (!clip || clip->type != drift::ClipType::Text)
+        return;
+    const drift::TextLayoutMode next = drift::textLayoutModeFromString(mode);
+    const bool modeChanged = clip->textLayoutMode != next;
+    const bool upgradeBounds = !clip->textPaddingInsideBounds;
+    if (!modeChanged && !upgradeBounds)
+        return;
+
+    const drift::Project before = m_project;
+    const auto baselineOnCanvas = [&]() {
+        const QString text = clip->textContent.isEmpty() ? clip->name : clip->textContent;
+        const auto geometry = FrameCompositor::textEditGeometry(*clip, text, m_playheadUs,
+                                                                m_project.width(), m_project.height(), 1.0);
+        const auto *paragraph = geometry.set ? geometry.set->paragraph.get() : nullptr;
+        const double baseline = paragraph && !paragraph->lineBaseline.isEmpty()
+            ? paragraph->lineBaseline.first() : 0.0;
+        const QPointF center = geometry.boundsRect.center();
+        QTransform transform;
+        transform.translate(center.x(), center.y());
+        transform.rotate(geometry.rotation);
+        transform.translate(-center.x(), -center.y());
+        return transform.map(geometry.layoutRect.topLeft() + QPointF(0.0, baseline));
+    };
+    const QPointF beforeBaseline = baselineOnCanvas();
+    const auto offset = [](drift::KeyframeTrack<double> &track, double delta, double fallback) {
+        if (qFuzzyIsNull(delta))
+            return;
+        if (track.isEmpty()) {
+            track.setKeyframe(0, fallback + delta);
+            return;
+        }
+        for (const drift::TimeUs time : track.keyframes().keys())
+            track.keyframeRef(time)->value += delta;
+    };
+    if (upgradeBounds && clip->textStyle.boxEnabled) {
+        const drift::TimeUs relative = qMax<drift::TimeUs>(0, m_playheadUs - clip->timelineStart);
+        const auto layout = drift::clipLayoutAt(*clip, relative, QSizeF(m_project.width(), m_project.height()));
+        const double sx = qMax(1e-6, qAbs(layout.scaleX));
+        const double sy = qMax(1e-6, qAbs(layout.scaleY));
+        const double contentScale = qMin(sx, sy);
+        const double left = qMax(0.0, clip->textStyle.boxPaddingInsets().left());
+        const double top = qMax(0.0, clip->textStyle.boxPaddingInsets().top());
+        const double right = qMax(0.0, clip->textStyle.boxPaddingInsets().right());
+        const double bottom = qMax(0.0, clip->textStyle.boxPaddingInsets().bottom());
+        clip->frameW = qMax(1.0, clip->frameW + (left + right) * contentScale / sx);
+        clip->frameH = qMax(1.0, clip->frameH + (top + bottom) * contentScale / sy);
+        offset(clip->positionX, (right - left) * 0.5 * contentScale, m_project.width() * 0.5);
+        offset(clip->positionY, (bottom - top) * 0.5 * contentScale, m_project.height() * 0.5);
+    }
+    clip->textPaddingInsideBounds = true;
+    if (modeChanged)
+        clip->frameH = textAutoHeight(trackIndex, clipIndex, clip->frameW);
+    clip->textLayoutMode = next;
+    const QPointF correction = beforeBaseline - baselineOnCanvas();
+    offset(clip->positionX, correction.x(), m_project.width() * 0.5);
+    offset(clip->positionY, correction.y(), m_project.height() * 0.5);
+    pushProjectEdit(before, tr("Change text box mode"));
+    finishEdit(tr("Text box mode updated"));
+}
+
 void AppController::setTextStyle(int trackIndex, int clipIndex, const drift::TextStyleView &style)
 {
     const drift::Clip *clip = textClipAt(trackIndex, clipIndex);
@@ -1420,8 +1484,20 @@ void AppController::applyTextStylePatch(drift::TextStyle &s, const QVariantMap &
         s.boxEnabled = m.value(QStringLiteral("boxEnabled")).toBool();
     if (m.contains(QStringLiteral("boxColor")))
         s.boxColor = QColor(m.value(QStringLiteral("boxColor")).toString());
-    if (m.contains(QStringLiteral("boxPadding")))
+    if (m.contains(QStringLiteral("boxPadding"))) {
         s.boxPadding = qMax(0.0, m.value(QStringLiteral("boxPadding")).toDouble());
+        s.boxPaddingLeft = s.boxPaddingTop = s.boxPaddingRight = s.boxPaddingBottom = -1.0;
+    }
+    if (m.contains(QStringLiteral("boxPaddingLeft")))
+        s.boxPaddingLeft = qMax(0.0, m.value(QStringLiteral("boxPaddingLeft")).toDouble());
+    if (m.contains(QStringLiteral("boxPaddingTop")))
+        s.boxPaddingTop = qMax(0.0, m.value(QStringLiteral("boxPaddingTop")).toDouble());
+    if (m.contains(QStringLiteral("boxPaddingRight")))
+        s.boxPaddingRight = qMax(0.0, m.value(QStringLiteral("boxPaddingRight")).toDouble());
+    if (m.contains(QStringLiteral("boxPaddingBottom")))
+        s.boxPaddingBottom = qMax(0.0, m.value(QStringLiteral("boxPaddingBottom")).toDouble());
+    if (m.contains(QStringLiteral("boxBorder")))
+        applyTextLayerPatch(&s.boxBorder, m.value(QStringLiteral("boxBorder")).toMap());
     if (m.contains(QStringLiteral("boxFrame")))
         s.boxFrame = m.value(QStringLiteral("boxFrame")).toBool();
     if (m.contains(QStringLiteral("boxRadius")))
@@ -1918,6 +1994,27 @@ void AppController::previewSetTextRect(int trackIndex, int clipIndex, double pos
     emitPreviewEdit(trackIndex, clipIndex,
                     {QStringLiteral("positionX"), QStringLiteral("positionY"), QStringLiteral("frameW"),
                      QStringLiteral("frameH")});
+}
+
+double AppController::textAutoHeight(int trackIndex, int clipIndex, double widthPixels) const
+{
+    if (trackIndex < 0 || trackIndex >= m_project.tracks().size())
+        return 1.0;
+    const drift::Track &track = m_project.tracks().at(trackIndex);
+    if (clipIndex < 0 || clipIndex >= track.clips.size())
+        return 1.0;
+    const drift::Clip &clip = track.clips.at(clipIndex);
+    if (clip.type != drift::ClipType::Text)
+        return 1.0;
+    const drift::TimeUs relative = qMax<drift::TimeUs>(0, m_playheadUs - clip.timelineStart);
+    const drift::TextStyle style = clip.textStyle.isAnimated() ? clip.textStyle.resolvedAt(relative)
+                                                               : clip.textStyle;
+    const QString renderedText = clip.textContent.isEmpty() ? clip.name : clip.textContent;
+    const auto layout = drift::clipLayoutAt(clip, relative, QSizeF(m_project.width(), m_project.height()));
+    const double sx = qMax(1e-6, qAbs(layout.scaleX));
+    const double sy = qMax(1e-6, qAbs(layout.scaleY));
+    return drift::text::naturalTextBoxSize(renderedText, style, qMax(1.0, widthPixels) * sx,
+        clip.textPaddingInsideBounds, qMin(sx, sy), drift::text::wordMarksFromRoles(clip.textWordRoles)).height() / sy;
 }
 
 void AppController::setClipBlendMode(int trackIndex, int clipIndex, const QString &mode)

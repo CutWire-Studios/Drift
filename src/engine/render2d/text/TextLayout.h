@@ -7,7 +7,9 @@
 
 #include <QColor>
 #include <QList>
+#include <QMarginsF>
 #include <QRectF>
+#include <QSizeF>
 #include <QString>
 
 #include <QMap>
@@ -105,6 +107,8 @@ struct ParagraphLayout
     QList<int> lineEnd;           // per line: offset of its newline, or of the text end
     QList<int> lineVisibleEnd;    // per line: lineEnd, less the spaces a soft wrap leaves behind
     QList<bool> lineHardBreak;
+    double naturalWidth = 0.0;
+    double naturalHeight = 0.0;
 };
 
 // Glyphs no font in the collection could draw (the missing-glyph boxes), and the family the
@@ -122,6 +126,14 @@ struct TextLayoutResult
 TextLayoutResult layoutStyledText(const QString &text, const TextStyle &style, double renderScale,
                                   double wrapWidth, double blockHeight, WordSplit split,
                                   const QList<WordMark> &marks = {});
+
+QSizeF naturalTextSize(const QString &text, const TextStyle &style, double wrapWidth,
+                       double renderScale = 1.0, const QList<WordMark> &marks = {});
+QMarginsF textBoxPadding(const TextStyle &style, bool insideBounds, double renderScale = 1.0);
+QRectF textContentRect(const QRectF &boundsRect, const TextStyle &style, bool insideBounds,
+                       double renderScale = 1.0);
+QSizeF naturalTextBoxSize(const QString &text, const TextStyle &style, double boundsWidth,
+                          bool insideBounds, double renderScale = 1.0, const QList<WordMark> &marks = {});
 
 // One layout run, shared by every consumer that needs the same text at the same size: the
 // pieces plus the per-fragment metadata the animator engine works from.

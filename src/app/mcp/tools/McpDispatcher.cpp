@@ -2372,6 +2372,12 @@ QJsonObject McpDispatcher::opSetText(const SetTextArgs &args)
         return clipRefError(clipRef(args));
     if (const QJsonObject wrong = requireKind(ref, {QStringLiteral("text"), QStringLiteral("subtitle")}, "set_text"); !wrong.isEmpty())
         return wrong;
+    if (args.layoutMode) {
+        if (const QJsonObject wrong = requireKind(ref, {QStringLiteral("text")}, "set_text"); !wrong.isEmpty())
+            return wrong;
+        if (*args.layoutMode != QLatin1String("autoHeight") && *args.layoutMode != QLatin1String("fixedBox"))
+            return err("bad_args", QStringLiteral("layoutMode must be autoHeight or fixedBox"));
+    }
     if (args.text)
         m_controller->setClipTextContent(ref.track, ref.clip, *args.text);
     if (args.wordRoles) {
@@ -2389,6 +2395,8 @@ QJsonObject McpDispatcher::opSetText(const SetTextArgs &args)
                 return bad;
         m_controller->patchTextStyle(ref.track, ref.clip, style);
     }
+    if (args.layoutMode)
+        m_controller->setTextLayoutMode(ref.track, ref.clip, *args.layoutMode);
     const ClipRef after = resolveClip(ClipRefArgs{.clip = ref.id, .track = {}, .index = {}});
     return ok(clipFeedback(after));
 }

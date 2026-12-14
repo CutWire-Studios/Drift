@@ -10,6 +10,24 @@ CollapsibleSection {
     showHeader: !phone
     visible: inspector.hasTextStyle
     readonly property bool phone: Theme.touchInput && Theme.compact
+    property int fontScaleRevision: 0
+    readonly property real fontDisplayScale: {
+        void fontScaleRevision
+        return inspector.clipKind === "text"
+            ? EditorState.preview.textFontDisplayScale(EditorState.selectedTrack, EditorState.selectedClip,
+                                                        EditorState.inspectorPlayheadSeconds)
+            : 1
+    }
+
+    Connections {
+        target: EditorState
+        function onSelectedClipDataChanged() { root.fontScaleRevision++ }
+        function onClipPropertiesPreviewed(trackIndex, clipIndex, keys) {
+            if (trackIndex === EditorState.selectedTrack && clipIndex === EditorState.selectedClip
+                    && (keys.includes("scaleX") || keys.includes("scaleY")))
+                root.fontScaleRevision++
+        }
+    }
 
     Text {
         visible: inspector.mode !== "settings" && !root.phone
@@ -61,6 +79,7 @@ CollapsibleSection {
             visible: !root.phone
             width: (parent.width - parent.spacing) / 2
             propDef: inspector.textProp("pixelSize", qsTr("Size"), 0)
+            displayFactor: root.fontDisplayScale
             keyframeList: inspector.textKeyframes("pixelSize")
             useSlider: true
             sliderFrom: 1
@@ -84,6 +103,7 @@ CollapsibleSection {
         visible: root.phone && inspector.mode !== "settings"
         width: parent.width
         propDef: inspector.textProp("pixelSize", qsTr("Size"), 0)
+        displayFactor: root.fontDisplayScale
         keyframeList: inspector.textKeyframes("pixelSize")
         useSlider: true
         sliderFrom: 1

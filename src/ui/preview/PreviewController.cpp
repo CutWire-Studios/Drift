@@ -1834,6 +1834,53 @@ drift::PreviewDropPlan PreviewController::dropAsset(const QString &kind, const Q
     return plan;
 }
 
+namespace {
+bool hasTextPaddingGuide(const drift::TextStyle &style)
+{
+    const QMarginsF padding = style.boxPaddingInsets();
+    return style.boxEnabled && !padding.isNull();
+}
+
+QRectF textPaddingGuide(const FrameCompositor::TextEditGeometry &geometry)
+{
+    return geometry.set ? geometry.set->ink.translated(
+        geometry.layoutRect.topLeft() - geometry.boundsRect.topLeft()) : QRectF{};
+}
+}
+
+QRectF PreviewController::textPaddingGuideAtPlayhead(int trackIndex, int clipIndex) const
+{
+    if (!m_app.isValidClipIndex(trackIndex, clipIndex))
+        return {};
+    const auto &project = m_app.m_project;
+    const drift::Clip &clip = project.tracks().at(trackIndex).clips.at(clipIndex);
+    if (clip.type != drift::ClipType::Text)
+        return {};
+    const auto relative = m_app.m_playheadUs - clip.timelineStart;
+    const drift::TextStyle style = clip.textStyle.isAnimated()
+        ? clip.textStyle.resolvedAt(relative) : clip.textStyle;
+    if (!hasTextPaddingGuide(style))
+        return {};
+    const QString &text = clip.textContent.isEmpty() ? clip.name : clip.textContent;
+    return textPaddingGuide(FrameCompositor::textEditGeometry(
+        clip, text, m_app.m_playheadUs, project.width(), project.height(), 1.0));
+}
+
+double PreviewController::textFontDisplayScale(int trackIndex, int clipIndex, double atSeconds) const
+{
+    if (!m_app.isValidClipIndex(trackIndex, clipIndex))
+        return 1.0;
+    const auto &project = m_app.m_project;
+    const drift::Clip &clip = project.tracks().at(trackIndex).clips.at(clipIndex);
+    if (clip.type != drift::ClipType::Text)
+        return 1.0;
+    const auto relative = drift::secondsToUs(atSeconds) - clip.timelineStart;
+    const drift::ClipLayout layout = drift::clipLayoutAt(
+        clip, relative, QSizeF(project.width(), project.height()));
+    // The text compositor scales glyphs by the smaller absolute transform axis.
+    return qMax(1e-6, qMin(qAbs(layout.scaleX), qAbs(layout.scaleY)));
+}
+
 QList<PreviewBox> PreviewController::clipsAtPlayhead(int viewport) const
 {
     QList<PreviewBox> out;
@@ -1910,6 +1957,26 @@ QList<PreviewBox> PreviewController::clipsAtPlayhead(int viewport) const
             entry.canvasWidth = canvasWidth;
             entry.canvasHeight = canvasHeight;
             insertBoxLayout(entry, clip, relative, QSizeF(canvasWidth, canvasHeight));
+            if (clip.type == drift::ClipType::Text) {
+                entry.textLayoutMode = drift::textLayoutModeToString(clip.textLayoutMode);
+                const drift::TextStyle style = clip.textStyle.isAnimated()
+                    ? clip.textStyle.resolvedAt(relative) : clip.textStyle;
+                const bool autoHeight = clip.textLayoutMode == drift::TextLayoutMode::AutoHeight;
+                const bool guide = trackIndex == m_app.selectedTrack() && clipIndex == m_app.selectedClip()
+                    && hasTextPaddingGuide(style);
+                if (autoHeight || guide) {
+                    const QString &text = clip.textContent.isEmpty() ? clip.name : clip.textContent;
+                    const auto geometry = FrameCompositor::textEditGeometry(
+                        clip, text, m_app.m_playheadUs, canvasWidth, canvasHeight, 1.0);
+                    if (autoHeight) {
+                        entry.y = geometry.boundsRect.y();
+                        entry.height = geometry.boundsRect.height();
+                        entry.frameH = geometry.boundsRect.height() / qMax(1e-6, qAbs(entry.scaleY));
+                    }
+                    if (guide)
+                        entry.textInkGuide = textPaddingGuide(geometry);
+                }
+            }
             insertBoxPose(entry, clip, relative, canvasHeight);
             if (clip.type == drift::ClipType::Procedural) {
                 // The scene last built for the clip, as the selection's guide box uses. A script

@@ -861,6 +861,12 @@ drift::TextStyleView textStyleToView(const drift::TextStyle &s, drift::TimeUs ti
     view.boxEnabled = s.boxEnabled;
     view.boxColor = s.boxColor.name(QColor::HexArgb);
     view.boxPadding = s.boxPadding;
+    const QMarginsF padding = s.boxPaddingInsets();
+    view.boxPaddingLeft = padding.left();
+    view.boxPaddingTop = padding.top();
+    view.boxPaddingRight = padding.right();
+    view.boxPaddingBottom = padding.bottom();
+    view.boxBorder = shadingLayerToView(s.boxBorder);
     view.boxRadius = s.boxRadius;
     view.boxFrame = s.boxFrame;
     view.wordHighlight = textHighlightToView(s.wordHighlight);
@@ -980,6 +986,16 @@ QVariantMap textStyleViewToVariant(const drift::TextStyleView &view)
     for (const drift::ShadingLayerView &layer : view.layers)
         layers.append(shadingLayerViewToVariant(layer));
     m.insert(QStringLiteral("layers"), layers);
+    if (view.boxBorder == shadingLayerToView(drift::TextStyle::defaultBoxBorder()))
+        m.remove(QStringLiteral("boxBorder"));
+    else
+        m.insert(QStringLiteral("boxBorder"), shadingLayerViewToVariant(view.boxBorder));
+    if (qFuzzyCompare(view.boxPaddingLeft, view.boxPadding) && qFuzzyCompare(view.boxPaddingTop, view.boxPadding)
+        && qFuzzyCompare(view.boxPaddingRight, view.boxPadding)
+        && qFuzzyCompare(view.boxPaddingBottom, view.boxPadding)) {
+        for (const char *key : {"boxPaddingLeft", "boxPaddingTop", "boxPaddingRight", "boxPaddingBottom"})
+            m.remove(QLatin1String(key));
+    }
     m.insert(QStringLiteral("lookParams"), entriesToMap(view.lookParams));
     m.insert(QStringLiteral("animation"), textAnimationSetViewToVariant(view.animation));
     // Only scrolling styles carry the keys, which keeps agent-facing clip rows small.
@@ -1038,10 +1054,12 @@ QVariantMap textStyleVariantWithRemovableKeys(const drift::TextStyleView &view)
 {
     QVariantMap m = textStyleViewToVariant(view);
     const QVariantMap full = drift::json::toVariant(view).toMap();
-    for (const char *key : {"scroll", "scrollEnterOffscreen", "scrollExitOffscreen", "keyframes", "boxFrame"}) {
+    for (const char *key : {"scroll", "scrollEnterOffscreen", "scrollExitOffscreen", "keyframes", "boxFrame",
+                            "boxPaddingLeft", "boxPaddingTop", "boxPaddingRight", "boxPaddingBottom"}) {
         if (!m.contains(QLatin1String(key)))
             m.insert(QLatin1String(key), full.value(QLatin1String(key)));
     }
+    m.insert(QStringLiteral("boxBorder"), shadingLayerViewToVariant(view.boxBorder));
     // The groups go whole, with the solid's two colours present even when empty: an empty one is
     // how an edit gives the colour back to the text colour.
     m.insert(QStringLiteral("roles"), wordRoleViewsToVariant(view.roles));
@@ -1940,6 +1958,8 @@ void applyDefaultVisualLayout(drift::Clip &clip, int canvasW, int canvasH, doubl
         return;
     }
     if (clip.type == drift::ClipType::Text) {
+        clip.textLayoutMode = drift::TextLayoutMode::AutoHeight;
+        clip.textPaddingInsideBounds = true;
         setClipFrameBox(clip, 0, canvasH * 0.35, canvasW, canvasH * 0.30);
         return;
     }

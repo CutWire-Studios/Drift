@@ -63,7 +63,9 @@ quint64 styleHash(const drift::TextStyle &s)
     return qHashMulti(0, s.fontFamily, s.pixelSize, s.fontWeight, s.italic, drift::textLayersHash(s.layers), roles, solidHash,
                       s.pathBend, static_cast<int>(s.align), static_cast<int>(s.valign), s.wraps(),
                       s.lineHeight, s.letterSpacing, static_cast<int>(s.textCase), s.boxEnabled,
-                      s.boxColor.rgba(), s.boxPadding, s.boxRadius, s.boxFrame, highlightHash(s.wordHighlight), s.underlineEnabled,
+                      s.boxColor.rgba(), s.boxPadding, s.boxPaddingLeft, s.boxPaddingTop, s.boxPaddingRight,
+                      s.boxPaddingBottom, drift::textLayersHash({s.boxBorder}),
+                      s.boxRadius, s.boxFrame, highlightHash(s.wordHighlight), s.underlineEnabled,
                       s.underlineColor.rgba(), s.underlineWidth, s.underlineOffset, s.strikethroughEnabled,
                       qHashMulti(0, static_cast<int>(a.rule), a.n, a.phase));
 }
@@ -590,11 +592,13 @@ TextLayoutResult layoutStyledText(const QString &text, const drift::TextStyle &s
     else if (style.valign == drift::TextVAlign::Bottom)
         blockTop = blockHeight - totalH;
     layoutData->blockTop = blockTop;
+    layoutData->naturalHeight = totalH;
 
     QList<StyledWord> words;
     double y = 0.0;
     for (int i = 0; i < lineCount; ++i) {
         const skt::LineMetrics &lm = lines[static_cast<std::size_t>(i)];
+        layoutData->naturalWidth = qMax(layoutData->naturalWidth, lm.fWidth);
         const double lineTop = y;
         y += steps.at(i);
 
@@ -1086,6 +1090,36 @@ int lineEdge(const FragmentSet &, int pos, bool)
 #endif // DRIFT_WITH_SKIA
 
 
+QSizeF naturalTextSize(const QString &text, const TextStyle &style, double wrapWidth, double renderScale,
+                      const QList<WordMark> &marks)
+{
+    const auto set = fragmentsFor(text, style, qMax(1.0, wrapWidth), 0.0, renderScale, WordSplit::Whole, marks);
+    if (set && set->paragraph)
+        return {set->paragraph->naturalWidth, qMax(1.0, set->paragraph->naturalHeight)};
+    return {qMax(1.0, wrapWidth), qMax(1.0, style.pixelSize * style.lineHeight * renderScale)};
+}
+
+QMarginsF textBoxPadding(const TextStyle &style, bool insideBounds, double renderScale)
+{
+    return insideBounds && style.boxEnabled ? style.boxPaddingInsets() * renderScale : QMarginsF{};
+}
+
+QRectF textContentRect(const QRectF &boundsRect, const TextStyle &style, bool insideBounds, double renderScale)
+{
+    const QMarginsF p = textBoxPadding(style, insideBounds, renderScale);
+    return {boundsRect.x() + p.left(), boundsRect.y() + p.top(),
+            qMax(1.0, boundsRect.width() - p.left() - p.right()),
+            qMax(1.0, boundsRect.height() - p.top() - p.bottom())};
+}
+
+QSizeF naturalTextBoxSize(const QString &text, const TextStyle &style, double boundsWidth,
+                         bool insideBounds, double renderScale, const QList<WordMark> &marks)
+{
+    const QMarginsF p = textBoxPadding(style, insideBounds, renderScale);
+    const QSizeF size = naturalTextSize(text, style, boundsWidth - p.left() - p.right(), renderScale, marks);
+    return {size.width() + p.left() + p.right(), size.height() + p.top() + p.bottom()};
+}
+
 double textBendRise(const drift::TextStyle &style)
 {
     return std::abs(qBound(-100.0, style.pathBend, 100.0)) / 100.0 * 2.0 * style.pixelSize;
@@ -1139,8 +1173,13 @@ double bleedFor(const drift::TextStyle &style)
         widest = qMax(widest, reach);
     }
     double bleed = qMax(widest, stroke);
-    if (style.boxEnabled)
-        bleed += style.boxPadding + style.boxRadius;
+    if (style.boxEnabled) {
+        const QMarginsF padding = style.boxPaddingInsets();
+        bleed += std::max({padding.left(), padding.top(), padding.right(), padding.bottom()}) + style.boxRadius;
+        if (style.boxBorder.enabled && style.boxBorder.strokeAlign != StrokeAlign::Inside)
+            bleed += style.boxBorder.width * qMax(1.0, style.boxBorder.miterLimit)
+                      + qMax(qAbs(style.boxBorder.offsetX), qAbs(style.boxBorder.offsetY));
+    }
     bleed += qMax(highlightBleed(style.wordHighlight), roleHighlight);
     if (style.underlineEnabled)
         bleed += style.underlineOffset + style.underlineWidth;

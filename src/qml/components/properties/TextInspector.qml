@@ -242,27 +242,33 @@ Item {
         else
             EditorState.setTextStyle(EditorState.selectedTrack, EditorState.selectedClip, style)
     }
+    function editableTextStyle() {
+        // QML reads the bound style as a reference to a read-only property.
+        // The controller's clip snapshot gives each edit its own writable value.
+        return EditorState.clipAt(EditorState.selectedTrack, EditorState.selectedClip).textStyle
+    }
+
     function setTextStyleKey(key, value) {
-        let style = root.textStyle
+        let style = root.editableTextStyle()
         style[key] = value
         root.sendTextStyle(style, false)
     }
     // A colour picker's live value; no undo step until the picker commits through a setter.
     function previewTextStyleKey(key, value) {
-        let style = root.textStyle
+        let style = root.editableTextStyle()
         style[key] = value
         root.sendTextStyle(style, true)
     }
 
     function setTextGroupKey(group, key, value) {
-        let style = root.textStyle
+        let style = root.editableTextStyle()
         let inner = style[group]
         inner[key] = value
         style[group] = inner
         root.sendTextStyle(style, false)
     }
     function previewTextGroupKey(group, key, value) {
-        let style = root.textStyle
+        let style = root.editableTextStyle()
         let inner = style[group]
         inner[key] = value
         style[group] = inner
@@ -270,7 +276,7 @@ Item {
     }
 
     function setTextAccentHighlightKey(key, value) {
-        let style = root.textStyle
+        let style = root.editableTextStyle()
         let accent = style.accent
         let highlight = accent.highlight
         highlight[key] = value
@@ -279,7 +285,7 @@ Item {
         root.sendTextStyle(style, false)
     }
     function previewTextAccentHighlightKey(key, value) {
-        let style = root.textStyle
+        let style = root.editableTextStyle()
         let accent = style.accent
         let highlight = accent.highlight
         highlight[key] = value
@@ -401,8 +407,6 @@ Item {
         if (!root.hasTextStyle)
             return
         const s = root.textStyle
-        if (stylePage.boxPaddingField && !stylePage.boxPaddingField.activeFocus)
-            stylePage.boxPaddingField.value = s.boxPadding
         if (stylePage.boxRadiusField && !stylePage.boxRadiusField.activeFocus)
             stylePage.boxRadiusField.value = s.boxRadius
         if (stylePage.wordHighlightPaddingField && !stylePage.wordHighlightPaddingField.activeFocus)

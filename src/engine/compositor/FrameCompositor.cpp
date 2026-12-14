@@ -1709,6 +1709,32 @@ bool makeTextRequest(drift::skia::TextPaintRequest &request, const drift::TextSt
 }
 #endif
 
+#ifdef DRIFT_WITH_SKIA
+// Align the ink inside the content frame, so the painter can expand its fill by
+// exactly the authored padding. A short line may leave unused wrapping space.
+QRectF alignPaddedInk(QRectF content, const drift::TextStyle &style, const QRectF &ink)
+{
+    if (ink.isEmpty())
+        return content;
+
+    const double left = -ink.left();
+    const double right = content.width() - ink.right();
+    const double top = -ink.top();
+    const double bottom = content.height() - ink.bottom();
+    double x = right >= left ? qBound(left, 0.0, right) : 0.0;
+    double y = bottom >= top ? qBound(top, 0.0, bottom) : 0.0;
+    if (style.align == drift::TextAlign::Left)
+        x = left;
+    else if (style.align == drift::TextAlign::Right)
+        x = right;
+    if (style.valign == drift::TextVAlign::Top)
+        y = top;
+    else if (style.valign == drift::TextVAlign::Bottom)
+        y = bottom;
+    return content.translated(x, y);
+}
+#endif
+
 // The pixels of a text block at this instant: the layout's fragments, the animator engine's
 // frame for them and the Skia painter. Returns the destination rect (layout rect grown by the
 // bleed) and the whole-block motion that rides on the layer; the layer is left without pixels
@@ -1718,7 +1744,8 @@ QRectF fillTextLayer(GpuLayer &layer, const drift::TextStyle &style, const QStri
                      const QList<drift::text::WordMark> &marks, drift::TimeUs windowStartUs, drift::TimeUs windowDurationUs, drift::TimeUs timelineUs,
                      int projectFps, drift::textanim::BlockProps *block, bool atRest = false,
                      const TextFillRead *fillRead = nullptr, bool glyphIndex = false, double worldScale = 0.0,
-                     double clipRotation = 0.0, std::shared_ptr<const drift::text::FragmentSet> *setOut = nullptr)
+                     double clipRotation = 0.0, std::shared_ptr<const drift::text::FragmentSet> *setOut = nullptr,
+                     bool paddingInsideBounds = false)
 {
     *block = drift::textanim::BlockProps{};
 #ifdef DRIFT_WITH_SKIA
@@ -1726,6 +1753,8 @@ QRectF fillTextLayer(GpuLayer &layer, const drift::TextStyle &style, const QStri
     if (!makeTextRequest(request, style, text, layoutRect, renderScale, words, marks, windowStartUs, windowDurationUs,
                          timelineUs, projectFps, atRest, glyphIndex, worldScale, clipRotation))
         return {};
+    if (paddingInsideBounds && style.boxEnabled && !style.boxFrame)
+        request.layoutRect = alignPaddedInk(layoutRect, style, request.set->ink);
     *block = request.frame.block;
     if (setOut)
         *setOut = request.set;
@@ -1767,7 +1796,7 @@ QRectF fillTextLayer(GpuLayer &layer, const drift::TextStyle &style, const QStri
 #else
     Q_UNUSED(layer); Q_UNUSED(style); Q_UNUSED(text); Q_UNUSED(layoutRect); Q_UNUSED(renderScale);
     Q_UNUSED(words); Q_UNUSED(marks); Q_UNUSED(windowStartUs); Q_UNUSED(windowDurationUs); Q_UNUSED(timelineUs); Q_UNUSED(fillRead); Q_UNUSED(glyphIndex);
-    Q_UNUSED(setOut);
+    Q_UNUSED(setOut); Q_UNUSED(paddingInsideBounds);
     static bool warned = false;
     if (!warned) {
         warned = true;
@@ -1984,9 +2013,7 @@ GpuLayer buildGpuLayer(const drift::Project &project, const drift::Clip &clip,
     const double contentRenderScale = renderScale * contentScaleForClip(clip, timelineUs);
 
     const int layoutW = qMax(1, qRound(w));
-    const int layoutH = qMax(1, qRound(h));
-
-    const QRectF layoutRect(x, y, w, h);
+    QRectF layoutRect(x, y, w, h);
     QRectF destRect = layoutRect;
     double opacity = opacityForClip(clip, timelineUs);
     // For the motion blur's sub-frame poses: the destination before any whole-block or body motion,
@@ -2012,6 +2039,25 @@ GpuLayer buildGpuLayer(const drift::Project &project, const drift::Clip &clip,
         resolvedText.textStyle = clip.textStyle.resolvedAt(clipTimeUs);
         textClip = &resolvedText;
     }
+
+    QString renderedText;
+    QRectF textBoundsRect = layoutRect;
+    if (clip.type == drift::ClipType::Text) {
+        const bool scripted = !clip.textScript.isEmpty() && !editingText;
+        renderedText = scripted ? drift::scriptedTextAt(project, clip, timelineUs).text
+            : (editingText || !clip.textContent.isEmpty() ? clip.textContent : clip.name);
+        if (clip.textLayoutMode == drift::TextLayoutMode::AutoHeight) {
+            const auto marks = drift::text::wordMarksFromRoles(clip.textWordRoles);
+            const double autoH = drift::text::naturalTextBoxSize(
+                renderedText, textClip->textStyle, w, clip.textPaddingInsideBounds, contentRenderScale, marks).height();
+            layoutRect = QRectF(layoutRect.x(), layoutRect.center().y() - autoH * 0.5, layoutRect.width(), autoH);
+        }
+        textBoundsRect = layoutRect;
+        destRect = layoutRect;
+        layoutRect = drift::text::textContentRect(layoutRect, textClip->textStyle,
+                                                 clip.textPaddingInsideBounds, contentRenderScale);
+    }
+    const int layoutH = qMax(1, qRound(destRect.height()));
 
     const TextFillRead textFill{&project, clip.id, canvasWidth, canvasHeight, clip.timelineStart};
     bool wantsGlyphIndex = false;
@@ -2087,9 +2133,7 @@ GpuLayer buildGpuLayer(const drift::Project &project, const drift::Clip &clip,
         // Being edited, the text is what the editor holds, empty or not: the clip name is only
         // the stand-in for a clip that has never had text.
         // A script replaces the text outright; one that fails shows nothing, and the inspector says why.
-        const bool scripted = !clip.textScript.isEmpty() && !editingText;
-        const QString shown = scripted ? drift::scriptedTextAt(project, clip, timelineUs).text
-                                       : (editingText || !clip.textContent.isEmpty() ? clip.textContent : clip.name);
+        const QString &shown = renderedText;
         const TextWords textWords = textWordsFor(clip, textClip->textStyle, timelineUs);
         const QList<drift::text::WordMark> marks = drift::text::wordMarksFromRoles(clip.textWordRoles);
         QRectF rasterRect = layoutRect;
@@ -2101,7 +2145,7 @@ GpuLayer buildGpuLayer(const drift::Project &project, const drift::Clip &clip,
             rasterRect = fillTextLayer(layer, textClip->textStyle, shown, layoutRect, contentRenderScale, textWords,
                                        marks, clip.timelineStart, clip.timelineDuration, timelineUs, projectFps,
                                        &block, editingText, &textFill, wantsGlyphIndex, renderScale, rotation,
-                                       &blockSource.set);
+                                       &blockSource.set, clip.textPaddingInsideBounds);
         }
         if (editingText && !layer.hasPixels()) {
             // Empty or blank text paints nothing, but the layer must exist for the caret's.
@@ -2109,6 +2153,17 @@ GpuLayer buildGpuLayer(const drift::Project &project, const drift::Clip &clip,
             rasterRect = layoutRect;
         }
         if (!solidText) {
+            // The GPU layer rotates around destRect.center(); when asymmetric padding or ink
+            // alignment shifts the content rect off textBoundsRect.center(), rotate that offset so
+            // the layer still pivots about the clip bounds like the overlay and inline editor.
+            const QPointF offset = rasterRect.center() - textBoundsRect.center();
+            if (!qFuzzyIsNull(rotation) && (!qFuzzyIsNull(offset.x()) || !qFuzzyIsNull(offset.y()))) {
+                const double rad = qDegreesToRadians(rotation);
+                const double c = std::cos(rad);
+                const double s = std::sin(rad);
+                rasterRect.translate(offset.x() * c - offset.y() * s - offset.x(),
+                                     offset.x() * s + offset.y() * c - offset.y());
+            }
             layer.effects = resolvedClipEffects(clip, clipTimeUs);
             destRect = rasterRect;
             appendTextShaderAnims(textShaderAnims, textClip->textStyle.animation, clip.timelineStart,
@@ -3110,7 +3165,8 @@ FrameCompositor::TextEditGeometry FrameCompositor::textEditGeometry(const drift:
     TextEditGeometry out;
     const drift::ClipPlacement placement = placementForClip(clip, timelineUs, projectWidth, projectHeight, renderScale);
     out.rotation = placement.rotation;
-    out.layoutRect = placement.rect;
+    out.boundsRect = placement.rect;
+    out.layoutRect = out.boundsRect;
     out.contentScale = renderScale * contentScaleForClip(clip, timelineUs);
 #ifdef DRIFT_WITH_SKIA
     if (out.layoutRect.width() <= 0.5 || out.layoutRect.height() <= 0.5)
@@ -3118,8 +3174,17 @@ FrameCompositor::TextEditGeometry FrameCompositor::textEditGeometry(const drift:
     const drift::TextStyle style = clip.textStyle.isAnimated()
                                        ? clip.textStyle.resolvedAt(timelineUs - clip.timelineStart)
                                        : clip.textStyle;
-    out.set = textFragments(style, renderedText, out.layoutRect, out.contentScale,
-                            drift::text::wordMarksFromRoles(clip.textWordRoles));
+    const auto marks = drift::text::wordMarksFromRoles(clip.textWordRoles);
+    if (clip.type == drift::ClipType::Text && clip.textLayoutMode == drift::TextLayoutMode::AutoHeight) {
+        const double autoH = drift::text::naturalTextBoxSize(renderedText, style, out.boundsRect.width(),
+            clip.textPaddingInsideBounds, out.contentScale, marks).height();
+        out.boundsRect = QRectF(out.boundsRect.x(), out.boundsRect.center().y() - autoH * 0.5,
+                                out.boundsRect.width(), autoH);
+    }
+    out.layoutRect = drift::text::textContentRect(out.boundsRect, style, clip.textPaddingInsideBounds, out.contentScale);
+    out.set = textFragments(style, renderedText, out.layoutRect, out.contentScale, marks);
+    if (out.set && clip.textPaddingInsideBounds && style.boxEnabled && !style.boxFrame)
+        out.layoutRect = alignPaddedInk(out.layoutRect, style, out.set->ink);
 #else
     Q_UNUSED(renderedText);
 #endif
