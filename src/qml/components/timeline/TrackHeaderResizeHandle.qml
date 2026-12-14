@@ -66,7 +66,7 @@ Item {
         onReleased: EditorState.drag.commit()
         onClicked: {
             const now = Date.now()
-            if (now - lastClickMs > Qt.styleHints.mouseDoubleClickInterval) {
+            if (now - lastClickMs > Application.styleHints.mouseDoubleClickInterval) {
                 lastClickMs = now
                 return
             }
