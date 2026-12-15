@@ -122,15 +122,14 @@ jobs:
           ## Installing
 
           - **AppImage** (Linux, any distro): `chmod +x Drift-*-x86_64.AppImage && ./Drift-*-x86_64.AppImage`
-            (`Drift-*-aarch64.AppImage` on ARM64 machines)
-          - **Windows installer**: run `Drift-Setup-*-x64.exe` (`Drift-Setup-*-arm64.exe` on Windows on ARM)
-          - **Windows portable**: extract `Drift-Portable-*-x64.zip` (or `-arm64.zip`) anywhere and run `drift.exe` from
+          - **Windows installer**: run `Drift-Setup-*-x64.exe`
+          - **Windows portable**: extract `Drift-Portable-*-x64.zip` anywhere and run `drift.exe` from
             the `Drift` folder inside it. Nothing is installed, but settings and addons are still
             stored per-user under `%APPDATA%\Drift`.
           - **macOS**: open `Drift-*-arm64.dmg` (Apple Silicon) or `Drift-*-x86_64.dmg` (Intel) and drag Drift to Applications. The
             app is signed ad-hoc rather than notarised, so the first launch needs right-click →
             Open, or `xattr -dr com.apple.quarantine /Applications/Drift.app`.
-          - **Arch Linux**: `sudo pacman -U drift-*-x86_64.pkg.tar.zst` (Arch Linux ARM: `sudo pacman -U drift-*-aarch64.pkg.tar.zst`)
+          - **Arch Linux**: `sudo pacman -U drift-*-x86_64.pkg.tar.zst`
           - **Flatpak** (`x86_64` and `aarch64` bundles): requires `flatpak` with the Flathub remote added (`flatpak remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo`), then `flatpak install --user Drift-*-<arch>.flatpak`
           - **Android**: install the APK for your ABI (`arm64-v8a` on virtually all phones; `x86_64` for emulators). Sideload with `adb install Drift-*-arm64-v8a.apk`.
 
