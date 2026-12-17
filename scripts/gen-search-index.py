@@ -53,6 +53,7 @@ FILE_TARGETS = {
     "TrackingPanel.qml": "panel:tracking",
     "RecorderPanel.qml": "panel:recorder",
     "DenoisePanel.qml": "panel:denoise",
+    "VoiceIsolationPanel.qml": "panel:voiceIsolation",
     "AgentLogPanel.qml": "panel:agentLog",
     "Viewport3dPanel.qml": "panel:viewport3d",
     "Outliner3dPanel.qml": "panel:outliner3d",

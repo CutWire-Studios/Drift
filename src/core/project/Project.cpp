@@ -399,7 +399,11 @@ void migrateTrackJson(json::Generic &track)
     // R11: the display used to be written as its number.
     if (const Generic *display = member(*object, "clipDisplay"); display && display->is_number()) {
         static const char *const names[] = {"video", "both", "waveform"};
-        put(track, "clipDisplay", string(QString::fromLatin1(names[qBound(0, int(display->as_number()), 2)])));
+        // Not qBound: MSVC 19.52 (/O2) miscompiled qBound(0, int(...), 2) here, loading the result's
+        // address from the stack slot that held the literal 0, and every v48 file crashed on load.
+        const int number = int(display->as_number());
+        const int index = number < 0 ? 0 : (number > 2 ? 2 : number);
+        put(track, "clipDisplay", string(QString::fromLatin1(names[index])));
     }
 }
 

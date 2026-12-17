@@ -135,8 +135,23 @@ template <class T>
 // std::variant alternative (string, number, ...) from it. Geometry reads a std::tuple, not a
 // std::array, because only tuples honour error_on_missing_array_elements (and get prefixItems).
 
-// Glaze writes QByteArray as a string itself but reads it through assign(ptr, size), which
-// QByteArray lacks. A full glz::meta adapter would be ambiguous with Glaze's string writer.
+// Glaze's string writer builds string_view{data(), size()}, and QByteArray::size() is a signed
+// qsizetype: MSVC rejects that brace-init as a narrowing conversion (C2398).
+template <>
+struct glz::to<glz::JSON, QByteArray>
+{
+    static constexpr bool can_error = false;
+
+    template <auto Opts>
+    static void op(const QByteArray &value, glz::is_context auto &&ctx, auto &&b, auto &ix)
+    {
+        glz::to<glz::JSON, std::string_view>::op<Opts>(
+            std::string_view(value.constData(), size_t(value.size())), ctx, b, ix);
+    }
+};
+
+// Glaze reads QByteArray through assign(ptr, size), which QByteArray lacks. A full glz::meta
+// adapter would be ambiguous with Glaze's string writer.
 template <>
 struct glz::from<glz::JSON, QByteArray>
 {

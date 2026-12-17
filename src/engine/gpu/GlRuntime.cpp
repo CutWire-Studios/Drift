@@ -1905,6 +1905,20 @@ QImage GlRuntime::readTarget(const GlTarget &target)
     return target.fbo->toImage(false).convertToFormat(QImage::Format_RGBA8888);
 }
 
+QImage GlRuntime::readStraightTarget(const GlTarget &target)
+{
+    if (!target.isValid())
+        return {};
+    if (auto *gl = functions())
+        gl->glFinish();
+    QImage image = target.fbo->toImage(false);
+    if (image.format() == QImage::Format_RGBA8888_Premultiplied)
+        image.reinterpretAsFormat(QImage::Format_RGBA8888);
+    else if (image.format() == QImage::Format_ARGB32_Premultiplied)
+        image.reinterpretAsFormat(QImage::Format_ARGB32);
+    return image.convertToFormat(QImage::Format_RGBA8888);
+}
+
 void GlRuntime::destroyExportNv12State()
 {
     for (int i = 0; i < kExportNv12Slots; ++i)

@@ -354,6 +354,9 @@ public:
     // glFinish then read the FBO. Apple's GL can hand toImage() a half-resolved
     // tile without this, so two scrubs of the same timestamp would not match.
     QImage readTarget(const GlTarget &target);
+    // The same for a straight-alpha target: toImage() labels every FBO premultiplied, and
+    // readTarget()'s conversion would un-premultiply (brighten) translucent pixels.
+    QImage readStraightTarget(const GlTarget &target);
 
     // Export NV12 ring. Convert the composited (premultiplied) canvas to BT.709
     // limited NV12 and pack into a PIXEL_PACK_BUFFER without waiting. `slot` is

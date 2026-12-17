@@ -30,8 +30,8 @@ void main() {
     mean /= count;
     vec3 var = max(m2 / count - mean * mean, vec3(0.0));
     float lum = dot(mean, vec3(0.2126, 0.7152, 0.0722));
-    vec3 flat = mean / max(lum, 1e-4) * dot(src.rgb, vec3(0.2126, 0.7152, 0.0722));
+    vec3 flatness = mean / max(lum, 1e-4) * dot(src.rgb, vec3(0.2126, 0.7152, 0.0722));
     float w = 1.0 / (1.0 + dot(var, vec3(1.0)));
-    vec3 painted = mix(mean, flat, w);
+    vec3 painted = mix(mean, flatness, w);
     fragColor = vec4(mix(src.rgb, painted, s), src.a);
 }

@@ -4,7 +4,6 @@
 #include "core/project/media/MediaAsset.h"
 #include "core/project/Project.h"
 #include "core/project/Track.h"
-#include "engine/decode/probe/MediaProbe.h"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -25,17 +24,6 @@
 namespace drift::vegas {
 
 namespace {
-static bool isEditFriendlyCodec(const QString &codecName)
-{
-    const QString lower = codecName.toLower();
-    return lower == QLatin1String("prores")
-        || lower == QLatin1String("dnxhd")
-        || lower == QLatin1String("ffv1")
-        || lower == QLatin1String("rawvideo")
-        || lower == QLatin1String("cfhd");
-}
-
-
 // 16-byte Sony/MAGIX Wave64 RIFF chunk and type GUIDs (little-endian)
 static const uint8_t kGuidW64Riff[16] = {
     0x72, 0x69, 0x66, 0x66, 0x2e, 0x91, 0xcf, 0x11, 0xa5, 0xd6, 0x28, 0xdb, 0x04, 0xc1, 0x00, 0x00
@@ -1109,38 +1097,10 @@ Expected<Project> readDataImpl(const QByteArray &data, const QString &sourceDir,
                     asset.path = resolved;
                     asset.name = QFileInfo(resolved).fileName();
 
+                    // Media that exists on disk keeps MediaKind::Other here and is probed by the
+                    // importing app (InterchangeController): core cannot call into the engine.
                     const QFileInfo resolvedInfo(resolved);
-                    if (resolvedInfo.exists() && resolvedInfo.isFile()) {
-                        const MediaInfo probed = MediaProbe::probe(resolved);
-                        if (probed.ok) {
-                            bool hasVideo = false;
-                            for (const StreamInfo &st : probed.streams) {
-                                if (st.type == StreamInfo::Type::Video && !st.attachedPicture) {
-                                    hasVideo = true;
-                                    break;
-                                }
-                            }
-                            asset.kind = hasVideo ? MediaKind::Video : MediaKind::Audio;
-                            asset.durationUs = probed.durationUs;
-                            for (const StreamInfo &st : probed.streams) {
-                                if (st.type == StreamInfo::Type::Video && !st.attachedPicture) {
-                                    asset.width = st.width;
-                                    asset.height = st.height;
-                                    asset.fps = st.fps;
-                                    asset.codecName = st.codecName;
-                                    if (isEditFriendlyCodec(st.codecName)
-                                        || resolved.endsWith(QLatin1String(".mov"), Qt::CaseInsensitive)) {
-                                        asset.editFriendly = true;
-                                    }
-                                } else if (st.type == StreamInfo::Type::Audio) {
-                                    asset.channels = st.channels;
-                                    asset.sampleRate = st.sampleRate;
-                                    asset.hasAudio = true;
-                                    asset.hasAudioKnown = true;
-                                }
-                            }
-                        }
-                    } else {
+                    if (!(resolvedInfo.exists() && resolvedInfo.isFile())) {
                         const QString ext = resolvedInfo.suffix().toLower();
                         if (ext == QLatin1String("mov") || ext == QLatin1String("mp4")
                             || ext == QLatin1String("mts")

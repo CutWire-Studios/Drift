@@ -149,6 +149,8 @@ Item {
         property bool dragging: false
         property bool near: false
         property bool moved: false
+        property real lastX: 0
+        property real lastY: 0
         readonly property bool hot: near || dragging
 
         function reach(mouse) {
@@ -174,6 +176,8 @@ Item {
             pressedByTouch = mouse.source !== Qt.MouseEventNotSynthesized
             dragging = true
             moved = false
+            lastX = mouse.x
+            lastY = mouse.y
             knob.pressed(spot(mouse), mouse.modifiers, device())
         }
 
@@ -182,6 +186,12 @@ Item {
                 near = mouse.source === Qt.MouseEventNotSynthesized && reach(mouse)
                 return
             }
+            // xcb can deliver a move at the press position in the middle of a touch tap. Counting it
+            // as a drag swallowed the click, so a double-tap reset only worked some of the time.
+            if (mouse.x === lastX && mouse.y === lastY)
+                return
+            lastX = mouse.x
+            lastY = mouse.y
             moved = true
             knob.moved(spot(mouse), mouse.modifiers, device())
         }

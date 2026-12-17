@@ -7,6 +7,7 @@
 #include "core/interchange/InterchangeFormats.h"
 #include "core/interchange/TimelineExporter.h"
 #include "core/interchange/premiere/MogrtReader.h"
+#include "engine/decode/probe/MediaProbe.h"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -28,6 +29,39 @@ using drift::InterchangeFormatInfo;
 using drift::InterchangeIssueInfo;
 
 namespace {
+
+// VegasReader (core) cannot reach the engine, so it leaves media that exists on disk as
+// MediaKind::Other for this probe to fill in.
+void probeVegasMedia(drift::Project &project)
+{
+    for (drift::MediaAsset &asset : project.assets()) {
+        if (asset.kind != drift::MediaKind::Other || !QFileInfo(asset.path).isFile())
+            continue;
+        const MediaInfo probed = MediaProbe::probe(asset.path);
+        if (!probed.ok)
+            continue;
+        asset.kind = drift::MediaKind::Audio;
+        asset.durationUs = probed.durationUs;
+        for (const StreamInfo &st : probed.streams) {
+            if (st.type == StreamInfo::Type::Video && !st.attachedPicture) {
+                asset.kind = drift::MediaKind::Video;
+                asset.width = st.width;
+                asset.height = st.height;
+                asset.fps = st.fps;
+                asset.codecName = st.codecName;
+                if (MediaProbe::isEditFriendlyCodec(st.codecName)
+                    || asset.path.endsWith(QLatin1String(".mov"), Qt::CaseInsensitive)) {
+                    asset.editFriendly = true;
+                }
+            } else if (st.type == StreamInfo::Type::Audio) {
+                asset.channels = st.channels;
+                asset.sampleRate = st.sampleRate;
+                asset.hasAudio = true;
+                asset.hasAudioKnown = true;
+            }
+        }
+    }
+}
 
 QString translated(const QString &source)
 {
@@ -238,8 +272,11 @@ void InterchangeController::analyze(const QUrl &url)
             } else {
                 const auto project = drift::interchange::readImport(result->formatId, result->path, &result->report);
                 result->ok = project.has_value();
-                if (project)
+                if (project) {
                     result->project = std::make_shared<drift::Project>(*project);
+                    if (result->formatId == QLatin1String("veg"))
+                        probeVegasMedia(*result->project);
+                }
                 else
                     result->error = project.error().isEmpty() ? tr("Failed to read this file") : project.error();
             }

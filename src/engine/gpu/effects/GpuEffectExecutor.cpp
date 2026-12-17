@@ -112,7 +112,7 @@ QImage GpuEffectExecutor::applyChain(const QList<ChainStep> &steps, const QImage
             current = std::move(next);
         }
 
-        result = rt.readTarget(current);
+        result = rt.readStraightTarget(current);
         if (result.size() != canvasSize)
             result = result.scaled(canvasSize, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
 
@@ -171,7 +171,7 @@ QImage GpuEffectExecutor::apply(const QString &cacheKey, const drift::GpuEffectD
             if (canvas.isValid()) {
                 // Sources were promoted into FBOs; all samples share that Y layout.
                 // toImage(false) keeps QImage top matching the original frame top.
-                result = rt.readTarget(canvas);
+                result = rt.readStraightTarget(canvas);
                 if (result.size() != canvasSize)
                     result = result.scaled(canvasSize, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
                 ok = true;

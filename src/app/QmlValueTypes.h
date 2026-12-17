@@ -86,14 +86,16 @@
 // QML value-type names for the view and entry gadgets of the app and ui layers (core gadgets are in
 // src/ui/qmltypes/CoreValueTypes.h). The gadget lives next to its producer; this header only names
 // it for QML, through a QML_FOREIGN wrapper since driftapp is a static library. Add
-// QML_STRUCTURED_VALUE when QML constructs the value (a setter argument, a preview fixture).
+// QML_STRUCTURED_VALUE when QML constructs the value (a setter argument, a preview fixture),
+// unless the gadget has a QVariant member: Qt 6.11 cannot assign a JS value to one, so such a
+// gadget takes a Q_INVOKABLE QVariantMap constructor and QML_CONSTRUCTIBLE_VALUE instead.
 
 struct KeyValueEntryQml
 {
     Q_GADGET
     QML_FOREIGN(drift::KeyValueEntry)
     QML_VALUE_TYPE(keyValueEntry)
-    QML_STRUCTURED_VALUE
+    QML_CONSTRUCTIBLE_VALUE
 };
 
 struct PreviewParentRefQml
@@ -1356,6 +1358,7 @@ struct DownloadResultQml
     Q_GADGET
     QML_FOREIGN(DownloadResult)
     QML_VALUE_TYPE(downloadResult)
+    QML_STRUCTURED_VALUE
 };
 
 struct DownloadJobQml

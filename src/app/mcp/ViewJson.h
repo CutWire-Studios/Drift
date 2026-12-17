@@ -74,9 +74,13 @@ struct KeyedListMeta
 
 } // namespace drift::json
 
+// Listed explicitly: the QML constructors make KeyValueEntry a non-aggregate, which Glaze cannot
+// reflect.
 template <>
 struct glz::meta<drift::KeyValueEntry>
 {
+    using T = drift::KeyValueEntry;
+    static constexpr auto value = glz::object("key", &T::key, "value", &T::value);
     static constexpr bool skip(std::string_view field, const glz::meta_context &ctx)
     {
         return ctx.op == glz::operation::serialize && field == "key";

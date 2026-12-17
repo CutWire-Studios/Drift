@@ -408,7 +408,13 @@ QJsonObject glazeSchema()
     const auto written = glz::write_json_schema<T>();
     if (!written)
         return {};
-    return QJsonDocument::fromJson(QByteArray::fromStdString(*written)).object();
+    // Clang names the $defs of glaze's custom fields after their lambdas, including the header's
+    // absolute path ("lambda at _home_me_drift_src_core_project_ProjectJson.h:321:24"). Keep only
+    // the file name so the schemas written into a project don't depend on the build checkout.
+    static const QRegularExpression lambdaPath(QStringLiteral("lambda at [^)]*?([A-Za-z0-9]+\\.h:\\d+:\\d+)"));
+    QString text = QString::fromStdString(*written);
+    text.replace(lambdaPath, QStringLiteral("lambda at \\1"));
+    return QJsonDocument::fromJson(text.toUtf8()).object();
 }
 
 QJsonObject resolved(const QJsonObject &root, QJsonObject prop)
@@ -649,6 +655,18 @@ QJsonObject schemaFor(const QString &kind)
     } else if (kind == QLatin1String("track")) {
         schema = glazeSchema<drift::Track>();
         aliasClip(&schema);
+        // The folder writer adds folder-only keys (sidecars) to each clip, which glaze's closed
+        // inline clip schema rejects. Validate clips against the documented clip instead.
+        QJsonObject defs = schema.value(QStringLiteral("$defs")).toObject();
+        QJsonObject clip = defs.value(QStringLiteral("clip")).toObject();
+        overlayDocs(&clip, *kindDescription(QStringLiteral("clip")));
+        defs.insert(QStringLiteral("clip"), clip);
+        schema.insert(QStringLiteral("$defs"), defs);
+        QJsonObject properties = schema.value(QStringLiteral("properties")).toObject();
+        QJsonObject clips = properties.value(QStringLiteral("clips")).toObject();
+        clips.insert(QStringLiteral("items"), QJsonObject{{QStringLiteral("$ref"), QStringLiteral("#/$defs/clip")}});
+        properties.insert(QStringLiteral("clips"), clips);
+        schema.insert(QStringLiteral("properties"), properties);
     } else if (kind == QLatin1String("clip")) {
         schema = clipSchema();
     } else if (kind == QLatin1String("bin")) {

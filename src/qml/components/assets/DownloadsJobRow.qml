@@ -98,8 +98,8 @@ Rectangle {
             Text {
                 Layout.fillWidth: true
                 visible: root.modelData.status === "done"
-                         && String(root.modelData.destinationDir).length > 0
-                text: root.modelData.destinationDir
+                         && String(root.modelData.result.destinationDir).length > 0
+                text: root.modelData.result.destinationDir
                 color: Theme.c.downloadsJobRow.foregroundMuted
                 font.family: Theme.monoFontFamily
                 font.pixelSize: Theme.fontSizeXs
