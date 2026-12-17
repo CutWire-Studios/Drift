@@ -12,6 +12,7 @@
 #include "app/jobs/render/BakeController.h"
 #include "app/jobs/render/BakeFingerprint.h"
 #include "core/base/CacheRoot.h"
+#include "engine/compositor/GpuCompositor.h"
 #include "engine/encode/bake/BakeFile.h"
 #include <QUuid>
 #include "core/project/Transcript.h"
@@ -116,6 +117,12 @@ class McpTest : public QObject
     Q_OBJECT
 
 private slots:
+    void initTestCase()
+    {
+        // Warm GlRuntime on the GUI thread once so background workers in tests never block waiting
+        // for a queued GUI-thread offscreen surface creation while the test thread joins them.
+        (void)GpuCompositor::isAvailable();
+    }
     void catalogListsToolboxes();
     void sceneToolboxExposesSchemas();
     void sceneOpsRequireAnalysisFirst();
@@ -5216,7 +5223,7 @@ void McpTest::waitIdleWaitsForBackgroundWork()
     QCOMPARE(batched.value(QStringLiteral("failed")).toObject().value(QStringLiteral("error")).toString(), QStringLiteral("bad_args"));
 
     // Access being turned off ends the wait at once (the transport waits for this call).
-    QTimer::singleShot(100, state.mcp(), [&] { emit state.mcp()->transportStopping(); });
+    QTimer::singleShot(0, state.mcp(), [&] { emit state.mcp()->transportStopping(); });
     reply = waitIdle({{QStringLiteral("timeout"), 30}});
     QCOMPARE(reply.value(QStringLiteral("idle")).toBool(), false);
     QVERIFY(reply.value(QStringLiteral("waited")).toDouble() < 5.0);
@@ -5285,7 +5292,7 @@ void McpTest::transportStopAndRotateDuringAWait()
     // Once the call is under way: from inside its wait, the stop has to be deferred.
     QMetaObject::Connection started = connect(state.mcp(), &McpController::toolCallStarted, state.mcp(), [&] {
         QObject::disconnect(started);
-        QTimer::singleShot(100, state.mcp(), [&] { state.mcp()->setEnabled(false); });
+        QTimer::singleShot(0, state.mcp(), [&] { state.mcp()->setEnabled(false); });
     });
     first->start();
     // Joined however the test ends: the thread writes to locals.
@@ -5311,7 +5318,7 @@ void McpTest::transportStopAndRotateDuringAWait()
                              request("Bearer " + oldToken.toUtf8(), waitCall, true), &replies, &finished);
     started = connect(state.mcp(), &McpController::toolCallStarted, state.mcp(), [&] {
         QObject::disconnect(started);
-        QTimer::singleShot(100, state.mcp(), [&] { state.mcp()->rotateToken(); });
+        QTimer::singleShot(0, state.mcp(), [&] { state.mcp()->rotateToken(); });
     });
     second->start();
     const auto joinSecond = qScopeGuard([&] {
@@ -6581,7 +6588,8 @@ bool writeVideoToneGapTone(const QString &path)
                       QStringLiteral("-filter_complex"),
                       QStringLiteral("[1:a]volume=8[a];[3:a]volume=8[b];[a][2:a][b]concat=n=3:v=0:a=1[out]"),
                       QStringLiteral("-map"), QStringLiteral("0:v"), QStringLiteral("-map"), QStringLiteral("[out]"),
-                      QStringLiteral("-c:v"), QStringLiteral("libx264"), QStringLiteral("-pix_fmt"), QStringLiteral("yuv420p"),
+                      QStringLiteral("-c:v"), QStringLiteral("libx264"), QStringLiteral("-preset"),
+                      QStringLiteral("ultrafast"), QStringLiteral("-pix_fmt"), QStringLiteral("yuv420p"),
                       QStringLiteral("-c:a"), QStringLiteral("aac"), path});
 }
 
@@ -6738,8 +6746,9 @@ void McpTest::refreshInFlightAcrossProjectReplaceIsDropped()
     QVERIFY(library.startRefreshProbe(0));
 
     QTRY_VERIFY_WITH_TIMEOUT(!library.isImportPending(assetId), 15000);
-    // Let a late first probe land, had it not been dropped.
-    QTest::qWait(200);
+    // Run the first probe to completion and deliver its result, had it not been dropped.
+    QTRY_VERIFY_WITH_TIMEOUT(library.backgroundJobsIdle(), 30000);
+    QCoreApplication::processEvents();
     QCOMPARE(state.project()->asset(assetId)->name, QStringLiteral("Custom"));
     QVERIFY(!library.isRefreshPending(assetId));
 }
@@ -6767,7 +6776,8 @@ void McpTest::replaceInFlightAcrossProjectReplaceIsDropped()
     QVERIFY(library.startReplaceProbe(0, other));
     library.setProject(state.project(), true);
     QVERIFY(!library.isImportPending(assetId));
-    QTest::qWait(500);
+    QTRY_VERIFY_WITH_TIMEOUT(library.backgroundJobsIdle(), 30000);
+    QCoreApplication::processEvents();
     QCOMPARE(probed.count(), 0);
     QCOMPARE(state.project()->asset(assetId)->path, QFileInfo(path).absoluteFilePath());
 }
@@ -15103,7 +15113,8 @@ void McpTest::proxySuggestionFollowsThePreference()
     const QString cancelledId = dispatcher.applyOne(QStringLiteral("import_media"), {{QStringLiteral("paths"), QJsonArray{cancelled}}})
                                     .value(QStringLiteral("assets")).toArray().first().toObject().value(QStringLiteral("id")).toString();
     library.cancelProxies();
-    QTest::qWait(500);
+    QTRY_VERIFY_WITH_TIMEOUT(library.backgroundJobsIdle(), 30000);
+    QCoreApplication::processEvents();
     QCOMPARE(library.proxyState(cancelledId), QStringLiteral("none"));
 
     // A clip whose generated proxy is already on disk: found, not encoded again.
@@ -15124,7 +15135,7 @@ void McpTest::proxySuggestionFollowsThePreference()
     const QString preparedId = imported.value(QStringLiteral("assets")).toArray().first().toObject()
                                    .value(QStringLiteral("id")).toString();
     QTRY_COMPARE(library.proxyState(preparedId), QStringLiteral("ready"));
-    QTest::qWait(200);
+    QTRY_VERIFY_WITH_TIMEOUT(library.pendingProbeCount() == 0 && library.pendingProxyCount() == 0, 15000);
     QCOMPARE(library.proxyState(preparedId), QStringLiteral("ready"));
     QCOMPARE(QFileInfo(existingProxy).lastModified(), proxyTime);
     QFile::remove(existingProxy);
@@ -15771,7 +15782,8 @@ void McpTest::bakeStaleBadgeFollowsSourcesAndSetup()
         QVERIFY(f.open(QIODevice::ReadWrite));
         QVERIFY(f.setFileTime(QDateTime::currentDateTime().addSecs(5), QFileDevice::FileModificationTime));
     }
-    QTest::qWait(500);
+    // Nothing watches the file: no debounced re-check is scheduled until the app-state signal.
+    QVERIFY(!state.bakes()->staleCheckPending());
     QCOMPARE(state.bakes()->staleCount(), 0);
     emit qGuiApp->applicationStateChanged(Qt::ApplicationActive);
     QTRY_COMPARE_WITH_TIMEOUT(state.bakes()->staleCount(), 1, 3000);

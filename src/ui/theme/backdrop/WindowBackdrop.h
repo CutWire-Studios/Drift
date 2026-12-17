@@ -41,6 +41,11 @@ public:
     // again to exercise backdrop resolution; QML treats the property as constant.
     static void noteProcessTranslucency(bool active);
 
+    // Publishes the default QSurfaceFormat (and QQuickWindow's default alpha buffer) the
+    // engine needs, with an alpha plane when startupWantsAlphaBuffer(), then records it with
+    // noteProcessTranslucency. main() calls it once, before QApplication creates any window.
+    static void applyStartupSurfaceFormat();
+
     bool translucentWindows() const { return m_translucentWindows; }
     void setTranslucentWindows(bool enabled);
 

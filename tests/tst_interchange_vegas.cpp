@@ -290,11 +290,44 @@ void TestInterchangeVegas::absurdChunkSizesFailCleanly()
     }
     QVERIFY(patched > 3);
 
-    // Nested chunk headers too: each 8-byte aligned slot that looks like a size field.
-    for (qsizetype off = 56; off + 8 <= fixture.size(); off += off < 16384 ? 8 : 4096) {
-        QByteArray copy = fixture;
+    // Nested chunk headers too: walk every LIST chunk recursively and corrupt each unique
+    // (guid, listType, depth) chunk size field, plus a coarse sweep across the rest of the file.
+    QSet<QByteArray> seenKeys;
+    QList<qsizetype> nestedSizeOffsets;
+    const auto collectNested = [&](auto &&self, qsizetype start, qsizetype end, int depth) -> void {
+        qsizetype cur = start;
+        while (cur + 24 <= end) {
+            quint64 sz = 0;
+            std::memcpy(&sz, fixture.constData() + cur + 16, 8);
+            const bool isList = std::memcmp(fixture.constData() + cur, kW64List, 16) == 0 && sz >= 40;
+            QByteArray key(fixture.constData() + cur, 16);
+            if (isList)
+                key.append(fixture.constData() + cur + 24, 16);
+            key.append(char(depth));
+            if (!seenKeys.contains(key)) {
+                seenKeys.insert(key);
+                nestedSizeOffsets.append(cur + 16);
+            }
+            if (sz < 24 || sz > quint64(end - cur))
+                break;
+            if (isList)
+                self(self, cur + 40, cur + qsizetype(sz), depth + 1);
+            cur += qsizetype((sz + 7) & ~quint64(7));
+        }
+    };
+    collectNested(collectNested, 40, fixture.size(), 0);
+    QVERIFY(nestedSizeOffsets.size() > patched);
+
+    QByteArray copy = fixture;
+    for (qsizetype off : nestedSizeOffsets) {
         patchU64(copy, off, absurd);
         (void)drift::vegas::readProjectData(copy);
+        std::memcpy(copy.data() + off, fixture.constData() + off, 8);
+    }
+    for (qsizetype off = 56; off + 8 <= fixture.size(); off += 4096) {
+        patchU64(copy, off, absurd);
+        (void)drift::vegas::readProjectData(copy);
+        std::memcpy(copy.data() + off, fixture.constData() + off, 8);
     }
 }
 

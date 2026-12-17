@@ -231,6 +231,10 @@ public:
                    + m_frameRateProbePending.size() + m_healthPending.size());
     }
     int pendingThumbnailCount() const { return int(m_thumbPending.size()); }
+    // True when no job is running on the probe/scan pool or the proxy pool. Results a finished job
+    // posted back may still be queued in the event loop: process events once after this turns true.
+    // For tests that must assert that dropped work changed nothing (no per-frame use).
+    bool backgroundJobsIdle() const { return m_jobs.activeThreadCount() == 0 && m_proxyPool.activeThreadCount() == 0; }
     int pendingProxyCount() const
     {
         return int((m_proxyBuilding.isEmpty() ? 0 : 1) + m_proxyQueue.size() + m_autoProxyPending.size());

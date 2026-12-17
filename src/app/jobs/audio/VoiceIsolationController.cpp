@@ -15,6 +15,7 @@
 VoiceIsolationController::VoiceIsolationController(AppController *app, QObject *parent)
     : QObject(parent)
     , m_app(app)
+    , m_separate(drift::separateStemRange)
 {
 }
 
@@ -70,8 +71,8 @@ Expected<> VoiceIsolationController::renderAudio(const QString &path, drift::Tim
         setProgress(span01(f), status);
         return m_cancel.loadRelaxed() == 0;
     };
-    return drift::separateStemRange(path, srcIn, srcIn + span, vocalsPath, accompanimentPath,
-                                    onProgress, originalPath);
+    return m_separate(path, srcIn, srcIn + span, vocalsPath, accompanimentPath, onProgress,
+                      originalPath);
 }
 
 // Both entry points share this: validate the clip, latch the busy state, and hand the work to a

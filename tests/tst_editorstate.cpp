@@ -2203,8 +2203,10 @@ void EditorStateTest::replaceInterruptedByNewProjectClearsBusyRow()
     QCOMPARE(finished.count(), 1);
     QCOMPARE(finished.first().at(0).toString(), ids.first());
     QCOMPARE(finished.first().at(1).toBool(), false);
-    // And it stays clear once the dropped probe would have landed.
-    QTest::qWait(500);
+    // And it stays clear once the dropped probe has landed: run it to completion, then deliver
+    // whatever it posted back.
+    QTRY_VERIFY_WITH_TIMEOUT(library.backgroundJobsIdle(), 30000);
+    QCoreApplication::processEvents();
     QVERIFY(state.bin()->replacingAssetId().isEmpty());
 }
 
@@ -2820,7 +2822,9 @@ void EditorStateTest::recoverySnapshotSkipsAnUnchangedProject()
     // Nothing changed since: no rewrite. (The file is removed behind its back to see that.)
     QVERIFY(QFile::remove(recovery));
     state.projectFile()->flushRecoverySnapshot();
-    QTest::qWait(200);
+    // A rewrite would be queued synchronously by the flush.
+    QVERIFY(!state.projectFile()->m_recoveryPromotePending);
+    QVERIFY(!state.projectFile()->m_recoveryWrite.isRunning());
     QVERIFY(!QFileInfo::exists(recovery));
 
     // An edit, or an undo, is a change again.
@@ -4780,28 +4784,37 @@ void EditorStateTest::packagedProjectCarriesDerivedArtifacts()
         matte.write(QByteArray(1024, '\x7f'));
     }
 
-    AssetLibrary library;
-    AppController state(&library);
-    state.addTextClip(QStringLiteral("Masked"), 0.0);
-    state.projectFile()->setProjectMetadata(QStringLiteral("Packaged"), QStringLiteral("Ada"),
-                             QStringLiteral("With a matte"));
-
-    // No QML-facing setter carries a media path; the segmentation job pins it directly.
-    drift::setLinkedMask(*state.project(), 0, 0, drift::fullFrameMediaMask(mattePath));
-
     QTemporaryDir out;
     QVERIFY(out.isValid());
     const QString bundlePath = out.filePath(QStringLiteral("packaged.drift"));
 
-    QSignalSpy finished(state.projectFile(), &ProjectFileController::packageFinished);
-    state.projectFile()->packageProject(QUrl::fromLocalFile(bundlePath));
-    QVERIFY(finished.wait(30000));
-    QVERIFY2(finished.first().at(0).toBool(), qPrintable(finished.first().at(1).toString()));
+    // Close the packaging session and drop any decoder worker for mattePath before sweeping the
+    // file: addTextClip schedules a preview composite on the background compositor thread, which
+    // probes matte.mp4 while the event loop waits for packageFinished. On Windows an open FFmpeg
+    // handle blocks QFile::remove() with ERROR_SHARING_VIOLATION until the worker exits.
+    {
+        AssetLibrary library;
+        AppController state(&library);
+        state.addTextClip(QStringLiteral("Masked"), 0.0);
+        state.projectFile()->setProjectMetadata(QStringLiteral("Packaged"), QStringLiteral("Ada"),
+                                 QStringLiteral("With a matte"));
+
+        // No QML-facing setter carries a media path; the segmentation job pins it directly.
+        drift::setLinkedMask(*state.project(), 0, 0, drift::fullFrameMediaMask(mattePath));
+
+        QSignalSpy finished(state.projectFile(), &ProjectFileController::packageFinished);
+        state.projectFile()->packageProject(QUrl::fromLocalFile(bundlePath));
+        QVERIFY(finished.wait(30000));
+        QVERIFY2(finished.first().at(0).toBool(), qPrintable(finished.first().at(1).toString()));
+    }
+    ClipReaderPool::instance().releasePath(mattePath);
 
     // The matte's own cache is gone, exactly as a sweep would leave it.
-    QVERIFY(QFile::remove(mattePath));
+    QFile matteFile(mattePath);
+    QVERIFY2(matteFile.remove(), qPrintable(matteFile.errorString()));
 
-    state.projectFile()->newProject();
+    AssetLibrary library;
+    AppController state(&library);
     state.projectFile()->loadProject(QUrl::fromLocalFile(bundlePath));
     // Opening a bundle extracts its media on a worker thread and only applies the project
     // document once that finishes, so the timeline below is still the empty new project until
@@ -10898,7 +10911,8 @@ void EditorStateTest::denoiseAddsCleanedClipOnTrackAbove()
     QCOMPARE(project.tracks().at(sourceTrack).type, drift::TrackType::Audio);
     QCOMPARE(project.tracks().at(sourceTrack + 1).clips.at(0).id, QStringLiteral("src-clip"));
 
-    const drift::Clip &out = project.tracks().at(sourceTrack).clips.at(0);
+    // Value copy: state.undo() below removes this track from project.tracks().
+    const drift::Clip out = project.tracks().at(sourceTrack).clips.at(0);
     QVERIFY(out.id != clip.id);
     QVERIFY(out.name.contains(QStringLiteral("denoised")));
     QCOMPARE(out.type, drift::ClipType::Audio);
@@ -11947,10 +11961,12 @@ void EditorStateTest::shapeUserLibraryRoundTrip()
     QCOMPARE(drift::UserShapeStore::instance().find(id)->name, QStringLiteral("Renamed"));
 
     // An .svg dropped in becomes a library entry and a clip.
-    const QString svgPath = QDir(QStandardPaths::writableLocation(QStandardPaths::TempLocation)).filePath(QStringLiteral("drift-test-tri.svg"));
+    QTemporaryDir svgDir;
+    QVERIFY(svgDir.isValid());
+    const QString svgPath = svgDir.filePath(QStringLiteral("drift-test-tri.svg"));
     {
         QFile f(svgPath);
-        QVERIFY(f.open(QIODevice::WriteOnly));
+        QVERIFY2(f.open(QIODevice::WriteOnly), qPrintable(f.errorString()));
         f.write("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'><path d='M0 10 L5 0 L10 10 Z'/></svg>");
     }
     const QString svgId = state.importSvgToLibrary(svgPath);
@@ -11958,7 +11974,6 @@ void EditorStateTest::shapeUserLibraryRoundTrip()
     const ClipRefView ref = state.importSvgAsShapeClip(svgPath, -1, 8.0);
     QVERIFY(ref.track >= 0);
     QCOMPARE(state.importSvgAsShapeClip(QStringLiteral("/nonexistent/x.svg"), -1, 0.0).track, -1);
-    QFile::remove(svgPath);
 
     QVERIFY(state.deleteUserShape(id));
     QVERIFY(state.deleteUserShape(svgId));
@@ -12595,7 +12610,9 @@ void EditorStateTest::proxiesInPreviousFolderAreNotFoundUntilChosenAgain()
     QVERIFY(state.preferences()->setProxyFolder(folderB.path()).isEmpty());
     QTRY_VERIFY_WITH_TIMEOUT(scanned.count() >= 1, 30000);
     QCOMPARE(library.proxyState(id), QStringLiteral("none"));
-    QTest::qWait(300); // a late stale scan would show up here
+    // Every scan has finished, the stale one included: deliver what they posted back.
+    QTRY_VERIFY_WITH_TIMEOUT(library.backgroundJobsIdle(), 30000);
+    QCoreApplication::processEvents();
     QCOMPARE(library.proxyState(id), QStringLiteral("none"));
     QVERIFY(QFileInfo::exists(drift::folderProxyPath(QDir::cleanPath(folderA.path()), source, 360)));
 

@@ -2235,26 +2235,29 @@ qt_add_resources(drift "drift_themes"
 )
 
 # Built-in workspace presets. WorkspaceStore lists this directory, so a new preset is a
-# JSON file plus an entry here.
+# JSON file plus an entry here. tests/ reuses this list for its own resource and inventory test.
+set(DRIFT_WORKSPACE_PRESET_FILES
+    "${CMAKE_SOURCE_DIR}/resources/workspaces/edit.json"
+    "${CMAKE_SOURCE_DIR}/resources/workspaces/edit-portrait.json"
+    "${CMAKE_SOURCE_DIR}/resources/workspaces/source-lab.json"
+    "${CMAKE_SOURCE_DIR}/resources/workspaces/audio.json"
+    "${CMAKE_SOURCE_DIR}/resources/workspaces/record.json"
+    "${CMAKE_SOURCE_DIR}/resources/workspaces/subtitles.json"
+    "${CMAKE_SOURCE_DIR}/resources/workspaces/ai.json"
+    "${CMAKE_SOURCE_DIR}/resources/workspaces/color.json"
+    "${CMAKE_SOURCE_DIR}/resources/workspaces/keyframes.json"
+    "${CMAKE_SOURCE_DIR}/resources/workspaces/masking-tracking.json"
+    "${CMAKE_SOURCE_DIR}/resources/workspaces/3d.json"
+    "${CMAKE_SOURCE_DIR}/resources/workspaces/procedural.json"
+    "${CMAKE_SOURCE_DIR}/resources/workspaces/forge.json"
+    "${CMAKE_SOURCE_DIR}/resources/workspaces/audio-forge.json"
+    "${CMAKE_SOURCE_DIR}/resources/workspaces/media-repair.json"
+)
+
 qt_add_resources(drift "drift_workspaces"
     PREFIX "/workspaces"
     BASE resources/workspaces
-    FILES
-        resources/workspaces/edit.json
-        resources/workspaces/edit-portrait.json
-        resources/workspaces/source-lab.json
-        resources/workspaces/audio.json
-        resources/workspaces/record.json
-        resources/workspaces/subtitles.json
-        resources/workspaces/ai.json
-        resources/workspaces/color.json
-        resources/workspaces/keyframes.json
-        resources/workspaces/masking-tracking.json
-        resources/workspaces/3d.json
-        resources/workspaces/procedural.json
-        resources/workspaces/forge.json
-        resources/workspaces/audio-forge.json
-        resources/workspaces/media-repair.json
+    FILES ${DRIFT_WORKSPACE_PRESET_FILES}
 )
 
 qt_add_resources(drift "drift_marketplace"

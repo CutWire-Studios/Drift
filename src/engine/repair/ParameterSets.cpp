@@ -6,10 +6,17 @@
 #include "engine/repair/IsoBmffWalker.h"
 #include "engine/repair/RepairFile.h"
 
+extern "C" {
+#include <libavutil/opt.h>
+}
+
 #include <QCoreApplication>
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
+#include <mutex>
+#include <thread>
 
 namespace drift::repair {
 
@@ -241,49 +248,145 @@ QByteArray writeH264ParameterSets(const SpsGuess &g)
     return out;
 }
 
-bool parameterSetsDecode(RepairFile &file, const CarveResult &carve, const QByteArray &params, QSize *decodedSize,
-                         double *fps)
+namespace {
+
+// Raw Annex B payload (without SPS/PPS prefix) for the sample units parameter-set probing needs.
+struct SampleUnits
 {
+    std::vector<QByteArray> range; // keys[0]..last
+    QByteArray secondKey;          // keys[1], optional
+};
+
+QByteArray readUnitAnnexB(RepairFile &file, const CarveResult &carve, const AccessUnit &unit)
+{
+    QByteArray out;
+    for (uint32_t i = unit.firstNal; i < unit.firstNal + unit.nalCount && i < carve.nals.size(); ++i) {
+        const CarvedNal &nal = carve.nals[i];
+        const QByteArray payload = file.read(nal.offset + carve.lengthSize, nal.available);
+        if (payload.isEmpty())
+            continue;
+        out.append("\0\0\0\1", 4);
+        out += payload;
+    }
+    return out;
+}
+
+SampleUnits extractSampleUnits(RepairFile &file, const CarveResult &carve)
+{
+    SampleUnits sample;
     std::vector<int> keys;
     for (int i = 0; i < int(carve.units.size()) && keys.size() < 2; ++i) {
         if (carve.units[static_cast<size_t>(i)].key && carve.units[static_cast<size_t>(i)].complete)
             keys.push_back(i);
     }
     if (keys.empty())
-        return false;
-    CarvedDecoder decoder(file, carve.codec, carve.lengthSize, params);
-    if (!decoder.open(1))
-        return false;
-
-    QSize size;
-    bool clean = true;
-    auto onFrame = [&](int, const AVFrame *frame, bool damaged) {
-        clean = clean && !damaged;
-        if (size.isEmpty())
-            size = QSize(frame->width, frame->height);
-        return true;
-    };
+        return sample;
     // The keyframe and the two pictures after it: a wrong frame_num or POC field width only
     // shows once a predicted picture references the keyframe.
     int last = keys[0];
     while (last + 1 < int(carve.units.size()) && last < keys[0] + 2 && carve.units[static_cast<size_t>(last + 1)].complete
            && !carve.units[static_cast<size_t>(last + 1)].key)
         ++last;
-    const auto first = decoder.decodeRange(carve.nals, carve.units, keys[0], last, onFrame);
-    if (first.frames == 0 || first.sendErrors > 0 || !clean)
+    sample.range.reserve(size_t(last - keys[0] + 1));
+    for (int i = keys[0]; i <= last; ++i)
+        sample.range.push_back(readUnitAnnexB(file, carve, carve.units[static_cast<size_t>(i)]));
+    if (keys.size() > 1)
+        sample.secondKey = readUnitAnnexB(file, carve, carve.units[static_cast<size_t>(keys[1])]);
+    return sample;
+}
+
+bool decodeSampleWithParams(Codec codecType, const SampleUnits &sample, const QByteArray &params,
+                            QSize *decodedSize, double *fps)
+{
+    if (sample.range.empty())
         return false;
-    if (keys.size() > 1) {
-        const auto second = decoder.decodeKeys(carve.nals, carve.units, keys[1], keys[1], onFrame);
-        if (second.frames == 0 || second.sendErrors > 0 || !clean)
+    const AVCodec *codec = avcodec_find_decoder(codecType == Codec::Hevc ? AV_CODEC_ID_HEVC : AV_CODEC_ID_H264);
+    if (!codec)
+        return false;
+    AvCodecContextPtr ctx(avcodec_alloc_context3(codec));
+    if (!ctx)
+        return false;
+    ctx->thread_count = 1;
+    av_opt_set(ctx.get(), "flags", "+output_corrupt", 0);
+    if (avcodec_open2(ctx.get(), codec, nullptr) < 0)
+        return false;
+    AvPacketPtr pkt(av_packet_alloc());
+    AvFramePtr frame(av_frame_alloc());
+    if (!pkt || !frame)
+        return false;
+
+    QSize size;
+    int frames = 0;
+    auto drain = [&]() -> bool {
+        while (true) {
+            const int rc = avcodec_receive_frame(ctx.get(), frame.get());
+            if (rc == AVERROR(EAGAIN) || rc == AVERROR_EOF)
+                return true;
+            if (rc < 0)
+                return false;
+            const bool damaged = frameLooksDamaged(frame.get());
+            ++frames;
+            if (size.isEmpty())
+                size = QSize(frame->width, frame->height);
+            av_frame_unref(frame.get());
+            if (damaged)
+                return false;
+        }
+    };
+    auto feed = [&](const QByteArray &data) -> bool {
+        if (data.isEmpty())
+            return true;
+        if (av_new_packet(pkt.get(), int(data.size())) < 0)
+            return false;
+        std::copy(data.cbegin(), data.cend(), reinterpret_cast<char *>(pkt->data));
+        int rc = avcodec_send_packet(ctx.get(), pkt.get());
+        while (rc == AVERROR(EAGAIN)) {
+            if (!drain()) {
+                av_packet_unref(pkt.get());
+                return false;
+            }
+            rc = avcodec_send_packet(ctx.get(), pkt.get());
+        }
+        av_packet_unref(pkt.get());
+        if (rc < 0 && rc != AVERROR(EAGAIN))
+            return false;
+        return drain();
+    };
+
+    for (size_t i = 0; i < sample.range.size(); ++i) {
+        const QByteArray payload = (i == 0) ? (params + sample.range[0]) : sample.range[i];
+        if (!feed(payload))
+            return false;
+    }
+    avcodec_send_packet(ctx.get(), nullptr);
+    if (!drain() || frames == 0)
+        return false;
+
+    if (!sample.secondKey.isEmpty()) {
+        avcodec_flush_buffers(ctx.get());
+        frames = 0;
+        if (!feed(params + sample.secondKey))
+            return false;
+        avcodec_send_packet(ctx.get(), nullptr);
+        if (!drain() || frames == 0)
             return false;
     }
     if (decodedSize)
         *decodedSize = size;
     if (fps) {
-        const AVRational rate = decoder.frameRate();
+        const AVRational rate = ctx->framerate;
         *fps = rate.num > 0 && rate.den > 0 ? av_q2d(rate) : 0;
     }
     return true;
+}
+
+} // namespace
+
+bool parameterSetsDecode(RepairFile &file, const CarveResult &carve, const QByteArray &params, QSize *decodedSize,
+                         double *fps)
+{
+    const SampleUnits sample = extractSampleUnits(file, carve);
+    return decodeSampleWithParams(carve.codec, sample, params, decodedSize, fps);
 }
 
 GuessResult guessH264ParameterSets(RepairFile &file, const CarveResult &carve, QSize size,
@@ -291,6 +394,9 @@ GuessResult guessH264ParameterSets(RepairFile &file, const CarveResult &carve, Q
 {
     GuessResult result;
     if (carve.codec != Codec::H264)
+        return result;
+    const SampleUnits sample = extractSampleUnits(file, carve);
+    if (sample.range.empty())
         return result;
     const X264Options x264 = parseX264Options(carve.x264Options);
 
@@ -315,13 +421,17 @@ GuessResult guessH264ParameterSets(RepairFile &file, const CarveResult &carve, Q
     struct Poc { int type; int lsbDelta; };
     static const Poc kPocs[] = {{2, 0}, {0, 1}, {0, 0}, {0, 2}};
 
-    const int total = int(sizes.size() * profiles.size() * std::size(kFrameNumBits) * std::size(kPocs));
+    struct Candidate
+    {
+        QSize expectedSize;
+        QByteArray params;
+    };
+    std::vector<Candidate> candidates;
+    candidates.reserve(sizes.size() * profiles.size() * std::size(kFrameNumBits) * std::size(kPocs));
     for (const QSize &s : sizes) {
         for (const Profile &p : profiles) {
             for (int fnBits : kFrameNumBits) {
                 for (const Poc &poc : kPocs) {
-                    if (cancel && cancel->load(std::memory_order_relaxed))
-                        return result;
                     if (poc.type == 0 && fnBits + poc.lsbDelta > 16)
                         continue;
                     // POC type 2 cannot express reordered (B) pictures.
@@ -355,19 +465,69 @@ GuessResult guessH264ParameterSets(RepairFile &file, const CarveResult &carve, Q
                     g.weightBipred = x264.present && x264.weightB ? 2 : 0;
                     g.initQp = x264.qp >= 0 ? std::clamp(x264.qp, 0, 51) : 26;
                     g.chromaQpOffset = x264.chromaQpOffset;
-                    const QByteArray params = writeH264ParameterSets(g);
-                    ++result.tried;
-                    if (progress)
-                        progress(double(result.tried) / total);
-                    QSize decoded;
-                    if (parameterSetsDecode(file, carve, params, &decoded) && decoded == s) {
-                        result.annexBParams = params;
-                        result.size = decoded;
-                        return result;
-                    }
+                    candidates.push_back({s, writeH264ParameterSets(g)});
                 }
             }
         }
+    }
+    if (candidates.empty())
+        return result;
+
+    // Evaluate candidates across worker threads while preserving deterministic priority order:
+    // keep the lowest-index match and stop claiming new work past it.
+    const size_t total = candidates.size();
+    const size_t threads = std::min<size_t>(std::max(1u, std::thread::hardware_concurrency()),
+                                            std::min<size_t>(8, total));
+    std::atomic<size_t> nextIdx{0};
+    std::atomic<size_t> triedCount{0};
+    std::atomic<size_t> bestIdx{total};
+    std::mutex bestMutex;
+    std::mutex progressMutex;
+    QByteArray bestParams;
+    QSize bestSize;
+
+    auto worker = [&]() {
+        while (true) {
+            if (cancel && cancel->load(std::memory_order_relaxed))
+                return;
+            const size_t idx = nextIdx.fetch_add(1, std::memory_order_relaxed);
+            if (idx >= bestIdx.load(std::memory_order_acquire))
+                return;
+            QSize decoded;
+            const bool matched = decodeSampleWithParams(Codec::H264, sample, candidates[idx].params, &decoded, nullptr)
+                                 && decoded == candidates[idx].expectedSize;
+            const size_t done = triedCount.fetch_add(1, std::memory_order_relaxed) + 1;
+            if (progress && (matched || (done & 15) == 0 || done == total)) {
+                std::lock_guard<std::mutex> lock(progressMutex);
+                progress(double(done) / double(total));
+            }
+            if (matched) {
+                std::lock_guard<std::mutex> lock(bestMutex);
+                if (idx < bestIdx.load(std::memory_order_relaxed)) {
+                    bestParams = candidates[idx].params;
+                    bestSize = decoded;
+                    bestIdx.store(idx, std::memory_order_release);
+                }
+                return;
+            }
+        }
+    };
+
+    if (threads <= 1) {
+        worker();
+    } else {
+        std::vector<std::thread> pool;
+        pool.reserve(threads);
+        for (size_t i = 0; i < threads; ++i)
+            pool.emplace_back(worker);
+        for (std::thread &t : pool)
+            t.join();
+    }
+
+    result.tried = int(triedCount.load(std::memory_order_relaxed));
+    if (bestIdx.load(std::memory_order_acquire) < total) {
+        result.annexBParams = std::move(bestParams);
+        result.size = bestSize;
     }
     return result;
 }

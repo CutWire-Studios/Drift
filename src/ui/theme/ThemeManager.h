@@ -176,6 +176,9 @@ public:
     // setVariant will not replace it with a built-in; a dual-variant document
     // still follows the requested side. select() ends the override.
     bool applySessionOverride(const QString &nameOrPath);
+    // Applies DRIFT_THEME as a session override when it is set. Returns false when it
+    // is unset or the theme fails to load.
+    bool applyEnvironmentOverride();
     // Copies a .json file, a theme folder, or a .zip into the user themes
     // directory. Returns the new id, or empty and sets lastError. With replace,
     // an installed theme of the same name is overwritten and loses QML trust.

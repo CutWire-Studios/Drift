@@ -8,17 +8,22 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QCoreApplication>
+#include <QGuiApplication>
+#include <QStyleHints>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QQmlComponent>
 #include <QQmlEngine>
 #include <QRegularExpression>
+#include <QScopeGuard>
 #include <QSettings>
 #include <QSignalSpy>
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QUrl>
 #include <QVariantList>
+
+#include <memory>
 
 #include <zlib.h>
 
@@ -36,6 +41,77 @@ void registerThemeManager()
     }();
     Q_UNUSED(registered);
 }
+
+// Theme.qml is a pragma Singleton that needs the whole Drift module, so a test engine cannot
+// instantiate it. Its light/dark logic is one contiguous block between two stable anchors; the
+// test hosts exactly that text, so a change to the shipped bindings changes what is tested.
+// EditorState is a stand-in exposing the preferences object that block reads and writes.
+class AppearancePreferencesStub : public QObject
+{
+    Q_OBJECT
+    Q_PROPERTY(bool darkModeOverridden MEMBER overridden NOTIFY changed)
+    Q_PROPERTY(bool darkModePreferred MEMBER preferred NOTIFY changed)
+public:
+    bool overridden = false;
+    bool preferred = true;
+    Q_INVOKABLE void setDarkModePreference(bool dark)
+    {
+        overridden = true;
+        preferred = dark;
+        emit changed();
+    }
+signals:
+    void changed();
+};
+
+class EditorStateStub : public QObject
+{
+    Q_OBJECT
+    Q_PROPERTY(QObject *preferences READ preferences CONSTANT)
+public:
+    QObject *preferences() { return &prefs; }
+    AppearancePreferencesStub prefs;
+};
+
+// Owned here rather than by the engine (singleton instances are CppOwnership); cleanupTestCase
+// deletes it after the engine that reads it and before the application goes away.
+EditorStateStub *g_editorStateStub = nullptr;
+
+EditorStateStub *editorStateStub()
+{
+    if (!g_editorStateStub) {
+        g_editorStateStub = new EditorStateStub;
+        qmlRegisterSingletonInstance("Drift", 1, 0, "EditorState", g_editorStateStub);
+    }
+    return g_editorStateStub;
+}
+
+QByteArray themeAppearanceQml()
+{
+    QFile file(QStringLiteral(DRIFT_THEME_QML));
+    if (!file.open(QIODevice::ReadOnly | QIODevice::Text))
+        return {};
+    const QString source = QString::fromUtf8(file.readAll());
+    const QString begin = QStringLiteral("    readonly property bool systemPrefersDark:");
+    const QString endMarker = QStringLiteral("    onDarkModeChanged: Qt.callLater(syncVariant)");
+    const qsizetype from = source.indexOf(begin);
+    const qsizetype to = source.indexOf(endMarker);
+    if (from < 0 || to < from)
+        return {};
+    const QString block = source.mid(from, to + endMarker.size() - from);
+    return (QStringLiteral("import QtQuick\nimport Drift\nQtObject {\n") + block + QStringLiteral("\n}\n")).toUtf8();
+}
+
+int g_bindingLoopMessages = 0;
+QtMessageHandler g_previousHandler = nullptr;
+
+void countBindingLoops(QtMsgType type, const QMessageLogContext &context, const QString &message)
+{
+    if (message.contains(QStringLiteral("Binding loop")))
+        ++g_bindingLoopMessages;
+    if (g_previousHandler)
+        g_previousHandler(type, context, message);
+}
 } // namespace
 
 class ThemeManagerTest : public QObject
@@ -45,6 +121,7 @@ class ThemeManagerTest : public QObject
 private slots:
     void initTestCase();
     void init();
+    void cleanupTestCase();
 
     void builtinsLoadDarkAndLight();
     void graphiteAndFrostAreBuiltins();
@@ -54,7 +131,7 @@ private slots:
     void extendsCycleDoesNotHang();
     void invalidThemeFallsBack();
     void singletonRegistrationExposesThemeManager();
-    void mainAppliesThemeOverride();
+    void startupAppliesEnvironmentThemeOverride();
     void liveBindingUpdates();
     void componentTokenUpdatesLive();
     void typedTokensMatchMaps();
@@ -81,7 +158,9 @@ private:
     static QColor tokenColor(const ThemeManager &manager, const char *path);
     // qmlRegisterSingletonInstance pins ThemeManager to the first engine that
     // touches it. Later engines get a null singleton, so every QML case shares this one.
-    static QQmlEngine *sharedEngine();
+    QQmlEngine *sharedEngine();
+
+    std::unique_ptr<QQmlEngine> m_engine;
 };
 
 void ThemeManagerTest::initTestCase()
@@ -102,6 +181,16 @@ void ThemeManagerTest::init()
     settings.remove(QStringLiteral("selection"));
     settings.remove(QStringLiteral("hotReload"));
     settings.sync();
+}
+
+// Every case deletes the QML objects it creates, so the engine goes first, then the singleton
+// instance it bound, all while the QGuiApplication still exists. ThemeManager::shared() is a
+// function-local static with CppOwnership; the engine never deletes it.
+void ThemeManagerTest::cleanupTestCase()
+{
+    m_engine.reset();
+    delete g_editorStateStub;
+    g_editorStateStub = nullptr;
 }
 
 QString ThemeManagerTest::themesDir() const
@@ -145,8 +234,9 @@ QColor ThemeManagerTest::tokenColor(const ThemeManager &manager, const char *pat
 
 QQmlEngine *ThemeManagerTest::sharedEngine()
 {
-    static QQmlEngine *engine = new QQmlEngine;
-    return engine;
+    if (!m_engine)
+        m_engine = std::make_unique<QQmlEngine>();
+    return m_engine.get();
 }
 
 void ThemeManagerTest::builtinsLoadDarkAndLight()
@@ -416,13 +506,42 @@ QtObject {
     delete object;
 }
 
-void ThemeManagerTest::mainAppliesThemeOverride()
+void ThemeManagerTest::startupAppliesEnvironmentThemeOverride()
 {
-    QFile mainFile(QStringLiteral(DRIFT_MAIN_CPP));
-    QVERIFY2(mainFile.open(QIODevice::ReadOnly | QIODevice::Text), qPrintable(mainFile.errorString()));
-    const QString source = QString::fromUtf8(mainFile.readAll());
-    QVERIFY(source.contains(QStringLiteral("qEnvironmentVariable(\"DRIFT_THEME\")")));
-    QVERIFY(source.contains(QStringLiteral("applySessionOverride")));
+    QVERIFY(writeJson("env-theme.json", R"({
+        "name": "env-theme",
+        "extends": "dark",
+        "variant": "dark",
+        "palette": { "appBackground": "#123456" }
+    })"));
+    const auto clearEnvironment = qScopeGuard([] { qunsetenv("DRIFT_THEME"); });
+
+    {
+        ThemeManager manager;
+        qunsetenv("DRIFT_THEME");
+        QVERIFY(!manager.applyEnvironmentOverride());
+        QCOMPARE(manager.currentTheme(), QStringLiteral("dark"));
+    }
+
+    ThemeManager manager;
+    QVERIFY(manager.select(QStringLiteral("light")));
+    qputenv("DRIFT_THEME", "env-theme");
+    QVERIFY2(manager.applyEnvironmentOverride(), qPrintable(manager.lastError()));
+    QCOMPARE(manager.currentTheme(), QStringLiteral("env-theme"));
+    QCOMPARE(tokenColor(manager, "semantic.surface.app"), QColor(QStringLiteral("#123456")));
+    QCOMPARE(manager.selection(), QStringLiteral("light"));
+    // Theme.qml's startup setVariant must not replace the override.
+    manager.setVariant(QStringLiteral("light"));
+    QCOMPARE(manager.currentTheme(), QStringLiteral("env-theme"));
+
+    QSettings settings;
+    settings.beginGroup(QStringLiteral("Theme"));
+    QCOMPARE(settings.value(QStringLiteral("selection")).toString(), QStringLiteral("light"));
+
+    qputenv("DRIFT_THEME", "does-not-exist");
+    ThemeManager failing;
+    QVERIFY(!failing.applyEnvironmentOverride());
+    QVERIFY(!failing.lastError().isEmpty());
 }
 
 void ThemeManagerTest::liveBindingUpdates()
@@ -1413,6 +1532,9 @@ void ThemeManagerTest::darkModeBindingDoesNotLoop()
     }
 
     registerThemeManager();
+    EditorStateStub *editorState = editorStateStub();
+    editorState->prefs.overridden = false;
+    editorState->prefs.preferred = true;
     ThemeManager *manager = ThemeManager::shared();
     QVERIFY(manager->select(QStringLiteral("system")));
     manager->setVariant(QStringLiteral("dark"));
@@ -1421,130 +1543,117 @@ void ThemeManagerTest::darkModeBindingDoesNotLoop()
 
     QSignalSpy variantSpy(manager, &ThemeManager::effectiveVariantChanged);
     QSignalSpy followsSpy(manager, &ThemeManager::appearanceFollowsThemeChanged);
-    QTest::failOnWarning(QRegularExpression(QStringLiteral("Binding loop")));
 
-    QQmlEngine &engine = *sharedEngine();
-    const char *qml = R"(import QtQuick
-import Drift
-QtObject {
-    // Stand-in for Qt.styleHints.colorScheme. The offscreen platform theme
-    // ignores QStyleHints::setColorScheme, so the test sets this directly.
-    // Theme.qml reads the same branch: preference when overridden, otherwise OS.
-    property bool systemPrefersDark: true
-    property bool darkModeOverridden: false
-    property bool darkModePreferred: true
-    readonly property bool darkMode: {
-        if (ThemeManager.appearanceFollowsTheme)
-            return ThemeManager.effectiveVariant === "dark"
-        if (ThemeManager.selection === "dark" || ThemeManager.selection === "light")
-            return ThemeManager.selection === "dark"
-        return darkModeOverridden ? darkModePreferred : systemPrefersDark
-    }
-    function syncVariant() {
-        ThemeManager.setVariant(darkMode ? "dark" : "light")
-    }
-    Component.onCompleted: syncVariant()
-    onDarkModeChanged: Qt.callLater(syncVariant)
-})";
+    g_bindingLoopMessages = 0;
+    g_previousHandler = qInstallMessageHandler(countBindingLoops);
+    const auto restoreHandler = qScopeGuard([] { qInstallMessageHandler(g_previousHandler); });
+
+    const QByteArray qml = themeAppearanceQml();
+    QVERIFY2(!qml.isEmpty(), "Theme.qml light/dark block anchors not found");
+    QQmlComponent component(sharedEngine());
+    component.setData(qml, QUrl());
+    QVERIFY2(!component.isError(), qPrintable(component.errorString()));
 
     auto settle = [] {
         for (int i = 0; i < 6; ++i)
             QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
     };
-
-    QQmlComponent component(&engine);
-    component.setData(qml, QUrl());
-    QVERIFY2(!component.isError(), qPrintable(component.errorString()));
-
-    auto makeHost = [&](bool systemPrefersDark) {
-        return component.createWithInitialProperties(
-            {{QStringLiteral("systemPrefersDark"), systemPrefersDark}});
+    auto expectSide = [&](QObject *host, bool dark, const char *what) {
+        const QString side = dark ? QStringLiteral("dark") : QStringLiteral("light");
+        QVERIFY2(host->property("darkMode").toBool() == dark, what);
+        QVERIFY2(manager->effectiveVariant() == side, what);
+        QVERIFY2(manager->appearanceFollowsTheme() || manager->currentTheme() == side, what);
     };
 
-    {
-        QObject *host = makeHost(true);
-        QVERIFY(host);
-        settle();
-        QCOMPARE(host->property("darkMode").toBool(), true);
-        QCOMPARE(manager->selection(), QStringLiteral("system"));
-        QCOMPARE(manager->currentTheme(), QStringLiteral("dark"));
-        QCOMPARE(manager->effectiveVariant(), QStringLiteral("dark"));
-        QCOMPARE(variantSpy.count(), 0);
-        QCOMPARE(followsSpy.count(), 0);
-        delete host;
-        settle();
-    }
-
-    QObject *host = makeHost(false);
+    QObject *host = component.create();
     QVERIFY(host);
     settle();
-    QCOMPARE(host->property("systemPrefersDark").toBool(), false);
-    QCOMPARE(host->property("darkMode").toBool(), false);
-    QCOMPARE(manager->selection(), QStringLiteral("system"));
-    QCOMPARE(manager->currentTheme(), QStringLiteral("light"));
-    QCOMPARE(manager->effectiveVariant(), QStringLiteral("light"));
-    QCOMPARE(variantSpy.count(), 1);
-    QCOMPARE(followsSpy.count(), 0);
-
-    host->setProperty("darkModeOverridden", true);
-    host->setProperty("darkModePreferred", true);
-    settle();
-    QCOMPARE(host->property("darkMode").toBool(), true);
-    QCOMPARE(manager->currentTheme(), QStringLiteral("dark"));
-    QCOMPARE(manager->effectiveVariant(), QStringLiteral("dark"));
-
-    host->setProperty("darkModePreferred", false);
-    settle();
-    QCOMPARE(host->property("darkMode").toBool(), false);
-    QCOMPARE(manager->currentTheme(), QStringLiteral("light"));
+    const bool osDark = QGuiApplication::styleHints()->colorScheme() != Qt::ColorScheme::Light;
+    QCOMPARE(host->property("systemPrefersDark").toBool(), osDark);
+    expectSide(host, osDark, "startup follows OS");
     QCOMPARE(manager->selection(), QStringLiteral("system"));
 
+    // Preference overrides the OS, in both directions and repeatedly.
+    for (const bool dark : {true, false, true, false}) {
+        QVERIFY(QMetaObject::invokeMethod(host, "setDarkMode", Q_ARG(QVariant, dark)));
+        settle();
+        QVERIFY(editorState->prefs.overridden);
+        QCOMPARE(editorState->prefs.preferred, dark);
+        QCOMPARE(manager->selection(), QStringLiteral("system"));
+        expectSide(host, dark, "setDarkMode with selection system");
+    }
+    QVERIFY(QMetaObject::invokeMethod(host, "toggleDarkMode"));
+    settle();
+    expectSide(host, true, "toggleDarkMode from light");
+    QVERIFY(QMetaObject::invokeMethod(host, "toggleDarkMode"));
+    settle();
+    expectSide(host, false, "toggleDarkMode from dark");
+
+    // Pinned built-ins: the toggle moves the selection itself.
     QVERIFY(manager->select(QStringLiteral("dark")));
     settle();
-    QCOMPARE(manager->selection(), QStringLiteral("dark"));
-    QCOMPARE(manager->currentTheme(), QStringLiteral("dark"));
-    QCOMPARE(host->property("darkMode").toBool(), true);
-
-    QVERIFY(manager->select(QStringLiteral("light")));
+    expectSide(host, true, "pinned dark");
+    QVERIFY(QMetaObject::invokeMethod(host, "setDarkMode", Q_ARG(QVariant, false)));
     settle();
     QCOMPARE(manager->selection(), QStringLiteral("light"));
-    QCOMPARE(manager->currentTheme(), QStringLiteral("light"));
-    QCOMPARE(host->property("darkMode").toBool(), false);
+    expectSide(host, false, "dark pin toggled to light");
+    QVERIFY(QMetaObject::invokeMethod(host, "setDarkMode", Q_ARG(QVariant, true)));
+    settle();
+    QCOMPARE(manager->selection(), QStringLiteral("dark"));
+    expectSide(host, true, "light pin toggled to dark");
 
+    // Single-variant themes report their own side; toggling returns to the system theme.
     QVERIFY(manager->select(QStringLiteral("only-light")));
     settle();
+    QVERIFY(manager->appearanceFollowsTheme());
     QCOMPARE(manager->currentTheme(), QStringLiteral("only-light"));
     QCOMPARE(manager->effectiveVariant(), QStringLiteral("light"));
-    QVERIFY(manager->appearanceFollowsTheme());
-    QCOMPARE(host->property("darkMode").toBool(), false);
+    QVERIFY(!host->property("darkMode").toBool());
 
     QVERIFY(manager->select(QStringLiteral("only-dark")));
     settle();
+    QVERIFY(manager->appearanceFollowsTheme());
     QCOMPARE(manager->currentTheme(), QStringLiteral("only-dark"));
     QCOMPARE(manager->effectiveVariant(), QStringLiteral("dark"));
-    QVERIFY(manager->appearanceFollowsTheme());
-    QCOMPARE(host->property("darkMode").toBool(), true);
+    QVERIFY(host->property("darkMode").toBool());
 
+    QVERIFY(QMetaObject::invokeMethod(host, "setDarkMode", Q_ARG(QVariant, false)));
+    settle();
+    QCOMPARE(manager->selection(), QStringLiteral("system"));
+    QVERIFY(!manager->appearanceFollowsTheme());
+    expectSide(host, false, "single-variant theme toggled to light");
+
+    // Dual-variant theme follows the preference both ways without changing theme.
     QVERIFY(manager->select(QStringLiteral("dual")));
     settle();
     QCOMPARE(manager->currentTheme(), QStringLiteral("dual"));
     QVERIFY(!manager->appearanceFollowsTheme());
     QCOMPARE(manager->effectiveVariant(), QStringLiteral("light"));
-    QCOMPARE(host->property("darkMode").toBool(), false);
-
-    host->setProperty("darkModePreferred", true);
-    settle();
-    QCOMPARE(manager->currentTheme(), QStringLiteral("dual"));
-    QCOMPARE(manager->effectiveVariant(), QStringLiteral("dark"));
-    QCOMPARE(host->property("darkMode").toBool(), true);
+    QVERIFY(!host->property("darkMode").toBool());
+    for (const bool dark : {true, false, true}) {
+        QVERIFY(QMetaObject::invokeMethod(host, "setDarkMode", Q_ARG(QVariant, dark)));
+        settle();
+        QCOMPARE(manager->currentTheme(), QStringLiteral("dual"));
+        QCOMPARE(manager->effectiveVariant(), dark ? QStringLiteral("dark") : QStringLiteral("light"));
+        QCOMPARE(host->property("darkMode").toBool(), dark);
+    }
 
     QVERIFY(manager->select(QStringLiteral("system")));
     settle();
     QCOMPARE(manager->selection(), QStringLiteral("system"));
-    QCOMPARE(manager->currentTheme(), QStringLiteral("dark"));
-    QCOMPARE(manager->effectiveVariant(), QStringLiteral("dark"));
-    QVERIFY(!manager->appearanceFollowsTheme());
-    QCOMPARE(host->property("darkMode").toBool(), true);
+    expectSide(host, true, "back to system with dark preference");
+
+    // A light OS only shows when the platform theme honours setColorScheme.
+    QGuiApplication::styleHints()->setColorScheme(Qt::ColorScheme::Light);
+    settle();
+    if (QGuiApplication::styleHints()->colorScheme() == Qt::ColorScheme::Light) {
+        editorState->prefs.overridden = false;
+        emit editorState->prefs.changed();
+        settle();
+        expectSide(host, false, "light OS without preference");
+    }
+    QGuiApplication::styleHints()->unsetColorScheme();
+    settle();
 
     const int variants = variantSpy.count();
     const int follows = followsSpy.count();
@@ -1553,7 +1662,8 @@ QtObject {
     QCOMPARE(variantSpy.count(), variants);
     QCOMPARE(followsSpy.count(), follows);
     QCOMPARE(manager->currentTheme(), theme);
-    QCOMPARE(host->property("darkMode").toBool(), true);
+    QVERIFY(variants > 0);
+    QCOMPARE(g_bindingLoopMessages, 0);
 
     delete host;
 }

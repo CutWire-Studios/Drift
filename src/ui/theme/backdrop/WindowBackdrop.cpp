@@ -7,6 +7,7 @@
 #include <QJSEngine>
 #include <QPointer>
 #include <QQuickWindow>
+#include <QSurfaceFormat>
 #include <QSettings>
 #include <QtQml/qqml.h>
 
@@ -111,6 +112,47 @@ void WindowBackdrop::noteProcessTranslucency(bool active)
     g_translucencyActive = active;
     if (g_instance)
         g_instance->refreshBackdrop();
+}
+
+void WindowBackdrop::applyStartupSurfaceFormat()
+{
+    // Desktop only, and only when the user has asked for it. Must be known before
+    // the default format is published: the share context QApplication creates
+    // copies that format, and GlRuntime keeps the copy rather than rebuilding it.
+    const bool translucentWindows = WindowBackdrop::startupWantsAlphaBuffer();
+#if defined(Q_OS_ANDROID) || defined(Q_OS_WASM)
+    // Android and WebGL2 are GLES-only; the desktop 3.3 core profile the engine asks for cannot be created
+    // here at all. Both contexts that matter — the Qt Quick scene graph's and the compositor's
+    // offscreen one in GlRuntime — must agree on the version before they can share textures.
+    QSurfaceFormat androidFormat;
+    androidFormat.setRenderableType(QSurfaceFormat::OpenGLES);
+    androidFormat.setVersion(3, 0);
+    // Qt Quick draws opaque items front to back against the depth buffer and clips rotated items
+    // with the stencil. With neither, a flat opaque item lost to whatever opaque item sat behind
+    // it (the start screen's background showed the editor through).
+    androidFormat.setDepthBufferSize(24);
+    androidFormat.setStencilBufferSize(8);
+    QSurfaceFormat::setDefaultFormat(androidFormat);
+#else
+    // On NVIDIA/Wayland, leaving the API unspecified makes EGL interpret 3.3
+    // as an invalid GLES version and fail with EGL_BAD_MATCH. Start from the
+    // default format to retain the platform-selected window-buffer attributes.
+    QSurfaceFormat format = QSurfaceFormat::defaultFormat();
+    format.setRenderableType(QSurfaceFormat::OpenGL);
+    format.setVersion(3, 3);
+    format.setProfile(QSurfaceFormat::CoreProfile);
+    // OpenGL reads the alpha plane from the surface format. RHI backends
+    // (Vulkan, D3D, Metal) ignore QSurfaceFormat and look at
+    // QQuickWindow::setDefaultAlphaBuffer instead; set both so a transparent
+    // window color survives whichever graphics API is selected. Qt Quick runs
+    // on OpenGL unless Settings picked another API (GraphicsApiChoice.h).
+    if (translucentWindows)
+        format.setAlphaBufferSize(8);
+    QSurfaceFormat::setDefaultFormat(format);
+#endif
+    if (translucentWindows)
+        QQuickWindow::setDefaultAlphaBuffer(true);
+    WindowBackdrop::noteProcessTranslucency(translucentWindows);
 }
 
 bool WindowBackdrop::translucencyActive() const

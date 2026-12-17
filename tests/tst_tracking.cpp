@@ -1,6 +1,5 @@
 #include "engine/tracking/MotionTracking.h"
 
-#include <QElapsedTimer>
 #include <QtTest>
 
 #include <cmath>
@@ -82,7 +81,6 @@ private slots:
     void homographyRansac();
     void planarStepRecoversHomography();
     void goodFeaturesRespectRegion();
-    void timing();
 };
 
 void TstTracking::lkRecoversTranslation()
@@ -247,28 +245,6 @@ void TstTracking::goodFeaturesRespectRegion()
     }
     QVERIFY(f.size() <= 100);
     QCOMPARE(goodFeatures(p, QPolygonF(), 30, 0.01, 8.0).size(), 30);
-}
-
-void TstTracking::timing()
-{
-    const GrayImage a = makeTexture(5);
-    const GrayImage b = warp(a, [](QPointF p) { return QPointF(p.x() - 2.0, p.y() - 1.0); });
-    QElapsedTimer t;
-    t.start();
-    Pyramid pa;
-    for (int i = 0; i < 10; ++i)
-        pa = buildPyramid(a);
-    qInfo() << "pyramid build ms:" << t.nsecsElapsed() / 1e7;
-    const Pyramid pb = buildPyramid(b);
-    t.restart();
-    for (int i = 0; i < 100; ++i)
-        trackPointStep(pa, pb, QPointF(300, 180), a, QPointF(298, 179), 8);
-    qInfo() << "point step ms:" << t.nsecsElapsed() / 1e8;
-    const QVector<QPointF> feats = goodFeatures(pa, QPolygonF(), 200);
-    t.restart();
-    for (int i = 0; i < 5; ++i)
-        trackPlanarStep(pa, pb, feats, identityHomography());
-    qInfo() << "planar step (" << feats.size() << "features) ms:" << t.nsecsElapsed() / 5e6;
 }
 
 QTEST_APPLESS_MAIN(TstTracking)

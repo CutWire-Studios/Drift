@@ -265,6 +265,15 @@ drift_copy_effects(tst_editorstate)
 drift_copy_audio_effects(tst_editorstate)
 drift_copy_transitions(tst_editorstate)
 
+# Open/seek/cancel/close cycles against one editor session; checks ownership, workers and cache
+# bounds after each. DRIFT_LIFECYCLE_FULL=1 adds the 50-cycle row.
+qt_add_executable(tst_lifecycle tst_lifecycle.cpp)
+target_include_directories(tst_lifecycle PRIVATE ../src)
+target_link_libraries(tst_lifecycle PRIVATE Qt6::Test Qt6::Gui Qt6::Quick Qt6::Multimedia Qt6::Concurrent Qt6::Network drifttestapp driftapp driftcore driftengine)
+target_compile_definitions(tst_lifecycle PRIVATE DRIFT_VERSION="${PROJECT_VERSION}"
+    DRIFT_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")
+add_test(NAME Lifecycle COMMAND tst_lifecycle)
+
 qt_add_executable(tst_playback
     tst_playback.cpp
     ../src/playback/PlaybackClock.cpp
@@ -489,6 +498,7 @@ qt_add_executable(tst_thememanager tst_thememanager.cpp)
 target_include_directories(tst_thememanager PRIVATE ../src)
 target_compile_definitions(tst_thememanager PRIVATE
     "DRIFT_MAIN_CPP=\"${CMAKE_SOURCE_DIR}/src/app/main.cpp\""
+    "DRIFT_THEME_QML=\"${CMAKE_SOURCE_DIR}/src/qml/Theme.qml\""
 )
 target_link_libraries(tst_thememanager PRIVATE Qt6::Test Qt6::Qml Qt6::Quick drifttestzip drifttesttheme)
 qt_add_resources(tst_thememanager "drift_themes"
@@ -531,7 +541,6 @@ qt_add_executable(tst_windowbackdrop
 )
 target_include_directories(tst_windowbackdrop PRIVATE ../src)
 target_compile_definitions(tst_windowbackdrop PRIVATE
-    "DRIFT_MAIN_CPP=\"${CMAKE_SOURCE_DIR}/src/app/main.cpp\""
     ${DRIFT_BACKDROP_PLATFORM_DEFS}
 )
 target_link_libraries(tst_windowbackdrop PRIVATE Qt6::Test Qt6::Qml Qt6::Quick drifttestzip drifttesttheme ${DRIFT_BACKDROP_PLATFORM_LIBS})
@@ -551,22 +560,12 @@ set_tests_properties(WindowBackdrop PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offs
 qt_add_executable(tst_workspacestore tst_workspacestore.cpp ../src/app/editor/WorkspaceStore.cpp)
 target_include_directories(tst_workspacestore PRIVATE ../src)
 target_link_libraries(tst_workspacestore PRIVATE Qt6::Test Qt6::Core driftcore)
+string(JOIN "|" _drift_workspace_files ${DRIFT_WORKSPACE_PRESET_FILES})
+target_compile_definitions(tst_workspacestore PRIVATE DRIFT_TEST_WORKSPACE_FILES="${_drift_workspace_files}")
 qt_add_resources(tst_workspacestore "workspace_presets"
     PREFIX "/workspaces"
     BASE ../resources/workspaces
-    FILES
-        ../resources/workspaces/edit.json
-        ../resources/workspaces/edit-portrait.json
-        ../resources/workspaces/source-lab.json
-        ../resources/workspaces/audio.json
-        ../resources/workspaces/record.json
-        ../resources/workspaces/subtitles.json
-        ../resources/workspaces/ai.json
-        ../resources/workspaces/color.json
-        ../resources/workspaces/keyframes.json
-        ../resources/workspaces/masking-tracking.json
-        ../resources/workspaces/3d.json
-        ../resources/workspaces/procedural.json
+    FILES ${DRIFT_WORKSPACE_PRESET_FILES}
 )
 add_test(NAME WorkspaceStore COMMAND tst_workspacestore)
 
@@ -768,6 +767,51 @@ if(NOT ANDROID AND NOT EMSCRIPTEN)
     target_compile_definitions(tst_farm PRIVATE DRIFT_VERSION="${PROJECT_VERSION}")
     add_test(NAME Farm COMMAND tst_farm)
 endif()
+
+# User-level behaviour cases (timeline.header.resize, export.cancel, ...), one function per case
+# and one data row per variant. The resize case loads the shipped QML from src/qml against a Drift
+# module the test registers itself (the real one is compiled into the drift executable), so
+# SearchIndex, WorkspaceStore, ToolCursor and WindowBackdrop, which live in drift, are compiled
+# here, with the theme, workspace and search-index resources the app embeds.
+qt_add_executable(tst_scenarios
+    tst_scenarios.cpp
+    ../src/app/editor/SearchIndex.cpp
+    ../src/app/editor/WorkspaceStore.cpp
+    ../src/ui/preview/ToolCursor.cpp
+    ../src/ui/theme/backdrop/WindowBackdrop.cpp
+    ${_drift_windowbackdrop_platform}
+)
+target_include_directories(tst_scenarios PRIVATE ../src)
+target_compile_definitions(tst_scenarios PRIVATE
+    DRIFT_VERSION="${PROJECT_VERSION}"
+    DRIFT_QML_DIR="${CMAKE_SOURCE_DIR}/src/qml"
+    ${DRIFT_BACKDROP_PLATFORM_DEFS})
+target_link_libraries(tst_scenarios PRIVATE Qt6::Test Qt6::Gui Qt6::Qml Qt6::Quick Qt6::Multimedia Qt6::Concurrent
+    Qt6::Network drifttestapp driftapp driftcore driftengine FFmpeg::FFmpeg ${DRIFT_BACKDROP_PLATFORM_LIBS})
+qt_add_resources(tst_scenarios "scenario_themes"
+    PREFIX "/themes"
+    BASE "${CMAKE_SOURCE_DIR}/resources/themes"
+    FILES
+        "${CMAKE_SOURCE_DIR}/resources/themes/dark.json"
+        "${CMAKE_SOURCE_DIR}/resources/themes/light.json"
+        "${CMAKE_SOURCE_DIR}/resources/themes/graphite.json"
+        "${CMAKE_SOURCE_DIR}/resources/themes/frost.json"
+        "${CMAKE_SOURCE_DIR}/resources/themes/theme.schema.json"
+)
+qt_add_resources(tst_scenarios "scenario_workspaces"
+    PREFIX "/workspaces"
+    BASE ../resources/workspaces
+    FILES ${DRIFT_WORKSPACE_PRESET_FILES}
+)
+qt_add_resources(tst_scenarios "scenario_search_index"
+    PREFIX "/"
+    BASE ../resources
+    FILES ../resources/search-index.json
+)
+add_test(NAME Scenarios COMMAND tst_scenarios)
+drift_copy_effects(tst_scenarios)
+drift_copy_audio_effects(tst_scenarios)
+drift_copy_transitions(tst_scenarios)
 
 if(DRIFT_FUZZ)
     add_subdirectory(fuzz)

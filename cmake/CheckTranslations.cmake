@@ -31,10 +31,20 @@ if(NOT _before_files)
     message(FATAL_ERROR "i18n snapshot at ${_snapshot} is empty")
 endif()
 
+# Keep the regenerated catalogues in the build tree and put the checkout's back, so running the
+# test never rewrites the user's i18n/*.ts.
+set(_regenerated "${BINARY_DIR}/i18n-check/regenerated")
+file(MAKE_DIRECTORY "${_regenerated}")
+foreach(_before IN LISTS _before_files)
+    get_filename_component(_name "${_before}" NAME)
+    file(COPY_FILE "${SOURCE_DIR}/i18n/${_name}" "${_regenerated}/${_name}")
+    file(COPY_FILE "${_before}" "${SOURCE_DIR}/i18n/${_name}")
+endforeach()
+
 set(_stale FALSE)
 foreach(_before IN LISTS _before_files)
     get_filename_component(_name "${_before}" NAME)
-    set(_after "${SOURCE_DIR}/i18n/${_name}")
+    set(_after "${_regenerated}/${_name}")
     execute_process(
         COMMAND "${CMAKE_COMMAND}" -E compare_files "${_before}" "${_after}"
         RESULT_VARIABLE _diff)
@@ -48,7 +58,7 @@ if(_stale)
     set(_hint "")
     foreach(_before IN LISTS _before_files)
         get_filename_component(_name "${_before}" NAME)
-        set(_after "${SOURCE_DIR}/i18n/${_name}")
+        set(_after "${_regenerated}/${_name}")
         execute_process(
             COMMAND git diff --no-index -- "${_before}" "${_after}"
             OUTPUT_VARIABLE _file_diff

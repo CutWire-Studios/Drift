@@ -475,7 +475,11 @@ private slots:
         for (int i = 0; i < 2; ++i) {
             threads[i] = std::thread([&, i] {
                 while (!go.load()) {}
-                results[i] = cache.evaluate(request(slow, 1.0));
+                ProceduralEvalRequest r = request(slow, 1.0);
+                // The script must outlast the second thread's arrival, not the default 250 ms
+                // deadline: a Debug build under load takes about that long and timed out here.
+                r.budgets.deadlineMs = 10'000;
+                results[i] = cache.evaluate(r);
             });
         }
         go = true;

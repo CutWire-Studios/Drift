@@ -430,17 +430,17 @@ void Keymap::rebuild()
         for (const QString &chord : m_overrides.value(id))
             claim(id, chord);
     }
-    for (int pass = 0; pass < 2; ++pass) {
-        for (const QString &id : std::as_const(ids)) {
-            if (m_overrides.contains(id))
-                continue;
-            const keymap::Preset *preset = keymap::findPreset(m_presetId);
-            if (!preset)
-                continue;
-            for (const QString &raw : keymap::presetChords(*preset, id, scopeOf(id))) {
-                const QString chord = keymap::translateForPlatform(raw, kMac);
-                if ((chord != raw) == (pass == 1))
-                    claim(id, chord);
+    const keymap::Preset *preset = keymap::findPreset(m_presetId);
+    if (preset) {
+        for (int pass = 0; pass < 2; ++pass) {
+            for (const QString &id : std::as_const(ids)) {
+                if (m_overrides.contains(id))
+                    continue;
+                for (const QString &raw : keymap::presetChords(*preset, id, scopeOf(id))) {
+                    const QString chord = keymap::translateForPlatform(raw, kMac);
+                    if ((chord != raw) == (pass == 1))
+                        claim(id, chord);
+                }
             }
         }
     }
@@ -542,8 +542,15 @@ QStringList Keymap::bindings(const QString &actionId) const
 
 QString Keymap::scopeOf(const QString &actionId) const
 {
-    const keymap::ActionDef *action = keymap::findAction(actionId);
-    return action ? keymap::scopeOf(*action) : QString();
+    static const QHash<QString, QString> scopes = [] {
+        QHash<QString, QString> map;
+        const auto &all = keymap::actions();
+        map.reserve(all.size());
+        for (const keymap::ActionDef &action : all)
+            map.insert(QLatin1String(action.id), keymap::scopeOf(action));
+        return map;
+    }();
+    return scopes.value(actionId);
 }
 
 QString Keymap::labelFor(const QString &actionId) const

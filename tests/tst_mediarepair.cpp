@@ -2,6 +2,8 @@
 
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
+#include <QHash>
 #include <QImage>
 #include <QProcess>
 #include <QStandardPaths>
@@ -39,6 +41,9 @@ private:
     QString path(const char *name) const { return m_dir.filePath(QString::fromLatin1(name)); }
     bool encode(const QStringList &args);
     std::shared_ptr<const FileReport> scan(const char *name, const char *reference = nullptr);
+    // Reports of the undamaged fixtures, scanned once per process. The key carries size and mtime,
+    // so a changed fixture is rescanned. Damaged copies and repair output always go through scan().
+    std::shared_ptr<const FileReport> scanOriginal(const char *name);
     // Whether a carve of the first bytes of `healthy` got back every frame wholly inside them. The
     // last one may count as partial: when audio follows it and is cut off, nothing after the frame
     // confirms its length.
@@ -46,6 +51,7 @@ private:
 
     QTemporaryDir m_dir;
     QString m_ffmpeg;
+    QHash<QString, std::shared_ptr<const FileReport>> m_originals;
 };
 
 namespace {
@@ -98,6 +104,17 @@ std::shared_ptr<const FileReport> TestMediaRepair::scan(const char *name, const 
     return report;
 }
 
+std::shared_ptr<const FileReport> TestMediaRepair::scanOriginal(const char *name)
+{
+    const QFileInfo info(path(name));
+    const QString key = QStringLiteral("%1|%2|%3").arg(QString::fromLatin1(name)).arg(info.size()).arg(
+        info.lastModified().toMSecsSinceEpoch());
+    auto &slot = m_originals[key];
+    if (!slot)
+        slot = scan(name);
+    return slot;
+}
+
 bool TestMediaRepair::recoveredAll(const FileReport &carved, const FileReport &healthy)
 {
     const int within = int(std::count_if(healthy.indexSpans.begin(), healthy.indexSpans.end(), [&](const Span &s) {
@@ -126,7 +143,8 @@ void TestMediaRepair::initTestCase()
                                   QStringLiteral("yuv420p"), QStringLiteral("-c:a"), QStringLiteral("aac")}
                       + extra + QStringList{path(out)});
     };
-    const QStringList x264{QStringLiteral("-c:v"), QStringLiteral("libx264")};
+    const QStringList x264{QStringLiteral("-c:v"), QStringLiteral("libx264"),
+                           QStringLiteral("-preset"), QStringLiteral("ultrafast")};
     QVERIFY(camera(QStringLiteral("640x360"), 25, 8, x264, "healthy.mp4"));
     QVERIFY(camera(QStringLiteral("640x360"), 25, 8,
                    x264 + QStringList{QStringLiteral("-movflags"), QStringLiteral("frag_keyframe+empty_moov")},
@@ -147,7 +165,7 @@ void TestMediaRepair::initTestCase()
 
     // Flip bytes in the middle of one predicted frame.
     QVERIFY(QFile::copy(path("healthy.mp4"), path("flipped.mp4")));
-    const auto healthy = scan("healthy.mp4");
+    const auto healthy = scanOriginal("healthy.mp4");
     const auto victim = std::find_if(healthy->indexSpans.begin(), healthy->indexSpans.end(), [](const Span &s) {
         return s.kind == SpanKind::VideoP && s.frame >= 100 && s.size > 256;
     });
@@ -173,6 +191,15 @@ void TestMediaRepair::healthyFilesAreHealthy()
         QCOMPARE(r->truncatedAt, int64_t(-1));
     }
     QCOMPARE(scan("frag.mp4")->container, QStringLiteral("fmp4"));
+
+    // Scanning the same file again gives the same report.
+    const auto first = scan("healthy.mp4");
+    const auto second = scan("healthy.mp4");
+    QCOMPARE(second->verdict, first->verdict);
+    QCOMPARE(second->videoFrames, first->videoFrames);
+    QCOMPARE(second->decodedOk, first->decodedOk);
+    QCOMPARE(second->fileSize, first->fileSize);
+    QCOMPARE(second->indexSpans.size(), first->indexSpans.size());
 }
 
 void TestMediaRepair::quickCheckSpotsTheMissingIndex()
@@ -208,7 +235,7 @@ void TestMediaRepair::cutOffFragmentIsDamaged()
 
 void TestMediaRepair::lostIndexIsCarvedWithGuessedSettings()
 {
-    const auto healthy = scan("healthy.mp4");
+    const auto healthy = scanOriginal("healthy.mp4");
     const auto r = scan("trunc.mp4");
     QCOMPARE(r->verdict, Verdict::Damaged);
     QVERIFY(!r->opens);
@@ -235,7 +262,7 @@ void TestMediaRepair::lostIndexIsCarvedWithGuessedSettings()
 
 void TestMediaRepair::lostIndexIsCarvedWithReference()
 {
-    const auto healthy = scan("healthy.mp4");
+    const auto healthy = scanOriginal("healthy.mp4");
     const auto r = scan("trunc.mp4", "healthy.mp4");
     QCOMPARE(r->verdict, Verdict::Damaged);
     QVERIFY(r->carved);
@@ -258,7 +285,7 @@ void TestMediaRepair::noSeiNeedsReference()
     // Recoverable once a reference is picked, so not written off.
     QCOMPARE(alone->verdict, Verdict::Damaged);
 
-    const auto healthy = scan("nosei.mp4");
+    const auto healthy = scanOriginal("nosei.mp4");
     const auto r = scan("nosei_trunc.mp4", "nosei_ref.mp4");
     QCOMPARE(r->paramSource, QStringLiteral("reference"));
     QVERIFY(recoveredAll(*r, *healthy));
@@ -274,6 +301,7 @@ void TestMediaRepair::hevcIsCarvedWithReference()
                                   QStringLiteral("lavfi"), QStringLiteral("-i"),
                                   QStringLiteral("sine=frequency=440:sample_rate=48000"), QStringLiteral("-t"),
                                   QString::number(seconds), QStringLiteral("-c:v"), QStringLiteral("libx265"),
+                                  QStringLiteral("-preset"), QStringLiteral("ultrafast"),
                                   QStringLiteral("-x265-params"), QStringLiteral("log-level=error"),
                                   QStringLiteral("-pix_fmt"), QStringLiteral("yuv420p"), QStringLiteral("-c:a"),
                                   QStringLiteral("aac"), path(out)});

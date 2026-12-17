@@ -480,7 +480,46 @@ private slots:
         QCOMPARE(commits, 3);
     }
 
-    void nudgesCoalesce()
+    void nudgeBurstCoalescesToOneCommit()
+    {
+        int begins = 0, commits = 0, cancels = 0;
+        QString hudAtCommit;
+        DragSession s;
+        DragHooks h;
+        h.begin = [&](const QString &) { ++begins; };
+        h.commit = [&] {
+            ++commits;
+            hudAtCommit = s.hudText();
+        };
+        h.cancel = [&] { ++cancels; };
+        s.setHooks(h);
+        s.setNudgeWindowMs(0);
+        QSignalSpy committed(&s, &DragSession::committed);
+        QSignalSpy cancelled(&s, &DragSession::cancelled);
+
+        for (int i = 1; i <= 5; ++i) {
+            s.nudge();
+            s.update(QString::number(i));
+        }
+        QCOMPARE(begins, 1);
+        QCOMPARE(commits, 0);
+        QVERIFY(s.interacting());
+
+        QVERIFY(committed.wait(5000));
+        QCOMPARE(committed.count(), 1);
+        QCOMPARE(commits, 1);
+        QCOMPARE(hudAtCommit, QStringLiteral("5"));
+        QCOMPARE(begins, 1);
+        QCOMPARE(cancels, 0);
+        QCOMPARE(cancelled.count(), 0);
+        QVERIFY(!s.interacting());
+
+        // The commit must not repeat once the burst has closed.
+        QCoreApplication::processEvents();
+        QCOMPARE(commits, 1);
+    }
+
+    void nudgeCancelBeforeDeliverySuppressesCommit()
     {
         int begins = 0, commits = 0, cancels = 0;
         DragSession s;
@@ -489,32 +528,68 @@ private slots:
         h.commit = [&] { ++commits; };
         h.cancel = [&] { ++cancels; };
         s.setHooks(h);
-        s.setNudgeWindowMs(1500);
+        s.setNudgeWindowMs(0);
+        QSignalSpy committed(&s, &DragSession::committed);
+        QSignalSpy cancelled(&s, &DragSession::cancelled);
 
-        QElapsedTimer clock;
-        clock.start();
         s.nudge();
-        QTest::qWait(50);
         s.nudge();
-        QTest::qWait(50);
         s.nudge();
-        // A stalled runner (macOS CI has taken longer than the whole window over a 50 ms wait)
-        // lets the window close between nudges, which says nothing about coalescing.
-        if (clock.elapsed() >= 1500)
-            QSKIP(qPrintable(QStringLiteral("runner stalled: nudges took %1 ms").arg(clock.elapsed())));
+        s.cancel();
         QCOMPARE(begins, 1);
+        QCOMPARE(cancels, 1);
+        QCOMPARE(cancelled.count(), 1);
+
+        // A zero-interval timer would have fired on this cycle.
+        QCoreApplication::processEvents();
         QCOMPARE(commits, 0);
-        QVERIFY(s.interacting());
-        QTRY_COMPARE_WITH_TIMEOUT(commits, 1, 5000);
+        QCOMPARE(committed.count(), 0);
         QVERIFY(!s.interacting());
-        QCOMPARE(begins, 1);
 
         s.nudge();
         QCOMPARE(begins, 2);
-        s.cancel();
-        QCOMPARE(cancels, 1);
-        QTest::qWait(2000);
+        QVERIFY(committed.wait(5000));
         QCOMPARE(commits, 1);
+        QCOMPARE(cancels, 1);
+    }
+
+    void nudgeRestartsWindowOnEachNudge()
+    {
+        // The window is far longer than the steps, which run on consecutive event-loop cycles, so a
+        // commit can only be the window lapsing after the last nudge. Only ordering is asserted.
+        QStringList log;
+        int begins = 0, commits = 0;
+        DragSession s;
+        DragHooks h;
+        h.begin = [&](const QString &) { ++begins; };
+        h.commit = [&] {
+            ++commits;
+            log << QStringLiteral("commit");
+        };
+        s.setHooks(h);
+        s.setNudgeWindowMs(1000);
+        QSignalSpy committed(&s, &DragSession::committed);
+
+        for (int i = 0; i < 3; ++i) {
+            s.nudge();
+            log << QStringLiteral("nudge");
+            QCoreApplication::processEvents();
+            QVERIFY(s.interacting());
+        }
+        QCOMPARE(commits, 0);
+        QCOMPARE(begins, 1);
+
+        QVERIFY(committed.wait(5000));
+        QCOMPARE(log, (QStringList{QStringLiteral("nudge"), QStringLiteral("nudge"), QStringLiteral("nudge"),
+                                   QStringLiteral("commit")}));
+        QCOMPARE(commits, 1);
+        QCOMPARE(begins, 1);
+        QVERIFY(!s.interacting());
+
+        s.nudge();
+        QCOMPARE(begins, 2);
+        QTRY_COMPARE_WITH_TIMEOUT(commits, 2, 5000);
+        QVERIFY(!s.interacting());
     }
 
     void dragAfterNudgeCommitsNudgeFirst()

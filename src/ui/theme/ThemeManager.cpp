@@ -6,6 +6,7 @@
 #include "engine/platform/AndroidUri.h"
 
 #include <algorithm>
+#include <mutex>
 #include <cmath>
 #include <memory>
 
@@ -231,6 +232,37 @@ bool isValidSlotName(const QString &slot)
 
 [[nodiscard]] Expected<QVariantMap> readObject(const QString &path, bool warn = true)
 {
+    // Compiled-in qrc themes never change at runtime; caching their parsed maps avoids re-parsing
+    // thousands of tokens on every ThemeManager construction, theme switch, and user-theme extends.
+    const bool builtinQrc = path.startsWith(QLatin1String(":/"));
+    if (builtinQrc) {
+        static std::mutex cacheMutex;
+        static QHash<QString, QVariantMap> cache;
+        {
+            std::lock_guard<std::mutex> lock(cacheMutex);
+            const auto it = cache.constFind(path);
+            if (it != cache.cend())
+                return it.value();
+        }
+        QFile file(path);
+        if (!file.open(QIODevice::ReadOnly)) {
+            const QString message = QStringLiteral("cannot open %1: %2").arg(path, file.errorString());
+            if (warn)
+                qWarning("theme: %s", qPrintable(message));
+            return std::unexpected(message);
+        }
+        auto parsed = drift::json::readTolerant<QVariantMap>(file.readAll());
+        if (!parsed) {
+            const QString message = QStringLiteral("invalid JSON in %1: %2").arg(path, parsed.error());
+            if (warn)
+                qWarning("theme: %s", qPrintable(message));
+            return std::unexpected(message);
+        }
+        std::lock_guard<std::mutex> lock(cacheMutex);
+        cache.insert(path, *parsed);
+        return *parsed;
+    }
+
     QFile file(path);
     if (file.exists() && file.size() > kMaxThemeFileBytes) {
         const QString message = QStringLiteral("theme file is larger than %1 bytes: %2")
@@ -929,6 +961,14 @@ bool ThemeManager::applySessionOverride(const QString &nameOrPath)
     return true;
 }
 
+bool ThemeManager::applyEnvironmentOverride()
+{
+    const QString themeOverride = qEnvironmentVariable("DRIFT_THEME");
+    if (themeOverride.isEmpty())
+        return false;
+    return applySessionOverride(themeOverride);
+}
+
 QUrl ThemeManager::overrideUrl(const QString &slot) const
 {
     if (!isValidSlotName(slot) || !m_userTheme || !isFolderTheme(m_sourcePath))
@@ -1205,6 +1245,17 @@ Expected<ThemeManager::Loaded> ThemeManager::readTheme(const QString &nameOrPath
         return std::unexpected(located.error());
     const QString path = *located;
 
+    // Built-in themes (:/themes/*.json) have no variants and depend only on m_accentOverride.
+    const bool cacheableBuiltin = isBuiltinPath(path) && m_accentOverride.isEmpty();
+    static std::mutex builtinCacheMutex;
+    static QHash<QString, Loaded> builtinCache;
+    if (cacheableBuiltin) {
+        std::lock_guard<std::mutex> lock(builtinCacheMutex);
+        const auto it = builtinCache.constFind(path);
+        if (it != builtinCache.cend())
+            return it.value();
+    }
+
     QStringList stack;
     const auto composed = compose(path, &stack);
     if (!composed)
@@ -1319,6 +1370,10 @@ Expected<ThemeManager::Loaded> ThemeManager::readTheme(const QString &nameOrPath
     loaded.schemaVersion = schemaVersion;
     loaded.user = !isBuiltinPath(loaded.path);
     loaded.document.insert(QStringLiteral("variant"), declared);
+    if (cacheableBuiltin) {
+        std::lock_guard<std::mutex> lock(builtinCacheMutex);
+        builtinCache.insert(path, loaded);
+    }
     return loaded;
 }
 

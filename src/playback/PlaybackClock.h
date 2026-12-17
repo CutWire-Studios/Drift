@@ -16,7 +16,8 @@ class PlaybackClock
 {
 public:
     void reset(drift::TimeUs playheadUs, int sampleRate);
-    void start();
+    void start() { startAt(nowNs()); }
+    void startAt(qint64 wallNs);
     void pause();
     void stop();
 
@@ -40,8 +41,12 @@ public:
 
     // Playback side: the position currently audible, wall-interpolated between
     // sink updates for smoothness. This is the timeline's visible playhead.
-    void syncPlaybackUs(drift::TimeUs playedUs);
-    drift::TimeUs currentTimeUs() const;
+    void syncPlaybackUs(drift::TimeUs playedUs) { syncPlaybackUsAt(playedUs, nowNs()); }
+    drift::TimeUs currentTimeUs() const { return currentTimeUsAt(nowNs()); }
+    // Same as above with the steady-clock time supplied, so the grace and interpolation maths can
+    // be driven with exact timestamps.
+    void syncPlaybackUsAt(drift::TimeUs playedUs, qint64 wallNs);
+    drift::TimeUs currentTimeUsAt(qint64 wallNs) const;
 
     // Steady-clock nanoseconds. Public because the engine measures display cadence against
     // the same clock the playhead is interpolated on; comparing the two across different

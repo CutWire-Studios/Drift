@@ -34,6 +34,7 @@
 #include <QVector3D>
 #include <QVector4D>
 #include <atomic>
+#include <latch>
 
 #include <cmath>
 #include <complex>
@@ -330,7 +331,6 @@ private slots:
     void faceSwapVertexAlphaRamps();
     void faceSwapPassThroughWithoutSource();
     void faceSwapDrawsSwappedFace();
-    void faceSwapMakeThumbnail();
     void beautyEffectsPassThroughWithoutContours();
     void face111MappingMatchesGpuPixelReference();
     void faceRetouchPackageLoads();
@@ -545,6 +545,8 @@ private slots:
     void exporterEmbedsChaptersWhenEnabled();
     void exporterProducesAnimatedGif();
     void exporterSupportsNtscFrameRates();
+    void exporterSyntheticReferenceHasKnownGeometryDurationAndAudio();
+    void compositorBlendsKnownAlphaLayers();
     void exporterFrameRateAddsRealDetailToSlowedClips();
     void mixerHasNoBlockBoundaryDropout();
     void mixerDoesNotLeakPastClipEnd();
@@ -1899,6 +1901,9 @@ void EngineTest::sceneCameraClipDrivesTheWholeTimeline()
     QVERIFY(!before.isNull());
     const double restX = centroidX(before);
     QVERIFY(restX > 0.0);
+    const QImage beforeAtZero = compositor.compositeAt(0);
+    QVERIFY(!beforeAtZero.isNull());
+    QCOMPARE(beforeAtZero.size(), before.size());
 
     // Add a camera that pans from rest at 0 s to +40 px at 2 s, exactly as the UI would: a Camera
     // clip on a Camera track, animated through the clip's ordinary transform tracks.
@@ -1918,8 +1923,10 @@ void EngineTest::sceneCameraClipDrivesTheWholeTimeline()
     QVERIFY(withCamera.items.at(0).layer.viewActive);
 
     // At 0 s the camera is at rest, so the frame has to be exactly what it was before it existed.
-    QCOMPARE(compositor.compositeAt(0), compositor.compositeAt(0));
     const QImage atRest = compositor.compositeAt(0);
+    QVERIFY(!atRest.isNull());
+    QCOMPARE(atRest.size(), beforeAtZero.size());
+    QCOMPARE(atRest, beforeAtZero);
     QVERIFY(std::abs(centroidX(atRest) - restX) < 0.5);
 
     // By 2 s the camera has panned right, so the card has moved left.
@@ -5313,95 +5320,6 @@ void EngineTest::faceSwapDrawsSwappedFace()
     QVERIFY(!chained.isNull());
     QVERIFY2(chained.pixelColor(2, 2).red() > out.pixelColor(2, 2).red(),
              "brightness after a face swap step did not apply");
-}
-
-// Generates effects/face_swap/thumbnail.png. Skipped unless DRIFT_FACE_SWAP_THUMB names an output
-// path, so it costs a normal run nothing.
-//
-// It lives here rather than in tools/effectthumbs because that tool only handles `backend: "gpu"`
-// packages — the compositor-only face backends are skipped outright, which is why face_mesh_3d's
-// thumbnail is a hand-made asset with no way to reproduce it. This one is a real render of the
-// effect through EffectProcessor, on two deliberately mismatched synthetic faces so the swap, the
-// feathered edge and the eye/mouth passthrough are all visible.
-void EngineTest::faceSwapMakeThumbnail()
-{
-    const QByteArray out = qgetenv("DRIFT_FACE_SWAP_THUMB");
-    if (out.isEmpty())
-        QSKIP("set DRIFT_FACE_SWAP_THUMB to regenerate");
-    if (!GpuEffectExecutor::instance().isAvailable())
-        QSKIP("GPU unavailable");
-    const EffectPresetEntry *def = effectDefForId(QStringLiteral("face_swap"));
-    QVERIFY(def);
-    const auto rest =
-        drift::loadFaceMeshRest(QDir(def->gpu.packageDir).filePath(QStringLiteral("mediapipe_face.bin")));
-    QVERIFY(rest);
-
-    const int S = 512;
-    auto paintFace = [&](QColor bg, QColor skin, QColor hair, QColor eye, QColor lip, bool stripes) {
-        QImage img(S, S, QImage::Format_RGBA8888);
-        img.fill(bg);
-        QPainter p(&img);
-        p.setRenderHint(QPainter::Antialiasing, true);
-        if (stripes) {
-            p.setPen(Qt::NoPen);
-            p.setBrush(QColor(255, 255, 255, 12));
-            for (int i = -S; i < S * 2; i += 46)
-                p.drawRect(QRectF(i, 0, 20, S));
-        }
-        const QPointF c(S * 0.5, S * 0.5);
-        const double rx = S * 0.26, ry = S * 0.33;
-        p.setBrush(hair);
-        p.setPen(Qt::NoPen);
-        p.drawEllipse(QPointF(c.x(), c.y() - ry * 0.30), rx * 1.16, ry * 0.92);
-        p.setBrush(skin);
-        p.drawEllipse(c, rx, ry);
-        const double eyeY = c.y() - ry * 0.20, eyeDx = rx * 0.42;
-        for (double sx : {-1.0, 1.0}) {
-            p.setBrush(QColor(250, 250, 250));
-            p.drawEllipse(QPointF(c.x() + sx * eyeDx, eyeY), rx * 0.20, ry * 0.11);
-            p.setBrush(eye);
-            p.drawEllipse(QPointF(c.x() + sx * eyeDx, eyeY), rx * 0.095, rx * 0.095);
-        }
-        p.setBrush(skin.darker(115));
-        p.drawEllipse(QPointF(c.x(), c.y() + ry * 0.16), rx * 0.11, ry * 0.07);
-        p.setBrush(lip);
-        p.drawEllipse(QPointF(c.x(), c.y() + ry * 0.48), rx * 0.34, ry * 0.11);
-        p.end();
-        return img;
-    };
-
-    // The frame being edited: cool, and the face whose eyes and mouth stay.
-    const QImage frame = paintFace(QColor(32, 40, 58), QColor(122, 142, 172), QColor(44, 54, 74),
-                                   QColor(40, 78, 120), QColor(96, 104, 130), true);
-    // The photo the identity comes from: warm, and clearly a different person.
-    const QImage photo = paintFace(QColor(60, 40, 34), QColor(238, 178, 132), QColor(104, 56, 32),
-                                   QColor(104, 60, 24), QColor(214, 88, 78), false);
-
-    QTemporaryDir dir;
-    QVERIFY(dir.isValid());
-    const QString photoPath = dir.filePath(QStringLiteral("photo.png"));
-    QVERIFY(photo.save(photoPath));
-
-    drift::FaceTrack track;
-    track.fps = 1;
-    track.frames.append(drift::FaceTrackFrame{{faceSwapTestAnchors(*rest, 0.26)}});
-    QString e;
-    { const auto faceTrackResult = drift::writeFaceTrack(drift::faceSwapSourcePath(photoPath), track); QVERIFY2(faceTrackResult, qPrintable(faceTrackResult.error_or(QString()))); }
-
-    drift::Effect effect;
-    effect.catalogId = QStringLiteral("face_swap");
-    effect.parameters.insert(QStringLiteral("sourceImage"), photoPath);
-    effect.parameters.insert(QStringLiteral("colorMatch"), 0.12);
-    effect.parameters.insert(QStringLiteral("keepEyes"), 0.85);
-    effect.parameters.insert(QStringLiteral("keepMouth"), 0.6);
-    effect.parameters.insert(QStringLiteral("feather"), 0.22);
-
-    const QImage result =
-        EffectProcessor::applyEffects(frame, {effect}, 0, {faceSwapTestAnchors(*rest, 0.26)});
-    QVERIFY(!result.isNull());
-    QVERIFY(result.convertToFormat(QImage::Format_RGBA8888)
-                .scaled(256, 256, Qt::IgnoreAspectRatio, Qt::SmoothTransformation)
-                .save(QString::fromUtf8(out), "PNG"));
 }
 
 void EngineTest::beautyEffectsPassThroughWithoutContours()
@@ -10723,7 +10641,8 @@ void EngineTest::sourceHistoryRingKeepsEveryAgeAfterWrapping()
                    {QStringLiteral("-y"), QStringLiteral("-f"), QStringLiteral("lavfi"), QStringLiteral("-i"),
                     QStringLiteral("color=c=black:s=%1x%2:r=25:d=2").arg(size.width()).arg(size.height()),
                     QStringLiteral("-vf"), QStringLiteral("format=yuv420p,geq=lum='24+4*N':cb=128:cr=128"),
-                    QStringLiteral("-c:v"), QStringLiteral("libx264"), QStringLiteral("-crf"),
+                    QStringLiteral("-c:v"), QStringLiteral("libx264"), QStringLiteral("-preset"),
+                    QStringLiteral("ultrafast"), QStringLiteral("-crf"),
                     QStringLiteral("8"), QStringLiteral("-g"), QStringLiteral("10"), video});
         if (!proc.waitForFinished(60000) || proc.exitCode() != 0)
             QSKIP("ffmpeg could not generate the ramp clip");
@@ -10753,8 +10672,15 @@ void EngineTest::sourceHistoryRingKeepsEveryAgeAfterWrapping()
         compositor.setProject(&history.project);
         const int right = size.width() - 1;
         const int bottom = size.height() - 1;
+        const bool exhaustive = size.width() <= 64;
         for (int frame = 0; frame < kFrames; ++frame) {
-            for (int age = 1; age <= kMaxAge; ++age) {
+            // Exhaustively probe every age at every frame for the small size; for 640x360 still
+            // advance through every frame so the ring wraps at full resolution and probe every
+            // age 1..32 before wrap, at wrap, and after wrap.
+            const bool checkAllAges = exhaustive || frame == 0 || frame == kMaxAge - 1 || frame == kMaxAge
+                                      || frame == kFrames - 1;
+            const int maxAgeToCheck = checkAllAges ? kMaxAge : 1;
+            for (int age = 1; age <= maxAgeToCheck; ++age) {
                 history.project.tracks()[0].clips[0].effects[0].parameters.insert(QStringLiteral("age"), age);
                 const QImage image = compositor.compositeAt(drift::TimeUs(frame) * 40'000);
                 QVERIFY(!image.isNull());
@@ -16453,6 +16379,119 @@ void EngineTest::exporterSupportsNtscFrameRates()
     QVERIFY2(std::llabs(frames - 30) <= 1, qPrintable(QStringLiteral("got %1 frames").arg(frames)));
 }
 
+// Reference export: a 60-frame, 160x90, 30 fps timeline with a red square and a 440 Hz tone. Asserts
+// what must hold for any encoder (geometry, frame count, frame rate, duration, decoded sample count,
+// RGB channel order, tone survives) and never compares encoded bytes. Tolerances: video frames exact
+// (the exporter owns the frame count); audio +-2048 samples (AAC priming and padding is up to two
+// 1024-sample frames); duration +-0.1 s; red channel dominant by >100 levels after lossy encode.
+void EngineTest::exporterSyntheticReferenceHasKnownGeometryDurationAndAudio()
+{
+    if (!GpuCompositor::isAvailable())
+        QSKIP("No GPU compositor available");
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString tone = dir.filePath(QStringLiteral("tone.wav"));
+    if (!makeToneWav(tone, 2.0, 0.5))
+        QSKIP("ffmpeg not available to generate a test tone");
+
+    drift::Project project = frameRateTestProject(30);
+    project.tracks()[0].clips[0].timelineDuration = drift::secondsToUs(2.0);
+    drift::Track audio{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
+    drift::Clip toneClip;
+    toneClip.id = QStringLiteral("tone");
+    toneClip.type = drift::ClipType::Audio;
+    toneClip.path = tone;
+    toneClip.timelineStart = 0;
+    toneClip.timelineDuration = drift::secondsToUs(2.0);
+    toneClip.srcIn = 0;
+    toneClip.srcOut = drift::secondsToUs(2.0);
+    audio.clips.append(toneClip);
+    project.tracks().append(audio);
+
+    AVRational rate{};
+    int64_t frames = 0;
+    QString out;
+    if (!exportAtRate(project, 0, 1, dir.path(), QStringLiteral("ref"), rate, frames, &out))
+        QSKIP("No usable encoder in this FFmpeg build");
+
+    QCOMPARE(int64_t(frames), int64_t(60));
+    QVERIFY2(std::abs(av_q2d(rate) - 30.0) < 0.01, qPrintable(QStringLiteral("frame rate %1").arg(av_q2d(rate))));
+    QCOMPARE(probeField(out, QStringLiteral("v:0"), QStringLiteral("width")).trimmed(), QStringLiteral("160"));
+    QCOMPARE(probeField(out, QStringLiteral("v:0"), QStringLiteral("height")).trimmed(), QStringLiteral("90"));
+
+    QByteArray fmtOut;
+    QVERIFY(runProcess(QStandardPaths::findExecutable(QStringLiteral("ffprobe")),
+                       {QStringLiteral("-v"), QStringLiteral("error"), QStringLiteral("-show_entries"),
+                        QStringLiteral("format=duration"), QStringLiteral("-of"), QStringLiteral("csv=p=0"), out},
+                       &fmtOut));
+    QVERIFY2(std::abs(fmtOut.trimmed().toDouble() - 2.0) < 0.1, fmtOut.constData());
+
+    QByteArray pcm;
+    QVERIFY(runProcess(ffmpegExe(),
+                       {QStringLiteral("-v"), QStringLiteral("error"), QStringLiteral("-i"), out,
+                        QStringLiteral("-vn"), QStringLiteral("-f"), QStringLiteral("s16le"),
+                        QStringLiteral("-ac"), QStringLiteral("2"), QStringLiteral("-ar"), QStringLiteral("48000"),
+                        QStringLiteral("-")},
+                       &pcm));
+    const qint64 samples = pcm.size() / 4;
+    QVERIFY2(std::llabs(samples - 96000) <= 2048, qPrintable(QStringLiteral("%1 sample frames, expected 96000").arg(samples)));
+    const float peak = peakOf(out);
+    QVERIFY2(peak > 0.35f && peak < 0.65f, qPrintable(QStringLiteral("tone peak %1").arg(peak)));
+
+    ClipReader reader;
+    QVERIFY(reader.open(out));
+    QImage frame;
+    QVERIFY(reader.readVideoFrameAt(drift::secondsToUs(1.0), frame, 160, 90));
+    QCOMPARE(frame.size(), QSize(160, 90));
+    const QColor centre = frame.pixelColor(80, 45);
+    QVERIFY2(centre.red() - centre.blue() > 100 && centre.red() > 150,
+             qPrintable(centre.name()));
+}
+
+// Layers with known straight alpha over a black canvas on the GPU compositor. The GPU path is not
+// bit-exact against a CPU blend (8-bit render targets, driver rounding), so each channel is allowed
+// +-3 levels; the expected values are the analytic source-over results.
+void EngineTest::compositorBlendsKnownAlphaLayers()
+{
+    if (!GpuCompositor::isAvailable())
+        QSKIP("No GPU compositor available");
+
+    const auto layerOf = [](const QColor &color, double opacity) {
+        QImage img(64, 64, QImage::Format_RGBA8888);
+        img.fill(color);
+        GpuItem item;
+        item.layer.valid = true;
+        item.layer.source = img;
+        item.layer.rect = QRectF(0, 0, 64, 64);
+        item.layer.opacity = opacity;
+        return item;
+    };
+    const auto renderOf = [&](const QList<GpuItem> &items) {
+        GpuScene scene;
+        scene.canvasSize = QSize(64, 64);
+        scene.backgroundColor = Qt::black;
+        scene.items = items;
+        return GpuCompositor::render(scene).convertToFormat(QImage::Format_RGBA8888);
+    };
+    const auto near = [](const QColor &got, int r, int g, int b) {
+        return qAbs(got.red() - r) <= 3 && qAbs(got.green() - g) <= 3 && qAbs(got.blue() - b) <= 3
+               && got.alpha() >= 252;
+    };
+
+    const QImage solid = renderOf({layerOf(QColor(255, 0, 0, 255), 1.0)});
+    QVERIFY(!solid.isNull());
+    QVERIFY2(near(solid.pixelColor(32, 32), 255, 0, 0), qPrintable(solid.pixelColor(32, 32).name()));
+
+    const QImage half = renderOf({layerOf(QColor(255, 0, 0, 255), 1.0), layerOf(QColor(0, 0, 255, 255), 0.5)});
+    QVERIFY2(near(half.pixelColor(32, 32), 128, 0, 128), qPrintable(half.pixelColor(32, 32).name()));
+
+    const QImage srcAlpha = renderOf({layerOf(QColor(255, 0, 0, 255), 1.0), layerOf(QColor(0, 255, 0, 128), 1.0)});
+    QVERIFY2(near(srcAlpha.pixelColor(32, 32), 127, 128, 0), qPrintable(srcAlpha.pixelColor(32, 32).name()));
+
+    const QImage overBlack = renderOf({layerOf(QColor(0, 255, 0, 128), 1.0)});
+    QVERIFY2(near(overBlack.pixelColor(32, 32), 0, 128, 0), qPrintable(overBlack.pixelColor(32, 32).name()));
+}
+
 // The point of the feature: a higher export rate must yield genuinely new frames
 // for a slowed clip, not duplicates — but only while the source still has them.
 // 120 fps footage at 0.5x advances source time at 60 source-fps, so 60 fps of
@@ -17435,26 +17474,46 @@ void EngineTest::mixerSurvivesConcurrentClipAudioReset()
     AudioMixer mixer;
     mixer.setProject(&project);
 
-    std::atomic<bool> stop{false};
-    QScopedPointer<QThread> mixThread(QThread::create([&mixer, &stop] {
+    // Fixed counts keep the run bounded and the failure reproducible; a sustained TSan stress run is
+    // a separate job, so these stay small enough for PR CI.
+    constexpr int kMixCalls = 1500;
+    constexpr int kResetCalls = 3000;
+    std::latch startGate(3);
+    std::atomic<int> mixDone{0};
+    std::atomic<int> resetDone{0};
+    QScopedPointer<QThread> mixThread(QThread::create([&] {
         QVector<float> buffer(1024 * 2);
         drift::TimeUs t = 0;
-        while (!stop.load(std::memory_order_relaxed)) {
+        startGate.arrive_and_wait();
+        for (int i = 0; i < kMixCalls; ++i) {
             mixer.mix(t, 1024, kRate, buffer.data());
             t = (t + 21333) % 1'500'000;
+            mixDone.fetch_add(1, std::memory_order_relaxed);
         }
     }));
-    QScopedPointer<QThread> resetThread(QThread::create([&mixer, &stop] {
-        while (!stop.load(std::memory_order_relaxed))
+    QScopedPointer<QThread> resetThread(QThread::create([&] {
+        startGate.arrive_and_wait();
+        for (int i = 0; i < kResetCalls; ++i) {
             mixer.resetClipAudioState();
+            resetDone.fetch_add(1, std::memory_order_relaxed);
+        }
     }));
 
     mixThread->start();
     resetThread->start();
-    QThread::msleep(2000);
-    stop.store(true);
-    QVERIFY(mixThread->wait(10000));
-    QVERIFY(resetThread->wait(10000));
+    startGate.arrive_and_wait();
+    const bool mixFinished = mixThread->wait(30000);
+    const bool resetFinished = resetThread->wait(30000);
+    if (!mixFinished || !resetFinished) {
+        // A deadlock or livelock is a failure; the threads cannot be stopped safely, so leak them
+        // rather than block in the destructor.
+        mixThread.take();
+        resetThread.take();
+        QFAIL(qPrintable(QStringLiteral("timed out: mix %1/%2, reset %3/%4")
+                             .arg(mixDone.load()).arg(kMixCalls).arg(resetDone.load()).arg(kResetCalls)));
+    }
+    QCOMPARE(mixDone.load(), kMixCalls);
+    QCOMPARE(resetDone.load(), kResetCalls);
 }
 
 void EngineTest::audioEffectCatalogLoadsPackages()

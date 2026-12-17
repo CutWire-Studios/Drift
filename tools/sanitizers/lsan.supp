@@ -1,21 +1,36 @@
+# LeakSanitizer suppressions for the asan-ubsan preset. Every entry says why and when it is next
+# reviewed; add only what a symbolized report shows. tests/verification.json
+# sanitizers.lsanSuppressionCount holds the number of entries, and CI fails when this file has
+# more, so growing it is a reviewed change to both files. The test preset runs with
+# print_suppressions=1, and CI collects the "Suppressions used" tables from LastTest.log
+# (verify.py suppressions --log), so an entry that stops matching shows up as unused.
+
 # Qt's QML engine (QV4) is not torn down at process exit by the test binaries that create a
-# QQmlEngine/QQuickWindow; the leaked blocks are rooted entirely inside libQt6Qml.
+# QQmlEngine/QQuickWindow; the leaked blocks are rooted entirely inside libQt6Qml. Library-wide
+# because the roots are QV4 allocator internals (memory manager chunks, compilation units) with no
+# single stable frame across Qt releases. Review: 2027-06-15, with a symbolized report per suite,
+# to see whether the remaining hits come from suites that still leave an engine alive.
 leak:libQt6Qml.so
 
-# Skia's SkFontMgr_fontconfig caches FcPattern renders that fontconfig never frees.
+# fontconfig's pattern and charset caches stay alive past exit (FcInit's config is never
+# FcFini'd). The original report came through Skia's SkFontMgr_fontconfig, but Qt's own
+# QFontconfigDatabase calls the same allocators, so the Skia frame alone is not shown to cover
+# every hit; kept library-wide until a symbolized report says otherwise. Review: 2027-06-15.
 leak:libfontconfig.so
 
-# libvidstab (used through FFmpeg's vidstabdetect/transform) leaks its motion-detection buffers.
-leak:vsMotionDetection
-leak:vsPreprocessTransforms
-leak:vsLocalmotions2Transforms
-leak:vsReadLocalMotionsFile
+# libvidstab (used through FFmpeg's vidstabdetect/transform) leaks its motion-detection buffers via
+# av_malloc. The pinned FFmpeg build links libvidstab statically into a stripped libavfilter.so with
+# no vs* symbols, so the suppression has to match the module (with fast_unwind_on_malloc=0 so LSan
+# unwinds past libavutil's -fomit-frame-pointer av_malloc). Review: 2027-06-15.
+leak:libavfilter.so
 
 # Intel media driver (VA-API, loaded by Qt Multimedia's FFmpeg backend) keeps buffer-object lists
-# alive past process exit.
+# alive past process exit. A system driver that libva dlopens, outside this tree and not ours to
+# fix; its internal frames differ between driver releases. Review: 2027-06-15.
 leak:iHD_drv_video.so
 
-# Not a Qt or ThemeManager leak: tst_thememanager's shared QQmlEngine is deliberately never
-# deleted, and the theme strings it bound (built by QJsonObject::toVariantMap) stay referenced
-# only from that engine. The engine's own blocks are covered by libQt6Qml.so above.
+# Theme strings built by QJsonObject::toVariantMap and bound into tst_thememanager's shared
+# QQmlEngine, which used to be deliberately leaked. The test now deletes that engine in
+# cleanupTestCase, before QGuiApplication goes away, so this entry is expected to stop matching.
+# Kept until a CI run's suppression table shows it unused, then removed. Review: 2027-06-15.
 leak:QCborValue::toVariant

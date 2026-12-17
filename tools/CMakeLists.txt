@@ -30,6 +30,10 @@ target_link_libraries(benchexport PRIVATE Qt6::Core Qt6::Gui driftengine driftco
 drift_copy_effects(benchexport)
 drift_copy_transitions(benchexport)
 
+add_executable(benchtracking benchtracking.cpp)
+target_include_directories(benchtracking PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(benchtracking PRIVATE Qt6::Core Qt6::Gui driftengine driftcore)
+
 add_executable(transitionthumbs transitionthumbs.cpp)
 target_include_directories(transitionthumbs PRIVATE ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(transitionthumbs PRIVATE Qt6::Core Qt6::Gui driftengine driftcore)

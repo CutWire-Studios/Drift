@@ -34,7 +34,7 @@ void PlaybackClock::reset(drift::TimeUs playheadUs, int sampleRate)
     m_lastReportedUs = m_pausedAtUs;
 }
 
-void PlaybackClock::start()
+void PlaybackClock::startAt(qint64 wallNs)
 {
     m_startPlayheadUs = m_pausedAtUs;
     m_audioSamplesRendered.store(0, std::memory_order_release);
@@ -42,7 +42,7 @@ void PlaybackClock::start()
         QMutexLocker lock(&m_anchorMutex);
         m_anchorPlayedUs = 0;
         m_anchorWallNs = 0;
-        m_startWallNs = nowNs();
+        m_startWallNs = wallNs;
         m_lastReportedUs = m_startPlayheadUs;
     }
     m_running.store(true, std::memory_order_release);
@@ -89,14 +89,14 @@ void PlaybackClock::onAudioSamplesRendered(int sampleCount)
     m_audioSamplesRendered.fetch_add(sampleCount, std::memory_order_acq_rel);
 }
 
-void PlaybackClock::syncPlaybackUs(drift::TimeUs playedUs)
+void PlaybackClock::syncPlaybackUsAt(drift::TimeUs playedUs, qint64 wallNs)
 {
     QMutexLocker lock(&m_anchorMutex);
     m_anchorPlayedUs = qMax<drift::TimeUs>(0, playedUs);
-    m_anchorWallNs = nowNs();
+    m_anchorWallNs = wallNs;
 }
 
-drift::TimeUs PlaybackClock::currentTimeUs() const
+drift::TimeUs PlaybackClock::currentTimeUsAt(qint64 wallNs) const
 {
     if (!m_running.load(std::memory_order_acquire))
         return m_pausedAtUs;
@@ -106,13 +106,13 @@ drift::TimeUs PlaybackClock::currentTimeUs() const
     // Both branches measure real time played and scale it into timeline time, so a rate other than
     // 1 moves the playhead at that multiple without any of the sync logic changing shape.
     if (m_anchorWallNs == 0) { // no sink sync yet
-        const qint64 sinceStartNs = nowNs() - m_startWallNs;
+        const qint64 sinceStartNs = wallNs - m_startWallNs;
         positionUs = sinceStartNs > kSinkSyncGraceNs
                          ? m_startPlayheadUs
                              + static_cast<drift::TimeUs>(m_rate * (sinceStartNs - kSinkSyncGraceNs)) / 1000
                          : m_startPlayheadUs;
     } else {
-        const drift::TimeUs interpUs = (nowNs() - m_anchorWallNs) / 1000;
+        const drift::TimeUs interpUs = (wallNs - m_anchorWallNs) / 1000;
         const drift::TimeUs playedUs = m_anchorPlayedUs + qMax<drift::TimeUs>(0, interpUs);
         positionUs = m_startPlayheadUs + static_cast<drift::TimeUs>(m_rate * static_cast<double>(playedUs));
     }

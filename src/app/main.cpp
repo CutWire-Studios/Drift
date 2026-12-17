@@ -698,43 +698,7 @@ int main(int argc, char *argv[])
     }
 #endif
 
-    // Desktop only, and only when the user has asked for it. Must be known before
-    // the default format is published: the share context QApplication creates
-    // copies that format, and GlRuntime keeps the copy rather than rebuilding it.
-    const bool translucentWindows = WindowBackdrop::startupWantsAlphaBuffer();
-#if defined(Q_OS_ANDROID) || defined(Q_OS_WASM)
-    // Android and WebGL2 are GLES-only; the desktop 3.3 core profile the engine asks for cannot be created
-    // here at all. Both contexts that matter — the Qt Quick scene graph's and the compositor's
-    // offscreen one in GlRuntime — must agree on the version before they can share textures.
-    QSurfaceFormat androidFormat;
-    androidFormat.setRenderableType(QSurfaceFormat::OpenGLES);
-    androidFormat.setVersion(3, 0);
-    // Qt Quick draws opaque items front to back against the depth buffer and clips rotated items
-    // with the stencil. With neither, a flat opaque item lost to whatever opaque item sat behind
-    // it (the start screen's background showed the editor through).
-    androidFormat.setDepthBufferSize(24);
-    androidFormat.setStencilBufferSize(8);
-    QSurfaceFormat::setDefaultFormat(androidFormat);
-#else
-    // On NVIDIA/Wayland, leaving the API unspecified makes EGL interpret 3.3
-    // as an invalid GLES version and fail with EGL_BAD_MATCH. Start from the
-    // default format to retain the platform-selected window-buffer attributes.
-    QSurfaceFormat format = QSurfaceFormat::defaultFormat();
-    format.setRenderableType(QSurfaceFormat::OpenGL);
-    format.setVersion(3, 3);
-    format.setProfile(QSurfaceFormat::CoreProfile);
-    // OpenGL reads the alpha plane from the surface format. RHI backends
-    // (Vulkan, D3D, Metal) ignore QSurfaceFormat and look at
-    // QQuickWindow::setDefaultAlphaBuffer instead; set both so a transparent
-    // window color survives whichever graphics API is selected. Qt Quick runs
-    // on OpenGL unless Settings picked another API (GraphicsApiChoice.h).
-    if (translucentWindows)
-        format.setAlphaBufferSize(8);
-    QSurfaceFormat::setDefaultFormat(format);
-#endif
-    if (translucentWindows)
-        QQuickWindow::setDefaultAlphaBuffer(true);
-    WindowBackdrop::noteProcessTranslucency(translucentWindows);
+    WindowBackdrop::applyStartupSurfaceFormat();
 
 #ifdef Q_OS_WIN
     // Before allowing desktop OpenGL, Qt looks the GPU up in a blacklist keyed on
@@ -1044,8 +1008,7 @@ int main(int argc, char *argv[])
     // persisted selection and does not write Theme/selection. setVariant, which
     // Theme.qml calls at startup and when the light/dark toggle changes, leaves
     // the override in place. select() is what ends it.
-    if (const QString themeOverride = qEnvironmentVariable("DRIFT_THEME"); !themeOverride.isEmpty())
-        ThemeManager::shared()->applySessionOverride(themeOverride);
+    ThemeManager::shared()->applyEnvironmentOverride();
 
     app.installEventFilter(new FileOpenFilter(&editorState, &editorState));
     {

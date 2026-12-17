@@ -7,6 +7,8 @@
 #include <QObject>
 #include <QString>
 
+#include <functional>
+
 class AppController;
 
 // Voice isolation (Kim Vocal 2 stem separation), reached from QML as EditorState.voiceIsolation.
@@ -32,6 +34,14 @@ public:
     Q_INVOKABLE void apply(int trackIndex, int clipIndex, const QString &stem);
     Q_INVOKABLE void cancel();
 
+    // drift::separateStemRange's signature. Runs on a worker thread. Tests swap in a fake so a
+    // job can be completed or cancelled on cue without the model.
+    using Separator = std::function<Expected<>(const QString &input, drift::TimeUs inUs, drift::TimeUs outUs,
+                                               const QString &vocalsFlac, const QString &accompanimentFlac,
+                                               const std::function<bool(double)> &onProgress,
+                                               const QString &originalFlac)>;
+    void setSeparator(Separator separator) { m_separate = std::move(separator); }
+
 signals:
     void runningChanged();
     void progressChanged();
@@ -53,6 +63,7 @@ private:
                                          double progressFrom, double progressTo);
 
     AppController *m_app = nullptr;
+    Separator m_separate;
     bool m_running = false;
     double m_progress = 0.0;
     QString m_status;

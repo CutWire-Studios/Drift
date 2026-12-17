@@ -55,6 +55,7 @@ public:
     int bakeQuality() const;
     void setBakeQuality(int preset);
     double totalBytes() const;
+    bool staleCheckPending() const { return m_staleTimer.isActive(); }
     int staleCount() const { return m_detached ? 0 : m_staleIds.size(); }
 
     // Bakes the work area of the main timeline at the current quality. Queued behind a running bake.
