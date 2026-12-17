@@ -103,10 +103,78 @@ jobs:
       docker_tags: ${{ needs.verify.outputs.prerelease == 'true' && needs.verify.outputs.tag_version || format('{0},latest', needs.verify.outputs.version) }}
     secrets: inherit
 
+  # The full CI suite on the tagged commit. tests.yml also runs on the tag push by itself, but
+  # that run is independent: only this one feeds the gate below.
+  tests:
+    name: Tests
+    needs: verify
+    permissions:
+      contents: read
+      actions: write
+    uses: ./.github/workflows/tests.yml
+
+  # Every publication below (GitHub release, Docker tags, store builds) needs this job, which
+  # runs even when a dependency failed or was cancelled, and passes only when every required
+  # job concluded `success`. A skipped or missing result is a failure, not a pass. Add any new
+  # required job to `needs`.
+  quality-gate:
+    name: Quality gate
+    runs-on: ubuntu-latest
+    needs: [verify, tests, package]
+    if: always()
+    steps:
+      - name: Require every result to be success
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          echo "${NEEDS}" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          bad="$(echo "${NEEDS}" | jq -r 'to_entries[] | select(.value.result != "success") | "\(.key): \(.value.result)"')"
+          if [ -n "${bad}" ] || [ "$(echo "${NEEDS}" | jq 'length')" -ne 3 ]; then
+            echo "::error::Release blocked, required jobs not successful:"$'\n'"${bad}"
+            exit 1
+          fi
+
+  # The image was built, smoke-tested and staged by package.yml; this only points the public
+  # tags at that exact digest, so what users pull is what was tested.
+  docker-promote:
+    name: Promote Docker image
+    runs-on: ubuntu-latest
+    needs: [verify, package, quality-gate]
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Log in to ghcr.io
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - name: Tag the staged digest
+        env:
+          IMAGE: ${{ needs.package.outputs.docker_image }}
+          DIGEST: ${{ needs.package.outputs.docker_digest }}
+          DOCKER_TAGS: ${{ needs.verify.outputs.prerelease == 'true' && needs.verify.outputs.tag_version || format('{0},latest', needs.verify.outputs.version) }}
+        run: |
+          if [ -z "${IMAGE}" ] || [ -z "${DIGEST}" ]; then
+            echo "::error::package.yml staged no Docker image"
+            exit 1
+          fi
+          args=()
+          IFS=',' read -ra list <<< "${DOCKER_TAGS}"
+          for tag in "${list[@]}"; do
+            tag="$(echo "${tag}" | tr -d '[:space:]')"
+            if [ -n "${tag}" ]; then args+=(-t "${IMAGE}:${tag}"); fi
+          done
+          docker buildx imagetools create "${args[@]}" "${IMAGE}@${DIGEST}"
+
   release:
     name: Publish GitHub release
     runs-on: ubuntu-latest
-    needs: [verify, package]
+    needs: [verify, package, quality-gate]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
@@ -373,7 +441,7 @@ jobs:
   store-builds:
     name: Dispatch store builds
     runs-on: ubuntu-latest
-    needs: [verify, release]
+    needs: [verify, release, quality-gate]
     # Store builds share X.Y.Z and its versionCode with the final release, so an RC in the stores
     # would block the real one.
     if: needs.verify.outputs.prerelease != 'true'

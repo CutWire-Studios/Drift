@@ -1,16 +1,21 @@
 name: Tests
 
-# Runs the CTest suites on every push and pull request. package.yml also runs them, but only
-# on a manual dispatch or a release tag — this is what keeps a regression from sitting on main
-# until release day. Each job builds the same way package.yml's job for that platform does and
-# then stops: no install tree, no AppImage, no DMG, no artifacts.
+# Runs the CTest suites, QML smoke/previews, ASan+UBSan, and linters on every push and pull
+# request. verify-static gates expensive builds. Every platform builds in one job and tests in
+# another against its build artifact, so a red check names the stage that failed; on Linux,
+# linux (CTest) and qml-linux fan out in parallel against the one build-linux artifact.
 #
 # Three platforms, because one is not enough: allocator and toolchain differences mean a defect
-# can be reliably invisible on Linux and reliably fatal on macOS or under MSVC. See the macos
-# job below.
+# can be reliably invisible on Linux and reliably fatal on macOS or Windows.
 on:
   push:
+    # Branches only: release.yml calls this workflow via workflow_call on v*.*.* tags, so ignoring
+    # tag pushes here prevents running the entire suite twice on every release tag.
+    branches:
+      - "**"
   pull_request:
+  # release.yml runs the whole suite on the tag before anything is published.
+  workflow_call:
 
 # A second push to the same ref makes the in-flight run irrelevant.
 concurrency:
@@ -27,160 +32,59 @@ env:
     qtimageformats
   FETCHCONTENT_BASE_DIR: ${{ github.workspace }}/.deps
   # Same pin as package.yml: FFmpeg 7.1 gpl-shared, hosted on our CutWire-Studios/FFmpeg-Builds
-  # fork so we are not tied to BtbN's moving `latest` tag (which dropped n7.1 on 2026-08-17), and
-  # pinned by size and SHA-512 in third_party/sources.lock.
-  # The gpl variant, not lgpl: x264 and x265 are GPL, so the lgpl builds carry no H.264/H.265
-  # encoder — which would leave the exporter tests with nothing to exercise.
+  # fork so we are not tied to BtbN's moving `latest` tag, and pinned by size and SHA-512 in
+  # third_party/sources.lock. GPL variant carries libx264/libx265 for exporter and repair tests.
   FFMPEG_TAG: "n7.1"
 
 jobs:
-  macos-icon:
-    name: macOS adaptive icon
-    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
-    runs-on: macos-26
-    timeout-minutes: 10
+  # Cheap checks that need no native build, so a bad data file, stale suppression count, missing
+  # mirror asset or broken verify helper fails in seconds before any compile runner starts.
+  verify-static:
+    name: Schemas and verify helpers
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      # The macos-15 application job also covers the static fallback. Exercise
-      # the adaptive compiler separately without installing the app dependencies.
-      - name: Compile adaptive icon
+      - name: Install the pinned validator
         run: |
-          mkdir -p "$RUNNER_TEMP/drift-icon-assets"
-          xcrun actool resources/macos/Drift.icon \
-            --compile "$RUNNER_TEMP/drift-icon-assets" \
-            --app-icon Drift \
-            --enable-on-demand-resources NO \
-            --target-device mac \
-            --platform macosx \
-            --minimum-deployment-target 12.0 \
-            --output-partial-info-plist "$RUNNER_TEMP/drift-icon-assets/partial-info.plist" \
-            --output-format human-readable-text --errors --warnings
-          test -s "$RUNNER_TEMP/drift-icon-assets/Assets.car"
-          test -s "$RUNNER_TEMP/drift-icon-assets/Drift.icns"
-          for key in CFBundleIconFile CFBundleIconName; do
-            test "$(/usr/libexec/PlistBuddy -c "Print :$key" \
-              "$RUNNER_TEMP/drift-icon-assets/partial-info.plist")" = Drift
-          done
+          python3 -m venv "${RUNNER_TEMP}/verify-venv"
+          "${RUNNER_TEMP}/verify-venv/bin/pip" install -r scripts/dev/requirements-verify.txt
 
-      - name: Verify standalone fallback sizes
-        run: |
-          resources/macos/make-icns.sh "$RUNNER_TEMP/Drift-regenerated.icns"
-          iconutil --convert iconset --output "$RUNNER_TEMP/committed.iconset" resources/macos/Drift.icns
-          iconutil --convert iconset --output "$RUNNER_TEMP/regenerated.iconset" "$RUNNER_TEMP/Drift-regenerated.icns"
-          for iconset in "$RUNNER_TEMP/committed.iconset" "$RUNNER_TEMP/regenerated.iconset"; do
-            for pt in 16 32 128 256 512; do
-              for scale in 1 2; do
-                suffix=""
-                if [[ "$scale" -eq 2 ]]; then suffix="@2x"; fi
-                png="$iconset/icon_${pt}x${pt}${suffix}.png"
-                pixels=$((pt * scale))
-                test "$(sips -g pixelWidth "$png" | awk '/pixelWidth:/ {print $2}')" = "$pixels"
-                test "$(sips -g pixelHeight "$png" | awk '/pixelHeight:/ {print $2}')" = "$pixels"
-              done
-            done
-          done
+      - name: Validate shipped data files
+        run: '"${RUNNER_TEMP}/verify-venv/bin/python" scripts/dev/verify.py schemas'
 
-  linux:
-    name: CTest
+      - name: Unit-test the verify helpers
+        run: python3 -m unittest discover -s scripts/dev/tests
+
+      # Every tools/sanitizers/*.supp entry is counted in tests/verification.json "sanitizers"; a
+      # suppression added without raising its count fails here, before anything is built.
+      - name: Check sanitizer suppression counts
+        run: python3 scripts/dev/verify.py suppressions
+
+      # A pin that changed without the deps mirror workflow having run fails here, before any
+      # lane tries to download it.
+      - name: Check pinned downloads are on the dependency mirror
+        if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+        run: python3 scripts/ci/mirror-sources.py check
+
+  # Compiles Drift, tools and all CTest suites once on Linux (with shared internal libs and
+  # DRIFT_QML_CACHEGEN=OFF), then uploads a compact runtime bundle for the parallel CTest and QML
+  # verification jobs below.
+  build-linux:
+    name: Build (Linux)
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    needs: verify-static
     permissions:
       contents: read
       actions: write
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      # fonts/, emoji-fonts/ and the addon effect catalogue are gitignored here — they are
-      # content, delivered as addons. Without them 16 tests QSKIP. Drift-Addons is public and
-      # commits everything except large weights (*.onnx/*.bin are gitignored there, with a
-      # sibling .sha256 in their place), so a sparse checkout of these three trees is all it
-      # takes. Sizes: fonts 18 MB, emoji font 44 MB, effects 6.3 MB, stickers 2 MB.
-      - name: Check out addon content
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: ./.github/actions/setup-linux-deps
         with:
-          repository: CutWire-Studios/Drift-Addons
-          path: drift-addons
-          sparse-checkout: |
-            staging/fonts-essentials/fonts
-            staging/stickers-harmonyos/emoji-font
-            staging/stickers-harmonyos/stickers
-            staging/effects-core/effects
-
-      # tests/CMakeLists.txt hardcodes where each of these lives, so put them where it looks.
-      # The effects one is <source>/../drift-addons/... — outside the workspace, which
-      # actions/checkout refuses to write to, hence the symlink rather than a second checkout.
-      - name: Stage addon content where the tests expect it
-        run: |
-          cp -r drift-addons/staging/fonts-essentials/fonts "${GITHUB_WORKSPACE}/fonts"
-          cp -r drift-addons/staging/stickers-harmonyos/emoji-font "${GITHUB_WORKSPACE}/emoji-fonts"
-          ln -s "${GITHUB_WORKSPACE}/drift-addons" "${GITHUB_WORKSPACE}/../drift-addons"
-          # Assert rather than let 16 tests quietly go back to QSKIP if a path ever moves.
-          test -f "${GITHUB_WORKSPACE}/fonts/anton/family.json"
-          test -f "${GITHUB_WORKSPACE}/emoji-fonts/HarmonyOS_4.0.ttf"
-          test -f "${GITHUB_WORKSPACE}/../drift-addons/staging/effects-core/effects/turbulent_displace/effect.json"
-
-      # The DeepFilterNet3 and Silero VAD weights and the ONNX Runtime are gitignored in Drift-Addons,
-      # so they come from the public packages release. Unpacked where the tests look for them.
-      - name: Fetch test models and ONNX Runtime
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          dl="${RUNNER_TEMP}/driftpkg"
-          mkdir -p "$dl"
-          gh release download packages -R CutWire-Studios/Drift-Addons -D "$dl" \
-            -p deepfilternet.v3-1.0.0.driftpkg -p silero.vad-1.0.0.driftpkg -p onnxruntime.cpu.linux-x64-1.0.0.driftpkg
-          python3 scripts/unpack-driftpkg.py "$dl/deepfilternet.v3-1.0.0.driftpkg" "${GITHUB_WORKSPACE}"
-          python3 scripts/unpack-driftpkg.py "$dl/silero.vad-1.0.0.driftpkg" "${GITHUB_WORKSPACE}/drift-addons/staging/silero-vad"
-          python3 scripts/unpack-driftpkg.py "$dl/onnxruntime.cpu.linux-x64-1.0.0.driftpkg" "${GITHUB_WORKSPACE}/.ort"
-          test -d "${GITHUB_WORKSPACE}/models/deepfilternet3"
-          test -f "${GITHUB_WORKSPACE}/drift-addons/staging/silero-vad/models/silero-vad/silero_vad.onnx"
-          test -f "${GITHUB_WORKSPACE}/.ort/runtime/lib/libonnxruntime.so"
-
-      # Drop packages.microsoft.com (microsoft-prod *and* azure-cli — the latter's filename
-      # does not match *microsoft*). The runner image adds both; we never install from them.
-      # GitHub's apt-mirrors.txt tries azure.archive then archive.ubuntu.com; both have been
-      # stalling, and the image's Acquire::Retries 10 makes a hang last until the job timeout.
-      # Replace the list with Canonical's live geo-mirrors and cap Acquire so a dead one yields.
-      # A stalled apt mirror otherwise sits here until the 60-minute job timeout; fail in 10.
-      # libva* are runtime, not build, deps: Qt Multimedia's FFmpeg backend reaches VA-API
-      # through implib-gen stubs whose generated dlopen failure path is assert(0), so any test
-      # that constructs a QMediaDevices SIGABRTs on a runner without them rather than falling
-      # back to software decode.
-      - name: Install native build dependencies
-        timeout-minutes: 10
-        env:
-          DEBIAN_FRONTEND: noninteractive
-        run: |
-          sudo rm -f /etc/apt/sources.list.d/*microsoft* /etc/apt/sources.list.d/*azure-cli*
-          printf '%s\n' 'Acquire::http::Timeout "10";' 'Acquire::https::Timeout "10";' \
-            'Acquire::Retries "2";' 'APT::Acquire::Retries "2";' \
-            | sudo tee /etc/apt/apt.conf.d/99-ci-timeouts >/dev/null
-          {
-            curl -fsSL --max-time 8 http://mirrors.ubuntu.com/mirrors.txt || true
-            echo "http://us.archive.ubuntu.com/ubuntu/"
-            echo "http://security.ubuntu.com/ubuntu/"
-          } | sed 's:/*$:/:' \
-            | grep -vi 'azure.archive.ubuntu.com' \
-            | grep -viE '^https?://archive\.ubuntu\.com/' \
-            | awk 'NF && !seen[$0]++' \
-            | awk '{ printf "%s\tpriority:%d\n", $0, NR }' \
-            | sudo tee /etc/apt/apt-mirrors.txt
-          sudo apt-get update -o Acquire::Retries=3
-          # Complex-script text tests need Noto faces.
-          sudo apt-get install -y -o Acquire::Retries=3 \
-            build-essential ninja-build pkg-config git xvfb ccache fonts-noto-core \
-            libgl1-mesa-dev libegl1-mesa-dev libglib2.0-dev libdbus-1-dev \
-            libzstd-dev libssl-dev libsoundtouch-dev zlib1g-dev \
-            libpulse-dev libasound2-dev libpipewire-0.3-dev \
-            libva2 libva-drm2 libva-x11-2 \
-            libfontconfig1-dev libfreetype6-dev libxkbcommon-dev libxkbcommon-x11-dev \
-            clang-20 lld-20 lld libharfbuzz-dev libicu-dev libexpat1-dev libpng-dev \
-            libx11-dev libx11-xcb-dev libxext-dev libxfixes-dev libxi-dev libxrender-dev \
-            libxcb1-dev libxcb-glx0-dev libxcb-keysyms1-dev libxcb-image0-dev libxcb-shm0-dev \
-            libxcb-icccm4-dev libxcb-sync-dev libxcb-xfixes0-dev libxcb-shape0-dev \
-            libxcb-randr0-dev libxcb-render-util0-dev libxcb-xinerama0-dev libxcb-cursor-dev
+          mode: build
 
       - name: Install Qt
         uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4.5.0
@@ -201,9 +105,6 @@ jobs:
           path: .deps
           key: v2-deps-linux-${{ hashFiles('CMakeLists.txt') }}
 
-      # The build tree is not cached, so every run reconfigures and recompiles from scratch —
-      # ccache is what makes that cheap. The action saves only from main (PR-ref caches are
-      # invisible to other refs) and keeps one entry, so the 10 GB repo budget is not eaten.
       - name: Restore ccache
         uses: ./.github/actions/ccache
         with:
@@ -232,16 +133,11 @@ jobs:
           rm -rf "${GITHUB_WORKSPACE}/.deps/ffmpeg"
           mkdir -p "${GITHUB_WORKSPACE}/.deps/ffmpeg"
           third_party/fetch-pinned.sh --extract "ffmpeg-builds-linux64@${FFMPEG_TAG}" "${GITHUB_WORKSPACE}/.deps/ffmpeg"
-          # 16 tests synthesize their clips by running the ffmpeg CLI through QProcess and QSKIP
-          # when QStandardPaths::findExecutable cannot find one. The runner image ships no ffmpeg,
-          # but the tarball just extracted above does — so put it on PATH rather than skipping.
-          echo "${GITHUB_WORKSPACE}/.deps/ffmpeg/bin" >> "${GITHUB_PATH}"
 
-      - name: Verify ffmpeg is on PATH
-        run: ffmpeg -hide_banner -encoders | grep -E "libx264|aac" | head -3
-
-      # DRIFT_BUNDLE_ONNXRUNTIME=OFF: only the headers are needed to compile. The runtime is
-      # dlopened from whichever Acceleration addon the user installs.
+      # DRIFT_QML_CACHEGEN=OFF: package.yml still tests AOT QML compilation for shipped binaries;
+      # CI test runs embed QML in qrc and validate it at runtime via smoke_load + all previews and
+      # statically via qmllint, avoiding ~14 min of uncacheable qmlcachegen work per push.
+      # DRIFT_SHARED_LIBS=ON: keeps 80+ test executables tiny and fast to link and transfer.
       - name: Configure
         run: |
           export PKG_CONFIG_PATH="${GITHUB_WORKSPACE}/.deps/ffmpeg/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
@@ -251,32 +147,123 @@ jobs:
             -DFETCHCONTENT_BASE_DIR="${FETCHCONTENT_BASE_DIR}" \
             -DDRIFT_BUNDLE_ONNXRUNTIME=OFF \
             -DDRIFT_WITH_SKIA=ON \
+            -DDRIFT_QML_CACHEGEN=OFF \
+            -DDRIFT_QML_PREVIEWS=ON \
+            -DDRIFT_SHARED_LIBS=ON \
+            -DDRIFT_AUTO_UPDATE_TRANSLATIONS=OFF \
             -DDRIFT_LINKER=lld \
             -DCMAKE_C_COMPILER_LAUNCHER=ccache \
             -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
 
-      # Everything, not just the test targets: this is the only workflow that sees an ordinary
-      # commit, so the app link and QML compilation should be covered here too.
       - name: Build
         id: build
         run: cmake --build build --parallel
 
-      # Deliberately not QT_QPA_PLATFORM=offscreen: that plugin cannot create an OpenGL context
-      # on a runner with no /dev/dri, so every compositor test would render a null QImage and
-      # only some of them QSKIP on GpuEffectExecutor::isAvailable() — the rest would compare
-      # against nothing and still pass. llvmpipe works fine once there is an X server.
-      #
-      # LD_LIBRARY_PATH is prepended rather than appended: install-qt-action puts Qt's lib dir on
-      # it, and QtMultimedia ships its own libavcodec.so.61 under the same soname, built with no
-      # external codec libraries. Appending let that copy win, so the suite ran against an FFmpeg
-      # the app was never built against. Prepending also still supplies libpostproc.so.58, which
-      # only the gpl FFmpeg ships and which libavfilter needs: CMake gives the test binaries a
-      # build RPATH covering that directory but emits it as DT_RUNPATH, and the loader applies
-      # RUNPATH only to the binary's own NEEDED entries, never to a dependency's.
-      #
-      # Serial, not ctest -j: the suites share QStandardPaths::AppDataLocation test-mode state.
-      # The ONNX and sticker tests skip without these two; the workspace paths are where the
-      # fetch and checkout steps above put the files.
+      # Translations runs lupdate through `cmake --build`, which re-checks the CONFIGURE_DEPENDS
+      # globs and reconfigures. Only this job has a configurable tree (Skia, FetchContent), so the
+      # suite runs here and the CTest job excludes it.
+      - name: Check translation catalogues
+        run: ctest --test-dir build -R '^Translations$' --output-on-failure
+
+      - name: Save ccache
+        if: always() && steps.build.outcome == 'success'
+        uses: ./.github/actions/ccache
+        with:
+          phase: save
+          key-prefix: ccache-tests-linux-noble-
+          max-size: 1G
+
+      # Pack binaries, shared libs, test executables, staged packages, and Ninja/CTest metadata
+      # (skipping .o/.pch/.a/_deps/*_autogen) into one zstd archive so mode bits are preserved and
+      # fan-out test/QML jobs download in seconds.
+      - name: Pack build artifact
+        run: |
+          tar --exclude='*.o' --exclude='*.pch' --exclude='*.gch' --exclude='*.a' \
+              --exclude='build/_deps' --exclude='build/*_autogen' --exclude='build/tests/*_autogen' \
+              --exclude='build/tools/*_autogen' \
+              -I 'zstd -T0 -3' -cf "${RUNNER_TEMP}/build-linux.tar.zst" build
+          ls -lh "${RUNNER_TEMP}/build-linux.tar.zst"
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: build-linux
+          path: ${{ runner.temp }}/build-linux.tar.zst
+          retention-days: 1
+
+  linux:
+    name: CTest
+    runs-on: ubuntu-24.04
+    needs: build-linux
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: ./.github/actions/setup-test-addons
+        with:
+          ort-package: onnxruntime.cpu.linux-x64-1.0.0.driftpkg
+          ort-lib: libonnxruntime.so
+          platform: linux
+          token: ${{ github.token }}
+
+      - uses: ./.github/actions/setup-linux-deps
+        with:
+          mode: runtime
+
+      - name: Install Qt
+        uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4.5.0
+        with:
+          version: ${{ env.QT_VERSION }}
+          host: linux
+          target: desktop
+          arch: linux_gcc_64
+          modules: ${{ env.QT_MODULES }}
+          cache: true
+          add-tools-to-path: true
+
+      - name: Fetch pinned FFmpeg
+        shell: bash
+        run: |
+          rm -rf "${GITHUB_WORKSPACE}/.deps/ffmpeg"
+          mkdir -p "${GITHUB_WORKSPACE}/.deps/ffmpeg"
+          third_party/fetch-pinned.sh --extract "ffmpeg-builds-linux64@${FFMPEG_TAG}" "${GITHUB_WORKSPACE}/.deps/ffmpeg"
+          echo "${GITHUB_WORKSPACE}/.deps/ffmpeg/bin" >> "${GITHUB_PATH}"
+
+      - name: Verify ffmpeg is on PATH
+        run: |
+          export LD_LIBRARY_PATH="${GITHUB_WORKSPACE}/.deps/ffmpeg/lib:${LD_LIBRARY_PATH:-}"
+          ffmpeg -hide_banner -encoders | grep -E "libx264|aac" | head -3
+
+      - name: Download build artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: build-linux
+          path: ${{ runner.temp }}
+
+      - name: Unpack build artifact
+        run: |
+          tar -I 'zstd -d' -xf "${RUNNER_TEMP}/build-linux.tar.zst"
+
+      # The runner has no sound card, so audio-device tests QSKIP. A PulseAudio null sink gives
+      # QMediaDevices and the capture/playback tests a real device to open.
+      - name: Provide a null audio sink
+        run: |
+          pulseaudio --start --exit-idle-time=-1
+          pactl load-module module-null-sink sink_name=drift_null
+          pactl set-default-sink drift_null
+          pactl info | grep -E "Default Sink"
+
+      # Every suite the pr profile requires must be registered and built; ctest alone would
+      # run whatever exists and stay green when one is missing.
+      - name: Check verification profile registrations
+        run: |
+          export LD_LIBRARY_PATH="${GITHUB_WORKSPACE}/.deps/ffmpeg/lib:${LD_LIBRARY_PATH:-}"
+          python3 scripts/dev/verify.py doctor --build-dir build --profile pr
+
+      # Parallel CTest: tests/CMakeLists.txt isolates every suite's HOME/XDG/TMPDIR and attaches
+      # RESOURCE_LOCK (gpu, port_*, drift_profile) and PROCESSORS from tests/verification.json.
+      # LD_LIBRARY_PATH is prepended so the pinned FFmpeg wins over QtMultimedia's bundled copy.
       - name: Test
         id: test
         env:
@@ -284,9 +271,20 @@ jobs:
           DRIFT_STICKERS_DIR: ${{ github.workspace }}/drift-addons/staging/stickers-harmonyos/stickers
         run: |
           export LD_LIBRARY_PATH="${GITHUB_WORKSPACE}/.deps/ffmpeg/lib:${LD_LIBRARY_PATH:-}"
-          # Passing suites keep their output so the SKIP lines reach the junit report.
-          QT_QPA_PLATFORM=xcb xvfb-run -a -s "-screen 0 1280x1024x24" ctest --test-dir build --output-on-failure --output-log ctest.log \
+          QT_QPA_PLATFORM=xcb xvfb-run -a -s "-screen 0 1280x1024x24" \
+            ctest --test-dir build -j "$(nproc)" -E '^Translations$' --output-on-failure --output-log ctest.log \
             --output-junit ctest-junit.xml --test-output-size-passed 20000000 --test-output-size-failed 20000000
+
+      - name: Upload verification reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: verification-linux
+          path: |
+            build/verification/
+            ctest.log
+            build/ctest-junit.xml
+          if-no-files-found: warn
 
       - name: Summarize test failures
         if: failure() && steps.test.outcome == 'failure'
@@ -317,90 +315,94 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
-      # The compile output is valid even when a test failed, so save unless the build itself broke.
-      - name: Save ccache
-        if: always() && steps.build.outcome == 'success'
-        uses: ./.github/actions/ccache
+  # Runs in parallel with CTest against the exact build-linux artifact: smoke-loads the editor,
+  # self-tests the QML harness, and loads every *_Preview.qml fixture in parallel.
+  qml-linux:
+    name: QML smoke and previews
+    runs-on: ubuntu-24.04
+    needs: build-linux
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: ./.github/actions/setup-test-addons
         with:
-          phase: save
-          key-prefix: ccache-tests-linux-noble-
-          max-size: 1G
+          ort-package: onnxruntime.cpu.linux-x64-1.0.0.driftpkg
+          ort-lib: libonnxruntime.so
+          platform: linux
+          token: ${{ github.token }}
+
+      - uses: ./.github/actions/setup-linux-deps
+        with:
+          mode: runtime
+
+      - name: Install Qt
+        uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4.5.0
+        with:
+          version: ${{ env.QT_VERSION }}
+          host: linux
+          target: desktop
+          arch: linux_gcc_64
+          modules: ${{ env.QT_MODULES }}
+          cache: true
+          add-tools-to-path: true
+
+      - name: Fetch pinned FFmpeg
+        shell: bash
+        run: |
+          rm -rf "${GITHUB_WORKSPACE}/.deps/ffmpeg"
+          mkdir -p "${GITHUB_WORKSPACE}/.deps/ffmpeg"
+          third_party/fetch-pinned.sh --extract "ffmpeg-builds-linux64@${FFMPEG_TAG}" "${GITHUB_WORKSPACE}/.deps/ffmpeg"
+
+      - name: Download build artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: build-linux
+          path: ${{ runner.temp }}
+
+      - name: Unpack build artifact
+        run: |
+          tar -I 'zstd -d' -xf "${RUNNER_TEMP}/build-linux.tar.zst"
+          # Keep build.ninja newer than the freshly checked-out CMakeLists.txt so CheckTranslations'
+          # `cmake --build build --target update_translations` runs lupdate without reconfiguring.
+          touch build/build.ninja build/CMakeCache.txt
+
+      - name: QML smoke load and previews
+        run: |
+          export LD_LIBRARY_PATH="${GITHUB_WORKSPACE}/.deps/ffmpeg/lib:${LD_LIBRARY_PATH:-}"
+          xvfb-run -a -s "-screen 0 1280x1024x24" python3 scripts/dev/verify.py qml --build-dir build
+
+      - name: Upload QML verification reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: verification-qml-linux
+          path: build/verification/
+          if-no-files-found: warn
 
   # ASan + UBSan on every pull request: the same asan-ubsan preset, toolchain (clang-20, lld) and
-  # caches as nightly.yml's sanitize job, which still runs TSan, nightly only because it is slow and
-  # needs everything instrumented. Shares that job's ccache prefix and Skia cache so a PR starts warm.
-  sanitize:
-    name: ASan + UBSan
+  # caches as nightly.yml's sanitize job, which still runs TSan nightly only. Split into build and
+  # test jobs like Linux/macOS/Windows so a red check names whether the build or a sanitizer check
+  # failed.
+  build-sanitize:
+    name: Build (ASan + UBSan)
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    needs: verify-static
     permissions:
       contents: read
       actions: write
     env:
       QT_VERSION: "6.11.1"
       FETCHCONTENT_BASE_DIR: ${{ github.workspace }}/.deps
-      FFMPEG_REPO: "CutWire-Studios/FFmpeg-Builds"
       FFMPEG_TAG: "n7.1"
-      FFMPEG_SHA256_LINUX64: "070941690b8fd63b085281bc6857102ffba59c1bf8930e0814bec58f551b6356"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - name: Check out addon content
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: ./.github/actions/setup-linux-deps
         with:
-          repository: CutWire-Studios/Drift-Addons
-          path: drift-addons
-          sparse-checkout: |
-            staging/fonts-essentials/fonts
-            staging/stickers-harmonyos/emoji-font
-            staging/stickers-harmonyos/stickers
-            staging/effects-core/effects
-
-      - name: Stage addon content where the tests expect it
-        run: |
-          cp -r drift-addons/staging/fonts-essentials/fonts "${GITHUB_WORKSPACE}/fonts"
-          cp -r drift-addons/staging/stickers-harmonyos/emoji-font "${GITHUB_WORKSPACE}/emoji-fonts"
-          ln -s "${GITHUB_WORKSPACE}/drift-addons" "${GITHUB_WORKSPACE}/../drift-addons"
-          test -f "${GITHUB_WORKSPACE}/fonts/anton/family.json"
-          test -f "${GITHUB_WORKSPACE}/emoji-fonts/HarmonyOS_4.0.ttf"
-
-      - name: Fetch test models and ONNX Runtime
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          dl="${RUNNER_TEMP}/driftpkg"
-          mkdir -p "$dl"
-          gh release download packages -R CutWire-Studios/Drift-Addons -D "$dl" \
-            -p deepfilternet.v3-1.0.0.driftpkg -p silero.vad-1.0.0.driftpkg -p onnxruntime.cpu.linux-x64-1.0.0.driftpkg
-          python3 scripts/unpack-driftpkg.py "$dl/deepfilternet.v3-1.0.0.driftpkg" "${GITHUB_WORKSPACE}"
-          python3 scripts/unpack-driftpkg.py "$dl/silero.vad-1.0.0.driftpkg" "${GITHUB_WORKSPACE}/drift-addons/staging/silero-vad"
-          python3 scripts/unpack-driftpkg.py "$dl/onnxruntime.cpu.linux-x64-1.0.0.driftpkg" "${GITHUB_WORKSPACE}/.ort"
-
-      - name: Install native build dependencies
-        timeout-minutes: 10
-        env:
-          DEBIAN_FRONTEND: noninteractive
-        run: |
-          sudo rm -f /etc/apt/sources.list.d/*microsoft* /etc/apt/sources.list.d/*azure-cli*
-          sudo apt-get update -o Acquire::Retries=3
-          sudo apt-get install -y -o Acquire::Retries=3 \
-            build-essential ninja-build pkg-config git xvfb ccache fonts-noto-core \
-            libgl1-mesa-dev libegl1-mesa-dev libglib2.0-dev libdbus-1-dev \
-            libzstd-dev libssl-dev libsoundtouch-dev zlib1g-dev \
-            libpulse-dev libasound2-dev libpipewire-0.3-dev \
-            libva2 libva-drm2 libva-x11-2 \
-            libfontconfig1-dev libfreetype6-dev libxkbcommon-dev libxkbcommon-x11-dev \
-            clang-20 libclang-rt-20-dev lld-20 libharfbuzz-dev libicu-dev libexpat1-dev libpng-dev \
-            libx11-dev libx11-xcb-dev libxext-dev libxfixes-dev libxi-dev libxrender-dev \
-            libxcb1-dev libxcb-glx0-dev libxcb-keysyms1-dev libxcb-image0-dev libxcb-shm0-dev \
-            libxcb-icccm4-dev libxcb-sync-dev libxcb-xfixes0-dev libxcb-shape0-dev \
-            libxcb-randr0-dev libxcb-render-util0-dev libxcb-xinerama0-dev libxcb-cursor-dev
-
-      # Sanitizer runtimes map shadow memory at fixed addresses; the runner kernel's default 32 ASLR
-      # bits can collide with it ("unexpected memory mapping" and an immediate exit).
-      - name: Lower ASLR entropy for the sanitizer runtime
-        run: sudo sysctl -w vm.mmap_rnd_bits=28
+          mode: sanitize
 
       - name: Install Qt
         uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4.5.0
@@ -424,7 +426,7 @@ jobs:
         with:
           phase: restore
           key-prefix: ccache-sanitize-noble-asan-ubsan-
-          max-size: 1G
+          max-size: 2G
 
       # ASan changes Skia's class layouts, so the ASan job needs its own Skia (FindSkia looks for
       # linux-x64-asan when DRIFT_SANITIZE includes address).
@@ -446,10 +448,7 @@ jobs:
         run: |
           rm -rf "${GITHUB_WORKSPACE}/.deps/ffmpeg"
           mkdir -p "${GITHUB_WORKSPACE}/.deps/ffmpeg"
-          curl -fsSL -o ffmpeg.tar.xz "https://github.com/${FFMPEG_REPO}/releases/download/${FFMPEG_TAG}/ffmpeg-${FFMPEG_TAG}-linux64-gpl-shared.tar.xz"
-          echo "${FFMPEG_SHA256_LINUX64}  ffmpeg.tar.xz" | sha256sum -c -
-          tar -xJf ffmpeg.tar.xz --strip-components=1 -C "${GITHUB_WORKSPACE}/.deps/ffmpeg"
-          rm ffmpeg.tar.xz
+          third_party/fetch-pinned.sh --extract "ffmpeg-builds-linux64@${FFMPEG_TAG}" "${GITHUB_WORKSPACE}/.deps/ffmpeg"
           echo "${GITHUB_WORKSPACE}/.deps/ffmpeg/bin" >> "${GITHUB_PATH}"
 
       - name: Configure
@@ -462,6 +461,7 @@ jobs:
             -DFETCHCONTENT_BASE_DIR="${FETCHCONTENT_BASE_DIR}" \
             -DDRIFT_BUNDLE_ONNXRUNTIME=OFF \
             -DDRIFT_WITH_SKIA=ON \
+            -DDRIFT_SHARED_LIBS=ON \
             -DDRIFT_LINKER=lld \
             -DCMAKE_C_COMPILER_LAUNCHER=ccache \
             -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
@@ -470,19 +470,110 @@ jobs:
         id: build
         run: cmake --build --preset asan-ubsan --parallel
 
-      # Serial, as in the CTest job. A sanitizer report aborts the test binary (ASan abort_on_error,
-      # UBSan halt_on_error), so findings show up as ordinary ctest failures. The test preset
-      # carries the *SAN_OPTIONS.
+      - name: Save ccache
+        if: always() && steps.build.outcome == 'success'
+        uses: ./.github/actions/ccache
+        with:
+          phase: save
+          key-prefix: ccache-sanitize-noble-asan-ubsan-
+          max-size: 2G
+
+      - name: Pack build artifact
+        run: |
+          tar --exclude='*.o' --exclude='*.pch' --exclude='*.gch' --exclude='*.a' \
+              --exclude='build-asan/_deps' --exclude='build-asan/*_autogen' \
+              --exclude='build-asan/tests/*_autogen' --exclude='build-asan/tools/*_autogen' \
+              -I 'zstd -T0 -3' -cf "${RUNNER_TEMP}/build-asan.tar.zst" build-asan
+          ls -lh "${RUNNER_TEMP}/build-asan.tar.zst"
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: build-asan
+          path: ${{ runner.temp }}/build-asan.tar.zst
+          retention-days: 1
+
+  sanitize:
+    name: ASan + UBSan
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    needs: build-sanitize
+    permissions:
+      contents: read
+    env:
+      QT_VERSION: "6.11.1"
+      FETCHCONTENT_BASE_DIR: ${{ github.workspace }}/.deps
+      FFMPEG_TAG: "n7.1"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: ./.github/actions/setup-test-addons
+        with:
+          ort-package: onnxruntime.cpu.linux-x64-1.0.0.driftpkg
+          ort-lib: libonnxruntime.so
+          platform: linux
+          token: ${{ github.token }}
+
+      - uses: ./.github/actions/setup-linux-deps
+        with:
+          mode: sanitize-runtime
+
+      # Sanitizer runtimes map shadow memory at fixed addresses; the runner kernel's default 32 ASLR
+      # bits can collide with it ("unexpected memory mapping" and an immediate exit).
+      - name: Lower ASLR entropy for the sanitizer runtime
+        run: sudo sysctl -w vm.mmap_rnd_bits=28
+
+      - name: Install Qt
+        uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4.5.0
+        with:
+          version: ${{ env.QT_VERSION }}
+          host: linux
+          target: desktop
+          arch: linux_gcc_64
+          modules: qtmultimedia qtimageformats
+          cache: true
+          add-tools-to-path: true
+
+      - name: Fetch pinned FFmpeg
+        run: |
+          rm -rf "${GITHUB_WORKSPACE}/.deps/ffmpeg"
+          mkdir -p "${GITHUB_WORKSPACE}/.deps/ffmpeg"
+          third_party/fetch-pinned.sh --extract "ffmpeg-builds-linux64@${FFMPEG_TAG}" "${GITHUB_WORKSPACE}/.deps/ffmpeg"
+          echo "${GITHUB_WORKSPACE}/.deps/ffmpeg/bin" >> "${GITHUB_PATH}"
+
+      - name: Download build artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: build-asan
+          path: ${{ runner.temp }}
+
+      - name: Unpack build artifact
+        run: |
+          tar -I 'zstd -d' -xf "${RUNNER_TEMP}/build-asan.tar.zst"
+
+      # Translations runs `cmake --build` and reconfigures (needs Skia/FetchContent); build-linux
+      # already checks it.
       - name: Test
         id: test
         env:
+          ASAN_SYMBOLIZER_PATH: /usr/bin/llvm-symbolizer-20
           DRIFT_ONNXRUNTIME_DIR: ${{ github.workspace }}/.ort/runtime
           DRIFT_STICKERS_DIR: ${{ github.workspace }}/drift-addons/staging/stickers-harmonyos/stickers
         run: |
           export LD_LIBRARY_PATH="${GITHUB_WORKSPACE}/.deps/ffmpeg/lib:${LD_LIBRARY_PATH:-}"
           QT_QPA_PLATFORM=xcb xvfb-run -a -s "-screen 0 1280x1024x24" \
-            ctest --preset asan-ubsan --output-log ctest.log \
+            ctest --preset asan-ubsan -j "$(nproc)" -E '^Translations$' --output-log ctest.log \
             --test-output-size-passed 2000000 --test-output-size-failed 20000000
+
+      - name: Record suppression use
+        if: always() && (steps.test.outcome == 'success' || steps.test.outcome == 'failure')
+        run: |
+          {
+            echo '### LSan suppressions used (leaks per entry)'
+            echo '```'
+            python3 scripts/dev/verify.py suppressions --log build-asan/Testing/Temporary/LastTest.log
+            echo '```'
+          } >> "${GITHUB_STEP_SUMMARY}"
 
       - name: Upload sanitizer logs
         if: failure() && steps.test.outcome == 'failure'
@@ -494,46 +585,21 @@ jobs:
             build-*/ctest.log
             build-*/Testing/Temporary/LastTest.log
 
-      - name: Save ccache
-        if: always() && steps.build.outcome == 'success'
-        uses: ./.github/actions/ccache
-        with:
-          phase: save
-          key-prefix: ccache-sanitize-noble-asan-ubsan-
-          max-size: 1G
-
-  # clang-tidy, clazy and qmllint on the files this change touches (scripts/dev/lint.py). Errors
-  # are the bug-finding groups in .clang-tidy, the clazy list in cmake/clazy-checks.txt and the
-  # "error" categories in .qmllint.ini; anything else is printed but does not fail the job.
-  # Runs on Arch Linux because Ubuntu 22.04 ships clang-tidy 15 and a clazy built on LLVM 13.
-  # clang-tidy 15 cannot parse the SystemHeaders key in .clang-tidy (it prints "unknown key", falls
-  # back to its defaults and exits 0, so nothing is ever flagged), and clang 15 cannot compile the
-  # tree (a structured binding captured in a lambda needs clang 16). Arch is rolling, so the
-  # clang-tidy, clazy and Qt here are current, and Qt comes from pacman instead of install-qt-action.
-  # "Generate sources" does compile: the *_autogen targets depend on the libraries they cover,
-  # and driftapp_autogen and drift_autogen on driftapp, so those are built before moc output
-  # for the files clang-tidy reads exists.
+  # clang-tidy, clazy and qmllint on the files this change touches (scripts/dev/lint.py).
+  # Uses scripts/ci/generate-lint-sources.py (with CMAKE_AUTOGEN_ORIGIN_DEPENDS=OFF) so only moc
+  # and qmltyperegistrar run — no C++ library compilation is needed before linting.
   lint:
     name: Lint
     if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
+    needs: verify-static
     container: archlinux:base-devel
-    timeout-minutes: 90
     env:
-      # qmllint lives with Qt's tools, outside the default PATH on Arch. lint.py looks every
-      # tool up by its plain name.
       PATH: /usr/lib/qt6/bin:/usr/local/sbin:/usr/local/bin:/usr/bin
     steps:
       - name: Install native build dependencies
-        timeout-minutes: 10
         run: |
-          # Same sandbox workaround as docker/Dockerfile: it fails on hosts that cannot set up
-          # Landlock/seccomp for the alpm user.
           sed -i '/^\[options\]/a DisableSandbox' /etc/pacman.conf
-          # qt6-tools is LinguistTools; qt6-multimedia-ffmpeg and qt6-imageformats are runtime
-          # plugins and not needed to configure. harfbuzz .. freetype2 are what Skia links
-          # against and what build-skia.sh's headers come from. gn drives build-skia.sh, clang
-          # compiles both Skia and Drift, lld is the linker the package build uses.
           pacman -Syu --noconfirm --needed \
             git python cmake ninja pkgconf clang clazy lld gn \
             qt6-base qt6-declarative qt6-svg qt6-multimedia qt6-tools \
@@ -541,20 +607,12 @@ jobs:
             harfbuzz icu expat libpng fontconfig freetype2 \
             libglvnd mesa libpulse alsa-lib libxkbcommon libxkbcommon-x11 libx11
 
-      # actions/checkout runs git inside the container as root on a workspace owned by the runner
-      # user, which git refuses without this.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          # Full history: lint.py diffs against the merge-base with the target branch.
           fetch-depth: 0
 
       - name: Mark the workspace as a safe git directory
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
-
-      # A pin that changed without the deps mirror workflow having run fails here, before any
-      # lane tries to download it.
-      - name: Check pinned downloads are on the dependency mirror
-        run: python3 scripts/ci/mirror-sources.py check
 
       - name: Tool versions
         run: |
@@ -570,8 +628,6 @@ jobs:
           path: .deps
           key: v2-deps-lint-arch-${{ hashFiles('CMakeLists.txt') }}
 
-      # Not the CTest job's Skia cache: that one is built on Ubuntu against its libraries, this
-      # one against Arch's.
       - name: Restore Skia
         id: skia-cache
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
@@ -585,9 +641,6 @@ jobs:
           JOBS="$(nproc)" CC=clang CXX=clang++ third_party/build-skia.sh linux-x64
           rm -rf third_party/src
 
-      # clang, because the compile database is read by clang-tidy and clazy: gcc-only flags would
-      # make them stop on the first file. Tests and tools are not linted, so they are not configured.
-      # FFmpeg is Arch's own, not the pinned build the other jobs fetch: nothing is run here.
       - name: Configure
         run: |
           cmake -B build -G Ninja \
@@ -604,16 +657,8 @@ jobs:
             -DDRIFT_BUILD_TOOLS=OFF \
             -DDRIFT_LINKER=lld
 
-      # What the compile database's sources include but git does not hold: moc output and
-      # ui headers from the autogen targets, and the qmltypes file qmllint imports the Drift
-      # module from. Building the autogen targets also compiles the libraries and driftapp
-      # they depend on, which is the slow part of this job.
       - name: Generate sources
-        run: |
-          cmake --build build --parallel --target \
-            driftcore_autogen driftaudiodsp_autogen driftprocedural_autogen driftforge_autogen \
-            driftengine_autogen driftsurfaces_autogen driftapp_autogen drift_autogen \
-            drift_qmltyperegistration
+        run: python3 scripts/ci/generate-lint-sources.py build
 
       - name: Lint changed files
         env:
@@ -631,59 +676,25 @@ jobs:
           fi
           python3 scripts/dev/lint.py --base "$base" --require-clazy
 
-  # The macOS runner is the reason this job exists rather than trusting the Linux one. glibc's
-  # allocator leaves a freed block byte-identical, so a use-after-free through a stale
-  # `Track &`/`Clip &` reads back the right answer there and the suite stays green; macOS
-  # libmalloc scribbles and recycles freed blocks across threads and fails immediately. That
-  # exact bug shipped to main and only surfaced at release-packaging time.
-  #
-  # Not on every branch push: macOS runner minutes bill at a multiple of Linux, and a PR plus
-  # main is where a regression actually needs catching.
-  macos:
-    name: CTest (macOS)
+  # macOS and Windows build in one job and test in another, like Linux, so a red check says at a
+  # glance whether the compile or a suite failed. The test job unpacks the build tree at the same
+  # workspace path, so the absolute paths in CTestTestfile.cmake and the RPATHs still resolve.
+  build-macos:
+    name: Build (macOS)
     if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
     runs-on: macos-15
-    timeout-minutes: 120
+    needs: verify-static
     permissions:
       contents: read
       actions: write
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      # Same content, same reason, same layout as the linux job above.
-      - name: Check out addon content
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          repository: CutWire-Studios/Drift-Addons
-          path: drift-addons
-          sparse-checkout: |
-            staging/fonts-essentials/fonts
-            staging/stickers-harmonyos/emoji-font
-            staging/stickers-harmonyos/stickers
-            staging/effects-core/effects
-
-      - name: Stage addon content where the tests expect it
-        run: |
-          cp -r drift-addons/staging/fonts-essentials/fonts "${GITHUB_WORKSPACE}/fonts"
-          cp -r drift-addons/staging/stickers-harmonyos/emoji-font "${GITHUB_WORKSPACE}/emoji-fonts"
-          ln -s "${GITHUB_WORKSPACE}/drift-addons" "${GITHUB_WORKSPACE}/../drift-addons"
-          test -f "${GITHUB_WORKSPACE}/fonts/anton/family.json"
-          test -f "${GITHUB_WORKSPACE}/emoji-fonts/HarmonyOS_4.0.ttf"
-          test -f "${GITHUB_WORKSPACE}/../drift-addons/staging/effects-core/effects/turbulent_displace/effect.json"
-
-      # Homebrew, not install-qt-action, and not the pinned FFmpeg the Linux job uses: the Qt
-      # FFmpeg plugin built below links the same FFmpeg Drift does, so there is no second
-      # libavcodec in the process to keep ABI-compatible. This is what package.yml's macos job does; keep the two in step.
-      # Note the consequence — this job tests against Homebrew's FFmpeg 8.x while Linux tests
-      # against the n7.1 pin.
       - name: Install dependencies
         run: |
           brew update
           brew install qt ffmpeg zstd ninja ccache
 
-      # Same manifest, vcpkg checkout and mirror as the Windows jobs. The arm64-osx-drift
-      # triplet builds static libraries for Drift's oldest macOS, so nothing is added to the bundle.
-      # Keyed by runner (macos-15) so it does not collide with package.yml's macos-26 Xcode/ABI hashes.
       - name: Restore vcpkg binary cache
         id: vcpkg-cache
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
@@ -714,46 +725,6 @@ jobs:
           path: ${{ github.workspace }}/vcpkg_bincache
           key: vcpkg-manifest-macos-15-arm64-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'cmake/vcpkg-triplets/**', 'cmake/vcpkg-ports/**') }}
 
-      # Homebrew's Qt has no FFmpeg multimedia backend on macOS (FFmpegAbi fails without it); the
-      # script builds it against the Homebrew Qt and FFmpeg just installed. Same steps as
-      # package.yml's macos job.
-      - name: Resolve Qt FFmpeg plugin cache key
-        id: qt-ffmpeg-key
-        run: |
-          echo "key=v1-qt-ffmpeg-plugin-arm64-$(brew list --versions qtmultimedia | awk '{print $NF}')-ffmpeg-$(brew list --versions ffmpeg | awk '{print $NF}')-${{ hashFiles('third_party/build-qt-ffmpeg-plugin.sh') }}" >> "$GITHUB_OUTPUT"
-
-      - name: Restore Qt FFmpeg plugin
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
-        with:
-          path: third_party/prebuilt/qt-ffmpeg-plugin/arm64
-          key: ${{ steps.qt-ffmpeg-key.outputs.key }}
-
-      - name: Build Qt FFmpeg plugin
-        run: third_party/build-qt-ffmpeg-plugin.sh
-
-      # Runs after Install dependencies because the unpacker needs zstd from Homebrew.
-      - name: Fetch test models and ONNX Runtime
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          dl="${RUNNER_TEMP}/driftpkg"
-          mkdir -p "$dl"
-          gh release download packages -R CutWire-Studios/Drift-Addons -D "$dl" \
-            -p deepfilternet.v3-1.0.0.driftpkg -p silero.vad-1.0.0.driftpkg -p onnxruntime.cpu.osx-arm64-1.0.0.driftpkg
-          python3 scripts/unpack-driftpkg.py "$dl/deepfilternet.v3-1.0.0.driftpkg" "${GITHUB_WORKSPACE}"
-          python3 scripts/unpack-driftpkg.py "$dl/silero.vad-1.0.0.driftpkg" "${GITHUB_WORKSPACE}/drift-addons/staging/silero-vad"
-          python3 scripts/unpack-driftpkg.py "$dl/onnxruntime.cpu.osx-arm64-1.0.0.driftpkg" "${GITHUB_WORKSPACE}/.ort"
-          test -d "${GITHUB_WORKSPACE}/models/deepfilternet3"
-          test -f "${GITHUB_WORKSPACE}/drift-addons/staging/silero-vad/models/silero-vad/silero_vad.onnx"
-          test -f "${GITHUB_WORKSPACE}/.ort/runtime/lib/libonnxruntime.dylib"
-
-      # 16 tests synthesize their clips by shelling out to ffmpeg and QSKIP when they cannot find
-      # one. Asserted rather than assumed: without this the job could go green having tested
-      # nothing, which is the failure mode this whole job exists to prevent.
-      - name: Verify ffmpeg is on PATH
-        run: ffmpeg -hide_banner -encoders | grep -E "libx264|aac" | head -3
-
       - name: Cache FetchContent dependencies
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
@@ -779,6 +750,8 @@ jobs:
             -DFETCHCONTENT_BASE_DIR="${FETCHCONTENT_BASE_DIR}" \
             -DDRIFT_BUNDLE_ONNXRUNTIME=OFF \
             -DDRIFT_WITH_SKIA=ON \
+            -DDRIFT_QML_CACHEGEN=OFF \
+            -DDRIFT_SHARED_LIBS=ON \
             -DCMAKE_C_COMPILER_LAUNCHER=ccache \
             -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
 
@@ -786,19 +759,88 @@ jobs:
         id: build
         run: cmake --build build --parallel
 
-      # No xvfb and no QT_QPA_PLATFORM override: the runner has a real window server, so the
-      # compositor tests get a genuine OpenGL context. Serial for the same reason as the Linux
-      # job — the suites share QStandardPaths::AppDataLocation test-mode state.
-      # The ONNX and sticker tests skip without these two; the workspace paths are where the
-      # fetch and checkout steps above put the files.
+      # See build-linux: Translations reconfigures, which only this job can do.
+      - name: Check translation catalogues
+        run: ctest --test-dir build -R '^Translations$' --output-on-failure
+
+      - name: Save ccache
+        if: always() && steps.build.outcome == 'success'
+        uses: ./.github/actions/ccache
+        with:
+          phase: save
+          key-prefix: ccache-tests-macos-
+          max-size: 1G
+
+      - name: Pack build artifact
+        run: |
+          tar --exclude='*.o' --exclude='*.a' --exclude='*.pch' \
+              --exclude='build/_deps' --exclude='*_autogen' -cf - build \
+            | zstd -T0 -3 -o "${RUNNER_TEMP}/build-macos.tar.zst"
+          ls -lh "${RUNNER_TEMP}/build-macos.tar.zst"
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: build-macos
+          path: ${{ runner.temp }}/build-macos.tar.zst
+          retention-days: 1
+
+  macos:
+    name: CTest (macOS)
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    runs-on: macos-15
+    needs: build-macos
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      # Qt and FFmpeg are linked from Homebrew at runtime.
+      - name: Install dependencies
+        run: |
+          brew update
+          brew install qt ffmpeg zstd
+
+      - uses: ./.github/actions/setup-test-addons
+        with:
+          ort-package: onnxruntime.cpu.osx-arm64-1.0.0.driftpkg
+          ort-lib: libonnxruntime.dylib
+          platform: macos
+          token: ${{ github.token }}
+
+      - name: Resolve Qt FFmpeg plugin cache key
+        id: qt-ffmpeg-key
+        run: |
+          echo "key=v1-qt-ffmpeg-plugin-arm64-$(brew list --versions qtmultimedia | awk '{print $NF}')-ffmpeg-$(brew list --versions ffmpeg | awk '{print $NF}')-${{ hashFiles('third_party/build-qt-ffmpeg-plugin.sh') }}" >> "$GITHUB_OUTPUT"
+
+      - name: Restore Qt FFmpeg plugin
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: third_party/prebuilt/qt-ffmpeg-plugin/arm64
+          key: ${{ steps.qt-ffmpeg-key.outputs.key }}
+
+      - name: Build Qt FFmpeg plugin
+        run: third_party/build-qt-ffmpeg-plugin.sh
+
+      - name: Verify ffmpeg is on PATH
+        run: ffmpeg -hide_banner -encoders | grep -E "libx264|aac" | head -3
+
+      - name: Download build artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: build-macos
+          path: ${{ runner.temp }}
+
+      - name: Unpack build artifact
+        run: zstd -dc "${RUNNER_TEMP}/build-macos.tar.zst" | tar -xf -
+
       - name: Test
         id: test
         env:
           DRIFT_ONNXRUNTIME_DIR: ${{ github.workspace }}/.ort/runtime
           DRIFT_STICKERS_DIR: ${{ github.workspace }}/drift-addons/staging/stickers-harmonyos/stickers
-        # Passing suites keep their output so the SKIP lines reach the junit report.
         run: |
-          ctest --test-dir build --output-on-failure --output-log ctest.log \
+          ctest --test-dir build -j "$(sysctl -n hw.ncpu)" -E '^Translations$' --output-on-failure --output-log ctest.log \
             --output-junit ctest-junit.xml --test-output-size-passed 20000000 --test-output-size-failed 20000000
 
       - name: Summarize test failures
@@ -814,7 +856,6 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
-      # A suite that QSKIPs still passes, so the failure summary never shows what did not run.
       - name: Summarize skipped tests
         if: always() && steps.test.outcome != 'skipped'
         shell: bash
@@ -830,70 +871,17 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Save ccache
-        if: always() && steps.build.outcome == 'success'
-        uses: ./.github/actions/ccache
-        with:
-          phase: save
-          key-prefix: ccache-tests-macos-
-          max-size: 1G
-
-  # Windows has its own toolchain (MSVC, vcpkg Skia, Qt's DLL search order), so a Linux or macOS
-  # pass says nothing about it. Mirrors package.yml's windows lane up to the test run; the
-  # ccache prefix and the vcpkg/FetchContent/Qt cache keys are deliberately identical so the two
-  # workflows share one entry each (the repo cache budget is tight).
-  windows:
-    name: CTest (Windows)
+  build-windows:
+    name: Build (Windows)
     runs-on: windows-2025-vs2026
-    # A cold MSVC build can still be compiling generated QML after two hours.
-    # Allow it to finish, populate ccache and run the tests at the memory-safe parallelism below.
-    timeout-minutes: 240
+    needs: verify-static
     permissions:
       contents: read
       actions: write
     env:
-      CCACHE_VERSION: "4.14.2"
-      MESA_WIN_VERSION: "26.2.4"
+      CCACHE_VERSION: "4.14.4"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-
-      - name: Check out addon content
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          repository: CutWire-Studios/Drift-Addons
-          path: drift-addons
-          sparse-checkout: |
-            staging/fonts-essentials/fonts
-            staging/stickers-harmonyos/emoji-font
-            staging/stickers-harmonyos/stickers
-            staging/effects-core/effects
-
-      - name: Fetch test models and ONNX Runtime
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          dl="${RUNNER_TEMP}/driftpkg"
-          mkdir -p "$dl"
-          gh release download packages -R CutWire-Studios/Drift-Addons -D "$dl" \
-            -p deepfilternet.v3-1.0.0.driftpkg -p silero.vad-1.0.0.driftpkg -p onnxruntime.cpu.win-x64-1.0.0.driftpkg
-          python "scripts/unpack-driftpkg.py" "$dl/deepfilternet.v3-1.0.0.driftpkg" "${GITHUB_WORKSPACE}"
-          python "scripts/unpack-driftpkg.py" "$dl/silero.vad-1.0.0.driftpkg" "drift-addons/staging/silero-vad"
-          python "scripts/unpack-driftpkg.py" "$dl/onnxruntime.cpu.win-x64-1.0.0.driftpkg" "${GITHUB_WORKSPACE}/.ort"
-          test -d models/deepfilternet3
-          test -f drift-addons/staging/silero-vad/models/silero-vad/silero_vad.onnx
-          test -f .ort/runtime/lib/onnxruntime.dll
-
-      # A copy, not the Linux symlink: creating one outside the workspace needs elevation here.
-      - name: Stage addon content where the tests expect it
-        shell: bash
-        run: |
-          cp -r drift-addons/staging/fonts-essentials/fonts fonts
-          cp -r drift-addons/staging/stickers-harmonyos/emoji-font emoji-fonts
-          cp -r drift-addons ../drift-addons
-          test -f fonts/anton/Anton-400.ttf
-          test -f emoji-fonts/HarmonyOS_4.0.ttf
-          test -f ../drift-addons/staging/effects-core/effects/turbulent_displace/effect.json
 
       - name: Install Qt
         uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4.5.0
@@ -905,12 +893,8 @@ jobs:
           modules: ${{ env.QT_MODULES }}
           cache: true
           add-tools-to-path: true
-          # aqtinstall 3.3.0 (latest release) cannot read Qt 6.11's per-arch Windows repo layout;
-          # the fix (miurahr/aqtinstall#1000) is only on master. Drop this once a release has it.
           aqtsource: git+https://github.com/miurahr/aqtinstall.git@4c759852b1108cc801d8e24979136b895b5155d4
 
-      # Same key as package.yml, hashing the manifest and triplets (what the cache holds).
-      # Only main saves, so a PR never writes a ref-scoped copy that nothing else reads.
       - name: Restore vcpkg binary cache
         id: vcpkg-cache
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
@@ -920,7 +904,6 @@ jobs:
           restore-keys: |
             vcpkg-manifest-win-x64-
 
-      # Same manifest, triplet and vcpkg checkout as package.yml's Install vcpkg dependencies step.
       - name: Install vcpkg dependencies
         shell: pwsh
         env:
@@ -928,8 +911,6 @@ jobs:
           X_VCPKG_ASSET_SOURCES: x-azurl,https://deps.cutwire.org/;x-block-origin
         run: |
           New-Item -ItemType Directory -Force -Path $env:VCPKG_DEFAULT_BINARY_CACHE | Out-Null
-          # vcpkg itself is checked out at the manifest's builtin-baseline, so the port scripts match
-          # the versions database. Depth 1 is enough: every version comes from that commit's tree.
           if (-not (Test-Path vcpkg\vcpkg.exe)) {
             $baseline = (Get-Content vcpkg.json -Raw | ConvertFrom-Json).'builtin-baseline'
             git init -q vcpkg
@@ -957,7 +938,6 @@ jobs:
         run: |
           Remove-Item -Recurse -Force .deps\ffmpeg, .deps\ffmpeg_extracted -ErrorAction SilentlyContinue
           New-Item -ItemType Directory -Force -Path .deps\ffmpeg | Out-Null
-          # Git Bash by full path: a bare `bash` can resolve to WSL's in System32.
           & "$env:ProgramFiles\Git\bin\bash.exe" third_party/fetch-pinned.sh "ffmpeg-builds-win64@$env:FFMPEG_TAG" ffmpeg.zip
           if ($LASTEXITCODE -ne 0) { exit 1 }
           Expand-Archive -Path ffmpeg.zip -DestinationPath .deps\ffmpeg_extracted -Force
@@ -974,21 +954,34 @@ jobs:
           Add-Content -Path $env:GITHUB_PATH -Value "$env:RUNNER_TEMP\ccache-bin\$name"
           & "$env:RUNNER_TEMP\ccache-bin\$name\ccache.exe" --version
 
-      # Ninja needs the compiler environment; after the vcpkg step, which finds Visual Studio itself.
       - name: Set up MSVC environment
         uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
         with:
           arch: x64
 
-      # Same prefix as package.yml's windows lane, so both read and write one cache entry.
+      # clang-cl and lld-link: cl took about twice as long as GCC on the same tree. They come
+      # from Visual Studio's own LLVM component rather than a standalone LLVM: that clang is the one
+      # the installed MSVC STL is tested against (the STL static_asserts on older clang versions).
+      - name: Use clang-cl
+        shell: pwsh
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath
+          $llvm = Join-Path $vs "VC\Tools\Llvm\x64\bin"
+          if (-not (Test-Path "$llvm\clang-cl.exe")) { Write-Error "No clang-cl in $llvm"; exit 1 }
+          Add-Content -Path $env:GITHUB_PATH -Value $llvm
+          & "$llvm\clang-cl.exe" --version
+
       - name: Restore ccache
         uses: ./.github/actions/ccache
         with:
           phase: restore
-          key-prefix: ccache-windows-x64-
-          max-size: 1G
+          key-prefix: ccache-tests-windows-x64-
+          max-size: 2G
 
-      # DRIFT_PCH=OFF and the /Z7 settings are what let ccache cache MSVC objects; see package.yml.
+      # DRIFT_QML_CACHEGEN=OFF skips ~1,000 uncacheable qmlcachegen + compiler runs (package.yml
+      # still builds with cachegen ON). Omitting debug info in Release test builds (no /Zi or /Z7)
+      # keeps ccache working, shrinks .obj/.exe files ~5x, and cuts link time dramatically. ccache
+      # 4.10+ caches clang-cl's precompiled headers, so DRIFT_PCH stays at its default (ON).
       - name: Configure
         shell: pwsh
         run: |
@@ -1002,25 +995,104 @@ jobs:
             -DFETCHCONTENT_BASE_DIR=${{ env.FETCHCONTENT_BASE_DIR }} `
             -DDRIFT_BUNDLE_ONNXRUNTIME=OFF `
             -DDRIFT_WITH_SKIA=ON `
+            -DDRIFT_QML_CACHEGEN=OFF `
+            -DCMAKE_C_COMPILER=clang-cl `
+            -DCMAKE_CXX_COMPILER=clang-cl `
+            -DCMAKE_LINKER=lld-link `
             -DCMAKE_C_COMPILER_LAUNCHER=ccache `
             -DCMAKE_CXX_COMPILER_LAUNCHER=ccache `
-            -DDRIFT_PCH=OFF `
             -DCMAKE_POLICY_DEFAULT_CMP0141=NEW `
-            -DCMAKE_MSVC_DEBUG_INFORMATION_FORMAT=Embedded
+            '-DCMAKE_MSVC_DEBUG_INFORMATION_FORMAT='
 
-      # --parallel 3: more risks MSVC heap exhaustion / OOM on the 4-core 16 GB runner.
       - name: Build
         id: build
         shell: pwsh
-        run: cmake --build build --parallel 3
+        run: cmake --build build --parallel
+
+      # See build-linux: Translations reconfigures, which only this job can do.
+      - name: Check translation catalogues
+        shell: pwsh
+        run: ctest --test-dir build -R '^Translations$' --output-on-failure
 
       - name: Save ccache
         if: always() && steps.build.outcome == 'success'
         uses: ./.github/actions/ccache
         with:
           phase: save
-          key-prefix: ccache-windows-x64-
-          max-size: 1G
+          key-prefix: ccache-tests-windows-x64-
+          max-size: 2G
+
+      # Objects, precompiled headers, import libraries and FetchContent sources are not needed to
+      # run the suites.
+      # vcpkg's applocal step already copied the zstd/OpenSSL/SoundTouch DLLs beside each exe.
+      - name: Pack build artifact
+        shell: pwsh
+        run: |
+          & "$env:ProgramFiles\7-Zip\7z.exe" a -t7z -mx=1 -mmt=on "$env:RUNNER_TEMP\build-windows.7z" build `
+            '-xr!*.obj' '-xr!*.lib' '-xr!*.exp' '-xr!*.ilk' '-xr!*.pdb' '-xr!*.pch' '-xr!_deps' '-xr!*_autogen' | Out-Null
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          Get-Item "$env:RUNNER_TEMP\build-windows.7z" | Select-Object Name, Length
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: build-windows
+          path: ${{ runner.temp }}/build-windows.7z
+          retention-days: 1
+          compression-level: 0
+
+  windows:
+    name: CTest (Windows)
+    runs-on: windows-2025-vs2026
+    needs: build-windows
+    permissions:
+      contents: read
+    env:
+      MESA_WIN_VERSION: "26.2.4"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: ./.github/actions/setup-test-addons
+        with:
+          ort-package: onnxruntime.cpu.win-x64-1.0.0.driftpkg
+          ort-lib: onnxruntime.dll
+          platform: windows
+          token: ${{ github.token }}
+
+      - name: Install Qt
+        uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4.5.0
+        with:
+          version: ${{ env.QT_VERSION }}
+          host: windows
+          target: desktop
+          arch: win64_msvc2022_64
+          modules: ${{ env.QT_MODULES }}
+          cache: true
+          add-tools-to-path: true
+          aqtsource: git+https://github.com/miurahr/aqtinstall.git@4c759852b1108cc801d8e24979136b895b5155d4
+
+      - name: Fetch pinned FFmpeg
+        shell: pwsh
+        run: |
+          Remove-Item -Recurse -Force .deps\ffmpeg, .deps\ffmpeg_extracted -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Force -Path .deps\ffmpeg | Out-Null
+          & "$env:ProgramFiles\Git\bin\bash.exe" third_party/fetch-pinned.sh "ffmpeg-builds-win64@$env:FFMPEG_TAG" ffmpeg.zip
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          Expand-Archive -Path ffmpeg.zip -DestinationPath .deps\ffmpeg_extracted -Force
+          $extractedRoot = (Get-ChildItem .deps\ffmpeg_extracted)[0].FullName
+          Copy-Item -Path "$extractedRoot\*" -Destination .deps\ffmpeg -Recurse -Force
+
+      - name: Download build artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: build-windows
+          path: ${{ runner.temp }}
+
+      - name: Unpack build artifact
+        shell: pwsh
+        run: |
+          & "$env:ProgramFiles\7-Zip\7z.exe" x "$env:RUNNER_TEMP\build-windows.7z" -y | Out-Null
+          if ($LASTEXITCODE -ne 0) { exit 1 }
 
       # The runner's Mesa is OpenGL 3.0, so ~110 GPU tests skip; llvmpipe provides 4.5. The DLLs
       # go beside each test exe because opengl32.dll is in System32 and PATH cannot override it.
@@ -1031,7 +1103,6 @@ jobs:
           & "$env:ProgramFiles\Git\bin\bash.exe" third_party/fetch-pinned.sh "mesa-dist-win@$env:MESA_WIN_VERSION" $archive
           if ($LASTEXITCODE -ne 0) { exit 1 }
           & "$env:ProgramFiles\7-Zip\7z.exe" x $archive -omesa -y | Out-Null
-          # Only the GL pair: the rest would shadow system copies the D3D11 and decode tests rely on.
           $dlls = Get-Item mesa\x64\opengl32.dll, mesa\x64\libgallium_wgl.dll
           $testDirs = Get-ChildItem build -Recurse -Filter "tst_*.exe" | ForEach-Object { $_.DirectoryName } | Sort-Object -Unique
           if (-not $testDirs) { throw "no tst_*.exe under build; the GPU tests would run on the system Mesa" }
@@ -1039,10 +1110,6 @@ jobs:
             Copy-Item $dlls.FullName $dir -Force
           }
 
-      # .deps\ffmpeg\bin ahead of Qt's bin: Qt ships its own avcodec DLLs under the same names and
-      # the suite must run against the FFmpeg it was built with. Serial for the shared
-      # QStandardPaths test-mode state. QT_FORCE_STDERR_LOGGING: without it QPlainTestLogger sends
-      # output to OutputDebugString when stdout is ctest's pipe, hiding every FAIL! line.
       - name: Test
         id: test
         shell: pwsh
@@ -1053,8 +1120,7 @@ jobs:
           DRIFT_STICKERS_DIR: ${{ github.workspace }}/drift-addons/staging/stickers-harmonyos/stickers
         run: |
           $env:PATH = "${{ github.workspace }}\.deps\ffmpeg\bin;${{ env.QT_ROOT_DIR }}\bin;$env:PATH"
-          # Passing suites keep their output so the SKIP lines reach the junit report.
-          ctest --test-dir build --output-on-failure --output-log ctest.log `
+          ctest --test-dir build -j $env:NUMBER_OF_PROCESSORS -E '^Translations$' --output-on-failure --output-log ctest.log `
             --output-junit ctest-junit.xml --test-output-size-passed 20000000 --test-output-size-failed 20000000
 
       - name: Summarize test failures

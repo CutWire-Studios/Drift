@@ -36,16 +36,23 @@ on:
         default: false
         type: boolean
       docker_tags:
-        description: "Comma-separated tags to push the Docker image to ghcr.io under; empty builds and smoke-tests without pushing"
+        description: "Non-empty stages the tested image on ghcr.io under a staging tag and returns its digest; the caller promotes it to these tags after its quality gate. Empty builds and smoke-tests without pushing"
         required: false
         default: ""
         type: string
+    outputs:
+      docker_image:
+        description: "ghcr.io repository of the staged Docker image; empty when nothing was staged"
+        value: ${{ jobs.docker.outputs.image }}
+      docker_digest:
+        description: "Digest of the staged Docker image; empty when nothing was staged"
+        value: ${{ jobs.docker.outputs.digest }}
 
 permissions:
   contents: read
 
 env:
-  CCACHE_VERSION: "4.14.2"
+  CCACHE_VERSION: "4.14.4"
   # Nightly artifacts are named for the channel rather than the version, so that
   # …/releases/download/nightly/Drift-nightly-x86_64.AppImage is a permanent link and the single
   # rewritten pre-release has exactly one file per platform to clobber each night. The exact
@@ -247,12 +254,16 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           repository: CutWire-Studios/Drift-Addons
+          # Pinned so a Drift-Addons push cannot change what this run tests. Bump deliberately,
+          # together with the effects/fonts the tests expect.
+          ref: ae18b2062ff4c082ee0d0c005a1d5f5e98e5871f
           path: drift-addons
           sparse-checkout: |
             staging/fonts-essentials/fonts
             staging/stickers-harmonyos/emoji-font
             staging/stickers-harmonyos/stickers
             staging/effects-core/effects
+            staging/effects-trending/effects
 
       # The DeepFilterNet3 and Silero VAD weights and the ONNX Runtime are gitignored in Drift-Addons,
       # so they come from the public packages release. Unpacked where the tests look for them.
@@ -498,7 +509,7 @@ jobs:
           export PATH="${GITHUB_WORKSPACE}/.deps/ffmpeg/bin:${PATH}"
           test -x "${GITHUB_WORKSPACE}/.deps/ffmpeg/bin/ffmpeg"
           # Passing suites keep their output so the SKIP lines reach the junit report.
-          QT_QPA_PLATFORM=xcb xvfb-run -a -s "-screen 0 1280x1024x24" ctest --test-dir build --output-on-failure --output-log ctest.log \
+          QT_QPA_PLATFORM=xcb xvfb-run -a -s "-screen 0 1280x1024x24" ctest --test-dir build -j "$(nproc)" --output-on-failure --output-log ctest.log \
             --output-junit ctest-junit.xml --test-output-size-passed 20000000 --test-output-size-failed 20000000
 
       - name: Summarize test failures
@@ -698,12 +709,16 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           repository: CutWire-Studios/Drift-Addons
+          # Pinned so a Drift-Addons push cannot change what this run tests. Bump deliberately,
+          # together with the effects/fonts the tests expect.
+          ref: ae18b2062ff4c082ee0d0c005a1d5f5e98e5871f
           path: drift-addons
           sparse-checkout: |
             staging/fonts-essentials/fonts
             staging/stickers-harmonyos/emoji-font
             staging/stickers-harmonyos/stickers
             staging/effects-core/effects
+            staging/effects-trending/effects
 
       # The DeepFilterNet3 and Silero VAD weights and the ONNX Runtime are gitignored in Drift-Addons,
       # so they come from the public packages release. Unpacked before the staging copy below, so
@@ -835,6 +850,18 @@ jobs:
         with:
           arch: ${{ matrix.msvc_arch }}
 
+      # clang-cl and lld-link: cl took about twice as long as GCC on the same tree. They come
+      # from Visual Studio's own LLVM component rather than a standalone LLVM: that clang is the one
+      # the installed MSVC STL is tested against (the STL static_asserts on older clang versions).
+      - name: Use clang-cl
+        shell: pwsh
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath
+          $llvm = Join-Path $vs "VC\Tools\Llvm\$(if ('${{ matrix.msvc_arch }}' -eq 'arm64') { 'ARM64' } else { 'x64' })\bin"
+          if (-not (Test-Path "$llvm\clang-cl.exe")) { Write-Error "No clang-cl in $llvm"; exit 1 }
+          Add-Content -Path $env:GITHUB_PATH -Value $llvm
+          & "$llvm\clang-cl.exe" --version
+
       - name: Restore ccache
         uses: ./.github/actions/ccache
         with:
@@ -842,11 +869,12 @@ jobs:
           key-prefix: ccache-windows-${{ matrix.arch }}-
           max-size: 1G
 
-      # DRIFT_PCH=OFF: ccache cannot cache MSVC precompiled headers. CMP0141 + Embedded make any
-      # debug info /Z7 (in the object), which ccache needs; /Zi writes a shared PDB it cannot cache.
-      # A non-genex value applies to every config, Release included, so the objects carry /Z7 and
-      # the /DEBUG link in CMakeLists.txt gathers them into drift.pdb for crash symbolication.
-      # DRIFT_LINKER does not apply to MSVC: link.exe stays.
+      # ccache 4.10+ caches clang-cl's precompiled headers, so DRIFT_PCH stays at its default (ON).
+      # CMP0141 + Embedded make any debug info /Z7 (in the object), which ccache needs; /Zi writes a
+      # shared PDB it cannot cache. A non-genex value applies to every config, Release included, so
+      # the objects carry /Z7 and the /DEBUG link in CMakeLists.txt gathers them into drift.pdb for
+      # crash symbolication. DRIFT_LINKER does not apply to MSVC-style toolchains; CMAKE_LINKER
+      # picks lld-link.
       - name: Configure
         shell: pwsh
         run: |
@@ -862,15 +890,17 @@ jobs:
             -DDRIFT_BUNDLE_CORE_PACKAGES_ONLY=ON `
             -DDRIFT_WITH_SKIA=ON `
             -DDRIFT_DISTRIBUTION=windows `
+            -DCMAKE_C_COMPILER=clang-cl `
+            -DCMAKE_CXX_COMPILER=clang-cl `
+            -DCMAKE_LINKER=lld-link `
             -DCMAKE_C_COMPILER_LAUNCHER=ccache `
             -DCMAKE_CXX_COMPILER_LAUNCHER=ccache `
-            -DDRIFT_PCH=OFF `
             -DCMAKE_POLICY_DEFAULT_CMP0141=NEW `
             -DCMAKE_MSVC_DEBUG_INFORMATION_FORMAT=Embedded `
             ${{ env.DRIFT_CHANNEL_ARGS }}
 
       # No --target list any more: the tests have to be built here, and building everything is
-      # what also gets tools/ compiled by MSVC. Until this job ran ctest, Windows was the one
+      # what also gets tools/ compiled for Windows. Until this job ran ctest, Windows was the one
       # desktop platform where nothing under tests/ was even known to compile.
       #
       # --parallel 3, not bare --parallel (Ninja would start a job per logical CPU plus extras): the
@@ -944,7 +974,7 @@ jobs:
         run: |
           $env:PATH = "${{ github.workspace }}\.deps\ffmpeg\bin;${{ env.QT_ROOT_DIR }}\bin;$env:PATH"
           # Passing suites keep their output so the SKIP lines reach the junit report.
-          ctest --test-dir build --output-on-failure --output-log ctest.log `
+          ctest --test-dir build -j $env:NUMBER_OF_PROCESSORS --output-on-failure --output-log ctest.log `
             --output-junit ctest-junit.xml --test-output-size-passed 20000000 --test-output-size-failed 20000000
 
       - name: Summarize test failures
@@ -1046,7 +1076,7 @@ jobs:
             }
           }
 
-      # App-local CRT: drift.exe is built with MSVC 14.4x, whose constexpr std::mutex crashes
+      # App-local CRT: drift.exe is built against the MSVC 14.4x STL, whose constexpr std::mutex crashes
       # (c0000005 in MSVCP140.dll) against the older system runtime many machines still have.
       # The exe's own folder comes first in DLL search order, so these win over System32.
       - name: Bundle MSVC runtime
@@ -1267,12 +1297,16 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           repository: CutWire-Studios/Drift-Addons
+          # Pinned so a Drift-Addons push cannot change what this run tests. Bump deliberately,
+          # together with the effects/fonts the tests expect.
+          ref: ae18b2062ff4c082ee0d0c005a1d5f5e98e5871f
           path: drift-addons
           sparse-checkout: |
             staging/fonts-essentials/fonts
             staging/stickers-harmonyos/emoji-font
             staging/stickers-harmonyos/stickers
             staging/effects-core/effects
+            staging/effects-trending/effects
 
       - name: Stage addon content where the tests expect it
         run: |
@@ -1377,7 +1411,7 @@ jobs:
             export DYLD_LIBRARY_PATH="${GITHUB_WORKSPACE}/.deps/ffmpeg/lib"
             export PATH="${GITHUB_WORKSPACE}/.deps/ffmpeg/bin:${PATH}"
           fi
-          ctest --test-dir build-macos --output-on-failure --output-log ctest.log \
+          ctest --test-dir build-macos -j "$(sysctl -n hw.ncpu)" --output-on-failure --output-log ctest.log \
             --output-junit ctest-junit.xml --test-output-size-passed 20000000 --test-output-size-failed 20000000
 
       - name: Summarize test failures
@@ -1557,12 +1591,16 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           repository: CutWire-Studios/Drift-Addons
+          # Pinned so a Drift-Addons push cannot change what this run tests. Bump deliberately,
+          # together with the effects/fonts the tests expect.
+          ref: ae18b2062ff4c082ee0d0c005a1d5f5e98e5871f
           path: drift-addons
           sparse-checkout: |
             staging/fonts-essentials/fonts
             staging/stickers-harmonyos/emoji-font
             staging/stickers-harmonyos/stickers
             staging/effects-core/effects
+            staging/effects-trending/effects
 
       # makepkg refuses to run as root, and archlinux:base-devel's default
       # user is root — create an unprivileged builder with passwordless sudo
@@ -1706,12 +1744,17 @@ jobs:
         run: docker exec "${CI_CONTAINER}" chown -R "$(id -u):$(id -g)" "$(dirname "${RUNNER_WORKSPACE}")"
 
   # Headless Drift as an MCP server (docker/, docs/DOCKER.md), built from the x86_64 Arch package
-  # above. Every run smoke-tests the image; only a run given docker_tags pushes it, and only after
-  # the smoke test passed. amd64 only, like the package it installs.
+  # above. Every run smoke-tests the image; only a run given docker_tags stages it, and only after
+  # the smoke test passed. Staging pushes a digest under a staging-<sha> tag that no user pulls;
+  # the public tags are applied by the caller's promote job once its quality gate passes.
+  # amd64 only, like the package it installs.
   docker:
     name: Docker image (x86_64)
     runs-on: ubuntu-24.04
     needs: arch
+    outputs:
+      image: ${{ steps.stage.outputs.image }}
+      digest: ${{ steps.push.outputs.digest }}
     permissions:
       contents: read
       packages: write
@@ -1726,21 +1769,10 @@ jobs:
           path: docker/pkg
 
       # ghcr.io refuses upper-case repository names, and the owner is CutWire-Studios.
-      - name: Compute image tags
-        id: tags
-        env:
-          DOCKER_TAGS: ${{ inputs.docker_tags }}
+      - name: Compute staging tag
+        id: stage
         run: |
-          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/drift"
-          {
-            echo "tags<<EOF"
-            IFS=',' read -ra list <<< "${DOCKER_TAGS}"
-            for tag in "${list[@]}"; do
-              tag="$(echo "${tag}" | tr -d '[:space:]')"
-              if [ -n "${tag}" ]; then echo "${image}:${tag}"; fi
-            done
-            echo "EOF"
-          } >> "$GITHUB_OUTPUT"
+          echo "image=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/drift" >> "$GITHUB_OUTPUT"
           ls -l docker/pkg
 
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
@@ -1766,13 +1798,14 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ github.token }}
 
-      - name: Push image
+      - name: Stage image
+        id: push
         if: inputs.docker_tags != ''
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: docker
           push: true
-          tags: ${{ steps.tags.outputs.tags }}
+          tags: ${{ steps.stage.outputs.image }}:staging-${{ github.sha }}
           build-args: VERSION=${{ inputs.version }}
           provenance: mode=max
           sbom: true

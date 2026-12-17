@@ -1,0 +1,69 @@
+name: setup-linux-deps
+description: >-
+  Install native Ubuntu dependencies for building or running Drift on ubuntu-24.04.
+
+inputs:
+  mode:
+    description: >-
+      'build' installs compilers and -dev libraries, 'sanitize' adds libclang-rt-20-dev,
+      'sanitize-runtime' installs runtime libraries plus llvm-20 (for llvm-symbolizer-20),
+      'runtime' installs only the lightweight runtime libraries needed by pipelined test/QML jobs.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Install native Linux dependencies (${{ inputs.mode }})
+      shell: bash
+      env:
+        DEBIAN_FRONTEND: noninteractive
+        MODE: ${{ inputs.mode }}
+      run: |
+        # Drop packages.microsoft.com and azure-cli: we never install from them and they add
+        # update latency / occasional stalls.
+        sudo rm -f /etc/apt/sources.list.d/*microsoft* /etc/apt/sources.list.d/*azure-cli*
+        printf '%s\n' 'Acquire::http::Timeout "15";' 'Acquire::https::Timeout "15";' \
+          'Acquire::Retries "3";' 'APT::Acquire::Retries "3";' \
+          | sudo tee /etc/apt/apt.conf.d/99-ci-timeouts >/dev/null
+        sudo apt-get update -o Acquire::Retries=3
+
+        # libva* are runtime, not build, deps: Qt Multimedia's FFmpeg backend reaches VA-API
+        # through implib-gen stubs whose generated dlopen failure path is assert(0), so any test
+        # that constructs a QMediaDevices SIGABRTs on a runner without them rather than falling
+        # back to software decode.
+        runtime_pkgs=(
+          xvfb ninja-build fonts-noto-core pulseaudio pulseaudio-utils
+          libva2 libva-drm2 libva-x11-2
+          libgl1 libegl1 libglib2.0-0 libdbus-1-3
+          libzstd1 libsoundtouch1 libpipewire-0.3-0 libpulse0 libasound2t64
+          libfontconfig1 libfreetype6 libxkbcommon0 libxkbcommon-x11-0
+          libharfbuzz0b libicu74 libexpat1 libpng16-16t64
+          libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1
+          libxcb-randr0 libxcb-render-util0 libxcb-shape0 libxcb-sync1
+          libxcb-xfixes0 libxcb-xinerama0
+        )
+
+        build_pkgs=(
+          build-essential ninja-build pkg-config git xvfb ccache fonts-noto-core
+          pulseaudio pulseaudio-utils
+          libgl1-mesa-dev libegl1-mesa-dev libglib2.0-dev libdbus-1-dev
+          libzstd-dev libssl-dev libsoundtouch-dev zlib1g-dev
+          libpulse-dev libasound2-dev libpipewire-0.3-dev
+          libva2 libva-drm2 libva-x11-2
+          libfontconfig1-dev libfreetype6-dev libxkbcommon-dev libxkbcommon-x11-dev
+          clang-20 lld-20 lld libharfbuzz-dev libicu-dev libexpat1-dev libpng-dev
+          libx11-dev libx11-xcb-dev libxext-dev libxfixes-dev libxi-dev libxrender-dev
+          libxcb1-dev libxcb-glx0-dev libxcb-keysyms1-dev libxcb-image0-dev libxcb-shm0-dev
+          libxcb-icccm4-dev libxcb-sync-dev libxcb-xfixes0-dev libxcb-shape0-dev
+          libxcb-randr0-dev libxcb-render-util0-dev libxcb-xinerama0-dev libxcb-cursor-dev
+        )
+
+        if [ "$MODE" = "runtime" ]; then
+          sudo apt-get install -y --no-install-recommends -o Acquire::Retries=3 "${runtime_pkgs[@]}"
+        elif [ "$MODE" = "sanitize-runtime" ]; then
+          sudo apt-get install -y --no-install-recommends -o Acquire::Retries=3 "${runtime_pkgs[@]}" llvm-20
+        elif [ "$MODE" = "sanitize" ]; then
+          sudo apt-get install -y --no-install-recommends -o Acquire::Retries=3 "${build_pkgs[@]}" libclang-rt-20-dev
+        else
+          sudo apt-get install -y --no-install-recommends -o Acquire::Retries=3 "${build_pkgs[@]}"
+        fi

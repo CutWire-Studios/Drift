@@ -110,6 +110,38 @@ jobs:
       docker_tags: nightly,nightly-${{ needs.check.outputs.date }}
     secrets: inherit
 
+  # The image was staged by package.yml after its smoke test; the public nightly tags are only
+  # pointed at that digest once every package job has succeeded.
+  docker-promote:
+    name: Promote Docker image
+    runs-on: ubuntu-latest
+    needs: [check, package]
+    if: needs.check.outputs.should_build == 'true' && needs.package.result == 'success' && (inputs.platforms == '' || inputs.platforms == 'all')
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Log in to ghcr.io
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - name: Tag the staged digest
+        env:
+          IMAGE: ${{ needs.package.outputs.docker_image }}
+          DIGEST: ${{ needs.package.outputs.docker_digest }}
+          DATE: ${{ needs.check.outputs.date }}
+        run: |
+          if [ -z "${IMAGE}" ] || [ -z "${DIGEST}" ]; then
+            echo "::error::package.yml staged no Docker image"
+            exit 1
+          fi
+          docker buildx imagetools create -t "${IMAGE}:nightly" -t "${IMAGE}:nightly-${DATE}" "${IMAGE}@${DIGEST}"
+
   publish:
     name: Rewrite the nightly pre-release
     runs-on: ubuntu-latest
@@ -364,16 +396,25 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
+      # Every tools/sanitizers/*.supp entry is counted in tests/verification.json "sanitizers"; a
+      # suppression added without raising its count fails here, before anything is built.
+      - name: Check sanitizer suppression counts
+        run: python3 scripts/dev/verify.py suppressions
+
       - name: Check out addon content
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           repository: CutWire-Studios/Drift-Addons
+          # Pinned so a Drift-Addons push cannot change what this run tests. Bump deliberately,
+          # together with the effects/fonts the tests expect.
+          ref: ae18b2062ff4c082ee0d0c005a1d5f5e98e5871f
           path: drift-addons
           sparse-checkout: |
             staging/fonts-essentials/fonts
             staging/stickers-harmonyos/emoji-font
             staging/stickers-harmonyos/stickers
             staging/effects-core/effects
+            staging/effects-trending/effects
 
       - name: Stage addon content where the tests expect it
         run: |
@@ -494,11 +535,26 @@ jobs:
         env:
           DRIFT_ONNXRUNTIME_DIR: ${{ github.workspace }}/.ort/runtime
           DRIFT_STICKERS_DIR: ${{ github.workspace }}/drift-addons/staging/stickers-harmonyos/stickers
+          # The Lifecycle suite's 50-cycle row (tests/tst_lifecycle.cpp); PRs run only the 5-cycle one.
+          DRIFT_LIFECYCLE_FULL: "1"
         run: |
           export LD_LIBRARY_PATH="${GITHUB_WORKSPACE}/.deps/ffmpeg/lib:${LD_LIBRARY_PATH:-}"
           QT_QPA_PLATFORM=xcb xvfb-run -a -s "-screen 0 1280x1024x24" \
-            ctest --preset ${{ matrix.preset }} --output-log ctest.log \
+            ctest --preset ${{ matrix.preset }} -j "$(nproc)" --output-log ctest.log \
             --test-output-size-passed 2000000 --test-output-size-failed 20000000
+
+      # The test preset runs LSan with print_suppressions=1; this totals the "Suppressions used"
+      # tables from every test's output, so an entry that stops matching (or one that hides more
+      # than it used to) is visible in the job summary.
+      - name: Record suppression use
+        if: always() && matrix.preset == 'asan-ubsan' && (steps.test.outcome == 'success' || steps.test.outcome == 'failure')
+        run: |
+          {
+            echo '### LSan suppressions used (leaks per entry)'
+            echo '```'
+            python3 scripts/dev/verify.py suppressions --log build-asan/Testing/Temporary/LastTest.log
+            echo '```'
+          } >> "${GITHUB_STEP_SUMMARY}"
 
       - name: Upload sanitizer logs
         if: failure() && steps.test.outcome == 'failure'

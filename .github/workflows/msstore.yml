@@ -26,7 +26,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  CCACHE_VERSION: "4.14.2"
+  CCACHE_VERSION: "4.14.4"
   # Same pins as package.yml; keep them in sync.
   QT_VERSION: "6.11.1"
   QT_MODULES: >-
@@ -215,8 +215,20 @@ jobs:
         with:
           arch: ${{ matrix.msvc_arch }}
 
+      # clang-cl and lld-link: cl took about twice as long as GCC on the same tree. They come
+      # from Visual Studio's own LLVM component rather than a standalone LLVM: that clang is the one
+      # the installed MSVC STL is tested against (the STL static_asserts on older clang versions).
+      - name: Use clang-cl
+        shell: pwsh
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath
+          $llvm = Join-Path $vs "VC\Tools\Llvm\$(if ('${{ matrix.msvc_arch }}' -eq 'arm64') { 'ARM64' } else { 'x64' })\bin"
+          if (-not (Test-Path "$llvm\clang-cl.exe")) { Write-Error "No clang-cl in $llvm"; exit 1 }
+          Add-Content -Path $env:GITHUB_PATH -Value $llvm
+          & "$llvm\clang-cl.exe" --version
+
       # Restore only: this runs on arbitrary refs, and a save would replace the cache package.yml's
-      # installer job keeps for the same prefix. See package.yml for the ccache and MSVC flags.
+      # installer job keeps for the same prefix. See package.yml for the ccache and compiler flags.
       - name: Restore ccache
         uses: ./.github/actions/ccache
         with:
@@ -240,9 +252,11 @@ jobs:
             -DDRIFT_BUNDLE_CORE_PACKAGES_ONLY=ON `
             -DDRIFT_WITH_SKIA=ON `
             -DDRIFT_DISTRIBUTION=${{ steps.meta.outputs.distribution }} `
+            -DCMAKE_C_COMPILER=clang-cl `
+            -DCMAKE_CXX_COMPILER=clang-cl `
+            -DCMAKE_LINKER=lld-link `
             -DCMAKE_C_COMPILER_LAUNCHER=ccache `
             -DCMAKE_CXX_COMPILER_LAUNCHER=ccache `
-            -DDRIFT_PCH=OFF `
             -DCMAKE_POLICY_DEFAULT_CMP0141=NEW `
             -DCMAKE_MSVC_DEBUG_INFORMATION_FORMAT=Embedded `
             -DDRIFT_UPDATE_FEED_URL=
