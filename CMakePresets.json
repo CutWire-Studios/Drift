@@ -99,7 +99,9 @@
     { "name": "tsan", "configurePreset": "tsan" },
     { "name": "vcpkg", "configurePreset": "vcpkg", "targets": ["drift"] },
     { "name": "vcpkg-windows", "configurePreset": "vcpkg-windows", "targets": ["drift"] },
-    { "name": "ci-linux", "configurePreset": "ci-linux" }
+    { "name": "ci-linux", "configurePreset": "ci-linux" },
+    { "name": "tests-quick", "configurePreset": "dev", "targets": ["drift_tests_quick"] },
+    { "name": "tests-all", "configurePreset": "dev", "targets": ["drift_tests_all"] }
   ],
   "testPresets": [
     {

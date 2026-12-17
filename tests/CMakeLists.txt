@@ -9,27 +9,40 @@ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 if(MSVC AND (CMAKE_CXX_COMPILER_ID STREQUAL "Clang" OR CMAKE_LINKER MATCHES "lld-link"))
     add_link_options(/MANIFESTUAC:NO)
 endif()
+
+# CMake cannot read a test's COMMAND back (get_test_property returns nothing for it), so tests are
+# registered through this wrapper, which records the executable target each one runs. The verification
+# target map at the end of this file is built from it.
+function(drift_add_test)
+    cmake_parse_arguments(PARSE_ARGV 0 _at "" "NAME" "COMMAND")
+    if(_at_NAME AND _at_COMMAND)
+        list(GET _at_COMMAND 0 _at_cmd0)
+        set_property(GLOBAL PROPERTY "DRIFT_TEST_TARGET_${_at_NAME}" "${_at_cmd0}")
+    endif()
+    add_test(${ARGV})
+endfunction()
+
 qt_add_executable(tst_mediaprobe tst_mediaprobe.cpp)
 target_link_libraries(tst_mediaprobe PRIVATE Qt6::Test driftengine)
-add_test(NAME MediaProbe COMMAND tst_mediaprobe)
+drift_add_test(NAME MediaProbe COMMAND tst_mediaprobe)
 
 qt_add_executable(tst_mediarepair tst_mediarepair.cpp)
 target_include_directories(tst_mediarepair PRIVATE ../src)
 target_link_libraries(tst_mediarepair PRIVATE Qt6::Test driftengine)
-add_test(NAME MediaRepair COMMAND tst_mediarepair)
+drift_add_test(NAME MediaRepair COMMAND tst_mediarepair)
 
 qt_add_executable(tst_interchange_vegas tst_interchange_vegas.cpp)
 target_include_directories(tst_interchange_vegas PRIVATE ../src)
 target_link_libraries(tst_interchange_vegas PRIVATE Qt6::Test driftcore driftengine)
 target_compile_definitions(tst_interchange_vegas PRIVATE DRIFT_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")
-add_test(NAME InterchangeVegas COMMAND tst_interchange_vegas)
+drift_add_test(NAME InterchangeVegas COMMAND tst_interchange_vegas)
 
 qt_add_executable(tst_ffmpegabi tst_ffmpegabi.cpp)
 target_link_libraries(tst_ffmpegabi PRIVATE Qt6::Test Qt6::Multimedia FFmpeg::FFmpeg)
 if(WIN32)
     target_link_libraries(tst_ffmpegabi PRIVATE psapi)
 endif()
-add_test(NAME FFmpegAbi COMMAND tst_ffmpegabi)
+drift_add_test(NAME FFmpegAbi COMMAND tst_ffmpegabi)
 
 qt_add_executable(tst_core
     tst_core.cpp
@@ -47,7 +60,7 @@ qt_add_executable(tst_core
 target_include_directories(tst_core PRIVATE ../src)
 target_link_libraries(tst_core PRIVATE Qt6::Test driftcore driftengine)
 target_compile_definitions(tst_core PRIVATE DRIFT_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")
-add_test(NAME Core COMMAND tst_core)
+drift_add_test(NAME Core COMMAND tst_core)
 
 qt_add_executable(tst_keyframeview
     tst_keyframeview.cpp
@@ -61,27 +74,27 @@ qt_add_executable(tst_keyframeview
     ../src/ui/manip/DragSession.cpp)
 target_include_directories(tst_keyframeview PRIVATE ../src)
 target_link_libraries(tst_keyframeview PRIVATE Qt6::Test Qt6::Core driftcore)
-add_test(NAME KeyframeView COMMAND tst_keyframeview)
+drift_add_test(NAME KeyframeView COMMAND tst_keyframeview)
 
 qt_add_executable(tst_polylinedraft
     tst_polylinedraft.cpp
     ../src/app/editor/sessions/PolylineDraft.cpp)
 target_include_directories(tst_polylinedraft PRIVATE ../src)
 target_link_libraries(tst_polylinedraft PRIVATE Qt6::Test Qt6::Core)
-add_test(NAME PolylineDraft COMMAND tst_polylinedraft)
+drift_add_test(NAME PolylineDraft COMMAND tst_polylinedraft)
 
 qt_add_executable(tst_timelinewheel tst_timelinewheel.cpp)
 target_compile_definitions(tst_timelinewheel PRIVATE
     "DRIFT_TIMELINE_WHEEL_JS=\"${CMAKE_SOURCE_DIR}/src/qml/components/timeline/TimelineWheel.js\"")
 target_link_libraries(tst_timelinewheel PRIVATE Qt6::Test Qt6::Qml)
-add_test(NAME TimelineWheel COMMAND tst_timelinewheel)
+drift_add_test(NAME TimelineWheel COMMAND tst_timelinewheel)
 
 # ToastInputShield.qml (#574) on its own: it imports only QtQuick, so it needs no Drift module.
 qt_add_executable(tst_toastinput tst_toastinput.cpp)
 target_compile_definitions(tst_toastinput PRIVATE
     "DRIFT_TOAST_INPUT_SHIELD_QML=\"${CMAKE_SOURCE_DIR}/src/qml/components/shell/ToastInputShield.qml\"")
 target_link_libraries(tst_toastinput PRIVATE Qt6::Test Qt6::Gui Qt6::Qml Qt6::Quick)
-add_test(NAME ToastInput COMMAND tst_toastinput)
+drift_add_test(NAME ToastInput COMMAND tst_toastinput)
 set_tests_properties(ToastInput PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
 qt_add_executable(tst_maskselect
@@ -89,62 +102,62 @@ qt_add_executable(tst_maskselect
     ../src/app/editor/sessions/MaskSelection.cpp)
 target_include_directories(tst_maskselect PRIVATE ../src)
 target_link_libraries(tst_maskselect PRIVATE Qt6::Test Qt6::Core Qt6::Gui)
-add_test(NAME MaskSelect COMMAND tst_maskselect)
+drift_add_test(NAME MaskSelect COMMAND tst_maskselect)
 
 qt_add_executable(tst_autozoom tst_autozoom.cpp)
 target_include_directories(tst_autozoom PRIVATE ../src)
 target_link_libraries(tst_autozoom PRIVATE Qt6::Test Qt6::Core Qt6::Gui driftcore)
-add_test(NAME AutoZoom COMMAND tst_autozoom)
+drift_add_test(NAME AutoZoom COMMAND tst_autozoom)
 
 qt_add_executable(tst_capturewriter tst_capturewriter.cpp)
 target_include_directories(tst_capturewriter PRIVATE ../src)
 target_link_libraries(tst_capturewriter PRIVATE Qt6::Test Qt6::Core Qt6::Gui driftengine driftcore FFmpeg::FFmpeg)
-add_test(NAME CaptureWriter COMMAND tst_capturewriter)
+drift_add_test(NAME CaptureWriter COMMAND tst_capturewriter)
 
 qt_add_executable(tst_capturerequest tst_capturerequest.cpp)
 target_include_directories(tst_capturerequest PRIVATE ../src)
 target_link_libraries(tst_capturerequest PRIVATE Qt6::Test Qt6::Core Qt6::Gui driftengine driftcore)
-add_test(NAME CaptureRequest COMMAND tst_capturerequest)
+drift_add_test(NAME CaptureRequest COMMAND tst_capturerequest)
 
 qt_add_executable(tst_recordinglocation tst_recordinglocation.cpp)
 target_include_directories(tst_recordinglocation PRIVATE ../src)
 target_link_libraries(tst_recordinglocation PRIVATE Qt6::Test Qt6::Core driftengine driftcore)
-add_test(NAME RecordingLocation COMMAND tst_recordinglocation)
+drift_add_test(NAME RecordingLocation COMMAND tst_recordinglocation)
 
 qt_add_executable(tst_stemseparator tst_stemseparator.cpp)
 target_include_directories(tst_stemseparator PRIVATE ../src)
 target_link_libraries(tst_stemseparator PRIVATE Qt6::Test driftengine)
-add_test(NAME StemSeparator COMMAND tst_stemseparator)
+drift_add_test(NAME StemSeparator COMMAND tst_stemseparator)
 
 qt_add_executable(tst_stemmask tst_stemmask.cpp)
 target_include_directories(tst_stemmask PRIVATE ../src)
 target_link_libraries(tst_stemmask PRIVATE Qt6::Test Qt6::Core driftengine driftcore)
-add_test(NAME StemMask COMMAND tst_stemmask)
+drift_add_test(NAME StemMask COMMAND tst_stemmask)
 
 qt_add_executable(tst_stft tst_stft.cpp)
 target_include_directories(tst_stft PRIVATE ../src)
 target_link_libraries(tst_stft PRIVATE Qt6::Test Qt6::Core driftengine driftcore)
-add_test(NAME Stft COMMAND tst_stft)
+drift_add_test(NAME Stft COMMAND tst_stft)
 
 qt_add_executable(tst_facemask tst_facemask.cpp)
 target_include_directories(tst_facemask PRIVATE ../src)
 target_link_libraries(tst_facemask PRIVATE Qt6::Test Qt6::Core Qt6::Gui driftengine driftcore)
-add_test(NAME FaceMask COMMAND tst_facemask)
+drift_add_test(NAME FaceMask COMMAND tst_facemask)
 
 qt_add_executable(tst_trackeroverlay tst_trackeroverlay.cpp)
 target_include_directories(tst_trackeroverlay PRIVATE ../src)
 target_link_libraries(tst_trackeroverlay PRIVATE Qt6::Test Qt6::Core Qt6::Gui)
-add_test(NAME TrackerOverlay COMMAND tst_trackeroverlay)
+drift_add_test(NAME TrackerOverlay COMMAND tst_trackeroverlay)
 
 qt_add_executable(tst_audioducking tst_audioducking.cpp)
 target_include_directories(tst_audioducking PRIVATE ../src)
 target_link_libraries(tst_audioducking PRIVATE Qt6::Test Qt6::Core driftengine driftcore)
-add_test(NAME AudioDucking COMMAND tst_audioducking)
+drift_add_test(NAME AudioDucking COMMAND tst_audioducking)
 
 qt_add_executable(tst_beatsync tst_beatsync.cpp)
 target_include_directories(tst_beatsync PRIVATE ../src)
 target_link_libraries(tst_beatsync PRIVATE Qt6::Test Qt6::Core driftengine driftcore)
-add_test(NAME BeatSync COMMAND tst_beatsync)
+drift_add_test(NAME BeatSync COMMAND tst_beatsync)
 
 qt_add_executable(tst_input
     tst_input.cpp
@@ -160,19 +173,19 @@ qt_add_executable(tst_input
     ../src/app/editor/keymap/KeymapPresets.cpp)
 target_include_directories(tst_input PRIVATE ../src)
 target_link_libraries(tst_input PRIVATE Qt6::Test Qt6::Core Qt6::Gui driftcore)
-add_test(NAME Input COMMAND tst_input)
+drift_add_test(NAME Input COMMAND tst_input)
 
 qt_add_executable(tst_titletemplates tst_titletemplates.cpp)
 target_include_directories(tst_titletemplates PRIVATE ../src)
 target_link_libraries(tst_titletemplates PRIVATE Qt6::Test Qt6::Core Qt6::Gui driftcore)
-add_test(NAME TitleTemplates COMMAND tst_titletemplates)
+drift_add_test(NAME TitleTemplates COMMAND tst_titletemplates)
 
 qt_add_executable(tst_curveedit
     tst_curveedit.cpp
     ../src/ui/color/CurveEdit.cpp)
 target_include_directories(tst_curveedit PRIVATE ../src)
 target_link_libraries(tst_curveedit PRIVATE Qt6::Test Qt6::Core driftengine)
-add_test(NAME CurveEdit COMMAND tst_curveedit)
+drift_add_test(NAME CurveEdit COMMAND tst_curveedit)
 
 qt_add_executable(tst_manip
     tst_manip.cpp
@@ -186,17 +199,17 @@ qt_add_executable(tst_manip
     ../src/ui/preview/ToolCursor.cpp)
 target_include_directories(tst_manip PRIVATE ../src)
 target_link_libraries(tst_manip PRIVATE Qt6::Test Qt6::Core Qt6::Gui Qt6::Quick driftengine driftcore)
-add_test(NAME Manip COMMAND tst_manip)
+drift_add_test(NAME Manip COMMAND tst_manip)
 
 qt_add_executable(tst_colorwheel tst_colorwheel.cpp)
 target_include_directories(tst_colorwheel PRIVATE ../src)
 target_link_libraries(tst_colorwheel PRIVATE Qt6::Test Qt6::Core Qt6::Gui)
-add_test(NAME ColorWheel COMMAND tst_colorwheel)
+drift_add_test(NAME ColorWheel COMMAND tst_colorwheel)
 
 qt_add_executable(tst_pdfsource tst_pdfsource.cpp)
 target_include_directories(tst_pdfsource PRIVATE ../src)
 target_link_libraries(tst_pdfsource PRIVATE Qt6::Test driftcore)
-add_test(NAME PdfSource COMMAND tst_pdfsource)
+drift_add_test(NAME PdfSource COMMAND tst_pdfsource)
 
 # Sources that live in drift rather than driftapp (they carry QML_ELEMENT, or read the
 # DRIFT_VERSION/endpoint defines the app sets to release values), compiled once for every test that
@@ -260,7 +273,7 @@ target_compile_definitions(tst_editorstate PRIVATE
 if(DRIFT_WITH_SKIA)
     target_compile_definitions(tst_editorstate PRIVATE DRIFT_WITH_SKIA)
 endif()
-add_test(NAME EditorState COMMAND tst_editorstate)
+drift_add_test(NAME EditorState COMMAND tst_editorstate)
 drift_copy_effects(tst_editorstate)
 drift_copy_audio_effects(tst_editorstate)
 drift_copy_transitions(tst_editorstate)
@@ -272,7 +285,7 @@ target_include_directories(tst_lifecycle PRIVATE ../src)
 target_link_libraries(tst_lifecycle PRIVATE Qt6::Test Qt6::Gui Qt6::Quick Qt6::Multimedia Qt6::Concurrent Qt6::Network drifttestapp driftapp driftcore driftengine)
 target_compile_definitions(tst_lifecycle PRIVATE DRIFT_VERSION="${PROJECT_VERSION}"
     DRIFT_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")
-add_test(NAME Lifecycle COMMAND tst_lifecycle)
+drift_add_test(NAME Lifecycle COMMAND tst_lifecycle)
 
 qt_add_executable(tst_playback
     tst_playback.cpp
@@ -281,14 +294,14 @@ qt_add_executable(tst_playback
 )
 target_include_directories(tst_playback PRIVATE ../src)
 target_link_libraries(tst_playback PRIVATE Qt6::Test Qt6::Multimedia driftcore)
-add_test(NAME Playback COMMAND tst_playback)
+drift_add_test(NAME Playback COMMAND tst_playback)
 
 qt_add_executable(tst_layoutstore tst_layoutstore.cpp ../src/app/editor/LayoutStore.cpp)
 target_include_directories(tst_layoutstore PRIVATE ../src)
 # Qt6::Gui for QScreen: restoring a window means checking it against the displays
 # that are actually attached now.
 target_link_libraries(tst_layoutstore PRIVATE Qt6::Test Qt6::Gui)
-add_test(NAME LayoutStore COMMAND tst_layoutstore)
+drift_add_test(NAME LayoutStore COMMAND tst_layoutstore)
 # Screen-dependent assertions, and saveWindowState deliberately drops the window
 # position under Wayland (the compositor owns it there). Pin the platform so the
 # test means the same thing on a dev machine as it does headless in CI.
@@ -297,13 +310,13 @@ set_tests_properties(LayoutStore PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscre
 qt_add_executable(tst_updateasset tst_updateasset.cpp ../src/app/online/updates/UpdateAsset.cpp)
 target_include_directories(tst_updateasset PRIVATE ../src)
 target_link_libraries(tst_updateasset PRIVATE Qt6::Test)
-add_test(NAME UpdateAsset COMMAND tst_updateasset)
+drift_add_test(NAME UpdateAsset COMMAND tst_updateasset)
 
 qt_add_executable(tst_uifont tst_uifont.cpp)
 target_link_libraries(tst_uifont PRIVATE Qt6::Test Qt6::Gui)
 target_compile_definitions(tst_uifont PRIVATE
     DRIFT_TEST_UI_FONT_DIR="${CMAKE_SOURCE_DIR}/resources/fonts")
-add_test(NAME UiFont COMMAND tst_uifont)
+drift_add_test(NAME UiFont COMMAND tst_uifont)
 # Font matching only, no window: offscreen keeps the result the same on a dev machine as in CI.
 set_tests_properties(UiFont PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
@@ -312,14 +325,14 @@ target_include_directories(tst_addonpackage PRIVATE ../src)
 target_link_libraries(tst_addonpackage PRIVATE Qt6::Test driftengine)
 target_compile_definitions(tst_addonpackage PRIVATE
     DRIFT_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")
-add_test(NAME AddonPackage COMMAND tst_addonpackage)
+drift_add_test(NAME AddonPackage COMMAND tst_addonpackage)
 
 qt_add_executable(tst_packagecatalogs tst_packagecatalogs.cpp)
 target_include_directories(tst_packagecatalogs PRIVATE ../src)
 target_link_libraries(tst_packagecatalogs PRIVATE Qt6::Test driftengine)
 target_compile_definitions(tst_packagecatalogs PRIVATE
     DRIFT_TEST_EFFECT_TEMPLATES_DIR="${CMAKE_SOURCE_DIR}/effect-templates")
-add_test(NAME PackageCatalogs COMMAND tst_packagecatalogs)
+drift_add_test(NAME PackageCatalogs COMMAND tst_packagecatalogs)
 
 qt_add_executable(tst_addoncatalog
     tst_addoncatalog.cpp
@@ -329,7 +342,7 @@ qt_add_executable(tst_addoncatalog
 target_include_directories(tst_addoncatalog PRIVATE ../src)
 target_include_directories(tst_addoncatalog SYSTEM PRIVATE ../third_party/glaze/include)
 target_link_libraries(tst_addoncatalog PRIVATE Qt6::Test Qt6::Core Qt6::Gui)
-add_test(NAME AddonCatalog COMMAND tst_addoncatalog)
+drift_add_test(NAME AddonCatalog COMMAND tst_addoncatalog)
 
 qt_add_executable(tst_marketidentity
     tst_marketidentity.cpp
@@ -342,7 +355,7 @@ target_compile_definitions(tst_marketidentity PRIVATE
     # Valid hex on purpose: it is the shape that used to be silently decoded.
     DRIFT_MARKET_CLIENT_KEY="0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
     DRIFT_VERSION="0")
-add_test(NAME MarketIdentity COMMAND tst_marketidentity)
+drift_add_test(NAME MarketIdentity COMMAND tst_marketidentity)
 
 qt_add_executable(tst_marketplace
     tst_marketplace.cpp
@@ -373,7 +386,7 @@ qt_add_resources(tst_marketplace "marketplace_default"
     BASE ../resources
     FILES ../resources/marketplace/default-manifest.json
 )
-add_test(NAME Marketplace COMMAND tst_marketplace)
+drift_add_test(NAME Marketplace COMMAND tst_marketplace)
 
 qt_add_executable(tst_downloads
     tst_downloads.cpp
@@ -381,13 +394,13 @@ qt_add_executable(tst_downloads
 )
 target_include_directories(tst_downloads PRIVATE ../src)
 target_link_libraries(tst_downloads PRIVATE Qt6::Test Qt6::Core)
-add_test(NAME Downloads COMMAND tst_downloads)
+drift_add_test(NAME Downloads COMMAND tst_downloads)
 
 qt_add_executable(tst_projectbundle tst_projectbundle.cpp)
 target_include_directories(tst_projectbundle PRIVATE ../src)
 # zstd directly: the test forges a manifest to exercise the format version gate.
 target_link_libraries(tst_projectbundle PRIVATE Qt6::Test driftengine ${DRIFT_ZSTD_TARGET})
-add_test(NAME ProjectBundle COMMAND tst_projectbundle)
+drift_add_test(NAME ProjectBundle COMMAND tst_projectbundle)
 
 qt_add_executable(tst_engine
     tst_engine.cpp
@@ -419,7 +432,7 @@ target_compile_definitions(tst_engine PRIVATE
 if(DRIFT_WITH_SKIA)
     target_compile_definitions(tst_engine PRIVATE DRIFT_WITH_SKIA)
 endif()
-add_test(NAME Engine COMMAND tst_engine)
+drift_add_test(NAME Engine COMMAND tst_engine)
 drift_copy_effects(tst_engine)
 drift_copy_transitions(tst_engine)
 
@@ -429,7 +442,7 @@ target_link_libraries(tst_effectshaders PRIVATE Qt6::Test Qt6::Gui Qt6::OpenGL d
 target_compile_definitions(tst_effectshaders PRIVATE
     DRIFT_TEST_EFFECTS_DIR="${CMAKE_SOURCE_DIR}/effects"
     DRIFT_TEST_TRANSITIONS_DIR="${CMAKE_SOURCE_DIR}/transitions")
-add_test(NAME EffectShaders COMMAND tst_effectshaders)
+drift_add_test(NAME EffectShaders COMMAND tst_effectshaders)
 
 if(DRIFT_WITH_SKIA)
     qt_add_executable(tst_skia tst_skia.cpp)
@@ -440,13 +453,13 @@ if(DRIFT_WITH_SKIA)
         DRIFT_TEST_FONTS_DIR="${CMAKE_SOURCE_DIR}/fonts"
         DRIFT_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data"
         DRIFT_TEST_EMOJI_FONT_DIR="${CMAKE_SOURCE_DIR}/emoji-fonts")
-    add_test(NAME Skia COMMAND tst_skia)
+    drift_add_test(NAME Skia COMMAND tst_skia)
 
     qt_add_executable(tst_vector tst_vector.cpp)
     target_include_directories(tst_vector PRIVATE ../src)
     target_link_libraries(tst_vector PRIVATE Qt6::Test Qt6::Gui Qt6::OpenGL driftengine driftcore)
     target_compile_definitions(tst_vector PRIVATE DRIFT_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")
-    add_test(NAME Vector COMMAND tst_vector)
+    drift_add_test(NAME Vector COMMAND tst_vector)
 endif()
 
 # Links driftapp like tst_mcp_golden, so the app controllers are compiled once, in driftapp.
@@ -464,9 +477,16 @@ qt_add_resources(tst_mcp "procedural_docs"
 # source path as written, so the resource is named without "..".
 set_property(TARGET tst_mcp APPEND PROPERTY QT_EXCLUDE_SOURCES_FROM_TRANSLATION
     "${CMAKE_SOURCE_DIR}/docs/procedural.md" "${CMAKE_SOURCE_DIR}/docs/project-folder.md")
-add_test(NAME Mcp COMMAND tst_mcp)
+drift_add_test(NAME Mcp COMMAND tst_mcp)
 drift_copy_effects(tst_mcp)
 drift_copy_transitions(tst_mcp)
+
+# Not a test: writes the generated project schemas, a writer-made project folder and the MCP tool
+# descriptors for `scripts/dev/verify.py contracts`, which validates them with jsonschema. Links
+# drifttestapp for the same reason tst_mcp does.
+qt_add_executable(contractsexport contractsexport.cpp)
+target_include_directories(contractsexport PRIVATE ../src)
+target_link_libraries(contractsexport PRIVATE Qt6::Gui Qt6::Quick Qt6::Network Qt6::Multimedia Qt6::Concurrent drifttestapp driftapp driftcore driftengine driftsurfaces)
 
 # The view headers are sources so moc generates the staticMetaObject the key check reads.
 qt_add_executable(tst_viewjson tst_viewjson.cpp
@@ -475,12 +495,12 @@ qt_add_executable(tst_viewjson tst_viewjson.cpp
     ../src/app/editor/EffectViews.h ../src/app/editor/EffectCatalogViews.h ../src/app/editor/ExportGadgets.h)
 target_include_directories(tst_viewjson PRIVATE ../src)
 target_link_libraries(tst_viewjson PRIVATE Qt6::Test driftcore)
-add_test(NAME ViewJson COMMAND tst_viewjson)
+drift_add_test(NAME ViewJson COMMAND tst_viewjson)
 
 qt_add_executable(tst_json tst_json.cpp)
 target_include_directories(tst_json PRIVATE ../src)
 target_link_libraries(tst_json PRIVATE Qt6::Test driftcore)
-add_test(NAME Json COMMAND tst_json)
+drift_add_test(NAME Json COMMAND tst_json)
 
 # MCP JSON pinned byte for byte (tests/data/mcp-golden). Links driftapp like tst_editorstate, so
 # every app controller (and the tst_mcp source list's dispatcher and MCP controller) is already in.
@@ -489,7 +509,7 @@ target_include_directories(tst_mcp_golden PRIVATE ../src)
 target_link_libraries(tst_mcp_golden PRIVATE Qt6::Test Qt6::Gui Qt6::Quick Qt6::Multimedia Qt6::Concurrent Qt6::Network drifttestapp driftapp driftcore driftengine)
 target_compile_definitions(tst_mcp_golden PRIVATE DRIFT_VERSION="${PROJECT_VERSION}"
     DRIFT_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")
-add_test(NAME McpGolden COMMAND tst_mcp_golden)
+drift_add_test(NAME McpGolden COMMAND tst_mcp_golden)
 drift_copy_effects(tst_mcp_golden)
 drift_copy_audio_effects(tst_mcp_golden)
 drift_copy_transitions(tst_mcp_golden)
@@ -511,7 +531,7 @@ qt_add_resources(tst_thememanager "drift_themes"
         "${CMAKE_SOURCE_DIR}/resources/themes/frost.json"
         "${CMAKE_SOURCE_DIR}/resources/themes/theme.schema.json"
 )
-add_test(NAME ThemeManager COMMAND tst_thememanager)
+drift_add_test(NAME ThemeManager COMMAND tst_thememanager)
 set_tests_properties(ThemeManager PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
 # Runs lupdate and fails if i18n/*.ts would change — i.e. someone added qsTr/tr and
@@ -519,7 +539,7 @@ set_tests_properties(ThemeManager PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscr
 # parse QML: there the test would rewrite the checkout's catalogs without their QML strings
 # before failing on the diff it caused itself (#167).
 if(DRIFT_LUPDATE_HAS_QML)
-    add_test(NAME Translations
+    drift_add_test(NAME Translations
         COMMAND ${CMAKE_COMMAND}
             -DSOURCE_DIR=${CMAKE_SOURCE_DIR}
             -DBINARY_DIR=${CMAKE_BINARY_DIR}
@@ -554,7 +574,7 @@ qt_add_resources(tst_windowbackdrop "drift_themes"
         "${CMAKE_SOURCE_DIR}/resources/themes/frost.json"
         "${CMAKE_SOURCE_DIR}/resources/themes/theme.schema.json"
 )
-add_test(NAME WindowBackdrop COMMAND tst_windowbackdrop)
+drift_add_test(NAME WindowBackdrop COMMAND tst_windowbackdrop)
 set_tests_properties(WindowBackdrop PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
 qt_add_executable(tst_workspacestore tst_workspacestore.cpp ../src/app/editor/WorkspaceStore.cpp)
@@ -567,24 +587,24 @@ qt_add_resources(tst_workspacestore "workspace_presets"
     BASE ../resources/workspaces
     FILES ${DRIFT_WORKSPACE_PRESET_FILES}
 )
-add_test(NAME WorkspaceStore COMMAND tst_workspacestore)
+drift_add_test(NAME WorkspaceStore COMMAND tst_workspacestore)
 
 qt_add_executable(tst_presetstores tst_presetstores.cpp ../src/app/crash/CrashStore.cpp)
 target_include_directories(tst_presetstores PRIVATE ../src)
 target_link_libraries(tst_presetstores PRIVATE Qt6::Test Qt6::Core driftcore)
-add_test(NAME PresetStores COMMAND tst_presetstores)
+drift_add_test(NAME PresetStores COMMAND tst_presetstores)
 
 qt_add_executable(tst_voicelibrary tst_voicelibrary.cpp)
 target_include_directories(tst_voicelibrary PRIVATE ../src)
 target_link_libraries(tst_voicelibrary PRIVATE Qt6::Test Qt6::Gui Qt6::Quick Qt6::Multimedia Qt6::Concurrent Qt6::Network drifttestapp driftapp driftcore driftengine)
 target_compile_definitions(tst_voicelibrary PRIVATE DRIFT_VERSION="${PROJECT_VERSION}")
-add_test(NAME VoiceLibrary COMMAND tst_voicelibrary)
+drift_add_test(NAME VoiceLibrary COMMAND tst_voicelibrary)
 set_tests_properties(VoiceLibrary PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
 # The Qt target, not find_program: distros that ship Qt 5 next to Qt 6 put Qt 5's qmltestrunner
 # on PATH in the same bin directory.
 if(TARGET Qt6::qmltestrunner)
-    add_test(NAME MarkerNameInput COMMAND Qt6::qmltestrunner
+    drift_add_test(NAME MarkerNameInput COMMAND Qt6::qmltestrunner
         -input "${CMAKE_CURRENT_SOURCE_DIR}/qml/markers")
     set_tests_properties(MarkerNameInput PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 endif()
@@ -597,12 +617,12 @@ qt_add_executable(tst_searchindex tst_searchindex.cpp ../src/app/editor/SearchIn
 target_include_directories(tst_searchindex PRIVATE ../src)
 target_link_libraries(tst_searchindex PRIVATE Qt6::Test Qt6::Core)
 target_compile_definitions(tst_searchindex PRIVATE DRIFT_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
-add_test(NAME SearchIndex COMMAND tst_searchindex)
+drift_add_test(NAME SearchIndex COMMAND tst_searchindex)
 
 qt_add_executable(tst_tracking tst_tracking.cpp ../src/engine/tracking/MotionTracking.cpp)
 target_include_directories(tst_tracking PRIVATE ../src)
 target_link_libraries(tst_tracking PRIVATE Qt6::Test Qt6::Core Qt6::Gui)
-add_test(NAME Tracking COMMAND tst_tracking)
+drift_add_test(NAME Tracking COMMAND tst_tracking)
 
 qt_add_executable(tst_generators tst_generators.cpp)
 target_include_directories(tst_generators PRIVATE ../src)
@@ -611,7 +631,7 @@ if(DRIFT_WITH_SKIA)
     target_link_libraries(tst_generators PRIVATE Skia::Skia)
     target_compile_definitions(tst_generators PRIVATE DRIFT_WITH_SKIA)
 endif()
-add_test(NAME Generators COMMAND tst_generators)
+drift_add_test(NAME Generators COMMAND tst_generators)
 
 qt_add_executable(tst_procedural tst_procedural.cpp)
 target_include_directories(tst_procedural PRIVATE ../src)
@@ -619,65 +639,65 @@ target_link_libraries(tst_procedural PRIVATE Qt6::Test driftprocedural)
 if(DRIFT_SYSTEM_LUA)
     target_compile_definitions(tst_procedural PRIVATE DRIFT_SYSTEM_LUA=1)
 endif()
-add_test(NAME Procedural COMMAND tst_procedural)
+drift_add_test(NAME Procedural COMMAND tst_procedural)
 
 qt_add_executable(tst_proceduralpackages tst_proceduralpackages.cpp)
 target_include_directories(tst_proceduralpackages PRIVATE ../src)
 target_link_libraries(tst_proceduralpackages PRIVATE Qt6::Test driftengine driftcore)
-add_test(NAME ProceduralPackages COMMAND tst_proceduralpackages)
+drift_add_test(NAME ProceduralPackages COMMAND tst_proceduralpackages)
 
 qt_add_executable(tst_animationpackage tst_animationpackage.cpp)
 target_include_directories(tst_animationpackage PRIVATE ../src)
 target_link_libraries(tst_animationpackage PRIVATE Qt6::Test driftengine driftcore)
 target_compile_definitions(tst_animationpackage PRIVATE
     DRIFT_TEST_ANIMATIONS_DIR="${CMAKE_SOURCE_DIR}/animations")
-add_test(NAME AnimationPackage COMMAND tst_animationpackage)
+drift_add_test(NAME AnimationPackage COMMAND tst_animationpackage)
 
 qt_add_executable(tst_forgedraft tst_forgedraft.cpp
     ../src/app/forge/ForgeDraft.cpp
     ../src/app/forge/ForgePreview.cpp)
 target_include_directories(tst_forgedraft PRIVATE ../src)
 target_link_libraries(tst_forgedraft PRIVATE Qt6::Test driftengine driftcore)
-add_test(NAME ForgeDraft COMMAND tst_forgedraft)
+drift_add_test(NAME ForgeDraft COMMAND tst_forgedraft)
 
 qt_add_executable(tst_forgedoc tst_forgedoc.cpp)
 target_include_directories(tst_forgedoc PRIVATE ../src)
 target_link_libraries(tst_forgedoc PRIVATE Qt6::Test driftforge)
 target_compile_definitions(tst_forgedoc PRIVATE
     DRIFT_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")
-add_test(NAME ForgeDoc COMMAND tst_forgedoc)
+drift_add_test(NAME ForgeDoc COMMAND tst_forgedoc)
 
 qt_add_executable(tst_nodegraphmodels tst_nodegraphmodels.cpp)
 target_include_directories(tst_nodegraphmodels PRIVATE ../src)
 target_link_libraries(tst_nodegraphmodels PRIVATE Qt6::Test Qt6::Core Qt6::Qml drifttestnodegraph)
-add_test(NAME NodeGraphModels COMMAND tst_nodegraphmodels)
+drift_add_test(NAME NodeGraphModels COMMAND tst_nodegraphmodels)
 
 qt_add_executable(tst_forgecompiler tst_forgecompiler.cpp)
 target_include_directories(tst_forgecompiler PRIVATE ../src)
 target_link_libraries(tst_forgecompiler PRIVATE Qt6::Test driftforge)
 target_compile_definitions(tst_forgecompiler PRIVATE
     DRIFT_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")
-add_test(NAME ForgeCompiler COMMAND tst_forgecompiler)
+drift_add_test(NAME ForgeCompiler COMMAND tst_forgecompiler)
 
 qt_add_executable(tst_forgeexport tst_forgeexport.cpp)
 target_include_directories(tst_forgeexport PRIVATE ../src)
 target_link_libraries(tst_forgeexport PRIVATE Qt6::Test driftforge)
 target_compile_definitions(tst_forgeexport PRIVATE
     DRIFT_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")
-add_test(NAME ForgeExport COMMAND tst_forgeexport)
+drift_add_test(NAME ForgeExport COMMAND tst_forgeexport)
 
 qt_add_executable(tst_audioforge tst_audioforge.cpp)
 target_include_directories(tst_audioforge PRIVATE ../src)
 target_link_libraries(tst_audioforge PRIVATE Qt6::Test driftforge)
 target_compile_definitions(tst_audioforge PRIVATE
     DRIFT_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")
-add_test(NAME AudioForge COMMAND tst_audioforge)
+drift_add_test(NAME AudioForge COMMAND tst_audioforge)
 
 qt_add_executable(tst_forgegraphmapping tst_forgegraphmapping.cpp
     ../src/app/forge/ForgeGraphMapping.cpp)
 target_include_directories(tst_forgegraphmapping PRIVATE ../src)
 target_link_libraries(tst_forgegraphmapping PRIVATE Qt6::Test Qt6::Gui Qt6::Qml drifttestnodegraph driftforge)
-add_test(NAME ForgeGraphMapping COMMAND tst_forgegraphmapping)
+drift_add_test(NAME ForgeGraphMapping COMMAND tst_forgegraphmapping)
 
 qt_add_executable(tst_audioforgemapping tst_audioforgemapping.cpp
     ../src/app/forge/audio/RackGraphMapping.cpp)
@@ -685,12 +705,12 @@ target_include_directories(tst_audioforgemapping PRIVATE ../src)
 target_link_libraries(tst_audioforgemapping PRIVATE Qt6::Test Qt6::Gui Qt6::Qml drifttestnodegraph driftforge)
 target_compile_definitions(tst_audioforgemapping PRIVATE
     DRIFT_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")
-add_test(NAME AudioForgeMapping COMMAND tst_audioforgemapping)
+drift_add_test(NAME AudioForgeMapping COMMAND tst_audioforgemapping)
 
 qt_add_executable(tst_transform3d tst_transform3d.cpp)
 target_include_directories(tst_transform3d PRIVATE ../src)
 target_link_libraries(tst_transform3d PRIVATE Qt6::Test Qt6::Gui driftengine driftcore)
-add_test(NAME Transform3d COMMAND tst_transform3d)
+drift_add_test(NAME Transform3d COMMAND tst_transform3d)
 
 qt_add_executable(tst_crashreport
     tst_crashreport.cpp
@@ -701,7 +721,7 @@ qt_add_executable(tst_crashreport
     ../src/app/crash/LogScrubber.cpp)
 target_include_directories(tst_crashreport PRIVATE ../src)
 target_link_libraries(tst_crashreport PRIVATE Qt6::Test Qt6::Core driftcore ${DRIFT_ZSTD_TARGET})
-add_test(NAME CrashReport COMMAND tst_crashreport)
+drift_add_test(NAME CrashReport COMMAND tst_crashreport)
 
 if(UNIX AND NOT ANDROID AND NOT EMSCRIPTEN)
     qt_add_executable(tst_crashhandler_posix
@@ -709,7 +729,7 @@ if(UNIX AND NOT ANDROID AND NOT EMSCRIPTEN)
         ../src/app/platform/CrashHandler_posix.cpp)
     target_include_directories(tst_crashhandler_posix PRIVATE ../src)
     target_link_libraries(tst_crashhandler_posix PRIVATE Qt6::Test Qt6::Core)
-    add_test(NAME CrashHandlerPosix COMMAND tst_crashhandler_posix)
+    drift_add_test(NAME CrashHandlerPosix COMMAND tst_crashhandler_posix)
 endif()
 
 # MSVC caps an object file at 65,535 sections and the big test translation units reach it: every
@@ -731,33 +751,33 @@ qt_add_executable(tst_commandbar tst_commandbar.cpp)
 target_include_directories(tst_commandbar PRIVATE ../src)
 target_link_libraries(tst_commandbar PRIVATE Qt6::Test Qt6::Gui Qt6::Quick Qt6::Multimedia Qt6::Concurrent Qt6::Network drifttestapp driftapp driftcore driftengine driftsurfaces)
 target_compile_definitions(tst_commandbar PRIVATE DRIFT_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data" DRIFT_VERSION="${PROJECT_VERSION}")
-add_test(NAME CommandBar COMMAND tst_commandbar)
+drift_add_test(NAME CommandBar COMMAND tst_commandbar)
 
 qt_add_executable(tst_controlsurfaces tst_controlsurfaces.cpp)
 target_include_directories(tst_controlsurfaces PRIVATE ../src)
 target_link_libraries(tst_controlsurfaces PRIVATE Qt6::Test Qt6::Core driftsurfaces)
-add_test(NAME ControlSurfaces COMMAND tst_controlsurfaces)
+drift_add_test(NAME ControlSurfaces COMMAND tst_controlsurfaces)
 
 qt_add_executable(tst_midisurfaces tst_midisurfaces.cpp)
 target_include_directories(tst_midisurfaces PRIVATE ../src)
 target_link_libraries(tst_midisurfaces PRIVATE Qt6::Test Qt6::Core driftsurfaces)
-add_test(NAME MidiSurfaces COMMAND tst_midisurfaces)
+drift_add_test(NAME MidiSurfaces COMMAND tst_midisurfaces)
 
 qt_add_executable(tst_osc tst_osc.cpp)
 target_include_directories(tst_osc PRIVATE ../src)
 target_link_libraries(tst_osc PRIVATE Qt6::Test Qt6::Core Qt6::Network driftsurfaces)
-add_test(NAME Osc COMMAND tst_osc)
+drift_add_test(NAME Osc COMMAND tst_osc)
 
 qt_add_executable(tst_remote tst_remote.cpp)
 target_include_directories(tst_remote PRIVATE ../src)
 target_link_libraries(tst_remote PRIVATE Qt6::Test Qt6::Core Qt6::Network driftsurfaces)
-add_test(NAME Remote COMMAND tst_remote)
+drift_add_test(NAME Remote COMMAND tst_remote)
 
 qt_add_executable(tst_projectfolder tst_projectfolder.cpp)
 target_include_directories(tst_projectfolder PRIVATE ../src)
 target_link_libraries(tst_projectfolder PRIVATE Qt6::Test driftcore driftengine)
 target_compile_definitions(tst_projectfolder PRIVATE DRIFT_TEST_DATA_DIR="${CMAKE_SOURCE_DIR}/tests/data")
-add_test(NAME ProjectFolder COMMAND tst_projectfolder)
+drift_add_test(NAME ProjectFolder COMMAND tst_projectfolder)
 
 if(NOT ANDROID AND NOT EMSCRIPTEN)
     # drifttestapp is what driftapp's MCP and marketplace objects need once RenderTask pulls them in.
@@ -765,7 +785,7 @@ if(NOT ANDROID AND NOT EMSCRIPTEN)
     target_include_directories(tst_farm PRIVATE ../src)
     target_link_libraries(tst_farm PRIVATE Qt6::Test Qt6::Gui Qt6::Quick Qt6::Multimedia Qt6::Concurrent Qt6::Network drifttestapp driftapp driftcore driftengine)
     target_compile_definitions(tst_farm PRIVATE DRIFT_VERSION="${PROJECT_VERSION}")
-    add_test(NAME Farm COMMAND tst_farm)
+    drift_add_test(NAME Farm COMMAND tst_farm)
 endif()
 
 # User-level behaviour cases (timeline.header.resize, export.cancel, ...), one function per case
@@ -808,10 +828,182 @@ qt_add_resources(tst_scenarios "scenario_search_index"
     BASE ../resources
     FILES ../resources/search-index.json
 )
-add_test(NAME Scenarios COMMAND tst_scenarios)
+drift_add_test(NAME Scenarios COMMAND tst_scenarios)
 drift_copy_effects(tst_scenarios)
 drift_copy_audio_effects(tst_scenarios)
 drift_copy_transitions(tst_scenarios)
+
+# scripts/dev/verify.py runs `qtest` suites itself to pass them QtTest's -o options for case-level
+# XML; ctest has no per-test extra arguments. Every test registered above is a QtTest binary
+# (qmltestrunner takes the same options) except the Translations CMake script.
+get_directory_property(_drift_qtest_suites TESTS)
+list(REMOVE_ITEM _drift_qtest_suites Translations)
+set_property(TEST ${_drift_qtest_suites} APPEND PROPERTY LABELS qtest)
+
+# Aggregate targets for test-only builds: they depend on the test executables and nothing else, so
+# they never build drift, the QML cache or tools/. The quick set is read from verification.json.
+get_directory_property(_drift_test_targets BUILDSYSTEM_TARGETS)
+set(_drift_exe_targets "")
+foreach(_t IN LISTS _drift_test_targets)
+    get_target_property(_type ${_t} TYPE)
+    if(_type STREQUAL "EXECUTABLE")
+        list(APPEND _drift_exe_targets ${_t})
+    endif()
+endforeach()
+
+set(_drift_policy "${CMAKE_SOURCE_DIR}/tests/verification.json")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${_drift_policy}")
+file(READ "${_drift_policy}" _drift_policy_json)
+string(JSON _drift_quick_suites GET "${_drift_policy_json}" profiles quick requiredSuites)
+string(JSON _drift_quick_count LENGTH "${_drift_quick_suites}")
+set(_drift_quick_names "")
+math(EXPR _last "${_drift_quick_count} - 1")
+foreach(_i RANGE ${_last})
+    string(JSON _suite GET "${_drift_quick_suites}" ${_i})
+    list(APPEND _drift_quick_names "${_suite}")
+endforeach()
+
+# Parallel CTest. verification.json "parallel" classifies what each suite shares with other
+# processes, and the classes become CTest properties, so `ctest -j` and `verify.py quick --jobs`
+# keep conflicting suites apart:
+#   profile  RESOURCE_LOCK drift_profile where the environment below cannot isolate Qt's app data
+#   gpu      RESOURCE_LOCK gpu: one suite drives the GL driver at a time
+#   port     RESOURCE_LOCK port_<n> for each fixed port listed in "ports"
+#   encoder  PROCESSORS 2: the ffmpeg CLI and libx264 start a thread per core
+#   pure     nothing
+# A suite without an entry is unreviewed and takes the drift_profile lock on every platform.
+#
+# Every suite also runs with its own temp directory, and on non-Apple Unix its own HOME and XDG_*
+# directories, under <build>/test-home/<suite>. QStandardPaths' test mode keeps its stores in
+# $HOME/.qttest and ignores XDG; QSettings and the normal locations follow XDG. A suite never runs
+# concurrently with itself, so a per-suite directory is unique per invocation. Windows keeps
+# settings in the registry and known folders and macOS in CFPreferences, neither of which these
+# variables move, so profile suites stay locked there. XDG_RUNTIME_DIR is left alone: it holds the
+# Wayland and PulseAudio sockets, and Qt rejects a runtime directory that is not 0700.
+if(UNIX AND NOT APPLE)
+    set(_drift_env_isolates_profile TRUE)
+else()
+    set(_drift_env_isolates_profile FALSE)
+endif()
+string(JSON _drift_parallel GET "${_drift_policy_json}" parallel)
+get_directory_property(_drift_parallel_tests TESTS)
+set(_drift_unreviewed "")
+foreach(_test IN LISTS _drift_parallel_tests)
+    set(_home "${CMAKE_BINARY_DIR}/test-home/${_test}")
+    set(_env "TMPDIR=${_home}/tmp")
+    set(_dirs tmp)
+    if(WIN32)
+        list(APPEND _env "TMP=${_home}/tmp" "TEMP=${_home}/tmp")
+    elseif(NOT APPLE)
+        list(APPEND _env "HOME=${_home}/home" "XDG_CONFIG_HOME=${_home}/config" "XDG_DATA_HOME=${_home}/data"
+             "XDG_CACHE_HOME=${_home}/cache" "XDG_STATE_HOME=${_home}/state")
+        list(APPEND _dirs home config data cache state)
+    endif()
+    foreach(_d IN LISTS _dirs)
+        file(MAKE_DIRECTORY "${_home}/${_d}")
+    endforeach()
+    set_property(TEST ${_test} APPEND PROPERTY ENVIRONMENT ${_env})
+
+    # The vidstab suites need DWARF unwinding so LSan sees libavfilter.so past pinned FFmpeg's
+    # -fomit-frame-pointer av_malloc; enabling it globally makes allocation-heavy suites like
+    # ThemeManager ~60x slower and trips their cycle-detection time bounds.
+    if("address" IN_LIST DRIFT_SANITIZE AND (_test STREQUAL "Engine" OR _test STREQUAL "EditorState"))
+        set_property(TEST ${_test} APPEND PROPERTY ENVIRONMENT_MODIFICATION
+            "ASAN_OPTIONS=path_list_append:fast_unwind_on_malloc=0")
+    endif()
+
+    string(JSON _entry ERROR_VARIABLE _missing GET "${_drift_parallel}" "${_test}")
+    if(_missing)
+        list(APPEND _drift_unreviewed ${_test})
+        set_property(TEST ${_test} PROPERTY RESOURCE_LOCK drift_profile)
+        continue()
+    endif()
+    string(JSON _classes GET "${_entry}" isolation)
+    string(JSON _class_count LENGTH "${_classes}")
+    if(_class_count EQUAL 0)
+        message(FATAL_ERROR "verification.json parallel.${_test}.isolation is empty; use [\"pure\"]")
+    endif()
+    set(_locks "")
+    math(EXPR _class_last "${_class_count} - 1")
+    foreach(_i RANGE ${_class_last})
+        string(JSON _class GET "${_classes}" ${_i})
+        if(_class STREQUAL "profile")
+            if(NOT _drift_env_isolates_profile)
+                list(APPEND _locks drift_profile)
+            endif()
+        elseif(_class STREQUAL "gpu")
+            list(APPEND _locks gpu)
+        elseif(_class STREQUAL "port")
+            string(JSON _ports GET "${_entry}" ports)
+            string(JSON _port_count LENGTH "${_ports}")
+            math(EXPR _port_last "${_port_count} - 1")
+            foreach(_p RANGE ${_port_last})
+                string(JSON _port GET "${_ports}" ${_p})
+                list(APPEND _locks "port_${_port}")
+            endforeach()
+        elseif(_class STREQUAL "encoder")
+            set_property(TEST ${_test} PROPERTY PROCESSORS 2)
+        elseif(NOT _class STREQUAL "pure")
+            message(FATAL_ERROR "verification.json parallel.${_test}: unknown isolation class '${_class}' "
+                                "(valid: pure, profile, gpu, port, encoder)")
+        endif()
+    endforeach()
+    if(_locks)
+        set_property(TEST ${_test} PROPERTY RESOURCE_LOCK ${_locks})
+    endif()
+endforeach()
+if(_drift_unreviewed)
+    message(STATUS "Tests without a verification.json parallel entry (locked as drift_profile): ${_drift_unreviewed}")
+endif()
+
+# CTest name -> executable target, or null for tests that run something else (Translations' cmake -P,
+# qmltestrunner's imported target).
+set(_drift_test_map "")
+set(_drift_quick_targets "")
+get_directory_property(_drift_all_tests TESTS)
+foreach(_test IN LISTS _drift_all_tests)
+    get_property(_target GLOBAL PROPERTY "DRIFT_TEST_TARGET_${_test}")
+    if(NOT _target IN_LIST _drift_exe_targets)
+        set(_target "")
+    endif()
+    if(_target STREQUAL "")
+        list(APPEND _drift_test_map "\"${_test}\": null")
+    else()
+        list(APPEND _drift_test_map "\"${_test}\": \"${_target}\"")
+        if(_test IN_LIST _drift_quick_names)
+            list(APPEND _drift_quick_targets ${_target})
+        endif()
+    endif()
+endforeach()
+
+# Sources per executable, relative to the source tree, for verify.py --changed. Generated and
+# generator-expression sources are skipped: they are not edited by hand.
+set(_drift_source_map "")
+foreach(_t IN LISTS _drift_exe_targets)
+    get_target_property(_srcs ${_t} SOURCES)
+    set(_rel "")
+    foreach(_s IN LISTS _srcs)
+        if(_s MATCHES "^\\$<")
+            continue()
+        endif()
+        cmake_path(ABSOLUTE_PATH _s BASE_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}" NORMALIZE OUTPUT_VARIABLE _abs)
+        file(RELATIVE_PATH _r "${CMAKE_SOURCE_DIR}" "${_abs}")
+        list(APPEND _rel "\"${_r}\"")
+    endforeach()
+    list(JOIN _rel ", " _rel)
+    list(APPEND _drift_source_map "\"${_t}\": [${_rel}]")
+endforeach()
+
+list(JOIN _drift_test_map ",\n    " _drift_test_map)
+list(JOIN _drift_source_map ",\n    " _drift_source_map)
+file(GENERATE OUTPUT "${CMAKE_BINARY_DIR}/verification-targets.json" CONTENT
+"{\n  \"tests\": {\n    ${_drift_test_map}\n  },\n  \"sources\": {\n    ${_drift_source_map}\n  }\n}\n")
+
+add_custom_target(drift_tests_all)
+add_dependencies(drift_tests_all ${_drift_exe_targets})
+add_custom_target(drift_tests_quick)
+list(REMOVE_DUPLICATES _drift_quick_targets)
+add_dependencies(drift_tests_quick ${_drift_quick_targets})
 
 if(DRIFT_FUZZ)
     add_subdirectory(fuzz)
