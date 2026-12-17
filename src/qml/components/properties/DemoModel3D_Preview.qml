@@ -6,7 +6,7 @@ Item {
     implicitWidth: 1600
     implicitHeight: 800
 
-    readonly property string demo: "/tmp/Drift Demo"
+    readonly property string demo: PreviewMediaDir
     property string tid: ""
     property bool started: false
     property bool settled: false
@@ -17,10 +17,9 @@ Item {
     }
 
     function setup() {
-            const r = EditorState.addModel3dClip(root.demo + "/BoxAnimated.glb", 0, 0,
-                                                 [{ "key": "rotX", "value": 25 }, { "key": "rotY", "value": -35 },
-                                                  { "key": "scale", "value": 0.55 }])
-            console.error("model3d " + r.report.ok + " " + r.report.error)
+            EditorState.addModel3dClip(root.demo + "/../model/BoxAnimated.glb", 0, 0,
+                                         [{ "key": "rotX", "value": 25 }, { "key": "rotY", "value": -35 },
+                                          { "key": "scale", "value": 0.55 }])
             EditorState.selectClip(0, 0)
     }
 

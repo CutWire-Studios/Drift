@@ -13,16 +13,22 @@ Item {
 
     PreviewMockData {
         id: mock
+
+        onReadyChanged: if (ready)
+            AssetLibrary.importUrlsAsync(["file://" + encodeURI(root.stereoPath)])
     }
 
-    // The sample videos have no audio, so the stereo music.mp3 goes on an audio track: the button
-    // only shows on a track whose audio has more than one channel.
+    // The sample videos have no audio and music.mp3 is mono, so a stereo impulse response from the
+    // source tree goes on an audio track: the button only shows on a track whose audio has more than
+    // one channel.
+    readonly property string stereoPath: PreviewMediaDir + "/../../../resources/forge/ir/hall.wav"
+
     Timer {
         interval: 100
         repeat: true
         running: mock.ready && root.musicTrack < 0
         onTriggered: {
-            const asset = AssetLibrary.indexOfId(AssetLibrary.assetIdForPath(PreviewMediaDir + "/music.mp3"))
+            const asset = AssetLibrary.indexOfId(AssetLibrary.assetIdForPath(root.stereoPath))
             if (asset < 0 || AssetLibrary.isImportPending(AssetLibrary.assetIdAt(asset)))
                 return
             // The mock project has video tracks only, so the music gets an audio track of its own.

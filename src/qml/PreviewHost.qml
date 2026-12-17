@@ -8,20 +8,38 @@ Window {
     id: root
 
     required property string componentName
-    // Set by --preview-shot: save <shotDir>/<componentName>.png once drawn, then close.
+    // --preview-file: a fixture outside the Drift module, loaded instead of componentName's.
+    property url fixtureUrl
+    // Set by --preview-shot: present() saves <shotDir>/<componentName>.png. Empty for --preview-load-only.
     property string shotDir: ""
-    // Read by main() after the event loop ends, for the exit code.
-    property bool shotOk: false
     property string errorText: ""
 
+    // Read by QmlRunCheck (src/app/QmlRunCheck.cpp), which drives the phases of an automated run.
+    readonly property bool fixtureActive: loader.status === Loader.Ready && loader.item !== null
+    // Fixtures are arbitrary components: Loader.item is a QObject to qmllint, and previewReady,
+    // expectedDiagnostics and implicit sizes are looked up on the loaded fixture at runtime.
+    // qmllint disable missing-property
+    // A fixture with async setup (imports, probes) holds previewReady false until it is done.
+    readonly property bool fixtureReady: fixtureActive && loader.item.previewReady !== false
+    // Diagnostics a fixture raises on purpose, as [{ message: "substring", count: n }].
+    readonly property string expectedDiagnostics: fixtureActive && loader.item.expectedDiagnostics !== undefined
+                                                  ? JSON.stringify(loader.item.expectedDiagnostics) : "[]"
+    // qmllint enable missing-property
+    property bool finished: false
+
     function resolve() {
-        const fixture = Qt.createComponent("Drift", root.componentName + "_Preview", Component.PreferSynchronous)
-        // Fall back only when there is no fixture; a fixture that fails to compile is the error to show.
-        const noFixture = fixture.status === Component.Error
-                          && fixture.errorString().includes("contains no type named")
-        const component = noFixture
-                          ? Qt.createComponent("Drift", root.componentName, Component.PreferSynchronous)
-                          : fixture
+        let component
+        if (root.fixtureUrl.toString().length > 0) {
+            component = Qt.createComponent(root.fixtureUrl, Component.PreferSynchronous)
+        } else {
+            const fixture = Qt.createComponent("Drift", root.componentName + "_Preview", Component.PreferSynchronous)
+            // Fall back only when there is no fixture; a fixture that fails to compile is the error to show.
+            const noFixture = fixture.status === Component.Error
+                              && fixture.errorString().includes("contains no type named")
+            component = noFixture
+                        ? Qt.createComponent("Drift", root.componentName, Component.PreferSynchronous)
+                        : fixture
+        }
         if (component.status === Component.Ready)
             return component
         root.errorText = component.errorString()
@@ -40,51 +58,35 @@ Window {
     title: "%1 — preview".arg(root.componentName)
     color: Theme.c.previewHost.background
 
-    onFrameSwapped: {
-        if (root.shotDir.length > 0 && !shotTimer.running && !shotTimer.fired)
-            shotTimer.start()
-    }
-
-    // Image providers and Loaders inside the component finish a few frames after the first.
-    Timer {
-        id: shotTimer
-
-        property bool fired: false
-
-        // A fixture with async setup (imports, probes) sets previewReady to false until it is done.
-        property int waited: 0
-
-        interval: 250
-        repeat: true
-        onTriggered: {
-            const pending = loader.item && loader.item.previewReady === false
-            if (pending && waited < 60) {
-                waited += 1
-                return
-            }
-            stop()
-            fired = true
-            const path = root.shotDir + "/" + root.componentName + ".png"
-            // A ToolWindow keeps its content in a Window of its own, so grab that window's content.
-            const tool = root.toolWindowOf(loader.item)
-            const toolWindow = tool && tool._host ? tool : null
-            // A Popup (dialog) draws in the overlay, outside the stage. Its background's parent is the
-            // popup item, sized to the dialog, so grabbing that takes the dialog alone.
-            const popup = !toolWindow && tool && tool.open !== undefined && tool.background ? tool : null
-            const target = toolWindow ? toolWindow._host.contentItem
-                                      : popup ? popup.background.parent : stage
-            target.grabToImage(result => {
-                const saved = result.saveToFile(path)
-                if (!saved)
-                    console.error("preview " + root.componentName + ": could not write " + path)
-                root.shotOk = saved && root.errorText.length === 0
-                if (toolWindow)
-                    toolWindow.close()
-                if (popup)
-                    popup.close()
-                root.close()
-            })
+    // Called by QmlRunCheck once a frame was presented after fixtureReady: saves the shot unless
+    // this is a load-only run, then closes.
+    function present() {
+        // A ToolWindow keeps its content in a Window of its own, so grab that window's content.
+        const tool = root.toolWindowOf(loader.item)
+        const toolWindow = tool && tool._host ? tool : null
+        // A Popup (dialog) draws in the overlay, outside the stage. Its background's parent is the
+        // popup item, sized to the dialog, so grabbing that takes the dialog alone.
+        const popup = !toolWindow && tool && tool.open !== undefined && tool.background ? tool : null
+        const done = () => {
+            if (toolWindow)
+                toolWindow.close()
+            if (popup)
+                popup.close()
+            root.finished = true
+            root.close()
         }
+        if (root.shotDir.length === 0) {
+            done()
+            return
+        }
+        const path = root.shotDir + "/" + root.componentName + ".png"
+        const target = toolWindow ? toolWindow._host.contentItem
+                                  : popup ? popup.background.parent : stage
+        target.grabToImage(result => {
+            if (!result.saveToFile(path))
+                root.errorText = "could not write " + path
+            done()
+        })
     }
 
     // Grabbed for --preview-shot; the window colour is not part of an item grab.
@@ -93,8 +95,10 @@ Window {
 
         // Sized to the content, not the window: a tiling WM may not give the window its requested
         // size, and the shot must still show the whole component.
+        // qmllint disable missing-property
         width: loader.item && loader.item.implicitWidth > 0 ? loader.item.implicitWidth : root.width
         height: loader.item && loader.item.implicitHeight > 0 ? loader.item.implicitHeight : root.height
+        // qmllint enable missing-property
 
         Rectangle {
             anchors.fill: parent
@@ -122,10 +126,12 @@ Window {
                     tool.open()
                 else if (tool && typeof tool.show === "function")
                     tool.show()
+                // qmllint disable missing-property
                 if (item && item.implicitWidth > 0 && item.implicitHeight > 0) {
                     root.width = item.implicitWidth
                     root.height = item.implicitHeight
                 }
+                // qmllint enable missing-property
             }
         }
 

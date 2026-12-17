@@ -6,7 +6,7 @@ Item {
     implicitWidth: 900
     implicitHeight: 720
 
-    readonly property string demo: "/tmp/Drift Demo"
+    readonly property string demo: PreviewMediaDir
     property string tid: ""
     property bool started: false
     property bool settled: false
@@ -32,7 +32,6 @@ Item {
                 {pos: 0.65, speed: 0.35, inDx: 0, inDy: 0, outDx: 0, outDy: 0, corner: false},
                 {pos: 1, speed: 1, inDx: 0, inDy: 0, outDx: 0, outDy: 0, corner: false}])
             speedCurveWindow.points = EditorState.speedCurve.points
-            console.error("speed pts " + JSON.stringify(EditorState.speedCurve.points))
     }
 
     Component.onCompleted: AssetLibrary.importUrlsAsync(

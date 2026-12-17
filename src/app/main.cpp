@@ -14,6 +14,7 @@
 #if !defined(Q_OS_ANDROID) && !defined(Q_OS_WASM)
 #include "app/ProjectDirCli.h"
 #endif
+#include "app/QmlRunCheck.h"
 #include "app/mcp/McpController.h"
 #include "engine/packages/assets/EmojiCatalog.h"
 #include "engine/packages/assets/FontCatalog.h"
@@ -131,6 +132,7 @@
 #include <QtQml/qqml.h>
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QUrl>
 
 #include <algorithm>
@@ -660,7 +662,7 @@ private:
 
 } // namespace
 
-int main(int argc, char *argv[])
+static int runDrift(int argc, char *argv[])
 {
     forceStderrLogging();
     applyLogLevel(verboseLoggingRequested(argc, argv));
@@ -829,26 +831,55 @@ int main(int argc, char *argv[])
 
     // --preview=Name[,Name...], repeatable: open those QML components, one per window, instead of
     // the editor. The `=` keeps the names from being taken for a startup project path.
+    // --preview-file=<path> opens a fixture file from outside the module (tests/qml-harness).
     // --preview-shot=<dir> saves each as <dir>/<Name>.png and exits; see docs/qml-previews.md.
+    // --preview-load-only renders and checks each preview without saving it; with --preview-shot,
+    // only a failing preview is saved, as <dir>/<Name>.failure.png.
+    // --smoke-load opens the editor, waits for its first frame after it is ready and closes it.
+    // Those runs fail on any QML diagnostic (QmlRunCheck), write them to --diagnostics-out=<file>
+    // and give up after --watchdog=<seconds>.
     QStringList previewNames;
+    QStringList previewFiles;
     QString previewShotDir;
-#ifdef DRIFT_QML_PREVIEWS
+    bool previewLoadOnly = false;
+    bool smokeLoad = false;
+    QString diagnosticsOut;
+    int watchdogSeconds = 60;
     {
         const QStringList args = app.arguments();
         for (const QString &arg : args) {
+#ifdef DRIFT_QML_PREVIEWS
             if (arg.startsWith(QLatin1String("--preview=")))
                 previewNames += arg.mid(10).split(QLatin1Char(','), Qt::SkipEmptyParts);
+            else if (arg.startsWith(QLatin1String("--preview-file=")))
+                previewFiles += QDir(arg.mid(15)).absolutePath();
             else if (arg.startsWith(QLatin1String("--preview-shot=")))
                 previewShotDir = QDir(arg.mid(15)).absolutePath();
+            else if (arg == QLatin1String("--preview-load-only"))
+                previewLoadOnly = true;
+#endif
+            if (arg == QLatin1String("--smoke-load"))
+                smokeLoad = true;
+            else if (arg.startsWith(QLatin1String("--diagnostics-out=")))
+                diagnosticsOut = QDir(arg.mid(18)).absolutePath();
+            else if (arg.startsWith(QLatin1String("--watchdog=")))
+                watchdogSeconds = arg.mid(11).toInt();
         }
     }
-#endif
+    const bool previewing = !previewNames.isEmpty() || !previewFiles.isEmpty();
+    const bool qmlCheck = smokeLoad || (previewing && (previewLoadOnly || !previewShotDir.isEmpty()));
+    if (qmlCheck) {
+        drift::qmlcheck::install(diagnosticsOut, previewShotDir, watchdogSeconds);
+        // QmlRunCheck ends the run once every window is done. Quitting on the last close would race
+        // it and end the run before it saw the teardown.
+        QGuiApplication::setQuitOnLastWindowClosed(false);
+    }
 
     // Guarded: the crash dialog can be the first window, and the splash deletes itself on its first
     // frame, before the editor's startup steps run.
     QPointer<StartupSplash> splash;
 #if !defined(Q_OS_ANDROID) && !defined(Q_OS_WASM)
-    if (previewNames.isEmpty()) {
+    if (!previewing) {
         splash = new StartupSplash;
         splash->show();
         splash->step(StartupSplash::tr("Starting…"), 0.02);
@@ -1053,6 +1084,8 @@ int main(int argc, char *argv[])
     engine.addImageProvider(QStringLiteral("color"), new ColorImageProvider());
     QObject::connect(
         &engine, &QQmlApplicationEngine::objectCreationFailed, &app, [] { QGuiApplication::exit(-1); }, Qt::QueuedConnection);
+    if (qmlCheck)
+        drift::qmlcheck::watchEngine(&engine);
     // Shell.qml builds Main.qml (desktop) or AndroidMain.qml (touch) once, at startup. Resolved
     // here in one place, in a fixed precedence: explicit argument, then environment, then the
     // Settings choice (ui/shell), then platform default.
@@ -1071,7 +1104,7 @@ int main(int argc, char *argv[])
     // which counts tablets and DeX as desktop.
     const QString resolvedShell = PreferencesController::resolveInterfaceShell(shellPreference);
 #ifdef DRIFT_QML_PREVIEWS
-    if (!previewNames.isEmpty()) {
+    if (previewing) {
         // No start screen to hand the queued startup project to, so load it directly.
         const QUrl project = ProjectFileController::startupProjectUrlFromArguments(app.arguments());
         if (project.isValid())
@@ -1083,23 +1116,31 @@ int main(int argc, char *argv[])
         // Mock media for fixtures (PreviewMockData.qml); a dev checkout path, debug builds only.
         engine.rootContext()->setContextProperty(QStringLiteral("PreviewMediaDir"),
                                                  QStringLiteral(DRIFT_PREVIEW_MEDIA_DIR));
-        for (const QString &name : std::as_const(previewNames)) {
+        const auto openPreview = [&](const QString &name, const QUrl &fixture) {
+            const int target = qmlCheck ? drift::qmlcheck::addTarget(name) : -1;
             engine.setInitialProperties({{QStringLiteral("componentName"), name},
-                                         {QStringLiteral("shotDir"), previewShotDir}});
+                                         {QStringLiteral("fixtureUrl"), fixture},
+                                         {QStringLiteral("shotDir"), previewLoadOnly ? QString() : previewShotDir}});
+            const qsizetype rootsBefore = engine.rootObjects().size();
             engine.loadFromModule("Drift", "PreviewHost");
+            const QList<QObject *> roots = engine.rootObjects();
+            if (qmlCheck)
+                drift::qmlcheck::watchPreview(target, roots.size() > rootsBefore ? roots.constLast() : nullptr);
+        };
+        for (const QString &name : std::as_const(previewNames))
+            openPreview(name, QUrl());
+        for (const QString &file : std::as_const(previewFiles)) {
+            QString name = QFileInfo(file).completeBaseName();
+            if (name.endsWith(QLatin1String("_Preview")))
+                name.chop(8);
+            openPreview(name, QUrl::fromLocalFile(file));
         }
-        // In shot mode each window closes itself once saved, and the last close ends the loop.
-        const int code = app.exec();
-        if (previewShotDir.isEmpty() || code != 0)
-            return code;
-        const QList<QObject *> hosts = engine.rootObjects();
-        const bool allSaved = std::all_of(hosts.cbegin(), hosts.cend(), [](QObject *host) {
-            return host->property("shotOk").toBool();
-        });
-        return allSaved ? 0 : 1;
+        // Under QmlRunCheck each window is presented and closed, then the check ends the loop.
+        return app.exec();
     }
 #endif
     const bool showSetup = PreferencesController::quickSetupNeeded();
+    const int shellTarget = smokeLoad ? drift::qmlcheck::addTarget(QStringLiteral("Shell")) : -1;
     // Shell.qml is not a window itself; the shell window it builds is its host. QuickSetup.qml is
     // a window, so it has no host.
     const auto windowOf = [](QObject *root) -> QQuickWindow * {
@@ -1175,13 +1216,16 @@ int main(int argc, char *argv[])
         Q_UNUSED(window) Q_UNUSED(first) Q_UNUSED(editor)
 #endif
     };
-    const auto loadShell = [&engine, resolvedShell, windowOf, hookWindow](bool first) {
+    const auto loadShell = [&engine, resolvedShell, windowOf, hookWindow, shellTarget](bool first) {
         engine.setInitialProperties({{QStringLiteral("shellPreference"), resolvedShell}});
         const qsizetype rootsBefore = engine.rootObjects().size();
         engine.loadFromModule("Drift", "Shell");
         // A Shell.qml that fails to load adds no root; objectCreationFailed then exits.
         const QList<QObject *> roots = engine.rootObjects();
-        hookWindow(windowOf(roots.size() > rootsBefore ? roots.constLast() : nullptr), first, true);
+        QObject *root = roots.size() > rootsBefore ? roots.constLast() : nullptr;
+        hookWindow(windowOf(root), first, true);
+        if (shellTarget >= 0)
+            drift::qmlcheck::watchShell(shellTarget, root, windowOf(root), resolvedShell == QLatin1String("mobile"));
     };
 
     const auto startEditor = [&](bool first) {
@@ -1216,6 +1260,10 @@ int main(int argc, char *argv[])
 #ifdef DRIFT_HAS_CRASH_HANDLER
     crashReporter.begin();
 #endif
+    if (smokeLoad && showSetup)
+        drift::qmlcheck::fail(shellTarget, QStringLiteral("Quick Setup opened instead of the editor"));
+    else if (smokeLoad && crashReporter.startupKind() != QLatin1String("none"))
+        drift::qmlcheck::fail(shellTarget, QStringLiteral("the crash report opened instead of the editor"));
     if (crashReporter.startupKind() != QLatin1String("none")) {
         step(StartupSplash::tr("Building the interface…"), 0.5);
         engine.loadFromModule("Drift", "CrashReport");
@@ -1273,4 +1321,10 @@ int main(int argc, char *argv[])
     }
 
     return app.exec();
+}
+
+// QmlRunCheck reports after runDrift has unwound, so the teardown of every QML object is in.
+int main(int argc, char *argv[])
+{
+    return drift::qmlcheck::finish(runDrift(argc, argv));
 }

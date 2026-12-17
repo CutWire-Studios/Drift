@@ -47,14 +47,19 @@ compiled in when `DRIFT_QML_PREVIEWS` is on, which is the default for Debug buil
   `src/qml/**/*_Preview.qml`, so adding one only needs a rebuild. Show several states side by side.
   For panels that need clips, use `PreviewMockData` and `readonly property bool previewReady: mock.ready`.
 - Headless check: `QT_QPA_PLATFORM=offscreen build/drift --preview=Name --preview-shot=/tmp/shots`.
-  It exits 1 if any preview fails to load. GPU-drawn content (preview viewport, Skia text) comes out
-  blank offscreen, so drop `offscreen` for those. `python3 scripts/dev/previews.py --changed`
-  batch-runs the fixtures you touched, with QML errors per preview and an `index.html` contact sheet.
-  It also takes names, globs, `--theme both` and `--phone-tool`.
+  It exits 1 on any QML diagnostic the fixture does not declare in `expectedDiagnostics`, a preview
+  that is not ready and presented, or a watchdog timeout. GPU-drawn content (preview viewport, Skia
+  text) comes out blank offscreen, so drop `offscreen` for those. `python3 scripts/dev/previews.py --changed`
+  batch-runs the fixtures you touched (`--load-only` checks without images), with QML errors per
+  preview and an `index.html` contact sheet. It also takes names, globs, `--file`, `--theme both`
+  and `--phone-tool`.
+- A fixture that raises a diagnostic on purpose declares it with an exact count in
+  `expectedDiagnostics`. Mock-data fixtures import the committed media in `tests/data/preview-media/`.
 - The phone UI: `build/drift --preview=DemoPhone --phone-tool=<toolSpecs id>[:mode] --preview-shot=<dir>`
   (options are listed at the top of `src/qml/DemoPhone_Preview.qml`). Don't use `offscreen` here,
   because the viewport comes out blank.
-- Full-editor smoke load: `python3 scripts/dev/smoke_load.py` runs drift offscreen for 30 s with a
-  throwaway profile (Quick Setup marked done) and reports the QML errors. Plain `timeout` is not
-  enough, because drift does not always exit on SIGTERM. Any `.qml:` error is a bug. Exit code 139
-  under offscreen is a known crash in `TimelineTrackItem::updatePaintNode`.
+- Full-editor smoke load: `python3 scripts/dev/smoke_load.py` loads the editor offscreen with a
+  throwaway profile (Quick Setup marked done). It passes only when drift exits 0 on its own, writes
+  its completion record and raises no QML diagnostic. A signal death (including exit 139) or a
+  timeout (default 60 s, `--timeout`) fails. Plain `timeout` is not enough, because drift does not
+  always exit on SIGTERM. Any `.qml:` error is a bug.

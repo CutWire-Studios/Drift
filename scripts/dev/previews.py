@@ -2,6 +2,15 @@
 """Run drift's QML component previews (--preview / --preview-shot) in batch and report QML errors.
 
 Shots, logs and an index.html contact sheet go to --out. See docs/qml-previews.md.
+
+Each drift process runs its previews under the QML check (src/app/QmlRunCheck.cpp): a preview fails
+on any QML diagnostic its fixture does not declare in expectedDiagnostics, or when it does not reach
+a presented frame after it is ready. A batch whose process times out, dies on a signal, exits
+nonzero or writes no completion record fails, whatever images it wrote. --load-only checks the
+same way without saving images, except <Name>.failure.png for a failing preview.
+
+--inventory classifies every QML type: a direct fixture (<Name>_Preview.qml), a parent scenario or
+a reviewed nonvisual reason (both in the "qml" section of tests/verification.json), or unclassified.
 """
 
 from __future__ import annotations
@@ -13,27 +22,22 @@ import json
 import os
 import re
 import shutil
-import signal
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+import qmlrun
+
+ROOT = qmlrun.ROOT
 QML_ROOT = ROOT / "src" / "qml"
+POLICY = ROOT / "tests" / "verification.json"
 HOST_FILES = {"PreviewHost", "PreviewMockData"}
-
-QML_LINE = re.compile(r"\.qml:\d+")
-LOAD_FAIL = re.compile(r"^preview (\w+): ")
-ERROR_WORDS = re.compile(r"Error|is not a type|is not defined|Cannot |not found|failed to load|Insufficient arguments|Required property")
-
-
-def find_build_dir(explicit: str | None) -> Path:
-    candidates = [Path(explicit)] if explicit else [ROOT / "build-dev", ROOT / "build"]
-    for d in candidates:
-        if (d / "drift").is_file():
-            return d
-    sys.exit(f"error: no drift binary in {', '.join(str(c) for c in candidates)} (use --build-dir)")
+# Load-only previews per drift process. Fixtures that change the shared project run alone.
+LOAD_ONLY_BATCH = 20
+# Seconds a process gets past its in-app watchdog before it is killed.
+KILL_MARGIN = 30
 
 
 def previews_enabled(build_dir: Path) -> bool:
@@ -44,15 +48,50 @@ def previews_enabled(build_dir: Path) -> bool:
     return not m or m.group(1).upper() in ("ON", "TRUE", "1")
 
 
-def discover() -> tuple[list[str], list[str]]:
-    fixtures, types = set(), set()
+def discover() -> tuple[dict[str, Path], list[str]]:
+    fixtures, types = {}, set()
     for p in QML_ROOT.rglob("*.qml"):
         stem = p.stem
         if stem.endswith("_Preview"):
-            fixtures.add(stem[: -len("_Preview")])
+            fixtures[stem[: -len("_Preview")]] = p
         elif stem not in HOST_FILES:
             types.add(stem)
-    return sorted(fixtures), sorted(types)
+    return dict(sorted(fixtures.items())), sorted(types)
+
+
+def isolated(fixture: Path | None) -> bool:
+    # Mock-data and Demo* fixtures put clips on the one project of the process; DemoPhone drives the phone shell.
+    if fixture is None:
+        return False
+    text = fixture.read_text()
+    return fixture.stem == "DemoPhone_Preview" or "PreviewMockData" in text or "importUrlsAsync" in text
+
+
+def batches(items: list[str], fixtures: dict[str, Path], size: int) -> list[list[str]]:
+    alone = [[n] for n in items if isolated(fixtures.get(n))]
+    rest = [n for n in items if not isolated(fixtures.get(n))]
+    return [rest[i:i + size] for i in range(0, len(rest), size)] + alone
+
+
+def inventory(fixtures: list[str], types: list[str], policy: dict) -> tuple[dict[str, dict], list[str], list[str]]:
+    """component -> classification, policy errors, fixtures that wrap no component (demos)."""
+    qml = policy.get("qml", {})
+    parents, nonvisual = qml.get("parentScenarios", {}), qml.get("nonvisual", {})
+    errors = [f"parentScenarios.{k}: no QML type {k}" for k in parents if k not in types]
+    errors += [f"parentScenarios.{k}: {v} has no _Preview.qml fixture" for k, v in parents.items() if v not in fixtures]
+    errors += [f"nonvisual.{k}: no QML type {k}" for k in nonvisual if k not in types]
+    errors += [f"nonvisual.{k}: empty reason" for k, v in nonvisual.items() if not str(v).strip()]
+    rows = {}
+    for t in types:
+        if t in fixtures:
+            rows[t] = {"class": "fixture", "detail": f"{t}_Preview.qml"}
+        elif t in parents:
+            rows[t] = {"class": "parent-scenario", "detail": parents[t]}
+        elif t in nonvisual:
+            rows[t] = {"class": "nonvisual", "detail": nonvisual[t]}
+        else:
+            rows[t] = {"class": "unclassified", "detail": ""}
+    return rows, errors, sorted(set(fixtures) - set(types))
 
 
 def git_lines(*args: str) -> list[str]:
@@ -90,8 +129,15 @@ def phone_tool_ids() -> list[str]:
     return [m.group(1) for m in re.finditer(r'^\s+"(\w+)":\s*\{\s*url:', block, re.M)]
 
 
-def run_drift(binary: Path, names: list[str], extra: list[str], shot_dir: Path, theme: str,
-              offscreen: bool, timeout: int) -> tuple[int | str, str]:
+def target_name(item: str) -> str:
+    """A type name, or a fixture file (--file) by its stem without _Preview, as drift names it."""
+    if not item.endswith(".qml"):
+        return item
+    return Path(item).stem.removesuffix("_Preview")
+
+
+def run_drift(binary: Path, items: list[str], extra: list[str], shot_dir: Path, theme: str,
+              offscreen: bool, watchdog: int, load_only: bool) -> tuple[qmlrun.Run, list[dict]]:
     with tempfile.TemporaryDirectory(prefix="drift-preview-") as tmp:
         env = dict(os.environ, XDG_DATA_HOME=f"{tmp}/data", XDG_CONFIG_HOME=f"{tmp}/config",
                    XDG_CACHE_HOME=f"{tmp}/cache", DRIFT_THEME=theme)
@@ -99,39 +145,46 @@ def run_drift(binary: Path, names: list[str], extra: list[str], shot_dir: Path, 
             env["QT_QPA_PLATFORM"] = "offscreen"
         else:
             env.pop("QT_QPA_PLATFORM", None)
-        cmd = [str(binary), "--preview=" + ",".join(names), f"--preview-shot={shot_dir}", *extra]
-        proc = subprocess.Popen(cmd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                text=True, errors="replace", start_new_session=True)
-        try:
-            out, _ = proc.communicate(timeout=timeout)
-            return proc.returncode, out
-        except subprocess.TimeoutExpired:
-            os.killpg(proc.pid, signal.SIGKILL)
-            out, _ = proc.communicate()
-            return "timeout", out
+        names = [i for i in items if not i.endswith(".qml")]
+        files = [i for i in items if i.endswith(".qml")]
+        diagnostics = Path(tmp) / "diagnostics.jsonl"
+        cmd = [str(binary), *(["--preview=" + ",".join(names)] if names else []),
+               *[f"--preview-file={f}" for f in files], f"--preview-shot={shot_dir}",
+               *(["--preview-load-only"] if load_only else []),
+               f"--diagnostics-out={diagnostics}", f"--watchdog={watchdog}", *extra]
+        result = qmlrun.run(cmd, env, watchdog + KILL_MARGIN)
+        return result, qmlrun.read_records(diagnostics)
 
 
-def attribute(log: str, names: list[str]) -> dict[str, dict[str, list[str]]]:
-    issues = {n: {"errors": [], "warnings": []} for n in names}
-    for line in log.splitlines():
-        m = LOAD_FAIL.match(line)
-        if m and m.group(1) in issues:
-            issues[m.group(1)]["errors"].append(line)
-            continue
-        if not QML_LINE.search(line):
-            continue
-        kind = "errors" if ERROR_WORDS.search(line) else "warnings"
-        owners = [n for n in names if re.search(rf"/{n}(_Preview)?\.qml:", line)] or names
-        for n in owners:
-            issues[n][kind].append(line)
-    return issues
+def evaluate_batch(names: list[str], result: qmlrun.Run, records: list[dict], shot_dir: Path,
+                   load_only: bool) -> tuple[dict[str, list[str]], list[str]]:
+    """Errors per preview, and the batch's own problems, which fail every preview in it."""
+    found = qmlrun.targets(records)
+    diagnostics = qmlrun.unexpected(records)
+    errors = {}
+    for n in names:
+        own = [qmlrun.describe(d) for d in diagnostics if d.get("target") == n]
+        target = found.get(n)
+        if target and target["status"] != "passed" and not own:
+            own.append(f"{target['status']} in phase {target['phase']}")
+        if target and not load_only and not own and not (shot_dir / f"{n}.png").is_file():
+            own.append("no image written")
+        errors[n] = own
+    batch = qmlrun.process_problems(result, records)
+    batch += [qmlrun.describe(d) for d in diagnostics if d.get("target") not in names]
+    if records and not batch:
+        batch += [f"no result for {n}" for n in names if n not in found]
+    # A nonzero exit that no preview accounts for still fails the batch, images or not.
+    if result.returncode != 0 and not batch and not any(errors.values()):
+        batch.append(f"exit code {result.returncode}")
+    return errors, batch
 
 
 def write_index(out: Path, results: list[dict]) -> None:
     cards = []
     for r in results:
         img = Path(r["shot"]).relative_to(out).as_posix() if r["shot"] else ""
-        issues = "".join(f"<li>{html.escape(x)}</li>" for x in r["errors"] + r["warnings"])
+        issues = "".join(f"<li>{html.escape(x)}</li>" for x in r["errors"])
         cards.append(
             f'<div class="card {r["status"]}"><h3>{html.escape(r["label"])} '
             f'<small>{r["theme"]} · {r["status"]}</small></h3>'
@@ -142,7 +195,7 @@ def write_index(out: Path, results: list[dict]) -> None:
         "body{font:13px sans-serif;background:#222;color:#ddd}"
         ".grid{display:flex;flex-wrap:wrap;gap:12px}.card{background:#333;padding:8px;max-width:420px}"
         ".card img{max-width:400px;max-height:500px;background:#888}.fail h3{color:#f77}"
-        ".warn h3{color:#fc6}.pass h3{color:#8d8}li{font:11px monospace;word-break:break-all}</style>"
+        ".pass h3{color:#8d8}li{font:11px monospace;word-break:break-all}</style>"
         f'<div class="grid">{"".join(cards)}</div>')
 
 
@@ -151,21 +204,46 @@ def main() -> int:
     ap.add_argument("names", nargs="*", help="type names or globs (default: every *_Preview.qml fixture)")
     ap.add_argument("--changed", nargs="?", const="", metavar="BASE",
                     help="previews for QML touched vs BASE (default origin/main), working tree included")
+    ap.add_argument("--file", action="append", default=[], metavar="PATH",
+                    help="a fixture file from outside src/qml (tests/qml-harness), repeatable")
     ap.add_argument("--list", action="store_true", help="list fixtures, previewable types and phone tools")
+    ap.add_argument("--inventory", action="store_true",
+                    help="classify every QML type: fixture, parent scenario, nonvisual or unclassified")
+    ap.add_argument("--strict", action="store_true", help="with --inventory: exit 2 when any type is unclassified")
+    ap.add_argument("--load-only", action="store_true",
+                    help="check each preview reaches a presented frame without saving images (failures excepted)")
     ap.add_argument("--phone-tool", action="append", default=[], metavar="ID",
                     help="DemoPhone run with --phone-tool=ID[:mode]; 'all' runs every toolSpecs id")
     ap.add_argument("--theme", choices=["dark", "light", "both"], default="dark")
     ap.add_argument("--offscreen", action=argparse.BooleanOptionalAction, default=True,
                     help="QT_QPA_PLATFORM=offscreen (default); GPU and Skia content renders blank there")
-    ap.add_argument("--batch", type=int, default=1, help="previews per drift process (default 1)")
-    ap.add_argument("--timeout", type=int, default=60, help="seconds per drift process")
+    ap.add_argument("--batch", type=int,
+                    help=f"previews per drift process (default {LOAD_ONLY_BATCH} with --load-only, else 1)")
+    ap.add_argument("-j", "--jobs", type=int, default=min(4, os.cpu_count() or 1),
+                    help="parallel drift preview processes (default min(4, cpu_count))")
+    ap.add_argument("--timeout", type=int, default=60,
+                    help="watchdog seconds per drift process; it is killed 30 s later")
     ap.add_argument("--build-dir")
     ap.add_argument("--out", help="output dir (default <build-dir>/preview-shots)")
     ap.add_argument("--json", action="store_true", help="print results as JSON")
     args = ap.parse_args()
 
-    fixtures, types = discover()
+    fixture_paths, types = discover()
+    fixtures = list(fixture_paths)
     all_names = sorted(set(fixtures) | set(types))
+    if args.inventory:
+        rows, errors, demos = inventory(fixtures, types, json.loads(POLICY.read_text()))
+        counts = {c: sum(r["class"] == c for r in rows.values())
+                  for c in ("fixture", "parent-scenario", "nonvisual", "unclassified")}
+        if args.json:
+            print(json.dumps({"counts": counts, "components": rows, "fixturesWithoutComponent": demos,
+                              "errors": errors}, indent=1))
+        else:
+            print(", ".join(f"{n} {c}" for c, n in counts.items()) + f" of {len(rows)} QML types")
+            print(f"fixtures without a component of the same name: {' '.join(demos) or 'none'}")
+            for e in errors:
+                print(f"error: {e}", file=sys.stderr)
+        return 2 if errors or (args.strict and counts["unclassified"]) else 0
     if args.list:
         data = {"fixtures": fixtures, "types": types, "phoneTools": phone_tool_ids()}
         if args.json:
@@ -183,7 +261,7 @@ def main() -> int:
             return 2
     elif args.changed is not None:
         names = changed_names(args.changed or default_base(), set(all_names))
-    elif args.phone_tool:
+    elif args.phone_tool or args.file:
         names = []
     else:
         names = fixtures
@@ -199,15 +277,20 @@ def main() -> int:
             print(f"error: unknown phone tool {t} (known: {' '.join(tools)})", file=sys.stderr)
             return 2
 
+    missing_files = [f for f in args.file if not Path(f).is_file() or not f.endswith(".qml")]
+    if missing_files:
+        print(f"error: not a .qml file: {', '.join(missing_files)}", file=sys.stderr)
+        return 2
+    names += [str(Path(f).resolve()) for f in args.file]
+
     if not names and not phone:
         print("nothing to preview")
         return 0
 
-    build_dir = find_build_dir(args.build_dir)
+    build_dir, binary = qmlrun.find_binary(args.build_dir)
     if not previews_enabled(build_dir):
         print(f"error: {build_dir} was configured with DRIFT_QML_PREVIEWS=OFF", file=sys.stderr)
         return 2
-    binary = build_dir / "drift"
     out = Path(args.out) if args.out else build_dir / "preview-shots"
     shutil.rmtree(out, ignore_errors=True)
     out.mkdir(parents=True)
@@ -217,32 +300,46 @@ def main() -> int:
 
     no_fixture = set(types) - set(fixtures)
     themes = ["dark", "light"] if args.theme == "both" else [args.theme]
-    jobs = [(names[i:i + max(1, args.batch)], [], None) for i in range(0, len(names), max(1, args.batch))]
+    size = max(1, args.batch or (LOAD_ONLY_BATCH if args.load_only else 1))
+    jobs = [(batch, [], None) for batch in batches(names, fixture_paths, size)]
     jobs += [(["DemoPhone"], [f"--phone-tool={t}"], t) for t in phone]
 
+    work = [(theme, batch, extra, tool) for theme in themes for batch, extra, tool in jobs]
+
+    def run_job(task: tuple[str, list[str], list[str], str | None]) -> list[dict]:
+        theme, batch, extra, tool = task
+        shot_dir = out / theme / (f"phone-{tool.replace(':', '-')}" if tool else "")
+        shot_dir.mkdir(parents=True, exist_ok=True)
+        run, records = run_drift(binary, batch, extra, shot_dir, theme, args.offscreen, args.timeout,
+                                 args.load_only)
+        log_name = f"{tool or target_name(batch[0])}.log".replace(":", "-")
+        (out / theme / log_name).write_text(run.output)
+        targets = [target_name(i) for i in batch]
+        errors, batch_problems = evaluate_batch(targets, run, records, shot_dir, args.load_only)
+        batch_results = []
+        for item, name in zip(batch, targets):
+            label = f"DemoPhone:{tool}" if tool else name
+            found = errors[name] + batch_problems
+            shot = next((p for p in (shot_dir / f"{name}.png", shot_dir / f"{name}.failure.png")
+                         if p.is_file()), None)
+            note = ""
+            if name in no_fixture and any("required" in e.lower() for e in found):
+                note = "needs a _Preview.qml fixture"
+            batch_results.append({"label": label, "name": name, "item": item, "theme": theme,
+                                  "status": "fail" if found else "pass", "exit": run.returncode,
+                                  "timedOut": run.timed_out, "note": note, "shot": str(shot) if shot else "",
+                                  "log": str(out / theme / log_name), "errors": found})
+        return batch_results
+
     results = []
-    for theme in themes:
-        for batch, extra, tool in jobs:
-            shot_dir = out / theme / (f"phone-{tool.replace(':', '-')}" if tool else "")
-            shot_dir.mkdir(parents=True, exist_ok=True)
-            code, log = run_drift(binary, batch, extra, shot_dir, theme, args.offscreen, args.timeout)
-            log_name = f"{tool or batch[0]}.log".replace(":", "-")
-            (out / theme / log_name).write_text(log)
-            for name, found in attribute(log, batch).items():
-                label = f"DemoPhone:{tool}" if tool else name
-                shot = shot_dir / f"{name}.png"
-                failed = code == "timeout" or not shot.is_file() or found["errors"] or (code != 0 and len(batch) == 1)
-                status = "fail" if failed else "warn" if found["warnings"] else "pass"
-                note = "timeout" if code == "timeout" else ""
-                if isinstance(code, int) and code < 0:
-                    note = f"crashed ({signal.Signals(-code).name})"
-                    if args.offscreen and code == -signal.SIGSEGV:
-                        note += "; timeline painting crashes offscreen, retry with --no-offscreen"
-                if name in no_fixture and any("required" in e.lower() for e in found["errors"] + found["warnings"]):
-                    note = "needs a _Preview.qml fixture"
-                results.append({"label": label, "name": name, "theme": theme, "status": status,
-                                "exit": code, "note": note, "shot": str(shot) if shot.is_file() else "",
-                                "log": str(out / theme / log_name), **found})
+    workers = max(1, min(args.jobs, len(work)))
+    if workers == 1:
+        for task in work:
+            results.extend(run_job(task))
+    else:
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            for batch_results in pool.map(run_job, work):
+                results.extend(batch_results)
 
     write_index(out, results)
     failed = [r for r in results if r["status"] == "fail"]
@@ -252,10 +349,10 @@ def main() -> int:
         for r in results:
             extra = f" ({r['note']})" if r["note"] else ""
             print(f"{r['status'].upper():4} {r['theme']:5} {r['label']}{extra}")
-            for line in (r["errors"] + r["warnings"])[:5]:
+            for line in r["errors"][:5]:
                 print(f"     {line}")
-        counts = {s: sum(r["status"] == s for r in results) for s in ("pass", "warn", "fail")}
-        print(f"{counts['pass']} pass, {counts['warn']} warn, {counts['fail']} fail; index: {out / 'index.html'}")
+        counts = {s: sum(r["status"] == s for r in results) for s in ("pass", "fail")}
+        print(f"{counts['pass']} pass, {counts['fail']} fail; index: {out / 'index.html'}")
     return 1 if failed else 0
 
 

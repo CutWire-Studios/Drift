@@ -5,9 +5,10 @@ Item {
     implicitWidth: 640
     implicitHeight: 220
 
-    // The sticker pack is an addon, so the real catalogue is empty on a fresh profile. These point
-    // at the source tree's PNGs (PreviewMediaDir is tests/data/preview-media).
-    readonly property string stickerDir: PreviewMediaDir + "/../../../resources/stickers/"
+    // The sticker pack is an addon, so the real catalogue is empty on a fresh profile and the source
+    // tree has no sticker PNGs. These point at tracked PNGs instead (PreviewMediaDir is
+    // tests/data/preview-media).
+    readonly property string repoDir: PreviewMediaDir + "/../../../"
 
     Row {
         anchors.fill: parent
@@ -16,10 +17,10 @@ Item {
 
         Repeater {
             model: [
-                { id: "preview/apple", label: "Apple", path: stickerDir + "apple.png" },
-                { id: "preview/balloon", label: "Balloon", path: stickerDir + "balloon.png" },
-                { id: "preview/alien", label: "Alien", path: stickerDir + "alien.png" },
-                { id: "preview/alarm", label: "Alarm clock (picked)", path: stickerDir + "alarm-clock.png" }
+                { id: "preview/apple", label: "Apple", path: repoDir + "effect-templates/anime_punch/thumbnail.png" },
+                { id: "preview/balloon", label: "Balloon", path: repoDir + "effect-templates/beat_drop/thumbnail.png" },
+                { id: "preview/alien", label: "Alien", path: repoDir + "effect-templates/bling_drop/thumbnail.png" },
+                { id: "preview/alarm", label: "Alarm clock (picked)", path: repoDir + "effect-templates/blur_behind/thumbnail.png" }
             ]
 
             StickerPresetCard {

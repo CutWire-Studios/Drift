@@ -116,6 +116,7 @@ The version is in several places that must be bumped together. See
 - `scripts/dev/` holds stdlib-only helpers for this work. Each has `--help`:
   - `jobs.py`: the memory-based job count above
   - `previews.py`, `smoke_load.py`: QML checks
+  - `verify.py`: test profiles and the QML checks (`verify.py qml`)
   - `lint.py`: clang-tidy, clazy and qmllint on changed files
   - `pre_pr.py`: mechanical PR checks
   - `i18n_diff.py`: catalogue changes

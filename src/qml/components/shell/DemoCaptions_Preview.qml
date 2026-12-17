@@ -6,7 +6,7 @@ Item {
     implicitWidth: 1600
     implicitHeight: 900
 
-    readonly property string demo: "/tmp/Drift Demo"
+    readonly property string demo: PreviewMediaDir
     property string tid: ""
     property bool started: false
     property bool settled: false
@@ -26,7 +26,6 @@ Item {
             const st = EditorState.selectedTrack, sc = EditorState.selectedClip
             const presets = EditorState.textPresets()
             const p = presets.find(x => /hormozi/i.test(x.id)) || presets.find(x => /karaoke/i.test(x.id)) || presets[1]
-            console.error("preset " + (p ? p.id : "none") + " sel " + st + "," + sc)
             if (p) EditorState.applyTextPreset(st, sc, p.id)
             EditorState.playheadSeconds = 3.0
             Workspaces.activeId = "subtitles"

@@ -6,7 +6,7 @@ Item {
     implicitWidth: 1100
     implicitHeight: 720
 
-    readonly property string demo: "/tmp/Drift Demo"
+    readonly property string demo: PreviewMediaDir
     property string tid: ""
     property bool started: false
     property bool settled: false
@@ -27,7 +27,6 @@ Item {
 
     function post() {
             EditorState.segmentation.addPoint(0.72, 0.64, true)
-            console.error("seg pts " + JSON.stringify(EditorState.segmentation.sessionPoints))
     }
 
     Component.onCompleted: AssetLibrary.importUrlsAsync(
