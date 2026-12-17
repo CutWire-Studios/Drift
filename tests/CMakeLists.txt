@@ -31,7 +31,19 @@ if(WIN32)
 endif()
 add_test(NAME FFmpegAbi COMMAND tst_ffmpegabi)
 
-qt_add_executable(tst_core tst_core.cpp)
+qt_add_executable(tst_core
+    tst_core.cpp
+    core/CoreTest.h
+    core/CoreTestSupport.cpp
+    core/CoreTestSupport.h
+    core/CoreEditTest.cpp
+    core/CoreInterchangeTest.cpp
+    core/CoreProjectJsonTest.cpp
+    core/CoreProjectTest.cpp
+    core/CoreSubtitleTest.cpp
+    core/CoreTextJsonTest.cpp
+    core/CoreTextTest.cpp
+)
 target_include_directories(tst_core PRIVATE ../src)
 target_link_libraries(tst_core PRIVATE Qt6::Test driftcore driftengine)
 target_compile_definitions(tst_core PRIVATE DRIFT_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")
