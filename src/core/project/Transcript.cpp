@@ -326,3 +326,10 @@ QList<SubtitleCue> cuesFromTranscript(const Transcript &transcript, TimeUs inUs,
 }
 
 } // namespace drift
+
+namespace drift::json {
+
+template Expected<Transcript> read<Transcript>(QByteArrayView);
+template QByteArray write<Transcript>(const Transcript &, bool);
+
+} // namespace drift::json

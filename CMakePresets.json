@@ -21,6 +21,7 @@
         "CMAKE_C_COMPILER": "clang",
         "CMAKE_CXX_COMPILER": "clang++",
         "DRIFT_QML_CACHEGEN": "OFF",
+        "DRIFT_SHARED_LIBS": "ON",
         "DRIFT_AUTO_UPDATE_TRANSLATIONS": "OFF"
       }
     },

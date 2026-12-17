@@ -2,6 +2,13 @@
 # drift's staged effects/ — core-only in packaged builds — and the tests need the full set.
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
 
+# Qt 6.11 attaches a generated app.exe.manifest whose trustInfo uses asm.v2 without passing
+# /MANIFESTUAC:NO (fixed in Qt 6.12). When lld-link merges its own asm.v3 UAC manifest into it,
+# lld-link's merger emits namespace-prefixed attributes (ms_asmv2:level) that Windows rejects at
+# process launch (ERROR_SXS_CANT_GEN_ACTCTX).
+if(MSVC AND (CMAKE_CXX_COMPILER_ID STREQUAL "Clang" OR CMAKE_LINKER MATCHES "lld-link"))
+    add_link_options(/MANIFESTUAC:NO)
+endif()
 qt_add_executable(tst_mediaprobe tst_mediaprobe.cpp)
 target_link_libraries(tst_mediaprobe PRIVATE Qt6::Test driftengine)
 add_test(NAME MediaProbe COMMAND tst_mediaprobe)
@@ -184,24 +191,50 @@ add_test(NAME PdfSource COMMAND tst_pdfsource)
 # needs them instead of once per test. The tests pin DRIFT_VERSION to the project version.
 # ThemeManager uses ZipArchive and AndroidUri: the driftapp tests get them from driftcore/driftengine,
 # the theme-only tests compile them themselves.
-add_library(drifttesttheme STATIC
+add_library(drifttesttheme ${DRIFT_LIB_TYPE}
     ../src/ui/theme/ThemeManager.cpp
-    ../src/core/base/Json.cpp
     ${DRIFT_THEME_TOKEN_SOURCES}
 )
 target_include_directories(drifttesttheme PUBLIC ../src)
 target_include_directories(drifttesttheme SYSTEM PUBLIC ${CMAKE_SOURCE_DIR}/third_party/glaze/include)
 target_link_libraries(drifttesttheme PUBLIC Qt6::Qml Qt6::Quick)
+if(DRIFT_LIB_TYPE STREQUAL "SHARED" AND APPLE)
+    target_link_options(drifttesttheme PRIVATE "-Wl,-undefined,dynamic_lookup")
+endif()
 
-add_library(drifttestapp STATIC
+# The theme-only tests (no driftcore/driftengine) share one compile of these instead of one each.
+# Json.cpp lives here rather than in drifttesttheme so tests linking both drifttesttheme and
+# driftcore do not load two copies of it under DRIFT_SHARED_LIBS=ON (ASan ODR violation).
+add_library(drifttestzip ${DRIFT_LIB_TYPE}
+    ../src/core/base/Json.cpp
+    ../src/core/base/ZipArchive.cpp
+    ../src/engine/platform/AndroidUri.cpp
+)
+target_include_directories(drifttestzip PUBLIC ../src)
+target_include_directories(drifttestzip SYSTEM PUBLIC ${CMAKE_SOURCE_DIR}/third_party/glaze/include)
+target_link_libraries(drifttestzip PUBLIC Qt6::Core Qt6::Gui ZLIB::ZLIB)
+
+# The node graph models and controller, compiled once for the graph mapping tests.
+add_library(drifttestnodegraph ${DRIFT_LIB_TYPE}
+    ../src/ui/nodes/NodeListModel.cpp
+    ../src/ui/nodes/EdgeListModel.cpp
+    ../src/ui/nodes/NodeGraphController.cpp
+)
+target_include_directories(drifttestnodegraph PUBLIC ../src)
+target_link_libraries(drifttestnodegraph PUBLIC Qt6::Core Qt6::Gui Qt6::Qml)
+
+# MarketTransport.cpp and MarketIdentity.cpp already compile into driftapp; duplicating them here
+# triggers ASan ODR violations when DRIFT_SHARED_LIBS=ON loads both libdriftapp and libdrifttestapp.
+add_library(drifttestapp ${DRIFT_LIB_TYPE}
     ../src/app/online/addons/AddonManager.cpp
     ../src/app/mcp/protocol/McpProtocol.cpp
     ../src/app/online/marketplace/MarketSourceBrowser.cpp
-    ../src/app/online/marketplace/MarketTransport.cpp
-    ../src/app/online/market/MarketIdentity.cpp
 )
 target_link_libraries(drifttestapp PUBLIC drifttesttheme driftapp driftcore driftengine)
 target_compile_definitions(drifttestapp PRIVATE DRIFT_VERSION="${PROJECT_VERSION}")
+if(DRIFT_LIB_TYPE STREQUAL "SHARED" AND APPLE)
+    target_link_options(drifttestapp PRIVATE "-Wl,-undefined,dynamic_lookup")
+endif()
 
 qt_add_executable(tst_editorstate tst_editorstate.cpp)
 target_include_directories(tst_editorstate PRIVATE ../src)
@@ -440,15 +473,12 @@ drift_copy_effects(tst_mcp_golden)
 drift_copy_audio_effects(tst_mcp_golden)
 drift_copy_transitions(tst_mcp_golden)
 
-qt_add_executable(tst_thememanager
-    tst_thememanager.cpp
-    ../src/core/base/ZipArchive.cpp
-    ../src/engine/platform/AndroidUri.cpp)
+qt_add_executable(tst_thememanager tst_thememanager.cpp)
 target_include_directories(tst_thememanager PRIVATE ../src)
 target_compile_definitions(tst_thememanager PRIVATE
     "DRIFT_MAIN_CPP=\"${CMAKE_SOURCE_DIR}/src/app/main.cpp\""
 )
-target_link_libraries(tst_thememanager PRIVATE Qt6::Test Qt6::Qml Qt6::Quick ZLIB::ZLIB drifttesttheme)
+target_link_libraries(tst_thememanager PRIVATE Qt6::Test Qt6::Qml Qt6::Quick drifttestzip drifttesttheme)
 qt_add_resources(tst_thememanager "drift_themes"
     PREFIX "/themes"
     BASE "${CMAKE_SOURCE_DIR}/resources/themes"
@@ -485,8 +515,6 @@ endforeach()
 qt_add_executable(tst_windowbackdrop
     tst_windowbackdrop.cpp
     ../src/ui/theme/backdrop/WindowBackdrop.cpp
-    ../src/core/base/ZipArchive.cpp
-    ../src/engine/platform/AndroidUri.cpp
     ${_drift_windowbackdrop_platform}
 )
 target_include_directories(tst_windowbackdrop PRIVATE ../src)
@@ -494,7 +522,7 @@ target_compile_definitions(tst_windowbackdrop PRIVATE
     "DRIFT_MAIN_CPP=\"${CMAKE_SOURCE_DIR}/src/app/main.cpp\""
     ${DRIFT_BACKDROP_PLATFORM_DEFS}
 )
-target_link_libraries(tst_windowbackdrop PRIVATE Qt6::Test Qt6::Qml Qt6::Quick ZLIB::ZLIB drifttesttheme ${DRIFT_BACKDROP_PLATFORM_LIBS})
+target_link_libraries(tst_windowbackdrop PRIVATE Qt6::Test Qt6::Qml Qt6::Quick drifttestzip drifttesttheme ${DRIFT_BACKDROP_PLATFORM_LIBS})
 qt_add_resources(tst_windowbackdrop "drift_themes"
     PREFIX "/themes"
     BASE "${CMAKE_SOURCE_DIR}/resources/themes"
@@ -608,12 +636,9 @@ target_compile_definitions(tst_forgedoc PRIVATE
     DRIFT_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")
 add_test(NAME ForgeDoc COMMAND tst_forgedoc)
 
-qt_add_executable(tst_nodegraphmodels tst_nodegraphmodels.cpp
-    ../src/ui/nodes/NodeListModel.cpp
-    ../src/ui/nodes/EdgeListModel.cpp
-    ../src/ui/nodes/NodeGraphController.cpp)
+qt_add_executable(tst_nodegraphmodels tst_nodegraphmodels.cpp)
 target_include_directories(tst_nodegraphmodels PRIVATE ../src)
-target_link_libraries(tst_nodegraphmodels PRIVATE Qt6::Test Qt6::Core Qt6::Qml)
+target_link_libraries(tst_nodegraphmodels PRIVATE Qt6::Test Qt6::Core Qt6::Qml drifttestnodegraph)
 add_test(NAME NodeGraphModels COMMAND tst_nodegraphmodels)
 
 qt_add_executable(tst_forgecompiler tst_forgecompiler.cpp)
@@ -638,21 +663,15 @@ target_compile_definitions(tst_audioforge PRIVATE
 add_test(NAME AudioForge COMMAND tst_audioforge)
 
 qt_add_executable(tst_forgegraphmapping tst_forgegraphmapping.cpp
-    ../src/app/forge/ForgeGraphMapping.cpp
-    ../src/ui/nodes/NodeListModel.cpp
-    ../src/ui/nodes/EdgeListModel.cpp
-    ../src/ui/nodes/NodeGraphController.cpp)
+    ../src/app/forge/ForgeGraphMapping.cpp)
 target_include_directories(tst_forgegraphmapping PRIVATE ../src)
-target_link_libraries(tst_forgegraphmapping PRIVATE Qt6::Test Qt6::Gui Qt6::Qml driftforge)
+target_link_libraries(tst_forgegraphmapping PRIVATE Qt6::Test Qt6::Gui Qt6::Qml drifttestnodegraph driftforge)
 add_test(NAME ForgeGraphMapping COMMAND tst_forgegraphmapping)
 
 qt_add_executable(tst_audioforgemapping tst_audioforgemapping.cpp
-    ../src/app/forge/audio/RackGraphMapping.cpp
-    ../src/ui/nodes/NodeListModel.cpp
-    ../src/ui/nodes/EdgeListModel.cpp
-    ../src/ui/nodes/NodeGraphController.cpp)
+    ../src/app/forge/audio/RackGraphMapping.cpp)
 target_include_directories(tst_audioforgemapping PRIVATE ../src)
-target_link_libraries(tst_audioforgemapping PRIVATE Qt6::Test Qt6::Gui Qt6::Qml driftforge)
+target_link_libraries(tst_audioforgemapping PRIVATE Qt6::Test Qt6::Gui Qt6::Qml drifttestnodegraph driftforge)
 target_compile_definitions(tst_audioforgemapping PRIVATE
     DRIFT_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")
 add_test(NAME AudioForgeMapping COMMAND tst_audioforgemapping)
@@ -740,6 +759,25 @@ endif()
 
 if(DRIFT_FUZZ)
     add_subdirectory(fuzz)
+endif()
+
+if(DRIFT_PCH)
+    foreach(_t drifttesttheme drifttestnodegraph drifttestapp)
+        target_precompile_headers(${_t} PRIVATE
+            "$<$<COMPILE_LANGUAGE:CXX>:${CMAKE_SOURCE_DIR}/src/pch/DriftPch.h>")
+        if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+            target_compile_options(${_t} PRIVATE "$<$<COMPILE_LANGUAGE:CXX>:SHELL:-Xclang -fno-pch-timestamp>")
+        endif()
+    endforeach()
+    foreach(_t tst_core tst_keyframeview tst_input tst_manip tst_crashreport tst_scenarios)
+        if(TARGET ${_t})
+            target_precompile_headers(${_t} PRIVATE
+                "$<$<COMPILE_LANGUAGE:CXX>:${CMAKE_SOURCE_DIR}/src/pch/DriftTestPch.h>")
+            if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+                target_compile_options(${_t} PRIVATE "$<$<COMPILE_LANGUAGE:CXX>:SHELL:-Xclang -fno-pch-timestamp>")
+            endif()
+        endif()
+    endforeach()
 endif()
 
 drift_directory_warnings()

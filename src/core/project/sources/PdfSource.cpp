@@ -280,3 +280,11 @@ QVector<PdfPagePlacement> layoutPdfPages(const PdfSource &src, QSizeF viewport)
 }
 
 } // namespace drift
+
+namespace drift::json {
+
+template Expected<PdfSource> read<PdfSource>(QByteArrayView);
+template Expected<PdfSource> readTolerant<PdfSource>(QByteArrayView);
+template QByteArray write<PdfSource>(const PdfSource &, bool);
+
+} // namespace drift::json

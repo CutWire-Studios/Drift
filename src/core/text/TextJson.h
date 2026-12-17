@@ -23,6 +23,15 @@
 #include <variant>
 #include <vector>
 
+// Instantiating Glaze for these types costs seconds per translation unit, and the Clip meta in
+// ProjectJson.h pulls them into every file that includes it. They are instantiated once, in
+// TextStyle.cpp.
+namespace drift::json {
+extern template Expected<drift::TextStyle> read<drift::TextStyle>(QByteArrayView);
+extern template Expected<drift::TextStyle> readTolerant<drift::TextStyle>(QByteArrayView);
+extern template QByteArray write<drift::TextStyle>(const drift::TextStyle &, bool);
+} // namespace drift::json
+
 // A member that is written only when `skipWhen` is false and is clamped when read.
 #define DRIFT_JSON_CLAMPED(Type, member, lo, hi)                                                       \
     glz::custom<[](Type &self, const decltype(Type::member) &in) {                                     \
@@ -85,15 +94,9 @@ namespace drift::json::wire {
 
 using SlotParams = std::map<std::string, Generic>;
 
-inline SlotParams slotParamsToWire(const QMap<QString, VectorSlotValue> &params)
-{
-    SlotParams out;
-    for (auto it = params.constBegin(); it != params.constEnd(); ++it)
-        out.emplace(it.key().toStdString(), toGeneric(*it));
-    return out;
-}
-
-// Defined in VectorSource.cpp, next to the VectorSlotValue meta.
+// Defined in VectorSource.cpp, next to the VectorSlotValue meta. Inline here, they would write a
+// VectorSlotValue without that meta in a file that does not include SourcesJson.h.
+SlotParams slotParamsToWire(const QMap<QString, VectorSlotValue> &params);
 Expected<QMap<QString, VectorSlotValue>> slotParamsFromWire(const SlotParams &in);
 
 // A constant parameter is a bare number; one with a curve is this object.

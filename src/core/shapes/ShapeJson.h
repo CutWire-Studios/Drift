@@ -12,6 +12,15 @@
 #include <string>
 #include <vector>
 
+// Instantiating Glaze for these types costs seconds per translation unit, and the Clip meta in
+// ProjectJson.h pulls them into every file that includes it. They are instantiated once, in
+// ShapeStyle.cpp.
+namespace drift::json {
+extern template Expected<drift::ShapeStyle> read<drift::ShapeStyle>(QByteArrayView);
+extern template Expected<drift::ShapeStyle> readTolerant<drift::ShapeStyle>(QByteArrayView);
+extern template QByteArray write<drift::ShapeStyle>(const drift::ShapeStyle &, bool);
+} // namespace drift::json
+
 namespace drift::json::wire {
 
 using KeyframeMap = QMap<QString, KeyframeTrack<double>>;

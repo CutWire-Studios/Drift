@@ -911,3 +911,11 @@ std::optional<TextPreset> TextStyleCatalog::presetForId(const QString &id) const
 }
 
 } // namespace drift
+
+namespace drift::json {
+
+template Expected<TextStyle> read<TextStyle>(QByteArrayView);
+template Expected<TextStyle> readTolerant<TextStyle>(QByteArrayView);
+template QByteArray write<TextStyle>(const TextStyle &, bool);
+
+} // namespace drift::json

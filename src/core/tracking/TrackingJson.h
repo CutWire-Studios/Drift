@@ -10,6 +10,16 @@
 #include <tuple>
 #include <vector>
 
+// Instantiating Glaze for these types costs seconds per translation unit, and the Clip meta in
+// ProjectJson.h pulls them into every file that includes it. They are instantiated once, in
+// TrackingJson.cpp.
+namespace drift::json {
+extern template Expected<drift::MotionTracker> read<drift::MotionTracker>(QByteArrayView);
+extern template Expected<drift::MotionTracker> readTolerant<drift::MotionTracker>(QByteArrayView);
+extern template QByteArray write<drift::MotionTracker>(const drift::MotionTracker &, bool);
+extern template QByteArray write<QList<drift::MotionTracker>>(const QList<drift::MotionTracker> &, bool);
+} // namespace drift::json
+
 namespace drift::json::wire {
 
 enum class TargetAnchor { Offset, Center };

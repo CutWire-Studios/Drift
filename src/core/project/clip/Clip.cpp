@@ -97,3 +97,10 @@ ClipLayout clipLayoutAt(const Clip &clip, TimeUs relative, QSizeF canvas)
 }
 
 } // namespace drift
+
+namespace drift::json {
+
+template Expected<Clip> read<Clip>(QByteArrayView);
+template QByteArray write<Clip>(const Clip &, bool);
+
+} // namespace drift::json

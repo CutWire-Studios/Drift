@@ -37,10 +37,11 @@ if(DRIFT_CCACHE AND NOT CMAKE_CXX_COMPILER_LAUNCHER)
         # Without pch_defines,time_macros ccache refuses every source built with DRIFT_PCH ("could
         # not use precompiled header"). The mtime/ctime entries stop a .gch/.pch that was just
         # rebuilt from counting as "modified during compilation", which turned most of a clean
-        # rebuild into misses. Passed through the environment because ccache's KEY=VALUE launcher
-        # arguments need ccache 4.8.
+        # rebuild into misses. compilercheck=content keeps fresh toolchain installs from busting
+        # the cache on mtime alone. Passed through the environment because ccache's KEY=VALUE
+        # launcher arguments need ccache 4.8.
         set(_drift_ccache_launcher
-            "${CMAKE_COMMAND};-E;env;CCACHE_SLOPPINESS=pch_defines,time_macros,include_file_mtime,include_file_ctime;${DRIFT_CCACHE_PROGRAM}")
+            "${CMAKE_COMMAND};-E;env;CCACHE_SLOPPINESS=pch_defines,time_macros,include_file_mtime,include_file_ctime;CCACHE_COMPILERCHECK=content;CCACHE_NOHASHDIR=true;${DRIFT_CCACHE_PROGRAM}")
         set(CMAKE_C_COMPILER_LAUNCHER "${_drift_ccache_launcher}")
         set(CMAKE_CXX_COMPILER_LAUNCHER "${_drift_ccache_launcher}")
         message(STATUS "Drift ccache: ${DRIFT_CCACHE_PROGRAM}")

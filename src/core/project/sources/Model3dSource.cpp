@@ -567,3 +567,11 @@ QString model3dKeyframeLabel(const QString &key)
 }
 
 } // namespace drift
+
+namespace drift::json {
+
+template Expected<Model3dSource> read<Model3dSource>(QByteArrayView);
+template Expected<Model3dSource> readTolerant<Model3dSource>(QByteArrayView);
+template QByteArray write<Model3dSource>(const Model3dSource &, bool);
+
+} // namespace drift::json

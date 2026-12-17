@@ -97,3 +97,11 @@ void migrateProceduralJson(json::Generic &source)
 }
 
 } // namespace drift
+
+namespace drift::json {
+
+template Expected<ProceduralSource> read<ProceduralSource>(QByteArrayView);
+template Expected<ProceduralSource> readTolerant<ProceduralSource>(QByteArrayView);
+template QByteArray write<ProceduralSource>(const ProceduralSource &, bool);
+
+} // namespace drift::json

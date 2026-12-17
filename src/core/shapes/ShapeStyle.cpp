@@ -724,3 +724,11 @@ Expected<ShapeStyle> shapeStyleFromJson(const QJsonObject &o)
 }
 
 } // namespace drift
+
+namespace drift::json {
+
+template Expected<ShapeStyle> read<ShapeStyle>(QByteArrayView);
+template Expected<ShapeStyle> readTolerant<ShapeStyle>(QByteArrayView);
+template QByteArray write<ShapeStyle>(const ShapeStyle &, bool);
+
+} // namespace drift::json

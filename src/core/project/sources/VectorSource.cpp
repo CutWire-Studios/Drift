@@ -103,6 +103,14 @@ Expected<VectorSlotValue> VectorSlotValue::fromJson(const QJsonObject &o)
 
 namespace json::wire {
 
+SlotParams slotParamsToWire(const QMap<QString, VectorSlotValue> &params)
+{
+    SlotParams out;
+    for (auto it = params.constBegin(); it != params.constEnd(); ++it)
+        out.emplace(it.key().toStdString(), toGeneric(*it));
+    return out;
+}
+
 Expected<QMap<QString, VectorSlotValue>> slotParamsFromWire(const SlotParams &in)
 {
     QMap<QString, VectorSlotValue> out;
@@ -464,3 +472,11 @@ bool foldVectorTime(TimeUs animUs, TimeUs durationUs, VectorLoop loop, TimeUs *o
 }
 
 } // namespace drift
+
+namespace drift::json {
+
+template Expected<VectorSource> read<VectorSource>(QByteArrayView);
+template Expected<VectorSource> readTolerant<VectorSource>(QByteArrayView);
+template QByteArray write<VectorSource>(const VectorSource &, bool);
+
+} // namespace drift::json

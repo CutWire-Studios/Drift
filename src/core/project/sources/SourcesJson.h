@@ -20,6 +20,26 @@
 #include <variant>
 #include <vector>
 
+// Instantiating Glaze for these types costs seconds per translation unit, and the Clip meta in
+// ProjectJson.h pulls them into every file that includes it. They are instantiated once, in
+// each type's .cpp.
+namespace drift::json {
+extern template Expected<drift::Model3dSource> read<drift::Model3dSource>(QByteArrayView);
+extern template Expected<drift::Model3dSource> readTolerant<drift::Model3dSource>(QByteArrayView);
+extern template QByteArray write<drift::Model3dSource>(const drift::Model3dSource &, bool);
+extern template Expected<drift::PdfSource> read<drift::PdfSource>(QByteArrayView);
+extern template Expected<drift::PdfSource> readTolerant<drift::PdfSource>(QByteArrayView);
+extern template QByteArray write<drift::PdfSource>(const drift::PdfSource &, bool);
+extern template Expected<drift::ProceduralSource> read<drift::ProceduralSource>(QByteArrayView);
+extern template Expected<drift::ProceduralSource> readTolerant<drift::ProceduralSource>(QByteArrayView);
+extern template QByteArray write<drift::ProceduralSource>(const drift::ProceduralSource &, bool);
+extern template Expected<drift::VectorSource> read<drift::VectorSource>(QByteArrayView);
+extern template Expected<drift::VectorSource> readTolerant<drift::VectorSource>(QByteArrayView);
+extern template QByteArray write<drift::VectorSource>(const drift::VectorSource &, bool);
+extern template Expected<drift::Transcript> read<drift::Transcript>(QByteArrayView);
+extern template QByteArray write<drift::Transcript>(const drift::Transcript &, bool);
+} // namespace drift::json
+
 namespace drift::json::wire {
 
 // A slot override: `value` is a number, a "#aarrggbb" string, [x, y] or text, by `type`.

@@ -118,7 +118,16 @@ template <class T>
 }
 
 template <class T>
-[[nodiscard]] QByteArray write(const T &value, bool pretty = false)
+[[nodiscard]] QByteArray write(const T &value)
+{
+    std::string out;
+    // Compact path avoids instantiating the pretty-printer templates for the common call sites.
+    (void)glz::write<glz::opts{}>(value, out);
+    return QByteArray::fromStdString(out);
+}
+
+template <class T>
+[[nodiscard]] QByteArray write(const T &value, bool pretty)
 {
     std::string out;
     // No adapter here reports a write error, and a std::string buffer grows as needed.

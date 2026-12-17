@@ -106,3 +106,10 @@ bool anyTrackSoloed(const QList<Track> &tracks)
 }
 
 } // namespace drift
+
+namespace drift::json {
+
+template Expected<Track> read<Track>(QByteArrayView);
+template QByteArray write<Track>(const Track &, bool);
+
+} // namespace drift::json
