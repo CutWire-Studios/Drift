@@ -36830,7 +36830,7 @@ Nếu phát lại bị giật, hãy thử cách khác.</translation>
     <message numerus="yes">
         <source>+%n more</source>
         <translation>
-            <numerusform>+%1 mục nữa</numerusform>
+            <numerusform>+%n mục nữa</numerusform>
         </translation>
     </message>
 </context>
