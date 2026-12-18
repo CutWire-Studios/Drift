@@ -233,7 +233,7 @@ drift::VectorInspectView vectorInspectToView(const drift::vec::InspectReport &re
     for (const drift::vec::VectorLayerInfo &l : report.layers)
         view.layers.append({l.name, l.width, l.height, l.inSec, l.outSec});
     for (const drift::vec::VectorSlotInfo &slot : report.slotInfos)
-        view.slotInfos.append({slot.id, drift::vectorSlotTypeToString(slot.type), {}});
+        view.slotInfos.append(drift::VectorSlotView{slot.id, drift::vectorSlotTypeToString(slot.type), {}});
     for (const drift::vec::VectorNamedProperty &p : report.namedProperties)
         view.namedProperties.append({p.node, p.type});
     view.fonts = report.fonts;
