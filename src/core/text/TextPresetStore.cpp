@@ -97,6 +97,27 @@ QString mintId()
     return kIdPrefix + QUuid::createUuid().toString(QUuid::WithoutBraces);
 }
 
+// Drops every field still at its default, recursing into objects, so a field added by a later
+// version leaves the fingerprints of existing looks unchanged. Array elements are kept whole.
+void pruneDefaults(json::Generic &value, const json::Generic &defaults)
+{
+    auto *fields = value.get_if<json::Generic::object_t>();
+    const auto *base = defaults.get_if<json::Generic::object_t>();
+    if (!fields || !base)
+        return;
+    for (auto it = fields->begin(); it != fields->end();) {
+        const auto match = base->find(it->first);
+        if (match != base->end()) {
+            if (json::writeGeneric(it->second) == json::writeGeneric(match->second)) {
+                it = fields->erase(it);
+                continue;
+            }
+            pruneDefaults(it->second, match->second);
+        }
+        ++it;
+    }
+}
+
 } // namespace
 
 bool isUserTextPresetId(const QString &id)
@@ -118,8 +139,11 @@ QString textPresetStyleFingerprint(const TextStyle &style)
     look.scroll = TextScroll::None;
     look.scrollEnterOffscreen = false;
     look.scrollExitOffscreen = false;
-    const QByteArray encoded = json::write(look);
-    return QString::fromLatin1(QCryptographicHash::hash(encoded, QCryptographicHash::Sha256).toHex());
+    static const json::Generic defaults = json::toGeneric(TextStyle{});
+    json::Generic encoded = json::toGeneric(look);
+    pruneDefaults(encoded, defaults);
+    // Keys keep the glz::meta field order, so equal looks always encode to the same bytes.
+    return QString::fromLatin1(QCryptographicHash::hash(json::writeGeneric(encoded), QCryptographicHash::Sha256).toHex());
 }
 
 TextPresetReferenceState textPresetReferenceState(const TextStyle &style, const TextPreset &preset,
