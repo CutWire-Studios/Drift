@@ -295,10 +295,6 @@ void CaptionStyleController::setCustomization(int track, int clip, const QVarian
         s.caption.autoEmphasis = m.value(QStringLiteral("autoEmphasis")).toBool();
     if (has("positionY"))
         s.caption.positionY = std::clamp(m.value(QStringLiteral("positionY")).toDouble(), -1.0, 1.0);
-    if (!drift::isUserTextPresetId(s.packId)) {
-        s.packId.clear();
-        s.presetStyleFingerprint.clear();
-    }
     m_app->emitPreviewEdit(track, clip, {QStringLiteral("style.*")});
     emit appliedChanged();
 }
