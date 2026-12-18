@@ -37,7 +37,7 @@ ThemedDialog {
             text: root.saving ? qsTr("Updating this style will overwrite the shared style “%1”.").arg(root.styleLabel)
                               : root.afterUpdate ? qsTr("Apply the updated style to other text elements in this project that use it?")
                                                  : qsTr("Apply the latest saved style to text elements in this project that reference it.")
-            color: Theme.c.textInspectorPresetSection.foregroundMuted
+            color: Theme.c.savedTextStyleDialog.foregroundMuted
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSizeSm
         }
@@ -59,7 +59,7 @@ ThemedDialog {
                 wrapMode: Text.WordWrap
                 text: root.affectedCount === 1 ? qsTr("1 text element will update.")
                                               : qsTr("%n text elements will update.", "", root.affectedCount)
-                color: Theme.c.textInspectorPresetSection.foregroundMuted
+                color: Theme.c.savedTextStyleDialog.foregroundMuted
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeXs
             }
@@ -70,7 +70,7 @@ ThemedDialog {
                 wrapMode: Text.WordWrap
                 text: root.skippedCount === 1 ? qsTr("1 text element with local changes will be skipped.")
                                               : qsTr("%n text elements with local changes will be skipped.", "", root.skippedCount)
-                color: Theme.c.textInspectorPresetSection.foregroundMuted
+                color: Theme.c.savedTextStyleDialog.foregroundMuted
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeXs
             }

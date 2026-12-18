@@ -1870,6 +1870,28 @@ private:
     qreal m_radius = 0;
 };
 
+class ThemeGroupSavedTextStyleDialog : public QObject
+{
+    Q_OBJECT
+    QML_ANONYMOUS
+    Q_PROPERTY(QColor foregroundMuted READ foregroundMuted NOTIFY changed FINAL)
+
+public:
+    explicit ThemeGroupSavedTextStyleDialog(QObject *parent);
+
+    QColor foregroundMuted() const { return m_foregroundMuted; }
+
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
+    Q_INVOKABLE QStringList keys() const;
+    void load(const QVariantMap &group);
+
+signals:
+    void changed();
+
+private:
+    QColor m_foregroundMuted;
+};
+
 class ThemeGroupSegmentationFrameColumn : public QObject
 {
     Q_OBJECT

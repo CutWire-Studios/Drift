@@ -2899,6 +2899,9 @@
       "foreground": "$semantic.panel.foreground",
       "foregroundMuted": "$semantic.mutedForeground"
     },
+    "savedTextStyleDialog": {
+      "foregroundMuted": "$semantic.mutedForeground"
+    },
     "textInspectorPresetSection": {
       "foregroundMuted": "$semantic.mutedForeground"
     },

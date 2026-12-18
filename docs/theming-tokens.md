@@ -1473,6 +1473,7 @@ Values are the document text. `$palette` and `$semantic` references are unresolv
 | timelineTrimGrip | radius | 1.5 | 1.5 |
 | timelineTrimGrip | foreground | $semantic.onMedia | $semantic.onMedia |
 | timelineTrimGrip | foregroundOpacity | 0.9 | 0.9 |
+| timelineVolumeLine | line | $semantic.onMedia | $semantic.onMedia |
 | timelineTrimHandle | radius | $metrics.radius.xs | $metrics.radius.xs |
 | timelineTrimHandle | background | $semantic.primary | $semantic.primary |
 | timelineTrimHandle | loopBackground | $palette.categoryCyan | $palette.categoryCyan |
@@ -2118,6 +2119,7 @@ Values are the document text. `$palette` and `$semantic` references are unresolv
 | textInspectorFontSection | foregroundMuted | $semantic.mutedForeground | $semantic.mutedForeground |
 | textInspectorLookSection | foreground | $semantic.panel.foreground | $semantic.panel.foreground |
 | textInspectorLookSection | foregroundMuted | $semantic.mutedForeground | $semantic.mutedForeground |
+| savedTextStyleDialog | foregroundMuted | $semantic.mutedForeground | $semantic.mutedForeground |
 | textInspectorPresetSection | foregroundMuted | $semantic.mutedForeground | $semantic.mutedForeground |
 | textInspectorRolesSection | foregroundMuted | $semantic.mutedForeground | $semantic.mutedForeground |
 | textInspectorSolidSection | foreground | $semantic.panel.foreground | $semantic.panel.foreground |

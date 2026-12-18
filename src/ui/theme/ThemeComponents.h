@@ -403,6 +403,7 @@ class ThemeGroupRestoreCompareView;
 class ThemeGroupRestoreUpscalerPicker;
 class ThemeGroupRestoreWindow;
 class ThemeGroupRippleIllustration;
+class ThemeGroupSavedTextStyleDialog;
 class ThemeGroupScenesShotRow;
 class ThemeGroupScenesTab;
 class ThemeGroupScopes;
@@ -1061,6 +1062,7 @@ class ThemeComponents : public QObject
     Q_PROPERTY(ThemeGroupRestoreUpscalerPicker *restoreUpscalerPicker READ restoreUpscalerPicker CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupRestoreWindow *restoreWindow READ restoreWindow CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupRippleIllustration *rippleIllustration READ rippleIllustration CONSTANT FINAL)
+    Q_PROPERTY(ThemeGroupSavedTextStyleDialog *savedTextStyleDialog READ savedTextStyleDialog CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupScenesShotRow *scenesShotRow READ scenesShotRow CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupScenesTab *scenesTab READ scenesTab CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupScopes *scopes READ scopes CONSTANT FINAL)
@@ -1709,6 +1711,7 @@ public:
     ThemeGroupRestoreUpscalerPicker *restoreUpscalerPicker() const { return m_restoreUpscalerPicker; }
     ThemeGroupRestoreWindow *restoreWindow() const { return m_restoreWindow; }
     ThemeGroupRippleIllustration *rippleIllustration() const { return m_rippleIllustration; }
+    ThemeGroupSavedTextStyleDialog *savedTextStyleDialog() const { return m_savedTextStyleDialog; }
     ThemeGroupScenesShotRow *scenesShotRow() const { return m_scenesShotRow; }
     ThemeGroupScenesTab *scenesTab() const { return m_scenesTab; }
     ThemeGroupScopes *scopes() const { return m_scopes; }
@@ -2363,6 +2366,7 @@ private:
     ThemeGroupRestoreUpscalerPicker *m_restoreUpscalerPicker = nullptr;
     ThemeGroupRestoreWindow *m_restoreWindow = nullptr;
     ThemeGroupRippleIllustration *m_rippleIllustration = nullptr;
+    ThemeGroupSavedTextStyleDialog *m_savedTextStyleDialog = nullptr;
     ThemeGroupScenesShotRow *m_scenesShotRow = nullptr;
     ThemeGroupScenesTab *m_scenesTab = nullptr;
     ThemeGroupScopes *m_scopes = nullptr;

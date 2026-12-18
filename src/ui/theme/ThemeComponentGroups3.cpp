@@ -1557,6 +1557,26 @@ void ThemeGroupRenderQueueRow::load(const QVariantMap &group)
         emit changed();
 }
 
+ThemeGroupSavedTextStyleDialog::ThemeGroupSavedTextStyleDialog(QObject *parent)
+    : QObject(parent)
+{
+}
+
+QStringList ThemeGroupSavedTextStyleDialog::keys() const
+{
+    return {
+        QStringLiteral("foregroundMuted"),
+    };
+}
+
+void ThemeGroupSavedTextStyleDialog::load(const QVariantMap &group)
+{
+    bool dirty = false;
+    dirty |= assign(m_foregroundMuted, group.value(QStringLiteral("foregroundMuted")));
+    if (dirty)
+        emit changed();
+}
+
 ThemeGroupSegmentationFrameColumn::ThemeGroupSegmentationFrameColumn(QObject *parent)
     : QObject(parent)
 {
