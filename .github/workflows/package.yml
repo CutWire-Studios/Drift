@@ -142,7 +142,10 @@ jobs:
               | sudo tee /etc/apt/apt-mirrors.txt
           fi
           sudo apt-get update -o Acquire::Retries=3
-          sudo apt-get install -y -o Acquire::Retries=3 flatpak flatpak-builder appstream desktop-file-utils ccache
+          # libarchive-tools: newer flatpak-builder unpacks zip sources with bsdunzip, which its
+          # package does not depend on.
+          sudo apt-get install -y -o Acquire::Retries=3 flatpak flatpak-builder appstream desktop-file-utils ccache \
+            libarchive-tools
           flatpak remote-add --if-not-exists --user flathub https://flathub.org/repo/flathub.flatpakrepo
 
       - name: Lint flatpak manifest and metadata
