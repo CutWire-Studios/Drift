@@ -651,8 +651,8 @@ jobs:
           while IFS= read -r -d '' f; do
             file -b "$f" | grep -q '^ELF' || continue
             syms="$(objdump -T "$f" 2>/dev/null || true)"
-            gxx="$(grep -o 'GLIBCXX_[0-9.]*' <<<"$syms" | sed 's/GLIBCXX_//' | sort -Vu | tail -1)"
-            gl="$(grep -o 'GLIBC_[0-9.]*' <<<"$syms" | sed 's/GLIBC_//' | sort -Vu | tail -1)"
+            gxx="$(grep -o 'GLIBCXX_[0-9.]*' <<<"$syms" | sed 's/GLIBCXX_//' | sort -Vu | tail -1 || true)"
+            gl="$(grep -o 'GLIBC_[0-9.]*' <<<"$syms" | sed 's/GLIBC_//' | sort -Vu | tail -1 || true)"
             if [ -n "$gxx" ] && [ "$(printf '%s\n%s\n' "$gxx" "$max_glibcxx" | sort -V | tail -1)" != "$max_glibcxx" ]; then
               echo "::error::$f needs GLIBCXX_$gxx (> $max_glibcxx)"; fail=1
             fi
