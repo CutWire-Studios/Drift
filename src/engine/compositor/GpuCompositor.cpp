@@ -590,6 +590,7 @@ void main() {
 }
 )";
 
+#ifdef DRIFT_WITH_SKIA
 // The text so far with a video shown through the coverage matte of one video-filled layer, and the
 // layers above it drawn over that. `base`, `matte` and `above` are Skia's premultiplied rasters of the
 // same size (or the previous step's result); the video is opaque.
@@ -684,6 +685,7 @@ GlTarget applyTextVideoFill(GlRuntime &rt, QOpenGLExtraFunctions *gl, GlTarget b
         base = applyTextVideoFillStep(rt, gl, std::move(base), fill, step);
     return base;
 }
+#endif
 
 // A composed canvas is premultiplied, while every layer target is straight alpha.
 GlTarget unpremultipliedCopy(GlRuntime &rt, QOpenGLExtraFunctions *gl, const GlTarget &canvas)
