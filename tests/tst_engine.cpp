@@ -15756,11 +15756,29 @@ void EngineTest::inPlaceMaskFollowsTheClipBox()
     text.textStyle.solid3d.enabled = true;
     drift::setSolidFill(text.textStyle, Qt::white);
 
-    const auto lit = [](const QImage &image, int x, int y) { return qGray(image.pixel(x, y)) > 25; };
-    for (const drift::Clip &source : {cube, text}) {
+    // Wider than the clip box on every side, so the mask has something to cut.
+    QTemporaryDir packages;
+    const auto write = [&](const QString &name, const QByteArray &data) {
+        QFile f(packages.path() + QStringLiteral("/slab/") + name);
+        QVERIFY(QDir().mkpath(QFileInfo(f).absolutePath()));
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write(data);
+    };
+    write(QStringLiteral("procedural.json"), R"({"id": "test.slab", "displayName": "Slab", "category": "Test"})");
+    write(QStringLiteral("main.lua"),
+          "scene:add(geo.box(60, 50, 0.1):transform(mat.translate(27, 32, 0)), 'main', {u_tint = {1, 1, 1, 1}})");
+    write(QStringLiteral("main.vert"), kProceduralVert);
+    write(QStringLiteral("main.frag"), kProceduralFrag);
+    reloadProceduralCatalog({packages.path()});
+    const auto restore = qScopeGuard([] { reloadProceduralCatalog(); });
+    drift::Clip procedural;
+    procedural.type = drift::ClipType::Procedural;
+    procedural.procedural.packageId = QStringLiteral("test.slab");
+
+    for (const drift::Clip &source : {cube, text, procedural}) {
         for (const QString &scene : {QStringLiteral("plain"), QStringLiteral("tilted"), QStringLiteral("layer"),
-                                     QStringLiteral("camera")}) {
-            const auto render = [&](drift::Clip clip, bool masked) {
+                                     QStringLiteral("camera"), QStringLiteral("editor")}) {
+            const auto render = [&](drift::Clip clip, bool masked, double maskSize = 1.0) {
                 clip.id = QStringLiteral("c");
                 clip.layer3d = true;
                 clip.timelineDuration = drift::secondsToUs(4.0);
@@ -15784,8 +15802,8 @@ void EngineTest::inPlaceMaskFollowsTheClipBox()
                 if (masked) {
                     drift::Mask whole;
                     whole.shape = drift::MaskShape::Rectangle;
-                    whole.w = 1.0;
-                    whole.h = 1.0;
+                    whole.w = maskSize;
+                    whole.h = maskSize;
                     for (int t = 0; t < project.tracks().size(); ++t) {
                         if (!project.tracks().at(t).clips.isEmpty()
                             && project.tracks().at(t).clips.first().id == QLatin1String("c")) {
@@ -15794,9 +15812,27 @@ void EngineTest::inPlaceMaskFollowsTheClipBox()
                         }
                     }
                 }
-                return renderAt(project, 1.0);
+                if (scene != QLatin1String("editor"))
+                    return renderAt(project, 1.0);
+                FrameCompositor compositor;
+                compositor.setProject(&project);
+                FrameCompositor::RenderOptions options;
+                options.editor.active = true;
+                options.editor.showGrid = false;
+                options.editor.view = drift::EditorView3d::overview(QSizeF(64, 64));
+                options.editor.target = QSize(160, 120);
+                return compositor.compositeAt(drift::secondsToUs(1.0), options);
             };
-            const QImage box = render(solidShape(QStringLiteral("c"), QRectF(12, 20, 30, 24), Qt::white), false);
+            drift::Clip hidden = solidShape(QStringLiteral("c"), QRectF(12, 20, 30, 24), Qt::white);
+            const QImage box = render(hidden, false);
+            hidden.enabled = false;
+            // The editor view has a backdrop, and draws guides for the clip that masks do not cut.
+            const QImage empty = render(hidden, false);
+            const QImage covered = render(source, true, 0.0);
+            const auto differs = [](const QImage &image, const QImage &from, int x, int y) {
+                return qAbs(qGray(image.pixel(x, y)) - qGray(from.pixel(x, y))) > 25;
+            };
+            const auto lit = [&](const QImage &image, int x, int y) { return differs(image, empty, x, y); };
             const QImage whole = render(source, false);
             const QImage cut = render(source, true);
             int inside = 0, kept = 0, outside = 0, leaked = 0;
@@ -15806,10 +15842,10 @@ void EngineTest::inPlaceMaskFollowsTheClipBox()
                     for (int dy = -1; dy <= 1; ++dy)
                         for (int dx = -1; dx <= 1; ++dx)
                             near += lit(box, x + dx, y + dy);
-                    if (!lit(whole, x, y) || (near > 0 && near < 9))
+                    if (!differs(whole, covered, x, y) || (near > 0 && near < 9))
                         continue;
                     (near ? inside : outside)++;
-                    (near ? kept : leaked) += lit(cut, x, y);
+                    (near ? kept : leaked) += differs(cut, covered, x, y);
                 }
             }
             const QString where = QStringLiteral("%1 %2: kept %3 of %4, leaked %5 of %6")
