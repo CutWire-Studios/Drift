@@ -2410,10 +2410,16 @@ GpuLayer buildGpuLayer(const drift::Project &project, const drift::Clip &clip,
     if (!layer.hasPixels())
         return layer;
 
-    // Whole-block text motion plays behind the clip's masks; the clip's own animation carries them along.
-    if (!laneMasks.isEmpty() && !restRect.isNull() && (destRect != restRect || rotation != placement.rotation)) {
-        layer.maskRect = restRect;
+    // Masks are normalized to the clip's frame, as their handles are, while these layers are rasters
+    // with a bleed around it. Whole-block text motion plays behind the masks; the clip's own animation
+    // carries them along.
+    const bool masksOnClipFrame = !laneMasks.isEmpty()
+                                  && (clip.type == drift::ClipType::Text || clip.type == drift::ClipType::Subtitle
+                                      || clip.type == drift::ClipType::Shape);
+    if (masksOnClipFrame) {
+        layer.maskRect = placement.rect;
         layer.maskRotation = placement.rotation;
+        layer.maskSize = QSize(qMax(1, qRound(w)), qMax(1, qRound(h)));
         if (!editingText)
             applyClipBodyAnimation(clip, timelineUs, w, h, &layer.maskRect, &layer.maskRotation);
     }
@@ -2523,7 +2529,6 @@ GpuLayer buildGpuLayer(const drift::Project &project, const drift::Clip &clip,
                 block.dx += scroll.x();
                 block.dy += scroll.y();
             }
-            const QRectF unmoved = sample.rect;
             sample.rect.translate(block.dx, block.dy);
             if (!qFuzzyCompare(block.scale, 1.0)) {
                 const QPointF centre = sample.rect.center();
@@ -2532,8 +2537,8 @@ GpuLayer buildGpuLayer(const drift::Project &project, const drift::Clip &clip,
             }
             sample.opacity *= block.opacity;
             sample.rotation += block.rotation;
-            if (!laneMasks.isEmpty() && (sample.rect != unmoved || sample.rotation != at.rotation)) {
-                sample.maskRect = unmoved;
+            if (masksOnClipFrame) {
+                sample.maskRect = at.rect;
                 sample.maskRotation = at.rotation;
                 applyClipBodyAnimation(clip, t, at.rect.width(), at.rect.height(), &sample.maskRect,
                                        &sample.maskRotation);

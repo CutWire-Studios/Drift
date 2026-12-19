@@ -171,10 +171,13 @@ struct GpuLayer
     QList<MaskMediaFrame> maskMedia;
     // Parallel to maskMedia: a brush fix for this frame (gray = coverage, alpha = painted), else null.
     QList<QImage> maskPatch;
-    // Where the masks' frame sits when it is not the layer's own rect: whole-block text motion moves
-    // the text behind a mask that stays at the rest pose. Null: the masks move with the layer.
+    // Where the masks' frame sits when it is not the layer's own rect: the raster of text and shapes
+    // reaches past the clip's frame, and whole-block text motion moves it behind a mask that stays
+    // put. Null: the masks fill the layer. `maskSize` is the frame's size at rest, in canvas pixels,
+    // which the masks are rasterized and feathered at.
     QRectF maskRect;
     double maskRotation = 0.0;
+    QSize maskSize;
     // The decontaminated foreground, when a lone media mask carries one. Single rather than
     // index-parallel: it replaces the layer's colour outright, which only makes sense when one
     // media mask owns the coverage — see soleMediaIndex.

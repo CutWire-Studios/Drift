@@ -474,6 +474,7 @@ private slots:
     void lineStrokeKeepsItsWidthWhenShortened();
     void zeroSizeMaskCoversNothing();
     void blockTextMotionPlaysBehindTheMask();
+    void shapeMaskIsSizedToTheClipFrame();
     void transitionKeepsTranslucentSidesBrightness();
     void fontCatalogLoadsFamilies();
     void fontForStyleResolvesRequestedFace();
@@ -13317,20 +13318,54 @@ void EngineTest::blockTextMotionPlaysBehindTheMask()
     };
     // The text rests across the middle, so half a second in it sits about 30 px lower.
     QVERIFY(litBelow(0.5, 84) > 50);
+    const int settled = litBelow(1.5, 0);
+    QVERIFY(settled > 50);
 
-    // The mask's frame is the text raster with its animation bleed, so this band is about 27 px tall.
+    // The band is sized to the clip's frame, not to the raster its animation bleed enlarges.
     drift::Mask window;
     window.shape = drift::MaskShape::Rectangle;
     window.w = 1.0;
-    window.h = 0.1;
+    window.h = 0.28;
     drift::setLinkedMask(project, 0, 0, window);
     for (const bool blur : {false, true}) {
         project.tracks()[0].clips[0].motionBlur.enabled = blur;
         QCOMPARE(litBelow(0.5, 84), 0);
         QCOMPARE(litBelow(0.8, 84), 0);
         QVERIFY(litBelow(0.8, 0) > 50);
-        QVERIFY(litBelow(1.5, 0) > litBelow(0.8, 0));
+        QVERIFY(qAbs(litBelow(1.5, 0) - settled) < settled / 10);
     }
+}
+
+// A stroke outside the shape enlarges its raster; the mask still follows the clip's frame.
+void EngineTest::shapeMaskIsSizedToTheClipFrame()
+{
+    if (!GpuCompositor::isAvailable())
+        QSKIP("No GPU compositor available");
+    drift::Project project;
+    appendRedBlueShapeTransition(project, QStringLiteral("crossfade"));
+    project.tracks()[0].transitions.clear();
+    drift::Clip &shape = project.tracks()[0].clips[0];
+    setTestRect(shape, 32.0, 32.0, 64.0, 64.0);
+    shape.shapeStyle.setStroke(20.0, Qt::red);
+    drift::firstTextLayerOfKind(shape.shapeStyle.layers, drift::TextLayerKind::Stroke, true)->strokeAlign =
+        drift::StrokeAlign::Outside;
+    drift::Mask leftHalf;
+    leftHalf.shape = drift::MaskShape::Rectangle;
+    leftHalf.x = 0.25;
+    leftHalf.w = 0.5;
+    leftHalf.h = 1.0;
+    const auto redAt = [&project](int x, int y) {
+        FrameCompositor compositor;
+        compositor.setProject(&project);
+        return qRed(compositor.compositeAt(drift::secondsToUs(0.5)).pixel(x, y));
+    };
+    QVERIFY(redAt(20, 64) > 200);
+    drift::setLinkedMask(project, 0, 0, leftHalf);
+    for (const int x : {35, 61})
+        QVERIFY2(redAt(x, 64) > 200, qPrintable(QString::number(x)));
+    for (const int x : {20, 29, 67, 100})
+        QVERIFY2(redAt(x, 64) < 20, qPrintable(QString::number(x)));
+    QVERIFY(redAt(48, 35) > 200 && redAt(48, 29) < 20);
 }
 
 // Transitions must be pure functions of (A, B, progress). If any shader smuggled in
