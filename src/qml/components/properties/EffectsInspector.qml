@@ -15,7 +15,7 @@ Item {
 
     property int clipDataRevision: 0
     readonly property clipView clipData: {
-        void clipDataRevision
+        Reactive.dependsOn(clipDataRevision)
         return EditorState.selectedClipData
     }
     readonly property bool hasSelection: clipData.id !== ""
@@ -23,7 +23,7 @@ Item {
     // Depend on clipDataRevision the same way clipData does: the Repeater is keyed on
     // selectedEffects.length, so a same-length param edit would otherwise leave stale delegates.
     readonly property list<effectView> selectedEffects: {
-        void clipDataRevision
+        Reactive.dependsOn(clipDataRevision)
         return EditorState.selectedClipEffects
     }
 

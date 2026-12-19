@@ -18,7 +18,7 @@ Item {
     signal editTextRequested()
 
     readonly property bool hasSelection: {
-        void EditorState.selectionRevision
+        Reactive.dependsOn(EditorState.selectionRevision)
         return EditorState.selectedTrack >= 0 && EditorState.selectedClip >= 0
     }
     readonly property bool hasTransition: EditorState.selectedTransitionTrack >= 0
@@ -27,18 +27,18 @@ Item {
         return EditorState.selection.length > 1
     }
     readonly property bool transformClipSelected: {
-        void EditorState.selectionRevision
+        Reactive.dependsOn(EditorState.selectionRevision)
         const data = EditorState.selectedClipData
         return data.kind === "adjustment" && data.adjustmentKind === "transform"
     }
 
     readonly property bool clipDisabled: {
-        void EditorState.selectionRevision
+        Reactive.dependsOn(EditorState.selectionRevision)
         return root.hasSelection && EditorState.selectedClipData.enabled === false
     }
 
     readonly property bool textClipSelected: {
-        void EditorState.selectionRevision
+        Reactive.dependsOn(EditorState.selectionRevision)
         return EditorState.selectedClipData.kind === "text"
     }
 

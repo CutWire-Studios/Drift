@@ -16,7 +16,7 @@ Item {
     signal addRequested()
 
     readonly property bool hasSelection: {
-        void EditorState.selectionRevision
+        Reactive.dependsOn(EditorState.selectionRevision)
         return EditorState.selectedTrack >= 0 && EditorState.selectedClip >= 0
     }
 
@@ -28,7 +28,7 @@ Item {
     width: parent ? parent.width : 0
 
     readonly property clipView clipData: {
-        void EditorState.selectionRevision
+        Reactive.dependsOn(EditorState.selectionRevision)
         return EditorState.selectedClipData
     }
     readonly property string clipKind: root.clipData.kind

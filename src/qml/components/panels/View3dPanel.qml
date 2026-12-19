@@ -15,8 +15,8 @@ PanelFrame {
     property bool shown: false
 
     readonly property clipView clipData: {
-        void EditorState.selectionRevision
-        void EditorState.tracksRevision
+        Reactive.dependsOn(EditorState.selectionRevision)
+        Reactive.dependsOn(EditorState.tracksRevision)
         return EditorState.selectedClipData
     }
     readonly property bool hasLightable: clipData.kind === "model3d" && !clipData.model3d.isSplat

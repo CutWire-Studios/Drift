@@ -118,14 +118,19 @@ Item {
                                      || root.frame.hasAnchorX || root.frame.hasAnchorY
         rotation: is3d ? 0 : (root.frame.rotation || 0)
         transform: Matrix4x4 {
-            matrix: clipFrame.is3d
-                    ? EditorState.preview.clipPoseMatrix(root.frame, root.frame.x || 0,
-                                                        root.frame.y || 0,
-                                                        root.frame.width || root.canvasW,
-                                                        root.frame.height || root.canvasH,
-                                                        root.frame.rotation || 0,
-                                                        root.sx, root.sy)
-                    : Qt.matrix4x4()
+            matrix: {
+                if (!clipFrame.is3d)
+                    return Qt.matrix4x4()
+                // clipPoseMatrix places the clip through the scene camera at the playhead.
+                Reactive.dependsOn(EditorState.playheadSeconds)
+                Reactive.dependsOn(EditorState.tracksRevision)
+                return EditorState.preview.clipPoseMatrix(root.frame, root.frame.x || 0,
+                                                          root.frame.y || 0,
+                                                          root.frame.width || root.canvasW,
+                                                          root.frame.height || root.canvasH,
+                                                          root.frame.rotation || 0,
+                                                          root.sx, root.sy)
+            }
         }
 
         Repeater {

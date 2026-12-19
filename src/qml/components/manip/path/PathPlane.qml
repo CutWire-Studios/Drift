@@ -26,12 +26,17 @@ Item {
     transformOrigin: Item.Center
     rotation: is3d || hasParent ? 0 : (frame.rotation || 0)
     transform: Matrix4x4 {
-        matrix: plane.is3d || plane.hasParent
-                ? EditorState.preview.clipPoseMatrix(plane.frame, plane.frame.x || 0, plane.frame.y || 0,
-                                                    plane.frame.width || plane.canvasW,
-                                                    plane.frame.height || plane.canvasH,
-                                                    plane.frame.rotation || 0, plane.sx, plane.sy)
-                : Qt.matrix4x4()
+        matrix: {
+            if (!(plane.is3d || plane.hasParent))
+                return Qt.matrix4x4()
+            // clipPoseMatrix places the clip through the scene camera at the playhead.
+            Reactive.dependsOn(EditorState.playheadSeconds)
+            Reactive.dependsOn(EditorState.tracksRevision)
+            return EditorState.preview.clipPoseMatrix(plane.frame, plane.frame.x || 0, plane.frame.y || 0,
+                                                      plane.frame.width || plane.canvasW,
+                                                      plane.frame.height || plane.canvasH,
+                                                      plane.frame.rotation || 0, plane.sx, plane.sy)
+        }
     }
 
     // The frame's (0,0), (1,0), (1,1) and (0,1) corners in `target`'s coordinates.

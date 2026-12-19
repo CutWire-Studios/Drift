@@ -9,18 +9,16 @@ Item {
     property bool sourceBoxRatioLocked: true
     readonly property real labelSize: Theme.touchInput && Theme.compact ? Theme.fontSizeSm : Theme.fontSizeXs
     readonly property clipView clipData: {
-        void clipDataRevision
+        Reactive.dependsOn(clipDataRevision)
         return EditorState.selectedClipData
     }
     readonly property bool hasSelection: clipData.id !== ""
     readonly property string clipKind: hasSelection ? clipData.kind : ""
     readonly property int projectW: {
-        void EditorState.tracks
-        return Math.max(1, EditorState.projectFile.projectWidth())
+        return Math.max(1, EditorState.projectFile.projectWidth)
     }
     readonly property int projectH: {
-        void EditorState.tracks
-        return Math.max(1, EditorState.projectFile.projectHeight())
+        return Math.max(1, EditorState.projectFile.projectHeight)
     }
     // Displayed source size: the raw size turned by the clip's effective orientation (probed rotation
     // plus any correction), the same one the crop window and MCP use.
@@ -583,7 +581,7 @@ Item {
                     width: Theme.phone ? parent.width - 56 - parent.spacing : parent.width
                     decimals: 2
                     step: 0.1
-                    from: 1.0 / Math.max(1, EditorState.projectFile.projectFps())
+                    from: 1.0 / Math.max(1, EditorState.projectFile.projectFps)
                     onEdited: v => EditorState.setClipDuration(
                                         EditorState.selectedTrack, EditorState.selectedClip, v)
                 }
@@ -701,7 +699,7 @@ Item {
                 }
                 Binding on checked {
                     value: {
-                        void root.clipDataRevision
+                        Reactive.dependsOn(root.clipDataRevision)
                         return !!root.clipData.loop
                     }
                 }

@@ -20,7 +20,7 @@ Item {
         return Downloads.jobs.length
     }
     readonly property int activeDownloadCount: {
-        void Downloads.revision
+        Reactive.dependsOn(Downloads.revision)
         return Downloads.activeCount
     }
 

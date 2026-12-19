@@ -130,7 +130,7 @@ ThemedDialog {
         if (entry.id === "custom") {
             // Keep whatever rate was showing; only fall back when following the project.
             if (!(fpsNum > 0)) {
-                fpsNum = EditorState.projectFile.projectFps()
+                fpsNum = EditorState.projectFile.projectFps
                 fpsDen = 1
             }
         } else {

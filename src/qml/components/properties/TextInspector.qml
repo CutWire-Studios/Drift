@@ -6,7 +6,7 @@ Item {
 
     property int clipDataRevision: 0
     readonly property clipView clipData: {
-        void clipDataRevision
+        Reactive.dependsOn(clipDataRevision)
         return EditorState.selectedClipData
     }
     readonly property bool hasSelection: clipData.id !== ""
@@ -14,7 +14,7 @@ Item {
     // Bumped when the renderer starts or stops drawing a clip's solid text flat.
     property int solidFallbackTick: 0
     readonly property string solid3dFallbackReason: {
-        void solidFallbackTick
+        Reactive.dependsOn(solidFallbackTick)
         return hasTextStyle && textStyle.solid3d.enabled === true
                 ? EditorState.solid3dFallbackReason(EditorState.selectedTrack, EditorState.selectedClip) : ""
     }
@@ -24,8 +24,8 @@ Item {
 
     property int userStyleRevision: 0
     readonly property var presetStatus: {
-        void clipDataRevision
-        void userStyleRevision
+        Reactive.dependsOn(clipDataRevision)
+        Reactive.dependsOn(userStyleRevision)
         return hasTextStyle ? EditorState.textPresetStatus(EditorState.selectedTrack, EditorState.selectedClip) : ({})
     }
 

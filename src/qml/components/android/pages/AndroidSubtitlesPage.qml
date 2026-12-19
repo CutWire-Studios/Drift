@@ -10,8 +10,8 @@ Item {
     property int clipIndex: -1
 
     readonly property clipView clipData: {
-        void EditorState.selectionRevision
-        void EditorState.tracksRevision
+        Reactive.dependsOn(EditorState.selectionRevision)
+        Reactive.dependsOn(EditorState.tracksRevision)
         return EditorState.selectedClipData
     }
 

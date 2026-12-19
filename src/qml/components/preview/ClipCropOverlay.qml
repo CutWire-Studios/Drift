@@ -17,7 +17,7 @@ Item {
 
     property var box: null
     property int clipRevision: 0
-    readonly property clipView clipData: { void clipRevision; return EditorState.selectedClipData }
+    readonly property clipView clipData: { Reactive.dependsOn(clipRevision); return EditorState.selectedClipData }
 
     property alias aspect: frame.aspect
     readonly property alias cropFrame: frame

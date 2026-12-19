@@ -8,8 +8,7 @@ Rectangle {
 
     readonly property var frames: ShellBridge.slipFrames
     readonly property real fps: {
-        void EditorState.tracksRevision
-        const f = EditorState.projectFile.projectFps()
+        const f = EditorState.projectFile.projectFps
         return f > 0 ? f : 30
     }
     // Copied from ShellBridge by a short timer, so a fast drag decodes a few dozen frames a second

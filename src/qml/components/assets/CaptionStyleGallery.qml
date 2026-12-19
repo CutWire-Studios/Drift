@@ -14,13 +14,13 @@ Item {
     readonly property int trackIndex: EditorState.selectedTrack
     readonly property int clipIndex: EditorState.selectedClip
     readonly property clipView clipData: {
-        void EditorState.selectionRevision
-        void EditorState.tracksRevision
+        Reactive.dependsOn(EditorState.selectionRevision)
+        Reactive.dependsOn(EditorState.tracksRevision)
         return EditorState.selectedClipData
     }
     readonly property bool isSubtitle: clipData.kind === "subtitle"
     readonly property string appliedId: {
-        void EditorState.tracksRevision
+        Reactive.dependsOn(EditorState.tracksRevision)
         return isSubtitle ? EditorState.captions.appliedStyleId(trackIndex, clipIndex) : ""
     }
 

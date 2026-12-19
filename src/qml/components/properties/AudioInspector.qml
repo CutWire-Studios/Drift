@@ -7,7 +7,7 @@ Item {
 
     property int clipDataRevision: 0
     readonly property clipView clipData: {
-        void clipDataRevision
+        Reactive.dependsOn(clipDataRevision)
         return EditorState.selectedClipData
     }
     readonly property bool hasSelection: clipData.id !== ""
@@ -74,7 +74,7 @@ Item {
             spacing: Theme.spacingSm
 
             readonly property real panValue: {
-                void root.clipDataRevision
+                Reactive.dependsOn(root.clipDataRevision)
                 return root.clipData.pan
             }
 

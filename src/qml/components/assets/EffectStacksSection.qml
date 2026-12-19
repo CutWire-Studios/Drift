@@ -11,7 +11,7 @@ Item {
     // counter from the controller's signal.
     property int presetsTick: 0
     readonly property var presets: {
-        void root.presetsTick
+        Reactive.dependsOn(root.presetsTick)
         return EditorState.userEffectPresets()
     }
 

@@ -34,8 +34,7 @@ PanelFrame {
     // Frame rate of the project, not a fixed 30 — the timecode readout showed
     // wrong frame numbers for every project that was not 30fps.
     readonly property int projectFps: {
-        void EditorState.tracksRevision
-        const fps = EditorState.projectFile.projectFps()
+        const fps = EditorState.projectFile.projectFps
         return fps > 0 ? fps : 30
     }
 
@@ -308,7 +307,7 @@ PanelFrame {
                 y: panelViewport.canvas.y
                 width: panelViewport.canvas.width
                 height: panelViewport.canvas.height
-                enabled: EditorState.projectFile.projectWidth() > 0
+                enabled: EditorState.projectFile.projectWidth > 0
 
                 DropArea {
                     anchors.fill: parent

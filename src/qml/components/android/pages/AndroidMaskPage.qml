@@ -25,7 +25,10 @@ AndroidAddPage {
         { id: "tracker", label: qsTr("Track"), draw: false },
         { id: "", label: qsTr("Edit"), draw: true }
     ]
-    readonly property bool aiRuntimeReady: Addons.runtimeAvailable()
+    readonly property bool aiRuntimeReady: {
+        Reactive.dependsOn(Addons.kindRevision)
+        return Addons.runtimeAvailable()
+    }
 
     function useTool(toolId, draw) {
         if (toolId !== "" && root.targetId === "")

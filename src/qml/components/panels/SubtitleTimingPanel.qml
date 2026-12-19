@@ -58,7 +58,7 @@ PanelFrame {
     readonly property bool active: shown && isSubtitle
     readonly property int selectedCount: EditorState.subtitles.selectedCues.length
     readonly property real fps: {
-        void EditorState.tracksRevision
+        Reactive.dependsOn(EditorState.tracksRevision)
         return EditorState.subtitles.projectFps() || 25
     }
 

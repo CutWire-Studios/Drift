@@ -8,7 +8,7 @@ Item {
     property int clipDataRevision: 0
     readonly property real labelSize: Theme.touchInput && Theme.compact ? Theme.fontSizeSm : Theme.fontSizeXs
     readonly property clipView clipData: {
-        void clipDataRevision
+        Reactive.dependsOn(clipDataRevision)
         return EditorState.selectedClipData
     }
     readonly property bool hasSelection: clipData.id !== ""

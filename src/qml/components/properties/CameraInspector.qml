@@ -14,7 +14,7 @@ Item {
 
     property int clipDataRevision: 0
     readonly property clipView clipData: {
-        void clipDataRevision
+        Reactive.dependsOn(clipDataRevision)
         return EditorState.selectedClipData
     }
     readonly property bool hasSelection: clipData.id !== ""
@@ -22,12 +22,10 @@ Item {
                                      && clipData.adjustmentKind === "camera"
 
     readonly property int canvasW: {
-        void EditorState.tracksRevision
-        return Math.max(1, EditorState.projectFile.projectWidth())
+        return Math.max(1, EditorState.projectFile.projectWidth)
     }
     readonly property int canvasH: {
-        void EditorState.tracksRevision
-        return Math.max(1, EditorState.projectFile.projectHeight())
+        return Math.max(1, EditorState.projectFile.projectHeight)
     }
     readonly property real defaultZoom: canvasH * 0.5 / 0.24
     readonly property bool aiming: hasSelection && clipData.aimAtTarget
@@ -45,8 +43,8 @@ Item {
 
     // The zoom at the playhead, which the focal length and field of view fields show in their units.
     readonly property real zoomNow: {
-        void clipDataRevision
-        void EditorState.tracksRevision
+        Reactive.dependsOn(clipDataRevision)
+        Reactive.dependsOn(EditorState.tracksRevision)
         if (!isCamera)
             return root.defaultZoom
         return EditorState.propertyValueAt(EditorState.selectedTrack, EditorState.selectedClip,
@@ -172,7 +170,7 @@ Item {
                 }
                 Binding on checked {
                     value: {
-                        void root.clipDataRevision
+                        Reactive.dependsOn(root.clipDataRevision)
                         return root.aiming
                     }
                 }

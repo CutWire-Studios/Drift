@@ -25,6 +25,7 @@ double SceneDetectController::threshold() const
 void SceneDetectController::setThreshold(double threshold)
 {
     QSettings().setValue(QStringLiteral("scenes/threshold"), qBound(4.0, threshold, 100.0));
+    emit thresholdChanged();
 }
 
 void SceneDetectController::cancel()

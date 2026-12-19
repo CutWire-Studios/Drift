@@ -23,7 +23,7 @@ Column {
     property bool highQuality: false
     property int jobRevision: 0
     readonly property var job: {
-        void panel.jobRevision
+        Reactive.dependsOn(panel.jobRevision)
         return panel.targetId ? EditorState.depth.job(panel.targetId) : ({})
     }
     readonly property bool running: job.active === true

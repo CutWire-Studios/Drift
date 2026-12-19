@@ -13,8 +13,8 @@ import Drift
 Item {
     id: root
 
-    readonly property real sx: width / Math.max(1, EditorState.projectFile.projectWidth())
-    readonly property real sy: height / Math.max(1, EditorState.projectFile.projectHeight())
+    readonly property real sx: width / Math.max(1, EditorState.projectFile.projectWidth)
+    readonly property real sy: height / Math.max(1, EditorState.projectFile.projectHeight)
 
     // True while a grip is being dragged: rebuilding the delegates mid-drag would destroy the one
     // holding the grab.

@@ -7,7 +7,7 @@ import Drift
 Rectangle {
     id: chip
 
-    readonly property int fps: Math.max(1, Math.round(EditorState.projectFile.projectFps()))
+    readonly property int fps: Math.max(1, Math.round(EditorState.projectFile.projectFps))
 
     function timecode(seconds) {
         const total = Math.round(Math.max(0, seconds) * fps)

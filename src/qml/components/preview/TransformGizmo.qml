@@ -51,9 +51,9 @@ Item {
     readonly property real touchTolerance: 22
     readonly property var pose: livePose || box
     readonly property var geometry: {
-        void EditorState.preview.gizmoTool
-        void EditorState.preview.gizmoOrientation
-        void EditorState.preview.viewRevision
+        Reactive.dependsOn(EditorState.preview.gizmoTool)
+        Reactive.dependsOn(EditorState.preview.gizmoOrientation)
+        Reactive.dependsOn(EditorState.preview.viewRevision)
         return pose ? EditorState.preview.gizmoGeometry(pose, sx, handleSize, viewport) : null
     }
 

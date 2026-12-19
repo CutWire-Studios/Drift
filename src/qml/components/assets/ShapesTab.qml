@@ -22,7 +22,7 @@ Item {
     function showCategory(id) { shapeGrid.scrollToSection(id) }
     // Bumped when the library changes, so the lists are read again.
     property int userShapesTick: 0
-    readonly property var allShapes: { void userShapesTick; return EditorState.builtinShapes() }
+    readonly property var allShapes: { Reactive.dependsOn(userShapesTick); return EditorState.builtinShapes() }
     readonly property bool hasUserShapes: allShapes.some(s => s.user === true)
     property alias searchText: search.text
     readonly property string query: search.text.trim().toLowerCase()

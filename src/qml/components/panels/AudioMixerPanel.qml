@@ -17,7 +17,10 @@ PanelFrame {
     property bool duckApplying: false
     property string duckText: ""
     property bool duckIsError: false
-    readonly property bool voiceAvailable: EditorState.audioAlign.voiceDetectionAvailable()
+    readonly property bool voiceAvailable: {
+        Reactive.dependsOn(Addons.kindRevision)
+        return EditorState.audioAlign.voiceDetectionAvailable()
+    }
     readonly property var duckPresets: [
         { reduceDb: -6, sensitivity: 0.5, attack: 0.3, release: 0.8, hold: 0.8 },
         { reduceDb: -12, sensitivity: 0.5, attack: 0.2, release: 0.5, hold: 0.5 },

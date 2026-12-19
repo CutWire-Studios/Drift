@@ -8,7 +8,7 @@ Column {
 
     property int clipDataRevision: 0
     readonly property clipView clipData: {
-        void clipDataRevision
+        Reactive.dependsOn(clipDataRevision)
         return EditorState.selectedClipData
     }
     readonly property bool hasModel: clipData.id !== "" && clipData.kind === "model3d"

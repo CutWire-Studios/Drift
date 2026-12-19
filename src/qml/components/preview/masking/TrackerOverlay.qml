@@ -386,14 +386,19 @@ ManipOverlay {
         readonly property bool hasParent: root.editorState.parentActive === true
         rotation: is3d || hasParent ? 0 : (root.editorState.rotation || 0)
         transform: Matrix4x4 {
-            matrix: clipFrame.is3d || clipFrame.hasParent
-                    ? EditorState.preview.clipPoseMatrix(root.editorState, root.editorState.x || 0,
-                                                        root.editorState.y || 0,
-                                                        root.editorState.width || root.canvasW,
-                                                        root.editorState.height || root.canvasH,
-                                                        root.editorState.rotation || 0,
-                                                        root.sx, root.sy)
-                    : Qt.matrix4x4()
+            matrix: {
+                if (!(clipFrame.is3d || clipFrame.hasParent))
+                    return Qt.matrix4x4()
+                // clipPoseMatrix places the clip through the scene camera at the playhead.
+                Reactive.dependsOn(EditorState.playheadSeconds)
+                Reactive.dependsOn(EditorState.tracksRevision)
+                return EditorState.preview.clipPoseMatrix(root.editorState, root.editorState.x || 0,
+                                                          root.editorState.y || 0,
+                                                          root.editorState.width || root.canvasW,
+                                                          root.editorState.height || root.canvasH,
+                                                          root.editorState.rotation || 0,
+                                                          root.sx, root.sy)
+            }
         }
 
         MaskOverlayClipBounds { }
@@ -606,7 +611,7 @@ ManipOverlay {
                 id: pointGrips
                 anchors.fill: parent
                 required property int index
-                readonly property trackerPointView info: { markers.revision; return markers.pointInfo(index) }
+                readonly property trackerPointView info: { Reactive.dependsOn(markers.revision); return markers.pointInfo(index) }
                 readonly property bool live: !!info.shown && !!info.selected
                 readonly property real clipRotation: root.editorState.rotation || 0
 
@@ -639,7 +644,7 @@ ManipOverlay {
 
             HandleKnob {
                 required property int index
-                readonly property point corner: { markers.revision; return markers.cornerAt(index) }
+                readonly property point corner: { Reactive.dependsOn(markers.revision); return markers.cornerAt(index) }
                 shape: "square"
                 cursor: Qt.SizeAllCursor
                 x: corner.x - width / 2
@@ -656,7 +661,7 @@ ManipOverlay {
             delegate: Rectangle {
                 id: badge
                 required property int index
-                readonly property trackerPointView info: { markers.revision; return markers.pointInfo(index) }
+                readonly property trackerPointView info: { Reactive.dependsOn(markers.revision); return markers.pointInfo(index) }
                 readonly property color tint: info.tint === "good" ? Theme.c.trackerOverlay.good
                                               : info.tint === "bad" ? Theme.c.trackerOverlay.bad
                                               : Theme.c.trackerOverlay.warn
@@ -683,7 +688,7 @@ ManipOverlay {
 
         Rectangle {
             id: status
-            readonly property int marker: { markers.revision; return root.shownMarker() }
+            readonly property int marker: { Reactive.dependsOn(markers.revision); return root.shownMarker() }
             readonly property trackerPointView info: markers.pointInfo(marker)
             visible: root.canEdit && !EditorState.playing && !root.dragging && marker >= 0 && !!info.shown
             x: Math.max(0, Math.min(clipFrame.width - width, (info.x || 0) - (info.pw || 0) / 2))

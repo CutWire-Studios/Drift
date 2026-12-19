@@ -401,7 +401,7 @@ EditorWindow {
         const canvas = LayoutPresets.makeCanvas(EditorState.preferences.whatYouMake)
         if (!canvas)
             return false
-        EditorState.projectFile.setProjectSetup(canvas.width, canvas.height, EditorState.projectFile.projectFps())
+        EditorState.projectFile.setProjectSetup(canvas.width, canvas.height, EditorState.projectFile.projectFps)
         EditorState.markProjectLayoutChosen()
         return true
     }

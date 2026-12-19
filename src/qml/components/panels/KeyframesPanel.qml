@@ -42,31 +42,30 @@ PanelFrame {
     property var curveSeen: ({})
 
     readonly property var targets: {
-        void selectionObject.revision
-        void rows
-        void focusedProp
+        Reactive.dependsOn(selectionObject.revision)
+        Reactive.dependsOn(rows)
+        Reactive.dependsOn(focusedProp)
         return rowsModelObject.targetIndices(selectionObject.props(), focusedProp)
     }
     readonly property real halfFrame: {
-        void EditorState.tracksRevision
-        return 0.5 / Math.max(1, EditorState.projectFile.projectFps())
+        return 0.5 / Math.max(1, EditorState.projectFile.projectFps)
     }
     readonly property bool noKeys: {
         void rows
         return rowsModelObject.count > 0 && rowsModelObject.allVisibleKeyRefs().length === 0
     }
     readonly property bool allTargetsKeyed: {
-        void playhead
-        void rows
+        Reactive.dependsOn(playhead)
+        Reactive.dependsOn(rows)
         return rowsModelObject.allTargetsKeyed(targets, playhead, halfFrame)
     }
     readonly property bool targetsHaveKeys: {
-        void rows
+        Reactive.dependsOn(rows)
         return rowsModelObject.targetsHaveKeys(targets)
     }
 
     function formatTimecode(seconds) {
-        const fps = Math.max(1, EditorState.projectFile.projectFps())
+        const fps = Math.max(1, EditorState.projectFile.projectFps)
         const total = Math.round(Math.max(0, seconds) * fps)
         const pad = (n) => (n < 10 ? "0" : "") + n
         const whole = Math.floor(total / fps)

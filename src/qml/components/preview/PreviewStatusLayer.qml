@@ -137,10 +137,17 @@ Item {
     // off. Only ever a gap message: when the compositor is down the state above explains that
     // instead.
     PreviewGapCaption {
+        id: gapCaption
         show: !(EditorState.playback.hasFrame
                 || (!root.compact && EditorState.trackCount === 0)
                 || !EditorState.playback.gpuCompositorReady)
-        message: EditorState.activeAudioClipAtPlayhead().id !== ""
-                 ? qsTr("Audio only") : qsTr("No clip at the current time")
+        message: {
+            if (gapCaption.show) {
+                Reactive.dependsOn(EditorState.playheadSeconds)
+                Reactive.dependsOn(EditorState.tracksRevision)
+            }
+            return EditorState.activeAudioClipAtPlayhead().id !== ""
+                   ? qsTr("Audio only") : qsTr("No clip at the current time")
+        }
     }
 }

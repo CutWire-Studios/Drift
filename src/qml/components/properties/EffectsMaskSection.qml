@@ -32,14 +32,17 @@ Column {
     // Landmarks are baked onto the media clip; clipToView reports the linked clip's state when the
     // selection is an adjustment pinned to it, which is the same answer the face section reads.
     readonly property bool canFaceTrack: {
-        void clipDataRevision
+        Reactive.dependsOn(clipDataRevision)
         return EditorState.selectedClipData.canFaceTrack
     }
     readonly property bool hasFaceTrack: {
-        void clipDataRevision
+        Reactive.dependsOn(clipDataRevision)
         return EditorState.selectedClipData.hasFaceTrack
     }
-    readonly property bool faceReady: EditorState.faces.available() && Addons.runtimeAvailable()
+    readonly property bool faceReady: {
+        Reactive.dependsOn(Addons.kindRevision)
+        return EditorState.faces.available() && Addons.runtimeAvailable()
+    }
 
     // Set while a scan this button started is running, so its result goes on to mask the faces.
     // A scan started from the face section must not pull masks in behind it.

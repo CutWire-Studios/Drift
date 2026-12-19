@@ -422,6 +422,7 @@ Item {
                 variant: "ghost"
                 text: qsTr("Save")
                 tooltip: {
+                    Reactive.dependsOn(EditorState.keymap.chords)
                     const keys = EditorState.shortcutFor("save")
                     return keys.length > 0 ? qsTr("Save project (%1)").arg(Theme.shortcutDisplay(keys))
                                            : qsTr("Save project")

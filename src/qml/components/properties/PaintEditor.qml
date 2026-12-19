@@ -19,6 +19,7 @@ Column {
     readonly property string textureAsset: root.texture.asset || ""
     readonly property string textureName: {
         if (root.textureAsset !== "") {
+            Reactive.dependsOn(AssetLibrary.badgeRevision)
             const index = AssetLibrary.indexOfId(root.textureAsset)
             return index >= 0 ? AssetLibrary.assetAt(index).name : qsTr("Missing media")
         }

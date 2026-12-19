@@ -18,7 +18,8 @@ MenuItem {
     // Action id whose live binding is shown right-aligned and muted.
     property string shortcutId: ""
     readonly property string _shortcutText: shortcutId.length > 0
-        ? Theme.shortcutDisplay(EditorState.shortcutFor(shortcutId)) : ""
+        ? (Reactive.dependsOn(EditorState.keymap.chords),
+           Theme.shortcutDisplay(EditorState.shortcutFor(shortcutId))) : ""
     enabled: !sectionHeader
 
     // A section header is a label, not a target: giving it the MenuItem role would have

@@ -4,7 +4,7 @@ import Drift
 Rectangle {
     required property var timeView
 
-    readonly property real centerX: timeView.xFor(EditorState.playheadSeconds)
+    readonly property real centerX: EditorState.playheadSeconds * timeView.pxPerSecond - timeView.contentX
 
     visible: centerX >= 0 && centerX <= parent.width
     x: centerX - width / 2

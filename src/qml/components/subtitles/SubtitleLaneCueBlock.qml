@@ -12,8 +12,8 @@ Rectangle {
     readonly property bool selected: !!panel.selectedMap[index]
     readonly property bool active: index === panel.activeCue
     readonly property bool editing: index === panel.editingIndex
-    readonly property real x0: timeView.xFor(panel.clipStart + cue.start)
-    readonly property real x1: timeView.xFor(panel.clipStart + cue.end)
+    readonly property real x0: (panel.clipStart + cue.start) * timeView.pxPerSecond - timeView.contentX
+    readonly property real x1: (panel.clipStart + cue.end) * timeView.pxPerSecond - timeView.contentX
     readonly property bool empty: !cue.text || cue.text.length === 0
 
     visible: x1 > -4 && x0 < panel.laneWidth + 4

@@ -47,8 +47,8 @@ Item {
         }
 
         Rectangle {
-            readonly property real edge0: root.timeView.xFor(root.timeView.clipStart)
-            readonly property real edge1: root.timeView.xFor(root.timeView.clipStart + root.timeView.clipDuration)
+            readonly property real edge0: root.timeView.clipStart * root.timeView.pxPerSecond - root.timeView.contentX
+            readonly property real edge1: (root.timeView.clipStart + root.timeView.clipDuration) * root.timeView.pxPerSecond - root.timeView.contentX
             x: Math.max(0, edge0)
             width: Math.max(0, Math.min(laneArea.width, edge1) - x)
             height: parent.height
@@ -79,8 +79,8 @@ Item {
 
                 required property int index
 
-                readonly property real g0: root.timeView.xFor(root.panel.clipStart + root.panel.liveCues[index].end)
-                readonly property real g1: root.timeView.xFor(root.panel.clipStart + root.panel.liveCues[index + 1].start)
+                readonly property real g0: (root.panel.clipStart + root.panel.liveCues[index].end) * root.timeView.pxPerSecond - root.timeView.contentX
+                readonly property real g1: (root.panel.clipStart + root.panel.liveCues[index + 1].start) * root.timeView.pxPerSecond - root.timeView.contentX
 
                 visible: g1 > g0 && g1 > 0 && g0 < laneArea.width
                 x: g0
@@ -109,8 +109,8 @@ Item {
 
                 readonly property var prev: index > 0 ? root.panel.liveCues[index - 1] : null
                 readonly property var cur: root.panel.liveCues[index]
-                readonly property real o0: root.timeView.xFor(root.panel.clipStart + cur.start)
-                readonly property real o1: root.timeView.xFor(root.panel.clipStart + (prev ? Math.min(prev.end, cur.end) : cur.start))
+                readonly property real o0: (root.panel.clipStart + cur.start) * root.timeView.pxPerSecond - root.timeView.contentX
+                readonly property real o1: (root.panel.clipStart + (prev ? Math.min(prev.end, cur.end) : cur.start)) * root.timeView.pxPerSecond - root.timeView.contentX
 
                 visible: !!prev && o1 > o0
                 x: o0
@@ -138,9 +138,9 @@ Item {
 
         Rectangle {
             visible: surface.creating
-            x: root.timeView.xFor(root.panel.clipStart + surface.createStart)
+            x: (root.panel.clipStart + surface.createStart) * root.timeView.pxPerSecond - root.timeView.contentX
             y: 4
-            width: Math.max(1, root.timeView.xFor(root.panel.clipStart + surface.createEnd) - x)
+            width: Math.max(1, (root.panel.clipStart + surface.createEnd) * root.timeView.pxPerSecond - root.timeView.contentX - x)
             height: root.cueAreaHeight - 8
             radius: Theme.c.subtitleLaneCue.radius
             color: Theme.c.subtitleLane.ghost
@@ -173,10 +173,10 @@ Item {
             id: editor
 
             readonly property var cue: root.panel.editingIndex >= 0 ? root.panel.liveCues[root.panel.editingIndex] : null
-            readonly property real blockX: cue ? root.timeView.xFor(root.panel.clipStart + cue.start) : 0
+            readonly property real blockX: cue ? (root.panel.clipStart + cue.start) * root.timeView.pxPerSecond - root.timeView.contentX : 0
 
             visible: !!cue
-            width: Math.min(laneArea.width, Math.max(220, cue ? root.timeView.xFor(root.panel.clipStart + cue.end) - blockX : 0))
+            width: Math.min(laneArea.width, Math.max(220, cue ? (root.panel.clipStart + cue.end) * root.timeView.pxPerSecond - root.timeView.contentX - blockX : 0))
             x: Math.max(0, Math.min(blockX, laneArea.width - width))
             y: 4
             height: root.cueAreaHeight - 8

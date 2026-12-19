@@ -25,8 +25,8 @@ Item {
     readonly property int selectedCueIndex: EditorState.selectedSubtitleCue
 
     readonly property double localPlayhead: {
-        void EditorState.inspectorPlayheadSeconds
-        void root.clipData
+        Reactive.dependsOn(EditorState.inspectorPlayheadSeconds)
+        Reactive.dependsOn(root.clipData)
         return clipData.id !== "" ? EditorState.subtitleLocalPlayheadSeconds(trackIndex, clipIndex) : -1
     }
     readonly property double clipDuration: clipData.duration

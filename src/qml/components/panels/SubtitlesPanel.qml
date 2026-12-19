@@ -37,8 +37,11 @@ PanelFrame {
         const kind = clipData.kind
         return kind === "video" || kind === "audio"
     }
-    readonly property bool canGenerate: captionTargetReady && Addons.hasKind("whisper-model")
-                                        && Addons.runtimeAvailable() && !EditorState.subtitleGenerating
+    readonly property bool canGenerate: {
+        Reactive.dependsOn(Addons.kindRevision)
+        return captionTargetReady && Addons.hasKind("whisper-model")
+               && Addons.runtimeAvailable() && !EditorState.subtitleGenerating
+    }
     readonly property var filtered: EditorState.subtitles.filteredCueModel
     readonly property var selectedMap: {
         const map = ({})

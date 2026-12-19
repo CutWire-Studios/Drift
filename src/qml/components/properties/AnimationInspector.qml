@@ -9,7 +9,7 @@ Item {
 
     property int clipDataRevision: 0
     readonly property clipView clipData: {
-        void clipDataRevision
+        Reactive.dependsOn(clipDataRevision)
         return EditorState.selectedClipData
     }
     readonly property bool hasSelection: clipData.id !== ""
@@ -25,11 +25,11 @@ Item {
     readonly property var animKindList: [{ id: "none", label: qsTr("None") }]
                                         .concat(EditorState.clipAnimationKinds())
     readonly property clipAnimView animIn: {
-        void clipDataRevision
+        Reactive.dependsOn(clipDataRevision)
         return clipData.animIn
     }
     readonly property clipAnimView animOut: {
-        void clipDataRevision
+        Reactive.dependsOn(clipDataRevision)
         return clipData.animOut
     }
 

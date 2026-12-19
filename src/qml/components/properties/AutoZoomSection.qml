@@ -14,7 +14,7 @@ Column {
     // section is absent rather than disabled for every other clip — there is nothing the user
     // could do here to make it apply.
     readonly property bool hasInputLog: {
-        void clipDataRevision
+        Reactive.dependsOn(clipDataRevision)
         return EditorState.selectedClipData.hasInputLog
     }
 

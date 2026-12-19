@@ -37,7 +37,7 @@ Rectangle {
     readonly property list<marketVariant> variants: item.variants
     property string variantId: ""
     readonly property string installState: {
-        void MarketInstall.revision
+        Reactive.dependsOn(MarketInstall.revision)
         return item.id ? MarketInstall.installState(item, variantId) : "none"
     }
     readonly property bool installing: installState === "installing"

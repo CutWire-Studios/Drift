@@ -36,7 +36,7 @@ Rectangle {
                 // Level 0 tiles cover one source second each, so the tile index is
                 // simply the whole second the representative frame falls in.
                 source: {
-                    root.tileRevision // re-evaluate when a decode lands
+                    Reactive.dependsOn(root.tileRevision) // re-evaluate when a decode lands
                     return EditorState.scenes.clipPath === ""
                         ? ""
                         : EditorState.filmstripTileUrl(

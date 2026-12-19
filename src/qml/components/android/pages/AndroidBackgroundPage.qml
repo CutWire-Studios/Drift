@@ -67,8 +67,8 @@ Item {
         root.imageClipId = clip.id
         if (duration > 0)
             EditorState.setClipDuration(t, c, duration)
-        const cw = EditorState.projectFile.projectWidth()
-        const ch = EditorState.projectFile.projectHeight()
+        const cw = EditorState.projectFile.projectWidth
+        const ch = EditorState.projectFile.projectHeight
         if (clip.frameW > 0 && clip.frameH > 0) {
             const k = Math.max(cw / clip.frameW, ch / clip.frameH)
             EditorState.beginPreviewDrag(qsTr("Fill canvas"))

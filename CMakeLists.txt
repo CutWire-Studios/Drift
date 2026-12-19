@@ -2374,6 +2374,7 @@ qt_add_qml_module(drift
         src/ui/theme/ThemeManager.h
         src/ui/theme/ThemeManager.cpp
         ${DRIFT_THEME_TOKEN_SOURCES}
+        src/ui/qmltypes/Reactive.h
         src/ui/theme/backdrop/WindowBackdrop.h
         src/ui/theme/backdrop/WindowBackdrop.cpp
         src/ui/nodes/NodeGridItem.h

@@ -30,7 +30,7 @@ Rectangle {
     // tracksRevision is the lightweight change notification; clipCountForAsset()
     // is a query, so by itself it would not update when clips are removed or undone.
     readonly property bool alreadyOnTimeline: {
-        void EditorState.tracksRevision
+        Reactive.dependsOn(EditorState.tracksRevision)
         return !root.isFolder && root.assetIndex >= 0
                && EditorState.clipCountForAsset(root.assetIndex) > 0
     }

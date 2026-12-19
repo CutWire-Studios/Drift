@@ -6,7 +6,7 @@ Item {
 
     property int clipDataRevision: 0
     readonly property clipView clipData: {
-        void clipDataRevision
+        Reactive.dependsOn(clipDataRevision)
         return EditorState.selectedClipData
     }
     readonly property bool hasSelection: clipData.id !== ""
@@ -23,12 +23,10 @@ Item {
     readonly property string parentName: transformParents.length > 0
                                          ? (transformParents[0].name || qsTr("Transform")) : ""
     readonly property int canvasW: {
-        void EditorState.tracksRevision
-        return Math.max(1, EditorState.projectFile.projectWidth())
+        return Math.max(1, EditorState.projectFile.projectWidth)
     }
     readonly property int canvasH: {
-        void EditorState.tracksRevision
-        return Math.max(1, EditorState.projectFile.projectHeight())
+        return Math.max(1, EditorState.projectFile.projectHeight)
     }
 
     readonly property var propOpacity: { "key": "opacity", "label": qsTr("Opacity"), "def": 1.0, "decimals": 2 }
@@ -724,7 +722,7 @@ Item {
                 // would otherwise sever it and leave the switch stale on the next clip.
                 Binding on checked {
                     value: {
-                        void root.clipDataRevision
+                        Reactive.dependsOn(root.clipDataRevision)
                         return root.clipData.layer3d
                     }
                 }
@@ -801,7 +799,7 @@ Item {
                 ThemedChip {
                     text: qsTr("Flip H")
                     selected: {
-                        void root.clipDataRevision
+                        Reactive.dependsOn(root.clipDataRevision)
                         return !!root.clipData.flipH
                     }
                     onClicked: EditorState.setClipFlip(
@@ -811,7 +809,7 @@ Item {
                 ThemedChip {
                     text: qsTr("Flip V")
                     selected: {
-                        void root.clipDataRevision
+                        Reactive.dependsOn(root.clipDataRevision)
                         return !!root.clipData.flipV
                     }
                     onClicked: EditorState.setClipFlip(
@@ -839,7 +837,7 @@ Item {
                 text: qsTr("Motion blur")
                 Binding on checked {
                     value: {
-                        void root.clipDataRevision
+                        Reactive.dependsOn(root.clipDataRevision)
                         return root.clipData.motionBlur
                     }
                 }
@@ -860,7 +858,7 @@ Item {
                 Binding on value {
                     when: !shutterSlider.pressed
                     value: {
-                        void root.clipDataRevision
+                        Reactive.dependsOn(root.clipDataRevision)
                         return root.clipData.motionBlurShutter
                     }
                 }

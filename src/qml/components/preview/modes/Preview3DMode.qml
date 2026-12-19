@@ -11,7 +11,7 @@ Item {
     property var viewport
 
     readonly property Item canvas: viewport ? viewport.canvas : null
-    readonly property real perCanvas: (canvas ? canvas.width : 0) / Math.max(1, EditorState.projectFile.projectWidth())
+    readonly property real perCanvas: (canvas ? canvas.width : 0) / Math.max(1, EditorState.projectFile.projectWidth)
 
     // One numpad step, in degrees. Blender's default rotation angle.
     readonly property real orbitStep: 15

@@ -10,9 +10,9 @@ Column {
 
     signal layoutChooserOpened()
 
-    property int canvasW: { void EditorState.tracksRevision; return EditorState.projectFile.projectWidth() }
-    property int canvasH: { void EditorState.tracksRevision; return EditorState.projectFile.projectHeight() }
-    property int canvasFps: { void EditorState.tracksRevision; return EditorState.projectFile.projectFps() }
+    property int canvasW: EditorState.projectFile.projectWidth
+    property int canvasH: EditorState.projectFile.projectHeight
+    property int canvasFps: EditorState.projectFile.projectFps
 
     readonly property var canvasPresets: [
         { label: qsTr("Custom"), w: 0, h: 0 },

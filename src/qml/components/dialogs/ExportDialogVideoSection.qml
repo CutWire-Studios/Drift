@@ -39,9 +39,8 @@ Column {
             size: "sm"
             wrapMode: Text.WordWrap
             text: {
-                void EditorState.tracksRevision
                 return (section.phone ? qsTr("%1×%2") : qsTr("%1×%2. Vertical for TikTok, Reels and Shorts, wide for YouTube."))
-                    .arg(EditorState.projectFile.projectWidth()).arg(EditorState.projectFile.projectHeight())
+                    .arg(EditorState.projectFile.projectWidth).arg(EditorState.projectFile.projectHeight)
             }
         }
 
@@ -129,7 +128,7 @@ Column {
                 to: 480
                 step: 1
                 unit: qsTr("fps")
-                value: dialog.fpsNum > 0 ? dialog.fpsNum : EditorState.projectFile.projectFps()
+                value: dialog.fpsNum > 0 ? dialog.fpsNum : EditorState.projectFile.projectFps
                 // Whole numbers only here; every fractional rate worth
                 // delivering (23.976 / 29.97 / 59.94) is already a preset.
                 onEdited: function (v) {

@@ -22,8 +22,7 @@ ToolWindow {
     readonly property real durationSeconds: EditorState.durationSeconds
 
     readonly property int projectFps: {
-        void EditorState.tracksRevision
-        const fps = EditorState.projectFile.projectFps()
+        const fps = EditorState.projectFile.projectFps
         return fps > 0 ? fps : 30
     }
 

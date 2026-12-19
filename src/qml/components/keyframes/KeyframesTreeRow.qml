@@ -21,8 +21,7 @@ Item {
     readonly property bool empty: row.type === ""
     readonly property color accent: Theme.keyframeCurveColor(isGroup || empty ? "" : row.keyProp)
     readonly property real halfFrame: {
-        void EditorState.tracksRevision
-        return 0.5 / Math.max(1, EditorState.projectFile.projectFps())
+        return 0.5 / Math.max(1, EditorState.projectFile.projectFps)
     }
     readonly property bool hasKeys: !isGroup && row.keys.length > 0
     readonly property bool keyHere: {

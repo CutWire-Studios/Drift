@@ -24,7 +24,7 @@ PanelFrame {
         { id: "camera", label: qsTr("Scene camera") }
     ]
     readonly property bool hasCamera: {
-        void EditorState.tracksRevision
+        Reactive.dependsOn(EditorState.tracksRevision)
         return EditorState.preview.projectHasCamera()
     }
 

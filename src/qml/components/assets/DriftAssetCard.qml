@@ -26,7 +26,7 @@ FocusScope {
     readonly property real aspect: kind === "lottie" && Number(asset.height) > 0
                                    ? Number(asset.width) / Number(asset.height) : 1
     readonly property string installState: {
-        void MarketInstall.revision
+        Reactive.dependsOn(MarketInstall.revision)
         return MarketInstall.installState(asset)
     }
     readonly property bool playing: autoplay || hover.hovered || root.activeFocus

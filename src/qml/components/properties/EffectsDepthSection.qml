@@ -9,7 +9,7 @@ Column {
     spacing: Theme.spacingSm
 
     readonly property clipView hostData: {
-        void clipDataRevision
+        Reactive.dependsOn(clipDataRevision)
         return EditorState.selectedClipData
     }
     readonly property bool usesDepthEffect: {

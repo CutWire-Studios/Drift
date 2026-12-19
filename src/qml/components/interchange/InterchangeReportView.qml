@@ -20,7 +20,7 @@ Item {
         return out
     }
     readonly property real fps: {
-        const v = EditorState.projectFile.projectFps()
+        const v = EditorState.projectFile.projectFps
         return v > 0 ? v : 30
     }
     readonly property var groups: {

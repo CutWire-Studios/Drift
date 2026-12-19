@@ -86,8 +86,8 @@ AndroidBottomSheet {
     }
 
     function openSheet() {
-        const w = EditorState.projectFile.projectWidth()
-        const h = EditorState.projectFile.projectHeight()
+        const w = EditorState.projectFile.projectWidth
+        const h = EditorState.projectFile.projectHeight
         const match = LayoutPresets.matchProject(w, h)
         const nearest = LayoutPresets.sizeFor(match.templateId, match.qualityId, w, h)
         root.customWidth = w
@@ -103,7 +103,7 @@ AndroidBottomSheet {
             root.templateId = LayoutPresets.customTemplate.id
             root.activeCategory = LayoutPresets.customTemplate.category
         }
-        root.fps = EditorState.projectFile.projectFps()
+        root.fps = EditorState.projectFile.projectFps
         root.customFps = root.fpsPresets.indexOf(root.fps) < 0
         root.open()
     }

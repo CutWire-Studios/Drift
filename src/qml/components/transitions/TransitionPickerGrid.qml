@@ -19,7 +19,7 @@ Item {
     property int selectedCuts: 0
 
     readonly property var catalog: {
-        void catalogTick
+        Reactive.dependsOn(catalogTick)
         return trackIndex >= 0 ? EditorState.transitionKindsForTrack(trackIndex)
                                : EditorState.transitionKinds()
     }

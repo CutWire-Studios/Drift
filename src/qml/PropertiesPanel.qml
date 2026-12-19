@@ -49,7 +49,7 @@ PanelFrame {
     // effects refresh after project edits.
     property int clipDataRevision: 0
     readonly property clipView clipData: {
-        void clipDataRevision
+        Reactive.dependsOn(clipDataRevision)
         return EditorState.selectedClipData
     }
     readonly property bool hasSelection: root.clipData.id !== ""
@@ -458,7 +458,7 @@ PanelFrame {
             anchors.left: railDivider.right
             anchors.right: parent.right
             anchors.margins: visible ? Theme.spacingMd : 0
-            visible: !root.railHidden && suggestion !== null
+            visible: !root.railHidden && suggestion !== null && EditorState.preferences.showTips
         }
 
         Flickable {

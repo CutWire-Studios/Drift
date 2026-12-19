@@ -51,7 +51,7 @@ Column {
     // discarding the keys — the property then holds its first key's value.
     readonly property bool animated: keyframeList.length > 0
     readonly property bool keyframesEnabled: {
-        void valueRevision
+        Reactive.dependsOn(valueRevision)
         return EditorState.clipPropertyKeyframesEnabled(
                    EditorState.selectedTrack, EditorState.selectedClip, propDef.key)
     }
@@ -79,13 +79,13 @@ Column {
     property bool liveSynced: false
 
     readonly property var activeKey: {
-        void valueRevision
+        Reactive.dependsOn(valueRevision)
         return keyframeAtPlayhead()
     }
     readonly property real currentValue: {
-        void valueRevision
-        void liveSynced
-        void keyframeList
+        Reactive.dependsOn(valueRevision)
+        Reactive.dependsOn(liveSynced)
+        Reactive.dependsOn(keyframeList)
         return valueAtPlayhead()
     }
     readonly property real displayedValue: editing ? liveValue : currentValue

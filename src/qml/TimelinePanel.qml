@@ -2612,7 +2612,7 @@ PanelFrame {
         dragPointer = dragReadout.parent.mapFromItem(null, sceneX, sceneY)
     }
     function formatTimecode(seconds, withFrames) {
-        const fps = Math.max(1, EditorState.projectFile.projectFps())
+        const fps = Math.max(1, EditorState.projectFile.projectFps)
         const total = Math.round(Math.max(0, seconds) * fps)
         const whole = Math.floor(total / fps)
         const pad = (n) => (n < 10 ? "0" : "") + n

@@ -21,7 +21,7 @@ Item {
     readonly property bool isAsset: kind === "lottie" || kind === "model3d" || kind === "face-prop"
     readonly property bool isStock: kind === "video" || kind === "image"
     readonly property string installState: {
-        void MarketInstall.revision
+        Reactive.dependsOn(MarketInstall.revision)
         return MarketInstall.installState(item)
     }
     readonly property bool badgeShown: !isAsset

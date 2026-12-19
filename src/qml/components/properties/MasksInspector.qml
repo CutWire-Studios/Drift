@@ -6,7 +6,7 @@ Item {
 
     property int clipDataRevision: 0
     readonly property clipView clipData: {
-        void clipDataRevision
+        Reactive.dependsOn(clipDataRevision)
         return EditorState.selectedClipData
     }
     readonly property bool hasSelection: clipData.id !== ""
@@ -23,7 +23,7 @@ Item {
     readonly property bool isSequence: maskShape === "sequence"
     readonly property bool hasBox: ["rectangle", "ellipse", "star", "heart"].indexOf(maskShape) >= 0
     readonly property real featherLimit: {
-        void clipDataRevision
+        Reactive.dependsOn(clipDataRevision)
         return EditorState.masking.featherLimit(EditorState.selectedTrack, EditorState.selectedClip)
     }
     readonly property bool aspectLocked: clipData.mask.lockAspect

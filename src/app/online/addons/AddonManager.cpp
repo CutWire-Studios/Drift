@@ -163,6 +163,10 @@ AddonManager::AddonManager(QObject *parent)
         [] { return drift::addon::addonRootsForKind(QStringLiteral("title-templates")); });
 
     connect(this, &AddonManager::catalogChanged, this, &AddonManager::queueChanged);
+    connect(this, &AddonManager::kindChanged, this, [this] {
+        ++m_kindRevision;
+        emit kindRevisionChanged();
+    });
     loadCatalog();
 
     // Serve whatever we already know immediately, then go and check.

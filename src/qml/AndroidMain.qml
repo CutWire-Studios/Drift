@@ -1095,7 +1095,7 @@ EditorWindow {
             const canvas = LayoutPresets.makeCanvas(EditorState.preferences.whatYouMake)
             EditorState.projectFile.newProject(true)
             if (canvas) {
-                EditorState.projectFile.setProjectSetup(canvas.width, canvas.height, EditorState.projectFile.projectFps())
+                EditorState.projectFile.setProjectSetup(canvas.width, canvas.height, EditorState.projectFile.projectFps)
                 EditorState.markProjectLayoutChosen()
             }
             Qt.callLater(window.showEditor)

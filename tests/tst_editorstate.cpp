@@ -345,6 +345,7 @@ private slots:
     void interchangeEntryPointsAndImport();
     void projectSetupOnPristineProjectStaysClean();
     void projectFpsCanChangeAfterSetup();
+    void projectSetupAnnouncesEveryChange();
     void darkModePreferencePersistsAcrossSessions();
     void uiScalePersistsAcrossSessions();
     void uiLanguagePersistsAcrossSessions();
@@ -6359,6 +6360,30 @@ void EditorStateTest::projectSetupOnPristineProjectStaysClean()
     state.undo();
     QCOMPARE(state.projectFile()->projectWidth(), 1080);
     QCOMPARE(state.projectFile()->projectHeight(), 1920);
+}
+
+// The preview canvas takes its shape from these properties, so a size that changes unannounced
+// leaves the frame letterboxed in a canvas of the old shape.
+void EditorStateTest::projectSetupAnnouncesEveryChange()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    state.addTextClip(QStringLiteral("Titled"), 0.0);
+    QSignalSpy spy(state.projectFile(), &ProjectFileController::projectSetupChanged);
+
+    state.projectFile()->setProjectSetup(1920, 1200, 30);
+    QCOMPARE(spy.count(), 1);
+    state.addTextClip(QStringLiteral("Another"), 5.0);
+    QCOMPARE(spy.count(), 1);
+    state.undo();
+    state.undo();
+    QCOMPARE(state.projectFile()->projectHeight(), 1080);
+    QCOMPARE(spy.count(), 2);
+    state.projectFile()->setProjectFps(60);
+    QCOMPARE(spy.count(), 3);
+    state.projectFile()->newProject();
+    QCOMPARE(state.projectFile()->projectFps(), 30);
+    QCOMPARE(spy.count(), 4);
 }
 
 void EditorStateTest::projectFpsCanChangeAfterSetup()

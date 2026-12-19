@@ -18,6 +18,7 @@
 #include <QObject>
 #include <functional>
 #include <QSet>
+#include <QSize>
 #include <QString>
 #include <QStringList>
 #include <QUrl>
@@ -194,6 +195,9 @@ class ProjectFileController : public QObject
     // that session relies on alone: the crash-recovery file, lastSessionPath, recents. Set
     // before the QML engine loads and never changed after.
     Q_PROPERTY(bool isolatedSession READ isolatedSession CONSTANT FINAL)
+    Q_PROPERTY(int projectWidth READ projectWidth NOTIFY projectSetupChanged FINAL)
+    Q_PROPERTY(int projectHeight READ projectHeight NOTIFY projectSetupChanged FINAL)
+    Q_PROPERTY(int projectFps READ projectFps NOTIFY projectSetupChanged FINAL)
     // A project kept as a folder of JSON files. EditorState.projectFile.folder.
     Q_PROPERTY(ProjectFolderController *folder READ folder CONSTANT FINAL)
 
@@ -210,9 +214,9 @@ public:
     Q_INVOKABLE void setProjectMetadata(const QString &title, const QString &author,
                                         const QString &description);
 
-    Q_INVOKABLE int projectWidth() const;
-    Q_INVOKABLE int projectHeight() const;
-    Q_INVOKABLE int projectFps() const;
+    int projectWidth() const;
+    int projectHeight() const;
+    int projectFps() const;
     Q_INVOKABLE void setProjectResolution(int width, int height);
     Q_INVOKABLE void setProjectFps(int fps);
     Q_INVOKABLE void setProjectSetup(int width, int height, int fps);
@@ -363,6 +367,8 @@ signals:
     void documentEdited();
     void projectNameChanged();
     void projectMetadataChanged();
+    // The canvas size or the frame rate, by any route: an edit, undo, a load or a new project.
+    void projectSetupChanged();
     void packagingChanged();
     void packageProgressChanged();
     void packageFinished(bool ok, const QString &message);
@@ -490,6 +496,9 @@ private:
     // Save state / autosave / crash recovery.
     QString m_currentProjectPath;
     bool m_dirty = false;
+    // What projectSetupChanged last announced.
+    QSize m_announcedSize;
+    int m_announcedFps = 0;
     // Shared with the save that wrote it, so landing a save costs no copy.
     std::shared_ptr<const drift::Project> m_savedProject;
     // A save or package landed: the file now holds `written`; the project is clean only if

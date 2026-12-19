@@ -11,7 +11,10 @@ Item {
     property bool modified: false
     signal packPicked(string packId)
 
-    readonly property list<textPresetView> presets: EditorState.textPresets()
+    readonly property list<textPresetView> presets: {
+        Reactive.dependsOn(Addons.kindRevision)
+        return EditorState.textPresets()
+    }
 
     // A list from an invokable is not reactive, so saving or deleting a style is picked
     // up by poking this counter from the controller's signal.

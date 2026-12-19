@@ -120,7 +120,7 @@ ManipOverlay {
             ? qsTr("Click to select a region of similar colour. Shift adds, Alt or right-click subtracts.")
           : touch
             ? qsTr("Paint with one finger, or switch to Navigate to pan. Two fingers always zoom and pan.")
-            : qsTr("Paint to add. Right-drag, Alt or %1 to subtract. [ ] sizes, Shift+[ ] sets hardness. Shift-drag or Alt+right-drag resizes.").arg(EditorState.shortcutFor("masking.brushToggleErase"))
+            : qsTr("Paint to add. Right-drag, Alt or %1 to subtract. [ ] sizes, Shift+[ ] sets hardness. Shift-drag or Alt+right-drag resizes.").arg((Reactive.dependsOn(EditorState.keymap.chords), EditorState.shortcutFor("masking.brushToggleErase")))
     hud: Component {
         LiveReadout {
             visible: (root.resizing || (root.sizeLabelShown && root.hovering)) && root.hasFrame
@@ -424,14 +424,19 @@ ManipOverlay {
         readonly property bool hasParent: root.editorState.parentActive === true
         rotation: is3d || hasParent ? 0 : (root.editorState.rotation || 0)
         transform: Matrix4x4 {
-            matrix: clipFrame.is3d || clipFrame.hasParent
-                    ? EditorState.preview.clipPoseMatrix(root.editorState, root.editorState.x || 0,
-                                                        root.editorState.y || 0,
-                                                        root.editorState.width || root.canvasW,
-                                                        root.editorState.height || root.canvasH,
-                                                        root.editorState.rotation || 0,
-                                                        root.sx, root.sy)
-                    : Qt.matrix4x4()
+            matrix: {
+                if (!(clipFrame.is3d || clipFrame.hasParent))
+                    return Qt.matrix4x4()
+                // clipPoseMatrix places the clip through the scene camera at the playhead.
+                Reactive.dependsOn(EditorState.playheadSeconds)
+                Reactive.dependsOn(EditorState.tracksRevision)
+                return EditorState.preview.clipPoseMatrix(root.editorState, root.editorState.x || 0,
+                                                          root.editorState.y || 0,
+                                                          root.editorState.width || root.canvasW,
+                                                          root.editorState.height || root.canvasH,
+                                                          root.editorState.rotation || 0,
+                                                          root.sx, root.sy)
+            }
         }
 
         MaskOverlayClipBounds { }

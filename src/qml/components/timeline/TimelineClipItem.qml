@@ -76,7 +76,7 @@ Item {
     required property var audioEffects
     // The revision, not the selection itself: reading EditorState.selection rebuilt a list of
     // maps for the whole selection, and this binding exists once per clip in the project.
-    property bool selected: (EditorState.selectionRevision,
+    property bool selected: (Reactive.dependsOn(EditorState.selectionRevision),
                              EditorState.selectionContains(trackIndex, clipIndex))
     // Live trim geometry, held here instead of being written to the project on every pointer
     // sample. Applying the edit per sample meant rebuilding the whole timeline model each time —
@@ -119,10 +119,10 @@ Item {
                                               : (duration || 0)
 
     // The bin asset behind this clip, by path: the clip model carries no asset id.
-    readonly property string mediaAssetId: (AssetLibrary.badgeRevision,
+    readonly property string mediaAssetId: (Reactive.dependsOn(AssetLibrary.badgeRevision),
                                             kind === "video"
                                             ? AssetLibrary.assetIdForPath(path || "") : "")
-    readonly property bool mediaEditFriendly: (AssetLibrary.badgeRevision,
+    readonly property bool mediaEditFriendly: (Reactive.dependsOn(AssetLibrary.badgeRevision),
                                                mediaAssetId.length > 0
                                                && AssetLibrary.isEditFriendly(mediaAssetId))
     property string trackType: panel.tracks[trackIndex]?.type ?? ""
@@ -208,7 +208,7 @@ Item {
     readonly property bool showTrimHandles: selected && !pinnedToClip && width >= Theme.clipControlsMinWidth
                                              && panel.timelineTool !== "slip"
     readonly property real minDurationSeconds: Math.max(
-        1.0 / Math.max(1, EditorState.projectFile.projectFps()),
+        1.0 / Math.max(1, EditorState.projectFile.projectFps),
         Theme.clipMinWidth / panel.pxPerSecond)
     // On touch the bars give way on a narrow clip, so its middle — where a long-press picks it
     // up — never shrinks to a sliver between two trim handles. The grab outside the clip stays.

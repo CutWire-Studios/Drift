@@ -30,11 +30,11 @@ ToolWindow {
     property bool runtimeReady: Addons.runtimeAvailable()
 
     property int jobRevision: 0
-    readonly property var job: { jobRevision; return root.targetId ? EditorState.restore.job(root.targetId) : ({}) }
+    readonly property var job: { Reactive.dependsOn(jobRevision); return root.targetId ? EditorState.restore.job(root.targetId) : ({}) }
     readonly property bool running: job.active === true
 
     property int previewRevision: 0
-    readonly property var preview: { previewRevision; return EditorState.restore.previewState() }
+    readonly property var preview: { Reactive.dependsOn(previewRevision); return EditorState.restore.previewState() }
     readonly property bool hasEnhanced: preview.enhancedWidth > 0
     // Which models made the enhanced half, so a later change of model can say it is out of date.
     property string previewedWith: ""

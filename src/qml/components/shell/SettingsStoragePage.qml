@@ -147,7 +147,7 @@ SettingsPage {
         keywords: "record recording screen camera capture folder location movies videos"
         stacked: true
         query: page.query
-        visible: EditorState.capture.screenAvailable() || EditorState.capture.cameraAvailable()
+        available: EditorState.capture.screenAvailable() || EditorState.capture.cameraAvailable()
 
         Column {
             id: recordingColumn

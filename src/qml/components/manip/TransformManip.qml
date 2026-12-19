@@ -190,6 +190,9 @@ ManipOverlay {
                     || x.canvasHeight !== y.canvasHeight
                     || x.parentSig !== y.parentSig)
                 return false
+            // Where the box lands on screen: a moving scene camera changes only this.
+            if (x.quad.length !== y.quad.length || x.quad.some((p, n) => p.x !== y.quad[n].x || p.y !== y.quad[n].y))
+                return false
         }
         return true
     }

@@ -77,7 +77,7 @@ Item {
         ThemedToolTip {
             visible: chipMouse.containsMouse && !parentFrame.manip.touch
             text: qsTr("Select the transform layer moving this clip (%1)")
-                      .arg(EditorState.shortcutFor("selectTransformLayer"))
+                      .arg((Reactive.dependsOn(EditorState.keymap.chords), EditorState.shortcutFor("selectTransformLayer")))
         }
     }
 }

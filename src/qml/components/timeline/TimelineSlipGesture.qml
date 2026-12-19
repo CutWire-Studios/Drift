@@ -25,8 +25,7 @@ Item {
     property bool hasPreview: false
 
     readonly property real fps: {
-        void EditorState.tracksRevision
-        const f = EditorState.projectFile.projectFps()
+        const f = EditorState.projectFile.projectFps
         return f > 0 ? f : 30
     }
 

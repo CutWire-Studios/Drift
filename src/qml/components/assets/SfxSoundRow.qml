@@ -25,7 +25,7 @@ Rectangle {
     readonly property bool isCurrent: previewPlayer.soundId === modelData.id
     readonly property bool isPlaying: isCurrent && previewPlayer.playbackState === MediaPlayer.PlayingState
     readonly property string installState: {
-        void MarketInstall.revision
+        Reactive.dependsOn(MarketInstall.revision)
         return MarketInstall.installState(modelData)
     }
     readonly property bool busy: installState === "installing"

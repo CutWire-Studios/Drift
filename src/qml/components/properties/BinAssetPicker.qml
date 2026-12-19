@@ -99,11 +99,13 @@ Popup {
                 }
                 Text {
                     id: rowState
+                    readonly property bool missing: (Reactive.dependsOn(AssetLibrary.badgeRevision),
+                                                     AssetLibrary.isMissing(row.id))
                     anchors.right: parent.right
                     anchors.rightMargin: Theme.spacingLg
                     anchors.verticalCenter: parent.verticalCenter
-                    text: AssetLibrary.isMissing(row.id) ? qsTr("Missing") : row.kind
-                    color: AssetLibrary.isMissing(row.id) ? Theme.c.binAssetPicker.warning
+                    text: rowState.missing ? qsTr("Missing") : row.kind
+                    color: rowState.missing ? Theme.c.binAssetPicker.warning
                                                           : Theme.c.binAssetPicker.foregroundMuted
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSizeXs

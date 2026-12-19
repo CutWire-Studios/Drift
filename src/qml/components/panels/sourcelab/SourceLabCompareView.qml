@@ -31,7 +31,7 @@ Rectangle {
 
     property int restoreRevision: 0
     readonly property var restoreState: {
-        void root.restoreRevision
+        Reactive.dependsOn(root.restoreRevision)
         return root.enhanceActive ? EditorState.restore.previewState() : ({})
     }
 

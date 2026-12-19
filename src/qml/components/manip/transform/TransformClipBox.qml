@@ -53,10 +53,12 @@ Item {
     }
     // A member of the multi-selection: outlined as selected, moved through the group frame.
     readonly property bool inGroup: manip.groupMode && !isTransform
-                                    && EditorState.selectionContains(box.track, box.clip)
+                                    && (Reactive.dependsOn(EditorState.selectionRevision),
+                                        EditorState.selectionContains(box.track, box.clip))
     // Dragged with the 3D group gizmo: the model is not rebuilt mid-drag, so it would hang behind.
     readonly property bool movedByGroupGizmo: manip.groupDragging && box.layer3d === true && !isTransform
-                                              && EditorState.selectionContains(box.track, box.clip)
+                                              && (Reactive.dependsOn(EditorState.selectionRevision),
+                                                  EditorState.selectionContains(box.track, box.clip))
     visible: (!isTransform || selected) && !childOfMovingLayer && !movedByGroupGizmo
     enabled: visible
     readonly property bool isText: box.kind === "text"

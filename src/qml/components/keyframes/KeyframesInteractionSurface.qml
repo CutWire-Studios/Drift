@@ -42,7 +42,7 @@ Item {
         viewWidth: root.width
         viewHeight: root.height
         playhead: root.panel.playhead
-        fps: Math.max(1, EditorState.projectFile.projectFps())
+        fps: Math.max(1, EditorState.projectFile.projectFps)
 
         Component.onCompleted: attach(root.panel.rowsModel, null, root.timeView, EditorState.keyframes)
         onContextRequested: (x, y, hit) => {

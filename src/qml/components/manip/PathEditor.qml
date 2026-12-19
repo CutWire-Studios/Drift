@@ -94,8 +94,8 @@ ManipOverlay {
         } else if (backend === "mask" || draftTarget === "mask") {
             ed = frameData
         } else {
-            const w = EditorState.projectFile.projectWidth()
-            const h = EditorState.projectFile.projectHeight()
+            const w = EditorState.projectFile.projectWidth
+            const h = EditorState.projectFile.projectHeight
             ed = { "hasFrame": w > 0, "x": 0, "y": 0, "width": w, "height": h, "canvasWidth": w, "canvasHeight": h }
         }
     }

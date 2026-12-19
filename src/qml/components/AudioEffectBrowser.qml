@@ -10,8 +10,8 @@ Column {
 
     // Bumped when an addon changes the audio effects on disk (an imported .driftfx, a pack install).
     property int catalogTick: 0
-    readonly property var categories: { void catalogTick; return EditorState.audioEffectCategories() }
-    readonly property var catalog: { void catalogTick; return EditorState.audioEffectCatalog() }
+    readonly property var categories: { Reactive.dependsOn(catalogTick); return EditorState.audioEffectCategories() }
+    readonly property var catalog: { Reactive.dependsOn(catalogTick); return EditorState.audioEffectCatalog() }
     // The section at the top of the grid; showCategory() scrolls to one.
     readonly property string activeCategory: presetGrid.currentSectionId
     function showCategory(id) { presetGrid.scrollToSection(id) }

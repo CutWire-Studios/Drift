@@ -16,7 +16,7 @@ AndroidBottomSheet {
     title: qsTr("More tools")
 
     readonly property bool hasSelection: {
-        void EditorState.selectionRevision
+        Reactive.dependsOn(EditorState.selectionRevision)
         return EditorState.selectedTrack >= 0 && EditorState.selectedClip >= 0
     }
 
@@ -24,7 +24,7 @@ AndroidBottomSheet {
     // a clip, so this is where they live. Their conditions are the menu's, read from the
     // selected clip instead of from the delegate that was pressed.
     readonly property clipView clipInfo: {
-        void EditorState.selectionRevision
+        Reactive.dependsOn(EditorState.selectionRevision)
         return EditorState.selectedClipData
     }
     readonly property string trackType: {
@@ -38,7 +38,7 @@ AndroidBottomSheet {
     readonly property bool hasTransformParent: clipInfo.transformParents.length > 0
     readonly property bool clipHasEffects: clipInfo.effects.length > 0
                                            || clipInfo.audioEffects.length > 0
-    readonly property string mediaAssetId: (AssetLibrary.badgeRevision,
+    readonly property string mediaAssetId: (Reactive.dependsOn(AssetLibrary.badgeRevision),
                                             clipInfo.kind === "video"
                                             ? AssetLibrary.assetIdForPath(clipInfo.path) : "")
     // Clipboard state has no change signal; read it whenever the sheet opens.

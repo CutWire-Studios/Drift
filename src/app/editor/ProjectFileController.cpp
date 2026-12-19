@@ -76,6 +76,19 @@ ProjectFileController::ProjectFileController(AppController *app, QObject *parent
     m_folder = new ProjectFolderController(this, this);
     // The state a fresh controller starts clean in, until the first save, load or new project.
     m_savedProject = std::make_shared<const drift::Project>(m_app->m_project);
+    m_announcedSize = QSize(projectWidth(), projectHeight());
+    m_announcedFps = projectFps();
+    // Undo, loads and crops replace the project without going through setProjectSetup; they all
+    // announce tracksChanged.
+    connect(m_app, &AppController::tracksChanged, this, [this] {
+        const QSize size(projectWidth(), projectHeight());
+        const int fps = projectFps();
+        if (size == m_announcedSize && fps == m_announcedFps)
+            return;
+        m_announcedSize = size;
+        m_announcedFps = fps;
+        emit projectSetupChanged();
+    });
     // Periodically snapshot unsaved work to a recovery file so a crash doesn't
     // lose progress. A confirmed close (Save or Don't Save) clears dirty first,
     // so aboutToQuit only writes this when quit was interrupted (SIGTERM, kill).

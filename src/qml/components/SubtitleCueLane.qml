@@ -25,12 +25,12 @@ Item {
     signal cueTapped(int index)
 
     readonly property clipView clipData: {
-        void EditorState.selectedClipData
+        Reactive.dependsOn(EditorState.selectedClipData)
         return EditorState.selectedClipData
     }
     readonly property bool isSubtitle: clipData.kind === "subtitle"
     readonly property list<subtitleCueView> cues: {
-        void EditorState.tracksRevision
+        Reactive.dependsOn(EditorState.tracksRevision)
         return clipData.subtitleCues
     }
     readonly property real clipStart: clipData.start
@@ -177,7 +177,7 @@ Item {
         dragPointer = dragReadout.parent.mapFromItem(null, sceneX, sceneY)
     }
     function formatTimecode(seconds, withFrames) {
-        const fps = Math.max(1, EditorState.projectFile.projectFps())
+        const fps = Math.max(1, EditorState.projectFile.projectFps)
         const total = Math.round(Math.max(0, seconds) * fps)
         const whole = Math.floor(total / fps)
         const pad = (n) => (n < 10 ? "0" : "") + n

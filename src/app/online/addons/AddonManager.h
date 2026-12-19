@@ -398,6 +398,9 @@ class AddonManager : public QObject
     // {ids, count, downloadSize, active}: everything pending or running, in install order.
     Q_PROPERTY(AddonQueue queue READ queue NOTIFY queueChanged FINAL)
     Q_PROPERTY(QString status READ status NOTIFY statusChanged FINAL)
+    // Bumped with every kindChanged, for bindings on hasKind(), runtimeAvailable() and the catalogs
+    // an addon fills.
+    Q_PROPERTY(int kindRevision READ kindRevision NOTIFY kindRevisionChanged FINAL)
     Q_PROPERTY(bool refreshing READ refreshing NOTIFY refreshingChanged FINAL)
     // Header attention nudge: offer the core video / transitions / audio packs when they are not
     // yet installed as addons (bundled copies still work; installing unlocks the update channel).
@@ -451,6 +454,7 @@ public:
 
     // True when an addon providing this kind is installed — drives the empty states in
     // FontPicker, the stickers tab and subtitle generation.
+    int kindRevision() const { return m_kindRevision; }
     Q_INVOKABLE bool hasKind(const QString &kind) const;
     Q_INVOKABLE QString firstAddonForKind(const QString &kind) const;
 
@@ -543,6 +547,7 @@ signals:
     void progressChanged(const QString &id, double fraction, const QString &phase);
     // A kind's content changed on disk and its catalog has already been reloaded.
     void kindChanged(const QString &kind);
+    void kindRevisionChanged();
     // Per-transfer outcome. `status` is a mixed-purpose display string — it carries
     // store errors, per-transfer failures and the empty success state alike — so
     // these exist to let callers react to an outcome without reading its prose.
@@ -621,6 +626,7 @@ private:
     QString m_addonFileName;
     // False when m_addonFilePath is the user's own file rather than a copy in the cache.
     bool m_addonFileOwned = false;
+    int m_kindRevision = 0;
     bool m_addonFileBusy = false;
     QNetworkAccessManager *m_network = nullptr;
 };

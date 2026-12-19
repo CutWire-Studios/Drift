@@ -67,11 +67,11 @@ Item {
                 required property string actionText
 
                 readonly property bool front: {
-                    void Toasts.revision
+                    Reactive.dependsOn(Toasts.revision)
                     return Toasts.frontId() === toast.toastId
                 }
                 readonly property int behind: {
-                    void Toasts.revision
+                    Reactive.dependsOn(Toasts.revision)
                     return toast.front ? Toasts.queuedBehind() : 0
                 }
                 // Passing info/success get a one-line pill; anything that needs reading

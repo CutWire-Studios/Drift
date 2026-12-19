@@ -66,8 +66,8 @@ Item {
     }
 
     Rectangle {
-        readonly property real x0: root.timeView.xFor(root.timeView.clipStart)
-        readonly property real x1: root.timeView.xFor(root.timeView.clipStart + root.timeView.clipDuration)
+        readonly property real x0: root.timeView.clipStart * root.timeView.pxPerSecond - root.timeView.contentX
+        readonly property real x1: (root.timeView.clipStart + root.timeView.clipDuration) * root.timeView.pxPerSecond - root.timeView.contentX
         x: Math.max(0, x0)
         width: Math.max(0, Math.min(root.width, x1) - x)
         height: parent.height

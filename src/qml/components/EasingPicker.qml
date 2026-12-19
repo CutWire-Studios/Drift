@@ -58,7 +58,7 @@ Column {
     readonly property string kind: baseSpec ? baseSpec.kind : ""
 
     readonly property var presets: {
-        void revision
+        Reactive.dependsOn(revision)
         return EditorState.easingPresets()
     }
     readonly property var pickable: curveMode ? presets.filter(p => root.pickableSpec(p.spec)) : presets

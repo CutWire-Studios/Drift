@@ -26,7 +26,7 @@ Item {
 
     readonly property bool hasClip: EditorState.selectedTrack >= 0 && EditorState.selectedClip >= 0
     readonly property clipView clipData: {
-        void EditorState.selectedClipData
+        Reactive.dependsOn(EditorState.selectedClipData)
         return EditorState.selectedClipData
     }
 
@@ -569,7 +569,7 @@ Item {
         viewWidth: viewport.width
         viewHeight: graph.height
         playhead: EditorState.playheadSeconds
-        fps: Math.max(1, EditorState.projectFile.projectFps())
+        fps: Math.max(1, EditorState.projectFile.projectFps)
         curveEditing: root.curveEditing
         doubleClickKey: "remove"
         timelineSnap: true

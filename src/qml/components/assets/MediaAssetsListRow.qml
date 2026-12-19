@@ -60,7 +60,7 @@ Rectangle {
         && EditorState.bin.replacingAssetId === AssetLibrary.assetIdAt(assetIndex)
     readonly property bool selected: !isFolder && host.isAssetSelected(assetId)
     readonly property bool alreadyOnTimeline: {
-        void EditorState.tracksRevision
+        Reactive.dependsOn(EditorState.tracksRevision)
         return !root.isFolder && root.assetIndex >= 0
                && EditorState.clipCountForAsset(root.assetIndex) > 0
     }

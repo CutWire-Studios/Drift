@@ -6,7 +6,7 @@ Item {
 
     property int clipDataRevision: 0
     readonly property clipView clipData: {
-        void clipDataRevision
+        Reactive.dependsOn(clipDataRevision)
         return EditorState.selectedClipData
     }
     readonly property bool hasSelection: clipData.id !== ""
@@ -54,7 +54,7 @@ Item {
         // A ramp supersedes the constant rate outright, so the controls below
         // are meaningless while one is attached.
         property bool hasSpeedCurve: {
-            void root.clipDataRevision
+            Reactive.dependsOn(root.clipDataRevision)
             return root.clipData.hasSpeedCurve
         }
 
@@ -117,7 +117,7 @@ Item {
 
         InlineTip {
             tipId: "speed.split"
-            readonly property var keys: EditorState.shortcutFor("split")
+            readonly property var keys: (Reactive.dependsOn(EditorState.keymap.chords), EditorState.shortcutFor("split"))
             text: keys.length > 0 && !Theme.touchInput ? qsTr("Split (%1) to speed up only part of a clip").arg(Theme.shortcutDisplay(keys))
                                   : qsTr("Split the clip to speed up only part of it")
         }
@@ -226,7 +226,7 @@ Item {
             visible: !root.nestedSource
             text: qsTr("Reverse")
             selected: {
-                void root.clipDataRevision
+                Reactive.dependsOn(root.clipDataRevision)
                 return root.clipData.reverse
             }
             // Turning reverse off is free. Turning it on may need a rendered copy first, which
@@ -252,8 +252,8 @@ Item {
             width: parent.width
             spacing: Theme.spacingLg
             visible: {
-                void root.clipDataRevision
-                void EditorState.reverseRendering
+                Reactive.dependsOn(root.clipDataRevision)
+                Reactive.dependsOn(EditorState.reverseRendering)
                 return root.clipKind === "video" && root.clipData.reverse
                        && !EditorState.clipHasReverseProxy(EditorState.selectedTrack,
                                                            EditorState.selectedClip)
