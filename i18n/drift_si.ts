@@ -15363,6 +15363,10 @@
         <translation>සලකුණු සහ කලාප පමණක් ලියනු ලැබේ; ක්ලිප් නිර්යාත නොකෙරේ.</translation>
     </message>
     <message>
+        <source>A custom VEGAS track compositor plug-in was replaced with Normal blending.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>This VEGAS plugin is not supported and was dropped.</source>
         <translation>මෙම VEGAS ප්ලගිනය සඳහා සහාය නොදක්වන අතර එය ඉවත් කරන ලදී.</translation>
     </message>

@@ -15363,6 +15363,10 @@
         <translation>Nur Marker und Bereiche werden geschrieben; Clips werden nicht exportiert.</translation>
     </message>
     <message>
+        <source>A custom VEGAS track compositor plug-in was replaced with Normal blending.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>This VEGAS plugin is not supported and was dropped.</source>
         <translation>Dieses VEGAS-Plugin wird nicht unterstützt und wurde verworfen.</translation>
     </message>

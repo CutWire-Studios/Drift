@@ -15300,6 +15300,10 @@
         <translation>仅写入标记和区域；不会导出片段。</translation>
     </message>
     <message>
+        <source>A custom VEGAS track compositor plug-in was replaced with Normal blending.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>This VEGAS plugin is not supported and was dropped.</source>
         <translation>不支持此 VEGAS 插件，已将其丢弃。</translation>
     </message>
