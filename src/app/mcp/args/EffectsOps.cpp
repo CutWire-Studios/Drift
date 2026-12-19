@@ -79,6 +79,16 @@ struct glz::json_schema<drift::mcp::AddEffectArgs>
 };
 
 template <>
+struct glz::json_schema<drift::mcp::AddAdjustmentLayerArgs>
+{
+    schema effect{.description = "Effect catalog id from list_effects; omitted = an empty layer for add_effect"};
+    schema at{.description = "Start in seconds (default: the playhead)", .minimum = 0.0};
+    schema dur{.description = "Duration in seconds (default: that of a still image)", .exclusiveMinimum = 0.0};
+    schema track{.description = "An existing standalone adjustment track with room there; omitted = the first one free then, else a new track on top"};
+    schema name{.description = "Name for the layer"};
+};
+
+template <>
 struct glz::json_schema<drift::mcp::CopyEffectsArgs>
 {
     schema from{.description = "Source clip id"};
@@ -425,6 +435,17 @@ void addEffectsOps(QList<RegisteredOp> &ops)
                        "stored on an adjustment clip linked to the target (created on its own lane the first "
                        "time, and reported as host:{track,index,clip}); keep addressing the original clip in "
                        "every effect op, and expect that extra lane in inspect.",
+    }));
+    ops.append(makeOp<&McpDispatcher::opAddAdjustmentLayer>({
+        .name = "add_adjustment_layer",
+        .toolbox = "effects",
+        .when = "Put an effect on the whole canvas, over every track below",
+        .description = "Add a standalone adjustment layer: its effects run on everything composited on the tracks "
+                       "below it, over the whole canvas, where a clip's own effects stop at the clip's frame. "
+                       "Returns the layer's id, track and index, and effectIndex when `effect` is given. Stack more "
+                       "with add_effect on that id, and time it like any clip. Effects that read one clip's face, "
+                       "depth or masks fail bad_args. A reused adjustment track may sit below some tracks, which it "
+                       "then leaves alone: check the returned track (0 = top).",
     }));
     ops.append(makeOp<&McpDispatcher::opCopyEffects>({
         .name = "copy_effects",

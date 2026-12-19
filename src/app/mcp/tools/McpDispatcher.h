@@ -197,6 +197,7 @@ private:
     QJsonObject opListTransitions(const ListTransitionsArgs &args) const;
     QJsonObject opListAnimations(const ListAnimationsArgs &args) const;
     QJsonObject opAddEffect(const AddEffectArgs &args);
+    QJsonObject opAddAdjustmentLayer(const AddAdjustmentLayerArgs &args);
     QJsonObject opRemoveEffect(const RemoveEffectArgs &args);
     QJsonObject opCopyEffects(const CopyEffectsArgs &args);
     QJsonObject opRemoveAllEffects(const RemoveAllEffectsArgs &args);

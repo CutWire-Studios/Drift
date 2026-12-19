@@ -62,6 +62,15 @@ struct AddEffectArgs
     QString effect;
 };
 
+struct AddAdjustmentLayerArgs
+{
+    std::optional<QString> effect;
+    std::optional<double> at;
+    std::optional<double> dur;
+    std::optional<int> track;
+    std::optional<QString> name;
+};
+
 struct CopyEffectsArgs
 {
     QString from;

@@ -12,6 +12,7 @@
 #include "app/jobs/render/BakeController.h"
 #include "app/jobs/render/BakeFingerprint.h"
 #include "core/base/CacheRoot.h"
+#include "engine/compositor/FrameCompositor.h"
 #include "engine/compositor/GpuCompositor.h"
 #include "engine/encode/bake/BakeFile.h"
 #include <QUuid>
@@ -392,6 +393,7 @@ private slots:
     void setMaskKeepsTheAspectLock();
     void setTransitionKindRejectsUnknownId();
     void textOpsRejectWrongClipKindAndUnknownPreset();
+    void addAdjustmentLayerCoversTheCanvas();
     void shapeOpsRejectUnknownKindAndWrongClip();
     void applyTextLookSameLookMergesParams();
     void paintDiscoveryOpsListPresets();
@@ -14158,6 +14160,71 @@ void McpTest::setTransitionKindRejectsUnknownId()
                                                  {{QStringLiteral("track"), track}, {QStringLiteral("id"), id}, {QStringLiteral("kind"), QStringLiteral("Crossfade")}});
     QVERIFY2(good.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(good).toJson(QJsonDocument::Compact)));
     QCOMPARE(good.value(QStringLiteral("kind")).toString(), QStringLiteral("crossfade"));
+}
+
+void McpTest::addAdjustmentLayerCoversTheCanvas()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    drift::mcp::McpDispatcher dispatcher(&state);
+    const auto add = [&](const QJsonObject &args) { return dispatcher.applyOne(QStringLiteral("add_adjustment_layer"), args); };
+    const auto trackOf = [&](const QJsonObject &reply) { return state.project()->tracks().at(reply.value(QStringLiteral("track")).toInt()); };
+    const QString effect = QStringLiteral("adjust.brightness");
+
+    QVERIFY(dispatcher.applyOne(QStringLiteral("add_shape"), {{QStringLiteral("shape"), QStringLiteral("circle")}, {QStringLiteral("at"), 0.0}})
+                .value(QStringLiteral("ok")).toBool());
+    // A camera track is an adjustment track too, but not one an effect can sit on.
+    QVERIFY(dispatcher.applyOne(QStringLiteral("add_camera"), {}).value(QStringLiteral("ok")).toBool());
+
+    const QJsonObject first = add({{QStringLiteral("effect"), effect}, {QStringLiteral("at"), 0.5}, {QStringLiteral("dur"), 2.0}, {QStringLiteral("name"), QStringLiteral("Grade")}});
+    QVERIFY2(first.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(first).toJson(QJsonDocument::Compact)));
+    QCOMPARE(first.value(QStringLiteral("effectIndex")).toInt(-1), 0);
+    QCOMPARE(trackOf(first).adjustmentScope, drift::AdjustmentScope::AllBelow);
+    const int track = first.value(QStringLiteral("track")).toInt();
+    const drift::Clip layer = trackOf(first).clips.at(first.value(QStringLiteral("index")).toInt());
+    QCOMPARE(layer.name, QStringLiteral("Grade"));
+    QCOMPARE(layer.timelineStart, drift::secondsToUs(0.5));
+    QCOMPARE(layer.timelineDuration, drift::secondsToUs(2.0));
+    QVERIFY(layer.linkedClipId.isEmpty());
+    QCOMPARE(layer.effects.size(), 1);
+
+    const QJsonObject stacked = dispatcher.applyOne(QStringLiteral("add_effect"), {{QStringLiteral("clip"), layer.id}, {QStringLiteral("effect"), effect}});
+    QCOMPARE(stacked.value(QStringLiteral("effectIndex")).toInt(-1), 1);
+    QVERIFY(dispatcher.applyOne(QStringLiteral("remove_effect"), {{QStringLiteral("clip"), layer.id}, {QStringLiteral("index"), 1}})
+                .value(QStringLiteral("ok")).toBool());
+
+    // The corner is bare background, outside every clip's frame.
+    if (GpuCompositor::isAvailable()) {
+        drift::Project shown = *state.project();
+        drift::Background grey = shown.background();
+        grey.color = QColor(100, 100, 100);
+        shown.setBackground(grey);
+        shown.tracks()[track].clips[0].effects[0].parameters.insert(QStringLiteral("brightness"), 0.4);
+        FrameCompositor compositor;
+        compositor.setProject(&shown);
+        const int before = qGray(compositor.compositeAt(drift::secondsToUs(0.1)).pixel(2, 2));
+        const int after = qGray(compositor.compositeAt(drift::secondsToUs(1.0)).pixel(2, 2));
+        QVERIFY2(before == 100 && after > 130, qPrintable(QStringLiteral("%1 -> %2").arg(before).arg(after)));
+    }
+
+    // Room on the named track, or a refusal that changes nothing; without one, a track of its own.
+    const auto refused = [&](const QJsonObject &args) {
+        const qsizetype tracks = state.project()->tracks().size();
+        const QString error = add(args).value(QStringLiteral("error")).toString();
+        return state.project()->tracks().size() == tracks ? error : QStringLiteral("changed the project");
+    };
+    QCOMPARE(refused({{QStringLiteral("track"), track}, {QStringLiteral("at"), 1.0}}), QStringLiteral("bad_args"));
+    QCOMPARE(refused({{QStringLiteral("track"), 99}, {QStringLiteral("at"), 1.0}}), QStringLiteral("bad_args"));
+    QCOMPARE(refused({{QStringLiteral("effect"), QStringLiteral("no-such-effect")}}), QStringLiteral("not_found"));
+    QCOMPARE(refused({{QStringLiteral("seconds"), 1.0}}), QStringLiteral("bad_args"));
+    const QJsonObject after = add({{QStringLiteral("track"), track}, {QStringLiteral("at"), 5.0}, {QStringLiteral("dur"), 1.0}});
+    QCOMPARE(after.value(QStringLiteral("track")).toInt(-1), track);
+    QVERIFY(!after.contains(QStringLiteral("effectIndex")));
+    state.project()->tracks()[track].locked = true;
+    QCOMPARE(refused({{QStringLiteral("track"), track}, {QStringLiteral("at"), 8.0}}), QStringLiteral("bad_args"));
+    const QJsonObject other = add({{QStringLiteral("at"), 8.0}, {QStringLiteral("dur"), 1.0}});
+    QVERIFY(other.value(QStringLiteral("ok")).toBool());
+    QVERIFY(!trackOf(other).locked);
 }
 
 void McpTest::textOpsRejectWrongClipKindAndUnknownPreset()
