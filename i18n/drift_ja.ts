@@ -15300,6 +15300,10 @@
         <translation>マーカーとリージョンのみがエクスポートされ、クリップはエクスポートされません。</translation>
     </message>
     <message>
+        <source>A custom VEGAS track compositor plug-in was replaced with Normal blending.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>This VEGAS plugin is not supported and was dropped.</source>
         <translation>この VEGAS プラグインはサポートされていないため破棄されました。</translation>
     </message>
