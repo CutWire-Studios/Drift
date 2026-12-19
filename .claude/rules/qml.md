@@ -23,6 +23,16 @@ paths:
   sizing). In QML, latch `mouse.source !== Qt.MouseEventNotSynthesized` in `onPressed`. On phones,
   draw small visuals (chips about 32 px, buttons about 36 px) with an invisible hit area of at least
   `Theme.androidMinTouchTarget`. Don't inflate the visuals.
+- **Binding dependencies:** never use `void x`, `(x, y)`, a bare `x;` or an unused `const r = x` to
+  make a binding re-evaluate. qmlcachegen drops those reads as dead code when it compiles the binding
+  to C++, so it silently stops updating. Call `Reactive.dependsOn(x)` instead. The `dev` preset has
+  cachegen off and does not show the bug.
+- A binding that calls a method (`Q_INVOKABLE`) does not track what the method reads. Prefer a
+  `Q_PROPERTY` with a `NOTIFY` signal. Otherwise, also read a notifying property that covers the
+  state, with `Reactive.dependsOn` if its value is unused.
+- Setting a property where a component is used replaces the component's own binding. Don't set
+  `visible` on one that binds its own `visible`: use an input it offers (such as `available`) or
+  repeat its condition.
 - **Text on the preview** is drawn by the compositor. Never put a Qt text item over a clip.
 - Esc-to-cancel during drags is routed centrally in `Main.qml` (`dispatchAction`). Never add Esc
   `Shortcut`s on individual items.
