@@ -16,7 +16,7 @@ Item {
     signal notificationsRequested()
 
     readonly property int downloadCount: {
-        void Downloads.revision
+        Reactive.dependsOn(Downloads.revision)
         return Downloads.jobs.length
     }
     readonly property int activeDownloadCount: {

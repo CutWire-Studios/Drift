@@ -79,7 +79,7 @@ PanelFrame {
     property bool clipAtPlayhead: false
     readonly property bool hasEnabledMask: stackModel.hasEnabled
     readonly property bool hasBrushMask: {
-        stackModel.revision
+        Reactive.dependsOn(stackModel.revision)
         return target.kind === "clip" && EditorState.masking.hasSelectedBrushMask(target.track, target.clip)
     }
     readonly property bool paintingTool: ["brush", "lasso", "scissors", "wand", "ai"].indexOf(EditorState.preview.maskingTool) >= 0
@@ -494,8 +494,8 @@ PanelFrame {
                 text: qsTr("Clear fix on this frame")
                 tooltip: qsTr("Remove the brush fix from the frame at the playhead")
                 enabled: {
-                    root.stackModel.revision
-                    EditorState.playheadSeconds
+                    Reactive.dependsOn(root.stackModel.revision)
+                    Reactive.dependsOn(EditorState.playheadSeconds)
                     return EditorState.masking.hasCutoutPatchAtPlayhead(root.stackModel.cutoutFixId)
                 }
                 onClicked: EditorState.masking.clearCutoutPatch(root.stackModel.cutoutFixId)

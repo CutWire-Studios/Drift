@@ -12,7 +12,7 @@ CollapsibleSection {
     readonly property bool phone: Theme.touchInput && Theme.compact
     property int fontScaleRevision: 0
     readonly property real fontDisplayScale: {
-        void fontScaleRevision
+        Reactive.dependsOn(fontScaleRevision)
         return inspector.clipKind === "text"
             ? EditorState.preview.textFontDisplayScale(EditorState.selectedTrack, EditorState.selectedClip,
                                                         EditorState.inspectorPlayheadSeconds)

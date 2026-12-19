@@ -7,7 +7,7 @@ Column {
     spacing: Theme.spacingXs
 
     readonly property var estimate: {
-        void EditorState.tracksRevision
+        Reactive.dependsOn(EditorState.tracksRevision)
         return root.dialog.isGifExport ? ({ bytes: 0, approximate: false })
                                        : EditorState.estimateExportSize(root.dialog.buildSettings())
     }

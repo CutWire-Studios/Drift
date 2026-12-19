@@ -18,7 +18,7 @@ Column {
         return EditorState.masking.clipShape(trackIndex, clipIndex)
     }
     readonly property reframeView framing: {
-        void revision
+        Reactive.dependsOn(revision)
         return EditorState.masking.reframe(trackIndex, clipIndex)
     }
 

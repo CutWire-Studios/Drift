@@ -75,11 +75,11 @@ Item {
 
             readonly property string edgeId: model.edgeId
             readonly property var fromItem: {
-                void root.canvas.nodesRevision
+                Reactive.dependsOn(root.canvas.nodesRevision)
                 return root.canvas.nodeItem(model.fromNode)
             }
             readonly property var toItem: {
-                void root.canvas.nodesRevision
+                Reactive.dependsOn(root.canvas.nodesRevision)
                 return root.canvas.nodeItem(model.toNode)
             }
             readonly property bool valid: fromItem !== null && toItem !== null

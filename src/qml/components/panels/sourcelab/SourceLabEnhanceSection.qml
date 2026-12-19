@@ -29,7 +29,7 @@ SourceLabSection {
     readonly property int outHeight: Math.round((root.rotated ? root.lab.width : root.lab.height)
                                                 * root.crop.height * root.totalScale)
     readonly property real enhanceSeconds: {
-        void root.recipe
+        Reactive.dependsOn(root.recipe)
         return root.dirty ? (root.lab.plan("replace").enhanceSeconds ?? -1) : -1
     }
 

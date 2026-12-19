@@ -19,13 +19,13 @@ Item {
     // Above the box, unless that would leave the viewport (the handle would be cut off and
     // ungrabbable): then below it, and inside it when neither side has room.
     readonly property int placement: {
-        void clipBox.x
-        void clipBox.y
-        void clipBox.width
-        void clipBox.height
-        void clipBox.rotation
-        void manip.stage.x
-        void manip.stage.y
+        Reactive.dependsOn(clipBox.x)
+        Reactive.dependsOn(clipBox.y)
+        Reactive.dependsOn(clipBox.width)
+        Reactive.dependsOn(clipBox.height)
+        Reactive.dependsOn(clipBox.rotation)
+        Reactive.dependsOn(manip.stage.x)
+        Reactive.dependsOn(manip.stage.y)
         const half = knob.drawn / 2
         const above = clipBox.mapToItem(manip, clipBox.width / 2, -stalk).y
         if (above - half >= 0)

@@ -28,12 +28,12 @@ PanelFrame {
     readonly property real clipStart: clipData.start
     readonly property real clipDuration: clipData.duration
     readonly property var committedCues: {
-        void EditorState.tracksRevision
-        void cuesRevision
+        Reactive.dependsOn(EditorState.tracksRevision)
+        Reactive.dependsOn(cuesRevision)
         return isSubtitle ? copyCues(clipData.subtitleCues) : []
     }
     readonly property mediaExtent mediaRange: {
-        void EditorState.tracksRevision
+        Reactive.dependsOn(EditorState.tracksRevision)
         return shown && isSubtitle ? EditorState.mediaExtentSeconds() : ({ "start": 0, "duration": 0 })
     }
     readonly property var selectedMap: {

@@ -29,7 +29,7 @@ Row {
     }
 
     readonly property var trail: {
-        void root._refreshTick
+        Reactive.dependsOn(root._refreshTick)
         const chain = []
         const visited = new Set()
         let id = root.currentFolderId

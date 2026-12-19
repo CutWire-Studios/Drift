@@ -27,7 +27,7 @@ Item {
         return c >= 0 && c < clips.length ? clips[c] : null
     }
     readonly property list<int> covered: {
-        const dep = tracks.length
+        Reactive.dependsOn(tracks.length)
         return layerClip ? EditorState.transformLayerCoverage(layerIndex).covers : []
     }
 

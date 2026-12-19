@@ -49,7 +49,7 @@ AndroidBottomSheet {
     property int favoritesTick: 0
 
     readonly property var categoryTemplates: {
-        void root.favoritesTick
+        Reactive.dependsOn(root.favoritesTick)
         const isFav = t => EditorState.isAssetFavorite("layouts", t.id)
         if (root.favoritesOnly)
             return LayoutPresets.templates.filter(isFav)

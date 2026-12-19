@@ -13,7 +13,7 @@ Column {
         return EditorState.selectedClipData
     }
     readonly property bool usesDepthEffect: {
-        void clipDataRevision
+        Reactive.dependsOn(clipDataRevision)
         const effects = EditorState.selectedClipEffects || []
         for (let i = 0; i < effects.length; i++) {
             if (effects[i].needsDepth === true)

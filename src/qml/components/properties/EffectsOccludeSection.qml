@@ -11,10 +11,10 @@ Column {
     spacing: Theme.spacingSm
     opacity: card.effectEnabled ? 1 : 0.45
     readonly property effectClipTarget target: {
-        void inspector.clipDataRevision
+        Reactive.dependsOn(inspector.clipDataRevision)
         if (!occludeSection.isOcclude)
             return ({})
-        void EditorState.inspectorPlayheadSeconds
+        Reactive.dependsOn(EditorState.inspectorPlayheadSeconds)
         return EditorState.effectClipTarget(EditorState.selectedTrack,
                                             EditorState.selectedClip,
                                             card.index, "target")

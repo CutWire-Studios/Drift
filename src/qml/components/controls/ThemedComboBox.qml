@@ -21,9 +21,9 @@ ComboBox {
         widestTextWidth + leftPadding + root.indicator.width + root.spacing
 
     readonly property real widestTextWidth: {
-        void root.model // a replaced model is a new set of widths
-        void root.textRole
-        void root.font // FontMetrics is queried by call, so the font is not tracked on its own
+        Reactive.dependsOn(root.model) // a replaced model is a new set of widths
+        Reactive.dependsOn(root.textRole)
+        Reactive.dependsOn(root.font) // FontMetrics is queried by call, so the font is not tracked on its own
         let widest = 0
         for (let i = 0; i < root.count; ++i)
             widest = Math.max(widest, textMetrics.advanceWidth(String(root.textAt(i))))

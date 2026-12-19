@@ -24,7 +24,7 @@ PanelFrame {
     readonly property bool idle: root.report.valid && !root.repair.operationBusy
 
     function suggested(kind) {
-        void root.repair.lastOutputs
+        Reactive.dependsOn(root.repair.lastOutputs)
         return root.repair.suggestedOutputPath(root.repair.currentFileId, kind)
     }
 

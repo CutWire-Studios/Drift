@@ -57,7 +57,7 @@ Item {
             delegate: Rectangle {
                 required property var model
                 readonly property var item: {
-                    void root.canvas.nodesRevision
+                    Reactive.dependsOn(root.canvas.nodesRevision)
                     return root.canvas.nodeItem(model.nodeId)
                 }
                 x: root.offX + (model.x - root.bounds.x) * root.mapScale

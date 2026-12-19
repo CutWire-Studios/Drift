@@ -100,7 +100,7 @@ ManipOverlay {
     // Global axes only, since a group has no frame of its own to be "local" to. Cameras and lights
     // are not members.
     readonly property var group3dBoxes: {
-        void EditorState.selectionRevision
+        Reactive.dependsOn(EditorState.selectionRevision)
         if (!mode3d)
             return []
         const out = []
@@ -124,7 +124,7 @@ ManipOverlay {
     // Several clips selected in the flat view: one frame moves, scales and turns them together.
     // The transform layers' own boxes are not members; their children are picked individually.
     readonly property var groupBoxes: {
-        void EditorState.selectionRevision
+        Reactive.dependsOn(EditorState.selectionRevision)
         if (mode3d)
             return []
         const out = []

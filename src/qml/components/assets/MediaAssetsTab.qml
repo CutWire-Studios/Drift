@@ -186,39 +186,39 @@ Item {
 
     // "none", "queued", "building", "ready", "linked", or "" for rows a proxy can't apply to.
     function proxyStateOf(assetId) {
-        void root._badgeRevision
+        Reactive.dependsOn(root._badgeRevision)
         return AssetLibrary.proxyState(assetId)
     }
     function editFriendlyOf(assetId) {
-        void root._badgeRevision
+        Reactive.dependsOn(root._badgeRevision)
         return AssetLibrary.isEditFriendly(assetId)
     }
     // Converted media is constant-rate by construction, so the warning never sits beside the pill.
     // A missing file gets its own badge instead, so only one of the two shows.
     function vfrWarningOf(assetId) {
-        void root._badgeRevision
+        Reactive.dependsOn(root._badgeRevision)
         return !AssetLibrary.isEditFriendly(assetId) && !AssetLibrary.isMissing(assetId)
                && AssetLibrary.isVariableFrameRate(assetId)
     }
     function missingOf(assetId) {
-        void root._badgeRevision
+        Reactive.dependsOn(root._badgeRevision)
         return AssetLibrary.isMissing(assetId)
     }
     // The quick container check found the file damaged (a lost index, a cut-off recording).
     // A missing file can't be checked, so this never shows beside the missing badge.
     function damagedOf(assetId) {
-        void root._badgeRevision
+        Reactive.dependsOn(root._badgeRevision)
         return AssetLibrary.mediaHealth(assetId) === "damaged"
     }
     function damageTipOf(assetId) {
-        void root._badgeRevision
+        Reactive.dependsOn(root._badgeRevision)
         return qsTr("This file looks damaged: %1 Right-click it and choose Check for corruption… to see what can be saved.")
                .arg(AssetLibrary.mediaHealthReason(assetId))
     }
 
     // The selected assets whose proxy state is one of `states`.
     function selectedWithProxyState(states) {
-        void root._badgeRevision
+        Reactive.dependsOn(root._badgeRevision)
         const ids = []
         for (let i = 0; i < root.selectedAssetIds.length; ++i) {
             const id = root.selectedAssetIds[i]
@@ -507,7 +507,7 @@ Item {
     // same set of keys regardless of kind (folder rows get placeholder asset fields and vice
     // versa) so one delegate below can bind every field as `required` without runtime errors.
     readonly property var combinedItems: {
-        void root._refreshTick
+        Reactive.dependsOn(root._refreshTick)
         const q = root.query
         const currentFolder = EditorState.bin.currentFolderId
         const items = []

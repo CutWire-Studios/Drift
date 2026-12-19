@@ -36,7 +36,7 @@ Item {
     readonly property list<string> clipCaps: root.clipData.caps
     readonly property bool hasTransition: EditorState.selectedTransitionTrack >= 0
     readonly property bool multiSelection: {
-        void EditorState.selectionRevision
+        Reactive.dependsOn(EditorState.selectionRevision)
         return EditorState.selection.length > 1
     }
 

@@ -176,7 +176,7 @@ Item {
             visible: root.fileAudio && audioTrackModel.length > 1
 
             property list<audioStreamView> audioTrackModel: {
-                void root.clipDataRevision
+                Reactive.dependsOn(root.clipDataRevision)
                 if (EditorState.selectedTrack < 0 || EditorState.selectedClip < 0)
                     return []
                 return EditorState.clipAudioStreams(EditorState.selectedTrack, EditorState.selectedClip)

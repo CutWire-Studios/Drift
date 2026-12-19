@@ -32,7 +32,7 @@ Item {
     // The selected family's real weight ladder — never an invented one. Single-weight display faces
     // (Anton, Bebas Neue, Pacifico...) expose exactly one entry and no italic.
     readonly property var fontFamilyInfo: {
-        void clipDataRevision
+        Reactive.dependsOn(clipDataRevision)
         const catalog = EditorState.fontCatalog()
         for (let i = 0; i < catalog.length; ++i) {
             if (catalog[i].family === root.textStyle.fontFamily)
@@ -44,7 +44,7 @@ Item {
                                                            : [100, 200, 300, 400, 500, 600, 700, 800, 900]
     // `variable` when the family has a wght axis; weight is then any integer in min..max.
     readonly property fontVariableWeight variableWeight: {
-        void clipDataRevision
+        Reactive.dependsOn(clipDataRevision)
         return fontFamilyInfo ? fontFamilyInfo.variableWeight
                               : EditorState.fontVariableWeight(root.textStyle.fontFamily)
     }
@@ -115,17 +115,17 @@ Item {
     property int favoritesTick: 0
     property int userAnimTick: 0
     readonly property list<textAnimationPresetView> animPresets: {
-        void root.animSlot
-        void root.userAnimTick
+        Reactive.dependsOn(root.animSlot)
+        Reactive.dependsOn(root.userAnimTick)
         return EditorState.textAnimationPresets(root.animSlot)
     }
     readonly property list<textAnimationCategoryView> animCategories: {
-        void root.animSlot
-        void root.userAnimTick
+        Reactive.dependsOn(root.animSlot)
+        Reactive.dependsOn(root.userAnimTick)
         return EditorState.textAnimationCategories(root.animSlot)
     }
     readonly property var animTileModel: {
-        void root.favoritesTick
+        Reactive.dependsOn(root.favoritesTick)
         const filtered = root.animFavoritesOnly
                          ? root.animPresets.filter(p => EditorState.isAssetFavorite("textAnim", p.id))
                          : root.animCategory.length === 0

@@ -9,7 +9,7 @@ Column {
     spacing: Theme.spacingSm
 
     readonly property bool usesMaskEffect: {
-        void clipDataRevision
+        Reactive.dependsOn(clipDataRevision)
         const effects = EditorState.selectedClipEffects || []
         for (let i = 0; i < effects.length; i++) {
             if (effects[i].needsMask === true)
@@ -18,11 +18,11 @@ Column {
         return false
     }
     readonly property maskTargetView target: {
-        void clipDataRevision
+        Reactive.dependsOn(clipDataRevision)
         return maskSection.usesMaskEffect ? EditorState.masking.maskTarget() : ({ kind: "none" })
     }
     readonly property bool missingMask: {
-        void clipDataRevision
+        Reactive.dependsOn(clipDataRevision)
         if (!maskSection.usesMaskEffect || maskSection.target.kind !== "clip")
             return false
         const stack = EditorState.masking.maskStack(maskSection.target.track, maskSection.target.clip)

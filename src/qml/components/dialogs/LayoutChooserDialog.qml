@@ -34,7 +34,7 @@ ThemedDialog {
     readonly property var qualities: LayoutPresets.qualities
 
     readonly property var categoryTemplates: {
-        void favoritesTick
+        Reactive.dependsOn(favoritesTick)
         const isFav = t => EditorState.isAssetFavorite("layouts", t.id)
         if (favoritesOnly)
             return LayoutPresets.templates.filter(isFav)

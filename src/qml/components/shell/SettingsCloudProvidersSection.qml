@@ -44,7 +44,7 @@ Column {
                 width: parent.width
                 color: Theme.c.settingsCloudProvidersSection.foregroundMuted
                 text: {
-                    void provider.rev
+                    Reactive.dependsOn(provider.rev)
                     if (!provider.cloud.configured(provider.modelData.id))
                         return qsTr("No key")
                     if (provider.cloud.keyFromEnvironment(provider.modelData.id))
@@ -78,7 +78,7 @@ Column {
                     id: testKey
                     variant: "ghost"
                     text: qsTr("Test")
-                    enabled: { void provider.rev; return provider.cloud.configured(provider.modelData.id) }
+                    enabled: { Reactive.dependsOn(provider.rev); return provider.cloud.configured(provider.modelData.id) }
                     onClicked: {
                         provider.testMessage = qsTr("Checking…")
                         provider.cloud.testKey(provider.modelData.id)
@@ -88,7 +88,7 @@ Column {
                     id: clearKey
                     variant: "ghost"
                     text: qsTr("Clear")
-                    enabled: { void provider.rev; return provider.cloud.configured(provider.modelData.id)
+                    enabled: { Reactive.dependsOn(provider.rev); return provider.cloud.configured(provider.modelData.id)
                                                  && !provider.cloud.keyFromEnvironment(provider.modelData.id) }
                     onClicked: {
                         provider.cloud.setApiKey(provider.modelData.id, "")
@@ -113,7 +113,7 @@ Column {
             }
 
             ThemedSwitch {
-                checked: { void provider.rev; return provider.cloud.consent(provider.modelData.id) }
+                checked: { Reactive.dependsOn(provider.rev); return provider.cloud.consent(provider.modelData.id) }
                 text: qsTr("Allow sending audio and text to %1").arg(provider.modelData.name)
                 tooltip: qsTr("Needed before Drift or a connected agent can transcribe or generate audio with this service")
                 onToggled: provider.cloud.setConsent(provider.modelData.id, checked)
@@ -122,14 +122,14 @@ Column {
             ThemedTextField {
                 width: parent.width
                 placeholderText: qsTr("Default voice id")
-                text: { void provider.rev; return provider.cloud.setting(provider.modelData.id, "voice") }
+                text: { Reactive.dependsOn(provider.rev); return provider.cloud.setting(provider.modelData.id, "voice") }
                 onEditingFinished: provider.cloud.setSetting(provider.modelData.id, "voice", text)
             }
 
             ThemedTextField {
                 width: parent.width
                 placeholderText: qsTr("Voice model")
-                text: { void provider.rev; return provider.cloud.setting(provider.modelData.id, "tts_model") }
+                text: { Reactive.dependsOn(provider.rev); return provider.cloud.setting(provider.modelData.id, "tts_model") }
                 onEditingFinished: provider.cloud.setSetting(provider.modelData.id, "tts_model", text)
             }
 
@@ -137,7 +137,7 @@ Column {
                 width: parent.width
                 visible: provider.modelData.id === "elevenlabs"
                 placeholderText: qsTr("Transcription model")
-                text: { void provider.rev; return provider.cloud.setting(provider.modelData.id, "stt_model") }
+                text: { Reactive.dependsOn(provider.rev); return provider.cloud.setting(provider.modelData.id, "stt_model") }
                 onEditingFinished: provider.cloud.setSetting(provider.modelData.id, "stt_model", text)
             }
         }

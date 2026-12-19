@@ -47,11 +47,11 @@ Item {
 
     property int geometryRevision: 0
     readonly property var caretQuad: {
-        void geometryRevision
+        Reactive.dependsOn(geometryRevision)
         return active ? EditorState.inlineCaretQuad() : []
     }
     readonly property var selectionQuads: {
-        void geometryRevision
+        Reactive.dependsOn(geometryRevision)
         return active ? EditorState.inlineSelectionQuads() : []
     }
 

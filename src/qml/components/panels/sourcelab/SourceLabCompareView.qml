@@ -204,7 +204,7 @@ Rectangle {
                     if (root.tool !== "enhance")
                         return ""
                     const state = root.restoreState
-                    void root.restoreRevision
+                    Reactive.dependsOn(root.restoreRevision)
                     if ((state.enhancedWidth ?? 0) > 0)
                         return "image://segment/restore-enhanced?rev=" + state.revision
                     return (state.width ?? 0) > 0

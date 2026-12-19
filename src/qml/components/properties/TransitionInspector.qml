@@ -22,7 +22,7 @@ Item {
                                                     ? EditorState.selectedTransitionLeftClip
                                                     : EditorState.selectedClip
     readonly property transitionView activeTransition: {
-        void transitionDataRevision
+        Reactive.dependsOn(transitionDataRevision)
         const selected = EditorState.selectedTransitionData
         if (selected.id !== "")
             return selected

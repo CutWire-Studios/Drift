@@ -61,9 +61,9 @@ Item {
     }
 
     function readOnlyText() {
-        void valueRevision
-        void EditorState.tracksRevision
-        void playhead
+        Reactive.dependsOn(valueRevision)
+        Reactive.dependsOn(EditorState.tracksRevision)
+        Reactive.dependsOn(playhead)
         const parts = []
         for (let i = 0; i < row.tracks.length; ++i)
             parts.push(Number(trackValue(row.tracks[i], 0)).toFixed(2))
@@ -71,9 +71,9 @@ Item {
     }
 
     function swatchColor() {
-        void valueRevision
-        void EditorState.tracksRevision
-        void playhead
+        Reactive.dependsOn(valueRevision)
+        Reactive.dependsOn(EditorState.tracksRevision)
+        Reactive.dependsOn(playhead)
         return Qt.rgba(trackValue(row.tracks[0], 0), trackValue(row.tracks[1], 0),
                        trackValue(row.tracks[2], 0), trackValue(row.tracks[3], 1))
     }

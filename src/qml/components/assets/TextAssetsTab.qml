@@ -26,7 +26,7 @@ Item {
     // this counter from the controller's signal.
     property int userPresetsTick: 0
     readonly property list<textPresetView> userPresets: {
-        void root.userPresetsTick
+        Reactive.dependsOn(root.userPresetsTick)
         return EditorState.userTextPresets()
     }
 

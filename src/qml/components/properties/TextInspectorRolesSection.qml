@@ -7,7 +7,7 @@ CollapsibleSection {
     property int role: 2
     readonly property var roleLabels: [qsTr("Active"), qsTr("Emphasis 1"), qsTr("Emphasis 2"), qsTr("Emphasis 3")]
     readonly property list<textRoleStyleView> roleStyles: {
-        void inspector.clipDataRevision
+        Reactive.dependsOn(inspector.clipDataRevision)
         return inspector.hasTextStyle
                 ? EditorState.textRoleStyles(EditorState.selectedTrack, EditorState.selectedClip) : []
     }

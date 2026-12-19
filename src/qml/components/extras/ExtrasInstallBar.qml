@@ -11,7 +11,7 @@ Rectangle {
     readonly property bool queueMode: !installMode && Addons.queue.count > 0
     readonly property bool shown: installMode || queueMode
     readonly property var plan: {
-        void Addons.catalog
+        Reactive.dependsOn(Addons.catalog)
         return installMode ? Addons.planInstall(store.selectedIds) : ({})
     }
     readonly property var added: (plan.added || []).filter(a => store.selectedIds.indexOf(a.id) === -1)

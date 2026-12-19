@@ -119,8 +119,8 @@ Item {
     property int tileRevision: 0
 
     function tileUrlForTile(tileIndex) {
-        void tileRevision
-        void refreshEpoch
+        Reactive.dependsOn(tileRevision)
+        Reactive.dependsOn(refreshEpoch)
         if (!tilesEnabled)
             return ""
         var srcSec = (tileIndex + 0.5) * frameWidth / pxPerSourceSec
@@ -132,7 +132,7 @@ Item {
     }
 
     function coarseUrlForTile(tileIndex) {
-        void refreshEpoch
+        Reactive.dependsOn(refreshEpoch)
         return EditorState.filmstripFrameUrl(filmstripPath, frameForTile(tileIndex), frameCount)
     }
 

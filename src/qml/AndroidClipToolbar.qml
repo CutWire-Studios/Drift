@@ -23,7 +23,7 @@ Item {
     }
     readonly property bool hasTransition: EditorState.selectedTransitionTrack >= 0
     readonly property bool multiSelection: {
-        void EditorState.selectionRevision
+        Reactive.dependsOn(EditorState.selectionRevision)
         return EditorState.selection.length > 1
     }
     readonly property bool transformClipSelected: {

@@ -387,7 +387,7 @@ PanelFrame {
         // change either). Reading undoAvailable is a cheap way to add that dependency: its
         // NOTIFY is undoStackChanged, which fires after every project edit including a rename.
         readonly property var folderOptions: {
-            void EditorState.undoAvailable
+            Reactive.dependsOn(EditorState.undoAvailable)
             const movingFolderId = root.pendingMoveFolderId
             const out = []
             if (movingFolderId !== "") {

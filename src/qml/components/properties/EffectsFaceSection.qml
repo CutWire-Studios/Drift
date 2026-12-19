@@ -51,7 +51,7 @@ Column {
     // One pass over the stack for all three answers: whether anything here needs a track
     // at all, and whether what needs it needs a *newer* one.
     readonly property var faceUse: {
-        void clipDataRevision
+        Reactive.dependsOn(clipDataRevision)
         const effects = EditorState.selectedClipEffects || []
         let any = false
         let beauty = false

@@ -13,7 +13,7 @@ Rectangle {
     readonly property bool isPlaying: previewPlayer.itemId === modelData.id
                                       && previewPlayer.playbackState === MediaPlayer.PlayingState
     readonly property stockDownloadInfo job: {
-        void Downloads.revision
+        Reactive.dependsOn(Downloads.revision)
         return StockInstaller.downloadInfo(modelData.source + "/" + modelData.id)
     }
     width: ListView.view ? ListView.view.width : 0

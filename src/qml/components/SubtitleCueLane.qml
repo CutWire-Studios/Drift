@@ -41,7 +41,7 @@ Item {
     // Computed in C++: reading EditorState.tracks here made Qt deep-convert every clip map in
     // the project into JS on every edit, to arrive at two numbers.
     readonly property mediaExtent mediaWaveformRange: {
-        void EditorState.tracksRevision
+        Reactive.dependsOn(EditorState.tracksRevision)
         return EditorState.mediaExtentSeconds()
     }
 

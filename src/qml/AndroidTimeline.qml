@@ -1026,7 +1026,7 @@ Item {
     // Shared with TimelinePanel and TrackHeaderColumn — see the note there on why the rule
     // moved out of QML.
     function trackHeight(index) {
-        const dep = tracks.length
+        Reactive.dependsOn(tracks.length)
         return EditorState.trackRowHeight(index, {
             "video": Theme.trackHeightVideo,
             "audio": Theme.trackHeightAudio,

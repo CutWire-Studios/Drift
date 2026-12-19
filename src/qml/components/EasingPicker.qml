@@ -44,7 +44,7 @@ Column {
     property int favoritesTick: 0
 
     readonly property var current: {
-        void revision
+        Reactive.dependsOn(revision)
         if (root.curveMode)
             return { hasSegment: true, spec: root.currentSpec ? root.currentSpec : null,
                      presetId: root.currentStyle ? "" : root.matchPreset(root.currentSpec) }
@@ -63,7 +63,7 @@ Column {
     }
     readonly property var pickable: curveMode ? presets.filter(p => root.pickableSpec(p.spec)) : presets
     readonly property var userPresets: {
-        void favoritesTick
+        Reactive.dependsOn(favoritesTick)
         return favoritesFirst(pickable.filter(p => p.user))
     }
 
@@ -88,8 +88,8 @@ Column {
     // It follows the segment's current preset, and stays put for a custom curve.
     property string variant: "Out"
     readonly property var familyPresets: {
-        void variant
-        void favoritesTick
+        Reactive.dependsOn(variant)
+        Reactive.dependsOn(favoritesTick)
         const out = []
         for (const p of pickable) {
             if (p.family === "basic" || (!p.user && p.id === p.family + variant))

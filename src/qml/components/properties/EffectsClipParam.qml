@@ -10,7 +10,7 @@ Column {
     width: parent.width
     spacing: 4
     readonly property list<effectClipTarget> candidates: {
-        void inspector.clipDataRevision
+        Reactive.dependsOn(inspector.clipDataRevision)
         return row.paramData.type === "clip"
             ? EditorState.effectClipCandidates(EditorState.selectedTrack,
                                                EditorState.selectedClip)

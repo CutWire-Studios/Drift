@@ -80,7 +80,7 @@ Item {
     function trackHeight(index) {
         // Reading `tracks` is what gives callers' bindings a dependency to re-evaluate on —
         // EditorState.trackRowHeight is a plain call and carries none of its own.
-        const dep = tracks.length
+        Reactive.dependsOn(tracks.length)
         return EditorState.trackRowHeight(index, {
             "video": Theme.trackHeightVideo,
             "audio": Theme.trackHeightAudio,

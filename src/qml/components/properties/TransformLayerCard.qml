@@ -12,13 +12,13 @@ Column {
     readonly property int layerTrack: EditorState.selectedTrack
     readonly property list<trackView> tracks: EditorState.tracks
     readonly property list<transformSpanOption> options: {
-        void revision
-        void tracks
+        Reactive.dependsOn(revision)
+        Reactive.dependsOn(tracks)
         return layerTrack >= 0 ? EditorState.transformSpanOptions(layerTrack) : []
     }
     readonly property var liveChildren: {
-        void revision
-        void EditorState.playheadSeconds
+        Reactive.dependsOn(revision)
+        Reactive.dependsOn(EditorState.playheadSeconds)
         const out = []
         const covered = layerTrack >= 0 ? EditorState.transformLayerCoveredClips(layerTrack, EditorState.selectedClip) : []
         const t = EditorState.playheadSeconds

@@ -777,7 +777,7 @@ ManipOverlay {
 
     // The pattern region magnified: above the finger while one drags, pinned in the corner on a pointer.
     readonly property var loupeFocus: {
-        markers.revision
+        Reactive.dependsOn(markers.revision)
         if (markers.dragKind === "corner")
             return markers.cornerAt(markers.dragIndex)
         const i = markers.dragIndex >= 0 ? markers.dragIndex : shownMarker()
@@ -785,7 +785,7 @@ ManipOverlay {
         return info && info.shown ? Qt.point(info.x, info.y) : null
     }
     readonly property real loupeBox: {
-        markers.revision
+        Reactive.dependsOn(markers.revision)
         const i = markers.dragIndex >= 0 ? markers.dragIndex : shownMarker()
         const info = i >= 0 ? markers.pointInfo(i) : null
         return info ? Math.max(info.pw, 12) : 24

@@ -20,17 +20,17 @@ Item {
     // up by poking this counter from the controller's signal.
     property int userPresetsTick: 0
     readonly property list<textPresetView> userPresets: {
-        void root.userPresetsTick
+        Reactive.dependsOn(root.userPresetsTick)
         return EditorState.userTextPresets()
     }
 
     property int favoritesTick: 0
     readonly property var orderedUserPresets: {
-        void root.favoritesTick
+        Reactive.dependsOn(root.favoritesTick)
         return root.favoritesFirst(root.userPresets)
     }
     readonly property var orderedPresets: {
-        void root.favoritesTick
+        Reactive.dependsOn(root.favoritesTick)
         return root.favoritesFirst(root.presets)
     }
 

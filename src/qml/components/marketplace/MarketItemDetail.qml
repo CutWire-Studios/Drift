@@ -42,7 +42,7 @@ Rectangle {
     }
     readonly property bool installing: installState === "installing"
     readonly property downloadJob job: {
-        void Downloads.revision
+        Reactive.dependsOn(Downloads.revision)
         const jobs = Downloads.jobs
         const ids = [item.source + "/" + item.id, "sfx:" + item.id, "drift-asset:" + item.id]
         for (let i = 0; i < jobs.length; ++i) {

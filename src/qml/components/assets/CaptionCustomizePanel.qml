@@ -14,8 +14,8 @@ Item {
 
     property int revision: 0
     readonly property captionCustomization values: {
-        void root.revision
-        void EditorState.tracksRevision
+        Reactive.dependsOn(root.revision)
+        Reactive.dependsOn(EditorState.tracksRevision)
         return EditorState.captions.customization(root.active ? root.trackIndex : -1, root.active ? root.clipIndex : -1)
     }
     readonly property var chunkingIds: ["cues", "page", "accumulate", "singleWord", "karaokeLine"]

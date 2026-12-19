@@ -23,7 +23,7 @@ ThemedDialog {
     }
 
     function timecode(seconds) {
-        void EditorState.tracksRevision
+        Reactive.dependsOn(EditorState.tracksRevision)
         const fps = Math.max(1, EditorState.projectFile.projectFps)
         const frames = Math.round(seconds * fps)
         const h = Math.floor(frames / (fps * 3600))

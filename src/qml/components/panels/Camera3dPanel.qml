@@ -15,8 +15,8 @@ PanelFrame {
     property bool shown: false
 
     readonly property list<sceneCameraEntry> cameras: {
-        void EditorState.tracksRevision
-        void EditorState.inspectorPlayheadSeconds
+        Reactive.dependsOn(EditorState.tracksRevision)
+        Reactive.dependsOn(EditorState.inspectorPlayheadSeconds)
         return EditorState.preview.sceneCameras()
     }
     readonly property bool hasCameraTrack: {

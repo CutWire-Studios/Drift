@@ -56,8 +56,8 @@ Item {
     // multiplies both axes by the same factor.
     property int liveRevision: 0
     readonly property real scaleAtPlayhead: {
-        void clipDataRevision
-        void liveRevision
+        Reactive.dependsOn(clipDataRevision)
+        Reactive.dependsOn(liveRevision)
         if (!hasSelection)
             return 1
         return transformAt("scaleX", 1)
@@ -770,7 +770,7 @@ Item {
                         required property int modelData
                         text: modelData + "°"
                         selected: {
-                            void root.clipDataRevision
+                            Reactive.dependsOn(root.clipDataRevision)
                             return Number(root.clipData.orientation) === modelData
                         }
                         onClicked: EditorState.setClipOrientation(
@@ -884,7 +884,7 @@ Item {
                         required property var modelData
                         text: modelData.label
                         selected: {
-                            void root.clipDataRevision
+                            Reactive.dependsOn(root.clipDataRevision)
                             return root.clipData.motionBlurQuality === modelData.id
                         }
                         onClicked: EditorState.setClipMotionBlur(

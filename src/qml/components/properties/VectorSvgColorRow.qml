@@ -10,13 +10,13 @@ Column {
     readonly property string keyframeKey: "vector." + slotKey
     readonly property bool animated: ["r", "g", "b", "a"].some(c => host.svgKeyframeList(prop, c).length > 0)
     readonly property bool keysEnabled: {
-        void host.clipDataRevision
+        Reactive.dependsOn(host.clipDataRevision)
         return !animated || EditorState.clipPropertyKeyframesEnabled(EditorState.selectedTrack, EditorState.selectedClip,
                                                                      keyframeKey + ".r")
     }
     readonly property bool overridden: host.svgSlotValue(slotKey) !== undefined
     readonly property string hex: {
-        void host.clipDataRevision
+        Reactive.dependsOn(host.clipDataRevision)
         if (animated) {
             const t = EditorState.inspectorPlayheadSeconds
             const ch = c => EditorState.propertyValueAt(EditorState.selectedTrack, EditorState.selectedClip,

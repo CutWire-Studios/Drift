@@ -19,7 +19,7 @@ Column {
     property bool presetsFavoritesOnly: false
     property int favoritesTick: 0
     readonly property var shownPresets: {
-        void root.favoritesTick
+        Reactive.dependsOn(root.favoritesTick)
         const fav = root.presets.filter(p => EditorState.isAssetFavorite("textGradients", p.id))
         if (root.presetsFavoritesOnly)
             return fav

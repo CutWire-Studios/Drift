@@ -10,7 +10,7 @@ Item {
     property int trackIndex: -1
 
     readonly property list<adjustmentLaneView> lanes: {
-        const dep = panel.tracks
+        Reactive.dependsOn(panel.tracks)
         return EditorState.adjustmentLaneSpans(trackIndex)
     }
     property int hoveredLane: -1

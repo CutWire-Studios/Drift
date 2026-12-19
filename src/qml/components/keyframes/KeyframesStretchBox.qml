@@ -10,7 +10,7 @@ Item {
 
     readonly property var timeView: panel.timeView
     readonly property keyframeSpan span: {
-        void panel.selection.revision
+        Reactive.dependsOn(panel.selection.revision)
         return panel.selection.span()
     }
     readonly property bool active: span.present && span.end - span.start > 1e-4

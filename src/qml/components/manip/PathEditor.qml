@@ -54,11 +54,11 @@ ManipOverlay {
     property bool pointBarOpen: false
     property point pointBarAt: Qt.point(0, 0)
 
-    readonly property var vtx: { void session.revision; return session.vertexList() }
-    readonly property var hdl: { void session.revision; return session.handleList() }
-    readonly property string outlineD: { void session.revision; return session.outlineSvg() }
-    readonly property string handleD: { void session.revision; return session.handleSvg() }
-    readonly property string rubberD: { void session.revision; void hoverInfo; return session.rubberSvg() }
+    readonly property var vtx: { Reactive.dependsOn(session.revision); return session.vertexList() }
+    readonly property var hdl: { Reactive.dependsOn(session.revision); return session.handleList() }
+    readonly property string outlineD: { Reactive.dependsOn(session.revision); return session.outlineSvg() }
+    readonly property string handleD: { Reactive.dependsOn(session.revision); return session.handleSvg() }
+    readonly property string rubberD: { Reactive.dependsOn(session.revision); Reactive.dependsOn(hoverInfo); return session.rubberSvg() }
 
     // The tool is done (Enter / Esc with nothing left to cancel, or Done): the host closes it.
     signal exited()

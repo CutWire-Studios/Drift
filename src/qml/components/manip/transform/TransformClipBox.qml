@@ -121,7 +121,7 @@ Item {
     rotation: usesPose ? 0 : layoutRotation
     transform: Matrix4x4 {
         id: poseTransform
-        matrix: (void EditorState.preview.viewRevision, handle.usesPose)
+        matrix: (Reactive.dependsOn(EditorState.preview.viewRevision), handle.usesPose)
                 ? EditorState.preview.clipPoseMatrix({
                                                          "canvasWidth": handle.box.canvasWidth,
                                                          "canvasHeight": handle.box.canvasHeight,

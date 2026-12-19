@@ -51,7 +51,7 @@ PanelFrame {
         return 0.5 / Math.max(1, EditorState.projectFile.projectFps)
     }
     readonly property bool noKeys: {
-        void rows
+        Reactive.dependsOn(rows)
         return rowsModelObject.count > 0 && rowsModelObject.allVisibleKeyRefs().length === 0
     }
     readonly property bool allTargetsKeyed: {

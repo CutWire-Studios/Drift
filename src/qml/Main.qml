@@ -339,7 +339,7 @@ EditorWindow {
     // The workspace actually on screen: the active one, or its portrait alternative when
     // the layout preference (or the canvas, in auto) asks for portrait.
     effectiveWorkspaceId: {
-        Workspaces.workspaces
+        Reactive.dependsOn(Workspaces.workspaces)
         const active = Workspaces.activeId
         const alternative = Workspaces.workspace(active).portraitAlternative
         if (alternative && window.workspaceLayout === "portrait"

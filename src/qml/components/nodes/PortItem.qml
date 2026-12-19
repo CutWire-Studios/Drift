@@ -20,7 +20,7 @@ Item {
     readonly property bool hovered: canvas.hoverPortKey === key
     readonly property bool pending: canvas.pending !== null
     readonly property bool compatible: {
-        void canvas.pendingRevision
+        Reactive.dependsOn(canvas.pendingRevision)
         return pending && canvas.canFinishAt(node.nodeId, isOutput, portId)
     }
     readonly property bool incompatible: pending && !compatible && !isSource

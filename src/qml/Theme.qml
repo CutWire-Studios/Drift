@@ -54,7 +54,7 @@ QtObject {
 
     // The Shortcut sequences for a window-local action, following the keymap as it changes.
     function shortcutSequences(actionId) {
-        void EditorState.keymap.chords
+        Reactive.dependsOn(EditorState.keymap.chords)
         return EditorState.keymap.bindings(actionId).map(nativeShortcutSequence)
     }
 

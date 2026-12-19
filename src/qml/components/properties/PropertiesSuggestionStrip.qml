@@ -11,9 +11,9 @@ Rectangle {
     property var dismissedIds: ({})
 
     readonly property var suggestion: {
-        void root.revision
-        void EditorState.selectedClipData
-        void EditorState.tracks
+        Reactive.dependsOn(root.revision)
+        Reactive.dependsOn(EditorState.selectedClipData)
+        Reactive.dependsOn(EditorState.tracks)
         const data = EditorState.selectedClipData
         if (EditorState.selectedTrack < 0 || EditorState.selectedClip < 0 || data.id === "")
             return null

@@ -15,7 +15,7 @@ Rectangle {
 
     readonly property string jobId: item.source + "/" + item.id
     readonly property stockDownloadInfo job: {
-        void Downloads.revision
+        Reactive.dependsOn(Downloads.revision)
         return StockInstaller.downloadInfo(jobId)
     }
     readonly property bool busy: job.status === "waiting" || job.status === "queued"

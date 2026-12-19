@@ -289,14 +289,14 @@ Column {
     // Read from the engine: the segment's easing is not a field on the key, and the preset
     // match is what the button's tooltip names.
     readonly property var easingState: {
-        void valueRevision
+        Reactive.dependsOn(valueRevision)
         if (!activeKey || keyframeList.length < 2)
             return ({})
         return EditorState.keyframeSegmentEasing(EditorState.selectedTrack, EditorState.selectedClip,
                                                  propDef.key, activeKey.seconds)
     }
     readonly property string easingLabel: {
-        void valueRevision
+        Reactive.dependsOn(valueRevision)
         const id = easingState.presetId
         if (!id)
             return qsTr("Custom")

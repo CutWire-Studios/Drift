@@ -27,7 +27,7 @@ Item {
     property int stylesTick: 0
     readonly property list<captionChipView> chips: EditorState.captions.chips()
     readonly property list<captionStyleCell> styles: {
-        void root.stylesTick
+        Reactive.dependsOn(root.stylesTick)
         return EditorState.captions.styles(root.chip)
     }
     property captionStyleCell blank
