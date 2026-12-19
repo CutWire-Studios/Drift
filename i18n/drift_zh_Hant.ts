@@ -15188,6 +15188,10 @@
         <translation>速度變更 (M2) 與變速將會被略過。</translation>
     </message>
     <message>
+        <source>Effects, transitions, speed curves and animated keyframes are not written.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Only bookmarks are written as chapters; clips are not exported.</source>
         <translation type="unfinished"></translation>
     </message>

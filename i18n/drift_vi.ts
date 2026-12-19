@@ -15188,6 +15188,10 @@
         <translation>Các thay đổi tốc độ (M2) và chỉnh thời gian bị bỏ qua.</translation>
     </message>
     <message>
+        <source>Effects, transitions, speed curves and animated keyframes are not written.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Only bookmarks are written as chapters; clips are not exported.</source>
         <translation type="unfinished"></translation>
     </message>
