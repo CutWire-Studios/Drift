@@ -126,6 +126,12 @@ public:
     double boundsCentreZ = 0.0;
     // Under a camera the box is projected: its corners on the canvas, and the flag that says so.
     bool cameraActive = false;
+    // The clip's own switch: in the program preview the scene camera does not place this box.
+    bool ignoreCamera = false;
+    // Under a 3D transform layer a model is placed in the layer's space rather than on its card.
+    bool parent3d = false;
+    QMatrix4x4 parentWorld;
+    QMatrix4x4 parentEyeView;
     QList<QPointF> quad;
     // The readout of the last drag (applyGizmoDrag and applyGroupGizmoDrag).
     double amount = 0.0;

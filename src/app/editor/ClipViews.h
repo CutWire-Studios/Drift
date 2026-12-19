@@ -380,6 +380,7 @@ struct ClipView
     Q_PROPERTY(double frameW MEMBER frameW FINAL)
     Q_PROPERTY(double frameH MEMBER frameH FINAL)
     Q_PROPERTY(bool depthOcclude MEMBER depthOcclude FINAL)
+    Q_PROPERTY(bool ignoreCamera MEMBER ignoreCamera FINAL)
     Q_PROPERTY(bool motionBlur MEMBER motionBlur FINAL)
     Q_PROPERTY(double motionBlurShutter MEMBER motionBlurShutter FINAL)
     Q_PROPERTY(QString motionBlurQuality MEMBER motionBlurQuality FINAL)
@@ -477,6 +478,7 @@ public:
     double frameW = 0.0;
     double frameH = 0.0;
     bool depthOcclude = false;
+    bool ignoreCamera = false;
     bool motionBlur = false;
     double motionBlurShutter = 180.0;
     QString motionBlurQuality = QStringLiteral("auto");

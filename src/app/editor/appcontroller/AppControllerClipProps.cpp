@@ -2514,6 +2514,21 @@ void AppController::setClipDepthOcclude(int trackIndex, int clipIndex, bool enab
     finishEdit(enabled ? tr("Clip is occluded by depth") : tr("Clip uses track order"));
 }
 
+void AppController::setClipIgnoreCamera(int trackIndex, int clipIndex, bool enabled)
+{
+    if (!isValidClipIndex(trackIndex, clipIndex))
+        return;
+    drift::Clip &clip = m_project.tracks()[trackIndex].clips[clipIndex];
+    // Adjustment clips draw no pixels of their own, so there is nothing for the camera to move.
+    if (clip.type == drift::ClipType::Audio || clip.type == drift::ClipType::Adjustment
+        || clip.ignoreCamera == enabled)
+        return;
+    const drift::Project before = m_project;
+    clip.ignoreCamera = enabled;
+    pushProjectEdit(before, enabled ? tr("Ignore camera") : tr("Follow camera"));
+    finishEdit(enabled ? tr("Clip ignores the camera") : tr("Clip follows the camera"));
+}
+
 void AppController::setClipMotionBlur(int trackIndex, int clipIndex, bool enabled, double shutterAngle,
                                       const QString &quality)
 {

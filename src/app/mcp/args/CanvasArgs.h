@@ -81,6 +81,7 @@ struct SetTransformArgs
     std::optional<double> rotation;
     std::optional<bool> layer3d;
     std::optional<bool> depth_occlude;
+    std::optional<bool> ignore_camera;
     std::optional<bool> motion_blur;
     std::optional<double> shutter_angle;
     std::optional<MotionBlurQualityArg> motion_blur_quality;

@@ -161,6 +161,8 @@ Space spaceFor(const Pose &pose, double scale, const View &view = {})
             s.viewEye = eyeOf(s.view);
         if (!pose.parent.isIdentity())
             s.parentInverse = worldParentFromAffine(pose.parent, pose.canvas).inverted();
+        else if (!pose.parentWorld.isIdentity())
+            s.parentInverse = pose.parentWorld.inverted();
         if (view.hasAxes) {
             s.hasScreen = true;
             s.screen[0] = view.right;

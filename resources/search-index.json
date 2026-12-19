@@ -537,6 +537,14 @@
       "needs": []
     },
     {
+      "id": "voice-isolation-panel",
+      "target": "panel:voiceIsolation#voice-isolation-panel",
+      "context": "VoiceIsolationPanel",
+      "source": "Isolate voice",
+      "keywords": "voice isolation stem separation vocals backing track",
+      "needs": []
+    },
+    {
       "id": "sourcelab-crop",
       "target": "panel:sourceLab.process#sourcelab-crop",
       "context": "SourceLabCropSection",
@@ -668,6 +676,16 @@
       "context": "AudioInspector",
       "source": "Remove noise…",
       "keywords": "denoise hiss clean",
+      "needs": [
+        "audible"
+      ]
+    },
+    {
+      "id": "audio-isolate-voice",
+      "target": "panel:properties.audio#audio-isolate-voice",
+      "context": "AudioInspector",
+      "source": "Isolate voice…",
+      "keywords": "vocals karaoke acapella instrumental backing track",
       "needs": [
         "audible"
       ]
@@ -1237,6 +1255,16 @@
       ]
     },
     {
+      "id": "transform-ignore-camera",
+      "target": "panel:properties.transform#transform-ignore-camera",
+      "context": "TransformInspector",
+      "source": "Ignore camera",
+      "keywords": "scene camera fixed stick screen hud overlay",
+      "needs": [
+        "transformable"
+      ]
+    },
+    {
       "id": "transform-fix-orientation",
       "target": "panel:properties.transform#transform-fix-orientation",
       "context": "TransformInspector",
@@ -1252,6 +1280,46 @@
       "context": "TransformInspector",
       "source": "Flip",
       "keywords": "mirror horizontal vertical",
+      "needs": [
+        "transformable"
+      ]
+    },
+    {
+      "id": "transform-motion-blur",
+      "target": "panel:properties.transform#transform-motion-blur",
+      "context": "TransformInspector",
+      "source": "Motion blur",
+      "keywords": "shutter blur movement keyframe",
+      "needs": [
+        "transformable"
+      ]
+    },
+    {
+      "id": "transform-auto-zoom",
+      "target": "panel:properties.transform#transform-auto-zoom",
+      "context": "TransformInspector",
+      "source": "Zoom to clicks",
+      "keywords": "zoom clicks pointer screen recording push in auto",
+      "needs": [
+        "transformable"
+      ]
+    },
+    {
+      "id": "transform-fit-frame",
+      "target": "panel:properties.transform#transform-fit-frame",
+      "context": "TransformInspector",
+      "source": "Fit to frame",
+      "keywords": "fit scale canvas letterbox frame size contain",
+      "needs": [
+        "transformable"
+      ]
+    },
+    {
+      "id": "transform-fill-frame",
+      "target": "panel:properties.transform#transform-fill-frame",
+      "context": "TransformInspector",
+      "source": "Fill frame",
+      "keywords": "fill scale canvas crop cover frame size",
       "needs": [
         "transformable"
       ]
@@ -1967,6 +2035,15 @@
       "keywords": "fill blur",
       "needs": [],
       "descriptionSource": "How much the background is blurred behind clips."
+    },
+    {
+      "id": "preview-blur-scale",
+      "target": "settings:preview#preview-blur-scale",
+      "context": "SettingsPreviewPage",
+      "source": "Blur scale",
+      "keywords": "fill blur background size zoom",
+      "needs": [],
+      "descriptionSource": "How far the blurred background is zoomed in."
     },
     {
       "id": "preview-quality",

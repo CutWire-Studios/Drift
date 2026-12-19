@@ -242,7 +242,7 @@ local toWorld = mat.translate(canvas.w / 2, canvas.h / 2 + s * eyeY, 0) * mat.sc
 scene:add(mesh, "lit", {toWorld = toWorld, toBlock = toWorld:inverse()})
 ```
 
-`mat.scale(s, -s, -s)` flips two axes, so it is a proper rotation (180 degrees about X), not a mirror: winding and normals stay correct. In the vertex shader use `u_model * toWorld * vec4(a_position, 1.0)`. In GLSL the eye in your unit space is `toBlock * inverse(u_model) * vec4(u_cameraPos, 1.0)`; use it for lighting, fog and ray origins.
+`mat.scale(s, -s, -s)` flips two axes, so it is a proper rotation (180 degrees about X), not a mirror: winding and normals stay correct. It still scales by `s`, so columns of `mat3(u_model) * mat3(toWorld)` and directions taken through it are `s` times too long: `normalize` them before using them as directions, normals or tangents. In the vertex shader use `u_model * toWorld * vec4(a_position, 1.0)`. In GLSL the eye in your unit space is `toBlock * inverse(u_model) * vec4(u_cameraPos, 1.0)`; use it for lighting, fog and ray origins.
 
 In Lua, `camera.eye` is the eye in world pixels (`toWorld:inverse():apply(x, y, z)` maps a point into unit space, ignoring the clip's own `u_model`) and reading it marks the scene camera-dependent, so it is re-evaluated as the camera moves. Use it to centre camera-relative things, such as a sky sphere or particles that must follow the viewer; scenes that never read `camera` are cached per time value.
 

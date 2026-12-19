@@ -5,6 +5,7 @@
 #include "core/project/Project.h"
 #include "core/edit/TimelineOps.h"
 #include "engine/render3d/scene/ClipTransform3d.h"
+#include "engine/render3d/scene/SceneCamera3d.h"
 
 #include <QVector4D>
 
@@ -32,10 +33,21 @@ bool fuzzyIdentity(const QTransform &t)
            && qAbs(t.m23()) < eps && qAbs(t.m31()) < 1e-6 && qAbs(t.m32()) < 1e-6;
 }
 
+// A canvas homography acting on a view that keeps depth. Near planes stay where they are (z - w is
+// untouched) and along one canvas pixel w' is a fixed multiple of w, so what was nearer stays nearer.
+QMatrix4x4 liftOntoView(const QTransform &t)
+{
+    const float g = float(t.m13()), h = float(t.m23()), i = float(t.m33());
+    return QMatrix4x4(float(t.m11()), float(t.m21()), 0.f, float(t.m31()),
+                      float(t.m12()), float(t.m22()), 0.f, float(t.m32()),
+                      g, h, 1.f, i - 1.f,
+                      g, h, 0.f, i);
+}
+
 } // namespace
 
 QTransform transformLayerMatrix(const Clip &clip, TimeUs timelineUs, const QSize &projectSize,
-                                double renderScale, double *opacity)
+                                double renderScale, double *opacity, QMatrix4x4 *world)
 {
     const TimeUs relative = timelineUs - clip.timelineStart;
     const double rw = projectSize.width() * renderScale;
@@ -78,6 +90,8 @@ QTransform transformLayerMatrix(const Clip &clip, TimeUs timelineUs, const QSize
         t.translate(box.center().x() - pivot.x(), box.center().y() - pivot.y());
         t.scale(fx * box.width() / rw, fy * box.height() / rh);
         t.translate(-rw / 2.0, -rh / 2.0);
+        if (world)
+            *world = worldParentFromAffine(t, QSizeF(rw, rh));
         return t;
     }
 
@@ -95,6 +109,13 @@ QTransform transformLayerMatrix(const Clip &clip, TimeUs timelineUs, const QSize
     const double toLocal[3][3] = {{fx * sx, 0.0, placement.flipH ? rw * sx : 0.0},
                                   {0.0, fy * sy, placement.flipV ? rh * sy : 0.0},
                                   {0.0, 0.0, 1.0}};
+    if (world) {
+        const QMatrix4x4 shrink(float(toLocal[0][0]), 0.f, 0.f, float(toLocal[0][2]),
+                                0.f, float(toLocal[1][1]), 0.f, float(toLocal[1][2]),
+                                0.f, 0.f, 1.f, 0.f,
+                                0.f, 0.f, 0.f, 1.f);
+        *world = clipLocalToWorld(box, rotation, pose, QSizeF(rw, rh)) * shrink;
+    }
     double m[3][3];
     for (int r = 0; r < 3; ++r) {
         for (int c = 0; c < 3; ++c) {
@@ -127,26 +148,34 @@ QList<TransformParent> transformParentsAt(const Project &project, TimeUs timelin
         if (end < 0)
             continue;
 
-        QTransform matrix;
-        double opacity = 1.0;
-        bool active = false;
-        for (const Clip &clip : track.clips) {
+        // Layers are visited outermost first, so each one applies inside those before it. The clips
+        // of one layer compose in list order, so its last clip is the outermost.
+        for (qsizetype c = track.clips.size() - 1; c >= 0; --c) {
+            const Clip &clip = track.clips.at(c);
             if (clip.adjustmentKind != AdjustmentKind::Transform || !clip.activeAt(timelineUs))
                 continue;
-            double clipOpacity = 1.0;
-            matrix = matrix * transformLayerMatrix(clip, timelineUs, projectSize, renderScale,
-                                                   &clipOpacity);
-            opacity *= clipOpacity;
-            active = true;
-        }
-        if (!active)
-            continue;
-
-        // Layers are visited outermost first, so each one applies inside those before it.
-        for (int i = layer + 1; i < tracks.size(); ++i) {
-            if (transformLayersCovering(tracks, i).contains(layer)) {
-                parents[i].matrix = matrix * parents[i].matrix;
-                parents[i].opacity *= opacity;
+            double opacity = 1.0;
+            QMatrix4x4 world;
+            const QTransform matrix =
+                transformLayerMatrix(clip, timelineUs, projectSize, renderScale, &opacity, &world);
+            QMatrix4x4 eyeWorld;
+            if (clip.layer3d) {
+                const ClipPose3d pose =
+                    clipPoseAt(clip, timelineUs - clip.timelineStart, renderScale, projectSize.height());
+                eyeWorld = clipEyeView(pose.perspective, QSizeF(projectSize) * renderScale) * world;
+            }
+            for (int i = layer + 1; i < tracks.size(); ++i) {
+                if (!transformLayersCovering(tracks, i).contains(layer))
+                    continue;
+                TransformParent &parent = parents[i];
+                if (clip.layer3d)
+                    parent.eyeView = liftOntoView(parent.matrix) * eyeWorld;
+                else if (parent.in3d)
+                    parent.eyeView *= world;
+                parent.in3d = parent.in3d || clip.layer3d;
+                parent.world *= world;
+                parent.matrix = matrix * parent.matrix;
+                parent.opacity *= opacity;
                 touched[i] = true;
             }
         }

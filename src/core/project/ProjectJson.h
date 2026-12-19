@@ -351,6 +351,7 @@ struct glz::meta<drift::Clip>
         "generatedBy", DRIFT_JSON_SKIP_IF(T, generatedBy, self.generatedBy.isEmpty()),
         "hiddenInLane", DRIFT_JSON_SKIP_IF(T, hiddenInLane, !self.hiddenInLane),
         "id", &T::id,
+        "ignoreCamera", DRIFT_JSON_SKIP_IF(T, ignoreCamera, !self.ignoreCamera),
         "label", DRIFT_JSON_SKIP_IF(T, label, self.label.isEmpty()),
         "layer3d", DRIFT_JSON_SKIP_IF(T, layer3d, !self.layer3d),
         "linkId", &T::linkId,

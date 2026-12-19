@@ -851,10 +851,12 @@ bool chainConsumesMasks(const GpuLayer &layer)
 }
 
 // World -> homogeneous canvas px for a layer that draws itself in place: the scene camera when one
-// is active, otherwise the layer's own eye, through any affine transform-layer parent.
+// is active, otherwise the layer's own eye, or that of the 3D transform layer it sits in.
 QMatrix4x4 layerViewProjection(const GpuLayer &layer, const QSize &canvas)
 {
     const QSizeF canvasF(canvas);
+    if (layer.parent3d)
+        return (layer.viewActive ? layer.viewProj * layer.parentWorld : layer.parentEyeView) * layer.liftWorld;
     QMatrix4x4 view = layer.viewProj;
     if (!layer.viewActive) {
         const double perspective = layer.model3d        ? layer.model3d->pose3d.perspective
@@ -862,7 +864,7 @@ QMatrix4x4 layerViewProjection(const GpuLayer &layer, const QSize &canvas)
                                                       : layer.pose3d.perspective;
         view = drift::clipEyeView(perspective, canvasF);
     }
-    if (layer.hasParent && layer.parent.isAffine())
+    if (layer.hasParent)
         view = view * drift::worldParentFromAffine(layer.parent,
                                                    layer.layoutCanvas.isEmpty() ? canvasF : layer.layoutCanvas);
     return view * layer.liftWorld;

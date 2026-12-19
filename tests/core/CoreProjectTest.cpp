@@ -120,6 +120,7 @@ void CoreTest::clipPose3dRoundTrip()
     drift::Project project;
     drift::Clip clip;
     clip.layer3d = true;
+    clip.ignoreCamera = true;
     clip.rotationX.setKeyframe(0, 15.0);
     clip.rotationY.setKeyframe(0, -30.0);
     clip.rotationY.setKeyframe(500'000, 45.0);
@@ -129,6 +130,7 @@ void CoreTest::clipPose3dRoundTrip()
     const auto loaded = drift::Project::fromJson(project.toJson()).value();
     const drift::Clip &back = loaded.tracks()[0].clips[0];
     QVERIFY(back.layer3d);
+    QVERIFY(back.ignoreCamera);
     QCOMPARE(back.rotationX.evaluateAt(0), 15.0);
     QCOMPARE(back.rotationY.evaluateAt(0), -30.0);
     QCOMPARE(back.rotationY.evaluateAt(500'000), 45.0);
@@ -139,9 +141,11 @@ void CoreTest::clipPose3dRoundTrip()
     drift::Project plain;
     plain.tracks()[0].clips.append(drift::Clip{});
     const QByteArray json = QJsonDocument(plain.toJson()).toJson();
-    QVERIFY(!json.contains("rotationX") && !json.contains("perspective") && !json.contains("layer3d"));
+    QVERIFY(!json.contains("rotationX") && !json.contains("perspective") && !json.contains("layer3d")
+            && !json.contains("ignoreCamera"));
     const drift::Clip flat = drift::Project::fromJson(plain.toJson()).value().tracks()[0].clips[0];
     QVERIFY(!flat.layer3d);
+    QVERIFY(!flat.ignoreCamera);
 
     // Tilt data without the switch (older files, hand-written JSON) comes up as a 3D layer.
     QJsonObject json3d = plain.toJson();
@@ -1041,7 +1045,7 @@ void CoreTest::sourceLabAnnotationsRoundTrip()
 
     const QJsonObject json = project.toJson();
     QCOMPARE(json.value(QStringLiteral("version")).toInt(), drift::Project::kCurrentVersion);
-    QCOMPARE(drift::Project::kCurrentVersion, 51);
+    QCOMPARE(drift::Project::kCurrentVersion, 52);
 
     const auto loadedParsed = drift::Project::fromJson(json);
     QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));

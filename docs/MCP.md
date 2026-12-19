@@ -624,7 +624,14 @@ Several more transform properties sit beside `x`/`y`/`w`/`h`/`rotation`. Writing
 up switched on. `set_transform({layer3d:false})` flattens the clip: they all go back to their
 defaults (keys included; `undo` brings them back). `set_transform` writes them at the playhead (the same keyframe rules apply),
 `set_keyframe` animates them under the same names, and `reset_transform` clears them and switches
-3D off.
+3D off. `layer3d:true` on a model or procedural clip is a successful no-op (no undo step) and
+`layer3d:false` on one is an error, `model and procedural clips are always 3D layers`; it is checked before any
+write, so the other fields in the same call are not applied. A flat layer is still moved by the scene
+camera (see [Scene camera](#scene-camera)); `set_transform({ignore_camera:true})` stops that for a clip.
+
+`depth_occlude:true` makes a 3D layer sort by depth against the other depth-occluding layers (needs blend mode
+Normal). `depth_occlude` and `ignore_camera` can both be stored on one clip, but the renderer leaves an
+ignoring clip out of depth occlusion.
 
 **The world follows After Effects.** Units are project pixels with the origin at the canvas
 **top-left**, `+x` right, `+y` down and `+z` **away** from the viewer: a right-handed system.
@@ -655,7 +662,7 @@ Masks and effects are applied in the clip's own frame before the rotation, so th
 intro/outro animations and text animations stay flat, on top of the rotation. A clip whose 3D values
 are all zero renders exactly as before. `inspect` and
 `set_transform` readouts include `layer3d` and the fields only on a 3D layer (the anchor fields only
-once set).
+once set). `ignore_camera:true` is reported on any clip that has it, flat or 3D.
 
 ### Transform layers
 
@@ -673,7 +680,9 @@ layer carries them.
   clip over the whole timeline.
 - `set_transform` on the transform clip moves the group. Its box defaults to the full canvas, which is
   the identity; shrink `w`/`h` to scale the group, set `rotation`, or `layer3d` with `rotationX`/
-  `rotationY`/`z` to tilt it as one flat card. `opacity` multiplies into every covered clip.
+  `rotationY`/`z` to tilt it as one flat card. `opacity` multiplies into every covered clip. Under a
+  tilted layer, 3D model clips and world-mode procedural clips turn in true 3D with the group, while flat
+  clips stay on one flat card; own-camera procedural clips move as a full-canvas picture.
   `set_keyframe` and clip intro/outro animations work on it like on any clip.
 - `set_transform_span({track, end | end_clip})` changes the span. The end must be a visual track
   below the layer; it may not cut through a nested layer's span or reach past an enclosing one.
@@ -821,6 +830,11 @@ the zoom by `1+amount` / `1-amount` (fraction 0..0.9, default 0.35) without movi
 about 90 degrees cuts a chord; split it into several moves. `start`..`end`
 must lie inside the camera clip, and without a camera the tools fail `not_found` ("call add_camera").
 
+The camera moves every visual clip, flat layers included. `set_transform({clip, ignore_camera:true})`
+(inspector: "Ignore camera") keeps one clip out of the camera's motion; transform layers above it still
+apply. It is refused on audio and adjustment clips (camera and transform clips included), and `inspect`
+reports `ignore_camera:true` on clips that have it.
+
 ### PDF documents
 
 A `.pdf` goes through `import_media` like any file and places with `place_clip` as a **PDF clip**
@@ -914,7 +928,7 @@ Lua API and the shader contract are in [procedural.md](procedural.md), which is 
    to read or fork; `list_procedurals` lists ids with their params; `delete_procedural({id, force?})`
    refuses `in_use` unless `force:true` (clips keep their data and render nothing).
 
-Create, update and delete are not undoable. `layer3d` is ignored on a procedural clip, as on a model clip: it is always a 3D layer.
+Create, update and delete are not undoable. A procedural clip is always a 3D layer, as a model clip is: `set_transform({layer3d:true})` is a no-op and `layer3d:false` is an error.
 
 ### Generators and scripted text
 

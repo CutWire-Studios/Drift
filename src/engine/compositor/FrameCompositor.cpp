@@ -1911,6 +1911,7 @@ struct SceneMotionContext
     double renderScale = 1.0;
     QSize canvas;
     bool hasParents = false;
+    bool ignoreCamera = false; // the clip's own switch
     drift::TimeUs frameDurationUs = 0;
 };
 
@@ -1934,7 +1935,7 @@ void applySceneAt(const SceneMotionContext &ctx, drift::TimeUs timelineUs, GpuMo
                                             QSizeF(ctx.project->width(), ctx.project->height()));
     }
     sample->viewProj = drift::cameraViewProjection(camera, canvas);
-    sample->viewActive = cameraClip != nullptr;
+    sample->viewActive = cameraClip != nullptr && !ctx.ignoreCamera;
 }
 
 // The sub-frame poses a clip's transform motion blur draws it at, or null when it hardly moves
@@ -2464,6 +2465,8 @@ GpuLayer buildGpuLayer(const drift::Project &project, const drift::Clip &clip,
         const bool blockMoves = blockSource.set && !blockSource.set->frags.isEmpty()
                                 && drift::resolveTextAnimation(blockSource.style.animation).set.isActive();
 #endif
+        SceneMotionContext scene = *motion;
+        scene.ignoreCamera = clip.ignoreCamera;
         const auto poseAt = [&](drift::TimeUs t) {
             GpuMotionSample sample;
             const drift::ClipPlacement at = placementForClip(clip, t, projectWidth, projectHeight, renderScale);
@@ -2510,7 +2513,7 @@ GpuLayer buildGpuLayer(const drift::Project &project, const drift::Clip &clip,
             applyClipBodyAnimation(clip, t, at.rect.width(), at.rect.height(), &sample.rect, &sample.rotation);
             if (posed)
                 sample.pose3d = drift::clipPoseAt(clip, t - clip.timelineStart, renderScale, projectHeight);
-            applySceneAt(*motion, t, &sample);
+            applySceneAt(scene, t, &sample);
             return sample;
         };
         layer.motion = motionPathFor(clip, timelineUs, *motion, poseAt);
@@ -2577,13 +2580,13 @@ void appendTextEditDecor(GpuScene &scene, const GpuItem &textItem, const drift::
 // else in the composite stays on that card.
 //
 // A model stays baked when something laid out on the composite's card would have to follow it:
-// masks on the composite, a tilted transform layer over either, a nested adjustment above it, or
+// masks on the composite, a tilted transform layer over the model, a nested adjustment above it, or
 // a depth occluder indexed into the nested scene.
 void liftNestedModels(GpuScene &scene, int compositeIndex, const QSizeF &canvas)
 {
     GpuItem &composite = scene.items[compositeIndex];
     const GpuLayer &host = composite.layer;
-    if (!host.nested || !host.masks.isEmpty() || (host.hasParent && !host.parent.isAffine()))
+    if (!host.nested || !host.masks.isEmpty())
         return;
 
     // Nested world (canvas px from the top-left) -> the composite's unit quad -> outer world. Depth
@@ -2632,6 +2635,9 @@ void liftNestedModels(GpuScene &scene, int compositeIndex, const QSizeF &canvas)
         layer.liftWorld = hostWorld * nestedParent * layer.liftWorld;
         layer.parent = host.parent;
         layer.hasParent = host.hasParent;
+        layer.parent3d = host.parent3d;
+        layer.parentWorld = host.parentWorld;
+        layer.parentEyeView = host.parentEyeView;
         layer.viewProj = host.viewProj;
         layer.viewActive = host.viewActive;
         layer.layoutCanvas = host.layoutCanvas;
@@ -2703,6 +2709,9 @@ GpuScene buildGpuScene(const drift::Project &project, drift::TimeUs timelineUs, 
         layer.opacity *= parent.opacity;
         layer.parent = parent.matrix;
         layer.hasParent = parent.hasParent;
+        layer.parent3d = parent.in3d;
+        layer.parentWorld = parent.world;
+        layer.parentEyeView = parent.eyeView;
     };
 
     // The scene camera: one viewpoint for every clip on this timeline at this instant. Resolved
@@ -2742,6 +2751,12 @@ GpuScene buildGpuScene(const drift::Project &project, drift::TimeUs timelineUs, 
         scene.editorView = true;
         scene.editorViewProj = sceneView;
     }
+    // Where the transform layers put the world of a model or procedural clip.
+    const auto solidParentWorld = [](const GpuLayer &layer) {
+        if (layer.parent3d)
+            return layer.parentWorld;
+        return layer.hasParent ? drift::worldParentFromAffine(layer.parent, {}) : QMatrix4x4();
+    };
     drift::EditorOverlayInput guides;
     guides.canvas = QSizeF(width, height);
     guides.showGrid = options.editor.showGrid;
@@ -2756,11 +2771,10 @@ GpuScene buildGpuScene(const drift::Project &project, drift::TimeUs timelineUs, 
     const auto noteSelection = [&](const drift::Clip &clip, const GpuLayer &layer) {
         if (!editorView || clip.id != options.editor.selectedClipId)
             return;
-        if (layer.hasParent && !layer.parent.isAffine())
+        if (!layer.model3d && layer.hasParent && !layer.parent.isAffine())
             return;
         const QSizeF canvas(width, height);
-        const QMatrix4x4 parent = layer.hasParent ? drift::worldParentFromAffine(layer.parent, canvas)
-                                                  : QMatrix4x4();
+        const QMatrix4x4 parent = solidParentWorld(layer);
         if (layer.model3d) {
             const drift::model3d::ModelDrawRequest &model = *layer.model3d;
             guides.hasSelectedQuad = true;
@@ -2815,11 +2829,9 @@ GpuScene buildGpuScene(const drift::Project &project, drift::TimeUs timelineUs, 
             guides.frustums.append(frustum);
             return;
         }
-        if (!selected || !request.scene->aabbValid || (layer.hasParent && !layer.parent.isAffine()))
+        if (!selected || !request.scene->aabbValid)
             return;
-        const QSizeF canvas(width, height);
-        const QMatrix4x4 parent = layer.hasParent ? drift::worldParentFromAffine(layer.parent, canvas)
-                                                  : QMatrix4x4();
+        const QMatrix4x4 parent = solidParentWorld(layer);
         QMatrix4x4 toRender;
         toRender.scale(scale);
         guides.hasSelectedModel = true;
@@ -2865,14 +2877,13 @@ GpuScene buildGpuScene(const drift::Project &project, drift::TimeUs timelineUs, 
     };
     // A model clip's own lights, over the model.
     const auto placeModelLights = [&](const drift::Clip &clip, const GpuLayer &layer) {
-        if (!editorView || !layer.model3d || layer.model3d->placement == drift::model3d::ModelPlacement::TextBlock
-            || (layer.hasParent && !layer.parent.isAffine()))
+        if (!editorView || !layer.model3d || layer.model3d->placement == drift::model3d::ModelPlacement::TextBlock)
             return;
         const drift::model3d::ModelDrawRequest &model = *layer.model3d;
         const QSizeF canvas(width, height);
         const drift::ModelLightFrame frame =
             drift::modelLightFrame(model.rect, model.pose3d, model.canvas.isEmpty() ? canvas : model.canvas);
-        const QMatrix4x4 parent = layer.hasParent ? drift::worldParentFromAffine(layer.parent, canvas) : QMatrix4x4();
+        const QMatrix4x4 parent = solidParentWorld(layer);
         QList<drift::LightGuide> lights;
         for (const drift::ModelLight &light : model.params.lights) {
             if (!light.enabled)
@@ -2900,7 +2911,20 @@ GpuScene buildGpuScene(const drift::Project &project, drift::TimeUs timelineUs, 
     motion.hasParents = !parents.isEmpty();
     motion.frameDurationUs = options.frameDurationUs > 0 ? options.frameDurationUs : drift::frameDurationUs(fps);
     const SceneMotionContext *motionContext = editorView ? nullptr : &motion;
-    const auto applyCamera = [&sceneView, sceneViewActive, layoutCanvas](GpuLayer &layer) {
+    const auto applyCamera = [&sceneView, sceneViewActive, editorView, layoutCanvas](GpuLayer &layer,
+                                                                                     const drift::Clip &clip) {
+        // A script with its own camera is a finished picture: a full-canvas card its transform
+        // layers move and the scene camera does not. The 3D view keeps it filling the frame.
+        const bool ownCamera = layer.procedural && layer.procedural->ownCamera();
+        if (!editorView && ownCamera)
+            layer.screenSpace = false;
+        // The 3D view is where clips are placed, so it shows every one of them in the world.
+        if (!editorView && (ownCamera || clip.ignoreCamera)) {
+            // Seen through another eye than the clips it would sort against.
+            if (sceneViewActive)
+                layer.depthOcclude = false;
+            return;
+        }
         layer.viewProj = sceneView;
         layer.viewActive = sceneViewActive;
         layer.layoutCanvas = layoutCanvas;
@@ -2920,7 +2944,7 @@ GpuScene buildGpuScene(const drift::Project &project, drift::TimeUs timelineUs, 
             if (!input.valid)
                 continue;
             applyParent(input, read.input.trackIndex);
-            applyCamera(input);
+            applyCamera(input, source);
             layer.trackInputs.insert(read.key, std::make_shared<const GpuLayer>(std::move(input)));
         }
     };
@@ -3001,8 +3025,8 @@ GpuScene buildGpuScene(const drift::Project &project, drift::TimeUs timelineUs, 
                 applyParent(item.to, ti);
                 // Both sides of a transition are placed before the shader mixes them, so each one
                 // is framed by the camera just as a plain layer would be.
-                applyCamera(item.from);
-                applyCamera(item.to);
+                applyCamera(item.from, *fromClip);
+                applyCamera(item.to, *toClip);
                 item.progress =
                     drift::transitionProgress(*activeTransition, timelineUs, transitionStart, transitionEnd);
                 // Time is measured from the start of the transition window so a
@@ -3108,7 +3132,7 @@ GpuScene buildGpuScene(const drift::Project &project, drift::TimeUs timelineUs, 
             if (!item.layer.valid)
                 continue;
             applyParent(item.layer, ti);
-            applyCamera(item.layer);
+            applyCamera(item.layer, clip);
             if (scene.backgroundBlur && !blurReferenceChosen
                 && (clip.type == drift::ClipType::Video || clip.type == drift::ClipType::Image)) {
                 const QRectF reference = layerCanvasBounds(item.layer, scene.canvasSize);

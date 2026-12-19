@@ -519,6 +519,9 @@ private slots:
     void tiltedTransformLayerMatchesATiltedClip();
     void transformLayerBehindTheEyeShowsBackground();
     void nestedTransformLayersCompose();
+    void tiltedTransformLayerKeepsChildDepth();
+    void tiltedTransformLayerTurnsAModel();
+    void ignoreCameraKeepsAClipInPlace();
     void transformParentReachesEveryCoveredLayer();
     void motionBlurSmearsKeyframedMovement();
     void motionBlurLeavesStillClipUntouched();
@@ -4027,6 +4030,43 @@ void EngineTest::compositorRendersProceduralClip()
     project.tracks()[0].clips[0].srcIn = drift::secondsToUs(1.0);
     const QImage trimmed = compositor.compositeAt(0).convertToFormat(QImage::Format_RGBA8888);
     QVERIFY2(std::abs(meanX(trimmed) - 80.0) < 3.0, qPrintable(QString::number(meanX(trimmed))));
+
+    // A script with its own camera is a picture: a transform layer moves it, the scene camera does not.
+    QVERIFY(QDir().mkpath(packages.path() + QStringLiteral("/own")));
+    const auto writeOwn = [&](const QString &name, const QByteArray &data) {
+        QFile f(packages.path() + QStringLiteral("/own/") + name);
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write(data);
+    };
+    writeOwn(QStringLiteral("procedural.json"), R"({"id": "test.own", "displayName": "Own", "category": "Test"})");
+    writeOwn(QStringLiteral("main.lua"),
+             "scene:camera{eye = {0, 0, -300}, target = {0, 0, 0}, fov = 0.9}\n"
+             "scene:add(geo.box(60, 60, 4), 'main', {u_tint = {1, 1, 1, 1}})");
+    writeOwn(QStringLiteral("main.vert"), kProceduralVert);
+    writeOwn(QStringLiteral("main.frag"), kProceduralFrag);
+    reloadProceduralCatalog({packages.path()});
+    drift::Project own = project;
+    own.tracks()[0].id = QStringLiteral("own");
+    own.tracks()[0].clips[0].procedural = {};
+    own.tracks()[0].clips[0].procedural.packageId = QStringLiteral("test.own");
+    const auto ownX = [&] {
+        FrameCompositor ownCompositor;
+        ownCompositor.setProject(&own);
+        return meanX(ownCompositor.compositeAt(0).convertToFormat(QImage::Format_RGBA8888));
+    };
+    QVERIFY2(std::abs(ownX() - 100.0) < 3.0, qPrintable(QString::number(ownX())));
+    drift::insertTransformTrack(own.tracks(), 0, QStringLiteral("own"));
+    drift::Clip slide = drift::makeTransformClip(0, drift::secondsToUs(4.0));
+    slide.positionX.setKeyframe(0, 130.0);
+    own.tracks()[0].clips.append(slide);
+    QVERIFY2(std::abs(ownX() - 130.0) < 3.0, qPrintable(QString::number(ownX())));
+    const int cameraTrack = drift::insertCameraTrack(own.tracks());
+    own.ensureTrackIds();
+    drift::Clip pan = drift::makeCameraClip(0, drift::secondsToUs(4.0));
+    pan.positionX.setKeyframe(0, 140.0);
+    own.tracks()[cameraTrack].clips.append(pan);
+    drift::normalizeCameraLayers(own.tracks());
+    QVERIFY2(std::abs(ownX() - 130.0) < 3.0, qPrintable(QString::number(ownX())));
 
     // A missing package draws nothing and says why.
     project.tracks()[0].clips[0].procedural.packageId = QStringLiteral("test.gone");
@@ -15394,6 +15434,133 @@ void EngineTest::nestedTransformLayersCompose()
         drift::transformParentsAt(project, drift::secondsToUs(1.0), 1.0);
     QCOMPARE(bypassed.at(2).matrix.map(QPointF(0, 0)), QPointF(5, 0));
     QCOMPARE(bypassed.at(2).opacity, 0.5);
+}
+
+void EngineTest::tiltedTransformLayerKeepsChildDepth()
+{
+    const drift::TimeUs length = drift::secondsToUs(4.0);
+    drift::Clip tilt = drift::makeTransformClip(0, length);
+    tilt.layer3d = true;
+    tilt.rotationY.setKeyframe(0, 40.0);
+    tilt.positionX.setKeyframe(0, 40.0);
+    drift::Clip slide = drift::makeTransformClip(0, length);
+    slide.positionX.setKeyframe(0, 42.0);
+    slide.scaleX.setKeyframe(0, 0.5);
+    slide.rotation.setKeyframe(0, 20.0);
+    drift::Clip tip = drift::makeTransformClip(0, length);
+    tip.layer3d = true;
+    tip.rotationX.setKeyframe(0, -30.0);
+    tip.positionZ.setKeyframe(0, 15.0);
+
+    const QList<std::pair<drift::Clip, drift::Clip>> nests{{slide, tilt}, {tilt, slide}, {tilt, tip}, {tip, tilt}};
+    for (const auto &[outer, inner] : nests) {
+        drift::Project project = transformLayerProject(
+            solidShape(QStringLiteral("c"), QRectF(8, 8, 20, 12), Qt::red), nullptr);
+        QList<drift::Track> &tracks = project.tracks();
+        drift::insertTransformTrack(tracks, 0, QStringLiteral("shapes"));
+        drift::insertTransformTrack(tracks, 0, QStringLiteral("shapes"));
+        tracks[0].clips.append(outer);
+        tracks[1].clips.append(inner);
+        const drift::TransformParent parent =
+            drift::transformParentsAt(project, drift::secondsToUs(1.0), 1.0).at(2);
+        QVERIFY(parent.in3d);
+
+        bool invertible = false;
+        const QVector4D eyeH = parent.eyeView.inverted(&invertible).map(QVector4D(0.f, 0.f, 1.f, 0.f));
+        QVERIFY(invertible);
+        const QVector3D eye = eyeH.toVector3DAffine();
+        for (const QPointF p : {QPointF(4, 6), QPointF(60, 10), QPointF(32, 32), QPointF(12, 58)}) {
+            // On the canvas plane a model lands where a flat clip does.
+            const QVector3D at(float(p.x()), float(p.y()), 0.f);
+            const QVector4D h = parent.eyeView.map(QVector4D(at, 1.f));
+            QVERIFY(QLineF(QPointF(h.x() / h.w(), h.y() / h.w()), parent.matrix.map(p)).length() < 0.02);
+            // Along one line of sight the pixel stays and the depth grows away from the eye.
+            float last = -1.f;
+            for (const float t : {0.8f, 1.f, 1.2f}) {
+                const QVector4D q = parent.eyeView.map(QVector4D(eye + (at - eye) * t, 1.f));
+                QVERIFY(q.w() > 0.f);
+                QVERIFY(QLineF(QPointF(q.x() / q.w(), q.y() / q.w()), parent.matrix.map(p)).length() < 0.05);
+                QVERIFY(q.z() / q.w() > last);
+                last = q.z() / q.w();
+            }
+            QVERIFY(last < 1.f);
+        }
+    }
+
+    // One tilted layer under a camera at rest is the same picture as under no camera.
+    const drift::Project project =
+        transformLayerProject(solidShape(QStringLiteral("c"), QRectF(8, 8, 20, 12), Qt::red), &tilt);
+    const drift::TransformParent parent = drift::transformParentsAt(project, 0, 1.0).at(1);
+    const QSizeF canvas(64, 64);
+    const QMatrix4x4 viaCamera =
+        drift::cameraViewProjection(drift::defaultSceneCamera(canvas), canvas) * parent.world;
+    const QVector4D point(10.f, 50.f, 12.f, 1.f);
+    const QVector4D a = viaCamera.map(point);
+    const QVector4D b = parent.eyeView.map(point);
+    QVERIFY(QLineF(QPointF(a.x() / a.w(), a.y() / a.w()), QPointF(b.x() / b.w(), b.y() / b.w())).length() < 0.02);
+}
+
+void EngineTest::tiltedTransformLayerTurnsAModel()
+{
+    if (!GpuCompositor::isAvailable())
+        QSKIP("No GPU compositor available");
+    drift::Clip cube;
+    cube.id = QStringLiteral("c");
+    cube.type = drift::ClipType::Model3d;
+    cube.path = QStringLiteral(DRIFT_TEST_DATA_DIR "/cube.glb");
+    cube.model3d.path = cube.path;
+    cube.layer3d = true;
+    cube.timelineDuration = drift::secondsToUs(4.0);
+    cube.srcOut = cube.timelineDuration;
+    setTestRect(cube, 17.0, 17.0, 30.0, 30.0);
+    const QImage still = renderAt(transformLayerProject(cube, nullptr), 1.0);
+
+    // The cube sits at the layer's centre, so the layer turns it exactly as its own rotation does.
+    drift::Clip layer = drift::makeTransformClip(0, drift::secondsToUs(4.0));
+    layer.layer3d = true;
+    layer.rotationY.setKeyframe(0, 35.0);
+    const QImage viaLayer = renderAt(transformLayerProject(cube, &layer), 1.0);
+    cube.rotationY.setKeyframe(0, 35.0);
+    const QImage direct = renderAt(transformLayerProject(cube, nullptr), 1.0);
+
+    const auto covered = [](const QImage &image) {
+        int n = 0;
+        for (int y = 0; y < image.height(); ++y)
+            for (int x = 0; x < image.width(); ++x)
+                n += qGray(image.pixel(x, y)) > 20 ? 1 : 0;
+        return n;
+    };
+    QVERIFY(covered(still) > 200);
+    QVERIFY2(covered(direct) > covered(still) + 60,
+             qPrintable(QStringLiteral("still %1 turned %2").arg(covered(still)).arg(covered(direct))));
+    QVERIFY2(std::abs(covered(viaLayer) - covered(direct)) < 20,
+             qPrintable(QStringLiteral("layer %1 own %2").arg(covered(viaLayer)).arg(covered(direct))));
+}
+
+void EngineTest::ignoreCameraKeepsAClipInPlace()
+{
+    if (!GpuCompositor::isAvailable())
+        QSKIP("No GPU compositor available");
+    drift::Clip title = solidShape(QStringLiteral("c"), QRectF(22, 22, 20, 20), Qt::red);
+    const QImage still = renderAt(transformLayerProject(title, nullptr), 1.0);
+    const auto withCamera = [&](const drift::Clip &clip, const drift::Clip *layer) {
+        drift::Project project = transformLayerProject(clip, layer);
+        const int track = drift::insertCameraTrack(project.tracks());
+        project.ensureTrackIds();
+        drift::Clip camera = drift::makeCameraClip(0, drift::secondsToUs(4.0));
+        camera.positionX.setKeyframe(0, 32.0 + 15.0);
+        project.tracks()[track].clips.append(camera);
+        drift::normalizeCameraLayers(project.tracks());
+        return renderAt(project, 1.0);
+    };
+    QVERIFY(withCamera(title, nullptr) != still);
+    title.ignoreCamera = true;
+    QCOMPARE(withCamera(title, nullptr), still);
+
+    // Its transform layers still move it.
+    drift::Clip layer = drift::makeTransformClip(0, drift::secondsToUs(4.0));
+    layer.positionX.setKeyframe(0, 32.0 + 8.0);
+    QCOMPARE(withCamera(title, &layer), renderAt(transformLayerProject(title, &layer), 1.0));
 }
 
 void EngineTest::transformParentReachesEveryCoveredLayer()

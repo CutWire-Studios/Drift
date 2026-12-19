@@ -2096,7 +2096,7 @@ ClipboardAttributes AppController::clipboardAttributes() const
     out.hasTransform = out.isVisual && (!c.positionX.isEmpty() || !c.positionY.isEmpty()
                                         || !c.scaleX.isEmpty() || !c.scaleY.isEmpty()
                                         || !c.rotation.isEmpty() || !c.opacity.isEmpty()
-                                        || c.layer3d
+                                        || c.layer3d || c.ignoreCamera
                                         || c.blendMode != drift::BlendMode::Normal
                                         || c.flipH || c.flipV
                                         || !item.masks.isEmpty()
@@ -2227,6 +2227,7 @@ void AppController::pasteAttributes(const PasteAttributeOptions &options)
             targetClip.anchorZ = rescaleKeyframeTrackTimes(sourceClip.anchorZ, srcDurationUs, targetDurationUs);
             targetClip.layer3d = sourceClip.layer3d && targetClip.type != drift::ClipType::Model3d;
             targetClip.opacity = rescaleKeyframeTrackTimes(sourceClip.opacity, srcDurationUs, targetDurationUs);
+            targetClip.ignoreCamera = sourceClip.ignoreCamera;
             targetClip.blendMode = sourceClip.blendMode;
             targetClip.flipH = sourceClip.flipH;
             targetClip.flipV = sourceClip.flipV;

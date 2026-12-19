@@ -106,7 +106,10 @@ drift::gizmo::Pose gizmoPoseFromBox(const PreviewBox &box)
     pose.rotation = box.rotation;
     pose.pose3d = previewBoxPose(box);
     pose.canvas = QSizeF(box.canvasWidth, box.canvasHeight);
-    pose.parent = previewBoxParent(box);
+    if (box.parent3d)
+        pose.parentWorld = box.parentWorld;
+    else
+        pose.parent = previewBoxParent(box);
     return pose;
 }
 
@@ -496,7 +499,7 @@ drift::GizmoGeometryView PreviewController::gizmoGeometry(const PreviewBox &box,
         return {};
     const Geometry g = geometry(gizmoPoseOfBox(box), toolFromString(m_gizmoTool),
                                 orientationFromString(m_gizmoOrientation), scale, size,
-                                gizmoView(viewport));
+                                gizmoView(box, viewport));
     drift::GizmoGeometryView out;
     out.valid = g.valid;
     out.origin = g.origin;
@@ -527,7 +530,7 @@ QString PreviewController::gizmoPick(const PreviewBox &box, double scale, double
         return {};
     const Geometry g = geometry(gizmoPoseOfBox(box), toolFromString(m_gizmoTool),
                                 orientationFromString(m_gizmoOrientation), scale, size,
-                                gizmoView(viewport));
+                                gizmoView(box, viewport));
     return pick(g, QPointF(x, y), tolerance);
 }
 
@@ -542,7 +545,7 @@ QList<drift::GizmoLockGuide> PreviewController::gizmoLockGuides(const PreviewBox
     const Orientation orientation = extras.orientation.value_or(orientationFromString(m_gizmoOrientation));
     QList<drift::GizmoLockGuide> out;
     for (const LockGuide &guide : lockGuides(gizmoPoseOfBox(box), toolFromString(m_gizmoTool), orientation, scale,
-                                             extras.lockAxis, extras.lockPlane, gizmoView(viewport))) {
+                                             extras.lockAxis, extras.lockPlane, gizmoView(box, viewport))) {
         out.append({QString(QChar(u'x' + guide.axis)), guide.line.x1(), guide.line.y1(), guide.line.x2(),
                     guide.line.y2()});
     }
@@ -564,7 +567,7 @@ PreviewBox PreviewController::applyGizmoDrag(const PreviewBox &start, const QStr
     const Tool tool = toolFromString(m_gizmoTool);
     const DragResult result = drag(gizmoPoseOfBox(start), tool, orientationFromString(m_gizmoOrientation),
                                    handle, QPointF(pressX, pressY), QPointF(nowX, nowY), options.snap, scale,
-                                   gizmoView(viewport), m_translateSnap, m_rotationSnap,
+                                   gizmoView(start, viewport), m_translateSnap, m_rotationSnap,
                                    dragExtras(options, m_scaleSnap));
     const Pose pose = start.hasBoundsCentre ? anchoredLike(result.pose, gizmoPoseFromBox(start)) : result.pose;
 
@@ -718,7 +721,7 @@ PreviewBox PreviewController::applyGroupGizmoDrag(const PreviewBox &pivot, const
     const Pose start = gizmoPoseFromBox(pivot);
     const DragResult result = drag(start, tool, orientationFromString(m_gizmoOrientation), handle,
                                    QPointF(pressX, pressY), QPointF(nowX, nowY), options.snap,
-                                   scale, gizmoView(viewport), m_translateSnap, m_rotationSnap,
+                                   scale, gizmoView(pivot, viewport), m_translateSnap, m_rotationSnap,
                                    dragExtras(options, m_scaleSnap));
     const Pose &pose = result.pose;
 
@@ -807,10 +810,10 @@ PreviewBox PreviewController::applyGroupGizmoDrag(const PreviewBox &pivot, const
     return out;
 }
 
-drift::gizmo::View PreviewController::gizmoView(int viewport) const
+drift::gizmo::View PreviewController::gizmoView(const PreviewBox &box, int viewport) const
 {
     drift::gizmo::View view;
-    view.valid = viewProjection(&view.worldToCanvas, viewport);
+    view.valid = boxView(box, &view.worldToCanvas, viewport);
     if (!view.valid)
         return view;
     view.hasAxes = true;
@@ -845,6 +848,15 @@ bool PreviewController::viewProjection(QMatrix4x4 *view, int viewport) const
     if (!cameraActive)
         return false;
     *view = drift::cameraViewProjection(camera, canvas);
+    return true;
+}
+
+bool PreviewController::boxView(const PreviewBox &box, QMatrix4x4 *view, int viewport) const
+{
+    const bool shared = (!box.ignoreCamera || viewport == kEditorViewport) && viewProjection(view, viewport);
+    if (!box.parent3d)
+        return shared;
+    *view = shared ? *view * box.parentWorld : box.parentEyeView;
     return true;
 }
 
@@ -1537,10 +1549,10 @@ QMatrix4x4 PreviewController::clipPoseMatrix(const PreviewBox &box, double x, do
     m.scale(float(scaleX), float(scaleY));
     m.translate(float(-x), float(-y));
     QMatrix4x4 view;
-    if (viewProjection(&view, viewport)) {
+    if (boxView(box, &view, viewport)) {
         // Through the camera (or the 3D view), using the same placement the compositor draws
         // with, so the overlay sits exactly on the picture.
-        const QTransform parent = previewBoxParent(box);
+        const QTransform parent = box.parent3d ? QTransform() : previewBoxParent(box);
         m *= drift::viewClipLocalToCanvas(view, QRectF(x, y, w, h), rotation, previewBoxPose(box),
                                           parent, !parent.isIdentity(), canvas);
     } else {
@@ -1892,8 +1904,6 @@ QList<PreviewBox> PreviewController::clipsAtPlayhead(int viewport) const
     const QList<drift::Track> &tracks = m_app.m_project.tracks();
     const QList<drift::TransformParent> parents =
         drift::transformParentsAt(m_app.m_project, m_app.m_playheadUs, 1.0);
-    QMatrix4x4 view;
-    const bool cameraActive = viewProjection(&view, viewport);
     const bool mode3d = viewport == kEditorViewport;
     for (int trackIndex = 0; trackIndex < tracks.size(); ++trackIndex) {
         const drift::Track &track = tracks.at(trackIndex);
@@ -1942,6 +1952,11 @@ QList<PreviewBox> PreviewController::clipsAtPlayhead(int viewport) const
             PreviewBox entry;
             entry.track = trackIndex;
             entry.clip = clipIndex;
+            entry.ignoreCamera = clip.ignoreCamera;
+            // What the compositor draws with depth of its own.
+            entry.parent3d = parent.in3d
+                && (clip.type == drift::ClipType::Model3d || clip.type == drift::ClipType::Procedural
+                    || (clip.type == drift::ClipType::Text && clip.textStyle.solid3d.enabled));
             entry.kind = isTransform ? QStringLiteral("transform") : drift::clipTypeToString(clip.type);
             entry.childCount = childCount;
             entry.parentActive = parent.hasParent;
@@ -1983,7 +1998,10 @@ QList<PreviewBox> PreviewController::clipsAtPlayhead(int viewport) const
                 // with its own camera is a flat picture, so it keeps the rect.
                 drift::ProceduralClipReport report;
                 if (drift::ProceduralDiagnostics::shared().clip(clip.id.toStdString(), &report) && report.scene
-                    && report.scene->aabbValid && !report.scene->hasCamera) {
+                    && report.scene->hasCamera) {
+                    entry.parent3d = false;
+                    entry.ignoreCamera = true;
+                } else if (report.scene && report.scene->aabbValid) {
                     const auto &lo = report.scene->aabbMin;
                     const auto &hi = report.scene->aabbMax;
                     entry.hasBoundsCentre = true;
@@ -1992,15 +2010,21 @@ QList<PreviewBox> PreviewController::clipsAtPlayhead(int viewport) const
                     entry.boundsCentreZ = (lo[2] + hi[2]) * 0.5;
                 }
             }
+            if (entry.parent3d) {
+                entry.parentWorld = parent.world;
+                entry.parentEyeView = parent.eyeView;
+            }
+            QMatrix4x4 view;
+            const bool throughView = boxView(entry, &view, viewport);
             // Where the box lands on screen, through its own pose, every parent and the camera.
             {
                 const QRectF rect(entry.x, entry.y, entry.width, entry.height);
                 const double spin = entry.rotation;
                 const drift::ClipPose3d pose = previewBoxPose(entry);
                 QMatrix4x4 placed;
-                if (cameraActive) {
+                if (throughView) {
                     placed = drift::viewQuadToCanvas(view, rect, spin, false, false, pose,
-                                                     parent.matrix, parent.hasParent,
+                                                     parent.matrix, parent.hasParent && !entry.parent3d,
                                                      QSizeF(canvasWidth, canvasHeight));
                 } else {
                     const QMatrix4x4 quadMatrix =
@@ -2020,7 +2044,7 @@ QList<PreviewBox> PreviewController::clipsAtPlayhead(int viewport) const
             }
             // The overlay reads this to take its 3D drawing path: under a camera the box is drawn
             // and dragged through the camera's projection rather than straight onto the canvas.
-            entry.cameraActive = cameraActive;
+            entry.cameraActive = throughView;
             out.append(entry);
         }
     }
@@ -2408,12 +2432,8 @@ bool PreviewController::selectedModelLights(SelectedModelLights *out, int viewpo
     out->frame = drift::modelLightFrame(rect, drift::clipPoseAt(clip, relative, 1.0, canvas.height()), canvas);
     const QList<drift::TransformParent> parents =
         drift::transformParentsAt(m_app.m_project, m_app.m_playheadUs, 1.0);
-    if (!parents.isEmpty() && parents.at(m_app.m_selectedTrack).hasParent) {
-        const QTransform &parent = parents.at(m_app.m_selectedTrack).matrix;
-        if (!parent.isAffine())
-            return false;
-        out->parent = drift::worldParentFromAffine(parent, canvas);
-    }
+    if (!parents.isEmpty())
+        out->parent = parents.at(m_app.m_selectedTrack).world;
     out->source = clip.model3d.resolvedAt(relative);
     return viewProjection(&out->view, viewport);
 }

@@ -581,6 +581,8 @@ QJsonObject McpDispatcher::clipFeedback(const ClipRef &ref, const QJsonObject &e
         out.insert(QStringLiteral("layer3d"), true);
     if (clip.value(QStringLiteral("depthOcclude")).toBool())
         out.insert(QStringLiteral("depth_occlude"), true);
+    if (clip.value(QStringLiteral("ignoreCamera")).toBool())
+        out.insert(QStringLiteral("ignore_camera"), true);
     copyNum("rotationX", "rotationX");
     copyNum("rotationY", "rotationY");
     copyNum("z", "z");
@@ -2217,6 +2219,8 @@ QJsonObject McpDispatcher::opSetTransform(const SetTransformArgs &args)
         patch.insert(QStringLiteral("layer3d"), *args.layer3d);
     if (args.depth_occlude)
         patch.insert(QStringLiteral("depthOcclude"), *args.depth_occlude);
+    if (args.ignore_camera)
+        patch.insert(QStringLiteral("ignoreCamera"), *args.ignore_camera);
     if (args.motion_blur)
         patch.insert(QStringLiteral("motionBlur"), *args.motion_blur);
     if (args.shutter_angle)

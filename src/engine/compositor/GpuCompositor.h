@@ -192,6 +192,10 @@ struct GpuLayer
     // Transform layers over this clip's track, in canvas pixels; see drift::transformParentsAt.
     QTransform parent;
     bool hasParent = false;
+    // The same for a layer with depth of its own (model3d, procedural), see TransformParent::in3d.
+    bool parent3d = false;
+    QMatrix4x4 parentWorld;
+    QMatrix4x4 parentEyeView;
     // The shared viewpoint at this frame, world -> homogeneous canvas px: the scene camera's
     // (drift::cameraViewProjection), or the preview's free 3D view. Carried per layer rather than
     // read off the scene so modelMatrixFor stays a pure function of the layer, the same way

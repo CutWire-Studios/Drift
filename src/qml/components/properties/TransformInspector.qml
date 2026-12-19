@@ -18,6 +18,7 @@ Item {
     readonly property bool supportsMotionBlur: hasSelection && clipKind !== "audio" && clipKind !== "model3d"
                                                && clipKind !== "procedural" && !isTransformLayer
                                                && !(clipKind === "adjustment" && clipData.adjustmentKind === "camera")
+    readonly property bool supportsIgnoreCamera: hasSelection && clipKind !== "audio" && clipKind !== "adjustment"
     // The transform clips over this one, innermost first; the nearest names its frame.
     readonly property list<transformParentRef> transformParents: hasSelection ? clipData.transformParents : []
     readonly property string parentName: transformParents.length > 0
@@ -728,6 +729,25 @@ Item {
                 }
                 onToggled: EditorState.setClipLayer3d(EditorState.selectedTrack,
                                                       EditorState.selectedClip, checked)
+            }
+
+            ThemedSwitch {
+                visible: root.supportsIgnoreCamera
+                text: qsTr("Ignore camera")
+                tooltip: qsTr("Keep this clip fixed on screen while the scene camera moves. Transform layers above it still apply.")
+                SearchAnchor {
+                    searchId: "transform-ignore-camera"
+                    title: qsTr("Ignore camera")
+                    keywords: "scene camera fixed stick screen hud overlay"
+                }
+                Binding on checked {
+                    value: {
+                        Reactive.dependsOn(root.clipDataRevision)
+                        return root.clipData.ignoreCamera
+                    }
+                }
+                onToggled: EditorState.setClipIgnoreCamera(EditorState.selectedTrack,
+                                                           EditorState.selectedClip, checked)
             }
 
             WorkspaceLink {

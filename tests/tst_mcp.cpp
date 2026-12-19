@@ -225,6 +225,8 @@ private slots:
     void textResultRoundsNumbers();
     void validateRejectsWrongType();
     void setTransformWrites3dPose();
+    void setTransformIgnoreCamera();
+    void setTransformLayer3dOnAlways3dClips();
     void clipCropRoundTrip();
     void setClipCropFitsStraighten();
     void validateEnumAndRange();
@@ -11498,6 +11500,94 @@ void McpTest::clipCropRoundTrip()
     QCOMPARE(dispatcher.applyOne(QStringLiteral("get_clip_crop"), {{QStringLiteral("clip"), text}})
                  .value(QStringLiteral("error")).toString(),
              QStringLiteral("type_mismatch"));
+}
+
+void McpTest::setTransformIgnoreCamera()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    drift::mcp::McpDispatcher dispatcher(&state);
+    const QString clip = addTextClip(dispatcher);
+    QVERIFY(!clip.isEmpty());
+    const auto flag = [&]() {
+        const QPair<int, int> loc = state.mcp()->locateClip(clip);
+        return state.project()->tracks().at(loc.first).clips.at(loc.second).ignoreCamera;
+    };
+
+    // A flat clip can ignore the camera; off by default and unreported.
+    QVERIFY(!flag());
+    const QJsonObject on = dispatcher.applyOne(
+        QStringLiteral("set_transform"), {{QStringLiteral("clip"), clip}, {QStringLiteral("ignore_camera"), true}});
+    QVERIFY2(on.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(on).toJson(QJsonDocument::Compact)));
+    QVERIFY(on.value(QStringLiteral("ignore_camera")).toBool());
+    QVERIFY(!on.value(QStringLiteral("layer3d")).toBool());
+    QVERIFY(flag());
+    const QPair<int, int> loc = state.mcp()->locateClip(clip);
+    QVERIFY(state.clipAt(loc.first, loc.second).ignoreCamera);
+    const QJsonObject detail = dispatcher.inspect({{QStringLiteral("clips"), true}, {QStringLiteral("detail"), true}});
+    QVERIFY2(QJsonDocument(detail).toJson(QJsonDocument::Compact).contains("\"ignoreCamera\":true"),
+             qPrintable(QJsonDocument(detail).toJson(QJsonDocument::Compact)));
+
+    // Same value again changes nothing, so there is nothing to refuse or undo.
+    const qsizetype depth = state.undoHistory().size();
+    QVERIFY(dispatcher.applyOne(QStringLiteral("set_transform"), {{QStringLiteral("clip"), clip}, {QStringLiteral("ignore_camera"), true}})
+                .value(QStringLiteral("ok")).toBool());
+    QCOMPARE(state.undoHistory().size(), depth);
+
+    state.undo();
+    QVERIFY(!flag());
+    state.redo();
+    QVERIFY(flag());
+
+    const QJsonObject off = dispatcher.applyOne(
+        QStringLiteral("set_transform"), {{QStringLiteral("clip"), clip}, {QStringLiteral("ignore_camera"), false}});
+    QVERIFY(off.value(QStringLiteral("ok")).toBool());
+    QVERIFY(!off.contains(QStringLiteral("ignore_camera")));
+    QVERIFY(!flag());
+
+    // The setter is one undo step and refuses nothing a visual clip has.
+    state.setClipIgnoreCamera(loc.first, loc.second, true);
+    QVERIFY(flag());
+    state.undo();
+    QVERIFY(!flag());
+
+    // Adjustment clips draw no pixels of their own, camera clips included.
+    const QJsonObject camera = dispatcher.applyOne(QStringLiteral("add_camera"), {});
+    QVERIFY(camera.value(QStringLiteral("ok")).toBool());
+    const QJsonObject refused = dispatcher.applyOne(
+        QStringLiteral("set_transform"),
+        {{QStringLiteral("clip"), camera.value(QStringLiteral("clip")).toString()}, {QStringLiteral("ignore_camera"), true}});
+    QVERIFY(!refused.value(QStringLiteral("ok")).toBool());
+    QVERIFY(QJsonDocument(refused).toJson(QJsonDocument::Compact).contains("ignore_camera is not available"));
+}
+
+void McpTest::setTransformLayer3dOnAlways3dClips()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    drift::mcp::McpDispatcher dispatcher(&state);
+    const QString clip = addTextClip(dispatcher);
+    QVERIFY(!clip.isEmpty());
+    const QPair<int, int> loc = state.mcp()->locateClip(clip);
+    // Stands in for a procedural clip: the refusal depends only on the clip type.
+    state.project()->tracks()[loc.first].clips[loc.second].type = drift::ClipType::Procedural;
+    state.project()->tracks()[loc.first].clips[loc.second].layer3d = true;
+    const auto &stored = state.project()->tracks().at(loc.first).clips.at(loc.second);
+
+    const QJsonObject rejected = dispatcher.applyOne(
+        QStringLiteral("set_transform"),
+        {{QStringLiteral("clip"), clip}, {QStringLiteral("layer3d"), false}, {QStringLiteral("ignore_camera"), true}});
+    QVERIFY(!rejected.value(QStringLiteral("ok")).toBool());
+    QVERIFY2(QJsonDocument(rejected).toJson(QJsonDocument::Compact).contains("model and procedural clips are always 3D layers"),
+             qPrintable(QJsonDocument(rejected).toJson(QJsonDocument::Compact)));
+    QVERIFY(!stored.ignoreCamera);
+    QVERIFY(stored.layer3d);
+
+    const qsizetype depth = state.undoHistory().size();
+    const QJsonObject noop = dispatcher.applyOne(
+        QStringLiteral("set_transform"), {{QStringLiteral("clip"), clip}, {QStringLiteral("layer3d"), true}});
+    QVERIFY2(noop.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(noop).toJson(QJsonDocument::Compact)));
+    QCOMPARE(state.undoHistory().size(), depth);
 }
 
 void McpTest::setTransformWrites3dPose()

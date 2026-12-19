@@ -1387,6 +1387,8 @@ Expected<Project> Project::fromDoc(ProjectDoc doc, int version, const LegacyCarr
     // Version 23 added the teleprompter script. Nothing to migrate; the bump is a gate so an older
     // build does not silently drop the script on save.
     // Version 22 moved the 3D world to After Effects' convention (migrateWorldTo22 above).
+    // Version 52 added Clip::ignoreCamera. Absent means false; nothing to migrate. The bump is a
+    // gate: an older build would drop the flag on save.
     // Version 51 records the last applied saved-style fingerprint. Older projects carry an
     // empty fingerprint; the preset history identifies elements using an earlier saved look.
     // Version 50 added Clip::textLayoutMode / textPaddingInsideBounds and TextStyle::boxPadding* /

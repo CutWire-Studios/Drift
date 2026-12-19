@@ -359,6 +359,9 @@ public:
     // project scale: the free view for the editor viewport, else the scene camera when one covers
     // the playhead. False for the plain per-clip eye.
     bool viewProjection(QMatrix4x4 *view, int viewport) const;
+    // The view one clip's box is seen through, its 3D transform layers included. False when the box
+    // is placed by its own perspective.
+    bool boxView(const drift::PreviewBox &box, QMatrix4x4 *view, int viewport) const;
 
 signals:
     void viewport3dOpenChanged();
@@ -392,7 +395,7 @@ private:
     drift::snap::PlacedClip placedClip(const drift::PreviewBox &box, int viewport) const;
     // The viewpoint the gizmo is drawn and solved from: the scene camera when one covers the
     // playhead, otherwise none (each clip's own eye).
-    drift::gizmo::View gizmoView(int viewport) const;
+    drift::gizmo::View gizmoView(const drift::PreviewBox &box, int viewport) const;
     // A clip's frame at the playhead: rect, rotation and pose with keyframes evaluated, and its parent transform.
     drift::PreviewBox clipFrame(int trackIndex, int clipIndex) const;
     // The selected clip's relief in 3D mode, as the compositor lays it out. False when there is none.

@@ -179,6 +179,7 @@ private slots:
     void importedMediaIsCentredAndResetsToItsFit();
     void fitClipToFrameFitsAndFills();
     void transformTogetherWrapsTheSelection();
+    void previewBoxFollowsIgnoreCameraAndTiltedParents();
     void transformLayerParentsPreviewBoxes();
     void transformSpanOptionsAndValidation();
     void transformLayerEntryPoints();
@@ -1759,6 +1760,63 @@ drift::PreviewBox previewBoxFor(AppController &state, const QString &name)
 }
 
 } // namespace
+
+void EditorStateTest::previewBoxFollowsIgnoreCameraAndTiltedParents()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    setUpTransformTracks(state);
+    QList<drift::Track> &tracks = state.project()->tracks();
+    const QList<QPointF> still = previewBoxFor(state, QStringLiteral("b")).quad;
+    QCOMPARE(still.size(), 4);
+
+    const int cameraTrack = drift::insertCameraTrack(tracks);
+    state.project()->ensureTrackIds();
+    drift::Clip camera = drift::makeCameraClip(0, drift::secondsToUs(4.0));
+    camera.positionX.setKeyframe(0, state.project()->width() / 2.0 + 200.0);
+    tracks[cameraTrack].clips.append(camera);
+    drift::normalizeCameraLayers(tracks);
+    const auto clipNamed = [&](const QString &name) -> drift::Clip & {
+        for (drift::Track &track : tracks) {
+            for (drift::Clip &clip : track.clips) {
+                if (clip.name == name)
+                    return clip;
+            }
+        }
+        Q_UNREACHABLE();
+    };
+    QVERIFY(previewBoxFor(state, QStringLiteral("b")).cameraActive);
+    QVERIFY(previewBoxFor(state, QStringLiteral("b")).quad != still);
+    clipNamed(QStringLiteral("b")).ignoreCamera = true;
+    QVERIFY(!previewBoxFor(state, QStringLiteral("b")).cameraActive);
+    QCOMPARE(previewBoxFor(state, QStringLiteral("b")).quad, still);
+
+    // Under a tilted layer a model's box, its pose matrix and its gizmo share one placement.
+    drift::Clip &model = clipNamed(QStringLiteral("b"));
+    model.type = drift::ClipType::Model3d;
+    model.layer3d = true;
+    model.positionZ.setKeyframe(0, 120.0);
+    drift::insertTransformTrack(tracks, 0, QStringLiteral("s2"));
+    drift::Clip tilt = drift::makeTransformClip(0, drift::secondsToUs(4.0));
+    tilt.layer3d = true;
+    tilt.rotationY.setKeyframe(0, 35.0);
+    for (drift::Track &track : tracks) {
+        if (track.isTransformLayer())
+            track.clips.append(tilt);
+    }
+    const drift::PreviewBox box = previewBoxFor(state, QStringLiteral("b"));
+    QVERIFY(box.parent3d);
+    QCOMPARE(box.quad.size(), 4);
+    const QVector4D corner = state.preview()
+                                 ->clipPoseMatrix(box, box.x, box.y, box.width, box.height, box.rotation, 1.0, 1.0, 0)
+                                 .map(QVector4D(0.f, 0.f, 0.f, 1.f));
+    // The matrix is relative to the item, which sits at the rect's corner.
+    QMatrix4x4 item;
+    item.translate(float(box.x), float(box.y));
+    const QVector4D placed = item * QVector4D(corner);
+    QVERIFY(QLineF(QPointF(placed.x() / placed.w(), placed.y() / placed.w()), box.quad.first()).length() < 0.1);
+    QVERIFY(state.preview()->gizmoGeometry(box, 1.0, 1.0, 0).valid);
+}
 
 void EditorStateTest::transformTogetherWrapsTheSelection()
 {
