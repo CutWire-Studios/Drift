@@ -475,6 +475,7 @@ private slots:
     void zeroSizeMaskCoversNothing();
     void blockTextMotionPlaysBehindTheMask();
     void shapeMaskIsSizedToTheClipFrame();
+    void inPlaceMaskFollowsTheClipBox();
     void disabledMaskClipDoesNothing();
     void transitionKeepsTranslucentSidesBrightness();
     void fontCatalogLoadsFamilies();
@@ -15733,6 +15734,90 @@ void EngineTest::tiltedTransformLayerTurnsAModel()
              qPrintable(QStringLiteral("still %1 turned %2").arg(covered(still)).arg(covered(direct))));
     QVERIFY2(std::abs(covered(viaLayer) - covered(direct)) < 20,
              qPrintable(QStringLiteral("layer %1 own %2").arg(covered(viaLayer)).arg(covered(direct))));
+}
+
+// A model and extruded text draw straight onto the canvas; their masks still sit on the clip's box,
+// through its tilt, its transform layers and the scene camera. A flat shape with the same layout
+// shows where that box is.
+void EngineTest::inPlaceMaskFollowsTheClipBox()
+{
+    if (!GpuCompositor::isAvailable())
+        QSKIP("No GPU compositor available");
+    drift::Clip cube;
+    cube.type = drift::ClipType::Model3d;
+    cube.path = QStringLiteral(DRIFT_TEST_DATA_DIR "/cube.glb");
+    cube.model3d.path = cube.path;
+    cube.model3d.modelScale = 1.5;
+    drift::Clip text;
+    text.type = drift::ClipType::Text;
+    text.textContent = QStringLiteral("HHHH");
+    text.textStyle.pixelSize = 22;
+    text.textStyle.wordWrap = false;
+    text.textStyle.solid3d.enabled = true;
+    drift::setSolidFill(text.textStyle, Qt::white);
+
+    const auto lit = [](const QImage &image, int x, int y) { return qGray(image.pixel(x, y)) > 25; };
+    for (const drift::Clip &source : {cube, text}) {
+        for (const QString &scene : {QStringLiteral("plain"), QStringLiteral("tilted"), QStringLiteral("layer"),
+                                     QStringLiteral("camera")}) {
+            const auto render = [&](drift::Clip clip, bool masked) {
+                clip.id = QStringLiteral("c");
+                clip.layer3d = true;
+                clip.timelineDuration = drift::secondsToUs(4.0);
+                clip.srcOut = clip.timelineDuration;
+                setTestRect(clip, 12.0, 20.0, 30.0, 24.0);
+                if (scene == QLatin1String("tilted"))
+                    clip.rotationY.setKeyframe(0, 40.0);
+                drift::Clip layer = drift::makeTransformClip(0, drift::secondsToUs(4.0));
+                layer.layer3d = true;
+                layer.rotationY.setKeyframe(0, 35.0);
+                drift::Project project =
+                    transformLayerProject(clip, scene == QLatin1String("layer") ? &layer : nullptr);
+                if (scene == QLatin1String("camera")) {
+                    const int track = drift::insertCameraTrack(project.tracks());
+                    project.ensureTrackIds();
+                    drift::Clip camera = drift::makeCameraClip(0, drift::secondsToUs(4.0));
+                    camera.positionX.setKeyframe(0, 32.0 - 12.0);
+                    project.tracks()[track].clips.append(camera);
+                    drift::normalizeCameraLayers(project.tracks());
+                }
+                if (masked) {
+                    drift::Mask whole;
+                    whole.shape = drift::MaskShape::Rectangle;
+                    whole.w = 1.0;
+                    whole.h = 1.0;
+                    for (int t = 0; t < project.tracks().size(); ++t) {
+                        if (!project.tracks().at(t).clips.isEmpty()
+                            && project.tracks().at(t).clips.first().id == QLatin1String("c")) {
+                            drift::setLinkedMask(project, t, 0, whole);
+                            break;
+                        }
+                    }
+                }
+                return renderAt(project, 1.0);
+            };
+            const QImage box = render(solidShape(QStringLiteral("c"), QRectF(12, 20, 30, 24), Qt::white), false);
+            const QImage whole = render(source, false);
+            const QImage cut = render(source, true);
+            int inside = 0, kept = 0, outside = 0, leaked = 0;
+            for (int y = 1; y < box.height() - 1; ++y) {
+                for (int x = 1; x < box.width() - 1; ++x) {
+                    int near = 0;
+                    for (int dy = -1; dy <= 1; ++dy)
+                        for (int dx = -1; dx <= 1; ++dx)
+                            near += lit(box, x + dx, y + dy);
+                    if (!lit(whole, x, y) || (near > 0 && near < 9))
+                        continue;
+                    (near ? inside : outside)++;
+                    (near ? kept : leaked) += lit(cut, x, y);
+                }
+            }
+            const QString where = QStringLiteral("%1 %2: kept %3 of %4, leaked %5 of %6")
+                                      .arg(drift::clipTypeToString(source.type), scene).arg(kept).arg(inside).arg(leaked).arg(outside);
+            QVERIFY2(inside > 40 && outside > 10, qPrintable(where));
+            QVERIFY2(kept == inside && leaked == 0, qPrintable(where));
+        }
+    }
 }
 
 void EngineTest::ignoreCameraKeepsAClipInPlace()

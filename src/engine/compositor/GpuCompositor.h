@@ -173,7 +173,8 @@ struct GpuLayer
     QList<QImage> maskPatch;
     // Where the masks' frame sits when it is not the layer's own rect: the raster of text and shapes
     // reaches past the clip's frame, and whole-block text motion moves it behind a mask that stays
-    // put. Null: the masks fill the layer. `maskSize` is the frame's size at rest, in canvas pixels,
+    // put. A clip drawn in place (model, procedural, extruded text) is a whole canvas, and its masks
+    // take the clip's own pose and viewpoint. Null: the masks fill the layer. `maskSize` is the frame's size at rest, in canvas pixels,
     // which the masks are rasterized and feathered at.
     QRectF maskRect;
     double maskRotation = 0.0;

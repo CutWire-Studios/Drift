@@ -2412,15 +2412,16 @@ GpuLayer buildGpuLayer(const drift::Project &project, const drift::Clip &clip,
 
     // Masks are normalized to the clip's frame, as their handles are, while these layers are rasters
     // with a bleed around it. Whole-block text motion plays behind the masks; the clip's own animation
-    // carries them along.
+    // carries them along. It moves a model or procedural clip's whole canvas, masks included.
+    const bool drawnInPlace = clip.type == drift::ClipType::Model3d || clip.type == drift::ClipType::Procedural;
     const bool masksOnClipFrame = !laneMasks.isEmpty()
                                   && (clip.type == drift::ClipType::Text || clip.type == drift::ClipType::Subtitle
-                                      || clip.type == drift::ClipType::Shape);
+                                      || clip.type == drift::ClipType::Shape || drawnInPlace);
     if (masksOnClipFrame) {
         layer.maskRect = placement.rect;
         layer.maskRotation = placement.rotation;
         layer.maskSize = QSize(qMax(1, qRound(w)), qMax(1, qRound(h)));
-        if (!editingText)
+        if (!editingText && !drawnInPlace)
             applyClipBodyAnimation(clip, timelineUs, w, h, &layer.maskRect, &layer.maskRotation);
     }
     if (restRect.isNull())

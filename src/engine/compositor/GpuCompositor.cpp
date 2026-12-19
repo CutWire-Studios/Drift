@@ -304,8 +304,10 @@ uniform int u_op;             // 0 add, 1 subtract, 2 intersect
 uniform mat3 u_coverMatrix;   // layer uv -> the masks' frame uv
 uniform float u_coverClip;    // 1 => nothing is covered outside the masks' frame
 void main() {
-    vec2 coverUv = (u_coverMatrix * vec3(v_texCoord, 1.0)).xy;
-    vec4 cover = texture(u_cover, coverUv);
+    // Not positive where the frame's plane is behind the eye, which only a posed frame reaches.
+    vec3 coverPos = u_coverMatrix * vec3(v_texCoord, 1.0);
+    vec2 coverUv = coverPos.xy / max(coverPos.z, 1e-6);
+    vec4 cover = texture(u_cover, coverUv) * step(1e-6, coverPos.z);
     if (u_coverClip > 0.5) {
         vec2 inside = step(vec2(0.0), coverUv) * step(coverUv, vec2(1.0));
         cover *= inside.x * inside.y;
@@ -1603,6 +1605,31 @@ QTransform maskFrameMatrix(const GpuLayer &layer, const QRectF &rect, double rot
     return uvToCanvas(rect, rotation) * uvToCanvas(maskRect, maskRotation).inverted();
 }
 
+// maskFrameMatrix for a layer drawn in place, whose target is the canvas: the clip's frame seen through
+// the view its geometry was drawn with. A script with its own camera is a flat picture.
+QTransform inPlaceMaskMatrix(const GpuLayer &layer, const QSize &size)
+{
+    const QSizeF canvas = layer.layoutCanvas.isEmpty() ? QSizeF(size) : layer.layoutCanvas;
+    const bool flat = layer.procedural && layer.procedural->ownCamera();
+    QMatrix4x4 quad;
+    if (flat) {
+        quad = drift::flatQuadToCanvas(layer.maskRect, layer.maskRotation, false, false);
+    } else {
+        const drift::ClipPose3d &pose = layer.model3d ? layer.model3d->pose3d : layer.procedural->pose3d;
+        quad = layerViewProjection(layer, size)
+               * drift::clipQuadToWorld(layer.maskRect, layer.maskRotation, false, false, pose, canvas);
+    }
+    const QTransform uvToPx = QTransform(2, 0, 0, 2, -1, -1)
+                              * QTransform(quad(0, 0), quad(1, 0), quad(3, 0), quad(0, 1), quad(1, 1), quad(3, 1),
+                                           quad(0, 3), quad(1, 3), quad(3, 3));
+    bool visible = false;
+    const QTransform pxToUv = uvToPx.inverted(&visible);
+    if (!visible) // edge on: nothing is inside the frame
+        return QTransform(0, 0, 0, 0, 0, 0, 0, 0, 0);
+    const QSizeF px = flat ? canvas : QSizeF(size);
+    return QTransform::fromScale(px.width(), px.height()) * pxToUv;
+}
+
 // Whether the masks' frame sits on the layer the same way in every sample of its motion blur, so one
 // composed mask serves them all.
 bool maskHoldsThroughMotion(const GpuLayer &layer, const GpuMotionPath &path)
@@ -1647,7 +1674,9 @@ GlTarget composeMaskTarget(GlRuntime &rt, QOpenGLExtraFunctions *gl, const GpuLa
     const bool ownFrame = !layer.maskRect.isEmpty();
     const QSize coverSize = ownFrame && !layer.maskSize.isEmpty() ? layer.maskSize : size;
     QTransform coverMatrix;
-    if (ownFrame) {
+    if (ownFrame && (layer.model3d || layer.procedural)) {
+        coverMatrix = inPlaceMaskMatrix(layer, size);
+    } else if (ownFrame) {
         // `rect` includes the target's padding, `size` does not.
         QRectF content = layer.rect;
         content.setWidth(layer.rect.width() * size.width() / (size.width() + 2 * layer.contentPad.x()));
