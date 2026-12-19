@@ -536,6 +536,12 @@ EditorWindow {
         }
     }
 
+    LazyLoader {
+        id: relinkMediaDialogLoader
+        sourceComponent: Component {
+            RelinkMediaDialog { onClosed: window.focusEditor() }
+        }
+    }
     Connections {
         target: Addons
         function onAccelerationFailed(variant, error, waiting) {
@@ -1057,6 +1063,10 @@ EditorWindow {
         helpDialogLoader.ensure().open()
     }
 
+    function openRelinkMediaDialog(): void {
+        relinkMediaDialogLoader.ensure().openDialog()
+    }
+
     function checkForUpdates(): void {
         if (Updates.updateAvailable) {
             openUpdateDialog()
@@ -1433,6 +1443,11 @@ EditorWindow {
                             : qsTr("This project uses %n font(s) that aren't installed", "", names.length),
                         undefined, qsTr("Details"),
                         function () { missingFontsDialogLoader.ensure().openFor() })
+        }
+
+        function onMissingMediaDetected(count) {
+            if (count > 0)
+                window.openRelinkMediaDialog()
         }
 
         function onPackageFinished(ok, message) {
