@@ -518,6 +518,8 @@ TextLayoutResult layoutStyledText(const QString &text, const drift::TextStyle &s
             const double widest = qMax(widthOf(ranges.at(i).start, gapStart), widthOf(next, next + ranges.at(i + 1).length));
             gapExtra[gapStart] = qMax(0.0, widest * (growth - 1.0) * 0.5 - widthOf(gapStart, next) * 0.5);
         }
+        // Cursive scripts (Arabic) take no letter spacing; this lets their spaces have it.
+        paragraphStyle.setLetterSpacingByCSSSpec(true);
         paragraph = buildParagraph();
     }
     paragraph->layout(style.wraps() ? float(qMax(1.0, wrapWidth)) : 1.0e6f);

@@ -308,6 +308,7 @@ private slots:
     void fragmentWipeCutsStackedExtrude();
     void tightLineHeightKeepsDescenders();
     void spokenWordGrowthReservesGaps();
+    void spokenWordGrowthReservesArabicGaps();
     void fragmentWipeCutsEmoji();
     void cacheServesStaticPainters();
     void compositorRendersVectorLayer();
@@ -2181,6 +2182,35 @@ void SkiaTest::tightLineHeightKeepsDescenders()
 }
 
 // The spoken word is enlarged over the layout, so the layout leaves the room it grows into.
+// Right to left and cursive: the gap after a word is on its left, and the letters stay joined.
+void SkiaTest::spokenWordGrowthReservesArabicGaps()
+{
+    TextStyle style;
+    style.fontFamily = QStringLiteral("Noto Sans Arabic");
+    style.pixelSize = 60;
+    style.wordWrap = false;
+    style.accent.rule = WordAccentRule::Karaoke;
+    const QString text = QString::fromUtf8("\u0645\u0631\u062d\u0628\u0627 \u0628\u0643\u0645 \u062c\u0645\u064a\u0639\u0627");
+    const auto layoutOf = [&](const TextStyle &s) {
+        return text::layoutStyledText(text, s, 1.0, 900.0, 100.0, text::WordSplit::Whole);
+    };
+    const text::TextLayoutResult first = layoutOf(style);
+    if (text::unresolvedGlyphs(*first.paragraph) > 0)
+        QSKIP("No Arabic font");
+    const QList<text::StyledWord> plain = first.words;
+    QCOMPARE(plain.size(), 3);
+    style.accent.sizeScale = 1.4;
+    const QList<text::StyledWord> roomy = layoutOf(style).words;
+    QCOMPARE(roomy.size(), 3);
+    for (int i = 0; i + 1 < roomy.size(); ++i) {
+        const QRectF a = roomy.at(i).cellRect, b = roomy.at(i + 1).cellRect;
+        QVERIFY(qAbs(a.width() - plain.at(i).cellRect.width()) < 1.0);
+        const double space = plain.at(i).cellRect.left() - plain.at(i + 1).cellRect.right();
+        const double left = a.left() - b.right() - qMax(a.width(), b.width()) * 0.2;
+        QVERIFY2(left > space * 0.45, qPrintable(QStringLiteral("gap %1: %2 of %3").arg(i).arg(left).arg(space)));
+    }
+}
+
 void SkiaTest::fragmentWipeCutsEmoji()
 {
     reloadFontCatalog({QString::fromUtf8(DRIFT_TEST_FONTS_DIR)});
