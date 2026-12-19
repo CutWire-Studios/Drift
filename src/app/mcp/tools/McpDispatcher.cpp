@@ -2380,8 +2380,8 @@ QJsonObject McpDispatcher::opSetText(const SetTextArgs &args)
     if (args.layoutMode) {
         if (const QJsonObject wrong = requireKind(ref, {QStringLiteral("text")}, "set_text"); !wrong.isEmpty())
             return wrong;
-        if (*args.layoutMode != QLatin1String("autoHeight") && *args.layoutMode != QLatin1String("fixedBox"))
-            return err("bad_args", QStringLiteral("layoutMode must be autoHeight or fixedBox"));
+        if (drift::textLayoutModeToString(drift::textLayoutModeFromString(*args.layoutMode)) != *args.layoutMode)
+            return err("bad_args", QStringLiteral("layoutMode must be autoSize, autoHeight or fixedBox"));
     }
     if (args.style) {
         const QVariantMap animation = args.style->value(QStringLiteral("animation")).toMap();

@@ -1,4 +1,5 @@
 #include "engine/compositor/FrameCompositor.h"
+#include "engine/compositor/ScriptedText.h"
 #include "engine/platform/AndroidUri.h"
 #include "app/editor/appcontroller/AppControllerInternal.h"
 #include "engine/render2d/text/TextLayout.h"
@@ -788,6 +789,7 @@ void AppController::setClipTextContent(int trackIndex, int clipIndex, const QStr
     const drift::Project before = m_project;
     clip.textContent = trimmed;
     clip.name = clip.textContent.left(32);
+    settleAutoSizedText(clip);
     pushProjectEdit(before, tr("Text updated"));
     finishEdit(tr("Text updated"));
 }
@@ -859,6 +861,7 @@ void AppController::commitTextEdit(int trackIndex, int clipIndex, const QString 
     if (m_previewDragActive) {
         clip.textContent = trimmed;
         clip.name = trimmed.left(32);
+        settleAutoSizedText(clip);
         m_previewDragDirty = true;
         commitPreviewDrag();
         return;
@@ -870,6 +873,7 @@ void AppController::commitTextEdit(int trackIndex, int clipIndex, const QString 
     const drift::Project before = m_project;
     clip.textContent = trimmed;
     clip.name = trimmed.left(32);
+    settleAutoSizedText(clip);
     pushProjectEdit(before, tr("Text updated"));
     finishEdit(tr("Text updated"));
 }
@@ -1283,6 +1287,46 @@ void AppController::seekToSubtitleCue(int trackIndex, int clipIndex, int cueInde
     setPlayheadSeconds(drift::usToSeconds(clip.timelineStart + clip.subtitleCues.at(cueIndex).startUs));
 }
 
+FrameCompositor::TextEditGeometry AppController::textGeometryAtPlayhead(const drift::Clip &clip) const
+{
+    const QString text = !clip.textScript.isEmpty() ? drift::scriptedTextAt(m_project, clip, m_playheadUs).text
+        : clip.textContent.isEmpty()                ? clip.name
+                                                    : clip.textContent;
+    return FrameCompositor::textEditGeometry(clip, text, m_playheadUs, m_project.width(), m_project.height(), 1.0);
+}
+
+namespace {
+
+void offsetPosition(drift::KeyframeTrack<double> &track, double delta, double fallback)
+{
+    if (qFuzzyIsNull(delta))
+        return;
+    if (track.isEmpty()) {
+        track.setKeyframe(0, fallback + delta);
+        return;
+    }
+    for (const drift::TimeUs time : track.keyframes().keys())
+        track.keyframeRef(time)->value += delta;
+}
+
+} // namespace
+
+// Makes the frame of a text clip that hugs its text the box drawn at the playhead, without moving it.
+// The frame is the clip's pivot, and what other clips and tools measure it by.
+void AppController::settleAutoSizedText(drift::Clip &clip)
+{
+    if (clip.type != drift::ClipType::Text || clip.textLayoutMode != drift::TextLayoutMode::AutoSize)
+        return;
+    const QRectF box = textGeometryAtPlayhead(clip).boundsRect;
+    const drift::TimeUs relative = qMax<drift::TimeUs>(0, m_playheadUs - clip.timelineStart);
+    const auto layout = drift::clipLayoutAt(clip, relative, QSizeF(m_project.width(), m_project.height()));
+    clip.frameW = qMax(1.0, box.width() / qMax(1e-6, qAbs(layout.scaleX)));
+    clip.frameH = qMax(1.0, box.height() / qMax(1e-6, qAbs(layout.scaleY)));
+    const QPointF moved = box.center() - textGeometryAtPlayhead(clip).boundsRect.center();
+    offsetPosition(clip.positionX, moved.x(), m_project.width() * 0.5);
+    offsetPosition(clip.positionY, moved.y(), m_project.height() * 0.5);
+}
+
 void AppController::setTextLayoutMode(int trackIndex, int clipIndex, const QString &mode)
 {
     drift::Clip *clip = textClipAt(trackIndex, clipIndex);
@@ -1296,9 +1340,7 @@ void AppController::setTextLayoutMode(int trackIndex, int clipIndex, const QStri
 
     const drift::Project before = m_project;
     const auto baselineOnCanvas = [&]() {
-        const QString text = clip->textContent.isEmpty() ? clip->name : clip->textContent;
-        const auto geometry = FrameCompositor::textEditGeometry(*clip, text, m_playheadUs,
-                                                                m_project.width(), m_project.height(), 1.0);
+        const auto geometry = textGeometryAtPlayhead(*clip);
         const auto *paragraph = geometry.set ? geometry.set->paragraph.get() : nullptr;
         const double baseline = paragraph && !paragraph->lineBaseline.isEmpty()
             ? paragraph->lineBaseline.first() : 0.0;
@@ -1307,19 +1349,12 @@ void AppController::setTextLayoutMode(int trackIndex, int clipIndex, const QStri
         transform.translate(center.x(), center.y());
         transform.rotate(geometry.rotation);
         transform.translate(-center.x(), -center.y());
-        return transform.map(geometry.layoutRect.topLeft() + QPointF(0.0, baseline));
+        const double alignedEdge = clip->textStyle.align == drift::TextAlign::Left    ? 0.0
+                                   : clip->textStyle.align == drift::TextAlign::Right ? geometry.layoutRect.width()
+                                                                                      : geometry.layoutRect.width() * 0.5;
+        return transform.map(geometry.layoutRect.topLeft() + QPointF(alignedEdge, baseline));
     };
     const QPointF beforeBaseline = baselineOnCanvas();
-    const auto offset = [](drift::KeyframeTrack<double> &track, double delta, double fallback) {
-        if (qFuzzyIsNull(delta))
-            return;
-        if (track.isEmpty()) {
-            track.setKeyframe(0, fallback + delta);
-            return;
-        }
-        for (const drift::TimeUs time : track.keyframes().keys())
-            track.keyframeRef(time)->value += delta;
-    };
     if (upgradeBounds && clip->textStyle.boxEnabled) {
         const drift::TimeUs relative = qMax<drift::TimeUs>(0, m_playheadUs - clip->timelineStart);
         const auto layout = drift::clipLayoutAt(*clip, relative, QSizeF(m_project.width(), m_project.height()));
@@ -1332,16 +1367,20 @@ void AppController::setTextLayoutMode(int trackIndex, int clipIndex, const QStri
         const double bottom = qMax(0.0, clip->textStyle.boxPaddingInsets().bottom());
         clip->frameW = qMax(1.0, clip->frameW + (left + right) * contentScale / sx);
         clip->frameH = qMax(1.0, clip->frameH + (top + bottom) * contentScale / sy);
-        offset(clip->positionX, (right - left) * 0.5 * contentScale, m_project.width() * 0.5);
-        offset(clip->positionY, (bottom - top) * 0.5 * contentScale, m_project.height() * 0.5);
+        offsetPosition(clip->positionX, (right - left) * 0.5 * contentScale, m_project.width() * 0.5);
+        offsetPosition(clip->positionY, (bottom - top) * 0.5 * contentScale, m_project.height() * 0.5);
     }
     clip->textPaddingInsideBounds = true;
-    if (modeChanged)
+    if (modeChanged && clip->textLayoutMode == drift::TextLayoutMode::AutoSize) {
+        settleAutoSizedText(*clip);
+    } else if (modeChanged && next != drift::TextLayoutMode::AutoSize) {
         clip->frameH = textAutoHeight(trackIndex, clipIndex, clip->frameW);
+    }
     clip->textLayoutMode = next;
+    settleAutoSizedText(*clip);
     const QPointF correction = beforeBaseline - baselineOnCanvas();
-    offset(clip->positionX, correction.x(), m_project.width() * 0.5);
-    offset(clip->positionY, correction.y(), m_project.height() * 0.5);
+    offsetPosition(clip->positionX, correction.x(), m_project.width() * 0.5);
+    offsetPosition(clip->positionY, correction.y(), m_project.height() * 0.5);
     pushProjectEdit(before, tr("Change text box mode"));
     finishEdit(tr("Text box mode updated"));
 }
@@ -1377,6 +1416,7 @@ void AppController::patchTextStyle(int trackIndex, int clipIndex, const QVariant
     const bool wasSolid = s.solid3d.enabled;
     applyTextStylePatch(s, m);
     tiltNewSolidText(*clip, wasSolid);
+    settleAutoSizedText(*clip);
     pushProjectEdit(before, tr("Edit text style"));
     finishEdit(tr("Text style updated"));
 }
@@ -1445,6 +1485,7 @@ void AppController::previewPatchTextStyle(int trackIndex, int clipIndex, const Q
         return;
     beginImplicitPreviewDrag(tr("Edit text style"));
     applyTextStylePatch(clip->textStyle, m);
+    settleAutoSizedText(*clip);
     emitPreviewEdit(trackIndex, clipIndex, {QStringLiteral("style.*")});
 }
 
@@ -1677,6 +1718,7 @@ void AppController::applyTextPreset(int trackIndex, int clipIndex, const QString
     clip.textStyle.scrollEnterOffscreen = old.scrollEnterOffscreen;
     clip.textStyle.scrollExitOffscreen = old.scrollExitOffscreen;
     tiltNewSolidText(clip, old.solid3d.enabled);
+    settleAutoSizedText(clip);
     // May insert a lane, which invalidates `clip`.
     const QStringList missing = replaceStyleEffects(clip.id, preset->effects);
     pushProjectEdit(before, tr("Apply text preset"));
@@ -1972,6 +2014,11 @@ void AppController::previewSetTextRect(int trackIndex, int clipIndex, double pos
     wrote = writeKeyframeValue(clip.positionX, relative, posX, m_autoKeyEnabled, false) || wrote;
     wrote = writeKeyframeValue(clip.positionY, relative, posY, m_autoKeyEnabled, false) || wrote;
 
+    // A width of the user's own is one to wrap at.
+    if (clip.textLayoutMode == drift::TextLayoutMode::AutoSize) {
+        clip.textLayoutMode = drift::TextLayoutMode::AutoHeight;
+        wrote = true;
+    }
     const double nextW = qMax(1.0, frameW);
     const double nextH = qMax(1.0, frameH);
     if (clip.frameW != nextW || clip.frameH != nextH) {

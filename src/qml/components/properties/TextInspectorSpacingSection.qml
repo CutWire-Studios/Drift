@@ -27,10 +27,12 @@ CollapsibleSection {
             width: parent.width
             textRole: "label"
             model: [
+                { "id": "autoSize", "label": qsTr("Auto size") },
                 { "id": "autoHeight", "label": qsTr("Auto height") },
                 { "id": "fixedBox", "label": qsTr("Fixed box") }
             ]
-            currentIndex: inspector.clipData.textLayoutMode === "autoHeight" ? 0 : 1
+            currentIndex: inspector.clipData.textLayoutMode === "autoSize" ? 0
+                          : inspector.clipData.textLayoutMode === "autoHeight" ? 1 : 2
             onActivated: EditorState.setTextLayoutMode(EditorState.selectedTrack,
                                                         EditorState.selectedClip,
                                                         model[currentIndex].id)
@@ -39,7 +41,9 @@ CollapsibleSection {
         Text {
             width: parent.width
             wrapMode: Text.Wrap
-            text: inspector.clipData.textLayoutMode === "autoHeight"
+            text: inspector.clipData.textLayoutMode === "autoSize"
+                  ? qsTr("The box fits the text and never wraps it. Drag a side handle to set a width.")
+                  : inspector.clipData.textLayoutMode === "autoHeight"
                   ? qsTr("Height follows the text. Drag the side handles to change wrapping.")
                   : qsTr("Width and height are resized independently.")
             color: Theme.c.textInspectorSpacingSection.foregroundMuted

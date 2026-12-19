@@ -222,6 +222,8 @@ void CoreTest::textBoxGeometryRoundTrip()
     const auto &result = loaded->project.tracks().first().clips.first();
     QCOMPARE(result.textLayoutMode, drift::TextLayoutMode::AutoHeight);
     QVERIFY(result.textPaddingInsideBounds);
+    QCOMPARE(drift::textLayoutModeFromString(drift::textLayoutModeToString(drift::TextLayoutMode::AutoSize)),
+             drift::TextLayoutMode::AutoSize);
     QCOMPARE(result.textStyle.boxPaddingInsets(), QMarginsF(23.0, 12.0, 47.0, 12.0));
     QVERIFY(result.textStyle.boxBorder.enabled);
     QCOMPARE(result.textStyle.boxBorder.width, 7.0);

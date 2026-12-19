@@ -82,7 +82,7 @@ struct glz::json_schema<drift::mcp::SetTextArgs>
     schema track = drift::mcp::kClipRefTrack;
     schema index = drift::mcp::kClipRefIndex;
     schema text{.description = "New content"};
-    schema layoutMode{.description = "Text box sizing (autoHeight or fixedBox)"};
+    schema layoutMode{.description = "Text box sizing: autoSize (the box hugs the text, which never wraps), autoHeight (wraps at the box width) or fixedBox"};
     schema wordRoles{.description = "{word index: role}; role -1 returns the word to the accent rule (text clips)"};
     schema style{.description = "Partial TextStyle patch, free-form: only the keys given change. Keys as in inspect clip.textStyle: "
                               "fontFamily, fontWeight (1-1000), pixelSize (8-800), layers (the whole shading stack, replaced as "

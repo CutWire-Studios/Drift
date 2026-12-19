@@ -1976,14 +1976,15 @@ QList<PreviewBox> PreviewController::clipsAtPlayhead(int viewport) const
                 entry.textLayoutMode = drift::textLayoutModeToString(clip.textLayoutMode);
                 const drift::TextStyle style = clip.textStyle.isAnimated()
                     ? clip.textStyle.resolvedAt(relative) : clip.textStyle;
-                const bool autoHeight = clip.textLayoutMode == drift::TextLayoutMode::AutoHeight;
+                const bool autoBox = clip.textLayoutMode != drift::TextLayoutMode::FixedBox;
                 const bool guide = trackIndex == m_app.selectedTrack() && clipIndex == m_app.selectedClip()
                     && hasTextPaddingGuide(style);
-                if (autoHeight || guide) {
-                    const QString &text = clip.textContent.isEmpty() ? clip.name : clip.textContent;
-                    const auto geometry = FrameCompositor::textEditGeometry(
-                        clip, text, m_app.m_playheadUs, canvasWidth, canvasHeight, 1.0);
-                    if (autoHeight) {
+                if (autoBox || guide) {
+                    const auto geometry = m_app.textGeometryAtPlayhead(clip);
+                    if (autoBox) {
+                        entry.x = geometry.boundsRect.x();
+                        entry.width = geometry.boundsRect.width();
+                        entry.frameW = geometry.boundsRect.width() / qMax(1e-6, qAbs(entry.scaleX));
                         entry.y = geometry.boundsRect.y();
                         entry.height = geometry.boundsRect.height();
                         entry.frameH = geometry.boundsRect.height() / qMax(1e-6, qAbs(entry.scaleY));

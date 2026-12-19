@@ -1149,6 +1149,15 @@ QSizeF naturalTextBoxSize(const QString &text, const TextStyle &style, double bo
     return {size.width() + p.left() + p.right(), size.height() + p.top() + p.bottom()};
 }
 
+QSizeF unwrappedTextBoxSize(const QString &text, const TextStyle &style, bool insideBounds, double renderScale,
+                            const QList<WordMark> &marks)
+{
+    TextStyle unwrapped = style;
+    unwrapped.wordWrap = false;
+    const QSizeF size = naturalTextBoxSize(text, unwrapped, 1.0, insideBounds, renderScale, marks);
+    return {std::ceil(size.width()) + 1.0, size.height()};
+}
+
 double textBendRise(const drift::TextStyle &style)
 {
     return std::abs(qBound(-100.0, style.pathBend, 100.0)) / 100.0 * 2.0 * style.pixelSize;

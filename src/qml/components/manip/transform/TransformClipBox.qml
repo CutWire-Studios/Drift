@@ -62,7 +62,7 @@ Item {
     visible: (!isTransform || selected) && !childOfMovingLayer && !movedByGroupGizmo
     enabled: visible
     readonly property bool isText: box.kind === "text"
-    readonly property bool autoHeightText: isText && box.textLayoutMode === "autoHeight"
+    readonly property bool autoHeightText: isText && box.textLayoutMode !== "fixedBox"
     // The gizmo's live pose while it drags this clip: the model is not rebuilt mid-drag.
     readonly property var gizmoPose: manip.gizmoLive && manip.gizmoLive.track === box.track
                                      && manip.gizmoLive.clip === box.clip ? manip.gizmoLive : null

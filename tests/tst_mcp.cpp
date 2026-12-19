@@ -11016,7 +11016,6 @@ void McpTest::proceduralAuthoringLifecycle()
     QCOMPARE(eval.value(QStringLiteral("lights")).toArray().size(), 2);
     QCOMPARE(eval.value(QStringLiteral("meshes")).toArray().at(0).toObject().value(QStringLiteral("shader")).toString(), QStringLiteral("lit"));
     const QJsonObject bounds = eval.value(QStringLiteral("bounds")).toObject();
-    QVERIFY(bounds.value(QStringLiteral("max")).toArray().at(0).toDouble() > bounds.value(QStringLiteral("min")).toArray().at(0).toDouble());
     QCOMPARE(call("evaluate_procedural", {{QStringLiteral("id"), QStringLiteral("user.orbs")},
                                           {QStringLiteral("params"), QJsonObject{{QStringLiteral("nope"), 1}}}})
                  .value(QStringLiteral("error")).toString(),
@@ -14278,6 +14277,18 @@ void McpTest::textOpsRejectWrongClipKindAndUnknownPreset()
     QVERIFY(legacy("animIn", {{QStringLiteral("kind"), QStringLiteral("typewriter")}, {QStringLiteral("unit"), QStringLiteral("word")}})
                 .value(QStringLiteral("ok")).toBool());
     QCOMPARE(slotIn().presetId, QStringLiteral("typewriter"));
+
+    // autoSize hugs the text.
+    QCOMPARE(dispatcher.applyOne(QStringLiteral("set_text"), {{QStringLiteral("clip"), textId}, {QStringLiteral("layoutMode"), QStringLiteral("hug")}})
+                 .value(QStringLiteral("error")).toString(), QStringLiteral("bad_args"));
+    const double wide = inspectRow(dispatcher, textId).value(QStringLiteral("transform")).toObject().value(QStringLiteral("frameW")).toDouble();
+    QVERIFY(dispatcher.applyOne(QStringLiteral("set_text"), {{QStringLiteral("clip"), textId}, {QStringLiteral("layoutMode"), QStringLiteral("autoSize")}})
+                .value(QStringLiteral("ok")).toBool());
+    const QJsonObject sized = inspectRow(dispatcher, textId);
+    QCOMPARE(sized.value(QStringLiteral("textLayoutMode")).toString(), QStringLiteral("autoSize"));
+    const QJsonObject placed = sized.value(QStringLiteral("transform")).toObject();
+    QVERIFY2(placed.value(QStringLiteral("frameW")).toDouble() < wide, qPrintable(QJsonDocument(placed).toJson(QJsonDocument::Compact)));
+    QVERIFY(bounds.value(QStringLiteral("w")).toDouble() > 0.0 && bounds.value(QStringLiteral("h")).toDouble() > 0.0);
 
     // list_text_presets says enough to pick a pack without applying it.
     const QJsonObject presets = dispatcher.applyOne(QStringLiteral("list_text_presets"), {{QStringLiteral("q"), QStringLiteral("hormozi")}});

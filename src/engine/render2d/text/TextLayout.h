@@ -134,6 +134,10 @@ QRectF textContentRect(const QRectF &boundsRect, const TextStyle &style, bool in
                        double renderScale = 1.0);
 QSizeF naturalTextBoxSize(const QString &text, const TextStyle &style, double boundsWidth,
                           bool insideBounds, double renderScale = 1.0, const QList<WordMark> &marks = {});
+// The box around the text with only its own line breaks; a pixel wider than its longest line, so
+// laying the text out in it never wraps.
+QSizeF unwrappedTextBoxSize(const QString &text, const TextStyle &style, bool insideBounds,
+                            double renderScale = 1.0, const QList<WordMark> &marks = {});
 
 // One layout run, shared by every consumer that needs the same text at the same size: the
 // pieces plus the per-fragment metadata the animator engine works from.

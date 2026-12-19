@@ -1106,6 +1106,34 @@ double contentScaleForClip(const drift::Clip &clip, drift::TimeUs timelineUs)
     return qMax(1e-6, qMin(qAbs(sx), qAbs(sy)));
 }
 
+// The box a text clip is laid out in, from its placed frame. An automatic height grows about the
+// frame's centre. An automatic width grows from the edge the text is aligned to, so text that changes
+// over time (a script, a keyframed size) holds that edge; the frame's centre stays the pivot.
+QRectF textBoxRect(const drift::Clip &clip, const drift::TextStyle &style, const QString &text, const QRectF &frame,
+                   double rotation, double scale)
+{
+#ifdef DRIFT_WITH_SKIA
+    if (clip.textLayoutMode == drift::TextLayoutMode::FixedBox)
+        return frame;
+    const auto marks = drift::text::wordMarksFromRoles(clip.textWordRoles);
+    if (clip.textLayoutMode == drift::TextLayoutMode::AutoHeight) {
+        const double height = drift::text::naturalTextBoxSize(text, style, frame.width(), clip.textPaddingInsideBounds,
+                                                              scale, marks).height();
+        return QRectF(frame.x(), frame.center().y() - height * 0.5, frame.width(), height);
+    }
+    QRectF box(QPointF(), drift::text::unwrappedTextBoxSize(text, style, clip.textPaddingInsideBounds, scale, marks));
+    double shift = 0.0;
+    if (style.align != drift::TextAlign::Center)
+        shift = (box.width() - frame.width()) * (style.align == drift::TextAlign::Left ? 0.5 : -0.5);
+    const double rad = qDegreesToRadians(rotation);
+    box.moveCenter(frame.center() + QPointF(shift * std::cos(rad), shift * std::sin(rad)));
+    return box;
+#else
+    Q_UNUSED(clip); Q_UNUSED(style); Q_UNUSED(text); Q_UNUSED(rotation); Q_UNUSED(scale);
+    return frame;
+#endif
+}
+
 // The placing fields of a layer, as a motion sample holds them.
 GpuMotionSample layerPose(const GpuLayer &layer)
 {
@@ -2064,12 +2092,7 @@ GpuLayer buildGpuLayer(const drift::Project &project, const drift::Clip &clip,
         const bool scripted = !clip.textScript.isEmpty() && !editingText;
         renderedText = scripted ? drift::scriptedTextAt(project, clip, timelineUs).text
             : (editingText || !clip.textContent.isEmpty() ? clip.textContent : clip.name);
-        if (clip.textLayoutMode == drift::TextLayoutMode::AutoHeight) {
-            const auto marks = drift::text::wordMarksFromRoles(clip.textWordRoles);
-            const double autoH = drift::text::naturalTextBoxSize(
-                renderedText, textClip->textStyle, w, clip.textPaddingInsideBounds, contentRenderScale, marks).height();
-            layoutRect = QRectF(layoutRect.x(), layoutRect.center().y() - autoH * 0.5, layoutRect.width(), autoH);
-        }
+        layoutRect = textBoxRect(clip, textClip->textStyle, renderedText, layoutRect, rotation, contentRenderScale);
         textBoundsRect = layoutRect;
         destRect = layoutRect;
         layoutRect = drift::text::textContentRect(layoutRect, textClip->textStyle,
@@ -3236,12 +3259,8 @@ FrameCompositor::TextEditGeometry FrameCompositor::textEditGeometry(const drift:
                                        ? clip.textStyle.resolvedAt(timelineUs - clip.timelineStart)
                                        : clip.textStyle;
     const auto marks = drift::text::wordMarksFromRoles(clip.textWordRoles);
-    if (clip.type == drift::ClipType::Text && clip.textLayoutMode == drift::TextLayoutMode::AutoHeight) {
-        const double autoH = drift::text::naturalTextBoxSize(renderedText, style, out.boundsRect.width(),
-            clip.textPaddingInsideBounds, out.contentScale, marks).height();
-        out.boundsRect = QRectF(out.boundsRect.x(), out.boundsRect.center().y() - autoH * 0.5,
-                                out.boundsRect.width(), autoH);
-    }
+    if (clip.type == drift::ClipType::Text)
+        out.boundsRect = textBoxRect(clip, style, renderedText, out.boundsRect, out.rotation, out.contentScale);
     out.layoutRect = drift::text::textContentRect(out.boundsRect, style, clip.textPaddingInsideBounds, out.contentScale);
     out.set = textFragments(style, renderedText, out.layoutRect, out.contentScale, marks);
     if (out.set && clip.textPaddingInsideBounds && style.boxEnabled)

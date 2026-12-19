@@ -178,6 +178,7 @@ private slots:
     void compositeClipSpeedRetimesToFit();
     void importedMediaIsCentredAndResetsToItsFit();
     void fitClipToFrameFitsAndFills();
+    void autoSizedTextHugsItsText();
     void transformTogetherWrapsTheSelection();
     void previewBoxFollowsIgnoreCameraAndTiltedParents();
     void transformLayerParentsPreviewBoxes();
@@ -1640,6 +1641,80 @@ void EditorStateTest::compositeClipSpeedRetimesToFit()
     state.speedCurve()->begin(0, 0, true);
     QVERIFY(state.speedCurve()->active());
     state.speedCurve()->end();
+}
+
+void EditorStateTest::autoSizedTextHugsItsText()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    state.project()->setResolution(1920, 1080);
+    state.addTextClip(QStringLiteral("Several words that wrap onto more than one line"), 0.0);
+    const int t = state.selectedTrack(), c = state.selectedClip();
+    const auto clip = [&]() -> drift::Clip & { return state.project()->tracks()[t].clips[c]; };
+    const auto geometry = [&] { return state.textGeometryAtPlayhead(clip()); };
+    const auto lines = [&] { return geometry().set->paragraph->lineStart.size(); };
+    if (!geometry().set || !geometry().set->paragraph)
+        QSKIP("No text layout");
+    clip().frameW = 500.0;
+
+    for (const drift::TextAlign align : {drift::TextAlign::Left, drift::TextAlign::Center, drift::TextAlign::Right}) {
+        clip().textStyle.align = align;
+        // The edge the text is aligned to, where it lands on the canvas.
+        const auto edge = [&] {
+            const QRectF box = geometry().boundsRect;
+            const double x = align == drift::TextAlign::Left    ? box.left()
+                             : align == drift::TextAlign::Right ? box.right()
+                                                                : box.center().x();
+            QTransform turn;
+            turn.translate(box.center().x(), box.center().y());
+            turn.rotate(geometry().rotation);
+            turn.translate(-box.center().x(), -box.center().y());
+            return turn.map(QPointF(x, box.center().y()));
+        };
+        for (const double rotation : {0.0, 90.0}) {
+            clip().rotation = {};
+            if (rotation != 0.0)
+                clip().rotation.setKeyframe(0, rotation);
+            state.setTextLayoutMode(t, c, QStringLiteral("autoHeight"));
+            clip().frameW = 500.0;
+            QVERIFY(lines() > 1);
+            const QPointF wrapped = edge();
+            state.setTextLayoutMode(t, c, QStringLiteral("autoSize"));
+            QCOMPARE(lines(), 1);
+            QVERIFY(clip().frameW > 500.0);
+            QVERIFY(qAbs(clip().frameW - geometry().boundsRect.width()) < 0.01);
+            // Across the lines it is the first baseline that holds; along them, the aligned edge.
+            QVERIFY(rotation == 0.0 ? qAbs(edge().x() - wrapped.x()) < 0.5 : qAbs(edge().y() - wrapped.y()) < 0.5);
+
+            // Longer and shorter text grow and shrink from that edge, and only its own breaks count.
+            const QPointF before = edge();
+            for (const QString &text : {QStringLiteral("Hi"), QStringLiteral("A much longer line than the one it replaces, all on one line")}) {
+                state.setClipTextContent(t, c, text);
+                QCOMPARE(lines(), 1);
+                QVERIFY(QLineF(edge(), before).length() < 0.5);
+                QVERIFY(qAbs(clip().frameW - geometry().boundsRect.width()) < 0.01);
+            }
+            state.setClipTextContent(t, c, QStringLiteral("One\nTwo"));
+            QCOMPARE(lines(), 2);
+            state.setClipTextContent(t, c, QStringLiteral("Several words that wrap onto more than one line"));
+        }
+    }
+
+    // Leaving it keeps the box, and the line.
+    const QRectF hugged = geometry().boundsRect;
+    state.setTextLayoutMode(t, c, QStringLiteral("autoHeight"));
+    QCOMPARE(lines(), 1);
+    QVERIFY(qAbs(geometry().boundsRect.width() - hugged.width()) < 0.01);
+
+    // Dragging a side gives the text a width to wrap at.
+    state.setTextLayoutMode(t, c, QStringLiteral("autoSize"));
+    state.previewSetTextRect(t, c, 960.0, 540.0, 300.0, 200.0);
+    QCOMPARE(clip().textLayoutMode, drift::TextLayoutMode::AutoHeight);
+    QCOMPARE(clip().frameW, 300.0);
+    QVERIFY(lines() > 1);
+    state.commitPreviewDrag();
+    state.undo();
+    QCOMPARE(clip().textLayoutMode, drift::TextLayoutMode::AutoSize);
 }
 
 void EditorStateTest::fitClipToFrameFitsAndFills()

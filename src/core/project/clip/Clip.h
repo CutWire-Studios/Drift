@@ -69,7 +69,8 @@ struct ClipMotionBlur
     bool operator==(const ClipMotionBlur &) const = default;
 };
 
-enum class TextLayoutMode { FixedBox, AutoHeight };
+// AutoHeight wraps at the frame width; AutoSize never wraps, its box hugs the text.
+enum class TextLayoutMode { FixedBox, AutoHeight, AutoSize };
 QString textLayoutModeToString(TextLayoutMode mode);
 TextLayoutMode textLayoutModeFromString(const QString &mode);
 

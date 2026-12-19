@@ -3219,6 +3219,8 @@ protected:
     InlineTextEdit m_inlineEdit;
     drift::Clip *inlineEditClip();
     const drift::Clip *inlineEditClip() const;
+    FrameCompositor::TextEditGeometry textGeometryAtPlayhead(const drift::Clip &clip) const;
+    void settleAutoSizedText(drift::Clip &clip);
     // The clip's laid-out block, and block-local render px -> canvas project px.
     bool inlineEditLayout(FrameCompositor::TextEditGeometry *geometry, QTransform *toCanvas, double *scale) const;
     int inlineRenderedPos(int modelPos) const;
