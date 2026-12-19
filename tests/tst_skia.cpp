@@ -304,6 +304,7 @@ private slots:
     void splatClipDrawsAtCentre();
     void restoresGlState();
     void rasterizeMatchesGpu();
+    void fragmentWipeMatchesGpu();
     void tightLineHeightKeepsDescenders();
     void cacheServesStaticPainters();
     void compositorRendersVectorLayer();
@@ -2069,6 +2070,57 @@ void SkiaTest::wipeMaskRevealsBottomUp()
     QVERIFY2(h.count > f.count * 0.2 && h.count < f.count * 0.8, qPrintable(describe(h, f)));
     // Bottom revealed first: the half-revealed ink sits lower than the whole block's.
     QVERIFY2(centroidY(half) > centroidY(full) + 5.0, qPrintable(QStringLiteral("%1 vs %2").arg(centroidY(half)).arg(centroidY(full))));
+}
+
+// Word and line wipes, on the GPU too and at a size whose glyphs take Ganesh's other path renderers.
+void SkiaTest::fragmentWipeMatchesGpu()
+{
+    reloadFontCatalog({QString::fromUtf8(DRIFT_TEST_FONTS_DIR)});
+    SKIP_WITHOUT_FONTS();
+    if (!GpuEffectExecutor::instance().isAvailable())
+        QSKIP("GL unavailable");
+    for (const double size : {40.0, 100.0, 180.0}) {
+        TextStyle style;
+        style.fontFamily = QStringLiteral("Inter");
+        style.pixelSize = size;
+        style.wordWrap = false;
+        TextAnimator wipe;
+        TextRangeSelector sel;
+        sel.driver = TextSelectorDriver::Stagger;
+        sel.domain = TextSelectorDomain::Words;
+        sel.staggerUs = 0;
+        sel.durationUs = secondsToUs(1.0);
+        sel.ease.kind = TextEaseKind::Linear;
+        wipe.selectors = {sel};
+        wipe.props.wipe.enabled = true;
+        wipe.props.wipe.angleDeg = 0.0;
+        style.animation.in.animators = {wipe};
+        const QString text = QStringLiteral("Wipe go");
+        const auto painted = skia::makeTextPainter(animatedClip(style, text, secondsToUs(3.0)), text,
+                                                   QRectF(0, 0, size * 5.0, size * 1.6), 1.0, -1, secondsToUs(0.4));
+        QVERIFY(painted.painter);
+        const auto mass = [](const QImage &image) {
+            double sum = 0.0;
+            for (int y = 0; y < image.height(); ++y)
+                for (int x = 0; x < image.width(); ++x)
+                    sum += qAlpha(image.pixel(x, y)) / 255.0;
+            return sum;
+        };
+        const double cpu = mass(skia::SkiaRuntime::rasterize(*painted.painter));
+        QImage gpuImage;
+        gl::runtime().exec([&] {
+            gl::GlRuntime &rt = gl::runtime();
+            auto *sk = skia::SkiaRuntime::acquire(rt);
+            QVERIFY(sk);
+            gl::GlTarget target = sk->paintToTarget(rt, rt.functions(), *painted.painter);
+            QVERIFY(target.isValid());
+            gpuImage = readStraight(rt.functions(), target);
+            rt.releaseTarget(std::move(target));
+        });
+        const double gpu = mass(gpuImage);
+        QVERIFY2(cpu > 50.0 && qAbs(gpu - cpu) < cpu * 0.03,
+                 qPrintable(QStringLiteral("%1 px: cpu %2 gpu %3").arg(size).arg(cpu).arg(gpu)));
+    }
 }
 
 void SkiaTest::tightLineHeightKeepsDescenders()

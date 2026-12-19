@@ -26,7 +26,6 @@
 #include "include/core/SkCanvas.h"
 #include "include/core/SkColorFilter.h"
 #include "include/core/SkImage.h"
-#include "include/core/SkMaskFilter.h"
 #include "include/core/SkMatrix.h"
 #include "include/core/SkPaint.h"
 #include "include/core/SkPathBuilder.h"
@@ -37,7 +36,6 @@
 #include "include/core/SkTextBlob.h"
 #include "include/effects/SkGradient.h"
 #include "include/effects/SkImageFilters.h"
-#include "include/effects/SkShaderMaskFilter.h"
 
 namespace drift::skia {
 
@@ -702,13 +700,14 @@ private:
         applyShadingPaint(paint, tp, box, m_timeSec, alpha, m_frame.block.wipeProgress, m_frameRate);
     }
 
-    void applyFragmentWipe(SkPaint &paint, int i) const
+    // A clip shader, not a mask filter: Ganesh drops SkShaderMaskFilter on some glyph paths. It holds
+    // until drawPiece restores the canvas.
+    void applyFragmentWipe(SkCanvas &canvas, int i) const
     {
         const textanim::FragmentProps &p = props(i);
         if (p.wipeProgress < 0.0)
             return;
-        paint.setMaskFilter(SkShaderMaskFilter::Make(
-            wipeShader(m_pieces.at(i).cellRect, p.wipeAngle, p.wipeProgress, p.wipeSoftness)));
+        canvas.clipShader(wipeShader(m_pieces.at(i).cellRect, p.wipeAngle, p.wipeProgress, p.wipeSoftness));
     }
 
     // One layer of the stack over the given pieces. Pieces are bucketed by their own blur so
@@ -759,9 +758,9 @@ private:
         switch (layer.kind) {
         case TextLayerKind::Fill:
             layerPaint(paint, layer, i, alpha);
-            applyFragmentWipe(paint, i);
+            applyFragmentWipe(canvas, i);
             if (piece.emoji) {
-                drawEmoji(canvas, piece, paint.getMaskFilter() ? &paint : nullptr);
+                drawEmoji(canvas, piece, nullptr);
             } else {
                 paint.setPathEffect(fillPathEffectFor(layer, m_scale, m_timeSec, m_frameRate));
                 canvas.drawPath(piece.glyphs, paint);
@@ -774,7 +773,7 @@ private:
             if (width <= 0.0)
                 break;
             layerPaint(paint, layer, i, alpha);
-            applyFragmentWipe(paint, i);
+            applyFragmentWipe(canvas, i);
             if (piece.emoji) {
                 // The bitmap's alpha, dilated by the stroke width and tinted: the same ring an
                 // outlined glyph gets.
@@ -809,7 +808,7 @@ private:
             // Shadows and glows are silhouettes: the glyph grown by the stroke, in the layer's colour.
             const double glowAlpha = layer.kind == TextLayerKind::Glow ? qMin(1.0, alpha * p.glow) : alpha;
             paint.setColor(toSkColor(withAlpha(layer.paint.color, glowAlpha)));
-            applyFragmentWipe(paint, i);
+            applyFragmentWipe(canvas, i);
             if (piece.emoji) {
                 SkPaint silhouette;
                 sk_sp<SkImageFilter> dilate =
@@ -841,7 +840,7 @@ private:
                 if (!localSweep(i, layer.extrudeAngle, length, &sweep))
                     break;
                 applyLongShadowPaint(paint, layer, piece.glyphs.getBounds(), sweep, alpha);
-                applyFragmentWipe(paint, i);
+                applyFragmentWipe(canvas, i);
                 canvas.drawPath(sweptGlyphs(i, sweep), paint);
                 break;
             }
