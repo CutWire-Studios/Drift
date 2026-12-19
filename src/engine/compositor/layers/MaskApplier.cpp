@@ -14,12 +14,17 @@ namespace drift {
 QPainterPath maskPath(const Mask &mask, int canvasWidth, int canvasHeight)
 {
     const QPointF center(mask.x * canvasWidth, mask.y * canvasHeight);
-    const double halfW = qMax(1.0, mask.w * canvasWidth * 0.5);
-    const double halfH = qMax(1.0, mask.h * canvasHeight * 0.5);
+    const double halfW = qMax(0.0, mask.w * canvasWidth * 0.5);
+    const double halfH = qMax(0.0, mask.h * canvasHeight * 0.5);
     // The mask's own rect. Star and heart used to be forced into a square of qMin(halfW, halfH),
     // which quietly threw away whichever of the width and height sliders was larger; both
     // generators handle a non-square box, so both sliders now mean something.
     const QRectF bounds(center.x() - halfW, center.y() - halfH, halfW * 2.0, halfH * 2.0);
+
+    const bool boxed = mask.shape == MaskShape::Rectangle || mask.shape == MaskShape::Ellipse
+                       || mask.shape == MaskShape::Star || mask.shape == MaskShape::Heart;
+    if (boxed && bounds.isEmpty())
+        return {};
 
     switch (mask.shape) {
     case drift::MaskShape::Rectangle: {

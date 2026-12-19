@@ -472,6 +472,7 @@ private slots:
     void textClipRendersInsideTransition();
     void laneMasksAndEffectsHoldThroughTransition();
     void lineStrokeKeepsItsWidthWhenShortened();
+    void zeroSizeMaskCoversNothing();
     void transitionKeepsTranslucentSidesBrightness();
     void fontCatalogLoadsFamilies();
     void fontForStyleResolvesRequestedFace();
@@ -13259,6 +13260,24 @@ void EngineTest::lineStrokeKeepsItsWidthWhenShortened()
     const int full = thickness(1.0);
     QVERIFY2(full >= 10, qPrintable(QString::number(full)));
     QVERIFY2(qAbs(thickness(0.2) - full) <= 1, qPrintable(QStringLiteral("%1 vs %2").arg(thickness(0.2)).arg(full)));
+}
+
+void EngineTest::zeroSizeMaskCoversNothing()
+{
+    for (const drift::MaskShape shape : {drift::MaskShape::Rectangle, drift::MaskShape::Ellipse,
+                                         drift::MaskShape::Star, drift::MaskShape::Heart}) {
+        drift::Mask mask;
+        mask.shape = shape;
+        mask.w = 0.0;
+        mask.h = 0.8;
+        const QImage alpha = drift::maskAlphaMap(mask, 64, 64);
+        QVERIFY(!alpha.isNull());
+        for (int y = 0; y < 64; ++y)
+            for (int x = 0; x < 64; ++x)
+                QCOMPARE(qGray(alpha.pixel(x, y)), 0);
+        mask.invert = true;
+        QCOMPARE(qGray(drift::maskAlphaMap(mask, 64, 64).pixel(32, 32)), 255);
+    }
 }
 
 // Transitions must be pure functions of (A, B, progress). If any shader smuggled in
