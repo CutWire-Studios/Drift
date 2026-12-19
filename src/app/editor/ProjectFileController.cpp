@@ -1644,6 +1644,8 @@ void ProjectFileController::finishLoad(int generation, const QUrl &url,
                                                                             : QStringLiteral("success"));
     reportMissingAddons(bundle.addons);
     reportMissingFonts(bundle.addons);
+    if (missing > 0 && !m_isolatedSession)
+        emit missingMediaDetected(missing);
     finishProjectLoad(true, message);
 }
 

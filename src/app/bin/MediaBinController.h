@@ -50,6 +50,9 @@ class MediaBinController : public QObject
     // since a conversion has no preview window to show progress in.
     Q_PROPERTY(bool editIsConversion READ editIsConversion NOTIFY editChanged FINAL)
     Q_PROPERTY(QString editName READ editName NOTIFY editChanged FINAL)
+    Q_PROPERTY(bool relinkScanning READ relinkScanning NOTIFY relinkScanningChanged FINAL)
+    Q_PROPERTY(int relinkScanFiles READ relinkScanFiles NOTIFY relinkScanProgressChanged FINAL)
+    Q_PROPERTY(int relinkScanMatched READ relinkScanMatched NOTIFY relinkScanProgressChanged FINAL)
 
 public:
     explicit MediaBinController(AppController *app, QObject *parent = nullptr);
@@ -65,6 +68,9 @@ public:
     QString editStatus() const { return m_editStatus; }
     bool editIsConversion() const { return m_editIsConversion; }
     QString editName() const { return m_editKeepName; }
+    bool relinkScanning() const { return m_relinkScanning; }
+    int relinkScanFiles() const { return m_relinkScanFiles; }
+    int relinkScanMatched() const { return m_relinkScanMatched; }
 
     // Bin folder CRUD. parentId empty = bin root; nesting is arbitrary depth.
     Q_INVOKABLE QString createFolder(const QString &name, const QString &parentId);
@@ -170,6 +176,16 @@ public:
     drift::RelinkReport relinkMedia(const QJsonObject &args);
     Q_INVOKABLE drift::RelinkReport relinkFolder(const QString &from, const QString &to, bool dryRun);
     Q_INVOKABLE drift::RelinkReport relinkSearchFolder(const QUrl &folder, bool dryRun);
+    // Asynchronous NAS-safe recursive search for missing files across `folderUrl`.
+    Q_INVOKABLE void startRelinkScan(const QUrl &folderUrl, bool matchTranscodedExtensions = false,
+                                        bool ignoreSize = false);
+    Q_INVOKABLE void cancelRelinkScan();
+    // Checks `pickedFileUrl`'s parent folder for missing siblings of other offline assets.
+    Q_INVOKABLE QVariantMap probeRelinkCandidatesForFile(const QString &oldPath, const QUrl &pickedFileUrl,
+                                                         bool matchTranscodedExtensions = false,
+                                                         bool ignoreSize = false) const;
+    // Applies an explicit oldPath -> newPath map as one undoable edit.
+    Q_INVOKABLE drift::RelinkReport applyRelinkMap(const QVariantMap &remapVariant);
     // Removes (or with dryRun lists) the assets no clip uses, composites and stabilize sources kept.
     Q_INVOKABLE drift::RemoveReport removeUnusedAssets(bool dryRun);
 
@@ -196,6 +212,9 @@ signals:
     void editChanged();
     void editFinished(bool ok, const QString &message);
     void copyRendered(const QString &assetId);
+    void relinkScanningChanged();
+    void relinkScanProgressChanged();
+    void relinkScanFinished(const drift::RelinkReport &report, bool cancelled);
 
 private:
     // Every replace outcome goes out on both signals; one place so no outcome misses one.
@@ -280,6 +299,11 @@ private:
     int m_folderBatchFiles = 0;
     int m_folderBatchSkipped = 0;
     bool m_folderBatchTruncated = false;
+    bool m_relinkScanning = false;
+    int m_relinkScanFiles = 0;
+    int m_relinkScanMatched = 0;
+    QAtomicInt m_relinkScanCancel = 0;
+    QAtomicInt m_relinkScanGen = 0;
     // Workers that capture `this`; the destructor cancels and waits for them, because the
     // controller dies before QApplication, and the global pool would outlive it.
     QThreadPool m_workers;

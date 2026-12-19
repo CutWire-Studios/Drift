@@ -236,15 +236,13 @@ ThemedDialog {
             }
             ThemedButton {
                 variant: "secondary"
-                text: qsTr("Relink folder…")
+                text: qsTr("Relink missing media…")
                 enabled: root.missingMedia.length > 0
-                onClicked: root.openRelink()
-            }
-            ThemedButton {
-                variant: "secondary"
-                text: qsTr("Search folder for missing media…")
-                enabled: root.missingMedia.length > 0 && FileDialogs.supportsDirectoryPicker()
-                onClicked: root.searchFolder()
+                onClicked: {
+                    root.close()
+                    if (ShellBridge.main)
+                        ShellBridge.main.openRelinkMediaDialog()
+                }
             }
         }
     }
