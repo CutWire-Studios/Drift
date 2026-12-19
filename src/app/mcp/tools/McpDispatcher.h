@@ -119,6 +119,8 @@ private:
     QString clipKind(const ClipRef &ref) const;
     // type_mismatch unless the clip's kind is one of `kinds`; empty when it is.
     QJsonObject requireKind(const ClipRef &ref, const QStringList &kinds, const char *what) const;
+    // bad_args when an animation slot patch changes a control its preset locks; empty when it does not.
+    QJsonObject lockedTextAnimationError(const ClipRef &ref, const QString &which, const QVariantMap &patch) const;
     int resolveAsset(const QJsonValue &value) const;
     // A bin folder by id, then by unique name. "" (or a missing value) is the bin root. False
     // when nothing matches or the name is ambiguous.

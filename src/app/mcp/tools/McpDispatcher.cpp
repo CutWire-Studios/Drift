@@ -2382,6 +2382,13 @@ QJsonObject McpDispatcher::opSetText(const SetTextArgs &args)
         if (*args.layoutMode != QLatin1String("autoHeight") && *args.layoutMode != QLatin1String("fixedBox"))
             return err("bad_args", QStringLiteral("layoutMode must be autoHeight or fixedBox"));
     }
+    if (args.style) {
+        const QVariantMap animation = args.style->value(QStringLiteral("animation")).toMap();
+        for (const QString &which : {QStringLiteral("in"), QStringLiteral("out"), QStringLiteral("loop")}) {
+            if (const QJsonObject locked = lockedTextAnimationError(ref, which, animation.value(which).toMap()); !locked.isEmpty())
+                return locked;
+        }
+    }
     if (args.text)
         m_controller->setClipTextContent(ref.track, ref.clip, *args.text);
     if (args.wordRoles) {

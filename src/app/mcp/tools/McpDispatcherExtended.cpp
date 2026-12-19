@@ -3242,6 +3242,59 @@ QJsonObject McpDispatcher::opListTextAnimations(const ListTextAnimationsArgs &ar
     return ok({{QStringLiteral("presets"), presets}, {QStringLiteral("n"), presets.size()}});
 }
 
+QJsonObject McpDispatcher::lockedTextAnimationError(const ClipRef &ref, const QString &which,
+                                                    const QVariantMap &patch) const
+{
+    if (patch.contains(QStringLiteral("animators")))
+        return {};
+    const drift::TextAnimationSet &set =
+        m_controller->project()->tracks().at(ref.track).clips.at(ref.clip).textStyle.animation;
+    const drift::TextAnimationSlot &slot = which == QLatin1String("in")    ? set.in
+                                           : which == QLatin1String("out") ? set.out
+                                                                           : set.loop;
+    const QString preset = patch.value(QStringLiteral("preset"), slot.presetId).toString();
+    const QList<drift::TextAnimationPresetView> views = m_controller->textAnimationPresets(which);
+    const auto view = std::find_if(views.cbegin(), views.cend(),
+                                   [&](const drift::TextAnimationPresetView &v) { return v.id == preset; });
+    if (view == views.cend())
+        return {};
+
+    const QVariantMap params = patch.value(QStringLiteral("params")).toMap();
+    // The value the preset or the slot already has changes nothing: inspect reports it, so a style
+    // read there can be sent back.
+    const auto changes = [&](const QString &key, const QVariant &given) {
+        const QVariant value = given.typeId() == QMetaType::QVariantMap ? given.toMap().value(QStringLiteral("value")) : given;
+        const auto same = [&value](const QVariant &held) {
+            bool numeric = false;
+            const double number = held.toDouble(&numeric);
+            return numeric ? qAbs(number - value.toDouble()) < 1e-6 : held.toString() == value.toString();
+        };
+        for (const drift::TextParamSpecView &spec : view->params) {
+            if (spec.id == key && same(spec.defaultValue))
+                return false;
+        }
+        const auto held = slot.params.constFind(key);
+        if (preset != slot.presetId || held == slot.params.constEnd())
+            return true;
+        return !same(held->type == drift::VectorSlotValue::Type::Scalar ? QVariant(held->scalar) : QVariant(held->text));
+    };
+    QStringList locked;
+    for (const auto &[key, isLocked] : {std::pair{QStringLiteral("unit"), view->unitLocked},
+                                        std::pair{QStringLiteral("order"), view->orderLocked},
+                                        std::pair{QStringLiteral("ease"), view->easeLocked},
+                                        std::pair{QStringLiteral("stagger"), view->staggerLocked},
+                                        std::pair{QStringLiteral("duration"), view->durationLocked}}) {
+        if (isLocked
+            && ((patch.contains(key) && changes(key, patch.value(key)))
+                || (params.contains(key) && changes(key, params.value(key)))))
+            locked.append(key);
+    }
+    if (locked.isEmpty())
+        return {};
+    return err("bad_args", QStringLiteral("preset '%1' locks %2; see its flags in list_text_animations")
+                               .arg(preset, locked.join(QStringLiteral(", "))));
+}
+
 QJsonObject McpDispatcher::opSetTextAnimation(const SetTextAnimationArgs &args)
 {
     const ClipRef ref = resolveClip(clipRef(args));
@@ -3294,33 +3347,8 @@ QJsonObject McpDispatcher::opSetTextAnimation(const SetTextAnimationArgs &args)
                    && !drift::TextAnimationPresetCatalog::instance().presetForId(preset))
             return err("bad_args", QStringLiteral("unknown preset '%1'; see list_text_animations").arg(preset));
     }
-    if (!args.animators) {
-        const drift::TextAnimationSet &set =
-            m_controller->project()->tracks().at(ref.track).clips.at(ref.clip).textStyle.animation;
-        const QString preset = args.preset ? *args.preset
-                               : which == QLatin1String("in")  ? set.in.presetId
-                               : which == QLatin1String("out") ? set.out.presetId
-                                                               : set.loop.presetId;
-        for (const drift::TextAnimationPresetView &view : m_controller->textAnimationPresets(which)) {
-            if (view.id != preset)
-                continue;
-            QStringList locked;
-            if (args.unit && view.unitLocked)
-                locked.append(QStringLiteral("unit"));
-            if (args.order && view.orderLocked)
-                locked.append(QStringLiteral("order"));
-            if (args.ease && view.easeLocked)
-                locked.append(QStringLiteral("ease"));
-            if (args.stagger && view.staggerLocked)
-                locked.append(QStringLiteral("stagger"));
-            if (args.duration && view.durationLocked)
-                locked.append(QStringLiteral("duration"));
-            if (!locked.isEmpty())
-                return err("bad_args", QStringLiteral("preset '%1' locks %2; see its flags in list_text_animations")
-                                           .arg(preset, locked.join(QStringLiteral(", "))));
-            break;
-        }
-    }
+    if (const QJsonObject locked = lockedTextAnimationError(ref, which, patch); !locked.isEmpty())
+        return locked;
     m_controller->patchTextAnimationSlot(ref.track, ref.clip, which, patch);
     return ok(clipFeedback(ref, {{QStringLiteral("which"), which}}));
 }

@@ -381,7 +381,8 @@ void addTextOps(QList<RegisteredOp> &ops)
         .when = "Change caption copy or style",
         .description = "Set text content and/or a partial style patch. Only supplied style keys change; omitted "
                        "ones keep their current value. wordRoles gives single words of a text clip a role from the "
-                       "style's palette (style.roles: 0 base, 1 active, 2-4 emphasis), so one title can mix looks.",
+                       "style's palette (style.roles: 0 base, 1 active, 2-4 emphasis), so one title can mix looks. "
+                       "style.animation follows set_text_animation: changing a control the preset locks fails bad_args.",
     }));
     ops.append(makeOp<&McpDispatcher::opListTextPresets>({
         .name = "list_text_presets",
@@ -479,7 +480,7 @@ void addTextOps(QList<RegisteredOp> &ops)
         .description = "Set one of the three animation slots. `preset` picks a preset (a different id resets the "
                        "params to its defaults unless keepControls is true; \"none\" clears). `duration`, "
                        "`stagger`, `unit`, `order`, `ease` and `params` then fine-tune it — check the preset's "
-                       "flags from list_text_animations first: setting a control the preset locks (unitLocked, "
+                       "flags from list_text_animations first: changing a control the preset locks (unitLocked, "
                        "orderLocked, easeLocked, staggerLocked, durationLocked) fails bad_args. `animators` installs an inline AE-style animator tree "
                        "instead of a preset (expert). Loop slots take `period` (0 = one pass over the whole clip: "
                        "hold motion like tracking-drift) and `amount`. `preset` may be an \"anim:<packageId>\" GLSL "

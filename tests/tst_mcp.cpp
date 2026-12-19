@@ -14217,6 +14217,37 @@ void McpTest::textOpsRejectWrongClipKindAndUnknownPreset()
         }
     }
 
+    // set_text.style.animation is held to the same locks, before any of the call lands, and so are the
+    // slot's params. The style inspect reports goes back in unchanged.
+    const auto restyle = [&](const QJsonObject &slot) {
+        return dispatcher.applyOne(QStringLiteral("set_text"),
+                                   {{QStringLiteral("clip"), textId}, {QStringLiteral("text"), QStringLiteral("changed")},
+                                    {QStringLiteral("style"), QJsonObject{{QStringLiteral("animation"), QJsonObject{{QStringLiteral("in"), slot}}}}}});
+    };
+    const auto content = [&] {
+        for (const drift::Track &track : state.project()->tracks())
+            for (const drift::Clip &clip : track.clips)
+                if (clip.id == textId)
+                    return clip.textContent;
+        return QString();
+    };
+    for (const QJsonObject &slot : {QJsonObject{{QStringLiteral("unit"), QStringLiteral("word")}},
+                                    QJsonObject{{QStringLiteral("preset"), QStringLiteral("zoom-out")}, {QStringLiteral("unit"), QStringLiteral("line")}},
+                                    QJsonObject{{QStringLiteral("params"), QJsonObject{{QStringLiteral("unit"), QJsonObject{{QStringLiteral("type"), QStringLiteral("text")}, {QStringLiteral("value"), QStringLiteral("word")}}}}}}}) {
+        const QJsonObject reply = restyle(slot);
+        QCOMPARE(reply.value(QStringLiteral("error")).toString(), QStringLiteral("bad_args"));
+        QVERIFY(reply.value(QStringLiteral("detail")).toString().contains(QStringLiteral("locks unit")));
+        QCOMPARE(content(), QStringLiteral("t"));
+    }
+    const QJsonObject reported = inspectRow(dispatcher, textId).value(QStringLiteral("textStyle")).toObject()
+                                     .value(QStringLiteral("animation")).toObject().value(QStringLiteral("in")).toObject();
+    QCOMPARE(reported.value(QStringLiteral("preset")).toString(), QStringLiteral("stamp"));
+    const QJsonObject back = restyle(reported);
+    QVERIFY2(back.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(back).toJson(QJsonDocument::Compact)));
+    QCOMPARE(content(), QStringLiteral("changed"));
+    QVERIFY(restyle({{QStringLiteral("preset"), QStringLiteral("wipe")}, {QStringLiteral("unit"), QStringLiteral("word")}})
+                .value(QStringLiteral("ok")).toBool());
+
     // list_text_presets says enough to pick a pack without applying it.
     const QJsonObject presets = dispatcher.applyOne(QStringLiteral("list_text_presets"), {{QStringLiteral("q"), QStringLiteral("hormozi")}});
     QCOMPARE(presets.value(QStringLiteral("n")).toInt(), 1);
