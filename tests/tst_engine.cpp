@@ -475,6 +475,7 @@ private slots:
     void zeroSizeMaskCoversNothing();
     void blockTextMotionPlaysBehindTheMask();
     void shapeMaskIsSizedToTheClipFrame();
+    void disabledMaskClipDoesNothing();
     void transitionKeepsTranslucentSidesBrightness();
     void fontCatalogLoadsFamilies();
     void fontForStyleResolvesRequestedFace();
@@ -13366,6 +13367,21 @@ void EngineTest::shapeMaskIsSizedToTheClipFrame()
     for (const int x : {20, 29, 67, 100})
         QVERIFY2(redAt(x, 64) < 20, qPrintable(QString::number(x)));
     QVERIFY(redAt(48, 35) > 200 && redAt(48, 29) < 20);
+}
+
+void EngineTest::disabledMaskClipDoesNothing()
+{
+    drift::Project project;
+    appendRedBlueShapeTransition(project, QStringLiteral("crossfade"));
+    drift::Mask mask;
+    mask.shape = drift::MaskShape::Ellipse;
+    drift::setLinkedMask(project, 0, 0, mask);
+    const QList<drift::ClipRef> refs = drift::linkedMaskAdjustments(project, 0, 0);
+    QCOMPARE(refs.size(), 1);
+    const drift::TimeUs at = drift::secondsToUs(0.5);
+    QCOMPARE(drift::laneMasksAt(project, 0, at, QStringLiteral("a")).size(), 1);
+    project.tracks()[refs.first().trackIndex].clips[refs.first().clipIndex].enabled = false;
+    QVERIFY(drift::laneMasksAt(project, 0, at, QStringLiteral("a")).isEmpty());
 }
 
 // Transitions must be pure functions of (A, B, progress). If any shader smuggled in
