@@ -411,7 +411,20 @@ QVariantMap textAnimationSetViewToVariant(const drift::TextAnimationSetView &vie
     return m;
 }
 
-void applyTextAnimationSlotPatch(drift::TextAnimationSlot *slot, const QVariantMap &m)
+namespace {
+
+bool presetLocksControl(const QString &presetId, const QString &control, bool loop)
+{
+    if (drift::isShaderTextAnimationId(presetId))
+        return control == QLatin1String("unit") || control == QLatin1String("order") || control == QLatin1String("stagger")
+               || (loop && control == QLatin1String("ease"));
+    const auto preset = drift::TextAnimationPresetCatalog::instance().presetForId(presetId);
+    return preset && preset->flag(control + QStringLiteral("Locked"));
+}
+
+} // namespace
+
+void applyTextAnimationSlotPatch(drift::TextAnimationSlot *slot, const QVariantMap &m, bool loop)
 {
     if (m.contains(QStringLiteral("preset"))) {
         const QString id = m.value(QStringLiteral("preset")).toString();
@@ -422,7 +435,7 @@ void applyTextAnimationSlotPatch(drift::TextAnimationSlot *slot, const QVariantM
             if (m.value(QStringLiteral("keepControls")).toBool()) {
                 for (const char *key : kSlotShortcuts) {
                     const auto it = slot->params.constFind(QLatin1String(key));
-                    if (it != slot->params.constEnd())
+                    if (it != slot->params.constEnd() && !presetLocksControl(id, it.key(), loop))
                         kept.insert(QLatin1String(key), *it);
                 }
             }
@@ -495,7 +508,7 @@ void applyTextAnimationSetPatch(drift::TextAnimationSet *set, const QVariantMap 
     if (m.contains(QStringLiteral("out")))
         applyTextAnimationSlotPatch(&set->out, m.value(QStringLiteral("out")).toMap());
     if (m.contains(QStringLiteral("loop")))
-        applyTextAnimationSlotPatch(&set->loop, m.value(QStringLiteral("loop")).toMap());
+        applyTextAnimationSlotPatch(&set->loop, m.value(QStringLiteral("loop")).toMap(), true);
     if (m.contains(QStringLiteral("caret")))
         applyTextCaretPatch(&set->caret, m.value(QStringLiteral("caret")).toMap());
     if (m.contains(QStringLiteral("anchorGrouping")))

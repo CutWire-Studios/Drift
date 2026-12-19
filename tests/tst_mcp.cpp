@@ -14248,6 +14248,21 @@ void McpTest::textOpsRejectWrongClipKindAndUnknownPreset()
     QVERIFY(restyle({{QStringLiteral("preset"), QStringLiteral("wipe")}, {QStringLiteral("unit"), QStringLiteral("word")}})
                 .value(QStringLiteral("ok")).toBool());
 
+    // keepControls carries the controls the new preset takes and leaves the locked ones behind.
+    const auto slotIn = [&] {
+        for (const drift::Track &track : state.project()->tracks())
+            for (const drift::Clip &clip : track.clips)
+                if (clip.id == textId)
+                    return clip.textStyle.animation.in;
+        return drift::TextAnimationSlot{};
+    };
+    QVERIFY(animate({{QStringLiteral("duration"), 0.7}}).value(QStringLiteral("ok")).toBool());
+    QVERIFY(animate({{QStringLiteral("preset"), QStringLiteral("stamp")}, {QStringLiteral("keepControls"), true}})
+                .value(QStringLiteral("ok")).toBool());
+    QCOMPARE(slotIn().presetId, QStringLiteral("stamp"));
+    QVERIFY(!slotIn().params.contains(QStringLiteral("unit")));
+    QCOMPARE(slotIn().params.value(QStringLiteral("duration")).scalar, 0.7);
+
     // list_text_presets says enough to pick a pack without applying it.
     const QJsonObject presets = dispatcher.applyOne(QStringLiteral("list_text_presets"), {{QStringLiteral("q"), QStringLiteral("hormozi")}});
     QCOMPARE(presets.value(QStringLiteral("n")).toInt(), 1);

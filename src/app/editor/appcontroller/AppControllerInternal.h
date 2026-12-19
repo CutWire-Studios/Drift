@@ -117,7 +117,7 @@ QVariantMap textAnimationSetViewToVariant(const drift::TextAnimationSetView &vie
 
 // Partial patch of one slot. Choosing a preset resets its params to the preset's defaults
 // (the reveal controls are kept when `keepControls` is set); `animators` makes the slot inline.
-void applyTextAnimationSlotPatch(drift::TextAnimationSlot *slot, const QVariantMap &m);
+void applyTextAnimationSlotPatch(drift::TextAnimationSlot *slot, const QVariantMap &m, bool loop = false);
 
 void applyTextCaretPatch(drift::TextCaret *c, const QVariantMap &m);
 
