@@ -641,13 +641,13 @@ void AppController::addAdjustmentClipWithEffect(const QString &effectId, int tra
         if (index < 0 || index >= m_project.tracks().size())
             return false;
         const drift::Track &t = m_project.tracks().at(index);
-        return t.isAdjustment() && !t.isAdjustmentLane() && !t.isTransformLayer();
+        return t.isAdjustment() && !t.isAdjustmentLane() && !t.isTransformLayer() && !t.isCameraLayer();
     };
 
     if (!usableTarget(target)) {
         int candidateTrack = -1;
         for (int i = 0; i < m_project.tracks().size(); ++i) {
-            if (!usableTarget(i))
+            if (!usableTarget(i) || m_project.tracks().at(i).locked)
                 continue;
             const drift::Track &t = m_project.tracks().at(i);
             bool hasOverlap = false;
