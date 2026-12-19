@@ -19,7 +19,9 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <limits>
 #include <memory>
+#include <optional>
 
 namespace drift::vegas {
 
@@ -64,6 +66,12 @@ static const uint8_t kListAudioTrack[16] = {
 static const uint8_t kChunkAudioTrackProps[16] = {
     0x27, 0x6c, 0xd4, 0x69, 0x0b, 0x7f, 0xd2, 0x11, 0x87, 0x17, 0x00, 0xc0, 0x4f, 0x8e, 0xdb, 0x8a
 };
+static const uint8_t kListVideoTrackProps[16] = {
+    0x28, 0x6c, 0xd4, 0x69, 0x0b, 0x7f, 0xd2, 0x11, 0x87, 0x17, 0x00, 0xc0, 0x4f, 0x8e, 0xdb, 0x8a
+};
+static const uint8_t kChunkVideoTrackProps[16] = {
+    0x29, 0x6c, 0xd4, 0x69, 0x0b, 0x7f, 0xd2, 0x11, 0x87, 0x17, 0x00, 0xc0, 0x4f, 0x8e, 0xdb, 0x8a
+};
 static const uint8_t kTypeMarkerList[16] = {
     0xb5, 0x00, 0x09, 0x1f, 0x84, 0xdc, 0x43, 0x47, 0x81, 0xcb, 0x08, 0x77, 0x44, 0x40, 0x45, 0x98
 };
@@ -74,6 +82,14 @@ static const uint8_t kGuidMarker[16] = {
 inline quint32 readU32LE(const uint8_t *p)
 {
     return quint32(p[0]) | (quint32(p[1]) << 8) | (quint32(p[2]) << 16) | (quint32(p[3]) << 24);
+}
+
+inline qint32 readI32LE(const uint8_t *p)
+{
+    const quint32 val = readU32LE(p);
+    qint32 s = 0;
+    std::memcpy(&s, &val, sizeof(s));
+    return s;
 }
 
 inline quint64 readU64LE(const uint8_t *p)
@@ -105,10 +121,97 @@ inline quint64 alignedSize(quint64 size)
     return (size + 7) & ~quint64(7);
 }
 
+constexpr quint64 kMaxTickUs = 10'000'000'000'000ULL;
+
 inline TimeUs ticksToUs(quint64 ticks)
 {
-    constexpr quint64 kMaxUs = 10'000'000'000'000ULL;
-    return static_cast<TimeUs>(std::min<quint64>(ticks / 10, kMaxUs));
+    if (ticks >= kMaxTickUs * 10ULL)
+        return static_cast<TimeUs>(kMaxTickUs);
+    return static_cast<TimeUs>((ticks + 5ULL) / 10ULL);
+}
+
+std::optional<FadeCurve> mapVegasFadeCurve(qint32 code, bool isFadeOut)
+{
+    switch (code) {
+    case 1:
+        return FadeCurve::Linear;
+    case 4:
+        return FadeCurve::Smooth;
+    case 2:
+        return isFadeOut ? std::nullopt : std::optional<FadeCurve>(FadeCurve::EqualPower);
+    case -2:
+        return isFadeOut ? std::optional<FadeCurve>(FadeCurve::EqualPower) : std::nullopt;
+    default:
+        return std::nullopt;
+    }
+}
+
+void parseVideoTrackPropsChunk(const uint8_t *payload, qsizetype payloadSize, BlendMode *outMode,
+                               double *outLevel, const QString &trackName,
+                               drift::interchange::InterchangeReport *report)
+{
+    if (!payload || payloadSize < 0x6c)
+        return;
+
+    const quint32 mode = readU32LE(payload + 0x60);
+    const float level = readFloatLE(payload + 0x68);
+    if (outMode) {
+        switch (mode) {
+        case 0:
+        case 8:
+            *outMode = BlendMode::Normal;
+            break;
+        case 1:
+            *outMode = BlendMode::Normal;
+            if (report) {
+                report->add(drift::interchange::InterchangeIssue::Severity::Degraded,
+                            QStringLiteral("composite"),
+                            QCoreApplication::translate("Interchange",
+                                                        "A custom VEGAS track compositor plug-in was replaced with Normal blending."),
+                            trackName);
+            }
+            break;
+        case 2:
+            *outMode = BlendMode::Add;
+            break;
+        case 3:
+            *outMode = BlendMode::Screen;
+            break;
+        case 4:
+            *outMode = BlendMode::Subtract;
+            break;
+        case 5:
+            *outMode = BlendMode::Multiply;
+            break;
+        case 6:
+            *outMode = BlendMode::Overlay;
+            break;
+        case 7:
+            *outMode = BlendMode::HardLight;
+            break;
+        case 9:
+            *outMode = BlendMode::ColorDodge;
+            break;
+        case 10:
+            *outMode = BlendMode::ColorBurn;
+            break;
+        case 11:
+            *outMode = BlendMode::Darken;
+            break;
+        case 12:
+            *outMode = BlendMode::Lighten;
+            break;
+        case 13:
+        case 14:
+            *outMode = BlendMode::Difference;
+            break;
+        default:
+            *outMode = BlendMode::Normal;
+            break;
+        }
+    }
+    if (outLevel && std::isfinite(level))
+        *outLevel = qBound(0.0, static_cast<double>(level), 1.0);
 }
 
 QString utf16Copy(const uint8_t *data, qsizetype chars)
@@ -676,17 +779,127 @@ QList<Effect> extractVideoEffects(const uint8_t *payload, qsizetype payloadSize)
         }
     }
 
+    // 4. Sony Starburst (starburstvelvetmatter -> bloom_glow)
+    qsizetype sbPos = 0;
+    while (sbPos < payloadSize) {
+        const qsizetype rel = findUtf16(payload + sbPos, payloadSize - sbPos, "starburstvelvetmatter}");
+        if (rel < 0)
+            break;
+        sbPos += rel;
+        const qsizetype subSize = std::min<qsizetype>(payloadSize - sbPos, 1024);
+        const uint8_t *sub = payload + sbPos;
+
+        const double threshold = parseDoubleParam(sub, subSize, "Threshold", 0.5);
+        const double brilliance = parseDoubleParam(sub, subSize, "Brilliance", 0.5);
+        const double strength = parseDoubleParam(sub, subSize, "Strength", 0.5);
+
+        Effect fx;
+        fx.catalogId = QStringLiteral("bloom_glow");
+        fx.name = QStringLiteral("Starburst");
+        fx.parameters[QStringLiteral("intensity")] = qBound(0.1, strength * 1.5, 2.0);
+        fx.parameters[QStringLiteral("blurRadius")] = qBound(1.0, brilliance * 20.0 + 4.0, 30.0);
+        fx.parameters[QStringLiteral("threshold")] = qBound(0.0, threshold, 1.0);
+        effects.append(fx);
+
+        sbPos += 44;
+    }
+
     return effects;
 }
 
-// Plugin ids sit in the payload as UTF-16 strings like "{...:name}"; every id other than the three
+bool containsUtf16Insensitive(const uint8_t *data, qsizetype size, const char *ascii)
+{
+    const qsizetype len = static_cast<qsizetype>(std::strlen(ascii));
+    if (!data || len <= 0 || size < len * 2)
+        return false;
+    for (qsizetype i = 0; i + len * 2 <= size; ++i) {
+        bool match = true;
+        for (qsizetype j = 0; j < len; ++j) {
+            const uint8_t lo = data[i + j * 2];
+            const uint8_t hi = data[i + j * 2 + 1];
+            if (hi != 0
+                || QChar::toLower(static_cast<char16_t>(lo))
+                    != QChar::toLower(static_cast<char16_t>(static_cast<unsigned char>(ascii[j])))) {
+                match = false;
+                break;
+            }
+        }
+        if (match)
+            return true;
+    }
+    return false;
+}
+
+bool extractCreditRoll(const uint8_t *payload, qsizetype payloadSize, QString *outText, TextStyle *outStyle)
+{
+    if (!payload || payloadSize < 16)
+        return false;
+
+    static const uint8_t kCrlf16[4] = {0x0d, 0x00, 0x0a, 0x00};
+    QString extracted;
+    for (qsizetype pos = 8; pos + 4 <= payloadSize; pos += 2) {
+        if (std::memcmp(payload + pos, kCrlf16, 4) != 0)
+            continue;
+        const qsizetype minStart = std::max<qsizetype>(8, pos - 4096);
+        for (qsizetype start = pos; start >= minStart; start -= 2) {
+            const quint32 byteLen = readU32LE(payload + start - 8);
+            const quint32 lineCount = readU32LE(payload + start - 4);
+            if (byteLen < 4 || (byteLen % 2) != 0 || lineCount < 1 || lineCount > 500)
+                continue;
+            if (static_cast<qsizetype>(byteLen) > payloadSize - start
+                || start + static_cast<qsizetype>(byteLen) <= pos) {
+                continue;
+            }
+            QString raw = utf16Copy(payload + start, static_cast<qsizetype>(byteLen / 2));
+            while (raw.endsWith(QChar(u'\0')))
+                raw.chop(1);
+            raw.replace(QLatin1String("\r\n"), QLatin1String("\n"));
+            const QStringList rawLines = raw.split(QLatin1Char('\n'));
+            if (std::abs(rawLines.size() - static_cast<int>(lineCount)) > 2)
+                continue;
+
+            QStringList cleaned;
+            cleaned.reserve(rawLines.size());
+            for (const QString &line : rawLines) {
+                QString item = line;
+                item.replace(QLatin1Char('\t'), QStringLiteral("  —  "));
+                cleaned.append(item.trimmed());
+            }
+            extracted = cleaned.join(QLatin1Char('\n')).trimmed();
+            if (!extracted.isEmpty())
+                break;
+        }
+        if (!extracted.isEmpty())
+            break;
+    }
+
+    if (extracted.isEmpty())
+        return false;
+
+    if (outText)
+        *outText = extracted;
+    if (outStyle) {
+        setSolidFill(*outStyle, Qt::white);
+        outStyle->pixelSize = 48;
+        outStyle->align = TextAlign::Center;
+        if (containsUtf16Insensitive(payload, payloadSize, "Scrolling")
+            || !containsUtf16Insensitive(payload, payloadSize, "Timed")) {
+            outStyle->scroll = TextScroll::RollUp;
+            outStyle->scrollEnterOffscreen = true;
+            outStyle->scrollExitOffscreen = true;
+        }
+    }
+    return true;
+}
+
+// Plugin ids sit in the payload as UTF-16 strings like "{...:name}"; every id other than the four
 // effects extractVideoEffects maps is dropped.
 void reportUnsupportedEffects(const uint8_t *payload, qsizetype payloadSize, drift::interchange::InterchangeReport *report)
 {
     if (!report)
         return;
     static const QStringList known = {QStringLiteral("levels"), QStringLiteral("colorcorrector"),
-                                      QStringLiteral("sharpen")};
+                                      QStringLiteral("sharpen"), QStringLiteral("starburstvelvetmatter")};
     static const QRegularExpression nameRe(QStringLiteral("^[A-Za-z][A-Za-z0-9_]{2,39}$"));
     QString run;
     const auto flush = [&]() {
@@ -715,23 +928,23 @@ QString extractPathFromPayload(const uint8_t *data, qsizetype size)
     if (size < 4)
         return {};
 
-    // 1. Search for UTF-16LE Windows drive separator ":\" (0x3a, 0x00, 0x5c, 0x00) or ":/" (0x3a, 0x00, 0x2f, 0x00)
+    // 1. Search for UTF-16LE "META:\" first so "A:\" inside "META:\" is not misread as a drive letter.
+    static const uint8_t kMetaPrefix[12] = { 'M', 0, 'E', 0, 'T', 0, 'A', 0, ':', 0, '\\', 0 };
+    for (qsizetype i = 0; i + 12 <= size; i += 2) {
+        if (std::memcmp(data + i, kMetaPrefix, 12) == 0) {
+            const QString path = readUtf16String(data, size, i);
+            if (!path.isEmpty())
+                return path;
+        }
+    }
+
+    // 2. Search for UTF-16LE Windows drive separator ":\" (0x3a, 0x00, 0x5c, 0x00) or ":/" (0x3a, 0x00, 0x2f, 0x00)
     static const uint8_t kColonBackslash[4] = { 0x3a, 0x00, 0x5c, 0x00 };
     static const uint8_t kColonSlash[4] = { 0x3a, 0x00, 0x2f, 0x00 };
     for (qsizetype i = 0; i + 4 <= size; i += 2) {
         if (std::memcmp(data + i, kColonBackslash, 4) == 0 || std::memcmp(data + i, kColonSlash, 4) == 0) {
             const qsizetype start = (i >= 2) ? (i - 2) : i;
             const QString path = readUtf16String(data, size, start);
-            if (!path.isEmpty())
-                return path;
-        }
-    }
-
-    // 2. Search for UTF-16LE "META:\"
-    static const uint8_t kMetaPrefix[12] = { 'M', 0, 'E', 0, 'T', 0, 'A', 0, ':', 0, '\\', 0 };
-    for (qsizetype i = 0; i + 12 <= size; i += 2) {
-        if (std::memcmp(data + i, kMetaPrefix, 12) == 0) {
-            const QString path = readUtf16String(data, size, i);
             if (!path.isEmpty())
                 return path;
         }
@@ -949,6 +1162,8 @@ Expected<Project> readDataImpl(const QByteArray &data, const QString &sourceDir,
         QPointF textLocation{0.5, 0.5};
         QColor solidColor{0, 0, 0, 255};
         QList<Effect> mediaEffects;
+        quint64 subclipStartTicks = 0;
+        bool subclipReversed = false;
     };
     QMap<quint32, MediaEntry> mediaPool;
     QHash<QString, MediaEntry> nestedEntries;
@@ -982,20 +1197,27 @@ Expected<Project> readDataImpl(const QByteArray &data, const QString &sourceDir,
 
                     const bool isTitles = winPath.contains(QLatin1String("titlesandtext"), Qt::CaseInsensitive)
                                           || findUtf16(payload, payloadSize, "titlesandtext") >= 0;
+                    const bool isCreditRoll = winPath.contains(QLatin1String("creditroll"), Qt::CaseInsensitive)
+                                              || containsUtf16Insensitive(payload, payloadSize, "creditroll");
                     const bool isSolid = winPath.contains(QLatin1String("solidcolor"), Qt::CaseInsensitive)
                                          || winPath.contains(QLatin1String("02FD3B60-986B-11D4"), Qt::CaseInsensitive)
                                          || findUtf16(payload, payloadSize, "solidcolor") >= 0;
 
-                    if (isTitles) {
+                    if (isTitles || isCreditRoll) {
                         MediaEntry entry;
                         entry.isTextGenerator = true;
-                        extractTitlesAndText(payload, payloadSize, &entry.textContent, &entry.textStyle,
-                                             &entry.textScale, &entry.textLocation);
+                        bool okText = false;
+                        if (isCreditRoll)
+                            okText = extractCreditRoll(payload, payloadSize, &entry.textContent, &entry.textStyle);
+                        if (!okText && isTitles) {
+                            extractTitlesAndText(payload, payloadSize, &entry.textContent, &entry.textStyle,
+                                                 &entry.textScale, &entry.textLocation);
+                        }
                         entry.rawFilename = entry.textContent.split(QLatin1Char('\n')).first().trimmed();
                         if (entry.rawFilename.size() > 30)
                             entry.rawFilename = entry.rawFilename.left(30) + QStringLiteral("…");
                         if (entry.rawFilename.isEmpty())
-                            entry.rawFilename = QStringLiteral("Title");
+                            entry.rawFilename = isCreditRoll ? QStringLiteral("Credit Roll") : QStringLiteral("Title");
                         entry.mediaEffects = extractVideoEffects(payload, payloadSize);
                         mediaPool.insert(mid, entry);
                         cpos += alignedSize(csize);
@@ -1089,6 +1311,15 @@ Expected<Project> readDataImpl(const QByteArray &data, const QString &sourceDir,
                     entry.resolvedPath = resolved;
                     entry.assetId = assetId;
                     entry.mediaEffects = extractVideoEffects(payload, payloadSize);
+                    if (winPath.contains(QLatin1String("META:\\SubClip\\"), Qt::CaseInsensitive)) {
+                        static const QRegularExpression subclipRe(
+                            QStringLiteral(R"(\[(\d+)\]\[(\d+)\]\[(\d+)\]\s*$)"));
+                        const QRegularExpressionMatch match = subclipRe.match(winPath);
+                        if (match.hasMatch()) {
+                            entry.subclipStartTicks = match.captured(1).toULongLong();
+                            entry.subclipReversed = (match.captured(3).toUInt() & 1u) != 0;
+                        }
+                    }
                     reportUnsupportedEffects(payload, payloadSize, ctx.report);
                     mediaPool.insert(mid, entry);
 
@@ -1258,6 +1489,8 @@ Expected<Project> readDataImpl(const QByteArray &data, const QString &sourceDir,
                                                                              : QStringLiteral("audio"));
                     }
 
+                    BlendMode trackBlendMode = BlendMode::Normal;
+                    double trackCompositeLevel = 1.0;
                     qsizetype evpos = tpos + 40;
                     const qsizetype evend = tpos + static_cast<qsizetype>(tsize);
                     while (evpos + 40 <= evend) {
@@ -1283,6 +1516,9 @@ Expected<Project> readDataImpl(const QByteArray &data, const QString &sourceDir,
                                     quint64 fadeInTicks = 0;
                                     quint64 fadeOutTicks = 0;
                                     quint64 srcInTicks = 0;
+                                    double eventLevel = 1.0;
+                                    FadeCurve eventFadeInCurve = FadeCurve::Smooth;
+                                    FadeCurve eventFadeOutCurve = FadeCurve::Smooth;
                                     quint32 mid = 0;
                                     quint32 eventId = 0;
 
@@ -1306,6 +1542,15 @@ Expected<Project> readDataImpl(const QByteArray &data, const QString &sourceDir,
                                             if (cpayloadSize >= 152) {
                                                 fadeInTicks = readU64LE(cpayload + 136);
                                                 fadeOutTicks = readU64LE(cpayload + 144);
+                                                if (const auto ci = mapVegasFadeCurve(readI32LE(cpayload + 116), false))
+                                                    eventFadeInCurve = *ci;
+                                                if (const auto co = mapVegasFadeCurve(readI32LE(cpayload + 120), true))
+                                                    eventFadeOutCurve = *co;
+                                            }
+                                            if (cpayloadSize >= 184) {
+                                                const float lvl = readFloatLE(cpayload + 108);
+                                                if (std::isfinite(lvl) && lvl >= 0.0f && lvl <= 1.0f)
+                                                    eventLevel = static_cast<double>(lvl);
                                             }
                                         } else if (std::memcmp(cptr, kChunkEventTake, 16) == 0) {
                                             if (cpayloadSize >= 40) {
@@ -1322,8 +1567,13 @@ Expected<Project> readDataImpl(const QByteArray &data, const QString &sourceDir,
 
                                         bool isNested = false;
                                         QString nestedSeqId;
+                                        quint64 effectiveSrcInTicks = srcInTicks;
                                         if (mediaPool.contains(mid)) {
                                             const MediaEntry &m = mediaPool[mid];
+                                            if (m.subclipStartTicks > 0)
+                                                effectiveSrcInTicks += m.subclipStartTicks;
+                                            if (m.subclipReversed)
+                                                clip.reverse = true;
                                             clip.assetId = m.assetId;
                                             clip.path = m.resolvedPath;
                                             clip.name = QFileInfo(m.resolvedPath).fileName();
@@ -1371,13 +1621,28 @@ Expected<Project> readDataImpl(const QByteArray &data, const QString &sourceDir,
                                                                                         : ClipType::Audio;
                                         }
 
-                                        // Convert 100ns ticks to microseconds
-                                        clip.timelineStart = ticksToUs(startTicks);
-                                        clip.timelineDuration = std::max<TimeUs>(ticksToUs(durTicks), 1);
-                                        clip.srcIn = ticksToUs(srcInTicks);
+                                        // Round 100ns ticks to nearest microsecond from timeline-absolute endpoints so
+                                        // abutting VEGAS events never drift by 1 us across truncation boundaries.
+                                        const TimeUs startUs = ticksToUs(startTicks);
+                                        const TimeUs endUs = (durTicks > std::numeric_limits<quint64>::max() - startTicks)
+                                            ? static_cast<TimeUs>(kMaxTickUs)
+                                            : ticksToUs(startTicks + durTicks);
+                                        clip.timelineStart = startUs;
+                                        clip.timelineDuration = std::max<TimeUs>(endUs > startUs ? endUs - startUs : 1, 1);
+                                        clip.srcIn = ticksToUs(effectiveSrcInTicks);
                                         clip.srcOut = clip.srcIn + clip.timelineDuration;
                                         clip.fadeInUs = std::min(ticksToUs(fadeInTicks), clip.timelineDuration);
                                         clip.fadeOutUs = std::min(ticksToUs(fadeOutTicks), clip.timelineDuration);
+                                        clip.fadeInCurve = eventFadeInCurve;
+                                        clip.fadeOutCurve = eventFadeOutCurve;
+                                        if (eventLevel < 0.9999) {
+                                            if (trackType == TrackType::Video) {
+                                                clip.opacity.setKeyframe(0, eventLevel);
+                                            } else {
+                                                const double cur = clip.volume.isEmpty() ? 1.0 : clip.volume.evaluateAt(0);
+                                                clip.volume.setKeyframe(0, qBound(0.0, cur * eventLevel, 4.0));
+                                            }
+                                        }
 
                                         track.clips.append(clip);
                                         if (eventId > 0) {
@@ -1415,6 +1680,26 @@ Expected<Project> readDataImpl(const QByteArray &data, const QString &sourceDir,
                                 }
                                 apos += alignedSize(asize);
                             }
+                        } else if (trackType == TrackType::Video && evsize >= 40
+                                   && std::memcmp(bytes + evpos, kGuidW64List, 16) == 0
+                                   && std::memcmp(bytes + evpos + 24, kListVideoTrackProps, 16) == 0) {
+                            qsizetype vpos = evpos + 40;
+                            const qsizetype vend = evpos + static_cast<qsizetype>(evsize);
+                            while (vpos + 24 <= vend) {
+                                const uint8_t *vptr = bytes + vpos;
+                                const quint64 vsize = readU64LE(vptr + 16);
+                                if (vsize < 24 || vsize > quint64(vend - vpos))
+                                    break;
+                                if (std::memcmp(vptr, kChunkVideoTrackProps, 16) == 0) {
+                                    parseVideoTrackPropsChunk(vptr + 24, static_cast<qsizetype>(vsize - 24),
+                                                              &trackBlendMode, &trackCompositeLevel, track.name, ctx.report);
+                                }
+                                vpos += alignedSize(vsize);
+                            }
+                        } else if (trackType == TrackType::Video
+                                   && std::memcmp(bytes + evpos, kChunkVideoTrackProps, 16) == 0) {
+                            parseVideoTrackPropsChunk(bytes + evpos + 24, static_cast<qsizetype>(evsize - 24),
+                                                      &trackBlendMode, &trackCompositeLevel, track.name, ctx.report);
                         } else if (std::memcmp(bytes + evpos, kChunkAudioTrackProps, 16) == 0) {
                             const uint8_t *apayload = bytes + evpos + 24;
                             const qsizetype apayloadSize = static_cast<qsizetype>(evsize - 24);
@@ -1432,6 +1717,18 @@ Expected<Project> readDataImpl(const QByteArray &data, const QString &sourceDir,
                             }
                         }
                         evpos += alignedSize(evsize);
+                    }
+
+                    if (trackType == TrackType::Video
+                        && (trackBlendMode != BlendMode::Normal || trackCompositeLevel < 0.9999)) {
+                        for (Clip &c : track.clips) {
+                            if (c.blendMode == BlendMode::Normal && trackBlendMode != BlendMode::Normal)
+                                c.blendMode = trackBlendMode;
+                            if (trackCompositeLevel < 0.9999) {
+                                const double cur = c.opacity.isEmpty() ? 1.0 : c.opacity.evaluateAt(0);
+                                c.opacity.setKeyframe(0, qBound(0.0, cur * trackCompositeLevel, 1.0));
+                            }
+                        }
                     }
 
                     detectTransitionsForTrack(track);
