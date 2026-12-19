@@ -847,6 +847,12 @@ private:
             const int steps = qMax(1, layer.extrudeSteps);
             const double rad = qDegreesToRadians(layer.extrudeAngle);
             const double depth = layer.width * m_scale;
+            // The copies overlap, so the wipe cuts them as one: copy by copy its soft edge would add up.
+            const bool wiped = p.wipeProgress >= 0.0;
+            if (wiped) {
+                applyFragmentWipe(canvas, i);
+                canvas.saveLayer(nullptr, nullptr);
+            }
             for (int k = steps; k >= 1; --k) {
                 const double f = double(k) / steps;
                 QColor c = layer.paint.color.darker(100 + int(layer.extrudeDarken * 100.0 * f));
@@ -856,6 +862,8 @@ private:
                 canvas.drawPath(piece.glyphs, paint);
                 canvas.restore();
             }
+            if (wiped)
+                canvas.restore();
             break;
         }
         }

@@ -305,6 +305,7 @@ private slots:
     void restoresGlState();
     void rasterizeMatchesGpu();
     void fragmentWipeMatchesGpu();
+    void fragmentWipeCutsStackedExtrude();
     void tightLineHeightKeepsDescenders();
     void spokenWordGrowthReservesGaps();
     void cacheServesStaticPainters();
@@ -2122,6 +2123,42 @@ void SkiaTest::fragmentWipeMatchesGpu()
         QVERIFY2(cpu > 50.0 && qAbs(gpu - cpu) < cpu * 0.03,
                  qPrintable(QStringLiteral("%1 px: cpu %2 gpu %3").arg(size).arg(cpu).arg(gpu)));
     }
+}
+
+// The stepped extrusion is wiped with its word, not shown whole from the first frame.
+void SkiaTest::fragmentWipeCutsStackedExtrude()
+{
+    reloadFontCatalog({QString::fromUtf8(DRIFT_TEST_FONTS_DIR)});
+    SKIP_WITHOUT_FONTS();
+    TextStyle style;
+    style.fontFamily = QStringLiteral("Inter");
+    style.pixelSize = 80;
+    TextShadingLayer extrude;
+    extrude.kind = TextLayerKind::Extrude;
+    extrude.width = 14.0;
+    extrude.extrudeSteps = 12;
+    extrude.extrudeAngle = 45.0;
+    extrude.paint.color = Qt::red;
+    style.layers.prepend(extrude);
+    TextAnimator wipe;
+    TextRangeSelector sel;
+    sel.driver = TextSelectorDriver::Stagger;
+    sel.domain = TextSelectorDomain::Words;
+    sel.staggerUs = 0;
+    sel.durationUs = secondsToUs(1.0);
+    sel.ease.kind = TextEaseKind::Linear;
+    wipe.selectors = {sel};
+    wipe.props.wipe.enabled = true;
+    wipe.props.wipe.angleDeg = 0.0;
+    style.animation.in.animators = {wipe};
+    const QString text = QStringLiteral("HHHH");
+    const Clip clip = animatedClip(style, text, secondsToUs(3.0));
+    const QRectF layout(0, 0, 500, 140);
+    const int full = inkOf(skiaTextAt(clip, text, layout, 1.0, secondsToUs(2.0))).count;
+    const int half = inkOf(skiaTextAt(clip, text, layout, 1.0, secondsToUs(0.5))).count;
+    QVERIFY(full > 1000);
+    QCOMPARE(inkOf(skiaTextAt(clip, text, layout, 1.0, 0)).count, 0);
+    QVERIFY2(half > full / 5 && half < full * 4 / 5, qPrintable(QStringLiteral("%1 of %2").arg(half).arg(full)));
 }
 
 void SkiaTest::tightLineHeightKeepsDescenders()
