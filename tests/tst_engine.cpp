@@ -475,6 +475,7 @@ private slots:
     void zeroSizeMaskCoversNothing();
     void blockTextMotionPlaysBehindTheMask();
     void shapeMaskIsSizedToTheClipFrame();
+    void textMaskIsSizedToTheAutomaticBox();
     void inPlaceMaskFollowsTheClipBox();
     void disabledMaskClipDoesNothing();
     void transitionKeepsTranslucentSidesBrightness();
@@ -13339,6 +13340,54 @@ void EngineTest::blockTextMotionPlaysBehindTheMask()
 }
 
 // A stroke outside the shape enlarges its raster; the mask still follows the clip's frame.
+// An automatic text box ignores the stored frame's height (and width); its masks go by the box.
+void EngineTest::textMaskIsSizedToTheAutomaticBox()
+{
+    if (!GpuCompositor::isAvailable())
+        QSKIP("No GPU compositor available");
+    for (const drift::TextLayoutMode mode : {drift::TextLayoutMode::AutoHeight, drift::TextLayoutMode::AutoSize}) {
+        drift::Project project;
+        appendRedBlueShapeTransition(project, QStringLiteral("crossfade"));
+        project.tracks()[0].transitions.clear();
+        project.tracks()[0].clips.resize(1);
+        drift::Clip &text = project.tracks()[0].clips[0];
+        text.type = drift::ClipType::Text;
+        text.textContent = QStringLiteral("HH");
+        text.textStyle.pixelSize = 30;
+        text.textLayoutMode = mode;
+        drift::setSolidFill(text.textStyle, Qt::red);
+        setTestRect(text, 4.0, 4.0, 120.0, 120.0);
+        const auto redRows = [&project] {
+            FrameCompositor compositor;
+            compositor.setProject(&project);
+            const QImage image = compositor.compositeAt(drift::secondsToUs(0.5));
+            int rows = 0;
+            for (int y = 0; y < image.height(); ++y)
+                for (int x = 0; x < image.width(); ++x)
+                    if (qRed(image.pixel(x, y)) > 200) {
+                        ++rows;
+                        break;
+                    }
+            return rows;
+        };
+        const int whole = redRows();
+        QVERIFY(whole > 10);
+        drift::Mask top;
+        top.shape = drift::MaskShape::Rectangle;
+        top.y = 0.25;
+        top.w = 1.0;
+        top.h = 0.5;
+        drift::setLinkedMask(project, 0, 0, top);
+        const int kept = redRows();
+        QVERIFY2(qAbs(kept - whole / 2) <= 5, qPrintable(QStringLiteral("%1 of %2").arg(kept).arg(whole)));
+        // The top quarter of the stored frame is clear of the text; the top quarter of the box is not.
+        top.y = 0.2;
+        top.h = 0.4;
+        drift::setLinkedMask(project, 0, 0, top);
+        QVERIFY(redRows() > 0);
+    }
+}
+
 void EngineTest::shapeMaskIsSizedToTheClipFrame()
 {
     if (!GpuCompositor::isAvailable())

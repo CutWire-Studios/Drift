@@ -2441,9 +2441,9 @@ GpuLayer buildGpuLayer(const drift::Project &project, const drift::Clip &clip,
                                   && (clip.type == drift::ClipType::Text || clip.type == drift::ClipType::Subtitle
                                       || clip.type == drift::ClipType::Shape || drawnInPlace);
     if (masksOnClipFrame) {
-        layer.maskRect = placement.rect;
+        layer.maskRect = textBoundsRect;
         layer.maskRotation = placement.rotation;
-        layer.maskSize = QSize(qMax(1, qRound(w)), qMax(1, qRound(h)));
+        layer.maskSize = QSize(qMax(1, qRound(textBoundsRect.width())), qMax(1, qRound(textBoundsRect.height())));
         if (!editingText && !drawnInPlace)
             applyClipBodyAnimation(clip, timelineUs, w, h, &layer.maskRect, &layer.maskRotation);
     }
@@ -2562,7 +2562,9 @@ GpuLayer buildGpuLayer(const drift::Project &project, const drift::Clip &clip,
             sample.opacity *= block.opacity;
             sample.rotation += block.rotation;
             if (masksOnClipFrame) {
-                sample.maskRect = at.rect;
+                sample.maskRect = QRectF(at.rect.x() + (textBoundsRect.x() - x) * sx,
+                                         at.rect.y() + (textBoundsRect.y() - y) * sy,
+                                         textBoundsRect.width() * sx, textBoundsRect.height() * sy);
                 sample.maskRotation = at.rotation;
                 applyClipBodyAnimation(clip, t, at.rect.width(), at.rect.height(), &sample.maskRect,
                                        &sample.maskRotation);
