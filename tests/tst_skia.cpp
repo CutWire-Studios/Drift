@@ -304,6 +304,7 @@ private slots:
     void splatClipDrawsAtCentre();
     void restoresGlState();
     void rasterizeMatchesGpu();
+    void tightLineHeightKeepsDescenders();
     void cacheServesStaticPainters();
     void compositorRendersVectorLayer();
     void sceneUnchangedAfterSkiaUse();
@@ -2068,6 +2069,24 @@ void SkiaTest::wipeMaskRevealsBottomUp()
     QVERIFY2(h.count > f.count * 0.2 && h.count < f.count * 0.8, qPrintable(describe(h, f)));
     // Bottom revealed first: the half-revealed ink sits lower than the whole block's.
     QVERIFY2(centroidY(half) > centroidY(full) + 5.0, qPrintable(QStringLiteral("%1 vs %2").arg(centroidY(half)).arg(centroidY(full))));
+}
+
+void SkiaTest::tightLineHeightKeepsDescenders()
+{
+    reloadFontCatalog({QString::fromUtf8(DRIFT_TEST_FONTS_DIR)});
+    SKIP_WITHOUT_FONTS();
+    const auto inkHeight = [](double lineHeight) {
+        TextStyle style;
+        style.fontFamily = QStringLiteral("Inter");
+        style.pixelSize = 80;
+        style.lineHeight = lineHeight;
+        const QString text = QStringLiteral("gypq");
+        const double height = text::naturalTextSize(text, style, 400.0).height();
+        return inkOf(skiaText(textClip(style, text), text, QRectF(0, 0, 400, height), 1.0, -1, nullptr)).bbox.height();
+    };
+    const int loose = inkHeight(1.2);
+    QVERIFY(loose > 40);
+    QVERIFY2(qAbs(inkHeight(0.6) - loose) <= 1, qPrintable(QStringLiteral("%1 vs %2").arg(inkHeight(0.6)).arg(loose)));
 }
 
 // The typewriter caret appears after the last typed character and blinks.

@@ -1385,6 +1385,11 @@ TextPainterResult makeTextPainter(const TextPaintRequest &request)
                             + env.maxGrow * qMax(request.layoutRect.width(), request.layoutRect.height()) * 0.5
                             + env.maxExtraPx;
     double bleed = (text::bleedFor(style) + style.pixelSize * (maxWordScale - 1.0)) * scale + envelope;
+    // Under a tight line height the last line's descenders hang below the block the layout measured.
+    if (const auto &paragraph = request.set->paragraph; paragraph && !paragraph->lineBaseline.isEmpty()) {
+        bleed += qMax(0.0, paragraph->lineBaseline.last() + paragraph->lineDescent.last()
+                               - (paragraph->blockTop + paragraph->naturalHeight));
+    }
     bleed += qMax(qAbs(request.frameBackgroundOffset.x()), qAbs(request.frameBackgroundOffset.y()));
     const double worldScale = request.worldScale > 0.0 ? request.worldScale : scale;
     bool longShadow = false;
