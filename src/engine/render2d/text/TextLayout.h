@@ -158,6 +158,10 @@ struct LayoutCacheStats { quint64 hits = 0; quint64 misses = 0; };
 LayoutCacheStats layoutCacheStats();
 void resetLayoutCacheStats();
 
+// The largest size the word being spoken is painted at, as a factor of the size it is laid out in:
+// the Karaoke accent's scale, the loop's Karaoke animators and the Active role's emphasis together.
+double spokenWordGrowth(const TextStyle &style);
+
 // The split the animators need: characters when any selector works per character (or the line
 // is bent, which places glyphs one at a time), else whole words.
 WordSplit splitFor(const textanim::ResolvedSlots &resolved, const TextStyle &style);

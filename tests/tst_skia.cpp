@@ -306,6 +306,7 @@ private slots:
     void rasterizeMatchesGpu();
     void fragmentWipeMatchesGpu();
     void tightLineHeightKeepsDescenders();
+    void spokenWordGrowthReservesGaps();
     void cacheServesStaticPainters();
     void compositorRendersVectorLayer();
     void sceneUnchangedAfterSkiaUse();
@@ -2139,6 +2140,35 @@ void SkiaTest::tightLineHeightKeepsDescenders()
     const int loose = inkHeight(1.2);
     QVERIFY(loose > 40);
     QVERIFY2(qAbs(inkHeight(0.6) - loose) <= 1, qPrintable(QStringLiteral("%1 vs %2").arg(inkHeight(0.6)).arg(loose)));
+}
+
+// The spoken word is enlarged over the layout, so the layout leaves the room it grows into.
+void SkiaTest::spokenWordGrowthReservesGaps()
+{
+    reloadFontCatalog({QString::fromUtf8(DRIFT_TEST_FONTS_DIR)});
+    SKIP_WITHOUT_FONTS();
+    TextStyle style;
+    style.fontFamily = QStringLiteral("Inter");
+    style.pixelSize = 60;
+    style.wordWrap = false;
+    style.accent.rule = WordAccentRule::Karaoke;
+    const QString text = QStringLiteral("Sing along with me");
+    const auto wordsOf = [&](const TextStyle &s) {
+        return text::layoutStyledText(text, s, 1.0, 900.0, 100.0, text::WordSplit::Whole).words;
+    };
+    const QList<text::StyledWord> plain = wordsOf(style);
+    QCOMPARE(plain.size(), 4);
+    style.accent.sizeScale = 1.2;
+    QCOMPARE(text::spokenWordGrowth(style), 1.2);
+    const QList<text::StyledWord> roomy = wordsOf(style);
+    QCOMPARE(roomy.size(), 4);
+    for (int i = 0; i + 1 < roomy.size(); ++i) {
+        const QRectF a = roomy.at(i).cellRect, b = roomy.at(i + 1).cellRect;
+        QVERIFY(qAbs(a.width() - plain.at(i).cellRect.width()) < 1.0);
+        const double space = plain.at(i + 1).cellRect.left() - plain.at(i).cellRect.right();
+        const double left = b.left() - a.right() - qMax(a.width(), b.width()) * 0.1;
+        QVERIFY2(left > space * 0.45, qPrintable(QStringLiteral("gap %1: %2 of %3").arg(i).arg(left).arg(space)));
+    }
 }
 
 // The typewriter caret appears after the last typed character and blinks.

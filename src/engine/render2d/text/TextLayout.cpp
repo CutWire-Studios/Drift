@@ -86,7 +86,7 @@ quint64 layoutKey(const QString &text, const drift::TextStyle &s, double wrapWid
     return qHashMulti(0, text, roles, markHash, s.fontFamily, s.pixelSize, s.fontWeight, s.italic, static_cast<int>(s.align),
                       static_cast<int>(s.valign), s.wraps(), s.lineHeight, s.letterSpacing,
                       static_cast<int>(s.textCase),
-                      static_cast<int>(a.rule), a.n, a.phase, qRound(wrapWidth * 4.0),
+                      static_cast<int>(a.rule), a.n, a.phase, spokenWordGrowth(s), qRound(wrapWidth * 4.0),
                       qRound(blockHeight * 4.0), qRound(renderScale * 1000.0), static_cast<int>(split));
 }
 
@@ -360,7 +360,7 @@ TextLayoutResult layoutStyledText(const QString &text, const drift::TextStyle &s
     }
 
     // Each word's role, and the size / face variant it is shaped in. Active never reflows: its look
-    // is painted over the layout, so it is laid out as Base.
+    // is painted over the layout, so it is laid out as Base, with room left around it (gapExtra).
     const int ruleRole = drift::wordAccentRuleRole(style.accent.rule);
     QList<int> wordRole;
     wordRole.reserve(ranges.size());
@@ -463,14 +463,14 @@ TextLayoutResult layoutStyledText(const QString &text, const drift::TextStyle &s
             variantAt[p] = variantOfWord.at(wi);
     }
 
-    const auto styleFor = [&](int variant, bool emoji) {
+    const auto styleFor = [&](int variant, bool emoji, double extraSpacing) {
         const Variant &v = variants.at(variant);
-        return emoji ? makeTextStyle(emojiFamily, 400, false, v.px, letterSpacing)
-                     : makeTextStyle(v.font.family, v.font.weight, v.font.italic, v.px, letterSpacing);
+        return emoji ? makeTextStyle(emojiFamily, 400, false, v.px, letterSpacing + extraSpacing)
+                     : makeTextStyle(v.font.family, v.font.weight, v.font.italic, v.px, letterSpacing + extraSpacing);
     };
 
     skt::ParagraphStyle paragraphStyle;
-    paragraphStyle.setTextStyle(styleFor(0, false));
+    paragraphStyle.setTextStyle(styleFor(0, false, 0.0));
     // Alignment is applied by hand below, so it stays correct with NoWrap, where the natural text
     // can be wider than the box.
     paragraphStyle.setTextAlign(skt::TextAlign::kLeft);
@@ -478,19 +478,48 @@ TextLayoutResult layoutStyledText(const QString &text, const drift::TextStyle &s
     paragraphStyle.setApplyRoundingHack(false);
 
     static const sk_sp<SkUnicode> unicode = SkUnicodes::ICU::Make();
-    std::unique_ptr<skt::ParagraphBuilder> builder = skt::ParagraphBuilder::make(paragraphStyle, collection, unicode);
-    for (int start = 0; start < source.size();) {
-        const int variant = variantAt.at(start);
-        const bool emoji = emojiAt.at(start);
-        int end = start + 1;
-        while (end < source.size() && variantAt.at(end) == variant && emojiAt.at(end) == emoji)
-            ++end;
-        builder->pushStyle(styleFor(variant, emoji));
-        builder->addText(utf8.text.data() + utf8.u8At.at(start), size_t(utf8.u8At.at(end) - utf8.u8At.at(start)));
-        builder->pop();
-        start = end;
+    QList<double> gapExtra(source.size(), 0.0); // added after the character, on spaces only
+    const auto buildParagraph = [&] {
+        std::unique_ptr<skt::ParagraphBuilder> builder =
+            skt::ParagraphBuilder::make(paragraphStyle, collection, unicode);
+        for (int start = 0; start < source.size();) {
+            const int variant = variantAt.at(start);
+            const bool emoji = emojiAt.at(start);
+            const double extra = gapExtra.at(start);
+            int end = start + 1;
+            while (end < source.size() && variantAt.at(end) == variant && emojiAt.at(end) == emoji
+                   && gapExtra.at(end) == extra)
+                ++end;
+            builder->pushStyle(styleFor(variant, emoji, extra));
+            builder->addText(utf8.text.data() + utf8.u8At.at(start), size_t(utf8.u8At.at(end) - utf8.u8At.at(start)));
+            builder->pop();
+            start = end;
+        }
+        return std::shared_ptr<skt::Paragraph>(builder->Build());
+    };
+    std::shared_ptr<skt::Paragraph> paragraph = buildParagraph();
+
+    // The word being spoken is enlarged about its centre at paint time. Widen the gaps it would grow
+    // over, so at least half a space stays clear whichever neighbour is active.
+    if (const double growth = spokenWordGrowth(style); growth > 1.0 && ranges.size() > 1) {
+        paragraph->layout(1.0e6f);
+        const auto widthOf = [&](int from, int to) {
+            double width = 0.0;
+            for (const skt::TextBox &box : paragraph->getRectsForRange(
+                     unsigned(from), unsigned(to), skt::RectHeightStyle::kTight, skt::RectWidthStyle::kTight))
+                width += box.rect.width();
+            return width;
+        };
+        for (int i = 0; i + 1 < ranges.size(); ++i) {
+            const int gapStart = ranges.at(i).start + ranges.at(i).length;
+            const int next = ranges.at(i + 1).start;
+            if (source.at(gapStart) == QLatin1Char('\n') || source.at(gapStart) == QChar::LineSeparator)
+                continue;
+            const double widest = qMax(widthOf(ranges.at(i).start, gapStart), widthOf(next, next + ranges.at(i + 1).length));
+            gapExtra[gapStart] = qMax(0.0, widest * (growth - 1.0) * 0.5 - widthOf(gapStart, next) * 0.5);
+        }
+        paragraph = buildParagraph();
     }
-    std::shared_ptr<skt::Paragraph> paragraph = builder->Build();
     paragraph->layout(style.wraps() ? float(qMax(1.0, wrapWidth)) : 1.0e6f);
 
     std::vector<skt::LineMetrics> lines;
@@ -1364,6 +1393,29 @@ bool styleFollowsWordTiming(const drift::TextStyle &style, const drift::textanim
                 if (sel.driver == drift::TextSelectorDriver::Karaoke)
                     return true;
     return false;
+}
+
+double spokenWordGrowth(const drift::TextStyle &style)
+{
+    const auto growthOf = [](const QList<drift::TextAnimator> &animators, bool karaokeOnly) {
+        double growth = 1.0;
+        for (const drift::TextAnimator &a : animators) {
+            const bool karaoke = std::any_of(a.selectors.begin(), a.selectors.end(), [](const drift::TextRangeSelector &s) {
+                return s.driver == drift::TextSelectorDriver::Karaoke;
+            });
+            if (a.enabled && (karaoke || !karaokeOnly))
+                growth *= qMax(1.0, a.props.scaleX.maxAbs() / 100.0);
+        }
+        return growth;
+    };
+    double growth = growthOf(drift::resolveTextAnimation(style.animation).resolved.loop, true);
+    if (style.accent.rule == drift::WordAccentRule::Karaoke) {
+        growth *= qMax(1.0, drift::textRoleStyle(style, drift::kRoleActive).scale);
+        for (const RoleEmphasis &e : roleEmphasisFor(style))
+            if (e.role == drift::kRoleActive)
+                growth *= growthOf(e.resolved.loop, false);
+    }
+    return growth;
 }
 
 QList<RoleEmphasis> roleEmphasisFor(const drift::TextStyle &style)
