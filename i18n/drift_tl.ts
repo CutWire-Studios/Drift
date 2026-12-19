@@ -4798,6 +4798,22 @@
         <translation>Rine-reverse ang video…</translation>
     </message>
     <message>
+        <source>Ignore camera</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Follow camera</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clip ignores the camera</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clip follows the camera</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Change motion blur</source>
         <translation type="unfinished"></translation>
     </message>
@@ -36950,6 +36966,14 @@ Kung nag-i-stutter ang playback, subukan ang isa pa.</translation>
     <message>
         <source>Rotate the clip in 3D and move it in depth, with 3D grips on the preview. Turning it off flattens the clip again.</source>
         <translation>Paikutin ang clip sa 3D at igalaw ito sa lalim, na may mga 3D grip sa preview. Kapag ini-off ito, magiging patag muli ang clip.</translation>
+    </message>
+    <message>
+        <source>Ignore camera</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Keep this clip fixed on screen while the scene camera moves. Transform layers above it still apply.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Motion blur</source>

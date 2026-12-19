@@ -4770,6 +4770,22 @@
         <translation>ビデオを逆再生中…</translation>
     </message>
     <message>
+        <source>Ignore camera</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Follow camera</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clip ignores the camera</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clip follows the camera</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Change motion blur</source>
         <translation type="unfinished"></translation>
     </message>
@@ -36810,6 +36826,14 @@ If playback stutters, try another.</source>
     <message>
         <source>Rotate the clip in 3D and move it in depth, with 3D grips on the preview. Turning it off flattens the clip again.</source>
         <translation>クリップを 3D で回転させ、奥行き方向に移動します。プレビュー上に 3D グリップが表示されます。オフにするとクリップは再び平面になります。</translation>
+    </message>
+    <message>
+        <source>Ignore camera</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Keep this clip fixed on screen while the scene camera moves. Transform layers above it still apply.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Motion blur</source>

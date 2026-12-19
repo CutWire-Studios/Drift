@@ -4802,6 +4802,22 @@
         <translation>Vidéo en cours d&apos;inversion…</translation>
     </message>
     <message>
+        <source>Ignore camera</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Follow camera</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clip ignores the camera</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clip follows the camera</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Change motion blur</source>
         <translation type="unfinished"></translation>
     </message>
@@ -36952,6 +36968,14 @@ En cas de saccades à la lecture, essayez un autre mode.</translation>
     <message>
         <source>Rotate the clip in 3D and move it in depth, with 3D grips on the preview. Turning it off flattens the clip again.</source>
         <translation>Faites pivoter le clip en 3D et déplacez-le en profondeur avec les poignées 3D sur l’aperçu. Désactiver cette option aplatit à nouveau le clip.</translation>
+    </message>
+    <message>
+        <source>Ignore camera</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Keep this clip fixed on screen while the scene camera moves. Transform layers above it still apply.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Motion blur</source>
