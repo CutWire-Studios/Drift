@@ -3173,6 +3173,7 @@ qt_add_qml_module(drift
         src/qml/components/shell/VideoSizeControls.qml
         src/qml/components/dialogs/ProjectPropertiesDialog.qml
         src/qml/components/dialogs/ProjectHealthDialog.qml
+        src/qml/components/dialogs/RelinkMediaDialog.qml
         src/qml/components/shell/SettingsPane.qml
         src/qml/components/android/SheetActionRow.qml
         src/qml/components/android/SheetActionTile.qml
