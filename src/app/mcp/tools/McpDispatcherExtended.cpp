@@ -3294,6 +3294,33 @@ QJsonObject McpDispatcher::opSetTextAnimation(const SetTextAnimationArgs &args)
                    && !drift::TextAnimationPresetCatalog::instance().presetForId(preset))
             return err("bad_args", QStringLiteral("unknown preset '%1'; see list_text_animations").arg(preset));
     }
+    if (!args.animators) {
+        const drift::TextAnimationSet &set =
+            m_controller->project()->tracks().at(ref.track).clips.at(ref.clip).textStyle.animation;
+        const QString preset = args.preset ? *args.preset
+                               : which == QLatin1String("in")  ? set.in.presetId
+                               : which == QLatin1String("out") ? set.out.presetId
+                                                               : set.loop.presetId;
+        for (const drift::TextAnimationPresetView &view : m_controller->textAnimationPresets(which)) {
+            if (view.id != preset)
+                continue;
+            QStringList locked;
+            if (args.unit && view.unitLocked)
+                locked.append(QStringLiteral("unit"));
+            if (args.order && view.orderLocked)
+                locked.append(QStringLiteral("order"));
+            if (args.ease && view.easeLocked)
+                locked.append(QStringLiteral("ease"));
+            if (args.stagger && view.staggerLocked)
+                locked.append(QStringLiteral("stagger"));
+            if (args.duration && view.durationLocked)
+                locked.append(QStringLiteral("duration"));
+            if (!locked.isEmpty())
+                return err("bad_args", QStringLiteral("preset '%1' locks %2; see its flags in list_text_animations")
+                                           .arg(preset, locked.join(QStringLiteral(", "))));
+            break;
+        }
+    }
     m_controller->patchTextAnimationSlot(ref.track, ref.clip, which, patch);
     return ok(clipFeedback(ref, {{QStringLiteral("which"), which}}));
 }

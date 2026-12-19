@@ -15,8 +15,6 @@
     "ease": "easeOut"
   },
   "flags": {
-    "unitLocked": true,
-    "orderLocked": true,
     "mirrorForOut": false
   },
   "params": [

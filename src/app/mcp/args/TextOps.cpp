@@ -479,8 +479,8 @@ void addTextOps(QList<RegisteredOp> &ops)
         .description = "Set one of the three animation slots. `preset` picks a preset (a different id resets the "
                        "params to its defaults unless keepControls is true; \"none\" clears). `duration`, "
                        "`stagger`, `unit`, `order`, `ease` and `params` then fine-tune it — check the preset's "
-                       "flags from list_text_animations first: unitLocked/orderLocked/easeLocked/durationLocked "
-                       "mean that control is ignored. `animators` installs an inline AE-style animator tree "
+                       "flags from list_text_animations first: setting a control the preset locks (unitLocked, "
+                       "orderLocked, easeLocked, staggerLocked, durationLocked) fails bad_args. `animators` installs an inline AE-style animator tree "
                        "instead of a preset (expert). Loop slots take `period` (0 = one pass over the whole clip: "
                        "hold motion like tracking-drift) and `amount`. `preset` may be an \"anim:<packageId>\" GLSL "
                        "package from list_text_animations. Fails type_mismatch on a non-text clip.",

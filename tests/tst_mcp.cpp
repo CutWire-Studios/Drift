@@ -14196,6 +14196,27 @@ void McpTest::textOpsRejectWrongClipKindAndUnknownPreset()
                                      onShape("apply_text_style_to_all", {})})
         QCOMPARE(reply.value(QStringLiteral("error")).toString(), QStringLiteral("type_mismatch"));
 
+    // A control the preset locks is refused by name, whether the preset comes with the call or is
+    // already in the slot; wipe takes any unit.
+    const auto animate = [&](QJsonObject args) {
+        args.insert(QStringLiteral("clip"), textId);
+        args.insert(QStringLiteral("which"), QStringLiteral("in"));
+        return dispatcher.applyOne(QStringLiteral("set_text_animation"), args);
+    };
+    QVERIFY(animate({{QStringLiteral("preset"), QStringLiteral("wipe")}, {QStringLiteral("unit"), QStringLiteral("line")}})
+                .value(QStringLiteral("ok")).toBool());
+    for (const QJsonObject &args : {QJsonObject{{QStringLiteral("preset"), QStringLiteral("stamp")}, {QStringLiteral("unit"), QStringLiteral("word")}},
+                                    QJsonObject{{QStringLiteral("preset"), QStringLiteral("stamp")}},
+                                    QJsonObject{{QStringLiteral("unit"), QStringLiteral("word")}}}) {
+        const QJsonObject reply = animate(args);
+        const bool locked = args.contains(QStringLiteral("unit"));
+        QCOMPARE(reply.value(QStringLiteral("ok")).toBool(), !locked);
+        if (locked) {
+            QCOMPARE(reply.value(QStringLiteral("error")).toString(), QStringLiteral("bad_args"));
+            QVERIFY(reply.value(QStringLiteral("detail")).toString().contains(QStringLiteral("locks unit")));
+        }
+    }
+
     // list_text_presets says enough to pick a pack without applying it.
     const QJsonObject presets = dispatcher.applyOne(QStringLiteral("list_text_presets"), {{QStringLiteral("q"), QStringLiteral("hormozi")}});
     QCOMPARE(presets.value(QStringLiteral("n")).toInt(), 1);
