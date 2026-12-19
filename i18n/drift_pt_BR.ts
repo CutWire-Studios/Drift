@@ -33637,11 +33637,19 @@ Se a reprodução travar, experimente outro.</translation>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Auto size</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Auto height</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Fixed box</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The box fits the text and never wraps it. Drag a side handle to set a width.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
