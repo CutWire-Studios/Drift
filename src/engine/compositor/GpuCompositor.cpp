@@ -301,8 +301,15 @@ uniform float u_seed;
 uniform float u_invert;
 uniform float u_alphaChannel; // 1 => coverage is the media's alpha, not its luma
 uniform int u_op;             // 0 add, 1 subtract, 2 intersect
+uniform mat3 u_coverMatrix;   // layer uv -> the masks' frame uv
+uniform float u_coverClip;    // 1 => nothing is covered outside the masks' frame
 void main() {
-    vec4 cover = texture(u_cover, v_texCoord);
+    vec2 coverUv = (u_coverMatrix * vec3(v_texCoord, 1.0)).xy;
+    vec4 cover = texture(u_cover, coverUv);
+    if (u_coverClip > 0.5) {
+        vec2 inside = step(vec2(0.0), coverUv) * step(coverUv, vec2(1.0));
+        cover *= inside.x * inside.y;
+    }
     // Parametric coverage is written to all three channels, so .r is the value either way.
     // Media placed over black arrives premultiplied, which leaves .a usable for a cutout PNG.
     float c = mix(cover.r, cover.a, u_alphaChannel);
@@ -1426,6 +1433,8 @@ GlTarget promoteMaskMedia(GlRuntime &rt, QOpenGLExtraFunctions *gl, const MaskMe
 // media's rect.
 int soleMediaIndex(const GpuLayer &layer)
 {
+    if (!layer.maskRect.isNull())
+        return -1;
     int found = -1;
     for (int i = 0; i < layer.masks.size(); ++i) {
         const drift::Mask &mask = layer.masks.at(i);
@@ -1579,6 +1588,25 @@ void featherCoverage(GlRuntime &rt, QOpenGLExtraFunctions *gl, GlTarget &coverag
     cleanup();
 }
 
+// Layer uv -> the uv of the masks' frame (GpuLayer::maskRect), for a layer target of `size` without
+// its padding. `rect` includes the padding, the masks do not.
+QTransform maskFrameMatrix(const GpuLayer &layer, const QSize &size)
+{
+    const auto uvToCanvas = [&layer](const QRectF &rect, double rotation) {
+        QTransform t;
+        t.translate(rect.center().x(), rect.center().y());
+        t.rotate(rotation);
+        t.scale(layer.flipH ? -rect.width() : rect.width(), layer.flipV ? -rect.height() : rect.height());
+        t.translate(-0.5, -0.5);
+        return t;
+    };
+    QRectF content = layer.rect;
+    content.setWidth(layer.rect.width() * size.width() / (size.width() + 2 * layer.contentPad.x()));
+    content.setHeight(layer.rect.height() * size.height() / (size.height() + 2 * layer.contentPad.y()));
+    content.moveCenter(layer.rect.center());
+    return uvToCanvas(content, layer.rotation) * uvToCanvas(layer.maskRect, layer.maskRotation).inverted();
+}
+
 // Folds the whole stack into one coverage target on the GPU. Returns an invalid target when
 // nothing contributes, in which case the layer draws unmasked.
 //
@@ -1599,6 +1627,9 @@ GlTarget composeMaskTarget(GlRuntime &rt, QOpenGLExtraFunctions *gl, const GpuLa
         if (t.isValid())
             rt.releaseTarget(std::move(t));
     };
+
+    const bool ownFrame = !layer.maskRect.isEmpty();
+    const QTransform coverMatrix = ownFrame ? maskFrameMatrix(layer, size) : QTransform();
 
     GlTarget accum;
     bool seeded = false;
@@ -1696,6 +1727,10 @@ GlTarget composeMaskTarget(GlRuntime &rt, QOpenGLExtraFunctions *gl, const GpuLa
                                   ? 1.f
                                   : 0.f);
         fold->setUniformValue("u_op", int(mask.op));
+        fold->setUniformValue("u_coverMatrix", coverMatrix);
+        // Bars and Split run on past the frame's edges.
+        const bool endless = mask.shape == drift::MaskShape::Bars || mask.shape == drift::MaskShape::Split;
+        fold->setUniformValue("u_coverClip", ownFrame && !endless ? 1.f : 0.f);
         gl->glActiveTexture(GL_TEXTURE0);
         gl->glBindTexture(GL_TEXTURE_2D, accum.isValid() ? accum.texture() : 0);
         gl->glActiveTexture(GL_TEXTURE1);
@@ -2154,6 +2189,9 @@ GlTarget renderIsolatedLayer(GlRuntime &rt, QOpenGLExtraFunctions *gl, const Gpu
         // fewer, evenly spread samples keep the rounding from banding the sum.
         const int count = floatSum ? path.count : qMin(path.count, 8);
         GpuLayer posed = base;
+        // A mask that stays put while the layer moves falls differently on it in every sample.
+        const bool sharesMask = std::none_of(path.samples.begin(), path.samples.begin() + path.count,
+                                             [](const GpuMotionSample &s) { return !s.maskRect.isNull(); });
         GlTarget mask;
         LayerSampling sampling;
         for (int k = 0; k < count; ++k) {
@@ -2167,8 +2205,10 @@ GlTarget renderIsolatedLayer(GlRuntime &rt, QOpenGLExtraFunctions *gl, const Gpu
             posed.viewProj = sample.viewProj;
             posed.viewActive = sample.viewActive;
             posed.opacity = sample.opacity / count;
+            posed.maskRect = sample.maskRect;
+            posed.maskRotation = sample.maskRotation;
             drawLayerOnCanvas(rt, gl, isolated, source, posed, drift::BlendMode::Normal, canvasSize, nullptr,
-                              CanvasWrite::Add, 0u, ViewPass::None, &mask, &sampling);
+                              CanvasWrite::Add, 0u, ViewPass::None, sharesMask ? &mask : nullptr, &sampling);
         }
         if (mask.isValid())
             rt.releaseTarget(std::move(mask));

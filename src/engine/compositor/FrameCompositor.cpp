@@ -2410,6 +2410,13 @@ GpuLayer buildGpuLayer(const drift::Project &project, const drift::Clip &clip,
     if (!layer.hasPixels())
         return layer;
 
+    // Whole-block text motion plays behind the clip's masks; the clip's own animation carries them along.
+    if (!laneMasks.isEmpty() && !restRect.isNull() && (destRect != restRect || rotation != placement.rotation)) {
+        layer.maskRect = restRect;
+        layer.maskRotation = placement.rotation;
+        if (!editingText)
+            applyClipBodyAnimation(clip, timelineUs, w, h, &layer.maskRect, &layer.maskRotation);
+    }
     if (restRect.isNull())
         restRect = destRect;
     if (!editingText && !solidText)
@@ -2516,6 +2523,7 @@ GpuLayer buildGpuLayer(const drift::Project &project, const drift::Clip &clip,
                 block.dx += scroll.x();
                 block.dy += scroll.y();
             }
+            const QRectF unmoved = sample.rect;
             sample.rect.translate(block.dx, block.dy);
             if (!qFuzzyCompare(block.scale, 1.0)) {
                 const QPointF centre = sample.rect.center();
@@ -2524,6 +2532,12 @@ GpuLayer buildGpuLayer(const drift::Project &project, const drift::Clip &clip,
             }
             sample.opacity *= block.opacity;
             sample.rotation += block.rotation;
+            if (!laneMasks.isEmpty() && (sample.rect != unmoved || sample.rotation != at.rotation)) {
+                sample.maskRect = unmoved;
+                sample.maskRotation = at.rotation;
+                applyClipBodyAnimation(clip, t, at.rect.width(), at.rect.height(), &sample.maskRect,
+                                       &sample.maskRotation);
+            }
             applyClipBodyAnimation(clip, t, at.rect.width(), at.rect.height(), &sample.rect, &sample.rotation);
             if (posed)
                 sample.pose3d = drift::clipPoseAt(clip, t - clip.timelineStart, renderScale, projectHeight);

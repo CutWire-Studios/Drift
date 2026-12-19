@@ -473,6 +473,7 @@ private slots:
     void laneMasksAndEffectsHoldThroughTransition();
     void lineStrokeKeepsItsWidthWhenShortened();
     void zeroSizeMaskCoversNothing();
+    void blockTextMotionPlaysBehindTheMask();
     void transitionKeepsTranslucentSidesBrightness();
     void fontCatalogLoadsFamilies();
     void fontForStyleResolvesRequestedFace();
@@ -13277,6 +13278,58 @@ void EngineTest::zeroSizeMaskCoversNothing()
                 QCOMPARE(qGray(alpha.pixel(x, y)), 0);
         mask.invert = true;
         QCOMPARE(qGray(drift::maskAlphaMap(mask, 64, 64).pixel(32, 32)), 255);
+    }
+}
+
+// Text sliding into place comes out from behind a mask on the clip, with and without motion blur.
+void EngineTest::blockTextMotionPlaysBehindTheMask()
+{
+    if (!GpuCompositor::isAvailable())
+        QSKIP("No GPU compositor available");
+    drift::Project project;
+    appendRedBlueShapeTransition(project, QStringLiteral("crossfade"));
+    project.tracks()[0].transitions.clear();
+    drift::Clip &text = project.tracks()[0].clips[0];
+    text.type = drift::ClipType::Text;
+    text.textContent = QStringLiteral("HHHH");
+    drift::setSolidFill(text.textStyle, Qt::white);
+    text.textStyle.pixelSize = 40;
+    drift::TextAnimator slide;
+    drift::TextRangeSelector sel;
+    sel.driver = drift::TextSelectorDriver::Stagger;
+    sel.domain = drift::TextSelectorDomain::All;
+    sel.staggerUs = 0;
+    sel.durationUs = drift::secondsToUs(1.0);
+    sel.ease.kind = drift::TextEaseKind::Linear;
+    slide.selectors = {sel};
+    slide.props.position.y = drift::TextAnimParam{60.0};
+    text.textStyle.animation.in.animators = {slide};
+
+    const auto litBelow = [&project](double at, int fromY) {
+        FrameCompositor compositor;
+        compositor.setProject(&project);
+        const QImage frame = compositor.compositeAt(drift::secondsToUs(at));
+        int lit = 0;
+        for (int y = fromY; y < frame.height(); ++y)
+            for (int x = 0; x < frame.width(); ++x)
+                lit += qGreen(frame.pixel(x, y)) > 60;
+        return lit;
+    };
+    // The text rests across the middle, so half a second in it sits about 30 px lower.
+    QVERIFY(litBelow(0.5, 84) > 50);
+
+    // The mask's frame is the text raster with its animation bleed, so this band is about 27 px tall.
+    drift::Mask window;
+    window.shape = drift::MaskShape::Rectangle;
+    window.w = 1.0;
+    window.h = 0.1;
+    drift::setLinkedMask(project, 0, 0, window);
+    for (const bool blur : {false, true}) {
+        project.tracks()[0].clips[0].motionBlur.enabled = blur;
+        QCOMPARE(litBelow(0.5, 84), 0);
+        QCOMPARE(litBelow(0.8, 84), 0);
+        QVERIFY(litBelow(0.8, 0) > 50);
+        QVERIFY(litBelow(1.5, 0) > litBelow(0.8, 0));
     }
 }
 

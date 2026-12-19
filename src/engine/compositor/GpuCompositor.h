@@ -125,6 +125,8 @@ struct GpuMotionSample
     QMatrix4x4 viewProj;
     bool viewActive = false;
     double opacity = 1.0;
+    QRectF maskRect; // as on GpuLayer
+    double maskRotation = 0.0;
 };
 
 // The poses a motion-blurred layer is drawn at and averaged over. Fixed capacity, so a blurred
@@ -169,6 +171,10 @@ struct GpuLayer
     QList<MaskMediaFrame> maskMedia;
     // Parallel to maskMedia: a brush fix for this frame (gray = coverage, alpha = painted), else null.
     QList<QImage> maskPatch;
+    // Where the masks' frame sits when it is not the layer's own rect: whole-block text motion moves
+    // the text behind a mask that stays at the rest pose. Null: the masks move with the layer.
+    QRectF maskRect;
+    double maskRotation = 0.0;
     // The decontaminated foreground, when a lone media mask carries one. Single rather than
     // index-parallel: it replaces the layer's colour outright, which only makes sense when one
     // media mask owns the coverage — see soleMediaIndex.
