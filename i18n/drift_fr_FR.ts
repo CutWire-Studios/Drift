@@ -19353,6 +19353,22 @@
         <translation>La piste est verrouillée</translation>
     </message>
     <message>
+        <source>Selected path is not a folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The media bin isn&apos;t available. Nothing was relinked</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Relink missing media</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A locked track holds a clip using these files; unlock it and try again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Sub-clip added</source>
         <translation>Sous-clip ajouté</translation>
     </message>
@@ -23147,12 +23163,8 @@ En cas de saccades à la lecture, essayez un autre mode.</translation>
         <translation>Supprimer les ressources inutilisées…</translation>
     </message>
     <message>
-        <source>Relink folder…</source>
-        <translation>Relier le dossier…</translation>
-    </message>
-    <message>
-        <source>Search folder for missing media…</source>
-        <translation>Rechercher les médias manquants dans un dossier…</translation>
+        <source>Relink missing media…</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -24677,6 +24689,141 @@ En cas de saccades à la lecture, essayez un autre mode.</translation>
     <message>
         <source>Auto-saved: %1</source>
         <translation>Sauvegarde automatique : %1</translation>
+    </message>
+</context>
+<context>
+    <name>RelinkMediaDialog</name>
+    <message>
+        <source>Relink missing media</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Keep offline</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>Relinked %n file(s), %1 still missing</source>
+        <translation type="unfinished">
+            <numerusform>%n fichier relié, %1 encore manquant</numerusform>
+            <numerusform>%n fichiers reliés, %1 encore manquants</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Relinked %n file(s)</source>
+        <translation type="unfinished">
+            <numerusform>%n fichier reconnecté</numerusform>
+            <numerusform>%n fichiers reconnectés</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Search folder…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Search a folder and its subfolders recursively for missing media</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Search folder for missing media</source>
+        <translation type="unfinished">Rechercher les médias manquants dans un dossier</translation>
+    </message>
+    <message>
+        <source>Prefix remap</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Replace an old drive or folder prefix across all missing files</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Match transcoded</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Match files with the same name but a different media extension (e.g. .avi to .mov)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Ignore size</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Allow matches whose file size differs from the original</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Old folder (e.g. D:/Footage)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>New folder (e.g. /mnt/Jellyfish/Footage)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Browse…</source>
+        <translation type="unfinished">Parcourir…</translation>
+    </message>
+    <message>
+        <source>New folder</source>
+        <translation type="unfinished">Nouveau dossier</translation>
+    </message>
+    <message>
+        <source>Match</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Scanning… %1 files checked, %2 matched</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation type="unfinished">Annuler</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n missing</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>%1 ready to relink</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>All project media is online.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Select match…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clear match</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Not found</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Locate file manually (also checks sibling files in the same folder)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Locate %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>Relink %n file(s)</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Relink</source>
+        <translation type="unfinished">Reconnecter</translation>
     </message>
 </context>
 <context>
