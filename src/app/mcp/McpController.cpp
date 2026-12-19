@@ -796,6 +796,16 @@ QVariantMap McpController::compactClip(int trackIndex, int clipIndex, bool inclu
                                                       {QStringLiteral("y"), box.y()},
                                                       {QStringLiteral("w"), box.width()},
                                                       {QStringLiteral("h"), box.height()}});
+        if (clip.type == drift::ClipType::Text) {
+            const auto geometry = m_app->textGeometryAtPlayhead(clip);
+            if (geometry.set) {
+                const QRectF ink = geometry.set->ink.translated(geometry.layoutRect.topLeft());
+                out.insert(QStringLiteral("textBounds"), QVariantMap{{QStringLiteral("x"), qRound(ink.x())},
+                                                                     {QStringLiteral("y"), qRound(ink.y())},
+                                                                     {QStringLiteral("w"), qRound(ink.width())},
+                                                                     {QStringLiteral("h"), qRound(ink.height())}});
+            }
+        }
         if (!clip.anchorX.isEmpty())
             out.insert(QStringLiteral("anchorX"), layout.anchorX);
         if (!clip.anchorY.isEmpty())
@@ -978,7 +988,7 @@ QJsonObject McpController::inspect(const InspectOptions &options) const
                     if (!fullClip.kind.isEmpty()) {
                         const QVariantMap canvas = compactClip(t, c, true);
                         QVariantMap transform;
-                        for (const char *key : {"positionX", "positionY", "scaleX", "scaleY", "frameW", "frameH", "box",
+                        for (const char *key : {"positionX", "positionY", "scaleX", "scaleY", "frameW", "frameH", "box", "textBounds",
                                                 "rotation", "opacity", "layer3d", "rotationX",
                                                 "rotationY", "z", "perspective", "anchorX", "anchorY",
                                                 "anchorZ"}) {

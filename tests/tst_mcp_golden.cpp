@@ -440,7 +440,9 @@ private:
 
 void McpGoldenTest::expectGolden(const QString &name, const QJsonValue &value)
 {
-    const QByteArray actual = compact(value);
+    // Measured text follows the fonts of the machine; tst_mcp checks it.
+    static const QRegularExpression measured(QStringLiteral(",\"textBounds\":\\{[^}]*\\}"));
+    const QByteArray actual = QString::fromUtf8(compact(value)).remove(measured).toUtf8();
     const QString path = kGoldenDir + QLatin1Char('/') + name + QStringLiteral(".json");
     QFile file(path);
     if (!file.exists() && qEnvironmentVariableIntValue("DRIFT_WRITE_GOLDENS") == 1) {
