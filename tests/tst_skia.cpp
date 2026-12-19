@@ -308,6 +308,7 @@ private slots:
     void fragmentWipeCutsStackedExtrude();
     void tightLineHeightKeepsDescenders();
     void spokenWordGrowthReservesGaps();
+    void fragmentWipeCutsEmoji();
     void cacheServesStaticPainters();
     void compositorRendersVectorLayer();
     void sceneUnchangedAfterSkiaUse();
@@ -2180,6 +2181,66 @@ void SkiaTest::tightLineHeightKeepsDescenders()
 }
 
 // The spoken word is enlarged over the layout, so the layout leaves the room it grows into.
+void SkiaTest::fragmentWipeCutsEmoji()
+{
+    reloadFontCatalog({QString::fromUtf8(DRIFT_TEST_FONTS_DIR)});
+    SKIP_WITHOUT_FONTS();
+    const QString text = QString::fromUtf8("\xF0\x9F\x98\x80");
+    const QRectF layout(0, 0, 200, 120);
+    TextStyle base;
+    base.fontFamily = QStringLiteral("Inter");
+    base.pixelSize = 72;
+    if (text::unresolvedGlyphs(*text::layoutStyledText(text, base, 1.0, 200.0, 120.0, text::WordSplit::Whole).paragraph) > 0)
+        QSKIP("No colour emoji font");
+    const auto mass = [](const QImage &image) {
+        double sum = 0.0;
+        for (int y = 0; y < image.height(); ++y)
+            for (int x = 0; x < image.width(); ++x)
+                sum += qAlpha(image.pixel(x, y)) / 255.0;
+        return sum;
+    };
+    for (const TextSelectorDomain domain : {TextSelectorDomain::Words, TextSelectorDomain::Lines}) {
+        for (const bool outlined : {false, true}) {
+            TextStyle style = base;
+            if (outlined)
+                style.layers = {strokeLayer(6.0, QColor(0, 255, 0)), solidFillLayer(Qt::white)};
+            TextAnimator wipe;
+            TextRangeSelector sel;
+            sel.driver = TextSelectorDriver::Stagger;
+            sel.domain = domain;
+            sel.staggerUs = 0;
+            sel.durationUs = secondsToUs(1.0);
+            sel.ease.kind = TextEaseKind::Linear;
+            wipe.selectors = {sel};
+            wipe.props.wipe.enabled = true;
+            wipe.props.wipe.angleDeg = 0.0;
+            style.animation.in.animators = {wipe};
+            const Clip clip = animatedClip(style, text, secondsToUs(3.0));
+            const double full = mass(skiaTextAt(clip, text, layout, 1.0, secondsToUs(2.0)));
+            const double half = mass(skiaTextAt(clip, text, layout, 1.0, secondsToUs(0.5)));
+            QVERIFY(full > 1000.0);
+            QVERIFY(mass(skiaTextAt(clip, text, layout, 1.0, 0)) < full * 0.01);
+            QVERIFY2(half > full * 0.3 && half < full * 0.7, qPrintable(QStringLiteral("%1 of %2").arg(half).arg(full)));
+            if (!GpuEffectExecutor::instance().isAvailable())
+                continue;
+            const auto painted = skia::makeTextPainter(clip, text, layout, 1.0, -1, secondsToUs(0.5));
+            QVERIFY(painted.painter);
+            QImage gpuImage;
+            gl::runtime().exec([&] {
+                gl::GlRuntime &rt = gl::runtime();
+                auto *sk = skia::SkiaRuntime::acquire(rt);
+                QVERIFY(sk);
+                gl::GlTarget target = sk->paintToTarget(rt, rt.functions(), *painted.painter);
+                QVERIFY(target.isValid());
+                gpuImage = readStraight(rt.functions(), target);
+                rt.releaseTarget(std::move(target));
+            });
+            QVERIFY2(qAbs(mass(gpuImage) - half) < half * 0.05,
+                     qPrintable(QStringLiteral("cpu %1 gpu %2").arg(half).arg(mass(gpuImage))));
+        }
+    }
+}
+
 void SkiaTest::spokenWordGrowthReservesGaps()
 {
     reloadFontCatalog({QString::fromUtf8(DRIFT_TEST_FONTS_DIR)});
