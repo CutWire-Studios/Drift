@@ -470,6 +470,7 @@ private slots:
     void brokenTransitionShaderFallsBackToCrossfade();
     void transitionRenderingIsDeterministic();
     void textClipRendersInsideTransition();
+    void laneMasksAndEffectsHoldThroughTransition();
     void transitionKeepsTranslucentSidesBrightness();
     void fontCatalogLoadsFamilies();
     void fontForStyleResolvesRequestedFace();
@@ -13184,6 +13185,54 @@ void EngineTest::textClipRendersInsideTransition()
         }
     }
     QVERIFY2(lit > 0, "text clip vanished inside the transition window");
+}
+
+// A transition draws each clip past its own edge, where its pinned adjustments end too. The masks
+// and effects must hold there rather than drop out for half the window.
+void EngineTest::laneMasksAndEffectsHoldThroughTransition()
+{
+    drift::Project project;
+    appendRedBlueShapeTransition(project, QStringLiteral("crossfade"));
+    drift::Mask centre;
+    centre.shape = drift::MaskShape::Rectangle;
+    centre.w = 0.5;
+    centre.h = 0.5;
+    drift::setLinkedMask(project, 0, 0, centre);
+    drift::setLinkedMask(project, 0, 1, centre);
+    for (const double at : {1.75, 2.25}) {
+        for (const QString &id : {QStringLiteral("a"), QStringLiteral("b")})
+            QCOMPARE(drift::laneMasksAt(project, 0, drift::secondsToUs(at), id).size(), 1);
+    }
+
+    if (!GpuCompositor::isAvailable())
+        QSKIP("No GPU compositor available");
+    FrameCompositor compositor;
+    compositor.setProject(&project);
+    for (const double at : {1.75, 2.25}) {
+        const QImage frame = compositor.compositeAt(drift::secondsToUs(at));
+        const QRgb corner = frame.pixel(6, 6);
+        QVERIFY2(qRed(corner) < 20 && qBlue(corner) < 20, qPrintable(QStringLiteral("%1 s: %2").arg(at).arg(corner, 8, 16)));
+        QVERIFY(qRed(frame.pixel(64, 64)) > 30 && qBlue(frame.pixel(64, 64)) > 30);
+    }
+
+    // Brightened red carries green, which neither clip has of its own, on both sides of the cut.
+    const int lane = drift::ensureAdjustmentLane(project, 0, drift::AdjustmentKind::VideoEffects, 0, drift::secondsToUs(2.0));
+    QVERIFY(lane >= 0);
+    drift::Clip fx;
+    fx.id = QStringLiteral("fx");
+    fx.type = drift::ClipType::Adjustment;
+    fx.adjustmentKind = drift::AdjustmentKind::VideoEffects;
+    fx.linkedClipId = QStringLiteral("a");
+    fx.timelineDuration = drift::secondsToUs(2.0);
+    drift::Effect effect;
+    effect.catalogId = QStringLiteral("adjust.brightness");
+    effect.parameters.insert(QStringLiteral("brightness"), 0.5);
+    fx.effects.append(effect);
+    project.tracks()[lane].clips.append(fx);
+    for (const double at : {1.75, 2.25}) {
+        const QRgb px = compositor.compositeAt(drift::secondsToUs(at)).pixel(64, 64);
+        QVERIFY2(qGreen(px) > 30, qPrintable(QStringLiteral("%1 s: %2").arg(at).arg(px, 8, 16)));
+    }
 }
 
 // Transitions must be pure functions of (A, B, progress). If any shader smuggled in

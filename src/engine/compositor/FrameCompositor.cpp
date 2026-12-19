@@ -338,6 +338,22 @@ void forEachLaneMediaMask(const drift::Project &project, int trackIndex, const d
     }
 }
 
+// An adjacent-clip transition draws both clips across a window centred on the cut, so each is on
+// screen for part of it outside its own range, where containsTime says it is not.
+QSet<QString> activeTransitionClipIds(const drift::Track &track, drift::TimeUs timelineUs)
+{
+    drift::TimeUs startUs = 0;
+    drift::TimeUs endUs = 0;
+    const drift::Transition *transition = drift::activeTransitionAt(track, timelineUs, startUs, endUs);
+    if (!transition)
+        return {};
+    const drift::Clip *from = drift::clipById(track, transition->fromClipId);
+    const drift::Clip *to = drift::clipById(track, transition->toClipId);
+    if ((from && !from->enabled) || (to && !to->enabled))
+        return {};
+    return {transition->fromClipId, transition->toClipId};
+}
+
 // Visit every (host clip, media mask) pair that contributes at `timelineUs`, with the stream id
 // the mask's media decodes under. Shared by the two collectors below and mirrored by
 // buildGpuLayer, so retention, warming and the composite cannot disagree about what is read.
@@ -370,27 +386,12 @@ void forEachMediaMask(const drift::Project &project, drift::TimeUs timelineUs, V
             continue;
         }
 
+        const QSet<QString> transitionClipIds = activeTransitionClipIds(track, timelineUs);
         for (const drift::Clip &clip : track.clips) {
-            if (clip.activeAt(timelineUs))
+            if (clip.activeAt(timelineUs) || transitionClipIds.contains(clip.id))
                 forEachLaneMediaMask(project, t, clip, timelineUs, visit);
         }
     }
-}
-
-// An adjacent-clip transition draws both clips across a window centred on the cut, so each is on
-// screen for part of it outside its own range, where containsTime says it is not.
-QSet<QString> activeTransitionClipIds(const drift::Track &track, drift::TimeUs timelineUs)
-{
-    drift::TimeUs startUs = 0;
-    drift::TimeUs endUs = 0;
-    const drift::Transition *transition = drift::activeTransitionAt(track, timelineUs, startUs, endUs);
-    if (!transition)
-        return {};
-    const drift::Clip *from = drift::clipById(track, transition->fromClipId);
-    const drift::Clip *to = drift::clipById(track, transition->toClipId);
-    if ((from && !from->enabled) || (to && !to->enabled))
-        return {};
-    return {transition->fromClipId, transition->toClipId};
 }
 
 // Where the timeline first draws `clip`: its start, or earlier when a transition leads into it.
@@ -906,9 +907,8 @@ QList<drift::Effect> resolvedClipEffects(const drift::Clip &clip, drift::TimeUs 
 // clip's transform, opacity and blend carrying them. A standalone adjustment track is the other
 // thing entirely: it emits its own item and snapshots the canvas.
 //
-// An unpinned adjustment applies by time alone: a clip is emitted only when it contains
-// `timelineUs`, so a lane adjustment containing that instant overlaps it. A pinned one applies to
-// `hostClipId` only — a transition draws its neighbour across the same instant.
+// An unpinned adjustment applies by time alone, a pinned one to `hostClipId` only. A transition
+// draws both its clips past the cut, where each keeps the lanes it had at its edge.
 //
 // Keyframes resolve against the adjustment's own start, so an unlinked lane adjustment spanning
 // several clips animates over its own span rather than restarting on each one. For a linked
@@ -917,6 +917,7 @@ QList<drift::Effect> laneAdjustmentEffects(const drift::Project &project, int tr
                                            drift::TimeUs timelineUs, const QString &hostClipId)
 {
     QList<drift::Effect> result;
+    const drift::TimeUs laneUs = drift::laneTimeForHost(project, trackIndex, timelineUs, hostClipId);
     for (const int laneIndex : drift::adjustmentLaneIndexes(project, trackIndex)) {
         const drift::Track &lane = project.tracks().at(laneIndex);
         if (lane.hidden)
@@ -924,7 +925,7 @@ QList<drift::Effect> laneAdjustmentEffects(const drift::Project &project, int tr
         for (const drift::Clip &adjustment : lane.clips) {
             if (adjustment.adjustmentKind != drift::AdjustmentKind::VideoEffects)
                 continue;
-            if (!adjustment.activeAt(timelineUs))
+            if (!adjustment.activeAt(laneUs))
                 continue;
             if (!adjustment.linkedClipId.isEmpty() && adjustment.linkedClipId != hostClipId)
                 continue;

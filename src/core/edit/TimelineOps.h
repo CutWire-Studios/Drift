@@ -131,6 +131,10 @@ struct LaneMask
     TimeUs adjustmentSrcInUs = 0;
 };
 
+// The time that decides which lane adjustments apply to `hostClipId`: `timelineUs`, held inside
+// the clip's own span during a transition, which draws the clip past its edges. Keyframes still run on the real time.
+TimeUs laneTimeForHost(const Project &project, int trackIndex, TimeUs timelineUs, const QString &hostClipId);
+
 // Every Mask-kind lane adjustment on `trackIndex` covering `timelineUs`, in stack order — lane
 // order first (lanes are listed parent-first, which is the order they were created in), then clip
 // order within a lane. One pinned to a clip (linkedClipId) masks only `hostClipId`; an unpinned

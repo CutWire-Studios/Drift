@@ -396,10 +396,25 @@ ClipRef appendToMaskLane(Project &project, int parentIndex, const Clip &adjustme
 
 } // namespace
 
+TimeUs laneTimeForHost(const Project &project, int trackIndex, TimeUs timelineUs, const QString &hostClipId)
+{
+    const Track &track = project.tracks().at(trackIndex);
+    TimeUs startUs = 0;
+    TimeUs endUs = 0;
+    const Transition *transition = activeTransitionAt(track, timelineUs, startUs, endUs);
+    if (!transition || (transition->fromClipId != hostClipId && transition->toClipId != hostClipId))
+        return timelineUs;
+    const Clip *host = clipById(track, hostClipId);
+    if (!host || host->timelineDuration <= 0)
+        return timelineUs;
+    return qBound(host->timelineStart, timelineUs, host->timelineStart + host->timelineDuration - 1);
+}
+
 QList<LaneMask> laneMasksAt(const Project &project, int trackIndex, TimeUs timelineUs,
                             const QString &hostClipId)
 {
     QList<LaneMask> result;
+    const TimeUs laneUs = laneTimeForHost(project, trackIndex, timelineUs, hostClipId);
     for (const int laneIndex : adjustmentLaneIndexes(project, trackIndex)) {
         const Track &lane = project.tracks().at(laneIndex);
         if (lane.hidden)
@@ -407,7 +422,7 @@ QList<LaneMask> laneMasksAt(const Project &project, int trackIndex, TimeUs timel
         for (const Clip &adjustment : lane.clips) {
             if (adjustment.adjustmentKind != AdjustmentKind::Mask)
                 continue;
-            if (!adjustment.containsTime(timelineUs))
+            if (!adjustment.containsTime(laneUs))
                 continue;
             if (!adjustment.linkedClipId.isEmpty() && adjustment.linkedClipId != hostClipId)
                 continue;
