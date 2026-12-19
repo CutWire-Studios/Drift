@@ -17,6 +17,7 @@
 #include <QtMath>
 
 #include <algorithm>
+#include <cmath>
 
 namespace drift::interchange {
 namespace {
@@ -24,6 +25,33 @@ namespace {
 double projectFpsOrDefault(const Project &project)
 {
     return project.fps() > 0 ? static_cast<double>(project.fps()) : 30.0;
+}
+
+double constantClipGain(const Clip &clip)
+{
+    const double vol = clip.volume.isEmpty() ? 1.0 : clip.volume.evaluateAt(0);
+    return qMax(0.0, vol);
+}
+
+double gainToDb(double gain)
+{
+    return gain <= 0.0001 ? -96.0 : 20.0 * std::log10(gain);
+}
+
+double constantClipOpacity(const Clip &clip)
+{
+    return clip.opacity.isEmpty() ? 1.0 : qBound(0.0, clip.opacity.evaluateAt(0), 1.0);
+}
+
+bool clipHasConstantSpeed(const Clip &clip)
+{
+    return !clip.hasSpeedCurve() && (clip.reverse || !qFuzzyCompare(clip.effectiveSpeed(), 1.0));
+}
+
+bool clipHasStaticTransform(const Clip &clip)
+{
+    return !clip.positionX.isEmpty() || !clip.positionY.isEmpty() || !clip.scaleX.isEmpty()
+        || !clip.scaleY.isEmpty() || !clip.rotation.isEmpty();
 }
 
 QString fcpxmlTimeString(TimeUs us, double fps)
@@ -260,6 +288,27 @@ QByteArray exportToFcpxml(const Project &project)
             }
         }
     }
+    bool hasTitleClips = false;
+    for (const Track &track : project.tracks()) {
+        if (track.isAdjustment() || track.hidden)
+            continue;
+        for (const Clip &clip : track.clips) {
+            if (clip.type == ClipType::Text) {
+                hasTitleClips = true;
+                break;
+            }
+        }
+        if (hasTitleClips)
+            break;
+    }
+    if (hasTitleClips) {
+        xml.writeStartElement(QStringLiteral("effect"));
+        xml.writeAttribute(QStringLiteral("id"), QStringLiteral("r_title"));
+        xml.writeAttribute(QStringLiteral("name"), QStringLiteral("Basic Title"));
+        xml.writeAttribute(QStringLiteral("uid"),
+                           QStringLiteral(".../Titles.localized/Bumper:Opener.localized/Basic Title.localized/Basic Title.moti"));
+        xml.writeEndElement(); // effect
+    }
     xml.writeEndElement(); // resources
 
     xml.writeStartElement(QStringLiteral("library"));
@@ -305,7 +354,7 @@ QByteArray exportToFcpxml(const Project &project)
         const bool audio = track.type == TrackType::Audio;
         const int lane = audio ? nextAudioLane-- : nextVideoLane++;
         for (const Clip &clip : track.clips) {
-            if (clip.type == ClipType::Text || pathToResId.value(clip.path).isEmpty())
+            if (clip.type != ClipType::Text && pathToResId.value(clip.path).isEmpty())
                 continue;
             connected.append({&clip, lane});
         }
@@ -328,7 +377,7 @@ QByteArray exportToFcpxml(const Project &project)
     QList<SpineItem> spine;
     TimeUs cursorUs = 0;
     for (const Clip *clip : primaryClips) {
-        const bool usable = clip->type != ClipType::Text && !pathToResId.value(clip->path).isEmpty();
+        const bool usable = (clip->type == ClipType::Text) || !pathToResId.value(clip->path).isEmpty();
         const TimeUs start = qMax(clip->timelineStart, cursorUs);
         if (start > cursorUs)
             spine.append({nullptr, cursorUs, start - cursorUs});
@@ -371,7 +420,92 @@ QByteArray exportToFcpxml(const Project &project)
     }
 
     const QString frameDur = QStringLiteral("100/%1s").arg(qMax<qint64>(1, llround(fps * 100.0)));
+    int nextStyleIdx = 1;
+    auto writeClipAdjustments = [&](const Clip &clip, TimeUs start, TimeUs duration) {
+        if (clipHasConstantSpeed(clip)) {
+            const TimeUs srcSpan = clip.srcOut > clip.srcIn
+                ? (clip.srcOut - clip.srcIn)
+                : static_cast<TimeUs>(llround(static_cast<double>(duration) * clip.effectiveSpeed()));
+            xml.writeStartElement(QStringLiteral("timeMap"));
+            xml.writeStartElement(QStringLiteral("timept"));
+            xml.writeAttribute(QStringLiteral("time"), QStringLiteral("0/1s"));
+            xml.writeAttribute(QStringLiteral("value"),
+                               fcpxmlTimeString(clip.reverse ? (start + srcSpan) : start, fps));
+            xml.writeEndElement();
+            xml.writeStartElement(QStringLiteral("timept"));
+            xml.writeAttribute(QStringLiteral("time"), fcpxmlTimeString(duration, fps));
+            xml.writeAttribute(QStringLiteral("value"),
+                               fcpxmlTimeString(clip.reverse ? start : (start + srcSpan), fps));
+            xml.writeEndElement();
+            xml.writeEndElement(); // timeMap
+        }
+        if (clipHasStaticTransform(clip)) {
+            xml.writeStartElement(QStringLiteral("adjust-transform"));
+            const double sx = clip.scaleX.isEmpty() ? 1.0 : clip.scaleX.evaluateAt(0);
+            const double sy = clip.scaleY.isEmpty() ? 1.0 : clip.scaleY.evaluateAt(0);
+            xml.writeAttribute(QStringLiteral("scale"),
+                               QStringLiteral("%1 %2").arg(sx, 0, 'f', 4).arg(sy, 0, 'f', 4));
+            if (!clip.rotation.isEmpty()) {
+                const double rot = clip.rotation.evaluateAt(0);
+                if (!qFuzzyIsNull(rot))
+                    xml.writeAttribute(QStringLiteral("rotation"), QString::number(rot, 'f', 3));
+            }
+            if (!clip.positionX.isEmpty() || !clip.positionY.isEmpty()) {
+                const double halfW = project.width() > 0 ? project.width() * 0.5 : 0.0;
+                const double halfH = project.height() > 0 ? project.height() * 0.5 : 0.0;
+                const double px = clip.positionX.isEmpty() ? 0.0 : (clip.positionX.evaluateAt(0) - halfW);
+                const double py = clip.positionY.isEmpty() ? 0.0 : (clip.positionY.evaluateAt(0) - halfH);
+                xml.writeAttribute(QStringLiteral("position"),
+                                   QStringLiteral("%1 %2").arg(px, 0, 'f', 2).arg(py, 0, 'f', 2));
+            }
+            xml.writeEndElement(); // adjust-transform
+        }
+        const double opacity = constantClipOpacity(clip);
+        if (!qFuzzyCompare(opacity, 1.0)) {
+            xml.writeStartElement(QStringLiteral("adjust-blend"));
+            xml.writeAttribute(QStringLiteral("amount"), QString::number(opacity, 'f', 4));
+            xml.writeEndElement();
+        }
+        const double gain = constantClipGain(clip);
+        if (!qFuzzyCompare(gain, 1.0)) {
+            xml.writeStartElement(QStringLiteral("adjust-volume"));
+            xml.writeAttribute(QStringLiteral("amount"), QStringLiteral("%1dB").arg(gainToDb(gain), 0, 'f', 2));
+            xml.writeEndElement();
+        }
+    };
+    auto writeTitleElement = [&](const Clip &clip, TimeUs offset, TimeUs duration, int lane) {
+        const QString styleId = QStringLiteral("ts%1").arg(nextStyleIdx++);
+        xml.writeStartElement(QStringLiteral("title"));
+        xml.writeAttribute(QStringLiteral("ref"), QStringLiteral("r_title"));
+        xml.writeAttribute(QStringLiteral("name"), clip.name.isEmpty() ? QStringLiteral("Title") : clip.name);
+        if (lane != 0)
+            xml.writeAttribute(QStringLiteral("lane"), QString::number(lane));
+        xml.writeAttribute(QStringLiteral("offset"), fcpxmlTimeString(offset, fps));
+        xml.writeAttribute(QStringLiteral("start"), QStringLiteral("0/1s"));
+        xml.writeAttribute(QStringLiteral("duration"), fcpxmlTimeString(duration, fps));
+        xml.writeAttribute(QStringLiteral("enabled"), clip.enabled ? QStringLiteral("1") : QStringLiteral("0"));
+        xml.writeStartElement(QStringLiteral("text"));
+        xml.writeStartElement(QStringLiteral("text-style"));
+        xml.writeAttribute(QStringLiteral("ref"), styleId);
+        xml.writeCharacters(clip.textContent);
+        xml.writeEndElement(); // text-style
+        xml.writeEndElement(); // text
+        xml.writeStartElement(QStringLiteral("text-style-def"));
+        xml.writeAttribute(QStringLiteral("id"), styleId);
+        xml.writeStartElement(QStringLiteral("text-style"));
+        xml.writeAttribute(QStringLiteral("font"),
+                           clip.textStyle.fontFamily.isEmpty() ? QStringLiteral("Inter") : clip.textStyle.fontFamily);
+        xml.writeAttribute(QStringLiteral("fontSize"), QString::number(qMax(1, clip.textStyle.pixelSize)));
+        xml.writeEndElement(); // text-style
+        xml.writeEndElement(); // text-style-def
+        writeClipAdjustments(clip, 0, duration);
+        xml.writeEndElement(); // title
+    };
     auto writeAssetClip = [&](const Clip &clip, TimeUs offset, TimeUs start, int lane) {
+        if (clip.type == ClipType::Text) {
+            writeTitleElement(clip, offset, clip.timelineDuration, lane);
+            return;
+        }
         xml.writeStartElement(QStringLiteral("asset-clip"));
         xml.writeAttribute(QStringLiteral("ref"), pathToResId.value(clip.path));
         xml.writeAttribute(QStringLiteral("name"), clip.name.isEmpty() ? QFileInfo(clip.path).fileName() : clip.name);
@@ -381,25 +515,59 @@ QByteArray exportToFcpxml(const Project &project)
         xml.writeAttribute(QStringLiteral("start"), fcpxmlTimeString(start, fps));
         xml.writeAttribute(QStringLiteral("duration"), fcpxmlTimeString(clip.timelineDuration, fps));
         xml.writeAttribute(QStringLiteral("enabled"), clip.enabled ? QStringLiteral("1") : QStringLiteral("0"));
+        writeClipAdjustments(clip, start, clip.timelineDuration);
         xml.writeEndElement();
     };
 
     for (int i = 0; i < spine.size(); ++i) {
         const SpineItem &item = spine.at(i);
-        if (item.clip) {
+        const bool isTitleSpine = item.clip && item.clip->type == ClipType::Text;
+        if (isTitleSpine) {
+            const QString styleId = QStringLiteral("ts%1").arg(nextStyleIdx++);
+            xml.writeStartElement(QStringLiteral("title"));
+            xml.writeAttribute(QStringLiteral("ref"), QStringLiteral("r_title"));
+            xml.writeAttribute(QStringLiteral("name"),
+                               item.clip->name.isEmpty() ? QStringLiteral("Title") : item.clip->name);
+            xml.writeAttribute(QStringLiteral("enabled"),
+                               item.clip->enabled ? QStringLiteral("1") : QStringLiteral("0"));
+            xml.writeAttribute(QStringLiteral("offset"), fcpxmlTimeString(item.start, fps));
+            xml.writeAttribute(QStringLiteral("start"), QStringLiteral("0/1s"));
+            xml.writeAttribute(QStringLiteral("duration"), fcpxmlTimeString(item.duration, fps));
+            xml.writeStartElement(QStringLiteral("text"));
+            xml.writeStartElement(QStringLiteral("text-style"));
+            xml.writeAttribute(QStringLiteral("ref"), styleId);
+            xml.writeCharacters(item.clip->textContent);
+            xml.writeEndElement(); // text-style
+            xml.writeEndElement(); // text
+            xml.writeStartElement(QStringLiteral("text-style-def"));
+            xml.writeAttribute(QStringLiteral("id"), styleId);
+            xml.writeStartElement(QStringLiteral("text-style"));
+            xml.writeAttribute(QStringLiteral("font"),
+                               item.clip->textStyle.fontFamily.isEmpty() ? QStringLiteral("Inter")
+                                                                         : item.clip->textStyle.fontFamily);
+            xml.writeAttribute(QStringLiteral("fontSize"),
+                               QString::number(qMax(1, item.clip->textStyle.pixelSize)));
+            xml.writeEndElement(); // text-style
+            xml.writeEndElement(); // text-style-def
+            writeClipAdjustments(*item.clip, 0, item.duration);
+        } else if (item.clip) {
             xml.writeStartElement(QStringLiteral("asset-clip"));
             xml.writeAttribute(QStringLiteral("ref"), pathToResId.value(item.clip->path));
             xml.writeAttribute(QStringLiteral("name"),
                                item.clip->name.isEmpty() ? QFileInfo(item.clip->path).fileName() : item.clip->name);
             xml.writeAttribute(QStringLiteral("enabled"),
                                item.clip->enabled ? QStringLiteral("1") : QStringLiteral("0"));
+            xml.writeAttribute(QStringLiteral("offset"), fcpxmlTimeString(item.start, fps));
+            xml.writeAttribute(QStringLiteral("start"), fcpxmlTimeString(localStart(item), fps));
+            xml.writeAttribute(QStringLiteral("duration"), fcpxmlTimeString(item.duration, fps));
+            writeClipAdjustments(*item.clip, localStart(item), item.duration);
         } else {
             xml.writeStartElement(QStringLiteral("gap"));
             xml.writeAttribute(QStringLiteral("name"), QStringLiteral("Gap"));
+            xml.writeAttribute(QStringLiteral("offset"), fcpxmlTimeString(item.start, fps));
+            xml.writeAttribute(QStringLiteral("start"), fcpxmlTimeString(localStart(item), fps));
+            xml.writeAttribute(QStringLiteral("duration"), fcpxmlTimeString(item.duration, fps));
         }
-        xml.writeAttribute(QStringLiteral("offset"), fcpxmlTimeString(item.start, fps));
-        xml.writeAttribute(QStringLiteral("start"), fcpxmlTimeString(localStart(item), fps));
-        xml.writeAttribute(QStringLiteral("duration"), fcpxmlTimeString(item.duration, fps));
 
         for (const Connected &c : itemConnected.at(i)) {
             const TimeUs local = localStart(item) + qMax<TimeUs>(0, c.clip->timelineStart) - item.start;
@@ -528,28 +696,84 @@ QByteArray exportToOtio(const Project &project)
                 });
             }
             const TimeUs srcDur = clip.srcOut > clip.srcIn ? clip.srcOut - clip.srcIn : clip.timelineDuration;
-            QJsonObject mediaRef{
-                {QStringLiteral("OTIO_SCHEMA"), QStringLiteral("ExternalReference.1")},
-                {QStringLiteral("name"), clip.name.isEmpty() ? QFileInfo(clip.path).fileName() : clip.name},
-                {QStringLiteral("target_url"), mediaSrcUrl(clip.path)},
-                {QStringLiteral("available_range"), otioTimeRange(0, qMax(clip.srcOut, srcDur), fps)},
-            };
-            children.append(QJsonObject{
+            QJsonObject mediaRef;
+            if (clip.type == ClipType::Text) {
+                mediaRef = QJsonObject{
+                    {QStringLiteral("OTIO_SCHEMA"), QStringLiteral("GeneratorReference.1")},
+                    {QStringLiteral("name"), clip.name.isEmpty() ? QStringLiteral("Title") : clip.name},
+                    {QStringLiteral("generator_kind"), QStringLiteral("Title")},
+                    {QStringLiteral("available_range"), otioTimeRange(0, qMax<TimeUs>(1, clip.timelineDuration), fps)},
+                    {QStringLiteral("parameters"),
+                     QJsonObject{{QStringLiteral("text"), clip.textContent},
+                                 {QStringLiteral("fontFamily"), clip.textStyle.fontFamily},
+                                 {QStringLiteral("pixelSize"), clip.textStyle.pixelSize}}},
+                };
+            } else {
+                mediaRef = QJsonObject{
+                    {QStringLiteral("OTIO_SCHEMA"), QStringLiteral("ExternalReference.1")},
+                    {QStringLiteral("name"), clip.name.isEmpty() ? QFileInfo(clip.path).fileName() : clip.name},
+                    {QStringLiteral("target_url"), mediaSrcUrl(clip.path)},
+                    {QStringLiteral("available_range"), otioTimeRange(0, qMax(clip.srcOut, srcDur), fps)},
+                };
+            }
+            QJsonObject clipObj{
                 {QStringLiteral("OTIO_SCHEMA"), QStringLiteral("Clip.1")},
                 {QStringLiteral("name"), clip.name.isEmpty() ? QStringLiteral("Clip") : clip.name},
                 {QStringLiteral("enabled"), clip.enabled},
                 {QStringLiteral("source_range"), otioTimeRange(clip.srcIn, clip.timelineDuration, fps)},
                 {QStringLiteral("media_reference"), mediaRef},
-            });
+            };
+            if (clipHasConstantSpeed(clip)) {
+                const double scalar = clip.reverse ? -clip.effectiveSpeed() : clip.effectiveSpeed();
+                clipObj.insert(QStringLiteral("effects"),
+                               QJsonArray{QJsonObject{
+                                   {QStringLiteral("OTIO_SCHEMA"), QStringLiteral("LinearTimeWarp.1")},
+                                   {QStringLiteral("name"), QStringLiteral("Speed")},
+                                   {QStringLiteral("effect_name"), QStringLiteral("LinearTimeWarp")},
+                                   {QStringLiteral("time_scalar"), scalar},
+                               }});
+            }
+            QJsonObject driftMeta;
+            const double gain = constantClipGain(clip);
+            if (!qFuzzyCompare(gain, 1.0)) {
+                driftMeta.insert(QStringLiteral("gain"), gain);
+                driftMeta.insert(QStringLiteral("volumeDb"), gainToDb(gain));
+            }
+            const double opacity = constantClipOpacity(clip);
+            if (!qFuzzyCompare(opacity, 1.0))
+                driftMeta.insert(QStringLiteral("opacity"), opacity);
+            if (!clip.scaleX.isEmpty())
+                driftMeta.insert(QStringLiteral("scaleX"), clip.scaleX.evaluateAt(0));
+            if (!clip.scaleY.isEmpty())
+                driftMeta.insert(QStringLiteral("scaleY"), clip.scaleY.evaluateAt(0));
+            if (!clip.rotation.isEmpty())
+                driftMeta.insert(QStringLiteral("rotation"), clip.rotation.evaluateAt(0));
+            if (!clip.positionX.isEmpty())
+                driftMeta.insert(QStringLiteral("positionX"), clip.positionX.evaluateAt(0));
+            if (!clip.positionY.isEmpty())
+                driftMeta.insert(QStringLiteral("positionY"), clip.positionY.evaluateAt(0));
+            if (!driftMeta.isEmpty())
+                clipObj.insert(QStringLiteral("metadata"), QJsonObject{{QStringLiteral("drift"), driftMeta}});
+            children.append(clipObj);
             cursorUs = qMax(cursorUs, clip.timelineEnd());
         }
 
-        trackArr.append(QJsonObject{
+        QJsonObject trackObj{
             {QStringLiteral("OTIO_SCHEMA"), QStringLiteral("Track.1")},
             {QStringLiteral("name"), track.name.isEmpty() ? QStringLiteral("Track %1").arg(tIdx) : track.name},
             {QStringLiteral("kind"), isAudio ? QStringLiteral("Audio") : QStringLiteral("Video")},
             {QStringLiteral("children"), children},
-        });
+        };
+        QJsonObject trackMeta;
+        if (!qFuzzyCompare(track.volume, 1.0))
+            trackMeta.insert(QStringLiteral("volume"), track.volume);
+        if (!qFuzzyIsNull(track.pan))
+            trackMeta.insert(QStringLiteral("pan"), track.pan);
+        if (track.muted)
+            trackMeta.insert(QStringLiteral("muted"), true);
+        if (!trackMeta.isEmpty())
+            trackObj.insert(QStringLiteral("metadata"), QJsonObject{{QStringLiteral("drift"), trackMeta}});
+        trackArr.append(trackObj);
         ++tIdx;
     }
 
