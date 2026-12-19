@@ -14263,6 +14263,22 @@ void McpTest::textOpsRejectWrongClipKindAndUnknownPreset()
     QVERIFY(!slotIn().params.contains(QStringLiteral("unit")));
     QCOMPARE(slotIn().params.value(QStringLiteral("duration")).scalar, 0.7);
 
+    // The flat animIn / animOut spelling is held to the locks too, by its kind or by the slot's preset.
+    const auto legacy = [&](const char *key, const QJsonObject &slot) {
+        return dispatcher.applyOne(QStringLiteral("set_text"), {{QStringLiteral("clip"), textId},
+                                                                 {QStringLiteral("style"), QJsonObject{{QLatin1String(key), slot}}}});
+    };
+    for (const QJsonObject &reply : {legacy("animIn", {{QStringLiteral("unit"), QStringLiteral("word")}}),
+                                     legacy("animIn", {{QStringLiteral("kind"), QStringLiteral("typewriter")}, {QStringLiteral("duration"), 2.0}}),
+                                     legacy("animOut", {{QStringLiteral("kind"), QStringLiteral("bounce")}, {QStringLiteral("ease"), QStringLiteral("linear")}})}) {
+        QCOMPARE(reply.value(QStringLiteral("error")).toString(), QStringLiteral("bad_args"));
+        QVERIFY(reply.value(QStringLiteral("detail")).toString().contains(QStringLiteral("locks")));
+    }
+    QCOMPARE(slotIn().presetId, QStringLiteral("stamp"));
+    QVERIFY(legacy("animIn", {{QStringLiteral("kind"), QStringLiteral("typewriter")}, {QStringLiteral("unit"), QStringLiteral("word")}})
+                .value(QStringLiteral("ok")).toBool());
+    QCOMPARE(slotIn().presetId, QStringLiteral("typewriter"));
+
     // list_text_presets says enough to pick a pack without applying it.
     const QJsonObject presets = dispatcher.applyOne(QStringLiteral("list_text_presets"), {{QStringLiteral("q"), QStringLiteral("hormozi")}});
     QCOMPARE(presets.value(QStringLiteral("n")).toInt(), 1);

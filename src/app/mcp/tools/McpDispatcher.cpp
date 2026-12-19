@@ -16,6 +16,7 @@
 #include "app/mcp/McpDetail.h"
 
 #include "core/text/TextStyle.h"
+#include "core/text/animation/TextAnimationPreset.h"
 #include "core/base/Time.h"
 #include "core/animation/Easing.h"
 #include "core/animation/EasingPresetStore.h"
@@ -2386,6 +2387,19 @@ QJsonObject McpDispatcher::opSetText(const SetTextArgs &args)
         const QVariantMap animation = args.style->value(QStringLiteral("animation")).toMap();
         for (const QString &which : {QStringLiteral("in"), QStringLiteral("out"), QStringLiteral("loop")}) {
             if (const QJsonObject locked = lockedTextAnimationError(ref, which, animation.value(which).toMap()); !locked.isEmpty())
+                return locked;
+        }
+        for (const QString &key : {QStringLiteral("animIn"), QStringLiteral("animOut")}) {
+            QVariantMap patch = args.style->value(key).toMap();
+            QString which = key == QLatin1String("animIn") ? QStringLiteral("in") : QStringLiteral("out");
+            if (patch.contains(QStringLiteral("kind"))) {
+                bool isLoop = false;
+                const QString kind = patch.take(QStringLiteral("kind")).toString();
+                patch.insert(QStringLiteral("preset"), drift::legacyTextAnimationSlot(kind, 0, {}, {}, 0, {}, &isLoop).presetId);
+                if (isLoop)
+                    which = QStringLiteral("loop");
+            }
+            if (const QJsonObject locked = lockedTextAnimationError(ref, which, patch); !locked.isEmpty())
                 return locked;
         }
     }
