@@ -471,6 +471,7 @@ private slots:
     void transitionRenderingIsDeterministic();
     void textClipRendersInsideTransition();
     void laneMasksAndEffectsHoldThroughTransition();
+    void lineStrokeKeepsItsWidthWhenShortened();
     void transitionKeepsTranslucentSidesBrightness();
     void fontCatalogLoadsFamilies();
     void fontForStyleResolvesRequestedFace();
@@ -13233,6 +13234,31 @@ void EngineTest::laneMasksAndEffectsHoldThroughTransition()
         const QRgb px = compositor.compositeAt(drift::secondsToUs(at)).pixel(64, 64);
         QVERIFY2(qGreen(px) > 30, qPrintable(QStringLiteral("%1 s: %2").arg(at).arg(px, 8, 16)));
     }
+}
+
+// A line's width is only its length: shortening it must not thin the stroke.
+void EngineTest::lineStrokeKeepsItsWidthWhenShortened()
+{
+    if (!GpuCompositor::isAvailable())
+        QSKIP("No GPU compositor available");
+    const auto thickness = [](double scaleX) {
+        drift::Project project;
+        appendRedBlueShapeTransition(project, QStringLiteral("crossfade"));
+        drift::Clip &line = project.tracks()[0].clips[0];
+        line.shapeStyle = drift::shapeCatalogEntry(QStringLiteral("line"))->style;
+        line.shapeStyle.setStroke(12.0);
+        line.scaleX.setKeyframe(0, scaleX);
+        FrameCompositor compositor;
+        compositor.setProject(&project);
+        const QImage frame = compositor.compositeAt(drift::secondsToUs(0.5));
+        int lit = 0;
+        for (int y = 0; y < frame.height(); ++y)
+            lit += qGreen(frame.pixel(64, y)) > 128;
+        return lit;
+    };
+    const int full = thickness(1.0);
+    QVERIFY2(full >= 10, qPrintable(QString::number(full)));
+    QVERIFY2(qAbs(thickness(0.2) - full) <= 1, qPrintable(QStringLiteral("%1 vs %2").arg(thickness(0.2)).arg(full)));
 }
 
 // Transitions must be pure functions of (A, B, progress). If any shader smuggled in

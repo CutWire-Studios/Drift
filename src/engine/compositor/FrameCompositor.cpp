@@ -1084,12 +1084,25 @@ drift::ClipPlacement placementForClip(const drift::Clip &clip, drift::TimeUs tim
 
 // Text and shapes are laid out in the frame and then scaled with the clip, so they are painted at
 // the final on-screen size: the box is the scaled one and the style's lengths are multiplied by
-// the scale. A squished box takes the smaller axis, so the text never spills out of it.
+// the scale. A squished box takes the smaller axis, so the text never spills out of it. Along a
+// straight line the scale is only its length, so its stroke follows the axis across it.
 double contentScaleForClip(const drift::Clip &clip, drift::TimeUs timelineUs)
 {
     const drift::TimeUs relative = timelineUs - clip.timelineStart;
     const double sx = clip.scaleX.isEmpty() ? 1.0 : clip.scaleX.evaluateAt(relative);
     const double sy = clip.scaleY.isEmpty() ? 1.0 : clip.scaleY.evaluateAt(relative);
+    if (clip.type == drift::ClipType::Shape && clip.shapeStyle.kind == drift::ShapeKind::Path
+        && clip.shapeStyle.pathKeys.isEmpty() && clip.shapeStyle.contours.size() == 1
+        && !clip.shapeStyle.contours.first().closed && clip.shapeStyle.contours.first().vertices.size() == 2) {
+        const drift::ShapeVertex &a = clip.shapeStyle.contours.first().vertices.at(0);
+        const drift::ShapeVertex &b = clip.shapeStyle.contours.first().vertices.at(1);
+        if (a.out.isNull() && b.in.isNull() && a.p != b.p) {
+            if (qFuzzyCompare(a.p.y(), b.p.y()))
+                return qMax(1e-6, qAbs(sy));
+            if (qFuzzyCompare(a.p.x(), b.p.x()))
+                return qMax(1e-6, qAbs(sx));
+        }
+    }
     return qMax(1e-6, qMin(qAbs(sx), qAbs(sy)));
 }
 
