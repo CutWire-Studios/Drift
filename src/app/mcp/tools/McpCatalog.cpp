@@ -476,7 +476,7 @@ QJsonObject catalogPayload(const CatalogArgs &args)
         {"market", "The Cutwire marketplace: stock media, Drift assets, sound effects and community add-ons. Browse sources, preview, install (optionally onto the timeline), and manage Downloads. Stock installs spend a per-machine quota."},
         {"transcript", "Transcript-first editing: transcribe once, read phrases/words with times, cut by words or by source ranges, assemble takes, label speakers."},
         {"procedural", "Procedural 3D clips: scenes built from nodes (list_scene_nodes, scene_graph_update), or from Lua with your own GLSL shaders. For Lua, read the guide, write packages into the project (or save them to your library), try them with evaluate_procedural, place them as clips and animate their params with proc.<key> keyframes."},
-        {"generators", "Built-in generator clips: solid colour, gradient, noise, colour bars, grid, checkerboard, countdown leader and the particle emitter (confetti, fireworks, sparks, snow, rain, smoke, magic dust, bubbles). Place with add_generator, animate params with proc.<key> keyframes."},
+        {"generators", "Built-in generator clips: solid colour, transparent, gradient, noise, colour bars, grid, checkerboard, countdown leader and the particle emitter (confetti, fireworks, sparks, snow, rain, smoke, magic dust, bubbles). Place with add_generator, animate params with proc.<key> keyframes."},
         {"voice", "Voices: ElevenLabs / Fish Audio text-to-speech and ElevenLabs sound effects (billable, need the user's API key), plus local Chatterbox TTS with a cloneable voice library and subtitle voiceovers (free, needs the tts-model addon). Teleprompter script for a self-recorded voice-over."},
     };
 

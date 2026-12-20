@@ -531,6 +531,7 @@ private slots:
     void everyStylePackRenders();
     void heavyWeightsRenderSolidGlyphs();
     void textClipCarriesGpuEffects();
+    void transparentGeneratorIsEmptyAndHostsGeneratedEffect();
     void textSlotsBuildShaderAnimations();
     void glyphIndexSurvivesTheClipTransform();
     void textAnimationFadesAndSlides();
@@ -10955,6 +10956,108 @@ QStringList historyTestEffectRoots()
         roots.append(addonEffectsDir);
     return roots;
 }
+
+} // namespace
+
+// A transparent generator is a real full-frame RGBA target: it renders nothing by itself, lets a
+// lower track show through, and still hosts a GPU effect that writes its own colour and alpha.
+void EngineTest::transparentGeneratorIsEmptyAndHostsGeneratedEffect()
+{
+#ifndef DRIFT_WITH_SKIA
+    QSKIP("generator painting needs Skia");
+#endif
+    if (!GpuCompositor::isAvailable())
+        QSKIP("No GPU compositor available");
+
+    QTemporaryDir fixtures;
+    QVERIFY(fixtures.isValid());
+    QVERIFY(!writeHistoryFixture(fixtures, QStringLiteral("transparent_generator"), QString(), QString(),
+                                 QStringLiteral(
+                                     "void main(){\n"
+                                     "  vec2 q = abs(v_texCoord - vec2(0.25));\n"
+                                     "  float inside = step(q.x, 0.15) * step(q.y, 0.15);\n"
+                                     "  fragColor = inside > 0.5 ? vec4(0.0, 1.0, 0.0, 0.75) : vec4(0.0);\n"
+                                     "}\n"))
+                 .isEmpty());
+    QStringList roots = historyTestEffectRoots();
+    roots.append(fixtures.path());
+    reloadEffectCatalog(roots);
+    const auto restore = qScopeGuard([] { reloadEffectCatalog(historyTestEffectRoots()); });
+    QVERIFY(effectDefForId(QStringLiteral("test.transparent_generator")));
+
+    const auto makeTrack = [](drift::TrackType type) {
+        return drift::Track{.id = {}, .type = type, .clips = {}, .transitions = {}, .name = {}, .number = 0,
+                            .muted = false, .hidden = false, .locked = false, .solo = false,
+                            .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0,
+                            .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false,
+                            .heightScale = 1.0, .lanesCollapsed = false,
+                            .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {},
+                            .spanEndTrackId = {}};
+    };
+
+    drift::Project project;
+    project.setResolution(64, 64);
+    project.setFps(25);
+    drift::Background transparentBackground;
+    transparentBackground.kind = drift::BackgroundKind::Transparent;
+    project.setBackground(transparentBackground);
+    project.tracks().clear();
+    project.tracks().append(makeTrack(drift::TrackType::Shape));
+    project.tracks().append(makeTrack(drift::TrackType::Shape));
+    project.tracks()[0].hidden = true;
+
+    drift::Clip under;
+    under.id = QStringLiteral("under-red");
+    under.type = drift::ClipType::Generator;
+    under.timelineDuration = drift::secondsToUs(2);
+    under.srcOut = under.timelineDuration;
+    under.procedural.packageId = QStringLiteral("gen.solid");
+    under.procedural.parameters.insert(QStringLiteral("color"), QStringLiteral("#ff0000ff"));
+    project.tracks()[0].clips.append(under);
+
+    drift::Clip clip;
+    clip.id = QStringLiteral("transparent");
+    clip.type = drift::ClipType::Generator;
+    clip.name = QStringLiteral("Transparent");
+    clip.timelineDuration = drift::secondsToUs(2);
+    clip.srcOut = clip.timelineDuration;
+    clip.procedural.packageId = QStringLiteral("gen.transparent");
+    project.tracks()[1].clips.append(clip);
+
+    FrameCompositor compositor;
+    compositor.setProject(&project);
+    const auto frameAt = [&](drift::TimeUs at, const FrameCompositor::RenderOptions &options = {}) {
+        return compositor.compositeAt(at, options).convertToFormat(QImage::Format_ARGB32);
+    };
+
+    // Nothing of its own: every pixel stays transparent before an effect writes content.
+    const QImage empty = frameAt(drift::secondsToUs(0.5));
+    QVERIFY(!empty.isNull());
+    QCOMPARE(empty.size(), QSize(64, 64));
+    for (int y = 0; y < empty.height(); ++y) {
+        const QRgb *line = reinterpret_cast<const QRgb *>(empty.constScanLine(y));
+        for (int x = 0; x < empty.width(); ++x)
+            QCOMPARE(qAlpha(line[x]), 0);
+    }
+
+    // Over a lower track it lets that track's red through unchanged.
+    project.tracks()[0].hidden = false;
+    const QImage overRed = frameAt(drift::secondsToUs(0.5));
+    QCOMPARE(QColor(overRed.pixel(32, 32)), QColor(255, 0, 0));
+    project.tracks()[0].hidden = true;
+
+    // A GPU effect that ignores its input writes its own green, including partial alpha.
+    drift::Effect generated;
+    generated.catalogId = QStringLiteral("test.transparent_generator");
+    project.tracks()[1].clips[0].effects.append(generated);
+    const QImage lit = frameAt(drift::secondsToUs(0.5));
+    const QColor centre = QColor::fromRgba(lit.pixel(16, 16));
+    QVERIFY2(centre.green() > 245, qPrintable(centre.name()));
+    QVERIFY2(qAbs(centre.alpha() - 191) <= 3, qPrintable(QString::number(centre.alpha())));
+    QCOMPARE(qAlpha(lit.pixel(60, 60)), 0);
+}
+
+namespace {
 
 // A 64x64, 25 fps project holding the red / lime / blue second-long clip, one frame per 40 ms.
 struct HistoryProject

@@ -1152,13 +1152,14 @@ warning of code `clones` that names the node.
 
 ### Generators and scripted text
 
-`list_generators` lists the built-in generator clips (solid colour, gradient, noise, colour bars, grid,
-checkerboard, countdown leader, particle emitter) with their params, and the particle presets (confetti,
-fireworks, sparks, snow, rain, smoke, magic dust, bubbles). `add_generator({id, at?, track?, duration?,
-seed?, name?, params?})` places one (`{id, track, index, kind}`), `set_generator({clip, params?, seed?})`
-changes static params, and `set_keyframe` on `proc.<key>` animates them (colours per channel, points per
-axis: `proc.emitter.x`). Particles are simulated from the clip start on a fixed 1/60 s step, so a scrub and
-an export agree. The countdown's number takes the clip's text style (`set_text`).
+`list_generators` lists the built-in generator clips (solid colour, transparent, gradient, noise,
+colour bars, grid, checkerboard, countdown leader, particle emitter) with their params, and the
+particle presets (confetti, fireworks, sparks, snow, rain, smoke, magic dust, bubbles).
+`add_generator({id, at?, track?, duration?, seed?, name?, params?})` places one
+(`{id, track, index, kind}`), `set_generator({clip, params?, seed?})` changes static params, and
+`set_keyframe` on `proc.<key>` animates them (colours per channel, points per axis: `proc.emitter.x`).
+Particles are simulated from the clip start on a fixed 1/60 s step, so a scrub and an export agree. The
+countdown's number takes the clip's text style (`set_text`).
 
 Particle emitters also have `opacityMode` (0 = Linear, 1 = Fade in/out) and `fadeInTime` / `fadeOutTime`
 in seconds. Fade gives each particle a 0..1 factor from its own age and real lifetime. When the combined

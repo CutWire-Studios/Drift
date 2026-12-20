@@ -645,6 +645,8 @@ GeneratorPainterResult makeGeneratorPainter(const GeneratorPaintRequest &r)
     std::function<void(SkCanvas &)> draw;
     if (kind == QLatin1String("gen.solid")) {
         draw = [s](SkCanvas &c) { paintSolid(c, s); };
+    } else if (kind == QLatin1String("gen.transparent")) {
+        draw = [](SkCanvas &c) { c.clear(SK_ColorTRANSPARENT); };
     } else if (kind == QLatin1String("gen.gradient")) {
         draw = [s, size, timeSec](SkCanvas &c) { paintGradient(c, size, s, timeSec); };
     } else if (kind == QLatin1String("gen.noise")) {
