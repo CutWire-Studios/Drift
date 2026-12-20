@@ -3396,7 +3396,7 @@ QJsonObject McpDispatcher::opListTextScripts(const ListTextScriptsArgs &)
                                 {QStringLiteral("name"), preset.label},
                                 {QStringLiteral("script"), preset.script}});
     }
-    return QJsonObject{{QStringLiteral("presets"), list}};
+    return ok({{QStringLiteral("presets"), list}});
 }
 
 QJsonObject McpDispatcher::opSetTextScript(const SetTextScriptArgs &args)
@@ -6199,7 +6199,7 @@ QJsonObject McpDispatcher::opListGenerators(const ListGeneratorsArgs &)
                                    {QStringLiteral("kind"), preset.kindId},
                                    {QStringLiteral("duration"), preset.durationSec}});
     }
-    return QJsonObject{{QStringLiteral("generators"), kinds}, {QStringLiteral("presets"), presets}};
+    return ok({{QStringLiteral("generators"), kinds}, {QStringLiteral("presets"), presets}});
 }
 
 QJsonObject McpDispatcher::opAddGenerator(const AddGeneratorArgs &args)

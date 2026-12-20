@@ -222,6 +222,7 @@ private slots:
     void authoredEffectTimeHistory();
     void proceduralAuthoringLifecycle();
     void generatorsAndScriptedText();
+    void listingOpsSurviveApply();
     void effectPresetHousekeeping();
     void textResultRoundsNumbers();
     void validateRejectsWrongType();
@@ -10841,6 +10842,7 @@ void McpTest::generatorsAndScriptedText()
 
     QVERIFY(drift::mcp::toolboxNames().contains(QStringLiteral("generators")));
     const QJsonObject listed = call("list_generators");
+    QVERIFY2(listed.value(QStringLiteral("ok")).toBool(), dump(listed));
     QVERIFY2(listed.value(QStringLiteral("generators")).toArray().size() >= 8, dump(listed));
     QCOMPARE(listed.value(QStringLiteral("presets")).toArray().size(), 8);
 
@@ -10887,7 +10889,9 @@ void McpTest::generatorsAndScriptedText()
     QVERIFY(clipRef().procedural.paramKeyframes.contains(QStringLiteral("emitter.x")));
 
     // Scripted text.
-    QVERIFY(call("list_text_scripts").value(QStringLiteral("presets")).toArray().size() >= 7);
+    const QJsonObject scripts = call("list_text_scripts");
+    QVERIFY2(scripts.value(QStringLiteral("ok")).toBool(), dump(scripts));
+    QVERIFY(scripts.value(QStringLiteral("presets")).toArray().size() >= 7);
     const QJsonObject text = call("add_text", {{QStringLiteral("text"), QStringLiteral("hello")}, {QStringLiteral("at"), 0.0}});
     const QString textId = text.value(QStringLiteral("id")).toString();
     QVERIFY2(!textId.isEmpty(), dump(text));
@@ -10904,6 +10908,35 @@ void McpTest::generatorsAndScriptedText()
                  .value(QStringLiteral("error")).toString(),
              QStringLiteral("not_found"));
     QVERIFY(call("set_text_script", {{QStringLiteral("clip"), textId}, {QStringLiteral("script"), QString()}}).value(QStringLiteral("ok")).toBool());
+}
+
+// apply stops at the first reply without ok:true, so a listing op that forgot it reads as a failed
+// batch and swallows the ops behind it.
+void McpTest::listingOpsSurviveApply()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    drift::mcp::McpServer server(&state);
+    const auto call = [&](const QString &tool, const QJsonObject &arguments) {
+        const QJsonObject request{{QStringLiteral("jsonrpc"), QStringLiteral("2.0")},
+                                  {QStringLiteral("id"), 1},
+                                  {QStringLiteral("method"), QStringLiteral("tools/call")},
+                                  {QStringLiteral("params"), QJsonObject{{QStringLiteral("name"), tool},
+                                                                         {QStringLiteral("arguments"), arguments}}}};
+        const QJsonObject result = server.handleRpc(QString(), request).toObject()
+                                       .value(QStringLiteral("result")).toObject();
+        return QJsonDocument::fromJson(result.value(QStringLiteral("content")).toArray().first().toObject()
+                                           .value(QStringLiteral("text")).toString().toUtf8()).object();
+    };
+
+    QJsonArray ops;
+    for (const char *tool : {"list_generators", "list_text_scripts"})
+        ops.append(QJsonObject{{QStringLiteral("tool"), QString::fromLatin1(tool)}});
+    ops.append(QJsonObject{{QStringLiteral("tool"), QStringLiteral("add_text")},
+                           {QStringLiteral("args"), QJsonObject{{QStringLiteral("text"), QStringLiteral("after")}}}});
+    const QJsonObject batch = call(QStringLiteral("apply"), {{QStringLiteral("ops"), ops}});
+    QVERIFY2(batch.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(batch).toJson()));
+    QCOMPARE(batch.value(QStringLiteral("done")).toArray().size(), 3);
 }
 
 void McpTest::proceduralAuthoringLifecycle()
