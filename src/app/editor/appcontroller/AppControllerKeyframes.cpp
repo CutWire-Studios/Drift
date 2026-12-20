@@ -229,47 +229,64 @@ void AppController::removeClipKeyframe(int trackIndex, int clipIndex, const QStr
     finishEdit(tr("Keyframe removed"));
 }
 
-void AppController::previewMoveClipKeyframe(int trackIndex, int clipIndex, const QString &prop,
+bool AppController::previewMoveClipKeyframe(int trackIndex, int clipIndex, const QString &prop,
                                             double fromSeconds, double toSeconds, double value)
 {
     if (trackIndex < 0 || trackIndex >= m_project.tracks().size())
-        return;
+        return false;
     // "fx.<i>.<param>" addresses the effect stack, which now lives on the adjustment
     // linked to this clip. Transform props are untouched by this.
     redirectToKeyframeHost(&trackIndex, &clipIndex, prop);
 
     drift::Track &track = m_project.tracks()[trackIndex];
     if (clipIndex < 0 || clipIndex >= track.clips.size())
-        return;
+        return false;
 
     drift::Clip &clip = track.clips[clipIndex];
     drift::KeyframeTrack<double> *kt = keyframeTrackForProp(clip, prop, /*createIfMissing=*/false);
     if (!kt)
-        return;
+        return false;
+
+    const drift::TimeUs fromRel = qMax<drift::TimeUs>(0, drift::secondsToUs(fromSeconds) - clip.timelineStart);
+    const drift::TimeUs toRel = qMax<drift::TimeUs>(0, drift::secondsToUs(toSeconds) - clip.timelineStart);
+
+    // Landing on another key would overwrite it, so the move is refused and the source stays put.
+    const auto blocked = [&](const drift::KeyframeTrack<double> &keys, drift::TimeUs source) {
+        const drift::TimeUs hit = keys.nearestKeyframe(toRel, drift::kKeyframeToleranceUs);
+        return hit >= 0 && hit != source;
+    };
+
+    const drift::TimeUs nearest = kt->nearestKeyframe(fromRel, drift::kKeyframeToleranceUs);
+    if (nearest < 0 || blocked(*kt, nearest))
+        return false;
+
+    drift::KeyframeTrack<double> *otherKt = nullptr;
+    drift::TimeUs otherNearest = -1;
+    if (m_positionLinked && (prop == QLatin1String("positionX") || prop == QLatin1String("positionY"))) {
+        const QString otherProp = (prop == QLatin1String("positionX")) ? QStringLiteral("positionY") : QStringLiteral("positionX");
+        otherKt = keyframeTrackForProp(clip, otherProp, false);
+        if (otherKt && !otherKt->isEmpty()) {
+            otherNearest = otherKt->nearestKeyframe(fromRel, drift::kKeyframeToleranceUs);
+            if (otherNearest >= 0 && blocked(*otherKt, otherNearest))
+                return false;
+        }
+    }
 
     if (!m_previewDragActive)
         beginPreviewDrag(tr("Move keyframe"));
 
-    const drift::TimeUs fromRel = qMax<drift::TimeUs>(0, drift::secondsToUs(fromSeconds) - clip.timelineStart);
-    const drift::TimeUs toRel = qMax<drift::TimeUs>(0, drift::secondsToUs(toSeconds) - clip.timelineStart);
-    const drift::TimeUs nearest = kt->nearestKeyframe(fromRel, drift::kKeyframeToleranceUs);
-    if (nearest >= 0)
-        kt->removeKeyframe(nearest);
-    kt->setKeyframe(toRel, value);
+    drift::Keyframe<double> key = kt->keyframes().value(nearest);
+    key.value = value;
+    kt->removeKeyframe(nearest);
+    kt->setKeyframe(toRel, key);
 
-    if (m_positionLinked && (prop == QLatin1String("positionX") || prop == QLatin1String("positionY"))) {
-        const QString otherProp = (prop == QLatin1String("positionX")) ? QStringLiteral("positionY") : QStringLiteral("positionX");
-        drift::KeyframeTrack<double> *otherKt = keyframeTrackForProp(clip, otherProp, false);
-        if (otherKt && !otherKt->isEmpty()) {
-            const drift::TimeUs otherNearest = otherKt->nearestKeyframe(fromRel, drift::kKeyframeToleranceUs);
-            if (otherNearest >= 0) {
-                const auto otherKey = otherKt->keyframes().value(otherNearest);
-                otherKt->removeKeyframe(otherNearest);
-                otherKt->setKeyframe(toRel, otherKey);
-            }
-        }
+    if (otherNearest >= 0) {
+        const drift::Keyframe<double> otherKey = otherKt->keyframes().value(otherNearest);
+        otherKt->removeKeyframe(otherNearest);
+        otherKt->setKeyframe(toRel, otherKey);
     }
     emitPreviewFrame();
+    return true;
 }
 
 // Locates a single key for the tangent editors. `atSeconds` is a timeline position; keys are

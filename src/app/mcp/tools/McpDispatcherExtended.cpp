@@ -4308,9 +4308,12 @@ QJsonObject McpDispatcher::opMoveKeyframe(const MoveKeyframeArgs &args)
                                     : m_controller->propertyValueAt(ref.track, ref.clip, prop, args.from, 0);
     const bool wasLinked = m_controller->positionLinked();
     m_controller->setPositionLinked(false);
-    m_controller->previewMoveClipKeyframe(ref.track, ref.clip, prop, args.from, args.to, value);
-    m_controller->commitPreviewDrag();
+    const bool moved = m_controller->previewMoveClipKeyframe(ref.track, ref.clip, prop, args.from, args.to, value);
+    if (moved)
+        m_controller->commitPreviewDrag();
     m_controller->setPositionLinked(wasLinked);
+    if (!moved)
+        return err("bad_args", QStringLiteral("No key at from, or another key already sits at to. Check list_keyframes"));
     return ok(clipFeedback(ref, {{QStringLiteral("prop"), prop}, {QStringLiteral("from"), args.from}, {QStringLiteral("to"), args.to}}));
 }
 

@@ -438,6 +438,7 @@ private slots:
     void keyframesCanBeDisabledPerProperty();
     void linkedScaleKeyframesUndoTogether();
     void linkedPositionKeyframesAndTangents();
+    void movingAKeyframeKeepsItsShapeAndRefusesCollisions();
     void segmentEasingAppliesAndUndoes();
     void segmentEasingFunctionRoundTrip();
     void segmentEasingMirrorsLinkedPosition();
@@ -10924,6 +10925,42 @@ void EditorStateTest::linkedScaleKeyframesUndoTogether()
     state.redo();
     QCOMPARE(state.clipKeyframes(track, clip, QStringLiteral("scaleX")).size(), 1);
     QCOMPARE(state.clipKeyframes(track, clip, QStringLiteral("scaleY")).size(), 1);
+}
+
+void EditorStateTest::movingAKeyframeKeepsItsShapeAndRefusesCollisions()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    state.addTextClip(QStringLiteral("Motion test"), 0.0);
+    const int track = state.selectedTrack();
+    const int clip = state.selectedClip();
+    state.setPositionLinked(false);
+
+    const QString prop = QStringLiteral("positionX");
+    state.setClipKeyframe(track, clip, prop, 0.0, 100.0);
+    state.setClipKeyframe(track, clip, prop, 1.0, 300.0);
+    state.setClipKeyframe(track, clip, prop, 2.0, 500.0);
+    state.setKeyframeTangents(track, clip, prop, 1.0, -0.2, -10.0, 0.3, 20.0, true);
+    state.setKeyframeHold(track, clip, prop, 1.0, true);
+
+    QVERIFY(state.previewMoveClipKeyframe(track, clip, prop, 1.0, 1.4, 320.0));
+    state.commitPreviewDrag();
+
+    const QList<drift::KeyframePointView> moved = state.clipKeyframes(track, clip, prop);
+    QCOMPARE(moved.size(), 3);
+    const drift::KeyframePointView &key = moved.at(1);
+    QVERIFY(qAbs(key.seconds - 1.4) < 0.001);
+    QCOMPARE(key.value, 320.0);
+    QCOMPARE(key.inDy, -10.0);
+    QCOMPARE(key.outDy, 20.0);
+    QVERIFY(key.corner);
+    QVERIFY(key.hold);
+
+    QVERIFY(!state.previewMoveClipKeyframe(track, clip, prop, 1.4, 2.0, 320.0));
+    const QList<drift::KeyframePointView> after = state.clipKeyframes(track, clip, prop);
+    QCOMPARE(after.size(), 3);
+    QVERIFY(qAbs(after.at(1).seconds - 1.4) < 0.001);
+    QCOMPARE(after.at(2).value, 500.0);
 }
 
 void EditorStateTest::linkedPositionKeyframesAndTangents()
