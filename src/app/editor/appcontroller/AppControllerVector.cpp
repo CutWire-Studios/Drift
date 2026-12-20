@@ -2071,8 +2071,24 @@ drift::GeneratorClipResult AppController::addGeneratorClip(const QString &id, in
     }
 
     QMap<QString, QVariant> params = drift::generatorDefaultParameters(*kind, preset ? preset->params : QMap<QString, QVariant>{});
-    for (const drift::KeyValueEntry &param : opts.params)
+    for (const drift::KeyValueEntry &param : opts.params) {
+        // list_generators reports a point's default as [x, y], so that is the form a caller sends
+        // back. The painter only reads <key>.x and <key>.y, so split it here instead of storing a
+        // list nothing reads.
+        const auto spec = std::find_if(kind->parameters.cbegin(), kind->parameters.cend(),
+                                       [&](const drift::EffectParamSpec &p) { return p.key == param.key; });
+        if (spec != kind->parameters.cend() && spec->isVec2()) {
+            const QVariantList xy = param.value.toList();
+            if (xy.size() != 2) {
+                out.error = tr("param \"%1\" is a point: give [x, y], or %1.x and %1.y").arg(param.key);
+                return out;
+            }
+            params.insert(param.key + QLatin1String(".x"), std::clamp(xy.at(0).toDouble(), spec->min, spec->max));
+            params.insert(param.key + QLatin1String(".y"), std::clamp(xy.at(1).toDouble(), spec->min, spec->max));
+            continue;
+        }
         params.insert(param.key, param.value);
+    }
 
     double durationSec = opts.duration;
     if (durationSec <= 0.0)

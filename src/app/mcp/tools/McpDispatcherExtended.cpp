@@ -6257,12 +6257,20 @@ QJsonObject McpDispatcher::opSetGenerator(const SetGeneratorArgs &args)
         } else if (spec->isVec2()) {
             const bool isX = it.key().endsWith(QLatin1String(".x"));
             const bool isY = it.key().endsWith(QLatin1String(".y"));
-            if (!isX && !isY)
-                return err("bad_args", QStringLiteral("%1 is a point: set %1.x and %1.y").arg(spec->key));
-            const QMap<QString, QVariant> &stored = m_controller->project()->tracks().at(ref.track).clips.at(ref.clip).procedural.parameters;
-            const double x = isX ? it.value().toDouble() : stored.value(spec->key + QLatin1String(".x"), spec->defaultX).toDouble();
-            const double y = isY ? it.value().toDouble() : stored.value(spec->key + QLatin1String(".y"), spec->defaultY).toDouble();
-            ok = m_controller->setProceduralVec2Param(ref.track, ref.clip, spec->key, x, y);
+            if (!isX && !isY) {
+                // list_generators reports a point's default as [x, y], so take that form too
+                // rather than only the split keys; add_generator reads both as well.
+                const QVariantList xy = it.value().toList();
+                if (xy.size() != 2)
+                    return err("bad_args", QStringLiteral("%1 is a point: give [x, y], or %1.x and %1.y").arg(spec->key));
+                ok = m_controller->setProceduralVec2Param(ref.track, ref.clip, spec->key,
+                                                          xy.at(0).toDouble(), xy.at(1).toDouble());
+            } else {
+                const QMap<QString, QVariant> &stored = m_controller->project()->tracks().at(ref.track).clips.at(ref.clip).procedural.parameters;
+                const double x = isX ? it.value().toDouble() : stored.value(spec->key + QLatin1String(".x"), spec->defaultX).toDouble();
+                const double y = isY ? it.value().toDouble() : stored.value(spec->key + QLatin1String(".y"), spec->defaultY).toDouble();
+                ok = m_controller->setProceduralVec2Param(ref.track, ref.clip, spec->key, x, y);
+            }
         } else if (spec->isFilePath()) {
             ok = m_controller->setProceduralTextParam(ref.track, ref.clip, spec->key, it.value().toString());
         } else {

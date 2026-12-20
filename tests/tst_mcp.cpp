@@ -222,6 +222,7 @@ private slots:
     void authoredEffectTimeHistory();
     void proceduralAuthoringLifecycle();
     void generatorsAndScriptedText();
+    void generatorPointsTakeAnArray();
     void listingOpsSurviveApply();
     void listEffectsNamesEnumOptions();
     void effectPresetHousekeeping();
@@ -10956,6 +10957,51 @@ void McpTest::generatorsAndScriptedText()
                  .value(QStringLiteral("error")).toString(),
              QStringLiteral("not_found"));
     QVERIFY(call("set_text_script", {{QStringLiteral("clip"), textId}, {QStringLiteral("script"), QString()}}).value(QStringLiteral("ok")).toBool());
+}
+
+// list_generators reports a point as [x, y], so both ops take that form. add_generator used to
+// accept it and store a list the painter never reads, while set_generator refused it outright.
+void McpTest::generatorPointsTakeAnArray()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    drift::mcp::McpDispatcher dispatcher(&state);
+    const auto call = [&](const char *op, const QJsonObject &args) {
+        return dispatcher.applyOne(QString::fromLatin1(op), args);
+    };
+    const QJsonObject added = call("add_generator", {{QStringLiteral("id"), QStringLiteral("gen.gradient")},
+                                                     {QStringLiteral("at"), 0.0},
+                                                     {QStringLiteral("params"), QJsonObject{{QStringLiteral("center"), QJsonArray{0.5, 0.45}}}}});
+    const QString id = added.value(QStringLiteral("id")).toString();
+    QVERIFY2(!id.isEmpty(), qPrintable(QJsonDocument(added).toJson(QJsonDocument::Compact)));
+    const auto stored = [&](const QString &key) {
+        const QPair<int, int> at = state.mcp()->locateClip(id);
+        return state.project()->tracks().at(at.first).clips.at(at.second).procedural.parameters.value(key);
+    };
+    // Split into the keys the painter reads, not kept as a list.
+    QCOMPARE(stored(QStringLiteral("center.x")).toDouble(), 0.5);
+    QCOMPARE(stored(QStringLiteral("center.y")).toDouble(), 0.45);
+    QVERIFY(!stored(QStringLiteral("center")).isValid());
+
+    // set_generator takes the same form, and still takes the split keys.
+    QVERIFY2(call("set_generator", {{QStringLiteral("clip"), id},
+                                    {QStringLiteral("params"), QJsonObject{{QStringLiteral("center"), QJsonArray{0.25, 0.75}}}}})
+                 .value(QStringLiteral("ok")).toBool(), "set_generator with an array");
+    QCOMPARE(stored(QStringLiteral("center.x")).toDouble(), 0.25);
+    QCOMPARE(stored(QStringLiteral("center.y")).toDouble(), 0.75);
+    QVERIFY2(call("set_generator", {{QStringLiteral("clip"), id},
+                                    {QStringLiteral("params"), QJsonObject{{QStringLiteral("center.x"), 0.1}}}})
+                 .value(QStringLiteral("ok")).toBool(), "set_generator with center.x");
+    QCOMPARE(stored(QStringLiteral("center.x")).toDouble(), 0.1);
+    QCOMPARE(stored(QStringLiteral("center.y")).toDouble(), 0.75);
+
+    // A point that is neither form is refused by both, rather than silently dropped.
+    QCOMPARE(call("set_generator", {{QStringLiteral("clip"), id},
+                                    {QStringLiteral("params"), QJsonObject{{QStringLiteral("center"), 0.5}}}})
+                 .value(QStringLiteral("error")).toString(), QStringLiteral("bad_args"));
+    QCOMPARE(call("add_generator", {{QStringLiteral("id"), QStringLiteral("gen.gradient")},
+                                    {QStringLiteral("params"), QJsonObject{{QStringLiteral("center"), 0.5}}}})
+                 .value(QStringLiteral("error")).toString(), QStringLiteral("bad_args"));
 }
 
 // apply stops at the first reply without ok:true, so a listing op that forgot it reads as a failed

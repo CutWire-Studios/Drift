@@ -37,7 +37,8 @@ void addGeneratorsOps(QList<RegisteredOp> &ops)
                        "gen.noise, gen.bars, gen.grid, gen.checker, gen.countdown, gen.particles. A preset is a kind with "
                        "starting params (particles.confetti, .fireworks, .sparks, .snow, .rain, .smoke, .magicdust, .bubbles). "
                        "Enum params take the option's index, bool params 0/1 or true/false, colours \"#rrggbb\" (or "
-                       "\"#rrggbbaa\" when the param has alpha), point params are two keys \"<key>.x\" and \"<key>.y\".",
+                       "\"#rrggbbaa\" when the param has alpha), point params either [x, y] or the two keys \"<key>.x\" "
+                       "and \"<key>.y\".",
         .readOnly = true,
         .idempotent = true,
     }));
