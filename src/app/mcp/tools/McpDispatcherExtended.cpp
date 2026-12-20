@@ -6194,10 +6194,19 @@ QJsonObject McpDispatcher::opListGenerators(const ListGeneratorsArgs &)
     }
     QJsonArray presets;
     for (const drift::GeneratorPreset &preset : drift::generatorPresets()) {
-        presets.append(QJsonObject{{QStringLiteral("id"), preset.id},
-                                   {QStringLiteral("name"), preset.label},
-                                   {QStringLiteral("kind"), preset.kindId},
-                                   {QStringLiteral("duration"), preset.durationSec}});
+        // The params a preset starts from, so a caller can see what it has already decided: the
+        // fireworks preset turns rainbow on, which otherwise silently overrides a colour given
+        // alongside it.
+        QJsonObject params;
+        for (auto it = preset.params.constBegin(); it != preset.params.constEnd(); ++it)
+            params.insert(it.key(), QJsonValue::fromVariant(it.value()));
+        QJsonObject row{{QStringLiteral("id"), preset.id},
+                        {QStringLiteral("name"), preset.label},
+                        {QStringLiteral("kind"), preset.kindId},
+                        {QStringLiteral("duration"), preset.durationSec}};
+        if (!params.isEmpty())
+            row.insert(QStringLiteral("params"), params);
+        presets.append(row);
     }
     return ok({{QStringLiteral("generators"), kinds}, {QStringLiteral("presets"), presets}});
 }

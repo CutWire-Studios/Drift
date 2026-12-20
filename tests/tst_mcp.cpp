@@ -10894,6 +10894,19 @@ void McpTest::generatorsAndScriptedText()
     QVERIFY2(listed.value(QStringLiteral("ok")).toBool(), dump(listed));
     QVERIFY2(listed.value(QStringLiteral("generators")).toArray().size() >= 8, dump(listed));
     QCOMPARE(listed.value(QStringLiteral("presets")).toArray().size(), 8);
+    // A preset carries the params it has already decided: fireworks turns rainbow on, which
+    // overrides any colour given with it, and nothing else in the reply says so.
+    bool sawFireworks = false;
+    for (const QJsonValue &v : listed.value(QStringLiteral("presets")).toArray()) {
+        const QJsonObject preset = v.toObject();
+        QVERIFY2(!preset.value(QStringLiteral("params")).toObject().isEmpty(), dump(preset));
+        if (preset.value(QStringLiteral("id")).toString() == QLatin1String("particles.fireworks")) {
+            sawFireworks = true;
+            QVERIFY2(preset.value(QStringLiteral("params")).toObject().value(QStringLiteral("rainbow")).toBool(),
+                     dump(preset));
+        }
+    }
+    QVERIFY2(sawFireworks, dump(listed));
 
     QCOMPARE(call("add_generator", {{QStringLiteral("id"), QStringLiteral("gen.nope")}}).value(QStringLiteral("error")).toString(),
              QStringLiteral("not_found"));
