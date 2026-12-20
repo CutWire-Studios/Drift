@@ -223,6 +223,7 @@ private slots:
     void proceduralAuthoringLifecycle();
     void generatorsAndScriptedText();
     void listingOpsSurviveApply();
+    void listEffectsNamesEnumOptions();
     void effectPresetHousekeeping();
     void textResultRoundsNumbers();
     void validateRejectsWrongType();
@@ -10937,6 +10938,36 @@ void McpTest::listingOpsSurviveApply()
     const QJsonObject batch = call(QStringLiteral("apply"), {{QStringLiteral("ops"), ops}});
     QVERIFY2(batch.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(batch).toJson()));
     QCOMPARE(batch.value(QStringLiteral("done")).toArray().size(), 3);
+}
+
+// An enum parameter's value is an index, so every one in the catalog has to name what its
+// indices mean; without that an agent can only guess what 0..max select.
+void McpTest::listEffectsNamesEnumOptions()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    drift::mcp::McpDispatcher dispatcher(&state);
+    const QJsonObject cats = dispatcher.applyOne(QStringLiteral("list_effects"), {})
+                                 .value(QStringLiteral("cats")).toObject();
+    QVERIFY(!cats.isEmpty());
+    int enums = 0;
+    for (auto it = cats.begin(); it != cats.end(); ++it) {
+        for (const QJsonValue &row : it.value().toArray()) {
+            const QString id = row.toObject().value(QStringLiteral("id")).toString();
+            const QJsonObject one = dispatcher.applyOne(QStringLiteral("list_effects"), {{QStringLiteral("id"), id}});
+            for (const QJsonValue &v : one.value(QStringLiteral("effects")).toArray().at(0).toObject()
+                                           .value(QStringLiteral("params")).toArray()) {
+                const QJsonObject param = v.toObject();
+                if (param.value(QStringLiteral("type")).toString() != QLatin1String("enum"))
+                    continue;
+                ++enums;
+                QVERIFY2(param.value(QStringLiteral("options")).toArray().size()
+                             == int(param.value(QStringLiteral("max")).toDouble()) + 1,
+                         qPrintable(id + QLatin1Char(' ') + QString::fromUtf8(QJsonDocument(param).toJson())));
+            }
+        }
+    }
+    QVERIFY2(enums > 0, "the catalog has no enum parameter to check");
 }
 
 void McpTest::proceduralAuthoringLifecycle()

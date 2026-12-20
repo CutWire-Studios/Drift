@@ -113,6 +113,9 @@ QJsonObject compactCatalogItem(const QVariantMap &item)
                 row.insert(QStringLiteral("max"), p.value(QStringLiteral("max")).toDouble());
             if (p.value(QStringLiteral("isBoolean")).toBool())
                 row.insert(QStringLiteral("bool"), true);
+            const QStringList options = p.value(QStringLiteral("options")).toStringList();
+            if (!options.isEmpty())
+                row.insert(QStringLiteral("options"), QJsonArray::fromStringList(options));
             if (!row.isEmpty())
                 compactParams.append(row);
         }
