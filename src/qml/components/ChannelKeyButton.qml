@@ -9,6 +9,9 @@ Item {
 
     property var keyframeList: []
     property string label: ""
+    // The channel keys this diamond writes. While the pointer is over it the keyframe hotkeys
+    // (insertKeyframe / deleteKeyframe) act on them; empty leaves the hotkeys alone.
+    property var keyProps: []
     readonly property bool animated: keyframeList && keyframeList.length > 0
     readonly property bool keyHere: {
         if (!animated)
@@ -47,7 +50,23 @@ Item {
 
     HoverHandler {
         id: hover
+        property int hoverTrack: -1
+        property int hoverClip: -1
         cursorShape: Qt.PointingHandCursor
+        onHoveredChanged: {
+            if (root.keyProps.length === 0)
+                return
+            if (hovered) {
+                hoverTrack = EditorState.selectedTrack
+                hoverClip = EditorState.selectedClip
+            }
+            EditorState.keyframes.setPropertyHover(hovered, hoverTrack, hoverClip, root.keyProps)
+        }
+    }
+
+    Component.onDestruction: {
+        if (hover.hovered && keyProps.length > 0)
+            EditorState.keyframes.setPropertyHover(false, hover.hoverTrack, hover.hoverClip, keyProps)
     }
 
     TapHandler {

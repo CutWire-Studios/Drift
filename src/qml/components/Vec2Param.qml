@@ -69,6 +69,7 @@ Column {
             anchors.verticalCenter: parent.verticalCenter
             keyframeList: root.keys
             label: root.paramData.label
+            keyProps: [root.paramData.prop + ".x", root.paramData.prop + ".y"]
             onAddRequested: EditorState.setClipVec2Keyframe(
                                 EditorState.selectedTrack, EditorState.selectedClip, root.paramData.prop,
                                 EditorState.playheadSeconds, root.curX, root.curY)

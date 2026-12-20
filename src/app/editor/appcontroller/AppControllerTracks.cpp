@@ -1630,6 +1630,10 @@ void AppController::triggerAction(const QString &actionId)
         m_keyframes->goToAdjacentKey(false);
     else if (actionId == QStringLiteral("nextKeyframe"))
         m_keyframes->goToAdjacentKey(true);
+    else if (actionId == QStringLiteral("insertKeyframe"))
+        m_keyframes->insertKeysAtPlayhead();
+    else if (actionId == QStringLiteral("deleteKeyframe"))
+        m_keyframes->deleteKeysAtPlayhead();
     else if (actionId == QStringLiteral("previousEdit"))
         goToPreviousEdit();
     else if (actionId == QStringLiteral("nextEdit"))

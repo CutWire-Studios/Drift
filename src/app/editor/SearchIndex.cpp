@@ -39,7 +39,7 @@ const ActionFlag kActionFlags[] = {
 const char *const kClipActions[] = {
     "delete", "deleteWithEffects", "toggleClipEnabled", "copy", "cut", "duplicate", "copyEffects", "pasteEffects",
     "deleteLeft", "deleteRight", "nudgeLeft", "nudgeRight", "speedUp", "speedDown",
-    "previousKeyframe", "nextKeyframe",
+    "previousKeyframe", "nextKeyframe", "insertKeyframe", "deleteKeyframe",
 };
 
 struct AddonPlace

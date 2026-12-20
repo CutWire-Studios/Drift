@@ -165,6 +165,17 @@ struct glz::json_schema<drift::mcp::SeekKeyframeArgs>
 };
 
 template <>
+struct glz::json_schema<drift::mcp::KeyframesAtArgs>
+{
+    schema clip = drift::mcp::kClipRefClip;
+    schema track = drift::mcp::kClipRefTrack;
+    schema index = drift::mcp::kClipRefIndex;
+    schema props{.description = "Properties to act on, spelt as in set_keyframe. Omitted: positionX, positionY, scaleX, "
+                                "scaleY and rotation, whichever the clip has"};
+    schema at{.description = "Timeline seconds; omitted uses the playhead"};
+};
+
+template <>
 struct glz::json_schema<drift::mcp::SetPropertyKeyframesEnabledArgs>
 {
     schema clip = drift::mcp::kClipRefClip;
@@ -232,6 +243,24 @@ void addKeyframesOps(QList<RegisteredOp> &ops)
         .description = "Move the playhead to the nearest key of the clip before (direction prev) or after (next) "
                        "the playhead, across every animated property of that clip. Returns {moved, at}; moved is "
                        "false and the playhead stays when the clip has no key in that direction.",
+    }));
+    ops.append(makeOp<&McpDispatcher::opInsertKeyframes>({
+        .name = "insert_keyframes",
+        .toolbox = "keyframes",
+        .when = "Key the current values at the playhead",
+        .description = "Add a key at `at` (default: the playhead) on each of `props` holding the value the property "
+                       "has there, one undo step. Default props: positionX, positionY, scaleX, scaleY, rotation. A "
+                       "property that already has a key there keeps it. Works on static properties too (the key "
+                       "takes the static value). Returns {at, props, changed}. For a chosen value use set_keyframe.",
+    }));
+    ops.append(makeOp<&McpDispatcher::opDeleteKeyframes>({
+        .name = "delete_keyframes",
+        .toolbox = "keyframes",
+        .when = "Remove the keys at the playhead",
+        .description = "Remove the keys within the keyframe tolerance of `at` (default: the playhead) on each of "
+                       "`props`, one undo step. Default props: positionX, positionY, scaleX, scaleY, rotation. "
+                       "Unlike remove_keyframe it never removes a key farther away. Returns {at, props, changed}.",
+        .destructive = true,
     }));
     ops.append(makeOp<&McpDispatcher::opSetKeyframe>({
         .name = "set_keyframe",

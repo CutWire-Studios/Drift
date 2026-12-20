@@ -369,9 +369,25 @@ Column {
         }
     }
 
+    // Tells the keyframe hotkeys (insertKeyframe / deleteKeyframe) which row the pointer is on.
+    HoverHandler {
+        id: keyHover
+        property int hoverTrack: -1
+        property int hoverClip: -1
+        onHoveredChanged: {
+            if (hovered) {
+                hoverTrack = EditorState.selectedTrack
+                hoverClip = EditorState.selectedClip
+            }
+            EditorState.keyframes.setPropertyHover(hovered, hoverTrack, hoverClip, [root.propDef.key])
+        }
+    }
+
     Component.onDestruction: {
         if (valueSlider.pressed)
             EditorState.commitPreviewDrag()
+        if (keyHover.hovered)
+            EditorState.keyframes.setPropertyHover(false, keyHover.hoverTrack, keyHover.hoverClip, [root.propDef.key])
     }
 
     Component.onCompleted: syncEditors()

@@ -50,6 +50,8 @@ Column {
             anchors.verticalCenter: parent.verticalCenter
             keyframeList: colorRow.colorKeys
             label: row.paramData.label
+            keyProps: [row.paramData.prop + ".r", row.paramData.prop + ".g", row.paramData.prop + ".b",
+                       row.paramData.prop + ".a"]
             onAddRequested: EditorState.setClipColorKeyframe(
                                 EditorState.selectedTrack, EditorState.selectedClip,
                                 row.paramData.prop, EditorState.playheadSeconds,

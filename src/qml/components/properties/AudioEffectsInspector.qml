@@ -172,6 +172,7 @@ Item {
                                     anchors.verticalCenter: parent.verticalCenter
                                     keyframeList: audioParamRow.keyframeList
                                     label: audioParamRow.paramData.label
+                                    keyProps: [audioParamRow.paramData.prop]
                                     onAddRequested: EditorState.setClipKeyframe(
                                                         EditorState.selectedTrack, EditorState.selectedClip,
                                                         audioParamRow.paramData.prop, EditorState.playheadSeconds,

@@ -3284,6 +3284,47 @@ QJsonObject McpDispatcher::opSeekKeyframe(const SeekKeyframeArgs &args)
     return ok({{QStringLiteral("moved"), at >= 0}, {QStringLiteral("at"), m_controller->playheadSeconds()}});
 }
 
+QJsonObject McpDispatcher::opInsertKeyframes(const KeyframesAtArgs &args)
+{
+    return keyframesAt(args, true);
+}
+
+QJsonObject McpDispatcher::opDeleteKeyframes(const KeyframesAtArgs &args)
+{
+    return keyframesAt(args, false);
+}
+
+QJsonObject McpDispatcher::keyframesAt(const KeyframesAtArgs &args, bool insert)
+{
+    const PositionLinkGuard unlinked(m_controller, false);
+    const ClipRef ref = resolveClip(clipRef(args));
+    if (!ref.valid())
+        return clipRefError(clipRef(args));
+    KeyframeController *keys = m_controller->keyframes();
+    QStringList props;
+    if (args.props) {
+        const QStringList keyable = keys->keyableProps(ref.track, ref.clip);
+        for (const QString &raw : *args.props) {
+            const QString prop = raw.trimmed();
+            if (!keyable.contains(prop)) {
+                return err("bad_args", QStringLiteral("%1 has no property \"%2\"; the spellings are in the set_keyframe schema")
+                                           .arg(ref.id, prop));
+            }
+            props.append(prop);
+        }
+    } else {
+        props = keys->transformKeyProps(ref.track, ref.clip);
+    }
+    if (props.isEmpty())
+        return err("bad_args", QStringLiteral("%1 has no transform properties to key; pass props").arg(ref.id));
+    const double at = args.at.value_or(m_controller->playheadSeconds());
+    const bool changed = insert ? keys->addKeysAt(ref.track, ref.clip, props, at)
+                                : keys->removeKeysAt(ref.track, ref.clip, props, at);
+    return ok({{QStringLiteral("at"), at},
+               {QStringLiteral("props"), QJsonArray::fromStringList(props)},
+               {QStringLiteral("changed"), changed}});
+}
+
 QJsonObject McpDispatcher::opRemoveKeyframe(const RemoveKeyframeArgs &args)
 {
     const PositionLinkGuard unlinked(m_controller, false);

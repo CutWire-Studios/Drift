@@ -183,6 +183,10 @@ QHash<QString, QStringList> driftChords()
         // keyboard; these work from anywhere and look at every animated property of the selection.
         {QStringLiteral("previousKeyframe"), {QStringLiteral("Alt+;")}},
         {QStringLiteral("nextKeyframe"), {QStringLiteral("Alt+'")}},
+        // Alt+K keys the property row under the pointer, else position, scale and rotation of the
+        // selection; Alt+Shift+K removes those keys at the playhead.
+        {QStringLiteral("insertKeyframe"), {QStringLiteral("Alt+K")}},
+        {QStringLiteral("deleteKeyframe"), {QStringLiteral("Alt+Shift+K")}},
         // Panel scopes. Every chord below is only live while its panel is engaged (focused, hovered
         // or showing), so a panel may reuse a global chord or another panel's.
         // Keyframes panel (focused).
@@ -340,6 +344,7 @@ QHash<QString, QStringList> premiereChords()
         {"nudgeLeft", "Alt+Left"}, {"nudgeRight", "Alt+Right"}, {"clipSpeed", "Ctrl+R"}, {"link", "Ctrl+L"},
         {"addTransitionAtPlayhead", "Ctrl+D"}, {"toggleClipEnabled", "Shift+E"},
         {"previousKeyframe", "Alt+;"}, {"nextKeyframe", "Alt+'"},
+        {"insertKeyframe", "Alt+K"}, {"deleteKeyframe", "Alt+Shift+K"},
         {"selectTool", "V"}, {"bladeTool", "C"}, {"zoomIn", "="}, {"zoomOut", "-"}, {"zoomToFit", "\\"},
         {"toggleSnapping", "S"}, {"togglePreviewFullscreen", "Ctrl+`"},
         {"workspace.1", "Alt+Shift+1"}, {"workspace.2", "Alt+Shift+2"}, {"workspace.3", "Alt+Shift+3"},
@@ -370,6 +375,7 @@ QHash<QString, QStringList> resolveChords()
         {"nudgeLeft", ","}, {"nudgeRight", "."}, {"freezeFrame", "Shift+R"}, {"clipSpeed", "Ctrl+R"},
         {"link", "Ctrl+Alt+L"}, {"addTransitionAtPlayhead", "Ctrl+T"}, {"toggleClipEnabled", "D"},
         {"previousKeyframe", "Alt+;"}, {"nextKeyframe", "Alt+'"},
+        {"insertKeyframe", "Alt+K"}, {"deleteKeyframe", "Alt+Shift+K"},
         {"selectTool", "A"}, {"bladeTool", "B"}, {"toggleSnapping", "N"},
         {"zoomIn", "Ctrl+="}, {"zoomOut", "Ctrl+-"}, {"zoomToFit", "Shift+Z"}, {"togglePreviewFullscreen", "Shift+F"},
     });
@@ -401,6 +407,7 @@ QHash<QString, QStringList> finalCutChords()
         {"separateAudio", "Meta+Shift+S"}, {"toggleClipEnabled", "V"}, {"toggleSnapping", "N"},
         {"recordVoiceover", "Ctrl+Alt+8"},
         {"previousKeyframe", "Alt+;"}, {"nextKeyframe", "Alt+'"},
+        {"insertKeyframe", "Alt+K"}, {"deleteKeyframe", "Alt+Shift+K"},
         {"selectTool", "A"}, {"bladeTool", "B"}, {"zoomIn", "Ctrl+="}, {"zoomOut", "Ctrl+-"}, {"zoomToFit", "Shift+Z"},
         {"togglePreviewFullscreen", "Ctrl+Shift+F"},
     });
@@ -425,6 +432,7 @@ QHash<QString, QStringList> capCutChords()
         {"toggleClipEnabled", "V"}, {"toggleSnapping", "N"}, {"addText", "Ctrl+T"},
         {"addAdjustmentLayer", "Ctrl+Shift+A"},
         {"previousKeyframe", "Alt+;"}, {"nextKeyframe", "Alt+'"},
+        {"insertKeyframe", "Alt+K"}, {"deleteKeyframe", "Alt+Shift+K"},
         {"selectTool", "A"}, {"bladeTool", "B"}, {"zoomIn", "Ctrl+="}, {"zoomOut", "Ctrl+-"}, {"zoomToFit", "Shift+Z"},
         {"togglePreviewFullscreen", "Ctrl+Shift+F"},
     });
@@ -449,6 +457,7 @@ QHash<QString, QStringList> kdenliveChords()
         {"split", "Shift+R"}, {"splitAllTracks", "Ctrl+Shift+R"}, {"deleteLeft", "("}, {"deleteRight", ")"},
         {"toggleTrackHidden", "Shift+H"}, {"toggleTrackLocked", "Shift+L"}, {"recordVoiceover", "R"},
         {"previousKeyframe", "Alt+;"}, {"nextKeyframe", "Alt+'"},
+        {"insertKeyframe", "Alt+K"}, {"deleteKeyframe", "Alt+Shift+K"},
         {"selectTool", "S"}, {"bladeTool", "X"}, {"zoomIn", "Ctrl+="}, {"zoomOut", "Ctrl+-"},
         {"togglePreviewFullscreen", "Ctrl+Shift+F F11"},
     });
@@ -478,6 +487,7 @@ QHash<QString, QStringList> shotcutChords()
         {"trackTaller", "Ctrl++"}, {"trackShorter", "Ctrl+-"},
         {"toggleSnapping", "Ctrl+P"}, {"toggleRipple", "Ctrl+R"},
         {"previousKeyframe", "Alt+;"}, {"nextKeyframe", "Alt+'"},
+        {"insertKeyframe", "Alt+K"}, {"deleteKeyframe", "Alt+Shift+K"},
         {"zoomIn", "+"}, {"zoomOut", "-"}, {"zoomToFit", "0"}, {"togglePreviewFullscreen", "Ctrl+Shift+F F11"},
         {"workspace.1", "Alt+1"}, {"workspace.2", "Alt+2"}, {"workspace.3", "Alt+3"},
         {"workspace.4", "Alt+4"}, {"workspace.5", "Alt+5"}, {"workspace.6", "Alt+6"},

@@ -5,6 +5,7 @@
 #include <QList>
 #include <QMap>
 #include <QString>
+#include <QStringList>
 
 #include <array>
 #include <optional>
@@ -48,6 +49,15 @@ struct SeekKeyframeArgs
     std::optional<int> track;
     std::optional<int> index;
     KeyframeDirection direction{};
+};
+
+struct KeyframesAtArgs
+{
+    std::optional<QString> clip;
+    std::optional<int> track;
+    std::optional<int> index;
+    std::optional<std::vector<QString>> props;
+    std::optional<double> at;
 };
 
 struct SetKeyframeArgs

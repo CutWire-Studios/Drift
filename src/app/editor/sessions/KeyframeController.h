@@ -55,8 +55,26 @@ public:
     Q_INVOKABLE bool goToAdjacentKey(bool forward);
     bool snapEnabled() const;
 
-    Q_INVOKABLE void addKeysAt(int track, int clip, const QStringList &props, double seconds);
-    Q_INVOKABLE void removeKeysAt(int track, int clip, const QStringList &props, double seconds);
+    // The pointer entered or left a property row of the inspector: the key hotkeys act on that row
+    // while it is hovered. `props` are the channel keys the row's diamond writes. A row clears
+    // only a hover it set itself.
+    Q_INVOKABLE void setPropertyHover(bool hovered, int track, int clip, const QStringList &props);
+    // The key hotkeys. They act on the hovered property row when there is one, otherwise on
+    // position X/Y, scale X/Y and rotation of the selected clips, at the playhead, as one undo
+    // step. Insert keys what the property shows there; delete removes the keys within the
+    // keyframe tolerance. False when nothing changed.
+    Q_INVOKABLE bool insertKeysAtPlayhead();
+    Q_INVOKABLE bool deleteKeysAtPlayhead();
+
+    // Whether anything changed: a key already there, or none to remove, is not a change.
+    Q_INVOKABLE bool addKeysAt(int track, int clip, const QStringList &props, double seconds);
+    Q_INVOKABLE bool removeKeysAt(int track, int clip, const QStringList &props, double seconds);
+    // The properties the key hotkeys take when no row is hovered: position X/Y, scale X/Y and
+    // rotation, as far as the clip has them.
+    QStringList transformKeyProps(int track, int clip) const;
+    // Every property of this clip a key can be written on: its Keyframes panel rows and channels
+    // plus whatever already carries keys.
+    QStringList keyableProps(int track, int clip) const;
     Q_INVOKABLE void removeKeys(int track, int clip, const QList<drift::KeyframeRef> &keys);
     Q_INVOKABLE void clearProperties(int track, int clip, const QStringList &props);
 
@@ -134,6 +152,17 @@ private:
     bool eraseKeys(const QList<KeyTarget> &keys);
     QList<double> keyTimes(int track, int clip, const QStringList &props) const;
     QList<QPair<int, int>> selectedClips() const;
+
+    struct KeyTargetSet
+    {
+        int track = -1;
+        int clip = -1;
+        QStringList props;
+    };
+    QList<KeyTargetSet> hotkeyTargets() const;
+    // addKeysAt / removeKeysAt without the undo entry, for callers that batch several clips.
+    bool applyAddKeys(int track, int clip, const QStringList &props, double seconds);
+    bool applyRemoveKeys(int track, int clip, const QStringList &props, double seconds);
     drift::KeyframeRef keyRef(const KeyTarget &key, drift::TimeUs rel) const;
     void restorePreviewTracks(int track, int clip, const QList<drift::KeyframeRef> &keys);
     void relocate(const QList<Moved> &moved);
@@ -145,4 +174,7 @@ private:
     AppController *m_app = nullptr;
     QList<ClipKey> m_clipboard;
     QList<drift::KeyframeRef> m_collisions;
+    int m_hoverTrack = -1;
+    int m_hoverClip = -1;
+    QStringList m_hoverProps;
 };

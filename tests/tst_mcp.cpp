@@ -318,6 +318,7 @@ private slots:
     void snapClipsToBeatsRespectsMaxDistance();
     void setKeyframeEasingAllReportsTheCurveAsGiven();
     void seekKeyframeWalksTheKeysOfAClip();
+    void insertAndDeleteKeyframesAtThePlayhead();
     void setVolumeRoundTrips();
     void adjustVolumeShiftsWholeCurve();
     void writingAtAKeyframeReadbackTimeReusesTheKey();
@@ -7704,6 +7705,55 @@ void McpTest::seekKeyframeWalksTheKeysOfAClip()
     QVERIFY(!dispatcher.applyOne(QStringLiteral("seek_keyframe"), {{QStringLiteral("direction"), QStringLiteral("next")}})
                  .value(QStringLiteral("ok")).toBool());
     QVERIFY(!seek("sideways").value(QStringLiteral("ok")).toBool());
+}
+
+void McpTest::insertAndDeleteKeyframesAtThePlayhead()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    drift::mcp::McpDispatcher dispatcher(&state);
+
+    const QJsonObject text = dispatcher.applyOne(
+        QStringLiteral("add_text"),
+        {{QStringLiteral("text"), QStringLiteral("A")}, {QStringLiteral("at"), 0.0}});
+    const QString clip = text.value(QStringLiteral("id")).toString();
+    auto call = [&](const char *tool, QJsonObject args) {
+        args.insert(QStringLiteral("clip"), clip);
+        return dispatcher.applyOne(QString::fromLatin1(tool), args);
+    };
+    auto keysOf = [&](const char *prop) {
+        return call("list_keyframes", {{QStringLiteral("prop"), QString::fromLatin1(prop)}})
+            .value(QStringLiteral("keys")).toArray();
+    };
+
+    const int undoBefore = state.undoIndex();
+    QJsonObject r = call("insert_keyframes", {{QStringLiteral("at"), 1.0}});
+    QVERIFY2(r.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(r).toJson(QJsonDocument::Compact)));
+    QVERIFY(r.value(QStringLiteral("changed")).toBool());
+    QCOMPARE(state.undoIndex(), undoBefore + 1);
+    // A transform may also hold its base key at 0, so look at the time asked for.
+    auto keyedAt1 = [&](const char *prop) {
+        for (const QJsonValue &k : keysOf(prop)) {
+            if (qAbs(k.toObject().value(QStringLiteral("seconds")).toDouble() - 1.0) < 1e-3)
+                return true;
+        }
+        return false;
+    };
+    for (const char *prop : {"positionX", "positionY", "scaleX", "scaleY", "rotation"})
+        QVERIFY2(keyedAt1(prop), prop);
+
+    QVERIFY(!call("insert_keyframes", {{QStringLiteral("at"), 1.0}}).value(QStringLiteral("changed")).toBool());
+    QVERIFY(!call("insert_keyframes", {{QStringLiteral("props"), QJsonArray{QStringLiteral("nope.prop")}}})
+                 .value(QStringLiteral("ok")).toBool());
+
+    r = call("delete_keyframes", {{QStringLiteral("at"), 1.0}, {QStringLiteral("props"), QJsonArray{QStringLiteral("rotation")}}});
+    QVERIFY(r.value(QStringLiteral("ok")).toBool());
+    QVERIFY(r.value(QStringLiteral("changed")).toBool());
+    QVERIFY(!keyedAt1("rotation"));
+    QVERIFY(keyedAt1("positionX"));
+    QVERIFY(!call("delete_keyframes", {{QStringLiteral("at"), 2.5}}).value(QStringLiteral("changed")).toBool());
+    QVERIFY(call("delete_keyframes", {{QStringLiteral("at"), 1.0}}).value(QStringLiteral("changed")).toBool());
+    QVERIFY(!keyedAt1("positionX"));
 }
 
 void McpTest::setVolumeRoundTrips()

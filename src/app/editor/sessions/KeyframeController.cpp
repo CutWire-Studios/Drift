@@ -362,6 +362,63 @@ bool KeyframeController::goToAdjacentKey(bool forward)
     return true;
 }
 
+void KeyframeController::setPropertyHover(bool hovered, int track, int clip, const QStringList &props)
+{
+    if (hovered) {
+        m_hoverTrack = track;
+        m_hoverClip = clip;
+        m_hoverProps = props;
+    } else if (m_hoverTrack == track && m_hoverClip == clip && m_hoverProps == props) {
+        // Only the row that set the hover may clear it: when the pointer crosses from one row to
+        // the next, the new row's enter can arrive before the old row's leave.
+        m_hoverTrack = m_hoverClip = -1;
+        m_hoverProps.clear();
+    }
+}
+
+QList<KeyframeController::KeyTargetSet> KeyframeController::hotkeyTargets() const
+{
+    if (m_hoverTrack == m_app->m_selectedTrack && m_hoverClip == m_app->m_selectedClip
+        && !m_hoverProps.isEmpty() && m_app->isValidClipIndex(m_hoverTrack, m_hoverClip))
+        return {{m_hoverTrack, m_hoverClip, m_hoverProps}};
+
+    QList<KeyTargetSet> out;
+    for (const QPair<int, int> &c : selectedClips()) {
+        const QStringList props = transformKeyProps(c.first, c.second);
+        if (!props.isEmpty())
+            out.append({c.first, c.second, props});
+    }
+    return out;
+}
+
+bool KeyframeController::insertKeysAtPlayhead()
+{
+    const double seconds = m_app->playheadSeconds();
+    const drift::Project before = m_app->m_project;
+    bool any = false;
+    for (const KeyTargetSet &t : hotkeyTargets())
+        any = applyAddKeys(t.track, t.clip, t.props, seconds) || any;
+    if (!any)
+        return false;
+    m_app->pushProjectEdit(before, tr("Add keyframes"));
+    m_app->finishEdit(tr("Keyframes added"));
+    return true;
+}
+
+bool KeyframeController::deleteKeysAtPlayhead()
+{
+    const double seconds = m_app->playheadSeconds();
+    const drift::Project before = m_app->m_project;
+    bool any = false;
+    for (const KeyTargetSet &t : hotkeyTargets())
+        any = applyRemoveKeys(t.track, t.clip, t.props, seconds) || any;
+    if (!any)
+        return false;
+    m_app->pushProjectEdit(before, tr("Remove keyframes"));
+    m_app->finishEdit(tr("Keyframes removed"));
+    return true;
+}
+
 bool KeyframeController::snapEnabled() const
 {
     return m_app->snapEnabled();
@@ -478,11 +535,10 @@ bool KeyframeController::eraseKeys(const QList<KeyTarget> &keys)
     return any;
 }
 
-void KeyframeController::addKeysAt(int track, int clip, const QStringList &props, double seconds)
+bool KeyframeController::applyAddKeys(int track, int clip, const QStringList &props, double seconds)
 {
     if (!m_app->isValidClipIndex(track, clip))
-        return;
-    const drift::Project before = m_app->m_project;
+        return false;
 
     QStringList targets = props;
     targets = mirrorLinkedProps(targets);
@@ -512,32 +568,72 @@ void KeyframeController::addKeysAt(int track, int clip, const QStringList &props
         writes.append(Write{prop, hostTrack, hostClip, rel, shownValue(track, clip, prop, seconds)});
     }
     if (writes.isEmpty())
-        return;
+        return false;
 
     for (const Write &write : writes) {
         drift::Clip &host = m_app->m_project.tracks()[write.track].clips[write.clip];
         m_app->writeClipProp(host, write.prop, write.rel, write.value, drift::KeyWrite::Explicit, false);
     }
-    m_app->pushProjectEdit(before, tr("Add keyframes"));
-    m_app->finishEdit(tr("Keyframes added"));
+    return true;
 }
 
-void KeyframeController::removeKeysAt(int track, int clip, const QStringList &props, double seconds)
+bool KeyframeController::addKeysAt(int track, int clip, const QStringList &props, double seconds)
 {
     if (!m_app->isValidClipIndex(track, clip))
-        return;
+        return false;
     const drift::Project before = m_app->m_project;
+    if (!applyAddKeys(track, clip, props, seconds))
+        return false;
+    m_app->pushProjectEdit(before, tr("Add keyframes"));
+    m_app->finishEdit(tr("Keyframes added"));
+    return true;
+}
 
+bool KeyframeController::applyRemoveKeys(int track, int clip, const QStringList &props, double seconds)
+{
+    if (!m_app->isValidClipIndex(track, clip))
+        return false;
     QList<KeyTarget> hits;
     for (const QString &prop : mirrorLinkedProps(props)) {
         KeyTarget key;
         if (resolveKey(track, clip, prop, seconds, &key))
             hits.append(key);
     }
-    if (!eraseKeys(hits))
-        return;
+    return eraseKeys(hits);
+}
+
+bool KeyframeController::removeKeysAt(int track, int clip, const QStringList &props, double seconds)
+{
+    if (!m_app->isValidClipIndex(track, clip))
+        return false;
+    const drift::Project before = m_app->m_project;
+    if (!applyRemoveKeys(track, clip, props, seconds))
+        return false;
     m_app->pushProjectEdit(before, tr("Remove keyframes"));
     m_app->finishEdit(tr("Keyframes removed"));
+    return true;
+}
+
+QStringList KeyframeController::transformKeyProps(int track, int clip) const
+{
+    static const QStringList transform = {QStringLiteral("positionX"), QStringLiteral("positionY"),
+                                          QStringLiteral("scaleX"), QStringLiteral("scaleY"),
+                                          QStringLiteral("rotation")};
+    QStringList props;
+    for (const drift::KeyframePropEntry &entry : animatableProperties(track, clip)) {
+        if (transform.contains(entry.prop))
+            props.append(entry.prop);
+    }
+    return props;
+}
+
+QStringList KeyframeController::keyableProps(int track, int clip) const
+{
+    QStringList props = m_app->clipAnimatedProperties(track, clip);
+    for (const drift::KeyframePropEntry &entry : animatableProperties(track, clip))
+        props << entry.prop << entry.tracks;
+    props.removeDuplicates();
+    return props;
 }
 
 void KeyframeController::removeKeys(int track, int clip, const QList<drift::KeyframeRef> &keys)
