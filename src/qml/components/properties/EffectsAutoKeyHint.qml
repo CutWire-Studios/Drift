@@ -13,8 +13,8 @@ Column {
         visible: !root.phone
         width: parent.width
         wrapMode: Text.WordWrap
-        text: Theme.touchInput ? qsTr("Move to a time, set a value, then tap the diamond to add a keyframe. With Record keyframes on, dragging a slider also creates them.")
-                                   : qsTr("Move to a time, set a value, then click the diamond to add a keyframe. With Record keyframes on, dragging a slider also creates them.")
+        text: Theme.touchInput ? qsTr("Move to a time, set a value, then tap the diamond to add a keyframe. Once a property has keyframes, changing it keys the playhead. With Record keyframes on, editing a property without keyframes adds its first one.")
+                                   : qsTr("Move to a time, set a value, then click the diamond to add a keyframe. Once a property has keyframes, changing it keys the playhead. With Record keyframes on, editing a property without keyframes adds its first one.")
         color: Theme.c.effectsAutoKeyHint.foregroundMuted
         font.family: Theme.fontFamily
         font.pixelSize: Theme.fontSizeXs
@@ -37,7 +37,7 @@ Column {
             anchors.verticalCenter: parent.verticalCenter
             width: parent.width - autoKeyChip.width - parent.spacing
             wrapMode: Text.WordWrap
-            text: qsTr("Tap a diamond to keyframe a value, or let Auto add one as you drag.")
+            text: qsTr("Tap a diamond to keyframe a value. With Record keyframes on, editing adds the first one.")
             color: Theme.c.effectsAutoKeyHint.foregroundMuted
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSizeSm
