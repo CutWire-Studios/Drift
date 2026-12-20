@@ -1983,6 +1983,12 @@ public:
     Q_INVOKABLE void removeClipKeyframe(int trackIndex, int clipIndex, const QString &prop, double atSeconds);
     Q_INVOKABLE bool previewMoveClipKeyframe(int trackIndex, int clipIndex, const QString &prop,
                                              double fromSeconds, double toSeconds, double value);
+    // Shifts every key of each animated prop in `deltas` (prop -> value delta) by that delta. The
+    // delta is measured from the keys as they were when the drag began, so repeated calls set the
+    // offset rather than stack it. Static props are skipped. Commit with commitPreviewDrag().
+    Q_INVOKABLE bool previewOffsetClipKeyframes(int trackIndex, int clipIndex, const QVariantMap &deltas);
+    // One-shot form of previewOffsetClipKeyframes, as one undo step.
+    Q_INVOKABLE bool offsetClipKeyframes(int trackIndex, int clipIndex, const QVariantMap &deltas);
     Q_INVOKABLE QList<drift::KeyframePointView> clipKeyframes(int trackIndex, int clipIndex, const QString &prop) const;
     // Every property of the clip that carries an animation, in strip order.
     Q_INVOKABLE QStringList clipAnimatedProperties(int trackIndex, int clipIndex) const;
@@ -2819,6 +2825,11 @@ protected:
     // transform props stay put, "fx.<i>.<param>" follows the effects to the linked adjustment.
     // A no-op when there is no such adjustment, so callers fail exactly as they did before.
     void redirectToKeyframeHost(int *trackIndex, int *clipIndex, const QString &prop) const;
+    // Adds each delta to the keys of the animated props it names, reading them from `source` (the
+    // clip set before the gesture). Returns the props it offset. Each prop is redirected on its own
+    // because fx./mask. props can live on a different clip than the rest.
+    QStringList offsetClipKeys(drift::Project &project, const drift::Project &source, int trackIndex,
+                               int clipIndex, const QVariantMap &deltas);
 
     // In-place form of effectHostRef for the effect invokables, which all take a plain
     // (trackIndex, clipIndex) from QML and MCP. False when the clip has no stack of that kind

@@ -289,6 +289,63 @@ bool AppController::previewMoveClipKeyframe(int trackIndex, int clipIndex, const
     return true;
 }
 
+QStringList AppController::offsetClipKeys(drift::Project &project, const drift::Project &source, int trackIndex,
+                                          int clipIndex, const QVariantMap &deltas)
+{
+    QStringList changed;
+    for (auto it = deltas.constBegin(); it != deltas.constEnd(); ++it) {
+        int hostTrack = trackIndex;
+        int hostClip = clipIndex;
+        redirectToKeyframeHost(&hostTrack, &hostClip, it.key());
+        if (hostTrack < 0 || hostTrack >= project.tracks().size() || hostTrack >= source.tracks().size())
+            continue;
+        const drift::Track &sourceTrack = source.tracks().at(hostTrack);
+        drift::Track &track = project.tracks()[hostTrack];
+        if (hostClip < 0 || hostClip >= track.clips.size() || hostClip >= sourceTrack.clips.size())
+            continue;
+
+        drift::KeyframeTrack<double> *kt = keyframeTrackForProp(track.clips[hostClip], it.key(), /*createIfMissing=*/false);
+        const drift::KeyframeTrack<double> *from = keyframeTrackForProp(sourceTrack.clips.at(hostClip), it.key());
+        if (!kt || !from || !from->isAnimated())
+            continue;
+
+        const double delta = it.value().toDouble();
+        for (auto key = from->keyframes().constBegin(); key != from->keyframes().constEnd(); ++key) {
+            drift::Keyframe<double> shifted = key.value();
+            shifted.value += delta;
+            kt->setKeyframe(key.key(), shifted);
+        }
+        changed.append(it.key());
+    }
+    return changed;
+}
+
+bool AppController::previewOffsetClipKeyframes(int trackIndex, int clipIndex, const QVariantMap &deltas)
+{
+    if (!isValidClipIndex(trackIndex, clipIndex))
+        return false;
+    if (!m_previewDragActive)
+        beginPreviewDrag(tr("Offset keyframes"));
+
+    const QStringList changed = offsetClipKeys(m_project, m_previewDragBefore, trackIndex, clipIndex, deltas);
+    if (changed.isEmpty())
+        return false;
+    emitPreviewEdit(trackIndex, clipIndex, changed);
+    return true;
+}
+
+bool AppController::offsetClipKeyframes(int trackIndex, int clipIndex, const QVariantMap &deltas)
+{
+    if (!isValidClipIndex(trackIndex, clipIndex))
+        return false;
+    const drift::Project before = m_project;
+    if (offsetClipKeys(m_project, before, trackIndex, clipIndex, deltas).isEmpty())
+        return false;
+    pushProjectEdit(before, tr("Offset keyframes"));
+    finishEdit(tr("Keyframes offset"));
+    return true;
+}
+
 // Locates a single key for the tangent editors. `atSeconds` is a timeline position; keys are
 // stored clip-relative, and the strip reports them on the timeline, so it converts back here.
 drift::Keyframe<double> *AppController::keyframeAt(int trackIndex, int clipIndex,

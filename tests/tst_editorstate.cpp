@@ -439,6 +439,8 @@ private slots:
     void linkedScaleKeyframesUndoTogether();
     void linkedPositionKeyframesAndTangents();
     void movingAKeyframeKeepsItsShapeAndRefusesCollisions();
+    void offsetKeyframesShiftsAnimatedPropsAndUndoesAsOneStep();
+    void previewOffsetDoesNotStackAcrossCalls();
     void segmentEasingAppliesAndUndoes();
     void segmentEasingFunctionRoundTrip();
     void segmentEasingMirrorsLinkedPosition();
@@ -10961,6 +10963,75 @@ void EditorStateTest::movingAKeyframeKeepsItsShapeAndRefusesCollisions()
     QCOMPARE(after.size(), 3);
     QVERIFY(qAbs(after.at(1).seconds - 1.4) < 0.001);
     QCOMPARE(after.at(2).value, 500.0);
+}
+
+void EditorStateTest::offsetKeyframesShiftsAnimatedPropsAndUndoesAsOneStep()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    state.addTextClip(QStringLiteral("Offset test"), 0.0);
+    const int track = state.selectedTrack();
+    const int clip = state.selectedClip();
+    state.setPositionLinked(false);
+
+    const QString prop = QStringLiteral("positionX");
+    state.setClipKeyframe(track, clip, prop, 0.0, 100.0);
+    state.setClipKeyframe(track, clip, prop, 1.0, 300.0);
+    state.setPlayheadSeconds(1.0);
+    state.setKeyframeInterpolation(track, clip, prop, QStringLiteral("ease"));
+    const QString staticProp = QStringLiteral("scaleX");
+    QVERIFY(state.clipKeyframes(track, clip, staticProp).isEmpty());
+
+    const int undoBefore = state.undoIndex();
+    QVariantMap deltas;
+    deltas.insert(prop, 10.0);
+    deltas.insert(staticProp, 5.0);
+    QVERIFY(state.offsetClipKeyframes(track, clip, deltas));
+    QCOMPARE(state.undoIndex(), undoBefore + 1);
+
+    const QList<drift::KeyframePointView> keys = state.clipKeyframes(track, clip, prop);
+    QCOMPARE(keys.size(), 2);
+    QCOMPARE(keys.at(0).value, 110.0);
+    QCOMPARE(keys.at(1).value, 310.0);
+    QCOMPARE(keys.at(1).easing, QStringLiteral("ease"));
+    QVERIFY(state.clipKeyframes(track, clip, staticProp).isEmpty());
+
+    state.undo();
+    const QList<drift::KeyframePointView> restored = state.clipKeyframes(track, clip, prop);
+    QCOMPARE(restored.at(0).value, 100.0);
+    QCOMPARE(restored.at(1).value, 300.0);
+}
+
+void EditorStateTest::previewOffsetDoesNotStackAcrossCalls()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    state.addTextClip(QStringLiteral("Offset preview"), 0.0);
+    const int track = state.selectedTrack();
+    const int clip = state.selectedClip();
+    state.setPositionLinked(false);
+
+    const QString prop = QStringLiteral("positionX");
+    state.setClipKeyframe(track, clip, prop, 0.0, 100.0);
+    state.setClipKeyframe(track, clip, prop, 1.0, 300.0);
+
+    const int undoBefore = state.undoIndex();
+    QVariantMap deltas;
+    deltas.insert(prop, 10.0);
+    QVERIFY(state.previewOffsetClipKeyframes(track, clip, deltas));
+    deltas.insert(prop, 20.0);
+    QVERIFY(state.previewOffsetClipKeyframes(track, clip, deltas));
+    state.commitPreviewDrag();
+
+    const QList<drift::KeyframePointView> keys = state.clipKeyframes(track, clip, prop);
+    QCOMPARE(keys.at(0).value, 120.0);
+    QCOMPARE(keys.at(1).value, 320.0);
+    QCOMPARE(state.undoIndex(), undoBefore + 1);
+
+    state.undo();
+    const QList<drift::KeyframePointView> restored = state.clipKeyframes(track, clip, prop);
+    QCOMPARE(restored.at(0).value, 100.0);
+    QCOMPARE(restored.at(1).value, 300.0);
 }
 
 void EditorStateTest::linkedPositionKeyframesAndTangents()
