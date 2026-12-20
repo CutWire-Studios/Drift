@@ -173,10 +173,12 @@ template <>
 struct glz::json_schema<drift::mcp::CanvasMaskArgs>
 {
     schema shape{.description = "Mask shape. Omitted = none, i.e. mask off."};
-    schema x{.description = "Center x, fraction of canvas (default 0.5)", .minimum = 0.0, .maximum = 1.0};
-    schema y{.description = "Center y, fraction of canvas (default 0.5)", .minimum = 0.0, .maximum = 1.0};
-    schema w{.description = "Width, fraction of canvas (default 0.6)", .minimum = 0.0, .maximum = 1.0};
-    schema h{.description = "Height, fraction of canvas (default 0.6)", .minimum = 0.0, .maximum = 1.0};
+    schema x{.description = "Center x, fraction of the clip frame (default 0.5)", .minimum = 0.0, .maximum = 1.0};
+    schema y{.description = "Center y, fraction of the clip frame (default 0.5)", .minimum = 0.0, .maximum = 1.0};
+    // No upper bound, to match the mask.w/mask.h keyframes: a window that is not centred needs
+    // more than the frame's width to still cover it.
+    schema w{.description = "Width, fraction of the clip frame (default 0.6); over 1 is allowed", .minimum = 0.0};
+    schema h{.description = "Height, fraction of the clip frame (default 0.6); over 1 is allowed", .minimum = 0.0};
     schema rotation{.description = "Degrees clockwise (default 0)"};
     schema feather{.description = "Alpha edge blur in pixels (default 0)"};
     schema roundness{.description = "rectangle only: corner rounding, 0 sharp to 1 pill (default 0)", .minimum = 0.0, .maximum = 1.0};

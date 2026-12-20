@@ -389,6 +389,7 @@ private slots:
     void updateBookmarkKeepsTimeWhenAtOmitted();
     void setMaskRoundTripsFreeformPoints();
     void setMaskAcceptsPointPairs();
+    void setMaskTakesWidthOverOne();
     void useAsMaskMovesClipsIntoALiveMask();
     void useAsMaskInApplyAtomicAndDryRun();
     void convertClipToMaskMakesALaneMatte();
@@ -13907,6 +13908,29 @@ void McpTest::setMaskAcceptsPointPairs()
     QCOMPARE(points.at(0).toObject().value(QStringLiteral("x")).toDouble(), 0.25);
     QCOMPARE(points.at(0).toObject().value(QStringLiteral("y")).toDouble(), 0.25);
     QCOMPARE(points.at(0).toObject().value(QStringLiteral("mode")).toString(), QStringLiteral("corner"));
+}
+
+// The mask.w/mask.h keyframes take any width, so set_mask must too: a window that is not centred
+// needs more than the frame's own width before it covers the frame.
+void McpTest::setMaskTakesWidthOverOne()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    drift::mcp::McpDispatcher dispatcher(&state);
+    const QString id = dispatcher.applyOne(QStringLiteral("add_text"), {{QStringLiteral("text"), QStringLiteral("m")}, {QStringLiteral("at"), 0.0}})
+                           .value(QStringLiteral("id")).toString();
+    QVERIFY(!id.isEmpty());
+    const QJsonObject r = dispatcher.applyOne(
+        QStringLiteral("set_mask"),
+        {{QStringLiteral("clip"), id},
+         {QStringLiteral("mask"), QJsonObject{{QStringLiteral("shape"), QStringLiteral("ellipse")},
+                                              {QStringLiteral("x"), 0.25},
+                                              {QStringLiteral("w"), 2.68},
+                                              {QStringLiteral("h"), 2.68}}}});
+    QVERIFY2(r.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(r).toJson(QJsonDocument::Compact)));
+    const QVariantMap after = drift::json::toVariant(state.clipAt(state.selectedTrack(), state.selectedClip()).mask).toMap();
+    QCOMPARE(after.value(QStringLiteral("w")).toDouble(), 2.68);
+    QCOMPARE(after.value(QStringLiteral("h")).toDouble(), 2.68);
 }
 
 // Two video tracks: a 3 s title at 1 s on top, a 6 s video under it.
