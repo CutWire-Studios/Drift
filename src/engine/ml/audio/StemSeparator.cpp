@@ -9,6 +9,8 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QMutex>
+#include <QMutexLocker>
 
 #include <onnxruntime_cxx_api.h>
 
@@ -47,6 +49,8 @@ QString resolveModelDir()
 
 struct StemSeparator::Impl
 {
+    // Voice isolation and rhythm analysis each run the separator from their own worker thread.
+    QMutex mutex;
     bool loaded = false;
     bool loadAttempted = false;
     QString error;
@@ -223,6 +227,7 @@ bool StemSeparator::modelPresent()
 
 bool StemSeparator::available()
 {
+    QMutexLocker lock(&d->mutex);
     return d->ensureLoaded();
 }
 
@@ -245,6 +250,7 @@ std::vector<std::vector<std::vector<float>>>
 StemSeparator::separate(const std::vector<std::vector<float>> &channels,
                         const std::function<bool(double)> &progress)
 {
+    QMutexLocker lock(&d->mutex);
     if (!d->ensureLoaded() || channels.size() != size_t(d->channels))
         return {};
     const int64_t length = int64_t(channels.front().size());
