@@ -204,8 +204,10 @@ void writeOffsetVolume(drift::Clip &clip, const drift::Clip &source, double gain
     const double factor = gainDb <= -120.0 ? 0.0 : std::pow(10.0, gainDb / 20.0);
     drift::KeyframeTrack<double> out;
     out.setEnabled(source.volume.enabled());
-    if (source.volume.isEmpty() && !qFuzzyCompare(factor, 1.0))
-        out.setKeyframe(0, std::clamp(factor, 0.0, 2.0));
+    if (source.volume.hasStaticValue())
+        out.setStaticValue(std::clamp(source.volume.staticValue() * factor, 0.0, 2.0));
+    else if (!source.volume.isAnimated() && !qFuzzyCompare(factor, 1.0))
+        out.setStaticValue(std::clamp(factor, 0.0, 2.0));
     for (auto it = source.volume.keyframes().constBegin(); it != source.volume.keyframes().constEnd(); ++it) {
         drift::Keyframe<double> key = it.value();
         key.value = std::clamp(key.value * factor, 0.0, 2.0);
@@ -277,13 +279,11 @@ void AppController::previewSetClipPosition(int trackIndex, int clipIndex, double
 
     drift::Clip &clip = track.clips[clipIndex];
     beginImplicitPreviewDrag(tr("Move clip"));
-    const drift::TimeUs relative = qMax<drift::TimeUs>(0, m_playheadUs - clip.timelineStart);
-    const bool wroteX = writeKeyframeValue(clip.positionX, relative, xPixels, m_autoKeyEnabled, false);
-    const bool wroteY = writeKeyframeValue(clip.positionY, relative, yPixels, m_autoKeyEnabled, false);
-    if (!wroteX && !wroteY) {
-        emit transformBlocked(tr("Turn on Auto keyframes to move this"));
+    const drift::TimeUs relative = clipRelativeUs(clip, m_playheadUs);
+    const bool wroteX = writeKeyframeValue(clip.positionX, relative, xPixels, drift::KeyWrite::Edit, m_recordKeyframes);
+    const bool wroteY = writeKeyframeValue(clip.positionY, relative, yPixels, drift::KeyWrite::Edit, m_recordKeyframes);
+    if (!wroteX && !wroteY)
         return;
-    }
 
     emitPreviewEdit(trackIndex, clipIndex, {QStringLiteral("positionX"), QStringLiteral("positionY")});
 }
@@ -299,13 +299,11 @@ void AppController::previewSetClipScale(int trackIndex, int clipIndex, double sc
 
     drift::Clip &clip = track.clips[clipIndex];
     beginImplicitPreviewDrag(tr("Resize clip"));
-    const drift::TimeUs relative = qMax<drift::TimeUs>(0, m_playheadUs - clip.timelineStart);
-    const bool wroteX = writeKeyframeValue(clip.scaleX, relative, scaleX, m_autoKeyEnabled, false);
-    const bool wroteY = writeKeyframeValue(clip.scaleY, relative, scaleY, m_autoKeyEnabled, false);
-    if (!wroteX && !wroteY) {
-        emit transformBlocked(tr("Turn on Auto keyframes to resize this"));
+    const drift::TimeUs relative = clipRelativeUs(clip, m_playheadUs);
+    const bool wroteX = writeKeyframeValue(clip.scaleX, relative, scaleX, drift::KeyWrite::Edit, m_recordKeyframes);
+    const bool wroteY = writeKeyframeValue(clip.scaleY, relative, scaleY, drift::KeyWrite::Edit, m_recordKeyframes);
+    if (!wroteX && !wroteY)
         return;
-    }
 
     emitPreviewEdit(trackIndex, clipIndex, {QStringLiteral("scaleX"), QStringLiteral("scaleY")});
 }
@@ -322,16 +320,15 @@ void AppController::previewSetClipPlacement(int trackIndex, int clipIndex, doubl
 
     drift::Clip &clip = track.clips[clipIndex];
     beginImplicitPreviewDrag(tr("Transform clip"));
-    const drift::TimeUs relative = qMax<drift::TimeUs>(0, m_playheadUs - clip.timelineStart);
+    const drift::TimeUs relative = clipRelativeUs(clip, m_playheadUs);
+    // Each channel only keys if it moved: a resize about the centre leaves the position alone.
     bool wrote = false;
-    wrote = writeKeyframeValue(clip.positionX, relative, posX, m_autoKeyEnabled, false) || wrote;
-    wrote = writeKeyframeValue(clip.positionY, relative, posY, m_autoKeyEnabled, false) || wrote;
-    wrote = writeKeyframeValue(clip.scaleX, relative, scaleX, m_autoKeyEnabled, false) || wrote;
-    wrote = writeKeyframeValue(clip.scaleY, relative, scaleY, m_autoKeyEnabled, false) || wrote;
-    if (!wrote) {
-        emit transformBlocked(tr("Turn on Auto keyframes to change this"));
+    wrote = writeKeyframeValue(clip.positionX, relative, posX, drift::KeyWrite::Edit, m_recordKeyframes) || wrote;
+    wrote = writeKeyframeValue(clip.positionY, relative, posY, drift::KeyWrite::Edit, m_recordKeyframes) || wrote;
+    wrote = writeKeyframeValue(clip.scaleX, relative, scaleX, drift::KeyWrite::Edit, m_recordKeyframes) || wrote;
+    wrote = writeKeyframeValue(clip.scaleY, relative, scaleY, drift::KeyWrite::Edit, m_recordKeyframes) || wrote;
+    if (!wrote)
         return;
-    }
 
     emitPreviewEdit(trackIndex, clipIndex,
                     {QStringLiteral("positionX"), QStringLiteral("positionY"), QStringLiteral("scaleX"),
@@ -349,11 +346,9 @@ void AppController::previewSetClipRotation(int trackIndex, int clipIndex, double
 
     drift::Clip &clip = track.clips[clipIndex];
     beginImplicitPreviewDrag(tr("Rotate clip"));
-    const drift::TimeUs relative = qMax<drift::TimeUs>(0, m_playheadUs - clip.timelineStart);
-    if (!writeKeyframeValue(clip.rotation, relative, degrees, m_autoKeyEnabled, false)) {
-        emit transformBlocked(tr("Turn on Auto keyframes to rotate this"));
+    const drift::TimeUs relative = clipRelativeUs(clip, m_playheadUs);
+    if (!writeKeyframeValue(clip.rotation, relative, degrees, drift::KeyWrite::Edit, m_recordKeyframes))
         return;
-    }
 
     emitPreviewEdit(trackIndex, clipIndex, {QStringLiteral("rotation")});
 }
@@ -370,15 +365,21 @@ void AppController::previewSetClipAnchor(int trackIndex, int clipIndex, double a
 
     drift::Clip &clip = track.clips[clipIndex];
     beginImplicitPreviewDrag(tr("Move anchor"));
-    const drift::TimeUs relative = qMax<drift::TimeUs>(0, m_playheadUs - clip.timelineStart);
-    bool wrote = false;
-    wrote = writeKeyframeValue(clip.anchorX, relative, anchorX, m_autoKeyEnabled, false) || wrote;
-    wrote = writeKeyframeValue(clip.anchorY, relative, anchorY, m_autoKeyEnabled, false) || wrote;
-    wrote = writeKeyframeValue(clip.positionX, relative, posX, m_autoKeyEnabled, false) || wrote;
-    wrote = writeKeyframeValue(clip.positionY, relative, posY, m_autoKeyEnabled, false) || wrote;
-    if (!wrote) {
-        emit transformBlocked(tr("Turn on Auto keyframes to change this"));
+    const drift::TimeUs relative = clipRelativeUs(clip, m_playheadUs);
+    // The position compensates the anchor so the clip stays put, so the four go in together or not
+    // at all: an anchor key without its position key would move the clip everywhere else.
+    const std::pair<drift::KeyframeTrack<double> *, double> writes[] = {
+        {&clip.anchorX, anchorX}, {&clip.anchorY, anchorY}, {&clip.positionX, posX}, {&clip.positionY, posY}};
+    const drift::ClipLayout layout = drift::clipLayoutAt(clip, relative, QSizeF(m_project.width(), m_project.height()));
+    const double current[] = {layout.anchorX, layout.anchorY, layout.posX, layout.posY};
+    bool changed = false;
+    for (int i = 0; i < 4; ++i)
+        changed = changed || qAbs(current[i] - writes[i].second) > 1e-6;
+    if (!changed)
         return;
+    for (const auto &[track, value] : writes) {
+        if (!keyTrackValue(*track, relative, value, drift::KeyWrite::Edit, m_recordKeyframes))
+            track->setStaticValue(value);
     }
 
     emitPreviewEdit(trackIndex, clipIndex,
@@ -405,23 +406,23 @@ void AppController::previewSetClipKeyframe(int trackIndex, int clipIndex, const 
 
     drift::Clip &clip = track.clips[clipIndex];
     beginImplicitPreviewDrag(tr("Edit keyframe"));
-    const drift::TimeUs rel = qMax<drift::TimeUs>(0, drift::secondsToUs(atSeconds) - clip.timelineStart);
-    if (!writeClipPropValue(clip, prop, rel, value, m_autoKeyEnabled, /*force=*/false)) {
-        emit transformBlocked(tr("Turn on Auto keyframes to edit this"));
+    const drift::TimeUs rel = clipRelativeUs(clip, drift::secondsToUs(atSeconds));
+    if (!writeClipPropValue(clip, prop, rel, value, drift::KeyWrite::Edit, m_recordKeyframes))
         return;
-    }
 
     QStringList affected = {prop};
+    // Linked position keys both axes together: when this edit keyed X, Y gets a key at the same
+    // time holding the value it already has there.
     if (m_positionLinked && (prop == QLatin1String("positionX") || prop == QLatin1String("positionY"))) {
         const QString otherProp = (prop == QLatin1String("positionX")) ? QStringLiteral("positionY") : QStringLiteral("positionX");
+        const drift::KeyframeTrack<double> *kt = keyframeTrackForProp(clip, prop, false);
         drift::KeyframeTrack<double> *otherKt = keyframeTrackForProp(clip, otherProp, false);
-        if (otherKt && !otherKt->isEmpty()) {
-            const drift::TimeUs otherNearest = otherKt->nearestKeyframe(rel, kKeyframeToleranceUs);
-            if (otherNearest < 0 && m_autoKeyEnabled) {
-                const double otherVal = otherKt->evaluateAt(rel);
-                if (writeClipPropValue(clip, otherProp, rel, otherVal, m_autoKeyEnabled, /*force=*/false))
-                    affected.append(otherProp);
-            }
+        if (kt && otherKt && kt->nearestKeyframe(rel, drift::kKeyframeToleranceUs) >= 0
+            && otherKt->nearestKeyframe(rel, drift::kKeyframeToleranceUs) < 0) {
+            const double otherVal = propertyValueAt(trackIndex, clipIndex, otherProp,
+                                                    drift::usToSeconds(clip.timelineStart + rel), 0.0);
+            writeKeyframeValue(*otherKt, rel, otherVal, drift::KeyWrite::Explicit, m_recordKeyframes);
+            affected.append(otherProp);
         }
     }
 
@@ -463,6 +464,8 @@ void AppController::previewSetEffectParam(int trackIndex, int clipIndex, int eff
             }
         }
     }
+    keyFamilyTrack(clip.effects[effectIndex].paramKeyframes, key, clipRelativeUs(clip, m_playheadUs), value,
+                   drift::KeyWrite::Edit, m_recordKeyframes);
     if (asBoolean)
         clip.effects[effectIndex].parameters.insert(key, value > 0.5);
     else
@@ -583,7 +586,7 @@ bool AppController::offsetClipVolume(int trackIndex, int clipIndex, double gainD
     const drift::Project before = m_project;
     drift::Clip &clip = track.clips[clipIndex];
     writeOffsetVolume(clip, before.tracks().at(trackIndex).clips.at(clipIndex), gainDb);
-    if (clip.volume.keyframes() == before.tracks().at(trackIndex).clips.at(clipIndex).volume.keyframes())
+    if (clip.volume == before.tracks().at(trackIndex).clips.at(clipIndex).volume)
         return false;
     pushProjectEdit(before, tr("Adjust volume"));
     finishEdit(tr("Adjust volume"));
@@ -1301,10 +1304,10 @@ void offsetPosition(drift::KeyframeTrack<double> &track, double delta, double fa
 {
     if (qFuzzyIsNull(delta))
         return;
-    if (track.isEmpty()) {
-        track.setKeyframe(0, fallback + delta);
-        return;
-    }
+    if (track.hasStaticValue())
+        track.setStaticValue(track.staticValue() + delta);
+    else if (!track.isAnimated())
+        track.setStaticValue(fallback + delta);
     for (const drift::TimeUs time : track.keyframes().keys())
         track.keyframeRef(time)->value += delta;
 }
@@ -2007,12 +2010,12 @@ void AppController::previewSetTextRect(int trackIndex, int clipIndex, double pos
         return;
 
     // The frame is the wrap box and is not keyframed, so it is always applied; the position
-    // follows the same auto-key rules as previewSetClipPlacement. Glyph size is not touched.
+    // follows the same edit rule as previewSetClipPlacement. Glyph size is not touched.
     beginImplicitPreviewDrag(tr("Resize text"));
-    const drift::TimeUs relative = qMax<drift::TimeUs>(0, m_playheadUs - clip.timelineStart);
+    const drift::TimeUs relative = clipRelativeUs(clip, m_playheadUs);
     bool wrote = false;
-    wrote = writeKeyframeValue(clip.positionX, relative, posX, m_autoKeyEnabled, false) || wrote;
-    wrote = writeKeyframeValue(clip.positionY, relative, posY, m_autoKeyEnabled, false) || wrote;
+    wrote = writeKeyframeValue(clip.positionX, relative, posX, drift::KeyWrite::Edit, m_recordKeyframes) || wrote;
+    wrote = writeKeyframeValue(clip.positionY, relative, posY, drift::KeyWrite::Edit, m_recordKeyframes) || wrote;
 
     // A width of the user's own is one to wrap at.
     if (clip.textLayoutMode == drift::TextLayoutMode::AutoSize) {
@@ -2734,10 +2737,10 @@ void AppController::setClipRotationSnap(int trackIndex, int clipIndex, double de
     snapped += turns * 360.0;
 
     const drift::Project before = m_project;
-    // Snap replaces the rotation curve with a single constant key so inspector
-    // chips and preview stay in lockstep (no leftover mid-curve keys).
+    // Snap replaces the rotation curve with a static value so inspector chips and preview stay in
+    // lockstep (no leftover mid-curve keys).
     clip.rotation = {};
-    clip.rotation.setKeyframe(0, snapped);
+    clip.rotation.setStaticValue(snapped);
     pushProjectEdit(before, tr("Rotation snapped"));
     finishEdit(tr("Rotation set to %1°").arg(snapped, 0, 'f', 0));
 }

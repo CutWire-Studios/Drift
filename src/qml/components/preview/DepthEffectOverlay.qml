@@ -56,7 +56,7 @@ Item {
     }
 
     // Through the keyframe path the inspector's sliders use: a static value when the parameter is
-    // not animated, a key at the playhead when it is (or Auto keyframes is on).
+    // not animated, a key at the playhead when it is (or Record keyframes is on).
     function writeParam(effectIndex, key, value) {
         EditorState.previewSetClipKeyframe(EditorState.selectedTrack, EditorState.selectedClip,
                                            "fx." + effectIndex + "." + key,

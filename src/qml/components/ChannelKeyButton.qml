@@ -15,7 +15,7 @@ Item {
             return false
         const t = EditorState.inspectorPlayheadSeconds
         for (let i = 0; i < keyframeList.length; ++i) {
-            if (Math.abs(keyframeList[i].seconds - t) <= 1 / 30)
+            if (Math.abs(keyframeList[i].seconds - t) <= EditorState.keyframeToleranceSeconds)
                 return true
         }
         return false

@@ -54,8 +54,8 @@ Item {
 
     function setZoom(zoom) {
         EditorState.showKeyframeGraphProperty("perspective")
-        EditorState.setClipKeyframe(EditorState.selectedTrack, EditorState.selectedClip, "perspective",
-                                    EditorState.playheadSeconds, zoom)
+        EditorState.setClipPropertyValue(EditorState.selectedTrack, EditorState.selectedClip, "perspective",
+                                         EditorState.playheadSeconds, zoom)
     }
 
     implicitHeight: column.implicitHeight

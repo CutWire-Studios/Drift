@@ -983,9 +983,9 @@ AppController::AppController(AssetLibrary *assetLibrary, QObject *parent)
         : QStringList{settings.value(QStringLiteral("preview/guideType"), QStringLiteral("thirds")).toString()};
     m_loopWorkAreaEnabled = settings.value(QStringLiteral("playback/loopWorkArea"), false).toBool();
     m_playback.setLoopWorkArea(m_loopWorkAreaEnabled);
-    // Off by default: with it on, nudging a clip while the playhead sits anywhere writes a
-    // keyframe, and an animation appears where the user only meant to reposition something.
-    m_autoKeyEnabled = settings.value(QStringLiteral("editor/autoKeyEnabled"), false).toBool();
+    // Off by default: with it on, editing a static property makes its first key at the playhead.
+    // A key of its own rather than the old auto-key one, so everyone starts with it off.
+    m_recordKeyframes = settings.value(QStringLiteral("editor/recordKeyframes"), false).toBool();
     loadAssetFavorites();
 
     m_previewAutoCommit = new QTimer(this);

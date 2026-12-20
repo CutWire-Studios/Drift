@@ -800,7 +800,7 @@ QJsonObject McpDispatcher::opCameraLookAt(const CameraLookAtArgs &args)
             plain.insert(prop, value);
     }
     // The plain writes go first, at the same time as the keys: setClipCanvas refuses before writing
-    // anything (auto-key on and `at` outside the clip), and then nothing of the move has landed.
+    // anything (record keyframes on and `at` outside the clip), and then nothing of the move has landed.
     // Nothing else is touched before this point either, the aim mode included.
     if (!plain.isEmpty()) {
         if (const auto set = m_controller->mcp()->setClipCanvas(track, index, plain, at); !set) {
@@ -4358,7 +4358,7 @@ QJsonObject McpDispatcher::opSetUiPreferences(const SetUiPreferencesArgs &args)
     if (args.proxyLocation)
         prefs->setProxyLocation(toName(*args.proxyLocation));
     if (args.autoKey)
-        m_controller->setAutoKeyEnabled(*args.autoKey);
+        m_controller->setRecordKeyframes(*args.autoKey);
     if (args.mediaGrid)
         m_controller->setMediaGridMode(*args.mediaGrid);
     if (args.reopenLastProject)
@@ -4380,7 +4380,7 @@ QJsonObject McpDispatcher::opSetUiPreferences(const SetUiPreferencesArgs &args)
         {QStringLiteral("proxyFolder"), m_controller->preferences()->proxyFolder()},
         {QStringLiteral("agentNotifications"), m_controller->preferences()->agentNotifications()},
         {QStringLiteral("proxySuggestion"), m_controller->preferences()->proxySuggestion()},
-        {QStringLiteral("autoKey"), m_controller->autoKeyEnabled()},
+        {QStringLiteral("autoKey"), m_controller->recordKeyframes()},
         {QStringLiteral("mediaGrid"), m_controller->mediaGridMode()},
         {QStringLiteral("reopenLastProject"), m_controller->preferences()->reopenLastProject()},
         {QStringLiteral("theme"),

@@ -260,6 +260,8 @@ quint64 audioSourceFingerprint(const drift::Project &project, const QString &tra
             const auto &volumeKeys = clip.volume.keyframes();
             for (auto it = volumeKeys.cbegin(); it != volumeKeys.cend(); ++it)
                 hash = qHashMulti(hash, it.key(), it.value().value);
+            if (clip.volume.hasStaticValue())
+                hash = qHashMulti(hash, clip.volume.staticValue());
         }
     }
     return hash;

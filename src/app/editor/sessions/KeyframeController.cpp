@@ -352,7 +352,7 @@ bool KeyframeController::resolveKey(int track, int clip, const QString &prop, do
     if (!kt)
         return false;
     const drift::TimeUs at = kt->nearestKeyframe(drift::secondsToUs(seconds) - host.timelineStart,
-                                                 AppController::keyframeToleranceUs());
+                                                 drift::kKeyframeToleranceUs);
     if (at < 0)
         return false;
     *out = KeyTarget{prop, hostTrack, hostClip, at, 0.0};
@@ -389,7 +389,7 @@ QList<KeyframeController::KeyTarget> KeyframeController::expandLinked(const QLis
         const drift::KeyframeTrack<double> *kt = m_app->propKeyframeTrack(host, mirror.prop);
         if (!kt)
             continue;
-        mirror.rel = kt->nearestKeyframe(key.rel, AppController::keyframeToleranceUs());
+        mirror.rel = kt->nearestKeyframe(key.rel, drift::kKeyframeToleranceUs);
         if (mirror.rel >= 0 && !contains(out, mirror))
             out.append(mirror);
     }
@@ -421,7 +421,7 @@ double KeyframeController::shownValue(int track, int clip, const QString &prop, 
     if (m_app->isValidClipIndex(hostTrack, hostClip)) {
         const drift::Clip &host = m_app->m_project.tracks().at(hostTrack).clips.at(hostClip);
         const drift::KeyframeTrack<double> *kt = m_app->propKeyframeTrack(host, prop);
-        if (kt && !kt->isEmpty() && !kt->enabled())
+        if (kt && kt->isAnimated() && !kt->enabled())
             return kt->keyframes().first().value;
     }
     return m_app->propertyValueAt(track, clip, prop, seconds, 0.0);
@@ -470,7 +470,7 @@ void KeyframeController::addKeysAt(int track, int clip, const QStringList &props
             0, drift::secondsToUs(seconds) - host.timelineStart, host.timelineDuration);
         // A key already there keeps its tangents and its value, so it is not touched at all.
         const drift::KeyframeTrack<double> *kt = m_app->propKeyframeTrack(host, prop);
-        if (kt && kt->nearestKeyframe(rel, AppController::keyframeWriteSnapUs()) >= 0)
+        if (kt && kt->nearestKeyframe(rel, drift::kKeyframeToleranceUs) >= 0)
             continue;
         writes.append(Write{prop, hostTrack, hostClip, rel, shownValue(track, clip, prop, seconds)});
     }
@@ -479,7 +479,7 @@ void KeyframeController::addKeysAt(int track, int clip, const QStringList &props
 
     for (const Write &write : writes) {
         drift::Clip &host = m_app->m_project.tracks()[write.track].clips[write.clip];
-        m_app->writeClipProp(host, write.prop, write.rel, write.value, /*autoKey=*/false, /*force=*/true);
+        m_app->writeClipProp(host, write.prop, write.rel, write.value, drift::KeyWrite::Explicit, false);
     }
     m_app->pushProjectEdit(before, tr("Add keyframes"));
     m_app->finishEdit(tr("Keyframes added"));
@@ -544,15 +544,15 @@ void KeyframeController::clearProperties(int track, int clip, const QStringList 
             continue;
         const drift::Clip &host = m_app->m_project.tracks().at(hostTrack).clips.at(hostClip);
         const drift::KeyframeTrack<double> *kt = m_app->propKeyframeTrack(host, prop);
-        if (!kt || kt->isEmpty())
+        if (!kt || !kt->isAnimated())
             continue;
         clears.append(Clear{prop, hostTrack, hostClip, shownValue(track, clip, prop, playhead)});
     }
     if (clears.isEmpty())
         return;
 
-    // Emptying the track and then writing without auto-key lands the value on the property's static
-    // home: the single key at 0 for a transform, the param field for an effect.
+    // Emptying the track and then editing with record off lands the value on the property's static
+    // home: the track's static value for a transform, the param field for an effect.
     for (const Clear &c : clears) {
         drift::Clip &host = m_app->m_project.tracks()[c.track].clips[c.clip];
         drift::KeyframeTrack<double> *kt = m_app->propKeyframeTrack(host, c.prop, /*create=*/false);
@@ -560,7 +560,7 @@ void KeyframeController::clearProperties(int track, int clip, const QStringList 
         for (drift::TimeUs time : times)
             kt->removeKeyframe(time);
         kt->setEnabled(true);
-        m_app->writeClipProp(host, c.prop, 0, c.value, /*autoKey=*/false, /*force=*/false);
+        m_app->writeClipProp(host, c.prop, 0, c.value, drift::KeyWrite::Edit, /*record=*/false);
     }
     m_app->pushProjectEdit(before, tr("Clear keyframes"));
     m_app->finishEdit(tr("Keyframes cleared"));
@@ -978,7 +978,7 @@ QList<drift::KeyframeRef> KeyframeController::pasteKeys(int track, int clip, dou
             ++skipped;
             continue;
         }
-        const drift::TimeUs existing = kt->nearestKeyframe(rel, AppController::keyframeWriteSnapUs());
+        const drift::TimeUs existing = kt->nearestKeyframe(rel, drift::kKeyframeToleranceUs);
         const drift::TimeUs time = existing >= 0 ? existing : rel;
         kt->setEnabled(true);
         kt->setKeyframe(time, entry.key);

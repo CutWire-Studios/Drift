@@ -1335,8 +1335,8 @@ Expected<Project> readDataImpl(const QByteArray &data, const QString &sourceDir,
                                                 clip.assetId.clear();
                                                 clip.path.clear();
                                                 if (m.textScale > 0.01 && std::abs(m.textScale - 1.0) > 0.01) {
-                                                    clip.scaleX.setKeyframe(0, m.textScale);
-                                                    clip.scaleY.setKeyframe(0, m.textScale);
+                                                    clip.scaleX.setStaticValue(m.textScale);
+                                                    clip.scaleY.setStaticValue(m.textScale);
                                                 }
                                             } else if (m.isSolidColorGenerator) {
                                                 clip.type = ClipType::Shape;

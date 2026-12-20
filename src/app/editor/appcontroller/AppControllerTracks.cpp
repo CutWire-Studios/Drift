@@ -2227,7 +2227,7 @@ QByteArray AppController::audioLayoutFingerprint() const
         // A plain cut leaves the mix untouched, so consecutive pieces that continue one another
         // hash as the single clip they came from — otherwise split_on_beats drops its own grid.
         const auto plain = [](const drift::Clip &c) {
-            return !c.reverse && !c.loops() && !c.hasSpeedCurve() && c.volume.keyframes().isEmpty();
+            return !c.reverse && !c.loops() && !c.hasSpeedCurve() && c.volume.isEmpty();
         };
         for (qsizetype i = 0; i < track.clips.size(); ++i) {
             const drift::Clip &clip = track.clips.at(i);
@@ -2261,6 +2261,8 @@ QByteArray AppController::audioLayoutFingerprint() const
             hash.addData(row.toUtf8());
             if (!clip.preservePitch)
                 hash.addData("|varispeed");
+            if (clip.volume.hasStaticValue())
+                hash.addData(QStringLiteral("vs%1").arg(clip.volume.staticValue()).toUtf8());
             // Tangents shape the volume ramp, so they belong in the digest alongside the values.
             for (const auto &kv : clip.volume.keyframes().asKeyValueRange()) {
                 hash.addData(QStringLiteral("v%1:%2:%3:%4:%5:%6:%7")

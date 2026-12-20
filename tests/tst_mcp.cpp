@@ -237,6 +237,7 @@ private slots:
     void registryOpsParseStrictly();
     void effectParamWritesRejectUnknownKeys();
     void setTransformKeysOnlyAnimatedOrAutoKeyed();
+    void setKeyframesAfterSetTransformWritesOnlyRequestedKeys();
     void setTransformScaleKeepsPosition();
     void transformLayerTools();
     void faceAndDepthEffectsStayOffAdjustmentLayers();
@@ -3636,7 +3637,7 @@ void McpTest::setTransformKeysOnlyInsideTheClip()
     AssetLibrary library;
     AppController state(&library);
     // Auto-key is a persisted setting: put it back so later tests (and runs) start with it off.
-    const auto restoreAutoKey = qScopeGuard([&] { state.setAutoKeyEnabled(false); });
+    const auto restoreAutoKey = qScopeGuard([&] { state.setRecordKeyframes(false); });
     state.project()->tracks().clear();
     state.project()->tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
     drift::Clip clip;
@@ -3652,7 +3653,7 @@ void McpTest::setTransformKeysOnlyInsideTheClip()
     };
 
     // A constant write doesn't care where the playhead is.
-    state.setAutoKeyEnabled(false);
+    state.setRecordKeyframes(false);
     state.setPlayheadSeconds(1.0); // before the clip (2-6 s)
     QJsonObject result = dispatcher.applyOne(QStringLiteral("set_transform"),
                                              {{QStringLiteral("clip"), QStringLiteral("shot")}, {QStringLiteral("positionX"), 10.0}});
@@ -3660,7 +3661,7 @@ void McpTest::setTransformKeysOnlyInsideTheClip()
     QVERIFY(xKeys().size() <= 1);
 
     // With auto-key on the write keys, so the playhead outside the clip is refused.
-    state.setAutoKeyEnabled(true);
+    state.setRecordKeyframes(true);
     const auto keysBefore = xKeys();
     result = dispatcher.applyOne(QStringLiteral("set_transform"),
                                  {{QStringLiteral("clip"), QStringLiteral("shot")}, {QStringLiteral("positionX"), 50.0}});
@@ -12354,22 +12355,49 @@ void McpTest::setTransformKeysOnlyAnimatedOrAutoKeyed()
         QVERIFY2(r.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(r).toJson(QJsonDocument::Compact)));
     };
 
-    state.setAutoKeyEnabled(false);
+    const auto restore = qScopeGuard([&state] { state.setRecordKeyframes(false); });
+    // Static, record off: the static value, no key.
+    state.setRecordKeyframes(false);
     state.setPlayheadSeconds(2.0);
     setX(100.0);
-    QCOMPARE(clip().positionX.keyframes().size(), 1);
+    QCOMPARE(clip().positionX.keyframes().size(), 0);
     QCOMPARE(clip().positionX.evaluateAt(0), 100.0);
 
-    state.setAutoKeyEnabled(true);
+    // Static, record on: the first key at the playhead.
+    state.setRecordKeyframes(true);
     state.setPlayheadSeconds(3.0);
     setX(200.0);
-    QCOMPARE(clip().positionX.keyframes().size(), 2);
+    QCOMPARE(clip().positionX.keyframes().size(), 1);
 
-    state.setAutoKeyEnabled(false);
+    // Animated, record off: a key at the playhead, never refused.
+    state.setRecordKeyframes(false);
     state.setPlayheadSeconds(1.0);
     setX(50.0);
-    QCOMPARE(clip().positionX.keyframes().size(), 3);
+    QCOMPARE(clip().positionX.keyframes().size(), 2);
     QCOMPARE(clip().positionX.evaluateAt(drift::secondsToUs(1.0) - clip().timelineStart), 50.0);
+}
+
+// #720: set_transform's static value used to be a key at the clip start, so set_keyframes after it
+// left a third key there holding the old value. The static value is no key now.
+void McpTest::setKeyframesAfterSetTransformWritesOnlyRequestedKeys()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    state.setRecordKeyframes(false);
+    state.addTextClip(QStringLiteral("Hello"), 0.0);
+    drift::mcp::McpDispatcher dispatcher(&state);
+    QJsonObject r = dispatcher.applyOne(QStringLiteral("set_transform"),
+                                        {{QStringLiteral("track"), 0}, {QStringLiteral("index"), 0},
+                                         {QStringLiteral("positionY"), 600.0}});
+    QVERIFY2(r.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(r).toJson(QJsonDocument::Compact)));
+    r = dispatcher.applyOne(QStringLiteral("set_keyframes"),
+                            {{QStringLiteral("track"), 0}, {QStringLiteral("index"), 0},
+                             {QStringLiteral("keys"),
+                              QJsonObject{{QStringLiteral("positionY"), QJsonArray{QJsonArray{0.1, 1225.0}, QJsonArray{0.5, 935.0}}}}}});
+    QVERIFY2(r.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(r).toJson(QJsonDocument::Compact)));
+    const drift::Clip &clip = state.project()->tracks().at(0).clips.at(0);
+    QCOMPARE(clip.positionY.keyframes().size(), 2);
+    QCOMPARE(clip.positionY.evaluateAt(0), 1225.0);
 }
 
 // The anchor model: scaling resizes about the anchor, so position stays and only the derived box moves.
@@ -12377,7 +12405,7 @@ void McpTest::setTransformScaleKeepsPosition()
 {
     AssetLibrary library;
     AppController state(&library);
-    state.setAutoKeyEnabled(false);
+    state.setRecordKeyframes(false);
     state.addTextClip(QStringLiteral("Hello"), 0.0);
     drift::mcp::McpDispatcher dispatcher(&state);
     const auto set = [&](QJsonObject args) -> QJsonObject {

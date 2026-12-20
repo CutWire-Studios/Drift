@@ -101,8 +101,8 @@ void setFrame(Clip &clip, const QRectF &box)
 {
     clip.frameW = qMax(1.0, box.width());
     clip.frameH = qMax(1.0, box.height());
-    clip.positionX.setKeyframe(0, box.x() + clip.frameW / 2.0);
-    clip.positionY.setKeyframe(0, box.y() + clip.frameH / 2.0);
+    clip.positionX.setStaticValue(box.x() + clip.frameW / 2.0);
+    clip.positionY.setStaticValue(box.y() + clip.frameH / 2.0);
 }
 
 TextStyle textStyleOf(const QJsonObject &e, double refH)
@@ -363,7 +363,7 @@ QList<Clip> instantiateTitleTemplate(const TitleTemplate &tpl, int canvasW, int 
         clip.name = e.value(QStringLiteral("name")).toString();
         setFrame(clip, box);
         if (e.contains(QStringLiteral("opacity")))
-            clip.opacity.setKeyframe(0, qBound(0.0, e.value(QStringLiteral("opacity")).toDouble(1.0), 1.0));
+            clip.opacity.setStaticValue(qBound(0.0, e.value(QStringLiteral("opacity")).toDouble(1.0), 1.0));
 
         if (e.value(QStringLiteral("type")).toString() == QLatin1String("text")) {
             clip.type = ClipType::Text;

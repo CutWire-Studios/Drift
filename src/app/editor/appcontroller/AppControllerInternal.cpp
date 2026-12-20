@@ -1498,9 +1498,9 @@ void tiltNewSolidText(drift::Clip &clip, bool wasSolid)
         return;
     clip.layer3d = true;
     if (clip.rotationY.isEmpty())
-        clip.rotationY.setKeyframe(0, kTiltY);
+        clip.rotationY.setStaticValue(kTiltY);
     if (clip.rotationX.isEmpty())
-        clip.rotationX.setKeyframe(0, kTiltX);
+        clip.rotationX.setStaticValue(kTiltX);
 }
 
 void clearClipPose3d(drift::Clip &clip)
@@ -1695,93 +1695,59 @@ void storeParamValue(QMap<QString, QVariant> &parameters, const QString &key, do
 }
 } // namespace
 
+void keyFamilyTrack(QMap<QString, drift::KeyframeTrack<double>> &tracks, const QString &key,
+                    drift::TimeUs relative, double value, drift::KeyWrite mode, bool record)
+{
+    const auto it = tracks.find(key);
+    if (it != tracks.end())
+        keyTrackValue(*it, relative, value, mode, record);
+    else if (mode == drift::KeyWrite::Explicit || record)
+        keyTrackValue(tracks[key], relative, value, mode, record);
+}
+
 bool writeClipPropValue(drift::Clip &clip, const QString &prop, drift::TimeUs relative, double value,
-                        bool autoKey, bool force)
+                        drift::KeyWrite mode, bool record)
 {
     // A mask scalar mirrors an effect param: the static member holds the last value so clearing
     // the track leaves the mask where the user put it, rather than snapping to the struct default.
     QString maskKey;
     if (parseMaskProp(prop, &maskKey)) {
-        const auto existing = clip.mask.keyframes.constFind(maskKey);
-        const bool keyed = existing != clip.mask.keyframes.constEnd() && !existing->isEmpty();
-        if (!keyed && !force && !autoKey)
-            return writeMaskScalar(clip.mask, maskKey, value);
-        if (!writeKeyframeValue(clip.mask.keyframes[maskKey], relative, value, autoKey, force))
-            return false;
-        writeMaskScalar(clip.mask, maskKey, value);
-        return true;
+        keyFamilyTrack(clip.mask.keyframes, maskKey, relative, value, mode, record);
+        return writeMaskScalar(clip.mask, maskKey, value);
     }
 
     // Same again for a text scalar: the style member is the static home.
     QString textKey;
     if (parseTextProp(clip.textStyle, prop, &textKey)) {
-        const auto existing = clip.textStyle.keyframes.constFind(textKey);
-        const bool keyed = existing != clip.textStyle.keyframes.constEnd() && !existing->isEmpty();
-        if (!keyed && !force && !autoKey)
-            return drift::setTextStyleScalar(clip.textStyle, textKey, value);
-        if (!writeKeyframeValue(clip.textStyle.keyframes[textKey], relative, value, autoKey, force))
-            return false;
-        drift::setTextStyleScalar(clip.textStyle, textKey, value);
-        return true;
+        keyFamilyTrack(clip.textStyle.keyframes, textKey, relative, value, mode, record);
+        return drift::setTextStyleScalar(clip.textStyle, textKey, value);
     }
 
     QString shapeKey;
     if (parseShapeProp(clip, prop, &shapeKey)) {
-        const auto existing = clip.shapeStyle.keyframes.constFind(shapeKey);
-        const bool keyed = existing != clip.shapeStyle.keyframes.constEnd() && !existing->isEmpty();
-        if (!keyed && !force && !autoKey)
-            return drift::setShapeStyleScalar(clip.shapeStyle, shapeKey, value);
-        if (!writeKeyframeValue(clip.shapeStyle.keyframes[shapeKey], relative, value, autoKey, force))
-            return false;
-        drift::setShapeStyleScalar(clip.shapeStyle, shapeKey, value);
-        return true;
+        keyFamilyTrack(clip.shapeStyle.keyframes, shapeKey, relative, value, mode, record);
+        return drift::setShapeStyleScalar(clip.shapeStyle, shapeKey, value);
     }
     QString vectorKey;
     if (parseVectorProp(clip, prop, &vectorKey)) {
-        const auto existing = clip.vector.keyframes.constFind(vectorKey);
-        const bool keyed = existing != clip.vector.keyframes.constEnd() && !existing->isEmpty();
-        if (!keyed && !force && !autoKey)
-            return drift::setVectorSlotScalar(clip.vector, vectorKey, value);
-        if (!writeKeyframeValue(clip.vector.keyframes[vectorKey], relative, value, autoKey, force))
-            return false;
-        drift::setVectorSlotScalar(clip.vector, vectorKey, value);
-        return true;
+        keyFamilyTrack(clip.vector.keyframes, vectorKey, relative, value, mode, record);
+        return drift::setVectorSlotScalar(clip.vector, vectorKey, value);
     }
     QString modelKey;
     if (parseModel3dProp(clip, prop, &modelKey)) {
-        const auto existing = clip.model3d.keyframes.constFind(modelKey);
-        const bool keyed = existing != clip.model3d.keyframes.constEnd() && !existing->isEmpty();
-        if (!keyed && !force && !autoKey)
-            return drift::setModel3dScalar(clip.model3d, modelKey, value);
-        if (!writeKeyframeValue(clip.model3d.keyframes[modelKey], relative, value, autoKey, force))
-            return false;
-        drift::setModel3dScalar(clip.model3d, modelKey, value);
-        return true;
+        keyFamilyTrack(clip.model3d.keyframes, modelKey, relative, value, mode, record);
+        return drift::setModel3dScalar(clip.model3d, modelKey, value);
     }
     QString procKey;
     if (parseProceduralProp(clip, prop, &procKey)) {
-        const auto store = [&] { storeParamValue(clip.procedural.parameters, procKey, value); };
-        const auto existing = clip.procedural.paramKeyframes.constFind(procKey);
-        const bool keyed = existing != clip.procedural.paramKeyframes.constEnd() && !existing->isEmpty();
-        if (!keyed && !force && !autoKey) {
-            store();
-            return true;
-        }
-        if (!writeKeyframeValue(clip.procedural.paramKeyframes[procKey], relative, value, autoKey, force))
-            return false;
-        store();
+        keyFamilyTrack(clip.procedural.paramKeyframes, procKey, relative, value, mode, record);
+        storeParamValue(clip.procedural.parameters, procKey, value);
         return true;
     }
     QString pdfKey;
     if (parsePdfProp(clip, prop, &pdfKey)) {
-        const auto existing = clip.pdf.keyframes.constFind(pdfKey);
-        const bool keyed = existing != clip.pdf.keyframes.constEnd() && !existing->isEmpty();
-        if (!keyed && !force && !autoKey)
-            return drift::setPdfScalar(clip.pdf, pdfKey, value);
-        if (!writeKeyframeValue(clip.pdf.keyframes[pdfKey], relative, value, autoKey, force))
-            return false;
-        drift::setPdfScalar(clip.pdf, pdfKey, value);
-        return true;
+        keyFamilyTrack(clip.pdf.keyframes, pdfKey, relative, value, mode, record);
+        return drift::setPdfScalar(clip.pdf, pdfKey, value);
     }
 
     int effectIndex = -1;
@@ -1790,18 +1756,15 @@ bool writeClipPropValue(drift::Clip &clip, const QString &prop, drift::TimeUs re
         if (effectIndex >= clip.audioEffects.size())
             return false;
         drift::Effect &effect = clip.audioEffects[effectIndex];
-        const auto existing = effect.paramKeyframes.constFind(paramKey);
-        const bool keyed = existing != effect.paramKeyframes.constEnd() && !existing->isEmpty();
-        if ((keyed || force || autoKey)
-            && !writeKeyframeValue(effect.paramKeyframes[paramKey], relative, value, autoKey, force))
-            return false;
+        keyFamilyTrack(effect.paramKeyframes, paramKey, relative, value, mode, record);
         effect.parameters.insert(paramKey, value);
         return true;
     }
     if (!parseEffectProp(prop, &effectIndex, &paramKey)) {
         drift::KeyframeTrack<double> *kt = transformTrackForProp(clip, prop);
-        if (!kt || !writeKeyframeValue(*kt, relative, value, autoKey, force))
+        if (!kt)
             return false;
+        writeKeyframeValue(*kt, relative, value, mode, record);
         // A 3D value written to a flat clip would do nothing, so writing one makes it a 3D layer.
         if (kt == &clip.rotationX || kt == &clip.rotationY || kt == &clip.positionZ
             || kt == &clip.perspective || kt == &clip.anchorZ) {
@@ -1814,14 +1777,7 @@ bool writeClipPropValue(drift::Clip &clip, const QString &prop, drift::TimeUs re
         return false;
 
     drift::Effect &effect = clip.effects[effectIndex];
-    const auto existing = effect.paramKeyframes.constFind(paramKey);
-    const bool keyed = existing != effect.paramKeyframes.constEnd() && !existing->isEmpty();
-    if (!keyed && !force && !autoKey) {
-        storeParamValue(effect.parameters, paramKey, value);
-        return true;
-    }
-    if (!writeKeyframeValue(effect.paramKeyframes[paramKey], relative, value, autoKey, force))
-        return false;
+    keyFamilyTrack(effect.paramKeyframes, paramKey, relative, value, mode, record);
     storeParamValue(effect.parameters, paramKey, value);
     return true;
 }

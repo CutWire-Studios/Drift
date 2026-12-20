@@ -1046,7 +1046,7 @@ void CoreTest::sourceLabAnnotationsRoundTrip()
 
     const QJsonObject json = project.toJson();
     QCOMPARE(json.value(QStringLiteral("version")).toInt(), drift::Project::kCurrentVersion);
-    QCOMPARE(drift::Project::kCurrentVersion, 54);
+    QCOMPARE(drift::Project::kCurrentVersion, 55);
 
     const auto loadedParsed = drift::Project::fromJson(json);
     QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
@@ -1921,6 +1921,65 @@ void CoreTest::model3dScalarClampsAndResolves()
     QCOMPARE(m.animationDurationUs(), 0);
     m.animation = 0;
     QCOMPARE(m.animationDurationUs(), drift::secondsToUs(1.0));
+}
+
+// Format 55: a transform's static value is no longer a lone key at 0. An older file's lone key at 0
+// becomes the static value; a lone key elsewhere and real animation stay keys.
+void CoreTest::staticTransformKeyMigratesToStaticValue()
+{
+    drift::Project legacy;
+    legacy.tracks().clear();
+    legacy.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
+    drift::Clip clip;
+    clip.id = QStringLiteral("c");
+    clip.type = drift::ClipType::Video;
+    clip.timelineDuration = drift::secondsToUs(3.0);
+    clip.srcOut = clip.timelineDuration;
+    clip.positionX.setKeyframe(0, 700.0);
+    clip.scaleX.setKeyframe(0, 1.5);
+    clip.scaleX.setEnabled(false);
+    clip.rotation.setKeyframe(0, 0.0);
+    clip.rotation.setKeyframe(drift::secondsToUs(2.0), 90.0);
+    clip.opacity.setKeyframe(drift::secondsToUs(1.0), 0.5);
+    legacy.tracks()[0].clips.append(clip);
+    QJsonObject json = legacy.toJson();
+    json.insert(QStringLiteral("version"), 54);
+
+    const auto loaded = drift::Project::fromJson(json);
+    QVERIFY2(loaded.has_value(), loaded ? "" : qPrintable(loaded.error()));
+    const drift::Clip &c = loaded->tracks().at(0).clips.at(0);
+    QVERIFY(!c.positionX.isAnimated());
+    QCOMPARE(c.positionX.staticValue(), 700.0);
+    QVERIFY(!c.scaleX.isAnimated());
+    QVERIFY(c.scaleX.enabled());
+    QCOMPARE(c.scaleX.evaluateAt(drift::secondsToUs(2.0)), 1.5);
+    QCOMPARE(c.rotation.keyframes().size(), 2);
+    QVERIFY(!c.rotation.hasStaticValue());
+    QCOMPARE(c.opacity.keyframes().keys(), QList<drift::TimeUs>{drift::secondsToUs(1.0)});
+    QVERIFY(c.positionY.isEmpty());
+    QVERIFY(drift::clipKeyTimes(c).contains(drift::secondsToUs(2.0)));
+}
+
+void CoreTest::staticTransformValueRoundTrips()
+{
+    drift::KeyframeTrack<double> track;
+    track.setStaticValue(42.0);
+    QVERIFY(!track.isEmpty());
+    QVERIFY(!track.isAnimated());
+    QCOMPARE(track.evaluateAt(drift::secondsToUs(5.0)), 42.0);
+    const auto back = drift::keyframesFromJson(drift::keyframesToJson(track));
+    QVERIFY(back.has_value());
+    QCOMPARE(*back, track);
+
+    // Keys win while there are any; the static value comes back once they are gone.
+    drift::KeyframeTrack<double> keyed = track;
+    keyed.setKeyframe(drift::secondsToUs(1.0), 7.0);
+    QCOMPARE(keyed.evaluateAt(0), 7.0);
+    const auto keyedBack = drift::keyframesFromJson(drift::keyframesToJson(keyed));
+    QVERIFY(keyedBack.has_value());
+    QCOMPARE(*keyedBack, keyed);
+    keyed.removeKeyframe(drift::secondsToUs(1.0));
+    QCOMPARE(keyed.evaluateAt(0), 42.0);
 }
 
 void CoreTest::model3dPoseMigratesToTransform()

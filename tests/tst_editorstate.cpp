@@ -196,6 +196,15 @@ private slots:
     void dissolveCompositeKeepsTrackNumbers();
     void replaceInterruptedByNewProjectClearsBusyRow();
     void retimeKeepsDisabledKeyframeTrackDisabled();
+    void editRuleStaticWithRecordOffSetsStaticValue();
+    void editRuleStaticWithRecordOnMakesFirstKey();
+    void editRuleOnKeyUpdatesThatKey();
+    void editRuleBetweenKeysAddsKey();
+    void editRuleClampsKeyTimesToClip();
+    void explicitKeyOnStaticPropertyKeysIt();
+    void editRuleKeysOnlyChangedChannels();
+    void editRuleAnchorDragKeysAnchorAndPosition();
+    void typedValueFollowsEditRule();
     void effectStackCopyPasteAppendsAndRescales();
     void chromaKeyHueIsFlaggedForTheColourSwatch();
     void pastedEffectsKeepTheKeyframeGraphSelection();
@@ -7216,7 +7225,7 @@ void EditorStateTest::effectParamKeyframes()
     QCOMPARE(params.first().prop, prop);
 
     // Auto-key off: a slider drag moves the static value without animating the param.
-    state.setAutoKeyEnabled(false);
+    state.setRecordKeyframes(false);
     state.beginPreviewDrag(QStringLiteral("Edit effect"));
     state.previewSetClipKeyframe(track, clip, prop, 0.0, 1.4);
     state.commitPreviewDrag();
@@ -7937,7 +7946,7 @@ void EditorStateTest::depthEffectEditorStateResolvesHandles()
     QCOMPARE(editor.handles.constLast().effect, 2);
 
     // A handle drag writes the static value while the parameter is not animated...
-    state.setAutoKeyEnabled(false);
+    state.setRecordKeyframes(false);
     state.beginPreviewDrag(QStringLiteral("Move light"));
     state.previewSetClipKeyframe(track, clip, QStringLiteral("fx.1.light1_x"), 1.0, 0.6);
     state.commitPreviewDrag();
@@ -16784,8 +16793,8 @@ void EditorStateTest::maskEditSessionMovesKeyframedRect()
     AppController state(&library);
     appendTwoVideoClips(*state.project());
     state.masking()->addShapeMask(0, 0, QStringLiteral("rectangle"), 0.5, 0.5, 0.2, 0.2);
-    state.setAutoKeyEnabled(true);
-    const auto restoreAutoKey = qScopeGuard([&state] { state.setAutoKeyEnabled(false); });
+    state.setRecordKeyframes(true);
+    const auto restoreAutoKey = qScopeGuard([&state] { state.setRecordKeyframes(false); });
     state.setClipKeyframe(0, 0, QStringLiteral("mask.x"), 0.0, 0.2);
     state.setClipKeyframe(0, 0, QStringLiteral("mask.x"), 2.0, 0.8);
     state.setPlayheadSeconds(1.0);
@@ -21560,6 +21569,177 @@ void EditorStateTest::loadVegasProjectViaInterchange()
     QVERIFY(imported.at(0).at(0).toBool());
     QVERIFY(state.tracks().size() >= 1);
     QVERIFY(!state.project()->assets().isEmpty());
+}
+
+namespace {
+const drift::Clip &secondClip(AppController &state)
+{
+    return state.project()->tracks().at(0).clips.at(1);
+}
+} // namespace
+
+// Clip 1 of appendTwoVideoClips spans 2..6 s, so 3 s on the timeline is 1 s into it.
+void EditorStateTest::editRuleStaticWithRecordOffSetsStaticValue()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    appendTwoVideoClips(*state.project());
+    state.setRecordKeyframes(false);
+    state.setPlayheadSeconds(3.0);
+    state.previewSetClipRotation(0, 1, 30.0);
+    state.commitPreviewDrag();
+    const drift::Clip &clip = secondClip(state);
+    QVERIFY(!clip.rotation.isAnimated());
+    QVERIFY(clip.rotation.hasStaticValue());
+    QCOMPARE(clip.rotation.staticValue(), 30.0);
+    QVERIFY(!state.clipAnimatedProperties(0, 1).contains(QStringLiteral("rotation")));
+}
+
+void EditorStateTest::editRuleStaticWithRecordOnMakesFirstKey()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    appendTwoVideoClips(*state.project());
+    state.setRecordKeyframes(true);
+    const auto restore = qScopeGuard([&state] { state.setRecordKeyframes(false); });
+    state.setPlayheadSeconds(3.0);
+    state.previewSetClipRotation(0, 1, 30.0);
+    state.commitPreviewDrag();
+    const drift::Clip &clip = secondClip(state);
+    QCOMPARE(clip.rotation.keyframes().keys(), QList<drift::TimeUs>{drift::secondsToUs(1.0)});
+    QCOMPARE(clip.rotation.evaluateAt(drift::secondsToUs(1.0)), 30.0);
+    QVERIFY(state.clipAnimatedProperties(0, 1).contains(QStringLiteral("rotation")));
+}
+
+void EditorStateTest::editRuleOnKeyUpdatesThatKey()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    appendTwoVideoClips(*state.project());
+    state.setRecordKeyframes(false);
+    QVERIFY(state.setClipKeyframe(0, 1, QStringLiteral("rotation"), 2.5, 10.0));
+    QVERIFY(state.setClipKeyframe(0, 1, QStringLiteral("rotation"), 4.0, 20.0));
+    // Within the tolerance of the key at 2.5 s: that key moves, no third one appears.
+    state.setPlayheadSeconds(2.5 + drift::usToSeconds(drift::kKeyframeToleranceUs) / 2.0);
+    state.previewSetClipRotation(0, 1, 15.0);
+    state.commitPreviewDrag();
+    const drift::Clip &clip = secondClip(state);
+    QCOMPARE(clip.rotation.keyframes().size(), 2);
+    QCOMPARE(clip.rotation.keyframes().value(drift::secondsToUs(0.5)).value, 15.0);
+}
+
+void EditorStateTest::editRuleBetweenKeysAddsKey()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    appendTwoVideoClips(*state.project());
+    state.setRecordKeyframes(false);
+    QVERIFY(state.setClipKeyframe(0, 1, QStringLiteral("rotation"), 2.5, 10.0));
+    QVERIFY(state.setClipKeyframe(0, 1, QStringLiteral("rotation"), 4.0, 20.0));
+    // Record off, between keys: the edit is never refused, it adds a key at the playhead.
+    state.setPlayheadSeconds(3.0);
+    state.previewSetClipRotation(0, 1, 40.0);
+    state.commitPreviewDrag();
+    const drift::Clip &clip = secondClip(state);
+    QCOMPARE(clip.rotation.keyframes().size(), 3);
+    QCOMPARE(clip.rotation.keyframes().value(drift::secondsToUs(1.0)).value, 40.0);
+}
+
+void EditorStateTest::editRuleClampsKeyTimesToClip()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    appendTwoVideoClips(*state.project());
+    QVERIFY(state.setClipKeyframe(0, 1, QStringLiteral("rotation"), 10.0, 5.0));
+    QVERIFY(state.setClipKeyframe(0, 1, QStringLiteral("opacity"), 0.0, 0.5));
+    const drift::Clip &clip = secondClip(state);
+    QCOMPARE(clip.rotation.keyframes().keys(), QList<drift::TimeUs>{drift::secondsToUs(4.0)});
+    QCOMPARE(clip.opacity.keyframes().keys(), QList<drift::TimeUs>{0});
+
+    state.setRecordKeyframes(true);
+    const auto restore = qScopeGuard([&state] { state.setRecordKeyframes(false); });
+    state.setPlayheadSeconds(7.0);
+    state.previewSetClipScale(0, 1, 2.0, 2.0);
+    state.commitPreviewDrag();
+    QCOMPARE(secondClip(state).scaleX.keyframes().keys(), QList<drift::TimeUs>{drift::secondsToUs(4.0)});
+}
+
+void EditorStateTest::explicitKeyOnStaticPropertyKeysIt()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    appendTwoVideoClips(*state.project());
+    state.setRecordKeyframes(false);
+    state.setPlayheadSeconds(3.0);
+    state.previewSetClipRotation(0, 1, 30.0);
+    state.commitPreviewDrag();
+    QVERIFY(state.setClipKeyframe(0, 1, QStringLiteral("rotation"), 3.0, 30.0));
+    const drift::Clip &clip = secondClip(state);
+    QCOMPARE(clip.rotation.keyframes().keys(), QList<drift::TimeUs>{drift::secondsToUs(1.0)});
+    QCOMPARE(clip.rotation.evaluateAt(0), 30.0);
+    // Removing the only key falls back to the static value.
+    state.removeClipKeyframe(0, 1, QStringLiteral("rotation"), 3.0);
+    QVERIFY(!secondClip(state).rotation.isAnimated());
+    QCOMPARE(secondClip(state).rotation.evaluateAt(0), 30.0);
+}
+
+void EditorStateTest::editRuleKeysOnlyChangedChannels()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    appendTwoVideoClips(*state.project());
+    state.setRecordKeyframes(false);
+    state.setPlayheadSeconds(3.0);
+    state.previewSetClipPlacement(0, 1, 900.0, 500.0, 1.0, 1.0);
+    state.commitPreviewDrag();
+    state.setRecordKeyframes(true);
+    const auto restore = qScopeGuard([&state] { state.setRecordKeyframes(false); });
+    // A resize about the centre: only the scale moves, so only the scale keys.
+    state.previewSetClipPlacement(0, 1, 900.0, 500.0, 1.5, 1.5);
+    state.commitPreviewDrag();
+    const drift::Clip &clip = secondClip(state);
+    QVERIFY(clip.scaleX.isAnimated());
+    QVERIFY(clip.scaleY.isAnimated());
+    QVERIFY(!clip.positionX.isAnimated());
+    QVERIFY(!clip.positionY.isAnimated());
+    QCOMPARE(clip.positionX.staticValue(), 900.0);
+}
+
+void EditorStateTest::editRuleAnchorDragKeysAnchorAndPosition()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    appendTwoVideoClips(*state.project());
+    state.setRecordKeyframes(true);
+    const auto restore = qScopeGuard([&state] { state.setRecordKeyframes(false); });
+    state.setPlayheadSeconds(3.0);
+    // Only the anchor's x and the position's x move, but the four key together.
+    const drift::ClipLayout layout = drift::clipLayoutAt(secondClip(state), drift::secondsToUs(1.0),
+                                                         QSizeF(state.project()->width(), state.project()->height()));
+    state.previewSetClipAnchor(0, 1, layout.anchorX + 100.0, layout.anchorY, layout.posX + 100.0, layout.posY);
+    state.commitPreviewDrag();
+    const drift::Clip &clip = secondClip(state);
+    for (const drift::KeyframeTrack<double> *track : {&clip.anchorX, &clip.anchorY, &clip.positionX, &clip.positionY})
+        QCOMPARE(track->keyframes().keys(), QList<drift::TimeUs>{drift::secondsToUs(1.0)});
+    QCOMPARE(clip.anchorY.evaluateAt(0), layout.anchorY);
+}
+
+void EditorStateTest::typedValueFollowsEditRule()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    appendTwoVideoClips(*state.project());
+    state.setRecordKeyframes(false);
+    // Static: the typed value is the static value, no key.
+    QVERIFY(state.setClipPropertyValue(0, 1, QStringLiteral("opacity"), 3.0, 0.5));
+    QVERIFY(!secondClip(state).opacity.isAnimated());
+    QCOMPARE(secondClip(state).opacity.evaluateAt(0), 0.5);
+    // Animated, between keys: a key at the playhead.
+    QVERIFY(state.setClipKeyframe(0, 1, QStringLiteral("opacity"), 2.0, 0.2));
+    QVERIFY(state.setClipKeyframe(0, 1, QStringLiteral("opacity"), 6.0, 1.0));
+    QVERIFY(state.setClipPropertyValue(0, 1, QStringLiteral("opacity"), 3.0, 0.9));
+    QCOMPARE(secondClip(state).opacity.keyframes().size(), 3);
+    QCOMPARE(secondClip(state).opacity.keyframes().value(drift::secondsToUs(1.0)).value, 0.9);
 }
 
 QTEST_MAIN(EditorStateTest)

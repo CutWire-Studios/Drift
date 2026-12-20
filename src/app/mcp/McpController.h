@@ -168,7 +168,7 @@ public:
     QJsonObject dirtyDetail() const;
     bool undoSuspended() const { return m_undoSuspended; }
     const drift::Project &batchBefore() const { return m_batchBefore; }
-    // A keyed write (the property already animates, or auto-key is on) lands at `atSeconds` on the
+    // A keyed write (the property already animates, or record keyframes is on) lands at `atSeconds` on the
     // timeline, or at the playhead when it is negative. Either has to fall inside the clip, else
     // nothing is written and *error says why: a key at the clip's edge is not what was asked for.
     [[nodiscard]] Expected<> setClipCanvas(int trackIndex, int clipIndex, const QVariantMap &patch,

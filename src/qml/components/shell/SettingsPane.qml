@@ -28,7 +28,7 @@ Item {
         { id: "personalize", title: qsTr("Personalize"), keywords: "accent colour color rail labels hints tips workspaces hide show experience level beginner pro agentic ai ask what you make youtube shorts films podcasts tutorials" },
         { id: "appearance", title: qsTr("Appearance"), keywords: "theme dark light color translucency interface size scale layout" },
         { id: "workspaces", title: qsTr("Workspaces"), keywords: "workspace layout panel window monitor screen dock preset orientation landscape portrait" },
-        { id: "timeline", title: qsTr("Timeline"), keywords: "scroll wheel horizontal vertical crossfade transition overview minimap toolbar buttons customize auto keyframes animation" },
+        { id: "timeline", title: qsTr("Timeline"), keywords: "scroll wheel horizontal vertical crossfade transition overview minimap toolbar buttons customize auto record keyframes animation" },
         { id: "keymap", title: qsTr("Keyboard shortcuts"), keywords: "keymap keys hotkeys bindings" },
         { id: "surfaces", title: qsTr("Control surfaces"), keywords: "midi osc mackie controller faders knobs jog hardware surface phone remote" },
         { id: "preview", title: qsTr("Preview"), keywords: "quality resolution decode guides background" },

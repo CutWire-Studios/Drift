@@ -493,7 +493,7 @@ QJsonObject catalogPayload(const CatalogArgs &args)
              QStringLiteral("apply cannot run catalog, toolbox, search, inspect, capture, frames, activity, or apply; call those directly."),
              QStringLiteral("Clip-ref ops need clip (uuid) or track+index; they never fall back to the selection (read it from inspect.selection)."),
              QStringLiteral("Effect and transition parameter writes fail not_found on an unknown key or a stack index that is not there."),
-             QStringLiteral("set_transform keys at the playhead (or at, inside the clip) when the property is animated or autoKey is on."),
+             QStringLiteral("set_transform keys at the playhead (or at, inside the clip) when the property is animated (has any key) or autoKey (record keyframes) is on."),
              QStringLiteral("set_mask and set_subtitle_cues replace the whole mask / cue list; read the current one from inspect first."),
              QStringLiteral("Segmentation, denoise and face detection expose no progress field; diff inspect to detect completion."),
              QStringLiteral("Outside the undo stack (as are all read-only ops): %1. set_beat_layers changes the user's own snapping and cannot be undone.")

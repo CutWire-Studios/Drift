@@ -29,7 +29,7 @@ Column {
     // A rotation: the value is unbounded, the slider covers the angle within the current turn
     // (sliderFrom..sliderTo should be -180..180) and a turns field beside it counts whole turns.
     property bool turns: false
-    // Static values can be dragged during playback. Keyed ones (or any with Auto keyframes on)
+    // Static values can be dragged during playback. Keyed ones (or any with Record keyframes on)
     // stay locked: the write lands at the moving playhead, dropping a key per move.
     property bool editableWhilePlaying: false
     property bool percent: false
@@ -171,8 +171,10 @@ Column {
     // a binding depends on what it actually read, so a row with no keys never re-evaluates for
     // playback at all.
     function valueAtPlayhead() {
+        // A static value is the same at every time, so it is read at 0 and playback never touches it.
         if (!liveSynced && keyframeList.length === 0)
-            return propDef.def
+            return EditorState.propertyValueAt(EditorState.selectedTrack, EditorState.selectedClip,
+                                               propDef.key, 0, propDef.def)
         return EditorState.propertyValueAt(EditorState.selectedTrack, EditorState.selectedClip,
                                            propDef.key, EditorState.inspectorPlayheadSeconds,
                                            propDef.def)
@@ -183,7 +185,7 @@ Column {
             return null
 
         const t = EditorState.inspectorPlayheadSeconds
-        const tolerance = 1 / 30
+        const tolerance = EditorState.keyframeToleranceSeconds
         let best = null
         for (let i = 0; i < keyframeList.length; ++i) {
             const kf = keyframeList[i]
@@ -203,7 +205,7 @@ Column {
         return sliderStep > 0 ? sliderStep : Math.max(precision, (sliderTo - sliderFrom) / 200)
     }
     readonly property bool scrubLocked: EditorState.playing
-                                        && (!editableWhilePlaying || animated || EditorState.autoKeyEnabled)
+                                        && (!editableWhilePlaying || animated || EditorState.recordKeyframes)
     property real scrubStart: 0
 
     function limitValue(v) {
@@ -281,7 +283,7 @@ Column {
             EditorState.commitPreviewDrag()
             return
         }
-        EditorState.setClipKeyframe(
+        EditorState.setClipPropertyValue(
             EditorState.selectedTrack, EditorState.selectedClip, root.propDef.key,
             EditorState.playheadSeconds, v)
     }
@@ -718,7 +720,7 @@ Column {
 
             ThemedSlider {
                 id: valueSlider
-                lockWhilePlaying: !root.editableWhilePlaying || root.animated || EditorState.autoKeyEnabled
+                lockWhilePlaying: !root.editableWhilePlaying || root.animated || EditorState.recordKeyframes
                 label: root.propDef.label
                 width: (root.compactRow ? parent.width - readoutBox.width - parent.spacing
                                         : (root.phoneLayout ? parent.width : parent.width - readoutBox.width - parent.spacing))

@@ -596,11 +596,11 @@ PreviewBox PreviewController::applyGizmoDrag(const PreviewBox &start, const QStr
         }
 
         m_app.beginImplicitPreviewDrag(tool == Tool::Move ? AppController::tr("Move camera") : AppController::tr("Rotate camera"));
-        const drift::TimeUs relative = qMax<drift::TimeUs>(0, m_app.m_playheadUs - clip.timelineStart);
+        const drift::TimeUs relative = clipRelativeUs(clip, m_app.m_playheadUs);
         bool wrote = false;
         QStringList keys;
         const auto write = [&](drift::KeyframeTrack<double> &track, double value, const QString &key) {
-            if (writeKeyframeValue(track, relative, value, m_app.m_autoKeyEnabled, false)) {
+            if (writeKeyframeValue(track, relative, value, drift::KeyWrite::Edit, m_app.m_recordKeyframes)) {
                 wrote = true;
                 keys << key;
             }
@@ -613,10 +613,8 @@ PreviewBox PreviewController::applyGizmoDrag(const PreviewBox &start, const QStr
             write(clip.rotationY, angles[1], QStringLiteral("rotationY"));
             write(clip.rotation, angles[2], QStringLiteral("rotation"));
         }
-        if (!wrote) {
-            emit m_app.transformBlocked(AppController::tr("Turn on Auto keyframes to change this"));
+        if (!wrote)
             return start;
-        }
         m_app.emitPreviewEdit(trackIndex, clipIndex, keys);
         PreviewBox out = start;
         out.x = pose.rect.x();
@@ -633,11 +631,11 @@ PreviewBox PreviewController::applyGizmoDrag(const PreviewBox &start, const QStr
     m_app.beginImplicitPreviewDrag(tool == Tool::Move     ? AppController::tr("Move clip in 3D")
                              : tool == Tool::Rotate ? AppController::tr("Rotate clip in 3D")
                                                     : AppController::tr("Scale clip"));
-    const drift::TimeUs relative = qMax<drift::TimeUs>(0, m_app.m_playheadUs - clip.timelineStart);
+    const drift::TimeUs relative = clipRelativeUs(clip, m_app.m_playheadUs);
     bool wrote = false;
     QStringList keys;
     const auto write = [&](drift::KeyframeTrack<double> &track, double value, const QString &key) {
-        if (writeKeyframeValue(track, relative, value, m_app.m_autoKeyEnabled, false)) {
+        if (writeKeyframeValue(track, relative, value, drift::KeyWrite::Edit, m_app.m_recordKeyframes)) {
             wrote = true;
             keys << key;
         }
@@ -658,10 +656,8 @@ PreviewBox PreviewController::applyGizmoDrag(const PreviewBox &start, const QStr
         write(clip.scaleX, start.scaleX * pose.rect.width() / startW, QStringLiteral("scaleX"));
         write(clip.scaleY, start.scaleY * pose.rect.height() / startH, QStringLiteral("scaleY"));
     }
-    if (!wrote) {
-        emit m_app.transformBlocked(AppController::tr("Turn on Auto keyframes to change this"));
+    if (!wrote)
         return start;
-    }
     clip.layer3d = true;
     m_app.emitPreviewEdit(trackIndex, clipIndex, keys);
 
@@ -759,11 +755,11 @@ PreviewBox PreviewController::applyGroupGizmoDrag(const PreviewBox &pivot, const
         // The member's position (its anchor) lands on `moved`.
         const double anchorZ = previewBoxPose(box).anchorZ;
 
-        const drift::TimeUs relative = qMax<drift::TimeUs>(0, m_app.m_playheadUs - clip.timelineStart);
+        const drift::TimeUs relative = clipRelativeUs(clip, m_app.m_playheadUs);
         bool wroteClip = false;
         QStringList keys;
         const auto write = [&](drift::KeyframeTrack<double> &track, double v, const QString &key) {
-            if (writeKeyframeValue(track, relative, v, m_app.m_autoKeyEnabled, false)) {
+            if (writeKeyframeValue(track, relative, v, drift::KeyWrite::Edit, m_app.m_recordKeyframes)) {
                 wroteClip = true;
                 keys << key;
             }
@@ -792,10 +788,8 @@ PreviewBox PreviewController::applyGroupGizmoDrag(const PreviewBox &pivot, const
         clip.layer3d = true;
         m_app.emitPreviewEdit(trackIndex, clipIndex, keys);
     }
-    if (!wrote) {
-        emit m_app.transformBlocked(AppController::tr("Turn on Auto keyframes to change this"));
+    if (!wrote)
         return pivot;
-    }
 
     // The frame follows the move and the scale; a turn is not drawn onto it, so the handles stay
     // on the axes they were grabbed on.
@@ -984,7 +978,7 @@ bool PreviewController::writeSceneCamera(int trackIndex, int clipIndex, const dr
 {
     drift::Clip &clip = m_app.m_project.tracks()[trackIndex].clips[clipIndex];
     m_app.beginImplicitPreviewDrag(undoText);
-    const drift::TimeUs relative = qMax<drift::TimeUs>(0, m_app.m_playheadUs - clip.timelineStart);
+    const drift::TimeUs relative = clipRelativeUs(clip, m_app.m_playheadUs);
     bool wrote = false;
     QStringList keys;
     const bool recordingThis = m_recording && m_recordsCamera;
@@ -993,7 +987,7 @@ bool PreviewController::writeSceneCamera(int trackIndex, int clipIndex, const dr
             recordKey(clip, key, value);
             wrote = true;
             keys << key;
-        } else if (writeKeyframeValue(track, relative, value, m_app.m_autoKeyEnabled, false)) {
+        } else if (writeKeyframeValue(track, relative, value, drift::KeyWrite::Edit, m_app.m_recordKeyframes)) {
             wrote = true;
             keys << key;
         }
@@ -1010,12 +1004,8 @@ bool PreviewController::writeSceneCamera(int trackIndex, int clipIndex, const dr
         write(clip.rotationY, next.rotationY, QStringLiteral("rotationY"));
     }
     write(clip.rotation, next.rotationZ, QStringLiteral("rotation"));
-    if (!wrote) {
-        if (!m_flyBlocked)
-            emit m_app.transformBlocked(AppController::tr("Turn on Auto keyframes to change this"));
-        m_flyBlocked = true;
+    if (!wrote)
         return false;
-    }
     if (!recordingThis)
         m_flyEdited = true;
     m_app.emitPreviewEdit(trackIndex, clipIndex, keys);
@@ -1054,12 +1044,10 @@ bool PreviewController::alignCameraToView()
     const drift::Clip &clip = m_app.m_project.tracks().at(trackIndex).clips.at(clipIndex);
     const drift::SceneCamera3d camera = drift::sceneCameraFromClip(clip, m_app.m_playheadUs, 1.0, projectSize());
     m_flyEdited = false;
-    m_flyBlocked = false;
     const bool wrote = writeSceneCamera(trackIndex, clipIndex,
                                         drift::aimAt(camera, drift::editorViewEye(view), view.target),
                                         AppController::tr("Align camera to view"));
     m_flyEdited = false;
-    m_flyBlocked = false;
     m_app.commitPreviewDrag();
     return wrote;
 }
@@ -1117,7 +1105,7 @@ bool PreviewController::recordKey(drift::Clip &clip, const QString &key, double 
     drift::KeyframeTrack<double> *track = recordChannel(clip, key);
     if (!track)
         return false;
-    const drift::TimeUs relative = qMax<drift::TimeUs>(0, m_app.m_playheadUs - clip.timelineStart);
+    const drift::TimeUs relative = clipRelativeUs(clip, m_app.m_playheadUs);
     track->setKeyframe(relative, value);
     m_recTimes.insert(relative);
     m_recEnd = std::max(m_recEnd, relative);
@@ -1149,7 +1137,7 @@ void PreviewController::startRecording()
     }
 
     const drift::Clip &clip = m_app.m_project.tracks().at(trackIndex).clips.at(clipIndex);
-    const drift::TimeUs relative = qMax<drift::TimeUs>(0, m_app.m_playheadUs - clip.timelineStart);
+    const drift::TimeUs relative = clipRelativeUs(clip, m_app.m_playheadUs);
     m_recordsCamera = camera;
     m_recTrack = trackIndex;
     m_recClip = clipIndex;
@@ -1237,7 +1225,6 @@ void PreviewController::setFlying(bool flying)
     if (!flying && m_flyEdited)
         m_app.commitPreviewDrag();
     m_flyEdited = false;
-    m_flyBlocked = false;
     setNavigating(flying);
     emit flyingChanged();
 }
@@ -1275,7 +1262,7 @@ bool PreviewController::selectionSphere(QVector3D *centre, double *radius) const
         return false;
     const QSizeF canvas = projectSize();
     const drift::Clip &clip = m_app.m_project.tracks().at(m_app.m_selectedTrack).clips.at(m_app.m_selectedClip);
-    const drift::TimeUs relative = qMax<drift::TimeUs>(0, m_app.m_playheadUs - clip.timelineStart);
+    const drift::TimeUs relative = clipRelativeUs(clip, m_app.m_playheadUs);
     if (clip.adjustmentKind == drift::AdjustmentKind::Camera && clip.type == drift::ClipType::Adjustment) {
         const drift::SceneCamera3d camera = drift::sceneCameraFromClip(clip, m_app.m_playheadUs, 1.0, canvas);
         *centre = drift::sceneCameraEye(camera);
@@ -1352,7 +1339,6 @@ void PreviewController::setNavigating(bool navigating)
     if (!navigating && m_flyEdited && !m_editor.flying) {
         m_app.commitPreviewDrag();
         m_flyEdited = false;
-        m_flyBlocked = false;
     }
     ++m_editor.serial;
     pushView();
@@ -1839,8 +1825,8 @@ drift::PreviewDropPlan PreviewController::dropAsset(const QString &kind, const Q
         drift::Clip &added = m_app.m_project.tracks()[m_app.m_selectedTrack].clips[m_app.m_selectedClip];
         added.positionX = {};
         added.positionY = {};
-        added.positionX.setKeyframe(0, qBound(0.0, canvasX, double(m_app.m_project.width())));
-        added.positionY.setKeyframe(0, qBound(0.0, canvasY, double(m_app.m_project.height())));
+        added.positionX.setStaticValue(qBound(0.0, canvasX, double(m_app.m_project.width())));
+        added.positionY.setStaticValue(qBound(0.0, canvasY, double(m_app.m_project.height())));
     }
     m_app.mcp()->endBatch(AppController::tr("Add to preview"), true);
     return plan;

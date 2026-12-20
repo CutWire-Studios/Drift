@@ -186,6 +186,8 @@ private slots:
     void projectBeforeRhythmMapsLoadsEmpty();
     void rhythmCorrectionsReshapeTheGrid();
     void rhythmMapsThroughTrimAndSpeed();
+    void staticTransformKeyMigratesToStaticValue();
+    void staticTransformValueRoundTrips();
     void model3dKeyLightKeysMigrate();
     void model3dJsonSlices();
     void foldVectorTimeTable_data();

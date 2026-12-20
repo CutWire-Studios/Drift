@@ -661,7 +661,7 @@ Expected<> applyTemplateToProject(const MogrtTemplate &tmpl,
             ? (project.height() * 0.38)
             : (project.height() * 0.35 + textIndex * 70);
         textClip.frameH = project.height() * 0.25;
-        textClip.positionY.setKeyframe(0, yPos + textClip.frameH / 2.0);
+        textClip.positionY.setStaticValue(yPos + textClip.frameH / 2.0);
 
         project.tracks()[textTrackIdx].clips.append(textClip);
         textIndex++;

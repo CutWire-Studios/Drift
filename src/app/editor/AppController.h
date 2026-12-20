@@ -451,8 +451,10 @@ class AppController : public QObject
     // True when the project canvas is taller than it is wide. The workspace arrangement
     // follows this until the user picks one; that override lives on PreferencesController.
     Q_PROPERTY(bool projectPortrait READ projectPortrait NOTIFY tracksChanged FINAL)
-    Q_PROPERTY(bool autoKeyEnabled READ autoKeyEnabled WRITE setAutoKeyEnabled NOTIFY autoKeyEnabledChanged FINAL)
+    Q_PROPERTY(bool recordKeyframes READ recordKeyframes WRITE setRecordKeyframes NOTIFY recordKeyframesChanged FINAL)
     Q_PROPERTY(bool positionLinked READ positionLinked WRITE setPositionLinked NOTIFY positionLinkedChanged FINAL)
+    // drift::kKeyframeToleranceUs: the playhead is "on a key" within this many seconds of it.
+    Q_PROPERTY(double keyframeToleranceSeconds READ keyframeToleranceSeconds CONSTANT FINAL)
     Q_PROPERTY(bool sizeLinked READ sizeLinked WRITE setSizeLinked NOTIFY sizeLinkedChanged FINAL)
     Q_PROPERTY(double masterVolume READ masterVolume
                    WRITE setMasterVolume NOTIFY masterVolumeChanged FINAL)
@@ -706,8 +708,9 @@ public:
     bool projectPortrait() const { return m_project.height() > m_project.width(); }
     bool mediaGridMode() const { return m_mediaViewMode == QLatin1String("grid"); }
     QString mediaViewMode() const { return m_mediaViewMode; }
-    bool autoKeyEnabled() const { return m_autoKeyEnabled; }
+    bool recordKeyframes() const { return m_recordKeyframes; }
     bool positionLinked() const { return m_positionLinked; }
+    static double keyframeToleranceSeconds() { return drift::usToSeconds(drift::kKeyframeToleranceUs); }
     void setPositionLinked(bool linked);
     bool sizeLinked() const { return m_sizeLinked; }
     void setSizeLinked(bool linked);
@@ -807,7 +810,7 @@ public:
     void setAllowClipOverlap(bool enabled);
     void setMediaGridMode(bool enabled);
     void setMediaViewMode(const QString &mode);
-    void setAutoKeyEnabled(bool enabled);
+    void setRecordKeyframes(bool enabled);
     Q_INVOKABLE drift::DebugInfo debugInfo() const;
     Q_INVOKABLE QString debugInfoText() const;
     Q_INVOKABLE void copyDebugInfo();
@@ -1961,9 +1964,15 @@ public:
     // one undo step. Clears every channel when the colour is invalid.
     Q_INVOKABLE void setClipColorKeyframe(int trackIndex, int clipIndex, const QString &prop,
                                           double atSeconds, const QColor &color);
-    // False when nothing was written: a bad clip index or a property the clip does not have.
+    // An explicit key at `atSeconds` (the diamond, Alt+K, set_keyframe), whether the property is
+    // animated or not. False when nothing was written: a bad clip index or a property the clip does
+    // not have.
     Q_INVOKABLE bool setClipKeyframe(int trackIndex, int clipIndex, const QString &prop, double atSeconds,
                                      double value);
+    // A value edit at `atSeconds` (a typed value, a nudge, a switch) under the edit rule
+    // (drift::KeyWrite::Edit), as one undo step. Same return as setClipKeyframe.
+    Q_INVOKABLE bool setClipPropertyValue(int trackIndex, int clipIndex, const QString &prop, double atSeconds,
+                                          double value);
     // A vec2 effect param ("fx.<i>.<key>") keys its two axis tracks (<prop>.x/.y) as one undo step.
     Q_INVOKABLE void setClipVec2Keyframe(int trackIndex, int clipIndex, const QString &prop,
                                          double atSeconds, double x, double y);
@@ -2503,7 +2512,7 @@ signals:
     void allowClipOverlapChanged();
     void mediaGridModeChanged();
     void mediaViewModeChanged();
-    void autoKeyEnabledChanged();
+    void recordKeyframesChanged();
     void positionLinkedChanged();
     void sizeLinkedChanged();
     void masterVolumeChanged();
@@ -2576,7 +2585,6 @@ signals:
     // The document has been swapped wholesale (New Project, or opening another one). The
     // auxiliary windows edit one clip each, so they have nothing left to act on and close.
     void projectReset();
-    void transformBlocked(const QString &reason);
     void openPasteAttributesRequested();
 
 protected:
@@ -3073,7 +3081,7 @@ protected:
     bool m_allowClipOverlap = false;
     bool m_loopWorkAreaEnabled = false;
     QString m_mediaViewMode = QStringLiteral("grid");
-    bool m_autoKeyEnabled = false;
+    bool m_recordKeyframes = false;
     bool m_positionLinked = true;
     bool m_sizeLinked = true;
     // One benchmark at a time: it drives the shared decoders and the GL thread, and two
@@ -3374,15 +3382,16 @@ protected:
 
     McpController *m_mcpController = nullptr;
     // Protected wrappers for this TU's file-local clip writers. McpController and KeyframeController call them.
+    bool writeClipValueAt(int trackIndex, int clipIndex, const QString &prop, double atSeconds, double value,
+                          drift::KeyWrite mode);
+    // Under the edit rule (drift::KeyWrite).
     bool writeClipProp(drift::Clip &clip, const QString &prop, drift::TimeUs relative, double value,
-                       bool autoKey, bool force);
+                       drift::KeyWrite mode, bool record);
     drift::KeyframeTrack<double> *transformTrack(drift::Clip &clip, const QString &prop);
     drift::KeyframeTrack<double> *propKeyframeTrack(drift::Clip &clip, const QString &prop,
                                                     bool create);
     const drift::KeyframeTrack<double> *propKeyframeTrack(const drift::Clip &clip,
                                                           const QString &prop) const;
-    static drift::TimeUs keyframeToleranceUs();
-    static drift::TimeUs keyframeWriteSnapUs();
     void clearPose3d(drift::Clip &clip);
     static QString newFreezeFramePath(const QString &projectId);
 

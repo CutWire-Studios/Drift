@@ -2279,7 +2279,7 @@ QJsonObject McpDispatcher::opFitClipToFrame(const FitClipToFrameArgs &args)
     if (!ref.valid())
         return clipRefError(clipRef(args));
     if (!m_controller->fitClipToFrame(ref.track, ref.clip, args.mode == FitFrameMode::fill))
-        return err("bad_args", QStringLiteral("Cannot fit this clip: audio clip, or scale/position is animated and Auto keyframes is off"));
+        return err("bad_args", QStringLiteral("Cannot fit this clip: audio clip, or a source with no size"));
     const ClipRef after = resolveClip(ClipRefArgs{.clip = ref.id, .track = {}, .index = {}});
     QJsonObject extra;
     const QJsonArray parented = transformedBy(after.track);
@@ -3528,7 +3528,7 @@ QJsonObject McpDispatcher::opGetUiPreferences(const UiNoArgs &) const
         {QStringLiteral("theme"),
          QJsonObject{{QStringLiteral("overridden"), m_controller->preferences()->darkModeOverridden()},
                      {QStringLiteral("dark"), m_controller->preferences()->darkModePreferred()}}},
-        {QStringLiteral("autoKey"), m_controller->autoKeyEnabled()},
+        {QStringLiteral("autoKey"), m_controller->recordKeyframes()},
         {QStringLiteral("mediaGrid"), m_controller->mediaGridMode()},
         {QStringLiteral("reopenLastProject"), m_controller->preferences()->reopenLastProject()},
         {QStringLiteral("agentNotifications"), m_controller->preferences()->agentNotifications()},

@@ -924,6 +924,28 @@ void migrateTextVideoFillsTo45(Project &project)
     });
 }
 
+// Before version 55 a clip transform kept its static value as a lone key at 0, so a property that had
+// only ever been set read as animated wherever keys were listed. That key becomes the static value.
+void migrateStaticTransformsTo55(Project &project)
+{
+    project.forEachTrackList([](QList<Track> &tracks) {
+        for (Track &track : tracks) {
+            for (Clip &clip : track.clips) {
+                for (KeyframeTrack<double> *kt :
+                     {&clip.opacity, &clip.positionX, &clip.positionY, &clip.scaleX, &clip.scaleY, &clip.rotation,
+                      &clip.rotationX, &clip.rotationY, &clip.positionZ, &clip.perspective, &clip.anchorX,
+                      &clip.anchorY, &clip.anchorZ, &clip.volume}) {
+                    if (kt->keyframes().size() != 1 || kt->keyframes().firstKey() != 0)
+                        continue;
+                    const double value = kt->keyframes().first().value;
+                    *kt = {};
+                    kt->setStaticValue(value);
+                }
+            }
+        }
+    });
+}
+
 // Camera clips are skipped here; migrateCameraTo22 rewrites them.
 void migrateWorldTo22(QList<Track> &tracks)
 {
@@ -1368,6 +1390,9 @@ Expected<Project> Project::fromDoc(ProjectDoc doc, int version, const LegacyCarr
     }
     if (version < 45)
         migrateTextVideoFillsTo45(project);
+    // Last: the earlier migrations still write a transform's static value as a key at 0.
+    if (version < 55)
+        migrateStaticTransformsTo55(project);
     // A dangling span end has no earlier state to recover from here, so it is cleared.
     project.forEachTrackList([](QList<Track> &tracks) {
         normalizeTransformLayers(tracks);
@@ -1441,6 +1466,8 @@ Expected<Project> Project::fromDoc(ProjectDoc doc, int version, const LegacyCarr
     // (a per-role, optionally sweeping word underline), Karaoke selector envelopes and a role's now-played
     // emphasisAnimation. Absent keys are the defaults, so older projects render as before; nothing to
     // migrate. The bump is a gate: an older build would drop the new keys on save.
+    // Version 55 moved a static clip transform from a lone key at 0 to the track's static value
+    // (migrateStaticTransformsTo55 above).
     // Version 54 added rhythm maps per media file (ProjectDoc::rhythm) and the clip the user picked to
     // drive the beat grid. Files without them have no analysis yet; nothing to migrate. The bump is a
     // gate, as for versions 6 and 9: an older build would drop the maps and the user's beat corrections

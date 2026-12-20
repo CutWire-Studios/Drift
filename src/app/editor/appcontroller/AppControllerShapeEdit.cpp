@@ -161,6 +161,8 @@ void refitShapeBox(drift::Clip &clip, const QSizeF &canvas, drift::TimeUs relati
         }
     }
     const auto shiftAnchor = [](drift::KeyframeTrack<double> &track, double by) {
+        if (track.hasStaticValue())
+            track.setStaticValue(track.staticValue() - by);
         const QList<drift::TimeUs> times = track.keyframes().keys();
         for (const drift::TimeUs at : times)
             track.keyframeRef(at)->value -= by;
@@ -169,9 +171,14 @@ void refitShapeBox(drift::Clip &clip, const QSizeF &canvas, drift::TimeUs relati
         shiftAnchor(clip.anchorX, bounds.left() * frame.width());
     if (!followY)
         shiftAnchor(clip.anchorY, bounds.top() * frame.height());
+    // A static position stays static; an animated one moves key by key.
     for (const Move &move : moves) {
-        clip.positionX.setKeyframe(move.at, move.position.x());
-        clip.positionY.setKeyframe(move.at, move.position.y());
+        for (auto [track, value] : {std::pair{&clip.positionX, move.position.x()}, std::pair{&clip.positionY, move.position.y()}}) {
+            if (track->isAnimated())
+                track->setKeyframe(move.at, value);
+            else
+                track->setStaticValue(value);
+        }
     }
     clip.frameW = frame.width() * bounds.width();
     clip.frameH = frame.height() * bounds.height();

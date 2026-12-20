@@ -99,7 +99,7 @@ Item {
 
     function keyedAtPlayhead(points) {
         const t = EditorState.inspectorPlayheadSeconds
-        return points.some(p => Math.abs(p.seconds - t) <= 1 / 30)
+        return points.some(p => Math.abs(p.seconds - t) <= EditorState.keyframeToleranceSeconds)
     }
 
     readonly property bool widthKeyed: keyedAtPlayhead(clipData.keyframes.scaleX.points)
@@ -176,8 +176,8 @@ Item {
                 visible: !Theme.phone
                 width: parent.width
                 wrapMode: Text.WordWrap
-                text: Theme.touchInput ? qsTr("Move the playhead, set a value, then tap the diamond to keyframe it. Auto keyframes does this as you drag.")
-                                     : qsTr("Move to a time, set a value, then click the diamond to add a keyframe. With Auto keyframes on, dragging a slider or the preview also creates them.")
+                text: Theme.touchInput ? qsTr("Move the playhead, set a value, then tap the diamond to keyframe it. Record keyframes does this as you drag.")
+                                     : qsTr("Move to a time, set a value, then click the diamond to add a keyframe. With Record keyframes on, dragging a slider or the preview also creates them.")
                 color: Theme.c.transformInspector.foregroundMuted
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.touchInput ? Theme.fontSizeSm : Theme.fontSizeXs
@@ -187,9 +187,9 @@ Item {
                 spacing: Theme.spacingMd
                 ThemedChip {
                     id: autoKeyChip
-                    text: qsTr("Auto keyframes")
-                    selected: EditorState.autoKeyEnabled
-                    onClicked: EditorState.autoKeyEnabled = !EditorState.autoKeyEnabled
+                    text: qsTr("Record keyframes")
+                    selected: EditorState.recordKeyframes
+                    onClicked: EditorState.recordKeyframes = !EditorState.recordKeyframes
                 }
                 Item {
                     visible: Theme.phone
@@ -199,7 +199,7 @@ Item {
                 AndroidInfoButton {
                     id: infoButton
                     anchors.verticalCenter: parent.verticalCenter
-                    hint: qsTr("Move the playhead, set a value, then tap the diamond to keyframe it. Auto keyframes does this as you drag.")
+                    hint: qsTr("Move the playhead, set a value, then tap the diamond to keyframe it. Record keyframes does this as you drag.")
                 }
             }
             Item {
@@ -355,10 +355,10 @@ Item {
 
             InlineTip {
                 tipId: "transform.scaleKeyframes"
-                shown: !EditorState.autoKeyEnabled
-                text: qsTr("To animate Scale, move to a time and change it. Auto keyframes adds the keyframes for you.")
-                actionText: qsTr("Turn on Auto keyframes")
-                onActionTriggered: EditorState.autoKeyEnabled = true
+                shown: !EditorState.recordKeyframes
+                text: qsTr("To animate Scale, move to a time and change it. Record keyframes adds the keyframes for you.")
+                actionText: qsTr("Turn on Record keyframes")
+                onActionTriggered: EditorState.recordKeyframes = true
             }
 
             Row {

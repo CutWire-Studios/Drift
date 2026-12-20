@@ -222,6 +222,8 @@ struct KeyframeTrackJson
 {
     std::optional<bool> enabled;
     std::vector<KeyframeJson<T>> keyframes;
+    // The static value (Project format 55); written only when set.
+    std::optional<T> value;
 };
 
 } // namespace drift::json::wire
@@ -332,6 +334,8 @@ struct glz::meta<drift::KeyframeTrack<T>>
         [](drift::KeyframeTrack<T> &track, const Wire &in) {
             track = drift::KeyframeTrack<T>{};
             track.setEnabled(in.enabled.value_or(true));
+            if (in.value)
+                track.setStaticValue(*in.value);
             for (const auto &k : in.keyframes) {
                 drift::Keyframe<T> key;
                 key.value = k.value;
@@ -378,6 +382,8 @@ struct glz::meta<drift::KeyframeTrack<T>>
             // Written only when switched off, so files from the common case are byte-identical to before.
             if (!track.enabled())
                 out.enabled = false;
+            if (track.hasStaticValue())
+                out.value = track.staticValue();
             return out;
         }>;
 };

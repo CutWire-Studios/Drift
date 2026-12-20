@@ -352,14 +352,20 @@ void restoreStabilizeRestPose(Clip &clip)
         return;
     clip.positionX = {};
     clip.positionY = {};
-    clip.positionX.setKeyframe(0, clip.stabilizeRestX);
-    clip.positionY.setKeyframe(0, clip.stabilizeRestY);
-    if (clip.scaleX.keyframes().size() <= 1)
-        clip.scaleX.setKeyframe(0, clip.stabilizeRestW);
-    if (clip.scaleY.keyframes().size() <= 1)
-        clip.scaleY.setKeyframe(0, clip.stabilizeRestH);
-    if (clip.rotation.keyframes().size() <= 1)
-        clip.rotation.setKeyframe(0, clip.stabilizeRestRot);
+    clip.positionX.setStaticValue(clip.stabilizeRestX);
+    clip.positionY.setStaticValue(clip.stabilizeRestY);
+    if (clip.scaleX.keyframes().size() <= 1) {
+        clip.scaleX = {};
+        clip.scaleX.setStaticValue(clip.stabilizeRestW);
+    }
+    if (clip.scaleY.keyframes().size() <= 1) {
+        clip.scaleY = {};
+        clip.scaleY.setStaticValue(clip.stabilizeRestH);
+    }
+    if (clip.rotation.keyframes().size() <= 1) {
+        clip.rotation = {};
+        clip.rotation.setStaticValue(clip.stabilizeRestRot);
+    }
     clip.stabilizeHasRestPose = false;
 }
 
@@ -383,8 +389,8 @@ void applyStabilizePlan(Clip &clip, const StabilizePlan &plan, QSizeF canvas)
     KeyframeTrack<double> x;
     KeyframeTrack<double> y;
     if (plan.keys.isEmpty()) {
-        x.setKeyframe(0, clip.stabilizeRestX);
-        y.setKeyframe(0, clip.stabilizeRestY);
+        x.setStaticValue(clip.stabilizeRestX);
+        y.setStaticValue(clip.stabilizeRestY);
     } else {
         for (const StabilizeKeyframe &key : plan.keys) {
             // path dx/dy is in unzoomed layout pixels; after we enlarge the frame
@@ -395,10 +401,14 @@ void applyStabilizePlan(Clip &clip, const StabilizePlan &plan, QSizeF canvas)
     }
     clip.positionX = x;
     clip.positionY = y;
-    if (clip.scaleX.keyframes().size() <= 1)
-        clip.scaleX.setKeyframe(0, restScaleX * zoom);
-    if (clip.scaleY.keyframes().size() <= 1)
-        clip.scaleY.setKeyframe(0, restScaleY * zoom);
+    if (clip.scaleX.keyframes().size() <= 1) {
+        clip.scaleX = {};
+        clip.scaleX.setStaticValue(restScaleX * zoom);
+    }
+    if (clip.scaleY.keyframes().size() <= 1) {
+        clip.scaleY = {};
+        clip.scaleY.setStaticValue(restScaleY * zoom);
+    }
 }
 
 } // namespace drift

@@ -24,8 +24,16 @@ namespace drift::appdetail {
 
 double clipTransformValue(const drift::KeyframeTrack<double> &track, drift::TimeUs relative,
                           double defaultValue);
+// The edit rule (see drift::KeyWrite) for one track. Returns false when the edit belongs to the
+// property's static value, which the caller owns: only it knows where that value lives.
+bool keyTrackValue(drift::KeyframeTrack<double> &track, drift::TimeUs relative, double value,
+                   drift::KeyWrite mode, bool record);
+// The same for a clip transform, whose static value lives on the track. An edit that leaves the
+// value where it is writes nothing; returns whether it wrote.
 bool writeKeyframeValue(drift::KeyframeTrack<double> &track, drift::TimeUs relative, double value,
-                        bool autoKey, bool force);
+                        drift::KeyWrite mode, bool record);
+// A timeline time as a key time on `clip`, clamped to the clip: a key outside it can never be seen.
+drift::TimeUs clipRelativeUs(const drift::Clip &clip, drift::TimeUs timelineUs);
 bool clipAcceptsPreviewTransform(const drift::Clip &clip);
 // Drops position and scale (back to the canvas centre at 100%) and the frame (back to the canvas).
 void clearClipLayout(drift::Clip &clip);

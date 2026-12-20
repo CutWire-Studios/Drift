@@ -32,7 +32,7 @@ Column {
     spacing: 4
 
     function commit(value) {
-        if (colorRow.animated || EditorState.autoKeyEnabled) {
+        if (colorRow.animated || EditorState.recordKeyframes) {
             EditorState.showKeyframeGraphProperty(colorRow.keyframeKey + ".r")
             EditorState.setClipColorKeyframe(EditorState.selectedTrack, EditorState.selectedClip, colorRow.keyframeKey,
                                              EditorState.playheadSeconds, value)

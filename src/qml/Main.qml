@@ -1376,13 +1376,6 @@ EditorWindow {
             default:        Toasts.info(message); break
             }
         }
-
-        // Raised when an edit is refused (e.g. transforming a locked clip).
-        // Only PreviewPanel used to show this, so the same block initiated from
-        // the timeline was silent.
-        function onTransformBlocked(reason) {
-            Toasts.warning(reason)
-        }
     }
 
     Connections {

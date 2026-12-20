@@ -439,10 +439,8 @@ private:
     ViewportState m_editor;
     Outliner3dModel *m_outliner = nullptr;
     bool m_viewport3dOpen = false;
-    // This flight has written the camera clip (so landing commits it), or was refused a write
-    // (so the "turn on auto keyframes" notice shows once, not every frame).
+    // This flight has written the camera clip, so landing commits it.
     bool m_flyEdited = false;
-    bool m_flyBlocked = false;
     bool m_recordArmed = false;
     bool m_recording = false;
     bool m_recordsCamera = false;

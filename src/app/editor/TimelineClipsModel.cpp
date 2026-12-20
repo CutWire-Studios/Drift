@@ -48,7 +48,7 @@ QList<int> changedRoles(const TimelineClipsModel::Row &a, const TimelineClipsMod
     diff(a.fadeOutHandles != b.fadeOutHandles, TimelineClipsModel::FadeOutHandlesRole);
     diff(a.effects != b.effects, TimelineClipsModel::EffectsRole);
     diff(a.audioEffects != b.audioEffects, TimelineClipsModel::AudioEffectsRole);
-    diff(a.volumeKeys != b.volumeKeys, TimelineClipsModel::VolumeKeysRole);
+    diff(a.volumeKeys != b.volumeKeys || a.volumeTyped != b.volumeTyped, TimelineClipsModel::VolumeKeysRole);
     diff(a.keyTimes != b.keyTimes, TimelineClipsModel::KeyTimesRole);
     diff(a.loop != b.loop, TimelineClipsModel::LoopRole);
     diff(a.loopPeriod != b.loopPeriod, TimelineClipsModel::LoopPeriodRole);

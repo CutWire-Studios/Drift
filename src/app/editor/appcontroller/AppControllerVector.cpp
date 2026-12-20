@@ -166,7 +166,7 @@ QStringList applyModel3dOptions(drift::Clip &clip, const QVariantMap &opts, doub
             for (const auto &write :
                  legacyModel3dPoseWrites(clip, key, it->toDouble(), 0, projectHeight)) {
                 if (drift::KeyframeTrack<double> *track = transformTrackForProp(clip, write.first))
-                    writeKeyframeValue(*track, 0, write.second, false, false);
+                    writeKeyframeValue(*track, 0, write.second, drift::KeyWrite::Edit, false);
             }
         } else if (!drift::setModel3dLightOption(m, key, *it) && !drift::setModel3dScalar(m, key, it->toDouble())) {
             unknown.append(key);
@@ -693,11 +693,13 @@ bool AppController::setProceduralParam(int trackIndex, int clipIndex, const QStr
     if (spec == specs.cend() || spec->isText() || spec->isVec2() || spec->isRegion())
         return false;
     const QVariant newValue = spec->isBoolean() ? QVariant(value > 0.5) : QVariant(value);
-    if (clip.procedural.parameters.value(key) == newValue)
-        return true;
-
     const drift::Project before = m_project;
+    const drift::ProceduralSource was = clip.procedural;
+    keyFamilyTrack(clip.procedural.paramKeyframes, key, clipRelativeUs(clip, m_playheadUs), value,
+                   drift::KeyWrite::Edit, m_recordKeyframes);
     clip.procedural.parameters.insert(key, newValue);
+    if (clip.procedural.parameters == was.parameters && clip.procedural.paramKeyframes == was.paramKeyframes)
+        return true;
     pushProjectEdit(before, tr("Edit procedural"));
     finishEdit(tr("Procedural updated"));
     return true;

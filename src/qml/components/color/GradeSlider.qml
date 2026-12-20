@@ -100,7 +100,7 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             visible: root.animated
             animated: true
-            tooltip: qsTr("Animated. Editing sets keyframes (needs Auto keyframes on).")
+            tooltip: qsTr("Animated. Editing sets a keyframe at the playhead.")
         }
 
         ThemedNumberField {

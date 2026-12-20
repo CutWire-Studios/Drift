@@ -13,8 +13,8 @@ Column {
         visible: !root.phone
         width: parent.width
         wrapMode: Text.WordWrap
-        text: Theme.touchInput ? qsTr("Move to a time, set a value, then tap the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.")
-                                   : qsTr("Move to a time, set a value, then click the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.")
+        text: Theme.touchInput ? qsTr("Move to a time, set a value, then tap the diamond to add a keyframe. With Record keyframes on, dragging a slider also creates them.")
+                                   : qsTr("Move to a time, set a value, then click the diamond to add a keyframe. With Record keyframes on, dragging a slider also creates them.")
         color: Theme.c.effectsAutoKeyHint.foregroundMuted
         font.family: Theme.fontFamily
         font.pixelSize: Theme.fontSizeXs
@@ -27,9 +27,9 @@ Column {
         ThemedChip {
             id: autoKeyChip
             anchors.verticalCenter: parent.verticalCenter
-            text: qsTr("Auto keyframes")
-            selected: EditorState.autoKeyEnabled
-            onClicked: EditorState.autoKeyEnabled = !EditorState.autoKeyEnabled
+            text: qsTr("Record keyframes")
+            selected: EditorState.recordKeyframes
+            onClicked: EditorState.recordKeyframes = !EditorState.recordKeyframes
         }
 
         Text {

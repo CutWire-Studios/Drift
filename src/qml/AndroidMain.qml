@@ -1168,9 +1168,6 @@ EditorWindow {
             default:        Toasts.info(message); break
             }
         }
-        function onTransformBlocked(reason) {
-            Toasts.warning(reason)
-        }
     }
 
     Connections {

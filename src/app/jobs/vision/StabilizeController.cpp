@@ -597,8 +597,8 @@ void StabilizeController::run(int trackIndex, int clipIndex)
                             outClip, 0, QSizeF(m_app->m_project.width(), m_app->m_project.height())).pivot();
                         outClip.positionX = {};
                         outClip.positionY = {};
-                        outClip.positionX.setKeyframe(0, centre.x());
-                        outClip.positionY.setKeyframe(0, centre.y());
+                        outClip.positionX.setStaticValue(centre.x());
+                        outClip.positionY.setStaticValue(centre.y());
                     }
                     outClip.stabilizeAppliedSmoothing = outClip.stabilizeSmoothing;
                     outClip.stabilizeAppliedTripod = outClip.stabilizeTripod;

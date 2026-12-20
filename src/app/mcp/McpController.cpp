@@ -1,5 +1,6 @@
 #include "core/project/media/SourceFrameFit.h"
 #include "app/mcp/McpController.h"
+#include "app/editor/AppControllerDetail.h"
 #include "app/mcp/ViewJson.h"
 #include "app/bin/MediaBinController.h"
 #include "core/project/media/ImageSequence.h"
@@ -1252,17 +1253,16 @@ Expected<> McpController::setClipCanvas(int trackIndex, int clipIndex, const QVa
         {QStringLiteral("anchorZ"), QStringLiteral("anchorZ")},
         {QStringLiteral("opacity"), QStringLiteral("opacity")},
     };
-    // Would any of these writes become a keyframe? Only then does the time matter.
+    // Would any of these writes become a keyframe? Only then does the time matter. Mirrors
+    // keyTrackValue: a parked track takes the value on its first key whatever the time.
     bool keyed = false;
     for (const auto &[patchKey, prop] : kProps) {
         if (!patch.contains(patchKey))
             continue;
-        // Mirrors writeKeyframeValue: a switched-off track with keys takes the value on its first
-        // key whatever the time; otherwise auto-key, or an animated track, writes at the time.
         const drift::KeyframeTrack<double> *keys = m_app->transformTrack(clip, prop);
-        if (keys && !keys->enabled() && !keys->isEmpty())
+        if (keys && keys->isAnimated() && !keys->enabled())
             continue;
-        keyed |= m_app->m_autoKeyEnabled || (keys && keys->enabled() && keys->keyframes().size() > 1);
+        keyed |= m_app->m_recordKeyframes || (keys && keys->isAnimated());
     }
     const drift::TimeUs atUs = atSeconds >= 0.0 ? drift::secondsToUs(atSeconds) : m_app->m_playheadUs;
     if (keyed && (atUs < clip.timelineStart || atUs > clip.timelineEnd())) {
@@ -1315,15 +1315,13 @@ Expected<> McpController::setClipCanvas(int trackIndex, int clipIndex, const QVa
     // Inside the clip by the check above whenever the write keys; a constant write ignores it.
     const drift::TimeUs relative = qBound<drift::TimeUs>(0, atUs - clip.timelineStart, clip.timelineDuration);
     bool any = false;
-    // Keys at the playhead only where the property already animates or auto-key is on; a
-    // constant (or single-key) property takes the value everywhere, as the tool describes.
+    // The edit rule: keys at the playhead only where the property already animates or record is
+    // on; a static property takes the value everywhere, as the tool describes.
     auto write = [&](const QString &patchKey, const QString &prop) {
         if (!patch.contains(patchKey))
             return;
-        const drift::KeyframeTrack<double> *track = m_app->transformTrack(clip, prop);
-        const bool animated = track && track->enabled() && track->keyframes().size() > 1;
-        any = m_app->writeClipProp(clip, prop, relative, patch.value(patchKey).toDouble(),
-                                 m_app->m_autoKeyEnabled, animated)
+        any = m_app->writeClipProp(clip, prop, relative, patch.value(patchKey).toDouble(), drift::KeyWrite::Edit,
+                                   m_app->m_recordKeyframes)
               || any;
     };
     // From the same table as the pre-scan, so the two can't disagree about what gets written.
@@ -3604,21 +3602,14 @@ QJsonObject McpController::setClipVolume(int trackIndex, int clipIndex, double v
         m_app->setClipKeyframe(trackIndex, clipIndex, QStringLiteral("volume"), atSeconds, clamped);
     } else {
         // Without one it is an ordinary level change, which is the slider's contract, not the
-        // diamond's: no key on an un-animated clip, retarget the only key on a clip that has
-        // one, and on a genuinely animated clip retarget whichever key is at the playhead.
+        // diamond's: the edit rule at the playhead.
         const drift::Project before = m_app->m_project;
         drift::Clip &clip = m_app->m_project.tracks()[trackIndex].clips[clipIndex];
-        const drift::TimeUs relative = qMax<drift::TimeUs>(0, m_app->m_playheadUs - clip.timelineStart);
-        if (!m_app->writeClipProp(clip, QStringLiteral("volume"), relative, clamped,
-                                /*autoKey=*/false, /*force=*/false)) {
-            return err("bad_args",
-                       QStringLiteral("Clip volume is animated and no key sits at the playhead — "
-                                      "pass `at` to write one, or seek to an existing key"));
-        }
+        const drift::TimeUs relative = drift::appdetail::clipRelativeUs(clip, m_app->m_playheadUs);
+        m_app->writeClipProp(clip, QStringLiteral("volume"), relative, clamped, drift::KeyWrite::Edit,
+                             m_app->m_recordKeyframes);
         // Already at that level: no edit, so a batch repeating it leaves no empty undo step.
-        const drift::KeyframeTrack<double> &was =
-            before.tracks().at(trackIndex).clips.at(clipIndex).volume;
-        if (clip.volume.keyframes() != was.keyframes() || clip.volume.enabled() != was.enabled()) {
+        if (clip.volume != before.tracks().at(trackIndex).clips.at(clipIndex).volume) {
             m_app->pushProjectEdit(before, QStringLiteral("Set volume"));
             m_app->finishEdit(QStringLiteral("Set volume"));
         }

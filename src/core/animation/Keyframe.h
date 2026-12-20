@@ -51,11 +51,39 @@ struct Keyframe
     }
 };
 
+// How a value write treats a property's keys. Explicit (the diamond, Alt+K, set_keyframe) always
+// keys at the playhead. Edit (sliders, typing, nudges, canvas and gizmo drags, MCP setters) follows
+// the edit rule: a static property takes the value as its static value, or its first key when
+// record is on; an animated one updates the key under the playhead or adds one there.
+enum class KeyWrite { Edit, Explicit };
+
+// The one tolerance for "the playhead is on a key", for the inspector and for writes alike. Half a
+// frame at 60 fps: wide enough to absorb a time that went out to MCP's three decimals and back,
+// narrow enough that two frames never share a key.
+inline constexpr TimeUs kKeyframeToleranceUs = kUsPerSecond / 120;
+
 template<typename T>
 class KeyframeTrack
 {
 public:
-    bool isEmpty() const { return m_values.isEmpty(); }
+    // Neither keys nor a static value: the reader's default applies (the canvas centre, 100%, ...).
+    bool isEmpty() const { return m_values.isEmpty() && !m_hasStatic; }
+
+    // The one test for "animated", used by the inspector, the keyframe strip, the timeline markers
+    // and MCP alike. A property is static (no keys) or animated (at least one key). A parked track
+    // (animation switched off) still counts: its keys are kept and it reads as its first.
+    bool isAnimated() const { return !m_values.isEmpty(); }
+
+    // The value a static property holds for the whole clip. Only the clip transforms keep it here;
+    // effect, mask, text and the other params keep theirs in their own structs, so for those it
+    // stays unset. Kept while keys exist, so removing the last key returns to it.
+    bool hasStaticValue() const { return m_hasStatic; }
+    T staticValue() const { return m_static; }
+    void setStaticValue(const T &value)
+    {
+        m_static = value;
+        m_hasStatic = true;
+    }
 
     // Animation can be switched off for a property without discarding its keys: the track then
     // holds its first key's value for the whole clip, and switching it back on restores the
@@ -79,6 +107,7 @@ public:
 
     void removeKeyframe(TimeUs time) { m_values.remove(time); }
 
+    // Keys only: the static value stays, so the property falls back to it. Assign {} to reset both.
     void clearKeyframes() { m_values.clear(); }
 
     // Pin whatever the curve already evaluates to at `time` as a real key there. Used when a clip
@@ -352,7 +381,7 @@ public:
     T evaluateAt(TimeUs time) const
     {
         if (m_values.isEmpty())
-            return T{};
+            return m_static;
         if (!m_enabled)
             return m_values.constBegin()->value; // frozen at the first key
 
@@ -400,6 +429,8 @@ public:
     // Break Qt implicit sharing so a cross-thread reader cannot race a detach on the live copy.
     void detachSharedData() { m_values.detach(); }
 
+    bool operator==(const KeyframeTrack &other) const = default;
+
 private:
     static double lerp(double a, double b, double t) { return a + (b - a) * t; }
 
@@ -409,6 +440,8 @@ private:
     }
 
     QMap<TimeUs, Keyframe<T>> m_values;
+    T m_static{};
+    bool m_hasStatic = false;
     bool m_enabled = true;
 };
 

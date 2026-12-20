@@ -144,7 +144,7 @@ Item {
             EditorState.commitPreviewDrag()
             return
         }
-        EditorState.setClipKeyframe(track, clipIndex, row.keyProp, EditorState.playheadSeconds, quantize(v))
+        EditorState.setClipPropertyValue(track, clipIndex, row.keyProp, EditorState.playheadSeconds, quantize(v))
     }
 
     function openEditor() {
@@ -264,8 +264,8 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         checked: root.currentValue > 0.5
         enabled: !root.locked
-        onToggled: EditorState.setClipKeyframe(root.track, root.clipIndex, root.row.keyProp,
-                                               EditorState.playheadSeconds, checked ? 1 : 0)
+        onToggled: EditorState.setClipPropertyValue(root.track, root.clipIndex, root.row.keyProp,
+                                                    EditorState.playheadSeconds, checked ? 1 : 0)
     }
 
     Rectangle {

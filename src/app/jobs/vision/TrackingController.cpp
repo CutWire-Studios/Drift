@@ -3139,7 +3139,7 @@ void TrackingController::unapplyTarget(const Clip &host, const MotionTracker &tr
         const auto stripCamera = [&](drift::KeyframeTrack<double> &track, int index) {
             double rest = 0;
             if (!stripChannel(track, lo, hi, restT, &rest))
-                track.setKeyframe(0, target.restCamera.at(index));
+                track.setStaticValue(target.restCamera.at(index));
         };
         stripCamera(owner.positionX, 0);
         stripCamera(owner.positionY, 1);
@@ -3185,7 +3185,7 @@ void TrackingController::unapplyTarget(const Clip &host, const MotionTracker &tr
     const auto strip = [&](drift::KeyframeTrack<double> &track, double stored) {
         double rest = 0;
         if (!stripChannel(track, lo, hi, restT, &rest))
-            track.setKeyframe(0, target.hasRest ? stored : rest);
+            track.setStaticValue(target.hasRest ? stored : rest);
     };
     const LayoutKeys restKeys = layoutKeysFor(owner, restT, QSizeF(project.width(), project.height()),
                                               target.restRect, target.restRotation);

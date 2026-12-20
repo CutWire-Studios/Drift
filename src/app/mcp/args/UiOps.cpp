@@ -72,7 +72,7 @@ struct glz::json_schema<drift::mcp::ResetShortcutsArgs>
 template <>
 struct glz::json_schema<drift::mcp::SetUiPreferencesArgs>
 {
-    schema autoKey{.description = "Auto-keyframe: transform edits create keyframes at the playhead"};
+    schema autoKey{.description = "Record keyframes: an edit to a property with no keys yet makes its first keyframe at the playhead. Off by default"};
     schema mediaGrid{.description = "Media bin grid mode"};
     schema reopenLastProject{.description = "Reopen last project on launch"};
     schema followSystem{.description = "true clears the theme override so the OS theme wins; false is a no-op"};
@@ -128,8 +128,8 @@ void addUiOps(QList<RegisteredOp> &ops)
         .toolbox = "ui",
         .when = "Read editor UI settings",
         .description = "Returns {theme:{overridden, dark}, autoKey, mediaGrid, reopenLastProject, proxySuggestion, "
-                       "useProxies, proxySize, proxyLocation, proxyFolder, agentNotifications}. autoKey matters "
-                       "for set_transform: when true, transform writes become keyframes at the playhead (or its `at`), which must be inside the clip.",
+                       "useProxies, proxySize, proxyLocation, proxyFolder, agentNotifications}. autoKey (record keyframes) "
+                       "matters for set_transform: when true, a write to a property with no keys makes its first keyframe at the playhead (or its `at`), which must be inside the clip.",
         .readOnly = true,
         .idempotent = true,
     }));
@@ -224,8 +224,8 @@ void addUiOps(QList<RegisteredOp> &ops)
         .when = "Change UI preferences",
         .description = "Set editor preferences; only supplied keys change. Note followSystem only acts when TRUE "
                        "(it clears the dark-mode override); passing false does nothing — use set_theme to pin a "
-                       "theme. autoKey matters for set_transform: when on, transform writes become keyframes at the "
-                       "playhead. proxySuggestion sets what import_media does with slow-to-preview footage; only the "
+                       "theme. autoKey (record keyframes) matters for set_transform: when on, a write to a property with no "
+                       "keys makes its first keyframe at the playhead. proxySuggestion sets what import_media does with slow-to-preview footage; only the "
                        "user can choose always (Settings › Preview), since it transcodes every later import. "
                        "useProxies makes preview read proxies where they exist (create them with create_proxies); "
                        "export always reads the original media. proxySize is the short side of new proxies; "

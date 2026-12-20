@@ -2394,7 +2394,8 @@ void muteAllButClip(Project &snap, const QString &clipId)
                 has = true;
                 continue;
             }
-            clip.volume.setKeyframe(0, 0.0);
+            clip.volume = {};
+            clip.volume.setStaticValue(0.0);
             clip.suppressEmbeddedAudio = true;
         }
         if (!has)
@@ -2483,10 +2484,13 @@ void shiftTrackValues(KeyframeTrack<double> &track, double delta, double implici
     if (qFuzzyIsNull(delta))
         return;
     if (track.isEmpty()) {
-        track.setKeyframe(0, implicitValue - delta);
+        track.setStaticValue(implicitValue - delta);
         return;
     }
-    KeyframeTrack<double> shifted;
+    KeyframeTrack<double> shifted = track;
+    shifted.clearKeyframes();
+    if (track.hasStaticValue())
+        shifted.setStaticValue(track.staticValue() - delta);
     // Tangents ride along with each key now, so the whole shape survives the shift; only the
     // values move. dy is a delta in value units and is therefore unaffected by the offset.
     const QMap<TimeUs, Keyframe<double>> &values = track.keyframes();
@@ -2495,7 +2499,6 @@ void shiftTrackValues(KeyframeTrack<double> &track, double delta, double implici
         key.value -= delta;
         shifted.setKeyframe(it.key(), key);
     }
-    shifted.setEnabled(track.enabled());
     track = shifted;
 }
 
@@ -2655,10 +2658,6 @@ QList<TimeUs> clipKeyTimes(const Clip &clip)
 {
     QSet<TimeUs> times;
     visitKeyframeTracks(clip, [&times](const KeyframeTrack<double> &track) {
-        // A lone key at 0 is a property's resting value, not an animation — the inspector's
-        // diamond reads it that way too (clipAnimatedProperties), so it gets no marker.
-        if (track.keyframes().size() == 1 && track.keyframes().firstKey() == 0)
-            return;
         for (auto it = track.keyframes().cbegin(); it != track.keyframes().cend(); ++it)
             times.insert(it.key());
     });
@@ -2714,7 +2713,10 @@ void scaleTrackValues(KeyframeTrack<double> &track, double factor)
 {
     if (track.isEmpty() || qFuzzyCompare(factor, 1.0))
         return;
-    KeyframeTrack<double> scaled;
+    KeyframeTrack<double> scaled = track;
+    scaled.clearKeyframes();
+    if (track.hasStaticValue())
+        scaled.setStaticValue(track.staticValue() * factor);
     const QMap<TimeUs, Keyframe<double>> &values = track.keyframes();
     for (auto it = values.constBegin(); it != values.constEnd(); ++it) {
         Keyframe<double> key = it.value();
@@ -2723,7 +2725,6 @@ void scaleTrackValues(KeyframeTrack<double> &track, double factor)
         key.outDy *= factor;
         scaled.setKeyframe(it.key(), key);
     }
-    scaled.setEnabled(track.enabled());
     track = scaled;
 }
 
@@ -2771,8 +2772,10 @@ void rebaseCanvasBox(Clip &clip, int oldWidth, int oldHeight, int newWidth, int 
         const auto pick = [isX](QPointF p) { return isX ? p.x() : p.y(); };
         const double implicitCentre = isX ? oldWidth / 2.0 : oldHeight / 2.0;
         const double newCentre = isX ? newWidth / 2.0 : newHeight / 2.0;
-        KeyframeTrack<double> out;
-        out.setEnabled(track.enabled());
+        KeyframeTrack<double> out = track;
+        out.clearKeyframes();
+        if (track.hasStaticValue())
+            out.setStaticValue(track.staticValue() + pick(delta(0)));
         const QMap<TimeUs, Keyframe<double>> &values = track.keyframes();
         for (auto it = values.constBegin(); it != values.constEnd(); ++it) {
             Keyframe<double> key = it.value();
@@ -2781,12 +2784,12 @@ void rebaseCanvasBox(Clip &clip, int oldWidth, int oldHeight, int newWidth, int 
         }
         for (TimeUs t : times) {
             if (!values.contains(t))
-                out.setKeyframe(t, (values.isEmpty() ? implicitCentre : track.evaluateAt(t)) + pick(delta(t)));
+                out.setKeyframe(t, (track.isEmpty() ? implicitCentre : track.evaluateAt(t)) + pick(delta(t)));
         }
-        if (values.isEmpty() && times.isEmpty()) {
+        if (track.isEmpty() && times.isEmpty()) {
             const double v = implicitCentre + pick(delta(0));
             if (!qFuzzyCompare(v + 1.0, newCentre + 1.0))
-                out.setKeyframe(0, v);
+                out.setStaticValue(v);
         }
         track = out;
     };
@@ -2802,7 +2805,7 @@ void shiftPosition(KeyframeTrack<double> &track, double delta, double oldCentre,
 {
     if (track.isEmpty()) {
         if (!qFuzzyCompare(oldCentre - delta + 1.0, newCentre + 1.0))
-            track.setKeyframe(0, oldCentre - delta);
+            track.setStaticValue(oldCentre - delta);
         return;
     }
     shiftTrackValues(track, delta, 0.0);

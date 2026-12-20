@@ -261,22 +261,23 @@ drift::KeyframeTrack<double> *keyframeTrackForProp(drift::Clip &clip, const QStr
 
 const drift::KeyframeTrack<double> *keyframeTrackForProp(const drift::Clip &clip, const QString &prop);
 
-inline constexpr drift::TimeUs kKeyframeToleranceUs = drift::kUsPerSecond / 30;
-
-
-// Writes `value` for `prop`, returning false when the write was refused (auto-key off with no key
-// near the playhead to retarget).
-//
-// Effect params differ from transform props in one way: they already have a static home in
-// Effect::parameters, so silently minting a keyframe track on an ordinary slider drag would make
-// every param "animated". An un-keyed param therefore only becomes animated on an explicit
-// diamond click (force) or with auto-key on; otherwise the write lands on the static value. Keyed
-// params mirror into the static value too, so deleting the last key leaves the param where the
-// user last put it rather than snapping back to the catalog default.
 bool writeMaskScalar(drift::Mask &mask, const QString &key, double value);
 
+// A param family keeps its tracks in a map and its static value in its own struct: this keys the
+// track when the edit rule asks for a key, and leaves the static value to the caller. The track is
+// only created when the rule keys it, so a static edit never leaves an empty entry behind.
+void keyFamilyTrack(QMap<QString, drift::KeyframeTrack<double>> &tracks, const QString &key,
+                    drift::TimeUs relative, double value, drift::KeyWrite mode, bool record);
+
+// Writes `value` for `prop` under the edit rule (drift::KeyWrite), returning false only for a prop
+// the clip does not have.
+//
+// Every param family other than the transforms (effects, masks, text, shapes, vectors, models,
+// PDFs, procedurals) has a static home in its own struct. A static param that the rule does not key
+// lands there; a keyed one mirrors into it too, so deleting the last key leaves the param where the
+// user last put it rather than snapping back to its default.
 bool writeClipPropValue(drift::Clip &clip, const QString &prop, drift::TimeUs relative, double value,
-                        bool autoKey, bool force);
+                        drift::KeyWrite mode, bool record);
 
 QList<drift::KeyframePointView> keyframeListToPoints(const drift::KeyframeTrack<double> &track, drift::TimeUs timelineStart);
 

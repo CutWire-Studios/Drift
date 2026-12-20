@@ -308,8 +308,8 @@ AudioAlignController::DuckJob AudioAlignController::makeDuckJob(const drift::Pro
                 hasSource = true;
                 continue;
             }
-            clip.volume.clearKeyframes();
-            clip.volume.setKeyframe(0, 0.0);
+            clip.volume = {};
+            clip.volume.setStaticValue(0.0);
             clip.suppressEmbeddedAudio = true;
         }
         if (!hasSource)
@@ -496,7 +496,7 @@ void AudioAlignController::applyDuck(const QString &musicId, qint64 startUs, qin
     const drift::Project before = m_app->m_project;
     drift::Clip &clip = m_app->m_project.tracks()[track].clips[index];
     const int keys = drift::applyDuckEnvelope(clip, detection.dips, job.owned, job.settings, 1.0);
-    const bool changed = clip.volume.keyframes() != before.tracks().at(track).clips.at(index).volume.keyframes();
+    const bool changed = clip.volume != before.tracks().at(track).clips.at(index).volume;
     if (changed) {
         m_app->pushProjectEdit(before, tr("Auto duck"));
         m_app->finishEdit(tr("Auto duck"));

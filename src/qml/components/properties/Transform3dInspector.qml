@@ -87,15 +87,15 @@ Item {
     }
     function keyedAt(names) {
         const t = EditorState.inspectorPlayheadSeconds
-        return names.every(n => keysOf(n).some(p => Math.abs(p.seconds - t) <= 1 / 30))
+        return names.every(n => keysOf(n).some(p => Math.abs(p.seconds - t) <= EditorState.keyframeToleranceSeconds))
     }
     function anyKeys(names) {
         return names.some(n => keysOf(n).length > 0)
     }
     function setKey(name, value) {
         EditorState.showKeyframeGraphProperty(name)
-        EditorState.setClipKeyframe(EditorState.selectedTrack, EditorState.selectedClip, name,
-                                    EditorState.playheadSeconds, value)
+        EditorState.setClipPropertyValue(EditorState.selectedTrack, EditorState.selectedClip, name,
+                                         EditorState.playheadSeconds, value)
     }
     function toggleKeys(names) {
         if (keyedAt(names))

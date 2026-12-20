@@ -589,49 +589,53 @@ QString normalizeKeyframeProp(const QString &prop)
                ? trimmed
                : trimmed.toLower();
 }
-// Deliberate writes snap far more tightly than that: just enough to absorb the rounding a time
-// takes on its way out and back (replies carry 3 decimals, so up to 500 us), and not enough to
-// swallow two keys an author actually meant to put close together.
-constexpr drift::TimeUs kKeyframeWriteSnapUs = drift::kUsPerSecond / 1000;
-
 } // namespace
 namespace drift::appdetail {
 
-
-// force=true (diamond click) always writes. Otherwise auto-key or an existing
-// key at/near the playhead is required. Empty tracks get a constant key at 0
-// when auto-key is off so static layout edits still work; a track with a single
-// key retargets that key from anywhere so single-keyframe clips still edit freely.
-bool writeKeyframeValue(drift::KeyframeTrack<double> &track, drift::TimeUs relative, double value,
-                        bool autoKey, bool force)
+bool keyTrackValue(drift::KeyframeTrack<double> &track, drift::TimeUs relative, double value,
+                   drift::KeyWrite mode, bool record)
 {
-    // With the animation switched off the property reads as its first key, so that is the key an
-    // ordinary value edit has to land on — anything else would type into a value nothing shows.
-    if (!track.enabled() && !track.isEmpty() && !force) {
-        track.setKeyframe(track.keyframes().firstKey(), value);
-        return true;
+    if (mode == drift::KeyWrite::Edit) {
+        if (!track.isAnimated() && !record)
+            return false;
+        // With the animation switched off the property reads as its first key, so that is the key
+        // an edit has to land on — anything else would type into a value nothing shows.
+        if (track.isAnimated() && !track.enabled()) {
+            track.setKeyframe(track.keyframes().firstKey(), value);
+            return true;
+        }
     }
-    if (force || autoKey) {
-        // Snap onto a key that is already within tolerance rather than minting a second one beside
-        // it. MCP replies round times to 3 decimals, so a caller that reads a key's time back and
-        // writes to it is up to 500 us off — enough to leave two keys where the caller meant one.
-        const drift::TimeUs existing = track.nearestKeyframe(relative, kKeyframeWriteSnapUs);
-        track.setKeyframe(existing >= 0 ? existing : relative, value);
-        return true;
-    }
-    if (track.isEmpty()) {
-        track.setKeyframe(0, value);
-        return true;
-    }
-    if (track.keyframes().size() == 1) {
-        track.setKeyframe(track.keyframes().firstKey(), value);
-        return true;
-    }
-    const drift::TimeUs nearest = track.nearestKeyframe(relative, kKeyframeToleranceUs);
-    if (nearest < 0)
-        return false;
-    track.setKeyframe(nearest, value);
+    const drift::TimeUs existing = track.nearestKeyframe(relative, drift::kKeyframeToleranceUs);
+    track.setKeyframe(existing >= 0 ? existing : relative, value);
     return true;
+}
+
+namespace {
+// Relative, so a gizmo's float round trip on a channel it did not move does not count as a change.
+bool sameTransformValue(double a, double b)
+{
+    return qAbs(a - b) <= 1e-5 * qMax(1.0, qMax(qAbs(a), qAbs(b)));
+}
+} // namespace
+
+bool writeKeyframeValue(drift::KeyframeTrack<double> &track, drift::TimeUs relative, double value,
+                        drift::KeyWrite mode, bool record)
+{
+    // An edit that would key a channel without moving it is dropped, so a drag keys only what it
+    // changes (a resize, not the position it leaves alone). An unset track reads as 0 here, which is
+    // the default of every channel a gizmo writes that a clip is not created with.
+    if (mode == drift::KeyWrite::Edit && (track.isAnimated() || record)
+        && sameTransformValue(track.evaluateAt(relative), value)) {
+        return false;
+    }
+    if (!keyTrackValue(track, relative, value, mode, record))
+        track.setStaticValue(value);
+    return true;
+}
+
+drift::TimeUs clipRelativeUs(const drift::Clip &clip, drift::TimeUs timelineUs)
+{
+    return qBound<drift::TimeUs>(0, timelineUs - clip.timelineStart, clip.timelineDuration);
 }
 
 } // namespace drift::appdetail
@@ -976,9 +980,9 @@ void remapKeyframeTrack(drift::KeyframeTrack<T> &dst, const drift::KeyframeTrack
         return;
 
     const drift::TimeUs span = from.srcOut - from.srcIn;
-    drift::KeyframeTrack<T> out;
-    // A track switched off keeps its keys, and retiming must not switch it back on.
-    out.setEnabled(src.enabled());
+    // Keeps the static value, and a track switched off stays off.
+    drift::KeyframeTrack<T> out = src;
+    out.clearKeyframes();
     // Tangents travel inside each key, so remapping the times carries the shape with them.
     for (auto it = src.keyframes().constBegin(); it != src.keyframes().constEnd(); ++it) {
         const drift::TimeUs sourceOffset =
@@ -1021,9 +1025,9 @@ void remapKeyframesForRetime(drift::Clip &dst, const drift::Clip &src)
 } // namespace drift::appdetail
 
 bool AppController::writeClipProp(drift::Clip &clip, const QString &prop, drift::TimeUs relative,
-                                  double value, bool autoKey, bool force)
+                                  double value, drift::KeyWrite mode, bool record)
 {
-    return writeClipPropValue(clip, prop, relative, value, autoKey, force);
+    return writeClipPropValue(clip, prop, relative, value, mode, record);
 }
 
 drift::KeyframeTrack<double> *AppController::transformTrack(drift::Clip &clip, const QString &prop)
@@ -1041,16 +1045,6 @@ const drift::KeyframeTrack<double> *AppController::propKeyframeTrack(const drift
                                                                      const QString &prop) const
 {
     return keyframeTrackForProp(clip, prop);
-}
-
-drift::TimeUs AppController::keyframeToleranceUs()
-{
-    return kKeyframeToleranceUs;
-}
-
-drift::TimeUs AppController::keyframeWriteSnapUs()
-{
-    return kKeyframeWriteSnapUs;
 }
 
 void AppController::clearPose3d(drift::Clip &clip)
@@ -1085,8 +1079,8 @@ void setClipFrameBox(drift::Clip &clip, double x, double y, double w, double h)
     clearClipLayout(clip);
     clip.frameW = qMax(1.0, w);
     clip.frameH = qMax(1.0, h);
-    clip.positionX.setKeyframe(0, x + clip.frameW / 2.0);
-    clip.positionY.setKeyframe(0, y + clip.frameH / 2.0);
+    clip.positionX.setStaticValue(x + clip.frameW / 2.0);
+    clip.positionY.setStaticValue(y + clip.frameH / 2.0);
 }
 
 } // namespace drift::appdetail
@@ -1489,7 +1483,7 @@ TimelineClipsModel::Row AppController::clipRow(const drift::Clip &clip,
     const bool carriesAudio = clip.type == drift::ClipType::Audio
                               || (clip.type == drift::ClipType::Video && row.hasEmbeddedAudio);
     if (carriesAudio && clip.volume.keyframes().size() <= 1) {
-        const double gain = clip.volume.isEmpty() ? 1.0 : clip.volume.keyframes().constBegin()->value;
+        const double gain = clip.volume.isEmpty() ? 1.0 : clip.volume.evaluateAt(0);
         if (gain <= 0.0) {
             row.volumeLabel = tr("-inf dB");
         } else if (const double db = 20.0 * std::log10(gain); std::abs(db) >= 0.05) {
@@ -2276,14 +2270,14 @@ void AppController::setMediaViewMode(const QString &mode)
     emit mediaGridModeChanged();
 }
 
-void AppController::setAutoKeyEnabled(bool enabled)
+void AppController::setRecordKeyframes(bool enabled)
 {
-    if (m_autoKeyEnabled == enabled)
+    if (m_recordKeyframes == enabled)
         return;
-    m_autoKeyEnabled = enabled;
+    m_recordKeyframes = enabled;
     QSettings settings;
-    settings.setValue(QStringLiteral("editor/autoKeyEnabled"), m_autoKeyEnabled);
-    emit autoKeyEnabledChanged();
+    settings.setValue(QStringLiteral("editor/recordKeyframes"), m_recordKeyframes);
+    emit recordKeyframesChanged();
 }
 
 void AppController::setPositionLinked(bool linked)

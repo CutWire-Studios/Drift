@@ -565,11 +565,12 @@ void addCanvasOps(QList<RegisteredOp> &ops)
                        "read-only in the reply), so scaling never moves positionX/Y; rotation turns about the anchor. "
                        "The reply's `box` {x,y,w,h} is the derived, unrotated on-canvas rect and cannot be written. 3D follows After Effects: "
                        "x right, y down, z AWAY from the viewer (right-handed), and rotations pivot on the anchor point. Omitted fields are "
-                       "left unchanged. IMPORTANT: if the property is already animated (2+ keys), or autoKey is "
-                       "on, the write creates/updates a keyframe at the CURRENT PLAYHEAD (or at `at`, timeline "
-                       "seconds) instead of setting a constant value; that time must be inside the clip, else "
-                       "bad_args and nothing is written. A property with 0 or 1 key just takes the value. Use set_property_keyframes_enabled(false) or "
-                       "remove the keys for an unconditional value. Fails bad_args on audio clips and when no "
+                       "left unchanged. IMPORTANT: if the property is already animated (1+ keys), or autoKey (record "
+                       "keyframes) is on, the write updates the keyframe at the CURRENT PLAYHEAD (or at `at`, timeline "
+                       "seconds), or adds one there, instead of setting a constant value; that time must be inside the "
+                       "clip, else bad_args and nothing is written. A property with no keys just takes the value. Only "
+                       "fields whose value changes are written. Use set_property_keyframes_enabled(false) or remove the "
+                       "keys for an unconditional value. Fails bad_args on audio clips and when no "
                        "transform field is supplied.",
     }));
     ops.append(makeOp<&McpDispatcher::opResetTransform>({
@@ -585,8 +586,8 @@ void addCanvasOps(QList<RegisteredOp> &ops)
         .when = "Scale a clip to fit or fill the canvas",
         .description = "Scale a clip uniformly so its whole frame fits inside the canvas (mode fit, letterbox) or covers it "
                        "(mode fill, crops the overflow), and centre it. Rotation, opacity and flips are untouched. "
-                       "If scale or position is already animated (2+ keys), or autoKey is on, the write keys at the "
-                       "playhead; otherwise it sets plain values. Fails bad_args on audio clips.",
+                       "If scale or position is already animated (1+ keys), or autoKey (record keyframes) is on, the "
+                       "write keys at the playhead; otherwise it sets plain values. Fails bad_args on audio clips.",
     }));
     ops.append(makeOp<&McpDispatcher::opSetFlip>({
         .name = "set_flip",

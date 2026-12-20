@@ -38,8 +38,8 @@ drift::KeyframeTrack<T> rescaleKeyframeTrackTimes(const drift::KeyframeTrack<T> 
         return track;
 
     const double scale = static_cast<double>(toDurationUs) / static_cast<double>(fromDurationUs);
-    drift::KeyframeTrack<T> out;
-    out.setEnabled(track.enabled());
+    drift::KeyframeTrack<T> out = track;
+    out.clearKeyframes();
     for (auto it = track.keyframes().constBegin(); it != track.keyframes().constEnd(); ++it) {
         drift::Keyframe<T> key = it.value();
         key.inDx *= scale;
@@ -303,13 +303,13 @@ void applyTemplateLayersToClip(drift::Clip &clip, const QList<EffectTemplateLaye
         const drift::TimeUs decayUs =
             static_cast<drift::TimeUs>(qMax(layer.pulse.decayMs, 0)) * 1000;
         if (sync == QLatin1String("clip") && syncPoints.size() >= 2) {
-            writeClipPropValue(clip, prop, syncPoints.first(), layer.pulse.peak, false, true);
-            writeClipPropValue(clip, prop, syncPoints.last(), layer.pulse.rest, false, true);
+            writeClipPropValue(clip, prop, syncPoints.first(), layer.pulse.peak, drift::KeyWrite::Explicit, false);
+            writeClipPropValue(clip, prop, syncPoints.last(), layer.pulse.rest, drift::KeyWrite::Explicit, false);
             continue;
         }
         for (drift::TimeUs t : syncPoints) {
-            writeClipPropValue(clip, prop, t, layer.pulse.peak, false, true);
-            writeClipPropValue(clip, prop, t + decayUs, layer.pulse.rest, false, true);
+            writeClipPropValue(clip, prop, t, layer.pulse.peak, drift::KeyWrite::Explicit, false);
+            writeClipPropValue(clip, prop, t + decayUs, layer.pulse.rest, drift::KeyWrite::Explicit, false);
         }
     }
 }
@@ -412,7 +412,7 @@ TemplateStackRefs findExistingTemplateStack(const drift::Project &project, const
 void resetTemplateDerivedClip(drift::Clip &clip, double opacity)
 {
     clip.effects.clear();
-    clip.opacity.setKeyframe(0, opacity);
+    clip.opacity.setStaticValue(opacity);
     clip.speedCurve = drift::SpeedCurve::flat(1.0);
     clip.syncDurationFromSpeedCurve();
 }
@@ -632,7 +632,7 @@ void AppController::applyEffectTemplateInternal(int trackIndex, int clipIndex,
     auto applyTrackLayers = [&](drift::Clip &clip, const EffectTemplateTrack &trackDef) {
         applyTemplateLayersToClip(clip, trackDef.layers, entry.sync, syncPoints);
         if (trackDef.opacity < 0.999)
-            clip.opacity.setKeyframe(0, trackDef.opacity);
+            clip.opacity.setStaticValue(trackDef.opacity);
         applyTemplateSpeedPulse(clip, trackDef.speedPulse, entry.sync, syncPoints);
     };
 
@@ -659,7 +659,7 @@ void AppController::applyEffectTemplateInternal(int trackIndex, int clipIndex,
             && existingStack.clones.size() == entry.clones.count;
 
         if (reuseStack) {
-            track.clips[clipIndex].opacity.setKeyframe(0, 0.0);
+            track.clips[clipIndex].opacity.setStaticValue(0.0);
 
             drift::Clip &fgClip = m_project.tracks()[existingStack.fgTrack].clips[existingStack.fgClip];
             drift::Clip &bgClip = m_project.tracks()[existingStack.bgTrack].clips[existingStack.bgClip];
@@ -688,8 +688,8 @@ void AppController::applyEffectTemplateInternal(int trackIndex, int clipIndex,
                     const double scale = entry.clones.scales.at(i);
                     const double sx = sourceClip.scaleX.isEmpty() ? 1.0 : sourceClip.scaleX.evaluateAt(0);
                     const double sy = sourceClip.scaleY.isEmpty() ? 1.0 : sourceClip.scaleY.evaluateAt(0);
-                    clone.scaleX.setKeyframe(0, sx * scale);
-                    clone.scaleY.setKeyframe(0, sy * scale);
+                    clone.scaleX.setStaticValue(sx * scale);
+                    clone.scaleY.setStaticValue(sy * scale);
                 }
                 if (const EffectTemplateTrack *cloneDef =
                         trackForRole(entry, QStringLiteral("clone"))) {
@@ -702,7 +702,7 @@ void AppController::applyEffectTemplateInternal(int trackIndex, int clipIndex,
             }
         } else {
             // Hide the untouched source; fg/bg/clone layers replace it visually.
-            track.clips[clipIndex].opacity.setKeyframe(0, 0.0);
+            track.clips[clipIndex].opacity.setStaticValue(0.0);
 
             const int fgTrack =
                 drift::insertTrackAboveForClipType(m_project, trackIndex, drift::ClipType::Video);
@@ -734,13 +734,13 @@ void AppController::applyEffectTemplateInternal(int trackIndex, int clipIndex,
                     const double opacity = i < entry.clones.opacities.size()
                                                ? entry.clones.opacities.at(i)
                                                : 0.25;
-                    clone.opacity.setKeyframe(0, opacity);
+                    clone.opacity.setStaticValue(opacity);
                     if (i < entry.clones.scales.size()) {
                         const double scale = entry.clones.scales.at(i);
                         const double sx = sourceClip.scaleX.isEmpty() ? 1.0 : sourceClip.scaleX.evaluateAt(0);
                         const double sy = sourceClip.scaleY.isEmpty() ? 1.0 : sourceClip.scaleY.evaluateAt(0);
-                        clone.scaleX.setKeyframe(0, sx * scale);
-                        clone.scaleY.setKeyframe(0, sy * scale);
+                        clone.scaleX.setStaticValue(sx * scale);
+                        clone.scaleY.setStaticValue(sy * scale);
                     }
                     if (const EffectTemplateTrack *cloneDef =
                             trackForRole(entry, QStringLiteral("clone"))) {
@@ -1053,12 +1053,15 @@ bool AppController::setEffectParam(int trackIndex, int clipIndex, int effectInde
         }
     }
     const QVariant newValue = asBoolean ? QVariant(value > 0.5) : QVariant(value);
-    // Already set: succeed without an edit, so a batch repeating it leaves no empty undo step.
-    if (clip.effects[effectIndex].parameters.value(key) == newValue)
-        return true;
-
     const drift::Project before = m_project;
-    clip.effects[effectIndex].parameters.insert(key, newValue);
+    drift::Effect &effect = clip.effects[effectIndex];
+    const drift::Effect was = effect;
+    keyFamilyTrack(effect.paramKeyframes, key, clipRelativeUs(clip, m_playheadUs), value, drift::KeyWrite::Edit,
+                   m_recordKeyframes);
+    effect.parameters.insert(key, newValue);
+    // Already set: succeed without an edit, so a batch repeating it leaves no empty undo step.
+    if (effect.parameters == was.parameters && effect.paramKeyframes == was.paramKeyframes)
+        return true;
     pushProjectEdit(before, tr("Edit effect"));
     finishEdit(tr("Effect updated"));
     return true;
@@ -1768,6 +1771,8 @@ void AppController::previewSetAudioEffectParam(int trackIndex, int clipIndex, in
 
     beginImplicitPreviewDrag(tr("Edit audio effect"));
 
+    keyFamilyTrack(clip.audioEffects[effectIndex].paramKeyframes, key, clipRelativeUs(clip, m_playheadUs), value,
+                   drift::KeyWrite::Edit, m_recordKeyframes);
     clip.audioEffects[effectIndex].parameters.insert(key, value);
     // Audio effects are heard, not seen: a preview frame won't reflect the change, but keeping the
     // project mutated live means the next playback buffer picks it up without a commit.
@@ -1798,12 +1803,15 @@ bool AppController::setAudioEffectParam(int trackIndex, int clipIndex, int effec
     if (!def || !declaresParam(def->parameters, key))
         return false;
 
-    // Already set: succeed without an edit, so a batch repeating it leaves no empty undo step.
-    if (clip.audioEffects[effectIndex].parameters.value(key) == QVariant(value))
-        return true;
-
     const drift::Project before = m_project;
-    clip.audioEffects[effectIndex].parameters.insert(key, value);
+    drift::Effect &effect = clip.audioEffects[effectIndex];
+    const drift::Effect was = effect;
+    keyFamilyTrack(effect.paramKeyframes, key, clipRelativeUs(clip, m_playheadUs), value, drift::KeyWrite::Edit,
+                   m_recordKeyframes);
+    effect.parameters.insert(key, value);
+    // Already set: succeed without an edit, so a batch repeating it leaves no empty undo step.
+    if (effect.parameters == was.parameters && effect.paramKeyframes == was.paramKeyframes)
+        return true;
     pushProjectEdit(before, tr("Edit audio effect"));
     finishEdit(tr("Audio effect updated"));
     return true;
