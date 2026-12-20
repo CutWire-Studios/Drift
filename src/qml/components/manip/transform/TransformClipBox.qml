@@ -228,6 +228,15 @@ Item {
         EditorState.drag.update(text)
     }
 
+    // Alt on a move or rotate of an animated property shifts all its keys instead of keying at the
+    // playhead. Resize already uses Alt for from-centre, so it is left out. Read once at gesture start.
+    function altOffsetsKeys(props) {
+        if (!(EditorState.keyboardModifiers() & Qt.AltModifier))
+            return false
+        const animated = EditorState.clipAnimatedProperties(box.track, box.clip)
+        return props.some(k => animated.includes(k))
+    }
+
     // ---- move ----------------------------------------------------------------------------------
 
     function moveBegin(p, device) {
@@ -237,7 +246,8 @@ Item {
             "press": Qt.point(p.x / sx, p.y / sy),
             "startBox": grabBox(),
             "targets": manip.otherTargets(box),
-            "last": null
+            "last": null,
+            "offsetKeys": altOffsetsKeys(["positionX", "positionY"])
         }
     }
 
@@ -271,7 +281,12 @@ Item {
         const posX = moved.x + box.positionX - box.x
         const posY = moved.y + box.positionY - box.y
         g.last = Qt.point(posX, posY)
-        EditorState.previewSetClipPosition(box.track, box.clip, posX, posY)
+        if (g.offsetKeys)
+            EditorState.previewOffsetClipKeyframes(box.track, box.clip,
+                                                   { "positionX": posX - g.startBox.positionX,
+                                                     "positionY": posY - g.startBox.positionY })
+        else
+            EditorState.previewSetClipPosition(box.track, box.clip, posX, posY)
         showHud(qsTr("X %1   Y %2").arg(Math.round(posX)).arg(Math.round(posY)), p)
     }
 
@@ -281,7 +296,12 @@ Item {
         const alongX = Math.abs(last.x - start.positionX) >= Math.abs(last.y - start.positionY)
         const posX = alongX ? value : last.x
         const posY = alongX ? last.y : value
-        EditorState.previewSetClipPosition(box.track, box.clip, posX, posY)
+        if (g.offsetKeys)
+            EditorState.previewOffsetClipKeyframes(box.track, box.clip,
+                                                   { "positionX": posX - start.positionX,
+                                                     "positionY": posY - start.positionY })
+        else
+            EditorState.previewSetClipPosition(box.track, box.clip, posX, posY)
     }
 
     // ---- resize --------------------------------------------------------------------------------
@@ -480,7 +500,8 @@ Item {
             "kind": "rotate", "device": device,
             "toLocal": toLocal, "pivotLocal": Qt.point(pivotX * sx, pivotY * sy),
             "pivotStage": Qt.point(box.positionX * sx, box.positionY * sy),
-            "startRotation": box.rotation, "turned": box.rotation, "lastAngle": 0, "detent": null
+            "startRotation": box.rotation, "turned": box.rotation, "lastAngle": 0, "detent": null,
+            "offsetKeys": altOffsetsKeys(["rotation"])
         }
         // Turning starts from where the grip was taken, so grabbing it does not snap the clip to the
         // pointer.
@@ -518,7 +539,10 @@ Item {
 
     function applyRotation(deg) {
         liveRotation = deg
-        EditorState.previewSetClipRotation(box.track, box.clip, deg)
+        if (g.offsetKeys)
+            EditorState.previewOffsetClipKeyframes(box.track, box.clip, { "rotation": deg - g.startRotation })
+        else
+            EditorState.previewSetClipRotation(box.track, box.clip, deg)
     }
 
     function rotateTyped(value) {
