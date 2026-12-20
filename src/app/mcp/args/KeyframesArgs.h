@@ -60,6 +60,14 @@ struct KeyframesAtArgs
     std::optional<double> at;
 };
 
+struct OffsetKeyframesArgs
+{
+    std::optional<QString> clip;
+    std::optional<int> track;
+    std::optional<int> index;
+    QMap<QString, double> deltas;
+};
+
 struct SetKeyframeArgs
 {
     std::optional<QString> clip;

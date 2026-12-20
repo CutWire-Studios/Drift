@@ -3325,6 +3325,31 @@ QJsonObject McpDispatcher::keyframesAt(const KeyframesAtArgs &args, bool insert)
                {QStringLiteral("changed"), changed}});
 }
 
+QJsonObject McpDispatcher::opOffsetKeyframes(const OffsetKeyframesArgs &args)
+{
+    const ClipRef ref = resolveClip(clipRef(args));
+    if (!ref.valid())
+        return clipRefError(clipRef(args));
+    if (args.deltas.isEmpty())
+        return err("bad_args", QStringLiteral("deltas required: {prop: delta, ...}"));
+    KeyframeController *keys = m_controller->keyframes();
+    const QStringList keyable = keys->keyableProps(ref.track, ref.clip);
+    QVariantMap deltas;
+    QStringList changed;
+    for (auto it = args.deltas.constBegin(); it != args.deltas.constEnd(); ++it) {
+        const QString prop = it.key().trimmed();
+        if (!keyable.contains(prop)) {
+            return err("bad_args", QStringLiteral("%1 has no property \"%2\"; the spellings are in the set_keyframe schema")
+                                       .arg(ref.id, prop));
+        }
+        deltas.insert(prop, it.value());
+        if (!m_controller->clipKeyframes(ref.track, ref.clip, prop).isEmpty())
+            changed.append(prop);
+    }
+    m_controller->offsetClipKeyframes(ref.track, ref.clip, deltas);
+    return ok({{QStringLiteral("changed"), QJsonArray::fromStringList(changed)}});
+}
+
 QJsonObject McpDispatcher::opRemoveKeyframe(const RemoveKeyframeArgs &args)
 {
     const PositionLinkGuard unlinked(m_controller, false);

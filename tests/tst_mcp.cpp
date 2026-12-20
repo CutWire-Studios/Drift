@@ -319,6 +319,7 @@ private slots:
     void setKeyframeEasingAllReportsTheCurveAsGiven();
     void seekKeyframeWalksTheKeysOfAClip();
     void insertAndDeleteKeyframesAtThePlayhead();
+    void offsetKeyframesShiftsAnimatedProps();
     void setVolumeRoundTrips();
     void adjustVolumeShiftsWholeCurve();
     void writingAtAKeyframeReadbackTimeReusesTheKey();
@@ -7754,6 +7755,42 @@ void McpTest::insertAndDeleteKeyframesAtThePlayhead()
     QVERIFY(!call("delete_keyframes", {{QStringLiteral("at"), 2.5}}).value(QStringLiteral("changed")).toBool());
     QVERIFY(call("delete_keyframes", {{QStringLiteral("at"), 1.0}}).value(QStringLiteral("changed")).toBool());
     QVERIFY(!keyedAt1("positionX"));
+}
+
+void McpTest::offsetKeyframesShiftsAnimatedProps()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    drift::mcp::McpDispatcher dispatcher(&state);
+
+    const QJsonObject text = dispatcher.applyOne(
+        QStringLiteral("add_text"),
+        {{QStringLiteral("text"), QStringLiteral("A")}, {QStringLiteral("at"), 0.0}});
+    const QString clip = text.value(QStringLiteral("id")).toString();
+    auto call = [&](const char *tool, QJsonObject args) {
+        args.insert(QStringLiteral("clip"), clip);
+        return dispatcher.applyOne(QString::fromLatin1(tool), args);
+    };
+    call("set_keyframe", {{QStringLiteral("prop"), QStringLiteral("positionX")}, {QStringLiteral("at"), 0.0}, {QStringLiteral("value"), 100.0}});
+    call("set_keyframe", {{QStringLiteral("prop"), QStringLiteral("positionX")}, {QStringLiteral("at"), 1.0}, {QStringLiteral("value"), 300.0}});
+
+    QJsonObject deltas{{QStringLiteral("positionX"), 10.0}, {QStringLiteral("scaleX"), 5.0}};
+    QJsonObject r = call("offset_keyframes", {{QStringLiteral("deltas"), deltas}});
+    QVERIFY2(r.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(r).toJson(QJsonDocument::Compact)));
+    const QJsonArray changed = r.value(QStringLiteral("changed")).toArray();
+    QCOMPARE(changed.size(), 1);
+    QCOMPARE(changed.at(0).toString(), QStringLiteral("positionX"));
+
+    const QJsonArray keys = call("list_keyframes", {{QStringLiteral("prop"), QStringLiteral("positionX")}})
+                                .value(QStringLiteral("keys")).toArray();
+    QCOMPARE(keys.at(0).toObject().value(QStringLiteral("value")).toDouble(), 110.0);
+    QCOMPARE(keys.at(1).toObject().value(QStringLiteral("value")).toDouble(), 310.0);
+
+    QVERIFY(!call("offset_keyframes", {{QStringLiteral("deltas"), QJsonObject{{QStringLiteral("nope.prop"), 1.0}}}})
+                 .value(QStringLiteral("ok")).toBool());
+    QCOMPARE(call("offset_keyframes", {{QStringLiteral("deltas"), QJsonObject{{QStringLiteral("positionX"), QStringLiteral("far")}}}})
+                 .value(QStringLiteral("error")).toString(),
+             QStringLiteral("bad_args"));
 }
 
 void McpTest::setVolumeRoundTrips()

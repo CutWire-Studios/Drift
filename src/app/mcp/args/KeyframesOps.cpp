@@ -69,6 +69,16 @@ struct glz::json_schema<drift::mcp::ListKeyframesArgs>
 };
 
 template <>
+struct glz::json_schema<drift::mcp::OffsetKeyframesArgs>
+{
+    schema clip = drift::mcp::kClipRefClip;
+    schema track = drift::mcp::kClipRefTrack;
+    schema index = drift::mcp::kClipRefIndex;
+    schema deltas{.description = "{prop: delta} in the property's own units, e.g. {\"positionX\": 12, \"positionY\": -4}. "
+                                 "Every key of each listed animated prop shifts by its delta; static props are skipped"};
+};
+
+template <>
 struct glz::json_schema<drift::mcp::SetKeyframeArgs>
 {
     schema clip = drift::mcp::kClipRefClip;
@@ -261,6 +271,14 @@ void addKeyframesOps(QList<RegisteredOp> &ops)
                        "`props`, one undo step. Default props: positionX, positionY, scaleX, scaleY, rotation. "
                        "Unlike remove_keyframe it never removes a key farther away. Returns {at, props, changed}.",
         .destructive = true,
+    }));
+    ops.append(makeOp<&McpDispatcher::opOffsetKeyframes>({
+        .name = "offset_keyframes",
+        .toolbox = "keyframes",
+        .when = "Shift every key of animated properties by a delta",
+        .description = "Add each delta in `deltas` to every key of that property, keeping key times, tangents, "
+                       "holds and easing, one undo step. Static properties are skipped. Returns {changed}, the "
+                       "props actually offset. An unknown prop fails bad_args.",
     }));
     ops.append(makeOp<&McpDispatcher::opSetKeyframe>({
         .name = "set_keyframe",
