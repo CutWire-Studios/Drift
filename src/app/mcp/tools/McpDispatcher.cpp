@@ -3412,16 +3412,22 @@ QJsonObject McpDispatcher::opSetKeyframeEasing(const SetKeyframeEasingArgs &args
     }
 
     const drift::EasingSpecView specView = drift::easingSpecToView(spec);
-    double shown = 0.0;
     if (all) {
         m_controller->applyEasingToAllSegments(ref.track, ref.clip, prop, specView);
-        shown = keys.first().seconds;
-    } else {
-        shown = args.at.value_or(0);
-        if (m_controller->keyframeSegmentEasing(ref.track, ref.clip, prop, shown).spec.kind.isEmpty())
-            return err("not_found", QStringLiteral("%1 has no key near %2 on \"%3\"").arg(ref.id).arg(shown).arg(prop));
-        m_controller->setKeyframeSegmentEasing(ref.track, ref.clip, prop, shown, specView);
+        // Every segment but the last key's got the curve, so there is no single `at` to report.
+        // Reading one back would also misreport it: a segment between two equal values stores no
+        // vertical tangent, so it reads as y1 0 however it was set.
+        return ok({{QStringLiteral("prop"), prop},
+                   {QStringLiteral("all"), true},
+                   {QStringLiteral("segments"), int(keys.size()) - 1},
+                   {QStringLiteral("presetId"), args.preset.value_or(QString()).trimmed()},
+                   {QStringLiteral("spec"), spec.toJson()}});
     }
+
+    const double shown = args.at.value_or(0);
+    if (m_controller->keyframeSegmentEasing(ref.track, ref.clip, prop, shown).spec.kind.isEmpty())
+        return err("not_found", QStringLiteral("%1 has no key near %2 on \"%3\"").arg(ref.id).arg(shown).arg(prop));
+    m_controller->setKeyframeSegmentEasing(ref.track, ref.clip, prop, shown, specView);
 
     const drift::KeyframeSegmentEasing after = m_controller->keyframeSegmentEasing(ref.track, ref.clip, prop, shown);
     return ok({{QStringLiteral("prop"), prop},

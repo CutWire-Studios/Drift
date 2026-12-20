@@ -314,6 +314,7 @@ private slots:
     void detectBeatsFindsClickTempoAndPublishes();
     void splitOnBeatsCutsAndUndoesAsOneStep();
     void snapClipsToBeatsRespectsMaxDistance();
+    void setKeyframeEasingAllReportsTheCurveAsGiven();
     void setVolumeRoundTrips();
     void adjustVolumeShiftsWholeCurve();
     void writingAtAKeyframeReadbackTimeReusesTheKey();
@@ -7611,6 +7612,50 @@ void McpTest::bulkSmoothKeyframesAndUnlinkedTangents()
                                          {QStringLiteral("smooth"), true}})
                 .value(QStringLiteral("ok")).toBool());
     QVERIFY(qAbs(keysOf("positionX").at(0).toObject().value(QStringLiteral("outDx")).toDouble() - 1.0 / 3.0) < 1e-3);
+}
+
+// all:true shapes every segment, so the reply reports how many it shaped and the curve as given.
+// It used to read the first segment back instead, and a segment between two equal values stores
+// no vertical tangent — so an applied curve reported itself as y1 0, looking like a failed write.
+void McpTest::setKeyframeEasingAllReportsTheCurveAsGiven()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    drift::mcp::McpDispatcher dispatcher(&state);
+    const QString clip = dispatcher.applyOne(QStringLiteral("add_text"),
+                                             {{QStringLiteral("text"), QStringLiteral("e")}, {QStringLiteral("at"), 0.0}})
+                             .value(QStringLiteral("id")).toString();
+    QVERIFY(!clip.isEmpty());
+    // A flat first segment, then a moving one: 0.5, 0.5, 1.0.
+    const double values[] = {0.5, 0.5, 1.0};
+    for (int i = 0; i < 3; ++i) {
+        QVERIFY(dispatcher
+                    .applyOne(QStringLiteral("set_keyframe"),
+                              {{QStringLiteral("clip"), clip}, {QStringLiteral("prop"), QStringLiteral("opacity")},
+                               {QStringLiteral("at"), double(i)}, {QStringLiteral("value"), values[i]}})
+                    .value(QStringLiteral("ok")).toBool());
+    }
+    const QJsonObject r = dispatcher.applyOne(QStringLiteral("set_keyframe_easing"),
+                                              {{QStringLiteral("clip"), clip},
+                                               {QStringLiteral("prop"), QStringLiteral("opacity")},
+                                               {QStringLiteral("all"), true},
+                                               {QStringLiteral("bezier"), QJsonArray{0.1, 0.7, 0.2, 1.0}}});
+    QVERIFY2(r.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(r).toJson(QJsonDocument::Compact)));
+    QVERIFY(r.value(QStringLiteral("all")).toBool());
+    QCOMPARE(r.value(QStringLiteral("segments")).toInt(), 2);
+    QVERIFY2(!r.contains(QStringLiteral("at")), qPrintable(QJsonDocument(r).toJson(QJsonDocument::Compact)));
+    const QJsonObject spec = r.value(QStringLiteral("spec")).toObject();
+    QCOMPARE(spec.value(QStringLiteral("y1")).toDouble(), 0.7);
+    QCOMPARE(spec.value(QStringLiteral("x1")).toDouble(), 0.1);
+    QCOMPARE(spec.value(QStringLiteral("y2")).toDouble(), 1.0);
+    // And the moving segment really did get it.
+    const QJsonArray keys = dispatcher
+                                .applyOne(QStringLiteral("list_keyframes"),
+                                          {{QStringLiteral("clip"), clip}, {QStringLiteral("prop"), QStringLiteral("opacity")}})
+                                .value(QStringLiteral("keys")).toArray();
+    QCOMPARE(keys.size(), 3);
+    QVERIFY2(!qFuzzyIsNull(keys.at(1).toObject().value(QStringLiteral("outDy")).toDouble()),
+             qPrintable(QJsonDocument(keys).toJson(QJsonDocument::Compact)));
 }
 
 void McpTest::setVolumeRoundTrips()
