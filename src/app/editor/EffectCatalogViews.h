@@ -21,6 +21,7 @@ struct EffectCatalogParam
     Q_PROPERTY(double default MEMBER defaultValue FINAL)
     Q_PROPERTY(bool isBoolean MEMBER isBoolean FINAL)
     Q_PROPERTY(QString type MEMBER type FINAL)
+    Q_PROPERTY(QStringList options MEMBER options FINAL)
 public:
     QString key;
     QString label;
@@ -29,6 +30,9 @@ public:
     double defaultValue = 0.0;
     bool isBoolean = false;
     QString type;
+    // Enum params: the labels the value indexes, so an agent reading the catalog can tell what
+    // 0..max mean. Empty for every other type.
+    QStringList options;
     bool operator==(const EffectCatalogParam &) const = default;
 };
 

@@ -3890,6 +3890,10 @@ endif()
 # the copy is registered once per destination and depended on, rather than as a POST_BUILD step per
 # target: two `cmake -E copy_directory` processes writing the same tree concurrently — which is
 # what `cmake --build --parallel` does — fail with "Error copying directory".
+#
+# The destination is cleared first because copy_directory merges: a package deleted from the
+# source tree would otherwise stay in the build tree and keep loading, so the catalog an old
+# build dir reports no longer matches the sources.
 function(drift_stage_packages target assetdir)
     # ONLY <ids...> stages just those package directories (possibly none) instead of the whole tree.
     set(_ids ${ARGN})
@@ -3902,10 +3906,13 @@ function(drift_stage_packages target assetdir)
         set(_dest "$<TARGET_BUNDLE_CONTENT_DIR:${target}>/Resources/${assetdir}")
         if(_only EQUAL -1)
             add_custom_command(TARGET ${target} POST_BUILD
+                COMMAND ${CMAKE_COMMAND} -E rm -rf "${_dest}"
                 COMMAND ${CMAKE_COMMAND} -E copy_directory
                         "${CMAKE_SOURCE_DIR}/${assetdir}" "${_dest}"
                 COMMENT "Copy ${assetdir} packages into ${target}.app/Contents/Resources")
         else()
+            add_custom_command(TARGET ${target} POST_BUILD
+                COMMAND ${CMAKE_COMMAND} -E rm -rf "${_dest}")
             foreach(_id ${_ids})
                 add_custom_command(TARGET ${target} POST_BUILD
                     COMMAND ${CMAKE_COMMAND} -E copy_directory
@@ -3931,13 +3938,16 @@ function(drift_stage_packages target assetdir)
     if(NOT TARGET ${_stage})
         if(_only EQUAL -1)
             add_custom_target(${_stage}
+                COMMAND ${CMAKE_COMMAND} -E rm -rf "${_outdir}/${assetdir}"
                 COMMAND ${CMAKE_COMMAND} -E copy_directory
                         "${CMAKE_SOURCE_DIR}/${assetdir}"
                         "${_outdir}/${assetdir}"
                 COMMENT "Copy ${assetdir} packages into ${_outdir}"
             )
         else()
-            add_custom_target(${_stage} COMMENT "Copy core ${assetdir} packages into ${_outdir}")
+            add_custom_target(${_stage}
+                COMMAND ${CMAKE_COMMAND} -E rm -rf "${_outdir}/${assetdir}"
+                COMMENT "Copy core ${assetdir} packages into ${_outdir}")
             foreach(_id ${_ids})
                 add_custom_command(TARGET ${_stage} POST_BUILD
                     COMMAND ${CMAKE_COMMAND} -E copy_directory

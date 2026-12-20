@@ -64,6 +64,7 @@ QList<EffectCatalogParam> catalogParams(const QList<drift::EffectParamSpec> &spe
         param.defaultValue = p.defaultValue;
         param.isBoolean = p.isBoolean();
         param.type = p.typeName();
+        param.options = p.options;
         out.append(param);
     }
     return out;

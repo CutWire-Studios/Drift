@@ -389,7 +389,8 @@ void addEffectsOps(QList<RegisteredOp> &ops)
         .when = "See available video effects",
         .description = "The installable catalog, not what is on a clip. Default reply is compact: "
                        "{cats:{<cat>:[{id, label}…]}, n}. Pass id for one effect with its params "
-                       "[{key, type, default, min, max, bool}], cat for a whole category with params, or q for a "
+                       "[{key, type, default, min, max, bool, options}] (options names what an enum's 0..max mean), "
+                       "cat for a whole category with params, or q for a "
                        "substring match (params included when ≤5 hits). Use id with add_effect and param keys with "
                        "set_effect_param. To see a clip's current stack use inspect({clips:true,detail:true}).",
         .readOnly = true,

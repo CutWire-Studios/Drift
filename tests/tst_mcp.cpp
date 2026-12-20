@@ -222,6 +222,9 @@ private slots:
     void authoredEffectTimeHistory();
     void proceduralAuthoringLifecycle();
     void generatorsAndScriptedText();
+    void generatorPointsTakeAnArray();
+    void listingOpsSurviveApply();
+    void listEffectsNamesEnumOptions();
     void effectPresetHousekeeping();
     void textResultRoundsNumbers();
     void validateRejectsWrongType();
@@ -312,6 +315,7 @@ private slots:
     void detectBeatsFindsClickTempoAndPublishes();
     void splitOnBeatsCutsAndUndoesAsOneStep();
     void snapClipsToBeatsRespectsMaxDistance();
+    void setKeyframeEasingAllReportsTheCurveAsGiven();
     void setVolumeRoundTrips();
     void adjustVolumeShiftsWholeCurve();
     void writingAtAKeyframeReadbackTimeReusesTheKey();
@@ -387,6 +391,8 @@ private slots:
     void updateBookmarkKeepsTimeWhenAtOmitted();
     void setMaskRoundTripsFreeformPoints();
     void setMaskAcceptsPointPairs();
+    void setMaskTakesWidthOverOne();
+    void setTextRefusesCaptionCopy();
     void useAsMaskMovesClipsIntoALiveMask();
     void useAsMaskInApplyAtomicAndDryRun();
     void convertClipToMaskMakesALaneMatte();
@@ -3995,11 +4001,14 @@ void McpTest::protocolInitializeAndToolsList()
     const QJsonValue listed = drift::mcp::handleJsonRpc(rpc(QStringLiteral("tools/list")), {}, {});
     const QJsonArray tools =
         listed.toObject().value(QStringLiteral("result")).toObject().value(QStringLiteral("tools")).toArray();
-    QCOMPARE(tools.size(), 8);
+    QCOMPARE(tools.size(), 9);
     QStringList names;
     for (const QJsonValue &v : tools)
         names.append(v.toObject().value(QStringLiteral("name")).toString());
-    for (const char *expected : {"catalog", "toolbox", "apply", "inspect", "capture", "frames", "activity", "search"})
+    // wait_idle rides along with the meta tools because apply refuses it: a client that only
+    // calls what tools/list offers has no other way to reach it.
+    for (const char *expected : {"catalog", "toolbox", "apply", "inspect", "capture", "frames", "activity", "search",
+                                 "wait_idle"})
         QVERIFY2(names.contains(QLatin1String(expected)), expected);
 }
 
@@ -7606,6 +7615,50 @@ void McpTest::bulkSmoothKeyframesAndUnlinkedTangents()
     QVERIFY(qAbs(keysOf("positionX").at(0).toObject().value(QStringLiteral("outDx")).toDouble() - 1.0 / 3.0) < 1e-3);
 }
 
+// all:true shapes every segment, so the reply reports how many it shaped and the curve as given.
+// It used to read the first segment back instead, and a segment between two equal values stores
+// no vertical tangent — so an applied curve reported itself as y1 0, looking like a failed write.
+void McpTest::setKeyframeEasingAllReportsTheCurveAsGiven()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    drift::mcp::McpDispatcher dispatcher(&state);
+    const QString clip = dispatcher.applyOne(QStringLiteral("add_text"),
+                                             {{QStringLiteral("text"), QStringLiteral("e")}, {QStringLiteral("at"), 0.0}})
+                             .value(QStringLiteral("id")).toString();
+    QVERIFY(!clip.isEmpty());
+    // A flat first segment, then a moving one: 0.5, 0.5, 1.0.
+    const double values[] = {0.5, 0.5, 1.0};
+    for (int i = 0; i < 3; ++i) {
+        QVERIFY(dispatcher
+                    .applyOne(QStringLiteral("set_keyframe"),
+                              {{QStringLiteral("clip"), clip}, {QStringLiteral("prop"), QStringLiteral("opacity")},
+                               {QStringLiteral("at"), double(i)}, {QStringLiteral("value"), values[i]}})
+                    .value(QStringLiteral("ok")).toBool());
+    }
+    const QJsonObject r = dispatcher.applyOne(QStringLiteral("set_keyframe_easing"),
+                                              {{QStringLiteral("clip"), clip},
+                                               {QStringLiteral("prop"), QStringLiteral("opacity")},
+                                               {QStringLiteral("all"), true},
+                                               {QStringLiteral("bezier"), QJsonArray{0.1, 0.7, 0.2, 1.0}}});
+    QVERIFY2(r.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(r).toJson(QJsonDocument::Compact)));
+    QVERIFY(r.value(QStringLiteral("all")).toBool());
+    QCOMPARE(r.value(QStringLiteral("segments")).toInt(), 2);
+    QVERIFY2(!r.contains(QStringLiteral("at")), qPrintable(QJsonDocument(r).toJson(QJsonDocument::Compact)));
+    const QJsonObject spec = r.value(QStringLiteral("spec")).toObject();
+    QCOMPARE(spec.value(QStringLiteral("y1")).toDouble(), 0.7);
+    QCOMPARE(spec.value(QStringLiteral("x1")).toDouble(), 0.1);
+    QCOMPARE(spec.value(QStringLiteral("y2")).toDouble(), 1.0);
+    // And the moving segment really did get it.
+    const QJsonArray keys = dispatcher
+                                .applyOne(QStringLiteral("list_keyframes"),
+                                          {{QStringLiteral("clip"), clip}, {QStringLiteral("prop"), QStringLiteral("opacity")}})
+                                .value(QStringLiteral("keys")).toArray();
+    QCOMPARE(keys.size(), 3);
+    QVERIFY2(!qFuzzyIsNull(keys.at(1).toObject().value(QStringLiteral("outDy")).toDouble()),
+             qPrintable(QJsonDocument(keys).toJson(QJsonDocument::Compact)));
+}
+
 void McpTest::setVolumeRoundTrips()
 {
     AssetLibrary library;
@@ -10838,8 +10891,22 @@ void McpTest::generatorsAndScriptedText()
 
     QVERIFY(drift::mcp::toolboxNames().contains(QStringLiteral("generators")));
     const QJsonObject listed = call("list_generators");
+    QVERIFY2(listed.value(QStringLiteral("ok")).toBool(), dump(listed));
     QVERIFY2(listed.value(QStringLiteral("generators")).toArray().size() >= 8, dump(listed));
     QCOMPARE(listed.value(QStringLiteral("presets")).toArray().size(), 8);
+    // A preset carries the params it has already decided: fireworks turns rainbow on, which
+    // overrides any colour given with it, and nothing else in the reply says so.
+    bool sawFireworks = false;
+    for (const QJsonValue &v : listed.value(QStringLiteral("presets")).toArray()) {
+        const QJsonObject preset = v.toObject();
+        QVERIFY2(!preset.value(QStringLiteral("params")).toObject().isEmpty(), dump(preset));
+        if (preset.value(QStringLiteral("id")).toString() == QLatin1String("particles.fireworks")) {
+            sawFireworks = true;
+            QVERIFY2(preset.value(QStringLiteral("params")).toObject().value(QStringLiteral("rainbow")).toBool(),
+                     dump(preset));
+        }
+    }
+    QVERIFY2(sawFireworks, dump(listed));
 
     QCOMPARE(call("add_generator", {{QStringLiteral("id"), QStringLiteral("gen.nope")}}).value(QStringLiteral("error")).toString(),
              QStringLiteral("not_found"));
@@ -10884,7 +10951,9 @@ void McpTest::generatorsAndScriptedText()
     QVERIFY(clipRef().procedural.paramKeyframes.contains(QStringLiteral("emitter.x")));
 
     // Scripted text.
-    QVERIFY(call("list_text_scripts").value(QStringLiteral("presets")).toArray().size() >= 7);
+    const QJsonObject scripts = call("list_text_scripts");
+    QVERIFY2(scripts.value(QStringLiteral("ok")).toBool(), dump(scripts));
+    QVERIFY(scripts.value(QStringLiteral("presets")).toArray().size() >= 7);
     const QJsonObject text = call("add_text", {{QStringLiteral("text"), QStringLiteral("hello")}, {QStringLiteral("at"), 0.0}});
     const QString textId = text.value(QStringLiteral("id")).toString();
     QVERIFY2(!textId.isEmpty(), dump(text));
@@ -10901,6 +10970,110 @@ void McpTest::generatorsAndScriptedText()
                  .value(QStringLiteral("error")).toString(),
              QStringLiteral("not_found"));
     QVERIFY(call("set_text_script", {{QStringLiteral("clip"), textId}, {QStringLiteral("script"), QString()}}).value(QStringLiteral("ok")).toBool());
+}
+
+// list_generators reports a point as [x, y], so both ops take that form. add_generator used to
+// accept it and store a list the painter never reads, while set_generator refused it outright.
+void McpTest::generatorPointsTakeAnArray()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    drift::mcp::McpDispatcher dispatcher(&state);
+    const auto call = [&](const char *op, const QJsonObject &args) {
+        return dispatcher.applyOne(QString::fromLatin1(op), args);
+    };
+    const QJsonObject added = call("add_generator", {{QStringLiteral("id"), QStringLiteral("gen.gradient")},
+                                                     {QStringLiteral("at"), 0.0},
+                                                     {QStringLiteral("params"), QJsonObject{{QStringLiteral("center"), QJsonArray{0.5, 0.45}}}}});
+    const QString id = added.value(QStringLiteral("id")).toString();
+    QVERIFY2(!id.isEmpty(), qPrintable(QJsonDocument(added).toJson(QJsonDocument::Compact)));
+    const auto stored = [&](const QString &key) {
+        const QPair<int, int> at = state.mcp()->locateClip(id);
+        return state.project()->tracks().at(at.first).clips.at(at.second).procedural.parameters.value(key);
+    };
+    // Split into the keys the painter reads, not kept as a list.
+    QCOMPARE(stored(QStringLiteral("center.x")).toDouble(), 0.5);
+    QCOMPARE(stored(QStringLiteral("center.y")).toDouble(), 0.45);
+    QVERIFY(!stored(QStringLiteral("center")).isValid());
+
+    // set_generator takes the same form, and still takes the split keys.
+    QVERIFY2(call("set_generator", {{QStringLiteral("clip"), id},
+                                    {QStringLiteral("params"), QJsonObject{{QStringLiteral("center"), QJsonArray{0.25, 0.75}}}}})
+                 .value(QStringLiteral("ok")).toBool(), "set_generator with an array");
+    QCOMPARE(stored(QStringLiteral("center.x")).toDouble(), 0.25);
+    QCOMPARE(stored(QStringLiteral("center.y")).toDouble(), 0.75);
+    QVERIFY2(call("set_generator", {{QStringLiteral("clip"), id},
+                                    {QStringLiteral("params"), QJsonObject{{QStringLiteral("center.x"), 0.1}}}})
+                 .value(QStringLiteral("ok")).toBool(), "set_generator with center.x");
+    QCOMPARE(stored(QStringLiteral("center.x")).toDouble(), 0.1);
+    QCOMPARE(stored(QStringLiteral("center.y")).toDouble(), 0.75);
+
+    // A point that is neither form is refused by both, rather than silently dropped.
+    QCOMPARE(call("set_generator", {{QStringLiteral("clip"), id},
+                                    {QStringLiteral("params"), QJsonObject{{QStringLiteral("center"), 0.5}}}})
+                 .value(QStringLiteral("error")).toString(), QStringLiteral("bad_args"));
+    QCOMPARE(call("add_generator", {{QStringLiteral("id"), QStringLiteral("gen.gradient")},
+                                    {QStringLiteral("params"), QJsonObject{{QStringLiteral("center"), 0.5}}}})
+                 .value(QStringLiteral("error")).toString(), QStringLiteral("bad_args"));
+}
+
+// apply stops at the first reply without ok:true, so a listing op that forgot it reads as a failed
+// batch and swallows the ops behind it.
+void McpTest::listingOpsSurviveApply()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    drift::mcp::McpServer server(&state);
+    const auto call = [&](const QString &tool, const QJsonObject &arguments) {
+        const QJsonObject request{{QStringLiteral("jsonrpc"), QStringLiteral("2.0")},
+                                  {QStringLiteral("id"), 1},
+                                  {QStringLiteral("method"), QStringLiteral("tools/call")},
+                                  {QStringLiteral("params"), QJsonObject{{QStringLiteral("name"), tool},
+                                                                         {QStringLiteral("arguments"), arguments}}}};
+        const QJsonObject result = server.handleRpc(QString(), request).toObject()
+                                       .value(QStringLiteral("result")).toObject();
+        return QJsonDocument::fromJson(result.value(QStringLiteral("content")).toArray().first().toObject()
+                                           .value(QStringLiteral("text")).toString().toUtf8()).object();
+    };
+
+    QJsonArray ops;
+    for (const char *tool : {"list_generators", "list_text_scripts"})
+        ops.append(QJsonObject{{QStringLiteral("tool"), QString::fromLatin1(tool)}});
+    ops.append(QJsonObject{{QStringLiteral("tool"), QStringLiteral("add_text")},
+                           {QStringLiteral("args"), QJsonObject{{QStringLiteral("text"), QStringLiteral("after")}}}});
+    const QJsonObject batch = call(QStringLiteral("apply"), {{QStringLiteral("ops"), ops}});
+    QVERIFY2(batch.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(batch).toJson()));
+    QCOMPARE(batch.value(QStringLiteral("done")).toArray().size(), 3);
+}
+
+// An enum parameter's value is an index, so every one in the catalog has to name what its
+// indices mean; without that an agent can only guess what 0..max select.
+void McpTest::listEffectsNamesEnumOptions()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    drift::mcp::McpDispatcher dispatcher(&state);
+    const QJsonObject cats = dispatcher.applyOne(QStringLiteral("list_effects"), {})
+                                 .value(QStringLiteral("cats")).toObject();
+    QVERIFY(!cats.isEmpty());
+    int enums = 0;
+    for (auto it = cats.begin(); it != cats.end(); ++it) {
+        for (const QJsonValue &row : it.value().toArray()) {
+            const QString id = row.toObject().value(QStringLiteral("id")).toString();
+            const QJsonObject one = dispatcher.applyOne(QStringLiteral("list_effects"), {{QStringLiteral("id"), id}});
+            for (const QJsonValue &v : one.value(QStringLiteral("effects")).toArray().at(0).toObject()
+                                           .value(QStringLiteral("params")).toArray()) {
+                const QJsonObject param = v.toObject();
+                if (param.value(QStringLiteral("type")).toString() != QLatin1String("enum"))
+                    continue;
+                ++enums;
+                QVERIFY2(param.value(QStringLiteral("options")).toArray().size()
+                             == int(param.value(QStringLiteral("max")).toDouble()) + 1,
+                         qPrintable(id + QLatin1Char(' ') + QString::fromUtf8(QJsonDocument(param).toJson())));
+            }
+        }
+    }
+    QVERIFY2(enums > 0, "the catalog has no enum parameter to check");
 }
 
 void McpTest::proceduralAuthoringLifecycle()
@@ -11102,6 +11275,23 @@ void McpTest::proceduralAuthoringLifecycle()
     QCOMPARE(clipRef().type, drift::ClipType::Procedural);
     QCOMPARE(clipRef().procedural.parameters.value(QStringLiteral("count")).toInt(), 3);
     QCOMPARE(call("get_procedural_source", {{QStringLiteral("id"), QStringLiteral("user.orbs")}}).value(QStringLiteral("uses")).toInt(), 1);
+
+    // set_generator reaches a procedural clip's params too: keying proc.<param> used to be the
+    // only way to change one after the clip was placed.
+    const auto setCount = [&](int n) {
+        return call("set_generator", {{QStringLiteral("clip"), clipId},
+                                      {QStringLiteral("params"), QJsonObject{{QStringLiteral("count"), n}}}});
+    };
+    const QJsonObject reset = setCount(7);
+    QVERIFY2(reset.value(QStringLiteral("ok")).toBool(), dump(reset));
+    QCOMPARE(clipRef().procedural.parameters.value(QStringLiteral("count")).toInt(), 7);
+    QVERIFY2(setCount(3).value(QStringLiteral("ok")).toBool(), "set_generator back to 3");
+    QCOMPARE(clipRef().procedural.parameters.value(QStringLiteral("count")).toInt(), 3);
+    const QJsonObject unknownParam = call("set_generator", {{QStringLiteral("clip"), clipId},
+                                                            {QStringLiteral("params"), QJsonObject{{QStringLiteral("nope"), 1}}}});
+    QCOMPARE(unknownParam.value(QStringLiteral("error")).toString(), QStringLiteral("bad_args"));
+    QVERIFY2(unknownParam.value(QStringLiteral("detail")).toString().contains(QStringLiteral("list_procedurals")),
+             dump(unknownParam));
 
     QCOMPARE(call("set_keyframe", {{QStringLiteral("clip"), clipId}, {QStringLiteral("prop"), QStringLiteral("proc.bogus")},
                                    {QStringLiteral("at"), 0.0}, {QStringLiteral("value"), 1.0}})
@@ -13840,6 +14030,51 @@ void McpTest::setMaskAcceptsPointPairs()
     QCOMPARE(points.at(0).toObject().value(QStringLiteral("x")).toDouble(), 0.25);
     QCOMPARE(points.at(0).toObject().value(QStringLiteral("y")).toDouble(), 0.25);
     QCOMPARE(points.at(0).toObject().value(QStringLiteral("mode")).toString(), QStringLiteral("corner"));
+}
+
+// The mask.w/mask.h keyframes take any width, so set_mask must too: a window that is not centred
+// needs more than the frame's own width before it covers the frame.
+void McpTest::setMaskTakesWidthOverOne()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    drift::mcp::McpDispatcher dispatcher(&state);
+    const QString id = dispatcher.applyOne(QStringLiteral("add_text"), {{QStringLiteral("text"), QStringLiteral("m")}, {QStringLiteral("at"), 0.0}})
+                           .value(QStringLiteral("id")).toString();
+    QVERIFY(!id.isEmpty());
+    const QJsonObject r = dispatcher.applyOne(
+        QStringLiteral("set_mask"),
+        {{QStringLiteral("clip"), id},
+         {QStringLiteral("mask"), QJsonObject{{QStringLiteral("shape"), QStringLiteral("ellipse")},
+                                              {QStringLiteral("x"), 0.25},
+                                              {QStringLiteral("w"), 2.68},
+                                              {QStringLiteral("h"), 2.68}}}});
+    QVERIFY2(r.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(r).toJson(QJsonDocument::Compact)));
+    const QVariantMap after = drift::json::toVariant(state.clipAt(state.selectedTrack(), state.selectedClip()).mask).toMap();
+    QCOMPARE(after.value(QStringLiteral("w")).toDouble(), 2.68);
+    QCOMPARE(after.value(QStringLiteral("h")).toDouble(), 2.68);
+}
+
+// A caption clip keeps its words in cues, so set_text cannot write them. It used to reply ok and
+// drop the write, which reads as a successful edit that did nothing.
+void McpTest::setTextRefusesCaptionCopy()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    drift::mcp::McpDispatcher dispatcher(&state);
+    const QJsonObject added = dispatcher.applyOne(QStringLiteral("add_subtitle_clip"), {{QStringLiteral("at"), 0.0}});
+    const QString id = added.value(QStringLiteral("id")).toString();
+    QVERIFY2(!id.isEmpty(), qPrintable(QJsonDocument(added).toJson(QJsonDocument::Compact)));
+    const QJsonObject wrote = dispatcher.applyOne(QStringLiteral("set_text"),
+                                                  {{QStringLiteral("clip"), id}, {QStringLiteral("text"), QStringLiteral("nope")}});
+    QCOMPARE(wrote.value(QStringLiteral("error")).toString(), QStringLiteral("type_mismatch"));
+    QVERIFY2(wrote.value(QStringLiteral("detail")).toString().contains(QStringLiteral("upsert_subtitle_cue")),
+             qPrintable(wrote.value(QStringLiteral("detail")).toString()));
+    // The style keys still apply to a caption clip.
+    const QJsonObject styled = dispatcher.applyOne(
+        QStringLiteral("set_text"),
+        {{QStringLiteral("clip"), id}, {QStringLiteral("style"), QJsonObject{{QStringLiteral("fontSize"), 72}}}});
+    QVERIFY2(styled.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(styled).toJson(QJsonDocument::Compact)));
 }
 
 // Two video tracks: a 3 s title at 1 s on top, a 6 s video under it.

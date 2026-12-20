@@ -33,11 +33,14 @@ void addGeneratorsOps(QList<RegisteredOp> &ops)
         .toolbox = "generators",
         .when = "See the built-in generator clips and presets",
         .description = "Returns {generators:[{id, name, category, description, defaultDuration, params:[{key, label, type, "
-                       "min, max, default, options?}]}], presets:[{id, name, kind, duration}]}. Kinds: gen.solid, gen.gradient, "
+                       "min, max, default, options?}]}], presets:[{id, name, kind, duration, params?}]}. Kinds: gen.solid, gen.gradient, "
                        "gen.noise, gen.bars, gen.grid, gen.checker, gen.countdown, gen.particles. A preset is a kind with "
-                       "starting params (particles.confetti, .fireworks, .sparks, .snow, .rain, .smoke, .magicdust, .bubbles). "
+                       "starting params (particles.confetti, .fireworks, .sparks, .snow, .rain, .smoke, .magicdust, .bubbles); "
+                       "its params are what it has already decided, so read them before overriding one — .fireworks "
+                       "sets rainbow, which colours itself over colorStart/colorMid/colorEnd. "
                        "Enum params take the option's index, bool params 0/1 or true/false, colours \"#rrggbb\" (or "
-                       "\"#rrggbbaa\" when the param has alpha), point params are two keys \"<key>.x\" and \"<key>.y\".",
+                       "\"#rrggbbaa\" when the param has alpha), point params either [x, y] or the two keys \"<key>.x\" "
+                       "and \"<key>.y\".",
         .readOnly = true,
         .idempotent = true,
     }));
@@ -57,9 +60,11 @@ void addGeneratorsOps(QList<RegisteredOp> &ops)
     ops.append(makeOp<&McpDispatcher::opSetGenerator>({
         .name = "set_generator",
         .toolbox = "generators",
-        .when = "Change a generator clip's params",
-        .description = "Set static param values on a generator clip (not keyframes - use set_keyframe with proc.<key> for "
-                       "animation). params is keyed like add_generator's; the seed is set with seed. One undo step per param.",
+        .when = "Change a generator or procedural clip's params",
+        .description = "Set static param values on a generator clip or an add_procedural clip (not keyframes - use "
+                       "set_keyframe with proc.<key> for animation). params is keyed like add_generator's, against the "
+                       "kind's schema from list_generators or the package's from list_procedurals; the seed is set with "
+                       "seed. One undo step per param.",
     }));
 }
 

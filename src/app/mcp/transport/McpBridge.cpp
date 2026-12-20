@@ -408,9 +408,14 @@ QJsonObject StdioBridge::closeInstance(const CloseInstanceArgs &args)
     while (drift::instances::processAlive(pid) && timer.elapsed() < 20000)
         QThread::msleep(100);
     if (drift::instances::processAlive(pid)) {
-        return err("close_timeout",
-                   QStringLiteral("%1 accepted quit_instance but is still running after 20 s")
-                       .arg(describeSession(target)));
+        // It accepted the quit, so the close itself did not fail — a shutdown slower than the wait
+        // used to be reported as close_timeout for instances that then went away on their own,
+        // which reads as an error the agent cannot act on. Say it is still going instead.
+        return ok({{QStringLiteral("closing"), pid},
+                   {QStringLiteral("detail"),
+                    QStringLiteral("%1 accepted quit_instance and was still shutting down after 20 s; "
+                                   "poll instances until it is gone")
+                        .arg(describeSession(target))}});
     }
     // Back to the attach rule rather than pointing at a pid that no longer exists.
     if (m_attached.pid == pid)

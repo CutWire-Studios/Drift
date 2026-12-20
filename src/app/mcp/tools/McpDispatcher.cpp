@@ -113,6 +113,9 @@ QJsonObject compactCatalogItem(const QVariantMap &item)
                 row.insert(QStringLiteral("max"), p.value(QStringLiteral("max")).toDouble());
             if (p.value(QStringLiteral("isBoolean")).toBool())
                 row.insert(QStringLiteral("bool"), true);
+            const QStringList options = p.value(QStringLiteral("options")).toStringList();
+            if (!options.isEmpty())
+                row.insert(QStringLiteral("options"), QJsonArray::fromStringList(options));
             if (!row.isEmpty())
                 compactParams.append(row);
         }
@@ -2404,8 +2407,15 @@ QJsonObject McpDispatcher::opSetText(const SetTextArgs &args)
                 return locked;
         }
     }
-    if (args.text)
+    if (args.text) {
+        // A caption clip keeps its words in cues, not in textContent, so setClipTextContent drops
+        // the write. The op still takes a subtitle clip for the style keys, hence the late check.
+        if (clipKind(ref) != QLatin1String("text"))
+            return err("type_mismatch", QStringLiteral("set_text cannot write the words of a %1 clip; "
+                                                       "use upsert_subtitle_cue or set_subtitle_cues")
+                                            .arg(clipKind(ref)));
         m_controller->setClipTextContent(ref.track, ref.clip, *args.text);
+    }
     if (args.wordRoles) {
         QList<drift::KeyValueEntry> entries;
         for (auto it = args.wordRoles->constBegin(); it != args.wordRoles->constEnd(); ++it)
@@ -3402,16 +3412,22 @@ QJsonObject McpDispatcher::opSetKeyframeEasing(const SetKeyframeEasingArgs &args
     }
 
     const drift::EasingSpecView specView = drift::easingSpecToView(spec);
-    double shown = 0.0;
     if (all) {
         m_controller->applyEasingToAllSegments(ref.track, ref.clip, prop, specView);
-        shown = keys.first().seconds;
-    } else {
-        shown = args.at.value_or(0);
-        if (m_controller->keyframeSegmentEasing(ref.track, ref.clip, prop, shown).spec.kind.isEmpty())
-            return err("not_found", QStringLiteral("%1 has no key near %2 on \"%3\"").arg(ref.id).arg(shown).arg(prop));
-        m_controller->setKeyframeSegmentEasing(ref.track, ref.clip, prop, shown, specView);
+        // Every segment but the last key's got the curve, so there is no single `at` to report.
+        // Reading one back would also misreport it: a segment between two equal values stores no
+        // vertical tangent, so it reads as y1 0 however it was set.
+        return ok({{QStringLiteral("prop"), prop},
+                   {QStringLiteral("all"), true},
+                   {QStringLiteral("segments"), int(keys.size()) - 1},
+                   {QStringLiteral("presetId"), args.preset.value_or(QString()).trimmed()},
+                   {QStringLiteral("spec"), spec.toJson()}});
     }
+
+    const double shown = args.at.value_or(0);
+    if (m_controller->keyframeSegmentEasing(ref.track, ref.clip, prop, shown).spec.kind.isEmpty())
+        return err("not_found", QStringLiteral("%1 has no key near %2 on \"%3\"").arg(ref.id).arg(shown).arg(prop));
+    m_controller->setKeyframeSegmentEasing(ref.track, ref.clip, prop, shown, specView);
 
     const drift::KeyframeSegmentEasing after = m_controller->keyframeSegmentEasing(ref.track, ref.clip, prop, shown);
     return ok({{QStringLiteral("prop"), prop},

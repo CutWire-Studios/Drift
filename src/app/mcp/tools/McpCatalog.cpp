@@ -550,6 +550,11 @@ QJsonArray homepageTools()
         tools.append(toolDef(QString::fromUtf8(op.spec.name), QString::fromUtf8(op.spec.description), schema,
                              toolAnnotations(op.spec.readOnly, op.spec.destructive, op.spec.idempotent)));
     }
+    // apply refuses wait_idle outright (a batch holds undo suspended), so the homepage lists it
+    // beside the meta tools: a client that only calls what tools/list offers could not reach it
+    // through apply either, and several ops tell the agent to wait.
+    if (const Op *wait = findOp(QStringLiteral("wait_idle")))
+        tools.append(opTool(*wait));
     return tools;
 }
 

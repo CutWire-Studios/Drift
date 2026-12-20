@@ -269,7 +269,10 @@ void addKeyframesOps(QList<RegisteredOp> &ops)
                        "tangents from the neighbouring keys (slope = chord between neighbours, handles a third of "
                        "each segment), so velocity is continuous across keys; it shapes the key at `at`, and with "
                        "`all:true` every key of the property. `all:true` applies the curve to every segment of the "
-                       "property and `at` is then not needed. Does NOT move the playhead.",
+                       "property and `at` is then not needed; the reply carries {all, segments} and the curve as "
+                       "given, since there is no one segment to read back. Otherwise the reply reads the segment "
+                       "back, which a segment between two equal values reports with y1 0 however it was set. "
+                       "Does NOT move the playhead.",
     }));
     ops.append(makeOp<&McpDispatcher::opSetKeyframeTangents>({
         .name = "set_keyframe_tangents",
