@@ -1210,6 +1210,8 @@ add_library(driftengine ${DRIFT_LIB_TYPE}
     src/engine/ml/speech/DeepFilterDenoiser.cpp
     src/engine/ml/audio/AstClassifier.h
     src/engine/ml/audio/AstClassifier.cpp
+    src/engine/ml/audio/BeatThis.h
+    src/engine/ml/audio/BeatThis.cpp
     src/engine/ml/audio/AudioTagging.h
     src/engine/ml/audio/AudioTagging.cpp
     src/engine/ml/audio/ClapTagger.h

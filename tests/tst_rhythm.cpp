@@ -1,10 +1,14 @@
 #include <QtTest>
 
+#include <QDir>
 #include <QElapsedTimer>
+#include <QFile>
 
 #include "engine/audio/analysis/RhythmAnalysis.h"
+#include "engine/ml/audio/BeatThis.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <numeric>
 #include <random>
@@ -37,6 +41,10 @@ private slots:
     void externalActivationDrivesTracker();
     void hitSourceDrivesHitsAndOnsets();
     void threeMinutesAnalyseQuickly();
+    void beatThisFilterbankMatchesTorchaudio();
+    void beatThisLogMelMatchesReference();
+    void beatThisChunksMatchSplitPiece();
+    void beatThisTracksGrooves();
 };
 
 namespace {
@@ -703,5 +711,172 @@ void RhythmTest::threeMinutesAnalyseQuickly()
     QVERIFY2(ms < 15000, qPrintable(QStringLiteral("%1 ms").arg(ms)));
 }
 
-QTEST_APPLESS_MAIN(RhythmTest)
+// Entries of torchaudio's MelScale.fb for Beat This! (melscale_fbanks(513, 30, 11000, 128, 22050,
+// norm=None, mel_scale="slaney")), read from the mel-filterbank.bin the ONNX export ships, which is
+// that tensor written verbatim. The band edges are the bins where each band is non-zero.
+void RhythmTest::beatThisFilterbankMatchesTorchaudio()
+{
+    using drift::BeatThis;
+    const std::vector<float> &fb = BeatThis::melFilterbank();
+    QCOMPARE(fb.size(), size_t(513 * BeatThis::kMels));
+    struct Entry
+    {
+        int mel, first, last, bin;
+        float weight;
+    };
+    const Entry entries[] = {{0, 2, 3, 3, 0.64548779f},
+                             {10, 14, 15, 15, 0.52965623f},
+                             {40, 49, 51, 50, 0.77539235f},
+                             {90, 183, 192, 188, 0.94684732f},
+                             {127, 485, 510, 498, 0.96669310f}};
+    for (const Entry &e : entries) {
+        const auto at = [&](int bin) { return fb[size_t(bin) * BeatThis::kMels + size_t(e.mel)]; };
+        QVERIFY2(std::abs(at(e.bin) - e.weight) < 2e-5f, qPrintable(QStringLiteral("mel %1: %2").arg(e.mel).arg(at(e.bin))));
+        QCOMPARE(at(e.first - 1), 0.0f);
+        QVERIFY(at(e.first) > 0.0f);
+        QVERIFY(at(e.last) > 0.0f);
+        QCOMPARE(at(e.last + 1), 0.0f);
+    }
+
+    // The whole tensor, when the model is installed for the integration test.
+    const QString dir = qEnvironmentVariable("DRIFT_BEAT_THIS_MODEL_DIR");
+    QFile shipped(QDir(dir).filePath(QStringLiteral("mel-filterbank.bin")));
+    if (dir.isEmpty() || !shipped.open(QIODevice::ReadOnly))
+        return;
+    const QByteArray raw = shipped.readAll();
+    QCOMPARE(raw.size(), qsizetype(fb.size() * sizeof(float)));
+    const auto *ref = reinterpret_cast<const float *>(raw.constData());
+    float worst = 0.0f;
+    for (size_t i = 0; i < fb.size(); ++i)
+        worst = std::max(worst, std::abs(fb[i] - ref[i]));
+    qInfo("filterbank vs mel-filterbank.bin: max abs difference %g", double(worst));
+    QVERIFY(worst < 2e-5f);
+}
+
+// Values from an independent implementation of LogMelSpect (a direct DFT in double precision with
+// torch's reflect padding and the shipped filterbank): frames 0 and 50 exercise the reflected
+// edges, and 22173 samples make 22173 // 441 + 1 = 51 frames.
+void RhythmTest::beatThisLogMelMatchesReference()
+{
+    using drift::BeatThis;
+    constexpr int kLength = kRate + 123;
+    std::vector<float> pcm(static_cast<size_t>(kLength));
+    for (int n = 0; n < kLength; ++n) {
+        const double t = double(n) / kRate;
+        const double env = 0.2 + 0.8 * n / kLength;
+        pcm[size_t(n)] = float(env * (0.5 * std::sin(kTwoPi * 440.0 * t) + 0.25 * std::sin(kTwoPi * 3000.0 * t)
+                                      + 0.05 * std::sin(kTwoPi * 7000.5 * t)));
+    }
+    const std::vector<float> mel = BeatThis::logMel(pcm.data(), kLength);
+    QCOMPARE(BeatThis::frameCount(kLength), 51);
+    QCOMPARE(mel.size(), size_t(51 * BeatThis::kMels));
+
+    const int bands[] = {0, 10, 40, 80, 127};
+    const std::pair<int, std::array<double, 5>> rows[] = {
+        {0, {4.156279, 4.810672, 2.103736, 5.473179, 2.960987}},
+        {1, {1.354727, 1.887254, 0.299174, 2.847144, 0.618038}},
+        {25, {0.077671, 1.671829, 0.037521, 3.481208, 0.000098}},
+        {50, {5.511991, 6.176575, 3.495254, 6.750434, 3.719255}},
+    };
+    for (const auto &[frame, expected] : rows) {
+        for (size_t i = 0; i < 5; ++i) {
+            const float got = mel[size_t(frame) * BeatThis::kMels + size_t(bands[i])];
+            QVERIFY2(std::abs(got - expected[i]) < 1e-3,
+                     qPrintable(QStringLiteral("frame %1 band %2: %3, want %4").arg(frame).arg(bands[i]).arg(got).arg(expected[i])));
+        }
+    }
+    // Reflect padding needs more than half a window of signal.
+    QVERIFY(BeatThis::logMel(pcm.data(), 512).empty());
+}
+
+// np.arange(-6, frames - 6, 1488), the last start moved to frames - 1494 when the piece is longer
+// than one window's kept span.
+void RhythmTest::beatThisChunksMatchSplitPiece()
+{
+    using drift::BeatThis;
+    QCOMPARE(BeatThis::chunkStarts(51), std::vector<int>({-6}));
+    QCOMPARE(BeatThis::chunkStarts(1488), std::vector<int>({-6}));
+    QCOMPARE(BeatThis::chunkStarts(1490), std::vector<int>({-6, -4}));
+    QCOMPARE(BeatThis::chunkStarts(3000), std::vector<int>({-6, 1482, 1506}));
+    QCOMPARE(BeatThis::chunkStarts(9000), std::vector<int>({-6, 1482, 2970, 4458, 5946, 7434, 7506}));
+}
+
+// The model end to end against the DSP tracker, on grooves with known beats. Needs the addon:
+// DRIFT_BEAT_THIS_MODEL_DIR at a directory holding beat_this.onnx (and an ONNX Runtime the app can
+// find, e.g. DRIFT_ONNXRUNTIME_DIR).
+void RhythmTest::beatThisTracksGrooves()
+{
+    using drift::BeatThis;
+    if (qEnvironmentVariableIsEmpty("DRIFT_BEAT_THIS_MODEL_DIR"))
+        QSKIP("set DRIFT_BEAT_THIS_MODEL_DIR to run the Beat This! model");
+    BeatThis &model = BeatThis::instance();
+    QVERIFY2(model.available(), qPrintable(model.lastError()));
+
+    struct Case
+    {
+        const char *name;
+        Synth synth;
+        std::vector<double> beats;
+        std::vector<double> bars;
+        double bpm;
+    };
+    std::vector<Case> cases;
+    {
+        // Longer than one 30 s window, so the seams between windows are crossed.
+        Case c{"straight 120 bpm, 70 s", Synth(70.0), {}, {}, 120.0};
+        c.beats = straightGroove(c.synth, c.bpm);
+        cases.push_back(std::move(c));
+    }
+    {
+        Case c{"quiet swung lo-fi 109 bpm", Synth(40.0), {}, {}, 109.0};
+        c.beats = lofiGroove(c.synth, c.bpm);
+        c.synth.noise(0.01f);
+        c.synth.normalizePeak(-30.0);
+        cases.push_back(std::move(c));
+    }
+
+    for (Case &c : cases) {
+        for (size_t i = 0; i < c.beats.size(); i += 4)
+            c.bars.push_back(c.beats[i]);
+        const std::vector<float> &pcm = c.synth.pcm;
+        QElapsedTimer timer;
+        timer.start();
+        const drift::BeatThisActivation act = model.activations(pcm.data(), qint64(pcm.size()));
+        const qint64 ms = timer.elapsed();
+        QVERIFY2(!act.beat.empty(), qPrintable(model.lastError()));
+        QCOMPARE(int(act.beat.size()), BeatThis::frameCount(qint64(pcm.size())));
+
+        const RhythmMap ml = RhythmAnalysis::analyze({.mono = pcm.data(),
+                                                      .frameCount = int(pcm.size()),
+                                                      .sampleRate = kRate,
+                                                      .startSeconds = 0.0,
+                                                      .beatActivation = act.beat.data(),
+                                                      .downbeatActivation = act.downbeat.data(),
+                                                      .activationFrames = int(act.beat.size()),
+                                                      .activationRate = BeatThis::kFps});
+        const RhythmMap dsp = analyze(pcm);
+        // The usual beat-tracking F-measure, at the usual 70 ms tolerance.
+        const auto fMeasure = [](const std::vector<double> &truth, const QList<double> &found) {
+            if (found.isEmpty())
+                return 0.0;
+            const std::vector<double> foundVec(found.begin(), found.end());
+            const QList<double> truthList(truth.begin(), truth.end());
+            const double recall = double(matchedWithin(truth, found, 0.07)) / double(truth.size());
+            const double precision = double(matchedWithin(foundVec, truthList, 0.07)) / double(found.size());
+            return recall + precision > 0.0 ? 2.0 * recall * precision / (recall + precision) : 0.0;
+        };
+        const double mlBeats = fMeasure(c.beats, ml.beatTimes()), dspBeats = fMeasure(c.beats, dsp.beatTimes());
+        const double mlBars = fMeasure(c.bars, downbeatTimes(ml)), dspBars = fMeasure(c.bars, downbeatTimes(dsp));
+        qInfo("%s: beat F %.3f (dsp %.3f), downbeat F %.3f (dsp %.3f), bpm %.2f (dsp %.2f), model %lld ms", c.name,
+              mlBeats, dspBeats, mlBars, dspBars, ml.bpm, dsp.bpm, ms);
+
+        QCOMPARE(ml.source, drift::RhythmSource::BeatThis);
+        QVERIFY(ml.rhythmic);
+        QVERIFY2(std::abs(ml.bpm - c.bpm) < c.bpm * 0.02, qPrintable(QStringLiteral("%1: bpm %2").arg(c.name).arg(ml.bpm)));
+        QVERIFY2(mlBeats >= 0.9, qPrintable(QStringLiteral("%1: beat F %2").arg(c.name).arg(mlBeats)));
+        QVERIFY2(mlBars >= 0.8, qPrintable(QStringLiteral("%1: downbeat F %2").arg(c.name).arg(mlBars)));
+    }
+}
+
+QTEST_GUILESS_MAIN(RhythmTest)
 #include "tst_rhythm.moc"
