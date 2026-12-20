@@ -322,64 +322,37 @@ Column {
                                        root.propDef.key, activeKey.seconds)
     }
 
-    readonly property bool hasPrevKeyframe: {
-        if (keyframeList.length === 0)
-            return false
-        const t = EditorState.inspectorPlayheadSeconds
-        const tolerance = 1 / 30
-        for (let i = 0; i < keyframeList.length; ++i) {
-            if (keyframeList[i].seconds < t - tolerance)
-                return true
+    readonly property real keyNavTolerance: EditorState.keyframeToleranceSeconds
+
+    function prevKeyframeSeconds(t) {
+        for (let i = keyframeList.length - 1; i >= 0; --i) {
+            if (keyframeList[i].seconds < t - keyNavTolerance)
+                return keyframeList[i].seconds
         }
-        return false
+        return -1
     }
 
-    readonly property bool hasNextKeyframe: {
-        if (keyframeList.length === 0)
-            return false
-        const t = EditorState.inspectorPlayheadSeconds
-        const tolerance = 1 / 30
+    function nextKeyframeSeconds(t) {
         for (let i = 0; i < keyframeList.length; ++i) {
-            if (keyframeList[i].seconds > t + tolerance)
-                return true
+            if (keyframeList[i].seconds > t + keyNavTolerance)
+                return keyframeList[i].seconds
         }
-        return false
+        return -1
     }
+
+    readonly property bool hasPrevKeyframe: prevKeyframeSeconds(EditorState.inspectorPlayheadSeconds) >= 0
+    readonly property bool hasNextKeyframe: nextKeyframeSeconds(EditorState.inspectorPlayheadSeconds) >= 0
 
     function goToPrevKeyframe() {
-        if (keyframeList.length === 0)
-            return
-        const t = EditorState.playheadSeconds
-        const tolerance = 1 / 30
-        let targetKf = null
-        for (let i = keyframeList.length - 1; i >= 0; --i) {
-            const kf = keyframeList[i]
-            if (kf.seconds < t - tolerance) {
-                targetKf = kf
-                break
-            }
-        }
-        if (targetKf) {
-            EditorState.playheadSeconds = targetKf.seconds
-        }
+        const target = prevKeyframeSeconds(EditorState.inspectorPlayheadSeconds)
+        if (target >= 0)
+            EditorState.playheadSeconds = target
     }
 
     function goToNextKeyframe() {
-        if (keyframeList.length === 0)
-            return
-        const t = EditorState.playheadSeconds
-        const tolerance = 1 / 30
-        let targetKf = null
-        for (let i = 0; i < keyframeList.length; ++i) {
-            const kf = keyframeList[i]
-            if (kf.seconds > t + tolerance) {
-                targetKf = kf
-                break
-            }
-        }
-        if (targetKf) {
-            EditorState.playheadSeconds = targetKf.seconds
-        }
+        const target = nextKeyframeSeconds(EditorState.inspectorPlayheadSeconds)
+        if (target >= 0)
+            EditorState.playheadSeconds = target
     }
 
     Connections {
