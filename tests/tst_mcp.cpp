@@ -3995,11 +3995,14 @@ void McpTest::protocolInitializeAndToolsList()
     const QJsonValue listed = drift::mcp::handleJsonRpc(rpc(QStringLiteral("tools/list")), {}, {});
     const QJsonArray tools =
         listed.toObject().value(QStringLiteral("result")).toObject().value(QStringLiteral("tools")).toArray();
-    QCOMPARE(tools.size(), 8);
+    QCOMPARE(tools.size(), 9);
     QStringList names;
     for (const QJsonValue &v : tools)
         names.append(v.toObject().value(QStringLiteral("name")).toString());
-    for (const char *expected : {"catalog", "toolbox", "apply", "inspect", "capture", "frames", "activity", "search"})
+    // wait_idle rides along with the meta tools because apply refuses it: a client that only
+    // calls what tools/list offers has no other way to reach it.
+    for (const char *expected : {"catalog", "toolbox", "apply", "inspect", "capture", "frames", "activity", "search",
+                                 "wait_idle"})
         QVERIFY2(names.contains(QLatin1String(expected)), expected);
 }
 
