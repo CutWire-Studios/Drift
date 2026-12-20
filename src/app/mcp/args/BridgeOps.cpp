@@ -59,7 +59,9 @@ const QList<RegisteredOp> &bridgeOps()
             .description = "When: Done with an instance launch_instance started. Quits it cleanly and waits "
                            "for it to exit. Only launched instances (isolated:true in instances()) can be "
                            "closed; never the user's own editor. Refuses unsaved_changes unless discard:true "
-                           "— save_project first to keep the work.",
+                           "— save_project first to keep the work. Returns {closed} once it has gone, or "
+                           "{closing, detail} when it accepted the quit but was still shutting down after 20 s: "
+                           "poll instances until it is gone.",
             .destructive = true,
         }));
         return ops;
