@@ -11276,6 +11276,23 @@ void McpTest::proceduralAuthoringLifecycle()
     QCOMPARE(clipRef().procedural.parameters.value(QStringLiteral("count")).toInt(), 3);
     QCOMPARE(call("get_procedural_source", {{QStringLiteral("id"), QStringLiteral("user.orbs")}}).value(QStringLiteral("uses")).toInt(), 1);
 
+    // set_generator reaches a procedural clip's params too: keying proc.<param> used to be the
+    // only way to change one after the clip was placed.
+    const auto setCount = [&](int n) {
+        return call("set_generator", {{QStringLiteral("clip"), clipId},
+                                      {QStringLiteral("params"), QJsonObject{{QStringLiteral("count"), n}}}});
+    };
+    const QJsonObject reset = setCount(7);
+    QVERIFY2(reset.value(QStringLiteral("ok")).toBool(), dump(reset));
+    QCOMPARE(clipRef().procedural.parameters.value(QStringLiteral("count")).toInt(), 7);
+    QVERIFY2(setCount(3).value(QStringLiteral("ok")).toBool(), "set_generator back to 3");
+    QCOMPARE(clipRef().procedural.parameters.value(QStringLiteral("count")).toInt(), 3);
+    const QJsonObject unknownParam = call("set_generator", {{QStringLiteral("clip"), clipId},
+                                                            {QStringLiteral("params"), QJsonObject{{QStringLiteral("nope"), 1}}}});
+    QCOMPARE(unknownParam.value(QStringLiteral("error")).toString(), QStringLiteral("bad_args"));
+    QVERIFY2(unknownParam.value(QStringLiteral("detail")).toString().contains(QStringLiteral("list_procedurals")),
+             dump(unknownParam));
+
     QCOMPARE(call("set_keyframe", {{QStringLiteral("clip"), clipId}, {QStringLiteral("prop"), QStringLiteral("proc.bogus")},
                                    {QStringLiteral("at"), 0.0}, {QStringLiteral("value"), 1.0}})
                  .value(QStringLiteral("error")).toString(),

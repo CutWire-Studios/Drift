@@ -38,6 +38,7 @@
 #include "app/mcp/tools/McpProjectFolder.h"
 #include "app/mcp/tools/McpWorkspace.h"
 #include "core/project/sources/GeneratorKinds.h"
+#include "engine/packages/procedurals/ProceduralCatalog.h"
 #include "core/text/TextScriptPresets.h"
 #include "app/mcp/protocol/McpJson.h"
 #include "app/mcp/tools/McpMarket.h"
@@ -6244,22 +6245,38 @@ QJsonObject McpDispatcher::opSetGenerator(const SetGeneratorArgs &args)
     if (!ref.valid())
         return clipRefError(clipRef(args));
     const drift::Clip clip = m_controller->project()->tracks().at(ref.track).clips.at(ref.clip);
-    if (clip.type != drift::ClipType::Generator)
-        return err("type_mismatch", QStringLiteral("clip is not a generator clip"));
-    const drift::GeneratorKind *kind = drift::generatorKind(clip.procedural.packageId);
-    if (!kind)
-        return err("not_found", QStringLiteral("unknown generator kind %1").arg(clip.procedural.packageId));
+    if (clip.type != drift::ClipType::Generator && clip.type != drift::ClipType::Procedural)
+        return err("type_mismatch", QStringLiteral("clip is not a generator or procedural clip"));
+    // A generator's schema is its kind's, an add_procedural clip's is its package's. The setters
+    // below already take either, so the op does too rather than leaving procedural params
+    // reachable only through proc.<param> keyframes.
+    const bool isGenerator = clip.type == drift::ClipType::Generator;
+    QString kindId = clip.procedural.packageId;
+    QList<drift::EffectParamSpec> specs;
+    if (isGenerator) {
+        const drift::GeneratorKind *kind = drift::generatorKind(kindId);
+        if (!kind)
+            return err("not_found", QStringLiteral("unknown generator kind %1").arg(kindId));
+        specs = kind->parameters;
+    } else {
+        const drift::ProceduralPackage pkg = proceduralForId(kindId);
+        if (pkg.id.isEmpty())
+            return err("not_found", QStringLiteral("unknown procedural package %1").arg(kindId));
+        specs = pkg.parameters;
+    }
+    const char *listOp = isGenerator ? "list_generators" : "list_procedurals";
     const QVariantMap params = args.params.value_or(QVariantMap());
     for (auto it = params.constBegin(); it != params.constEnd(); ++it) {
         const drift::EffectParamSpec *spec = nullptr;
-        for (const drift::EffectParamSpec &candidate : kind->parameters) {
+        for (const drift::EffectParamSpec &candidate : specs) {
             if (candidate.key == it.key() || it.key().startsWith(candidate.key + QLatin1Char('.'))) {
                 spec = &candidate;
                 break;
             }
         }
         if (!spec)
-            return err("bad_args", QStringLiteral("%1 has no param \"%2\" - see list_generators").arg(kind->id, it.key()));
+            return err("bad_args", QStringLiteral("%1 has no param \"%2\" - see %3")
+                                       .arg(kindId, it.key(), QString::fromUtf8(listOp)));
         bool ok = false;
         if (spec->isColor()) {
             ok = m_controller->setProceduralColorParam(ref.track, ref.clip, spec->key, it.value().toString());

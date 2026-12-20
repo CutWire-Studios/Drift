@@ -60,9 +60,11 @@ void addGeneratorsOps(QList<RegisteredOp> &ops)
     ops.append(makeOp<&McpDispatcher::opSetGenerator>({
         .name = "set_generator",
         .toolbox = "generators",
-        .when = "Change a generator clip's params",
-        .description = "Set static param values on a generator clip (not keyframes - use set_keyframe with proc.<key> for "
-                       "animation). params is keyed like add_generator's; the seed is set with seed. One undo step per param.",
+        .when = "Change a generator or procedural clip's params",
+        .description = "Set static param values on a generator clip or an add_procedural clip (not keyframes - use "
+                       "set_keyframe with proc.<key> for animation). params is keyed like add_generator's, against the "
+                       "kind's schema from list_generators or the package's from list_procedurals; the seed is set with "
+                       "seed. One undo step per param.",
     }));
 }
 
