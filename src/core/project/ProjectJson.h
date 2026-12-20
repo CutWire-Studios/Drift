@@ -8,6 +8,7 @@
 #include "core/tracking/TrackingJson.h"
 #include "core/project/BinFolder.h"
 #include "core/project/Project.h"
+#include "core/project/RhythmJson.h"
 #include "core/project/SubtitleCue.h"
 #include "core/project/Track.h"
 #include "core/project/Transition.h"
@@ -614,6 +615,20 @@ struct glz::meta<drift::SavedAsset>
 };
 
 template <>
+struct glz::meta<drift::SourceRhythm>
+{
+    using Wire = drift::json::wire::SourceRhythmJson;
+    static constexpr auto value = glz::custom<
+        [](drift::SourceRhythm &self, const Wire &in, glz::context &ctx) {
+            if (!drift::json::wire::rhythmFromWire(self, in)) {
+                ctx.error = glz::error_code::constraint_violated;
+                ctx.custom_error_message = "rhythm columns differ in length";
+            }
+        },
+        [](const drift::SourceRhythm &self) { return drift::json::wire::rhythmToWire(self); }>;
+};
+
+template <>
 struct glz::meta<drift::ProjectDoc>
 {
     using T = drift::ProjectDoc;
@@ -621,6 +636,7 @@ struct glz::meta<drift::ProjectDoc>
         "assets", &T::assets,
         "author", &T::author,
         "background", &T::background,
+        "beatSourceClipId", DRIFT_JSON_SKIP_IF(T, beatSourceClipId, self.beatSourceClipId.isEmpty()),
         "binFolders", &T::binFolders,
         "bookmarks", &T::bookmarks,
         "createdAt", &T::createdAt,
@@ -631,6 +647,7 @@ struct glz::meta<drift::ProjectDoc>
         "modifiedAt", &T::modifiedAt,
         "openSequenceTabs", DRIFT_JSON_SKIP_IF(T, openSequenceTabs, self.openSequenceTabs.isEmpty()),
         "projectName", &T::projectName,
+        "rhythm", DRIFT_JSON_SKIP_IF(T, rhythm, self.rhythm.isEmpty()),
         "sampleRate", &T::sampleRate,
         "sequences", DRIFT_JSON_SKIP_IF(T, sequences, self.sequences.isEmpty()),
         "teleprompterScript", DRIFT_JSON_SKIP_IF(T, teleprompterScript, self.teleprompterScript.isEmpty()),

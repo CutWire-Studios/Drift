@@ -634,6 +634,8 @@ add_library(driftcore ${DRIFT_LIB_TYPE}
     src/core/project/SubtitleTiming.h
     src/core/project/SubtitleTiming.cpp
     src/core/project/RhythmMap.h
+    src/core/project/RhythmMap.cpp
+    src/core/project/RhythmJson.h
     src/core/project/Transcript.h
     src/core/project/Transcript.cpp
     src/core/project/GuideSet.h

@@ -182,6 +182,10 @@ private slots:
     void proceduralAndPdfJsonUnchanged();
     void model3dScalarClampsAndResolves();
     void model3dPoseMigratesToTransform();
+    void rhythmMapsRoundTripInTheProject();
+    void projectBeforeRhythmMapsLoadsEmpty();
+    void rhythmCorrectionsReshapeTheGrid();
+    void rhythmMapsThroughTrimAndSpeed();
     void model3dKeyLightKeysMigrate();
     void model3dJsonSlices();
     void foldVectorTimeTable_data();

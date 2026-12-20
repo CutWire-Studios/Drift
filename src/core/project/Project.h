@@ -3,6 +3,7 @@
 #include "core/base/Expected.h"
 #include "core/project/BinFolder.h"
 #include "core/project/media/MediaAsset.h"
+#include "core/project/RhythmMap.h"
 #include "core/project/Transcript.h"
 #include "core/project/Track.h"
 #include "core/text/TextShading.h"
@@ -171,6 +172,7 @@ struct ProjectDoc
     Background background;
     QList<BinFolder> binFolders;
     QList<Bookmark> bookmarks;
+    QString beatSourceClipId;
     QDateTime createdAt;
     QString description;
     int fps = 30;
@@ -182,6 +184,7 @@ struct ProjectDoc
     int sampleRate = 48000;
     QList<Sequence> sequences;
     QString teleprompterScript;
+    QList<SourceRhythm> rhythm;
     QList<Track> tracks;
     int width = 1920;
     std::optional<TimeUs> workAreaInUs;
@@ -192,7 +195,7 @@ struct ProjectDoc
 class Project
 {
 public:
-    static constexpr int kCurrentVersion = 53;
+    static constexpr int kCurrentVersion = 54;
 
     Project() { resetToDefaultTimeline(); }
 
@@ -292,6 +295,16 @@ public:
     QList<QString> &binFolderOrder() { return m_binFolderOrder; }
     const QHash<QString, BinFolder> &binFolders() const { return m_binFoldersById; }
     QHash<QString, BinFolder> &binFolders() { return m_binFoldersById; }
+
+    // Rhythm maps by media file, with the user's corrections. Part of the undoable state: a
+    // correction is one undo step. The id of the clip the user picked to drive the beat grid, empty
+    // for automatic.
+    const QList<SourceRhythm> &rhythm() const { return m_rhythm; }
+    QList<SourceRhythm> &rhythm() { return m_rhythm; }
+    const SourceRhythm *rhythmForPath(const QString &path) const;
+    SourceRhythm *rhythmForPath(const QString &path);
+    QString beatSourceClipId() const { return m_beatSourceClipId; }
+    void setBeatSourceClipId(const QString &id) { m_beatSourceClipId = id; }
 
     const QList<Bookmark> &bookmarks() const { return m_bookmarks; }
     QList<Bookmark> &bookmarks() { return m_bookmarks; }
@@ -399,6 +412,8 @@ private:
     QString m_activeSequenceId;
     QStringList m_openSequenceTabs;
     QList<Bookmark> m_bookmarks;
+    QList<SourceRhythm> m_rhythm;
+    QString m_beatSourceClipId;
     TimeUs m_workAreaInUs = -1;
     TimeUs m_workAreaOutUs = -1;
     Background m_background;

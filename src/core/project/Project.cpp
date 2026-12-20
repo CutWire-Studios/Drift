@@ -757,12 +757,27 @@ Project Project::detachedCopy() const
     }
     out.m_openSequenceTabs.detach();
     out.m_bookmarks.detach();
+    out.m_rhythm.detach();
     out.m_assetOrder.detach();
     out.m_assetsById.detach();
     out.m_binFolderOrder.detach();
     out.m_binFoldersById.detach();
     out.m_transcripts.detach();
     return out;
+}
+
+const SourceRhythm *Project::rhythmForPath(const QString &path) const
+{
+    for (const SourceRhythm &r : m_rhythm) {
+        if (r.source.path == path)
+            return &r;
+    }
+    return nullptr;
+}
+
+SourceRhythm *Project::rhythmForPath(const QString &path)
+{
+    return const_cast<SourceRhythm *>(std::as_const(*this).rhythmForPath(path));
 }
 
 void Project::setTranscript(const QString &assetId, TranscriptPtr transcript)
@@ -1422,6 +1437,10 @@ Expected<Project> Project::fromDoc(ProjectDoc doc, int version, const LegacyCarr
     // (a per-role, optionally sweeping word underline), Karaoke selector envelopes and a role's now-played
     // emphasisAnimation. Absent keys are the defaults, so older projects render as before; nothing to
     // migrate. The bump is a gate: an older build would drop the new keys on save.
+    // Version 54 added rhythm maps per media file (ProjectDoc::rhythm) and the clip the user picked to
+    // drive the beat grid. Files without them have no analysis yet; nothing to migrate. The bump is a
+    // gate, as for versions 6 and 9: an older build would drop the maps and the user's beat corrections
+    // on save.
     // Version 39 added CueWord::locked (a role or emoji a person chose, which auto emphasis keeps) and
     // CueWord::confidence. Nothing to migrate; the bump is a gate, as for versions 6 and 9: an older
     // build would drop the lock on load and re-run emphasis over the user's choice after a save.
@@ -1470,6 +1489,8 @@ Expected<Project> Project::fromDoc(ProjectDoc doc, int version, const LegacyCarr
     // versions 6 and 9. An older build would drop the targets and leave the clip unlocked.
 
     project.m_bookmarks = std::move(doc.bookmarks);
+    project.m_rhythm = std::move(doc.rhythm);
+    project.m_beatSourceClipId = doc.beatSourceClipId;
 
     project.clearWorkArea();
     if (doc.workAreaInUs && doc.workAreaOutUs) {
@@ -1521,6 +1542,10 @@ ProjectDoc Project::toDoc(bool includeTranscripts) const
     doc.sampleRate = m_sampleRate;
     doc.background = m_background;
     doc.bookmarks = m_bookmarks;
+    doc.rhythm = m_rhythm;
+    std::sort(doc.rhythm.begin(), doc.rhythm.end(),
+              [](const SourceRhythm &a, const SourceRhythm &b) { return a.source.path < b.source.path; });
+    doc.beatSourceClipId = m_beatSourceClipId;
     doc.openSequenceTabs = m_openSequenceTabs;
     if (hasWorkArea()) {
         doc.workAreaInUs = m_workAreaInUs;
@@ -1847,6 +1872,12 @@ qint64 Project::estimatedBytes() const
         bytes += qint64(sizeof(MediaAsset)) + stringBytes(asset.path) + stringBytes(asset.name)
             + stringBytes(asset.thumbnailPath);
     bytes += qint64(m_bookmarks.size()) * qint64(sizeof(Bookmark));
+    for (const SourceRhythm &r : m_rhythm) {
+        bytes += qint64(r.detected.beats.size()) * qint64(sizeof(RhythmBeat))
+                 + qint64(r.detected.onsets.size()) * qint64(sizeof(RhythmOnset))
+                 + qint64(r.detected.hits.size()) * qint64(sizeof(RhythmHit))
+                 + qint64(r.detected.energy.size()) * qint64(sizeof(float));
+    }
     return bytes;
 }
 

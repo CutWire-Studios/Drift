@@ -1,7 +1,12 @@
 #pragma once
 
+#include "core/project/Transcript.h"
+
 #include <QList>
 #include <QtGlobal>
+
+#include <optional>
+#include <span>
 
 namespace drift {
 
@@ -93,5 +98,63 @@ struct RhythmMap
         return 0;
     }
 };
+
+struct Clip;
+
+// What the user changed on top of a detected grid. Times are seconds in the source file, on the
+// grid as it looks after the tempo scale and offset are applied.
+struct RhythmCorrections
+{
+    double offsetSeconds = 0.0;
+    double tempoScale = 1.0; // 0.5 keeps every other beat, 2 adds one between each pair
+    int downbeatShift = 0;   // moves the downbeat by this many beats
+    int beatsPerBar = 0;     // 0 keeps the detected meter
+    QList<double> added;
+    QList<double> removed;
+
+    bool isEmpty() const
+    {
+        return offsetSeconds == 0.0 && tempoScale == 1.0 && downbeatShift == 0 && beatsPerBar == 0 && added.isEmpty()
+               && removed.isEmpty();
+    }
+    bool operator==(const RhythmCorrections &) const = default;
+};
+
+// A change to RhythmCorrections, as the editor and MCP express it. shift, downbeatShift, add and
+// remove are relative to the grid as it is; tempoScale and beatsPerBar replace the stored value.
+// Times are timeline seconds or source seconds, whichever the caller says.
+struct RhythmCorrectionEdit
+{
+    double shift = 0.0;
+    std::optional<double> tempoScale; // 0.5, 1 or 2
+    int downbeatShift = 0;
+    std::optional<int> beatsPerBar; // 0 = as detected
+    QList<double> add;
+    QList<double> remove;
+    bool reset = false; // drop every earlier correction first
+};
+
+// The rhythm of one media file, analysed from the file's start (times are source seconds), with the
+// user's corrections kept apart so a re-analysis never throws them away.
+struct SourceRhythm
+{
+    SourceFingerprint source;
+    RhythmMap detected;
+    RhythmCorrections corrections;
+};
+
+// The detected map with the corrections applied. Beat positions (bar, beat in bar) and salience
+// are recomputed when anything was corrected, so the grid stays consistent.
+RhythmMap effectiveRhythm(const SourceRhythm &rhythm);
+
+// Index of the beat a correction at `seconds` refers to: the nearest one within a quarter of the
+// beat interval (at most 150 ms). -1 when there is none.
+qsizetype rhythmBeatNear(const RhythmMap &map, double seconds);
+
+// Maps a source-time map onto the timeline through the clips that play it: each clip's in-point,
+// speed (or ramp), reverse and position. Only what falls inside a clip survives. Times in the
+// result are timeline seconds; bpm is measured from the mapped beats, so a sped-up clip reads
+// faster. A looping clip contributes its first pass only.
+RhythmMap rhythmOnTimeline(const RhythmMap &source, std::span<const Clip *const> clips);
 
 } // namespace drift

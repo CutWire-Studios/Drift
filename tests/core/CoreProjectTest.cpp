@@ -5,6 +5,7 @@
 #include "core/animation/ClipAnimation.h"
 #include "core/animation/Keyframe.h"
 #include "core/project/Project.h"
+#include "core/project/RhythmMap.h"
 #include "core/shapes/ShapePath.h"
 #include "core/project/SubtitleCue.h"
 #include "core/project/Transcript.h"
@@ -1045,7 +1046,7 @@ void CoreTest::sourceLabAnnotationsRoundTrip()
 
     const QJsonObject json = project.toJson();
     QCOMPARE(json.value(QStringLiteral("version")).toInt(), drift::Project::kCurrentVersion);
-    QCOMPARE(drift::Project::kCurrentVersion, 53);
+    QCOMPARE(drift::Project::kCurrentVersion, 54);
 
     const auto loadedParsed = drift::Project::fromJson(json);
     QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
@@ -4124,4 +4125,195 @@ void CoreTest::sourceLabAndGuideJsonUnchanged()
     QCOMPARE(back.items, set.items);
     QCOMPARE(drift::guideKindFromString(QStringLiteral("nonsense")), drift::GuideKind::Vertical);
     QCOMPARE(drift::guideKindToString(drift::GuideKind::Horizontal), QStringLiteral("h"));
+}
+
+namespace {
+
+// Eight beats half a second apart from 1.0 s, bar 0 starting on the first.
+drift::SourceRhythm steadyRhythm()
+{
+    drift::SourceRhythm rhythm;
+    rhythm.source = {QStringLiteral("/media/song.wav"), 1234, 5678};
+    drift::RhythmMap &map = rhythm.detected;
+    map.rhythmic = true;
+    map.bpm = 120.0;
+    map.confidence = 0.8;
+    map.beatsPerBar = 4;
+    map.durationSeconds = 12.0;
+    for (int i = 0; i < 8; ++i) {
+        drift::RhythmBeat b;
+        b.seconds = 1.0 + 0.5 * i;
+        b.confidence = 0.9f;
+        b.bar = i / 4;
+        b.beatInBar = static_cast<qint8>(i % 4);
+        b.salience = b.beatInBar == 0 ? 1.0f : 0.4f;
+        map.beats.append(b);
+    }
+    map.beats[5].extrapolated = true;
+    map.onsets = {{1.02, 0.5f}, {1.5, 1.0f}};
+    map.hits = {{1.0, 0.9f, drift::RhythmHitBand::Kick}, {1.5, 0.4f, drift::RhythmHitBand::Hat}};
+    map.sections = {{0.0, 3.0, 0.4f, 0, drift::RhythmSectionKind::Intro}, {3.0, 12.0, 0.9f, 1, drift::RhythmSectionKind::Drop}};
+    map.drops = {3.0};
+    map.energy = {0.0f, 0.5f, 1.0f, 0.25f};
+    return rhythm;
+}
+
+QList<double> timesOf(const drift::RhythmMap &map)
+{
+    return map.beatTimes();
+}
+
+} // namespace
+
+void CoreTest::rhythmMapsRoundTripInTheProject()
+{
+    drift::Project project;
+    drift::SourceRhythm rhythm = steadyRhythm();
+    rhythm.corrections.offsetSeconds = 0.125;
+    rhythm.corrections.tempoScale = 2.0;
+    rhythm.corrections.downbeatShift = -1;
+    rhythm.corrections.beatsPerBar = 3;
+    rhythm.corrections.added = {2.25};
+    rhythm.corrections.removed = {3.5};
+    project.rhythm().append(rhythm);
+    project.setBeatSourceClipId(QStringLiteral("music"));
+
+    const auto parsed = drift::Project::fromJson(project.toJson());
+    QVERIFY2(parsed.has_value(), parsed ? "" : qPrintable(parsed.error()));
+    QCOMPARE(parsed->beatSourceClipId(), QStringLiteral("music"));
+    const drift::SourceRhythm *back = parsed->rhythmForPath(QStringLiteral("/media/song.wav"));
+    QVERIFY(back);
+    QCOMPARE(back->source.size, qint64(1234));
+    QCOMPARE(back->source.mtimeMs, qint64(5678));
+    QCOMPARE(back->detected.beats.size(), 8);
+    QCOMPARE(back->detected.beats[3].seconds, 2.5);
+    QCOMPARE(back->detected.beats[3].beatInBar, qint8(3));
+    QCOMPARE(back->detected.beats[5].extrapolated, true);
+    QCOMPARE(back->detected.beats[4].extrapolated, false);
+    QCOMPARE(back->detected.beats[0].salience, 1.0f);
+    QCOMPARE(back->detected.onsets.size(), 2);
+    QCOMPARE(back->detected.hits[1].band, drift::RhythmHitBand::Hat);
+    QCOMPARE(back->detected.sections.size(), 2);
+    QCOMPARE(back->detected.sections[1].kind, drift::RhythmSectionKind::Drop);
+    QCOMPARE(back->detected.drops, QList<double>{3.0});
+    QCOMPARE(back->detected.energy.size(), 4);
+    QCOMPARE(back->detected.energy[1], 0.5f);
+    QCOMPARE(back->detected.bpm, 120.0);
+    QCOMPARE(back->corrections, rhythm.corrections);
+
+    // Nothing analysed: no keys at all, so a project without rhythm stays what an older build wrote.
+    const QJsonObject empty = drift::Project().toJson();
+    QVERIFY(!empty.contains(QStringLiteral("rhythm")));
+    QVERIFY(!empty.contains(QStringLiteral("beatSourceClipId")));
+}
+
+void CoreTest::projectBeforeRhythmMapsLoadsEmpty()
+{
+    QJsonObject json = drift::Project().toJson();
+    json.insert(QStringLiteral("version"), 53);
+    const auto parsed = drift::Project::fromJson(json);
+    QVERIFY2(parsed.has_value(), parsed ? "" : qPrintable(parsed.error()));
+    QVERIFY(parsed->rhythm().isEmpty());
+    QVERIFY(parsed->beatSourceClipId().isEmpty());
+    QCOMPARE(parsed->toJson().value(QStringLiteral("version")).toInt(), drift::Project::kCurrentVersion);
+}
+
+void CoreTest::rhythmCorrectionsReshapeTheGrid()
+{
+    const drift::SourceRhythm base = steadyRhythm();
+    QCOMPARE(timesOf(drift::effectiveRhythm(base)), timesOf(base.detected));
+
+    drift::SourceRhythm shifted = base;
+    shifted.corrections.offsetSeconds = 0.1;
+    drift::RhythmMap map = drift::effectiveRhythm(shifted);
+    QCOMPARE(map.beats.size(), 8);
+    QVERIFY(qAbs(map.beats[0].seconds - 1.1) < 1e-9);
+    QVERIFY(qAbs(map.beats[7].seconds - 4.6) < 1e-9);
+    QCOMPARE(map.beats[0].bar, 0);
+    QVERIFY(map.beats[0].salience > map.beats[1].salience);
+
+    drift::SourceRhythm half = base;
+    half.corrections.tempoScale = 0.5;
+    map = drift::effectiveRhythm(half);
+    QCOMPARE(map.beats.size(), 4);
+    QVERIFY(qAbs(map.bpm - 60.0) < 1e-6);
+    QCOMPARE(map.beats[0].seconds, 1.0);
+    QCOMPARE(map.beats[1].seconds, 2.0);
+    QVERIFY(map.beats[0].isDownbeat());
+
+    drift::SourceRhythm twice = base;
+    twice.corrections.tempoScale = 2.0;
+    map = drift::effectiveRhythm(twice);
+    QCOMPARE(map.beats.size(), 15);
+    QVERIFY(qAbs(map.bpm - 240.0) < 1e-6);
+    QCOMPARE(map.beats[1].seconds, 1.25);
+
+    drift::SourceRhythm edited = base;
+    edited.corrections.removed = {2.0};
+    edited.corrections.added = {2.3};
+    map = drift::effectiveRhythm(edited);
+    QCOMPARE(map.beats.size(), 8);
+    QVERIFY(!timesOf(map).contains(2.0));
+    QVERIFY(timesOf(map).contains(2.3));
+    const QList<double> edited_times = timesOf(map);
+    QVERIFY(std::is_sorted(edited_times.cbegin(), edited_times.cend()));
+
+    // An added time next to an existing beat is that beat, not a second one.
+    drift::SourceRhythm duplicate = base;
+    duplicate.corrections.added = {2.01};
+    QCOMPARE(drift::effectiveRhythm(duplicate).beats.size(), 8);
+
+    drift::SourceRhythm downbeat = base;
+    downbeat.corrections.downbeatShift = 2;
+    map = drift::effectiveRhythm(downbeat);
+    QVERIFY(map.beats[2].isDownbeat());
+    QCOMPARE(map.beats[0].bar, -1);
+    QCOMPARE(map.beats[0].beatInBar, qint8(2));
+    QCOMPARE(map.beats[6].bar, 1);
+    QVERIFY(map.beats[2].salience > map.beats[3].salience);
+
+    drift::SourceRhythm waltz = base;
+    waltz.corrections.beatsPerBar = 3;
+    map = drift::effectiveRhythm(waltz);
+    QCOMPARE(map.beatsPerBar, 3);
+    QCOMPARE(map.beats[3].beatInBar, qint8(0));
+    QCOMPARE(map.beats[3].bar, 1);
+    QCOMPARE(map.beats[6].bar, 2);
+
+    // Detected data stays as it was: the corrections are a layer on top.
+    QCOMPARE(base.detected.beats.size(), 8);
+}
+
+void CoreTest::rhythmMapsThroughTrimAndSpeed()
+{
+    const drift::SourceRhythm rhythm = steadyRhythm();
+
+    drift::Clip clip;
+    clip.type = drift::ClipType::Audio;
+    clip.timelineStart = drift::secondsToUs(10.0);
+    clip.srcIn = drift::secondsToUs(2.0);
+    clip.srcOut = drift::secondsToUs(4.0);
+    clip.speed = 2.0;
+    clip.timelineDuration = drift::secondsToUs(1.0);
+
+    const drift::Clip *clips[] = {&clip};
+    const drift::RhythmMap map = drift::rhythmOnTimeline(rhythm.detected, clips);
+    // Source beats at 2.0, 2.5, 3.0, 3.5 fall inside the trim; 4.0 is the cut and is dropped.
+    QCOMPARE(map.beats.size(), 4);
+    QCOMPARE(map.beats[0].seconds, 10.0);
+    QCOMPARE(map.beats[1].seconds, 10.25);
+    QCOMPARE(map.beats[3].seconds, 10.75);
+    QVERIFY(qAbs(map.bpm - 240.0) < 1e-6);
+    QCOMPARE(map.onsets.size(), 0);
+    QCOMPARE(map.drops, QList<double>{10.5});
+    QCOMPARE(map.sections.size(), 2);
+    QCOMPARE(map.sections[0].startSeconds, 10.0);
+    QCOMPARE(map.sections[0].endSeconds, 10.5);
+    QCOMPARE(map.startSeconds, 10.0);
+    QCOMPARE(map.durationSeconds, 1.0);
+
+    // Moving the clip moves the grid without touching the analysis.
+    clip.timelineStart = drift::secondsToUs(20.0);
+    const drift::RhythmMap moved = drift::rhythmOnTimeline(rhythm.detected, clips);
+    QCOMPARE(moved.beats[0].seconds, 20.0);
 }
