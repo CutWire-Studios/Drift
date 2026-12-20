@@ -556,23 +556,22 @@ Column {
                 }
             }
 
-            IconButton {
+            ChannelKeyButton {
                 id: keyButton
-                buttonSize: root.keyButtonSize
-                iconSize: root.phoneLayout ? Theme.iconSizeLg : 16
-                glyph: root.activeKey ? Theme.icons.diamondMinus : Theme.icons.diamondPlus
-                tooltip: root.activeKey
-                         ? qsTr("Remove %1's keyframe at the playhead").arg(root.propDef.label)
-                         : qsTr("Add a keyframe for %1 at the playhead").arg(root.propDef.label)
-                onClicked: {
+                width: root.keyButtonSize
+                height: root.keyButtonSize
+                anchors.verticalCenter: parent.verticalCenter
+                keyframeList: root.keyframeList
+                label: root.propDef.label
+                onAddRequested: {
                     EditorState.showKeyframeGraphProperty(root.propDef.key)
-                    if (root.activeKey) {
-                        EditorState.removeClipKeyframe(
-                            EditorState.selectedTrack, EditorState.selectedClip, root.propDef.key,
-                            root.activeKey.seconds)
-                    } else {
-                        root.commitValue(root.currentValue)
-                    }
+                    root.commitValue(root.currentValue)
+                }
+                onRemoveRequested: {
+                    EditorState.showKeyframeGraphProperty(root.propDef.key)
+                    EditorState.removeClipKeyframe(
+                        EditorState.selectedTrack, EditorState.selectedClip, root.propDef.key,
+                        root.activeKey.seconds)
                 }
             }
 
@@ -590,15 +589,15 @@ Column {
             }
         }
 
-        IconButton {
+        ChannelKeyButton {
             id: singleKeyButton
             visible: !root.animated
             anchors.verticalCenter: parent.verticalCenter
-            buttonSize: root.keyButtonSize
-            iconSize: root.phoneLayout ? Theme.iconSizeLg : 16
-            glyph: Theme.icons.diamondPlus
-            tooltip: qsTr("Add a keyframe for %1 at the playhead").arg(root.propDef.label)
-            onClicked: {
+            width: root.keyButtonSize
+            height: root.keyButtonSize
+            keyframeList: root.keyframeList
+            label: root.propDef.label
+            onAddRequested: {
                 EditorState.showKeyframeGraphProperty(root.propDef.key)
                 root.commitValue(root.currentValue)
             }
