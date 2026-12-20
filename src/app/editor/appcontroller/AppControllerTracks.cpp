@@ -2307,7 +2307,7 @@ void AppController::analyzeBeats(double startSeconds, double durSeconds)
     const QByteArray fingerprint = audioLayoutFingerprint();
     (void)QtConcurrent::run([this, snap, startUs, durUs, startSeconds, durSeconds, generation,
                              fingerprint] {
-        const AudioBeatAnalysis analysis = runBeatAnalysis(snap, startUs, durUs, startSeconds);
+        const drift::RhythmMap analysis = runBeatAnalysis(snap, startUs, durUs, startSeconds);
         QMetaObject::invokeMethod(
             this,
             [this, analysis, startSeconds, durSeconds, generation, fingerprint] {
@@ -2331,7 +2331,7 @@ QVariantMap beatFailure(const char *code, const QString &message)
 
 // Mixes the clip on its own, so other music or dialogue on the timeline cannot move the tempo.
 // Blocks in a nested event loop like detect_beats does; a few seconds for a song.
-AudioBeatAnalysis AppController::analyzeClipBeats(const QString &clipId, QVariantMap *failure)
+drift::RhythmMap AppController::analyzeClipBeats(const QString &clipId, QVariantMap *failure)
 {
     const QPair<int, int> at = m_mcpController->locateClip(clipId);
     if (at.first < 0 || at.second < 0 || !isValidClipIndex(at.first, at.second)) {
@@ -2345,7 +2345,7 @@ AudioBeatAnalysis AppController::analyzeClipBeats(const QString &clipId, QVarian
     }
     const double startSeconds = drift::usToSeconds(clip.timelineStart);
     const double durSeconds = qMin(drift::usToSeconds(clip.timelineDuration), 600.0);
-    if (durSeconds < AudioOnsets::kMinAnalysisSec) {
+    if (durSeconds < drift::RhythmAnalysis::kMinAnalysisSec) {
         *failure = beatFailure("bad_args", tr("The clip is too short to find a tempo"));
         return {};
     }
@@ -2360,7 +2360,7 @@ AudioBeatAnalysis AppController::analyzeClipBeats(const QString &clipId, QVarian
 
     const drift::TimeUs startUs = clip.timelineStart;
     const drift::TimeUs durUs = drift::secondsToUs(durSeconds);
-    auto result = std::make_shared<AudioBeatAnalysis>();
+    auto result = std::make_shared<drift::RhythmMap>();
     QEventLoop loop;
     (void)QtConcurrent::run([snap, startUs, durUs, startSeconds, result, &loop]() {
         *result = runBeatAnalysis(snap, startUs, durUs, startSeconds);
@@ -2376,12 +2376,12 @@ AudioBeatAnalysis AppController::analyzeClipBeats(const QString &clipId, QVarian
 QVariantMap AppController::addBeatMarkersForClip(const QString &clipId, int every)
 {
     QVariantMap failure;
-    const AudioBeatAnalysis analysis = analyzeClipBeats(clipId, &failure);
+    const drift::RhythmMap analysis = analyzeClipBeats(clipId, &failure);
     if (!failure.isEmpty())
         return failure;
 
     const int step = every <= 0 ? analysis.beatsPerBar : every;
-    const QList<double> times = drift::beatsEvery(analysis.beats, step, analysis.firstDownbeat);
+    const QList<double> times = drift::beatsEvery(analysis.beatTimes(), step, analysis.firstDownbeat());
     const int added = addBookmarksAtTimes(times, 0.0, 0.0, false, tr("Beat"), tr("Add beat markers"));
     return QVariantMap{{QStringLiteral("added"), added},
                        {QStringLiteral("beats"), static_cast<int>(times.size())},
@@ -2424,7 +2424,7 @@ QVariantMap AppController::autoCutToBeat(const QString &musicClipId, const QStri
     });
 
     QVariantMap failure;
-    const AudioBeatAnalysis analysis = analyzeClipBeats(musicClipId, &failure);
+    const drift::RhythmMap analysis = analyzeClipBeats(musicClipId, &failure);
     if (!failure.isEmpty())
         return failure;
 
@@ -2440,13 +2440,13 @@ QVariantMap AppController::autoCutToBeat(const QString &musicClipId, const QStri
     options.syncToDownbeats = syncDownbeats;
     options.startSeconds = fromPlayhead ? qMax(musicStart, playheadSeconds()) : musicStart;
     options.endSeconds = qMin(musicEnd, musicStart + 600.0);
-    options.firstDownbeat = analysis.firstDownbeat;
+    options.firstDownbeat = analysis.firstDownbeat();
     options.beatsPerBar = analysis.beatsPerBar;
 
     QList<double> available;
     for (const Target &t : std::as_const(targets))
         available.append(t.available);
-    const QList<drift::BeatCutSlot> cuts = drift::planBeatCut(analysis.beats, available, options);
+    const QList<drift::BeatCutSlot> cuts = drift::planBeatCut(analysis.beatTimes(), available, options);
     if (cuts.isEmpty())
         return beatFailure("bad_args", tr("No beat to cut on between the start point and the end of the music"));
 
@@ -2558,15 +2558,15 @@ void AppController::autoCutSelectionToBeat(int trackIndex, int clipIndex, int be
                               : tr("Cut %n clip(s) to the beat", nullptr, placed));
 }
 
-void AppController::applyBeatAnalysis(const AudioBeatAnalysis &analysis, double startSeconds,
+void AppController::applyBeatAnalysis(const drift::RhythmMap &analysis, double startSeconds,
                                       double durSeconds, const QByteArray &fingerprint)
 {
+    const QList<double> beats = analysis.beatTimes();
     QList<BeatOnsetView> onsets;
     onsets.reserve(analysis.onsets.size());
-    for (const AudioOnset &o : analysis.onsets) {
-        const auto next = std::lower_bound(analysis.beats.cbegin(), analysis.beats.cend(),
-                                           o.seconds - 0.06);
-        const bool nearBeat = next != analysis.beats.cend() && std::abs(*next - o.seconds) < 0.06;
+    for (const drift::RhythmOnset &o : analysis.onsets) {
+        const auto next = std::lower_bound(beats.cbegin(), beats.cend(), o.seconds - 0.06);
+        const bool nearBeat = next != beats.cend() && std::abs(*next - o.seconds) < 0.06;
         onsets.append({o.seconds, o.strength, nearBeat});
     }
 
@@ -2576,8 +2576,8 @@ void AppController::applyBeatAnalysis(const AudioBeatAnalysis &analysis, double 
         .bpm = analysis.bpm,
         .confidence = analysis.confidence,
         .beatsPerBar = analysis.beatsPerBar,
-        .firstDownbeat = analysis.firstDownbeat,
-        .beats = analysis.beats,
+        .firstDownbeat = analysis.firstDownbeat(),
+        .beats = beats,
         .onsets = onsets,
     };
 
@@ -2618,13 +2618,13 @@ void AppController::rebuildBeatSnapTargets()
     m_beatSnapTargets.clear();
 
     if (m_beatGridVisible) {
-        for (double b : std::as_const(m_beatAnalysisRaw.beats))
-            m_beatSnapTargets.append(drift::secondsToUs(b));
+        for (const drift::RhythmBeat &b : std::as_const(m_beatAnalysisRaw.beats))
+            m_beatSnapTargets.append(drift::secondsToUs(b.seconds));
     }
     if (!m_onsetsVisible)
         return;
 
-    for (const AudioOnset &o : std::as_const(m_beatAnalysisRaw.onsets)) {
+    for (const drift::RhythmOnset &o : std::as_const(m_beatAnalysisRaw.onsets)) {
         const drift::TimeUs at = drift::secondsToUs(o.seconds);
         bool crowded = false;
         for (drift::TimeUs existing : std::as_const(m_beatSnapTargets)) {

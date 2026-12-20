@@ -2,7 +2,7 @@
 
 #include "core/project/Project.h"
 #include "engine/audio/AudioMixer.h"
-#include "engine/audio/analysis/AudioOnsets.h"
+#include "engine/audio/analysis/RhythmAnalysis.h"
 #include "engine/media/FfmpegPtr.h"
 #include "engine/decode/readers/ClipReaderPool.h"
 
@@ -145,9 +145,9 @@ QList<double> detectOnsets(const drift::Project &project, const QString &trackId
     }
 
     QList<double> times;
-    const AudioBeatAnalysis analysis = AudioOnsets::analyze(mono.constData(), frames, kOnsetRate,
-                                                            static_cast<double>(firstUs) / drift::kUsPerSecond);
-    for (const AudioOnset &onset : analysis.onsets)
+    const QList<drift::RhythmOnset> onsets = drift::RhythmAnalysis::detectOnsets(
+        mono.constData(), frames, kOnsetRate, static_cast<double>(firstUs) / drift::kUsPerSecond);
+    for (const drift::RhythmOnset &onset : onsets)
         times.append(onset.seconds);
     return times;
 }

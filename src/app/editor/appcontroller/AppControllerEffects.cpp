@@ -611,18 +611,19 @@ void AppController::applyEffectTemplateInternal(int trackIndex, int clipIndex,
         if (sourceClip.timelineDuration > 0)
             syncPoints.append(sourceClip.timelineDuration);
     } else if (entry.sync == QLatin1String("onset")) {
-        for (const AudioOnset &onset : std::as_const(m_beatAnalysisRaw.onsets)) {
+        for (const drift::RhythmOnset &onset : std::as_const(m_beatAnalysisRaw.onsets)) {
             const drift::TimeUs at = drift::secondsToUs(onset.seconds);
             if (at >= clipStart && at < clipEnd)
                 syncPoints.append(at - clipStart);
         }
     } else {
         int beatIndex = 0;
-        for (double beatSeconds : std::as_const(m_beatAnalysisRaw.beats)) {
-            const drift::TimeUs at = drift::secondsToUs(beatSeconds);
+        const int firstDownbeat = m_beatAnalysisRaw.firstDownbeat();
+        for (const drift::RhythmBeat &beat : std::as_const(m_beatAnalysisRaw.beats)) {
+            const drift::TimeUs at = drift::secondsToUs(beat.seconds);
             if (at >= clipStart && at < clipEnd) {
                 if (entry.sync == QLatin1String("bar")) {
-                    const int rel = beatIndex - m_beatAnalysisRaw.firstDownbeat;
+                    const int rel = beatIndex - firstDownbeat;
                     if (rel >= 0 && rel % m_beatAnalysisRaw.beatsPerBar == 0)
                         syncPoints.append(at - clipStart);
                 } else {

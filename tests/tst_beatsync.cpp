@@ -1,7 +1,7 @@
 #include <QtTest>
 
 #include "core/edit/BeatCut.h"
-#include "engine/audio/analysis/AudioOnsets.h"
+#include "engine/audio/analysis/RhythmAnalysis.h"
 
 #include <cmath>
 #include <random>
@@ -64,15 +64,16 @@ void BeatSyncTest::tracksJitteredClickTrack()
     std::vector<double> truth;
     const std::vector<float> pcm = clickTrack(bpm, 30.0, 0.008, 0.05f, &truth);
 
-    const AudioBeatAnalysis a = AudioOnsets::analyze(pcm.data(), int(pcm.size()), kRate, 0.0);
+    const drift::RhythmMap a = drift::RhythmAnalysis::analyze(
+        {.mono = pcm.data(), .frameCount = int(pcm.size()), .sampleRate = kRate, .startSeconds = 0.0});
     QVERIFY2(std::abs(a.bpm - bpm) < bpm * 0.02, qPrintable(QStringLiteral("bpm %1").arg(a.bpm)));
     QVERIFY(a.beats.size() >= static_cast<qsizetype>(truth.size()) - 2);
 
     int matched = 0;
     for (const double t : truth) {
         double nearest = 1e9;
-        for (const double b : a.beats)
-            nearest = std::min(nearest, std::abs(b - t));
+        for (const drift::RhythmBeat &b : a.beats)
+            nearest = std::min(nearest, std::abs(b.seconds - t));
         if (nearest < 0.03)
             ++matched;
     }

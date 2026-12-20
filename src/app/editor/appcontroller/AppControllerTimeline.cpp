@@ -4853,19 +4853,19 @@ QList<double> AppController::beatTimes(const QString &unit, double minStrength) 
     const QString u = unit.trimmed().toLower();
 
     if (u == QLatin1String("onset")) {
-        for (const AudioOnset &o : m_beatAnalysisRaw.onsets) {
+        for (const drift::RhythmOnset &o : m_beatAnalysisRaw.onsets) {
             if (o.strength >= minStrength)
                 times.append(o.seconds);
         }
         return times;
     }
 
-    const QList<double> &beats = m_beatAnalysisRaw.beats;
+    const QList<double> beats = m_beatAnalysisRaw.beatTimes();
     if (u == QLatin1String("bar")) {
         const int per = qMax(1, m_beatAnalysisRaw.beatsPerBar);
         // Count bars from the detected downbeat, not from index 0, or every bar line lands on
         // whichever beat happened to be first in the analysed window.
-        const int first = qBound(0, m_beatAnalysisRaw.firstDownbeat, qMax(0, beats.size() - 1));
+        const int first = qBound(0, m_beatAnalysisRaw.firstDownbeat(), qMax(0, beats.size() - 1));
         for (int i = first; i < beats.size(); i += per)
             times.append(beats.at(i));
         return times;

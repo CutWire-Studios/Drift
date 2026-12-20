@@ -15,7 +15,7 @@
 
 #include "core/project/Project.h"
 #include "engine/audio/AudioMixer.h"
-#include "engine/audio/analysis/AudioOnsets.h"
+#include "engine/audio/analysis/RhythmAnalysis.h"
 #include "engine/ml/vision/detection/SceneDetect.h"
 #include "app/jobs/vision/SceneValues.h"
 
@@ -142,16 +142,16 @@ inline QList<drift::SceneRow> sceneRowsFromAnalysis(const drift::SceneAnalysis &
 // in music, live above 4 kHz.
 inline constexpr int kBeatAnalysisRate = 22050;
 
-// Mixes [startUs, +durUs) down to mono at kBeatAnalysisRate and runs onset/tempo detection.
+// Mixes [startUs, +durUs) down to mono at kBeatAnalysisRate and runs the rhythm analysis.
 //
 // `snap` must be a copy the caller owns: this runs off the GUI thread and the mixer would
 // otherwise race the live project.
 //
-// The mix is pulled a window at a time rather than allocated whole. AudioOnsets needs the mono
+// The mix is pulled a window at a time rather than allocated whole. RhythmAnalysis needs the mono
 // buffer contiguous, so that one stays, but holding the interleaved stereo alongside it doubled
 // the peak for no reason — at the ten-minute ceiling MCP allows that is 106 MB of scratch to
 // produce 53 MB of mono.
-inline AudioBeatAnalysis runBeatAnalysis(const drift::Project &snap, drift::TimeUs startUs,
+inline RhythmMap runBeatAnalysis(const drift::Project &snap, drift::TimeUs startUs,
                                   drift::TimeUs durUs, double startSeconds)
 {
     const int frames =
@@ -175,7 +175,10 @@ inline AudioBeatAnalysis runBeatAnalysis(const drift::Project &snap, drift::Time
         done += want;
     }
 
-    return AudioOnsets::analyze(mono.constData(), frames, kBeatAnalysisRate, startSeconds);
+    return RhythmAnalysis::analyze({.mono = mono.constData(),
+                                    .frameCount = frames,
+                                    .sampleRate = kBeatAnalysisRate,
+                                    .startSeconds = startSeconds});
 }
 
 } // namespace drift::mcpdetail

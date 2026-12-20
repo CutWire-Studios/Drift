@@ -159,6 +159,11 @@ target_include_directories(tst_beatsync PRIVATE ../src)
 target_link_libraries(tst_beatsync PRIVATE Qt6::Test Qt6::Core driftengine driftcore)
 drift_add_test(NAME BeatSync COMMAND tst_beatsync)
 
+qt_add_executable(tst_rhythm tst_rhythm.cpp)
+target_include_directories(tst_rhythm PRIVATE ../src)
+target_link_libraries(tst_rhythm PRIVATE Qt6::Test Qt6::Core driftengine driftcore)
+drift_add_test(NAME Rhythm COMMAND tst_rhythm)
+
 qt_add_executable(tst_input
     tst_input.cpp
     ../src/app/platform/Gamepad.h

@@ -44,7 +44,7 @@
 #include "core/edit/TimelineOps.h"
 #include "engine/addons/AddonRegistry.h"
 #include "engine/encode/writers/AudioFileWriter.h"
-#include "engine/audio/analysis/AudioOnsets.h"
+#include "engine/audio/analysis/RhythmAnalysis.h"
 #include "engine/ml/audio/AudioTagging.h"
 #include "engine/ml/audio/StemSeparator.h"
 #include "engine/ml/speech/transcription/CtcAligner.h"
@@ -2811,26 +2811,26 @@ QJsonObject McpController::beatPayload() const
         return err("not_found", QStringLiteral("No beat analysis yet — call detect_beats first"));
 
     QJsonArray beats;
-    for (double b : m_app->m_beatAnalysisRaw.beats) {
+    for (const drift::RhythmBeat &b : m_app->m_beatAnalysisRaw.beats) {
         if (beats.size() >= kMcpMaxBeats)
             break;
-        beats.append(round3(b));
+        beats.append(round3(b.seconds));
     }
 
     // Keep the strongest onsets when there are too many, then put them back in time order —
     // a truncation by time would silently hide the whole back half of the range.
-    QList<AudioOnset> onsets = m_app->m_beatAnalysisRaw.onsets;
+    QList<drift::RhythmOnset> onsets = m_app->m_beatAnalysisRaw.onsets;
     if (onsets.size() > kMcpMaxOnsets) {
         std::partial_sort(onsets.begin(), onsets.begin() + kMcpMaxOnsets, onsets.end(),
-                          [](const AudioOnset &a, const AudioOnset &b) {
+                          [](const drift::RhythmOnset &a, const drift::RhythmOnset &b) {
                               return a.strength > b.strength;
                           });
         onsets.resize(kMcpMaxOnsets);
         std::sort(onsets.begin(), onsets.end(),
-                  [](const AudioOnset &a, const AudioOnset &b) { return a.seconds < b.seconds; });
+                  [](const drift::RhythmOnset &a, const drift::RhythmOnset &b) { return a.seconds < b.seconds; });
     }
     QJsonArray onsetRows;
-    for (const AudioOnset &o : std::as_const(onsets)) {
+    for (const drift::RhythmOnset &o : std::as_const(onsets)) {
         onsetRows.append(QJsonObject{{QStringLiteral("at"), round3(o.seconds)},
                                      {QStringLiteral("s"), round2(o.strength)}});
     }
@@ -2841,7 +2841,7 @@ QJsonObject McpController::beatPayload() const
         {QStringLiteral("bpm"), round2(m_app->m_beatAnalysisRaw.bpm)},
         {QStringLiteral("confidence"), round2(m_app->m_beatAnalysisRaw.confidence)},
         {QStringLiteral("beatsPerBar"), m_app->m_beatAnalysisRaw.beatsPerBar},
-        {QStringLiteral("firstDownbeat"), m_app->m_beatAnalysisRaw.firstDownbeat},
+        {QStringLiteral("firstDownbeat"), m_app->m_beatAnalysisRaw.firstDownbeat()},
         {QStringLiteral("beats"), beats},
         {QStringLiteral("onsets"), onsetRows},
         {QStringLiteral("truncated"), beats.size() < m_app->m_beatAnalysisRaw.beats.size()
@@ -2854,9 +2854,9 @@ QJsonObject McpController::beatPayload() const
 QJsonObject McpController::detectBeats(double startSeconds, double durSeconds, bool force)
 {
     using namespace drift::mcp;
-    if (durSeconds < AudioOnsets::kMinAnalysisSec) {
+    if (durSeconds < drift::RhythmAnalysis::kMinAnalysisSec) {
         return err("bad_args", QStringLiteral("duration must be >= %1 seconds to find a tempo")
-                                   .arg(AudioOnsets::kMinAnalysisSec));
+                                   .arg(drift::RhythmAnalysis::kMinAnalysisSec));
     }
     if (durSeconds > kMcpMaxBeatSeconds) {
         return err("bad_args",
@@ -2892,7 +2892,7 @@ QJsonObject McpController::detectBeats(double startSeconds, double durSeconds, b
     const drift::Project snap = m_app->m_project;
     const QByteArray fingerprint = m_app->audioLayoutFingerprint();
 
-    auto analysis = std::make_shared<AudioBeatAnalysis>();
+    auto analysis = std::make_shared<drift::RhythmMap>();
     QEventLoop loop;
     (void)QtConcurrent::run([snap, startUs, durUs, start, analysis, &loop]() {
         *analysis = runBeatAnalysis(snap, startUs, durUs, start);
@@ -3661,12 +3661,12 @@ QJsonObject McpController::waveformImage(const QString &mode, int trackIndex, in
             in.silence.append({r.start, r.end});
 
         if (!m_app->m_beatAnalysis.isEmpty() && m_app->audioLayoutFingerprint() == m_app->m_beatAudioFingerprint) {
-            for (const AudioOnset &o : m_app->m_beatAnalysisRaw.onsets)
+            for (const drift::RhythmOnset &o : m_app->m_beatAnalysisRaw.onsets)
                 if (o.seconds >= start && o.seconds <= start + dur)
                     in.onsets.append(o.seconds);
-            for (double b : m_app->m_beatAnalysisRaw.beats)
-                if (b >= start && b <= start + dur)
-                    in.beats.append(b);
+            for (const drift::RhythmBeat &b : m_app->m_beatAnalysisRaw.beats)
+                if (b.seconds >= start && b.seconds <= start + dur)
+                    in.beats.append(b.seconds);
         }
     }
 
@@ -4921,15 +4921,15 @@ QJsonObject McpController::renderAudioSheet(const AudioSheetJob &job, QImage *sh
         }
     }
 
-    if (audio.duration >= AudioOnsets::kMinAnalysisSec) {
-        const AudioBeatAnalysis beats = runBeatAnalysis(audio.snap, drift::secondsToUs(audio.start),
+    if (audio.duration >= drift::RhythmAnalysis::kMinAnalysisSec) {
+        const drift::RhythmMap beats = runBeatAnalysis(audio.snap, drift::secondsToUs(audio.start),
                                                         drift::secondsToUs(audio.duration), audio.start);
         if (beats.bpm > 0.0) {
             in.bpm = beats.bpm;
-            in.beats = beats.beats;
+            in.beats = beats.beatTimes();
             const int per = qMax(1, beats.beatsPerBar);
-            for (int i = qBound(0, beats.firstDownbeat, qMax(0, beats.beats.size() - 1)); i < beats.beats.size(); i += per)
-                in.downbeats.append(beats.beats.at(i));
+            for (int i = qBound(0, beats.firstDownbeat(), qMax(0, in.beats.size() - 1)); i < in.beats.size(); i += per)
+                in.downbeats.append(in.beats.at(i));
         }
     }
 

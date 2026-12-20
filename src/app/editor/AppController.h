@@ -3,7 +3,7 @@
 #include "core/base/Expected.h"
 #include "core/edit/TimelineOps.h"
 #include "core/edit/commands/ProjectCommands.h"
-#include "engine/audio/analysis/AudioOnsets.h"
+#include "engine/audio/analysis/RhythmAnalysis.h"
 #include "engine/media/thumbnails/FilmstripTileCache.h"
 #include "engine/media/waveforms/WaveformBlockCache.h"
 #include "app/bin/AssetView.h"
@@ -1233,7 +1233,7 @@ public:
     Q_INVOKABLE int importClipChapters(int trackIndex, int clipIndex);
     // Beat tracking on one clip's own audio, ignoring the rest of the mix. A failure comes back as
     // {error, message} in `failure`; the analysis is empty then. Blocks in a nested event loop.
-    AudioBeatAnalysis analyzeClipBeats(const QString &clipId, QVariantMap *failure);
+    drift::RhythmMap analyzeClipBeats(const QString &clipId, QVariantMap *failure);
     // Markers on every `every`-th beat of the clip, counted from its bar lines; every <= 0 is one per
     // bar. Returns {added, beats, bpm, confidence} or {error, message}. One undo step.
     QVariantMap addBeatMarkersForClip(const QString &clipId, int every);
@@ -2646,7 +2646,7 @@ protected:
     // Same idea after a reorder: fx.N.* indices move with the effect.
     void remapKeyframeGraphPropertiesForEffectMove(int fromIndex, int toIndex, bool audio = false);
     // Publishes a finished beat analysis into m_beatAnalysis / m_beatSnapTargets.
-    void applyBeatAnalysis(const AudioBeatAnalysis &analysis, double startSeconds, double durSeconds,
+    void applyBeatAnalysis(const drift::RhythmMap &analysis, double startSeconds, double durSeconds,
                            const QByteArray &fingerprint);
     void loadAssetFavorites();
     void saveAssetFavorites(const QString &tabId);
@@ -2908,7 +2908,7 @@ protected:
     // batch that is rolled back can put it back.
     struct BeatState
     {
-        AudioBeatAnalysis raw;
+        drift::RhythmMap raw;
         BeatAnalysisView analysis;
         QList<drift::TimeUs> snapTargets;
         QByteArray fingerprint;
@@ -3300,7 +3300,7 @@ protected:
 
     // Beat detection. Only one range is live at a time, so this needs no cache — just a
     // generation counter so a job whose range the user has since left is dropped on arrival.
-    AudioBeatAnalysis m_beatAnalysisRaw; // kept so snap targets can be rebuilt per layer
+    drift::RhythmMap m_beatAnalysisRaw; // kept so snap targets can be rebuilt per layer
     BeatAnalysisView m_beatAnalysis;     // the same result, shaped for QML
     bool m_beatAnalysisRunning = false;
     quint64 m_beatAnalysisGeneration = 0;

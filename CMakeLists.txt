@@ -633,6 +633,7 @@ add_library(driftcore ${DRIFT_LIB_TYPE}
     src/core/project/SubtitleCue.cpp
     src/core/project/SubtitleTiming.h
     src/core/project/SubtitleTiming.cpp
+    src/core/project/RhythmMap.h
     src/core/project/Transcript.h
     src/core/project/Transcript.cpp
     src/core/project/GuideSet.h
@@ -990,8 +991,8 @@ add_library(driftengine ${DRIFT_LIB_TYPE}
     src/engine/audio/analysis/LoudnessMeter.cpp
     src/engine/media/waveforms/WaveformBlockCache.h
     src/engine/media/waveforms/WaveformBlockCache.cpp
-    src/engine/audio/analysis/AudioOnsets.h
-    src/engine/audio/analysis/AudioOnsets.cpp
+    src/engine/audio/analysis/RhythmAnalysis.h
+    src/engine/audio/analysis/RhythmAnalysis.cpp
     src/engine/audio/analysis/AudioEvents.h
     src/engine/audio/analysis/AudioEvents.cpp
     src/engine/audio/analysis/AudioSync.h
