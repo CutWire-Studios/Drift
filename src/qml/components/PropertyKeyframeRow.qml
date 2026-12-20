@@ -207,6 +207,9 @@ Column {
     readonly property bool scrubLocked: EditorState.playing
                                         && (!editableWhilePlaying || animated || EditorState.recordKeyframes)
     property real scrubStart: 0
+    property real sliderStart: 0
+    property real partnerStart: 0
+    property bool offsetDrag: false
 
     function limitValue(v) {
         if (useSlider && !turns) {
@@ -227,6 +230,23 @@ Column {
                                                     aspectPartnerKey, EditorState.inspectorPlayheadSeconds,
                                                     aspectPartnerDef)
         aspectRatio = own > 0 ? partner / own : 1
+        partnerStart = partner
+    }
+
+    // Alt-drag of a slider on an animated property shifts every key by the drag's delta instead
+    // of keying at the playhead. Alt is read at press so the mode cannot flip mid-drag.
+    function previewSliderValue(v) {
+        if (!offsetDrag) {
+            EditorState.previewSetClipKeyframe(EditorState.selectedTrack, EditorState.selectedClip,
+                                               propDef.key, EditorState.playheadSeconds, v)
+            previewPartner(v)
+            return
+        }
+        const deltas = {}
+        deltas[propDef.key] = v - sliderStart
+        if (aspectPartnerKey !== "")
+            deltas[aspectPartnerKey] = Math.max(0.05, Math.min(1, v * aspectRatio)) - partnerStart
+        EditorState.previewOffsetClipKeyframes(EditorState.selectedTrack, EditorState.selectedClip, deltas)
     }
 
     function previewPartner(v) {
@@ -783,10 +803,7 @@ Column {
                     }
                     const v = root.turns ? root.sliderTurns * 360 + value : value
                     root.liveValue = v
-                    EditorState.previewSetClipKeyframe(
-                        EditorState.selectedTrack, EditorState.selectedClip, root.propDef.key,
-                        EditorState.playheadSeconds, v)
-                    root.previewPartner(v)
+                    root.previewSliderValue(v)
                 }
                 onPressedChanged: {
                     if (pressed) {
@@ -794,10 +811,13 @@ Column {
                         root.sliderTurns = root.shownTurns
                         root.editing = true
                         root.liveValue = root.turns ? root.sliderTurns * 360 + value : value
+                        root.sliderStart = root.liveValue
+                        root.offsetDrag = root.animated && (EditorState.keyboardModifiers() & Qt.AltModifier) !== 0
                         EditorState.showKeyframeGraphProperty(root.propDef.key)
                         EditorState.beginPreviewDrag(qsTr("Edit %1").arg(root.propDef.label))
                     } else {
                         EditorState.commitPreviewDrag()
+                        root.offsetDrag = false
                         root.editing = false
                     }
                 }
