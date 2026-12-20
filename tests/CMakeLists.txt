@@ -465,7 +465,13 @@ endif()
 # Links driftapp like tst_mcp_golden, so the app controllers are compiled once, in driftapp.
 qt_add_executable(tst_mcp tst_mcp.cpp)
 target_include_directories(tst_mcp PRIVATE ../src)
-target_link_libraries(tst_mcp PRIVATE Qt6::Test Qt6::Gui Qt6::Quick Qt6::Network Qt6::Multimedia Qt6::Concurrent drifttestapp driftapp driftcore driftengine driftsurfaces)
+# drifttestapp is repeated after driftapp on purpose. driftapp's McpServer.cpp and McpMarket.cpp
+# reference handleJsonRpc and MarketSourceBrowser, which the app gets from the drift executable's
+# own sources and a test only gets from drifttestapp. CMake orders a dependency before its
+# dependents, so with DRIFT_LIB_TYPE=STATIC the linker has already passed those archive members
+# when driftapp asks for them; naming it again gives the linker a second look. Shared builds
+# resolve this without help, which is why CI does not see it.
+target_link_libraries(tst_mcp PRIVATE Qt6::Test Qt6::Gui Qt6::Quick Qt6::Network Qt6::Multimedia Qt6::Concurrent drifttestapp driftapp driftcore driftengine driftsurfaces drifttestapp)
 target_compile_definitions(tst_mcp PRIVATE DRIFT_VERSION="${PROJECT_VERSION}"
     DRIFT_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")
 qt_add_resources(tst_mcp "procedural_docs"
@@ -506,7 +512,8 @@ drift_add_test(NAME Json COMMAND tst_json)
 # every app controller (and the tst_mcp source list's dispatcher and MCP controller) is already in.
 qt_add_executable(tst_mcp_golden tst_mcp_golden.cpp)
 target_include_directories(tst_mcp_golden PRIVATE ../src)
-target_link_libraries(tst_mcp_golden PRIVATE Qt6::Test Qt6::Gui Qt6::Quick Qt6::Multimedia Qt6::Concurrent Qt6::Network drifttestapp driftapp driftcore driftengine)
+# Repeated drifttestapp, for the reason given above tst_mcp.
+target_link_libraries(tst_mcp_golden PRIVATE Qt6::Test Qt6::Gui Qt6::Quick Qt6::Multimedia Qt6::Concurrent Qt6::Network drifttestapp driftapp driftcore driftengine drifttestapp)
 target_compile_definitions(tst_mcp_golden PRIVATE DRIFT_VERSION="${PROJECT_VERSION}"
     DRIFT_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")
 drift_add_test(NAME McpGolden COMMAND tst_mcp_golden)
