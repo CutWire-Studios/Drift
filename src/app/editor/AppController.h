@@ -1980,7 +1980,9 @@ public:
     // params whose keys live on several channel tracks (colour ".r/.g/.b/.a", vec2 ".x/.y").
     Q_INVOKABLE void removeClipChannelKeyframes(int trackIndex, int clipIndex, const QString &prop,
                                                 double atSeconds, const QStringList &suffixes);
-    Q_INVOKABLE void removeClipKeyframe(int trackIndex, int clipIndex, const QString &prop, double atSeconds);
+    // False when no key sits within kKeyframeToleranceUs of atSeconds, so a caller can say so
+    // rather than report a removal that did not happen.
+    Q_INVOKABLE bool removeClipKeyframe(int trackIndex, int clipIndex, const QString &prop, double atSeconds);
     Q_INVOKABLE bool previewMoveClipKeyframe(int trackIndex, int clipIndex, const QString &prop,
                                              double fromSeconds, double toSeconds, double value);
     // Shifts every key of each animated prop in `deltas` (prop -> value delta) by that delta. The

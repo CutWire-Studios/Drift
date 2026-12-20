@@ -107,7 +107,7 @@ struct glz::json_schema<drift::mcp::RemoveKeyframeArgs>
     schema track = drift::mcp::kClipRefTrack;
     schema index = drift::mcp::kClipRefIndex;
     schema prop = kAnimProp;
-    schema at{.description = "Timeline seconds of the key to delete"};
+    schema at{.description = "Timeline seconds of the key to delete, within 1/30 s of it"};
 };
 
 template <>
@@ -307,9 +307,9 @@ void addKeyframesOps(QList<RegisteredOp> &ops)
         .name = "remove_keyframe",
         .toolbox = "keyframes",
         .when = "Delete a key",
-        .description = "Remove the keyframe NEAREST to `at` — there is no distance limit, so a time that misses "
-                       "every key still deletes the closest one. Confirm the exact key time with list_keyframes "
-                       "first. A prop with no keys fails not_found (so do the other per-key ops).",
+        .description = "Remove the keyframe nearest to `at`, within 1/30 s of it. A time further than that from "
+                       "every key removes nothing and fails not_found, as does a prop with no keys at all (so do "
+                       "the other per-key ops). Confirm the exact key time with list_keyframes first.",
         .destructive = true,
     }));
     ops.append(makeOp<&McpDispatcher::opSetKeyframeInterpolation>({

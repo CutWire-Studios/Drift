@@ -323,6 +323,7 @@ private slots:
     void setVolumeRoundTrips();
     void adjustVolumeShiftsWholeCurve();
     void writingAtAKeyframeReadbackTimeReusesTheKey();
+    void removeKeyframeReportsAMiss();
     void keyframeWritesStayInsideTheClip();
     void keyframeEasingThroughMcp();
     void bulkSmoothKeyframesAndUnlinkedTangents();
@@ -7329,6 +7330,50 @@ void McpTest::normalizeVolumeIsRelativeAndIdempotent()
     QVERIFY2(qAbs(second.value(QStringLiteral("measured_lufs")).toDouble() + 20.0) < 1.0,
              qPrintable(QStringLiteral("measured %1 after normalising to -20")
                             .arg(second.value(QStringLiteral("measured_lufs")).toDouble())));
+}
+
+// removeClipKeyframe gives up beyond 1/30 s of `at`, which the op used to swallow: a miss replied
+// ok and removed nothing, so a caller could not tell a deletion from a no-op.
+void McpTest::removeKeyframeReportsAMiss()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    drift::mcp::McpDispatcher dispatcher(&state);
+    const QString id = dispatcher.applyOne(QStringLiteral("add_text"),
+                                           {{QStringLiteral("text"), QStringLiteral("k")}, {QStringLiteral("at"), 0.0}})
+                           .value(QStringLiteral("id")).toString();
+    QVERIFY(!id.isEmpty());
+    const auto keyCount = [&] {
+        return dispatcher
+            .applyOne(QStringLiteral("list_keyframes"),
+                      {{QStringLiteral("clip"), id}, {QStringLiteral("prop"), QStringLiteral("opacity")}})
+            .value(QStringLiteral("keys")).toArray().size();
+    };
+    for (const double at : {0.0, 1.0}) {
+        QVERIFY(dispatcher
+                    .applyOne(QStringLiteral("set_keyframe"),
+                              {{QStringLiteral("clip"), id}, {QStringLiteral("prop"), QStringLiteral("opacity")},
+                               {QStringLiteral("at"), at}, {QStringLiteral("value"), 0.5}})
+                    .value(QStringLiteral("ok")).toBool());
+    }
+    const int before = keyCount();
+    QVERIFY(before >= 2);
+
+    // 3 s is far from both keys: nothing goes, and the reply says so.
+    const QJsonObject missed = dispatcher.applyOne(QStringLiteral("remove_keyframe"),
+                                                   {{QStringLiteral("clip"), id},
+                                                    {QStringLiteral("prop"), QStringLiteral("opacity")},
+                                                    {QStringLiteral("at"), 3.0}});
+    QCOMPARE(missed.value(QStringLiteral("error")).toString(), QStringLiteral("not_found"));
+    QCOMPARE(keyCount(), before);
+
+    // A time on a key still removes it.
+    const QJsonObject hit = dispatcher.applyOne(QStringLiteral("remove_keyframe"),
+                                                {{QStringLiteral("clip"), id},
+                                                 {QStringLiteral("prop"), QStringLiteral("opacity")},
+                                                 {QStringLiteral("at"), 1.0}});
+    QVERIFY2(hit.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(hit).toJson(QJsonDocument::Compact)));
+    QCOMPARE(keyCount(), before - 1);
 }
 
 // Times come back over MCP rounded to 3 decimals, so a caller that reads a keyframe's time and

@@ -193,28 +193,28 @@ void AppController::removeClipChannelKeyframes(int trackIndex, int clipIndex, co
     finishEdit(tr("Keyframe removed"));
 }
 
-void AppController::removeClipKeyframe(int trackIndex, int clipIndex, const QString &prop, double atSeconds)
+bool AppController::removeClipKeyframe(int trackIndex, int clipIndex, const QString &prop, double atSeconds)
 {
     if (trackIndex < 0 || trackIndex >= m_project.tracks().size())
-        return;
+        return false;
     // "fx.<i>.<param>" addresses the effect stack, which now lives on the adjustment
     // linked to this clip. Transform props are untouched by this.
     redirectToKeyframeHost(&trackIndex, &clipIndex, prop);
 
     drift::Track &track = m_project.tracks()[trackIndex];
     if (clipIndex < 0 || clipIndex >= track.clips.size())
-        return;
+        return false;
 
     drift::Clip &clip = track.clips[clipIndex];
     drift::KeyframeTrack<double> *kt = keyframeTrackForProp(clip, prop, /*createIfMissing=*/false);
     if (!kt)
-        return;
+        return false;
 
     const drift::Project before = m_project;
     const drift::TimeUs rel = clipRelativeUs(clip, drift::secondsToUs(atSeconds));
     const drift::TimeUs nearest = kt->nearestKeyframe(rel, drift::kKeyframeToleranceUs);
     if (nearest < 0)
-        return;
+        return false;
     kt->removeKeyframe(nearest);
     if (m_positionLinked && (prop == QLatin1String("positionX") || prop == QLatin1String("positionY"))) {
         const QString otherProp = (prop == QLatin1String("positionX")) ? QStringLiteral("positionY") : QStringLiteral("positionX");
@@ -227,6 +227,7 @@ void AppController::removeClipKeyframe(int trackIndex, int clipIndex, const QStr
     }
     pushProjectEdit(before, tr("Remove keyframe"));
     finishEdit(tr("Keyframe removed"));
+    return true;
 }
 
 bool AppController::previewMoveClipKeyframe(int trackIndex, int clipIndex, const QString &prop,

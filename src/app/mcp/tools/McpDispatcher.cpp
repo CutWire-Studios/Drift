@@ -3361,7 +3361,9 @@ QJsonObject McpDispatcher::opRemoveKeyframe(const RemoveKeyframeArgs &args)
         return err("bad_args", QStringLiteral("prop required"));
     if (m_controller->clipKeyframes(ref.track, ref.clip, prop).isEmpty())
         return err("not_found", QStringLiteral("%1 has no keyframes on \"%2\"").arg(ref.id, prop));
-    m_controller->removeClipKeyframe(ref.track, ref.clip, prop, args.at);
+    if (!m_controller->removeClipKeyframe(ref.track, ref.clip, prop, args.at))
+        return err("not_found", QStringLiteral("%1 has no key within 1/30 s of %2 on \"%3\"")
+                                    .arg(ref.id).arg(args.at).arg(prop));
     return ok({{QStringLiteral("prop"), prop}});
 }
 
