@@ -10,6 +10,13 @@ struct glz::meta<drift::mcp::BeatUnit>
 };
 
 template <>
+struct glz::meta<drift::mcp::RhythmPart>
+{
+    using enum drift::mcp::RhythmPart;
+    static constexpr auto value = glz::enumerate(beats, onsets, hits, sections, drops, energy);
+};
+
+template <>
 struct glz::meta<drift::mcp::SilenceMethod>
 {
     using enum drift::mcp::SilenceMethod;
@@ -53,7 +60,44 @@ struct glz::json_schema<drift::mcp::DetectBeatsArgs>
 {
     schema start{.description = "Range start in timeline seconds", .defaultValue = 0.0};
     schema duration{.description = "Range length in seconds", .minimum = 4.0, .maximum = 600.0};
-    schema force{.description = "Re-analyse even when this exact range is already cached"};
+    schema force{.description = "Re-analyse the music file even when a current analysis is already stored"};
+    schema include_onsets{.description = "Also return the onsets [{at, s}] in the range (can be hundreds); onsetCount is always returned", .defaultValue = false};
+};
+
+template <>
+struct glz::json_schema<drift::mcp::AnalyzeRhythmArgs>
+{
+    schema clip = drift::mcp::kClipRefClip;
+    schema track = drift::mcp::kClipRefTrack;
+    schema index = drift::mcp::kClipRefIndex;
+    schema source{.description = "A media file by asset id or path; times are then seconds in the file, not on the timeline"};
+    schema parts{.description = "Arrays to return besides the summary. Default beats, sections and drops; onsets, hits and energy are large."};
+    schema force{.description = "Re-analyse even when a current analysis is stored"};
+};
+
+template <>
+struct glz::json_schema<drift::mcp::CorrectBeatsArgs>
+{
+    schema clip = drift::mcp::kClipRefClip;
+    schema track = drift::mcp::kClipRefTrack;
+    schema index = drift::mcp::kClipRefIndex;
+    schema source{.description = "A media file by asset id or path; times are then seconds in the file"};
+    schema shift{.description = "Move the whole grid by this many seconds (timeline seconds), added to any earlier shift", .minimum = -10.0, .maximum = 10.0};
+    schema tempo_scale{.description = "0.5 keeps every other beat (half tempo), 2 adds a beat between each pair (double tempo), 1 goes back to the detected tempo", .minimum = 0.5, .maximum = 2.0};
+    schema add{.description = "Beats to add, in seconds; a time next to an existing beat is ignored, one where a beat was removed brings it back", .maxItems = 500};
+    schema remove{.description = "Beats to remove, in seconds; each takes the nearest beat within a quarter of the beat interval", .maxItems = 500};
+    schema downbeat_shift{.description = "Move the bar line by this many beats (positive later), added to any earlier shift", .minimum = -16, .maximum = 16};
+    schema beats_per_bar{.description = "Meter: 2 to 12 beats per bar, or 0 for the detected one", .minimum = 0, .maximum = 12};
+    schema reset{.description = "Drop every earlier correction before applying these", .defaultValue = false};
+};
+
+template <>
+struct glz::json_schema<drift::mcp::SetBeatSourceArgs>
+{
+    schema clip = drift::mcp::kClipRefClip;
+    schema track = drift::mcp::kClipRefTrack;
+    schema index = drift::mcp::kClipRefIndex;
+    schema automatic{.description = "Go back to the automatic choice (the file with the most audio on the audio tracks) instead of naming a clip", .defaultValue = false};
 };
 
 template <>
@@ -334,16 +378,58 @@ void addAudioOps(QList<RegisteredOp> &ops)
         .name = "detect_beats",
         .toolbox = "audio",
         .when = "Find the tempo",
-        .description = "Detect beats and onsets over a range of the mixed timeline. BLOCKS until done (a few "
-                       "seconds for a long range) and returns bpm, confidence, beatsPerBar, firstDownbeat, "
-                       "beats (absolute timeline seconds) and onsets [{at, s}] where s is 0..1 strength. "
-                       "duration must be at least 4 seconds and at most 600. WARNING: bpm 0 means no trustworthy "
-                       "tempo was found — the beats array is then empty, but onsets are still valid and "
-                       "unit:\"onset\" works everywhere a grid is accepted. Re-running the same range returns "
-                       "the cached result with cached:true unless force is set. The result is transient: any "
-                       "edit that changes the mix drops it. Returns error conflict when the editor is already "
-                       "analysing. Long lists are trimmed to 2000 beats / 500 strongest onsets, flagged as "
-                       "truncated. Call set_beat_layers next to make these beats snap targets.",
+        .description = "Find the beat grid of the timeline's music. The grid comes from the music FILE (the clip set by "
+                       "set_beat_source, else the file with the most audio on the audio tracks), analysed once and saved "
+                       "in the project with the user's corrections, then laid onto the timeline through each clip's trim, "
+                       "speed and position — moving or trimming clips re-maps it without analysing again. With no such "
+                       "clip it renders the mix over the range instead (not saved). BLOCKS while a new file is analysed "
+                       "(a few seconds). Returns bpm, confidence, beatsPerBar, beats and downbeats (timeline seconds in "
+                       "[start, start+duration)), salience (0..1 per beat, parallel to beats: bar lines and accents "
+                       "score high), firstDownbeat (index into beats), onsetCount, and onsets [{at, s}] only with "
+                       "include_onsets. duration 4 to 600. WARNING: bpm 0 means no trustworthy tempo — beats is empty, "
+                       "but unit:\"onset\" still works everywhere a grid is accepted. cached:true means the file was "
+                       "already analysed (force re-analyses). Returns conflict when an analysis is already running. Long "
+                       "lists are trimmed to 2000 beats / 500 strongest onsets, flagged as truncated. Call "
+                       "set_beat_layers next to make these beats snap targets. See analyze_rhythm for sections, drops, "
+                       "hits and energy and correct_beats to fix the grid.",
+    }));
+    ops.append(makeOp<&McpDispatcher::opAnalyzeRhythm>({
+        .name = "analyze_rhythm",
+        .toolbox = "audio",
+        .when = "Beats, sections, drops, hits",
+        .description = "The full rhythm map of a clip's music file with the user's corrections applied. With clip: that "
+                       "clip's part of the file in timeline seconds. With source (asset id or path): the whole file in "
+                       "file seconds. With neither: the beat source's grid on the timeline. Analyses the file first when "
+                       "needed (BLOCKS a few seconds). Always returns {rhythmic, bpm, confidence, beatsPerBar, "
+                       "detector, corrected, start, duration, times}; parts picks arrays: beats {t, salience, bar "
+                       "(-1 before the first bar line), beat (0 = downbeat)} + downbeats; onsets {t, s}; hits "
+                       "{kick|snare|hat: {t, s}}; sections [{start, end, kind, group, energy}]; drops [t]; energy "
+                       "{rate, start, values} (0..1). Default beats, sections and drops. rhythmic:false means no steady "
+                       "beat (ambient, speech): beats is empty, the rest still works.",
+        .idempotent = true,
+    }));
+    ops.append(makeOp<&McpDispatcher::opCorrectBeats>({
+        .name = "correct_beats",
+        .toolbox = "audio",
+        .when = "Fix a wrong beat grid",
+        .description = "Correct the saved beat grid of a music file: shift the grid, half or double the tempo, add or "
+                       "remove single beats, move the bar line (downbeat_shift) or set the meter (beats_per_bar). Names "
+                       "the file by clip (times are timeline seconds), by source (file seconds), or neither for the beat "
+                       "source. Analyses the file first when needed. shift and downbeat_shift add to what was set before; "
+                       "tempo_scale and beats_per_bar replace it; reset clears everything first. Corrections survive "
+                       "re-analysis of the same file and apply to every clip that plays it. Returns {bpm, beatsPerBar, "
+                       "beats, corrections, ignored_add, ignored_remove} — ignored times matched no beat to remove or "
+                       "already had one. One undo step. Check the result with analyze_rhythm or detect_beats.",
+    }));
+    ops.append(makeOp<&McpDispatcher::opSetBeatSource>({
+        .name = "set_beat_source",
+        .toolbox = "audio",
+        .when = "Pick the music clip",
+        .description = "Choose the clip whose file drives the beat grid (detect_beats, snapping, effect templates), when "
+                       "the automatic choice — the file with the most audio on the audio tracks — is not the music. "
+                       "automatic:true goes back to it. Saved with the project; one undo step. Returns {picked, source, "
+                       "mode}: source is the clip now driving the grid, mode \"mix\" when none is (the grid then "
+                       "renders the mix).",
     }));
     ops.append(makeOp<&McpDispatcher::opSetBeatLayers>({
         .name = "set_beat_layers",
@@ -394,7 +480,7 @@ void addAudioOps(QList<RegisteredOp> &ops)
         .when = "Beat markers on a music clip",
         .description = "Mark the beats of ONE audio or video clip (its own sound, not the mix) as project markers. "
                        "BLOCKS a few seconds; no detect_beats needed. every: 1 each beat, 2 each second beat, 0 one "
-                       "per bar, counted from the first bar line. Clip 4 to 600 s. Returns {added, beats, bpm, "
+                       "per bar, counted from the first bar line. Uses the saved, corrected grid of the clip's file. Returns {added, beats, bpm, "
                        "confidence}; not_found when no steady beat. One undo step.",
     }));
     ops.append(makeOp<&McpDispatcher::opAutoCutToBeat>({
@@ -430,7 +516,8 @@ void addAudioOps(QList<RegisteredOp> &ops)
         .name = "clear_beat_analysis",
         .toolbox = "audio",
         .when = "Drop the beat grid",
-        .description = "Clear the transient beat analysis so the next detect_beats is not cached.",
+        .description = "Hide the beat grid and its snap layers. The analysed rhythm and the corrections stay in the project, "
+                       "so the next detect_beats returns at once.",
         .destructive = true,
     }));
     ops.append(makeOp<&McpDispatcher::opDetectSilence>({

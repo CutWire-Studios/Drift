@@ -5451,7 +5451,75 @@ QJsonObject McpDispatcher::opGetWaveform(const GetWaveformArgs &args)
 
 QJsonObject McpDispatcher::opDetectBeats(const DetectBeatsArgs &args)
 {
-    return m_controller->mcp()->detectBeats(args.start.value_or(0.0), args.duration, args.force.value_or(false));
+    return m_controller->mcp()->detectBeats(args.start.value_or(0.0), args.duration, args.force.value_or(false),
+                                            args.include_onsets.value_or(false));
+}
+
+QJsonObject McpDispatcher::opAnalyzeRhythm(const AnalyzeRhythmArgs &args)
+{
+    QString clip;
+    if (args.clip || args.track || args.index) {
+        const ClipRef ref = resolveClip(clipRef(args));
+        if (!ref.valid())
+            return clipRefError(clipRef(args));
+        clip = ref.id;
+    }
+    if (!clip.isEmpty() && args.source)
+        return err("bad_args", QStringLiteral("Pass clip or source, not both"));
+    QStringList parts;
+    if (args.parts) {
+        static const char *const names[] = {"beats", "onsets", "hits", "sections", "drops", "energy"};
+        for (const RhythmPart part : *args.parts)
+            parts.append(QLatin1String(names[static_cast<int>(part)]));
+    } else {
+        parts = {QStringLiteral("beats"), QStringLiteral("sections"), QStringLiteral("drops")};
+    }
+    return m_controller->mcp()->analyzeRhythm(clip, args.source.value_or(QString()), parts, args.force.value_or(false));
+}
+
+QJsonObject McpDispatcher::opCorrectBeats(const CorrectBeatsArgs &args)
+{
+    QString clip;
+    if (args.clip || args.track || args.index) {
+        const ClipRef ref = resolveClip(clipRef(args));
+        if (!ref.valid())
+            return clipRefError(clipRef(args));
+        clip = ref.id;
+    }
+    if (!clip.isEmpty() && args.source)
+        return err("bad_args", QStringLiteral("Pass clip or source, not both"));
+    if (args.tempo_scale && *args.tempo_scale != 0.5 && *args.tempo_scale != 1.0 && *args.tempo_scale != 2.0)
+        return err("bad_args", QStringLiteral("tempo_scale is 0.5, 1 or 2"));
+    if (args.beats_per_bar && *args.beats_per_bar == 1)
+        return err("bad_args", QStringLiteral("beats_per_bar is 2 to 12, or 0 for the detected meter"));
+
+    drift::RhythmCorrectionEdit edit;
+    edit.shift = args.shift.value_or(0.0);
+    edit.tempoScale = args.tempo_scale;
+    edit.downbeatShift = args.downbeat_shift.value_or(0);
+    edit.beatsPerBar = args.beats_per_bar;
+    edit.reset = args.reset.value_or(false);
+    for (const double t : args.add.value_or(std::vector<double>()))
+        edit.add.append(t);
+    for (const double t : args.remove.value_or(std::vector<double>()))
+        edit.remove.append(t);
+    return m_controller->mcp()->correctBeats(clip, args.source.value_or(QString()), edit, false);
+}
+
+QJsonObject McpDispatcher::opSetBeatSource(const SetBeatSourceArgs &args)
+{
+    QString clip;
+    if (args.clip || args.track || args.index) {
+        const ClipRef ref = resolveClip(clipRef(args));
+        if (!ref.valid())
+            return clipRefError(clipRef(args));
+        clip = ref.id;
+    }
+    if (clip.isEmpty() && !args.automatic.value_or(false))
+        return err("bad_args", QStringLiteral("Pass a clip, or automatic:true"));
+    if (!clip.isEmpty() && args.automatic.value_or(false))
+        return err("bad_args", QStringLiteral("Pass a clip or automatic:true, not both"));
+    return m_controller->mcp()->setBeatSource(clip);
 }
 
 QJsonObject McpDispatcher::opSetBeatLayers(const SetBeatLayersArgs &args)

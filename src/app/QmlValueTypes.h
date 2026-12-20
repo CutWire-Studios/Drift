@@ -2591,6 +2591,20 @@ struct BeatOnsetViewQml
     QML_VALUE_TYPE(beatOnsetView)
 };
 
+struct BeatSectionViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(BeatSectionView)
+    QML_VALUE_TYPE(beatSectionView)
+};
+
+struct BeatHitViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(BeatHitView)
+    QML_VALUE_TYPE(beatHitView)
+};
+
 struct BeatAnalysisViewQml
 {
     Q_GADGET

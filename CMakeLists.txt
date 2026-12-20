@@ -1727,6 +1727,7 @@ target_sources(driftapp PRIVATE
     src/app/editor/appcontroller/AppControllerKeyframes.cpp
     src/app/editor/appcontroller/AppControllerEffects.cpp
     src/app/editor/appcontroller/AppControllerTracks.cpp
+    src/app/editor/appcontroller/AppControllerRhythm.cpp
     src/app/editor/appcontroller/AppControllerTitleTemplates.cpp
     src/app/editor/keymap/Keymap.h
     src/app/editor/keymap/Keymap.cpp

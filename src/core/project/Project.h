@@ -302,7 +302,8 @@ public:
     const QList<SourceRhythm> &rhythm() const { return m_rhythm; }
     QList<SourceRhythm> &rhythm() { return m_rhythm; }
     const SourceRhythm *rhythmForPath(const QString &path) const;
-    SourceRhythm *rhythmForPath(const QString &path);
+    // For a write: detaches the list first, so an undo snapshot taken before it is left alone.
+    SourceRhythm *editableRhythmForPath(const QString &path);
     QString beatSourceClipId() const { return m_beatSourceClipId; }
     void setBeatSourceClipId(const QString &id) { m_beatSourceClipId = id; }
 

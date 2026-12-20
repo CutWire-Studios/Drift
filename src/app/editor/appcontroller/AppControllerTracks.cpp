@@ -2280,45 +2280,6 @@ QByteArray AppController::audioLayoutFingerprint() const
     return hash.result();
 }
 
-void AppController::analyzeBeats(double startSeconds, double durSeconds)
-{
-    if (durSeconds <= 0.0 || m_beatAnalysisRunning)
-        return;
-
-    // Already showing this exact range — nothing to redo.
-    if (!m_beatAnalysis.isEmpty()
-        && qFuzzyCompare(m_beatAnalysis.rangeStart + 1.0, startSeconds + 1.0)
-        && qFuzzyCompare(m_beatAnalysis.rangeDuration + 1.0, durSeconds + 1.0)) {
-        return;
-    }
-
-    const drift::TimeUs startUs = drift::secondsToUs(startSeconds);
-    const drift::TimeUs durUs = drift::secondsToUs(durSeconds);
-    const quint64 generation = ++m_beatAnalysisGeneration;
-
-    m_beatAnalysisRunning = true;
-    emit beatAnalysisChanged();
-
-    // Snapshot the project so the off-thread mixer never races the live one — same
-    // contract as subtitleWaveformPeaks. The fingerprint is taken from that same snapshot,
-    // so an edit landing mid-analysis is caught by the staleness check rather than being
-    // baked in as the state the result supposedly describes.
-    const drift::Project snap = m_project;
-    const QByteArray fingerprint = audioLayoutFingerprint();
-    (void)QtConcurrent::run([this, snap, startUs, durUs, startSeconds, durSeconds, generation,
-                             fingerprint] {
-        const drift::RhythmMap analysis = runBeatAnalysis(snap, startUs, durUs, startSeconds);
-        QMetaObject::invokeMethod(
-            this,
-            [this, analysis, startSeconds, durSeconds, generation, fingerprint] {
-                if (generation != m_beatAnalysisGeneration)
-                    return; // the user moved on; this result is for a range nobody is looking at
-                applyBeatAnalysis(analysis, startSeconds, durSeconds, fingerprint);
-            },
-            Qt::QueuedConnection);
-    });
-}
-
 namespace {
 
 QVariantMap beatFailure(const char *code, const QString &message)
@@ -2328,50 +2289,6 @@ QVariantMap beatFailure(const char *code, const QString &message)
 }
 
 } // namespace
-
-// Mixes the clip on its own, so other music or dialogue on the timeline cannot move the tempo.
-// Blocks in a nested event loop like detect_beats does; a few seconds for a song.
-drift::RhythmMap AppController::analyzeClipBeats(const QString &clipId, QVariantMap *failure)
-{
-    const QPair<int, int> at = m_mcpController->locateClip(clipId);
-    if (at.first < 0 || at.second < 0 || !isValidClipIndex(at.first, at.second)) {
-        *failure = beatFailure("not_found", tr("Unknown clip"));
-        return {};
-    }
-    const drift::Clip &clip = m_project.tracks().at(at.first).clips.at(at.second);
-    if (clip.type != drift::ClipType::Audio && clip.type != drift::ClipType::Video) {
-        *failure = beatFailure("bad_args", tr("Beats come from an audio or video clip"));
-        return {};
-    }
-    const double startSeconds = drift::usToSeconds(clip.timelineStart);
-    const double durSeconds = qMin(drift::usToSeconds(clip.timelineDuration), 600.0);
-    if (durSeconds < drift::RhythmAnalysis::kMinAnalysisSec) {
-        *failure = beatFailure("bad_args", tr("The clip is too short to find a tempo"));
-        return {};
-    }
-
-    drift::Project snap = m_project;
-    drift::Track only = m_project.tracks().at(at.first);
-    only.clips = {clip};
-    only.transitions.clear();
-    only.muted = false;
-    only.solo = false;
-    snap.tracks() = {only};
-
-    const drift::TimeUs startUs = clip.timelineStart;
-    const drift::TimeUs durUs = drift::secondsToUs(durSeconds);
-    auto result = std::make_shared<drift::RhythmMap>();
-    QEventLoop loop;
-    (void)QtConcurrent::run([snap, startUs, durUs, startSeconds, result, &loop]() {
-        *result = runBeatAnalysis(snap, startUs, durUs, startSeconds);
-        QMetaObject::invokeMethod(&loop, &QEventLoop::quit, Qt::QueuedConnection);
-    });
-    loop.exec();
-
-    if (result->beats.size() < 2)
-        *failure = beatFailure("not_found", tr("No steady beat found in that clip"));
-    return *result;
-}
 
 QVariantMap AppController::addBeatMarkersForClip(const QString &clipId, int every)
 {
@@ -2558,86 +2475,6 @@ void AppController::autoCutSelectionToBeat(int trackIndex, int clipIndex, int be
                               : tr("Cut %n clip(s) to the beat", nullptr, placed));
 }
 
-void AppController::applyBeatAnalysis(const drift::RhythmMap &analysis, double startSeconds,
-                                      double durSeconds, const QByteArray &fingerprint)
-{
-    const QList<double> beats = analysis.beatTimes();
-    QList<BeatOnsetView> onsets;
-    onsets.reserve(analysis.onsets.size());
-    for (const drift::RhythmOnset &o : analysis.onsets) {
-        const auto next = std::lower_bound(beats.cbegin(), beats.cend(), o.seconds - 0.06);
-        const bool nearBeat = next != beats.cend() && std::abs(*next - o.seconds) < 0.06;
-        onsets.append({o.seconds, o.strength, nearBeat});
-    }
-
-    m_beatAnalysis = BeatAnalysisView{
-        .rangeStart = startSeconds,
-        .rangeDuration = durSeconds,
-        .bpm = analysis.bpm,
-        .confidence = analysis.confidence,
-        .beatsPerBar = analysis.beatsPerBar,
-        .firstDownbeat = analysis.firstDownbeat(),
-        .beats = beats,
-        .onsets = onsets,
-    };
-
-    m_beatAnalysisRaw = analysis;
-    rebuildBeatSnapTargets();
-
-    m_beatAudioFingerprint = fingerprint;
-    m_beatAnalysisRunning = false;
-    emit beatAnalysisChanged();
-
-    if (m_pendingEffectTemplate && m_pendingEffectTemplate->valid()) {
-        const PendingEffectTemplate pending = *m_pendingEffectTemplate;
-        const EffectTemplateEntry *entry = effectTemplateForId(pending.templateId);
-        if (entry && pending.trackIndex >= 0 && pending.trackIndex < m_project.tracks().size()) {
-            const drift::Track &track = m_project.tracks()[pending.trackIndex];
-            if (pending.clipIndex >= 0 && pending.clipIndex < track.clips.size()
-                && beatAnalysisReadyForClip(track.clips[pending.clipIndex], entry->sync)) {
-                const bool needsSegment =
-                    (entry->requiresSegmentation || entry->usesMultiTrack())
-                    && !clipHasMatte(m_project, pending.trackIndex, pending.clipIndex);
-                if (needsSegment) {
-                    if (m_segmentation->available() && !m_segmentation->running())
-                        m_segmentation->openSegmentationForTemplate(pending.trackIndex, pending.clipIndex);
-                } else {
-                    m_pendingEffectTemplate.reset();
-                    applyEffectTemplateInternal(pending.trackIndex, pending.clipIndex, *entry);
-                }
-            }
-        }
-    }
-}
-
-// Beats first — they are the musically meaningful grid — then onsets that do not already
-// sit within a snap threshold of an accepted target. Without the thinning, a dense onset
-// list would leave no un-snapped position on the timeline.
-void AppController::rebuildBeatSnapTargets()
-{
-    m_beatSnapTargets.clear();
-
-    if (m_beatGridVisible) {
-        for (const drift::RhythmBeat &b : std::as_const(m_beatAnalysisRaw.beats))
-            m_beatSnapTargets.append(drift::secondsToUs(b.seconds));
-    }
-    if (!m_onsetsVisible)
-        return;
-
-    for (const drift::RhythmOnset &o : std::as_const(m_beatAnalysisRaw.onsets)) {
-        const drift::TimeUs at = drift::secondsToUs(o.seconds);
-        bool crowded = false;
-        for (drift::TimeUs existing : std::as_const(m_beatSnapTargets)) {
-            if (qAbs(existing - at) < drift::kSnapThresholdUs) {
-                crowded = true;
-                break;
-            }
-        }
-        if (!crowded)
-            m_beatSnapTargets.append(at);
-    }
-}
-
 QList<drift::TimeUs> AppController::extraSnapTargets() const
 {
     QList<drift::TimeUs> targets = m_beatSnapTargets;
@@ -2648,66 +2485,6 @@ QList<drift::TimeUs> AppController::extraSnapTargets() const
         targets.append(m_project.workAreaOutUs());
     }
     return targets;
-}
-
-void AppController::setBeatGridVisible(bool visible)
-{
-    if (m_beatGridVisible == visible)
-        return;
-    m_beatGridVisible = visible;
-    rebuildBeatSnapTargets();
-    emit beatAnalysisChanged();
-}
-
-void AppController::setOnsetsVisible(bool visible)
-{
-    if (m_onsetsVisible == visible)
-        return;
-    m_onsetsVisible = visible;
-    rebuildBeatSnapTargets();
-    emit beatAnalysisChanged();
-}
-
-void AppController::clearBeatAnalysis()
-{
-    // Bump the generation so an in-flight job cannot repopulate what we just cleared.
-    ++m_beatAnalysisGeneration;
-    if (m_beatAnalysis.isEmpty() && !m_beatAnalysisRunning && !m_beatGridVisible
-        && !m_onsetsVisible) {
-        return;
-    }
-    m_beatAnalysis = {};
-    m_beatAnalysisRaw = {};
-    m_beatSnapTargets.clear();
-    m_beatAudioFingerprint.clear();
-    m_beatAnalysisRunning = false;
-    // The layer toggles come down with the data. Leaving them lit over an empty result
-    // would show two active buttons and nothing drawn, and re-analyzing automatically
-    // would mean a full mix render on every clip nudge.
-    m_beatGridVisible = false;
-    m_onsetsVisible = false;
-    emit beatAnalysisChanged();
-}
-
-AppController::BeatState AppController::beatState() const
-{
-    return {m_beatAnalysisRaw, m_beatAnalysis, m_beatSnapTargets, m_beatAudioFingerprint, m_beatGridVisible,
-            m_onsetsVisible};
-}
-
-void AppController::restoreBeatState(const BeatState &state)
-{
-    // A newer analysis started since wins; so does one still running.
-    if (m_beatAnalysisRunning || !m_beatAnalysis.isEmpty() || state.analysis.isEmpty())
-        return;
-    ++m_beatAnalysisGeneration;
-    m_beatAnalysisRaw = state.raw;
-    m_beatAnalysis = state.analysis;
-    m_beatSnapTargets = state.snapTargets;
-    m_beatAudioFingerprint = state.fingerprint;
-    m_beatGridVisible = state.gridVisible;
-    m_onsetsVisible = state.onsetsVisible;
-    emit beatAnalysisChanged();
 }
 
 void AppController::restoreFilmstripsAfterLoad()

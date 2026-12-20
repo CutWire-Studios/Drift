@@ -942,6 +942,7 @@ void AppController::settleUndoRefresh()
         return;
     m_undoRefreshOwed = false;
     normalizeSelection();
+    refreshBeatView();
     notifyTracksChanged();
     notifySelectionChanged();
 }
@@ -972,11 +973,9 @@ void AppController::finishEdit(const QString &message)
         m_playback.resyncAudioAt(m_playheadUs);
     // Underlying audio may have moved; force the subtitle-lane waveform to recompute.
     m_subtitleWaveformCache.clear();
-    // Beats are expensive and explicitly requested, so they are dropped only when the mix
-    // itself changed — not on every edit. Keyframing is the whole point of having the grid
-    // up, and it runs through here too.
-    if (!m_beatAnalysis.isEmpty() && audioLayoutFingerprint() != m_beatAudioFingerprint)
-        clearBeatAnalysis();
+    // The grid follows the clips that play its file, so it is re-mapped here without analysing
+    // again. Keyframing is the whole point of having the grid up, and it runs through here too.
+    refreshBeatView();
     m_undoRefreshOwed = false;
     notifyTracksChanged();
     if (!m_quietSelection)
@@ -4853,25 +4852,22 @@ QList<double> AppController::beatTimes(const QString &unit, double minStrength) 
     const QString u = unit.trimmed().toLower();
 
     if (u == QLatin1String("onset")) {
-        for (const drift::RhythmOnset &o : m_beatAnalysisRaw.onsets) {
+        for (const drift::RhythmOnset &o : m_beatMap.onsets) {
             if (o.strength >= minStrength)
                 times.append(o.seconds);
         }
         return times;
     }
 
-    const QList<double> beats = m_beatAnalysisRaw.beatTimes();
     if (u == QLatin1String("bar")) {
-        const int per = qMax(1, m_beatAnalysisRaw.beatsPerBar);
-        // Count bars from the detected downbeat, not from index 0, or every bar line lands on
-        // whichever beat happened to be first in the analysed window.
-        const int first = qBound(0, m_beatAnalysisRaw.firstDownbeat(), qMax(0, beats.size() - 1));
-        for (int i = first; i < beats.size(); i += per)
-            times.append(beats.at(i));
+        for (const drift::RhythmBeat &b : m_beatMap.beats) {
+            if (b.isDownbeat())
+                times.append(b.seconds);
+        }
         return times;
     }
 
-    return beats;
+    return m_beatMap.beatTimes();
 }
 
 // Splits front to back, each cut on the newest piece, re-resolving by UUID each pass. The id the

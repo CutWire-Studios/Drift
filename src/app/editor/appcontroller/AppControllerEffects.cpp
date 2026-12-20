@@ -534,20 +534,23 @@ bool AppController::beatAnalysisReadyForClip(const drift::Clip &clip, const QStr
 {
     if (sync == QLatin1String("clip"))
         return true;
-    if (m_beatAnalysis.isEmpty() || audioLayoutFingerprint() != m_beatAudioFingerprint)
+    if (m_beatAnalysis.isEmpty())
         return false;
-
-    const double rangeStart = m_beatAnalysis.rangeStart;
-    const double rangeDur = m_beatAnalysis.rangeDuration;
-    const double clipStart = drift::usToSeconds(clip.timelineStart);
-    const double clipEnd =
-        drift::usToSeconds(clip.timelineStart + clip.timelineDuration);
-    if (clipStart < rangeStart - 0.001 || clipEnd > rangeStart + rangeDur + 0.001)
-        return false;
+    // A mix analysis covers one range and goes stale with the mix; a source grid covers the timeline.
+    if (m_beatFromMix) {
+        if (audioLayoutFingerprint() != m_beatAudioFingerprint)
+            return false;
+        const double rangeStart = m_beatAnalysis.rangeStart;
+        const double rangeDur = m_beatAnalysis.rangeDuration;
+        const double clipStart = drift::usToSeconds(clip.timelineStart);
+        const double clipEnd = drift::usToSeconds(clip.timelineStart + clip.timelineDuration);
+        if (clipStart < rangeStart - 0.001 || clipEnd > rangeStart + rangeDur + 0.001)
+            return false;
+    }
 
     if (sync == QLatin1String("onset"))
-        return !m_beatAnalysisRaw.onsets.isEmpty();
-    return !m_beatAnalysisRaw.beats.isEmpty();
+        return !m_beatMap.onsets.isEmpty();
+    return !m_beatMap.beats.isEmpty();
 }
 
 bool AppController::resolveTemplateApplyTarget(int *trackIndex, int *clipIndex) const
@@ -611,26 +614,18 @@ void AppController::applyEffectTemplateInternal(int trackIndex, int clipIndex,
         if (sourceClip.timelineDuration > 0)
             syncPoints.append(sourceClip.timelineDuration);
     } else if (entry.sync == QLatin1String("onset")) {
-        for (const drift::RhythmOnset &onset : std::as_const(m_beatAnalysisRaw.onsets)) {
+        for (const drift::RhythmOnset &onset : std::as_const(m_beatMap.onsets)) {
             const drift::TimeUs at = drift::secondsToUs(onset.seconds);
             if (at >= clipStart && at < clipEnd)
                 syncPoints.append(at - clipStart);
         }
     } else {
-        int beatIndex = 0;
-        const int firstDownbeat = m_beatAnalysisRaw.firstDownbeat();
-        for (const drift::RhythmBeat &beat : std::as_const(m_beatAnalysisRaw.beats)) {
+        for (const drift::RhythmBeat &beat : std::as_const(m_beatMap.beats)) {
             const drift::TimeUs at = drift::secondsToUs(beat.seconds);
-            if (at >= clipStart && at < clipEnd) {
-                if (entry.sync == QLatin1String("bar")) {
-                    const int rel = beatIndex - firstDownbeat;
-                    if (rel >= 0 && rel % m_beatAnalysisRaw.beatsPerBar == 0)
-                        syncPoints.append(at - clipStart);
-                } else {
-                    syncPoints.append(at - clipStart);
-                }
-            }
-            ++beatIndex;
+            if (at < clipStart || at >= clipEnd)
+                continue;
+            if (entry.sync != QLatin1String("bar") || beat.isDownbeat())
+                syncPoints.append(at - clipStart);
         }
     }
 

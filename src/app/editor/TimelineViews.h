@@ -316,8 +316,42 @@ public:
     bool operator==(const BeatOnsetView &) const = default;
 };
 
-// The beat analysis of a timeline range. Empty (rangeDuration 0) until one has finished: an
-// analysis always covers a positive range.
+// A stretch of the music that sounds alike, in timeline seconds. kind is intro, verse, chorus,
+// break, drop or outro.
+struct BeatSectionView
+{
+    Q_GADGET
+    Q_PROPERTY(double start MEMBER start FINAL)
+    Q_PROPERTY(double end MEMBER end FINAL)
+    Q_PROPERTY(double energy MEMBER energy FINAL)
+    Q_PROPERTY(int group MEMBER group FINAL)
+    Q_PROPERTY(QString kind MEMBER kind FINAL)
+public:
+    double start = 0.0;
+    double end = 0.0;
+    double energy = 0.0;
+    int group = 0;
+    QString kind;
+    bool operator==(const BeatSectionView &) const = default;
+};
+
+// A drum hit, in timeline seconds. band is kick, snare or hat.
+struct BeatHitView
+{
+    Q_GADGET
+    Q_PROPERTY(double seconds MEMBER seconds FINAL)
+    Q_PROPERTY(double strength MEMBER strength FINAL)
+    Q_PROPERTY(QString band MEMBER band FINAL)
+public:
+    double seconds = 0.0;
+    double strength = 0.0;
+    QString band;
+    bool operator==(const BeatHitView &) const = default;
+};
+
+// The beat analysis of the timeline: the rhythm of the beat source (or, with no single source, of
+// the mix) laid onto the timeline through the clips that play it. Empty (rangeDuration 0) until
+// one is available. All times are timeline seconds; `salience` runs parallel to `beats`.
 struct BeatAnalysisView
 {
     Q_GADGET
@@ -328,7 +362,12 @@ struct BeatAnalysisView
     Q_PROPERTY(int beatsPerBar MEMBER beatsPerBar FINAL)
     Q_PROPERTY(int firstDownbeat MEMBER firstDownbeat FINAL)
     Q_PROPERTY(QList<double> beats MEMBER beats FINAL)
+    Q_PROPERTY(QList<double> downbeats MEMBER downbeats FINAL)
+    Q_PROPERTY(QList<double> salience MEMBER salience FINAL)
     Q_PROPERTY(QList<BeatOnsetView> onsets MEMBER onsets FINAL)
+    Q_PROPERTY(QList<BeatHitView> hits MEMBER hits FINAL)
+    Q_PROPERTY(QList<BeatSectionView> sections MEMBER sections FINAL)
+    Q_PROPERTY(QList<double> drops MEMBER drops FINAL)
 public:
     double rangeStart = 0.0;
     double rangeDuration = 0.0;
@@ -337,7 +376,12 @@ public:
     int beatsPerBar = 4;
     int firstDownbeat = 0;
     QList<double> beats;
+    QList<double> downbeats;
+    QList<double> salience;
     QList<BeatOnsetView> onsets;
+    QList<BeatHitView> hits;
+    QList<BeatSectionView> sections;
+    QList<double> drops;
     bool isEmpty() const { return rangeDuration <= 0.0; }
     bool operator==(const BeatAnalysisView &) const = default;
 };

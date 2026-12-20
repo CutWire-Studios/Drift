@@ -1231,9 +1231,26 @@ public:
     // Imports embedded container chapters from a video/audio clip as timeline bookmarks in one undo
     // step. Returns the number of bookmarks added, or 0 on error / when none were added.
     Q_INVOKABLE int importClipChapters(int trackIndex, int clipIndex);
-    // Beat tracking on one clip's own audio, ignoring the rest of the mix. A failure comes back as
-    // {error, message} in `failure`; the analysis is empty then. Blocks in a nested event loop.
+    // The rhythm of one clip's own audio on the timeline (corrections applied, only the part the clip
+    // plays), analysing its file first when no current map is stored. A failure comes back as
+    // {error, message} in `failure`; the map is empty then. Blocks in a nested event loop.
     drift::RhythmMap analyzeClipBeats(const QString &clipId, QVariantMap *failure);
+    // The clip whose file drives the timeline beat grid, or null when the grid falls back to the mix.
+    const drift::Clip *beatSourceClip() const;
+    // Picks the clip that drives the grid; an empty id goes back to the automatic choice. False and
+    // `failure` set for a clip that cannot be one. One undo step.
+    bool setBeatSourceClip(const QString &clipId, QVariantMap *failure);
+    // Analyses `path` (a media file) unless a current map is stored; `force` redoes it. Blocks in a
+    // nested event loop. Empty on success, else {error, message}. Not an undo step.
+    QVariantMap analyzeRhythmSource(const QString &path, bool force);
+    // Corrects the stored beat grid of a clip's file (clipId, times in timeline seconds), of a file (path,
+    // source seconds), or of the beat source when both are empty. The file must have been analysed. One undo step. Returns
+    // {path, ignoredAdd, ignoredRemove} or {error, message}.
+    QVariantMap correctBeats(const QString &clipId, const QString &path, const drift::RhythmCorrectionEdit &correction);
+    // The stored rhythm of `path` with its corrections applied, in source seconds; empty when none.
+    drift::RhythmMap sourceRhythm(const QString &path) const;
+    // Seconds on the timeline to seconds in the media, through `clip`. Not clamped to the trim.
+    static double timelineToSourceSeconds(const drift::Clip &clip, double timelineSeconds);
     // Markers on every `every`-th beat of the clip, counted from its bar lines; every <= 0 is one per
     // bar. Returns {added, beats, bpm, confidence} or {error, message}. One undo step.
     QVariantMap addBeatMarkersForClip(const QString &clipId, int every);
@@ -1247,7 +1264,7 @@ public:
     Q_INVOKABLE void addBeatMarkersForSelection(int trackIndex, int clipIndex, int every);
     Q_INVOKABLE void autoCutSelectionToBeat(int trackIndex, int clipIndex, int beatsPerCut, bool fromPlayhead,
                                             bool syncDownbeats);
-    bool beatsAvailable() const { return !m_beatAnalysisRaw.beats.isEmpty(); }
+    bool beatsAvailable() const { return !m_beatMap.beats.isEmpty(); }
     // Keys a crop window of `aspect` (<= 0 means 9:16) onto the clip's subject: mode "face" follows
     // its face track when it has one, "center" holds the middle. Failure is {error, message};
     // success {keys, aspect, mode[, scale, upscaled]}. One undo step.
@@ -2354,10 +2371,15 @@ public:
     // subtitleWaveformPeaks reduced to one max-peak per drawn column, so QML only draws.
     Q_INVOKABLE QList<float> subtitleWaveformColumns(double startSeconds, double durSeconds,
                                                      int sampleCount, int columns) const;
-    // Beat / onset detection over the mixed timeline audio in [startSeconds, +durSeconds).
-    // Explicitly triggered from the keyframe strip: it renders the mix, so it must never
-    // fire off a mere selection change. Result lands in `beatAnalysis`.
+    // Shows the beat grid of the timeline in `beatAnalysis`. The grid comes from the file of the beat
+    // source clip (see beatSourceClip), analysed once off the GUI thread and kept in the project;
+    // an edit that moves or trims the clips re-maps it without analysing again. With no such clip it
+    // falls back to rendering the mix over [startSeconds, +durSeconds), which is not saved.
+    // Explicitly triggered from the keyframe strip, never off a mere selection change.
     Q_INVOKABLE void analyzeBeats(double startSeconds, double durSeconds);
+    // Stops a running analysis; the job is cancelled and nothing is stored.
+    Q_INVOKABLE void cancelBeatAnalysis();
+    // Hides the beat grid and layers. The stored rhythm maps and corrections stay in the project.
     Q_INVOKABLE void clearBeatAnalysis();
     BeatAnalysisView beatAnalysis() const { return m_beatAnalysis; }
     bool beatAnalysisRunning() const { return m_beatAnalysisRunning; }
@@ -2645,9 +2667,23 @@ protected:
     void dropKeyframeGraphEffectProperties(bool video, bool audio);
     // Same idea after a reorder: fx.N.* indices move with the effect.
     void remapKeyframeGraphPropertiesForEffectMove(int fromIndex, int toIndex, bool audio = false);
-    // Publishes a finished beat analysis into m_beatAnalysis / m_beatSnapTargets.
+    // Publishes a whole-mix beat analysis (no beat source clip) into m_beatAnalysis / m_beatSnapTargets.
     void applyBeatAnalysis(const drift::RhythmMap &analysis, double startSeconds, double durSeconds,
                            const QByteArray &fingerprint);
+    // Shows `timeline` (already in timeline seconds) as the beat grid and rebuilds the snap targets.
+    void publishBeatView(const drift::RhythmMap &timeline, double rangeStart, double rangeDuration);
+    // Re-derives the beat grid from the stored maps after an edit, an undo or a new analysis. A grid
+    // that is not showing stays hidden; one whose source is gone is cleared.
+    void refreshBeatView(bool show = false);
+    // Runs the decode and analysis of `path` as a job; `done` gets {} or {error, message} on the GUI
+    // thread. Calls it at once when a current map is already stored.
+    void startRhythmAnalysis(const QString &path, bool force, std::function<void(const QVariantMap &)> done);
+    // Puts a finished detection into the project, keeping the corrections when the file is the same.
+    void storeRhythm(const drift::SourceRhythm &detected);
+    // Re-installs the last detection of `path` after an undo took it out of the project.
+    bool adoptCachedRhythm(const QString &path);
+    // Applies an effect template that was waiting for the beat grid.
+    void resumePendingEffectTemplate();
     void loadAssetFavorites();
     void saveAssetFavorites(const QString &tabId);
     void applyEffectTemplateInternal(int trackIndex, int clipIndex, const EffectTemplateEntry &entry,
@@ -2908,10 +2944,12 @@ protected:
     // batch that is rolled back can put it back.
     struct BeatState
     {
-        drift::RhythmMap raw;
+        drift::RhythmMap map;
         BeatAnalysisView analysis;
         QList<drift::TimeUs> snapTargets;
         QByteArray fingerprint;
+        QByteArray viewKey;
+        bool fromMix = false;
         bool gridVisible = false;
         bool onsetsVisible = false;
     };
@@ -3298,13 +3336,21 @@ protected:
     mutable QHash<QString, QList<double>> m_subtitleWaveformCache;
     mutable QSet<QString> m_subtitleWaveformPending;
 
-    // Beat detection. Only one range is live at a time, so this needs no cache — just a
-    // generation counter so a job whose range the user has since left is dropped on arrival.
-    drift::RhythmMap m_beatAnalysisRaw; // kept so snap targets can be rebuilt per layer
-    BeatAnalysisView m_beatAnalysis;     // the same result, shaped for QML
+    // The beat grid shown on the timeline. m_beatMap is the effective rhythm of the beat source laid onto
+    // the timeline (or, with no source clip, a mix analysis of one range: m_beatFromMix); m_beatAnalysis is
+    // the same, shaped for QML. A generation counter drops a job's view update once the user has cleared it.
+    drift::RhythmMap m_beatMap;
+    BeatAnalysisView m_beatAnalysis;
     bool m_beatAnalysisRunning = false;
     quint64 m_beatAnalysisGeneration = 0;
+    QString m_beatJobId;
+    bool m_beatFromMix = false;
+    // Mix mode only: the audio the grid describes. Source mode needs no fingerprint, it re-maps.
     QByteArray m_beatAudioFingerprint;
+    // What the source-mode view was built from; an edit that leaves it unchanged leaves the view alone.
+    QByteArray m_beatViewKey;
+    // The last detection of each file, so undoing past the analysis does not decode the file again.
+    QHash<QString, drift::SourceRhythm> m_rhythmCache;
     bool m_beatGridVisible = false;
     bool m_onsetsVisible = false;
     struct PendingEffectTemplate

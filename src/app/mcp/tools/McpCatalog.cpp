@@ -168,6 +168,7 @@ QStringList undoExemptOps()
         QStringLiteral("export_theme"),        QStringLiteral("import_theme"),
         QStringLiteral("select_theme"),
         QStringLiteral("set_beat_layers"),     QStringLiteral("detect_beats"),
+        QStringLiteral("analyze_rhythm"),
         QStringLiteral("list_speed_curve"),    QStringLiteral("list_fade_curve"),
         QStringLiteral("install_addon"),       QStringLiteral("cancel_addon_install"),
         QStringLiteral("install_addons"),     QStringLiteral("save_title_template"),
@@ -313,15 +314,21 @@ QString agentGuideText()
         "script needs replace:true, so ask before you do.\n"
         "\n"
         "Working to the music (audio toolbox):\n"
-        "1. detect_beats({start, duration}) blocks and returns bpm plus exact beat and onset times.\n"
-        "2. set_beat_layers({grid:true}) turns those beats into snap targets, so place_clip,\n"
+        "1. detect_beats({start, duration}) blocks and returns bpm, beats, downbeats and per-beat salience. The grid\n"
+        "   comes from the music file (set_beat_source picks the clip; the default is the file with the most\n"
+        "   audio on the audio tracks), is saved in the project, and follows the clips when they move or trim.\n"
+        "   include_onsets:true adds the transients.\n"
+        "2. analyze_rhythm({clip}) adds sections, drops, kick/snare/hat hits and the energy curve. If the grid is\n"
+        "   wrong, correct_beats({shift, tempo_scale:0.5|2, add, remove, downbeat_shift, beats_per_bar}) fixes it;\n"
+        "   corrections are undoable and survive re-analysis.\n"
+        "3. set_beat_layers({grid:true}) turns those beats into snap targets, so place_clip,\n"
         "   move_clip and move_to_track magnet to the nearest beat within 150 ms from then on.\n"
-        "3. split_on_beats and snap_clips_to_beats cut and quantise against the same grid;\n"
-        "   bookmark_beats writes it into the project as markers that survive re-analysis.\n"
-        "4. add_beat_markers({clip, every}) marks one music clip's beats without detect_beats;\n"
+        "4. split_on_beats and snap_clips_to_beats cut and quantise against the same grid;\n"
+        "   bookmark_beats writes it into the project as markers.\n"
+        "5. add_beat_markers({clip, every}) marks one music clip's beats without detect_beats;\n"
         "   auto_cut_to_beat({music, clips, beats_per_cut}) lays picture clips out so cuts land on beats.\n"
-        "The analysis is transient: any edit that changes the mix drops it, and\n"
-        "inspect({detail:true}).beats.stale says whether what you have still describes the audio.\n"
+        "Beat times are timeline seconds. inspect({detail:true}).beats.stale only applies when no music clip\n"
+        "exists and the grid was rendered from the mix (mode \"mix\").\n"
         "\n"
         "Listening to the mix (audio toolbox):\n"
         "1. audio_sheet({start, duration}) draws frames, hits, spectrogram, waveform, loudness and sync on one image.\n"

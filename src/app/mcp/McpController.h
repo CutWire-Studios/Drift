@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/project/RhythmMap.h"
 #include "core/base/Expected.h"
 #include "app/jobs/vision/SceneValues.h"
 #include "app/editor/ExportGadgets.h"
@@ -270,8 +271,14 @@ public:
     QJsonObject waveformForAsset(const QString &assetId, double startSeconds,
                                     double durSeconds, int buckets) const;
     QJsonObject waveformForTimeline(double startSeconds, double durSeconds, int buckets) const;
-    QJsonObject detectBeats(double startSeconds, double durSeconds, bool force);
-    QJsonObject beatPayload() const;
+    QJsonObject detectBeats(double startSeconds, double durSeconds, bool force, bool includeOnsets);
+    QJsonObject beatPayload(double startSeconds, double durSeconds, bool includeOnsets) const;
+    // The rhythm of a clip's file (timeline seconds), a file (source seconds), or the beat source's
+    // whole timeline grid. `parts` picks the arrays; the summary is always there.
+    QJsonObject analyzeRhythm(const QString &clipId, const QString &source, const QStringList &parts, bool force);
+    QJsonObject correctBeats(const QString &clipId, const QString &source,
+                             const drift::RhythmCorrectionEdit &correction, bool force);
+    QJsonObject setBeatSource(const QString &clipId);
     QJsonObject audioSummary() const;
     // --- scene toolbox ---
     QJsonObject detectScenes(int trackIndex, int clipIndex, double threshold, double minScene,

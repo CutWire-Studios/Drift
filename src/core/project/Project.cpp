@@ -775,9 +775,13 @@ const SourceRhythm *Project::rhythmForPath(const QString &path) const
     return nullptr;
 }
 
-SourceRhythm *Project::rhythmForPath(const QString &path)
+SourceRhythm *Project::editableRhythmForPath(const QString &path)
 {
-    return const_cast<SourceRhythm *>(std::as_const(*this).rhythmForPath(path));
+    for (SourceRhythm &r : m_rhythm) {
+        if (r.source.path == path)
+            return &r;
+    }
+    return nullptr;
 }
 
 void Project::setTranscript(const QString &assetId, TranscriptPtr transcript)

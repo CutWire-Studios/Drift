@@ -571,6 +571,9 @@ private:
     QJsonObject opAudioSummary(const AudioSummaryArgs &args);
     QJsonObject opGetWaveform(const GetWaveformArgs &args);
     QJsonObject opDetectBeats(const DetectBeatsArgs &args);
+    QJsonObject opAnalyzeRhythm(const AnalyzeRhythmArgs &args);
+    QJsonObject opCorrectBeats(const CorrectBeatsArgs &args);
+    QJsonObject opSetBeatSource(const SetBeatSourceArgs &args);
     QJsonObject opSetBeatLayers(const SetBeatLayersArgs &args);
     QJsonObject opBookmarkBeats(const BookmarkBeatsArgs &args);
     QJsonObject opAddBeatMarkers(const AddBeatMarkersArgs &args);

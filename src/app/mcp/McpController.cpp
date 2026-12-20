@@ -1116,9 +1116,8 @@ QJsonObject McpController::inspect(const InspectOptions &options) const
             jobs.insert(QStringLiteral("list"), jobList);
         if (!jobs.isEmpty())
             extra.insert(QStringLiteral("jobs"), jobs);
-        // Beat state without the arrays — detect_beats returns those. `stale` matters because
-        // finishEdit drops the analysis as soon as the mix changes, so a grid an agent found a
-        // few ops ago may already be gone.
+        // Beat state without the arrays — detect_beats returns those. `stale` only applies to a
+        // mix analysis (no beat source clip): a source grid follows the clips and is never stale.
         QJsonObject beatState{
             {QStringLiteral("active"), m_app->m_beatAnalysisRunning},
             {QStringLiteral("analysed"), !m_app->m_beatAnalysis.isEmpty()},
@@ -1126,18 +1125,21 @@ QJsonObject McpController::inspect(const InspectOptions &options) const
             {QStringLiteral("onsetsVisible"), m_app->m_onsetsVisible},
         };
         if (!m_app->m_beatAnalysis.isEmpty()) {
-            beatState.insert(QStringLiteral("bpm"), m_app->m_beatAnalysisRaw.bpm);
-            beatState.insert(QStringLiteral("confidence"), m_app->m_beatAnalysisRaw.confidence);
+            beatState.insert(QStringLiteral("bpm"), m_app->m_beatMap.bpm);
+            beatState.insert(QStringLiteral("confidence"), m_app->m_beatMap.confidence);
             beatState.insert(QStringLiteral("rangeStart"),
                              m_app->m_beatAnalysis.rangeStart);
             beatState.insert(QStringLiteral("rangeDuration"),
                              m_app->m_beatAnalysis.rangeDuration);
-            beatState.insert(QStringLiteral("n"), static_cast<int>(m_app->m_beatAnalysisRaw.beats.size()));
+            beatState.insert(QStringLiteral("n"), static_cast<int>(m_app->m_beatMap.beats.size()));
             beatState.insert(QStringLiteral("onsets"),
-                             static_cast<int>(m_app->m_beatAnalysisRaw.onsets.size()));
+                             static_cast<int>(m_app->m_beatMap.onsets.size()));
             beatState.insert(QStringLiteral("stale"),
-                             m_app->m_beatAudioFingerprint != m_app->audioLayoutFingerprint());
+                             m_app->m_beatFromMix && m_app->m_beatAudioFingerprint != m_app->audioLayoutFingerprint());
+            beatState.insert(QStringLiteral("mode"), m_app->m_beatFromMix ? QStringLiteral("mix") : QStringLiteral("source"));
         }
+        if (const drift::Clip *source = m_app->beatSourceClip())
+            beatState.insert(QStringLiteral("source"), source->id);
         if (m_app->m_beatAnalysisRunning || !m_app->m_beatAnalysis.isEmpty())
             extra.insert(QStringLiteral("beats"), beatState);
     }
@@ -2804,22 +2806,54 @@ QJsonObject McpController::waveformForTimeline(double startSeconds, double durSe
     return peaksReply(*raw, start, durSeconds, QStringLiteral("timeline"));
 }
 
-QJsonObject McpController::beatPayload() const
+namespace {
+
+QJsonObject rhythmFailureReply(const QVariantMap &failure)
+{
+    return drift::mcp::err(failure.value(QStringLiteral("error")).toString().toLatin1().constData(),
+                           failure.value(QStringLiteral("message")).toString());
+}
+
+} // namespace
+
+QJsonObject McpController::beatPayload(double startSeconds, double durSeconds, bool includeOnsets) const
 {
     using namespace drift::mcp;
     if (m_app->m_beatAnalysis.isEmpty())
         return err("not_found", QStringLiteral("No beat analysis yet — call detect_beats first"));
 
+    const drift::RhythmMap &map = m_app->m_beatMap;
+    const double end = startSeconds + durSeconds;
+    const auto inRange = [&](double t) { return t >= startSeconds && t < end; };
+
     QJsonArray beats;
-    for (const drift::RhythmBeat &b : m_app->m_beatAnalysisRaw.beats) {
+    QJsonArray salience;
+    QJsonArray downbeats;
+    int firstDownbeat = 0;
+    int inRangeBeats = 0;
+    for (const drift::RhythmBeat &b : map.beats) {
+        if (!inRange(b.seconds))
+            continue;
+        ++inRangeBeats;
         if (beats.size() >= kMcpMaxBeats)
-            break;
+            continue;
+        if (b.isDownbeat()) {
+            if (downbeats.isEmpty())
+                firstDownbeat = static_cast<int>(beats.size());
+            downbeats.append(round3(b.seconds));
+        }
         beats.append(round3(b.seconds));
+        salience.append(round2(b.salience));
     }
 
     // Keep the strongest onsets when there are too many, then put them back in time order —
     // a truncation by time would silently hide the whole back half of the range.
-    QList<drift::RhythmOnset> onsets = m_app->m_beatAnalysisRaw.onsets;
+    QList<drift::RhythmOnset> onsets;
+    for (const drift::RhythmOnset &o : map.onsets) {
+        if (inRange(o.seconds))
+            onsets.append(o);
+    }
+    const int onsetCount = static_cast<int>(onsets.size());
     if (onsets.size() > kMcpMaxOnsets) {
         std::partial_sort(onsets.begin(), onsets.begin() + kMcpMaxOnsets, onsets.end(),
                           [](const drift::RhythmOnset &a, const drift::RhythmOnset &b) {
@@ -2830,28 +2864,35 @@ QJsonObject McpController::beatPayload() const
                   [](const drift::RhythmOnset &a, const drift::RhythmOnset &b) { return a.seconds < b.seconds; });
     }
     QJsonArray onsetRows;
-    for (const drift::RhythmOnset &o : std::as_const(onsets)) {
-        onsetRows.append(QJsonObject{{QStringLiteral("at"), round3(o.seconds)},
-                                     {QStringLiteral("s"), round2(o.strength)}});
+    if (includeOnsets) {
+        for (const drift::RhythmOnset &o : std::as_const(onsets)) {
+            onsetRows.append(QJsonObject{{QStringLiteral("at"), round3(o.seconds)},
+                                         {QStringLiteral("s"), round2(o.strength)}});
+        }
     }
 
-    return ok({
-        {QStringLiteral("start"), round3(m_app->m_beatAnalysis.rangeStart)},
-        {QStringLiteral("duration"), round3(m_app->m_beatAnalysis.rangeDuration)},
-        {QStringLiteral("bpm"), round2(m_app->m_beatAnalysisRaw.bpm)},
-        {QStringLiteral("confidence"), round2(m_app->m_beatAnalysisRaw.confidence)},
-        {QStringLiteral("beatsPerBar"), m_app->m_beatAnalysisRaw.beatsPerBar},
-        {QStringLiteral("firstDownbeat"), m_app->m_beatAnalysisRaw.firstDownbeat()},
+    QJsonObject reply{
+        {QStringLiteral("start"), round3(startSeconds)},
+        {QStringLiteral("duration"), round3(durSeconds)},
+        {QStringLiteral("bpm"), round2(map.bpm)},
+        {QStringLiteral("confidence"), round2(map.confidence)},
+        {QStringLiteral("beatsPerBar"), map.beatsPerBar},
+        {QStringLiteral("firstDownbeat"), firstDownbeat},
         {QStringLiteral("beats"), beats},
-        {QStringLiteral("onsets"), onsetRows},
-        {QStringLiteral("truncated"), beats.size() < m_app->m_beatAnalysisRaw.beats.size()
-                                          || onsetRows.size() < m_app->m_beatAnalysisRaw.onsets.size()},
+        {QStringLiteral("downbeats"), downbeats},
+        {QStringLiteral("salience"), salience},
+        {QStringLiteral("onsetCount"), onsetCount},
+        {QStringLiteral("truncated"), beats.size() < inRangeBeats || (includeOnsets && onsetRows.size() < onsetCount)},
         {QStringLiteral("gridVisible"), m_app->m_beatGridVisible},
         {QStringLiteral("onsetsVisible"), m_app->m_onsetsVisible},
-    });
+        {QStringLiteral("mode"), m_app->m_beatFromMix ? QStringLiteral("mix") : QStringLiteral("source")},
+    };
+    if (includeOnsets)
+        reply.insert(QStringLiteral("onsets"), onsetRows);
+    return ok(reply);
 }
 
-QJsonObject McpController::detectBeats(double startSeconds, double durSeconds, bool force)
+QJsonObject McpController::detectBeats(double startSeconds, double durSeconds, bool force, bool includeOnsets)
 {
     using namespace drift::mcp;
     if (durSeconds < drift::RhythmAnalysis::kMinAnalysisSec) {
@@ -2865,22 +2906,38 @@ QJsonObject McpController::detectBeats(double startSeconds, double durSeconds, b
 
     const double start = qMax(0.0, startSeconds);
 
-    // A cached grid is only reusable if the audio it describes has not moved since.
-    if (!force && !m_app->m_beatAnalysis.isEmpty()
-        && qFuzzyCompare(m_app->m_beatAnalysis.rangeStart + 1.0,
-                         start + 1.0)
-        && qFuzzyCompare(m_app->m_beatAnalysis.rangeDuration + 1.0,
-                         durSeconds + 1.0)
+    // The editor may have started its own pass. Two analyses fighting over one result slot would
+    // leave whichever finished second describing the other's range.
+    if (m_app->m_beatAnalysisRunning)
+        return err("conflict", QStringLiteral("A beat analysis is already running"));
+
+    if (const drift::Clip *source = m_app->beatSourceClip()) {
+        const QString path = source->path;
+        const QString clipId = source->id;
+        const drift::SourceRhythm *stored = m_app->m_project.rhythmForPath(path);
+        const bool cached = !force && stored && stored->source.matches(path);
+        const QVariantMap failure = m_app->analyzeRhythmSource(path, force);
+        if (!failure.isEmpty())
+            return rhythmFailureReply(failure);
+        m_app->refreshBeatView(true);
+        if (m_app->m_beatAnalysis.isEmpty())
+            return err("conflict", QStringLiteral("The music changed while it was analysed; call detect_beats again"));
+        QJsonObject payload = beatPayload(start, durSeconds, includeOnsets);
+        payload.insert(QStringLiteral("cached"), cached);
+        payload.insert(QStringLiteral("source"), clipId);
+        return payload;
+    }
+
+    // No music clip to read, so the mix over the range is analysed. A cached grid is only reusable
+    // if the audio it describes has not moved since.
+    if (!force && !m_app->m_beatAnalysis.isEmpty() && m_app->m_beatFromMix
+        && qFuzzyCompare(m_app->m_beatAnalysis.rangeStart + 1.0, start + 1.0)
+        && qFuzzyCompare(m_app->m_beatAnalysis.rangeDuration + 1.0, durSeconds + 1.0)
         && m_app->m_beatAudioFingerprint == m_app->audioLayoutFingerprint()) {
-        QJsonObject cached = beatPayload();
+        QJsonObject cached = beatPayload(start, durSeconds, includeOnsets);
         cached.insert(QStringLiteral("cached"), true);
         return cached;
     }
-
-    // The editor may have started its own pass for the visible range. Two analyses fighting
-    // over one result slot would leave whichever finished second describing the other's range.
-    if (m_app->m_beatAnalysisRunning)
-        return err("conflict", QStringLiteral("A beat analysis is already running"));
 
     const drift::TimeUs startUs = drift::secondsToUs(start);
     const drift::TimeUs durUs = drift::secondsToUs(durSeconds);
@@ -2910,9 +2967,255 @@ QJsonObject McpController::detectBeats(double startSeconds, double durSeconds, b
     // pending effect template.
     m_app->applyBeatAnalysis(*analysis, start, durSeconds, fingerprint);
 
-    QJsonObject payload = beatPayload();
+    QJsonObject payload = beatPayload(start, durSeconds, includeOnsets);
     payload.insert(QStringLiteral("cached"), false);
     return payload;
+}
+
+namespace {
+
+// A file named by asset id or by path.
+QString rhythmSourcePath(const drift::Project &project, const QString &ref)
+{
+    if (const drift::MediaAsset *asset = project.asset(ref))
+        return asset->path;
+    return ref;
+}
+
+QJsonArray roundedColumn(const QList<double> &values, int cap, double (*round)(double))
+{
+    QJsonArray out;
+    for (double v : values) {
+        if (out.size() >= cap)
+            break;
+        out.append(round(v));
+    }
+    return out;
+}
+
+} // namespace
+
+// The effective rhythm of one source or clip. With neither, the whole timeline grid of the beat
+// source, which is what the editor shows.
+QJsonObject McpController::analyzeRhythm(const QString &clipId, const QString &source, const QStringList &parts,
+                                         bool force)
+{
+    using namespace drift::mcp;
+    drift::RhythmMap map;
+    QString mode;
+    QString path;
+    QString clip;
+    if (!clipId.isEmpty() || source.isEmpty()) {
+        std::optional<drift::Clip> target;
+        if (!clipId.isEmpty()) {
+            const QPair<int, int> at = locateClip(clipId);
+            if (!m_app->isValidClipIndex(at.first, at.second))
+                return err("not_found", QStringLiteral("Unknown clip %1").arg(clipId));
+            target = m_app->m_project.tracks().at(at.first).clips.at(at.second);
+        } else if (const drift::Clip *driver = m_app->beatSourceClip()) {
+            target = *driver;
+        } else {
+            return err("not_found", QStringLiteral("No music clip drives the beat grid; pass clip or source"));
+        }
+        if (target->path.isEmpty() || !target->sequenceId.isEmpty())
+            return err("type_mismatch", QStringLiteral("That clip has no media file to analyse"));
+        path = target->path;
+        clip = target->id;
+        if (m_app->m_beatAnalysisRunning)
+            return err("conflict", QStringLiteral("A beat analysis is already running"));
+        if (const QVariantMap failure = m_app->analyzeRhythmSource(path, force); !failure.isEmpty())
+            return rhythmFailureReply(failure);
+        const drift::SourceRhythm *stored = m_app->m_project.rhythmForPath(path);
+        if (!stored)
+            return err("conflict", QStringLiteral("The analysis was undone; call again"));
+        if (clipId.isEmpty()) {
+            m_app->refreshBeatView(true);
+            map = m_app->m_beatMap;
+        } else {
+            const drift::Clip *only[] = {&*target};
+            map = drift::rhythmOnTimeline(drift::effectiveRhythm(*stored), only);
+        }
+        mode = QStringLiteral("timeline");
+    } else {
+        path = rhythmSourcePath(m_app->m_project, source);
+        if (m_app->m_beatAnalysisRunning)
+            return err("conflict", QStringLiteral("A beat analysis is already running"));
+        if (const QVariantMap failure = m_app->analyzeRhythmSource(path, force); !failure.isEmpty())
+            return rhythmFailureReply(failure);
+        map = m_app->sourceRhythm(path);
+        mode = QStringLiteral("source");
+    }
+
+    const drift::SourceRhythm *stored = m_app->m_project.rhythmForPath(path);
+    const auto has = [&parts](const char *name) { return parts.contains(QLatin1String(name)); };
+    QJsonObject reply{
+        {QStringLiteral("times"), mode},
+        {QStringLiteral("path"), path},
+        {QStringLiteral("rhythmic"), map.rhythmic},
+        {QStringLiteral("bpm"), round2(map.bpm)},
+        {QStringLiteral("confidence"), round2(map.confidence)},
+        {QStringLiteral("beatsPerBar"), map.beatsPerBar},
+        {QStringLiteral("detector"), map.source == drift::RhythmSource::BeatThis ? QStringLiteral("beat-this") : QStringLiteral("dsp")},
+        {QStringLiteral("corrected"), stored && !stored->corrections.isEmpty()},
+        {QStringLiteral("start"), round3(map.startSeconds)},
+        {QStringLiteral("duration"), round3(map.durationSeconds)},
+    };
+    if (!clip.isEmpty())
+        reply.insert(QStringLiteral("clip"), clip);
+
+    bool truncated = false;
+    if (has("beats")) {
+        QJsonArray t;
+        QJsonArray s;
+        QJsonArray bar;
+        QJsonArray pos;
+        QJsonArray downbeats;
+        for (const drift::RhythmBeat &b : map.beats) {
+            if (t.size() >= kMcpMaxBeats) {
+                truncated = true;
+                break;
+            }
+            t.append(round3(b.seconds));
+            s.append(round2(b.salience));
+            bar.append(b.bar);
+            pos.append(int(b.beatInBar));
+            if (b.isDownbeat())
+                downbeats.append(round3(b.seconds));
+        }
+        reply.insert(QStringLiteral("beats"), QJsonObject{{QStringLiteral("t"), t},
+                                                          {QStringLiteral("salience"), s},
+                                                          {QStringLiteral("bar"), bar},
+                                                          {QStringLiteral("beat"), pos}});
+        reply.insert(QStringLiteral("downbeats"), downbeats);
+    }
+    if (has("onsets")) {
+        QList<drift::RhythmOnset> onsets = map.onsets;
+        if (onsets.size() > kMcpMaxOnsets) {
+            truncated = true;
+            std::partial_sort(onsets.begin(), onsets.begin() + kMcpMaxOnsets, onsets.end(),
+                              [](const drift::RhythmOnset &a, const drift::RhythmOnset &b) { return a.strength > b.strength; });
+            onsets.resize(kMcpMaxOnsets);
+            std::sort(onsets.begin(), onsets.end(),
+                      [](const drift::RhythmOnset &a, const drift::RhythmOnset &b) { return a.seconds < b.seconds; });
+        }
+        QJsonArray t;
+        QJsonArray s;
+        for (const drift::RhythmOnset &o : std::as_const(onsets)) {
+            t.append(round3(o.seconds));
+            s.append(round2(o.strength));
+        }
+        reply.insert(QStringLiteral("onsets"), QJsonObject{{QStringLiteral("t"), t}, {QStringLiteral("s"), s}});
+    }
+    if (has("hits")) {
+        QJsonObject bands;
+        for (const auto &[band, name] : {std::pair{drift::RhythmHitBand::Kick, "kick"}, std::pair{drift::RhythmHitBand::Snare, "snare"},
+                                         std::pair{drift::RhythmHitBand::Hat, "hat"}}) {
+            QJsonArray t;
+            QJsonArray s;
+            for (const drift::RhythmHit &h : map.hits) {
+                if (h.band != band)
+                    continue;
+                if (t.size() >= kMcpMaxOnsets) {
+                    truncated = true;
+                    break;
+                }
+                t.append(round3(h.seconds));
+                s.append(round2(h.strength));
+            }
+            bands.insert(QLatin1String(name), QJsonObject{{QStringLiteral("t"), t}, {QStringLiteral("s"), s}});
+        }
+        reply.insert(QStringLiteral("hits"), bands);
+    }
+    if (has("sections")) {
+        static const char *const kinds[] = {"intro", "verse", "chorus", "break", "drop", "outro"};
+        QJsonArray rows;
+        for (const drift::RhythmSection &s : map.sections) {
+            rows.append(QJsonObject{{QStringLiteral("start"), round3(s.startSeconds)},
+                                    {QStringLiteral("end"), round3(s.endSeconds)},
+                                    {QStringLiteral("kind"), QLatin1String(kinds[static_cast<int>(s.kind)])},
+                                    {QStringLiteral("group"), s.group},
+                                    {QStringLiteral("energy"), round2(s.energy)}});
+        }
+        reply.insert(QStringLiteral("sections"), rows);
+    }
+    if (has("drops"))
+        reply.insert(QStringLiteral("drops"), roundedColumn(map.drops, kMcpMaxOnsets, round3));
+    if (has("energy")) {
+        QJsonArray values;
+        for (float e : map.energy)
+            values.append(round2(e));
+        reply.insert(QStringLiteral("energy"), QJsonObject{{QStringLiteral("rate"), drift::RhythmMap::kEnergyRate},
+                                                           {QStringLiteral("start"), round3(map.startSeconds)},
+                                                           {QStringLiteral("values"), values}});
+    }
+    reply.insert(QStringLiteral("truncated"), truncated);
+    return ok(reply);
+}
+
+QJsonObject McpController::correctBeats(const QString &clipId, const QString &source,
+                                        const drift::RhythmCorrectionEdit &correction, bool force)
+{
+    using namespace drift::mcp;
+    if (m_app->m_beatAnalysisRunning)
+        return err("conflict", QStringLiteral("A beat analysis is already running"));
+    QString path = source.isEmpty() ? QString() : rhythmSourcePath(m_app->m_project, source);
+    if (path.isEmpty()) {
+        if (clipId.isEmpty()) {
+            const drift::Clip *driver = m_app->beatSourceClip();
+            if (!driver)
+                return err("not_found", QStringLiteral("No music clip drives the beat grid; pass clip or source"));
+            path = driver->path;
+        } else {
+            const QPair<int, int> at = locateClip(clipId);
+            if (!m_app->isValidClipIndex(at.first, at.second))
+                return err("not_found", QStringLiteral("Unknown clip %1").arg(clipId));
+            path = m_app->m_project.tracks().at(at.first).clips.at(at.second).path;
+        }
+    }
+    if (const QVariantMap failure = m_app->analyzeRhythmSource(path, force); !failure.isEmpty())
+        return rhythmFailureReply(failure);
+
+    // A source in source seconds; otherwise timeline seconds through the clip, or through the one
+    // that drives the grid.
+    const QString byClip = source.isEmpty() ? clipId : QString();
+    const QVariantMap result = source.isEmpty() ? m_app->correctBeats(byClip, {}, correction)
+                                                 : m_app->correctBeats({}, path, correction);
+    if (result.contains(QStringLiteral("error")))
+        return rhythmFailureReply(result);
+
+    const drift::SourceRhythm *stored = m_app->m_project.rhythmForPath(path);
+    const drift::RhythmMap grid = stored ? drift::effectiveRhythm(*stored) : drift::RhythmMap{};
+    const drift::RhythmCorrections c = stored ? stored->corrections : drift::RhythmCorrections{};
+    const auto list = [](const QVariantList &values) {
+        QJsonArray out;
+        for (const QVariant &v : values)
+            out.append(v.toDouble());
+        return out;
+    };
+    return ok({{QStringLiteral("bpm"), round2(grid.bpm)},
+               {QStringLiteral("beatsPerBar"), grid.beatsPerBar},
+               {QStringLiteral("beats"), static_cast<int>(grid.beats.size())},
+               {QStringLiteral("corrections"),
+                QJsonObject{{QStringLiteral("shift"), round3(c.offsetSeconds)},
+                            {QStringLiteral("tempo_scale"), c.tempoScale},
+                            {QStringLiteral("downbeat_shift"), c.downbeatShift},
+                            {QStringLiteral("beats_per_bar"), c.beatsPerBar},
+                            {QStringLiteral("added"), static_cast<int>(c.added.size())},
+                            {QStringLiteral("removed"), static_cast<int>(c.removed.size())}}},
+               {QStringLiteral("ignored_add"), list(result.value(QStringLiteral("ignoredAdd")).toList())},
+               {QStringLiteral("ignored_remove"), list(result.value(QStringLiteral("ignoredRemove")).toList())}});
+}
+
+QJsonObject McpController::setBeatSource(const QString &clipId)
+{
+    using namespace drift::mcp;
+    QVariantMap failure;
+    if (!m_app->setBeatSourceClip(clipId, &failure))
+        return rhythmFailureReply(failure);
+    const drift::Clip *source = m_app->beatSourceClip();
+    return ok({{QStringLiteral("picked"), m_app->m_project.beatSourceClipId()},
+               {QStringLiteral("source"), source ? QJsonValue(source->id) : QJsonValue()},
+               {QStringLiteral("mode"), source ? QStringLiteral("source") : QStringLiteral("mix")}});
 }
 
 QJsonObject McpController::setBeatLayers(bool grid, bool onsets)
@@ -3400,8 +3703,9 @@ QJsonObject McpController::audioSummary() const
         {QStringLiteral("onsetsVisible"), m_app->m_onsetsVisible},
     };
     if (!m_app->m_beatAnalysis.isEmpty()) {
-        beats.insert(QStringLiteral("bpm"), round2(m_app->m_beatAnalysisRaw.bpm));
-        beats.insert(QStringLiteral("stale"), m_app->m_beatAudioFingerprint != m_app->audioLayoutFingerprint());
+        beats.insert(QStringLiteral("bpm"), round2(m_app->m_beatMap.bpm));
+        beats.insert(QStringLiteral("stale"),
+                     m_app->m_beatFromMix && m_app->m_beatAudioFingerprint != m_app->audioLayoutFingerprint());
     }
 
     QJsonObject reply{
@@ -3660,11 +3964,12 @@ QJsonObject McpController::waveformImage(const QString &mode, int trackIndex, in
         for (const SilenceRange &r : rangesFromPeaks(out->speech, start, dur, 0.02, 0.35, 0.0))
             in.silence.append({r.start, r.end});
 
-        if (!m_app->m_beatAnalysis.isEmpty() && m_app->audioLayoutFingerprint() == m_app->m_beatAudioFingerprint) {
-            for (const drift::RhythmOnset &o : m_app->m_beatAnalysisRaw.onsets)
+        if (!m_app->m_beatAnalysis.isEmpty()
+            && (!m_app->m_beatFromMix || m_app->audioLayoutFingerprint() == m_app->m_beatAudioFingerprint)) {
+            for (const drift::RhythmOnset &o : m_app->m_beatMap.onsets)
                 if (o.seconds >= start && o.seconds <= start + dur)
                     in.onsets.append(o.seconds);
-            for (const drift::RhythmBeat &b : m_app->m_beatAnalysisRaw.beats)
+            for (const drift::RhythmBeat &b : m_app->m_beatMap.beats)
                 if (b.seconds >= start && b.seconds <= start + dur)
                     in.beats.append(b.seconds);
         }

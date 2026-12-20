@@ -326,6 +326,10 @@ private slots:
     void duckUnderIsIdempotentAndKeepsTheEnvelope();
     void audioReadOpsAreNotUndoable();
     void armedBeatGridMakesMoveClipSnap();
+    void detectBeatsReturnsDownbeatsAndOnlyAsksForOnsets();
+    void beatGridFollowsMovedClipWithoutReanalysing();
+    void analyzeRhythmAndCorrectBeatsRoundTrip();
+    void setBeatSourceValidatesAndUndoes();
     void undoExemptOpsMatchCatalogLimitations();
     void selectionBasedOpsExcludePlayheadOps();
     void inspectReportsSelectionAndUndo();
@@ -6831,7 +6835,7 @@ void McpTest::audioToolboxReturnsSchemas()
     const QJsonObject payload = drift::mcp::toolboxPayload(QStringLiteral("audio"));
     QVERIFY(payload.value(QStringLiteral("ok")).toBool());
     const QJsonArray tools = payload.value(QStringLiteral("tools")).toArray();
-    QCOMPARE(tools.size(), 25);
+    QCOMPARE(tools.size(), 28);
 
     QStringList names;
     for (const QJsonValue &v : tools) {
@@ -6841,6 +6845,9 @@ void McpTest::audioToolboxReturnsSchemas()
     }
     QVERIFY(names.contains(QStringLiteral("get_waveform")));
     QVERIFY(names.contains(QStringLiteral("detect_beats")));
+    QVERIFY(names.contains(QStringLiteral("analyze_rhythm")));
+    QVERIFY(names.contains(QStringLiteral("correct_beats")));
+    QVERIFY(names.contains(QStringLiteral("set_beat_source")));
     QVERIFY(names.contains(QStringLiteral("split_on_beats")));
     QVERIFY(names.contains(QStringLiteral("snap_clips_to_beats")));
     QVERIFY(names.contains(QStringLiteral("set_volume")));
@@ -7020,7 +7027,7 @@ void McpTest::detectBeatsFindsClickTempoAndPublishes()
 
     const QJsonObject beats = dispatcher.applyOne(
         QStringLiteral("detect_beats"),
-        {{QStringLiteral("start"), 0.0}, {QStringLiteral("duration"), 10.0}});
+        {{QStringLiteral("start"), 0.0}, {QStringLiteral("duration"), 10.0}, {QStringLiteral("include_onsets"), true}});
     QVERIFY2(beats.value(QStringLiteral("ok")).toBool(),
              qPrintable(QJsonDocument(beats).toJson(QJsonDocument::Compact)));
 
@@ -7789,6 +7796,224 @@ void McpTest::armedBeatGridMakesMoveClipSnap()
                             .arg(layers.value(QStringLiteral("snapTargets")).toInt())
                             .arg(QString::fromUtf8(
                                 QJsonDocument(armed).toJson(QJsonDocument::Compact)))));
+}
+
+void McpTest::detectBeatsReturnsDownbeatsAndOnlyAsksForOnsets()
+{
+    if (ffmpegPath().isEmpty())
+        QSKIP("ffmpeg not available to generate a test clip");
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString source = dir.filePath(QStringLiteral("clicks.wav"));
+    QVERIFY(writeClickTrack(source, 12));
+
+    AssetLibrary library;
+    AppController state(&library);
+    drift::mcp::McpDispatcher dispatcher(&state);
+    QVERIFY(!importAndPlace(dispatcher, source, 0.0).isEmpty());
+
+    const QJsonObject beats = dispatcher.applyOne(
+        QStringLiteral("detect_beats"), {{QStringLiteral("start"), 0.0}, {QStringLiteral("duration"), 10.0}});
+    QVERIFY2(beats.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(beats).toJson(QJsonDocument::Compact)));
+    // Onsets are opt-in, but their number is always there.
+    QVERIFY(!beats.contains(QStringLiteral("onsets")));
+    QVERIFY(beats.value(QStringLiteral("onsetCount")).toInt() > 0);
+    const QJsonArray grid = beats.value(QStringLiteral("beats")).toArray();
+    if (grid.isEmpty())
+        QSKIP("no tempo found in the generated click track");
+    QCOMPARE(beats.value(QStringLiteral("salience")).toArray().size(), grid.size());
+    QVERIFY(!beats.value(QStringLiteral("downbeats")).toArray().isEmpty());
+    QVERIFY(beats.value(QStringLiteral("downbeats")).toArray().size() < grid.size());
+    for (const QJsonValue &t : grid) {
+        QVERIFY(t.toDouble() >= 0.0);
+        QVERIFY(t.toDouble() < 10.0);
+    }
+}
+
+void McpTest::beatGridFollowsMovedClipWithoutReanalysing()
+{
+    if (ffmpegPath().isEmpty())
+        QSKIP("ffmpeg not available to generate a test clip");
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString source = dir.filePath(QStringLiteral("clicks.wav"));
+    QVERIFY(writeClickTrack(source, 12));
+
+    AssetLibrary library;
+    AppController state(&library);
+    drift::mcp::McpDispatcher dispatcher(&state);
+    const QString clip = importAndPlace(dispatcher, source, 0.0);
+    QVERIFY(!clip.isEmpty());
+
+    const QJsonObject first = dispatcher.applyOne(
+        QStringLiteral("detect_beats"), {{QStringLiteral("start"), 0.0}, {QStringLiteral("duration"), 10.0}});
+    QVERIFY(first.value(QStringLiteral("ok")).toBool());
+    const QJsonArray before = first.value(QStringLiteral("beats")).toArray();
+    if (before.size() < 3)
+        QSKIP("no tempo found in the generated click track");
+    QCOMPARE(state.project()->rhythm().size(), 1);
+
+    QVERIFY(dispatcher.applyOne(QStringLiteral("move_clip"), {{QStringLiteral("clip"), clip}, {QStringLiteral("at"), 3.0}})
+                .value(QStringLiteral("ok")).toBool());
+    // Armed layers are what keep a grid showing; the move must re-map it, not drop it.
+    QVERIFY(!state.beatAnalysis().isEmpty());
+
+    const QJsonObject moved = dispatcher.applyOne(
+        QStringLiteral("detect_beats"), {{QStringLiteral("start"), 0.0}, {QStringLiteral("duration"), 20.0}});
+    QVERIFY(moved.value(QStringLiteral("ok")).toBool());
+    QCOMPARE(moved.value(QStringLiteral("cached")).toBool(), true);
+    const QJsonArray after = moved.value(QStringLiteral("beats")).toArray();
+    QVERIFY(after.size() >= before.size());
+    QVERIFY2(std::abs((after.at(0).toDouble() - before.at(0).toDouble()) - 3.0) < 0.01,
+             qPrintable(QStringLiteral("%1 -> %2").arg(before.at(0).toDouble()).arg(after.at(0).toDouble())));
+    QCOMPARE(state.project()->rhythm().size(), 1);
+}
+
+void McpTest::analyzeRhythmAndCorrectBeatsRoundTrip()
+{
+    if (ffmpegPath().isEmpty())
+        QSKIP("ffmpeg not available to generate a test clip");
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString source = dir.filePath(QStringLiteral("clicks.wav"));
+    QVERIFY(writeClickTrack(source, 12));
+
+    AssetLibrary library;
+    AppController state(&library);
+    drift::mcp::McpDispatcher dispatcher(&state);
+    const QString clip = importAndPlace(dispatcher, source, 2.0);
+    QVERIFY(!clip.isEmpty());
+
+    const QJsonObject map = dispatcher.applyOne(QStringLiteral("analyze_rhythm"), {{QStringLiteral("clip"), clip}});
+    QVERIFY2(map.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(map).toJson(QJsonDocument::Compact)));
+    QCOMPARE(map.value(QStringLiteral("times")).toString(), QStringLiteral("timeline"));
+    QCOMPARE(map.value(QStringLiteral("corrected")).toBool(), false);
+    const QJsonArray t = map.value(QStringLiteral("beats")).toObject().value(QStringLiteral("t")).toArray();
+    if (t.size() < 6)
+        QSKIP("no tempo found in the generated click track");
+    QVERIFY(t.at(0).toDouble() >= 2.0); // timeline seconds: the clip starts at 2
+    QVERIFY(map.contains(QStringLiteral("sections")));
+    QVERIFY(!map.contains(QStringLiteral("onsets")));
+
+    const QJsonObject other = dispatcher.applyOne(QStringLiteral("analyze_rhythm"),
+                                                  {{QStringLiteral("clip"), clip}, {QStringLiteral("parts"), QJsonArray{QStringLiteral("onsets")}}});
+    QVERIFY(!other.value(QStringLiteral("onsets")).toObject().value(QStringLiteral("t")).toArray().isEmpty());
+    QVERIFY(!other.contains(QStringLiteral("beats")));
+
+    const auto beatsOf = [&]() {
+        return dispatcher.applyOne(QStringLiteral("analyze_rhythm"), {{QStringLiteral("clip"), clip}})
+            .value(QStringLiteral("beats")).toObject().value(QStringLiteral("t")).toArray();
+    };
+
+    // Shift: every beat moves, the correction is one undo step.
+    const QJsonObject shifted = dispatcher.applyOne(QStringLiteral("correct_beats"),
+                                                    {{QStringLiteral("clip"), clip}, {QStringLiteral("shift"), 0.05}});
+    QVERIFY2(shifted.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(shifted).toJson(QJsonDocument::Compact)));
+    QVERIFY(std::abs(beatsOf().at(0).toDouble() - t.at(0).toDouble() - 0.05) < 0.002);
+    QVERIFY(dispatcher.applyOne(QStringLiteral("analyze_rhythm"), {{QStringLiteral("clip"), clip}})
+                .value(QStringLiteral("corrected")).toBool());
+    QVERIFY(state.undoAvailable());
+    state.undo();
+    QVERIFY(std::abs(beatsOf().at(0).toDouble() - t.at(0).toDouble()) < 0.002);
+
+    // Half tempo keeps every other beat; the original second beat is gone, the third is the second.
+    QVERIFY(dispatcher.applyOne(QStringLiteral("correct_beats"), {{QStringLiteral("clip"), clip}, {QStringLiteral("tempo_scale"), 0.5}})
+                .value(QStringLiteral("ok")).toBool());
+    const QJsonArray half = beatsOf();
+    QVERIFY(std::abs(half.size() - t.size() / 2.0) <= 1.0);
+
+    // Remove one and add one back elsewhere; times are timeline seconds.
+    const double victim = half.at(1).toDouble();
+    const QJsonObject removed = dispatcher.applyOne(QStringLiteral("correct_beats"),
+                                                    {{QStringLiteral("clip"), clip}, {QStringLiteral("remove"), QJsonArray{victim}}});
+    QVERIFY(removed.value(QStringLiteral("ok")).toBool());
+    QCOMPARE(removed.value(QStringLiteral("ignored_remove")).toArray().size(), 0);
+    QCOMPARE(beatsOf().size(), half.size() - 1);
+    const QJsonObject ignored = dispatcher.applyOne(QStringLiteral("correct_beats"),
+                                                    {{QStringLiteral("clip"), clip}, {QStringLiteral("remove"), QJsonArray{victim + 0.2 * 100}}});
+    QCOMPARE(ignored.value(QStringLiteral("ignored_remove")).toArray().size(), 1);
+    // Adding where the beat was removed brings the same beat back rather than stacking a second.
+    QVERIFY(dispatcher.applyOne(QStringLiteral("correct_beats"), {{QStringLiteral("clip"), clip}, {QStringLiteral("add"), QJsonArray{victim}}})
+                .value(QStringLiteral("ok")).toBool());
+    QCOMPARE(beatsOf().size(), half.size());
+
+    const QJsonObject bar = dispatcher.applyOne(QStringLiteral("correct_beats"),
+                                                {{QStringLiteral("clip"), clip}, {QStringLiteral("beats_per_bar"), 3},
+                                                 {QStringLiteral("downbeat_shift"), 1}});
+    QVERIFY(bar.value(QStringLiteral("ok")).toBool());
+    QCOMPARE(bar.value(QStringLiteral("beatsPerBar")).toInt(), 3);
+    QCOMPARE(bar.value(QStringLiteral("corrections")).toObject().value(QStringLiteral("downbeat_shift")).toInt(), 1);
+
+    QVERIFY(dispatcher.applyOne(QStringLiteral("correct_beats"), {{QStringLiteral("clip"), clip}, {QStringLiteral("reset"), true}})
+                .value(QStringLiteral("ok")).toBool());
+    QCOMPARE(beatsOf().size(), t.size());
+
+    // The stored corrections are what the project saves.
+    QVERIFY(dispatcher.applyOne(QStringLiteral("correct_beats"), {{QStringLiteral("clip"), clip}, {QStringLiteral("shift"), 0.1}})
+                .value(QStringLiteral("ok")).toBool());
+    const auto saved = drift::Project::fromJson(state.project()->toJson());
+    QVERIFY(saved.has_value());
+    QVERIFY(std::abs(saved->rhythm().at(0).corrections.offsetSeconds - 0.1) < 1e-9);
+
+    // Errors: the schema rejects a tempo scale out of range and keys that do not exist.
+    const QJsonObject tooFast = dispatcher.applyOne(QStringLiteral("correct_beats"),
+                                                    {{QStringLiteral("clip"), clip}, {QStringLiteral("tempo_scale"), 3.0}});
+    QCOMPARE(tooFast.value(QStringLiteral("error")).toString(), QStringLiteral("bad_args"));
+    const QJsonObject oddScale = dispatcher.applyOne(QStringLiteral("correct_beats"),
+                                                     {{QStringLiteral("clip"), clip}, {QStringLiteral("tempo_scale"), 1.5}});
+    QCOMPARE(oddScale.value(QStringLiteral("error")).toString(), QStringLiteral("bad_args"));
+    const QJsonObject unknown = dispatcher.applyOne(QStringLiteral("correct_beats"),
+                                                    {{QStringLiteral("clip"), clip}, {QStringLiteral("swing"), 1}});
+    QCOMPARE(unknown.value(QStringLiteral("error")).toString(), QStringLiteral("bad_args"));
+    const QJsonObject both = dispatcher.applyOne(QStringLiteral("analyze_rhythm"),
+                                                 {{QStringLiteral("clip"), clip}, {QStringLiteral("source"), source}});
+    QCOMPARE(both.value(QStringLiteral("error")).toString(), QStringLiteral("bad_args"));
+    const QJsonObject missing = dispatcher.applyOne(QStringLiteral("correct_beats"),
+                                                    {{QStringLiteral("clip"), QStringLiteral("no-such-clip")}, {QStringLiteral("shift"), 0.1}});
+    QVERIFY(!missing.value(QStringLiteral("ok")).toBool());
+
+    // By file: seconds in the file, not on the timeline.
+    const QJsonObject bySource = dispatcher.applyOne(QStringLiteral("analyze_rhythm"), {{QStringLiteral("source"), source}});
+    QVERIFY(bySource.value(QStringLiteral("ok")).toBool());
+    QCOMPARE(bySource.value(QStringLiteral("times")).toString(), QStringLiteral("source"));
+    QVERIFY(bySource.value(QStringLiteral("beats")).toObject().value(QStringLiteral("t")).toArray().at(0).toDouble()
+            < t.at(0).toDouble());
+}
+
+void McpTest::setBeatSourceValidatesAndUndoes()
+{
+    if (ffmpegPath().isEmpty())
+        QSKIP("ffmpeg not available to generate a test clip");
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString source = dir.filePath(QStringLiteral("clicks.wav"));
+    QVERIFY(writeClickTrack(source, 12));
+
+    AssetLibrary library;
+    AppController state(&library);
+    drift::mcp::McpDispatcher dispatcher(&state);
+    const QString music = importAndPlace(dispatcher, source, 0.0);
+    QVERIFY(!music.isEmpty());
+    const QString title = dispatcher.applyOne(QStringLiteral("add_text"),
+                                              {{QStringLiteral("text"), QStringLiteral("A")}, {QStringLiteral("at"), 1.0}})
+                              .value(QStringLiteral("id")).toString();
+
+    const QJsonObject none = dispatcher.applyOne(QStringLiteral("set_beat_source"), {});
+    QCOMPARE(none.value(QStringLiteral("error")).toString(), QStringLiteral("bad_args"));
+    const QJsonObject text = dispatcher.applyOne(QStringLiteral("set_beat_source"), {{QStringLiteral("clip"), title}});
+    QVERIFY(!text.value(QStringLiteral("ok")).toBool());
+
+    const QJsonObject picked = dispatcher.applyOne(QStringLiteral("set_beat_source"), {{QStringLiteral("clip"), music}});
+    QVERIFY2(picked.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(picked).toJson(QJsonDocument::Compact)));
+    QCOMPARE(picked.value(QStringLiteral("picked")).toString(), music);
+    QCOMPARE(picked.value(QStringLiteral("source")).toString(), music);
+    QCOMPARE(state.project()->beatSourceClipId(), music);
+    QVERIFY(state.undoAvailable());
+    state.undo();
+    QVERIFY(state.project()->beatSourceClipId().isEmpty());
+
+    QVERIFY(dispatcher.applyOne(QStringLiteral("set_beat_source"), {{QStringLiteral("automatic"), true}})
+                .value(QStringLiteral("ok")).toBool());
 }
 
 // --- scene toolbox ----------------------------------------------------------

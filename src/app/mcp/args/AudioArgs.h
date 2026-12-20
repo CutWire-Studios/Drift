@@ -18,6 +18,7 @@ namespace drift::mcp {
 using AudioAssetRef = std::variant<int, QString>;
 
 enum class BeatUnit { beat, bar, onset };
+enum class RhythmPart { beats, onsets, hits, sections, drops, energy };
 enum class SilenceMethod { energy, vad };
 enum class SheetReturn { image, path };
 
@@ -47,6 +48,40 @@ struct DetectBeatsArgs
     std::optional<double> start;
     double duration{};
     std::optional<bool> force;
+    std::optional<bool> include_onsets;
+};
+
+struct AnalyzeRhythmArgs
+{
+    std::optional<QString> clip;
+    std::optional<int> track;
+    std::optional<int> index;
+    std::optional<QString> source;
+    std::optional<std::vector<RhythmPart>> parts;
+    std::optional<bool> force;
+};
+
+struct CorrectBeatsArgs
+{
+    std::optional<QString> clip;
+    std::optional<int> track;
+    std::optional<int> index;
+    std::optional<QString> source;
+    std::optional<double> shift;
+    std::optional<double> tempo_scale;
+    std::optional<std::vector<double>> add;
+    std::optional<std::vector<double>> remove;
+    std::optional<int> downbeat_shift;
+    std::optional<int> beats_per_bar;
+    std::optional<bool> reset;
+};
+
+struct SetBeatSourceArgs
+{
+    std::optional<QString> clip;
+    std::optional<int> track;
+    std::optional<int> index;
+    std::optional<bool> automatic;
 };
 
 struct SetBeatLayersArgs
