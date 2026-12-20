@@ -3151,6 +3151,26 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Go to previous keyframe of the selected clips</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Go to next keyframe of the selected clips</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add keyframe at playhead (hovered property or transform)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove keyframe at playhead (hovered property or transform)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Toggle record keyframes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Add or remove keyframe at playhead</source>
         <translation type="unfinished"></translation>
     </message>
@@ -4502,32 +4522,16 @@
         <translation>ক্লিপ সম্পাদনা করুন</translation>
     </message>
     <message>
-        <source>Turn on Auto keyframes to move this</source>
-        <translation>এটি সরাতে অটো কীফ্রেম চালু করুন</translation>
-    </message>
-    <message>
         <source>Move clip</source>
         <translation>ক্লিপ সরান</translation>
-    </message>
-    <message>
-        <source>Turn on Auto keyframes to resize this</source>
-        <translation>এটির আকার পরিবর্তন করতে অটো কীফ্রেম চালু করুন</translation>
     </message>
     <message>
         <source>Resize clip</source>
         <translation>ক্লিপের আকার পরিবর্তন করুন</translation>
     </message>
     <message>
-        <source>Turn on Auto keyframes to change this</source>
-        <translation>এটি পরিবর্তন করতে অটো কীফ্রেম চালু করুন</translation>
-    </message>
-    <message>
         <source>Transform clip</source>
         <translation>ট্রান্সফর্ম ক্লিপ</translation>
-    </message>
-    <message>
-        <source>Turn on Auto keyframes to rotate this</source>
-        <translation>এটি ঘোরাতে অটো কীফ্রেম চালু করুন</translation>
     </message>
     <message>
         <source>Rotate clip</source>
@@ -4536,10 +4540,6 @@
     <message>
         <source>Move anchor</source>
         <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Turn on Auto keyframes to edit this</source>
-        <translation>এটি সম্পাদনা করতে অটো কীফ্রেম চালু করুন</translation>
     </message>
     <message>
         <source>Edit keyframe</source>
@@ -5476,6 +5476,14 @@
         <translation>কীফ্রেম সেট</translation>
     </message>
     <message>
+        <source>Change value</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Value changed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Remove keyframe</source>
         <translation>কীফ্রেম সরান</translation>
     </message>
@@ -5486,6 +5494,14 @@
     <message>
         <source>Move keyframe</source>
         <translation>কীফ্রেম সরান</translation>
+    </message>
+    <message>
+        <source>Offset keyframes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Keyframes offset</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Enable keyframes</source>
@@ -6108,11 +6124,47 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>A beat source must be an enabled audio or video clip with sound</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Set beat source</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A beat analysis is already running</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The media file is missing</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Beats come from an audio or video clip</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>The clip is too short to find a tempo</source>
+        <source>The analysis was undone</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The tempo scale is 0.5, 1 or 2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Beats per bar is 2 to 12, or 0 for the detected meter</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>There is no music clip to correct; pass a clip or a file</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Analyse the file first</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Correct beats</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -7541,16 +7593,16 @@
         <translation>অডিও ইফেক্ট ব্রাউজ করুন</translation>
     </message>
     <message>
-        <source>Move to a time, set a value, then tap the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
+        <source>Move to a time, set a value, then tap the diamond to add a keyframe. With Record keyframes on, dragging a slider also creates them.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Move to a time, set a value, then click the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
-        <translation>একটি সময়ে সরান, একটি মান সেট করুন, তারপর একটি কীফ্রেম যুক্ত করতে হীরাতে ক্লিক করুন। অটো কীফ্রেম চালু থাকলে, একটি স্লাইডার টেনে আনলে সেগুলিও তৈরি হয়.</translation>
+        <source>Move to a time, set a value, then click the diamond to add a keyframe. With Record keyframes on, dragging a slider also creates them.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Auto keyframes</source>
-        <translation>অটো কীফ্রেম</translation>
+        <source>Record keyframes</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Tap a diamond to keyframe a value, or let Auto add one as you drag.</source>
@@ -10151,8 +10203,8 @@
 <context>
     <name>ColorWheel</name>
     <message>
-        <source>Animated. Editing sets keyframes (needs Auto keyframes on).</source>
-        <translation>অ্যানিমেটেড। সম্পাদনা করলে কীফ্রেম সেট হবে (অটো কীফ্রেম চালু থাকা প্রয়োজন)।</translation>
+        <source>Animated. Editing sets a keyframe at the playhead.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Reset %1</source>
@@ -12070,19 +12122,19 @@
 <context>
     <name>EffectsAutoKeyHint</name>
     <message>
-        <source>Move to a time, set a value, then tap the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
+        <source>Move to a time, set a value, then tap the diamond to add a keyframe. Once a property has keyframes, changing it keys the playhead. With Record keyframes on, editing a property without keyframes adds its first one.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Move to a time, set a value, then click the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
-        <translation>একটি সময়ে সরান, একটি মান সেট করুন, তারপর একটি কীফ্রেম যুক্ত করতে হীরাতে ক্লিক করুন। অটো কীফ্রেম চালু থাকলে, একটি স্লাইডার টেনে আনলে সেগুলিও তৈরি হয়.</translation>
+        <source>Move to a time, set a value, then click the diamond to add a keyframe. Once a property has keyframes, changing it keys the playhead. With Record keyframes on, editing a property without keyframes adds its first one.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Auto keyframes</source>
-        <translation>অটো কীফ্রেম</translation>
+        <source>Record keyframes</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Tap a diamond to keyframe a value, or let Auto add one as you drag.</source>
+        <source>Tap a diamond to keyframe a value. With Record keyframes on, editing adds the first one.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -14555,8 +14607,8 @@
         <translation>রিসেট করতে ডাবল ক্লিক করুন। সূক্ষ্ম নিয়ন্ত্রণের জন্য টানার সময় Shift চেপে রাখুন।</translation>
     </message>
     <message>
-        <source>Animated. Editing sets keyframes (needs Auto keyframes on).</source>
-        <translation>অ্যানিমেটেড। সম্পাদনা করলে কীফ্রেম সেট হবে (অটো কীফ্রেম চালু থাকা প্রয়োজন)।</translation>
+        <source>Animated. Editing sets a keyframe at the playhead.</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -16329,6 +16381,10 @@
     <message>
         <source>Workspaces</source>
         <translation type="unfinished">ওয়ার্কস্পেস</translation>
+    </message>
+    <message>
+        <source>Keyframing</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Keyframes panel</source>
@@ -23559,14 +23615,6 @@ If playback stutters, try another.</source>
         <translation>আগের কীফ্রেম</translation>
     </message>
     <message>
-        <source>Remove %1&apos;s keyframe at the playhead</source>
-        <translation>প্লেহেড থেকে %1 এর কীফ্রেম সরান</translation>
-    </message>
-    <message>
-        <source>Add a keyframe for %1 at the playhead</source>
-        <translation>প্লেহেডে %1 -এর জন্য একটি কীফ্রেম যোগ করুন</translation>
-    </message>
-    <message>
         <source>Next keyframe</source>
         <translation>পরবর্তী কীফ্রেম</translation>
     </message>
@@ -24078,6 +24126,26 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>The output folder could not be created.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Decoding the audio</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Nothing could be decoded from that file</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Separating the vocals</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Finding the beats</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Finding the rhythm</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -27817,14 +27885,6 @@ If playback stutters, try another.</source>
         <translation type="unfinished">অ্যানিমেশন</translation>
     </message>
     <message>
-        <source>Auto keyframes</source>
-        <translation>অটো কীফ্রেম</translation>
-    </message>
-    <message>
-        <source>Dragging a slider also creates keyframes.</source>
-        <translation>স্লাইডার টানলেও কীফ্রেম তৈরি হয়।</translation>
-    </message>
-    <message>
         <source>Toolbar</source>
         <translation type="unfinished"></translation>
     </message>
@@ -27839,6 +27899,14 @@ If playback stutters, try another.</source>
     <message>
         <source>Defaults</source>
         <translation>ডিফল্ট</translation>
+    </message>
+    <message>
+        <source>Record keyframes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Editing a property with no keyframes yet adds its first keyframe at the playhead.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Still image duration</source>
@@ -36855,18 +36923,6 @@ If playback stutters, try another.</source>
         <translation>নির্বাচন করুন</translation>
     </message>
     <message>
-        <source>Move the playhead, set a value, then tap the diamond to keyframe it. Auto keyframes does this as you drag.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Move to a time, set a value, then click the diamond to add a keyframe. With Auto keyframes on, dragging a slider or the preview also creates them.</source>
-        <translation>একটি সময়ে সরান, একটি মান সেট করুন, তারপর একটি কীফ্রেম যোগ করতে হীরাতে ক্লিক করুন। অটো কীফ্রেম চালু থাকলে, একটি স্লাইডার বা পূর্বরূপ টেনে আনলে সেগুলি তৈরি হয়.</translation>
-    </message>
-    <message>
-        <source>Auto keyframes</source>
-        <translation>অটো কীফ্রেম</translation>
-    </message>
-    <message>
         <source>Position (px)</source>
         <translation>অবস্থান (px)</translation>
     </message>
@@ -36899,6 +36955,18 @@ If playback stutters, try another.</source>
         <translation>ঘূর্ণন Z</translation>
     </message>
     <message>
+        <source>Move the playhead, set a value, then tap the diamond to keyframe it. Record keyframes does this as you drag.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Move to a time, set a value, then click the diamond to add a keyframe. With Record keyframes on, dragging a slider or the preview also creates them.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Record keyframes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Position</source>
         <translation>পজিশন</translation>
     </message>
@@ -36921,14 +36989,6 @@ If playback stutters, try another.</source>
     <message>
         <source>Scale width and height together</source>
         <translation>স্কেল প্রস্থ এবং উচ্চতা একসাথে</translation>
-    </message>
-    <message>
-        <source>To animate Scale, move to a time and change it. Auto keyframes adds the keyframes for you.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Turn on Auto keyframes</source>
-        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Previous scale keyframe</source>
@@ -37033,6 +37093,14 @@ If playback stutters, try another.</source>
     <message>
         <source>Rotation</source>
         <translation>ঘূর্ণন</translation>
+    </message>
+    <message>
+        <source>To animate Scale, move to a time and change it. Record keyframes adds the keyframes for you.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Turn on Record keyframes</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Rotate 90°</source>

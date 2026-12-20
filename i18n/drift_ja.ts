@@ -3116,6 +3116,26 @@
         <translation>プレビューのフルスクリーン切り替え</translation>
     </message>
     <message>
+        <source>Go to previous keyframe of the selected clips</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Go to next keyframe of the selected clips</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add keyframe at playhead (hovered property or transform)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove keyframe at playhead (hovered property or transform)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Toggle record keyframes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Add or remove keyframe at playhead</source>
         <translation>再生ヘッドでキーフレームを追加または削除</translation>
     </message>
@@ -4474,32 +4494,16 @@
         <translation>クリップを編集</translation>
     </message>
     <message>
-        <source>Turn on Auto keyframes to move this</source>
-        <translation>これを移動するには自動キーフレームをオンにしてください</translation>
-    </message>
-    <message>
         <source>Move clip</source>
         <translation>クリップを移動</translation>
-    </message>
-    <message>
-        <source>Turn on Auto keyframes to resize this</source>
-        <translation>これをリサイズするには自動キーフレームをオンにしてください</translation>
     </message>
     <message>
         <source>Resize clip</source>
         <translation>クリップをリサイズ</translation>
     </message>
     <message>
-        <source>Turn on Auto keyframes to change this</source>
-        <translation>これを変更するには自動キーフレームをオンにしてください</translation>
-    </message>
-    <message>
         <source>Transform clip</source>
         <translation>クリップを変形</translation>
-    </message>
-    <message>
-        <source>Turn on Auto keyframes to rotate this</source>
-        <translation>これを回転するには自動キーフレームをオンにしてください</translation>
     </message>
     <message>
         <source>Rotate clip</source>
@@ -4508,10 +4512,6 @@
     <message>
         <source>Move anchor</source>
         <translation>アンカーを移動</translation>
-    </message>
-    <message>
-        <source>Turn on Auto keyframes to edit this</source>
-        <translation>これを編集するには自動キーフレームをオンにしてください</translation>
     </message>
     <message>
         <source>Edit keyframe</source>
@@ -5446,6 +5446,14 @@
         <translation>キーフレームを設定</translation>
     </message>
     <message>
+        <source>Change value</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Value changed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Remove keyframe</source>
         <translation>キーフレームを削除</translation>
     </message>
@@ -5456,6 +5464,14 @@
     <message>
         <source>Move keyframe</source>
         <translation>キーフレームを移動</translation>
+    </message>
+    <message>
+        <source>Offset keyframes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Keyframes offset</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Enable keyframes</source>
@@ -6074,12 +6090,48 @@
         <translation>不明なクリップ</translation>
     </message>
     <message>
+        <source>A beat source must be an enabled audio or video clip with sound</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Set beat source</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A beat analysis is already running</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The media file is missing</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Beats come from an audio or video clip</source>
         <translation>ビートはオーディオまたはビデオクリップから取得されます</translation>
     </message>
     <message>
-        <source>The clip is too short to find a tempo</source>
-        <translation>クリップが短すぎてテンポを検出できません</translation>
+        <source>The analysis was undone</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The tempo scale is 0.5, 1 or 2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Beats per bar is 2 to 12, or 0 for the detected meter</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>There is no music clip to correct; pass a clip or a file</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Analyse the file first</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Correct beats</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>No steady beat found in that clip</source>
@@ -7506,16 +7558,16 @@
         <translation>オーディオエフェクトを参照</translation>
     </message>
     <message>
-        <source>Move to a time, set a value, then tap the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
-        <translation>時間に移動し、値を設定してからダイヤモンドをタップしてキーフレームを追加します。自動キーフレームがオンの場合、スライダーをドラッグしてもキーフレームが作成されます。</translation>
+        <source>Move to a time, set a value, then tap the diamond to add a keyframe. With Record keyframes on, dragging a slider also creates them.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Move to a time, set a value, then click the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
-        <translation>時間を移動し、値を設定して、ダイヤモンドをクリックしてキーフレームを追加します。自動キーフレームがオンの場合、スライダーをドラッグしてもキーフレームが作成されます。</translation>
+        <source>Move to a time, set a value, then click the diamond to add a keyframe. With Record keyframes on, dragging a slider also creates them.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Auto keyframes</source>
-        <translation>自動キーフレーム</translation>
+        <source>Record keyframes</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Tap a diamond to keyframe a value, or let Auto add one as you drag.</source>
@@ -10106,8 +10158,8 @@
 <context>
     <name>ColorWheel</name>
     <message>
-        <source>Animated. Editing sets keyframes (needs Auto keyframes on).</source>
-        <translation>アニメーション化。編集するとキーフレームが設定されます (自動キーフレームがオンになっている必要があります)。</translation>
+        <source>Animated. Editing sets a keyframe at the playhead.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Reset %1</source>
@@ -12019,20 +12071,20 @@
 <context>
     <name>EffectsAutoKeyHint</name>
     <message>
-        <source>Move to a time, set a value, then tap the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
-        <translation>時間に移動し、値を設定してからダイヤモンドをタップしてキーフレームを追加します。自動キーフレームがオンの場合、スライダーをドラッグしてもキーフレームが作成されます。</translation>
+        <source>Move to a time, set a value, then tap the diamond to add a keyframe. Once a property has keyframes, changing it keys the playhead. With Record keyframes on, editing a property without keyframes adds its first one.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Move to a time, set a value, then click the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
-        <translation>時間を移動し、値を設定して、ダイヤモンドをクリックしてキーフレームを追加します。自動キーフレームがオンの場合、スライダーをドラッグしてもキーフレームが作成されます。</translation>
+        <source>Move to a time, set a value, then click the diamond to add a keyframe. Once a property has keyframes, changing it keys the playhead. With Record keyframes on, editing a property without keyframes adds its first one.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Auto keyframes</source>
-        <translation>自動キーフレーム</translation>
+        <source>Record keyframes</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Tap a diamond to keyframe a value, or let Auto add one as you drag.</source>
-        <translation>ダイヤモンドをタップして値をキーフレーム化するか、ドラッグ時に自動で追加させます。</translation>
+        <source>Tap a diamond to keyframe a value. With Record keyframes on, editing adds the first one.</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -14497,8 +14549,8 @@
         <translation>ダブルクリックでリセット。Shift を押しながらドラッグすると微調整できます。</translation>
     </message>
     <message>
-        <source>Animated. Editing sets keyframes (needs Auto keyframes on).</source>
-        <translation>アニメーション化。編集するとキーフレームが設定されます (自動キーフレームがオンになっている必要があります)。</translation>
+        <source>Animated. Editing sets a keyframe at the playhead.</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -16263,6 +16315,10 @@
     <message>
         <source>Workspaces</source>
         <translation>ワークスペース</translation>
+    </message>
+    <message>
+        <source>Keyframing</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Keyframes panel</source>
@@ -23444,14 +23500,6 @@ If playback stutters, try another.</source>
         <translation>前のキーフレーム</translation>
     </message>
     <message>
-        <source>Remove %1&apos;s keyframe at the playhead</source>
-        <translation>再生ヘッドで %1 のキーフレームを削除</translation>
-    </message>
-    <message>
-        <source>Add a keyframe for %1 at the playhead</source>
-        <translation>再生ヘッドで %1 のキーフレームを追加</translation>
-    </message>
-    <message>
         <source>Next keyframe</source>
         <translation>次のキーフレーム</translation>
     </message>
@@ -23963,6 +24011,26 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>The output folder could not be created.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Decoding the audio</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Nothing could be decoded from that file</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Separating the vocals</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Finding the beats</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Finding the rhythm</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -27696,14 +27764,6 @@ If playback stutters, try another.</source>
         <translation>アニメーション</translation>
     </message>
     <message>
-        <source>Auto keyframes</source>
-        <translation>自動キーフレーム</translation>
-    </message>
-    <message>
-        <source>Dragging a slider also creates keyframes.</source>
-        <translation>スライダーのドラッグでもキーフレームが作成されます。</translation>
-    </message>
-    <message>
         <source>Toolbar</source>
         <translation>ツールバー</translation>
     </message>
@@ -27718,6 +27778,14 @@ If playback stutters, try another.</source>
     <message>
         <source>Defaults</source>
         <translation>デフォルト</translation>
+    </message>
+    <message>
+        <source>Record keyframes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Editing a property with no keyframes yet adds its first keyframe at the playhead.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Still image duration</source>
@@ -36716,18 +36784,6 @@ If playback stutters, try another.</source>
         <translation>選択</translation>
     </message>
     <message>
-        <source>Move the playhead, set a value, then tap the diamond to keyframe it. Auto keyframes does this as you drag.</source>
-        <translation>再生ヘッドを移動し、値を設定してからダイヤモンドをタップしてキーフレーム化します。自動キーフレームはドラッグ時にこれを行います。</translation>
-    </message>
-    <message>
-        <source>Move to a time, set a value, then click the diamond to add a keyframe. With Auto keyframes on, dragging a slider or the preview also creates them.</source>
-        <translation>時間を移動し、値を設定して、ダイヤモンドをクリックしてキーフレームを追加します。自動キーフレームがオンの場合、スライダーやプレビューをドラッグしてもキーフレームが作成されます。</translation>
-    </message>
-    <message>
-        <source>Auto keyframes</source>
-        <translation>自動キーフレーム</translation>
-    </message>
-    <message>
         <source>Position (px)</source>
         <translation>位置 (px)</translation>
     </message>
@@ -36760,6 +36816,18 @@ If playback stutters, try another.</source>
         <translation>回転 Z</translation>
     </message>
     <message>
+        <source>Move the playhead, set a value, then tap the diamond to keyframe it. Record keyframes does this as you drag.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Move to a time, set a value, then click the diamond to add a keyframe. With Record keyframes on, dragging a slider or the preview also creates them.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Record keyframes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Position</source>
         <translation>位置</translation>
     </message>
@@ -36782,14 +36850,6 @@ If playback stutters, try another.</source>
     <message>
         <source>Scale width and height together</source>
         <translation>幅と高さを同時に拡大縮小</translation>
-    </message>
-    <message>
-        <source>To animate Scale, move to a time and change it. Auto keyframes adds the keyframes for you.</source>
-        <translation>スケールをアニメートするには、時間に移動して値を変更します。自動キーフレームがキーフレームを追加します。</translation>
-    </message>
-    <message>
-        <source>Turn on Auto keyframes</source>
-        <translation>自動キーフレームをオンにする</translation>
     </message>
     <message>
         <source>Previous scale keyframe</source>
@@ -36894,6 +36954,14 @@ If playback stutters, try another.</source>
     <message>
         <source>Rotation</source>
         <translation>回転</translation>
+    </message>
+    <message>
+        <source>To animate Scale, move to a time and change it. Record keyframes adds the keyframes for you.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Turn on Record keyframes</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Rotate 90°</source>

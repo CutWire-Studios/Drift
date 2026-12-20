@@ -3123,6 +3123,26 @@
         <translation>I-toggle ang fullscreen ng preview</translation>
     </message>
     <message>
+        <source>Go to previous keyframe of the selected clips</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Go to next keyframe of the selected clips</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add keyframe at playhead (hovered property or transform)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove keyframe at playhead (hovered property or transform)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Toggle record keyframes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Add or remove keyframe at playhead</source>
         <translation>Magdagdag o mag-alis ng keyframe sa playhead</translation>
     </message>
@@ -4502,32 +4522,16 @@
         <translation>I-edit ang clip</translation>
     </message>
     <message>
-        <source>Turn on Auto keyframes to move this</source>
-        <translation>I-on ang Awtomatikong keyframe upang igalaw ito</translation>
-    </message>
-    <message>
         <source>Move clip</source>
         <translation>Ilipat ang clip</translation>
-    </message>
-    <message>
-        <source>Turn on Auto keyframes to resize this</source>
-        <translation>I-on ang Awtomatikong keyframe upang baguhin ang laki nito</translation>
     </message>
     <message>
         <source>Resize clip</source>
         <translation>Baguhin ang laki ng clip</translation>
     </message>
     <message>
-        <source>Turn on Auto keyframes to change this</source>
-        <translation>I-on ang Awtomatikong keyframe upang baguhin ito</translation>
-    </message>
-    <message>
         <source>Transform clip</source>
         <translation>I-transform ang clip</translation>
-    </message>
-    <message>
-        <source>Turn on Auto keyframes to rotate this</source>
-        <translation>I-on ang Awtomatikong keyframe upang paikutin ito</translation>
     </message>
     <message>
         <source>Rotate clip</source>
@@ -4536,10 +4540,6 @@
     <message>
         <source>Move anchor</source>
         <translation>Ilipat ang anchor</translation>
-    </message>
-    <message>
-        <source>Turn on Auto keyframes to edit this</source>
-        <translation>I-on ang Awtomatikong keyframe upang i-edit ito</translation>
     </message>
     <message>
         <source>Edit keyframe</source>
@@ -5476,6 +5476,14 @@
         <translation>Naitakda ang keyframe</translation>
     </message>
     <message>
+        <source>Change value</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Value changed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Remove keyframe</source>
         <translation>Alisin ang keyframe</translation>
     </message>
@@ -5486,6 +5494,14 @@
     <message>
         <source>Move keyframe</source>
         <translation>Ilipat ang keyframe</translation>
+    </message>
+    <message>
+        <source>Offset keyframes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Keyframes offset</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Enable keyframes</source>
@@ -6112,12 +6128,48 @@
         <translation>Hindi kilalang clip</translation>
     </message>
     <message>
+        <source>A beat source must be an enabled audio or video clip with sound</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Set beat source</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A beat analysis is already running</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The media file is missing</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Beats come from an audio or video clip</source>
         <translation>Nagmumula ang mga beat sa isang audio o video clip</translation>
     </message>
     <message>
-        <source>The clip is too short to find a tempo</source>
-        <translation>Masyadong maikli ang clip upang makahanap ng tempo</translation>
+        <source>The analysis was undone</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The tempo scale is 0.5, 1 or 2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Beats per bar is 2 to 12, or 0 for the detected meter</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>There is no music clip to correct; pass a clip or a file</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Analyse the file first</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Correct beats</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>No steady beat found in that clip</source>
@@ -7541,16 +7593,16 @@
         <translation>Mag-browse ng mga epektong audio</translation>
     </message>
     <message>
-        <source>Move to a time, set a value, then tap the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
-        <translation>Pumunta sa isang oras, magtakda ng halaga, pagkatapos ay i-tap ang diyamante upang magdagdag ng keyframe. Kapag naka-on ang Awtomatikong keyframe, ang pag-drag ng slider ay gumagawa rin nito.</translation>
+        <source>Move to a time, set a value, then tap the diamond to add a keyframe. With Record keyframes on, dragging a slider also creates them.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Move to a time, set a value, then click the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
-        <translation>Pumunta sa isang oras, magtakda ng halaga, pagkatapos ay i-click ang diamond upang magdagdag ng keyframe. Kapag naka-on ang Awtomatikong keyframe, lumilikha rin ang pag-drag ng slider ng mga ito.</translation>
+        <source>Move to a time, set a value, then click the diamond to add a keyframe. With Record keyframes on, dragging a slider also creates them.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Auto keyframes</source>
-        <translation>Awtomatikong mga keyframe</translation>
+        <source>Record keyframes</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Tap a diamond to keyframe a value, or let Auto add one as you drag.</source>
@@ -10151,8 +10203,8 @@
 <context>
     <name>ColorWheel</name>
     <message>
-        <source>Animated. Editing sets keyframes (needs Auto keyframes on).</source>
-        <translation>Animated. Ang pag-edit ay nagtatakda ng mga keyframe (kailangan ang Awtomatikong keyframe na naka-on).</translation>
+        <source>Animated. Editing sets a keyframe at the playhead.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Reset %1</source>
@@ -12070,20 +12122,20 @@
 <context>
     <name>EffectsAutoKeyHint</name>
     <message>
-        <source>Move to a time, set a value, then tap the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
-        <translation>Pumunta sa isang oras, magtakda ng halaga, pagkatapos ay i-tap ang diyamante upang magdagdag ng keyframe. Kapag naka-on ang Awtomatikong keyframe, ang pag-drag ng slider ay gumagawa rin nito.</translation>
+        <source>Move to a time, set a value, then tap the diamond to add a keyframe. Once a property has keyframes, changing it keys the playhead. With Record keyframes on, editing a property without keyframes adds its first one.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Move to a time, set a value, then click the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
-        <translation>Pumunta sa isang oras, magtakda ng halaga, pagkatapos ay i-click ang diamond upang magdagdag ng keyframe. Kapag naka-on ang Awtomatikong keyframe, lumilikha rin ang pag-drag ng slider ng mga ito.</translation>
+        <source>Move to a time, set a value, then click the diamond to add a keyframe. Once a property has keyframes, changing it keys the playhead. With Record keyframes on, editing a property without keyframes adds its first one.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Auto keyframes</source>
-        <translation>Awtomatikong mga keyframe</translation>
+        <source>Record keyframes</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Tap a diamond to keyframe a value, or let Auto add one as you drag.</source>
-        <translation>I-tap ang isang diyamante upang mag-keyframe ng halaga, o hayaang awtomatikong magdagdag ang Auto habang nagda-drag ka.</translation>
+        <source>Tap a diamond to keyframe a value. With Record keyframes on, editing adds the first one.</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -14555,8 +14607,8 @@
         <translation>Mag-double click upang i-reset. Pindutin nang matagal ang Shift habang nagda-drag para sa pinong kontrol.</translation>
     </message>
     <message>
-        <source>Animated. Editing sets keyframes (needs Auto keyframes on).</source>
-        <translation>Animated. Ang pag-edit ay nagtatakda ng mga keyframe (kailangan ang Awtomatikong keyframe na naka-on).</translation>
+        <source>Animated. Editing sets a keyframe at the playhead.</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -16329,6 +16381,10 @@
     <message>
         <source>Workspaces</source>
         <translation>Mga Workspace</translation>
+    </message>
+    <message>
+        <source>Keyframing</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Keyframes panel</source>
@@ -23560,14 +23616,6 @@ Kung nag-i-stutter ang playback, subukan ang isa pa.</translation>
         <translation>Nakaraang keyframe</translation>
     </message>
     <message>
-        <source>Remove %1&apos;s keyframe at the playhead</source>
-        <translation>Alisin ang keyframe ng %1 sa playhead</translation>
-    </message>
-    <message>
-        <source>Add a keyframe for %1 at the playhead</source>
-        <translation>Magdagdag ng keyframe para sa %1 sa playhead</translation>
-    </message>
-    <message>
         <source>Next keyframe</source>
         <translation>Susunod na keyframe</translation>
     </message>
@@ -24079,6 +24127,26 @@ Kung nag-i-stutter ang playback, subukan ang isa pa.</translation>
     </message>
     <message>
         <source>The output folder could not be created.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Decoding the audio</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Nothing could be decoded from that file</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Separating the vocals</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Finding the beats</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Finding the rhythm</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -27818,14 +27886,6 @@ Kung nag-i-stutter ang playback, subukan ang isa pa.</translation>
         <translation>Animasyon</translation>
     </message>
     <message>
-        <source>Auto keyframes</source>
-        <translation>Awtomatikong mga keyframe</translation>
-    </message>
-    <message>
-        <source>Dragging a slider also creates keyframes.</source>
-        <translation>Lumilikha rin ng mga keyframe ang pag-drag ng slider.</translation>
-    </message>
-    <message>
         <source>Toolbar</source>
         <translation>Toolbar</translation>
     </message>
@@ -27840,6 +27900,14 @@ Kung nag-i-stutter ang playback, subukan ang isa pa.</translation>
     <message>
         <source>Defaults</source>
         <translation>Mga Default</translation>
+    </message>
+    <message>
+        <source>Record keyframes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Editing a property with no keyframes yet adds its first keyframe at the playhead.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Still image duration</source>
@@ -36856,18 +36924,6 @@ Kung nag-i-stutter ang playback, subukan ang isa pa.</translation>
         <translation>Piliin</translation>
     </message>
     <message>
-        <source>Move the playhead, set a value, then tap the diamond to keyframe it. Auto keyframes does this as you drag.</source>
-        <translation>Igalaw ang playhead, magtakda ng halaga, pagkatapos ay i-tap ang diyamante upang i-keyframe ito. Ginagawa ito ng Awtomatikong keyframe habang nagda-drag ka.</translation>
-    </message>
-    <message>
-        <source>Move to a time, set a value, then click the diamond to add a keyframe. With Auto keyframes on, dragging a slider or the preview also creates them.</source>
-        <translation>Pumunta sa isang oras, magtakda ng halaga, pagkatapos ay i-click ang diamond upang magdagdag ng keyframe. Kapag naka-on ang Awtomatikong keyframe, lumilikha rin ang pag-drag ng slider o ng preview ng mga ito.</translation>
-    </message>
-    <message>
-        <source>Auto keyframes</source>
-        <translation>Awtomatikong mga keyframe</translation>
-    </message>
-    <message>
         <source>Position (px)</source>
         <translation>Posisyon (px)</translation>
     </message>
@@ -36900,6 +36956,18 @@ Kung nag-i-stutter ang playback, subukan ang isa pa.</translation>
         <translation>Pag-ikot Z</translation>
     </message>
     <message>
+        <source>Move the playhead, set a value, then tap the diamond to keyframe it. Record keyframes does this as you drag.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Move to a time, set a value, then click the diamond to add a keyframe. With Record keyframes on, dragging a slider or the preview also creates them.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Record keyframes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Position</source>
         <translation>Posisyon</translation>
     </message>
@@ -36922,14 +36990,6 @@ Kung nag-i-stutter ang playback, subukan ang isa pa.</translation>
     <message>
         <source>Scale width and height together</source>
         <translation>Sama-samang i-scale ang lapad at taas</translation>
-    </message>
-    <message>
-        <source>To animate Scale, move to a time and change it. Auto keyframes adds the keyframes for you.</source>
-        <translation>Upang i-animate ang Scale, pumunta sa isang oras at baguhin ito. Idinaragdag ng Awtomatikong keyframe ang mga keyframe para sa iyo.</translation>
-    </message>
-    <message>
-        <source>Turn on Auto keyframes</source>
-        <translation>I-on ang Awtomatikong keyframe</translation>
     </message>
     <message>
         <source>Previous scale keyframe</source>
@@ -37034,6 +37094,14 @@ Kung nag-i-stutter ang playback, subukan ang isa pa.</translation>
     <message>
         <source>Rotation</source>
         <translation>Pag-ikot</translation>
+    </message>
+    <message>
+        <source>To animate Scale, move to a time and change it. Record keyframes adds the keyframes for you.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Turn on Record keyframes</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Rotate 90°</source>

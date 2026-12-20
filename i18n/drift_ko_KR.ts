@@ -3148,6 +3148,26 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Go to previous keyframe of the selected clips</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Go to next keyframe of the selected clips</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add keyframe at playhead (hovered property or transform)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove keyframe at playhead (hovered property or transform)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Toggle record keyframes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Add or remove keyframe at playhead</source>
         <translation type="unfinished"></translation>
     </message>
@@ -4490,32 +4510,16 @@
         <translation>클립 편집</translation>
     </message>
     <message>
-        <source>Turn on Auto keyframes to move this</source>
-        <translation>이 항목을 이동하려면 자동 키프레임을 켜세요</translation>
-    </message>
-    <message>
         <source>Move clip</source>
         <translation>클립 이동</translation>
-    </message>
-    <message>
-        <source>Turn on Auto keyframes to resize this</source>
-        <translation>이 항목의 크기를 조정하려면 자동 키프레임을 켜세요</translation>
     </message>
     <message>
         <source>Resize clip</source>
         <translation>클립 크기 조정</translation>
     </message>
     <message>
-        <source>Turn on Auto keyframes to change this</source>
-        <translation>이 항목을 변경하려면 자동 키프레임을 켜세요</translation>
-    </message>
-    <message>
         <source>Transform clip</source>
         <translation>클립 변환</translation>
-    </message>
-    <message>
-        <source>Turn on Auto keyframes to rotate this</source>
-        <translation>이 항목을 회전하려면 자동 키프레임을 켜세요</translation>
     </message>
     <message>
         <source>Rotate clip</source>
@@ -4524,10 +4528,6 @@
     <message>
         <source>Move anchor</source>
         <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Turn on Auto keyframes to edit this</source>
-        <translation>이 항목을 편집하려면 자동 키프레임을 켜세요</translation>
     </message>
     <message>
         <source>Edit keyframe</source>
@@ -5462,6 +5462,14 @@
         <translation>키프레임이 설정됨</translation>
     </message>
     <message>
+        <source>Change value</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Value changed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Remove keyframe</source>
         <translation>키프레임 제거</translation>
     </message>
@@ -5472,6 +5480,14 @@
     <message>
         <source>Move keyframe</source>
         <translation>키프레임 이동</translation>
+    </message>
+    <message>
+        <source>Offset keyframes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Keyframes offset</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Enable keyframes</source>
@@ -6090,11 +6106,47 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>A beat source must be an enabled audio or video clip with sound</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Set beat source</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A beat analysis is already running</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The media file is missing</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Beats come from an audio or video clip</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>The clip is too short to find a tempo</source>
+        <source>The analysis was undone</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The tempo scale is 0.5, 1 or 2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Beats per bar is 2 to 12, or 0 for the detected meter</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>There is no music clip to correct; pass a clip or a file</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Analyse the file first</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Correct beats</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -7506,16 +7558,16 @@
         <translation>오디오 효과 찾아보기</translation>
     </message>
     <message>
-        <source>Move to a time, set a value, then tap the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
+        <source>Move to a time, set a value, then tap the diamond to add a keyframe. With Record keyframes on, dragging a slider also creates them.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Move to a time, set a value, then click the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
-        <translation>시간 위치로 이동하고 값을 설정한 다음 다이아몬드를 클릭하여 키프레임을 추가하세요. 자동 키프레임이 켜져 있으면 슬라이더를 드래그해도 키프레임이 생성됩니다.</translation>
+        <source>Move to a time, set a value, then click the diamond to add a keyframe. With Record keyframes on, dragging a slider also creates them.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Auto keyframes</source>
-        <translation>자동 키프레임</translation>
+        <source>Record keyframes</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Tap a diamond to keyframe a value, or let Auto add one as you drag.</source>
@@ -10106,8 +10158,8 @@
 <context>
     <name>ColorWheel</name>
     <message>
-        <source>Animated. Editing sets keyframes (needs Auto keyframes on).</source>
-        <translation>애니메이션됨. 편집 시 키프레임이 설정됩니다(자동 키프레임 켜기 필요).</translation>
+        <source>Animated. Editing sets a keyframe at the playhead.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Reset %1</source>
@@ -12019,19 +12071,19 @@
 <context>
     <name>EffectsAutoKeyHint</name>
     <message>
-        <source>Move to a time, set a value, then tap the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
+        <source>Move to a time, set a value, then tap the diamond to add a keyframe. Once a property has keyframes, changing it keys the playhead. With Record keyframes on, editing a property without keyframes adds its first one.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Move to a time, set a value, then click the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
-        <translation>시간 위치로 이동하고 값을 설정한 다음 다이아몬드를 클릭하여 키프레임을 추가하세요. 자동 키프레임이 켜져 있으면 슬라이더를 드래그해도 키프레임이 생성됩니다.</translation>
+        <source>Move to a time, set a value, then click the diamond to add a keyframe. Once a property has keyframes, changing it keys the playhead. With Record keyframes on, editing a property without keyframes adds its first one.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Auto keyframes</source>
-        <translation>자동 키프레임</translation>
+        <source>Record keyframes</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Tap a diamond to keyframe a value, or let Auto add one as you drag.</source>
+        <source>Tap a diamond to keyframe a value. With Record keyframes on, editing adds the first one.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -14497,8 +14549,8 @@
         <translation>더블 클릭하여 초기화합니다. Shift 키를 누른 채 드래그하면 미세하게 조절할 수 있습니다.</translation>
     </message>
     <message>
-        <source>Animated. Editing sets keyframes (needs Auto keyframes on).</source>
-        <translation>애니메이션됨. 편집 시 키프레임이 설정됩니다(자동 키프레임 켜기 필요).</translation>
+        <source>Animated. Editing sets a keyframe at the playhead.</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -16263,6 +16315,10 @@
     <message>
         <source>Workspaces</source>
         <translation type="unfinished">작업 영역</translation>
+    </message>
+    <message>
+        <source>Keyframing</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Keyframes panel</source>
@@ -23437,14 +23493,6 @@ If playback stutters, try another.</source>
         <translation>이전 키프레임</translation>
     </message>
     <message>
-        <source>Remove %1&apos;s keyframe at the playhead</source>
-        <translation>재생 헤드에서 %1의 키프레임 제거</translation>
-    </message>
-    <message>
-        <source>Add a keyframe for %1 at the playhead</source>
-        <translation>재생 헤드에 %1의 키프레임 추가</translation>
-    </message>
-    <message>
         <source>Next keyframe</source>
         <translation>다음 키프레임</translation>
     </message>
@@ -23956,6 +24004,26 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>The output folder could not be created.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Decoding the audio</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Nothing could be decoded from that file</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Separating the vocals</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Finding the beats</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Finding the rhythm</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -27688,14 +27756,6 @@ If playback stutters, try another.</source>
         <translation type="unfinished">애니메이션</translation>
     </message>
     <message>
-        <source>Auto keyframes</source>
-        <translation>자동 키프레임</translation>
-    </message>
-    <message>
-        <source>Dragging a slider also creates keyframes.</source>
-        <translation>슬라이더를 드래그할 때도 키프레임이 생성됩니다.</translation>
-    </message>
-    <message>
         <source>Toolbar</source>
         <translation type="unfinished"></translation>
     </message>
@@ -27710,6 +27770,14 @@ If playback stutters, try another.</source>
     <message>
         <source>Defaults</source>
         <translation>기본값</translation>
+    </message>
+    <message>
+        <source>Record keyframes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Editing a property with no keyframes yet adds its first keyframe at the playhead.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Still image duration</source>
@@ -36707,18 +36775,6 @@ If playback stutters, try another.</source>
         <translation>선택</translation>
     </message>
     <message>
-        <source>Move the playhead, set a value, then tap the diamond to keyframe it. Auto keyframes does this as you drag.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Move to a time, set a value, then click the diamond to add a keyframe. With Auto keyframes on, dragging a slider or the preview also creates them.</source>
-        <translation>시간 위치로 이동하고 값을 설정한 다음 다이아몬드를 클릭하여 키프레임을 추가하세요. 자동 키프레임이 켜져 있으면 슬라이더나 미리보기를 드래그해도 생성됩니다.</translation>
-    </message>
-    <message>
-        <source>Auto keyframes</source>
-        <translation>자동 키프레임</translation>
-    </message>
-    <message>
         <source>Position (px)</source>
         <translation>위치(px)</translation>
     </message>
@@ -36751,6 +36807,18 @@ If playback stutters, try another.</source>
         <translation>회전 Z</translation>
     </message>
     <message>
+        <source>Move the playhead, set a value, then tap the diamond to keyframe it. Record keyframes does this as you drag.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Move to a time, set a value, then click the diamond to add a keyframe. With Record keyframes on, dragging a slider or the preview also creates them.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Record keyframes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Position</source>
         <translation>위치</translation>
     </message>
@@ -36773,14 +36841,6 @@ If playback stutters, try another.</source>
     <message>
         <source>Scale width and height together</source>
         <translation>너비와 높이를 함께 크기 조정</translation>
-    </message>
-    <message>
-        <source>To animate Scale, move to a time and change it. Auto keyframes adds the keyframes for you.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Turn on Auto keyframes</source>
-        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Previous scale keyframe</source>
@@ -36885,6 +36945,14 @@ If playback stutters, try another.</source>
     <message>
         <source>Rotation</source>
         <translation>회전</translation>
+    </message>
+    <message>
+        <source>To animate Scale, move to a time and change it. Record keyframes adds the keyframes for you.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Turn on Record keyframes</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Rotate 90°</source>

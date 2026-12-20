@@ -3154,6 +3154,26 @@
         <translation>Przełącz tryb pełnoekranowy podglądu</translation>
     </message>
     <message>
+        <source>Go to previous keyframe of the selected clips</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Go to next keyframe of the selected clips</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add keyframe at playhead (hovered property or transform)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove keyframe at playhead (hovered property or transform)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Toggle record keyframes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Add or remove keyframe at playhead</source>
         <translation>Dodaj lub usuń klatkę kluczową przy głowicy odtwarzania</translation>
     </message>
@@ -4514,32 +4534,16 @@
         <translation>Edytuj klip</translation>
     </message>
     <message>
-        <source>Turn on Auto keyframes to move this</source>
-        <translation>Włącz Auto klatki kluczowe, aby to przesunąć</translation>
-    </message>
-    <message>
         <source>Move clip</source>
         <translation>Przesuń klip</translation>
-    </message>
-    <message>
-        <source>Turn on Auto keyframes to resize this</source>
-        <translation>Włącz Auto klatki kluczowe, aby zmienić rozmiar</translation>
     </message>
     <message>
         <source>Resize clip</source>
         <translation>Zmień rozmiar klipu</translation>
     </message>
     <message>
-        <source>Turn on Auto keyframes to change this</source>
-        <translation>Włącz Auto klatki kluczowe, aby to zmienić</translation>
-    </message>
-    <message>
         <source>Transform clip</source>
         <translation>Transformuj klip</translation>
-    </message>
-    <message>
-        <source>Turn on Auto keyframes to rotate this</source>
-        <translation>Włącz Auto klatki kluczowe, aby obrócić</translation>
     </message>
     <message>
         <source>Rotate clip</source>
@@ -4548,10 +4552,6 @@
     <message>
         <source>Move anchor</source>
         <translation>Przesuń punkt zakotwiczenia</translation>
-    </message>
-    <message>
-        <source>Turn on Auto keyframes to edit this</source>
-        <translation>Włącz Auto klatki kluczowe, aby edytować</translation>
     </message>
     <message>
         <source>Edit keyframe</source>
@@ -5490,6 +5490,14 @@
         <translation>Ustawiono klatkę kluczową</translation>
     </message>
     <message>
+        <source>Change value</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Value changed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Remove keyframe</source>
         <translation>Usuń klatkę kluczową</translation>
     </message>
@@ -5500,6 +5508,14 @@
     <message>
         <source>Move keyframe</source>
         <translation>Przenieś klatkę kluczową</translation>
+    </message>
+    <message>
+        <source>Offset keyframes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Keyframes offset</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Enable keyframes</source>
@@ -6126,12 +6142,48 @@
         <translation>Nieznany klip</translation>
     </message>
     <message>
+        <source>A beat source must be an enabled audio or video clip with sound</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Set beat source</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A beat analysis is already running</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The media file is missing</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Beats come from an audio or video clip</source>
         <translation>Beaty pochodzą z klipu audio lub wideo</translation>
     </message>
     <message>
-        <source>The clip is too short to find a tempo</source>
-        <translation>Klip jest za krótki, aby wykryć tempo</translation>
+        <source>The analysis was undone</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The tempo scale is 0.5, 1 or 2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Beats per bar is 2 to 12, or 0 for the detected meter</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>There is no music clip to correct; pass a clip or a file</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Analyse the file first</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Correct beats</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>No steady beat found in that clip</source>
@@ -7576,16 +7628,16 @@
         <translation>Przeglądaj efekty audio</translation>
     </message>
     <message>
-        <source>Move to a time, set a value, then tap the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
-        <translation>Przejdź do wybranego czasu, ustaw wartość, a następnie dotknij rombu, aby dodać klatkę kluczową. Gdy włączone jest Automatyczne kluczowanie, przeciąganie suwaka również je tworzy.</translation>
+        <source>Move to a time, set a value, then tap the diamond to add a keyframe. With Record keyframes on, dragging a slider also creates them.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Move to a time, set a value, then click the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
-        <translation>Przejdź do czasu, ustaw wartość, a następnie kliknij diament, aby dodać klatkę kluczową. Przy włączonych Auto klatkach kluczowych przeciąganie suwaka też je tworzy.</translation>
+        <source>Move to a time, set a value, then click the diamond to add a keyframe. With Record keyframes on, dragging a slider also creates them.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Auto keyframes</source>
-        <translation>Auto klatki kluczowe</translation>
+        <source>Record keyframes</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Tap a diamond to keyframe a value, or let Auto add one as you drag.</source>
@@ -10196,8 +10248,8 @@
 <context>
     <name>ColorWheel</name>
     <message>
-        <source>Animated. Editing sets keyframes (needs Auto keyframes on).</source>
-        <translation>Animowane. Edycja tworzy klatki kluczowe (wymaga włączenia automatycznych klatek kluczowych).</translation>
+        <source>Animated. Editing sets a keyframe at the playhead.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Reset %1</source>
@@ -12121,20 +12173,20 @@
 <context>
     <name>EffectsAutoKeyHint</name>
     <message>
-        <source>Move to a time, set a value, then tap the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
-        <translation>Przejdź do wybranego czasu, ustaw wartość, a następnie dotknij rombu, aby dodać klatkę kluczową. Gdy włączone jest Automatyczne kluczowanie, przeciąganie suwaka również je tworzy.</translation>
+        <source>Move to a time, set a value, then tap the diamond to add a keyframe. Once a property has keyframes, changing it keys the playhead. With Record keyframes on, editing a property without keyframes adds its first one.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Move to a time, set a value, then click the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
-        <translation>Przejdź do czasu, ustaw wartość, a następnie kliknij diament, aby dodać klatkę kluczową. Przy włączonych Auto klatkach kluczowych przeciąganie suwaka też je tworzy.</translation>
+        <source>Move to a time, set a value, then click the diamond to add a keyframe. Once a property has keyframes, changing it keys the playhead. With Record keyframes on, editing a property without keyframes adds its first one.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Auto keyframes</source>
-        <translation>Auto klatki kluczowe</translation>
+        <source>Record keyframes</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Tap a diamond to keyframe a value, or let Auto add one as you drag.</source>
-        <translation>Dotknij rombu, aby dodać klatkę kluczową dla wartości, lub pozwól funkcji Auto dodać ją podczas przeciągania.</translation>
+        <source>Tap a diamond to keyframe a value. With Record keyframes on, editing adds the first one.</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -14613,8 +14665,8 @@
         <translation>Kliknij dwukrotnie, aby zresetować. Przytrzymaj Shift podczas przeciągania, aby precyzyjnie regulować.</translation>
     </message>
     <message>
-        <source>Animated. Editing sets keyframes (needs Auto keyframes on).</source>
-        <translation>Animowane. Edycja tworzy klatki kluczowe (wymaga włączenia automatycznych klatek kluczowych).</translation>
+        <source>Animated. Editing sets a keyframe at the playhead.</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -16395,6 +16447,10 @@
     <message>
         <source>Workspaces</source>
         <translation>Przestrzenie robocze</translation>
+    </message>
+    <message>
+        <source>Keyframing</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Keyframes panel</source>
@@ -23676,14 +23732,6 @@ Jeśli odtwarzanie się zacina, spróbuj innego.</translation>
         <translation>Poprzednia klatka kluczowa</translation>
     </message>
     <message>
-        <source>Remove %1&apos;s keyframe at the playhead</source>
-        <translation>Usuń klatkę kluczową %1 przy głowicy odtwarzania</translation>
-    </message>
-    <message>
-        <source>Add a keyframe for %1 at the playhead</source>
-        <translation>Dodaj klatkę kluczową dla %1 przy głowicy odtwarzania</translation>
-    </message>
-    <message>
         <source>Next keyframe</source>
         <translation>Następna klatka kluczowa</translation>
     </message>
@@ -24195,6 +24243,26 @@ Jeśli odtwarzanie się zacina, spróbuj innego.</translation>
     </message>
     <message>
         <source>The output folder could not be created.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Decoding the audio</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Nothing could be decoded from that file</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Separating the vocals</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Finding the beats</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Finding the rhythm</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -27940,14 +28008,6 @@ Jeśli odtwarzanie się zacina, spróbuj innego.</translation>
         <translation>Animacja</translation>
     </message>
     <message>
-        <source>Auto keyframes</source>
-        <translation>Auto klatki kluczowe</translation>
-    </message>
-    <message>
-        <source>Dragging a slider also creates keyframes.</source>
-        <translation>Przeciąganie suwaka również tworzy klatki kluczowe.</translation>
-    </message>
-    <message>
         <source>Toolbar</source>
         <translation>Pasek narzędzi</translation>
     </message>
@@ -27962,6 +28022,14 @@ Jeśli odtwarzanie się zacina, spróbuj innego.</translation>
     <message>
         <source>Defaults</source>
         <translation>Domyślne</translation>
+    </message>
+    <message>
+        <source>Record keyframes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Editing a property with no keyframes yet adds its first keyframe at the playhead.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Still image duration</source>
@@ -36996,18 +37064,6 @@ Jeśli odtwarzanie się zacina, spróbuj innego.</translation>
         <translation>Zaznacz</translation>
     </message>
     <message>
-        <source>Move the playhead, set a value, then tap the diamond to keyframe it. Auto keyframes does this as you drag.</source>
-        <translation>Przesuń głowicę odtwarzania, ustaw wartość, a następnie dotknij rombu, aby utworzyć klatkę kluczową. Automatyczne kluczowanie robi to podczas przeciągania.</translation>
-    </message>
-    <message>
-        <source>Move to a time, set a value, then click the diamond to add a keyframe. With Auto keyframes on, dragging a slider or the preview also creates them.</source>
-        <translation>Przejdź do czasu, ustaw wartość, a następnie kliknij diament, aby dodać klatkę kluczową. Przy włączonych Auto klatkach kluczowych przeciąganie suwaka lub podglądu też je tworzy.</translation>
-    </message>
-    <message>
-        <source>Auto keyframes</source>
-        <translation>Auto klatki kluczowe</translation>
-    </message>
-    <message>
         <source>Position (px)</source>
         <translation>Pozycja (px)</translation>
     </message>
@@ -37040,6 +37096,18 @@ Jeśli odtwarzanie się zacina, spróbuj innego.</translation>
         <translation>Obrót Z</translation>
     </message>
     <message>
+        <source>Move the playhead, set a value, then tap the diamond to keyframe it. Record keyframes does this as you drag.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Move to a time, set a value, then click the diamond to add a keyframe. With Record keyframes on, dragging a slider or the preview also creates them.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Record keyframes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Position</source>
         <translation>Pozycja</translation>
     </message>
@@ -37062,14 +37130,6 @@ Jeśli odtwarzanie się zacina, spróbuj innego.</translation>
     <message>
         <source>Scale width and height together</source>
         <translation>Skaluj szerokość i wysokość razem</translation>
-    </message>
-    <message>
-        <source>To animate Scale, move to a time and change it. Auto keyframes adds the keyframes for you.</source>
-        <translation>Aby animować Skalę, przejdź do wybranego czasu i zmień ją. Automatyczne kluczowanie doda klatki kluczowe za Ciebie.</translation>
-    </message>
-    <message>
-        <source>Turn on Auto keyframes</source>
-        <translation>Włącz automatyczne kluczowanie</translation>
     </message>
     <message>
         <source>Previous scale keyframe</source>
@@ -37174,6 +37234,14 @@ Jeśli odtwarzanie się zacina, spróbuj innego.</translation>
     <message>
         <source>Rotation</source>
         <translation>Obrót</translation>
+    </message>
+    <message>
+        <source>To animate Scale, move to a time and change it. Record keyframes adds the keyframes for you.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Turn on Record keyframes</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Rotate 90°</source>

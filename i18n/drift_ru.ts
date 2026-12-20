@@ -3154,6 +3154,26 @@
         <translation>Полноэкранный режим предпросмотра</translation>
     </message>
     <message>
+        <source>Go to previous keyframe of the selected clips</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Go to next keyframe of the selected clips</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add keyframe at playhead (hovered property or transform)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove keyframe at playhead (hovered property or transform)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Toggle record keyframes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Add or remove keyframe at playhead</source>
         <translation>Добавить или удалить ключевой кадр в позиции курсора</translation>
     </message>
@@ -4514,32 +4534,16 @@
         <translation>Редактировать клип</translation>
     </message>
     <message>
-        <source>Turn on Auto keyframes to move this</source>
-        <translation>Включите автоматические ключевые кадры, чтобы переместить это</translation>
-    </message>
-    <message>
         <source>Move clip</source>
         <translation>Переместить клип</translation>
-    </message>
-    <message>
-        <source>Turn on Auto keyframes to resize this</source>
-        <translation>Включите автоматические ключевые кадры, чтобы изменить размер</translation>
     </message>
     <message>
         <source>Resize clip</source>
         <translation>Изменить размер клипа</translation>
     </message>
     <message>
-        <source>Turn on Auto keyframes to change this</source>
-        <translation>Включите автоматические ключевые кадры, чтобы изменить это</translation>
-    </message>
-    <message>
         <source>Transform clip</source>
         <translation>Трансформировать клип</translation>
-    </message>
-    <message>
-        <source>Turn on Auto keyframes to rotate this</source>
-        <translation>Включите автоматические ключевые кадры, чтобы повернуть это</translation>
     </message>
     <message>
         <source>Rotate clip</source>
@@ -4548,10 +4552,6 @@
     <message>
         <source>Move anchor</source>
         <translation>Переместить опорную точку</translation>
-    </message>
-    <message>
-        <source>Turn on Auto keyframes to edit this</source>
-        <translation>Включите автоматические ключевые кадры, чтобы изменить это</translation>
     </message>
     <message>
         <source>Edit keyframe</source>
@@ -5490,6 +5490,14 @@
         <translation>Ключевой кадр задан</translation>
     </message>
     <message>
+        <source>Change value</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Value changed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Remove keyframe</source>
         <translation>Удалить ключевой кадр</translation>
     </message>
@@ -5500,6 +5508,14 @@
     <message>
         <source>Move keyframe</source>
         <translation>Переместить ключевой кадр</translation>
+    </message>
+    <message>
+        <source>Offset keyframes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Keyframes offset</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Enable keyframes</source>
@@ -6126,12 +6142,48 @@
         <translation>Неизвестный клип</translation>
     </message>
     <message>
+        <source>A beat source must be an enabled audio or video clip with sound</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Set beat source</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A beat analysis is already running</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The media file is missing</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Beats come from an audio or video clip</source>
         <translation>Ритм определяется по аудио- или видеоклипу</translation>
     </message>
     <message>
-        <source>The clip is too short to find a tempo</source>
-        <translation>Клип слишком короткий для определения темпа</translation>
+        <source>The analysis was undone</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The tempo scale is 0.5, 1 or 2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Beats per bar is 2 to 12, or 0 for the detected meter</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>There is no music clip to correct; pass a clip or a file</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Analyse the file first</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Correct beats</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>No steady beat found in that clip</source>
@@ -7576,16 +7628,16 @@
         <translation>Просмотр аудиоэффектов</translation>
     </message>
     <message>
-        <source>Move to a time, set a value, then tap the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
-        <translation>Перейдите к нужному времени, задайте значение, затем нажмите ромб, чтобы добавить ключевой кадр. При включённых автоключах перетаскивание ползунка тоже создаёт ключевые кадры.</translation>
+        <source>Move to a time, set a value, then tap the diamond to add a keyframe. With Record keyframes on, dragging a slider also creates them.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Move to a time, set a value, then click the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
-        <translation>Выберите момент времени, задайте значение и нажмите на ромб, чтобы добавить ключевой кадр. Если включены автоматические ключевые кадры, они также создаются при перетаскивании ползунка.</translation>
+        <source>Move to a time, set a value, then click the diamond to add a keyframe. With Record keyframes on, dragging a slider also creates them.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Auto keyframes</source>
-        <translation>Автоматические ключевые кадры</translation>
+        <source>Record keyframes</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Tap a diamond to keyframe a value, or let Auto add one as you drag.</source>
@@ -10196,8 +10248,8 @@
 <context>
     <name>ColorWheel</name>
     <message>
-        <source>Animated. Editing sets keyframes (needs Auto keyframes on).</source>
-        <translation>Анимировано. При редактировании создаются ключевые кадры (требуется включение автоключей).</translation>
+        <source>Animated. Editing sets a keyframe at the playhead.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Reset %1</source>
@@ -12121,20 +12173,20 @@
 <context>
     <name>EffectsAutoKeyHint</name>
     <message>
-        <source>Move to a time, set a value, then tap the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
-        <translation>Перейдите к нужному времени, задайте значение, затем нажмите ромб, чтобы добавить ключевой кадр. При включённых автоключах перетаскивание ползунка тоже создаёт ключевые кадры.</translation>
+        <source>Move to a time, set a value, then tap the diamond to add a keyframe. Once a property has keyframes, changing it keys the playhead. With Record keyframes on, editing a property without keyframes adds its first one.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Move to a time, set a value, then click the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
-        <translation>Выберите момент времени, задайте значение и нажмите на ромб, чтобы добавить ключевой кадр. Если включены автоматические ключевые кадры, они также создаются при перетаскивании ползунка.</translation>
+        <source>Move to a time, set a value, then click the diamond to add a keyframe. Once a property has keyframes, changing it keys the playhead. With Record keyframes on, editing a property without keyframes adds its first one.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Auto keyframes</source>
-        <translation>Автоматические ключевые кадры</translation>
+        <source>Record keyframes</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Tap a diamond to keyframe a value, or let Auto add one as you drag.</source>
-        <translation>Нажмите на ромб, чтобы задать ключевой кадр, или включите «Авто» для создания при перетаскивании.</translation>
+        <source>Tap a diamond to keyframe a value. With Record keyframes on, editing adds the first one.</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -14613,8 +14665,8 @@
         <translation>Двойной щелчок для сброса. Удерживайте Shift при перетаскивании для точной настройки.</translation>
     </message>
     <message>
-        <source>Animated. Editing sets keyframes (needs Auto keyframes on).</source>
-        <translation>Анимировано. При редактировании создаются ключевые кадры (требуется включение автоключей).</translation>
+        <source>Animated. Editing sets a keyframe at the playhead.</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -16395,6 +16447,10 @@
     <message>
         <source>Workspaces</source>
         <translation>Рабочие области</translation>
+    </message>
+    <message>
+        <source>Keyframing</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Keyframes panel</source>
@@ -23675,14 +23731,6 @@ If playback stutters, try another.</source>
         <translation>Предыдущий ключевой кадр</translation>
     </message>
     <message>
-        <source>Remove %1&apos;s keyframe at the playhead</source>
-        <translation>Удалить ключевой кадр для %1 под курсором воспроизведения</translation>
-    </message>
-    <message>
-        <source>Add a keyframe for %1 at the playhead</source>
-        <translation>Добавить ключевой кадр для %1 под курсором воспроизведения</translation>
-    </message>
-    <message>
         <source>Next keyframe</source>
         <translation>Следующий ключевой кадр</translation>
     </message>
@@ -24194,6 +24242,26 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>The output folder could not be created.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Decoding the audio</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Nothing could be decoded from that file</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Separating the vocals</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Finding the beats</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Finding the rhythm</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -27939,14 +28007,6 @@ If playback stutters, try another.</source>
         <translation>Анимация</translation>
     </message>
     <message>
-        <source>Auto keyframes</source>
-        <translation>Автоматические ключевые кадры</translation>
-    </message>
-    <message>
-        <source>Dragging a slider also creates keyframes.</source>
-        <translation>Перетаскивание ползунка также создаёт ключевые кадры.</translation>
-    </message>
-    <message>
         <source>Toolbar</source>
         <translation>Панель инструментов</translation>
     </message>
@@ -27961,6 +28021,14 @@ If playback stutters, try another.</source>
     <message>
         <source>Defaults</source>
         <translation>По умолчанию</translation>
+    </message>
+    <message>
+        <source>Record keyframes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Editing a property with no keyframes yet adds its first keyframe at the playhead.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Still image duration</source>
@@ -36995,18 +37063,6 @@ If playback stutters, try another.</source>
         <translation>Выбрать</translation>
     </message>
     <message>
-        <source>Move the playhead, set a value, then tap the diamond to keyframe it. Auto keyframes does this as you drag.</source>
-        <translation>Переместите указатель воспроизведения, задайте значение, затем нажмите на ромб, чтобы создать ключевой кадр. При включённых автоключах это происходит при перетаскивании.</translation>
-    </message>
-    <message>
-        <source>Move to a time, set a value, then click the diamond to add a keyframe. With Auto keyframes on, dragging a slider or the preview also creates them.</source>
-        <translation>Перейдите к нужному моменту, задайте значение и нажмите ромб, чтобы добавить ключевой кадр. Если включены автоматические ключевые кадры, они также создаются при перетаскивании ползунка или изображения в предпросмотре.</translation>
-    </message>
-    <message>
-        <source>Auto keyframes</source>
-        <translation>Автоматические ключевые кадры</translation>
-    </message>
-    <message>
         <source>Position (px)</source>
         <translation>Положение (пкс)</translation>
     </message>
@@ -37039,6 +37095,18 @@ If playback stutters, try another.</source>
         <translation>Поворот Z</translation>
     </message>
     <message>
+        <source>Move the playhead, set a value, then tap the diamond to keyframe it. Record keyframes does this as you drag.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Move to a time, set a value, then click the diamond to add a keyframe. With Record keyframes on, dragging a slider or the preview also creates them.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Record keyframes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Position</source>
         <translation>Положение</translation>
     </message>
@@ -37061,14 +37129,6 @@ If playback stutters, try another.</source>
     <message>
         <source>Scale width and height together</source>
         <translation>Изменять ширину и высоту вместе</translation>
-    </message>
-    <message>
-        <source>To animate Scale, move to a time and change it. Auto keyframes adds the keyframes for you.</source>
-        <translation>Чтобы анимировать масштаб, перейдите ко времени и измените его. Автоключи добавят ключевые кадры автоматически.</translation>
-    </message>
-    <message>
-        <source>Turn on Auto keyframes</source>
-        <translation>Включить автоключи</translation>
     </message>
     <message>
         <source>Previous scale keyframe</source>
@@ -37173,6 +37233,14 @@ If playback stutters, try another.</source>
     <message>
         <source>Rotation</source>
         <translation>Поворот</translation>
+    </message>
+    <message>
+        <source>To animate Scale, move to a time and change it. Record keyframes adds the keyframes for you.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Turn on Record keyframes</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Rotate 90°</source>

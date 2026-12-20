@@ -3148,6 +3148,26 @@
         <translation>切换预览全屏</translation>
     </message>
     <message>
+        <source>Go to previous keyframe of the selected clips</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Go to next keyframe of the selected clips</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add keyframe at playhead (hovered property or transform)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove keyframe at playhead (hovered property or transform)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Toggle record keyframes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Add or remove keyframe at playhead</source>
         <translation>在播放头处添加或移除关键帧</translation>
     </message>
@@ -4490,32 +4510,16 @@
         <translation>编辑片段</translation>
     </message>
     <message>
-        <source>Turn on Auto keyframes to move this</source>
-        <translation>开启自动关键帧后才能移动此项</translation>
-    </message>
-    <message>
         <source>Move clip</source>
         <translation>移动片段</translation>
-    </message>
-    <message>
-        <source>Turn on Auto keyframes to resize this</source>
-        <translation>开启自动关键帧后才能调整此项大小</translation>
     </message>
     <message>
         <source>Resize clip</source>
         <translation>调整片段大小</translation>
     </message>
     <message>
-        <source>Turn on Auto keyframes to change this</source>
-        <translation>开启自动关键帧后才能更改此项</translation>
-    </message>
-    <message>
         <source>Transform clip</source>
         <translation>变换片段</translation>
-    </message>
-    <message>
-        <source>Turn on Auto keyframes to rotate this</source>
-        <translation>开启自动关键帧后才能旋转此项</translation>
     </message>
     <message>
         <source>Rotate clip</source>
@@ -4524,10 +4528,6 @@
     <message>
         <source>Move anchor</source>
         <translation>移动锚点</translation>
-    </message>
-    <message>
-        <source>Turn on Auto keyframes to edit this</source>
-        <translation>开启自动关键帧后才能编辑此项</translation>
     </message>
     <message>
         <source>Edit keyframe</source>
@@ -5462,6 +5462,14 @@
         <translation>关键帧已设置</translation>
     </message>
     <message>
+        <source>Change value</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Value changed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Remove keyframe</source>
         <translation>移除关键帧</translation>
     </message>
@@ -5472,6 +5480,14 @@
     <message>
         <source>Move keyframe</source>
         <translation>移动关键帧</translation>
+    </message>
+    <message>
+        <source>Offset keyframes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Keyframes offset</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Enable keyframes</source>
@@ -6090,12 +6106,48 @@
         <translation>未知片段</translation>
     </message>
     <message>
+        <source>A beat source must be an enabled audio or video clip with sound</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Set beat source</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A beat analysis is already running</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The media file is missing</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Beats come from an audio or video clip</source>
         <translation>节拍来自音频或视频片段</translation>
     </message>
     <message>
-        <source>The clip is too short to find a tempo</source>
-        <translation>片段过短，无法识别节奏速度</translation>
+        <source>The analysis was undone</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The tempo scale is 0.5, 1 or 2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Beats per bar is 2 to 12, or 0 for the detected meter</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>There is no music clip to correct; pass a clip or a file</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Analyse the file first</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Correct beats</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>No steady beat found in that clip</source>
@@ -7506,16 +7558,16 @@
         <translation>浏览音频效果</translation>
     </message>
     <message>
-        <source>Move to a time, set a value, then tap the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
-        <translation>移至某个时间点、设置数值，然后点击菱形图标添加关键帧。开启“自动关键帧”后，拖动滑块也会自动创建关键帧。</translation>
+        <source>Move to a time, set a value, then tap the diamond to add a keyframe. With Record keyframes on, dragging a slider also creates them.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Move to a time, set a value, then click the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
-        <translation>移动到某个时间点并设置数值，然后点击菱形按钮添加关键帧。开启自动关键帧后，拖动滑块也会自动创建关键帧。</translation>
+        <source>Move to a time, set a value, then click the diamond to add a keyframe. With Record keyframes on, dragging a slider also creates them.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Auto keyframes</source>
-        <translation>自动关键帧</translation>
+        <source>Record keyframes</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Tap a diamond to keyframe a value, or let Auto add one as you drag.</source>
@@ -10106,8 +10158,8 @@
 <context>
     <name>ColorWheel</name>
     <message>
-        <source>Animated. Editing sets keyframes (needs Auto keyframes on).</source>
-        <translation>已启用动画。调整时会设置关键帧（需开启自动关键帧）。</translation>
+        <source>Animated. Editing sets a keyframe at the playhead.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Reset %1</source>
@@ -12019,20 +12071,20 @@
 <context>
     <name>EffectsAutoKeyHint</name>
     <message>
-        <source>Move to a time, set a value, then tap the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
-        <translation>移至某个时间点、设置数值，然后点击菱形图标添加关键帧。开启“自动关键帧”后，拖动滑块也会自动创建关键帧。</translation>
+        <source>Move to a time, set a value, then tap the diamond to add a keyframe. Once a property has keyframes, changing it keys the playhead. With Record keyframes on, editing a property without keyframes adds its first one.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Move to a time, set a value, then click the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
-        <translation>将播放头移到某个时间点，设置数值，然后点击菱形图标添加关键帧。开启自动关键帧后，拖动滑块也会自动创建关键帧。</translation>
+        <source>Move to a time, set a value, then click the diamond to add a keyframe. Once a property has keyframes, changing it keys the playhead. With Record keyframes on, editing a property without keyframes adds its first one.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Auto keyframes</source>
-        <translation>自动关键帧</translation>
+        <source>Record keyframes</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Tap a diamond to keyframe a value, or let Auto add one as you drag.</source>
-        <translation>点击菱形图标为数值添加关键帧，或启用“自动”在拖动时自动添加。</translation>
+        <source>Tap a diamond to keyframe a value. With Record keyframes on, editing adds the first one.</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -14497,8 +14549,8 @@
         <translation>双击重置。拖动时按住 Shift 可进行微调。</translation>
     </message>
     <message>
-        <source>Animated. Editing sets keyframes (needs Auto keyframes on).</source>
-        <translation>已启用动画。编辑时会设置关键帧（需开启自动关键帧）。</translation>
+        <source>Animated. Editing sets a keyframe at the playhead.</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -16263,6 +16315,10 @@
     <message>
         <source>Workspaces</source>
         <translation>工作区</translation>
+    </message>
+    <message>
+        <source>Keyframing</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Keyframes panel</source>
@@ -23444,14 +23500,6 @@ If playback stutters, try another.</source>
         <translation>上一个关键帧</translation>
     </message>
     <message>
-        <source>Remove %1&apos;s keyframe at the playhead</source>
-        <translation>移除播放头处 %1 的关键帧</translation>
-    </message>
-    <message>
-        <source>Add a keyframe for %1 at the playhead</source>
-        <translation>在播放头处为 %1 添加关键帧</translation>
-    </message>
-    <message>
         <source>Next keyframe</source>
         <translation>下一个关键帧</translation>
     </message>
@@ -23963,6 +24011,26 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>The output folder could not be created.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Decoding the audio</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Nothing could be decoded from that file</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Separating the vocals</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Finding the beats</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Finding the rhythm</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -27696,14 +27764,6 @@ If playback stutters, try another.</source>
         <translation>动画</translation>
     </message>
     <message>
-        <source>Auto keyframes</source>
-        <translation>自动关键帧</translation>
-    </message>
-    <message>
-        <source>Dragging a slider also creates keyframes.</source>
-        <translation>拖动滑块时同时创建关键帧。</translation>
-    </message>
-    <message>
         <source>Toolbar</source>
         <translation>工具栏</translation>
     </message>
@@ -27718,6 +27778,14 @@ If playback stutters, try another.</source>
     <message>
         <source>Defaults</source>
         <translation>默认值</translation>
+    </message>
+    <message>
+        <source>Record keyframes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Editing a property with no keyframes yet adds its first keyframe at the playhead.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Still image duration</source>
@@ -36716,18 +36784,6 @@ If playback stutters, try another.</source>
         <translation>选择</translation>
     </message>
     <message>
-        <source>Move the playhead, set a value, then tap the diamond to keyframe it. Auto keyframes does this as you drag.</source>
-        <translation>移动播放头、设置数值，然后点击菱形图标添加关键帧。开启“自动关键帧”后，拖动时会自动创建。</translation>
-    </message>
-    <message>
-        <source>Move to a time, set a value, then click the diamond to add a keyframe. With Auto keyframes on, dragging a slider or the preview also creates them.</source>
-        <translation>移动到某一时间点，设置数值，然后点击菱形添加关键帧。开启自动关键帧后，拖动滑块或预览画面也会自动创建关键帧。</translation>
-    </message>
-    <message>
-        <source>Auto keyframes</source>
-        <translation>自动关键帧</translation>
-    </message>
-    <message>
         <source>Position (px)</source>
         <translation>位置 (px)</translation>
     </message>
@@ -36760,6 +36816,18 @@ If playback stutters, try another.</source>
         <translation>旋转 Z</translation>
     </message>
     <message>
+        <source>Move the playhead, set a value, then tap the diamond to keyframe it. Record keyframes does this as you drag.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Move to a time, set a value, then click the diamond to add a keyframe. With Record keyframes on, dragging a slider or the preview also creates them.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Record keyframes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Position</source>
         <translation>位置</translation>
     </message>
@@ -36782,14 +36850,6 @@ If playback stutters, try another.</source>
     <message>
         <source>Scale width and height together</source>
         <translation>同时缩放宽度和高度</translation>
-    </message>
-    <message>
-        <source>To animate Scale, move to a time and change it. Auto keyframes adds the keyframes for you.</source>
-        <translation>要为“缩放”制作动画，请移至某个时间点并更改数值。“自动关键帧”会为你添加关键帧。</translation>
-    </message>
-    <message>
-        <source>Turn on Auto keyframes</source>
-        <translation>开启自动关键帧</translation>
     </message>
     <message>
         <source>Previous scale keyframe</source>
@@ -36894,6 +36954,14 @@ If playback stutters, try another.</source>
     <message>
         <source>Rotation</source>
         <translation>旋转</translation>
+    </message>
+    <message>
+        <source>To animate Scale, move to a time and change it. Record keyframes adds the keyframes for you.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Turn on Record keyframes</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Rotate 90°</source>

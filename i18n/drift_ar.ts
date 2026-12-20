@@ -3239,6 +3239,26 @@
         <translation>تبديل ملء شاشة المعاينة</translation>
     </message>
     <message>
+        <source>Go to previous keyframe of the selected clips</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Go to next keyframe of the selected clips</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add keyframe at playhead (hovered property or transform)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove keyframe at playhead (hovered property or transform)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Toggle record keyframes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Add or remove keyframe at playhead</source>
         <translation>إضافة أو إزالة إطار مفتاحي عند مؤشر التشغيل</translation>
     </message>
@@ -4390,32 +4410,16 @@
         <translation>تعديل المقطع</translation>
     </message>
     <message>
-        <source>Turn on Auto keyframes to move this</source>
-        <translation>فعّل الإطارات المفتاحية التلقائية لتحريك هذا</translation>
-    </message>
-    <message>
         <source>Move clip</source>
         <translation>تحريك المقطع</translation>
-    </message>
-    <message>
-        <source>Turn on Auto keyframes to resize this</source>
-        <translation>فعّل الإطارات المفتاحية التلقائية لتغيير حجم هذا</translation>
     </message>
     <message>
         <source>Resize clip</source>
         <translation>تغيير حجم المقطع</translation>
     </message>
     <message>
-        <source>Turn on Auto keyframes to change this</source>
-        <translation>فعّل الإطارات المفتاحية التلقائية لتغيير هذا</translation>
-    </message>
-    <message>
         <source>Transform clip</source>
         <translation>تحويل المقطع</translation>
-    </message>
-    <message>
-        <source>Turn on Auto keyframes to rotate this</source>
-        <translation>فعّل الإطارات المفتاحية التلقائية لتدوير هذا</translation>
     </message>
     <message>
         <source>Rotate clip</source>
@@ -4424,10 +4428,6 @@
     <message>
         <source>Move anchor</source>
         <translation>تحريك نقطة الارتكاز</translation>
-    </message>
-    <message>
-        <source>Turn on Auto keyframes to edit this</source>
-        <translation>فعّل الإطارات المفتاحية التلقائية لتعديل هذا</translation>
     </message>
     <message>
         <source>Edit keyframe</source>
@@ -5484,6 +5484,14 @@
         <translation>تم تعيين الإطار المفتاحي</translation>
     </message>
     <message>
+        <source>Change value</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Value changed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Remove keyframe</source>
         <translation>إزالة الإطار المفتاحي</translation>
     </message>
@@ -5494,6 +5502,14 @@
     <message>
         <source>Move keyframe</source>
         <translation>تحريك الإطار المفتاحي</translation>
+    </message>
+    <message>
+        <source>Offset keyframes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Keyframes offset</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Enable keyframes</source>
@@ -6168,12 +6184,48 @@
         <translation>مقطع غير معروف</translation>
     </message>
     <message>
+        <source>A beat source must be an enabled audio or video clip with sound</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Set beat source</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A beat analysis is already running</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The media file is missing</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Beats come from an audio or video clip</source>
         <translation>تُستخرج الإيقاعات من مقطع صوتي أو فيديو</translation>
     </message>
     <message>
-        <source>The clip is too short to find a tempo</source>
-        <translation>المقطع قصير جدًا للعثور على إيقاع</translation>
+        <source>The analysis was undone</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The tempo scale is 0.5, 1 or 2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Beats per bar is 2 to 12, or 0 for the detected meter</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>There is no music clip to correct; pass a clip or a file</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Analyse the file first</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Correct beats</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>No steady beat found in that clip</source>
@@ -7681,16 +7733,16 @@
         <translation>تصفح التأثيرات الصوتية</translation>
     </message>
     <message>
-        <source>Move to a time, set a value, then tap the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
-        <translation>انتقل إلى وقت معين، وحدد قيمة، ثم انقر على المعين لإضافة إطار مفتاحي. عند تفعيل الإطارات المفتاحية التلقائية، يؤدي سحب شريط التمرير إلى إنشائها أيضًا.</translation>
+        <source>Move to a time, set a value, then tap the diamond to add a keyframe. With Record keyframes on, dragging a slider also creates them.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Move to a time, set a value, then click the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
-        <translation>انتقل إلى وقت محدد، وعيّن قيمة، ثم انقر على رمز المعين لإضافة إطار مفتاحي. عند تفعيل الإطارات المفتاحية التلقائية، يؤدي سحب شريط التمرير إلى إنشائها أيضًا.</translation>
+        <source>Move to a time, set a value, then click the diamond to add a keyframe. With Record keyframes on, dragging a slider also creates them.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Auto keyframes</source>
-        <translation>إطارات مفتاحية تلقائية</translation>
+        <source>Record keyframes</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Tap a diamond to keyframe a value, or let Auto add one as you drag.</source>
@@ -10331,8 +10383,8 @@
 <context>
     <name>ColorWheel</name>
     <message>
-        <source>Animated. Editing sets keyframes (needs Auto keyframes on).</source>
-        <translation>متحرك. يؤدي التعديل إلى تعيين إطارات مفتاحية (يتطلب تفعيل الإطارات المفتاحية التلقائية).</translation>
+        <source>Animated. Editing sets a keyframe at the playhead.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Reset %1</source>
@@ -12274,20 +12326,20 @@
 <context>
     <name>EffectsAutoKeyHint</name>
     <message>
-        <source>Move to a time, set a value, then tap the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
-        <translation>انتقل إلى وقت معين، وحدد قيمة، ثم انقر على المعين لإضافة إطار مفتاحي. عند تفعيل الإطارات المفتاحية التلقائية، يؤدي سحب شريط التمرير إلى إنشائها أيضًا.</translation>
+        <source>Move to a time, set a value, then tap the diamond to add a keyframe. Once a property has keyframes, changing it keys the playhead. With Record keyframes on, editing a property without keyframes adds its first one.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Move to a time, set a value, then click the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
-        <translation>انتقل إلى وقت محدد، وعيّن قيمة، ثم انقر على رمز المعين لإضافة إطار مفتاحي. عند تفعيل الإطارات المفتاحية التلقائية، يؤدي سحب شريط التمرير إلى إنشائها أيضًا.</translation>
+        <source>Move to a time, set a value, then click the diamond to add a keyframe. Once a property has keyframes, changing it keys the playhead. With Record keyframes on, editing a property without keyframes adds its first one.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Auto keyframes</source>
-        <translation>إطارات مفتاحية تلقائية</translation>
+        <source>Record keyframes</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Tap a diamond to keyframe a value, or let Auto add one as you drag.</source>
-        <translation>انقر على المعين لإضافة إطار مفتاحي للقيمة، أو دع الوضع التلقائي يضيف واحدًا أثناء السحب.</translation>
+        <source>Tap a diamond to keyframe a value. With Record keyframes on, editing adds the first one.</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -14787,8 +14839,8 @@
         <translation>انقر نقرًا مزدوجًا لإعادة التعيين. اضغط مع الاستمرار على Shift أثناء السحب للتحكم الدقيق.</translation>
     </message>
     <message>
-        <source>Animated. Editing sets keyframes (needs Auto keyframes on).</source>
-        <translation>متحرك. يؤدي التعديل إلى تعيين إطارات مفتاحية (يتطلب تفعيل الإطارات المفتاحية التلقائية).</translation>
+        <source>Animated. Editing sets a keyframe at the playhead.</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -16593,6 +16645,10 @@
     <message>
         <source>Workspaces</source>
         <translation>مساحات العمل</translation>
+    </message>
+    <message>
+        <source>Keyframing</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Keyframes panel</source>
@@ -24023,14 +24079,6 @@ If playback stutters, try another.</source>
         <translation>الإطار المفتاحي السابق</translation>
     </message>
     <message>
-        <source>Remove %1&apos;s keyframe at the playhead</source>
-        <translation>إزالة الإطار المفتاحي لـ %1 عند مؤشر التشغيل</translation>
-    </message>
-    <message>
-        <source>Add a keyframe for %1 at the playhead</source>
-        <translation>إضافة إطار مفتاحي لـ %1 عند مؤشر التشغيل</translation>
-    </message>
-    <message>
         <source>Next keyframe</source>
         <translation>الإطار المفتاحي التالي</translation>
     </message>
@@ -24542,6 +24590,26 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>The output folder could not be created.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Decoding the audio</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Nothing could be decoded from that file</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Separating the vocals</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Finding the beats</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Finding the rhythm</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -28305,14 +28373,6 @@ If playback stutters, try another.</source>
         <translation>التحريك</translation>
     </message>
     <message>
-        <source>Auto keyframes</source>
-        <translation>إطارات مفتاحية تلقائية</translation>
-    </message>
-    <message>
-        <source>Dragging a slider also creates keyframes.</source>
-        <translation>يؤدي سحب شريط التمرير أيضًا إلى إنشاء إطارات مفتاحية.</translation>
-    </message>
-    <message>
         <source>Toolbar</source>
         <translation>شريط الأدوات</translation>
     </message>
@@ -28327,6 +28387,14 @@ If playback stutters, try another.</source>
     <message>
         <source>Defaults</source>
         <translation>الإعدادات الافتراضية</translation>
+    </message>
+    <message>
+        <source>Record keyframes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Editing a property with no keyframes yet adds its first keyframe at the playhead.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Still image duration</source>
@@ -37415,18 +37483,6 @@ If playback stutters, try another.</source>
         <translation>تحديد</translation>
     </message>
     <message>
-        <source>Move the playhead, set a value, then tap the diamond to keyframe it. Auto keyframes does this as you drag.</source>
-        <translation>حرّك مؤشر التشغيل، واضبط قيمة، ثم انقر على المعين لإنشاء إطار مفتاحي لها. تفعل الإطارات المفتاحية التلقائية ذلك أثناء السحب.</translation>
-    </message>
-    <message>
-        <source>Move to a time, set a value, then click the diamond to add a keyframe. With Auto keyframes on, dragging a slider or the preview also creates them.</source>
-        <translation>انتقل إلى وقت معيّن، وعيّن قيمة، ثم انقر على المعيّن لإضافة إطار مفتاحي. عند تفعيل الإطارات المفتاحية التلقائية، يؤدي سحب شريط التمرير أو المعاينة إلى إنشائها أيضًا.</translation>
-    </message>
-    <message>
-        <source>Auto keyframes</source>
-        <translation>إطارات مفتاحية تلقائية</translation>
-    </message>
-    <message>
         <source>Position (px)</source>
         <translation>الموضع (px)</translation>
     </message>
@@ -37459,6 +37515,18 @@ If playback stutters, try another.</source>
         <translation>الدوران Z</translation>
     </message>
     <message>
+        <source>Move the playhead, set a value, then tap the diamond to keyframe it. Record keyframes does this as you drag.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Move to a time, set a value, then click the diamond to add a keyframe. With Record keyframes on, dragging a slider or the preview also creates them.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Record keyframes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Position</source>
         <translation>الموضع</translation>
     </message>
@@ -37481,14 +37549,6 @@ If playback stutters, try another.</source>
     <message>
         <source>Scale width and height together</source>
         <translation>تغيير العرض والارتفاع معًا</translation>
-    </message>
-    <message>
-        <source>To animate Scale, move to a time and change it. Auto keyframes adds the keyframes for you.</source>
-        <translation>لتحريك المقياس، انتقل إلى وقت معين وغيّره. تضيف الإطارات المفتاحية التلقائية المفاتيح نيابةً عنك.</translation>
-    </message>
-    <message>
-        <source>Turn on Auto keyframes</source>
-        <translation>تفعيل الإطارات المفتاحية التلقائية</translation>
     </message>
     <message>
         <source>Previous scale keyframe</source>
@@ -37593,6 +37653,14 @@ If playback stutters, try another.</source>
     <message>
         <source>Rotation</source>
         <translation>الدوران</translation>
+    </message>
+    <message>
+        <source>To animate Scale, move to a time and change it. Record keyframes adds the keyframes for you.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Turn on Record keyframes</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Rotate 90°</source>

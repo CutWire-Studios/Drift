@@ -3151,6 +3151,26 @@
         <translation>පෙරදසුන පූර්ණ තිරය මාරු කරන්න</translation>
     </message>
     <message>
+        <source>Go to previous keyframe of the selected clips</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Go to next keyframe of the selected clips</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add keyframe at playhead (hovered property or transform)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove keyframe at playhead (hovered property or transform)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Toggle record keyframes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Add or remove keyframe at playhead</source>
         <translation>ප්ලේහෙඩ් එකේදී කීෆ්‍රේමයක් එක් කරන්න හෝ ඉවත් කරන්න</translation>
     </message>
@@ -4502,32 +4522,16 @@
         <translation>ක්ලිපය සංස්කරණය කරන්න</translation>
     </message>
     <message>
-        <source>Turn on Auto keyframes to move this</source>
-        <translation>මෙය ගෙනයාමට ස්වයංක්‍රීය කීෆ්‍රේම ක්‍රියාත්මක කරන්න</translation>
-    </message>
-    <message>
         <source>Move clip</source>
         <translation>ක්ලිපය ගෙනයන්න</translation>
-    </message>
-    <message>
-        <source>Turn on Auto keyframes to resize this</source>
-        <translation>මෙහි ප්‍රමාණය වෙනස් කිරීමට ස්වයංක්‍රීය කීෆ්‍රේම ක්‍රියාත්මක කරන්න</translation>
     </message>
     <message>
         <source>Resize clip</source>
         <translation>ක්ලිපයේ ප්‍රමාණය වෙනස් කරන්න</translation>
     </message>
     <message>
-        <source>Turn on Auto keyframes to change this</source>
-        <translation>මෙය වෙනස් කිරීමට ස්වයංක්‍රීය කීෆ්‍රේම ක්‍රියාත්මක කරන්න</translation>
-    </message>
-    <message>
         <source>Transform clip</source>
         <translation>ක්ලිපය පරිණාමනය කරන්න</translation>
-    </message>
-    <message>
-        <source>Turn on Auto keyframes to rotate this</source>
-        <translation>මෙය කරකැවීමට ස්වයංක්‍රීය කීෆ්‍රේම ක්‍රියාත්මක කරන්න</translation>
     </message>
     <message>
         <source>Rotate clip</source>
@@ -4536,10 +4540,6 @@
     <message>
         <source>Move anchor</source>
         <translation>නැංගුරම ගෙන යන්න</translation>
-    </message>
-    <message>
-        <source>Turn on Auto keyframes to edit this</source>
-        <translation>මෙය සංස්කරණය කිරීමට ස්වයංක්‍රීය කීෆ්‍රේම ක්‍රියාත්මක කරන්න</translation>
     </message>
     <message>
         <source>Edit keyframe</source>
@@ -5476,6 +5476,14 @@
         <translation>කීෆ්‍රේමය සකසන ලදී</translation>
     </message>
     <message>
+        <source>Change value</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Value changed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Remove keyframe</source>
         <translation>කීෆ්‍රේමය ඉවත් කරන්න</translation>
     </message>
@@ -5486,6 +5494,14 @@
     <message>
         <source>Move keyframe</source>
         <translation>කීෆ්‍රේමය ගෙනයන්න</translation>
+    </message>
+    <message>
+        <source>Offset keyframes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Keyframes offset</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Enable keyframes</source>
@@ -6108,12 +6124,48 @@
         <translation>නොදන්නා ක්ලිපයක්</translation>
     </message>
     <message>
+        <source>A beat source must be an enabled audio or video clip with sound</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Set beat source</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A beat analysis is already running</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The media file is missing</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Beats come from an audio or video clip</source>
         <translation>බීට් ලැබෙන්නේ ශ්‍රව්‍ය හෝ වීඩියෝ ක්ලිපයකිනි</translation>
     </message>
     <message>
-        <source>The clip is too short to find a tempo</source>
-        <translation>තාලය සොයා ගැනීමට ක්ලිපය ඉතා කෙටි වැඩිය</translation>
+        <source>The analysis was undone</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The tempo scale is 0.5, 1 or 2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Beats per bar is 2 to 12, or 0 for the detected meter</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>There is no music clip to correct; pass a clip or a file</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Analyse the file first</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Correct beats</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>No steady beat found in that clip</source>
@@ -7541,16 +7593,16 @@
         <translation>ශ්‍රව්‍ය ප්‍රයෝග ගවේෂණය කරන්න</translation>
     </message>
     <message>
-        <source>Move to a time, set a value, then tap the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
-        <translation>වේලාවකට ගොස්, අගයක් සකසා, කීෆ්‍රේමයක් එක් කිරීමට දියමන්තිය තට්ටු කරන්න. ස්වයංක්‍රීය කීෆ්‍රේම ක්‍රියාත්මක විට, ස්ලයිඩරයක් ඇදගෙන යාමෙන් ද ඒවා නිර්මාණය වේ.</translation>
+        <source>Move to a time, set a value, then tap the diamond to add a keyframe. With Record keyframes on, dragging a slider also creates them.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Move to a time, set a value, then click the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
-        <translation>වේලාවකට ගොස් අගයක් සකසා කීෆ්‍රේමයක් එක් කිරීමට දියමන්ති ලකුණ ක්ලික් කරන්න. ස්වයංක්‍රීය කීෆ්‍රේම ක්‍රියාත්මක විට, ස්ලයිඩරයක් ඇදීමෙන් ද ඒවා නිර්මාණය වේ.</translation>
+        <source>Move to a time, set a value, then click the diamond to add a keyframe. With Record keyframes on, dragging a slider also creates them.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Auto keyframes</source>
-        <translation>ස්වයංක්‍රීය කීෆ්‍රේම</translation>
+        <source>Record keyframes</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Tap a diamond to keyframe a value, or let Auto add one as you drag.</source>
@@ -10151,8 +10203,8 @@
 <context>
     <name>ColorWheel</name>
     <message>
-        <source>Animated. Editing sets keyframes (needs Auto keyframes on).</source>
-        <translation>සජීවිකරණය කර ඇත. සංස්කරණය කිරීමෙන් කීෆ්‍රේම සකසයි (ස්වයංක්‍රීය කීෆ්‍රේම සක්‍රියව තිබිය යුතුය).</translation>
+        <source>Animated. Editing sets a keyframe at the playhead.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Reset %1</source>
@@ -12070,20 +12122,20 @@
 <context>
     <name>EffectsAutoKeyHint</name>
     <message>
-        <source>Move to a time, set a value, then tap the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
-        <translation>වේලාවකට ගොස්, අගයක් සකසා, කීෆ්‍රේමයක් එක් කිරීමට දියමන්තිය තට්ටු කරන්න. ස්වයංක්‍රීය කීෆ්‍රේම ක්‍රියාත්මක විට, ස්ලයිඩරයක් ඇදගෙන යාමෙන් ද ඒවා නිර්මාණය වේ.</translation>
+        <source>Move to a time, set a value, then tap the diamond to add a keyframe. Once a property has keyframes, changing it keys the playhead. With Record keyframes on, editing a property without keyframes adds its first one.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Move to a time, set a value, then click the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
-        <translation>වේලාවකට ගොස් අගයක් සකසා කීෆ්‍රේමයක් එක් කිරීමට දියමන්ති ලකුණ ක්ලික් කරන්න. ස්වයංක්‍රීය කීෆ්‍රේම ක්‍රියාත්මක විට, ස්ලයිඩරයක් ඇදීමෙන් ද ඒවා නිර්මාණය වේ.</translation>
+        <source>Move to a time, set a value, then click the diamond to add a keyframe. Once a property has keyframes, changing it keys the playhead. With Record keyframes on, editing a property without keyframes adds its first one.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Auto keyframes</source>
-        <translation>ස්වයංක්‍රීය කීෆ්‍රේම</translation>
+        <source>Record keyframes</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Tap a diamond to keyframe a value, or let Auto add one as you drag.</source>
-        <translation>අගයක් කීෆ්‍රේම කිරීමට දියමන්තියක් තට්ටු කරන්න, නැතහොත් ඔබ ඇදගෙන යන විට ස්වයංක්‍රීයව එකක් එක් කිරීමට ඉඩ දෙන්න.</translation>
+        <source>Tap a diamond to keyframe a value. With Record keyframes on, editing adds the first one.</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -14555,8 +14607,8 @@
         <translation>යළි පිහිටුවීමට දෙවරක් ක්ලික් කරන්න. සියුම් පාලනය සඳහා අදින අතරතුර Shift ඔබාගෙන සිටින්න.</translation>
     </message>
     <message>
-        <source>Animated. Editing sets keyframes (needs Auto keyframes on).</source>
-        <translation>සජීවිකරණය කර ඇත. සංස්කරණය කිරීමෙන් කීෆ්‍රේම සකසයි (ස්වයංක්‍රීය කීෆ්‍රේම සක්‍රියව තිබිය යුතුය).</translation>
+        <source>Animated. Editing sets a keyframe at the playhead.</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -16329,6 +16381,10 @@
     <message>
         <source>Workspaces</source>
         <translation>වැඩබිම්</translation>
+    </message>
+    <message>
+        <source>Keyframing</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Keyframes panel</source>
@@ -23559,14 +23615,6 @@ If playback stutters, try another.</source>
         <translation>පෙර කීෆ්‍රේමය</translation>
     </message>
     <message>
-        <source>Remove %1&apos;s keyframe at the playhead</source>
-        <translation>ධාවන ශීර්ෂයේ ඇති %1 හි කීෆ්‍රේමය ඉවත් කරන්න</translation>
-    </message>
-    <message>
-        <source>Add a keyframe for %1 at the playhead</source>
-        <translation>ධාවන ශීර්ෂයේදී %1 සඳහා කීෆ්‍රේමයක් එක් කරන්න</translation>
-    </message>
-    <message>
         <source>Next keyframe</source>
         <translation>මීළඟ කීෆ්‍රේමය</translation>
     </message>
@@ -24078,6 +24126,26 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>The output folder could not be created.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Decoding the audio</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Nothing could be decoded from that file</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Separating the vocals</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Finding the beats</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Finding the rhythm</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -27817,14 +27885,6 @@ If playback stutters, try another.</source>
         <translation>සජීවිකරණය</translation>
     </message>
     <message>
-        <source>Auto keyframes</source>
-        <translation>ස්වයංක්‍රීය කීෆ්‍රේම</translation>
-    </message>
-    <message>
-        <source>Dragging a slider also creates keyframes.</source>
-        <translation>ස්ලයිඩරයක් ඇදීමෙන්ද කීෆ්‍රේම නිර්මාණය වේ.</translation>
-    </message>
-    <message>
         <source>Toolbar</source>
         <translation>මෙවලම් තීරුව</translation>
     </message>
@@ -27839,6 +27899,14 @@ If playback stutters, try another.</source>
     <message>
         <source>Defaults</source>
         <translation>පෙරනිමි</translation>
+    </message>
+    <message>
+        <source>Record keyframes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Editing a property with no keyframes yet adds its first keyframe at the playhead.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Still image duration</source>
@@ -36855,18 +36923,6 @@ If playback stutters, try another.</source>
         <translation>තෝරන්න</translation>
     </message>
     <message>
-        <source>Move the playhead, set a value, then tap the diamond to keyframe it. Auto keyframes does this as you drag.</source>
-        <translation>ප්ලේහෙඩ් එක ගෙන ගොස්, අගයක් සකසා, එය කීෆ්‍රේම කිරීමට දියමන්තිය තට්ටු කරන්න. ඔබ ඇදගෙන යන විට ස්වයංක්‍රීය කීෆ්‍රේම මෙය සිදු කරයි.</translation>
-    </message>
-    <message>
-        <source>Move to a time, set a value, then click the diamond to add a keyframe. With Auto keyframes on, dragging a slider or the preview also creates them.</source>
-        <translation>වේලාවකට ගොස්, අගයක් සකසා, කීෆ්‍රේමයක් එක් කිරීමට දියමන්ති ලකුණ ක්ලික් කරන්න. ස්වයංක්‍රීය කීෆ්‍රේම ක්‍රියාත්මක විට, ස්ලයිඩරයක් හෝ පෙරදසුන ඇදීමෙන් ද ඒවා නිර්මාණය වේ.</translation>
-    </message>
-    <message>
-        <source>Auto keyframes</source>
-        <translation>ස්වයංක්‍රීය කීෆ්‍රේම</translation>
-    </message>
-    <message>
         <source>Position (px)</source>
         <translation>පිහිටීම (px)</translation>
     </message>
@@ -36899,6 +36955,18 @@ If playback stutters, try another.</source>
         <translation>භ්‍රමණය Z</translation>
     </message>
     <message>
+        <source>Move the playhead, set a value, then tap the diamond to keyframe it. Record keyframes does this as you drag.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Move to a time, set a value, then click the diamond to add a keyframe. With Record keyframes on, dragging a slider or the preview also creates them.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Record keyframes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Position</source>
         <translation>පිහිටීම</translation>
     </message>
@@ -36921,14 +36989,6 @@ If playback stutters, try another.</source>
     <message>
         <source>Scale width and height together</source>
         <translation>පළල සහ උස එකට පරිමාණය කරන්න</translation>
-    </message>
-    <message>
-        <source>To animate Scale, move to a time and change it. Auto keyframes adds the keyframes for you.</source>
-        <translation>පරිමාණය සජීවිකරණය කිරීමට, වේලාවකට ගොස් එය වෙනස් කරන්න. ස්වයංක්‍රීය කීෆ්‍රේම ඔබ වෙනුවෙන් කීෆ්‍රේම එක් කරයි.</translation>
-    </message>
-    <message>
-        <source>Turn on Auto keyframes</source>
-        <translation>ස්වයංක්‍රීය කීෆ්‍රේම ක්‍රියාත්මක කරන්න</translation>
     </message>
     <message>
         <source>Previous scale keyframe</source>
@@ -37033,6 +37093,14 @@ If playback stutters, try another.</source>
     <message>
         <source>Rotation</source>
         <translation>භ්‍රමණය</translation>
+    </message>
+    <message>
+        <source>To animate Scale, move to a time and change it. Record keyframes adds the keyframes for you.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Turn on Record keyframes</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Rotate 90°</source>

@@ -3148,6 +3148,26 @@
         <translation>Bật/tắt xem trước toàn màn hình</translation>
     </message>
     <message>
+        <source>Go to previous keyframe of the selected clips</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Go to next keyframe of the selected clips</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add keyframe at playhead (hovered property or transform)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove keyframe at playhead (hovered property or transform)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Toggle record keyframes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Add or remove keyframe at playhead</source>
         <translation>Thêm hoặc xóa keyframe tại đầu phát</translation>
     </message>
@@ -4490,32 +4510,16 @@
         <translation>Chỉnh sửa clip</translation>
     </message>
     <message>
-        <source>Turn on Auto keyframes to move this</source>
-        <translation>Bật Keyframe tự động để di chuyển</translation>
-    </message>
-    <message>
         <source>Move clip</source>
         <translation>Di chuyển clip</translation>
-    </message>
-    <message>
-        <source>Turn on Auto keyframes to resize this</source>
-        <translation>Bật Keyframe tự động để thay đổi kích thước</translation>
     </message>
     <message>
         <source>Resize clip</source>
         <translation>Thay đổi kích thước clip</translation>
     </message>
     <message>
-        <source>Turn on Auto keyframes to change this</source>
-        <translation>Bật Keyframe tự động để thay đổi</translation>
-    </message>
-    <message>
         <source>Transform clip</source>
         <translation>Chuyển đổi clip</translation>
-    </message>
-    <message>
-        <source>Turn on Auto keyframes to rotate this</source>
-        <translation>Bật Keyframe tự động để xoay</translation>
     </message>
     <message>
         <source>Rotate clip</source>
@@ -4524,10 +4528,6 @@
     <message>
         <source>Move anchor</source>
         <translation>Di chuyển điểm neo</translation>
-    </message>
-    <message>
-        <source>Turn on Auto keyframes to edit this</source>
-        <translation>Bật Keyframe tự động để chỉnh sửa</translation>
     </message>
     <message>
         <source>Edit keyframe</source>
@@ -5470,6 +5470,14 @@
         <translation>Đặt keyframe</translation>
     </message>
     <message>
+        <source>Change value</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Value changed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Remove keyframe</source>
         <translation>Xóa keyframe</translation>
     </message>
@@ -5480,6 +5488,14 @@
     <message>
         <source>Move keyframe</source>
         <translation>Di chuyển keyframe</translation>
+    </message>
+    <message>
+        <source>Offset keyframes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Keyframes offset</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Enable keyframes</source>
@@ -6098,12 +6114,48 @@
         <translation>Clip không xác định</translation>
     </message>
     <message>
+        <source>A beat source must be an enabled audio or video clip with sound</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Set beat source</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A beat analysis is already running</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The media file is missing</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Beats come from an audio or video clip</source>
         <translation>Nhịp đến từ clip âm thanh hoặc video</translation>
     </message>
     <message>
-        <source>The clip is too short to find a tempo</source>
-        <translation>Clip quá ngắn để tìm nhịp độ</translation>
+        <source>The analysis was undone</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The tempo scale is 0.5, 1 or 2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Beats per bar is 2 to 12, or 0 for the detected meter</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>There is no music clip to correct; pass a clip or a file</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Analyse the file first</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Correct beats</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>No steady beat found in that clip</source>
@@ -7506,16 +7558,16 @@
         <translation>Duyệt hiệu ứng âm thanh</translation>
     </message>
     <message>
-        <source>Move to a time, set a value, then tap the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
-        <translation>Di chuyển đến một thời điểm, đặt giá trị, rồi nhấn vào hình thoi để thêm keyframe. Khi bật Tự động keyframe, việc kéo thanh trượt cũng sẽ tạo keyframe.</translation>
+        <source>Move to a time, set a value, then tap the diamond to add a keyframe. With Record keyframes on, dragging a slider also creates them.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Move to a time, set a value, then click the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
-        <translation>Di chuyển đến một thời điểm, đặt một giá trị, rồi nhấp vào hình thoi để thêm keyframe. Khi bật Keyframe tự động, kéo thanh trượt cũng sẽ tạo ra chúng.</translation>
+        <source>Move to a time, set a value, then click the diamond to add a keyframe. With Record keyframes on, dragging a slider also creates them.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Auto keyframes</source>
-        <translation>Keyframe tự động</translation>
+        <source>Record keyframes</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Tap a diamond to keyframe a value, or let Auto add one as you drag.</source>
@@ -10106,8 +10158,8 @@
 <context>
     <name>ColorWheel</name>
     <message>
-        <source>Animated. Editing sets keyframes (needs Auto keyframes on).</source>
-        <translation>Có hiệu ứng hoạt họa. Chỉnh sửa sẽ đặt keyframe (cần bật Tự động tạo keyframe).</translation>
+        <source>Animated. Editing sets a keyframe at the playhead.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Reset %1</source>
@@ -12019,20 +12071,20 @@
 <context>
     <name>EffectsAutoKeyHint</name>
     <message>
-        <source>Move to a time, set a value, then tap the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
-        <translation>Di chuyển đến một thời điểm, đặt giá trị, rồi nhấn vào hình thoi để thêm keyframe. Khi bật Tự động keyframe, việc kéo thanh trượt cũng sẽ tạo keyframe.</translation>
+        <source>Move to a time, set a value, then tap the diamond to add a keyframe. Once a property has keyframes, changing it keys the playhead. With Record keyframes on, editing a property without keyframes adds its first one.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Move to a time, set a value, then click the diamond to add a keyframe. With Auto keyframes on, dragging a slider also creates them.</source>
-        <translation>Di chuyển đến một thời điểm, đặt giá trị, sau đó nhấp vào hình thoi để thêm khung hình chính. Khi bật keyframe Tự động, việc kéo thanh trượt cũng sẽ tạo ra chúng.</translation>
+        <source>Move to a time, set a value, then click the diamond to add a keyframe. Once a property has keyframes, changing it keys the playhead. With Record keyframes on, editing a property without keyframes adds its first one.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Auto keyframes</source>
-        <translation>Keyframe tự động</translation>
+        <source>Record keyframes</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Tap a diamond to keyframe a value, or let Auto add one as you drag.</source>
-        <translation>Nhấn vào hình thoi để tạo keyframe cho giá trị hoặc để Tự động thêm khi bạn kéo.</translation>
+        <source>Tap a diamond to keyframe a value. With Record keyframes on, editing adds the first one.</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -14497,8 +14549,8 @@
         <translation>Nhấp đúp để đặt lại. Giữ Shift khi kéo để tinh chỉnh.</translation>
     </message>
     <message>
-        <source>Animated. Editing sets keyframes (needs Auto keyframes on).</source>
-        <translation>Có hiệu ứng hoạt họa. Chỉnh sửa sẽ đặt keyframe (cần bật Tự động tạo keyframe).</translation>
+        <source>Animated. Editing sets a keyframe at the playhead.</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -16263,6 +16315,10 @@
     <message>
         <source>Workspaces</source>
         <translation>Vùng làm việc</translation>
+    </message>
+    <message>
+        <source>Keyframing</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Keyframes panel</source>
@@ -23444,14 +23500,6 @@ Nếu phát lại bị giật, hãy thử cách khác.</translation>
         <translation>Keyframe trước</translation>
     </message>
     <message>
-        <source>Remove %1&apos;s keyframe at the playhead</source>
-        <translation>Xóa keyframe của %1 tại đầu phát</translation>
-    </message>
-    <message>
-        <source>Add a keyframe for %1 at the playhead</source>
-        <translation>Thêm keyframe cho %1 tại đầu phát</translation>
-    </message>
-    <message>
         <source>Next keyframe</source>
         <translation>Keyframe kế tiếp</translation>
     </message>
@@ -23963,6 +24011,26 @@ Nếu phát lại bị giật, hãy thử cách khác.</translation>
     </message>
     <message>
         <source>The output folder could not be created.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Decoding the audio</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Nothing could be decoded from that file</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Separating the vocals</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Finding the beats</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Finding the rhythm</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -27696,14 +27764,6 @@ Nếu phát lại bị giật, hãy thử cách khác.</translation>
         <translation>Hoạt ảnh</translation>
     </message>
     <message>
-        <source>Auto keyframes</source>
-        <translation>Keyframe tự động</translation>
-    </message>
-    <message>
-        <source>Dragging a slider also creates keyframes.</source>
-        <translation>Kéo thanh trượt cũng sẽ tạo keyframe.</translation>
-    </message>
-    <message>
         <source>Toolbar</source>
         <translation>Thanh công cụ</translation>
     </message>
@@ -27718,6 +27778,14 @@ Nếu phát lại bị giật, hãy thử cách khác.</translation>
     <message>
         <source>Defaults</source>
         <translation>Mặc định</translation>
+    </message>
+    <message>
+        <source>Record keyframes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Editing a property with no keyframes yet adds its first keyframe at the playhead.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Still image duration</source>
@@ -36720,18 +36788,6 @@ Nếu phát lại bị giật, hãy thử cách khác.</translation>
         <translation>Chọn</translation>
     </message>
     <message>
-        <source>Move the playhead, set a value, then tap the diamond to keyframe it. Auto keyframes does this as you drag.</source>
-        <translation>Di chuyển đầu phát, đặt giá trị, rồi nhấn vào hình thoi để tạo keyframe. Tự động keyframe sẽ làm điều này khi bạn kéo.</translation>
-    </message>
-    <message>
-        <source>Move to a time, set a value, then click the diamond to add a keyframe. With Auto keyframes on, dragging a slider or the preview also creates them.</source>
-        <translation>Di chuyển đến một thời điểm, đặt giá trị, sau đó nhấp vào hình thoi để thêm keyframe. Khi bật khung hình chính Tự động, việc kéo thanh trượt hoặc bản xem trước cũng tạo ra chúng.</translation>
-    </message>
-    <message>
-        <source>Auto keyframes</source>
-        <translation>Keyframe tự động</translation>
-    </message>
-    <message>
         <source>Position (px)</source>
         <translation>Vị trí (px)</translation>
     </message>
@@ -36764,6 +36820,18 @@ Nếu phát lại bị giật, hãy thử cách khác.</translation>
         <translation>Xoay Z</translation>
     </message>
     <message>
+        <source>Move the playhead, set a value, then tap the diamond to keyframe it. Record keyframes does this as you drag.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Move to a time, set a value, then click the diamond to add a keyframe. With Record keyframes on, dragging a slider or the preview also creates them.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Record keyframes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Position</source>
         <translation>Vị trí</translation>
     </message>
@@ -36786,14 +36854,6 @@ Nếu phát lại bị giật, hãy thử cách khác.</translation>
     <message>
         <source>Scale width and height together</source>
         <translation>Chỉnh sửa chiều rộng và chiều cao riêng biệt</translation>
-    </message>
-    <message>
-        <source>To animate Scale, move to a time and change it. Auto keyframes adds the keyframes for you.</source>
-        <translation>Để tạo hoạt ảnh Tỉ lệ, hãy di chuyển tới một thời điểm và thay đổi giá trị. Tự động keyframe sẽ tự thêm keyframe cho bạn.</translation>
-    </message>
-    <message>
-        <source>Turn on Auto keyframes</source>
-        <translation>Bật Tự động keyframe</translation>
     </message>
     <message>
         <source>Previous scale keyframe</source>
@@ -36902,6 +36962,14 @@ Nếu phát lại bị giật, hãy thử cách khác.</translation>
     <message>
         <source>Rotation</source>
         <translation>Xoay</translation>
+    </message>
+    <message>
+        <source>To animate Scale, move to a time and change it. Record keyframes adds the keyframes for you.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Turn on Record keyframes</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Rotate 90°</source>
