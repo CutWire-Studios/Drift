@@ -46,6 +46,7 @@
 #include "engine/encode/writers/AudioFileWriter.h"
 #include "engine/audio/analysis/RhythmAnalysis.h"
 #include "engine/ml/audio/AudioTagging.h"
+#include "engine/ml/audio/BeatThis.h"
 #include "engine/ml/audio/StemSeparator.h"
 #include "engine/ml/speech/transcription/CtcAligner.h"
 #include "engine/ml/speech/DeepFilterDenoiser.h"
@@ -2886,13 +2887,15 @@ QJsonObject McpController::beatPayload(double startSeconds, double durSeconds, b
         {QStringLiteral("gridVisible"), m_app->m_beatGridVisible},
         {QStringLiteral("onsetsVisible"), m_app->m_onsetsVisible},
         {QStringLiteral("mode"), m_app->m_beatFromMix ? QStringLiteral("mix") : QStringLiteral("source")},
+        {QStringLiteral("detector"), map.source == drift::RhythmSource::BeatThis ? QStringLiteral("beat-this") : QStringLiteral("dsp")},
     };
     if (includeOnsets)
         reply.insert(QStringLiteral("onsets"), onsetRows);
     return ok(reply);
 }
 
-QJsonObject McpController::detectBeats(double startSeconds, double durSeconds, bool force, bool includeOnsets)
+QJsonObject McpController::detectBeats(double startSeconds, double durSeconds, bool force, bool includeOnsets,
+                                       bool dspOnly)
 {
     using namespace drift::mcp;
     if (durSeconds < drift::RhythmAnalysis::kMinAnalysisSec) {
@@ -2915,8 +2918,9 @@ QJsonObject McpController::detectBeats(double startSeconds, double durSeconds, b
         const QString path = source->path;
         const QString clipId = source->id;
         const drift::SourceRhythm *stored = m_app->m_project.rhythmForPath(path);
-        const bool cached = !force && stored && stored->source.matches(path);
-        const QVariantMap failure = m_app->analyzeRhythmSource(path, force);
+        const bool cached = !force && stored && stored->source.matches(path)
+                            && (!dspOnly || stored->detected.source == drift::RhythmSource::Dsp);
+        const QVariantMap failure = m_app->analyzeRhythmSource(path, force, dspOnly);
         if (!failure.isEmpty())
             return rhythmFailureReply(failure);
         m_app->refreshBeatView(true);
@@ -2998,7 +3002,7 @@ QJsonArray roundedColumn(const QList<double> &values, int cap, double (*round)(d
 // The effective rhythm of one source or clip. With neither, the whole timeline grid of the beat
 // source, which is what the editor shows.
 QJsonObject McpController::analyzeRhythm(const QString &clipId, const QString &source, const QStringList &parts,
-                                         bool force)
+                                         bool force, bool dspOnly)
 {
     using namespace drift::mcp;
     drift::RhythmMap map;
@@ -3023,7 +3027,7 @@ QJsonObject McpController::analyzeRhythm(const QString &clipId, const QString &s
         clip = target->id;
         if (m_app->m_beatAnalysisRunning)
             return err("conflict", QStringLiteral("A beat analysis is already running"));
-        if (const QVariantMap failure = m_app->analyzeRhythmSource(path, force); !failure.isEmpty())
+        if (const QVariantMap failure = m_app->analyzeRhythmSource(path, force, dspOnly); !failure.isEmpty())
             return rhythmFailureReply(failure);
         const drift::SourceRhythm *stored = m_app->m_project.rhythmForPath(path);
         if (!stored)
@@ -3040,7 +3044,7 @@ QJsonObject McpController::analyzeRhythm(const QString &clipId, const QString &s
         path = rhythmSourcePath(m_app->m_project, source);
         if (m_app->m_beatAnalysisRunning)
             return err("conflict", QStringLiteral("A beat analysis is already running"));
-        if (const QVariantMap failure = m_app->analyzeRhythmSource(path, force); !failure.isEmpty())
+        if (const QVariantMap failure = m_app->analyzeRhythmSource(path, force, dspOnly); !failure.isEmpty())
             return rhythmFailureReply(failure);
         map = m_app->sourceRhythm(path);
         mode = QStringLiteral("source");
@@ -3172,7 +3176,7 @@ QJsonObject McpController::correctBeats(const QString &clipId, const QString &so
             path = m_app->m_project.tracks().at(at.first).clips.at(at.second).path;
         }
     }
-    if (const QVariantMap failure = m_app->analyzeRhythmSource(path, force); !failure.isEmpty())
+    if (const QVariantMap failure = m_app->analyzeRhythmSource(path, force, false); !failure.isEmpty())
         return rhythmFailureReply(failure);
 
     // A source in source seconds; otherwise timeline seconds through the clip, or through the one
@@ -3543,7 +3547,7 @@ QJsonObject McpController::aiCapabilities() const
         {"denoise-model", drift::DeepFilterDenoiser::modelPresent(),
          "background noise removal from audio"},
         {"stem-model", drift::StemSeparator::modelPresent(),
-         "voice isolation — split audio into vocals and accompaniment"},
+         "voice isolation — split audio into vocals and accompaniment; drum hits in analyze_rhythm without the vocals"},
         {"object-model", m_app->objectDetectionAvailable(),
          "detect_scenes({with_objects:true}) — labels each shot with what is in it"},
         {"vad-model", drift::SileroVad::modelPresent(),
@@ -3556,6 +3560,8 @@ QJsonObject McpController::aiCapabilities() const
          "depth estimation for the depth effects — 3D relighting, depth of field, fog, occlusion"},
         {"audio-tag-model", drift::ClapTagger::modelPresent(),
          "audio_tag / audio_find / audio_rank — name the sounds and sections of audio, find or rank media by a sound"},
+        {"beat-this-model", drift::BeatThis::modelPresent(),
+         "detect_beats / analyze_rhythm — beats and downbeats from the Beat This! model instead of signal processing"},
         {"audio-class-model", drift::AstClassifier::modelPresent(),
          "audio_presence — where speech and music are; also speech / music in audio_tag and audio_sheet"},
     };

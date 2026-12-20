@@ -5452,7 +5452,7 @@ QJsonObject McpDispatcher::opGetWaveform(const GetWaveformArgs &args)
 QJsonObject McpDispatcher::opDetectBeats(const DetectBeatsArgs &args)
 {
     return m_controller->mcp()->detectBeats(args.start.value_or(0.0), args.duration, args.force.value_or(false),
-                                            args.include_onsets.value_or(false));
+                                            args.include_onsets.value_or(false), args.method == RhythmMethod::dsp);
 }
 
 QJsonObject McpDispatcher::opAnalyzeRhythm(const AnalyzeRhythmArgs &args)
@@ -5474,7 +5474,8 @@ QJsonObject McpDispatcher::opAnalyzeRhythm(const AnalyzeRhythmArgs &args)
     } else {
         parts = {QStringLiteral("beats"), QStringLiteral("sections"), QStringLiteral("drops")};
     }
-    return m_controller->mcp()->analyzeRhythm(clip, args.source.value_or(QString()), parts, args.force.value_or(false));
+    return m_controller->mcp()->analyzeRhythm(clip, args.source.value_or(QString()), parts, args.force.value_or(false),
+                                              args.method == RhythmMethod::dsp);
 }
 
 QJsonObject McpDispatcher::opCorrectBeats(const CorrectBeatsArgs &args)

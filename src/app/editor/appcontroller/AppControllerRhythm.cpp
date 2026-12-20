@@ -3,10 +3,15 @@
 #include "app/jobs/JobRegistry.h"
 #include "app/mcp/McpController.h"
 #include "app/jobs/vision/SegmentationController.h"
+#include "core/base/CacheRoot.h"
+#include "engine/ml/audio/BeatThis.h"
+#include "engine/ml/audio/SeparateStems.h"
+#include "engine/ml/audio/StemSeparator.h"
 #include "engine/ml/speech/SpeechAudio.h"
 #include "engine/packages/effects/EffectTemplateCatalog.h"
 
 #include <QCryptographicHash>
+#include <QDir>
 #include <QEventLoop>
 #include <QFileInfo>
 #include <QtConcurrent>
@@ -99,6 +104,45 @@ QByteArray beatViewKey(const drift::SourceRhythm &rhythm, const QList<const drif
         add(clip->hasSpeedCurve());
     }
     return hash.result();
+}
+
+// The music of `path` without its vocals, at the analysis rate and `samples` long, as the source of
+// drum hits and onsets: singing puts transients in the snare and hat bands that are not hits. The
+// stem addon separates vocals from the rest, not drums, so this is the closest it gets to a drum
+// stem. Separating costs far more than the analysis, so the stem is kept in the cache per version
+// of the file. Empty when separation failed or was cancelled; the mix stands in then.
+std::vector<float> rhythmHitSource(const QString &path, size_t samples, const std::function<bool(double)> &progress,
+                                   bool *cancelled)
+{
+    const drift::SourceFingerprint version = drift::SourceFingerprint::of(path);
+    const QByteArray key = QCryptographicHash::hash(
+        QStringLiteral("%1|%2|%3").arg(version.path).arg(version.size).arg(version.mtimeMs).toUtf8(),
+        QCryptographicHash::Sha1);
+    const QDir dir(drift::cacheRoot() + QStringLiteral("/rhythm-stems"));
+    const QString stem = dir.filePath(QString::fromLatin1(key.toHex()) + QStringLiteral(".flac"));
+    if (!QFileInfo::exists(stem)) {
+        if (!dir.mkpath(QStringLiteral(".")))
+            return {};
+        const drift::TimeUs duration =
+            static_cast<drift::TimeUs>(samples) * drift::kUsPerSecond / drift::mcpdetail::kBeatAnalysisRate;
+        bool refused = false;
+        const auto report = [&](double fraction) {
+            refused = refused || !progress(fraction);
+            return !refused;
+        };
+        if (const auto separated = drift::separateStemRange(path, 0, duration, QString(), stem, report); !separated) {
+            if (refused)
+                *cancelled = true;
+            else
+                qWarning("rhythm: no stem for hits, using the mix: %s", qPrintable(separated.error()));
+            return {};
+        }
+    }
+    std::vector<float> mono = drift::readMono(stem, 0, -1, drift::mcpdetail::kBeatAnalysisRate, {}, cancelled);
+    if (mono.empty())
+        return {};
+    mono.resize(samples, 0.0f);
+    return mono;
 }
 
 } // namespace
@@ -213,11 +257,14 @@ void AppController::storeRhythm(const drift::SourceRhythm &detected)
     m_projectFile->setDirty(true);
 }
 
-void AppController::startRhythmAnalysis(const QString &path, bool force, std::function<void(const QVariantMap &)> done)
+void AppController::startRhythmAnalysis(const QString &path, bool force, bool dspOnly,
+                                        std::function<void(const QVariantMap &)> done)
 {
     if (!force) {
+        if (!m_project.rhythmForPath(path))
+            adoptCachedRhythm(path);
         const drift::SourceRhythm *stored = m_project.rhythmForPath(path);
-        if ((stored && stored->source.matches(path)) || (!stored && adoptCachedRhythm(path))) {
+        if (stored && stored->source.matches(path) && (!dspOnly || stored->detected.source == drift::RhythmSource::Dsp)) {
             done({});
             return;
         }
@@ -238,26 +285,58 @@ void AppController::startRhythmAnalysis(const QString &path, bool force, std::fu
     auto result = std::make_shared<drift::RhythmMap>();
     m_beatJobId = m_jobs->start(
         QStringLiteral("rhythm"), path, JobRegistry::Lane::Analysis,
-        [path, result](JobContext &ctx) {
+        [path, result, dspOnly](JobContext &ctx) {
+            // Checked here rather than at startup, so an addon installed since is used straight away.
+            const bool useStems = !dspOnly && drift::StemSeparator::modelPresent();
+            const bool useBeatThis = !dspOnly && drift::BeatThis::modelPresent();
+            // Rough shares of the wall time: separation and the beat model each dwarf the decode.
+            const double decoded = useStems || useBeatThis ? 0.15 : 0.9;
+            const double separated = useStems ? (useBeatThis ? 0.6 : 0.9) : decoded;
+            const auto phase = [&ctx](double from, double to) {
+                return [&ctx, from, to](double fraction) {
+                    ctx.progress(from + (to - from) * fraction);
+                    return !ctx.cancelled();
+                };
+            };
+
             ctx.progress(0.0, QObject::tr("Decoding the audio"));
             bool cancelled = false;
             // From the file's start, whatever any clip trims: one map then serves every clip of the file.
-            const std::vector<float> mono = drift::readMono(
-                path, 0, -1, drift::mcpdetail::kBeatAnalysisRate,
-                [&ctx](double fraction) {
-                    ctx.progress(0.9 * fraction);
-                    return !ctx.cancelled();
-                },
-                &cancelled);
+            const std::vector<float> mono =
+                drift::readMono(path, 0, -1, drift::mcpdetail::kBeatAnalysisRate, phase(0.0, decoded), &cancelled);
             if (cancelled)
                 return;
             if (mono.empty())
                 return ctx.fail(QStringLiteral("not_found"), QObject::tr("Nothing could be decoded from that file"));
+
+            std::vector<float> hits;
+            if (useStems) {
+                ctx.progress(decoded, QObject::tr("Separating the vocals"));
+                hits = rhythmHitSource(path, mono.size(), phase(decoded, separated), &cancelled);
+                if (cancelled || ctx.cancelled())
+                    return;
+            }
+            drift::BeatThisActivation activation;
+            if (useBeatThis) {
+                ctx.progress(separated, QObject::tr("Finding the beats"));
+                drift::BeatThis &model = drift::BeatThis::instance();
+                activation = model.activations(mono.data(), static_cast<qint64>(mono.size()), phase(separated, 0.9));
+                if (ctx.cancelled())
+                    return;
+                if (activation.beat.empty())
+                    qWarning("rhythm: Beat This! did not run, using the DSP tracker: %s", qPrintable(model.lastError()));
+            }
+
             ctx.progress(0.9, QObject::tr("Finding the rhythm"));
             *result = drift::RhythmAnalysis::analyze({.mono = mono.data(),
                                                       .frameCount = static_cast<int>(mono.size()),
                                                       .sampleRate = drift::mcpdetail::kBeatAnalysisRate,
-                                                      .startSeconds = 0.0});
+                                                      .startSeconds = 0.0,
+                                                      .hitSource = hits.empty() ? nullptr : hits.data(),
+                                                      .beatActivation = activation.beat.empty() ? nullptr : activation.beat.data(),
+                                                      .downbeatActivation = activation.downbeat.empty() ? nullptr : activation.downbeat.data(),
+                                                      .activationFrames = static_cast<int>(activation.beat.size()),
+                                                      .activationRate = drift::BeatThis::kFps});
             ctx.succeed({{QStringLiteral("beats"), static_cast<int>(result->beats.size())},
                          {QStringLiteral("bpm"), result->bpm}});
         },
@@ -278,12 +357,12 @@ void AppController::startRhythmAnalysis(const QString &path, bool force, std::fu
         });
 }
 
-QVariantMap AppController::analyzeRhythmSource(const QString &path, bool force)
+QVariantMap AppController::analyzeRhythmSource(const QString &path, bool force, bool dspOnly)
 {
     QVariantMap result;
     bool finished = false;
     QEventLoop loop;
-    startRhythmAnalysis(path, force, [&](const QVariantMap &failure) {
+    startRhythmAnalysis(path, force, dspOnly, [&](const QVariantMap &failure) {
         result = failure;
         finished = true;
         loop.quit();
@@ -312,7 +391,7 @@ drift::RhythmMap AppController::analyzeClipBeats(const QString &clipId, QVariant
         *failure = rhythmFailure("bad_args", tr("Beats come from an audio or video clip"));
         return {};
     }
-    *failure = analyzeRhythmSource(clip.path, false);
+    *failure = analyzeRhythmSource(clip.path, false, false);
     if (!failure->isEmpty())
         return {};
     const drift::SourceRhythm *stored = m_project.rhythmForPath(clip.path);
@@ -456,7 +535,7 @@ void AppController::analyzeBeats(double startSeconds, double durSeconds)
 
     if (const drift::Clip *source = beatSourceClip()) {
         const quint64 generation = m_beatAnalysisGeneration;
-        startRhythmAnalysis(source->path, false, [this, generation](const QVariantMap &failure) {
+        startRhythmAnalysis(source->path, false, false, [this, generation](const QVariantMap &failure) {
             if (!failure.isEmpty()) {
                 m_pendingEffectTemplate.reset();
                 if (failure.value(QStringLiteral("error")).toString() != QLatin1String("cancelled"))

@@ -327,6 +327,7 @@ private slots:
     void audioReadOpsAreNotUndoable();
     void armedBeatGridMakesMoveClipSnap();
     void detectBeatsReturnsDownbeatsAndOnlyAsksForOnsets();
+    void rhythmFallsBackToDspWhenAddonsFail();
     void beatGridFollowsMovedClipWithoutReanalysing();
     void analyzeRhythmAndCorrectBeatsRoundTrip();
     void setBeatSourceValidatesAndUndoes();
@@ -7828,6 +7829,66 @@ void McpTest::detectBeatsReturnsDownbeatsAndOnlyAsksForOnsets()
         QVERIFY(t.toDouble() >= 0.0);
         QVERIFY(t.toDouble() < 10.0);
     }
+    const QString detector = beats.value(QStringLiteral("detector")).toString();
+    QVERIFY2(detector == QLatin1String("dsp") || detector == QLatin1String("beat-this"), qPrintable(detector));
+
+    // method:"dsp" leaves the beat model out; a map it made already is reused, one from the model is not.
+    const QJsonObject dsp = dispatcher.applyOne(QStringLiteral("detect_beats"), {{QStringLiteral("start"), 0.0},
+                                                                                 {QStringLiteral("duration"), 10.0},
+                                                                                 {QStringLiteral("method"), QStringLiteral("dsp")}});
+    QVERIFY2(dsp.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(dsp).toJson(QJsonDocument::Compact)));
+    QCOMPARE(dsp.value(QStringLiteral("detector")).toString(), QStringLiteral("dsp"));
+    QCOMPARE(dsp.value(QStringLiteral("cached")).toBool(), detector == QLatin1String("dsp"));
+    const QJsonObject map = dispatcher.applyOne(QStringLiteral("analyze_rhythm"), {{QStringLiteral("method"), QStringLiteral("dsp")}});
+    QVERIFY2(map.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(map).toJson(QJsonDocument::Compact)));
+    QCOMPARE(map.value(QStringLiteral("detector")).toString(), QStringLiteral("dsp"));
+}
+
+// Addons that look installed but cannot run (here: empty model files) must not cost the user the
+// beat grid: the beat model's absence means the DSP tracker, the stem model's means hits from the mix.
+void McpTest::rhythmFallsBackToDspWhenAddonsFail()
+{
+    if (ffmpegPath().isEmpty())
+        QSKIP("ffmpeg not available to generate a test clip");
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString source = dir.filePath(QStringLiteral("clicks.wav"));
+    QVERIFY(writeClickTrack(source, 12));
+
+    const QByteArray previousBeat = qgetenv("DRIFT_BEAT_THIS_MODEL_DIR");
+    const QByteArray previousStem = qgetenv("DRIFT_STEM_MODEL_DIR");
+    const auto restoreEnv = qScopeGuard([&] {
+        for (const auto &[name, value] : {std::pair{"DRIFT_BEAT_THIS_MODEL_DIR", previousBeat},
+                                          std::pair{"DRIFT_STEM_MODEL_DIR", previousStem}}) {
+            if (value.isEmpty())
+                qunsetenv(name);
+            else
+                qputenv(name, value);
+        }
+    });
+    const QString beatDir = dir.filePath(QStringLiteral("beat-this"));
+    const QString stemDir = dir.filePath(QStringLiteral("kim-vocal-2"));
+    QVERIFY(QDir().mkpath(beatDir));
+    QVERIFY(QDir().mkpath(stemDir));
+    for (const QString &path : {QDir(beatDir).filePath(QStringLiteral("beat_this.onnx")),
+                                QDir(stemDir).filePath(QStringLiteral("stem-vocals.onnx")),
+                                QDir(stemDir).filePath(QStringLiteral("config.json"))}) {
+        QFile file(path);
+        QVERIFY(file.open(QIODevice::WriteOnly));
+    }
+    qputenv("DRIFT_BEAT_THIS_MODEL_DIR", beatDir.toUtf8());
+    qputenv("DRIFT_STEM_MODEL_DIR", stemDir.toUtf8());
+
+    AssetLibrary library;
+    AppController state(&library);
+    drift::mcp::McpDispatcher dispatcher(&state);
+    QVERIFY(!importAndPlace(dispatcher, source, 0.0).isEmpty());
+
+    const QJsonObject beats = dispatcher.applyOne(
+        QStringLiteral("detect_beats"), {{QStringLiteral("start"), 0.0}, {QStringLiteral("duration"), 10.0}});
+    QVERIFY2(beats.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(beats).toJson(QJsonDocument::Compact)));
+    QCOMPARE(beats.value(QStringLiteral("detector")).toString(), QStringLiteral("dsp"));
+    QVERIFY(beats.value(QStringLiteral("onsetCount")).toInt() > 0);
 }
 
 void McpTest::beatGridFollowsMovedClipWithoutReanalysing()

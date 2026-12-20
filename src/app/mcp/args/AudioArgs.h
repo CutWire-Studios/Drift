@@ -19,6 +19,7 @@ using AudioAssetRef = std::variant<int, QString>;
 
 enum class BeatUnit { beat, bar, onset };
 enum class RhythmPart { beats, onsets, hits, sections, drops, energy };
+enum class RhythmMethod { auto_, dsp };
 enum class SilenceMethod { energy, vad };
 enum class SheetReturn { image, path };
 
@@ -49,6 +50,7 @@ struct DetectBeatsArgs
     double duration{};
     std::optional<bool> force;
     std::optional<bool> include_onsets;
+    std::optional<RhythmMethod> method;
 };
 
 struct AnalyzeRhythmArgs
@@ -59,6 +61,7 @@ struct AnalyzeRhythmArgs
     std::optional<QString> source;
     std::optional<std::vector<RhythmPart>> parts;
     std::optional<bool> force;
+    std::optional<RhythmMethod> method;
 };
 
 struct CorrectBeatsArgs

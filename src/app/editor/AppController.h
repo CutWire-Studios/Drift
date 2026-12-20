@@ -1240,9 +1240,10 @@ public:
     // Picks the clip that drives the grid; an empty id goes back to the automatic choice. False and
     // `failure` set for a clip that cannot be one. One undo step.
     bool setBeatSourceClip(const QString &clipId, QVariantMap *failure);
-    // Analyses `path` (a media file) unless a current map is stored; `force` redoes it. Blocks in a
-    // nested event loop. Empty on success, else {error, message}. Not an undo step.
-    QVariantMap analyzeRhythmSource(const QString &path, bool force);
+    // Analyses `path` (a media file) unless a current map is stored; `force` redoes it, `dspOnly`
+    // leaves the beat and stem models out (see startRhythmAnalysis). Blocks in a nested event loop.
+    // Empty on success, else {error, message}. Not an undo step.
+    QVariantMap analyzeRhythmSource(const QString &path, bool force, bool dspOnly);
     // Corrects the stored beat grid of a clip's file (clipId, times in timeline seconds), of a file (path,
     // source seconds), or of the beat source when both are empty. The file must have been analysed. One undo step. Returns
     // {path, ignoredAdd, ignoredRemove} or {error, message}.
@@ -2676,8 +2677,11 @@ protected:
     // that is not showing stays hidden; one whose source is gone is cleared.
     void refreshBeatView(bool show = false);
     // Runs the decode and analysis of `path` as a job; `done` gets {} or {error, message} on the GUI
-    // thread. Calls it at once when a current map is already stored.
-    void startRhythmAnalysis(const QString &path, bool force, std::function<void(const QVariantMap &)> done);
+    // thread. Calls it at once when a current map is already stored. The Beat This! and stem
+    // separation addons are used when installed, unless `dspOnly`; a stored Beat This! map is then
+    // not current.
+    void startRhythmAnalysis(const QString &path, bool force, bool dspOnly,
+                             std::function<void(const QVariantMap &)> done);
     // Puts a finished detection into the project, keeping the corrections when the file is the same.
     void storeRhythm(const drift::SourceRhythm &detected);
     // Re-installs the last detection of `path` after an undo took it out of the project.

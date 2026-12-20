@@ -271,11 +271,13 @@ public:
     QJsonObject waveformForAsset(const QString &assetId, double startSeconds,
                                     double durSeconds, int buckets) const;
     QJsonObject waveformForTimeline(double startSeconds, double durSeconds, int buckets) const;
-    QJsonObject detectBeats(double startSeconds, double durSeconds, bool force, bool includeOnsets);
+    QJsonObject detectBeats(double startSeconds, double durSeconds, bool force, bool includeOnsets, bool dspOnly);
     QJsonObject beatPayload(double startSeconds, double durSeconds, bool includeOnsets) const;
     // The rhythm of a clip's file (timeline seconds), a file (source seconds), or the beat source's
-    // whole timeline grid. `parts` picks the arrays; the summary is always there.
-    QJsonObject analyzeRhythm(const QString &clipId, const QString &source, const QStringList &parts, bool force);
+    // whole timeline grid. `parts` picks the arrays; the summary is always there. `dspOnly` as in
+    // AppController::analyzeRhythmSource.
+    QJsonObject analyzeRhythm(const QString &clipId, const QString &source, const QStringList &parts, bool force,
+                              bool dspOnly);
     QJsonObject correctBeats(const QString &clipId, const QString &source,
                              const drift::RhythmCorrectionEdit &correction, bool force);
     QJsonObject setBeatSource(const QString &clipId);

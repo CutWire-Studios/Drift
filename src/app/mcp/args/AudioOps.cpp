@@ -17,6 +17,13 @@ struct glz::meta<drift::mcp::RhythmPart>
 };
 
 template <>
+struct glz::meta<drift::mcp::RhythmMethod>
+{
+    using enum drift::mcp::RhythmMethod;
+    static constexpr auto value = glz::enumerate("auto", auto_, "dsp", dsp);
+};
+
+template <>
 struct glz::meta<drift::mcp::SilenceMethod>
 {
     using enum drift::mcp::SilenceMethod;
@@ -62,6 +69,7 @@ struct glz::json_schema<drift::mcp::DetectBeatsArgs>
     schema duration{.description = "Range length in seconds", .minimum = 4.0, .maximum = 600.0};
     schema force{.description = "Re-analyse the music file even when a current analysis is already stored"};
     schema include_onsets{.description = "Also return the onsets [{at, s}] in the range (can be hundreds); onsetCount is always returned", .defaultValue = false};
+    schema method{.description = "auto uses the beat-this-model addon for beats and downbeats and the stem-model addon to take the vocals out of drum hits, each when installed; dsp uses neither. A stored map from beat-this is re-analysed for dsp; the mix fallback is always dsp; detector in the reply says which ran", .defaultValue = std::string_view("auto")};
 };
 
 template <>
@@ -73,6 +81,7 @@ struct glz::json_schema<drift::mcp::AnalyzeRhythmArgs>
     schema source{.description = "A media file by asset id or path; times are then seconds in the file, not on the timeline"};
     schema parts{.description = "Arrays to return besides the summary. Default beats, sections and drops; onsets, hits and energy are large."};
     schema force{.description = "Re-analyse even when a current analysis is stored"};
+    schema method{.description = "auto uses the beat-this-model addon for beats and downbeats and the stem-model addon to take the vocals out of drum hits, each when installed; dsp uses neither. A stored map from beat-this is re-analysed for dsp; detector in the reply says which ran", .defaultValue = std::string_view("auto")};
 };
 
 template <>
@@ -383,7 +392,7 @@ void addAudioOps(QList<RegisteredOp> &ops)
                        "in the project with the user's corrections, then laid onto the timeline through each clip's trim, "
                        "speed and position — moving or trimming clips re-maps it without analysing again. With no such "
                        "clip it renders the mix over the range instead (not saved). BLOCKS while a new file is analysed "
-                       "(a few seconds). Returns bpm, confidence, beatsPerBar, beats and downbeats (timeline seconds in "
+                       "(a few seconds; up to a minute or two when the beat-this-model or stem-model addon runs). Returns detector (dsp or beat-this), bpm, confidence, beatsPerBar, beats and downbeats (timeline seconds in "
                        "[start, start+duration)), salience (0..1 per beat, parallel to beats: bar lines and accents "
                        "score high), firstDownbeat (index into beats), onsetCount, and onsets [{at, s}] only with "
                        "include_onsets. duration 4 to 600. WARNING: bpm 0 means no trustworthy tempo — beats is empty, "
@@ -400,7 +409,7 @@ void addAudioOps(QList<RegisteredOp> &ops)
         .description = "The full rhythm map of a clip's music file with the user's corrections applied. With clip: that "
                        "clip's part of the file in timeline seconds. With source (asset id or path): the whole file in "
                        "file seconds. With neither: the beat source's grid on the timeline. Analyses the file first when "
-                       "needed (BLOCKS a few seconds). Always returns {rhythmic, bpm, confidence, beatsPerBar, "
+                       "needed (BLOCKS a few seconds; up to a minute or two when the beat-this-model or stem-model addon runs). Always returns {rhythmic, bpm, confidence, beatsPerBar, "
                        "detector, corrected, start, duration, times}; parts picks arrays: beats {t, salience, bar "
                        "(-1 before the first bar line), beat (0 = downbeat)} + downbeats; onsets {t, s}; hits "
                        "{kick|snare|hat: {t, s}}; sections [{start, end, kind, group, energy}]; drops [t]; energy "

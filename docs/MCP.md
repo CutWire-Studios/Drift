@@ -346,6 +346,8 @@ Ops read their arguments strictly. The JSON Schema that `catalog`, `toolbox` and
 
 `detect_beats` **blocks** and returns the grid — no polling. The grid comes from the music **file**, not the mix: the clip chosen with `set_beat_source`, else the file with the most audio on the audio tracks. The file is analysed once (a few seconds) and the result is saved in the project with the user's corrections, then laid onto the timeline through each clip's trim, speed and position. Moving or trimming the clip re-maps the grid without analysing again; only a changed file does. With no audio-track music at all the grid is rendered from the mix over the requested range and is transient (`mode:"mix"`).
 
+With the `beat-this-model` addon installed, beats and downbeats of a music file come from the Beat This! model instead of signal processing, and with the `stem-model` addon the drum hits and onsets are found in the music without its vocals (the separated stem is cached per file). Either makes the first analysis of a file take up to a minute or two. `detector` in the reply says which tracker ran (`"beat-this"` or `"dsp"`); `method:"dsp"` skips both addons. An addon installed later is used by the next analysis; a map already stored is kept until `force:true`.
+
 ```json
 {"name": "detect_beats", "arguments": {"start": 0, "duration": 30}}
 ```
@@ -353,7 +355,7 @@ Ops read their arguments strictly. The JSON Schema that `catalog`, `toolbox` and
 ```json
 {"ok": true, "bpm": 128.0, "confidence": 0.81, "beatsPerBar": 4, "firstDownbeat": 2,
  "beats": [0.31, 0.78, 1.25], "downbeats": [1.25], "salience": [0.4, 0.55, 1.0],
- "onsetCount": 212, "cached": false, "mode": "source", "source": "<clip id>"}
+ "onsetCount": 212, "cached": false, "mode": "source", "detector": "beat-this", "source": "<clip id>"}
 ```
 
 `salience` runs parallel to `beats` (bar lines, phrase starts and drops score high). Onsets are only returned with `include_onsets:true` (`onsets: [{"at": 0.31, "s": 0.9}]`).
