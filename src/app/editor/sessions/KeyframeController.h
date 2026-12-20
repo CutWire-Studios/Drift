@@ -8,6 +8,7 @@
 
 #include <QList>
 #include <QObject>
+#include <QPair>
 #include <QPointF>
 #include <QString>
 #include <QStringList>
@@ -46,6 +47,12 @@ public:
     // there is none. What a group's ◀ ▶ buttons jump to.
     Q_INVOKABLE double prevKeyTime(int track, int clip, const QStringList &props, double seconds) const;
     Q_INVOKABLE double nextKeyTime(int track, int clip, const QStringList &props, double seconds) const;
+    // Timeline seconds of the nearest key of this clip, on any animated property, before or after
+    // the playhead, or -1 when there is none.
+    double adjacentKeyTime(int track, int clip, bool forward) const;
+    // Moves the playhead to the nearest key of the selected clips (the primary clip when nothing
+    // is multi-selected). False, and the playhead stays, when there is no selection or no key.
+    Q_INVOKABLE bool goToAdjacentKey(bool forward);
     bool snapEnabled() const;
 
     Q_INVOKABLE void addKeysAt(int track, int clip, const QStringList &props, double seconds);
@@ -126,6 +133,7 @@ private:
     double shownValue(int track, int clip, const QString &prop, double seconds) const;
     bool eraseKeys(const QList<KeyTarget> &keys);
     QList<double> keyTimes(int track, int clip, const QStringList &props) const;
+    QList<QPair<int, int>> selectedClips() const;
     drift::KeyframeRef keyRef(const KeyTarget &key, drift::TimeUs rel) const;
     void restorePreviewTracks(int track, int clip, const QList<drift::KeyframeRef> &keys);
     void relocate(const QList<Moved> &moved);

@@ -8,6 +8,7 @@
 #include "app/editor/PreferencesController.h"
 #include "app/editor/keymap/KeymapPresets.h"
 #include "app/editor/sessions/SpeedCurveController.h"
+#include "app/editor/sessions/KeyframeController.h"
 #include "app/mcp/ViewJson.h"
 #include "app/mcp/args/McpOpRegistry.h"
 #include "app/mcp/McpController.h"
@@ -3269,6 +3270,18 @@ QJsonObject McpDispatcher::opSetKeyframes(const SetKeyframesArgs &args)
         written.insert(batch.prop, int(batch.keys.size()));
     const ClipRef after = resolveClip(ClipRefArgs{.clip = ref.id, .track = {}, .index = {}});
     return ok(clipFeedback(after, {{QStringLiteral("written"), written}}));
+}
+
+QJsonObject McpDispatcher::opSeekKeyframe(const SeekKeyframeArgs &args)
+{
+    const ClipRef ref = resolveClip(clipRef(args));
+    if (!ref.valid())
+        return clipRefError(clipRef(args));
+    const double at = m_controller->keyframes()->adjacentKeyTime(
+        ref.track, ref.clip, args.direction == KeyframeDirection::next);
+    if (at >= 0)
+        m_controller->setPlayheadSeconds(at);
+    return ok({{QStringLiteral("moved"), at >= 0}, {QStringLiteral("at"), m_controller->playheadSeconds()}});
 }
 
 QJsonObject McpDispatcher::opRemoveKeyframe(const RemoveKeyframeArgs &args)

@@ -219,6 +219,7 @@ private:
     QJsonObject opWaitIdle(const WaitIdleArgs &args);
     QJsonObject opListAnimatedProperties(const ListAnimatedPropertiesArgs &args) const;
     QJsonObject opListKeyframes(const ListKeyframesArgs &args) const;
+    QJsonObject opSeekKeyframe(const SeekKeyframeArgs &args);
     QJsonObject opSetKeyframe(const SetKeyframeArgs &args);
     QJsonObject opSetKeyframes(const SetKeyframesArgs &args);
     QJsonObject opRemoveKeyframe(const RemoveKeyframeArgs &args);

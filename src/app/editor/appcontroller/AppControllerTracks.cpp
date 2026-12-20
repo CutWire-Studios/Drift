@@ -5,6 +5,7 @@
 #include "app/jobs/audio/AudioAlignController.h"
 #include "engine/decode/probe/MediaProbe.h"
 #include "app/editor/sessions/MaskingController.h"
+#include "app/editor/sessions/KeyframeController.h"
 #include "app/mcp/McpController.h"
 #include "app/jobs/vision/SegmentationController.h"
 #include "app/editor/ProjectFileController.h"
@@ -1625,6 +1626,10 @@ void AppController::triggerAction(const QString &actionId)
         clearWorkArea();
     else if (actionId == QStringLiteral("toggleLoop"))
         toggleLoopWorkArea();
+    else if (actionId == QStringLiteral("previousKeyframe"))
+        m_keyframes->goToAdjacentKey(false);
+    else if (actionId == QStringLiteral("nextKeyframe"))
+        m_keyframes->goToAdjacentKey(true);
     else if (actionId == QStringLiteral("previousEdit"))
         goToPreviousEdit();
     else if (actionId == QStringLiteral("nextEdit"))

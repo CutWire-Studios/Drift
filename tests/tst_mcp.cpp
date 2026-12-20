@@ -317,6 +317,7 @@ private slots:
     void splitOnBeatsCutsAndUndoesAsOneStep();
     void snapClipsToBeatsRespectsMaxDistance();
     void setKeyframeEasingAllReportsTheCurveAsGiven();
+    void seekKeyframeWalksTheKeysOfAClip();
     void setVolumeRoundTrips();
     void adjustVolumeShiftsWholeCurve();
     void writingAtAKeyframeReadbackTimeReusesTheKey();
@@ -7666,6 +7667,43 @@ void McpTest::setKeyframeEasingAllReportsTheCurveAsGiven()
     QCOMPARE(keys.size(), 3);
     QVERIFY2(!qFuzzyIsNull(keys.at(1).toObject().value(QStringLiteral("outDy")).toDouble()),
              qPrintable(QJsonDocument(keys).toJson(QJsonDocument::Compact)));
+}
+
+void McpTest::seekKeyframeWalksTheKeysOfAClip()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    drift::mcp::McpDispatcher dispatcher(&state);
+
+    const QJsonObject text = dispatcher.applyOne(
+        QStringLiteral("add_text"),
+        {{QStringLiteral("text"), QStringLiteral("A")}, {QStringLiteral("at"), 0.0}});
+    const QString clip = text.value(QStringLiteral("id")).toString();
+    QVERIFY(dispatcher.applyOne(QStringLiteral("set_keyframes"),
+                                {{QStringLiteral("clip"), clip},
+                                 {QStringLiteral("keys"),
+                                  QJsonObject{{QStringLiteral("positionX"), QJsonArray{QJsonArray{0.5, 1.0}, QJsonArray{2.0, 2.0}}},
+                                              {QStringLiteral("rotation"), QJsonArray{QJsonArray{1.0, 3.0}}}}}})
+                .value(QStringLiteral("ok")).toBool());
+    auto seek = [&](const char *direction) {
+        return dispatcher.applyOne(QStringLiteral("seek_keyframe"),
+                                   {{QStringLiteral("clip"), clip}, {QStringLiteral("direction"), QString::fromLatin1(direction)}});
+    };
+    state.setPlayheadSeconds(0.0);
+    QJsonObject r = seek("next");
+    QVERIFY(r.value(QStringLiteral("moved")).toBool());
+    QCOMPARE(r.value(QStringLiteral("at")).toDouble(), 0.5);
+    QCOMPARE(seek("next").value(QStringLiteral("at")).toDouble(), 1.0);
+    QCOMPARE(seek("next").value(QStringLiteral("at")).toDouble(), 2.0);
+    r = seek("next");
+    QVERIFY(!r.value(QStringLiteral("moved")).toBool());
+    QCOMPARE(r.value(QStringLiteral("at")).toDouble(), 2.0);
+    QCOMPARE(seek("prev").value(QStringLiteral("at")).toDouble(), 1.0);
+    state.setPlayheadSeconds(0.25);
+    QVERIFY(!seek("prev").value(QStringLiteral("moved")).toBool());
+    QVERIFY(!dispatcher.applyOne(QStringLiteral("seek_keyframe"), {{QStringLiteral("direction"), QStringLiteral("next")}})
+                 .value(QStringLiteral("ok")).toBool());
+    QVERIFY(!seek("sideways").value(QStringLiteral("ok")).toBool());
 }
 
 void McpTest::setVolumeRoundTrips()

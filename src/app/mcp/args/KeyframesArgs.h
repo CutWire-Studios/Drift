@@ -16,6 +16,7 @@
 namespace drift::mcp {
 
 enum class KeyframeInterpolation { linear, hold, ease, smooth };
+enum class KeyframeDirection { prev, next };
 enum class KeyframeEasingFn { elasticIn, elasticOut, elasticInOut, bounceIn, bounceOut, bounceInOut };
 
 // The name an enum has on the wire.
@@ -39,6 +40,14 @@ struct ListKeyframesArgs
     std::optional<int> track;
     std::optional<int> index;
     QString prop;
+};
+
+struct SeekKeyframeArgs
+{
+    std::optional<QString> clip;
+    std::optional<int> track;
+    std::optional<int> index;
+    KeyframeDirection direction{};
 };
 
 struct SetKeyframeArgs

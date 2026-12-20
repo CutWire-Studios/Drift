@@ -325,6 +325,43 @@ double KeyframeController::nextKeyTime(int track, int clip, const QStringList &p
     return KeyframeRows::nextKeyTime(keyTimes(track, clip, props), seconds);
 }
 
+QList<QPair<int, int>> KeyframeController::selectedClips() const
+{
+    QList<QPair<int, int>> clips = m_app->m_selection;
+    if (clips.isEmpty())
+        clips.append(qMakePair(m_app->m_selectedTrack, m_app->m_selectedClip));
+    clips.erase(std::remove_if(clips.begin(), clips.end(),
+                               [this](const QPair<int, int> &c) { return !m_app->isValidClipIndex(c.first, c.second); }),
+                clips.end());
+    return clips;
+}
+
+double KeyframeController::adjacentKeyTime(int track, int clip, bool forward) const
+{
+    if (!m_app->isValidClipIndex(track, clip))
+        return -1;
+    const QList<double> times = keyTimes(track, clip, m_app->clipAnimatedProperties(track, clip));
+    const double playhead = m_app->playheadSeconds();
+    return forward ? KeyframeRows::nextKeyTime(times, playhead) : KeyframeRows::prevKeyTime(times, playhead);
+}
+
+bool KeyframeController::goToAdjacentKey(bool forward)
+{
+    double best = -1;
+    for (const QPair<int, int> &c : selectedClips()) {
+        const double t = adjacentKeyTime(c.first, c.second, forward);
+        if (t < 0)
+            continue;
+        if (best < 0 || (forward ? t < best : t > best))
+            best = t;
+    }
+    if (best < 0)
+        return false;
+    m_app->setPlayheadSeconds(best);
+    emit m_app->playheadJumped();
+    return true;
+}
+
 bool KeyframeController::snapEnabled() const
 {
     return m_app->snapEnabled();

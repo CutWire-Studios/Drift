@@ -10,6 +10,13 @@ struct glz::meta<drift::mcp::KeyframeInterpolation>
 };
 
 template <>
+struct glz::meta<drift::mcp::KeyframeDirection>
+{
+    using enum drift::mcp::KeyframeDirection;
+    static constexpr auto value = glz::enumerate(prev, next);
+};
+
+template <>
 struct glz::meta<drift::mcp::KeyframeEasingFn>
 {
     using enum drift::mcp::KeyframeEasingFn;
@@ -149,6 +156,15 @@ struct glz::json_schema<drift::mcp::SetKeyframeHoldArgs>
 };
 
 template <>
+struct glz::json_schema<drift::mcp::SeekKeyframeArgs>
+{
+    schema clip = drift::mcp::kClipRefClip;
+    schema track = drift::mcp::kClipRefTrack;
+    schema index = drift::mcp::kClipRefIndex;
+    schema direction{.description = "prev or next: which neighbouring key to jump to"};
+};
+
+template <>
 struct glz::json_schema<drift::mcp::SetPropertyKeyframesEnabledArgs>
 {
     schema clip = drift::mcp::kClipRefClip;
@@ -208,6 +224,14 @@ void addKeyframesOps(QList<RegisteredOp> &ops)
                        "via set_property_keyframes_enabled.",
         .readOnly = true,
         .idempotent = true,
+    }));
+    ops.append(makeOp<&McpDispatcher::opSeekKeyframe>({
+        .name = "seek_keyframe",
+        .toolbox = "keyframes",
+        .when = "Jump the playhead to the previous or next key of a clip",
+        .description = "Move the playhead to the nearest key of the clip before (direction prev) or after (next) "
+                       "the playhead, across every animated property of that clip. Returns {moved, at}; moved is "
+                       "false and the playhead stays when the clip has no key in that direction.",
     }));
     ops.append(makeOp<&McpDispatcher::opSetKeyframe>({
         .name = "set_keyframe",
