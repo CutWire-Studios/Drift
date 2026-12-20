@@ -71,7 +71,11 @@ QByteArray beatViewKey(const drift::SourceRhythm &rhythm, const QList<const drif
     const auto add = [&hash](auto value) { hash.addData(QByteArrayView(reinterpret_cast<const char *>(&value), sizeof(value))); };
     add(rhythm.source.size);
     add(rhythm.source.mtimeMs);
-    add(rhythm.detected.beats.size());
+    // The beats themselves, not their count: a re-analysis of the same file (forced, or by another
+    // tracker) can land the same number of beats in different places.
+    add(rhythm.detected.source);
+    for (const drift::RhythmBeat &b : rhythm.detected.beats)
+        add(b.seconds);
     add(rhythm.detected.onsets.size());
     const drift::RhythmCorrections &c = rhythm.corrections;
     add(c.offsetSeconds);
