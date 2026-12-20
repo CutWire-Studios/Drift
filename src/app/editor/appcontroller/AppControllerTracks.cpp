@@ -1634,6 +1634,8 @@ void AppController::triggerAction(const QString &actionId)
         m_keyframes->insertKeysAtPlayhead();
     else if (actionId == QStringLiteral("deleteKeyframe"))
         m_keyframes->deleteKeysAtPlayhead();
+    else if (actionId == QStringLiteral("toggleRecordKeyframes"))
+        setRecordKeyframes(!m_recordKeyframes);
     else if (actionId == QStringLiteral("previousEdit"))
         goToPreviousEdit();
     else if (actionId == QStringLiteral("nextEdit"))

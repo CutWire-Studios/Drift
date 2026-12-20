@@ -183,6 +183,7 @@ const QList<ActionDef> kActions = {
     {"nextKeyframe", QT_TRANSLATE_NOOP("AppController", "Go to next keyframe of the selected clips"), "keyframing"},
     {"insertKeyframe", QT_TRANSLATE_NOOP("AppController", "Add keyframe at playhead (hovered property or transform)"), "keyframing"},
     {"deleteKeyframe", QT_TRANSLATE_NOOP("AppController", "Remove keyframe at playhead (hovered property or transform)"), "keyframing"},
+    {"toggleRecordKeyframes", QT_TRANSLATE_NOOP("AppController", "Toggle record keyframes"), "keyframing"},
     {"keyframes.addKey", QT_TRANSLATE_NOOP("AppController", "Add or remove keyframe at playhead"), "keyframes"},
     {"keyframes.fitSelection", QT_TRANSLATE_NOOP("AppController", "Fit view to the selected keys, or all"), "keyframes"},
     {"keyframes.fitAll", QT_TRANSLATE_NOOP("AppController", "Fit view to the whole clip"), "keyframes"},

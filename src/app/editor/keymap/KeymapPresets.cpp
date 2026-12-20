@@ -187,6 +187,7 @@ QHash<QString, QStringList> driftChords()
         // selection; Alt+Shift+K removes those keys at the playhead.
         {QStringLiteral("insertKeyframe"), {QStringLiteral("Alt+K")}},
         {QStringLiteral("deleteKeyframe"), {QStringLiteral("Alt+Shift+K")}},
+        {QStringLiteral("toggleRecordKeyframes"), {}},
         // Panel scopes. Every chord below is only live while its panel is engaged (focused, hovered
         // or showing), so a panel may reuse a global chord or another panel's.
         // Keyframes panel (focused).
