@@ -382,6 +382,8 @@ void addTextOps(QList<RegisteredOp> &ops)
         .description = "Set text content and/or a partial style patch. Only supplied style keys change; omitted "
                        "ones keep their current value. wordRoles gives single words of a text clip a role from the "
                        "style's palette (style.roles: 0 base, 1 active, 2-4 emphasis), so one title can mix looks. "
+                       "A subtitle clip takes the style keys but not text: its words live in cues, so text on one "
+                       "fails type_mismatch — use upsert_subtitle_cue or set_subtitle_cues. "
                        "style.animation follows set_text_animation: changing a control the preset locks fails bad_args.",
     }));
     ops.append(makeOp<&McpDispatcher::opListTextPresets>({

@@ -2407,8 +2407,15 @@ QJsonObject McpDispatcher::opSetText(const SetTextArgs &args)
                 return locked;
         }
     }
-    if (args.text)
+    if (args.text) {
+        // A caption clip keeps its words in cues, not in textContent, so setClipTextContent drops
+        // the write. The op still takes a subtitle clip for the style keys, hence the late check.
+        if (clipKind(ref) != QLatin1String("text"))
+            return err("type_mismatch", QStringLiteral("set_text cannot write the words of a %1 clip; "
+                                                       "use upsert_subtitle_cue or set_subtitle_cues")
+                                            .arg(clipKind(ref)));
         m_controller->setClipTextContent(ref.track, ref.clip, *args.text);
+    }
     if (args.wordRoles) {
         QList<drift::KeyValueEntry> entries;
         for (auto it = args.wordRoles->constBegin(); it != args.wordRoles->constEnd(); ++it)

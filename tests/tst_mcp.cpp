@@ -390,6 +390,7 @@ private slots:
     void setMaskRoundTripsFreeformPoints();
     void setMaskAcceptsPointPairs();
     void setMaskTakesWidthOverOne();
+    void setTextRefusesCaptionCopy();
     void useAsMaskMovesClipsIntoALiveMask();
     void useAsMaskInApplyAtomicAndDryRun();
     void convertClipToMaskMakesALaneMatte();
@@ -13931,6 +13932,28 @@ void McpTest::setMaskTakesWidthOverOne()
     const QVariantMap after = drift::json::toVariant(state.clipAt(state.selectedTrack(), state.selectedClip()).mask).toMap();
     QCOMPARE(after.value(QStringLiteral("w")).toDouble(), 2.68);
     QCOMPARE(after.value(QStringLiteral("h")).toDouble(), 2.68);
+}
+
+// A caption clip keeps its words in cues, so set_text cannot write them. It used to reply ok and
+// drop the write, which reads as a successful edit that did nothing.
+void McpTest::setTextRefusesCaptionCopy()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    drift::mcp::McpDispatcher dispatcher(&state);
+    const QJsonObject added = dispatcher.applyOne(QStringLiteral("add_subtitle_clip"), {{QStringLiteral("at"), 0.0}});
+    const QString id = added.value(QStringLiteral("id")).toString();
+    QVERIFY2(!id.isEmpty(), qPrintable(QJsonDocument(added).toJson(QJsonDocument::Compact)));
+    const QJsonObject wrote = dispatcher.applyOne(QStringLiteral("set_text"),
+                                                  {{QStringLiteral("clip"), id}, {QStringLiteral("text"), QStringLiteral("nope")}});
+    QCOMPARE(wrote.value(QStringLiteral("error")).toString(), QStringLiteral("type_mismatch"));
+    QVERIFY2(wrote.value(QStringLiteral("detail")).toString().contains(QStringLiteral("upsert_subtitle_cue")),
+             qPrintable(wrote.value(QStringLiteral("detail")).toString()));
+    // The style keys still apply to a caption clip.
+    const QJsonObject styled = dispatcher.applyOne(
+        QStringLiteral("set_text"),
+        {{QStringLiteral("clip"), id}, {QStringLiteral("style"), QJsonObject{{QStringLiteral("fontSize"), 72}}}});
+    QVERIFY2(styled.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(styled).toJson(QJsonDocument::Compact)));
 }
 
 // Two video tracks: a 3 s title at 1 s on top, a 6 s video under it.
