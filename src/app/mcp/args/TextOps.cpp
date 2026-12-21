@@ -345,8 +345,10 @@ void addTextOps(QList<RegisteredOp> &ops)
         .name = "add_text",
         .toolbox = "text",
         .when = "Put a title or caption on the timeline",
-        .description = "Add a text clip on a text track, creating one if needed, and return the new clip's id. "
-                       "Empty text becomes \"Text\".",
+        .description = "Add a text clip and return the new clip's id. It takes a text lane that is free at `at`, "
+                       "making one when every lane is busy there, so repeated calls at the same time stack up "
+                       "instead of being pushed along one lane. The reply carries requested and placed, plus "
+                       "reason:\"occupied\" if they differ. Empty text becomes \"Text\".",
     }));
     ops.append(makeOp<&McpDispatcher::opListTitleTemplates>({
         .name = "list_title_templates",

@@ -268,6 +268,7 @@ private slots:
     void generateSubtitlesRejectsOverlappingSources();
     void inspectJobsCollapsed();
     void inspectIncludesProjectFields();
+    void newClipPrefersALaneOfItsOwnKind();
     void placeHonorsOverlapToggle();
     void moveToTrackCanOpenANewTrack();
     void workAreaRoundTrip();
@@ -6148,6 +6149,42 @@ void McpTest::moveToTrackCanOpenANewTrack()
              QStringLiteral("not_found"));
 }
 
+// Images, shapes and generators share a track type, so the first free lane could be one holding
+// images and a shape would join it — leaving the stacking order to depend on the order of the calls.
+// A lane already holding the same kind of clip is preferred, then an empty one.
+void McpTest::newClipPrefersALaneOfItsOwnKind()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    drift::mcp::McpDispatcher dispatcher(&state);
+    const auto laneOf = [&](const QString &id) { return state.mcp()->locateClip(id).first; };
+
+    // A shape at 0, then a second shape at a time the first does not occupy: it should join the
+    // shape lane rather than open another.
+    const QString a = dispatcher.applyOne(QStringLiteral("add_shape"),
+                                          {{QStringLiteral("shape"), QStringLiteral("star")}, {QStringLiteral("at"), 0.0}})
+                          .value(QStringLiteral("id")).toString();
+    QVERIFY(!a.isEmpty());
+    const QString b = dispatcher.applyOne(QStringLiteral("add_shape"),
+                                          {{QStringLiteral("shape"), QStringLiteral("star")}, {QStringLiteral("at"), 20.0}})
+                          .value(QStringLiteral("id")).toString();
+    QVERIFY(!b.isEmpty());
+    QCOMPARE(laneOf(b), laneOf(a));
+
+    // Generators group with each other for the same reason. The first one has no generator lane to
+    // go to and may share the shapes'; the second must then join the first, not the shapes.
+    const QString gen1 = dispatcher.applyOne(QStringLiteral("add_generator"),
+                                             {{QStringLiteral("id"), QStringLiteral("gen.solid")}, {QStringLiteral("at"), 40.0}})
+                             .value(QStringLiteral("id")).toString();
+    QVERIFY2(!gen1.isEmpty(), "add_generator");
+    const QString gen2 = dispatcher.applyOne(QStringLiteral("add_generator"),
+                                             {{QStringLiteral("id"), QStringLiteral("gen.solid")}, {QStringLiteral("at"), 60.0}})
+                             .value(QStringLiteral("id")).toString();
+    QVERIFY2(!gen2.isEmpty(), "add_generator 2");
+    QVERIFY2(laneOf(gen2) == laneOf(gen1),
+             qPrintable(QStringLiteral("generator lanes %1 and %2").arg(laneOf(gen1)).arg(laneOf(gen2))));
+}
+
 void McpTest::placeHonorsOverlapToggle()
 {
     AssetLibrary library;
@@ -6159,11 +6196,23 @@ void McpTest::placeHonorsOverlapToggle()
         {{QStringLiteral("text"), QStringLiteral("A")}, {QStringLiteral("at"), 0.0}});
     QVERIFY(first.value(QStringLiteral("ok")).toBool());
 
+    // With overlap off a second title at the same moment used to be pushed along the one text lane,
+    // landing past the first with nothing in the reply to say so. It now takes a lane of its own and
+    // keeps the time it was given.
+    const int lanesBefore = state.project()->tracks().size();
     const QJsonObject gapped = dispatcher.applyOne(
         QStringLiteral("add_text"),
         {{QStringLiteral("text"), QStringLiteral("B")}, {QStringLiteral("at"), 1.0}});
     QVERIFY(gapped.value(QStringLiteral("ok")).toBool());
-    QVERIFY(gapped.value(QStringLiteral("start")).toDouble() > 4.0);
+    QCOMPARE(gapped.value(QStringLiteral("start")).toDouble(), 1.0);
+    QCOMPARE(gapped.value(QStringLiteral("placed")).toDouble(), 1.0);
+    QCOMPARE(gapped.value(QStringLiteral("requested")).toDouble(), 1.0);
+    QVERIFY(!gapped.contains(QStringLiteral("reason")));
+    QVERIFY(state.project()->tracks().size() > lanesBefore);
+    // A new lane is inserted above, so the indices in the earlier reply have shifted: ask where the
+    // two clips are now rather than comparing the numbers the replies carried.
+    QVERIFY(state.mcp()->locateClip(gapped.value(QStringLiteral("id")).toString()).first
+            != state.mcp()->locateClip(first.value(QStringLiteral("id")).toString()).first);
 
     QVERIFY(state.undoAvailable());
     state.undo();

@@ -2369,6 +2369,7 @@ QJsonObject McpDispatcher::opAddText(const AddTextArgs &args)
     }
     const double at = args.at.value_or(m_controller->playheadSeconds());
     const QSet<QString> before = clipIdSet(m_controller);
+    const SnapOffGuard exactTime(m_controller);
     m_controller->addTextClip(text, at, preset);
     const QString newId = findNewClipId(before, clipIdSet(m_controller));
     if (newId.isEmpty())
@@ -2377,7 +2378,14 @@ QJsonObject McpDispatcher::opAddText(const AddTextArgs &args)
     const ClipRef ref{loc.first, loc.second, newId};
     moveClipToRequested(ref, at);
     const ClipRef after = resolveClip(ClipRefArgs{.clip = newId, .track = {}, .index = {}});
-    return ok(clipFeedback(after));
+    // Say where it actually went, as place_clip does: a lane of its own is found first, so a move
+    // in time now only happens when nothing could be freed.
+    const double placed = m_controller->mcp()->compactClip(after.track, after.clip)
+                              .value(QStringLiteral("start")).toDouble();
+    QJsonObject extra{{QStringLiteral("requested"), at}, {QStringLiteral("placed"), placed}};
+    if (qAbs(placed - at) > 0.001)
+        extra.insert(QStringLiteral("reason"), QStringLiteral("occupied"));
+    return ok(clipFeedback(after, extra));
 }
 
 QJsonObject McpDispatcher::textureAssetError(const QVariantMap &layerPatch) const

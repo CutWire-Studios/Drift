@@ -41,15 +41,19 @@ void AppController::addTextClip(const QString &text, double atSeconds, const QSt
     const drift::Project before = m_project;
     const bool requestedFits = requestedTrack >= 0 && requestedTrack < m_project.tracks().size()
                                && m_project.tracks().at(requestedTrack).allowsClipType(drift::ClipType::Text);
+    // A free lane, like add_shape takes: ensureTrackForClipType returns the topmost text lane
+    // whether or not anything already sits at this time, so a second title at the same moment was
+    // pushed along the lane instead, silently landing at a later time than asked for.
+    const drift::TimeUs wantUs = atSeconds < 0.0 ? m_playheadUs : drift::secondsToUs(atSeconds);
     const int trackIndex = requestedFits
         ? requestedTrack
-        : drift::ensureTrackForClipType(m_project, drift::ClipType::Text, true);
+        : drift::ensureFreeTrackForClipType(m_project, drift::ClipType::Text, wantUs,
+                                            drift::kTextClipDurationUs, true);
     if (trackIndex < 0)
         return;
 
     drift::Track &track = m_project.tracks()[trackIndex];
-    const drift::TimeUs startSeconds = atSeconds < 0.0 ? m_playheadUs : drift::secondsToUs(atSeconds);
-    const drift::TimeUs start = drift::resolveClipStart(m_project, track, -1, startSeconds,
+    const drift::TimeUs start = drift::resolveClipStart(m_project, track, -1, wantUs,
                                                         drift::kTextClipDurationUs, m_snapEnabled, m_playheadUs);
 
     drift::Clip clip;

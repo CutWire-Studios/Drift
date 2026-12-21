@@ -8203,8 +8203,10 @@ void EditorStateTest::multiSelectClipboardGuidesAndShortcuts()
     AssetLibrary library;
     AppController state(&library);
 
+    // Clear of each other: a text clip is 5 s, and one added over another now takes a lane of its
+    // own, which would put these two on different tracks.
     state.addTextClip(QStringLiteral("A"), 0.0);
-    state.addTextClip(QStringLiteral("B"), 2.0);
+    state.addTextClip(QStringLiteral("B"), 6.0);
 
     const int track = state.selectedTrack();
     QVERIFY(track >= 0);
@@ -18045,10 +18047,11 @@ void EditorStateTest::pasteAttributesToMultipleClips()
     AssetLibrary library;
     AppController state(&library);
 
-    // Create 3 visual clips
+    // Create 3 visual clips, clear of each other: a text clip is 5 s, and one added over another
+    // now takes a lane of its own instead of being pushed along this one.
     state.addTextClip(QStringLiteral("Source"), 0.0);
-    state.addTextClip(QStringLiteral("Target1"), 4.0);
-    state.addTextClip(QStringLiteral("Target2"), 8.0);
+    state.addTextClip(QStringLiteral("Target1"), 6.0);
+    state.addTextClip(QStringLiteral("Target2"), 12.0);
 
     const int track = state.selectedTrack();
     QVERIFY(track >= 0);

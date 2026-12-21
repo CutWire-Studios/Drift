@@ -1315,6 +1315,13 @@ int ensureFreeTrackForClipType(Project &project, ClipType type, TimeUs startUs, 
 {
     const TrackType trackType = trackTypeForClipType(type);
     int firstMatch = -1;
+    // A lane is only free if nothing sits across this span, and among the free ones a lane already
+    // holding this kind of clip is preferred, then an empty one. Images, shapes and generators share
+    // a track type, so taking the first free lane put a shape among images and left the stacking
+    // order depending on the order the clips were added.
+    int sameKind = -1;
+    int empty = -1;
+    int anyFree = -1;
     const QList<Track> &tracks = project.tracks();
     for (int i = 0; i < tracks.size(); ++i) {
         if (tracks[i].isAdjustmentLane())
@@ -1330,9 +1337,26 @@ int ensureFreeTrackForClipType(Project &project, ClipType type, TimeUs startUs, 
                 break;
             }
         }
-        if (!collides)
-            return i;
+        if (collides)
+            continue;
+        if (anyFree < 0)
+            anyFree = i;
+        if (tracks[i].clips.isEmpty()) {
+            if (empty < 0)
+                empty = i;
+            continue;
+        }
+        const bool allSameKind = std::all_of(tracks[i].clips.cbegin(), tracks[i].clips.cend(),
+                                             [&](const Clip &c) { return c.type == type; });
+        if (allSameKind && sameKind < 0)
+            sameKind = i;
     }
+    if (sameKind >= 0)
+        return sameKind;
+    if (empty >= 0)
+        return empty;
+    if (anyFree >= 0)
+        return anyFree;
 
     if (firstMatch < 0)
         return ensureTrackForClipType(project, type, insertAtTop);
