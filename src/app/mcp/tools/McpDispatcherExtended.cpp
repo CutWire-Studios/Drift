@@ -42,6 +42,7 @@
 #include "core/text/TextScriptPresets.h"
 #include "app/mcp/protocol/McpJson.h"
 #include "app/mcp/tools/McpMarket.h"
+#include "app/online/market/MarketIdentity.h"
 
 #include "app/editor/AppController.h"
 #include "app/bin/AssetLibrary.h"
@@ -66,6 +67,9 @@
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonObject>
+#include <QNetworkAccessManager>
+#include <QNetworkReply>
+#include <QNetworkRequest>
 #include <QSaveFile>
 #include <QSet>
 #include <QStringList>
@@ -1414,6 +1418,97 @@ QJsonObject McpDispatcher::opImportMediaBytes(const ImportMediaBytesArgs &args)
     if (ids.isEmpty())
         return err("import_failed", QStringLiteral("Import refused"));
     return waitImport(ids);
+}
+
+QJsonObject McpDispatcher::opImportMediaUrl(const ImportMediaUrlArgs &args)
+{
+    AssetLibrary *lib = m_controller->assetLibrary();
+    if (!lib)
+        return err("not_found", QStringLiteral("No media bin"));
+    const QUrl url(args.url.trimmed(), QUrl::StrictMode);
+    if (!url.isValid() || url.scheme().toLower() != QLatin1String("https") || url.host().isEmpty())
+        return err("bad_args", QStringLiteral("url must be an https:// URL"));
+    const QString writePath = localPath(args.path);
+    if (writePath.isEmpty() || !QDir::isAbsolutePath(writePath))
+        return err("bad_args", QStringLiteral("path must be an absolute file path"));
+    const QFileInfo info(writePath);
+    if (!info.absoluteDir().exists() && !QDir().mkpath(info.absolutePath()))
+        return err("bad_args", QStringLiteral("Could not create parent folder"));
+    const QString partPath = writePath + QStringLiteral(".part");
+    QFile part(partPath);
+    if (!part.open(QIODevice::WriteOnly | QIODevice::Truncate))
+        return err("bad_args", QStringLiteral("Could not write file"));
+
+    QNetworkAccessManager nam;
+    QNetworkRequest request(url);
+    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
+    request.setHeader(QNetworkRequest::UserAgentHeader, drift::market::appHeader());
+    QNetworkReply *reply = nam.get(request);
+
+    QEventLoop loop;
+    QTimer timeout;
+    timeout.setSingleShot(true);
+    bool timedOut = false;
+    bool writeFailed = false;
+    const auto okStatus = [&] {
+        const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        return status == 0 || (status >= 200 && status < 300);
+    };
+    QObject::connect(&timeout, &QTimer::timeout, &loop, [&] {
+        timedOut = true;
+        reply->abort();
+    });
+    QObject::connect(reply, &QNetworkReply::readyRead, &loop, [&] {
+        const QByteArray chunk = reply->readAll();
+        // An error page is not the file.
+        if (!okStatus() || writeFailed)
+            return;
+        if (part.write(chunk) != chunk.size()) {
+            writeFailed = true;
+            reply->abort();
+        }
+    });
+    QObject::connect(reply, &QNetworkReply::finished, &loop, &QEventLoop::quit);
+    timeout.start(args.timeout.value_or(120) * 1000);
+    loop.exec();
+    timeout.stop();
+
+    const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+    const QByteArray tail = reply->readAll();
+    if (okStatus() && !writeFailed && part.write(tail) != tail.size())
+        writeFailed = true;
+    if (!part.flush())
+        writeFailed = true;
+    part.close();
+    const qint64 bytes = part.size();
+    const QNetworkReply::NetworkError netError = reply->error();
+    const QString netMessage = reply->errorString();
+    reply->deleteLater();
+
+    const auto fail = [&](const char *code, const QString &message) {
+        QFile::remove(partPath);
+        return err(code, message);
+    };
+    if (timedOut)
+        return fail("timeout", QStringLiteral("Download did not finish within %1 s").arg(args.timeout.value_or(120)));
+    if (writeFailed)
+        return fail("download_failed", QStringLiteral("Could not write %1").arg(partPath));
+    if (status != 0 && (status < 200 || status >= 300))
+        return fail("download_failed", QStringLiteral("HTTP %1 from %2").arg(status).arg(url.host()));
+    if (netError != QNetworkReply::NoError)
+        return fail("download_failed", netMessage);
+    // QFile::rename never replaces a file, and import_media_bytes overwrites its path.
+    QFile::remove(writePath);
+    if (!QFile::rename(partPath, writePath))
+        return fail("download_failed", QStringLiteral("Could not move the download to %1").arg(writePath));
+
+    const QStringList ids = lib->importLocalPaths({writePath});
+    if (ids.isEmpty())
+        return err("import_failed", QStringLiteral("Import refused"));
+    QJsonObject result = waitImport(ids);
+    result.insert(QStringLiteral("path"), writePath);
+    result.insert(QStringLiteral("bytes"), double(bytes));
+    return result;
 }
 
 QJsonObject McpDispatcher::opInspectPdf(const InspectPdfArgs &args)

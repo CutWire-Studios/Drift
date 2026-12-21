@@ -284,6 +284,7 @@ private:
     QJsonObject opRefreshAsset(const RefreshAssetArgs &args);
     QJsonObject opExportAssetImage(const ExportAssetImageArgs &args);
     QJsonObject opImportMediaBytes(const ImportMediaBytesArgs &args);
+    QJsonObject opImportMediaUrl(const ImportMediaUrlArgs &args);
     QJsonObject opListFiles(const ListFilesArgs &args);
     QJsonObject opImportUrl(const ImportUrlArgs &args);
     QJsonObject opInspectPdf(const InspectPdfArgs &args);

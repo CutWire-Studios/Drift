@@ -150,6 +150,13 @@ struct ImportMediaBytesArgs
     std::optional<QString> path;
 };
 
+struct ImportMediaUrlArgs
+{
+    QString url;
+    QString path;
+    std::optional<int> timeout;
+};
+
 struct ListFilesArgs
 {
     std::optional<QString> dir;

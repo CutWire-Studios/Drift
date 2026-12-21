@@ -142,7 +142,7 @@ QStringList undoExemptOps()
 {
     static const QStringList k = {
         QStringLiteral("import_media"),        QStringLiteral("import_media_bytes"),
-        QStringLiteral("import_url"),
+        QStringLiteral("import_url"),          QStringLiteral("import_media_url"),
         QStringLiteral("market_install"),      QStringLiteral("market_download"),
         QStringLiteral("market_cancel_download"), QStringLiteral("market_retry_download"),
         QStringLiteral("market_open"),

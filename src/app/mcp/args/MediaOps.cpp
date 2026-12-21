@@ -165,6 +165,15 @@ struct glz::json_schema<drift::mcp::ImportMediaBytesArgs>
 };
 
 template <>
+struct glz::json_schema<drift::mcp::ImportMediaUrlArgs>
+{
+    schema url{.description = "https:// URL to download (e.g. a CutWire Synth render_song url)"};
+    schema path{.description = "Absolute destination file path; parent folders are created"};
+    schema timeout{.description = "Seconds to wait for the whole download", .defaultValue = 120, .minimum = 1,
+                   .maximum = 600};
+};
+
+template <>
 struct glz::json_schema<drift::mcp::ListFilesArgs>
 {
     schema dir{.description = "Folder relative to the workspace root (default the root)"};
@@ -517,6 +526,15 @@ void addMediaOps(QList<RegisteredOp> &ops)
                        "`path`: with only `name` the file is written to a temporary directory that is deleted as "
                        "soon as the call returns, leaving the asset pointing at a missing file. Returns the same "
                        "shape as import_media.",
+    }));
+    ops.append(makeOp<&McpDispatcher::opImportMediaUrl>({
+        .name = "import_media_url",
+        .toolbox = "media",
+        .when = "Download an https URL and import it",
+        .description = "Download an https URL (e.g. the url from CutWire Synth's render_song) to `path`, then "
+                       "import it like import_media. Blocks until the download and probe finish; timeout is in "
+                       "seconds (default 120, max 600). Returns the same shape as import_media plus path and "
+                       "bytes. Not undoable.",
     }));
     ops.append(makeOp<&McpDispatcher::opListFiles>({
         .name = "list_files",

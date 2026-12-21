@@ -225,6 +225,15 @@ Item {
             }
         }
 
+        ThemedButton {
+            x: root.sidePadding
+            visible: root.mediaKind === "music"
+            variant: "ghost"
+            glyph: Theme.icons.externalLink
+            text: qsTr("Make music in CutWire Synth")
+            onClicked: Qt.openUrlExternally("https://synth.cutwire.studio")
+        }
+
         Flow {
             x: root.sidePadding
             width: parent.width - root.sidePadding * 2
