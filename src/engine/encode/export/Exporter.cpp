@@ -726,6 +726,12 @@ QString avErrorText(int rc)
             break;
         if (rc < 0)
             return std::unexpected(QStringLiteral("Failed to read an encoded packet"));
+        // Most video encoders leave duration at 0. The muxer then takes the stream as ending at the
+        // last packet's pts, so the video track came out one frame shorter than the audio and the
+        // container even with every frame present. The video time_base is 1/fps, so a frame is one
+        // tick; av_packet_rescale_ts below carries it into stream time.
+        if (pkt->duration == 0 && codec->codec_type == AVMEDIA_TYPE_VIDEO)
+            pkt->duration = 1;
         if (sink) {
             const bool keep = sink->onPacket && sink->onPacket(pkt);
             av_packet_unref(pkt);

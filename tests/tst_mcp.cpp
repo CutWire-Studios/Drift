@@ -274,6 +274,7 @@ private slots:
     void moveToTrackCanOpenANewTrack();
     void workAreaRoundTrip();
     void exportOptionsAndSettings();
+    void exportedVideoStreamIsAsLongAsItsFrames();
     void exportDoesNotInheritAudioOnlyFromAnEarlierRender();
     void exportVideoRequiresPath();
     void videoExportRejectsPendingFrameSave();
@@ -6305,6 +6306,62 @@ void McpTest::workAreaRoundTrip()
     const QJsonObject cleared = dispatcher.applyOne(QStringLiteral("clear_work_area"), {});
     QVERIFY(cleared.value(QStringLiteral("ok")).toBool());
     QVERIFY(!dispatcher.inspect({}).contains(QStringLiteral("work_in")));
+}
+
+// Video encoders leave a packet's duration at 0, so the muxer took the stream as ending at the last
+// packet's presentation time: the video track came out one frame shorter than the frames in it, and
+// shorter than the audio and the container, with no frame actually missing.
+void McpTest::exportedVideoStreamIsAsLongAsItsFrames()
+{
+    const QString ffprobe = QStandardPaths::findExecutable(QStringLiteral("ffprobe"));
+    if (ffprobe.isEmpty())
+        QSKIP("ffprobe not available to inspect the export");
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+
+    AssetLibrary library;
+    AppController state(&library);
+    state.addTextClip(QStringLiteral("Hi"), 0.0);
+    drift::mcp::McpDispatcher dispatcher(&state);
+
+    const QString out = dir.filePath(QStringLiteral("len.mp4"));
+    const QJsonObject exported = dispatcher.applyOne(
+        QStringLiteral("export_video"),
+        {{QStringLiteral("path"), out},
+         {QStringLiteral("video"), QStringLiteral("h264")}, {QStringLiteral("crf"), 30},
+         {QStringLiteral("scale"), QStringLiteral("480p")}});
+    QVERIFY2(exported.value(QStringLiteral("ok")).toBool(),
+             qPrintable(QJsonDocument(exported).toJson(QJsonDocument::Compact)));
+    const QString written = exported.value(QStringLiteral("path")).toString();
+    QTRY_VERIFY_WITH_TIMEOUT(!state.exportInProgress(), 180000);
+    QVERIFY2(QFileInfo::exists(written), qPrintable(state.lastMessage()));
+
+    QProcess probe;
+    probe.start(ffprobe,
+                {QStringLiteral("-v"), QStringLiteral("error"), QStringLiteral("-select_streams"),
+                 QStringLiteral("v:0"), QStringLiteral("-show_entries"),
+                 QStringLiteral("stream=duration,nb_frames,r_frame_rate"), QStringLiteral("-of"),
+                 QStringLiteral("csv=p=0"), written});
+    QVERIFY(probe.waitForFinished(120000));
+    const QStringList fields = QString::fromUtf8(probe.readAllStandardOutput()).trimmed()
+                                   .split(QLatin1Char(','), Qt::SkipEmptyParts);
+    QVERIFY2(fields.size() >= 3, qPrintable(fields.join(QLatin1Char('|'))));
+    const QStringList rate = fields.at(0).split(QLatin1Char('/'));
+    QCOMPARE(rate.size(), 2);
+    const double fps = rate.at(0).toDouble() / qMax(1.0, rate.at(1).toDouble());
+    const double duration = fields.at(1).toDouble();
+    // nb_frames is the container's own sample count. nb_read_frames is not usable here: decoding
+    // stops at the stream duration, so it comes back one short exactly when this bug is present
+    // and the comparison would check the bug against itself.
+    const int frames = fields.at(2).toInt();
+    QVERIFY2(fps > 0.0 && frames > 1, qPrintable(fields.join(QLatin1Char('|'))));
+
+    // Every frame occupies its own 1/fps, the last one included, so the stream lasts frames/fps and
+    // not (frames - 1)/fps. Half a frame of slack keeps this off the timebase rounding.
+    const double expected = frames / fps;
+    QVERIFY2(qAbs(duration - expected) < 0.5 / fps,
+             qPrintable(QStringLiteral("%1 frames at %2 fps: stream says %3 s, expected %4 s")
+                            .arg(frames).arg(fps).arg(duration).arg(expected)));
 }
 
 // Omitted export settings carry over from the last render, which is handy for a bitrate and a trap
