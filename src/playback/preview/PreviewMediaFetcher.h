@@ -25,6 +25,7 @@ class PreviewMediaFetcher : public QObject
 
 public:
     static PreviewMediaFetcher *instance();
+    ~PreviewMediaFetcher() override;
 
     // Thread-safe. The token is unique for the process.
     quint64 fetch(const QUrl &url);
@@ -48,7 +49,6 @@ private:
     };
 
     PreviewMediaFetcher();
-    ~PreviewMediaFetcher() override;
 
     void start(quint64 token, const QUrl &url);
     void copyContentUri(quint64 token, const QUrl &url, const QString &finalPath);
