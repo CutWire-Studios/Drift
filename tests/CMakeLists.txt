@@ -124,6 +124,26 @@ target_include_directories(tst_recordinglocation PRIVATE ../src)
 target_link_libraries(tst_recordinglocation PRIVATE Qt6::Test Qt6::Core driftengine driftcore)
 drift_add_test(NAME RecordingLocation COMMAND tst_recordinglocation)
 
+# PreviewMediaPlayer and its engine live in driftapp and drift's QML module, so the test compiles
+# the handful of sources it needs instead of linking the whole app.
+qt_add_executable(tst_previewmedia
+    tst_previewmedia.cpp
+    ../src/playback/AudioOutputChannel.h
+    ../src/playback/AudioOutputChannel.cpp
+    ../src/playback/PlaybackClock.h
+    ../src/playback/PlaybackClock.cpp
+    ../src/playback/preview/PreviewMediaEngine.h
+    ../src/playback/preview/PreviewMediaEngine.cpp
+    ../src/playback/preview/PreviewMediaFetcher.h
+    ../src/playback/preview/PreviewMediaFetcher.cpp
+    ../src/ui/preview/PreviewMediaPlayer.h
+    ../src/ui/preview/PreviewMediaPlayer.cpp
+    ../src/ui/preview/PreviewVideoOutput.h
+    ../src/ui/preview/PreviewVideoOutput.cpp)
+target_include_directories(tst_previewmedia PRIVATE ../src)
+target_link_libraries(tst_previewmedia PRIVATE Qt6::Test Qt6::Gui Qt6::Quick Qt6::Multimedia Qt6::Network driftengine driftcore FFmpeg::FFmpeg)
+drift_add_test(NAME PreviewMedia COMMAND tst_previewmedia)
+
 qt_add_executable(tst_stemseparator tst_stemseparator.cpp)
 target_include_directories(tst_stemseparator PRIVATE ../src)
 target_link_libraries(tst_stemseparator PRIVATE Qt6::Test driftengine)

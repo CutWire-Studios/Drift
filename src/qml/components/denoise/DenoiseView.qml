@@ -1,5 +1,4 @@
 import QtQuick
-import QtMultimedia
 import Drift
 
 // Audition surface for noise removal. Loaded for one clip: a short window of it is run through the
@@ -59,9 +58,8 @@ Item {
         }
     }
 
-    MediaPlayer {
+    PreviewMediaPlayer {
         id: player
-        audioOutput: AudioOutput {}
         // A bare absolute path in a url property would be resolved against this file's directory;
         // the snippets live in the app data cache, so they have to be spelled out as file: URLs.
         source: root.hasPreview
@@ -74,7 +72,7 @@ Item {
     onShowCleanChanged: {
         if (!root.hasPreview)
             return
-        const wasPlaying = player.playbackState === MediaPlayer.PlayingState
+        const wasPlaying = player.playbackState === PreviewMediaPlayer.PlayingState
         const at = player.position
         player.stop()
         player.position = at
@@ -132,9 +130,9 @@ Item {
 
                 ThemedButton {
                     variant: "secondary"
-                    text: player.playbackState === MediaPlayer.PlayingState ? qsTr("Stop") : qsTr("Play")
+                    text: player.playbackState === PreviewMediaPlayer.PlayingState ? qsTr("Stop") : qsTr("Play")
                     enabled: root.hasPreview
-                    onClicked: player.playbackState === MediaPlayer.PlayingState
+                    onClicked: player.playbackState === PreviewMediaPlayer.PlayingState
                                ? player.stop() : player.play()
                 }
 

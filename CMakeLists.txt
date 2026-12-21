@@ -1867,6 +1867,15 @@ target_sources(driftapp PRIVATE
     src/playback/AudioOutputChannel.cpp
     src/playback/preview/ClipPreviewPlayer.h
     src/playback/preview/ClipPreviewPlayer.cpp
+    src/playback/preview/PreviewMediaEngine.h
+    src/playback/preview/PreviewMediaEngine.cpp
+    src/playback/preview/PreviewMediaFetcher.h
+    src/playback/preview/PreviewMediaFetcher.cpp
+    src/playback/preview/PreviewMediaFrame.h
+    src/ui/preview/PreviewMediaPlayer.h
+    src/ui/preview/PreviewMediaPlayer.cpp
+    src/ui/preview/PreviewVideoOutput.h
+    src/ui/preview/PreviewVideoOutput.cpp
     src/playback/preview/CompositorService.h
     src/playback/preview/CompositorService.cpp
     src/playback/stats/PlaybackStats.h

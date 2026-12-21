@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Controls.Basic
-import QtMultimedia
 import Drift
 // CutWire's sound effects: category chips (a group's sounds as a second row), then a row per
 // sound with an inline preview, its waveform and length. Sounds install on first use, then go
@@ -24,10 +23,9 @@ Item {
         limit: 50
     }
 
-    MediaPlayer {
+    PreviewMediaPlayer {
         id: player
         property string soundId: ""
-        audioOutput: AudioOutput {}
     }
 
     Column {

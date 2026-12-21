@@ -9,7 +9,7 @@
 namespace drift {
 
 // Writes interleaved float PCM to a lossless FLAC file, consumed afterwards as ordinary media by
-// ClipReaderPool (and, for denoise previews, by QtMultimedia).
+// ClipReaderPool (and, for denoise previews, by PreviewMediaPlayer).
 //
 // FLAC rather than WAV because these files are clip-length audio renders that live in the app's
 // cache directory: lossless either way, and roughly half the bytes. 16-bit is the encoder's input

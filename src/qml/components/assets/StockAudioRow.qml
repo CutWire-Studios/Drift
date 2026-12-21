@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Controls.Basic
-import QtMultimedia
 import Drift
 // One stock audio result: preview, title, creator and download progress.
 Rectangle {
@@ -11,7 +10,7 @@ Rectangle {
 
     required property marketItem modelData
     readonly property bool isPlaying: previewPlayer.itemId === modelData.id
-                                      && previewPlayer.playbackState === MediaPlayer.PlayingState
+                                      && previewPlayer.playbackState === PreviewMediaPlayer.PlayingState
     readonly property stockDownloadInfo job: {
         Reactive.dependsOn(Downloads.revision)
         return StockInstaller.downloadInfo(modelData.source + "/" + modelData.id)

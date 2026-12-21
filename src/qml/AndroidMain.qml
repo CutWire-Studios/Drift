@@ -830,7 +830,7 @@ EditorWindow {
     }
 
     // Preview-and-edit is its own screen, not one of the Windows above: a secondary Window gets
-    // no safe-area insets here (its header lands under the status bar) and a VideoOutput inside
+    // no safe-area insets here (its header lands under the status bar) and a video item inside
     // one paints black. Pushed onto the stack rather than layered over it, because an item over
     // the stack still lost its top band to the editor's top bar and its bottom to the rail.
     function openMediaPreview(assetIndex: int): void {

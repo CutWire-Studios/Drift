@@ -12,6 +12,7 @@
 #include "engine/render2d/pdf/PdfClipRenderer.h"
 #include "engine/encode/proxies/ReverseProxyCache.h"
 #include "ui/imageproviders/slipframe/SlipFrameUrl.h"
+#include "ui/preview/PreviewMediaPlayer.h"
 // Engine-internal by its own header comment, and included here only for releaseCaches(): the GPU
 // caches have no other owner outside src/engine to ask. A one-line forwarder on GpuCompositor
 // would restore the boundary.
@@ -300,6 +301,7 @@ void AppController::setAudioOutputDeviceId(const QString &id)
     m_playback.setAudioDeviceId(bytes);
     m_speedCurve->setAudioDeviceId(bytes);
     m_assetPreview->setAudioDeviceId(bytes);
+    PreviewMediaPlayer::setAudioDeviceId(bytes);
     emit audioOutputDeviceIdChanged();
 }
 

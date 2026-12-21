@@ -3,7 +3,7 @@ import QtQuick.Window
 import Drift
 // Crop is stored in the project and always previews the original source. Frames come from
 // EditorState.assetPreview's single-clip player (the timeline's own FFmpeg decode, paused
-// timeline, capped frame size) rather than a separate QtMultimedia pipeline per window.
+// timeline, capped frame size) rather than a separate player pipeline per window.
 Item {
     id: root
 

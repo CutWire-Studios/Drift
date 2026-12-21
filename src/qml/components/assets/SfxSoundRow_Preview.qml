@@ -1,12 +1,11 @@
 import QtQuick
-import QtMultimedia
 import Drift
 
 Item {
     implicitWidth: 560
     implicitHeight: 260
 
-    MediaPlayer {
+    PreviewMediaPlayer {
         id: player
 
         property string soundId: ""

@@ -1,5 +1,4 @@
 import QtQuick
-import QtMultimedia
 import Drift
 
 // The source picture with the crop editor, and the B side of the A/B compare. What B shows
@@ -61,16 +60,16 @@ Rectangle {
         const inRange = target >= 0 && target <= segPlayer.duration
         segOut.visible = inRange
         if (!inRange) {
-            if (segPlayer.playbackState === MediaPlayer.PlayingState)
+            if (segPlayer.playbackState === PreviewMediaPlayer.PlayingState)
                 segPlayer.pause()
             return
         }
         const slack = root.preview.playing ? 250 : 15
         if (Math.abs(segPlayer.position - target) > slack)
             segPlayer.position = target
-        if (root.preview.playing && segPlayer.playbackState !== MediaPlayer.PlayingState)
+        if (root.preview.playing && segPlayer.playbackState !== PreviewMediaPlayer.PlayingState)
             segPlayer.play()
-        else if (!root.preview.playing && segPlayer.playbackState === MediaPlayer.PlayingState)
+        else if (!root.preview.playing && segPlayer.playbackState === PreviewMediaPlayer.PlayingState)
             segPlayer.pause()
     }
 
@@ -216,14 +215,15 @@ Rectangle {
                 anchors.fill: parent
                 visible: root.tool === "segment"
 
-                VideoOutput {
+                PreviewVideoOutput {
                     id: segOut
                     anchors.fill: parent
-                    fillMode: VideoOutput.PreserveAspectFit
+                    fillMode: PreviewVideoOutput.PreserveAspectFit
                 }
-                MediaPlayer {
+                PreviewMediaPlayer {
                     id: segPlayer
                     videoOutput: segOut
+                    muted: true
                     source: root.segmentPath.length > 0 ? EditorState.fileUrl(root.segmentPath) : ""
                     onSourceChanged: if (source.toString().length > 0) pause()
                     onDurationChanged: root.syncSegment()

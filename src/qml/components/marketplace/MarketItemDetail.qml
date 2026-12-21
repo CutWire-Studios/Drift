@@ -1,7 +1,6 @@
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Window
-import QtMultimedia
 import Drift
 // One listing in full: preview, title, who made it and under what licence, the variant to
 // install, and the install action for its source. Stock goes to a folder the user picks,
@@ -185,7 +184,7 @@ Rectangle {
 
                 AnimatedImage {
                     anchors.fill: parent
-                    visible: !root.isAudio && (!root.isVideo || player.playbackState !== MediaPlayer.PlayingState)
+                    visible: !root.isAudio && (!root.isVideo || player.playbackState !== PreviewMediaPlayer.PlayingState)
                     source: root.shown && !root.isVideo && !root.isAudio
                             ? (root.item.previewUrl || root.item.thumbUrl || "")
                             : (root.item.thumbUrl || "")
@@ -193,17 +192,16 @@ Rectangle {
                     asynchronous: true
                     playing: root.shown
                 }
-                VideoOutput {
+                PreviewVideoOutput {
                     id: out
                     anchors.fill: parent
                     visible: root.isVideo
-                    fillMode: VideoOutput.PreserveAspectFit
+                    fillMode: PreviewVideoOutput.PreserveAspectFit
                 }
-                MediaPlayer {
+                PreviewMediaPlayer {
                     id: player
-                    audioOutput: AudioOutput {}
                     videoOutput: out
-                    loops: MediaPlayer.Infinite
+                    loops: PreviewMediaPlayer.Infinite
                     source: root.shown && root.isVideo ? (root.item.previewUrl || "") : ""
                     onSourceChanged: if (source.toString().length > 0) play()
                 }
@@ -216,10 +214,10 @@ Rectangle {
                     IconButton {
                         anchors.verticalCenter: parent.verticalCenter
                         enabled: !!root.item.previewUrl
-                        glyph: audioPlayer.playbackState === MediaPlayer.PlayingState ? Theme.icons.pause : Theme.icons.play
-                        tooltip: audioPlayer.playbackState === MediaPlayer.PlayingState ? qsTr("Pause") : qsTr("Play preview")
+                        glyph: audioPlayer.playbackState === PreviewMediaPlayer.PlayingState ? Theme.icons.pause : Theme.icons.play
+                        tooltip: audioPlayer.playbackState === PreviewMediaPlayer.PlayingState ? qsTr("Pause") : qsTr("Play preview")
                         onClicked: {
-                            if (audioPlayer.playbackState === MediaPlayer.PlayingState) {
+                            if (audioPlayer.playbackState === PreviewMediaPlayer.PlayingState) {
                                 audioPlayer.pause()
                                 return
                             }
@@ -236,9 +234,8 @@ Rectangle {
                         font.pixelSize: Theme.fontSizeSm
                     }
                 }
-                MediaPlayer {
+                PreviewMediaPlayer {
                     id: audioPlayer
-                    audioOutput: AudioOutput {}
                 }
             }
 

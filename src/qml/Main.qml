@@ -827,7 +827,7 @@ EditorWindow {
             EditorState.sourceLab.load(AssetLibrary.assetIdAt(assetIndex))
             return
         }
-        // A VideoOutput in a secondary window paints black on Android, so use the in-window page.
+        // A video item in a secondary window paints black on Android, so use the in-window page.
         if (Qt.platform.os === "android") {
             if (window.mediaPreviewPage)
                 return

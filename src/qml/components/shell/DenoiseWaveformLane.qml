@@ -1,5 +1,4 @@
 import QtQuick
-import QtMultimedia
 import Drift
 
 // One take in an A/B audition: its label, its waveform and the playhead while it is the one
@@ -8,7 +7,7 @@ import Drift
 Column {
     property bool selected
     property bool hasPreview
-    property MediaPlayer sourcePlayer
+    property PreviewMediaPlayer sourcePlayer
     signal picked()
     id: lane
     required property var modelData
@@ -100,7 +99,7 @@ Column {
         Rectangle {
             visible: lane.selected
                      && sourcePlayer.duration > 0
-                     && sourcePlayer.playbackState !== MediaPlayer.StoppedState
+                     && sourcePlayer.playbackState !== PreviewMediaPlayer.StoppedState
             width: Theme.c.denoiseWaveformLane.playheadWidth
             color: Theme.c.denoiseWaveformLane.playhead
             anchors.top: parent.top

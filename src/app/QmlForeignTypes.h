@@ -87,6 +87,8 @@
 #include "ui/manip/StrokeSmoother.h"
 #include "ui/preview/Outliner3dModel.h"
 #include "ui/preview/PreviewController.h"
+#include "ui/preview/PreviewMediaPlayer.h"
+#include "ui/preview/PreviewVideoOutput.h"
 #include "ui/timeline/TimelineTrackItem.h"
 #include "ui/timeline/TimelineViewState.h"
 #if !defined(Q_OS_ANDROID) && !defined(Q_OS_WASM)
@@ -236,6 +238,20 @@ struct ClipFrameMapperQml
     Q_GADGET
     QML_FOREIGN(drift::manip::ClipFrameMapperItem)
     QML_NAMED_ELEMENT(ClipFrameMapper)
+};
+
+struct PreviewMediaPlayerQml
+{
+    Q_GADGET
+    QML_FOREIGN(PreviewMediaPlayer)
+    QML_NAMED_ELEMENT(PreviewMediaPlayer)
+};
+
+struct PreviewVideoOutputQml
+{
+    Q_GADGET
+    QML_FOREIGN(PreviewVideoOutput)
+    QML_NAMED_ELEMENT(PreviewVideoOutput)
 };
 
 struct StrokeSmootherQml

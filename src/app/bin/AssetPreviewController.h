@@ -11,7 +11,7 @@ class AppController;
 
 // Media-bin preview session, reached from QML as EditorState.assetPreview. Drives the phone's
 // preview-and-edit page. The asset is auditioned through its own single-clip player rather than
-// QtMultimedia: a VideoOutput in a secondary window paints black on Android, and this decodes
+// a player item: a video item in a secondary window paints black on Android, and this decodes
 // through the same FFmpeg the timeline uses, so whatever the editor plays the preview plays.
 class AssetPreviewController : public QObject
 {

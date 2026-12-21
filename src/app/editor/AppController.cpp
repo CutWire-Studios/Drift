@@ -39,6 +39,7 @@
 #include "app/editor/PreferencesController.h"
 #include "app/editor/ProjectFileController.h"
 #include "ui/preview/PreviewController.h"
+#include "ui/preview/PreviewMediaPlayer.h"
 #include "ui/manip/DragSession.h"
 
 #include "app/online/addons/AddonManager.h"
@@ -762,6 +763,7 @@ AppController::AppController(AssetLibrary *assetLibrary, QObject *parent)
         m_playback.setAudioDeviceId(id);
         m_speedCurve->setAudioDeviceId(id);
         m_assetPreview->setAudioDeviceId(id);
+        PreviewMediaPlayer::setAudioDeviceId(id);
     }
     connect(&m_mediaDevices, &QMediaDevices::audioOutputsChanged, this,
             &AppController::audioOutputDevicesChanged);

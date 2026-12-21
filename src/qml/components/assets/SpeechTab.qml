@@ -1,7 +1,6 @@
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Window
-import QtMultimedia
 import Drift
 // Speech tab: local text-to-speech with optional voice cloning, placed at the playhead.
 Item {
@@ -60,9 +59,8 @@ Item {
         }
     }
 
-    MediaPlayer {
+    PreviewMediaPlayer {
         id: voicePlayer
-        audioOutput: AudioOutput {}
     }
 
     Flickable {
@@ -162,7 +160,7 @@ Item {
                     IconButton {
                         id: previewButton
                         anchors.verticalCenter: parent.verticalCenter
-                        readonly property bool playing: voicePlayer.playbackState === MediaPlayer.PlayingState
+                        readonly property bool playing: voicePlayer.playbackState === PreviewMediaPlayer.PlayingState
                         glyph: playing ? Theme.icons.pause : Theme.icons.play
                         tooltip: playing ? qsTr("Stop") : qsTr("Play the voice sample")
                         onClicked: {

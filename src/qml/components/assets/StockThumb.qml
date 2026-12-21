@@ -1,5 +1,4 @@
 import QtQuick
-import QtMultimedia
 import Drift
 // One stock result as a tile: thumbnail, price and duration badges, and the download state
 // drawn over it (progress with cancel, or failure with retry). A video tile plays its preview,
@@ -66,15 +65,16 @@ Rectangle {
         anchors.fill: parent
         active: root.isVideo && hover.hovered && !root.busy && !!root.item.previewUrl && !root.compact
         sourceComponent: Item {
-            VideoOutput {
+            PreviewVideoOutput {
                 id: out
                 anchors.fill: parent
-                fillMode: VideoOutput.PreserveAspectCrop
+                fillMode: PreviewVideoOutput.PreserveAspectCrop
             }
-            MediaPlayer {
+            PreviewMediaPlayer {
                 source: root.item.previewUrl
                 videoOutput: out
-                loops: MediaPlayer.Infinite
+                muted: true
+                loops: PreviewMediaPlayer.Infinite
                 Component.onCompleted: play()
             }
         }

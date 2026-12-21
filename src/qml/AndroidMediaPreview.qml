@@ -7,7 +7,7 @@ import Drift
 //
 // A page rather than the desktop MediaPreviewWindow. On Android a second top-level Window is
 // handed the whole screen with no insets, so that one drew its header under the status bar and
-// its controls off the right edge; and its QtMultimedia VideoOutput paints black there, since
+// its controls off the right edge; and a video item paints black there, since
 // the video frame's texture belongs to the main window's scene graph. This renders frames from
 // EditorState's own single-clip player through image://clippreview instead, which is the same
 // route SpeedCurveWindow takes and the same FFmpeg the timeline decodes with.

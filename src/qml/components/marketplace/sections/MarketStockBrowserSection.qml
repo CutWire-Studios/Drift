@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Controls.Basic
-import QtMultimedia
 import Drift
 // Stock footage, photos or audio for one stock.<type> source. Search runs on Enter. Providers
 // are a quiet line of names led by "All sources" (the server fans the query out). A pasted
@@ -119,10 +118,9 @@ Item {
         }
     }
 
-    MediaPlayer {
+    PreviewMediaPlayer {
         id: audioPlayer
         property string itemId: ""
-        audioOutput: AudioOutput {}
     }
 
     Column {
