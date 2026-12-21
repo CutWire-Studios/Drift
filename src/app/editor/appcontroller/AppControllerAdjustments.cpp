@@ -1464,7 +1464,19 @@ QVariantMap AppController::applyCameraMove(int track, int index, const QString &
         QMatrix4x4 swing;
         swing.rotate(float(-degrees), 0.f, 1.f, 0.f);
         const QVector3D eye = centre + swing.map(drift::sceneCameraEye(from) - centre);
-        to = drift::aimAt(from, eye, centre);
+        if (from.aimAtTarget) {
+            to = drift::aimAt(from, eye, centre);
+        } else {
+            // Turn the whole camera about the axis, rather than re-aiming it at the centre: aiming
+            // writes the pitch the centre happens to sit at, so a camera not level with it came out
+            // tilted and orbiting back left after right kept that tilt instead of undoing it.
+            // Rotating eye and gaze by the same angle keeps the framing and reverses exactly.
+            to.positionX = eye.x();
+            to.positionY = eye.y();
+            to.positionZ = eye.z();
+            // swing is Ry(-degrees), and Ry(a) adds a to atan2(f.x, f.z), which is rotationY.
+            to.rotationY = from.rotationY - degrees;
+        }
     }
 
     const double playhead = drift::usToSeconds(m_playheadUs);

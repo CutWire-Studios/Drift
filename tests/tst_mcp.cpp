@@ -386,6 +386,7 @@ private slots:
     void pdfClipOptionsAndKeyframes();
     void model3dKeyframesAndOptions();
     void sceneCameraTools();
+    void orbitBackUndoesOrbit();
     void lottieBatchUndoesAsOneStep();
     void setTextStyleAcceptsAnimation();
     void setTextStyleSolid3dMerges();
@@ -10383,6 +10384,52 @@ void McpTest::sceneCameraTools()
     QVERIFY(!call("camera_move", {{QStringLiteral("move"), QStringLiteral("crane_up")}, {QStringLiteral("start"), 0}}).value(QStringLiteral("ok")).toBool());
     QVERIFY(!call("camera_move", {{QStringLiteral("move"), QStringLiteral("crane_up")}, {QStringLiteral("start"), 0}, {QStringLiteral("end"), 1}, {QStringLiteral("easing"), QStringLiteral("bounce")}}).value(QStringLiteral("ok")).toBool());
     QVERIFY(!call("get_camera_state", {{QStringLiteral("clip"), subject}}).value(QStringLiteral("ok")).toBool());
+}
+
+// An orbit turns the camera about the axis through the target, so orbiting the same amount back
+// returns it. It used to re-aim the camera at the target instead, which writes the pitch the target
+// happens to sit at: a camera not level with it came out tilted, and orbiting back kept that tilt.
+void McpTest::orbitBackUndoesOrbit()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    drift::mcp::McpDispatcher dispatcher(&state);
+    const auto call = [&](const char *tool, const QJsonObject &args) {
+        return dispatcher.applyOne(QString::fromLatin1(tool), args);
+    };
+    QVERIFY(call("add_camera", {}).value(QStringLiteral("ok")).toBool());
+
+    // Lift the camera off the target's level, which is what exposes the re-aim.
+    QVERIFY(call("camera_move", {{QStringLiteral("move"), QStringLiteral("crane_up")},
+                                 {QStringLiteral("start"), 0.0}, {QStringLiteral("end"), 1.0},
+                                 {QStringLiteral("amount"), 300}})
+                .value(QStringLiteral("ok")).toBool());
+    const QJsonObject lifted = call("get_camera_state", {{QStringLiteral("at"), 1.0}});
+    const QJsonArray eyeBefore = lifted.value(QStringLiteral("eye")).toArray();
+    const double tiltBefore = lifted.value(QStringLiteral("rotationX")).toDouble();
+
+    QVERIFY(call("camera_move", {{QStringLiteral("move"), QStringLiteral("orbit_right")},
+                                 {QStringLiteral("start"), 1.0}, {QStringLiteral("end"), 2.0},
+                                 {QStringLiteral("amount"), 40}})
+                .value(QStringLiteral("ok")).toBool());
+    QVERIFY(call("camera_move", {{QStringLiteral("move"), QStringLiteral("orbit_left")},
+                                 {QStringLiteral("start"), 2.0}, {QStringLiteral("end"), 3.0},
+                                 {QStringLiteral("amount"), 40}})
+                .value(QStringLiteral("ok")).toBool());
+
+    const QJsonObject back = call("get_camera_state", {{QStringLiteral("at"), 3.0}});
+    const QJsonArray eyeAfter = back.value(QStringLiteral("eye")).toArray();
+    const auto dump = [&] { return qPrintable(QJsonDocument(back).toJson(QJsonDocument::Compact)); };
+    QVERIFY2(qAbs(back.value(QStringLiteral("rotationX")).toDouble() - tiltBefore) < 1e-6, dump());
+    QVERIFY2(qAbs(back.value(QStringLiteral("rotationY")).toDouble()) < 1e-6, dump());
+    for (int axis = 0; axis < 3; ++axis) {
+        QVERIFY2(qAbs(eyeAfter.at(axis).toDouble() - eyeBefore.at(axis).toDouble()) < 0.5,
+                 qPrintable(QStringLiteral("axis %1: %2 vs %3").arg(axis)
+                                .arg(eyeAfter.at(axis).toDouble()).arg(eyeBefore.at(axis).toDouble())));
+    }
+    // The orbit really did move the eye in between, so this is not a no-op.
+    const QJsonArray eyeMid = call("get_camera_state", {{QStringLiteral("at"), 2.0}}).value(QStringLiteral("eye")).toArray();
+    QVERIFY(qAbs(eyeMid.at(0).toDouble() - eyeBefore.at(0).toDouble()) > 100.0);
 }
 
 void McpTest::lottieBatchUndoesAsOneStep()
