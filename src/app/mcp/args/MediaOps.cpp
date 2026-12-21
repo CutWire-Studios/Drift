@@ -165,15 +165,6 @@ struct glz::json_schema<drift::mcp::ImportMediaBytesArgs>
 };
 
 template <>
-struct glz::json_schema<drift::mcp::ImportMediaUrlArgs>
-{
-    schema url{.description = "https:// URL to download (e.g. a CutWire Synth render_song url)"};
-    schema path{.description = "Absolute destination file path; parent folders are created"};
-    schema timeout{.description = "Seconds to wait for the whole download", .defaultValue = 120, .minimum = 1,
-                   .maximum = 600};
-};
-
-template <>
 struct glz::json_schema<drift::mcp::ListFilesArgs>
 {
     schema dir{.description = "Folder relative to the workspace root (default the root)"};
@@ -185,6 +176,8 @@ struct glz::json_schema<drift::mcp::ImportUrlArgs>
 {
     schema url{.description = "http:// or https:// URL"};
     schema name{.description = "File name to save as; sanitised, folders dropped"};
+    schema dir{.description = "Folder to save into. Headless: relative to the workspace (default downloads/). "
+                              "Otherwise: an absolute folder (default Drift's app data downloads/)"};
     schema import_{.description = "Import into the bin once downloaded", .defaultValue = true};
 };
 
@@ -527,15 +520,6 @@ void addMediaOps(QList<RegisteredOp> &ops)
                        "soon as the call returns, leaving the asset pointing at a missing file. Returns the same "
                        "shape as import_media.",
     }));
-    ops.append(makeOp<&McpDispatcher::opImportMediaUrl>({
-        .name = "import_media_url",
-        .toolbox = "media",
-        .when = "Download an https URL and import it",
-        .description = "Download an https URL (e.g. the url from CutWire Synth's render_song) to `path`, then "
-                       "import it like import_media. Blocks until the download and probe finish; timeout is in "
-                       "seconds (default 120, max 600). Returns the same shape as import_media plus path and "
-                       "bytes. Not undoable.",
-    }));
     ops.append(makeOp<&McpDispatcher::opListFiles>({
         .name = "list_files",
         .toolbox = "media",
@@ -554,8 +538,10 @@ void addMediaOps(QList<RegisteredOp> &ops)
         .name = "import_url",
         .toolbox = "media",
         .when = "Download a file and import it",
-        .description = "Headless only. Download an http(s) URL into <workspace>/downloads/ and import it into "
-                       "the bin like import_media (import:false only downloads). Async: returns {job_id} at "
+        .description = "Download an http(s) URL (e.g. a CutWire Synth render_song url) into dir and import it "
+                       "into the bin like import_media (import:false only downloads). Headless, dir is confined "
+                       "to the workspace and defaults to <workspace>/downloads/; in the editor it is any absolute "
+                       "folder and defaults to Drift's app data downloads/. Async: returns {job_id} at "
                        "once; poll get_job({id}) until active is false, or wait_idle. The result is {path, "
                        "name, bytes, url?, assets?:[ids]}; the new assets' probes may still be running, so "
                        "wait_idle({kinds:[\"probe\"]}) before reading their duration. cancel_job stops it. The "

@@ -150,7 +150,7 @@ int main(int argc, char *argv[])
         return 1;
     }
 
-    // Every op is listed, including the headless-only ones (list_files, import_url).
+    // Every op is listed, including the headless-only one (list_files).
     mcp::setHeadlessOps(true);
     QJsonArray tools = mcp::homepageTools();
     for (const QString &box : mcp::toolboxNames()) {

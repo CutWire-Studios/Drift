@@ -4,6 +4,7 @@
 #include "app/editor/AppController.h"
 #include "app/jobs/JobRegistry.h"
 #include "app/mcp/protocol/McpJson.h"
+#include "app/mcp/tools/McpCatalog.h"
 
 #include <QDateTime>
 #include <QDir>
@@ -17,6 +18,7 @@
 #include <QNetworkRequest>
 #include <QPointer>
 #include <QRegularExpression>
+#include <QStandardPaths>
 #include <QTimer>
 #include <QUrl>
 #include <QUuid>
@@ -269,7 +271,8 @@ QJsonObject listFiles(const QString &dir, const QString &glob)
     return ok(result);
 }
 
-QJsonObject importUrl(AppController *controller, const QString &url, const QString &name, bool import)
+QJsonObject importUrl(AppController *controller, const QString &url, const QString &name, const QString &dir,
+                      bool import)
 {
     const QUrl parsed(url.trimmed(), QUrl::StrictMode);
     const QString scheme = parsed.scheme().toLower();
@@ -277,15 +280,25 @@ QJsonObject importUrl(AppController *controller, const QString &url, const QStri
         || parsed.host().isEmpty())
         return err("bad_args", QStringLiteral("url must be an http:// or https:// URL"));
 
-    const QString base = root();
+    QString wanted = dir;
+    if (wanted.startsWith(QLatin1String("file://")))
+        wanted = QUrl(wanted).toLocalFile();
+    wanted = QDir::fromNativeSeparators(wanted);
+    const bool confined = headlessOps();
+    const QString base = confined ? root() : QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
     if (base.isEmpty())
         return err("not_found", QStringLiteral("The workspace folder does not exist"));
-    const QString downloads = QDir(base).filePath(QStringLiteral("downloads"));
+    if (!confined && !wanted.isEmpty() && !QDir::isAbsolutePath(wanted))
+        return err("bad_args", QStringLiteral("dir must be an absolute folder"));
+    if (confined && wanted.split(QLatin1Char('/')).contains(QStringLiteral("..")))
+        return err("bad_args", QStringLiteral("dir must not contain .."));
+    const QString downloads =
+        wanted.isEmpty() ? QDir(base).filePath(QStringLiteral("downloads")) : QDir(base).filePath(wanted);
     if (!QDir().mkpath(downloads))
         return err("io_error", QStringLiteral("Cannot create %1").arg(downloads));
-    // downloads/ may itself be a symlink someone left pointing elsewhere.
+    // The folder may itself be a symlink someone left pointing elsewhere.
     const QString target = QFileInfo(downloads).canonicalFilePath();
-    if (target.isEmpty() || !inside(base, target))
+    if (target.isEmpty() || (confined && !inside(base, target)))
         return err("bad_args", QStringLiteral("%1 leads outside the workspace").arg(downloads));
 
     const QPointer<AppController> app(controller);

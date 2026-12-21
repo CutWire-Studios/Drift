@@ -241,7 +241,7 @@ int runHeadless(int argc, char *argv[])
 
     drift::mcp::McpServer *server = editorState.mcp()->server();
     server->setHeadless(true);
-    // list_files and import_url: an agent here may have no filesystem but MCP.
+    // list_files, and import_url confined to the workspace: an agent here may have no filesystem but MCP.
     drift::mcp::setHeadlessOps(true);
     server->setOpenGl(glUsable, glLine);
     if (httpRequested) {

@@ -21,8 +21,9 @@ bool isHomepageTool(const QString &name);
 bool isKnownOp(const QString &name);
 // market_download was renamed market_install; the old name still runs.
 QString canonicalOp(const QString &name);
-// list_files and import_url are listed and dispatched only once this is on, which runHeadless does:
-// they give an agent with nothing but MCP the workspace's files (see McpWorkspace.h).
+// list_files is listed and dispatched only once this is on, which runHeadless does: it gives an
+// agent with nothing but MCP the workspace's files (see McpWorkspace.h). It also confines
+// import_url's downloads to the workspace.
 void setHeadlessOps(bool enabled);
 bool headlessOps();
 bool isReadOnlyOp(const QString &name);

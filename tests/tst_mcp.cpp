@@ -17862,7 +17862,7 @@ void McpTest::setTrackSolo()
     QCOMPARE(batch.value(S("failed")).toObject().value(S("error")).toString(), QStringLiteral("bad_args"));
 }
 
-// list_files and import_url exist for an agent with nothing but MCP; a window never lists them.
+// list_files exists for an agent with nothing but MCP; a window never lists it. import_url is listed in both.
 void McpTest::workspaceListFilesStaysInside()
 {
     QStandardPaths::setTestModeEnabled(true);
@@ -17902,7 +17902,7 @@ void McpTest::workspaceListFilesStaysInside()
 
     drift::mcp::setHeadlessOps(false);
     QVERIFY(!drift::mcp::opNames().contains(QStringLiteral("list_files")));
-    QVERIFY(!drift::mcp::opNames().contains(QStringLiteral("import_url")));
+    QVERIFY(drift::mcp::opNames().contains(QStringLiteral("import_url")));
     QCOMPARE(call("list_files", {}).value(QStringLiteral("error")).toString(), QStringLiteral("unknown_op"));
     drift::mcp::setHeadlessOps(true);
     QVERIFY(drift::mcp::opNames().contains(QStringLiteral("list_files")));
@@ -18008,6 +18008,31 @@ void McpTest::workspaceImportUrl()
     QCOMPARE(saved.readAll(), body);
     QCOMPARE(QDir(downloads).entryList(QDir::Files | QDir::Hidden), QStringList{QStringLiteral("evil_name.bin")});
     QCOMPARE(library.count(), 0);
+
+    // In a window the workspace no longer confines it: dir is any absolute folder.
+    drift::mcp::setHeadlessOps(false);
+    const QJsonObject relative = dispatcher.applyOne(
+        QStringLiteral("import_url"),
+        {{QStringLiteral("url"), QStringLiteral("http://127.0.0.1:%1/clip").arg(server.serverPort())},
+         {QStringLiteral("dir"), QStringLiteral("music")}});
+    QCOMPARE(relative.value(QStringLiteral("error")).toString(), QStringLiteral("bad_args"));
+    QTemporaryDir elsewhere;
+    QVERIFY(elsewhere.isValid());
+    const QString target = QDir(QFileInfo(elsewhere.path()).canonicalFilePath()).filePath(QStringLiteral("music"));
+    const QJsonObject windowed = dispatcher.applyOne(
+        QStringLiteral("import_url"),
+        {{QStringLiteral("url"), QStringLiteral("http://127.0.0.1:%1/clip").arg(server.serverPort())},
+         {QStringLiteral("dir"), target},
+         {QStringLiteral("import"), false}});
+    QVERIFY2(windowed.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(windowed).toJson(QJsonDocument::Compact)));
+    QVERIFY(finished.wait(20000));
+    const QJsonObject windowJob = dispatcher.applyOne(
+        QStringLiteral("get_job"), {{QStringLiteral("id"), windowed.value(QStringLiteral("job_id")).toString()}});
+    const QString windowPath = windowJob.value(QStringLiteral("result")).toObject().value(QStringLiteral("path")).toString();
+    QCOMPARE(windowPath, QDir(target).filePath(QStringLiteral("evil_name.bin")));
+    QFile windowSaved(windowPath);
+    QVERIFY(windowSaved.open(QIODevice::ReadOnly));
+    QCOMPARE(windowSaved.readAll(), body);
 }
 
 void McpTest::workspaceFileUrl()

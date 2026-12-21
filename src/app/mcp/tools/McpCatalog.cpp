@@ -70,13 +70,13 @@ const QHash<QString, int> &opIndex()
 
 bool g_headlessOps = false;
 
-// Workspace file ops for an agent that has no filesystem of its own, only MCP: a container's
-// files are reachable through nothing else. The editor has native file dialogs and the agent
-// beside it has its own file tools, so in a window these stay out of the catalog — an approved
-// exception to GUI and MCP parity.
+// list_files is for an agent that has no filesystem of its own, only MCP: a container's files are
+// reachable through nothing else. The editor has native file dialogs and the agent beside it has
+// its own file tools, so in a window it stays out of the catalog — an approved exception to GUI
+// and MCP parity. import_url is listed everywhere: a remote agent may hold only a URL to its media.
 bool headlessOnly(const Op &op)
 {
-    return qstrcmp(op.name, "list_files") == 0 || qstrcmp(op.name, "import_url") == 0;
+    return qstrcmp(op.name, "list_files") == 0;
 }
 
 bool opVisible(const Op &op)
@@ -142,7 +142,7 @@ QStringList undoExemptOps()
 {
     static const QStringList k = {
         QStringLiteral("import_media"),        QStringLiteral("import_media_bytes"),
-        QStringLiteral("import_url"),          QStringLiteral("import_media_url"),
+        QStringLiteral("import_url"),
         QStringLiteral("market_install"),      QStringLiteral("market_download"),
         QStringLiteral("market_cancel_download"), QStringLiteral("market_retry_download"),
         QStringLiteral("market_open"),
