@@ -78,10 +78,8 @@ env:
   # problem — llvmpipe works fine once there is an X server, so the test steps run under Xvfb on
   # the xcb plugin instead. See the Test step below.
   FETCHCONTENT_BASE_DIR: ${{ github.workspace }}/.deps
-  # Pinned to the FFmpeg *branch* QtMultimedia's ffmpeg backend bundles for QT_VERSION above (check
-  # doc.qt.io/qt-6/qtmultimedia-attribution-ffmpeg.html when bumping QT_VERSION). Drift links
-  # FFmpeg itself *and* loads Qt's multimedia backend for audio output, so both copies are in the
-  # process; sharing a branch is what keeps that from being two ABIs of the same library.
+  # Drift links its own FFmpeg and ships no Qt multimedia backend plugin, so this pin is independent
+  # of QT_VERSION. Qt Multimedia itself stays linked for audio I/O (QAudioSink, QMediaDevices).
   #
   # Hosted on CutWire-Studios/FFmpeg-Builds rather than BtbN's moving `latest` tag: BtbN dropped
   # n7.1 from latest on 2026-08-17 (they now ship n8.1 / n9.0), and their dated autobuild tags are
@@ -491,7 +489,7 @@ jobs:
       # Models and font bundles that are not in the repo do skip themselves.
       #
       # LD_LIBRARY_PATH is prepended rather than appended: install-qt-action puts Qt's lib dir on
-      # it, and QtMultimedia ships its own libavcodec.so.61 under the same soname, built with no
+      # it, and the Qt install ships its own libavcodec.so.61 under the same soname, built with no
       # external codec libraries. Appending let that copy win, so the suite exercised an FFmpeg
       # the app was never built against and never ships. Prepending also still supplies
       # libpostproc.so.58, which only the gpl FFmpeg ships (postproc is GPL-only) and which
@@ -597,7 +595,7 @@ jobs:
           # not: without QML_SOURCES_PATHS the qt plugin has nothing to scan and ships an AppImage
           # whose every import fails at startup.
           export QML_SOURCES_PATHS="${GITHUB_WORKSPACE}/src/qml"
-          # The pinned FFmpeg must come before Qt's lib dir. QtMultimedia ships its own
+          # The pinned FFmpeg must come before Qt's lib dir. The Qt install ships its own
           # libavcodec.so.61 under the same soname, built with no external codec libraries at all
           # — notably no libdav1d, and FFmpeg's native AV1 decoder is hwaccel-only, so that build
           # cannot decode AV1 in software. With Qt's dir first, linuxdeploy resolved the soname
@@ -630,20 +628,32 @@ jobs:
           # through implib-gen stubs whose generated dlopen failure path is assert(0), so
           # hwaccel::deviceAvailable() dlopens libva.so.2 and libva-drm.so.2 itself before
           # letting FFmpeg near VAAPI. See vaapiLoadable() in src/engine/decode/hw/HwAccel.cpp.
-          ./linuxdeploy.AppImage --appdir AppDir --plugin qt --output appimage \
+          #
+          # linuxdeploy-plugin-qt deploys plugins/multimedia because libQt6Multimedia is linked, and
+          # has no knob to exclude a plugin type. Drift decodes with its own FFmpeg and Qt
+          # Multimedia is only used for audio I/O, which lives in the library, so the backend plugin
+          # is deleted between two runs: the second one only packs the AppDir (no --plugin qt, so
+          # nothing redeploys it).
+          ./linuxdeploy.AppImage --appdir AppDir --plugin qt \
             -d "${{ steps.appimage_meta.outputs.desktop }}" \
             -i "${{ steps.appimage_meta.outputs.icon }}" \
             -e AppDir/usr/bin/drift \
             -l "${vcpkg_lib}/libssl.so.3" \
             -l "${vcpkg_lib}/libcrypto.so.3"
+          rm -rf AppDir/usr/plugins/multimedia
+          ./linuxdeploy.AppImage --appdir AppDir --output appimage
           test -f "${LDAI_OUTPUT}.zsync"
           mv "${LDAI_OUTPUT}" "${LDAI_OUTPUT}.zsync" dist/
 
       # Fails if anything shipped needs a libstdc++ or glibc newer than ubuntu-22.04's (GLIBCXX
-      # 3.4.30, GLIBC 2.35): the static libstdc++ flags above must have taken effect.
+      # 3.4.30, GLIBC 2.35): the static libstdc++ flags above must have taken effect. Also fails if
+      # Qt's multimedia backend plugin came back into the AppDir.
       - name: Check AppImage symbol baselines
         shell: bash
         run: |
+          if [ -e AppDir/usr/plugins/multimedia ]; then
+            echo "::error::Qt's multimedia backend plugin is in the AppDir"; exit 1
+          fi
           max_glibcxx=3.4.30
           max_glibc=2.35
           fail=0
@@ -820,8 +830,7 @@ jobs:
           path: .deps
           key: v2-deps-win-${{ hashFiles('CMakeLists.txt') }}
 
-      # Same pin as the Linux job, and for the same reason — see FFMPEG_TAG above. These DLLs
-      # deliberately land on top of the ones windeployqt copies out of Qt.
+      # Same pin as the Linux job — see FFMPEG_TAG above.
       - name: Fetch pinned FFmpeg
         shell: pwsh
         run: |
@@ -1067,8 +1076,11 @@ jobs:
           # and users were fixing that by deleting the DLL by hand. Do not ship it.
           # app/main.cpp sets QT_NO_OPENGL_BUGLIST so Qt stops picking it over a perfectly
           # good card in the first place; keep the two together.
+          # --skip-plugin-types multimedia: Qt's FFmpeg backend plugin is unused (Drift decodes with
+          # its own FFmpeg; Qt Multimedia only provides audio I/O from the library). windeployqt
+          # copies Qt's own avcodec/avformat/avutil DLLs only alongside that plugin, so they go too.
           & "${{ env.QT_ROOT_DIR }}\bin\windeployqt.exe" --release --no-translations `
-            --no-opengl-sw --qmldir src\qml dist\bin\drift.exe
+            --no-opengl-sw --skip-plugin-types multimedia --qmldir src\qml dist\bin\drift.exe
           Copy-Item vcpkg_installed\${{ matrix.arch }}-windows-drift\bin\*.dll dist\bin -Force
           Copy-Item .deps\ffmpeg\bin\*.dll dist\bin -Force
           # Bundled effect/transition/template packages: a POST_BUILD step already put them beside
@@ -1094,43 +1106,6 @@ jobs:
           if (-not $crt) { throw "no Microsoft.VC*.CRT under $($redist.FullName)\${{ matrix.arch }}" }
           Write-Host "CRT from $($crt.FullName)"
           Copy-Item "$($crt.FullName)\*.dll" dist\bin -Force
-
-      # The one part of this package that can break silently. QAudioSink gets its devices from Qt's
-      # multimedia backend plugin, and the FFmpeg copy above deliberately lands on top of the DLLs
-      # windeployqt took out of Qt (see FFMPEG_TAG). If that combination leaves the plugin unable
-      # to load, audio playback is silent while video — which uses the FFmpeg Drift links directly
-      # — keeps working, so nothing else here would notice.
-      #
-      # The device count is reported but not asserted: runners have no audio endpoint.
-      - name: Verify audio backend
-        shell: pwsh
-        env:
-          QT_DEBUG_PLUGINS: "1"
-        run: |
-          $pluginRel = "dist\bin\multimedia\ffmpegmediaplugin.dll"
-          if (-not (Test-Path $pluginRel)) {
-            Get-ChildItem dist\bin\multimedia -ErrorAction SilentlyContinue
-            throw "$pluginRel was not deployed; QAudioSink would have no devices at all"
-          }
-          # Absolute: QPluginLoader otherwise searches libraryPaths() for this string.
-          $plugin = (Resolve-Path $pluginRel).Path
-          $check = "build\audiobackendcheck.exe"
-          if (-not (Test-Path $check)) {
-            throw "$check was not built; cannot verify the multimedia backend plugin"
-          }
-          Copy-Item $check dist\bin -Force
-          # Run from the staged tree so the checker's app dir is the same as drift.exe.
-          Push-Location dist\bin
-          try {
-            & .\audiobackendcheck.exe $plugin
-            $status = $LASTEXITCODE
-          } finally {
-            Pop-Location
-          }
-          Remove-Item dist\bin\audiobackendcheck.exe -Force
-          if ($status -ne 0) {
-            throw "the multimedia backend plugin does not load against the DLLs being shipped"
-          }
 
       - name: Build Inno Setup installer
         uses: Minionguyjpro/Inno-Setup-Action@e3458b12721a98eee2112ea817d1a50467d6cbec # v1.2.6
@@ -1276,9 +1251,8 @@ jobs:
           modules: ${{ env.QT_MODULES }}
           cache: true
 
-      # Same pin and reason as the Linux and Windows jobs (see FFMPEG_TAG): Qt's FFmpeg backend
-      # brings its own libavcodec under the same names. Built from source because FFmpeg-Builds
-      # has no macos64 asset; cached by tag and script revision.
+      # Same pin as the Linux and Windows jobs (see FFMPEG_TAG). Built from source because
+      # FFmpeg-Builds has no macos64 asset; cached by tag and script revision.
       - name: Restore pinned FFmpeg
         if: ${{ !matrix.homebrew_qt }}
         id: ffmpeg-cache
@@ -1339,25 +1313,6 @@ jobs:
           test -d "${GITHUB_WORKSPACE}/models/deepfilternet3"
           test -f "${GITHUB_WORKSPACE}/drift-addons/staging/silero-vad/models/silero-vad/silero_vad.onnx"
           test -f "${GITHUB_WORKSPACE}/.ort/runtime/lib/libonnxruntime.dylib"
-
-      # Homebrew's Qt has no FFmpeg multimedia backend on macOS; the script builds it against the
-      # Homebrew Qt and FFmpeg just installed, so the cache is keyed on both versions.
-      - name: Resolve Qt FFmpeg plugin cache key
-        if: matrix.homebrew_qt
-        id: qt-ffmpeg-key
-        run: |
-          echo "key=v1-qt-ffmpeg-plugin-${{ matrix.arch }}-$(brew list --versions qtmultimedia | awk '{print $NF}')-ffmpeg-$(brew list --versions ffmpeg | awk '{print $NF}')-${{ hashFiles('third_party/build-qt-ffmpeg-plugin.sh') }}" >> "$GITHUB_OUTPUT"
-
-      - name: Restore Qt FFmpeg plugin
-        if: matrix.homebrew_qt
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
-        with:
-          path: third_party/prebuilt/qt-ffmpeg-plugin/${{ matrix.arch }}
-          key: ${{ steps.qt-ffmpeg-key.outputs.key }}
-
-      - name: Build Qt FFmpeg plugin
-        if: matrix.homebrew_qt
-        run: third_party/build-qt-ffmpeg-plugin.sh
 
       - name: Restore ccache
         uses: ./.github/actions/ccache

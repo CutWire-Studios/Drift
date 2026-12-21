@@ -37,13 +37,6 @@ target_link_libraries(tst_interchange_vegas PRIVATE Qt6::Test driftcore drifteng
 target_compile_definitions(tst_interchange_vegas PRIVATE DRIFT_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")
 drift_add_test(NAME InterchangeVegas COMMAND tst_interchange_vegas)
 
-qt_add_executable(tst_ffmpegabi tst_ffmpegabi.cpp)
-target_link_libraries(tst_ffmpegabi PRIVATE Qt6::Test Qt6::Multimedia FFmpeg::FFmpeg)
-if(WIN32)
-    target_link_libraries(tst_ffmpegabi PRIVATE psapi)
-endif()
-drift_add_test(NAME FFmpegAbi COMMAND tst_ffmpegabi)
-
 qt_add_executable(tst_core
     tst_core.cpp
     core/CoreTest.h

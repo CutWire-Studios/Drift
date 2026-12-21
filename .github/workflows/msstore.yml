@@ -264,16 +264,16 @@ jobs:
       # Only what ships: package.yml already builds and runs the test suite on Windows.
       - name: Build
         shell: pwsh
-        run: cmake --build build --parallel 3 --target drift audiobackendcheck
+        run: cmake --build build --parallel 3 --target drift
 
       - name: Stage runtime files
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path dist\bin | Out-Null
           Copy-Item build\drift.exe dist\bin -Force
-          # See package.yml for --no-opengl-sw.
+          # See package.yml for --no-opengl-sw and --skip-plugin-types.
           & "${{ env.QT_ROOT_DIR }}\bin\windeployqt.exe" --release --no-translations `
-            --no-opengl-sw --qmldir src\qml dist\bin\drift.exe
+            --no-opengl-sw --skip-plugin-types multimedia --qmldir src\qml dist\bin\drift.exe
           Copy-Item vcpkg_installed\${{ matrix.arch }}-windows-drift\bin\*.dll dist\bin -Force
           Copy-Item .deps\ffmpeg\bin\*.dll dist\bin -Force
           foreach ($dir in "effects", "transitions", "effect-templates", "audio-effects") {
@@ -295,30 +295,6 @@ jobs:
           if (-not $crt) { throw "no Microsoft.VC*.CRT under $($redist.FullName)\${{ matrix.arch }}" }
           Write-Host "CRT from $($crt.FullName)"
           Copy-Item "$($crt.FullName)\*.dll" dist\bin -Force
-
-      - name: Verify audio backend
-        shell: pwsh
-        env:
-          QT_DEBUG_PLUGINS: "1"
-        run: |
-          $pluginRel = "dist\bin\multimedia\ffmpegmediaplugin.dll"
-          if (-not (Test-Path $pluginRel)) {
-            Get-ChildItem dist\bin\multimedia -ErrorAction SilentlyContinue
-            throw "$pluginRel was not deployed; QAudioSink would have no devices at all"
-          }
-          $plugin = (Resolve-Path $pluginRel).Path
-          Copy-Item build\audiobackendcheck.exe dist\bin -Force
-          Push-Location dist\bin
-          try {
-            & .\audiobackendcheck.exe $plugin
-            $status = $LASTEXITCODE
-          } finally {
-            Pop-Location
-          }
-          Remove-Item dist\bin\audiobackendcheck.exe -Force
-          if ($status -ne 0) {
-            throw "the multimedia backend plugin does not load against the DLLs being shipped"
-          }
 
       - name: Pack MSIX
         shell: pwsh

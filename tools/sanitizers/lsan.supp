@@ -24,7 +24,7 @@ leak:libfontconfig.so
 # unwinds past libavutil's -fomit-frame-pointer av_malloc). Review: 2027-06-15.
 leak:libavfilter.so
 
-# Intel media driver (VA-API, loaded by Qt Multimedia's FFmpeg backend) keeps buffer-object lists
+# Intel media driver (loaded through libva by FFmpeg's VA-API decode) keeps buffer-object lists
 # alive past process exit. A system driver that libva dlopens, outside this tree and not ours to
 # fix; its internal frames differ between driver releases. Review: 2027-06-15.
 leak:iHD_drv_video.so

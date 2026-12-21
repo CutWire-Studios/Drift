@@ -3666,6 +3666,11 @@ if(ANDROID)
         list(APPEND _drift_android_extra_libs "${_crypto}" "${_ssl}")
     endforeach()
 
+    # androiddeployqt would otherwise bundle Qt's multimedia backend plugins because Qt6::Multimedia
+    # is linked. Drift decodes with its own FFmpeg; Qt Multimedia is only used for audio I/O, which
+    # lives in libQt6Multimedia.
+    qt_import_plugins(drift EXCLUDE_BY_TYPE multimedia)
+
     set(DRIFT_ANDROID_PACKAGE_NAME "org.cutwire.drift" CACHE STRING
         "Android application id (use org.cutwire.drift.ci for side-by-side test builds)")
     set(DRIFT_ANDROID_APP_NAME "Drift" CACHE STRING

@@ -27,8 +27,9 @@ runs:
           | sudo tee /etc/apt/apt.conf.d/99-ci-timeouts >/dev/null
         sudo apt-get update -o Acquire::Retries=3
 
-        # libva* are runtime, not build, deps: Qt Multimedia's FFmpeg backend reaches VA-API
-        # through implib-gen stubs whose generated dlopen failure path is assert(0), so any test
+        # libva* are runtime, not build, deps: the aqt Qt install still carries Qt Multimedia's
+        # FFmpeg backend (Drift no longer ships it), which reaches VA-API through implib-gen stubs
+        # whose generated dlopen failure path is assert(0), so any test
         # that constructs a QMediaDevices SIGABRTs on a runner without them rather than falling
         # back to software decode.
         runtime_pkgs=(

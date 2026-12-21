@@ -14,7 +14,7 @@ options=('!debug' '!lto')
 # harfbuzz .. freetype2 are what the Skia archives built in build() link against at runtime; all
 # but icu and expat are already pulled in by qt6-base, they are listed so the ABI pin is explicit.
 depends=(
-    'qt6-base' 'qt6-declarative' 'qt6-svg' 'qt6-multimedia' 'qt6-multimedia-ffmpeg'
+    'qt6-base' 'qt6-declarative' 'qt6-svg' 'qt6-multimedia'
     'qt6-imageformats'
     'ffmpeg' 'zstd' 'openssl' 'soundtouch' 'zlib'
     'harfbuzz' 'icu' 'expat' 'libpng' 'fontconfig' 'freetype2'

@@ -113,6 +113,11 @@ fi
 # -qmldir: the imported Qt Quick modules are separate plugins, found by scanning the sources.
 "$MACDEPLOYQT" "$APP" -qmldir="$ROOT/src/qml" -no-codesign -verbose=1
 
+# macdeployqt has no way to skip a plugin type, and it deploys Qt's multimedia backend because
+# QtMultimedia is linked. Drift decodes with its own FFmpeg; QtMultimedia is only used for audio
+# I/O, which lives in the framework, so the backend plugin is dead weight.
+rm -rf "$APP/Contents/PlugIns/multimedia"
+
 # macdeployqt leaves the build tree's rpaths in place, and dyld searches those before the
 # @loader_path entries in the frameworks, so the host's Qt would win over the bundled one.
 EXE="$APP/Contents/MacOS/$APP_NAME"
@@ -151,13 +156,6 @@ while IFS= read -r -d '' PLUGIN; do
     break
   done < <(otool -L "$PLUGIN" | awk -F'@rpath/' '/@rpath\//{print $2}' | awk '{print $1}')
 done < <(find "$APP/Contents/PlugIns" -name "*.dylib" -print0)
-
-# Without it QtMultimedia falls back to AVFoundation, and the media preview cannot play AVI, MKV,
-# WebM and the rest that the timeline opens fine. Homebrew's Qt does not ship it.
-if [[ ! -f "$APP/Contents/PlugIns/multimedia/libffmpegmediaplugin.dylib" ]]; then
-  echo "Qt's FFmpeg multimedia plugin was not deployed; run third_party/build-qt-ffmpeg-plugin.sh first." >&2
-  exit 1
-fi
 
 # Those same modules also get a QML module directory laid down with a symlink to the plugin that
 # was never copied. A dangling symlink is enough on its own to fail codesign --deep --strict, and
