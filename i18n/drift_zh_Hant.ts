@@ -9540,6 +9540,21 @@
     </message>
 </context>
 <context>
+    <name>CaptureDevices</name>
+    <message>
+        <source>Front camera</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Back camera</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>External camera</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>CaptureRequest</name>
     <message>
         <source>There is nowhere to save this recording.</source>
@@ -21910,6 +21925,71 @@
     <message>
         <source>GPU preview unavailable</source>
         <translation>GPU 預覽不可用</translation>
+    </message>
+</context>
+<context>
+    <name>PreviewMediaEngine</name>
+    <message>
+        <source>Could not open the preview: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not read the preview: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The preview has no audio or video to play.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No decoder for %1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Out of memory.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not start the decoder: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>PreviewMediaFetcher</name>
+    <message>
+        <source>Could not create the preview cache folder %1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not write the preview cache file: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not download the preview: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The preview download was empty.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not store the preview in the cache.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not open the preview file.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not read the preview file.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>PreviewMediaPlayer</name>
+    <message>
+        <source>Unsupported preview source: %1</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -39134,6 +39214,18 @@ If playback stutters, try another.</source>
     <message>
         <source>No camera is connected.</source>
         <translation>未連接任何攝影機。</translation>
+    </message>
+    <message>
+        <source>This build of Drift cannot record from a camera.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not open the camera: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Drift cannot decode this camera&apos;s video.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>The camera stopped working.</source>
