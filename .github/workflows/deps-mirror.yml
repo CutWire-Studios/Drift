@@ -81,3 +81,67 @@ jobs:
         run: |
           scripts/ci/deps-mirror-upload.sh "${RUNNER_TEMP}/pinned-sources"
           python3 scripts/ci/mirror-sources.py check
+
+  # The desktop FFmpeg the packages and tests link (the ffmpeg-builds-* pins in sources.lock),
+  # built with BtbN's FFmpeg-Builds scripts at a pinned commit of our fork. BtbN's own releases
+  # are no use as a pin: `latest` moves and the dated tags are deleted after about two weeks.
+  # GIT_BRANCH_OVERRIDE builds the exact release tag rather than the head of its release branch.
+  # The toolchain images are BtbN's moving `latest`, whose libraries follow the release branch, so
+  # an old point release can stop compiling against them (n8.1.2 did, on liboapv's API): bump the
+  # tag to the newest point release when that happens.
+  # The archives are not reproducible (FFmpeg stamps the build date), so a pin is whatever one run
+  # of this job uploaded: copy the lines from its summary into sources.lock.
+  ffmpeg-builds:
+    name: FFmpeg ${{ matrix.target }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [linux64, linuxarm64, win64, winarm64]
+    env:
+      FFMPEG_TAG: n8.1.4
+      FFMPEG_ADDIN: "8.1"
+      FFMPEG_BUILDS_COMMIT: c2b6aa6ae70169da50b2f73a6979defecb6dcab1
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Build
+        run: |
+          git init -q ffmpeg-builds
+          git -C ffmpeg-builds fetch -q --depth 1 https://github.com/CutWire-Studios/FFmpeg-Builds.git "$FFMPEG_BUILDS_COMMIT"
+          git -C ffmpeg-builds checkout -q FETCH_HEAD
+          cd ffmpeg-builds
+          # The scripts pull their toolchain image from ghcr.io/$GITHUB_REPOSITORY; BtbN publishes
+          # those, and this repository does not.
+          GITHUB_REPOSITORY=btbn/ffmpeg-builds GIT_BRANCH_OVERRIDE="$FFMPEG_TAG" \
+            ./build.sh "${{ matrix.target }}" gpl-shared "$FFMPEG_ADDIN"
+
+      - name: Name the archive
+        id: archive
+        run: |
+          built=$(cat "ffmpeg-builds/artifacts/${{ matrix.target }}-gpl-shared-${FFMPEG_ADDIN}.txt")
+          case "$built" in *.zip) ext=zip ;; *) ext=tar.xz ;; esac
+          name="ffmpeg-${FFMPEG_TAG}-${{ matrix.target }}-gpl-shared.${ext}"
+          mkdir -p out
+          mv "ffmpeg-builds/artifacts/$built" "out/$name"
+          size=$(stat -c %s "out/$name")
+          sha=$(sha512sum "out/$name" | cut -d' ' -f1)
+          line="ffmpeg-builds-${{ matrix.target }}@${FFMPEG_TAG} ${size} ${sha} https://deps.cutwire.org/${sha}"
+          echo "$line" > "out-${{ matrix.target }}.lock"
+          { echo '```'; echo "$line"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ffmpeg-${{ matrix.target }}
+          path: |
+            out/
+            out-${{ matrix.target }}.lock
+
+      - name: Upload to the mirror
+        env:
+          R2_ENDPOINT: ${{ vars.R2_ENDPOINT }}
+          R2_BUCKET: ${{ vars.R2_BUCKET }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: scripts/ci/deps-mirror-upload.sh out
