@@ -23,9 +23,9 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SRC="$HERE/src"
 OUT="$HERE/prebuilt/android/$ABI"
 
-# Pinned to the version the desktop build is verified against (system ffmpeg is n8.1.2).
-# Note "n8.0" is not a tag — FFmpeg tags are n8.0.3, n8.1, n8.1.2, ...
-FFMPEG_TAG="n8.1.2"
+# The same release as the desktop builds (FFMPEG_TAG in .github/workflows/package.yml).
+# Note "n9.1.0" is not a tag: FFmpeg tags are n9.0, n9.0.3, n9.1, ...
+FFMPEG_TAG="n9.1"
 # x264 tags no releases; this is the head of its "stable" branch, pinned in sources.lock.
 X264_COMMIT="b35605ace3ddf7c1a5d67a2eb553f034aef41d55"
 ZSTD_TAG="v1.5.7"

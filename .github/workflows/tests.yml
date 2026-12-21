@@ -31,10 +31,9 @@ env:
     qtmultimedia
     qtimageformats
   FETCHCONTENT_BASE_DIR: ${{ github.workspace }}/.deps
-  # Same pin as package.yml: FFmpeg 7.1 gpl-shared, hosted on our CutWire-Studios/FFmpeg-Builds
-  # fork so we are not tied to BtbN's moving `latest` tag, and pinned by size and SHA-512 in
-  # third_party/sources.lock. GPL variant carries libx264/libx265 for exporter and repair tests.
-  FFMPEG_TAG: "n7.1"
+  # Same pin as package.yml: FFmpeg 9.1 gpl-shared, built by deps-mirror.yml and served from the
+  # dependency mirror, pinned by size and SHA-512 in third_party/sources.lock. GPL variant carries libx264/libx265 for exporter and repair tests.
+  FFMPEG_TAG: "n9.1"
 
 jobs:
   # Cheap checks that need no native build, so a bad data file, stale suppression count, missing
@@ -263,7 +262,7 @@ jobs:
 
       # Parallel CTest: tests/CMakeLists.txt isolates every suite's HOME/XDG/TMPDIR and attaches
       # RESOURCE_LOCK (gpu, port_*, drift_profile) and PROCESSORS from tests/verification.json.
-      # LD_LIBRARY_PATH is prepended so the pinned FFmpeg wins over the copy in the Qt install.
+      # LD_LIBRARY_PATH is prepended so the test binaries find the pinned FFmpeg.
       - name: Test
         id: test
         env:
@@ -396,7 +395,7 @@ jobs:
     env:
       QT_VERSION: "6.11.1"
       FETCHCONTENT_BASE_DIR: ${{ github.workspace }}/.deps
-      FFMPEG_TAG: "n7.1"
+      FFMPEG_TAG: "n9.1"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
@@ -503,7 +502,7 @@ jobs:
     env:
       QT_VERSION: "6.11.1"
       FETCHCONTENT_BASE_DIR: ${{ github.workspace }}/.deps
-      FFMPEG_TAG: "n7.1"
+      FFMPEG_TAG: "n9.1"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 

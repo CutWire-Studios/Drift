@@ -100,8 +100,9 @@ jobs:
       matrix:
         target: [linux64, linuxarm64, win64, winarm64]
     env:
-      FFMPEG_TAG: n8.1.4
-      FFMPEG_ADDIN: "8.1"
+      FFMPEG_TAG: n9.1
+      # The fork has no 9.1 addin yet; addins only set GIT_BRANCH, which GIT_BRANCH_OVERRIDE replaces.
+      FFMPEG_ADDIN: "9.0"
       FFMPEG_BUILDS_COMMIT: c2b6aa6ae70169da50b2f73a6979defecb6dcab1
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0

@@ -33,7 +33,7 @@ env:
     qtmultimedia
     qtimageformats
   FETCHCONTENT_BASE_DIR: ${{ github.workspace }}/.deps
-  FFMPEG_TAG: "n7.1"
+  FFMPEG_TAG: "n9.1"
 
 jobs:
   msix:

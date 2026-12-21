@@ -18,7 +18,7 @@ SRC="$HERE/src"
 OUT="$HERE/prebuilt/wasm"
 
 # Pinned to the same versions as build-android.sh.
-FFMPEG_TAG="n8.1.2"
+FFMPEG_TAG="n9.1"
 # x264 tags no releases; this is the head of its "stable" branch, pinned in sources.lock.
 X264_COMMIT="b35605ace3ddf7c1a5d67a2eb553f034aef41d55"
 ZSTD_TAG="v1.5.7"

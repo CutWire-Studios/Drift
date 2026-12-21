@@ -81,15 +81,16 @@ env:
   # Drift links its own FFmpeg and ships no Qt multimedia backend plugin, so this pin is independent
   # of QT_VERSION. Qt Multimedia itself stays linked for audio I/O (QAudioSink, QMediaDevices).
   #
-  # Hosted on CutWire-Studios/FFmpeg-Builds rather than BtbN's moving `latest` tag: BtbN dropped
-  # n7.1 from latest on 2026-08-17 (they now ship n8.1 / n9.0), and their dated autobuild tags are
-  # deleted after ~2 weeks. The n7.1 release on our fork is a stable URL for this soversion, and
-  # third_party/sources.lock pins each asset's size and SHA-512.
+  # Built by the ffmpeg-builds job in deps-mirror.yml (BtbN's FFmpeg-Builds scripts at a pinned
+  # commit) and served from the dependency mirror, rather than taken from BtbN's releases: their
+  # `latest` tag moves and their dated autobuild tags are deleted after ~2 weeks.
+  # third_party/sources.lock pins each archive's size and SHA-512. The same release as the Android
+  # and wasm builds, which compile it from source.
   #
   # The gpl variant, not lgpl: x264 and x265 are GPL, so the lgpl builds carry no H.264/H.265
   # encoder at all — which leaves the default export settings unencodable and MatteWriter with
   # nothing to write a matte with. Drift is GPLv3 (see LICENSE), so linking them is fine.
-  FFMPEG_TAG: "n7.1"
+  FFMPEG_TAG: "n9.1"
 
 jobs:
   flatpak:
@@ -238,7 +239,7 @@ jobs:
             target: linux-x64
             ffmpeg_platform: linux64
             vcpkg_triplet: x64-linux-drift
-          # Disabled: the FFmpeg-Builds n7.1 release has no linuxarm64 asset yet.
+          # Disabled: the arm64-linux-drift vcpkg triplet is not written yet.
           # - arch: aarch64
           #   runner: ubuntu-22.04-arm
           #   qt_host: linux_arm64
@@ -1252,7 +1253,7 @@ jobs:
           cache: true
 
       # Same pin as the Linux and Windows jobs (see FFMPEG_TAG). Built from source because
-      # FFmpeg-Builds has no macos64 asset; cached by tag and script revision.
+      # FFmpeg-Builds has no macos64 target; cached by tag and script revision.
       - name: Restore pinned FFmpeg
         if: ${{ !matrix.homebrew_qt }}
         id: ffmpeg-cache

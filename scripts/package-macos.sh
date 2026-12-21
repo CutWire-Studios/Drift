@@ -7,8 +7,8 @@
 #   scripts/package-macos.sh --channel nightly --build-id 20260922.ac5601e
 #   scripts/package-macos.sh --qt-prefix ~/Qt/6.11.1/macos --ffmpeg-dir .deps/ffmpeg
 #
-# --ffmpeg-dir is for an official Qt, which ships its own FFmpeg dylibs under the same install
-# names as the FFmpeg Drift links: that directory's lib/ copies replace Qt's in the bundle.
+# --ffmpeg-dir is for an official Qt, whose multimedia backend makes macdeployqt deploy Qt's own
+# FFmpeg dylibs: that directory's lib/ copies replace whatever FFmpeg the bundle got.
 #
 # --channel nightly builds "Drift Nightly.app" with its own bundle id, so it installs beside a
 # stable copy. Signing is ad-hoc unless --identity is given. --notarize submits to Apple and
@@ -133,9 +133,11 @@ if ! rpaths | grep -qx "@executable_path/../Frameworks"; then
   install_name_tool -add_rpath "@executable_path/../Frameworks" "$EXE"
 fi
 
-# Only the soname files (libavcodec.61.dylib), which are what every load command names; -L because
-# they are symlinks to the fully versioned file.
+# Only the soname files (libavcodec.63.dylib), which are what every load command names; -L because
+# they are symlinks to the fully versioned file. Qt's copies go first: they came in for the backend
+# plugin removed above and may be another FFmpeg release, which nothing in the bundle loads.
 if [[ -n "$FFMPEG_DIR" ]]; then
+  rm -f "$APP/Contents/Frameworks"/lib{avcodec,avdevice,avfilter,avformat,avutil,postproc,swresample,swscale}.*dylib
   while IFS= read -r -d '' LIB; do
     NAME="$(basename "$LIB")"
     [[ "$NAME" =~ ^lib[a-z]+\.[0-9]+\.dylib$ ]] || continue
