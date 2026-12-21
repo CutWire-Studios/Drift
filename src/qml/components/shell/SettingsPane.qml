@@ -66,13 +66,14 @@ Item {
         required property string pageId
         property bool allowed: true
 
-        readonly property bool hasMatches: item !== null && item.hasMatches
-        readonly property bool shown: item !== null && (root.query.length > 0 ? item.hasMatches : true)
+        readonly property SettingsPage page: item as SettingsPage
+        readonly property bool hasMatches: page !== null && page.hasMatches
+        readonly property bool shown: page !== null && (root.query.length > 0 ? page.hasMatches : true)
 
         width: parent.width
         // implicitHeight, not height: the Loader writes its own height back onto the item, so a
         // page collapsed to 0 during a search would stay 0.
-        height: shown ? item.implicitHeight : 0
+        height: shown ? page.implicitHeight : 0
         // Clipped rather than hidden: a hidden page would hide its rows too, and the rows' own
         // visibility is what hasMatches reads.
         clip: !shown

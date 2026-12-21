@@ -338,8 +338,8 @@ Column {
             return
         }
         easingPopupLoader.active = true
-        easingPopupLoader.item.openFor(EditorState.selectedTrack, EditorState.selectedClip,
-                                       root.propDef.key, activeKey.seconds)
+        (easingPopupLoader.item as EasingPickerPopup).openFor(EditorState.selectedTrack, EditorState.selectedClip,
+                                                              root.propDef.key, activeKey.seconds)
     }
 
     readonly property real keyNavTolerance: EditorState.keyframeToleranceSeconds

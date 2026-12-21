@@ -55,7 +55,7 @@ Item {
 
     Timer {
         id: commitTimer
-        interval: Qt.styleHints.mouseDoubleClickInterval + 50
+        interval: Application.styleHints.mouseDoubleClickInterval + 50
         onTriggered: root.ended()
     }
 
