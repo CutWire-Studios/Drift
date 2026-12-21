@@ -615,9 +615,11 @@ void addTimelineOps(QList<RegisteredOp> &ops)
         .name = "place_clip",
         .toolbox = "timeline",
         .when = "Put media on the timeline",
-        .description = "Place an asset as a clip and return the new clip's id. When overlap is off (default) the "
-                       "start is pushed to the next free gap; the reply carries requested, placed, and "
-                       "reason:\"gap\" when they differ. Note `track` means two different things: with "
+        .description = "Place an asset as a clip and return the new clip's id. `at` is used exactly as given — "
+                       "the editor's snapping does not apply to it, unless set_beat_layers({grid:true}) armed the beat "
+                       "grid to quantise placements. When overlap is off (default) a clip already "
+                       "there still pushes the start to the next free gap; the reply carries requested, placed, and "
+                       "reason:\"occupied\" when they differ. Note `track` means two different things: with "
                        "new_track:true it is the insert position of the new track, otherwise it is the destination "
                        "track and a type mismatch fails type_mismatch. With `track` omitted, the first track "
                        "accepting this asset is used, and a new track is created if none does. A composite asset "
@@ -644,8 +646,11 @@ void addTimelineOps(QList<RegisteredOp> &ops)
         .name = "move_clip",
         .toolbox = "timeline",
         .when = "Change a clip's start time",
-        .description = "Move a clip on its track. When overlap is off (default) the start may be pushed forward to "
-                       "the next gap; the reply carries requested, placed, and reason:\"gap\" when they differ. "
+        .description = "Move a clip on its track. `at` is used exactly as given — the editor's snapping does not "
+                       "apply to it, unless set_beat_layers({grid:true}) armed the beat grid. When overlap is off "
+                       "(default) a clip already there may still push the start "
+                       "forward to the next gap; the reply carries requested, placed, and reason:\"occupied\" when "
+                       "they differ. "
                        "Or reorder: before/after (a clip id on the same track) puts it at that clip's start or "
                        "end and moves the clips in between by its length, linked tracks too, in one undo step; "
                        "the reply adds moved:[{id, start}] and any removed_transitions. Refused when the two are "

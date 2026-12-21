@@ -324,6 +324,7 @@ private slots:
     void adjustVolumeShiftsWholeCurve();
     void writingAtAKeyframeReadbackTimeReusesTheKey();
     void setKeyframesKeepsOnlyTheKeysGiven();
+    void moveClipKeepsAnExactTime();
     void removeKeyframeReportsAMiss();
     void keyframeWritesStayInsideTheClip();
     void keyframeEasingThroughMcp();
@@ -7379,6 +7380,42 @@ void McpTest::setKeyframesKeepsOnlyTheKeysGiven()
                            {{QStringLiteral("clip"), id}, {QStringLiteral("prop"), QStringLiteral("positionY")}})
                  .value(QStringLiteral("keys")).toArray().size(),
              3);
+}
+
+// An exact time from an agent is not a pointer guess, so snapping does not pull it onto a nearby
+// clip edge. The reply's reason is kept for a real collision, which is why it is "occupied" now.
+void McpTest::moveClipKeepsAnExactTime()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    drift::mcp::McpDispatcher dispatcher(&state);
+    QVERIFY(state.snapEnabled());
+    // A title and a shape, which land on lanes of their own: the shape's edge is a snap target for
+    // the title without being in its way, so only snapping could move it.
+    const QString first = dispatcher.applyOne(QStringLiteral("add_text"),
+                                              {{QStringLiteral("text"), QStringLiteral("A")}, {QStringLiteral("at"), 0.0}})
+                              .value(QStringLiteral("id")).toString();
+    const QString second = dispatcher.applyOne(QStringLiteral("add_shape"),
+                                               {{QStringLiteral("shape"), QStringLiteral("star")}, {QStringLiteral("at"), 8.0}})
+                               .value(QStringLiteral("id")).toString();
+    QVERIFY(!first.isEmpty() && !second.isEmpty());
+    const auto startOf = [&](const QString &clipId) {
+        const QPair<int, int> at = state.mcp()->locateClip(clipId);
+        return drift::usToSeconds(state.project()->tracks().at(at.first).clips.at(at.second).timelineStart);
+    };
+    const double edge = startOf(second);
+    QVERIFY2(edge > 1.0, qPrintable(QString::number(edge)));
+
+    // 50 ms short of that edge: snapping used to swallow the difference and call it a gap.
+    const double want = edge - 0.05;
+    const QJsonObject moved = dispatcher.applyOne(QStringLiteral("move_clip"),
+                                                  {{QStringLiteral("clip"), first}, {QStringLiteral("at"), want}});
+    const QByteArray shown = QJsonDocument(moved).toJson(QJsonDocument::Compact);
+    QVERIFY2(moved.value(QStringLiteral("ok")).toBool(), shown.constData());
+    QVERIFY2(qAbs(moved.value(QStringLiteral("placed")).toDouble() - want) < 0.005, shown.constData());
+    QVERIFY2(!moved.contains(QStringLiteral("reason")), shown.constData());
+    // The editor's own setting is put back.
+    QVERIFY(state.snapEnabled());
 }
 
 // removeClipKeyframe gives up beyond 1/30 s of `at`, which the op used to swallow: a miss replied
