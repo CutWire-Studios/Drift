@@ -5178,6 +5178,10 @@
         <translation>неизвестный генератор «%1»</translation>
     </message>
     <message>
+        <source>param &quot;%1&quot; is a point: give [x, y], or %1.x and %1.y</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Generator added</source>
         <translation>Генератор добавлен</translation>
     </message>

@@ -5166,6 +5166,10 @@
         <translation>නොදන්නා උත්පාදකය &quot;%1&quot;</translation>
     </message>
     <message>
+        <source>param &quot;%1&quot; is a point: give [x, y], or %1.x and %1.y</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Generator added</source>
         <translation>උත්පාදකය එක් කරන ලදී</translation>
     </message>
