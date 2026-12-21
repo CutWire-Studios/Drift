@@ -36,6 +36,8 @@ jobs:
             triplet: x64-osx-drift
           - runner: ubuntu-22.04
             triplet: x64-linux-drift
+          - runner: ubuntu-22.04-arm
+            triplet: arm64-linux-drift
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 

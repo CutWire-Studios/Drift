@@ -239,14 +239,13 @@ jobs:
             target: linux-x64
             ffmpeg_platform: linux64
             vcpkg_triplet: x64-linux-drift
-          # Disabled: the arm64-linux-drift vcpkg triplet is not written yet.
-          # - arch: aarch64
-          #   runner: ubuntu-22.04-arm
-          #   qt_host: linux_arm64
-          #   qt_arch: linux_gcc_arm64
-          #   target: linux-arm64
-          #   ffmpeg_platform: linuxarm64
-          #   vcpkg_triplet: arm64-linux-drift (not written yet)
+          - arch: aarch64
+            runner: ubuntu-22.04-arm
+            qt_host: linux_arm64
+            qt_arch: linux_gcc_arm64
+            target: linux-arm64
+            ffmpeg_platform: linuxarm64
+            vcpkg_triplet: arm64-linux-drift
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
