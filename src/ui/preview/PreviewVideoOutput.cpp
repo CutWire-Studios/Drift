@@ -56,10 +56,8 @@ QSGNode *PreviewVideoOutput::updatePaintNode(QSGNode *old, UpdatePaintNodeData *
 
     if (m_pending || !node->texture()) {
         const PreviewMediaFramePtr next = m_pending ? m_pending : m_shown;
-        QSGTexture *texture = window()->createTextureFromImage(next->image);
-        QSGTexture *previous = node->texture();
-        node->setTexture(texture);
-        delete previous;
+        // The node owns its texture, so setTexture() deletes the previous one.
+        node->setTexture(window()->createTextureFromImage(next->image));
         m_shown = next;
         m_pending.reset();
     }
