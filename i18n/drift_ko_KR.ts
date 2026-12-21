@@ -17362,6 +17362,10 @@
         <translation>필터</translation>
     </message>
     <message>
+        <source>Make music in CutWire Synth</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Get from %1</source>
         <translation>%1에서 가져오기</translation>
     </message>

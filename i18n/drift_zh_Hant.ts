@@ -17362,6 +17362,10 @@
         <translation>篩選</translation>
     </message>
     <message>
+        <source>Make music in CutWire Synth</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Get from %1</source>
         <translation>從 %1 獲取</translation>
     </message>

@@ -17435,6 +17435,10 @@
         <translation>Filter</translation>
     </message>
     <message>
+        <source>Make music in CutWire Synth</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Get from %1</source>
         <translation>Von %1 holen</translation>
     </message>
