@@ -16,6 +16,8 @@ ThemedContextMenu {
 
     implicitWidth: 220
 
+    onAboutToShow: EditorState.capture.refreshCameras()
+
     ThemedMenuItem {
         text: qsTr("Import Files…")
         icon.name: Theme.icons.upload
@@ -67,7 +69,7 @@ ThemedContextMenu {
 
     ThemedMenuItem {
         id: recordCameraItem
-        visible: EditorState.capture.cameraAvailable()
+        visible: EditorState.capture.cameraAvailable
         height: visible ? implicitHeight : 0
         text: qsTr("Record Camera…")
         icon.name: Theme.icons.video

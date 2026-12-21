@@ -160,6 +160,9 @@ cmake --build "$SRC/vid.stab/build-$ABI" --target install
 #
 # --enable-libdav1d is what makes AV1 decode at all here; see the dav1d section above. FFmpeg picks
 # libdav1d over the native av1 shell for AV1 streams, so nothing in the app has to ask for it.
+#
+# libavdevice carries one input device, android_camera, for webcam recording. It needs API 24 and
+# links camera2ndk and mediandk, which the root CMakeLists adds to the app.
 unpack "ffmpeg@$FFMPEG_TAG" ffmpeg
 ( cd "$SRC/ffmpeg" && make distclean >/dev/null 2>&1 || true
   PKG_CONFIG_LIBDIR="$OUT/lib/pkgconfig" ./configure \
@@ -170,7 +173,8 @@ unpack "ffmpeg@$FFMPEG_TAG" ffmpeg
     --enable-static --disable-shared --enable-pic \
     --enable-gpl --enable-version3 --enable-libx264 --enable-libdav1d --enable-libvidstab \
     --extra-cflags="-I$OUT/include -fvisibility=hidden $ARM_CFLAGS" --extra-ldflags="-L$OUT/lib" \
-    --disable-programs --disable-doc --disable-avdevice \
+    --disable-programs --disable-doc \
+    --disable-indevs --disable-outdevs --enable-indev=android_camera \
     --disable-vaapi --disable-vdpau --disable-v4l2-m2m --disable-cuda-llvm \
     --disable-vulkan --disable-libdrm --disable-xlib \
     --enable-jni --enable-mediacodec \

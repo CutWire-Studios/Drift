@@ -27,6 +27,10 @@ class CaptureController : public QObject
     Q_PROPERTY(bool recording READ recording NOTIFY recordingChanged FINAL)
     Q_PROPERTY(double recordedSeconds READ recordedSeconds NOTIFY recordedSecondsChanged FINAL)
     Q_PROPERTY(QString status READ status NOTIFY statusChanged FINAL)
+    // The cameras as of the last scan. Listing them blocks (each device is opened or bound), so a
+    // worker does it: at startup and on refreshCameras().
+    Q_PROPERTY(QList<drift::CameraDevice> cameras READ cameras NOTIFY camerasChanged FINAL)
+    Q_PROPERTY(bool cameraAvailable READ cameraAvailable NOTIFY camerasChanged FINAL)
 
 public:
     explicit CaptureController(AppController *app, QObject *parent = nullptr);
@@ -40,14 +44,17 @@ public:
     // — a Linux build without PipeWire, a Wayland session with no portal, or a platform whose
     // backend is not written yet — and the UI must hide the button rather than offer it.
     Q_INVOKABLE bool screenAvailable() const;
-    Q_INVOKABLE bool cameraAvailable() const;
+    bool cameraAvailable() const;
 
     // True when the platform shows its own share picker and ignores any screen the app nominated.
     // A UI that offered its own screen list here would make the user choose twice and honour only
     // the second answer, so it must show one "Choose what to share…" action instead.
     Q_INVOKABLE bool platformChoosesScreen() const;
 
-    Q_INVOKABLE QList<drift::CameraDevice> cameras() const;
+    QList<drift::CameraDevice> cameras() const;
+    // Rescans on a worker; `cameras` updates when it finishes. A call during a scan runs one more
+    // afterwards, so a camera plugged in meanwhile is not missed.
+    Q_INVOKABLE void refreshCameras();
     Q_INVOKABLE QList<drift::AudioInputDevice> audioInputs() const;
     // The audio input that records the computer's own sound through Qt's device list, or empty
     // when it lists none — which is the usual answer, since Qt hides monitor sources. Prefer
@@ -99,6 +106,7 @@ signals:
     void recordingChanged();
     void recordedSecondsChanged();
     void statusChanged();
+    void camerasChanged();
     // The file is written and has been handed to the bin.
     void finished(const QString &path);
     void failed(const QString &message);

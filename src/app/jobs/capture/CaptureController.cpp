@@ -15,6 +15,7 @@
 #include <QAudioDevice>
 #include <QAudioFormat>
 #include <QAudioSource>
+#include <QtConcurrentRun>
 #include <QDateTime>
 #include <QFile>
 #include <QFileInfo>
@@ -23,6 +24,7 @@
 #include <QUrl>
 
 #include <cstring>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -49,6 +51,10 @@ struct CaptureController::Impl
 {
     AppController *app = nullptr;
     CaptureController *owner = nullptr;
+
+    QList<drift::CameraDevice> cameras;
+    bool scanningCameras = false;
+    bool rescanCameras = false;
 
     std::unique_ptr<drift::ScreenCaptureSource> source;
     std::unique_ptr<drift::CaptureWriter> writer;
@@ -367,6 +373,7 @@ CaptureController::CaptureController(AppController *app, QObject *parent)
 {
     d->app = app;
     d->owner = this;
+    refreshCameras();
 }
 
 CaptureController::~CaptureController()
@@ -401,7 +408,28 @@ bool CaptureController::screenAvailable() const
 
 bool CaptureController::cameraAvailable() const
 {
-    return drift::makeCameraCaptureSource() != nullptr;
+    return !d->cameras.isEmpty();
+}
+
+void CaptureController::refreshCameras()
+{
+    if (d->scanningCameras) {
+        d->rescanCameras = true;
+        return;
+    }
+    d->scanningCameras = true;
+    // The continuation runs on this thread, and is dropped if the controller is destroyed first;
+    // the scan itself touches nothing of ours.
+    QtConcurrent::run(&drift::CaptureDevices::cameras)
+        .then(this, [this](const QList<drift::CameraDevice> &cameras) {
+            d->scanningCameras = false;
+            if (cameras != d->cameras) {
+                d->cameras = cameras;
+                emit camerasChanged();
+            }
+            if (std::exchange(d->rescanCameras, false))
+                refreshCameras();
+        });
 }
 
 bool CaptureController::platformChoosesScreen() const
@@ -412,7 +440,7 @@ bool CaptureController::platformChoosesScreen() const
 
 QList<drift::CameraDevice> CaptureController::cameras() const
 {
-    return drift::CaptureDevices::cameras();
+    return d->cameras;
 }
 
 QList<drift::AudioInputDevice> CaptureController::audioInputs() const

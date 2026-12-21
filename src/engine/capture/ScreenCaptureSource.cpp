@@ -10,9 +10,12 @@ namespace drift {
 
 std::unique_ptr<ScreenCaptureSource> makeCameraCaptureSource(QObject *parent)
 {
-    if (!CameraCaptureSource::available())
-        return nullptr;
+#if defined(Q_OS_WASM)
+    Q_UNUSED(parent);
+    return nullptr;
+#else
     return std::make_unique<CameraCaptureSource>(parent);
+#endif
 }
 
 std::unique_ptr<ScreenCaptureSource> makeScreenCaptureSource(QObject *parent)

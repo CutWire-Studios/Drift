@@ -1482,6 +1482,9 @@ QJsonObject McpDispatcher::opListCaptureDevices(const MediaNoArgs &)
     QJsonArray cameras;
     for (const drift::CameraDevice &camera : capture->cameras())
         cameras.append(drift::json::toObject(camera));
+    // Listing cameras blocks, so this answers from the last scan and starts the next one: a camera
+    // plugged in since shows up on the following call.
+    capture->refreshCameras();
     QJsonArray audioInputs;
     for (const drift::AudioInputDevice &input : capture->audioInputs())
         audioInputs.append(drift::json::toObject(input));

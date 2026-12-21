@@ -1,6 +1,7 @@
 #[[
 Locates FFmpeg libraries and exposes them as imported targets:
 
+  FFmpeg::avdevice  (webcam capture: v4l2, dshow, avfoundation)
   FFmpeg::avformat
   FFmpeg::avcodec
   FFmpeg::avfilter
@@ -20,7 +21,7 @@ which picks the archive up from CMAKE_PREFIX_PATH.
 
 find_package(PkgConfig QUIET)
 
-set(_ffmpeg_components avformat avcodec avfilter avutil swscale swresample)
+set(_ffmpeg_components avdevice avformat avcodec avfilter avutil swscale swresample)
 set(_ffmpeg_all_found TRUE)
 
 foreach(_comp ${_ffmpeg_components})
@@ -66,6 +67,7 @@ endforeach()
 if(_ffmpeg_all_found AND NOT TARGET FFmpeg::FFmpeg)
     add_library(FFmpeg::FFmpeg INTERFACE IMPORTED)
     target_link_libraries(FFmpeg::FFmpeg INTERFACE
+        FFmpeg::avdevice
         FFmpeg::avformat
         FFmpeg::avcodec
         FFmpeg::avfilter

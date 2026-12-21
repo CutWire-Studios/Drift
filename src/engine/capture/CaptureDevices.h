@@ -41,6 +41,8 @@ public:
 // ScreenCaptureSource.
 namespace CaptureDevices {
 
+// Blocks while it opens or binds each device (dshow binds every one on Windows), so call it off
+// the GUI thread; CaptureController keeps the list the UI reads.
 QList<CameraDevice> cameras();
 
 // The audio inputs. `loopback` marks a device that hears what the computer is playing rather than

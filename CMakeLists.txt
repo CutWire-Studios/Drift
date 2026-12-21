@@ -289,6 +289,8 @@ if(ANDROID)
     add_library(FFmpeg::FFmpeg INTERFACE IMPORTED)
     target_include_directories(FFmpeg::FFmpeg INTERFACE "${DRIFT_PREBUILT}/include")
     target_link_libraries(FFmpeg::FFmpeg INTERFACE
+        # Webcam capture through the android_camera input device, the only one built.
+        "${DRIFT_PREBUILT}/lib/libavdevice.a"
         "${DRIFT_PREBUILT}/lib/libavfilter.a"
         "${DRIFT_PREBUILT}/lib/libavformat.a"
         "${DRIFT_PREBUILT}/lib/libavcodec.a"
@@ -301,9 +303,10 @@ if(ANDROID)
         # vidstabdetect/vidstabtransform, which clip stabilization runs through libavfilter.
         "${DRIFT_PREBUILT}/lib/libvidstab.a"
         # mediandk resolves the AMediaCodec_*/AMediaFormat_* the --enable-mediacodec decoders call,
-        # plus the AImageReader_*/AImage_* the zero-copy preview surface is built on. android is
-        # for AHardwareBuffer_*, which lives in libandroid rather than libmediandk.
-        m z mediandk android)
+        # plus the AImageReader_*/AImage_* the zero-copy preview surface and android_camera are
+        # built on. android is for AHardwareBuffer_*, which lives in libandroid rather than
+        # libmediandk. camera2ndk is the ACameraManager_* android_camera and the camera list use.
+        m z mediandk android camera2ndk)
 
     add_library(drift_zstd INTERFACE IMPORTED)
     target_include_directories(drift_zstd INTERFACE "${DRIFT_PREBUILT}/include")
@@ -1232,6 +1235,7 @@ add_library(driftengine ${DRIFT_LIB_TYPE}
     src/engine/capture/CaptureDevices.cpp
     src/engine/capture/CameraCaptureSource.h
     src/engine/capture/CameraCaptureSource.cpp
+    src/engine/capture/CameraInput.h
     src/engine/capture/ScreenCaptureSource.h
     src/engine/capture/ScreenCaptureSource.cpp
     src/engine/capture/CaptureWriter.h
@@ -1342,6 +1346,14 @@ if(UNIX AND NOT APPLE AND NOT ANDROID AND DRIFT_WITH_PORTAL_CAPTURE)
     else()
         message(STATUS "Screen recording: disabled (needs Qt6 DBus and libpipewire-0.3)")
     endif()
+endif()
+if(APPLE AND CMAKE_SYSTEM_NAME STREQUAL "Darwin")
+    # avfoundation cannot list cameras, so they are enumerated with AVFoundation itself. OBJCXX is
+    # enabled here as well as for the window backdrop below, because that comes after this target.
+    enable_language(OBJCXX)
+    set_target_properties(driftengine PROPERTIES OBJCXX_STANDARD 23 OBJCXX_STANDARD_REQUIRED ON)
+    target_sources(driftengine PRIVATE src/engine/capture/CameraInput_mac.mm)
+    target_link_libraries(driftengine PRIVATE "-framework AVFoundation" "-framework Foundation")
 endif()
 if(WIN32)
     # Hybrid-graphics laptops: D3D11VA -> OpenGL preview interop, and DXGI adapter enumeration for
