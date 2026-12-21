@@ -323,6 +323,7 @@ private slots:
     void setVolumeRoundTrips();
     void adjustVolumeShiftsWholeCurve();
     void writingAtAKeyframeReadbackTimeReusesTheKey();
+    void setKeyframesKeepsOnlyTheKeysGiven();
     void removeKeyframeReportsAMiss();
     void keyframeWritesStayInsideTheClip();
     void keyframeEasingThroughMcp();
@@ -7331,6 +7332,53 @@ void McpTest::normalizeVolumeIsRelativeAndIdempotent()
     QVERIFY2(qAbs(second.value(QStringLiteral("measured_lufs")).toDouble() + 20.0) < 1.0,
              qPrintable(QStringLiteral("measured %1 after normalising to -20")
                             .arg(second.value(QStringLiteral("measured_lufs")).toDouble())));
+}
+
+// A property's static value is stored as a key at the clip start, so set_keyframes used to add the
+// requested keys beside it and leave the clip on its old value for the first frame.
+void McpTest::setKeyframesKeepsOnlyTheKeysGiven()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    drift::mcp::McpDispatcher dispatcher(&state);
+    const QString id = dispatcher.applyOne(QStringLiteral("add_shape"),
+                                           {{QStringLiteral("shape"), QStringLiteral("star")}, {QStringLiteral("at"), 0.0}})
+                           .value(QStringLiteral("id")).toString();
+    QVERIFY(!id.isEmpty());
+    // A static transform, which parks a key at the clip start.
+    QVERIFY(dispatcher.applyOne(QStringLiteral("set_transform"),
+                                {{QStringLiteral("clip"), id}, {QStringLiteral("positionY"), 540.0}})
+                .value(QStringLiteral("ok")).toBool());
+
+    const QJsonObject wrote = dispatcher.applyOne(
+        QStringLiteral("set_keyframes"),
+        {{QStringLiteral("clip"), id},
+         {QStringLiteral("keys"), QJsonObject{{QStringLiteral("positionY"),
+                                               QJsonArray{QJsonArray{0.1, 1225.0}, QJsonArray{0.5, 935.0}}}}}});
+    QVERIFY2(wrote.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(wrote).toJson(QJsonDocument::Compact)));
+    const QJsonArray keys = dispatcher
+                                .applyOne(QStringLiteral("list_keyframes"),
+                                          {{QStringLiteral("clip"), id}, {QStringLiteral("prop"), QStringLiteral("positionY")}})
+                                .value(QStringLiteral("keys")).toArray();
+    const QByteArray shown = QJsonDocument(keys).toJson(QJsonDocument::Compact);
+    QCOMPARE(keys.size(), 2);
+    QVERIFY2(qAbs(keys.at(0).toObject().value(QStringLiteral("seconds")).toDouble() - 0.1) < 1e-3, shown.constData());
+    QVERIFY2(qAbs(keys.at(1).toObject().value(QStringLiteral("seconds")).toDouble() - 0.5) < 1e-3, shown.constData());
+    QCOMPARE(wrote.value(QStringLiteral("written")).toObject().value(QStringLiteral("positionY")).toInt(), 2);
+
+    // replace:false is still the way to add to what is there.
+    QVERIFY(dispatcher
+                .applyOne(QStringLiteral("set_keyframes"),
+                          {{QStringLiteral("clip"), id},
+                           {QStringLiteral("replace"), false},
+                           {QStringLiteral("keys"), QJsonObject{{QStringLiteral("positionY"),
+                                                                 QJsonArray{QJsonArray{0.9, 100.0}}}}}})
+                .value(QStringLiteral("ok")).toBool());
+    QCOMPARE(dispatcher
+                 .applyOne(QStringLiteral("list_keyframes"),
+                           {{QStringLiteral("clip"), id}, {QStringLiteral("prop"), QStringLiteral("positionY")}})
+                 .value(QStringLiteral("keys")).toArray().size(),
+             3);
 }
 
 // removeClipKeyframe gives up beyond 1/30 s of `at`, which the op used to swallow: a miss replied

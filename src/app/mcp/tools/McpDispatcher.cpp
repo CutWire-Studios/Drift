@@ -78,6 +78,24 @@ struct PositionLinkGuard
     bool m_was;
 };
 
+// Snapping exists because a pointer is imprecise. A time given over MCP is not: it was computed, so
+// an op that is handed one places the clip there and lets a real collision be the only thing that
+// moves it. The armed beat grid is the exception, because set_beat_layers({grid:true}) is an agent
+// asking for quantisation and snapping is how that is delivered. The editor's setting is restored
+// either way.
+struct SnapOffGuard
+{
+    explicit SnapOffGuard(AppController *controller)
+        : m_controller(controller), m_was(controller->snapEnabled())
+    {
+        if (!m_controller->beatGridVisible())
+            m_controller->setSnapEnabled(false);
+    }
+    ~SnapOffGuard() { m_controller->setSnapEnabled(m_was); }
+    AppController *m_controller;
+    bool m_was;
+};
+
 QJsonObject compactCatalogItem(const QVariantMap &item)
 {
     QJsonObject o;
@@ -1711,6 +1729,7 @@ QJsonObject McpDispatcher::opPlaceClip(const PlaceClipArgs &args)
     if (asset < 0)
         return err("not_found", QStringLiteral("Unknown asset"));
     const double at = args.at.value_or(m_controller->playheadSeconds());
+    const SnapOffGuard exactTime(m_controller);
     const QSet<QString> before = clipIdSet(m_controller);
     if (args.new_track.value_or(false)) {
         const int insert = args.track.value_or(0);
@@ -1747,7 +1766,7 @@ QJsonObject McpDispatcher::opPlaceClip(const PlaceClipArgs &args)
     const double placed = clip.value(QStringLiteral("start")).toDouble();
     QJsonObject extra{{QStringLiteral("requested"), at}};
     if (qAbs(placed - at) > 0.001)
-        extra.insert(QStringLiteral("reason"), QStringLiteral("gap"));
+        extra.insert(QStringLiteral("reason"), QStringLiteral("occupied"));
     extra.insert(QStringLiteral("placed"), placed);
     extra.insert(QStringLiteral("asset"), asset);
     return ok(clipFeedback(placedRef, extra));
@@ -1947,6 +1966,7 @@ QJsonObject McpDispatcher::opMoveClip(const MoveClipArgs &args)
         return ok(clipFeedback(after, reorderReply(result, *m_controller->project())));
     }
     const double requested = *args.at;
+    const SnapOffGuard exactTime(m_controller);
     if (m_controller->allowClipOverlap()) {
         m_controller->selectClip(ref.track, ref.clip);
         m_controller->moveClip(ref.track, ref.clip, requested);
@@ -1958,7 +1978,7 @@ QJsonObject McpDispatcher::opMoveClip(const MoveClipArgs &args)
     const double placed = clip.value(QStringLiteral("start")).toDouble();
     QJsonObject extra{{QStringLiteral("requested"), requested}, {QStringLiteral("placed"), placed}};
     if (qAbs(placed - requested) > 0.001)
-        extra.insert(QStringLiteral("reason"), QStringLiteral("gap"));
+        extra.insert(QStringLiteral("reason"), QStringLiteral("occupied"));
     return ok(clipFeedback(after, extra));
 }
 
@@ -3259,7 +3279,9 @@ QJsonObject McpDispatcher::opSetKeyframes(const SetKeyframesArgs &args)
         batches.append(batch);
     }
 
-    const QString bad = m_controller->setClipKeyframes(ref.track, ref.clip, batches, args.replace.value_or(false),
+    // Replacing is the default: a property's static value lives as a key at the clip start, so
+    // appending left a key nobody asked for there and the clip jumped to its old value on frame one.
+    const QString bad = m_controller->setClipKeyframes(ref.track, ref.clip, batches, args.replace.value_or(true),
                                                        interpolation);
     if (!bad.isEmpty()) {
         return err("bad_args", QStringLiteral("%1 has no property \"%2\"; the spellings are in the set_keyframe schema")

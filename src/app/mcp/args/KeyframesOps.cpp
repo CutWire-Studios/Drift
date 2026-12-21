@@ -96,7 +96,7 @@ struct glz::json_schema<drift::mcp::SetKeyframesArgs>
     schema track = drift::mcp::kClipRefTrack;
     schema index = drift::mcp::kClipRefIndex;
     schema keys{.description = "{prop: [[seconds, value], ...]} e.g. {\"positionX\": [[0, 100], [2, 400]], \"z\": [[0, -800], [2, -500]]}"};
-    schema replace{.description = "Clear each listed prop's existing keys first (default false)", .defaultValue = false};
+    schema replace{.description = "Clear each listed prop's existing keys first (default true); false adds to the keys already there", .defaultValue = true};
     schema interpolation{.description = "Applied to every key of each listed prop after writing"};
 };
 
@@ -295,8 +295,9 @@ void addKeyframesOps(QList<RegisteredOp> &ops)
         .description = "Write many keys on one or more properties in ONE call and one undo step; use it instead of a "
                        "set_keyframe per key for camera paths and other dense animation. `keys` maps each prop to an "
                        "array of [seconds, value] pairs ({at, value} objects work too); times are timeline seconds, "
-                       "clamped to the clip like set_keyframe. A key at an existing time overwrites its value. "
-                       "`replace:true` first clears each listed prop's existing keys. `interpolation` is applied to "
+                       "clamped to the clip like set_keyframe. The listed props keep only the keys given here: a "
+                       "property's static value is itself a key at the clip start, so adding would leave one there "
+                       "that was never asked for. `replace:false` adds to the existing keys instead. `interpolation` is applied to "
                        "every key of each listed prop afterwards: linear, hold, ease, or smooth (Catmull-Rom auto "
                        "tangents from neighbouring keys, written as bezier handles, so velocity is continuous "
                        "across keys; dense linear keys look jerky, ease stops at every key). Omit it to leave the "
