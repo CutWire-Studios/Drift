@@ -268,6 +268,7 @@ private slots:
     void generateSubtitlesRejectsOverlappingSources();
     void inspectJobsCollapsed();
     void inspectIncludesProjectFields();
+    void splitDividesTitleAnimations();
     void newClipPrefersALaneOfItsOwnKind();
     void placeHonorsOverlapToggle();
     void moveToTrackCanOpenANewTrack();
@@ -6152,6 +6153,54 @@ void McpTest::moveToTrackCanOpenANewTrack()
 // Images, shapes and generators share a track type, so the first free lane could be one holding
 // images and a shape would join it — leaving the stacking order to depend on the order of the calls.
 // A lane already holding the same kind of clip is preferred, then an empty one.
+// A cut is invisible, so a title's entrance and exit belong to the first and last piece, not to
+// every one of them. The body animIn/animOut were already divided this way; the title's own
+// in/out slots were copied whole, so each piece animated in again.
+void McpTest::splitDividesTitleAnimations()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    drift::mcp::McpDispatcher dispatcher(&state);
+    const QString id = dispatcher.applyOne(QStringLiteral("add_text"),
+                                           {{QStringLiteral("text"), QStringLiteral("T")}, {QStringLiteral("at"), 0.0}})
+                           .value(QStringLiteral("id")).toString();
+    QVERIFY(!id.isEmpty());
+    for (const char *which : {"in", "out", "loop"}) {
+        const QJsonObject set = dispatcher.applyOne(
+            QStringLiteral("set_text_animation"),
+            {{QStringLiteral("clip"), id}, {QStringLiteral("which"), QString::fromLatin1(which)},
+             {QStringLiteral("preset"), QStringLiteral("fade")}});
+        QVERIFY2(set.value(QStringLiteral("ok")).toBool(),
+                 qPrintable(QJsonDocument(set).toJson(QJsonDocument::Compact)));
+    }
+    const auto slotsOf = [&](const QString &clipId) {
+        const QPair<int, int> at = state.mcp()->locateClip(clipId);
+        const drift::TextAnimationSet &set =
+            state.project()->tracks().at(at.first).clips.at(at.second).textStyle.animation;
+        return std::array<bool, 3>{set.in.isActive(), set.out.isActive(), set.loop.isActive()};
+    };
+    QCOMPARE(slotsOf(id), (std::array<bool, 3>{true, true, true}));
+
+    const QJsonObject split = dispatcher.applyOne(QStringLiteral("split_clip"),
+                                                  {{QStringLiteral("clip"), id}, {QStringLiteral("at"), 2.0}});
+    QVERIFY2(split.value(QStringLiteral("ok")).toBool(),
+             qPrintable(QJsonDocument(split).toJson(QJsonDocument::Compact)));
+    const QString tail = split.value(QStringLiteral("clips")).toArray().at(1).toString();
+    QVERIFY(!tail.isEmpty());
+    // Left keeps the entrance, right the exit, and the loop plays on both.
+    QCOMPARE(slotsOf(id), (std::array<bool, 3>{true, false, true}));
+    QCOMPARE(slotsOf(tail), (std::array<bool, 3>{false, true, true}));
+
+    // Splitting the right piece again leaves the middle one with neither.
+    const QJsonObject again = dispatcher.applyOne(QStringLiteral("split_clip"),
+                                                  {{QStringLiteral("clip"), tail}, {QStringLiteral("at"), 3.5}});
+    QVERIFY2(again.value(QStringLiteral("ok")).toBool(),
+             qPrintable(QJsonDocument(again).toJson(QJsonDocument::Compact)));
+    const QString last = again.value(QStringLiteral("clips")).toArray().at(1).toString();
+    QCOMPARE(slotsOf(tail), (std::array<bool, 3>{false, false, true}));
+    QCOMPARE(slotsOf(last), (std::array<bool, 3>{false, true, true}));
+}
+
 void McpTest::newClipPrefersALaneOfItsOwnKind()
 {
     AssetLibrary library;

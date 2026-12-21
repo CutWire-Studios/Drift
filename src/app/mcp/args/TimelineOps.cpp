@@ -733,7 +733,9 @@ void addTimelineOps(QList<RegisteredOp> &ops)
         .when = "Cut a clip in two",
         .description = "Split a clip at `at` seconds (default: playhead). `at` must fall strictly inside the clip, "
                        "else bad_args. Returns {clips:[original id, new id], at}; the original id keeps the left "
-                       "part.",
+                       "part. The cut itself is invisible: fades and animations do not replay at it, so the left "
+                       "piece keeps the in-animation and the right the out-animation (a title's loop stays on "
+                       "both). Splitting again divides them the same way, leaving middle pieces with neither.",
     }));
     ops.append(makeOp<&McpDispatcher::opDeleteClip>({
         .name = "delete_clip",

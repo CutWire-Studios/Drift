@@ -2087,6 +2087,11 @@ bool splitClipAtOffsetMin(Clip &head, Clip &tail, TimeUs offset, TimeUs minEdgeU
     tail.fadeInUs = 0;
     tail.animIn = ClipAnimation{};
     tail.audioFadeInUs = 0;
+    // A title's own in/out animation is the entrance and exit of the whole title, not of each
+    // piece, so it goes the same way as the body animation above: the first piece keeps the
+    // entrance and the last the exit. The loop stays on both, since it plays throughout.
+    head.textStyle.animation.out = TextAnimationSlot{};
+    tail.textStyle.animation.in = TextAnimationSlot{};
     head.fadeInUs = qMin(head.fadeInUs, head.timelineDuration);
     tail.fadeOutUs = qMin(tail.fadeOutUs, tail.timelineDuration);
     // Key times are relative to the clip's own start, so the tail — which now starts `offset`
