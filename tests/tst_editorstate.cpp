@@ -7160,9 +7160,9 @@ void EditorStateTest::textStyleBlendModeKeyframesAndEffects()
     QCOMPARE(previewedSpy.count(), 1);
     QCOMPARE(previewedSpy.first().at(2).toStringList(),
              QStringList({QStringLiteral("positionX"), QStringLiteral("positionY")}));
-    const QList<drift::KeyframePointView> xKeys = state.selectedClipData().keyframes.positionX.points;
-    QVERIFY(!xKeys.isEmpty());
-    QCOMPARE(xKeys.first().value, 100.0);
+    // Static, so the drag moves the static value and makes no key.
+    QVERIFY(state.selectedClipData().keyframes.positionX.points.isEmpty());
+    QCOMPARE(state.propertyValueAt(track, clip, QStringLiteral("positionX"), 0.0, 0.0), 100.0);
     state.commitPreviewDrag();
     QVERIFY(clipDataSpy.count() >= 1);
 
@@ -7439,10 +7439,8 @@ void EditorStateTest::keyframeClearRestoresStaticHome()
     state.setClipKeyframe(track, clip, x, 2.0, 100.0);
     state.setPlayheadSeconds(1.0);
     state.keyframes()->clearProperties(track, clip, {x});
-    const QList<drift::KeyframePointView> xKeys = state.clipKeyframes(track, clip, x);
-    QCOMPARE(xKeys.size(), 1);
-    QCOMPARE(xKeys.first().seconds, 0.0);
-    QVERIFY(qAbs(xKeys.first().value - 50.0) < 1e-6);
+    QCOMPARE(state.clipKeyframes(track, clip, x).size(), 0);
+    QVERIFY(qAbs(state.propertyValueAt(track, clip, x, 1.0, 0.0) - 50.0) < 1e-6);
 
     state.addEffect(track, clip, QStringLiteral("adjust.contrast"));
     state.setClipKeyframe(track, clip, contrast, 0.0, 0.2);
@@ -10918,17 +10916,19 @@ void EditorStateTest::linkedScaleKeyframesUndoTogether()
     state.keyframes()->addKeysAt(track, clip, scaleProps, 1.0);
     state.keyframes()->addKeysAt(track, clip, scaleProps, 2.0);
     state.setPlayheadSeconds(1.0);
+    const double widthShown = state.propertyValueAt(track, clip, QStringLiteral("scaleX"), 1.0, 0.0);
+    const double heightShown = state.propertyValueAt(track, clip, QStringLiteral("scaleY"), 1.0, 0.0);
     state.keyframes()->clearProperties(track, clip, scaleProps);
-    QCOMPARE(state.clipKeyframes(track, clip, QStringLiteral("scaleX")).size(), 1);
-    QCOMPARE(state.clipKeyframes(track, clip, QStringLiteral("scaleY")).size(), 1);
-    QVERIFY(!keyAt(QStringLiteral("scaleX"), 0.0).isEmpty());
-    QVERIFY(!keyAt(QStringLiteral("scaleY"), 0.0).isEmpty());
+    QCOMPARE(state.clipKeyframes(track, clip, QStringLiteral("scaleX")).size(), 0);
+    QCOMPARE(state.clipKeyframes(track, clip, QStringLiteral("scaleY")).size(), 0);
+    QCOMPARE(state.propertyValueAt(track, clip, QStringLiteral("scaleX"), 1.0, 0.0), widthShown);
+    QCOMPARE(state.propertyValueAt(track, clip, QStringLiteral("scaleY"), 1.0, 0.0), heightShown);
     state.undo();
     QVERIFY(!keyAt(QStringLiteral("scaleX"), 2.0).isEmpty());
     QVERIFY(!keyAt(QStringLiteral("scaleY"), 2.0).isEmpty());
     state.redo();
-    QCOMPARE(state.clipKeyframes(track, clip, QStringLiteral("scaleX")).size(), 1);
-    QCOMPARE(state.clipKeyframes(track, clip, QStringLiteral("scaleY")).size(), 1);
+    QCOMPARE(state.clipKeyframes(track, clip, QStringLiteral("scaleX")).size(), 0);
+    QCOMPARE(state.clipKeyframes(track, clip, QStringLiteral("scaleY")).size(), 0);
 }
 
 void EditorStateTest::movingAKeyframeKeepsItsShapeAndRefusesCollisions()
@@ -14514,13 +14514,15 @@ void EditorStateTest::volumeIsAnAnimatedPropertyOnAudioClips()
     state.project()->tracks()[0].clips.append(clip);
     state.selectClip(0, 0);
 
-    // Unkeyed, and a lone key at the origin, both read as "not animated" — that is the base
-    // value, not a curve, and it is the same rule every other property follows.
+    // Unset, and a static level, both read as "not animated": neither has a key.
     QVERIFY(!state.clipAnimatedProperties(0, 0).contains(QStringLiteral("volume")));
-    state.setClipKeyframe(0, 0, QStringLiteral("volume"), 0.0, 1.0);
+    state.setClipPropertyValue(0, 0, QStringLiteral("volume"), 0.0, 0.5);
     QVERIFY(!state.clipAnimatedProperties(0, 0).contains(QStringLiteral("volume")));
 
-    // A second key is a real ramp, so the lane has something to draw.
+    // One key is enough to animate it, the same rule every other property follows.
+    state.setClipKeyframe(0, 0, QStringLiteral("volume"), 0.0, 1.0);
+    QVERIFY(state.clipAnimatedProperties(0, 0).contains(QStringLiteral("volume")));
+
     state.setClipKeyframe(0, 0, QStringLiteral("volume"), 2.0, 0.25);
     QVERIFY(state.clipAnimatedProperties(0, 0).contains(QStringLiteral("volume")));
 
@@ -20011,10 +20013,10 @@ void EditorStateTest::trackingFollowClipOffsetsTransformKeys()
     // Removing the target takes the baked motion with it, leaving the follower at its own pose.
     state.tracking()->removeTarget(0, 0, id, QStringLiteral("follower"));
     const drift::Clip *restored = fx.clipById(QStringLiteral("follower"));
-    QCOMPARE(restored->positionX.keyframes().size(), 1);
-    QCOMPARE(restored->positionY.keyframes().size(), 1);
-    QVERIFY(qAbs(restored->positionX.keyframes().first().value - 200.0) < 1e-6);
-    QVERIFY(qAbs(restored->positionY.keyframes().first().value - 100.0) < 1e-6);
+    QVERIFY(!restored->positionX.isAnimated());
+    QVERIFY(!restored->positionY.isAnimated());
+    QVERIFY(qAbs(restored->positionX.staticValue() - 200.0) < 1e-6);
+    QVERIFY(qAbs(restored->positionY.staticValue() - 100.0) < 1e-6);
 }
 
 namespace {
@@ -20071,8 +20073,8 @@ void EditorStateTest::trackingStabilizeClipHoldsTheAnchor()
     // Removing the target puts the clip back on its rest pose.
     state.tracking()->removeTarget(QStringLiteral("clip-0"), id, QStringLiteral("clip-0"));
     host = fx.clipById(QStringLiteral("clip-0"));
-    QCOMPARE(host->positionX.keyframes().size(), 1);
-    QCOMPARE(host->positionY.keyframes().size(), 1);
+    QVERIFY(!host->positionX.isAnimated());
+    QVERIFY(!host->positionY.isAnimated());
     QVERIFY(qAbs(host->positionX.evaluateAt(10 * fx.frame) - W / 2.0) < 1e-6);
     QVERIFY(qAbs(host->positionY.evaluateAt(10 * fx.frame) - H / 2.0) < 1e-6);
     QVERIFY(host->motionTrackers.first().targets.isEmpty());

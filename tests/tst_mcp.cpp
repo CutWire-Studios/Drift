@@ -540,7 +540,7 @@ void McpTest::catalogOpsIncludeWhen()
     QVERIFY2(compactSize < 30500, qPrintable(QString::number(compactSize)));
     const qsizetype briefSize = QJsonDocument(drift::mcp::catalogPayload({.brief = true, .guide = {}, .endpoints = {}}))
                                     .toJson(QJsonDocument::Compact).size();
-    QVERIFY2(briefSize < 14500, qPrintable(QString::number(briefSize))); // raise for the bake, animation, timeline, teleprompter, mask, generator, text script, title template, beat-sync, preserve pitch, chapter, repair and voice isolation ops
+    QVERIFY2(briefSize < 15000, qPrintable(QString::number(briefSize))); // raise for the bake, animation, timeline, teleprompter, mask, generator, text script, title template, beat-sync, preserve pitch, chapter, repair, voice isolation and playhead keyframe ops
 
     const QJsonObject cat = drift::mcp::catalogPayload({.brief = {}, .guide = true, .endpoints = true});
     const QJsonArray boxes = cat.value(QStringLiteral("toolboxes")).toArray();
@@ -7522,13 +7522,14 @@ void McpTest::setKeyframesKeepsOnlyTheKeysGiven()
     QVERIFY2(qAbs(keys.at(1).toObject().value(QStringLiteral("seconds")).toDouble() - 0.5) < 1e-3, shown.constData());
     QCOMPARE(wrote.value(QStringLiteral("written")).toObject().value(QStringLiteral("positionY")).toInt(), 2);
 
-    // replace:false is still the way to add to what is there.
+    // replace:false is still the way to add to what is there. The QJsonValue keeps the pair nested:
+    // some Clang versions copy a lone QJsonArray in braces instead of wrapping it.
     QVERIFY(dispatcher
                 .applyOne(QStringLiteral("set_keyframes"),
                           {{QStringLiteral("clip"), id},
                            {QStringLiteral("replace"), false},
                            {QStringLiteral("keys"), QJsonObject{{QStringLiteral("positionY"),
-                                                                 QJsonArray{QJsonArray{0.9, 100.0}}}}}})
+                                                                 QJsonArray{QJsonValue(QJsonArray{0.9, 100.0})}}}}})
                 .value(QStringLiteral("ok")).toBool());
     QCOMPARE(dispatcher
                  .applyOne(QStringLiteral("list_keyframes"),
@@ -7848,17 +7849,17 @@ void McpTest::bulkSmoothKeyframesAndUnlinkedTangents()
     QCOMPARE(keysOf("positionX").size(), 2);
     QCOMPARE(keysOf("positionX").at(0).toObject().value(QStringLiteral("outDy")).toDouble(), 0.0);
 
-    r = call("set_keyframes", {{QStringLiteral("keys"), QJsonObject{{QStringLiteral("positionX"), QJsonArray{QJsonArray{0.0, 9.0}}},
-                                                                    {QStringLiteral("nope.prop"), QJsonArray{QJsonArray{0.0, 1.0}}}}},
+    r = call("set_keyframes", {{QStringLiteral("keys"), QJsonObject{{QStringLiteral("positionX"), QJsonArray{QJsonValue(QJsonArray{0.0, 9.0})}},
+                                                                    {QStringLiteral("nope.prop"), QJsonArray{QJsonValue(QJsonArray{0.0, 1.0})}}}},
                                {QStringLiteral("replace"), true}});
     QVERIFY(!r.value(QStringLiteral("ok")).toBool());
     QCOMPARE(r.value(QStringLiteral("error")).toString(), QStringLiteral("bad_args"));
     QCOMPARE(keysOf("positionX").size(), 2);
     QCOMPARE(keysOf("positionX").at(0).toObject().value(QStringLiteral("value")).toDouble(), 5.0);
 
-    QVERIFY(!call("set_keyframes", {{QStringLiteral("keys"), QJsonObject{{QStringLiteral("positionX"), QJsonArray{QJsonArray{0.0}}}}}})
+    QVERIFY(!call("set_keyframes", {{QStringLiteral("keys"), QJsonObject{{QStringLiteral("positionX"), QJsonArray{QJsonValue(QJsonArray{0.0})}}}}})
                  .value(QStringLiteral("ok")).toBool());
-    QVERIFY(!call("set_keyframes", {{QStringLiteral("keys"), QJsonObject{{QStringLiteral("positionX"), QJsonArray{QJsonArray{0.0, 1.0}}}}},
+    QVERIFY(!call("set_keyframes", {{QStringLiteral("keys"), QJsonObject{{QStringLiteral("positionX"), QJsonArray{QJsonValue(QJsonArray{0.0, 1.0})}}}},
                                     {QStringLiteral("interpolation"), QStringLiteral("wobbly")}})
                  .value(QStringLiteral("ok")).toBool());
 
@@ -7971,7 +7972,7 @@ void McpTest::seekKeyframeWalksTheKeysOfAClip()
                                 {{QStringLiteral("clip"), clip},
                                  {QStringLiteral("keys"),
                                   QJsonObject{{QStringLiteral("positionX"), QJsonArray{QJsonArray{0.5, 1.0}, QJsonArray{2.0, 2.0}}},
-                                              {QStringLiteral("rotation"), QJsonArray{QJsonArray{1.0, 3.0}}}}}})
+                                              {QStringLiteral("rotation"), QJsonArray{QJsonValue(QJsonArray{1.0, 3.0})}}}}})
                 .value(QStringLiteral("ok")).toBool());
     auto seek = [&](const char *direction) {
         return dispatcher.applyOne(QStringLiteral("seek_keyframe"),
@@ -8097,15 +8098,21 @@ void McpTest::setVolumeRoundTrips()
     QVERIFY2(set.value(QStringLiteral("ok")).toBool(),
              qPrintable(QJsonDocument(set).toJson(QJsonDocument::Compact)));
     QCOMPARE(set.value(QStringLiteral("value")).toDouble(), 0.5);
-    QCOMPARE(set.value(QStringLiteral("volumeKeys")).toInt(), 1);
+    // Without `at` it is the clip's static level, so no key is made.
+    QCOMPARE(set.value(QStringLiteral("volumeKeys")).toInt(), 0);
+    QCOMPARE(state.propertyValueAt(state.selectedTrack(), state.selectedClip(), QStringLiteral("volume"), 0.0, 1.0), 0.5);
 
+    const QJsonObject keyed = dispatcher.applyOne(
+        QStringLiteral("set_volume"),
+        {{QStringLiteral("clip"), clip}, {QStringLiteral("value"), 0.25}, {QStringLiteral("at"), 1.0}});
+    QCOMPARE(keyed.value(QStringLiteral("volumeKeys")).toInt(), 1);
     const QJsonObject keys = dispatcher.applyOne(
         QStringLiteral("list_keyframes"),
         {{QStringLiteral("clip"), clip}, {QStringLiteral("prop"), QStringLiteral("volume")}});
     QVERIFY(keys.value(QStringLiteral("ok")).toBool());
     const QJsonArray points = keys.value(QStringLiteral("keys")).toArray();
     QCOMPARE(points.size(), 1);
-    QCOMPARE(points.at(0).toObject().value(QStringLiteral("value")).toDouble(), 0.5);
+    QCOMPARE(points.at(0).toObject().value(QStringLiteral("value")).toDouble(), 0.25);
 
     // Out of range is refused by the schema range before the mixer sees it.
     const QJsonObject loud = dispatcher.applyOne(
