@@ -5,16 +5,20 @@
 #include "engine/procedural/ProceduralDiagnostics.h"
 #include "engine/procedural/ProceduralSceneCache.h"
 #include "engine/render3d/models/GlModelRenderer.h"
+#include "engine/render3d/procedural/GlProceduralTargets.h"
 #include "engine/render3d/procedural/ProceduralRequest.h"
 
 #include <QOpenGLContext>
 #include <QOpenGLShaderProgram>
+#include <QScopeGuard>
+#include <QVarLengthArray>
 #include <QVector2D>
 #include <QVector3D>
 #include <QVector4D>
 
 #include <algorithm>
 #include <cmath>
+#include <string_view>
 
 namespace drift::gl {
 namespace {
@@ -231,6 +235,520 @@ GLenum primitiveFor(ProceduralMesh::Topology topology)
     return GL_TRIANGLES;
 }
 
+// The picture a mesh entry names, uploaded on first use. 0 when the request does not carry it.
+GLuint packageTexture(GlRuntime &rt, QOpenGLExtraFunctions *gl, const ProceduralRequest &request, const std::string &name)
+{
+    auto &cache = rt.procedurals;
+    for (auto it = cache.textures.begin(); it != cache.textures.end(); ++it) {
+        if (it->name == name && it->sourceHash == request.sourceHash) {
+            cache.textures.splice(cache.textures.begin(), cache.textures, it);
+            it->lastUsed = cache.draws;
+            return it->texture;
+        }
+    }
+    const auto image = request.textures.constFind(QString::fromStdString(name));
+    if (image == request.textures.constEnd() || image->isNull())
+        return 0;
+    ProceduralTextureGpu gpu;
+    gpu.sourceHash = request.sourceHash;
+    gpu.name = name;
+    gpu.texture = uploadTexture(gl, *image);
+    gpu.lastUsed = cache.draws;
+    gpu.bytes = size_t(image->width()) * size_t(image->height()) * 4 * 4 / 3; // the mip chain adds a third
+    gl->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+    gl->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+    gl->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+    gl->glGenerateMipmap(GL_TEXTURE_2D);
+    cache.textureBytes += gpu.bytes;
+    cache.textures.push_front(std::move(gpu));
+    return cache.textures.front().texture;
+}
+
+void evictTextures(GlRuntime &rt, QOpenGLExtraFunctions *gl)
+{
+    auto &cache = rt.procedurals;
+    while (cache.textureBytes > cache.kMaxTextureBytes && cache.textures.back().lastUsed != cache.draws) {
+        gl->glDeleteTextures(1, &cache.textures.back().texture);
+        cache.textureBytes -= cache.textures.back().bytes;
+        cache.textures.pop_back();
+    }
+}
+
+// The rest of the state a draw changes, beyond what GlStateGuard covers.
+struct PassStateGuard
+{
+    QOpenGLExtraFunctions *gl;
+    bool es;
+    GLboolean pointSize = GL_TRUE;
+    GLint blendFunc[4] = {};
+    GLfloat clearColor[4] = {};
+
+    explicit PassStateGuard(QOpenGLExtraFunctions *g)
+        : gl(g)
+        , es(QOpenGLContext::currentContext() && QOpenGLContext::currentContext()->isOpenGLES())
+    {
+        if (!es)
+            pointSize = gl->glIsEnabled(kProgramPointSize);
+        gl->glGetIntegerv(GL_BLEND_SRC_RGB, &blendFunc[0]);
+        gl->glGetIntegerv(GL_BLEND_DST_RGB, &blendFunc[1]);
+        gl->glGetIntegerv(GL_BLEND_SRC_ALPHA, &blendFunc[2]);
+        gl->glGetIntegerv(GL_BLEND_DST_ALPHA, &blendFunc[3]);
+        gl->glGetFloatv(GL_COLOR_CLEAR_VALUE, clearColor);
+        if (!es)
+            gl->glEnable(kProgramPointSize);
+    }
+
+    ~PassStateGuard()
+    {
+        if (!pointSize)
+            gl->glDisable(kProgramPointSize);
+        gl->glBlendFuncSeparate(GLenum(blendFunc[0]), GLenum(blendFunc[1]), GLenum(blendFunc[2]), GLenum(blendFunc[3]));
+        gl->glClearColor(clearColor[0], clearColor[1], clearColor[2], clearColor[3]);
+    }
+};
+
+// What a pass is seen through. `proj` always puts the picture's top row at clip y = -1, so every
+// framebuffer is stored top row first and uv = ndc * 0.5 + 0.5 finds the same place in all of them.
+struct PassCamera
+{
+    QMatrix4x4 view;
+    QMatrix4x4 proj;
+    QMatrix4x4 invViewProj; // clip to world
+    QVector3D eye;
+    bool mirrored = false; // front faces wind the other way
+};
+
+struct PassSurface
+{
+    GLuint framebuffer = 0;
+    QSize size;       // px drawn
+    QSize resolution; // u_renderResolution: `size` before supersampling
+    std::array<float, 4> clear{0, 0, 0, 0}; // straight alpha
+};
+
+struct SceneTarget
+{
+    const ProceduralTarget *spec = nullptr;
+    ProceduralTargetGpu *gpu = nullptr;
+    bool written = false; // this frame; until then it holds what some earlier frame left in it
+};
+
+// What every pass of one clip shares.
+struct ClipDraw
+{
+    GlRuntime &rt;
+    QOpenGLExtraFunctions *gl;
+    const ProceduralRequest &request;
+    const ProceduralScene &scene;
+    QString sourceHash;
+    PipelineAux aux{};
+    drift::GpuEffectDefinition packageUniforms{};
+    QMatrix4x4 model{};
+    bool floatBuffers = false;
+    bool bindsTextures = false;
+    QVarLengthArray<SceneTarget, 8> targets{};
+    GLuint mainColor = 0; // "@main": 0 until the main pass is done
+    GLuint mainDepth = 0;
+
+    SceneTarget *findTarget(std::string_view name)
+    {
+        for (SceneTarget &target : targets) {
+            if (target.spec->name == name)
+                return &target;
+        }
+        return nullptr;
+    }
+};
+
+// The texture behind a name in ProceduralMeshEntry::textures, 0 for none.
+GLuint textureNamed(ClipDraw &draw, const std::string &name)
+{
+    if (!name.starts_with('@'))
+        return packageTexture(draw.rt, draw.gl, draw.request, name);
+    std::string_view source = std::string_view(name).substr(1);
+    const bool depth = source.ends_with(".depth");
+    if (depth)
+        source.remove_suffix(6);
+    if (source == "main")
+        return depth ? (draw.mainColor ? draw.mainDepth : 0) : draw.mainColor;
+    const SceneTarget *target = draw.findTarget(source);
+    if (!target || !target->written)
+        return 0;
+    return depth ? target->gpu->depthTexture : target->gpu->colorTexture;
+}
+
+// Every sampler of the program gets a texture, named by the entry or not, so none is left reading
+// what the previous mesh had bound. The units fit: linking fails for a program with more samplers
+// than the context has units.
+void bindTextures(ClipDraw &draw, const UserProgram &program, const ProceduralMeshEntry &entry)
+{
+    for (size_t unit = 0; unit < program.samplers.size(); ++unit) {
+        const auto &[sampler, location] = program.samplers[unit];
+        // First, so an upload binds here and not over the previous sampler's texture.
+        draw.gl->glActiveTexture(GLenum(GL_TEXTURE0 + unit));
+        const auto named = entry.textures.find(sampler);
+        GLuint texture = named == entry.textures.end() ? 0 : textureNamed(draw, named->second);
+        if (!texture)
+            texture = transparentTexture(draw.rt, draw.gl);
+        draw.gl->glBindTexture(GL_TEXTURE_2D, texture);
+        draw.gl->glUniform1i(location, GLint(unit));
+    }
+}
+
+void unbindTextures(QOpenGLExtraFunctions *gl, const UserProgram &program)
+{
+    for (size_t unit = 0; unit < program.samplers.size(); ++unit) {
+        gl->glActiveTexture(GLenum(GL_TEXTURE0 + unit));
+        gl->glBindTexture(GL_TEXTURE_2D, 0);
+    }
+    gl->glActiveTexture(GL_TEXTURE0);
+}
+
+void applyDrawState(QOpenGLExtraFunctions *gl, const ProceduralDrawState &state)
+{
+    // With the test disabled GL does not write depth either, so an untested entry that writes it
+    // passes always instead.
+    if (state.depthTest || state.depthWrite)
+        gl->glEnable(GL_DEPTH_TEST);
+    else
+        gl->glDisable(GL_DEPTH_TEST);
+    gl->glDepthFunc(state.depthTest ? GL_LESS : GL_ALWAYS);
+    gl->glDepthMask(state.depthWrite ? GL_TRUE : GL_FALSE);
+    if (state.cull == ProceduralDrawState::Cull::None) {
+        gl->glDisable(GL_CULL_FACE);
+    } else {
+        gl->glEnable(GL_CULL_FACE);
+        gl->glCullFace(state.cull == ProceduralDrawState::Cull::Back ? GL_BACK : GL_FRONT);
+    }
+    // Shaders emit straight alpha; the framebuffer collects premultiplied colour, which is what the
+    // resolve expects. That holds for None too, so blending stays on for its multiply.
+    gl->glEnable(GL_BLEND);
+    switch (state.blend) {
+    case ProceduralDrawState::Blend::Alpha:
+        gl->glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+        break;
+    case ProceduralDrawState::Blend::Add:
+        gl->glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE, GL_ZERO, GL_ONE);
+        break;
+    case ProceduralDrawState::Blend::None:
+        gl->glBlendFuncSeparate(GL_SRC_ALPHA, GL_ZERO, GL_ONE, GL_ZERO);
+        break;
+    }
+}
+
+// Clears `surface` and draws the entries `select` picks into it, seen through `camera`. Runs inside
+// a GlStateGuard and a PassStateGuard; leaves the default framebuffer bound.
+template <typename Select>
+void drawEntries(ClipDraw &draw, const PassCamera &camera, const PassSurface &surface, const Select &select)
+{
+    GlRuntime &rt = draw.rt;
+    QOpenGLExtraFunctions *gl = draw.gl;
+    const ProceduralRequest &request = draw.request;
+    const ProceduralScene &scene = draw.scene;
+
+    gl->glBindFramebuffer(GL_FRAMEBUFFER, surface.framebuffer);
+    gl->glViewport(0, 0, surface.size.width(), surface.size.height());
+    const float alpha = surface.clear[3];
+    gl->glClearColor(surface.clear[0] * alpha, surface.clear[1] * alpha, surface.clear[2] * alpha, alpha);
+    gl->glDepthMask(GL_TRUE);
+    gl->glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    // Front faces come out as gl_FrontFacing == true for the outward (v1-v0)x(v2-v0) winding, which
+    // is clockwise once the canvas's top-first row order is accounted for.
+    gl->glFrontFace(camera.mirrored ? GL_CCW : GL_CW);
+
+    for (size_t i = 0; i < scene.meshes.size(); ++i) {
+        const ProceduralMeshEntry &entry = scene.meshes[i];
+        if (!entry.mesh || entry.mesh->vertexCount() == 0 || !select(entry))
+            continue;
+        const ProceduralMesh &mesh = *entry.mesh;
+
+        const QString shaderName = QString::fromStdString(entry.shader);
+        const auto pair = request.shaders.constFind(shaderName);
+        if (pair == request.shaders.constEnd()) {
+            const QString key = draw.sourceHash + QLatin1Char('/') + shaderName;
+            if (!rt.userPrograms.count(key)) {
+                UserProgram missing;
+                missing.log = QStringLiteral("shader '%1' is not part of package '%2'")
+                                  .arg(shaderName, request.packageId);
+                drift::ProceduralDiagnostics::shared().setShader(
+                    request.sourceHash, entry.shader, {false, missing.log.toStdString()});
+                rt.userPrograms.emplace(key, std::move(missing));
+            }
+            continue;
+        }
+        const UserProgram *user = rt.compileUserProgram(draw.sourceHash, shaderName, pair->vert, pair->frag);
+        if (!user)
+            continue;
+        QOpenGLShaderProgram *program = user->program.get();
+
+        const MeshShape shape(mesh);
+        const std::uint64_t hash = i < scene.meshHashes.size() && scene.meshHashes[i]
+                                       ? scene.meshHashes[i]
+                                       : proceduralMeshHash(mesh);
+        ProceduralMeshGpu &gpu = acquireMesh(rt, gl, hash, mesh, shape);
+
+        applyDrawState(gl, entry.state);
+        program->bind();
+        setPackageUniforms(program, draw.packageUniforms, request.uniforms, request.projectSize,
+                           request.sourceTimeUs, 0.0, &draw.aux);
+        program->setUniformValue("u_model", draw.model);
+        program->setUniformValue("u_view", camera.view);
+        program->setUniformValue("u_proj", camera.proj);
+        program->setUniformValue("u_invViewProj", camera.invViewProj);
+        program->setUniformValue("u_normalMatrix", draw.model.normalMatrix());
+        program->setUniformValue("u_cameraPos", camera.eye);
+        program->setUniformValue("u_renderResolution",
+                                 QVector2D(float(surface.resolution.width()), float(surface.resolution.height())));
+        program->setUniformValue("u_floatBuffers", draw.floatBuffers ? 1.f : 0.f);
+        setLights(program, scene, draw.model);
+        setMeshUniforms(gl, program, entry);
+        if (draw.bindsTextures)
+            bindTextures(draw, *user, entry);
+
+        gl->glBindVertexArray(vaoFor(gl, gpu, mesh, shape, *user));
+        if (!shape.normal)
+            gl->glVertexAttrib3f(1, 0.f, 0.f, 0.f);
+        if (!shape.uv)
+            gl->glVertexAttrib2f(2, 0.f, 0.f);
+        if (!shape.color)
+            gl->glVertexAttrib4f(3, 1.f, 1.f, 1.f, 1.f);
+        for (int slot = 0; slot < user->customNames.size(); ++slot) {
+            bool provided = false;
+            for (size_t c = 0; c < mesh.custom.size(); ++c) {
+                provided = provided || (shape.custom[c] && mesh.custom[c].name == user->customNames[slot].toStdString());
+            }
+            if (!provided)
+                gl->glVertexAttrib4f(GLuint(user->customLocations[slot]), 0.f, 0.f, 0.f, 0.f);
+        }
+        if (!shape.instances) {
+            for (int column = 0; column < 4; ++column) {
+                gl->glVertexAttrib4f(GLuint(12 + column), column == 0 ? 1.f : 0.f, column == 1 ? 1.f : 0.f,
+                                     column == 2 ? 1.f : 0.f, column == 3 ? 1.f : 0.f);
+            }
+        }
+
+        const GLenum primitive = primitiveFor(mesh.topology);
+        const GLsizei instances = shape.instances ? GLsizei(mesh.instanceCount()) : 1;
+        if (!mesh.indices.empty()) {
+            gl->glDrawElementsInstanced(primitive, GLsizei(mesh.indices.size()), GL_UNSIGNED_INT, nullptr, instances);
+        } else {
+            gl->glDrawArraysInstanced(primitive, 0, GLsizei(mesh.vertexCount()), instances);
+        }
+        gl->glBindVertexArray(0);
+        if (draw.bindsTextures)
+            unbindTextures(gl, *user);
+        program->release();
+    }
+    QOpenGLFramebufferObject::bindDefault();
+}
+
+bool drawnIn(const ProceduralMeshEntry &entry, const std::string &pass)
+{
+    const std::vector<std::string> &passes = entry.state.passes;
+    return passes.empty() ? pass == "main" : std::find(passes.begin(), passes.end(), pass) != passes.end();
+}
+
+// u_view * u_model takes script space to the pixels the projection starts from, and u_proj takes
+// those to clip space. Evaluation happens in project px; the render scale only enters through
+// u_view, so a half-size preview is the full-size picture shrunk.
+PassCamera mainCamera(const ProceduralRequest &request, const QSize &canvasSize, const QMatrix4x4 &viewProjection)
+{
+    PassCamera out;
+    if (request.ownCamera()) {
+        const ProceduralSceneCamera &camera = request.scene->camera;
+        out.view = fromColumnMajor(proceduralcam::lookAt(camera.eye, camera.target, camera.up));
+        const float aspect = float(request.projectSize.width()) / float(std::max(1, request.projectSize.height()));
+        // The layer is stored top row first, so the picture is flipped here, once, rather than
+        // asking every shader to.
+        out.proj.scale(1.f, -1.f, 1.f);
+        out.proj *= fromColumnMajor(proceduralcam::perspective(camera.fov, aspect, camera.nearPlane, camera.farPlane));
+        out.eye = QVector3D(camera.eye[0], camera.eye[1], camera.eye[2]);
+    } else {
+        QMatrix4x4 toRender;
+        toRender.scale(float(request.renderScale));
+        out.view = viewProjection * toRender;
+        out.proj.translate(-1.f, -1.f);
+        out.proj.scale(2.f / float(canvasSize.width()), 2.f / float(canvasSize.height()));
+        bool invertible = false;
+        const QVector4D eye = out.view.inverted(&invertible).map(QVector4D(0.f, 0.f, 1.f, 0.f));
+        out.eye = invertible && std::abs(eye.w()) > 1e-9f
+                      ? eye.toVector3DAffine()
+                      : QVector3D(float(request.projectSize.width()) * 0.5f, float(request.projectSize.height()) * 0.5f,
+                                  -float(request.pose3d.perspective / std::max(1e-6, request.renderScale)));
+    }
+    out.invViewProj = (out.proj * out.view).inverted();
+    return out;
+}
+
+// A pass's own camera is written in script space, as lights are, so it moves with the clip.
+PassCamera passCamera(const ProceduralPassCamera &camera, const PassCamera &main, const QMatrix4x4 &model,
+                      const QSize &size)
+{
+    if (camera.kind == ProceduralPassCamera::Kind::Main)
+        return main;
+
+    if (camera.kind == ProceduralPassCamera::Kind::Mirror) {
+        // Reflecting the world in front of the view works whatever the view is; in world mode it is
+        // a whole projection, so there is no eye space to reflect in.
+        const QVector3D point = model.map(QVector3D(camera.point[0], camera.point[1], camera.point[2]));
+        const QVector3D n =
+            model.mapVector(QVector3D(camera.normal[0], camera.normal[1], camera.normal[2])).normalized();
+        const float d = 2.f * QVector3D::dotProduct(point, n);
+        const QMatrix4x4 reflect(1.f - 2.f * n.x() * n.x(), -2.f * n.x() * n.y(), -2.f * n.x() * n.z(), d * n.x(),
+                                 -2.f * n.y() * n.x(), 1.f - 2.f * n.y() * n.y(), -2.f * n.y() * n.z(), d * n.y(),
+                                 -2.f * n.z() * n.x(), -2.f * n.z() * n.y(), 1.f - 2.f * n.z() * n.z(), d * n.z(),
+                                 0.f, 0.f, 0.f, 1.f);
+        PassCamera out = main;
+        out.view = main.view * reflect;
+        out.invViewProj = reflect * main.invViewProj; // a reflection is its own inverse
+        out.eye = reflect.map(main.eye);
+        out.mirrored = !main.mirrored;
+        return out;
+    }
+
+    PassCamera out;
+    const ProceduralSceneCamera &look = camera.look;
+    const float n = look.nearPlane;
+    const float f = look.farPlane;
+    out.proj.scale(1.f, -1.f, 1.f);
+    QVector3D eye(look.eye[0], look.eye[1], look.eye[2]);
+    QMatrix4x4 view = fromColumnMajor(proceduralcam::lookAt(look.eye, look.target, look.up));
+    if (camera.kind == ProceduralPassCamera::Kind::LookAt) {
+        out.proj *= fromColumnMajor(proceduralcam::perspective(look.fov, float(size.width()) / float(size.height()), n, f));
+    } else if (camera.kind == ProceduralPassCamera::Kind::Ortho) {
+        out.proj *= QMatrix4x4(2.f / camera.orthoWidth, 0.f, 0.f, 0.f,
+                               0.f, 2.f / camera.orthoHeight, 0.f, 0.f,
+                               0.f, 0.f, 2.f / (f - n), -(f + n) / (f - n),
+                               0.f, 0.f, 0.f, 1.f);
+    } else {
+        view = fromColumnMajor(camera.view);
+        const QMatrix4x4 proj = fromColumnMajor(camera.proj);
+        out.proj *= proj;
+        // The eye is the point a perspective sends to infinity; a parallel projection has none.
+        const QVector4D centre = (proj * view).inverted().map(QVector4D(0.f, 0.f, 1.f, 0.f));
+        eye = std::abs(centre.w()) > 1e-9f ? centre.toVector3DAffine() : view.inverted().map(QVector3D());
+    }
+    out.view = view * model.inverted();
+    out.eye = model.map(eye);
+    out.invViewProj = (out.proj * out.view).inverted();
+    return out;
+}
+
+// The 2x2 box of the clip resolve, keeping the colour premultiplied and in whatever range it has.
+constexpr const char *kDownsampleFrag = R"(#version 330 core
+in vec2 v_texCoord;
+out vec4 fragColor;
+uniform sampler2D u_currentTexture;
+uniform vec2 u_texel; // 1/srcSize
+void main() {
+    vec4 c = texture(u_currentTexture, v_texCoord + u_texel * vec2(-0.5, -0.5));
+    c += texture(u_currentTexture, v_texCoord + u_texel * vec2( 0.5, -0.5));
+    c += texture(u_currentTexture, v_texCoord + u_texel * vec2(-0.5,  0.5));
+    c += texture(u_currentTexture, v_texCoord + u_texel * vec2( 0.5,  0.5));
+    fragColor = c * 0.25;
+}
+)";
+
+// scene:output: exposure and tone map over the resolved colour, then a dither of under one 8-bit
+// step that depends on the pixel alone, so an export repeats exactly.
+constexpr const char *kFinishFrag = R"(#version 330 core
+in vec2 v_texCoord;
+out vec4 fragColor;
+uniform sampler2D u_currentTexture;
+uniform vec2 u_texel;  // 1/srcSize
+uniform float u_taps;  // 1 = single sample, 2 = 2x2 box
+uniform float u_exposure;
+uniform float u_aces;
+void main() {
+    vec4 c;
+    if (u_taps > 1.5) {
+        c  = texture(u_currentTexture, v_texCoord + u_texel * vec2(-0.5, -0.5));
+        c += texture(u_currentTexture, v_texCoord + u_texel * vec2( 0.5, -0.5));
+        c += texture(u_currentTexture, v_texCoord + u_texel * vec2(-0.5,  0.5));
+        c += texture(u_currentTexture, v_texCoord + u_texel * vec2( 0.5,  0.5));
+        c *= 0.25;
+    } else {
+        c = texture(u_currentTexture, v_texCoord);
+    }
+    // The upper bound keeps a half-float overflow from turning into inf / inf below.
+    vec3 rgb = clamp((c.a > 0.0 ? c.rgb / c.a : vec3(0.0)) * u_exposure, 0.0, 65504.0);
+    if (u_aces > 0.5)
+        rgb = rgb * (2.51 * rgb + 0.03) / (rgb * (2.43 * rgb + 0.59) + 0.14);
+    float noise = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+    fragColor = vec4(clamp(rgb, 0.0, 1.0) + (noise - 0.5) / 255.0, clamp(c.a, 0.0, 1.0));
+}
+)";
+
+void drawFullscreen(GlRuntime &rt, QOpenGLExtraFunctions *gl, QOpenGLShaderProgram *program, const GlTarget &source,
+                    const GlTarget &dest)
+{
+    dest.fbo->bind();
+    gl->glViewport(0, 0, dest.width, dest.height);
+    program->bind();
+    program->setUniformValue("u_currentTexture", 0);
+    program->setUniformValue("u_texel", QVector2D(1.f / float(source.width), 1.f / float(source.height)));
+    gl->glActiveTexture(GL_TEXTURE0);
+    gl->glBindTexture(GL_TEXTURE_2D, source.texture());
+    gl->glBindVertexArray(rt.vao);
+    gl->glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+    gl->glBindVertexArray(0);
+    gl->glBindTexture(GL_TEXTURE_2D, 0);
+    program->release();
+    dest.fbo->release();
+}
+
+GlTarget downsampled(GlRuntime &rt, QOpenGLExtraFunctions *gl, const GlTarget &source, const QSize &size)
+{
+    QOpenGLShaderProgram *program =
+        rt.builtinProgram(QStringLiteral("procedural_downsample"), kQuadVertexShader, kDownsampleFrag);
+    GlTarget out = program ? rt.acquireTarget(size.width(), size.height(), false, source.floatColor) : GlTarget{};
+    if (!out.isValid())
+        return {};
+    gl->glDisable(GL_BLEND);
+    gl->glDisable(GL_DEPTH_TEST);
+    gl->glDisable(GL_CULL_FACE);
+    drawFullscreen(rt, gl, program, source, out);
+    return out;
+}
+
+GlTarget finished(GlRuntime &rt, QOpenGLExtraFunctions *gl, const GlTarget &source, const QSize &size, bool supersample,
+                  const ProceduralOutput &output)
+{
+    QOpenGLShaderProgram *program =
+        rt.builtinProgram(QStringLiteral("procedural_finish"), kQuadVertexShader, kFinishFrag);
+    GlTarget out = program ? rt.acquireTarget(size.width(), size.height()) : GlTarget{};
+    if (!out.isValid())
+        return {};
+    program->bind();
+    program->setUniformValue("u_taps", supersample ? 2.f : 1.f);
+    program->setUniformValue("u_exposure", output.exposure);
+    program->setUniformValue("u_aces", output.tonemap == ProceduralOutput::Tonemap::Aces ? 1.f : 0.f);
+    drawFullscreen(rt, gl, program, source, out);
+    return out;
+}
+
+// Shaders sample "@main" between texels; pooled targets come with nearest filtering.
+void filterLinear(QOpenGLExtraFunctions *gl, GLuint texture)
+{
+    gl->glBindTexture(GL_TEXTURE_2D, texture);
+    gl->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    gl->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    gl->glBindTexture(GL_TEXTURE_2D, 0);
+}
+
+// Once per package revision, beside its shaders' logs. A shader's name has no colon, so the entry
+// cannot collide with one.
+void warnNoFloatTargets(GlRuntime &rt, const ProceduralRequest &request, const QString &sourceHash)
+{
+    const QString key = sourceHash + QLatin1String("/scene:output");
+    if (rt.userPrograms.count(key))
+        return;
+    UserProgram note;
+    note.log = QStringLiteral("this GPU cannot draw to float targets: HDR colour is stored in 8 bits and clips at 1.0");
+    drift::ProceduralDiagnostics::shared().setShader(request.sourceHash, "scene:output", {true, note.log.toStdString()});
+    rt.userPrograms.emplace(key, std::move(note));
+}
+
 } // namespace
 
 void destroyGlProcedurals(GlRuntime &rt, QOpenGLExtraFunctions *gl)
@@ -241,6 +759,11 @@ void destroyGlProcedurals(GlRuntime &rt, QOpenGLExtraFunctions *gl)
     cache.lru.clear();
     cache.index.clear();
     cache.totalBytes = 0;
+    for (const ProceduralTextureGpu &texture : cache.textures)
+        gl->glDeleteTextures(1, &texture.texture);
+    cache.textures.clear();
+    cache.textureBytes = 0;
+    destroyProceduralTargets(rt, gl);
 }
 
 GlTarget drawProceduralClip(GlRuntime &rt, QOpenGLExtraFunctions *gl, const ProceduralRequest &request,
@@ -250,9 +773,9 @@ GlTarget drawProceduralClip(GlRuntime &rt, QOpenGLExtraFunctions *gl, const Proc
     if (!gl || !request.scene || canvasSize.isEmpty() || request.scene->meshes.empty())
         return {};
     const ProceduralScene &scene = *request.scene;
-    const bool ownCamera = request.ownCamera();
-    if (ownCamera)
+    if (request.ownCamera())
         depthOut = nullptr;
+    ++rt.procedurals.draws;
 
     const int outW = canvasSize.width();
     const int outH = canvasSize.height();
@@ -260,187 +783,166 @@ GlTarget drawProceduralClip(GlRuntime &rt, QOpenGLExtraFunctions *gl, const Proc
     const int drawW = supersample ? outW * 2 : outW;
     const int drawH = supersample ? outH * 2 : outH;
 
-    GLuint depthTexture = 0;
-    GlTarget scratch = rt.acquireTarget(drawW, drawH, /*wantDepth=*/!depthOut);
-    if (!scratch.isValid())
-        return {};
-    if (depthOut) {
-        depthTexture = modelClipDepthTexture(rt, gl, drawW, drawH);
-        scratch.fbo->bind();
-        gl->glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, depthTexture, 0);
-        if (gl->glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
-            gl->glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, 0, 0);
-            scratch.fbo->release();
-            rt.releaseTarget(std::move(scratch));
-            return drawProceduralClip(rt, gl, request, canvasSize, viewProjection, nullptr, globalAudio);
-        }
-        scratch.fbo->release();
+    ClipDraw draw{rt, gl, request, scene, QString::fromStdString(request.sourceHash)};
+    draw.aux.frameRate = request.frameRate;
+    draw.aux.globalAudio = globalAudio;
+    draw.packageUniforms.regionParams = request.regionParams;
+    if (!request.ownCamera())
+        draw.model = request.model;
+
+    bool wantsFloat = scene.output.hdr;
+    for (const ProceduralTarget &target : scene.targets)
+        wantsFloat = wantsFloat || target.format == ProceduralTarget::Format::Rgba16F;
+    draw.floatBuffers = wantsFloat && rt.supportsFloatTargets();
+    if (wantsFloat && !draw.floatBuffers)
+        warnNoFloatTargets(rt, request, draw.sourceHash);
+    const bool floatMain = scene.output.hdr && draw.floatBuffers;
+
+    bool readsMainDepth = false;
+    bool paintsWithoutDepth = false;
+    for (const ProceduralMeshEntry &entry : scene.meshes) {
+        draw.bindsTextures = draw.bindsTextures || !entry.textures.empty();
+        for (const auto &[sampler, source] : entry.textures)
+            readsMainDepth = readsMainDepth || source == "@main.depth";
+        paintsWithoutDepth = paintsWithoutDepth || !entry.state.depthWrite;
     }
+    bool hasAfterPass = false;
+    for (const ProceduralPass &pass : scene.passes) {
+        const bool after = pass.stage == ProceduralPass::Stage::After;
+        hasAfterPass = hasAfterPass || after;
+        paintsWithoutDepth = paintsWithoutDepth || (after && pass.target.empty());
+    }
+
+    GlTarget scratch;
+    GlTarget picture; // main at canvas size, for the after passes and then as they leave it
+    bool depthAttached = false;
     const auto detachDepth = [&] {
-        if (!depthTexture)
+        if (!depthAttached)
             return;
         scratch.fbo->bind();
         gl->glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, 0, 0);
         scratch.fbo->release();
+        depthAttached = false;
     };
+    const auto cleanup = qScopeGuard([&] {
+        detachDepth();
+        rt.releaseTarget(std::move(scratch));
+        rt.releaseTarget(std::move(picture));
+        for (const SceneTarget &target : draw.targets)
+            releaseProceduralTarget(target.gpu);
+        evictMeshes(rt, gl);
+        evictTextures(rt, gl);
+        trimProceduralTargets(rt, gl);
+    });
 
-    // u_view * u_model takes script space to the pixels the projection starts from, and u_proj takes
-    // those to clip space. Evaluation happens in project px; the render scale only enters through
-    // u_view, so a half-size preview is the full-size picture shrunk.
-    QMatrix4x4 model = request.model;
-    QMatrix4x4 view;
-    QMatrix4x4 proj;
-    QVector3D cameraPos;
-    if (ownCamera) {
-        const ProceduralSceneCamera &camera = scene.camera;
-        model = QMatrix4x4();
-        view = fromColumnMajor(proceduralcam::lookAt(camera.eye, camera.target, camera.up));
-        const float aspect = float(request.projectSize.width()) / float(std::max(1, request.projectSize.height()));
-        // The layer is stored top row first, so the picture is flipped here, once, rather than
-        // asking every shader to.
-        proj = QMatrix4x4();
-        proj.scale(1.f, -1.f, 1.f);
-        proj *= fromColumnMajor(proceduralcam::perspective(camera.fov, aspect, camera.nearPlane, camera.farPlane));
-        cameraPos = QVector3D(camera.eye[0], camera.eye[1], camera.eye[2]);
-    } else {
-        QMatrix4x4 toRender;
-        toRender.scale(float(request.renderScale));
-        view = viewProjection * toRender;
-        proj.translate(-1.f, -1.f);
-        proj.scale(2.f / float(outW), 2.f / float(outH));
-        bool invertible = false;
-        const QVector4D eye = view.inverted(&invertible).map(QVector4D(0.f, 0.f, 1.f, 0.f));
-        cameraPos = invertible && std::abs(eye.w()) > 1e-9f
-                        ? eye.toVector3DAffine()
-                        : QVector3D(float(request.projectSize.width()) * 0.5f, float(request.projectSize.height()) * 0.5f,
-                                    -float(request.pose3d.perspective / std::max(1e-6, request.renderScale)));
+    const bool depthTextureWanted = depthOut || readsMainDepth;
+    GLuint depthTexture = 0;
+    scratch = rt.acquireTarget(drawW, drawH, /*wantDepth=*/!depthTextureWanted, floatMain);
+    if (!scratch.isValid())
+        return {};
+    if (depthTextureWanted) {
+        depthTexture = modelClipDepthTexture(rt, gl, drawW, drawH);
+        scratch.fbo->bind();
+        gl->glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, depthTexture, 0);
+        const bool complete = gl->glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
+        scratch.fbo->release();
+        depthAttached = true;
+        if (!complete) {
+            // No depth textures here: draw with a plain depth buffer, and the clip does not occlude.
+            detachDepth();
+            rt.releaseTarget(std::move(scratch));
+            depthTexture = 0;
+            depthOut = nullptr;
+            scratch = rt.acquireTarget(drawW, drawH, /*wantDepth=*/true, floatMain);
+            if (!scratch.isValid())
+                return {};
+        }
     }
 
-    PipelineAux aux;
-    aux.frameRate = request.frameRate;
-    aux.globalAudio = globalAudio;
-    drift::GpuEffectDefinition packageUniforms;
-    packageUniforms.regionParams = request.regionParams;
-    const QString sourceHash = QString::fromStdString(request.sourceHash);
+    for (const ProceduralTarget &target : scene.targets) {
+        const bool explicitSize = target.width > 0 && target.height > 0;
+        ProceduralTargetSpec spec;
+        spec.width = explicitSize ? target.width : std::max(1, qRound(outW * target.scale));
+        spec.height = explicitSize ? target.height : std::max(1, qRound(outH * target.scale));
+        spec.color = target.format != ProceduralTarget::Format::Depth;
+        spec.floatColor = target.format == ProceduralTarget::Format::Rgba16F && draw.floatBuffers;
+        spec.depth = target.depth || !spec.color;
+        ProceduralTargetGpu *gpu = acquireProceduralTarget(rt, gl, spec);
+        if (!gpu)
+            return {};
+        draw.targets.append({&target, gpu});
+    }
+
+    const PassCamera camera = mainCamera(request, canvasSize, viewProjection);
+    const auto runTargetPass = [&](const ProceduralPass &pass) {
+        SceneTarget *target = draw.findTarget(pass.target);
+        if (!target)
+            return;
+        const QSize size(target->gpu->width, target->gpu->height);
+        target->written = false; // not readable while it is being drawn into
+        drawEntries(draw, passCamera(pass.camera, camera, draw.model, size),
+                    PassSurface{target->gpu->fbo, size, size, pass.clear},
+                    [&pass](const ProceduralMeshEntry &entry) { return drawnIn(entry, pass.name); });
+        target->written = true;
+    };
 
     {
         GlStateGuard guard(gl);
-        const bool es = QOpenGLContext::currentContext() && QOpenGLContext::currentContext()->isOpenGLES();
-        const GLboolean pointSize = es ? GL_TRUE : gl->glIsEnabled(kProgramPointSize);
-        GLint blendFunc[4];
-        gl->glGetIntegerv(GL_BLEND_SRC_RGB, &blendFunc[0]);
-        gl->glGetIntegerv(GL_BLEND_DST_RGB, &blendFunc[1]);
-        gl->glGetIntegerv(GL_BLEND_SRC_ALPHA, &blendFunc[2]);
-        gl->glGetIntegerv(GL_BLEND_DST_ALPHA, &blendFunc[3]);
-        scratch.fbo->bind();
-        gl->glViewport(0, 0, drawW, drawH);
-        gl->glClearColor(0.f, 0.f, 0.f, 0.f);
-        gl->glDepthMask(GL_TRUE);
-        gl->glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-        gl->glEnable(GL_DEPTH_TEST);
-        gl->glDepthFunc(GL_LESS);
-        // No culling: a script's plane should be visible from both sides. Front faces still come
-        // out as gl_FrontFacing == true for the outward (v1-v0)x(v2-v0) winding, which is clockwise
-        // once the canvas's top-first row order is accounted for.
-        gl->glDisable(GL_CULL_FACE);
-        gl->glFrontFace(GL_CW);
-        // Shaders emit straight alpha; blending it into the transparent scratch leaves premultiplied
-        // colour, which is what the resolve expects.
-        gl->glEnable(GL_BLEND);
-        gl->glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
-        if (!es)
-            gl->glEnable(kProgramPointSize);
-
-        for (size_t i = 0; i < scene.meshes.size(); ++i) {
-            const ProceduralMeshEntry &entry = scene.meshes[i];
-            if (!entry.mesh || entry.mesh->vertexCount() == 0)
-                continue;
-            const ProceduralMesh &mesh = *entry.mesh;
-
-            const QString shaderName = QString::fromStdString(entry.shader);
-            const auto pair = request.shaders.constFind(shaderName);
-            if (pair == request.shaders.constEnd()) {
-                const QString key = sourceHash + QLatin1Char('/') + shaderName;
-                if (!rt.userPrograms.count(key)) {
-                    UserProgram missing;
-                    missing.log = QStringLiteral("shader '%1' is not part of package '%2'")
-                                      .arg(shaderName, request.packageId);
-                    drift::ProceduralDiagnostics::shared().setShader(
-                        request.sourceHash, entry.shader, {false, missing.log.toStdString()});
-                    rt.userPrograms.emplace(key, std::move(missing));
-                }
-                continue;
-            }
-            const UserProgram *user = rt.compileUserProgram(sourceHash, shaderName, pair->vert, pair->frag);
-            if (!user)
-                continue;
-            QOpenGLShaderProgram *program = user->program.get();
-
-            const MeshShape shape(mesh);
-            const std::uint64_t hash = i < scene.meshHashes.size() && scene.meshHashes[i]
-                                           ? scene.meshHashes[i]
-                                           : proceduralMeshHash(mesh);
-            ProceduralMeshGpu &gpu = acquireMesh(rt, gl, hash, mesh, shape);
-
-            program->bind();
-            setPackageUniforms(program, packageUniforms, request.uniforms, request.projectSize,
-                               request.sourceTimeUs, 0.0, &aux);
-            program->setUniformValue("u_model", model);
-            program->setUniformValue("u_view", view);
-            program->setUniformValue("u_proj", proj);
-            program->setUniformValue("u_normalMatrix", model.normalMatrix());
-            program->setUniformValue("u_cameraPos", cameraPos);
-            program->setUniformValue("u_renderResolution", QVector2D(float(outW), float(outH)));
-            setLights(program, scene, model);
-            setMeshUniforms(gl, program, entry);
-
-            gl->glBindVertexArray(vaoFor(gl, gpu, mesh, shape, *user));
-            if (!shape.normal)
-                gl->glVertexAttrib3f(1, 0.f, 0.f, 0.f);
-            if (!shape.uv)
-                gl->glVertexAttrib2f(2, 0.f, 0.f);
-            if (!shape.color)
-                gl->glVertexAttrib4f(3, 1.f, 1.f, 1.f, 1.f);
-            for (int slot = 0; slot < user->customNames.size(); ++slot) {
-                bool provided = false;
-                for (size_t c = 0; c < mesh.custom.size(); ++c) {
-                    provided = provided || (shape.custom[c] && mesh.custom[c].name == user->customNames[slot].toStdString());
-                }
-                if (!provided)
-                    gl->glVertexAttrib4f(GLuint(user->customLocations[slot]), 0.f, 0.f, 0.f, 0.f);
-            }
-            if (!shape.instances) {
-                for (int column = 0; column < 4; ++column) {
-                    gl->glVertexAttrib4f(GLuint(12 + column), column == 0 ? 1.f : 0.f, column == 1 ? 1.f : 0.f,
-                                         column == 2 ? 1.f : 0.f, column == 3 ? 1.f : 0.f);
-                }
-            }
-
-            const GLenum primitive = primitiveFor(mesh.topology);
-            const GLsizei instances = shape.instances ? GLsizei(mesh.instanceCount()) : 1;
-            if (!mesh.indices.empty()) {
-                gl->glDrawElementsInstanced(primitive, GLsizei(mesh.indices.size()), GL_UNSIGNED_INT, nullptr, instances);
-            } else {
-                gl->glDrawArraysInstanced(primitive, 0, GLsizei(mesh.vertexCount()), instances);
-            }
-            gl->glBindVertexArray(0);
-            program->release();
+        PassStateGuard passGuard(gl);
+        for (const ProceduralPass &pass : scene.passes) {
+            if (pass.stage == ProceduralPass::Stage::Before)
+                runTargetPass(pass);
         }
 
-        if (!es && !pointSize)
-            gl->glDisable(kProgramPointSize);
-        gl->glBlendFuncSeparate(GLenum(blendFunc[0]), GLenum(blendFunc[1]), GLenum(blendFunc[2]), GLenum(blendFunc[3]));
-        scratch.fbo->release();
-    }
-    evictMeshes(rt, gl);
+        static const std::string kMain = "main";
+        drawEntries(draw, camera, PassSurface{scratch.fbo->handle(), QSize(drawW, drawH), canvasSize},
+                    [](const ProceduralMeshEntry &entry) { return drawnIn(entry, kMain); });
+        detachDepth();
 
-    detachDepth();
+        if (hasAfterPass) {
+            if (supersample) {
+                picture = downsampled(rt, gl, scratch, canvasSize);
+                rt.releaseTarget(std::move(scratch));
+            } else {
+                picture = std::move(scratch);
+            }
+            if (!picture.isValid())
+                return {};
+            filterLinear(gl, picture.texture());
+            draw.mainColor = picture.texture();
+            draw.mainDepth = depthTexture;
+        }
+        for (const ProceduralPass &pass : scene.passes) {
+            if (pass.stage != ProceduralPass::Stage::After)
+                continue;
+            if (!pass.target.empty()) {
+                runTargetPass(pass);
+                continue;
+            }
+            GlTarget next = rt.acquireTarget(outW, outH, /*wantDepth=*/true, floatMain);
+            if (!next.isValid())
+                return {};
+            drawEntries(draw, passCamera(pass.camera, camera, draw.model, canvasSize),
+                        PassSurface{next.fbo->handle(), canvasSize, canvasSize, pass.clear},
+                        [&pass](const ProceduralMeshEntry &entry) { return drawnIn(entry, pass.name); });
+            rt.releaseTarget(std::move(picture));
+            picture = std::move(next);
+            filterLinear(gl, picture.texture());
+            draw.mainColor = picture.texture();
+        }
+    }
+
     if (depthTexture && depthOut) {
-        GlTarget depth = packModelClipDepth(rt, gl, depthTexture, canvasSize, supersample);
+        GlTarget depth = packModelClipDepth(rt, gl, depthTexture, canvasSize, supersample, paintsWithoutDepth);
         if (depth.isValid())
             *depthOut = std::move(depth);
     }
-    return resolveModelClipScratch(rt, gl, std::move(scratch), canvasSize, supersample);
+    GlTarget &result = hasAfterPass ? picture : scratch;
+    const bool downsample = supersample && !hasAfterPass;
+    const ProceduralOutput &output = scene.output;
+    if (output.hdr || output.tonemap != ProceduralOutput::Tonemap::None || output.exposure != 1.f)
+        return finished(rt, gl, result, canvasSize, downsample, output);
+    return resolveModelClipScratch(rt, gl, std::move(result), canvasSize, downsample);
 }
 
 } // namespace drift::gl

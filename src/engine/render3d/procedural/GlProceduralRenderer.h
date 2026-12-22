@@ -23,6 +23,9 @@ namespace drift::gl {
 // cameraViewProjection and the 3D view give it); with `depthOut`, the depth the shaders produced
 // (including any gl_FragDepth) is packed for the compositor's depth test like a model's.
 //
+// The scene's passes run around the main one (ProceduralScene::passes). Every framebuffer holds
+// premultiplied colour with the picture's top row first, and that is what "@name" and "@main" sample.
+//
 // Invalid on failure, which the compositor reads as "draw nothing". Shader compile failures are
 // recorded in ProceduralDiagnostics. GL thread only.
 GlTarget drawProceduralClip(GlRuntime &rt, QOpenGLExtraFunctions *gl, const ProceduralRequest &request,

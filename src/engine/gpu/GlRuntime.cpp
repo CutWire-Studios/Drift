@@ -3536,6 +3536,18 @@ const UserProgram *GlRuntime::compileUserProgram(const QString &sourceHash, cons
         result.ok = false;
     } else {
         result.log = program->log().trimmed();
+        if (QOpenGLExtraFunctions *gl = functions()) {
+            GLint uniforms = 0;
+            gl->glGetProgramiv(program->programId(), GL_ACTIVE_UNIFORMS, &uniforms);
+            for (GLint i = 0; i < uniforms; ++i) {
+                char name[256] = {};
+                GLint size = 0;
+                GLenum type = 0;
+                gl->glGetActiveUniform(program->programId(), GLuint(i), sizeof(name), nullptr, &size, &type, name);
+                if (type == GL_SAMPLER_2D && size == 1 && !drift::isReservedGpuUniform(QString::fromLatin1(name)))
+                    result.samplers.emplace_back(name, program->uniformLocation(name));
+            }
+        }
         result.program = std::move(program);
         result.ok = true;
     }
@@ -4325,6 +4337,8 @@ GLuint uploadRgba8(QOpenGLExtraFunctions *gl, int width, int height, const void 
     return tex;
 }
 
+} // namespace
+
 GLuint transparentTexture(GlRuntime &rt, QOpenGLExtraFunctions *gl)
 {
     if (!rt.sharedTransparentTexture) {
@@ -4333,6 +4347,8 @@ GLuint transparentTexture(GlRuntime &rt, QOpenGLExtraFunctions *gl)
     }
     return rt.sharedTransparentTexture;
 }
+
+namespace {
 
 // An image param's picture, re-uploaded when the file's mtime changes. Unreadable files and
 // missing paths show transparent black.

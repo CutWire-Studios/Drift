@@ -1,9 +1,1223 @@
 #include <QtTest>
 
+#include "data/procedural-render/LegacyProceduralRenderer.h"
+
+#include "engine/procedural/ProceduralDiagnostics.h"
+#include "engine/render3d/procedural/GlProceduralRenderer.h"
+#include "engine/render3d/procedural/ProceduralRequest.h"
+#include "engine/render3d/scene/EditorView3d.h"
+#include "engine/render3d/scene/SceneCamera3d.h"
+
+#include <QCryptographicHash>
+#include <QMatrix4x4>
+
+#include <cmath>
+#include <functional>
+
+using namespace drift;
+
+namespace {
+
+constexpr int W = 160;
+constexpr int H = 90;
+
+const QString kWorldVert = QStringLiteral(R"(#version 330 core
+in vec3 a_position;
+in vec2 a_uv;
+uniform mat4 u_model;
+uniform mat4 u_view;
+uniform mat4 u_proj;
+out vec3 v_world;
+out vec2 v_uv;
+void main()
+{
+    vec4 world = u_model * vec4(a_position, 1.0);
+    v_world = world.xyz;
+    v_uv = a_uv;
+    gl_Position = u_proj * u_view * world;
+}
+)");
+
+// Covers the framebuffer with a quad from -1 to 1, whatever the camera.
+const QString kScreenVert = QStringLiteral(R"(#version 330 core
+in vec3 a_position;
+out vec2 v_screen;
+void main()
+{
+    v_screen = a_position.xy * 0.5 + 0.5;
+    gl_Position = vec4(a_position.xy, 0.0, 1.0);
+}
+)");
+
+const QString kFlatFrag = QStringLiteral(R"(#version 330 core
+out vec4 fragColor;
+uniform vec4 color;
+void main() { fragColor = color; }
+)");
+
+// Green on front faces, blue when u_cameraPos is where the test says it is.
+const QString kFacingFrag = QStringLiteral(R"(#version 330 core
+out vec4 fragColor;
+uniform vec3 u_cameraPos;
+uniform vec3 expectedEye;
+void main()
+{
+    fragColor = vec4(0.0, gl_FrontFacing ? 1.0 : 0.0, distance(u_cameraPos, expectedEye) < 0.5 ? 1.0 : 0.0, 1.0);
+}
+)");
+
+const QString kPositionFrag = QStringLiteral(R"(#version 330 core
+in vec3 v_world;
+out vec4 fragColor;
+void main() { fragColor = vec4(v_world / 100.0, 1.0); }
+)");
+
+const QString kTexturedFrag = QStringLiteral(R"(#version 330 core
+in vec2 v_uv;
+out vec4 fragColor;
+uniform sampler2D image;
+void main() { fragColor = texture(image, v_uv); }
+)");
+
+// Targets hold premultiplied colour and shaders put out straight alpha.
+const QString kCopyFrag = QStringLiteral(R"(#version 330 core
+in vec2 v_screen;
+out vec4 fragColor;
+uniform sampler2D source;
+uniform float gain;
+uniform float bias;
+void main()
+{
+    vec4 c = texture(source, v_screen);
+    fragColor = vec4((c.a > 0.0 ? c.rgb / c.a : vec3(0.0)) * gain + bias, c.a);
+}
+)");
+
+const QString kFloatFlagFrag = QStringLiteral(R"(#version 330 core
+out vec4 fragColor;
+uniform float u_floatBuffers;
+void main() { fragColor = vec4(u_floatBuffers, 1.0 - u_floatBuffers, 0.0, 1.0); }
+)");
+
+// Green where the position rebuilt from depth is the one the geometry had, blue where there is none.
+const QString kUnprojectFrag = QStringLiteral(R"(#version 330 core
+in vec2 v_screen;
+out vec4 fragColor;
+uniform sampler2D depthMap;
+uniform sampler2D positions;
+uniform mat4 u_invViewProj;
+void main()
+{
+    float d = texture(depthMap, v_screen).r;
+    if (d >= 1.0) {
+        fragColor = vec4(0.0, 0.0, 1.0, 1.0);
+        return;
+    }
+    vec4 p = u_invViewProj * vec4(vec3(v_screen, d) * 2.0 - 1.0, 1.0);
+    vec3 expected = texture(positions, v_screen).xyz * 100.0;
+    fragColor = distance(p.xyz / p.w, expected) < 1.5 ? vec4(0.0, 1.0, 0.0, 1.0) : vec4(1.0, 0.0, 0.0, 1.0);
+}
+)");
+
+// docs/procedural.md, "Worked example".
+const QString kOrbVert = QStringLiteral(R"(#version 330 core
+in vec3 a_position;
+in vec3 a_normal;
+in mat4 a_instanceMatrix;
+
+uniform mat4 u_model;
+uniform mat4 u_view;
+uniform mat4 u_proj;
+uniform mat3 u_normalMatrix;
+
+out vec3 v_world;
+out vec3 v_normal;
+
+void main()
+{
+    vec4 world = u_model * a_instanceMatrix * vec4(a_position, 1.0);
+    v_world = world.xyz;
+    v_normal = normalize(u_normalMatrix * mat3(a_instanceMatrix) * a_normal);
+    gl_Position = u_proj * u_view * world;
+}
+)");
+
+const QString kOrbFrag = QStringLiteral(R"(#version 330 core
+in vec3 v_world;
+in vec3 v_normal;
+out vec4 fragColor;
+
+uniform vec3 u_cameraPos;
+uniform int u_lightCount;
+uniform vec3 u_lightPos[8];
+uniform vec3 u_lightColor[8];
+uniform vec3 u_lightParams[8];
+
+uniform vec3 tint;
+uniform float shininess;
+
+void main()
+{
+    vec3 n = normalize(v_normal);
+    if (!gl_FrontFacing)
+        n = -n;
+    vec3 v = normalize(u_cameraPos - v_world);
+    vec3 color = tint * 0.12;
+    for (int i = 0; i < 8; ++i) {
+        if (i >= u_lightCount)
+            break;
+        vec3 toLight = u_lightPos[i] - v_world;
+        float dist = length(toLight);
+        vec3 l = toLight / max(dist, 1e-4);
+        float range = u_lightParams[i].y;
+        float falloff = range > 0.0 ? clamp(1.0 - dist / range, 0.0, 1.0) : 1.0;
+        float diffuse = max(dot(n, l), 0.0);
+        float specular = pow(max(dot(n, normalize(l + v)), 0.0), shininess);
+        color += (tint * diffuse + vec3(specular)) * u_lightColor[i] * falloff;
+    }
+    fragColor = vec4(color, 1.0);
+}
+)");
+
+using MeshPtr = std::shared_ptr<const ProceduralMesh>;
+
+// Corners in order around the quad; wound so the front faces the default viewer (-Z).
+MeshPtr quad(const std::array<QVector3D, 4> &corners, float uvScale = 1.f)
+{
+    auto mesh = std::make_shared<ProceduralMesh>();
+    for (const QVector3D &c : corners)
+        mesh->position.insert(mesh->position.end(), {c.x(), c.y(), c.z()});
+    mesh->uv = {0.f, 0.f, 0.f, uvScale, uvScale, uvScale, uvScale, 0.f};
+    mesh->indices = {0, 1, 2, 0, 2, 3};
+    return mesh;
+}
+
+MeshPtr rect(float x0, float y0, float x1, float y1, float z = 0.f, float uvScale = 1.f)
+{
+    return quad({QVector3D(x0, y0, z), QVector3D(x0, y1, z), QVector3D(x1, y1, z), QVector3D(x1, y0, z)}, uvScale);
+}
+
+MeshPtr screenQuad()
+{
+    return rect(-1.f, -1.f, 1.f, 1.f);
+}
+
+ProceduralMeshEntry entry(MeshPtr mesh, const std::string &shader, std::vector<std::string> passes = {})
+{
+    ProceduralMeshEntry e;
+    e.mesh = std::move(mesh);
+    e.shader = shader;
+    e.state.passes = std::move(passes);
+    return e;
+}
+
+ProceduralMeshEntry flat(MeshPtr mesh, std::vector<float> color, std::vector<std::string> passes = {})
+{
+    ProceduralMeshEntry e = entry(std::move(mesh), "flat", std::move(passes));
+    e.uniforms["color"] = std::move(color);
+    return e;
+}
+
+ProceduralMeshEntry copyOf(const std::string &source, std::vector<std::string> passes = {}, float gain = 1.f,
+                           float bias = 0.f)
+{
+    ProceduralMeshEntry e = entry(screenQuad(), "copy", std::move(passes));
+    e.textures["source"] = source;
+    e.uniforms["gain"] = {gain};
+    e.uniforms["bias"] = {bias};
+    return e;
+}
+
+ProceduralTarget target(const std::string &name, double scale = 1.0,
+                        ProceduralTarget::Format format = ProceduralTarget::Format::Rgba8)
+{
+    ProceduralTarget t;
+    t.name = name;
+    t.scale = scale;
+    t.format = format;
+    return t;
+}
+
+ProceduralPass pass(const std::string &name, const std::string &targetName,
+                    ProceduralPass::Stage stage = ProceduralPass::Stage::Before)
+{
+    ProceduralPass p;
+    p.name = name;
+    p.target = targetName;
+    p.stage = stage;
+    return p;
+}
+
+struct Shot
+{
+    QImage color;
+    QImage depth;
+};
+
+// A clip on a project canvas, in one of the ways the compositor shows one:
+//   world  the default camera, for which project px on the z = 0 plane are canvas px
+//   own    a scene:camera placed to frame the canvas the same way
+//   orbit  the 3D workspace's view
+//   moved  world, with the clip dragged away from its default place
+struct Stage
+{
+    QString mode;
+    QSize project;
+    QSize canvas;
+    ProceduralScene scene;
+    ProceduralRequest request;
+    QMatrix4x4 viewProjection;
+    float eyeDistance = 0.f;
+
+    explicit Stage(const QString &modeName = QStringLiteral("world"), QSize projectSize = QSize(W, H), double scale = 1.0)
+        : mode(modeName)
+        , project(projectSize)
+        , canvas(QSizeF(projectSize * scale).toSize())
+    {
+        const QSizeF canvasF(canvas);
+        const SceneCamera3d camera = defaultSceneCamera(canvasF);
+        eyeDistance = float(defaultSceneCamera(QSizeF(project)).zoom);
+        if (mode == QLatin1String("orbit")) {
+            EditorView3d view;
+            view.target = QVector3D(float(canvas.width()) * 0.5f, float(canvas.height()) * 0.5f, 0.f);
+            view.yaw = 25.0;
+            view.pitch = 15.0;
+            view.distance = canvas.height() * 2.4;
+            viewProjection = editorViewProjection(view, canvasF, camera);
+        } else {
+            viewProjection = cameraViewProjection(camera, canvasF);
+        }
+        if (mode == QLatin1String("own")) {
+            const float cx = float(project.width()) * 0.5f;
+            const float cy = float(project.height()) * 0.5f;
+            scene.hasCamera = true;
+            scene.camera.eye = {cx, cy, -eyeDistance};
+            scene.camera.target = {cx, cy, 0.f};
+            scene.camera.fov = 2.f * std::atan(cy / eyeDistance);
+            scene.camera.nearPlane = 10.f;
+            scene.camera.farPlane = 5000.f;
+        }
+        if (mode == QLatin1String("moved"))
+            request.model.translate(8.f, 4.f, 0.f);
+        request.packageId = QStringLiteral("test.render");
+        request.sourceHash = "tst_proceduralrender";
+        request.shaders = {{QStringLiteral("orb"), {kOrbVert, kOrbFrag}},
+                           {QStringLiteral("flat"), {kWorldVert, kFlatFrag}},
+                           {QStringLiteral("facing"), {kWorldVert, kFacingFrag}},
+                           {QStringLiteral("position"), {kWorldVert, kPositionFrag}},
+                           {QStringLiteral("textured"), {kWorldVert, kTexturedFrag}},
+                           {QStringLiteral("screenflat"), {kScreenVert, kFlatFrag}},
+                           {QStringLiteral("copy"), {kScreenVert, kCopyFrag}},
+                           {QStringLiteral("floatflag"), {kScreenVert, kFloatFlagFrag}},
+                           {QStringLiteral("unproject"), {kScreenVert, kUnprojectFrag}}};
+        request.pose3d.perspective = camera.zoom;
+        request.renderScale = scale;
+        request.projectSize = project;
+        request.sourceTimeUs = 500'000;
+    }
+
+    ProceduralRequest finished() const
+    {
+        ProceduralRequest r = request;
+        r.scene = std::make_shared<ProceduralScene>(scene);
+        return r;
+    }
+
+    // World (project px) to clip space, the picture's top row at y = -1.
+    QMatrix4x4 clipMatrix() const
+    {
+        QMatrix4x4 m;
+        if (scene.hasCamera) {
+            const ProceduralSceneCamera &c = scene.camera;
+            m.scale(1.f, -1.f, 1.f);
+            m *= QMatrix4x4(proceduralcam::perspective(c.fov, float(project.width()) / float(project.height()), c.nearPlane,
+                                                       c.farPlane)
+                                .data())
+                     .transposed();
+            m *= QMatrix4x4(proceduralcam::lookAt(c.eye, c.target, c.up).data()).transposed();
+            return m;
+        }
+        m.translate(-1.f, -1.f);
+        m.scale(2.f / float(canvas.width()), 2.f / float(canvas.height()));
+        m *= viewProjection;
+        m.scale(float(request.renderScale));
+        return m;
+    }
+
+    QPoint pixel(const QVector3D &world) const
+    {
+        const QVector3D ndc = clipMatrix().map(world);
+        return QPoint(int(std::floor((ndc.x() * 0.5f + 0.5f) * float(canvas.width()))),
+                      int(std::floor((ndc.y() * 0.5f + 0.5f) * float(canvas.height()))));
+    }
+
+    QVector3D eye() const { return clipMatrix().inverted().map(QVector4D(0.f, 0.f, 1.f, 0.f)).toVector3DAffine(); }
+
+    using Draw = std::function<gl::GlTarget(gl::GlRuntime &, QOpenGLExtraFunctions *, const ProceduralRequest &,
+                                            const QSize &, const QMatrix4x4 &, gl::GlTarget *, const std::array<float, 3> &)>;
+
+    Shot render(bool wantDepth = false, const Draw &draw = gl::drawProceduralClip) const
+    {
+        Shot shot;
+        const ProceduralRequest r = finished();
+        gl::runtime().exec([&] {
+            gl::GlRuntime &rt = gl::runtime();
+            gl::GlTarget depth;
+            gl::GlTarget color = draw(rt, rt.functions(), r, canvas, viewProjection, wantDepth ? &depth : nullptr, {});
+            QCOMPARE(rt.functions()->glGetError(), GLenum(GL_NO_ERROR));
+            if (color.isValid())
+                shot.color = rt.readStraightTarget(color);
+            if (depth.isValid())
+                shot.depth = rt.readStraightTarget(depth);
+            rt.releaseTarget(std::move(color));
+            rt.releaseTarget(std::move(depth));
+        });
+        return shot;
+    }
+};
+
+QString pixelError(const QImage &image, QPoint at, const std::array<int, 4> &expected, int tolerance)
+{
+    if (!image.rect().contains(at))
+        return QStringLiteral("(%1, %2) is outside the %3x%4 picture").arg(at.x()).arg(at.y()).arg(image.width()).arg(image.height());
+    const QColor c = image.pixelColor(at);
+    const std::array<int, 4> actual{c.red(), c.green(), c.blue(), c.alpha()};
+    for (size_t i = 0; i < 4; ++i) {
+        if (std::abs(actual[i] - expected[i]) > tolerance) {
+            return QStringLiteral("(%1, %2) is rgba(%3, %4, %5, %6), expected rgba(%7, %8, %9, %10)")
+                .arg(at.x()).arg(at.y()).arg(actual[0]).arg(actual[1]).arg(actual[2]).arg(actual[3])
+                .arg(expected[0]).arg(expected[1]).arg(expected[2]).arg(expected[3]);
+        }
+    }
+    return {};
+}
+
+#define VERIFY_PIXEL(image, at, ...) \
+    do { \
+        const QString why = pixelError(image, at, std::array<int, 4>{__VA_ARGS__}, 2); \
+        QVERIFY2(why.isEmpty(), qPrintable(why)); \
+    } while (false)
+
+QByteArray hashOf(const QImage &image)
+{
+    return QCryptographicHash::hash(QByteArrayView(image.constBits(), image.sizeInBytes()), QCryptographicHash::Sha256)
+        .toHex()
+        .left(16);
+}
+
+int clampByte(double v)
+{
+    return int(std::lround(std::clamp(v, 0.0, 1.0) * 255.0));
+}
+
+double aces(double x)
+{
+    return std::clamp(x * (2.51 * x + 0.03) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
+}
+
+// The worked example of docs/procedural.md with its geometry built here: one lumpy sphere drawn as a
+// grid of instances under two point lights.
+void addOrbField(Stage &stage)
+{
+    auto orb = std::make_shared<ProceduralMesh>();
+    constexpr int kSegments = 24;
+    constexpr int kRings = 12;
+    for (int ring = 0; ring <= kRings; ++ring) {
+        const float phi = float(M_PI) * float(ring) / kRings;
+        for (int s = 0; s <= kSegments; ++s) {
+            const float theta = 2.f * float(M_PI) * float(s) / kSegments;
+            const QVector3D n(std::sin(phi) * std::cos(theta), std::cos(phi), std::sin(phi) * std::sin(theta));
+            const QVector3D p = n * (1.f + 0.25f * proceduralFbm(n.x() * 1.4f + 0.25f, n.y() * 1.4f, n.z() * 1.4f, 2, 2.f, 0.5f));
+            orb->position.insert(orb->position.end(), {p.x(), p.y(), p.z()});
+            orb->normal.insert(orb->normal.end(), {n.x(), n.y(), n.z()});
+        }
+    }
+    for (std::uint32_t ring = 0; ring < kRings; ++ring) {
+        for (std::uint32_t s = 0; s < kSegments; ++s) {
+            const std::uint32_t a = ring * (kSegments + 1) + s;
+            const std::uint32_t b = a + kSegments + 1;
+            orb->indices.insert(orb->indices.end(), {a, a + 1, b, a + 1, b + 1, b});
+        }
+    }
+    const float unit = float(stage.project.height()) / 1080.f;
+    const float cx = float(stage.project.width()) * 0.5f;
+    const float cy = float(stage.project.height()) * 0.5f;
+    constexpr int n = 6;
+    for (int j = 0; j < n; ++j) {
+        for (int i = 0; i < n; ++i) {
+            const float wave = std::sin(1.f + float(i + j) * 0.7f);
+            const float s = 45.f * unit * (0.85f + 0.15f * wave);
+            orb->instances.insert(orb->instances.end(),
+                                  {s, 0, 0, 0, 0, s, 0, 0, 0, 0, s, 0, cx + (float(i) - 2.5f) * 130.f * unit,
+                                   cy + (float(j) - 2.5f) * 130.f * unit, wave * 40.f * unit, 1.f});
+        }
+    }
+    ProceduralMeshEntry e = entry(orb, "orb");
+    e.uniforms["shininess"] = {28.f};
+    stage.scene.meshes.push_back(e);
+    const float reach = n * 130.f * unit * 0.5f;
+    for (int i = 0; i < 2; ++i) {
+        const float side = i ? -1.f : 1.f;
+        ProceduralLight light;
+        light.pos = {cx + side * std::cos(0.5f) * reach, cy + side * std::sin(0.5f) * reach * 0.6f, -220.f * unit};
+        light.color = i ? std::array<float, 3>{0.3f, 0.8f, 1.f} : std::array<float, 3>{1.f, 0.55f, 0.3f};
+        light.intensity = i ? 1.1f : 1.3f;
+        light.range = reach * 3.f;
+        stage.scene.lights.push_back(light);
+    }
+    stage.request.uniforms.insert(QStringLiteral("tint"), QStringLiteral("#4fa3ff"));
+}
+
+} // namespace
+
 class TestProceduralRender : public QObject
 {
     Q_OBJECT
+
+private slots:
+    void init();
+    void legacySceneMatchesReference_data();
+    void legacySceneMatchesReference();
+    void targetSampledAsColour_data();
+    void targetSampledAsColour();
+    void depthRebuildsWorldPositions_data();
+    void depthRebuildsWorldPositions();
+    void mirrorLandsOppositeThePlane_data();
+    void mirrorLandsOppositeThePlane();
+    void passCamerasShareTheOrientation_data();
+    void passCamerasShareTheOrientation();
+    void additiveDrawKeepsWhatIsBehind();
+    void blendNoneReplaces();
+    void depthStates();
+    void culling();
+    void afterPassesChain();
+    void afterPassMayDrawIntoATarget();
+    void unwrittenTargetIsTransparent();
+    void depthOutComesFromMain();
+    void hdrSurvivesToTheToneMap();
+    void toneMapWithoutHdr();
+    void rgba8Fallback();
+    void texturesRepeatAndMinify();
+    void missingTextureIsTransparent();
+    void glStateIsRestored();
+    void halfSizePreviewMatches();
+    void targetsArePooled();
+    void targetPoolIsCapped();
+    void failedTargetReleasesEverything();
+    void packageTexturesAreCached();
 };
+
+void TestProceduralRender::init()
+{
+    if (!gl::runtime().available())
+        QSKIP("GL unavailable");
+}
+
+void TestProceduralRender::legacySceneMatchesReference_data()
+{
+    QTest::addColumn<QString>("mode");
+    QTest::addColumn<QSize>("project");
+    QTest::addColumn<bool>("wantDepth");
+    QTest::newRow("world with depth") << "world" << QSize(480, 270) << true;
+    QTest::newRow("world") << "world" << QSize(480, 270) << false;
+    QTest::newRow("orbit with depth") << "orbit" << QSize(480, 270) << true;
+    QTest::newRow("own camera") << "own" << QSize(480, 270) << false;
+    QTest::newRow("own camera asked for depth") << "own" << QSize(480, 270) << true;
+    QTest::newRow("too large to supersample") << "world" << QSize(2048, 1152) << true;
+}
+
+void TestProceduralRender::legacySceneMatchesReference()
+{
+    QFETCH(QString, mode);
+    QFETCH(QSize, project);
+    QFETCH(bool, wantDepth);
+    Stage stage(mode, project);
+    addOrbField(stage);
+
+    const Shot reference = stage.render(wantDepth, gl::legacyref::drawProceduralClip);
+    const Shot actual = stage.render(wantDepth);
+    QCOMPARE(actual.color.size(), project);
+    int covered = 0;
+    for (int y = 0; y < project.height(); ++y) {
+        for (int x = 0; x < project.width(); ++x)
+            covered += qAlpha(actual.color.pixel(x, y)) != 0;
+    }
+    QVERIFY(covered > project.width() * project.height() / 50);
+    QCOMPARE(actual.depth.isNull(), !wantDepth || mode == QLatin1String("own"));
+    QVERIFY(actual.color == reference.color);
+    QVERIFY(actual.depth == reference.depth);
+    qInfo("colour %s depth %s", hashOf(actual.color).constData(),
+          actual.depth.isNull() ? "-" : hashOf(actual.depth).constData());
+}
+
+void TestProceduralRender::targetSampledAsColour_data()
+{
+    QTest::addColumn<QString>("mode");
+    QTest::addColumn<double>("scale");
+    QTest::addColumn<QSize>("size");
+    for (const char *mode : {"world", "own", "orbit"}) {
+        QTest::addRow("%s", mode) << QString(mode) << 1.0 << QSize();
+        QTest::addRow("%s half", mode) << QString(mode) << 0.5 << QSize();
+        QTest::addRow("%s explicit", mode) << QString(mode) << 1.0 << QSize(200, 64);
+    }
+}
+
+void TestProceduralRender::targetSampledAsColour()
+{
+    QFETCH(QString, mode);
+    QFETCH(double, scale);
+    QFETCH(QSize, size);
+    Stage stage(mode);
+    ProceduralTarget t = target("a", scale);
+    if (!size.isEmpty()) {
+        t.width = size.width();
+        t.height = size.height();
+    }
+    stage.scene.targets = {t};
+    stage.scene.passes = {pass("draw", "a")};
+    stage.scene.meshes = {flat(rect(10, 10, 60, 40), {1, 0, 0, 1}, {"draw"}), copyOf("@a")};
+
+    const QImage picture = stage.render().color;
+    VERIFY_PIXEL(picture, stage.pixel({35, 25, 0}), 255, 0, 0, 255);
+    VERIFY_PIXEL(picture, stage.pixel({35, 65, 0}), 0, 0, 0, 0);
+    VERIFY_PIXEL(picture, stage.pixel({125, 25, 0}), 0, 0, 0, 0);
+    VERIFY_PIXEL(picture, stage.pixel({125, 65, 0}), 0, 0, 0, 0);
+}
+
+void TestProceduralRender::depthRebuildsWorldPositions_data()
+{
+    QTest::addColumn<QString>("mode");
+    QTest::addColumn<double>("scale");
+    QTest::addColumn<bool>("mainDepth");
+    for (const char *mode : {"world", "own", "orbit", "moved"}) {
+        QTest::addRow("%s target depth", mode) << QString(mode) << 1.0 << false;
+        QTest::addRow("%s main depth", mode) << QString(mode) << 1.0 << true;
+    }
+    QTest::newRow("world half-size preview") << "world" << 0.5 << true;
+    QTest::newRow("own half-size preview") << "own" << 0.5 << true;
+}
+
+void TestProceduralRender::depthRebuildsWorldPositions()
+{
+    if (bool ok = false; !gl::runtime().exec([&] { ok = gl::runtime().supportsFloatTargets(); }) || !ok)
+        QSKIP("no float targets to record positions in");
+    QFETCH(QString, mode);
+    QFETCH(double, scale);
+    QFETCH(bool, mainDepth);
+    Stage stage(mode, QSize(W, H), scale);
+    const MeshPtr slope = quad({QVector3D(25, 20, -30), QVector3D(25, 70, 0), QVector3D(130, 70, 60), QVector3D(130, 20, 30)});
+    stage.scene.targets = {target("pos", 1.0, ProceduralTarget::Format::Rgba16F)};
+    stage.scene.passes = {pass("record", "pos")};
+    stage.scene.meshes = {entry(slope, "position", {"record"})};
+    ProceduralMeshEntry check = entry(screenQuad(), "unproject", {"main"});
+    check.textures = {{"positions", "@pos"}, {"depthMap", "@pos.depth"}};
+    if (mainDepth) {
+        stage.scene.meshes.push_back(flat(slope, {1, 1, 1, 1}));
+        stage.scene.passes.push_back(pass("check", "", ProceduralPass::Stage::After));
+        check.state.passes = {"check"};
+        check.textures["depthMap"] = "@main.depth";
+    }
+    stage.scene.meshes.push_back(check);
+
+    const QImage picture = stage.render().color;
+    const QVector3D moved = stage.request.model.map(QVector3D());
+    for (const float u : {0.15f, 0.5f, 0.85f}) {
+        for (const float v : {0.15f, 0.5f, 0.85f}) {
+            const QVector3D onSlope(25 + 105 * u, 20 + 50 * v, -30 + 60 * u + 30 * v);
+            VERIFY_PIXEL(picture, stage.pixel(onSlope + moved), 0, 255, 0, 255);
+        }
+    }
+    VERIFY_PIXEL(picture, QPoint(1, 1), 0, 0, 255, 255);
+}
+
+void TestProceduralRender::mirrorLandsOppositeThePlane_data()
+{
+    QTest::addColumn<QString>("mode");
+    for (const char *mode : {"world", "own", "orbit", "moved"})
+        QTest::newRow(mode) << QString(mode);
+}
+
+void TestProceduralRender::mirrorLandsOppositeThePlane()
+{
+    QFETCH(QString, mode);
+    Stage stage(mode);
+    const QVector3D moved = stage.request.model.map(QVector3D());
+    const float plane = W * 0.5f + moved.x();
+    const QVector3D object = QVector3D(40, 35, 10) + moved;
+    const QVector3D image(2.f * plane - object.x(), object.y(), object.z());
+    const QVector3D eye = stage.eye();
+
+    ProceduralPass reflect = pass("reflect", "m");
+    reflect.camera.kind = ProceduralPassCamera::Kind::Mirror;
+    reflect.camera.point = {W * 0.5f, 0, 0};
+    reflect.camera.normal = {2, 0, 0};
+    stage.scene.targets = {target("m")};
+    stage.scene.passes = {reflect};
+    ProceduralMeshEntry shape = entry(rect(20, 20, 60, 50, 10), "facing", {"reflect"});
+    shape.uniforms["expectedEye"] = {2.f * plane - eye.x(), eye.y(), eye.z()};
+    stage.scene.meshes = {shape, copyOf("@m")};
+
+    QImage picture = stage.render().color;
+    VERIFY_PIXEL(picture, stage.pixel(image), 0, 255, 255, 255);
+    VERIFY_PIXEL(picture, stage.pixel(object), 0, 0, 0, 0);
+
+    stage.scene.meshes[0].state.cull = ProceduralDrawState::Cull::Back;
+    picture = stage.render().color;
+    VERIFY_PIXEL(picture, stage.pixel(image), 0, 255, 255, 255);
+
+    stage.scene.meshes[0].state.cull = ProceduralDrawState::Cull::Front;
+    picture = stage.render().color;
+    VERIFY_PIXEL(picture, stage.pixel(image), 0, 0, 0, 0);
+}
+
+void TestProceduralRender::passCamerasShareTheOrientation_data()
+{
+    QTest::addColumn<QString>("mode");
+    QTest::addColumn<int>("kind");
+    for (const char *mode : {"world", "own", "moved"}) {
+        QTest::addRow("%s look-at", mode) << QString(mode) << int(ProceduralPassCamera::Kind::LookAt);
+        QTest::addRow("%s ortho", mode) << QString(mode) << int(ProceduralPassCamera::Kind::Ortho);
+        QTest::addRow("%s matrices", mode) << QString(mode) << int(ProceduralPassCamera::Kind::Matrices);
+    }
+}
+
+void TestProceduralRender::passCamerasShareTheOrientation()
+{
+    QFETCH(QString, mode);
+    QFETCH(int, kind);
+    Stage stage(mode);
+    ProceduralPass view = pass("view", "v");
+    ProceduralSceneCamera &look = view.camera.look;
+    view.camera.kind = ProceduralPassCamera::Kind(kind);
+    look.eye = {W * 0.5f, H * 0.5f, -200.f};
+    look.target = {W * 0.5f, H * 0.5f, 0.f};
+    look.fov = 2.f * std::atan(H * 0.5f / 200.f);
+    look.nearPlane = 1.f;
+    look.farPlane = 1000.f;
+    view.camera.orthoWidth = W;
+    view.camera.orthoHeight = H;
+    view.camera.view = proceduralcam::lookAt(look.eye, look.target, look.up);
+    view.camera.proj = proceduralcam::perspective(look.fov, float(W) / float(H), look.nearPlane, look.farPlane);
+    const QVector3D eye = stage.request.model.map(QVector3D(look.eye[0], look.eye[1], look.eye[2]));
+
+    stage.scene.targets = {target("v")};
+    stage.scene.passes = {view};
+    ProceduralMeshEntry shape = entry(rect(10, 10, 60, 40), "facing", {"view"});
+    shape.uniforms["expectedEye"] = {eye.x(), eye.y(), eye.z()};
+    stage.scene.meshes = {shape, copyOf("@v")};
+
+    // Seen by a camera of its own that moves with the clip, so the place on the canvas stays put.
+    const QImage picture = stage.render().color;
+    VERIFY_PIXEL(picture, QPoint(35, 25), 0, 255, 255, 255);
+    VERIFY_PIXEL(picture, QPoint(12, 12), 0, 255, 255, 255);
+    VERIFY_PIXEL(picture, QPoint(7, 7), 0, 0, 0, 0);
+    VERIFY_PIXEL(picture, QPoint(35, 65), 0, 0, 0, 0);
+    VERIFY_PIXEL(picture, QPoint(125, 25), 0, 0, 0, 0);
+}
+
+void TestProceduralRender::additiveDrawKeepsWhatIsBehind()
+{
+    Stage stage;
+    ProceduralMeshEntry glow = flat(rect(10, 10, 100, 80, 0), {0, 1, 0, 0.5f});
+    glow.state.blend = ProceduralDrawState::Blend::Add;
+    glow.state.depthWrite = false;
+    const ProceduralMeshEntry wall = flat(rect(40, 0, 160, 90, 0.5f), {1, 0, 0, 1});
+
+    stage.scene.meshes = {wall, glow};
+    QImage picture = stage.render().color;
+    VERIFY_PIXEL(picture, QPoint(70, 45), 255, 128, 0, 255);
+    VERIFY_PIXEL(picture, QPoint(130, 45), 255, 0, 0, 255);
+    // Light alone covers nothing.
+    QCOMPARE(picture.pixelColor(20, 45).alpha(), 0);
+
+    // Drawn first and in front, it must not stop the wall from being drawn.
+    stage.scene.meshes = {glow, wall};
+    picture = stage.render().color;
+    VERIFY_PIXEL(picture, QPoint(70, 45), 255, 0, 0, 255);
+}
+
+void TestProceduralRender::blendNoneReplaces()
+{
+    Stage stage;
+    ProceduralMeshEntry pane = flat(rect(40, 0, 100, 90, 0), {0, 1, 0, 0.5f});
+    stage.scene.meshes = {flat(rect(0, 0, 160, 90, 0.5f), {1, 0, 0, 1}), pane};
+    VERIFY_PIXEL(stage.render().color, QPoint(70, 45), 128, 128, 0, 255);
+
+    stage.scene.meshes[1].state.blend = ProceduralDrawState::Blend::None;
+    const QImage picture = stage.render().color;
+    VERIFY_PIXEL(picture, QPoint(70, 45), 0, 255, 0, 128);
+    VERIFY_PIXEL(picture, QPoint(130, 45), 255, 0, 0, 255);
+}
+
+void TestProceduralRender::depthStates()
+{
+    Stage stage;
+    const MeshPtr nearRect = rect(0, 0, 160, 90, -1);
+    const MeshPtr midRect = rect(0, 0, 160, 90, 0);
+    const MeshPtr farRect = rect(0, 0, 160, 90, 1);
+    const QPoint centre(80, 45);
+
+    stage.scene.meshes = {flat(nearRect, {1, 0, 0, 1}), flat(farRect, {0, 0, 1, 1})};
+    VERIFY_PIXEL(stage.render().color, centre, 255, 0, 0, 255);
+
+    // Untested, the far one paints over the near one, and still records its own depth.
+    stage.scene.meshes[1].state.depthTest = false;
+    VERIFY_PIXEL(stage.render().color, centre, 0, 0, 255, 255);
+    stage.scene.meshes.push_back(flat(midRect, {0, 1, 0, 1}));
+    VERIFY_PIXEL(stage.render().color, centre, 0, 255, 0, 255);
+
+    // Without the depth write the near one's depth stands and hides the middle one.
+    stage.scene.meshes[1].state.depthWrite = false;
+    VERIFY_PIXEL(stage.render().color, centre, 0, 0, 255, 255);
+}
+
+void TestProceduralRender::culling()
+{
+    for (const QString &mode : {QStringLiteral("world"), QStringLiteral("own")}) {
+        Stage stage(mode);
+        ProceduralMeshEntry front = flat(rect(0, 0, 80, 90), {1, 0, 0, 1});
+        // The same winding seen from behind.
+        ProceduralMeshEntry back = flat(quad({QVector3D(160, 0, 0), QVector3D(160, 90, 0), QVector3D(80, 90, 0), QVector3D(80, 0, 0)}),
+                                        {0, 1, 0, 1});
+        front.state.cull = back.state.cull = ProceduralDrawState::Cull::Back;
+        stage.scene.meshes = {front, back};
+        QImage picture = stage.render().color;
+        VERIFY_PIXEL(picture, QPoint(40, 45), 255, 0, 0, 255);
+        VERIFY_PIXEL(picture, QPoint(120, 45), 0, 0, 0, 0);
+
+        stage.scene.meshes[0].state.cull = stage.scene.meshes[1].state.cull = ProceduralDrawState::Cull::Front;
+        picture = stage.render().color;
+        VERIFY_PIXEL(picture, QPoint(40, 45), 0, 0, 0, 0);
+        VERIFY_PIXEL(picture, QPoint(120, 45), 0, 255, 0, 255);
+    }
+}
+
+void TestProceduralRender::afterPassesChain()
+{
+    for (const QString &mode : {QStringLiteral("world"), QStringLiteral("own")}) {
+        Stage stage(mode);
+        stage.scene.passes = {pass("lift", "", ProceduralPass::Stage::After), pass("halve", "", ProceduralPass::Stage::After)};
+        stage.scene.meshes = {flat(rect(10, 10, 60, 40), {0.5f, 0, 0, 1}), copyOf("@main", {"lift"}, 1.f, 0.25f),
+                              copyOf("@main", {"halve"}, 0.5f)};
+        QImage picture = stage.render().color;
+        VERIFY_PIXEL(picture, QPoint(35, 25), 96, 32, 32, 255);
+        VERIFY_PIXEL(picture, QPoint(35, 65), 0, 0, 0, 0);
+
+        std::swap(stage.scene.passes[0], stage.scene.passes[1]);
+        picture = stage.render().color;
+        VERIFY_PIXEL(picture, QPoint(35, 25), 128, 64, 64, 255);
+    }
+}
+
+void TestProceduralRender::afterPassMayDrawIntoATarget()
+{
+    Stage stage;
+    stage.scene.targets = {target("half", 0.5)};
+    stage.scene.passes = {pass("shrink", "half", ProceduralPass::Stage::After), pass("show", "", ProceduralPass::Stage::After)};
+    stage.scene.passes[0].clear = {0, 0, 1, 1};
+    ProceduralMeshEntry sum = copyOf("@half", {"show"});
+    ProceduralMeshEntry original = copyOf("@main", {"show"});
+    original.state.blend = ProceduralDrawState::Blend::Add;
+    original.state.depthTest = false;
+    stage.scene.meshes = {flat(rect(10, 10, 60, 40), {0.5f, 0, 0, 1}), copyOf("@main", {"shrink"}, 1.f, 0.25f), sum, original};
+    const QImage picture = stage.render().color;
+    VERIFY_PIXEL(picture, QPoint(35, 25), 255, 64, 64, 255);
+    VERIFY_PIXEL(picture, QPoint(125, 65), 0, 0, 255, 255);
+}
+
+void TestProceduralRender::unwrittenTargetIsTransparent()
+{
+    Stage stage;
+    stage.scene.targets = {target("late")};
+    stage.scene.passes = {pass("fill", "late", ProceduralPass::Stage::After)};
+    ProceduralMeshEntry fill = flat(screenQuad(), {1, 1, 1, 1}, {"fill"});
+    fill.shader = "screenflat";
+    stage.scene.meshes = {fill, copyOf("@late")};
+    // Twice: the second frame draws into the pooled texture the first one filled.
+    for (int i = 0; i < 2; ++i)
+        VERIFY_PIXEL(stage.render().color, QPoint(80, 45), 0, 0, 0, 0);
+}
+
+void TestProceduralRender::depthOutComesFromMain()
+{
+    for (const QString &mode : {QStringLiteral("world"), QStringLiteral("orbit")}) {
+        Stage stage(mode);
+        stage.scene.meshes = {flat(rect(40, 20, 120, 70, 5), {1, 1, 1, 1})};
+        const Shot plain = stage.render(true);
+        ProceduralMeshEntry paint = flat(screenQuad(), {0, 1, 0, 1}, {"paint"});
+        paint.shader = "screenflat";
+        stage.scene.passes = {pass("paint", "", ProceduralPass::Stage::After)};
+        stage.scene.meshes.push_back(paint);
+        const Shot graded = stage.render(true);
+        QCOMPARE(graded.depth.size(), plain.depth.size());
+        VERIFY_PIXEL(graded.color, QPoint(2, 2), 0, 255, 0, 255);
+        QCOMPARE(qAlpha(plain.color.pixel(2, 2)), 0);
+        QCOMPARE(qAlpha(plain.color.pixel(stage.pixel({80, 45, 5}))), 255);
+        for (int y = 0; y < H; ++y) {
+            for (int x = 0; x < W; ++x) {
+                // The compositor's depth test drops the far plane itself, and with it whatever an
+                // after pass painted there, so those pixels sit one step in front of it.
+                const QRgb expected = qAlpha(plain.color.pixel(x, y)) == 0 ? qRgb(255, 255, 254)
+                                                                          : plain.depth.pixel(x, y);
+                QCOMPARE(graded.depth.pixel(x, y), expected);
+            }
+        }
+    }
+}
+
+void TestProceduralRender::hdrSurvivesToTheToneMap()
+{
+    if (bool ok = false; !gl::runtime().exec([&] { ok = gl::runtime().supportsFloatTargets(); }) || !ok)
+        QSKIP("no float targets");
+    for (const QString &mode : {QStringLiteral("world"), QStringLiteral("own")}) {
+        Stage stage(mode);
+        stage.scene.output.hdr = true;
+        stage.scene.output.exposure = 0.25f;
+        stage.scene.meshes = {flat(rect(0, 0, 80, 90), {3, 1.5f, 0.5f, 1}), flat(rect(80, 0, 160, 45), {3, 3, 3, 0.5f})};
+        QImage picture = stage.render().color;
+        VERIFY_PIXEL(picture, QPoint(40, 45), 191, 96, 32, 255);
+        VERIFY_PIXEL(picture, QPoint(120, 20), 191, 191, 191, 128);
+        VERIFY_PIXEL(picture, QPoint(120, 70), 0, 0, 0, 0);
+        // The dither depends on the pixel alone.
+        QVERIFY(stage.render().color == picture);
+
+        // An after pass keeps the range too.
+        stage.scene.passes = {pass("dim", "", ProceduralPass::Stage::After)};
+        stage.scene.meshes.push_back(copyOf("@main", {"dim"}, 0.5f));
+        stage.scene.output.exposure = 0.5f;
+        VERIFY_PIXEL(stage.render().color, QPoint(40, 45), 191, 96, 32, 255);
+
+        stage.scene.output.tonemap = ProceduralOutput::Tonemap::Aces;
+        VERIFY_PIXEL(stage.render().color, QPoint(40, 45), clampByte(aces(0.75)), clampByte(aces(0.375)),
+                     clampByte(aces(0.125)), 255);
+    }
+}
+
+void TestProceduralRender::toneMapWithoutHdr()
+{
+    Stage stage;
+    stage.scene.output.tonemap = ProceduralOutput::Tonemap::Aces;
+    stage.scene.output.exposure = 2.f;
+    stage.scene.meshes = {flat(rect(0, 0, 160, 90), {3, 0.4f, 0, 1})};
+    VERIFY_PIXEL(stage.render().color, QPoint(80, 45), clampByte(aces(2.0)), clampByte(aces(0.8)), 0, 255);
+}
+
+void TestProceduralRender::rgba8Fallback()
+{
+    const auto warnings = [](const std::string &hash) {
+        int count = 0;
+        for (const auto &[name, status] : ProceduralDiagnostics::shared().shaders(hash)) {
+            if (QString::fromStdString(status.log).contains(QLatin1String("float"))) {
+                ++count;
+                if (!status.ok)
+                    return -1;
+            }
+        }
+        return count;
+    };
+    bool supported = false;
+    gl::runtime().exec([&] { supported = gl::runtime().supportsFloatTargets(); });
+
+    Stage stage;
+    stage.scene.output.hdr = true;
+    stage.scene.output.exposure = 0.25f;
+    stage.scene.targets = {target("t", 1.0, ProceduralTarget::Format::Rgba16F)};
+    stage.scene.passes = {pass("fill", "t")};
+    stage.scene.meshes = {flat(rect(0, 0, 80, 90), {3, 0, 0, 1}, {"fill"}), copyOf("@t")};
+    Stage flag;
+    flag.scene.output.hdr = true;
+    flag.scene.meshes = {entry(screenQuad(), "floatflag")};
+    if (supported) {
+        stage.request.sourceHash = "tst_proceduralrender-float";
+        VERIFY_PIXEL(stage.render().color, QPoint(40, 45), 191, 0, 0, 255);
+        VERIFY_PIXEL(flag.render().color, QPoint(40, 45), 255, 0, 0, 255);
+        QCOMPARE(warnings(stage.request.sourceHash), 0);
+    }
+
+    gl::runtime().exec([] { gl::runtime().setFloatTargetsDisabledForTest(true); });
+    const auto restore = qScopeGuard(
+        [] { gl::runtime().exec([] { gl::runtime().setFloatTargetsDisabledForTest(false); }); });
+    stage.request.sourceHash = "tst_proceduralrender-rgba8";
+    VERIFY_PIXEL(stage.render().color, QPoint(40, 45), 64, 0, 0, 255);
+    VERIFY_PIXEL(stage.render().color, QPoint(120, 45), 0, 0, 0, 0);
+    VERIFY_PIXEL(flag.render().color, QPoint(40, 45), 0, 255, 0, 255);
+    QCOMPARE(warnings(stage.request.sourceHash), 1);
+}
+
+void TestProceduralRender::texturesRepeatAndMinify()
+{
+    Stage stage;
+    QImage stripes(64, 64, QImage::Format_RGBA8888);
+    for (int y = 0; y < 64; ++y) {
+        for (int x = 0; x < 64; ++x)
+            stripes.setPixelColor(x, y, y < 32 ? QColor(255, 0, 0) : x < 32 ? QColor(0, 255, 0) : QColor(0, 0, 255));
+    }
+    QImage checker(64, 64, QImage::Format_RGBA8888);
+    for (int y = 0; y < 64; ++y) {
+        for (int x = 0; x < 64; ++x)
+            checker.setPixelColor(x, y, (x + y) % 2 ? QColor(255, 255, 255) : QColor(0, 0, 0));
+    }
+    stage.request.textures = {{QStringLiteral("stripes.png"), stripes}, {QStringLiteral("checker.png"), checker}};
+
+    // uv 0..2 over 80 px, so each tile is 40 px: the first row of the image on top, then again.
+    ProceduralMeshEntry tiled = entry(rect(0, 0, 80, 80, 0, 2.f), "textured");
+    tiled.textures["image"] = "stripes.png";
+    ProceduralMeshEntry small = entry(rect(100, 10, 104, 14, 0), "textured");
+    small.textures["image"] = "checker.png";
+    stage.scene.meshes = {tiled, small};
+    const QImage picture = stage.render().color;
+    for (const QPoint &tile : {QPoint(0, 0), QPoint(40, 0), QPoint(0, 40), QPoint(40, 40)}) {
+        VERIFY_PIXEL(picture, tile + QPoint(10, 10), 255, 0, 0, 255);
+        VERIFY_PIXEL(picture, tile + QPoint(10, 30), 0, 255, 0, 255);
+        VERIFY_PIXEL(picture, tile + QPoint(30, 30), 0, 0, 255, 255);
+    }
+    VERIFY_PIXEL(picture, QPoint(102, 12), 128, 128, 128, 255);
+}
+
+void TestProceduralRender::missingTextureIsTransparent()
+{
+    Stage stage;
+    QImage white(4, 4, QImage::Format_RGBA8888);
+    white.fill(Qt::white);
+    stage.request.textures = {{QStringLiteral("white.png"), white}};
+    ProceduralMeshEntry present = entry(rect(0, 0, 50, 90), "textured");
+    present.textures["image"] = "white.png";
+    ProceduralMeshEntry missing = entry(rect(50, 0, 100, 90), "textured");
+    missing.textures["image"] = "gone.png";
+    // Not named at all: must not show the picture the previous mesh had bound.
+    const ProceduralMeshEntry unnamed = entry(rect(100, 0, 160, 90), "textured");
+    stage.scene.meshes = {present, missing, present, unnamed};
+    const QImage picture = stage.render().color;
+    VERIFY_PIXEL(picture, QPoint(25, 45), 255, 255, 255, 255);
+    VERIFY_PIXEL(picture, QPoint(75, 45), 0, 0, 0, 0);
+    VERIFY_PIXEL(picture, QPoint(130, 45), 0, 0, 0, 0);
+}
+
+void TestProceduralRender::glStateIsRestored()
+{
+    Stage stage;
+    stage.scene.output.hdr = true;
+    stage.scene.targets = {target("t"), target("d", 1.0, ProceduralTarget::Format::Depth)};
+    ProceduralPass first = pass("first", "t");
+    first.clear = {0.2f, 0.4f, 0.6f, 1.f};
+    stage.scene.passes = {first, pass("depth", "d"), pass("grade", "", ProceduralPass::Stage::After)};
+    ProceduralMeshEntry shape = flat(rect(10, 10, 60, 40), {1, 0, 0, 1}, {"first", "depth", "main"});
+    shape.state.blend = ProceduralDrawState::Blend::Add;
+    shape.state.cull = ProceduralDrawState::Cull::Front;
+    shape.state.depthWrite = shape.state.depthTest = false;
+    ProceduralMeshEntry read = entry(screenQuad(), "unproject", {"grade"});
+    read.textures = {{"depthMap", "@d.depth"}, {"positions", "@main"}};
+    stage.scene.meshes = {shape, copyOf("@t"), read};
+    const ProceduralRequest request = stage.finished();
+
+    gl::runtime().exec([&] {
+        gl::GlRuntime &rt = gl::runtime();
+        QOpenGLExtraFunctions *f = rt.functions();
+        const auto snapshot = [f] {
+            QVector<GLint> state;
+            for (GLenum what : {GL_BLEND, GL_DEPTH_TEST, GL_CULL_FACE})
+                state.append(f->glIsEnabled(what));
+            for (GLenum what : {GL_BLEND_SRC_RGB, GL_BLEND_DST_RGB, GL_BLEND_SRC_ALPHA, GL_BLEND_DST_ALPHA, GL_DEPTH_FUNC,
+                                GL_CULL_FACE_MODE, GL_FRONT_FACE, GL_ACTIVE_TEXTURE, GL_FRAMEBUFFER_BINDING, GL_CURRENT_PROGRAM,
+                                GL_VERTEX_ARRAY_BINDING}) {
+                GLint v = 0;
+                f->glGetIntegerv(what, &v);
+                state.append(v);
+            }
+            GLboolean mask = GL_FALSE;
+            f->glGetBooleanv(GL_DEPTH_WRITEMASK, &mask);
+            state.append(mask);
+            GLfloat clear[4];
+            f->glGetFloatv(GL_COLOR_CLEAR_VALUE, clear);
+            for (GLfloat c : clear)
+                state.append(int(std::lround(c * 1000.f)));
+            return state;
+        };
+        f->glActiveTexture(GL_TEXTURE0);
+        f->glEnable(GL_BLEND);
+        f->glBlendFuncSeparate(GL_ONE, GL_ONE_MINUS_SRC_ALPHA, GL_ZERO, GL_ONE);
+        f->glDepthFunc(GL_LEQUAL);
+        f->glDepthMask(GL_FALSE);
+        f->glCullFace(GL_FRONT);
+        f->glFrontFace(GL_CCW);
+        f->glClearColor(0.1f, 0.3f, 0.5f, 0.7f);
+        const QVector<GLint> before = snapshot();
+        gl::GlTarget out = gl::drawProceduralClip(rt, f, request, stage.canvas, stage.viewProjection);
+        const QVector<GLint> after = snapshot();
+        rt.releaseTarget(std::move(out));
+        f->glDisable(GL_BLEND);
+        f->glBlendFunc(GL_ONE, GL_ZERO);
+        f->glDepthFunc(GL_LESS);
+        f->glDepthMask(GL_TRUE);
+        f->glCullFace(GL_BACK);
+        f->glClearColor(0.f, 0.f, 0.f, 0.f);
+        QCOMPARE(after, before);
+        for (int unit = 0; unit < 16; ++unit) {
+            GLint bound = 0;
+            f->glActiveTexture(GLenum(GL_TEXTURE0 + unit));
+            f->glGetIntegerv(GL_TEXTURE_BINDING_2D, &bound);
+            f->glActiveTexture(GL_TEXTURE0);
+            QCOMPARE(bound, 0);
+        }
+        QCOMPARE(f->glGetError(), GLenum(GL_NO_ERROR));
+    });
+}
+
+void TestProceduralRender::halfSizePreviewMatches()
+{
+    for (const QString &mode : {QStringLiteral("world"), QStringLiteral("own")}) {
+        const auto build = [&mode](double scale) {
+            Stage stage(mode, QSize(640, 360), scale);
+            addOrbField(stage);
+            stage.scene.meshes[0].state.passes = {"main", "reflect"};
+            ProceduralPass reflect = pass("reflect", "r");
+            reflect.camera.kind = ProceduralPassCamera::Kind::Mirror;
+            reflect.camera.point = {0, 200, 0};
+            reflect.camera.normal = {0, -1, 0};
+            stage.scene.targets = {target("r", 0.5, ProceduralTarget::Format::Rgba16F)};
+            stage.scene.passes = {reflect, pass("grade", "", ProceduralPass::Stage::After)};
+            ProceduralMeshEntry glow = copyOf("@r", {"main"}, 0.5f);
+            glow.state.blend = ProceduralDrawState::Blend::Add;
+            glow.state.depthTest = glow.state.depthWrite = false;
+            ProceduralMeshEntry backdrop = flat(screenQuad(), {0.1f, 0.1f, 0.2f, 1});
+            backdrop.shader = "screenflat";
+            backdrop.state.depthWrite = false;
+            stage.scene.meshes.insert(stage.scene.meshes.begin(), backdrop);
+            stage.scene.meshes.push_back(glow);
+            stage.scene.meshes.push_back(copyOf("@main", {"grade"}, 1.2f));
+            stage.scene.output.hdr = true;
+            stage.scene.output.tonemap = ProceduralOutput::Tonemap::Aces;
+            return stage.render().color;
+        };
+        const QImage half = build(0.5);
+        const QImage full = build(1.0).scaled(half.size(), Qt::IgnoreAspectRatio, Qt::SmoothTransformation)
+                                .convertToFormat(QImage::Format_RGBA8888);
+        QCOMPARE(half.size(), QSize(320, 180));
+        qint64 total = 0;
+        for (int y = 0; y < half.height(); ++y) {
+            for (int x = 0; x < half.width() * 4; ++x)
+                total += std::abs(int(half.constScanLine(y)[x]) - int(full.constScanLine(y)[x]));
+        }
+        const double mean = double(total) / double(half.sizeInBytes());
+        QVERIFY2(mean < 2.0, qPrintable(QStringLiteral("%1: mean difference %2").arg(mode).arg(mean)));
+    }
+}
+
+void TestProceduralRender::targetsArePooled()
+{
+    gl::GlRuntime &rt = gl::runtime();
+    const auto pooled = [&rt] {
+        std::map<GLuint, int> out;
+        rt.exec([&] {
+            for (const gl::ProceduralTargetGpu &t : rt.procedurals.targets) {
+                if (t.inUse)
+                    out[0] = -1;
+                out[t.fbo] = t.width;
+            }
+        });
+        return out;
+    };
+    rt.exec([&] { gl::destroyGlProcedurals(rt, rt.functions()); });
+
+    const auto build = [](double scale) {
+        Stage stage(QStringLiteral("world"), QSize(W, H), scale);
+        stage.scene.targets = {target("a"), target("b"), target("c", 0.5, ProceduralTarget::Format::Depth)};
+        stage.scene.passes = {pass("one", "a"), pass("two", "b"), pass("three", "c")};
+        stage.scene.meshes = {flat(rect(0, 0, 160, 90), {1, 0, 0, 1}, {"one", "three"}), copyOf("@a", {"two"}), copyOf("@b")};
+        return stage;
+    };
+    const Stage full = build(1.0);
+    VERIFY_PIXEL(full.render().color, QPoint(80, 45), 255, 0, 0, 255);
+    const std::map<GLuint, int> first = pooled();
+    QCOMPARE(first.size(), size_t(3));
+    for (int i = 0; i < 3; ++i)
+        full.render();
+    QVERIFY(pooled() == first);
+
+    // A resized preview gets its own, and the old size goes once nothing has asked for it in a while.
+    const Stage half = build(0.5);
+    half.render();
+    QCOMPARE(pooled().size(), size_t(6));
+    Stage plain;
+    plain.scene.meshes = {flat(rect(0, 0, 160, 90), {1, 0, 0, 1})};
+    for (quint64 i = 0; i <= gl::GlRuntime::ProceduralCache::kMaxIdleDraws; ++i)
+        plain.render();
+    QCOMPARE(pooled().size(), size_t(0));
+    rt.exec([&] { QCOMPARE(rt.procedurals.targetBytes, size_t(0)); });
+}
+
+void TestProceduralRender::targetPoolIsCapped()
+{
+    gl::GlRuntime &rt = gl::runtime();
+    // 128 MiB each, all different.
+    for (int i = 0; i < 4; ++i) {
+        Stage stage;
+        ProceduralTarget big = target("big");
+        big.width = 4096;
+        big.height = 4096 - i;
+        stage.scene.targets = {big};
+        stage.scene.passes = {pass("fill", "big")};
+        stage.scene.meshes = {flat(rect(0, 0, 160, 90), {0, 1, 0, 1}, {"fill"}), copyOf("@big")};
+        VERIFY_PIXEL(stage.render().color, QPoint(80, 45), 0, 255, 0, 255);
+        rt.exec([&] { QVERIFY(rt.procedurals.targetBytes <= gl::GlRuntime::ProceduralCache::kMaxTargetBytes); });
+    }
+    rt.exec([&] { gl::destroyGlProcedurals(rt, rt.functions()); });
+}
+
+void TestProceduralRender::failedTargetReleasesEverything()
+{
+    Stage stage;
+    ProceduralTarget huge = target("huge");
+    huge.width = huge.height = 1 << 20;
+    stage.scene.targets = {target("fine"), huge};
+    stage.scene.meshes = {flat(rect(0, 0, 160, 90), {1, 0, 0, 1})};
+    const ProceduralRequest request = stage.finished();
+    gl::runtime().exec([&] {
+        gl::GlRuntime &rt = gl::runtime();
+        gl::GlTarget depth;
+        const gl::GlTarget out = gl::drawProceduralClip(rt, rt.functions(), request, stage.canvas, stage.viewProjection, &depth);
+        while (rt.functions()->glGetError() != GL_NO_ERROR) { }
+        QVERIFY(!out.isValid());
+        QVERIFY(!depth.isValid());
+        for (const gl::ProceduralTargetGpu &t : rt.procedurals.targets)
+            QVERIFY(!t.inUse);
+    });
+    stage.scene.targets.clear();
+    VERIFY_PIXEL(stage.render(true).color, QPoint(80, 45), 255, 0, 0, 255);
+}
+
+void TestProceduralRender::packageTexturesAreCached()
+{
+    gl::GlRuntime &rt = gl::runtime();
+    rt.exec([&] { gl::destroyGlProcedurals(rt, rt.functions()); });
+    Stage stage;
+    QImage image(8, 8, QImage::Format_RGBA8888);
+    image.fill(Qt::red);
+    stage.request.textures = {{QStringLiteral("a.png"), image}};
+    ProceduralMeshEntry e = entry(rect(0, 0, 160, 90), "textured");
+    e.textures["image"] = "a.png";
+    stage.scene.meshes = {e, e};
+    const auto cached = [&rt] {
+        std::vector<GLuint> names;
+        rt.exec([&] {
+            for (const gl::ProceduralTextureGpu &t : rt.procedurals.textures)
+                names.push_back(t.texture);
+        });
+        return names;
+    };
+    VERIFY_PIXEL(stage.render().color, QPoint(80, 45), 255, 0, 0, 255);
+    const std::vector<GLuint> first = cached();
+    QCOMPARE(first.size(), size_t(1));
+    stage.render();
+    QVERIFY(cached() == first);
+
+    // The same name in another package, or in an edited one, is another picture.
+    image.fill(Qt::blue);
+    stage.request.textures = {{QStringLiteral("a.png"), image}};
+    stage.request.sourceHash = "tst_proceduralrender-edited";
+    VERIFY_PIXEL(stage.render().color, QPoint(80, 45), 0, 0, 255, 255);
+    QCOMPARE(cached().size(), size_t(2));
+}
 
 QTEST_MAIN(TestProceduralRender)
 #include "tst_proceduralrender.moc"

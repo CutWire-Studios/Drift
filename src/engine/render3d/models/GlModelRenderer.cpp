@@ -479,6 +479,7 @@ constexpr const char *kModelClipDepthFrag = R"(#version 330 core
 out vec4 fragColor;
 uniform highp sampler2D u_depth;
 uniform float u_taps;
+uniform float u_farVisible;
 void main() {
     ivec2 base = ivec2(gl_FragCoord.xy) * int(u_taps + 0.5);
     float d = texelFetch(u_depth, base, 0).r;
@@ -488,6 +489,8 @@ void main() {
         d = min(d, texelFetch(u_depth, base + ivec2(1, 1), 0).r);
     }
     float v = floor(clamp(d, 0.0, 1.0) * 16777215.0 + 0.5);
+    if (u_farVisible > 0.5)
+        v = min(v, 16777214.0);
     float r = floor(v / 65536.0);
     float g = floor((v - r * 65536.0) / 256.0);
     float b = v - r * 65536.0 - g * 256.0;
@@ -1322,7 +1325,7 @@ GLuint modelClipDepthTexture(GlRuntime &rt, QOpenGLExtraFunctions *gl, int width
 }
 
 GlTarget packModelClipDepth(GlRuntime &rt, QOpenGLExtraFunctions *gl, GLuint depthTexture,
-                            const QSize &outSize, bool supersample)
+                            const QSize &outSize, bool supersample, bool farVisible)
 {
     QOpenGLShaderProgram *depthResolve = rt.builtinProgram(QStringLiteral("model_clip_depth"),
                                                            kQuadVertexShader, kModelClipDepthFrag);
@@ -1334,6 +1337,7 @@ GlTarget packModelClipDepth(GlRuntime &rt, QOpenGLExtraFunctions *gl, GLuint dep
     depthResolve->bind();
     depthResolve->setUniformValue("u_depth", 0);
     depthResolve->setUniformValue("u_taps", supersample ? 2.f : 1.f);
+    depthResolve->setUniformValue("u_farVisible", farVisible ? 1.f : 0.f);
     gl->glActiveTexture(GL_TEXTURE0);
     gl->glBindTexture(GL_TEXTURE_2D, depthTexture);
     gl->glBindVertexArray(rt.vao);

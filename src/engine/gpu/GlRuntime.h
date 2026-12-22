@@ -113,6 +113,9 @@ struct UserProgram
     std::unique_ptr<QOpenGLShaderProgram> program;
     QStringList customNames;   // attribute names without the "a_" prefix, in location order
     QVector<int> customLocations;
+    // The sampler2D uniforms the linked program reads, engine-bound ones excepted, with their
+    // locations. A sampler's index here is its texture unit.
+    std::vector<std::pair<std::string, int>> samplers;
     QString log;
     bool ok = false;
 };
@@ -132,6 +135,33 @@ struct ProceduralMeshGpu
     // One VAO per distinct custom-attribute layout a shader asked for (almost always one).
     std::vector<std::pair<std::string, GLuint>> vaos;
     size_t bytes = 0;
+};
+
+// A picture of a procedural package, uploaded with mipmaps and repeat wrapping.
+struct ProceduralTextureGpu
+{
+    std::string sourceHash;
+    std::string name;
+    GLuint texture = 0;
+    size_t bytes = 0;
+    quint64 lastUsed = 0; // ProceduralCache::draws
+};
+
+// What a scene:target is drawn into: colour and depth are both sampleable textures. Handed out by
+// acquireProceduralTarget.
+struct ProceduralTargetGpu
+{
+    int width = 0;
+    int height = 0;
+    bool hasColor = true;
+    bool floatColor = false;
+    bool hasDepth = true;
+    GLuint fbo = 0;
+    GLuint colorTexture = 0;
+    GLuint depthTexture = 0;
+    size_t bytes = 0;
+    quint64 lastUsed = 0; // ProceduralCache::draws
+    bool inUse = false;
 };
 
 struct CompiledPass
@@ -204,8 +234,9 @@ public:
     };
     ModelCache models;
 
-    // Procedural clips: linked user programs by "<sourceHash>/<shader>" and uploaded meshes, both
-    // bounded. Destroyed in shutdown(); the meshes also in releaseCaches().
+    // Procedural clips: linked user programs by "<sourceHash>/<shader>", and uploaded meshes,
+    // package pictures and pass targets, all bounded. Destroyed in shutdown(); all but the programs
+    // also in releaseCaches().
     std::map<QString, UserProgram> userPrograms;
     struct ProceduralCache
     {
@@ -213,6 +244,21 @@ public:
         std::unordered_map<std::uint64_t, std::list<ProceduralMeshGpu>::iterator> index;
         size_t totalBytes = 0;
         static constexpr size_t kMaxBytes = 256ull * 1024 * 1024;
+
+        std::list<ProceduralTextureGpu> textures; // most recent first
+        size_t textureBytes = 0;
+        std::list<ProceduralTargetGpu> targets; // most recent first
+        size_t targetBytes = 0;
+        quint64 draws = 0; // procedural clips drawn so far; what the draw under way uses is never evicted
+#if defined(Q_OS_ANDROID) || defined(Q_OS_WASM)
+        static constexpr size_t kMaxTextureBytes = 64ull * 1024 * 1024;
+        static constexpr size_t kMaxTargetBytes = 64ull * 1024 * 1024;
+#else
+        static constexpr size_t kMaxTextureBytes = 256ull * 1024 * 1024;
+        static constexpr size_t kMaxTargetBytes = 256ull * 1024 * 1024;
+#endif
+        // A preview resize leaves targets of the old size behind; they go after this many draws.
+        static constexpr quint64 kMaxIdleDraws = 240;
     };
     ProceduralCache procedurals;
 
@@ -676,6 +722,8 @@ extern const char *const kQuadVertexShader;
 GLuint uploadTexture(QOpenGLExtraFunctions *gl, const QImage &image, bool flipVertically = false);
 bool blitTextureToTarget(GlRuntime &rt, QOpenGLExtraFunctions *gl, GLuint srcTex, GlTarget &dest);
 GLuint staticTexture(GlRuntime &rt, QOpenGLExtraFunctions *gl, const QString &path);
+// The shared 1x1 transparent texture, for a sampler with nothing to show.
+GLuint transparentTexture(GlRuntime &rt, QOpenGLExtraFunctions *gl);
 
 // The texture unit the depth map is bound to, clear of the units package inputs count up from.
 // GL 3.3 and GLES 3.0 both guarantee 16 fragment units.
