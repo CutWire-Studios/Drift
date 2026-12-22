@@ -81,6 +81,7 @@ cmake --build "$SRC/vid.stab/build" --target install
 # on the programs is for bin/ffmpeg, which the tests run straight out of OUT.
 # --pkg-config-flags=--static pulls in the static dependencies' private libraries (libc++ for
 # vid.stab, pthread for dav1d) when they are linked into the dylibs.
+# lzma off: configure would pick up Homebrew's xz, which the app bundle does not carry.
 unpack "ffmpeg@$FFMPEG_TAG" ffmpeg
 rm -rf "$OUT"
 ( cd "$SRC/ffmpeg"
@@ -95,7 +96,7 @@ rm -rf "$OUT"
     --extra-cflags="-I$DEPS/include" --extra-ldflags="-L$DEPS/lib" \
     --disable-doc --disable-ffplay \
     --disable-indevs --disable-outdevs --enable-indev=avfoundation \
-    --disable-sdl2 --disable-xlib --disable-libxcb \
+    --disable-sdl2 --disable-xlib --disable-libxcb --disable-lzma \
     --enable-avfilter --enable-swscale --enable-swresample
   make -j"$JOBS" && make install )
 
