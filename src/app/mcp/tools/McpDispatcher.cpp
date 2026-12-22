@@ -3287,8 +3287,8 @@ QJsonObject McpDispatcher::opSetKeyframes(const SetKeyframesArgs &args)
         batches.append(batch);
     }
 
-    // Replacing is the default: a property's static value lives as a key at the clip start, so
-    // appending left a key nobody asked for there and the clip jumped to its old value on frame one.
+    // Replacing is the default: the caller describes the whole curve, and keys left over from an
+    // earlier one would bend it.
     const QString bad = m_controller->setClipKeyframes(ref.track, ref.clip, batches, args.replace.value_or(true),
                                                        interpolation);
     if (!bad.isEmpty()) {
@@ -3392,7 +3392,7 @@ QJsonObject McpDispatcher::opRemoveKeyframe(const RemoveKeyframeArgs &args)
     if (m_controller->clipKeyframes(ref.track, ref.clip, prop).isEmpty())
         return err("not_found", QStringLiteral("%1 has no keyframes on \"%2\"").arg(ref.id, prop));
     if (!m_controller->removeClipKeyframe(ref.track, ref.clip, prop, args.at))
-        return err("not_found", QStringLiteral("%1 has no key within 1/30 s of %2 on \"%3\"")
+        return err("not_found", QStringLiteral("%1 has no key within 1/120 s of %2 on \"%3\"")
                                     .arg(ref.id).arg(args.at).arg(prop));
     return ok({{QStringLiteral("prop"), prop}});
 }

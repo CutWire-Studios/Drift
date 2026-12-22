@@ -107,7 +107,7 @@ struct glz::json_schema<drift::mcp::RemoveKeyframeArgs>
     schema track = drift::mcp::kClipRefTrack;
     schema index = drift::mcp::kClipRefIndex;
     schema prop = kAnimProp;
-    schema at{.description = "Timeline seconds of the key to delete, within 1/30 s of it"};
+    schema at{.description = "Timeline seconds of the key to delete, within 1/120 s of it"};
 };
 
 template <>
@@ -267,9 +267,9 @@ void addKeyframesOps(QList<RegisteredOp> &ops)
         .name = "delete_keyframes",
         .toolbox = "keyframes",
         .when = "Remove the keys at the playhead",
-        .description = "Remove the keys within the keyframe tolerance of `at` (default: the playhead) on each of "
+        .description = "Remove the keys within 1/120 s of `at` (default: the playhead) on each of "
                        "`props`, one undo step. Default props: positionX, positionY, scaleX, scaleY, rotation. "
-                       "Unlike remove_keyframe it never removes a key farther away. Returns {at, props, changed}.",
+                       "Unlike remove_keyframe, a prop with no key there is skipped, not an error. Returns {at, props, changed}.",
         .destructive = true,
     }));
     ops.append(makeOp<&McpDispatcher::opOffsetKeyframes>({
@@ -295,9 +295,8 @@ void addKeyframesOps(QList<RegisteredOp> &ops)
         .description = "Write many keys on one or more properties in ONE call and one undo step; use it instead of a "
                        "set_keyframe per key for camera paths and other dense animation. `keys` maps each prop to an "
                        "array of [seconds, value] pairs ({at, value} objects work too); times are timeline seconds, "
-                       "clamped to the clip like set_keyframe. The listed props keep only the keys given here: a "
-                       "property's static value is itself a key at the clip start, so adding would leave one there "
-                       "that was never asked for. `replace:false` adds to the existing keys instead. `interpolation` is applied to "
+                       "clamped to the clip like set_keyframe. The listed props keep only the keys given here; "
+                       "`replace:false` adds to the existing keys instead. `interpolation` is applied to "
                        "every key of each listed prop afterwards: linear, hold, ease, or smooth (Catmull-Rom auto "
                        "tangents from neighbouring keys, written as bezier handles, so velocity is continuous "
                        "across keys; dense linear keys look jerky, ease stops at every key). Omit it to leave the "
@@ -308,7 +307,7 @@ void addKeyframesOps(QList<RegisteredOp> &ops)
         .name = "remove_keyframe",
         .toolbox = "keyframes",
         .when = "Delete a key",
-        .description = "Remove the keyframe nearest to `at`, within 1/30 s of it. A time further than that from "
+        .description = "Remove the keyframe nearest to `at`, within 1/120 s of it. A time further than that from "
                        "every key removes nothing and fails not_found, as does a prop with no keys at all (so do "
                        "the other per-key ops). Confirm the exact key time with list_keyframes first.",
         .destructive = true,

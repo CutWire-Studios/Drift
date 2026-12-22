@@ -173,7 +173,7 @@ struct glz::json_schema<drift::mcp::SetVolumeArgs>
     schema track = drift::mcp::kClipRefTrack;
     schema index = drift::mcp::kClipRefIndex;
     schema value{.description = "Volume (1 = unity, 2 = mixer maximum)", .minimum = 0.0, .maximum = 2.0};
-    schema at{.description = "Timeline seconds for a keyframe; omit to set the constant level"};
+    schema at{.description = "Timeline seconds for a keyframe; omit to set the level (see the description for an animated clip)"};
 };
 
 template <>
@@ -507,10 +507,10 @@ void addAudioOps(QList<RegisteredOp> &ops)
         .toolbox = "audio",
         .when = "Make a clip louder or quieter, or keyframe a duck",
         .description = "Set a clip's volume. 1 is unity, 0 is silent, 2 is the maximum the mixer allows. "
-                       "Without `at` this sets the clip's constant level; with `at` it writes a keyframe at that "
-                       "TIMELINE second, which is how you ramp or duck. WARNING: once a clip has more than one "
-                       "volume keyframe, a call without `at` retargets the key nearest the playhead rather than "
-                       "flattening the animation — read the keys back with list_keyframes({prop:\"volume\"}). "
+                       "Without `at` this sets the clip's static level; with `at` it writes a keyframe at that "
+                       "TIMELINE second, which is how you ramp or duck. WARNING: once a clip has any volume "
+                       "keyframe, or with autoKey (record keyframes) on, a call without `at` updates the key at the "
+                       "playhead, or adds one there, rather than flattening the animation — read the keys back with list_keyframes({prop:\"volume\"}). "
                        "Track-level volume does not exist; mute a whole lane with set_track, or hear one alone with its solo.",
     }));
     ops.append(makeOp<&McpDispatcher::opAdjustVolume>({

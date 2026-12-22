@@ -7490,8 +7490,7 @@ void McpTest::normalizeVolumeIsRelativeAndIdempotent()
                             .arg(second.value(QStringLiteral("measured_lufs")).toDouble())));
 }
 
-// A property's static value is stored as a key at the clip start, so set_keyframes used to add the
-// requested keys beside it and leave the clip on its old value for the first frame.
+// The clip's static value must not show up as an extra key beside the ones set_keyframes was given.
 void McpTest::setKeyframesKeepsOnlyTheKeysGiven()
 {
     AssetLibrary library;
@@ -7501,7 +7500,7 @@ void McpTest::setKeyframesKeepsOnlyTheKeysGiven()
                                            {{QStringLiteral("shape"), QStringLiteral("star")}, {QStringLiteral("at"), 0.0}})
                            .value(QStringLiteral("id")).toString();
     QVERIFY(!id.isEmpty());
-    // A static transform, which parks a key at the clip start.
+    // A static transform, which must not turn into a key.
     QVERIFY(dispatcher.applyOne(QStringLiteral("set_transform"),
                                 {{QStringLiteral("clip"), id}, {QStringLiteral("positionY"), 540.0}})
                 .value(QStringLiteral("ok")).toBool());
@@ -7574,7 +7573,7 @@ void McpTest::moveClipKeepsAnExactTime()
     QVERIFY(state.snapEnabled());
 }
 
-// removeClipKeyframe gives up beyond 1/30 s of `at`, which the op used to swallow: a miss replied
+// removeClipKeyframe gives up beyond 1/120 s of `at`, which the op used to swallow: a miss replied
 // ok and removed nothing, so a caller could not tell a deletion from a no-op.
 void McpTest::removeKeyframeReportsAMiss()
 {
