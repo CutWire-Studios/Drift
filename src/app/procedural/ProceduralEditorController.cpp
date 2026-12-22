@@ -2,6 +2,7 @@
 
 #include "app/editor/AppController.h"
 #include "core/project/Project.h"
+#include "engine/platform/AndroidUri.h"
 #include "engine/packages/procedurals/ProceduralCatalog.h"
 #include "engine/procedural/ProceduralDiagnostics.h"
 #include "playback/PlaybackEngine.h"
@@ -10,6 +11,7 @@
 #include <QJsonDocument>
 #include <QMetaObject>
 #include <QRegularExpression>
+#include <QTemporaryDir>
 
 namespace {
 
@@ -52,6 +54,22 @@ const char kFrag[] =
     "    float lit = 0.25 + 0.75 * max(dot(n, normalize(vec3(-0.4, -0.6, -0.7))), 0.0);\n"
     "    fragColor = vec4(tint * lit, 1.0);\n"
     "}\n";
+
+const char kInclude[] =
+    "// Shared GLSL. Use it from a shader with #include \"<this file's name>\".\n";
+
+// Package file names are stricter than what a user's picture is usually called.
+QString assetName(const QString &fileName)
+{
+    static const QRegularExpression kUnsafe(QStringLiteral("[^A-Za-z0-9_.-]"));
+    const QFileInfo info(fileName);
+    const QString suffix = info.suffix().toLower();
+    QString base = info.completeBaseName();
+    base.replace(kUnsafe, QStringLiteral("_"));
+    if (base.isEmpty() || base.startsWith(QLatin1Char('.')) || base.startsWith(QLatin1Char('-')))
+        base.prepend(QLatin1Char('_'));
+    return base.left(63 - suffix.size()) + QLatin1Char('.') + suffix;
+}
 
 QString manifestText(const QJsonObject &manifest)
 {
@@ -120,6 +138,7 @@ bool ProceduralEditorController::loadSource(const QString &id)
     m_original = source.files;
     m_original.insert(QString::fromLatin1(kManifest), manifestText(source.manifest));
     m_drafts = m_original;
+    setAssets(source.assets);
     emit packageChanged();
     emit dirtyChanged();
     return true;
@@ -137,6 +156,7 @@ void ProceduralEditorController::close()
     m_user = false;
     m_original.clear();
     m_drafts.clear();
+    setAssets({});
     emit packageChanged();
     emit dirtyChanged();
 }
@@ -163,7 +183,7 @@ QString ProceduralEditorController::languageFor(const QString &file) const
         return QStringLiteral("lua");
     if (suffix == QLatin1String("json"))
         return QStringLiteral("json");
-    if (suffix == QLatin1String("vert") || suffix == QLatin1String("frag"))
+    if (suffix == QLatin1String("vert") || suffix == QLatin1String("frag") || suffix == QLatin1String("glsl"))
         return QStringLiteral("glsl");
     return {};
 }
@@ -288,11 +308,14 @@ QString ProceduralEditorController::duplicate()
     if (base.isEmpty())
         base = QStringLiteral("procedural");
     base = base.left(40);
+    QMap<QString, QString> assets;
+    for (const drift::ProceduralAssetFile &asset : proceduralForId(m_id).assetFiles)
+        assets.insert(asset.name, asset.path);
     for (int attempt = 1; attempt <= 50; ++attempt) {
         const QString slug = attempt == 1 ? base + QStringLiteral("_copy")
                                           : base + QStringLiteral("_copy%1").arg(attempt);
         const ProceduralAuthoringService::Result result =
-            ProceduralAuthoringService::create(slug, manifest, files, canvas());
+            ProceduralAuthoringService::create(slug, manifest, files, canvas(), assets);
         if (result.code == QLatin1String("exists"))
             continue;
         report(tr("Duplicate"), result);
@@ -349,21 +372,92 @@ QString ProceduralEditorController::createNew(const QString &name)
     return result.id;
 }
 
-bool ProceduralEditorController::addShaderPair(const QString &name)
+bool ProceduralEditorController::validNewName(const QString &name, const QString &suffix)
 {
     static const QRegularExpression kName(QStringLiteral("^[A-Za-z0-9_]{1,40}$"));
     if (m_id.isEmpty() || readOnly())
         return false;
-    if (!kName.match(name).hasMatch() || m_drafts.contains(name + QStringLiteral(".vert"))) {
-        log(QStringLiteral("error"), tr("Use letters, digits or underscores for a new shader name, not an existing one"));
+    if (!kName.match(name).hasMatch() || m_drafts.contains(name + suffix)) {
+        log(QStringLiteral("error"), tr("Use letters, digits or underscores for a new file name, not an existing one"));
         emit consoleChanged();
         return false;
     }
+    return true;
+}
+
+bool ProceduralEditorController::addIncludeFile(const QString &name)
+{
+    if (!validNewName(name, QStringLiteral(".glsl")))
+        return false;
+    m_drafts.insert(name + QStringLiteral(".glsl"), QString::fromLatin1(kInclude));
+    emit packageChanged();
+    emit dirtyChanged();
+    return true;
+}
+
+bool ProceduralEditorController::addShaderPair(const QString &name)
+{
+    if (!validNewName(name, QStringLiteral(".vert")))
+        return false;
     m_drafts.insert(name + QStringLiteral(".vert"), QString::fromLatin1(kVert));
     m_drafts.insert(name + QStringLiteral(".frag"), QString::fromLatin1(kFrag));
     emit packageChanged();
     emit dirtyChanged();
     return true;
+}
+
+void ProceduralEditorController::setAssets(const QList<drift::ProceduralAssetFile> &files)
+{
+    QList<ProceduralAssetRow> rows;
+    for (const drift::ProceduralAssetFile &file : files)
+        rows.append(ProceduralAssetRow{file.name, double(file.size)});
+    if (rows == m_assets)
+        return;
+    m_assets = rows;
+    emit assetsChanged();
+}
+
+bool ProceduralEditorController::writeAssets(const QString &title, const QMap<QString, QString> &add,
+                                             const QStringList &remove)
+{
+    const ProceduralAuthoringService::Result result =
+        ProceduralAuthoringService::update(m_id, std::nullopt, {}, remove, canvas(), add);
+    report(title, result);
+    if (!result.ok)
+        return false;
+    // Not loadSource(): that would drop the unapplied drafts.
+    setAssets(proceduralForId(m_id).assetFiles);
+    afterCatalogChange();
+    return true;
+}
+
+bool ProceduralEditorController::importAsset(const QUrl &url)
+{
+    if (m_id.isEmpty() || readOnly() || url.isEmpty())
+        return false;
+    const QString name = assetName(AndroidUri::displayName(url));
+    QString path = AndroidUri::localPath(url);
+    QTemporaryDir staged;
+    if (AndroidUri::isContentUri(url)) {
+        // The service reads a real file, and a content:// document has no path.
+        const std::unique_ptr<QFile> source = AndroidUri::openForRead(url);
+        QFile copy(staged.filePath(name));
+        if (!source || source->size() > ProceduralPackageLoader::kMaxAssetBytes
+            || !copy.open(QIODevice::WriteOnly) || copy.write(source->readAll()) != source->size()) {
+            log(QStringLiteral("error"), tr("Could not import %1: unreadable or too large").arg(name));
+            emit consoleChanged();
+            return false;
+        }
+        path = copy.fileName();
+    }
+    return writeAssets(tr("Import %1").arg(name), {{name, path}}, {});
+}
+
+bool ProceduralEditorController::removeAsset(const QString &name)
+{
+    if (m_id.isEmpty() || readOnly())
+        return false;
+    return writeAssets(tr("Remove %1").arg(name), {}, {name});
 }
 
 void ProceduralEditorController::afterCatalogChange()
@@ -390,8 +484,13 @@ ProceduralLiveReport ProceduralEditorController::live(const QString &clipId) con
     };
     const drift::ProceduralPackage package = proceduralForId(QString::fromStdString(report.packageId));
     if (package.valid) {
-        for (const auto &[name, status] : drift::ProceduralDiagnostics::shared().shaders(package.sourceHash.toStdString()))
-            out.shaders.append(ProceduralLiveShader{QString::fromStdString(name), status.ok, QString::fromStdString(status.log)});
+        for (const auto &[name, status] : drift::ProceduralDiagnostics::shared().shaders(package.sourceHash.toStdString())) {
+            const QString shader = QString::fromStdString(name);
+            out.shaders.append(ProceduralLiveShader{
+                shader, status.ok,
+                ProceduralAuthoringService::namedShaderLog(QString::fromStdString(status.log), shader,
+                                                           package.shaders.value(shader))});
+        }
     }
     out.known = true;
     out.packageId = QString::fromStdString(report.packageId);

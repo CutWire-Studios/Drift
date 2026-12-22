@@ -3,7 +3,8 @@ import QtQuick
 import QtQuick.Controls.Basic
 import Drift
 
-// Source editor for a Procedural 3D package: procedural.json, main.lua and every shader. It opens
+// Source editor for a Procedural 3D package: procedural.json, main.lua, every shader and .glsl file,
+// plus the list of its images and models. It opens
 // the package of the selected procedural clip. Apply (Ctrl+S) validates and installs through the
 // same service the MCP tools use; the result lands in the Procedural console.
 PanelFrame {
@@ -54,6 +55,22 @@ PanelFrame {
     function applyEdits() {
         if (editable)
             ProceduralEditor.apply()
+    }
+
+    function importFile() {
+        const url = FileDialogs.openFile(qsTr("Import file"),
+                                         [FileDialogs.extensionFilter(qsTr("Images and models (%1)"),
+                                                                      ["png", "jpg", "jpeg", "webp", "glb"])])
+        if (url.toString().length > 0)
+            ProceduralEditor.importAsset(url)
+    }
+
+    function finishAddFile(added, file) {
+        if (!added)
+            return
+        root.currentFile = file
+        newFileName.text = ""
+        newFileRow.visible = false
     }
 
     function createPackage() {
@@ -245,7 +262,8 @@ PanelFrame {
         visible: root.hasPackage
         anchors.top: banner.bottom
         width: parent.width
-        height: visible ? tabFlow.height + Theme.spacingXs * 2 : 0
+        height: visible ? tabFlow.height + Theme.spacingXs * 2
+                          + (assetFlow.visible ? assetFlow.height + Theme.spacingXs : 0) : 0
 
         Flow {
             id: tabFlow
@@ -267,32 +285,113 @@ PanelFrame {
             ThemedButton {
                 visible: root.editable
                 glyph: Theme.icons.plus
-                tooltip: qsTr("Add a shader pair")
-                onClicked: shaderRow.visible = !shaderRow.visible
+                tooltip: qsTr("Add a shader pair or include file")
+                onClicked: newFileRow.visible = !newFileRow.visible
             }
 
-            Row {
-                id: shaderRow
+            Flow {
+                id: newFileRow
                 visible: false
+                width: Math.min(implicitWidth, parent.width)
                 spacing: Theme.spacingXs
 
                 ThemedTextField {
-                    id: shaderName
+                    id: newFileName
                     width: 140
-                    placeholderText: qsTr("Shader name")
-                    onAccepted: addShader.clicked()
+                    placeholderText: qsTr("File name")
+                    onAccepted: {
+                        if (addShader.enabled)
+                            addShader.clicked()
+                    }
                 }
                 ThemedButton {
                     id: addShader
-                    text: qsTr("Add")
-                    enabled: shaderName.text.trim().length > 0
+                    text: qsTr("Add shader")
+                    tooltip: qsTr("Add a .vert and .frag pair")
+                    enabled: newFileName.text.trim().length > 0
                     onClicked: {
-                        if (ProceduralEditor.addShaderPair(shaderName.text.trim())) {
-                            root.currentFile = shaderName.text.trim() + ".frag"
-                            shaderName.text = ""
-                            shaderRow.visible = false
+                        const name = newFileName.text.trim()
+                        root.finishAddFile(ProceduralEditor.addShaderPair(name), name + ".frag")
+                    }
+                }
+                ThemedButton {
+                    text: qsTr("Add include")
+                    tooltip: qsTr("Add a .glsl file that shaders can #include")
+                    enabled: newFileName.text.trim().length > 0
+                    onClicked: {
+                        const name = newFileName.text.trim()
+                        root.finishAddFile(ProceduralEditor.addIncludeFile(name), name + ".glsl")
+                    }
+                }
+            }
+        }
+
+        Flow {
+            id: assetFlow
+            x: Theme.spacingMd
+            anchors.top: tabFlow.bottom
+            anchors.topMargin: Theme.spacingXs
+            width: parent.width - Theme.spacingMd * 2
+            spacing: Theme.spacingXs
+            visible: root.editable || ProceduralEditor.assets.length > 0
+
+            Text {
+                height: Theme.controlHeight
+                verticalAlignment: Text.AlignVCenter
+                text: qsTr("Assets")
+                color: Theme.c.proceduralEditorPanel.gutterForeground
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSizeXs
+            }
+
+            Repeater {
+                model: ProceduralEditor.assets
+                delegate: Rectangle {
+                    id: chip
+                    required property var modelData
+                    width: chipRow.width + Theme.spacingMd
+                    height: Theme.controlHeight
+                    radius: Theme.c.themedButton.radius
+                    color: Theme.c.proceduralEditorPanel.bannerBackground
+
+                    Row {
+                        id: chipRow
+                        x: Theme.spacingMd
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: Theme.spacingXs
+
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: Math.min(implicitWidth, assetFlow.width - Theme.iconButtonSize - Theme.spacing3xl)
+                            elide: Text.ElideMiddle
+                            text: qsTr("%1 · %2").arg(chip.modelData.name)
+                                                 .arg(DownloadFormat.formatBytes(chip.modelData.size))
+                            color: Theme.c.proceduralEditorPanel.bannerForeground
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.fontSizeXs
+                        }
+                        IconButton {
+                            anchors.verticalCenter: parent.verticalCenter
+                            glyph: Theme.icons.trash
+                            buttonSize: Theme.controlHeightSm
+                            enabled: root.editable
+                            tooltip: qsTr("Remove from the package")
+                            onClicked: ProceduralEditor.removeAsset(chip.modelData.name)
                         }
                     }
+                }
+            }
+
+            ThemedButton {
+                text: qsTr("Import file")
+                glyph: Theme.icons.upload
+                enabled: root.editable
+                tooltip: qsTr("Copy an image or .glb model into the package")
+                onClicked: root.importFile()
+                SearchAnchor {
+                    searchId: "procedural-import"
+                    title: qsTr("Import file into procedural package")
+                    keywords: "asset image texture model glb png jpg webp"
                 }
             }
         }

@@ -9,6 +9,7 @@
 #include <QSize>
 #include <QString>
 #include <QStringList>
+#include <QUrl>
 #include <QVariantList>
 #include <QVariantMap>
 
@@ -63,6 +64,17 @@ public:
     bool operator==(const ProceduralLiveReport &) const = default;
 };
 
+struct ProceduralAssetRow
+{
+    Q_GADGET
+    Q_PROPERTY(QString name MEMBER name FINAL)
+    Q_PROPERTY(double size MEMBER size FINAL)
+public:
+    QString name;
+    double size = 0; // bytes
+    bool operator==(const ProceduralAssetRow &) const = default;
+};
+
 // Backend of the Procedural workspace (code editor, console), reached from QML as ProceduralEditor.
 // One package is open at a time; the drafts live here so they survive panels being destroyed and
 // recreated. Everything goes through ProceduralAuthoringService, so what Apply does is what the
@@ -76,8 +88,10 @@ class ProceduralEditorController : public QObject
     // Bundled and addon packages open for reading only; Duplicate makes an editable copy.
     Q_PROPERTY(bool readOnly READ readOnly NOTIFY packageChanged FINAL)
     Q_PROPERTY(bool dirty READ dirty NOTIFY dirtyChanged FINAL)
-    // procedural.json, main.lua, then the shaders by name.
+    // procedural.json, main.lua, then the shaders and .glsl files by name.
     Q_PROPERTY(QStringList fileNames READ fileNames NOTIFY packageChanged FINAL)
+    // The package's images and models. They are written at once, not drafted.
+    Q_PROPERTY(QList<ProceduralAssetRow> assets READ assets NOTIFY assetsChanged FINAL)
     // Output of the last Apply / Check.
     Q_PROPERTY(QList<ProceduralConsoleLine> consoleLines READ consoleLines NOTIFY consoleChanged FINAL)
 
@@ -89,6 +103,7 @@ public:
     bool readOnly() const { return !m_id.isEmpty() && !m_user; }
     bool dirty() const;
     QStringList fileNames() const;
+    QList<ProceduralAssetRow> assets() const { return m_assets; }
     QList<ProceduralConsoleLine> consoleLines() const { return m_console; }
 
     // Loads a package's source into the drafts; false (and a console line) when it cannot be read.
@@ -109,12 +124,18 @@ public:
     Q_INVOKABLE QString createNew(const QString &name);
     // Adds <name>.vert and <name>.frag drafts; they are written on Apply.
     Q_INVOKABLE bool addShaderPair(const QString &name);
+    // Adds a <name>.glsl draft for shaders to #include.
+    Q_INVOKABLE bool addIncludeFile(const QString &name);
+    // Copy an image or .glb into the package, or delete one. Unapplied text edits are kept.
+    Q_INVOKABLE bool importAsset(const QUrl &url);
+    Q_INVOKABLE bool removeAsset(const QString &name);
     Q_INVOKABLE void clearConsole();
     Q_INVOKABLE ProceduralLiveReport live(const QString &clipId) const;
 
 signals:
     void packageChanged();
     void dirtyChanged();
+    void assetsChanged();
     void consoleChanged();
     // The catalog was rewritten; package lists should be fetched again.
     void catalogChanged();
@@ -124,6 +145,9 @@ signals:
 private:
     void report(const QString &title, const drift::ProceduralAuthoringService::Result &result);
     bool loadSource(const QString &id);
+    void setAssets(const QList<drift::ProceduralAssetFile> &files);
+    bool writeAssets(const QString &title, const QMap<QString, QString> &add, const QStringList &remove);
+    bool validNewName(const QString &name, const QString &suffix);
     std::optional<QJsonObject> draftManifest(bool *ok);
     void log(const QString &level, const QString &text);
     void afterCatalogChange();
@@ -135,5 +159,6 @@ private:
     bool m_user = false;
     QMap<QString, QString> m_original;
     QMap<QString, QString> m_drafts;
+    QList<ProceduralAssetRow> m_assets;
     QList<ProceduralConsoleLine> m_console;
 };

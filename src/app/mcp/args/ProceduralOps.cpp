@@ -22,7 +22,10 @@ struct glz::json_schema<drift::mcp::CreateProceduralArgs>
 {
     schema slug{.description = "a-z, 0-9, _ (max 48); the id becomes user.<slug>"};
     schema manifest{.description = "procedural.json body (displayName, description, category, parameters, maxVertices, maxInstances); id is set for you"};
-    schema files{.description = "{\"main.lua\": \"<Lua>\", \"lit.vert\": \"<GLSL>\", \"lit.frag\": \"<GLSL>\"} - every shader needs both halves"};
+    schema files{.description = "{\"main.lua\": \"<Lua>\", \"lit.vert\": \"<GLSL>\", \"lit.frag\": \"<GLSL>\"} - every shader needs both halves; "
+                               ".glsl files are for #include \"name.glsl\""};
+    schema assets{.description = "Images (.png .jpg .jpeg .webp) and .glb models to copy in, as "
+                                "{\"hull.png\": \"/absolute/path\"}"};
 };
 
 template <>
@@ -32,7 +35,8 @@ struct glz::json_schema<drift::mcp::UpdateProceduralArgs>
     schema manifest{.description = "Full replacement manifest (optional)"};
     schema files{.description = "Only the files to overwrite or add, e.g. {\"main.lua\": \"...\"}"};
     schema edits{.description = "Exact-string replacements applied to the package's files, in order, after `files`"};
-    schema remove_files{.description = "Shader files to delete, e.g. [\"old.vert\", \"old.frag\"]"};
+    schema remove_files{.description = "Shader, .glsl or asset files to delete, e.g. [\"old.vert\", \"old.png\"]"};
+    schema assets{.description = "Assets to copy in or replace: {\"hull.png\": \"/absolute/path\"}"};
 };
 
 template <>
@@ -102,9 +106,9 @@ void addProceduralOps(QList<RegisteredOp> &ops)
         .name = "create_procedural",
         .toolbox = "procedural",
         .when = "Write a new procedural 3D package",
-        .description = "Create a package from a manifest, main.lua and shader pairs. Before anything is installed it is "
-                       "parsed, main.lua is run at t=0 with default params and camera, and every shader pair is compiled on "
-                       "the GL thread; failures return bad_manifest, lua_error or shader_compile_failed with errors[], the "
+        .description = "Create a package from a manifest, main.lua, shader pairs, optional .glsl includes and optional "
+                       "image / .glb assets. Before anything is installed it is parsed, its assets are decoded, main.lua is run at t=0 with default params and camera, and every shader pair is compiled on "
+                       "the GL thread; failures return bad_manifest, bad_asset, lua_error or shader_compile_failed with errors[], the "
                        "Lua log and the driver log per shader, and leave nothing on disk. Returns {id, stats:{meshCount, "
                        "vertexCount, instanceCount, triangleCount, elapsedMs}, log, shaders:{name:{ok, log}}, "
                        "shaderCheck: ok|skipped, warnings?}. id is user.<slug> and works with add_procedural at once. "
@@ -116,8 +120,8 @@ void addProceduralOps(QList<RegisteredOp> &ops)
         .toolbox = "procedural",
         .when = "Change a My Procedurals package",
         .description = "Replaces parts of an existing user package by id, keeping the id so clips already using it pick the "
-                       "change up. Omitted manifest and files stay as they are; files overwrites or adds, remove_files drops "
-                       "shader files. edits patches files in place with exact-string replacements, applied in order "
+                       "change up. Omitted manifest and files stay as they are; files and assets overwrite or add, "
+                       "remove_files drops shader, .glsl or asset files. edits patches files in place with exact-string replacements, applied in order "
                        "after files (so a small fix does not need the whole script resent): each old must match its "
                        "file exactly once, else the call fails bad_args naming the file and edit index and nothing is "
                        "written. Validated like create_procedural. Bundled and add-on packages are refused "
@@ -128,7 +132,7 @@ void addProceduralOps(QList<RegisteredOp> &ops)
         .name = "get_procedural_source",
         .toolbox = "procedural",
         .when = "Read a procedural package's code",
-        .description = "Returns {id, user, uses, manifest, files:{name: text}} for any package, bundled ones too, to learn "
+        .description = "Returns {id, user, uses, manifest, files:{name: text}, assets:[{name, size}]} for any package, bundled ones too, to learn "
                        "from or fork. uses (user packages only) is how many clips in the project use it.",
         .readOnly = true,
         .idempotent = true,
@@ -159,8 +163,9 @@ void addProceduralOps(QList<RegisteredOp> &ops)
         .when = "Run a package's Lua and report the scene",
         .description = "Runs main.lua on the spot (no rendering) and returns {cameraMode: world|own, cameraRead, stats:{"
                        "meshCount, vertexCount, instanceCount, triangleCount, luaBytesPeak, elapsedMs}, bounds:{min, max}, "
-                       "meshes:[{shader, vertices, instances, uniforms}], lights, camera? (own mode), log (print output), "
-                       "errors}. Give id to try a package with default params plus params overrides, or clip to evaluate a "
+                       "meshes:[{shader, vertices, instances, uniforms, textures?, pass?, blend?, depthWrite?, depthTest?, "
+                       "cull?, castShadow?}], lights (shadow? per light), targets?, passes?, output?, camera? (own mode), "
+                       "log (print output), errors}. Fields marked ? are left out at their defaults. Give id to try a package with default params plus params overrides, or clip to evaluate a "
                        "placed clip as it renders at timeline second t (keyframes, seed and the covering Camera clip "
                        "included; params overrides still apply). cameraMode is world when the Camera clip frames the scene "
                        "(recommended) and own when the script called scene:camera. Without clip, t is the script's `time`. A script error "

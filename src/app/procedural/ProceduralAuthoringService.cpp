@@ -3,8 +3,8 @@
 #include "core/base/Expected.h"
 #include "core/project/Project.h"
 #include "engine/gpu/GlRuntime.h"
+#include "engine/packages/procedurals/ProceduralAssets.h"
 #include "engine/packages/procedurals/ProceduralCatalog.h"
-#include "engine/packages/procedurals/ProceduralPackageLoader.h"
 #include "engine/procedural/ProceduralEvaluator.h"
 #include "engine/procedural/ProceduralSceneCache.h"
 #include "engine/render3d/procedural/ProceduralClipRenderer.h"
@@ -28,13 +28,56 @@ QString failure(ProceduralAuthoringService::Result *r, const char *code, const Q
     return message;
 }
 
-bool validFileName(const QString &name)
+bool bareName(const QString &name)
 {
     static const QRegularExpression kName(QStringLiteral("^[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}$"));
-    if (!kName.match(name).hasMatch())
-        return false;
+    return kName.match(name).hasMatch();
+}
+
+bool validTextName(const QString &name)
+{
     const QString suffix = QFileInfo(name).suffix().toLower();
-    return name == QLatin1String("main.lua") || suffix == QLatin1String("vert") || suffix == QLatin1String("frag");
+    return bareName(name)
+        && (name == QLatin1String("main.lua") || suffix == QLatin1String("vert") || suffix == QLatin1String("frag")
+            || suffix == QLatin1String("glsl"));
+}
+
+bool validAssetName(const QString &name)
+{
+    static const QStringList kSuffixes{QStringLiteral("png"), QStringLiteral("jpg"), QStringLiteral("jpeg"),
+                                       QStringLiteral("webp"), QStringLiteral("glb")};
+    return bareName(name) && kSuffixes.contains(QFileInfo(name).suffix().toLower());
+}
+
+// Everything is checked before the first byte is read, against the loader's own limits.
+bool checkAssets(const QMap<QString, QString> &assets, ProceduralAuthoringService::Result *r)
+{
+    if (assets.size() > ProceduralPackageLoader::kMaxAssetFiles) {
+        failure(r, "bad_args", QStringLiteral("assets: more than %1 files").arg(ProceduralPackageLoader::kMaxAssetFiles));
+        return false;
+    }
+    qint64 total = 0;
+    for (auto it = assets.cbegin(); it != assets.cend(); ++it) {
+        if (!validAssetName(it.key())) {
+            failure(r, "bad_args",
+                    QStringLiteral("assets: \"%1\" must be a bare .png / .jpg / .jpeg / .webp / .glb file name").arg(it.key()));
+            return false;
+        }
+        const QFileInfo source(it.value());
+        if (!source.isAbsolute() || !source.isFile()) {
+            failure(r, "bad_args", QStringLiteral("assets: \"%1\" needs an absolute path to a file, got \"%2\"")
+                                       .arg(it.key(), it.value()));
+            return false;
+        }
+        total += source.size();
+        if (total > ProceduralPackageLoader::kMaxAssetBytes) {
+            failure(r, "bad_args", QStringLiteral("assets: %1 takes the files over the %2 MiB limit")
+                                       .arg(it.key())
+                                       .arg(ProceduralPackageLoader::kMaxAssetBytes / (1024 * 1024)));
+            return false;
+        }
+    }
+    return true;
 }
 
 [[nodiscard]] Expected<> writeFile(const QString &path, const QByteArray &bytes)
@@ -60,6 +103,63 @@ QJsonObject statsJson(const ProceduralScene &scene)
             {QStringLiteral("elapsedMs"), scene.stats.elapsedMs}};
 }
 
+// Only what differs from the script's defaults, so a scene without any reads as before.
+void addDrawState(const ProceduralMeshEntry &entry, QJsonObject *mesh)
+{
+    QJsonObject textures;
+    for (const auto &[sampler, source] : entry.textures)
+        textures.insert(QString::fromStdString(sampler), QString::fromStdString(source));
+    if (!textures.isEmpty())
+        mesh->insert(QStringLiteral("textures"), textures);
+
+    const ProceduralDrawState &state = entry.state;
+    if (!state.passes.empty() && state.passes != std::vector<std::string>{"main"}) {
+        QJsonArray passes;
+        for (const std::string &pass : state.passes)
+            passes.append(QString::fromStdString(pass));
+        mesh->insert(QStringLiteral("pass"), passes);
+    }
+    if (state.blend != ProceduralDrawState::Blend::Alpha) {
+        mesh->insert(QStringLiteral("blend"),
+                     state.blend == ProceduralDrawState::Blend::Add ? QStringLiteral("add") : QStringLiteral("none"));
+    }
+    if (!state.depthWrite)
+        mesh->insert(QStringLiteral("depthWrite"), false);
+    if (!state.depthTest)
+        mesh->insert(QStringLiteral("depthTest"), false);
+    if (state.cull != ProceduralDrawState::Cull::None) {
+        mesh->insert(QStringLiteral("cull"),
+                     state.cull == ProceduralDrawState::Cull::Back ? QStringLiteral("back") : QStringLiteral("front"));
+    }
+    if (state.castShadow != (state.blend != ProceduralDrawState::Blend::Add))
+        mesh->insert(QStringLiteral("castShadow"), state.castShadow);
+}
+
+QJsonObject targetJson(const ProceduralTarget &target)
+{
+    static const char *const kFormats[] = {"rgba8", "rgba16f", "depth"};
+    QJsonObject o{{QStringLiteral("name"), QString::fromStdString(target.name)},
+                  {QStringLiteral("format"), QString::fromLatin1(kFormats[int(target.format)])},
+                  {QStringLiteral("depth"), target.depth}};
+    if (target.width > 0)
+        o.insert(QStringLiteral("size"), QJsonArray{target.width, target.height});
+    else
+        o.insert(QStringLiteral("scale"), target.scale);
+    return o;
+}
+
+QJsonObject passJson(const ProceduralPass &pass)
+{
+    static const char *const kCameras[] = {"main", "mirror", "lookAt", "ortho", "matrices"};
+    QJsonObject o{{QStringLiteral("name"), QString::fromStdString(pass.name)},
+                  {QStringLiteral("stage"),
+                   pass.stage == ProceduralPass::Stage::Before ? QStringLiteral("before") : QStringLiteral("after")},
+                  {QStringLiteral("camera"), QString::fromLatin1(kCameras[int(pass.camera.kind)])}};
+    if (!pass.target.empty())
+        o.insert(QStringLiteral("target"), QString::fromStdString(pass.target));
+    return o;
+}
+
 QStringList toList(const std::vector<std::string> &lines)
 {
     QStringList out;
@@ -72,8 +172,10 @@ QStringList toList(const std::vector<std::string> &lines)
 // requested changes) and writes the manifest with `id` forced.
 bool stage(const QString &staging, const QString &base, const QString &id, const std::optional<QJsonObject> &manifest,
            const QMap<QString, QString> &files, const QStringList &removeFiles,
-           ProceduralAuthoringService::Result *r)
+           const QMap<QString, QString> &assets, ProceduralAuthoringService::Result *r)
 {
+    if (!checkAssets(assets, r))
+        return false;
     QDir(staging).removeRecursively();
     if (!QDir().mkpath(staging)) {
         failure(r, "io_error", QStringLiteral("cannot create %1").arg(staging));
@@ -89,10 +191,14 @@ bool stage(const QString &staging, const QString &base, const QString &id, const
                     body = QJsonDocument::fromJson(f.readAll()).object();
                 continue;
             }
-            if (!QFile::copy(info.absoluteFilePath(), QDir(staging).filePath(info.fileName()))) {
+            const QString copy = QDir(staging).filePath(info.fileName());
+            if (!QFile::copy(info.absoluteFilePath(), copy)) {
                 failure(r, "io_error", QStringLiteral("cannot copy %1").arg(info.absoluteFilePath()));
                 return false;
             }
+            // An asset's modification time is part of sourceHash: an unchanged one keeps it.
+            if (QFile file(copy); validAssetName(info.fileName()) && file.open(QIODevice::ReadWrite))
+                file.setFileTime(info.lastModified(), QFileDevice::FileModificationTime);
         }
     }
     if (manifest)
@@ -104,19 +210,32 @@ bool stage(const QString &staging, const QString &base, const QString &id, const
     body.insert(QStringLiteral("id"), id);
 
     for (const QString &name : removeFiles) {
-        if (!validFileName(name) || name == QLatin1String("main.lua")) {
-            failure(r, "bad_args", QStringLiteral("remove_files: \"%1\" must be a shader file name").arg(name));
+        if ((!validTextName(name) && !validAssetName(name)) || name == QLatin1String("main.lua")) {
+            failure(r, "bad_args", QStringLiteral("remove_files: \"%1\" must be a shader, .glsl or asset file name").arg(name));
             return false;
         }
         QFile::remove(QDir(staging).filePath(name));
     }
     for (auto it = files.cbegin(); it != files.cend(); ++it) {
-        if (!validFileName(it.key())) {
+        if (!validTextName(it.key())) {
             failure(r, "bad_args",
-                    QStringLiteral("files: \"%1\" must be main.lua or a bare .vert / .frag file name").arg(it.key()));
+                    QStringLiteral("files: \"%1\" must be main.lua or a bare .vert / .frag / .glsl file name").arg(it.key()));
             return false;
         }
         if (const auto written = writeFile(QDir(staging).filePath(it.key()), it.value().toUtf8()); !written) {
+            failure(r, "io_error", written.error());
+            return false;
+        }
+    }
+    for (auto it = assets.cbegin(); it != assets.cend(); ++it) {
+        // Written rather than QFile::copy'd, which keeps the source's time on some platforms: a
+        // replaced asset of the same size would then not change sourceHash.
+        QFile source(it.value());
+        if (!source.open(QIODevice::ReadOnly)) {
+            failure(r, "io_error", QStringLiteral("cannot read %1: %2").arg(it.value(), source.errorString()));
+            return false;
+        }
+        if (const auto written = writeFile(QDir(staging).filePath(it.key()), source.readAll()); !written) {
             failure(r, "io_error", written.error());
             return false;
         }
@@ -130,7 +249,7 @@ bool stage(const QString &staging, const QString &base, const QString &id, const
     return true;
 }
 
-// Loader, then the Lua at t = 0 with default params and camera, then every shader pair. Each stage
+// Loader and assets, then the Lua at t = 0 with default params and camera, then every shader pair. Each stage
 // reports into `r` even when an earlier one failed, so one round trip shows all the problems.
 void validate(const QString &dir, QSize canvas, ProceduralAuthoringService::Result *r)
 {
@@ -142,15 +261,23 @@ void validate(const QString &dir, QSize canvas, ProceduralAuthoringService::Resu
         return;
     }
 
+    const QStringList assetErrors = proceduralAssetErrors(pkg);
+    if (!assetErrors.isEmpty()) {
+        r->errors << assetErrors;
+        failure(r, "bad_asset", assetErrors.join(QLatin1Char('\n')));
+    }
+
     const QSizeF project(canvas.width(), canvas.height());
     const ProceduralEvalRequest eval = procedural3d::makeEvalRequest(pkg, {}, 0, 30, project, defaultSceneCamera(project), 0, false);
     const ProceduralScene scene = ProceduralEvaluator::evaluate(eval.source, eval.params, eval.time, eval.camera,
-                                                                eval.canvas, eval.budgets, eval.frame, eval.seed);
+                                                                eval.canvas, eval.budgets, eval.frame, eval.seed,
+                                                                eval.assets);
     r->luaLog = toList(scene.log);
     r->stats = statsJson(scene);
     if (!scene.ok()) {
         r->errors << toList(scene.errors);
-        failure(r, "lua_error", r->errors.join(QLatin1Char('\n')));
+        if (r->code.isEmpty())
+            failure(r, "lua_error", r->errors.join(QLatin1Char('\n')));
     } else {
         if (scene.meshes.empty())
             r->warnings << QStringLiteral("main.lua added no meshes at t = 0 with default params");
@@ -179,10 +306,10 @@ void validate(const QString &dir, QSize canvas, ProceduralAuthoringService::Resu
                                                                 it.value().frag, &log) != nullptr;
             });
             report.compiled = built;
-            report.log = log;
+            report.log = ProceduralAuthoringService::namedShaderLog(log, it.key(), it.value());
             if (!built) {
                 compileFailed = true;
-                r->errors << QStringLiteral("%1: %2").arg(it.key(), log.trimmed());
+                r->errors << QStringLiteral("%1: %2").arg(it.key(), report.log.trimmed());
             }
         }
         r->shaders.append(report);
@@ -197,7 +324,7 @@ void validate(const QString &dir, QSize canvas, ProceduralAuthoringService::Resu
 ProceduralAuthoringService::Result install(const QString &id, const QString &folder, const QString &base,
                                            const std::optional<QJsonObject> &manifest,
                                            const QMap<QString, QString> &files, const QStringList &removeFiles,
-                                           QSize canvas, bool dryRun)
+                                           const QMap<QString, QString> &assets, QSize canvas, bool dryRun)
 {
     ProceduralAuthoringService::Result r;
     r.id = id;
@@ -212,7 +339,7 @@ ProceduralAuthoringService::Result install(const QString &id, const QString &fol
         ~Cleanup() { QDir(path).removeRecursively(); }
     } cleanup{staging};
 
-    if (!stage(staging, base, id.isEmpty() ? QStringLiteral("user.check") : id, manifest, files, removeFiles, &r))
+    if (!stage(staging, base, id.isEmpty() ? QStringLiteral("user.check") : id, manifest, files, removeFiles, assets, &r))
         return r;
     validate(staging, canvas, &r);
     if (!r.ok || dryRun)
@@ -295,11 +422,51 @@ QJsonObject ProceduralAuthoringService::EvaluateResult::toJson() const
         o.insert(QStringLiteral("bounds"), bounds);
     o.insert(QStringLiteral("meshes"), meshes);
     o.insert(QStringLiteral("lights"), lights);
+    if (!targets.isEmpty())
+        o.insert(QStringLiteral("targets"), targets);
+    if (!passes.isEmpty())
+        o.insert(QStringLiteral("passes"), passes);
+    if (!output.isEmpty())
+        o.insert(QStringLiteral("output"), output);
     if (!camera.isEmpty())
         o.insert(QStringLiteral("camera"), camera);
     o.insert(QStringLiteral("log"), QJsonArray::fromStringList(luaLog));
     o.insert(QStringLiteral("errors"), QJsonArray::fromStringList(errors));
     return o;
+}
+
+QString ProceduralAuthoringService::namedShaderLog(const QString &log, const QString &shader,
+                                                   const ProceduralShaderPair &pair)
+{
+    if (pair.vertFiles.isEmpty() && pair.fragFiles.isEmpty())
+        return log;
+    // The source number of "1:12(3):" (Mesa), "1(12) :" (NVIDIA) and "ERROR: 1:12:" (ANGLE, Apple).
+    static const QRegularExpression kSource(
+        QStringLiteral(R"(^[ \t]*(?:(?=\d+(?::\d+\(\d+\):|\(\d+\) :))|(?:ERROR|WARNING): (?=\d+:\d+:))(\d+))"),
+        QRegularExpression::MultilineOption);
+    const auto fileName = [&shader](const QStringList &files, qsizetype number, QLatin1StringView suffix) {
+        if (files.isEmpty())
+            return number == 0 ? shader + suffix : QString();
+        return files.value(number);
+    };
+
+    QString out;
+    qsizetype copied = 0;
+    for (auto it = kSource.globalMatch(log); it.hasNext();) {
+        const QRegularExpressionMatch match = it.next();
+        const qsizetype number = match.captured(1).toLongLong();
+        QStringList names{fileName(pair.vertFiles, number, QLatin1StringView(".vert")),
+                          fileName(pair.fragFiles, number, QLatin1StringView(".frag"))};
+        names.removeAll(QString());
+        names.removeDuplicates();
+        if (names.isEmpty())
+            continue;
+        out += QStringView(log).mid(copied, match.capturedStart(1) - copied);
+        out += names.join(QStringLiteral(" or "));
+        copied = match.capturedEnd(1);
+    }
+    out += QStringView(log).mid(copied);
+    return out;
 }
 
 QString ProceduralAuthoringService::userRoot()
@@ -329,7 +496,8 @@ bool ProceduralAuthoringService::isUserDir(const QString &packageDir)
 }
 
 ProceduralAuthoringService::Result ProceduralAuthoringService::create(const QString &slug, const QJsonObject &manifest,
-                                                                      const QMap<QString, QString> &files, QSize canvas)
+                                                                      const QMap<QString, QString> &files, QSize canvas,
+                                                                      const QMap<QString, QString> &assets)
 {
     const QString clean = normalizeSlug(slug);
     if (clean.isEmpty()) {
@@ -344,13 +512,14 @@ ProceduralAuthoringService::Result ProceduralAuthoringService::create(const QStr
         failure(&r, "exists", QStringLiteral("%1 already exists - use update_procedural, or pick another slug").arg(id));
         return r;
     }
-    return install(id, clean, {}, manifest, files, {}, canvas, false);
+    return install(id, clean, {}, manifest, files, {}, assets, canvas, false);
 }
 
 ProceduralAuthoringService::Result ProceduralAuthoringService::update(const QString &id,
                                                                       const std::optional<QJsonObject> &manifest,
                                                                       const QMap<QString, QString> &files,
-                                                                      const QStringList &removeFiles, QSize canvas)
+                                                                      const QStringList &removeFiles, QSize canvas,
+                                                                      const QMap<QString, QString> &assets)
 {
     Result r;
     r.id = id;
@@ -365,16 +534,17 @@ ProceduralAuthoringService::Result ProceduralAuthoringService::update(const QStr
         return r;
     }
     return install(id, QFileInfo(QDir::cleanPath(dir)).fileName(), QDir::cleanPath(dir), manifest, files, removeFiles,
-                   canvas, false);
+                   assets, canvas, false);
 }
 
 ProceduralAuthoringService::Result ProceduralAuthoringService::check(const QString &id,
                                                                      const std::optional<QJsonObject> &manifest,
-                                                                     const QMap<QString, QString> &files, QSize canvas)
+                                                                     const QMap<QString, QString> &files, QSize canvas,
+                                                                     const QMap<QString, QString> &assets)
 {
     const QString dir = id.isEmpty() ? QString() : packageDirForId(id);
     return install(id, dir.isEmpty() ? QString() : QFileInfo(QDir::cleanPath(dir)).fileName(), dir, manifest, files,
-                   {}, canvas, true);
+                   {}, assets, canvas, true);
 }
 
 ProceduralAuthoringService::Source ProceduralAuthoringService::getSource(const QString &id)
@@ -396,12 +566,13 @@ ProceduralAuthoringService::Source ProceduralAuthoringService::getSource(const Q
     s.manifest = QJsonDocument::fromJson(manifestFile.readAll()).object();
     const QFileInfoList entries = QDir(dir).entryInfoList(QDir::Files, QDir::Name);
     for (const QFileInfo &info : entries) {
-        if (!validFileName(info.fileName()))
+        if (!validTextName(info.fileName()))
             continue;
         QFile f(info.absoluteFilePath());
         if (f.open(QIODevice::ReadOnly))
             s.files.insert(info.fileName(), QString::fromUtf8(f.readAll()));
     }
+    s.assets = proceduralForId(id).assetFiles;
     s.user = isUserDir(dir);
     s.ok = true;
     return s;
@@ -458,7 +629,8 @@ ProceduralAuthoringService::EvaluateResult ProceduralAuthoringService::evaluate(
         pkg, request.parameters, secondsToUs(request.timeSeconds), request.frameRate, project,
         request.camera.value_or(defaultSceneCamera(project)), request.seed, false);
     const ProceduralScene scene = ProceduralEvaluator::evaluate(eval.source, eval.params, eval.time, eval.camera,
-                                                                eval.canvas, eval.budgets, eval.frame, eval.seed);
+                                                                eval.canvas, eval.budgets, eval.frame, eval.seed,
+                                                                eval.assets);
     out.luaLog = toList(scene.log);
     out.errors = toList(scene.errors);
     out.stats = statsJson(scene);
@@ -475,20 +647,43 @@ ProceduralAuthoringService::EvaluateResult ProceduralAuthoringService::evaluate(
         QJsonArray uniforms;
         for (const auto &[name, values] : entry.uniforms)
             uniforms.append(QString::fromStdString(name));
-        out.meshes.append(QJsonObject{{QStringLiteral("shader"), QString::fromStdString(entry.shader)},
-                                      {QStringLiteral("vertices"), double(entry.mesh ? entry.mesh->vertexCount() : 0)},
-                                      {QStringLiteral("instances"), double(entry.instanceCount())},
-                                      {QStringLiteral("uniforms"), uniforms}});
+        QJsonObject mesh{{QStringLiteral("shader"), QString::fromStdString(entry.shader)},
+                         {QStringLiteral("vertices"), double(entry.mesh ? entry.mesh->vertexCount() : 0)},
+                         {QStringLiteral("instances"), double(entry.instanceCount())},
+                         {QStringLiteral("uniforms"), uniforms}};
+        addDrawState(entry, &mesh);
+        out.meshes.append(mesh);
     }
     static const char *const kTypes[] = {"point", "directional", "spot"};
     for (const ProceduralLight &light : scene.lights) {
-        out.lights.append(QJsonObject{{QStringLiteral("type"), QString::fromLatin1(kTypes[int(light.type)])},
-                                      {QStringLiteral("pos"), vec3(light.pos)},
-                                      {QStringLiteral("dir"), vec3(light.dir)},
-                                      {QStringLiteral("color"), vec3(light.color)},
-                                      {QStringLiteral("intensity"), double(light.intensity)},
-                                      {QStringLiteral("range"), double(light.range)},
-                                      {QStringLiteral("cone"), double(light.cone)}});
+        QJsonObject row{{QStringLiteral("type"), QString::fromLatin1(kTypes[int(light.type)])},
+                        {QStringLiteral("pos"), vec3(light.pos)},
+                        {QStringLiteral("dir"), vec3(light.dir)},
+                        {QStringLiteral("color"), vec3(light.color)},
+                        {QStringLiteral("intensity"), double(light.intensity)},
+                        {QStringLiteral("range"), double(light.range)},
+                        {QStringLiteral("cone"), double(light.cone)}};
+        if (light.shadow.enabled) {
+            QJsonObject shadow{{QStringLiteral("size"), light.shadow.size},
+                               {QStringLiteral("bias"), double(light.shadow.bias)}};
+            if (light.shadow.hasBounds) {
+                shadow.insert(QStringLiteral("center"), vec3(light.shadow.center));
+                shadow.insert(QStringLiteral("extent"), double(light.shadow.extent));
+            }
+            row.insert(QStringLiteral("shadow"), shadow);
+        }
+        out.lights.append(row);
+    }
+    for (const ProceduralTarget &target : scene.targets)
+        out.targets.append(targetJson(target));
+    for (const ProceduralPass &pass : scene.passes)
+        out.passes.append(passJson(pass));
+    if (scene.output.hdr || scene.output.tonemap != ProceduralOutput::Tonemap::None || scene.output.exposure != 1.f) {
+        out.output = {{QStringLiteral("hdr"), scene.output.hdr},
+                      {QStringLiteral("tonemap"),
+                       scene.output.tonemap == ProceduralOutput::Tonemap::Aces ? QStringLiteral("aces")
+                                                                              : QStringLiteral("none")},
+                      {QStringLiteral("exposure"), double(scene.output.exposure)}};
     }
     if (scene.hasCamera) {
         const ProceduralSceneCamera &c = scene.camera;

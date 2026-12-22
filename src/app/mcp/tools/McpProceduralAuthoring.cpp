@@ -78,7 +78,8 @@ QJsonObject list()
 QJsonObject create(const CreateProceduralArgs &args)
 {
     return ProceduralAuthoringService::create(args.slug, QJsonObject::fromVariantMap(args.manifest), args.files,
-                                              canvasOf(nullptr, std::nullopt, std::nullopt))
+                                              canvasOf(nullptr, std::nullopt, std::nullopt),
+                                              args.assets.value_or(QMap<QString, QString>()))
         .toJson();
 }
 
@@ -112,7 +113,8 @@ QJsonObject update(const UpdateProceduralArgs &args)
     QStringList remove;
     for (const QString &name : args.remove_files.value_or(std::vector<QString>()))
         remove.append(name);
-    return ProceduralAuthoringService::update(id, manifest, files, remove, canvasOf(nullptr, std::nullopt, std::nullopt))
+    return ProceduralAuthoringService::update(id, manifest, files, remove, canvasOf(nullptr, std::nullopt, std::nullopt),
+                                              args.assets.value_or(QMap<QString, QString>()))
         .toJson();
 }
 
@@ -125,10 +127,14 @@ QJsonObject source(AppController *controller, const GetProceduralSourceArgs &arg
     QJsonObject files;
     for (auto it = src.files.cbegin(); it != src.files.cend(); ++it)
         files.insert(it.key(), it.value());
+    QJsonArray assets;
+    for (const ProceduralAssetFile &asset : src.assets)
+        assets.append(QJsonObject{{QStringLiteral("name"), asset.name}, {QStringLiteral("size"), asset.size}});
     QJsonObject reply{{QStringLiteral("id"), id},
                       {QStringLiteral("user"), src.user},
                       {QStringLiteral("manifest"), src.manifest},
-                      {QStringLiteral("files"), files}};
+                      {QStringLiteral("files"), files},
+                      {QStringLiteral("assets"), assets}};
     if (src.user && controller)
         reply.insert(QStringLiteral("uses"), ProceduralAuthoringService::usesInProject(*controller->project(), id));
     return ok(reply);

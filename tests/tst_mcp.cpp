@@ -75,6 +75,7 @@
 #include "engine/packages/animations/AnimationCatalog.h"
 #include "engine/packages/effects/EffectCatalog.h"
 #include "engine/packages/procedurals/ProceduralCatalog.h"
+#include "app/procedural/ProceduralAuthoringService.h"
 #include "engine/gpu/GlRuntime.h"
 #include "engine/packages/transitions/TransitionCatalog.h"
 #include "engine/compositor/GpuCompositor.h"
@@ -221,6 +222,8 @@ private slots:
     void authoredEffectLifecycle();
     void authoredEffectTimeHistory();
     void proceduralAuthoringLifecycle();
+    void proceduralAuthoringAssets();
+    void proceduralShaderLogNames();
     void generatorsAndScriptedText();
     void generatorColoursReadFromOneEnd();
     void generatorPointsTakeAnArray();
@@ -11605,6 +11608,181 @@ void McpTest::authoredEffectTimeHistory()
                      .value(QStringLiteral("error")).toString(),
                  QStringLiteral("shader_compile_failed"));
     }
+}
+
+void McpTest::proceduralShaderLogNames()
+{
+    using drift::ProceduralAuthoringService;
+    const drift::ProceduralShaderPair plain{QStringLiteral("v"), QStringLiteral("f")};
+    const QString untouched = QStringLiteral("0:12(3): error: nope");
+    QCOMPARE(ProceduralAuthoringService::namedShaderLog(untouched, QStringLiteral("lit"), plain), untouched);
+
+    const drift::ProceduralShaderPair pair{QStringLiteral("v"), QStringLiteral("f"), {},
+                                           {QStringLiteral("lit.frag"), QStringLiteral("common.glsl")}};
+    const auto named = [&pair](const char *log) {
+        return ProceduralAuthoringService::namedShaderLog(QString::fromLatin1(log), QStringLiteral("lit"), pair);
+    };
+    QCOMPARE(named("1:12(3): error: x\n1:13(1): error: y"),
+             QStringLiteral("common.glsl:12(3): error: x\ncommon.glsl:13(1): error: y"));
+    QCOMPARE(named("1(12) : error C1008: x"), QStringLiteral("common.glsl(12) : error C1008: x"));
+    QCOMPARE(named("ERROR: 1:12: 'x' : undeclared"), QStringLiteral("ERROR: common.glsl:12: 'x' : undeclared"));
+    // Number 0 is the shader itself, and the log does not say which half failed.
+    QCOMPARE(named("0:2(1): error: x"), QStringLiteral("lit.vert or lit.frag:2(1): error: x"));
+    for (const char *other : {"7:1(1): error: x", "error: 1:12 is not a location", "linking failed"})
+        QCOMPARE(named(other), QString::fromLatin1(other));
+}
+
+void McpTest::proceduralAuthoringAssets()
+{
+    QStandardPaths::setTestModeEnabled(true);
+    const QString root = QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation))
+                             .filePath(QStringLiteral("procedurals"));
+    const auto restore = qScopeGuard([&] {
+        QDir(root).removeRecursively();
+        reloadProceduralCatalog();
+        QStandardPaths::setTestModeEnabled(false);
+    });
+    QDir(root).removeRecursively();
+    reloadProceduralCatalog();
+
+    AssetLibrary library;
+    AppController state(&library);
+    drift::mcp::McpDispatcher dispatcher(&state);
+    const auto call = [&](const char *op, const QJsonObject &args) {
+        return dispatcher.applyOne(QString::fromLatin1(op), args);
+    };
+    const auto dump = [](const QJsonObject &o) { return qPrintable(QJsonDocument(o).toJson()); };
+    const QString id = QStringLiteral("user.textured");
+    const auto source = [&] { return call("get_procedural_source", {{QStringLiteral("id"), id}}); };
+
+    QTemporaryDir dir;
+    QImage image(4, 4, QImage::Format_RGBA8888);
+    image.fill(Qt::red);
+    const QString png = dir.filePath(QStringLiteral("source.png"));
+    QVERIFY(image.save(png));
+    const QString broken = dir.filePath(QStringLiteral("broken.png"));
+    QFile brokenFile(broken);
+    QVERIFY(brokenFile.open(QIODevice::WriteOnly) && brokenFile.write("not a picture") > 0);
+    brokenFile.close();
+    const QString huge = dir.filePath(QStringLiteral("huge.png"));
+    QFile hugeFile(huge);
+    QVERIFY(hugeFile.open(QIODevice::WriteOnly) && hugeFile.resize(65 * 1024 * 1024));
+    hugeFile.close();
+
+    const QString lua = QStringLiteral(
+        "scene:target('half', {scale = 0.5, format = 'rgba16f'})\n"
+        "scene:pass('early', {target = 'half', mirror = {normal = {0, -1, 0}}})\n"
+        "scene:add(geo.sphere(100, 8, 4), 'lit', {albedo = 'hull.png'},\n"
+        "          {pass = {'early', 'main'}, blend = 'add', depthWrite = false, cull = 'back'})\n"
+        "scene:add(geo.sphere(50, 8, 4), 'lit', {albedo = '@half'})\n"
+        "scene:light{type = 'spot', pos = {0, -100, 0}, dir = {0, 1, 0}, shadow = true}\n"
+        "scene:output{hdr = true, tonemap = 'aces'}\n");
+    const QString common = QStringLiteral("vec4 shade(vec4 c) { return c; }\n");
+    const QString vert = QStringLiteral(
+        "#version 330 core\n#include \"common.glsl\"\nin vec3 a_position;\nuniform mat4 u_model;\n"
+        "uniform mat4 u_view;\nuniform mat4 u_proj;\n"
+        "void main() { gl_Position = u_proj * u_view * u_model * vec4(a_position, 1.0); }\n");
+    const QString frag = QStringLiteral(
+        "#version 330 core\n#include \"common.glsl\"\nuniform sampler2D albedo;\nout vec4 fragColor;\n"
+        "void main() { fragColor = shade(texture(albedo, vec2(0.5))); }\n");
+    const auto createArgs = [&](const QString &commonText, const QJsonObject &assets) {
+        return QJsonObject{{QStringLiteral("slug"), QStringLiteral("textured")},
+                           {QStringLiteral("manifest"), QJsonObject{{QStringLiteral("displayName"), QStringLiteral("T")}}},
+                           {QStringLiteral("files"), QJsonObject{{QStringLiteral("main.lua"), lua},
+                                                                 {QStringLiteral("lit.vert"), vert},
+                                                                 {QStringLiteral("lit.frag"), frag},
+                                                                 {QStringLiteral("common.glsl"), commonText}}},
+                           {QStringLiteral("assets"), assets}};
+    };
+    const QJsonObject good{{QStringLiteral("hull.png"), png}};
+    const auto failedCreate = [&](const QJsonObject &assets, const char *code, const char *detail) {
+        const QJsonObject reply = call("create_procedural", createArgs(common, assets));
+        const bool matches = reply.value(QStringLiteral("error")).toString() == QLatin1String(code)
+            && reply.value(QStringLiteral("detail")).toString().contains(QLatin1String(detail));
+        if (!matches)
+            qWarning("%s", dump(reply));
+        return matches && !hasProcedural(id);
+    };
+    QVERIFY(failedCreate({{QStringLiteral("hull.tga"), png}}, "bad_args", "hull.tga"));
+    QVERIFY(failedCreate({{QStringLiteral("../hull.png"), png}}, "bad_args", "../hull.png"));
+    QVERIFY(failedCreate({{QStringLiteral("hull.png"), dir.filePath(QStringLiteral("gone.png"))}}, "bad_args", "gone.png"));
+    QVERIFY(failedCreate({{QStringLiteral("hull.png"), QStringLiteral("source.png")}}, "bad_args", "absolute"));
+    QVERIFY(failedCreate({{QStringLiteral("hull.png"), huge}}, "bad_args", "MiB"));
+    QVERIFY(failedCreate({{QStringLiteral("hull.png"), broken}}, "bad_asset", "hull.png"));
+
+    const QJsonObject missing = call("create_procedural", createArgs(QStringLiteral("#include \"nope.glsl\"\n"), good));
+    QCOMPARE(missing.value(QStringLiteral("error")).toString(), QStringLiteral("bad_manifest"));
+    QVERIFY2(missing.value(QStringLiteral("detail")).toString().contains(QStringLiteral("common.glsl:1")), dump(missing));
+
+    const QJsonObject created = call("create_procedural", createArgs(common, good));
+    QVERIFY2(created.value(QStringLiteral("ok")).toBool(), dump(created));
+    if (drift::gl::runtime().available()) {
+        const QJsonObject typo = call("update_procedural",
+                                      {{QStringLiteral("id"), id},
+                                       {QStringLiteral("edits"), QJsonArray{QJsonObject{
+                                            {QStringLiteral("file"), QStringLiteral("common.glsl")},
+                                            {QStringLiteral("old"), QStringLiteral("return c;")},
+                                            {QStringLiteral("new"), QStringLiteral("return nope;")}}}}});
+        QCOMPARE(typo.value(QStringLiteral("error")).toString(), QStringLiteral("shader_compile_failed"));
+        QVERIFY2(typo.value(QStringLiteral("detail")).toString().contains(QStringLiteral("common.glsl")), dump(typo));
+    }
+
+    const QJsonObject eval = call("evaluate_procedural", {{QStringLiteral("id"), id}});
+    QVERIFY2(eval.value(QStringLiteral("ok")).toBool(), dump(eval));
+    const QJsonArray meshes = eval.value(QStringLiteral("meshes")).toArray();
+    const QJsonObject first = meshes.at(0).toObject();
+    QCOMPARE(first.value(QStringLiteral("textures")).toObject().value(QStringLiteral("albedo")).toString(),
+             QStringLiteral("hull.png"));
+    QCOMPARE(first.value(QStringLiteral("pass")).toArray().size(), 2);
+    QCOMPARE(first.value(QStringLiteral("blend")).toString(), QStringLiteral("add"));
+    QCOMPARE(first.value(QStringLiteral("depthWrite")).toBool(true), false);
+    QCOMPARE(first.value(QStringLiteral("cull")).toString(), QStringLiteral("back"));
+    QVERIFY(!first.contains(QStringLiteral("depthTest")) && !first.contains(QStringLiteral("castShadow")));
+    const QJsonObject second = meshes.at(1).toObject();
+    for (const char *key : {"pass", "blend", "depthWrite", "depthTest", "cull", "castShadow"})
+        QVERIFY2(!second.contains(QLatin1String(key)), key);
+    const QJsonObject target = eval.value(QStringLiteral("targets")).toArray().at(0).toObject();
+    QCOMPARE(target.value(QStringLiteral("name")).toString(), QStringLiteral("half"));
+    QCOMPARE(target.value(QStringLiteral("format")).toString(), QStringLiteral("rgba16f"));
+    QCOMPARE(target.value(QStringLiteral("scale")).toDouble(), 0.5);
+    const QJsonObject pass = eval.value(QStringLiteral("passes")).toArray().at(0).toObject();
+    QCOMPARE(pass.value(QStringLiteral("stage")).toString(), QStringLiteral("before"));
+    QCOMPARE(pass.value(QStringLiteral("target")).toString(), QStringLiteral("half"));
+    QCOMPARE(pass.value(QStringLiteral("camera")).toString(), QStringLiteral("mirror"));
+    QCOMPARE(eval.value(QStringLiteral("output")).toObject().value(QStringLiteral("tonemap")).toString(),
+             QStringLiteral("aces"));
+    QVERIFY(eval.value(QStringLiteral("lights")).toArray().at(0).toObject().contains(QStringLiteral("shadow")));
+
+    const QJsonObject listed = source();
+    QCOMPARE(listed.value(QStringLiteral("files")).toObject().value(QStringLiteral("common.glsl")).toString(), common);
+    QVERIFY(!listed.value(QStringLiteral("files")).toObject().contains(QStringLiteral("hull.png")));
+    const QJsonObject row = listed.value(QStringLiteral("assets")).toArray().at(0).toObject();
+    QCOMPARE(row.value(QStringLiteral("name")).toString(), QStringLiteral("hull.png"));
+    QCOMPARE(row.value(QStringLiteral("size")).toInteger(), QFileInfo(png).size());
+
+    // An update that leaves the asset alone keeps the package revision's view of it.
+    const QString installed = QDir(root).filePath(QStringLiteral("textured/hull.png"));
+    const QDateTime written = QFileInfo(installed).lastModified();
+    const QString hash = proceduralForId(id).sourceHash;
+    QTest::qWait(20);
+    QVERIFY(call("update_procedural", {{QStringLiteral("id"), id}}).value(QStringLiteral("ok")).toBool());
+    QCOMPARE(QFileInfo(installed).lastModified(), written);
+    QCOMPARE(proceduralForId(id).sourceHash, hash);
+
+    const QJsonObject added = call("update_procedural", {{QStringLiteral("id"), id},
+                                                         {QStringLiteral("assets"), QJsonObject{{QStringLiteral("extra.png"), png}}}});
+    QVERIFY2(added.value(QStringLiteral("ok")).toBool(), dump(added));
+    QCOMPARE(source().value(QStringLiteral("assets")).toArray().size(), 2);
+    // Still referenced by main.lua, so nothing changes.
+    QCOMPARE(call("update_procedural", {{QStringLiteral("id"), id},
+                                        {QStringLiteral("remove_files"), QJsonArray{QStringLiteral("hull.png")}}})
+                 .value(QStringLiteral("error")).toString(),
+             QStringLiteral("lua_error"));
+    const QJsonObject removed = call("update_procedural", {{QStringLiteral("id"), id},
+                                                           {QStringLiteral("remove_files"),
+                                                            QJsonArray{QStringLiteral("extra.png")}}});
+    QVERIFY2(removed.value(QStringLiteral("ok")).toBool(), dump(removed));
+    QCOMPARE(source().value(QStringLiteral("assets")).toArray().size(), 1);
 }
 
 // The worked example in docs/procedural.md: each "### <file>" heading under "## Worked example" is

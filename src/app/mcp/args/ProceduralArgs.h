@@ -22,6 +22,7 @@ struct CreateProceduralArgs
     QString slug;
     QVariantMap manifest;
     QMap<QString, QString> files;
+    std::optional<QMap<QString, QString>> assets;
 };
 
 // One exact-string replacement of update_procedural's `edits`.
@@ -39,6 +40,7 @@ struct UpdateProceduralArgs
     std::optional<QMap<QString, QString>> files;
     std::optional<std::vector<ProceduralEditArgs>> edits;
     std::optional<std::vector<QString>> remove_files;
+    std::optional<QMap<QString, QString>> assets;
 };
 
 struct GetProceduralSourceArgs
