@@ -234,6 +234,7 @@ private slots:
     void validateRejectsWrongType();
     void setTransformWrites3dPose();
     void setTransformIgnoreCamera();
+    void setTransformMotionBlurOnProceduralClip();
     void setTransformLayer3dOnAlways3dClips();
     void clipCropRoundTrip();
     void setClipCropFitsStraighten();
@@ -12784,6 +12785,44 @@ void McpTest::setTransformLayer3dOnAlways3dClips()
         QStringLiteral("set_transform"), {{QStringLiteral("clip"), clip}, {QStringLiteral("layer3d"), true}});
     QVERIFY2(noop.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(noop).toJson(QJsonDocument::Compact)));
     QCOMPARE(state.undoHistory().size(), depth);
+}
+
+void McpTest::setTransformMotionBlurOnProceduralClip()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    drift::mcp::McpDispatcher dispatcher(&state);
+    const QString clip = addTextClip(dispatcher);
+    QVERIFY(!clip.isEmpty());
+    const QPair<int, int> loc = state.mcp()->locateClip(clip);
+    // Stands in for a procedural clip: the refusal depends only on the clip type.
+    const auto stored = [&]() -> drift::Clip & { return state.project()->tracks()[loc.first].clips[loc.second]; };
+    stored().type = drift::ClipType::Procedural;
+
+    const QJsonObject on = dispatcher.applyOne(QStringLiteral("set_transform"),
+                                               {{QStringLiteral("clip"), clip},
+                                                {QStringLiteral("motion_blur"), true},
+                                                {QStringLiteral("shutter_angle"), 270.0},
+                                                {QStringLiteral("motion_blur_quality"), QStringLiteral("high")}});
+    QVERIFY2(on.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(on).toJson(QJsonDocument::Compact)));
+    QCOMPARE(stored().motionBlur, (drift::ClipMotionBlur{true, 270.0, drift::MotionBlurQuality::High}));
+
+    // The inspector's setter takes it too.
+    state.setClipMotionBlur(loc.first, loc.second, false, 90.0, QStringLiteral("low"));
+    QCOMPARE(stored().motionBlur, (drift::ClipMotionBlur{false, 90.0, drift::MotionBlurQuality::Low}));
+
+    // A model stays out.
+    stored().type = drift::ClipType::Model3d;
+    const QJsonObject refused = dispatcher.applyOne(
+        QStringLiteral("set_transform"), {{QStringLiteral("clip"), clip}, {QStringLiteral("motion_blur"), true}});
+    QVERIFY(!refused.value(QStringLiteral("ok")).toBool());
+    QVERIFY(!stored().motionBlur.enabled);
+
+    // Pausing asks again for the frame playback showed without its blur: that one does not serve.
+    FrameCompositor::RenderOptions paused;
+    FrameCompositor::RenderOptions live;
+    live.skipProceduralBlur = true;
+    QVERIFY(!CompositorService::isRedundantRequest(1000, paused, 1000, live));
 }
 
 void McpTest::setTransformWrites3dPose()

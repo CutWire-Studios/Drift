@@ -1294,9 +1294,9 @@ Expected<> McpController::setClipCanvas(int trackIndex, int clipIndex, const QVa
 
     const bool blurPatch = patch.contains(QStringLiteral("motionBlur")) || patch.contains(QStringLiteral("shutterAngle"))
                            || patch.contains(QStringLiteral("motionBlurQuality"));
-    // Same refusals as setClipMotionBlur: these have no keyframed transform of their own to blur.
+    // Same refusals as setClipMotionBlur.
     if (blurPatch
-        && (clip.type == drift::ClipType::Model3d || clip.type == drift::ClipType::Procedural
+        && (clip.type == drift::ClipType::Model3d
             || (clip.type == drift::ClipType::Adjustment
                 && (clip.adjustmentKind == drift::AdjustmentKind::Camera
                     || clip.adjustmentKind == drift::AdjustmentKind::Transform)))) {

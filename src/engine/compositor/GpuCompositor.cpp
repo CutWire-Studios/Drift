@@ -879,6 +879,54 @@ QMatrix4x4 layerViewProjection(const GpuLayer &layer, const QSize &canvas)
     return view * layer.liftWorld;
 }
 
+// Where the compositor puts the canvas-sized picture of a procedural layer posed at `pose`, in canvas
+// px. A world scene has its transform layers and camera in the drawing already.
+QTransform proceduralPlacement(const GpuLayer &layer, const GpuMotionSample &pose, const QSizeF &canvas)
+{
+    QTransform t;
+    t.translate(pose.rect.center().x(), pose.rect.center().y());
+    t.rotate(pose.rotation);
+    t.scale((layer.flipH ? -1.0 : 1.0) * pose.rect.width() / canvas.width(),
+            (layer.flipV ? -1.0 : 1.0) * pose.rect.height() / canvas.height());
+    t.translate(-0.5 * canvas.width(), -0.5 * canvas.height());
+    return pose.hasParent && !layer.screenSpace ? t * pose.parent : t;
+}
+
+std::vector<drift::gl::ProceduralMotionSample> proceduralSamples(const GpuLayer &layer, const QSize &canvasSize)
+{
+    std::vector<drift::gl::ProceduralMotionSample> out;
+    out.reserve(layer.proceduralMotion->size());
+    GpuMotionSample framePose;
+    framePose.rect = layer.rect;
+    framePose.rotation = layer.rotation;
+    framePose.parent = layer.parent;
+    framePose.hasParent = layer.hasParent;
+    const QTransform frame = proceduralPlacement(layer, framePose, canvasSize);
+    bool invertible = false;
+    const QTransform fromFrame = frame.inverted(&invertible);
+    GpuLayer posed = layer;
+    for (const GpuProceduralSample &sample : *layer.proceduralMotion) {
+        drift::gl::ProceduralMotionSample &to = out.emplace_back();
+        if (!sample.request)
+            continue;
+        posed.procedural = sample.request;
+        posed.parent = sample.pose.parent;
+        posed.hasParent = sample.pose.hasParent;
+        posed.parent3d = sample.parent3d;
+        posed.parentWorld = sample.parentWorld;
+        posed.parentEyeView = sample.parentEyeView;
+        posed.viewProj = sample.pose.viewProj;
+        posed.viewActive = sample.pose.viewActive;
+        to.request = sample.request.get();
+        to.viewProjection = layerViewProjection(posed, canvasSize);
+        // Exactly the identity while the picture stays put, so it is not resampled.
+        const QTransform placement = proceduralPlacement(layer, sample.pose, canvasSize);
+        if (invertible && placement != frame)
+            to.placement = placement * fromFrame;
+    }
+    return out;
+}
+
 void bindTrackInputs(GlRuntime &rt, QOpenGLExtraFunctions *gl, const GpuLayer &layer, int effectIndex,
                      const drift::GpuEffectDefinition &gpu, const QSize &canvasSize,
                      QHash<QString, GLuint> &textures, std::vector<GlTarget> &held);
@@ -1057,13 +1105,16 @@ GlTarget buildLayerTarget(GlRuntime &rt, QOpenGLExtraFunctions *gl, const GpuLay
                                           layerViewProjection(layer, canvasSize),
                                           layer.depthOcclude ? modelDepth : nullptr);
     } else if (layer.procedural) {
-        target = drift::gl::drawProceduralClip(rt, gl, *layer.procedural, canvasSize,
-                                               layerViewProjection(layer, canvasSize),
-                                               layer.depthOcclude ? modelDepth : nullptr,
-                                               layer.globalAudio
-                                                   ? std::array<float, 3>{layer.globalAudio->level, layer.globalAudio->bass,
-                                                                          layer.globalAudio->beat}
-                                                   : std::array<float, 3>{});
+        const std::array<float, 3> audio =
+            layer.globalAudio
+                ? std::array<float, 3>{layer.globalAudio->level, layer.globalAudio->bass, layer.globalAudio->beat}
+                : std::array<float, 3>{};
+        const QMatrix4x4 view = layerViewProjection(layer, canvasSize);
+        GlTarget *depth = layer.depthOcclude ? modelDepth : nullptr;
+        target = layer.proceduralMotion
+                     ? drift::gl::drawProceduralMotion(rt, gl, *layer.procedural, proceduralSamples(layer, canvasSize),
+                                                       canvasSize, view, depth, audio)
+                     : drift::gl::drawProceduralClip(rt, gl, *layer.procedural, canvasSize, view, depth, audio);
     } else if (layer.nested) {
         target = nestedLayerTarget(rt, gl, *layer.nested);
     } else if (layer.video.isValid()) {

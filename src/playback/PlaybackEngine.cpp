@@ -1074,6 +1074,9 @@ FrameCompositor::RenderOptions PlaybackEngine::playbackRenderOptions(PreviewStre
     options.readAheadUs =
         m_playing ? drift::TimeUs(drift::tuning::readAheadMs.load(std::memory_order_relaxed)) * 1000 : 0;
 
+    // Several scenes per frame do not keep up with playback. The frame a pause asks for has them.
+    options.skipProceduralBlur = m_playing;
+
     // Never while playing: the editor is a paused-preview tool, and the rest pose would be wrong.
     if (!m_playing)
         options.textEdit = m_textEditDecor;

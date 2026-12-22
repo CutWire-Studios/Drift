@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <tuple>
 
 namespace drift::procedural3d {
 
@@ -62,7 +63,116 @@ void report(const QString &clipId, const QString &packageId, std::shared_ptr<con
     ProceduralDiagnostics::shared().setClip(clipId.toStdString(), std::move(r));
 }
 
+int frameAt(TimeUs sourceTimeUs, int frameRate)
+{
+    return int(std::llround(double(sourceTimeUs) / 1'000'000.0 * std::max(1, frameRate)));
+}
+
+// same(): field by field. The structured bindings stop compiling when a struct gains a field.
+bool same(const ProceduralShadow &a, const ProceduralShadow &b)
+{
+    const auto fields = [](const ProceduralShadow &s) {
+        const auto &[enabled, size, bias, hasBounds, center, extent] = s;
+        return std::tie(enabled, size, bias, hasBounds, center, extent);
+    };
+    return fields(a) == fields(b);
+}
+
+bool same(const ProceduralLight &a, const ProceduralLight &b)
+{
+    const auto fields = [](const ProceduralLight &l) {
+        const auto &[type, pos, dir, color, intensity, range, cone, shadow] = l;
+        return std::tie(type, pos, dir, color, intensity, range, cone);
+    };
+    return fields(a) == fields(b) && same(a.shadow, b.shadow);
+}
+
+bool same(const ProceduralSceneCamera &a, const ProceduralSceneCamera &b)
+{
+    const auto fields = [](const ProceduralSceneCamera &c) {
+        const auto &[eye, target, up, fov, nearPlane, farPlane] = c;
+        return std::tie(eye, target, up, fov, nearPlane, farPlane);
+    };
+    return fields(a) == fields(b);
+}
+
+bool same(const ProceduralTarget &a, const ProceduralTarget &b)
+{
+    const auto fields = [](const ProceduralTarget &t) {
+        const auto &[name, scale, width, height, format, depth] = t;
+        return std::tie(name, scale, width, height, format, depth);
+    };
+    return fields(a) == fields(b);
+}
+
+bool same(const ProceduralPass &a, const ProceduralPass &b)
+{
+    const auto fields = [](const ProceduralPass &p) {
+        const auto &[name, stage, target, camera, clear] = p;
+        return std::tie(name, stage, target, clear);
+    };
+    const auto cameraFields = [](const ProceduralPassCamera &c) {
+        const auto &[kind, point, normal, look, orthoWidth, orthoHeight, view, proj] = c;
+        return std::tie(kind, point, normal, orthoWidth, orthoHeight, view, proj);
+    };
+    return fields(a) == fields(b) && cameraFields(a.camera) == cameraFields(b.camera)
+           && same(a.camera.look, b.camera.look);
+}
+
+bool same(const ProceduralOutput &a, const ProceduralOutput &b)
+{
+    const auto fields = [](const ProceduralOutput &o) {
+        const auto &[hdr, tonemap, exposure] = o;
+        return std::tie(hdr, tonemap, exposure);
+    };
+    return fields(a) == fields(b);
+}
+
+// All but the mesh, which ProceduralScene::meshHashes speaks for.
+bool same(const ProceduralMeshEntry &a, const ProceduralMeshEntry &b)
+{
+    const auto fields = [](const ProceduralMeshEntry &e) {
+        const auto &[mesh, shader, uniforms, textures, state] = e;
+        return std::tie(shader, uniforms, textures);
+    };
+    const auto stateFields = [](const ProceduralDrawState &s) {
+        const auto &[passes, blend, depthWrite, depthTest, cull, castShadow] = s;
+        return std::tie(passes, blend, depthWrite, depthTest, cull, castShadow);
+    };
+    return fields(a) == fields(b) && stateFields(a.state) == stateFields(b.state);
+}
+
+template <typename T>
+bool same(const std::vector<T> &a, const std::vector<T> &b)
+{
+    return std::equal(a.begin(), a.end(), b.begin(), b.end(), [](const T &x, const T &y) { return same(x, y); });
+}
+
+bool same(const ProceduralScene &a, const ProceduralScene &b)
+{
+    return a.meshHashes == b.meshHashes && same(a.meshes, b.meshes) && same(a.lights, b.lights)
+           && a.hasCamera == b.hasCamera && (!a.hasCamera || same(a.camera, b.camera))
+           && same(a.targets, b.targets) && same(a.passes, b.passes) && same(a.output, b.output);
+}
+
+// u_time or u_timeUs in a shader the scene draws with.
+bool readsTime(const ProceduralRequest &request)
+{
+    return std::any_of(request.scene->meshes.begin(), request.scene->meshes.end(), [&](const ProceduralMeshEntry &entry) {
+        const auto pair = request.shaders.constFind(QString::fromStdString(entry.shader));
+        return pair != request.shaders.constEnd()
+               && (pair->vert.contains(QLatin1String("u_time")) || pair->frag.contains(QLatin1String("u_time")));
+    });
+}
+
 } // namespace
+
+bool sameDrawing(const ProceduralRequest &a, const ProceduralRequest &b)
+{
+    return (a.scene == b.scene || same(*a.scene, *b.scene)) && a.uniforms == b.uniforms
+           && (a.ownCamera() || (a.model == b.model && a.pose3d.perspective == b.pose3d.perspective))
+           && (a.sourceTimeUs == b.sourceTimeUs || !readsTime(a));
+}
 
 ProceduralCameraInput cameraInputFor(const SceneCamera3d &camera, const QSizeF &projectSize)
 {
@@ -108,7 +218,7 @@ ProceduralEvalRequest makeEvalRequest(const ProceduralPackage &pkg, const QMap<Q
     eval.assets = proceduralAssetSet(pkg);
     eval.params = scriptParams(pkg, values);
     eval.time = double(sourceTimeUs) / 1'000'000.0;
-    eval.frame = int(std::llround(eval.time * std::max(1, frameRate)));
+    eval.frame = frameAt(sourceTimeUs, frameRate);
     eval.seed = seed;
     eval.canvas = {int(std::lround(projectSize.width())), int(std::lround(projectSize.height()))};
     eval.camera = cameraInputFor(camera, projectSize);
@@ -133,14 +243,18 @@ std::shared_ptr<const ProceduralRequest> makeProceduralRequest(const BuildInput 
     }
 
     QMap<QString, QVariant> values;
-    const ProceduralEvalRequest eval = makeEvalRequest(pkg, input.source.parameters, input.sourceTimeUs,
-                                                       input.frameRate, input.projectSize, input.camera,
-                                                       input.source.seed, input.exporting, &values);
+    ProceduralEvalRequest eval = makeEvalRequest(pkg, input.source.parameters, input.sourceTimeUs,
+                                                 input.frameRate, input.projectSize, input.camera,
+                                                 input.source.seed, input.exporting, &values);
+    if (input.frameTimeUs)
+        eval.frame = frameAt(*input.frameTimeUs, input.frameRate);
 
     const std::shared_ptr<const ProceduralScene> scene = ProceduralSceneCache::shared().evaluate(eval);
-    report(input.clipId, input.source.packageId, scene,
-           proceduralAssetErrors(pkg).join(QLatin1String("; ")).toStdString());
-    if (!scene->ok() || scene->meshes.empty())
+    if (!input.frameTimeUs) {
+        report(input.clipId, input.source.packageId, scene,
+               proceduralAssetErrors(pkg).join(QLatin1String("; ")).toStdString());
+    }
+    if (!scene->ok() || (scene->meshes.empty() && !input.frameTimeUs))
         return nullptr;
 
     auto request = std::make_shared<ProceduralRequest>();

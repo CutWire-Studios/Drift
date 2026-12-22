@@ -71,6 +71,7 @@
 #include "engine/packages/procedurals/ProceduralCatalog.h"
 #include "engine/procedural/ProceduralDiagnostics.h"
 #include "engine/procedural/ProceduralEvaluator.h"
+#include "engine/procedural/ProceduralSceneCache.h"
 #include "engine/render3d/procedural/ProceduralRequest.h"
 #include "engine/color/ScopeAnalysis.h"
 #include "engine/color/CubeLut.h"
@@ -536,6 +537,13 @@ private slots:
     void motionBlurShutterFollowsFrameDuration();
     void motionBlurFollowsMovingTransformParent();
     void motionBlurRendersInsideTransition();
+    void proceduralMotionBlurSpreadsMovement();
+    void proceduralMotionBlurLeavesStillSceneUntouched();
+    void proceduralMotionBlurFollowsCameraAndParents();
+    void proceduralMotionBlurFollowsShaderTime();
+    void proceduralMotionBlurKeepsFrameRandomness();
+    void proceduralMotionBlurStopsAtAFailure();
+    void proceduralMotionBlurInsideComposite();
     void exporterProducesPlayableFileWithBackground();
     void exporterProducesAudioOnlyMp3();
     void exporterTagsSdrBt709ColorMetadata();
@@ -22658,6 +22666,295 @@ void EngineTest::motionBlurRendersInsideTransition()
     const QColor centre = frame.pixelColor(64, 64);
     QVERIFY2(centre.red() > 0 && centre.blue() > 0,
              qPrintable(QStringLiteral("%1,%2,%3").arg(centre.red()).arg(centre.green()).arg(centre.blue())));
+}
+
+namespace {
+
+// Procedural packages "blur.<name>" for one test, each a script and a fragment shader.
+struct BlurPackages
+{
+    QTemporaryDir dir;
+
+    BlurPackages()
+    {
+        add("slide", "scene:add(geo.box(20, 40, 4):transform(mat.translate(60 + 600 * time, 50, 0)), 'main', {u_tint = {1, 1, 1, 1}})");
+        add("still", "scene:add(geo.box(20, 40, 4):transform(mat.translate(100, 50, 0)), 'main', {u_tint = {1, 1, 1, 1}})");
+        add("own", "scene:camera{eye = {0, 0, -300}, target = {0, 0, 0}, fov = 0.9}\n"
+                   "scene:add(geo.box(40, 40, 4), 'main', {u_tint = {1, 1, 1, 1}})");
+        add("shadertime", "scene:add(geo.box(200, 100, 4):transform(mat.translate(100, 50, 0)), 'main')",
+            "#version 330 core\nout vec4 fragColor;\nuniform float u_time;\n"
+            "void main() { fragColor = vec4(vec3(u_time > 0.1 ? 1.0 : 0.0), 1.0); }\n");
+        add("random", "local r = rand.new(frame)\n"
+                      "scene:add(geo.box(20, 40, 4):transform(mat.translate(r:range(40, 160), 50, 0)), 'main', {u_tint = {1, 1, 1, 1}})");
+        add("broken", "error('no scene at ' .. time)");
+        add("brokenlate", "print(frame .. ' ' .. time)\nif time > 0.1 then error('too late') end\n"
+                          "scene:add(geo.box(20, 40, 4):transform(mat.translate(60 + 600 * time, 50, 0)), 'main', {u_tint = {1, 1, 1, 1}})");
+        reloadProceduralCatalog({dir.path()});
+    }
+    ~BlurPackages() { reloadProceduralCatalog(); }
+
+    void add(const char *name, const QByteArray &lua, const QByteArray &frag = kProceduralFrag)
+    {
+        const QString id = QString::fromLatin1(name);
+        const QString root = dir.filePath(id);
+        QDir().mkpath(root);
+        const auto write = [&](const char *file, const QByteArray &data) {
+            QFile f(root + QLatin1Char('/') + QLatin1String(file));
+            if (f.open(QIODevice::WriteOnly))
+                f.write(data);
+        };
+        write("procedural.json", QStringLiteral(R"({"id": "blur.%1", "displayName": "%1", "category": "Test"})").arg(id).toUtf8());
+        write("main.lua", lua);
+        write("main.vert", kProceduralVert);
+        write("main.frag", frag);
+    }
+};
+
+// A 200x100, 30 fps project with a clip of blur.<name>, its shutter open for the whole frame.
+drift::Project proceduralBlurProject(const char *name, bool blur = true,
+                                     drift::MotionBlurQuality quality = drift::MotionBlurQuality::Auto)
+{
+    drift::Clip clip;
+    clip.id = QStringLiteral("proc");
+    clip.type = drift::ClipType::Procedural;
+    clip.procedural.packageId = QStringLiteral("blur.") + QLatin1String(name);
+    clip.layer3d = true;
+    clip.timelineDuration = drift::secondsToUs(4.0);
+    clip.srcOut = clip.timelineDuration;
+    setTestRect(clip, 0.0, 0.0, 200.0, 100.0);
+    clip.motionBlur.enabled = blur;
+    clip.motionBlur.shutterAngle = 360.0;
+    clip.motionBlur.quality = quality;
+    drift::Project project;
+    project.setResolution(200, 100);
+    project.setFps(30);
+    project.tracks().clear();
+    drift::Track track;
+    track.id = QStringLiteral("proc-track");
+    track.type = drift::TrackType::Shape;
+    track.clips.append(clip);
+    project.tracks().append(track);
+    return project;
+}
+
+// How many samples the first layer is averaged over, 0 for none, -1 without a procedural layer.
+int proceduralSampleCount(const drift::Project &project, double seconds, const FrameCompositor::RenderOptions &options = {})
+{
+    FrameCompositor compositor;
+    compositor.setProject(&project);
+    GpuScene scene;
+    if (!compositor.buildSceneAt(drift::secondsToUs(seconds), options, &scene))
+        return -1;
+    const GpuLayer *layer = firstLayer(scene);
+    if (layer && layer->nested)
+        layer = firstLayer(*layer->nested);
+    if (!layer || !layer->procedural)
+        return -1;
+    return layer->proceduralMotion ? int(layer->proceduralMotion->size()) : 0;
+}
+
+// Pixels of row 50 that are neither background nor fully lit.
+int partlyLit(const QImage &image)
+{
+    int count = 0;
+    for (int x = 0; x < image.width(); ++x) {
+        const int grey = qGray(image.pixel(x, 50));
+        count += grey > 16 && grey < 240;
+    }
+    return count;
+}
+
+} // namespace
+
+void EngineTest::proceduralMotionBlurSpreadsMovement()
+{
+    if (!GpuCompositor::isAvailable())
+        QSKIP("OpenGL offscreen context unavailable");
+    const BlurPackages packages;
+    const drift::Project off = proceduralBlurProject("slide", false);
+    const drift::Project on = proceduralBlurProject("slide");
+    const drift::TimeUs at = drift::secondsToUs(0.1);
+    const QImage sharp = renderAt(off, 0.1);
+    const QImage blurred = renderAt(on, 0.1);
+    QVERIFY2(partlyLit(sharp) <= 4, qPrintable(QString::number(partlyLit(sharp))));
+    // 600 px/s smears each edge over the 20 px of one frame, centred on where it is.
+    QVERIFY2(std::abs(partlyLit(blurred) - 36) <= 6, qPrintable(QString::number(partlyLit(blurred))));
+    double sharpX = 0.0, sharpSum = 0.0, blurredX = 0.0, blurredSum = 0.0;
+    for (int x = 0; x < 200; ++x) {
+        sharpX += x * qGray(sharp.pixel(x, 50));
+        sharpSum += qGray(sharp.pixel(x, 50));
+        blurredX += x * qGray(blurred.pixel(x, 50));
+        blurredSum += qGray(blurred.pixel(x, 50));
+    }
+    QVERIFY2(std::abs(sharpX / sharpSum - blurredX / blurredSum) < 0.5,
+             qPrintable(QStringLiteral("%1 %2").arg(sharpX / sharpSum).arg(blurredX / blurredSum)));
+
+    QCOMPARE(proceduralSampleCount(proceduralBlurProject("slide", true, drift::MotionBlurQuality::Low), 0.1), 4);
+    QCOMPARE(proceduralSampleCount(on, 0.1), 8);
+    QCOMPARE(proceduralSampleCount(proceduralBlurProject("slide", true, drift::MotionBlurQuality::High), 0.1), 16);
+    QCOMPARE(proceduralSampleCount(off, 0.1), 0);
+    drift::Project shut = on;
+    shut.tracks()[0].clips[0].motionBlur.shutterAngle = 0.0;
+    QCOMPARE(proceduralSampleCount(shut, 0.1), 0);
+
+    // Live playback and a scrub show the frame sharp; asked for again without the flag, it is blurred.
+    FrameCompositor compositor;
+    compositor.setProject(&on);
+    FrameCompositor::RenderOptions live;
+    live.skipProceduralBlur = true;
+    FrameCompositor::RenderOptions scrub;
+    scrub.approximateSeek = true;
+    QCOMPARE(compositor.compositeAt(at, live), sharp);
+    QCOMPARE(compositor.compositeAt(at, scrub), sharp);
+    QCOMPARE(compositor.compositeAt(at), blurred);
+
+    // The 3D view stays sharp.
+    FrameCompositor::RenderOptions view;
+    view.editor.active = true;
+    QCOMPARE(proceduralSampleCount(on, 0.1, view), 0);
+
+    // The first frame blurs one-sided: nothing is evaluated from before the clip.
+    GpuScene scene;
+    QVERIFY(compositor.buildSceneAt(0, {}, &scene));
+    const GpuLayer *layer = firstLayer(scene);
+    QVERIFY(layer && layer->proceduralMotion);
+    QCOMPARE(layer->proceduralMotion->front().request->sourceTimeUs, drift::TimeUs(0));
+}
+
+void EngineTest::proceduralMotionBlurLeavesStillSceneUntouched()
+{
+    if (!GpuCompositor::isAvailable())
+        QSKIP("OpenGL offscreen context unavailable");
+    const BlurPackages packages;
+    const drift::Project on = proceduralBlurProject("still");
+    QCOMPARE(proceduralSampleCount(on, 0.1), 0);
+    const QImage sharp = renderAt(proceduralBlurProject("still", false), 0.1);
+    QVERIFY(!sharp.isNull());
+    QCOMPARE(renderAt(on, 0.1), sharp);
+}
+
+void EngineTest::proceduralMotionBlurFollowsCameraAndParents()
+{
+    if (!GpuCompositor::isAvailable())
+        QSKIP("OpenGL offscreen context unavailable");
+    const BlurPackages packages;
+    const auto slide = [](drift::Clip clip) {
+        clip.positionX.setKeyframe(0, 100.0);
+        clip.positionX.setKeyframe(drift::secondsToUs(1.0), 100.0 + 400.0);
+        return clip;
+    };
+    const auto withCamera = [&](drift::Project project) {
+        const int track = drift::insertCameraTrack(project.tracks());
+        project.ensureTrackIds();
+        project.tracks()[track].clips.append(slide(drift::makeCameraClip(0, drift::secondsToUs(4.0))));
+        drift::normalizeCameraLayers(project.tracks());
+        return project;
+    };
+    const auto withParent = [&](drift::Project project) {
+        drift::insertTransformTrack(project.tracks(), 0, QStringLiteral("proc-track"));
+        project.tracks()[0].clips.append(slide(drift::makeTransformClip(0, drift::secondsToUs(4.0))));
+        return project;
+    };
+    const auto smears = [](const drift::Project &off, const drift::Project &on, double at) {
+        const int sharp = partlyLit(renderAt(off, at));
+        const int blurred = partlyLit(renderAt(on, at));
+        if (sharp > 4 || blurred < 16)
+            qWarning("sharp %d, blurred %d", sharp, blurred);
+        return sharp <= 4 && blurred >= 16;
+    };
+    QVERIFY(smears(withCamera(proceduralBlurProject("still", false)), withCamera(proceduralBlurProject("still")), 0.1));
+    QVERIFY(smears(withParent(proceduralBlurProject("still", false)), withParent(proceduralBlurProject("still")), 0.1));
+    // A script with its own camera is a flat picture: its transform layer moves it, the camera does not.
+    QVERIFY(smears(withParent(proceduralBlurProject("own", false)), withParent(proceduralBlurProject("own")), 0.1));
+    QCOMPARE(proceduralSampleCount(withCamera(proceduralBlurProject("own")), 0.1), 0);
+    // Nor does it move a clip that ignores it.
+    drift::Project ignoring = proceduralBlurProject("still");
+    ignoring.tracks()[0].clips[0].ignoreCamera = true;
+    QCOMPARE(proceduralSampleCount(withCamera(ignoring), 0.1), 0);
+
+    // The clip's own keyframes.
+    drift::Project keyed = proceduralBlurProject("still");
+    keyed.tracks()[0].clips[0] = slide(keyed.tracks()[0].clips[0]);
+    drift::Project keyedOff = keyed;
+    keyedOff.tracks()[0].clips[0].motionBlur.enabled = false;
+    QVERIFY(smears(keyedOff, keyed, 0.1));
+
+    // An intro moves the finished picture.
+    drift::Project intro = proceduralBlurProject("still");
+    intro.tracks()[0].clips[0].animIn = {QStringLiteral("zoomOut"), {}, drift::secondsToUs(0.2), {}};
+    drift::Project introOff = intro;
+    introOff.tracks()[0].clips[0].motionBlur.enabled = false;
+    QCOMPARE(proceduralSampleCount(intro, 0.1), 8);
+    QVERIFY(partlyLit(renderAt(intro, 0.1)) > partlyLit(renderAt(introOff, 0.1)));
+}
+
+void EngineTest::proceduralMotionBlurFollowsShaderTime()
+{
+    if (!GpuCompositor::isAvailable())
+        QSKIP("OpenGL offscreen context unavailable");
+    const BlurPackages packages;
+    // The scene never changes; the shader switches on halfway through the frame at 0.1 s.
+    const QImage frame = renderAt(proceduralBlurProject("shadertime"), 0.1);
+    const int grey = qGray(frame.pixel(100, 50));
+    QVERIFY2(std::abs(grey - 128) <= 2, qPrintable(QString::number(grey)));
+}
+
+void EngineTest::proceduralMotionBlurKeepsFrameRandomness()
+{
+    if (!GpuCompositor::isAvailable())
+        QSKIP("OpenGL offscreen context unavailable");
+    const BlurPackages packages;
+    const drift::Project on = proceduralBlurProject("random");
+    const drift::Project off = proceduralBlurProject("random", false);
+    QCOMPARE(renderAt(on, 0.1), renderAt(off, 0.1));
+    QVERIFY(renderAt(off, 0.1) != renderAt(off, 0.2));
+}
+
+void EngineTest::proceduralMotionBlurStopsAtAFailure()
+{
+    const BlurPackages packages;
+    const auto evaluations = [] { return drift::ProceduralSceneCache::shared().stats().evaluations; };
+    const size_t before = evaluations();
+    QCOMPARE(proceduralSampleCount(proceduralBlurProject("broken"), 0.1), -1);
+    QCOMPARE(evaluations(), before + 1);
+
+    // The frame itself is good, the second half of its shutter is not: sharp, and what the clip
+    // reports is the frame's own evaluation.
+    const size_t late = evaluations();
+    QCOMPARE(proceduralSampleCount(proceduralBlurProject("brokenlate"), 0.1), 0);
+    QCOMPARE(evaluations(), late + 1 + 5);
+    drift::ProceduralClipReport report;
+    QVERIFY(drift::ProceduralDiagnostics::shared().clip("proc", &report));
+    QVERIFY(report.scene && report.scene->ok());
+    QCOMPARE(QString::fromStdString(report.scene->log.at(0)), QStringLiteral("3 0.1"));
+}
+
+void EngineTest::proceduralMotionBlurInsideComposite()
+{
+    if (!GpuCompositor::isAvailable())
+        QSKIP("OpenGL offscreen context unavailable");
+    const BlurPackages packages;
+    const auto nest = [](drift::Project project) {
+        drift::Clip outer;
+        outer.id = QStringLiteral("outer");
+        outer.type = drift::ClipType::Composite;
+        outer.sequenceId = project.addSequence(project.tracks());
+        outer.timelineDuration = drift::secondsToUs(4.0);
+        outer.srcOut = outer.timelineDuration;
+        setTestRect(outer, 0.0, 0.0, 200.0, 100.0);
+        project.tracks()[0].clips = {outer};
+        return project;
+    };
+    const drift::Project on = nest(proceduralBlurProject("slide"));
+    const QImage sharp = renderAt(nest(proceduralBlurProject("slide", false)), 0.1);
+    QCOMPARE(proceduralSampleCount(on, 0.1), 8);
+    QVERIFY(partlyLit(renderAt(on, 0.1)) >= 24);
+    FrameCompositor::RenderOptions live;
+    live.skipProceduralBlur = true;
+    QCOMPARE(proceduralSampleCount(on, 0.1, live), 0);
+    FrameCompositor compositor;
+    compositor.setProject(&on);
+    QCOMPARE(compositor.compositeAt(drift::secondsToUs(0.1), live), sharp);
 }
 
 QTEST_MAIN(EngineTest)

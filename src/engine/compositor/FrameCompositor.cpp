@@ -1955,9 +1955,11 @@ struct SceneMotionContext
     bool hasParents = false;
     bool ignoreCamera = false; // the clip's own switch
     drift::TimeUs frameDurationUs = 0;
+    bool proceduralBlur = true; // off in live playback and while scrubbing
 };
 
-void applySceneAt(const SceneMotionContext &ctx, drift::TimeUs timelineUs, GpuMotionSample *sample)
+void applySceneAt(const SceneMotionContext &ctx, drift::TimeUs timelineUs, GpuMotionSample *sample,
+                  drift::TransformParent *parentOut = nullptr)
 {
     if (ctx.hasParents) {
         const QList<drift::TransformParent> parents =
@@ -1967,6 +1969,8 @@ void applySceneAt(const SceneMotionContext &ctx, drift::TimeUs timelineUs, GpuMo
             sample->opacity *= parent.opacity;
             sample->parent = parent.matrix;
             sample->hasParent = parent.hasParent;
+            if (parentOut)
+                *parentOut = parent;
         }
     }
     const QSizeF canvas(ctx.canvas);
@@ -2035,7 +2039,103 @@ std::shared_ptr<const GpuMotionPath> motionPathFor(const drift::Clip &clip, drif
     return path;
 }
 
-// `motion` is null where the layer takes no transform motion blur: the 3D view, a track input.
+// What a procedural clip's script and scene are built from at a timeline instant, where `placement`
+// puts it.
+drift::procedural3d::BuildInput proceduralInputAt(const drift::Project &project, const drift::Clip &clip,
+                                                  drift::TimeUs timelineUs, const drift::ClipPlacement &placement,
+                                                  double renderScale, int projectFps)
+{
+    // The script runs in project px whatever the render scale; only the draw matrix scales it.
+    const QSizeF projectSize(project.width(), project.height());
+    const drift::TimeUs clipTimeUs = timelineUs - clip.timelineStart;
+    const QRectF &rect = placement.rect;
+    drift::procedural3d::BuildInput input;
+    input.clipId = clip.id;
+    input.source = clip.procedural.isAnimated() ? clip.procedural.resolvedAt(clipTimeUs) : clip.procedural;
+    input.sourceTimeUs = clip.timelineToSourceUs(timelineUs);
+    input.frameRate = projectFps > 0 ? projectFps : 30;
+    input.projectSize = projectSize;
+    input.renderScale = renderScale;
+    input.camera = drift::defaultSceneCamera(projectSize);
+    if (const drift::Clip *cameraClip = drift::cameraClipAt(project.tracks(), timelineUs))
+        input.camera = drift::sceneCameraFromClip(*cameraClip, timelineUs, 1.0, projectSize);
+    input.projectRect = QRectF(rect.x() / renderScale, rect.y() / renderScale, rect.width() / renderScale,
+                               rect.height() / renderScale);
+    input.rotation = placement.rotation;
+    input.projectPose = drift::clipPoseAt(clip, clipTimeUs, 1.0, project.height());
+    input.renderPose = drift::clipPoseAt(clip, clipTimeUs, renderScale, project.height());
+    input.exporting = t_exporting;
+    return input;
+}
+
+// The sub-frame scenes a procedural clip's motion blur averages, or null when none of them differs
+// from the frame's own, which `layer` already holds. Evaluated after it, so a script that fails has
+// done so once and never gets here.
+std::shared_ptr<const std::vector<GpuProceduralSample>> proceduralMotionFor(
+    const drift::Project &project, const drift::Clip &clip, drift::TimeUs timelineUs, const GpuLayer &layer,
+    const SceneMotionContext &ctx, int projectFps)
+{
+    const int count = clip.motionBlur.quality == drift::MotionBlurQuality::Low    ? 4
+                      : clip.motionBlur.quality == drift::MotionBlurQuality::High ? 16
+                                                                                  : 8;
+    const double shutterUs = qMin(clip.motionBlur.shutterAngle, 360.0) / 360.0 * double(ctx.frameDurationUs);
+    // Clamped to the clip as in motionPathFor, but a transition also shows a clip past its ends.
+    const drift::TimeUs first = qMin(clip.timelineStart, timelineUs);
+    const drift::TimeUs last = qMax(clip.timelineStart + clip.timelineDuration - 1, timelineUs);
+
+    SceneMotionContext scene = ctx;
+    scene.ignoreCamera = clip.ignoreCamera || layer.procedural->ownCamera();
+    const auto placedAt = [&](drift::TimeUs t, const drift::ClipPlacement &placement) {
+        GpuProceduralSample sample;
+        // Its whole picture is what the clip's in and out animation moves.
+        sample.pose.rect = QRectF(QPointF(0, 0), QSizeF(ctx.canvas));
+        applyClipBodyAnimation(clip, t, placement.rect.width(), placement.rect.height(), &sample.pose.rect,
+                               &sample.pose.rotation);
+        drift::TransformParent parent;
+        applySceneAt(scene, t, &sample.pose, &parent);
+        sample.parent3d = parent.in3d;
+        sample.parentWorld = parent.world;
+        sample.parentEyeView = parent.eyeView;
+        return sample;
+    };
+    const auto placementAt = [&](drift::TimeUs t) {
+        return placementForClip(clip, t, project.width(), project.height(), ctx.renderScale);
+    };
+    const auto samePlace = [](const GpuProceduralSample &a, const GpuProceduralSample &b) {
+        return a.pose.rect == b.pose.rect && a.pose.rotation == b.pose.rotation
+               && a.pose.hasParent == b.pose.hasParent && a.pose.parent == b.pose.parent
+               && a.pose.viewActive == b.pose.viewActive
+               && (!a.pose.viewActive || a.pose.viewProj == b.pose.viewProj) && a.parent3d == b.parent3d
+               && a.parentWorld == b.parentWorld && a.parentEyeView == b.parentEyeView;
+    };
+
+    const GpuProceduralSample centre = placedAt(timelineUs, placementAt(timelineUs));
+    auto samples = std::make_shared<std::vector<GpuProceduralSample>>();
+    samples->reserve(size_t(count));
+    bool moves = false;
+    for (int i = 0; i < count; ++i) {
+        const double u = (i + 0.5) / count - 0.5;
+        const drift::TimeUs t = qBound(first, timelineUs + drift::TimeUs(std::llround(shutterUs * u)), last);
+        const drift::ClipPlacement placement = placementAt(t);
+        GpuProceduralSample sample = placedAt(t, placement);
+        if (placement.rect.width() > 0.5 && placement.rect.height() > 0.5) {
+            drift::procedural3d::BuildInput input =
+                proceduralInputAt(project, clip, t, placement, ctx.renderScale, projectFps);
+            input.frameTimeUs = layer.procedural->sourceTimeUs;
+            sample.request = drift::procedural3d::makeProceduralRequest(input);
+            // A script that fails here would only fail, or time out, again for the rest. The frame
+            // itself is good, so it is shown sharp.
+            if (!sample.request)
+                return nullptr;
+        }
+        moves = moves || !sample.request || !samePlace(sample, centre)
+                || !drift::procedural3d::sameDrawing(*sample.request, *layer.procedural);
+        samples->push_back(std::move(sample));
+    }
+    return moves ? samples : nullptr;
+}
+
+// `motion` is null where the layer takes no motion blur: the 3D view, a track input.
 GpuLayer buildGpuLayer(const drift::Project &project, const drift::Clip &clip,
                        drift::TimeUs timelineUs, int projectWidth,
                        int projectHeight, double renderScale, int canvasWidth, int canvasHeight,
@@ -2365,24 +2465,12 @@ GpuLayer buildGpuLayer(const drift::Project &project, const drift::Clip &clip,
         rotation = 0.0;
         layer.screenSpace = true;
     } else if (clip.type == drift::ClipType::Procedural) {
-        // The script runs in project px whatever the render scale; only the draw matrix scales it.
-        const QSizeF projectSize(projectWidth, projectHeight);
-        drift::procedural3d::BuildInput input;
-        input.clipId = clip.id;
-        input.source = clip.procedural.isAnimated() ? clip.procedural.resolvedAt(clipTimeUs) : clip.procedural;
-        input.sourceTimeUs = clip.timelineToSourceUs(timelineUs);
-        input.frameRate = projectFps > 0 ? projectFps : 30;
-        input.projectSize = projectSize;
-        input.renderScale = renderScale;
-        input.camera = drift::defaultSceneCamera(projectSize);
-        if (const drift::Clip *cameraClip = drift::cameraClipAt(project.tracks(), timelineUs))
-            input.camera = drift::sceneCameraFromClip(*cameraClip, timelineUs, 1.0, projectSize);
-        input.projectRect = QRectF(x / renderScale, y / renderScale, w / renderScale, h / renderScale);
-        input.rotation = rotation;
-        input.projectPose = drift::clipPoseAt(clip, clipTimeUs, 1.0, projectHeight);
-        input.renderPose = drift::clipPoseAt(clip, clipTimeUs, renderScale, projectHeight);
-        input.exporting = t_exporting;
-        layer.procedural = drift::procedural3d::makeProceduralRequest(input);
+        layer.procedural = drift::procedural3d::makeProceduralRequest(
+            proceduralInputAt(project, clip, timelineUs, placement, renderScale, projectFps));
+        if (layer.procedural && motion && motion->proceduralBlur && clip.motionBlur.enabled
+            && clip.motionBlur.shutterAngle > 0.0) {
+            layer.proceduralMotion = proceduralMotionFor(project, clip, timelineUs, layer, *motion, projectFps);
+        }
         layer.effects = resolvedClipEffects(clip, clipTimeUs);
         // Drawn already in place, like a model: world geometry through the shared viewpoint, or flat
         // through the script's own camera. Either way the layer is the whole canvas.
@@ -2394,6 +2482,7 @@ GpuLayer buildGpuLayer(const drift::Project &project, const drift::Clip &clip,
             const NestedScope scope(clip);
             FrameCompositor::RenderOptions nestedOptions;
             nestedOptions.frameDurationUs = motion ? motion->frameDurationUs : 0;
+            nestedOptions.skipProceduralBlur = !motion || !motion->proceduralBlur;
             auto scene = std::make_shared<GpuScene>(
                 buildGpuScene(*nested, clip.timelineToSourceUs(timelineUs), canvasWidth,
                               canvasHeight, renderScale, nestedOptions, true));
@@ -2507,8 +2596,8 @@ GpuLayer buildGpuLayer(const drift::Project &project, const drift::Clip &clip,
     }
 
     // Transform motion blur re-places the layer through the shutter; its pixels stay this frame's.
-    // A screen-space layer is drawn in place, so it has no placement to vary, and depth occlusion
-    // needs the one quad the depth test sees.
+    // A screen-space layer is drawn in place, so it has no placement to vary (a procedural clip has
+    // proceduralMotion instead), and depth occlusion needs the one quad the depth test sees.
     if (motion && clip.motionBlur.enabled && clip.motionBlur.shutterAngle > 0.0 && !layer.screenSpace
         && !editingText && !layer.depthOcclude) {
         const bool posed = clip.type != drift::ClipType::Model3d && clip.type != drift::ClipType::Procedural;
@@ -2969,6 +3058,7 @@ GpuScene buildGpuScene(const drift::Project &project, drift::TimeUs timelineUs, 
     motion.canvas = QSize(width, height);
     motion.hasParents = !parents.isEmpty();
     motion.frameDurationUs = options.frameDurationUs > 0 ? options.frameDurationUs : drift::frameDurationUs(fps);
+    motion.proceduralBlur = !options.skipProceduralBlur && !options.approximateSeek;
     const SceneMotionContext *motionContext = editorView ? nullptr : &motion;
     const auto applyCamera = [&sceneView, sceneViewActive, editorView, layoutCanvas](GpuLayer &layer,
                                                                                      const drift::Clip &clip) {

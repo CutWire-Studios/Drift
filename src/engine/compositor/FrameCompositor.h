@@ -61,6 +61,9 @@ public:
         bool useBakes = true;
         // The frame is for a file (export, bake): procedural scripts get the longer wall-clock limit.
         bool exporting = false;
+        // Draw procedural clips without their motion blur, which evaluates and draws the scene
+        // several times over. Only live playback sets it; approximateSeek leaves the blur out too.
+        bool skipProceduralBlur = false;
         // How long one output frame lasts, which a clip's motion blur shutter is a fraction of.
         // 0 takes the project's frame rate; export sets its own when it renders at another rate.
         drift::TimeUs frameDurationUs = 0;

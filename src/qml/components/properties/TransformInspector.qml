@@ -16,7 +16,7 @@ Item {
     readonly property bool isTransformLayer: clipKind === "adjustment"
                                              && clipData.adjustmentKind === "transform"
     readonly property bool supportsMotionBlur: hasSelection && clipKind !== "audio" && clipKind !== "model3d"
-                                               && clipKind !== "procedural" && !isTransformLayer
+                                               && !isTransformLayer
                                                && !(clipKind === "adjustment" && clipData.adjustmentKind === "camera")
     readonly property bool supportsIgnoreCamera: hasSelection && clipKind !== "audio" && clipKind !== "adjustment"
     // The transform clips over this one, innermost first; the nearest names its frame.
@@ -918,7 +918,9 @@ Item {
                 visible: root.supportsMotionBlur
                 width: parent.width
                 wrapMode: Text.WordWrap
-                text: qsTr("Blurs the clip's keyframed and animated movement. For movement inside the footage, add the Video Motion Blur effect.")
+                text: root.clipKind === "procedural"
+                      ? qsTr("Blurs everything that moves in the scene. Shown in exports and while paused, not during playback.")
+                      : qsTr("Blurs the clip's keyframed and animated movement. For movement inside the footage, add the Video Motion Blur effect.")
                 color: Theme.c.transformInspector.foregroundMuted
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeXs

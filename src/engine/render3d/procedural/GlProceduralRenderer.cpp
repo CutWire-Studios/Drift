@@ -359,6 +359,7 @@ struct ClipDraw
     const ProceduralRequest &request;
     const ProceduralScene &scene;
     QString sourceHash;
+    TimeUs frameTimeUs; // the frame u_frameIndex counts: request.sourceTimeUs but in a motion blur sample
     PipelineAux aux{};
     drift::GpuEffectDefinition packageUniforms{};
     QMatrix4x4 model{};
@@ -556,6 +557,10 @@ void drawEntries(ClipDraw &draw, const PassCamera &camera, const PassSurface &su
         program->bind();
         setPackageUniforms(program, draw.packageUniforms, request.uniforms, request.projectSize,
                            request.sourceTimeUs, 0.0, &draw.aux);
+        if (draw.frameTimeUs != request.sourceTimeUs) {
+            const double rate = request.frameRate > 0 ? request.frameRate : 30;
+            program->setUniformValue("u_frameIndex", int(std::floor(double(draw.frameTimeUs) * rate / 1'000'000.0 + 0.5)));
+        }
         program->setUniformValue("u_model", draw.model);
         program->setUniformValue("u_view", camera.view);
         program->setUniformValue("u_proj", camera.proj);
@@ -617,8 +622,10 @@ bool drawnIn(const ProceduralMeshEntry &entry, const std::string &pass)
 
 // u_view * u_model takes script space to the pixels the projection starts from, and u_proj takes
 // those to clip space. Evaluation happens in project px; the render scale only enters through
-// u_view, so a half-size preview is the full-size picture shrunk.
-PassCamera mainCamera(const ProceduralRequest &request, const QSize &canvasSize, const QMatrix4x4 &viewProjection)
+// u_view, so a half-size preview is the full-size picture shrunk. `jitter` shifts the picture, in canvas
+// px; passes that borrow this camera shift with it, so they still line up with main by screen uv.
+PassCamera mainCamera(const ProceduralRequest &request, const QSize &canvasSize, const QMatrix4x4 &viewProjection,
+                      const QPointF &jitter)
 {
     PassCamera out;
     if (request.ownCamera()) {
@@ -642,6 +649,11 @@ PassCamera mainCamera(const ProceduralRequest &request, const QSize &canvasSize,
                       ? eye.toVector3DAffine()
                       : QVector3D(float(request.projectSize.width()) * 0.5f, float(request.projectSize.height()) * 0.5f,
                                   -float(request.pose3d.perspective / std::max(1e-6, request.renderScale)));
+    }
+    if (!jitter.isNull()) {
+        QMatrix4x4 shift;
+        shift.translate(float(2.0 * jitter.x() / canvasSize.width()), float(2.0 * jitter.y() / canvasSize.height()));
+        out.proj = shift * out.proj;
     }
     out.invViewProj = (out.proj * out.view).inverted();
     return out;
@@ -1022,6 +1034,39 @@ void main() {
 }
 )";
 
+// One motion blur sample at its share of the sum, its picture moved by the inverse of u_toSource. The
+// bound keeps an infinite highlight finite in the average.
+constexpr const char *kMotionAddFrag = R"(#version 330 core
+in vec2 v_texCoord;
+out vec4 fragColor;
+uniform sampler2D u_currentTexture;
+uniform mat3 u_toSource; // uv to uv
+uniform float u_weight;
+void main() {
+    vec3 p = u_toSource * vec3(v_texCoord, 1.0);
+    vec2 uv = p.xy / p.z;
+    vec4 c = min(texture(u_currentTexture, uv), vec4(65504.0)) * u_weight;
+    bool inside = p.z > 0.0 && all(greaterThanEqual(uv, vec2(0.0))) && all(lessThanEqual(uv, vec2(1.0)));
+    fragColor = inside ? c : vec4(0.0);
+}
+)";
+
+constexpr const char *kMotionAverageFrag = R"(#version 330 core
+in vec2 v_texCoord;
+out vec4 fragColor;
+uniform sampler2D u_source0;
+uniform sampler2D u_source1;
+uniform sampler2D u_source2;
+uniform sampler2D u_source3;
+uniform float u_count;
+void main() {
+    vec4 c = texture(u_source0, v_texCoord) + texture(u_source1, v_texCoord);
+    if (u_count > 2.5)
+        c += texture(u_source2, v_texCoord) + texture(u_source3, v_texCoord);
+    fragColor = c / u_count;
+}
+)";
+
 void drawFullscreen(GlRuntime &rt, QOpenGLExtraFunctions *gl, QOpenGLShaderProgram *program, const GlTarget &source,
                     const GlTarget &dest)
 {
@@ -1079,6 +1124,189 @@ void filterLinear(QOpenGLExtraFunctions *gl, GLuint texture)
     gl->glBindTexture(GL_TEXTURE_2D, 0);
 }
 
+GlTarget clearedTarget(GlRuntime &rt, QOpenGLExtraFunctions *gl, const QSize &size, bool floatColor)
+{
+    GlTarget out = rt.acquireTarget(size.width(), size.height(), false, floatColor);
+    if (!out.isValid())
+        return {};
+    out.fbo->bind();
+    gl->glClearColor(0.f, 0.f, 0.f, 0.f);
+    gl->glClear(GL_COLOR_BUFFER_BIT);
+    out.fbo->release();
+    return out;
+}
+
+// The equal-weight average of a clip's motion blur samples, canvas-sized and premultiplied.
+//
+// Half floats add up in one target. Without them a running sum would round every sample's share to
+// 8 bits, up to half a level each, all in the same direction where the picture is flat. So the
+// samples are averaged four at a time, and then those averages: two roundings at most, with never
+// more than four samples and three averages held.
+class MotionSum
+{
+public:
+    MotionSum(GlRuntime &rt, QOpenGLExtraFunctions *gl, const QSize &size, int count)
+        : m_rt(rt)
+        , m_gl(gl)
+        , m_size(size)
+        , m_weight(1.f / float(count))
+        , m_float(rt.supportsFloatTargets())
+    {
+        if (m_float)
+            m_sum = clearedTarget(rt, gl, size, true);
+    }
+
+    ~MotionSum()
+    {
+        m_rt.releaseTarget(std::move(m_sum));
+        for (Group *group : {&m_samples, &m_averages}) {
+            for (GlTarget &target : group->targets)
+                m_rt.releaseTarget(std::move(target));
+        }
+    }
+
+    // An invalid picture counts as a transparent one.
+    bool add(GlTarget &&picture, const QTransform &placement)
+    {
+        const auto release = qScopeGuard([&] { m_rt.releaseTarget(std::move(picture)); });
+        if (m_float) {
+            if (!m_sum.isValid())
+                return false;
+            if (!picture.isValid())
+                return true;
+            m_gl->glEnable(GL_BLEND);
+            m_gl->glBlendFunc(GL_ONE, GL_ONE);
+            return draw(picture, placement, m_weight, m_sum);
+        }
+        m_gl->glDisable(GL_BLEND);
+        if (!picture.isValid() || !placement.isIdentity()) {
+            GlTarget placed = clearedTarget(m_rt, m_gl, m_size, false);
+            if (!placed.isValid() || (picture.isValid() && !draw(picture, placement, 1.f, placed))) {
+                m_rt.releaseTarget(std::move(placed));
+                return false;
+            }
+            std::swap(picture, placed);
+            m_rt.releaseTarget(std::move(placed));
+        }
+        m_samples.targets[size_t(m_samples.count++)] = std::move(picture);
+        if (m_samples.count < 4)
+            return true;
+        GlTarget average = averaged(m_samples);
+        if (!average.isValid())
+            return false;
+        m_averages.targets[size_t(m_averages.count++)] = std::move(average);
+        return true;
+    }
+
+    GlTarget take()
+    {
+        if (m_float)
+            return std::move(m_sum);
+        m_gl->glDisable(GL_BLEND);
+        return m_averages.count == 1 ? std::move(m_averages.targets[0]) : averaged(m_averages);
+    }
+
+private:
+    struct Group
+    {
+        std::array<GlTarget, 4> targets;
+        int count = 0;
+    };
+
+    bool draw(const GlTarget &picture, const QTransform &placement, float weight, const GlTarget &dest)
+    {
+        QOpenGLShaderProgram *program =
+            m_rt.builtinProgram(QStringLiteral("procedural_motion_add"), kQuadVertexShader, kMotionAddFrag);
+        if (!program)
+            return false;
+        QTransform toSource;
+        if (!placement.isIdentity()) {
+            bool invertible = false;
+            const QTransform inverse = placement.inverted(&invertible);
+            if (!invertible) // edge on: nothing of the picture shows
+                return true;
+            toSource = QTransform::fromScale(m_size.width(), m_size.height()) * inverse
+                       * QTransform::fromScale(1.0 / m_size.width(), 1.0 / m_size.height());
+            filterLinear(m_gl, picture.texture());
+        }
+        program->bind();
+        program->setUniformValue("u_toSource", toSource);
+        program->setUniformValue("u_weight", weight);
+        drawFullscreen(m_rt, m_gl, program, picture, dest);
+        return true;
+    }
+
+    // Of two or four targets, which it releases.
+    GlTarget averaged(Group &group)
+    {
+        QOpenGLShaderProgram *program =
+            m_rt.builtinProgram(QStringLiteral("procedural_motion_average"), kQuadVertexShader, kMotionAverageFrag);
+        GlTarget out = program && group.count >= 2 ? m_rt.acquireTarget(m_size.width(), m_size.height()) : GlTarget{};
+        if (out.isValid()) {
+            program->bind();
+            program->setUniformValue("u_count", float(group.count));
+            static constexpr const char *kSamplers[4] = {"u_source0", "u_source1", "u_source2", "u_source3"};
+            // Unit 0 last: drawFullscreen binds its source there.
+            for (int unit = 3; unit >= 0; --unit) {
+                program->setUniformValue(kSamplers[unit], unit);
+                m_gl->glActiveTexture(GLenum(GL_TEXTURE0 + unit));
+                m_gl->glBindTexture(GL_TEXTURE_2D, group.targets[size_t(unit < group.count ? unit : 0)].texture());
+            }
+            drawFullscreen(m_rt, m_gl, program, group.targets[0], out);
+            for (int unit = 1; unit < 4; ++unit) {
+                m_gl->glActiveTexture(GLenum(GL_TEXTURE0 + unit));
+                m_gl->glBindTexture(GL_TEXTURE_2D, 0);
+            }
+            m_gl->glActiveTexture(GL_TEXTURE0);
+        }
+        for (GlTarget &target : group.targets)
+            m_rt.releaseTarget(std::move(target));
+        group.count = 0;
+        return out;
+    }
+
+    GlRuntime &m_rt;
+    QOpenGLExtraFunctions *m_gl;
+    QSize m_size;
+    float m_weight;
+    bool m_float;
+    GlTarget m_sum;
+    Group m_samples;
+    Group m_averages;
+};
+
+// Where in its pixel motion blur sample `index` of `count` (a power of two) looks, from the centre:
+// the first two Sobol dimensions. Any run of samples covers the pixel evenly, so an edge that moves
+// through the shutter stays antialiased, and all of them together average to the centre.
+QPointF sampleJitter(int index, int count)
+{
+    quint32 x = 0;
+    quint32 y = 0;
+    quint32 vx = 1u << 31;
+    quint32 vy = 1u << 31;
+    for (quint32 n = quint32(index); n; n >>= 1, vx >>= 1, vy ^= vy >> 1) {
+        if (n & 1) {
+            x ^= vx;
+            y ^= vy;
+        }
+    }
+    const double centre = 0.5 / count - 0.5;
+    return QPointF(x / 4294967296.0 + centre, y / 4294967296.0 + centre);
+}
+
+bool supersampled(const QSize &canvasSize)
+{
+    return qint64(canvasSize.width()) * canvasSize.height() <= 1920LL * 1080LL;
+}
+
+// GL sizes these in framebuffer pixels, so at another resolution they change size on the canvas.
+bool drawsLinesOrPoints(const ProceduralScene &scene)
+{
+    return std::any_of(scene.meshes.begin(), scene.meshes.end(), [](const ProceduralMeshEntry &entry) {
+        return entry.mesh && entry.mesh->topology != ProceduralMesh::Topology::Triangles;
+    });
+}
+
 // Once per package revision, beside its shaders' logs. A shader's name has no colon, so the entry
 // cannot collide with one.
 void warnNoFloatTargets(GlRuntime &rt, const ProceduralRequest &request, const QString &sourceHash)
@@ -1092,43 +1320,37 @@ void warnNoFloatTargets(GlRuntime &rt, const ProceduralRequest &request, const Q
     rt.userPrograms.emplace(key, std::move(note));
 }
 
-} // namespace
-
-void destroyGlProcedurals(GlRuntime &rt, QOpenGLExtraFunctions *gl)
+struct SceneDraw
 {
-    auto &cache = rt.procedurals;
-    for (ProceduralMeshGpu &mesh : cache.lru)
-        deleteMesh(gl, mesh);
-    cache.lru.clear();
-    cache.index.clear();
-    cache.totalBytes = 0;
-    for (const ProceduralTextureGpu &texture : cache.textures)
-        gl->glDeleteTextures(1, &texture.texture);
-    cache.textures.clear();
-    cache.textureBytes = 0;
-    destroyProceduralTargets(rt, gl);
-}
+    const ProceduralRequest &request;
+    QSize canvasSize;
+    QMatrix4x4 viewProjection;
+    std::array<float, 3> globalAudio;
+    TimeUs frameTimeUs;
+    bool supersample;
+    QPointF jitter{};             // canvas px
+    bool blurAroundDepth = false; // see drawProceduralMotion
+};
 
-GlTarget drawProceduralClip(GlRuntime &rt, QOpenGLExtraFunctions *gl, const ProceduralRequest &request,
-                            const QSize &canvasSize, const QMatrix4x4 &viewProjection, GlTarget *depthOut,
-                            const std::array<float, 3> &globalAudio)
+// Every pass of one scene. The picture comes back premultiplied and before scene:output, at twice the
+// canvas size when it was supersampled and no after pass brought it down. Invalid on failure.
+GlTarget drawScene(GlRuntime &rt, QOpenGLExtraFunctions *gl, const SceneDraw &what, GlTarget *depthOut)
 {
-    if (!gl || !request.scene || canvasSize.isEmpty() || request.scene->meshes.empty())
-        return {};
+    const ProceduralRequest &request = what.request;
     const ProceduralScene &scene = *request.scene;
+    const QSize &canvasSize = what.canvasSize;
     if (request.ownCamera())
         depthOut = nullptr;
-    ++rt.procedurals.draws;
 
     const int outW = canvasSize.width();
     const int outH = canvasSize.height();
-    const bool supersample = (qint64(outW) * outH) <= (1920LL * 1080LL);
+    const bool supersample = what.supersample;
     const int drawW = supersample ? outW * 2 : outW;
     const int drawH = supersample ? outH * 2 : outH;
 
-    ClipDraw draw{rt, gl, request, scene, QString::fromStdString(request.sourceHash)};
+    ClipDraw draw{rt, gl, request, scene, QString::fromStdString(request.sourceHash), what.frameTimeUs};
     draw.aux.frameRate = request.frameRate;
-    draw.aux.globalAudio = globalAudio;
+    draw.aux.globalAudio = what.globalAudio;
     draw.packageUniforms.regionParams = request.regionParams;
     if (!request.ownCamera())
         draw.model = request.model;
@@ -1218,7 +1440,7 @@ GlTarget drawProceduralClip(GlRuntime &rt, QOpenGLExtraFunctions *gl, const Proc
         draw.targets.append({&target, gpu});
     }
 
-    const PassCamera camera = mainCamera(request, canvasSize, viewProjection);
+    const PassCamera camera = mainCamera(request, canvasSize, what.viewProjection, what.jitter);
     const auto runTargetPass = [&](const ProceduralPass &pass) {
         SceneTarget *target = draw.findTarget(pass.target);
         if (!target)
@@ -1279,16 +1501,110 @@ GlTarget drawProceduralClip(GlRuntime &rt, QOpenGLExtraFunctions *gl, const Proc
     }
 
     if (depthTexture && depthOut) {
-        GlTarget depth = packModelClipDepth(rt, gl, depthTexture, canvasSize, supersample, paintsWithoutDepth);
+        GlTarget depth = packModelClipDepth(rt, gl, depthTexture, canvasSize, supersample,
+                                            paintsWithoutDepth || what.blurAroundDepth);
         if (depth.isValid())
             *depthOut = std::move(depth);
     }
-    GlTarget &result = hasAfterPass ? picture : scratch;
-    const bool downsample = supersample && !hasAfterPass;
-    const ProceduralOutput &output = scene.output;
-    if (output.hdr || output.tonemap != ProceduralOutput::Tonemap::None || output.exposure != 1.f)
-        return finished(rt, gl, result, canvasSize, downsample, output);
-    return resolveModelClipScratch(rt, gl, std::move(result), canvasSize, downsample);
+    return std::move(hasAfterPass ? picture : scratch);
+}
+
+// scene:output and straight alpha, at canvas size.
+GlTarget finishPicture(GlRuntime &rt, QOpenGLExtraFunctions *gl, GlTarget &&picture, const QSize &canvasSize,
+                       const ProceduralOutput &output)
+{
+    const bool downsample = picture.width > canvasSize.width();
+    if (output.hdr || output.tonemap != ProceduralOutput::Tonemap::None || output.exposure != 1.f) {
+        GlTarget out = finished(rt, gl, picture, canvasSize, downsample, output);
+        rt.releaseTarget(std::move(picture));
+        return out;
+    }
+    return resolveModelClipScratch(rt, gl, std::move(picture), canvasSize, downsample);
+}
+
+} // namespace
+
+void destroyGlProcedurals(GlRuntime &rt, QOpenGLExtraFunctions *gl)
+{
+    auto &cache = rt.procedurals;
+    for (ProceduralMeshGpu &mesh : cache.lru)
+        deleteMesh(gl, mesh);
+    cache.lru.clear();
+    cache.index.clear();
+    cache.totalBytes = 0;
+    for (const ProceduralTextureGpu &texture : cache.textures)
+        gl->glDeleteTextures(1, &texture.texture);
+    cache.textures.clear();
+    cache.textureBytes = 0;
+    destroyProceduralTargets(rt, gl);
+}
+
+GlTarget drawProceduralClip(GlRuntime &rt, QOpenGLExtraFunctions *gl, const ProceduralRequest &request,
+                            const QSize &canvasSize, const QMatrix4x4 &viewProjection, GlTarget *depthOut,
+                            const std::array<float, 3> &globalAudio)
+{
+    if (!gl || !request.scene || canvasSize.isEmpty() || request.scene->meshes.empty())
+        return {};
+    ++rt.procedurals.draws;
+    GlTarget picture = drawScene(rt, gl,
+                                 {request, canvasSize, viewProjection, globalAudio, request.sourceTimeUs,
+                                  supersampled(canvasSize)},
+                                 depthOut);
+    if (!picture.isValid())
+        return {};
+    return finishPicture(rt, gl, std::move(picture), canvasSize, request.scene->output);
+}
+
+GlTarget drawProceduralMotion(GlRuntime &rt, QOpenGLExtraFunctions *gl, const ProceduralRequest &centre,
+                              const std::vector<ProceduralMotionSample> &samples, const QSize &canvasSize,
+                              const QMatrix4x4 &viewProjection, GlTarget *depthOut,
+                              const std::array<float, 3> &globalAudio)
+{
+    if (!gl || !centre.scene || canvasSize.isEmpty() || centre.scene->meshes.empty() || samples.empty())
+        return {};
+    // One draw for the caches, however many samples: what any of them used is still in use.
+    ++rt.procedurals.draws;
+    if (depthOut && !centre.ownCamera()) {
+        // No sample sits at the middle of the shutter, and theirs are at half the resolution and
+        // jittered, so the depth takes a draw of its own.
+        SceneDraw still{centre, canvasSize, viewProjection, globalAudio, centre.sourceTimeUs, supersampled(canvasSize)};
+        still.blurAroundDepth = true;
+        rt.releaseTarget(drawScene(rt, gl, still, depthOut));
+    }
+
+    GlTarget average;
+    {
+        GlStateGuard guard(gl);
+        PassStateGuard passGuard(gl);
+        const int count = int(samples.size());
+        MotionSum sum(rt, gl, canvasSize, count);
+        for (int i = 0; i < count; ++i) {
+            const ProceduralMotionSample &sample = samples[size_t(i)];
+            GlTarget picture;
+            if (sample.request && sample.request->scene && !sample.request->scene->meshes.empty()) {
+                const bool supersample = supersampled(canvasSize) && drawsLinesOrPoints(*sample.request->scene);
+                picture = drawScene(rt, gl,
+                                    {*sample.request, canvasSize, sample.viewProjection, globalAudio,
+                                     centre.sourceTimeUs, supersample, sampleJitter(i, count)},
+                                    nullptr);
+                if (picture.width > canvasSize.width()) {
+                    GlTarget small = downsampled(rt, gl, picture, canvasSize);
+                    std::swap(picture, small);
+                    rt.releaseTarget(std::move(small));
+                }
+                if (!picture.isValid())
+                    return {};
+            }
+            gl->glDisable(GL_DEPTH_TEST);
+            gl->glDisable(GL_CULL_FACE);
+            if (!sum.add(std::move(picture), sample.placement))
+                return {};
+        }
+        average = sum.take();
+    }
+    if (!average.isValid())
+        return {};
+    return finishPicture(rt, gl, std::move(average), canvasSize, centre.scene->output);
 }
 
 } // namespace drift::gl

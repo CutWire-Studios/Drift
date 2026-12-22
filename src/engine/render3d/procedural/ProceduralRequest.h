@@ -21,7 +21,8 @@ namespace drift {
 // catalog or Lua. Built on the compositor worker by makeProceduralRequest; immutable after that.
 struct ProceduralRequest
 {
-    // The evaluated scene. Always ok() with at least one mesh: failures never reach the GL thread.
+    // The evaluated scene. Always ok(): failures never reach the GL thread. Has at least one mesh,
+    // except in a motion blur sample.
     std::shared_ptr<const ProceduralScene> scene;
     QString packageId;
     std::string sourceHash; // keys the compiled programs and their compile logs

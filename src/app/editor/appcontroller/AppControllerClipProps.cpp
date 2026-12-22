@@ -2585,9 +2585,8 @@ void AppController::setClipMotionBlur(int trackIndex, int clipIndex, bool enable
     if (!isValidClipIndex(trackIndex, clipIndex))
         return;
     drift::Clip &clip = m_project.tracks()[trackIndex].clips[clipIndex];
-    // These have no keyframed transform of their own to blur.
+    // A model is not drawn at sub-frame instants; the others draw nothing of their own to blur.
     if (clip.type == drift::ClipType::Audio || clip.type == drift::ClipType::Model3d
-        || clip.type == drift::ClipType::Procedural
         || (clip.type == drift::ClipType::Adjustment
             && (clip.adjustmentKind == drift::AdjustmentKind::Camera
                 || clip.adjustmentKind == drift::AdjustmentKind::Transform)))

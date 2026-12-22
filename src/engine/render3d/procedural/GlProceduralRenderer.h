@@ -5,8 +5,10 @@
 #include <QMatrix4x4>
 #include <QOpenGLExtraFunctions>
 #include <QSize>
+#include <QTransform>
 
 #include <array>
+#include <vector>
 
 namespace drift {
 struct ProceduralRequest;
@@ -32,6 +34,28 @@ GlTarget drawProceduralClip(GlRuntime &rt, QOpenGLExtraFunctions *gl, const Proc
                             const QSize &canvasSize, const QMatrix4x4 &viewProjection,
                             GlTarget *depthOut = nullptr,
                             const std::array<float, 3> &globalAudio = {});
+
+// One instant of a motion blurred clip's shutter.
+struct ProceduralMotionSample
+{
+    const ProceduralRequest *request = nullptr; // null or without a mesh: the instant is transparent
+    QMatrix4x4 viewProjection;
+    // Moves the finished picture on the canvas (canvas px), relative to where the compositor puts
+    // the clip: what carries a picture as a whole, such as the clip's in and out animation.
+    QTransform placement;
+};
+
+// drawProceduralClip averaged over `samples` (4, 8 or 16, spread evenly over the shutter), in
+// premultiplied colour before exposure and tone map. `centre` is the frame itself: its output
+// settings apply, u_frameIndex is its frame in every sample, and depthOut is its unblurred depth,
+// with the pixels around it just in front of the far plane so the blur there survives the depth test.
+//
+// Each sample is drawn at canvas resolution, shifted by a fraction of a pixel of its own, so the
+// average is antialiased as the supersampled single draw is.
+GlTarget drawProceduralMotion(GlRuntime &rt, QOpenGLExtraFunctions *gl, const ProceduralRequest &centre,
+                              const std::vector<ProceduralMotionSample> &samples, const QSize &canvasSize,
+                              const QMatrix4x4 &viewProjection, GlTarget *depthOut = nullptr,
+                              const std::array<float, 3> &globalAudio = {});
 
 void destroyGlProcedurals(GlRuntime &rt, QOpenGLExtraFunctions *gl);
 

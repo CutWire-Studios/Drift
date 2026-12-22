@@ -100,6 +100,13 @@ uniform float u_floatBuffers;
 void main() { fragColor = vec4(u_floatBuffers, 1.0 - u_floatBuffers, 0.0, 1.0); }
 )");
 
+const QString kFrameIndexFrag = QStringLiteral(R"(#version 330 core
+out vec4 fragColor;
+uniform int u_frameIndex;
+uniform float u_time;
+void main() { fragColor = vec4(float(u_frameIndex) / 255.0, u_time, 0.0, 1.0); }
+)");
+
 // Green where the position rebuilt from depth is the one the geometry had, blue where there is none.
 const QString kUnprojectFrag = QStringLiteral(R"(#version 330 core
 in vec2 v_screen;
@@ -390,6 +397,7 @@ struct Stage
                            {QStringLiteral("screenflat"), {kScreenVert, kFlatFrag}},
                            {QStringLiteral("copy"), {kScreenVert, kCopyFrag}},
                            {QStringLiteral("floatflag"), {kScreenVert, kFloatFlagFrag}},
+                           {QStringLiteral("frameindex"), {kScreenVert, kFrameIndexFrag}},
                            {QStringLiteral("unproject"), {kScreenVert, kUnprojectFrag}}};
         request.pose3d.perspective = camera.zoom;
         request.renderScale = scale;
@@ -456,6 +464,33 @@ struct Stage
         return shot;
     }
 };
+
+// `centre` blurred over `samples`, each a clip at one instant of the shutter.
+Shot renderMotion(const Stage &centre, const std::vector<Stage> &samples, bool wantDepth = false,
+                  const QTransform &placement = {})
+{
+    std::vector<ProceduralRequest> requests;
+    for (const Stage &stage : samples)
+        requests.push_back(stage.finished());
+    std::vector<gl::ProceduralMotionSample> motion;
+    for (size_t i = 0; i < samples.size(); ++i)
+        motion.push_back({&requests[i], samples[i].viewProjection, placement});
+    return centre.render(wantDepth, [&](gl::GlRuntime &rt, QOpenGLExtraFunctions *f, const ProceduralRequest &request,
+                                        const QSize &canvas, const QMatrix4x4 &viewProjection, gl::GlTarget *depth,
+                                        const std::array<float, 3> &audio) {
+        return gl::drawProceduralMotion(rt, f, request, motion, canvas, viewProjection, depth, audio);
+    });
+}
+
+// Runs `test` with half-float targets, where there are any, and without.
+void withAndWithoutFloatTargets(const std::function<void()> &test)
+{
+    for (const bool disabled : {false, true}) {
+        gl::runtime().exec([&] { gl::runtime().setFloatTargetsDisabledForTest(disabled); });
+        test();
+    }
+    gl::runtime().exec([] { gl::runtime().setFloatTargetsDisabledForTest(false); });
+}
 
 QString pixelError(const QImage &image, QPoint at, const std::array<int, 4> &expected, int tolerance)
 {
@@ -628,6 +663,14 @@ private slots:
     void movingBoxKeepsShadowTexelsStill();
     void shadowlessClipHasNoAtlas();
     void shadowAtlasIsScaledToFit();
+    void motionSpreadsWhatMoves();
+    void motionKeepsStillPartsExact();
+    void motionPlacesThePicture();
+    void motionDepthIsTheCentres();
+    void motionAveragesLightBeforeTheToneMap();
+    void motionKeepsTheFrameIndex();
+    void motionKeepsLineWidth();
+    void motionReusesTargets();
 };
 
 void TestProceduralRender::init()
@@ -1184,6 +1227,16 @@ void TestProceduralRender::glStateIsRestored()
         gl::GlTarget out = gl::drawProceduralClip(rt, f, request, stage.canvas, stage.viewProjection);
         const QVector<GLint> after = snapshot();
         rt.releaseTarget(std::move(out));
+        const std::vector<gl::ProceduralMotionSample> samples(8, {&request, stage.viewProjection, QTransform()});
+        out = gl::drawProceduralMotion(rt, f, request, samples, stage.canvas, stage.viewProjection);
+        const QVector<GLint> afterMotion = snapshot();
+        const bool motionDrew = out.isValid();
+        rt.releaseTarget(std::move(out));
+        rt.setFloatTargetsDisabledForTest(true);
+        out = gl::drawProceduralMotion(rt, f, request, samples, stage.canvas, stage.viewProjection);
+        const QVector<GLint> afterMotion8 = snapshot();
+        rt.releaseTarget(std::move(out));
+        rt.setFloatTargetsDisabledForTest(false);
         f->glDisable(GL_BLEND);
         f->glBlendFunc(GL_ONE, GL_ZERO);
         f->glDepthFunc(GL_LESS);
@@ -1193,6 +1246,9 @@ void TestProceduralRender::glStateIsRestored()
         f->glPolygonOffset(0.f, 0.f);
         f->glScissor(scissor[0], scissor[1], scissor[2], scissor[3]);
         QCOMPARE(after, before);
+        QVERIFY(motionDrew);
+        QCOMPARE(afterMotion, before);
+        QCOMPARE(afterMotion8, before);
         for (int unit = 0; unit < 16; ++unit) {
             GLint bound = 0;
             f->glActiveTexture(GLenum(GL_TEXTURE0 + unit));
@@ -1620,6 +1676,150 @@ void TestProceduralRender::shadowAtlasIsScaledToFit()
         QVERIFY(cache.targetBytes <= cache.kMaxTargetBytes);
     });
     dropGpuCaches();
+}
+
+void TestProceduralRender::motionSpreadsWhatMoves()
+{
+    withAndWithoutFloatTargets([] {
+        // An 8 px wide bar that crosses 32 px in 4 steps, so each column is covered once.
+        std::vector<Stage> samples;
+        for (int i = 0; i < 4; ++i) {
+            Stage stage;
+            const float x = 40.f + 8.f * float(i);
+            stage.scene.meshes = {flat(rect(x, 20, x + 8, 70), {1, 0.5f, 0, 1})};
+            samples.push_back(stage);
+        }
+        const QImage picture = renderMotion(samples[2], samples).color;
+        for (int x : {44, 52, 60, 68})
+            VERIFY_PIXEL(picture, QPoint(x, 45), 255, 128, 0, 64);
+        VERIFY_PIXEL(picture, QPoint(35, 45), 0, 0, 0, 0);
+        VERIFY_PIXEL(picture, QPoint(78, 45), 0, 0, 0, 0);
+
+        // An instant without the bar is a transparent one.
+        samples[0].scene.meshes.clear();
+        const QImage late = renderMotion(samples[2], samples).color;
+        VERIFY_PIXEL(late, QPoint(44, 45), 0, 0, 0, 0);
+        VERIFY_PIXEL(late, QPoint(52, 45), 255, 128, 0, 64);
+    });
+}
+
+void TestProceduralRender::motionKeepsStillPartsExact()
+{
+    withAndWithoutFloatTargets([] {
+        // A ramp with an edge between pixels, graded by a pass that reads main by screen uv.
+        Stage stage;
+        stage.scene.meshes = {entry(rect(10.5f, 10.5f, 100, 80), "position"), copyOf("@main", {"grade"})};
+        stage.scene.passes = {pass("grade", "", ProceduralPass::Stage::After)};
+        const QImage sharp = stage.render().color;
+        for (const size_t count : {4, 8, 16}) {
+            const QImage blurred = renderMotion(stage, std::vector<Stage>(count, stage)).color;
+            int worst = 0;
+            for (int y = 0; y < H; ++y) {
+                for (int x = 0; x < W; ++x) {
+                    worst = std::max({worst, std::abs(qAlpha(sharp.pixel(x, y)) - qAlpha(blurred.pixel(x, y))),
+                                      std::abs(qRed(sharp.pixel(x, y)) - qRed(blurred.pixel(x, y)))});
+                }
+            }
+            QVERIFY2(worst <= 3, qPrintable(QStringLiteral("%1 samples: off by %2").arg(count).arg(worst)));
+        }
+    });
+}
+
+void TestProceduralRender::motionPlacesThePicture()
+{
+    withAndWithoutFloatTargets([] {
+        Stage stage;
+        stage.scene.meshes = {flat(rect(40, 20, 60, 70), {1, 1, 1, 1})};
+        const QImage picture =
+            renderMotion(stage, std::vector<Stage>(4, stage), false, QTransform::fromTranslate(30, 0)).color;
+        VERIFY_PIXEL(picture, QPoint(50, 45), 0, 0, 0, 0);
+        VERIFY_PIXEL(picture, QPoint(80, 45), 255, 255, 255, 255);
+    });
+}
+
+void TestProceduralRender::motionDepthIsTheCentres()
+{
+    std::vector<Stage> samples;
+    for (int i = 0; i < 8; ++i) {
+        Stage stage;
+        const float x = 30.f + 5.f * float(i);
+        stage.scene.meshes = {flat(box({x, 20, -8}, {x + 20, 70, 8}), {1, 1, 1, 1})};
+        samples.push_back(stage);
+    }
+    const Shot sharp = samples[4].render(true);
+    const Shot blurred = renderMotion(samples[4], samples, true);
+    QVERIFY(!sharp.depth.isNull());
+    QCOMPARE(blurred.depth.size(), sharp.depth.size());
+    for (int y = 0; y < H; ++y) {
+        for (int x = 0; x < W; ++x) {
+            // Where the centre has nothing, a hair nearer than the far plane.
+            const QRgb expected = qAlpha(sharp.color.pixel(x, y)) ? sharp.depth.pixel(x, y) : qRgb(255, 255, 254);
+            QCOMPARE(blurred.depth.pixel(x, y), expected);
+        }
+    }
+}
+
+void TestProceduralRender::motionAveragesLightBeforeTheToneMap()
+{
+    if (bool ok = false; !gl::runtime().exec([&] { ok = gl::runtime().supportsFloatTargets(); }) || !ok)
+        QSKIP("no float targets");
+    // A highlight of 8 for a quarter of the shutter is a steady 2. Tone mapped first, it would clip
+    // and come out at a quarter.
+    std::vector<Stage> samples;
+    for (int i = 0; i < 4; ++i) {
+        Stage stage;
+        const float light = i == 1 ? 8.f : 0.f;
+        stage.scene.output.hdr = true;
+        stage.scene.output.exposure = 0.25f;
+        stage.scene.meshes = {flat(rect(0, 0, 160, 90), {light, light, light, 1})};
+        samples.push_back(stage);
+    }
+    VERIFY_PIXEL(renderMotion(samples[2], samples).color, QPoint(80, 45), 128, 128, 128, 255);
+}
+
+void TestProceduralRender::motionKeepsTheFrameIndex()
+{
+    Stage centre;
+    centre.scene.meshes = {entry(screenQuad(), "frameindex")};
+    std::vector<Stage> samples(4, centre);
+    for (int i = 0; i < 4; ++i)
+        samples[size_t(i)].request.sourceTimeUs = 300'000 + 100'000 * i;
+    // Frame 15 throughout, at 0.45 s on average.
+    VERIFY_PIXEL(renderMotion(centre, samples).color, QPoint(80, 45), 15, clampByte(0.45), 0, 255);
+}
+
+void TestProceduralRender::motionKeepsLineWidth()
+{
+    auto line = std::make_shared<ProceduralMesh>();
+    line->topology = ProceduralMesh::Topology::Lines;
+    line->position = {20, 45, 0, 140, 45, 0};
+    Stage stage;
+    stage.scene.meshes = {flat(line, {1, 1, 1, 1})};
+    const auto coverage = [](const QImage &image) {
+        int sum = 0;
+        for (int y = 0; y < H; ++y)
+            sum += qAlpha(image.pixel(80, y));
+        return sum;
+    };
+    const int sharp = coverage(stage.render().color);
+    const int blurred = coverage(renderMotion(stage, std::vector<Stage>(8, stage)).color);
+    QVERIFY(sharp > 0);
+    QVERIFY2(std::abs(blurred - sharp) <= 8, qPrintable(QStringLiteral("%1 %2").arg(sharp).arg(blurred)));
+}
+
+void TestProceduralRender::motionReusesTargets()
+{
+    dropGpuCaches();
+    Stage stage;
+    addBoxAndWall(stage);
+    stage.scene.targets = {target("t")};
+    stage.scene.passes = {pass("fill", "t")};
+    stage.scene.lights = {sun({1, 0, 1})};
+    const QImage picture = renderMotion(stage, std::vector<Stage>(16, stage)).color;
+    VERIFY_PIXEL(picture, stage.pixel(kShade), 0, 255, 0, 255);
+    VERIFY_PIXEL(picture, stage.pixel(kLit), 255, 255, 0, 255);
+    QCOMPARE(shadowAtlases(), std::vector<QSize>{QSize(1024, 1024)});
+    gl::runtime().exec([] { QCOMPARE(gl::runtime().procedurals.targets.size(), size_t(2)); });
 }
 
 QTEST_MAIN(TestProceduralRender)

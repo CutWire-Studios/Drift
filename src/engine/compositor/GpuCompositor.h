@@ -138,6 +138,18 @@ struct GpuMotionPath
     int count = 0;
 };
 
+// One instant inside a motion-blurred procedural clip's shutter: its scene evaluated for that instant,
+// and what places it. The same instant's transform layers and camera, which `pose` shares with every
+// other layer, are here in full, for a scene with depth of its own.
+struct GpuProceduralSample
+{
+    std::shared_ptr<const drift::ProceduralRequest> request; // null: scaled away to nothing
+    GpuMotionSample pose;
+    bool parent3d = false; // as on GpuLayer
+    QMatrix4x4 parentWorld;
+    QMatrix4x4 parentEyeView;
+};
+
 struct GpuLayer
 {
     QImage source; // null => fully transparent layer (unless video or vector is set)
@@ -159,6 +171,9 @@ struct GpuLayer
     std::shared_ptr<const drift::model3d::ModelDrawRequest> model3d;
     // A Lua-built scene drawn by GlProceduralRenderer into a full-canvas layer target, like a model.
     std::shared_ptr<const drift::ProceduralRequest> procedural;
+    // Motion blur of that scene: drawn once per sample and averaged. `procedural` stays the frame's
+    // own instant, which the layer's masks, depth and placement come from. Null draws it once.
+    std::shared_ptr<const std::vector<GpuProceduralSample>> proceduralMotion;
     // A composite clip's nested timeline, composed into a canvas-sized layer target.
     std::shared_ptr<const struct GpuScene> nested;
     QList<drift::Effect> effects;

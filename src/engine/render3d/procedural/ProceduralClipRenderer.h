@@ -11,6 +11,7 @@
 #include <QString>
 
 #include <memory>
+#include <optional>
 
 // Resolves a Procedural clip for one instant into a value the GL thread can draw: its package's
 // parameters, the Lua scene evaluated through the process-wide ProceduralSceneCache, and the
@@ -36,6 +37,10 @@ struct BuildInput
     ClipPose3d renderPose;
     // Export evaluates with the longer wall-clock limit.
     bool exporting = false;
+    // Set for a motion blur sample: the source time of the frame it belongs to. The script's `frame`
+    // is that frame's, or randomness keyed to it would differ between the samples and smear, and
+    // ProceduralDiagnostics hears of the frame alone.
+    std::optional<TimeUs> frameTimeUs;
 };
 
 // What the Lua `camera` global reports for a scene camera, in project px.
@@ -50,7 +55,11 @@ ProceduralEvalRequest makeEvalRequest(const ProceduralPackage &pkg, const QMap<Q
                                       QMap<QString, QVariant> *resolved = nullptr);
 
 // Null when nothing should be drawn: unknown or invalid package, a script error or budget overflow,
-// or an empty scene. The reason is recorded in ProceduralDiagnostics under the clip id.
+// or an empty scene. The reason is recorded in ProceduralDiagnostics under the clip id. A motion blur
+// sample may be empty (the scene comes or goes within the shutter), so for one null is a failure.
 std::shared_ptr<const ProceduralRequest> makeProceduralRequest(const BuildInput &input);
+
+// Whether two requests for one clip draw the same picture through the same view.
+bool sameDrawing(const ProceduralRequest &a, const ProceduralRequest &b);
 
 } // namespace drift::procedural3d
