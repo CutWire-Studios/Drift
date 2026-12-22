@@ -640,16 +640,17 @@ jobs:
           #
           # linuxdeploy-plugin-qt deploys plugins/multimedia because libQt6Multimedia is linked, and
           # has no knob to exclude a plugin type. Drift decodes with its own FFmpeg and Qt
-          # Multimedia is only used for audio I/O, which lives in the library, so the backend plugin
-          # is deleted between two runs: the second one only packs the AppDir (no --plugin qt, so
-          # nothing redeploys it).
+          # Multimedia is only used for audio I/O, which lives in the library, so the backend plugins
+          # are deleted from the Qt install first. Deleting them from the AppDir afterwards is too
+          # late: Qt's arm64 package has a GStreamer plugin whose libgstplay is not on the runner,
+          # and the deploy fails on it.
+          rm -rf "${QT_ROOT_DIR}/plugins/multimedia"
           ./linuxdeploy.AppImage --appdir AppDir --plugin qt \
             -d "${{ steps.appimage_meta.outputs.desktop }}" \
             -i "${{ steps.appimage_meta.outputs.icon }}" \
             -e AppDir/usr/bin/drift \
             -l "${vcpkg_lib}/libssl.so.3" \
             -l "${vcpkg_lib}/libcrypto.so.3"
-          rm -rf AppDir/usr/plugins/multimedia
           ./linuxdeploy.AppImage --appdir AppDir --output appimage
           test -f "${LDAI_OUTPUT}.zsync"
           mv "${LDAI_OUTPUT}" "${LDAI_OUTPUT}.zsync" dist/
