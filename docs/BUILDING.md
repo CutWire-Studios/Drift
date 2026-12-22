@@ -150,7 +150,7 @@ Everything the build downloads is pinned to exact bytes, and a mismatch fails th
 - **Everything else** (CMake's JUCE, libremidi, SDL3 and ONNX Runtime headers; the Skia tarball
   and `gn`; the FFmpeg, x264, dav1d, vid.stab, zstd, OpenSSL and SoundTouch sources the Android,
   wasm and macOS FFmpeg scripts build; the prebuilt FFmpeg CI links; linuxdeploy and the AppImage
-  runtime; ccache and Mesa on Windows CI; the Arch Linux ARM rootfs; aqtinstall and each of its
+  runtime; ccache and Mesa on Windows CI; ccache and nasm on Intel macOS CI; the Arch Linux ARM rootfs; aqtinstall and each of its
   wheels for the Android lanes): `third_party/sources.lock`, one line per file with its
   exact size in bytes and its SHA-512. `third_party/fetch-pinned.sh` stops a download as soon as
   it outgrows the pinned size, then checks the size and the hash. CMake (`cmake/DriftPinned.cmake`)

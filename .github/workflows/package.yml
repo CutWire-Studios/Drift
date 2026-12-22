@@ -1206,16 +1206,18 @@ jobs:
           brew update
           brew install qt ffmpeg zstd ninja ccache
 
-      # No brew update: the runner image's formula versions are the ones that still have bottles,
-      # and an update would turn every installed formula into a source build.
+      # No Homebrew: without Intel bottles it builds ccache's dependencies, LLVM and Rust included,
+      # from source (past the 6 h job limit). zstd, ninja, pkgconf and cmake are on the runner image.
       - name: Install dependencies (Intel)
         if: ${{ !matrix.homebrew_qt }}
-        env:
-          HOMEBREW_NO_AUTO_UPDATE: 1
-          HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: 1
-        # --overwrite: a dependency upgrades python@3.15, whose links collide with the runner image's
-        # own python.org framework install in /usr/local/bin, and brew then fails the link step.
-        run: brew install --overwrite zstd ninja ccache nasm pkgconf
+        run: |
+          for tool in "ccache-darwin@${CCACHE_VERSION}" nasm-macosx; do
+            dir="${RUNNER_TEMP}/tools/${tool%%@*}"
+            third_party/fetch-pinned.sh --extract "$tool" "$dir"
+            echo "$dir" >> "$GITHUB_PATH"
+          done
+          "${RUNNER_TEMP}/tools/ccache-darwin/ccache" --version
+          "${RUNNER_TEMP}/tools/nasm-macosx/nasm" -v
 
       # Same manifest, vcpkg checkout and mirror as the Windows jobs, Skia included: the port pins
       # the same commit build-skia.sh does. The *-osx-drift triplets build static libraries for
