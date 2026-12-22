@@ -239,13 +239,21 @@ jobs:
             target: linux-x64
             ffmpeg_platform: linux64
             vcpkg_triplet: x64-linux-drift
+            skia_clang: 15
+            # The runner's own versions, which the symbol baseline check enforces.
+            max_glibc: '2.35'
+            max_glibcxx: '3.4.30'
+          # 24.04 because Qt's own arm64 binaries need glibc 2.38; x86_64 stays on 22.04's 2.35.
           - arch: aarch64
-            runner: ubuntu-22.04-arm
+            runner: ubuntu-24.04-arm
             qt_host: linux_arm64
             qt_arch: linux_gcc_arm64
             target: linux-arm64
             ffmpeg_platform: linuxarm64
             vcpkg_triplet: arm64-linux-drift
+            skia_clang: 20
+            max_glibc: '2.39'
+            max_glibcxx: '3.4.33'
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
@@ -334,7 +342,7 @@ jobs:
             libpulse-dev libasound2-dev \
             libva2 libva-drm2 libva-x11-2 \
             libfontconfig1-dev libfreetype6-dev libxkbcommon-dev libxkbcommon-x11-dev \
-            clang-15 lld libharfbuzz-dev libexpat1-dev libpng-dev \
+            clang-${{ matrix.skia_clang }} lld libharfbuzz-dev libexpat1-dev libpng-dev \
             libwayland-dev \
             libx11-dev libx11-xcb-dev libxext-dev libxfixes-dev libxi-dev libxrender-dev \
             libxcb1-dev libxcb-glx0-dev libxcb-keysyms1-dev libxcb-image0-dev libxcb-shm0-dev \
@@ -391,9 +399,10 @@ jobs:
           key: v2-deps-linux-${{ matrix.arch }}-${{ hashFiles('CMakeLists.txt') }}
 
       # Skia is built once per script revision and cached: 15–20 minutes on a miss, seconds on a
-      # hit. clang-15 because Skia's GN toolchain files are written for clang and jammy's default
-      # `clang` is 14. SKIA_SYSTEM_ICU=0 compiles Skia's own ICU with embedded data instead of
-      # letting linuxdeploy bundle the distro's libicudata (~30 MB) next to the copy Qt already
+      # hit. A versioned clang because Skia's GN toolchain files are written for clang: 15 on jammy,
+      # whose default `clang` is 14, and 20 on noble like tests.yml, whose preinstalled GCC 14
+      # headers 15 cannot parse. SKIA_SYSTEM_ICU=0 compiles Skia's own ICU with embedded data
+      # instead of letting linuxdeploy bundle the distro's libicudata (~30 MB) next to the copy Qt already
       # ships. The source tree goes straight after: ~1 GB the AppImage step has no use for.
       - name: Restore Skia
         id: skia-cache
@@ -405,12 +414,12 @@ jobs:
       - name: Build Skia
         if: steps.skia-cache.outputs.cache-hit != 'true'
         run: |
-          JOBS="$(nproc)" CC=clang-15 CXX=clang++-15 SKIA_SYSTEM_ICU=0 third_party/build-skia.sh ${{ matrix.target }}
+          JOBS="$(nproc)" CC=clang-${{ matrix.skia_clang }} CXX=clang++-${{ matrix.skia_clang }} SKIA_SYSTEM_ICU=0 third_party/build-skia.sh ${{ matrix.target }}
           rm -rf third_party/src
 
-      # Drift is C++23 (std::expected monadic ops need libstdc++ 13+) but the AppImage stays on
-      # ubuntu-22.04 for its glibc 2.35 baseline, so GCC comes from the toolchain PPA (gcc-14 is
-      # published for jammy on both amd64 and arm64). It is installed after Skia on purpose:
+      # Drift is C++23 (std::expected monadic ops need libstdc++ 13+) but the x86_64 AppImage
+      # stays on ubuntu-22.04 for its glibc 2.35 baseline, so GCC comes from the toolchain PPA.
+      # It is installed after Skia on purpose:
       # clang-15 picks the newest libstdc++ headers it finds, and 15 cannot parse GCC 13+'s.
       # The PPA also upgrades libstdc++6, which is why the Configure step links it statically.
       - name: Install newer GCC from the toolchain PPA
@@ -645,17 +654,17 @@ jobs:
           test -f "${LDAI_OUTPUT}.zsync"
           mv "${LDAI_OUTPUT}" "${LDAI_OUTPUT}.zsync" dist/
 
-      # Fails if anything shipped needs a libstdc++ or glibc newer than ubuntu-22.04's (GLIBCXX
-      # 3.4.30, GLIBC 2.35): the static libstdc++ flags above must have taken effect. Also fails if
-      # Qt's multimedia backend plugin came back into the AppDir.
+      # Fails if anything shipped needs a libstdc++ or glibc newer than the build runner's
+      # (max_glibcxx and max_glibc in the matrix): the static libstdc++ flags above must have
+      # taken effect. Also fails if Qt's multimedia backend plugin came back into the AppDir.
       - name: Check AppImage symbol baselines
         shell: bash
         run: |
           if [ -e AppDir/usr/plugins/multimedia ]; then
             echo "::error::Qt's multimedia backend plugin is in the AppDir"; exit 1
           fi
-          max_glibcxx=3.4.30
-          max_glibc=2.35
+          max_glibcxx=${{ matrix.max_glibcxx }}
+          max_glibc=${{ matrix.max_glibc }}
           fail=0
           top_glibc=0.0
           while IFS= read -r -d '' f; do
