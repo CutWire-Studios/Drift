@@ -5186,6 +5186,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>param &quot;%1&quot; is not a colour: &quot;%2&quot;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Generator added</source>
         <translation>Generator hinzugefügt</translation>
     </message>
