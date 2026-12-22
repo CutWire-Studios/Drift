@@ -13,23 +13,40 @@
 #ifndef GL_DEPTH_COMPONENT24
 #define GL_DEPTH_COMPONENT24 0x81A6
 #endif
+#ifndef GL_TEXTURE_COMPARE_MODE
+#define GL_TEXTURE_COMPARE_MODE 0x884C
+#endif
+#ifndef GL_TEXTURE_COMPARE_FUNC
+#define GL_TEXTURE_COMPARE_FUNC 0x884D
+#endif
+#ifndef GL_COMPARE_REF_TO_TEXTURE
+#define GL_COMPARE_REF_TO_TEXTURE 0x884E
+#endif
 
 namespace drift::gl {
 namespace {
 
 GLuint attachmentTexture(QOpenGLExtraFunctions *gl, const ProceduralTargetSpec &spec, GLint internalFormat,
-                         GLenum format, GLenum type, GLint filter)
+                         GLenum format, GLenum type, GLint filter, const void *pixels = nullptr)
 {
     GLuint texture = 0;
     gl->glGenTextures(1, &texture);
     gl->glBindTexture(GL_TEXTURE_2D, texture);
-    gl->glTexImage2D(GL_TEXTURE_2D, 0, internalFormat, spec.width, spec.height, 0, format, type, nullptr);
+    gl->glTexImage2D(GL_TEXTURE_2D, 0, internalFormat, spec.width, spec.height, 0, format, type, pixels);
     gl->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, filter);
     gl->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, filter);
     gl->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     gl->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     gl->glBindTexture(GL_TEXTURE_2D, 0);
     return texture;
+}
+
+void compareDepth(QOpenGLExtraFunctions *gl, GLuint texture)
+{
+    gl->glBindTexture(GL_TEXTURE_2D, texture);
+    gl->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_MODE, GL_COMPARE_REF_TO_TEXTURE);
+    gl->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_FUNC, GL_LEQUAL);
+    gl->glBindTexture(GL_TEXTURE_2D, 0);
 }
 
 void deleteTarget(QOpenGLExtraFunctions *gl, const ProceduralTargetGpu &target)
@@ -49,7 +66,8 @@ ProceduralTargetGpu *acquireProceduralTarget(GlRuntime &rt, QOpenGLExtraFunction
     auto &cache = rt.procedurals;
     for (auto it = cache.targets.begin(); it != cache.targets.end(); ++it) {
         if (it->inUse || it->width != spec.width || it->height != spec.height || it->hasColor != spec.color
-            || it->floatColor != spec.floatColor || it->hasDepth != spec.depth) {
+            || it->floatColor != spec.floatColor || it->hasDepth != spec.depth
+            || it->depthCompare != spec.depthCompare) {
             continue;
         }
         cache.targets.splice(cache.targets.begin(), cache.targets, it);
@@ -64,15 +82,18 @@ ProceduralTargetGpu *acquireProceduralTarget(GlRuntime &rt, QOpenGLExtraFunction
     target.hasColor = spec.color;
     target.floatColor = spec.floatColor;
     target.hasDepth = spec.depth;
+    target.depthCompare = spec.depthCompare;
     if (spec.color) {
         target.colorTexture = spec.floatColor
                                   ? attachmentTexture(gl, spec, GL_RGBA16F, GL_RGBA, GL_HALF_FLOAT, GL_LINEAR)
                                   : attachmentTexture(gl, spec, GL_RGBA8, GL_RGBA, GL_UNSIGNED_BYTE, GL_LINEAR);
     }
     if (spec.depth) {
-        // GLES 3.0 samples depth formats with nearest filtering only.
+        // GLES 3.0 samples depth formats with nearest filtering only, unless they compare.
         target.depthTexture = attachmentTexture(gl, spec, GL_DEPTH_COMPONENT24, GL_DEPTH_COMPONENT,
-                                                GL_UNSIGNED_INT, GL_NEAREST);
+                                                GL_UNSIGNED_INT, spec.depthCompare ? GL_LINEAR : GL_NEAREST);
+        if (spec.depthCompare)
+            compareDepth(gl, target.depthTexture);
     }
     gl->glGenFramebuffers(1, &target.fbo);
     gl->glBindFramebuffer(GL_FRAMEBUFFER, target.fbo);
@@ -106,6 +127,18 @@ void releaseProceduralTarget(ProceduralTargetGpu *target)
     target->inUse = false;
 }
 
+GLuint litShadowMap(GlRuntime &rt, QOpenGLExtraFunctions *gl)
+{
+    GLuint &texture = rt.procedurals.litShadowMap;
+    if (!texture) {
+        const GLuint farthest = 0xffffffffu;
+        texture = attachmentTexture(gl, {}, GL_DEPTH_COMPONENT24, GL_DEPTH_COMPONENT, GL_UNSIGNED_INT, GL_LINEAR,
+                                    &farthest);
+        compareDepth(gl, texture);
+    }
+    return texture;
+}
+
 void trimProceduralTargets(GlRuntime &rt, QOpenGLExtraFunctions *gl)
 {
     auto &cache = rt.procedurals;
@@ -128,6 +161,9 @@ void destroyProceduralTargets(GlRuntime &rt, QOpenGLExtraFunctions *gl)
         deleteTarget(gl, target);
     rt.procedurals.targets.clear();
     rt.procedurals.targetBytes = 0;
+    if (rt.procedurals.litShadowMap)
+        gl->glDeleteTextures(1, &rt.procedurals.litShadowMap);
+    rt.procedurals.litShadowMap = 0;
 }
 
 } // namespace drift::gl

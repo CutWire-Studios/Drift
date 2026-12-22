@@ -18,6 +18,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <string_view>
 
 namespace drift::gl {
@@ -26,6 +27,7 @@ namespace {
 // GL_PROGRAM_POINT_SIZE: core desktop GL ignores gl_PointSize without it; ES always honours it.
 constexpr GLenum kProgramPointSize = 0x8642;
 constexpr int kMaxLights = 8;
+constexpr int kMaxShadowLights = 4;
 constexpr size_t kMaxMeshBytes = GlRuntime::ProceduralCache::kMaxBytes;
 
 QMatrix4x4 fromColumnMajor(const std::array<float, 16> &a)
@@ -324,6 +326,22 @@ struct PassSurface
     QSize size;       // px drawn
     QSize resolution; // u_renderResolution: `size` before supersampling
     std::array<float, 4> clear{0, 0, 0, 0}; // straight alpha
+    QPoint origin{};         // of `size` in the framebuffer; the clear covers all of it unless scissored
+    bool shadowPass = false; // entries leave their depth and nothing else
+};
+
+// The shadow uniforms of a frame, as <drift/shadow.glsl> reads them. As constructed, no light has one.
+struct ShadowMaps
+{
+    ProceduralTargetGpu *atlas = nullptr;
+    QMatrix4x4 matrices[kMaxShadowLights]; // world to atlas uv and depth
+    QVector4D lights[2 * kMaxLights];      // see kShadow in ProceduralIncludes.cpp
+
+    ShadowMaps()
+    {
+        for (int i = 0; i < kMaxLights; ++i)
+            lights[i].setX(-1.f);
+    }
 };
 
 struct SceneTarget
@@ -349,6 +367,7 @@ struct ClipDraw
     QVarLengthArray<SceneTarget, 8> targets{};
     GLuint mainColor = 0; // "@main": 0 until the main pass is done
     GLuint mainDepth = 0;
+    ShadowMaps shadows{};
 
     SceneTarget *findTarget(std::string_view name)
     {
@@ -404,6 +423,36 @@ void unbindTextures(QOpenGLExtraFunctions *gl, const UserProgram &program)
     gl->glActiveTexture(GL_TEXTURE0);
 }
 
+// The shadow map goes on the unit above the program's own samplers. A program that declares it always
+// gets a depth-compare texture there: another kind, or a unit shared with a sampler2D, fails the draw.
+// The shadow pass itself reads the empty map, since the atlas is what it draws into.
+void setShadows(ClipDraw &draw, const UserProgram &user, bool shadowPass)
+{
+    static const ShadowMaps kNone;
+    const ShadowMaps &maps = shadowPass ? kNone : draw.shadows;
+    QOpenGLShaderProgram *program = user.program.get();
+    program->setUniformValue("u_shadowPass", shadowPass ? 1.f : 0.f);
+    program->setUniformValueArray("u_shadowMatrix", maps.matrices, kMaxShadowLights);
+    program->setUniformValueArray("u_lightShadow", maps.lights, 2 * kMaxLights);
+    const int location = program->uniformLocation("u_shadowMap");
+    if (location < 0)
+        return;
+    const GLuint texture = maps.atlas ? maps.atlas->depthTexture : litShadowMap(draw.rt, draw.gl);
+    draw.gl->glActiveTexture(GLenum(GL_TEXTURE0 + user.samplers.size()));
+    draw.gl->glBindTexture(GL_TEXTURE_2D, texture);
+    draw.gl->glUniform1i(location, GLint(user.samplers.size()));
+    draw.gl->glActiveTexture(GL_TEXTURE0);
+}
+
+void unbindShadows(QOpenGLExtraFunctions *gl, const UserProgram &user)
+{
+    if (user.program->uniformLocation("u_shadowMap") < 0)
+        return;
+    gl->glActiveTexture(GLenum(GL_TEXTURE0 + user.samplers.size()));
+    gl->glBindTexture(GL_TEXTURE_2D, 0);
+    gl->glActiveTexture(GL_TEXTURE0);
+}
+
 void applyDrawState(QOpenGLExtraFunctions *gl, const ProceduralDrawState &state)
 {
     // With the test disabled GL does not write depth either, so an untested entry that writes it
@@ -436,6 +485,22 @@ void applyDrawState(QOpenGLExtraFunctions *gl, const ProceduralDrawState &state)
     }
 }
 
+// Whatever an entry does to the picture, it casts with both of its sides and hides what is behind it.
+void applyCasterState(QOpenGLExtraFunctions *gl)
+{
+    gl->glEnable(GL_DEPTH_TEST);
+    gl->glDepthFunc(GL_LESS);
+    gl->glDepthMask(GL_TRUE);
+    gl->glDisable(GL_CULL_FACE);
+    gl->glDisable(GL_BLEND);
+}
+
+std::uint64_t meshHashAt(const ProceduralScene &scene, size_t index)
+{
+    return index < scene.meshHashes.size() && scene.meshHashes[index] ? scene.meshHashes[index]
+                                                                      : proceduralMeshHash(*scene.meshes[index].mesh);
+}
+
 // Clears `surface` and draws the entries `select` picks into it, seen through `camera`. Runs inside
 // a GlStateGuard and a PassStateGuard; leaves the default framebuffer bound.
 template <typename Select>
@@ -447,7 +512,7 @@ void drawEntries(ClipDraw &draw, const PassCamera &camera, const PassSurface &su
     const ProceduralScene &scene = draw.scene;
 
     gl->glBindFramebuffer(GL_FRAMEBUFFER, surface.framebuffer);
-    gl->glViewport(0, 0, surface.size.width(), surface.size.height());
+    gl->glViewport(surface.origin.x(), surface.origin.y(), surface.size.width(), surface.size.height());
     const float alpha = surface.clear[3];
     gl->glClearColor(surface.clear[0] * alpha, surface.clear[1] * alpha, surface.clear[2] * alpha, alpha);
     gl->glDepthMask(GL_TRUE);
@@ -482,12 +547,12 @@ void drawEntries(ClipDraw &draw, const PassCamera &camera, const PassSurface &su
         QOpenGLShaderProgram *program = user->program.get();
 
         const MeshShape shape(mesh);
-        const std::uint64_t hash = i < scene.meshHashes.size() && scene.meshHashes[i]
-                                       ? scene.meshHashes[i]
-                                       : proceduralMeshHash(mesh);
-        ProceduralMeshGpu &gpu = acquireMesh(rt, gl, hash, mesh, shape);
+        ProceduralMeshGpu &gpu = acquireMesh(rt, gl, meshHashAt(scene, i), mesh, shape);
 
-        applyDrawState(gl, entry.state);
+        if (surface.shadowPass)
+            applyCasterState(gl);
+        else
+            applyDrawState(gl, entry.state);
         program->bind();
         setPackageUniforms(program, draw.packageUniforms, request.uniforms, request.projectSize,
                            request.sourceTimeUs, 0.0, &draw.aux);
@@ -504,6 +569,7 @@ void drawEntries(ClipDraw &draw, const PassCamera &camera, const PassSurface &su
         setMeshUniforms(gl, program, entry);
         if (draw.bindsTextures)
             bindTextures(draw, *user, entry);
+        setShadows(draw, *user, surface.shadowPass);
 
         gl->glBindVertexArray(vaoFor(gl, gpu, mesh, shape, *user));
         if (!shape.normal)
@@ -537,6 +603,7 @@ void drawEntries(ClipDraw &draw, const PassCamera &camera, const PassSurface &su
         gl->glBindVertexArray(0);
         if (draw.bindsTextures)
             unbindTextures(gl, *user);
+        unbindShadows(gl, *user);
         program->release();
     }
     QOpenGLFramebufferObject::bindDefault();
@@ -632,6 +699,282 @@ PassCamera passCamera(const ProceduralPassCamera &camera, const PassCamera &main
     out.eye = model.map(eye);
     out.invViewProj = (out.proj * out.view).inverted();
     return out;
+}
+
+bool castsShadow(const ProceduralMeshEntry &entry)
+{
+    return entry.state.castShadow && entry.mesh && entry.mesh->vertexCount() > 0
+           && entry.mesh->topology == ProceduralMesh::Topology::Triangles && drawnIn(entry, "main");
+}
+
+// The mesh's bounds in script space with its instances, kept with its buffers so an unchanged mesh is
+// walked once. What a vertex shader does to the vertices is not in them.
+const std::array<float, 6> &meshBounds(ProceduralMeshGpu &gpu, const ProceduralMesh &mesh, const MeshShape &shape)
+{
+    if (gpu.boundsKnown)
+        return gpu.bounds;
+    gpu.boundsKnown = true;
+    std::array<float, 3> mn;
+    std::array<float, 3> mx;
+    if (!mesh.bounds(mn, mx))
+        return gpu.bounds;
+    constexpr float kInf = std::numeric_limits<float>::infinity();
+    std::array<float, 6> bounds{kInf, kInf, kInf, -kInf, -kInf, -kInf};
+    static constexpr float kIdentity[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+    const size_t count = shape.instances ? mesh.instanceCount() : 1;
+    for (size_t i = 0; i < count; ++i) {
+        const float *m = shape.instances ? &mesh.instances[i * 16] : kIdentity;
+        for (size_t row = 0; row < 3; ++row) {
+            float low = m[12 + row];
+            float high = low;
+            for (size_t axis = 0; axis < 3; ++axis) {
+                const float a = m[axis * 4 + row] * mn[axis];
+                const float b = m[axis * 4 + row] * mx[axis];
+                low += std::min(a, b);
+                high += std::max(a, b);
+            }
+            bounds[row] = std::min(bounds[row], low);
+            bounds[3 + row] = std::max(bounds[3 + row], high);
+        }
+    }
+    if (std::all_of(bounds.begin(), bounds.end(), [](float v) { return std::isfinite(v); }))
+        gpu.bounds = bounds;
+    return gpu.bounds;
+}
+
+struct LightView
+{
+    PassCamera camera;
+    float bias = 0.f;  // in depth, for a clip w of 1
+    float texel = 0.f; // world px a texel covers, for a clip w of 1
+};
+
+using CasterBounds = QVarLengthArray<std::array<float, 6>, 32>;
+
+// What a light sees, laid out in script space and moved with the clip like the light itself.
+// ProceduralShadow::bias is a fraction of the map's width where the point is, so it means the same
+// whatever depth range the map ends up with.
+LightView lightView(const ProceduralLight &light, const CasterBounds &casters, int size, const QMatrix4x4 &model)
+{
+    QVector3D dir(light.dir[0], light.dir[1], light.dir[2]);
+    dir = dir.isNull() ? QVector3D(0.f, 0.f, 1.f) : dir.normalized();
+    // lookAt has no right vector for an up along the view.
+    const std::array<float, 3> up = std::abs(dir.y()) > 0.99f ? std::array<float, 3>{0, 0, 1}
+                                                              : std::array<float, 3>{0, -1, 0};
+    const bool spot = light.type == ProceduralLight::Type::Spot;
+    QMatrix4x4 view = fromColumnMajor(proceduralcam::lookAt({0, 0, 0}, {dir.x(), dir.y(), dir.z()}, up));
+    if (spot)
+        view.translate(-light.pos[0], -light.pos[1], -light.pos[2]);
+
+    constexpr float kInf = std::numeric_limits<float>::infinity();
+    QVector3D low(kInf, kInf, kInf);
+    QVector3D high(-kInf, -kInf, -kInf);
+    for (const std::array<float, 6> &box : casters) {
+        for (size_t corner = 0; corner < 8; ++corner) {
+            const QVector3D p = view.map(QVector3D(box[corner & 1 ? 3 : 0], box[corner & 2 ? 4 : 1],
+                                                   box[corner & 4 ? 5 : 2]));
+            for (int axis = 0; axis < 3; ++axis) {
+                low[axis] = std::min(low[axis], p[axis]);
+                high[axis] = std::max(high[axis], p[axis]);
+            }
+        }
+    }
+
+    LightView out;
+    // Room for what vertex shaders displace.
+    constexpr float kPadding = 0.1f;
+    if (spot) {
+        // Receivers past the far plane still compare as behind every caster.
+        float farPlane = light.range > 0.f ? light.range : high.z() * (1.f + kPadding);
+        if (!(farPlane > 1e-3f))
+            farPlane = 1.f;
+        const float nearPlane = farPlane * 1e-3f;
+        const float fov = std::min(2.f * light.cone + 0.05f, 2.9f);
+        const float width = 2.f * std::tan(fov * 0.5f);
+        out.camera.proj.scale(1.f, -1.f, 1.f);
+        out.camera.proj *= fromColumnMajor(proceduralcam::perspective(fov, 1.f, nearPlane, farPlane));
+        out.texel = width / float(size);
+        out.bias = light.shadow.bias * width * farPlane * nearPlane / (farPlane - nearPlane);
+    } else {
+        QVector3D centre;
+        float extent = 1.f;
+        if (light.shadow.hasBounds) {
+            centre = view.map(QVector3D(light.shadow.center[0], light.shadow.center[1], light.shadow.center[2]));
+            extent = light.shadow.extent;
+            // The depth takes in the whole box however the light is turned (its half diagonal), and
+            // every caster outside it that throws a shadow in.
+            low.setZ(std::min(low.z(), centre.z() - 1.75f * extent));
+            high.setZ(std::max(high.z(), centre.z() + 1.75f * extent));
+        } else if (low.x() <= high.x()) {
+            centre = (low + high) * 0.5f;
+            const QVector3D span = high - low;
+            const float widest = std::max({span.x(), span.y(), span.z(), 1e-2f});
+            extent = std::max(span.x(), span.y()) * 0.5f + widest * kPadding;
+            low.setZ(low.z() - widest * kPadding);
+            high.setZ(high.z() + widest * kPadding);
+            // In steps, or a scene that breathes would rescale the map, and its edges crawl, every frame.
+            extent = std::exp2(std::ceil(std::log2(extent) * 4.f) / 4.f);
+        } else {
+            low.setZ(-1.f);
+            high.setZ(1.f);
+        }
+        // Moving by whole texels keeps every texel over the same piece of the scene.
+        const float texel = 2.f * extent / float(size);
+        const float x = std::round(centre.x() / texel) * texel;
+        const float y = std::round(centre.y() / texel) * texel;
+        const float range = high.z() - low.z();
+        QMatrix4x4 toMap;
+        toMap.translate(-x, -y, -low.z());
+        view = toMap * view;
+        out.camera.proj = QMatrix4x4(1.f / extent, 0.f, 0.f, 0.f,
+                                     0.f, -1.f / extent, 0.f, 0.f,
+                                     0.f, 0.f, 2.f / range, -1.f,
+                                     0.f, 0.f, 0.f, 1.f);
+        out.texel = texel;
+        out.bias = light.shadow.bias * 2.f * extent / range;
+    }
+    out.camera.view = view * model.inverted();
+    out.camera.eye = model.map(view.inverted().map(QVector3D()));
+    out.camera.invViewProj = (out.camera.proj * out.camera.view).inverted();
+    out.texel *= float(std::cbrt(std::abs(model.determinant())));
+    return out;
+}
+
+// Places the tiles, largest first, two to a row, all scaled down together until the atlas fits.
+QSize layOutShadowTiles(QVarLengthArray<QRect, kMaxShadowLights> &tiles, int maxSide, size_t maxBytes)
+{
+    QVarLengthArray<int, kMaxShadowLights> order;
+    for (int i = 0; i < int(tiles.size()); ++i)
+        order.append(i);
+    std::stable_sort(order.begin(), order.end(), [&](int a, int b) { return tiles[a].width() > tiles[b].width(); });
+    const auto sideAt = [&](qsizetype rank) { return rank < order.size() ? tiles[order[rank]].width() : 0; };
+    const auto atlasSize = [&] { return QSize(sideAt(0) + sideAt(1), sideAt(0) + sideAt(2)); };
+
+    const QSize wanted = atlasSize();
+    const double bytes = 4.0 * wanted.width() * wanted.height();
+    const double scale = std::min({1.0, double(maxSide) / std::max(wanted.width(), wanted.height()),
+                                   std::sqrt(double(maxBytes) / bytes)});
+    for (QRect &tile : tiles)
+        tile.setSize(QSize(1, 1) * std::max(1, int(tile.width() * scale)));
+    for (qsizetype rank = 0; rank < order.size(); ++rank)
+        tiles[order[rank]].moveTo(rank % 2 ? sideAt(rank - 1) : 0, rank >= 2 ? sideAt(0) : 0);
+    return atlasSize();
+}
+
+// What drawing the shadow maps changes beyond the other guards, put back before the first pass.
+struct ShadowStateGuard
+{
+    QOpenGLExtraFunctions *gl;
+    GLboolean scissor;
+    GLboolean polygonOffset;
+    GLboolean colorMask[4] = {GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE};
+    GLint scissorBox[4] = {};
+    GLfloat offsetFactor = 0.f;
+    GLfloat offsetUnits = 0.f;
+
+    explicit ShadowStateGuard(QOpenGLExtraFunctions *g)
+        : gl(g)
+        , scissor(gl->glIsEnabled(GL_SCISSOR_TEST))
+        , polygonOffset(gl->glIsEnabled(GL_POLYGON_OFFSET_FILL))
+    {
+        gl->glGetBooleanv(GL_COLOR_WRITEMASK, colorMask);
+        gl->glGetIntegerv(GL_SCISSOR_BOX, scissorBox);
+        gl->glGetFloatv(GL_POLYGON_OFFSET_FACTOR, &offsetFactor);
+        gl->glGetFloatv(GL_POLYGON_OFFSET_UNITS, &offsetUnits);
+    }
+
+    ~ShadowStateGuard()
+    {
+        if (!scissor)
+            gl->glDisable(GL_SCISSOR_TEST);
+        if (!polygonOffset)
+            gl->glDisable(GL_POLYGON_OFFSET_FILL);
+        gl->glColorMask(colorMask[0], colorMask[1], colorMask[2], colorMask[3]);
+        gl->glScissor(scissorBox[0], scissorBox[1], scissorBox[2], scissorBox[3]);
+        gl->glPolygonOffset(offsetFactor, offsetUnits);
+    }
+};
+
+// Fills draw.shadows, before any pass has run. Without a shadow light or anything to cast one it
+// allocates nothing; without an atlas the lights shine through everything.
+void drawShadowMaps(ClipDraw &draw)
+{
+    const ProceduralScene &scene = draw.scene;
+    QOpenGLExtraFunctions *gl = draw.gl;
+    QVarLengthArray<int, kMaxShadowLights> lights;
+    QVarLengthArray<QRect, kMaxShadowLights> tiles;
+    const int lightCount = int(std::min<size_t>(scene.lights.size(), kMaxLights));
+    for (int i = 0; i < lightCount && lights.size() < kMaxShadowLights; ++i) {
+        const ProceduralLight &light = scene.lights[size_t(i)];
+        if (!light.shadow.enabled || light.type == ProceduralLight::Type::Point)
+            continue;
+        lights.append(i);
+        tiles.append(QRect(0, 0, light.shadow.size, light.shadow.size));
+    }
+    if (lights.isEmpty() || std::none_of(scene.meshes.begin(), scene.meshes.end(), castsShadow))
+        return;
+
+    CasterBounds casters;
+    for (size_t i = 0; i < scene.meshes.size(); ++i) {
+        if (!castsShadow(scene.meshes[i]))
+            continue;
+        const ProceduralMesh &mesh = *scene.meshes[i].mesh;
+        const MeshShape shape(mesh);
+        const std::array<float, 6> &bounds =
+            meshBounds(acquireMesh(draw.rt, gl, meshHashAt(scene, i), mesh, shape), mesh, shape);
+        if (bounds[0] <= bounds[3])
+            casters.append(bounds);
+    }
+
+    GLint maxSide = 0;
+    gl->glGetIntegerv(GL_MAX_TEXTURE_SIZE, &maxSide);
+    size_t taken = 0;
+    for (const SceneTarget &target : draw.targets)
+        taken += target.gpu->bytes;
+    // A scene whose own targets fill the cap keeps coarse shadows rather than none.
+    constexpr size_t kCap = GlRuntime::ProceduralCache::kMaxTargetBytes;
+    const size_t budget = std::max(kCap / 8, kCap - std::min(kCap, taken));
+    const QSize atlasSize = layOutShadowTiles(tiles, maxSide, budget);
+    ProceduralTargetSpec spec;
+    spec.width = atlasSize.width();
+    spec.height = atlasSize.height();
+    spec.color = false;
+    spec.depthCompare = true;
+    ProceduralTargetGpu *atlas = acquireProceduralTarget(draw.rt, gl, spec);
+    if (!atlas)
+        return;
+    draw.shadows.atlas = atlas;
+
+    ShadowStateGuard guard(gl);
+    gl->glEnable(GL_SCISSOR_TEST);
+    gl->glEnable(GL_POLYGON_OFFSET_FILL);
+    gl->glPolygonOffset(1.5f, 2.f);
+    gl->glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
+    const float w = float(spec.width);
+    const float h = float(spec.height);
+    for (qsizetype slot = 0; slot < lights.size(); ++slot) {
+        const QRect &tile = tiles[slot];
+        const float side = float(tile.width());
+        const LightView view = lightView(scene.lights[size_t(lights[slot])], casters, tile.width(), draw.model);
+        gl->glScissor(tile.x(), tile.y(), tile.width(), tile.height());
+        PassSurface surface{atlas->fbo, tile.size(), tile.size()};
+        surface.origin = tile.topLeft();
+        surface.shadowPass = true;
+        drawEntries(draw, view.camera, surface, castsShadow);
+
+        const float x = float(tile.x());
+        const float y = float(tile.y());
+        const QMatrix4x4 toAtlas(0.5f * side / w, 0.f, 0.f, (x + 0.5f * side) / w,
+                                 0.f, 0.5f * side / h, 0.f, (y + 0.5f * side) / h,
+                                 0.f, 0.f, 0.5f, 0.5f,
+                                 0.f, 0.f, 0.f, 1.f);
+        draw.shadows.matrices[slot] = toAtlas * view.camera.proj * view.camera.view;
+        // Two texels is what a filtered 3x3 tap reaches sideways, so a surface clears itself at any slope.
+        draw.shadows.lights[lights[slot]] = QVector4D(float(slot), view.bias, 2.f * view.texel, 0.f);
+        // Half a texel in, where linear filtering stops short of the neighbouring tile.
+        draw.shadows.lights[kMaxLights + lights[slot]] =
+            QVector4D((x + 0.5f) / w, (y + 0.5f) / h, (x + side - 0.5f) / w, (y + side - 0.5f) / h);
+    }
 }
 
 // The 2x2 box of the clip resolve, keeping the colour premultiplied and in whatever range it has.
@@ -830,6 +1173,8 @@ GlTarget drawProceduralClip(GlRuntime &rt, QOpenGLExtraFunctions *gl, const Proc
         rt.releaseTarget(std::move(picture));
         for (const SceneTarget &target : draw.targets)
             releaseProceduralTarget(target.gpu);
+        if (draw.shadows.atlas)
+            releaseProceduralTarget(draw.shadows.atlas);
         evictMeshes(rt, gl);
         evictTextures(rt, gl);
         trimProceduralTargets(rt, gl);
@@ -889,6 +1234,7 @@ GlTarget drawProceduralClip(GlRuntime &rt, QOpenGLExtraFunctions *gl, const Proc
     {
         GlStateGuard guard(gl);
         PassStateGuard passGuard(gl);
+        drawShadowMaps(draw);
         for (const ProceduralPass &pass : scene.passes) {
             if (pass.stage == ProceduralPass::Stage::Before)
                 runTargetPass(pass);

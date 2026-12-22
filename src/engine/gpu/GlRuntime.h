@@ -135,6 +135,10 @@ struct ProceduralMeshGpu
     // One VAO per distinct custom-attribute layout a shader asked for (almost always one).
     std::vector<std::pair<std::string, GLuint>> vaos;
     size_t bytes = 0;
+    // Min then max over the vertices of every instance, worked out when a shadow map is first fitted
+    // to the mesh. Min above max: nothing usable to fit to.
+    bool boundsKnown = false;
+    std::array<float, 6> bounds{1, 1, 1, -1, -1, -1};
 };
 
 // A picture of a procedural package, uploaded with mipmaps and repeat wrapping.
@@ -156,6 +160,7 @@ struct ProceduralTargetGpu
     bool hasColor = true;
     bool floatColor = false;
     bool hasDepth = true;
+    bool depthCompare = false; // the depth is read through a sampler2DShadow
     GLuint fbo = 0;
     GLuint colorTexture = 0;
     GLuint depthTexture = 0;
@@ -249,6 +254,7 @@ public:
         size_t textureBytes = 0;
         std::list<ProceduralTargetGpu> targets; // most recent first
         size_t targetBytes = 0;
+        GLuint litShadowMap = 0; // litShadowMap(): what u_shadowMap reads when there is no shadow
         quint64 draws = 0; // procedural clips drawn so far; what the draw under way uses is never evicted
 #if defined(Q_OS_ANDROID) || defined(Q_OS_WASM)
         static constexpr size_t kMaxTextureBytes = 64ull * 1024 * 1024;

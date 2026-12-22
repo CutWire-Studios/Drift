@@ -2,6 +2,7 @@
 
 #include "data/procedural-render/LegacyProceduralRenderer.h"
 
+#include "engine/packages/procedurals/ProceduralIncludes.h"
 #include "engine/procedural/ProceduralDiagnostics.h"
 #include "engine/render3d/procedural/GlProceduralRenderer.h"
 #include "engine/render3d/procedural/ProceduralRequest.h"
@@ -119,6 +120,45 @@ void main()
 }
 )");
 
+// Red and green are what gets through of lights 0 and 1, blue is on in the shadow pass. The image is
+// here to share the units with the shadow map, whether an entry names it or not.
+const QString kShadowedFrag = QStringLiteral(R"(#version 330 core
+#include <drift/shadow.glsl>
+in vec3 v_world;
+in vec2 v_uv;
+out vec4 fragColor;
+uniform float u_shadowPass;
+uniform vec3 facing;
+uniform sampler2D image;
+void main()
+{
+    fragColor = vec4(driftShadow(0, v_world, facing), driftShadow(1, v_world, facing),
+                     max(u_shadowPass, texture(image, v_uv).b), 1.0);
+}
+)");
+
+// Seen by lights only, with a square hole in the middle.
+const QString kHoleFrag = QStringLiteral(R"(#version 330 core
+in vec2 v_uv;
+out vec4 fragColor;
+uniform float u_shadowPass;
+void main()
+{
+    if (u_shadowPass < 0.5 || max(abs(v_uv.x - 0.5), abs(v_uv.y - 0.5)) < 0.25)
+        discard;
+    fragColor = vec4(1.0);
+}
+)");
+
+const QString kRaisedVert = QStringLiteral(R"(#version 330 core
+in vec3 a_position;
+uniform mat4 u_model;
+uniform mat4 u_view;
+uniform mat4 u_proj;
+uniform vec3 shift;
+void main() { gl_Position = u_proj * u_view * u_model * vec4(a_position + shift, 1.0); }
+)");
+
 // docs/procedural.md, "Worked example".
 const QString kOrbVert = QStringLiteral(R"(#version 330 core
 in vec3 a_position;
@@ -197,6 +237,15 @@ MeshPtr rect(float x0, float y0, float x1, float y1, float z = 0.f, float uvScal
     return quad({QVector3D(x0, y0, z), QVector3D(x0, y1, z), QVector3D(x1, y1, z), QVector3D(x1, y0, z)}, uvScale);
 }
 
+MeshPtr box(const QVector3D &a, const QVector3D &b)
+{
+    auto mesh = std::make_shared<ProceduralMesh>();
+    for (int i = 0; i < 8; ++i)
+        mesh->position.insert(mesh->position.end(), {i & 1 ? b.x() : a.x(), i & 2 ? b.y() : a.y(), i & 4 ? b.z() : a.z()});
+    mesh->indices = {0, 2, 3, 0, 3, 1, 4, 5, 7, 4, 7, 6, 0, 4, 6, 0, 6, 2, 1, 3, 7, 1, 7, 5, 0, 1, 5, 0, 5, 4, 2, 6, 7, 2, 7, 3};
+    return mesh;
+}
+
 MeshPtr screenQuad()
 {
     return rect(-1.f, -1.f, 1.f, 1.f);
@@ -226,6 +275,32 @@ ProceduralMeshEntry copyOf(const std::string &source, std::vector<std::string> p
     e.uniforms["gain"] = {gain};
     e.uniforms["bias"] = {bias};
     return e;
+}
+
+ProceduralMeshEntry shadowed(MeshPtr mesh, const QVector3D &facing = QVector3D(0, 0, -1), std::vector<std::string> passes = {})
+{
+    ProceduralMeshEntry e = entry(std::move(mesh), "shadowed", std::move(passes));
+    e.uniforms["facing"] = {facing.x(), facing.y(), facing.z()};
+    return e;
+}
+
+ProceduralLight sun(const QVector3D &dir, int size = 1024)
+{
+    ProceduralLight light;
+    light.type = ProceduralLight::Type::Directional;
+    light.dir = {dir.x(), dir.y(), dir.z()};
+    light.shadow.enabled = true;
+    light.shadow.size = size;
+    return light;
+}
+
+ProceduralLight lamp(const QVector3D &pos, const QVector3D &dir, float cone = 0.5f, int size = 1024)
+{
+    ProceduralLight light = sun(dir, size);
+    light.type = ProceduralLight::Type::Spot;
+    light.pos = {pos.x(), pos.y(), pos.z()};
+    light.cone = cone;
+    return light;
 }
 
 ProceduralTarget target(const std::string &name, double scale = 1.0,
@@ -306,6 +381,12 @@ struct Stage
                            {QStringLiteral("facing"), {kWorldVert, kFacingFrag}},
                            {QStringLiteral("position"), {kWorldVert, kPositionFrag}},
                            {QStringLiteral("textured"), {kWorldVert, kTexturedFrag}},
+                           {QStringLiteral("shadowed"),
+                            {kWorldVert, ProceduralIncludes::expand(kShadowedFrag, QStringLiteral("shadowed.frag"), {})
+                                             .value_or(ProceduralIncludes::Expanded{})
+                                             .source}},
+                           {QStringLiteral("hole"), {kWorldVert, kHoleFrag}},
+                           {QStringLiteral("raised"), {kRaisedVert, kFlatFrag}},
                            {QStringLiteral("screenflat"), {kScreenVert, kFlatFrag}},
                            {QStringLiteral("copy"), {kScreenVert, kCopyFrag}},
                            {QStringLiteral("floatflag"), {kScreenVert, kFloatFlagFrag}},
@@ -397,6 +478,35 @@ QString pixelError(const QImage &image, QPoint at, const std::array<int, 4> &exp
         const QString why = pixelError(image, at, std::array<int, 4>{__VA_ARGS__}, 2); \
         QVERIFY2(why.isEmpty(), qPrintable(why)); \
     } while (false)
+
+// The atlases in the pool, by size.
+std::vector<QSize> shadowAtlases()
+{
+    std::vector<QSize> sizes;
+    gl::GlRuntime &rt = gl::runtime();
+    rt.exec([&] {
+        for (const gl::ProceduralTargetGpu &t : rt.procedurals.targets) {
+            if (t.depthCompare)
+                sizes.push_back(QSize(t.width, t.height));
+        }
+    });
+    return sizes;
+}
+
+void dropGpuCaches()
+{
+    gl::GlRuntime &rt = gl::runtime();
+    rt.exec([&] { gl::destroyGlProcedurals(rt, rt.functions()); });
+}
+
+// A box in front of a wall at z = 40, whose shadow lands on (120, 45, 40) by the lights below.
+const QVector3D kShade(120, 45, 40);
+const QVector3D kLit(120, 75, 40);
+
+void addBoxAndWall(Stage &stage)
+{
+    stage.scene.meshes = {shadowed(rect(0, 0, 160, 90, 40)), flat(box({72, 37, -8}, {88, 53, 8}), {1, 1, 1, 1})};
+}
 
 QByteArray hashOf(const QImage &image)
 {
@@ -505,6 +615,19 @@ private slots:
     void targetPoolIsCapped();
     void failedTargetReleasesEverything();
     void packageTexturesAreCached();
+    void shadowFallsWhereTheLightIsBlocked_data();
+    void shadowFallsWhereTheLightIsBlocked();
+    void shadowFromStraightAbove();
+    void castShadowOffCastsNothing();
+    void discardedFragmentsLetLightThrough();
+    void displacedVerticesCastFromWhereTheyAre();
+    void shadowTilesDoNotBleed();
+    void flatSurfaceDoesNotShadowItself_data();
+    void flatSurfaceDoesNotShadowItself();
+    void shadowInsideAMirroredPass();
+    void movingBoxKeepsShadowTexelsStill();
+    void shadowlessClipHasNoAtlas();
+    void shadowAtlasIsScaledToFit();
 };
 
 void TestProceduralRender::init()
@@ -1007,7 +1130,8 @@ void TestProceduralRender::glStateIsRestored()
     shape.state.depthWrite = shape.state.depthTest = false;
     ProceduralMeshEntry read = entry(screenQuad(), "unproject", {"grade"});
     read.textures = {{"depthMap", "@d.depth"}, {"positions", "@main"}};
-    stage.scene.meshes = {shape, copyOf("@t"), read};
+    stage.scene.meshes = {shape, copyOf("@t"), read, shadowed(rect(0, 0, 160, 90, 40))};
+    stage.scene.lights = {sun({1, 0, 1}), lamp({40, 45, -40}, {1, 0, 1})};
     const ProceduralRequest request = stage.finished();
 
     gl::runtime().exec([&] {
@@ -1015,7 +1139,7 @@ void TestProceduralRender::glStateIsRestored()
         QOpenGLExtraFunctions *f = rt.functions();
         const auto snapshot = [f] {
             QVector<GLint> state;
-            for (GLenum what : {GL_BLEND, GL_DEPTH_TEST, GL_CULL_FACE})
+            for (GLenum what : {GL_BLEND, GL_DEPTH_TEST, GL_CULL_FACE, GL_SCISSOR_TEST, GL_POLYGON_OFFSET_FILL})
                 state.append(f->glIsEnabled(what));
             for (GLenum what : {GL_BLEND_SRC_RGB, GL_BLEND_DST_RGB, GL_BLEND_SRC_ALPHA, GL_BLEND_DST_ALPHA, GL_DEPTH_FUNC,
                                 GL_CULL_FACE_MODE, GL_FRONT_FACE, GL_ACTIVE_TEXTURE, GL_FRAMEBUFFER_BINDING, GL_CURRENT_PROGRAM,
@@ -1027,6 +1151,17 @@ void TestProceduralRender::glStateIsRestored()
             GLboolean mask = GL_FALSE;
             f->glGetBooleanv(GL_DEPTH_WRITEMASK, &mask);
             state.append(mask);
+            GLboolean colorMask[4];
+            f->glGetBooleanv(GL_COLOR_WRITEMASK, colorMask);
+            GLint scissor[4];
+            f->glGetIntegerv(GL_SCISSOR_BOX, scissor);
+            for (int i = 0; i < 4; ++i)
+                state << colorMask[i] << scissor[i];
+            for (GLenum what : {GL_POLYGON_OFFSET_FACTOR, GL_POLYGON_OFFSET_UNITS}) {
+                GLfloat v = 0.f;
+                f->glGetFloatv(what, &v);
+                state.append(int(std::lround(v * 1000.f)));
+            }
             GLfloat clear[4];
             f->glGetFloatv(GL_COLOR_CLEAR_VALUE, clear);
             for (GLfloat c : clear)
@@ -1041,6 +1176,10 @@ void TestProceduralRender::glStateIsRestored()
         f->glCullFace(GL_FRONT);
         f->glFrontFace(GL_CCW);
         f->glClearColor(0.1f, 0.3f, 0.5f, 0.7f);
+        f->glPolygonOffset(3.f, 5.f);
+        GLint scissor[4];
+        f->glGetIntegerv(GL_SCISSOR_BOX, scissor);
+        f->glScissor(1, 2, 3, 4);
         const QVector<GLint> before = snapshot();
         gl::GlTarget out = gl::drawProceduralClip(rt, f, request, stage.canvas, stage.viewProjection);
         const QVector<GLint> after = snapshot();
@@ -1051,6 +1190,8 @@ void TestProceduralRender::glStateIsRestored()
         f->glDepthMask(GL_TRUE);
         f->glCullFace(GL_BACK);
         f->glClearColor(0.f, 0.f, 0.f, 0.f);
+        f->glPolygonOffset(0.f, 0.f);
+        f->glScissor(scissor[0], scissor[1], scissor[2], scissor[3]);
         QCOMPARE(after, before);
         for (int unit = 0; unit < 16; ++unit) {
             GLint bound = 0;
@@ -1217,6 +1358,268 @@ void TestProceduralRender::packageTexturesAreCached()
     stage.request.sourceHash = "tst_proceduralrender-edited";
     VERIFY_PIXEL(stage.render().color, QPoint(80, 45), 0, 0, 255, 255);
     QCOMPARE(cached().size(), size_t(2));
+}
+
+void TestProceduralRender::shadowFallsWhereTheLightIsBlocked_data()
+{
+    QTest::addColumn<QString>("mode");
+    QTest::addColumn<QString>("kind");
+    for (const char *mode : {"world", "own", "orbit", "moved"}) {
+        for (const char *kind : {"directional", "directional box", "spot", "spot range"})
+            QTest::addRow("%s %s", mode, kind) << QString(mode) << QString(kind);
+    }
+}
+
+void TestProceduralRender::shadowFallsWhereTheLightIsBlocked()
+{
+    QFETCH(QString, mode);
+    QFETCH(QString, kind);
+    Stage stage(mode);
+    const QVector3D moved = stage.request.model.map(QVector3D());
+    addBoxAndWall(stage);
+    ProceduralLight light = kind.startsWith(QLatin1String("spot")) ? lamp({40, 45, -40}, {1, 0, 1}) : sun({1, 0, 1});
+    if (kind == QLatin1String("directional box")) {
+        light.shadow.hasBounds = true;
+        light.shadow.center = {120, 45, 40};
+        light.shadow.extent = 40.f;
+    } else if (kind == QLatin1String("spot range")) {
+        light.range = 400.f;
+    }
+    stage.scene.lights = {light};
+    const QImage picture = stage.render().color;
+    VERIFY_PIXEL(picture, stage.pixel(kShade + moved), 0, 255, 0, 255);
+    VERIFY_PIXEL(picture, stage.pixel(kLit + moved), 255, 255, 0, 255);
+    VERIFY_PIXEL(picture, stage.pixel(QVector3D(40, 75, 40) + moved), 255, 255, 0, 255);
+}
+
+void TestProceduralRender::shadowFromStraightAbove()
+{
+    for (const bool spot : {false, true}) {
+        Stage stage;
+        const MeshPtr floor = quad({QVector3D(0, 80, 0), QVector3D(160, 80, 0), QVector3D(160, 80, 100), QVector3D(0, 80, 100)});
+        stage.scene.meshes = {shadowed(floor, {0, -1, 0}), flat(box({70, 40, 40}, {90, 50, 60}), {1, 1, 1, 1})};
+        stage.scene.lights = {spot ? lamp({80, -20, 50}, {0, 1, 0}, 0.8f) : sun({0, 1, 0})};
+        const QImage picture = stage.render().color;
+        VERIFY_PIXEL(picture, stage.pixel({80, 80, 50}), 0, 255, 0, 255);
+        VERIFY_PIXEL(picture, stage.pixel({125, 80, 50}), 255, 255, 0, 255);
+    }
+}
+
+void TestProceduralRender::castShadowOffCastsNothing()
+{
+    Stage stage;
+    addBoxAndWall(stage);
+    stage.scene.lights = {sun({1, 0, 1}), lamp({40, 45, -40}, {1, 0, 1})};
+    VERIFY_PIXEL(stage.render().color, stage.pixel(kShade), 0, 0, 0, 255);
+    stage.scene.meshes[1].state.castShadow = false;
+    VERIFY_PIXEL(stage.render().color, stage.pixel(kShade), 255, 255, 0, 255);
+
+    // Neither does one the main pass does not show.
+    stage.scene.meshes[1].state.castShadow = true;
+    stage.scene.targets = {target("t")};
+    stage.scene.passes = {pass("aside", "t")};
+    stage.scene.meshes[1].state.passes = {"aside"};
+    VERIFY_PIXEL(stage.render().color, stage.pixel(kShade), 255, 255, 0, 255);
+}
+
+void TestProceduralRender::discardedFragmentsLetLightThrough()
+{
+    Stage stage;
+    addBoxAndWall(stage);
+    stage.scene.meshes[1] = entry(rect(60, 25, 100, 65), "hole");
+    stage.scene.lights = {sun({1, 0, 1})};
+    const QImage picture = stage.render().color;
+    VERIFY_PIXEL(picture, stage.pixel(kShade), 255, 255, 0, 255);
+    VERIFY_PIXEL(picture, stage.pixel({105, 45, 40}), 0, 255, 0, 255);
+    VERIFY_PIXEL(picture, stage.pixel({135, 45, 40}), 0, 255, 0, 255);
+}
+
+void TestProceduralRender::displacedVerticesCastFromWhereTheyAre()
+{
+    for (const ProceduralLight &light : {sun({1, 0, 1}), lamp({40, 45, -40}, {1, 0, 1}, 0.9f)}) {
+        Stage stage;
+        addBoxAndWall(stage);
+        stage.scene.meshes[1] = flat(box({75, 40, -5}, {85, 50, 5}), {1, 1, 1, 1});
+        stage.scene.meshes[1].shader = "raised";
+        stage.scene.meshes[1].uniforms["shift"] = {0, 0, 0};
+        stage.scene.lights = {light};
+        VERIFY_PIXEL(stage.render().color, stage.pixel(kShade), 0, 255, 0, 255);
+        stage.scene.meshes[1].uniforms["shift"] = {0, 15, 0};
+        const QImage picture = stage.render().color;
+        VERIFY_PIXEL(picture, stage.pixel(kShade), 255, 255, 0, 255);
+        // The spot is as far from the box as the box is from the wall, which doubles the way.
+        const float y = light.type == ProceduralLight::Type::Spot ? 75.f : 60.f;
+        VERIFY_PIXEL(picture, stage.pixel({120, y, 40}), 0, 255, 0, 255);
+    }
+}
+
+void TestProceduralRender::shadowTilesDoNotBleed()
+{
+    // Maps smaller than the wall, so it runs across every edge of both tiles, and a caster that
+    // covers the edge the tiles have in common.
+    const auto build = [](bool first, bool second) {
+        Stage stage;
+        stage.scene.meshes = {shadowed(rect(0, 0, 160, 90, 40)), flat(rect(0, 0, 160, 40, 20), {1, 1, 1, 1})};
+        stage.scene.meshes[1].shader = "hole";
+        ProceduralLight a = sun({0.1f, 0.4f, 1}, 512);
+        ProceduralLight b = sun({-0.1f, -0.4f, 1}, 256);
+        for (ProceduralLight *light : {&a, &b}) {
+            light->shadow.hasBounds = true;
+            light->shadow.center = {80, 45, 40};
+            light->shadow.extent = 30.f;
+        }
+        a.shadow.enabled = first;
+        b.shadow.enabled = second;
+        stage.scene.lights = {a, b};
+        return stage.render().color;
+    };
+    const QImage both = build(true, true);
+    const QImage onlyFirst = build(true, false);
+    const QImage onlySecond = build(false, true);
+    int dark = 0;
+    for (int y = 0; y < H; ++y) {
+        for (int x = 0; x < W; ++x) {
+            const QRgb p = both.pixel(x, y);
+            // The bilinear weights are fixed point, so another place in another atlas rounds differently.
+            QVERIFY(std::abs(qRed(p) - qRed(onlyFirst.pixel(x, y))) <= 6);
+            QVERIFY(std::abs(qGreen(p) - qGreen(onlySecond.pixel(x, y))) <= 6);
+            dark += qAlpha(p) == 255 && qRed(p) != qGreen(p);
+        }
+    }
+    QVERIFY(dark > 100);
+}
+
+void TestProceduralRender::flatSurfaceDoesNotShadowItself_data()
+{
+    QTest::addColumn<QVector3D>("dir");
+    QTest::addColumn<bool>("spot");
+    QTest::addColumn<int>("size");
+    for (const int size : {256, 2048}) {
+        QTest::addRow("head on %d", size) << QVector3D(0, 0, 1) << false << size;
+        QTest::addRow("slanted %d", size) << QVector3D(1, 0.7f, 1) << false << size;
+        QTest::addRow("grazing %d", size) << QVector3D(4, 1, 1) << false << size;
+        QTest::addRow("spot %d", size) << QVector3D(1, 0.3f, 1) << true << size;
+    }
+}
+
+void TestProceduralRender::flatSurfaceDoesNotShadowItself()
+{
+    QFETCH(QVector3D, dir);
+    QFETCH(bool, spot);
+    QFETCH(int, size);
+    for (const QString &mode : {QStringLiteral("world"), QStringLiteral("own")}) {
+        Stage stage(mode);
+        const std::array<QVector3D, 4> corners{QVector3D(-40, -40, 10), QVector3D(-40, 130, 40), QVector3D(200, 130, 70),
+                                               QVector3D(200, -40, 40)};
+        const QVector3D facing = QVector3D::crossProduct(corners[1] - corners[0], corners[2] - corners[0]).normalized();
+        stage.scene.meshes = {shadowed(quad(corners), facing)};
+        stage.scene.lights = {spot ? lamp({-40, 0, -100}, dir, 0.9f, size) : sun(dir, size)};
+        const QImage picture = stage.render().color;
+        for (int y = 0; y < H; ++y) {
+            for (int x = 0; x < W; ++x)
+                VERIFY_PIXEL(picture, QPoint(x, y), 255, 255, 0, 255);
+        }
+    }
+}
+
+void TestProceduralRender::shadowInsideAMirroredPass()
+{
+    for (const QString &mode : {QStringLiteral("world"), QStringLiteral("own"), QStringLiteral("moved")}) {
+        Stage stage(mode);
+        const QVector3D moved = stage.request.model.map(QVector3D());
+        addBoxAndWall(stage);
+        for (ProceduralMeshEntry &e : stage.scene.meshes)
+            e.state.passes = {"main", "reflect"};
+        ProceduralPass reflect = pass("reflect", "m");
+        reflect.camera.kind = ProceduralPassCamera::Kind::Mirror;
+        reflect.camera.point = {W * 0.5f, 0, 0};
+        reflect.camera.normal = {1, 0, 0};
+        stage.scene.targets = {target("m")};
+        stage.scene.passes = {reflect};
+        ProceduralMeshEntry cover = copyOf("@m");
+        cover.state.depthTest = false;
+        cover.state.castShadow = false;
+        stage.scene.meshes.push_back(cover);
+        stage.scene.lights = {sun({1, 0, 1})};
+        const QImage picture = stage.render().color;
+        VERIFY_PIXEL(picture, stage.pixel(QVector3D(40, 45, 40) + moved), 0, 255, 0, 255);
+        VERIFY_PIXEL(picture, stage.pixel(QVector3D(120, 45, 40) + moved), 255, 255, 0, 255);
+    }
+}
+
+void TestProceduralRender::movingBoxKeepsShadowTexelsStill()
+{
+    // Coarse texels, about 1.2 px, and a box around the view that creeps by fractions of one.
+    const auto render = [](float shift) {
+        Stage stage;
+        addBoxAndWall(stage);
+        ProceduralLight light = sun({1, 0.3f, 1}, 256);
+        light.shadow.hasBounds = true;
+        light.shadow.center = {80 + shift, 45 + shift, 20};
+        light.shadow.extent = 150.f;
+        stage.scene.lights = {light};
+        return stage.render().color;
+    };
+    const QImage still = render(0.f);
+    for (const float shift : {0.3f, 0.7f, 5.1f}) {
+        const QImage crept = render(shift);
+        int changed = 0;
+        for (int y = 0; y < H; ++y) {
+            for (int x = 0; x < W; ++x)
+                changed += std::abs(qRed(still.pixel(x, y)) - qRed(crept.pixel(x, y))) > 8;
+        }
+        QCOMPARE(changed, 0);
+    }
+}
+
+void TestProceduralRender::shadowlessClipHasNoAtlas()
+{
+    dropGpuCaches();
+    Stage stage;
+    addBoxAndWall(stage);
+    // A shader that asks for shadows still has something valid to read.
+    VERIFY_PIXEL(stage.render().color, stage.pixel(kShade), 255, 255, 0, 255);
+    stage.scene.lights = {sun({1, 0, 1})};
+    stage.scene.lights[0].shadow.enabled = false;
+    VERIFY_PIXEL(stage.render().color, stage.pixel(kShade), 255, 255, 0, 255);
+    QCOMPARE(shadowAtlases().size(), size_t(0));
+
+    // Nor is there one for a light with nothing to cast.
+    stage.scene.lights[0].shadow.enabled = true;
+    for (ProceduralMeshEntry &e : stage.scene.meshes)
+        e.state.castShadow = false;
+    stage.render();
+    QCOMPARE(shadowAtlases().size(), size_t(0));
+
+    for (ProceduralMeshEntry &e : stage.scene.meshes)
+        e.state.castShadow = true;
+    for (int i = 0; i < 3; ++i)
+        stage.render();
+    QCOMPARE(shadowAtlases(), std::vector<QSize>{QSize(1024, 1024)});
+}
+
+void TestProceduralRender::shadowAtlasIsScaledToFit()
+{
+    dropGpuCaches();
+    Stage stage;
+    addBoxAndWall(stage);
+    // The scene's own target leaves no room for two maps this large beside it.
+    ProceduralTarget big = target("big");
+    big.width = big.height = 4096;
+    stage.scene.targets = {big, target("small")};
+    stage.scene.lights = {sun({1, 0, 1}, 4096), lamp({40, 45, -40}, {1, 0, 1}, 0.5f, 4096),
+                          sun({-1, 0, 1}, 4096), sun({0, 1, 1}, 2048)};
+    const QImage picture = stage.render().color;
+    VERIFY_PIXEL(picture, stage.pixel(kShade), 0, 0, 0, 255);
+    VERIFY_PIXEL(picture, stage.pixel(kLit), 255, 255, 0, 255);
+    const std::vector<QSize> atlases = shadowAtlases();
+    QCOMPARE(atlases.size(), size_t(1));
+    QVERIFY(atlases[0].width() < 8192);
+    gl::runtime().exec([] {
+        const auto &cache = gl::runtime().procedurals;
+        QVERIFY(cache.targetBytes <= cache.kMaxTargetBytes);
+    });
+    dropGpuCaches();
 }
 
 QTEST_MAIN(TestProceduralRender)

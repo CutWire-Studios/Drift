@@ -14,6 +14,8 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QProcess>
+#include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QtTest>
 
@@ -303,6 +305,32 @@ private slots:
         QVERIFY(out.has_value());
         QVERIFY(out->source.contains("vec3 driftNormalMap(vec3 n, vec3 worldPos, vec2 uv, vec3 mapSample)"));
         QCOMPARE(out->files, (QStringList{"main.frag", "drift/normalmap.glsl"}));
+    }
+
+    void shadowIncludeIsValidEs()
+    {
+        const QString validator = QStandardPaths::findExecutable("glslangValidator");
+        if (validator.isEmpty())
+            QSKIP("glslangValidator is not installed");
+        const auto out = ProceduralIncludes::expand("#version 330 core\n#include <drift/shadow.glsl>\nin vec3 v_world;\n"
+                                                    "uniform int u_lightCount;\nout vec4 fragColor;\nvoid main()\n{\n"
+                                                    "float lit = 1.0;\nfor (int i = 0; i < u_lightCount; ++i)\n"
+                                                    "lit *= driftShadow(i, v_world, vec3(0.0, 0.0, -1.0));\n"
+                                                    "fragColor = vec4(lit);\n}\n",
+                                                    "main.frag", {});
+        QVERIFY2(out.has_value(), qPrintable(out ? QString() : out.error()));
+        // As GlRuntime translates it for ES, and as it compiles on the desktop.
+        const QString body = out->source.mid(out->source.indexOf('\n') + 1);
+        QTemporaryDir dir;
+        writeFile(dir.path() + "/es.frag", "#version 300 es\nprecision highp float;\nprecision highp int;\n"
+                                           "precision highp sampler2D;\n" + body.toUtf8());
+        writeFile(dir.path() + "/desktop.frag", out->source.toUtf8());
+        for (const QString &file : {dir.path() + "/es.frag", dir.path() + "/desktop.frag"}) {
+            QProcess process;
+            process.start(validator, {file});
+            QVERIFY(process.waitForFinished());
+            QVERIFY2(process.exitCode() == 0, process.readAllStandardOutput().constData());
+        }
     }
 
     void badIncludesNameFileAndLine_data()

@@ -36,8 +36,51 @@ constexpr const char *kNormalMap = R"(vec3 driftNormalMap(vec3 n, vec3 worldPos,
 }
 )";
 
+// The other half of setShadows() in GlProceduralRenderer.cpp. For light i, u_lightShadow[i] is
+// (shadow slot or -1, depth bias, normal offset), the last two for a clip w of 1, and
+// u_lightShadow[8 + i] the part of the atlas its taps may touch. w is 1 all over a directional map and
+// the distance from the light in a spot's. Precision is spelled out: ES has no default for
+// sampler2DShadow, and uniforms declared in both stages must agree. textureLod because the calls sit
+// behind returns, where implicit derivatives are undefined.
+constexpr const char *kShadow = R"(uniform highp sampler2DShadow u_shadowMap;
+uniform highp mat4 u_shadowMatrix[4];
+uniform highp vec4 u_lightShadow[16];
+float driftShadow(int light, vec3 worldPos, vec3 normal)
+{
+    if (light < 0 || light >= 8)
+        return 1.0;
+    highp vec4 info = u_lightShadow[light];
+    int slot = int(info.x);
+    if (slot < 0)
+        return 1.0;
+    highp vec4 p = u_shadowMatrix[slot] * vec4(worldPos, 1.0);
+    if (p.w <= 0.0)
+        return 1.0;
+    float len = length(normal);
+    vec3 n = len > 0.0 ? normal / len : vec3(0.0);
+    p = u_shadowMatrix[slot] * vec4(worldPos + n * info.z * p.w, 1.0);
+    if (p.w <= 0.0)
+        return 1.0;
+    highp vec4 tile = u_lightShadow[light + 8];
+    highp vec2 at = p.xy / p.w;
+    if (any(lessThan(at, tile.xy)) || any(greaterThan(at, tile.zw)))
+        return 1.0;
+    highp float depth = clamp((p.z - info.y) / p.w, 0.0, 1.0);
+    highp vec2 texel = 1.0 / vec2(textureSize(u_shadowMap, 0));
+    float lit = 0.0;
+    for (int y = -1; y <= 1; ++y) {
+        for (int x = -1; x <= 1; ++x) {
+            highp vec2 tap = clamp(at + vec2(float(x), float(y)) * texel, tile.xy, tile.zw);
+            lit += textureLod(u_shadowMap, vec3(tap, depth), 0.0);
+        }
+    }
+    return lit / 9.0;
+}
+)";
+
 constexpr Builtin kBuiltins[] = {
     {"drift/normalmap.glsl", kNormalMap},
+    {"drift/shadow.glsl", kShadow},
 };
 
 // Comments become blanks; line breaks stay, so line numbers do not move.
