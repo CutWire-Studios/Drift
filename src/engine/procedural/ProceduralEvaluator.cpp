@@ -19,11 +19,17 @@ ProceduralBudgets ProceduralBudgets::forPlatform(bool exportMode)
     b.maxInstances = 15000;
     b.luaMemoryBytes = 24u * 1024u * 1024u;
     b.nativeMemoryBytes = 192u * 1024u * 1024u;
+    b.maxTargets = 4;
+    b.maxTargetBytes = 64u * 1024u * 1024u;
+    b.maxShadowLights = 2;
 #elif defined(__ANDROID__)
     b.maxVertices = 300000;
     b.maxInstances = 30000;
     b.luaMemoryBytes = 24u * 1024u * 1024u;
     b.nativeMemoryBytes = 192u * 1024u * 1024u;
+    b.maxTargets = 4;
+    b.maxTargetBytes = 64u * 1024u * 1024u;
+    b.maxShadowLights = 2;
 #endif
     b.maxWork = b.maxVertices * 16;
     b.deadlineMs = exportMode ? 5000 : 250;

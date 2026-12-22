@@ -1,5 +1,6 @@
 #pragma once
 
+#include "engine/procedural/ProceduralAssetSet.h"
 #include "engine/procedural/ProceduralEvaluator.h"
 
 #include <condition_variable>
@@ -31,6 +32,8 @@ struct ProceduralEvalRequest
     ProceduralCanvas canvas;
     ProceduralCameraInput camera;
     ProceduralBudgets budgets;
+    // The package's images and models. Not part of the cache key: sourceHash changes with them.
+    std::shared_ptr<const ProceduralAssetSet> assets;
 };
 
 // A byte-capped LRU of evaluated scenes. The key is the package revision, params, time, frame, seed,

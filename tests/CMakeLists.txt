@@ -671,6 +671,12 @@ target_include_directories(tst_proceduralpackages PRIVATE ../src)
 target_link_libraries(tst_proceduralpackages PRIVATE Qt6::Test driftengine driftcore)
 drift_add_test(NAME ProceduralPackages COMMAND tst_proceduralpackages)
 
+qt_add_executable(tst_proceduralrender tst_proceduralrender.cpp)
+target_include_directories(tst_proceduralrender PRIVATE ../src)
+target_link_libraries(tst_proceduralrender PRIVATE Qt6::Test Qt6::Gui Qt6::OpenGL driftengine driftcore driftprocedural)
+target_compile_definitions(tst_proceduralrender PRIVATE DRIFT_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")
+drift_add_test(NAME ProceduralRender COMMAND tst_proceduralrender)
+
 qt_add_executable(tst_animationpackage tst_animationpackage.cpp)
 target_include_directories(tst_animationpackage PRIVATE ../src)
 target_link_libraries(tst_animationpackage PRIVATE Qt6::Test driftengine driftcore)

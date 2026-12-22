@@ -59,6 +59,9 @@ struct ProceduralBudgets
     std::size_t maxWork = 16000000; // elements touched by native ops and buf:map callbacks
     int deadlineMs = 250;
     std::size_t maxLogLines = 200;
+    std::size_t maxTargets = 8;
+    std::size_t maxTargetBytes = 256u * 1024u * 1024u; // colour and depth of every scene:target
+    int maxShadowLights = 4;
 
     // Platform defaults: desktop 1M/100k, Android 300k/30k, wasm 150k/15k; export gets 5 s.
     static ProceduralBudgets forPlatform(bool exportMode = false);

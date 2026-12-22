@@ -4,6 +4,7 @@
 #include "engine/procedural/ProceduralScene.h"
 #include "engine/render3d/scene/ClipTransform3d.h"
 
+#include <QImage>
 #include <QMap>
 #include <QMatrix4x4>
 #include <QSize>
@@ -25,6 +26,10 @@ struct ProceduralRequest
     QString packageId;
     std::string sourceHash; // keys the compiled programs and their compile logs
     QMap<QString, ProceduralShaderPair> shaders; // by the name scene:add refers to
+
+    // Every image the scene's meshes read, decoded (RGBA8888), by the name the entry uses
+    // ("hull.png", "ship.glb#3"). Targets are not in here.
+    QMap<QString, QImage> textures;
 
     // The manifest params at this instant, normalised as an effect's are (colours as "#rrggbb[aa]",
     // vec2 as "<key>.x"/"<key>.y", ...), for setPackageUniforms. regionParams lists the keys that

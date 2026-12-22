@@ -903,6 +903,7 @@ add_library(driftprocedural ${DRIFT_LIB_TYPE}
     src/engine/procedural/ProceduralMesh.h
     src/engine/procedural/ProceduralGeometry.h
     src/engine/procedural/ProceduralGeometry.cpp
+    src/engine/procedural/ProceduralAssetSet.h
     src/engine/procedural/ProceduralScene.h
     src/engine/procedural/ProceduralEvaluator.h
     src/engine/procedural/ProceduralEvaluator.cpp
@@ -1066,6 +1067,10 @@ add_library(driftengine ${DRIFT_LIB_TYPE}
     src/engine/packages/effects/EffectPackageLoader.cpp
     src/engine/packages/procedurals/ProceduralPackageLoader.h
     src/engine/packages/procedurals/ProceduralPackageLoader.cpp
+    src/engine/packages/procedurals/ProceduralIncludes.h
+    src/engine/packages/procedurals/ProceduralIncludes.cpp
+    src/engine/packages/procedurals/ProceduralAssets.h
+    src/engine/packages/procedurals/ProceduralAssets.cpp
     src/engine/packages/procedurals/ProceduralCatalog.h
     src/engine/packages/procedurals/ProceduralCatalog.cpp
     src/engine/packages/animations/AnimationCatalog.h
@@ -1201,6 +1206,8 @@ add_library(driftengine ${DRIFT_LIB_TYPE}
     src/engine/render3d/procedural/ProceduralClipRenderer.cpp
     src/engine/render3d/procedural/GlProceduralRenderer.h
     src/engine/render3d/procedural/GlProceduralRenderer.cpp
+    src/engine/render3d/procedural/GlProceduralTargets.h
+    src/engine/render3d/procedural/GlProceduralTargets.cpp
     src/engine/render3d/splats/GlSplatRenderer.h
     src/engine/render3d/splats/GlSplatRenderer.cpp
     src/engine/face/swap/FaceSwapSource.h

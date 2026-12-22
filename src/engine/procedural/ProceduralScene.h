@@ -11,6 +11,20 @@
 
 namespace drift {
 
+// Depth from a light's point of view, read by the package through <drift/shadow.glsl>. Spot and
+// directional lights only.
+struct ProceduralShadow
+{
+    bool enabled = false;
+    int size = 2048; // texels per side
+    float bias = 0.002f;
+    // Directional lights: the box the map covers, in script space. Without it the map is fitted to
+    // the bounds of everything that casts.
+    bool hasBounds = false;
+    std::array<float, 3> center{0, 0, 0};
+    float extent = 0.f; // half the side of the covered square
+};
+
 struct ProceduralLight
 {
     enum class Type { Point, Directional, Spot };
@@ -22,6 +36,7 @@ struct ProceduralLight
     float intensity = 1.f;
     float range = 0.f; // 0 = unlimited
     float cone = 0.f;  // spot half-angle, radians
+    ProceduralShadow shadow;
 };
 
 // A camera the script chose itself with scene:camera{}. Angles are radians; fov is vertical.
@@ -35,12 +50,83 @@ struct ProceduralSceneCamera
     float farPlane = 100000.f;
 };
 
+// An offscreen picture a pass draws into and later passes sample as "@name" / "@name.depth".
+struct ProceduralTarget
+{
+    enum class Format { Rgba8, Rgba16F, Depth }; // Depth has no colour: "@name" is an error
+
+    std::string name;
+    double scale = 1.0; // of the canvas being rendered; ignored when width and height are set
+    int width = 0;
+    int height = 0;
+    Format format = Format::Rgba8;
+    bool depth = true; // has a depth buffer (always, for Format::Depth)
+};
+
+struct ProceduralPassCamera
+{
+    enum class Kind {
+        Main,     // whatever the main pass is seen through
+        Mirror,   // the main camera reflected in the plane through `point` with `normal`
+        LookAt,   // `look`, perspective
+        Ortho,    // `look` with orthoWidth x orthoHeight instead of its fov
+        Matrices, // `view` and `proj` as given, column-major
+    };
+
+    Kind kind = Kind::Main;
+    std::array<float, 3> point{0, 0, 0};
+    std::array<float, 3> normal{0, -1, 0};
+    ProceduralSceneCamera look;
+    float orthoWidth = 0.f;
+    float orthoHeight = 0.f;
+    std::array<float, 16> view{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+    std::array<float, 16> proj{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+};
+
+// The main pass is implicit: it runs between the Before and the After ones and is named "main".
+struct ProceduralPass
+{
+    enum class Stage { Before, After };
+
+    std::string name;
+    Stage stage = Stage::Before;
+    std::string target; // empty (After only): the result replaces the main picture
+    ProceduralPassCamera camera;
+    std::array<float, 4> clear{0, 0, 0, 0};
+};
+
+struct ProceduralOutput
+{
+    enum class Tonemap { None, Aces };
+
+    bool hdr = false;
+    Tonemap tonemap = Tonemap::None;
+    float exposure = 1.f;
+};
+
+struct ProceduralDrawState
+{
+    enum class Blend { Alpha, Add, None };
+    enum class Cull { None, Back, Front };
+
+    std::vector<std::string> passes; // empty means "main" alone
+    Blend blend = Blend::Alpha;
+    bool depthWrite = true;
+    bool depthTest = true;
+    Cull cull = Cull::None;
+    bool castShadow = true; // the script default is false for Blend::Add
+};
+
 struct ProceduralMeshEntry
 {
     std::shared_ptr<const ProceduralMesh> mesh;
     std::string shader; // basename of a vert/frag pair in the package
     // Each uniform is 1, 2, 3, 4 or 16 floats (float/vecN/mat4); the shader declares the type.
     std::map<std::string, std::vector<float>> uniforms;
+    // Sampler name to what it reads: a package image ("hull.png"), an image inside a model
+    // ("ship.glb#3"), or a target ("@name", "@name.depth", "@main", "@main.depth").
+    std::map<std::string, std::string> textures;
+    ProceduralDrawState state;
 
     std::size_t instanceCount() const { return mesh ? mesh->instanceCount() : 0; }
 };
@@ -61,6 +147,9 @@ struct ProceduralScene
     std::vector<ProceduralLight> lights; // renderers use the first 8
     bool hasCamera = false;
     ProceduralSceneCamera camera;
+    std::vector<ProceduralTarget> targets;
+    std::vector<ProceduralPass> passes; // in declaration order; the evaluator has checked every name
+    ProceduralOutput output;
 
     // World-space bounds over every mesh including instance transforms; empty scenes have valid == false.
     bool aabbValid = false;
