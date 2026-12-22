@@ -854,7 +854,7 @@ void makeErrorScene(ProceduralScene &scene, std::string error)
 ProceduralScene ProceduralEvaluator::evaluate(const std::string &source, const ProceduralParams &params, double t,
                                               const ProceduralCameraInput &camera, const ProceduralCanvas &canvas,
                                               const ProceduralBudgets &budgets, int frame, std::int64_t seed,
-                                              std::shared_ptr<const ProceduralAssetSet> assets)
+                                              const std::shared_ptr<const ProceduralAssetSet> &assets)
 {
     const auto started = std::chrono::steady_clock::now();
     ProceduralScene scene;

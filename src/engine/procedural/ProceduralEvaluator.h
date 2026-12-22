@@ -79,7 +79,7 @@ public:
     static ProceduralScene evaluate(const std::string &source, const ProceduralParams &params, double t,
                                     const ProceduralCameraInput &camera, const ProceduralCanvas &canvas,
                                     const ProceduralBudgets &budgets, int frame = 0, std::int64_t seed = 0,
-                                    std::shared_ptr<const ProceduralAssetSet> assets = nullptr);
+                                    const std::shared_ptr<const ProceduralAssetSet> &assets = nullptr);
 };
 
 } // namespace drift

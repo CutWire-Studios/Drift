@@ -1379,7 +1379,7 @@ GlTarget drawScene(GlRuntime &rt, QOpenGLExtraFunctions *gl, const SceneDraw &wh
     }
 
     GlTarget scratch;
-    GlTarget picture; // main at canvas size, for the after passes and then as they leave it
+    GlTarget picture; // main, at canvas size for any after passes and then as they leave it
     bool depthAttached = false;
     const auto detachDepth = [&] {
         if (!depthAttached)
@@ -1479,6 +1479,8 @@ GlTarget drawScene(GlRuntime &rt, QOpenGLExtraFunctions *gl, const SceneDraw &wh
             filterLinear(gl, picture.texture());
             draw.mainColor = picture.texture();
             draw.mainDepth = depthTexture;
+        } else {
+            picture = std::move(scratch);
         }
         for (const ProceduralPass &pass : scene.passes) {
             if (pass.stage != ProceduralPass::Stage::After)
@@ -1506,7 +1508,9 @@ GlTarget drawScene(GlRuntime &rt, QOpenGLExtraFunctions *gl, const SceneDraw &wh
         if (depth.isValid())
             *depthOut = std::move(depth);
     }
-    return std::move(hasAfterPass ? picture : scratch);
+    // Not `return picture`: were that elided, `cleanup` would release what the caller gets.
+    GlTarget out = std::move(picture);
+    return out;
 }
 
 // scene:output and straight alpha, at canvas size.

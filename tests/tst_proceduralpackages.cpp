@@ -233,7 +233,7 @@ private slots:
         const QString base = ProceduralPackageLoader::loadPackage(dir).sourceHash;
         QCOMPARE(ProceduralPackageLoader::loadPackage(dir).sourceHash, base);
 
-        for (const QString &file : {"main.lua", "main.vert", "main.frag", "procedural.json"}) {
+        for (const char *file : {"main.lua", "main.vert", "main.frag", "procedural.json"}) {
             makePackage(dir);
             QFile f(dir + "/" + file);
             QVERIFY(f.open(QIODevice::Append));
