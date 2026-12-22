@@ -47,6 +47,8 @@ MIN_QMLLINT = (6, 11)
 CPP_LIKE_EXT = CPP_EXT + HEADER_EXT + (".c", ".mm", ".m", ".inc", ".ipp", ".tpp", ".tcc")
 CONFIG_ERROR = re.compile(r"unknown key|Error parsing|invalid configuration|unknown check|Invalid check|"
                           r"No checks were requested|no checks enabled|Could not find closing", re.I)
+# The source lines clang quotes under a diagnostic, whose text may well say "unknown key".
+QUOTED_SOURCE = re.compile(r"^ *\d* \|.*$", re.M)
 FINDING = re.compile(r"^(?P<file>/[^:]+|[A-Za-z]:[^:]+):(?P<line>\d+):(?:\d+:)? (?P<sev>warning|error): "
                      r"(?P<msg>.*?)(?: \[(?P<check>[^\]]+)\])?$")
 
@@ -178,7 +180,7 @@ def read_checks(name: str) -> list[str]:
 def run_tool(cmd: list[str], tool: str, all_errors: bool, error_checks: set[str] | None = None):
     out = subprocess.run(cmd, capture_output=True, text=True, cwd=ROOT)
     text = out.stdout + "\n" + out.stderr
-    if CONFIG_ERROR.search(text):
+    if CONFIG_ERROR.search(QUOTED_SOURCE.sub("", text)):
         raise ToolError(f"error: {tool} configuration error running {' '.join(cmd)}:\n{text.strip()}")
     found = parse_findings(text, tool, all_errors)
     if error_checks is not None:
