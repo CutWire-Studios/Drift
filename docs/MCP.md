@@ -952,6 +952,14 @@ changes static params, and `set_keyframe` on `proc.<key>` animates them (colours
 axis: `proc.emitter.x`). Particles are simulated from the clip start on a fixed 1/60 s step, so a scrub and
 an export agree. The countdown's number takes the clip's text style (`set_text`).
 
+Particle emitters also have `opacityMode` (0 = Linear, 1 = Fade in/out) and `fadeInTime` / `fadeOutTime`
+in seconds. Fade gives each particle a 0..1 factor from its own age and real lifetime. When the combined
+fade duration exceeds the particle lifetime, both durations are scaled proportionally. `opacity` and
+`opacityEnd` are ignored while fading and kept for switching back to Linear. The clip's Transform opacity is
+still applied once on the composited layer, not passed to the generator. Keyframing `proc.fadeInTime` or
+`proc.fadeOutTime` changes the emitter-level value at the current clip time for every live particle in that
+frame.
+
 `list_text_scripts` and `set_text_script({clip, script?|preset?})` make a text clip's words the result of a Lua
 script run for every frame (timecode burn-in, counters, tickers, clocks). The script reads `ctx` and the
 helpers `timecode`, `lerp`, `ease`, `pad`, `commas`, in the procedural sandbox; a failing script returns

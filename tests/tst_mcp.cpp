@@ -225,6 +225,7 @@ private slots:
     void proceduralAuthoringAssets();
     void proceduralShaderLogNames();
     void generatorsAndScriptedText();
+    void particleOpacityModesMcp();
     void generatorColoursReadFromOneEnd();
     void generatorPointsTakeAnArray();
     void listingOpsSurviveApply();
@@ -11900,6 +11901,104 @@ void McpTest::generatorsAndScriptedText()
                  .value(QStringLiteral("error")).toString(),
              QStringLiteral("not_found"));
     QVERIFY(call("set_text_script", {{QStringLiteral("clip"), textId}, {QStringLiteral("script"), QString()}}).value(QStringLiteral("ok")).toBool());
+}
+
+void McpTest::particleOpacityModesMcp()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    drift::mcp::McpDispatcher dispatcher(&state);
+    const auto call = [&](const char *op, const QJsonObject &args = {}) {
+        return dispatcher.applyOne(QString::fromLatin1(op), args);
+    };
+
+    const QJsonObject listed = call("list_generators");
+    QVERIFY(listed.value(QStringLiteral("ok")).toBool());
+    const QJsonObject particles = [&]() {
+        for (const QJsonValue &v : listed.value(QStringLiteral("generators")).toArray()) {
+            if (v.toObject().value(QStringLiteral("id")).toString() == QLatin1String("gen.particles"))
+                return v.toObject();
+        }
+        return QJsonObject{};
+    }();
+    QVERIFY(!particles.isEmpty());
+    const auto paramOf = [&](const QString &key) {
+        for (const QJsonValue &v : particles.value(QStringLiteral("params")).toArray()) {
+            if (v.toObject().value(QStringLiteral("key")).toString() == key)
+                return v.toObject();
+        }
+        return QJsonObject{};
+    };
+    const QJsonObject mode = paramOf(QStringLiteral("opacityMode"));
+    QCOMPARE(mode.value(QStringLiteral("type")).toString(), QStringLiteral("enum"));
+    QCOMPARE(mode.value(QStringLiteral("default")).toInt(), 0);
+    const QJsonArray options = mode.value(QStringLiteral("options")).toArray();
+    QCOMPARE(options.size(), 2);
+    QVERIFY(options.at(0).toString().contains(QStringLiteral("Linear")));
+    QVERIFY(options.at(1).toString().contains(QStringLiteral("Fade in/out")));
+    for (const QString &key : {QStringLiteral("fadeInTime"), QStringLiteral("fadeOutTime")}) {
+        const QJsonObject spec = paramOf(key);
+        QCOMPARE(spec.value(QStringLiteral("type")).toString(), QStringLiteral("float"));
+        QCOMPARE(spec.value(QStringLiteral("min")).toDouble(), 0.0);
+        QCOMPARE(spec.value(QStringLiteral("max")).toDouble(), 30.0);
+        QCOMPARE(spec.value(QStringLiteral("default")).toDouble(), 0.5);
+    }
+
+    const QJsonObject added = call("add_generator", {{QStringLiteral("id"), QStringLiteral("gen.particles")},
+                                                     {QStringLiteral("at"), 0.0},
+                                                     {QStringLiteral("params"), QJsonObject{
+                                                         {QStringLiteral("opacityMode"), 1},
+                                                         {QStringLiteral("fadeInTime"), 2.0},
+                                                         {QStringLiteral("fadeOutTime"), 3.0},
+                                                         {QStringLiteral("opacity"), 0.35},
+                                                         {QStringLiteral("opacityEnd"), 0.65}}}});
+    const QString id = added.value(QStringLiteral("id")).toString();
+    QVERIFY2(!id.isEmpty(), qPrintable(QJsonDocument(added).toJson(QJsonDocument::Compact)));
+    const auto clipRef = [&]() -> const drift::Clip & {
+        const QPair<int, int> at = state.mcp()->locateClip(id);
+        return state.project()->tracks().at(at.first).clips.at(at.second);
+    };
+    QCOMPARE(clipRef().procedural.parameters.value(QStringLiteral("opacityMode")).toInt(), 1);
+    QCOMPARE(clipRef().procedural.parameters.value(QStringLiteral("fadeInTime")).toDouble(), 2.0);
+    QCOMPARE(clipRef().procedural.parameters.value(QStringLiteral("fadeOutTime")).toDouble(), 3.0);
+
+    // Switching modes only changes the selector; both legacy endpoints and the fade times stay stored.
+    QVERIFY2(call("set_generator", {{QStringLiteral("clip"), id},
+                                    {QStringLiteral("params"), QJsonObject{{QStringLiteral("opacityMode"), 0}}}})
+                 .value(QStringLiteral("ok")).toBool(), "switch to Linear");
+    QCOMPARE(clipRef().procedural.parameters.value(QStringLiteral("opacityMode")).toInt(), 0);
+    QCOMPARE(clipRef().procedural.parameters.value(QStringLiteral("opacity")).toDouble(), 0.35);
+    QCOMPARE(clipRef().procedural.parameters.value(QStringLiteral("opacityEnd")).toDouble(), 0.65);
+    QCOMPARE(clipRef().procedural.parameters.value(QStringLiteral("fadeInTime")).toDouble(), 2.0);
+    QCOMPARE(clipRef().procedural.parameters.value(QStringLiteral("fadeOutTime")).toDouble(), 3.0);
+    QVERIFY2(call("set_generator", {{QStringLiteral("clip"), id},
+                                    {QStringLiteral("params"), QJsonObject{{QStringLiteral("opacityMode"), 1}}}})
+                 .value(QStringLiteral("ok")).toBool(), "switch to Fade");
+    QCOMPARE(clipRef().procedural.parameters.value(QStringLiteral("opacity")).toDouble(), 0.35);
+    QCOMPARE(clipRef().procedural.parameters.value(QStringLiteral("opacityEnd")).toDouble(), 0.65);
+
+    // Keyframes survive switching modes.
+    QVERIFY2(call("set_keyframe", {{QStringLiteral("clip"), id}, {QStringLiteral("prop"), QStringLiteral("proc.opacity")},
+                                   {QStringLiteral("at"), 0.0}, {QStringLiteral("value"), 0.35}})
+                 .value(QStringLiteral("error")).toString().isEmpty(), "keyframe opacity");
+    QVERIFY2(call("set_keyframe", {{QStringLiteral("clip"), id}, {QStringLiteral("prop"), QStringLiteral("proc.fadeInTime")},
+                                   {QStringLiteral("at"), 0.0}, {QStringLiteral("value"), 1.0}})
+                 .value(QStringLiteral("error")).toString().isEmpty(), "keyframe fadeInTime");
+    QVERIFY2(call("set_keyframe", {{QStringLiteral("clip"), id}, {QStringLiteral("prop"), QStringLiteral("proc.fadeOutTime")},
+                                   {QStringLiteral("at"), 0.0}, {QStringLiteral("value"), 2.0}})
+                 .value(QStringLiteral("error")).toString().isEmpty(), "keyframe fadeOutTime");
+    QVERIFY(clipRef().procedural.paramKeyframes.contains(QStringLiteral("opacity")));
+    QVERIFY(clipRef().procedural.paramKeyframes.contains(QStringLiteral("fadeInTime")));
+    QVERIFY(clipRef().procedural.paramKeyframes.contains(QStringLiteral("fadeOutTime")));
+
+    QVERIFY2(call("set_generator", {{QStringLiteral("clip"), id},
+                                    {QStringLiteral("params"), QJsonObject{{QStringLiteral("opacityMode"), 0}}}})
+                 .value(QStringLiteral("ok")).toBool(), "switch back to Linear");
+    QCOMPARE(clipRef().procedural.parameters.value(QStringLiteral("opacity")).toDouble(), 0.35);
+    QCOMPARE(clipRef().procedural.parameters.value(QStringLiteral("opacityEnd")).toDouble(), 0.65);
+    QVERIFY(clipRef().procedural.paramKeyframes.contains(QStringLiteral("opacity")));
+    QVERIFY(clipRef().procedural.paramKeyframes.contains(QStringLiteral("fadeInTime")));
+    QVERIFY(clipRef().procedural.paramKeyframes.contains(QStringLiteral("fadeOutTime")));
 }
 
 // A package colour is #rrggbbaa, as an effect's is. Eight digits used to be read from that end only

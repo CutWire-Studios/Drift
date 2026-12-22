@@ -290,13 +290,52 @@ Params Params::read(const ProceduralSource &source, TimeUs t)
     p.size = num(source, "size", t);
     p.sizeVar = num(source, "sizeVar", t);
     p.sizeEnd = num(source, "sizeEnd", t);
+    const double mode = num(source, "opacityMode", t);
+    p.opacityMode = std::isfinite(mode) && std::lround(std::clamp(mode, 0.0, 1.0)) == 1
+                        ? OpacityMode::Fade
+                        : OpacityMode::Linear;
     p.opacity = num(source, "opacity", t);
     p.opacityEnd = num(source, "opacityEnd", t);
+    const auto timeValue = [](double v) { return std::isfinite(v) && v > 0.0 ? v : 0.0; };
+    p.fadeInTime = timeValue(num(source, "fadeInTime", t));
+    p.fadeOutTime = timeValue(num(source, "fadeOutTime", t));
     p.colorStart = colorOf(source, "colorStart");
     p.colorMid = colorOf(source, "colorMid");
     p.colorEnd = colorOf(source, "colorEnd");
     p.rainbow = flag(source, "rainbow", t);
     return p;
+}
+
+double opacityAt(const Params &p, const Particle &q, double lifeFraction)
+{
+    if (p.opacityMode == OpacityMode::Linear)
+        return p.opacity + (p.opacityEnd - p.opacity) * lifeFraction;
+
+    const double age = double(q.age);
+    const double life = double(q.life);
+    if (!(life > 0.0) || age >= life)
+        return 0.0;
+    const double a = std::max(0.0, age);
+    double fadeIn = std::max(0.0, p.fadeInTime);
+    double fadeOut = std::max(0.0, p.fadeOutTime);
+    const double sum = fadeIn + fadeOut;
+    if (!std::isfinite(sum) || sum > life) {
+        // The sum above may have overflowed; compute the ratio without using that sum as a denominator.
+        double ratio = 0.0;
+        if (fadeIn > 0.0 && fadeOut > 0.0) {
+            ratio = fadeIn >= fadeOut ? 1.0 / (1.0 + fadeOut / fadeIn)
+                                      : (fadeIn / fadeOut) / (1.0 + fadeIn / fadeOut);
+        } else if (fadeIn > 0.0) {
+            ratio = 1.0;
+        }
+        fadeIn = life * ratio;
+        fadeOut = life - fadeIn;
+    }
+    if (fadeIn > 0.0 && a < fadeIn)
+        return std::clamp(a / fadeIn, 0.0, 1.0);
+    if (fadeOut > 0.0 && a > life - fadeOut)
+        return std::clamp((life - a) / fadeOut, 0.0, 1.0);
+    return 1.0;
 }
 
 Frame simulateUncached(const ProceduralSource &source, double aspect, TimeUs clipTimeUs)
@@ -537,8 +576,11 @@ Params textParams(const TextAnimParticles &q)
     p.size = q.size;
     p.sizeVar = q.sizeVar;
     p.sizeEnd = q.mode == TextParticleMode::Sparkle ? 1.0 : 0.5;
+    p.opacityMode = OpacityMode::Linear;
     p.opacity = 1.0;
     p.opacityEnd = 0.0;
+    p.fadeInTime = 0.0;
+    p.fadeOutTime = 0.0;
     p.colorStart = p.colorMid = p.colorEnd = q.color;
     p.twinkle = q.mode == TextParticleMode::Sparkle;
     return p;

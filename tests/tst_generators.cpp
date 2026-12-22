@@ -1,5 +1,10 @@
 #include <QtTest>
 
+#include <QTemporaryDir>
+#include <algorithm>
+#include <cmath>
+#include <limits>
+
 #include "core/project/Project.h"
 #include "core/project/sources/GeneratorKinds.h"
 #include "core/text/TextScriptPresets.h"
@@ -66,6 +71,66 @@ bool sameGrains(const particles::Frame &a, const particles::Frame &b)
     return true;
 }
 
+particles::Particle particleAt(double age, double life)
+{
+    particles::Particle q;
+    q.age = float(age);
+    q.life = float(life);
+    return q;
+}
+
+double opacityOf(const particles::Params &p, double age, double life)
+{
+    const particles::Particle q = particleAt(age, life);
+    const double lifeFraction = life > 0.0 ? std::clamp(age / life, 0.0, 1.0) : 0.0;
+    return particles::opacityAt(p, q, lifeFraction);
+}
+
+ProceduralSource controlledParticleSource()
+{
+    const GeneratorKind *kind = generatorKind(QStringLiteral("gen.particles"));
+    ProceduralSource s;
+    s.packageId = kind->id;
+    s.seed = 11;
+    s.parameters = generatorDefaultParameters(*kind);
+    const auto set = [&](const char *key, const QVariant &value) {
+        s.parameters.insert(QString::fromLatin1(key), value);
+    };
+    set("rate", 0.0);
+    set("burst", 1);
+    set("burstEvery", 0.0);
+    set("burstAtPoint", true);
+    set("emitterShape", 0);
+    set("emitter.x", 0.5);
+    set("emitter.y", 0.5);
+    set("life", 10.0);
+    set("lifeVar", 0.0);
+    set("speed", 0.0);
+    set("speedVar", 0.0);
+    set("gravity", 0.0);
+    set("wind", 0.0);
+    set("drag", 0.0);
+    set("turbulence", 0.0);
+    set("spin", 0.0);
+    set("spinVar", 0.0);
+    set("size", 80.0);
+    set("sizeVar", 0.0);
+    set("sizeEnd", 1.0);
+    set("sprite", 3);
+    set("blend", 0);
+    set("opacityMode", 1);
+    set("fadeInTime", 2.0);
+    set("fadeOutTime", 3.0);
+    set("colorStart", QStringLiteral("#ffffffff"));
+    set("colorMid", QStringLiteral("#ffffffff"));
+    set("colorEnd", QStringLiteral("#ffffffff"));
+    set("randomRotation", false);
+    set("prewarm", 0.0);
+    set("alignVelocity", false);
+    set("rainbow", false);
+    return s;
+}
+
 } // namespace
 
 class GeneratorsTest : public QObject
@@ -80,6 +145,11 @@ private slots:
     void particleCheckpointsAreKept();
     void particleEmitterKeyframesMoveTheSpawn();
     void particleBurstAndPrewarm();
+    void opacityBehaviorAndFadeMath();
+    void opacityFadeEdgesAndLifeVariation();
+    void opacityInvalidValuesAndOldProjects();
+    void textProfilesStayLinearAndUnchanged();
+    void presetsAndSimulationStayUnchanged();
     void textParticlesAreDeterministic();
     void textParticleCapHolds();
     void textParticlesFollowRevealOrder();
@@ -92,6 +162,9 @@ private slots:
     void paintersDrawEveryKind();
     void paintersAreDeterministic();
     void solidAndTimeDrivenFlags();
+    void fadePainterRendersAlphaSpritesAndImages();
+    void fadePainterBlendModesAndOpacityModes();
+    void fadePresetsRenderAndStayDeterministic();
 #endif
 };
 
@@ -273,6 +346,263 @@ void GeneratorsTest::particleBurstAndPrewarm()
     QVERIFY2(start.particles.size() > 500, "pre-warmed snow is already falling at the clip start");
     snow.parameters.insert(QStringLiteral("prewarm"), 0.0);
     QVERIFY(particles::simulateUncached(snow, 1.0, 0).particles.empty());
+}
+
+void GeneratorsTest::opacityBehaviorAndFadeMath()
+{
+    const GeneratorKind *kind = generatorKind(QStringLiteral("gen.particles"));
+    QVERIFY(kind);
+    const EffectParamSpec *modeSpec = nullptr;
+    const EffectParamSpec *fadeInSpec = nullptr;
+    const EffectParamSpec *fadeOutSpec = nullptr;
+    for (const EffectParamSpec &spec : kind->parameters) {
+        if (spec.key == QLatin1String("opacityMode"))
+            modeSpec = &spec;
+        else if (spec.key == QLatin1String("fadeInTime"))
+            fadeInSpec = &spec;
+        else if (spec.key == QLatin1String("fadeOutTime"))
+            fadeOutSpec = &spec;
+    }
+    QVERIFY(modeSpec && modeSpec->isEnum());
+    QVERIFY(modeSpec->options.contains(QStringLiteral("Linear")));
+    QVERIFY(modeSpec->options.contains(QStringLiteral("Fade in/out")));
+    QCOMPARE(modeSpec->defaultValue, 0.0);
+    QVERIFY(fadeInSpec && fadeInSpec->type == EffectParamType::Float);
+    QVERIFY(fadeOutSpec && fadeOutSpec->type == EffectParamType::Float);
+    QCOMPARE(fadeInSpec->min, 0.0);
+    QCOMPARE(fadeInSpec->max, 30.0);
+    QCOMPARE(fadeInSpec->defaultValue, 0.5);
+    QCOMPARE(fadeOutSpec->min, 0.0);
+    QCOMPARE(fadeOutSpec->max, 30.0);
+    QCOMPARE(fadeOutSpec->defaultValue, 0.5);
+
+    const QMap<QString, QVariant> defaults = generatorDefaultParameters(*kind);
+    QCOMPARE(defaults.value(QStringLiteral("opacityMode")).toInt(), 0);
+    QCOMPARE(defaults.value(QStringLiteral("fadeInTime")).toDouble(), 0.5);
+    QCOMPARE(defaults.value(QStringLiteral("fadeOutTime")).toDouble(), 0.5);
+
+    for (const GeneratorPreset &preset : generatorPresets()) {
+        QVERIFY2(!preset.params.contains(QStringLiteral("opacityMode")), qPrintable(preset.id));
+        QVERIFY2(!preset.params.contains(QStringLiteral("fadeInTime")), qPrintable(preset.id));
+        QVERIFY2(!preset.params.contains(QStringLiteral("fadeOutTime")), qPrintable(preset.id));
+    }
+
+    particles::Params linear;
+    linear.opacityMode = particles::OpacityMode::Linear;
+    linear.opacity = 0.25;
+    linear.opacityEnd = 0.9;
+    linear.fadeInTime = 7.0;
+    linear.fadeOutTime = 11.0;
+    for (double age : {0.0, 0.1, 1.0, 3.5, 9.9, 10.0, 12.0}) {
+        const double lifeFraction = std::clamp(age / 10.0, 0.0, 1.0);
+        const double expected = linear.opacity + (linear.opacityEnd - linear.opacity) * lifeFraction;
+        QVERIFY(std::abs(opacityOf(linear, age, 10.0) - expected) < 1e-12);
+    }
+
+    particles::Params fade;
+    fade.opacityMode = particles::OpacityMode::Fade;
+    fade.opacity = 0.0; // ignored in Fade, even when both legacy endpoints are zero
+    fade.opacityEnd = 0.0;
+    fade.fadeInTime = 2.0;
+    fade.fadeOutTime = 3.0;
+    const auto near = [](double got, double expected) { return std::abs(got - expected) < 1e-6; };
+    QVERIFY(near(opacityOf(fade, 0.0, 10.0), 0.0));
+    QVERIFY(near(opacityOf(fade, 1.0, 10.0), 0.5));
+    QVERIFY(near(opacityOf(fade, 2.0, 10.0), 1.0));
+    QVERIFY(near(opacityOf(fade, 5.0, 10.0), 1.0));
+    QVERIFY(near(opacityOf(fade, 7.0, 10.0), 1.0));
+    QVERIFY(near(opacityOf(fade, 8.5, 10.0), 0.5));
+    QVERIFY(near(opacityOf(fade, 9.5, 10.0), 0.5 / 3.0));
+    QVERIFY(near(opacityOf(fade, 10.0, 10.0), 0.0));
+    QVERIFY(near(opacityOf(fade, 11.0, 10.0), 0.0));
+    for (int i = 0; i <= 120; ++i) {
+        const double v = opacityOf(fade, i * 0.1, 10.0);
+        QVERIFY(v >= 0.0 && v <= 1.0);
+    }
+}
+
+void GeneratorsTest::opacityFadeEdgesAndLifeVariation()
+{
+    const auto near = [](double got, double expected) { return std::abs(got - expected) < 1e-5; };
+    particles::Params p;
+    p.opacityMode = particles::OpacityMode::Fade;
+
+    p.fadeInTime = 0.0;
+    p.fadeOutTime = 3.0;
+    QVERIFY(near(opacityOf(p, 0.0, 10.0), 1.0));
+    QVERIFY(near(opacityOf(p, 7.0, 10.0), 1.0));
+    QVERIFY(near(opacityOf(p, 8.5, 10.0), 0.5));
+    QVERIFY(near(opacityOf(p, 10.0, 10.0), 0.0));
+
+    p.fadeInTime = 2.0;
+    p.fadeOutTime = 0.0;
+    QVERIFY(near(opacityOf(p, 0.0, 10.0), 0.0));
+    QVERIFY(near(opacityOf(p, 1.0, 10.0), 0.5));
+    QVERIFY(near(opacityOf(p, 2.0, 10.0), 1.0));
+    QVERIFY(near(opacityOf(p, 9.99, 10.0), 1.0));
+    QVERIFY(near(opacityOf(p, 10.0, 10.0), 0.0));
+
+    p.fadeInTime = 0.0;
+    p.fadeOutTime = 0.0;
+    QVERIFY(near(opacityOf(p, 0.0, 10.0), 1.0));
+    QVERIFY(near(opacityOf(p, 9.99, 10.0), 1.0));
+    QVERIFY(near(opacityOf(p, 10.0, 10.0), 0.0));
+
+    // Transitions longer than the lifetime are scaled to the particle's real duration.
+    p.fadeInTime = 2.0;
+    p.fadeOutTime = 0.0;
+    QVERIFY(near(opacityOf(p, 0.0, 0.5), 0.0));
+    QVERIFY(near(opacityOf(p, 0.25, 0.5), 0.5));
+    QVERIFY(near(opacityOf(p, 0.5, 0.5), 0.0));
+
+    p.fadeInTime = 0.0;
+    p.fadeOutTime = 2.0;
+    QVERIFY(near(opacityOf(p, 0.0, 0.5), 1.0));
+    QVERIFY(near(opacityOf(p, 0.25, 0.5), 0.5));
+    QVERIFY(near(opacityOf(p, 0.5, 0.5), 0.0));
+
+    // The sum exceeds the lifespan: preserve the 8:6 proportion and meet at one peak of 1.
+    p.fadeInTime = 8.0;
+    p.fadeOutTime = 6.0;
+    const double scaledIn = 10.0 * 8.0 / 14.0;
+    QVERIFY(near(opacityOf(p, 0.0, 10.0), 0.0));
+    QVERIFY(near(opacityOf(p, scaledIn * 0.5, 10.0), 0.5));
+    QVERIFY(near(opacityOf(p, scaledIn, 10.0), 1.0));
+    QVERIFY(near(opacityOf(p, 10.0 - 0.5, 10.0), 0.5 / (10.0 - scaledIn)));
+    for (int i = 0; i <= 200; ++i) {
+        const double v = opacityOf(p, i * 0.05, 10.0);
+        QVERIFY(std::isfinite(v) && v >= 0.0 && v <= 1.0);
+    }
+
+    // Huge equal times do not overflow into NaN; the proportion is 50/50.
+    p.fadeInTime = std::numeric_limits<double>::max();
+    p.fadeOutTime = std::numeric_limits<double>::max();
+    QVERIFY(near(opacityOf(p, 2.5, 10.0), 0.5));
+    QVERIFY(near(opacityOf(p, 5.0, 10.0), 1.0));
+    QVERIFY(near(opacityOf(p, 7.5, 10.0), 0.5));
+
+    // lifeVar: the same fade times follow each particle's own lifetime.
+    p.fadeInTime = 2.0;
+    p.fadeOutTime = 3.0;
+    QVERIFY(near(opacityOf(p, 3.0, 4.0), 1.0 / 2.4));
+    QVERIFY(near(opacityOf(p, 3.0, 12.0), 1.0));
+
+    // Minimum particle lifetime.
+    p.fadeInTime = 2.0;
+    p.fadeOutTime = 3.0;
+    QVERIFY(near(opacityOf(p, 0.0, 0.05), 0.0));
+    QVERIFY(near(opacityOf(p, 0.01, 0.05), 0.5));
+    QVERIFY(near(opacityOf(p, 0.025, 0.05), 0.025 / 0.03));
+    QVERIFY(near(opacityOf(p, 0.05, 0.05), 0.0));
+    QVERIFY(near(opacityOf(p, 1.0, 0.0), 0.0));
+
+    // Fade times are evaluated at the clip time of the frame and shared by all live particles.
+    ProceduralSource source = controlledParticleSource();
+    KeyframeTrack<double> fadeInTrack;
+    fadeInTrack.setKeyframe(0, 0.0);
+    fadeInTrack.setKeyframe(secondsToUs(2.0), 2.0);
+    source.paramKeyframes.insert(QStringLiteral("fadeInTime"), fadeInTrack);
+    KeyframeTrack<double> fadeOutTrack;
+    fadeOutTrack.setKeyframe(0, 3.0);
+    fadeOutTrack.setKeyframe(secondsToUs(2.0), 5.0);
+    source.paramKeyframes.insert(QStringLiteral("fadeOutTime"), fadeOutTrack);
+    QCOMPARE(particles::Params::read(source, secondsToUs(1.0)).fadeInTime, 1.0);
+    QCOMPARE(particles::Params::read(source, secondsToUs(2.0)).fadeInTime, 2.0);
+    QCOMPARE(particles::Params::read(source, secondsToUs(1.0)).fadeOutTime, 4.0);
+    QCOMPARE(source.resolvedAt(secondsToUs(1.0)).parameters.value(QStringLiteral("fadeInTime")).toDouble(), 1.0);
+}
+
+void GeneratorsTest::opacityInvalidValuesAndOldProjects()
+{
+    ProceduralSource old = controlledParticleSource();
+    for (const QString &key : {QStringLiteral("opacityMode"), QStringLiteral("fadeInTime"), QStringLiteral("fadeOutTime")})
+        old.parameters.remove(key);
+    const particles::Params oldParams = particles::Params::read(old, 0);
+    QVERIFY(oldParams.opacityMode == particles::OpacityMode::Linear);
+    QCOMPARE(oldParams.opacity, 1.0);
+    QCOMPARE(oldParams.opacityEnd, 0.0);
+
+    ProceduralSource bad = controlledParticleSource();
+    bad.parameters.insert(QStringLiteral("opacityMode"), -1);
+    QVERIFY(particles::Params::read(bad, 0).opacityMode == particles::OpacityMode::Linear);
+    bad.parameters.insert(QStringLiteral("opacityMode"), 99);
+    QVERIFY(particles::Params::read(bad, 0).opacityMode == particles::OpacityMode::Fade);
+    bad.parameters.insert(QStringLiteral("opacityMode"), std::numeric_limits<double>::quiet_NaN());
+    QVERIFY(particles::Params::read(bad, 0).opacityMode == particles::OpacityMode::Linear);
+    bad.parameters.insert(QStringLiteral("fadeInTime"), -3.0);
+    bad.parameters.insert(QStringLiteral("fadeOutTime"), std::numeric_limits<double>::quiet_NaN());
+    const particles::Params sanitized = particles::Params::read(bad, 0);
+    QCOMPARE(sanitized.fadeInTime, 0.0);
+    QCOMPARE(sanitized.fadeOutTime, 0.0);
+    bad.parameters.insert(QStringLiteral("fadeInTime"), std::numeric_limits<double>::infinity());
+    QCOMPARE(particles::Params::read(bad, 0).fadeInTime, 0.0);
+
+    Project project;
+    project.tracks().clear();
+    Track track;
+    track.type = TrackType::Shape;
+    Clip clip;
+    clip.id = QStringLiteral("fade-clip");
+    clip.type = ClipType::Generator;
+    clip.timelineDuration = secondsToUs(4.0);
+    clip.procedural = controlledParticleSource();
+    clip.procedural.parameters.insert(QStringLiteral("opacityMode"), 1);
+    clip.procedural.parameters.insert(QStringLiteral("fadeInTime"), 2.5);
+    clip.procedural.parameters.insert(QStringLiteral("fadeOutTime"), 3.5);
+    KeyframeTrack<double> fadeInTrack;
+    fadeInTrack.setKeyframe(0, 0.5);
+    fadeInTrack.setKeyframe(secondsToUs(2.0), 2.5);
+    clip.procedural.paramKeyframes.insert(QStringLiteral("fadeInTime"), fadeInTrack);
+    track.clips.append(clip);
+    project.tracks().append(track);
+
+    const auto loaded = Project::fromJson(project.toJson());
+    QVERIFY2(loaded.has_value(), loaded ? "" : qPrintable(loaded.error()));
+    const Clip &reopened = loaded->tracks().at(0).clips.at(0);
+    QCOMPARE(reopened.procedural.parameters.value(QStringLiteral("opacityMode")).toInt(), 1);
+    QCOMPARE(reopened.procedural.parameters.value(QStringLiteral("fadeInTime")).toDouble(), 2.5);
+    QCOMPARE(reopened.procedural.parameters.value(QStringLiteral("fadeOutTime")).toDouble(), 3.5);
+    QVERIFY(reopened.procedural.paramKeyframes.contains(QStringLiteral("fadeInTime")));
+    QCOMPARE(reopened.procedural.paramKeyframes.value(QStringLiteral("fadeInTime")).evaluateAt(secondsToUs(1.0)), 1.5);
+}
+
+void GeneratorsTest::textProfilesStayLinearAndUnchanged()
+{
+    for (const TextParticleMode mode : {TextParticleMode::Disintegrate, TextParticleMode::Dust, TextParticleMode::Sparkle}) {
+        TextAnimParticles look;
+        look.mode = mode;
+        look.life = 3.0;
+        const particles::Params p = particles::textParams(look);
+        QVERIFY(p.opacityMode == particles::OpacityMode::Linear);
+        QCOMPARE(p.opacity, 1.0);
+        QCOMPARE(p.opacityEnd, 0.0);
+        QCOMPARE(p.fadeInTime, 0.0);
+        QCOMPARE(p.fadeOutTime, 0.0);
+        QCOMPARE(p.twinkle, mode == TextParticleMode::Sparkle);
+        for (double fraction : {0.0, 0.25, 0.5, 0.75, 1.0}) {
+            const double age = fraction * 3.0;
+            const double base = 1.0 - fraction;
+            QVERIFY(std::abs(opacityOf(p, age, 3.0) - base) < 1e-6);
+        }
+    }
+}
+
+void GeneratorsTest::presetsAndSimulationStayUnchanged()
+{
+    particles::clearCache();
+    for (const GeneratorPreset &preset : generatorPresets()) {
+        ProceduralSource linear = particleSource(preset.id);
+        ProceduralSource fade = linear;
+        fade.parameters.insert(QStringLiteral("opacityMode"), 1);
+        fade.parameters.insert(QStringLiteral("fadeInTime"), 0.2);
+        fade.parameters.insert(QStringLiteral("fadeOutTime"), 0.5);
+        for (double t : {0.5, 1.2, 3.3}) {
+            const particles::Frame a = particles::simulateUncached(linear, 16.0 / 9.0, secondsToUs(t));
+            const particles::Frame b = particles::simulateUncached(fade, 16.0 / 9.0, secondsToUs(t));
+            QCOMPARE(b.particles.size(), a.particles.size());
+            QVERIFY2(samePositions(a, b), qPrintable(preset.id));
+        }
+    }
 }
 
 void GeneratorsTest::textParticlesAreDeterministic()
@@ -501,6 +831,33 @@ int inkOf(const QImage &image)
     return ink;
 }
 
+skia::GeneratorPaintRequest requestForSource(const ProceduralSource &source, TimeUs t,
+                                             QSize size = QSize(320, 180))
+{
+    skia::GeneratorPaintRequest r;
+    r.source = source;
+    r.resolved = source.resolvedAt(t);
+    r.clipId = QStringLiteral("clip-fade-test");
+    r.layoutRect = QRectF(0, 0, size.width(), size.height());
+    r.renderScale = size.height() / 1080.0;
+    r.clipTimeUs = t;
+    r.textStyle.fontFamily = QStringLiteral("Inter");
+    return r;
+}
+
+QImage rasterOf(const skia::GeneratorPaintRequest &request)
+{
+    const skia::GeneratorPainterResult result = skia::makeGeneratorPainter(request);
+    if (!result.painter)
+        return {};
+    return skia::SkiaRuntime::rasterize(*result.painter);
+}
+
+QColor straightCentre(const QImage &image)
+{
+    return image.convertToFormat(QImage::Format_ARGB32).pixelColor(160, 90);
+}
+
 } // namespace
 
 void GeneratorsTest::paintersDrawEveryKind()
@@ -559,6 +916,136 @@ void GeneratorsTest::solidAndTimeDrivenFlags()
     QVERIFY(skia::generatorIsTimeDriven(requestFor(QStringLiteral("gen.noise"), 0)));
     QVERIFY(skia::generatorIsTimeDriven(requestFor(QStringLiteral("particles.snow"), 0)));
     QVERIFY(!skia::generatorIsTimeDriven(requestFor(QStringLiteral("gen.bars"), 0)));
+}
+
+void GeneratorsTest::fadePainterRendersAlphaSpritesAndImages()
+{
+    const ProceduralSource source = controlledParticleSource();
+    const auto renderAt = [&](const ProceduralSource &s, double seconds) {
+        const QImage image = rasterOf(requestForSource(s, secondsToUs(seconds)));
+        return image;
+    };
+
+    const QImage early = renderAt(source, 1.0);
+    const int earlyAlpha = qAlpha(early.pixel(160, 90));
+    QVERIFY2(earlyAlpha > 110 && earlyAlpha < 140, qPrintable(QString::number(earlyAlpha)));
+    const QImage hold = renderAt(source, 5.0);
+    QVERIFY2(qAlpha(hold.pixel(160, 90)) > 240, qPrintable(QString::number(qAlpha(hold.pixel(160, 90)))));
+    const QImage late = renderAt(source, 8.5);
+    const int lateAlpha = qAlpha(late.pixel(160, 90));
+    QVERIFY2(lateAlpha > 110 && lateAlpha < 145, qPrintable(QString::number(lateAlpha)));
+    const QImage dead = renderAt(source, 10.2);
+    QCOMPARE(qAlpha(dead.pixel(160, 90)), 0);
+
+    // Fade ignores opacity/opacityEnd, even when both legacy values are zero.
+    ProceduralSource legacyZero = source;
+    legacyZero.parameters.insert(QStringLiteral("opacity"), 0.0);
+    legacyZero.parameters.insert(QStringLiteral("opacityEnd"), 0.0);
+    QVERIFY2(qAlpha(renderAt(legacyZero, 5.0).pixel(160, 90)) > 240,
+             "Fade must not read opacity/opacityEnd");
+
+    // Linear remains the historical formula and an old clip without the new keys matches it.
+    ProceduralSource linear = source;
+    linear.parameters.insert(QStringLiteral("opacityMode"), 0);
+    linear.parameters.insert(QStringLiteral("opacity"), 0.5);
+    linear.parameters.insert(QStringLiteral("opacityEnd"), 0.5);
+    ProceduralSource old = linear;
+    for (const QString &key : {QStringLiteral("opacityMode"), QStringLiteral("fadeInTime"), QStringLiteral("fadeOutTime")})
+        old.parameters.remove(key);
+    const QImage linearImage = renderAt(linear, 5.0);
+    const QImage oldImage = renderAt(old, 5.0);
+    QVERIFY2(linearImage == oldImage, "old projects without the new keys must render as Linear");
+    const int linearAlpha = qAlpha(linearImage.pixel(160, 90));
+    QVERIFY2(linearAlpha > 118 && linearAlpha < 138, qPrintable(QString::number(linearAlpha)));
+
+    // Tinted colour survives the Fade factor in the alpha channel.
+    ProceduralSource red = source;
+    for (const char *key : {"colorStart", "colorMid", "colorEnd"})
+        red.parameters.insert(QString::fromLatin1(key), QStringLiteral("#ff0000ff"));
+    const QColor redHold = straightCentre(renderAt(red, 5.0));
+    QVERIFY(redHold.red() > 240 && redHold.green() < 10 && redHold.blue() < 10 && redHold.alpha() > 240);
+    const QColor redEarly = straightCentre(renderAt(red, 1.0));
+    QVERIFY(redEarly.red() > 240 && redEarly.alpha() > 110 && redEarly.alpha() < 145);
+
+    // Image sprites keep their own alpha multiplied by the Fade profile.
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString path = dir.filePath(QStringLiteral("sprite.png"));
+    QImage spriteImage(32, 32, QImage::Format_ARGB32);
+    spriteImage.fill(QColor(255, 255, 255, 128));
+    QVERIFY(spriteImage.save(path));
+    ProceduralSource imageSprite = source;
+    imageSprite.parameters.insert(QStringLiteral("sprite"), 7);
+    imageSprite.parameters.insert(QStringLiteral("size"), 200.0);
+    skia::GeneratorPaintRequest imageRequest = requestForSource(imageSprite, secondsToUs(5.0));
+    imageRequest.spriteImagePath = path;
+    const QImage imageHold = rasterOf(imageRequest);
+    const int imageHoldAlpha = qAlpha(imageHold.pixel(160, 90));
+    QVERIFY2(imageHoldAlpha > 112 && imageHoldAlpha < 144, qPrintable(QString::number(imageHoldAlpha)));
+    imageRequest.clipTimeUs = secondsToUs(1.0);
+    imageRequest.source = imageSprite;
+    imageRequest.resolved = imageSprite.resolvedAt(secondsToUs(1.0));
+    const int imageEarlyAlpha = qAlpha(rasterOf(imageRequest).pixel(160, 90));
+    QVERIFY2(imageEarlyAlpha > 48 && imageEarlyAlpha < 82, qPrintable(QString::number(imageEarlyAlpha)));
+}
+
+void GeneratorsTest::fadePainterBlendModesAndOpacityModes()
+{
+    ProceduralSource two = controlledParticleSource();
+    two.parameters.insert(QStringLiteral("burst"), 2);
+    two.parameters.insert(QStringLiteral("burstAtPoint"), true);
+    two.parameters.insert(QStringLiteral("size"), 90.0);
+    for (const char *key : {"colorStart", "colorMid", "colorEnd"})
+        two.parameters.insert(QString::fromLatin1(key), QStringLiteral("#808080ff"));
+
+    const auto render = [&](const ProceduralSource &s, double seconds) {
+        return rasterOf(requestForSource(s, secondsToUs(seconds)));
+    };
+    ProceduralSource normal = two;
+    normal.parameters.insert(QStringLiteral("blend"), 0);
+    ProceduralSource additive = two;
+    additive.parameters.insert(QStringLiteral("blend"), 1);
+
+    const int normalEarly = qAlpha(render(normal, 1.0).pixel(160, 90));
+    const int additiveEarly = qAlpha(render(additive, 1.0).pixel(160, 90));
+    QVERIFY(normalEarly > 100);
+    QVERIFY2(additiveEarly > normalEarly, qPrintable(QStringLiteral("%1 vs %2").arg(additiveEarly).arg(normalEarly)));
+    QVERIFY(render(normal, 5.0) != render(additive, 5.0));
+
+    ProceduralSource linear = normal;
+    linear.parameters.insert(QStringLiteral("opacityMode"), 0);
+    linear.parameters.insert(QStringLiteral("opacity"), 0.5);
+    linear.parameters.insert(QStringLiteral("opacityEnd"), 0.5);
+    const int linearHold = qAlpha(render(linear, 5.0).pixel(160, 90));
+    const int fadeHold = qAlpha(render(normal, 5.0).pixel(160, 90));
+    QVERIFY2(fadeHold > linearHold, qPrintable(QStringLiteral("%1 vs %2").arg(fadeHold).arg(linearHold)));
+}
+
+void GeneratorsTest::fadePresetsRenderAndStayDeterministic()
+{
+    for (const GeneratorPreset &preset : generatorPresets()) {
+        const ProceduralSource base = particleSource(preset.id);
+        ProceduralSource old = base;
+        for (const QString &key : {QStringLiteral("opacityMode"), QStringLiteral("fadeInTime"), QStringLiteral("fadeOutTime")})
+            old.parameters.remove(key);
+        ProceduralSource linear = base;
+        linear.parameters.insert(QStringLiteral("opacityMode"), 0);
+        QVERIFY2(rasterOf(requestForSource(old, secondsToUs(1.2))) == rasterOf(requestForSource(linear, secondsToUs(1.2))),
+                 qPrintable(preset.id));
+
+        ProceduralSource fade = base;
+        fade.parameters.insert(QStringLiteral("opacityMode"), 1);
+        fade.parameters.insert(QStringLiteral("fadeInTime"), 0.2);
+        fade.parameters.insert(QStringLiteral("fadeOutTime"), 0.5);
+        const QImage frame = rasterOf(requestForSource(fade, secondsToUs(1.2)));
+        QVERIFY2(inkOf(frame) > 20, qPrintable(preset.id));
+
+        const TimeUs t = secondsToUs(2.35);
+        const QImage a = rasterOf(requestForSource(fade, t));
+        rasterOf(requestForSource(fade, secondsToUs(0.4)));
+        const QImage b = rasterOf(requestForSource(fade, t));
+        QVERIFY2(a == b, qPrintable(preset.id));
+    }
 }
 #endif
 

@@ -30,6 +30,8 @@ constexpr double kUnitsHigh = 1000.0;
 // animation uses (see TextEmitter below), so the generator's shape param stops at Circle.
 enum class EmitterShape { Point, Line, Rectangle, Circle, TextMask };
 
+enum class OpacityMode { Linear, Fade };
+
 // Everything the parameters say, read at one instant. The sim reads the motion half at every step;
 // the painter reads the look half once per frame.
 struct Params
@@ -52,7 +54,9 @@ struct Params
     QString spriteImage;
     bool additive = false;
     double size = 16.0, sizeVar = 0.3, sizeEnd = 1.0;
+    OpacityMode opacityMode = OpacityMode::Linear;
     double opacity = 1.0, opacityEnd = 0.0;
+    double fadeInTime = 0.5, fadeOutTime = 0.5;
     QColor colorStart, colorMid, colorEnd;
     bool rainbow = false;
     bool twinkle = false; // text sparkles: opacity and size swell and fade over the life
@@ -70,6 +74,10 @@ struct Particle
     quint32 id = 0;
     quint32 rgba = 0; // text grains: the colour of the pixel they came from (0 = the look's gradient)
 };
+
+// Per-particle opacity before the text twinkle and before the compositor's clip opacity. `lifeFraction`
+// is clamp(age / life, 0, 1), already computed by the painter for colour and size.
+double opacityAt(const Params &params, const Particle &particle, double lifeFraction);
 
 struct Frame
 {
