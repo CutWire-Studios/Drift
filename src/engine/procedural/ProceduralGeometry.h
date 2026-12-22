@@ -1,9 +1,11 @@
 #pragma once
 
 #include "engine/procedural/LuaInclude.h"
+#include "engine/procedural/ProceduralAssetSet.h"
 #include "engine/procedural/ProceduralMesh.h"
 
 #include <cstddef>
+#include <memory>
 
 namespace drift {
 
@@ -16,13 +18,19 @@ struct GeometryLimits
     // looping allocations of individually legal size.
     std::size_t maxWork = 8000000;
     std::size_t maxNativeBytes = 512u * 1024u * 1024u;
+    // What geo.model can load; may be null. Must outlive the state, as `limits` itself does.
+    const ProceduralAssetSet *assets = nullptr;
 };
 
 // Adds geo, buf, mat, noise and rand to the state's globals and attaches `limits` (must outlive the state).
 void registerProceduralGeometry(lua_State *L, GeometryLimits *limits);
 
-// Reads a mesh/mat userdata from the Lua stack; null/false if the value is not one.
-ProceduralMesh *toProceduralMesh(lua_State *L, int idx);
+// Reads a mesh/mat userdata from the Lua stack; null/false if the value is not one. The mesh pointer
+// is only good until the script runs again.
+const ProceduralMesh *toProceduralMesh(lua_State *L, int idx);
+// The data of the mesh userdata at `idx`, which the script can no longer change in place: its next
+// mutating call works on a clone.
+std::shared_ptr<const ProceduralMesh> shareProceduralMesh(lua_State *L, int idx);
 bool toProceduralMat(lua_State *L, int idx, float out[16]);
 void pushProceduralMat(lua_State *L, const float m[16]);
 // Accepts {x,y,z} (array or named fields).

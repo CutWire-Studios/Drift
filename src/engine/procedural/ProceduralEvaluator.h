@@ -1,11 +1,13 @@
 #pragma once
 
+#include "engine/procedural/ProceduralAssetSet.h"
 #include "engine/procedural/ProceduralScene.h"
 
 #include <array>
 #include <cstddef>
 #include <cstdint>
 #include <map>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -72,10 +74,12 @@ class ProceduralEvaluator
 public:
     // Runs `source` in a fresh sandboxed Lua state on the calling thread. Never throws; a Lua error,
     // timeout or budget overflow yields an error scene (no meshes, `errors` populated).
-    // `t` is clip source time in seconds. Equal inputs give identical scenes.
+    // `t` is clip source time in seconds. Equal inputs give identical scenes. `assets` are the package's
+    // images and models; without them every file the script names is unknown.
     static ProceduralScene evaluate(const std::string &source, const ProceduralParams &params, double t,
                                     const ProceduralCameraInput &camera, const ProceduralCanvas &canvas,
-                                    const ProceduralBudgets &budgets, int frame = 0, std::int64_t seed = 0);
+                                    const ProceduralBudgets &budgets, int frame = 0, std::int64_t seed = 0,
+                                    std::shared_ptr<const ProceduralAssetSet> assets = nullptr);
 };
 
 } // namespace drift

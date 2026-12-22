@@ -11,14 +11,16 @@
 #include <mutex>
 #include <string>
 #include <unordered_map>
+#include <vector>
 
 namespace drift {
 
 // FNV-style hash of everything that reaches the GPU: topology, every attribute array, indices and
 // instance matrices. Equal geometry from different evaluations hashes equal.
 std::uint64_t proceduralMeshHash(const ProceduralMesh &mesh);
-// Approximate heap footprint of a scene, for the cache's byte cap.
-std::size_t proceduralSceneBytes(const ProceduralScene &scene);
+// Approximate heap footprint of a scene, for the cache's byte cap. A mesh counts once however many
+// entries share it, and not at all when it belongs to `assets`.
+std::size_t proceduralSceneBytes(const ProceduralScene &scene, const ProceduralAssetSet *assets = nullptr);
 
 struct ProceduralEvalRequest
 {
@@ -73,6 +75,9 @@ private:
         ScenePtr scene; // null for the marker that says "this base key depends on the camera"
         bool cameraRead = false;
         std::size_t bytes = 0;
+        // The package model meshes this scene draws unchanged. Entries share them, so each is charged
+        // once, for as long as any entry holds it.
+        std::vector<std::shared_ptr<const ProceduralMesh>> modelMeshes;
         std::list<std::string>::iterator lru;
     };
     struct InFlight
@@ -82,13 +87,16 @@ private:
         bool done = false;
     };
 
-    void insertLocked(const std::string &key, ScenePtr scene, bool cameraRead);
+    void insertLocked(const std::string &key, ScenePtr scene, bool cameraRead,
+                      const ProceduralAssetSet *assets = nullptr);
+    void eraseLocked(std::unordered_map<std::string, Entry>::iterator it);
     void touchLocked(Entry &entry);
     void evictLocked();
 
     mutable std::mutex m_mutex;
     std::condition_variable m_done;
     std::unordered_map<std::string, Entry> m_entries;
+    std::unordered_map<const ProceduralMesh *, std::size_t> m_modelMeshUses;
     std::list<std::string> m_lru; // most recent first
     std::unordered_map<std::string, std::shared_ptr<InFlight>> m_inflight; // by base key
     std::size_t m_bytes = 0;

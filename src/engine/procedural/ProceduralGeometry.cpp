@@ -169,10 +169,24 @@ struct GeoState
     std::size_t nativeBytes;
 };
 
+// The native-memory charge for one mesh, shared by the userdata that share its data.
+struct MeshCharge
+{
+    GeoState *state;
+    std::size_t bytes = 0;
+
+    explicit MeshCharge(GeoState *s) : state(s) {}
+    MeshCharge(const MeshCharge &) = delete;
+    MeshCharge &operator=(const MeshCharge &) = delete;
+    ~MeshCharge() { state->nativeBytes = state->nativeBytes > bytes ? state->nativeBytes - bytes : 0; }
+};
+
+// Copy-on-write: mesh:copy(), scene:add and geo.model share `data`.
 struct MeshUD
 {
-    ProceduralMesh mesh;
-    std::size_t charged;
+    std::shared_ptr<const ProceduralMesh> data;
+    std::shared_ptr<MeshCharge> charge; // null for a package model's mesh, which the asset set owns
+    ProceduralMesh *own = nullptr;      // `data` while nothing else can see it
 };
 
 struct BufUD
@@ -244,7 +258,7 @@ void releaseBytes(lua_State *L, std::size_t bytes)
         s->nativeBytes = s->nativeBytes > bytes ? s->nativeBytes - bytes : 0;
 }
 
-MeshUD *newMesh(lua_State *L)
+MeshUD *pushMeshUD(lua_State *L)
 {
     auto *ud = static_cast<MeshUD *>(lua_newuserdatauv(L, sizeof(MeshUD), 0));
     new (ud) MeshUD{};
@@ -252,17 +266,43 @@ MeshUD *newMesh(lua_State *L)
     return ud;
 }
 
+MeshUD *newMesh(lua_State *L)
+{
+    MeshUD *ud = pushMeshUD(L);
+    auto mesh = std::make_shared<ProceduralMesh>();
+    ud->own = mesh.get();
+    ud->data = std::move(mesh);
+    return ud;
+}
+
+// Only for a mesh the userdata owns, whose charge is therefore its alone.
 void recharge(lua_State *L, MeshUD *ud)
 {
-    const std::size_t now = ud->mesh.byteSize();
-    if (now > ud->charged) {
-        const std::size_t add = now - ud->charged;
-        ud->charged = now;
-        chargeBytes(L, add);
-    } else {
-        releaseBytes(L, ud->charged - now);
-        ud->charged = now;
+    if (!ud->charge)
+        ud->charge = std::make_shared<MeshCharge>(geo(L));
+    const std::size_t now = ud->data->byteSize();
+    const std::size_t before = ud->charge->bytes;
+    ud->charge->bytes = now;
+    if (now > before)
+        chargeBytes(L, now - before);
+    else
+        releaseBytes(L, before - now);
+}
+
+// The mesh to mutate, cloned first (and charged like a copy) when anything else shares it.
+ProceduralMesh &writable(lua_State *L, MeshUD *ud)
+{
+    if (!ud->own) {
+        const std::size_t n = ud->data->vertexCount();
+        needVertices(L, n);
+        addWork(L, n);
+        auto clone = std::make_shared<ProceduralMesh>(*ud->data);
+        ud->own = clone.get();
+        ud->data = std::move(clone);
+        ud->charge.reset();
+        recharge(L, ud);
     }
+    return *ud->own;
 }
 
 BufUD *newBuf(lua_State *L, BufferKind kind, std::size_t n)
@@ -282,9 +322,7 @@ BufUD *newBuf(lua_State *L, BufferKind kind, std::size_t n)
 
 int meshGc(lua_State *L)
 {
-    auto *ud = static_cast<MeshUD *>(lua_touserdata(L, 1));
-    releaseBytes(L, ud->charged);
-    ud->~MeshUD();
+    static_cast<MeshUD *>(lua_touserdata(L, 1))->~MeshUD();
     return 0;
 }
 
@@ -1055,7 +1093,7 @@ int geoGrid(lua_State *L)
     needVertices(L, verts);
     addWork(L, verts);
     MeshUD *ud = newMesh(L);
-    ProceduralMesh &m = ud->mesh;
+    ProceduralMesh &m = *ud->own;
     const float n[3] = {0, 0, -1};
     for (int i = 0; i <= ny; ++i)
         for (int j = 0; j <= nx; ++j) {
@@ -1075,7 +1113,7 @@ int geoBox(lua_State *L)
     needVertices(L, 24);
     addWork(L, 24);
     MeshUD *ud = newMesh(L);
-    ProceduralMesh &m = ud->mesh;
+    ProceduralMesh &m = *ud->own;
     struct Face { float n[3], u[3], v[3]; };
     const Face faces[6] = {
         {{1, 0, 0}, {0, 0, 1}, {0, 1, 0}},  {{-1, 0, 0}, {0, 0, -1}, {0, 1, 0}},
@@ -1107,7 +1145,7 @@ int geoSphere(lua_State *L)
     needVertices(L, verts);
     addWork(L, verts);
     MeshUD *ud = newMesh(L);
-    ProceduralMesh &m = ud->mesh;
+    ProceduralMesh &m = *ud->own;
     for (int i = 0; i <= rings; ++i) {
         const float th = 3.14159265358979f * float(i) / float(rings);
         const float st = (i == 0 || i == rings) ? 0.f : std::sin(th), ct = i == rings ? -1.f : std::cos(th);
@@ -1132,7 +1170,7 @@ int geoCylinder(lua_State *L)
     needVertices(L, verts);
     addWork(L, verts);
     MeshUD *ud = newMesh(L);
-    ProceduralMesh &m = ud->mesh;
+    ProceduralMesh &m = *ud->own;
     for (int i = 0; i < 2; ++i)
         for (int j = 0; j <= seg; ++j) {
             const float ph = 6.28318530717959f * float(j % seg) / float(seg);
@@ -1168,7 +1206,7 @@ int geoTorus(lua_State *L)
     needVertices(L, verts);
     addWork(L, verts);
     MeshUD *ud = newMesh(L);
-    ProceduralMesh &m = ud->mesh;
+    ProceduralMesh &m = *ud->own;
     for (int i = 0; i <= tube; ++i) {
         const float phi = 6.28318530717959f * float(i % tube) / float(tube);
         const float cp = std::cos(phi), sp = std::sin(phi);
@@ -1203,7 +1241,7 @@ int geoLine(lua_State *L)
     needVertices(L, n);
     addWork(L, n);
     MeshUD *ud = newMesh(L);
-    ProceduralMesh &m = ud->mesh;
+    ProceduralMesh &m = *ud->own;
     m.topology = ProceduralMesh::Topology::Lines;
     m.position.resize(n * 3);
     if (buf) {
@@ -1241,7 +1279,7 @@ int geoPoints(lua_State *L)
     needVertices(L, n);
     addWork(L, n);
     MeshUD *ud = newMesh(L);
-    ProceduralMesh &m = ud->mesh;
+    ProceduralMesh &m = *ud->own;
     m.topology = ProceduralMesh::Topology::Points;
     if (buf)
         m.position = buf->buf.data;
@@ -1259,20 +1297,20 @@ int geoMerge(lua_State *L)
     std::size_t total = 0;
     for (int i = 1; i <= argc; ++i) {
         const MeshUD *a = checkMesh(L, i);
-        if (a->mesh.topology != checkMesh(L, 1)->mesh.topology)
+        if (a->data->topology != checkMesh(L, 1)->data->topology)
             return luaL_error(L, "merge: all meshes must have the same topology");
-        if (a->mesh.instanceCount() > 0)
+        if (a->data->instanceCount() > 0)
             return luaL_error(L, "merge: meshes with instances cannot be merged");
-        total += a->mesh.vertexCount();
+        total += a->data->vertexCount();
     }
     needVertices(L, total);
     addWork(L, total);
     MeshUD *ud = newMesh(L);
-    ProceduralMesh &m = ud->mesh;
-    m.topology = checkMesh(L, 1)->mesh.topology;
+    ProceduralMesh &m = *ud->own;
+    m.topology = checkMesh(L, 1)->data->topology;
     bool anyNormal = false, anyUv = false, anyColor = false;
     for (int i = 1; i <= argc; ++i) {
-        const ProceduralMesh &s = checkMesh(L, i)->mesh;
+        const ProceduralMesh &s = *checkMesh(L, i)->data;
         anyNormal |= !s.normal.empty();
         anyUv |= !s.uv.empty();
         anyColor |= !s.color.empty();
@@ -1288,7 +1326,7 @@ int geoMerge(lua_State *L)
         }
     }
     for (int i = 1; i <= argc; ++i) {
-        const ProceduralMesh &s = checkMesh(L, i)->mesh;
+        const ProceduralMesh &s = *checkMesh(L, i)->data;
         const std::size_t n = s.vertexCount();
         const std::uint32_t base = std::uint32_t(m.vertexCount());
         m.position.insert(m.position.end(), s.position.begin(), s.position.end());
@@ -1313,6 +1351,81 @@ int geoMerge(lua_State *L)
             m.indices.push_back(idx + base);
     }
     recharge(L, ud);
+    return 1;
+}
+
+// --- package models ------------------------------------------------------------------------------------
+
+template<std::size_t N>
+void setNumbers(lua_State *L, const char *key, const std::array<float, N> &v)
+{
+    lua_createtable(L, int(N), 0);
+    for (std::size_t i = 0; i < N; ++i) {
+        lua_pushnumber(L, v[i]);
+        lua_rawseti(L, -2, lua_Integer(i + 1));
+    }
+    lua_setfield(L, -2, key);
+}
+
+void setString(lua_State *L, const char *key, const std::string &v)
+{
+    if (v.empty())
+        return;
+    lua_pushlstring(L, v.data(), v.size());
+    lua_setfield(L, -2, key);
+}
+
+int geoModel(lua_State *L)
+{
+    const char *name = luaL_checkstring(L, 1);
+    const ProceduralAssetSet *assets = geo(L)->limits->assets;
+    const std::vector<ProceduralModelPart> *parts = nullptr;
+    if (assets) {
+        const auto it = assets->models.find(name);
+        if (it != assets->models.end())
+            parts = &it->second;
+    }
+    if (!parts) {
+        lua_pushliteral(L, "");
+        if (assets) {
+            for (const auto &model : assets->models) {
+                lua_pushfstring(L, "%s%s%s", lua_tostring(L, -1), lua_rawlen(L, -1) ? ", " : "", model.first.c_str());
+                lua_remove(L, -2);
+            }
+        }
+        return luaL_error(L, "geo.model: unknown model '%s' (available: %s)", name,
+                          lua_rawlen(L, -1) ? lua_tostring(L, -1) : "none");
+    }
+
+    lua_createtable(L, int(parts->size()), 0);
+    lua_Integer index = 0;
+    for (const ProceduralModelPart &part : *parts) {
+        lua_createtable(L, 0, 9);
+        pushMeshUD(L)->data = part.mesh;
+        lua_setfield(L, -2, "mesh");
+        setNumbers(L, "baseColor", part.baseColor);
+        lua_pushnumber(L, part.metallic);
+        lua_setfield(L, -2, "metallic");
+        lua_pushnumber(L, part.roughness);
+        lua_setfield(L, -2, "roughness");
+        setNumbers(L, "emissive", part.emissive);
+        lua_pushstring(L, part.alpha == ProceduralModelPart::Alpha::Mask    ? "mask"
+                          : part.alpha == ProceduralModelPart::Alpha::Blend ? "blend"
+                                                                            : "opaque");
+        lua_setfield(L, -2, "alpha");
+        lua_pushnumber(L, part.alphaCutoff);
+        lua_setfield(L, -2, "alphaCutoff");
+        lua_pushboolean(L, part.doubleSided);
+        lua_setfield(L, -2, "doubleSided");
+        lua_createtable(L, 0, 5);
+        setString(L, "baseColor", part.baseColorTexture);
+        setString(L, "normal", part.normalTexture);
+        setString(L, "metallicRoughness", part.metallicRoughnessTexture);
+        setString(L, "occlusion", part.occlusionTexture);
+        setString(L, "emissive", part.emissiveTexture);
+        lua_setfield(L, -2, "textures");
+        lua_rawseti(L, -2, ++index);
+    }
     return 1;
 }
 
@@ -1374,10 +1487,10 @@ void recomputeNormals(ProceduralMesh &m)
 int meshRecomputeNormals(lua_State *L)
 {
     MeshUD *ud = checkMesh(L, 1);
-    if (ud->mesh.topology != ProceduralMesh::Topology::Triangles)
+    if (ud->data->topology != ProceduralMesh::Topology::Triangles)
         return luaL_error(L, "recomputeNormals needs a triangle mesh");
-    addWork(L, ud->mesh.vertexCount());
-    recomputeNormals(ud->mesh);
+    addWork(L, ud->data->vertexCount());
+    recomputeNormals(writable(L, ud));
     recharge(L, ud);
     lua_settop(L, 1);
     return 1;
@@ -1387,7 +1500,7 @@ int meshTransform(lua_State *L)
 {
     MeshUD *ud = checkMesh(L, 1);
     const float *m = checkMat(L, 2)->m;
-    ProceduralMesh &mesh = ud->mesh;
+    ProceduralMesh &mesh = writable(L, ud);
     const std::size_t n = mesh.vertexCount();
     addWork(L, n);
     float nm[9]; // inverse transpose of the upper 3x3, row-major
@@ -1424,7 +1537,7 @@ int meshSet(lua_State *L)
     MeshUD *ud = checkMesh(L, 1);
     const char *name = luaL_checkstring(L, 2);
     const BufUD *b = checkBuf(L, 3);
-    ProceduralMesh &m = ud->mesh;
+    ProceduralMesh &m = writable(L, ud);
     const bool isPos = !std::strcmp(name, "position");
     if (b->buf.count() != m.vertexCount() && !(isPos && m.vertexCount() == 0))
         return luaL_error(L, "set '%s': buffer has %d elements but the mesh has %d vertices", name, int(b->buf.count()), int(m.vertexCount()));
@@ -1470,7 +1583,7 @@ int meshSet(lua_State *L)
 
 int meshGet(lua_State *L)
 {
-    const ProceduralMesh &m = checkMesh(L, 1)->mesh;
+    const ProceduralMesh &m = *checkMesh(L, 1)->data;
     const char *name = luaL_checkstring(L, 2);
     const std::vector<float> *src = nullptr;
     BufferKind kind = BufferKind::Float;
@@ -1497,7 +1610,7 @@ int meshGet(lua_State *L)
 int meshBounds(lua_State *L)
 {
     std::array<float, 3> mn, mx;
-    if (!checkMesh(L, 1)->mesh.bounds(mn, mx)) {
+    if (!checkMesh(L, 1)->data->bounds(mn, mx)) {
         lua_pushnil(L);
         return 1;
     }
@@ -1509,7 +1622,6 @@ int meshBounds(lua_State *L)
 int meshDisplace(lua_State *L)
 {
     MeshUD *ud = checkMesh(L, 1);
-    ProceduralMesh &m = ud->mesh;
     float freq = 1.f, off[3] = {0, 0, 0};
     int octaves = 1;
     enum { Perlin, Simplex } kind = Perlin;
@@ -1528,6 +1640,7 @@ int meshDisplace(lua_State *L)
         freq = float(luaL_checknumber(L, 2));
     }
     const float amount = float(luaL_checknumber(L, 3));
+    ProceduralMesh &m = writable(L, ud);
     const std::size_t n = m.vertexCount();
     addWork(L, n * std::size_t(octaves));
     if (m.normal.size() != n * 3)
@@ -1552,7 +1665,7 @@ int meshInstances(lua_State *L)
 {
     MeshUD *ud = checkMesh(L, 1);
     if (lua_isnoneornil(L, 2)) {
-        lua_pushinteger(L, lua_Integer(ud->mesh.instanceCount()));
+        lua_pushinteger(L, lua_Integer(ud->data->instanceCount()));
         return 1;
     }
     const BufUD *b = checkBuf(L, 2);
@@ -1561,7 +1674,7 @@ int meshInstances(lua_State *L)
     const std::size_t n = b->buf.count();
     needInstances(L, n);
     addWork(L, n);
-    ProceduralMesh &m = ud->mesh;
+    ProceduralMesh &m = writable(L, ud);
     m.instances.resize(n * 16);
     if (b->buf.kind == BufferKind::Mat4) {
         std::memcpy(m.instances.data(), b->buf.data.data(), n * 16 * sizeof(float));
@@ -1583,18 +1696,18 @@ int meshInstances(lua_State *L)
 
 int meshCopy(lua_State *L)
 {
-    const MeshUD *src = checkMesh(L, 1);
-    needVertices(L, src->mesh.vertexCount());
-    addWork(L, src->mesh.vertexCount());
-    MeshUD *ud = newMesh(L);
-    ud->mesh = src->mesh;
-    recharge(L, ud);
+    MeshUD *src = checkMesh(L, 1);
+    needVertices(L, src->data->vertexCount());
+    MeshUD *ud = pushMeshUD(L);
+    src->own = nullptr;
+    ud->data = src->data;
+    ud->charge = src->charge;
     return 1;
 }
 
 int meshCount(lua_State *L)
 {
-    const ProceduralMesh &m = checkMesh(L, 1)->mesh;
+    const ProceduralMesh &m = *checkMesh(L, 1)->data;
     lua_pushinteger(L, lua_Integer(m.vertexCount()));
     lua_pushinteger(L, lua_Integer(m.topology == ProceduralMesh::Topology::Triangles ? m.indices.size() / 3 : m.indices.size() / 2));
     return 2;
@@ -1602,7 +1715,7 @@ int meshCount(lua_State *L)
 
 int meshToString(lua_State *L)
 {
-    lua_pushfstring(L, "mesh[%I vertices]", lua_Integer(checkMesh(L, 1)->mesh.vertexCount()));
+    lua_pushfstring(L, "mesh[%I vertices]", lua_Integer(checkMesh(L, 1)->data->vertexCount()));
     return 1;
 }
 
@@ -1620,10 +1733,17 @@ void lockMetatable(lua_State *L)
 
 } // namespace
 
-ProceduralMesh *toProceduralMesh(lua_State *L, int idx)
+const ProceduralMesh *toProceduralMesh(lua_State *L, int idx)
 {
     auto *ud = static_cast<MeshUD *>(luaL_testudata(L, idx, kMeshMT));
-    return ud ? &ud->mesh : nullptr;
+    return ud ? ud->data.get() : nullptr;
+}
+
+std::shared_ptr<const ProceduralMesh> shareProceduralMesh(lua_State *L, int idx)
+{
+    MeshUD *ud = checkMesh(L, idx);
+    ud->own = nullptr;
+    return ud->data;
 }
 
 bool toProceduralMat(lua_State *L, int idx, float out[16])
@@ -1730,7 +1850,7 @@ void registerProceduralGeometry(lua_State *L, GeometryLimits *limits)
 
     static const luaL_Reg geoFuncs[] = {
         {"grid", geoGrid}, {"box", geoBox}, {"sphere", geoSphere}, {"cylinder", geoCylinder}, {"torus", geoTorus},
-        {"line", geoLine}, {"points", geoPoints}, {"merge", geoMerge}, {nullptr, nullptr}};
+        {"line", geoLine}, {"points", geoPoints}, {"merge", geoMerge}, {"model", geoModel}, {nullptr, nullptr}};
     luaL_newlib(L, geoFuncs);
     lua_setglobal(L, "geo");
 

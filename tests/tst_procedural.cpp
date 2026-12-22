@@ -45,6 +45,61 @@ ProceduralEvalRequest request(const char *source, double t = 0.0, float cameraX 
     return r;
 }
 
+std::shared_ptr<const ProceduralAssetSet> testAssets()
+{
+    const ProceduralScene box = run("scene:add(geo.box(10, 10, 10), 'a')");
+    auto assets = std::make_shared<ProceduralAssetSet>();
+    assets->textures = {"waves.png", "ship.glb#0"};
+    ProceduralModelPart hull;
+    hull.mesh = std::make_shared<const ProceduralMesh>(*box.meshes[0].mesh);
+    hull.baseColor = {0.5f, 0.25f, 0.125f, 1.f};
+    hull.metallic = 0.25f;
+    hull.roughness = 0.75f;
+    hull.emissive = {1.f, 2.f, 3.f};
+    hull.alpha = ProceduralModelPart::Alpha::Mask;
+    hull.alphaCutoff = 0.25f;
+    hull.doubleSided = true;
+    hull.baseColorTexture = "ship.glb#0";
+    ProceduralModelPart glass;
+    glass.mesh = hull.mesh;
+    glass.alpha = ProceduralModelPart::Alpha::Blend;
+    assets->models["ship.glb"] = {hull, glass};
+    return assets;
+}
+
+ProceduralScene runAssets(const std::string &source, const std::shared_ptr<const ProceduralAssetSet> &assets,
+                          ProceduralBudgets budgets = ProceduralBudgets::forPlatform())
+{
+    return ProceduralEvaluator::evaluate(source, {}, 0.0, {}, ProceduralCanvas{1280, 720}, budgets, 0, 1, assets);
+}
+
+// Fails unless the script gives an empty error scene whose message contains `expected`.
+void expectError(const std::string &source, const char *expected,
+                 ProceduralBudgets budgets = ProceduralBudgets::forPlatform())
+{
+    const ProceduralScene s = runAssets(source, testAssets(), budgets);
+    const std::string context = source + "\n -> " + errorsOf(s).toStdString();
+    QVERIFY2(!s.ok() && errorsOf(s).contains(expected), context.c_str());
+    QVERIFY2(s.meshes.empty() && s.lights.empty() && !s.hasCamera && s.targets.empty() && s.passes.empty()
+                 && !s.output.hdr,
+             context.c_str());
+}
+
+constexpr const char *kEverything = R"(
+    scene:add(geo.grid(10, 10), "sea", {normals = "waves.png", refl = "@reflect", d = "@reflect.depth", k = 2},
+              {pass = "main", blend = "alpha", cull = "back"})
+    for _, part in ipairs(geo.model("ship.glb")) do
+        scene:add(part.mesh, "ship", {base = part.textures.baseColor, color = part.baseColor},
+                  {pass = {"reflect", "main"}})
+    end
+    scene:add(geo.grid(2, 2), "grade", {src = "@main", z = "@main.depth"}, {pass = "grade", blend = "none"})
+    scene:pass("grade", {stage = "after"})
+    scene:pass("reflect", {target = "reflect", mirror = {point = {0, 0, 0}, normal = {0, -2, 0}}, clear = {0, 0, 0, 1}})
+    scene:target("reflect", {scale = 0.5, format = "rgba16f"})
+    scene:output{hdr = true, tonemap = "aces", exposure = 1.5}
+    scene:light{type = "directional", dir = {0, 1, 0}, shadow = {size = 1024, bias = 0.01, center = {1, 2, 3}, extent = 50}}
+)";
+
 constexpr const char *kBoxScript = "scene:add(geo.box(10 + time, 10, 10), 'flat')";
 constexpr const char *kCameraScript = "local e = camera.eye\nscene:add(geo.box(10 + e[1], 10, 10), 'flat')";
 
@@ -538,6 +593,363 @@ private slots:
         QCOMPARE(shaders.size(), size_t(2));
         QVERIFY(!shaders.at("flat").ok);
         QVERIFY(d.shaders("other").empty());
+    }
+
+    void targetsPassesAndOutput()
+    {
+        const ProceduralScene s = run(R"(
+            scene:target("a")
+            scene:target("b", {size = {64, 32}, format = "depth"})
+            scene:target("c", {scale = 2, format = "rgba16f", depth = false})
+            scene:pass("p", {target = "a", clear = {0.1, 0.2, 0.3, 0.4}})
+            scene:pass("m", {target = "a", mirror = {point = {1, 2, 3}, normal = {0, 0, 4}}})
+            scene:pass("l", {target = "b", camera = {eye = {0, 0, -5}, target = {0, 0, 0}, up = {0, 1, 0}, fov = 0.5, near = 2, far = 9}})
+            scene:pass("o", {target = "b", camera = {eye = {0, 0, -5}, target = {0, 0, 0}, width = 20, height = 10}})
+            scene:pass("x", {stage = "after", camera = {view = mat.translate(1, 2, 3), proj = mat.scale(2)}})
+            scene:output{hdr = true, tonemap = "aces", exposure = 0.5}
+        )");
+        QVERIFY2(s.ok(), qPrintable(errorsOf(s)));
+        QCOMPARE(s.targets.size(), size_t(3));
+        QVERIFY(s.targets[0].format == ProceduralTarget::Format::Rgba8 && s.targets[0].depth);
+        QCOMPARE(s.targets[0].scale, 1.0);
+        QCOMPARE(s.targets[1].width, 64);
+        QCOMPARE(s.targets[1].height, 32);
+        QVERIFY(s.targets[1].format == ProceduralTarget::Format::Depth);
+        QVERIFY(s.targets[2].format == ProceduralTarget::Format::Rgba16F && !s.targets[2].depth);
+        QCOMPARE(s.passes.size(), size_t(5));
+        QVERIFY(s.passes[0].stage == ProceduralPass::Stage::Before);
+        QVERIFY(s.passes[0].camera.kind == ProceduralPassCamera::Kind::Main);
+        QCOMPARE(s.passes[0].clear[3], 0.4f);
+        QVERIFY(s.passes[1].camera.kind == ProceduralPassCamera::Kind::Mirror);
+        QCOMPARE(s.passes[1].camera.point[2], 3.f);
+        QCOMPARE(s.passes[1].camera.normal[2], 1.f);
+        QVERIFY(s.passes[2].camera.kind == ProceduralPassCamera::Kind::LookAt);
+        QCOMPARE(s.passes[2].camera.look.fov, 0.5f);
+        QCOMPARE(s.passes[2].camera.look.farPlane, 9.f);
+        QVERIFY(s.passes[3].camera.kind == ProceduralPassCamera::Kind::Ortho);
+        QCOMPARE(s.passes[3].camera.orthoWidth, 20.f);
+        QCOMPARE(s.passes[3].camera.orthoHeight, 10.f);
+        QVERIFY(s.passes[4].camera.kind == ProceduralPassCamera::Kind::Matrices);
+        QVERIFY(s.passes[4].stage == ProceduralPass::Stage::After && s.passes[4].target.empty());
+        QCOMPARE(s.passes[4].camera.view[12], 1.f);
+        QCOMPARE(s.passes[4].camera.proj[0], 2.f);
+        QVERIFY(s.output.hdr && s.output.tonemap == ProceduralOutput::Tonemap::Aces);
+        QCOMPARE(s.output.exposure, 0.5f);
+    }
+
+    void declarationErrors()
+    {
+        expectError("scene:target('main')", "invalid name 'main'");
+        expectError("scene:target('a b')", "invalid name");
+        expectError("scene:target('a') scene:target('a')", "already declared");
+        expectError("scene:target('a', {sacle = 1})", "unknown key 'sacle'");
+        expectError("scene:target('a', {scale = 0})", "scale");
+        expectError("scene:target('a', {scale = 2.5})", "scale");
+        expectError("scene:target('a', {size = {0, 4}})", "size");
+        expectError("scene:target('a', {size = {4, 8193}})", "size");
+        expectError("scene:target('a', {scale = 1, size = {4, 4}})", "not both");
+        expectError("scene:target('a', {format = 'rgb'})", "'rgba16f'");
+        expectError("scene:target('a', {format = 'depth', depth = false})", "depth target");
+
+        const char *target = "scene:target('a') ";
+        const auto pass = [&](const char *body, const char *expected) {
+            expectError(std::string(target) + body, expected);
+        };
+        pass("scene:pass('main', {target = 'a'})", "invalid name 'main'");
+        pass("scene:pass('p', {target = 'a'}) scene:pass('p', {target = 'a'})", "already declared");
+        pass("scene:pass('p')", "needs a 'target'");
+        pass("scene:pass('p', {target = 'a', colour = 1})", "unknown key 'colour'");
+        pass("scene:pass('p', {target = 'a', stage = 'during'})", "'before', 'after'");
+        pass("scene:pass('p', {target = 'a', clear = {0, 0}})", "clear");
+        pass("scene:pass('p', {target = 'a', mirror = {normal = {0, 0, 0}}})", "must not be zero");
+        pass("scene:pass('p', {target = 'a', mirror = {plane = 1}})", "unknown key 'plane'");
+        pass("scene:pass('p', {target = 'a', mirror = {}, camera = {}})", "not both");
+        pass("scene:pass('p', {target = 'a', camera = {eye = {0,0,0}}})", "required");
+        pass("scene:pass('p', {target = 'a', camera = {eye = {0,0,0}, target = {0,0,1}, fov = 4}})", "invalid fov");
+        pass("scene:pass('p', {target = 'a', camera = {eye = {0,0,0}, target = {0,0,1}, near = 0}})", "invalid fov");
+        pass("scene:pass('p', {target = 'a', camera = {eye = {0,0,0}, target = {0,0,1}, near = 5, far = 4}})", "invalid fov");
+        pass("scene:pass('p', {target = 'a', camera = {eye = {0,0,0}, target = {0,0,1}, width = 4}})", "positive");
+        pass("scene:pass('p', {target = 'a', camera = {eye = {0,0,0}, target = {0,0,1}, width = 4, height = 4, fov = 1}})", "no 'fov'");
+        pass("scene:pass('p', {target = 'a', camera = {view = mat.identity()}})", "both be a mat");
+        pass("scene:pass('p', {target = 'a', camera = {view = mat.identity(), proj = mat.identity(), fov = 1}})", "unknown key 'fov'");
+
+        expectError("scene:output{gamma = 2}", "unknown key 'gamma'");
+        expectError("scene:output{tonemap = 'filmic'}", "'none', 'aces'");
+        expectError("scene:output{exposure = -1}", "exposure");
+        expectError("scene:output{hdr = 1}", "true or false");
+
+        QVERIFY(run("assert(not pcall(scene.target, scene, 'a', {scale = 9})) scene:target('a')").ok());
+    }
+
+    void targetBudgets()
+    {
+        ProceduralBudgets b = ProceduralBudgets::forPlatform();
+        b.maxTargets = 2;
+        expectError("for i = 1, 3 do scene:target('t' .. i, {size = {4, 4}}) end", "target budget", b);
+        // 100 x 100: rgba8 + depth is 80000 bytes, rgba16f without depth 80000, depth only 40000.
+        b.maxTargets = 8;
+        b.maxTargetBytes = 200000;
+        const char *fits = "scene:target('a', {size = {100, 100}}) "
+                           "scene:target('b', {size = {100, 100}, format = 'rgba16f', depth = false}) "
+                           "scene:target('c', {size = {100, 100}, format = 'depth'})";
+        QVERIFY(run(fits, b).ok());
+        expectError(std::string(fits) + " scene:target('d', {size = {1, 1}})", "target memory budget", b);
+        // Scale is taken against the 1280 x 720 canvas.
+        b.maxTargetBytes = 640 * 360 * 8;
+        QVERIFY(run("scene:target('a', {scale = 0.5})", b).ok());
+        expectError("scene:target('a', {scale = 0.51})", "target memory budget", b);
+    }
+
+    void drawStateAndTextures()
+    {
+        const ProceduralScene s = runAssets(R"(
+            local m = geo.box(1, 1, 1)
+            scene:add(m, "a")
+            scene:add(m, "b", {tex = "waves.png", k = 1}, {pass = {"main", "r"}, blend = "add", depthWrite = false,
+                                                         depthTest = false, cull = "front"})
+            scene:add(m, "c", nil, {pass = "r", blend = "add", castShadow = true, cull = "back"})
+            scene:add(m, "d", {}, {blend = "none"})
+            scene:pass("r", {target = "t"})
+            scene:target("t")
+        )", testAssets());
+        QVERIFY2(s.ok(), qPrintable(errorsOf(s)));
+        const ProceduralDrawState &plain = s.meshes[0].state;
+        QVERIFY(plain.passes.empty() && plain.blend == ProceduralDrawState::Blend::Alpha);
+        QVERIFY(plain.depthWrite && plain.depthTest && plain.castShadow);
+        QVERIFY(plain.cull == ProceduralDrawState::Cull::None);
+        QCOMPARE(s.meshes[1].textures.at("tex"), std::string("waves.png"));
+        QCOMPARE(s.meshes[1].uniforms.size(), size_t(1));
+        const ProceduralDrawState &add = s.meshes[1].state;
+        QCOMPARE(add.passes, (std::vector<std::string>{"main", "r"}));
+        QVERIFY(add.blend == ProceduralDrawState::Blend::Add && add.cull == ProceduralDrawState::Cull::Front);
+        QVERIFY(!add.depthWrite && !add.depthTest && !add.castShadow);
+        QVERIFY(s.meshes[2].state.castShadow && s.meshes[2].state.cull == ProceduralDrawState::Cull::Back);
+        QVERIFY(s.meshes[3].state.blend == ProceduralDrawState::Blend::None && s.meshes[3].state.castShadow);
+        // Counted once per scene:add, whatever the number of passes.
+        QCOMPARE(s.stats.vertexCount, size_t(4 * 24));
+
+        const char *box = "scene:add(geo.box(1,1,1), 'a', nil, ";
+        expectError(std::string(box) + "{blned = 'add'})", "unknown key 'blned'");
+        expectError(std::string(box) + "{blend = 'screen'})", "'alpha', 'add', 'none'");
+        expectError(std::string(box) + "{cull = true})", "cull");
+        expectError(std::string(box) + "{depthWrite = 0})", "true or false");
+        expectError(std::string(box) + "{pass = 3})", "pass name");
+        expectError(std::string(box) + "{pass = {}})", "at least one");
+    }
+
+    void referenceErrors()
+    {
+        const char *decls = "scene:target('t') scene:target('flat', {depth = false}) scene:target('z', {format = 'depth'}) "
+                            "scene:target('late') "
+                            "scene:pass('pt', {target = 't'}) scene:pass('pf', {target = 'flat'}) "
+                            "scene:pass('pz', {target = 'z'}) scene:pass('post', {stage = 'after'}) "
+                            "scene:pass('pl', {stage = 'after', target = 'late'}) ";
+        const auto add = [&](const char *texture, const char *state, const char *expected) {
+            const std::string src = std::string(decls) + "scene:add(geo.box(1,1,1), 'water', {s = '" + texture + "'}, "
+                                    + state + ")";
+            if (expected) {
+                expectError(src, expected);
+                expectError(src, "shader 'water'");
+            } else {
+                const ProceduralScene s = runAssets(src, testAssets());
+                QVERIFY2(s.ok(), qPrintable(errorsOf(s)));
+            }
+        };
+        add("@t", "{}", nullptr);
+        add("@t.depth", "{}", nullptr);
+        add("@z.depth", "{}", nullptr);
+        add("@flat", "{}", nullptr);
+        add("@main", "{pass = 'post'}", nullptr);
+        add("@main.depth", "{pass = {'post', 'pl'}}", nullptr);
+        add("@late", "{pass = 'post'}", "before any pass has written it");
+        add("@t", "{pass = 'nope'}", "unknown pass 'nope'");
+        add("@nope", "{}", "'@nope'");
+        add("missing.png", "{}", "unknown texture 'missing.png'");
+        add("@z", "{}", "has no colour");
+        add("@flat.depth", "{}", "has no depth");
+        add("@main", "{}", "after pass");
+        add("@main.depth", "{pass = 'pt'}", "after pass");
+        add("@main", "{pass = {'post', 'main'}}", "after pass");
+        add("@t", "{pass = 'pt'}", "its own target");
+        add("@t.depth", "{pass = {'main', 'pt'}}", "its own target");
+        add("@late", "{}", "before any pass has written it");
+        add("@z.depth", "{pass = 'pt'}", "before any pass has written it");
+
+        expectError("scene:target('t') scene:add(geo.box(1,1,1), 'water', {s = '@t'})", "before any pass has written it");
+        expectError("scene:pass('p', {target = 'gone'})", "unknown target 'gone'");
+        const ProceduralScene bare = run("scene:add(geo.box(1,1,1), 'a', {s = 'waves.png'})");
+        QVERIFY(!bare.ok() && errorsOf(bare).contains("unknown texture 'waves.png'"));
+        // A Lua error clears declarations too.
+        expectError("scene:target('t') scene:pass('p', {target = 't'}) scene:output{hdr = true} error('boom')", "boom");
+    }
+
+    void shadowLights()
+    {
+        const ProceduralScene s = run(R"(
+            scene:light{type = "spot", shadow = true}
+            scene:light{type = "directional", shadow = {size = 512, bias = 0.01, center = {1, 2, 3}, extent = 40}}
+            scene:light{type = "spot", shadow = false}
+            scene:light{type = "point"}
+        )");
+        QVERIFY2(s.ok(), qPrintable(errorsOf(s)));
+        QVERIFY(s.lights[0].shadow.enabled && !s.lights[0].shadow.hasBounds);
+        QCOMPARE(s.lights[0].shadow.size, 2048);
+        const ProceduralShadow &d = s.lights[1].shadow;
+        QVERIFY(d.enabled && d.hasBounds);
+        QCOMPARE(d.size, 512);
+        QCOMPARE(d.bias, 0.01f);
+        QCOMPARE(d.center[2], 3.f);
+        QCOMPARE(d.extent, 40.f);
+        QVERIFY(!s.lights[2].shadow.enabled && !s.lights[3].shadow.enabled);
+
+        expectError("scene:light{type = 'point', shadow = true}", "point lights");
+        expectError("scene:light{type = 'spot', shadow = 1}", "true, false or a table");
+        expectError("scene:light{type = 'spot', shadow = {res = 1}}", "unknown key 'res'");
+        expectError("scene:light{type = 'spot', shadow = {size = 255}}", "size");
+        expectError("scene:light{type = 'spot', shadow = {size = 4097}}", "size");
+        expectError("scene:light{type = 'directional', shadow = {extent = 4}}", "go together");
+        expectError("scene:light{type = 'directional', shadow = {center = {0,0,0}}}", "go together");
+        expectError("scene:light{type = 'spot', shadow = {center = {0,0,0}, extent = 4}}", "directional");
+        ProceduralBudgets b = ProceduralBudgets::forPlatform();
+        b.maxShadowLights = 1;
+        expectError("for i = 1, 2 do scene:light{type = 'spot', shadow = true} end", "shadow light budget", b);
+    }
+
+    void packageModels()
+    {
+        const auto assets = testAssets();
+        const ProceduralScene s = runAssets(R"(
+            local parts = geo.model("ship.glb")
+            assert(parts[2] and not parts[3])
+            local p, q = parts[1], parts[2]
+            assert(p.baseColor[2] == 0.25 and p.metallic == 0.25 and p.roughness == 0.75 and p.emissive[3] == 3)
+            assert(p.alpha == "mask" and p.alphaCutoff == 0.25 and p.doubleSided and q.alpha == "blend")
+            assert(p.textures.baseColor:find("^ship%.glb.0$") and p.textures.normal == nil and next(q.textures) == nil)
+            assert(p.textures.metallicRoughness == nil and p.textures.occlusion == nil and p.textures.emissive == nil)
+            assert(p.mesh:count() == 24)
+            scene:add(p.mesh, "a", {base = p.textures.baseColor, color = p.baseColor})
+        )", assets);
+        QVERIFY2(s.ok(), qPrintable(errorsOf(s)));
+        QCOMPARE(s.meshes[0].mesh.get(), assets->models.at("ship.glb")[0].mesh.get());
+        QCOMPARE(s.meshes[0].uniforms.at("color").size(), size_t(4));
+
+        expectError("geo.model('boat.glb')", "available: ship.glb");
+        const ProceduralScene none = run("geo.model('ship.glb')");
+        QVERIFY(!none.ok() && errorsOf(none).contains("available: none"));
+    }
+
+    void meshesAreCopyOnWrite()
+    {
+        const auto assets = testAssets();
+        const std::shared_ptr<const ProceduralMesh> part = assets->models.at("ship.glb")[0].mesh;
+        const std::vector<float> original = part->position;
+        const ProceduralScene s = runAssets(R"(
+            local a = geo.model("ship.glb")[1].mesh
+            a:transform(mat.translate(100, 0, 0))
+            assert(a:bounds().x == 95 and geo.model("ship.glb")[1].mesh:bounds().x == -5)
+            for _, change in ipairs{
+                function(m) m:set("position", m:get("position"):add(1)) end,
+                function(m) m:displace(0.3, 2) end,
+                function(m) m:recomputeNormals() end,
+                function(m) m:instances(buf.from({mat.translate(1, 2, 3)})) end,
+            } do
+                change(geo.model("ship.glb")[1].mesh)
+            end
+
+            local base = geo.box(2, 2, 2)
+            local copy = base:copy()
+            scene:add(base, "base")
+            scene:add(copy, "copy")
+            copy:transform(mat.translate(10, 0, 0))
+            assert(base:bounds().x == -1 and copy:bounds().x == 9)
+            scene:add(copy, "moved")
+            base:transform(mat.translate(20, 0, 0))
+            assert(copy:bounds().x == 9 and base:bounds().x == 19)
+            copy:transform(mat.translate(1, 0, 0))
+            scene:add(base, "last")
+        )", assets);
+        QVERIFY2(s.ok(), qPrintable(errorsOf(s)));
+        QCOMPARE(part->position, original);
+        QVERIFY(part->instances.empty());
+        const auto minX = [&](size_t i) {
+            std::array<float, 3> mn, mx;
+            s.meshes[i].mesh->bounds(mn, mx);
+            return mn[0];
+        };
+        QCOMPARE(s.meshes[0].mesh.get(), s.meshes[1].mesh.get());
+        QCOMPARE(minX(0), -1.f);
+        QCOMPARE(minX(2), 9.f);
+        QCOMPARE(minX(3), 19.f);
+    }
+
+    void clonesAreChargedToTheBudgets()
+    {
+        ProceduralBudgets b = ProceduralBudgets::forPlatform();
+        b.maxWork = 40; // one 24-vertex pass over a box fits, a clone plus the transform does not
+        expectError("geo.model('ship.glb')[1].mesh:transform(mat.identity())", "work budget", b);
+        QVERIFY(runAssets("for i = 1, 100 do local m = geo.model('ship.glb')[1].mesh:copy() end", testAssets(), b).ok());
+
+        b = ProceduralBudgets::forPlatform();
+        b.maxVertices = 20;
+        expectError("geo.model('ship.glb')[1].mesh:transform(mat.identity())", "vertex budget", b);
+
+        b = ProceduralBudgets::forPlatform();
+        b.nativeMemoryBytes = 16 * 1024;
+        // A box is under 1 KiB: copies share it, mutated copies each cost their own.
+        const char *keep = "local keep = {} local box = geo.box(1,1,1) for i = 1, 60 do keep[i] = box:copy()";
+        QVERIFY(run((std::string(keep) + " end").c_str(), b).ok());
+        expectError(std::string(keep) + " keep[i]:transform(mat.identity()) end", "memory budget", b);
+        // The charge outlives the userdata that made the mesh while a copy still holds it.
+        expectError("local keep = {} for i = 1, 60 do keep[i] = geo.box(1,1,1):copy() "
+                    "string.rep('x', 100000) end", "memory budget", b);
+    }
+
+    void cacheMemoisesHashesAndSharesModelMeshes()
+    {
+        const auto assets = testAssets();
+        const ProceduralMesh &part = *assets->models.at("ship.glb")[0].mesh;
+        ProceduralSceneCache cache;
+        ProceduralEvalRequest r = request("local m = geo.model('ship.glb')[1].mesh scene:add(m, 'a') scene:add(m, 'b') "
+                                          "scene:add(geo.box(time + 1, 1, 1), 'c')");
+        r.assets = assets;
+        const auto first = cache.evaluate(r);
+        QVERIFY2(first->ok(), qPrintable(errorsOf(*first)));
+        QCOMPARE(first->meshHashes[0], proceduralMeshHash(part));
+        QCOMPARE(part.hashMemo.value.load(), proceduralMeshHash(part));
+        for (size_t i = 0; i < first->meshes.size(); ++i)
+            QCOMPARE(first->meshHashes[i], proceduralMeshHash(*first->meshes[i].mesh));
+        QCOMPARE(ProceduralMesh(part).hashMemo.value.load(), std::uint64_t(0));
+
+        const size_t own = proceduralSceneBytes(*first, assets.get());
+        QVERIFY(own + part.byteSize() <= proceduralSceneBytes(*first));
+        const size_t one = cache.stats().bytes;
+        r.time = 1.0;
+        QCOMPARE(cache.evaluate(r)->meshHashes[0], first->meshHashes[0]);
+        QVERIFY(cache.stats().bytes < 2 * one - part.byteSize() / 2);
+        cache.setMaxBytes(0);
+        QCOMPARE(cache.stats().bytes, size_t(0));
+    }
+
+    void everyFeatureIsDeterministic()
+    {
+        const auto assets = testAssets();
+        const ProceduralScene a = runAssets(kEverything, assets), b = runAssets(kEverything, assets);
+        QVERIFY2(a.ok(), qPrintable(errorsOf(a)));
+        QCOMPARE(a.meshes.size(), size_t(4));
+        QCOMPARE(b.meshes.size(), a.meshes.size());
+        for (size_t i = 0; i < a.meshes.size(); ++i) {
+            const ProceduralMeshEntry &x = a.meshes[i], &y = b.meshes[i];
+            QCOMPARE(proceduralMeshHash(*x.mesh), proceduralMeshHash(*y.mesh));
+            QCOMPARE(x.shader, y.shader);
+            QVERIFY(x.uniforms == y.uniforms && x.textures == y.textures);
+            QCOMPARE(x.state.passes, y.state.passes);
+            QVERIFY(x.state.blend == y.state.blend && x.state.cull == y.state.cull);
+        }
+        QCOMPARE(a.targets.size(), size_t(1));
+        QCOMPARE(a.passes.size(), size_t(2));
+        QCOMPARE(a.passes[1].camera.normal, b.passes[1].camera.normal);
+        QCOMPARE(a.lights[0].shadow.center, b.lights[0].shadow.center);
+        QCOMPARE(a.output.exposure, 1.5f);
     }
 
     void noiseRanges()
