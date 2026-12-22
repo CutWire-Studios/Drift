@@ -148,3 +148,43 @@ jobs:
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
         run: scripts/ci/deps-mirror-upload.sh out
+
+  # The same for the Intel macOS package, from our own script: FFmpeg-Builds has no macos64 target.
+  # Pinned the same way, from the line in the summary.
+  ffmpeg-macos:
+    name: FFmpeg macos-x86_64
+    runs-on: macos-15-intel
+    timeout-minutes: 120
+    env:
+      FFMPEG_TAG: n9.1
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      # meson is dav1d's only build system; it goes in a virtualenv like the other Python tools.
+      - name: Build
+        run: |
+          third_party/fetch-pinned.sh --extract nasm-macosx "${RUNNER_TEMP}/nasm"
+          python3 -m venv "${RUNNER_TEMP}/meson-venv"
+          "${RUNNER_TEMP}/meson-venv/bin/pip" install --quiet meson
+          PATH="${RUNNER_TEMP}/nasm:${RUNNER_TEMP}/meson-venv/bin:${PATH}" \
+            OUT_DIR="${RUNNER_TEMP}/ffmpeg" third_party/build-ffmpeg-macos.sh
+
+      # FFmpeg writes its install prefix into the .pc files; the archive is unpacked elsewhere.
+      - name: Archive
+        run: |
+          sed -i '' "s|${RUNNER_TEMP}/ffmpeg|\${pcfiledir}/../..|g" "${RUNNER_TEMP}"/ffmpeg/lib/pkgconfig/*.pc
+          name="ffmpeg-${FFMPEG_TAG}-macos-x86_64-gpl-shared.tar.xz"
+          mkdir -p out
+          COPYFILE_DISABLE=1 tar -cJf "out/$name" -C "$RUNNER_TEMP" ffmpeg
+          size=$(stat -f %z "out/$name")
+          sha=$(shasum -a 512 "out/$name" | cut -d' ' -f1)
+          line="ffmpeg-builds-macos-x86_64@${FFMPEG_TAG} ${size} ${sha} https://deps.cutwire.org/${sha}"
+          { echo '```'; echo "$line"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload to the mirror
+        env:
+          R2_ENDPOINT: ${{ vars.R2_ENDPOINT }}
+          R2_BUCKET: ${{ vars.R2_BUCKET }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: scripts/ci/deps-mirror-upload.sh out
