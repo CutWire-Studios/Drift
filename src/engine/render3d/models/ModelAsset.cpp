@@ -783,12 +783,18 @@ std::shared_ptr<const ModelAsset> loadModelAsset(const QString &path, QString *w
         mat.alphaCutoff = src->alpha_cutoff;
         mat.doubleSided = src->double_sided;
 
-        if (src->normal_texture.texture || src->occlusion_texture.texture
-            || src->emissive_texture.texture
-            || (src->has_pbr_metallic_roughness
-                && src->pbr_metallic_roughness.metallic_roughness_texture.texture)) {
-            notes.append(QStringLiteral("extra material textures ignored"));
-        }
+        const auto imageOf = [&imageIndex, &notes](const cgltf_texture_view &view) {
+            if (!view.texture || !view.texture->image)
+                return -1;
+            if (view.texcoord != 0)
+                notes.append(QStringLiteral("TEXCOORD_1 ignored"));
+            return imageIndex.value(view.texture->image, -1);
+        };
+        mat.normalTexture = imageOf(src->normal_texture);
+        mat.occlusionTexture = imageOf(src->occlusion_texture);
+        mat.emissiveTexture = imageOf(src->emissive_texture);
+        if (src->has_pbr_metallic_roughness)
+            mat.metallicRoughnessTexture = imageOf(src->pbr_metallic_roughness.metallic_roughness_texture);
 
         materialIndex.insert(src, static_cast<int>(asset->materials.size()));
         asset->materials.append(mat);
@@ -875,6 +881,7 @@ std::shared_ptr<const ModelAsset> loadModelAsset(const QString &path, QString *w
 
             ModelPrimitive outPrim;
             outPrim.firstIndex = static_cast<int>(asset->indices.size());
+            outPrim.hasNormals = nrmAcc != nullptr;
             outPrim.material = 0;
             if (prim->material) {
                 const auto it = materialIndex.constFind(prim->material);

@@ -2,6 +2,7 @@
 
 #include "core/effects/Effect.h"
 #include "engine/packages/effects/EffectCatalog.h"
+#include "engine/packages/procedurals/ProceduralAssets.h"
 #include "engine/packages/procedurals/ProceduralCatalog.h"
 #include "engine/procedural/ProceduralCamera.h"
 #include "engine/procedural/ProceduralDiagnostics.h"
@@ -104,6 +105,7 @@ ProceduralEvalRequest makeEvalRequest(const ProceduralPackage &pkg, const QMap<Q
     ProceduralEvalRequest eval;
     eval.source = pkg.luaSource.toStdString();
     eval.sourceHash = pkg.sourceHash.toStdString();
+    eval.assets = proceduralAssetSet(pkg);
     eval.params = scriptParams(pkg, values);
     eval.time = double(sourceTimeUs) / 1'000'000.0;
     eval.frame = int(std::llround(eval.time * std::max(1, frameRate)));
@@ -136,7 +138,8 @@ std::shared_ptr<const ProceduralRequest> makeProceduralRequest(const BuildInput 
                                                        input.source.seed, input.exporting, &values);
 
     const std::shared_ptr<const ProceduralScene> scene = ProceduralSceneCache::shared().evaluate(eval);
-    report(input.clipId, input.source.packageId, scene, {});
+    report(input.clipId, input.source.packageId, scene,
+           proceduralAssetErrors(pkg).join(QLatin1String("; ")).toStdString());
     if (!scene->ok() || scene->meshes.empty())
         return nullptr;
 
@@ -151,6 +154,18 @@ std::shared_ptr<const ProceduralRequest> makeProceduralRequest(const BuildInput 
                 || source->contains(QLatin1String("u_audioBeat"))) {
                 request->usesGlobalAudio = true;
             }
+        }
+    }
+    for (const ProceduralMeshEntry &entry : scene->meshes) {
+        for (const auto &[sampler, texture] : entry.textures) {
+            if (texture.starts_with('@'))
+                continue;
+            const QString name = QString::fromStdString(texture);
+            if (request->textures.contains(name))
+                continue;
+            const QImage image = proceduralTexture(pkg, name);
+            if (!image.isNull())
+                request->textures.insert(name, image);
         }
     }
     request->uniforms = values;

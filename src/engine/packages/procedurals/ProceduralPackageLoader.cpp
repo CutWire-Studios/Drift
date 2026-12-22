@@ -2,9 +2,11 @@
 
 #include "engine/addons/PackageSearchPaths.h"
 #include "engine/packages/GpuPackageParse.h"
+#include "engine/packages/procedurals/ProceduralIncludes.h"
 #include "engine/procedural/ProceduralEvaluator.h"
 
 #include <QCryptographicHash>
+#include <QDateTime>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -118,6 +120,19 @@ ProceduralPackage ProceduralPackageLoader::loadPackage(const QString &packageDir
     feed(QStringLiteral("procedural.json"), manifestBytes);
     feed(QStringLiteral("main.lua"), luaBytes);
 
+    const QFileInfoList includeFiles = dir.entryInfoList({QStringLiteral("*.glsl")}, QDir::Files, QDir::Name);
+    if (includeFiles.size() > kMaxIncludeFiles)
+        return fail(pkg, errorOut, QStringLiteral("more than %1 .glsl files").arg(kMaxIncludeFiles));
+    QMap<QString, QString> includes;
+    QList<std::pair<QString, QByteArray>> includeBytes;
+    for (const QFileInfo &info : includeFiles) {
+        const auto read = readCapped(info.absoluteFilePath(), kMaxShaderBytes);
+        if (!read)
+            return fail(pkg, errorOut, read.error());
+        includes.insert(info.fileName(), QString::fromUtf8(*read));
+        includeBytes.append({info.fileName(), *read});
+    }
+
     QStringList sorted = names.values();
     std::sort(sorted.begin(), sorted.end());
     for (const QString &name : std::as_const(sorted)) {
@@ -137,12 +152,43 @@ ProceduralPackage ProceduralPackageLoader::loadPackage(const QString &packageDir
         const QByteArray &frag = *fragRead;
         feed(vertName, vert);
         feed(fragName, frag);
-        pkg.shaders.insert(name, {QString::fromUtf8(vert), QString::fromUtf8(frag)});
+        const auto vertExpanded = ProceduralIncludes::expand(QString::fromUtf8(vert), vertName, includes);
+        if (!vertExpanded)
+            return fail(pkg, errorOut, vertExpanded.error());
+        const auto fragExpanded = ProceduralIncludes::expand(QString::fromUtf8(frag), fragName, includes);
+        if (!fragExpanded)
+            return fail(pkg, errorOut, fragExpanded.error());
+        pkg.shaders.insert(name, {vertExpanded->source, fragExpanded->source, vertExpanded->files,
+                                  fragExpanded->files});
     }
-    pkg.sourceHash = QString::fromLatin1(hash.result().toHex());
+    for (const auto &[name, bytes] : std::as_const(includeBytes))
+        feed(name, bytes);
 
     pkg.thumbnailPath = GpuPackageParse::resolvePackageAsset(
         packageDir, root.thumbnail.isEmpty() ? QStringLiteral("thumbnail.webp") : root.thumbnail);
+
+    const QFileInfoList assetFiles = dir.entryInfoList(
+        {QStringLiteral("*.png"), QStringLiteral("*.jpg"), QStringLiteral("*.jpeg"), QStringLiteral("*.webp"),
+         QStringLiteral("*.glb")},
+        QDir::Files, QDir::Name);
+    const QString thumbnail = QFileInfo(pkg.thumbnailPath).canonicalFilePath();
+    qint64 assetBytes = 0;
+    for (const QFileInfo &info : assetFiles) {
+        if (!thumbnail.isEmpty() && info.canonicalFilePath() == thumbnail)
+            continue;
+        pkg.assetFiles.append({info.fileName(), info.absoluteFilePath(), info.size()});
+        assetBytes += info.size();
+        // Not the contents: the catalog scan runs at startup and would read every asset.
+        feed(info.fileName(), QByteArray::number(info.size()) + ':'
+                                  + QByteArray::number(info.lastModified().toMSecsSinceEpoch()));
+    }
+    if (pkg.assetFiles.size() > kMaxAssetFiles)
+        return fail(pkg, errorOut, QStringLiteral("more than %1 asset files").arg(kMaxAssetFiles));
+    if (assetBytes > kMaxAssetBytes) {
+        return fail(pkg, errorOut, QStringLiteral("asset files exceed the %1 MiB limit")
+                                       .arg(kMaxAssetBytes / (1024 * 1024)));
+    }
+    pkg.sourceHash = QString::fromLatin1(hash.result().toHex());
 
     pkg.valid = true;
     return pkg;

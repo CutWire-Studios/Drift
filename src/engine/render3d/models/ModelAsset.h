@@ -25,6 +25,11 @@ struct ModelMaterial
     int baseColorTexture = -1; // index into ModelAsset::images, or -1
     float metallicFactor = 1.f;
     float roughnessFactor = 1.f;
+    // Indices into ModelAsset::images, or -1. The model renderers read none of these.
+    int normalTexture = -1;
+    int metallicRoughnessTexture = -1;
+    int occlusionTexture = -1;
+    int emissiveTexture = -1;
     QVector3D emissiveFactor{0.f, 0.f, 0.f};
     AlphaMode alphaMode = AlphaMode::Opaque;
     float alphaCutoff = 0.5f;
@@ -40,6 +45,7 @@ struct ModelPrimitive
     int indexCount = 0;
     int material = 0;
     int node = -1; // rig only: the node this primitive is instanced under
+    bool hasNormals = true; // baked list only; false when every normal is the +Z placeholder
 };
 
 // --- Rig: the unbaked scene for animated files -------------------------------------------------

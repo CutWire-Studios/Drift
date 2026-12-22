@@ -14,8 +14,19 @@ namespace drift {
 
 struct ProceduralShaderPair
 {
-    QString vert;
+    QString vert; // includes already expanded
     QString frag;
+    // File name per GLSL source-string number, so "1:12" in a driver log can be named. [0] is the
+    // shader itself; empty when the shader has no #include (and so no #line directives).
+    QStringList vertFiles{};
+    QStringList fragFiles{};
+};
+
+struct ProceduralAssetFile
+{
+    QString name; // file name, the name scripts use
+    QString path;
+    qint64 size = 0;
 };
 
 struct ProceduralPackage
@@ -28,7 +39,10 @@ struct ProceduralPackage
     QList<EffectParamSpec> parameters;
     QString luaSource;
     QMap<QString, ProceduralShaderPair> shaders; // keyed by file basename, i.e. the name scene:add refers to
-    QString sourceHash;                          // hex SHA-256 over manifest, main.lua and every shader file
+    // Hex SHA-256 over manifest, main.lua, every shader and .glsl file, and each asset file's name,
+    // size and modification time.
+    QString sourceHash;
+    QList<ProceduralAssetFile> assetFiles;       // images and models, sorted by name
     std::size_t maxVertices = 0;                 // manifest value clamped to the platform budget
     std::size_t maxInstances = 0;
     QString packageDir;
@@ -45,6 +59,9 @@ constexpr qint64 kMaxManifestBytes = 256 * 1024;
 constexpr qint64 kMaxLuaBytes = 1024 * 1024;
 constexpr qint64 kMaxShaderBytes = 256 * 1024;
 constexpr int kMaxShaderPairs = 32;
+constexpr int kMaxIncludeFiles = 32;
+constexpr int kMaxAssetFiles = 32;
+constexpr qint64 kMaxAssetBytes = 64 * 1024 * 1024; // all asset files together
 
 // On failure the returned package has valid == false and errorMessage set (also copied to errorOut).
 drift::ProceduralPackage loadPackage(const QString &packageDir, QString *errorOut = nullptr);

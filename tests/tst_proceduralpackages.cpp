@@ -1,9 +1,19 @@
+#include "engine/packages/procedurals/ProceduralAssets.h"
 #include "engine/packages/procedurals/ProceduralCatalog.h"
+#include "engine/packages/procedurals/ProceduralIncludes.h"
 #include "engine/packages/procedurals/ProceduralPackageLoader.h"
 #include "engine/procedural/ProceduralEvaluator.h"
+#include "engine/render3d/models/ModelAsset.h"
+#include "engine/render3d/procedural/ProceduralClipRenderer.h"
 
+#include <QBuffer>
+#include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
+#include <QImage>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QTemporaryDir>
 #include <QtTest>
 
@@ -28,6 +38,90 @@ void makePackage(const QString &dir, const QByteArray &manifest = kManifest)
     writeFile(dir + "/main.lua", "scene:add(geo.box(1,1,1), 'main')");
     writeFile(dir + "/main.vert", "#version 330 core\nvoid main(){}");
     writeFile(dir + "/main.frag", "#version 330 core\nvoid main(){}");
+}
+
+QByteArray pngBytes(int width, int height, Qt::GlobalColor color)
+{
+    QImage image(width, height, QImage::Format_RGBA8888);
+    image.fill(color);
+    QByteArray bytes;
+    QBuffer buffer(&bytes);
+    buffer.open(QIODevice::WriteOnly);
+    image.save(&buffer, "PNG");
+    return bytes;
+}
+
+QByteArray le32(quint32 v)
+{
+    QByteArray b(4, '\0');
+    for (int i = 0; i < 4; ++i)
+        b[i] = char((v >> (8 * i)) & 0xff);
+    return b;
+}
+
+template <typename T>
+QByteArray raw(std::initializer_list<T> values)
+{
+    return QByteArray(reinterpret_cast<const char *>(values.begin()), qsizetype(values.size() * sizeof(T)));
+}
+
+// A unit quad facing glTF's +Z, as two one-triangle primitives' worth of data: mesh 0 (textured,
+// with normals) sits on a plain node and on a mirrored one, mesh 1 (no normals, BLEND) on a third.
+QByteArray quadGlb()
+{
+    const QList<QByteArray> chunks{
+        raw<float>({-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0}),
+        raw<float>({0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1}),
+        raw<float>({0, 1, 1, 1, 1, 0, 0, 0}),
+        raw<quint16>({0, 1, 2}),
+        raw<quint16>({0, 2, 3}),
+        pngBytes(2, 2, Qt::red),
+        pngBytes(4, 4, Qt::blue),
+    };
+    QByteArray bin;
+    QJsonArray views;
+    for (const QByteArray &chunk : chunks) {
+        views.append(QJsonObject{{"buffer", 0}, {"byteOffset", bin.size()}, {"byteLength", chunk.size()}});
+        bin += chunk;
+        bin += QByteArray((4 - bin.size() % 4) % 4, '\0');
+    }
+    QJsonObject root = QJsonDocument::fromJson(R"({
+      "asset": {"version": "2.0"}, "scene": 0, "scenes": [{"nodes": [0, 1, 2]}],
+      "nodes": [{"mesh": 0}, {"mesh": 0, "scale": [-1, 1, 1]}, {"mesh": 1}],
+      "meshes": [
+        {"primitives": [{"attributes": {"POSITION": 0, "NORMAL": 1, "TEXCOORD_0": 2}, "indices": 3, "material": 0}]},
+        {"primitives": [{"attributes": {"POSITION": 0}, "indices": 4, "material": 1}]}
+      ],
+      "accessors": [
+        {"bufferView": 0, "componentType": 5126, "count": 4, "type": "VEC3", "min": [-1, -1, 0], "max": [1, 1, 0]},
+        {"bufferView": 1, "componentType": 5126, "count": 4, "type": "VEC3"},
+        {"bufferView": 2, "componentType": 5126, "count": 4, "type": "VEC2"},
+        {"bufferView": 3, "componentType": 5123, "count": 3, "type": "SCALAR"},
+        {"bufferView": 4, "componentType": 5123, "count": 3, "type": "SCALAR"}
+      ],
+      "images": [{"bufferView": 5, "mimeType": "image/png"}, {"bufferView": 6, "mimeType": "image/png"}],
+      "textures": [{"source": 0}, {"source": 1}],
+      "materials": [
+        {"pbrMetallicRoughness": {"baseColorFactor": [0.5, 0.25, 1, 0.75], "metallicFactor": 0.25,
+                                  "roughnessFactor": 0.5, "baseColorTexture": {"index": 0},
+                                  "metallicRoughnessTexture": {"index": 1}},
+         "normalTexture": {"index": 1}, "occlusionTexture": {"index": 1}, "emissiveTexture": {"index": 0},
+         "emissiveFactor": [1, 0.5, 0], "alphaMode": "MASK", "alphaCutoff": 0.25, "doubleSided": true},
+        {"alphaMode": "BLEND"}
+      ]
+    })").object();
+    root.insert("bufferViews", views);
+    root.insert("buffers", QJsonArray{QJsonObject{{"byteLength", bin.size()}}});
+
+    QByteArray json = QJsonDocument(root).toJson(QJsonDocument::Compact);
+    json += QByteArray((4 - json.size() % 4) % 4, ' ');
+    return "glTF" + le32(2) + le32(quint32(12 + 8 + json.size() + 8 + bin.size())) + le32(quint32(json.size())) + "JSON"
+           + json + le32(quint32(bin.size())) + QByteArray("BIN\0", 4) + bin;
+}
+
+drift::ProceduralPackage load(const QString &dir)
+{
+    return ProceduralPackageLoader::loadPackage(dir);
 }
 
 } // namespace
@@ -164,6 +258,276 @@ private slots:
         pkg = ProceduralPackageLoader::loadPackage(dir);
         QCOMPARE(pkg.maxVertices, std::size_t(1234));
         QCOMPARE(pkg.maxInstances, std::size_t(56));
+    }
+
+    void includesExpandWithLineDirectives()
+    {
+        const QMap<QString, QString> files{
+            {"a.glsl", "#include \"b.glsl\"\nfloat a() { return b(); }\n"},
+            {"b.glsl", "float b() { return 1.0; }\n"},
+        };
+        const auto out = ProceduralIncludes::expand(
+            "#version 330 core\n#include \"a.glsl\"\n#include \"b.glsl\" // again\nvoid main(){}\n", "main.frag",
+            files);
+        QVERIFY2(out.has_value(), qPrintable(out ? QString() : out.error()));
+        QCOMPARE(out->files, (QStringList{"main.frag", "a.glsl", "b.glsl"}));
+        QCOMPARE(out->source, QString("#version 330 core\n"
+                                      "#line 2 0\n"
+                                      "#line 1 1\n"
+                                      "#line 1 2\n"
+                                      "float b() { return 1.0; }\n"
+                                      "#line 2 1\n"
+                                      "float a() { return b(); }\n"
+                                      "#line 3 0\n"
+                                      "\n"
+                                      "void main(){}\n"));
+
+        const auto bare = ProceduralIncludes::expand("// x\n#include \"b.glsl\"", "main.vert", files);
+        QVERIFY(bare.has_value());
+        QCOMPARE(bare->source, QString("#line 1 0\n \n#line 1 1\nfloat b() { return 1.0; }\n#line 3 0\n"));
+    }
+
+    void commentedIncludesLeaveSourceUntouched()
+    {
+        const QString source = "#version 330 core\n// #include \"nope.glsl\"\n/*\n#include <drift/nope.glsl>\n*/\n"
+                               "// kept \\\n#include \"nope.glsl\"\nvoid main(){}\n";
+        const auto out = ProceduralIncludes::expand(source, "main.frag", {});
+        QVERIFY2(out.has_value(), qPrintable(out ? QString() : out.error()));
+        QCOMPARE(out->source, source);
+        QVERIFY(out->files.isEmpty());
+    }
+
+    void builtinInclude()
+    {
+        const auto out = ProceduralIncludes::expand("#include <drift/normalmap.glsl>\nvoid main(){}", "main.frag", {});
+        QVERIFY(out.has_value());
+        QVERIFY(out->source.contains("vec3 driftNormalMap(vec3 n, vec3 worldPos, vec2 uv, vec3 mapSample)"));
+        QCOMPARE(out->files, (QStringList{"main.frag", "drift/normalmap.glsl"}));
+    }
+
+    void badIncludesNameFileAndLine_data()
+    {
+        QTest::addColumn<QString>("include");
+        QTest::addColumn<QString>("expected");
+        QTest::newRow("missing") << "#include \"nope.glsl\"" << "main.frag:2: unknown include \"nope.glsl\"";
+        QTest::newRow("unknown builtin") << "#include <drift/nope.glsl>" << "main.frag:2: unknown include";
+        QTest::newRow("builtin quoted") << "#include \"drift/normalmap.glsl\"" << "main.frag:2: unknown include";
+        QTest::newRow("cycle") << "#include \"loop.glsl\"" << "back.glsl:1: include cycle through \"loop.glsl\"";
+        QTest::newRow("malformed") << "#include loop.glsl" << "main.frag:2: malformed #include";
+        QTest::newRow("version") << "#include \"ver.glsl\"" << "ver.glsl:1: #version";
+    }
+    void badIncludesNameFileAndLine()
+    {
+        QFETCH(QString, include);
+        QFETCH(QString, expected);
+        QTemporaryDir tmp;
+        const QString dir = tmp.path() + "/p";
+        makePackage(dir);
+        writeFile(dir + "/loop.glsl", "#include \"back.glsl\"\n");
+        writeFile(dir + "/back.glsl", "#include \"loop.glsl\"\n");
+        writeFile(dir + "/ver.glsl", "#version 330 core\n");
+        writeFile(dir + "/main.frag", "#version 330 core\n" + include.toUtf8() + "\nvoid main(){}");
+        QString err;
+        QVERIFY(!ProceduralPackageLoader::loadPackage(dir, &err).valid);
+        QVERIFY2(err.contains(expected), qPrintable(err));
+    }
+
+    void packageShadersAreExpanded()
+    {
+        QTemporaryDir tmp;
+        const QString dir = tmp.path() + "/p";
+        makePackage(dir);
+        writeFile(dir + "/common.glsl", "const float kOne = 1.0;\n");
+        writeFile(dir + "/main.frag", "#version 330 core\n#include \"common.glsl\"\nvoid main(){}");
+        const auto pkg = load(dir);
+        QVERIFY2(pkg.valid, qPrintable(pkg.errorMessage));
+        QVERIFY(pkg.shaders["main"].frag.contains("const float kOne"));
+        QCOMPARE(pkg.shaders["main"].fragFiles, (QStringList{"main.frag", "common.glsl"}));
+        QCOMPARE(pkg.shaders["main"].vert, QString("#version 330 core\nvoid main(){}"));
+        QVERIFY(pkg.shaders["main"].vertFiles.isEmpty());
+
+        writeFile(dir + "/common.glsl", "const float kOne = 2.0;\n");
+        QVERIFY(load(dir).sourceHash != pkg.sourceHash);
+    }
+
+    void plainPackageHashIsUnchanged()
+    {
+        QTemporaryDir tmp;
+        const QString dir = tmp.path() + "/p";
+        makePackage(dir);
+        writeFile(dir + "/thumbnail.webp", "x");
+        QCryptographicHash hash(QCryptographicHash::Sha256);
+        for (const char *name : {"procedural.json", "main.lua", "main.vert", "main.frag"}) {
+            QFile file(dir + "/" + name);
+            QVERIFY(file.open(QIODevice::ReadOnly));
+            const QByteArray bytes = file.readAll();
+            hash.addData(name + QByteArray(1, '\0') + QByteArray::number(bytes.size()) + QByteArray(1, '\0') + bytes);
+        }
+        const auto pkg = load(dir);
+        QCOMPARE(pkg.sourceHash, QString::fromLatin1(hash.result().toHex()));
+        QVERIFY(pkg.assetFiles.isEmpty());
+        QVERIFY(!drift::proceduralAssetSet(pkg));
+    }
+
+    void assetFilesListedAndHashedByStat()
+    {
+        QTemporaryDir tmp;
+        const QString dir = tmp.path() + "/p";
+        makePackage(dir, R"({"id":"a","thumbnail":"thumb.png"})");
+        writeFile(dir + "/thumb.png", pngBytes(2, 2, Qt::red));
+        const QString base = load(dir).sourceHash;
+
+        writeFile(dir + "/hull.PNG", "aaaa");
+        const auto pkg = load(dir);
+        QCOMPARE(pkg.assetFiles.size(), 1);
+        QCOMPARE(pkg.assetFiles[0].name, QString("hull.PNG"));
+        QCOMPARE(pkg.assetFiles[0].size, 4);
+        QVERIFY(pkg.sourceHash != base);
+
+        QFile file(dir + "/hull.PNG");
+        QVERIFY(file.open(QIODevice::ReadWrite));
+        const QDateTime modified = file.fileTime(QFileDevice::FileModificationTime);
+        file.write("bbbb");
+        file.flush();
+        QVERIFY(file.setFileTime(modified, QFileDevice::FileModificationTime));
+        file.close();
+        QCOMPARE(load(dir).sourceHash, pkg.sourceHash);
+
+        QVERIFY(file.open(QIODevice::ReadWrite));
+        QVERIFY(file.setFileTime(modified.addSecs(5), QFileDevice::FileModificationTime));
+        file.close();
+        QVERIFY(load(dir).sourceHash != pkg.sourceHash);
+    }
+
+    void fileLimits()
+    {
+        QTemporaryDir tmp;
+        const QString dir = tmp.path() + "/p";
+        makePackage(dir);
+        for (int i = 0; i < ProceduralPackageLoader::kMaxAssetFiles; ++i)
+            writeFile(QString("%1/t%2.jpg").arg(dir).arg(i), "x");
+        QVERIFY(load(dir).valid);
+        writeFile(dir + "/more.jpeg", "x");
+        QVERIFY(load(dir).errorMessage.contains("asset files"));
+
+        const QString big = tmp.path() + "/big";
+        makePackage(big);
+        QFile file(big + "/a.glb");
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        QVERIFY(file.resize(ProceduralPackageLoader::kMaxAssetBytes + 1));
+        file.close();
+        QVERIFY(load(big).errorMessage.contains("MiB"));
+
+        const QString includes = tmp.path() + "/inc";
+        makePackage(includes);
+        for (int i = 0; i <= ProceduralPackageLoader::kMaxIncludeFiles; ++i)
+            writeFile(QString("%1/i%2.glsl").arg(includes).arg(i), "x");
+        QVERIFY(load(includes).errorMessage.contains(".glsl"));
+        QVERIFY(QFile::remove(includes + "/i0.glsl"));
+        QVERIFY(load(includes).valid);
+        writeFile(includes + "/i1.glsl", QByteArray(ProceduralPackageLoader::kMaxShaderBytes + 1, 'a'));
+        QVERIFY(load(includes).errorMessage.contains("i1.glsl"));
+    }
+
+    void modelPartsAndTextures()
+    {
+        QTemporaryDir tmp;
+        const QString dir = tmp.path() + "/p";
+        makePackage(dir);
+        writeFile(dir + "/quad.glb", quadGlb());
+        writeFile(dir + "/plate.png", pngBytes(3, 2, Qt::green));
+        const auto pkg = load(dir);
+        QVERIFY2(pkg.valid, qPrintable(pkg.errorMessage));
+
+        const auto set = drift::proceduralAssetSet(pkg);
+        QVERIFY(set);
+        QCOMPARE(drift::proceduralAssetSet(pkg), set);
+        QVERIFY(drift::proceduralAssetErrors(pkg).isEmpty());
+        QCOMPARE(set->textures, (std::set<std::string>{"plate.png", "quad.glb#0", "quad.glb#1"}));
+        QCOMPARE(set->models.size(), std::size_t(1));
+        const auto &parts = set->models.at("quad.glb");
+        QCOMPARE(parts.size(), std::size_t(3));
+
+        for (const drift::ProceduralModelPart &part : parts) {
+            const drift::ProceduralMesh &mesh = *part.mesh;
+            QCOMPARE(mesh.vertexCount(), std::size_t(3));
+            QCOMPARE(mesh.indices.size(), std::size_t(3));
+            QCOMPARE(mesh.normal.size(), std::size_t(9));
+            QCOMPARE(mesh.uv.size(), std::size_t(6));
+            const auto at = [&mesh](int corner, int axis) { return mesh.position[mesh.indices[corner] * 3 + axis]; };
+            const float cross = (at(1, 0) - at(0, 0)) * (at(2, 1) - at(0, 1))
+                                - (at(1, 1) - at(0, 1)) * (at(2, 0) - at(0, 0));
+            // Facing the viewer is -Z, in the normals and in the winding alike.
+            QVERIFY(cross < 0.f);
+            for (std::size_t v = 0; v < 3; ++v)
+                QCOMPARE(mesh.normal[v * 3 + 2], -1.f);
+        }
+
+        // glTF's (-1, -1), the bottom-left, lands at +y in the scene.
+        QCOMPARE(parts[0].mesh->position[0], -0.5f);
+        QCOMPARE(parts[0].mesh->position[1], 0.5f);
+        QCOMPARE(parts[0].mesh->uv[1], 1.f);
+
+        const drift::ProceduralModelPart &textured = parts[0];
+        QCOMPARE(textured.baseColor, (std::array<float, 4>{0.5f, 0.25f, 1.f, 0.75f}));
+        QCOMPARE(textured.metallic, 0.25f);
+        QCOMPARE(textured.roughness, 0.5f);
+        QCOMPARE(textured.emissive, (std::array<float, 3>{1.f, 0.5f, 0.f}));
+        QVERIFY(textured.alpha == drift::ProceduralModelPart::Alpha::Mask);
+        QCOMPARE(textured.alphaCutoff, 0.25f);
+        QVERIFY(textured.doubleSided);
+        QCOMPARE(textured.baseColorTexture, std::string("quad.glb#0"));
+        QCOMPARE(textured.emissiveTexture, std::string("quad.glb#0"));
+        QCOMPARE(textured.normalTexture, std::string("quad.glb#1"));
+        QCOMPARE(textured.metallicRoughnessTexture, std::string("quad.glb#1"));
+        QCOMPARE(textured.occlusionTexture, std::string("quad.glb#1"));
+        QVERIFY(parts[2].alpha == drift::ProceduralModelPart::Alpha::Blend);
+        QVERIFY(parts[2].normalTexture.empty());
+
+        QString warning;
+        QVERIFY(drift::loadModelAsset(dir + "/quad.glb", &warning));
+        QVERIFY2(!warning.contains("ignored"), qPrintable(warning));
+
+        const QImage embedded = drift::proceduralTexture(pkg, "quad.glb#1");
+        QCOMPARE(embedded.size(), QSize(4, 4));
+        QCOMPARE(embedded.format(), QImage::Format_RGBA8888);
+        QCOMPARE(embedded.pixelColor(0, 0), QColor(Qt::blue));
+        QCOMPARE(drift::proceduralTexture(pkg, "plate.png").size(), QSize(3, 2));
+        QVERIFY(drift::proceduralTexture(pkg, "quad.glb#2").isNull());
+        QVERIFY(drift::proceduralTexture(pkg, "other.png").isNull());
+
+        const auto eval = drift::procedural3d::makeEvalRequest(pkg, {}, 0, 30, {320, 180}, {}, 0, false);
+        QCOMPARE(eval.assets, set);
+    }
+
+    void brokenAssetsAreReported()
+    {
+        QTemporaryDir tmp;
+        const QString dir = tmp.path() + "/p";
+        makePackage(dir);
+        writeFile(dir + "/bad.glb", "not a model");
+        writeFile(dir + "/bad.png", "not an image");
+        const auto pkg = load(dir);
+        QVERIFY(pkg.valid);
+        const auto set = drift::proceduralAssetSet(pkg);
+        QVERIFY(set && set->models.empty() && set->textures.empty());
+        const QStringList errors = drift::proceduralAssetErrors(pkg);
+        QCOMPARE(errors.size(), 2);
+        QVERIFY2(errors[0].startsWith("bad.glb: "), qPrintable(errors[0]));
+        QVERIFY2(errors[1].startsWith("bad.png: "), qPrintable(errors[1]));
+    }
+
+    void decodedImagesAreCapped()
+    {
+        QTemporaryDir tmp;
+        const QString dir = tmp.path() + "/p";
+        makePackage(dir);
+        writeFile(dir + "/wide.png", pngBytes(drift::kMaxProceduralTextureEdge * 2, 8, Qt::red));
+        const auto pkg = load(dir);
+        const QImage image = drift::proceduralTexture(pkg, "wide.png");
+        QCOMPARE(image.size(), QSize(drift::kMaxProceduralTextureEdge, 4));
+        QVERIFY(QFile::remove(dir + "/wide.png"));
+        QCOMPARE(drift::proceduralTexture(pkg, "wide.png").cacheKey(), image.cacheKey());
     }
 
     void catalogScansAndReloads()
