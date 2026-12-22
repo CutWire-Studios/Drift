@@ -727,6 +727,37 @@ bool AppController::setProceduralVec2Param(int trackIndex, int clipIndex, const 
     return true;
 }
 
+namespace {
+
+// A package colour param stores #rrggbbaa, the same as an effect's. The eight-digit form is always
+// read that way and never as Qt's #aarrggbb, whether or not the param carries alpha — reading it
+// both ways is how one value used to give two results on a single clip. A six-digit pick keeps the
+// opacity already stored. Empty when the value is not a colour at all.
+QString normalizedPackageColor(const drift::EffectParamSpec &spec, const QString &value,
+                               const QString &current)
+{
+    if (value.size() == 9 && value.startsWith(QLatin1Char('#'))) {
+        const QColor rgb(value.left(7));
+        bool alphaOk = false;
+        value.right(2).toInt(&alphaOk, 16);
+        if (!rgb.isValid() || !alphaOk)
+            return {};
+        // A param with no alpha cannot keep the eighth and ninth digits; the colour is still read
+        // from the same end, so it does not silently become a different hue.
+        return spec.alpha ? rgb.name(QColor::HexRgb) + value.right(2).toLower()
+                          : rgb.name(QColor::HexRgb);
+    }
+    const QColor color(value);
+    if (!color.isValid())
+        return {};
+    QString stored = color.name(QColor::HexRgb);
+    if (spec.alpha)
+        stored += current.size() == 9 ? current.right(2) : QStringLiteral("ff");
+    return stored;
+}
+
+} // namespace
+
 bool AppController::setProceduralColorParam(int trackIndex, int clipIndex, const QString &key,
                                             const QString &value)
 {
@@ -741,26 +772,10 @@ bool AppController::setProceduralColorParam(int trackIndex, int clipIndex, const
     if (spec == specs.cend() || !spec->isColor())
         return false;
 
-    // Same rule as effect colours: an alpha param stores #rrggbbaa, and a six-digit pick keeps the
-    // opacity already stored.
-    QString stored;
-    if (spec->alpha && value.size() == 9 && value.startsWith(QLatin1Char('#'))) {
-        const QColor rgb(value.left(7));
-        bool alphaOk = false;
-        value.right(2).toInt(&alphaOk, 16);
-        if (!rgb.isValid() || !alphaOk)
-            return false;
-        stored = rgb.name(QColor::HexRgb) + value.right(2).toLower();
-    } else {
-        const QColor color(value);
-        if (!color.isValid())
-            return false;
-        stored = color.name(QColor::HexRgb);
-        if (spec->alpha) {
-            const QString old = clip.procedural.parameters.value(key).toString();
-            stored += old.size() == 9 ? old.right(2) : QStringLiteral("ff");
-        }
-    }
+    const QString stored =
+        normalizedPackageColor(*spec, value, clip.procedural.parameters.value(key).toString());
+    if (stored.isEmpty())
+        return false;
     if (clip.procedural.parameters.value(key).toString() == stored)
         return true;
 
@@ -2087,6 +2102,19 @@ drift::GeneratorClipResult AppController::addGeneratorClip(const QString &id, in
             }
             params.insert(param.key + QLatin1String(".x"), std::clamp(xy.at(0).toDouble(), spec->min, spec->max));
             params.insert(param.key + QLatin1String(".y"), std::clamp(xy.at(1).toDouble(), spec->min, spec->max));
+            continue;
+        }
+        // Colours went in unchecked, so a value the painter could not read was stored as given and
+        // the clip simply rendered wrong. Normalise it the way set_generator does, or refuse it.
+        if (spec != kind->parameters.cend() && spec->isColor()) {
+            const QString stored = normalizedPackageColor(*spec, param.value.toString(),
+                                                          params.value(param.key).toString());
+            if (stored.isEmpty()) {
+                out.error = tr("param \"%1\" is not a colour: \"%2\"")
+                                .arg(param.key, param.value.toString());
+                return out;
+            }
+            params.insert(param.key, stored);
             continue;
         }
         params.insert(param.key, param.value);

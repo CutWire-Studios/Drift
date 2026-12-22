@@ -6246,6 +6246,9 @@ QJsonObject McpDispatcher::opListGenerators(const ListGeneratorsArgs &)
                           {QStringLiteral("type"), spec.typeName()}};
             if (spec.isColor()) {
                 p.insert(QStringLiteral("default"), spec.defaultColorHex);
+                // Which colours carry opacity, so a caller knows where the last two digits of
+                // "#rrggbbaa" are kept and where they are dropped.
+                p.insert(QStringLiteral("alpha"), spec.alpha);
             } else if (spec.isVec2()) {
                 p.insert(QStringLiteral("min"), spec.min);
                 p.insert(QStringLiteral("max"), spec.max);

@@ -222,6 +222,7 @@ private slots:
     void authoredEffectTimeHistory();
     void proceduralAuthoringLifecycle();
     void generatorsAndScriptedText();
+    void generatorColoursReadFromOneEnd();
     void generatorPointsTakeAnArray();
     void listingOpsSurviveApply();
     void listEffectsNamesEnumOptions();
@@ -11720,6 +11721,81 @@ void McpTest::generatorsAndScriptedText()
                  .value(QStringLiteral("error")).toString(),
              QStringLiteral("not_found"));
     QVERIFY(call("set_text_script", {{QStringLiteral("clip"), textId}, {QStringLiteral("script"), QString()}}).value(QStringLiteral("ok")).toBool());
+}
+
+// A package colour is #rrggbbaa, as an effect's is. Eight digits used to be read from that end only
+// for params carrying alpha; everything else fell through to QColor, which reads #aarrggbb — so one
+// value gave two different colours on one clip. add_generator also stored colours unchecked.
+void McpTest::generatorColoursReadFromOneEnd()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    drift::mcp::McpDispatcher dispatcher(&state);
+    const auto call = [&](const char *op, const QJsonObject &args) {
+        return dispatcher.applyOne(QString::fromLatin1(op), args);
+    };
+    const auto stored = [&](const QString &id, const QString &key) {
+        const QPair<int, int> at = state.mcp()->locateClip(id);
+        return state.project()->tracks().at(at.first).clips.at(at.second)
+            .procedural.parameters.value(key).toString();
+    };
+
+    // gen.solid's colour carries alpha, gen.gradient's does not. The same eight digits must give
+    // the same hue on both; only the opacity is dropped where it cannot be kept.
+    const QString solid = call("add_generator", {{QStringLiteral("id"), QStringLiteral("gen.solid")},
+                                                 {QStringLiteral("at"), 0.0},
+                                                 {QStringLiteral("params"), QJsonObject{{QStringLiteral("color"), QStringLiteral("#80ff0000")}}}})
+                              .value(QStringLiteral("id")).toString();
+    QVERIFY(!solid.isEmpty());
+    QCOMPARE(stored(solid, QStringLiteral("color")), QStringLiteral("#80ff0000"));
+
+    const QString grad = call("add_generator", {{QStringLiteral("id"), QStringLiteral("gen.gradient")},
+                                                {QStringLiteral("at"), 20.0},
+                                                {QStringLiteral("params"), QJsonObject{{QStringLiteral("color1"), QStringLiteral("#80ff0000")}}}})
+                             .value(QStringLiteral("id")).toString();
+    QVERIFY(!grad.isEmpty());
+    QCOMPARE(stored(grad, QStringLiteral("color1")), QStringLiteral("#80ff00"));
+
+    // set_generator agrees with add_generator rather than reading the other way round.
+    QVERIFY(call("set_generator", {{QStringLiteral("clip"), grad},
+                                   {QStringLiteral("params"), QJsonObject{{QStringLiteral("color2"), QStringLiteral("#80ff0000")}}}})
+                .value(QStringLiteral("ok")).toBool());
+    QCOMPARE(stored(grad, QStringLiteral("color2")), QStringLiteral("#80ff00"));
+
+    // A six-digit pick keeps the opacity already stored on an alpha param.
+    QVERIFY(call("set_generator", {{QStringLiteral("clip"), solid},
+                                   {QStringLiteral("params"), QJsonObject{{QStringLiteral("color"), QStringLiteral("#00ff00")}}}})
+                .value(QStringLiteral("ok")).toBool());
+    QCOMPARE(stored(solid, QStringLiteral("color")), QStringLiteral("#00ff0000"));
+
+    // Junk is refused on the way in now, not stored for the painter to make nothing of.
+    QCOMPARE(call("add_generator", {{QStringLiteral("id"), QStringLiteral("gen.solid")},
+                                    {QStringLiteral("params"), QJsonObject{{QStringLiteral("color"), QStringLiteral("not a colour")}}}})
+                 .value(QStringLiteral("error")).toString(),
+             QStringLiteral("bad_args"));
+
+    // And the catalog says which colours keep opacity.
+    const QJsonArray kinds = call("list_generators", {}).value(QStringLiteral("generators")).toArray();
+    bool sawSolid = false;
+    bool sawGradient = false;
+    for (const QJsonValue &v : kinds) {
+        const QJsonObject kind = v.toObject();
+        for (const QJsonValue &pv : kind.value(QStringLiteral("params")).toArray()) {
+            const QJsonObject param = pv.toObject();
+            if (param.value(QStringLiteral("type")).toString() != QLatin1String("color"))
+                continue;
+            QVERIFY2(param.contains(QStringLiteral("alpha")),
+                     qPrintable(QJsonDocument(param).toJson(QJsonDocument::Compact)));
+            if (kind.value(QStringLiteral("id")).toString() == QLatin1String("gen.solid")) {
+                sawSolid = true;
+                QVERIFY(param.value(QStringLiteral("alpha")).toBool());
+            } else if (kind.value(QStringLiteral("id")).toString() == QLatin1String("gen.gradient")) {
+                sawGradient = true;
+                QVERIFY(!param.value(QStringLiteral("alpha")).toBool());
+            }
+        }
+    }
+    QVERIFY(sawSolid && sawGradient);
 }
 
 // list_generators reports a point as [x, y], so both ops take that form. add_generator used to

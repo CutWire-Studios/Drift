@@ -33,13 +33,15 @@ void addGeneratorsOps(QList<RegisteredOp> &ops)
         .toolbox = "generators",
         .when = "See the built-in generator clips and presets",
         .description = "Returns {generators:[{id, name, category, description, defaultDuration, params:[{key, label, type, "
-                       "min, max, default, options?}]}], presets:[{id, name, kind, duration, params?}]}. Kinds: gen.solid, gen.gradient, "
+                       "min, max, default, options?, alpha?}]}], presets:[{id, name, kind, duration, params?}]}. Kinds: gen.solid, gen.gradient, "
                        "gen.noise, gen.bars, gen.grid, gen.checker, gen.countdown, gen.particles. A preset is a kind with "
                        "starting params (particles.confetti, .fireworks, .sparks, .snow, .rain, .smoke, .magicdust, .bubbles); "
                        "its params are what it has already decided, so read them before overriding one — .fireworks "
                        "sets rainbow, which colours itself over colorStart/colorMid/colorEnd. "
-                       "Enum params take the option's index, bool params 0/1 or true/false, colours \"#rrggbb\" (or "
-                       "\"#rrggbbaa\" when the param has alpha), point params either [x, y] or the two keys \"<key>.x\" "
+                       "Enum params take the option's index, bool params 0/1 or true/false, colours \"#rrggbb\" or "
+                       "\"#rrggbbaa\" — eight digits are always alpha-last, never Qt's \"#aarrggbb\", and the "
+                       "opacity is kept only by params the reply marks alpha:true. A value that is not a colour "
+                       "fails bad_args. Point params take either [x, y] or the two keys \"<key>.x\" "
                        "and \"<key>.y\".",
         .readOnly = true,
         .idempotent = true,
