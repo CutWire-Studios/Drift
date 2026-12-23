@@ -3,6 +3,8 @@
 #include "engine/packages/procedurals/ProceduralIncludes.h"
 #include "engine/packages/procedurals/ProceduralMaterialShaders.h"
 #include "engine/packages/procedurals/ProceduralPackageLoader.h"
+#include "engine/packages/procedurals/ProceduralPackageStore.h"
+#include "engine/packages/procedurals/ProceduralSceneFile.h"
 #include "engine/procedural/ProceduralEvaluator.h"
 #include "engine/procedural/ProceduralMaterials.h"
 #include "engine/render3d/models/ModelAsset.h"
@@ -20,6 +22,11 @@
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QtTest>
+
+#ifdef Q_OS_LINUX
+#include <sys/inotify.h>
+#include <unistd.h>
+#endif
 
 namespace {
 
@@ -156,6 +163,27 @@ QString validated(const QString &validator, const QString &vert, const QString &
 drift::ProceduralPackage load(const QString &dir)
 {
     return ProceduralPackageLoader::loadPackage(dir);
+}
+
+QByteArray fileBytes(const QString &path)
+{
+    QFile file(path);
+    return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+}
+
+// What the graph library writes, as far as a package is concerned.
+QByteArray sceneFor(const QByteArray &lua, const QByteArray &note = "a")
+{
+    return "{\n  \"format\": 1,\n  \"lua\": {\"sha256\": \"" + ProceduralSceneFile::luaHash(lua).toLatin1()
+        + "\", \"generator\": 1},\n  \"nodes\": [{\"id\": \"" + note + "\"}]\n}\n";
+}
+
+// The same names, sizes and times in both folders.
+void copyTimes(const QString &from, const QString &to)
+{
+    QFile file(to);
+    QVERIFY(file.open(QIODevice::ReadWrite));
+    QVERIFY(file.setFileTime(QFileInfo(from).lastModified(), QFileDevice::FileModificationTime));
 }
 
 } // namespace
@@ -705,6 +733,300 @@ private slots:
         QCOMPARE(image.size(), QSize(drift::kMaxProceduralTextureEdge, 4));
         QVERIFY(QFile::remove(dir + "/wide.png"));
         QCOMPARE(drift::proceduralTexture(pkg, "wide.png").cacheKey(), image.cacheKey());
+    }
+
+    void overridesStandInForFiles()
+    {
+        QTemporaryDir tmp;
+        const QString dir = tmp.path() + "/p";
+        makePackage(dir);
+        const QByteArray lua = "scene:add(geo.sphere(params.size), 'main')";
+        const QByteArray manifest = R"({"id": "test.waves", "displayName": "Edited",
+            "parameters": [{"identifier": "size", "type": "float", "min": 0, "max": 10, "default": 3}]})";
+        const QStringList before = QDir(dir).entryList(QDir::Files);
+        const QByteArray luaBefore = fileBytes(dir + "/main.lua");
+
+        QString err;
+        const auto edited = ProceduralPackageLoader::loadPackage(dir, &err, {manifest, lua});
+        QVERIFY2(edited.valid, qPrintable(err));
+        QCOMPARE(edited.displayName, QString("Edited"));
+        QCOMPARE(edited.parameters.at(0).key, QString("size"));
+        QVERIFY(edited.shaders.contains("main"));
+        const auto scene = evaluated(edited);
+        QVERIFY2(scene.ok(), scene.ok() ? "" : scene.errors.front().c_str());
+        QCOMPARE(QDir(dir).entryList(QDir::Files), before);
+        QCOMPARE(fileBytes(dir + "/main.lua"), luaBefore);
+        QCOMPARE(fileBytes(dir + "/procedural.json"), QByteArray(kManifest));
+
+        // Written out, it is the same package.
+        writeFile(dir + "/main.lua", lua);
+        writeFile(dir + "/procedural.json", manifest);
+        QCOMPARE(load(dir).sourceHash, edited.sourceHash);
+
+        QVERIFY(QFile::remove(dir + "/main.lua"));
+        QVERIFY(ProceduralPackageLoader::loadPackage(dir, nullptr, {{}, lua}).valid);
+        QCOMPARE(ProceduralPackageLoader::loadPackage(dir, nullptr, {"{", lua}).valid, false);
+        QVERIFY(ProceduralPackageLoader::loadPackage(dir, nullptr, {{}, QByteArray(ProceduralPackageLoader::kMaxLuaBytes + 1, ' ')})
+                    .errorMessage.contains("main.lua exceeds"));
+        QVERIFY(ProceduralPackageLoader::loadPackage(dir, nullptr, {QByteArray(ProceduralPackageLoader::kMaxManifestBytes + 1, ' '), lua})
+                    .errorMessage.contains("procedural.json exceeds"));
+
+        writeFile(tmp.path() + "/secret.png", pngBytes(2, 2, Qt::red));
+        const QByteArray escaping = R"({"id": "test.waves", "thumbnail": "../secret.png"})";
+        QVERIFY(!ProceduralPackageStore::loadProjectPackage(dir, &err, {escaping, lua}).valid);
+        QVERIFY2(err.contains("outside its folder"), qPrintable(err));
+    }
+
+    void assetsAreDecodedOnceOverManyEdits()
+    {
+        QTemporaryDir tmp;
+        const QString dir = tmp.path() + "/p";
+        makePackage(dir);
+        writeFile(dir + "/quad.glb", quadGlb());
+        writeFile(dir + "/plate.png", pngBytes(3, 2, Qt::green));
+        const auto first = load(dir);
+        const auto set = drift::proceduralAssetSet(first);
+        QVERIFY(set);
+        const qint64 plate = drift::proceduralTexture(first, "plate.png").cacheKey();
+        const qint64 embedded = drift::proceduralTexture(first, "quad.glb#1").cacheKey();
+        QSet<QString> hashes;
+        for (int i = 0; i < 100; ++i) {
+            const auto pkg = ProceduralPackageLoader::loadPackage(
+                dir, nullptr, {{}, "scene:add(geo.box(1, 1, " + QByteArray::number(i + 1) + "), 'main')"});
+            QVERIFY(pkg.valid);
+            hashes.insert(pkg.sourceHash);
+            QCOMPARE(drift::proceduralAssetSet(pkg), set);
+            QCOMPARE(drift::proceduralTexture(pkg, "plate.png").cacheKey(), plate);
+            QCOMPARE(drift::proceduralTexture(pkg, "quad.glb#1").cacheKey(), embedded);
+        }
+        QCOMPARE(hashes.size(), 100);
+
+        writeFile(dir + "/plate.png", pngBytes(5, 2, Qt::green));
+        QCOMPARE(drift::proceduralTexture(load(dir), "plate.png").size(), QSize(5, 2));
+    }
+
+    void aFileMissingForAMomentIsReadLater()
+    {
+        QTemporaryDir tmp;
+        const QString dir = tmp.path() + "/p";
+        makePackage(dir);
+        writeFile(dir + "/plate.png", pngBytes(3, 2, Qt::green));
+        const auto pkg = load(dir);
+        QVERIFY(QFile::rename(dir + "/plate.png", dir + "/aside"));
+        QVERIFY(drift::proceduralTexture(pkg, "plate.png").isNull());
+        QVERIFY(drift::proceduralAssetSet(pkg)->textures.empty());
+        QVERIFY(QFile::rename(dir + "/aside", dir + "/plate.png"));
+        const auto edited = ProceduralPackageLoader::loadPackage(dir, nullptr, {{}, "-- edited"});
+        QCOMPARE(edited.assetHash, pkg.assetHash);
+        QCOMPARE(drift::proceduralTexture(edited, "plate.png").size(), QSize(3, 2));
+        QCOMPARE(drift::proceduralAssetSet(edited)->textures.size(), std::size_t(1));
+    }
+
+    void equalStampsInTwoFoldersAreTwoPictures()
+    {
+        QTemporaryDir tmp;
+        const QString a = tmp.path() + "/a/procedurals/p";
+        const QString b = tmp.path() + "/b/procedurals/p";
+        for (const QString &dir : {a, b})
+            makePackage(dir);
+        // A PNG and one that differs in its pixels only, so in no size.
+        writeFile(a + "/plate.png", pngBytes(1, 1, Qt::red));
+        writeFile(b + "/plate.png", pngBytes(1, 1, Qt::blue));
+        QCOMPARE(QFileInfo(a + "/plate.png").size(), QFileInfo(b + "/plate.png").size());
+        copyTimes(a + "/plate.png", b + "/plate.png");
+
+        const auto first = ProceduralPackageStore::loadProjectPackage(a);
+        const auto second = ProceduralPackageStore::loadProjectPackage(b);
+        QCOMPARE(load(a).sourceHash, load(b).sourceHash);
+        QVERIFY(first.sourceHash != second.sourceHash);
+        QVERIFY(first.assetHash != second.assetHash);
+        QCOMPARE(drift::proceduralTexture(first, "plate.png").pixelColor(0, 0), QColor(Qt::red));
+        QCOMPARE(drift::proceduralTexture(second, "plate.png").pixelColor(0, 0), QColor(Qt::blue));
+    }
+
+    void overrideLastsUntilTheFolderIsReadAgain()
+    {
+        QTemporaryDir tmp;
+        const QString library = tmp.path() + "/library";
+        const QString root = tmp.path() + "/one";
+        makePackage(library + "/lib", R"({"id": "test.lib"})");
+        makePackage(root + "/waves");
+        makePackage(tmp.path() + "/two/waves");
+        const auto cleanup = qScopeGuard([] {
+            setActiveProceduralProject({}, {});
+            unregisterProceduralProject("one");
+            unregisterProceduralProject("two");
+        });
+        reloadProceduralCatalog({library});
+        const auto edit = [](const QString &dir, const QByteArray &lua) {
+            return ProceduralPackageStore::loadProjectPackage(dir, nullptr, {{}, lua});
+        };
+        QVERIFY(!replaceProceduralPackage(edit(root + "/waves", "-- 1"))); // no project is open
+
+        setActiveProceduralProject("one", root);
+        const QString onDisk = proceduralForId("test.waves").luaSource;
+        QVERIFY(replaceProceduralPackage(edit(root + "/waves", "-- 1")));
+        QCOMPARE(proceduralForId("test.waves").luaSource, QString("-- 1"));
+        QCOMPARE(proceduralForId("test.waves", "one").luaSource, QString("-- 1"));
+        QCOMPARE(proceduralIds(), (QStringList{"test.lib", "test.waves"}));
+
+        // Work under way draws one version, whatever happens next.
+        const ProceduralCatalogPin pin("one");
+        QVERIFY(replaceProceduralPackage(edit(root + "/waves", "-- 2")));
+        QCOMPARE(proceduralForId("test.waves", pin.projectId()).luaSource, QString("-- 1"));
+        QCOMPARE(ProceduralCatalogPin(pin.projectId()).projectId().isEmpty(), false);
+
+        QVERIFY(!replaceProceduralPackage({}));
+        QVERIFY(!replaceProceduralPackage(ProceduralPackageLoader::loadPackage(root + "/waves", nullptr, {"{", {}})));
+        QVERIFY(!replaceProceduralPackage(edit(library + "/lib", "-- lib")));
+        QVERIFY(!replaceProceduralPackage(edit(tmp.path() + "/two/waves", "-- two")));
+        QVERIFY(!replaceProceduralPackage(ProceduralPackageStore::loadProjectPackage(root + "/waves", nullptr, {R"({"id": "test.other"})", {}})));
+        QCOMPARE(proceduralForId("test.waves").luaSource, QString("-- 2"));
+
+        // Another project, then back: the files again.
+        setActiveProceduralProject("two", tmp.path() + "/two");
+        QVERIFY(!replaceProceduralPackage(edit(root + "/waves", "-- late")));
+        QCOMPARE(proceduralForId("test.waves").luaSource, onDisk);
+        QCOMPARE(proceduralForId("test.waves", "one").luaSource, QString("-- 2")); // until it is opened again
+        setActiveProceduralProject("one", root);
+        QCOMPARE(proceduralForId("test.waves").luaSource, onDisk);
+
+        QVERIFY(replaceProceduralPackage(edit(root + "/waves", "-- 3")));
+        reloadProceduralCatalog({library});
+        QCOMPARE(proceduralForId("test.waves").luaSource, onDisk);
+        QCOMPARE(proceduralForId("test.waves", pin.projectId()).luaSource, QString("-- 1"));
+        QCOMPARE(fileBytes(root + "/waves/main.lua"), onDisk.toUtf8());
+    }
+
+    void sceneFileStates()
+    {
+        using ProceduralSceneFile::State;
+        QTemporaryDir tmp;
+        const QString dir = tmp.path() + "/p";
+        makePackage(dir);
+        const QString hash = load(dir).sourceHash;
+        QCOMPARE(ProceduralSceneFile::state(dir), State::Script);
+        writeFile(dir + "/main.lua", "-- one\n-- two\n");
+        writeFile(dir + "/scene.json", sceneFor("-- one\n-- two\n"));
+        QCOMPARE(ProceduralSceneFile::state(dir), State::Graph);
+        writeFile(dir + "/main.lua", "-- one\r\n-- two\r\n");
+        QCOMPARE(ProceduralSceneFile::state(dir), State::Graph);
+        writeFile(dir + "/main.lua", "-- one\n-- 2\n");
+        QCOMPARE(ProceduralSceneFile::state(dir), State::ChangedOutside);
+        for (const QByteArray &broken : {QByteArray("{"), QByteArray("{}"), QByteArray("[]"), QByteArray(),
+                                         sceneFor("-- one\n-- 2\n") + QByteArray(ProceduralSceneFile::kMaxBytes, ' ')}) {
+            writeFile(dir + "/scene.json", broken);
+            QCOMPARE(ProceduralSceneFile::state(dir), State::ChangedOutside);
+            QVERIFY(load(dir).valid);
+        }
+        // The graph is no part of what is drawn.
+        makePackage(dir);
+        QCOMPARE(load(dir).sourceHash, hash);
+        // The published test vector, so that the graph library's hash can be held against it.
+        QCOMPARE(ProceduralSceneFile::luaHash("abc"),
+                 QString("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"));
+    }
+
+    void sceneWritesAreOrdered_data()
+    {
+        QTest::addColumn<QByteArray>("manifest");
+        QTest::addColumn<QByteArray>("lua");
+        QTest::addColumn<QStringList>("order");
+        QTest::newRow("all") << QByteArray(R"({"id": "b"})") << QByteArray("-- new")
+                             << QStringList{"scene.json", "procedural.json", "main.lua"};
+        QTest::newRow("script") << QByteArray() << QByteArray("-- new") << QStringList{"scene.json", "main.lua"};
+        QTest::newRow("graph") << QByteArray() << QByteArray() << QStringList{"scene.json"};
+        QTest::newRow("manifest") << QByteArray(R"({"id": "b"})") << QByteArray()
+                                  << QStringList{"scene.json", "procedural.json", "scene.json"};
+        QTest::newRow("same script") << QByteArray(R"({"id": "b"})") << QByteArray("-- old\r\n")
+                                     << QStringList{"scene.json", "procedural.json", "main.lua", "scene.json"};
+    }
+    void sceneWritesAreOrdered()
+    {
+#ifndef Q_OS_LINUX
+        QSKIP("watches the folder with inotify");
+#else
+        QFETCH(QByteArray, manifest);
+        QFETCH(QByteArray, lua);
+        QFETCH(QStringList, order);
+        QTemporaryDir tmp;
+        const QString dir = tmp.path() + "/p";
+        makePackage(dir);
+        writeFile(dir + "/main.lua", "-- old\n");
+        writeFile(dir + "/scene.json", sceneFor("-- old\n"));
+        const QByteArray scene = sceneFor(lua.isEmpty() ? QByteArray("-- old\n") : lua, "b");
+
+        const int watch = inotify_init1(IN_NONBLOCK);
+        QVERIFY(watch >= 0);
+        const auto closeWatch = qScopeGuard([watch] { ::close(watch); });
+        QVERIFY(inotify_add_watch(watch, QFile::encodeName(dir).constData(), IN_MOVED_TO) >= 0);
+        const auto written = ProceduralSceneFile::write(
+            dir, scene, manifest.isEmpty() ? std::nullopt : std::optional(manifest), lua.isEmpty() ? std::nullopt : std::optional(lua));
+        QVERIFY2(written.has_value(), written ? "" : qPrintable(written.error()));
+
+        alignas(inotify_event) char buffer[8192];
+        const ssize_t size = ::read(watch, buffer, sizeof buffer);
+        QStringList moved;
+        for (ssize_t at = 0; at < size;) {
+            const auto *event = reinterpret_cast<const inotify_event *>(buffer + at);
+            moved.append(QString::fromUtf8(event->name));
+            at += ssize_t(sizeof(inotify_event) + event->len);
+        }
+        QCOMPARE(moved, order);
+        QCOMPARE(ProceduralSceneFile::state(dir), ProceduralSceneFile::State::Graph);
+        QCOMPARE(fileBytes(dir + "/scene.json"), scene);
+        if (!manifest.isEmpty())
+            QCOMPARE(fileBytes(dir + "/procedural.json"), manifest);
+        if (!lua.isEmpty())
+            QCOMPARE(fileBytes(dir + "/main.lua"), lua);
+        QCOMPARE(QDir(dir).entryList(QDir::Files | QDir::Hidden).size(), 5); // no temporary file stays
+#endif
+    }
+
+    void interruptedSceneWrites()
+    {
+        // Every state a crash can leave, in the order sceneWritesAreOrdered holds write() to.
+        using ProceduralSceneFile::State;
+        QTemporaryDir tmp;
+        const QString dir = tmp.path() + "/p";
+        makePackage(dir);
+        writeFile(dir + "/main.lua", "-- old");
+        writeFile(dir + "/scene.json", sceneFor("-- old"));
+        writeFile(dir + "/scene.json", sceneFor("-- new", "b"));
+        QCOMPARE(ProceduralSceneFile::state(dir), State::ChangedOutside);
+        writeFile(dir + "/procedural.json", R"({"id": "b"})");
+        QCOMPARE(ProceduralSceneFile::state(dir), State::ChangedOutside);
+
+        // Nothing goes over the script until the user has chosen the graph.
+        const QByteArray scene = sceneFor("-- newer", "c");
+        QVERIFY(!ProceduralSceneFile::write(dir, scene, {}, "-- newer"));
+        QCOMPARE(fileBytes(dir + "/main.lua"), QByteArray("-- old"));
+        QCOMPARE(fileBytes(dir + "/scene.json"), sceneFor("-- new", "b"));
+        QVERIFY(ProceduralSceneFile::write(dir, scene, {}, "-- newer", /*restore=*/true).has_value());
+        QCOMPARE(ProceduralSceneFile::state(dir), State::Graph);
+    }
+
+    void failedSceneWritesPutTheFilesBack()
+    {
+        using ProceduralSceneFile::State;
+        QTemporaryDir tmp;
+        const QString dir = tmp.path() + "/p";
+        makePackage(dir);
+        writeFile(dir + "/main.lua", "-- old");
+        const QByteArray old = sceneFor("-- old");
+        writeFile(dir + "/scene.json", old);
+
+        // Of another script, or too large: refused before anything is written.
+        QVERIFY(!ProceduralSceneFile::write(dir, sceneFor("-- other"), {}, "-- new"));
+        QVERIFY(!ProceduralSceneFile::write(dir, sceneFor("-- new"), {}, {}));
+        QVERIFY(!ProceduralSceneFile::write(dir, old + QByteArray(ProceduralSceneFile::kMaxBytes, ' '), {}, {}));
+
+        QVERIFY(QFile::remove(dir + "/procedural.json"));
+        QVERIFY(QDir().mkpath(dir + "/procedural.json/x"));
+        QVERIFY(!ProceduralSceneFile::write(dir, sceneFor("-- new"), QByteArray(kManifest), "-- new"));
+        QCOMPARE(fileBytes(dir + "/scene.json"), old);
+        QCOMPARE(fileBytes(dir + "/main.lua"), QByteArray("-- old"));
+        QCOMPARE(ProceduralSceneFile::state(dir), State::Graph);
     }
 
     void catalogScansAndReloads()
