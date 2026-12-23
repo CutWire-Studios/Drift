@@ -6,10 +6,14 @@
 #include "app/farm/RenderTask.h"
 #include "app/procedural/ProceduralAuthoringService.h"
 #include "core/project/Project.h"
+#include "core/project/SaveFileJson.h"
 #include "engine/compositor/FrameCompositor.h"
 #include "engine/compositor/GpuCompositor.h"
+#include "engine/encode/export/Exporter.h"
 #include "engine/packages/procedurals/ProceduralCatalog.h"
 #include "engine/packages/procedurals/ProceduralPackageStore.h"
+#include "engine/packages/procedurals/ProceduralTrust.h"
+#include "engine/procedural/ProceduralDiagnostics.h"
 #include "engine/project/ProjectBundle.h"
 #include "engine/project/ProjectDependencies.h"
 
@@ -96,7 +100,17 @@ private slots:
     void refusesUnsafePackages();
     void recordsAddonlessLibraryPackageAsMedia();
 
+    void sceneCodeWaitsForPermission();
+    void acceptedSceneCodeStaysAccepted();
+    void changedSceneCodeAsksAgain();
+    void ownSceneCodeNeverAsks();
+    void exportsRefuseWaitingScenes();
+    void queueRefusesCodeChangedWhileOpen();
+    void sceneCodeNoticeFollowsTheOpenProject();
+
 private:
+    // A bundle with one 3D scene clip, then a profile that has never seen its package.
+    void makeForeignProject(const QString &path);
     // What a crash of a session with `project` open leaves behind.
     bool writeRecovery(const drift::Project &project, const QString &originalPath, const QString &packagesDir) const;
     // As a new user on a new machine: nothing in the library, no unpacked projects.
@@ -192,6 +206,7 @@ void TestProjectPackages::bundleDrawsTheSameOnAnEmptyProfile()
     QVERIFY(load(app, path));
     QVERIFY(hasProcedural(QStringLiteral("user.box")));
     QVERIFY(!QFileInfo::exists(library(QStringLiteral("box"))));
+    app.projectFile()->acceptSceneCode();
     QCOMPARE(render(*app.project()), before);
 }
 
@@ -216,6 +231,7 @@ void TestProjectPackages::folderProjectCarriesItsPackages()
     AppController app(&assets);
     QVERIFY(load(app, path));
     QCOMPARE(proceduralForId(QStringLiteral("user.box")).packageDir, path + QStringLiteral("/procedurals/box"));
+    app.projectFile()->acceptSceneCode();
     if (GpuCompositor::isAvailable())
         QCOMPARE(centre(*app.project()), qRgb(0, 255, 0));
 
@@ -313,10 +329,12 @@ void TestProjectPackages::sameIdInTwoProjects()
     AssetLibrary assets;
     AppController app(&assets);
     QVERIFY(load(app, red));
+    app.projectFile()->acceptSceneCode();
     QCOMPARE(centre(*app.project()), qRgb(255, 0, 0));
     // What an export or thumbnail still running holds.
     const drift::Project snapshot = app.project()->detachedCopy();
     QVERIFY(load(app, green));
+    app.projectFile()->acceptSceneCode();
     QCOMPARE(centre(*app.project()), qRgb(0, 255, 0));
     QCOMPARE(centre(snapshot), qRgb(255, 0, 0));
     QVERIFY(load(app, red));
@@ -458,13 +476,13 @@ void TestProjectPackages::crashRecoveryKeepsPackages()
 bool TestProjectPackages::writeRecovery(const drift::Project &project, const QString &originalPath,
                                         const QString &packagesDir) const
 {
-    QJsonObject json = project.toJson();
-    json.insert(QStringLiteral("__recovery"), QJsonObject{{QStringLiteral("originalPath"), originalPath},
-                                                          {QStringLiteral("projectName"), project.name()},
-                                                          {QStringLiteral("savedAt"), QStringLiteral("2026-01-01T00:00:00")},
-                                                          {QStringLiteral("packagesDir"), packagesDir}});
-    return writeFile(m_appData + QStringLiteral("/recovery/autosave.json"),
-                     QJsonDocument(json).toJson(QJsonDocument::Compact));
+    drift::SaveParts parts;
+    parts.recovery = drift::json::wire::RecoveryMeta{};
+    parts.recovery->originalPath = originalPath;
+    parts.recovery->projectName = project.name();
+    parts.recovery->savedAt = QStringLiteral("2026-01-01T00:00:00");
+    parts.recovery->packagesDir = packagesDir;
+    return writeFile(m_appData + QStringLiteral("/recovery/autosave.json"), drift::writeProjectFile(project, parts, false));
 }
 
 void TestProjectPackages::crashRecoveryReturnsToTheProjectFolder()
@@ -663,6 +681,317 @@ void TestProjectPackages::recordsAddonlessLibraryPackageAsMedia()
     QVERIFY(drift::bundle::collectToFolder(media, {}, dest, true, {}, &remap, &undeleted).has_value());
     QVERIFY(remap.isEmpty());
     QVERIFY(QFileInfo::exists(root + QStringLiteral("/box/main.lua")));
+}
+
+void TestProjectPackages::makeForeignProject(const QString &path)
+{
+    wipeProfile();
+    QVERIFY(writePackage(library(QStringLiteral("box")), QStringLiteral("user.box"), kGreen));
+    reloadProceduralCatalog();
+    {
+        AssetLibrary assets;
+        AppController app(&assets);
+        QVERIFY(app.addProceduralClip(QStringLiteral("user.box"), -1, 0.0, {}).ok);
+        QVERIFY(save(app, path));
+    }
+    wipeProfile();
+}
+
+void TestProjectPackages::sceneCodeWaitsForPermission()
+{
+    using Service = drift::ProceduralAuthoringService;
+    const QString id = QStringLiteral("user.box");
+    const QString path = m_tmp.filePath(QStringLiteral("foreign.drift"));
+    makeForeignProject(path);
+
+    AssetLibrary assets;
+    AppController app(&assets);
+    QVERIFY(load(app, path));
+    ProjectFileController *file = app.projectFile();
+    QCOMPARE(file->untrustedSceneCount(), 1);
+    QVERIFY(file->sceneCodeNoticeVisible());
+    QVERIFY(!file->hasUnsavedChanges());
+
+    // Listed, but without anything that could run.
+    const drift::ProceduralPackage package = proceduralForId(id);
+    QVERIFY(package.valid && package.codeWithheld);
+    QVERIFY(package.luaSource.isEmpty());
+    QCOMPARE(package.shaders.keys(), QStringList{QStringLiteral("main")});
+    QVERIFY(package.shaders.first().vert.isEmpty() && package.shaders.first().frag.isEmpty());
+
+    const auto isGreen = [&] { return centre(*app.project()) == qRgb(0, 255, 0); };
+    QVERIFY(!isGreen());
+    QString clipId;
+    for (const drift::Track &track : app.project()->tracks()) {
+        for (const drift::Clip &clip : track.clips)
+            clipId = clip.id;
+    }
+    if (GpuCompositor::isAvailable()) {
+        drift::ProceduralClipReport report;
+        QVERIFY(drift::ProceduralDiagnostics::shared().clip(clipId.toStdString(), &report));
+        QVERIFY(!report.scene);
+        QVERIFY(report.error.find("permission") != std::string::npos);
+    }
+
+    const QString refused = QStringLiteral("untrusted_scene_code");
+    Service::EvaluateRequest request;
+    request.packageId = id;
+    QCOMPARE(Service::evaluate(request).code, refused);
+    QCOMPARE(Service::check(id, std::nullopt, {}).code, refused);
+    QCOMPARE(Service::update(id, std::nullopt, {{QStringLiteral("x.glsl"), QStringLiteral("//\n")}}).code, refused);
+    QCOMPARE(Service::saveToLibrary(id, true).code, refused);
+    QVERIFY(!QFileInfo::exists(library(QStringLiteral("box"))));
+    QVERIFY(Service::getSource(id).ok); // reading it is how one decides
+
+    file->dismissSceneCodeNotice();
+    QVERIFY(!file->sceneCodeNoticeVisible());
+    QCOMPARE(file->untrustedSceneCount(), 1);
+    QVERIFY(proceduralForId(id).codeWithheld);
+
+    file->acceptSceneCode();
+    QCOMPARE(file->untrustedSceneCount(), 0);
+    QVERIFY(!file->hasUnsavedChanges());
+    QVERIFY(!proceduralForId(id).codeWithheld);
+    QVERIFY(Service::evaluate(request).ok);
+    if (GpuCompositor::isAvailable())
+        QVERIFY(isGreen());
+}
+
+void TestProjectPackages::acceptedSceneCodeStaysAccepted()
+{
+    const QString path = m_tmp.filePath(QStringLiteral("remembered.drift"));
+    makeForeignProject(path);
+    {
+        AssetLibrary assets;
+        AppController app(&assets);
+        QVERIFY(load(app, path));
+        QCOMPARE(app.projectFile()->untrustedSceneCount(), 1);
+        app.projectFile()->acceptSceneCode();
+    }
+    const QByteArray stored = readAll(ProceduralTrust::storePath());
+    QVERIFY(!stored.isEmpty());
+    QVERIFY(ProceduralTrust::storePath().startsWith(m_appData));
+
+    // Only the file remembers it: without it the project asks, with it back it does not.
+    wipeProfile();
+    {
+        AssetLibrary assets;
+        AppController app(&assets);
+        QVERIFY(load(app, path));
+        QCOMPARE(app.projectFile()->untrustedSceneCount(), 1);
+    }
+    wipeProfile();
+    QVERIFY(writeFile(ProceduralTrust::storePath(), stored));
+    AssetLibrary assets;
+    AppController app(&assets);
+    QVERIFY(load(app, path));
+    QCOMPARE(app.projectFile()->untrustedSceneCount(), 0);
+    QVERIFY(!app.projectFile()->sceneCodeNoticeVisible());
+
+    // The same content in another place, written at another time.
+    app.projectFile()->folder()->saveAsFolder(QUrl::fromLocalFile(m_tmp.path()), QStringLiteral("elsewhere"));
+    const QString folder = app.projectFile()->currentProjectPath();
+    QFile lua(folder + QStringLiteral("/procedurals/box/main.lua"));
+    QVERIFY(lua.open(QIODevice::ReadWrite));
+    QVERIFY(lua.setFileTime(QDateTime::currentDateTime().addDays(-3), QFileDevice::FileModificationTime));
+    lua.close();
+    QVERIFY(QDir().rename(folder + QStringLiteral("/procedurals/box"), folder + QStringLiteral("/procedurals/renamed")));
+    app.projectFile()->newProject();
+    QVERIFY(load(app, folder));
+    QCOMPARE(proceduralForId(QStringLiteral("user.box")).packageDir, folder + QStringLiteral("/procedurals/renamed"));
+    QCOMPARE(app.projectFile()->untrustedSceneCount(), 0);
+}
+
+void TestProjectPackages::changedSceneCodeAsksAgain()
+{
+    using Service = drift::ProceduralAuthoringService;
+    const QString id = QStringLiteral("user.box");
+    QVERIFY(writePackage(library(QStringLiteral("box")), id, kGreen));
+    reloadProceduralCatalog();
+    AssetLibrary assets;
+    AppController app(&assets);
+    QVERIFY(app.addProceduralClip(id, -1, 0.0, {}).ok);
+    app.projectFile()->folder()->saveAsFolder(QUrl::fromLocalFile(m_tmp.path()), QStringLiteral("pulled"));
+    const QString folder = app.projectFile()->currentProjectPath();
+    QCOMPARE(app.projectFile()->untrustedSceneCount(), 0);
+
+    // An asset counts as much as the script does.
+    const QString picture = folder + QStringLiteral("/procedurals/box/white.png");
+    QImage other(4, 4, QImage::Format_RGB32);
+    other.fill(Qt::blue);
+    QVERIFY(other.save(picture));
+    QCOMPARE(Service::check(id, std::nullopt, {}).code, QStringLiteral("untrusted_scene_code"));
+    app.projectFile()->newProject();
+    QVERIFY(load(app, folder));
+    QCOMPARE(app.projectFile()->untrustedSceneCount(), 1);
+    app.projectFile()->acceptSceneCode();
+    QCOMPARE(app.projectFile()->untrustedSceneCount(), 0);
+
+    QFile lua(folder + QStringLiteral("/procedurals/box/main.lua"));
+    QVERIFY(lua.open(QIODevice::Append) && lua.write("\n-- from git\n") > 0);
+    lua.close();
+    app.projectFile()->newProject();
+    QVERIFY(load(app, folder));
+    QCOMPARE(app.projectFile()->untrustedSceneCount(), 1);
+    QVERIFY(proceduralForId(id).codeWithheld);
+}
+
+void TestProjectPackages::ownSceneCodeNeverAsks()
+{
+    using Service = drift::ProceduralAuthoringService;
+    const QString id = QStringLiteral("user.mine");
+    const QString path = m_tmp.filePath(QStringLiteral("mine.drift"));
+    QString root;
+    {
+        AssetLibrary assets;
+        AppController app(&assets);
+        const QMap<QString, QString> files{
+            {QStringLiteral("main.lua"), QStringLiteral("scene:add(geo.box(200, 200, 4), 'main')\n")},
+            {QStringLiteral("main.vert"), QString::fromLatin1(kVert)},
+            {QStringLiteral("main.frag"), QStringLiteral("#version 330 core\nout vec4 fragColor;\nvoid main() { fragColor = vec4(1.0); }\n")}};
+        const auto created = Service::create(QStringLiteral("mine"), {{QStringLiteral("displayName"), QStringLiteral("Mine")}}, files);
+        QVERIFY2(created.ok, qPrintable(created.message));
+        QVERIFY(!proceduralForId(id).codeWithheld);
+        const auto updated = Service::update(id, std::nullopt, {{QStringLiteral("extra.glsl"), QStringLiteral("// more\n")}});
+        QVERIFY2(updated.ok, qPrintable(updated.message));
+        app.projectFile()->packagesEdited();
+        QCOMPARE(app.projectFile()->untrustedSceneCount(), 0);
+        QVERIFY(app.addProceduralClip(id, -1, 0.0, {}).ok);
+        QVERIFY(save(app, path));
+        root = app.projectFile()->packagesRoot();
+        QVERIFY(writeRecovery(*app.project(), QString(), root));
+    }
+    {
+        AssetLibrary assets;
+        AppController app(&assets);
+        app.projectFile()->restoreAutosave();
+        QTRY_VERIFY(!app.projectFile()->projectLoadPending());
+        QVERIFY(hasProcedural(id));
+        QCOMPARE(app.projectFile()->untrustedSceneCount(), 0);
+        QVERIFY(load(app, path));
+        QCOMPARE(app.projectFile()->untrustedSceneCount(), 0);
+    }
+
+    // The library is the user's: copies of it in a project are too, also after it changes.
+    QVERIFY(writePackage(library(QStringLiteral("box")), QStringLiteral("user.box"), kRed));
+    reloadProceduralCatalog();
+    QVERIFY(!proceduralForId(QStringLiteral("user.box")).codeWithheld);
+    AssetLibrary assets;
+    AppController app(&assets);
+    QVERIFY(app.addProceduralClip(QStringLiteral("user.box"), -1, 0.0, {}).ok);
+    QVERIFY(Service::isProjectDir(proceduralForId(QStringLiteral("user.box")).packageDir));
+    QVERIFY(!proceduralForId(QStringLiteral("user.box")).codeWithheld);
+    QVERIFY(writePackage(library(QStringLiteral("box")), QStringLiteral("user.box"), kGreen));
+    reloadProceduralCatalog();
+    QVERIFY(!proceduralForId(QStringLiteral("user.box")).codeWithheld);
+}
+
+void TestProjectPackages::exportsRefuseWaitingScenes()
+{
+    const QString path = m_tmp.filePath(QStringLiteral("export.drift"));
+    makeForeignProject(path);
+    AssetLibrary assets;
+    AppController app(&assets);
+    QVERIFY(load(app, path));
+    app.projectFile()->dismissSceneCodeNotice();
+
+    drift::ExportOptions options = app.exportDefaultSettings();
+    options.targetHeight = 120;
+    options.endUs = drift::secondsToUs(0.2);
+    QVERIFY(app.exportNeedsSceneCode(options));
+    const QString output = m_tmp.filePath(QStringLiteral("refused.mp4"));
+    QSignalSpy finished(&app, &AppController::exportFinished);
+    app.exportWithSettings(QUrl::fromLocalFile(output), options, false);
+    QCOMPARE(finished.size(), 1);
+    QCOMPARE(finished.first().first().toBool(), false);
+    QVERIFY(!app.exportInProgress());
+    QVERIFY(!QFileInfo::exists(output));
+    QVERIFY(app.projectFile()->sceneCodeNoticeVisible());
+
+    // The engine refuses on its own too.
+    const auto run = Exporter::run(*app.project(), Exporter::settingsFromMap({{QStringLiteral("endUs"), 200000.0}}), output);
+    QVERIFY(!run.has_value());
+    QCOMPARE(run.error(), Exporter::sceneCodeMessage());
+
+    drift::ExportOptions audio = options;
+    audio.audioOnly = true;
+    QVERIFY(!app.exportNeedsSceneCode(audio));
+    drift::ExportOptions elsewhere = options;
+    elsewhere.startUs = drift::secondsToUs(3600.0);
+    elsewhere.endUs = drift::secondsToUs(3601.0);
+    QVERIFY(!app.exportNeedsSceneCode(elsewhere));
+
+    QTemporaryDir queueDir;
+    drift::farm::RenderQueue queue(queueDir.path());
+    queue.setSnapshotProvider([&app] { return app.exportSnapshotJson(); });
+    QVERIFY(queue.addCurrent(QUrl::fromLocalFile(output), options, QStringLiteral("local"), true).isEmpty());
+
+    // Someone who starts a render by hand asked for the code to run; it says so once.
+    if (GpuCompositor::isAvailable()) {
+        QTest::ignoreMessage(QtWarningMsg, QRegularExpression(QStringLiteral("has not been accepted on this device: user\\.box")));
+        drift::farm::RenderTask task;
+        task.projectPath = path;
+        task.outputPath = m_tmp.filePath(QStringLiteral("headless.mp4"));
+        task.settings = {{QStringLiteral("targetHeight"), 120}, {QStringLiteral("endUs"), 200000.0}};
+        const auto result = drift::farm::runTask(task, {});
+        QVERIFY2(result.error.isEmpty(), qPrintable(result.error));
+        QVERIFY(QFileInfo::exists(result.outputPath));
+        QCOMPARE(app.projectFile()->untrustedSceneCount(), 1); // not remembered
+    }
+
+    app.projectFile()->acceptSceneCode();
+    QVERIFY(!app.exportNeedsSceneCode(options));
+    QVERIFY(!queue.addCurrent(QUrl::fromLocalFile(output), options, QStringLiteral("local"), true).isEmpty());
+}
+
+void TestProjectPackages::queueRefusesCodeChangedWhileOpen()
+{
+    const QString id = QStringLiteral("user.box");
+    QVERIFY(writePackage(library(QStringLiteral("box")), id, kGreen));
+    reloadProceduralCatalog();
+    AssetLibrary assets;
+    AppController app(&assets);
+    QVERIFY(app.addProceduralClip(id, -1, 0.0, {}).ok);
+    app.projectFile()->folder()->saveAsFolder(QUrl::fromLocalFile(m_tmp.path()), QStringLiteral("queued"));
+    const QString folder = app.projectFile()->currentProjectPath();
+
+    QTemporaryDir queueDir;
+    drift::farm::RenderQueue queue(queueDir.path());
+    queue.setSnapshotProvider([&app] { return app.exportSnapshotJson(); });
+    connect(&queue, &drift::farm::RenderQueue::sceneCodeRefused, app.projectFile(),
+            &ProjectFileController::showSceneCodeNotice);
+    const QUrl output = QUrl::fromLocalFile(m_tmp.filePath(QStringLiteral("queued.mp4")));
+    const drift::ExportOptions options = app.exportDefaultSettings();
+    QVERIFY(!queue.addCurrent(output, options, QStringLiteral("local"), true).isEmpty());
+
+    QFile lua(folder + QStringLiteral("/procedurals/box/main.lua"));
+    QVERIFY(lua.open(QIODevice::Append) && lua.write("\n-- pulled while open\n") > 0);
+    lua.close();
+    QCOMPARE(app.projectFile()->untrustedSceneCount(), 0);
+    QVERIFY(queue.addCurrent(output, options, QStringLiteral("local"), true).isEmpty());
+    QCOMPARE(app.projectFile()->untrustedSceneCount(), 1);
+    QVERIFY(app.projectFile()->sceneCodeNoticeVisible());
+    app.projectFile()->acceptSceneCode();
+    QVERIFY(!queue.addCurrent(output, options, QStringLiteral("local"), true).isEmpty());
+}
+
+void TestProjectPackages::sceneCodeNoticeFollowsTheOpenProject()
+{
+    const QString path = m_tmp.filePath(QStringLiteral("notice.drift"));
+    makeForeignProject(path);
+    AssetLibrary assets;
+    AppController app(&assets);
+    ProjectFileController *file = app.projectFile();
+    QVERIFY(load(app, path));
+    file->dismissSceneCodeNotice();
+    QSignalSpy changed(file, &ProjectFileController::sceneCodeChanged);
+    file->newProject();
+    QCOMPARE(file->untrustedSceneCount(), 0);
+    QCOMPARE(changed.size(), 1);
+    // Opened again, it asks again.
+    QVERIFY(load(app, path));
+    QCOMPARE(file->untrustedSceneCount(), 1);
+    QVERIFY(file->sceneCodeNoticeVisible());
 }
 
 QTEST_MAIN(TestProjectPackages)
