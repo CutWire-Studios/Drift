@@ -964,10 +964,12 @@ The same scenes without code: a graph of nodes, from which Drift writes `main.lu
 is placed, animated, saved and shared like any other.
 
 1. `list_scene_nodes({type?, category?})` returns `{nodes:[{type, label, category, description}], conversions}`; with
-   `type` or `category` (`values`, `geometry`, `materials`, `scene`, `script`) each row also has `inputs:[{id, type, default?,
+   `type` or `category` (`values`, `geometry`, `clones`, `materials`, `scene`, `script`) each row also has `inputs:[{id, type, default?,
    min?, max?, soft, integer?, list?, required?, unit?}]`, `outputs:[{id, type}]` and
    `options:[{id, kind, default?, choices?, min?, max?}]`.
    Outputs connect to inputs of the same type, or as in `conversions:[[from, to]]`.
+   To repeat geometry, connect it and a layout (`clone_grid`, `clone_linear`, `clone_radial`, `clone_surface`, `clone_path`) to a
+   `cloner`. Effectors (`fx_*`) go between the two, `clones` in and out, and a `field_*` node into an effector's `field` limits it.
 2. `scene_graph_update({id | create:{slug, name?, start?}, ops, revision?, dry_run?})` applies 1 to 500 ops in order, all or none:
 
    | `op` | Fields |
@@ -1023,6 +1025,29 @@ edits since Drift started and is not saved.
 ```
 
 Then `add_procedural({id: "user.ball"})`, and `set_keyframe` on `proc.speed`.
+
+A wall of boxes, pushed and tinted around a point that the parameter `sweep` moves. Counts out of range are clamped, with a
+warning of code `clones` that names the node.
+
+```json
+{"op": "scene_graph_update", "args": {"create": {"slug": "wall"}, "ops": [
+  {"op": "add", "type": "box", "node": "tile", "inputs": {"width": 80, "height": 80, "depth": 80}},
+  {"op": "add", "type": "clone_grid", "node": "grid", "inputs": {"columns": 12, "rows": 7}},
+  {"op": "add", "type": "field_sphere", "node": "near", "inputs": {"radius": 400}},
+  {"op": "add", "type": "fx_plain", "node": "push", "inputs": {"position": [0, 0, -200], "rotation": [0, 90, 0]}},
+  {"op": "add", "type": "fx_color", "node": "tint", "inputs": {"color": "#ff8000"}},
+  {"op": "add", "type": "cloner", "node": "wall"},
+  {"op": "add", "type": "environment", "node": "sky"},
+  {"op": "connect", "from": "grid.clones", "to": "push.clones"},
+  {"op": "connect", "from": "near.field", "to": "push.field"},
+  {"op": "connect", "from": "push.clones", "to": "tint.clones"},
+  {"op": "connect", "from": "near.field", "to": "tint.field"},
+  {"op": "connect", "from": "tile.geometry", "to": "wall.geometry"},
+  {"op": "connect", "from": "tint.clones", "to": "wall.clones"},
+  {"op": "connect", "from": "wall.geometry", "to": "out.geometry"},
+  {"op": "connect", "from": "sky.environment", "to": "out.environment"},
+  {"op": "expose", "input": "near.center.x", "key": "sweep", "label": "Sweep", "min": -1000, "max": 1000}]}}
+```
 
 ### Generators and scripted text
 

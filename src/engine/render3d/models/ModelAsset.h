@@ -8,6 +8,7 @@
 #include <QVector3D>
 #include <QVector4D>
 
+#include <array>
 #include <cstdint>
 #include <memory>
 
@@ -101,6 +102,13 @@ struct ModelAnimation
     double durationSec = 0.0;
 };
 
+// The vertices one palette row moves, before it moves them.
+struct ModelRowBounds
+{
+    int row = 0;
+    std::array<float, 6> bounds; // min then max
+};
+
 struct ModelRig
 {
     QList<ModelNode> nodes;
@@ -120,6 +128,9 @@ struct ModelRig
     float restInvScale = 1.f;
     QVector3D restAabbMin{-0.5f, -0.5f, -0.5f};
     QVector3D restAabbMax{0.5f, 0.5f, 0.5f};
+
+    // One entry per row some vertex has a weight on. posedModelBounds makes the bounds of a pose of them.
+    QVector<ModelRowBounds> rowBounds;
 
     int vertexCount() const { return static_cast<int>(vertices.size() / 16); }
 };

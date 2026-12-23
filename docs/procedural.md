@@ -15,10 +15,20 @@ No code is needed for a scene made of shapes, materials and lights. Open the **3
 **The graph.** Boxes are nodes; wires carry shapes, materials, lights and numbers into **Output**, which is what the clip shows. A node that nothing connects to Output is dimmed and ignored.
 
 - **Add** a node with the Add button, or drag a wire from a port into empty space to see only what fits there.
-- **Connect** by dragging from one port to another. Ports of the same colour fit, and a number also fits a vector or a colour. Output and Merge grow a free port for each shape or light you plug in.
+- **Connect** by dragging from one port to another. Ports of the same colour fit; a number also fits a vector or a colour, and points fit where clones are wanted. Output and Merge grow a free port for each shape or light you plug in.
 - **Undo and redo** in the graph panels are the scene's own history, apart from the project's.
 
 **The inspector.** The **Node** tab holds every setting of the selected node. A connected input names its source and can be disconnected there. A PBR material starts with a row of presets. A Script node lists its sockets and its Lua, which applies when you leave the field or press Ctrl+Enter.
+
+**Clones.** A **Cloner** repeats the geometry in its first input at every place of the layout in its second.
+
+- **Layouts** say where: Grid layout, Row, Ring, On surface (random places on geometry) and Along path (evenly along points, for example from Points from geometry). Points go straight into a Cloner too.
+- **Effectors** go between the layout and the Cloner, one after another. Plain changes all clones alike, Step from the first to the last, Random each by its own amount, Noise in soft waves, and Color tints the clones: it multiplies the material's colour, so start from a light one. Added scale 1 doubles a clone and -1 makes it vanish.
+- **Fields** limit an effector to a ball, a box or one side of a line. Its position is measured where the layout is, before any Transform after the Cloner. Times field combines two; Invert turns one inside out. Expose the center to sweep the effect through the clones.
+- Clones can be cloned again, and a Transform before the Cloner works inside each clone, one after it on the whole group. Displace, Smooth normals, Twist, Bend and Taper change the shape inside every clone alike, not the group.
+- A device draws a limited number of clones: 100,000 on a computer, fewer on phones and on the web. What is over it is left out, with a warning on the node.
+
+**Bending shapes.** Twist, Bend and Taper need geometry with enough corners along their axis, so raise **Segments** on a Box or **Rings** on a Cylinder first.
 
 **Settings for the clip.** The diamond on an input makes it a setting of the clip and keys it at the playhead; right-click or hold it to expose without a key, or to expose one axis of a vector. The **Exposed** tab orders these settings and sets their label, group, range and default. They show in the clip's properties like any other 3D scene's parameters.
 
@@ -101,6 +111,8 @@ An edit of the graph shows in the preview at once and is written to the files a 
 Selecting a node outlines what it makes in the 3D viewport, when the clip that is selected shows the scene at the playhead. A selected Transform node also gets the viewport's gizmo: Move, Rotate and Scale change its inputs, and an input that is exposed as a parameter changes on the clip instead. An input that a wire sets has no handles. A node whose result is used in several places is moved on its first copy, and the others follow. A scene with its own camera has no gizmo and no outline, since it is not placed in the viewport's world. Deselect the node to get the clip's gizmo back.
 
 The graph of a package that waits for [permission to run](#permission-to-run) can be looked at but not edited. That goes for one of your own too when any of its files was changed outside Drift: unsaved edits of the graph wait until you choose "Run scene code".
+
+Geometry reaches a Script node as a list of parts, `{mesh = , material = , m = }`, and is returned the same way (or as a mesh). `m` places the part and is a `mat`. A cloned part also has `clones`, a mat4 buffer, and perhaps `colors`, a vec4 buffer with one for each clone: a vertex ends up at `m * clones[i] * vertex`. Return both to make clones of your own, `{mesh = geo.box(20, 20, 20), clones = clone.linear(5, {30, 0, 0})}`; leave `mesh:instances` to the graph, since a Cloner drops the instances of a mesh.
 
 Tools build graphs with `list_scene_nodes`, `scene_graph_update`, `scene_graph_get` and `scene_to_script`; see [MCP.md](MCP.md#scene-graph).
 
@@ -253,6 +265,7 @@ Lua 5.4, sandboxed. Available libraries: base, `table`, `string`, `math`, `utf8`
 | `params` | the resolved parameter values, typed as in the table above |
 | `seed` | the clip's integer seed |
 | `canvas` | `{w, h}`, the project size in pixels |
+| `limits` | `{instances}`, the number of clones a scene may draw on this device (see [Budgets](#budgets)) |
 | `camera` | read-only: `eye`, `right`, `up`, `forward` (vec3 tables), `fov` (radians, vertical), `near`, `far`, `view`, `proj` (`mat`). It is the Camera clip covering the procedural clip, or the default flat 2D camera |
 | `scene` | the output; see below |
 | `geo`, `buf`, `mat`, `noise`, `rand`, `clone`, `field` | the libraries below |

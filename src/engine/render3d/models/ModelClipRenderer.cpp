@@ -111,4 +111,33 @@ std::shared_ptr<const ModelDrawRequest> makeDrawRequest(const RenderRequest &req
     return out;
 }
 
+QMatrix4x4 modelDrawWorld(const ModelDrawRequest &request, const QSizeF &canvas, bool posed)
+{
+    const ModelAsset &asset = *request.asset;
+    if (request.placement == ModelPlacement::TextBlock && asset.rig) {
+        return textClipWorld(request.rect, request.rotation, request.pose3d, asset.rig->restCentre,
+                             asset.rig->restInvScale, request.blockScale);
+    }
+    QVector3D aabbMin = asset.aabbMin;
+    QVector3D aabbMax = asset.aabbMax;
+    if (posed)
+        modelClipBounds(asset, &aabbMin, &aabbMax);
+    return modelClipWorld(request.rect, request.rotation, request.pose3d, aabbMin, aabbMax,
+                          request.canvas.isEmpty() ? canvas : request.canvas, request.params.scale,
+                          request.params.scaleZ);
+}
+
+bool modelDrawBounds(const ModelDrawRequest &request, std::array<float, 6> *bounds)
+{
+    if (!request.asset)
+        return false;
+    if (request.asset->rig && request.pose)
+        return posedModelBounds(*request.asset->rig, request.pose->palette, bounds);
+    QVector3D low;
+    QVector3D high;
+    modelClipBounds(*request.asset, &low, &high);
+    *bounds = {low.x(), low.y(), low.z(), high.x(), high.y(), high.z()};
+    return true;
+}
+
 } // namespace drift::model3d

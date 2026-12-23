@@ -95,6 +95,10 @@ void TestSceneGraphMapping::numberConnectsToVectorAndColor()
     QVERIFY(portsCompatible(QStringLiteral("float"), QStringLiteral("color")));
     QVERIFY(!portsCompatible(QStringLiteral("vec3"), QStringLiteral("float")));
     QVERIFY(!portsCompatible(QStringLiteral("geometry"), QStringLiteral("material")));
+    QVERIFY(portsCompatible(portType(SocketType::Points), portType(SocketType::Clones)));
+    QVERIFY(!portsCompatible(portType(SocketType::Clones), portType(SocketType::Points)));
+    QVERIFY(!portsCompatible(portType(SocketType::Clones), portType(SocketType::Geometry)));
+    QVERIFY(!portsCompatible(portType(SocketType::Number), portType(SocketType::Field)));
     QVERIFY(canWire(defaults(), QStringLiteral("clock"), QStringLiteral("time"), QStringLiteral("spin"),
                     QStringLiteral("scale")));
 }
@@ -157,6 +161,11 @@ void TestSceneGraphMapping::catalogHasNoOutput()
     for (const auto &entry : entries) {
         QVERIFY(entry.type != QLatin1String("output"));
         QVERIFY(!entry.category.isEmpty());
+        QVERIFY(!entry.keywords.isEmpty() || nodeDef(entry.type)->keywords.isEmpty());
+        for (const auto &ports : {entry.inputs, entry.outputs}) {
+            for (const auto &port : ports)
+                QVERIFY2(!portTypeLabel(port.type).isEmpty(), qPrintable(entry.type + QLatin1Char('.') + port.id));
+        }
     }
 }
 

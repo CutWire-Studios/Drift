@@ -940,6 +940,7 @@ add_library(driftscenegraph STATIC
     src/app/scenegraph/SceneOps.cpp
     src/app/scenegraph/SceneEmit.h
     src/app/scenegraph/SceneEmit.cpp
+    src/app/scenegraph/SceneEmitClones.cpp
     src/app/scenegraph/SceneEmitText.cpp
     src/app/scenegraph/SceneCompiler.h
     src/app/scenegraph/SceneCompiler.cpp
@@ -1211,6 +1212,8 @@ add_library(driftengine ${DRIFT_LIB_TYPE}
     src/engine/render3d/scene/SceneCamera3d.cpp
     src/engine/render3d/scene/SceneLights.h
     src/engine/render3d/scene/SceneLights.cpp
+    src/engine/render3d/scene/ShadowMaps.h
+    src/engine/render3d/scene/ShadowMaps.cpp
     src/engine/compositor/PreviewSnap.h
     src/engine/render3d/scene/EditorView3d.h
     src/engine/render3d/scene/EditorView3d.cpp

@@ -17,6 +17,7 @@
 #include "engine/render3d/scene/EditorView3d.h"
 #include "engine/render3d/scene/SceneCamera3d.h"
 #include "ui/manip/DragSession.h"
+#include "engine/render3d/procedural/ProceduralTrace.h"
 #include "ui/preview/PreviewController.h"
 
 #include <QJsonDocument>
@@ -153,6 +154,8 @@ private slots:
     void nodeGizmoWritesExposedInputsToTheClip();
     void nodeGizmoDragIsOneStepOrNone();
     void nodeGizmoIsOnlyThereWhenItCanWork();
+    void gizmoAndOutlineWithACloner();
+    void clonesOverTheLimitWarn();
 
 private:
     struct App
@@ -1269,6 +1272,97 @@ void TestSceneGraph::nodeGizmoDragIsOneStepOrNone()
     app.graph->undo(); // the second drag, which began where the first one had left it
     app.graph->undo();
     QCOMPARE(app.graph->document(), before);
+}
+
+// The Transform "inner" is inside the clones, "mid" moves all of them.
+void TestSceneGraph::gizmoAndOutlineWithACloner()
+{
+    Nested app;
+    QVERIFY(app.make());
+    const auto add = [](const char *type, const char *id, const QVariantMap &inputs = {}) {
+        SceneOp op;
+        op.kind = SceneOp::Kind::Add;
+        op.type = QLatin1String(type);
+        op.node = QLatin1String(id);
+        op.inputs = inputs;
+        return op;
+    };
+    const EditResult built = app.graph->apply({add("clone_linear", "row", {{QStringLiteral("count"), 3}, {QStringLiteral("step"), QVariantList{400.0, 0.0, 0.0}}}),
+                                               add("cloner", "many"), connectTo("inner.geometry", "many.geometry"), connectTo("row.clones", "many.clones"),
+                                               connectTo("many.geometry", "mid.geometry")});
+    QVERIFY2(built.ok(), qPrintable(built.message));
+    const auto places = [&] {
+        QList<QVector3D> out;
+        const auto request = app.draw();
+        if (!request || request->scene->meshes.empty())
+            return out;
+        const drift::ProceduralMeshEntry &entry = request->scene->meshes.front();
+        for (std::size_t i = 0; i < entry.mesh->instanceCount(); ++i)
+            out.append((request->model * QMatrix4x4(entry.transform.data()).transposed() * QMatrix4x4(&entry.mesh->instances[i * 16]).transposed()).map(QVector3D()));
+        return out;
+    };
+    app.state.preview()->setGizmoTool(QStringLiteral("move"));
+    for (const char *node : {"inner", "mid"}) {
+        app.graph->setSelection({QLatin1String(node)});
+        const QList<QVector3D> from = places();
+        QCOMPARE(from.size(), 3);
+
+        // One outline around all of the clones.
+        const std::vector<std::string> selected{node};
+        const QList<drift::ProceduralNodeBox> boxes = drift::proceduralNodeBoxes(*app.draw()->scene, selected);
+        QCOMPARE(boxes.size(), 1);
+        QVERIFY2((boxes.first().max - boxes.first().min).x() > 800, node);
+
+        QCOMPARE(app.box().kind, QStringLiteral("sceneNode"));
+        // On the first clone for the one inside, on the origin of the group for the other.
+        const QVector3D handle = qstrcmp(node, "inner") == 0 ? from.first() : app.world();
+        const QPointF off = app.state.preview()->gizmoGeometry(app.box(), 1.0, 1.0, 1).origin - app.onScreen(handle);
+        QVERIFY2(std::hypot(off.x(), off.y()) < 0.5, qPrintable(QStringLiteral("%1 %2").arg(off.x()).arg(off.y())));
+        const QVector3D by(120, 0, 0);
+        app.drag("move", "x", handle, handle + by);
+        app.state.drag()->commit();
+        const QList<QVector3D> to = places();
+        QCOMPARE(to.size(), 3);
+        for (int i = 0; i < 3; ++i)
+            QVERIFY2((to.at(i) - from.at(i) - by).length() < 0.5f, node);
+    }
+}
+
+void TestSceneGraph::clonesOverTheLimitWarn()
+{
+    App app;
+    SceneGraphSession *ball = app.ball();
+    QVERIFY(ball);
+    SceneOp number;
+    number.kind = SceneOp::Kind::Add;
+    number.type = QStringLiteral("number");
+    number.node = QStringLiteral("n");
+    number.inputs = {{QStringLiteral("value"), 0.0}};
+    SceneOp row = number;
+    row.type = QStringLiteral("clone_linear");
+    row.node = QStringLiteral("row");
+    row.inputs.clear();
+    SceneOp cloner = row;
+    cloner.type = QStringLiteral("cloner");
+    cloner.node = QStringLiteral("many");
+    QVERIFY(ball->apply({number, row, cloner, connectTo("n.value", "row.count"), connectTo("row.clones", "many.clones"),
+                         connectTo("spin.geometry", "many.geometry"), connectTo("many.geometry", "out.geometry")}).ok());
+    ball->settle();
+    QVERIFY(ball->errors().isEmpty());
+    const auto clones = [&] {
+        QStringList out;
+        const QList<NodeError> warnings = ball->warnings();
+        for (const NodeError &w : warnings) {
+            if (w.code == QLatin1String("clones"))
+                out.append(w.node + QLatin1String(": ") + w.message);
+        }
+        return out;
+    };
+    QCOMPARE(clones().size(), 1);
+    QVERIFY2(clones().first().startsWith(QLatin1String("row: a count of ")), qPrintable(clones().first()));
+    QVERIFY(ball->apply({setInput("n", "value", 4)}).ok());
+    ball->settle();
+    QVERIFY(clones().isEmpty());
 }
 
 void TestSceneGraph::nodeGizmoIsOnlyThereWhenItCanWork()

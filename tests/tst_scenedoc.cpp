@@ -274,7 +274,7 @@ void TestSceneDoc::keepsWhatItDoesNotKnow()
   "format": 1,
   "lua": {"sha256": "", "generator": 7},
   "nodes": [
-    {"id": "cloner", "type": "cloner", "x": 1, "y": 2, "inputs": {"count": [1, {"a": null}], "mode": "\u0001x"}, "options": {"deep": {"er": [true, 1.5]}}, "color": "red"},
+    {"id": "cloner", "type": "teapot", "x": 1, "y": 2, "inputs": {"count": [1, {"a": null}], "mode": "\u0001x"}, "options": {"deep": {"er": [true, 1.5]}}, "color": "red"},
     {"id": "out", "type": "output", "x": 0, "y": 0, "inputs": {"bloom": 3}, "options": {"grain": 0.5}}
   ],
   "links": [
@@ -983,7 +983,7 @@ void TestSceneDoc::registryIsConsistent()
             QVERIFY(checkOption(o, o.def));
         }
     }
-    QCOMPARE(types.size(), 36);
+    QCOMPARE(types.size(), 53);
 }
 
 void TestSceneDoc::everyMaterialParameterHasARange()

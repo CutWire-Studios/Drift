@@ -27,7 +27,7 @@ struct NodeError
     QString input; // an input or option of the node, when one is to blame
     // compile(): "unknown_type", "unknown_socket", "type_mismatch", "cycle", "bad_value",
     // "missing_asset", "syntax", "limit"; warnings "unconnected", "lights", "own_camera".
-    // locateError(): "script", "budget", "deadline".
+    // locateError(): "script", "budget", "deadline". A run: the warning "clones".
     QString code;
     QString message;
     int line = 0; // in a Script node's code, from 1

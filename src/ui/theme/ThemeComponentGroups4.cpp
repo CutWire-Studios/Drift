@@ -1294,6 +1294,8 @@ QColor ThemeGroupPortItem::colorFor(const QString &key, const QColor &fallback) 
         return m_bool;
     if (key == QLatin1StringView("camera"))
         return m_camera;
+    if (key == QLatin1StringView("clones"))
+        return m_clones;
     if (key == QLatin1StringView("color"))
         return m_color;
     if (key == QLatin1StringView("environment"))
@@ -1335,6 +1337,7 @@ QStringList ThemeGroupPortItem::keys() const
         QStringLiteral("audio"),
         QStringLiteral("borderWidth"),
         QStringLiteral("camera"),
+        QStringLiteral("clones"),
         QStringLiteral("color"),
         QStringLiteral("environment"),
         QStringLiteral("field"),
@@ -1359,6 +1362,7 @@ void ThemeGroupPortItem::load(const QVariantMap &group)
     dirty |= assign(m_audio, group.value(QStringLiteral("audio")));
     dirty |= assign(m_borderWidth, group.value(QStringLiteral("borderWidth")));
     dirty |= assign(m_camera, group.value(QStringLiteral("camera")));
+    dirty |= assign(m_clones, group.value(QStringLiteral("clones")));
     dirty |= assign(m_color, group.value(QStringLiteral("color")));
     dirty |= assign(m_environment, group.value(QStringLiteral("environment")));
     dirty |= assign(m_field, group.value(QStringLiteral("field")));

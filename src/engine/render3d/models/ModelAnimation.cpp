@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
+#include <vector>
 
 namespace drift {
 
@@ -30,6 +32,9 @@ QMatrix4x4 localMatrix(const ModelNode &node, const QVector3D &t, const QQuatern
     m.scale(s);
     return m;
 }
+
+constexpr float kInf = std::numeric_limits<float>::infinity();
+constexpr std::array<float, 6> kNoBounds{kInf, kInf, kInf, -kInf, -kInf, -kInf};
 
 } // namespace
 
@@ -202,6 +207,57 @@ ModelPose evaluateModelPose(const ModelRig &rig, int animIndex, double tSec)
         }
     }
     return pose;
+}
+
+QVector<ModelRowBounds> modelRowBounds(const ModelRig &rig)
+{
+    std::vector<std::array<float, 6>> rows(size_t(std::max(0, rig.paletteSize)), kNoBounds);
+    const float *v = rig.vertices.constData();
+    for (int i = 0; i < rig.vertexCount(); ++i, v += kRigVertStride) {
+        for (int k = 0; k < 4; ++k) {
+            const int row = int(v[8 + k]);
+            if (v[12 + k] <= 0.f || row < 0 || row >= rig.paletteSize)
+                continue;
+            std::array<float, 6> &box = rows[size_t(row)];
+            for (size_t axis = 0; axis < 3; ++axis) {
+                box[axis] = std::min(box[axis], v[axis]);
+                box[3 + axis] = std::max(box[3 + axis], v[axis]);
+            }
+        }
+    }
+    QVector<ModelRowBounds> out;
+    for (size_t row = 0; row < rows.size(); ++row) {
+        if (rows[row][0] <= rows[row][3])
+            out.append({int(row), rows[row]});
+    }
+    out.squeeze();
+    return out;
+}
+
+bool posedModelBounds(const ModelRig &rig, const QVector<QMatrix4x4> &palette, std::array<float, 6> *bounds)
+{
+    std::array<float, 6> all = kNoBounds;
+    for (const ModelRowBounds &from : rig.rowBounds) {
+        if (from.row >= palette.size())
+            continue;
+        const float *m = palette[from.row].constData(); // column by column
+        for (size_t axis = 0; axis < 3; ++axis) {
+            float low = m[12 + axis];
+            float high = low;
+            for (size_t c = 0; c < 3; ++c) {
+                const float a = m[c * 4 + axis] * from.bounds[c];
+                const float b = m[c * 4 + axis] * from.bounds[3 + c];
+                low += std::min(a, b);
+                high += std::max(a, b);
+            }
+            all[axis] = std::min(all[axis], low);
+            all[3 + axis] = std::max(all[3 + axis], high);
+        }
+    }
+    if (!std::all_of(all.begin(), all.end(), [](float v) { return std::isfinite(v); }))
+        return false;
+    *bounds = all;
+    return true;
 }
 
 int64_t modelAnimationDurationUs(const ModelAsset &asset, int animIndex)

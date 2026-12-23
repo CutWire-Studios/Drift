@@ -161,6 +161,46 @@ SocketDef position(const char *id, const char *label, const std::array<double, 3
     return vec3(id, label, def, {-2000.0, 2000.0}, 1.0, "px");
 }
 
+// Cells along each axis: a deformer only moves vertices that are there.
+SocketDef cells(const char *id, const char *label)
+{
+    SocketDef s = vec3(id, label, {1.0, 1.0, 1.0}, {1.0, 100.0}, 1.0);
+    s.min = 1.0;
+    s.max = 1000.0;
+    s.integer = true;
+    return s;
+}
+
+// The evaluation clamps what a wire or a parameter brings to what the device draws.
+SocketDef cloneCount(const char *id, const char *label, int def, int softMax)
+{
+    SocketDef s = integer(id, label, def, 1, 100000);
+    s.softMax = softMax;
+    return s;
+}
+
+SocketDef angle(const char *id, const char *label, double def)
+{
+    return number(id, label, {def, {-360.0, 360.0}, 1.0, {-kInf, kInf}, "°"});
+}
+
+SocketDef seedIn()
+{
+    SocketDef s = integer("seed", QT_TRANSLATE_NOOP("SceneGraph", "Seed"), 0, 0, 1000000);
+    s.softMax = 100.0;
+    return s;
+}
+
+SocketDef clonesSocket()
+{
+    return socket("clones", QT_TRANSLATE_NOOP("SceneGraph", "Clones"), SocketType::Clones);
+}
+
+OptionDef alignOption(const char *label)
+{
+    return option("align", label, OptionKind::Toggle, true);
+}
+
 OptionDef noiseKind()
 {
     return choice("kind", QT_TRANSLATE_NOOP("SceneGraph", "Kind"), QStringLiteral("perlin"),
@@ -409,6 +449,13 @@ QList<NodeDef> geometryNodes()
     const QString category = QStringLiteral("geometry");
     const QString make = QStringLiteral("emerald");
     const QString change = QStringLiteral("cyan");
+    // Parts of the length, from the end that stays.
+    const SocketDef deformFrom = number("from", QT_TRANSLATE_NOOP("SceneGraph", "Begins at"), {0.0, {0.0, 1.0}, 0.01});
+    const SocketDef deformTo = number("to", QT_TRANSLATE_NOOP("SceneGraph", "Ends at"), {1.0, {0.0, 1.0}, 0.01});
+    const OptionDef deformAxis = choice("axis", QT_TRANSLATE_NOOP("SceneGraph", "Axis"), QStringLiteral("y"),
+                                        {item("x", QT_TRANSLATE_NOOP("SceneGraph", "X")), item("y", QT_TRANSLATE_NOOP("SceneGraph", "Y")),
+                                         item("z", QT_TRANSLATE_NOOP("SceneGraph", "Z"))});
+    const OptionDef deformFlip = option("flip", QT_TRANSLATE_NOOP("SceneGraph", "Hold the other end"), OptionKind::Toggle, false);
     return {
         {QStringLiteral("plane"), english(QT_TRANSLATE_NOOP("SceneGraph", "Plane")), category,
          english(QT_TRANSLATE_NOOP("SceneGraph", "A flat rectangle facing the viewer")), make,
@@ -419,7 +466,7 @@ QList<NodeDef> geometryNodes()
         {QStringLiteral("box"), english(QT_TRANSLATE_NOOP("SceneGraph", "Box")), category,
          english(QT_TRANSLATE_NOOP("SceneGraph", "A box with sharp edges")), make, {QStringLiteral("cube")},
          {pixels("width", QT_TRANSLATE_NOOP("SceneGraph", "Width"), 240, 2000), pixels("height", QT_TRANSLATE_NOOP("SceneGraph", "Height"), 240, 2000),
-          pixels("depth", QT_TRANSLATE_NOOP("SceneGraph", "Depth"), 240, 2000)},
+          pixels("depth", QT_TRANSLATE_NOOP("SceneGraph", "Depth"), 240, 2000), cells("segments", QT_TRANSLATE_NOOP("SceneGraph", "Segments"))},
          {geometryOut()}, {}, emitBox},
         {QStringLiteral("sphere"), english(QT_TRANSLATE_NOOP("SceneGraph", "Sphere")), category,
          english(QT_TRANSLATE_NOOP("SceneGraph", "A ball")), make, {QStringLiteral("ball"), QStringLiteral("globe")},
@@ -429,7 +476,7 @@ QList<NodeDef> geometryNodes()
         {QStringLiteral("cylinder"), english(QT_TRANSLATE_NOOP("SceneGraph", "Cylinder")), category,
          english(QT_TRANSLATE_NOOP("SceneGraph", "An upright cylinder with caps")), make, {QStringLiteral("tube"), QStringLiteral("disc")},
          {pixels("radius", QT_TRANSLATE_NOOP("SceneGraph", "Radius"), 100, 1000), pixels("height", QT_TRANSLATE_NOOP("SceneGraph", "Height"), 240, 2000),
-          integer("segments", QT_TRANSLATE_NOOP("SceneGraph", "Segments"), 48, 3, 512)},
+          integer("segments", QT_TRANSLATE_NOOP("SceneGraph", "Segments"), 48, 3, 512), integer("rings", QT_TRANSLATE_NOOP("SceneGraph", "Rings"), 1, 1, 1000)},
          {geometryOut()}, {}, emitCylinder},
         {QStringLiteral("torus"), english(QT_TRANSLATE_NOOP("SceneGraph", "Torus")), category,
          english(QT_TRANSLATE_NOOP("SceneGraph", "A ring lying flat")), make, {QStringLiteral("ring"), QStringLiteral("donut")},
@@ -496,6 +543,30 @@ QList<NodeDef> geometryNodes()
           integer("octaves", QT_TRANSLATE_NOOP("SceneGraph", "Detail"), 2, 1, 8),
           vec3("offset", QT_TRANSLATE_NOOP("SceneGraph", "Offset"), {0.0, 0.0, 0.0}, {-10.0, 10.0}, 0.01)},
          {geometryOut()}, {noiseKind()}, emitDisplace},
+        {QStringLiteral("twist"), english(QT_TRANSLATE_NOOP("SceneGraph", "Twist")), category,
+         english(QT_TRANSLATE_NOOP("SceneGraph", "Turns geometry about an axis, more and more along it. Needs segments along the axis")), change,
+         {QStringLiteral("deform"), QStringLiteral("screw"), QStringLiteral("spiral")},
+         {geometryIn(),
+          angle("angle", QT_TRANSLATE_NOOP("SceneGraph", "Angle"), 90.0),
+          deformFrom,
+          deformTo},
+         {geometryOut()}, {deformAxis, deformFlip}, emitTwist},
+        {QStringLiteral("bend"), english(QT_TRANSLATE_NOOP("SceneGraph", "Bend")), category,
+         english(QT_TRANSLATE_NOOP("SceneGraph", "Bends geometry into an arc. Needs segments along the axis")), change,
+         {QStringLiteral("deform"), QStringLiteral("curve"), QStringLiteral("arc")},
+         {geometryIn(),
+          angle("angle", QT_TRANSLATE_NOOP("SceneGraph", "Angle"), 90.0),
+          deformFrom,
+          deformTo},
+         {geometryOut()}, {deformAxis, deformFlip}, emitBend},
+        {QStringLiteral("taper"), english(QT_TRANSLATE_NOOP("SceneGraph", "Taper")), category,
+         english(QT_TRANSLATE_NOOP("SceneGraph", "Makes geometry thinner or thicker toward one end")), change,
+         {QStringLiteral("deform"), QStringLiteral("cone"), QStringLiteral("narrow")},
+         {geometryIn(),
+          number("scale", QT_TRANSLATE_NOOP("SceneGraph", "Scale at the end"), {0.5, {0.0, 4.0}, 0.01, {0.0, kInf}}),
+          deformFrom,
+          deformTo},
+         {geometryOut()}, {deformAxis, deformFlip}, emitTaper},
         {QStringLiteral("normals"), english(QT_TRANSLATE_NOOP("SceneGraph", "Smooth normals")), category,
          english(QT_TRANSLATE_NOOP("SceneGraph", "Shades the surface as if it were round")), change, {QStringLiteral("shading")},
          {geometryIn()}, {geometryOut()}, {}, emitNormals},
@@ -506,6 +577,122 @@ QList<NodeDef> geometryNodes()
          english(QT_TRANSLATE_NOOP("SceneGraph", "Gives geometry a material")), change, {QStringLiteral("assign"), QStringLiteral("shader")},
          {geometryIn(), socket("material", QT_TRANSLATE_NOOP("SceneGraph", "Material"), SocketType::Material)}, {geometryOut()},
          {option("only_unassigned", QT_TRANSLATE_NOOP("SceneGraph", "Only parts without a material"), OptionKind::Toggle, false)}, emitSetMaterial},
+    };
+}
+
+QList<NodeDef> cloneNodes()
+{
+    const QString category = QStringLiteral("clones");
+    const QString layout = QStringLiteral("pink");
+    const QString effector = QStringLiteral("orange");
+    const QString falloff = QStringLiteral("indigo");
+    const SocketDef clonesIn = required(clonesSocket());
+    const SocketDef field = socket("field", QT_TRANSLATE_NOOP("SceneGraph", "Field"), SocketType::Field);
+    const SocketDef strength = number("strength", QT_TRANSLATE_NOOP("SceneGraph", "Strength"), {1.0, {0.0, 1.0}, 0.01});
+    const SocketDef move = vec3("position", QT_TRANSLATE_NOOP("SceneGraph", "Position"), {0.0, 0.0, 0.0}, {-500.0, 500.0}, 1.0, "px");
+    const SocketDef turn = vec3("rotation", QT_TRANSLATE_NOOP("SceneGraph", "Rotation"), {0.0, 0.0, 0.0}, {-360.0, 360.0}, 1.0, "°");
+    const SocketDef grow = vec3("scale", QT_TRANSLATE_NOOP("SceneGraph", "Added scale"), {0.0, 0.0, 0.0}, {-1.0, 3.0}, 0.01);
+    const SocketDef center = position("center", QT_TRANSLATE_NOOP("SceneGraph", "Center"), {0.0, 0.0, 0.0});
+    const SocketDef inner = number("inner", QT_TRANSLATE_NOOP("SceneGraph", "Full up to"), {0.0, {0.0, 1.0}, 0.01, {0.0, 1.0}});
+    const SocketDef both = socket("and", QT_TRANSLATE_NOOP("SceneGraph", "Times field"), SocketType::Field);
+    const OptionDef smooth = option("smooth", QT_TRANSLATE_NOOP("SceneGraph", "Smooth"), OptionKind::Toggle, true);
+    const OptionDef invert = option("invert", QT_TRANSLATE_NOOP("SceneGraph", "Invert"), OptionKind::Toggle, false);
+    return {
+        {QStringLiteral("cloner"), english(QT_TRANSLATE_NOOP("SceneGraph", "Cloner")), category,
+         english(QT_TRANSLATE_NOOP("SceneGraph", "Repeats geometry at every place of a layout")), layout,
+         {QStringLiteral("duplicate"), QStringLiteral("copies"), QStringLiteral("instances"), QStringLiteral("array"), QStringLiteral("mograph")},
+         {geometryIn(), clonesSocket()},
+         {geometryOut()}, {}, emitCloner},
+        {QStringLiteral("clone_grid"), english(QT_TRANSLATE_NOOP("SceneGraph", "Grid layout")), category,
+         english(QT_TRANSLATE_NOOP("SceneGraph", "Places for clones in columns, rows and layers")), layout,
+         {QStringLiteral("array"), QStringLiteral("matrix"), QStringLiteral("cloner")},
+         {cloneCount("columns", QT_TRANSLATE_NOOP("SceneGraph", "Columns"), 5, 50),
+          cloneCount("rows", QT_TRANSLATE_NOOP("SceneGraph", "Rows"), 5, 50),
+          cloneCount("layers", QT_TRANSLATE_NOOP("SceneGraph", "Layers"), 1, 50),
+          vec3("spacing", QT_TRANSLATE_NOOP("SceneGraph", "Spacing"), {100.0, 100.0, 100.0}, {0.0, 1000.0}, 1.0, "px")},
+         {clonesSocket()}, {}, emitCloneGrid},
+        {QStringLiteral("clone_linear"), english(QT_TRANSLATE_NOOP("SceneGraph", "Row")), category,
+         english(QT_TRANSLATE_NOOP("SceneGraph", "Places for clones one after the other")), layout,
+         {QStringLiteral("linear"), QStringLiteral("line"), QStringLiteral("array"), QStringLiteral("stack"), QStringLiteral("stairs"), QStringLiteral("cloner")},
+         {cloneCount("count", QT_TRANSLATE_NOOP("SceneGraph", "Count"), 5, 100),
+          vec3("step", QT_TRANSLATE_NOOP("SceneGraph", "Step"), {100.0, 0.0, 0.0}, {-1000.0, 1000.0}, 1.0, "px")},
+         {clonesSocket()}, {}, emitCloneRow},
+        {QStringLiteral("clone_radial"), english(QT_TRANSLATE_NOOP("SceneGraph", "Ring")), category,
+         english(QT_TRANSLATE_NOOP("SceneGraph", "Places for clones on a circle that faces the viewer")), layout,
+         {QStringLiteral("radial"), QStringLiteral("circle"), QStringLiteral("array"), QStringLiteral("cloner")},
+         {cloneCount("count", QT_TRANSLATE_NOOP("SceneGraph", "Count"), 12, 100),
+          pixels("radius", QT_TRANSLATE_NOOP("SceneGraph", "Radius"), 300, 2000),
+          angle("start", QT_TRANSLATE_NOOP("SceneGraph", "Start angle"), 0.0),
+          angle("sweep", QT_TRANSLATE_NOOP("SceneGraph", "Sweep"), 360.0)},
+         {clonesSocket()}, {alignOption(QT_TRANSLATE_NOOP("SceneGraph", "Turn outward"))}, emitCloneRing},
+        {QStringLiteral("clone_surface"), english(QT_TRANSLATE_NOOP("SceneGraph", "On surface")), category,
+         english(QT_TRANSLATE_NOOP("SceneGraph", "Random places for clones on geometry, even over its area")), layout,
+         {QStringLiteral("scatter"), QStringLiteral("distribute"), QStringLiteral("random"), QStringLiteral("grass"), QStringLiteral("cloner")},
+         {geometryIn(),
+          cloneCount("count", QT_TRANSLATE_NOOP("SceneGraph", "Count"), 200, 2000),
+          seedIn()},
+         {clonesSocket()}, {alignOption(QT_TRANSLATE_NOOP("SceneGraph", "Stand on the surface"))}, emitCloneSurface},
+        {QStringLiteral("clone_path"), english(QT_TRANSLATE_NOOP("SceneGraph", "Along path")), category,
+         english(QT_TRANSLATE_NOOP("SceneGraph", "Places for clones evenly along a line through points")), layout,
+         {QStringLiteral("spline"), QStringLiteral("curve"), QStringLiteral("follow"), QStringLiteral("cloner")},
+         {required(socket("points", QT_TRANSLATE_NOOP("SceneGraph", "Points"), SocketType::Points)),
+          cloneCount("count", QT_TRANSLATE_NOOP("SceneGraph", "Count"), 20, 200),
+          number("offset", QT_TRANSLATE_NOOP("SceneGraph", "Offset"), {0.0, {-1.0, 1.0}, 0.01})},
+         {clonesSocket()}, {alignOption(QT_TRANSLATE_NOOP("SceneGraph", "Turn along the path")),
+          option("closed", QT_TRANSLATE_NOOP("SceneGraph", "Closed"), OptionKind::Toggle, false),
+          option("loop", QT_TRANSLATE_NOOP("SceneGraph", "Start again at the end"), OptionKind::Toggle, false)}, emitClonePath},
+        {QStringLiteral("fx_plain"), english(QT_TRANSLATE_NOOP("SceneGraph", "Plain effector")), category,
+         english(QT_TRANSLATE_NOOP("SceneGraph", "Moves, turns and grows all clones, or those a field reaches")), effector,
+         {QStringLiteral("offset"), QStringLiteral("transform"), QStringLiteral("falloff")},
+         {clonesIn, move, turn, grow, strength, field},
+         {clonesSocket()}, {}, emitPlainEffector},
+        {QStringLiteral("fx_step"), english(QT_TRANSLATE_NOOP("SceneGraph", "Step effector")), category,
+         english(QT_TRANSLATE_NOOP("SceneGraph", "Changes the clones little by little, from the first to the last")), effector,
+         {QStringLiteral("stagger"), QStringLiteral("gradual"), QStringLiteral("progressive"), QStringLiteral("ramp")},
+         {clonesIn, move, turn, grow, strength, field},
+         {clonesSocket()}, {}, emitStepEffector},
+        {QStringLiteral("fx_random"), english(QT_TRANSLATE_NOOP("SceneGraph", "Random effector")), category,
+         english(QT_TRANSLATE_NOOP("SceneGraph", "Changes every clone by its own random amount")), effector,
+         {QStringLiteral("scatter"), QStringLiteral("jitter"), QStringLiteral("variation")},
+         {clonesIn, move, turn, grow, strength, field,
+          seedIn()},
+         {clonesSocket()}, {}, emitRandomEffector},
+        {QStringLiteral("fx_noise"), english(QT_TRANSLATE_NOOP("SceneGraph", "Noise effector")), category,
+         english(QT_TRANSLATE_NOOP("SceneGraph", "Changes the clones in soft waves; animate the offset to make them flow")), effector,
+         {QStringLiteral("wave"), QStringLiteral("turbulence"), QStringLiteral("perlin"), QStringLiteral("wiggle")},
+         {clonesIn, move, turn, grow, strength, field,
+          number("size", QT_TRANSLATE_NOOP("SceneGraph", "Wave size"), {100.0, {1.0, 2000.0}, 1.0, {0.01, kInf}, "px"}),
+          integer("octaves", QT_TRANSLATE_NOOP("SceneGraph", "Detail"), 1, 1, 8),
+          vec3("offset", QT_TRANSLATE_NOOP("SceneGraph", "Offset"), {0.0, 0.0, 0.0}, {-10.0, 10.0}, 0.01)},
+         {clonesSocket()}, {noiseKind()}, emitNoiseEffector},
+        {QStringLiteral("fx_color"), english(QT_TRANSLATE_NOOP("SceneGraph", "Color effector")), category,
+         english(QT_TRANSLATE_NOOP("SceneGraph", "Colors the clones, or those a field reaches")), effector,
+         {QStringLiteral("colour"), QStringLiteral("tint"), QStringLiteral("paint")},
+         {clonesIn,
+          color("color", QT_TRANSLATE_NOOP("SceneGraph", "Color"), QStringLiteral("#ff8000")),
+          number("strength", QT_TRANSLATE_NOOP("SceneGraph", "Strength"), {1.0, {0.0, 1.0}, 0.01, {0.0, 1.0}}),
+          field},
+         {clonesSocket()}, {}, emitColorEffector},
+        {QStringLiteral("field_sphere"), english(QT_TRANSLATE_NOOP("SceneGraph", "Sphere field")), category,
+         english(QT_TRANSLATE_NOOP("SceneGraph", "Limits an effector to a ball: full in its center, nothing outside")), falloff,
+         {QStringLiteral("falloff"), QStringLiteral("mask"), QStringLiteral("weight")},
+         {center, number("radius", QT_TRANSLATE_NOOP("SceneGraph", "Radius"), {300.0, {0.0, 2000.0}, 1.0, {0.0, kInf}, "px"}),
+          inner, both},
+         {field}, {smooth, invert}, emitSphereField},
+        {QStringLiteral("field_box"), english(QT_TRANSLATE_NOOP("SceneGraph", "Box field")), category,
+         english(QT_TRANSLATE_NOOP("SceneGraph", "Limits an effector to a box: full in its center, nothing outside")), falloff,
+         {QStringLiteral("falloff"), QStringLiteral("mask"), QStringLiteral("weight"), QStringLiteral("cube")},
+         {center,
+          vec3("size", QT_TRANSLATE_NOOP("SceneGraph", "Size"), {400.0, 400.0, 400.0}, {0.0, 4000.0}, 1.0, "px"),
+          inner, both},
+         {field}, {smooth, invert}, emitBoxField},
+        {QStringLiteral("field_linear"), english(QT_TRANSLATE_NOOP("SceneGraph", "Linear field")), category,
+         english(QT_TRANSLATE_NOOP("SceneGraph", "Lets an effector grow from nothing at one position to full at another")), falloff,
+         {QStringLiteral("falloff"), QStringLiteral("mask"), QStringLiteral("weight"), QStringLiteral("gradient"), QStringLiteral("sweep")},
+         {position("from", QT_TRANSLATE_NOOP("SceneGraph", "From"), {-300.0, 0.0, 0.0}),
+          position("to", QT_TRANSLATE_NOOP("SceneGraph", "To"), {300.0, 0.0, 0.0}),
+          both},
+         {field}, {smooth, invert}, emitLinearField},
     };
 }
 
@@ -632,7 +819,7 @@ std::optional<QList<SocketDef>> readScriptSockets(const QVariant &value, int lim
             return bad(QCoreApplication::translate("SceneGraph", "\"%1\" is not a valid socket id, or is there twice").arg(id));
         ids.insert(id);
         const std::optional<SocketType> type = socketTypeFromName(map.value(QStringLiteral("type")).toString());
-        if (!type || *type == SocketType::Field)
+        if (!type || *type == SocketType::Field || *type == SocketType::Clones)
             return bad(QCoreApplication::translate("SceneGraph", "The socket \"%1\" has no valid type").arg(id));
         SocketDef s;
         s.id = id;
@@ -662,7 +849,7 @@ std::optional<QList<SocketDef>> readScriptSockets(const QVariant &value, int lim
 
 const QList<NodeDef> &allNodeDefs()
 {
-    static const QList<NodeDef> defs = valueNodes() + geometryNodes() + materialNodes() + sceneNodes();
+    static const QList<NodeDef> defs = valueNodes() + geometryNodes() + cloneNodes() + materialNodes() + sceneNodes();
     return defs;
 }
 
@@ -739,8 +926,9 @@ QVariant optionValue(const SceneNode &node, const QString &id)
 
 namespace {
 
-constexpr std::array<std::pair<SocketType, const char *>, 11> kTypeNames{{{SocketType::Geometry, "geometry"},
+constexpr std::array<std::pair<SocketType, const char *>, 12> kTypeNames{{{SocketType::Geometry, "geometry"},
                                                                           {SocketType::Points, "points"},
+                                                                          {SocketType::Clones, "clones"},
                                                                           {SocketType::Field, "field"},
                                                                           {SocketType::Material, "material"},
                                                                           {SocketType::Light, "light"},
@@ -771,7 +959,8 @@ std::optional<SocketType> socketTypeFromName(const QString &name)
 
 bool socketsConnect(SocketType from, SocketType to)
 {
-    return from == to || (from == SocketType::Number && (to == SocketType::Vec3 || to == SocketType::Color));
+    return from == to || (from == SocketType::Number && (to == SocketType::Vec3 || to == SocketType::Color))
+           || (from == SocketType::Points && to == SocketType::Clones);
 }
 
 std::optional<QVariant> readSocketValue(const SocketDef &socket, const QVariant &value, QString *error)

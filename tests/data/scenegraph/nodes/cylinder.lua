@@ -54,8 +54,11 @@ v.a2 = 2.4
 -- Number [a3]
 v.a3 = 2.4
 
+-- Number [a4]
+v.a4 = 2.4
+
 -- Cylinder [n]
-v.n = part("n", geo.cylinder(v.a1, v.a2, whole(v.a3, 3, 512)))
+v.n = part("n", geo.cylinder(v.a1, v.a2, whole(v.a3, 3, 512), whole(v.a4, 1, 1000)))
 
 -- Output [out]
 scene:output{linear = true, tonemap = "aces", exposure = 1}
@@ -83,7 +86,7 @@ local function draw(parts)
 end
 
 -- Cylinder [n]
-v.n = part("n", geo.cylinder(params.radius, params.height, whole(params.segments, 3, 512)))
+v.n = part("n", geo.cylinder(params.radius, params.height, whole(params.segments, 3, 512), whole(params.rings, 1, 1000)))
 
 -- Output [out]
 scene:output{linear = true, tonemap = "aces", exposure = 1}

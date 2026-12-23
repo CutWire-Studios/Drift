@@ -228,6 +228,7 @@ private slots:
     void proceduralAuthoringAssets();
     void proceduralBuiltinMaterials();
     void sceneGraph();
+    void sceneGraphClones();
     void sceneGraphErrors();
     void proceduralShaderLogNames();
     void generatorsAndScriptedText();
@@ -12243,7 +12244,8 @@ void McpTest::sceneGraph()
     QVERIFY(nodes.value(QStringLiteral("nodes")).toArray().size() > 30);
     QVERIFY(!nodes.value(QStringLiteral("nodes")).toArray().first().toObject().contains(QStringLiteral("inputs")));
     QCOMPARE(nodes.value(QStringLiteral("conversions")).toArray(),
-             (QJsonArray{QJsonArray{QStringLiteral("number"), QStringLiteral("vec3")}, QJsonArray{QStringLiteral("number"), QStringLiteral("color")}}));
+             (QJsonArray{QJsonArray{QStringLiteral("points"), QStringLiteral("clones")}, QJsonArray{QStringLiteral("number"), QStringLiteral("vec3")},
+                          QJsonArray{QStringLiteral("number"), QStringLiteral("color")}}));
     QCOMPARE(call("list_scene_nodes", R"({"type": "sphere"})").value(QStringLiteral("nodes")).toArray().size(), 1);
 
     const QJsonArray textOptions = call("list_scene_nodes", R"({"type": "text"})").value(QStringLiteral("nodes")).toArray()
@@ -12354,6 +12356,70 @@ void McpTest::sceneGraph()
     QCOMPARE(call("scene_graph_get", R"({"id": "user.ball"})").value(QStringLiteral("state")).toString(), QStringLiteral("script"));
     const QJsonObject edited = call("update_procedural", R"json({"id": "user.ball", "files": {"main.lua": "scene:add(geo.sphere(50), \"drift.gold\")"}})json");
     QVERIFY2(edited.value(QStringLiteral("ok")).toBool(), dump(edited));
+}
+
+void McpTest::sceneGraphClones()
+{
+    QStandardPaths::setTestModeEnabled(true);
+    const auto restore = qScopeGuard([] { QStandardPaths::setTestModeEnabled(false); });
+    AssetLibrary library;
+    AppController state(&library);
+    drift::mcp::McpDispatcher dispatcher(&state);
+    const auto call = [&](const char *op, const char *args) {
+        QJsonParseError error;
+        const QJsonObject o = QJsonDocument::fromJson(args, &error).object();
+        if (error.error != QJsonParseError::NoError)
+            qWarning("%s: %s", op, qPrintable(error.errorString()));
+        return dispatcher.applyOne(QString::fromLatin1(op), o);
+    };
+    const auto dump = [](const QJsonObject &o) { return qPrintable(QJsonDocument(o).toJson()); };
+    const QString kOk = QStringLiteral("ok");
+
+    const QJsonArray nodes = call("list_scene_nodes", R"({"category": "clones"})").value(QStringLiteral("nodes")).toArray();
+    QCOMPARE(nodes.size(), 14);
+    for (const QJsonValue &row : nodes) {
+        const QJsonObject node = row.toObject();
+        QVERIFY(!node.value(QStringLiteral("description")).toString().isEmpty());
+        for (const QJsonValue &socket : node.value(QStringLiteral("inputs")).toArray())
+            QVERIFY2(!socket.toObject().value(QStringLiteral("type")).toString().isEmpty(), dump(node));
+    }
+
+    // The documented scene.
+    const char kWall[] = R"({"create": {"slug": "wall"}, "ops": [
+        {"op": "add", "type": "box", "node": "tile", "inputs": {"width": 80, "height": 80, "depth": 80}},
+        {"op": "add", "type": "clone_grid", "node": "grid", "inputs": {"columns": 12, "rows": 7}},
+        {"op": "add", "type": "field_sphere", "node": "near", "inputs": {"radius": 400}},
+        {"op": "add", "type": "fx_plain", "node": "push", "inputs": {"position": [0, 0, -200], "rotation": [0, 90, 0]}},
+        {"op": "add", "type": "fx_color", "node": "tint", "inputs": {"color": "#ff8000"}},
+        {"op": "add", "type": "cloner", "node": "wall"},
+        {"op": "add", "type": "environment", "node": "sky"},
+        {"op": "connect", "from": "grid.clones", "to": "push.clones"},
+        {"op": "connect", "from": "near.field", "to": "push.field"},
+        {"op": "connect", "from": "push.clones", "to": "tint.clones"},
+        {"op": "connect", "from": "near.field", "to": "tint.field"},
+        {"op": "connect", "from": "tile.geometry", "to": "wall.geometry"},
+        {"op": "connect", "from": "tint.clones", "to": "wall.clones"},
+        {"op": "connect", "from": "wall.geometry", "to": "out.geometry"},
+        {"op": "connect", "from": "sky.environment", "to": "out.environment"},
+        {"op": "expose", "input": "near.center.x", "key": "sweep", "label": "Sweep", "min": -1000, "max": 1000}]})";
+    const QJsonObject made = call("scene_graph_update", kWall);
+    QVERIFY2(made.value(kOk).toBool() && made.value(QStringLiteral("published")).toBool(), dump(made));
+    QVERIFY2(made.value(QStringLiteral("warnings")).toArray().isEmpty(), dump(made));
+    const QJsonObject seen = call("evaluate_procedural", R"({"id": "user.wall"})");
+    QVERIFY2(seen.value(kOk).toBool(), dump(seen));
+    QCOMPARE(seen.value(QStringLiteral("stats")).toObject().value(QStringLiteral("instanceCount")).toInt(), 84);
+
+    const QJsonObject refused = call("scene_graph_update", R"({"id": "user.wall", "ops": [{"op": "connect", "from": "tile.geometry", "to": "wall.clones"}]})");
+    QCOMPARE(refused.value(QStringLiteral("error")).toString(), QStringLiteral("type_mismatch"));
+
+    // A count from a wire is kept in range, and the reply says which node it was.
+    const QJsonObject none = call("scene_graph_update", R"({"id": "user.wall", "ops": [
+        {"op": "add", "type": "number", "node": "n", "inputs": {"value": 0}}, {"op": "connect", "from": "n.value", "to": "grid.rows"}]})");
+    QVERIFY2(none.value(QStringLiteral("published")).toBool(), dump(none));
+    const QJsonArray warnings = none.value(QStringLiteral("warnings")).toArray();
+    QCOMPARE(warnings.size(), 1);
+    QCOMPARE(warnings.first().toObject().value(QStringLiteral("node")).toString(), QStringLiteral("grid"));
+    QCOMPARE(warnings.first().toObject().value(QStringLiteral("code")).toString(), QStringLiteral("clones"));
 }
 
 void McpTest::sceneGraphErrors()

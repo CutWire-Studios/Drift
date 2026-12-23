@@ -2,6 +2,8 @@
 
 #include "data/procedural-render/LegacyProceduralRenderer.h"
 
+#include "app/scenegraph/SceneCompiler.h"
+#include "app/scenegraph/SceneDoc.h"
 #include "engine/packages/procedurals/ProceduralCatalog.h"
 #include "engine/packages/procedurals/ProceduralIncludes.h"
 #include "engine/packages/procedurals/ProceduralMaterialShaders.h"
@@ -12,6 +14,7 @@
 #include "engine/render3d/procedural/ProceduralRequest.h"
 #include "engine/render3d/scene/EditorView3d.h"
 #include "engine/render3d/scene/SceneCamera3d.h"
+#include "engine/render3d/scene/ShadowMaps.h"
 
 #include <QCryptographicHash>
 #include <QMatrix4x4>
@@ -740,6 +743,7 @@ private slots:
     void movingBoxKeepsShadowTexelsStill();
     void shadowlessClipHasNoAtlas();
     void shadowAtlasIsScaledToFit();
+    void shadowTilesShareTheAtlas();
     void motionSpreadsWhatMoves();
     void motionKeepsStillPartsExact();
     void motionPlacesThePicture();
@@ -767,6 +771,7 @@ private slots:
     void wireframeMaterial();
     void instancedMaterialNormals();
     void clonesLandWhereTheyShould();
+    void clonedGraph();
     void instanceColours_data();
     void instanceColours();
     void entryTransform_data();
@@ -1788,6 +1793,35 @@ void TestProceduralRender::shadowAtlasIsScaledToFit()
     dropGpuCaches();
 }
 
+void TestProceduralRender::shadowTilesShareTheAtlas()
+{
+    for (const size_t cap : {size_t(1) << 30, size_t(16) << 20}) {
+        QVarLengthArray<QRect, gl::kMaxShadowLights> tiles;
+        for (const int side : {1024, 2048, 512, 2048})
+            tiles.append(QRect(0, 0, side, side));
+        const QSize atlas = gl::layOutShadowTiles(tiles, 16384, cap);
+        QVERIFY(4 * size_t(atlas.width()) * size_t(atlas.height()) <= cap);
+        QCOMPARE(tiles[1].width(), 2 * tiles[0].width());
+        for (int i = 0; i < 4; ++i) {
+            QVERIFY(QRect(QPoint(), atlas).contains(tiles[i]));
+            for (int j = 0; j < i; ++j)
+                QVERIFY(!tiles[i].intersects(tiles[j]));
+
+            // The middle of what the light sees is the middle of its tile.
+            gl::ShadowCasters casters;
+            casters.append({{10, 20, 30, 50, 60, 70}, QMatrix4x4()});
+            const gl::ShadowView view = gl::shadowView(sun({0, 0, 1}), casters, tiles[i].width(), QMatrix4x4());
+            const QVector3D at = gl::shadowAtlasMatrix(view, tiles[i], atlas).map(QVector3D(30, 40, 50));
+            const QPointF middle = QRectF(tiles[i]).center();
+            QVERIFY(std::abs(at.x() * float(atlas.width()) - middle.x()) <= 1.0);
+            QVERIFY(std::abs(at.y() * float(atlas.height()) - middle.y()) <= 1.0);
+            QVERIFY(std::abs(at.z() - 0.5f) < 1e-3f);
+            const QVector4D uv = gl::shadowTileBounds(tiles[i], atlas);
+            QVERIFY(at.x() > uv.x() && at.x() < uv.z() && at.y() > uv.y() && at.y() < uv.w());
+        }
+    }
+}
+
 void TestProceduralRender::motionSpreadsWhatMoves()
 {
     withAndWithoutFloatTargets([] {
@@ -2445,6 +2479,39 @@ void TestProceduralRender::clonesLandWhereTheyShould()
     for (const QPoint at : {QPoint(145, 45), QPoint(149, 45), QPoint(125, 65), QPoint(125, 69), QPoint(105, 45), QPoint(125, 21)})
         VERIFY_PIXEL(picture, at, 0, 0, 255, 255);
     for (const QPoint at : {QPoint(125, 45), QPoint(145, 49), QPoint(129, 65)})
+        VERIFY_PIXEL(picture, at, 0, 0, 0, 0);
+}
+
+void TestProceduralRender::clonedGraph()
+{
+    // Tiles in three columns and two rows. The right one is moved down, as far as the field reaches, and red.
+    const scenegraph::ParseResult parsed = scenegraph::parseScene(R"({"format": 1, "nodes": [
+        {"id": "tile", "type": "box", "inputs": {"width": 8, "height": 8, "depth": 2}},
+        {"id": "paint", "type": "unlit"},
+        {"id": "painted", "type": "set_material"},
+        {"id": "grid", "type": "clone_grid", "inputs": {"columns": 3, "rows": 2, "spacing": [30, 30, 1]}},
+        {"id": "right", "type": "field_linear", "inputs": {"from": [0, 0, 0], "to": [30, 0, 0]}},
+        {"id": "push", "type": "fx_plain", "inputs": {"position": [0, 10, 0]}},
+        {"id": "red", "type": "fx_color", "inputs": {"color": "#ff0000"}},
+        {"id": "many", "type": "cloner"},
+        {"id": "place", "type": "transform", "inputs": {"translate": [10, 0, 0]}},
+        {"id": "out", "type": "output", "options": {"tonemap": "none"}}], "links": [
+        {"from": "tile.geometry", "to": "painted.geometry"}, {"from": "paint.material", "to": "painted.material"},
+        {"from": "grid.clones", "to": "push.clones"}, {"from": "right.field", "to": "push.field"},
+        {"from": "push.clones", "to": "red.clones"}, {"from": "right.field", "to": "red.field"},
+        {"from": "painted.geometry", "to": "many.geometry"}, {"from": "red.clones", "to": "many.clones"},
+        {"from": "many.geometry", "to": "place.geometry"}, {"from": "place.geometry", "to": "out.geometry"}]})");
+    QVERIFY2(parsed.ok(), qPrintable(parsed.message));
+    const scenegraph::CompileResult compiled = scenegraph::compile(parsed.doc, {});
+    QVERIFY(compiled.ok());
+    Stage stage;
+    play(stage, compiled.lua.toStdString());
+    const QImage picture = stage.render().color;
+    for (const QPoint at : {QPoint(60, 30), QPoint(90, 30), QPoint(60, 60), QPoint(90, 60)})
+        VERIFY_PIXEL(picture, at, 255, 255, 255, 255);
+    for (const QPoint at : {QPoint(120, 40), QPoint(120, 70)})
+        VERIFY_PIXEL(picture, at, 255, 0, 0, 255);
+    for (const QPoint at : {QPoint(120, 30), QPoint(75, 30), QPoint(90, 45), QPoint(80, 45)})
         VERIFY_PIXEL(picture, at, 0, 0, 0, 0);
 }
 

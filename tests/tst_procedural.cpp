@@ -907,6 +907,7 @@ private slots:
         params["flag"] = ProceduralParam::fromBool(true);
         const ProceduralScene s = run(R"(
             assert(frame == 3 and seed == 9 and time == 1.5 and canvas.w == 1280 and canvas.h == 720)
+            assert(limits.instances >= 100000)
             assert(params.size == 40 and params.tint.y == 0.2 and params.tint[3] == 0.3 and params.label == "hi" and params.flag)
             scene:light{type = "point", pos = {1, 2, 3}, color = {1, 0.5, 0}, intensity = 2, range = 100}
             scene:light{type = "spot", pos = {0, 0, 0}, dir = {0, 0, 2}, cone = 0.4}

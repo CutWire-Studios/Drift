@@ -1,5 +1,7 @@
 #include "engine/render3d/text/TextMesh.h"
 
+#include "engine/render3d/models/ModelAnimation.h"
+
 #include "engine/render2d/text/SkiaTextGeometry.h"
 
 #include <QMutex>
@@ -720,6 +722,7 @@ std::shared_ptr<const TextMeshResult> build(const FragmentSet &set, const TextSo
         rig->primitives.append(prim);
     }
     rig->indices = asset->indices;
+    rig->rowBounds = modelRowBounds(*rig);
     asset->materials = {materialFor(p.front, p), materialFor(p.side, p), materialFor(p.bevel, p)};
     asset->rig = rig;
 

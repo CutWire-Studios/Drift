@@ -16,8 +16,10 @@
 #include "engine/compositor/GpuCompositor.h"
 #include "engine/gpu/effects/GpuEffectExecutor.h"
 #include "engine/render3d/splats/GlSplatRenderer.h"
+#include "engine/render3d/models/GlModelRenderer.h"
 #include "engine/render3d/models/ModelAnimation.h"
 #include "engine/render3d/models/ModelClipRenderer.h"
+#include "engine/render3d/procedural/GlProceduralTargets.h"
 #include "engine/render3d/splats/SplatAsset.h"
 #include "engine/packages/assets/EmojiCatalog.h"
 #include "engine/packages/assets/FontCatalog.h"
@@ -384,6 +386,7 @@ private slots:
     void solidTextRowsMatchPainterMatrices();
     void solidTextReusesMeshAndPose();
     void solidTextStyleHashSeesSolid();
+    void solidTextDrawsDepth();
     void solidTextMatchesFlatBounds();
     void solidTextTiltShowsSide();
     void solidTextDepthOccludesAgainstModel();
@@ -4027,6 +4030,88 @@ void SkiaTest::solidTextStyleHashSeesSolid()
     a = b;
     b.solid3d.lightYaw += 1.0;
     QVERIFY(text::styleHash(a) != text::styleHash(b));
+}
+
+// The depth a light sees of extruded text: the ring of an O and not its hole, and no hidden piece.
+void SkiaTest::solidTextDrawsDepth()
+{
+    reloadFontCatalog({QString::fromUtf8(DRIFT_TEST_FONTS_DIR)});
+    SKIP_WITHOUT_FONTS();
+    if (!GpuCompositor::isAvailable())
+        QSKIP("GL unavailable");
+    TextStyle style;
+    style.pixelSize = 120;
+    style.wordWrap = false;
+    style.solid3d.enabled = true;
+    skia::TextPaintRequest paint;
+    paint.style = style;
+    paint.set = text::fragmentsFor(QStringLiteral("OO"), style, 300, 200, 1.0, text::WordSplit::Characters);
+    QVERIFY(paint.set && paint.set->frags.size() == 2);
+    paint.layoutRect = QRectF(0, 0, 300, 200);
+
+    const QSize size(300, 200);
+    QMatrix4x4 light; // along +z, one world px to a texel
+    light.translate(-1.f, -1.f);
+    light.scale(2.f / 300.f, 2.f / 200.f, 1.f / 500.f);
+    const QRectF second = paint.set->frags.at(1).cellRect;
+    for (const bool hidden : {false, true}) {
+        paint.frame.props = {textanim::FragmentProps{}, textanim::FragmentProps{}};
+        paint.frame.props[1].hidden = hidden;
+        QString reason;
+        const auto request =
+            text::makeSolidTextRequest(paint, paint.layoutRect, 0.0, 1.0, ClipPose3d{}, QSizeF(size), &reason);
+        QVERIFY2(request, qPrintable(reason));
+        std::vector<float> depth(size_t(size.width() * size.height()), 1.f);
+        gl::GlRuntime &rt = gl::runtime();
+        rt.exec([&] {
+            QOpenGLExtraFunctions *f = rt.functions();
+            gl::ProceduralTargetSpec spec;
+            spec.width = size.width();
+            spec.height = size.height();
+            spec.color = false;
+            spec.depthCompare = true;
+            gl::ProceduralTargetGpu *map = gl::acquireProceduralTarget(rt, f, spec);
+            QVERIFY(map);
+            f->glBindFramebuffer(GL_FRAMEBUFFER, map->fbo);
+            f->glDepthMask(GL_TRUE);
+            f->glClear(GL_DEPTH_BUFFER_BIT);
+            QVERIFY(gl::drawModelDepth(rt, f, *request, size, light, map->fbo, QRect(QPoint(), size)));
+            f->glBindFramebuffer(GL_FRAMEBUFFER, map->fbo);
+            f->glReadPixels(0, 0, size.width(), size.height(), GL_DEPTH_COMPONENT, GL_FLOAT, depth.data());
+            QOpenGLFramebufferObject::bindDefault();
+            gl::releaseProceduralTarget(map);
+        });
+        QRect hits;
+        QRect hitsInSecond;
+        for (int y = 0; y < size.height(); ++y) {
+            for (int x = 0; x < size.width(); ++x) {
+                if (depth[size_t(y * size.width() + x)] >= 1.f)
+                    continue;
+                hits |= QRect(x, y, 1, 1);
+                if (x > second.left() + 1)
+                    hitsInSecond |= QRect(x, y, 1, 1);
+            }
+        }
+        QCOMPARE(hitsInSecond.isEmpty(), hidden);
+        const auto isHit = [&](const QPoint &p) { return depth[size_t(p.y() * size.width() + p.x())] < 1.f; };
+        QRect first; // the O that is always there
+        for (int y = 0; y < size.height(); ++y)
+            for (int x = 0; x <= int(second.left()); ++x)
+                if (isHit({x, y}))
+                    first |= QRect(x, y, 1, 1);
+        QVERIFY(first.width() > 40 && first.height() > 40);
+        QVERIFY(!isHit(first.center()));
+        QVERIFY(isHit({first.left() + 4, first.center().y()}) && isHit({first.right() - 4, first.center().y()}));
+
+        // What a map is fitted to holds everything drawn.
+        std::array<float, 6> bounds;
+        QVERIFY(model3d::modelDrawBounds(*request, &bounds));
+        const QMatrix4x4 world = model3d::modelDrawWorld(*request, QSizeF(size));
+        const QRectF box = QRectF(world.map(QVector3D(bounds[0], bounds[1], bounds[2])).toPointF(),
+                                  world.map(QVector3D(bounds[3], bounds[4], bounds[5])).toPointF())
+                               .normalized();
+        QVERIFY(box.adjusted(-1, -1, 1, 1).contains(QRectF(hits)));
+    }
 }
 
 // Untilted, extruded text covers the pixels the flat painter does.
