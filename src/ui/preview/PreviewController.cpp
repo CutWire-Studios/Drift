@@ -7,12 +7,15 @@
 #include "app/mcp/McpController.h"
 
 #include "app/editor/sessions/MaskEditSession.h"
+#include "app/scenegraph/SceneGraphService.h"
+#include "app/scenegraph/SceneRegistry.h"
 #include "core/animation/KeyframeSimplify.h"
 #include "core/base/CameraEuler.h"
 #include "core/edit/TimelineOps.h"
 #include "engine/render3d/editor/ClipGizmo.h"
 #include "engine/render3d/scene/ClipTransform3d.h"
 #include "engine/procedural/ProceduralDiagnostics.h"
+#include "engine/render3d/procedural/ProceduralTrace.h"
 #include "engine/render3d/DepthRelief.h"
 #include "engine/ml/vision/depth/DepthSidecar.h"
 #include "engine/packages/effects/EffectCatalog.h"
@@ -29,6 +32,7 @@
 #include <QVector4D>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 
 using namespace drift::appdetail;
@@ -125,6 +129,34 @@ drift::gizmo::Pose gizmoPoseOfBox(const PreviewBox &box)
                                                    float(box.boundsCentreZ)));
 }
 
+// The side of the rect a node's gizmo stands in the middle of. A node has no size, so a scale is read
+// off how much this grew.
+constexpr double kNodeRect = 100.0;
+
+// A camera has no size to scale (the lens is the inspector's), and scene geometry is not stretched by the
+// clip's. A wired input of a node is not the gizmo's to change.
+bool toolApplies(const PreviewBox &box, drift::gizmo::Tool tool)
+{
+    using drift::gizmo::Tool;
+    if (box.kind == QLatin1String("sceneNode"))
+        return tool == Tool::Move ? !box.moveFixed : tool == Tool::Rotate ? !box.rotateFixed : !box.scaleFixed;
+    return tool != Tool::Scale || (box.kind != QLatin1String("camera") && !box.hasBoundsCentre);
+}
+
+bool isWired(const drift::scenegraph::SceneDoc &doc, const QString &node, const QString &input)
+{
+    return std::any_of(doc.links.cbegin(), doc.links.cend(), [&](const drift::scenegraph::SceneLink &link) {
+        return link.toNode == node && link.toSocket == input;
+    });
+}
+
+// `value` as a drag writes it: without the noise of the float matrices it was solved with, and exactly
+// `start` when only that noise is between them, so an axis that was not moved is not edited.
+double dragged(double start, double value, double step)
+{
+    return std::abs(value - start) < step ? start : std::round(value / step) * step;
+}
+
 drift::gizmo::DragExtras dragExtras(const drift::GizmoDragOptions &options, double scaleStep)
 {
     using namespace drift::gizmo;
@@ -213,6 +245,31 @@ PreviewController::PreviewController(AppController &app, QObject *parent)
     connect(&m_app, &AppController::selectionChanged, this, [this] {
         ++m_editor.serial;
         pushView();
+        emit sceneNodeChanged();
+    });
+
+    connect(m_app.sceneGraph(), &drift::scenegraph::SceneGraphService::sessionChanged, this,
+            &PreviewController::watchSceneGraph);
+    watchSceneGraph();
+    connect(this, &PreviewController::gizmoChanged, this, &PreviewController::sceneNodeChanged);
+    connect(&m_app, &AppController::previewDragActiveChanged, this, [this] {
+        if (!m_app.previewDragActive())
+            return;
+        ++m_nodeDragSerial;
+        m_nodeDrag = {};
+    });
+    // The frame says where the nodes after the selected one have it now. It comes later than the edit or
+    // the seek it is for.
+    connect(m_app.playback(), &PlaybackEngine::streamFrameChanged, this, [this] {
+        if (!m_scene || m_scene->selection().size() != 1 || m_app.playing())
+            return;
+        const drift::Clip *clip = sceneGraphClip();
+        drift::ProceduralClipReport report;
+        if (!clip || !drift::ProceduralDiagnostics::shared().clip(clip->id.toStdString(), &report)
+            || report.serial == m_nodeSceneSerial)
+            return;
+        m_nodeSceneSerial = report.serial;
+        emit sceneNodeChanged();
     });
 
     connect(this, &PreviewController::canvasCropModeChanged, this, &PreviewController::updateActiveTool);
@@ -492,11 +549,7 @@ drift::GizmoGeometryView PreviewController::gizmoGeometry(const PreviewBox &box,
                                                          int viewport) const
 {
     using namespace drift::gizmo;
-    // A camera has no size to scale; the lens is the inspector's.
-    if (box.kind == QLatin1String("camera") && toolFromString(m_gizmoTool) == Tool::Scale)
-        return {};
-    // Scene geometry is not stretched by the clip's size, so there is nothing for scale to do.
-    if (box.hasBoundsCentre && toolFromString(m_gizmoTool) == Tool::Scale)
+    if (!toolApplies(box, toolFromString(m_gizmoTool)))
         return {};
     const Geometry g = geometry(gizmoPoseOfBox(box), toolFromString(m_gizmoTool),
                                 orientationFromString(m_gizmoOrientation), scale, size,
@@ -525,9 +578,7 @@ QString PreviewController::gizmoPick(const PreviewBox &box, double scale, double
                                         double y, double tolerance, int viewport) const
 {
     using namespace drift::gizmo;
-    if (box.kind == QLatin1String("camera") && toolFromString(m_gizmoTool) == Tool::Scale)
-        return {};
-    if (box.hasBoundsCentre && toolFromString(m_gizmoTool) == Tool::Scale)
+    if (!toolApplies(box, toolFromString(m_gizmoTool)))
         return {};
     const Geometry g = geometry(gizmoPoseOfBox(box), toolFromString(m_gizmoTool),
                                 orientationFromString(m_gizmoOrientation), scale, size,
@@ -570,6 +621,8 @@ PreviewBox PreviewController::applyGizmoDrag(const PreviewBox &start, const QStr
                                    handle, QPointF(pressX, pressY), QPointF(nowX, nowY), options.snap, scale,
                                    gizmoView(start, viewport), m_translateSnap, m_rotationSnap,
                                    dragExtras(options, m_scaleSnap));
+    if (start.kind == QLatin1String("sceneNode"))
+        return applyNodeDrag(start, tool, result);
     const Pose pose = start.hasBoundsCentre ? anchoredLike(result.pose, gizmoPoseFromBox(start)) : result.pose;
 
     if (start.kind == QLatin1String("camera")) {
@@ -863,6 +916,11 @@ void PreviewController::pushView()
     request.serial = m_editor.serial;
     if (m_app.isValidClipIndex(m_app.m_selectedTrack, m_app.m_selectedClip))
         request.selectedClipId = m_app.m_project.tracks().at(m_app.m_selectedTrack).clips.at(m_app.m_selectedClip).id;
+    if (m_scene && sceneGraphClip()) {
+        for (const QString &node : m_scene->selection())
+            request.selectedNodes.push_back(node.toStdString());
+        request.nodeColor = m_nodeOutlineColor;
+    }
     request.navigating = m_editor.navigating;
     request.showGrid = m_showGrid;
     request.gridSize = m_gridSize;
@@ -1487,6 +1545,260 @@ PreviewBox PreviewController::cameraBox(int viewport) const
     box.canvasWidth = m_app.m_project.width();
     box.canvasHeight = m_app.m_project.height();
     return box;
+}
+
+// --- scene graph nodes ---
+
+void PreviewController::watchSceneGraph()
+{
+    using drift::scenegraph::SceneGraphSession;
+    m_scene = m_app.sceneGraph()->session();
+    const auto selected = [this] {
+        ++m_editor.serial;
+        pushView();
+        emit sceneNodeChanged();
+    };
+    // The session before is deleted once this signal has been handled, which ends its connections.
+    if (m_scene) {
+        connect(m_scene, &SceneGraphSession::selectionChanged, this, selected);
+        connect(m_scene, &SceneGraphSession::documentChanged, this, &PreviewController::sceneNodeChanged);
+        connect(m_scene, &SceneGraphSession::stateChanged, this, &PreviewController::sceneNodeChanged);
+        connect(m_scene, &SceneGraphSession::clipChanged, this, &PreviewController::sceneNodeChanged);
+    }
+    selected();
+}
+
+void PreviewController::setNodeOutlineColor(const QColor &color)
+{
+    if (color == m_nodeOutlineColor)
+        return;
+    m_nodeOutlineColor = color;
+    ++m_editor.serial;
+    pushView();
+    emit nodeOutlineColorChanged();
+}
+
+const drift::Clip *PreviewController::sceneGraphClip() const
+{
+    if (!m_scene || !m_app.isValidClipIndex(m_app.m_selectedTrack, m_app.m_selectedClip))
+        return nullptr;
+    const drift::Track &track = m_app.project()->tracks().at(m_app.m_selectedTrack);
+    const drift::Clip &clip = track.clips.at(m_app.m_selectedClip);
+    if (clip.type != drift::ClipType::Procedural || clip.procedural.packageId != m_scene->packageId() || track.hidden
+        || !clip.containsTime(m_app.m_playheadUs))
+        return nullptr;
+    return &clip;
+}
+
+PreviewBox PreviewController::selectedNodeBox(QString *note) const
+{
+    using namespace drift::scenegraph;
+    const drift::Clip *clip = sceneGraphClip();
+    // Exposed inputs are written to the session's clip, so it has to be this one.
+    if (!clip || !m_scene->editable() || m_scene->clipId() != clip->id || m_scene->selection().size() != 1)
+        return {};
+    const SceneDoc &doc = m_scene->document();
+    const SceneNode *node = doc.node(m_scene->selection().constFirst());
+    if (!node || node->type != QLatin1String("transform"))
+        return {};
+    drift::ProceduralClipReport report;
+    if (!drift::ProceduralDiagnostics::shared().clip(clip->id.toStdString(), &report) || !report.scene)
+        return {};
+    if (report.scene->hasCamera) {
+        *note = tr("This scene has its own camera, so its nodes are moved in the inspector");
+        return {};
+    }
+    const QSizeF canvas = projectSize();
+    const drift::ProceduralNodePlacement placement =
+        drift::proceduralNodePlacement(*report.scene, node->id.toStdString(), canvas);
+    if (!placement.found)
+        return {};
+
+    PreviewBox box = clipFrame(m_app.m_selectedTrack, m_app.m_selectedClip);
+    const drift::TransformParent layer = m_app.transformParentFor(m_app.m_selectedTrack);
+    const QMatrix4x4 layerWorld = layer.in3d         ? layer.world
+                                  : layer.hasParent ? drift::worldParentFromAffine(layer.matrix, canvas)
+                                                    : QMatrix4x4();
+    box.parentWorld = layerWorld
+                      * drift::clipLocalToWorld(QRectF(box.x, box.y, box.width, box.height), box.rotation,
+                                                previewBoxPose(box), canvas)
+                      * placement.parent;
+    bool invertible = false;
+    box.parentWorld.inverted(&invertible);
+    if (!invertible) // a node after this one flattens it
+        return {};
+
+    const QMap<QString, QVariant> clipValues =
+        clip->procedural.resolvedAt(clipRelativeUs(*clip, m_app.m_playheadUs)).parameters;
+    // The value as it is set: in the clip when exposed, else in the graph.
+    const auto valueOf = [&](const char *input) {
+        const QString id = QLatin1String(input);
+        const QVariantList own = inputValue(*node, *nodeInput(*node, id)).toList();
+        std::array<double, 3> out{};
+        for (int i = 0; i < 3; ++i) {
+            out[size_t(i)] = own.value(i).toDouble();
+            const QChar part(u'x' + i);
+            for (const ExposedInput &exposed : doc.exposed) {
+                if (exposed.node != node->id || exposed.input != id
+                    || !(exposed.component.isEmpty() || exposed.component == part))
+                    continue;
+                const QString key = exposed.component.isEmpty() ? parameterKeys(doc, exposed).value(i) : exposed.key;
+                out[size_t(i)] = clipValues.value(key, out[size_t(i)]).toDouble();
+            }
+        }
+        return out;
+    };
+    // What a wire sets is known from the matrix it made.
+    box.moveFixed = isWired(doc, node->id, QStringLiteral("translate"));
+    box.rotateFixed = isWired(doc, node->id, QStringLiteral("rotate"));
+    box.scaleFixed = isWired(doc, node->id, QStringLiteral("scale"));
+    std::array<double, 3> move = valueOf("translate");
+    if (box.moveFixed)
+        move = {placement.own(0, 3), placement.own(1, 3), placement.own(2, 3)};
+    std::array<double, 3> scale = valueOf("scale");
+    if (box.scaleFixed) {
+        for (int i = 0; i < 3; ++i)
+            scale[size_t(i)] = placement.own.column(i).toVector3D().length();
+    }
+    std::array<double, 3> turn = valueOf("rotate");
+    if (box.rotateFixed) {
+        QMatrix4x4 rotation;
+        for (int i = 0; i < 3; ++i) {
+            if (scale[size_t(i)] != 0.0)
+                rotation.setColumn(i, placement.own.column(i) / float(scale[size_t(i)]));
+        }
+        double nearest[3] = {0.0, 0.0, 0.0};
+        drift::gizmo::eulerFromMatrix(rotation, nearest, turn.data());
+    }
+
+    PreviewBox out;
+    out.track = m_app.m_selectedTrack;
+    out.clip = m_app.m_selectedClip;
+    out.kind = QStringLiteral("sceneNode");
+    out.name = node->title;
+    out.node = node->id;
+    out.canvasWidth = canvas.width();
+    out.canvasHeight = canvas.height();
+    out.x = move[0] - kNodeRect * 0.5;
+    out.y = move[1] - kNodeRect * 0.5;
+    out.width = kNodeRect;
+    out.height = kNodeRect;
+    out.z = move[2];
+    out.rotationX = turn[0];
+    out.rotationY = turn[1];
+    out.rotation = turn[2];
+    out.scaleX = scale[0];
+    out.scaleY = scale[1];
+    out.scaleZ = scale[2];
+    out.moveFixed = box.moveFixed;
+    out.rotateFixed = box.rotateFixed;
+    out.scaleFixed = box.scaleFixed;
+    out.layer3d = true;
+    out.parent3d = true;
+    out.parentWorld = box.parentWorld;
+
+    if (m_gizmoTool == QLatin1String("move") && out.moveFixed)
+        *note = tr("A wire sets the position of this node");
+    else if (m_gizmoTool == QLatin1String("rotate") && out.rotateFixed)
+        *note = tr("A wire sets the rotation of this node");
+    else if (m_gizmoTool == QLatin1String("scale") && out.scaleFixed)
+        *note = tr("A wire sets the scale of this node");
+    else if (placement.severalCopies)
+        *note = tr("Shown on the first copy");
+    return out;
+}
+
+PreviewBox PreviewController::sceneNodeBox(int viewport) const
+{
+    QString note;
+    return viewport == kEditorViewport ? selectedNodeBox(&note) : PreviewBox{};
+}
+
+QString PreviewController::sceneNodeNote() const
+{
+    QString note;
+    selectedNodeBox(&note);
+    return note;
+}
+
+PreviewBox PreviewController::applyNodeDrag(const PreviewBox &start, drift::gizmo::Tool tool,
+                                            const drift::gizmo::DragResult &result)
+{
+    using drift::gizmo::Tool;
+    using namespace drift::scenegraph;
+    const drift::Clip *clip = sceneGraphClip();
+    if (!toolApplies(start, tool) || !clip || m_scene->clipId() != clip->id)
+        return start;
+    const SceneNode *node = m_scene->document().node(start.node);
+    if (!node)
+        return start;
+
+    PreviewBox out = start;
+    TransformEdit edit;
+    EditOptions options;
+    if (tool == Tool::Move) {
+        const QVector3D from = previewBoxPose(start).pivot(QRectF(start.x, start.y, start.width, start.height));
+        const QVector3D to = result.pose.pose3d.pivot(result.pose.rect);
+        const double x = start.x + start.width * 0.5;
+        const double y = start.y + start.height * 0.5;
+        edit.translate = {dragged(x, x + double(to.x() - from.x()), 1e-3), dragged(y, y + double(to.y() - from.y()), 1e-3),
+                          dragged(start.z, start.z + double(to.z() - from.z()), 1e-3)};
+        out.x = (*edit.translate)[0] - start.width * 0.5;
+        out.y = (*edit.translate)[1] - start.height * 0.5;
+        out.z = (*edit.translate)[2];
+        options.text = tr("Move node");
+    } else if (tool == Tool::Rotate) {
+        edit.rotate = {dragged(start.rotationX, result.pose.pose3d.rotationX, 1e-3),
+                       dragged(start.rotationY, result.pose.pose3d.rotationY, 1e-3),
+                       dragged(start.rotation, result.pose.rotation, 1e-3)};
+        out.rotationX = (*edit.rotate)[0];
+        out.rotationY = (*edit.rotate)[1];
+        out.rotation = (*edit.rotate)[2];
+        options.text = tr("Rotate node");
+    } else {
+        // The uniform handle takes z along; there is no handle for z alone.
+        const double x = result.pose.rect.width() / start.width;
+        const double y = result.pose.rect.height() / start.height;
+        const double z = x == y ? x : 1.0;
+        edit.scale = {dragged(start.scaleX, start.scaleX * x, 1e-4), dragged(start.scaleY, start.scaleY * y, 1e-4),
+                      dragged(start.scaleZ, start.scaleZ * z, 1e-4)};
+        out.scaleX = (*edit.scale)[0];
+        out.scaleY = (*edit.scale)[1];
+        out.scaleZ = (*edit.scale)[2];
+        options.text = tr("Scale node");
+    }
+
+    m_app.beginImplicitPreviewDrag(options.text);
+    if (m_nodeDrag.node.isEmpty())
+        m_nodeDrag = {m_scene->packageId(), node->id, node->inputs,
+                      QStringLiteral("gizmo.%1.%2").arg(m_nodeDragSerial).arg(node->id)};
+    options.mergeKey = m_nodeDrag.key;
+    options.wholeDrag = true;
+    const EditResult written = m_scene->setTransform(start.node, edit, options);
+    if (!written.ok()) {
+        if (!m_nodeDrag.refused)
+            m_app.setLastMessage(written.message, QStringLiteral("warning"));
+        m_nodeDrag.refused = true;
+        return start;
+    }
+    out.amount = result.amount;
+    out.amount2 = result.amount2;
+    return out;
+}
+
+void PreviewController::revertNodeDrag()
+{
+    using namespace drift::scenegraph;
+    const NodeDrag drag = std::exchange(m_nodeDrag, {});
+    if (drag.node.isEmpty() || !m_scene || m_scene->packageId() != drag.packageId)
+        return;
+    SceneOp op;
+    op.kind = SceneOp::Kind::Set;
+    op.node = drag.node;
+    for (const char *input : {"translate", "rotate", "scale"})
+        op.inputs.insert(QLatin1String(input), drag.inputs.value(QLatin1String(input))); // null: the default
+    // Merged into the drag's step, which then changes nothing and leaves the history.
+    (void)m_scene->apply({op}, {{}, drag.key, true});
 }
 
 bool PreviewController::pickCamera(double canvasX, double canvasY, double tolerance)

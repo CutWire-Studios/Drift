@@ -132,6 +132,14 @@ public:
     bool parent3d = false;
     QMatrix4x4 parentWorld;
     QMatrix4x4 parentEyeView;
+    // Kind "sceneNode": a Transform node of the clip's scene graph. x, y and z are its place around a
+    // nominal rect, in the space of what comes after it (parentWorld), and the fixed flags say which of
+    // its inputs a wire sets.
+    QString node;
+    double scaleZ = 1.0;
+    bool moveFixed = false;
+    bool rotateFixed = false;
+    bool scaleFixed = false;
     QList<QPointF> quad;
     // The readout of the last drag (applyGizmoDrag and applyGroupGizmoDrag).
     double amount = 0.0;

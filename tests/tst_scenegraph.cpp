@@ -5,6 +5,7 @@
 #include "app/procedural/ProceduralEditorController.h"
 #include "app/scenegraph/SceneGraphService.h"
 #include "core/project/Project.h"
+#include "engine/compositor/FrameCompositor.h"
 #include "engine/packages/procedurals/ProceduralCatalog.h"
 #include "engine/packages/procedurals/ProceduralPackageStore.h"
 #include "engine/packages/procedurals/ProceduralSceneFile.h"
@@ -12,6 +13,11 @@
 #include "engine/procedural/ProceduralScene.h"
 #include "engine/project/ProjectBundle.h"
 #include "engine/project/ProjectDependencies.h"
+#include "engine/render3d/procedural/ProceduralRequest.h"
+#include "engine/render3d/scene/EditorView3d.h"
+#include "engine/render3d/scene/SceneCamera3d.h"
+#include "ui/manip/DragSession.h"
+#include "ui/preview/PreviewController.h"
 
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -140,6 +146,12 @@ private slots:
     void scriptChangedOutsideDoesNotRun();
     void movesATransformNode();
     void tryingOutChangesNothing();
+    void nodeGizmoFollowsThePointer_data();
+    void nodeGizmoFollowsThePointer();
+    void nodeGizmoTurnsAndScales();
+    void nodeGizmoWritesExposedInputsToTheClip();
+    void nodeGizmoDragIsOneStepOrNone();
+    void nodeGizmoIsOnlyThereWhenItCanWork();
 
 private:
     struct App
@@ -157,6 +169,27 @@ private:
                 qWarning("%s", qPrintable(made.message));
             return made.ok ? service()->open(kBall) : nullptr;
         }
+    };
+
+    // A sphere through the Transform "inner", which "mid" and "outer" place further, in a selected clip
+    // that is moved, turned and scaled.
+    struct Nested : App
+    {
+        SceneGraphSession *graph = nullptr;
+        int track = -1;
+        int clip = -1;
+
+        bool make();
+        // What the 3D view draws now, which is also what the gizmo goes by.
+        std::shared_ptr<drift::ProceduralRequest> draw();
+        // Where the renderer puts a point of the sphere's own space.
+        QVector3D world(const QVector3D &local = {});
+        QPointF onScreen(const QVector3D &world);
+        drift::PreviewBox box() { return state.preview()->sceneNodeBox(1); }
+        // One drag of a handle from one place in the world to another, left open.
+        drift::PreviewBox drag(const char *tool, const char *handle, const QVector3D &from, const QVector3D &to);
+        QVariantList input(const char *id) { return graph->document().node(QStringLiteral("inner"))->inputs.value(QLatin1String(id)).toList(); }
+        drift::Clip &placed() { return state.project()->tracks()[track].clips[clip]; }
     };
 
     static void wipeProfile();
@@ -967,6 +1000,283 @@ void TestSceneGraph::tryingOutChangesNothing()
     QCOMPARE(ball->revision(), 0);
     QVERIFY(!ball->canUndo() && !ball->busy());
     QCOMPARE(shownLua(), lua);
+}
+
+bool TestSceneGraph::Nested::make()
+{
+    graph = ball();
+    if (!graph)
+        return false;
+    const auto transform = [](const char *id, const QVariantList &translate, const QVariantList &rotate, const QVariantList &scale) {
+        SceneOp op;
+        op.kind = SceneOp::Kind::Add;
+        op.type = QStringLiteral("transform");
+        op.node = QLatin1String(id);
+        op.inputs = {{QStringLiteral("translate"), translate}, {QStringLiteral("rotate"), rotate}, {QStringLiteral("scale"), scale}};
+        return op;
+    };
+    SceneOp cut;
+    cut.kind = SceneOp::Kind::Disconnect;
+    cut.to = QStringLiteral("out.geometry");
+    const EditResult built = graph->apply({cut, transform("inner", {30, 10, 0}, {0, 0, 15}, {1, 1, 1}),
+                                           transform("mid", {-40, 20, 50}, {20, 35, 0}, {1.5, 0.7, 1}),
+                                           transform("outer", {60, -30, 0}, {0, 0, 50}, {-1.2, 1.2, 1.2}),
+                                           connectTo("painted.geometry", "inner.geometry"), connectTo("inner.geometry", "mid.geometry"),
+                                           connectTo("mid.geometry", "outer.geometry"), connectTo("outer.geometry", "out.geometry")});
+    if (!built.ok()) {
+        qWarning("%s", qPrintable(built.message));
+        return false;
+    }
+    graph->settle();
+    const auto added = state.addProceduralClip(kBall, -1, 0.0, {});
+    if (!added.ok)
+        return false;
+    track = added.track;
+    clip = added.index;
+    placed().rotation.setKeyframe(0, 25.0);
+    placed().rotationY.setKeyframe(0, 15.0);
+    state.selectClip(track, clip);
+    graph->setClip(added.id);
+    graph->setSelection({QStringLiteral("inner")});
+    state.preview()->setViewport3dOpen(true);
+    state.preview()->setGizmoOrientation(QStringLiteral("world"));
+    return draw() != nullptr;
+}
+
+std::shared_ptr<drift::ProceduralRequest> TestSceneGraph::Nested::draw()
+{
+    graph->settle();
+    FrameCompositor compositor;
+    compositor.setProject(state.project());
+    FrameCompositor::RenderOptions options;
+    options.editor.active = true;
+    GpuScene scene;
+    if (!compositor.buildSceneAt(0, options, &scene))
+        return nullptr;
+    for (const GpuItem &item : scene.items) {
+        if (item.layer.procedural)
+            return std::make_shared<drift::ProceduralRequest>(*item.layer.procedural);
+    }
+    return nullptr;
+}
+
+QVector3D TestSceneGraph::Nested::world(const QVector3D &local)
+{
+    const auto request = draw();
+    if (!request || request->scene->meshes.empty())
+        return {};
+    return (request->model * QMatrix4x4(request->scene->meshes.front().transform.data()).transposed()).map(local);
+}
+
+QPointF TestSceneGraph::Nested::onScreen(const QVector3D &world)
+{
+    const QSizeF canvas(state.project()->width(), state.project()->height());
+    const QVector4D h = drift::editorViewProjection(drift::EditorView3d::overview(canvas), canvas, drift::defaultSceneCamera(canvas))
+                            .map(QVector4D(world, 1.f));
+    return QPointF(h.x() / h.w(), h.y() / h.w());
+}
+
+drift::PreviewBox TestSceneGraph::Nested::drag(const char *tool, const char *handle, const QVector3D &from, const QVector3D &to)
+{
+    state.preview()->setGizmoTool(QLatin1String(tool));
+    const drift::PreviewBox start = box();
+    const QPointF press = onScreen(from);
+    const QPointF now = onScreen(to);
+    const QPointF half = (press + now) * 0.5;
+    state.drag()->begin(QStringLiteral("gizmo"));
+    state.preview()->applyGizmoDrag(start, QLatin1String(handle), press.x(), press.y(), half.x(), half.y(), {}, 1.0, 1);
+    return state.preview()->applyGizmoDrag(start, QLatin1String(handle), press.x(), press.y(), now.x(), now.y(), {}, 1.0, 1);
+}
+
+void TestSceneGraph::nodeGizmoFollowsThePointer_data()
+{
+    QTest::addColumn<QString>("handle");
+    QTest::addColumn<QVector3D>("by");
+    QTest::newRow("x") << "x" << QVector3D(120, 0, 0);
+    QTest::newRow("y") << "y" << QVector3D(0, -90, 0);
+    QTest::newRow("z") << "z" << QVector3D(0, 0, 150);
+}
+
+// Nested under two transforms, one of which stretches and one mirrors, in a turned clip: what the
+// renderer draws ends up where the pointer was dragged.
+void TestSceneGraph::nodeGizmoFollowsThePointer()
+{
+    QFETCH(QString, handle);
+    QFETCH(QVector3D, by);
+    Nested app;
+    QVERIFY(app.make());
+    QCOMPARE(app.box().kind, QStringLiteral("sceneNode"));
+    const QVector3D from = app.world();
+    app.state.preview()->setGizmoTool(QStringLiteral("move"));
+    const drift::GizmoGeometryView shown = app.state.preview()->gizmoGeometry(app.box(), 1.0, 1.0, 1);
+    QVERIFY(shown.valid);
+    QCOMPARE(shown.handles.size(), 3);
+    const QPointF off = shown.origin - app.onScreen(from);
+    QVERIFY2(std::hypot(off.x(), off.y()) < 0.5, qPrintable(QStringLiteral("%1 %2").arg(off.x()).arg(off.y())));
+
+    app.drag("move", qPrintable(handle), from, from + by);
+    app.state.drag()->commit();
+    const QVector3D to = app.world();
+    QVERIFY2((to - from - by).length() < 0.5f,
+             qPrintable(QStringLiteral("moved by %1 %2 %3").arg(to.x() - from.x()).arg(to.y() - from.y()).arg(to.z() - from.z())));
+    // The graph says the same, so the next drag starts from there.
+    const QPointF next = app.state.preview()->gizmoGeometry(app.box(), 1.0, 1.0, 1).origin - app.onScreen(to);
+    QVERIFY(std::hypot(next.x(), next.y()) < 0.5);
+}
+
+void TestSceneGraph::nodeGizmoTurnsAndScales()
+{
+    Nested app;
+    QVERIFY(app.make());
+    app.state.preview()->setGizmoOrientation(QStringLiteral("local"));
+    const QVector3D centre = app.world();
+
+    // The sphere's own +x, dragged to where a quarter turn about its z puts it.
+    app.drag("rotate", "z", app.world({100, 0, 0}), app.world({0, 100, 0}));
+    app.state.drag()->commit();
+    QVariantList turned = app.input("rotate");
+    QVERIFY(std::abs(turned.at(0).toDouble()) < 0.05 && std::abs(turned.at(1).toDouble()) < 0.05);
+    QVERIFY2(std::abs(turned.at(2).toDouble() - 105.0) < 0.05, qPrintable(turned.at(2).toString()));
+    QVERIFY((app.world() - centre).length() < 0.01f);
+
+    const auto scaled = [&](const char *handle, const QVector3D &from, const QVector3D &to) {
+        app.drag("scale", handle, app.world(from), app.world(to));
+        app.state.drag()->commit();
+        const QVariantList s = app.input("scale");
+        return QVector3D(s.at(0).toFloat(), s.at(1).toFloat(), s.at(2).toFloat());
+    };
+    const QVector3D x = scaled("x", {50, 0, 0}, {100, 0, 0});
+    QVERIFY2((x - QVector3D(2, 1, 1)).length() < 0.01f, qPrintable(QStringLiteral("%1 %2 %3").arg(x.x()).arg(x.y()).arg(x.z())));
+    const QVector3D y = scaled("y", {0, 50, 0}, {0, 75, 0});
+    QVERIFY2((y - QVector3D(2, 1.5f, 1)).length() < 0.01f, qPrintable(QStringLiteral("%1 %2 %3").arg(y.x()).arg(y.y()).arg(y.z())));
+    app.drag("scale", "xy", centre, centre);
+    app.state.drag()->cancel();
+    drift::GizmoDragOptions twice;
+    twice.hasTyped = true;
+    twice.typed = 2.0;
+    const QVariantList single = app.input("scale");
+    app.state.drag()->begin(QStringLiteral("gizmo"));
+    app.state.preview()->applyGizmoDrag(app.box(), QStringLiteral("xy"), 0, 0, 0, 0, twice, 1.0, 1);
+    app.state.drag()->commit();
+    // The uniform handle takes z along.
+    for (int i = 0; i < 3; ++i)
+        QVERIFY(std::abs(app.input("scale").at(i).toDouble() - single.at(i).toDouble() * 2.0) < 1e-3);
+}
+
+void TestSceneGraph::nodeGizmoWritesExposedInputsToTheClip()
+{
+    Nested app;
+    QVERIFY(app.make());
+    SceneOp expose;
+    expose.kind = SceneOp::Kind::Expose;
+    expose.input = QStringLiteral("inner.translate");
+    expose.key = QStringLiteral("place");
+    expose.min = -5000;
+    expose.max = 5000;
+    const EditResult exposed = app.graph->apply({expose});
+    QVERIFY2(exposed.ok(), qPrintable(exposed.message));
+    QVERIFY(app.draw());
+    const int revision = app.graph->revision();
+    const auto values = [&] { return app.placed().procedural.parameters; };
+    const auto before = values();
+
+    const QVector3D from = app.world();
+    app.drag("move", "x", from, from + QVector3D(80, 0, 0));
+    app.state.drag()->commit();
+    QVERIFY((app.world() - from - QVector3D(80, 0, 0)).length() < 0.5f);
+    QCOMPARE(app.graph->revision(), revision);
+    QVERIFY(values() != before);
+    // Three numbers and two moves of the pointer, one step.
+    app.state.undo();
+    QCOMPARE(values(), before);
+
+    QVERIFY((app.world() - from).length() < 0.01f);
+    app.drag("move", "x", from, from + QVector3D(80, 0, 0));
+    app.state.drag()->cancel();
+    QCOMPARE(values(), before);
+    QCOMPARE(app.graph->revision(), revision);
+}
+
+void TestSceneGraph::nodeGizmoDragIsOneStepOrNone()
+{
+    Nested app;
+    QVERIFY(app.make());
+    const SceneDoc before = app.graph->document();
+    const drift::Project project = *app.state.project();
+    const QVector3D from = app.world();
+    app.drag("move", "x", from, from + QVector3D(80, 0, 0));
+    app.state.drag()->cancel();
+    QCOMPARE(app.graph->document(), before);
+    QVERIFY((app.world() - from).length() < 0.01f);
+    // The step before is the one that built the scene.
+    QVERIFY(app.graph->undoText() != QObject::tr("Move node"));
+
+    app.drag("move", "x", from, from + QVector3D(80, 0, 0));
+    QTest::qWait(450); // the pointer rests
+    app.drag("move", "x", from, from + QVector3D(80, 0, 0));
+    app.state.drag()->commit();
+    QVERIFY(app.graph->document() != before);
+    app.graph->undo(); // the second drag, which began where the first one had left it
+    app.graph->undo();
+    QCOMPARE(app.graph->document(), before);
+}
+
+void TestSceneGraph::nodeGizmoIsOnlyThereWhenItCanWork()
+{
+    Nested app;
+    QVERIFY(app.make());
+    PreviewController *preview = app.state.preview();
+    preview->setGizmoTool(QStringLiteral("move"));
+    QVERIFY(preview->sceneNodeNote().isEmpty());
+    QVERIFY(preview->sceneNodeBox(0).kind.isEmpty());
+
+    // Not a Transform, and several nodes.
+    QSignalSpy changed(preview, &PreviewController::sceneNodeChanged);
+    app.graph->setSelection({QStringLiteral("ball")});
+    QVERIFY(!changed.isEmpty());
+    QVERIFY(app.box().kind.isEmpty());
+    app.graph->setSelection({QStringLiteral("inner"), QStringLiteral("mid")});
+    QVERIFY(app.box().kind.isEmpty());
+    app.graph->setSelection({QStringLiteral("inner")});
+
+    // Another clip than the session's.
+    app.state.clearSelection();
+    QVERIFY(app.box().kind.isEmpty());
+    app.state.selectClip(app.track, app.clip);
+    QVERIFY(!app.box().kind.isEmpty());
+
+    // A wire sets the rotation: no rings, and the drag is refused; the arrows stay.
+    QVERIFY(app.graph->apply({connectTo("turn.vector", "inner.rotate")}).ok());
+    QVERIFY(app.draw());
+    preview->setGizmoTool(QStringLiteral("rotate"));
+    QVERIFY(!preview->gizmoGeometry(app.box(), 1.0, 1.0, 1).valid);
+    QVERIFY(!preview->sceneNodeNote().isEmpty());
+    const int revision = app.graph->revision();
+    app.drag("rotate", "z", app.world({100, 0, 0}), app.world({0, 100, 0}));
+    app.state.drag()->commit();
+    QCOMPARE(app.graph->revision(), revision);
+    preview->setGizmoTool(QStringLiteral("move"));
+    QVERIFY(preview->gizmoGeometry(app.box(), 1.0, 1.0, 1).valid);
+    QVERIFY(preview->sceneNodeNote().isEmpty());
+
+    // A second way to the output: the first one is moved, and the note says so.
+    const QVector3D first = app.world();
+    QVERIFY(app.graph->apply({connectTo("inner.geometry", "out.geometry")}).ok());
+    QVERIFY(app.draw());
+    const QPointF off = preview->gizmoGeometry(app.box(), 1.0, 1.0, 1).origin - app.onScreen(first);
+    QVERIFY(std::hypot(off.x(), off.y()) < 0.5);
+    QVERIFY(!preview->sceneNodeNote().isEmpty());
+
+    // Its own camera.
+    SceneOp camera;
+    camera.kind = SceneOp::Kind::Add;
+    camera.type = QStringLiteral("camera");
+    camera.node = QStringLiteral("eye");
+    const EditResult withCamera = app.graph->apply({camera, connectTo("eye.camera", "out.camera")});
+    QVERIFY2(withCamera.ok(), qPrintable(withCamera.message));
+    QVERIFY(app.draw());
+    QVERIFY(app.box().kind.isEmpty());
+    QVERIFY(!preview->sceneNodeNote().isEmpty());
 }
 
 QTEST_MAIN(TestSceneGraph)
