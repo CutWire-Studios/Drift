@@ -1,3 +1,6 @@
+#include "app/scenegraph/SceneCompiler.h"
+#include "app/scenegraph/SceneOps.h"
+#include "engine/packages/assets/FontCatalog.h"
 #include "engine/packages/procedurals/ProceduralAssets.h"
 #include "engine/packages/procedurals/ProceduralCatalog.h"
 #include "engine/packages/procedurals/ProceduralIncludes.h"
@@ -13,6 +16,7 @@
 
 #include <QBuffer>
 #include <QCryptographicHash>
+#include <QElapsedTimer>
 #include <QDir>
 #include <QFile>
 #include <QImage>
@@ -193,6 +197,54 @@ void trust(const QString &dir)
     ProceduralTrust::trust({ProceduralPackageLoader::loadPackage(dir, nullptr, {}, /*hashContent=*/true).contentHash});
 }
 
+QByteArray textManifest(const QByteArray &texts)
+{
+    return R"({"id": "test.title", "texts": )" + texts + "}";
+}
+
+drift::ProceduralPackage textPackage(const QString &dir, const QByteArray &texts, const QByteArray &lua = {})
+{
+    makePackage(dir, textManifest(texts));
+    if (!lua.isNull())
+        writeFile(dir + "/main.lua", lua);
+    QString error;
+    const auto pkg = ProceduralPackageLoader::loadPackage(dir, &error);
+    if (!pkg.valid)
+        qWarning("%s", qPrintable(error));
+    return pkg;
+}
+
+struct Box
+{
+    float min[3] = {1e9f, 1e9f, 1e9f};
+    float max[3] = {-1e9f, -1e9f, -1e9f};
+    float size(int axis) const { return max[axis] - min[axis]; }
+    void add(const float *p)
+    {
+        for (int a = 0; a < 3; ++a) {
+            min[a] = std::min(min[a], p[a]);
+            max[a] = std::max(max[a], p[a]);
+        }
+    }
+};
+
+Box boundsOf(const std::vector<drift::ProceduralModelPart> &parts)
+{
+    Box box;
+    for (const auto &part : parts)
+        for (std::size_t i = 0; i + 2 < part.mesh->position.size(); i += 3)
+            box.add(&part.mesh->position[i]);
+    return box;
+}
+
+QStringList rolesOf(const std::vector<drift::ProceduralModelPart> &parts)
+{
+    QStringList out;
+    for (const auto &part : parts)
+        out.append(QString::fromStdString(part.role));
+    return out;
+}
+
 } // namespace
 
 class TstProceduralPackages : public QObject
@@ -201,6 +253,7 @@ class TstProceduralPackages : public QObject
 private slots:
     void initTestCase()
     {
+        reloadFontCatalog({QString::fromUtf8(DRIFT_TEST_FONTS_DIR)});
         QStandardPaths::setTestModeEnabled(true);
         QFile::remove(ProceduralTrust::storePath());
     }
@@ -1156,6 +1209,249 @@ private slots:
         QCOMPARE(ProceduralSceneFile::state(dir), State::Graph);
     }
 
+    void refusesBadTexts_data()
+    {
+        QTest::addColumn<QByteArray>("texts");
+        QTest::addColumn<QString>("expected");
+        const auto row = [](const char *name, const QByteArray &texts, const char *expected) {
+            QTest::newRow(name) << texts << QString::fromUtf8(expected);
+        };
+        const auto entry = [](const QByteArray &fields) { return R"({"t": {"text": "a", )" + fields + "}}"; };
+        row("a list", "[]", "must be an object");
+        row("not an entry", R"({"t": "a"})", "not an object");
+        row("no name", R"({"": {"text": "a"}})", "name");
+        row("no text", R"({"t": {}})", "\"text\"");
+        row("a number for text", R"({"t": {"text": 3}})", "\"text\"");
+        row("too long", "{\"t\": {\"text\": \"" + QByteArray(501, 'a') + "\"}}", "500 characters");
+        row("control characters", R"({"t": {"text": "a\u0007"}})", "control");
+        row("empty font", entry(R"("font": " ")"), "font");
+        row("long font", entry("\"font\": \"" + QByteArray(101, 'f') + "\""), "font");
+        row("weight", entry(R"("weight": 1001)"), "weight");
+        row("fraction of a weight", entry(R"("weight": 400.5)"), "weight");
+        row("italic", entry(R"("italic": 1)"), "italic");
+        row("size 0", entry(R"("size": 0)"), "size");
+        row("huge size", entry(R"("size": 1e300)"), "size");
+        row("size as text", entry(R"("size": "9")"), "size");
+        row("depth", entry(R"("depth": -1)"), "depth");
+        row("bevel", entry(R"("bevel": 201)"), "bevel");
+        row("segments", entry(R"("bevelSegments": 9)"), "bevelSegments");
+        row("alignment", entry(R"("align": "justify")"), "align");
+        QByteArray many = "{";
+        for (int i = 0; i < 17; ++i)
+            many += (i ? "," : "") + QByteArray("\"t") + QByteArray::number(i) + "\": {\"text\": \"a\"}";
+        row("too many", many + "}", "16 texts");
+    }
+
+    void refusesBadTexts()
+    {
+        QFETCH(QByteArray, texts);
+        QFETCH(QString, expected);
+        QTemporaryDir tmp;
+        makePackage(tmp.path(), textManifest(texts));
+        QString error;
+        QVERIFY(!ProceduralPackageLoader::loadPackage(tmp.path(), &error).valid);
+        QVERIFY2(error.contains(expected), qPrintable(error));
+    }
+
+    void textsKeyTheAssetsAndNotTheScript()
+    {
+        QTemporaryDir tmp;
+        const QString dir = tmp.path() + "/p";
+        const auto pkg = textPackage(dir, R"({"t": {"text": "Ab", "unknownKey": 1}})");
+        QVERIFY(pkg.valid);
+        QCOMPARE(pkg.texts.size(), 1);
+        QCOMPARE(pkg.texts.first().font, QString("Inter"));
+        QCOMPARE(pkg.texts.first().size, 200.0);
+        QVERIFY(!pkg.assetHash.isEmpty());
+        const auto edited = ProceduralPackageLoader::loadPackage(dir, nullptr, {{}, "-- edited"});
+        QCOMPARE(edited.assetHash, pkg.assetHash);
+        QCOMPARE(drift::proceduralAssetSet(edited), drift::proceduralAssetSet(pkg));
+        const auto other = textPackage(dir, R"({"t": {"text": "Ac"}})");
+        QVERIFY(other.assetHash != pkg.assetHash);
+    }
+
+    void textBecomesMeshesInPixels()
+    {
+#ifndef DRIFT_WITH_SKIA
+        QSKIP("built without Skia");
+#endif
+        QTemporaryDir tmp;
+        const auto pkg = textPackage(tmp.path(), R"({
+            "solid": {"text": "HI", "size": 200, "depth": 40, "bevel": 4},
+            "flat": {"text": "HI", "size": 200, "depth": 40, "bevel": 0},
+            "double": {"text": "HI", "size": 400, "depth": 40, "bevel": 0},
+            "blank": {"text": " "}
+        })", "for _, p in ipairs(geo.text('solid')) do scene:add(p.mesh, 'main', {tint = p.role == 'side'}) end");
+        const auto set = drift::proceduralAssetSet(pkg);
+        QVERIFY(set);
+        const auto &solid = set->texts.at("solid");
+        QCOMPARE(rolesOf(solid), (QStringList{"front", "side", "bevel"}));
+        QCOMPARE(rolesOf(set->texts.at("flat")), (QStringList{"front", "side"}));
+
+        const Box box = boundsOf(solid);
+        QVERIFY2(box.size(1) > 120 && box.size(1) < 180, qPrintable(QString::number(box.size(1))));
+        QVERIFY(box.size(0) > 100 && box.size(0) < 300);
+        QCOMPARE(box.size(2), 40.f);
+        for (int axis = 0; axis < 3; ++axis)
+            QVERIFY(std::abs(box.min[axis] + box.max[axis]) < 0.01f);
+        QVERIFY(std::abs(boundsOf(set->texts.at("double")).size(1) - 2 * boundsOf(set->texts.at("flat")).size(1)) < 1.f);
+        // The front face looks at the viewer, at -z.
+        const auto &front = *solid.front().mesh;
+        float nearest = 0, toward = 0;
+        for (std::size_t i = 0; i < front.vertexCount(); ++i) {
+            if (front.position[i * 3 + 2] < nearest) {
+                nearest = front.position[i * 3 + 2];
+                toward = front.normal[i * 3 + 2];
+            }
+        }
+        QCOMPARE(nearest, -20.f);
+        QCOMPARE(toward, -1.f);
+
+        const auto scene = evaluated(pkg);
+        QVERIFY2(scene.ok(), scene.errors.empty() ? "" : scene.errors.front().c_str());
+        QCOMPARE(scene.meshes.size(), std::size_t(3));
+        QCOMPARE(set->textErrors.at("blank"), std::string("no outlines to extrude"));
+    }
+
+    void alignedLinesShareAnEdge()
+    {
+#ifndef DRIFT_WITH_SKIA
+        QSKIP("built without Skia");
+#endif
+        // How far the short first line's middle is from the block's, the long line being the wider.
+        const auto offset = [](const char *align) {
+            QTemporaryDir tmp;
+            const auto pkg = textPackage(tmp.path(), "{\"t\": {\"text\": \"I\\nHHHHHH\", \"bevel\": 0, \"align\": \""
+                                                             + QByteArray(align) + "\"}}");
+            const auto parts = drift::proceduralAssetSet(pkg)->texts.at("t");
+            Box first;
+            const auto &front = *parts.front().mesh;
+            for (std::size_t i = 0; i < front.vertexCount(); ++i)
+                if (front.position[i * 3 + 1] < 0)
+                    first.add(&front.position[i * 3]);
+            const float half = boundsOf(parts).size(0) / 2;
+            return std::array<float, 2>{first.min[0] + half, half - first.max[0]}; // margins left and right
+        };
+        const auto left = offset("left"), center = offset("center"), right = offset("right");
+        QVERIFY2(left[0] < 15 && left[1] > 200, qPrintable(QString("%1 %2").arg(left[0]).arg(left[1])));
+        QVERIFY2(right[1] < 15 && right[0] > 200, qPrintable(QString("%1 %2").arg(right[0]).arg(right[1])));
+        QVERIFY2(std::abs(center[0] - center[1]) < 10, qPrintable(QString("%1 %2").arg(center[0]).arg(center[1])));
+    }
+
+    void missingFontDrawsAnotherAndSaysSo()
+    {
+#ifndef DRIFT_WITH_SKIA
+        QSKIP("built without Skia");
+#endif
+        QTemporaryDir tmp;
+        const auto pkg = textPackage(tmp.path(), R"({"t": {"text": "Ab", "font": "No Such Family 7f3a"}})");
+        QVERIFY(!drift::proceduralAssetSet(pkg)->texts.at("t").empty());
+        const QStringList errors = drift::proceduralAssetErrors(pkg);
+        QCOMPARE(errors.size(), 1);
+        QVERIFY2(errors.first().contains("No Such Family 7f3a") && errors.first().contains("not installed"),
+                 qPrintable(errors.first()));
+    }
+
+    void aFontThatArrivesIsUsed()
+    {
+#ifndef DRIFT_WITH_SKIA
+        QSKIP("built without Skia");
+#endif
+        QTemporaryDir tmp, none;
+        const auto restore = qScopeGuard([] { reloadFontCatalog({QString::fromUtf8(DRIFT_TEST_FONTS_DIR)}); });
+        reloadFontCatalog({none.path()});
+        const auto pkg = textPackage(tmp.path(), R"({"t": {"text": "Drift", "font": "Anton", "weight": 400}})");
+        const auto before = drift::proceduralAssetSet(pkg);
+        const auto eval = drift::procedural3d::makeEvalRequest(pkg, {}, 0, 30, {320, 180}, {}, 0, false);
+        if (drift::proceduralAssetErrors(pkg).isEmpty())
+            QSKIP("Anton is installed on this system");
+        reloadFontCatalog({QString::fromUtf8(DRIFT_TEST_FONTS_DIR)});
+        QVERIFY(drift::proceduralAssetErrors(pkg).isEmpty());
+        QVERIFY(boundsOf(drift::proceduralAssetSet(pkg)->texts.at("t")).size(0) != boundsOf(before->texts.at("t")).size(0));
+        QVERIFY(drift::procedural3d::makeEvalRequest(pkg, {}, 0, 30, {320, 180}, {}, 0, false).sourceHash != eval.sourceHash);
+    }
+
+    void textErrorsReachTheScript()
+    {
+        QTemporaryDir tmp;
+        auto pkg = textPackage(tmp.path(), R"({"t": {"text": "a"}})", "geo.text('other')");
+        auto scene = evaluated(pkg);
+        QVERIFY(!scene.ok());
+        QVERIFY2(scene.errors.front().find("unknown text 'other' (the manifest's texts are: t)") != std::string::npos,
+                 scene.errors.front().c_str());
+#ifndef DRIFT_WITH_SKIA
+        pkg = textPackage(tmp.path(), R"({"t": {"text": "a"}})", "geo.text('t')");
+        scene = evaluated(pkg);
+        QVERIFY(!scene.ok());
+        QVERIFY(scene.errors.front().find("text needs a build with Skia") != std::string::npos);
+#else
+        // Over the package's own vertex limit.
+        makePackage(tmp.path(), R"({"id": "test.title", "maxVertices": 500, "texts": {"t": {"text": "Hello"}}})");
+        writeFile(tmp.path() + "/main.lua", "geo.text('t')");
+        pkg = load(tmp.path());
+        scene = evaluated(pkg);
+        QVERIFY(!scene.ok());
+        QVERIFY2(scene.errors.front().find("geo.text: 't': the texts exceed the vertex limit (500)") != std::string::npos,
+                 scene.errors.front().c_str());
+#endif
+    }
+
+    // The graph's manifest entry is what the loader reads and geo.text finds.
+    void textNodeRuns()
+    {
+#ifndef DRIFT_WITH_SKIA
+        QSKIP("built without Skia");
+#endif
+        using drift::scenegraph::SceneOp;
+        SceneOp add, wire;
+        add.kind = SceneOp::Kind::Add;
+        add.type = "text";
+        add.node = "title";
+        wire.kind = SceneOp::Kind::Connect;
+        wire.from = "title.geometry";
+        wire.to = "out.geometry";
+        const auto edit = drift::scenegraph::applyOps(drift::scenegraph::emptyScene(), {add, wire});
+        QVERIFY(edit.ok());
+        const auto compiled = drift::scenegraph::compile(edit.doc, {});
+        QVERIFY(compiled.ok());
+        QTemporaryDir tmp;
+        const auto pkg = textPackage(tmp.path(), QJsonDocument(compiled.texts).toJson(), compiled.lua);
+        const auto scene = evaluated(pkg);
+        QVERIFY2(scene.ok(), scene.errors.empty() ? "" : scene.errors.front().c_str());
+        QCOMPARE(scene.meshes.size(), std::size_t(3));
+    }
+
+    void costOfATitle()
+    {
+#ifndef DRIFT_WITH_SKIA
+        QSKIP("built without Skia");
+#endif
+        QTemporaryDir tmp;
+        QElapsedTimer timer;
+        // The first layout of the process loads the fonts.
+        drift::proceduralAssetSet(textPackage(tmp.path() + "/warm", R"({"t": {"text": "x"}})"));
+        const auto pkg = textPackage(tmp.path() + "/p", R"({"t": {"text": "Summer in the Mountains"}})",
+                                     "for _, p in ipairs(geo.text('t')) do scene:add(p.mesh, 'main') end");
+        timer.start();
+        const auto set = drift::proceduralAssetSet(pkg);
+        const double build = double(timer.nsecsElapsed()) / 1e6;
+        timer.start();
+        for (int i = 0; i < 1000; ++i)
+            drift::proceduralAssetSet(pkg);
+        const double cached = double(timer.nsecsElapsed()) / 1e9 * 1000;
+        timer.start();
+        const auto scene = evaluated(pkg);
+        const double run = double(timer.nsecsElapsed()) / 1e6;
+        std::size_t vertices = 0, triangles = 0;
+        for (const auto &part : set->texts.at("t")) {
+            vertices += part.mesh->vertexCount();
+            triangles += part.mesh->indices.size() / 3;
+        }
+        qInfo("title: build %.1f ms, cached lookup %.1f us, script %.2f ms, %zu vertices, %zu triangles", build, cached, run,
+              vertices, triangles);
+        QVERIFY(scene.ok());
+    }
+
     void catalogScansAndReloads()
     {
         QTemporaryDir tmp;
@@ -1174,5 +1470,6 @@ private slots:
     }
 };
 
-QTEST_GUILESS_MAIN(TstProceduralPackages)
+// A GUI application: laying out text registers fonts with QFontDatabase.
+QTEST_MAIN(TstProceduralPackages)
 #include "tst_proceduralpackages.moc"
