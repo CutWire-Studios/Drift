@@ -29,6 +29,10 @@ SceneGraphService::SceneGraphService(AppController *app, QObject *parent)
 {
     m_workers.setMaxThreadCount(1);
     connect(m_app->projectFile(), &ProjectFileController::packagesChanged, this, &SceneGraphService::syncSession);
+    // Permission was given, or found missing, and the catalog read the files again, without live edits.
+    // Queued: the session may be the one that found out.
+    connect(m_app->projectFile(), &ProjectFileController::sceneCodeChanged, this, &SceneGraphService::syncSession,
+            Qt::QueuedConnection);
     // Closed before, when the old project's folder could still be written.
     connect(m_app->projectFile(), &ProjectFileController::packagesOpened, this, [this] { replaceSession({}); });
 }

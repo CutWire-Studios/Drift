@@ -713,6 +713,7 @@ void AppController::captureCurrentFrame(const QUrl &outputUrl, bool copyToClipbo
         return;
     }
 
+    m_sceneGraph->flush(); // before the check: it can find that files were changed outside Drift
     if (ProceduralPackageStore::drawsWithheldCode(m_project.exportView(m_project.activeSequenceId()), m_playheadUs,
                                                   m_playheadUs + 1)) {
         m_projectFile->showSceneCodeNotice();
@@ -749,7 +750,6 @@ void AppController::captureCurrentFrame(const QUrl &outputUrl, bool copyToClipbo
     emit imageExportInProgressChanged();
     setLastMessage(copyToClipboard ? tr("Copying current frame…") : tr("Saving current frame…"));
 
-    m_sceneGraph->flush();
     const drift::TimeUs playheadUs = m_playheadUs;
     // The timeline on screen (an open composite included), seen as an export sees it: review
     // tracks marked excludeFromExport stay out of the image.
@@ -872,6 +872,7 @@ void AppController::exportWithSettings(const QUrl &outputUrl, const drift::Expor
         return;
     }
 
+    m_sceneGraph->flush(); // before the check: it can find that files were changed outside Drift
     if (exportNeedsSceneCode(settings)) {
         m_projectFile->showSceneCodeNotice();
         setLastMessage(Exporter::sceneCodeMessage(), QStringLiteral("error"));
@@ -937,7 +938,6 @@ void AppController::exportWithSettings(const QUrl &outputUrl, const drift::Expor
     emit exportInProgressChanged();
     setLastMessage(tr("Exporting…"));
 
-    m_sceneGraph->flush();
     // Snapshot the project so edits during export can't race the encoder. The timeline is the
     // one the settings name, whichever tab is open.
     // Review tracks (excludeFromExport) are hidden and muted in what gets rendered.

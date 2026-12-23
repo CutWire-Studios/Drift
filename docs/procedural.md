@@ -78,6 +78,8 @@ A package with a `scene.json` was built from nodes: Drift writes `main.lua` and 
 
 An edit of the graph shows in the preview at once and is written to the files a moment later, and in any case before the project is saved, exported or closed. A graph that does not run is kept in `scene.json` while `main.lua` stays at the last version that worked. When the files turn out to have been edited by something else, the edit on disk is kept: Drift never overwrites it unless you restore the script from the graph. Converting to a script deletes `scene.json` and keeps `main.lua`.
 
+The graph of a package that waits for [permission to run](#permission-to-run) can be looked at but not edited. That goes for one of your own too when any of its files was changed outside Drift: unsaved edits of the graph wait until you choose "Run scene code".
+
 Tools build graphs with `list_scene_nodes`, `scene_graph_update`, `scene_graph_get` and `scene_to_script`; see [MCP.md](MCP.md#scene-graph).
 
 Line endings do not count as a change. `scene.json` is not used for drawing. It goes wherever the package goes: copies, the library, project files and render farm jobs.
@@ -99,7 +101,7 @@ A package in a project can have come from someone else, so Drift leaves out one 
 
 A 3D scene that came with a project is code from somewhere else, and a shader can hang the GPU. Drift does not run one until you agree: its clips show as waiting for permission, and a notice offers "Run scene code" or "Not now". After "Not now" the clip's inspector still offers it. Until then the script is not evaluated and the shaders are not compiled anywhere, and an export that would miss the scenes is refused.
 
-What you agree to is the content: the names and bytes of the package's manifest, scripts, shaders and assets. It is remembered on this device, outside any project (`<AppData>/trusted-scenes.txt`), so the same package in another project or folder runs without asking, and one that changed outside Drift is asked about again when the project is next opened. Library, bundled and add-on packages never ask, nor does anything you make or change on this device, in the workspace or over MCP. `drift --render` and render farm workers run what they are given and log a warning naming the packages.
+What you agree to is the content: the names and bytes of the package's manifest, scripts, shaders and assets. It is remembered on this device, outside any project (`<AppData>/trusted-scenes.txt`), so the same package in another project or folder runs without asking, and one that changed outside Drift is asked about again when the project is next opened, or as soon as an open [scene graph](#scenes-made-with-the-scene-graph) of it runs or is saved. Library, bundled and add-on packages never ask, nor does anything you make or change on this device, in the workspace or over MCP. `drift --render` and render farm workers run what they are given and log a warning naming the packages.
 
 `DRIFT_PROCEDURALS_DIR` (a path list) adds extra search roots.
 

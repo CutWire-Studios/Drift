@@ -107,9 +107,11 @@ public:
     // Why the state is not Graph, for the user. Empty for Graph and Script.
     QString problem() const { return m_problem; }
 
-    // False for a package that came with the project and whose code the user has not allowed to run. Its
-    // graph can be looked at, but nothing here runs it and no edit is taken, since an edit would make it
-    // the user's own. ProjectFileController asks for the permission; stateChanged() follows.
+    // False for a project's package whose files the user has not allowed to run on this device: it came
+    // with the project, or its files were changed outside Drift, which is noticed at the next run or
+    // write. Its graph can be looked at, but nothing here runs, shows or writes it and no edit is taken,
+    // since an edit would make it the user's own. Edits from before stay in document() and go on once it
+    // is allowed. ProjectFileController::showSceneCodeNotice() asks; stateChanged() follows the answer.
     bool codeAllowed() const;
     // Whether apply() takes edits: Graph, and allowed to run.
     bool editable() const { return m_state == State::Graph && codeAllowed(); }
@@ -262,6 +264,7 @@ private:
     void finishEvaluation();
     bool show(const Content &content, const CompileResult &compiled, const EvaluationOutcome &outcome);
     void showFiles();
+    void withhold();
     // Without waiting for anything: the document as it is, with the last version that ran.
     bool write(bool restore = false);
 
