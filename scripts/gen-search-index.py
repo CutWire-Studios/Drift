@@ -64,6 +64,8 @@ FILE_TARGETS = {
     "ProceduralEditorPanel.qml": "panel:proceduralEditor",
     "ProceduralParamsPanel.qml": "panel:proceduralParams",
     "ProceduralConsolePanel.qml": "panel:proceduralConsole",
+    "SceneGraphPanel.qml": "panel:sceneGraph",
+    "SceneInspectorPanel.qml": "panel:sceneInspector",
     "ForgeGraphPanel.qml": "panel:forgeGraph",
     "ForgePalettePanel.qml": "panel:forgePalette",
     "ForgeInspectorPanel.qml": "panel:forgeInspector",

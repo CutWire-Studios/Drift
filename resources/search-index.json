@@ -348,15 +348,15 @@
       "id": "procedural-console",
       "target": "panel:proceduralConsole#procedural-console",
       "context": "ProceduralConsolePanel",
-      "source": "Procedural console",
-      "keywords": "lua errors print log shader compile output diagnostics",
+      "source": "3D scene console",
+      "keywords": "lua errors print log shader compile output diagnostics procedural",
       "needs": []
     },
     {
       "id": "procedural-editor",
       "target": "panel:proceduralEditor#procedural-editor",
       "context": "ProceduralEditorPanel",
-      "source": "Procedural code editor",
+      "source": "3D scene code editor",
       "keywords": "lua glsl shader script procedural 3d scene code edit apply",
       "needs": []
     },
@@ -364,39 +364,55 @@
       "id": "procedural-new",
       "target": "panel:proceduralEditor#procedural-new",
       "context": "ProceduralEditorPanel",
-      "source": "New procedural package",
-      "keywords": "create template lua shader",
+      "source": "New 3D scene package",
+      "keywords": "create template lua shader procedural",
       "needs": []
     },
     {
       "id": "procedural-duplicate",
       "target": "panel:proceduralEditor#procedural-duplicate",
       "context": "ProceduralEditorPanel",
-      "source": "Duplicate procedural to edit",
-      "keywords": "copy fork bundled read-only",
+      "source": "Duplicate 3D scene package to edit",
+      "keywords": "copy fork bundled read-only procedural",
       "needs": []
     },
     {
       "id": "procedural-apply",
       "target": "panel:proceduralEditor#procedural-apply",
       "context": "ProceduralEditorPanel",
-      "source": "Apply procedural code",
-      "keywords": "save run validate install ctrl+s",
+      "source": "Apply 3D scene code",
+      "keywords": "save run validate install ctrl+s procedural",
+      "needs": []
+    },
+    {
+      "id": "procedural-convert",
+      "target": "panel:proceduralEditor#procedural-convert",
+      "context": "ProceduralEditorPanel",
+      "source": "Convert 3D scene graph to script",
+      "keywords": "nodes code lua edit by hand procedural",
+      "needs": []
+    },
+    {
+      "id": "procedural-save-library",
+      "target": "panel:proceduralEditor#procedural-save-library",
+      "context": "ProceduralEditorPanel",
+      "source": "Save 3D scene package to library",
+      "keywords": "reuse share export package other projects procedural",
       "needs": []
     },
     {
       "id": "procedural-import",
       "target": "panel:proceduralEditor#procedural-import",
       "context": "ProceduralEditorPanel",
-      "source": "Import file into procedural package",
-      "keywords": "asset image texture model glb png jpg webp",
+      "source": "Import file into 3D scene package",
+      "keywords": "asset image texture model glb png jpg webp procedural",
       "needs": []
     },
     {
       "id": "procedural-params-panel",
       "target": "panel:proceduralParams#procedural-params-panel",
       "context": "ProceduralParamsPanel",
-      "source": "Procedural parameters panel",
+      "source": "3D scene parameters panel",
       "keywords": "procedural params seed package keyframe",
       "needs": []
     },
@@ -406,6 +422,22 @@
       "context": "RecorderPanel",
       "source": "Recorder",
       "keywords": "record voiceover microphone narration audio teleprompter noise",
+      "needs": []
+    },
+    {
+      "id": "scene-graph",
+      "target": "panel:sceneGraph#scene-graph",
+      "context": "SceneGraphPanel",
+      "source": "3D scene graph",
+      "keywords": "3d scene nodes graph procedural sphere material light geometry no code",
+      "needs": []
+    },
+    {
+      "id": "scene-inspector",
+      "target": "panel:sceneInspector#scene-inspector",
+      "context": "SceneInspectorPanel",
+      "source": "3D scene inspector",
+      "keywords": "3d scene node inspector exposed parameters preset material script keyframe",
       "needs": []
     },
     {
@@ -980,8 +1012,8 @@
       "id": "procedural-package",
       "target": "panel:properties.procedural#procedural-package",
       "context": "ProceduralInspector",
-      "source": "Procedural package",
-      "keywords": "lua scene generator",
+      "source": "3D scene package",
+      "keywords": "lua scene generator procedural",
       "needs": [
         "procedural"
       ]
@@ -990,8 +1022,8 @@
       "id": "procedural-seed",
       "target": "panel:properties.procedural#procedural-seed",
       "context": "ProceduralInspector",
-      "source": "Procedural seed",
-      "keywords": "random",
+      "source": "3D scene seed",
+      "keywords": "random procedural",
       "needs": [
         "procedural"
       ]
@@ -1000,8 +1032,8 @@
       "id": "procedural-params",
       "target": "panel:properties.procedural#procedural-params",
       "context": "ProceduralInspector",
-      "source": "Procedural parameters",
-      "keywords": "keyframe",
+      "source": "3D scene parameters",
+      "keywords": "keyframe procedural",
       "needs": [
         "procedural"
       ]
@@ -1952,7 +1984,7 @@
       "source": "Working with AI agents",
       "keywords": "agentic assistant ai ask mcp claude automation",
       "needs": [],
-      "descriptionSource": "None hides the AI and Procedural workspaces and the Ask button in the header."
+      "descriptionSource": "None hides the AI workspace and the Ask button in the header."
     },
     {
       "id": "personalize-accent-colour",
@@ -2473,7 +2505,7 @@
     {
       "id": "procedural",
       "context": "PropertiesPanel",
-      "source": "Procedural",
+      "source": "3D scene",
       "needs": [
         "procedural"
       ]
