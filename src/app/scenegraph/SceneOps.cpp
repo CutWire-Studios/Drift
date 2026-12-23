@@ -547,6 +547,63 @@ private:
 
 } // namespace
 
+SceneDoc defaultScene()
+{
+    const auto add = [](const char *type, const char *node, double x, double y, const QVariantMap &inputs = {}) {
+        SceneOp op;
+        op.kind = SceneOp::Kind::Add;
+        op.type = QLatin1String(type);
+        op.node = QLatin1String(node);
+        op.x = x;
+        op.y = y;
+        op.inputs = inputs;
+        return op;
+    };
+    const auto connect = [](const char *from, const char *to) {
+        SceneOp op;
+        op.kind = SceneOp::Kind::Connect;
+        op.from = QLatin1String(from);
+        op.to = QLatin1String(to);
+        return op;
+    };
+    const auto expose = [](const char *input, const char *key, const QString &label) {
+        SceneOp op;
+        op.kind = SceneOp::Kind::Expose;
+        op.input = QLatin1String(input);
+        op.key = QLatin1String(key);
+        op.label = label;
+        return op;
+    };
+    SceneOp radius = expose("ball.radius", "radius", QCoreApplication::translate("SceneGraph", "Radius"));
+    radius.min = 10;
+    radius.max = 400;
+    SceneOp speed = expose("clock.speed", "speed", QCoreApplication::translate("SceneGraph", "Speed"));
+    speed.min = 0;
+    speed.max = 360;
+    const SceneOp tint = expose("paint.baseColor", "tint", QCoreApplication::translate("SceneGraph", "Tint"));
+
+    const EditResult result = applyOps(emptyScene(), {
+        add("sphere", "ball", -4 * kColumnWidth, -kRowHeight),
+        add("pbr", "paint", -4 * kColumnWidth, 0.5 * kRowHeight, {{QStringLiteral("baseColor"), QStringLiteral("#4fa3ff")}}),
+        add("set_material", "painted", -3 * kColumnWidth, -kRowHeight),
+        add("time", "clock", -4 * kColumnWidth, 2.5 * kRowHeight, {{QStringLiteral("speed"), 60.0}}),
+        add("vector", "turn", -3 * kColumnWidth, 2.5 * kRowHeight),
+        add("transform", "spin", -2 * kColumnWidth, -kRowHeight),
+        add("light_directional", "sun", -2 * kColumnWidth, 0.5 * kRowHeight),
+        add("environment", "sky", -2 * kColumnWidth, 2.5 * kRowHeight),
+        connect("clock.time", "turn.y"),
+        connect("ball.geometry", "painted.geometry"),
+        connect("paint.material", "painted.material"),
+        connect("painted.geometry", "spin.geometry"),
+        connect("turn.vector", "spin.rotate"),
+        connect("spin.geometry", "out.geometry"),
+        connect("sun.light", "out.light"),
+        connect("sky.environment", "out.environment"),
+        radius, speed, tint});
+    Q_ASSERT(result.ok());
+    return result.doc;
+}
+
 EditResult applyOps(const SceneDoc &doc, const QList<SceneOp> &ops, const EditContext &context)
 {
     int index = -1;

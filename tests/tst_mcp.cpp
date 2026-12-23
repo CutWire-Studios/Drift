@@ -76,6 +76,8 @@
 #include "engine/packages/effects/EffectCatalog.h"
 #include "engine/packages/procedurals/ProceduralCatalog.h"
 #include "app/procedural/ProceduralAuthoringService.h"
+#include "app/scenegraph/SceneGraphService.h"
+#include "engine/packages/procedurals/ProceduralSceneFile.h"
 #include "engine/gpu/GlRuntime.h"
 #include "engine/packages/transitions/TransitionCatalog.h"
 #include "engine/compositor/GpuCompositor.h"
@@ -224,6 +226,8 @@ private slots:
     void proceduralAuthoringLifecycle();
     void proceduralAuthoringAssets();
     void proceduralBuiltinMaterials();
+    void sceneGraph();
+    void sceneGraphErrors();
     void proceduralShaderLogNames();
     void generatorsAndScriptedText();
     void generatorColoursReadFromOneEnd();
@@ -542,8 +546,8 @@ void McpTest::catalogOpsIncludeWhen()
     const qsizetype compactSize = QJsonDocument(compact).toJson(QJsonDocument::Compact).size();
     // Raise for the bake ops, new_timeline/close_timeline, get/set_teleprompter, use_as_mask/convert_clip_to_mask,
     // slip_clip, mask_faces, the capture ops, the generator and text script ops, title templates, the beat-sync ops,
-    // set_clip_preserve_pitch, the chapter ops, and the media repair and voice isolation ops.
-    QVERIFY2(compactSize < 30500, qPrintable(QString::number(compactSize)));
+    // set_clip_preserve_pitch, the chapter ops, the media repair and voice isolation ops, and the scene graph ops.
+    QVERIFY2(compactSize < 31000, qPrintable(QString::number(compactSize)));
     const qsizetype briefSize = QJsonDocument(drift::mcp::catalogPayload({.brief = true, .guide = {}, .endpoints = {}}))
                                     .toJson(QJsonDocument::Compact).size();
     QVERIFY2(briefSize < 15000, qPrintable(QString::number(briefSize))); // raise for the bake, animation, timeline, teleprompter, mask, generator, text script, title template, beat-sync, preserve pitch, chapter, repair, voice isolation and playhead keyframe ops
@@ -12155,6 +12159,220 @@ void McpTest::proceduralBuiltinMaterials()
     QCOMPARE(eval.value(QStringLiteral("lights")).toArray().size(), 1);
     const QJsonObject output = eval.value(QStringLiteral("output")).toObject();
     QVERIFY(output.value(QStringLiteral("linear")).toBool() && output.value(QStringLiteral("hdr")).toBool());
+}
+
+void McpTest::sceneGraph()
+{
+    QStandardPaths::setTestModeEnabled(true);
+    const auto restore = qScopeGuard([] { QStandardPaths::setTestModeEnabled(false); });
+    AssetLibrary library;
+    AppController state(&library);
+    drift::mcp::McpDispatcher dispatcher(&state);
+    const auto call = [&](const char *op, const char *args = "{}") {
+        QJsonParseError error;
+        const QJsonObject o = QJsonDocument::fromJson(args, &error).object();
+        if (error.error != QJsonParseError::NoError)
+            qWarning("%s: %s", op, qPrintable(error.errorString()));
+        return dispatcher.applyOne(QString::fromLatin1(op), o);
+    };
+    const auto dump = [](const QJsonObject &o) { return qPrintable(QJsonDocument(o).toJson()); };
+
+    const QJsonObject nodes = call("list_scene_nodes");
+    QVERIFY(nodes.value(QStringLiteral("nodes")).toArray().size() > 30);
+    QVERIFY(!nodes.value(QStringLiteral("nodes")).toArray().first().toObject().contains(QStringLiteral("inputs")));
+    QCOMPARE(nodes.value(QStringLiteral("conversions")).toArray(),
+             (QJsonArray{QJsonArray{QStringLiteral("number"), QStringLiteral("vec3")}, QJsonArray{QStringLiteral("number"), QStringLiteral("color")}}));
+    QCOMPARE(call("list_scene_nodes", R"({"type": "sphere"})").value(QStringLiteral("nodes")).toArray().size(), 1);
+
+    // The documented sequence.
+    const char kBall[] = R"({"create": {"slug": "ball", "name": "Ball"}, "ops": [
+        {"op": "add", "type": "time", "node": "clock", "inputs": {"speed": 60}},
+        {"op": "add", "type": "vector", "node": "turn"},
+        {"op": "add", "type": "sphere", "node": "ball"},
+        {"op": "add", "type": "pbr", "node": "paint", "inputs": {"baseColor": "#4fa3ff"}},
+        {"op": "add", "type": "set_material", "node": "painted"},
+        {"op": "add", "type": "transform", "node": "spin"},
+        {"op": "add", "type": "light_directional", "node": "sun"},
+        {"op": "add", "type": "environment", "node": "sky"},
+        {"op": "connect", "from": "clock.time", "to": "turn.y"},
+        {"op": "connect", "from": "ball.geometry", "to": "painted.geometry"},
+        {"op": "connect", "from": "paint.material", "to": "painted.material"},
+        {"op": "connect", "from": "painted.geometry", "to": "spin.geometry"},
+        {"op": "connect", "from": "turn.vector", "to": "spin.rotate"},
+        {"op": "connect", "from": "spin.geometry", "to": "out.geometry"},
+        {"op": "connect", "from": "sun.light", "to": "out.light"},
+        {"op": "connect", "from": "sky.environment", "to": "out.environment"},
+        {"op": "expose", "input": "clock.speed", "key": "speed", "label": "Speed", "min": 0, "max": 360}]})";
+    const QJsonObject made = call("scene_graph_update", kBall);
+    QVERIFY2(made.value(QStringLiteral("ok")).toBool(), dump(made));
+    QCOMPARE(made.value(QStringLiteral("id")).toString(), QStringLiteral("user.ball"));
+    QCOMPARE(made.value(QStringLiteral("revision")).toInt(), 1);
+    QVERIFY2(made.value(QStringLiteral("published")).toBool(), dump(made));
+    QCOMPARE(made.value(QStringLiteral("created")).toArray().size(), 8);
+    QCOMPARE(made.value(QStringLiteral("exposed_keys")).toArray(), QJsonArray{QStringLiteral("speed")});
+    QVERIFY(made.value(QStringLiteral("stats")).toObject().value(QStringLiteral("vertexCount")).toInt() > 0);
+    QVERIFY(state.projectFile()->hasUnsavedChanges());
+    const QString dir = state.projectFile()->packagesRoot() + QStringLiteral("/ball");
+    QCOMPARE(ProceduralSceneFile::state(dir), ProceduralSceneFile::State::Graph);
+
+    const QJsonObject placed = call("add_procedural", R"({"id": "user.ball"})");
+    QVERIFY2(placed.value(QStringLiteral("ok")).toBool(), dump(placed));
+    const QString clip = placed.value(QStringLiteral("id")).toString();
+    const QJsonObject keyed = dispatcher.applyOne(QStringLiteral("set_keyframe"),
+                                                  {{QStringLiteral("clip"), clip}, {QStringLiteral("prop"), QStringLiteral("proc.speed")},
+                                                   {QStringLiteral("at"), 0}, {QStringLiteral("value"), 90}});
+    QVERIFY2(keyed.value(QStringLiteral("ok")).toBool(), dump(keyed));
+    const QJsonObject byClip = dispatcher.applyOne(QStringLiteral("scene_graph_get"), {{QStringLiteral("clip"), clip}});
+    QVERIFY2(byClip.value(QStringLiteral("ok")).toBool(), dump(byClip));
+    QCOMPARE(byClip.value(QStringLiteral("state")).toString(), QStringLiteral("graph"));
+    QCOMPARE(byClip.value(QStringLiteral("scope")).toString(), QStringLiteral("project"));
+    QCOMPARE(byClip.value(QStringLiteral("uses")).toInt(), 1);
+    QCOMPARE(byClip.value(QStringLiteral("revision")).toInt(), 1);
+    QCOMPARE(byClip.value(QStringLiteral("nodes")).toArray().size(), 9);
+    QCOMPARE(byClip.value(QStringLiteral("exposed")).toArray().size(), 1);
+
+    const QJsonObject some = call("scene_graph_get", R"({"id": "user.ball", "nodes": ["clock"], "lua": true})");
+    QCOMPARE(some.value(QStringLiteral("nodes")).toArray().size(), 1);
+    QCOMPARE(some.value(QStringLiteral("links")).toArray().size(), 1);
+    QVERIFY(some.value(QStringLiteral("lua")).toString().contains(QStringLiteral("scene:add")));
+
+    // Through the graph the user has open, as one step of its undo.
+    drift::scenegraph::SceneGraphSession *open = state.sceneGraph()->open(QStringLiteral("user.ball"), clip);
+    QVERIFY(open);
+    const QJsonObject changed = call("scene_graph_update", R"({"id": "user.ball", "revision": 1, "ops": [
+        {"op": "set", "node": "ball", "inputs": {"radius": 200}}, {"op": "move", "node": "ball", "x": 5, "y": 6}]})");
+    QVERIFY2(changed.value(QStringLiteral("published")).toBool(), dump(changed));
+    QCOMPARE(open->revision(), 2);
+    open->undo();
+    QVERIFY(!open->canUndo());
+    QVERIFY(open->document().node(QStringLiteral("ball"))->inputs.isEmpty());
+
+    // A dry run changes nothing.
+    const QJsonObject dry = call("scene_graph_update", R"({"id": "user.ball", "dry_run": true, "ops": [{"op": "add", "type": "box"}]})");
+    QVERIFY2(dry.value(QStringLiteral("runs")).toBool(), dump(dry));
+    QCOMPARE(dry.value(QStringLiteral("revision")).toInt(), 3);
+    QCOMPARE(open->revision(), 3);
+    const QJsonObject dryNew = call("scene_graph_update", R"({"create": {"slug": "other", "start": "default"}, "dry_run": true})");
+    QVERIFY2(dryNew.value(QStringLiteral("ok")).toBool(), dump(dryNew));
+    QVERIFY(!hasProcedural(QStringLiteral("user.other")));
+
+    // It applies, and does not run: the clips keep the last version, and the next call repairs it.
+    const QJsonObject broken = call("scene_graph_update", R"({"id": "user.ball", "ops": [
+        {"op": "add", "type": "model", "node": "ship", "options": {"file": "nope.glb"}},
+        {"op": "connect", "from": "ship.geometry", "to": "out.geometry"}]})");
+    QVERIFY2(broken.value(QStringLiteral("ok")).toBool(), dump(broken));
+    QVERIFY(!broken.value(QStringLiteral("published")).toBool(true));
+    QCOMPARE(broken.value(QStringLiteral("errors")).toArray().first().toObject().value(QStringLiteral("node")).toString(), QStringLiteral("ship"));
+    const QJsonObject repaired = call("scene_graph_update", R"({"id": "user.ball", "ops": [{"op": "remove", "node": "ship"}]})");
+    QVERIFY2(repaired.value(QStringLiteral("published")).toBool(), dump(repaired));
+
+    // Ops that read the files find an edit that is still in memory.
+    drift::scenegraph::SceneOp resize;
+    resize.kind = drift::scenegraph::SceneOp::Kind::Set;
+    resize.node = QStringLiteral("ball");
+    resize.inputs = {{QStringLiteral("radius"), 77.0}};
+    QVERIFY(open->apply({resize}).ok());
+    const QJsonObject source = call("get_procedural_source", R"({"id": "user.ball"})");
+    QVERIFY(source.value(QStringLiteral("files")).toObject().value(QStringLiteral("scene.json")).toString().contains(QStringLiteral("77")));
+    QCOMPARE(source.value(QStringLiteral("state")).toString(), QStringLiteral("graph"));
+
+    const QJsonObject script = call("scene_to_script", R"({"id": "user.ball"})");
+    QVERIFY2(script.value(QStringLiteral("ok")).toBool(), dump(script));
+    QCOMPARE(script.value(QStringLiteral("file")).toString(), QStringLiteral("main.lua"));
+    QCOMPARE(open->state(), drift::scenegraph::SceneGraphSession::State::Script);
+    QCOMPARE(call("scene_graph_get", R"({"id": "user.ball"})").value(QStringLiteral("state")).toString(), QStringLiteral("script"));
+    const QJsonObject edited = call("update_procedural", R"json({"id": "user.ball", "files": {"main.lua": "scene:add(geo.sphere(50), \"drift.gold\")"}})json");
+    QVERIFY2(edited.value(QStringLiteral("ok")).toBool(), dump(edited));
+}
+
+void McpTest::sceneGraphErrors()
+{
+    QStandardPaths::setTestModeEnabled(true);
+    const auto restore = qScopeGuard([] { QStandardPaths::setTestModeEnabled(false); });
+    AssetLibrary library;
+    AppController state(&library);
+    drift::mcp::McpDispatcher dispatcher(&state);
+    const auto call = [&](const QString &op, const QByteArray &args) {
+        return dispatcher.applyOne(op, QJsonDocument::fromJson(args).object());
+    };
+    const auto dump = [](const QJsonObject &o) { return qPrintable(QJsonDocument(o).toJson()); };
+    const QString kUpdate = QStringLiteral("scene_graph_update");
+    const QJsonObject made = call(kUpdate, R"({"create": {"slug": "ball", "start": "default"}})");
+    QVERIFY2(made.value(QStringLiteral("ok")).toBool(), dump(made));
+    const QJsonObject placed = call(QStringLiteral("add_procedural"), R"({"id": "user.ball", "params": {"radius": 250}})");
+    QVERIFY2(placed.value(QStringLiteral("ok")).toBool(), dump(placed));
+
+    struct Case
+    {
+        const char *code;
+        int op; // -1: the call as a whole
+        QByteArray args;
+    };
+    const auto ops = [](const QByteArray &list) { return QByteArray(R"({"id": "user.ball", "ops": [)") + list + "]}"; };
+    const QByteArray good = R"({"op": "move", "node": "ball", "x": 1, "y": 2}, )";
+    const QList<Case> cases{
+        {"bad_args", -1, R"({"ops": [{"op": "move", "node": "ball", "x": 1, "y": 2}]})"},
+        {"bad_args", -1, R"({"id": "user.ball"})"},
+        {"bad_args", -1, R"({"id": "user.ball", "create": {"slug": "b"}, "ops": []})"},
+        {"bad_args", -1, R"({"create": {"slug": "b"}, "revision": 1})"},
+        {"bad_args", -1, R"({"create": {"slug": "Not a slug!"}})"},
+        {"bad_args", -1, R"({"id": "user.ball", "ops": []})"},
+        {"bad_args", -1, ops(R"({"op": "explode"})")},
+        {"bad_args", -1, ops(R"({"op": "move", "node": "ball", "x": 1, "y": 2, "z": 3})")},
+        {"bad_args", 1, ops(good + R"({"op": "move", "node": "ball", "x": 1})")},
+        {"bad_args", 1, ops(good + R"({"op": "connect", "from": "ball.geometry", "to": "out.geometry", "force": true})")},
+        {"bad_args", 0, ops(R"({"op": "add", "node": "box"})")},
+        {"exists", -1, R"({"create": {"slug": "ball"}})"},
+        {"exists", -1, R"({"create": {"slug": "ball"}, "dry_run": true})"},
+        {"not_found", -1, R"({"id": "user.nope", "ops": [{"op": "remove", "node": "ball"}]})"},
+        {"not_found", 1, ops(good + R"({"op": "remove", "node": "nope"})")},
+        {"unknown_type", 0, ops(R"({"op": "add", "type": "teapot"})")},
+        {"type_mismatch", 0, ops(R"({"op": "connect", "from": "sun.light", "to": "spin.geometry"})")},
+        {"cycle", 2, ops(R"({"op": "add", "type": "transform", "node": "a"}, {"op": "connect", "from": "spin.geometry", "to": "a.geometry"}, )"
+                         R"({"op": "connect", "from": "a.geometry", "to": "spin.geometry"})")},
+        {"in_use", 0, ops(R"({"op": "unexpose", "key": "radius"})")},
+        {"limit", 0, ops(QByteArray(R"({"op": "set", "node": "ball", "title": ")") + QByteArray(200, 'a') + "\"}")},
+        {"conflict", -1, R"({"id": "user.ball", "revision": 7, "ops": [{"op": "remove", "node": "ball"}]})"},
+    };
+    for (const Case &c : cases) {
+        const QJsonObject reply = call(kUpdate, c.args);
+        QVERIFY2(!reply.value(QStringLiteral("ok")).toBool(true), c.args.constData());
+        QVERIFY2(reply.value(QStringLiteral("error")).toString() == QLatin1String(c.code),
+                 (c.args + "\n" + QJsonDocument(reply).toJson()).constData());
+        QVERIFY2(reply.value(QStringLiteral("op")).toInt(-1) == c.op, (c.args + "\n" + QJsonDocument(reply).toJson()).constData());
+        QVERIFY(!hasProcedural(QStringLiteral("user.b")));
+    }
+    QCOMPARE(call(kUpdate, R"({"id": "user.ball", "revision": 7, "ops": [{"op": "remove", "node": "ball"}]})").value(QStringLiteral("revision")).toInt(-1), 0);
+    const QJsonObject after = call(QStringLiteral("scene_graph_get"), R"({"id": "user.ball"})");
+    QCOMPARE(after.value(QStringLiteral("revision")).toInt(), 0);
+
+    const auto code = [&](const char *op, const QByteArray &args) {
+        return call(QString::fromLatin1(op), args).value(QStringLiteral("error")).toString();
+    };
+    QCOMPARE(code("list_scene_nodes", R"({"type": "teapot"})"), QStringLiteral("unknown_type"));
+    QCOMPARE(code("list_scene_nodes", R"({"category": "teapots"})"), QStringLiteral("bad_args"));
+    QCOMPARE(code("scene_graph_get", "{}"), QStringLiteral("bad_args"));
+    QCOMPARE(code("scene_graph_get", R"({"id": "user.ball", "clip": "x"})"), QStringLiteral("bad_args"));
+    QCOMPARE(code("scene_graph_get", R"({"id": "user.nope"})"), QStringLiteral("not_found"));
+    QCOMPARE(code("scene_graph_get", R"({"clip": "nope"})"), QStringLiteral("not_found"));
+    QCOMPARE(code("scene_graph_get", R"({"id": "user.ball", "nodes": ["nope"]})"), QStringLiteral("not_found"));
+    QCOMPARE(code("scene_to_script", R"({"id": "user.nope"})"), QStringLiteral("not_found"));
+    QCOMPARE(code("update_procedural", R"({"id": "user.ball", "files": {"main.lua": "-- mine"}})"), QStringLiteral("graph_scene"));
+
+    // Edited by hand, and without a graph.
+    const QString dir = state.projectFile()->packagesRoot() + QStringLiteral("/ball");
+    QFile lua(dir + QStringLiteral("/main.lua"));
+    QVERIFY(lua.open(QIODevice::Append) && lua.write("\n-- by hand\n") > 0);
+    lua.close();
+    const QJsonObject outside = call(QStringLiteral("scene_graph_get"), R"({"id": "user.ball"})");
+    QCOMPARE(outside.value(QStringLiteral("state")).toString(), QStringLiteral("changed_outside"));
+    QVERIFY(!outside.value(QStringLiteral("reason")).toString().isEmpty());
+    const QByteArray edit = R"({"id": "user.ball", "ops": [{"op": "move", "node": "ball", "x": 1, "y": 2}]})";
+    QCOMPARE(code("scene_graph_update", edit), QStringLiteral("changed_outside"));
+    QVERIFY(call(QStringLiteral("scene_to_script"), R"({"id": "user.ball"})").value(QStringLiteral("ok")).toBool());
+    QVERIFY(lua.open(QIODevice::ReadOnly) && lua.readAll().endsWith("-- by hand\n"));
+    QCOMPARE(code("scene_graph_update", edit), QStringLiteral("script_scene"));
+    QCOMPARE(code("scene_to_script", R"({"id": "user.ball"})"), QStringLiteral("script_scene"));
 }
 
 void McpTest::proceduralAuthoringLifecycle()

@@ -35,6 +35,7 @@
 #include "app/editor/TextCatalogViews.h"
 #include "app/mcp/tools/McpEffectAuthoring.h"
 #include "app/mcp/tools/McpProceduralAuthoring.h"
+#include "app/mcp/tools/McpSceneGraph.h"
 #include "app/mcp/tools/McpProjectFolder.h"
 #include "app/mcp/tools/McpWorkspace.h"
 #include "core/project/sources/GeneratorKinds.h"
@@ -6224,7 +6225,7 @@ QJsonObject McpDispatcher::opDeleteProcedural(const DeleteProceduralArgs &args)
 
 QJsonObject McpDispatcher::opSaveProceduralToLibrary(const SaveProceduralToLibraryArgs &args)
 {
-    return procedural::saveToLibrary(args);
+    return procedural::saveToLibrary(m_controller, args);
 }
 
 QJsonObject McpDispatcher::opAddProcedural(const AddProceduralArgs &args)
@@ -6241,6 +6242,26 @@ QJsonObject McpDispatcher::opEvaluateProcedural(const EvaluateProceduralArgs &ar
     if (!ref.valid())
         return clipRefError(clipRef(args));
     return procedural::evaluate(m_controller, args, &m_controller->project()->tracks().at(ref.track).clips.at(ref.clip));
+}
+
+QJsonObject McpDispatcher::opListSceneNodes(const ListSceneNodesArgs &args)
+{
+    return scenegraph::nodes(args);
+}
+
+QJsonObject McpDispatcher::opSceneGraphGet(const SceneGraphGetArgs &args)
+{
+    return scenegraph::get(m_controller, args);
+}
+
+QJsonObject McpDispatcher::opSceneGraphUpdate(const SceneGraphUpdateArgs &args)
+{
+    return scenegraph::update(m_controller, args);
+}
+
+QJsonObject McpDispatcher::opSceneToScript(const SceneToScriptArgs &args)
+{
+    return scenegraph::toScript(m_controller, args);
 }
 
 // generators

@@ -2,6 +2,7 @@
 
 #include "app/editor/AppController.h"
 #include "app/editor/ProjectFileController.h"
+#include "app/scenegraph/SceneGraphService.h"
 #include "core/project/Project.h"
 #include "engine/platform/AndroidUri.h"
 #include "engine/packages/procedurals/ProceduralCatalog.h"
@@ -135,6 +136,8 @@ void ProceduralEditorController::clearConsole()
 
 bool ProceduralEditorController::loadSource(const QString &id)
 {
+    if (m_app)
+        m_app->sceneGraph()->flush();
     const ProceduralAuthoringService::Source source = ProceduralAuthoringService::getSource(id);
     if (!source.ok) {
         log(QStringLiteral("error"), source.message);
@@ -151,6 +154,42 @@ bool ProceduralEditorController::loadSource(const QString &id)
     m_original.insert(QString::fromLatin1(kManifest), manifestText(source.manifest));
     m_drafts = m_original;
     setAssets(source.assets);
+    emit packageChanged();
+    emit dirtyChanged();
+    return true;
+}
+
+bool ProceduralEditorController::syncGraph()
+{
+    if (!m_app)
+        return true;
+    if (!m_app->sceneGraph()->flush())
+        return false;
+    if (!m_graph)
+        return true;
+    const ProceduralAuthoringService::Source source = ProceduralAuthoringService::getSource(m_id);
+    if (!source.ok)
+        return false;
+    for (const QString &name : {QStringLiteral("main.lua"), ProceduralSceneFile::fileName()}) {
+        if (m_original.value(name) == m_drafts.value(name))
+            m_drafts.insert(name, source.files.value(name));
+        m_original.insert(name, source.files.value(name));
+    }
+    const QString key = QString::fromLatin1(kManifest);
+    QJsonParseError error;
+    QJsonObject draft = QJsonDocument::fromJson(m_drafts.value(key).toUtf8(), &error).object();
+    if (m_original.value(key) == m_drafts.value(key)) {
+        m_drafts.insert(key, manifestText(source.manifest));
+    } else if (error.error == QJsonParseError::NoError) {
+        for (const QString &list : {QStringLiteral("parameters"), QStringLiteral("texts")}) {
+            if (source.manifest.contains(list))
+                draft.insert(list, source.manifest.value(list));
+            else
+                draft.remove(list);
+        }
+        m_drafts.insert(key, manifestText(draft));
+    }
+    m_original.insert(key, manifestText(source.manifest));
     emit packageChanged();
     emit dirtyChanged();
     return true;
@@ -292,6 +331,8 @@ bool ProceduralEditorController::apply()
         emit consoleChanged();
         return false;
     }
+    if (!syncGraph())
+        return false;
     bool ok = true;
     const std::optional<QJsonObject> manifest = draftManifest(&ok);
     if (!ok)
@@ -314,10 +355,12 @@ bool ProceduralEditorController::apply()
 
 QString ProceduralEditorController::saveToLibrary(bool overwrite)
 {
-    if (m_id.isEmpty())
+    if (m_id.isEmpty() || !syncGraph())
         return {};
     const ProceduralAuthoringService::Result result = ProceduralAuthoringService::saveToLibrary(m_id, overwrite);
     if (result.ok) {
+        if (m_app)
+            emit m_app->projectFile()->packagesChanged();
         log(QStringLiteral("info"), tr("%1 saved to the library").arg(m_name));
         emit catalogChanged();
     } else if (result.code != QLatin1String("exists")) {
@@ -329,7 +372,7 @@ QString ProceduralEditorController::saveToLibrary(bool overwrite)
 
 bool ProceduralEditorController::check()
 {
-    if (m_id.isEmpty())
+    if (m_id.isEmpty() || !syncGraph())
         return false;
     bool ok = true;
     const std::optional<QJsonObject> manifest = draftManifest(&ok);
@@ -345,7 +388,7 @@ bool ProceduralEditorController::check()
 
 QString ProceduralEditorController::duplicate()
 {
-    if (m_id.isEmpty())
+    if (m_id.isEmpty() || !syncGraph())
         return {};
     bool ok = true;
     std::optional<QJsonObject> edited = draftManifest(&ok);
@@ -472,6 +515,8 @@ void ProceduralEditorController::setAssets(const QList<drift::ProceduralAssetFil
 bool ProceduralEditorController::writeAssets(const QString &title, const QMap<QString, QString> &add,
                                              const QStringList &remove)
 {
+    if (!syncGraph())
+        return false;
     const ProceduralAuthoringService::Result result =
         ProceduralAuthoringService::update(m_id, std::nullopt, {}, remove, canvas(), add);
     report(title, result);

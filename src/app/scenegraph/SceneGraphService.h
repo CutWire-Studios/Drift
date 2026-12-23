@@ -60,7 +60,7 @@ public:
     bool flush();
 
     // The open session when it is the package's, else one that lives in `temporary`. An edit through it
-    // needs a flush() of the session, not of the service. Null when there is no such package. For the MCP
+    // needs a flush() of the session, not of the service. That one is for the package's first clip. Null when there is no such package. For the MCP
     // tools, which work whether or not the user has the scene open.
     SceneGraphSession *acquire(const QString &packageId, std::unique_ptr<SceneGraphSession> *temporary);
 

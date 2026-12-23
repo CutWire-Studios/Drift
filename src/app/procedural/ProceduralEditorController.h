@@ -155,6 +155,9 @@ signals:
 private:
     void report(const QString &title, const drift::ProceduralAuthoringService::Result &result);
     bool loadSource(const QString &id);
+    // Has the open scene graph write its edits, and takes over what it makes of this package. False when
+    // it could not write them.
+    bool syncGraph();
     void setAssets(const QList<drift::ProceduralAssetFile> &files);
     bool writeAssets(const QString &title, const QMap<QString, QString> &add, const QStringList &remove);
     bool validNewName(const QString &name, const QString &suffix);

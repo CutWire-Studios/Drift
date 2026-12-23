@@ -177,6 +177,7 @@ QStringList undoExemptOps()
         QStringLiteral("delete_effect"),       QStringLiteral("export_effect"),
         QStringLiteral("create_procedural"),   QStringLiteral("update_procedural"),
         QStringLiteral("delete_procedural"),   QStringLiteral("save_procedural_to_library"),
+        QStringLiteral("scene_graph_update"),  QStringLiteral("scene_to_script"),
         QStringLiteral("set_acceleration"),    QStringLiteral("switch_angle"),
         QStringLiteral("end_multicam"),
         // Background work and stored analysis: nothing on the timeline changes.
@@ -351,6 +352,14 @@ QString agentGuideText()
         "   add_effect / add_transition / add_audio_effect straight away.\n"
         "4. update_effect to iterate, delete_effect to drop it, export_effect for a .driftfx.\n"
         "\n"
+        "3D scenes from nodes, no code (procedural toolbox):\n"
+        "1. list_scene_nodes for the types, then list_scene_nodes({type}) for the sockets of the ones you need.\n"
+        "2. scene_graph_update({create:{slug, name}, ops:[add, connect, expose, ...]}); connect geometry, lights and\n"
+        "   environment to the node called out. errors name the node to repair; published says if it is shown.\n"
+        "3. add_procedural({id}) places it; set_keyframe on proc.<key> animates an exposed input.\n"
+        "4. scene_graph_get to read it back; scene_graph_update({id, ops}) to change it. Use the Lua ops below\n"
+        "   when no node does what you need: a script node takes Lua, scene_to_script gives up the graph.\n"
+        "\n"
         "Procedural 3D (procedural toolbox):\n"
         "1. procedural_authoring_guide for the Lua API, the manifest and the shader contract.\n"
         "   Leave the script in world mode and move the view with add_camera + set_keyframes\n"
@@ -463,7 +472,7 @@ QJsonObject catalogPayload(const CatalogArgs &args)
         {"multicam", "Multi-camera session: set up angles, switch at the playhead, save separate or combined."},
         {"market", "The Cutwire marketplace: stock media, Drift assets, sound effects and community add-ons. Browse sources, preview, install (optionally onto the timeline), and manage Downloads. Stock installs spend a per-machine quota."},
         {"transcript", "Transcript-first editing: transcribe once, read phrases/words with times, cut by words or by source ranges, assemble takes, label speakers."},
-        {"procedural", "Procedural 3D clips: Lua-built scenes with your own GLSL shaders. Read the guide, write packages into the project (or save them to your library), try them with evaluate_procedural, place them as clips and animate their params with proc.<key> keyframes."},
+        {"procedural", "Procedural 3D clips: scenes built from nodes (list_scene_nodes, scene_graph_update), or from Lua with your own GLSL shaders. For Lua, read the guide, write packages into the project (or save them to your library), try them with evaluate_procedural, place them as clips and animate their params with proc.<key> keyframes."},
         {"generators", "Built-in generator clips: solid colour, gradient, noise, colour bars, grid, checkerboard, countdown leader and the particle emitter (confetti, fireworks, sparks, snow, rain, smoke, magic dust, bubbles). Place with add_generator, animate params with proc.<key> keyframes."},
         {"voice", "Voices: ElevenLabs / Fish Audio text-to-speech and ElevenLabs sound effects (billable, need the user's API key), plus local Chatterbox TTS with a cloneable voice library and subtitle voiceovers (free, needs the tts-model addon). Teleprompter script for a self-recorded voice-over."},
     };

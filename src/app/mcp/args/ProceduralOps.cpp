@@ -85,6 +85,84 @@ struct glz::json_schema<drift::mcp::EvaluateProceduralArgs>
     schema height{.description = "Canvas height for id mode (default: project)"};
 };
 
+template <>
+struct glz::json_schema<drift::mcp::ListSceneNodesArgs>
+{
+    schema type{.description = "One node type, with its sockets and options"};
+    schema category{.description = "values, geometry, materials, scene or script: those types, with sockets and options"};
+};
+
+template <>
+struct glz::json_schema<drift::mcp::SceneGraphGetArgs>
+{
+    schema id{.description = "Package id from list_procedurals (give this or clip)"};
+    schema clip{.description = "A procedural clip's id: the graph of its package"};
+    schema nodes{.description = "Only these nodes, their links and their exposed inputs"};
+    schema lua{.description = "Also return the generated main.lua"};
+};
+
+template <>
+struct glz::meta<drift::mcp::SceneGraphOpKind>
+{
+    using enum drift::mcp::SceneGraphOpKind;
+    static constexpr auto value = glz::enumerate(add, set, remove, connect, disconnect, expose, unexpose, move);
+};
+
+template <>
+struct glz::meta<drift::mcp::SceneGraphStart>
+{
+    using enum drift::mcp::SceneGraphStart;
+    static constexpr auto value = glz::enumerate("empty", empty, "default", default_);
+};
+
+template <>
+struct glz::json_schema<drift::mcp::SceneGraphOpArgs>
+{
+    schema op{.description = "What to do; each op takes only its own fields"};
+    schema type{.description = "add: node type from list_scene_nodes"};
+    schema node{.description = "add: id for the new node (picked for you if omitted); set, remove, move: the node"};
+    schema title{.description = "add, set: name shown on the node"};
+    schema inputs{.description = "add, set: values by input id, e.g. {\"radius\": 200, \"baseColor\": \"#ff8800\", \"scale\": [1, 2, 1]}; null puts the default back"};
+    schema options{.description = "add, set: options by id; null puts the default back"};
+    schema x{.description = "add, move: position in the graph; added nodes without one are laid out"};
+    schema y{.description = "add, move: position in the graph"};
+    schema from{.description = "connect, disconnect: output as \"node.socket\""};
+    schema to{.description = "connect, disconnect: input as \"node.socket\". connect replaces the wire of a single input"};
+    schema index{.description = "connect: place in a list input, from 0 (default: last)"};
+    schema input{.description = "expose: \"node.input\", or \"node.input.x\" for one number of a vector. Exposing it again edits the entry"};
+    schema key{.description = "expose: parameter key (made from the name if omitted); unexpose: the key"};
+    schema label{.description = "expose: name in the inspector"};
+    schema group{.description = "expose: heading in the inspector"};
+    schema min{.description = "expose: lowest value"};
+    schema max{.description = "expose: highest value"};
+    schema step{.description = "expose: step of the slider"};
+    schema force{.description = "set, remove, unexpose: also take away parameters that clips have values or keyframes for"};
+};
+
+template <>
+struct glz::json_schema<drift::mcp::SceneGraphCreateArgs>
+{
+    schema slug{.description = "a-z, 0-9, _ (max 48); the id becomes user.<slug>"};
+    schema name{.description = "Name shown to the user (default: the slug)"};
+    schema start{.description = "empty: only the Output node, called out (default). default: a turning sphere with sun and studio light"};
+};
+
+template <>
+struct glz::json_schema<drift::mcp::SceneGraphUpdateArgs>
+{
+    schema id{.description = "Package to change (give this or create)"};
+    schema create{.description = "Make a new package in the project and apply ops to it"};
+    schema ops{.description = "1 to 500 operations, applied in order, all or none; optional with create"};
+    schema revision{.description = "Refuse with conflict unless the graph is still at this revision (from scene_graph_get or the last update)"};
+    schema dry_run{.description = "Check and run the result, change nothing. With create it is checked but not run"};
+};
+
+template <>
+struct glz::json_schema<drift::mcp::SceneToScriptArgs>
+{
+    schema id{.description = "Package made with the scene graph"};
+};
+
 namespace drift::mcp {
 
 void addProceduralOps(QList<RegisteredOp> &ops)
@@ -209,6 +287,56 @@ void addProceduralOps(QList<RegisteredOp> &ops)
                        "returns ok:false lua_error with errors[]. timeRead false means main.lua never read time or frame and runs once for the whole clip. Use it to check bounds and counts without exporting.",
         .readOnly = true,
         .idempotent = true,
+    }));
+    ops.append(makeOp<&McpDispatcher::opListSceneNodes>({
+        .name = "list_scene_nodes",
+        .toolbox = "procedural",
+        .when = "See what a 3D scene graph can be built from",
+        .description = "The node types of scene_graph_update. Without arguments returns one short row per type: {nodes:[{type, label, "
+                       "category, description}], conversions}. With type or category the rows also have inputs:[{id, type, default?, min?, "
+                       "max?, soft:[low, high], integer?, list?, required?, unit?}], outputs:[{id, type}] and options:[{id, kind, default?, choices?}]. "
+                       "An output connects to an input of the same type, or as listed in conversions:[[from, to]]. Sizes are canvas "
+                       "pixels, angles degrees; the origin is the canvas centre, +Y down, +Z away.",
+        .readOnly = true,
+        .idempotent = true,
+    }));
+    ops.append(makeOp<&McpDispatcher::opSceneGraphGet>({
+        .name = "scene_graph_get",
+        .toolbox = "procedural",
+        .when = "Read the node graph of a 3D scene",
+        .description = "Returns {id, name, revision, state, scope, uses, published, nodes:[{id, type, x, y, title?, inputs?, options?}], "
+                       "links:[{from, to}], exposed:[{key, input, label, min, max, step, group}], errors:[{node?, input?, code, message, line?}], warnings}. "
+                       "Values at their default are left out. exposed inputs are the clip's parameters (proc.<key>). state is graph, script "
+                       "(no graph: use update_procedural) or changed_outside (the files were edited by hand, or cannot be read; reason says "
+                       "which). published false means clips still show the last version that worked. revision counts edits since "
+                       "Drift started. uses is how many clips an edit changes.",
+        .readOnly = true,
+        .idempotent = true,
+    }));
+    ops.append(makeOp<&McpDispatcher::opSceneGraphUpdate>({
+        .name = "scene_graph_update",
+        .toolbox = "procedural",
+        .when = "Build or change a 3D scene from nodes, without writing Lua",
+        .description = "Applies ops to a scene's node graph, all or none; Lua and parameters are generated from it. "
+                       "Ops by their fields: add{type, node?, title?, inputs?, options?, x?, y?}, set{node, inputs?, options?, title?, force?}, "
+                       "remove{node, force?}, connect{from, to, index?}, disconnect{to, from?}, expose{input, key?, label?, min?, max?, step?, "
+                       "group?}, unexpose{key, force?}, move{node, x, y}. Everything drawn has to reach the Output node, called out: "
+                       "{op: connect, from: \"ball.geometry\", to: \"out.geometry\"}. create:{slug, name, start} makes the package first; place "
+                       "it with add_procedural and animate exposed inputs with set_keyframe on proc.<key>. Returns {id, revision, created:[node "
+                       "ids], exposed_keys, published, errors, warnings, stats?}. A graph that applies but does not run returns ok:true, "
+                       "published:false and errors by node; clips keep the last version that worked, so repair it with another call. "
+                       "Failures name the op: bad_args, not_found, unknown_type, type_mismatch, cycle, in_use (clips use the parameter; "
+                       "force:true), limit, exists, conflict, script_scene, changed_outside, untrusted_scene_code, io_error. A library "
+                       "package is copied into the project first. Changes every clip that uses the package. Not covered by the project's undo; "
+                       "when the user has the graph open it is one step of the graph's own undo.",
+    }));
+    ops.append(makeOp<&McpDispatcher::opSceneToScript>({
+        .name = "scene_to_script",
+        .toolbox = "procedural",
+        .when = "Turn a 3D scene graph into a plain Lua script",
+        .description = "Deletes the package's node graph and keeps the main.lua it made, which update_procedural can then edit. "
+                       "Clips look the same. There is no way back and no undo. Returns {id, file}.",
+        .destructive = true,
     }));
 }
 

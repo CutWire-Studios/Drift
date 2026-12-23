@@ -82,6 +82,10 @@ struct MediaEntry
     bool embedded = false;
     int blob = -1; // index into the blob table, -1 when referenced. Assigned by write().
 
+    // The file's bytes, read when the entry was made: a font, or the text of a procedural package, which
+    // may be edited while the bundle is written. Empty: read from originalPath.
+    QByteArray data;
+
     // Font only: one face a text style asked for. The file is held in `data` (a system font has no
     // file of ours to point at) and lands under fonts/. originalPath is a stable key, not a path, and `fileName` is only an extension hint
     // until write() names the file.
@@ -92,7 +96,6 @@ struct MediaEntry
     bool italic = false;
     QString fontSource;
     int ttcIndex = 0;
-    QByteArray data;
 };
 
 struct BundleInfo

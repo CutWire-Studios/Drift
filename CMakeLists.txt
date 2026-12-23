@@ -2054,6 +2054,8 @@ target_sources(driftapp PRIVATE
     src/app/mcp/tools/McpEffectAuthoring.cpp
     src/app/mcp/tools/McpProceduralAuthoring.h
     src/app/mcp/tools/McpProceduralAuthoring.cpp
+    src/app/mcp/tools/McpSceneGraph.h
+    src/app/mcp/tools/McpSceneGraph.cpp
     src/app/mcp/tools/McpProjectFolder.h
     src/app/mcp/tools/McpProjectFolder.cpp
     src/app/mcp/tools/McpWorkspace.h
