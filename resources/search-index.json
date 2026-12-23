@@ -385,6 +385,14 @@
       "needs": []
     },
     {
+      "id": "procedural-import",
+      "target": "panel:proceduralEditor#procedural-import",
+      "context": "ProceduralEditorPanel",
+      "source": "Import file into procedural package",
+      "keywords": "asset image texture model glb png jpg webp",
+      "needs": []
+    },
+    {
       "id": "procedural-params-panel",
       "target": "panel:proceduralParams#procedural-params-panel",
       "context": "ProceduralParamsPanel",
@@ -2236,10 +2244,10 @@
       "id": "timeline-auto-keyframes",
       "target": "settings:timeline#timeline-auto-keyframes",
       "context": "SettingsTimelinePage",
-      "source": "Auto keyframes",
+      "source": "Record keyframes",
       "keywords": "keyframe animate record",
       "needs": [],
-      "descriptionSource": "Dragging a slider also creates keyframes."
+      "descriptionSource": "Editing a property with no keyframes yet adds its first keyframe at the playhead."
     },
     {
       "id": "timeline-still-image-duration",
@@ -2334,7 +2342,7 @@
       "id": "timeline",
       "context": "SettingsPane",
       "source": "Timeline",
-      "keywords": "scroll wheel horizontal vertical crossfade transition overview minimap toolbar buttons customize auto keyframes animation"
+      "keywords": "scroll wheel horizontal vertical crossfade transition overview minimap toolbar buttons customize auto record keyframes animation"
     },
     {
       "id": "keymap",
