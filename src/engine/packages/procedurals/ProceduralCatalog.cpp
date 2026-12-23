@@ -2,11 +2,12 @@
 
 #include "engine/packages/procedurals/ProceduralPackageStore.h"
 
-#include <QCryptographicHash>
+#include <QDir>
 #include <QHash>
 #include <QMutex>
 #include <QMutexLocker>
 #include <QSet>
+#include <QUuid>
 
 #include <algorithm>
 
@@ -21,6 +22,9 @@ struct Catalog
     void set(const QList<drift::ProceduralPackage> &list)
     {
         packages = list;
+        std::sort(packages.begin(), packages.end(), [](const drift::ProceduralPackage &a, const drift::ProceduralPackage &b) {
+            return a.order != b.order ? a.order < b.order : a.id < b.id;
+        });
         index.clear();
         for (qsizetype i = 0; i < packages.size(); ++i)
             index.insert(packages.at(i).id, i);
@@ -36,6 +40,7 @@ struct Catalog
 struct ProjectCatalog
 {
     QString root;
+    bool pinned = false; // never scanned again
     Catalog merged; // the project's packages, then the library's it does not replace
 };
 
@@ -69,23 +74,12 @@ const Catalog &catalogLocked(const QString &projectId)
 
     QList<drift::ProceduralPackage> list = ProceduralPackageStore::loadProjectPackages(it->root);
     QSet<QString> own;
-    for (drift::ProceduralPackage &package : list) {
+    for (const drift::ProceduralPackage &package : std::as_const(list))
         own.insert(package.id);
-        // The hash keys the scene, shader and texture caches, and covers assets by size and time
-        // only. Unpacked archives can agree on both and still hold different pictures.
-        if (!package.assetFiles.isEmpty()) {
-            package.sourceHash = QString::fromLatin1(
-                QCryptographicHash::hash((package.sourceHash + QLatin1Char('\n') + package.packageDir).toUtf8(),
-                                         QCryptographicHash::Sha256).toHex());
-        }
-    }
     for (const drift::ProceduralPackage &package : libraryLocked().packages) {
         if (!own.contains(package.id))
             list.append(package);
     }
-    std::sort(list.begin(), list.end(), [](const drift::ProceduralPackage &a, const drift::ProceduralPackage &b) {
-        return a.order != b.order ? a.order < b.order : a.id < b.id;
-    });
     it->merged.set(list);
     return it->merged;
 }
@@ -103,8 +97,46 @@ void reloadProceduralCatalog(const QStringList &packageRoots)
 {
     QMutexLocker lock(&g_mutex);
     scanLibraryLocked(packageRoots);
-    for (ProjectCatalog &project : g_projects)
-        project.merged.scanned = false;
+    for (ProjectCatalog &project : g_projects) {
+        if (!project.pinned)
+            project.merged.scanned = false;
+    }
+}
+
+bool replaceProceduralPackage(const drift::ProceduralPackage &package)
+{
+    QMutexLocker lock(&g_mutex);
+    const auto project = g_projects.find(g_activeProject);
+    if (!package.valid || project == g_projects.end())
+        return false;
+    QList<drift::ProceduralPackage> list = catalogLocked(g_activeProject).packages;
+    const QString dir = QDir::cleanPath(package.packageDir);
+    // The library's packages are listed too, and those are other projects' as well.
+    if (project->root.isEmpty() || !dir.startsWith(QDir::cleanPath(project->root) + QLatin1Char('/')))
+        return false;
+    const auto current = std::find_if(list.begin(), list.end(), [&](const drift::ProceduralPackage &own) {
+        return own.id == package.id && QDir::cleanPath(own.packageDir) == dir;
+    });
+    if (current == list.end())
+        return false;
+    *current = package;
+    project->merged.set(list);
+    return true;
+}
+
+ProceduralCatalogPin::ProceduralCatalogPin(const QString &projectId)
+    : m_id(QUuid::createUuid().toString(QUuid::WithoutBraces))
+{
+    QMutexLocker lock(&g_mutex);
+    ProjectCatalog pinned;
+    pinned.pinned = true;
+    pinned.merged = catalogLocked(projectId); // scans now if nothing has yet
+    g_projects.insert(m_id, pinned);
+}
+
+ProceduralCatalogPin::~ProceduralCatalogPin()
+{
+    unregisterProceduralProject(m_id);
 }
 
 void registerProceduralProject(const QString &projectId, const QString &root)

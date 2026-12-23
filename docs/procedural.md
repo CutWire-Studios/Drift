@@ -56,6 +56,7 @@ A package is a folder. `create_procedural` and the 3D scene maker workspace writ
 ```
 procedural.json   manifest (required)
 main.lua          the script, run once per frame (required)
+scene.json        optional: the node graph main.lua was made from
 <name>.vert       vertex shader   } optional, a pair: both halves are required;
 <name>.frag       fragment shader }   <name> is what scene:add refers to
 <file>.glsl       optional shared code for #include
@@ -63,7 +64,19 @@ main.lua          the script, run once per frame (required)
 thumbnail.webp    optional card image
 ```
 
-A package has at most 32 shader pairs, and needs none when `main.lua` only uses [built-in materials](#built-in-materials). Shader names starting with `drift.` are reserved for those. Limits: manifest 256 KiB, `main.lua` 1 MiB, each shader or `.glsl` file 256 KiB, at most 32 `.glsl` files, at most 32 asset files and 64 MiB of assets in total (the thumbnail does not count). A half without its partner makes the whole package invalid. Package ids made by the tools are always `user.<slug>`.
+A package has at most 32 shader pairs, and needs none when `main.lua` only uses [built-in materials](#built-in-materials). Shader names starting with `drift.` are reserved for those. Limits: manifest 256 KiB, `main.lua` 1 MiB, each shader or `.glsl` file 256 KiB, at most 32 `.glsl` files, at most 32 asset files and 64 MiB of assets in total (the thumbnail does not count). `scene.json` may be up to 1 MiB. A half without its partner makes the whole package invalid. Package ids made by the tools are always `user.<slug>`.
+
+### Scenes made with the scene graph
+
+A package with a `scene.json` was built from nodes: Drift writes `main.lua` and the manifest's `parameters` and `texts` from the graph. `scene.json` holds the hash of the `main.lua` that goes with it, so Drift can tell which of the two is current. `get_procedural_source` reports it as `state`:
+
+| `state` | meaning |
+|---|---|
+| `script` | there is no `scene.json`; edit the package freely |
+| `graph` | the graph made `main.lua`. The code editor shows the script read-only, and `update_procedural` refuses `main.lua`, `parameters` and `texts` with `graph_scene`; an edit would be lost with the next change of the graph. Shaders, assets and the rest of the manifest stay editable |
+| `changed_outside` | `main.lua` was edited by something other than Drift, or `scene.json` cannot be read. The scene draws what `main.lua` says and is edited as a script; `scene.json` is left as it is |
+
+Line endings do not count as a change. `scene.json` is not used for drawing. It goes wherever the package goes: copies, the library, project files and render farm jobs.
 
 ## Where packages live
 
@@ -1192,7 +1205,7 @@ void main()
 2. `create_procedural({slug, manifest, files})` with `files` = `{"main.lua": ..., "<name>.vert": ..., "<name>.frag": ..., "<file>.glsl": ...}` (`main.lua` alone is enough with built-in materials) and optionally `assets` = `{"hull.png": "/absolute/path"}` (images and `.glb`, copied into the package). The package is parsed, its assets are decoded, `main.lua` is run at `t = 0` with default parameters and camera, and every shader pair is compiled on the GL thread, all before anything is installed. The reply has `stats` (counts, `elapsedMs`), `log` (your `print` output), `shaders` (`{name: {ok, log}}`) and, on failure, `error` (`bad_args`, `bad_manifest`, `bad_asset` for an image or model that cannot be read, `lua_error`, `shader_compile_failed`) and `errors[]`, with driver logs prefixed by the shader name. Nothing is installed on failure. When OpenGL is unavailable the shaders are not compiled and `shaderCheck` is `"skipped"`.
 3. `evaluate_procedural({id, t, params})` runs the script without rendering and reports `stats`, `bounds` (world-space AABB over all instances), `meshes` (with `textures` and any non-default state), `lights` (with `shadow`), `targets`, `passes`, `output`, `environment`, `cameraMode` (`world` or `own`, with the camera) and `errors`. Use it to see how big the scene is and whether it sits on the canvas, for example the bounds against `canvas`, before placing it.
 4. `add_procedural({id, at, duration, params, seed})` places the clip. Change parameters over time with `set_keyframe({prop: "proc.<identifier>", ...})`.
-5. `update_procedural({id, files, edits, manifest, remove_files, assets})` iterates; only the files you pass change, `assets` adds or replaces, `remove_files` deletes shaders, `.glsl` files and assets. `edits` is `[{file, old, new}]`, exact-string replacements applied after `files`; each `old` must match exactly once, otherwise nothing is written and the error names the file and edit index. Use it for small fixes instead of resending the script. `get_procedural_source` reads any package, bundled ones included, to fork (assets are listed by name and size, not returned); `delete_procedural` removes a user package: the project's copy, or the library's when the project has none. Updating a library package changes a copy in the project.
+5. `update_procedural({id, files, edits, manifest, remove_files, assets})` iterates; only the files you pass change, `assets` adds or replaces, `remove_files` deletes shaders, `.glsl` files and assets. `edits` is `[{file, old, new}]`, exact-string replacements applied after `files`; each `old` must match exactly once, otherwise nothing is written and the error names the file and edit index. Use it for small fixes instead of resending the script. `scene.json` cannot be written this way, nor `main.lua`, `parameters` and `texts` in a [scene made with the scene graph](#scenes-made-with-the-scene-graph) (`graph_scene`). `get_procedural_source` reads any package, bundled ones included, to fork; pass its `scene.json` on to `create_procedural` with the other files to keep the graph (assets are listed by name and size, not returned); `delete_procedural` removes a user package: the project's copy, or the library's when the project has none. Updating a library package changes a copy in the project.
 6. `save_procedural_to_library({id, overwrite?})` copies a project's package to the library for other projects. It fails with `exists` when the library has a different version, unless `overwrite` is true. `list_procedurals` reports each user package's `scope`, `project` or `library`.
 
 When the script reports an error the clip renders nothing, and the message is shown in the 3D scene maker console and in `evaluate_procedural`. A clip whose package is missing keeps its data and shows a warning badge.

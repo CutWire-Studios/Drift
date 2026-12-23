@@ -7,6 +7,7 @@
 #include "engine/compositor/FrameCompositor.h"
 #include "engine/compositor/PreviewStream.h"
 #include "engine/encode/bake/BakeReader.h"
+#include "engine/packages/procedurals/ProceduralCatalog.h"
 #include "engine/compositor/GpuCompositor.h"
 #include "engine/gpu/device/GpuPreference.h"
 #include "engine/decode/hw/HwAccel.h"
@@ -2076,13 +2077,18 @@ ExportSettings Exporter::settingsFromMap(const QVariantMap &map)
     return s;
 }
 
-Expected<> Exporter::run(const drift::Project &project, const ExportSettings &settings, const QString &outputPath,
+Expected<> Exporter::run(const drift::Project &source, const ExportSettings &settings, const QString &outputPath,
                          const ProgressFn &onProgress)
 {
 #ifdef Q_OS_ANDROID
     if (const QUrl target(outputPath); AndroidUri::isContentUri(target))
-        return runToDocument(project, settings, target, onProgress);
+        return runToDocument(source, settings, target, onProgress);
 #endif
+
+    // The user can go on editing a 3D scene meanwhile; the file shows it as it was at the start.
+    const ProceduralCatalogPin scenes(source.id());
+    drift::Project project = source;
+    project.setId(scenes.projectId());
 
     if (settings.gifExport)
         return runGifExport(project, settings, outputPath, onProgress);

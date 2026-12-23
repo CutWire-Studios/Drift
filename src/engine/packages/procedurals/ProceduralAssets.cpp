@@ -179,7 +179,7 @@ BuiltSet builtSet(const ProceduralPackage &pkg)
 {
     static ByteLru<BuiltSet> cache(kMaxSetCacheBytes);
     BuiltSet built;
-    if (pkg.assetFiles.isEmpty() || cache.get(pkg.sourceHash, &built))
+    if (pkg.assetFiles.isEmpty() || cache.get(pkg.assetHash, &built) || cache.get(pkg.sourceHash, &built))
         return built;
 
     auto set = std::make_shared<ProceduralAssetSet>();
@@ -210,7 +210,7 @@ BuiltSet builtSet(const ProceduralPackage &pkg)
         set->models.emplace(file.name.toStdString(), std::move(parts));
     }
     built.set = std::move(set);
-    cache.put(pkg.sourceHash, built, bytes);
+    cache.put(built.errors.isEmpty() ? pkg.assetHash : pkg.sourceHash, built, bytes);
     return built;
 }
 
@@ -259,15 +259,16 @@ QStringList proceduralAssetErrors(const ProceduralPackage &pkg)
 QImage proceduralTexture(const ProceduralPackage &pkg, const QString &name)
 {
     static ByteLru<QImage> cache(kMaxImageCacheBytes);
-    const QString key = pkg.sourceHash + QLatin1Char('/') + name;
+    const QString key = pkg.assetHash + QLatin1Char('/') + name;
+    const QString failedKey = pkg.sourceHash + QLatin1Char('/') + name;
     QImage image;
-    if (cache.get(key, &image))
+    if (cache.get(key, &image) || cache.get(failedKey, &image))
         return image;
     image = decode(pkg, name);
     if (image.isNull())
         qWarning("procedural package %s: cannot decode %s", qPrintable(pkg.id), qPrintable(name));
     // A failure is remembered too, so it is not retried every frame.
-    cache.put(key, image, std::max<qsizetype>(image.sizeInBytes(), 64));
+    cache.put(image.isNull() ? failedKey : key, image, std::max<qsizetype>(image.sizeInBytes(), 64));
     return image;
 }
 

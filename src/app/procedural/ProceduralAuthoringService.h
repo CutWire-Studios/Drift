@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/packages/procedurals/ProceduralPackageLoader.h"
+#include "engine/packages/procedurals/ProceduralSceneFile.h"
 #include "engine/render3d/scene/SceneCamera3d.h"
 
 #include <QJsonArray>
@@ -40,7 +41,8 @@ public:
     {
         bool ok = false;
         // Empty on success. Else one of: bad_args, exists, not_found, not_user_procedural, io_error,
-        // bad_manifest, bad_asset, lua_error, shader_compile_failed.
+        // bad_manifest, bad_asset, lua_error, shader_compile_failed, graph_scene (update: that part of
+        // the package is made by its scene graph).
         QString code;
         QString message;
         QString id;         // user.<slug>
@@ -64,7 +66,8 @@ public:
         QString id;
         bool user = false; // lives in the user-writable folder, so update/delete accept it
         QJsonObject manifest;
-        QMap<QString, QString> files; // main.lua, every shader and .glsl file, by file name
+        QMap<QString, QString> files; // main.lua, scene.json, every shader and .glsl file, by file name
+        ProceduralSceneFile::State state = ProceduralSceneFile::State::Script;
         QList<ProceduralAssetFile> assets; // images and models
     };
 
@@ -118,7 +121,8 @@ public:
     static QString namedShaderLog(const QString &log, const QString &shader, const ProceduralShaderPair &pair);
 
     // files maps a bare file name to its text: "main.lua", "<name>.vert", "<name>.frag",
-    // "<name>.glsl". assets maps a bare image or .glb name to the absolute path it is copied from.
+    // "<name>.glsl", or "scene.json" for a copy of a graph package. assets maps a bare image or
+    // .glb name to the absolute path it is copied from.
     // The id is forced to user.<slug>. Nothing is installed unless the package validates.
     static Result create(const QString &slug, const QJsonObject &manifest, const QMap<QString, QString> &files,
                          QSize canvas = QSize(1920, 1080), const QMap<QString, QString> &assets = {});
@@ -127,6 +131,9 @@ public:
     //
     // Partial updates: a null manifest keeps the current one, `files` and `assets` overwrite or add
     // files, and `removeFiles` drops others. The id and folder stay, so clips using it pick the change up.
+    //
+    // Refused with graph_scene: scene.json in any package, and in a graph package (ProceduralSceneFile::
+    // State::Graph) main.lua and the manifest's parameters and texts, which the graph would overwrite.
     static Result update(const QString &id, const std::optional<QJsonObject> &manifest,
                          const QMap<QString, QString> &files, const QStringList &removeFiles = {},
                          QSize canvas = QSize(1920, 1080), const QMap<QString, QString> &assets = {});

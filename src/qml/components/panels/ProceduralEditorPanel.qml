@@ -28,6 +28,8 @@ PanelFrame {
     readonly property string selectedPackage: clipData.kind === "procedural" ? clipData.procedural.packageId : ""
     readonly property bool hasPackage: ProceduralEditor.packageId.length > 0
     readonly property bool editable: hasPackage && !ProceduralEditor.readOnly
+    // The open file is written by the scene graph.
+    readonly property bool fromGraph: ProceduralEditor.graphScene && currentFile === "main.lua"
     readonly property int packageIndex: {
         for (let i = 0; i < packages.length; ++i) {
             if (packages[i].id === ProceduralEditor.packageId)
@@ -503,7 +505,7 @@ PanelFrame {
 
             TextArea.flickable: TextArea {
                 id: editor
-                readOnly: !root.editable
+                readOnly: !root.editable || root.fromGraph
                 wrapMode: TextArea.NoWrap
                 color: Theme.c.proceduralEditorPanel.foreground
                 selectionColor: Theme.c.proceduralEditorPanel.selection
@@ -556,6 +558,7 @@ PanelFrame {
             anchors.verticalCenter: parent.verticalCenter
             elide: Text.ElideRight
             text: ProceduralEditor.readOnly ? qsTr("%1 is read-only").arg(ProceduralEditor.packageId)
+                  : root.fromGraph ? qsTr("%1 - main.lua is made by the scene graph").arg(ProceduralEditor.packageId)
                   : ProceduralEditor.dirty ? qsTr("%1 - unapplied edits").arg(ProceduralEditor.packageId)
                                            : ProceduralEditor.packageId
             color: Theme.c.proceduralEditorPanel.foreground

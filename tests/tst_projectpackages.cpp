@@ -5,15 +5,19 @@
 #include "app/farm/RenderQueue.h"
 #include "app/farm/RenderTask.h"
 #include "app/procedural/ProceduralAuthoringService.h"
+#include "app/procedural/ProceduralEditorController.h"
 #include "core/project/Project.h"
 #include "engine/compositor/FrameCompositor.h"
 #include "engine/compositor/GpuCompositor.h"
+#include "engine/encode/export/Exporter.h"
 #include "engine/packages/procedurals/ProceduralCatalog.h"
 #include "engine/packages/procedurals/ProceduralPackageStore.h"
+#include "engine/packages/procedurals/ProceduralSceneFile.h"
 #include "engine/project/ProjectBundle.h"
 #include "engine/project/ProjectDependencies.h"
 
 #include <QImage>
+#include <QImageReader>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -65,6 +69,22 @@ bool writePackage(const QString &dir, const QString &id, const QByteArray &tint)
         && picture.save(dir + QStringLiteral("/white.png"));
 }
 
+// Makes the package in `dir` one the scene graph wrote.
+bool addScene(const QString &dir)
+{
+    return writeFile(dir + QStringLiteral("/scene.json"),
+                     "{\"format\": 1, \"lua\": {\"sha256\": \"" + ProceduralSceneFile::luaHash(readAll(dir + QStringLiteral("/main.lua"))).toLatin1()
+                         + "\", \"generator\": 1}, \"nodes\": []}\n");
+}
+
+// The project's package in `dir` with another tint, in memory only.
+drift::ProceduralPackage tinted(const QString &dir, const QByteArray &from, const QByteArray &to)
+{
+    QByteArray lua = readAll(dir + QStringLiteral("/main.lua"));
+    lua.replace(from, to);
+    return ProceduralPackageStore::loadProjectPackage(dir, nullptr, {{}, lua});
+}
+
 const QByteArray kRed("1, 0, 0");
 const QByteArray kGreen("0, 1, 0");
 
@@ -91,6 +111,10 @@ private slots:
     void queuedJobCarriesItsPackages();
     void refusesUnsafePackages();
     void recordsAddonlessLibraryPackageAsMedia();
+    void liveEditDrawsWithoutFiles();
+    void liveEditLeavesARunningExportAlone();
+    void sceneFileTravels();
+    void graphOwnsScriptAndParameters();
 
 private:
     // As a new user on a new machine: nothing in the library, no unpacked projects.
@@ -531,6 +555,204 @@ void TestProjectPackages::recordsAddonlessLibraryPackageAsMedia()
     QVERIFY(drift::bundle::collectToFolder(media, {}, dest, true, {}, &remap, &undeleted).has_value());
     QVERIFY(remap.isEmpty());
     QVERIFY(QFileInfo::exists(root + QStringLiteral("/box/main.lua")));
+}
+
+void TestProjectPackages::liveEditDrawsWithoutFiles()
+{
+    REQUIRE_GL();
+    QVERIFY(writePackage(library(QStringLiteral("box")), QStringLiteral("user.box"), kRed));
+    QVERIFY(writePackage(library(QStringLiteral("second")), QStringLiteral("user.second"), kRed));
+    reloadProceduralCatalog();
+    AssetLibrary assets;
+    AppController app(&assets);
+    QVERIFY(app.addProceduralClip(QStringLiteral("user.box"), -1, 0.0, {}).ok);
+    const QString dir = app.projectFile()->packagesRoot() + QStringLiteral("/box");
+    const QByteArray original = readAll(dir + QStringLiteral("/main.lua"));
+    QCOMPARE(centre(*app.project()), qRgb(255, 0, 0));
+
+    QVERIFY(replaceProceduralPackage(tinted(dir, kRed, kGreen)));
+    QCOMPARE(centre(*app.project()), qRgb(0, 255, 0));
+    QCOMPARE(readAll(dir + QStringLiteral("/main.lua")), original);
+
+    // Undo is about the project, and package contents are not in it.
+    app.undo();
+    app.redo();
+    QCOMPARE(centre(*app.project()), qRgb(0, 255, 0));
+
+    // A library package joining the project has the folder read again.
+    QVERIFY(app.addProceduralClip(QStringLiteral("user.second"), -1, 100.0, {}).ok);
+    QCOMPARE(centre(*app.project()), qRgb(255, 0, 0));
+    QVERIFY(replaceProceduralPackage(tinted(dir, kRed, kGreen)));
+
+    // A save leaves it. Save As goes on in another folder, with what was written.
+    const QString path = m_tmp.filePath(QStringLiteral("live.drift"));
+    QVERIFY(save(app, path));
+    QCOMPARE(centre(*app.project()), qRgb(0, 255, 0));
+    app.projectFile()->saveProjectAs(QUrl::fromLocalFile(m_tmp.filePath(QStringLiteral("live-copy.drift"))));
+    app.projectFile()->waitForSave();
+    QVERIFY(!replaceProceduralPackage(tinted(dir, kRed, kGreen)));
+    QCOMPARE(centre(*app.project()), qRgb(255, 0, 0));
+
+    // What an edit does once it settles.
+    const QString copy = app.projectFile()->packagesRoot() + QStringLiteral("/box");
+    QByteArray green = original;
+    green.replace(kRed, kGreen);
+    QVERIFY(replaceProceduralPackage(tinted(copy, kRed, kGreen)));
+    const QString live = proceduralForId(QStringLiteral("user.box")).sourceHash;
+    QVERIFY(writeFile(copy + QStringLiteral("/main.lua"), green));
+    reloadProceduralCatalog();
+    QCOMPARE(proceduralForId(QStringLiteral("user.box")).sourceHash, live);
+    QCOMPARE(centre(*app.project()), qRgb(0, 255, 0));
+}
+
+void TestProjectPackages::liveEditLeavesARunningExportAlone()
+{
+    REQUIRE_GL();
+    AssetLibrary assets;
+    AppController app(&assets);
+    const QString dir = app.projectFile()->packagesRoot() + QStringLiteral("/box");
+    QVERIFY(writePackage(dir, QStringLiteral("user.box"), kRed));
+    reloadProceduralCatalog();
+    QVERIFY(app.addProceduralClip(QStringLiteral("user.box"), -1, 0.0, {}).ok);
+    const drift::Project snapshot = app.project()->detachedCopy();
+
+    ExportSettings settings;
+    settings.gifExport = true;
+    settings.targetHeight = 90;
+    settings.endUs = drift::secondsToUs(0.5);
+    const QString path = m_tmp.filePath(QStringLiteral("running.gif"));
+    bool replaced = false;
+    const auto exported = Exporter::run(snapshot, settings, path, [&](double) {
+        replaced = replaced || replaceProceduralPackage(tinted(dir, kRed, kGreen));
+        reloadProceduralCatalog();
+        replaced = replaceProceduralPackage(tinted(dir, kRed, kGreen)) && replaced;
+        return true;
+    });
+    QVERIFY2(exported.has_value(), exported ? "" : qPrintable(exported.error()));
+    QVERIFY(replaced);
+    QCOMPARE(centre(*app.project()), qRgb(0, 255, 0));
+    QImageReader reader(path);
+    int frames = 0;
+    for (QImage frame = reader.read(); !frame.isNull(); frame = reader.read(), ++frames) {
+        const QColor colour = frame.pixelColor(frame.width() / 2, frame.height() / 2);
+        QVERIFY2(colour.red() > 200 && colour.green() < 60, qPrintable(QStringLiteral("frame %1: %2").arg(frames).arg(colour.name())));
+    }
+    QVERIFY(frames > 2);
+}
+
+void TestProjectPackages::sceneFileTravels()
+{
+    using Service = drift::ProceduralAuthoringService;
+    using ProceduralSceneFile::State;
+    const QString path = m_tmp.filePath(QStringLiteral("graph.drift"));
+    QByteArray scene;
+    {
+        AssetLibrary assets;
+        AppController app(&assets);
+        const QString root = app.projectFile()->packagesRoot();
+        QVERIFY(writePackage(root + QStringLiteral("/box"), QStringLiteral("user.box"), kRed));
+        QVERIFY(addScene(root + QStringLiteral("/box")));
+        scene = readAll(root + QStringLiteral("/box/scene.json"));
+        reloadProceduralCatalog();
+        QVERIFY(app.addProceduralClip(QStringLiteral("user.box"), -1, 0.0, {}).ok);
+
+        const Service::Source source = Service::getSource(QStringLiteral("user.box"));
+        QCOMPARE(source.files.value(QStringLiteral("scene.json")), QString::fromUtf8(scene));
+        QCOMPARE(source.state, State::Graph);
+
+        ProceduralEditorController editor(&app);
+        QVERIFY(editor.open(QStringLiteral("user.box")));
+        QVERIFY(!editor.fileNames().contains(QStringLiteral("scene.json")));
+        const QString copy = editor.duplicate();
+        QVERIFY(!copy.isEmpty());
+        const QString copyDir = proceduralForId(copy).packageDir;
+        QCOMPARE(readAll(copyDir + QStringLiteral("/scene.json")), scene);
+        QCOMPARE(ProceduralSceneFile::state(copyDir), State::Graph);
+        QVERIFY(editor.graphScene());
+
+        QVERIFY(Service::saveToLibrary(QStringLiteral("user.box"), false).ok);
+        QCOMPARE(readAll(library(QStringLiteral("box/scene.json"))), scene);
+        QVERIFY(ProceduralPackageStore::samePackage(library(QStringLiteral("box")), root + QStringLiteral("/box")));
+
+        QVERIFY(save(app, path));
+        app.projectFile()->saveProjectAs(QUrl::fromLocalFile(m_tmp.filePath(QStringLiteral("graph-copy.drift"))));
+        app.projectFile()->waitForSave();
+        QVERIFY(app.projectFile()->packagesRoot() != root);
+        QCOMPARE(readAll(app.projectFile()->packagesRoot() + QStringLiteral("/box/scene.json")), scene);
+
+        drift::farm::RenderQueue queue(m_tmp.filePath(QStringLiteral("graph-queue")));
+        const QString project = m_tmp.filePath(QStringLiteral("graph-job.json"));
+        QVERIFY(writeFile(project, QJsonDocument(drift::Project().toJson()).toJson()));
+        const QString id = queue.addProjectFile(project, m_tmp.filePath(QStringLiteral("graph.mp4")), {},
+                                                drift::farm::JobTarget::Local, true, {}, root);
+        const QString carried = drift::farm::packagesBeside(m_tmp.filePath(QStringLiteral("graph-queue/jobs/")) + id + QStringLiteral(".json"));
+        QCOMPARE(readAll(carried + QStringLiteral("/box/scene.json")), scene);
+        queue.remove(id);
+    }
+    wipeProfile();
+    AssetLibrary assets;
+    AppController app(&assets);
+    QVERIFY(load(app, path));
+    const QString dir = proceduralForId(QStringLiteral("user.box")).packageDir;
+    QCOMPARE(readAll(dir + QStringLiteral("/scene.json")), scene);
+    QCOMPARE(ProceduralSceneFile::state(dir), State::Graph);
+}
+
+void TestProjectPackages::graphOwnsScriptAndParameters()
+{
+    using Service = drift::ProceduralAuthoringService;
+    const QString id = QStringLiteral("user.box");
+    const QString lua = QStringLiteral("main.lua");
+    AssetLibrary assets;
+    AppController app(&assets);
+    const QString dir = app.projectFile()->packagesRoot() + QStringLiteral("/box");
+    QVERIFY(writePackage(dir, id, kRed));
+    QVERIFY(writeFile(dir + QStringLiteral("/procedural.json"),
+                      R"({"id": "user.box", "parameters": [{"identifier": "size", "type": "float", "min": 0, "max": 10, "default": 2}]})"));
+    QVERIFY(addScene(dir));
+    reloadProceduralCatalog();
+    const QByteArray script = readAll(dir + QStringLiteral("/main.lua"));
+
+    const auto refused = [&](const Service::Result &r) {
+        return !r.ok && r.code == QLatin1String("graph_scene") && r.message.contains(QStringLiteral("scene_graph_update"))
+            && r.message.contains(QStringLiteral("scene_to_script"));
+    };
+    QVERIFY(refused(Service::update(id, std::nullopt, {{lua, QStringLiteral("-- mine")}})));
+    QVERIFY(refused(Service::update(id, std::nullopt, {{QStringLiteral("scene.json"), QStringLiteral("{}")}})));
+    QVERIFY(!Service::update(id, std::nullopt, {}, {QStringLiteral("scene.json")}).ok);
+    QJsonObject manifest = Service::getSource(id).manifest;
+    manifest.insert(QStringLiteral("texts"), QJsonArray{QStringLiteral("a")});
+    QVERIFY(refused(Service::update(id, manifest, {})));
+    manifest.remove(QStringLiteral("texts"));
+    manifest.remove(QStringLiteral("parameters"));
+    QVERIFY(refused(Service::update(id, manifest, {})));
+    QCOMPARE(readAll(dir + QStringLiteral("/main.lua")), script);
+
+    // Everything else is the user's. Numbers arrive from MCP as doubles.
+    manifest.insert(QStringLiteral("displayName"), QStringLiteral("Renamed"));
+    manifest.insert(QStringLiteral("parameters"),
+                    QJsonArray{QJsonObject{{QStringLiteral("identifier"), QStringLiteral("size")}, {QStringLiteral("type"), QStringLiteral("float")},
+                                           {QStringLiteral("min"), 0.0}, {QStringLiteral("max"), 10.0}, {QStringLiteral("default"), 2.0}}});
+    const Service::Result renamed = Service::update(id, manifest, {{QStringLiteral("notes.glsl"), QStringLiteral("// mine\n")}});
+    QVERIFY2(renamed.ok, qPrintable(renamed.message));
+    QCOMPARE(proceduralForId(id).displayName, QStringLiteral("Renamed"));
+    QCOMPARE(ProceduralSceneFile::state(dir), ProceduralSceneFile::State::Graph);
+
+    ProceduralEditorController editor(&app);
+    QVERIFY(editor.open(id));
+    QVERIFY(editor.graphScene());
+    QVERIFY(!editor.readOnly());
+    editor.setText(lua, QStringLiteral("-- mine"));
+    QVERIFY(!editor.dirty());
+    editor.setText(QStringLiteral("procedural.json"), QStringLiteral("{\"displayName\": \"Bare\"}"));
+    QVERIFY(!editor.apply());
+    editor.revert();
+
+    // Edited outside Drift, it is a script.
+    QVERIFY(writeFile(dir + QStringLiteral("/main.lua"), script + "\n-- by hand\n"));
+    QCOMPARE(Service::getSource(id).state, ProceduralSceneFile::State::ChangedOutside);
+    const Service::Result edited = Service::update(id, std::nullopt, {{lua, QString::fromUtf8(script) + QStringLiteral("\n-- mine\n")}});
+    QVERIFY2(edited.ok, qPrintable(edited.message));
 }
 
 QTEST_MAIN(TestProjectPackages)

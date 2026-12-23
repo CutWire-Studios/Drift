@@ -149,15 +149,19 @@ void addProceduralOps(QList<RegisteredOp> &ops)
                        "after files (so a small fix does not need the whole script resent): each old must match its "
                        "file exactly once, else the call fails bad_args naming the file and edit index and nothing is "
                        "written. Validated like create_procedural. Bundled and add-on packages are refused "
-                       "(not_user_procedural) - fork those with create_procedural. Not undoable.",
+                       "(not_user_procedural) - fork those with create_procedural. In a scene made with the scene graph "
+                       "(get_procedural_source state graph) main.lua and the manifest's parameters and texts are refused (graph_scene): "
+                       "change it with scene_graph_update, or convert it with scene_to_script first. Not undoable.",
         .idempotent = true,
     }));
     ops.append(makeOp<&McpDispatcher::opGetProceduralSource>({
         .name = "get_procedural_source",
         .toolbox = "procedural",
         .when = "Read a procedural package's code",
-        .description = "Returns {id, user, uses, manifest, files:{name: text}, assets:[{name, size}]} for any package, bundled ones too, to learn "
-                       "from or fork. uses (user packages only) is how many clips in the project use it.",
+        .description = "Returns {id, user, uses, state, manifest, files:{name: text}, assets:[{name, size}]} for any package, bundled ones too, to learn "
+                       "from or fork. state is script, graph (scene.json in files is the node graph main.lua is generated from) or "
+                       "changed_outside (it has a scene.json, but main.lua was edited since; treated as a script). "
+                       "uses (user packages only) is how many clips in the project use it.",
         .readOnly = true,
         .idempotent = true,
     }));

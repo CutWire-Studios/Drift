@@ -191,6 +191,7 @@ QJsonObject source(AppController *controller, const GetProceduralSourceArgs &arg
         assets.append(QJsonObject{{QStringLiteral("name"), asset.name}, {QStringLiteral("size"), asset.size}});
     QJsonObject reply{{QStringLiteral("id"), id},
                       {QStringLiteral("user"), src.user},
+                      {QStringLiteral("state"), ProceduralSceneFile::stateName(src.state)},
                       {QStringLiteral("manifest"), src.manifest},
                       {QStringLiteral("files"), files},
                       {QStringLiteral("assets"), assets}};
