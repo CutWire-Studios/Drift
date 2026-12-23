@@ -48,6 +48,7 @@
 // caches have no other owner outside src/engine to ask. A one-line forwarder on GpuCompositor
 // would restore the boundary.
 #include "app/jobs/JobRegistry.h"
+#include "app/scenegraph/SceneGraphService.h"
 #include "app/online/CloudProviders.h"
 
 #include <QGuiApplication>
@@ -548,6 +549,9 @@ AppController::~AppController()
     // request could still touch.
     delete m_mcpController;
     m_mcpController = nullptr;
+    // Writes what is pending into the project folder, which needs the project and its controllers.
+    delete m_sceneGraph;
+    m_sceneGraph = nullptr;
     // ~QUndoStack clears the stack, which emits indexChanged into the lambda
     // below — but by then the members it touches (m_selection, the models) are
     // already gone. Cut the signals before any member is destroyed.
@@ -651,6 +655,7 @@ AppController::AppController(AssetLibrary *assetLibrary, QObject *parent)
     m_faces = new FaceTrackingController(this, this);
     m_stabilize = new StabilizeController(this, this);
     m_commandBar = new CommandBarController(this, this);
+    m_sceneGraph = new drift::scenegraph::SceneGraphService(this, this);
     m_tracking = new TrackingController(this, this);
     m_bin = new MediaBinController(this, this);
     m_sourceLab = new SourceLabController(this, this);
