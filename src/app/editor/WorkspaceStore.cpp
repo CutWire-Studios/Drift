@@ -72,6 +72,8 @@ const PanelType kPanelTypes[] = {
     {"proceduralEditor", QT_TRANSLATE_NOOP("WorkspaceStore", "3D Scene Code")},
     {"proceduralParams", QT_TRANSLATE_NOOP("WorkspaceStore", "3D Scene Parameters")},
     {"proceduralConsole", QT_TRANSLATE_NOOP("WorkspaceStore", "3D Scene Console")},
+    {"sceneGraph", QT_TRANSLATE_NOOP("WorkspaceStore", "3D Scene Graph")},
+    {"sceneInspector", QT_TRANSLATE_NOOP("WorkspaceStore", "3D Scene Inspector")},
     {"forgeGraph", QT_TRANSLATE_NOOP("WorkspaceStore", "Forge Graph")},
     {"forgePalette", QT_TRANSLATE_NOOP("WorkspaceStore", "Forge Nodes")},
     {"forgeInspector", QT_TRANSLATE_NOOP("WorkspaceStore", "Forge Inspector")},
@@ -323,6 +325,7 @@ WorkspaceStore::WorkspaceStore(QObject *parent)
     loadUser();
     migrateCutTrim();
     migrateSourceLabBin();
+    migrateSceneGraph();
     m_activeId = QSettings().value(QLatin1String(kActiveKey), QLatin1String(kDefaultId)).toString();
     fixActive();
 }
@@ -375,9 +378,6 @@ void WorkspaceStore::loadUser()
             continue;
         ids.insert(ws.id);
         ws.builtin = m_presets.contains(ws.id);
-        // Saved overrides carry the preset's name, which used to be "Procedural".
-        if (ws.id == QLatin1String("procedural") && ws.name == QLatin1String("Procedural"))
-            ws.name = m_presets.value(ws.id).name;
         m_user.push_back(std::move(ws));
     }
 }
@@ -418,6 +418,23 @@ void WorkspaceStore::migrateSourceLabBin()
     settings.setValue(flag, true);
 
     const QString id = QStringLiteral("source-lab");
+    const auto end = std::remove_if(m_user.begin(), m_user.end(), [&](const Workspace &w) { return w.id == id; });
+    if (end != m_user.end()) {
+        m_user.erase(end, m_user.end());
+        persist();
+    }
+}
+
+// The scene maker got the scene graph; a saved override of the preset would keep the layout without it.
+void WorkspaceStore::migrateSceneGraph()
+{
+    QSettings settings;
+    const QString flag = QStringLiteral("ui/workspaces/migratedSceneGraph");
+    if (settings.value(flag).toBool())
+        return;
+    settings.setValue(flag, true);
+
+    const QString id = QStringLiteral("procedural");
     const auto end = std::remove_if(m_user.begin(), m_user.end(), [&](const Workspace &w) { return w.id == id; });
     if (end != m_user.end()) {
         m_user.erase(end, m_user.end());

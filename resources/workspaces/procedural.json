@@ -12,9 +12,9 @@
         "children": [
           {
             "split": "h",
-            "sizes": [0.38, 0.34, 0.28],
+            "sizes": [0.46, 0.3, 0.24],
             "children": [
-              { "panels": [ { "type": "proceduralEditor" } ], "active": 0 },
+              { "panels": [ { "type": "sceneGraph" }, { "type": "proceduralEditor" } ], "active": 0 },
               {
                 "split": "v",
                 "sizes": [0.5, 0.5],
@@ -23,15 +23,15 @@
                   { "panels": [ { "type": "viewport3d" } ], "active": 0 }
                 ]
               },
-              { "panels": [ { "type": "proceduralParams" } ], "active": 0 }
+              { "panels": [ { "type": "sceneInspector" }, { "type": "proceduralParams" } ], "active": 0 }
             ]
           },
           {
             "split": "h",
-            "sizes": [0.4, 0.6],
+            "sizes": [0.6, 0.4],
             "children": [
-              { "panels": [ { "type": "proceduralConsole" } ], "active": 0 },
-              { "panels": [ { "type": "timeline" } ], "active": 0 }
+              { "panels": [ { "type": "timeline" } ], "active": 0 },
+              { "panels": [ { "type": "proceduralConsole" } ], "active": 0 }
             ]
           }
         ]

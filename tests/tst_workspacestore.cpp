@@ -35,7 +35,7 @@ private slots:
     void migratesSourceLabBinOverride();
     void findsWorkspaceWithPanel();
     void loadsSavedListInTodaysFormat();
-    void renamesSavedSceneMakerOverride();
+    void dropsSavedSceneMakerOverrideOnce();
 
 private:
     QString m_org;
@@ -333,17 +333,21 @@ void WorkspaceStoreTest::findsWorkspaceWithPanel()
     QCOMPARE(store.workspaceWithPanel("sourceViewer"), QStringLiteral("custom-1"));
 }
 
-void WorkspaceStoreTest::renamesSavedSceneMakerOverride()
+void WorkspaceStoreTest::dropsSavedSceneMakerOverrideOnce()
 {
-    QSettings().setValue(
-        "ui/workspaces/list",
-        QStringLiteral(R"([{"builtin":true,"id":"procedural","modified":true,"name":"Procedural",)"
-                       R"("windows":[{"id":"main","root":{"active":0,"panels":[{"type":"preview"}]}}]}])"));
+    const QJsonArray list{QJsonObject::fromVariantMap(workspaceWith(slot("proceduralEditor"), "procedural"))};
+    const QString saved = QString::fromUtf8(QJsonDocument(list).toJson(QJsonDocument::Compact));
+    QSettings().setValue("ui/workspaces/list", saved);
+    {
+        const WorkspaceStore store;
+        QVERIFY(QSettings().value("ui/workspaces/migratedSceneGraph").toBool());
+        QVERIFY(!store.workspace("procedural").value("modified").toBool());
+    }
 
+    // A layout customised afterwards stays.
+    QSettings().setValue("ui/workspaces/list", saved);
     const WorkspaceStore store;
-    const QVariantMap ws = store.workspace("procedural");
-    QCOMPARE(ws.value("name").toString(), QStringLiteral("3D scene maker"));
-    QVERIFY(ws.value("modified").toBool());
+    QVERIFY(store.workspace("procedural").value("modified").toBool());
 }
 
 // The list as the old code persisted it: QJsonDocument::Compact of QJsonObject::fromVariantMap, so
@@ -352,6 +356,7 @@ void WorkspaceStoreTest::loadsSavedListInTodaysFormat()
 {
     QSettings().setValue("ui/workspaces/migratedSourceLab", true);
     QSettings().setValue("ui/workspaces/migratedSourceLabBin", true);
+    QSettings().setValue("ui/workspaces/migratedSceneGraph", true);
     QSettings().setValue(
         "ui/workspaces/list",
         QStringLiteral(
