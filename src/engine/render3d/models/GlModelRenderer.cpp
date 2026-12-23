@@ -5,6 +5,7 @@
 #include "engine/render3d/models/ModelClipTransform.h"
 
 #include "engine/face/tracking/FaceMesh.h"
+#include "engine/packages/procedurals/ProceduralIncludes.h"
 #include "engine/render3d/models/ModelAsset.h"
 
 #include <QFileInfo>
@@ -212,6 +213,27 @@ void main() {
     fragColor = vec4(rgb * a, a);
 }
 )";
+
+// kModelClipFrag with the scene's lights over its own result, which the Light clips leave as it is at
+// intensity 0. Spliced rather than written out, so the clip's own part cannot come to differ.
+const QByteArray &modelClipSceneFrag()
+{
+    static const QByteArray source = [] {
+        QByteArray out(kModelClipFrag);
+        out.replace("void main() {\n", ProceduralIncludes::sceneLights() + "void main() {\n");
+        out.replace("    fragColor = vec4(rgb * a, a);\n", R"(    vec3 surface = driftToLinear(base.rgb);
+    float metal = clamp(u_metallic, 0.0, 1.0);
+    vec3 sceneDiffuse = vec3(0.0);
+    vec3 sceneShine = vec3(0.0);
+    driftSceneLights(v_world, n, v, mix(vec3(0.04), surface, metal), clamp(u_roughness, 0.0, 1.0),
+                     sceneDiffuse, sceneShine);
+    rgb = driftToSrgb(driftToLinear(rgb) + surface * (1.0 - metal) * sceneDiffuse + sceneShine);
+    fragColor = vec4(rgb * a, a);
+)");
+        return out;
+    }();
+    return source;
+}
 
 // Depth only, for shadow maps. The skinned pose is kModelClipSkinVert's.
 constexpr const char *kModelDepthVert = R"(#version 330 core
@@ -1164,9 +1186,10 @@ GlTarget resolveFaceOverlay(GlRuntime &rt, QOpenGLExtraFunctions *gl, GlTarget &
 namespace {
 
 // kModelClipFrag's lights and viewer, in the world the model is placed in. `viewProjection` is the
-// one the model is drawn through, so its viewer is the one the highlights face.
+// one the model is drawn through, so its viewer is the one the highlights face. `on` false puts all of
+// them out.
 void setModelClipLights(QOpenGLShaderProgram *prog, const model3d::ModelDrawRequest &request,
-                        const QMatrix4x4 &viewProjection, const QSizeF &canvas)
+                        const QMatrix4x4 &viewProjection, const QSizeF &canvas, bool on)
 {
     // The viewer is where the projection sends nothing to the image plane: clip (0, 0, z, 0).
     bool invertible = false;
@@ -1185,7 +1208,7 @@ void setModelClipLights(QOpenGLShaderProgram *prog, const model3d::ModelDrawRequ
     for (int i = 0; i < kModelLightCount; ++i) {
         const ModelLight &light = request.params.lights[size_t(i)];
         const QVector3D at = frame.toWorld(QVector3D(float(light.x), float(light.y), float(light.z)));
-        positions[i] = QVector4D(at, light.enabled && light.intensity > 0.0 ? 1.f : 0.f);
+        positions[i] = QVector4D(at, on && light.enabled && light.intensity > 0.0 ? 1.f : 0.f);
         colors[i] = QVector3D(float(light.color.redF()), float(light.color.greenF()), float(light.color.blueF()))
                     * float(light.intensity);
         reaches[i] = float(light.radius * frame.height);
@@ -1210,7 +1233,7 @@ void setModelClipLights(QOpenGLShaderProgram *prog, const model3d::ModelDrawRequ
 
 GlTarget drawModelClip(GlRuntime &rt, QOpenGLExtraFunctions *gl,
                        const model3d::ModelDrawRequest &request, const QSize &canvasSize,
-                       const QMatrix4x4 &viewProjection, GlTarget *depthOut)
+                       const QMatrix4x4 &viewProjection, GlTarget *depthOut, const SceneLightInput &sceneLights)
 {
     if (!gl || !request.asset || canvasSize.isEmpty())
         return {};
@@ -1240,7 +1263,7 @@ GlTarget drawModelClip(GlRuntime &rt, QOpenGLExtraFunctions *gl,
             gl->glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, 0, 0);
             scratch.fbo->release();
             rt.releaseTarget(std::move(scratch));
-            return drawModelClip(rt, gl, request, canvasSize, viewProjection, nullptr);
+            return drawModelClip(rt, gl, request, canvasSize, viewProjection, nullptr, sceneLights);
         }
         scratch.fbo->release();
     }
@@ -1255,9 +1278,13 @@ GlTarget drawModelClip(GlRuntime &rt, QOpenGLExtraFunctions *gl,
     // Animated files draw through the rig with a palette; a static file (or a rig the GPU cannot
     // take) draws the baked buffer with the face effect's program.
     const bool useRig = model->cpu->rig && ensureRigGpu(rt, gl, *model);
+    const QString id = useRig ? QStringLiteral("model_clip_lit_skin") : QStringLiteral("model_clip_lit");
+    const char *vert = useRig ? kModelClipSkinVert : kModelClipVert;
     QOpenGLShaderProgram *prog =
-        useRig ? rt.builtinProgram(QStringLiteral("model_clip_lit_skin"), kModelClipSkinVert, kModelClipFrag)
-               : rt.builtinProgram(QStringLiteral("model_clip_lit"), kModelClipVert, kModelClipFrag);
+        sceneLights.lit() ? sceneLitProgram(rt, id, vert, modelClipSceneFrag().constData()) : nullptr;
+    const bool sceneLit = prog != nullptr;
+    if (!prog)
+        prog = rt.builtinProgram(id, vert, kModelClipFrag);
     if (!prog && useRig)
         prog = rt.builtinProgram(QStringLiteral("model_clip_lit"), kModelClipVert, kModelClipFrag);
     QOpenGLShaderProgram *resolve = rt.builtinProgram(QStringLiteral("model_clip_resolve"),
@@ -1310,7 +1337,10 @@ GlTarget drawModelClip(GlRuntime &rt, QOpenGLExtraFunctions *gl,
         prog->setUniformValue("u_ambient", float(request.params.ambient));
         prog->setUniformValue("u_baseColorTexture", 0);
         setModelClipLights(prog, request, viewProjection,
-                           request.canvas.isEmpty() ? QSizeF(canvasSize) : request.canvas);
+                           request.canvas.isEmpty() ? QSizeF(canvasSize) : request.canvas,
+                           !sceneLit || sceneLights.keepsOwnLights());
+        if (sceneLit)
+            SceneLightUniforms(sceneLights).set(prog);
 
         gl->glBindVertexArray(skinning ? model->rigVao : model->vao);
         drawModelPrimitives(gl, prog, skinning ? cpu.rig->primitives : cpu.primitives,
@@ -1418,6 +1448,11 @@ bool drawModelDepth(GlRuntime &rt, QOpenGLExtraFunctions *gl, const model3d::Mod
     prog->release();
     QOpenGLFramebufferObject::bindDefault();
     return true;
+}
+
+ModelClipShaders modelClipShaders()
+{
+    return {kModelClipVert, kModelClipSkinVert, kModelClipFrag, modelClipSceneFrag()};
 }
 
 ModelDepthShaders modelDepthShaders()

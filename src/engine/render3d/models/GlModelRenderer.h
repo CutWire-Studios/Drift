@@ -3,6 +3,7 @@
 #include "engine/face/tracking/FaceLandmarker.h"
 #include "engine/face/props/FaceModelTransform.h"
 #include "engine/gpu/GlRuntime.h"
+#include "engine/render3d/scene/GlSceneLights.h"
 
 #include <QMatrix4x4>
 #include <QOpenGLExtraFunctions>
@@ -101,10 +102,22 @@ GlModelGpu *acquireGlModelKeyed(GlRuntime &rt, QOpenGLExtraFunctions *gl, const 
 // placed in the world by the request and seen through `viewProjection` (world -> homogeneous
 // canvas px, as cameraViewProjection). With `depthOut`, also its depth in that projection's
 // z, packed for the compositor's depth test (left invalid if the GPU cannot provide it).
-// Invalid on any failure (the compositor then draws nothing for the clip).
+// `sceneLights` adds the Light clips of the timeline, in linear light over what the clip's own ambient,
+// glow and lights give. Invalid on any failure (the compositor then draws nothing for the clip).
 GlTarget drawModelClip(GlRuntime &rt, QOpenGLExtraFunctions *gl,
                        const model3d::ModelDrawRequest &request, const QSize &canvasSize,
-                       const QMatrix4x4 &viewProjection, GlTarget *depthOut = nullptr);
+                       const QMatrix4x4 &viewProjection, GlTarget *depthOut = nullptr,
+                       const SceneLightInput &sceneLights = {});
+
+// The sources drawModelClip compiles without scene lights, and the variants it takes with them.
+struct ModelClipShaders
+{
+    const char *vert;
+    const char *skinVert;
+    const char *frag;
+    QByteArray sceneFrag; // with either vertex stage
+};
+ModelClipShaders modelClipShaders();
 
 // Draw the depth of a model or 3D text request, and nothing else, into `tile` (px) of `framebuffer`,
 // which needs a depth attachment and is not cleared, so casters add up. `lightViewProjection` takes the

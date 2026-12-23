@@ -1,5 +1,6 @@
 #include "engine/render3d/splats/GlSplatRenderer.h"
 
+#include "engine/packages/procedurals/ProceduralIncludes.h"
 #include "engine/render3d/models/GlModelRenderer.h"
 #include "engine/render3d/models/ModelClipRenderer.h"
 #include "engine/render3d/models/ModelClipTransform.h"
@@ -117,6 +118,24 @@ void main() {
     fragColor = vec4(v_color.rgb * alpha, alpha);
 }
 )";
+
+// kSplatVert with each splat's colour lit by the scene. White is as bright as a splat gets: past it, a
+// translucent one would add more to the picture than it covers.
+const QByteArray &splatSceneVert()
+{
+    static const QByteArray source = [] {
+        QByteArray out(kSplatVert);
+        out.replace("uniform int u_width;\n",
+                    "uniform int u_width;\nuniform mat4 u_world;\nuniform float u_ambient;\n" + ProceduralIncludes::sceneLights());
+        const qsizetype end = out.lastIndexOf('}');
+        out.insert(end, R"(    vec3 world = (u_world * vec4(uintBitsToFloat(a.xyz), 1.0)).xyz;
+    vec3 light = vec3(u_ambient) + driftSceneLightSum(world);
+    v_color.rgb = min(driftToSrgb(driftToLinear(v_color.rgb) * light), vec3(1.0));
+)");
+        return out;
+    }();
+    return source;
+}
 
 struct GlSplatGpu
 {
@@ -327,13 +346,18 @@ void sortBackToFront(const SplatData &d, GlSplatGpu &s, const QMatrix4x4 &mvp)
 } // namespace
 
 GlTarget drawSplatClip(GlRuntime &rt, QOpenGLExtraFunctions *gl, const model3d::ModelDrawRequest &request,
-                       const QSize &canvasSize, const QMatrix4x4 &viewProjection)
+                       const QSize &canvasSize, const QMatrix4x4 &viewProjection, const SceneLightInput &sceneLights)
 {
     if (!gl || !request.splat || canvasSize.isEmpty() || request.splat->count <= 0)
         return {};
     const SplatData &data = *request.splat;
 
-    QOpenGLShaderProgram *prog = rt.builtinProgram(QStringLiteral("splat_clip"), kSplatVert, kSplatFrag);
+    static const QString kId = QStringLiteral("splat_clip");
+    QOpenGLShaderProgram *prog =
+        sceneLights.lit() ? sceneLitProgram(rt, kId, splatSceneVert().constData(), kSplatFrag) : nullptr;
+    const bool sceneLit = prog != nullptr;
+    if (!prog)
+        prog = rt.builtinProgram(kId, kSplatVert, kSplatFrag);
     if (!prog)
         return {};
     GlSplatGpu *splat = acquire(gl, request.splat);
@@ -391,6 +415,11 @@ GlTarget drawSplatClip(GlRuntime &rt, QOpenGLExtraFunctions *gl, const model3d::
                               QVector2D(static_cast<float>(outW) * 0.5f, static_cast<float>(outH) * 0.5f));
         prog->setUniformValue("u_width", splat->texWidth);
         prog->setUniformValue("u_splats", 0);
+        if (sceneLit) {
+            prog->setUniformValue("u_world", world);
+            prog->setUniformValue("u_ambient", sceneLights.keepsOwnLights() ? 1.f : float(request.params.ambient));
+            SceneLightUniforms(sceneLights).set(prog);
+        }
         gl->glActiveTexture(GL_TEXTURE0);
         gl->glBindTexture(GL_TEXTURE_2D, splat->texture);
         gl->glBindVertexArray(splat->vao);
@@ -406,6 +435,11 @@ GlTarget drawSplatClip(GlRuntime &rt, QOpenGLExtraFunctions *gl, const model3d::
     }
 
     return resolveModelClipScratch(rt, gl, std::move(scratch), canvasSize, /*supersample=*/false);
+}
+
+SplatClipShaders splatClipShaders()
+{
+    return {kSplatVert, kSplatFrag, splatSceneVert()};
 }
 
 void destroyGlSplats(GlRuntime &, QOpenGLExtraFunctions *gl)

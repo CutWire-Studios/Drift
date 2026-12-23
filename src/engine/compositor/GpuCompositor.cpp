@@ -1101,11 +1101,11 @@ GlTarget buildLayerTarget(GlRuntime &rt, QOpenGLExtraFunctions *gl, const GpuLay
     const drift::gl::SceneLightInput sceneLights{layer.sceneLights.get(), layer.toLights, layer.sceneLighting};
     if (layer.model3d && layer.model3d->splat) {
         target = drift::gl::drawSplatClip(rt, gl, *layer.model3d, canvasSize,
-                                          layerViewProjection(layer, canvasSize));
+                                          layerViewProjection(layer, canvasSize), sceneLights);
     } else if (layer.model3d) {
         target = drift::gl::drawModelClip(rt, gl, *layer.model3d, canvasSize,
                                           layerViewProjection(layer, canvasSize),
-                                          layer.depthOcclude ? modelDepth : nullptr);
+                                          layer.depthOcclude ? modelDepth : nullptr, sceneLights);
     } else if (layer.procedural) {
         const std::array<float, 3> audio =
             layer.globalAudio
