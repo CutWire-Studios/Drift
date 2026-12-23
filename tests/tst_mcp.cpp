@@ -11763,7 +11763,7 @@ void McpTest::proceduralAuthoringAssets()
     QCOMPARE(row.value(QStringLiteral("size")).toInteger(), QFileInfo(png).size());
 
     // An update that leaves the asset alone keeps the package revision's view of it.
-    const QString installed = QDir(root).filePath(QStringLiteral("textured/hull.png"));
+    const QString installed = state.projectFile()->packagesRoot() + QStringLiteral("/textured/hull.png");
     const QDateTime written = QFileInfo(installed).lastModified();
     const QString hash = proceduralForId(id).sourceHash;
     QTest::qWait(20);
@@ -12192,7 +12192,8 @@ void McpTest::proceduralAuthoringLifecycle()
                            {QStringLiteral("manifest"), manifest},
                            {QStringLiteral("files"), filesJson(files)}};
     };
-    const QString target = QDir(appData).filePath(QStringLiteral("procedurals/orbs"));
+    const QString target = state.projectFile()->packagesRoot() + QStringLiteral("/orbs");
+    const QString inLibrary = QDir(appData).filePath(QStringLiteral("procedurals/orbs"));
 
     // The guide is the docs file itself.
     const QJsonObject guide = call("procedural_authoring_guide");
@@ -12247,10 +12248,29 @@ void McpTest::proceduralAuthoringLifecycle()
             continue;
         listed = true;
         QVERIFY(row.value(QStringLiteral("user")).toBool());
+        QCOMPARE(row.value(QStringLiteral("scope")).toString(), QStringLiteral("project"));
         QCOMPARE(row.value(QStringLiteral("params")).toArray().size(), 6);
         QCOMPARE(row.value(QStringLiteral("shaders")).toArray().at(0).toString(), QStringLiteral("lit"));
     }
     QVERIFY(listed);
+    QVERIFY(QFileInfo::exists(target));
+    QVERIFY(state.projectFile()->hasUnsavedChanges());
+
+    // The library gets a copy only when asked, and keeps a version of its own.
+    const QJsonObject byId{{QStringLiteral("id"), QStringLiteral("user.orbs")}};
+    QVERIFY(!QFileInfo::exists(inLibrary));
+    QVERIFY(call("save_procedural_to_library", byId).value(QStringLiteral("ok")).toBool());
+    QVERIFY(QFileInfo::exists(inLibrary + QStringLiteral("/main.lua")));
+    QFile stale(inLibrary + QStringLiteral("/main.lua"));
+    QVERIFY(stale.open(QIODevice::WriteOnly) && stale.write("-- older\n") > 0);
+    stale.close();
+    QCOMPARE(call("save_procedural_to_library", byId).value(QStringLiteral("error")).toString(), QStringLiteral("exists"));
+    QVERIFY(call("save_procedural_to_library", {{QStringLiteral("id"), QStringLiteral("user.orbs")},
+                                                {QStringLiteral("overwrite"), true}}).value(QStringLiteral("ok")).toBool());
+    QCOMPARE(call("save_procedural_to_library", {{QStringLiteral("id"), QStringLiteral("user.nope")}}).value(QStringLiteral("error")).toString(),
+             QStringLiteral("not_found"));
+    QVERIFY(QDir(inLibrary).removeRecursively());
+    reloadProceduralCatalog();
 
     const QJsonObject source = call("get_procedural_source", {{QStringLiteral("id"), QStringLiteral("user.orbs")}});
     QVERIFY2(source.value(QStringLiteral("ok")).toBool(), dump(source));

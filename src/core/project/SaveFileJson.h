@@ -27,6 +27,8 @@ struct RecoveryMeta
     QString originalPath;
     QString projectName;
     QString savedAt;
+    // Where the session kept its procedural packages; the snapshot holds the document alone.
+    std::optional<QString> packagesDir;
 };
 
 struct UndoHistorySettings
@@ -86,7 +88,7 @@ struct glz::meta<drift::json::wire::RecoveryMeta>
 {
     using T = drift::json::wire::RecoveryMeta;
     static constexpr auto value =
-        glz::object("originalPath", &T::originalPath, "projectName", &T::projectName, "savedAt", &T::savedAt);
+        glz::object("originalPath", &T::originalPath, "packagesDir", &T::packagesDir, "projectName", &T::projectName, "savedAt", &T::savedAt);
 };
 
 template <>

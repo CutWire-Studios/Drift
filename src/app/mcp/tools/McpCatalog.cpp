@@ -176,7 +176,7 @@ QStringList undoExemptOps()
         QStringLiteral("create_effect"),       QStringLiteral("update_effect"),
         QStringLiteral("delete_effect"),       QStringLiteral("export_effect"),
         QStringLiteral("create_procedural"),   QStringLiteral("update_procedural"),
-        QStringLiteral("delete_procedural"),
+        QStringLiteral("delete_procedural"),   QStringLiteral("save_procedural_to_library"),
         QStringLiteral("set_acceleration"),    QStringLiteral("switch_angle"),
         QStringLiteral("end_multicam"),
         // Background work and stored analysis: nothing on the timeline changes.
@@ -360,6 +360,7 @@ QString agentGuideText()
         "3. evaluate_procedural({id, t}) for counts, bounds, lights and print output; update_procedural to iterate\n"
         "   (edits:[{file, old, new}] patches a file without resending it).\n"
         "4. add_procedural({id}) places it; set_keyframe on proc.<key> animates a manifest param.\n"
+        "   Packages are saved inside the project; save_procedural_to_library keeps one for other projects.\n"
         "\n"
         "Understanding the footage (scene toolbox):\n"
         "0. activity → frames → capture shows you the pictures before any scan: activity for\n"
@@ -462,7 +463,7 @@ QJsonObject catalogPayload(const CatalogArgs &args)
         {"multicam", "Multi-camera session: set up angles, switch at the playhead, save separate or combined."},
         {"market", "The Cutwire marketplace: stock media, Drift assets, sound effects and community add-ons. Browse sources, preview, install (optionally onto the timeline), and manage Downloads. Stock installs spend a per-machine quota."},
         {"transcript", "Transcript-first editing: transcribe once, read phrases/words with times, cut by words or by source ranges, assemble takes, label speakers."},
-        {"procedural", "Procedural 3D clips: Lua-built scenes with your own GLSL shaders. Read the guide, write packages into My Procedurals, try them with evaluate_procedural, place them as clips and animate their params with proc.<key> keyframes."},
+        {"procedural", "Procedural 3D clips: Lua-built scenes with your own GLSL shaders. Read the guide, write packages into the project (or save them to your library), try them with evaluate_procedural, place them as clips and animate their params with proc.<key> keyframes."},
         {"generators", "Built-in generator clips: solid colour, gradient, noise, colour bars, grid, checkerboard, countdown leader and the particle emitter (confetti, fireworks, sparks, snow, rain, smoke, magic dust, bubbles). Place with add_generator, animate params with proc.<key> keyframes."},
         {"voice", "Voices: ElevenLabs / Fish Audio text-to-speech and ElevenLabs sound effects (billable, need the user's API key), plus local Chatterbox TTS with a cloneable voice library and subtitle voiceovers (free, needs the tts-model addon). Teleprompter script for a self-recorded voice-over."},
     };

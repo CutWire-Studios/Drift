@@ -8,6 +8,8 @@
 #include "engine/packages/assets/FontCatalog.h"
 #include "engine/packages/looks/LookCatalog.h"
 #include "engine/encode/MediaEditor.h"
+#include "engine/packages/procedurals/ProceduralCatalog.h"
+#include "engine/packages/procedurals/ProceduralPackageStore.h"
 #include "engine/packages/transitions/TransitionCatalog.h"
 #include "core/project/media/ImageSequence.h"
 #include "core/project/Project.h"
@@ -164,7 +166,7 @@ QString numberedName(const QString &name, int n)
 
 } // namespace
 
-QList<MediaEntry> collectMedia(const Project &project, bool embedSource)
+QList<MediaEntry> collectMedia(const Project &project, bool embedSource, const QString &packageRoot)
 {
     const QString denoiseDir = denoiseCacheDir();
     // Stabilized renders made before they were written as project media; on load they become
@@ -269,6 +271,18 @@ QList<MediaEntry> collectMedia(const Project &project, bool embedSource)
         }
     }
 
+    for (const QString &dir : ProceduralPackageStore::packageDirs(packageRoot)) {
+        const auto files = ProceduralPackageStore::packageFiles(dir);
+        if (!files)
+            continue;
+        for (const QFileInfo &file : *files) {
+            if (!appendEntry(file.absoluteFilePath(), QString(), MediaRole::Package, true))
+                continue;
+            media.last().fileName = ProceduralPackageStore::folderName() + QLatin1Char('/') + QFileInfo(dir).fileName()
+                + QLatin1Char('/') + file.fileName();
+        }
+    }
+
     return media;
 }
 
@@ -318,6 +332,8 @@ QList<AddonRef> collectAddons(const Project &project)
                         addForPath(def->gpu.packageDir, QStringLiteral("animations"));
                 }
             }
+            if (clip.type == ClipType::Procedural)
+                addForPath(proceduralForId(clip.procedural.packageId, project.id()).packageDir, QStringLiteral("procedurals"));
             // Stickers are image clips whose file lives inside the pack that provided them; user
             // media resolves to no addon at all, so this is a cheap miss for ordinary clips.
             addForPath(clip.path, QString());
@@ -534,7 +550,7 @@ Expected<> collectToFolder(const QList<MediaEntry> &media, const QHash<QString, 
         const auto sequence = parseImageSequencePath(entry.originalPath);
         const QString backing =
             sequence ? imageSequenceFramePath(*sequence, sequence->start) : entry.originalPath;
-        return entry.role != MediaRole::Model3d && QFileInfo(backing).isFile()
+        return entry.role != MediaRole::Model3d && entry.role != MediaRole::Package && QFileInfo(backing).isFile()
                && !isUnder(entry.originalPath, root) && !addon::addonForPath(entry.originalPath);
     };
 

@@ -663,6 +663,7 @@ private:
     QJsonObject opUpdateProcedural(const UpdateProceduralArgs &args);
     QJsonObject opGetProceduralSource(const GetProceduralSourceArgs &args);
     QJsonObject opDeleteProcedural(const DeleteProceduralArgs &args);
+    QJsonObject opSaveProceduralToLibrary(const SaveProceduralToLibraryArgs &args);
     QJsonObject opAddProcedural(const AddProceduralArgs &args);
     QJsonObject opEvaluateProcedural(const EvaluateProceduralArgs &args);
 

@@ -1466,6 +1466,10 @@ Expected<Project> Project::fromDoc(ProjectDoc doc, int version, const LegacyCarr
     // (a per-role, optionally sweeping word underline), Karaoke selector envelopes and a role's now-played
     // emphasisAnimation. Absent keys are the defaults, so older projects render as before; nothing to
     // migrate. The bump is a gate: an older build would drop the new keys on save.
+    // Version 56 keeps a project's user procedural packages with the project instead of in the user's
+    // library. The document itself is unchanged: opening it copies the library packages its clips use
+    // (ProjectFileController::openPackages). The bump is a gate: an older build would save the project
+    // without its packages.
     // Version 55 moved a static clip transform from a lone key at 0 to the track's static value
     // (migrateStaticTransformsTo55 above).
     // Version 54 added rhythm maps per media file (ProjectDoc::rhythm) and the clip the user picked to

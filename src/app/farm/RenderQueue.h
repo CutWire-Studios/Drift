@@ -99,9 +99,10 @@ public:
     Q_INVOKABLE QString addCurrent(const QUrl &output, const drift::ExportOptions &settings, const QString &target,
                                    bool hold = false);
     // A job from a project file already on disk (the CLI, a template batch row). The file is copied
-    // into the queue's own folder.
+    // into the queue's own folder, and the procedural packages under packagesRoot with it.
     QString addProjectFile(const QString &projectFile, const QString &output, const QVariantMap &settings,
-                           JobTarget target, bool hold, const QJsonObject &source = {});
+                           JobTarget target, bool hold, const QJsonObject &source = {},
+                           const QString &packagesRoot = {});
     // From "Render with data": one job per row of the template at `folder`. `target` is "local" or
     // "farm". Returns {queued, failures, error}.
     Q_INVOKABLE drift::farm::TemplateBatchSummary addTemplateBatch(const QString &folder, const QUrl &dataFile,

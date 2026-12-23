@@ -422,7 +422,7 @@ void CoreTest::projectFormat49LoadsFlat48()
     project.setName(QStringLiteral("Round"));
     project.setFps(24);
     const QByteArray saved = drift::writeProjectFile(project, {}, false);
-    QVERIFY(saved.contains("\"version\":55"));
+    QVERIFY(saved.contains("\"version\":56"));
     QVERIFY(saved.contains("\"project\":"));
     const auto roundTrip = drift::readProjectFile(saved);
     QVERIFY2(roundTrip.has_value(), roundTrip ? "" : qPrintable(roundTrip.error()));

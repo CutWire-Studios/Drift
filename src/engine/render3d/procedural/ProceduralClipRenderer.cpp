@@ -246,7 +246,7 @@ ProceduralEvalRequest makeEvalRequest(const ProceduralPackage &pkg, const QMap<Q
 
 std::shared_ptr<const ProceduralRequest> makeProceduralRequest(const BuildInput &input)
 {
-    const ProceduralPackage pkg = proceduralForId(input.source.packageId);
+    const ProceduralPackage pkg = proceduralForId(input.source.packageId, input.projectId);
     if (!pkg.valid) {
         const QString why = pkg.id.isEmpty() ? QStringLiteral("procedural package '%1' is not installed")
                                                    .arg(input.source.packageId)

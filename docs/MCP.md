@@ -912,7 +912,8 @@ adjustment tracks have no depth of their own, so depth effects there pass throug
 ### Procedural 3D
 
 A Procedural clip is a scene a Lua script builds every frame, drawn with built-in materials
-(`drift.pbr`, `drift.toon`, …) or GLSL shader pairs the package carries. Packages are ordinary user folders under `<AppData>/procedurals/<slug>/`; the full format, the
+(`drift.pbr`, `drift.toon`, …) or GLSL shader pairs the package carries. Packages are ordinary folders
+saved inside the project that uses them; the full format, the
 Lua API and the shader contract are in [procedural.md](procedural.md), which is also what
 `procedural_authoring_guide` returns.
 
@@ -925,7 +926,7 @@ Lua API and the shader contract are in [procedural.md](procedural.md), which is 
    fails `bad_manifest`, `lua_error` or `shader_compile_failed` (`errors[]` has the Lua error or the
    driver log prefixed by the shader name) and leaves nothing on disk. Success returns `{id, stats,
    log, shaders:{name:{ok, log}}, shaderCheck, warnings?}`; `shaderCheck` is `skipped` without OpenGL.
-   The id is always `user.<slug>`.
+   The id is always `user.<slug>`. The package is stored in the open project, which becomes unsaved.
 3. `evaluate_procedural({id, t?, params?, seed?})` runs the script without rendering and returns
    `{cameraMode: world|own, cameraRead, stats, bounds:{min,max}, meshes, lights, output?, environment?, camera?, log, errors}`;
    `output` is `{hdr, linear, tonemap, exposure}`.
@@ -940,10 +941,14 @@ Lua API and the shader contract are in [procedural.md](procedural.md), which is 
    unkeyed param with one key holds a constant value.
 6. `update_procedural({id, manifest?, files?, remove_files?})` replaces only what you pass and
    revalidates; `get_procedural_source({id})` returns `{manifest, files, user, uses}` for any package
-   to read or fork; `list_procedurals` lists ids with their params; `delete_procedural({id, force?})`
-   refuses `in_use` unless `force:true` (clips keep their data and render nothing).
+   to read or fork; `list_procedurals` lists ids with their params, and `scope` (`project` or `library`)
+   for user packages; `delete_procedural({id, force?})` refuses `in_use` unless `force:true` (clips keep
+   their data and render nothing). Updating a library package changes a copy in the project only.
+7. `save_procedural_to_library({id, overwrite?})` copies a package from the project to the user's
+   library, for other projects. It fails `exists` when the library holds a different version, unless
+   `overwrite:true`. `add_procedural` copies a library package into the project.
 
-Create, update and delete are not undoable. A procedural clip is always a 3D layer, as a model clip is: `set_transform({layer3d:true})` is a no-op and `layer3d:false` is an error.
+Create, update, delete and saving to the library are not undoable. A procedural clip is always a 3D layer, as a model clip is: `set_transform({layer3d:true})` is a no-op and `layer3d:false` is an error.
 
 ### Generators and scripted text
 
@@ -1111,7 +1116,7 @@ local fake) without rebuilding.
 - **A stale bake still plays in the preview.** After an edit under a bake, `play` shows the old picture. `export_video` renders a stale bake's range live by default (`bakes:"fresh"`); `bakes:"all"` reuses the old frames, as the app's Export dialog does when the user picks "Export as is". `list_bakes` says which are stale; `rebake({stale:true})` + `wait_idle({kinds:["bake"]})` makes them fresh, so the export can reuse them. `capture` and `frames` always render live.
 - **Names are for people; labels are for you.** A clip `name` is free text the user renames, so ids kept in it break silently. `set_clip_label({clip, label})` tags a clip with a label that survives renames (the user sees and edits it in the inspector). A split or `duplicate_clip` gives the copy the next number (`intro` → `intro.2`, `intro.3`); the original keeps its label, and a clip that replaces another (a speed ramp, a subtitle conversion, cut and paste) keeps it as well. `find_clips({label, name, asset, track, kind})` returns matching clips in timeline order, with their ids and labels. An unnumbered label also finds its numbered copies, and `label:""` finds the unlabelled clips.
 - **The user edits too.** Before your next change, `changes({since: <revision>})` lists what happened since a revision you saw (from `inspect` or the last `changes`), oldest first. Each entry has its `source` (`mcp` or `ui`), its `kind` (`edit`, `undo` or `redo`), its label, and the clips added, removed or changed, with the fields that changed. A split shows as an added clip with `split_from`, a clip inside a composite carries its `sequence`, and project-level changes (bookmarks, background, work area, bin folders, ...) are listed under `settings`. An `apply` batch is one entry. The log starts at your first call of the session. `truncated:true`, or `detail:false` on an entry left unread while many more edits came in, means some detail is gone, so re-read `inspect`. `diff({from, to})` compares any two versions (a `list_history` or `take_snapshot` hash, or `head`).
-- **`dirty` is not always the cut.** A bookmark, the work area (which also sets the export range), the teleprompter script or the project info make the project unsaved too. `inspect({dirty_detail:true})` adds `dirty_detail`: `timeline:true` with the clips, tracks and assets that differ from the saved file, or only `other` (`work_area`, `bookmarks`, `project_info`, `teleprompter_script`, and `track_view` / `sequence_tabs`: a track's row height or the open composite tabs are saved with the project but never make it dirty on their own). `unknown:true` means unsaved with no difference it can name (an edit undone back to the saved state, state it doesn't compare, or a project restored from crash recovery, whose baseline is the recovered state rather than the original file). The playhead, snapping and similar editor settings are saved with the project but never make it dirty, and are not compared; selection and zoom are not saved. `dirty_detail` turns off the `since` short-circuit.
+- **`dirty` is not always the cut.** A bookmark, the work area (which also sets the export range), the teleprompter script or the project info make the project unsaved too. `inspect({dirty_detail:true})` adds `dirty_detail`: `timeline:true` with the clips, tracks and assets that differ from the saved file, or only `other` (`work_area`, `bookmarks`, `project_info`, `teleprompter_script`, `procedural_packages`, and `track_view` / `sequence_tabs`: a track's row height or the open composite tabs are saved with the project but never make it dirty on their own). `unknown:true` means unsaved with no difference it can name (an edit undone back to the saved state, state it doesn't compare, or a project restored from crash recovery, whose baseline is the recovered state rather than the original file). The playhead, snapping and similar editor settings are saved with the project but never make it dirty, and are not compared; selection and zoom are not saved. `dirty_detail` turns off the `since` short-circuit.
 - **`set_transform` can write at the playhead.** If the property is already animated (two or more keys), or `autoKey` is on, it creates a keyframe there instead of a constant value. Seek first, or mute the animation with `set_property_keyframes_enabled(false)`.
 - **`export_video` inherits the settings you leave out** from the last export made through MCP (agent exports keep their own memory, separate from the export dialog's). Mode switches are the exception — `audio_only`, `gif` and `bakes` never carry over — but a codec, a bitrate or a scale does. Pass every setting you care about.
 - **A single key is moved, not added to.** Visual clips are born with one key at their start on x/y/width/height; with auto-key off `set_transform` moves that key, so the value holds for the whole clip. Only a property that already has two or more keys (or any property with `autoKey` on) gets a key at the playhead, or at `at` (timeline seconds). That time must be inside the clip: a keyed write outside it fails `bad_args` and writes nothing.

@@ -116,6 +116,9 @@ public:
     Q_INVOKABLE void revert();
     // Writes the drafts through ProceduralAuthoringService::update, reloads the catalog and refreshes the preview.
     Q_INVOKABLE bool apply();
+    // Copies the open package, as last applied, to the user's library. Returns "ok", or why not:
+    // "exists" when the library has another version of it and `overwrite` is false.
+    Q_INVOKABLE QString saveToLibrary(bool overwrite = false);
     // The same validation without installing anything.
     Q_INVOKABLE bool check();
     // Copies the open package to a new user.<slug> and opens the copy; returns its id, or empty.

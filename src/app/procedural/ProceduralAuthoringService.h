@@ -18,8 +18,9 @@ namespace drift {
 
 class Project;
 
-// Writing, validating and trying out procedural packages under <AppData>/procedurals/<slug>/. Shared
-// by the MCP tools and the Procedural workspace. Stateless; every call is synchronous.
+// Writing, validating and trying out procedural packages. They are written into the open project's
+// procedurals/ folder; saveToLibrary copies one to <AppData>/procedurals, where every project can
+// use it. Shared by the MCP tools and the Procedural workspace. Stateless; every call is synchronous.
 //
 // Threading: call from the GUI thread. Writes rescan the process-wide catalog, validation runs the
 // Lua on the calling thread (up to the preview deadline, 250 ms) and blocks on the GL thread through
@@ -101,11 +102,16 @@ public:
         QJsonObject toJson() const;
     };
 
+    // The user's library.
     static QString userRoot();
+    // Where create and update write: the open project's package folder, or the library without one.
+    static QString installRoot();
     // Lower-cases, strips a leading "user." and enforces 1-48 of a-z 0-9 _; empty on a bad slug.
     static QString normalizeSlug(const QString &slug);
     static QString packageDirForId(const QString &id);
+    // In the open project or the user's library, so it can be edited.
     static bool isUserDir(const QString &packageDir);
+    static bool isProjectDir(const QString &packageDir);
 
     // Driver logs name sources by number once a shader has #includes; puts the file names back. Which
     // half of the pair a log came from is unknown, so an ambiguous number names both files.
@@ -117,6 +123,8 @@ public:
     static Result create(const QString &slug, const QJsonObject &manifest, const QMap<QString, QString> &files,
                          QSize canvas = QSize(1920, 1080), const QMap<QString, QString> &assets = {});
 
+    // Updating a library package leaves it alone and gives the project its own changed copy.
+    //
     // Partial updates: a null manifest keeps the current one, `files` and `assets` overwrite or add
     // files, and `removeFiles` drops others. The id and folder stay, so clips using it pick the change up.
     static Result update(const QString &id, const std::optional<QJsonObject> &manifest,
@@ -131,8 +139,13 @@ public:
 
     static Source getSource(const QString &id);
 
-    // Removes a user package and rescans. Clips using it keep their data and render nothing.
+    // Removes the project's copy of a user package, or the library's when the project has none, and
+    // rescans. Without a library copy left, clips using it keep their data and render nothing.
     static Result remove(const QString &id);
+
+    // Copies a project's package into the library. "exists" when the library holds another version of
+    // it and `overwrite` is false; nothing is written then.
+    static Result saveToLibrary(const QString &id, bool overwrite);
 
     // How many procedural clips in the project use the package.
     static int usesInProject(const Project &project, const QString &id);

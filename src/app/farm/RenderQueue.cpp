@@ -7,6 +7,8 @@
 #include "core/project/Project.h"
 #include "core/project/SaveFileJson.h"
 #include "engine/encode/export/Exporter.h"
+#include "engine/packages/procedurals/ProceduralCatalog.h"
+#include "engine/packages/procedurals/ProceduralPackageStore.h"
 
 #include <QCoreApplication>
 #include <QDesktopServices>
@@ -183,7 +185,7 @@ void RenderQueue::update(const QString &id, const std::function<void(RenderJob &
 
 QString RenderQueue::addProjectFile(const QString &projectFile, const QString &output,
                                     const QVariantMap &settings, JobTarget target, bool hold,
-                                    const QJsonObject &source)
+                                    const QJsonObject &source, const QString &packagesRoot)
 {
     RenderJob job;
     job.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
@@ -195,6 +197,8 @@ QString RenderQueue::addProjectFile(const QString &projectFile, const QString &o
         emit message(tr("Couldn’t copy the project into the render queue"), QStringLiteral("error"));
         return {};
     }
+    if (const auto copied = ProceduralPackageStore::copyAll(packagesRoot, packagesBeside(job.projectPath)); !copied)
+        emit message(copied.error(), QStringLiteral("warning"));
     job.name = QFileInfo(output).completeBaseName();
     job.settings = settings;
     job.output = output;
@@ -236,7 +240,8 @@ QString RenderQueue::addCurrent(const QUrl &output, const drift::ExportOptions &
     }
     file.close();
     const QString id = addProjectFile(staging, path, drift::json::toVariant(settings).toMap(),
-                                      target == QLatin1String("farm") ? JobTarget::Farm : JobTarget::Local, hold);
+                                      target == QLatin1String("farm") ? JobTarget::Farm : JobTarget::Local, hold,
+                                      {}, activeProceduralRoot());
     QFile::remove(staging);
     return id;
 }
@@ -324,7 +329,7 @@ ChapterBatchSummary RenderQueue::addChapterBatch(const QUrl &outputDir, const dr
                                      {QStringLiteral("chapterIndex"), span.index},
                                      {QStringLiteral("chapterTitle"), span.title}};
         const QString id = addProjectFile(staging, outPath, drift::json::toVariant(chapterSettings).toMap(),
-                                          jobTarget, hold, sourceMeta);
+                                          jobTarget, hold, sourceMeta, activeProceduralRoot());
         if (!id.isEmpty())
             summary.jobIds.append(id);
     }
@@ -412,6 +417,7 @@ void RenderQueue::remove(const QString &id)
     m_jobs.removeAt(row);
     endRemoveRows();
     QFile::remove(snapshot);
+    QDir(packagesBeside(snapshot)).removeRecursively();
     emit countChanged();
     save();
 }

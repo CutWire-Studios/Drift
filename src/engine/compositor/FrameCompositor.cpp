@@ -2065,6 +2065,7 @@ drift::procedural3d::BuildInput proceduralInputAt(const drift::Project &project,
     input.projectPose = drift::clipPoseAt(clip, clipTimeUs, 1.0, project.height());
     input.renderPose = drift::clipPoseAt(clip, clipTimeUs, renderScale, project.height());
     input.exporting = t_exporting;
+    input.projectId = project.id();
     return input;
 }
 

@@ -8,6 +8,7 @@
 #include "core/project/SaveFileJson.h"
 #include "engine/encode/export/Exporter.h"
 #include "engine/project/ProjectDependencies.h"
+#include "engine/packages/procedurals/ProceduralPackageStore.h"
 
 #include <QCryptographicHash>
 #include <QDir>
@@ -124,12 +125,18 @@ FarmCoordinator::JobPlan prepareJobPlan(const RenderJob &job, const QString &wor
     plan.wholeOnly = !job.source.isEmpty();
 
     drift::Project project;
-    if (const auto r = loadProjectDocument(job.projectPath, &project); !r) {
+    const QString packages = QDir(plan.workDir).filePath(ProceduralPackageStore::folderName());
+    if (const auto r = loadProjectDocument(job.projectPath, &project, packages); !r) {
         plan.error = r.error();
         return plan;
     }
+    // Library packages of an older project too: a worker has this machine's library as little as its media.
+    if (const auto copied = ProceduralPackageStore::copyAll(packagesBeside(job.projectPath), packages); !copied)
+        plan.notes.append(copied.error());
+    if (const auto adopted = ProceduralPackageStore::adoptUsedPackages(project, packages); !adopted)
+        plan.notes.append(adopted.error());
 
-    for (const drift::bundle::MediaEntry &entry : drift::bundle::collectMedia(project, false)) {
+    for (const drift::bundle::MediaEntry &entry : drift::bundle::collectMedia(project, false, packages)) {
         if (!entry.resourceOf.isEmpty()) {
             plan.notes.append(QStringLiteral("%1 loads files from beside itself; it will not be found on workers")
                                   .arg(QFileInfo(entry.originalPath).fileName()));
@@ -141,7 +148,9 @@ FarmCoordinator::JobPlan prepareJobPlan(const RenderJob &job, const QString &wor
         const QString hash = fileHash(entry.originalPath);
         if (hash.isEmpty())
             continue;
-        plan.media.append({entry.originalPath, hash, static_cast<double>(info.size()), info.fileName()});
+        // A package file goes by its place among the job's packages, not by where this machine has it.
+        const bool package = entry.role == drift::bundle::MediaRole::Package;
+        plan.media.append({package ? entry.fileName : entry.originalPath, hash, static_cast<double>(info.size()), info.fileName()});
         plan.mediaPaths.insert(hash, entry.originalPath);
     }
     for (const drift::bundle::AddonRef &addon : drift::bundle::collectAddons(project)) {

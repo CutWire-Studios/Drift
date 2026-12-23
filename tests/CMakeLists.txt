@@ -454,6 +454,12 @@ drift_add_test(NAME Engine COMMAND tst_engine)
 drift_copy_effects(tst_engine)
 drift_copy_transitions(tst_engine)
 
+qt_add_executable(tst_projectpackages tst_projectpackages.cpp)
+target_include_directories(tst_projectpackages PRIVATE ../src)
+# Repeated drifttestapp, for the reason given above tst_mcp.
+target_link_libraries(tst_projectpackages PRIVATE Qt6::Test Qt6::Gui Qt6::Quick Qt6::Multimedia Qt6::Concurrent Qt6::Network drifttestapp driftapp driftcore driftengine drifttestapp)
+drift_add_test(NAME ProjectPackages COMMAND tst_projectpackages)
+
 qt_add_executable(tst_effectshaders tst_effectshaders.cpp)
 target_include_directories(tst_effectshaders PRIVATE ../src)
 target_link_libraries(tst_effectshaders PRIVATE Qt6::Test Qt6::Gui Qt6::OpenGL driftengine driftcore)

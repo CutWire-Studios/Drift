@@ -4,7 +4,7 @@ A Procedural clip is a whole 3D scene built from code. A Lua script builds meshe
 
 This file is also what the MCP tool `procedural_authoring_guide` returns, so what you read here is what an agent reads.
 
-Contents: [first scene](#first-scene), [package layout](#package-layout), [the manifest](#the-manifest), [Lua API](#lua-api-v1), [built-in materials](#built-in-materials), [assets and includes](#assets-textures-and-includes), [budgets](#budgets), [determinism](#determinism), [performance](#performance), [the shader contract](#shader-contract), [passes, targets and HDR](#passes-targets-and-hdr), [shadows](#shadows), [motion blur](#motion-blur), [recipes](#recipes), [raymarching](#raymarching-with-gl_fragdepth), [worked example](#worked-example), [MCP workflow](#mcp-workflow).
+Contents: [first scene](#first-scene), [package layout](#package-layout), [where packages live](#where-packages-live), [the manifest](#the-manifest), [Lua API](#lua-api-v1), [built-in materials](#built-in-materials), [assets and includes](#assets-textures-and-includes), [budgets](#budgets), [determinism](#determinism), [performance](#performance), [the shader contract](#shader-contract), [passes, targets and HDR](#passes-targets-and-hdr), [shadows](#shadows), [motion blur](#motion-blur), [recipes](#recipes), [raymarching](#raymarching-with-gl_fragdepth), [worked example](#worked-example), [MCP workflow](#mcp-workflow).
 
 ## First scene
 
@@ -49,7 +49,7 @@ scene:light{type = "directional", dir = {0.5, 1, 0.6}, intensity = 1.2, shadow =
 
 ## Package layout
 
-A package is a folder, normally `<AppData>/procedurals/<slug>/` (this is where `create_procedural` and the Procedural workspace write):
+A package is a folder. `create_procedural` and the Procedural workspace write it into the open project, as `procedurals/<slug>/` (see [where packages live](#where-packages-live)):
 
 ```
 procedural.json   manifest (required)
@@ -62,6 +62,19 @@ thumbnail.webp    optional card image
 ```
 
 A package has at most 32 shader pairs, and needs none when `main.lua` only uses [built-in materials](#built-in-materials). Shader names starting with `drift.` are reserved for those. Limits: manifest 256 KiB, `main.lua` 1 MiB, each shader or `.glsl` file 256 KiB, at most 32 `.glsl` files, at most 32 asset files and 64 MiB of assets in total (the thumbnail does not count). A half without its partner makes the whole package invalid. Package ids made by the tools are always `user.<slug>`.
+
+## Where packages live
+
+Your packages belong to the project that uses them. They are saved inside it, so it opens on another machine with its scenes intact:
+
+- a project folder (`.driftproj`) keeps them in its own `procedurals/<slug>/`;
+- a `.drift` file carries them inside, and unpacks them into Drift's own folder for that project while it is open. A project you have not saved yet uses the same place.
+
+The library, `<AppData>/procedurals/<slug>/`, is for packages you want in every project. "Save to library" in the Procedural workspace, or `save_procedural_to_library`, copies a package there. Placing a library package copies it into the project, and from then on the two are separate: editing it in the project does not change the library, and saving it to the library again asks before it replaces a different version. Packages from add-ons and those shipped with Drift are not copied; the project records which add-on it needs.
+
+Where a project and the library have the same id, the project's package is used. A project made before Drift kept packages in projects gets a copy of the library packages it uses when it is opened. Its library originals are not changed.
+
+A package in a project can have come from someone else, so Drift leaves out one that contains links, names files outside its own folder, or is far larger than the limits above allow. Changes made to package files on disk are read the next time the project is opened.
 
 `DRIFT_PROCEDURALS_DIR` (a path list) adds extra search roots.
 
@@ -1177,6 +1190,7 @@ void main()
 2. `create_procedural({slug, manifest, files})` with `files` = `{"main.lua": ..., "<name>.vert": ..., "<name>.frag": ..., "<file>.glsl": ...}` (`main.lua` alone is enough with built-in materials) and optionally `assets` = `{"hull.png": "/absolute/path"}` (images and `.glb`, copied into the package). The package is parsed, its assets are decoded, `main.lua` is run at `t = 0` with default parameters and camera, and every shader pair is compiled on the GL thread, all before anything is installed. The reply has `stats` (counts, `elapsedMs`), `log` (your `print` output), `shaders` (`{name: {ok, log}}`) and, on failure, `error` (`bad_args`, `bad_manifest`, `bad_asset` for an image or model that cannot be read, `lua_error`, `shader_compile_failed`) and `errors[]`, with driver logs prefixed by the shader name. Nothing is installed on failure. When OpenGL is unavailable the shaders are not compiled and `shaderCheck` is `"skipped"`.
 3. `evaluate_procedural({id, t, params})` runs the script without rendering and reports `stats`, `bounds` (world-space AABB over all instances), `meshes` (with `textures` and any non-default state), `lights` (with `shadow`), `targets`, `passes`, `output`, `environment`, `cameraMode` (`world` or `own`, with the camera) and `errors`. Use it to see how big the scene is and whether it sits on the canvas, for example the bounds against `canvas`, before placing it.
 4. `add_procedural({id, at, duration, params, seed})` places the clip. Change parameters over time with `set_keyframe({prop: "proc.<identifier>", ...})`.
-5. `update_procedural({id, files, edits, manifest, remove_files, assets})` iterates; only the files you pass change, `assets` adds or replaces, `remove_files` deletes shaders, `.glsl` files and assets. `edits` is `[{file, old, new}]`, exact-string replacements applied after `files`; each `old` must match exactly once, otherwise nothing is written and the error names the file and edit index. Use it for small fixes instead of resending the script. `get_procedural_source` reads any package, bundled ones included, to fork (assets are listed by name and size, not returned); `delete_procedural` removes a user package.
+5. `update_procedural({id, files, edits, manifest, remove_files, assets})` iterates; only the files you pass change, `assets` adds or replaces, `remove_files` deletes shaders, `.glsl` files and assets. `edits` is `[{file, old, new}]`, exact-string replacements applied after `files`; each `old` must match exactly once, otherwise nothing is written and the error names the file and edit index. Use it for small fixes instead of resending the script. `get_procedural_source` reads any package, bundled ones included, to fork (assets are listed by name and size, not returned); `delete_procedural` removes a user package: the project's copy, or the library's when the project has none. Updating a library package changes a copy in the project.
+6. `save_procedural_to_library({id, overwrite?})` copies a project's package to the library for other projects. It fails with `exists` when the library has a different version, unless `overwrite` is true. `list_procedurals` reports each user package's `scope`, `project` or `library`.
 
 When the script reports an error the clip renders nothing, and the message is shown in the Procedural workspace console and in `evaluate_procedural`. A clip whose package is missing keeps its data and shows a warning badge.

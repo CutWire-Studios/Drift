@@ -26,6 +26,8 @@
 #include "engine/encode/writers/MatteWriter.h"
 #include "engine/encode/MediaEditor.h"
 #include "engine/compositor/FrameCompositor.h"
+#include "engine/packages/procedurals/ProceduralCatalog.h"
+#include "engine/packages/procedurals/ProceduralPackageStore.h"
 #include "engine/packages/transitions/TransitionCatalog.h"
 #include "engine/render2d/text/TextLayout.h"
 #ifdef DRIFT_WITH_SKIA
@@ -54,6 +56,7 @@
 
 #include <algorithm>
 #include <functional>
+#include <utility>
 
 // Shared with export and asset replace, which stay in AppController.cpp.
 QString writeTargetPath(const QUrl &url, const QString &suffix = {});
@@ -76,11 +79,13 @@ ProjectFileController::ProjectFileController(AppController *app, QObject *parent
     m_folder = new ProjectFolderController(this, this);
     // The state a fresh controller starts clean in, until the first save, load or new project.
     m_savedProject = std::make_shared<const drift::Project>(m_app->m_project);
+    m_packages.openNew(m_app->m_project.id());
     m_announcedSize = QSize(projectWidth(), projectHeight());
     m_announcedFps = projectFps();
     // Undo, loads and crops replace the project without going through setProjectSetup; they all
     // announce tracksChanged.
     connect(m_app, &AppController::tracksChanged, this, [this] {
+        m_packages.followId(m_app->m_project.id());
         const QSize size(projectWidth(), projectHeight());
         const int fps = projectFps();
         if (size == m_announcedSize && fps == m_announcedFps)
@@ -233,18 +238,16 @@ void ProjectFileController::sweepExtractionDirs()
     // else refers to.
     const QJsonObject recovery = QJsonDocument::fromJson(readRecoveryJson(recoveryFilePath()).value_or(QByteArray())).object();
     collectJsonStrings(recovery, &liveFiles);
-    for (const drift::MediaAsset &asset : m_app->m_project.assets())
-        liveFiles.insert(asset.path);
-    liveFiles.unite(m_app->historyMediaPaths());
-#ifdef Q_OS_ANDROID
-    const QString recoveryId = recovery.value(QStringLiteral("id")).toString();
+    // Its procedural packages exist nowhere but in the folder its id names.
+    const QString recoveryId = recovery.value(QStringLiteral("project")).toObject().value(QStringLiteral("id")).toString();
     if (!recoveryId.isEmpty()) {
         live.insert(recoveryId);
         live.insert(drift::projectPathKey(recoveryId));
     }
-    live.insert(m_app->m_project.id());
     live.insert(drift::projectPathKey(m_app->m_project.id()));
-#endif
+    for (const drift::MediaAsset &asset : m_app->m_project.assets())
+        liveFiles.insert(asset.path);
+    liveFiles.unite(m_app->historyMediaPaths());
 
     // A recent project whose manifest can't be read right now (a Flatpak document-portal path
     // after a reboot, say) may still reference media under projects, so nothing is reclaimed
@@ -543,7 +546,7 @@ ProjectFileController::SaveCapture ProjectFileController::captureSave(bool embed
     request.createdAt = m_app->m_project.createdAt();
     request.modifiedAt = m_app->m_project.modifiedAt();
     request.addons = drift::bundle::collectAddons(m_app->m_project);
-    request.media = drift::bundle::collectMedia(m_app->m_project, embedSource);
+    request.media = drift::bundle::collectMedia(m_app->m_project, embedSource, m_packages.root());
     // Fonts travel with a project that carries its media; a plain reference save leaves them out.
     if (embedSource || !m_embeddedSources.isEmpty())
         request.media += drift::bundle::collectFonts(m_app->m_project, &capture.fontsNotEmbedded);
@@ -667,7 +670,7 @@ void ProjectFileController::rememberEmbeddedSources(const QList<drift::bundle::M
 {
     m_embeddedSources.clear();
     for (const drift::bundle::MediaEntry &entry : media) {
-        if (entry.embedded)
+        if (entry.embedded && entry.role != drift::bundle::MediaRole::Package)
             m_embeddedSources.insert(entry.originalPath);
     }
 }
@@ -753,6 +756,7 @@ void ProjectFileController::runBundleSave(const QUrl &url, const std::optional<P
     const QString path = writeTargetPath(url);
 
     m_app->m_project.setModifiedAt(QDateTime::currentDateTimeUtc());
+    adoptUsedPackages(m_app->m_project);
 
     // Captured up front: the worker must not be reading the project while the timeline is free to
     // change under it.
@@ -898,6 +902,7 @@ void ProjectFileController::runBundleSave(const QUrl &url, const std::optional<P
                 const QString location = projectLocation(url);
                 if (sameDocument) {
                     setCurrentProjectPath(location);
+                    relocatePackages();
                     addRecentProject(location);
                     queueSaveThumbnail(location);
                     landWrite(*capture, adopt);
@@ -1018,6 +1023,14 @@ struct ProjectFileController::LoadResult
     drift::bundle::BundleInfo bundle;
     QHash<QString, QString> remap;
     QString extractDir;
+    // The bundle's procedural packages, unpacked apart until this project is the open one.
+    QString packagesDir;
+
+    ~LoadResult()
+    {
+        if (!packagesDir.isEmpty())
+            QDir(packagesDir).removeRecursively();
+    }
 };
 
 bool ProjectFileController::beginProjectLoad()
@@ -1085,6 +1098,7 @@ void ProjectFileController::packageProject(const QUrl &url)
         return;
 
     m_app->m_project.setModifiedAt(QDateTime::currentDateTimeUtc());
+    adoptUsedPackages(m_app->m_project);
     m_packageCancel = 0;
     m_packaging = true;
     m_packageProgress = 0.0;
@@ -1152,6 +1166,7 @@ void ProjectFileController::packageProject(const QUrl &url)
                 if (m_app->m_project.id() == capture->projectId) {
                     rememberEmbeddedSources(media);
                     setCurrentProjectPath(location);
+                    relocatePackages();
                     landWrite(*capture, std::nullopt);
                     emit projectMetadataChanged();
                 }
@@ -1376,7 +1391,10 @@ void ProjectFileController::loadProject(const QUrl &url)
             // bundle lands on the files it already unpacked.
             const QString destDir = QDir(base).filePath(
                 QStringLiteral("projects/%1/media").arg(drift::bundleMediaKey(info->projectId, path)));
-            if (const auto extracted = drift::bundle::extract(path, destDir, progress, &result->remap); !extracted) {
+            result->packagesDir = QFileInfo(destDir).dir().filePath(
+                QStringLiteral(".procedurals-") + QUuid::createUuid().toString(QUuid::WithoutBraces));
+            if (const auto extracted = drift::bundle::extract(path, destDir, progress, &result->remap, result->packagesDir);
+                !extracted) {
                 result->error = extracted.error();
                 deliver();
                 return;
@@ -1433,6 +1451,8 @@ void ProjectFileController::finishLoad(int generation, const QUrl &url,
 
     if (result->kind == LoadResult::Kind::Recovery) {
         result->parsed->fromRecovery = true;
+        if (QFileInfo(m_recoveryPackagesDir).isDir())
+            m_pendingPackages.seed = m_recoveryPackagesDir;
         m_app->applyParsedProject(std::move(*result->parsed));
         // Restore the association with the original file (if any) and mark unsaved so
         // the user is nudged to re-save; keep the recovery file until the next save.
@@ -1602,6 +1622,8 @@ void ProjectFileController::finishLoad(int generation, const QUrl &url,
     const drift::bundle::BundleInfo &bundle = result->bundle;
     const QHash<QString, QString> &remap = result->remap;
     m_pendingPathRemap = remap;
+    m_pendingPackages.seed = result->packagesDir;
+    m_pendingPackages.takeSeed = true;
     m_lastImportedFonts = drift::bundle::importBundledFonts(bundle.media, result->extractDir);
     if (!m_lastImportedFonts.isEmpty()) {
         drift::text::clearLayoutCache();
@@ -1888,6 +1910,8 @@ void ProjectFileController::newProject(bool silent)
     // tracks — the asset pool, name, canvas size, bookmarks, work area and background all used to
     // survive into the "new" project.
     m_app->m_project = drift::Project{};
+    m_packages.openNew(m_app->m_project.id());
+    emit packagesOpened();
     m_app->m_project.setAuthor(QSettings().value(QStringLiteral("authorName")).toString());
     m_embeddedSources.clear();
     if (m_app->m_assetLibrary)
@@ -1992,6 +2016,7 @@ void ProjectFileController::loadProjectFolder(const QString &path)
         return;
     }
     ++m_loadGeneration;
+    m_pendingPackages.folder = root;
     m_app->applyParsedProject(std::move(*parsed));
     m_embeddedSources.clear();
     setCurrentProjectPath(root);
@@ -2058,6 +2083,7 @@ void ProjectFileController::applyFolderProject(drift::Project project, bool guid
     // new project's, so those are put back afterwards.
     m_app->m_undoStack.push(new drift::ProjectSnapshotCommand(&m_app->m_project, before, std::move(project), label));
     m_app->m_project.setTranscripts(transcripts);
+    adoptUsedPackages(m_app->m_project);
 
     if (guidesPresent) {
         m_app->m_preview->restoreGuidesEnabled(guidesEnabled);
@@ -2097,6 +2123,8 @@ void ProjectFileController::adoptFolder(const QString &path, const drift::projdi
     ProjectFolderController::Composed composed;
     composed.contents.project = files;
     m_folder->activate(root, composed);
+    relocatePackages();
+    adoptUsedPackages(m_app->m_project);
     markClean(project);
     deleteRecoveryFile();
 }
@@ -2108,6 +2136,7 @@ void ProjectFileController::exportBundleCopy(const QUrl &url)
         m_app->setLastMessage(tr("That save location isn’t valid"), QStringLiteral("error"));
         return;
     }
+    adoptUsedPackages(m_app->m_project);
     auto capture = std::make_shared<SaveCapture>(captureSave(/*embedSource=*/false));
     (void)QtConcurrent::run([this, path, url, capture]() {
         QList<drift::bundle::MediaEntry> media;
@@ -2283,6 +2312,7 @@ void ProjectFileController::landWrite(const SaveCapture &capture, const std::opt
 void ProjectFileController::markClean(std::shared_ptr<const drift::Project> baseline)
 {
     m_savedProject = std::move(baseline);
+    m_packagesUnsaved = false;
     if (!m_dirty)
         return;
     m_dirty = false;
@@ -2301,6 +2331,41 @@ void ProjectFileController::setDirty(bool dirty)
         return;
     m_dirty = true;
     emit dirtyChanged();
+}
+
+void ProjectFileController::packagesEdited()
+{
+    setDirty(true);
+    m_packagesUnsaved = true;
+    m_app->playback()->refreshFrame();
+}
+
+void ProjectFileController::adoptUsedPackages(const drift::Project &project)
+{
+    const auto added = ProceduralPackageStore::adoptUsedPackages(project, m_packages.root());
+    if (!added)
+        m_app->setLastMessage(added.error(), QStringLiteral("warning"));
+    if (!added || *added)
+        reloadProceduralCatalog();
+}
+
+void ProjectFileController::openPackages(const drift::Project &project)
+{
+    const PendingPackages pending = std::exchange(m_pendingPackages, {});
+    if (pending.folder.isEmpty())
+        m_packages.open(project.id(), pending.seed, pending.takeSeed);
+    else
+        m_packages.openFolder(project.id(), pending.folder);
+    // Projects older than version 56 left their packages in the library.
+    adoptUsedPackages(project);
+    emit packagesOpened();
+}
+
+void ProjectFileController::relocatePackages()
+{
+    const auto moved = m_packages.relocate(m_app->m_project.id(), m_folder->active() ? m_folder->folderPath() : QString());
+    if (!moved)
+        m_app->setLastMessage(moved.error(), QStringLiteral("error"));
 }
 
 void ProjectFileController::setCurrentProjectPath(const QString &path)
@@ -2349,6 +2414,7 @@ QString writeRecoveryTemp(const drift::Project &project, QJsonObject session,
     recovery.originalPath = meta.value(QStringLiteral("originalPath")).toString();
     recovery.projectName = meta.value(QStringLiteral("projectName")).toString();
     recovery.savedAt = meta.value(QStringLiteral("savedAt")).toString();
+    recovery.packagesDir = meta.value(QStringLiteral("packagesDir")).toString();
     parts.recovery = std::move(recovery);
 
     // A low level: this runs every few seconds, and the long-range window is what shrinks a
@@ -2429,6 +2495,7 @@ void ProjectFileController::writeRecoveryFile(bool synchronous)
     meta.insert(QStringLiteral("originalPath"), m_currentProjectPath);
     meta.insert(QStringLiteral("projectName"), m_app->m_project.name());
     meta.insert(QStringLiteral("savedAt"), QDateTime::currentDateTime().toString(Qt::ISODate));
+    meta.insert(QStringLiteral("packagesDir"), m_packages.root());
     const QJsonObject session = m_app->sessionJson();
 
     if (synchronous) {
@@ -2507,6 +2574,7 @@ void ProjectFileController::detectRecoveryFile()
         .projectName = meta.value(QStringLiteral("projectName")).toString(),
         .savedAt = meta.value(QStringLiteral("savedAt")).toString(),
     };
+    m_recoveryPackagesDir = meta.value(QStringLiteral("packagesDir")).toString();
     m_recoveryAvailable = true;
     emit recoveryChanged();
 }

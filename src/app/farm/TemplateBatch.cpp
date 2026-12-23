@@ -3,6 +3,7 @@
 #include "app/farm/RenderQueue.h"
 #include "core/project/folder/ProjectLint.h"
 #include "engine/projdir/ProjectTemplate.h"
+#include "engine/packages/procedurals/ProceduralPackageStore.h"
 
 #include <QDir>
 #include <QFile>
@@ -86,7 +87,8 @@ TemplateBatchResult queueTemplateBatch(RenderQueue &queue, const TemplateBatch &
         const QString out = expandOutputPattern(pattern, row, expanded.params);
         const QString id = queue.addProjectFile(snapshot, out, batch.settings, batch.target, batch.hold,
                                                 QJsonObject{{QStringLiteral("template"), folder.rootDir},
-                                                            {QStringLiteral("row"), rowData}});
+                                                            {QStringLiteral("row"), rowData}},
+                                                QDir(folder.rootDir).filePath(ProceduralPackageStore::folderName()));
         if (id.isEmpty())
             result.failures.append(QStringLiteral("row %1: could not be added to the queue").arg(row));
         else

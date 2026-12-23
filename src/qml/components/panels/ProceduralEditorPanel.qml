@@ -20,6 +20,8 @@ PanelFrame {
     property bool loading: false
     property bool creating: false
     property string pendingOpen: ""
+    // The package whose library copy differs, while asking whether to replace it.
+    property string pendingLibrary: ""
     property var packages: EditorState.proceduralPackages()
 
     readonly property clipView clipData: EditorState.selectedClipData
@@ -57,6 +59,11 @@ PanelFrame {
             ProceduralEditor.apply()
     }
 
+    function saveToLibrary() {
+        if (ProceduralEditor.saveToLibrary() === "exists")
+            pendingLibrary = ProceduralEditor.packageId
+    }
+
     function importFile() {
         const url = FileDialogs.openFile(qsTr("Import file"),
                                          [FileDialogs.extensionFilter(qsTr("Images and models (%1)"),
@@ -91,6 +98,7 @@ PanelFrame {
         target: ProceduralEditor
 
         function onPackageChanged() {
+            root.pendingLibrary = ""
             if (!ProceduralEditor.fileNames.includes(root.currentFile))
                 root.currentFile = "main.lua"
             root.loadFile()
@@ -192,13 +200,29 @@ PanelFrame {
                 tooltip: qsTr("Add a clip using this package at the playhead")
                 onClicked: EditorState.addProceduralClip(ProceduralEditor.packageId, -1, -1, ({}))
             }
+
+            ThemedButton {
+                visible: root.editable
+                text: qsTr("Save to library")
+                enabled: !ProceduralEditor.dirty
+                tooltip: ProceduralEditor.dirty ? qsTr("Apply or revert your edits first")
+                                                : qsTr("Copy this package from the project to your library, so other projects can use it")
+                onClicked: root.saveToLibrary()
+                SearchAnchor {
+                    searchId: "procedural-save-library"
+                    title: qsTr("Save procedural to library")
+                    keywords: "reuse share export package other projects"
+                }
+            }
         }
     }
 
     Rectangle {
         id: banner
         readonly property bool confirming: root.pendingOpen.length > 0
-        visible: confirming || root.creating
+        readonly property bool replacing: !confirming && root.pendingLibrary.length > 0
+        readonly property bool naming: !confirming && !replacing && root.creating
+        visible: confirming || replacing || naming
         anchors.top: toolbar.bottom
         width: parent.width
         height: visible ? bannerRow.height + Theme.spacingMd * 2 : 0
@@ -235,22 +259,45 @@ PanelFrame {
                 onClicked: root.pendingOpen = ""
             }
 
+            Text {
+                visible: banner.replacing
+                height: Theme.controlHeightSm
+                verticalAlignment: Text.AlignVCenter
+                text: qsTr("Your library has a different version of this package. Replace it?")
+                color: Theme.c.proceduralEditorPanel.bannerForeground
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSizeSm
+            }
+            ThemedButton {
+                visible: banner.replacing
+                text: qsTr("Replace")
+                onClicked: {
+                    root.pendingLibrary = ""
+                    ProceduralEditor.saveToLibrary(true)
+                }
+            }
+            ThemedButton {
+                visible: banner.replacing
+                text: qsTr("Cancel")
+                onClicked: root.pendingLibrary = ""
+            }
+
             ThemedTextField {
                 id: nameField
-                visible: root.creating && !banner.confirming
+                visible: banner.naming
                 width: 200
                 placeholderText: qsTr("Package name")
                 onAccepted: root.createPackage()
             }
             ThemedButton {
-                visible: root.creating && !banner.confirming
+                visible: banner.naming
                 text: qsTr("Create")
                 variant: "primary"
                 enabled: nameField.text.trim().length > 0
                 onClicked: root.createPackage()
             }
             ThemedButton {
-                visible: root.creating && !banner.confirming
+                visible: banner.naming
                 text: qsTr("Cancel")
                 onClicked: root.creating = false
             }
