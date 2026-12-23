@@ -25,6 +25,8 @@
 #include "engine/gpu/GlRuntime.h"
 #include "playback/stats/PlaybackDiagnostics.h"
 #include "engine/packages/assets/StickerCatalog.h"
+#include "engine/packages/procedurals/ProceduralCatalog.h"
+#include "engine/packages/procedurals/ProceduralPackageStore.h"
 #ifdef DRIFT_WITH_SKIA
 #include "engine/render2d/text/SkiaTextPainter.h"
 #endif
@@ -708,6 +710,14 @@ void AppController::captureCurrentFrame(const QUrl &outputUrl, bool copyToClipbo
         return;
     }
 
+    if (ProceduralPackageStore::drawsWithheldCode(m_project.exportView(m_project.activeSequenceId()), m_playheadUs,
+                                                  m_playheadUs + 1)) {
+        m_projectFile->showSceneCodeNotice();
+        setLastMessage(Exporter::sceneCodeMessage(), QStringLiteral("error"));
+        emit imageExportFinished(false);
+        return;
+    }
+
     QString outputPath;
     bool disposable = false;
     if (!copyToClipboard) {
@@ -842,11 +852,25 @@ QList<QPair<drift::TimeUs, drift::TimeUs>> AppController::exportReviewSpans() co
     return reviewSpans;
 }
 
+bool AppController::exportNeedsSceneCode(const drift::ExportOptions &settings) const
+{
+    if (withheldProcedurals().isEmpty() || !m_project.hasSequence(settings.sequenceId))
+        return false;
+    return Exporter::needsSceneCode(m_project.exportView(settings.sequenceId), exportSettingsOf(settings));
+}
+
 void AppController::exportWithSettings(const QUrl &outputUrl, const drift::ExportOptions &settings,
                                        bool rememberChoice)
 {
     if (!m_project.hasSequence(settings.sequenceId)) {
         setLastMessage(tr("The timeline to export is no longer in the project"), QStringLiteral("error"));
+        emit exportFinished(false);
+        return;
+    }
+
+    if (exportNeedsSceneCode(settings)) {
+        m_projectFile->showSceneCodeNotice();
+        setLastMessage(Exporter::sceneCodeMessage(), QStringLiteral("error"));
         emit exportFinished(false);
         return;
     }

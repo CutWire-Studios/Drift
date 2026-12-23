@@ -135,6 +135,8 @@ signals:
     void useWorkerProcessChanged();
     void countChanged();
     void message(const QString &text, const QString &severity);
+    // The open project has 3D scene code that may not run yet.
+    void sceneCodeRefused();
     // A farm job entered or left Queued, or was asked to stop.
     void farmWorkChanged();
     void jobFinished(const QString &id, bool ok);

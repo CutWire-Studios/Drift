@@ -5,6 +5,9 @@
 #include "core/project/ProjectDiff.h"
 #include "core/project/folder/ProjectLint.h"
 #include "core/project/folder/ProjectSchema.h"
+#include "engine/encode/export/Exporter.h"
+#include "engine/packages/procedurals/ProceduralCatalog.h"
+#include "engine/packages/procedurals/ProceduralPackageStore.h"
 #include "engine/project/ProjectBundle.h"
 #include "engine/projdir/ProjectFolderLint.h"
 #include "engine/projdir/ProjectGuide.h"
@@ -533,6 +536,12 @@ void ProjectFolderController::renderTemplate(const QUrl &dataFile, const QString
 #if QT_CONFIG(process)
     if (!active() || m_render)
         return;
+    // --render runs whatever it is given.
+    if (hasWithheldProcedurals(QDir(m_path).filePath(ProceduralPackageStore::folderName()))) {
+        m_file->showSceneCodeNotice();
+        m_file->notify(Exporter::sceneCodeMessage(), QStringLiteral("error"));
+        return;
+    }
     QStringList args{QStringLiteral("--headless"), QStringLiteral("--isolated-session"), QStringLiteral("--render"), m_path};
     if (dataFile.isLocalFile())
         args << QStringLiteral("--data") << dataFile.toLocalFile();
