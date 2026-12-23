@@ -8,6 +8,7 @@
 #include "app/scenegraph/SceneRegistry.h"
 #include "core/base/Time.h"
 #include "engine/packages/procedurals/ProceduralCatalog.h"
+#include "engine/packages/procedurals/ProceduralSceneFile.h"
 #include "engine/procedural/ProceduralMaterials.h"
 
 #include <QColor>
@@ -1213,9 +1214,25 @@ QString SceneGraphController::editScene(int track, int clipIndex)
     if (!m_editor->editScene(track, clipIndex))
         return {};
     const QString id = m_app->project()->tracks().at(track).clips.at(clipIndex).procedural.packageId;
-    const auto source = drift::ProceduralAuthoringService::getSource(id);
-    return source.state == drift::ProceduralSceneFile::State::Graph ? QStringLiteral("sceneGraph")
+    return panelFor(id);
+}
+
+QString SceneGraphController::panelFor(const QString &packageId) const
+{
+    const auto source = drift::ProceduralAuthoringService::getSource(packageId);
+    return source.state == ProceduralSceneFile::State::Graph ? QStringLiteral("sceneGraph")
                                                                     : QStringLiteral("proceduralEditor");
+}
+
+QList<NodePortChoice> SceneGraphController::scriptSocketTypes() const
+{
+    QList<NodePortChoice> types;
+    for (const SocketType type : {SocketType::Number, SocketType::Vec3, SocketType::Color, SocketType::Bool,
+                                  SocketType::Geometry, SocketType::Points, SocketType::Material, SocketType::Light,
+                                  SocketType::Environment, SocketType::Camera}) {
+        types.append({socketTypeName(type), portTypeLabel(portType(type))});
+    }
+    return types;
 }
 
 QString SceneGraphController::uniqueSlug(const QString &base) const

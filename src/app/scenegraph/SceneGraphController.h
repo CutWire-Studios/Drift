@@ -135,6 +135,10 @@ public:
     // Selects the clip and returns the panel that edits its scene, "sceneGraph" or "proceduralEditor";
     // empty when there is none.
     Q_INVOKABLE QString editScene(int track, int clip);
+    // The panel that edits a package's scene.
+    Q_INVOKABLE QString panelFor(const QString &packageId) const;
+    // What a socket of a Script node can carry.
+    Q_INVOKABLE QList<NodePortChoice> scriptSocketTypes() const;
     // A new package with a clip at the playhead.
     Q_INVOKABLE bool newScene();
     Q_INVOKABLE bool newScript();
