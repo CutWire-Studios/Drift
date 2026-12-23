@@ -54,6 +54,20 @@ void addCircle(QList<EditorLine> &out, const QVector3D &centre, const QVector3D 
     }
 }
 
+void addBox(QList<EditorLine> &out, const BoxGuide &box, const QColor &color, float width)
+{
+    const auto corner = [&](int i) {
+        return box.toWorld.map(QVector3D((i & 1) ? box.max.x() : box.min.x(), (i & 2) ? box.max.y() : box.min.y(),
+                                         (i & 4) ? box.max.z() : box.min.z()));
+    };
+    for (int i = 0; i < 8; ++i) {
+        for (const int bit : {1, 2, 4}) {
+            if (!(i & bit))
+                addLine(out, corner(i), corner(i | bit), color, width);
+        }
+    }
+}
+
 // Two unit vectors spanning the plane square to `axis`.
 void planeBasis(const QVector3D &axis, QVector3D *u, QVector3D *v)
 {
@@ -183,20 +197,10 @@ QList<EditorLine> buildEditorOverlay(const EditorOverlayInput &input)
                 body, 2.f);
     }
 
-    if (input.hasSelectedModel) {
-        const QVector3D lo = input.selectedModelMin;
-        const QVector3D hi = input.selectedModelMax;
-        const auto corner = [&](int i) {
-            return input.selectedModel.map(QVector3D((i & 1) ? hi.x() : lo.x(), (i & 2) ? hi.y() : lo.y(),
-                                                     (i & 4) ? hi.z() : lo.z()));
-        };
-        for (int i = 0; i < 8; ++i) {
-            for (const int bit : {1, 2, 4}) {
-                if (!(i & bit))
-                    addLine(out, corner(i), corner(i | bit), kModelBox, 1.5f);
-            }
-        }
-    }
+    if (input.hasSelectedModel)
+        addBox(out, {input.selectedModel, input.selectedModelMin, input.selectedModelMax}, kModelBox, 1.5f);
+    for (const BoxGuide &box : input.nodeBoxes)
+        addBox(out, box, input.nodeColor.isValid() ? input.nodeColor : kSelected, 2.f);
     return out;
 }
 

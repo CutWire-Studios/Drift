@@ -37,6 +37,13 @@ struct FrustumGuide
     bool selected = false;
 };
 
+struct BoxGuide
+{
+    QMatrix4x4 toWorld;
+    QVector3D min;
+    QVector3D max;
+};
+
 struct EditorOverlayInput
 {
     QSizeF canvas; // in the same px as the world (render scale applied)
@@ -53,6 +60,9 @@ struct EditorOverlayInput
     QMatrix4x4 selectedModel;
     QVector3D selectedModelMin;
     QVector3D selectedModelMax;
+    // What the selected scene graph nodes make in that clip.
+    QList<BoxGuide> nodeBoxes;
+    QColor nodeColor; // invalid = the selection's
     QList<FrustumGuide> frustums;
 };
 

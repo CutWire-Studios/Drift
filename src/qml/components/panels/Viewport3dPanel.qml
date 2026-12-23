@@ -74,6 +74,12 @@ PanelFrame {
         return id.startsWith("viewport3d.") && (force || ShellBridge.focusWithin(root, focusItem)) && mode.handleViewAction(id)
     }
 
+    Binding {
+        target: EditorState.preview
+        property: "nodeOutlineColor"
+        value: Theme.c.transformGizmoHandle.hot
+    }
+
     onShownChanged: {
         EditorState.playback.setStreamEnabled(1, shown)
         EditorState.preview.viewport3dOpen = shown

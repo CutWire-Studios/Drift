@@ -30,6 +30,7 @@
 #include "engine/render3d/procedural/ProceduralClipRenderer.h"
 #include "engine/render3d/splats/SplatAsset.h"
 #include "engine/render3d/procedural/ProceduralRequest.h"
+#include "engine/render3d/procedural/ProceduralTrace.h"
 #include "engine/render2d/vector/VectorClipRenderer.h"
 #include "engine/render2d/pdf/PdfClipRenderer.h"
 #include "core/project/clip/Clip.h"
@@ -2989,6 +2990,10 @@ GpuScene buildGpuScene(const drift::Project &project, drift::TimeUs timelineUs, 
         guides.selectedModelMax = QVector3D(request.scene->aabbMax[0], request.scene->aabbMax[1],
                                             request.scene->aabbMax[2]);
         guides.selectedModel = parent * toRender * request.model;
+        guides.nodeColor = options.editor.nodeColor;
+        for (const drift::ProceduralNodeBox &box :
+             drift::proceduralNodeBoxes(*request.scene, options.editor.selectedNodes))
+            guides.nodeBoxes.append({guides.selectedModel * box.toScript, box.min, box.max});
         // The unit quad of the clip's canvas-sized rect, for the scene camera's frame on it.
         const QSizeF project(request.projectSize);
         QMatrix4x4 unit;

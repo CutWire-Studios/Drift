@@ -6,8 +6,10 @@
 #include "core/base/Time.h"
 #include "ui/preview/PreviewBox.h"
 
+#include <QColor>
 #include <QHash>
 #include <QMatrix4x4>
+#include <QPointer>
 #include <QObject>
 #include <functional>
 #include <QPointF>
@@ -25,7 +27,12 @@ namespace drift::snap {
 struct PlacedClip;
 }
 namespace drift::gizmo {
+struct DragResult;
 struct View;
+enum class Tool;
+}
+namespace drift::scenegraph {
+class SceneGraphSession;
 }
 
 // The preview area's editor state and the maths its overlays run on: the free 3D viewpoint of the
@@ -77,6 +84,12 @@ class PreviewController : public QObject
     Q_PROPERTY(bool recording READ recording NOTIFY recordingChanged FINAL)
     // 0..1: how far a finished recording is thinned; 0 keeps every frame's key.
     Q_PROPERTY(double recordSmoothing READ recordSmoothing WRITE setRecordSmoothing NOTIFY recordingChanged FINAL)
+    // What the user should know about the gizmo of the scene graph node that is selected: that a wire sets
+    // the value the tool would change, or that the node is shown more than once. Empty for nothing.
+    Q_PROPERTY(QString sceneNodeNote READ sceneNodeNote NOTIFY sceneNodeChanged FINAL)
+    // The outline of what the selected scene graph nodes make, in the editor viewport. The panel sets it
+    // from the theme.
+    Q_PROPERTY(QColor nodeOutlineColor READ nodeOutlineColor WRITE setNodeOutlineColor NOTIFY nodeOutlineColorChanged FINAL)
     // Orbit about the selection's centre when something is selected, else about the view's target.
     Q_PROPERTY(bool orbitAroundSelection READ orbitAroundSelection WRITE setOrbitAroundSelection NOTIFY navigationChanged FINAL)
     // While looking through the scene camera, orbit/pan/dolly move the camera clip rather than
@@ -159,6 +172,9 @@ public:
     Q_INVOKABLE void puppet(double seconds, double moveX, double moveY, double grow, double turn);
     QString flyLook() const { return m_flyLook; }
     void setFlyLook(const QString &look);
+    QString sceneNodeNote() const;
+    QColor nodeOutlineColor() const { return m_nodeOutlineColor; }
+    void setNodeOutlineColor(const QColor &color);
     bool orbitAroundSelection() const { return m_orbitAroundSelection; }
     void setOrbitAroundSelection(bool on);
     bool lockCameraToView() const { return m_lockCameraToView; }
@@ -225,6 +241,11 @@ public:
     // turned as the camera is, which gizmoGeometry/Pick/applyGizmoDrag move and turn. Empty for the
     // Camera viewport (kind then empty).
     Q_INVOKABLE drift::PreviewBox cameraBox(int viewport) const;
+    // In the editor viewport, the selected Transform node of the open scene graph as a gizmo box (kind
+    // "sceneNode"), when the selected clip shows that scene. gizmoGeometry/Pick/applyGizmoDrag move, turn
+    // and scale the node through it, in the graph or, for an exposed input, in the clip. Kind is empty
+    // when there is none.
+    Q_INVOKABLE drift::PreviewBox sceneNodeBox(int viewport) const;
     // True while a camera clip covers the playhead: the grips have to be drawn through the camera
     // rather than straight onto the canvas.
     Q_INVOKABLE bool cameraActive() const;
@@ -363,7 +384,14 @@ public:
     // is placed by its own perspective.
     bool boxView(const drift::PreviewBox &box, QMatrix4x4 *view, int viewport) const;
 
+    // The drag in flight was cancelled: takes back what it did to a scene graph. The clips are
+    // AppController's.
+    void revertNodeDrag();
+
 signals:
+    // sceneNodeBox() or sceneNodeNote() may have changed.
+    void sceneNodeChanged();
+    void nodeOutlineColorChanged();
     void viewport3dOpenChanged();
     // MCP or another non-UI caller wants a 3D viewport on screen.
     void viewport3dRequested();
@@ -426,8 +454,30 @@ private:
     bool selectionIsPathShape() const;
     void updateHandlesVisible();
     void refreshOutliner();
+    // Follows the scene graph the user has open.
+    void watchSceneGraph();
+    // The selected clip when it shows the open scene graph at the playhead, else null.
+    const drift::Clip *sceneGraphClip() const;
+    // sceneNodeBox(), with sceneNodeNote() in `note`.
+    drift::PreviewBox selectedNodeBox(QString *note) const;
+    drift::PreviewBox applyNodeDrag(const drift::PreviewBox &start, drift::gizmo::Tool tool,
+                                    const drift::gizmo::DragResult &result);
 
     AppController &m_app;
+    QPointer<drift::scenegraph::SceneGraphSession> m_scene; // watched; its service owns it
+    // The report of the clip's scene that the overlay has last seen.
+    quint64 m_nodeSceneSerial = 0;
+    QColor m_nodeOutlineColor;
+    // One preview drag: what it has to undo in the graph, once it has written there.
+    struct NodeDrag {
+        QString packageId;
+        QString node;
+        QVariantMap inputs;
+        QString key;
+        bool refused = false;
+    };
+    NodeDrag m_nodeDrag;
+    int m_nodeDragSerial = 0;
     // The editor viewport's own state; the Camera viewport has none, it is the scene camera.
     struct ViewportState {
         drift::EditorView3d view;

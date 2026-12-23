@@ -1233,6 +1233,8 @@ add_library(driftengine ${DRIFT_LIB_TYPE}
     src/engine/render3d/procedural/ProceduralRequest.h
     src/engine/render3d/procedural/ProceduralClipRenderer.h
     src/engine/render3d/procedural/ProceduralClipRenderer.cpp
+    src/engine/render3d/procedural/ProceduralTrace.h
+    src/engine/render3d/procedural/ProceduralTrace.cpp
     src/engine/render3d/procedural/GlProceduralRenderer.h
     src/engine/render3d/procedural/GlProceduralRenderer.cpp
     src/engine/render3d/procedural/GlProceduralTargets.h

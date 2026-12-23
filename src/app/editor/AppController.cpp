@@ -669,6 +669,7 @@ AppController::AppController(AssetLibrary *assetLibrary, QObject *parent)
     m_drag->setHooks({[this](const QString &undoText) { beginPreviewDrag(undoText); },
                       [this] { commitPreviewDrag(); },
                       [this] { cancelPreviewDrag(); }});
+    connect(m_drag, &drift::manip::DragSession::cancelled, m_preview, &PreviewController::revertNodeDrag);
     m_preferences = new PreferencesController(this);
     connect(m_preferences, &PreferencesController::restartNoticeRequested, this,
             [this](const QString &text) {

@@ -98,6 +98,8 @@ A package with a `scene.json` was built from nodes: Drift writes `main.lua` and 
 
 An edit of the graph shows in the preview at once and is written to the files a moment later, and in any case before the project is saved, exported or closed. A graph that does not run is kept in `scene.json` while `main.lua` stays at the last version that worked. When the files turn out to have been edited by something else, the edit on disk is kept: Drift never overwrites it unless you restore the script from the graph. Converting to a script deletes `scene.json` and keeps `main.lua`.
 
+Selecting a node outlines what it makes in the 3D viewport, when the clip that is selected shows the scene at the playhead. A selected Transform node also gets the viewport's gizmo: Move, Rotate and Scale change its inputs, and an input that is exposed as a parameter changes on the clip instead. An input that a wire sets has no handles. A node whose result is used in several places is moved on its first copy, and the others follow. A scene with its own camera has no gizmo and no outline, since it is not placed in the viewport's world. Deselect the node to get the clip's gizmo back.
+
 The graph of a package that waits for [permission to run](#permission-to-run) can be looked at but not edited. That goes for one of your own too when any of its files was changed outside Drift: unsaved edits of the graph wait until you choose "Run scene code".
 
 Tools build graphs with `list_scene_nodes`, `scene_graph_update`, `scene_graph_get` and `scene_to_script`; see [MCP.md](MCP.md#scene-graph).
