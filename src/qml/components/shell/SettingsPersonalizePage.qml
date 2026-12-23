@@ -79,7 +79,7 @@ SettingsPage {
     SettingsRow {
         title: qsTr("Working with AI agents")
         searchId: "personalize-agentic-use"
-        description: qsTr("None hides the AI and Procedural workspaces and the Ask button in the header.")
+        description: qsTr("None hides the AI and 3D scene maker workspaces and the Ask button in the header.")
         keywords: "agentic assistant ai ask mcp claude automation"
         query: page.query
 

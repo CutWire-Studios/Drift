@@ -8,7 +8,7 @@ PanelFrame {
     id: root
     SearchAnchor {
         searchId: "procedural-params-panel"
-        title: qsTr("Procedural parameters panel")
+        title: qsTr("3D scene parameters panel")
         keywords: "procedural params seed package keyframe"
     }
 
@@ -40,7 +40,7 @@ PanelFrame {
         width: Math.min(parent.width - Theme.spacing3xl, 280)
         visible: !root.hasProcedural
         compact: true
-        title: qsTr("Select a procedural clip")
-        hint: qsTr("Pick a Procedural 3D clip on the timeline to edit its parameters here.")
+        title: qsTr("Select a 3D scene")
+        hint: qsTr("Pick a 3D scene on the timeline to edit its parameters here.")
     }
 }

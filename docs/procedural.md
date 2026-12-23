@@ -2,13 +2,15 @@
 
 A Procedural clip is a whole 3D scene built from code. A Lua script builds meshes, lights and optionally a camera for every frame, and shaders you write in GLSL draw them. There is no default material: a package always carries its own shaders. The clip goes on a graphic (Shape) track and behaves like any 3D layer: it occludes and is occluded by other 3D clips, and the orbit view in the 3D workspace shows it as world geometry.
 
+In the editor a procedural clip is shown as a "3D scene" and its workspace as "3D scene maker"; ids, file names and MCP names keep `procedural`.
+
 This file is also what the MCP tool `procedural_authoring_guide` returns, so what you read here is what an agent reads.
 
 Contents: [package layout](#package-layout), [where packages live](#where-packages-live), [the manifest](#the-manifest), [Lua API](#lua-api-v1), [assets and includes](#assets-textures-and-includes), [budgets](#budgets), [determinism](#determinism), [performance](#performance), [the shader contract](#shader-contract), [passes, targets and HDR](#passes-targets-and-hdr), [shadows](#shadows), [motion blur](#motion-blur), [recipes](#recipes), [raymarching](#raymarching-with-gl_fragdepth), [worked example](#worked-example), [MCP workflow](#mcp-workflow).
 
 ## Package layout
 
-A package is a folder. `create_procedural` and the Procedural workspace write it into the open project, as `procedurals/<slug>/` (see [where packages live](#where-packages-live)):
+A package is a folder. `create_procedural` and the 3D scene maker workspace write it into the open project, as `procedurals/<slug>/` (see [where packages live](#where-packages-live)):
 
 ```
 procedural.json   manifest (required)
@@ -29,7 +31,7 @@ Your packages belong to the project that uses them. They are saved inside it, so
 - a project folder (`.driftproj`) keeps them in its own `procedurals/<slug>/`;
 - a `.drift` file carries them inside, and unpacks them into Drift's own folder for that project while it is open. A project you have not saved yet uses the same place.
 
-The library, `<AppData>/procedurals/<slug>/`, is for packages you want in every project. "Save to library" in the Procedural workspace, or `save_procedural_to_library`, copies a package there. Placing a library package copies it into the project, and from then on the two are separate: editing it in the project does not change the library, and saving it to the library again asks before it replaces a different version. Packages from add-ons and those shipped with Drift are not copied; the project records which add-on it needs.
+The library, `<AppData>/procedurals/<slug>/`, is for packages you want in every project. "Save to library" in the 3D scene maker workspace, or `save_procedural_to_library`, copies a package there. Placing a library package copies it into the project, and from then on the two are separate: editing it in the project does not change the library, and saving it to the library again asks before it replaces a different version. Packages from add-ons and those shipped with Drift are not copied; the project records which add-on it needs.
 
 Where a project and the library have the same id, the project's package is used. A project made before Drift kept packages in projects gets a copy of the library packages it uses when it is opened. Its library originals are not changed.
 
@@ -1049,4 +1051,4 @@ void main()
 5. `update_procedural({id, files, edits, manifest, remove_files, assets})` iterates; only the files you pass change, `assets` adds or replaces, `remove_files` deletes shaders, `.glsl` files and assets. `edits` is `[{file, old, new}]`, exact-string replacements applied after `files`; each `old` must match exactly once, otherwise nothing is written and the error names the file and edit index. Use it for small fixes instead of resending the script. `get_procedural_source` reads any package, bundled ones included, to fork (assets are listed by name and size, not returned); `delete_procedural` removes a user package: the project's copy, or the library's when the project has none. Updating a library package changes a copy in the project.
 6. `save_procedural_to_library({id, overwrite?})` copies a project's package to the library for other projects. It fails with `exists` when the library has a different version, unless `overwrite` is true. `list_procedurals` reports each user package's `scope`, `project` or `library`.
 
-When the script reports an error the clip renders nothing, and the message is shown in the Procedural workspace console and in `evaluate_procedural`. A clip whose package is missing keeps its data and shows a warning badge.
+When the script reports an error the clip renders nothing, and the message is shown in the 3D scene maker console and in `evaluate_procedural`. A clip whose package is missing keeps its data and shows a warning badge.
