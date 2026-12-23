@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/gpu/GlRuntime.h"
+#include "engine/render3d/scene/GlSceneLights.h"
 
 #include <QMatrix4x4>
 #include <QOpenGLExtraFunctions>
@@ -28,12 +29,16 @@ namespace drift::gl {
 // The scene's passes run around the main one (ProceduralScene::passes). Every framebuffer holds
 // premultiplied colour with the picture's top row first, and that is what "@name" and "@main" sample.
 //
+// `sceneLights` lights the shaders that use <drift/lighting.glsl> with the Light clips of the timeline.
+// With Replace every shader finds u_lightCount at 0.
+//
 // Invalid on failure, which the compositor reads as "draw nothing". Shader compile failures are
 // recorded in ProceduralDiagnostics. GL thread only.
 GlTarget drawProceduralClip(GlRuntime &rt, QOpenGLExtraFunctions *gl, const ProceduralRequest &request,
                             const QSize &canvasSize, const QMatrix4x4 &viewProjection,
                             GlTarget *depthOut = nullptr,
-                            const std::array<float, 3> &globalAudio = {});
+                            const std::array<float, 3> &globalAudio = {},
+                            const SceneLightInput &sceneLights = {});
 
 // One instant of a motion blurred clip's shutter.
 struct ProceduralMotionSample
@@ -43,6 +48,7 @@ struct ProceduralMotionSample
     // Moves the finished picture on the canvas (canvas px), relative to where the compositor puts
     // the clip: what carries a picture as a whole, such as the clip's in and out animation.
     QTransform placement;
+    QMatrix4x4 toLights; // SceneLightInput's, at this instant
 };
 
 // drawProceduralClip averaged over `samples` (4, 8 or 16, spread evenly over the shutter), in
@@ -51,11 +57,13 @@ struct ProceduralMotionSample
 // with the pixels around it just in front of the far plane so the blur there survives the depth test.
 //
 // Each sample is drawn at canvas resolution, shifted by a fraction of a pixel of its own, so the
-// average is antialiased as the supersampled single draw is.
+// average is antialiased as the supersampled single draw is. The lights of `sceneLights` stay where the
+// frame has them; how each sample lies to them is its own `toLights`.
 GlTarget drawProceduralMotion(GlRuntime &rt, QOpenGLExtraFunctions *gl, const ProceduralRequest &centre,
                               const std::vector<ProceduralMotionSample> &samples, const QSize &canvasSize,
                               const QMatrix4x4 &viewProjection, GlTarget *depthOut = nullptr,
-                              const std::array<float, 3> &globalAudio = {});
+                              const std::array<float, 3> &globalAudio = {},
+                              const SceneLightInput &sceneLights = {});
 
 void destroyGlProcedurals(GlRuntime &rt, QOpenGLExtraFunctions *gl);
 

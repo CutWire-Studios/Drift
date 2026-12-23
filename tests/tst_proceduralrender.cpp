@@ -14,10 +14,12 @@
 #include "engine/render3d/procedural/ProceduralRequest.h"
 #include "engine/render3d/scene/EditorView3d.h"
 #include "engine/render3d/scene/SceneCamera3d.h"
+#include "engine/render3d/scene/SceneLights.h"
 #include "engine/render3d/scene/ShadowMaps.h"
 
 #include <QCryptographicHash>
 #include <QMatrix4x4>
+#include <QRegularExpression>
 #include <QTemporaryDir>
 
 #include <cmath>
@@ -453,7 +455,14 @@ struct Stage
     using Draw = std::function<gl::GlTarget(gl::GlRuntime &, QOpenGLExtraFunctions *, const ProceduralRequest &,
                                             const QSize &, const QMatrix4x4 &, gl::GlTarget *, const std::array<float, 3> &)>;
 
-    Shot render(bool wantDepth = false, const Draw &draw = gl::drawProceduralClip) const
+    static gl::GlTarget plainDraw(gl::GlRuntime &rt, QOpenGLExtraFunctions *f, const ProceduralRequest &request,
+                                  const QSize &canvas, const QMatrix4x4 &viewProjection, gl::GlTarget *depth,
+                                  const std::array<float, 3> &audio)
+    {
+        return gl::drawProceduralClip(rt, f, request, canvas, viewProjection, depth, audio);
+    }
+
+    Shot render(bool wantDepth = false, const Draw &draw = plainDraw) const
     {
         Shot shot;
         const ProceduralRequest r = finished();
@@ -482,12 +491,51 @@ Shot renderMotion(const Stage &centre, const std::vector<Stage> &samples, bool w
         requests.push_back(stage.finished());
     std::vector<gl::ProceduralMotionSample> motion;
     for (size_t i = 0; i < samples.size(); ++i)
-        motion.push_back({&requests[i], samples[i].viewProjection, placement});
+        motion.push_back({&requests[i], samples[i].viewProjection, placement, {}});
     return centre.render(wantDepth, [&](gl::GlRuntime &rt, QOpenGLExtraFunctions *f, const ProceduralRequest &request,
                                         const QSize &canvas, const QMatrix4x4 &viewProjection, gl::GlTarget *depth,
                                         const std::array<float, 3> &audio) {
         return gl::drawProceduralMotion(rt, f, request, motion, canvas, viewProjection, depth, audio);
     });
+}
+
+// `light` of a script as a Light clip hands it to the renderer.
+SceneLight sceneLight(const ProceduralLight &light)
+{
+    SceneLight out;
+    out.type = light.type == ProceduralLight::Type::Point         ? LightType::Point
+               : light.type == ProceduralLight::Type::Directional ? LightType::Directional
+                                                                  : LightType::Spot;
+    out.pos = QVector3D(light.pos[0], light.pos[1], light.pos[2]);
+    out.dir = QVector3D(light.dir[0], light.dir[1], light.dir[2]).normalized();
+    const auto linear = [](float c) { return c <= 0.04045f ? c / 12.92f : std::pow((c + 0.055f) / 1.055f, 2.4f); };
+    out.color = QVector3D(linear(light.color[0]), linear(light.color[1]), linear(light.color[2])) * light.intensity;
+    out.range = light.range;
+    out.cosOuter = std::cos(light.cone);
+    out.cosInner = std::max(std::cos(light.cone * 0.8f), out.cosOuter + 1e-4f);
+    return out;
+}
+
+QImage renderLit(const Stage &stage, const SceneLights &lights, SceneLighting mode, const QMatrix4x4 &toLights = {})
+{
+    return stage.render(false, [&](gl::GlRuntime &rt, QOpenGLExtraFunctions *f, const ProceduralRequest &request,
+                                   const QSize &canvas, const QMatrix4x4 &viewProjection, gl::GlTarget *depth,
+                                   const std::array<float, 3> &audio) {
+        return gl::drawProceduralClip(rt, f, request, canvas, viewProjection, depth, audio, {&lights, toLights, mode});
+    }).color;
+}
+
+// The compiled programs of the package `sourceHash`, and whether each is a scene-lit variant.
+QStringList programsOf(const QString &sourceHash)
+{
+    QStringList out;
+    gl::runtime().exec([&] {
+        for (const auto &[key, program] : gl::runtime().userPrograms) {
+            if (key.startsWith(sourceHash + QLatin1Char('/')))
+                out << key.mid(sourceHash.size() + 1);
+        }
+    });
+    return out;
 }
 
 // Runs `test` with half-float targets, where there are any, and without.
@@ -779,6 +827,12 @@ private slots:
     void entryTransformUploadsNothing();
     void traceIsNotDrawn();
     void lightingInclude();
+    void lightingIncludeIsUnchangedWithoutSceneLights();
+    void sceneLightsShineAsTheScripts_data();
+    void sceneLightsShineAsTheScripts();
+    void sceneLightVariantsAreCompiledOnDemand();
+    void brokenSceneLightVariantFallsBack();
+    void motionSamplesKeepTheirOwnLightSpace();
     void packageWithoutShaders();
 };
 
@@ -1337,7 +1391,7 @@ void TestProceduralRender::glStateIsRestored()
         gl::GlTarget out = gl::drawProceduralClip(rt, f, request, stage.canvas, stage.viewProjection);
         const QVector<GLint> after = snapshot();
         rt.releaseTarget(std::move(out));
-        const std::vector<gl::ProceduralMotionSample> samples(8, {&request, stage.viewProjection, QTransform()});
+        const std::vector<gl::ProceduralMotionSample> samples(8, {&request, stage.viewProjection, {}, {}});
         out = gl::drawProceduralMotion(rt, f, request, samples, stage.canvas, stage.viewProjection);
         const QVector<GLint> afterMotion = snapshot();
         const bool motionDrew = out.isValid();
@@ -2686,6 +2740,207 @@ void main()
     check(0.15);
     stage.scene.environment.intensity = 2.f;
     check(0.3);
+}
+
+void TestProceduralRender::lightingIncludeIsUnchangedWithoutSceneLights()
+{
+    const auto expanded =
+        ProceduralIncludes::expand(QStringLiteral("#include <drift/lighting.glsl>\n"), QStringLiteral("x.frag"), {});
+    QVERIFY(expanded.has_value());
+    QString source = expanded->source;
+    static const QRegularExpression blocks(QStringLiteral("#ifdef DRIFT_SCENE_LIGHTS\n.*?#endif\n"),
+                                           QRegularExpression::DotMatchesEverythingOption);
+    QCOMPARE(source.count(blocks), 2);
+    source.remove(blocks);
+    // What the include was before scene lights existed. A clip no Light clip reaches must keep its picture
+    // to the bit, so a change that alters this text is a change to every released 3D scene.
+    QCOMPARE(QCryptographicHash::hash(source.toUtf8(), QCryptographicHash::Sha256).toHex(),
+             QByteArray("806e91d6ae1af397e5a8963da03a73336d704644d316cb6bed48636e6e879333"));
+}
+
+void TestProceduralRender::sceneLightsShineAsTheScripts_data()
+{
+    QTest::addColumn<int>("type");
+    QTest::addColumn<float>("range");
+    QTest::newRow("point") << int(ProceduralLight::Type::Point) << 0.f;
+    QTest::newRow("point with a range") << int(ProceduralLight::Type::Point) << 140.f;
+    QTest::newRow("directional") << int(ProceduralLight::Type::Directional) << 0.f;
+    QTest::newRow("spot") << int(ProceduralLight::Type::Spot) << 0.f;
+    QTest::newRow("spot with a range") << int(ProceduralLight::Type::Spot) << 160.f;
+}
+
+void TestProceduralRender::sceneLightsShineAsTheScripts()
+{
+    QFETCH(int, type);
+    QFETCH(float, range);
+    ProceduralLight light;
+    light.type = ProceduralLight::Type(type);
+    light.pos = {50, 20, -70};
+    light.dir = {30, 25, 70};
+    light.color = {1.f, 0.8f, 0.4f};
+    light.intensity = 0.8f;
+    light.range = range;
+    light.cone = 0.5f;
+    ProceduralLight own;
+    own.type = ProceduralLight::Type::Directional;
+    own.dir = {-1, 0, 1};
+    own.color = {0.2f, 0.3f, 0.6f};
+    SceneLights lights;
+    lights.lights.append(sceneLight(light));
+
+    for (const char *material : {"drift.pbr', {roughness = 0.4}", "drift.pbr', {roughness = 0.6, metallic = 1}", "drift.toon'"}) {
+        Stage stage;
+        play(stage, std::string("scene:add(geo.sphere(35, 48, 24):transform(mat.translate(80, 45, 0)), '") + material + ")");
+        const auto withScript = [&](std::vector<ProceduralLight> scripted) {
+            Stage s = stage;
+            s.scene.lights = std::move(scripted);
+            return s;
+        };
+        const QImage dark = stage.render().color;
+        const QImage expected = withScript({light}).render().color;
+        QVERIFY(differing(dark, expected, 8) > 500);
+        // Two roundings of the same number, and a toon step may move by a pixel.
+        const int stray = QByteArrayView(material).startsWith("drift.toon") ? 20 : 0;
+        const auto matches = [&](const QImage &got, const QImage &want) {
+            const int count = differing(got, want, 2);
+            if (count > stray)
+                qWarning("%s: %d pixels differ", material, count);
+            return count <= stray;
+        };
+        QVERIFY(matches(renderLit(stage, lights, SceneLighting::Add), expected));
+        // Beside a light of the script's, or in its place.
+        const QImage both = withScript({own, light}).render().color;
+        QVERIFY(differing(both, expected, 8) > 200);
+        QVERIFY(matches(renderLit(withScript({own}), lights, SceneLighting::Add), both));
+        QVERIFY(matches(renderLit(withScript({own}), lights, SceneLighting::Replace), expected));
+        // At intensity 0 the script's lights are all there is.
+        SceneLights out = lights;
+        out.lights[0].color = {};
+        QVERIFY(matches(renderLit(withScript({own}), out, SceneLighting::Add), withScript({own}).render().color));
+    }
+}
+
+void TestProceduralRender::sceneLightVariantsAreCompiledOnDemand()
+{
+    gl::runtime().exec([] { gl::runtime().userPrograms.clear(); });
+    Stage stage;
+    play(stage, "scene:add(geo.sphere(30, 24, 12):transform(mat.translate(50, 45, 0)), 'drift.pbr')\n"
+                "scene:add(geo.sphere(20, 24, 12):transform(mat.translate(120, 45, 0)), 'drift.unlit')");
+    stage.request.sourceHash = "tst_proceduralrender-variants";
+    const QString package = QString::fromStdString(stage.request.sourceHash);
+    stage.scene.meshes.push_back(flat(rect(0, 0, 20, 20), {1, 0, 0, 1}));
+
+    const QImage before = stage.render().color;
+    QCOMPARE(programsOf(QStringLiteral("drift")), (QStringList{"drift.pbr", "drift.unlit"}));
+    QCOMPARE(programsOf(package), QStringList{"flat"});
+
+    ProceduralLight light;
+    light.pos = {50, 45, -90};
+    SceneLights lights;
+    lights.lights.append(sceneLight(light));
+    const QImage lit = renderLit(stage, lights, SceneLighting::Add);
+    QVERIFY(differing(before, lit, 8) > 500);
+    // The two that take no light are the programs they were.
+    QCOMPARE(programsOf(QStringLiteral("drift")), (QStringList{"drift.pbr", "drift.pbr+scene", "drift.unlit"}));
+    QCOMPARE(programsOf(package), QStringList{"flat"});
+    VERIFY_PIXEL(lit, QPoint(10, 10), 255, 0, 0, 255);
+    QCOMPARE(lit.pixel(120, 45), before.pixel(120, 45));
+    // And the plain programs were left as they are.
+    QCOMPARE(stage.render().color, before);
+
+    // Lit from the first frame on, a shader costs one compile either way.
+    gl::runtime().exec([] { gl::runtime().userPrograms.clear(); });
+    QCOMPARE(renderLit(stage, lights, SceneLighting::Add), lit);
+    QCOMPARE(programsOf(QStringLiteral("drift")), (QStringList{"drift.pbr+scene", "drift.unlit"}));
+    QCOMPARE(programsOf(package), QStringList{"flat"});
+}
+
+void TestProceduralRender::brokenSceneLightVariantFallsBack()
+{
+    // Its own name for a function that only the variant brings along.
+    const QString frag = QStringLiteral(R"(#version 330 core
+#include <drift/lighting.glsl>
+in vec3 v_world;
+out vec4 fragColor;
+vec3 driftSceneLightSum(vec3 p) { return p; }
+void main()
+{
+    vec3 n = vec3(0.0, 0.0, -1.0);
+    vec3 diffuse;
+    vec3 specular;
+    driftLights(v_world, n, n, vec3(0.0), 1.0, diffuse, specular);
+    fragColor = vec4(driftStore(diffuse) + driftSceneLightSum(vec3(0.0)), 1.0);
+}
+)");
+    const auto expanded = ProceduralIncludes::expand(frag, QStringLiteral("own.frag"), {});
+    QVERIFY(expanded.has_value());
+    Stage stage;
+    stage.request.sourceHash = "tst_proceduralrender-broken";
+    stage.request.shaders.insert(QStringLiteral("own"), {kWorldVert, expanded->source, {}, expanded->files});
+    ProceduralLight light = sun({0, 0, 1});
+    light.shadow.enabled = false;
+    light.color = {0.5f, 0.25f, 0.f};
+    stage.scene.lights = {light};
+    stage.scene.meshes = {entry(rect(0, 0, 160, 90), "own")};
+    const QImage plain = stage.render().color;
+    VERIFY_PIXEL(plain, QPoint(80, 45), 128, 64, 0, 255);
+    const ProceduralDiagnostics &diagnostics = ProceduralDiagnostics::shared();
+    QVERIFY(diagnostics.sceneLightsWarning(stage.request.sourceHash).empty());
+
+    light.color = {1, 1, 1};
+    SceneLights lights;
+    lights.lights.append(sceneLight(light));
+    // With its own lights on, since none of the scene's can take their place.
+    for (int frame = 0; frame < 2; ++frame) {
+        gl::runtime().exec([] { gl::runtime().userPrograms.clear(); });
+        QCOMPARE(renderLit(stage, lights, SceneLighting::Replace), plain);
+    }
+    const std::string warning = diagnostics.sceneLightsWarning(stage.request.sourceHash);
+    QVERIFY2(QString::fromStdString(warning).contains(QLatin1String("driftSceneLightSum")), warning.c_str());
+    // The shader itself is fine.
+    const auto shaders = diagnostics.shaders(stage.request.sourceHash);
+    QVERIFY(shaders.at("own").ok && shaders.at("own:sceneLights").ok);
+    // Tried once: the failed variant stays in the cache beside the plain program.
+    QCOMPARE(programsOf(QString::fromStdString(stage.request.sourceHash)), (QStringList{"own", "own+scene"}));
+}
+
+void TestProceduralRender::motionSamplesKeepTheirOwnLightSpace()
+{
+    // A wall that a transform layer carries past a spot, seen by a camera that goes with it: the wall holds
+    // still in the picture and the light moves over it.
+    Stage stage;
+    play(stage, "scene:environment{intensity = 0}\n"
+                "scene:add(geo.grid(160, 90):transform(mat.translate(80, 45, 0)), 'drift.pbr', {roughness = 1})");
+    ProceduralLight light = lamp({80, 45, -100}, {0, 0, 1}, 0.1f);
+    SceneLights lights;
+    lights.lights.append(sceneLight(light));
+    std::vector<QMatrix4x4> spaces(4);
+    for (int i = 0; i < 4; ++i)
+        spaces[size_t(i)].translate(float(i) * 30.f - 45.f, 0.f);
+
+    const ProceduralRequest request = stage.finished();
+    std::vector<gl::ProceduralMotionSample> samples;
+    for (const QMatrix4x4 &space : spaces)
+        samples.push_back({&request, stage.viewProjection, {}, space});
+    const QImage blurred = stage.render(false, [&](gl::GlRuntime &rt, QOpenGLExtraFunctions *f,
+                                                   const ProceduralRequest &centre, const QSize &canvas,
+                                                   const QMatrix4x4 &viewProjection, gl::GlTarget *depth,
+                                                   const std::array<float, 3> &audio) {
+        return gl::drawProceduralMotion(rt, f, centre, samples, canvas, viewProjection, depth, audio,
+                                        {&lights, {}, SceneLighting::Add});
+    }).color;
+    std::vector<QImage> stills;
+    for (const QMatrix4x4 &space : spaces)
+        stills.push_back(renderLit(stage, lights, SceneLighting::Add, space));
+    for (const int x : {35, 65, 80, 95, 125}) {
+        double sum = 0.0;
+        for (const QImage &still : stills)
+            sum += still.pixelColor(x, 45).red() / 4.0;
+        const int got = blurred.pixelColor(x, 45).red();
+        QVERIFY2(std::abs(got - sum) <= 3.0, qPrintable(QStringLiteral("x %1: %2, samples %3").arg(x).arg(got).arg(sum)));
+    }
+    // Each sample lights one of the four spots, and none lights the middle.
+    QVERIFY(blurred.pixelColor(35, 45).red() > 50 && blurred.pixelColor(80, 45).red() < 10);
 }
 
 void TestProceduralRender::packageWithoutShaders()

@@ -231,14 +231,14 @@ bool storesLinear(GlRuntime &rt, const ProceduralOutput &output)
 }
 
 // Lights are written in the script's space, so they travel with the scene when the clip moves it.
-void setLights(QOpenGLShaderProgram *program, const ProceduralScene &scene, const QMatrix4x4 &model)
+void setLights(QOpenGLShaderProgram *program, const ProceduralScene &scene, const QMatrix4x4 &model, bool on)
 {
     QVector3D positions[kMaxLights];
     QVector3D directions[kMaxLights];
     QVector3D colors[kMaxLights];
     QVector3D linearColors[kMaxLights];
     QVector3D params[kMaxLights];
-    const int count = int(std::min<size_t>(scene.lights.size(), kMaxLights));
+    const int count = on ? int(std::min<size_t>(scene.lights.size(), kMaxLights)) : 0;
     for (int i = 0; i < count; ++i) {
         const ProceduralLight &light = scene.lights[size_t(i)];
         positions[i] = model.map(QVector3D(light.pos[0], light.pos[1], light.pos[2]));
@@ -397,6 +397,8 @@ struct ClipDraw
     const ProceduralScene &scene;
     QString sourceHash;
     TimeUs frameTimeUs; // the frame u_frameIndex counts: request.sourceTimeUs but in a motion blur sample
+    const SceneLightInput &sceneLights;
+    SceneLightUniforms sceneUniforms;
     PipelineAux aux{};
     drift::GpuEffectDefinition packageUniforms{};
     QMatrix4x4 model{};
@@ -591,8 +593,19 @@ void drawEntries(ClipDraw &draw, const PassCamera &camera, const PassSurface &su
         const bool builtin = drift::isBuiltinShaderName(entry.shader);
         static const QString kBuiltinHash = QStringLiteral("drift");
         QString log;
-        const UserProgram *user =
-            rt.compileUserProgram(builtin ? kBuiltinHash : draw.sourceHash, shaderName, pair->vert, pair->frag, &log);
+        const QString &programHash = builtin ? kBuiltinHash : draw.sourceHash;
+        const bool sceneLit = draw.sceneLights.lit();
+        const UserProgram *user = rt.compileUserProgram(programHash, shaderName, pair->vert, pair->frag, &log, sceneLit);
+        bool ownLights = draw.sceneLights.keepsOwnLights();
+        if (!user && sceneLit) {
+            const std::string variantLog = log.toStdString();
+            user = rt.compileUserProgram(programHash, shaderName, pair->vert, pair->frag, &log);
+            // A shader that fails either way has nothing to do with the lights.
+            if (user) {
+                ownLights = true;
+                drift::ProceduralDiagnostics::shared().setSceneLightsWarning(request.sourceHash, entry.shader, variantLog);
+            }
+        }
         if (!user) {
             if (builtin)
                 drift::ProceduralDiagnostics::shared().setShader(request.sourceHash, entry.shader, {false, log.toStdString()});
@@ -642,7 +655,9 @@ void drawEntries(ClipDraw &draw, const PassCamera &camera, const PassSurface &su
                                  QVector2D(float(surface.resolution.width()), float(surface.resolution.height())));
         program->setUniformValue("u_floatBuffers", draw.floatBuffers ? 1.f : 0.f);
         program->setUniformValue("u_driftLinear", draw.linear ? 1.f : 0.f);
-        setLights(program, scene, draw.model);
+        setLights(program, scene, draw.model, ownLights);
+        if (sceneLit)
+            draw.sceneUniforms.set(program);
         setEnvironment(program, scene.environment);
         setMeshUniforms(gl, program, entry);
         const bool bindsTextures = draw.bindsTextures || builtin;
@@ -829,13 +844,16 @@ const std::array<float, 6> &meshBounds(ProceduralMeshGpu &gpu, const ProceduralM
 }
 
 // Fills draw.shadows, before any pass has run. Without a shadow light or anything to cast one it
-// allocates nothing; without an atlas the lights shine through everything.
+// allocates nothing; without an atlas the lights shine through everything. Nor does it with the script's
+// lights put out by the timeline's; a shader without a working scene-lit variant then shines unshadowed.
 void drawShadowMaps(ClipDraw &draw)
 {
     const ProceduralScene &scene = draw.scene;
     QOpenGLExtraFunctions *gl = draw.gl;
     QVarLengthArray<int, kMaxShadowLights> lights;
     QVarLengthArray<QRect, kMaxShadowLights> tiles;
+    if (!draw.sceneLights.keepsOwnLights())
+        return;
     const int lightCount = int(std::min<size_t>(scene.lights.size(), kMaxLights));
     for (int i = 0; i < lightCount && lights.size() < kMaxShadowLights; ++i) {
         const ProceduralLight &light = scene.lights[size_t(i)];
@@ -1267,6 +1285,7 @@ struct SceneDraw
     std::array<float, 3> globalAudio;
     TimeUs frameTimeUs;
     bool supersample;
+    SceneLightInput sceneLights;
     QPointF jitter{};             // canvas px
 };
 
@@ -1286,7 +1305,8 @@ GlTarget drawScene(GlRuntime &rt, QOpenGLExtraFunctions *gl, const SceneDraw &wh
     const int drawW = supersample ? outW * 2 : outW;
     const int drawH = supersample ? outH * 2 : outH;
 
-    ClipDraw draw{rt, gl, request, scene, QString::fromStdString(request.sourceHash), what.frameTimeUs};
+    ClipDraw draw{rt, gl, request, scene, QString::fromStdString(request.sourceHash), what.frameTimeUs,
+                  what.sceneLights, SceneLightUniforms(what.sceneLights)};
     draw.aux.frameRate = request.frameRate;
     draw.aux.globalAudio = what.globalAudio;
     draw.packageUniforms.regionParams = request.regionParams;
@@ -1480,14 +1500,14 @@ void destroyGlProcedurals(GlRuntime &rt, QOpenGLExtraFunctions *gl)
 
 GlTarget drawProceduralClip(GlRuntime &rt, QOpenGLExtraFunctions *gl, const ProceduralRequest &request,
                             const QSize &canvasSize, const QMatrix4x4 &viewProjection, GlTarget *depthOut,
-                            const std::array<float, 3> &globalAudio)
+                            const std::array<float, 3> &globalAudio, const SceneLightInput &sceneLights)
 {
     if (!gl || !request.scene || canvasSize.isEmpty() || request.scene->meshes.empty())
         return {};
     ++rt.procedurals.draws;
     GlTarget picture = drawScene(rt, gl,
                                  {request, canvasSize, viewProjection, globalAudio, request.sourceTimeUs,
-                                  supersampled(canvasSize)},
+                                  supersampled(canvasSize), sceneLights},
                                  depthOut);
     if (!picture.isValid())
         return {};
@@ -1497,7 +1517,7 @@ GlTarget drawProceduralClip(GlRuntime &rt, QOpenGLExtraFunctions *gl, const Proc
 GlTarget drawProceduralMotion(GlRuntime &rt, QOpenGLExtraFunctions *gl, const ProceduralRequest &centre,
                               const std::vector<ProceduralMotionSample> &samples, const QSize &canvasSize,
                               const QMatrix4x4 &viewProjection, GlTarget *depthOut,
-                              const std::array<float, 3> &globalAudio)
+                              const std::array<float, 3> &globalAudio, const SceneLightInput &sceneLights)
 {
     if (!gl || !centre.scene || canvasSize.isEmpty() || centre.scene->meshes.empty() || samples.empty())
         return {};
@@ -1506,7 +1526,8 @@ GlTarget drawProceduralMotion(GlRuntime &rt, QOpenGLExtraFunctions *gl, const Pr
     if (depthOut && !centre.ownCamera()) {
         // No sample sits at the middle of the shutter, and theirs are at half the resolution and
         // jittered, so the depth takes a draw of its own.
-        const SceneDraw still{centre, canvasSize, viewProjection, globalAudio, centre.sourceTimeUs, supersampled(canvasSize)};
+        const SceneDraw still{centre, canvasSize, viewProjection, globalAudio, centre.sourceTimeUs, supersampled(canvasSize),
+                              sceneLights};
         rt.releaseTarget(drawScene(rt, gl, still, depthOut));
     }
 
@@ -1523,7 +1544,8 @@ GlTarget drawProceduralMotion(GlRuntime &rt, QOpenGLExtraFunctions *gl, const Pr
                 const bool supersample = supersampled(canvasSize) && drawsLinesOrPoints(*sample.request->scene);
                 picture = drawScene(rt, gl,
                                     {*sample.request, canvasSize, sample.viewProjection, globalAudio,
-                                     centre.sourceTimeUs, supersample, sampleJitter(i, count)},
+                                     centre.sourceTimeUs, supersample,
+                                     {sceneLights.lights, sample.toLights, sceneLights.mode}, sampleJitter(i, count)},
                                     nullptr);
                 if (picture.width > canvasSize.width()) {
                     GlTarget small = downsampled(rt, gl, picture, canvasSize);

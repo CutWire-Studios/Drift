@@ -918,6 +918,7 @@ std::vector<drift::gl::ProceduralMotionSample> proceduralSamples(const GpuLayer 
         posed.viewProj = sample.pose.viewProj;
         posed.viewActive = sample.pose.viewActive;
         to.request = sample.request.get();
+        to.toLights = sample.toLights;
         to.viewProjection = layerViewProjection(posed, canvasSize);
         // Exactly the identity while the picture stays put, so it is not resampled.
         const QTransform placement = proceduralPlacement(layer, sample.pose, canvasSize);
@@ -1097,6 +1098,7 @@ GlTarget buildLayerTarget(GlRuntime &rt, QOpenGLExtraFunctions *gl, const GpuLay
         return {};
 
     GlTarget target;
+    const drift::gl::SceneLightInput sceneLights{layer.sceneLights.get(), layer.toLights, layer.sceneLighting};
     if (layer.model3d && layer.model3d->splat) {
         target = drift::gl::drawSplatClip(rt, gl, *layer.model3d, canvasSize,
                                           layerViewProjection(layer, canvasSize));
@@ -1113,8 +1115,9 @@ GlTarget buildLayerTarget(GlRuntime &rt, QOpenGLExtraFunctions *gl, const GpuLay
         GlTarget *depth = layer.depthOcclude ? modelDepth : nullptr;
         target = layer.proceduralMotion
                      ? drift::gl::drawProceduralMotion(rt, gl, *layer.procedural, proceduralSamples(layer, canvasSize),
-                                                       canvasSize, view, depth, audio)
-                     : drift::gl::drawProceduralClip(rt, gl, *layer.procedural, canvasSize, view, depth, audio);
+                                                       canvasSize, view, depth, audio, sceneLights)
+                     : drift::gl::drawProceduralClip(rt, gl, *layer.procedural, canvasSize, view, depth, audio,
+                                                     sceneLights);
     } else if (layer.nested) {
         target = nestedLayerTarget(rt, gl, *layer.nested);
     } else if (layer.video.isValid()) {
