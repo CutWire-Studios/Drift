@@ -240,9 +240,9 @@ Reading anything from `camera` marks the scene as camera-dependent: it is re-eva
 | call | result |
 |---|---|
 | `geo.grid(w, h, nx, ny)` | flat grid in the XY plane centred on the origin, facing -Z. `nx`, `ny` default to 1 |
-| `geo.box(w, h, d)` | box centred on the origin, 24 vertices |
+| `geo.box(w, h, d, nx, ny, nz)` | box centred on the origin. `nx`, `ny`, `nz` are the cells along each axis, default 1 (24 vertices); a box needs some to bend or twist |
 | `geo.sphere(r, seg, rings)` | UV sphere; defaults 32 and 16 |
-| `geo.cylinder(r, h, seg)` | capped cylinder; default 32 segments |
+| `geo.cylinder(r, h, seg, rings)` | capped cylinder along Y; default 32 segments. `rings` are the cells along its height, default 1 |
 | `geo.torus(R, r, seg, tube)` | torus around the Y axis; defaults 32 and 16 |
 | `geo.line(points)` | line strip through a table of vec3 or a vec3 buffer (2 or more points) |
 | `geo.points(n_or_buffer)` | `n` points at the origin, or one per element of a vec3 buffer |

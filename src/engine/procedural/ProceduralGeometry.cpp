@@ -1110,8 +1110,12 @@ int geoGrid(lua_State *L)
 int geoBox(lua_State *L)
 {
     const float hw = float(luaL_checknumber(L, 1)) * 0.5f, hh = float(luaL_checknumber(L, 2)) * 0.5f, hd = float(luaL_checknumber(L, 3)) * 0.5f;
-    needVertices(L, 24);
-    addWork(L, 24);
+    std::size_t cells[3];
+    for (int a = 0; a < 3; ++a)
+        cells[a] = std::size_t(optInt(L, 4 + a, 1, 1, 10000));
+    const std::size_t verts = 2 * ((cells[0] + 1) * (cells[1] + 1) + (cells[1] + 1) * (cells[2] + 1) + (cells[2] + 1) * (cells[0] + 1));
+    needVertices(L, verts);
+    addWork(L, verts);
     MeshUD *ud = newMesh(L);
     ProceduralMesh &m = *ud->own;
     struct Face { float n[3], u[3], v[3]; };
@@ -1123,14 +1127,21 @@ int geoBox(lua_State *L)
     const float half[3] = {hw, hh, hd};
     for (const Face &f : faces) {
         const std::uint32_t base = std::uint32_t(m.vertexCount());
-        for (int q = 0; q < 4; ++q) {
-            const float s = (q & 1) ? 1.f : -1.f, t = (q & 2) ? 1.f : -1.f;
-            float p[3];
-            for (int a = 0; a < 3; ++a)
-                p[a] = (f.n[a] + s * f.u[a] + t * f.v[a]) * half[a];
-            addVertex(m, p, f.n, (s + 1.f) * 0.5f, (t + 1.f) * 0.5f);
-        }
-        m.indices.insert(m.indices.end(), {base, base + 1, base + 2, base + 2, base + 1, base + 3});
+        const auto along = [&](const float *axis) { return std::uint32_t(cells[axis[0] != 0.f ? 0 : axis[1] != 0.f ? 1 : 2]); };
+        const std::uint32_t nu = along(f.u), nv = along(f.v);
+        for (std::uint32_t j = 0; j <= nv; ++j)
+            for (std::uint32_t i = 0; i <= nu; ++i) {
+                const float s = 2.f * float(i) / float(nu) - 1.f, t = 2.f * float(j) / float(nv) - 1.f;
+                float p[3];
+                for (int a = 0; a < 3; ++a)
+                    p[a] = (f.n[a] + s * f.u[a] + t * f.v[a]) * half[a];
+                addVertex(m, p, f.n, (s + 1.f) * 0.5f, (t + 1.f) * 0.5f);
+            }
+        for (std::uint32_t j = 0; j < nv; ++j)
+            for (std::uint32_t i = 0; i < nu; ++i) {
+                const std::uint32_t a = base + j * (nu + 1) + i, b = a + 1, c = a + nu + 1, d = c + 1;
+                m.indices.insert(m.indices.end(), {a, b, c, c, b, d});
+            }
     }
     fixWinding(m);
     recharge(L, ud);
@@ -1165,20 +1176,21 @@ int geoSphere(lua_State *L)
 int geoCylinder(lua_State *L)
 {
     const float r = float(luaL_checknumber(L, 1)), h = float(luaL_checknumber(L, 2));
-    const int seg = optInt(L, 3, 32, 3, 4096);
-    const std::size_t verts = std::size_t(seg + 1) * 2 + 2 * std::size_t(seg + 1);
+    const int seg = optInt(L, 3, 32, 3, 4096), rings = optInt(L, 4, 1, 1, 10000);
+    const std::size_t verts = std::size_t(seg + 1) * std::size_t(rings + 1) + 2 * std::size_t(seg + 1);
     needVertices(L, verts);
     addWork(L, verts);
     MeshUD *ud = newMesh(L);
     ProceduralMesh &m = *ud->own;
-    for (int i = 0; i < 2; ++i)
+    for (int i = 0; i <= rings; ++i)
         for (int j = 0; j <= seg; ++j) {
             const float ph = 6.28318530717959f * float(j % seg) / float(seg);
             const float n[3] = {std::cos(ph), 0.f, std::sin(ph)};
-            const float p[3] = {n[0] * r, (i ? 0.5f : -0.5f) * h, n[2] * r};
-            addVertex(m, p, n, float(j) / float(seg), float(i));
+            const float v = float(i) / float(rings);
+            const float p[3] = {n[0] * r, (v - 0.5f) * h, n[2] * r};
+            addVertex(m, p, n, float(j) / float(seg), v);
         }
-    addGridIndices(m, 1, seg);
+    addGridIndices(m, rings, seg);
     for (int cap = 0; cap < 2; ++cap) {
         const float y = (cap ? 0.5f : -0.5f) * h;
         const float n[3] = {0.f, cap ? 1.f : -1.f, 0.f};

@@ -36,6 +36,27 @@ bool sameMesh(const ProceduralMesh &a, const ProceduralMesh &b)
         && a.instances == b.instances;
 }
 
+// Triangles whose corners' normals are not close to the way the triangle faces.
+int foldedTriangles(const ProceduralMesh &m)
+{
+    int count = 0;
+    for (size_t t = 0; t + 2 < m.indices.size(); t += 3) {
+        const auto corner = [&](size_t c, const std::vector<float> &v) {
+            const float *p = &v[size_t(m.indices[t + c]) * 3];
+            return std::array<double, 3>{p[0], p[1], p[2]};
+        };
+        const auto a = corner(0, m.position), b = corner(1, m.position), c = corner(2, m.position);
+        const std::array<double, 3> u{b[0] - a[0], b[1] - a[1], b[2] - a[2]}, v{c[0] - a[0], c[1] - a[1], c[2] - a[2]};
+        const std::array<double, 3> f{u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]};
+        const double length = std::hypot(f[0], f[1], f[2]);
+        for (size_t k = 0; k < 3; ++k) {
+            const auto n = corner(k, m.normal);
+            count += f[0] * n[0] + f[1] * n[1] + f[2] * n[2] < 0.95 * length;
+        }
+    }
+    return count;
+}
+
 ProceduralEvalRequest request(const char *source, double t = 0.0, float cameraX = 0.f)
 {
     ProceduralEvalRequest r;
@@ -366,6 +387,22 @@ private slots:
             assert(p[2][3] == 3)
         )");
         QVERIFY2(s.ok(), qPrintable(errorsOf(s)));
+    }
+
+    void boxAndCylinderCells()
+    {
+        const ProceduralScene s = run(R"(
+            scene:add(geo.box(2, 4, 6, 2, 3, 4), "a")
+            scene:add(geo.cylinder(5, 10, 12, 4), "a")
+        )");
+        QVERIFY2(s.ok(), qPrintable(errorsOf(s)));
+        const ProceduralMesh &box = *s.meshes[0].mesh;
+        QCOMPARE(box.vertexCount(), size_t(2 * (3 * 4 + 4 * 5 + 5 * 3)));
+        QCOMPARE(box.indices.size(), size_t(2 * (2 * 3 + 3 * 4 + 4 * 2) * 6));
+        QVERIFY(foldedTriangles(box) == 0);
+        const ProceduralMesh &cylinder = *s.meshes[1].mesh;
+        QCOMPARE(cylinder.vertexCount(), size_t(13 * 5 + 2 * 13));
+        QVERIFY(foldedTriangles(cylinder) == 0);
     }
 
     void mapIsCountedAgainstBudget()
