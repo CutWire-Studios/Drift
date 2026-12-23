@@ -105,10 +105,103 @@ vec3 driftLoad(vec3 stored)
 }
 )";
 
-// The only place that loops over the lights. Everything is linear light. A light of intensity 1 straight
-// onto a white surface makes it white, the convention of the recipes in docs/procedural.md, so the highlight carries the same
-// factor of pi. The environments are sums of round lobes, which can be blurred exactly enough by
-// widening them: that stands in for prefiltered maps. `blur` is the sharpness of the lobe that looks.
+// The highlight and the share of the light that goes into the surface, for the light from `l` that the loop
+// around it found. One text for the script's lights and the scene's, so both shine alike.
+#define DRIFT_GGX_SETUP R"(    float a = max(roughness, 0.05);
+    a *= a;
+    float a2 = a * a;
+    float nv = max(dot(n, v), 1e-3);
+)"
+#define DRIFT_GGX_ADD R"(        float nl = max(dot(n, l), 0.0);
+        light *= nl;
+        if (max(light.r, max(light.g, light.b)) <= 0.0)
+            continue;
+        vec3 h = normalize(l + v);
+        float nh = max(dot(n, h), 0.0);
+        float spread = nh * nh * (a2 - 1.0) + 1.0;
+        float visible = 0.5 / (nl * sqrt(nv * nv * (1.0 - a2) + a2) + nv * sqrt(nl * nl * (1.0 - a2) + a2));
+        vec3 fresnel = f0 + (1.0 - f0) * pow(1.0 - max(dot(v, h), 0.0), 5.0);
+        specular += light * fresnel * (a2 / (spread * spread) * visible);
+        diffuse += light * (1.0 - fresnel);
+)"
+
+// The Light clips of the timeline; GlSceneLights.h sets the uniforms. The lights stay in their own space and
+// the surface is taken there, because a transform layer scales a draw across its plane but not in depth, and
+// lights moved the other way would shine from other angles. For light i:
+//   Pos    xyz where it stands, w its range: 0 for no falloff, below 0 for a directional light
+//   Dir    xyz the way the light travels, w the cosine where a spot's cone ends
+//   Color  linear light times intensity, w the cosine where the cone starts to fade
+// A point light has cosines below -1, which every direction passes. `at` is a point in the space of the
+// lights, and `normal` is zero for a splat, which has none and takes the light from every side.
+//
+// driftSceneShadow is what reaches `at` of light i past the things that cast a shadow: 1 for all of it.
+#define DRIFT_SCENE_LIGHTS_GLSL R"(uniform int u_driftSceneLightCount;
+uniform highp vec4 u_driftSceneLightPos[8];
+uniform highp vec4 u_driftSceneLightDir[8];
+uniform highp vec4 u_driftSceneLightColor[8];
+uniform highp mat4 u_driftSceneToLights;
+uniform highp mat3 u_driftSceneNormal;
+
+float driftSceneShadow(int i, vec3 at, vec3 normal)
+{
+    return 1.0;
+}
+
+vec3 driftSceneLight(int i, vec3 at, vec3 normal, out vec3 toLight)
+{
+    vec4 light = u_driftSceneLightPos[i];
+    vec4 along = u_driftSceneLightDir[i];
+    toLight = -along.xyz;
+    float reach = 1.0;
+    if (light.w >= 0.0) {
+        vec3 way = light.xyz - at;
+        float dist = max(length(way), 1e-4);
+        toLight = way / dist;
+        if (light.w > 0.0)
+            reach = clamp(1.0 - dist / light.w, 0.0, 1.0);
+        reach *= smoothstep(along.w, u_driftSceneLightColor[i].w, dot(-toLight, along.xyz));
+    }
+    if (reach <= 0.0 || dot(normal, toLight) < 0.0)
+        return vec3(0.0);
+    return u_driftSceneLightColor[i].rgb * reach * driftSceneShadow(i, at, normal);
+}
+
+void driftSceneLights(vec3 worldPos, vec3 n, vec3 v, vec3 f0, float roughness, inout vec3 diffuse, inout vec3 specular)
+{
+    vec3 at = (u_driftSceneToLights * vec4(worldPos, 1.0)).xyz;
+    n = normalize(u_driftSceneNormal * n);
+    // Just short of 1: with the light straight behind the viewer dot(v, h) can round to above 1, and the
+    // pow() of a negative number leaves a black dot.
+    v = normalize(mat3(u_driftSceneToLights) * v) * 0.99999;
+)" DRIFT_GGX_SETUP R"(    for (int i = 0; i < 8; ++i) {
+        if (i >= u_driftSceneLightCount)
+            break;
+        vec3 l;
+        vec3 light = driftSceneLight(i, at, n, l);
+)" DRIFT_GGX_ADD R"(    }
+}
+
+vec3 driftSceneLightSum(vec3 worldPos)
+{
+    vec3 at = (u_driftSceneToLights * vec4(worldPos, 1.0)).xyz;
+    vec3 sum = vec3(0.0);
+    for (int i = 0; i < 8; ++i) {
+        if (i >= u_driftSceneLightCount)
+            break;
+        vec3 l;
+        sum += driftSceneLight(i, at, vec3(0.0), l);
+    }
+    return sum;
+}
+)"
+
+// Everything is linear light. A light of intensity 1 straight onto a white surface makes it white, the
+// convention of the recipes in docs/procedural.md, so the highlight carries the same factor of pi. The
+// environments are sums of round lobes, which can be blurred exactly enough by widening them: that stands in
+// for prefiltered maps. `blur` is the sharpness of the lobe that looks.
+//
+// Without DRIFT_SCENE_LIGHTS the compiler must see what it saw before scene lights existed, so whatever they
+// need stands inside the #ifdef blocks.
 constexpr const char *kLighting = R"(#include <drift/color.glsl>
 #include <drift/shadow.glsl>
 uniform int u_lightCount;
@@ -117,6 +210,8 @@ uniform vec3 u_lightDir[8];
 uniform vec3 u_driftLightColor[8];
 uniform vec3 u_lightParams[8];
 uniform vec2 u_driftEnvironment;
+#ifdef DRIFT_SCENE_LIGHTS
+)" DRIFT_SCENE_LIGHTS_GLSL R"(#endif
 
 vec3 driftLight(int i, vec3 worldPos, vec3 normal, out vec3 toLight)
 {
@@ -144,27 +239,15 @@ void driftLights(vec3 worldPos, vec3 n, vec3 v, vec3 f0, float roughness, out ve
 {
     diffuse = vec3(0.0);
     specular = vec3(0.0);
-    float a = max(roughness, 0.05);
-    a *= a;
-    float a2 = a * a;
-    float nv = max(dot(n, v), 1e-3);
-    for (int i = 0; i < 8; ++i) {
+)" DRIFT_GGX_SETUP R"(    for (int i = 0; i < 8; ++i) {
         if (i >= u_lightCount)
             break;
         vec3 l;
         vec3 light = driftLight(i, worldPos, n, l);
-        float nl = max(dot(n, l), 0.0);
-        light *= nl;
-        if (max(light.r, max(light.g, light.b)) <= 0.0)
-            continue;
-        vec3 h = normalize(l + v);
-        float nh = max(dot(n, h), 0.0);
-        float spread = nh * nh * (a2 - 1.0) + 1.0;
-        float visible = 0.5 / (nl * sqrt(nv * nv * (1.0 - a2) + a2) + nv * sqrt(nl * nl * (1.0 - a2) + a2));
-        vec3 fresnel = f0 + (1.0 - f0) * pow(1.0 - max(dot(v, h), 0.0), 5.0);
-        specular += light * fresnel * (a2 / (spread * spread) * visible);
-        diffuse += light * (1.0 - fresnel);
-    }
+)" DRIFT_GGX_ADD R"(    }
+#ifdef DRIFT_SCENE_LIGHTS
+    driftSceneLights(worldPos, n, v, f0, roughness, diffuse, specular);
+#endif
 }
 
 vec3 driftLobe(vec3 dir, vec3 towards, vec3 color, float sharpness, float blur)
@@ -354,6 +437,11 @@ private:
 };
 
 } // namespace
+
+QByteArray ProceduralIncludes::sceneLights()
+{
+    return QByteArray(kColor) + DRIFT_SCENE_LIGHTS_GLSL;
+}
 
 Expected<ProceduralIncludes::Expanded> ProceduralIncludes::expand(const QString &source, const QString &fileName,
                                                                   const QMap<QString, QString> &packageFiles)

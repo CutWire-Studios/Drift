@@ -72,7 +72,8 @@ inline bool isProceduralContractUniform(const QString &name)
         QStringLiteral("u_invViewProj"), QStringLiteral("u_shadowPass"), QStringLiteral("u_shadowMap"),
         QStringLiteral("u_shadowMatrix"), QStringLiteral("u_lightShadow"), QStringLiteral("u_driftEnvironment"),
         QStringLiteral("u_driftLightColor"), QStringLiteral("u_driftLinear")};
-    return names.contains(name);
+    // The Light clips of the timeline, see ProceduralIncludes::sceneLights().
+    return names.contains(name) || name.startsWith(QLatin1String("u_driftScene"));
 }
 
 // Names package JSON must not claim. Wider than the above: the per-frame face anchors travel to

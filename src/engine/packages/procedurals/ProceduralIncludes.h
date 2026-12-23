@@ -2,6 +2,7 @@
 
 #include "core/base/Expected.h"
 
+#include <QByteArray>
 #include <QMap>
 #include <QString>
 #include <QStringList>
@@ -22,5 +23,13 @@ struct Expanded
 // #include inside an inactive #if still counts as that one time. The error names file and line.
 [[nodiscard]] Expected<Expanded> expand(const QString &source, const QString &fileName,
                           const QMap<QString, QString> &packageFiles);
+
+// The text <drift/lighting.glsl> adds under DRIFT_SCENE_LIGHTS, with <drift/color.glsl> in front: the scene's
+// Light clips for the engine's own model and splat shaders.
+QByteArray sceneLights();
+
+// Defined ahead of a shader's variant that reads the scene lights. A shader without this name in its
+// expanded source has no such variant.
+inline constexpr char kSceneLightsMarker[] = "DRIFT_SCENE_LIGHTS";
 
 } // namespace ProceduralIncludes
