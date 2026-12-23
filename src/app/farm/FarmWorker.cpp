@@ -6,6 +6,7 @@
 #include "core/base/VersionCompare.h"
 #include "engine/addons/AddonRegistry.h"
 #include "engine/encode/export/Exporter.h"
+#include "engine/packages/procedurals/ProceduralPackageStore.h"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -299,6 +300,14 @@ void FarmWorker::run(const std::atomic<bool> &stop)
                 cache.evict(keep);
             }
             cache.touch(cached);
+            if (ProceduralPackageStore::isPackagePath(entry.path)) {
+                const QString placed = QDir(packagesBeside(projectFile)).filePath(entry.path.section(QLatin1Char('/'), 1));
+                if (!QDir().mkpath(QFileInfo(placed).absolutePath()) || !QFile::copy(cached, placed)) {
+                    fetchError = QStringLiteral("Could not write %1").arg(name);
+                    break;
+                }
+                continue;
+            }
             remap.insert(entry.path, cached);
         }
         if (!fetchError.isEmpty()) {

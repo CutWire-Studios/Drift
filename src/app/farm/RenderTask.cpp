@@ -6,12 +6,15 @@
 #include "core/project/SaveFileJson.h"
 #include "engine/encode/export/Exporter.h"
 #include "engine/media/FfmpegPtr.h"
+#include "engine/packages/procedurals/ProceduralCatalog.h"
 #include "engine/project/ProjectBundle.h"
 
 #include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QTemporaryDir>
+#include <QUuid>
 
 extern "C" {
 #include <libavformat/avformat.h>
@@ -22,7 +25,34 @@ extern "C" {
 
 namespace drift::farm {
 
-Expected<> loadProjectDocument(const QString &path, drift::Project *out)
+namespace {
+
+// The task's project under an id of its own, so its packages are the ones it draws: the editor may
+// have the same project open with others, and tasks of several projects can share a process.
+class TaskPackages
+{
+public:
+    TaskPackages(drift::Project *project, const QString &root) : m_id(QUuid::createUuid().toString(QUuid::WithoutBraces))
+    {
+        project->setId(m_id);
+        registerProceduralProject(m_id, root);
+    }
+    ~TaskPackages() { unregisterProceduralProject(m_id); }
+    TaskPackages(const TaskPackages &) = delete;
+    TaskPackages &operator=(const TaskPackages &) = delete;
+
+private:
+    QString m_id;
+};
+
+} // namespace
+
+QString packagesBeside(const QString &projectPath)
+{
+    return projectPath + QStringLiteral(".procedurals");
+}
+
+Expected<> loadProjectDocument(const QString &path, drift::Project *out, const QString &packagesDir)
 {
     QFile file(path);
     if (!file.open(QIODevice::ReadOnly))
@@ -41,7 +71,7 @@ Expected<> loadProjectDocument(const QString &path, drift::Project *out)
                 .toHex().left(16));
         const QString dest = QDir(drift::cacheRoot()).filePath(QStringLiteral("farm/bundles/") + key);
         QDir().mkpath(dest);
-        if (const auto extracted = drift::bundle::extract(path, dest, {}, &remap); !extracted)
+        if (const auto extracted = drift::bundle::extract(path, dest, {}, &remap, packagesDir); !extracted)
             return std::unexpected(extracted.error());
     } else {
         bytes = file.readAll();
@@ -115,10 +145,14 @@ TaskResult runTask(const RenderTask &task, const ProgressFn &progress)
 {
     TaskResult result;
     drift::Project loaded;
-    if (const auto r = loadProjectDocument(task.projectPath, &loaded); !r) {
+    QTemporaryDir scratch;
+    const QString unpacked = scratch.filePath(QStringLiteral("procedurals"));
+    if (const auto r = loadProjectDocument(task.projectPath, &loaded, unpacked); !r) {
         result.error = r.error();
         return result;
     }
+    const QString beside = packagesBeside(task.projectPath);
+    const TaskPackages packages(&loaded, QFileInfo(beside).isDir() ? beside : unpacked);
     if (!task.pathRemap.isEmpty())
         ProjectFileController::remapPaths(loaded, task.pathRemap);
     if (task.muteAudio) {

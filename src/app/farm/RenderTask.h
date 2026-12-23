@@ -45,8 +45,13 @@ using ProgressFn = std::function<bool(double)>;
 
 TaskResult runTask(const RenderTask &task, const ProgressFn &progress);
 
+// The folder beside a queued project document that holds the procedural packages it carries. A
+// .drift has them inside instead.
+QString packagesBeside(const QString &projectPath);
+
 // Loads a project JSON or .drift bundle (embedded media is unpacked under the cache) into `out`.
-[[nodiscard]] Expected<> loadProjectDocument(const QString &path, drift::Project *out);
+// A bundle's procedural packages are unpacked into packagesDir when one is given.
+[[nodiscard]] Expected<> loadProjectDocument(const QString &path, drift::Project *out, const QString &packagesDir = {});
 
 // `path` with the extension the settings' container implies, if it has none.
 QString withContainerSuffix(const QVariantMap &settings, const QString &path);
