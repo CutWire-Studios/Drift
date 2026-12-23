@@ -45,6 +45,10 @@ struct ProceduralPackage
     // Hex SHA-256 over manifest, main.lua, every shader and .glsl file, and each asset file's name,
     // size and modification time.
     QString sourceHash;
+    // Hex SHA-256 over what the decoded images and models come from: the folder and each asset file's
+    // name, size and modification time. Keys their cache, so an edit of the script does not decode them
+    // again. Empty for a package without any.
+    QString assetHash;
     QList<ProceduralAssetFile> assetFiles;       // images and models, sorted by name
     std::size_t maxVertices = 0;                 // manifest value clamped to the platform budget
     std::size_t maxInstances = 0;

@@ -181,6 +181,10 @@ ProceduralPackage ProceduralPackageLoader::loadPackage(const QString &packageDir
         QDir::Files, QDir::Name);
     const QString thumbnail = QFileInfo(pkg.thumbnailPath).canonicalFilePath();
     qint64 assetBytes = 0;
+    // The folder too: packages from archives can agree on every name, size and time and still hold
+    // different pictures.
+    QCryptographicHash assetHash(QCryptographicHash::Sha256);
+    feed(assetHash, QStringLiteral("dir"), packageDir.toUtf8());
     for (const QFileInfo &info : assetFiles) {
         if (!thumbnail.isEmpty() && info.canonicalFilePath() == thumbnail)
             continue;
@@ -190,6 +194,7 @@ ProceduralPackage ProceduralPackageLoader::loadPackage(const QString &packageDir
         const QByteArray stamp = QByteArray::number(info.size()) + ':'
                                  + QByteArray::number(info.lastModified().toMSecsSinceEpoch());
         feed(hash, info.fileName(), stamp);
+        feed(assetHash, info.fileName(), stamp);
     }
     if (pkg.assetFiles.size() > kMaxAssetFiles)
         return fail(pkg, errorOut, QStringLiteral("more than %1 asset files").arg(kMaxAssetFiles));
@@ -198,6 +203,9 @@ ProceduralPackage ProceduralPackageLoader::loadPackage(const QString &packageDir
                                        .arg(kMaxAssetBytes / (1024 * 1024)));
     }
     pkg.sourceHash = QString::fromLatin1(hash.result().toHex());
+    // Anything else in the manifest that makes an asset is fed to assetHash above, and counted here.
+    if (!pkg.assetFiles.isEmpty())
+        pkg.assetHash = QString::fromLatin1(assetHash.result().toHex());
 
     pkg.valid = true;
     return pkg;
