@@ -4998,32 +4998,32 @@
         <translation>3D মডেল যোগ করা হয়েছে</translation>
     </message>
     <message>
-        <source>unknown procedural package</source>
-        <translation>অজানা প্রসিডিউরাল প্যাকেজ</translation>
-    </message>
-    <message>
         <source>unknown param &quot;%1&quot;</source>
         <translation>অজানা প্যারামিটার &quot;%1&quot;</translation>
     </message>
     <message>
-        <source>Procedural clip added</source>
-        <translation>প্রসিডিউরাল ক্লিপ যোগ করা হয়েছে</translation>
+        <source>unknown 3D scene package</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Change procedural</source>
-        <translation>প্রসিডিউরাল পরিবর্তন করুন</translation>
+        <source>3D scene added</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Procedural changed</source>
-        <translation>প্রসিডিউরাল পরিবর্তিত হয়েছে</translation>
+        <source>Change 3D scene package</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Edit procedural</source>
-        <translation>প্রসিডিউরাল সম্পাদনা করুন</translation>
+        <source>3D scene package changed</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Procedural updated</source>
-        <translation>প্রসিডিউরাল আপডেট করা হয়েছে</translation>
+        <source>Edit 3D scene</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>3D scene updated</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Change seed</source>
@@ -12637,6 +12637,22 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>3D scenes are waiting for permission</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This project contains 3D scene code that hasn’t run on this device, and the export would miss those scenes. Run it only if you trust where the project came from.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Run scene code</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Not now</source>
+        <translation type="unfinished">এখন নয়</translation>
+    </message>
+    <message>
         <source>Some pre-rendered sections are out of date</source>
         <translation type="unfinished"></translation>
     </message>
@@ -12990,6 +13006,13 @@
     <message>
         <source>Share</source>
         <translation>শেয়ার করুন</translation>
+    </message>
+</context>
+<context>
+    <name>Exporter</name>
+    <message>
+        <source>Not exported: this project has 3D scene code that hasn’t been allowed to run, so those scenes would be missing. Choose “Run scene code”, then export again.</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -21311,6 +21334,10 @@
         <translation>3D আউটলাইনার</translation>
     </message>
     <message>
+        <source>Edit scene</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Cameras</source>
         <translation>ক্যামেরা</translation>
     </message>
@@ -22035,6 +22062,41 @@
     </message>
 </context>
 <context>
+    <name>PreviewController</name>
+    <message>
+        <source>This scene has its own camera, so its nodes are moved in the inspector</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A wire sets the position of this node</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A wire sets the rotation of this node</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A wire sets the scale of this node</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Shown on the first copy</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Move node</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Rotate node</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Scale node</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>PreviewMediaEngine</name>
     <message>
         <source>Could not open the preview: %1</source>
@@ -22422,8 +22484,12 @@ If playback stutters, try another.</source>
 <context>
     <name>ProceduralConsolePanel</name>
     <message>
-        <source>Procedural console</source>
-        <translation>প্রসিডিউরাল কনসোল</translation>
+        <source>3D scene console</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Select the node</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Console</source>
@@ -22449,6 +22515,14 @@ If playback stutters, try another.</source>
 <context>
     <name>ProceduralEditorController</name>
     <message>
+        <source>Unlock the track to edit this 3D scene.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>3D scene package &quot;%1&quot; not found.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>procedural.json is not valid JSON: %1</source>
         <translation>procedural.json বৈধ JSON নয়: %1</translation>
     </message>
@@ -22463,6 +22537,10 @@ If playback stutters, try another.</source>
     <message>
         <source>%1 failed: %2</source>
         <translation>%1 ব্যর্থ হয়েছে: %2</translation>
+    </message>
+    <message>
+        <source>The parameters of this scene come from its scene graph and cannot be changed here</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>shader %1 compiled</source>
@@ -22481,8 +22559,20 @@ If playback stutters, try another.</source>
         <translation>প্রয়োগ করুন</translation>
     </message>
     <message>
+        <source>%1 saved to the library</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save to library</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Check</source>
         <translation>যাচাই করুন</translation>
+    </message>
+    <message>
+        <source>Choose “Run scene code” before duplicating a 3D scene that came with the project</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>%1 copy</source>
@@ -22532,10 +22622,6 @@ If playback stutters, try another.</source>
 <context>
     <name>ProceduralEditorPanel</name>
     <message>
-        <source>Procedural code editor</source>
-        <translation>প্রসিডিউরাল কোড এডিটর</translation>
-    </message>
-    <message>
         <source>Import file</source>
         <translation type="unfinished"></translation>
     </message>
@@ -22552,10 +22638,6 @@ If playback stutters, try another.</source>
         <translation>একটি প্যাকেজ বেছে নিন</translation>
     </message>
     <message>
-        <source>The package to edit. Selecting a procedural clip opens its package.</source>
-        <translation>সম্পাদনা করার জন্য প্যাকেজ। একটি প্রসিডিউরাল ক্লিপ নির্বাচন করলে তার প্যাকেজ খোলে।</translation>
-    </message>
-    <message>
         <source>New</source>
         <translation>নতুন</translation>
     </message>
@@ -22564,24 +22646,8 @@ If playback stutters, try another.</source>
         <translation>প্রথমে আপনার সম্পাদনা প্রয়োগ বা ফিরিয়ে নিন</translation>
     </message>
     <message>
-        <source>Create a minimal procedural package</source>
-        <translation>একটি ন্যূনতম প্রসিডিউরাল প্যাকেজ তৈরি করুন</translation>
-    </message>
-    <message>
-        <source>New procedural package</source>
-        <translation>নতুন প্রসিডিউরাল প্যাকেজ</translation>
-    </message>
-    <message>
         <source>Duplicate to edit</source>
         <translation>সম্পাদনা করতে ডুপ্লিকেট করুন</translation>
-    </message>
-    <message>
-        <source>Copy this package to your own procedurals and edit the copy</source>
-        <translation>এই প্যাকেজটি আপনার নিজস্ব প্রসিডিউরালে কপি করুন এবং অনুলিপিটি সম্পাদনা করুন</translation>
-    </message>
-    <message>
-        <source>Duplicate procedural to edit</source>
-        <translation>সম্পাদনা করতে প্রসিডিউরাল ডুপ্লিকেট করুন</translation>
     </message>
     <message>
         <source>Apply</source>
@@ -22590,10 +22656,6 @@ If playback stutters, try another.</source>
     <message>
         <source>Validate and install the package, then refresh the preview (Ctrl+S)</source>
         <translation>প্যাকেজটি যাচাই ও ইনস্টল করুন, তারপর প্রিভিউ রিফ্রেশ করুন (Ctrl+S)</translation>
-    </message>
-    <message>
-        <source>Apply procedural code</source>
-        <translation>প্রসিডিউরাল কোড প্রয়োগ করুন</translation>
     </message>
     <message>
         <source>Check</source>
@@ -22644,6 +22706,66 @@ If playback stutters, try another.</source>
         <translation>বাতিল করুন</translation>
     </message>
     <message>
+        <source>3D scene code editor</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The package to edit. Selecting a 3D scene opens its package.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Create a minimal 3D scene package</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>New 3D scene package</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Copy this package to your own 3D scene packages and edit the copy</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Duplicate 3D scene package to edit</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Apply 3D scene code</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Convert to script</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Edit the code by hand. The node graph is deleted.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Convert 3D scene graph to script</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save to library</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Copy this package from the project to your library, so other projects can use it</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save 3D scene package to library</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Your library has a different version of this package. Replace it?</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Replace</source>
+        <translation type="unfinished">প্রতিস্থাপন করুন</translation>
+    </message>
+    <message>
         <source>Add a shader pair or include file</source>
         <translation type="unfinished"></translation>
     </message>
@@ -22684,12 +22806,20 @@ If playback stutters, try another.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Import file into procedural package</source>
+        <source>Import file into 3D scene package</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Select a 3D scene, pick a package above, or create a new one.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <source>%1 is read-only</source>
         <translation>%1 শুধুমাত্র পাঠযোগ্য</translation>
+    </message>
+    <message>
+        <source>%1 - main.lua is made by the scene graph</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>%1 - unapplied edits</source>
@@ -22699,16 +22829,24 @@ If playback stutters, try another.</source>
         <source>No package open</source>
         <translation>কোনো প্যাকেজ খোলা নেই</translation>
     </message>
-    <message>
-        <source>Select a procedural clip, pick a package above, or create a new one.</source>
-        <translation>একটি প্রসিডিউরাল ক্লিপ নির্বাচন করুন, উপরে একটি প্যাকেজ বেছে নিন, অথবা একটি নতুন তৈরি করুন।</translation>
-    </message>
 </context>
 <context>
     <name>ProceduralInspector</name>
     <message>
         <source>Package &quot;%1&quot; is not installed; the clip renders nothing until it returns.</source>
         <translation>প্যাকেজ &quot;%1&quot; ইনস্টল করা নেই; এটি ফিরে না আসা পর্যন্ত ক্লিপটি কিছুই রেন্ডার করে না।</translation>
+    </message>
+    <message>
+        <source>This 3D scene is waiting for permission. It contains code that came with the project and hasn’t run on this device. Run it only if you trust where the project came from.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Run scene code</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Allows the code of every 3D scene in this project</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Edit package ↗</source>
@@ -22719,8 +22857,16 @@ If playback stutters, try another.</source>
         <translation>প্যাকেজ</translation>
     </message>
     <message>
-        <source>Procedural package</source>
-        <translation>প্রসিডিউরাল প্যাকেজ</translation>
+        <source>3D scene package</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>3D scene seed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>3D scene parameters</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>The package that builds this clip&apos;s scene. Changing it resets the parameters.</source>
@@ -22735,31 +22881,69 @@ If playback stutters, try another.</source>
         <translation>বীজ</translation>
     </message>
     <message>
-        <source>Procedural seed</source>
-        <translation>প্রসিডিউরাল সিড</translation>
-    </message>
-    <message>
         <source>Parameters</source>
         <translation>প্যারামিটার</translation>
     </message>
+</context>
+<context>
+    <name>ProceduralPackageStore</name>
     <message>
-        <source>Procedural parameters</source>
-        <translation>প্রসিডিউরাল প্যারামিটার</translation>
+        <source>%1 is a link</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>the package is too large</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>the folder is a link</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>the folder name isn’t usable</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Couldn’t copy %1: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Couldn’t write %1</source>
+        <translation type="unfinished">লিখতে পারিনি %1</translation>
     </message>
 </context>
 <context>
     <name>ProceduralParamsPanel</name>
     <message>
-        <source>Procedural parameters panel</source>
-        <translation>প্রসিডিউরাল প্যারামিটার প্যানেল</translation>
+        <source>3D scene parameters panel</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Select a procedural clip</source>
-        <translation>একটি প্রসিডিউরাল ক্লিপ নির্বাচন করুন</translation>
+        <source>Select a 3D scene</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Pick a Procedural 3D clip on the timeline to edit its parameters here.</source>
-        <translation>এখানে এর প্যারামিটার সম্পাদনা করতে টাইমলাইনে একটি প্রসিডিউরাল 3D ক্লিপ বেছে নিন।</translation>
+        <source>Pick a 3D scene on the timeline to edit its parameters here.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>ProceduralSceneFile</name>
+    <message>
+        <source>The 3D scene is too large to save</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The script of this 3D scene was changed outside the graph</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The scene graph does not match its script</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Couldn’t write %1: %2</source>
+        <translation type="unfinished">লিখতে পারিনি %1 : %2</translation>
     </message>
 </context>
 <context>
@@ -22838,6 +23022,10 @@ If playback stutters, try another.</source>
     <message>
         <source>unsafe file name in project: %1</source>
         <translation>প্রকল্পে অনিরাপদ ফাইলের নাম: %1</translation>
+    </message>
+    <message>
+        <source>the 3D scene packages in this project are too large</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>project file contains no timeline</source>
@@ -22972,6 +23160,10 @@ If playback stutters, try another.</source>
     <message>
         <source>Still opening a project — try again in a moment.</source>
         <translation>এখনও একটি প্রকল্প খোলা হচ্ছে — কিছুক্ষণের মধ্যে আবার চেষ্টা করুন.</translation>
+    </message>
+    <message>
+        <source>Recovered unsaved work. The files it replaces in the project folder are in .drift/conflicts.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message numerus="yes">
         <source>Relinked %n clip(s) to ProRes transcodes</source>
@@ -23569,11 +23761,11 @@ If playback stutters, try another.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Procedural</source>
-        <translation>প্রসিডিউরাল</translation>
+        <source>Adjust the generated visual.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Adjust the generated visual.</source>
+        <source>3D scene</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -24290,6 +24482,10 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Finding the rhythm</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Move node</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -25387,6 +25583,24 @@ If playback stutters, try another.</source>
     </message>
 </context>
 <context>
+    <name>SceneCodeBanner</name>
+    <message numerus="yes">
+        <source>%n 3D scene(s) in this project contain code that hasn’t run on this device. Run it only if you trust where the project came from.</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Not now</source>
+        <translation type="unfinished">এখন নয়</translation>
+    </message>
+    <message>
+        <source>Run scene code</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>SceneDetectController</name>
     <message>
         <source>Already looking for scenes</source>
@@ -25447,6 +25661,1673 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>No new markers to add</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>SceneExposedList</name>
+    <message>
+        <source>Nothing exposed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No graph open</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Press the diamond on a node&apos;s input to make it a setting of the clip.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Move up</source>
+        <translation type="unfinished">উপরে সরান</translation>
+    </message>
+    <message>
+        <source>Move down</source>
+        <translation type="unfinished">নিচে সরান</translation>
+    </message>
+    <message>
+        <source>Stop exposing</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Label</source>
+        <translation type="unfinished">লেবেল</translation>
+    </message>
+    <message>
+        <source>Group</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation type="unfinished">কোনোটিই নয়</translation>
+    </message>
+    <message>
+        <source>Minimum</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Maximum</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Default</source>
+        <translation type="unfinished">ডিফল্ট</translation>
+    </message>
+</context>
+<context>
+    <name>SceneGraph</name>
+    <message>
+        <source>Geometry</source>
+        <translation type="unfinished">জ্যামিতি</translation>
+    </message>
+    <message>
+        <source>Points</source>
+        <translation type="unfinished">পয়েন্ট</translation>
+    </message>
+    <message>
+        <source>Field</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Material</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Light</source>
+        <translation type="unfinished">লাইট</translation>
+    </message>
+    <message>
+        <source>Environment</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Camera</source>
+        <translation type="unfinished">ক্যামেরা</translation>
+    </message>
+    <message>
+        <source>Number</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Vector</source>
+        <translation type="unfinished">ভেক্টর</translation>
+    </message>
+    <message>
+        <source>Color</source>
+        <translation type="unfinished">রঙ</translation>
+    </message>
+    <message>
+        <source>On or off</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This Drift does not know this node</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Values</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Materials</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Scene</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Script</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 is longer than %2 characters</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 is not an object</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1: &quot;%2&quot; is missing or has the wrong type</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1: %2, and the limit is %3</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>nodes[%1] has an invalid id</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The position of &quot;%1&quot; is out of range</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Bytes of code in &quot;%1&quot;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Inputs of &quot;%1&quot;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Outputs of &quot;%1&quot;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 does not name a socket</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 names the node &quot;%2&quot;, which does not exist</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Links</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 is there twice</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Links into &quot;%1&quot;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Exposed inputs</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1: &quot;min&quot; is above &quot;max&quot;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1: &quot;%2&quot; is exposed twice</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1: the key is invalid or reserved</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1: the key &quot;%2&quot; is there twice</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>scene.json exceeds the %1 KiB limit</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>scene.json is not valid JSON: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>scene.json has no valid &quot;format&quot;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Made with a newer Drift</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>scene.json has a number that is out of range</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Nodes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The node id &quot;%1&quot; is there twice</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A scene has exactly one Output, and this one has %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Kind</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Perlin</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Simplex</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Shadow resolution</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Metallic</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Roughness</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Index of refraction</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Glow color</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Opacity</source>
+        <translation type="unfinished">অস্বচ্ছতা</translation>
+    </message>
+    <message>
+        <source>Tones</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Darkest tone</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Highlight</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Line color</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Line width</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fill color</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Glow strength</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fill opacity</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Plastic</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clay</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Brushed metal</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Chrome</source>
+        <translation type="unfinished">ক্রোম</translation>
+    </message>
+    <message>
+        <source>Gold</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Glass</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Neon</source>
+        <translation type="unfinished">নিয়ন</translation>
+    </message>
+    <message>
+        <source>Preset</source>
+        <translation type="unfinished">প্রিসেট</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation type="unfinished">কোনোটিই নয়</translation>
+    </message>
+    <message>
+        <source>Value</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>One number, to feed several inputs or to expose</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Combine vector</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A vector from three numbers</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>X</source>
+        <translation type="unfinished">X</translation>
+    </message>
+    <message>
+        <source>Y</source>
+        <translation type="unfinished">Y</translation>
+    </message>
+    <message>
+        <source>Z</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Split vector</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The three numbers of a vector</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>One color, to feed several inputs or to expose</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Time</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Seconds since the start of the clip, times the speed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Speed</source>
+        <translation type="unfinished">গতি</translation>
+    </message>
+    <message>
+        <source>Offset</source>
+        <translation type="unfinished">অফসেট</translation>
+    </message>
+    <message>
+        <source>Math</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Calculates with one or two numbers</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A</source>
+        <translation type="unfinished">ক</translation>
+    </message>
+    <message>
+        <source>B</source>
+        <translation type="unfinished">B</translation>
+    </message>
+    <message>
+        <source>Operation</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <translation type="unfinished">যোগ করুন</translation>
+    </message>
+    <message>
+        <source>Subtract</source>
+        <translation type="unfinished">বিয়োগ করুন</translation>
+    </message>
+    <message>
+        <source>Multiply</source>
+        <translation type="unfinished">গুণ করুন</translation>
+    </message>
+    <message>
+        <source>Divide</source>
+        <translation type="unfinished">ডিভাইড</translation>
+    </message>
+    <message>
+        <source>Modulo</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Power</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Minimum</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Maximum</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sine of A in degrees</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cosine of A in degrees</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Absolute</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Round down</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Noise</source>
+        <translation type="unfinished">আওয়াজ</translation>
+    </message>
+    <message>
+        <source>A smooth random number for a position</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Position</source>
+        <translation type="unfinished">পজিশন</translation>
+    </message>
+    <message>
+        <source>Frequency</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Detail</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Amplitude</source>
+        <translation type="unfinished">অ্যাম্প্লিটিউড</translation>
+    </message>
+    <message>
+        <source>Remap</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Moves a number from one range to another</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>From minimum</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>From maximum</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>To minimum</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>To maximum</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clamp</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Plane</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A flat rectangle facing the viewer</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Width</source>
+        <translation type="unfinished">প্রস্থ</translation>
+    </message>
+    <message>
+        <source>Height</source>
+        <translation type="unfinished">উচ্চতা</translation>
+    </message>
+    <message>
+        <source>Columns</source>
+        <translation type="unfinished">কলাম</translation>
+    </message>
+    <message>
+        <source>Rows</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Box</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A box with sharp edges</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Depth</source>
+        <translation type="unfinished">গভীরতা</translation>
+    </message>
+    <message>
+        <source>Sphere</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A ball</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Radius</source>
+        <translation type="unfinished">ব্যাসার্ধ</translation>
+    </message>
+    <message>
+        <source>Segments</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Rings</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cylinder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>An upright cylinder with caps</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Torus</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A ring lying flat</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Thickness</source>
+        <translation type="unfinished">বেধ</translation>
+    </message>
+    <message>
+        <source>Sides</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Line</source>
+        <translation type="unfinished">লাইন</translation>
+    </message>
+    <message>
+        <source>A thin line between two positions, or through points</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Start</source>
+        <translation type="unfinished">শুরু করুন</translation>
+    </message>
+    <message>
+        <source>End</source>
+        <translation type="unfinished">শেষ</translation>
+    </message>
+    <message>
+        <source>glTF model</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A .glb file of the scene, with its materials</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>File</source>
+        <translation type="unfinished">ফাইল</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation type="unfinished">টেক্সট</translation>
+    </message>
+    <message>
+        <source>Letters with depth and a bevelled edge</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Side material</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Bevel material</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Font</source>
+        <translation type="unfinished">ফন্ট</translation>
+    </message>
+    <message>
+        <source>Weight</source>
+        <translation type="unfinished">ফন্টের ওজন</translation>
+    </message>
+    <message>
+        <source>Italic</source>
+        <translation type="unfinished">তির্যক</translation>
+    </message>
+    <message>
+        <source>Size</source>
+        <translation type="unfinished">আকার</translation>
+    </message>
+    <message>
+        <source>Alignment</source>
+        <translation type="unfinished">অ্যালাইনমেন্ট</translation>
+    </message>
+    <message>
+        <source>Left</source>
+        <translation type="unfinished">বাম</translation>
+    </message>
+    <message>
+        <source>Center</source>
+        <translation type="unfinished">কেন্দ্র</translation>
+    </message>
+    <message>
+        <source>Right</source>
+        <translation type="unfinished">ডান</translation>
+    </message>
+    <message>
+        <source>Bevel</source>
+        <translation type="unfinished">বেভেল</translation>
+    </message>
+    <message>
+        <source>Bevel segments</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Point grid</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Points in rows and columns</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Points from geometry</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The positions of all vertices</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show points</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Draws points as small dots</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Transform</source>
+        <translation type="unfinished">ট্রান্সফর্ম</translation>
+    </message>
+    <message>
+        <source>Moves, rotates and scales</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Rotation</source>
+        <translation type="unfinished">ঘূর্ণন</translation>
+    </message>
+    <message>
+        <source>Scale</source>
+        <translation type="unfinished">স্কেল</translation>
+    </message>
+    <message>
+        <source>Displace</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Pushes the surface in and out with noise</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Amount</source>
+        <translation type="unfinished">পরিমাণ</translation>
+    </message>
+    <message>
+        <source>Bump size</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Smooth normals</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Shades the surface as if it were round</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Merge</source>
+        <translation type="unfinished">একত্র করুন</translation>
+    </message>
+    <message>
+        <source>Several geometries as one, each with its materials</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Set material</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Gives geometry a material</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Only parts without a material</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>PBR</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A realistic surface: metal, plastic, glass</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Matcap</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fixed studio shading that ignores lights</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Image</source>
+        <translation type="unfinished">ছবি</translation>
+    </message>
+    <message>
+        <source>Toon</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cartoon shading in flat bands</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Unlit</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A plain color without shading</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Wireframe</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Only the edges of the triangles</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Intensity</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Range</source>
+        <translation type="unfinished">রেঞ্জ</translation>
+    </message>
+    <message>
+        <source>Shadow</source>
+        <translation type="unfinished">ছায়া</translation>
+    </message>
+    <message>
+        <source>Target</source>
+        <translation type="unfinished">লক্ষ্য</translation>
+    </message>
+    <message>
+        <source>Point light</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Shines in all directions from one position</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Directional light</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Shines everywhere from one direction, like the sun</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Direction</source>
+        <translation type="unfinished">দিক</translation>
+    </message>
+    <message>
+        <source>Spot light</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A cone of light from a position to a target</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Angle</source>
+        <translation type="unfinished">কোণ</translation>
+    </message>
+    <message>
+        <source>Light and reflections from all around</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Lighting</source>
+        <translation type="unfinished">আলো</translation>
+    </message>
+    <message>
+        <source>Studio</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Three-point</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sunset</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A camera of its own, which makes the clip a flat layer</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Field of view</source>
+        <translation type="unfinished">ফিল্ড অব ভিউ</translation>
+    </message>
+    <message>
+        <source>Roll</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Your own Lua code, with the inputs and outputs you give it</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Code</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Inputs</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Outputs</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Output</source>
+        <translation type="unfinished">আউটপুট</translation>
+    </message>
+    <message>
+        <source>What the clip shows</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Exposure</source>
+        <translation type="unfinished">এক্সপোজার</translation>
+    </message>
+    <message>
+        <source>Tone map</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>ACES</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>AgX</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The sockets must be a list</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A Script has at most %1 of these sockets</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; is not a valid socket id, or is there twice</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The socket &quot;%1&quot; has no valid type</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The label of &quot;%1&quot; is too long</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; must be a number</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; must be a whole number</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; must be from %2 to %3</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; must be %2 or more</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; must be [x, y, z]</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; must be a color as &quot;#rrggbb&quot;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; must be true or false</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; takes a wire, not a value</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; must be one of: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; must be a file name</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; must be text</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The code exceeds the %1 KiB limit</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The text exceeds %1 characters</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The text has control characters</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; must be a font family name</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; must be a number from %2 to %3</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; does not name a socket; write &quot;node.socket&quot;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>There is no node &quot;%1&quot;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; has no input &quot;%2&quot;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The text is longer than %1 characters</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The position is out of range</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>There is no node type &quot;%1&quot;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A scene has exactly one Output</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A scene has at most %1 nodes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; is not a valid node id: use a-z, 0-9 and _</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>There is already a node &quot;%1&quot;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Give both x and y, or neither</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This Drift does not know the node type of &quot;%1&quot;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; has no option &quot;%2&quot;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The Output cannot be deleted</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Give x and y</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; has no output &quot;%2&quot;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; takes %2, not %3</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Only a list input takes an index, from 0</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; is exposed. Unexpose it first</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This wire would make &quot;%1&quot; feed itself</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Too many wires into &quot;%1&quot;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A scene has at most %1 wires</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>There is no such wire into &quot;%1&quot;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Several wires go into &quot;%1&quot;; say with &quot;from&quot; which one</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; cannot be exposed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; is connected. Disconnect it first</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Only a number has a range</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The key &quot;%1&quot; is fixed; change the label instead</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; is already exposed as &quot;%2&quot;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A scene exposes at most %1 inputs</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The key &quot;%1&quot; is invalid, reserved or in use</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The range of &quot;%1&quot; is empty or goes beyond what the input takes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No input is exposed as &quot;%1&quot;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>%n clip(s) use the parameter &quot;%1&quot;</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Tint</source>
+        <translation type="unfinished">টিন্ট</translation>
+    </message>
+    <message>
+        <source>A batch has 1 to %1 operations</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The scene exceeds the %1 KiB limit</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Nothing is connected to &quot;%1&quot;, so this node gives nothing</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No model file is chosen</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>With its own camera the clip is a flat layer: it shares no depth with other 3D clips</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 lights are connected, and only the first 8 shine</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No text is written</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A scene has only one Output</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The scene has no Output</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This Drift does not know the node type &quot;%1&quot;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The node id is invalid</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; takes only one wire</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>line %1: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This Drift does not know &quot;%1&quot; of this node</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The scene has no file &quot;%1&quot;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A scene has at most %1 texts</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This node feeds itself</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; is both exposed and connected</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The generated script exceeds the %1 KiB limit</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The scene takes too long to build</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The scene takes too long to build. It got as far as this node, which need not be the slow one</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The scene is over budget here: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Edit by an agent</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>SceneGraphController</name>
+    <message>
+        <source>The script could not be restored from the graph.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>Used by %n clip(s)</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>%1, %2 animated</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation type="unfinished">সরান</translation>
+    </message>
+    <message>
+        <source>Move nodes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Connect</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Disconnect</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Delete nodes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Duplicate nodes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Paste nodes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add node</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Change %1</source>
+        <translation type="unfinished">%1 পরিবর্তন করুন</translation>
+    </message>
+    <message>
+        <source>Rename node</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Apply or revert the edits in the code panel first.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Disconnect all</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Line %1: %2</source>
+        <translation type="unfinished">লাইন %1: %2</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation type="unfinished">কোনোটিই নয়</translation>
+    </message>
+    <message>
+        <source>Expose</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Unexpose</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Select a 3D scene clip to add a keyframe.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add keyframe</source>
+        <translation type="unfinished">কীফ্রেম যোগ করুন</translation>
+    </message>
+    <message>
+        <source>%1 · %2</source>
+        <translation type="unfinished">%1 · %2</translation>
+    </message>
+    <message>
+        <source>Reorder parameters</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Rename parameter</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Group parameter</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Change range</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Change default</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Change sockets</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Scene %1</source>
+        <translation type="unfinished">দৃশ্য %1</translation>
+    </message>
+    <message>
+        <source>Scene</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose “Run scene code” before copying this 3D scene</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 copy</source>
+        <translation type="unfinished">%1 অনুলিপি</translation>
+    </message>
+    <message>
+        <source>Convert to script? The node graph is deleted for good.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Convert</source>
+        <translation type="unfinished">রূপান্তর</translation>
+    </message>
+    <message>
+        <source>Restore the script from the graph? The changes made to the script are lost.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Restore</source>
+        <translation type="unfinished">পুনরুদ্ধার করুন</translation>
+    </message>
+</context>
+<context>
+    <name>SceneGraphPanel</name>
+    <message>
+        <source>3D scene graph</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>Used by %n clip(s)</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Make a copy</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Give the selected clip its own copy of this scene</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <translation type="unfinished">যোগ করুন</translation>
+    </message>
+    <message>
+        <source>Add a node</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fit the graph</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Undo</source>
+        <translation type="unfinished">পূর্বাবস্থায় ফেরান</translation>
+    </message>
+    <message>
+        <source>Redo</source>
+        <translation type="unfinished">আবার করুন</translation>
+    </message>
+    <message>
+        <source>View code</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show the Lua this graph makes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Select a 3D scene clip</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Or start a new one and build it from nodes.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>New scene</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>New script</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This scene is a script</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The graph is not open</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open code</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Showing the last working version. %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show node</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>SceneInputRow</name>
+    <message>
+        <source>%1 (%2)</source>
+        <translation type="unfinished">%1 (%2)</translation>
+    </message>
+    <message>
+        <source>Scale all axes together</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Keyframe this input. Right-click or hold for more.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stop exposing</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Expose</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Keyframe this input</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stop exposing %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Expose %1 only</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>From %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Disconnect</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Not connected. Takes: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Change %1</source>
+        <translation type="unfinished">%1 পরিবর্তন করুন</translation>
+    </message>
+    <message>
+        <source>%1 %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>SceneInspectorPanel</name>
+    <message>
+        <source>3D scene inspector</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Node</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Exposed</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>SceneNodeInspector</name>
+    <message>
+        <source>Select a node</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No graph open</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Its settings show here.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Node name</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>SceneOptionRow</name>
+    <message>
+        <source>Models (%1)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Images (%1)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Import file</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>SceneScriptEditor</name>
+    <message>
+        <source>Socket name</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Socket type</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove socket</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Inputs</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add input</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Outputs</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add output</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Code (Ctrl+Enter applies)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Script code</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>SceneStateBanners</name>
+    <message>
+        <source>Cancel</source>
+        <translation type="unfinished">বাতিল করুন</translation>
+    </message>
+    <message>
+        <source>This script was changed outside the graph.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Convert to script</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Restore from graph</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The node graph cannot be read: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This scene was made with a newer Drift. Update Drift to edit its graph.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This 3D scene contains code that hasn’t run on this device. Run it only if you trust where the project came from. Until then the graph can only be looked at.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Run scene code</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Allows the code of every 3D scene in this project</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Editing this project&apos;s copy. The one in your library is unchanged.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -27383,7 +29264,7 @@ If playback stutters, try another.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>None hides the AI and Procedural workspaces and the Ask button in the header.</source>
+        <source>None hides the AI workspace and the Ask button in the header.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -35443,8 +37324,12 @@ If playback stutters, try another.</source>
         <translation type="unfinished">%1 dB</translation>
     </message>
     <message>
-        <source>Procedural package not found. The clip renders nothing until it is installed again.</source>
-        <translation>প্রসিডিউরাল প্যাকেজ পাওয়া যায়নি। এটি পুনরায় ইনস্টল না করা পর্যন্ত ক্লিপটি কিছুই রেন্ডার করবে না।</translation>
+        <source>3D scene package not found. The clip renders nothing until it is installed again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Waiting for permission to run this 3D scene’s code. Select the clip to allow it.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Effect</source>
@@ -37408,12 +39293,24 @@ If playback stutters, try another.</source>
         <translation type="unfinished">3D তে ক্লিপ সরান</translation>
     </message>
     <message>
+        <source>Move node</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Rotate clip in 3D</source>
         <translation type="unfinished">3D তে ক্লিপ ঘোরান</translation>
     </message>
     <message>
+        <source>Rotate node</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Scale clip</source>
         <translation type="unfinished">স্কেল ক্লিপ</translation>
+    </message>
+    <message>
+        <source>Scale node</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -39151,18 +41048,6 @@ If playback stutters, try another.</source>
         <translation>ভিউ ও লাইট</translation>
     </message>
     <message>
-        <source>Procedural Code</source>
-        <translation>প্রসিডিউরাল কোড</translation>
-    </message>
-    <message>
-        <source>Procedural Parameters</source>
-        <translation>প্রসিডিউরাল প্যারামিটার</translation>
-    </message>
-    <message>
-        <source>Procedural Console</source>
-        <translation>প্রসিডিউরাল কনসোল</translation>
-    </message>
-    <message>
         <source>Forge Graph</source>
         <translation type="unfinished"></translation>
     </message>
@@ -39261,6 +41146,26 @@ If playback stutters, try another.</source>
     <message>
         <source>Camera</source>
         <translation>ক্যামেরা</translation>
+    </message>
+    <message>
+        <source>3D Scene Code</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>3D Scene Parameters</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>3D Scene Console</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>3D Scene Graph</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>3D Scene Inspector</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Stabilization</source>
@@ -40080,6 +41985,96 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>No clean stretch of video was found to keep.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>drift::scenegraph::SceneGraphService</name>
+    <message>
+        <source>The open 3D scene could not be saved</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>drift::scenegraph::SceneGraphSession</name>
+    <message>
+        <source>The code of this 3D scene came with the project, or was changed outside Drift, and has not been allowed to run</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The graph of this 3D scene is too large to open</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The script of this 3D scene was changed outside the graph</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This 3D scene is a script and has no graph</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No project is open to put the 3D scene in</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The copy of the 3D scene in the project cannot be used</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The files of the 3D scene have changed; it was opened again</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Edit scene graph</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>There is no Transform node &quot;%1&quot;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A wire sets this value</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The clip has no value &quot;%1&quot; yet</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The 3D scene is no longer in the project</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Couldn’t save the 3D scene: %1 is not there</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The files of the 3D scene &quot;%1&quot; were changed outside Drift, so the last edits of its graph were not saved</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Couldn’t save the 3D scene: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The last edits of &quot;%1&quot; are not saved: files of this 3D scene were changed outside Drift. Choose “Run scene code” to go on</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>There is nothing to restore</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This 3D scene is a script already</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The last edits of the graph could not be saved</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Couldn’t delete %1: %2</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
