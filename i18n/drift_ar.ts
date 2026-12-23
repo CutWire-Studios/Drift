@@ -26218,6 +26218,10 @@ If playback stutters, try another.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Clones</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Field</source>
         <translation type="unfinished"></translation>
     </message>
@@ -26662,6 +26666,22 @@ If playback stutters, try another.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Begins at</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Ends at</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Axis</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Hold the other end</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Plane</source>
         <translation type="unfinished"></translation>
     </message>
@@ -26712,6 +26732,10 @@ If playback stutters, try another.</source>
     <message>
         <source>Segments</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Seed</source>
+        <translation type="unfinished">البذرة</translation>
     </message>
     <message>
         <source>Rings</source>
@@ -26882,6 +26906,34 @@ If playback stutters, try another.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Twist</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Turns geometry about an axis, more and more along it. Needs segments along the axis</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Bend</source>
+        <translation type="unfinished">انحناء</translation>
+    </message>
+    <message>
+        <source>Bends geometry into an arc. Needs segments along the axis</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Taper</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Makes geometry thinner or thicker toward one end</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Scale at the end</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Smooth normals</source>
         <translation type="unfinished"></translation>
     </message>
@@ -26908,6 +26960,198 @@ If playback stutters, try another.</source>
     <message>
         <source>Only parts without a material</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Strength</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Added scale</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Full up to</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Times field</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Smooth</source>
+        <translation type="unfinished">سلس</translation>
+    </message>
+    <message>
+        <source>Invert</source>
+        <translation type="unfinished">عكس</translation>
+    </message>
+    <message>
+        <source>Cloner</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Repeats geometry at every place of a layout</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Grid layout</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Places for clones in columns, rows and layers</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Layers</source>
+        <translation type="unfinished">الطبقات</translation>
+    </message>
+    <message>
+        <source>Spacing</source>
+        <translation type="unfinished">التباعد</translation>
+    </message>
+    <message>
+        <source>Row</source>
+        <translation type="unfinished">صف</translation>
+    </message>
+    <message>
+        <source>Places for clones one after the other</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Count</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Step</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Ring</source>
+        <translation type="unfinished">حلقة</translation>
+    </message>
+    <message>
+        <source>Places for clones on a circle that faces the viewer</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Start angle</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sweep</source>
+        <translation type="unfinished">مسحي</translation>
+    </message>
+    <message>
+        <source>Turn outward</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>On surface</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Random places for clones on geometry, even over its area</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stand on the surface</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Along path</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Places for clones evenly along a line through points</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Turn along the path</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Closed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Start again at the end</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Plain effector</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Moves, turns and grows all clones, or those a field reaches</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Step effector</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Changes the clones little by little, from the first to the last</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Random effector</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Changes every clone by its own random amount</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Noise effector</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Changes the clones in soft waves; animate the offset to make them flow</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Wave size</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Color effector</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Colors the clones, or those a field reaches</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sphere field</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Limits an effector to a ball: full in its center, nothing outside</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Box field</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Limits an effector to a box: full in its center, nothing outside</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Linear field</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Lets an effector grow from nothing at one position to full at another</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>From</source>
+        <translation type="unfinished">من</translation>
+    </message>
+    <message>
+        <source>To</source>
+        <translation type="unfinished">إلى</translation>
     </message>
     <message>
         <source>PBR</source>
