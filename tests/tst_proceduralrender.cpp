@@ -14,6 +14,7 @@
 #include "engine/render3d/procedural/ProceduralRequest.h"
 #include "engine/render3d/scene/EditorView3d.h"
 #include "engine/render3d/scene/SceneCamera3d.h"
+#include "engine/render3d/scene/ShadowMaps.h"
 
 #include <QCryptographicHash>
 #include <QMatrix4x4>
@@ -742,6 +743,7 @@ private slots:
     void movingBoxKeepsShadowTexelsStill();
     void shadowlessClipHasNoAtlas();
     void shadowAtlasIsScaledToFit();
+    void shadowTilesShareTheAtlas();
     void motionSpreadsWhatMoves();
     void motionKeepsStillPartsExact();
     void motionPlacesThePicture();
@@ -1789,6 +1791,35 @@ void TestProceduralRender::shadowAtlasIsScaledToFit()
         QVERIFY(cache.targetBytes <= cache.kMaxTargetBytes);
     });
     dropGpuCaches();
+}
+
+void TestProceduralRender::shadowTilesShareTheAtlas()
+{
+    for (const size_t cap : {size_t(1) << 30, size_t(16) << 20}) {
+        QVarLengthArray<QRect, gl::kMaxShadowLights> tiles;
+        for (const int side : {1024, 2048, 512, 2048})
+            tiles.append(QRect(0, 0, side, side));
+        const QSize atlas = gl::layOutShadowTiles(tiles, 16384, cap);
+        QVERIFY(4 * size_t(atlas.width()) * size_t(atlas.height()) <= cap);
+        QCOMPARE(tiles[1].width(), 2 * tiles[0].width());
+        for (int i = 0; i < 4; ++i) {
+            QVERIFY(QRect(QPoint(), atlas).contains(tiles[i]));
+            for (int j = 0; j < i; ++j)
+                QVERIFY(!tiles[i].intersects(tiles[j]));
+
+            // The middle of what the light sees is the middle of its tile.
+            gl::ShadowCasters casters;
+            casters.append({{10, 20, 30, 50, 60, 70}, QMatrix4x4()});
+            const gl::ShadowView view = gl::shadowView(sun({0, 0, 1}), casters, tiles[i].width(), QMatrix4x4());
+            const QVector3D at = gl::shadowAtlasMatrix(view, tiles[i], atlas).map(QVector3D(30, 40, 50));
+            const QPointF middle = QRectF(tiles[i]).center();
+            QVERIFY(std::abs(at.x() * float(atlas.width()) - middle.x()) <= 1.0);
+            QVERIFY(std::abs(at.y() * float(atlas.height()) - middle.y()) <= 1.0);
+            QVERIFY(std::abs(at.z() - 0.5f) < 1e-3f);
+            const QVector4D uv = gl::shadowTileBounds(tiles[i], atlas);
+            QVERIFY(at.x() > uv.x() && at.x() < uv.z() && at.y() > uv.y() && at.y() < uv.w());
+        }
+    }
 }
 
 void TestProceduralRender::motionSpreadsWhatMoves()

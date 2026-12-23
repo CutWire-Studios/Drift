@@ -21,6 +21,9 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QMatrix4x4>
+#include <QOffscreenSurface>
+#include <QOpenGLContext>
+#include <QOpenGLShaderProgram>
 #include <QPainter>
 #include <QProcess>
 #include <QRegularExpression>
@@ -126,6 +129,8 @@
 #include "engine/face/swap/GlFaceSwapRenderer.h"
 #include "engine/face/swap/FaceSwapSource.h"
 #include "engine/render3d/models/GlModelRenderer.h"
+#include "engine/render3d/procedural/GlProceduralTargets.h"
+#include "engine/render3d/scene/ShadowMaps.h"
 #include "engine/gpu/GlRuntime.h"
 #include "engine/packages/assets/EmojiCatalog.h"
 #include "engine/packages/assets/FontCatalog.h"
@@ -308,6 +313,12 @@ private slots:
     void modelClipRigRenders();
     void compositorRendersModelClip();
     void modelClipDoesNotLeakGlState();
+    void modelRowBoundsHoldEveryPose_data();
+    void modelRowBoundsHoldEveryPose();
+    void modelDepthDrawsStaticModel();
+    void modelDepthFollowsThePose();
+    void modelDepthCutsOutAlpha();
+    void modelDepthShadersCompileOnGles();
     void faceModelFillWireDoesNotLeakGlState();
     void faceMesh3dEffectPackageLoads();
     void facePropsEffectPackageLoads();
@@ -4295,6 +4306,295 @@ void EngineTest::modelClipDoesNotLeakGlState()
     const QImage out = GpuCompositor::render(scene);
     QVERIFY(!out.isNull());
     QVERIFY(qRed(out.pixel(32, 32)) > 150);
+}
+
+void EngineTest::modelRowBoundsHoldEveryPose_data()
+{
+    QTest::addColumn<QString>("file");
+    QTest::newRow("skinned") << QStringLiteral("RiggedSimple.glb");
+    QTest::newRow("node animation") << QStringLiteral("BoxAnimated.glb");
+}
+
+void EngineTest::modelRowBoundsHoldEveryPose()
+{
+    QFETCH(QString, file);
+    const auto asset = drift::loadModelAsset(QStringLiteral(DRIFT_TEST_DATA_DIR "/model/") + file);
+    QVERIFY(asset && asset->rig);
+    const drift::ModelRig &rig = *asset->rig;
+    QVERIFY(!rig.rowBounds.isEmpty() && rig.rowBounds.size() <= rig.paletteSize);
+
+    const double length = rig.animations.first().durationSec;
+    float outsideRest = 0.f; // how far the furthest vertex leaves the rest-pose box
+    float loosest = 0.f;     // how far the box of a pose reaches past its vertices
+    for (int step = 0; step <= 40; ++step) {
+        const drift::ModelPose pose = drift::evaluateModelPose(rig, 0, length * step / 40.0);
+        std::array<float, 6> box;
+        QVERIFY(drift::posedModelBounds(rig, pose.palette, &box));
+        std::array<float, 6> tight{1e9f, 1e9f, 1e9f, -1e9f, -1e9f, -1e9f};
+        for (int i = 0; i < rig.vertexCount(); ++i) {
+            const float *v = rig.vertices.constData() + i * drift::kRigVertStride;
+            QVector4D posed;
+            for (int k = 0; k < 4; ++k)
+                posed += v[12 + k] * (pose.palette.at(int(v[8 + k])) * QVector4D(v[0], v[1], v[2], 1.f));
+            const QVector3D p = posed.toVector3DAffine();
+            for (int axis = 0; axis < 3; ++axis) {
+                QVERIFY2(p[axis] >= box[size_t(axis)] - 1e-5f && p[axis] <= box[size_t(axis) + 3] + 1e-5f,
+                         qPrintable(QStringLiteral("step %1, vertex %2, axis %3").arg(step).arg(i).arg(axis)));
+                outsideRest = std::max({outsideRest, rig.restAabbMin[axis] - p[axis], p[axis] - rig.restAabbMax[axis]});
+                tight[size_t(axis)] = std::min(tight[size_t(axis)], p[axis]);
+                tight[size_t(axis) + 3] = std::max(tight[size_t(axis) + 3], p[axis]);
+            }
+        }
+        for (size_t axis = 0; axis < 3; ++axis)
+            loosest = std::max({loosest, tight[axis] - box[axis], box[axis + 3] - tight[axis + 3]});
+    }
+    // The rest box is one unit long.
+    QVERIFY2(outsideRest > 0.05f, qPrintable(QString::number(outsideRest)));
+    QVERIFY2(loosest < 0.5f, qPrintable(QString::number(loosest)));
+}
+
+namespace {
+
+// The depths drawModelDepth leaves in the right half of a 128x64 map, top row first, and in `rest` the
+// smallest one of the left half, which it was not given.
+struct DepthTile
+{
+    static constexpr int kSide = 64;
+    std::vector<float> depth = std::vector<float>(size_t(kSide * kSide), -1.f);
+    float rest = -1.f;
+    bool drawn = false;
+
+    float at(int x, int y) const { return depth[size_t(y * kSide + x)]; }
+    bool hit(int x, int y) const { return at(x, y) < 1.f; }
+    QRect hits() const
+    {
+        QRect box;
+        for (int y = 0; y < kSide; ++y)
+            for (int x = 0; x < kSide; ++x)
+                if (hit(x, y))
+                    box |= QRect(x, y, 1, 1);
+        return box;
+    }
+};
+
+DepthTile drawDepthTile(const std::vector<std::shared_ptr<const drift::model3d::ModelDrawRequest>> &requests,
+                        const QMatrix4x4 &lightViewProjection)
+{
+    DepthTile out;
+    drift::gl::GlRuntime &rt = drift::gl::runtime();
+    rt.exec([&] {
+        QOpenGLExtraFunctions *gl = rt.functions();
+        drift::gl::ProceduralTargetSpec spec;
+        spec.width = 2 * DepthTile::kSide;
+        spec.height = DepthTile::kSide;
+        spec.color = false;
+        spec.depthCompare = true;
+        drift::gl::ProceduralTargetGpu *map = drift::gl::acquireProceduralTarget(rt, gl, spec);
+        QVERIFY(map);
+        gl->glBindFramebuffer(GL_FRAMEBUFFER, map->fbo);
+        gl->glDepthMask(GL_TRUE);
+        gl->glClear(GL_DEPTH_BUFFER_BIT);
+        out.drawn = true;
+        for (const auto &request : requests) {
+            out.drawn = out.drawn
+                        && drift::gl::drawModelDepth(rt, gl, *request, QSize(DepthTile::kSide, DepthTile::kSide),
+                                                     lightViewProjection, map->fbo,
+                                                     QRect(DepthTile::kSide, 0, DepthTile::kSide, DepthTile::kSide));
+        }
+        GLboolean colorMask[4] = {};
+        gl->glGetBooleanv(GL_COLOR_WRITEMASK, colorMask);
+        QVERIFY(colorMask[0] && !gl->glIsEnabled(GL_DEPTH_TEST) && !gl->glIsEnabled(GL_CULL_FACE));
+        gl->glBindFramebuffer(GL_FRAMEBUFFER, map->fbo);
+        gl->glPixelStorei(GL_PACK_ALIGNMENT, 4);
+        gl->glReadPixels(DepthTile::kSide, 0, DepthTile::kSide, DepthTile::kSide, GL_DEPTH_COMPONENT, GL_FLOAT,
+                         out.depth.data());
+        std::vector<float> left(out.depth.size());
+        gl->glReadPixels(0, 0, DepthTile::kSide, DepthTile::kSide, GL_DEPTH_COMPONENT, GL_FLOAT, left.data());
+        out.rest = *std::min_element(left.begin(), left.end());
+        QOpenGLFramebufferObject::bindDefault();
+        drift::gl::releaseProceduralTarget(map);
+        QCOMPARE(gl->glGetError(), GLenum(GL_NO_ERROR));
+    });
+    return out;
+}
+
+// Looks along +z at a 64 px world, one px to a texel, over the depths -100 to 100.
+QMatrix4x4 frontLight()
+{
+    QMatrix4x4 m;
+    m.translate(-1.f, -1.f);
+    m.scale(2.f / 64.f, 2.f / 64.f, 1.f / 100.f);
+    return m;
+}
+
+std::shared_ptr<const drift::model3d::ModelDrawRequest> depthRequest(const QString &path, drift::TimeUs animUs = 0)
+{
+    drift::model3d::RenderRequest request;
+    request.path = path;
+    request.rect = QRectF(16, 16, 32, 32);
+    request.canvas = QSizeF(64, 64);
+    request.source.path = path;
+    request.source.loop = drift::VectorLoop::Hold;
+    request.animUs = animUs;
+    return drift::model3d::makeDrawRequest(request);
+}
+
+} // namespace
+
+void EngineTest::modelDepthDrawsStaticModel()
+{
+    if (!GpuCompositor::isAvailable())
+        QSKIP("OpenGL offscreen context unavailable");
+    const auto cube = depthRequest(QStringLiteral(DRIFT_TEST_DATA_DIR "/cube.glb"));
+    QVERIFY(cube && !cube->asset->rig);
+    const DepthTile tile = drawDepthTile({cube}, frontLight());
+    QVERIFY(tile.drawn);
+    QCOMPARE(tile.rest, 1.f);
+    QCOMPARE(tile.hits(), QRect(16, 16, 32, 32));
+    // The cube is centred on its rect, so its front face lies at z = -16.
+    QVERIFY2(std::abs(tile.at(32, 32) - 0.42f) < 1e-3f, qPrintable(QString::number(tile.at(32, 32))));
+
+    // A second caster adds to the first, and the nearer one stays whichever is drawn last.
+    auto near = std::make_shared<drift::model3d::ModelDrawRequest>(*cube);
+    near->rect = QRectF(4, 24, 24, 16);
+    near->pose3d.positionZ = -50.0;
+    for (const auto &order : {std::vector<std::shared_ptr<const drift::model3d::ModelDrawRequest>>{cube, near}, {near, cube}}) {
+        const DepthTile both = drawDepthTile(order, frontLight());
+        QCOMPARE(both.hits(), QRect(4, 16, 44, 32));
+        const float nearFace = (100.f - 50.f - 0.5f * std::sqrt(24.f * 16.f)) / 200.f;
+        QVERIFY2(std::abs(both.at(20, 32) - nearFace) < 1e-3f, qPrintable(QString::number(both.at(20, 32))));
+        QVERIFY(std::abs(both.at(40, 32) - 0.42f) < 1e-3f);
+        QVERIFY(!both.hit(8, 20));
+    }
+}
+
+void EngineTest::modelDepthFollowsThePose()
+{
+    if (!GpuCompositor::isAvailable())
+        QSKIP("OpenGL offscreen context unavailable");
+    const QString path = QStringLiteral(DRIFT_TEST_DATA_DIR "/model/RiggedSimple.glb");
+    // A light from the side, its map fitted to the posed bounds as the atlas fits it.
+    drift::ProceduralLight light;
+    light.type = drift::ProceduralLight::Type::Directional;
+    light.dir = {0.7f, 0.2f, 0.7f};
+    QRect last;
+    for (const double seconds : {0.0, 1.0}) {
+        const auto request = depthRequest(path, drift::secondsToUs(seconds));
+        QVERIFY(request && request->pose);
+        const QMatrix4x4 world = drift::model3d::modelDrawWorld(*request, QSizeF(64, 64));
+        drift::gl::ShadowCasters casters(1);
+        QVERIFY(drift::model3d::modelDrawBounds(*request, &casters[0].bounds));
+        casters[0].transform = world;
+        const drift::gl::ShadowView view = drift::gl::shadowView(light, casters, DepthTile::kSide, QMatrix4x4());
+        const QMatrix4x4 viewProjection = view.proj * view.view;
+        const DepthTile tile = drawDepthTile({request}, viewProjection);
+        QVERIFY(tile.drawn);
+        QCOMPARE(tile.rest, 1.f);
+
+        const drift::ModelRig &rig = *request->asset->rig;
+        QRectF expected;
+        for (int i = 0; i < rig.vertexCount(); ++i) {
+            const float *v = rig.vertices.constData() + i * drift::kRigVertStride;
+            QVector4D posed;
+            for (int k = 0; k < 4; ++k)
+                posed += v[12 + k] * (request->pose->palette.at(int(v[8 + k])) * QVector4D(v[0], v[1], v[2], 1.f));
+            const QVector3D at = (viewProjection * world).map(posed.toVector3DAffine());
+            QVERIFY(std::abs(at.x()) < 1.f && std::abs(at.y()) < 1.f && std::abs(at.z()) < 1.f);
+            const QPointF px((at.x() + 1.f) * 32.f, (at.y() + 1.f) * 32.f);
+            expected = i ? QRectF(QPointF(std::min(expected.left(), px.x()), std::min(expected.top(), px.y())),
+                                  QPointF(std::max(expected.right(), px.x()), std::max(expected.bottom(), px.y())))
+                         : QRectF(px, px);
+        }
+        const QRect hits = tile.hits();
+        const QString what = QStringLiteral("%1 s: hits %2,%3 %4x%5, vertices %6,%7 %8x%9").arg(seconds)
+                                 .arg(hits.x()).arg(hits.y()).arg(hits.width()).arg(hits.height())
+                                 .arg(expected.x()).arg(expected.y()).arg(expected.width()).arg(expected.height());
+        QVERIFY2(std::abs(hits.left() - expected.left()) <= 1.5 && std::abs(hits.top() - expected.top()) <= 1.5
+                     && std::abs(hits.right() + 1 - expected.right()) <= 1.5
+                     && std::abs(hits.bottom() + 1 - expected.bottom()) <= 1.5,
+                 qPrintable(what));
+        QVERIFY2(hits != last, qPrintable(what));
+        last = hits;
+    }
+}
+
+void EngineTest::modelDepthCutsOutAlpha()
+{
+    if (!GpuCompositor::isAvailable())
+        QSKIP("OpenGL offscreen context unavailable");
+    using Mode = drift::ModelMaterial::AlphaMode;
+    // A square whose picture is clear on its left half, facing away from the light.
+    const auto card = [](const QString &name, Mode mode, float alpha, float cutoff, bool textured) {
+        auto asset = std::make_shared<drift::ModelAsset>();
+        for (const QPointF &p : {QPointF(0, 0), QPointF(1, 0), QPointF(1, 1), QPointF(0, 1)})
+            asset->vertices << float(p.x()) - 0.5f << float(p.y()) - 0.5f << 0.f << 0.f << 0.f << -1.f << float(p.x())
+                            << float(p.y());
+        asset->indices = {0, 2, 1, 0, 3, 2};
+        asset->aabbMin = QVector3D(-0.5f, -0.5f, 0.f);
+        asset->aabbMax = QVector3D(0.5f, 0.5f, 0.f);
+        drift::ModelMaterial material;
+        material.alphaMode = mode;
+        material.alphaCutoff = cutoff;
+        material.baseColorFactor.setW(alpha);
+        material.baseColorTexture = textured ? 0 : -1;
+        material.wrapS = material.wrapT = 33071; // GL_CLAMP_TO_EDGE
+        asset->materials = {material};
+        asset->primitives = {drift::ModelPrimitive{.firstIndex = 0, .indexCount = 6, .material = 0}};
+        if (textured) {
+            QImage image(64, 64, QImage::Format_RGBA8888);
+            image.fill(Qt::transparent);
+            for (int y = 0; y < 64; ++y)
+                for (int x = 32; x < 64; ++x)
+                    image.setPixelColor(x, y, Qt::white);
+            asset->images = {image};
+        }
+        auto request = std::make_shared<drift::model3d::ModelDrawRequest>();
+        request->assetKey = QStringLiteral("test:") + name;
+        request->asset = asset;
+        request->rect = QRectF(16, 16, 32, 32);
+        request->canvas = QSizeF(64, 64);
+        return request;
+    };
+    const QRect whole(16, 16, 32, 32);
+    const QRect right(32, 16, 16, 32);
+    QCOMPARE(drawDepthTile({card(QStringLiteral("mask"), Mode::Mask, 1.f, 0.5f, true)}, frontLight()).hits(), right);
+    QCOMPARE(drawDepthTile({card(QStringLiteral("blend"), Mode::Blend, 1.f, 0.f, true)}, frontLight()).hits(), right);
+    // The factor counts too, against the material's own cutoff.
+    QCOMPARE(drawDepthTile({card(QStringLiteral("high"), Mode::Mask, 0.6f, 0.7f, true)}, frontLight()).hits(), QRect());
+    QCOMPARE(drawDepthTile({card(QStringLiteral("glass"), Mode::Blend, 0.4f, 0.f, false)}, frontLight()).hits(), QRect());
+    QCOMPARE(drawDepthTile({card(QStringLiteral("tinted"), Mode::Blend, 0.6f, 0.f, false)}, frontLight()).hits(), whole);
+    // An opaque material's alpha means nothing.
+    QCOMPARE(drawDepthTile({card(QStringLiteral("opaque"), Mode::Opaque, 0.f, 0.5f, true)}, frontLight()).hits(), whole);
+}
+
+void EngineTest::modelDepthShadersCompileOnGles()
+{
+    QSurfaceFormat format;
+    format.setRenderableType(QSurfaceFormat::OpenGLES);
+    format.setVersion(3, 0);
+    QOpenGLContext context;
+    context.setFormat(format);
+    if (!context.create() || !context.isOpenGLES() || context.format().majorVersion() < 3)
+        QSKIP("No GLES 3 context here");
+    QOffscreenSurface surface;
+    surface.setFormat(context.format());
+    surface.create();
+    if (!context.makeCurrent(&surface))
+        QSKIP("No GLES 3 context here");
+    // As GlRuntime hands them to an ES context.
+    const auto es = [](const char *source, bool fragment) {
+        const QByteArray body(source);
+        return QByteArray("#version 300 es\nprecision highp float;\nprecision highp int;\n")
+               + (fragment ? "precision highp sampler2D;\n" : "") + body.mid(body.indexOf('\n') + 1);
+    };
+    const drift::gl::ModelDepthShaders shaders = drift::gl::modelDepthShaders();
+    for (const char *vert : {shaders.vert, shaders.skinVert}) {
+        QOpenGLShaderProgram program;
+        QVERIFY2(program.addShaderFromSourceCode(QOpenGLShader::Vertex, es(vert, false))
+                     && program.addShaderFromSourceCode(QOpenGLShader::Fragment, es(shaders.frag, true)) && program.link(),
+                 qPrintable(program.log()));
+    }
+    context.doneCurrent();
 }
 
 void EngineTest::faceModelFillWireDoesNotLeakGlState()

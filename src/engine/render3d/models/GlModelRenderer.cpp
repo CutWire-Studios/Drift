@@ -213,6 +213,59 @@ void main() {
 }
 )";
 
+// Depth only, for shadow maps. The skinned pose is kModelClipSkinVert's.
+constexpr const char *kModelDepthVert = R"(#version 330 core
+layout(location = 0) in vec3 a_pos;
+layout(location = 2) in vec2 a_uv;
+uniform mat4 u_mvp;
+out vec2 v_uv;
+void main() {
+    v_uv = a_uv;
+    gl_Position = u_mvp * vec4(a_pos, 1.0);
+}
+)";
+
+constexpr const char *kModelDepthSkinVert = R"(#version 330 core
+layout(location = 0) in vec3 a_pos;
+layout(location = 2) in vec2 a_uv;
+layout(location = 3) in vec4 a_joints;
+layout(location = 4) in vec4 a_weights;
+uniform mat4 u_mvp;
+uniform highp sampler2D u_palette;
+out vec2 v_uv;
+mat4 paletteRow(int i) {
+    return mat4(texelFetch(u_palette, ivec2(0, i), 0),
+                texelFetch(u_palette, ivec2(1, i), 0),
+                texelFetch(u_palette, ivec2(2, i), 0),
+                texelFetch(u_palette, ivec2(3, i), 0));
+}
+void main() {
+    mat4 skin = a_weights.x * paletteRow(int(a_joints.x + 0.5))
+              + a_weights.y * paletteRow(int(a_joints.y + 0.5))
+              + a_weights.z * paletteRow(int(a_joints.z + 0.5))
+              + a_weights.w * paletteRow(int(a_joints.w + 0.5));
+    v_uv = a_uv;
+    gl_Position = u_mvp * (skin * vec4(a_pos, 1.0));
+}
+)";
+
+constexpr const char *kModelDepthFrag = R"(#version 330 core
+in vec2 v_uv;
+out vec4 fragColor;
+uniform sampler2D u_baseColorTexture;
+uniform float u_hasBaseColorTexture;
+uniform float u_alpha;
+uniform float u_cutoff; // 0 for an opaque material
+void main() {
+    float alpha = u_alpha;
+    if (u_hasBaseColorTexture > 0.5)
+        alpha *= texture(u_baseColorTexture, v_uv).a;
+    if (alpha < u_cutoff)
+        discard;
+    fragColor = vec4(1.0);
+}
+)";
+
 // Barycentric wireframe: GS stamps (1,0,0)/(0,1,0)/(0,0,1) so the FS can find triangle edges
 // from fwidth(min bary) — thickness stays ~1px regardless of triangle size in clip space.
 constexpr const char *kModelGeom = R"(#version 330 core
@@ -1233,21 +1286,7 @@ GlTarget drawModelClip(GlRuntime &rt, QOpenGLExtraFunctions *gl,
         gl->glFrontFace(GL_CW);
 
         const ModelAsset &cpu = *model->cpu;
-        QVector3D aabbMin;
-        QVector3D aabbMax;
-        if (skinning)
-            modelClipBounds(cpu, &aabbMin, &aabbMax);
-        else {
-            aabbMin = cpu.aabbMin;
-            aabbMax = cpu.aabbMax;
-        }
-        const QMatrix4x4 world =
-            request.placement == model3d::ModelPlacement::TextBlock && cpu.rig
-                ? textClipWorld(request.rect, request.rotation, request.pose3d, cpu.rig->restCentre,
-                                cpu.rig->restInvScale, request.blockScale)
-                : modelClipWorld(request.rect, request.rotation, request.pose3d, aabbMin, aabbMax,
-                                 request.canvas.isEmpty() ? QSizeF(canvasSize) : request.canvas,
-                                 request.params.scale, request.params.scaleZ);
+        const QMatrix4x4 world = model3d::modelDrawWorld(request, QSizeF(canvasSize), skinning);
         // Canvas px -> NDC with no row flip: the layer's v=0 is the canvas top, as everywhere in
         // the compositor (see modelMatrixFor).
         QMatrix4x4 ndc;
@@ -1317,6 +1356,73 @@ GlTarget drawModelClip(GlRuntime &rt, QOpenGLExtraFunctions *gl,
     }
     rt.releaseTarget(std::move(scratch));
     return result;
+}
+
+bool drawModelDepth(GlRuntime &rt, QOpenGLExtraFunctions *gl, const model3d::ModelDrawRequest &request,
+                    const QSize &canvasSize, const QMatrix4x4 &lightViewProjection, GLuint framebuffer,
+                    const QRect &tile)
+{
+    GlModelGpu *model = request.assetKey.isEmpty() ? acquireGlModel(rt, gl, request.path, request.asset)
+                                                   : acquireGlModelKeyed(rt, gl, request.assetKey, request.asset);
+    if (!model)
+        return false;
+    const ModelAsset &cpu = *model->cpu;
+    const bool skinning = ensureRigGpu(rt, gl, *model);
+    QOpenGLShaderProgram *prog =
+        skinning ? rt.builtinProgram(QStringLiteral("model_depth_skin"), kModelDepthSkinVert, kModelDepthFrag)
+                 : rt.builtinProgram(QStringLiteral("model_depth"), kModelDepthVert, kModelDepthFrag);
+    if (!prog)
+        return false;
+
+    GlStateGuard guard(gl);
+    gl->glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+    gl->glViewport(tile.x(), tile.y(), tile.width(), tile.height());
+    gl->glEnable(GL_DEPTH_TEST);
+    gl->glDepthFunc(GL_LESS);
+    gl->glDepthMask(GL_TRUE);
+    gl->glDisable(GL_CULL_FACE);
+    gl->glDisable(GL_BLEND);
+    gl->glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
+
+    prog->bind();
+    prog->setUniformValue("u_mvp", lightViewProjection
+                                       * model3d::modelDrawWorld(request, QSizeF(canvasSize), skinning));
+    if (skinning) {
+        gl->glActiveTexture(GL_TEXTURE1);
+        uploadPalette(gl, *model, request.pose ? request.pose->palette : evaluateModelPose(*cpu.rig, -1, 0.0).palette);
+        prog->setUniformValue("u_palette", 1);
+    }
+    prog->setUniformValue("u_baseColorTexture", 0);
+    gl->glActiveTexture(GL_TEXTURE0);
+    gl->glBindVertexArray(skinning ? model->rigVao : model->vao);
+    for (const ModelPrimitive &prim : skinning ? cpu.rig->primitives : cpu.primitives) {
+        const ModelMaterial &mat = cpu.materials.at(qBound(0, prim.material, cpu.materials.size() - 1));
+        const bool opaque = mat.alphaMode == ModelMaterial::AlphaMode::Opaque;
+        const bool hasTex = !opaque && mat.baseColorTexture >= 0 && mat.baseColorTexture < model->textures.size();
+        prog->setUniformValue("u_alpha", mat.baseColorFactor.w());
+        prog->setUniformValue("u_cutoff", opaque                                              ? 0.f
+                                          : mat.alphaMode == ModelMaterial::AlphaMode::Mask ? mat.alphaCutoff
+                                                                                              : 0.5f);
+        prog->setUniformValue("u_hasBaseColorTexture", hasTex ? 1.f : 0.f);
+        gl->glBindTexture(GL_TEXTURE_2D, hasTex ? model->textures.at(mat.baseColorTexture) : 0);
+        gl->glDrawElements(GL_TRIANGLES, prim.indexCount, GL_UNSIGNED_INT,
+                           reinterpret_cast<void *>(uintptr_t(prim.firstIndex) * sizeof(uint32_t)));
+    }
+    gl->glBindVertexArray(0);
+    gl->glBindTexture(GL_TEXTURE_2D, 0);
+    if (skinning) {
+        gl->glActiveTexture(GL_TEXTURE1);
+        gl->glBindTexture(GL_TEXTURE_2D, 0);
+        gl->glActiveTexture(GL_TEXTURE0);
+    }
+    prog->release();
+    QOpenGLFramebufferObject::bindDefault();
+    return true;
+}
+
+ModelDepthShaders modelDepthShaders()
+{
+    return {kModelDepthVert, kModelDepthSkinVert, kModelDepthFrag};
 }
 
 GLuint modelClipDepthTexture(GlRuntime &rt, QOpenGLExtraFunctions *gl, int width, int height)

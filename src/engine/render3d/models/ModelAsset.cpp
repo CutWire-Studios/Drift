@@ -66,7 +66,8 @@ size_t estimateBytes(const ModelAsset *a)
     if (a->rig) {
         n += size_t(a->rig->vertices.size()) * sizeof(float)
              + size_t(a->rig->indices.size()) * sizeof(uint32_t)
-             + size_t(a->rig->nodes.size()) * sizeof(ModelNode);
+             + size_t(a->rig->nodes.size()) * sizeof(ModelNode)
+             + size_t(a->rig->rowBounds.size()) * sizeof(ModelRowBounds);
         for (const ModelAnimation &anim : a->rig->animations)
             for (const ModelAnimSampler &sampler : anim.samplers)
                 n += size_t(sampler.times.size() + sampler.values.size()) * sizeof(float);
@@ -588,6 +589,7 @@ std::shared_ptr<ModelRig> buildRig(const cgltf_data *data,
     rig->restInvScale = 1.f / maxExtent;
     rig->restAabbMin = (bmin - rig->restCentre) * rig->restInvScale;
     rig->restAabbMax = (bmax - rig->restCentre) * rig->restInvScale;
+    rig->rowBounds = modelRowBounds(*rig);
     return rig;
 }
 
