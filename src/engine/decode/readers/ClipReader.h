@@ -330,6 +330,11 @@ private:
     // Sequential-decode state: lets playback decode forward without re-seeking
     // to a keyframe on every frame. Only seek on a backward jump or a large gap.
     bool m_videoPositioned = false;
+    // Image sequences need different seek and EOF handling to keep the last frame visible.
+    bool m_imageSequence = false;
+    // The final frame is still held after EOF.
+    bool m_videoAtEof = false;
+    drift::TimeUs m_videoEndUs = 0; // image-sequence stream duration, 0 when unknown
     drift::TimeUs m_lastVideoPtsUs = 0;
     // A packet MediaCodec refused (EAGAIN) after the call already had its frame. Sent first on the
     // next advance instead of dropped: dropping it broke the sequence, so every such call forced a
