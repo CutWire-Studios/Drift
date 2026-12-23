@@ -442,6 +442,7 @@ void AppController::normalizeProjectStructure(const drift::Project *before)
     normalizeAdjustmentLanes(m_project);
     drift::normalizeTransformLayers(m_project.tracks(), before ? &before->tracks() : nullptr);
     drift::normalizeCameraLayers(m_project.tracks());
+    drift::normalizeLightLayers(m_project.tracks());
     m_project.ensureTrackIds();
     clampStoredTransitionDurations(m_project);
     restoreSelectionByTrackId(selection);
@@ -641,7 +642,8 @@ void AppController::addAdjustmentClipWithEffect(const QString &effectId, int tra
         if (index < 0 || index >= m_project.tracks().size())
             return false;
         const drift::Track &t = m_project.tracks().at(index);
-        return t.isAdjustment() && !t.isAdjustmentLane() && !t.isTransformLayer() && !t.isCameraLayer();
+        return t.isAdjustment() && !t.isAdjustmentLane() && !t.isTransformLayer() && !t.isCameraLayer()
+               && !t.isLightLayer();
     };
 
     if (!usableTarget(target)) {
@@ -743,7 +745,7 @@ void AppController::moveAdjustmentToLane(int fromTrack, int fromClip, int parent
         return;
     const drift::Clip &source = m_project.tracks().at(fromTrack).clips.at(fromClip);
     if (source.type != drift::ClipType::Adjustment
-        || source.adjustmentKind == drift::AdjustmentKind::Transform)
+        || source.adjustmentKind == drift::AdjustmentKind::Transform || drift::isLightClip(source))
         return;
     if (parentTrackIndex < 0 || parentTrackIndex >= m_project.tracks().size())
         return;
@@ -799,7 +801,8 @@ void AppController::moveAdjustmentToOwnTrack(int fromTrack, int fromClip, double
         return;
     if (m_project.tracks().at(fromTrack).clips.at(fromClip).type != drift::ClipType::Adjustment
         || m_project.tracks().at(fromTrack).clips.at(fromClip).adjustmentKind
-               == drift::AdjustmentKind::Transform)
+               == drift::AdjustmentKind::Transform
+        || drift::isLightClip(m_project.tracks().at(fromTrack).clips.at(fromClip)))
         return;
 
     const drift::Project before = m_project;
@@ -1038,7 +1041,8 @@ bool AppController::trackAcceptsDropKind(int trackIndex, const QString &kind) co
         return false;
     const drift::Track &track = m_project.tracks().at(trackIndex);
     if (const std::optional<drift::ClipType> type = placeableClipType(kind))
-        return track.allowsClipType(*type) && !track.isAdjustmentLane() && !track.isTransformLayer();
+        return track.allowsClipType(*type) && !track.isAdjustmentLane() && !track.isTransformLayer()
+               && !track.isLightLayer();
     return true;
 }
 
@@ -1132,6 +1136,8 @@ drift::AssetDropPlan AppController::planAssetDrop(const QString &kind, const QSt
     // clips it moves, or on an adjustment layer.
     if (track.isTransformLayer())
         return rejectDrop(tr("Transform layers take no effects or masks."));
+    if (track.isLightLayer())
+        return rejectDrop(tr("Light layers take no effects or masks."));
 
     const bool audioTrack = track.type == drift::TrackType::Audio;
     const bool maskKind = kind == QLatin1String("mask") || kind == QLatin1String("maskMedia");
@@ -1253,7 +1259,8 @@ drift::AssetDropPlan AppController::dropAsset(const QString &kind, const QString
         const drift::TimeUs end = start + drift::imageClipDurationUs();
         if (trackIndex > 0) {
             const drift::Track &above = m_project.tracks().at(trackIndex - 1);
-            bool free = above.isAdjustment() && !above.isAdjustmentLane() && !above.isTransformLayer();
+            bool free = above.isAdjustment() && !above.isAdjustmentLane() && !above.isTransformLayer()
+                        && !above.isLightLayer();
             for (const drift::Clip &clip : above.clips)
                 free = free && (clip.timelineEnd() <= start || clip.timelineStart >= end);
             if (free)

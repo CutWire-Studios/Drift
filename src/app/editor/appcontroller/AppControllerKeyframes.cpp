@@ -4,6 +4,7 @@
 #include "core/edit/TimelineOps.h"
 #include "engine/packages/effects/EffectCatalog.h"
 #include "engine/packages/procedurals/ProceduralCatalog.h"
+#include "engine/render3d/scene/SceneLights.h"
 
 #include "core/animation/EasingPresetStore.h"
 // Engine-internal by its own header comment, and included here only for releaseCaches(): the GPU
@@ -436,7 +437,26 @@ double AppController::propertyBaseValue(int trackIndex, int clipIndex, const QSt
             if (prop == QLatin1String("z"))
                 return -drift::defaultClipPerspective(m_project.height());
         }
+        if (clipIndex >= 0 && clipIndex < owner.clips.size() && drift::isLightClip(owner.clips.at(clipIndex))) {
+            const drift::LightRestPose rest = drift::lightRestPose(QSizeF(m_project.width(), m_project.height()));
+            if (prop == QLatin1String("positionX"))
+                return rest.position.x();
+            if (prop == QLatin1String("positionY"))
+                return rest.position.y();
+            if (prop == QLatin1String("z"))
+                return rest.position.z();
+            if (prop == QLatin1String("anchorX"))
+                return rest.target.x();
+            if (prop == QLatin1String("anchorY"))
+                return rest.target.y();
+        }
     }
+    if (prop == QLatin1String("lightIntensity"))
+        return drift::kDefaultLightIntensity;
+    if (prop == QLatin1String("lightRange"))
+        return drift::kDefaultLightRange;
+    if (prop == QLatin1String("lightCone"))
+        return drift::kDefaultLightCone;
     if (prop == QLatin1String("positionX"))
         return m_project.width() / 2.0;
     if (prop == QLatin1String("positionY"))
@@ -656,6 +676,7 @@ QStringList AppController::clipAnimatedProperties(int trackIndex, int clipIndex)
         QStringLiteral("rotationY"), QStringLiteral("z"),     QStringLiteral("perspective"),
         QStringLiteral("anchorX"), QStringLiteral("anchorY"), QStringLiteral("anchorZ"),
         QStringLiteral("opacity"), QStringLiteral("volume"),
+        QStringLiteral("lightIntensity"), QStringLiteral("lightRange"), QStringLiteral("lightCone"),
     };
     for (const QString &prop : transformProps) {
         const drift::KeyframeTrack<double> *kt = keyframeTrackForProp(clip, prop);

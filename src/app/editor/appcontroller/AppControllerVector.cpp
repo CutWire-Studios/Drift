@@ -539,6 +539,7 @@ drift::Model3dClipResult AppController::addModel3dClip(const QString &path, int 
     drift::Clip clip;
     clip.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
     clip.type = drift::ClipType::Model3d;
+    clip.sceneLighting = drift::SceneLighting::Replace;
     clip.path = model.path;
     clip.model3d = model;
     clip.name = QFileInfo(model.path).completeBaseName();
@@ -611,6 +612,7 @@ drift::ProceduralClipResult AppController::addProceduralClip(const QString &pack
     drift::Clip clip;
     clip.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
     clip.type = drift::ClipType::Procedural;
+    clip.sceneLighting = drift::SceneLighting::Add;
     clip.procedural.packageId = package.id;
     for (const drift::EffectParamSpec &spec : package.parameters)
         spec.insertDefault(clip.procedural.parameters);

@@ -161,6 +161,9 @@ class EditorStateTest : public QObject
 private slots:
     void bakeFingerprintTracksTransitionPartner();
     void bakeFingerprintTracksTransitionsByWindow();
+    void bakeFingerprintTracksSceneLights();
+    void newClipsChooseTheirSceneLighting();
+    void lightClipsAreEditedAsLights();
     void unsafeProjectIdStaysInItsFolders();
     void bakeFingerprintTracksRangeEdits();
     void bakeFingerprintIgnoresMixAndExportFlags();
@@ -21252,6 +21255,147 @@ void EditorStateTest::bakeFingerprintTracksTransitionPartner()
 
 // A transition draws only across its window, so its settings count toward a bake only when that
 // window overlaps the bake's range, even when one of its clips does. That it exists still counts.
+void EditorStateTest::bakeFingerprintTracksSceneLights()
+{
+    drift::Project project;
+    project.setResolution(1280, 720);
+    project.setFps(30);
+    project.tracks().clear();
+    drift::Track track;
+    track.id = QStringLiteral("t1");
+    track.type = drift::TrackType::Shape;
+    track.clips.append(boxShape(QStringLiteral("a"), QRectF(0, 0, 100, 100))); // 0 s – 5 s
+    project.tracks().append(track);
+    // Loaded once, which fills in the fade shapes a clip built by hand leaves empty.
+    project = drift::Project::fromJson(project.toJson()).value();
+    const QByteArray unlit = drift::bakeFingerprint(project, 0, 60);
+
+    // What a project from before lights is hashed as is what it still is after a save and a load.
+    QJsonObject old = project.toJson();
+    old[QStringLiteral("version")] = 56;
+    const auto loaded = drift::Project::fromJson(old);
+    QVERIFY(loaded.has_value());
+    QCOMPARE(drift::bakeFingerprint(*loaded, 0, 60), unlit);
+
+    const int lights = drift::insertLightTrack(project.tracks());
+    project.tracks()[lights].id = QStringLiteral("lights");
+    QCOMPARE(drift::bakeFingerprint(project, 0, 60), unlit);
+    project.tracks()[lights].clips.append(drift::makeLightClip(0, drift::secondsToUs(3.0)));
+    const QByteArray lit = drift::bakeFingerprint(project, 0, 60);
+    QVERIFY(lit != unlit);
+    project.tracks()[lights].clips[0].light.color = Qt::red;
+    QVERIFY(drift::bakeFingerprint(project, 0, 60) != lit);
+    // Out of its reach nothing changes.
+    drift::Project without = project;
+    without.tracks().removeAt(lights);
+    QCOMPARE(drift::bakeFingerprint(project, 100, 140), drift::bakeFingerprint(without, 100, 140));
+
+    const QByteArray before = drift::bakeFingerprint(project, 0, 60);
+    project.tracks()[1].clips[0].sceneLighting = drift::SceneLighting::Add;
+    QVERIFY(drift::bakeFingerprint(project, 0, 60) != before);
+}
+
+void EditorStateTest::newClipsChooseTheirSceneLighting()
+{
+    QStandardPaths::setTestModeEnabled(true);
+    const auto restore = qScopeGuard([] {
+        QFile::remove(drift::TextPresetStore::storePath());
+        drift::TextPresetStore::instance().reload();
+        QStandardPaths::setTestModeEnabled(false);
+    });
+    QFile::remove(drift::TextPresetStore::storePath());
+    drift::TextPresetStore &store = drift::TextPresetStore::instance();
+    store.reload();
+    drift::TextStyle solidStyle;
+    solidStyle.solid3d.enabled = true;
+    const QString packId = store.add(QStringLiteral("Solid"), solidStyle, QStringLiteral("x"));
+
+    AssetLibrary library;
+    AppController state(&library);
+    const auto clip = [&]() -> const drift::Clip & {
+        return state.m_project.tracks().at(state.selectedTrack()).clips.at(state.selectedClip());
+    };
+    const QVariantMap on{{QStringLiteral("solid3d"), QVariantMap{{QStringLiteral("enabled"), true}}}};
+    const QVariantMap off{{QStringLiteral("solid3d"), QVariantMap{{QStringLiteral("enabled"), false}}}};
+
+    const drift::Model3dClipResult model =
+        state.addModel3dClip(QFINDTESTDATA("data/cube.glb"), -1, 0.0, {});
+    QVERIFY(model.track >= 0);
+    QCOMPARE(state.m_project.tracks().at(model.track).clips.at(model.index).sceneLighting,
+             drift::SceneLighting::Replace);
+
+    // Flat text is left alone until it turns 3D, and a choice made after that is kept.
+    state.addTextClip(QStringLiteral("Flat"), 0.0);
+    QCOMPARE(clip().sceneLighting, drift::SceneLighting::Off);
+    state.patchTextStyle(state.selectedTrack(), state.selectedClip(), {{QStringLiteral("fontWeight"), 500}});
+    QCOMPARE(clip().sceneLighting, drift::SceneLighting::Off);
+    state.patchTextStyle(state.selectedTrack(), state.selectedClip(), on);
+    QCOMPARE(clip().sceneLighting, drift::SceneLighting::Replace);
+    state.m_project.tracks()[state.selectedTrack()].clips[state.selectedClip()].sceneLighting =
+        drift::SceneLighting::Off;
+    state.patchTextStyle(state.selectedTrack(), state.selectedClip(),
+                         {{QStringLiteral("solid3d"), QVariantMap{{QStringLiteral("depth"), 0.5}}}});
+    QCOMPARE(clip().sceneLighting, drift::SceneLighting::Off);
+    state.patchTextStyle(state.selectedTrack(), state.selectedClip(), off);
+
+    state.previewPatchTextStyle(state.selectedTrack(), state.selectedClip(), on);
+    QCOMPARE(clip().sceneLighting, drift::SceneLighting::Replace);
+
+    // A style pack, on a clip that is there and on a new one.
+    state.addTextClip(QStringLiteral("Styled"), 0.0);
+    QCOMPARE(clip().sceneLighting, drift::SceneLighting::Off);
+    state.applyTextPreset(state.selectedTrack(), state.selectedClip(), packId);
+    QCOMPARE(clip().sceneLighting, drift::SceneLighting::Replace);
+    state.addTextClip(QStringLiteral("Born solid"), 0.0, packId);
+    QVERIFY(clip().textStyle.solid3d.enabled);
+    QCOMPARE(clip().sceneLighting, drift::SceneLighting::Replace);
+}
+
+void EditorStateTest::lightClipsAreEditedAsLights()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    state.project()->setResolution(1000, 1000);
+    state.project()->tracks().clear();
+    const int track = drift::insertLightTrack(state.project()->tracks());
+    state.project()->ensureTrackIds();
+    state.project()->tracks()[track].clips.append(drift::makeLightClip(0, drift::secondsToUs(2.0)));
+    state.selectClip(track, 0);
+
+    // Unkeyed values read as the rest pose.
+    QCOMPARE(state.propertyValueAt(track, 0, QStringLiteral("positionX"), 0.0, -1.0), 250.0);
+    QCOMPARE(state.propertyValueAt(track, 0, QStringLiteral("positionY"), 0.0, -1.0), -250.0);
+    QCOMPARE(state.propertyValueAt(track, 0, QStringLiteral("z"), 0.0, -1.0), -1000.0);
+    QCOMPARE(state.propertyValueAt(track, 0, QStringLiteral("anchorX"), 0.0, -1.0), 500.0);
+    QCOMPARE(state.propertyValueAt(track, 0, QStringLiteral("lightCone"), 0.0, -1.0), 60.0);
+    state.project()->tracks()[track].clips[0].light.intensity.setKeyframe(0, 3.0);
+    QCOMPARE(state.propertyValueAt(track, 0, QStringLiteral("lightIntensity"), 0.0, -1.0), 3.0);
+    QCOMPARE(state.clipAnimatedProperties(track, 0), QStringList{QStringLiteral("lightIntensity")});
+
+    // It would export looking different from the preview.
+    state.setTrackExcludedFromExport(track, true);
+    QVERIFY(!state.trackExcludedFromExport(track));
+
+    // Pasted over itself it takes a track of its own; past its end it joins the first free one.
+    state.copySelection();
+    state.setPlayheadSeconds(1.0);
+    state.pasteAtPlayhead();
+    int lightTracks = 0;
+    for (const drift::Track &t : state.project()->tracks())
+        lightTracks += t.isLightLayer() ? 1 : 0;
+    QCOMPARE(lightTracks, 2);
+    state.setPlayheadSeconds(5.0);
+    state.pasteAtPlayhead();
+    QCOMPARE(state.project()->tracks().at(0).clips.size(), 2);
+
+    // An adjustment layer never lands on a light track.
+    state.addAdjustmentClipAt(0, 8.0);
+    for (const drift::Track &t : state.project()->tracks()) {
+        for (const drift::Clip &c : t.clips)
+            QCOMPARE(t.isLightLayer(), drift::isLightClip(c));
+    }
+}
+
 void EditorStateTest::bakeFingerprintTracksTransitionsByWindow()
 {
     drift::Project project;

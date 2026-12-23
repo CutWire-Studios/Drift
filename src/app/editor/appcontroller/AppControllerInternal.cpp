@@ -1490,6 +1490,12 @@ bool parseProceduralProp(const drift::Clip &clip, const QString &prop, QString *
     return false;
 }
 
+void lightNewSolidText(drift::Clip &clip, bool wasSolid)
+{
+    if (!wasSolid && clip.type == drift::ClipType::Text && clip.textStyle.solid3d.enabled)
+        clip.sceneLighting = drift::SceneLighting::Replace;
+}
+
 void tiltNewSolidText(drift::Clip &clip, bool wasSolid)
 {
     constexpr double kTiltY = -20.0;
@@ -1547,6 +1553,12 @@ drift::KeyframeTrack<double> *transformTrackForProp(drift::Clip &clip, const QSt
         return &clip.anchorZ;
     if (prop == QStringLiteral("volume"))
         return &clip.volume;
+    if (prop == QStringLiteral("lightIntensity"))
+        return &clip.light.intensity;
+    if (prop == QStringLiteral("lightRange"))
+        return &clip.light.range;
+    if (prop == QStringLiteral("lightCone"))
+        return &clip.light.cone;
     return nullptr;
 }
 
