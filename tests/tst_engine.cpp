@@ -308,6 +308,8 @@ private slots:
     void modelClipRigRenders();
     void compositorRendersModelClip();
     void modelClipDoesNotLeakGlState();
+    void modelRowBoundsHoldEveryPose_data();
+    void modelRowBoundsHoldEveryPose();
     void faceModelFillWireDoesNotLeakGlState();
     void faceMesh3dEffectPackageLoads();
     void facePropsEffectPackageLoads();
@@ -4295,6 +4297,51 @@ void EngineTest::modelClipDoesNotLeakGlState()
     const QImage out = GpuCompositor::render(scene);
     QVERIFY(!out.isNull());
     QVERIFY(qRed(out.pixel(32, 32)) > 150);
+}
+
+void EngineTest::modelRowBoundsHoldEveryPose_data()
+{
+    QTest::addColumn<QString>("file");
+    QTest::newRow("skinned") << QStringLiteral("RiggedSimple.glb");
+    QTest::newRow("node animation") << QStringLiteral("BoxAnimated.glb");
+}
+
+void EngineTest::modelRowBoundsHoldEveryPose()
+{
+    QFETCH(QString, file);
+    const auto asset = drift::loadModelAsset(QStringLiteral(DRIFT_TEST_DATA_DIR "/model/") + file);
+    QVERIFY(asset && asset->rig);
+    const drift::ModelRig &rig = *asset->rig;
+    QVERIFY(!rig.rowBounds.isEmpty() && rig.rowBounds.size() <= rig.paletteSize);
+
+    const double length = rig.animations.first().durationSec;
+    float outsideRest = 0.f; // how far the furthest vertex leaves the rest-pose box
+    float loosest = 0.f;     // how far the box of a pose reaches past its vertices
+    for (int step = 0; step <= 40; ++step) {
+        const drift::ModelPose pose = drift::evaluateModelPose(rig, 0, length * step / 40.0);
+        std::array<float, 6> box;
+        QVERIFY(drift::posedModelBounds(rig, pose.palette, &box));
+        std::array<float, 6> tight{1e9f, 1e9f, 1e9f, -1e9f, -1e9f, -1e9f};
+        for (int i = 0; i < rig.vertexCount(); ++i) {
+            const float *v = rig.vertices.constData() + i * drift::kRigVertStride;
+            QVector4D posed;
+            for (int k = 0; k < 4; ++k)
+                posed += v[12 + k] * (pose.palette.at(int(v[8 + k])) * QVector4D(v[0], v[1], v[2], 1.f));
+            const QVector3D p = posed.toVector3DAffine();
+            for (int axis = 0; axis < 3; ++axis) {
+                QVERIFY2(p[axis] >= box[size_t(axis)] - 1e-5f && p[axis] <= box[size_t(axis) + 3] + 1e-5f,
+                         qPrintable(QStringLiteral("step %1, vertex %2, axis %3").arg(step).arg(i).arg(axis)));
+                outsideRest = std::max({outsideRest, rig.restAabbMin[axis] - p[axis], p[axis] - rig.restAabbMax[axis]});
+                tight[size_t(axis)] = std::min(tight[size_t(axis)], p[axis]);
+                tight[size_t(axis) + 3] = std::max(tight[size_t(axis) + 3], p[axis]);
+            }
+        }
+        for (size_t axis = 0; axis < 3; ++axis)
+            loosest = std::max({loosest, tight[axis] - box[axis], box[axis + 3] - tight[axis + 3]});
+    }
+    // The rest box is one unit long.
+    QVERIFY2(outsideRest > 0.05f, qPrintable(QString::number(outsideRest)));
+    QVERIFY2(loosest < 0.5f, qPrintable(QString::number(loosest)));
 }
 
 void EngineTest::faceModelFillWireDoesNotLeakGlState()
