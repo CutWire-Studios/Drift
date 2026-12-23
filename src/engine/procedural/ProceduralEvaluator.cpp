@@ -1180,6 +1180,10 @@ ProceduralScene ProceduralEvaluator::evaluate(const std::string &source, const P
         lua_pushinteger(L, canvas.height);
         lua_setfield(L, -2, "h");
         lua_setglobal(L, "canvas");
+        lua_createtable(L, 0, 1);
+        lua_pushinteger(L, lua_Integer(budgets.maxInstances));
+        lua_setfield(L, -2, "instances");
+        lua_setglobal(L, "limits");
         pushCamera(L, &ctx, camera);
         lua_setglobal(L, "camera");
         pushScene(L, &ctx);
