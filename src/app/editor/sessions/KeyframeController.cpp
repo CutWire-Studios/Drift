@@ -126,6 +126,25 @@ QList<drift::KeyframePropEntry> KeyframeController::animatableProperties(int tra
              << scalarRow(QStringLiteral("anchorY"), tr("Point of Interest Y"), group, groupLabel, -reach, reach, 0)
              << scalarRow(QStringLiteral("anchorZ"), tr("Point of Interest Z"), group, groupLabel, -reach, reach, 0)
              << scalarRow(QStringLiteral("perspective"), tr("Zoom"), group, groupLabel, 200, 8000, 0);
+    } else if (drift::isLightClip(target)) {
+        const QString group = QStringLiteral("light");
+        const QString groupLabel = tr("Light");
+        const double reach = std::max(project.width(), project.height()) * 4;
+        rows << scalarRow(QStringLiteral("positionX"), tr("Position X"), group, groupLabel, -reach, reach, 0)
+             << scalarRow(QStringLiteral("positionY"), tr("Position Y"), group, groupLabel, -reach, reach, 0)
+             << scalarRow(QStringLiteral("z"), tr("Position Z"), group, groupLabel, -reach, reach, 0)
+             << scalarRow(QStringLiteral("rotationX"), tr("Rotation X"), group, groupLabel, -180, 180, 1)
+             << scalarRow(QStringLiteral("rotationY"), tr("Rotation Y"), group, groupLabel, -180, 180, 1)
+             << scalarRow(QStringLiteral("rotation"), tr("Rotation Z"), group, groupLabel, -180, 180, 1)
+             << scalarRow(QStringLiteral("anchorX"), tr("Target X"), group, groupLabel, -reach, reach, 0)
+             << scalarRow(QStringLiteral("anchorY"), tr("Target Y"), group, groupLabel, -reach, reach, 0)
+             << scalarRow(QStringLiteral("anchorZ"), tr("Target Z"), group, groupLabel, -reach, reach, 0)
+             << scalarRow(QStringLiteral("lightIntensity"), tr("Intensity"), group, groupLabel, 0,
+                          drift::kMaxLightIntensity, 2)
+             << scalarRow(QStringLiteral("lightRange"), tr("Range"), group, groupLabel, 0, reach, 0)
+             << scalarRow(QStringLiteral("lightCone"), tr("Cone"), group, groupLabel, drift::kMinLightCone,
+                          drift::kMaxLightCone, 1)
+             << scalarRow(QStringLiteral("opacity"), tr("Opacity"), group, groupLabel, 0, 1, 2);
     } else     if (!audio) {
         const QString group = QStringLiteral("transform");
         const QString groupLabel = tr("Transform");

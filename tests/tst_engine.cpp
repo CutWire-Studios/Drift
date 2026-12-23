@@ -552,6 +552,11 @@ private slots:
     void proceduralMotionBlurLeavesStillSceneUntouched();
     void selectedSceneNodesAreOutlinedInTheEditorView();
     void proceduralMotionBlurFollowsCameraAndParents();
+    void lightFromClipReadsRestPoseAndTracks();
+    void sceneLightsReachOnlyOptedInLayers();
+    void sceneLightSpacesFollowParents();
+    void sceneLightsInComposites();
+    void sceneLightLimitsAreReported();
     void proceduralMotionBlurFollowsShaderTime();
     void proceduralMotionBlurKeepsFrameRandomness();
     void proceduralMotionBlurStopsAtAFailure();
@@ -23261,6 +23266,376 @@ void EngineTest::proceduralMotionBlurFollowsCameraAndParents()
     introOff.tracks()[0].clips[0].motionBlur.enabled = false;
     QCOMPARE(proceduralSampleCount(intro, 0.1), 8);
     QVERIFY(partlyLit(renderAt(intro, 0.1)) > partlyLit(renderAt(introOff, 0.1)));
+}
+
+namespace {
+
+// A 200x100 project of one cube on track "models", with sceneLighting on.
+drift::Project litModelProject(drift::SceneLighting lighting = drift::SceneLighting::Replace)
+{
+    drift::Clip model;
+    model.id = QStringLiteral("model");
+    model.type = drift::ClipType::Model3d;
+    model.path = QStringLiteral(DRIFT_TEST_DATA_DIR "/cube.glb");
+    model.model3d.path = model.path;
+    model.layer3d = true;
+    model.sceneLighting = lighting;
+    model.timelineDuration = drift::secondsToUs(4.0);
+    model.srcOut = model.timelineDuration;
+    setTestRect(model, 60.0, 10.0, 80.0, 80.0);
+    drift::Project project;
+    project.setResolution(200, 100);
+    project.setFps(30);
+    project.tracks().clear();
+    drift::Track track;
+    track.id = QStringLiteral("models");
+    track.type = drift::TrackType::Shape;
+    track.clips.append(model);
+    project.tracks().append(track);
+    return project;
+}
+
+// A light at rest over the first two seconds, on a track of its own on top.
+drift::Clip &addLight(drift::Project &project)
+{
+    const int track = drift::insertLightTrack(project.tracks());
+    project.ensureTrackIds();
+    project.tracks()[track].clips.append(drift::makeLightClip(0, drift::secondsToUs(2.0)));
+    return project.tracks()[track].clips.last();
+}
+
+GpuScene lightScene(const drift::Project &project, double seconds = 1.0, double scale = 1.0)
+{
+    FrameCompositor compositor;
+    compositor.setProject(&project);
+    FrameCompositor::RenderOptions options;
+    options.previewScale = scale;
+    GpuScene scene;
+    if (!compositor.buildSceneAt(drift::secondsToUs(seconds), options, &scene))
+        return {};
+    return scene;
+}
+
+bool nearPoint(const QVector3D &a, const QVector3D &b, float tolerance = 0.02f)
+{
+    if ((a - b).length() < tolerance)
+        return true;
+    qWarning() << a << "is not" << b;
+    return false;
+}
+
+const QVector3D kLightRest(50.f, -25.f, -100.f); // lightRestPose of 200x100
+
+} // namespace
+
+void EngineTest::lightFromClipReadsRestPoseAndTracks()
+{
+    const QSizeF canvas(200, 100);
+    drift::Clip clip = drift::makeLightClip(drift::secondsToUs(1.0), drift::secondsToUs(4.0));
+    const drift::TimeUs at = drift::secondsToUs(3.0);
+    drift::ClipLight light = drift::lightFromClip(clip, at, canvas);
+    QCOMPARE(light.type, drift::LightType::Spot);
+    QVERIFY(nearPoint(light.position, kLightRest));
+    QVERIFY(nearPoint(light.target, {100.f, 50.f, 0.f}));
+    QVERIFY(nearPoint(light.direction, (light.target - light.position).normalized(), 1e-4f));
+    QCOMPARE(light.intensity, 1.0);
+    QCOMPARE(light.range, 0.0);
+    QCOMPARE(light.cone, 60.0);
+    QVERIFY(light.castsShadow);
+
+    // Each axis defaults on its own, keys are clip-relative, values are clamped.
+    clip.positionX.setKeyframe(0, 0.0);
+    clip.positionX.setKeyframe(drift::secondsToUs(4.0), 80.0);
+    clip.light.intensity.setStaticValue(1000.0);
+    clip.light.cone.setStaticValue(400.0);
+    clip.light.range.setStaticValue(-5.0);
+    clip.opacity.setStaticValue(0.5);
+    light = drift::lightFromClip(clip, at, canvas);
+    QVERIFY(nearPoint(light.position, {40.f, -25.f, -100.f}));
+    QCOMPARE(light.intensity, 50.0);
+    QCOMPARE(light.cone, drift::kMaxLightCone);
+    QCOMPARE(light.range, 0.0);
+
+    clip.fadeInUs = drift::secondsToUs(4.0);
+    clip.fadeInCurve = drift::FadeCurve::Linear;
+    QVERIFY(std::abs(drift::lightFromClip(clip, at, canvas).intensity - 25.0) < 0.01);
+
+    // Without a target the rotation is the direction.
+    clip.aimAtTarget = false;
+    QVERIFY(nearPoint(drift::lightFromClip(clip, at, canvas).direction, {0.f, 0.f, 1.f}, 1e-4f));
+    clip.rotationY.setStaticValue(90.0);
+    QVERIFY(nearPoint(drift::lightFromClip(clip, at, canvas).direction, {1.f, 0.f, 0.f}, 1e-4f));
+
+    clip.light.type = drift::LightType::Point;
+    QVERIFY(!drift::lightFromClip(clip, at, canvas).castsShadow);
+}
+
+void EngineTest::sceneLightsReachOnlyOptedInLayers()
+{
+    const BlurPackages packages;
+    const auto layerOf = [](const drift::Project &project, double seconds = 1.0) {
+        const GpuScene scene = lightScene(project, seconds);
+        return scene.items.isEmpty() ? GpuLayer{} : scene.items.first().layer;
+    };
+    const auto lit = [&](const drift::Project &project, double seconds = 1.0) {
+        const GpuLayer layer = layerOf(project, seconds);
+        if (!layer.valid)
+            qWarning("no layer");
+        return layer.sceneLights != nullptr;
+    };
+    drift::Project project = litModelProject();
+    QVERIFY(layerOf(project).valid);
+    QVERIFY(!lit(project));
+
+    addLight(project);
+    QCOMPARE(lightScene(project).items.size(), 1);
+    const GpuLayer layer = layerOf(project);
+    QVERIFY(layer.sceneLights);
+    QCOMPARE(layer.sceneLighting, drift::SceneLighting::Replace);
+    QVERIFY(layer.castsShadow);
+    QCOMPARE(layer.sceneLights->lights.size(), 1);
+    const drift::SceneLight &light = layer.sceneLights->lights.at(0);
+    QVERIFY(nearPoint(light.pos, kLightRest));
+    QVERIFY(nearPoint(light.color, {1.f, 1.f, 1.f}, 1e-4f));
+    QCOMPARE(light.shadowSlot, 0);
+    QVERIFY(std::abs(light.cosOuter - float(std::cos(M_PI / 6.0))) < 1e-5f && light.cosInner > light.cosOuter);
+    QCOMPARE(layer.sceneLights->casters.size(), size_t(1));
+    QCOMPARE(layer.sceneLights->casters.front().model, layer.model3d);
+
+    // Whatever keeps the light from shining leaves no object at all.
+    QVERIFY(!lit(project, 3.0));
+    drift::Project other = project;
+    other.tracks()[0].hidden = true;
+    QVERIFY(!lit(other));
+    other = project;
+    other.tracks()[0].clips[0].enabled = false;
+    QVERIFY(!lit(other));
+    other = project;
+    other.tracks()[1].clips[0].sceneLighting = drift::SceneLighting::Off;
+    QVERIFY(!lit(other));
+
+    // A light faded to nothing is still on, so the own lights it replaces do not come back.
+    other = project;
+    other.tracks()[0].clips[0].opacity.setStaticValue(0.0);
+    QVERIFY(lit(other));
+    QCOMPARE(layerOf(other).sceneLights->lights.at(0).color, QVector3D());
+
+    // Who throws a shadow.
+    other = project;
+    other.tracks()[1].clips[0].castShadow = false;
+    QVERIFY(layerOf(other).sceneLights->casters.empty());
+    other = project;
+    other.tracks()[1].clips[0].opacity.setStaticValue(0.4);
+    QVERIFY(layerOf(other).sceneLights->casters.empty());
+
+    // 3D scenes are lit too, unless the script brings its own camera.
+    drift::Project scripted = proceduralBlurProject("slide");
+    scripted.tracks()[0].clips[0].sceneLighting = drift::SceneLighting::Add;
+    addLight(scripted);
+    const GpuLayer procedural = layerOf(scripted, 0.1);
+    QVERIFY(procedural.sceneLights);
+    QCOMPARE(procedural.sceneLighting, drift::SceneLighting::Add);
+    QCOMPARE(procedural.sceneLights->casters.front().scene, procedural.procedural);
+    QVERIFY(procedural.proceduralMotion);
+    for (const GpuProceduralSample &sample : *procedural.proceduralMotion)
+        QCOMPARE(sample.toLights, procedural.toLights);
+    scripted = proceduralBlurProject("own");
+    scripted.tracks()[0].clips[0].sceneLighting = drift::SceneLighting::Add;
+    addLight(scripted);
+    QVERIFY(!lit(scripted, 0.1));
+
+    if (!GpuCompositor::isAvailable())
+        QSKIP("OpenGL offscreen context unavailable");
+    // Frames a light must not touch are the same bytes as without one.
+    const drift::Project cases[] = {litModelProject(), proceduralBlurProject("slide"), proceduralBlurProject("own")};
+    for (const drift::Project &plain : cases) {
+        const QImage before = renderAt(plain, 0.1);
+        QVERIFY(!before.isNull());
+        const auto same = [&](const auto &edit) {
+            drift::Project changed = plain;
+            changed.tracks()[0].clips[0].sceneLighting = drift::SceneLighting::Replace;
+            addLight(changed);
+            edit(changed);
+            return renderAt(changed, 0.1) == before;
+        };
+        QVERIFY(same([](drift::Project &p) { p.tracks()[1].clips[0].sceneLighting = drift::SceneLighting::Off; }));
+        QVERIFY(same([](drift::Project &p) { p.tracks()[0].clips[0].enabled = false; }));
+        QVERIFY(same([](drift::Project &p) { p.tracks()[0].hidden = true; }));
+        QVERIFY(same([](drift::Project &p) { p.tracks()[0].clips[0].timelineStart = drift::secondsToUs(2.0); }));
+    }
+}
+
+void EngineTest::sceneLightSpacesFollowParents()
+{
+    const BlurPackages packages;
+    const drift::TimeUs at = drift::secondsToUs(1.0);
+    const QSize canvas(200, 100);
+    const QVector3D probe(130.f, 20.f, 15.f); // a point of the clip's world, project px
+
+    drift::Clip turned = drift::makeTransformClip(0, drift::secondsToUs(4.0));
+    turned.positionX.setStaticValue(140.0);
+    turned.rotation.setStaticValue(90.0);
+    turned.scaleX.setStaticValue(2.0);
+    turned.scaleY.setStaticValue(2.0);
+    drift::Clip tilted = drift::makeTransformClip(0, drift::secondsToUs(4.0));
+    tilted.layer3d = true;
+    tilted.rotationY.setStaticValue(40.0);
+    tilted.positionZ.setStaticValue(60.0);
+
+    drift::Project scripted = proceduralBlurProject("still", false);
+    scripted.tracks()[0].id = QStringLiteral("models");
+    scripted.tracks()[0].clips[0].sceneLighting = drift::SceneLighting::Add;
+    const QList<QList<drift::Clip>> parentings = {{}, {turned}, {tilted}, {turned, tilted}, {tilted, turned}};
+    for (const drift::Project &base : {litModelProject(), scripted}) {
+        for (const QList<drift::Clip> &layers : parentings) {
+            // The light stands outside the layers, then inside them with the clip.
+            for (const bool lightInside : {false, true}) {
+                drift::Project project = base;
+                if (lightInside)
+                    addLight(project);
+                for (const drift::Clip &layer : layers) {
+                    drift::insertTransformTrack(project.tracks(), 0, QStringLiteral("models"));
+                    project.tracks()[0].clips.append(layer);
+                }
+                if (!lightInside)
+                    addLight(project);
+
+                // What the layers do to a point of the world, outermost last.
+                QMatrix4x4 parents;
+                for (const drift::Clip &layer : layers) {
+                    QMatrix4x4 world;
+                    const QTransform flat = drift::transformLayerMatrix(layer, at, canvas, 1.0, nullptr, &world);
+                    parents = (layer.layer3d ? world : drift::worldParentFromAffine(flat, {})) * parents;
+                }
+                for (const double scale : {1.0, 0.5}) {
+                    const GpuScene scene = lightScene(project, 1.0, scale);
+                    QCOMPARE(scene.items.size(), 1);
+                    const GpuLayer &layer = scene.items.first().layer;
+                    QVERIFY(layer.sceneLights);
+                    const drift::SceneLight &light = layer.sceneLights->lights.at(0);
+                    QVERIFY(nearPoint(light.pos, lightInside ? parents.map(kLightRest) : kLightRest));
+                    // A 3D scene has v_world in project px, a model in render px.
+                    const float unit = layer.procedural ? 1.f : float(scale);
+                    QVERIFY(nearPoint(layer.toLights.map(probe * unit), parents.map(probe)));
+
+                    const drift::SceneLightList local = drift::lightsForDraw(*layer.sceneLights, layer.toLights);
+                    QCOMPARE(local.size(), 1);
+                    if (lightInside) {
+                        // Moving a light and a clip together changes nothing between them.
+                        QVERIFY(nearPoint(local.at(0).pos, kLightRest * unit));
+                        QVERIFY(nearPoint(local.at(0).dir,
+                                          (QVector3D(100.f, 50.f, 0.f) - kLightRest).normalized(), 1e-3f));
+                    }
+                }
+            }
+        }
+    }
+
+    // Range follows the scale; so does the intensity follow the layer's opacity.
+    drift::Project project = litModelProject();
+    addLight(project).light.range.setStaticValue(300.0);
+    drift::insertTransformTrack(project.tracks(), 0, QStringLiteral("models"));
+    turned.opacity.setStaticValue(0.5);
+    project.tracks()[0].clips.append(turned);
+    const GpuLayer faded = lightScene(project).items.first().layer;
+    // A flat layer scales within its plane only, so the mean of the three axes counts.
+    QVERIFY(std::abs(faded.sceneLights->lights.at(0).range - 300.f * float(std::cbrt(4.0))) < 0.1f);
+    QVERIFY(std::abs(drift::lightsForDraw(*faded.sceneLights, faded.toLights).at(0).range - 300.f) < 0.1f);
+    QVERIFY(std::abs(faded.sceneLights->lights.at(0).color.x() - 0.5f) < 1e-4f);
+}
+
+void EngineTest::sceneLightsInComposites()
+{
+    const auto build = [](bool innerLight, bool outerLight, drift::SceneLighting lighting) {
+        drift::Project inner = litModelProject(lighting);
+        if (innerLight)
+            addLight(inner).positionX.setStaticValue(7.0);
+        drift::Project project;
+        project.setResolution(200, 100);
+        project.setFps(30);
+        project.tracks().clear();
+        drift::Track track;
+        track.id = QStringLiteral("composites");
+        track.type = drift::TrackType::Video;
+        drift::Clip composite;
+        composite.id = QStringLiteral("comp");
+        composite.type = drift::ClipType::Composite;
+        composite.sequenceId = project.addSequence(inner.tracks());
+        composite.timelineDuration = drift::secondsToUs(4.0);
+        composite.srcOut = composite.timelineDuration;
+        setTestRect(composite, 100.0, 0.0, 100.0, 50.0);
+        track.clips.append(composite);
+        project.tracks().append(track);
+        if (outerLight)
+            addLight(project);
+        return project;
+    };
+    // The model is lifted out of the composite, onto the outer scene's end.
+    const auto lifted = [](const drift::Project &project, double scale = 1.0) {
+        const GpuScene scene = lightScene(project, 1.0, scale);
+        for (const GpuItem &item : scene.items) {
+            if (item.layer.model3d)
+                return item.layer;
+        }
+        qWarning("nothing was lifted");
+        return GpuLayer{};
+    };
+
+    GpuLayer layer = lifted(build(false, false, drift::SceneLighting::Replace));
+    QVERIFY(layer.model3d && !layer.sceneLights);
+    QVERIFY(!lifted(build(false, true, drift::SceneLighting::Off)).sceneLights);
+
+    // Without a light of its own the sequence's model takes the outer ones.
+    for (const double scale : {1.0, 0.5}) {
+        layer = lifted(build(false, true, drift::SceneLighting::Replace), scale);
+        QVERIFY(layer.sceneLights);
+        QVERIFY(nearPoint(layer.sceneLights->lights.at(0).pos, kLightRest));
+        QCOMPARE(layer.sceneLights->casters.size(), size_t(1));
+        QCOMPARE(layer.sceneLights->casters.front().toLights, layer.toLights);
+        // The sequence's centre lands on the middle of the composite's half-size card.
+        QVERIFY(nearPoint(layer.toLights.map(QVector3D(100.f, 50.f, 0.f) * float(scale)), {150.f, 25.f, 0.f}));
+    }
+
+    // With one, it keeps to it, and stands in the space of its own sequence.
+    layer = lifted(build(true, true, drift::SceneLighting::Replace));
+    QVERIFY(layer.sceneLights);
+    QCOMPARE(layer.sceneLights->lights.size(), 1);
+    QVERIFY(nearPoint(layer.sceneLights->lights.at(0).pos, {7.f, -25.f, -100.f}));
+    QVERIFY(nearPoint(layer.toLights.map(QVector3D(100.f, 50.f, 0.f)), {100.f, 50.f, 0.f}));
+    QCOMPARE(layer.sceneLights->casters.size(), size_t(1));
+}
+
+void EngineTest::sceneLightLimitsAreReported()
+{
+    drift::Project project = litModelProject();
+    // Topmost first: a point light, a disabled one, then nine spots.
+    for (int i = 0; i < 9; ++i)
+        addLight(project).positionX.setStaticValue(8.0 - i);
+    addLight(project).enabled = false;
+    addLight(project).light.type = drift::LightType::Point;
+
+    const QList<drift::ActiveSceneLight> active =
+        drift::activeSceneLights(project.tracks(), drift::secondsToUs(1.0));
+    QCOMPARE(active.size(), 10);
+    QCOMPARE(active.at(0).track, 0);
+    QCOMPARE(active.at(0).shadowSlot, -1);
+    QVERIFY(!active.at(0).shadowOverLimit);
+    for (int i = 1; i < active.size(); ++i) {
+        const drift::ActiveSceneLight &light = active.at(i);
+        QCOMPARE(light.track, i + 1);
+        QCOMPARE(light.overLimit, i >= drift::kMaxSceneLights);
+        const bool hasSlot = i <= drift::kMaxSceneShadows;
+        QCOMPARE(light.shadowSlot, hasSlot ? i - 1 : -1);
+        QCOMPARE(light.shadowOverLimit, !hasSlot && !light.overLimit);
+    }
+    QVERIFY(drift::activeSceneLights(project.tracks(), drift::secondsToUs(3.0)).isEmpty());
+
+    const GpuLayer layer = lightScene(project).items.first().layer;
+    QVERIFY(layer.sceneLights);
+    QCOMPARE(layer.sceneLights->lights.size(), drift::kMaxSceneLights);
+    QCOMPARE(layer.sceneLights->lights.at(1).pos.x(), 0.f);
+    QCOMPARE(layer.sceneLights->lights.at(1).shadowSlot, 0);
+    QCOMPARE(layer.sceneLights->lights.at(7).shadowSlot, -1);
 }
 
 void EngineTest::proceduralMotionBlurFollowsShaderTime()

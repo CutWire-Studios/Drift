@@ -127,6 +127,9 @@ QStringList inspectorCaps(const drift::Clip &clip, drift::TrackType trackType)
         case drift::AdjustmentKind::Camera:
             caps << QStringLiteral("adj:camera");
             break;
+        case drift::AdjustmentKind::Light:
+            caps << QStringLiteral("adj:light");
+            break;
         }
         return caps;
     }
@@ -576,7 +579,8 @@ QString normalizeKeyframeProp(const QString &prop)
     static const QStringList camelCase = {
         QStringLiteral("positionX"), QStringLiteral("positionY"), QStringLiteral("scaleX"),
         QStringLiteral("scaleY"),    QStringLiteral("rotationX"), QStringLiteral("rotationY"),
-        QStringLiteral("anchorX"),   QStringLiteral("anchorY"),   QStringLiteral("anchorZ")};
+        QStringLiteral("anchorX"),   QStringLiteral("anchorY"),   QStringLiteral("anchorZ"),
+        QStringLiteral("lightIntensity"), QStringLiteral("lightRange"), QStringLiteral("lightCone")};
     for (const QString &name : camelCase) {
         if (trimmed.compare(name, Qt::CaseInsensitive) == 0)
             return name;

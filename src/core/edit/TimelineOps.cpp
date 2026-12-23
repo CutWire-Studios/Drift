@@ -1085,6 +1085,88 @@ void normalizeCameraLayers(QList<Track> &tracks)
     }
 }
 
+bool isLightClip(const Clip &clip)
+{
+    return clip.type == ClipType::Adjustment && clip.adjustmentKind == AdjustmentKind::Light;
+}
+
+int insertLightTrack(QList<Track> &tracks)
+{
+    Track track;
+    track.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    track.type = TrackType::Adjustment;
+    track.adjustmentScope = AdjustmentScope::Light;
+    tracks.prepend(track);
+    return 0;
+}
+
+Clip makeLightClip(TimeUs startUs, TimeUs durationUs)
+{
+    Clip clip;
+    clip.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    clip.type = ClipType::Adjustment;
+    clip.adjustmentKind = AdjustmentKind::Light;
+    clip.name = QStringLiteral("Light");
+    clip.timelineStart = startUs;
+    clip.timelineDuration = durationUs;
+    clip.srcIn = 0;
+    clip.srcOut = durationUs;
+    // The pose tracks stay empty, which evaluates to the rest pose for whatever the canvas size is.
+    clip.aimAtTarget = true;
+    return clip;
+}
+
+void normalizeLightLayers(QList<Track> &tracks)
+{
+    // Downwards, because both fixes insert tracks: at the index or below it, or at the very top.
+    QList<Track> lifted;
+    for (qsizetype i = tracks.size() - 1; i >= 0; --i) {
+        const Track &track = tracks.at(i);
+        const auto lights = std::count_if(track.clips.cbegin(), track.clips.cend(), isLightClip);
+        if (!track.isLightLayer()) {
+            if (lights == 0)
+                continue;
+            if (track.isAdjustment() && lights == track.clips.size()) {
+                tracks[i].adjustmentScope = AdjustmentScope::Light;
+                tracks[i].number = 0; // counted among the lights from now on
+            } else {
+                QList<Track> own;
+                insertLightTrack(own);
+                for (qsizetype c = track.clips.size() - 1; c >= 0; --c) {
+                    if (isLightClip(tracks.at(i).clips.at(c)))
+                        own[0].clips.prepend(tracks[i].clips.takeAt(c));
+                }
+                for (Clip &clip : own[0].clips)
+                    clip.linkedClipId.clear();
+                lifted.prepend(own.at(0));
+                continue;
+            }
+        } else if (lights != track.clips.size()) {
+            for (qsizetype c = tracks.at(i).clips.size() - 1; c >= 0; --c) {
+                if (isLightClip(tracks.at(i).clips.at(c)))
+                    continue;
+                Track own;
+                own.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
+                own.type = trackTypeForClipType(tracks.at(i).clips.at(c).type);
+                own.clips.append(tracks[i].clips.takeAt(c));
+                tracks.insert(i + 1, own);
+            }
+        }
+        // Lights reach the whole sequence, so a span, a parent or a pin would be meaningless.
+        const Track &light = tracks.at(i);
+        const bool pinned = std::any_of(light.clips.cbegin(), light.clips.cend(),
+                                        [](const Clip &clip) { return !clip.linkedClipId.isEmpty(); });
+        if (pinned || !light.parentTrackId.isEmpty() || !light.spanEndTrackId.isEmpty()) {
+            tracks[i].parentTrackId.clear();
+            tracks[i].spanEndTrackId.clear();
+            for (Clip &clip : tracks[i].clips)
+                clip.linkedClipId.clear();
+        }
+    }
+    if (!lifted.isEmpty())
+        tracks = lifted + tracks;
+}
+
 void liftAdjustmentClipsToOwnTracks(Project &project)
 {
     QList<Track> &tracks = project.tracks();
@@ -2651,6 +2733,9 @@ void visitKeyframeTracks(ClipT &clip, Fn &&fn)
     fn(clip.anchorY);
     fn(clip.anchorZ);
     fn(clip.volume);
+    fn(clip.light.intensity);
+    fn(clip.light.range);
+    fn(clip.light.cone);
     const auto visitMap = [&fn](auto &tracks) {
         for (auto it = tracks.begin(); it != tracks.end(); ++it)
             fn(it.value());

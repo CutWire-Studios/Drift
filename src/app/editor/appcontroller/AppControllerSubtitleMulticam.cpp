@@ -69,6 +69,7 @@ void AppController::addTextClip(const QString &text, double atSeconds, const QSt
     if (!presetId.isEmpty()) {
         if (const std::optional<drift::TextPreset> preset = drift::textPresetForId(presetId)) {
             clip.textStyle = preset->style;
+            lightNewSolidText(clip, false);
             clip.textStyle.packId = presetId;
             clip.textStyle.presetStyleFingerprint = drift::textPresetStyleFingerprint(clip.textStyle);
             styleEffects = preset->effects;

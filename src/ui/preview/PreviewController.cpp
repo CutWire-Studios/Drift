@@ -14,6 +14,7 @@
 #include "core/edit/TimelineOps.h"
 #include "engine/render3d/editor/ClipGizmo.h"
 #include "engine/render3d/scene/ClipTransform3d.h"
+#include "engine/render3d/scene/SceneLights.h"
 #include "engine/procedural/ProceduralDiagnostics.h"
 #include "engine/render3d/procedural/ProceduralTrace.h"
 #include "engine/render3d/DepthRelief.h"
@@ -324,7 +325,7 @@ void PreviewController::refreshOutliner()
                 entry.group = Outliner3dModel::Cameras;
             else if (clip.type == drift::ClipType::Model3d || clip.type == drift::ClipType::Procedural)
                 entry.group = Outliner3dModel::Models;
-            else if (clip.layer3d && !track.isTransformLayer())
+            else if (clip.layer3d && !track.isTransformLayer() && !drift::isLightClip(clip))
                 entry.group = Outliner3dModel::Layers;
             else
                 continue;
@@ -1326,6 +1327,9 @@ bool PreviewController::selectionSphere(QVector3D *centre, double *radius) const
         const drift::SceneCamera3d camera = drift::sceneCameraFromClip(clip, m_app.m_playheadUs, 1.0, canvas);
         *centre = drift::sceneCameraEye(camera);
         *radius = camera.zoom * 0.5;
+    } else if (drift::isLightClip(clip)) {
+        *centre = drift::lightFromClip(clip, m_app.m_playheadUs, canvas).position;
+        *radius = drift::defaultClipPerspective(canvas.height()) * 0.5;
     } else {
         const QRectF rect = drift::clipPlacementAt(clip, relative, 1.0, canvas).rect;
         *centre = QVector3D(float(rect.center().x()), float(rect.center().y()),

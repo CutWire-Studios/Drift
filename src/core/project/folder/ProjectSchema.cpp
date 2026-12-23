@@ -133,7 +133,7 @@ QStringList trackTypes()
 QStringList adjustmentKinds()
 {
     QStringList out;
-    for (int i = static_cast<int>(AdjustmentKind::VideoEffects); i <= static_cast<int>(AdjustmentKind::Camera); ++i)
+    for (int i = static_cast<int>(AdjustmentKind::VideoEffects); i <= static_cast<int>(AdjustmentKind::Light); ++i)
         out.append(adjustmentKindToString(static_cast<AdjustmentKind>(i)));
     return out;
 }
@@ -141,7 +141,7 @@ QStringList adjustmentKinds()
 QStringList adjustmentScopes()
 {
     QStringList out;
-    for (int i = static_cast<int>(AdjustmentScope::AllBelow); i <= static_cast<int>(AdjustmentScope::Camera); ++i)
+    for (int i = static_cast<int>(AdjustmentScope::AllBelow); i <= static_cast<int>(AdjustmentScope::Light); ++i)
         out.append(adjustmentScopeToString(static_cast<AdjustmentScope>(i)));
     return out;
 }
@@ -241,9 +241,16 @@ QList<FieldDesc> clipFields()
         f("layer3d", "boolean", "Place the clip in 3D space."),
         f("depthOcclude", "boolean", "Occlude by depth in 3D."),
         f("ignoreCamera", "boolean", "The scene camera does not move this clip."),
+        e("sceneLighting", {QStringLiteral("off"), QStringLiteral("add"), QStringLiteral("replace")},
+          "What the scene's light clips do to this clip's 3D content: off (default), add to its own lights, or replace them."),
+        f("castShadow", "boolean", "Throws shadows onto other clips lit by scene lights. Default true."),
         f("motionBlur", "object",
           "Transform motion blur: enabled, shutterAngle 0-360, quality auto|low|high."),
-        f("aimAtTarget", "boolean", "Aim the 3D layer at the camera target."),
+        f("aimAtTarget", "boolean", "Aim a camera or light clip at its target (anchorX/Y/Z)."),
+        f("light", "object",
+          "Light clips: {type: spot|directional|point, color, intensity, range (px, 0 = no falloff), "
+          "cone (degrees), castsShadow, shadowArea (px, 0 = automatic)}; intensity, range and cone are keyframes. "
+          "The light sits at positionX/positionY/z and aims at anchorX/anchorY/anchorZ."),
         f("vector", "object", "Inline vector document of a vector clip."),
         f("model3d", "object", "3D model settings of a model3d clip."),
         f("pdf", "object", "PDF settings of a pdf clip."),

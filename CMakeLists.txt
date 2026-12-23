@@ -700,6 +700,8 @@ add_library(driftcore ${DRIFT_LIB_TYPE}
     src/core/project/sources/Model3dSource.cpp
     src/core/project/sources/ProceduralSource.h
     src/core/project/sources/ProceduralSource.cpp
+    src/core/project/sources/LightSource.h
+    src/core/project/sources/LightSource.cpp
     src/core/project/sources/GeneratorKinds.h
     src/core/project/sources/GeneratorKinds.cpp
     src/core/text/TextScriptPresets.h
@@ -1208,6 +1210,8 @@ add_library(driftengine ${DRIFT_LIB_TYPE}
     src/engine/render3d/scene/ClipTransform3d.cpp
     src/engine/render3d/scene/SceneCamera3d.h
     src/engine/render3d/scene/SceneCamera3d.cpp
+    src/engine/render3d/scene/SceneLights.h
+    src/engine/render3d/scene/SceneLights.cpp
     src/engine/render3d/scene/ShadowMaps.h
     src/engine/render3d/scene/ShadowMaps.cpp
     src/engine/compositor/PreviewSnap.h

@@ -782,7 +782,7 @@ QVariantMap McpController::compactClip(int trackIndex, int clipIndex, bool inclu
         const QString k = QLatin1String(key);
         out.insert(k, m_app->propertyValueAt(trackIndex, clipIndex, k, at, 0));
     }
-    if (!drift::isCameraClip(clip)) {
+    if (!drift::isCameraClip(clip) && !drift::isLightClip(clip)) {
         for (const char *key : {"scaleX", "scaleY"}) {
             const QString k = QLatin1String(key);
             out.insert(k, m_app->propertyValueAt(trackIndex, clipIndex, k, at, 1));
@@ -1299,7 +1299,8 @@ Expected<> McpController::setClipCanvas(int trackIndex, int clipIndex, const QVa
         && (clip.type == drift::ClipType::Model3d
             || (clip.type == drift::ClipType::Adjustment
                 && (clip.adjustmentKind == drift::AdjustmentKind::Camera
-                    || clip.adjustmentKind == drift::AdjustmentKind::Transform)))) {
+                    || clip.adjustmentKind == drift::AdjustmentKind::Transform
+                    || clip.adjustmentKind == drift::AdjustmentKind::Light)))) {
         return std::unexpected(QStringLiteral("motion blur is not available on this clip type"));
     }
 

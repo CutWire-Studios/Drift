@@ -41,6 +41,16 @@ AdjustmentKind adjustmentKindFromString(const QString &s)
     return json::enumFromName<AdjustmentKind>(s).value_or(AdjustmentKind::VideoEffects);
 }
 
+QString sceneLightingToString(SceneLighting v)
+{
+    return json::enumName(v);
+}
+
+SceneLighting sceneLightingFromString(const QString &s)
+{
+    return json::enumFromName<SceneLighting>(s).value_or(SceneLighting::Off);
+}
+
 QString blendModeToString(BlendMode v)
 {
     return json::enumName(v);

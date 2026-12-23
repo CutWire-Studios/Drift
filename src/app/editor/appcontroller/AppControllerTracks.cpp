@@ -100,6 +100,9 @@ void AppController::setTrackExcludedFromExport(int trackIndex, bool excluded)
         return;
     if (m_project.tracks()[trackIndex].excludeFromExport == excluded)
         return;
+    // Everything it lights would export looking different from the preview.
+    if (excluded && m_project.tracks().at(trackIndex).isLightLayer())
+        return;
 
     const drift::Project before = m_project;
     m_project.tracks()[trackIndex].excludeFromExport = excluded;
@@ -408,6 +411,8 @@ QString AppController::localizedTrackLabel(const drift::Track &track) const
         return drift::trackDefaultLabel(track);
     if (track.isTransformLayer())
         return tr("Transform %1").arg(track.number);
+    if (track.isLightLayer())
+        return tr("Light %1").arg(track.number);
     switch (track.type) {
     case drift::TrackType::Video: return tr("Video %1").arg(track.number);
     case drift::TrackType::Audio: return tr("Audio %1").arg(track.number);
@@ -1254,8 +1259,14 @@ void AppController::pasteAtPlayhead()
         }
 
         int targetTrack = -1;
+        // Lights add up, so one pasted over another goes on a track of its own.
+        const bool light = drift::isLightClip(clip);
         for (int i = 0; i < m_project.tracks().size(); ++i) {
-            if (m_project.tracks().at(i).type == item.trackType && m_project.tracks().at(i).acceptsClip(clip)) {
+            const drift::Track &candidate = m_project.tracks().at(i);
+            if (candidate.type == item.trackType && candidate.acceptsClip(clip)
+                && !(light && std::any_of(candidate.clips.cbegin(), candidate.clips.cend(), [&](const drift::Clip &c) {
+                         return c.timelineStart < clip.timelineEnd() && clip.timelineStart < c.timelineEnd();
+                     }))) {
                 targetTrack = i;
                 break;
             }
@@ -1269,6 +1280,8 @@ void AppController::pasteAtPlayhead()
             }
             targetTrack = drift::insertTransformTrack(m_project.tracks(), 0, lowest);
         }
+        if (targetTrack < 0 && light)
+            targetTrack = drift::insertLightTrack(m_project.tracks());
         if (targetTrack < 0)
             targetTrack = drift::ensureTrackForClipType(m_project, clip.type, true);
         if (targetTrack < 0 || !m_project.tracks()[targetTrack].acceptsClip(clip))

@@ -8,6 +8,7 @@
 #include "core/base/Time.h"
 #include "engine/render3d/scene/ClipTransform3d.h"
 #include "engine/render3d/scene/SceneCamera3d.h"
+#include "engine/render3d/scene/SceneLights.h"
 #include "engine/ml/vision/depth/DepthSidecar.h"
 #include "engine/face/tracking/FaceLandmarker.h"
 #include "engine/gpu/device/GpuStatus.h"
@@ -148,6 +149,7 @@ struct GpuProceduralSample
     bool parent3d = false; // as on GpuLayer
     QMatrix4x4 parentWorld;
     QMatrix4x4 parentEyeView;
+    QMatrix4x4 toLights; // as on GpuLayer; the lights themselves are the frame's for every sample
 };
 
 struct GpuLayer
@@ -236,6 +238,16 @@ struct GpuLayer
     // carried into the outer world through the composite's pose. Applied after `parent`; the
     // identity for every layer that was not lifted.
     QMatrix4x4 liftWorld;
+    // The scene lights that reach this layer (a model, 3D text, splat, or 3D scene without a camera
+    // of its own). Null when no light is on or the clip's sceneLighting is Off: the layer is then
+    // drawn exactly as it was before scene lights existed. `toLights` maps its v_world into their
+    // space; upload drift::lightsForDraw(*sceneLights, toLights).
+    std::shared_ptr<const drift::SceneLights> sceneLights;
+    QMatrix4x4 toLights;
+    // The clip's settings, valid on those layers whether or not a light is on: with Add the own
+    // lights stay, with Replace they go out while sceneLights is set (own ambient stays).
+    drift::SceneLighting sceneLighting = drift::SceneLighting::Off;
+    bool castsShadow = false;
     // Drawn already in place (a model clip renders itself through the viewpoint into a
     // canvas-sized target): the layer covers the canvas and is not placed a second time.
     bool screenSpace = false;

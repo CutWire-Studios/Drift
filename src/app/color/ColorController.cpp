@@ -151,7 +151,8 @@ void modifiedOf(const EffectPresetEntry &def, const QVariantMap &params, QString
 
 bool isStandaloneAdjustmentTrack(const drift::Track &track)
 {
-    return track.isAdjustment() && !track.isAdjustmentLane() && !track.isTransformLayer();
+    return track.isAdjustment() && !track.isAdjustmentLane() && !track.isTransformLayer()
+           && !track.isLightLayer();
 }
 
 bool isGradeTarget(const drift::Clip &clip)

@@ -1700,6 +1700,8 @@ QJsonObject McpDispatcher::opSetTrack(const SetTrackArgs &args)
         const drift::Track &t = m_controller->project()->tracks().at(track);
         if (t.isTransformLayer() || t.isCameraLayer())
             return err("bad_args", QStringLiteral("A transform or camera layer can't be left out of export: everything under it would export reframed"));
+        if (t.isLightLayer())
+            return err("bad_args", QStringLiteral("A light layer can't be left out of export: everything it lights would export looking different"));
     }
     if (args.solo.value_or(false)) {
         const drift::Track &t = m_controller->project()->tracks().at(track);

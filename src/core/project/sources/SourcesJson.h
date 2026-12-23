@@ -7,6 +7,7 @@
 #include "core/project/GuideSet.h"
 #include "core/project/Transcript.h"
 #include "core/project/media/SourceLab.h"
+#include "core/project/sources/LightSource.h"
 #include "core/project/sources/Model3dSource.h"
 #include "core/project/sources/PdfSource.h"
 #include "core/project/sources/ProceduralSource.h"
@@ -153,6 +154,27 @@ bool transcriptFromWire(Transcript &t, const TranscriptJson &in);
 TranscriptJson transcriptToWire(const Transcript &t);
 
 } // namespace drift::json::wire
+
+template <>
+struct glz::meta<drift::LightType>
+{
+    using enum drift::LightType;
+    static constexpr auto value = glz::enumerate("spot", Spot, "directional", Directional, "point", Point);
+};
+
+template <>
+struct glz::meta<drift::LightSource>
+{
+    using T = drift::LightSource;
+    static constexpr auto value = glz::object(
+        "castsShadow", &T::castsShadow,
+        "color", &T::color,
+        "cone", DRIFT_JSON_SKIP_IF(T, cone, self.cone.isEmpty()),
+        "intensity", DRIFT_JSON_SKIP_IF(T, intensity, self.intensity.isEmpty()),
+        "range", DRIFT_JSON_SKIP_IF(T, range, self.range.isEmpty()),
+        "shadowArea", &T::shadowArea,
+        "type", &T::type);
+};
 
 template <>
 struct glz::meta<drift::VectorKind>

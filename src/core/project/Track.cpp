@@ -54,6 +54,8 @@ bool Track::acceptsClip(const Clip &clip) const
         return true;
     if ((clip.adjustmentKind == AdjustmentKind::Camera) != isCameraLayer())
         return false;
+    if ((clip.adjustmentKind == AdjustmentKind::Light) != isLightLayer())
+        return false;
     return (clip.adjustmentKind == AdjustmentKind::Transform) == isTransformLayer();
 }
 
@@ -63,6 +65,8 @@ QString trackNumberKind(const Track &track)
         return {};
     if (track.isTransformLayer())
         return QStringLiteral("transform");
+    if (track.isLightLayer())
+        return QStringLiteral("light");
     return trackTypeToString(track.type);
 }
 
@@ -83,6 +87,8 @@ QString trackDefaultLabel(const Track &track)
     QString type;
     if (track.isTransformLayer()) {
         type = QStringLiteral("Transform");
+    } else if (track.isLightLayer()) {
+        type = QStringLiteral("Light");
     } else {
         switch (track.type) {
         case TrackType::Video: type = QStringLiteral("Video"); break;

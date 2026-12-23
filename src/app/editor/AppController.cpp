@@ -1107,6 +1107,8 @@ QList<TrackView> AppController::tracks() const
             row.adjustmentKind = QStringLiteral("transform");
         else if (track.isCameraLayer())
             row.adjustmentKind = QStringLiteral("camera");
+        else if (track.isLightLayer())
+            row.adjustmentKind = QStringLiteral("light");
         else if (track.isAdjustment() && !track.clips.isEmpty())
             row.adjustmentKind = drift::adjustmentKindToString(track.clips.constFirst().adjustmentKind);
         for (const int layer : drift::transformLayersCovering(m_project.tracks(), ti))

@@ -13,6 +13,7 @@
 #include "core/text/TextStyle.h"
 #include "core/base/Time.h"
 #include "core/tracking/MotionTracker.h"
+#include "core/project/sources/LightSource.h"
 #include "core/project/sources/Model3dSource.h"
 #include "core/project/sources/ProceduralSource.h"
 #include "core/project/sources/PdfSource.h"
@@ -45,10 +46,20 @@ ClipType clipTypeFromString(const QString &type);
 // Camera is the other odd one: its payload is the clip's transform read as the sequence's shared
 // viewpoint (see engine/render3d/scene/SceneCamera3d.h), so it has no pixels of its own and covers no range —
 // one camera serves the whole sequence for as long as the clip lasts.
-enum class AdjustmentKind { VideoEffects, AudioEffects, Mask, Transform, Camera };
+// Light is a scene light: its payload is `light` plus the clip's own position, target and rotation
+// (see engine/render3d/scene/SceneLights.h). It has no pixels either and reaches the whole sequence.
+enum class AdjustmentKind { VideoEffects, AudioEffects, Mask, Transform, Camera, Light };
 
 QString adjustmentKindToString(AdjustmentKind kind);
 AdjustmentKind adjustmentKindFromString(const QString &kind);
+
+// What the scene's Light clips do to a clip with 3D content of its own (model, splat, 3D scene, 3D
+// text). Add: they shine on top of the clip's own lights. Replace: they take the place of its own
+// lights for as long as any of them is active.
+enum class SceneLighting { Off, Add, Replace };
+
+QString sceneLightingToString(SceneLighting lighting);
+SceneLighting sceneLightingFromString(const QString &lighting);
 
 enum class StabilizeMode { Bake, Keyframes };
 
@@ -96,6 +107,7 @@ struct Clip
     // mirroring is enforced centrally so every move/trim/split path keeps it true.
     // Directional, unlike `linkId`, which symmetrically pairs A/V companions.
     QString linkedClipId;
+    LightSource light; // only meaningful when adjustmentKind == Light
     // Legacy: older builds could tuck a linked effects layer out of its lane. Kept so those
     // projects round-trip; the timeline always draws lanes now.
     bool hiddenInLane = false;
@@ -280,8 +292,13 @@ struct Clip
     // The scene camera does not move this clip, so it stays put as the camera moves. Transform
     // layers still apply. Works on flat clips too, which the camera otherwise shifts and scales.
     bool ignoreCamera = false;
+    // Clips with 3D content only. Off here and in the file, so projects from before scene lights
+    // look the same; new clips are given their own setting where they are created.
+    SceneLighting sceneLighting = SceneLighting::Off;
+    // Whether the clip throws shadows onto other clips lit by the scene's lights.
+    bool castShadow = true;
     ClipMotionBlur motionBlur;
-    // Camera clips only (see engine/render3d/scene/SceneCamera3d.h): the camera turns to face its
+    // Camera and Light clips (see engine/render3d/scene/SceneCamera3d.h): the clip turns to face its
     // point of interest, which is stored in anchorX/Y/Z. The rotation tracks then offset that aim.
     bool aimAtTarget = false;
     // Discrete pixel-orientation correction (0/90/180/270), applied losslessly at decode time —

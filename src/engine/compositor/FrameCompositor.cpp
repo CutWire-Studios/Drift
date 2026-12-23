@@ -2070,6 +2070,28 @@ drift::procedural3d::BuildInput proceduralInputAt(const drift::Project &project,
     return input;
 }
 
+// Where the transform layers put the world of a model or procedural clip.
+QMatrix4x4 solidParentWorld(bool parent3d, const QMatrix4x4 &parentWorld, bool hasParent, const QTransform &parent)
+{
+    if (parent3d)
+        return parentWorld;
+    return hasParent ? drift::worldParentFromAffine(parent, {}) : QMatrix4x4();
+}
+
+QMatrix4x4 solidParentWorld(const GpuLayer &layer)
+{
+    return solidParentWorld(layer.parent3d, layer.parentWorld, layer.hasParent, layer.parent);
+}
+
+// Lights `layer`, whose v_world `toLights` maps into the lights' space, and notes the shadow it throws.
+void stampSceneLights(GpuLayer &layer, const std::shared_ptr<drift::SceneLights> &lights, const QMatrix4x4 &toLights)
+{
+    layer.sceneLights = lights;
+    layer.toLights = toLights;
+    if (layer.castsShadow && layer.opacity >= drift::kMinCasterOpacity)
+        lights->casters.push_back({layer.model3d, layer.procedural, toLights});
+}
+
 // The sub-frame scenes a procedural clip's motion blur averages, or null when none of them differs
 // from the frame's own, which `layer` already holds. Evaluated after it, so a script that fails has
 // done so once and never gets here.
@@ -2098,6 +2120,9 @@ std::shared_ptr<const std::vector<GpuProceduralSample>> proceduralMotionFor(
         sample.parent3d = parent.in3d;
         sample.parentWorld = parent.world;
         sample.parentEyeView = parent.eyeView;
+        sample.toLights = drift::drawToLights(solidParentWorld(sample.parent3d, sample.parentWorld,
+                                                               sample.pose.hasParent, sample.pose.parent),
+                                              ctx.renderScale, true);
         return sample;
     };
     const auto placementAt = [&](drift::TimeUs t) {
@@ -2732,7 +2757,11 @@ void appendTextEditDecor(GpuScene &scene, const GpuItem &textItem, const drift::
 // A model stays baked when something laid out on the composite's card would have to follow it:
 // masks on the composite, a tilted transform layer over the model, a nested adjustment above it, or
 // a depth occluder indexed into the nested scene.
-void liftNestedModels(GpuScene &scene, int compositeIndex, const QSizeF &canvas)
+//
+// A lifted model keeps the lights of its own sequence, whose space it was stamped for. Without any
+// there, it is lit by `lights`, the outer scene's, and throws its shadow into that.
+void liftNestedModels(GpuScene &scene, int compositeIndex, const QSizeF &canvas,
+                      const std::shared_ptr<drift::SceneLights> &lights, double renderScale)
 {
     GpuItem &composite = scene.items[compositeIndex];
     const GpuLayer &host = composite.layer;
@@ -2792,6 +2821,10 @@ void liftNestedModels(GpuScene &scene, int compositeIndex, const QSizeF &canvas)
         layer.viewActive = host.viewActive;
         layer.layoutCanvas = host.layoutCanvas;
         layer.opacity *= host.opacity;
+        if (lights && !layer.sceneLights && layer.sceneLighting != drift::SceneLighting::Off) {
+            stampSceneLights(layer, lights,
+                             drift::drawToLights(solidParentWorld(layer) * layer.liftWorld, renderScale, false));
+        }
         if (item.blend == drift::BlendMode::Normal)
             item.blend = composite.blend;
         layer.depthOcclude = layer.depthOcclude && item.blend == drift::BlendMode::Normal;
@@ -2875,6 +2908,22 @@ GpuScene buildGpuScene(const drift::Project &project, drift::TimeUs timelineUs, 
                                                  QSizeF(projectWidth, projectHeight));
         sceneCameraActive = true;
     }
+    // The scene's lights, resolved once per frame like the camera. Null without a light that is on,
+    // and then nothing below touches a layer beyond noting its settings.
+    const std::shared_ptr<drift::SceneLights> sceneLights = drift::sceneLightsAt(
+        project.tracks(), timelineUs, QSizeF(projectWidth, projectHeight), parents, renderScale);
+    // Runs after applyParent. A script with its own camera is a picture, not part of the world.
+    const auto applyLights = [&](GpuLayer &layer, const drift::Clip &clip, bool casts) {
+        if (!layer.model3d && (!layer.procedural || layer.procedural->ownCamera()))
+            return;
+        layer.sceneLighting = clip.sceneLighting;
+        // Splats write no depth, so they have nothing to cast with.
+        layer.castsShadow = casts && clip.castShadow && !(layer.model3d && layer.model3d->splat);
+        if (sceneLights && clip.sceneLighting != drift::SceneLighting::Off) {
+            stampSceneLights(layer, sceneLights,
+                             drift::drawToLights(solidParentWorld(layer), renderScale, bool(layer.procedural)));
+        }
+    };
     QMatrix4x4 sceneView = drift::cameraViewProjection(sceneCamera, QSizeF(width, height));
     bool sceneViewActive = sceneCameraActive;
     const bool editorView = options.editor.active && !nested;
@@ -2901,12 +2950,6 @@ GpuScene buildGpuScene(const drift::Project &project, drift::TimeUs timelineUs, 
         scene.editorView = true;
         scene.editorViewProj = sceneView;
     }
-    // Where the transform layers put the world of a model or procedural clip.
-    const auto solidParentWorld = [](const GpuLayer &layer) {
-        if (layer.parent3d)
-            return layer.parentWorld;
-        return layer.hasParent ? drift::worldParentFromAffine(layer.parent, {}) : QMatrix4x4();
-    };
     drift::EditorOverlayInput guides;
     guides.canvas = QSizeF(width, height);
     guides.showGrid = options.editor.showGrid;
@@ -3100,6 +3143,8 @@ GpuScene buildGpuScene(const drift::Project &project, drift::TimeUs timelineUs, 
                 continue;
             applyParent(input, read.input.trackIndex);
             applyCamera(input, source);
+            // An effect's input is not standing in the scene: lit like its clip, but no shadow.
+            applyLights(input, source, false);
             layer.trackInputs.insert(read.key, std::make_shared<const GpuLayer>(std::move(input)));
         }
     };
@@ -3148,6 +3193,9 @@ GpuScene buildGpuScene(const drift::Project &project, drift::TimeUs timelineUs, 
         // Nor does the camera track: it contributes the viewpoint above and no pixels.
         if (track.isCameraLayer())
             continue;
+        // Nor do light tracks: sceneLightsAt has read them.
+        if (track.isLightLayer())
+            continue;
         // A nested lane has no z-position of its own — it is drawn inside its parent's clips,
         // gathered below as laneEffects. Emitting it here would apply it to the whole canvas.
         if (track.isAdjustmentLane())
@@ -3182,6 +3230,8 @@ GpuScene buildGpuScene(const drift::Project &project, drift::TimeUs timelineUs, 
                 // is framed by the camera just as a plain layer would be.
                 applyCamera(item.from, *fromClip);
                 applyCamera(item.to, *toClip);
+                applyLights(item.from, *fromClip, true);
+                applyLights(item.to, *toClip, true);
                 item.progress =
                     drift::transitionProgress(*activeTransition, timelineUs, transitionStart, transitionEnd);
                 // Time is measured from the start of the transition window so a
@@ -3288,6 +3338,7 @@ GpuScene buildGpuScene(const drift::Project &project, drift::TimeUs timelineUs, 
                 continue;
             applyParent(item.layer, ti);
             applyCamera(item.layer, clip);
+            applyLights(item.layer, clip, true);
             if (scene.backgroundBlur && !blurReferenceChosen
                 && (clip.type == drift::ClipType::Video || clip.type == drift::ClipType::Image)) {
                 const QRectF reference = layerCanvasBounds(item.layer, scene.canvasSize);
@@ -3310,7 +3361,7 @@ GpuScene buildGpuScene(const drift::Project &project, drift::TimeUs timelineUs, 
                 item.layer.maskViewTint = options.maskViewTint;
             }
             scene.items.append(item);
-            liftNestedModels(scene, int(scene.items.size()) - 1, QSizeF(width, height));
+            liftNestedModels(scene, int(scene.items.size()) - 1, QSizeF(width, height), sceneLights, renderScale);
             if (editingText)
                 appendTextEditDecor(scene, item, clip, options.textEdit, timelineUs, projectWidth, projectHeight,
                                     renderScale);

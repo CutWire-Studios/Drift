@@ -60,7 +60,14 @@ struct glz::meta<drift::AdjustmentKind>
 {
     using enum drift::AdjustmentKind;
     static constexpr auto value = glz::enumerate("videoEffects", VideoEffects, "audioEffects", AudioEffects, "mask", Mask,
-                                                 "transform", Transform, "camera", Camera);
+                                                 "transform", Transform, "camera", Camera, "light", Light);
+};
+
+template <>
+struct glz::meta<drift::SceneLighting>
+{
+    using enum drift::SceneLighting;
+    static constexpr auto value = glz::enumerate("off", Off, "add", Add, "replace", Replace);
 };
 
 template <>
@@ -96,7 +103,8 @@ struct glz::meta<drift::AdjustmentScope>
 {
     using enum drift::AdjustmentScope;
     static constexpr auto value =
-        glz::enumerate("allBelow", AllBelow, "parentTrack", ParentTrack, "range", Range, "camera", Camera);
+        glz::enumerate("allBelow", AllBelow, "parentTrack", ParentTrack, "range", Range, "camera", Camera,
+                       "light", Light);
 };
 
 // A number in files before v48; drift::migrateTrackJson rewrites it.
@@ -331,6 +339,7 @@ struct glz::meta<drift::Clip>
         "audioFadeOutUs", DRIFT_JSON_SKIP_IF(T, audioFadeOutUs, self.audioFadeOutUs <= 0),
         "audioStreamIndex", &T::audioStreamIndex,
         "blendMode", &T::blendMode,
+        "castShadow", DRIFT_JSON_SKIP_IF(T, castShadow, self.castShadow),
         "depthOcclude", DRIFT_JSON_SKIP_IF(T, depthOcclude, !self.depthOcclude),
         "depthPath", &T::depthPath,
         "effects", &T::effects,
@@ -355,6 +364,14 @@ struct glz::meta<drift::Clip>
         "ignoreCamera", DRIFT_JSON_SKIP_IF(T, ignoreCamera, !self.ignoreCamera),
         "label", DRIFT_JSON_SKIP_IF(T, label, self.label.isEmpty()),
         "layer3d", DRIFT_JSON_SKIP_IF(T, layer3d, !self.layer3d),
+        "light", glz::custom<[](T &self, const drift::json::Generic &in, glz::context &ctx) {
+                        drift::json::readNested(self.light, in, ctx, "unreadable light", false);
+                    },
+                    [](const T &self) -> std::optional<drift::json::Generic> {
+                        if (self.adjustmentKind != drift::AdjustmentKind::Light)
+                            return std::nullopt;
+                        return drift::json::toGeneric(self.light);
+                    }>,
         "linkId", &T::linkId,
         "linkLoose", &T::linkLoose,
         "linkedClipId", &T::linkedClipId,
@@ -409,6 +426,7 @@ struct glz::meta<drift::Clip>
         "rotationY", DRIFT_JSON_SKIP_IF(T, rotationY, self.rotationY.isEmpty()),
         "scaleX", &T::scaleX,
         "scaleY", &T::scaleY,
+        "sceneLighting", DRIFT_JSON_SKIP_IF(T, sceneLighting, self.sceneLighting == drift::SceneLighting::Off),
         "sequenceId", DRIFT_JSON_SKIP_IF(T, sequenceId, self.sequenceId.isEmpty()),
         "shapeStyle", glz::custom<[](T &self, const drift::json::Generic &in, glz::context &ctx) {
                         drift::json::readNested(self.shapeStyle, in, ctx, "unreadable shape style", false);

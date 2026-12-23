@@ -1419,6 +1419,7 @@ void AppController::patchTextStyle(int trackIndex, int clipIndex, const QVariant
     const bool wasSolid = s.solid3d.enabled;
     applyTextStylePatch(s, m);
     tiltNewSolidText(*clip, wasSolid);
+    lightNewSolidText(*clip, wasSolid);
     settleAutoSizedText(*clip);
     pushProjectEdit(before, tr("Edit text style"));
     finishEdit(tr("Text style updated"));
@@ -1487,7 +1488,9 @@ void AppController::previewPatchTextStyle(int trackIndex, int clipIndex, const Q
     if (!clip)
         return;
     beginImplicitPreviewDrag(tr("Edit text style"));
+    const bool wasSolid = clip->textStyle.solid3d.enabled;
     applyTextStylePatch(clip->textStyle, m);
+    lightNewSolidText(*clip, wasSolid);
     settleAutoSizedText(*clip);
     emitPreviewEdit(trackIndex, clipIndex, {QStringLiteral("style.*")});
 }
@@ -1721,6 +1724,7 @@ void AppController::applyTextPreset(int trackIndex, int clipIndex, const QString
     clip.textStyle.scrollEnterOffscreen = old.scrollEnterOffscreen;
     clip.textStyle.scrollExitOffscreen = old.scrollExitOffscreen;
     tiltNewSolidText(clip, old.solid3d.enabled);
+    lightNewSolidText(clip, old.solid3d.enabled);
     settleAutoSizedText(clip);
     // May insert a lane, which invalidates `clip`.
     const QStringList missing = replaceStyleEffects(clip.id, preset->effects);
@@ -2075,7 +2079,9 @@ void copySavedLook(drift::Clip &clip, const drift::TextStyle &look, const QStrin
     next.scroll = clip.textStyle.scroll;
     next.scrollEnterOffscreen = clip.textStyle.scrollEnterOffscreen;
     next.scrollExitOffscreen = clip.textStyle.scrollExitOffscreen;
+    const bool wasSolid = clip.textStyle.solid3d.enabled;
     clip.textStyle = std::move(next);
+    lightNewSolidText(clip, wasSolid);
 }
 
 struct PresetTargetCounts
@@ -2589,7 +2595,8 @@ void AppController::setClipMotionBlur(int trackIndex, int clipIndex, bool enable
     if (clip.type == drift::ClipType::Audio || clip.type == drift::ClipType::Model3d
         || (clip.type == drift::ClipType::Adjustment
             && (clip.adjustmentKind == drift::AdjustmentKind::Camera
-                || clip.adjustmentKind == drift::AdjustmentKind::Transform)))
+                || clip.adjustmentKind == drift::AdjustmentKind::Transform
+                || clip.adjustmentKind == drift::AdjustmentKind::Light)))
         return;
     drift::ClipMotionBlur next;
     next.enabled = enabled;
