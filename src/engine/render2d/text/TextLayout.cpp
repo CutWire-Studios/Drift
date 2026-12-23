@@ -87,7 +87,8 @@ quint64 layoutKey(const QString &text, const drift::TextStyle &s, double wrapWid
                       static_cast<int>(s.valign), s.wraps(), s.lineHeight, s.letterSpacing,
                       static_cast<int>(s.textCase),
                       static_cast<int>(a.rule), a.n, a.phase, spokenWordGrowth(s), qRound(wrapWidth * 4.0),
-                      qRound(blockHeight * 4.0), qRound(renderScale * 1000.0), static_cast<int>(split));
+                      qRound(blockHeight * 4.0), qRound(renderScale * 1000.0), static_cast<int>(split),
+                      fontRegistryGeneration());
 }
 
 // The grapheme cluster boundaries inside [from, to), ends included. Qt's are extended clusters,
