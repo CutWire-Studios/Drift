@@ -24,7 +24,7 @@ uniform named by its `identifier`.
 |---|---|---|---|
 | `float` (default) | Slider | `float` | `minValue`, `maxValue`, `defaultValue`; `step` snaps the slider. Keyframable |
 | `int` | Slider snapping to whole numbers | `float` (rounded) | `minValue`, `maxValue`, `defaultValue`. Keyframable |
-| `bool` | Switch | `float` 0/1 | `defaultValue` 0 or 1. Keyframable (rounds at 0.5) |
+| `bool` | Switch | `float` 0/1 | `defaultValue` `true` / `false` or 1 / 0. Keyframable (rounds at 0.5) |
 | `color` | Swatch and picker | `vec3`, or `vec4` with `"alpha": true` (adds an opacity slider) | `defaultValue` `"#rrggbb"` / `"#rrggbbaa"`; `swatches`: preset shades; `enables`: a bool parameter switched on when a colour is picked. Keyframable |
 | `vec2` / `point` | 2D pad | `vec2` | `defaultValue` `[x, y]`; `minValue` / `maxValue` as `[lo, lo]` / `[hi, hi]` (one range shared by both axes). Keyframable per axis |
 | `enum` / `choice` | Dropdown | `float` (option index) | `options`: at least two labels; `defaultValue` is an index |

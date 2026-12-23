@@ -259,6 +259,8 @@ Expected<> parseParameters(const std::vector<ParamDoc> &params, QList<drift::Eff
             }
         } else if (spec.type == drift::EffectParamType::Lut) {
             spec.defaultString = stringOf(defV);
+        } else if (spec.type == drift::EffectParamType::Bool && defV.typeId() == QMetaType::Bool) {
+            spec.defaultValue = defV.toBool() ? 1.0 : 0.0;
         } else {
             spec.defaultValue = numberOr(defV, 0.0);
         }

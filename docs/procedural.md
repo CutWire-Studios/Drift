@@ -86,7 +86,7 @@ end
 
 - `id` is set for you by `create_procedural` (`user.<slug>`). `displayName`, `description`, `category` (a free slug) and `order` are presentation.
 - `maxVertices` and `maxInstances` are optional. Each is clamped to the platform budget (see [Budgets](#budgets)); use them to make a package fail early on a mistake instead of grinding.
-- `parameters` use the same schema as custom effects (see `custom-effects.md`, or the `effect_authoring_guide` tool). Common fields: `identifier`, `displayName`, `type`, `defaultValue`, `minValue`, `maxValue`, `group`. Write a `bool` default as `1` or `0`: a JSON `true` is currently read as false.
+- `parameters` use the same schema as custom effects (see `custom-effects.md`, or the `effect_authoring_guide` tool). Common fields: `identifier`, `displayName`, `type`, `defaultValue`, `minValue`, `maxValue`, `group`.
 
 | type | inspector control | in Lua `params.<id>` | in GLSL |
 |---|---|---|---|

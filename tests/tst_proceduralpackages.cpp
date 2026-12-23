@@ -156,6 +156,26 @@ private slots:
         QCOMPARE(pkg.maxInstances, budgets.maxInstances);
     }
 
+    void boolDefaultAcceptsJsonBoolAndNumber()
+    {
+        QTemporaryDir tmp;
+        const QString dir = tmp.path() + "/bools";
+        makePackage(dir, R"({"id": "user.bools", "displayName": "Bools", "parameters": [
+            {"identifier": "jsonTrue", "type": "bool", "defaultValue": true},
+            {"identifier": "jsonFalse", "type": "bool", "defaultValue": false},
+            {"identifier": "one", "type": "bool", "defaultValue": 1},
+            {"identifier": "alias", "type": "boolean", "default": true}
+        ]})");
+        QString err;
+        const auto pkg = ProceduralPackageLoader::loadPackage(dir, &err);
+        QVERIFY2(pkg.valid, qPrintable(err));
+        QCOMPARE(pkg.parameters.size(), 4);
+        QCOMPARE(pkg.parameters.at(0).defaultValue, 1.0);
+        QCOMPARE(pkg.parameters.at(1).defaultValue, 0.0);
+        QCOMPARE(pkg.parameters.at(2).defaultValue, 1.0);
+        QCOMPARE(pkg.parameters.at(3).defaultValue, 1.0);
+    }
+
     void missingPartnerRejected_data()
     {
         QTest::addColumn<QString>("remove");
