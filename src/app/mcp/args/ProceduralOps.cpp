@@ -110,7 +110,8 @@ void addProceduralOps(QList<RegisteredOp> &ops)
                        "material, values}], materials:[{name, description, params:[{key, type, default, description}]}]}. "
                        "Both kinds of name go where scene:add takes a shader, and the table after it overrides single "
                        "values: scene:add(mesh, \"drift.gold\", {roughness = 0.4}). They are lit by scene:light and "
-                       "scene:environment{rig = \"studio\"}.",
+                       "scene:environment{rig = \"studio\"}. Colours are sRGB from 0 to 1; scene:output{linear = true, tonemap = \"aces\"} "
+                       "gives them the most natural light.",
         .readOnly = true,
         .idempotent = true,
     }));
@@ -176,7 +177,7 @@ void addProceduralOps(QList<RegisteredOp> &ops)
         .description = "Runs main.lua on the spot (no rendering) and returns {cameraMode: world|own, cameraRead, stats:{"
                        "meshCount, vertexCount, instanceCount, triangleCount, luaBytesPeak, elapsedMs}, bounds:{min, max}, "
                        "meshes:[{shader, vertices, instances, uniforms, textures?, pass?, blend?, depthWrite?, depthTest?, "
-                       "cull?, castShadow?}], lights (shadow? per light), targets?, passes?, output?, environment?, camera? (own mode), "
+                       "cull?, castShadow?}], lights (shadow? per light), targets?, passes?, output? ({hdr, linear, tonemap, exposure}), environment?, camera? (own mode), "
                        "log (print output), errors}. Fields marked ? are left out at their defaults. Give id to try a package with default params plus params overrides, or clip to evaluate a "
                        "placed clip as it renders at timeline second t (keyframes, seed and the covering Camera clip "
                        "included; params overrides still apply). cameraMode is world when the Camera clip frames the scene "

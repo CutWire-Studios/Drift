@@ -12153,6 +12153,8 @@ void McpTest::proceduralBuiltinMaterials()
     const QJsonObject eval = call("evaluate_procedural", {{QStringLiteral("id"), QStringLiteral("user.ball")}});
     QCOMPARE(eval.value(QStringLiteral("environment")).toObject().value(QStringLiteral("rig")).toString(), QStringLiteral("studio"));
     QCOMPARE(eval.value(QStringLiteral("lights")).toArray().size(), 1);
+    const QJsonObject output = eval.value(QStringLiteral("output")).toObject();
+    QVERIFY(output.value(QStringLiteral("linear")).toBool() && output.value(QStringLiteral("hdr")).toBool());
 }
 
 void McpTest::proceduralAuthoringLifecycle()
