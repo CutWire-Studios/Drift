@@ -2366,10 +2366,13 @@ elseif(APPLE AND CMAKE_SYSTEM_NAME STREQUAL "Darwin")
     list(APPEND DRIFT_BACKDROP_PLATFORM_LIBS "-framework Cocoa")
 endif()
 
-if(DRIFT_QML_CACHEGEN)
-    set(_drift_qml_cachegen_args DISCARD_QML_CONTENTS)
-else()
+if(NOT DRIFT_QML_CACHEGEN)
     set(_drift_qml_cachegen_args NO_CACHEGEN)
+elseif(DRIFT_QML_PREVIEWS AND NOT ANDROID AND NOT EMSCRIPTEN)
+    # The preview files skip cachegen and are read from source, and the discard is module-wide.
+    set(_drift_qml_cachegen_args)
+else()
+    set(_drift_qml_cachegen_args DISCARD_QML_CONTENTS)
 endif()
 
 # Typed theme tokens, written by scripts/gen-theme-tokens.py. The test targets that compile
