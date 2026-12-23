@@ -128,11 +128,9 @@ ProceduralCatalogPin::ProceduralCatalogPin(const QString &projectId)
     : m_id(QUuid::createUuid().toString(QUuid::WithoutBraces))
 {
     QMutexLocker lock(&g_mutex);
-    auto it = g_projects.constFind(projectId);
-    if (it == g_projects.constEnd())
-        it = g_projects.constFind(g_activeProject);
-    ProjectCatalog pinned = it == g_projects.constEnd() ? ProjectCatalog{} : *it;
+    ProjectCatalog pinned;
     pinned.pinned = true;
+    pinned.merged = catalogLocked(projectId); // scans now if nothing has yet
     g_projects.insert(m_id, pinned);
 }
 

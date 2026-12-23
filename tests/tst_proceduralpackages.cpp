@@ -844,6 +844,22 @@ private slots:
         QCOMPARE(drift::proceduralTexture(second, "plate.png").pixelColor(0, 0), QColor(Qt::blue));
     }
 
+    void pinTakenBeforeTheFirstScanKeepsTheFiles()
+    {
+        QTemporaryDir tmp;
+        const QString root = tmp.path() + "/one";
+        makePackage(root + "/waves");
+        const QString before = QString::fromUtf8(fileBytes(root + "/waves/main.lua"));
+        const auto cleanup = qScopeGuard([] {
+            setActiveProceduralProject({}, {});
+            unregisterProceduralProject("one");
+        });
+        setActiveProceduralProject("one", root);
+        const ProceduralCatalogPin pin("one");
+        writeFile(root + "/waves/main.lua", "-- later");
+        QCOMPARE(proceduralForId("test.waves", pin.projectId()).luaSource, before);
+    }
+
     void overrideLastsUntilTheFolderIsReadAgain()
     {
         QTemporaryDir tmp;
