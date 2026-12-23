@@ -1075,6 +1075,8 @@ add_library(driftengine ${DRIFT_LIB_TYPE}
     src/engine/packages/procedurals/ProceduralCatalog.cpp
     src/engine/packages/procedurals/ProceduralPackageStore.h
     src/engine/packages/procedurals/ProceduralPackageStore.cpp
+    src/engine/packages/procedurals/ProceduralTrust.h
+    src/engine/packages/procedurals/ProceduralTrust.cpp
     src/engine/packages/animations/AnimationCatalog.h
     src/engine/packages/animations/AnimationCatalog.cpp
     src/engine/packages/animations/AnimationPackageLoader.h

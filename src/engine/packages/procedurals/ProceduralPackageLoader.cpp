@@ -52,7 +52,7 @@ std::size_t clampLimit(const QVariant &v, std::size_t platform)
 
 } // namespace
 
-ProceduralPackage ProceduralPackageLoader::loadPackage(const QString &packageDir, QString *errorOut)
+ProceduralPackage ProceduralPackageLoader::loadPackage(const QString &packageDir, QString *errorOut, bool hashContent)
 {
     ProceduralPackage pkg;
     pkg.packageDir = packageDir;
@@ -110,12 +110,17 @@ ProceduralPackage ProceduralPackageLoader::loadPackage(const QString &packageDir
         return fail(pkg, errorOut, QStringLiteral("more than %1 shader pairs").arg(kMaxShaderPairs));
 
     QCryptographicHash hash(QCryptographicHash::Sha256);
-    const auto feed = [&hash](const QString &label, const QByteArray &bytes) {
-        hash.addData(label.toUtf8());
-        hash.addData(QByteArray(1, '\0'));
-        hash.addData(QByteArray::number(bytes.size()));
-        hash.addData(QByteArray(1, '\0'));
-        hash.addData(bytes);
+    QCryptographicHash contentHash(QCryptographicHash::Sha256);
+    const auto feedTo = [](QCryptographicHash &to, const QString &label, const QByteArray &bytes) {
+        to.addData(label.toUtf8());
+        to.addData(QByteArray(1, '\0'));
+        to.addData(QByteArray::number(bytes.size()));
+        to.addData(QByteArray(1, '\0'));
+        to.addData(bytes);
+    };
+    const auto feed = [&](const QString &label, const QByteArray &bytes) {
+        feedTo(hash, label, bytes);
+        feedTo(contentHash, label, bytes);
     };
     feed(QStringLiteral("procedural.json"), manifestBytes);
     feed(QStringLiteral("main.lua"), luaBytes);
@@ -179,8 +184,8 @@ ProceduralPackage ProceduralPackageLoader::loadPackage(const QString &packageDir
         pkg.assetFiles.append({info.fileName(), info.absoluteFilePath(), info.size()});
         assetBytes += info.size();
         // Not the contents: the catalog scan runs at startup and would read every asset.
-        feed(info.fileName(), QByteArray::number(info.size()) + ':'
-                                  + QByteArray::number(info.lastModified().toMSecsSinceEpoch()));
+        feedTo(hash, info.fileName(), QByteArray::number(info.size()) + ':'
+                                          + QByteArray::number(info.lastModified().toMSecsSinceEpoch()));
     }
     if (pkg.assetFiles.size() > kMaxAssetFiles)
         return fail(pkg, errorOut, QStringLiteral("more than %1 asset files").arg(kMaxAssetFiles));
@@ -189,6 +194,15 @@ ProceduralPackage ProceduralPackageLoader::loadPackage(const QString &packageDir
                                        .arg(kMaxAssetBytes / (1024 * 1024)));
     }
     pkg.sourceHash = QString::fromLatin1(hash.result().toHex());
+    if (hashContent) {
+        for (const drift::ProceduralAssetFile &asset : std::as_const(pkg.assetFiles)) {
+            const auto bytes = readCapped(asset.path, kMaxAssetBytes);
+            if (!bytes)
+                return fail(pkg, errorOut, bytes.error());
+            feedTo(contentHash, asset.name, *bytes);
+        }
+        pkg.contentHash = QString::fromLatin1(contentHash.result().toHex());
+    }
 
     pkg.valid = true;
     return pkg;

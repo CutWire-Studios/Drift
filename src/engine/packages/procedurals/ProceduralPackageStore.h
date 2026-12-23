@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/base/Expected.h"
+#include "core/base/Time.h"
 
 #include <QFileInfoList>
 #include <QList>
@@ -61,5 +62,9 @@ QString folderFor(const QString &root, const QString &id, const QString &wanted)
 // Copies the user packages the project's clips use, and `root` does not have, into it. Returns
 // whether it added any; the catalog has to be reloaded then.
 [[nodiscard]] Expected<bool> adoptUsedPackages(const drift::Project &project, const QString &root);
+
+// Whether the timeline `project` has open draws, between the two times, a 3D scene whose code is
+// waiting for permission (ProceduralPackage::codeWithheld), inside its composite clips too.
+bool drawsWithheldCode(const drift::Project &project, drift::TimeUs startUs, drift::TimeUs endUs);
 
 } // namespace ProceduralPackageStore

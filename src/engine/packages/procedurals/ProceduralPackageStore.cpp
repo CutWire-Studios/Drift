@@ -13,6 +13,7 @@
 #include <QUuid>
 
 #include <algorithm>
+#include <limits>
 
 namespace {
 
@@ -170,7 +171,7 @@ QList<drift::ProceduralPackage> ProceduralPackageStore::loadProjectPackages(cons
     QSet<QString> seen;
     for (const QString &dir : packageDirs(root)) {
         QString error;
-        const drift::ProceduralPackage package = ProceduralPackageLoader::loadPackage(dir, &error);
+        const drift::ProceduralPackage package = ProceduralPackageLoader::loadPackage(dir, &error, /*hashContent=*/true);
         if (!package.valid) {
             qWarning("ProceduralPackageStore: skip %s: %s", qPrintable(dir), qPrintable(error));
             continue;
@@ -259,6 +260,46 @@ Expected<> ProceduralPackageStore::copyAll(const QString &from, const QString &r
             status = std::unexpected(copied.error());
     }
     return status;
+}
+
+namespace {
+
+// `visited`: composite timelines already searched. One is searched whole, whatever part of it shows.
+bool drawsWithheldCode(const drift::Project &project, const QList<drift::Track> &tracks, drift::TimeUs startUs,
+                       drift::TimeUs endUs, QSet<QString> *visited)
+{
+    for (const drift::Track &track : tracks) {
+        if (track.hidden)
+            continue;
+        // A transition draws its clips past their ends.
+        drift::TimeUs pad = 0;
+        for (const drift::Transition &transition : track.transitions)
+            pad = std::max(pad, transition.durationUs);
+        for (const drift::Clip &clip : track.clips) {
+            if (!clip.enabled || clip.timelineStart - pad >= endUs || clip.timelineEnd() + pad <= startUs)
+                continue;
+            if (clip.type == drift::ClipType::Procedural
+                && proceduralForId(clip.procedural.packageId, project.id()).codeWithheld)
+                return true;
+            if (clip.type == drift::ClipType::Composite && !visited->contains(clip.sequenceId)) {
+                visited->insert(clip.sequenceId);
+                if (drawsWithheldCode(project, project.sequenceTracks(clip.sequenceId), 0,
+                                      std::numeric_limits<drift::TimeUs>::max(), visited))
+                    return true;
+            }
+        }
+    }
+    return false;
+}
+
+} // namespace
+
+bool ProceduralPackageStore::drawsWithheldCode(const drift::Project &project, drift::TimeUs startUs, drift::TimeUs endUs)
+{
+    if (withheldProcedurals(project.id()).isEmpty())
+        return false;
+    QSet<QString> visited{project.activeSequenceId()};
+    return ::drawsWithheldCode(project, project.tracks(), startUs, endUs, &visited);
 }
 
 Expected<bool> ProceduralPackageStore::adoptUsedPackages(const drift::Project &project, const QString &root)

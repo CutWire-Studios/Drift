@@ -265,6 +265,55 @@ private slots:
         }
     }
 
+    // What ProceduralTrust remembers: names and bytes, whatever the folder or the times.
+    void contentHashCoversNamesAndBytesOnly()
+    {
+        QTemporaryDir tmp;
+        const auto hash = [](const QString &dir) {
+            return ProceduralPackageLoader::loadPackage(dir, nullptr, /*hashContent=*/true).contentHash;
+        };
+        const auto make = [&](const QString &name) {
+            const QString dir = tmp.path() + "/" + name;
+            makePackage(dir);
+            writeFile(dir + "/shared.glsl", "// shared");
+            writeFile(dir + "/a.png", pngBytes(4, 4, Qt::red));
+            return dir;
+        };
+        const QString dir = make("one");
+        const QString base = hash(dir);
+        QCOMPARE(base.size(), 64);
+        QVERIFY(ProceduralPackageLoader::loadPackage(dir).contentHash.isEmpty());
+
+        const QString copy = make("two");
+        QFile picture(copy + "/a.png");
+        QVERIFY(picture.open(QIODevice::ReadWrite));
+        QVERIFY(picture.setFileTime(QDateTime::currentDateTime().addDays(-2), QFileDevice::FileModificationTime));
+        picture.close();
+        QCOMPARE(hash(copy), base);
+
+        for (const char *file : {"procedural.json", "main.lua", "main.vert", "main.frag", "shared.glsl"}) {
+            const QString changed = make(QString("changed-") + file);
+            QFile f(changed + "/" + file);
+            QVERIFY(f.open(QIODevice::Append) && f.write("\n") == 1);
+            f.close();
+            QVERIFY2(hash(changed) != base, file);
+        }
+        // Same size and same time, other pixels.
+        const QString swapped = make("swapped");
+        const QByteArray before = pngBytes(4, 4, Qt::red);
+        QByteArray after = before;
+        after[after.size() - 1] = char(after.back() ^ 1);
+        const QDateTime time = QFileInfo(swapped + "/a.png").lastModified();
+        writeFile(swapped + "/a.png", after);
+        QFile asset(swapped + "/a.png");
+        QVERIFY(asset.open(QIODevice::ReadWrite) && asset.setFileTime(time, QFileDevice::FileModificationTime));
+        asset.close();
+        QVERIFY(hash(swapped) != base);
+        const QString renamed = make("renamed");
+        QVERIFY(QFile::rename(renamed + "/a.png", renamed + "/b.png"));
+        QVERIFY(hash(renamed) != base);
+    }
+
     void maxVerticesClamped()
     {
         const auto budgets = drift::ProceduralBudgets::forPlatform();
