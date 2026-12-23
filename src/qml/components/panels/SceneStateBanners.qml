@@ -84,7 +84,13 @@ Column {
 
     Banner {
         visible: SceneGraph.sceneState === "graph" && !SceneGraph.codeAllowed
-        message: qsTr("The code of this 3D scene came with the project and has not been allowed to run.")
+        message: qsTr("This 3D scene contains code that hasn’t run on this device. Run it only if you trust where the project came from. Until then the graph can only be looked at.")
+
+        ThemedButton {
+            text: qsTr("Run scene code")
+            tooltip: qsTr("Allows the code of every 3D scene in this project")
+            onClicked: EditorState.projectFile.acceptSceneCode()
+        }
     }
 
     Banner {
