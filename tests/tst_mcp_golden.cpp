@@ -408,6 +408,7 @@ private slots:
     void emojiCatalog();
     void generatorCatalog();
     void proceduralCatalog();
+    void sceneGraph();
     void inspectVector();
     void inspectModel3d();
     void shapeStyleDetail();
@@ -896,6 +897,36 @@ void McpGoldenTest::generatorCatalog()
 void McpGoldenTest::proceduralCatalog()
 {
     expectGolden(QStringLiteral("list_procedurals"), m_fixture->dispatcher.applyOne(QStringLiteral("list_procedurals"), {}));
+}
+
+void McpGoldenTest::sceneGraph()
+{
+    drift::mcp::McpDispatcher &d = m_fixture->dispatcher;
+    expectGolden(QStringLiteral("list_scene_nodes"), d.applyOne(QStringLiteral("list_scene_nodes"), {}));
+    expectGolden(QStringLiteral("list_scene_nodes_type"),
+                 d.applyOne(QStringLiteral("list_scene_nodes"), {{QStringLiteral("type"), QStringLiteral("light_directional")}}));
+
+    // In a project of its own: a new package would leave the fixture's unsaved.
+    AssetLibrary library;
+    AppController state(&library);
+    drift::mcp::McpDispatcher own(&state);
+    QJsonObject made = own.applyOne(QStringLiteral("scene_graph_update"),
+                                    {{QStringLiteral("create"), QJsonObject{{QStringLiteral("slug"), QStringLiteral("golden")},
+                                                                            {QStringLiteral("name"), QStringLiteral("Golden")},
+                                                                            {QStringLiteral("start"), QStringLiteral("default")}}},
+                                     {QStringLiteral("ops"), QJsonArray{QJsonObject{{QStringLiteral("op"), QStringLiteral("expose")},
+                                                                                    {QStringLiteral("input"), QStringLiteral("spin.translate.x")},
+                                                                                    {QStringLiteral("key"), QStringLiteral("side")},
+                                                                                    {QStringLiteral("label"), QStringLiteral("Side")}}}}});
+    QJsonObject stats = made.value(QStringLiteral("stats")).toObject();
+    QVERIFY2(stats.contains(QStringLiteral("elapsedMs")), dump(made).toUtf8().constData());
+    stats.remove(QStringLiteral("elapsedMs"));
+    made.insert(QStringLiteral("stats"), stats);
+    expectGolden(QStringLiteral("scene_graph_update"), made);
+    expectGolden(QStringLiteral("scene_graph_get"),
+                 own.applyOne(QStringLiteral("scene_graph_get"), {{QStringLiteral("id"), QStringLiteral("user.golden")}}));
+    expectGolden(QStringLiteral("scene_to_script"),
+                 own.applyOne(QStringLiteral("scene_to_script"), {{QStringLiteral("id"), QStringLiteral("user.golden")}}));
 }
 
 void McpGoldenTest::inspectVector()
