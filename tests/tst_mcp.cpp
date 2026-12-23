@@ -12246,6 +12246,15 @@ void McpTest::sceneGraph()
              (QJsonArray{QJsonArray{QStringLiteral("number"), QStringLiteral("vec3")}, QJsonArray{QStringLiteral("number"), QStringLiteral("color")}}));
     QCOMPARE(call("list_scene_nodes", R"({"type": "sphere"})").value(QStringLiteral("nodes")).toArray().size(), 1);
 
+    const QJsonArray textOptions = call("list_scene_nodes", R"({"type": "text"})").value(QStringLiteral("nodes")).toArray()
+                                       .first().toObject().value(QStringLiteral("options")).toArray();
+    QStringList kinds;
+    for (const QJsonValue &option : textOptions)
+        kinds.append(option.toObject().value(QStringLiteral("kind")).toString());
+    QCOMPARE(kinds.mid(0, 5), (QStringList{QStringLiteral("text"), QStringLiteral("font"), QStringLiteral("choice"),
+                                           QStringLiteral("toggle"), QStringLiteral("number")}));
+    QCOMPARE(textOptions.at(4).toObject().value(QStringLiteral("max")).toDouble(), 2000.0);
+
     // The documented sequence.
     const char kBall[] = R"({"create": {"slug": "ball", "name": "Ball"}, "ops": [
         {"op": "add", "type": "time", "node": "clock", "inputs": {"speed": 60}},

@@ -1,6 +1,10 @@
 #include "engine/packages/procedurals/ProceduralAssets.h"
 
+#include "engine/packages/assets/FontCatalog.h"
 #include "engine/render3d/models/ModelAsset.h"
+#ifdef DRIFT_WITH_SKIA
+#include "engine/render3d/text/TextMesh.h"
+#endif
 
 #include <QHash>
 #include <QImageReader>
@@ -75,6 +79,7 @@ struct BuiltSet
 {
     std::shared_ptr<const ProceduralAssetSet> set;
     QStringList errors;
+    QStringList warnings;
 };
 
 bool isModel(const QString &fileName)
@@ -175,11 +180,100 @@ std::vector<ProceduralModelPart> modelParts(const ModelAsset &asset, const QStri
     return parts;
 }
 
+#ifdef DRIFT_WITH_SKIA
+// The extruded solid of one text, in px around its own centre, on the axes of a .glb's parts. Empty
+// with `why` set when there is none.
+std::vector<ProceduralModelPart> textParts(const ProceduralText &spec, std::size_t maxVertices, QString *why)
+{
+    TextStyle style;
+    style.fontFamily = spec.font;
+    style.pixelSize = 1; // the render scale carries the size, which need not be whole
+    style.fontWeight = spec.weight;
+    style.italic = spec.italic;
+    style.align = spec.align;
+    style.valign = TextVAlign::Top;
+    style.wordWrap = false;
+    // Unwrapped lines are placed against this width, so one they all share aligns them with each other.
+    const std::shared_ptr<const text::FragmentSet> set =
+        text::fragmentsFor(spec.text, style, 1.0, 0.0, spec.size, text::WordSplit::Whole);
+
+    text::TextSolidParams params;
+    params.depth = spec.depth;
+    params.bevelSize = spec.bevel;
+    params.bevelSegments = spec.bevelSegments;
+    params.bevelProfile = spec.bevelSegments > 1 ? text::BevelProfile::Round : text::BevelProfile::Chamfer;
+    params.front = params.side = params.bevel = QColor(Qt::white);
+    const std::shared_ptr<const text::TextMeshResult> mesh = text::buildTextMesh(*set, params, why);
+    if (!mesh)
+        return {};
+
+    const ModelAsset &asset = *mesh->asset;
+    const float scale = 1.f / asset.rig->restInvScale;
+    std::vector<ProceduralModelPart> parts;
+    std::size_t vertices = 0;
+    for (const ModelPrimitive &prim : asset.primitives) {
+        const std::shared_ptr<ProceduralMesh> solid = primitiveMesh(asset, prim);
+        for (float &v : solid->position)
+            v *= scale;
+        vertices += solid->vertexCount();
+        ProceduralModelPart part;
+        part.mesh = solid;
+        part.role = prim.material == text::kTextMeshFront ? "front" : prim.material == text::kTextMeshSide ? "side" : "bevel";
+        part.metallic = 0.f;
+        part.roughness = 0.5f;
+        parts.push_back(std::move(part));
+    }
+    if (vertices > maxVertices) {
+        *why = QStringLiteral("the texts exceed the vertex limit (%1)").arg(maxVertices);
+        return {};
+    }
+    return parts;
+}
+#endif
+
+// Returns the bytes of the meshes. A text in a font this machine lacks is drawn in another, which is only
+// a warning; one without a mesh goes to textErrors and errors.
+qsizetype buildTexts(const ProceduralPackage &pkg, ProceduralAssetSet &set, QStringList &errors,
+                     QStringList &warnings)
+{
+    qsizetype bytes = 0;
+    std::size_t vertices = 0;
+    for (const ProceduralText &spec : pkg.texts) {
+        const auto note = [&](QStringList &to, const QString &message) {
+            to.append(QStringLiteral("text \"%1\": %2").arg(spec.name, message));
+            qWarning("procedural package %s: %s", qPrintable(pkg.id), qPrintable(to.constLast()));
+        };
+        QString why;
+#ifdef DRIFT_WITH_SKIA
+        if (fontOrigin(spec.font) == FontOrigin::Missing)
+            note(warnings, QStringLiteral("the font \"%1\" is not installed, so another one is drawn").arg(spec.font));
+        std::vector<ProceduralModelPart> parts = textParts(spec, pkg.maxVertices - vertices, &why);
+        if (!parts.empty()) {
+            for (const ProceduralModelPart &part : parts) {
+                vertices += part.mesh->vertexCount();
+                bytes += qsizetype(part.mesh->byteSize());
+            }
+            set.texts.emplace(spec.name.toStdString(), std::move(parts));
+            continue;
+        }
+#else
+        why = QStringLiteral("text needs a build with Skia");
+#endif
+        set.textErrors.emplace(spec.name.toStdString(), why.toStdString());
+        note(errors, why);
+    }
+    return bytes;
+}
+
 BuiltSet builtSet(const ProceduralPackage &pkg)
 {
     static ByteLru<BuiltSet> cache(kMaxSetCacheBytes);
     BuiltSet built;
-    if (pkg.assetFiles.isEmpty() || cache.get(pkg.assetHash, &built) || cache.get(pkg.sourceHash, &built))
+    if (pkg.assetFiles.isEmpty() && pkg.texts.isEmpty())
+        return built;
+    // A text looks different once its font arrives.
+    const QString fonts = pkg.texts.isEmpty() ? QString() : QLatin1Char('@') + QString::number(fontRegistryGeneration());
+    if (cache.get(pkg.assetHash + fonts, &built) || cache.get(pkg.sourceHash + fonts, &built))
         return built;
 
     auto set = std::make_shared<ProceduralAssetSet>();
@@ -209,8 +303,11 @@ BuiltSet builtSet(const ProceduralPackage &pkg)
             bytes += qsizetype(part.mesh->byteSize());
         set->models.emplace(file.name.toStdString(), std::move(parts));
     }
+    // Only a failed file may be a passing state; what a text comes to follows from the manifest and fonts.
+    const bool filesFailed = !built.errors.isEmpty();
+    bytes += buildTexts(pkg, *set, built.errors, built.warnings);
     built.set = std::move(set);
-    cache.put(built.errors.isEmpty() ? pkg.assetHash : pkg.sourceHash, built, bytes);
+    cache.put((filesFailed ? pkg.sourceHash : pkg.assetHash) + fonts, built, bytes);
     return built;
 }
 
@@ -254,6 +351,11 @@ std::shared_ptr<const ProceduralAssetSet> proceduralAssetSet(const ProceduralPac
 QStringList proceduralAssetErrors(const ProceduralPackage &pkg)
 {
     return builtSet(pkg).errors;
+}
+
+QStringList proceduralAssetWarnings(const ProceduralPackage &pkg)
+{
+    return builtSet(pkg).warnings;
 }
 
 QImage proceduralTexture(const ProceduralPackage &pkg, const QString &name)

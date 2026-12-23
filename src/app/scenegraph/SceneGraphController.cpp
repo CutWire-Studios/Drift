@@ -921,6 +921,19 @@ SceneNodeInfo SceneGraphController::nodeInfo(const QString &id) const
                 row.choices.append({file, file});
             break;
         }
+        case OptionKind::Text:
+            row.kind = QStringLiteral("text");
+            break;
+        case OptionKind::Font:
+            row.kind = QStringLiteral("font");
+            break;
+        case OptionKind::Number:
+            row.kind = QStringLiteral("number");
+            row.min = option.min;
+            row.max = option.max;
+            row.step = option.step;
+            row.decimals = decimalsFor(option.step, false);
+            break;
         case OptionKind::Code:
         case OptionKind::Sockets:
             continue;

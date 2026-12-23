@@ -34,8 +34,9 @@ struct SocketDef
     QString unit;
 };
 
-// Model and Image are names of package files; Sockets is a Script node's own socket list.
-enum class OptionKind { Choice, Toggle, Model, Image, Code, Sockets };
+// Model and Image are names of package files; Sockets is a Script node's own socket list. Text may have
+// several lines; Font is a font family name.
+enum class OptionKind { Choice, Toggle, Model, Image, Code, Sockets, Text, Font, Number };
 
 struct OptionChoice
 {
@@ -50,6 +51,9 @@ struct OptionDef
     OptionKind kind = OptionKind::Choice;
     QVariant def;
     QList<OptionChoice> choices;
+    double min = 0.0; // of a Number, with the step of its control
+    double max = 0.0;
+    double step = 1.0;
 };
 
 struct NodeDef

@@ -59,6 +59,10 @@ bool removeUserFont(const QString &family);
 QStringList userFontFamilies(); // sorted
 QString userFontDir();
 
+// Moves on whenever a family appears, goes or changes, so that whatever was laid out with it is stale.
+// Thread-safe.
+quint64 fontRegistryGeneration();
+
 // Families the platform font manager enumerates (the Skia manager's list when built with Skia,
 // else Qt's), sorted. Computed once.
 QStringList systemFontFamilies();

@@ -1,6 +1,7 @@
 #include "engine/render3d/procedural/ProceduralClipRenderer.h"
 
 #include "core/effects/Effect.h"
+#include "engine/packages/assets/FontCatalog.h"
 #include "engine/packages/effects/EffectCatalog.h"
 #include "engine/packages/procedurals/ProceduralAssets.h"
 #include "engine/packages/procedurals/ProceduralCatalog.h"
@@ -226,6 +227,9 @@ ProceduralEvalRequest makeEvalRequest(const ProceduralPackage &pkg, const QMap<Q
     ProceduralEvalRequest eval;
     eval.source = pkg.luaSource.toStdString();
     eval.sourceHash = pkg.sourceHash.toStdString();
+    // The meshes of texts follow the installed fonts, which sourceHash knows nothing of.
+    if (!pkg.texts.isEmpty())
+        eval.sourceHash += '@' + std::to_string(fontRegistryGeneration());
     eval.assets = proceduralAssetSet(pkg);
     eval.shaders.emplace();
     for (auto it = pkg.shaders.keyBegin(); it != pkg.shaders.keyEnd(); ++it)

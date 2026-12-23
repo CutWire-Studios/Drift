@@ -178,6 +178,13 @@ std::shared_ptr<const ProceduralAssetSet> shipAssets(bool textured)
     window.doubleSided = true;
     assets->models["ship.glb"] = {hull, window};
     assets->textures = {"ship.glb#0", "ship.glb#1", "ship.glb#2", "ship.glb#3", "ball.png"};
+    // The mesh of a Text node "n".
+    for (const char *role : {"front", "side", "bevel"}) {
+        drift::ProceduralModelPart face;
+        face.mesh = triangle();
+        face.role = role;
+        assets->texts["n"].push_back(face);
+    }
     return assets;
 }
 
@@ -349,6 +356,7 @@ private slots:
     void nodeGoldens_data();
     void nodeGoldens();
     void variants();
+    void texts();
     void everyNodeEvaluates_data();
     void everyNodeEvaluates();
     void everyNodeDraws_data();
@@ -558,6 +566,9 @@ void TestSceneCompiler::variants()
     QCOMPARE(line(s("wireframe"), {{s("fill"), s("#000000")}, {s("fill_opacity"), 0.5}}, {}),
              s("v.n = {name = \"drift.wireframe\", clear = true, uniforms = {fill = faded({0, 0, 0}, 0.5)}}"));
     QCOMPARE(line(s("matcap"), {}, {}), s("v.n = {name = \"drift.matcap\", uniforms = {}}"));
+    QCOMPARE(line(s("text"), {}, {}, {add(s("toon"), s("m")), wire(s("m.material"), s("n.bevel_material"))}),
+             s("v.n = text_parts(\"n\", nil, nil, v.m)"));
+    QCOMPARE(line(s("text"), {}, {{s("text"), s(" \n ")}}), s("v.n = {}"));
 
     QCOMPARE(line(s("displace"), {{s("octaves"), 5}}, {{s("kind"), s("simplex")}}).split(QLatin1Char('\n')).value(2),
              s("  a.mesh:displace({freq = 1 / 100, offset = {0, 0, 0}, kind = \"simplex\"}, 20)"));
@@ -581,6 +592,54 @@ void TestSceneCompiler::variants()
         return op;
     }()}));
     QVERIFY(agx.lua.endsWith("-- Output \"Final\" [out]\nscene:output{linear = true, tonemap = \"agx\", exposure = 1.5}\n"));
+}
+
+void TestSceneCompiler::texts()
+{
+    const QVariantMap options{{s("text"), s("Two\r\nlines \"here\"")}, {s("font"), s("Anton")}, {s("weight"), 400.0},
+                              {s("italic"), true},   {s("size"), 120.0},    {s("align"), s("right")},
+                              {s("depth"), 8.0},     {s("bevel"), 1.5},     {s("bevelSegments"), 2.0}};
+    const SceneDoc doc = must(emptyScene(), {add(s("text"), s("title"), {}, options), add(s("text"), s("plain")),
+                                             add(s("text"), s("unused")), add(s("text"), s("blank"), {}, {{s("text"), s("  ")}}),
+                                             wire(s("title.geometry"), s("out.geometry")), wire(s("plain.geometry"), s("out.geometry")),
+                                             wire(s("blank.geometry"), s("out.geometry"))});
+    const CompileResult r = mustCompile(doc);
+    QCOMPARE(r.texts.keys(), (QStringList{s("plain"), s("title")}));
+    QCOMPARE(r.texts.value(s("title")).toObject(),
+             (QJsonObject{{s("text"), s("Two\nlines \"here\"")}, {s("font"), s("Anton")}, {s("weight"), 400}, {s("italic"), true},
+                          {s("size"), 120.0}, {s("align"), s("right")}, {s("depth"), 8.0}, {s("bevel"), 1.5}, {s("bevelSegments"), 2}}));
+    QCOMPARE(r.texts.value(s("plain")).toObject(),
+             (QJsonObject{{s("text"), s("Text")}, {s("font"), s("Inter")}, {s("weight"), 700}, {s("italic"), false},
+                          {s("size"), 200.0}, {s("align"), s("center")}, {s("depth"), 40.0}, {s("bevel"), 4.0},
+                          {s("bevelSegments"), 3}}));
+    QCOMPARE(codesOf(r.warnings), QStringList{s("blank:text:unconnected")});
+    // The words are in the manifest only.
+    QVERIFY(!r.lua.contains("lines"));
+
+    // A text the engine could not build is the node's error.
+    auto assets = std::make_shared<ProceduralAssetSet>();
+    assets->textErrors["plain"] = "text needs a build with Skia";
+    const ProceduralScene scene = evaluate(r.lua, {}, 1.5, assets);
+    QVERIFY(!scene.ok());
+    const NodeError error = locateError(r, errorOf(scene));
+    QCOMPARE(error.node, s("plain"));
+    QVERIFY2(error.message.contains(s("geo.text: 'plain': text needs a build with Skia")), qPrintable(error.message));
+
+    for (const auto &[option, value] : {std::pair<const char *, QVariant>{"text", s("a\u0007")}, {"text", QString(501, QLatin1Char('a'))},
+                                        {"font", s("  ")}, {"size", 0.0}, {"size", 2001.0}, {"size", s("big")},
+                                        {"depth", -1.0}, {"bevel", qInf()}, {"weight", 450.0}, {"bevelSegments", 9.0},
+                                        {"align", s("justify")}}) {
+        QVERIFY2(!applyOps(emptyScene(), {add(s("text"), s("t"), {}, {{s(option), value}})}).ok(), option);
+    }
+
+    QList<SceneOp> many;
+    for (int i = 10; i < 27; ++i) {
+        const QString id = QStringLiteral("t%1").arg(i);
+        many << add(s("text"), id) << wire(id + s(".geometry"), s("out.geometry"));
+    }
+    const CompileResult over = compile(must(emptyScene(), many), {});
+    QCOMPARE(codesOf(over.errors), QStringList{s("t26::limit")});
+    QVERIFY(over.lua.isEmpty() && over.texts.isEmpty());
 }
 
 void TestSceneCompiler::everyNodeEvaluates_data()

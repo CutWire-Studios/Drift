@@ -3,6 +3,7 @@
 #include "app/scenegraph/SceneEmit.h"
 #include "app/scenegraph/SceneRegistry.h"
 #include "engine/procedural/LuaInclude.h"
+#include "engine/procedural/ProceduralAssetSet.h"
 
 #include <QCoreApplication>
 #include <QJsonObject>
@@ -101,6 +102,7 @@ public:
         for (const Entry &e : m_entries)
             if (e.reachable)
                 check(e);
+        countTexts();
         const std::vector<int> order = sorted();
         parameters();
         if (!m_result.errors.isEmpty()) {
@@ -267,6 +269,20 @@ private:
         }
     }
 
+    void countTexts()
+    {
+        int texts = 0;
+        for (const Entry &e : m_entries) {
+            if (!e.reachable || e.node->type != QLatin1String("text")
+                || optionValue(*e.node, QStringLiteral("text")).toString().trimmed().isEmpty())
+                continue;
+            if (++texts > drift::kMaxProceduralTexts) {
+                error(e.node->id, {}, "limit",
+                      QCoreApplication::translate("SceneGraph", "A scene has at most %1 texts").arg(drift::kMaxProceduralTexts));
+            }
+        }
+    }
+
     // Kahn's algorithm, always taking the smallest id: entries are ordered by it.
     std::vector<int> sorted()
     {
@@ -407,6 +423,8 @@ private:
             e.def->emitLua(c);
             helpers.unite(c.helpers);
             m_result.warnings += c.warnings;
+            if (c.textEntry)
+                m_result.texts.insert(e.node->id, *c.textEntry);
 
             QString title = cleanText(e.node->title);
             if (!title.isEmpty())
@@ -457,6 +475,7 @@ private:
             m_result.lua.clear();
             m_result.lines.clear();
             m_result.parameters = {};
+            m_result.texts = {};
         }
     }
 

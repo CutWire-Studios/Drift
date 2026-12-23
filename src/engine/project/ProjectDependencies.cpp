@@ -395,10 +395,32 @@ QList<FontUsage> collectFontUsage(const Project &project)
     QList<FontUsage> usages;
     QHash<QString, int> index;
 
+    const auto addUsage = [&](const QString &label, const QString &family, int weight, bool italic) {
+        if (family.trimmed().isEmpty())
+            return;
+        weight = qBound(1, weight, 1000);
+        const QString key = family.toLower() + QLatin1Char('|') + QString::number(weight)
+                            + (italic ? QLatin1String("|i") : QLatin1String());
+        auto it = index.find(key);
+        if (it == index.end()) {
+            it = index.insert(key, int(usages.size()));
+            usages.append({family, weight, italic, {}});
+        }
+        QStringList &clips = usages[it.value()].clips;
+        if (!clips.contains(label))
+            clips.append(label);
+    };
+
     QList<Track> allTracks;
     project.forEachTrackList([&](const QList<Track> &tracks) { allTracks.append(tracks); });
     for (const Track &track : allTracks) {
         for (const Clip &clip : track.clips) {
+            if (clip.type == ClipType::Procedural) {
+                const QString name = clip.label.isEmpty() ? clip.name : clip.label;
+                for (const ProceduralText &text : proceduralForId(clip.procedural.packageId, project.id()).texts)
+                    addUsage(name.isEmpty() ? clip.id : name, text.font, text.weight, text.italic);
+                continue;
+            }
             if (clip.type != ClipType::Text && clip.type != ClipType::Subtitle)
                 continue;
             QString label = clip.label.isEmpty() ? clip.name : clip.label;
@@ -408,19 +430,7 @@ QList<FontUsage> collectFontUsage(const Project &project)
                 label = clip.id;
 
             const auto add = [&](const QString &family, int weight, bool italic) {
-                if (family.trimmed().isEmpty())
-                    return;
-                weight = qBound(1, weight, 1000);
-                const QString key = family.toLower() + QLatin1Char('|') + QString::number(weight)
-                                    + (italic ? QLatin1String("|i") : QLatin1String());
-                auto it = index.find(key);
-                if (it == index.end()) {
-                    it = index.insert(key, int(usages.size()));
-                    usages.append({family, weight, italic, {}});
-                }
-                QStringList &clips = usages[it.value()].clips;
-                if (!clips.contains(label))
-                    clips.append(label);
+                addUsage(label, family, weight, italic);
             };
             const auto addStyle = [&](const TextStyle &style, const QList<CueWord> &words) {
                 add(style.fontFamily, style.fontWeight, style.italic);

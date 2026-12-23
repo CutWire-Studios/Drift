@@ -4,6 +4,7 @@
 
 #include <QByteArray>
 #include <QJsonArray>
+#include <QJsonObject>
 #include <QList>
 #include <QString>
 #include <QStringList>
@@ -36,7 +37,7 @@ struct CompileResult
 {
     QByteArray lua; // empty when there are errors
     QJsonArray parameters;
-    QJsonArray texts;
+    QJsonObject texts; // the manifest's "texts", by node id
     QList<NodeError> errors;
     QList<NodeError> warnings;
 

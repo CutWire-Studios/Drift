@@ -2,7 +2,8 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Drift
 
-// A choice of a node that is not a wire: a list, a switch, or a file of the scene package.
+// A choice of a node that is not a wire: a list, a switch, a number, a text, a font, or a file of the
+// scene package.
 Column {
     id: root
 
@@ -11,6 +12,10 @@ Column {
     required property sceneOptionView option
 
     readonly property bool asset: option.kind === "model" || option.kind === "image"
+
+    function send(value) {
+        controller.setOption(nodeId, option.id, value)
+    }
 
     function choiceIndex() {
         for (let i = 0; i < option.choices.length; ++i)
@@ -47,19 +52,19 @@ Column {
         Binding on checked {
             value: !!root.option.value
         }
-        onToggled: root.controller.setOption(root.nodeId, root.option.id, checked)
+        onToggled: root.send(checked)
     }
 
     ThemedComboBox {
         id: combo
-        visible: root.option.kind !== "toggle"
+        visible: root.option.kind === "choice" || root.asset
         width: parent.width
         model: root.option.choices.map(choice => choice.label)
         Accessible.name: root.option.label
         Binding on currentIndex {
             value: root.choiceIndex()
         }
-        onActivated: (i) => root.controller.setOption(root.nodeId, root.option.id, root.option.choices[i].value)
+        onActivated: (i) => root.send(root.option.choices[i].value)
     }
 
     ThemedButton {
@@ -67,5 +72,65 @@ Column {
         text: qsTr("Import file")
         glyph: Theme.icons.upload
         onClicked: root.importFile()
+    }
+
+    Loader {
+        width: parent.width
+        active: sourceComponent !== null
+        visible: active
+        sourceComponent: {
+            switch (root.option.kind) {
+            case "text": return textControl
+            case "font": return fontControl
+            case "number": return numberControl
+            }
+            return null
+        }
+    }
+
+    Component {
+        id: textControl
+
+        ThemedTextArea {
+            id: area
+            Accessible.name: root.option.label
+            Binding on text {
+                value: String(root.option.value)
+                when: !area.activeFocus
+            }
+            onEditingFinished: root.send(text)
+            Keys.onPressed: (event) => {
+                if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
+                        && (event.modifiers & Qt.ControlModifier)) {
+                    root.send(text)
+                    event.accepted = true
+                }
+            }
+        }
+    }
+
+    Component {
+        id: fontControl
+
+        FontPicker {
+            family: String(root.option.value)
+            onFamilyPicked: (family) => root.send(family)
+        }
+    }
+
+    Component {
+        id: numberControl
+
+        ThemedNumberField {
+            from: root.option.min
+            to: root.option.max
+            step: root.option.step
+            decimals: root.option.decimals
+            Accessible.name: root.option.label
+            Binding on value {
+                value: Number(root.option.value)
+            }
+            onEdited: (v) => root.send(v)
+        }
     }
 }

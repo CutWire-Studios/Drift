@@ -49,7 +49,7 @@ QJsonObject socketRow(const SocketDef &socket, bool input)
 
 QJsonObject optionRow(const OptionDef &option)
 {
-    static const char *const kKinds[] = {"choice", "toggle", "model", "image", "code", "sockets"};
+    static const char *const kKinds[] = {"choice", "toggle", "model", "image", "code", "sockets", "text", "font", "number"};
     QJsonObject row{{QStringLiteral("id"), option.id},
                     {QStringLiteral("kind"), QString::fromLatin1(kKinds[int(option.kind)])}};
     if (option.def.isValid())
@@ -59,6 +59,10 @@ QJsonObject optionRow(const OptionDef &option)
         choices.append(QJsonValue::fromVariant(choice.value));
     if (!choices.isEmpty())
         row.insert(QStringLiteral("choices"), choices);
+    if (option.kind == OptionKind::Number) {
+        row.insert(QStringLiteral("min"), option.min);
+        row.insert(QStringLiteral("max"), option.max);
+    }
     return row;
 }
 
