@@ -24,6 +24,7 @@
 #include <QOpenGLExtraFunctions>
 #include <QOpenGLFramebufferObject>
 #include <QOpenGLShaderProgram>
+#include <QSet>
 #include <QSize>
 #include <QString>
 #include <QStringList>
@@ -118,6 +119,7 @@ struct UserProgram
     std::vector<std::pair<std::string, int>> samplers;
     QString log;
     bool ok = false;
+    bool hasSceneVariant = false; // the source names DRIFT_SCENE_LIGHTS
 };
 
 // One procedural mesh's buffers, keyed by its content hash so identical geometry from successive
@@ -239,7 +241,11 @@ public:
     };
     ModelCache models;
 
-    // Procedural clips: linked user programs by "<sourceHash>/<shader>", and uploaded meshes,
+    // The built-in programs whose scene-lit variant this GPU rejected, so sceneLitProgram() tries each once.
+    QSet<QString> failedSceneVariants;
+
+    // Procedural clips: linked user programs by "<sourceHash>/<shader>", with "+scene" behind it for the
+    // variant that reads the scene lights, and uploaded meshes,
     // package pictures and pass targets, all bounded. Destroyed in shutdown(); all but the programs
     // also in releaseCaches().
     std::map<QString, UserProgram> userPrograms;
@@ -388,9 +394,13 @@ public:
     // driver log are recorded in ProceduralDiagnostics::shaders(sourceHash) the first time, and the
     // log is also returned in *log. Returns null on failure. GL thread only: wrap in exec() from
     // anywhere else.
+    //
+    // `sceneLit` asks for the variant with DRIFT_SCENE_LIGHTS defined, a program of its own. A shader
+    // without that name in its source has none and gives its plain program. A variant that fails leaves
+    // the diagnostics alone: the plain program, which the caller then draws with, is what they are about.
     const UserProgram *compileUserProgram(const QString &sourceHash, const QString &shaderName,
                                           const QString &vertexSource, const QString &fragmentSource,
-                                          QString *log = nullptr);
+                                          QString *log = nullptr, bool sceneLit = false);
 
     // Framebuffers are recycled by size (and depth attachment): allocating a fresh FBO per
     // effect per frame churns GPU memory during steady-state playback. wantDepth is only set

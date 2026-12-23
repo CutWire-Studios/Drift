@@ -48,6 +48,15 @@ public:
     void setShader(const std::string &sourceHash, const std::string &shader, ProceduralShaderStatus status);
     std::map<std::string, ProceduralShaderStatus> shaders(const std::string &sourceHash) const;
 
+    // A clip whose shader has no working variant with scene lights is drawn with its plain one, so the
+    // timeline's Light clips do not reach it. Stored beside the shader's own status as an entry
+    // "<shader>:sceneLights" that is ok and has a log, renewed by every such draw.
+    void setSceneLightsWarning(const std::string &sourceHash, const std::string &shader, const std::string &driverLog);
+    // The first such warning of a package, or of the engine's own programs (models, 3D text, splats and the
+    // drift.* materials) for kEngineShaders. Empty when scene lights work.
+    std::string sceneLightsWarning(const std::string &sourceHash) const;
+    static constexpr const char *kEngineShaders = "drift";
+
 private:
     mutable std::mutex m_mutex;
     std::unordered_map<std::string, ProceduralClipReport> m_clips;

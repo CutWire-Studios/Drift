@@ -8,6 +8,7 @@
 #include "engine/decode/readers/ClipReader.h"
 #include "engine/face/tracking/Face111.h"
 #include "engine/ml/vision/depth/DepthSidecar.h"
+#include "engine/packages/procedurals/ProceduralIncludes.h"
 #include "engine/procedural/ProceduralDiagnostics.h"
 #include "engine/render3d/models/GlModelRenderer.h"
 #include "engine/render3d/splats/GlSplatRenderer.h"
@@ -1712,6 +1713,7 @@ void GlRuntime::shutdown()
             m_pooledTargetBytes = 0;
             programs.clear();
             userPrograms.clear();
+            failedSceneVariants.clear();
             copyProgram.reset();
             if (auto *gl = context->extraFunctions()) {
                 gl->glDeleteSamplers(1, &blurSampler);
@@ -3468,14 +3470,34 @@ QList<UserAttribute> userVertexInputs(const QString &source)
     return out;
 }
 
+bool hasSceneVariant(const QString &vertexSource, const QString &fragmentSource)
+{
+    const QLatin1String marker(ProceduralIncludes::kSceneLightsMarker);
+    return fragmentSource.contains(marker) || vertexSource.contains(marker);
+}
+
 } // namespace
 
 const UserProgram *GlRuntime::compileUserProgram(const QString &sourceHash, const QString &shaderName,
                                                  const QString &vertexSource, const QString &fragmentSource,
-                                                 QString *log)
+                                                 QString *log, bool sceneLit)
 {
-    const QString cacheKey = sourceHash + QLatin1Char('/') + shaderName;
-    const auto cached = userPrograms.find(cacheKey);
+    QString cacheKey = sourceHash + QLatin1Char('/') + shaderName;
+    auto cached = userPrograms.end();
+    if (sceneLit) {
+        const QString variantKey = cacheKey + QLatin1String("+scene");
+        cached = userPrograms.find(variantKey);
+        if (cached == userPrograms.end()) {
+            // Neither the scan nor a second compile for a shader known to have no variant.
+            const auto plain = userPrograms.find(cacheKey);
+            sceneLit = plain != userPrograms.end() ? plain->second.hasSceneVariant
+                                                   : hasSceneVariant(vertexSource, fragmentSource);
+        }
+        if (sceneLit)
+            cacheKey = variantKey;
+    }
+    if (cached == userPrograms.end())
+        cached = userPrograms.find(cacheKey);
     if (cached != userPrograms.end()) {
         if (log)
             *log = cached->second.log;
@@ -3486,10 +3508,14 @@ const UserProgram *GlRuntime::compileUserProgram(const QString &sourceHash, cons
         userPrograms.clear();
 
     UserProgram result;
+    result.hasSceneVariant = sceneLit || hasSceneVariant(vertexSource, fragmentSource);
+    const QByteArray prelude =
+        sceneLit ? QByteArray("#define ") + ProceduralIncludes::kSceneLightsMarker + " 1\n" : QByteArray();
+    const char *defines = sceneLit ? prelude.constData() : nullptr;
     auto program = std::make_unique<QOpenGLShaderProgram>();
     const bool built =
-        program->addShaderFromSourceCode(QOpenGLShader::Vertex, translateShader(vertexSource, false))
-        && program->addShaderFromSourceCode(QOpenGLShader::Fragment, translateShader(fragmentSource, true));
+        program->addShaderFromSourceCode(QOpenGLShader::Vertex, translateShader(vertexSource, false, defines))
+        && program->addShaderFromSourceCode(QOpenGLShader::Fragment, translateShader(fragmentSource, true, defines));
     if (built) {
         static const std::pair<const char *, int> kFixed[] = {{"a_position", 0}, {"a_normal", 1}, {"a_uv", 2},
                                                               {"a_color", 3}, {"a_instanceMatrix", 12}};
@@ -3516,8 +3542,10 @@ const UserProgram *GlRuntime::compileUserProgram(const QString &sourceHash, cons
                 if (location > 11) {
                     result.log = QStringLiteral("more than 8 custom vertex attributes (a_%1 has no slot)").arg(input.name.mid(2));
                     result.ok = false;
-                    drift::ProceduralDiagnostics::shared().setShader(
-                        sourceHash.toStdString(), shaderName.toStdString(), {false, result.log.toStdString()});
+                    if (!sceneLit) {
+                        drift::ProceduralDiagnostics::shared().setShader(
+                            sourceHash.toStdString(), shaderName.toStdString(), {false, result.log.toStdString()});
+                    }
                     userPrograms.emplace(cacheKey, std::move(result));
                     if (log)
                         *log = userPrograms.at(cacheKey).log;
@@ -3551,8 +3579,10 @@ const UserProgram *GlRuntime::compileUserProgram(const QString &sourceHash, cons
         result.program = std::move(program);
         result.ok = true;
     }
-    drift::ProceduralDiagnostics::shared().setShader(sourceHash.toStdString(), shaderName.toStdString(),
-                                                     {result.ok, result.log.toStdString()});
+    if (result.ok || !sceneLit) {
+        drift::ProceduralDiagnostics::shared().setShader(sourceHash.toStdString(), shaderName.toStdString(),
+                                                         {result.ok, result.log.toStdString()});
+    }
     const auto it = userPrograms.emplace(cacheKey, std::move(result)).first;
     if (log)
         *log = it->second.log;

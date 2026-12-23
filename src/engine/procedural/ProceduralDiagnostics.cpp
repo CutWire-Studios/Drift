@@ -1,10 +1,13 @@
 #include "engine/procedural/ProceduralDiagnostics.h"
 
+#include <string_view>
+
 namespace drift {
 
 namespace {
 constexpr std::size_t kMaxClips = 256;
 constexpr std::size_t kMaxPackages = 64;
+constexpr std::string_view kSceneLightsSuffix = ":sceneLights"; // no shader name has a colon
 }
 
 ProceduralDiagnostics &ProceduralDiagnostics::shared()
@@ -59,6 +62,24 @@ std::map<std::string, ProceduralShaderStatus> ProceduralDiagnostics::shaders(con
     std::lock_guard lock(m_mutex);
     const auto it = m_shaders.find(sourceHash);
     return it == m_shaders.end() ? std::map<std::string, ProceduralShaderStatus>{} : it->second;
+}
+
+void ProceduralDiagnostics::setSceneLightsWarning(const std::string &sourceHash, const std::string &shader,
+                                                  const std::string &driverLog)
+{
+    std::string log = "scene lights do not reach '" + shader + "': its shader with them does not compile on this GPU";
+    if (!driverLog.empty())
+        log += ": " + driverLog;
+    setShader(sourceHash, shader + std::string(kSceneLightsSuffix), {true, std::move(log)});
+}
+
+std::string ProceduralDiagnostics::sceneLightsWarning(const std::string &sourceHash) const
+{
+    for (const auto &[name, status] : shaders(sourceHash)) {
+        if (name.ends_with(kSceneLightsSuffix))
+            return status.log;
+    }
+    return {};
 }
 
 } // namespace drift
