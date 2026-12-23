@@ -66,6 +66,8 @@ QJsonObject edited(AppController *controller, const ProceduralAuthoringService::
 {
     if (result.ok && controller)
         controller->projectFile()->packagesEdited();
+    if (controller && result.code == QLatin1String("untrusted_scene_code"))
+        controller->projectFile()->refreshSceneCode();
     return result.toJson();
 }
 
@@ -104,6 +106,8 @@ QJsonObject list()
             row.insert(QStringLiteral("scope"), ProceduralAuthoringService::isProjectDir(pkg.packageDir)
                                                     ? QStringLiteral("project") : QStringLiteral("library"));
         }
+        if (pkg.codeWithheld)
+            row.insert(QStringLiteral("waitingForPermission"), true);
         rows.append(row);
     }
     return ok({{QStringLiteral("procedurals"), rows}});
@@ -239,6 +243,24 @@ QJsonObject saveToLibrary(AppController *controller, const SaveProceduralToLibra
     if (result.ok && controller)
         emit controller->projectFile()->packagesChanged();
     return result.toJson();
+}
+
+QStringList waitingForPermission()
+{
+    QStringList ids;
+    for (const ProceduralPackage &pkg : withheldProcedurals())
+        ids.append(pkg.id);
+    return ids;
+}
+
+QJsonObject acceptSceneCode(AppController *controller, const AcceptSceneCodeArgs &args)
+{
+    if (!args.user_agreed)
+        return err("bad_args", QStringLiteral("ask the user whether to run this project's 3D scene code, then pass user_agreed:true"));
+    const QStringList ids = waitingForPermission();
+    if (controller)
+        controller->projectFile()->acceptSceneCode();
+    return ok({{QStringLiteral("accepted"), QJsonArray::fromStringList(ids)}});
 }
 
 QJsonObject add(AppController *controller, const AddProceduralArgs &args)

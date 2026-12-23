@@ -5,6 +5,9 @@
 #include "core/project/ProjectDiff.h"
 #include "core/project/folder/ProjectLint.h"
 #include "core/project/folder/ProjectSchema.h"
+#include "engine/encode/export/Exporter.h"
+#include "engine/packages/procedurals/ProceduralCatalog.h"
+#include "engine/packages/procedurals/ProceduralPackageStore.h"
 #include "engine/project/ProjectBundle.h"
 #include "engine/projdir/ProjectFolderLint.h"
 #include "engine/projdir/ProjectGuide.h"
@@ -244,6 +247,25 @@ void ProjectFolderController::activate(const QString &path, const Composed &comp
     rewatch();
     emit activeChanged();
     emit problemsChanged();
+}
+
+bool ProjectFolderController::activateRecovered(const QString &path, const Composed &composed)
+{
+    activate(path, composed);
+    const ProjectFileController::FolderCapture capture = m_file->captureFolder();
+    QJsonObject doc = capture.project->toJson(true);
+    if (!capture.guides.isEmpty())
+        doc.insert(QStringLiteral("guides"), capture.guides);
+    const FileMap files = splitProject(doc, m_path);
+    FileMap replaced;
+    for (auto it = m_known.constBegin(); it != m_known.constEnd(); ++it) {
+        if (files.value(it.key()) != it.value())
+            replaced.insert(it.key(), it.value());
+    }
+    if (replaced.isEmpty())
+        return false;
+    writeProjectFolderRaw(conflictDir(), replaced);
+    return true;
 }
 
 void ProjectFolderController::close()
@@ -516,6 +538,12 @@ void ProjectFolderController::renderTemplate(const QUrl &dataFile, const QString
     if (!active() || m_render)
         return;
     m_file->flushSceneGraph(); // another process reads the folder
+    // --render runs whatever it is given.
+    if (hasWithheldProcedurals(QDir(m_path).filePath(ProceduralPackageStore::folderName()))) {
+        m_file->showSceneCodeNotice();
+        m_file->notify(Exporter::sceneCodeMessage(), QStringLiteral("error"));
+        return;
+    }
     QStringList args{QStringLiteral("--headless"), QStringLiteral("--isolated-session"), QStringLiteral("--render"), m_path};
     if (dataFile.isLocalFile())
         args << QStringLiteral("--data") << dataFile.toLocalFile();

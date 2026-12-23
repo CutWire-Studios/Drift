@@ -187,6 +187,8 @@ public:
         QString volumeLabel;
         // A procedural clip whose package is not in the catalog; it renders nothing but keeps its data.
         bool packageMissing = false;
+        // A 3D scene whose code waits for permission to run; it renders nothing until then.
+        bool codeWithheld = false;
     };
 
     struct Decorations

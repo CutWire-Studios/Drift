@@ -1100,6 +1100,8 @@ add_library(driftengine ${DRIFT_LIB_TYPE}
     src/engine/packages/procedurals/ProceduralPackageStore.cpp
     src/engine/packages/procedurals/ProceduralSceneFile.h
     src/engine/packages/procedurals/ProceduralSceneFile.cpp
+    src/engine/packages/procedurals/ProceduralTrust.h
+    src/engine/packages/procedurals/ProceduralTrust.cpp
     src/engine/packages/animations/AnimationCatalog.h
     src/engine/packages/animations/AnimationCatalog.cpp
     src/engine/packages/animations/AnimationPackageLoader.h
@@ -3490,6 +3492,7 @@ qt_add_qml_module(drift
         src/qml/components/shell/EditorHeaderSearchField.qml
         src/qml/components/shell/EditorHeaderProjectsButton.qml
         src/qml/components/shell/ProjectFolderBanner.qml
+        src/qml/components/shell/SceneCodeBanner.qml
         src/qml/components/dialogs/TemplateRenderDialog.qml
         src/qml/components/shell/EditorHeaderNotificationsButton.qml
         src/qml/components/shell/EditorHeaderHairline.qml

@@ -441,12 +441,18 @@ Item {
             onNotificationsRequested: notificationsSheet.open()
         }
 
+        SceneCodeBanner {
+            id: sceneCodeBanner
+            visible: shown && !root.previewFullscreen
+        }
+
         SplitView {
             id: editorSplit
             width: parent.width
             // Column skips hidden children but their `height` still reads non-zero,
-            // so the two strips only count while they are on screen.
+            // so the strips only count while they are on screen.
             height: Math.max(0, parent.height - (topBar.visible ? topBar.height : 0)
+                                - (sceneCodeBanner.visible ? sceneCodeBanner.height : 0)
                                 - (rail.visible ? rail.height : 0))
             // Landscape and multi-window leave roughly 260px of height, which a vertical
             // split cannot divide into a usable preview and a usable timeline. Side by

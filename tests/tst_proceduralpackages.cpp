@@ -5,6 +5,7 @@
 #include "engine/packages/procedurals/ProceduralPackageLoader.h"
 #include "engine/packages/procedurals/ProceduralPackageStore.h"
 #include "engine/packages/procedurals/ProceduralSceneFile.h"
+#include "engine/packages/procedurals/ProceduralTrust.h"
 #include "engine/procedural/ProceduralEvaluator.h"
 #include "engine/procedural/ProceduralMaterials.h"
 #include "engine/render3d/models/ModelAsset.h"
@@ -186,12 +187,24 @@ void copyTimes(const QString &from, const QString &to)
     QVERIFY(file.setFileTime(QFileInfo(from).lastModified(), QFileDevice::FileModificationTime));
 }
 
+// What the user allowing the package in `dir` does.
+void trust(const QString &dir)
+{
+    ProceduralTrust::trust({ProceduralPackageLoader::loadPackage(dir, nullptr, {}, /*hashContent=*/true).contentHash});
+}
+
 } // namespace
 
 class TstProceduralPackages : public QObject
 {
     Q_OBJECT
 private slots:
+    void initTestCase()
+    {
+        QStandardPaths::setTestModeEnabled(true);
+        QFile::remove(ProceduralTrust::storePath());
+    }
+
     void validPackageLoads()
     {
         QTemporaryDir tmp;
@@ -381,6 +394,55 @@ private slots:
             QVERIFY2(pkg.valid, qPrintable(pkg.errorMessage));
             QVERIFY2(pkg.sourceHash != base, qPrintable(file));
         }
+    }
+
+    // What ProceduralTrust remembers: names and bytes, whatever the folder or the times.
+    void contentHashCoversNamesAndBytesOnly()
+    {
+        QTemporaryDir tmp;
+        const auto hash = [](const QString &dir) {
+            return ProceduralPackageLoader::loadPackage(dir, nullptr, {}, /*hashContent=*/true).contentHash;
+        };
+        const auto make = [&](const QString &name) {
+            const QString dir = tmp.path() + "/" + name;
+            makePackage(dir);
+            writeFile(dir + "/shared.glsl", "// shared");
+            writeFile(dir + "/a.png", pngBytes(4, 4, Qt::red));
+            return dir;
+        };
+        const QString dir = make("one");
+        const QString base = hash(dir);
+        QCOMPARE(base.size(), 64);
+        QVERIFY(ProceduralPackageLoader::loadPackage(dir).contentHash.isEmpty());
+
+        const QString copy = make("two");
+        QFile picture(copy + "/a.png");
+        QVERIFY(picture.open(QIODevice::ReadWrite));
+        QVERIFY(picture.setFileTime(QDateTime::currentDateTime().addDays(-2), QFileDevice::FileModificationTime));
+        picture.close();
+        QCOMPARE(hash(copy), base);
+
+        for (const char *file : {"procedural.json", "main.lua", "main.vert", "main.frag", "shared.glsl"}) {
+            const QString changed = make(QString("changed-") + file);
+            QFile f(changed + "/" + file);
+            QVERIFY(f.open(QIODevice::Append) && f.write("\n") == 1);
+            f.close();
+            QVERIFY2(hash(changed) != base, file);
+        }
+        // Same size and same time, other pixels.
+        const QString swapped = make("swapped");
+        const QByteArray before = pngBytes(4, 4, Qt::red);
+        QByteArray after = before;
+        after[after.size() - 1] = char(after.back() ^ 1);
+        const QDateTime time = QFileInfo(swapped + "/a.png").lastModified();
+        writeFile(swapped + "/a.png", after);
+        QFile asset(swapped + "/a.png");
+        QVERIFY(asset.open(QIODevice::ReadWrite) && asset.setFileTime(time, QFileDevice::FileModificationTime));
+        asset.close();
+        QVERIFY(hash(swapped) != base);
+        const QString renamed = make("renamed");
+        QVERIFY(QFile::rename(renamed + "/a.png", renamed + "/b.png"));
+        QVERIFY(hash(renamed) != base);
     }
 
     void maxVerticesClamped()
@@ -849,6 +911,7 @@ private slots:
         QTemporaryDir tmp;
         const QString root = tmp.path() + "/one";
         makePackage(root + "/waves");
+        trust(root + "/waves");
         const QString before = QString::fromUtf8(fileBytes(root + "/waves/main.lua"));
         const auto cleanup = qScopeGuard([] {
             setActiveProceduralProject({}, {});
@@ -868,6 +931,7 @@ private slots:
         makePackage(library + "/lib", R"({"id": "test.lib"})");
         makePackage(root + "/waves");
         makePackage(tmp.path() + "/two/waves");
+        trust(root + "/waves");
         const auto cleanup = qScopeGuard([] {
             setActiveProceduralProject({}, {});
             unregisterProceduralProject("one");
@@ -912,6 +976,53 @@ private slots:
         QCOMPARE(proceduralForId("test.waves").luaSource, onDisk);
         QCOMPARE(proceduralForId("test.waves", pin.projectId()).luaSource, QString("-- 1"));
         QCOMPARE(fileBytes(root + "/waves/main.lua"), onDisk.toUtf8());
+    }
+
+    void aWithheldPackageCannotBeReplaced()
+    {
+        QTemporaryDir tmp;
+        const QString root = tmp.path() + "/one";
+        makePackage(root + "/waves", R"({"id": "test.foreign"})");
+        const auto cleanup = qScopeGuard([] {
+            setActiveProceduralProject({}, {});
+            unregisterProceduralProject("one");
+        });
+        setActiveProceduralProject("one", root);
+        const auto edited = ProceduralPackageStore::loadProjectPackage(root + "/waves", nullptr, {{}, "-- edited"});
+        QVERIFY(proceduralForId("test.foreign").codeWithheld);
+        QVERIFY(!replaceProceduralPackage(edited));
+        QVERIFY(proceduralForId("test.foreign").luaSource.isEmpty());
+
+        // Work under way keeps what it started with.
+        const ProceduralCatalogPin pin("one");
+        acceptWithheldProcedurals();
+        QVERIFY(!proceduralForId("test.foreign").codeWithheld);
+        QVERIFY(proceduralForId("test.foreign", pin.projectId()).codeWithheld);
+        QVERIFY(replaceProceduralPackage(edited));
+    }
+
+    void sceneWritesKeepWhatWasAllowed()
+    {
+        QTemporaryDir tmp;
+        const QString dir = tmp.path() + "/p";
+        const auto trusted = [&] {
+            return ProceduralTrust::isTrusted(
+                ProceduralPackageLoader::loadPackage(dir, nullptr, {}, /*hashContent=*/true).contentHash);
+        };
+        makePackage(dir, R"({"id": "test.kept"})");
+        writeFile(dir + "/main.lua", "-- one");
+        trust(dir);
+        // The graph makes the script, so it counts as code.
+        writeFile(dir + "/scene.json", sceneFor("-- one"));
+        QVERIFY(!trusted());
+        QVERIFY(ProceduralSceneFile::write(dir, sceneFor("-- two"), {}, "-- two").has_value());
+        QVERIFY(!trusted());
+
+        trust(dir);
+        QVERIFY(ProceduralSceneFile::write(dir, sceneFor("-- three"), {}, "-- three").has_value());
+        QVERIFY(trusted());
+        QVERIFY(ProceduralSceneFile::write(dir, sceneFor("-- three", "b"), {}, {}).has_value());
+        QVERIFY(trusted());
     }
 
     void sceneFileStates()

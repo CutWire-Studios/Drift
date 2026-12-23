@@ -177,6 +177,11 @@ public:
         static bool cancelRequested();
     };
 
+    // Whether the export would miss 3D scenes whose code has not been allowed to run on this device;
+    // run() then fails with sceneCodeMessage().
+    static bool needsSceneCode(const drift::Project &project, const ExportSettings &settings);
+    static QString sceneCodeMessage();
+
     // `outputPath` is a filesystem path, or — on Android — the fully encoded content:// URI of a
     // document the save picker created (AndroidUri::filePath of what FileDialogs returned).
     [[nodiscard]] static Expected<> run(const drift::Project &project, const ExportSettings &settings,

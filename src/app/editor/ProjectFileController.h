@@ -199,6 +199,10 @@ class ProjectFileController : public QObject
     Q_PROPERTY(int projectWidth READ projectWidth NOTIFY projectSetupChanged FINAL)
     Q_PROPERTY(int projectHeight READ projectHeight NOTIFY projectSetupChanged FINAL)
     Q_PROPERTY(int projectFps READ projectFps NOTIFY projectSetupChanged FINAL)
+    // Packages of the open project whose 3D scene code has not been allowed to run on this device.
+    Q_PROPERTY(int untrustedSceneCount READ untrustedSceneCount NOTIFY sceneCodeChanged FINAL)
+    // The notice about them: from opening the project until it is answered.
+    Q_PROPERTY(bool sceneCodeNoticeVisible READ sceneCodeNoticeVisible NOTIFY sceneCodeChanged FINAL)
     // A project kept as a folder of JSON files. EditorState.projectFile.folder.
     Q_PROPERTY(ProjectFolderController *folder READ folder CONSTANT FINAL)
 
@@ -363,6 +367,16 @@ public:
     // Points the catalog at the packages of a project about to become the open one, as the load
     // that parsed it asked, and migrates library packages into it. Before anything draws it.
     void openPackages(const drift::Project &project);
+    int untrustedSceneCount() const { return int(m_untrustedScenes.size()); }
+    bool sceneCodeNoticeVisible() const { return m_sceneCodeNotice; }
+    // Runs the project's 3D scene code from now on, on this device, whichever project it is in.
+    Q_INVOKABLE void acceptSceneCode();
+    Q_INVOKABLE void dismissSceneCodeNotice();
+    // For an action that was refused over scene code. Reads the packages from disk again.
+    void showSceneCodeNotice();
+    // Reads from the catalog what is waiting. The notice comes back for content it has not named yet,
+    // and for all of it when the project was just opened.
+    void refreshSceneCode(bool opened = false);
     void remapProjectPaths(const QHash<QString, QString> &remap);
     static void remapPaths(drift::Project &project, const QHash<QString, QString> &remap);
     // The same walk over every path that names a file (assets, clips, masks, transcripts, face
@@ -382,6 +396,7 @@ signals:
     void packagesOpened();
     // Files of its packages were written, or read again, or are in another folder now.
     void packagesChanged();
+    void sceneCodeChanged();
     void projectNameChanged();
     void projectMetadataChanged();
     // The canvas size or the frame rate, by any route: an edit, undo, a load or a new project.
@@ -507,6 +522,9 @@ private:
     };
     PendingPackages m_pendingPackages;
     QString m_recoveryPackagesDir;
+    void redrawScenes();
+    QStringList m_untrustedScenes; // content hashes
+    bool m_sceneCodeNotice = false;
 
     // Source paths that were embedded when this project was last read or written, so a plain Save
     // keeps a packaged project packaged instead of quietly making it depend on the cache dir.
@@ -537,7 +555,7 @@ private:
     std::shared_ptr<const drift::Project> m_savedProject;
     // A save or package landed: the file now holds `written`; the project is clean only if
     // nothing changed since it was captured.
-    void landWrite(const SaveCapture &capture, const std::optional<ProjectIdentity> &adopt);
+    void landWrite(const SaveCapture &capture);
     // Clean, with `baseline` as what the file holds.
     void markClean(std::shared_ptr<const drift::Project> baseline);
     // Bumped by every setDirty(true). A save records it when it captures the document and only

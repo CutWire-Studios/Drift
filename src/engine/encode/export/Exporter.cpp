@@ -8,6 +8,7 @@
 #include "engine/compositor/PreviewStream.h"
 #include "engine/encode/bake/BakeReader.h"
 #include "engine/packages/procedurals/ProceduralCatalog.h"
+#include "engine/packages/procedurals/ProceduralPackageStore.h"
 #include "engine/compositor/GpuCompositor.h"
 #include "engine/gpu/device/GpuPreference.h"
 #include "engine/decode/hw/HwAccel.h"
@@ -15,6 +16,7 @@
 #include "core/project/Project.h"
 #include "core/base/Time.h"
 
+#include <QCoreApplication>
 #include <QFile>
 #include <QHash>
 #include <QImage>
@@ -2077,6 +2079,23 @@ ExportSettings Exporter::settingsFromMap(const QVariantMap &map)
     return s;
 }
 
+bool Exporter::needsSceneCode(const drift::Project &project, const ExportSettings &settings)
+{
+    if (settings.audioOnly && !settings.gifExport)
+        return false;
+    drift::TimeUs startUs = 0;
+    drift::TimeUs endUs = 0;
+    resolveExportRange(project, settings, &startUs, &endUs, nullptr);
+    return ProceduralPackageStore::drawsWithheldCode(project, startUs, endUs);
+}
+
+QString Exporter::sceneCodeMessage()
+{
+    return QCoreApplication::translate("Exporter", "Not exported: this project has 3D scene code that hasn’t been "
+                                                   "allowed to run, so those scenes would be missing. Choose "
+                                                   "“Run scene code”, then export again.");
+}
+
 Expected<> Exporter::run(const drift::Project &source, const ExportSettings &settings, const QString &outputPath,
                          const ProgressFn &onProgress)
 {
@@ -2089,6 +2108,8 @@ Expected<> Exporter::run(const drift::Project &source, const ExportSettings &set
     const ProceduralCatalogPin scenes(source.id());
     drift::Project project = source;
     project.setId(scenes.projectId());
+    if (needsSceneCode(project, settings))
+        return std::unexpected(sceneCodeMessage());
 
     if (settings.gifExport)
         return runGifExport(project, settings, outputPath, onProgress);

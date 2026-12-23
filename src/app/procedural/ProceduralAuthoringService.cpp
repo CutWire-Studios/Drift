@@ -6,6 +6,7 @@
 #include "engine/packages/procedurals/ProceduralAssets.h"
 #include "engine/packages/procedurals/ProceduralCatalog.h"
 #include "engine/packages/procedurals/ProceduralPackageStore.h"
+#include "engine/packages/procedurals/ProceduralTrust.h"
 #include "engine/procedural/ProceduralEvaluator.h"
 #include "engine/procedural/ProceduralSceneCache.h"
 #include "engine/render3d/procedural/ProceduralClipRenderer.h"
@@ -302,16 +303,38 @@ bool stage(const QString &staging, const QString &base, const QString &id, const
     return true;
 }
 
+QString untrustedMessage(const QString &id)
+{
+    return QStringLiteral("%1 came with the project and its code has not been allowed to run on this device. "
+                          "The user can allow it with “Run scene code”").arg(id);
+}
+
+// Checking or changing a project's package runs its code, and the result becomes the user's own.
+// Looks at the files: they may have changed since the catalog read them.
+bool mayRun(const QString &id, const QString &packageDir, ProceduralAuthoringService::Result *r)
+{
+    if (packageDir.isEmpty() || !ProceduralAuthoringService::isProjectDir(packageDir))
+        return true;
+    if (ProceduralTrust::isTrusted(ProceduralPackageLoader::loadPackage(packageDir, nullptr, {}, /*hashContent=*/true).contentHash))
+        return true;
+    // So that what the user is asked about is what is on disk now.
+    if (!proceduralForId(id).codeWithheld)
+        reloadProceduralCatalog();
+    failure(r, "untrusted_scene_code", untrustedMessage(id));
+    return false;
+}
+
 // Loader and assets, then the Lua at t = 0 with default params and camera, then every shader pair. Each stage
-// reports into `r` even when an earlier one failed, so one round trip shows all the problems.
-void validate(const QString &dir, QSize canvas, ProceduralAuthoringService::Result *r)
+// reports into `r` even when an earlier one failed, so one round trip shows all the problems. Returns the
+// package's contentHash.
+QString validate(const QString &dir, QSize canvas, ProceduralAuthoringService::Result *r)
 {
     QString error;
-    const ProceduralPackage pkg = ProceduralPackageLoader::loadPackage(dir, &error);
+    const ProceduralPackage pkg = ProceduralPackageLoader::loadPackage(dir, &error, {}, /*hashContent=*/true);
     if (!pkg.valid) {
         failure(r, "bad_manifest", error.isEmpty() ? pkg.errorMessage : error);
         r->errors << r->message;
-        return;
+        return {};
     }
 
     const QStringList assetErrors = proceduralAssetErrors(pkg);
@@ -362,6 +385,7 @@ void validate(const QString &dir, QSize canvas, ProceduralAuthoringService::Resu
         failure(r, "shader_compile_failed", r->errors.join(QLatin1Char('\n')));
     if (r->code.isEmpty())
         r->ok = true;
+    return pkg.contentHash;
 }
 
 ProceduralAuthoringService::Result install(const QString &id, const QString &folder, const QString &base,
@@ -374,6 +398,8 @@ ProceduralAuthoringService::Result install(const QString &id, const QString &fol
     const QString root = ProceduralAuthoringService::installRoot();
     const QString target = folder.isEmpty() ? QString() : QDir(root).filePath(folder);
     r.packageDir = target;
+    if (!mayRun(id, base, &r))
+        return r;
 
     const QString staging = QDir(root).filePath(QStringLiteral(".mcp-") + (folder.isEmpty() ? QStringLiteral("check") : folder));
     struct Cleanup
@@ -384,9 +410,10 @@ ProceduralAuthoringService::Result install(const QString &id, const QString &fol
 
     if (!stage(staging, base, id.isEmpty() ? QStringLiteral("user.check") : id, manifest, files, removeFiles, assets, &r))
         return r;
-    validate(staging, canvas, &r);
+    const QString contentHash = validate(staging, canvas, &r);
     if (!r.ok || dryRun)
         return r;
+    ProceduralTrust::trust({contentHash});
 
     const QString previous = QDir(root).filePath(QStringLiteral(".mcp-old-") + folder);
     QDir(previous).removeRecursively();
@@ -687,6 +714,9 @@ ProceduralAuthoringService::Result ProceduralAuthoringService::saveToLibrary(con
         r.ok = true;
         return r;
     }
+    // The library is trusted as a whole.
+    if (!mayRun(id, dir, &r))
+        return r;
     const QString target = QDir(userRoot()).filePath(
         ProceduralPackageStore::folderFor(userRoot(), id, QFileInfo(dir).fileName()));
     if (!overwrite && QFileInfo::exists(target) && !ProceduralPackageStore::samePackage(dir, target)) {
@@ -725,6 +755,12 @@ ProceduralAuthoringService::EvaluateResult ProceduralAuthoringService::evaluate(
         out.code = QStringLiteral("not_found");
         out.message = pkg.id.isEmpty() ? QStringLiteral("No procedural with id %1 - call list_procedurals").arg(request.packageId)
                                        : QStringLiteral("%1 is invalid: %2").arg(request.packageId, pkg.errorMessage);
+        out.errors << out.message;
+        return out;
+    }
+    if (pkg.codeWithheld) {
+        out.code = QStringLiteral("untrusted_scene_code");
+        out.message = untrustedMessage(request.packageId);
         out.errors << out.message;
         return out;
     }

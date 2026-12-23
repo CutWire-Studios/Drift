@@ -28,12 +28,18 @@ Column {
         visible: shown && !ShellBridge.main?.mainPreviewFullscreen
     }
 
+    SceneCodeBanner {
+        id: sceneCodeBanner
+        visible: shown && !ShellBridge.main?.mainPreviewFullscreen
+    }
+
     Item {
         width: parent.width
         // Clamped so the editor body never takes a negative height while the
         // window is being resized toward its minimum.
         height: Math.max(0, parent.height
-                            - (ShellBridge.main?.mainPreviewFullscreen ? 0 : Theme.headerHeight))
+                            - (ShellBridge.main?.mainPreviewFullscreen ? 0 : Theme.headerHeight)
+                            - (sceneCodeBanner.visible ? sceneCodeBanner.height : 0))
 
         PanelPool {
             id: panelPool

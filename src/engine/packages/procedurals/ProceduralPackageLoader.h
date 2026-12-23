@@ -45,6 +45,10 @@ struct ProceduralPackage
     // Hex SHA-256 over manifest, main.lua, every shader and .glsl file, and each asset file's name,
     // size and modification time.
     QString sourceHash;
+    // Hex SHA-256 over the names and bytes of the same files, assets and scene.json included, so it is
+    // the same wherever and whenever the package was written. What ProceduralTrust remembers. Only set
+    // for packages loaded with hashContent.
+    QString contentHash;
     // Hex SHA-256 over what the decoded images and models come from: the folder and each asset file's
     // name, size and modification time. Keys their cache, so an edit of the script does not decode them
     // again. Empty for a package without any.
@@ -56,6 +60,8 @@ struct ProceduralPackage
     QString thumbnailPath;
     QString errorMessage;                        // empty when valid
     bool valid = false;
+    // From a project, and not accepted on this device: luaSource and the shader texts are empty.
+    bool codeWithheld = false;
 };
 
 } // namespace drift
@@ -79,8 +85,9 @@ struct Overrides
 
 // On failure the returned package has valid == false and errorMessage set (also copied to errorOut).
 // With overrides the result is the package those files would make, sourceHash included.
+// hashContent fills contentHash, which reads every asset file.
 drift::ProceduralPackage loadPackage(const QString &packageDir, QString *errorOut = nullptr,
-                                     const Overrides &overrides = {});
+                                     const Overrides &overrides = {}, bool hashContent = false);
 
 // Immediate subdirectories of each root that contain procedural.json; first root wins on duplicate ids.
 QList<drift::ProceduralPackage> scanDirectories(const QStringList &rootDirs);

@@ -664,6 +664,7 @@ private:
     QJsonObject opGetProceduralSource(const GetProceduralSourceArgs &args);
     QJsonObject opDeleteProcedural(const DeleteProceduralArgs &args);
     QJsonObject opSaveProceduralToLibrary(const SaveProceduralToLibraryArgs &args);
+    QJsonObject opAcceptSceneCode(const AcceptSceneCodeArgs &args);
     QJsonObject opAddProcedural(const AddProceduralArgs &args);
     QJsonObject opEvaluateProcedural(const EvaluateProceduralArgs &args);
     QJsonObject opListSceneNodes(const ListSceneNodesArgs &args);

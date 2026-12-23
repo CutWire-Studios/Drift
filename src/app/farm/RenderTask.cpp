@@ -35,7 +35,9 @@ public:
     TaskPackages(drift::Project *project, const QString &root) : m_id(QUuid::createUuid().toString(QUuid::WithoutBraces))
     {
         project->setId(m_id);
-        registerProceduralProject(m_id, root);
+        // Someone asked for this render: a command line, a farm worker, or the queue, which refuses
+        // unaccepted scene code before a job gets here.
+        registerProceduralProject(m_id, root, /*runUnaccepted=*/true);
     }
     ~TaskPackages() { unregisterProceduralProject(m_id); }
     TaskPackages(const TaskPackages &) = delete;

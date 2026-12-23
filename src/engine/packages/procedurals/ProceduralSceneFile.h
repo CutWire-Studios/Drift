@@ -34,6 +34,8 @@ QString luaHash(const QByteArray &lua);
 // A crash part way leaves ChangedOutside, never a graph beside a script or manifest it did not make. An
 // error puts the files already replaced back.
 //
+// A package allowed to run on this device (ProceduralTrust) stays so; one that is not does not become so.
+//
 // Refuses a package that is ChangedOutside, whose script would be lost, unless `restore` is set.
 [[nodiscard]] Expected<> write(const QString &packageDir, const QByteArray &scene,
                                const std::optional<QByteArray> &manifest, const std::optional<QByteArray> &lua,

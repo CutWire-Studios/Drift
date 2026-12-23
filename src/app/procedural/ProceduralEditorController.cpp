@@ -96,6 +96,8 @@ ProceduralEditorController::ProceduralEditorController(AppController *app, QObje
             close();
         emit catalogChanged();
     });
+    connect(m_app->projectFile(), &ProjectFileController::sceneCodeChanged, this,
+            &ProceduralEditorController::catalogChanged);
 }
 
 bool ProceduralEditorController::dirty() const
@@ -306,6 +308,10 @@ void ProceduralEditorController::report(const QString &title, const ProceduralAu
     } else {
         log(QStringLiteral("error"), tr("%1 failed: %2").arg(title, r.code == QLatin1String("graph_scene")
                 ? tr("The parameters of this scene come from its scene graph and cannot be changed here") : r.message));
+        if (m_app && r.code == QLatin1String("untrusted_scene_code")) {
+            m_app->projectFile()->refreshSceneCode();
+            m_app->projectFile()->showSceneCodeNotice();
+        }
     }
     for (const QString &error : r.errors)
         log(QStringLiteral("error"), error);
@@ -394,6 +400,12 @@ QString ProceduralEditorController::duplicate()
 {
     if (m_id.isEmpty() || !syncGraph())
         return {};
+    // A copy is a package of the user's own, so making one would let the code run.
+    if (proceduralForId(m_id).codeWithheld) {
+        log(QStringLiteral("error"), tr("Choose “Run scene code” before duplicating a 3D scene that came with the project"));
+        emit consoleChanged();
+        return {};
+    }
     bool ok = true;
     std::optional<QJsonObject> edited = draftManifest(&ok);
     if (!ok)

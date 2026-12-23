@@ -56,6 +56,9 @@ QList<int> changedRoles(const TimelineClipsModel::Row &a, const TimelineClipsMod
     diff(a.enabled != b.enabled, TimelineClipsModel::ClipEnabledRole);
     diff(a.generatedBy != b.generatedBy, TimelineClipsModel::GeneratedByRole);
     diff(a.sequenceId != b.sequenceId, TimelineClipsModel::SequenceIdRole);
+    // Not a role; the kind's makes the renderer draw the clip's badges again.
+    if (a.kind == b.kind)
+        diff(a.codeWithheld != b.codeWithheld, TimelineClipsModel::KindRole);
     return roles;
 }
 

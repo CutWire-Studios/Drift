@@ -773,6 +773,11 @@ void ProjectFileController::runBundleSave(const QUrl &url, const std::optional<P
     if (adopt) {
         capture->request.projectId = adopt->id;
         capture->request.title = adopt->name;
+        // The document inside the file too: it is what a load takes the id and name from.
+        auto copy = std::make_shared<drift::Project>(*capture->project);
+        copy->setId(adopt->id);
+        copy->setName(adopt->name);
+        capture->project = std::move(copy);
     }
 
     // A project that arrived as a package keeps its media inside it (see captureSave), so a plain
@@ -911,7 +916,7 @@ void ProjectFileController::runBundleSave(const QUrl &url, const std::optional<P
                     relocatePackages();
                     addRecentProject(location);
                     queueSaveThumbnail(location);
-                    landWrite(*capture, adopt);
+                    landWrite(*capture);
                     emit projectMetadataChanged();
                 }
                 if (historyDropped)
@@ -1174,7 +1179,7 @@ void ProjectFileController::packageProject(const QUrl &url)
                     rememberEmbeddedSources(media);
                     setCurrentProjectPath(location);
                     relocatePackages();
-                    landWrite(*capture, std::nullopt);
+                    landWrite(*capture);
                     emit projectMetadataChanged();
                 }
                 m_app->setLastMessage(tr("Shareable copy ready"), QStringLiteral("success"));
@@ -1458,18 +1463,35 @@ void ProjectFileController::finishLoad(int generation, const QUrl &url,
 
     if (result->kind == LoadResult::Kind::Recovery) {
         result->parsed->fromRecovery = true;
-        if (QFileInfo(m_recoveryPackagesDir).isDir())
+        QString original = result->originalPath;
+        std::optional<ProjectFolderController::Composed> folder;
+        if (QFileInfo(original).isDir()) {
+            original = QDir::cleanPath(QFileInfo(original).absoluteFilePath());
+            folder = ProjectFolderController::compose(original);
+            if (folder->contents.project.isEmpty())
+                folder.reset();
+        }
+        // A project folder that is gone leaves the work untitled: a save to its path would write a
+        // bundle under a folder's name.
+        if (!folder && original.endsWith(QLatin1String(drift::projdir::kFolderSuffix)) && !QFileInfo(original).isFile())
+            original.clear();
+        if (folder)
+            m_pendingPackages.folder = original;
+        else if (QFileInfo(m_recoveryPackagesDir).isDir())
             m_pendingPackages.seed = m_recoveryPackagesDir;
         m_app->applyParsedProject(std::move(*result->parsed));
         // Restore the association with the original file (if any) and mark unsaved so
         // the user is nudged to re-save; keep the recovery file until the next save.
-        setCurrentProjectPath(result->originalPath);
+        setCurrentProjectPath(original);
+        const bool replaces = folder && m_folder->activateRecovered(original, *folder);
         setDirty(true);
         m_recoveryAvailable = false;
         m_recoveryInfo = {};
         emit recoveryChanged();
         m_app->setProjectLayoutChosen(true);
-        const QString message = tr("Recovered unsaved work");
+        const QString message = replaces
+            ? tr("Recovered unsaved work. The files it replaces in the project folder are in .drift/conflicts.")
+            : tr("Recovered unsaved work");
         m_app->setLastMessage(message, QStringLiteral("success"));
         reportMissingFonts({});
         finishProjectLoad(true, message);
@@ -1919,6 +1941,7 @@ void ProjectFileController::newProject(bool silent)
     // survive into the "new" project.
     m_app->m_project = drift::Project{};
     m_packages.openNew(m_app->m_project.id());
+    refreshSceneCode(/*opened=*/true);
     emit packagesOpened();
     m_app->m_project.setAuthor(QSettings().value(QStringLiteral("authorName")).toString());
     m_embeddedSources.clear();
@@ -2086,12 +2109,15 @@ void ProjectFileController::applyFolderProject(drift::Project project, bool guid
                                                const QString &label)
 {
     const drift::Project before = m_app->m_project;
+    const QString id = project.id();
     const auto transcripts = project.transcripts();
-    // The command's redo() assigns the snapshot, which keeps the live transcripts rather than the
-    // new project's, so those are put back afterwards.
+    // The command's redo() assigns the snapshot, which keeps the live id and transcripts rather than
+    // the new project's, so those are put back afterwards.
     m_app->m_undoStack.push(new drift::ProjectSnapshotCommand(&m_app->m_project, before, std::move(project), label));
+    m_app->m_project.setId(id);
     m_app->m_project.setTranscripts(transcripts);
     adoptUsedPackages(m_app->m_project);
+    refreshSceneCode();
 
     if (guidesPresent) {
         m_app->m_preview->restoreGuidesEnabled(guidesEnabled);
@@ -2295,17 +2321,11 @@ void ProjectFileController::removeRecentProject(const QString &path)
     emit recentProjectsChanged();
 }
 
-void ProjectFileController::landWrite(const SaveCapture &capture, const std::optional<ProjectIdentity> &adopt)
+void ProjectFileController::landWrite(const SaveCapture &capture)
 {
     // The baseline follows the file even when edits came in during the write: those are what is
-    // unsaved now, not what the file holds. Save As wrote the copy's identity into the file.
-    std::shared_ptr<const drift::Project> written = capture.project;
-    if (written && adopt) {
-        auto renamed = std::make_shared<drift::Project>(*written);
-        renamed->setId(adopt->id);
-        renamed->setName(adopt->name);
-        written = renamed;
-    }
+    // unsaved now, not what the file holds.
+    const std::shared_ptr<const drift::Project> &written = capture.project;
     if (m_dirtyRevision != capture.dirtyRevision) {
         if (written)
             m_savedProject = written;
@@ -2345,6 +2365,7 @@ void ProjectFileController::setDirty(bool dirty)
 void ProjectFileController::packagesEdited()
 {
     markPackagesUnsaved();
+    refreshSceneCode();
     m_app->playback()->refreshFrame();
     emit packagesChanged();
 }
@@ -2369,6 +2390,7 @@ void ProjectFileController::adoptUsedPackages(const drift::Project &project)
         m_app->setLastMessage(added.error(), QStringLiteral("warning"));
     if (!added || *added) {
         reloadProceduralCatalog();
+        refreshSceneCode();
         emit packagesChanged();
     }
 }
@@ -2383,7 +2405,56 @@ void ProjectFileController::openPackages(const drift::Project &project)
         m_packages.openFolder(project.id(), pending.folder);
     // Projects older than version 56 left their packages in the library.
     adoptUsedPackages(project);
+    refreshSceneCode(/*opened=*/true);
     emit packagesOpened();
+}
+
+void ProjectFileController::refreshSceneCode(bool opened)
+{
+    QStringList scenes;
+    bool unseen = opened;
+    for (const drift::ProceduralPackage &package : withheldProcedurals()) {
+        scenes.append(package.contentHash);
+        unseen = unseen || !m_untrustedScenes.contains(package.contentHash);
+    }
+    const bool notice = !scenes.isEmpty() && (m_sceneCodeNotice || unseen);
+    if (scenes == m_untrustedScenes && notice == m_sceneCodeNotice)
+        return;
+    m_untrustedScenes = scenes;
+    m_sceneCodeNotice = notice;
+    emit sceneCodeChanged();
+}
+
+void ProjectFileController::acceptSceneCode()
+{
+    acceptWithheldProcedurals();
+    refreshSceneCode();
+    redrawScenes();
+}
+
+void ProjectFileController::redrawScenes()
+{
+    m_app->playback()->refreshFrame();
+    m_app->notifyTracksChanged();
+    emit m_app->selectedClipDataChanged();
+}
+
+void ProjectFileController::dismissSceneCodeNotice()
+{
+    m_sceneCodeNotice = false;
+    emit sceneCodeChanged();
+}
+
+void ProjectFileController::showSceneCodeNotice()
+{
+    // What was refused may have changed on disk since the project was opened.
+    reloadProceduralCatalog();
+    const QStringList before = m_untrustedScenes;
+    refreshSceneCode();
+    if (m_untrustedScenes != before)
+        redrawScenes();
+    m_sceneCodeNotice = !m_untrustedScenes.isEmpty();
+    emit sceneCodeChanged();
 }
 
 void ProjectFileController::relocatePackages()
@@ -2392,6 +2463,7 @@ void ProjectFileController::relocatePackages()
     const auto moved = m_packages.relocate(m_app->m_project.id(), m_folder->active() ? m_folder->folderPath() : QString());
     if (!moved)
         m_app->setLastMessage(moved.error(), QStringLiteral("error"));
+    refreshSceneCode();
     emit packagesChanged();
 }
 

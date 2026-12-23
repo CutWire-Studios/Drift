@@ -224,6 +224,7 @@ private slots:
     void authoredEffectLifecycle();
     void authoredEffectTimeHistory();
     void proceduralAuthoringLifecycle();
+    void acceptSceneCodeOp();
     void proceduralAuthoringAssets();
     void proceduralBuiltinMaterials();
     void sceneGraph();
@@ -546,8 +547,8 @@ void McpTest::catalogOpsIncludeWhen()
     const qsizetype compactSize = QJsonDocument(compact).toJson(QJsonDocument::Compact).size();
     // Raise for the bake ops, new_timeline/close_timeline, get/set_teleprompter, use_as_mask/convert_clip_to_mask,
     // slip_clip, mask_faces, the capture ops, the generator and text script ops, title templates, the beat-sync ops,
-    // set_clip_preserve_pitch, the chapter ops, the media repair and voice isolation ops, and the scene graph ops.
-    QVERIFY2(compactSize < 31000, qPrintable(QString::number(compactSize)));
+    // set_clip_preserve_pitch, the chapter ops, the media repair and voice isolation ops, accept_scene_code and the scene graph ops.
+    QVERIFY2(compactSize < 31100, qPrintable(QString::number(compactSize)));
     const qsizetype briefSize = QJsonDocument(drift::mcp::catalogPayload({.brief = true, .guide = {}, .endpoints = {}}))
                                     .toJson(QJsonDocument::Compact).size();
     QVERIFY2(briefSize < 15000, qPrintable(QString::number(briefSize))); // raise for the bake, animation, timeline, teleprompter, mask, generator, text script, title template, beat-sync, preserve pitch, chapter, repair, voice isolation and playhead keyframe ops
@@ -12087,6 +12088,67 @@ void McpTest::listEffectsNamesEnumOptions()
     QVERIFY2(enums > 0, "the catalog has no enum parameter to check");
 }
 
+void McpTest::acceptSceneCodeOp()
+{
+    QStandardPaths::setTestModeEnabled(true);
+    const auto restore = qScopeGuard([] {
+        reloadProceduralCatalog();
+        QStandardPaths::setTestModeEnabled(false);
+    });
+    AssetLibrary library;
+    AppController state(&library);
+    drift::mcp::McpDispatcher dispatcher(&state);
+    const auto call = [&](const char *op, const QJsonObject &args = {}) {
+        return dispatcher.applyOne(QString::fromLatin1(op), args);
+    };
+    const auto error = [](const QJsonObject &reply) { return reply.value(QStringLiteral("error")).toString(); };
+    const auto dump = [](const QJsonObject &o) { return qPrintable(QJsonDocument(o).toJson()); };
+    const QJsonObject byId{{QStringLiteral("id"), QStringLiteral("user.foreign")}};
+
+    const QJsonObject created = call("create_procedural",
+        {{QStringLiteral("slug"), QStringLiteral("foreign")},
+         {QStringLiteral("manifest"), QJsonObject{{QStringLiteral("displayName"), QStringLiteral("Foreign")}}},
+         {QStringLiteral("files"), QJsonObject{
+              {QStringLiteral("main.lua"), QStringLiteral("scene:add(geo.box(100, 100, 100), 'main')\n")},
+              {QStringLiteral("main.vert"), QStringLiteral("#version 330 core\nin vec3 a_position;\nvoid main() { gl_Position = vec4(a_position, 1.0); }\n")},
+              {QStringLiteral("main.frag"), QStringLiteral("#version 330 core\nout vec4 fragColor;\nvoid main() { fragColor = vec4(1.0); }\n")}}}});
+    QVERIFY2(created.value(QStringLiteral("ok")).toBool(), dump(created));
+    QVERIFY(call("add_procedural", byId).value(QStringLiteral("ok")).toBool());
+    QVERIFY(call("evaluate_procedural", byId).value(QStringLiteral("ok")).toBool());
+    const auto waiting = [&] {
+        for (const QJsonValue &v : call("list_procedurals").value(QStringLiteral("procedurals")).toArray()) {
+            if (v.toObject().value(QStringLiteral("id")) == QLatin1String("user.foreign"))
+                return v.toObject().value(QStringLiteral("waitingForPermission")).toBool();
+        }
+        return false;
+    };
+    QVERIFY(!waiting());
+
+    // As if it had come from another machine.
+    QFile lua(state.projectFile()->packagesRoot() + QStringLiteral("/foreign/main.lua"));
+    QVERIFY(lua.open(QIODevice::Append) && lua.write("-- not from here " + QUuid::createUuid().toByteArray() + '\n') > 0);
+    lua.close();
+    reloadProceduralCatalog();
+    QVERIFY(waiting());
+    const QString refused = QStringLiteral("untrusted_scene_code");
+    QCOMPARE(error(call("evaluate_procedural", byId)), refused);
+    QCOMPARE(error(call("save_procedural_to_library", byId)), refused);
+    QCOMPARE(error(call("update_procedural", byId)), refused);
+    QTemporaryDir out;
+    QCOMPARE(error(call("export_video", {{QStringLiteral("path"), out.filePath(QStringLiteral("x.mp4"))}})), refused);
+    QVERIFY(call("get_procedural_source", byId).value(QStringLiteral("ok")).toBool());
+
+    QCOMPARE(error(call("accept_scene_code")), QStringLiteral("bad_args"));
+    QCOMPARE(error(call("accept_scene_code", {{QStringLiteral("user_agreed"), false}})), QStringLiteral("bad_args"));
+    QVERIFY(waiting());
+    const QJsonObject accepted = call("accept_scene_code", {{QStringLiteral("user_agreed"), true}});
+    QVERIFY2(accepted.value(QStringLiteral("ok")).toBool(), dump(accepted));
+    QCOMPARE(accepted.value(QStringLiteral("accepted")).toArray(), QJsonArray{QStringLiteral("user.foreign")});
+    QVERIFY(!waiting());
+    QVERIFY(call("evaluate_procedural", byId).value(QStringLiteral("ok")).toBool());
+    QVERIFY(drift::mcp::undoExemptOps().contains(QStringLiteral("accept_scene_code")));
+}
+
 void McpTest::proceduralBuiltinMaterials()
 {
     QStandardPaths::setTestModeEnabled(true);
@@ -12359,18 +12421,47 @@ void McpTest::sceneGraphErrors()
     QCOMPARE(code("scene_to_script", R"({"id": "user.nope"})"), QStringLiteral("not_found"));
     QCOMPARE(code("update_procedural", R"({"id": "user.ball", "files": {"main.lua": "-- mine"}})"), QStringLiteral("graph_scene"));
 
-    // Edited by hand, and without a graph.
+    // A file that Drift did not write: nothing of the package runs until the user agrees. Never the same
+    // twice, since what was accepted is remembered.
     const QString dir = state.projectFile()->packagesRoot() + QStringLiteral("/ball");
+    const QByteArray edit = R"({"id": "user.ball", "ops": [{"op": "move", "node": "ball", "x": 1, "y": 2}]})";
+    const QByteArray tryOut = R"({"id": "user.ball", "dry_run": true, "ops": [{"op": "set", "node": "ball", "inputs": {"segments": 9}}]})";
+    const QString refused = QStringLiteral("untrusted_scene_code");
+    const auto waiting = [&] {
+        return call(QStringLiteral("scene_graph_get"), R"({"id": "user.ball"})").value(QStringLiteral("waitingForPermission")).toBool();
+    };
+    const auto accept = [&] {
+        return call(QStringLiteral("accept_scene_code"), R"({"user_agreed": true})").value(QStringLiteral("ok")).toBool();
+    };
+    const QByteArray note = QUuid::createUuid().toByteArray();
+    QVERIFY(!waiting());
+    QFile include(dir + QStringLiteral("/noise.glsl"));
+    QVERIFY(include.open(QIODevice::WriteOnly) && include.write("// " + note + '\n') > 0);
+    include.close();
+    QCOMPARE(code("scene_graph_update", tryOut), refused);
+    QCOMPARE(code("scene_graph_update", edit), refused);
+    QVERIFY(waiting());
+    QCOMPARE(code("scene_graph_update", edit), refused);
+    QCOMPARE(code("scene_to_script", R"({"id": "user.ball"})"), refused);
+    const QJsonObject seen = call(QStringLiteral("scene_graph_get"), R"({"id": "user.ball"})");
+    QCOMPARE(seen.value(QStringLiteral("state")).toString(), QStringLiteral("graph"));
+    QVERIFY(!seen.value(QStringLiteral("nodes")).toArray().isEmpty());
+    QVERIFY(accept());
+    QVERIFY(!waiting());
+    QCOMPARE(code("scene_graph_update", edit), QString());
+
+    // Edited by hand, and without a graph.
     QFile lua(dir + QStringLiteral("/main.lua"));
-    QVERIFY(lua.open(QIODevice::Append) && lua.write("\n-- by hand\n") > 0);
+    QVERIFY(lua.open(QIODevice::Append) && lua.write("\n-- by hand " + note + '\n') > 0);
     lua.close();
     const QJsonObject outside = call(QStringLiteral("scene_graph_get"), R"({"id": "user.ball"})");
     QCOMPARE(outside.value(QStringLiteral("state")).toString(), QStringLiteral("changed_outside"));
     QVERIFY(!outside.value(QStringLiteral("reason")).toString().isEmpty());
-    const QByteArray edit = R"({"id": "user.ball", "ops": [{"op": "move", "node": "ball", "x": 1, "y": 2}]})";
     QCOMPARE(code("scene_graph_update", edit), QStringLiteral("changed_outside"));
+    QCOMPARE(code("scene_to_script", R"({"id": "user.ball"})"), refused);
+    QVERIFY(accept());
     QVERIFY(call(QStringLiteral("scene_to_script"), R"({"id": "user.ball"})").value(QStringLiteral("ok")).toBool());
-    QVERIFY(lua.open(QIODevice::ReadOnly) && lua.readAll().endsWith("-- by hand\n"));
+    QVERIFY(lua.open(QIODevice::ReadOnly) && lua.readAll().endsWith("-- by hand " + note + '\n'));
     QCOMPARE(code("scene_graph_update", edit), QStringLiteral("script_scene"));
     QCOMPARE(code("scene_to_script", R"({"id": "user.ball"})"), QStringLiteral("script_scene"));
 }

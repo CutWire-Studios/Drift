@@ -1,6 +1,7 @@
 #include "engine/packages/procedurals/ProceduralSceneFile.h"
 
 #include "engine/packages/procedurals/ProceduralPackageLoader.h"
+#include "engine/packages/procedurals/ProceduralTrust.h"
 
 #include <QCoreApplication>
 #include <QCryptographicHash>
@@ -57,6 +58,11 @@ bool prepare(Step &step)
     step.file = std::make_unique<QSaveFile>(step.path);
     return step.file->open(QIODevice::WriteOnly) && step.file->write(step.bytes) == step.bytes.size()
         && step.file->flush();
+}
+
+QString contentHash(const QString &packageDir)
+{
+    return ProceduralPackageLoader::loadPackage(packageDir, nullptr, {}, /*hashContent=*/true).contentHash;
 }
 
 } // namespace
@@ -128,6 +134,7 @@ Expected<> ProceduralSceneFile::write(const QString &packageDir, const QByteArra
             return fail(QCoreApplication::translate("ProceduralSceneFile", "Couldn’t write %1: %2")
                             .arg(QDir::toNativeSeparators(step.path), step.file->errorString()));
     }
+    const bool trusted = ProceduralTrust::isTrusted(contentHash(packageDir));
     std::vector<Step> undo;
     for (Step &step : steps) {
         const bool existed = QFileInfo::exists(step.path);
@@ -146,5 +153,7 @@ Expected<> ProceduralSceneFile::write(const QString &packageDir, const QByteArra
         return fail(QCoreApplication::translate("ProceduralSceneFile", "Couldn’t write %1: %2")
                         .arg(QDir::toNativeSeparators(step.path), why));
     }
+    if (trusted)
+        ProceduralTrust::trust({contentHash(packageDir)});
     return {};
 }

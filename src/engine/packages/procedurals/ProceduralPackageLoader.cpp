@@ -3,6 +3,7 @@
 #include "engine/addons/PackageSearchPaths.h"
 #include "engine/packages/GpuPackageParse.h"
 #include "engine/packages/procedurals/ProceduralIncludes.h"
+#include "engine/packages/procedurals/ProceduralSceneFile.h"
 #include "engine/procedural/ProceduralEvaluator.h"
 #include "engine/procedural/ProceduralMaterials.h"
 
@@ -64,7 +65,7 @@ std::size_t clampLimit(const QVariant &v, std::size_t platform)
 } // namespace
 
 ProceduralPackage ProceduralPackageLoader::loadPackage(const QString &packageDir, QString *errorOut,
-                                                       const Overrides &overrides)
+                                                       const Overrides &overrides, bool hashContent)
 {
     ProceduralPackage pkg;
     pkg.packageDir = packageDir;
@@ -121,8 +122,13 @@ ProceduralPackage ProceduralPackageLoader::loadPackage(const QString &packageDir
         return fail(pkg, errorOut, QStringLiteral("more than %1 shader pairs").arg(kMaxShaderPairs));
 
     QCryptographicHash hash(QCryptographicHash::Sha256);
-    feed(hash, QStringLiteral("procedural.json"), manifestBytes);
-    feed(hash, QStringLiteral("main.lua"), luaBytes);
+    QCryptographicHash contentHash(QCryptographicHash::Sha256);
+    const auto feedBoth = [&](const QString &label, const QByteArray &bytes) {
+        feed(hash, label, bytes);
+        feed(contentHash, label, bytes);
+    };
+    feedBoth(QStringLiteral("procedural.json"), manifestBytes);
+    feedBoth(QStringLiteral("main.lua"), luaBytes);
 
     const QFileInfoList includeFiles = dir.entryInfoList({QStringLiteral("*.glsl")}, QDir::Files, QDir::Name);
     if (includeFiles.size() > kMaxIncludeFiles)
@@ -158,8 +164,8 @@ ProceduralPackage ProceduralPackageLoader::loadPackage(const QString &packageDir
             return fail(pkg, errorOut, fragRead.error());
         const QByteArray &vert = *vertRead;
         const QByteArray &frag = *fragRead;
-        feed(hash, vertName, vert);
-        feed(hash, fragName, frag);
+        feedBoth(vertName, vert);
+        feedBoth(fragName, frag);
         const auto vertExpanded = ProceduralIncludes::expand(QString::fromUtf8(vert), vertName, includes);
         if (!vertExpanded)
             return fail(pkg, errorOut, vertExpanded.error());
@@ -170,7 +176,7 @@ ProceduralPackage ProceduralPackageLoader::loadPackage(const QString &packageDir
                                   fragExpanded->files});
     }
     for (const auto &[name, bytes] : std::as_const(includeBytes))
-        feed(hash, name, bytes);
+        feedBoth(name, bytes);
 
     pkg.thumbnailPath = GpuPackageParse::resolvePackageAsset(
         packageDir, root.thumbnail.isEmpty() ? QStringLiteral("thumbnail.webp") : root.thumbnail);
@@ -206,6 +212,18 @@ ProceduralPackage ProceduralPackageLoader::loadPackage(const QString &packageDir
     // Anything else in the manifest that makes an asset is fed to assetHash above, and counted here.
     if (!pkg.assetFiles.isEmpty())
         pkg.assetHash = QString::fromLatin1(assetHash.result().toHex());
+    if (hashContent) {
+        for (const drift::ProceduralAssetFile &asset : std::as_const(pkg.assetFiles)) {
+            const auto bytes = readCapped(asset.path, kMaxAssetBytes);
+            if (!bytes)
+                return fail(pkg, errorOut, bytes.error());
+            feed(contentHash, asset.name, *bytes);
+        }
+        // Opening the graph makes a new script from it. One that cannot be read is never used.
+        if (const auto scene = readCapped(dir.filePath(ProceduralSceneFile::fileName()), ProceduralSceneFile::kMaxBytes))
+            feed(contentHash, ProceduralSceneFile::fileName(), *scene);
+        pkg.contentHash = QString::fromLatin1(contentHash.result().toHex());
+    }
 
     pkg.valid = true;
     return pkg;

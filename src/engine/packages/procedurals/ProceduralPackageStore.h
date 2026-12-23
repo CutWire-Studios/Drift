@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/base/Expected.h"
+#include "core/base/Time.h"
 #include "engine/packages/procedurals/ProceduralPackageLoader.h"
 
 #include <QFileInfoList>
@@ -44,9 +45,10 @@ bool isPackagePath(const QString &path);
 QStringList packageDirs(const QString &root);
 // One of packageDirs, loaded as part of a project: it may not name a file outside its own folder, and
 // with assets its sourceHash covers the folder too, since another project can hold different ones
-// under the same id, sizes and times. The overrides are ProceduralPackageLoader::loadPackage's.
+// under the same id, sizes and times. The rest are ProceduralPackageLoader::loadPackage's.
 drift::ProceduralPackage loadProjectPackage(const QString &packageDir, QString *errorOut = nullptr,
-                                            const ProceduralPackageLoader::Overrides &overrides = {});
+                                            const ProceduralPackageLoader::Overrides &overrides = {},
+                                            bool hashContent = false);
 // loadProjectPackage for all of packageDirs. Others are logged and left out.
 QList<drift::ProceduralPackage> loadProjectPackages(const QString &root);
 
@@ -66,5 +68,9 @@ QString folderFor(const QString &root, const QString &id, const QString &wanted)
 // Copies the user packages the project's clips use, and `root` does not have, into it. Returns
 // whether it added any; the catalog has to be reloaded then.
 [[nodiscard]] Expected<bool> adoptUsedPackages(const drift::Project &project, const QString &root);
+
+// Whether the timeline `project` has open draws, between the two times, a 3D scene whose code is
+// waiting for permission (ProceduralPackage::codeWithheld), inside its composite clips too.
+bool drawsWithheldCode(const drift::Project &project, drift::TimeUs startUs, drift::TimeUs endUs);
 
 } // namespace ProceduralPackageStore
