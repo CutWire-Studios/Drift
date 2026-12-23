@@ -78,6 +78,10 @@ public:
             quint64 serial = 0;
             // The selected clip, whose box, and the camera's frame on whose plane, the view draws.
             QString selectedClipId;
+            // In that clip's scene, the scene graph nodes whose results get a box of their own, and its
+            // colour (invalid = the selection's).
+            std::vector<std::string> selectedNodes;
+            QColor nodeColor;
             // The view is being dragged: the preview drops its supersampling to keep up.
             bool navigating = false;
             // The floor grid: drawn or not, and its spacing in project px (0 picks one from the canvas).

@@ -539,6 +539,7 @@ private slots:
     void motionBlurRendersInsideTransition();
     void proceduralMotionBlurSpreadsMovement();
     void proceduralMotionBlurLeavesStillSceneUntouched();
+    void selectedSceneNodesAreOutlinedInTheEditorView();
     void proceduralMotionBlurFollowsCameraAndParents();
     void proceduralMotionBlurFollowsShaderTime();
     void proceduralMotionBlurKeepsFrameRandomness();
@@ -22686,6 +22687,12 @@ struct BlurPackages
             "void main() { fragColor = vec4(vec3(u_time > 0.1 ? 1.0 : 0.0), 1.0); }\n");
         add("random", "local r = rand.new(frame)\n"
                       "scene:add(geo.box(20, 40, 4):transform(mat.translate(r:range(40, 160), 50, 0)), 'main', {u_tint = {1, 1, 1, 1}})");
+        add("nodes", "local ball = {'ball', false, false}\n"
+                     "local spin = {'spin', mat.translate(40, 0, 0), ball}\n"
+                     "local on = {u_tint = {1, 1, 1, 1}}\n"
+                     "scene:add(geo.box(20, 40, 4), 'main', on, {transform = mat.translate(100, 50, 0) * mat.translate(40, 0, 0), trace = spin})\n"
+                     "scene:add(geo.box(10, 10, 10), 'main', on, {transform = mat.translate(100, 50, 0), trace = ball})\n"
+                     "scene:add(geo.box(10, 10, 10), 'main', on)");
         add("broken", "error('no scene at ' .. time)");
         add("brokenlate", "print(frame .. ' ' .. time)\nif time > 0.1 then error('too late') end\n"
                           "scene:add(geo.box(20, 40, 4):transform(mat.translate(60 + 600 * time, 50, 0)), 'main', {u_tint = {1, 1, 1, 1}})");
@@ -22831,6 +22838,74 @@ void EngineTest::proceduralMotionBlurLeavesStillSceneUntouched()
     const QImage sharp = renderAt(proceduralBlurProject("still", false), 0.1);
     QVERIFY(!sharp.isNull());
     QCOMPARE(renderAt(on, 0.1), sharp);
+}
+
+void EngineTest::selectedSceneNodesAreOutlinedInTheEditorView()
+{
+    const BlurPackages packages;
+    drift::Project project = proceduralBlurProject("nodes", false);
+    project.tracks()[0].clips[0].rotation.setKeyframe(0, 90.0);
+    FrameCompositor compositor;
+    compositor.setProject(&project);
+    const QColor ink(12, 34, 56);
+    const auto outline = [&](const FrameCompositor::RenderOptions &options) {
+        GpuScene scene;
+        QList<drift::EditorLine> lines;
+        if (compositor.buildSceneAt(0, options, &scene)) {
+            for (const drift::EditorLine &line : scene.editorLines) {
+                if (line.color == ink)
+                    lines.append(line);
+            }
+        }
+        return lines;
+    };
+
+    FrameCompositor::RenderOptions options;
+    options.editor.active = true;
+    options.editor.view = drift::EditorView3d::overview(QSizeF(200, 100));
+    options.editor.selectedClipId = QStringLiteral("proc");
+    options.editor.nodeColor = ink;
+    QVERIFY(outline(options).isEmpty());
+    options.editor.selectedNodes = {"spin"};
+    const QList<drift::EditorLine> spin = outline(options);
+    QCOMPARE(spin.size(), 12);
+    // The 20 x 40 x 4 box at (140, 50), the clip turned a quarter about the canvas centre (100, 50).
+    QVector3D lo = spin.first().a;
+    QVector3D hi = lo;
+    for (const drift::EditorLine &line : spin) {
+        for (const QVector3D &p : {line.a, line.b}) {
+            for (int i = 0; i < 3; ++i) {
+                lo[i] = std::min(lo[i], p[i]);
+                hi[i] = std::max(hi[i], p[i]);
+            }
+        }
+    }
+    QVERIFY2((lo - QVector3D(80, 80, -2)).length() < 0.01f && (hi - QVector3D(120, 100, 2)).length() < 0.01f,
+             qPrintable(QStringLiteral("%1 %2 %3 to %4 %5 %6").arg(lo.x()).arg(lo.y()).arg(lo.z()).arg(hi.x()).arg(hi.y()).arg(hi.z())));
+    // Everything the node had a part in, and with two nodes nothing twice.
+    options.editor.selectedNodes = {"ball"};
+    QCOMPARE(outline(options).size(), 24);
+    options.editor.selectedNodes = {"ball", "spin"};
+    QCOMPARE(outline(options).size(), 24);
+    options.editor.selectedNodes = {"gone"};
+    QVERIFY(outline(options).isEmpty());
+    options.editor.selectedNodes = {"ball"};
+    options.editor.selectedClipId.clear();
+    QVERIFY(outline(options).isEmpty());
+
+    // Anything but the editor's view has no guides at all, whatever the options say.
+    options.editor.selectedClipId = QStringLiteral("proc");
+    options.editor.active = false;
+    GpuScene scene;
+    QVERIFY(compositor.buildSceneAt(0, options, &scene));
+    QVERIFY(scene.editorLines.isEmpty());
+    if (GpuCompositor::isAvailable()) {
+        QCOMPARE(compositor.compositeAt(0, options), compositor.compositeAt(0));
+        options.editor.active = true;
+        const QImage outlined = compositor.compositeAt(0, options);
+        options.editor.selectedNodes.clear();
+        QVERIFY(compositor.compositeAt(0, options) != outlined);
+    }
 }
 
 void EngineTest::proceduralMotionBlurFollowsCameraAndParents()
