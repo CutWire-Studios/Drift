@@ -12807,6 +12807,13 @@ void McpTest::setTransformMotionBlurOnProceduralClip()
     QVERIFY2(on.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(on).toJson(QJsonDocument::Compact)));
     QCOMPARE(stored().motionBlur, (drift::ClipMotionBlur{true, 270.0, drift::MotionBlurQuality::High}));
 
+    // Same value again changes nothing, so there is nothing to refuse or undo.
+    const qsizetype depth = state.undoHistory().size();
+    const QJsonObject again = dispatcher.applyOne(
+        QStringLiteral("set_transform"), {{QStringLiteral("clip"), clip}, {QStringLiteral("motion_blur"), true}});
+    QVERIFY2(again.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(again).toJson(QJsonDocument::Compact)));
+    QCOMPARE(state.undoHistory().size(), depth);
+
     // The inspector's setter takes it too.
     state.setClipMotionBlur(loc.first, loc.second, false, 90.0, QStringLiteral("low"));
     QCOMPARE(stored().motionBlur, (drift::ClipMotionBlur{false, 90.0, drift::MotionBlurQuality::Low}));
@@ -13568,6 +13575,11 @@ void McpTest::searchFindsOps()
     QVERIFY(hits.at(0).toObject().value(QStringLiteral("name")).toString().contains(QStringLiteral("fade")));
     QVERIFY(hits.at(0).toObject().contains(QStringLiteral("args")));
     QVERIFY(!hits.at(0).toObject().contains(QStringLiteral("inputSchema")));
+
+    names.clear();
+    for (const QJsonValue &v : drift::mcp::searchOps(QStringLiteral("motion blur")).value(QStringLiteral("hits")).toArray())
+        names.append(v.toObject().value(QStringLiteral("name")).toString());
+    QVERIFY2(names.contains(QStringLiteral("set_transform")), qPrintable(names.join(QLatin1Char(' '))));
 
     const QJsonObject exact = drift::mcp::searchOps(QStringLiteral("split_clip"), 8, true);
     const QJsonObject first = exact.value(QStringLiteral("hits")).toArray().at(0).toObject();

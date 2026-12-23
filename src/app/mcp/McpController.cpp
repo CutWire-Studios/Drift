@@ -1356,13 +1356,9 @@ Expected<> McpController::setClipCanvas(int trackIndex, int clipIndex, const QVa
         any = any || !(clip.motionBlur == next);
         clip.motionBlur = next;
     }
-    // Asking for what is already so is a success with no undo step: ignore_camera as it stands, or
-    // layer3d:true on a model or procedural clip.
-    if (!any && (patch.contains(QStringLiteral("ignoreCamera"))
-                 || (solidClip && patch.contains(QStringLiteral("layer3d")))))
-        return {};
+    // Every refusal is above, so nothing to write means it is already so: a success with no undo step.
     if (!any)
-        return std::unexpected(QString());
+        return {};
 
     if (!m_undoSuspended) {
         m_app->pushProjectEdit(before, QStringLiteral("MCP canvas"));

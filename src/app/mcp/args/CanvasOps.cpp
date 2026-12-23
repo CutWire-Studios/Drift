@@ -558,7 +558,7 @@ void addCanvasOps(QList<RegisteredOp> &ops)
     ops.append(makeOp<&McpDispatcher::opSetTransform>({
         .name = "set_transform",
         .toolbox = "canvas",
-        .when = "Position, size, rotate, fade a clip",
+        .when = "Position, size, rotate, fade a clip; motion blur",
         .description = "Set canvas transform. Anchor model: positionX/positionY is where the clip's anchor lands on the canvas "
                        "(project px, 0,0 = top-left; default the canvas centre, which is the clip's centre while the anchor is unset); "
                        "scaleX/scaleY (or `scale` for both) resize the clip about its anchor, 1 = its fit size (frameW x frameH, "
