@@ -113,6 +113,7 @@
 #include "core/edit/MaskSpace.h"
 #include "core/base/CameraEuler.h"
 #include "engine/render3d/scene/SceneCamera3d.h"
+#include "engine/render3d/scene/SceneLights.h"
 #include "engine/tracking/MotionTracking.h"
 #include "core/project/clip/Clip.h"
 #include "core/animation/EasingPresetStore.h"
@@ -164,6 +165,13 @@ private slots:
     void bakeFingerprintTracksSceneLights();
     void newClipsChooseTheirSceneLighting();
     void lightClipsAreEditedAsLights();
+    void addLightSpansTheTimeline();
+    void lightIgnoringClipsIsOneUndoStep();
+    void lightsArePickedAndDraggedInTheViewport();
+    void lightsMoveInsideTheirTransformLayer();
+    void lightsAimAndPlaceAtView();
+    void lightsOverTheLimitWarn();
+    void pasteAttributesCopiesSceneLighting();
     void unsafeProjectIdStaysInItsFolders();
     void bakeFingerprintTracksRangeEdits();
     void bakeFingerprintIgnoresMixAndExportFlags();
@@ -21394,6 +21402,356 @@ void EditorStateTest::lightClipsAreEditedAsLights()
         for (const drift::Clip &c : t.clips)
             QCOMPARE(t.isLightLayer(), drift::isLightClip(c));
     }
+}
+
+namespace {
+
+// A 1000 x 1000 project with a 4 s model that ignores lights on track 0.
+void setUpUnlitModel(AppController &state)
+{
+    state.project()->setResolution(1000, 1000);
+    QList<drift::Track> &tracks = state.project()->tracks();
+    tracks.clear();
+    drift::Track track;
+    track.type = drift::TrackType::Shape;
+    drift::Clip model = boxShape(QStringLiteral("model"), QRectF(0, 0, 100, 100));
+    model.type = drift::ClipType::Model3d;
+    model.layer3d = true;
+    model.timelineDuration = drift::secondsToUs(4.0);
+    track.clips.append(model);
+    tracks.append(track);
+    state.project()->ensureTrackIds();
+    state.setPlayheadSeconds(0.0);
+}
+
+const drift::Clip &clipById(AppController &state, const QString &id)
+{
+    for (const drift::Track &track : state.project()->tracks()) {
+        for (const drift::Clip &clip : track.clips) {
+            if (clip.id == id)
+                return clip;
+        }
+    }
+    Q_UNREACHABLE();
+}
+
+QPointF onEditorView(const PreviewController &preview, const QVector3D &world)
+{
+    const QSizeF canvas(1000, 1000);
+    const QVector4D h = drift::editorViewProjection(preview.currentView(), canvas, drift::defaultSceneCamera(canvas))
+                            .map(QVector4D(world, 1.f));
+    return QPointF(h.x() / h.w(), h.y() / h.w());
+}
+
+drift::PreviewBox lightBoxOf(const PreviewController &preview, int track)
+{
+    for (const drift::PreviewBox &box : preview.lightBoxes(1)) {
+        if (box.track == track)
+            return box;
+    }
+    return {};
+}
+
+} // namespace
+
+void EditorStateTest::addLightSpansTheTimeline()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    setUpUnlitModel(state);
+    QVERIFY(state.hasVisualTrack());
+
+    const QString id = state.addLight();
+    QCOMPARE(state.project()->tracks().size(), 2);
+    QVERIFY(state.project()->tracks().at(0).isLightLayer());
+    QCOMPARE(state.selectedClipData().id, id);
+    QCOMPARE(clipById(state, id).timelineStart, 0);
+    QCOMPARE(clipById(state, id).timelineDuration, drift::secondsToUs(4.0));
+    // The second one lies over the first, on a track of its own.
+    const QString second = state.addLight(1.0);
+    QCOMPARE(state.project()->tracks().size(), 3);
+    QCOMPARE(state.selectedClipData().id, second);
+    QCOMPARE(clipById(state, second).timelineEnd(), drift::secondsToUs(4.0));
+    state.undo();
+    state.undo();
+    QCOMPARE(state.project()->tracks().size(), 1);
+
+    // The settings that are not keyframe tracks.
+    state.addLight();
+    state.setLightType(0, 0, QStringLiteral("directional"));
+    state.setLightColor(0, 0, QStringLiteral("#ff0000"));
+    const ClipView view = state.clipAt(0, 0);
+    QCOMPARE(view.light.type, QStringLiteral("directional"));
+    QCOMPARE(view.light.color, QStringLiteral("#ff0000"));
+    const qsizetype depth = state.undoHistory().size();
+    state.setLightColor(0, 0, QStringLiteral("#ff0000"));
+    QCOMPARE(state.undoHistory().size(), depth);
+    state.undo();
+    QCOMPARE(state.project()->tracks().at(0).clips.at(0).light.color, QColor(Qt::white));
+}
+
+void EditorStateTest::lightIgnoringClipsIsOneUndoStep()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    setUpUnlitModel(state);
+    drift::Track scenes;
+    scenes.type = drift::TrackType::Shape;
+    drift::Clip scene = boxShape(QStringLiteral("scene"), QRectF(0, 0, 100, 100));
+    scene.type = drift::ClipType::Procedural;
+    scene.timelineDuration = drift::secondsToUs(4.0);
+    drift::Clip later = scene;
+    later.id = QStringLiteral("later");
+    later.timelineStart = drift::secondsToUs(6.0);
+    scenes.clips = {scene, later, boxShape(QStringLiteral("flat"), QRectF(0, 0, 10, 10))};
+    scenes.clips[2].timelineStart = drift::secondsToUs(20.0);
+    state.project()->tracks().append(scenes);
+    state.project()->ensureTrackIds();
+
+    state.addLight(0.0, 4.0);
+    QCOMPARE(state.clipsIgnoringLight(0, 0), (QStringList{QStringLiteral("model"), QStringLiteral("scene")}));
+    state.lightIgnoringClips(0, 0);
+    QVERIFY(state.clipsIgnoringLight(0, 0).isEmpty());
+    QCOMPARE(clipById(state, QStringLiteral("model")).sceneLighting, drift::SceneLighting::Replace);
+    QCOMPARE(clipById(state, QStringLiteral("scene")).sceneLighting, drift::SceneLighting::Add);
+    QCOMPARE(clipById(state, QStringLiteral("later")).sceneLighting, drift::SceneLighting::Off);
+    state.undo();
+    QCOMPARE(state.clipsIgnoringLight(0, 0).size(), 2);
+
+    state.setClipSceneLighting(1, 0, QStringLiteral("add"));
+    QCOMPARE(clipById(state, QStringLiteral("model")).sceneLighting, drift::SceneLighting::Add);
+    QCOMPARE(state.clipAt(1, 0).sceneLighting, QStringLiteral("add"));
+    // A flat clip has no such choice.
+    state.setClipSceneLighting(2, 2, QStringLiteral("add"));
+    QCOMPARE(clipById(state, QStringLiteral("flat")).sceneLighting, drift::SceneLighting::Off);
+    QVERIFY(state.clipAt(2, 2).sceneLighting.isEmpty());
+}
+
+void EditorStateTest::lightsArePickedAndDraggedInTheViewport()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    setUpUnlitModel(state);
+    PreviewController &preview = *state.preview();
+    const QString left = state.addLight();
+    const QString right = state.addLight(); // track 0, the first is on track 1 now
+    QVERIFY(preview.lightBoxes(0).isEmpty());
+    preview.setViewport3dOpen(true);
+    state.project()->tracks()[0].clips[0].positionX.setStaticValue(800.0);
+    QCOMPARE(preview.lightBoxes(1).size(), 2);
+    QCOMPARE(preview.lightMarkers(1.0).size(), 2);
+
+    const QVector3D leftAt(250, -250, -1000);
+    const QVector3D rightAt(800, -250, -1000);
+    QPointF at = onEditorView(preview, leftAt);
+    QVERIFY(preview.pickLight(at.x(), at.y(), 10.0));
+    QCOMPARE(state.selectedClipData().id, left);
+    at = onEditorView(preview, rightAt);
+    QVERIFY(preview.pickLight(at.x() + 3.0, at.y(), 10.0));
+    QCOMPARE(state.selectedClipData().id, right);
+    QVERIFY(!preview.pickLight(-5000.0, -5000.0, 10.0));
+    QCOMPARE(state.selectedClipData().id, right);
+
+    // Only the selected light shows its target.
+    for (const drift::SceneLightMarker &marker : preview.lightMarkers(1.0)) {
+        QCOMPARE(marker.selected, marker.track == 0);
+        QCOMPARE(marker.hasTarget, marker.track == 0);
+        QCOMPARE(marker.lines.isEmpty(), marker.track != 0);
+    }
+
+    preview.setGizmoTool(QStringLiteral("move"));
+    preview.setGizmoOrientation(QStringLiteral("global"));
+    const QPointF press = onEditorView(preview, rightAt);
+    const QPointF now = onEditorView(preview, rightAt + QVector3D(-150, 0, 0));
+    state.beginPreviewDrag();
+    preview.applyGizmoDrag(lightBoxOf(preview, 0), QStringLiteral("x"), press.x(), press.y(), now.x(), now.y(), {},
+                           1.0, 1);
+    state.commitPreviewDrag();
+    const auto light = [&] { return drift::lightFromClip(clipById(state, right), 0, QSizeF(1000, 1000)); };
+    QVERIFY2((light().position - QVector3D(650, -250, -1000)).length() < 0.5f, qPrintable(QString::number(light().position.x())));
+    // It still aims at its target.
+    QVERIFY((light().target - QVector3D(500, 500, 0)).length() < 0.01f);
+
+    const QPointF aim = onEditorView(preview, {500, 500, 0}) + QPointF(40, -25);
+    state.beginPreviewDrag();
+    preview.moveLightTarget(0, 0, aim.x(), aim.y());
+    state.commitPreviewDrag();
+    QVERIFY(QLineF(onEditorView(preview, light().target), aim).length() < 0.1);
+    QVERIFY((light().position - QVector3D(650, -250, -1000)).length() < 0.5f);
+    state.undo();
+    QVERIFY((light().target - QVector3D(500, 500, 0)).length() < 0.01f);
+
+    // A light has no size, and a point light no direction.
+    preview.setGizmoTool(QStringLiteral("scale"));
+    QVERIFY(!preview.gizmoGeometry(lightBoxOf(preview, 0), 1.0, 1.0, 1).valid);
+    preview.setGizmoTool(QStringLiteral("rotate"));
+    QVERIFY(preview.gizmoGeometry(lightBoxOf(preview, 0), 1.0, 1.0, 1).valid);
+    state.setLightType(0, 0, QStringLiteral("point"));
+    QVERIFY(!preview.gizmoGeometry(lightBoxOf(preview, 0), 1.0, 1.0, 1).valid);
+}
+
+void EditorStateTest::lightsMoveInsideTheirTransformLayer()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    setUpUnlitModel(state);
+    state.addLight();
+    QList<drift::Track> &tracks = state.project()->tracks();
+    drift::insertTransformTrack(tracks, 0, tracks.at(0).id);
+    state.project()->ensureTrackIds();
+    drift::Clip layer = drift::makeTransformClip(0, drift::secondsToUs(4.0));
+    layer.layer3d = true;
+    layer.rotation.setStaticValue(90.0);
+    layer.scaleX.setStaticValue(0.5);
+    layer.scaleY.setStaticValue(0.5);
+    tracks[0].clips.append(layer);
+    QVERIFY(tracks.at(1).isLightLayer());
+    state.selectClip(1, 0);
+
+    PreviewController &preview = *state.preview();
+    preview.setViewport3dOpen(true);
+    const auto world = [&](const QVector3D &p) { return state.layersOverTrack(1, 0).map(p); };
+    const auto light = [&] { return drift::lightFromClip(tracks.at(1).clips.at(0), 0, QSizeF(1000, 1000)); };
+    // A quarter turn and half the size about the canvas centre.
+    QVERIFY2((world({700, 500, 0}) - QVector3D(500, 600, 0)).length() < 0.01f,
+             qPrintable(QStringLiteral("%1 %2").arg(world({700, 500, 0}).x()).arg(world({700, 500, 0}).y())));
+
+    // What the pointer drags follows it in the world, whatever the layer does.
+    const QVector3D start = world(light().position);
+    const QVector3D wanted = start + QVector3D(0, 60, 0);
+    preview.setGizmoTool(QStringLiteral("move"));
+    preview.setGizmoOrientation(QStringLiteral("global"));
+    const QPointF press = onEditorView(preview, start);
+    const QPointF now = onEditorView(preview, wanted);
+    state.beginPreviewDrag();
+    preview.applyGizmoDrag(lightBoxOf(preview, 1), QStringLiteral("y"), press.x(), press.y(), now.x(), now.y(), {},
+                           1.0, 1);
+    state.commitPreviewDrag();
+    QVERIFY2((world(light().position) - wanted).length() < 0.5f,
+             qPrintable(QStringLiteral("%1 %2 %3").arg(world(light().position).x()).arg(world(light().position).y())
+                            .arg(world(light().position).z())));
+
+    const QPointF aim = onEditorView(preview, world(light().target)) + QPointF(30, 20);
+    state.beginPreviewDrag();
+    preview.moveLightTarget(1, 0, aim.x(), aim.y());
+    state.commitPreviewDrag();
+    QVERIFY(QLineF(onEditorView(preview, world(light().target)), aim).length() < 0.1);
+
+    // Aiming at a clip outside the layer lands on the clip.
+    QVERIFY(state.aimLightAt(1, 0, 2, 0));
+    const QVariantList centre = state.clipWorldCentreAt(2, 0, 0.0);
+    QVERIFY((world(light().target) - QVector3D(centre.at(0).toFloat(), centre.at(1).toFloat(), centre.at(2).toFloat())).length()
+            < 0.05f);
+
+    QVERIFY(preview.placeLightAtView(1, 0));
+    QVERIFY((world(light().position) - drift::editorViewEye(preview.currentView())).length() < 1.f);
+}
+
+void EditorStateTest::lightsAimAndPlaceAtView()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    setUpUnlitModel(state);
+    drift::Clip &model = state.project()->tracks()[0].clips[0];
+    model.positionX.setKeyframe(0, 700.0);
+    model.positionY.setKeyframe(0, 300.0);
+    model.positionZ.setKeyframe(0, 200.0);
+    state.addLight();
+    const auto light = [&] { return drift::lightFromClip(state.project()->tracks().at(0).clips.at(0), 0, QSizeF(1000, 1000)); };
+
+    QCOMPARE(state.lightAimTargets().size(), 1);
+    QVERIFY(state.aimLightAt(0, 0, 1, 0));
+    QVERIFY((light().target - QVector3D(700, 300, 200)).length() < 0.01f);
+    QVERIFY((light().position - QVector3D(250, -250, -1000)).length() < 0.01f);
+    // A free light that is aimed keeps its target from then on.
+    state.setLightAimAtTarget(0, 0, false);
+    QVERIFY(state.aimLightAt(0, 0));
+    QVERIFY(state.project()->tracks().at(0).clips.at(0).aimAtTarget);
+    QVERIFY((light().target - QVector3D(500, 500, 0)).length() < 0.01f);
+
+    PreviewController &preview = *state.preview();
+    preview.setViewport3dOpen(true);
+    QVERIFY(preview.placeLightAtView(0, 0));
+    QVERIFY((light().position - drift::editorViewEye(preview.currentView())).length() < 0.5f);
+    QVERIFY((light().target - preview.currentView().target).length() < 0.5f);
+    state.undo();
+    QVERIFY((light().position - QVector3D(250, -250, -1000)).length() < 0.01f);
+
+    // Every preset leaves the light aimed where it was, and the lit side faces it.
+    for (const char *place : {"front", "left", "right", "top", "back", "camera"}) {
+        QVERIFY2(state.placeLight(0, 0, QString::fromLatin1(place)), place);
+        QVERIFY2((light().target - QVector3D(500, 500, 0)).length() < 0.01f, place);
+        QVERIFY2(QVector3D::dotProduct(light().direction, (light().target - light().position).normalized()) > 0.999f, place);
+    }
+    QVERIFY(!state.placeLight(0, 0, QStringLiteral("below")));
+    state.placeLight(0, 0, QStringLiteral("left"));
+    QVERIFY(light().direction.x() > 0.5f);
+    state.placeLight(0, 0, QStringLiteral("back"));
+    QVERIFY(light().direction.z() < -0.99f);
+
+    state.setLightType(0, 0, QStringLiteral("point"));
+    QVERIFY(!state.aimLightAt(0, 0, 1, 0));
+}
+
+void EditorStateTest::lightsOverTheLimitWarn()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    setUpUnlitModel(state);
+    for (int i = 0; i <= drift::kMaxSceneLights; ++i)
+        state.addLight(0.0, i == 0 ? 2.0 : 4.0);
+    // The first one added is the lowest, and the ninth.
+    const int lowest = drift::kMaxSceneLights;
+    QCOMPARE(state.lightWarnings(lowest, 0).size(), 1);
+    QVERIFY(state.lightWarnings(0, 0).isEmpty());
+    QVERIFY(state.lightWarnings(lowest, 0, 3.0).isEmpty());
+
+    Outliner3dModel *outliner = state.preview()->outliner();
+    int rows = 0;
+    int warned = 0;
+    for (int i = 0; i < outliner->rowCount(); ++i) {
+        const QModelIndex row = outliner->index(i);
+        if (outliner->data(row, Outliner3dModel::GroupRole).toInt() != Outliner3dModel::Lights)
+            continue;
+        ++rows;
+        if (!outliner->data(row, Outliner3dModel::WarningRole).toString().isEmpty()) {
+            ++warned;
+            QCOMPARE(outliner->data(row, Outliner3dModel::TrackRole).toInt(), lowest);
+        }
+    }
+    QCOMPARE(rows, drift::kMaxSceneLights + 1);
+    QCOMPARE(warned, 1);
+
+    // Hiding one above makes room.
+    state.setTrackHidden(0, true);
+    QVERIFY(state.lightWarnings(lowest, 0).isEmpty());
+}
+
+void EditorStateTest::pasteAttributesCopiesSceneLighting()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    setUpUnlitModel(state);
+    QList<drift::Clip> &clips = state.project()->tracks()[0].clips;
+    clips[0].sceneLighting = drift::SceneLighting::Add;
+    clips[0].castShadow = false;
+    drift::Clip scene = boxShape(QStringLiteral("scene"), QRectF(0, 0, 100, 100));
+    scene.type = drift::ClipType::Procedural;
+    scene.timelineStart = drift::secondsToUs(5.0);
+    drift::Clip flat = boxShape(QStringLiteral("flat"), QRectF(0, 0, 100, 100));
+    flat.timelineStart = drift::secondsToUs(12.0);
+    clips.append({scene, flat});
+
+    state.selectClip(0, 0);
+    state.copySelection();
+    state.selectClip(0, 1);
+    state.addToSelection(0, 2);
+    PasteAttributeOptions options;
+    options.transform = true;
+    state.pasteAttributes(options);
+    QCOMPARE(clipById(state, QStringLiteral("scene")).sceneLighting, drift::SceneLighting::Add);
+    QVERIFY(!clipById(state, QStringLiteral("scene")).castShadow);
+    QCOMPARE(clipById(state, QStringLiteral("flat")).sceneLighting, drift::SceneLighting::Off);
 }
 
 void EditorStateTest::bakeFingerprintTracksTransitionsByWindow()
