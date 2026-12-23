@@ -22507,7 +22507,19 @@ If playback stutters, try another.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Use letters, digits or underscores for a new shader name, not an existing one</source>
+        <source>Use letters, digits or underscores for a new file name, not an existing one</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not import %1: unreadable or too large</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Import %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove %1</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -22515,6 +22527,14 @@ If playback stutters, try another.</source>
     <name>ProceduralEditorPanel</name>
     <message>
         <source>Procedural code editor</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Import file</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Images and models (%1)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -22618,15 +22638,47 @@ If playback stutters, try another.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Add a shader pair</source>
+        <source>Add a shader pair or include file</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Shader name</source>
+        <source>File name</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Add</source>
+        <source>Add shader</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add a .vert and .frag pair</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add include</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add a .glsl file that shaders can #include</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Assets</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 · %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove from the package</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Copy an image or .glb model into the package</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Import file into procedural package</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -37144,6 +37196,10 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>High</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Blurs everything that moves in the scene. Shown in exports and while paused, not during playback.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
