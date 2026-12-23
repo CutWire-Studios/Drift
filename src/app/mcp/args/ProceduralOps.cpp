@@ -53,6 +53,13 @@ struct glz::json_schema<drift::mcp::DeleteProceduralArgs>
 };
 
 template <>
+struct glz::json_schema<drift::mcp::SaveProceduralToLibraryArgs>
+{
+    schema id{.description = "User procedural id"};
+    schema overwrite{.description = "Replace a different version the library already has"};
+};
+
+template <>
 struct glz::json_schema<drift::mcp::AddProceduralArgs>
 {
     schema id{.description = "Package id from list_procedurals"};
@@ -97,8 +104,9 @@ void addProceduralOps(QList<RegisteredOp> &ops)
         .name = "list_procedurals",
         .toolbox = "procedural",
         .when = "See installed procedural packages",
-        .description = "Returns {procedurals:[{id, name, description, category, user, shaders:[names], params:[{key, "
-                       "label, type, min, max, default}]}]}. user:true marks packages made with create_procedural.",
+        .description = "Returns {procedurals:[{id, name, description, category, user, scope, shaders:[names], params:[{key, "
+                       "label, type, min, max, default}]}]}. user:true marks packages made with create_procedural; their "
+                       "scope is project (saved in the open project) or library (on this machine, for every project).",
         .readOnly = true,
         .idempotent = true,
     }));
@@ -112,15 +120,18 @@ void addProceduralOps(QList<RegisteredOp> &ops)
                        "Lua log and the driver log per shader, and leave nothing on disk. Returns {id, stats:{meshCount, "
                        "vertexCount, instanceCount, triangleCount, elapsedMs}, log, shaders:{name:{ok, log}}, "
                        "shaderCheck: ok|skipped, warnings?}. id is user.<slug> and works with add_procedural at once. "
+                       "The package is stored in the open project and travels with it; save_procedural_to_library keeps "
+                       "a copy for other projects. "
                        "Not undoable. Do not call scene:camera in main.lua unless the shot must be self-contained: "
                        "leave the script in world mode and frame it with add_camera + set_keyframes (see the guide).",
     }));
     ops.append(makeOp<&McpDispatcher::opUpdateProcedural>({
         .name = "update_procedural",
         .toolbox = "procedural",
-        .when = "Change a My Procedurals package",
+        .when = "Change a user procedural package",
         .description = "Replaces parts of an existing user package by id, keeping the id so clips already using it pick the "
-                       "change up. Omitted manifest and files stay as they are; files and assets overwrite or add, "
+                       "change up. The change stays in the open project: a library package is copied into it first and the "
+                       "library copy is left alone. Omitted manifest and files stay as they are; files and assets overwrite or add, "
                        "remove_files drops shader, .glsl or asset files. edits patches files in place with exact-string replacements, applied in order "
                        "after files (so a small fix does not need the whole script resent): each old must match its "
                        "file exactly once, else the call fails bad_args naming the file and edit index and nothing is "
@@ -140,10 +151,19 @@ void addProceduralOps(QList<RegisteredOp> &ops)
     ops.append(makeOp<&McpDispatcher::opDeleteProcedural>({
         .name = "delete_procedural",
         .toolbox = "procedural",
-        .when = "Remove a My Procedurals package",
-        .description = "Delete a user package. Refuses with in_use when the project has clips of it unless force:true "
+        .when = "Remove a user procedural package",
+        .description = "Delete a user package: the project's copy, or the library's when the project has none. Refuses with in_use when the project has clips of it unless force:true "
                        "(those clips keep their data and render nothing). Not undoable.",
         .destructive = true,
+    }));
+    ops.append(makeOp<&McpDispatcher::opSaveProceduralToLibrary>({
+        .name = "save_procedural_to_library",
+        .toolbox = "procedural",
+        .when = "Keep a project's procedural package for other projects",
+        .description = "Copies a package from the open project to the user's library, where list_procedurals shows it in "
+                       "every project (scope library). Fails exists when the library has a different version, unless "
+                       "overwrite:true. Placing a library package with add_procedural copies it into the project. Not undoable.",
+        .idempotent = true,
     }));
     ops.append(makeOp<&McpDispatcher::opAddProcedural>({
         .name = "add_procedural",

@@ -5,6 +5,7 @@
 #include "engine/gpu/GlRuntime.h"
 #include "engine/packages/procedurals/ProceduralAssets.h"
 #include "engine/packages/procedurals/ProceduralCatalog.h"
+#include "engine/packages/procedurals/ProceduralPackageStore.h"
 #include "engine/procedural/ProceduralEvaluator.h"
 #include "engine/procedural/ProceduralSceneCache.h"
 #include "engine/render3d/procedural/ProceduralClipRenderer.h"
@@ -328,7 +329,7 @@ ProceduralAuthoringService::Result install(const QString &id, const QString &fol
 {
     ProceduralAuthoringService::Result r;
     r.id = id;
-    const QString root = ProceduralAuthoringService::userRoot();
+    const QString root = ProceduralAuthoringService::installRoot();
     const QString target = folder.isEmpty() ? QString() : QDir(root).filePath(folder);
     r.packageDir = target;
 
@@ -471,8 +472,13 @@ QString ProceduralAuthoringService::namedShaderLog(const QString &log, const QSt
 
 QString ProceduralAuthoringService::userRoot()
 {
-    return QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation))
-        .filePath(QStringLiteral("procedurals"));
+    return ProceduralPackageStore::libraryRoot();
+}
+
+QString ProceduralAuthoringService::installRoot()
+{
+    const QString root = activeProceduralRoot();
+    return root.isEmpty() ? userRoot() : root;
 }
 
 QString ProceduralAuthoringService::normalizeSlug(const QString &slug)
@@ -491,8 +497,16 @@ QString ProceduralAuthoringService::packageDirForId(const QString &id)
 
 bool ProceduralAuthoringService::isUserDir(const QString &packageDir)
 {
-    return !packageDir.isEmpty()
-        && QDir::cleanPath(packageDir).startsWith(QDir::cleanPath(userRoot()) + QLatin1Char('/'));
+    return isProjectDir(packageDir)
+        || (!packageDir.isEmpty()
+            && QDir::cleanPath(packageDir).startsWith(QDir::cleanPath(userRoot()) + QLatin1Char('/')));
+}
+
+bool ProceduralAuthoringService::isProjectDir(const QString &packageDir)
+{
+    const QString root = activeProceduralRoot();
+    return !packageDir.isEmpty() && !root.isEmpty()
+        && QDir::cleanPath(packageDir).startsWith(QDir::cleanPath(root) + QLatin1Char('/'));
 }
 
 ProceduralAuthoringService::Result ProceduralAuthoringService::create(const QString &slug, const QJsonObject &manifest,
@@ -506,7 +520,7 @@ ProceduralAuthoringService::Result ProceduralAuthoringService::create(const QStr
         return r;
     }
     const QString id = QStringLiteral("user.") + clean;
-    if (QFileInfo::exists(QDir(userRoot()).filePath(clean)) || hasProcedural(id)) {
+    if (QFileInfo::exists(QDir(installRoot()).filePath(clean)) || hasProcedural(id)) {
         Result r;
         r.id = id;
         failure(&r, "exists", QStringLiteral("%1 already exists - use update_procedural, or pick another slug").arg(id));
@@ -533,8 +547,9 @@ ProceduralAuthoringService::Result ProceduralAuthoringService::update(const QStr
                 QStringLiteral("%1 ships with Drift or an add-on; fork it with create_procedural instead").arg(id));
         return r;
     }
-    return install(id, QFileInfo(QDir::cleanPath(dir)).fileName(), QDir::cleanPath(dir), manifest, files, removeFiles,
-                   assets, canvas, false);
+    // A library package is changed in the project alone: the library copy is other projects' too.
+    const QString folder = ProceduralPackageStore::folderFor(installRoot(), id, QFileInfo(QDir::cleanPath(dir)).fileName());
+    return install(id, folder, QDir::cleanPath(dir), manifest, files, removeFiles, assets, canvas, false);
 }
 
 ProceduralAuthoringService::Result ProceduralAuthoringService::check(const QString &id,
@@ -595,6 +610,41 @@ ProceduralAuthoringService::Result ProceduralAuthoringService::remove(const QStr
         failure(&r, "io_error", QStringLiteral("cannot remove %1").arg(dir));
         return r;
     }
+    reloadProceduralCatalog();
+    r.ok = true;
+    return r;
+}
+
+ProceduralAuthoringService::Result ProceduralAuthoringService::saveToLibrary(const QString &id, bool overwrite)
+{
+    Result r;
+    r.id = id;
+    const QString dir = packageDirForId(id);
+    if (dir.isEmpty()) {
+        failure(&r, "not_found", QStringLiteral("No procedural with id %1 - call list_procedurals").arg(id));
+        return r;
+    }
+    if (!isUserDir(dir)) {
+        failure(&r, "not_user_procedural", QStringLiteral("%1 ships with Drift or an add-on").arg(id));
+        return r;
+    }
+    if (!isProjectDir(dir)) {
+        r.packageDir = dir; // already the library's
+        r.ok = true;
+        return r;
+    }
+    const QString target = QDir(userRoot()).filePath(
+        ProceduralPackageStore::folderFor(userRoot(), id, QFileInfo(dir).fileName()));
+    if (!overwrite && QFileInfo::exists(target) && !ProceduralPackageStore::samePackage(dir, target)) {
+        failure(&r, "exists", QStringLiteral("the library has a different version of %1; pass overwrite:true to replace it").arg(id));
+        return r;
+    }
+    const auto copied = ProceduralPackageStore::copyPackage(dir, userRoot());
+    if (!copied) {
+        failure(&r, "io_error", copied.error());
+        return r;
+    }
+    r.packageDir = *copied;
     reloadProceduralCatalog();
     r.ok = true;
     return r;

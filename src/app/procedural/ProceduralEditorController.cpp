@@ -1,6 +1,7 @@
 #include "app/procedural/ProceduralEditorController.h"
 
 #include "app/editor/AppController.h"
+#include "app/editor/ProjectFileController.h"
 #include "core/project/Project.h"
 #include "engine/platform/AndroidUri.h"
 #include "engine/packages/procedurals/ProceduralCatalog.h"
@@ -84,6 +85,16 @@ ProceduralEditorController::ProceduralEditorController(AppController *app, QObje
     : QObject(parent)
     , m_app(app)
 {
+    if (!m_app)
+        return;
+    // The open package was the previous project's; this one may have another under the same id.
+    connect(m_app->projectFile(), &ProjectFileController::packagesOpened, this, [this] {
+        if (hasProcedural(m_id))
+            loadSource(m_id);
+        else if (!m_id.isEmpty())
+            close();
+        emit catalogChanged();
+    });
 }
 
 bool ProceduralEditorController::dirty() const
@@ -273,6 +284,21 @@ bool ProceduralEditorController::apply()
     afterCatalogChange();
     emit applied(m_id);
     return true;
+}
+
+QString ProceduralEditorController::saveToLibrary(bool overwrite)
+{
+    if (m_id.isEmpty())
+        return {};
+    const ProceduralAuthoringService::Result result = ProceduralAuthoringService::saveToLibrary(m_id, overwrite);
+    if (result.ok) {
+        log(QStringLiteral("info"), tr("%1 saved to the library").arg(m_name));
+        emit catalogChanged();
+    } else if (result.code != QLatin1String("exists")) {
+        log(QStringLiteral("error"), tr("%1 failed: %2").arg(tr("Save to library"), result.message));
+    }
+    emit consoleChanged();
+    return result.ok ? QStringLiteral("ok") : result.code;
 }
 
 bool ProceduralEditorController::check()
@@ -465,9 +491,9 @@ void ProceduralEditorController::afterCatalogChange()
     emit catalogChanged();
     if (!m_app)
         return;
+    m_app->projectFile()->packagesEdited();
     // The inspector derives its parameter rows from the catalog, so it needs a nudge to re-read them.
     QMetaObject::invokeMethod(m_app, "selectedClipDataChanged");
-    m_app->playback()->refreshFrame();
 }
 
 ProceduralLiveReport ProceduralEditorController::live(const QString &clipId) const

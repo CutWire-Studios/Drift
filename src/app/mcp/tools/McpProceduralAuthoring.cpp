@@ -1,6 +1,7 @@
 #include "app/mcp/tools/McpProceduralAuthoring.h"
 
 #include "app/editor/AppController.h"
+#include "app/editor/ProjectFileController.h"
 #include "app/mcp/ViewJson.h"
 #include "app/mcp/protocol/McpJson.h"
 #include "app/procedural/ProceduralAuthoringService.h"
@@ -38,6 +39,14 @@ QSize canvasOf(AppController *controller, std::optional<int> width, std::optiona
     return QSize(qBound(16, w, 8192), qBound(16, h, 8192));
 }
 
+// Packages are saved with the project, so writing one leaves it unsaved.
+QJsonObject edited(AppController *controller, const ProceduralAuthoringService::Result &result)
+{
+    if (result.ok && controller)
+        controller->projectFile()->packagesEdited();
+    return result.toJson();
+}
+
 } // namespace
 
 QJsonObject guide()
@@ -68,22 +77,25 @@ QJsonObject list()
                         {QStringLiteral("category"), pkg.category},
                         {QStringLiteral("shaders"), QJsonArray::fromStringList(pkg.shaders.keys())},
                         {QStringLiteral("params"), params}};
-        if (ProceduralAuthoringService::isUserDir(pkg.packageDir))
+        if (ProceduralAuthoringService::isUserDir(pkg.packageDir)) {
             row.insert(QStringLiteral("user"), true);
+            row.insert(QStringLiteral("scope"), ProceduralAuthoringService::isProjectDir(pkg.packageDir)
+                                                    ? QStringLiteral("project") : QStringLiteral("library"));
+        }
         rows.append(row);
     }
     return ok({{QStringLiteral("procedurals"), rows}});
 }
 
-QJsonObject create(const CreateProceduralArgs &args)
+QJsonObject create(AppController *controller, const CreateProceduralArgs &args)
 {
-    return ProceduralAuthoringService::create(args.slug, QJsonObject::fromVariantMap(args.manifest), args.files,
-                                              canvasOf(nullptr, std::nullopt, std::nullopt),
-                                              args.assets.value_or(QMap<QString, QString>()))
-        .toJson();
+    return edited(controller,
+                  ProceduralAuthoringService::create(args.slug, QJsonObject::fromVariantMap(args.manifest), args.files,
+                                                     canvasOf(nullptr, std::nullopt, std::nullopt),
+                                                     args.assets.value_or(QMap<QString, QString>())));
 }
 
-QJsonObject update(const UpdateProceduralArgs &args)
+QJsonObject update(AppController *controller, const UpdateProceduralArgs &args)
 {
     const QString id = args.id.trimmed();
     QMap<QString, QString> files = args.files.value_or(QMap<QString, QString>());
@@ -113,9 +125,9 @@ QJsonObject update(const UpdateProceduralArgs &args)
     QStringList remove;
     for (const QString &name : args.remove_files.value_or(std::vector<QString>()))
         remove.append(name);
-    return ProceduralAuthoringService::update(id, manifest, files, remove, canvasOf(nullptr, std::nullopt, std::nullopt),
-                                              args.assets.value_or(QMap<QString, QString>()))
-        .toJson();
+    return edited(controller,
+                  ProceduralAuthoringService::update(id, manifest, files, remove, canvasOf(nullptr, std::nullopt, std::nullopt),
+                                                     args.assets.value_or(QMap<QString, QString>())));
 }
 
 QJsonObject source(AppController *controller, const GetProceduralSourceArgs &args)
@@ -151,12 +163,17 @@ QJsonObject remove(AppController *controller, const DeleteProceduralArgs &args)
         e.insert(QStringLiteral("uses"), uses);
         return e;
     }
-    QJsonObject out = ProceduralAuthoringService::remove(id).toJson();
+    QJsonObject out = edited(controller, ProceduralAuthoringService::remove(id));
     if (out.value(QStringLiteral("ok")).toBool()) {
         out.insert(QStringLiteral("deleted"), true);
         out.insert(QStringLiteral("uses"), uses);
     }
     return out;
+}
+
+QJsonObject saveToLibrary(const SaveProceduralToLibraryArgs &args)
+{
+    return ProceduralAuthoringService::saveToLibrary(args.id.trimmed(), args.overwrite.value_or(false)).toJson();
 }
 
 QJsonObject add(AppController *controller, const AddProceduralArgs &args)

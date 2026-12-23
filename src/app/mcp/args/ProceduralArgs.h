@@ -54,6 +54,12 @@ struct DeleteProceduralArgs
     std::optional<bool> force;
 };
 
+struct SaveProceduralToLibraryArgs
+{
+    QString id;
+    std::optional<bool> overwrite;
+};
+
 struct AddProceduralArgs
 {
     QString id;

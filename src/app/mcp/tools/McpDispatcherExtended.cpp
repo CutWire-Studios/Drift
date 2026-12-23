@@ -6199,12 +6199,12 @@ QJsonObject McpDispatcher::opListProcedurals(const ListProceduralsArgs &)
 
 QJsonObject McpDispatcher::opCreateProcedural(const CreateProceduralArgs &args)
 {
-    return procedural::create(args);
+    return procedural::create(m_controller, args);
 }
 
 QJsonObject McpDispatcher::opUpdateProcedural(const UpdateProceduralArgs &args)
 {
-    return procedural::update(args);
+    return procedural::update(m_controller, args);
 }
 
 QJsonObject McpDispatcher::opGetProceduralSource(const GetProceduralSourceArgs &args)
@@ -6215,6 +6215,11 @@ QJsonObject McpDispatcher::opGetProceduralSource(const GetProceduralSourceArgs &
 QJsonObject McpDispatcher::opDeleteProcedural(const DeleteProceduralArgs &args)
 {
     return procedural::remove(m_controller, args);
+}
+
+QJsonObject McpDispatcher::opSaveProceduralToLibrary(const SaveProceduralToLibraryArgs &args)
+{
+    return procedural::saveToLibrary(args);
 }
 
 QJsonObject McpDispatcher::opAddProcedural(const AddProceduralArgs &args)
