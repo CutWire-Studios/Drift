@@ -294,6 +294,7 @@ class AppController : public QObject
     friend class InterchangeController;
     friend class TtsController;
     friend class VoiceLibrary;
+    friend class ProceduralEditorController;
 
     Q_MOC_INCLUDE("app/bin/AssetLibrary.h")
     Q_MOC_INCLUDE("app/online/CloudProviders.h")

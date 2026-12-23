@@ -35,6 +35,7 @@ private slots:
     void migratesSourceLabBinOverride();
     void findsWorkspaceWithPanel();
     void loadsSavedListInTodaysFormat();
+    void renamesSavedSceneMakerOverride();
 
 private:
     QString m_org;
@@ -330,6 +331,19 @@ void WorkspaceStoreTest::findsWorkspaceWithPanel()
     QCOMPARE(store.workspaceWithPanel("sourceViewer"), QStringLiteral("custom-1"));
     store.setActiveId(QStringLiteral("custom-1"));
     QCOMPARE(store.workspaceWithPanel("sourceViewer"), QStringLiteral("custom-1"));
+}
+
+void WorkspaceStoreTest::renamesSavedSceneMakerOverride()
+{
+    QSettings().setValue(
+        "ui/workspaces/list",
+        QStringLiteral(R"([{"builtin":true,"id":"procedural","modified":true,"name":"Procedural",)"
+                       R"("windows":[{"id":"main","root":{"active":0,"panels":[{"type":"preview"}]}}]}])"));
+
+    const WorkspaceStore store;
+    const QVariantMap ws = store.workspace("procedural");
+    QCOMPARE(ws.value("name").toString(), QStringLiteral("3D scene maker"));
+    QVERIFY(ws.value("modified").toBool());
 }
 
 // The list as the old code persisted it: QJsonDocument::Compact of QJsonObject::fromVariantMap, so

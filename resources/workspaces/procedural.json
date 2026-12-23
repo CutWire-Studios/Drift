@@ -1,6 +1,6 @@
 {
   "id": "procedural",
-  "name": "Procedural",
+  "name": "3D scene maker",
   "builtin": true,
   "order": 11,
   "windows": [

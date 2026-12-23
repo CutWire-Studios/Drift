@@ -19,6 +19,8 @@
 #include <QRegularExpression>
 #include <QStandardPaths>
 
+#include <algorithm>
+
 namespace drift {
 namespace {
 
@@ -40,8 +42,8 @@ bool validTextName(const QString &name)
 {
     const QString suffix = QFileInfo(name).suffix().toLower();
     return bareName(name)
-        && (name == QLatin1String("main.lua") || suffix == QLatin1String("vert") || suffix == QLatin1String("frag")
-            || suffix == QLatin1String("glsl"));
+        && (name == QLatin1String("main.lua") || name == ProceduralSceneFile::fileName()
+            || suffix == QLatin1String("vert") || suffix == QLatin1String("frag") || suffix == QLatin1String("glsl"));
 }
 
 bool validAssetName(const QString &name)
@@ -80,6 +82,43 @@ bool checkAssets(const QMap<QString, QString> &assets, ProceduralAuthoringServic
         }
     }
     return true;
+}
+
+// QJsonValue's own comparison tells 1 from 1.0 inside an array or object.
+bool sameJson(const QJsonValue &a, const QJsonValue &b)
+{
+    if (a.isArray() && b.isArray()) {
+        const QJsonArray x = a.toArray();
+        const QJsonArray y = b.toArray();
+        return std::equal(x.begin(), x.end(), y.begin(), y.end(), sameJson);
+    }
+    if (a.isObject() && b.isObject()) {
+        const QJsonObject x = a.toObject();
+        const QJsonObject y = b.toObject();
+        return x.keys() == y.keys()
+            && std::ranges::all_of(x.keys(), [&](const QString &key) { return sameJson(x.value(key), y.value(key)); });
+    }
+    return a == b;
+}
+
+// The part of the change that the scene graph of the package in `dir` owns; empty when there is none.
+QString graphOwned(const QString &dir, const std::optional<QJsonObject> &manifest, const QMap<QString, QString> &files)
+{
+    if (files.contains(ProceduralSceneFile::fileName()))
+        return ProceduralSceneFile::fileName();
+    if (ProceduralSceneFile::state(dir) != ProceduralSceneFile::State::Graph)
+        return {};
+    if (files.contains(QStringLiteral("main.lua")))
+        return QStringLiteral("main.lua");
+    if (!manifest)
+        return {};
+    QFile file(QDir(dir).filePath(QStringLiteral("procedural.json")));
+    const QJsonObject current = file.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(file.readAll()).object() : QJsonObject();
+    for (const QString &key : {QStringLiteral("parameters"), QStringLiteral("texts")}) {
+        if (!sameJson(manifest->value(key), current.value(key)))
+            return QStringLiteral("the manifest's ") + key;
+    }
+    return {};
 }
 
 [[nodiscard]] Expected<> writeFile(const QString &path, const QByteArray &bytes)
@@ -135,6 +174,12 @@ void addDrawState(const ProceduralMeshEntry &entry, QJsonObject *mesh)
     }
     if (state.castShadow != (state.blend != ProceduralDrawState::Blend::Add))
         mesh->insert(QStringLiteral("castShadow"), state.castShadow);
+    if (entry.hasTransform()) {
+        QJsonArray transform;
+        for (const float v : entry.transform)
+            transform.append(double(v));
+        mesh->insert(QStringLiteral("transform"), transform);
+    }
 }
 
 QJsonObject targetJson(const ProceduralTarget &target)
@@ -212,7 +257,8 @@ bool stage(const QString &staging, const QString &base, const QString &id, const
     body.insert(QStringLiteral("id"), id);
 
     for (const QString &name : removeFiles) {
-        if ((!validTextName(name) && !validAssetName(name)) || name == QLatin1String("main.lua")) {
+        if ((!validTextName(name) && !validAssetName(name)) || name == QLatin1String("main.lua")
+            || name == ProceduralSceneFile::fileName()) {
             failure(r, "bad_args", QStringLiteral("remove_files: \"%1\" must be a shader, .glsl or asset file name").arg(name));
             return false;
         }
@@ -224,7 +270,13 @@ bool stage(const QString &staging, const QString &base, const QString &id, const
                     QStringLiteral("files: \"%1\" must be main.lua or a bare .vert / .frag / .glsl file name").arg(it.key()));
             return false;
         }
-        if (const auto written = writeFile(QDir(staging).filePath(it.key()), it.value().toUtf8()); !written) {
+        const QByteArray bytes = it.value().toUtf8();
+        if (it.key() == ProceduralSceneFile::fileName() && bytes.size() > ProceduralSceneFile::kMaxBytes) {
+            failure(r, "bad_args", QStringLiteral("files: scene.json exceeds the %1 KiB limit")
+                                       .arg(ProceduralSceneFile::kMaxBytes / 1024));
+            return false;
+        }
+        if (const auto written = writeFile(QDir(staging).filePath(it.key()), bytes); !written) {
             failure(r, "io_error", written.error());
             return false;
         }
@@ -263,7 +315,7 @@ bool mayRun(const QString &id, const QString &packageDir, ProceduralAuthoringSer
 {
     if (packageDir.isEmpty() || !ProceduralAuthoringService::isProjectDir(packageDir))
         return true;
-    if (ProceduralTrust::isTrusted(ProceduralPackageLoader::loadPackage(packageDir, nullptr, /*hashContent=*/true).contentHash))
+    if (ProceduralTrust::isTrusted(ProceduralPackageLoader::loadPackage(packageDir, nullptr, {}, /*hashContent=*/true).contentHash))
         return true;
     // So that what the user is asked about is what is on disk now.
     if (!proceduralForId(id).codeWithheld)
@@ -278,7 +330,7 @@ bool mayRun(const QString &id, const QString &packageDir, ProceduralAuthoringSer
 QString validate(const QString &dir, QSize canvas, ProceduralAuthoringService::Result *r)
 {
     QString error;
-    const ProceduralPackage pkg = ProceduralPackageLoader::loadPackage(dir, &error, /*hashContent=*/true);
+    const ProceduralPackage pkg = ProceduralPackageLoader::loadPackage(dir, &error, {}, /*hashContent=*/true);
     if (!pkg.valid) {
         failure(r, "bad_manifest", error.isEmpty() ? pkg.errorMessage : error);
         r->errors << r->message;
@@ -295,7 +347,7 @@ QString validate(const QString &dir, QSize canvas, ProceduralAuthoringService::R
     const ProceduralEvalRequest eval = procedural3d::makeEvalRequest(pkg, {}, 0, 30, project, defaultSceneCamera(project), 0, false);
     const ProceduralScene scene = ProceduralEvaluator::evaluate(eval.source, eval.params, eval.time, eval.camera,
                                                                 eval.canvas, eval.budgets, eval.frame, eval.seed,
-                                                                eval.assets);
+                                                                eval.assets, eval.shaders);
     r->luaLog = toList(scene.log);
     r->stats = statsJson(scene);
     if (!scene.ok()) {
@@ -305,16 +357,6 @@ QString validate(const QString &dir, QSize canvas, ProceduralAuthoringService::R
     } else {
         if (scene.meshes.empty())
             r->warnings << QStringLiteral("main.lua added no meshes at t = 0 with default params");
-        for (const ProceduralMeshEntry &entry : scene.meshes) {
-            const QString shader = QString::fromStdString(entry.shader);
-            if (!pkg.shaders.contains(shader)) {
-                const QString text = QStringLiteral("scene:add refers to shader \"%1\" but the package has: %2")
-                                         .arg(shader, QStringList(pkg.shaders.keys()).join(QStringLiteral(", ")));
-                r->errors << text;
-                if (r->code.isEmpty())
-                    failure(r, "lua_error", text);
-            }
-        }
     }
 
     bool compileFailed = false;
@@ -444,6 +486,7 @@ QJsonObject ProceduralAuthoringService::EvaluateResult::toJson() const
     if (!cameraMode.isEmpty())
         o.insert(QStringLiteral("cameraMode"), cameraMode);
     o.insert(QStringLiteral("cameraRead"), cameraRead);
+    o.insert(QStringLiteral("timeRead"), timeRead);
     if (!stats.isEmpty())
         o.insert(QStringLiteral("stats"), stats);
     if (!bounds.isEmpty())
@@ -456,6 +499,8 @@ QJsonObject ProceduralAuthoringService::EvaluateResult::toJson() const
         o.insert(QStringLiteral("passes"), passes);
     if (!output.isEmpty())
         o.insert(QStringLiteral("output"), output);
+    if (!environment.isEmpty())
+        o.insert(QStringLiteral("environment"), environment);
     if (!camera.isEmpty())
         o.insert(QStringLiteral("camera"), camera);
     o.insert(QStringLiteral("log"), QJsonArray::fromStringList(luaLog));
@@ -574,6 +619,12 @@ ProceduralAuthoringService::Result ProceduralAuthoringService::update(const QStr
                 QStringLiteral("%1 ships with Drift or an add-on; fork it with create_procedural instead").arg(id));
         return r;
     }
+    if (const QString owned = graphOwned(dir, manifest, files); !owned.isEmpty()) {
+        failure(&r, "graph_scene",
+                QStringLiteral("%1 of %2 comes from its scene graph: use scene_graph_update to change the graph, or "
+                               "scene_to_script to turn it into a plain script first").arg(owned, id));
+        return r;
+    }
     // A library package is changed in the project alone: the library copy is other projects' too.
     const QString folder = ProceduralPackageStore::folderFor(installRoot(), id, QFileInfo(QDir::cleanPath(dir)).fileName());
     return install(id, folder, QDir::cleanPath(dir), manifest, files, removeFiles, assets, canvas, false);
@@ -611,11 +662,14 @@ ProceduralAuthoringService::Source ProceduralAuthoringService::getSource(const Q
         if (!validTextName(info.fileName()))
             continue;
         QFile f(info.absoluteFilePath());
+        if (info.fileName() == ProceduralSceneFile::fileName() && info.size() > ProceduralSceneFile::kMaxBytes)
+            continue;
         if (f.open(QIODevice::ReadOnly))
             s.files.insert(info.fileName(), QString::fromUtf8(f.readAll()));
     }
     s.assets = proceduralForId(id).assetFiles;
     s.user = isUserDir(dir);
+    s.state = ProceduralSceneFile::state(dir);
     s.ok = true;
     return s;
 }
@@ -716,11 +770,12 @@ ProceduralAuthoringService::EvaluateResult ProceduralAuthoringService::evaluate(
         request.camera.value_or(defaultSceneCamera(project)), request.seed, false);
     const ProceduralScene scene = ProceduralEvaluator::evaluate(eval.source, eval.params, eval.time, eval.camera,
                                                                 eval.canvas, eval.budgets, eval.frame, eval.seed,
-                                                                eval.assets);
+                                                                eval.assets, eval.shaders);
     out.luaLog = toList(scene.log);
     out.errors = toList(scene.errors);
     out.stats = statsJson(scene);
     out.cameraRead = scene.cameraRead;
+    out.timeRead = scene.timeRead;
     out.cameraMode = scene.hasCamera ? QStringLiteral("own") : QStringLiteral("world");
     if (!scene.ok()) {
         out.code = QStringLiteral("lua_error");
@@ -764,12 +819,18 @@ ProceduralAuthoringService::EvaluateResult ProceduralAuthoringService::evaluate(
         out.targets.append(targetJson(target));
     for (const ProceduralPass &pass : scene.passes)
         out.passes.append(passJson(pass));
+    static const char *const kTonemaps[] = {"none", "aces", "agx"};
     if (scene.output.hdr || scene.output.tonemap != ProceduralOutput::Tonemap::None || scene.output.exposure != 1.f) {
         out.output = {{QStringLiteral("hdr"), scene.output.hdr},
+                      {QStringLiteral("linear"), scene.output.linear},
                       {QStringLiteral("tonemap"),
-                       scene.output.tonemap == ProceduralOutput::Tonemap::Aces ? QStringLiteral("aces")
-                                                                              : QStringLiteral("none")},
+                       QString::fromLatin1(kTonemaps[int(scene.output.tonemap)])},
                       {QStringLiteral("exposure"), double(scene.output.exposure)}};
+    }
+    if (scene.environment.rig != ProceduralEnvironment::Rig::Even) {
+        static const char *const kRigs[] = {"", "studio", "three-point", "sunset"};
+        out.environment = {{QStringLiteral("rig"), QString::fromLatin1(kRigs[int(scene.environment.rig)])},
+                           {QStringLiteral("intensity"), double(scene.environment.intensity)}};
     }
     if (scene.hasCamera) {
         const ProceduralSceneCamera &c = scene.camera;

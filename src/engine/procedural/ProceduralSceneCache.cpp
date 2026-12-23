@@ -62,8 +62,6 @@ std::string baseKey(const ProceduralEvalRequest &r)
 {
     std::string k;
     appendString(k, r.sourceHash.empty() ? std::to_string(std::hash<std::string>{}(r.source)) : r.sourceHash);
-    append(k, r.time);
-    append(k, r.frame);
     append(k, r.seed);
     append(k, r.canvas.width);
     append(k, r.canvas.height);
@@ -84,6 +82,14 @@ std::string baseKey(const ProceduralEvalRequest &r)
         for (double d : p.vector)
             append(k, d);
     }
+    return k;
+}
+
+std::string timeKey(const ProceduralEvalRequest &r)
+{
+    std::string k = "|time";
+    append(k, r.time);
+    append(k, r.frame);
     return k;
 }
 
@@ -152,6 +158,7 @@ std::size_t proceduralSceneBytes(const ProceduralScene &scene)
             b += name.size() + v.size() * sizeof(float) + 64;
         for (const auto &[name, ref] : m.textures)
             b += name.size() + ref.size() + 64;
+        b += m.trace.capacity() * sizeof(ProceduralTraceStep);
     }
     for (const std::string &line : scene.log)
         b += line.size() + 32;
@@ -197,29 +204,26 @@ void ProceduralSceneCache::eraseLocked(std::unordered_map<std::string, Entry>::i
     m_entries.erase(it);
 }
 
-void ProceduralSceneCache::insertLocked(const std::string &key, ScenePtr scene, bool cameraRead)
+void ProceduralSceneCache::insertLocked(const std::string &key, ScenePtr scene)
 {
     if (const auto old = m_entries.find(key); old != m_entries.end())
         eraseLocked(old);
     m_lru.push_front(key);
     Entry entry;
-    entry.bytes = scene ? proceduralSceneBytes(*scene) : key.size() + 64;
-    if (scene) {
-        std::unordered_set<std::uint64_t> seen; // a mesh drawn twice is held once
-        for (std::size_t i = 0; i < scene->meshes.size(); ++i) {
-            const std::uint64_t hash = scene->meshHashes[i];
-            if (!hash || !seen.insert(hash).second)
-                continue;
-            entry.meshes.push_back(hash);
-            HeldMesh &held = m_meshes[hash];
-            if (++held.uses == 1) {
-                held.mesh = scene->meshes[i].mesh;
-                m_bytes += held.mesh->byteSize();
-            }
+    entry.bytes = proceduralSceneBytes(*scene);
+    std::unordered_set<std::uint64_t> seen; // a mesh drawn twice is held once
+    for (std::size_t i = 0; i < scene->meshes.size(); ++i) {
+        const std::uint64_t hash = scene->meshHashes[i];
+        if (!hash || !seen.insert(hash).second)
+            continue;
+        entry.meshes.push_back(hash);
+        HeldMesh &held = m_meshes[hash];
+        if (++held.uses == 1) {
+            held.mesh = scene->meshes[i].mesh;
+            m_bytes += held.mesh->byteSize();
         }
     }
     entry.scene = std::move(scene);
-    entry.cameraRead = cameraRead;
     entry.lru = m_lru.begin();
     m_bytes += entry.bytes;
     m_entries.emplace(key, std::move(entry));
@@ -229,30 +233,33 @@ void ProceduralSceneCache::insertLocked(const std::string &key, ScenePtr scene, 
 ProceduralSceneCache::ScenePtr ProceduralSceneCache::evaluate(const ProceduralEvalRequest &request)
 {
     const std::string base = baseKey(request);
+    const std::string time = timeKey(request);
     const std::string camera = cameraKey(request.camera);
-    const std::string full = base + camera;
+    const std::string timed = base + time;
+    const std::string full = timed + camera;
+    // A scene is filed under exactly what its script read. A script may read more at one time or from one
+    // camera than from another, but one that read only these again finds the same and takes the same way,
+    // so whatever is found under any of the four is this request's scene.
+    const auto keyFor = [&](bool timeRead, bool cameraRead) {
+        return base + (timeRead ? time : std::string()) + (cameraRead ? camera : std::string());
+    };
 
     std::unique_lock lock(m_mutex);
     std::shared_ptr<InFlight> mine;
     for (;;) {
-        if (const auto it = m_entries.find(base); it != m_entries.end()) {
-            if (!it->second.cameraRead) {
+        for (const std::string &key : {base, timed, keyFor(false, true), full}) {
+            if (const auto it = m_entries.find(key); it != m_entries.end()) {
                 touchLocked(it->second);
                 ++m_stats.hits;
                 return it->second.scene;
             }
-            if (const auto jt = m_entries.find(full); jt != m_entries.end()) {
-                touchLocked(it->second);
-                touchLocked(jt->second);
-                ++m_stats.hits;
-                return jt->second.scene;
-            }
         }
-        const auto flying = m_inflight.find(base);
+        // By time, though the scene may turn out not to depend on it: other times must not wait for that.
+        const auto flying = m_inflight.find(timed);
         if (flying == m_inflight.end()) {
             mine = std::make_shared<InFlight>();
             mine->fullKey = full;
-            m_inflight.emplace(base, mine);
+            m_inflight.emplace(timed, mine);
             break;
         }
         // Someone is evaluating this key. If the script ignores the camera its result is ours too;
@@ -270,7 +277,7 @@ ProceduralSceneCache::ScenePtr ProceduralSceneCache::evaluate(const ProceduralEv
     try {
         scene = std::make_shared<ProceduralScene>(ProceduralEvaluator::evaluate(
             request.source, request.params, request.time, request.camera, request.canvas, request.budgets,
-            request.frame, request.seed, request.assets));
+            request.frame, request.seed, request.assets, request.shaders));
     } catch (const std::exception &e) {
         scene = std::make_shared<ProceduralScene>();
         scene->errors.push_back(std::string("evaluation failed: ") + e.what());
@@ -288,17 +295,11 @@ ProceduralSceneCache::ScenePtr ProceduralSceneCache::evaluate(const ProceduralEv
             duplicates.push_back(std::exchange(scene->meshes[i].mesh, held->second.mesh));
     }
     ScenePtr result = std::move(scene);
-    if (!failedOnTime(*result)) {
-        if (result->cameraRead) {
-            insertLocked(base, nullptr, true);
-            insertLocked(full, result, true);
-        } else {
-            insertLocked(base, result, false);
-        }
-    }
+    if (!failedOnTime(*result))
+        insertLocked(keyFor(result->timeRead, result->cameraRead), result);
     mine->result = result;
     mine->done = true;
-    m_inflight.erase(base);
+    m_inflight.erase(timed);
     m_done.notify_all();
     return result;
 }

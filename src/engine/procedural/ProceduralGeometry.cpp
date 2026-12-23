@@ -217,7 +217,7 @@ GeoState *geo(lua_State *L)
 {
     const char *msg = lua_pushfstring(L, "%s budget exceeded (%I of %I)", what, lua_Integer(have), lua_Integer(limit));
     if (LuaSandbox *sb = LuaSandbox::from(L))
-        sb->abort(msg);
+        sb->abort(L, msg);
     for (;;)
         lua_error(L);
 }
@@ -1713,6 +1713,16 @@ int meshCount(lua_State *L)
     return 2;
 }
 
+int meshTopology(lua_State *L)
+{
+    switch (checkMesh(L, 1)->data->topology) {
+    case ProceduralMesh::Topology::Triangles: lua_pushliteral(L, "triangles"); break;
+    case ProceduralMesh::Topology::Lines: lua_pushliteral(L, "lines"); break;
+    case ProceduralMesh::Topology::Points: lua_pushliteral(L, "points"); break;
+    }
+    return 1;
+}
+
 int meshToString(lua_State *L)
 {
     lua_pushfstring(L, "mesh[%I vertices]", lua_Integer(checkMesh(L, 1)->data->vertexCount()));
@@ -1783,6 +1793,11 @@ void checkProceduralVertices(lua_State *L, std::size_t count)
     needVertices(L, count);
 }
 
+void chargeProceduralBytes(lua_State *L, std::size_t bytes)
+{
+    chargeBytes(L, bytes);
+}
+
 void registerProceduralGeometry(lua_State *L, GeometryLimits *limits)
 {
     auto *state = static_cast<GeoState *>(lua_newuserdatauv(L, sizeof(GeoState), 0));
@@ -1793,7 +1808,7 @@ void registerProceduralGeometry(lua_State *L, GeometryLimits *limits)
     static const luaL_Reg meshMethods[] = {
         {"transform", meshTransform}, {"set", meshSet}, {"get", meshGet}, {"displace", meshDisplace},
         {"recomputeNormals", meshRecomputeNormals}, {"bounds", meshBounds}, {"instances", meshInstances},
-        {"copy", meshCopy}, {"count", meshCount}, {nullptr, nullptr}};
+        {"copy", meshCopy}, {"count", meshCount}, {"topology", meshTopology}, {nullptr, nullptr}};
     luaL_newmetatable(L, kMeshMT);
     lua_newtable(L);
     setFuncs(L, meshMethods);

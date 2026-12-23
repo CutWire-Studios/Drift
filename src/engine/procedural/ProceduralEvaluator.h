@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -75,11 +76,13 @@ public:
     // Runs `source` in a fresh sandboxed Lua state on the calling thread. Never throws; a Lua error,
     // timeout or budget overflow yields an error scene (no meshes, `errors` populated).
     // `t` is clip source time in seconds. Equal inputs give identical scenes. `assets` are the package's
-    // images and models; without them every file the script names is unknown.
+    // images and models; without them every file the script names is unknown. `shaders` are the names of
+    // its shader pairs, the only ones scene:add takes beside the built-in materials; unset takes any.
     static ProceduralScene evaluate(const std::string &source, const ProceduralParams &params, double t,
                                     const ProceduralCameraInput &camera, const ProceduralCanvas &canvas,
                                     const ProceduralBudgets &budgets, int frame = 0, std::int64_t seed = 0,
-                                    const std::shared_ptr<const ProceduralAssetSet> &assets = nullptr);
+                                    const std::shared_ptr<const ProceduralAssetSet> &assets = nullptr,
+                                    const std::optional<std::vector<std::string>> &shaders = std::nullopt);
 };
 
 } // namespace drift

@@ -573,7 +573,7 @@ drift::ProceduralClipResult AppController::addProceduralClip(const QString &pack
     drift::ProceduralClipResult out;
     const drift::ProceduralPackage package = proceduralForId(packageId);
     if (!package.valid) {
-        out.error = tr("unknown procedural package");
+        out.error = tr("unknown 3D scene package");
         return out;
     }
     for (const drift::KeyValueEntry &param : opts.params) {
@@ -630,8 +630,8 @@ drift::ProceduralClipResult AppController::addProceduralClip(const QString &pack
     track.clips.append(clip);
     const int newClipIndex = track.clips.size() - 1;
     m_projectFile->adoptUsedPackages(m_project);
-    pushProjectEdit(before, tr("Procedural clip added"));
-    finishEdit(tr("Procedural clip added"));
+    pushProjectEdit(before, tr("3D scene added"));
+    finishEdit(tr("3D scene added"));
     selectClip(target, newClipIndex);
 
     out.ok = true;
@@ -678,8 +678,8 @@ bool AppController::setProceduralPackage(int trackIndex, int clipIndex, const QS
             it = clip.procedural.paramKeyframes.erase(it);
     }
     m_projectFile->adoptUsedPackages(m_project);
-    pushProjectEdit(before, tr("Change procedural"));
-    finishEdit(tr("Procedural changed"));
+    pushProjectEdit(before, tr("Change 3D scene package"));
+    finishEdit(tr("3D scene package changed"));
     return true;
 }
 
@@ -703,8 +703,8 @@ bool AppController::setProceduralParam(int trackIndex, int clipIndex, const QStr
     clip.procedural.parameters.insert(key, newValue);
     if (clip.procedural.parameters == was.parameters && clip.procedural.paramKeyframes == was.paramKeyframes)
         return true;
-    pushProjectEdit(before, tr("Edit procedural"));
-    finishEdit(tr("Procedural updated"));
+    pushProjectEdit(before, tr("Edit 3D scene"));
+    finishEdit(tr("3D scene updated"));
     return true;
 }
 
@@ -725,8 +725,8 @@ bool AppController::setProceduralVec2Param(int trackIndex, int clipIndex, const 
     const drift::Project before = m_project;
     clip.procedural.parameters.insert(key + QLatin1String(".x"), std::clamp(x, spec->min, spec->max));
     clip.procedural.parameters.insert(key + QLatin1String(".y"), std::clamp(y, spec->min, spec->max));
-    pushProjectEdit(before, tr("Edit procedural"));
-    finishEdit(tr("Procedural updated"));
+    pushProjectEdit(before, tr("Edit 3D scene"));
+    finishEdit(tr("3D scene updated"));
     return true;
 }
 
@@ -784,8 +784,8 @@ bool AppController::setProceduralColorParam(int trackIndex, int clipIndex, const
 
     const drift::Project before = m_project;
     clip.procedural.parameters.insert(key, stored);
-    pushProjectEdit(before, tr("Edit procedural"));
-    finishEdit(tr("Procedural updated"));
+    pushProjectEdit(before, tr("Edit 3D scene"));
+    finishEdit(tr("3D scene updated"));
     return true;
 }
 

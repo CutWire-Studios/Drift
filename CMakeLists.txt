@@ -908,6 +908,8 @@ add_library(driftprocedural ${DRIFT_LIB_TYPE}
     src/engine/procedural/ProceduralEvaluator.h
     src/engine/procedural/ProceduralEvaluator.cpp
     src/engine/procedural/ProceduralCamera.h
+    src/engine/procedural/ProceduralMaterials.h
+    src/engine/procedural/ProceduralMaterials.cpp
     src/engine/procedural/ProceduralSceneCache.h
     src/engine/procedural/ProceduralSceneCache.cpp
     src/engine/procedural/ProceduralDiagnostics.h
@@ -917,6 +919,25 @@ add_library(driftprocedural ${DRIFT_LIB_TYPE}
 )
 target_include_directories(driftprocedural PUBLIC src)
 target_link_libraries(driftprocedural PUBLIC drift_lua)
+
+# The document, node registry, edit operations and Lua compiler behind the 3D scene graph. Static so
+# that driftapp and the graph UI in drift can both link it.
+add_library(driftscenegraph STATIC
+    src/app/scenegraph/SceneNodeDef.h
+    src/app/scenegraph/SceneDoc.h
+    src/app/scenegraph/SceneDoc.cpp
+    src/app/scenegraph/SceneRegistry.h
+    src/app/scenegraph/SceneRegistry.cpp
+    src/app/scenegraph/SceneOps.h
+    src/app/scenegraph/SceneOps.cpp
+    src/app/scenegraph/SceneEmit.h
+    src/app/scenegraph/SceneEmit.cpp
+    src/app/scenegraph/SceneCompiler.h
+    src/app/scenegraph/SceneCompiler.cpp
+)
+set_target_properties(driftscenegraph PROPERTIES POSITION_INDEPENDENT_CODE ON)
+target_include_directories(driftscenegraph PUBLIC src)
+target_link_libraries(driftscenegraph PUBLIC Qt6::Core driftcore driftprocedural)
 
 add_library(driftforge ${DRIFT_LIB_TYPE}
     src/app/forge/doc/ForgeDoc.cpp
@@ -1069,12 +1090,16 @@ add_library(driftengine ${DRIFT_LIB_TYPE}
     src/engine/packages/procedurals/ProceduralPackageLoader.cpp
     src/engine/packages/procedurals/ProceduralIncludes.h
     src/engine/packages/procedurals/ProceduralIncludes.cpp
+    src/engine/packages/procedurals/ProceduralMaterialShaders.h
+    src/engine/packages/procedurals/ProceduralMaterialShaders.cpp
     src/engine/packages/procedurals/ProceduralAssets.h
     src/engine/packages/procedurals/ProceduralAssets.cpp
     src/engine/packages/procedurals/ProceduralCatalog.h
     src/engine/packages/procedurals/ProceduralCatalog.cpp
     src/engine/packages/procedurals/ProceduralPackageStore.h
     src/engine/packages/procedurals/ProceduralPackageStore.cpp
+    src/engine/packages/procedurals/ProceduralSceneFile.h
+    src/engine/packages/procedurals/ProceduralSceneFile.cpp
     src/engine/packages/procedurals/ProceduralTrust.h
     src/engine/packages/procedurals/ProceduralTrust.cpp
     src/engine/packages/animations/AnimationCatalog.h
@@ -4084,6 +4109,7 @@ drift_target_warnings(driftengine CONVERSION)
 drift_target_warnings(driftprocedural CONVERSION)
 drift_target_warnings(driftaudiodsp CONVERSION OWN_SOURCES)
 drift_target_warnings(driftforge)
+drift_target_warnings(driftscenegraph CONVERSION)
 drift_target_warnings(driftsurfaces)
 drift_target_warnings(driftapp)
 drift_target_warnings(drift)

@@ -8,6 +8,7 @@
 #include "core/edit/TimelineOps.h"
 #include "core/project/Project.h"
 #include "engine/packages/procedurals/ProceduralCatalog.h"
+#include "engine/procedural/ProceduralMaterials.h"
 #include "engine/render3d/scene/SceneCamera3d.h"
 
 #include <QFile>
@@ -37,6 +38,19 @@ QSize canvasOf(AppController *controller, std::optional<int> width, std::optiona
     const int w = width.value_or(controller ? controller->project()->width() : 1920);
     const int h = height.value_or(controller ? controller->project()->height() : 1080);
     return QSize(qBound(16, w, 8192), qBound(16, h, 8192));
+}
+
+// As a script writes it: a number, or a list for a vector.
+QJsonValue uniformJson(const float *values, int count)
+{
+    // Through the shortest decimal, or 0.3f would read 0.30000001192092896.
+    const auto number = [](float v) { return QString::number(double(v), 'g', 6).toDouble(); };
+    if (count == 1)
+        return number(values[0]);
+    QJsonArray out;
+    for (int i = 0; i < count; ++i)
+        out.append(number(values[i]));
+    return out;
 }
 
 // Packages are saved with the project, so writing one leaves it unsaved.
@@ -89,6 +103,39 @@ QJsonObject list()
         rows.append(row);
     }
     return ok({{QStringLiteral("procedurals"), rows}});
+}
+
+QJsonObject materialPresets()
+{
+    QJsonArray materials;
+    for (const ProceduralMaterial &material : proceduralMaterials()) {
+        QJsonArray params;
+        for (const ProceduralMaterialParam &param : material.params) {
+            QJsonObject row{{QStringLiteral("key"), QString::fromLatin1(param.name)},
+                            {QStringLiteral("type"), param.components == 0   ? QStringLiteral("texture")
+                                                     : param.components == 1 ? QStringLiteral("float")
+                                                     : param.components == 3 ? QStringLiteral("vec3")
+                                                                             : QStringLiteral("color")},
+                            {QStringLiteral("description"), QString::fromLatin1(param.description)}};
+            if (param.components > 0)
+                row.insert(QStringLiteral("default"), uniformJson(param.value.data(), param.components));
+            params.append(row);
+        }
+        materials.append(QJsonObject{{QStringLiteral("name"), QString::fromLatin1(material.name)},
+                                     {QStringLiteral("description"), QString::fromLatin1(material.description)},
+                                     {QStringLiteral("params"), params}});
+    }
+    QJsonArray presets;
+    for (const ProceduralMaterialPreset &preset : proceduralMaterialPresets()) {
+        QJsonObject values;
+        for (const auto &[name, value] : preset.values)
+            values.insert(QString::fromLatin1(name), uniformJson(value.data(), int(value.size())));
+        presets.append(QJsonObject{{QStringLiteral("name"), QString::fromLatin1(preset.name)},
+                                   {QStringLiteral("description"), QString::fromLatin1(preset.description)},
+                                   {QStringLiteral("material"), QString::fromLatin1(preset.material)},
+                                   {QStringLiteral("values"), values}});
+    }
+    return ok({{QStringLiteral("presets"), presets}, {QStringLiteral("materials"), materials}});
 }
 
 QJsonObject create(AppController *controller, const CreateProceduralArgs &args)
@@ -148,6 +195,7 @@ QJsonObject source(AppController *controller, const GetProceduralSourceArgs &arg
         assets.append(QJsonObject{{QStringLiteral("name"), asset.name}, {QStringLiteral("size"), asset.size}});
     QJsonObject reply{{QStringLiteral("id"), id},
                       {QStringLiteral("user"), src.user},
+                      {QStringLiteral("state"), ProceduralSceneFile::stateName(src.state)},
                       {QStringLiteral("manifest"), src.manifest},
                       {QStringLiteral("files"), files},
                       {QStringLiteral("assets"), assets}};

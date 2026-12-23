@@ -95,11 +95,22 @@ struct ProceduralPass
     std::array<float, 4> clear{0, 0, 0, 0};
 };
 
+// What <drift/lighting.glsl> gives for the light from all around. Formulas, no images.
+struct ProceduralEnvironment
+{
+    // The numbers are the shader's. Even is the dim grey a scene has without scene:environment.
+    enum class Rig { Even = 0, Studio = 1, ThreePoint = 2, Sunset = 3 };
+
+    Rig rig = Rig::Even;
+    float intensity = 1.f;
+};
+
 struct ProceduralOutput
 {
-    enum class Tonemap { None, Aces };
+    enum class Tonemap { None, Aces, Agx };
 
-    bool hdr = false;
+    bool hdr = false;    // always set with `linear`
+    bool linear = false; // the buffers hold linear light and the last step encodes it as sRGB
     Tonemap tonemap = Tonemap::None;
     float exposure = 1.f;
 };
@@ -117,17 +128,33 @@ struct ProceduralDrawState
     bool castShadow = true; // the script default is false for Blend::Add
 };
 
+inline constexpr std::array<float, 16> kProceduralIdentity{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+
+// One editor node an entry's mesh came through (scene:add's `trace`).
+struct ProceduralTraceStep
+{
+    std::string node;
+    bool hasMatrix = false; // the node moved the mesh by `matrix`
+    std::array<float, 16> matrix = kProceduralIdentity;
+};
+
 struct ProceduralMeshEntry
 {
     std::shared_ptr<const ProceduralMesh> mesh;
-    std::string shader; // basename of a vert/frag pair in the package
+    std::string shader; // basename of a vert/frag pair in the package, or a built-in material ("drift.pbr")
     // Each uniform is 1, 2, 3, 4 or 16 floats (float/vecN/mat4); the shader declares the type.
     std::map<std::string, std::vector<float>> uniforms;
     // Sampler name to what it reads: a package image ("hull.png"), an image inside a model
     // ("ship.glb#3"), or a target ("@name", "@name.depth", "@main", "@main.depth").
     std::map<std::string, std::string> textures;
     ProceduralDrawState state;
+    // Column-major and affine (the last row is 0, 0, 0, 1). Applied after the instance matrices and before
+    // the clip's own placement; not part of the mesh, so changing it uploads nothing.
+    std::array<float, 16> transform = kProceduralIdentity;
+    // Newest first. For the editor alone: it changes nothing that is drawn.
+    std::vector<ProceduralTraceStep> trace;
 
+    bool hasTransform() const { return transform != kProceduralIdentity; }
     std::size_t instanceCount() const { return mesh ? mesh->instanceCount() : 0; }
 };
 
@@ -150,6 +177,7 @@ struct ProceduralScene
     std::vector<ProceduralTarget> targets;
     std::vector<ProceduralPass> passes; // in declaration order; the evaluator has checked every name
     ProceduralOutput output;
+    ProceduralEnvironment environment;
 
     // World-space bounds over every mesh including instance transforms; empty scenes have valid == false.
     bool aabbValid = false;
@@ -163,6 +191,8 @@ struct ProceduralScene
     // True when the script read any field of the `camera` global; the scene cache keys on the camera
     // matrices only then.
     bool cameraRead = false;
+    // The same for `time` and `frame`: without it the scene is the one for every time.
+    bool timeRead = false;
 
     // Content hash per mesh (parallel to `meshes`), filled by ProceduralSceneCache so the GL side
     // can key its buffer cache without rehashing every frame. Empty for a scene built elsewhere.

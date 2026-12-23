@@ -143,7 +143,7 @@ PanelFrame {
         { id: "vector", label: qsTr("Motion"), icon: Theme.icons.layers, group: 0, body: qsTr("Edit the animated vector graphic."), needs: ["vector"] },
         { id: "model3d", label: qsTr("3D Model"), icon: Theme.icons.box, group: 0, body: qsTr("Position and light the 3D model."), needs: ["model3d"] },
         { id: "pdf", label: qsTr("PDF"), icon: Theme.icons.fileText, group: 0, body: qsTr("Choose the pages to show."), needs: ["pdf"] },
-        { id: "procedural", label: qsTr("Procedural"), icon: Theme.icons.box, group: 0, body: qsTr("Adjust the generated visual."), needs: ["procedural"] },
+        { id: "procedural", label: qsTr("3D scene"), icon: Theme.icons.box, group: 0, body: qsTr("Adjust the generated visual."), needs: ["procedural"] },
         { id: "generator", label: qsTr("Generator"), icon: Theme.icons.asterism, group: 0, body: qsTr("Adjust the generated picture."), needs: ["generator"] },
         { id: "subtitles", label: qsTr("Subtitles"), icon: Theme.icons.captions, group: 0, body: qsTr("Edit caption lines and their timing."), needs: ["subtitle"] },
         { id: "captions", label: qsTr("Captions"), icon: Theme.icons.sparkles, group: 0, body: qsTr("Pick an animated caption style."), needs: ["subtitle"] },

@@ -1,5 +1,7 @@
 #include "engine/procedural/LuaSandbox.h"
 
+#include <algorithm>
+#include <cctype>
 #include <cstdlib>
 #include <cstring>
 
@@ -9,6 +11,7 @@ namespace {
 
 constexpr int kHookInterval = 1000;
 constexpr std::size_t kMaxLogLineChars = 1024;
+constexpr const char *kMemoryLimit = "script exceeded the memory limit";
 
 void rethrowIfDead(lua_State *L)
 {
@@ -17,8 +20,58 @@ void rethrowIfDead(lua_State *L)
         return;
     if (sb->aborted())
         luaL_error(L, "%s", sb->abortReason().c_str());
-    if (sb->memoryExceeded())
-        luaL_error(L, "script exceeded the memory limit");
+    if (sb->memoryExceeded()) {
+        sb->abort(L, kMemoryLimit);
+        luaL_error(L, "%s", kMemoryLimit);
+    }
+}
+
+// luaL_traceback for a script that is out of time or memory: it takes nothing from Lua's heap, and
+// neither a deep stack nor a long name makes it long.
+std::string boundedTraceback(lua_State *L)
+{
+    constexpr int kDeepest = 4096;
+    constexpr int kFirst = 10;
+    constexpr int kLast = 11;
+    lua_Debug ar;
+    int levels = 0; // or kDeepest - 1 for that many and more
+    for (int step = kDeepest / 2; step > 0; step /= 2) {
+        if (lua_getstack(L, levels + step - 1, &ar))
+            levels += step;
+    }
+    const bool cut = levels >= kDeepest - 1;
+
+    std::string out = "\nstack traceback:";
+    for (int level = 0; level < levels; ++level) {
+        if (level == kFirst && levels > kFirst + kLast) {
+            out += "\n\t...";
+            if (cut)
+                break;
+            level = levels - kLast;
+        }
+        if (!lua_getstack(L, level, &ar))
+            break;
+        lua_getinfo(L, "Slnt", &ar);
+        out += std::string("\n\t") + ar.short_src + ':';
+        if (ar.currentline > 0)
+            out += std::to_string(ar.currentline) + ':';
+        out += " in ";
+        const std::size_t length = ar.name ? strnlen(ar.name, 65) : 0;
+        const bool readable = length > 0 && length < 65 && std::all_of(ar.name, ar.name + length, [](unsigned char c) {
+            return c == '_' || std::isalnum(c);
+        });
+        if (readable && *ar.namewhat)
+            out += std::string(ar.namewhat) + " '" + ar.name + '\'';
+        else if (*ar.what == 'm')
+            out += "main chunk";
+        else if (*ar.what != 'C')
+            out += std::string("function <") + ar.short_src + ':' + std::to_string(ar.linedefined) + '>';
+        else
+            out += '?';
+        if (ar.istailcall)
+            out += "\n\t(...tail calls...)";
+    }
+    return out;
 }
 
 // pcall/xpcall must not be able to swallow the deadline or a budget error: without this a script
@@ -92,6 +145,8 @@ int sandboxPrint(lua_State *L)
 
 int messageHandler(lua_State *L)
 {
+    if (const LuaSandbox *sb = LuaSandbox::from(L); sb && sb->aborted())
+        return 1; // run() has the reason and the place
     const char *msg = lua_tostring(L, 1);
     if (!msg) {
         if (luaL_callmeta(L, 1, "__tostring") && lua_type(L, -1) == LUA_TSTRING)
@@ -140,8 +195,14 @@ void *LuaSandbox::allocate(void *ud, void *ptr, std::size_t osize, std::size_t n
         return nullptr;
     }
     if (nsize > old && a->used + (nsize - old) > a->cap) {
+        // Refusing makes Lua throw an error that no longer knows its line. So a small excess is granted
+        // and the hook raises the error at the next instruction; lua_sethook may be called from
+        // anywhere, a signal handler included. What does not fit the reserve is refused.
+        if (!a->exceeded && a->L)
+            lua_sethook(a->L, &LuaSandbox::hook, LUA_MASKCOUNT, 1);
         a->exceeded = true;
-        return nullptr;
+        if (!a->L || a->used + (nsize - old) > a->cap + a->reserve)
+            return nullptr;
     }
     void *p = std::realloc(ptr, nsize); // NOLINT(cppcoreguidelines-no-malloc): lua_Alloc contract is realloc/free
     if (!p)
@@ -155,9 +216,11 @@ void LuaSandbox::hook(lua_State *L, lua_Debug *)
     LuaSandbox *sb = from(L);
     if (!sb)
         return;
+    if (!sb->m_aborted && sb->m_alloc.exceeded)
+        sb->abort(L, kMemoryLimit);
     if (!sb->m_aborted && std::chrono::steady_clock::now() > sb->m_deadline) {
         sb->m_deadlineHit = true;
-        sb->abort("script exceeded the time limit");
+        sb->abort(L, "script exceeded the time limit");
     }
     if (sb->m_aborted)
         luaL_error(L, "%s", sb->m_abortReason.c_str());
@@ -167,6 +230,7 @@ LuaSandbox::LuaSandbox(const Limits &limits)
     : m_limits(limits)
 {
     m_alloc.cap = limits.memoryBytes;
+    m_alloc.reserve = limits.memoryBytes / 8;
     m_L = lua_newstate(&LuaSandbox::allocate, &m_alloc);
     *static_cast<LuaSandbox **>(lua_getextraspace(m_L)) = this;
 
@@ -195,12 +259,14 @@ LuaSandbox::LuaSandbox(const Limits &limits)
     lua_setglobal(L, "print");
 
     lua_sethook(L, &LuaSandbox::hook, LUA_MASKCOUNT, kHookInterval);
+    m_alloc.L = L;
     m_deadline = std::chrono::steady_clock::now() + m_limits.deadline;
 }
 
 LuaSandbox::~LuaSandbox()
 {
     if (m_L) {
+        m_alloc.L = nullptr;
         lua_sethook(m_L, nullptr, 0, 0);
         lua_close(m_L);
     }
@@ -219,21 +285,22 @@ bool LuaSandbox::run(const std::string &source, const char *chunkName, std::stri
 
     if (error) {
         if (m_aborted)
-            *error = m_abortReason;
+            *error = m_abortReason + m_abortTrace;
         else if (m_alloc.exceeded)
-            *error = "script exceeded the memory limit";
+            *error = kMemoryLimit;
         else
             *error = lua_tostring(L, -1) ? lua_tostring(L, -1) : "unknown error";
     }
     return false;
 }
 
-void LuaSandbox::abort(const std::string &reason)
+void LuaSandbox::abort(lua_State *L, const std::string &reason)
 {
     if (m_aborted)
         return;
     m_aborted = true;
     m_abortReason = reason;
+    m_abortTrace = boundedTraceback(L);
 }
 
 void LuaSandbox::appendLog(const std::string &line)

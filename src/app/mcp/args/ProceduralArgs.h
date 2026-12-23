@@ -17,6 +17,8 @@ struct ProceduralAuthoringGuideArgs {};
 
 struct ListProceduralsArgs {};
 
+struct ListMaterialPresetsArgs {};
+
 struct CreateProceduralArgs
 {
     QString slug;

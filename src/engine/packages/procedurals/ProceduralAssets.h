@@ -10,7 +10,8 @@
 #include <memory>
 
 // The decoded side of a package's asset files. Thread-safe; everything is cached by the package's
-// sourceHash, so the first call for a revision reads from disk and later ones do not.
+// assetHash, so the files are read once, however often the script changes. A failure is cached by
+// sourceHash instead: a file can be missing only because the package is just being replaced.
 namespace drift {
 
 #if defined(Q_OS_ANDROID) || defined(Q_OS_WASM)

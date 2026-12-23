@@ -22,7 +22,7 @@ struct glz::json_schema<drift::mcp::CreateProceduralArgs>
 {
     schema slug{.description = "a-z, 0-9, _ (max 48); the id becomes user.<slug>"};
     schema manifest{.description = "procedural.json body (displayName, description, category, parameters, maxVertices, maxInstances); id is set for you"};
-    schema files{.description = "{\"main.lua\": \"<Lua>\", \"lit.vert\": \"<GLSL>\", \"lit.frag\": \"<GLSL>\"} - every shader needs both halves; "
+    schema files{.description = "{\"main.lua\": \"<Lua>\", \"lit.vert\": \"<GLSL>\", \"lit.frag\": \"<GLSL>\"} - main.lua alone is enough with the built-in materials; every shader needs both halves; "
                                ".glsl files are for #include \"name.glsl\""};
     schema assets{.description = "Images (.png .jpg .jpeg .webp) and .glb models to copy in, as "
                                 "{\"hull.png\": \"/absolute/path\"}"};
@@ -100,7 +100,7 @@ void addProceduralOps(QList<RegisteredOp> &ops)
         .toolbox = "procedural",
         .when = "How to write a procedural 3D package",
         .description = "Read before create_procedural. Returns {guide} - the full authoring guide (docs/procedural.md): "
-                       "package layout and manifest, the Lua API, budgets, the shader contract with both camera modes "
+                       "a first scene without shaders, package layout and manifest, the Lua API, built-in materials, budgets, the shader contract with both camera modes "
                        "(world mode + a keyframed Camera clip is the recommended way to animate the view; scene:camera "
                        "is for special cases), the unit-space toWorld/toBlock pattern, and a complete worked example.",
         .readOnly = true,
@@ -118,11 +118,24 @@ void addProceduralOps(QList<RegisteredOp> &ops)
         .readOnly = true,
         .idempotent = true,
     }));
+    ops.append(makeOp<&McpDispatcher::opListMaterialPresets>({
+        .name = "list_material_presets",
+        .toolbox = "procedural",
+        .when = "Pick a ready-made material for a 3D scene",
+        .description = "The materials main.lua can use without any shader files. Returns {presets:[{name, description, "
+                       "material, values}], materials:[{name, description, params:[{key, type, default, description}]}]}. "
+                       "Both kinds of name go where scene:add takes a shader, and the table after it overrides single "
+                       "values: scene:add(mesh, \"drift.gold\", {roughness = 0.4}). They are lit by scene:light and "
+                       "scene:environment{rig = \"studio\"}. Colours are sRGB from 0 to 1; scene:output{linear = true, tonemap = \"aces\"} "
+                       "gives them the most natural light.",
+        .readOnly = true,
+        .idempotent = true,
+    }));
     ops.append(makeOp<&McpDispatcher::opCreateProcedural>({
         .name = "create_procedural",
         .toolbox = "procedural",
         .when = "Write a new procedural 3D package",
-        .description = "Create a package from a manifest, main.lua, shader pairs, optional .glsl includes and optional "
+        .description = "Create a package from a manifest, main.lua, shader pairs (none needed with the built-in materials, see list_material_presets), optional .glsl includes and optional "
                        "image / .glb assets. Before anything is installed it is parsed, its assets are decoded, main.lua is run at t=0 with default params and camera, and every shader pair is compiled on "
                        "the GL thread; failures return bad_manifest, bad_asset, lua_error or shader_compile_failed with errors[], the "
                        "Lua log and the driver log per shader, and leave nothing on disk. Returns {id, stats:{meshCount, "
@@ -144,15 +157,19 @@ void addProceduralOps(QList<RegisteredOp> &ops)
                        "after files (so a small fix does not need the whole script resent): each old must match its "
                        "file exactly once, else the call fails bad_args naming the file and edit index and nothing is "
                        "written. Validated like create_procedural. Bundled and add-on packages are refused "
-                       "(not_user_procedural) - fork those with create_procedural. Not undoable.",
+                       "(not_user_procedural) - fork those with create_procedural. In a scene made with the scene graph "
+                       "(get_procedural_source state graph) main.lua and the manifest's parameters and texts are refused (graph_scene): "
+                       "change it with scene_graph_update, or convert it with scene_to_script first. Not undoable.",
         .idempotent = true,
     }));
     ops.append(makeOp<&McpDispatcher::opGetProceduralSource>({
         .name = "get_procedural_source",
         .toolbox = "procedural",
         .when = "Read a procedural package's code",
-        .description = "Returns {id, user, uses, manifest, files:{name: text}, assets:[{name, size}]} for any package, bundled ones too, to learn "
-                       "from or fork. uses (user packages only) is how many clips in the project use it.",
+        .description = "Returns {id, user, uses, state, manifest, files:{name: text}, assets:[{name, size}]} for any package, bundled ones too, to learn "
+                       "from or fork. state is script, graph (scene.json in files is the node graph main.lua is generated from) or "
+                       "changed_outside (it has a scene.json, but main.lua was edited since; treated as a script). "
+                       "uses (user packages only) is how many clips in the project use it.",
         .readOnly = true,
         .idempotent = true,
     }));
@@ -202,16 +219,16 @@ void addProceduralOps(QList<RegisteredOp> &ops)
         .name = "evaluate_procedural",
         .toolbox = "procedural",
         .when = "Run a package's Lua and report the scene",
-        .description = "Runs main.lua on the spot (no rendering) and returns {cameraMode: world|own, cameraRead, stats:{"
+        .description = "Runs main.lua on the spot (no rendering) and returns {cameraMode: world|own, cameraRead, timeRead, stats:{"
                        "meshCount, vertexCount, instanceCount, triangleCount, luaBytesPeak, elapsedMs}, bounds:{min, max}, "
                        "meshes:[{shader, vertices, instances, uniforms, textures?, pass?, blend?, depthWrite?, depthTest?, "
-                       "cull?, castShadow?}], lights (shadow? per light), targets?, passes?, output?, camera? (own mode), "
+                       "cull?, castShadow?, transform? (16 numbers, column-major)}], lights (shadow? per light), targets?, passes?, output? ({hdr, linear, tonemap, exposure}), environment?, camera? (own mode), "
                        "log (print output), errors}. Fields marked ? are left out at their defaults. Give id to try a package with default params plus params overrides, or clip to evaluate a "
                        "placed clip as it renders at timeline second t (keyframes, seed and the covering Camera clip "
                        "included; params overrides still apply). cameraMode is world when the Camera clip frames the scene "
                        "(recommended) and own when the script called scene:camera. Without clip, t is the script's `time`. A script error "
                        "returns ok:false lua_error with errors[]. A package waiting for the user's permission is not run: "
-                       "untrusted_scene_code. Use it to check bounds and counts without exporting.",
+                       "untrusted_scene_code. timeRead false means main.lua never read time or frame and runs once for the whole clip. Use it to check bounds and counts without exporting.",
         .readOnly = true,
         .idempotent = true,
     }));

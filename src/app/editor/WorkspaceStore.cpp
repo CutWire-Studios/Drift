@@ -69,9 +69,9 @@ const PanelType kPanelTypes[] = {
     {"transform3d", QT_TRANSLATE_NOOP("WorkspaceStore", "3D Transform")},
     {"camera3d", QT_TRANSLATE_NOOP("WorkspaceStore", "Camera")},
     {"view3d", QT_TRANSLATE_NOOP("WorkspaceStore", "View & Lights")},
-    {"proceduralEditor", QT_TRANSLATE_NOOP("WorkspaceStore", "Procedural Code")},
-    {"proceduralParams", QT_TRANSLATE_NOOP("WorkspaceStore", "Procedural Parameters")},
-    {"proceduralConsole", QT_TRANSLATE_NOOP("WorkspaceStore", "Procedural Console")},
+    {"proceduralEditor", QT_TRANSLATE_NOOP("WorkspaceStore", "3D Scene Code")},
+    {"proceduralParams", QT_TRANSLATE_NOOP("WorkspaceStore", "3D Scene Parameters")},
+    {"proceduralConsole", QT_TRANSLATE_NOOP("WorkspaceStore", "3D Scene Console")},
     {"forgeGraph", QT_TRANSLATE_NOOP("WorkspaceStore", "Forge Graph")},
     {"forgePalette", QT_TRANSLATE_NOOP("WorkspaceStore", "Forge Nodes")},
     {"forgeInspector", QT_TRANSLATE_NOOP("WorkspaceStore", "Forge Inspector")},
@@ -375,6 +375,9 @@ void WorkspaceStore::loadUser()
             continue;
         ids.insert(ws.id);
         ws.builtin = m_presets.contains(ws.id);
+        // Saved overrides carry the preset's name, which used to be "Procedural".
+        if (ws.id == QLatin1String("procedural") && ws.name == QLatin1String("Procedural"))
+            ws.name = m_presets.value(ws.id).name;
         m_user.push_back(std::move(ws));
     }
 }

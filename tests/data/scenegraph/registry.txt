@@ -1,0 +1,198 @@
+number (values)
+  in  value number = 0 soft -100..100 hard -inf..inf step 0.1
+  out value number
+vector (values)
+  in  x number = 0 soft -100..100 hard -inf..inf step 0.1
+  in  y number = 0 soft -100..100 hard -inf..inf step 0.1
+  in  z number = 0 soft -100..100 hard -inf..inf step 0.1
+  out vector vec3
+split (values)
+  in  vector vec3 = [0, 0, 0] soft -100..100 hard -inf..inf step 0.1
+  out x number
+  out y number
+  out z number
+color (values)
+  in  color color = #ffffff
+  out color color
+time (values)
+  in  speed number = 1 soft -4..4 hard -inf..inf step 0.01
+  in  offset number = 0 soft -10..10 hard -inf..inf step 0.1
+  out time number
+math (values)
+  in  a number = 0 soft -100..100 hard -inf..inf step 0.1
+  in  b number = 0 soft -100..100 hard -inf..inf step 0.1
+  out value number
+  opt op = "add" add|subtract|multiply|divide|modulo|power|min|max|sine|cosine|absolute|floor
+noise (values)
+  in  position vec3 = [0, 0, 0] soft -10..10 hard -inf..inf step 0.01
+  in  frequency number = 1 soft 0..10 hard -inf..inf step 0.01
+  in  octaves number = 1 soft 1..8 hard 1..8 step 1 integer
+  in  amplitude number = 1 soft 0..100 hard -inf..inf step 0.1
+  out value number
+  opt kind = "perlin" perlin|simplex
+remap (values)
+  in  value number = 0 soft -100..100 hard -inf..inf step 0.1
+  in  from_min number = 0 soft -100..100 hard -inf..inf step 0.1
+  in  from_max number = 1 soft -100..100 hard -inf..inf step 0.1
+  in  to_min number = 0 soft -100..100 hard -inf..inf step 0.1
+  in  to_max number = 1 soft -100..100 hard -inf..inf step 0.1
+  out value number
+  opt clamp = "true"
+plane (geometry)
+  in  width number = 600 soft 0..4000 hard -inf..inf step 1
+  in  height number = 600 soft 0..4000 hard -inf..inf step 1
+  in  columns number = 1 soft 1..1000 hard 1..1000 step 1 integer
+  in  rows number = 1 soft 1..1000 hard 1..1000 step 1 integer
+  out geometry geometry
+box (geometry)
+  in  width number = 240 soft 0..2000 hard -inf..inf step 1
+  in  height number = 240 soft 0..2000 hard -inf..inf step 1
+  in  depth number = 240 soft 0..2000 hard -inf..inf step 1
+  out geometry geometry
+sphere (geometry)
+  in  radius number = 140 soft 0..1000 hard -inf..inf step 1
+  in  segments number = 48 soft 3..512 hard 3..512 step 1 integer
+  in  rings number = 24 soft 2..512 hard 2..512 step 1 integer
+  out geometry geometry
+cylinder (geometry)
+  in  radius number = 100 soft 0..1000 hard -inf..inf step 1
+  in  height number = 240 soft 0..2000 hard -inf..inf step 1
+  in  segments number = 48 soft 3..512 hard 3..512 step 1 integer
+  out geometry geometry
+torus (geometry)
+  in  radius number = 140 soft 0..1000 hard -inf..inf step 1
+  in  thickness number = 40 soft 0..500 hard -inf..inf step 1
+  in  segments number = 64 soft 3..512 hard 3..512 step 1 integer
+  in  sides number = 24 soft 3..256 hard 3..256 step 1 integer
+  out geometry geometry
+line (geometry)
+  in  start vec3 = [-200, 0, 0] soft -2000..2000 hard -inf..inf step 1
+  in  end vec3 = [200, 0, 0] soft -2000..2000 hard -inf..inf step 1
+  in  points points = -
+  out geometry geometry
+model (geometry)
+  in  size number = 300 soft 0..2000 hard -inf..inf step 1
+  out geometry geometry
+  opt file = ""
+point_grid (geometry)
+  in  width number = 600 soft 0..4000 hard -inf..inf step 1
+  in  height number = 600 soft 0..4000 hard -inf..inf step 1
+  in  columns number = 10 soft 2..1000 hard 2..1000 step 1 integer
+  in  rows number = 10 soft 2..1000 hard 2..1000 step 1 integer
+  out points points
+points_from (geometry)
+  in  geometry geometry = - required
+  out points points
+points_show (geometry)
+  in  points points = - required
+  out geometry geometry
+transform (geometry)
+  in  geometry geometry = - required
+  in  translate vec3 = [0, 0, 0] soft -2000..2000 hard -inf..inf step 1
+  in  rotate vec3 = [0, 0, 0] soft -360..360 hard -inf..inf step 1
+  in  scale vec3 = [1, 1, 1] soft 0..4 hard -inf..inf step 0.01
+  out geometry geometry
+displace (geometry)
+  in  geometry geometry = - required
+  in  amount number = 20 soft -200..200 hard -inf..inf step 1
+  in  size number = 100 soft 1..1000 hard 0.01..inf step 1
+  in  octaves number = 2 soft 1..8 hard 1..8 step 1 integer
+  in  offset vec3 = [0, 0, 0] soft -10..10 hard -inf..inf step 0.01
+  out geometry geometry
+  opt kind = "perlin" perlin|simplex
+normals (geometry)
+  in  geometry geometry = - required
+  out geometry geometry
+merge (geometry)
+  in  geometry geometry = - list required
+  out geometry geometry
+set_material (geometry)
+  in  geometry geometry = - required
+  in  material material = -
+  out geometry geometry
+  opt only_unassigned = "false"
+pbr (materials)
+  in  baseColor color = #ffffff
+  in  metallic number = 0 soft 0..1 hard 0..1 step 0.01
+  in  roughness number = 0.5 soft 0..1 hard 0..1 step 0.01
+  in  ior number = 1.5 soft 1..2.5 hard 1..5 step 0.01
+  in  emissive color = #000000
+  in  emission number = 1 soft 0..10 hard 0..inf step 0.1
+  in  opacity number = 1 soft 0..1 hard 0..1 step 0.01
+  out material material
+  opt preset = "none" none|drift.plastic|drift.clay|drift.brushedMetal|drift.chrome|drift.gold|drift.glass|drift.neon
+  preset none: baseColor=#ffffff metallic=0 roughness=0.5 ior=1.5 emissive=#000000 emission=1 opacity=1
+  preset drift.plastic: baseColor=#d91f1a metallic=0 roughness=0.3 ior=1.5 emissive=#000000 emission=1 opacity=1
+  preset drift.clay: baseColor=#b57054 metallic=0 roughness=1 ior=1.5 emissive=#000000 emission=1 opacity=1
+  preset drift.brushedMetal: baseColor=#b8babf metallic=1 roughness=0.45 ior=1.5 emissive=#000000 emission=1 opacity=1
+  preset drift.chrome: baseColor=#f2f2f5 metallic=1 roughness=0.05 ior=1.5 emissive=#000000 emission=1 opacity=1
+  preset drift.gold: baseColor=#ffbd66 metallic=1 roughness=0.22 ior=1.5 emissive=#000000 emission=1 opacity=1
+  preset drift.glass: baseColor=#d9f2ff metallic=0 roughness=0.05 ior=1.5 emissive=#000000 emission=1 opacity=0.06
+  preset drift.neon: baseColor=#0d050d metallic=0 roughness=0.5 ior=1.5 emissive=#ff1070 emission=1.6 opacity=1
+matcap (materials)
+  in  baseColor color = #ffffff
+  in  opacity number = 1 soft 0..1 hard 0..1 step 0.01
+  out material material
+  opt image = ""
+toon (materials)
+  in  baseColor color = #ffffff
+  in  bands number = 3 soft 1..8 hard 1..8 step 1 integer
+  in  shade number = 0.5 soft 0..1 hard 0..1 step 0.01
+  in  highlight number = 0.5 soft 0..1 hard 0..1 step 0.01
+  in  opacity number = 1 soft 0..1 hard 0..1 step 0.01
+  out material material
+unlit (materials)
+  in  baseColor color = #ffffff
+  in  opacity number = 1 soft 0..1 hard 0..1 step 0.01
+  out material material
+wireframe (materials)
+  in  baseColor color = #ffffff
+  in  width number = 2 soft 0..10 hard 0..inf step 0.1
+  in  fill color = #000000
+  in  fill_opacity number = 0 soft 0..1 hard 0..1 step 0.01
+  in  opacity number = 1 soft 0..1 hard 0..1 step 0.01
+  out material material
+light_point (scene)
+  in  position vec3 = [0, -300, -300] soft -2000..2000 hard -inf..inf step 1
+  in  color color = #ffffff
+  in  intensity number = 1 soft 0..10 hard -inf..inf step 0.01
+  in  range number = 0 soft 0..5000 hard 0..inf step 1
+  out light light
+light_directional (scene)
+  in  direction vec3 = [0.5, 1, 0.6] soft -1..1 hard -inf..inf step 0.01
+  in  color color = #ffffff
+  in  intensity number = 1 soft 0..10 hard -inf..inf step 0.01
+  in  shadow bool = true
+  out light light
+  opt shadow_size = "2048" 512|1024|2048|4096
+light_spot (scene)
+  in  position vec3 = [0, -300, -300] soft -2000..2000 hard -inf..inf step 1
+  in  target vec3 = [0, 0, 0] soft -2000..2000 hard -inf..inf step 1
+  in  color color = #ffffff
+  in  intensity number = 1 soft 0..10 hard -inf..inf step 0.01
+  in  range number = 0 soft 0..5000 hard 0..inf step 1
+  in  angle number = 60 soft 1..170 hard 1..170 step 1
+  in  shadow bool = true
+  out light light
+  opt shadow_size = "2048" 512|1024|2048|4096
+environment (scene)
+  in  intensity number = 1 soft 0..4 hard 0..inf step 0.01
+  out environment environment
+  opt rig = "studio" studio|three-point|sunset
+camera (scene)
+  in  position vec3 = [0, 0, -1200] soft -2000..2000 hard -inf..inf step 1
+  in  target vec3 = [0, 0, 0] soft -2000..2000 hard -inf..inf step 1
+  in  fov number = 45 soft 1..170 hard 1..170 step 1
+  in  roll number = 0 soft -180..180 hard -inf..inf step 1
+  out camera camera
+script (script)
+  opt code = ""
+  opt inputs = ""
+  opt outputs = ""
+output (scene)
+  in  geometry geometry = - list
+  in  light light = - list
+  in  environment environment = -
+  in  camera camera = -
+  in  exposure number = 1 soft 0..8 hard 0..inf step 0.01
+  opt tonemap = "aces" aces|agx|none

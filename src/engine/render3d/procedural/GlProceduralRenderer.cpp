@@ -1,8 +1,10 @@
 #include "engine/render3d/procedural/GlProceduralRenderer.h"
 
 #include "engine/gpu/effects/GpuEffectDefinition.h"
+#include "engine/packages/procedurals/ProceduralIncludes.h"
 #include "engine/procedural/ProceduralCamera.h"
 #include "engine/procedural/ProceduralDiagnostics.h"
+#include "engine/procedural/ProceduralMaterials.h"
 #include "engine/procedural/ProceduralSceneCache.h"
 #include "engine/render3d/models/GlModelRenderer.h"
 #include "engine/render3d/procedural/GlProceduralTargets.h"
@@ -33,6 +35,20 @@ constexpr size_t kMaxMeshBytes = GlRuntime::ProceduralCache::kMaxBytes;
 QMatrix4x4 fromColumnMajor(const std::array<float, 16> &a)
 {
     return QMatrix4x4(a.data()).transposed();
+}
+
+// The inverse transpose of an entry's transform. All zero for one that flattens the mesh, which leaves it
+// without normals as mesh:transform does.
+QMatrix3x3 transformNormalMatrix(const std::array<float, 16> &t)
+{
+    const double a = t[0], b = t[4], c = t[8], d = t[1], e = t[5], f = t[9], g = t[2], h = t[6], i = t[10];
+    const double cofactors[9] = {e * i - f * h, f * g - d * i, d * h - e * g, c * h - b * i, a * i - c * g,
+                                 b * g - a * h, b * f - c * e, c * d - a * f, a * e - b * d};
+    const double det = a * cofactors[0] + b * cofactors[1] + c * cofactors[2];
+    float rows[9];
+    for (int k = 0; k < 9; ++k)
+        rows[k] = det != 0.0 ? float(cofactors[k] / det) : 0.f;
+    return QMatrix3x3(rows);
 }
 
 // A mesh attribute only counts when its array is the size the vertex count implies; anything else
@@ -202,12 +218,28 @@ void setMeshUniforms(QOpenGLExtraFunctions *gl, QOpenGLShaderProgram *program, c
     }
 }
 
+// driftToLinear in <drift/color.glsl>.
+float toLinear(float c)
+{
+    if (c > 1.f)
+        return c;
+    return c <= 0.04045f ? std::max(c, 0.f) / 12.92f : std::pow((c + 0.055f) / 1.055f, 2.4f);
+}
+
+// Whether a scene's buffers hold linear light. Eight bits are too few for it, so without float targets the
+// shaders encode what they write as in any other scene.
+bool storesLinear(GlRuntime &rt, const ProceduralOutput &output)
+{
+    return output.linear && rt.supportsFloatTargets();
+}
+
 // Lights are written in the script's space, so they travel with the scene when the clip moves it.
 void setLights(QOpenGLShaderProgram *program, const ProceduralScene &scene, const QMatrix4x4 &model)
 {
     QVector3D positions[kMaxLights];
     QVector3D directions[kMaxLights];
     QVector3D colors[kMaxLights];
+    QVector3D linearColors[kMaxLights];
     QVector3D params[kMaxLights];
     const int count = int(std::min<size_t>(scene.lights.size(), kMaxLights));
     for (int i = 0; i < count; ++i) {
@@ -218,13 +250,21 @@ void setLights(QOpenGLShaderProgram *program, const ProceduralScene &scene, cons
             dir.normalize();
         directions[i] = dir;
         colors[i] = QVector3D(light.color[0], light.color[1], light.color[2]) * light.intensity;
+        linearColors[i] =
+            QVector3D(toLinear(light.color[0]), toLinear(light.color[1]), toLinear(light.color[2])) * light.intensity;
         params[i] = QVector3D(float(int(light.type)), light.range, light.cone);
     }
     program->setUniformValue("u_lightCount", count);
     program->setUniformValueArray("u_lightPos", positions, kMaxLights);
     program->setUniformValueArray("u_lightDir", directions, kMaxLights);
     program->setUniformValueArray("u_lightColor", colors, kMaxLights);
+    program->setUniformValueArray("u_driftLightColor", linearColors, kMaxLights);
     program->setUniformValueArray("u_lightParams", params, kMaxLights);
+}
+
+void setEnvironment(QOpenGLShaderProgram *program, const ProceduralEnvironment &environment)
+{
+    program->setUniformValue("u_driftEnvironment", QVector2D(float(int(environment.rig)), environment.intensity));
 }
 
 GLenum primitiveFor(ProceduralMesh::Topology topology)
@@ -242,7 +282,7 @@ GLuint packageTexture(GlRuntime &rt, QOpenGLExtraFunctions *gl, const Procedural
 {
     auto &cache = rt.procedurals;
     for (auto it = cache.textures.begin(); it != cache.textures.end(); ++it) {
-        if (it->name == name && it->sourceHash == request.sourceHash) {
+        if (it->name == name && it->assetHash == request.assetHash) {
             cache.textures.splice(cache.textures.begin(), cache.textures, it);
             it->lastUsed = cache.draws;
             return it->texture;
@@ -252,7 +292,7 @@ GLuint packageTexture(GlRuntime &rt, QOpenGLExtraFunctions *gl, const Procedural
     if (image == request.textures.constEnd() || image->isNull())
         return 0;
     ProceduralTextureGpu gpu;
-    gpu.sourceHash = request.sourceHash;
+    gpu.assetHash = request.assetHash;
     gpu.name = name;
     gpu.texture = uploadTexture(gl, *image);
     gpu.lastUsed = cache.draws;
@@ -364,6 +404,7 @@ struct ClipDraw
     drift::GpuEffectDefinition packageUniforms{};
     QMatrix4x4 model{};
     bool floatBuffers = false;
+    bool linear = false; // see storesLinear
     bool bindsTextures = false;
     QVarLengthArray<SceneTarget, 8> targets{};
     GLuint mainColor = 0; // "@main": 0 until the main pass is done
@@ -399,20 +440,29 @@ GLuint textureNamed(ClipDraw &draw, const std::string &name)
 
 // Every sampler of the program gets a texture, named by the entry or not, so none is left reading
 // what the previous mesh had bound. The units fit: linking fails for a program with more samplers
-// than the context has units.
-void bindTextures(ClipDraw &draw, const UserProgram &program, const ProceduralMeshEntry &entry)
+// than the context has units (the built-in with the most has four, and the shadow map one above them,
+// of the 16 that GL 3.3 and GLES 3.0 guarantee). Returns u_driftMaps: which of drift.pbr's have a picture.
+QVector4D bindTextures(ClipDraw &draw, const UserProgram &program, const ProceduralMeshEntry &entry)
 {
+    static constexpr std::string_view kPbrMaps[4] = {"baseColorTexture", "metallicRoughnessTexture", "normalTexture",
+                                                     "emissiveTexture"};
+    QVector4D maps;
     for (size_t unit = 0; unit < program.samplers.size(); ++unit) {
         const auto &[sampler, location] = program.samplers[unit];
         // First, so an upload binds here and not over the previous sampler's texture.
         draw.gl->glActiveTexture(GLenum(GL_TEXTURE0 + unit));
         const auto named = entry.textures.find(sampler);
         GLuint texture = named == entry.textures.end() ? 0 : textureNamed(draw, named->second);
+        for (int i = 0; texture && i < 4; ++i) {
+            if (sampler == kPbrMaps[i])
+                maps[i] = 1.f;
+        }
         if (!texture)
             texture = transparentTexture(draw.rt, draw.gl);
         draw.gl->glBindTexture(GL_TEXTURE_2D, texture);
         draw.gl->glUniform1i(location, GLint(unit));
     }
+    return maps;
 }
 
 void unbindTextures(QOpenGLExtraFunctions *gl, const UserProgram &program)
@@ -438,8 +488,9 @@ void setShadows(ClipDraw &draw, const UserProgram &user, bool shadowPass)
     const int location = program->uniformLocation("u_shadowMap");
     if (location < 0)
         return;
-    const GLuint texture = maps.atlas ? maps.atlas->depthTexture : litShadowMap(draw.rt, draw.gl);
+    // First, since making the empty map binds it, and the unit left active holds the last sampler's texture.
     draw.gl->glActiveTexture(GLenum(GL_TEXTURE0 + user.samplers.size()));
+    const GLuint texture = maps.atlas ? maps.atlas->depthTexture : litShadowMap(draw.rt, draw.gl);
     draw.gl->glBindTexture(GL_TEXTURE_2D, texture);
     draw.gl->glUniform1i(location, GLint(user.samplers.size()));
     draw.gl->glActiveTexture(GL_TEXTURE0);
@@ -515,13 +566,10 @@ void drawEntries(ClipDraw &draw, const PassCamera &camera, const PassSurface &su
     gl->glBindFramebuffer(GL_FRAMEBUFFER, surface.framebuffer);
     gl->glViewport(surface.origin.x(), surface.origin.y(), surface.size.width(), surface.size.height());
     const float alpha = surface.clear[3];
-    gl->glClearColor(surface.clear[0] * alpha, surface.clear[1] * alpha, surface.clear[2] * alpha, alpha);
+    const auto clear = [&](size_t i) { return (draw.linear ? toLinear(surface.clear[i]) : surface.clear[i]) * alpha; };
+    gl->glClearColor(clear(0), clear(1), clear(2), alpha);
     gl->glDepthMask(GL_TRUE);
     gl->glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-    // Front faces come out as gl_FrontFacing == true for the outward (v1-v0)x(v2-v0) winding, which
-    // is clockwise once the canvas's top-first row order is accounted for.
-    gl->glFrontFace(camera.mirrored ? GL_CCW : GL_CW);
-
     for (size_t i = 0; i < scene.meshes.size(); ++i) {
         const ProceduralMeshEntry &entry = scene.meshes[i];
         if (!entry.mesh || entry.mesh->vertexCount() == 0 || !select(entry))
@@ -542,9 +590,17 @@ void drawEntries(ClipDraw &draw, const PassCamera &camera, const PassSurface &su
             }
             continue;
         }
-        const UserProgram *user = rt.compileUserProgram(draw.sourceHash, shaderName, pair->vert, pair->frag);
-        if (!user)
+        // The built-in materials are compiled once for all packages.
+        const bool builtin = drift::isBuiltinShaderName(entry.shader);
+        static const QString kBuiltinHash = QStringLiteral("drift");
+        QString log;
+        const UserProgram *user =
+            rt.compileUserProgram(builtin ? kBuiltinHash : draw.sourceHash, shaderName, pair->vert, pair->frag, &log);
+        if (!user) {
+            if (builtin)
+                drift::ProceduralDiagnostics::shared().setShader(request.sourceHash, entry.shader, {false, log.toStdString()});
             continue;
+        }
         QOpenGLShaderProgram *program = user->program.get();
 
         const MeshShape shape(mesh);
@@ -554,26 +610,47 @@ void drawEntries(ClipDraw &draw, const PassCamera &camera, const PassSurface &su
             applyCasterState(gl);
         else
             applyDrawState(gl, entry.state);
+        const bool placed = entry.hasTransform();
+        QMatrix4x4 model = draw.model;
+        QMatrix3x3 normalMatrix = draw.model.normalMatrix();
+        bool mirrored = camera.mirrored;
+        if (placed) {
+            const QMatrix4x4 transform = fromColumnMajor(entry.transform);
+            model = draw.model * transform;
+            normalMatrix = normalMatrix * transformNormalMatrix(entry.transform);
+            mirrored = mirrored != (transform.determinant() < 0.0);
+        }
+        // Front faces come out as gl_FrontFacing == true for the outward (v1-v0)x(v2-v0) winding, which
+        // is clockwise once the canvas's top-first row order is accounted for.
+        gl->glFrontFace(mirrored ? GL_CCW : GL_CW);
         program->bind();
-        setPackageUniforms(program, draw.packageUniforms, request.uniforms, request.projectSize,
+        // Their parameters come from scene:add alone: a package parameter may share a name and not a type.
+        static const QMap<QString, QVariant> kNoParams;
+        setPackageUniforms(program, draw.packageUniforms, builtin ? kNoParams : request.uniforms, request.projectSize,
                            request.sourceTimeUs, 0.0, &draw.aux);
         if (draw.frameTimeUs != request.sourceTimeUs) {
             const double rate = request.frameRate > 0 ? request.frameRate : 30;
             program->setUniformValue("u_frameIndex", int(std::floor(double(draw.frameTimeUs) * rate / 1'000'000.0 + 0.5)));
         }
-        program->setUniformValue("u_model", draw.model);
+        program->setUniformValue("u_model", model);
         program->setUniformValue("u_view", camera.view);
         program->setUniformValue("u_proj", camera.proj);
         program->setUniformValue("u_invViewProj", camera.invViewProj);
-        program->setUniformValue("u_normalMatrix", draw.model.normalMatrix());
+        program->setUniformValue("u_normalMatrix", normalMatrix);
+        // mesh:transform leaves unit normals, and between vertices the length of each one counts. With
+        // instances it would have multiplied their matrices instead, which does not touch the length.
+        program->setUniformValue("u_driftUnitNormals", placed && !shape.instances ? 1.f : 0.f);
         program->setUniformValue("u_cameraPos", camera.eye);
         program->setUniformValue("u_renderResolution",
                                  QVector2D(float(surface.resolution.width()), float(surface.resolution.height())));
         program->setUniformValue("u_floatBuffers", draw.floatBuffers ? 1.f : 0.f);
+        program->setUniformValue("u_driftLinear", draw.linear ? 1.f : 0.f);
         setLights(program, scene, draw.model);
+        setEnvironment(program, scene.environment);
         setMeshUniforms(gl, program, entry);
-        if (draw.bindsTextures)
-            bindTextures(draw, *user, entry);
+        const bool bindsTextures = draw.bindsTextures || builtin;
+        if (bindsTextures)
+            program->setUniformValue("u_driftMaps", bindTextures(draw, *user, entry));
         setShadows(draw, *user, surface.shadowPass);
 
         gl->glBindVertexArray(vaoFor(gl, gpu, mesh, shape, *user));
@@ -606,7 +683,7 @@ void drawEntries(ClipDraw &draw, const PassCamera &camera, const PassSurface &su
             gl->glDrawArraysInstanced(primitive, 0, GLsizei(mesh.vertexCount()), instances);
         }
         gl->glBindVertexArray(0);
-        if (draw.bindsTextures)
+        if (bindsTextures)
             unbindTextures(gl, *user);
         unbindShadows(gl, *user);
         program->release();
@@ -761,7 +838,12 @@ struct LightView
     float texel = 0.f; // world px a texel covers, for a clip w of 1
 };
 
-using CasterBounds = QVarLengthArray<std::array<float, 6>, 32>;
+struct Caster
+{
+    std::array<float, 6> bounds; // before `transform`
+    QMatrix4x4 transform;
+};
+using CasterBounds = QVarLengthArray<Caster, 32>;
 
 // What a light sees, laid out in script space and moved with the clip like the light itself.
 // ProceduralShadow::bias is a fraction of the map's width where the point is, so it means the same
@@ -781,9 +863,11 @@ LightView lightView(const ProceduralLight &light, const CasterBounds &casters, i
     constexpr float kInf = std::numeric_limits<float>::infinity();
     QVector3D low(kInf, kInf, kInf);
     QVector3D high(-kInf, -kInf, -kInf);
-    for (const std::array<float, 6> &box : casters) {
+    for (const Caster &caster : casters) {
+        const std::array<float, 6> &box = caster.bounds;
+        const QMatrix4x4 toLight = view * caster.transform;
         for (size_t corner = 0; corner < 8; ++corner) {
-            const QVector3D p = view.map(QVector3D(box[corner & 1 ? 3 : 0], box[corner & 2 ? 4 : 1],
+            const QVector3D p = toLight.map(QVector3D(box[corner & 1 ? 3 : 0], box[corner & 2 ? 4 : 1],
                                                    box[corner & 4 ? 5 : 2]));
             for (int axis = 0; axis < 3; ++axis) {
                 low[axis] = std::min(low[axis], p[axis]);
@@ -935,7 +1019,7 @@ void drawShadowMaps(ClipDraw &draw)
         const std::array<float, 6> &bounds =
             meshBounds(acquireMesh(draw.rt, gl, meshHashAt(scene, i), mesh, shape), mesh, shape);
         if (bounds[0] <= bounds[3])
-            casters.append(bounds);
+            casters.append({bounds, scene.meshes[i].hasTransform() ? fromColumnMajor(scene.meshes[i].transform) : QMatrix4x4()});
     }
 
     GLint maxSide = 0;
@@ -1004,16 +1088,34 @@ void main() {
 }
 )";
 
-// scene:output: exposure and tone map over the resolved colour, then a dither of under one 8-bit
-// step that depends on the pixel alone, so an export repeats exactly.
+// scene:output: exposure and tone map over the resolved colour, in a linear scene the sRGB encode, then a
+// dither of under one 8-bit step that depends on the pixel alone, so an export repeats exactly.
 constexpr const char *kFinishFrag = R"(#version 330 core
+#include <drift/color.glsl>
 in vec2 v_texCoord;
 out vec4 fragColor;
 uniform sampler2D u_currentTexture;
 uniform vec2 u_texel;  // 1/srcSize
 uniform float u_taps;  // 1 = single sample, 2 = 2x2 box
 uniform float u_exposure;
-uniform float u_aces;
+uniform float u_tonemap; // ProceduralOutput::Tonemap
+uniform float u_decode;  // the source is encoded and the rest wants linear light
+uniform float u_encode;
+// Troy Sobotka's AgX in the polynomial fit of Benjamin Wrensch, from linear light to linear light: the
+// curve ends in display values, which the power takes back.
+vec3 agx(vec3 c) {
+    c = mat3(0.842479062253094, 0.0423282422610123, 0.0423756549057051,
+             0.0784335999999992, 0.878468636469772, 0.0784336,
+             0.0792237451477643, 0.0791661274605434, 0.879142973793104) * c;
+    c = clamp((log2(max(c, vec3(1e-10))) + 12.47393) / 16.5, 0.0, 1.0);
+    vec3 c2 = c * c;
+    vec3 c4 = c2 * c2;
+    c = 15.5 * c4 * c2 - 40.14 * c4 * c + 31.96 * c4 - 6.868 * c2 * c + 0.4298 * c2 + 0.1191 * c - 0.00232;
+    c = mat3(1.19687900512017, -0.0528968517574562, -0.0529716355144438,
+             -0.0980208811401368, 1.15190312990417, -0.0980434501171241,
+             -0.0990297440797205, -0.0989611768448433, 1.15107367264116) * c;
+    return pow(max(c, vec3(0.0)), vec3(2.2));
+}
 void main() {
     vec4 c;
     if (u_taps > 1.5) {
@@ -1026,9 +1128,16 @@ void main() {
         c = texture(u_currentTexture, v_texCoord);
     }
     // The upper bound keeps a half-float overflow from turning into inf / inf below.
-    vec3 rgb = clamp((c.a > 0.0 ? c.rgb / c.a : vec3(0.0)) * u_exposure, 0.0, 65504.0);
-    if (u_aces > 0.5)
+    vec3 rgb = c.a > 0.0 ? c.rgb / c.a : vec3(0.0);
+    if (u_decode > 0.5)
+        rgb = driftToLinear(rgb);
+    rgb = clamp(rgb * u_exposure, 0.0, 65504.0);
+    if (u_tonemap > 1.5)
+        rgb = agx(rgb);
+    else if (u_tonemap > 0.5)
         rgb = rgb * (2.51 * rgb + 0.03) / (rgb * (2.43 * rgb + 0.59) + 0.14);
+    if (u_encode > 0.5)
+        rgb = driftToSrgb(rgb);
     float noise = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
     fragColor = vec4(clamp(rgb, 0.0, 1.0) + (noise - 0.5) / 255.0, clamp(c.a, 0.0, 1.0));
 }
@@ -1102,15 +1211,22 @@ GlTarget downsampled(GlRuntime &rt, QOpenGLExtraFunctions *gl, const GlTarget &s
 GlTarget finished(GlRuntime &rt, QOpenGLExtraFunctions *gl, const GlTarget &source, const QSize &size, bool supersample,
                   const ProceduralOutput &output)
 {
+    static const QByteArray frag =
+        ProceduralIncludes::expand(QString::fromLatin1(kFinishFrag), QStringLiteral("finish.frag"), {})->source.toLatin1();
     QOpenGLShaderProgram *program =
-        rt.builtinProgram(QStringLiteral("procedural_finish"), kQuadVertexShader, kFinishFrag);
+        rt.builtinProgram(QStringLiteral("procedural_finish"), kQuadVertexShader, frag.constData());
     GlTarget out = program ? rt.acquireTarget(size.width(), size.height()) : GlTarget{};
     if (!out.isValid())
         return {};
     program->bind();
     program->setUniformValue("u_taps", supersample ? 2.f : 1.f);
     program->setUniformValue("u_exposure", output.exposure);
-    program->setUniformValue("u_aces", output.tonemap == ProceduralOutput::Tonemap::Aces ? 1.f : 0.f);
+    program->setUniformValue("u_tonemap", float(int(output.tonemap)));
+    // AgX is defined on linear light, so it gets that in every scene. ACES in a plain scene is the bare
+    // curve over display values, which released packages were made with.
+    const bool linearLight = output.linear || output.tonemap == ProceduralOutput::Tonemap::Agx;
+    program->setUniformValue("u_decode", linearLight && !storesLinear(rt, output) ? 1.f : 0.f);
+    program->setUniformValue("u_encode", linearLight ? 1.f : 0.f);
     drawFullscreen(rt, gl, program, source, out);
     return out;
 }
@@ -1361,6 +1477,7 @@ GlTarget drawScene(GlRuntime &rt, QOpenGLExtraFunctions *gl, const SceneDraw &wh
     if (wantsFloat && !draw.floatBuffers)
         warnNoFloatTargets(rt, request, draw.sourceHash);
     const bool floatMain = scene.output.hdr && draw.floatBuffers;
+    draw.linear = storesLinear(rt, scene.output);
 
     bool readsMainDepth = false;
     for (const ProceduralMeshEntry &entry : scene.meshes) {

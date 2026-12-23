@@ -133,8 +133,8 @@ Item {
                 text: qsTr("Package")
                 SearchAnchor {
                     searchId: "procedural-package"
-                    title: qsTr("Procedural package")
-                    keywords: "lua scene generator"
+                    title: qsTr("3D scene package")
+                    keywords: "lua scene generator procedural"
                 }
             }
 
@@ -167,8 +167,8 @@ Item {
                 text: qsTr("Seed")
                 SearchAnchor {
                     searchId: "procedural-seed"
-                    title: qsTr("Procedural seed")
-                    keywords: "random"
+                    title: qsTr("3D scene seed")
+                    keywords: "random procedural"
                 }
             }
 
@@ -191,8 +191,8 @@ Item {
                 text: qsTr("Parameters")
                 SearchAnchor {
                     searchId: "procedural-params"
-                    title: qsTr("Procedural parameters")
-                    keywords: "keyframe"
+                    title: qsTr("3D scene parameters")
+                    keywords: "keyframe procedural"
                 }
             }
 

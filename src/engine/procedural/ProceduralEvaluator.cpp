@@ -2,6 +2,7 @@
 
 #include "engine/procedural/LuaSandbox.h"
 #include "engine/procedural/ProceduralGeometry.h"
+#include "engine/procedural/ProceduralMaterials.h"
 
 #include <algorithm>
 #include <cctype>
@@ -40,17 +41,22 @@ ProceduralBudgets ProceduralBudgets::forPlatform(bool exportMode)
 namespace {
 
 constexpr std::size_t kMaxLights = 32;
+constexpr std::size_t kMaxTraceSteps = 1024;
 
 struct EvalCtx
 {
     ProceduralScene *out = nullptr;
     const ProceduralBudgets *budgets = nullptr;
+    const std::vector<std::string> *shaders = nullptr; // the package's; null when unknown
     std::size_t vertexTotal = 0;
     std::size_t instanceTotal = 0;
     std::size_t targetBytes = 0;
     int shadowLights = 0; // asked for, which may be more than the budget allows
     ProceduralCanvas canvas;
     bool cameraRead = false;
+    double time = 0.0;
+    int frame = 0;
+    bool timeRead = false; // see showClock
     // Declarations are built here and committed whole. A Lua error may longjmp past the call, so
     // nothing that owns memory lives on its stack, and a pcall never sees half a declaration.
     ProceduralMeshEntry entry;
@@ -67,7 +73,7 @@ EvalCtx *ctxOf(lua_State *L)
 {
     const char *msg = lua_pushfstring(L, "%s budget exceeded (%I of %I)", what, lua_Integer(have), lua_Integer(limit));
     if (LuaSandbox *sb = LuaSandbox::from(L))
-        sb->abort(msg);
+        sb->abort(L, msg);
     for (;;)
         lua_error(L);
 }
@@ -237,6 +243,14 @@ bool hasName(const std::vector<T> &list, const std::string &name)
     return std::any_of(list.begin(), list.end(), [&](const T &item) { return item.name == name; });
 }
 
+std::size_t targetTexels(const ProceduralTarget &target, const ProceduralCanvas &canvas)
+{
+    const auto side = [&](int fixed, int whole) {
+        return fixed ? std::size_t(fixed) : std::size_t(std::max(1.0, std::round(whole * target.scale)));
+    };
+    return side(target.width, canvas.width) * side(target.height, canvas.height);
+}
+
 int sceneTarget(lua_State *L)
 {
     static const char *const what = "scene:target";
@@ -275,14 +289,10 @@ int sceneTarget(lua_State *L)
         return luaL_error(L, "%s: '%s' is already declared", what, name);
     if (ctx->out->targets.size() >= ctx->budgets->maxTargets)
         budgetFail(L, "target", ctx->out->targets.size() + 1, ctx->budgets->maxTargets);
-    const auto side = [&](int fixed, int canvas) {
-        return fixed ? std::size_t(fixed) : std::size_t(std::max(1.0, std::round(canvas * target.scale)));
-    };
     const std::size_t colour = target.format == ProceduralTarget::Format::Rgba8     ? 4
                                : target.format == ProceduralTarget::Format::Rgba16F ? 8
                                                                                     : 0;
-    const std::size_t bytes = side(target.width, ctx->canvas.width) * side(target.height, ctx->canvas.height)
-                              * (colour + (target.depth ? 4 : 0));
+    const std::size_t bytes = targetTexels(target, ctx->canvas) * (colour + (target.depth ? 4 : 0));
     if (ctx->targetBytes + bytes > ctx->budgets->maxTargetBytes)
         budgetFail(L, "target memory", ctx->targetBytes + bytes, ctx->budgets->maxTargetBytes);
     ctx->targetBytes += bytes;
@@ -392,10 +402,12 @@ int sceneOutput(lua_State *L)
     static const char *const what = "scene:output";
     EvalCtx *ctx = ctxOf(L);
     luaL_checktype(L, 2, LUA_TTABLE);
-    checkKeys(L, 2, what, {"hdr", "tonemap", "exposure"});
+    checkKeys(L, 2, what, {"hdr", "linear", "tonemap", "exposure"});
     ProceduralOutput output;
     optBool(L, 2, what, "hdr", output.hdr);
-    output.tonemap = ProceduralOutput::Tonemap(optChoice(L, 2, what, "tonemap", {"none", "aces"}, 0));
+    optBool(L, 2, what, "linear", output.linear);
+    output.hdr = output.hdr || output.linear;
+    output.tonemap = ProceduralOutput::Tonemap(optChoice(L, 2, what, "tonemap", {"none", "aces", "agx"}, 0));
     optNumber(L, 2, what, "exposure", output.exposure);
     if (output.exposure < 0.f)
         return luaL_error(L, "%s: 'exposure' must not be negative", what);
@@ -403,11 +415,91 @@ int sceneOutput(lua_State *L)
     return 0;
 }
 
-void readDrawState(lua_State *L, int idx, ProceduralDrawState &state)
+int sceneEnvironment(lua_State *L)
 {
+    static const char *const what = "scene:environment";
+    luaL_checktype(L, 2, LUA_TTABLE);
+    checkKeys(L, 2, what, {"rig", "intensity"});
+    ProceduralEnvironment environment;
+    const int rig = optChoice(L, 2, what, "rig", {"studio", "three-point", "sunset"}, 0);
+    environment.rig = ProceduralEnvironment::Rig(rig + int(ProceduralEnvironment::Rig::Studio));
+    optNumber(L, 2, what, "intensity", environment.intensity);
+    if (environment.intensity < 0.f)
+        return luaL_error(L, "%s: 'intensity' must not be negative", what);
+    ctxOf(L)->out->environment = environment;
+    return 0;
+}
+
+// Appends ", item" (or "item" first) to the string on top of the stack.
+void appendToList(lua_State *L, const char *item)
+{
+    lua_pushfstring(L, "%s%s%s", lua_tostring(L, -1), lua_rawlen(L, -1) ? ", " : "", item);
+    lua_remove(L, -2);
+}
+
+// The mat at `idx`. mesh:transform divides by w, which a matrix can only do in the vertex shader when
+// it is the same everywhere, so a perspective is refused.
+void readAffine(lua_State *L, int idx, const char *what, const char *key, std::array<float, 16> &out)
+{
+    float m[16];
+    if (!toProceduralMat(L, idx, m))
+        luaL_error(L, "%s: '%s' must be a mat", what, key);
+    if (m[3] != 0.f || m[7] != 0.f || m[11] != 0.f || m[15] == 0.f)
+        luaL_error(L, "%s: '%s' must not be a perspective matrix", what, key);
+    for (std::size_t i = 0; i < 16; ++i) {
+        out[i] = m[i] / m[15];
+        if (!std::isfinite(out[i]))
+            luaL_error(L, "%s: '%s' must hold finite numbers", what, key);
+    }
+}
+
+// The linked list {node, matrixOrFalse, previousOrFalse} at the stack's top, which it pops. Read raw, so
+// no metamethod runs, and bounded, so a list that bites its tail ends in an error.
+void readTrace(lua_State *L, std::vector<ProceduralTraceStep> &trace)
+{
+    static const char *const what = "scene:add trace";
+    luaL_checkstack(L, 8, what);
+    while (lua_type(L, -1) != LUA_TBOOLEAN) {
+        if (!lua_istable(L, -1))
+            luaL_error(L, "%s: a step must be {node, matrix or false, previous step or false}", what);
+        if (trace.size() >= kMaxTraceSteps)
+            luaL_error(L, "%s: more than %d steps", what, int(kMaxTraceSteps));
+        const int step = lua_gettop(L);
+        int fields = 0;
+        lua_pushnil(L);
+        while (fields <= 3 && lua_next(L, step)) {
+            ++fields;
+            lua_pop(L, 1);
+        }
+        lua_settop(L, step);
+        lua_rawgeti(L, step, 1);
+        lua_rawgeti(L, step, 2);
+        lua_rawgeti(L, step, 3);
+        const auto isFalse = [L](int idx) { return lua_isboolean(L, idx) && !lua_toboolean(L, idx); };
+        std::size_t length = 0;
+        const char *node = lua_type(L, step + 1) == LUA_TSTRING ? lua_tolstring(L, step + 1, &length) : nullptr;
+        if (fields != 3 || !node || !validName(node, 64) || std::strlen(node) != length
+            || !(isFalse(step + 3) || lua_istable(L, step + 3)))
+            luaL_error(L, "%s: a step must be {node, matrix or false, previous step or false}", what);
+        chargeProceduralBytes(L, sizeof(ProceduralTraceStep) + length);
+        ProceduralTraceStep &out = trace.emplace_back();
+        out.node = node;
+        if (!isFalse(step + 2)) {
+            readAffine(L, step + 2, what, "matrix", out.matrix);
+            out.hasMatrix = true;
+        }
+        lua_replace(L, step);
+        lua_settop(L, step);
+    }
+    lua_pop(L, 1);
+}
+
+void readDrawState(lua_State *L, int idx, ProceduralMeshEntry &entry)
+{
+    ProceduralDrawState &state = entry.state;
     static const char *const what = "scene:add state";
     luaL_checktype(L, idx, LUA_TTABLE);
-    checkKeys(L, idx, what, {"pass", "blend", "depthWrite", "depthTest", "cull", "castShadow"});
+    checkKeys(L, idx, what, {"pass", "blend", "depthWrite", "depthTest", "cull", "castShadow", "transform", "trace"});
     if (optField(L, idx, "pass")) {
         const int value = lua_gettop(L);
         const auto append = [&] {
@@ -434,9 +526,50 @@ void readDrawState(lua_State *L, int idx, ProceduralDrawState &state)
     state.blend = ProceduralDrawState::Blend(optChoice(L, idx, what, "blend", {"alpha", "add", "none"}, 0));
     optBool(L, idx, what, "depthWrite", state.depthWrite);
     optBool(L, idx, what, "depthTest", state.depthTest);
-    state.cull = ProceduralDrawState::Cull(optChoice(L, idx, what, "cull", {"none", "back", "front"}, 0));
+    state.cull = ProceduralDrawState::Cull(optChoice(L, idx, what, "cull", {"none", "back", "front"}, int(state.cull)));
     if (!optBool(L, idx, what, "castShadow", state.castShadow))
         state.castShadow = state.blend != ProceduralDrawState::Blend::Add;
+    if (optField(L, idx, "transform")) {
+        readAffine(L, -1, what, "transform", entry.transform);
+        lua_pop(L, 1);
+    }
+    if (optTable(L, idx, what, "trace"))
+        readTrace(L, entry.trace);
+}
+
+// The key and value on top of the stack. Strict where a package's own shader is not, since here the
+// parameters are known.
+void readMaterialParam(lua_State *L, const ProceduralMaterial &material, ProceduralMeshEntry &entry)
+{
+    const char *key = lua_tostring(L, -2);
+    const ProceduralMaterialParam *param = material.param(key);
+    if (!param) {
+        lua_pushliteral(L, "");
+        for (const ProceduralMaterialParam &p : material.params)
+            appendToList(L, p.name);
+        luaL_error(L, "scene:add: %s has no '%s'; it has %s", material.name, key, lua_tostring(L, -1));
+        return;
+    }
+    if (param->components == 0) {
+        if (lua_type(L, -1) != LUA_TSTRING)
+            luaL_error(L, "scene:add: %s '%s' must be a texture name", material.name, key);
+        // It would hold colour as the scene stores it, and the material expects a picture's sRGB.
+        if (*lua_tostring(L, -1) == '@')
+            luaL_error(L, "scene:add: %s '%s' must be an image of the package, not a target", material.name, key);
+        entry.textures[key] = lua_tostring(L, -1);
+        return;
+    }
+    float v[16];
+    const int count = uniformValue(L, -1, v);
+    if (param->components == 4 && count == 3) {
+        v[3] = 1.f;
+    } else if (count != param->components) {
+        luaL_error(L, "scene:add: %s '%s' must be %s", material.name, key,
+                   param->components == 1   ? "a number"
+                   : param->components == 3 ? "{r, g, b}"
+                                            : "{r, g, b} or {r, g, b, a}");
+    }
+    entry.uniforms[key].assign(v, v + param->components);
 }
 
 int sceneAdd(lua_State *L)
@@ -445,17 +578,48 @@ int sceneAdd(lua_State *L)
     if (!toProceduralMesh(L, 2))
         return luaL_error(L, "scene:add: first argument must be a mesh");
     const char *shader = luaL_checkstring(L, 3);
-    if (!validName(shader, 64))
-        return luaL_error(L, "scene:add: invalid shader name '%s'", shader);
+    const ProceduralMaterial *material = nullptr;
     ProceduralMeshEntry &entry = ctx->entry;
     entry = {};
+    if (isBuiltinShaderName(shader)) {
+        const ProceduralMaterialPreset *preset = proceduralMaterialPreset(shader);
+        material = proceduralMaterial(preset ? preset->material : shader);
+        if (!material) {
+            lua_pushliteral(L, "");
+            for (const ProceduralMaterial &m : proceduralMaterials())
+                appendToList(L, m.name);
+            for (const ProceduralMaterialPreset &p : proceduralMaterialPresets())
+                appendToList(L, p.name);
+            return luaL_error(L, "scene:add: no built-in material '%s'; there are %s", shader, lua_tostring(L, -1));
+        }
+        for (const ProceduralMaterialParam &p : material->params) {
+            if (p.components > 0)
+                entry.uniforms[p.name].assign(p.value.begin(), p.value.begin() + p.components);
+        }
+        if (preset) {
+            for (const auto &[name, values] : preset->values)
+                entry.uniforms[name] = values;
+            if (preset->cullBack)
+                entry.state.cull = ProceduralDrawState::Cull::Back;
+        }
+    } else if (!validName(shader, 64)) {
+        return luaL_error(L, "scene:add: invalid shader name '%s'", shader);
+    } else if (ctx->shaders && std::find(ctx->shaders->begin(), ctx->shaders->end(), shader) == ctx->shaders->end()) {
+        lua_pushliteral(L, "");
+        for (const std::string &name : *ctx->shaders)
+            appendToList(L, name.c_str());
+        return luaL_error(L, "scene:add: unknown shader '%s'; the package has %s, and built-in materials start with 'drift.'",
+                          shader, lua_rawlen(L, -1) ? lua_tostring(L, -1) : "none of its own");
+    }
     if (!lua_isnoneornil(L, 4)) {
         luaL_checktype(L, 4, LUA_TTABLE);
         lua_pushnil(L);
         while (lua_next(L, 4)) {
             if (lua_type(L, -2) != LUA_TSTRING || !validName(lua_tostring(L, -2), 64))
                 return luaL_error(L, "scene:add: uniform names must be identifiers");
-            if (lua_type(L, -1) == LUA_TSTRING) {
+            if (material) {
+                readMaterialParam(L, *material, entry);
+            } else if (lua_type(L, -1) == LUA_TSTRING) {
                 entry.textures[lua_tostring(L, -2)] = lua_tostring(L, -1);
             } else {
                 float v[16];
@@ -469,11 +633,11 @@ int sceneAdd(lua_State *L)
         }
     }
     if (!lua_isnoneornil(L, 5))
-        readDrawState(L, 5, entry.state);
+        readDrawState(L, 5, entry);
 
     // Fetched only now: reading the tables above can run script code, which may replace the mesh data.
     const ProceduralMesh *mesh = toProceduralMesh(L, 2);
-    const std::size_t n = mesh->vertexCount();
+    std::size_t n = mesh->vertexCount();
     if (n == 0)
         return luaL_error(L, "scene:add: mesh has no vertices");
     if ((!mesh->normal.empty() && mesh->normal.size() != n * 3) || (!mesh->uv.empty() && mesh->uv.size() != n * 2)
@@ -483,6 +647,10 @@ int sceneAdd(lua_State *L)
         if (c.data.size() != n * std::size_t(c.components))
             return luaL_error(L, "scene:add: attribute '%s' does not match the vertex count", c.name.c_str());
 
+    const bool wireframe = material && std::string_view(material->name) == "drift.wireframe"
+                           && mesh->topology == ProceduralMesh::Topology::Triangles;
+    if (wireframe && !mesh->indices.empty())
+        n = mesh->indices.size();
     if (ctx->vertexTotal + n > ctx->budgets->maxVertices)
         budgetFail(L, "vertex", ctx->vertexTotal + n, ctx->budgets->maxVertices);
     const std::size_t inst = mesh->instanceCount();
@@ -491,8 +659,8 @@ int sceneAdd(lua_State *L)
     ctx->vertexTotal += n;
     ctx->instanceTotal += inst;
 
-    entry.mesh = shareProceduralMesh(L, 2);
-    entry.shader = shader;
+    entry.mesh = wireframe ? proceduralWireframeMesh(*mesh) : shareProceduralMesh(L, 2);
+    entry.shader = material ? material->name : shader;
     ctx->out->meshes.push_back(std::move(entry));
     return 0;
 }
@@ -699,13 +867,102 @@ void pushCamera(lua_State *L, EvalCtx *ctx, const ProceduralCameraInput &c)
     lua_remove(L, -2); // backing
 }
 
+// `time` and `frame` are not among the globals until something asks for them, so whatever does is seen.
+// From then on they are ordinary globals and the table has no metatable, as if it had always been so.
+// That makes one read enough, and any other way to look at the table safe once it has called this:
+// reading by name (whoever does it, through _G, _ENV or another table's __index), assigning to them, and
+// the functions of guardClock, which look past metamethods.
+void showClock(lua_State *L, EvalCtx *ctx)
+{
+    if (ctx->timeRead)
+        return;
+    ctx->timeRead = true;
+    lua_pushglobaltable(L);
+    lua_pushnil(L);
+    lua_setmetatable(L, -2);
+    lua_pushnumber(L, ctx->time);
+    lua_setfield(L, -2, "time");
+    lua_pushinteger(L, ctx->frame);
+    lua_setfield(L, -2, "frame");
+    lua_pop(L, 1);
+}
+
+bool namesClock(lua_State *L, int idx)
+{
+    if (lua_type(L, idx) != LUA_TSTRING)
+        return false;
+    const char *key = lua_tostring(L, idx);
+    return !std::strcmp(key, "time") || !std::strcmp(key, "frame");
+}
+
+int globalsIndex(lua_State *L)
+{
+    if (namesClock(L, 2))
+        showClock(L, ctxOf(L));
+    lua_pushvalue(L, 2);
+    lua_rawget(L, 1);
+    return 1;
+}
+
+int globalsNewIndex(lua_State *L)
+{
+    if (namesClock(L, 2))
+        showClock(L, ctxOf(L));
+    lua_rawset(L, 1);
+    return 0;
+}
+
+// Stands in for a function that reaches a table's own content. Upvalues: the one the original has (so it
+// can run in this frame and its errors stay the same), the context, the original, and whether only a
+// call that names the clock counts.
+int guardClock(lua_State *L)
+{
+    auto *ctx = static_cast<EvalCtx *>(lua_touserdata(L, lua_upvalueindex(2)));
+    if (!ctx->timeRead && lua_istable(L, 1)) {
+        lua_pushglobaltable(L);
+        const bool globals = lua_rawequal(L, 1, -1);
+        lua_pop(L, 1);
+        if (globals && (!lua_toboolean(L, lua_upvalueindex(4)) || (lua_gettop(L) >= 2 && namesClock(L, 2))))
+            showClock(L, ctx);
+    }
+    return lua_tocfunction(L, lua_upvalueindex(3))(L);
+}
+
+void hideClock(lua_State *L, EvalCtx *ctx)
+{
+    const struct { const char *name; bool byKey; } raw[] = {
+        {"next", false}, {"pairs", false}, {"getmetatable", false}, {"setmetatable", false}, {"rawget", true}, {"rawset", true}};
+    for (const auto &fn : raw) {
+        lua_getglobal(L, fn.name);
+        if (!lua_getupvalue(L, -1, 1))
+            lua_pushnil(L);
+        lua_insert(L, -2);
+        lua_pushlightuserdata(L, ctx);
+        lua_insert(L, -2);
+        lua_pushboolean(L, fn.byKey);
+        lua_pushcclosure(L, guardClock, 4);
+        lua_setglobal(L, fn.name);
+    }
+    lua_pushglobaltable(L);
+    lua_createtable(L, 0, 2);
+    const struct { const char *name; lua_CFunction fn; } events[] = {{"__index", globalsIndex}, {"__newindex", globalsNewIndex}};
+    for (const auto &event : events) {
+        lua_pushlightuserdata(L, ctx);
+        lua_pushcclosure(L, event.fn, 1);
+        lua_setfield(L, -2, event.name);
+    }
+    lua_setmetatable(L, -2);
+    lua_pop(L, 1);
+}
+
 void pushScene(lua_State *L, EvalCtx *ctx)
 {
     lua_newtable(L);
     lua_newtable(L); // __index methods
     const struct { const char *name; lua_CFunction fn; } methods[] = {
         {"add", sceneAdd},     {"light", sceneLight}, {"camera", sceneCamera},
-        {"target", sceneTarget}, {"pass", scenePass},   {"output", sceneOutput}};
+        {"target", sceneTarget}, {"pass", scenePass},   {"output", sceneOutput},
+        {"environment", sceneEnvironment}};
     for (const auto &m : methods) {
         lua_pushlightuserdata(L, ctx);
         lua_pushcclosure(L, m.fn, 1);
@@ -737,9 +994,6 @@ void finalize(ProceduralScene &scene)
         st.instanceCount += std::max<std::size_t>(1, m.instanceCount());
         if (m.topology == ProceduralMesh::Topology::Triangles)
             st.triangleCount += m.indices.size() / 3;
-        std::array<float, 3> mn, mx;
-        if (!m.bounds(mn, mx))
-            continue;
         auto grow = [&](const float *p) {
             if (!scene.aabbValid) {
                 scene.aabbMin = {p[0], p[1], p[2]};
@@ -752,6 +1006,18 @@ void finalize(ProceduralScene &scene)
                 scene.aabbMax[a] = std::max(scene.aabbMax[a], p[a]);
             }
         };
+        float o[3];
+        if (e.hasTransform() && m.instanceCount() == 0) {
+            // Vertex by vertex: the corners of a turned box reach further than what is in it.
+            for (std::size_t i = 0; i < m.vertexCount(); ++i) {
+                transformPoint(e.transform.data(), &m.position[i * 3], o);
+                grow(o);
+            }
+            continue;
+        }
+        std::array<float, 3> mn, mx;
+        if (!m.bounds(mn, mx))
+            continue;
         const std::size_t n = std::max<std::size_t>(1, m.instanceCount());
         for (std::size_t i = 0; i < n; ++i)
             for (int corner = 0; corner < 8; ++corner) {
@@ -759,12 +1025,31 @@ void finalize(ProceduralScene &scene)
                 if (m.instanceCount() == 0) {
                     grow(c);
                 } else {
-                    float o[3];
                     transformPoint(&m.instances[i * 16], c, o);
+                    if (e.hasTransform()) {
+                        const float placed[3] = {o[0], o[1], o[2]};
+                        transformPoint(e.transform.data(), placed, o);
+                    }
                     grow(o);
                 }
             }
     }
+}
+
+// Linear light needs the precision: with scene:output{linear = true} every colour target is half float.
+// Only known once the script is done. Returns an error or an empty string.
+std::string widenTargets(EvalCtx &ctx)
+{
+    for (ProceduralTarget &target : ctx.out->targets) {
+        if (target.format != ProceduralTarget::Format::Rgba8)
+            continue;
+        target.format = ProceduralTarget::Format::Rgba16F;
+        ctx.targetBytes += targetTexels(target, ctx.canvas) * 4;
+    }
+    if (ctx.targetBytes <= ctx.budgets->maxTargetBytes)
+        return {};
+    return "scene:output{linear = true} stores every colour target as rgba16f: " + std::to_string(ctx.targetBytes)
+           + " bytes of targets, and the budget is " + std::to_string(ctx.budgets->maxTargetBytes);
 }
 
 // The checks that need every declaration, since the script may make them in any order. Returns the
@@ -846,6 +1131,7 @@ void makeErrorScene(ProceduralScene &scene, std::string error)
     scene.targets.clear();
     scene.passes.clear();
     scene.output = {};
+    scene.environment = {};
     scene.errors.push_back(std::move(error));
 }
 
@@ -854,14 +1140,18 @@ void makeErrorScene(ProceduralScene &scene, std::string error)
 ProceduralScene ProceduralEvaluator::evaluate(const std::string &source, const ProceduralParams &params, double t,
                                               const ProceduralCameraInput &camera, const ProceduralCanvas &canvas,
                                               const ProceduralBudgets &budgets, int frame, std::int64_t seed,
-                                              const std::shared_ptr<const ProceduralAssetSet> &assets)
+                                              const std::shared_ptr<const ProceduralAssetSet> &assets,
+                                              const std::optional<std::vector<std::string>> &shaders)
 {
     const auto started = std::chrono::steady_clock::now();
     ProceduralScene scene;
     EvalCtx ctx;
     ctx.out = &scene;
     ctx.budgets = &budgets;
+    ctx.shaders = shaders ? &*shaders : nullptr;
     ctx.canvas = canvas;
+    ctx.time = t;
+    ctx.frame = frame;
     std::string error;
     std::size_t luaPeak = 0;
     {
@@ -880,10 +1170,6 @@ ProceduralScene ProceduralEvaluator::evaluate(const std::string &source, const P
         geometry.assets = assets.get();
         registerProceduralGeometry(L, &geometry);
 
-        lua_pushnumber(L, t);
-        lua_setglobal(L, "time");
-        lua_pushinteger(L, frame);
-        lua_setglobal(L, "frame");
         lua_pushinteger(L, lua_Integer(seed));
         lua_setglobal(L, "seed");
         pushParams(L, params);
@@ -898,20 +1184,24 @@ ProceduralScene ProceduralEvaluator::evaluate(const std::string &source, const P
         lua_setglobal(L, "camera");
         pushScene(L, &ctx);
         lua_setglobal(L, "scene");
+        hideClock(L, &ctx);
 
         const bool ok = sandbox.run(source, "=main.lua", &error);
+        if (ok && scene.output.linear)
+            error = widenTargets(ctx);
         scene.log = sandbox.takeLog();
         if (ctx.shadowLights > budgets.maxShadowLights) {
             scene.log.push_back("warning: " + std::to_string(ctx.shadowLights) + " lights ask for shadows and this device draws "
                                 + std::to_string(budgets.maxShadowLights) + "; the later ones are lit without shadows");
         }
         luaPeak = sandbox.memoryUsed();
-        if (ok)
+        if (ok && error.empty())
             error = checkReferences(scene, assets.get());
         if (!error.empty() || !ok)
             makeErrorScene(scene, std::move(error));
     }
     scene.cameraRead = ctx.cameraRead;
+    scene.timeRead = ctx.timeRead;
     if (scene.ok())
         finalize(scene);
     scene.stats.luaBytesPeak = luaPeak;

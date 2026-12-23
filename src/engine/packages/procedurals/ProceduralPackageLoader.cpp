@@ -3,7 +3,9 @@
 #include "engine/addons/PackageSearchPaths.h"
 #include "engine/packages/GpuPackageParse.h"
 #include "engine/packages/procedurals/ProceduralIncludes.h"
+#include "engine/packages/procedurals/ProceduralSceneFile.h"
 #include "engine/procedural/ProceduralEvaluator.h"
+#include "engine/procedural/ProceduralMaterials.h"
 
 #include <QCryptographicHash>
 #include <QDateTime>
@@ -27,17 +29,27 @@ ProceduralPackage fail(ProceduralPackage pkg, QString *errorOut, const QString &
     return pkg;
 }
 
-[[nodiscard]] Expected<QByteArray> readCapped(const QString &path, qint64 cap)
+[[nodiscard]] Expected<QByteArray> readCapped(const QString &path, qint64 cap,
+                                              const std::optional<QByteArray> &instead = std::nullopt)
 {
     QFile file(path);
-    if (!file.open(QIODevice::ReadOnly))
+    if (!instead && !file.open(QIODevice::ReadOnly))
         return std::unexpected(QStringLiteral("cannot open %1").arg(QFileInfo(path).fileName()));
-    if (file.size() > cap) {
+    if ((instead ? instead->size() : file.size()) > cap) {
         return std::unexpected(QStringLiteral("%1 exceeds the %2 KiB limit")
                                    .arg(QFileInfo(path).fileName())
                                    .arg(cap / 1024));
     }
-    return file.readAll();
+    return instead ? *instead : file.readAll();
+}
+
+void feed(QCryptographicHash &hash, const QString &label, const QByteArray &bytes)
+{
+    hash.addData(label.toUtf8());
+    hash.addData(QByteArray(1, '\0'));
+    hash.addData(QByteArray::number(bytes.size()));
+    hash.addData(QByteArray(1, '\0'));
+    hash.addData(bytes);
 }
 
 std::size_t clampLimit(const QVariant &v, std::size_t platform)
@@ -52,7 +64,8 @@ std::size_t clampLimit(const QVariant &v, std::size_t platform)
 
 } // namespace
 
-ProceduralPackage ProceduralPackageLoader::loadPackage(const QString &packageDir, QString *errorOut, bool hashContent)
+ProceduralPackage ProceduralPackageLoader::loadPackage(const QString &packageDir, QString *errorOut,
+                                                       const Overrides &overrides, bool hashContent)
 {
     ProceduralPackage pkg;
     pkg.packageDir = packageDir;
@@ -60,7 +73,8 @@ ProceduralPackage ProceduralPackageLoader::loadPackage(const QString &packageDir
         errorOut->clear();
 
     const QDir dir(packageDir);
-    const auto manifestRead = readCapped(dir.filePath(QStringLiteral("procedural.json")), kMaxManifestBytes);
+    const auto manifestRead = readCapped(dir.filePath(QStringLiteral("procedural.json")), kMaxManifestBytes,
+                                         overrides.manifest);
     if (!manifestRead)
         return fail(pkg, errorOut, manifestRead.error());
     const QByteArray manifestBytes = *manifestRead;
@@ -91,9 +105,9 @@ ProceduralPackage ProceduralPackageLoader::loadPackage(const QString &packageDir
     pkg.maxVertices = clampLimit(root.maxVertices, budgets.maxVertices);
     pkg.maxInstances = clampLimit(root.maxInstances, budgets.maxInstances);
 
-    if (!QFileInfo::exists(dir.filePath(QStringLiteral("main.lua"))))
+    if (!overrides.lua && !QFileInfo::exists(dir.filePath(QStringLiteral("main.lua"))))
         return fail(pkg, errorOut, QStringLiteral("missing main.lua"));
-    const auto luaRead = readCapped(dir.filePath(QStringLiteral("main.lua")), kMaxLuaBytes);
+    const auto luaRead = readCapped(dir.filePath(QStringLiteral("main.lua")), kMaxLuaBytes, overrides.lua);
     if (!luaRead)
         return fail(pkg, errorOut, luaRead.error());
     const QByteArray luaBytes = *luaRead;
@@ -104,26 +118,17 @@ ProceduralPackage ProceduralPackageLoader::loadPackage(const QString &packageDir
         {QStringLiteral("*.vert"), QStringLiteral("*.frag")}, QDir::Files, QDir::Name);
     for (const QFileInfo &info : shaderFiles)
         names.insert(info.completeBaseName());
-    if (names.isEmpty())
-        return fail(pkg, errorOut, QStringLiteral("no shader pairs (*.vert + *.frag)"));
     if (names.size() > kMaxShaderPairs)
         return fail(pkg, errorOut, QStringLiteral("more than %1 shader pairs").arg(kMaxShaderPairs));
 
     QCryptographicHash hash(QCryptographicHash::Sha256);
     QCryptographicHash contentHash(QCryptographicHash::Sha256);
-    const auto feedTo = [](QCryptographicHash &to, const QString &label, const QByteArray &bytes) {
-        to.addData(label.toUtf8());
-        to.addData(QByteArray(1, '\0'));
-        to.addData(QByteArray::number(bytes.size()));
-        to.addData(QByteArray(1, '\0'));
-        to.addData(bytes);
+    const auto feedBoth = [&](const QString &label, const QByteArray &bytes) {
+        feed(hash, label, bytes);
+        feed(contentHash, label, bytes);
     };
-    const auto feed = [&](const QString &label, const QByteArray &bytes) {
-        feedTo(hash, label, bytes);
-        feedTo(contentHash, label, bytes);
-    };
-    feed(QStringLiteral("procedural.json"), manifestBytes);
-    feed(QStringLiteral("main.lua"), luaBytes);
+    feedBoth(QStringLiteral("procedural.json"), manifestBytes);
+    feedBoth(QStringLiteral("main.lua"), luaBytes);
 
     const QFileInfoList includeFiles = dir.entryInfoList({QStringLiteral("*.glsl")}, QDir::Files, QDir::Name);
     if (includeFiles.size() > kMaxIncludeFiles)
@@ -143,6 +148,10 @@ ProceduralPackage ProceduralPackageLoader::loadPackage(const QString &packageDir
     for (const QString &name : std::as_const(sorted)) {
         const QString vertName = name + QStringLiteral(".vert");
         const QString fragName = name + QStringLiteral(".frag");
+        if (drift::isBuiltinShaderName(name.toStdString())) {
+            return fail(pkg, errorOut, QStringLiteral("%1: shader names starting with \"drift.\" are reserved for the built-in materials")
+                                           .arg(QFileInfo::exists(dir.filePath(vertName)) ? vertName : fragName));
+        }
         if (!QFileInfo::exists(dir.filePath(vertName)))
             return fail(pkg, errorOut, QStringLiteral("%1 has no matching %2").arg(fragName, vertName));
         if (!QFileInfo::exists(dir.filePath(fragName)))
@@ -155,8 +164,8 @@ ProceduralPackage ProceduralPackageLoader::loadPackage(const QString &packageDir
             return fail(pkg, errorOut, fragRead.error());
         const QByteArray &vert = *vertRead;
         const QByteArray &frag = *fragRead;
-        feed(vertName, vert);
-        feed(fragName, frag);
+        feedBoth(vertName, vert);
+        feedBoth(fragName, frag);
         const auto vertExpanded = ProceduralIncludes::expand(QString::fromUtf8(vert), vertName, includes);
         if (!vertExpanded)
             return fail(pkg, errorOut, vertExpanded.error());
@@ -167,7 +176,7 @@ ProceduralPackage ProceduralPackageLoader::loadPackage(const QString &packageDir
                                   fragExpanded->files});
     }
     for (const auto &[name, bytes] : std::as_const(includeBytes))
-        feed(name, bytes);
+        feedBoth(name, bytes);
 
     pkg.thumbnailPath = GpuPackageParse::resolvePackageAsset(
         packageDir, root.thumbnail.isEmpty() ? QStringLiteral("thumbnail.webp") : root.thumbnail);
@@ -178,14 +187,20 @@ ProceduralPackage ProceduralPackageLoader::loadPackage(const QString &packageDir
         QDir::Files, QDir::Name);
     const QString thumbnail = QFileInfo(pkg.thumbnailPath).canonicalFilePath();
     qint64 assetBytes = 0;
+    // The folder too: packages from archives can agree on every name, size and time and still hold
+    // different pictures.
+    QCryptographicHash assetHash(QCryptographicHash::Sha256);
+    feed(assetHash, QStringLiteral("dir"), packageDir.toUtf8());
     for (const QFileInfo &info : assetFiles) {
         if (!thumbnail.isEmpty() && info.canonicalFilePath() == thumbnail)
             continue;
         pkg.assetFiles.append({info.fileName(), info.absoluteFilePath(), info.size()});
         assetBytes += info.size();
         // Not the contents: the catalog scan runs at startup and would read every asset.
-        feedTo(hash, info.fileName(), QByteArray::number(info.size()) + ':'
-                                          + QByteArray::number(info.lastModified().toMSecsSinceEpoch()));
+        const QByteArray stamp = QByteArray::number(info.size()) + ':'
+                                 + QByteArray::number(info.lastModified().toMSecsSinceEpoch());
+        feed(hash, info.fileName(), stamp);
+        feed(assetHash, info.fileName(), stamp);
     }
     if (pkg.assetFiles.size() > kMaxAssetFiles)
         return fail(pkg, errorOut, QStringLiteral("more than %1 asset files").arg(kMaxAssetFiles));
@@ -194,13 +209,19 @@ ProceduralPackage ProceduralPackageLoader::loadPackage(const QString &packageDir
                                        .arg(kMaxAssetBytes / (1024 * 1024)));
     }
     pkg.sourceHash = QString::fromLatin1(hash.result().toHex());
+    // Anything else in the manifest that makes an asset is fed to assetHash above, and counted here.
+    if (!pkg.assetFiles.isEmpty())
+        pkg.assetHash = QString::fromLatin1(assetHash.result().toHex());
     if (hashContent) {
         for (const drift::ProceduralAssetFile &asset : std::as_const(pkg.assetFiles)) {
             const auto bytes = readCapped(asset.path, kMaxAssetBytes);
             if (!bytes)
                 return fail(pkg, errorOut, bytes.error());
-            feedTo(contentHash, asset.name, *bytes);
+            feed(contentHash, asset.name, *bytes);
         }
+        // Opening the graph makes a new script from it. One that cannot be read is never used.
+        if (const auto scene = readCapped(dir.filePath(ProceduralSceneFile::fileName()), ProceduralSceneFile::kMaxBytes))
+            feed(contentHash, ProceduralSceneFile::fileName(), *scene);
         pkg.contentHash = QString::fromLatin1(contentHash.result().toHex());
     }
 

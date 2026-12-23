@@ -2,6 +2,7 @@
 
 #include "core/base/Expected.h"
 #include "core/base/Time.h"
+#include "engine/packages/procedurals/ProceduralPackageLoader.h"
 
 #include <QFileInfoList>
 #include <QList>
@@ -10,7 +11,6 @@
 
 namespace drift {
 class Project;
-struct ProceduralPackage;
 }
 
 // Procedural packages as folders on disk: the user's library (<AppData>/procedurals), and the
@@ -43,7 +43,13 @@ bool isPackagePath(const QString &path);
 [[nodiscard]] Expected<QFileInfoList> packageFiles(const QString &packageDir);
 // Package folders of a project root that pass packageFiles, by name. Others are logged and left out.
 QStringList packageDirs(const QString &root);
-// packageDirs, loaded. A package that names a file outside its own folder is left out too.
+// One of packageDirs, loaded as part of a project: it may not name a file outside its own folder, and
+// with assets its sourceHash covers the folder too, since another project can hold different ones
+// under the same id, sizes and times. The rest are ProceduralPackageLoader::loadPackage's.
+drift::ProceduralPackage loadProjectPackage(const QString &packageDir, QString *errorOut = nullptr,
+                                            const ProceduralPackageLoader::Overrides &overrides = {},
+                                            bool hashContent = false);
+// loadProjectPackage for all of packageDirs. Others are logged and left out.
 QList<drift::ProceduralPackage> loadProjectPackages(const QString &root);
 
 // Same file names with the same bytes.

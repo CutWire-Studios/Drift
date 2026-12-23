@@ -48,6 +48,37 @@ void acceptWithheldProcedurals();
 // Whether a package in `root`, the package folder of any project, would come out withheld.
 bool hasWithheldProcedurals(const QString &root);
 
+// Shows `package` in place of the open project's own package with that id, without reading or writing
+// any file: how an edit reaches the preview before it is saved. Load it with
+// ProceduralPackageStore::loadProjectPackage(dir, &error, overrides). It is used from the next frame
+// on; a frame, or a ProceduralCatalogPin, that has the old version keeps it.
+//
+// It lasts until the project's folder is read again - by reloadProceduralCatalog(), or because the
+// project was opened, saved elsewhere or got another id - and then the files win. So write them before
+// any of those, and show the package again once they are written, in case a reload came first.
+//
+// False, with nothing changed, when the package is invalid or the open project has none in that folder
+// under that id. So an edit that arrives after a project switch goes nowhere, and a library package has
+// to be copied into the project first. Also false while that package has codeWithheld set.
+bool replaceProceduralPackage(const drift::ProceduralPackage &package);
+
+// What `projectId` sees now, live edits included, kept under an id of its own while this object lives:
+// neither an edit nor a reload reaches it. For work that must draw one version throughout, such as an
+// export; give its copy of the project this id.
+class ProceduralCatalogPin
+{
+public:
+    explicit ProceduralCatalogPin(const QString &projectId);
+    ~ProceduralCatalogPin();
+    ProceduralCatalogPin(const ProceduralCatalogPin &) = delete;
+    ProceduralCatalogPin &operator=(const ProceduralCatalogPin &) = delete;
+
+    QString projectId() const { return m_id; }
+
+private:
+    QString m_id;
+};
+
 // Rescan the library from the given roots (or ProceduralPackageLoader::defaultSearchPaths() when
-// empty), and every registered project folder.
+// empty), and every registered project folder. Pinned ones stay as they are.
 void reloadProceduralCatalog(const QStringList &packageRoots = {});

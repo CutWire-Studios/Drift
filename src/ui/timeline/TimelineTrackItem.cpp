@@ -1341,7 +1341,7 @@ void TimelineTrackItem::appendClip(int index, const QRectF &baseRect, bool selec
         if (missing)
             drawBadge(s.missing, s.missingTooltip);
         if (row.packageMissing)
-            drawBadge(s.missing, tr("Procedural package not found. The clip renders nothing until it is installed again."));
+            drawBadge(s.missing, tr("3D scene package not found. The clip renders nothing until it is installed again."));
         if (row.codeWithheld)
             drawBadge(s.warning, tr("Waiting for permission to run this 3D scene’s code. Select the clip to allow it."));
 

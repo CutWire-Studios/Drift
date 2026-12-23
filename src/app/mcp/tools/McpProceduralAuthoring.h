@@ -13,6 +13,7 @@ namespace drift::mcp::procedural {
 
 QJsonObject guide();
 QJsonObject list();
+QJsonObject materialPresets();
 QJsonObject create(AppController *controller, const CreateProceduralArgs &args);
 QJsonObject update(AppController *controller, const UpdateProceduralArgs &args);
 QJsonObject source(AppController *controller, const GetProceduralSourceArgs &args);

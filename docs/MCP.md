@@ -327,7 +327,7 @@ Ops read their arguments strictly. The JSON Schema that `catalog`, `toolbox` and
 | `shapes` | Builtin shapes, stickers, emoji |
 | `motion` | Lottie animations and SVG drawings as vector clips: add, inspect, swap the document, re-theme through slots or the `svg.*` element overrides |
 | `model3d` | 3D models (glTF binary `.glb`) as model clips: add, inspect, pick the animation, pose and light them — see [3D models](#3d-models) |
-| `procedural` | Lua-built 3D scenes with your own GLSL shaders: guide, write packages into My Procedurals, evaluate, place, keyframe `proc.<key>` — see [Procedural 3D](#procedural-3d) |
+| `procedural` | Lua-built 3D scenes with built-in materials (`list_material_presets`) or your own GLSL shaders: guide, write packages into My Procedurals, evaluate, place, keyframe `proc.<key>` — see [Procedural 3D](#procedural-3d) |
 | `subtitles` | Subtitle clips, cues, import/export, Whisper generation |
 | `effects` | Video/audio effects, transitions, templates, effect clipboard, writing new ones into My Effects — see [Custom effects](#custom-effects) |
 | `project` | Open/new/save/package, canvas, background, metadata, export |
@@ -911,21 +911,25 @@ adjustment tracks have no depth of their own, so depth effects there pass throug
 
 ### Procedural 3D
 
-A Procedural clip is a scene a Lua script builds every frame, drawn with GLSL shader pairs the package
-carries. Packages are ordinary folders saved inside the project that uses them; the full format, the
+A Procedural clip is a scene a Lua script builds every frame, drawn with built-in materials
+(`drift.pbr`, `drift.toon`, …) or GLSL shader pairs the package carries. Packages are ordinary folders
+saved inside the project that uses them; the full format, the
 Lua API and the shader contract are in [procedural.md](procedural.md), which is also what
 `procedural_authoring_guide` returns.
 
-1. `procedural_authoring_guide` returns the guide (no arguments).
+1. `procedural_authoring_guide` returns the guide (no arguments). `list_material_presets` returns
+   `{presets:[{name, description, material, values}], materials:[{name, description, params}]}`: the
+   names `scene:add` takes in place of a shader (`drift.gold`, `drift.pbr`) and what each can be given.
 2. `create_procedural({slug, manifest, files})` — `files` is `{"main.lua": …, "<name>.vert": …,
-   "<name>.frag": …}`. Before anything is installed the package is parsed, `main.lua` is run at `t=0`
+   "<name>.frag": …}`; `main.lua` alone is enough when it only uses built-in materials. Before anything is installed the package is parsed, `main.lua` is run at `t=0`
    with default params and the default camera, and every shader pair is compiled on the GL thread. It
    fails `bad_manifest`, `lua_error` or `shader_compile_failed` (`errors[]` has the Lua error or the
    driver log prefixed by the shader name) and leaves nothing on disk. Success returns `{id, stats,
    log, shaders:{name:{ok, log}}, shaderCheck, warnings?}`; `shaderCheck` is `skipped` without OpenGL.
    The id is always `user.<slug>`. The package is stored in the open project, which becomes unsaved.
 3. `evaluate_procedural({id, t?, params?, seed?})` runs the script without rendering and returns
-   `{cameraMode: world|own, cameraRead, stats, bounds:{min,max}, meshes, lights, camera?, log, errors}`.
+   `{cameraMode: world|own, cameraRead, timeRead, stats, bounds:{min,max}, meshes, lights, output?, environment?, camera?, log, errors}`;
+   `output` is `{hdr, linear, tonemap, exposure}`.
    With `clip` instead of `id` it evaluates the placed clip at timeline second `t` (keyframes, seed and
    the covering Camera clip included); `params` still overrides.
 4. `add_procedural({id, at?, track?, duration?, seed?, name?, params?})` places a clip on a graphic
@@ -936,10 +940,13 @@ Lua API and the shader contract are in [procedural.md](procedural.md), which is 
    (`proc.origin.x`). `list_animated_properties` lists the keyed ones. Writing a key on an
    unkeyed param with one key holds a constant value.
 6. `update_procedural({id, manifest?, files?, remove_files?})` replaces only what you pass and
-   revalidates; `get_procedural_source({id})` returns `{manifest, files, user, uses}` for any package
+   revalidates; `get_procedural_source({id})` returns `{manifest, files, state, user, uses}` for any package
    to read or fork; `list_procedurals` lists ids with their params, and `scope` (`project` or `library`)
    for user packages; `delete_procedural({id, force?})` refuses `in_use` unless `force:true` (clips keep
    their data and render nothing). Updating a library package changes a copy in the project only.
+   `state` is `script`, `graph` (made with the scene graph, `scene.json` in `files`) or `changed_outside`
+   (`main.lua` was edited since). In a `graph` package `update_procedural` fails `graph_scene` for
+   `main.lua` and for a manifest whose `parameters` or `texts` differ; other files and manifest keys are fine.
 7. `save_procedural_to_library({id, overwrite?})` copies a package from the project to the user's
    library, for other projects. It fails `exists` when the library holds a different version, unless
    `overwrite:true`. `add_procedural` copies a library package into the project.
