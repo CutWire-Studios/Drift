@@ -270,7 +270,7 @@ const QStringList kWhatYouMake = {QString(), QStringLiteral("youtube"), QStringL
                                   QStringLiteral("tutorials")};
 const QStringList kExperienceLevels = {QStringLiteral("first"), QStringLiteral("some"), QStringLiteral("pro")};
 const QStringList kAgenticLevels = {QStringLiteral("none"), QStringLiteral("some"), QStringLiteral("lots")};
-const QStringList kAgenticWorkspaceIds = {QStringLiteral("ai"), QStringLiteral("procedural")};
+const QStringList kAgenticWorkspaceIds = {QStringLiteral("ai")};
 } // namespace
 
 QStringList PreferencesController::studioWorkspaceIds()
