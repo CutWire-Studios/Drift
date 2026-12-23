@@ -41,6 +41,7 @@ ProceduralBudgets ProceduralBudgets::forPlatform(bool exportMode)
 namespace {
 
 constexpr std::size_t kMaxLights = 32;
+constexpr std::size_t kMaxTraceSteps = 1024;
 
 struct EvalCtx
 {
@@ -449,12 +450,53 @@ void readAffine(lua_State *L, int idx, const char *what, const char *key, std::a
     }
 }
 
+// The linked list {node, matrixOrFalse, previousOrFalse} at the stack's top, which it pops. Read raw, so
+// no metamethod runs, and bounded, so a list that bites its tail ends in an error.
+void readTrace(lua_State *L, std::vector<ProceduralTraceStep> &trace)
+{
+    static const char *const what = "scene:add trace";
+    luaL_checkstack(L, 8, what);
+    while (lua_type(L, -1) != LUA_TBOOLEAN) {
+        if (!lua_istable(L, -1))
+            luaL_error(L, "%s: a step must be {node, matrix or false, previous step or false}", what);
+        if (trace.size() >= kMaxTraceSteps)
+            luaL_error(L, "%s: more than %d steps", what, int(kMaxTraceSteps));
+        const int step = lua_gettop(L);
+        int fields = 0;
+        lua_pushnil(L);
+        while (fields <= 3 && lua_next(L, step)) {
+            ++fields;
+            lua_pop(L, 1);
+        }
+        lua_settop(L, step);
+        lua_rawgeti(L, step, 1);
+        lua_rawgeti(L, step, 2);
+        lua_rawgeti(L, step, 3);
+        const auto isFalse = [L](int idx) { return lua_isboolean(L, idx) && !lua_toboolean(L, idx); };
+        std::size_t length = 0;
+        const char *node = lua_type(L, step + 1) == LUA_TSTRING ? lua_tolstring(L, step + 1, &length) : nullptr;
+        if (fields != 3 || !node || !validName(node, 64) || std::strlen(node) != length
+            || !(isFalse(step + 3) || lua_istable(L, step + 3)))
+            luaL_error(L, "%s: a step must be {node, matrix or false, previous step or false}", what);
+        chargeProceduralBytes(L, sizeof(ProceduralTraceStep) + length);
+        ProceduralTraceStep &out = trace.emplace_back();
+        out.node = node;
+        if (!isFalse(step + 2)) {
+            readAffine(L, step + 2, what, "matrix", out.matrix);
+            out.hasMatrix = true;
+        }
+        lua_replace(L, step);
+        lua_settop(L, step);
+    }
+    lua_pop(L, 1);
+}
+
 void readDrawState(lua_State *L, int idx, ProceduralMeshEntry &entry)
 {
     ProceduralDrawState &state = entry.state;
     static const char *const what = "scene:add state";
     luaL_checktype(L, idx, LUA_TTABLE);
-    checkKeys(L, idx, what, {"pass", "blend", "depthWrite", "depthTest", "cull", "castShadow", "transform"});
+    checkKeys(L, idx, what, {"pass", "blend", "depthWrite", "depthTest", "cull", "castShadow", "transform", "trace"});
     if (optField(L, idx, "pass")) {
         const int value = lua_gettop(L);
         const auto append = [&] {
@@ -488,6 +530,8 @@ void readDrawState(lua_State *L, int idx, ProceduralMeshEntry &entry)
         readAffine(L, -1, what, "transform", entry.transform);
         lua_pop(L, 1);
     }
+    if (optTable(L, idx, what, "trace"))
+        readTrace(L, entry.trace);
 }
 
 // The key and value on top of the stack. Strict where a package's own shader is not, since here the

@@ -253,6 +253,7 @@ The optional `state` table of `scene:add` (unknown keys are errors):
 | `cull` | `"none"`, `"back"`, `"front"` | `"none"` |
 | `castShadow` | boolean | `true`, or `false` with `blend = "add"` |
 | `transform` | a `mat` that places the mesh; any but a perspective one | identity |
+| `trace` | the editor nodes the mesh came through, newest first: `{node, matrix or false, previous step or false}`, up to 1024 steps. Drift's node editor writes it to find what is on screen; it changes nothing that is drawn, and a script written by hand has no use for it | none |
 
 `transform` gives the same picture as `mesh:transform(m)` without touching a vertex, so a mesh that only moves is built, hashed and uploaded once however long it moves. On a mesh with instances it moves the whole group: it applies after the instance matrices, where `mesh:transform` changes the mesh inside each of them. A matrix that mirrors keeps front faces and `cull` right.
 

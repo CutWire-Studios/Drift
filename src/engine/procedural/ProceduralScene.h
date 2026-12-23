@@ -130,6 +130,14 @@ struct ProceduralDrawState
 
 inline constexpr std::array<float, 16> kProceduralIdentity{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
 
+// One editor node an entry's mesh came through (scene:add's `trace`).
+struct ProceduralTraceStep
+{
+    std::string node;
+    bool hasMatrix = false; // the node moved the mesh by `matrix`
+    std::array<float, 16> matrix = kProceduralIdentity;
+};
+
 struct ProceduralMeshEntry
 {
     std::shared_ptr<const ProceduralMesh> mesh;
@@ -143,6 +151,8 @@ struct ProceduralMeshEntry
     // Column-major and affine (the last row is 0, 0, 0, 1). Applied after the instance matrices and before
     // the clip's own placement; not part of the mesh, so changing it uploads nothing.
     std::array<float, 16> transform = kProceduralIdentity;
+    // Newest first. For the editor alone: it changes nothing that is drawn.
+    std::vector<ProceduralTraceStep> trace;
 
     bool hasTransform() const { return transform != kProceduralIdentity; }
     std::size_t instanceCount() const { return mesh ? mesh->instanceCount() : 0; }

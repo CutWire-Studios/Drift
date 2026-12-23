@@ -1793,6 +1793,11 @@ void checkProceduralVertices(lua_State *L, std::size_t count)
     needVertices(L, count);
 }
 
+void chargeProceduralBytes(lua_State *L, std::size_t bytes)
+{
+    chargeBytes(L, bytes);
+}
+
 void registerProceduralGeometry(lua_State *L, GeometryLimits *limits)
 {
     auto *state = static_cast<GeoState *>(lua_newuserdatauv(L, sizeof(GeoState), 0));

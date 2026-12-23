@@ -767,6 +767,7 @@ private slots:
     void entryTransform_data();
     void entryTransform();
     void entryTransformUploadsNothing();
+    void traceIsNotDrawn();
     void lightingInclude();
     void packageWithoutShaders();
 };
@@ -2412,6 +2413,21 @@ void TestProceduralRender::entryTransformUploadsNothing()
         QVERIFY(picture.pixelColor(150, 10).alpha() == 0);
         QCOMPARE(uploaded(), size_t(1));
     }
+}
+
+void TestProceduralRender::traceIsNotDrawn()
+{
+    const auto scene = [](const char *state) {
+        Stage stage;
+        play(stage, std::string("scene:add(geo.box(9, 9, 9), 'drift.pbr', nil, {") + state + "})");
+        ProceduralRequest r = stage.finished();
+        auto hashed = std::make_shared<ProceduralScene>(*r.scene);
+        hashed->meshHashes = {proceduralMeshHash(*hashed->meshes[0].mesh)};
+        r.scene = std::move(hashed);
+        return r;
+    };
+    QVERIFY(procedural3d::sameDrawing(scene("trace = {'a', false, false}"), scene("trace = {'b', mat.scale(2), false}")));
+    QVERIFY(!procedural3d::sameDrawing(scene(""), scene("transform = mat.scale(2)")));
 }
 
 void TestProceduralRender::lightingInclude()

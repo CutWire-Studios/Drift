@@ -152,6 +152,7 @@ std::size_t proceduralSceneBytes(const ProceduralScene &scene)
             b += name.size() + v.size() * sizeof(float) + 64;
         for (const auto &[name, ref] : m.textures)
             b += name.size() + ref.size() + 64;
+        b += m.trace.capacity() * sizeof(ProceduralTraceStep);
     }
     for (const std::string &line : scene.log)
         b += line.size() + 32;

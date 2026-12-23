@@ -682,6 +682,57 @@ private slots:
         expectError(std::string(add) + "{transform = mat.translate(math.huge, 0, 0)})", "finite");
     }
 
+    void entryTrace()
+    {
+        const ProceduralScene s = run(R"(
+            local a = {"ball", false, false}
+            local b = {"move_2", mat.translate(1, 2, 3), a}
+            scene:add(geo.box(1, 1, 1), "a", nil, {trace = {"paint", false, b}})
+            scene:add(geo.box(1, 1, 1), "a", nil, {trace = a})
+            scene:add(geo.box(1, 1, 1), "a")
+            local long = false
+            for i = 1, 1024 do long = {"n" .. i, false, long} end
+            scene:add(geo.box(1, 1, 1), "a", nil, {trace = long})
+        )");
+        QVERIFY2(s.ok(), qPrintable(errorsOf(s)));
+        const std::vector<ProceduralTraceStep> &trace = s.meshes[0].trace;
+        QCOMPARE(trace.size(), size_t(3));
+        QCOMPARE(trace[0].node, std::string("paint"));
+        QCOMPARE(trace[1].node, std::string("move_2"));
+        QCOMPARE(trace[2].node, std::string("ball"));
+        QVERIFY(!trace[0].hasMatrix && trace[1].hasMatrix && !trace[2].hasMatrix);
+        QCOMPARE(trace[1].matrix[14], 3.f);
+        QCOMPARE(s.meshes[1].trace.size(), size_t(1));
+        QVERIFY(s.meshes[2].trace.empty());
+        QCOMPARE(s.meshes[3].trace.size(), size_t(1024));
+
+        const auto bad = [](const std::string &trace, const char *expected) {
+            expectError("scene:add(geo.box(1, 1, 1), 'a', nil, {trace = " + trace + "})", expected);
+        };
+        bad("'ball'", "'trace' must be a table");
+        bad("false", "'trace' must be a table");
+        bad("{}", "a step must be");
+        bad("{'ball', false}", "a step must be");
+        bad("{'ball', false, true}", "a step must be");
+        bad("{'ball', false, false, 1}", "a step must be");
+        bad("{'ball', false, false, x = 1}", "a step must be");
+        bad("{5, false, false}", "a step must be");
+        bad("{'', false, false}", "a step must be");
+        bad("{'a b', false, false}", "a step must be");
+        bad("{'a\\0b', false, false}", "a step must be");
+        bad("{string.rep('a', 65), false, false}", "a step must be");
+        bad("{'ball', true, false}", "must be a mat");
+        bad("{'ball', {1, 2, 3}, false}", "must be a mat");
+        bad("{'ball', false, {'ball', 1, false}}", "must be a mat");
+        // A metatable cannot stand in for the fields, nor run code while they are read.
+        bad("setmetatable({}, {__index = function() error('ran') end})", "a step must be");
+        expectError("local a = {'a', false, false} a[3] = a scene:add(geo.box(1, 1, 1), 'a', nil, {trace = a})", "more than 1024 steps");
+        ProceduralBudgets b = ProceduralBudgets::forPlatform();
+        b.nativeMemoryBytes = 1000000;
+        expectError("local t = false for i = 1, 1000 do t = {'n', false, t} end "
+                    "local m = geo.points(1) for i = 1, 1000 do scene:add(m, 'a', nil, {trace = t}) end", "memory budget", b);
+    }
+
     void declarationErrors()
     {
         expectError("scene:target('main')", "invalid name 'main'");
