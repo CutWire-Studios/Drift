@@ -3460,6 +3460,7 @@ qt_add_qml_module(drift
         src/qml/components/shell/EditorHeaderSearchField.qml
         src/qml/components/shell/EditorHeaderProjectsButton.qml
         src/qml/components/shell/ProjectFolderBanner.qml
+        src/qml/components/shell/SceneCodeBanner.qml
         src/qml/components/dialogs/TemplateRenderDialog.qml
         src/qml/components/shell/EditorHeaderNotificationsButton.qml
         src/qml/components/shell/EditorHeaderHairline.qml

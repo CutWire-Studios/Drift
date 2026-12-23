@@ -26,7 +26,7 @@ Item {
     readonly property string packageDescription: packageIndex >= 0 ? packages[packageIndex].description : ""
     property proceduralDiagnosticsView diagnostics
     readonly property string errorText: {
-        if (!hasProcedural)
+        if (!hasProcedural || procedural.codeWithheld)
             return ""
         if (procedural.packageMissing)
             return qsTr("Package \"%1\" is not installed; the clip renders nothing until it returns.")
@@ -97,6 +97,25 @@ Item {
                 wrapMode: Text.Wrap
                 color: Theme.c.proceduralInspector.foregroundError
                 text: root.errorText
+            }
+        }
+
+        Column {
+            objectName: "sceneCodeWaiting"
+            width: parent.width
+            spacing: Theme.spacingMd
+            visible: root.hasProcedural && root.procedural.codeWithheld
+
+            ThemedLabel {
+                width: parent.width
+                wrapMode: Text.Wrap
+                text: qsTr("This 3D scene is waiting for permission. It contains code that came with the project and hasn’t run on this device. Run it only if you trust where the project came from.")
+            }
+
+            ThemedButton {
+                text: qsTr("Run scene code")
+                tooltip: qsTr("Allows the code of every 3D scene in this project")
+                onClicked: EditorState.projectFile.acceptSceneCode()
             }
         }
 

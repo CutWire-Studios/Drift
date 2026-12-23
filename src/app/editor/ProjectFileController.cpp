@@ -1933,6 +1933,7 @@ void ProjectFileController::newProject(bool silent)
     // survive into the "new" project.
     m_app->m_project = drift::Project{};
     m_packages.openNew(m_app->m_project.id());
+    refreshSceneCode(/*opened=*/true);
     emit packagesOpened();
     m_app->m_project.setAuthor(QSettings().value(QStringLiteral("authorName")).toString());
     m_embeddedSources.clear();
@@ -2108,6 +2109,7 @@ void ProjectFileController::applyFolderProject(drift::Project project, bool guid
     m_app->m_project.setId(id);
     m_app->m_project.setTranscripts(transcripts);
     adoptUsedPackages(m_app->m_project);
+    refreshSceneCode();
 
     if (guidesPresent) {
         m_app->m_preview->restoreGuidesEnabled(guidesEnabled);
@@ -2355,6 +2357,7 @@ void ProjectFileController::packagesEdited()
 {
     setDirty(true);
     m_packagesUnsaved = true;
+    refreshSceneCode();
     m_app->playback()->refreshFrame();
 }
 
@@ -2363,8 +2366,10 @@ void ProjectFileController::adoptUsedPackages(const drift::Project &project)
     const auto added = ProceduralPackageStore::adoptUsedPackages(project, m_packages.root());
     if (!added)
         m_app->setLastMessage(added.error(), QStringLiteral("warning"));
-    if (!added || *added)
+    if (!added || *added) {
         reloadProceduralCatalog();
+        refreshSceneCode();
+    }
 }
 
 void ProjectFileController::openPackages(const drift::Project &project)
@@ -2376,7 +2381,56 @@ void ProjectFileController::openPackages(const drift::Project &project)
         m_packages.openFolder(project.id(), pending.folder);
     // Projects older than version 56 left their packages in the library.
     adoptUsedPackages(project);
+    refreshSceneCode(/*opened=*/true);
     emit packagesOpened();
+}
+
+void ProjectFileController::refreshSceneCode(bool opened)
+{
+    QStringList scenes;
+    bool unseen = opened;
+    for (const drift::ProceduralPackage &package : withheldProcedurals()) {
+        scenes.append(package.contentHash);
+        unseen = unseen || !m_untrustedScenes.contains(package.contentHash);
+    }
+    const bool notice = !scenes.isEmpty() && (m_sceneCodeNotice || unseen);
+    if (scenes == m_untrustedScenes && notice == m_sceneCodeNotice)
+        return;
+    m_untrustedScenes = scenes;
+    m_sceneCodeNotice = notice;
+    emit sceneCodeChanged();
+}
+
+void ProjectFileController::acceptSceneCode()
+{
+    acceptWithheldProcedurals();
+    refreshSceneCode();
+    redrawScenes();
+}
+
+void ProjectFileController::redrawScenes()
+{
+    m_app->playback()->refreshFrame();
+    m_app->notifyTracksChanged();
+    emit m_app->selectedClipDataChanged();
+}
+
+void ProjectFileController::dismissSceneCodeNotice()
+{
+    m_sceneCodeNotice = false;
+    emit sceneCodeChanged();
+}
+
+void ProjectFileController::showSceneCodeNotice()
+{
+    // What was refused may have changed on disk since the project was opened.
+    reloadProceduralCatalog();
+    const QStringList before = m_untrustedScenes;
+    refreshSceneCode();
+    if (m_untrustedScenes != before)
+        redrawScenes();
+    m_sceneCodeNotice = !m_untrustedScenes.isEmpty();
+    emit sceneCodeChanged();
 }
 
 void ProjectFileController::relocatePackages()
@@ -2384,6 +2438,7 @@ void ProjectFileController::relocatePackages()
     const auto moved = m_packages.relocate(m_app->m_project.id(), m_folder->active() ? m_folder->folderPath() : QString());
     if (!moved)
         m_app->setLastMessage(moved.error(), QStringLiteral("error"));
+    refreshSceneCode();
 }
 
 void ProjectFileController::setCurrentProjectPath(const QString &path)

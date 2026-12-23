@@ -288,6 +288,8 @@ struct ProceduralClipView
     Q_PROPERTY(QList<drift::KeyValueEntry> parameters MEMBER parameters FINAL)
     Q_PROPERTY(QList<EffectParamRow> params MEMBER params FINAL)
     Q_PROPERTY(bool packageMissing MEMBER packageMissing FINAL)
+    // The package came with the project and its code waits for permission to run.
+    Q_PROPERTY(bool codeWithheld MEMBER codeWithheld FINAL)
 public:
     QString packageId;
     QString packageName;
@@ -295,6 +297,7 @@ public:
     QList<drift::KeyValueEntry> parameters;
     QList<EffectParamRow> params;
     bool packageMissing = false;
+    bool codeWithheld = false;
     bool operator==(const ProceduralClipView &) const = default;
 };
 
