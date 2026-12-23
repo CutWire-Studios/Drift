@@ -1,0 +1,132 @@
+#include "app/bin/AssetLibrary.h"
+#include "app/editor/AppController.h"
+#include "app/procedural/ProceduralEditorController.h"
+#include "app/scenegraph/SceneGraphController.h"
+#include "app/scenegraph/SceneGraphService.h"
+#include "engine/packages/procedurals/ProceduralCatalog.h"
+
+#include <QSettings>
+#include <QStandardPaths>
+#include <QtTest>
+
+using namespace drift::scenegraph;
+
+class TestSceneGraphController : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void initTestCase();
+    void cleanupTestCase();
+    void controllerCallsMakeTheSameScriptAsOps();
+
+private:
+    static void wipeProfile();
+};
+
+void TestSceneGraphController::initTestCase()
+{
+    QStandardPaths::setTestModeEnabled(true);
+    QCoreApplication::setOrganizationName(QStringLiteral("DriftTest"));
+    QCoreApplication::setApplicationName(QStringLiteral("tst_scenegraphcontroller"));
+    wipeProfile();
+}
+
+void TestSceneGraphController::cleanupTestCase()
+{
+    wipeProfile();
+}
+
+void TestSceneGraphController::wipeProfile()
+{
+    QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)).removeRecursively();
+    QSettings().clear();
+    reloadProceduralCatalog();
+}
+
+void TestSceneGraphController::controllerCallsMakeTheSameScriptAsOps()
+{
+    AssetLibrary assets;
+    AppController state{&assets};
+    ProceduralEditorController editor(&state);
+    SceneGraphController graph(&state, &editor);
+
+    const auto made = state.sceneGraph()->createScene(QStringLiteral("ball"), QStringLiteral("Ball"),
+                                                      SceneGraphService::Start::Empty);
+    QVERIFY2(made.ok, qPrintable(made.message));
+    SceneGraphSession *session = state.sceneGraph()->open(made.id);
+    QVERIFY(session);
+
+    const auto add = [&](const char *type) { return graph.addNode(QLatin1String(type), QPointF(0, 0)); };
+    const QString time = add("time");
+    const QString vector = add("vector");
+    const QString sphere = add("sphere");
+    const QString pbr = add("pbr");
+    const QString material = add("set_material");
+    const QString transform = add("transform");
+    const QString sun = add("light_directional");
+    const QString sky = add("environment");
+    graph.setInputValue(time, QStringLiteral("speed"), 60.0, false);
+    graph.setInputValue(pbr, QStringLiteral("baseColor"), QStringLiteral("#4fa3ff"), false);
+
+    const auto wire = [&](const QString &from, const char *out, const QString &to, const char *in) {
+        QVERIFY2(graph.connectPorts(from, QLatin1String(out), to, QLatin1String(in)), in);
+    };
+    wire(time, "time", vector, "y");
+    wire(sphere, "geometry", material, "geometry");
+    wire(pbr, "material", material, "material");
+    wire(material, "geometry", transform, "geometry");
+    wire(vector, "vector", transform, "rotate");
+    wire(transform, "geometry", QStringLiteral("out"), "geometry#0");
+    wire(sun, "light", QStringLiteral("out"), "light#0");
+    wire(sky, "environment", QStringLiteral("out"), "environment");
+    graph.exposeInput(time, QStringLiteral("speed"));
+    graph.setExposedLabel(QStringLiteral("speed"), QStringLiteral("Speed"));
+    graph.setExposedRange(QStringLiteral("speed"), 0, 360);
+
+    const auto node = [](const QString &id, const char *type, const QVariantMap &inputs = {}) {
+        SceneOp op;
+        op.kind = SceneOp::Kind::Add;
+        op.type = QLatin1String(type);
+        op.node = id;
+        op.inputs = inputs;
+        return op;
+    };
+    const auto link = [](const QString &from, const QString &to) {
+        SceneOp op;
+        op.kind = SceneOp::Kind::Connect;
+        op.from = from;
+        op.to = to;
+        return op;
+    };
+    SceneOp expose;
+    expose.kind = SceneOp::Kind::Expose;
+    expose.input = time + QStringLiteral(".speed");
+    expose.key = QStringLiteral("speed");
+    expose.label = QStringLiteral("Speed");
+    expose.min = 0;
+    expose.max = 360;
+    const EditResult ops = applyOps(emptyScene(), {
+        node(time, "time", {{QStringLiteral("speed"), 60.0}}), node(vector, "vector"), node(sphere, "sphere"),
+        node(pbr, "pbr", {{QStringLiteral("baseColor"), QStringLiteral("#4fa3ff")}}), node(material, "set_material"),
+        node(transform, "transform"), node(sun, "light_directional"), node(sky, "environment"),
+        link(time + QStringLiteral(".time"), vector + QStringLiteral(".y")),
+        link(sphere + QStringLiteral(".geometry"), material + QStringLiteral(".geometry")),
+        link(pbr + QStringLiteral(".material"), material + QStringLiteral(".material")),
+        link(material + QStringLiteral(".geometry"), transform + QStringLiteral(".geometry")),
+        link(vector + QStringLiteral(".vector"), transform + QStringLiteral(".rotate")),
+        link(transform + QStringLiteral(".geometry"), QStringLiteral("out.geometry")),
+        link(sun + QStringLiteral(".light"), QStringLiteral("out.light")),
+        link(sky + QStringLiteral(".environment"), QStringLiteral("out.environment")),
+        expose});
+    QVERIFY2(ops.ok(), qPrintable(ops.message));
+
+    QTRY_VERIFY_WITH_TIMEOUT(!session->busy() && !session->behind(), 20000);
+    QCOMPARE(session->lua(), compile(ops.doc, {}).lua);
+    QVERIFY(session->errors().isEmpty());
+    QCOMPARE(graph.lua(), QString::fromUtf8(session->lua()));
+}
+
+QTEST_MAIN(TestSceneGraphController)
+
+#include "tst_scenegraphcontroller.moc"

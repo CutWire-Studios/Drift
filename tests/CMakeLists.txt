@@ -466,6 +466,20 @@ target_include_directories(tst_scenegraph PRIVATE ../src)
 target_link_libraries(tst_scenegraph PRIVATE Qt6::Test Qt6::Gui Qt6::Quick Qt6::Multimedia Qt6::Concurrent Qt6::Network drifttestapp driftapp driftcore driftengine drifttestapp)
 drift_add_test(NAME SceneGraph COMMAND tst_scenegraph)
 
+qt_add_executable(tst_scenegraphmapping tst_scenegraphmapping.cpp
+    ../src/app/scenegraph/SceneGraphMapping.cpp)
+target_include_directories(tst_scenegraphmapping PRIVATE ../src)
+target_link_libraries(tst_scenegraphmapping PRIVATE Qt6::Test Qt6::Gui Qt6::Qml drifttestnodegraph driftscenegraph)
+drift_add_test(NAME SceneGraphMapping COMMAND tst_scenegraphmapping)
+
+qt_add_executable(tst_scenegraphcontroller tst_scenegraphcontroller.cpp
+    ../src/app/scenegraph/SceneGraphController.cpp
+    ../src/app/scenegraph/SceneGraphMapping.cpp
+    ../src/app/scenegraph/SceneViews.h)
+target_include_directories(tst_scenegraphcontroller PRIVATE ../src)
+target_link_libraries(tst_scenegraphcontroller PRIVATE Qt6::Test Qt6::Gui Qt6::Quick Qt6::Multimedia Qt6::Concurrent Qt6::Network drifttestapp driftapp drifttestnodegraph driftcore driftengine drifttestapp)
+drift_add_test(NAME SceneGraphController COMMAND tst_scenegraphcontroller)
+
 qt_add_executable(tst_effectshaders tst_effectshaders.cpp)
 target_include_directories(tst_effectshaders PRIVATE ../src)
 target_link_libraries(tst_effectshaders PRIVATE Qt6::Test Qt6::Gui Qt6::OpenGL driftengine driftcore)
