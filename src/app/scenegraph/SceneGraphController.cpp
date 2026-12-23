@@ -239,6 +239,11 @@ void SceneGraphController::rebuild()
 
 void SceneGraphController::pollLive()
 {
+    const bool visible = std::any_of(m_viewers.cbegin(), m_viewers.cend(), [](const QPointer<QObject> &viewer) {
+        return viewer && viewer->property("visible").toBool();
+    });
+    if (!visible)
+        return;
     const QList<NodeError> now = m_session ? m_session->liveErrors() : QList<NodeError>();
     const bool same = now.size() == m_liveErrors.size()
                       && std::equal(now.cbegin(), now.cend(), m_liveErrors.cbegin(),
@@ -1306,20 +1311,8 @@ bool SceneGraphController::makeCopy()
     }
     m_app->projectFile()->packagesEdited();
 
-    m_app->beginEditGroup();
-    const bool moved = m_app->setProceduralPackage(t, c, result.id);
-    if (moved) {
-        // Repointing a clip puts its values back to the defaults.
-        for (auto it = before.parameters.cbegin(); it != before.parameters.cend(); ++it) {
-            if (before.paramKeyframes.contains(it.key()))
-                continue;
-            if (it->typeId() == QMetaType::QString)
-                m_app->setProceduralColorParam(t, c, it.key(), it->toString());
-            else
-                m_app->setProceduralParam(t, c, it.key(), it->toDouble());
-        }
-    }
-    m_app->endEditGroup(tr("Make a copy of the 3D scene"));
+    // Its parameters have the same keys, so the clip's own values and keyframes carry over.
+    const bool moved = m_app->setProceduralPackage(t, c, result.id, true);
     follow();
     return moved;
 }

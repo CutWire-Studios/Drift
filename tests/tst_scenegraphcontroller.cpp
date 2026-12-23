@@ -19,6 +19,7 @@ private slots:
     void initTestCase();
     void cleanupTestCase();
     void controllerCallsMakeTheSameScriptAsOps();
+    void makeCopyKeepsTheClipsValues();
 
 private:
     static void wipeProfile();
@@ -125,6 +126,39 @@ void TestSceneGraphController::controllerCallsMakeTheSameScriptAsOps()
     QCOMPARE(session->lua(), compile(ops.doc, {}).lua);
     QVERIFY(session->errors().isEmpty());
     QCOMPARE(graph.lua(), QString::fromUtf8(session->lua()));
+}
+
+void TestSceneGraphController::makeCopyKeepsTheClipsValues()
+{
+    wipeProfile();
+    AssetLibrary assets;
+    AppController state{&assets};
+    ProceduralEditorController editor(&state);
+    SceneGraphController graph(&state, &editor);
+    QObject viewer;
+    graph.watch(&viewer);
+
+    QVERIFY(graph.newScene());
+    const int t = state.selectedTrack();
+    const int c = state.selectedClip();
+    const auto clip = [&] { return state.project()->tracks().at(t).clips.at(c).procedural; };
+    const QString original = clip().packageId;
+    QCOMPARE(graph.packageId(), original);
+    QVERIFY(state.setProceduralParam(t, c, QStringLiteral("radius"), 200));
+    QVERIFY(state.setProceduralColorParam(t, c, QStringLiteral("tint"), QStringLiteral("#ff0000")));
+    graph.keyframeInput(QStringLiteral("clock"), QStringLiteral("speed"));
+    const auto before = clip();
+    QVERIFY(before.paramKeyframes.contains(QStringLiteral("speed")));
+
+    QVERIFY(graph.makeCopy());
+    QVERIFY(clip().packageId != original);
+    QCOMPARE(graph.packageId(), clip().packageId);
+    QCOMPARE(clip().parameters, before.parameters);
+    QCOMPARE(clip().paramKeyframes, before.paramKeyframes);
+
+    state.undo();
+    QCOMPARE(clip().packageId, original);
+    QCOMPARE(clip().parameters, before.parameters);
 }
 
 QTEST_MAIN(TestSceneGraphController)

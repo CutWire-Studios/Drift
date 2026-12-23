@@ -1884,8 +1884,10 @@ public:
     // Installed procedural packages, valid ones only.
     Q_INVOKABLE QList<drift::ProceduralPackageView> proceduralPackages() const;
     // Repoints a Procedural clip at another package: params reset to its defaults, keyframes kept
-    // only for params the new package also declares. One undo step.
-    Q_INVOKABLE bool setProceduralPackage(int trackIndex, int clipIndex, const QString &packageId);
+    // only for params the new package also declares. One undo step. keepValues is for a copy of the
+    // clip's own package, whose params are the same ones: their values stay.
+    Q_INVOKABLE bool setProceduralPackage(int trackIndex, int clipIndex, const QString &packageId,
+                                          bool keepValues = false);
     // Static (non-keyframed) writes of a Procedural clip's params; bool and enum params are numbers.
     Q_INVOKABLE bool setProceduralParam(int trackIndex, int clipIndex, const QString &key, double value);
     Q_INVOKABLE bool setProceduralVec2Param(int trackIndex, int clipIndex, const QString &key, double x,

@@ -654,7 +654,7 @@ QList<drift::ProceduralPackageView> AppController::proceduralPackages() const
     return out;
 }
 
-bool AppController::setProceduralPackage(int trackIndex, int clipIndex, const QString &packageId)
+bool AppController::setProceduralPackage(int trackIndex, int clipIndex, const QString &packageId, bool keepValues)
 {
     if (!isValidClipIndex(trackIndex, clipIndex))
         return false;
@@ -667,9 +667,11 @@ bool AppController::setProceduralPackage(int trackIndex, int clipIndex, const QS
 
     const drift::Project before = m_project;
     clip.procedural.packageId = package.id;
-    clip.procedural.parameters.clear();
-    for (const drift::EffectParamSpec &spec : package.parameters)
-        spec.insertDefault(clip.procedural.parameters);
+    if (!keepValues) {
+        clip.procedural.parameters.clear();
+        for (const drift::EffectParamSpec &spec : package.parameters)
+            spec.insertDefault(clip.procedural.parameters);
+    }
     for (auto it = clip.procedural.paramKeyframes.begin(); it != clip.procedural.paramKeyframes.end();) {
         QString key;
         if (parseProceduralProp(clip, QStringLiteral("proc.") + it.key(), &key))
