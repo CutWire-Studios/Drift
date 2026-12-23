@@ -87,6 +87,7 @@ public:
         QString packageId;
         QString cameraMode; // "world" (draws through the shared scene camera) or "own" (script called scene:camera)
         bool cameraRead = false;
+        bool timeRead = false;
         QStringList errors;
         QStringList luaLog;
         QJsonObject stats;

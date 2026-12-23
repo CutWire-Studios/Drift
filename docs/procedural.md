@@ -158,7 +158,7 @@ Numeric, bool, enum and colour-channel parameters can be keyframed. Over MCP the
 
 ## Lua API (v1)
 
-Lua 5.4, sandboxed. Available libraries: base, `table`, `string`, `math`, `utf8`. Removed: `io`, `os`, `package`, `debug`, `require`, `dofile`, `loadfile`, `collectgarbage`, `string.dump`, `math.random` / `math.randomseed` (use `rand.new`). `load` accepts source text only. `print` goes to the console (and to the MCP result's `log`). `main.lua` runs from the top on a fresh state every frame; nothing carries over between frames.
+Lua 5.4, sandboxed. Available libraries: base, `table`, `string`, `math`, `utf8`. Removed: `io`, `os`, `package`, `debug`, `require`, `dofile`, `loadfile`, `collectgarbage`, `string.dump`, `math.random` / `math.randomseed` (use `rand.new`). `load` accepts source text only. `print` goes to the console (and to the MCP result's `log`). `main.lua` runs from the top on a fresh state every frame (once for all frames when it never reads `time` or `frame`); nothing carries over between frames.
 
 ### Conventions
 
@@ -184,7 +184,7 @@ Lua 5.4, sandboxed. Available libraries: base, `table`, `string`, `math`, `utf8`
 | `scene` | the output; see below |
 | `geo`, `buf`, `mat`, `noise`, `rand` | the libraries below |
 
-Reading anything from `camera` marks the scene as camera-dependent: it is re-evaluated when the camera moves. A script that never touches `camera` is evaluated once per time value.
+Reading anything from `camera` marks the scene as camera-dependent: it is re-evaluated when the camera moves. In the same way reading `time` or `frame`, by whatever route, marks it as time-dependent. A script that touches neither is evaluated once per set of parameter values and used for every frame; shaders still get `u_time`. Listing the globals, or giving `_G` a metatable, counts as reading both. `evaluate_procedural` reports `cameraRead` and `timeRead`.
 
 ### `geo` primitives
 
@@ -353,18 +353,18 @@ Going over a budget gives an error scene: the clip renders nothing, and the erro
 The same inputs must give the same scene, because frames are cached, evaluated on several threads (preview, editor view, export) and compared against exports.
 
 - Use `rand.new(seed)` for randomness. Mix in `seed` (the clip's seed) so clips differ, for example `rand.new(seed * 1000 + i)`. There is no clock; `math.random` is removed.
-- `time` and `frame` are the only things that vary.
+- For one clip and one set of parameters only `time`, `frame` and `camera` vary, and a scene is kept for as long as what its script read of them stays the same.
 - `pairs()` order is **unspecified**. Iterate arrays with `ipairs` or a numeric `for`, and sort keys before using them. (The bundled Lua fixes its hash seed, but Flatpak builds use the system Lua where the order can vary between runs.)
 - Do not depend on floating point formatting in `tostring`.
 
 ## Performance
 
-The script runs every frame, on the compositor thread, within 250 ms in preview.
+A script that reads `time` or `frame` runs every frame, on the compositor thread, within 250 ms in preview. One that does not runs once, and again when a parameter or, if it reads it, the camera changes: leave `time` out of a still scene, or animate it in the shader with `u_time`.
 
 - Prefer bulk native operations to loops: `buf:mul`, `buf:add`, `buf:lerp`, `buf:noise`, `m:displace`, `m:transform`, `m:instances`, `geo.merge`. They run in C++.
 - `buf:map(fn)` and per-element Lua loops call back into the interpreter for every element. They are fine for hundreds of elements and a trap for hundreds of thousands. When you need per-element variation, build a float buffer with `:noise` or arithmetic and use it as a mask, or move the variation into the shader (a custom per-vertex attribute via `m:set`, and the time in `u_time`).
 - Draw many copies of one mesh with `m:instances(...)` rather than `geo.merge` of copies: instances share one vertex buffer and count against a much larger budget.
-- Expensive work that does not depend on `time` is still redone each frame; keep resolutions modest (a 24 x 12 sphere is usually enough) and let the shader do the shading.
+- In a script that reads `time`, expensive work that does not depend on it is still redone each frame; keep resolutions modest (a 24 x 12 sphere is usually enough) and let the shader do the shading.
 - GPU buffers are cached by mesh content, so a mesh that is identical from one frame to the next costs nothing to upload. Move it with the `transform` of `scene:add` rather than `m:transform`, which rewrites, hashes and uploads every vertex.
 - Every pass draws its entries again, and every shadow light draws all casters again. Give targets a `scale` of 0.5 or 0.25 where you can, `depth = false` to targets that only hold post-processing, and list only what a reflection needs.
 - The main pass is drawn at twice the size up to 1080p; targets and `after` passes are not.
@@ -453,7 +453,7 @@ scene:add(mesh, "lit", {toWorld = toWorld, toBlock = toWorld:inverse()})
 
 `mat.scale(s, -s, -s)` flips two axes, so it is a proper rotation (180 degrees about X), not a mirror: winding and normals stay correct. It still scales by `s`, so columns of `mat3(u_model) * mat3(toWorld)` and directions taken through it are `s` times too long: `normalize` them before using them as directions, normals or tangents. In the vertex shader use `u_model * toWorld * vec4(a_position, 1.0)`. In GLSL the eye in your unit space is `toBlock * inverse(u_model) * vec4(u_cameraPos, 1.0)` (for an entry without a `transform`); use it for lighting, fog and ray origins.
 
-In Lua, `camera.eye` is the eye in world pixels (`toWorld:inverse():apply(x, y, z)` maps a point into unit space, ignoring the clip's own `u_model`) and reading it marks the scene camera-dependent, so it is re-evaluated as the camera moves. Use it to centre camera-relative things, such as a sky sphere or particles that must follow the viewer; scenes that never read `camera` are cached per time value.
+In Lua, `camera.eye` is the eye in world pixels (`toWorld:inverse():apply(x, y, z)` maps a point into unit space, ignoring the clip's own `u_model`) and reading it marks the scene camera-dependent, so it is re-evaluated as the camera moves. Use it to centre camera-relative things, such as a sky sphere or particles that must follow the viewer; scenes that never read `camera` are not.
 
 ### Faces, depth and blending
 

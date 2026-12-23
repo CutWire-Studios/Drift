@@ -191,6 +191,8 @@ struct ProceduralScene
     // True when the script read any field of the `camera` global; the scene cache keys on the camera
     // matrices only then.
     bool cameraRead = false;
+    // The same for `time` and `frame`: without it the scene is the one for every time.
+    bool timeRead = false;
 
     // Content hash per mesh (parallel to `meshes`), filled by ProceduralSceneCache so the GL side
     // can key its buffer cache without rehashing every frame. Empty for a scene built elsewhere.

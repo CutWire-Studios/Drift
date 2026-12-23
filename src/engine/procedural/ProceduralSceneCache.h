@@ -41,9 +41,10 @@ struct ProceduralEvalRequest
     std::optional<std::vector<std::string>> shaders;
 };
 
-// A byte-capped LRU of evaluated scenes. The key is the package revision, params, time, frame, seed,
-// canvas and budgets; the camera matrices join it only for a scene whose script read `camera`
-// (ProceduralScene::cameraRead), so a camera move does not invalidate a scene that ignored it.
+// A byte-capped LRU of evaluated scenes. The key is the package revision, params, seed, canvas and
+// budgets. Time and frame join it only for a scene whose script read either (ProceduralScene::timeRead),
+// and the camera matrices only for one that read `camera` (cameraRead), so a scene is used again
+// wherever all that its script looked at is the same.
 // Concurrent requests for one key share a single evaluation. Thread-safe.
 class ProceduralSceneCache
 {
@@ -75,8 +76,7 @@ public:
 private:
     struct Entry
     {
-        ScenePtr scene; // null for the marker that says "this base key depends on the camera"
-        bool cameraRead = false;
+        ScenePtr scene;
         std::size_t bytes = 0;
         std::vector<std::uint64_t> meshes; // keys of m_meshes, each once
         std::list<std::string>::iterator lru;
@@ -94,7 +94,7 @@ private:
         bool done = false;
     };
 
-    void insertLocked(const std::string &key, ScenePtr scene, bool cameraRead);
+    void insertLocked(const std::string &key, ScenePtr scene);
     void eraseLocked(std::unordered_map<std::string, Entry>::iterator it);
     void touchLocked(Entry &entry);
     void evictLocked();
@@ -104,7 +104,7 @@ private:
     std::unordered_map<std::string, Entry> m_entries;
     std::unordered_map<std::uint64_t, HeldMesh> m_meshes; // by proceduralMeshHash
     std::list<std::string> m_lru; // most recent first
-    std::unordered_map<std::string, std::shared_ptr<InFlight>> m_inflight; // by base key
+    std::unordered_map<std::string, std::shared_ptr<InFlight>> m_inflight; // by key with time, without camera
     std::size_t m_bytes = 0;
     std::size_t m_maxBytes;
     Stats m_stats;

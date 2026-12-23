@@ -413,6 +413,7 @@ QJsonObject ProceduralAuthoringService::EvaluateResult::toJson() const
     if (!cameraMode.isEmpty())
         o.insert(QStringLiteral("cameraMode"), cameraMode);
     o.insert(QStringLiteral("cameraRead"), cameraRead);
+    o.insert(QStringLiteral("timeRead"), timeRead);
     if (!stats.isEmpty())
         o.insert(QStringLiteral("stats"), stats);
     if (!bounds.isEmpty())
@@ -683,6 +684,7 @@ ProceduralAuthoringService::EvaluateResult ProceduralAuthoringService::evaluate(
     out.errors = toList(scene.errors);
     out.stats = statsJson(scene);
     out.cameraRead = scene.cameraRead;
+    out.timeRead = scene.timeRead;
     out.cameraMode = scene.hasCamera ? QStringLiteral("own") : QStringLiteral("world");
     if (!scene.ok()) {
         out.code = QStringLiteral("lua_error");
