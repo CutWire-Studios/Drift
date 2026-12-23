@@ -4,7 +4,7 @@ A Procedural clip is a whole 3D scene built from code. A Lua script builds meshe
 
 This file is also what the MCP tool `procedural_authoring_guide` returns, so what you read here is what an agent reads.
 
-Contents: [package layout](#package-layout), [the manifest](#the-manifest), [Lua API](#lua-api-v1), [budgets](#budgets), [determinism](#determinism), [performance](#performance), [the shader contract](#shader-contract), [raymarching](#raymarching-with-gl_fragdepth), [worked example](#worked-example), [MCP workflow](#mcp-workflow).
+Contents: [package layout](#package-layout), [the manifest](#the-manifest), [Lua API](#lua-api-v1), [assets and includes](#assets-textures-and-includes), [budgets](#budgets), [determinism](#determinism), [performance](#performance), [the shader contract](#shader-contract), [passes, targets and HDR](#passes-targets-and-hdr), [shadows](#shadows), [motion blur](#motion-blur), [recipes](#recipes), [raymarching](#raymarching-with-gl_fragdepth), [worked example](#worked-example), [MCP workflow](#mcp-workflow).
 
 ## Package layout
 
@@ -15,12 +15,56 @@ procedural.json   manifest (required)
 main.lua          the script, run once per frame (required)
 <name>.vert       vertex shader   } a pair: both halves are required;
 <name>.frag       fragment shader }   <name> is what scene:add refers to
+<file>.glsl       optional shared code for #include
+<file>.png ...    optional images (.png .jpg .jpeg .webp) and .glb models
 thumbnail.webp    optional card image
 ```
 
-At least one shader pair is required, at most 32. Limits: manifest 256 KiB, `main.lua` 1 MiB, each shader 256 KiB. A half without its partner makes the whole package invalid. Package ids made by the tools are always `user.<slug>`.
+At least one shader pair is required, at most 32. Limits: manifest 256 KiB, `main.lua` 1 MiB, each shader or `.glsl` file 256 KiB, at most 32 `.glsl` files, at most 32 asset files and 64 MiB of assets in total (the thumbnail does not count). A half without its partner makes the whole package invalid. Package ids made by the tools are always `user.<slug>`.
 
 `DRIFT_PROCEDURALS_DIR` (a path list) adds extra search roots.
+
+## Assets, textures and includes
+
+Images and models sit beside the shaders and are named by their bare file name (letters, digits, `_ . -`, at most 64 characters). Over MCP they are copied in with `assets` (see [MCP workflow](#mcp-workflow)).
+
+**Textures.** Give a sampler to `scene:add` as a string in the uniforms table, and declare `uniform sampler2D` under that name:
+
+| string | what the shader samples |
+|---|---|
+| `"hull.png"` | a package image |
+| `"ship.glb#3"` | an image embedded in a model; take the name from `part.textures`, do not guess the number |
+| `"@name"`, `"@name.depth"` | a [target](#passes-targets-and-hdr) |
+| `"@main"`, `"@main.depth"` | the picture so far and the main pass's depth; `after` passes only |
+
+A name that does not exist is a script error. A `sampler2D` that `scene:add` does not name reads transparent black. Image textures repeat, are mipmapped and filtered, are not converted from sRGB, hold straight alpha, and `uv = (0, 0)` is the image's top-left. A longest edge over 4096 px (2048 on Android and web) is scaled down.
+
+**Models.** `geo.model("ship.glb")` returns one entry per glTF primitive:
+
+| field | value |
+|---|---|
+| `mesh` | a mesh (position, normal, uv; vertex colours are not read) |
+| `baseColor` | `{r, g, b, a}` |
+| `metallic`, `roughness` | numbers |
+| `emissive` | `{r, g, b}` |
+| `alpha`, `alphaCutoff` | `"opaque"`, `"mask"` or `"blend"`; number |
+| `doubleSided` | boolean |
+| `textures` | `baseColor`, `normal`, `metallicRoughness`, `occlusion`, `emissive`: texture names, `nil` when the material has none |
+
+The model is the file's rest pose (no skins or animation), **recentred on the origin and scaled to 1 unit wide** (its largest side if it has no width), already in scene axes (+Y down), so it stands upright facing the viewer. Scale it up to the size you want in pixels. The material is data only: your shader does the shading.
+
+```lua
+local pose = mat.translate(canvas.w / 2, canvas.h / 2, 0) * mat.scale(600)
+for _, part in ipairs(geo.model("ship.glb")) do
+    local map = part.textures.baseColor
+    scene:add(part.mesh:transform(pose), "hull",
+              {baseColor = part.baseColor, albedo = map, textured = map ~= nil})
+end
+```
+
+**Includes.** A line `#include "common.glsl"` pastes a package `.glsl` file into a shader; `#include <drift/normalmap.glsl>` and `#include <drift/shadow.glsl>` are built in. Included files may include others, and must not have a `#version` line. Each file is pasted once per shader, so put the line at top level after `#version`, never inside `#if`: a copy pasted into a disabled block is not pasted again. A missing file or a cycle makes the package invalid, with the file and line. Driver errors in `create_procedural` / `update_procedural` results name the file they are in (`common.glsl:2`).
+
+`driftNormalMap(vec3 n, vec3 worldPos, vec2 uv, vec3 mapSample)` (fragment shaders only) returns the normal bent by a tangent-space normal map (green up, as in glTF). It needs no tangents; flip `n` for back faces first. See the [normal-mapped recipe](#normal-mapped-surface).
 
 ## The manifest
 
@@ -42,7 +86,7 @@ At least one shader pair is required, at most 32. Limits: manifest 256 KiB, `mai
 
 - `id` is set for you by `create_procedural` (`user.<slug>`). `displayName`, `description`, `category` (a free slug) and `order` are presentation.
 - `maxVertices` and `maxInstances` are optional. Each is clamped to the platform budget (see [Budgets](#budgets)); use them to make a package fail early on a mistake instead of grinding.
-- `parameters` use the same schema as custom effects (see `custom-effects.md`, or the `effect_authoring_guide` tool). Common fields: `identifier`, `displayName`, `type`, `defaultValue`, `minValue`, `maxValue`, `group`.
+- `parameters` use the same schema as custom effects (see `custom-effects.md`, or the `effect_authoring_guide` tool). Common fields: `identifier`, `displayName`, `type`, `defaultValue`, `minValue`, `maxValue`, `group`. Write a `bool` default as `1` or `0`: a JSON `true` is currently read as false.
 
 | type | inspector control | in Lua `params.<id>` | in GLSL |
 |---|---|---|---|
@@ -99,6 +143,7 @@ Reading anything from `camera` marks the scene as camera-dependent: it is re-eva
 | `geo.torus(R, r, seg, tube)` | torus around the Y axis; defaults 32 and 16 |
 | `geo.line(points)` | line strip through a table of vec3 or a vec3 buffer (2 or more points) |
 | `geo.points(n_or_buffer)` | `n` points at the origin, or one per element of a vec3 buffer |
+| `geo.model(name)` | the parts of a package `.glb`; see [models](#assets-textures-and-includes) |
 | `geo.merge(a, b, ...)` | one mesh from several, with the same topology; meshes that have instances cannot be merged |
 
 Lines draw as 1 px GL lines and points as GL points (set `gl_PointSize` in the vertex shader).
@@ -137,21 +182,33 @@ A buffer is a typed array of `float`, `vec2`, `vec3`, `vec4` or `mat4` elements,
 
 ### `scene`
 
-- `scene:add(mesh, "shaderName", {uniform = value, ...})` adds a mesh drawn with the shader pair `shaderName.vert` / `shaderName.frag`. Uniform values are a number, boolean (sent as 0/1), a table of 2 to 4 numbers (vec2 to vec4) or a `mat`. The shader declares the matching GLSL type. The mesh is copied at that moment, so changing it later does not affect the scene. A shader name the package does not have is an error caught by `create_procedural`.
-- `scene:light{type = "point"|"directional"|"spot", pos = , dir = , color = , intensity = , range = , cone = }`. Defaults: point, white, intensity 1, range 0 (unlimited), cone 0.5 rad. `dir` is the direction the light shines (normalised for you). Lights belong to this clip only and reach only its shaders. The renderer uses the first 8.
+- `scene:add(mesh, "shaderName", {uniform = value, ...}, state)` adds a mesh drawn with the shader pair `shaderName.vert` / `shaderName.frag`. Uniform values are a number, boolean (sent as 0/1), a table of 2 to 4 numbers (vec2 to vec4), a `mat`, or a string naming a [texture](#assets-textures-and-includes). The shader declares the matching GLSL type. The mesh is copied at that moment, so changing it later does not affect the scene. A shader name the package does not have is an error caught by `create_procedural`.
+- `scene:light{type = "point"|"directional"|"spot", pos = , dir = , color = , intensity = , range = , cone = }`. Defaults: point, white, intensity 1, range 0 (unlimited), cone 0.5 rad. `dir` is the direction the light shines (normalised for you). Lights belong to this clip only and reach only its shaders. The renderer uses the first 8. `shadow` on a spot or directional light casts [shadows](#shadows).
 - `scene:camera{eye = , target = , up = , fov = , near = , far = }`: the script's own camera. See [camera modes](#camera-modes).
+- `scene:target(name, options)`, `scene:pass(name, options)` and `scene:output{...}`: see [passes, targets and HDR](#passes-targets-and-hdr).
+
+The optional `state` table of `scene:add` (unknown keys are errors):
+
+| key | values | default |
+|---|---|---|
+| `pass` | a pass name or a list of them; `"main"` is the main picture | `"main"` |
+| `blend` | `"alpha"`, `"add"`, `"none"` | `"alpha"` |
+| `depthWrite`, `depthTest` | boolean | `true` |
+| `cull` | `"none"`, `"back"`, `"front"` | `"none"` |
+| `castShadow` | boolean | `true`, or `false` with `blend = "add"` |
 
 ## Budgets
 
 Going over a budget gives an error scene: the clip renders nothing, and the error appears in the console, in `evaluate_procedural` and in `create_procedural` / `update_procedural` results.
 
-| platform | vertices | instances | Lua memory |
-|---|---|---|---|
-| desktop | 1,000,000 | 100,000 | 64 MB |
-| Android | 300,000 | 30,000 | 24 MB |
-| wasm | 150,000 | 15,000 | 24 MB |
+| platform | vertices | instances | Lua memory | targets | target memory | shadow lights |
+|---|---|---|---|---|---|---|
+| desktop | 1,000,000 | 100,000 | 64 MB | 8 | 256 MiB | 4 |
+| Android | 300,000 | 30,000 | 24 MB | 4 | 64 MiB | 2 |
+| wasm | 150,000 | 15,000 | 24 MB | 4 | 64 MiB | 2 |
 
-- Vertices and instances are summed over the whole scene. The manifest's `maxVertices` / `maxInstances` can only lower them.
+- Target memory counts, at project size times `scale` (or `size`), 4 bytes a pixel for `rgba8`, 8 for `rgba16f`, plus 4 for depth. One target or shadow light too many is a script error for the whole clip.
+- Vertices and instances are summed over every `scene:add`, so a mesh added twice (say, for a reflection) counts twice. The manifest's `maxVertices` / `maxInstances` can only lower them.
 - Time limit: 250 ms per evaluation in preview, 5 s in export. The check runs every 1000 VM instructions, so the limit cannot be caught with `pcall`. A pathological `string.find` pattern is the one thing it cannot interrupt.
 - Work limit: the elements touched by native operations and `:map` callbacks are counted against a per-frame allowance of 16 times the vertex budget. A loop that creates many individually legal meshes still stops.
 - Budget, deadline and memory errors abort the script and cannot be swallowed by `pcall`.
@@ -175,6 +232,9 @@ The script runs every frame, on the compositor thread, within 250 ms in preview.
 - Draw many copies of one mesh with `m:instances(...)` rather than `geo.merge` of copies: instances share one vertex buffer and count against a much larger budget.
 - Expensive work that does not depend on `time` is still redone each frame; keep resolutions modest (a 24 x 12 sphere is usually enough) and let the shader do the shading.
 - GPU buffers are cached by mesh content, so a mesh that is identical from one frame to the next costs nothing to upload.
+- Every pass draws its entries again, and every shadow light draws all casters again. Give targets a `scale` of 0.5 or 0.25 where you can, `depth = false` to targets that only hold post-processing, and list only what a reflection needs.
+- The main pass is drawn at twice the size up to 1080p; targets and `after` passes are not.
+- `geo.model` meshes are shared, not copied, until you change one.
 
 ## Shader contract
 
@@ -208,13 +268,26 @@ Declare attributes with plain `in`. The custom ones come from `m:set("<name>", b
 | `u_frameIndex` | int | frame number |
 | `u_frameRate` | float | project frame rate |
 | `u_resolution` | vec2 | the project canvas in pixels |
-| `u_renderResolution` | vec2 | the size actually being rendered (preview may be smaller) |
+| `u_renderResolution` | vec2 | the size of the picture this pass draws: the canvas (smaller in preview; not doubled by supersampling), a target's size, or a shadow map |
 | `u_audioLevel`, `u_audioBass`, `u_audioBeat` | float | the timeline mix, as for effects |
 | `u_lightCount` | int | number of lights, 0 to 8 |
 | `u_lightPos[8]` | vec3 | positions in world space |
 | `u_lightDir[8]` | vec3 | unit directions the light shines (spot and directional) |
 | `u_lightColor[8]` | vec3 | colour already multiplied by intensity |
 | `u_lightParams[8]` | vec3 | `x` type (0 point, 1 directional, 2 spot), `y` range (0 = unlimited), `z` cone half-angle in radians |
+| `u_invViewProj` | mat4 | clip space back to world, for this pass's camera |
+| `u_floatBuffers` | float | 1 when HDR / `rgba16f` really is float on this GPU |
+| `u_shadowPass` | float | 1 while drawing a shadow map |
+| `u_shadowMap`, `u_shadowMatrix[4]`, `u_lightShadow[16]` | | declared by `<drift/shadow.glsl>`; do not declare them yourself |
+
+`u_view`, `u_proj`, `u_invViewProj` and `u_cameraPos` belong to the pass being drawn, so they differ in a mirror, a pass with its own camera and a shadow map.
+
+`gl_FragCoord` is in the pixels of the buffer being drawn, which is twice `u_renderResolution` in a supersampled main pass. For a screen position use the clip position, passed from the vertex shader: `uv = v_clip.xy / v_clip.w * 0.5 + 0.5`. That `uv` finds the same place in every target and in `@main`, in every camera that shares the view. To get a world position back from depth:
+
+```glsl
+vec4 p = u_invViewProj * vec4(uv * 2.0 - 1.0, depth * 2.0 - 1.0, 1.0);
+vec3 world = p.xyz / p.w;
+```
 
 Lights are written in script space and mapped through `u_model` to world space, so they follow the clip when it moves. Every manifest parameter is also a uniform under its own name, and so is each key of the uniforms table passed to `scene:add`. Uniforms the shader does not declare are ignored.
 
@@ -248,11 +321,547 @@ In Lua, `camera.eye` is the eye in world pixels (`toWorld:inverse():apply(x, y, 
 
 ### Faces, depth and blending
 
-- There is no back-face culling. The renderer sets `glFrontFace(GL_CW)` so that `gl_FrontFacing` is true for a mesh's outward (counter-clockwise) winding as the generators produce it. For a closed mesh `if (!gl_FrontFacing) n = -n;` lights the inside correctly; discard back faces yourself if you want culling.
-- The depth test is `GL_LESS`. **Fragments with alpha still write depth**, so use `discard` for cutouts rather than relying on alpha to hide a pixel. Within one clip, draw order is the order of `scene:add`; there is no sorting, so soft transparency between overlapping meshes depends on that order.
-- Output straight alpha: `fragColor = vec4(rgb, alpha)` with `rgb` not multiplied by `alpha`.
+- Culling is off unless an entry asks for `cull`. The renderer sets the winding so that `gl_FrontFacing` is true for a mesh's outward (counter-clockwise) winding as the generators produce it, in mirror passes too. For a closed mesh `if (!gl_FrontFacing) n = -n;` lights the inside correctly.
+- The depth test is `GL_LESS`. **Fragments with alpha still write depth**: use `discard` for cutouts, and `depthWrite = false` for glows, beams and other soft things. Draw order is the order of `scene:add`; there is no sorting, so add transparent entries after the opaque ones, farthest first.
+- Output straight alpha: `fragColor = vec4(rgb, alpha)` with `rgb` not multiplied by `alpha`. The buffers you draw into collect **premultiplied** colour.
+- `blend = "add"` adds `rgb * alpha` and **leaves coverage unchanged**, so it shows only where something opaque was already drawn. Over empty (transparent) pixels it is invisible: draw a sky or backdrop first.
+- `blend = "none"` replaces the pixel, but still writes `rgb * alpha`, with `alpha` as the coverage.
 - `gl_FragDepth` is respected, which is what makes raymarching possible.
-- Supersampling (2x at 1080p and below) is applied to the clip, so edges are smooth without MSAA code in the shader.
+- The main pass is supersampled (2x at 1080p and below), so edges are smooth without MSAA code in the shader.
+
+## Passes, targets and HDR
+
+A **target** is an offscreen picture; a **pass** draws the entries that name it, into a target or over the main picture.
+
+```lua
+scene:target("reflect", {scale = 0.5, format = "rgba8", depth = true})
+scene:pass("reflect", {target = "reflect"})
+scene:add(mesh, "lit", {}, {pass = {"reflect", "main"}})
+```
+
+`scene:target(name, options)`: `scale` (of the canvas, up to 2, default 1) or `size = {w, h}`; `format` = `"rgba8"` (default), `"rgba16f"` (values above 1) or `"depth"` (depth only, no colour); `depth` (default true). Names are identifiers other than `main`.
+
+`scene:pass(name, options)`:
+
+| key | meaning |
+|---|---|
+| `stage` | `"before"` (default) or `"after"` the main pass |
+| `target` | a target name. Required for `before`. Without it an `after` pass replaces the main picture |
+| `clear` | `{r, g, b, a}` straight alpha, default transparent |
+| `camera` | the pass's own view; default is the main camera |
+| `mirror` | `{point = {x, y, z}, normal = {x, y, z}}`: the main camera reflected in that plane. Not together with `camera` |
+
+A `camera` table is one of:
+
+- `{eye =, target =, up =, fov =, near =, far =}` (perspective; `eye` and `target` required, aspect from the target),
+- the same with `width =, height =` instead of `fov` (orthographic),
+- `{view = <mat>, proj = <mat>}`.
+
+Pass cameras and mirror planes are in **script space**, like lights, so they move with the clip. A mirror does not clip what is behind its plane: `discard` it in the shader (see the [water recipe](#planar-water-reflection)).
+
+**Order and reading.** `before` passes run in declaration order, then the main pass, then `after` passes in order. A pass may read a target only after an earlier pass has written it, never its own target; breaking this is a script error. `@main` and `@main.depth` exist only in `after` passes. Targets start fresh every frame: there is no feedback from the previous one.
+
+**After passes without a target** start from their `clear` colour with an empty depth buffer and draw only their own entries; the result becomes the picture (and the new `@main`; `@main.depth` stays the main pass's). To post-process, draw a full-canvas quad that reads `@main`:
+
+```lua
+scene:pass("grade", {stage = "after"})
+scene:add(geo.grid(2, 2), "grade", {src = "@main"}, {pass = "grade", blend = "none"})
+```
+
+```glsl
+// grade.vert: ignores the camera
+#version 330 core
+in vec3 a_position;
+out vec2 v_uv;
+void main() { v_uv = a_position.xy * 0.5 + 0.5; gl_Position = vec4(a_position.xy, 0.0, 1.0); }
+```
+
+`@main` and every colour target are **premultiplied**, so copying one means dividing:
+
+```glsl
+vec4 c = texture(src, v_uv);
+fragColor = vec4(c.rgb / max(c.a, 1e-4), c.a);
+```
+
+Other 3D clips are occluded by, and occlude, what the **main** pass drew.
+
+**HDR and tone mapping.** `scene:output{hdr = true, tonemap = "aces", exposure = 1.0}`. `hdr` keeps the main picture in half float, so colours above 1 survive until the final step, which multiplies by `exposure`, tone maps (`"none"` or `"aces"`) and dithers. `"aces"` is the filmic curve only, with **no sRGB encode**: output is taken as display values. On a GPU without float targets, `hdr` and `rgba16f` fall back to 8 bits and clip at 1.
+
+## Shadows
+
+```lua
+scene:light{type = "spot", pos = p, dir = d, cone = 0.6, range = 2500, shadow = true}
+scene:light{type = "directional", dir = {0.3, 1, 0.4},
+            shadow = {size = 2048, bias = 0.002, center = {960, 800, 0}, extent = 900}}
+```
+
+Spot and directional lights only. `shadow` is `true` or a table: `size` (256 to 4096, default 2048), `bias` (default 0.002), and for directional lights `center` with `extent` (half the side of the square covered). At most 4 shadow lights (2 on Android and web); only the first 8 lights of a scene are drawn or shadowed.
+
+In the shader:
+
+```glsl
+#include <drift/shadow.glsl>
+// float driftShadow(int light, vec3 worldPos, vec3 normal);   1 = lit, 0 = shadowed
+color += diffuse * u_lightColor[i] * driftShadow(i, v_world, n);
+```
+
+`light` is the index into the `u_light*` arrays (the order of your `scene:light` calls, from 0). It returns 1 for a light without shadows and outside the map. It does not do the cone or range falloff. Do not redeclare `u_shadowMap`, `u_shadowMatrix` or `u_lightShadow`.
+
+- **Casters** are triangle meshes drawn in the `main` pass with `castShadow` on. They cast with both faces.
+- The map is drawn with the entry's own shader and the light's camera, with `u_shadowPass = 1`, so displacement and `discard` apply. Translucent pixels cast a full shadow unless discarded: `if (u_shadowPass > 0.5 && alpha < 0.5) discard;`. Targets are not drawn yet at this point.
+- The automatic fit uses the meshes' bounds and **ignores vertex-shader displacement**. If the shader moves vertices far, set `center` / `extent` (directional) or `range` (spot, the map's far distance).
+- `bias` is a fraction of the map's width where the point is. Raise it for striped self-shadowing, lower it if shadows detach from their casters.
+- A raymarched object needs a proxy mesh around it (not a flat canvas quad) to cast, `center` / `extent` to match, and rays built from `u_invViewProj` (`near` at clip z -1, `far` at 1): a directional light's rays are parallel, so `u_cameraPos` does not give them.
+
+## Motion blur
+
+The clip's **Motion blur** switch (and the MCP op `motion_blur`) works on procedural clips. The script is run at 4, 8 or 16 times (Low, Auto, High) inside the shutter, with `time` moving and `frame` fixed, and the pictures are averaged before the tone map. Movement from the script, the camera and the clip blurs; masks, opacity and audio uniforms stay at the frame's centre. Live playback and scrubbing skip it; export and the paused preview have it. Script, passes and shadows cost that many times more. Samples are drawn at 1x with sub-pixel jitter instead of 2x supersampling, so shaders using `fwidth` or `gl_FragCoord` can look slightly different with it on. Randomness keyed on `frame` or `u_frameIndex` holds still within a frame; keyed on `time` it smears.
+
+## Recipes
+
+Each recipe is a complete package: its `main.lua` and shaders, plus a manifest such as `{"displayName": "Water"}`. Three shader files are shared; copy them under the names a recipe asks for.
+
+`lit.vert`
+
+```glsl
+#version 330 core
+in vec3 a_position;
+in vec3 a_normal;
+in vec2 a_uv;
+uniform mat4 u_model;
+uniform mat4 u_view;
+uniform mat4 u_proj;
+uniform mat3 u_normalMatrix;
+out vec3 v_local;
+out vec3 v_world;
+out vec3 v_normal;
+out vec2 v_uv;
+out vec4 v_clip;
+void main()
+{
+    vec4 world = u_model * vec4(a_position, 1.0);
+    v_local = a_position;
+    v_world = world.xyz;
+    v_normal = u_normalMatrix * a_normal;
+    v_uv = a_uv;
+    v_clip = u_proj * u_view * world;
+    gl_Position = v_clip;
+}
+```
+
+`screen.vert`
+
+```glsl
+#version 330 core
+in vec3 a_position;
+out vec2 v_uv;
+void main()
+{
+    v_uv = a_position.xy * 0.5 + 0.5;
+    gl_Position = vec4(a_position.xy, 0.0, 1.0);
+}
+```
+
+`flat.frag`
+
+```glsl
+#version 330 core
+in vec3 v_normal;
+out vec4 fragColor;
+uniform vec3 color;
+void main()
+{
+    vec3 n = normalize(v_normal);
+    if (!gl_FrontFacing)
+        n = -n;
+    float diffuse = max(dot(n, normalize(vec3(-0.4, -0.8, -0.5))), 0.0);
+    fragColor = vec4(color * (0.25 + 0.75 * diffuse), 1.0);
+}
+```
+
+### Planar water reflection
+
+Package: `solid.vert` and `water.vert` are `lit.vert`. The reflected entries are added again with `clipY`, so what is under the water is cut from the mirror image only.
+
+`main.lua`
+
+```lua
+local cx, waterY = canvas.w / 2, canvas.h * 0.68
+
+local function add(mesh, color)
+    scene:add(mesh, "solid", {color = color, clipY = 1e9})
+    -- The mirrored copy keeps only what is above the water.
+    scene:add(mesh, "solid", {color = color, clipY = waterY}, {pass = "reflect"})
+end
+
+scene:target("reflect", {scale = 0.5})
+scene:pass("reflect", {target = "reflect", mirror = {point = {0, waterY, 0}, normal = {0, -1, 0}}})
+
+add(geo.sphere(130, 48, 24):transform(mat.translate(cx - 280, waterY - 150, 100)), {1.0, 0.45, 0.2})
+add(geo.box(200, 340, 200):transform(mat.translate(cx + 300, waterY - 170, 400) * mat.rotate(0, 0.6, 0)), {0.2, 0.7, 0.9})
+
+local water = geo.grid(canvas.w * 4, 6000):transform(mat.translate(cx, waterY, 1400) * mat.rotate(-math.pi / 2, 0, 0))
+scene:add(water, "water", {reflection = "@reflect"})
+```
+
+`solid.frag`
+
+```glsl
+#version 330 core
+in vec3 v_local;
+in vec3 v_normal;
+out vec4 fragColor;
+uniform vec3 color;
+uniform float clipY;
+void main()
+{
+    if (v_local.y > clipY)
+        discard;
+    vec3 n = normalize(v_normal);
+    if (!gl_FrontFacing)
+        n = -n;
+    float diffuse = max(dot(n, normalize(vec3(-0.4, -0.8, -0.5))), 0.0);
+    fragColor = vec4(color * (0.25 + 0.75 * diffuse), 1.0);
+}
+```
+
+`water.frag`
+
+```glsl
+#version 330 core
+in vec3 v_local;
+in vec3 v_world;
+in vec4 v_clip;
+out vec4 fragColor;
+uniform sampler2D reflection;
+uniform vec3 u_cameraPos;
+uniform float u_time;
+void main()
+{
+    vec2 uv = v_clip.xy / v_clip.w * 0.5 + 0.5;
+    float wave = sin(v_local.z * 0.045 + u_time * 2.0) + sin(v_local.x * 0.02 - u_time * 1.3);
+    uv += vec2(0.002, 0.006) * wave;
+    vec4 r = texture(reflection, uv);
+    float up = abs(normalize(u_cameraPos - v_world).y);
+    float fresnel = 0.35 + 0.65 * pow(1.0 - up, 3.0);
+    vec3 deep = vec3(0.02, 0.09, 0.14);
+    // r is premultiplied, so it is already weighted by its coverage.
+    fragColor = vec4(deep * (1.0 - fresnel * r.a) + r.rgb * fresnel, 1.0);
+}
+```
+
+### Bloom
+
+HDR, a bright pass and a two-step blur at quarter size, then an `after` pass that adds the glow back. `glow.vert` is `lit.vert`; `bright.vert`, `blur.vert` and `combine.vert` are `screen.vert`.
+
+`main.lua`
+
+```lua
+local cx, cy = canvas.w / 2, canvas.h / 2
+scene:output{hdr = true, tonemap = "aces"}
+
+local orb = geo.sphere(70, 48, 24)
+local colors = {{6, 2, 0.5}, {0.4, 3, 6}, {0.8, 0.8, 0.8}}
+for i, color in ipairs(colors) do
+    local a = time + i * 2.1
+    scene:add(orb:copy():transform(mat.translate(cx + math.cos(a) * 330, cy + math.sin(a) * 220, 0)),
+              "glow", {color = color})
+end
+
+scene:target("bright", {scale = 0.25, format = "rgba16f", depth = false})
+scene:target("blurH", {scale = 0.25, format = "rgba16f", depth = false})
+scene:target("blurV", {scale = 0.25, format = "rgba16f", depth = false})
+scene:pass("bright", {stage = "after", target = "bright"})
+scene:pass("blurH", {stage = "after", target = "blurH"})
+scene:pass("blurV", {stage = "after", target = "blurV"})
+scene:pass("combine", {stage = "after"}) -- no target: replaces the picture
+
+local quad = geo.grid(2, 2)
+local none = {blend = "none", pass = "bright"}
+scene:add(quad, "bright", {src = "@main"}, none)
+none.pass = "blurH"
+scene:add(quad, "blur", {src = "@bright", step = {6 / canvas.w, 0}}, none)
+none.pass = "blurV"
+scene:add(quad, "blur", {src = "@blurH", step = {0, 6 / canvas.h}}, none)
+none.pass = "combine"
+scene:add(quad, "combine", {src = "@main", glow = "@blurV", strength = 1.0}, none)
+```
+
+`glow.frag`
+
+```glsl
+#version 330 core
+out vec4 fragColor;
+uniform vec3 color;
+void main()
+{
+    fragColor = vec4(color, 1.0);
+}
+```
+
+`bright.frag`
+
+```glsl
+#version 330 core
+in vec2 v_uv;
+out vec4 fragColor;
+uniform sampler2D src;
+void main()
+{
+    fragColor = vec4(max(texture(src, v_uv).rgb - 1.0, 0.0), 1.0);
+}
+```
+
+`blur.frag`
+
+```glsl
+#version 330 core
+in vec2 v_uv;
+out vec4 fragColor;
+uniform sampler2D src;
+uniform vec2 step;
+void main()
+{
+    vec3 sum = vec3(0.0);
+    float total = 0.0;
+    for (int i = -8; i <= 8; ++i) {
+        float w = exp(-float(i * i) / 24.0);
+        sum += texture(src, v_uv + step * float(i)).rgb * w;
+        total += w;
+    }
+    fragColor = vec4(sum / total, 1.0);
+}
+```
+
+`combine.frag`
+
+```glsl
+#version 330 core
+in vec2 v_uv;
+out vec4 fragColor;
+uniform sampler2D src;
+uniform sampler2D glow;
+uniform float strength;
+void main()
+{
+    vec4 base = texture(src, v_uv);          // premultiplied
+    vec3 g = texture(glow, v_uv).rgb * strength;
+    float a = clamp(base.a + max(g.r, max(g.g, g.b)), 0.0, 1.0);
+    fragColor = vec4((base.rgb + g) / max(a, 1e-4), a);
+}
+```
+
+### Soft light beam
+
+An additive cone that fades where it meets the scene, read from a depth target. `solid.vert` and `beam.vert` are `lit.vert`; `solid.frag` is `flat.frag`. The backdrop matters: additive light does not show over empty pixels.
+
+`main.lua`
+
+```lua
+local cx, floorY = canvas.w / 2, canvas.h * 0.75
+
+-- Opaque geometry is drawn twice: into a depth target first, so the beam can read it.
+scene:target("depth", {format = "depth"})
+scene:pass("depth", {target = "depth"})
+local solid = {pass = {"depth", "main"}}
+
+scene:add(geo.grid(4000, 3000):transform(mat.translate(cx, floorY, -100) * mat.rotate(-math.pi / 2, 0, 0)),
+          "solid", {color = {0.25, 0.25, 0.3}}, solid)
+scene:add(geo.grid(4000, 3000):transform(mat.translate(cx, floorY - 1500, 1400)),
+          "solid", {color = {0.05, 0.06, 0.1}}, solid)
+scene:add(geo.box(260, 180, 260):transform(mat.translate(cx + 40, floorY - 90, 300) * mat.rotate(0, 0.5, 0)),
+          "solid", {color = {0.6, 0.6, 0.6}}, solid)
+
+-- A cone: a cylinder narrowed toward its top (-Y).
+local height = 800
+local cone = geo.cylinder(280, height, 64)
+cone:set("position", cone:get("position"):map(function(p)
+    local k = 0.1 + 0.9 * (p[2] / height + 0.5)
+    return {p[1] * k, p[2], p[3] * k}
+end))
+cone:transform(mat.translate(cx - 60, floorY - height / 2 + 60, 300))
+scene:add(cone, "beam", {sceneDepth = "@depth.depth", color = {1.0, 0.85, 0.5}, softness = 120,
+                         top = floorY - height + 60, height = height},
+          {blend = "add", depthWrite = false, depthTest = false})
+```
+
+`beam.frag`
+
+```glsl
+#version 330 core
+in vec3 v_local;
+in vec3 v_world;
+in vec3 v_normal;
+in vec4 v_clip;
+out vec4 fragColor;
+uniform sampler2D sceneDepth;
+uniform mat4 u_invViewProj;
+uniform vec3 u_cameraPos;
+uniform vec3 color;
+uniform float softness;
+uniform float top;
+uniform float height;
+void main()
+{
+    vec3 n = normalize(v_normal);
+    vec3 localN = abs(n);
+    if (localN.y > 0.9)
+        discard; // the end caps
+    vec3 ndc = v_clip.xyz / v_clip.w;
+    float depth = texture(sceneDepth, ndc.xy * 0.5 + 0.5).r;
+    vec4 behind = u_invViewProj * vec4(ndc.xy, depth * 2.0 - 1.0, 1.0);
+    float gap = distance(behind.xyz / behind.w, u_cameraPos) - distance(v_world, u_cameraPos);
+    float fade = clamp(gap / softness, 0.0, 1.0);
+    float edge = pow(abs(dot(n, normalize(u_cameraPos - v_world))), 3.0);
+    float along = 1.0 - 0.7 * clamp((v_local.y - top) / height, 0.0, 1.0);
+    fragColor = vec4(color, 0.35 * fade * edge * along);
+}
+```
+
+### Depth fog
+
+An `after` pass rebuilds each pixel's world position from `@main.depth`. `solid.vert` is `lit.vert`, `solid.frag` is `flat.frag`, `fog.vert` is `screen.vert`.
+
+`main.lua`
+
+```lua
+local cx, floorY = canvas.w / 2, canvas.h * 0.8
+
+scene:add(geo.grid(12000, 9000):transform(mat.translate(cx, floorY, 3000) * mat.rotate(-math.pi / 2, 0, 0)),
+          "solid", {color = {0.2, 0.25, 0.2}})
+local pillar = geo.cylinder(70, 500, 32)
+for i = 0, 5 do
+    for _, side in ipairs({-1, 1}) do
+        scene:add(pillar:copy():transform(mat.translate(cx + side * 420, floorY - 250, i * 700)),
+                  "solid", {color = {0.9, 0.5, 0.3}})
+    end
+end
+
+scene:pass("fog", {stage = "after"}) -- the default camera, so depth unprojects correctly
+scene:add(geo.grid(2, 2), "fog", {src = "@main", depth = "@main.depth",
+                                  fogColor = {0.55, 0.65, 0.75}, density = 0.0004}, {pass = "fog", blend = "none"})
+```
+
+`fog.frag`
+
+```glsl
+#version 330 core
+in vec2 v_uv;
+out vec4 fragColor;
+uniform sampler2D src;
+uniform sampler2D depth;
+uniform mat4 u_invViewProj;
+uniform vec3 u_cameraPos;
+uniform vec3 fogColor;
+uniform float density;
+void main()
+{
+    vec4 c = texture(src, v_uv); // premultiplied
+    float d = texture(depth, v_uv).r;
+    float fog = 1.0; // nothing there: all fog
+    if (d < 1.0) {
+        vec4 p = u_invViewProj * vec4(v_uv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0);
+        fog = 1.0 - exp(-distance(p.xyz / p.w, u_cameraPos) * density);
+    }
+    vec3 rgb = mix(c.rgb, fogColor, fog);
+    float a = mix(c.a, 1.0, fog);
+    fragColor = vec4(rgb / max(a, 1e-4), a);
+}
+```
+
+### Normal-mapped surface
+
+`bump.vert` is `lit.vert`. The package needs an image asset `normals.png`, a tangent-space normal map that tiles.
+
+`main.lua`
+
+```lua
+local cx, cy = canvas.w / 2, canvas.h / 2
+local uniforms = {normals = "normals.png", tiles = 3}
+scene:add(geo.grid(700, 700):transform(mat.translate(cx - 420, cy, 0)), "bump", uniforms)
+scene:add(geo.sphere(330, 96, 48):transform(mat.translate(cx + 420, cy, 100)), "bump", uniforms)
+scene:light{type = "point", pos = {cx + math.cos(time) * 600, cy - 300, -450}, intensity = 1.2}
+```
+
+`bump.frag`
+
+```glsl
+#version 330 core
+#include <drift/normalmap.glsl>
+in vec3 v_world;
+in vec3 v_normal;
+in vec2 v_uv;
+out vec4 fragColor;
+uniform sampler2D normals;
+uniform float tiles;
+uniform vec3 u_cameraPos;
+uniform vec3 u_lightPos[8];
+uniform vec3 u_lightColor[8];
+void main()
+{
+    vec3 n = normalize(v_normal);
+    if (!gl_FrontFacing)
+        n = -n;
+    vec2 uv = v_uv * tiles;
+    n = driftNormalMap(n, v_world, uv, texture(normals, uv).rgb);
+    vec3 l = normalize(u_lightPos[0] - v_world);
+    vec3 v = normalize(u_cameraPos - v_world);
+    float spec = pow(max(dot(n, normalize(l + v)), 0.0), 40.0);
+    vec3 albedo = vec3(0.55, 0.35, 0.25);
+    fragColor = vec4(albedo * 0.12 + (albedo * max(dot(n, l), 0.0) + 0.3 * spec) * u_lightColor[0], 1.0);
+}
+```
+
+### Shadowed spot light
+
+`solid.vert` is `lit.vert`.
+
+`main.lua`
+
+```lua
+local cx, floorY = canvas.w / 2, canvas.h * 0.78
+
+scene:add(geo.grid(4000, 3600):transform(mat.translate(cx, floorY, 400) * mat.rotate(-math.pi / 2, 0, 0)),
+          "solid", {color = {0.7, 0.7, 0.7}})
+scene:add(geo.torus(150, 45, 64, 24):transform(mat.translate(cx - 80, floorY - 250, 500) * mat.rotate(0.5, 0, 0.3 + time)),
+          "solid", {color = {0.9, 0.4, 0.2}})
+scene:add(geo.box(160, 160, 160):transform(mat.translate(cx + 320, floorY - 80, 600) * mat.rotate(0, 0.6, 0)),
+          "solid", {color = {0.3, 0.6, 0.9}})
+
+local pos = {cx - 500, floorY - 900, 100}
+local aim = {cx, floorY - 100, 550}
+scene:light{type = "spot", pos = pos, dir = {aim[1] - pos[1], aim[2] - pos[2], aim[3] - pos[3]},
+            cone = 0.6, range = 2500, intensity = 1.0, shadow = true}
+```
+
+`solid.frag`
+
+```glsl
+#version 330 core
+#include <drift/shadow.glsl>
+in vec3 v_world;
+in vec3 v_normal;
+out vec4 fragColor;
+uniform vec3 color;
+uniform vec3 u_lightPos[8];
+uniform vec3 u_lightDir[8];
+uniform vec3 u_lightColor[8];
+uniform vec3 u_lightParams[8];
+void main()
+{
+    vec3 n = normalize(v_normal);
+    if (!gl_FrontFacing)
+        n = -n;
+    vec3 toLight = u_lightPos[0] - v_world;
+    float dist = length(toLight);
+    vec3 l = toLight / dist;
+    float cone = u_lightParams[0].z;
+    float spot = smoothstep(cos(cone), cos(cone * 0.8), dot(-l, u_lightDir[0]));
+    float falloff = clamp(1.0 - dist / u_lightParams[0].y, 0.0, 1.0);
+    float lit = max(dot(n, l), 0.0) * spot * falloff * driftShadow(0, v_world, n);
+    fragColor = vec4(color * (0.12 + 1.6 * lit * u_lightColor[0]), 1.0);
+}
+```
 
 ## Raymarching with `gl_FragDepth`
 
@@ -421,9 +1030,9 @@ void main()
 ## MCP workflow
 
 1. `procedural_authoring_guide` returns this file.
-2. `create_procedural({slug, manifest, files})` with `files` = `{"main.lua": ..., "<name>.vert": ..., "<name>.frag": ...}`. The package is parsed, `main.lua` is run at `t = 0` with default parameters and camera, and every shader pair is compiled on the GL thread, all before anything is installed. The reply has `stats` (counts, `elapsedMs`), `log` (your `print` output), `shaders` (`{name: {ok, log}}`) and, on failure, `errors[]` with the Lua error or the driver log prefixed by the shader name. When OpenGL is unavailable the shaders are not compiled and `shaderCheck` is `"skipped"`.
-3. `evaluate_procedural({id, t, params})` runs the script without rendering and reports `stats`, `bounds` (world-space AABB over all instances), `meshes`, `lights`, `cameraMode` (`world` or `own`, with the camera) and `errors`. Use it to see how big the scene is and whether it sits on the canvas, for example the bounds against `canvas`, before placing it.
+2. `create_procedural({slug, manifest, files})` with `files` = `{"main.lua": ..., "<name>.vert": ..., "<name>.frag": ..., "<file>.glsl": ...}` and optionally `assets` = `{"hull.png": "/absolute/path"}` (images and `.glb`, copied into the package). The package is parsed, its assets are decoded, `main.lua` is run at `t = 0` with default parameters and camera, and every shader pair is compiled on the GL thread, all before anything is installed. The reply has `stats` (counts, `elapsedMs`), `log` (your `print` output), `shaders` (`{name: {ok, log}}`) and, on failure, `error` (`bad_args`, `bad_manifest`, `bad_asset` for an image or model that cannot be read, `lua_error`, `shader_compile_failed`) and `errors[]`, with driver logs prefixed by the shader name. Nothing is installed on failure. When OpenGL is unavailable the shaders are not compiled and `shaderCheck` is `"skipped"`.
+3. `evaluate_procedural({id, t, params})` runs the script without rendering and reports `stats`, `bounds` (world-space AABB over all instances), `meshes` (with `textures` and any non-default state), `lights` (with `shadow`), `targets`, `passes`, `output`, `cameraMode` (`world` or `own`, with the camera) and `errors`. Use it to see how big the scene is and whether it sits on the canvas, for example the bounds against `canvas`, before placing it.
 4. `add_procedural({id, at, duration, params, seed})` places the clip. Change parameters over time with `set_keyframe({prop: "proc.<identifier>", ...})`.
-5. `update_procedural({id, files, edits, manifest, remove_files})` iterates; only the files you pass change. `edits` is `[{file, old, new}]`, exact-string replacements applied after `files`; each `old` must match exactly once, otherwise nothing is written and the error names the file and edit index. Use it for small fixes instead of resending the script. `get_procedural_source` reads any package, bundled ones included, to fork; `delete_procedural` removes a user package.
+5. `update_procedural({id, files, edits, manifest, remove_files, assets})` iterates; only the files you pass change, `assets` adds or replaces, `remove_files` deletes shaders, `.glsl` files and assets. `edits` is `[{file, old, new}]`, exact-string replacements applied after `files`; each `old` must match exactly once, otherwise nothing is written and the error names the file and edit index. Use it for small fixes instead of resending the script. `get_procedural_source` reads any package, bundled ones included, to fork (assets are listed by name and size, not returned); `delete_procedural` removes a user package.
 
 When the script reports an error the clip renders nothing, and the message is shown in the Procedural workspace console and in `evaluate_procedural`. A clip whose package is missing keeps its data and shows a warning badge.
