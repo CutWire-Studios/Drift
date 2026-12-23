@@ -6197,6 +6197,11 @@ QJsonObject McpDispatcher::opListProcedurals(const ListProceduralsArgs &)
     return procedural::list();
 }
 
+QJsonObject McpDispatcher::opListMaterialPresets(const ListMaterialPresetsArgs &)
+{
+    return procedural::materialPresets();
+}
+
 QJsonObject McpDispatcher::opCreateProcedural(const CreateProceduralArgs &args)
 {
     return procedural::create(args);

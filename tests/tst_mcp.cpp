@@ -223,6 +223,7 @@ private slots:
     void authoredEffectTimeHistory();
     void proceduralAuthoringLifecycle();
     void proceduralAuthoringAssets();
+    void proceduralBuiltinMaterials();
     void proceduralShaderLogNames();
     void generatorsAndScriptedText();
     void generatorColoursReadFromOneEnd();
@@ -11786,16 +11787,17 @@ void McpTest::proceduralAuthoringAssets()
     QCOMPARE(source().value(QStringLiteral("assets")).toArray().size(), 1);
 }
 
-// The worked example in docs/procedural.md: each "### <file>" heading under "## Worked example" is
-// followed by one fenced block. Testing the doc's own text keeps the guide and the tools in step.
-static QMap<QString, QString> proceduralDocExample()
+// An example in docs/procedural.md: each "### <file>" heading under `heading` is followed by one fenced
+// block. Testing the doc's own text keeps the guide and the tools in step.
+static QMap<QString, QString> proceduralDocExample(const QString &heading = QStringLiteral("## Worked example"),
+                                                   const QString &next = QStringLiteral("\n## MCP workflow"))
 {
     QFile doc(QStringLiteral(":/docs/procedural.md"));
     if (!doc.open(QIODevice::ReadOnly))
         return {};
     const QString text = QString::fromUtf8(doc.readAll());
-    const qsizetype start = text.indexOf(QStringLiteral("## Worked example"));
-    const qsizetype end = text.indexOf(QStringLiteral("\n## MCP workflow"));
+    const qsizetype start = text.indexOf(heading);
+    const qsizetype end = text.indexOf(next);
     if (start < 0 || end < start)
         return {};
     QMap<QString, QString> files;
@@ -12079,6 +12081,78 @@ void McpTest::listEffectsNamesEnumOptions()
         }
     }
     QVERIFY2(enums > 0, "the catalog has no enum parameter to check");
+}
+
+void McpTest::proceduralBuiltinMaterials()
+{
+    QStandardPaths::setTestModeEnabled(true);
+    const QString root = QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation))
+                             .filePath(QStringLiteral("procedurals"));
+    const auto restore = qScopeGuard([&] {
+        QDir(root).removeRecursively();
+        reloadProceduralCatalog();
+        QStandardPaths::setTestModeEnabled(false);
+    });
+    QDir(root).removeRecursively();
+    reloadProceduralCatalog();
+
+    AssetLibrary library;
+    AppController state(&library);
+    drift::mcp::McpDispatcher dispatcher(&state);
+    const auto call = [&](const char *op, const QJsonObject &args = {}) {
+        return dispatcher.applyOne(QString::fromLatin1(op), args);
+    };
+    const auto dump = [](const QJsonObject &o) { return qPrintable(QJsonDocument(o).toJson()); };
+
+    const QJsonObject listed = call("list_material_presets");
+    QVERIFY2(listed.value(QStringLiteral("ok")).toBool(), dump(listed));
+    QStringList names;
+    for (const char *list : {"materials", "presets"}) {
+        for (const QJsonValue &v : listed.value(QLatin1String(list)).toArray())
+            names << v.toObject().value(QStringLiteral("name")).toString();
+    }
+    QVERIFY(names.contains(QStringLiteral("drift.pbr")));
+    QVERIFY(names.contains(QStringLiteral("drift.brushedMetal")));
+    const QJsonObject pbr = listed.value(QStringLiteral("materials")).toArray().at(0).toObject();
+    const QJsonObject color = pbr.value(QStringLiteral("params")).toArray().at(0).toObject();
+    QCOMPARE(color.value(QStringLiteral("key")).toString(), QStringLiteral("baseColor"));
+    QCOMPARE(color.value(QStringLiteral("type")).toString(), QStringLiteral("color"));
+    QCOMPARE(color.value(QStringLiteral("default")).toArray(), (QJsonArray{1, 1, 1, 1}));
+    const QJsonObject plastic = listed.value(QStringLiteral("presets")).toArray().at(0).toObject();
+    QCOMPARE(plastic.value(QStringLiteral("material")).toString(), QStringLiteral("drift.pbr"));
+    QCOMPARE(plastic.value(QStringLiteral("values")).toObject().value(QStringLiteral("roughness")).toDouble(), 0.3);
+    QCOMPARE(call("list_material_presets", {{QStringLiteral("id"), 1}}).value(QStringLiteral("error")).toString(),
+             QStringLiteral("bad_args"));
+
+    // Every listed name works in a script, and the package has no shader of its own.
+    QString script;
+    for (const QString &name : names)
+        script += QStringLiteral("scene:add(geo.sphere(50), \"%1\")\n").arg(name);
+    const auto create = [&](const QString &slug, const QString &lua, const QJsonObject &manifest) {
+        return call("create_procedural", {{QStringLiteral("slug"), slug},
+                                          {QStringLiteral("manifest"), manifest},
+                                          {QStringLiteral("files"), QJsonObject{{QStringLiteral("main.lua"), lua}}}});
+    };
+    const QJsonObject named{{QStringLiteral("displayName"), QStringLiteral("Swatches")}};
+    const QJsonObject swatches = create(QStringLiteral("swatches"), script, named);
+    QVERIFY2(swatches.value(QStringLiteral("ok")).toBool(), dump(swatches));
+    QCOMPARE(swatches.value(QStringLiteral("stats")).toObject().value(QStringLiteral("meshCount")).toInt(), int(names.size()));
+
+    const QJsonObject unknown = create(QStringLiteral("typo"), QStringLiteral("scene:add(geo.sphere(50), \"drift.glod\")\n"), named);
+    QCOMPARE(unknown.value(QStringLiteral("error")).toString(), QStringLiteral("lua_error"));
+    QVERIFY2(unknown.value(QStringLiteral("detail")).toString().contains(QStringLiteral("drift.gold")), dump(unknown));
+
+    // The guide's first example.
+    QMap<QString, QString> example =
+        proceduralDocExample(QStringLiteral("## First scene"), QStringLiteral("\n## Package layout"));
+    QCOMPARE(example.keys(), (QStringList{QStringLiteral("main.lua"), QStringLiteral("procedural.json")}));
+    const QJsonObject first =
+        create(QStringLiteral("ball"), example.value(QStringLiteral("main.lua")),
+               QJsonDocument::fromJson(example.value(QStringLiteral("procedural.json")).toUtf8()).object());
+    QVERIFY2(first.value(QStringLiteral("ok")).toBool(), dump(first));
+    const QJsonObject eval = call("evaluate_procedural", {{QStringLiteral("id"), QStringLiteral("user.ball")}});
+    QCOMPARE(eval.value(QStringLiteral("environment")).toObject().value(QStringLiteral("rig")).toString(), QStringLiteral("studio"));
+    QCOMPARE(eval.value(QStringLiteral("lights")).toArray().size(), 1);
 }
 
 void McpTest::proceduralAuthoringLifecycle()

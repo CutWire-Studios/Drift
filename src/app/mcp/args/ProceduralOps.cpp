@@ -22,7 +22,7 @@ struct glz::json_schema<drift::mcp::CreateProceduralArgs>
 {
     schema slug{.description = "a-z, 0-9, _ (max 48); the id becomes user.<slug>"};
     schema manifest{.description = "procedural.json body (displayName, description, category, parameters, maxVertices, maxInstances); id is set for you"};
-    schema files{.description = "{\"main.lua\": \"<Lua>\", \"lit.vert\": \"<GLSL>\", \"lit.frag\": \"<GLSL>\"} - every shader needs both halves; "
+    schema files{.description = "{\"main.lua\": \"<Lua>\", \"lit.vert\": \"<GLSL>\", \"lit.frag\": \"<GLSL>\"} - main.lua alone is enough with the built-in materials; every shader needs both halves; "
                                ".glsl files are for #include \"name.glsl\""};
     schema assets{.description = "Images (.png .jpg .jpeg .webp) and .glb models to copy in, as "
                                 "{\"hull.png\": \"/absolute/path\"}"};
@@ -87,7 +87,7 @@ void addProceduralOps(QList<RegisteredOp> &ops)
         .toolbox = "procedural",
         .when = "How to write a procedural 3D package",
         .description = "Read before create_procedural. Returns {guide} - the full authoring guide (docs/procedural.md): "
-                       "package layout and manifest, the Lua API, budgets, the shader contract with both camera modes "
+                       "a first scene without shaders, package layout and manifest, the Lua API, built-in materials, budgets, the shader contract with both camera modes "
                        "(world mode + a keyframed Camera clip is the recommended way to animate the view; scene:camera "
                        "is for special cases), the unit-space toWorld/toBlock pattern, and a complete worked example.",
         .readOnly = true,
@@ -102,11 +102,23 @@ void addProceduralOps(QList<RegisteredOp> &ops)
         .readOnly = true,
         .idempotent = true,
     }));
+    ops.append(makeOp<&McpDispatcher::opListMaterialPresets>({
+        .name = "list_material_presets",
+        .toolbox = "procedural",
+        .when = "Pick a ready-made material for a 3D scene",
+        .description = "The materials main.lua can use without any shader files. Returns {presets:[{name, description, "
+                       "material, values}], materials:[{name, description, params:[{key, type, default, description}]}]}. "
+                       "Both kinds of name go where scene:add takes a shader, and the table after it overrides single "
+                       "values: scene:add(mesh, \"drift.gold\", {roughness = 0.4}). They are lit by scene:light and "
+                       "scene:environment{rig = \"studio\"}.",
+        .readOnly = true,
+        .idempotent = true,
+    }));
     ops.append(makeOp<&McpDispatcher::opCreateProcedural>({
         .name = "create_procedural",
         .toolbox = "procedural",
         .when = "Write a new procedural 3D package",
-        .description = "Create a package from a manifest, main.lua, shader pairs, optional .glsl includes and optional "
+        .description = "Create a package from a manifest, main.lua, shader pairs (none needed with the built-in materials, see list_material_presets), optional .glsl includes and optional "
                        "image / .glb assets. Before anything is installed it is parsed, its assets are decoded, main.lua is run at t=0 with default params and camera, and every shader pair is compiled on "
                        "the GL thread; failures return bad_manifest, bad_asset, lua_error or shader_compile_failed with errors[], the "
                        "Lua log and the driver log per shader, and leave nothing on disk. Returns {id, stats:{meshCount, "
@@ -164,7 +176,7 @@ void addProceduralOps(QList<RegisteredOp> &ops)
         .description = "Runs main.lua on the spot (no rendering) and returns {cameraMode: world|own, cameraRead, stats:{"
                        "meshCount, vertexCount, instanceCount, triangleCount, luaBytesPeak, elapsedMs}, bounds:{min, max}, "
                        "meshes:[{shader, vertices, instances, uniforms, textures?, pass?, blend?, depthWrite?, depthTest?, "
-                       "cull?, castShadow?}], lights (shadow? per light), targets?, passes?, output?, camera? (own mode), "
+                       "cull?, castShadow?}], lights (shadow? per light), targets?, passes?, output?, environment?, camera? (own mode), "
                        "log (print output), errors}. Fields marked ? are left out at their defaults. Give id to try a package with default params plus params overrides, or clip to evaluate a "
                        "placed clip as it renders at timeline second t (keyframes, seed and the covering Camera clip "
                        "included; params overrides still apply). cameraMode is world when the Camera clip frames the scene "

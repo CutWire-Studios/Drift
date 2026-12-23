@@ -658,6 +658,7 @@ private:
     // procedural
     QJsonObject opProceduralAuthoringGuide(const ProceduralAuthoringGuideArgs &args);
     QJsonObject opListProcedurals(const ListProceduralsArgs &args);
+    QJsonObject opListMaterialPresets(const ListMaterialPresetsArgs &args);
     QJsonObject opCreateProcedural(const CreateProceduralArgs &args);
     QJsonObject opUpdateProcedural(const UpdateProceduralArgs &args);
     QJsonObject opGetProceduralSource(const GetProceduralSourceArgs &args);
