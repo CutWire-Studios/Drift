@@ -241,7 +241,7 @@ struct GpuLayer
     // The scene lights that reach this layer (a model, 3D text, splat, or 3D scene without a camera
     // of its own). Null when no light is on or the clip's sceneLighting is Off: the layer is then
     // drawn exactly as it was before scene lights existed. `toLights` maps its v_world into their
-    // space; upload drift::lightsForDraw(*sceneLights, toLights).
+    // space (drift::gl::SceneLightInput).
     std::shared_ptr<const drift::SceneLights> sceneLights;
     QMatrix4x4 toLights;
     // The clip's settings, valid on those layers whether or not a light is on: with Add the own

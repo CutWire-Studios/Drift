@@ -29,7 +29,7 @@ struct TransformParent;
 //   tracks -> activeSceneLights   which lights shine, and which the limits cut (the warnings)
 //          -> sceneLightsAt       one SceneLights per sequence and frame, null without a light
 //          -> GpuLayer            sceneLights + toLights, stamped by FrameCompositor
-//          -> lightsForDraw       the lights in the space of one draw's v_world, ready to upload
+//          -> SceneLightUniforms  uploads both; the shader takes the surface to the lights (GlSceneLights.h)
 //
 // SceneLights lives in the project px of its own sequence (origin top-left, +y down, +z away from
 // the viewer, no renderScale), so a preview and an export hold the same numbers.
@@ -134,7 +134,8 @@ std::shared_ptr<SceneLights> sceneLightsAt(const QList<Track> &tracks, TimeUs ti
 QMatrix4x4 drawToLights(const QMatrix4x4 &parentWorld, double renderScale, bool projectPx);
 
 // The lights moved into the space of a draw's v_world. Range and shadowArea follow the mean scale,
-// so under an uneven scale they are approximate. Empty when `toLights` squashes the draw flat.
+// so under an uneven scale they are approximate, and so are the angles; the shaders therefore do it the
+// other way round. Empty when `toLights` squashes the draw flat.
 SceneLightList lightsForDraw(const SceneLights &lights, const QMatrix4x4 &toLights);
 
 } // namespace drift
