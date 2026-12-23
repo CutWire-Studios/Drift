@@ -1046,7 +1046,7 @@ void CoreTest::sourceLabAnnotationsRoundTrip()
 
     const QJsonObject json = project.toJson();
     QCOMPARE(json.value(QStringLiteral("version")).toInt(), drift::Project::kCurrentVersion);
-    QCOMPARE(drift::Project::kCurrentVersion, 56);
+    QCOMPARE(drift::Project::kCurrentVersion, 57);
 
     const auto loadedParsed = drift::Project::fromJson(json);
     QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
@@ -3696,6 +3696,138 @@ void CoreTest::transformLayerRoundTrips()
     QCOMPARE(loadedClip.scaleX.evaluateAt(0), 0.5);
     QCOMPARE(loadedClip.rotation.evaluateAt(0), 15.0);
     QVERIFY(!json.value(QStringLiteral("tracks")).toArray().at(1).toObject().contains(QStringLiteral("spanEndTrackId")));
+}
+
+void CoreTest::lightLayerRoundTripsAndNormalizes()
+{
+    drift::Project project;
+    project.tracks().clear();
+    drift::Track graphics;
+    graphics.id = QStringLiteral("g");
+    graphics.type = drift::TrackType::Shape;
+    drift::Clip model;
+    model.id = QStringLiteral("model");
+    model.type = drift::ClipType::Model3d;
+    model.timelineDuration = drift::secondsToUs(5.0);
+    graphics.clips.append(model);
+    project.tracks().append(graphics);
+    project.ensureTrackIds();
+
+    // The settings are off and unwritten by default.
+    const auto clipJson = [](const drift::Project &p, int track, int clip = 0) {
+        return p.toJson().value(QStringLiteral("tracks")).toArray().at(track).toObject()
+            .value(QStringLiteral("clips")).toArray().at(clip).toObject();
+    };
+    QCOMPARE(project.tracks().at(0).clips.at(0).sceneLighting, drift::SceneLighting::Off);
+    for (const char *key : {"light", "sceneLighting", "castShadow"})
+        QVERIFY2(!clipJson(project, 0).contains(QLatin1String(key)), key);
+
+    // A project of the version before lights differs from its new self in the version alone. Loaded
+    // once first, which fills in the fade shapes a clip built by hand leaves empty.
+    QJsonObject old = drift::Project::fromJson(project.toJson()).value().toJson();
+    old[QStringLiteral("version")] = 56;
+    const auto migrated = drift::Project::fromJson(old);
+    QVERIFY(migrated.has_value());
+    QJsonObject saved = migrated->toJson();
+    QCOMPARE(saved.value(QStringLiteral("version")).toInt(), 57);
+    saved[QStringLiteral("version")] = 56;
+    QCOMPARE(saved, old);
+
+    QCOMPARE(drift::insertLightTrack(project.tracks()), 0);
+    const drift::Track &lightTrack = project.tracks().at(0);
+    QVERIFY(lightTrack.isLightLayer() && !lightTrack.isTransformLayer() && !lightTrack.isCameraLayer());
+    drift::Clip light = drift::makeLightClip(0, drift::secondsToUs(5.0));
+    QVERIFY(drift::isLightClip(light) && light.aimAtTarget);
+    QVERIFY(lightTrack.acceptsClip(light));
+    QVERIFY(!lightTrack.acceptsClip(drift::makeCameraClip(0, 1000)));
+    QVERIFY(!lightTrack.acceptsClip(drift::makeTransformClip(0, 1000)));
+    drift::Track effects;
+    effects.type = drift::TrackType::Adjustment;
+    QVERIFY(!effects.acceptsClip(light));
+
+    // Defaults leave the keyed values out.
+    project.tracks()[0].clips.append(light);
+    const QJsonObject bare = clipJson(project, 0).value(QStringLiteral("light")).toObject();
+    QCOMPARE(bare.value(QStringLiteral("type")).toString(), QStringLiteral("spot"));
+    QVERIFY(!bare.contains(QStringLiteral("intensity")) && !bare.contains(QStringLiteral("cone")));
+
+    drift::Clip &edited = project.tracks()[0].clips[0];
+    edited.light.type = drift::LightType::Directional;
+    edited.light.color = QColor(10, 20, 30);
+    edited.light.intensity.setKeyframe(0, 2.0);
+    edited.light.intensity.setKeyframe(drift::secondsToUs(1.0), 4.0);
+    edited.light.range.setStaticValue(500.0);
+    edited.light.cone.setStaticValue(35.0);
+    edited.light.castsShadow = false;
+    edited.light.shadowArea = 1200.0;
+    project.tracks()[1].clips[0].sceneLighting = drift::SceneLighting::Replace;
+    project.tracks()[1].clips[0].castShadow = false;
+    project.ensureTrackIds();
+    QCOMPARE(project.tracks().at(0).number, 1);
+    QCOMPARE(drift::trackDefaultLabel(project.tracks().at(0)), QStringLiteral("Light 1"));
+
+    const auto parsed = drift::Project::fromJson(project.toJson());
+    QVERIFY2(parsed.has_value(), parsed ? "" : qPrintable(parsed.error()));
+    QCOMPARE(drift::Project::fromJson(parsed->toJson()).value().toJson(), parsed->toJson());
+    QVERIFY(parsed->tracks().at(0).isLightLayer());
+    const drift::LightSource &back = parsed->tracks().at(0).clips.at(0).light;
+    QCOMPARE(back.type, drift::LightType::Directional);
+    QCOMPARE(back.color, QColor(10, 20, 30));
+    QCOMPARE(back.intensity.evaluateAt(drift::secondsToUs(1.0)), 4.0);
+    QCOMPARE(back.range.staticValue(), 500.0);
+    QCOMPARE(back.cone.staticValue(), 35.0);
+    QVERIFY(!back.castsShadow);
+    QCOMPARE(back.shadowArea, 1200.0);
+    QCOMPARE(parsed->tracks().at(1).clips.at(0).sceneLighting, drift::SceneLighting::Replace);
+    QVERIFY(!parsed->tracks().at(1).clips.at(0).castShadow);
+
+    // The light's keys belong to the clip like any other: they show as key times and move with a split.
+    QVERIFY(drift::clipKeyTimes(project.tracks().at(0).clips.at(0)).contains(drift::secondsToUs(1.0)));
+
+    // Unlike cameras, several light tracks and lights that overlap are left alone.
+    drift::Project several = *parsed;
+    drift::insertLightTrack(several.tracks());
+    several.tracks()[0].clips.append(drift::makeLightClip(0, drift::secondsToUs(5.0)));
+    several.ensureTrackIds();
+    const QString hash = several.contentHash();
+    drift::normalizeLightLayers(several.tracks());
+    QCOMPARE(several.contentHash(), hash);
+    QCOMPARE(drift::trackDefaultLabel(several.tracks().at(0)), QStringLiteral("Light 2"));
+
+    // An adjustment track holding lights alone becomes a light track where it stands.
+    drift::Project stray = *parsed;
+    drift::Track standalone;
+    standalone.id = QStringLiteral("fx");
+    standalone.type = drift::TrackType::Adjustment;
+    drift::Clip pinned = drift::makeLightClip(0, drift::secondsToUs(1.0));
+    pinned.linkedClipId = QStringLiteral("model");
+    standalone.clips.append(pinned);
+    stray.tracks().append(standalone);
+    drift::normalizeLightLayers(stray.tracks());
+    QCOMPARE(stray.tracks().size(), 3);
+    QVERIFY(stray.tracks().at(2).isLightLayer());
+    QVERIFY(stray.tracks().at(2).clips.at(0).linkedClipId.isEmpty());
+
+    // One among other clips moves to a light track on top, and the others off a light track.
+    drift::Project mixed = *parsed;
+    drift::Clip effect;
+    effect.id = QStringLiteral("effect");
+    effect.type = drift::ClipType::Adjustment;
+    effect.timelineDuration = drift::secondsToUs(1.0);
+    standalone.clips.append(effect);
+    mixed.tracks().append(standalone);
+    drift::Clip lost = effect;
+    lost.id = QStringLiteral("lost");
+    mixed.tracks()[0].clips.append(lost);
+    drift::normalizeLightLayers(mixed.tracks());
+    QCOMPARE(mixed.tracks().size(), 5);
+    QVERIFY(mixed.tracks().at(0).isLightLayer());
+    QCOMPARE(mixed.tracks().at(0).clips.at(0).id, pinned.id);
+    QVERIFY(mixed.tracks().at(1).isLightLayer());
+    QCOMPARE(mixed.tracks().at(1).clips.size(), 1);
+    QCOMPARE(mixed.tracks().at(2).clips.at(0).id, QStringLiteral("lost"));
+    QCOMPARE(mixed.tracks().at(4).clips.size(), 1);
+    QCOMPARE(mixed.tracks().at(4).clips.at(0).id, QStringLiteral("effect"));
 }
 
 void CoreTest::cameraLayerRoundTripsAndNormalizes()
