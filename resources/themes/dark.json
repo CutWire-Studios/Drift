@@ -4673,6 +4673,13 @@
       "image": "$palette.categoryRed",
       "audio": "$palette.categoryBlue",
       "mod": "$palette.categoryViolet",
+      "geometry": "$palette.categoryEmerald",
+      "points": "$palette.categoryLime",
+      "field": "$palette.categoryIndigo",
+      "material": "$palette.categoryViolet",
+      "light": "$semantic.foreground",
+      "environment": "$palette.categoryBlue",
+      "camera": "$palette.categoryRed",
       "other": "$semantic.mutedForeground",
       "ringBorderWidth": "$metrics.borderWidthFocus",
       "borderWidth": 1.5
@@ -4699,6 +4706,22 @@
       "controlsBorder": "$semantic.panel.border",
       "foreground": "$semantic.mutedForeground",
       "controlsBorderWidth": "$metrics.borderWidth"
+    },
+    "sceneGraphPanel": {
+      "border": "$semantic.panel.border",
+      "borderWidth": "$metrics.borderWidth",
+      "background": "$semantic.surface.panel",
+      "headerBackground": "$semantic.panel.accent",
+      "foreground": "$semantic.panel.foreground",
+      "foregroundMuted": "$semantic.mutedForeground",
+      "rowBackground": "$semantic.panel.accent",
+      "selection": "$semantic.primary",
+      "error": "$semantic.destructive",
+      "warning": "$semantic.warning",
+      "bannerBackground": "$semantic.panel.secondary.background",
+      "bannerForeground": "$semantic.panel.secondary.foreground",
+      "codeBackground": "$semantic.surface.app",
+      "radius": "$metrics.radius.md"
     },
     "forgePanel": {
       "border": "$semantic.panel.border",

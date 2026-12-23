@@ -1518,11 +1518,18 @@ class ThemeGroupPortItem : public QObject
     QML_ANONYMOUS
     Q_PROPERTY(QColor audio READ audio NOTIFY changed FINAL)
     Q_PROPERTY(qreal borderWidth READ borderWidth NOTIFY changed FINAL)
+    Q_PROPERTY(QColor camera READ camera NOTIFY changed FINAL)
     Q_PROPERTY(QColor color READ color NOTIFY changed FINAL)
+    Q_PROPERTY(QColor environment READ environment NOTIFY changed FINAL)
+    Q_PROPERTY(QColor field READ field NOTIFY changed FINAL)
     Q_PROPERTY(QColor fill READ fill NOTIFY changed FINAL)
+    Q_PROPERTY(QColor geometry READ geometry NOTIFY changed FINAL)
     Q_PROPERTY(QColor image READ image NOTIFY changed FINAL)
+    Q_PROPERTY(QColor light READ light NOTIFY changed FINAL)
+    Q_PROPERTY(QColor material READ material NOTIFY changed FINAL)
     Q_PROPERTY(QColor mod READ mod NOTIFY changed FINAL)
     Q_PROPERTY(QColor other READ other NOTIFY changed FINAL)
+    Q_PROPERTY(QColor points READ points NOTIFY changed FINAL)
     Q_PROPERTY(qreal ringBorderWidth READ ringBorderWidth NOTIFY changed FINAL)
     Q_PROPERTY(QColor vec2 READ vec2 NOTIFY changed FINAL)
     Q_PROPERTY(QColor vec3 READ vec3 NOTIFY changed FINAL)
@@ -1533,11 +1540,18 @@ public:
 
     QColor audio() const { return m_audio; }
     qreal borderWidth() const { return m_borderWidth; }
+    QColor camera() const { return m_camera; }
     QColor color() const { return m_color; }
+    QColor environment() const { return m_environment; }
+    QColor field() const { return m_field; }
     QColor fill() const { return m_fill; }
+    QColor geometry() const { return m_geometry; }
     QColor image() const { return m_image; }
+    QColor light() const { return m_light; }
+    QColor material() const { return m_material; }
     QColor mod() const { return m_mod; }
     QColor other() const { return m_other; }
+    QColor points() const { return m_points; }
     qreal ringBorderWidth() const { return m_ringBorderWidth; }
     QColor vec2() const { return m_vec2; }
     QColor vec3() const { return m_vec3; }
@@ -1557,11 +1571,18 @@ signals:
 private:
     QColor m_audio;
     qreal m_borderWidth = 0;
+    QColor m_camera;
     QColor m_color;
+    QColor m_environment;
+    QColor m_field;
     QColor m_fill;
+    QColor m_geometry;
     QColor m_image;
+    QColor m_light;
+    QColor m_material;
     QColor m_mod;
     QColor m_other;
+    QColor m_points;
     qreal m_ringBorderWidth = 0;
     QColor m_vec2;
     QColor m_vec3;
@@ -1775,6 +1796,67 @@ signals:
 
 private:
     qreal m_mutedOpacity = 0;
+};
+
+class ThemeGroupSceneGraphPanel : public QObject
+{
+    Q_OBJECT
+    QML_ANONYMOUS
+    Q_PROPERTY(QColor background READ background NOTIFY changed FINAL)
+    Q_PROPERTY(QColor bannerBackground READ bannerBackground NOTIFY changed FINAL)
+    Q_PROPERTY(QColor bannerForeground READ bannerForeground NOTIFY changed FINAL)
+    Q_PROPERTY(QColor border READ border NOTIFY changed FINAL)
+    Q_PROPERTY(qreal borderWidth READ borderWidth NOTIFY changed FINAL)
+    Q_PROPERTY(QColor codeBackground READ codeBackground NOTIFY changed FINAL)
+    Q_PROPERTY(QColor error READ error NOTIFY changed FINAL)
+    Q_PROPERTY(QColor foreground READ foreground NOTIFY changed FINAL)
+    Q_PROPERTY(QColor foregroundMuted READ foregroundMuted NOTIFY changed FINAL)
+    Q_PROPERTY(QColor headerBackground READ headerBackground NOTIFY changed FINAL)
+    Q_PROPERTY(qreal radius READ radius NOTIFY changed FINAL)
+    Q_PROPERTY(QColor rowBackground READ rowBackground NOTIFY changed FINAL)
+    Q_PROPERTY(QColor selection READ selection NOTIFY changed FINAL)
+    Q_PROPERTY(QColor warning READ warning NOTIFY changed FINAL)
+
+public:
+    explicit ThemeGroupSceneGraphPanel(QObject *parent);
+
+    QColor background() const { return m_background; }
+    QColor bannerBackground() const { return m_bannerBackground; }
+    QColor bannerForeground() const { return m_bannerForeground; }
+    QColor border() const { return m_border; }
+    qreal borderWidth() const { return m_borderWidth; }
+    QColor codeBackground() const { return m_codeBackground; }
+    QColor error() const { return m_error; }
+    QColor foreground() const { return m_foreground; }
+    QColor foregroundMuted() const { return m_foregroundMuted; }
+    QColor headerBackground() const { return m_headerBackground; }
+    qreal radius() const { return m_radius; }
+    QColor rowBackground() const { return m_rowBackground; }
+    QColor selection() const { return m_selection; }
+    QColor warning() const { return m_warning; }
+
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
+    Q_INVOKABLE QStringList keys() const;
+    void load(const QVariantMap &group);
+
+signals:
+    void changed();
+
+private:
+    QColor m_background;
+    QColor m_bannerBackground;
+    QColor m_bannerForeground;
+    QColor m_border;
+    qreal m_borderWidth = 0;
+    QColor m_codeBackground;
+    QColor m_error;
+    QColor m_foreground;
+    QColor m_foregroundMuted;
+    QColor m_headerBackground;
+    qreal m_radius = 0;
+    QColor m_rowBackground;
+    QColor m_selection;
+    QColor m_warning;
 };
 
 class ThemeGroupSettingsPane : public QObject

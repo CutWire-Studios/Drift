@@ -404,6 +404,7 @@ class ThemeGroupRestoreUpscalerPicker;
 class ThemeGroupRestoreWindow;
 class ThemeGroupRippleIllustration;
 class ThemeGroupSavedTextStyleDialog;
+class ThemeGroupSceneGraphPanel;
 class ThemeGroupScenesShotRow;
 class ThemeGroupScenesTab;
 class ThemeGroupScopes;
@@ -1063,6 +1064,7 @@ class ThemeComponents : public QObject
     Q_PROPERTY(ThemeGroupRestoreWindow *restoreWindow READ restoreWindow CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupRippleIllustration *rippleIllustration READ rippleIllustration CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupSavedTextStyleDialog *savedTextStyleDialog READ savedTextStyleDialog CONSTANT FINAL)
+    Q_PROPERTY(ThemeGroupSceneGraphPanel *sceneGraphPanel READ sceneGraphPanel CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupScenesShotRow *scenesShotRow READ scenesShotRow CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupScenesTab *scenesTab READ scenesTab CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupScopes *scopes READ scopes CONSTANT FINAL)
@@ -1712,6 +1714,7 @@ public:
     ThemeGroupRestoreWindow *restoreWindow() const { return m_restoreWindow; }
     ThemeGroupRippleIllustration *rippleIllustration() const { return m_rippleIllustration; }
     ThemeGroupSavedTextStyleDialog *savedTextStyleDialog() const { return m_savedTextStyleDialog; }
+    ThemeGroupSceneGraphPanel *sceneGraphPanel() const { return m_sceneGraphPanel; }
     ThemeGroupScenesShotRow *scenesShotRow() const { return m_scenesShotRow; }
     ThemeGroupScenesTab *scenesTab() const { return m_scenesTab; }
     ThemeGroupScopes *scopes() const { return m_scopes; }
@@ -2367,6 +2370,7 @@ private:
     ThemeGroupRestoreWindow *m_restoreWindow = nullptr;
     ThemeGroupRippleIllustration *m_rippleIllustration = nullptr;
     ThemeGroupSavedTextStyleDialog *m_savedTextStyleDialog = nullptr;
+    ThemeGroupSceneGraphPanel *m_sceneGraphPanel = nullptr;
     ThemeGroupScenesShotRow *m_scenesShotRow = nullptr;
     ThemeGroupScenesTab *m_scenesTab = nullptr;
     ThemeGroupScopes *m_scopes = nullptr;

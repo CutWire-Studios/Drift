@@ -408,6 +408,7 @@ ThemeComponents::ThemeComponents(QQmlPropertyMap *source, QObject *parent)
     , m_restoreWindow(new ThemeGroupRestoreWindow(this))
     , m_rippleIllustration(new ThemeGroupRippleIllustration(this))
     , m_savedTextStyleDialog(new ThemeGroupSavedTextStyleDialog(this))
+    , m_sceneGraphPanel(new ThemeGroupSceneGraphPanel(this))
     , m_scenesShotRow(new ThemeGroupScenesShotRow(this))
     , m_scenesTab(new ThemeGroupScenesTab(this))
     , m_scopes(new ThemeGroupScopes(this))
@@ -1059,6 +1060,7 @@ QStringList ThemeComponents::keys() const
         QStringLiteral("restoreWindow"),
         QStringLiteral("rippleIllustration"),
         QStringLiteral("savedTextStyleDialog"),
+        QStringLiteral("sceneGraphPanel"),
         QStringLiteral("scenesShotRow"),
         QStringLiteral("scenesTab"),
         QStringLiteral("scopes"),
@@ -1709,6 +1711,7 @@ void ThemeComponents::load(const QVariantMap &group)
     m_restoreWindow->load(group.value(QStringLiteral("restoreWindow")).toMap());
     m_rippleIllustration->load(group.value(QStringLiteral("rippleIllustration")).toMap());
     m_savedTextStyleDialog->load(group.value(QStringLiteral("savedTextStyleDialog")).toMap());
+    m_sceneGraphPanel->load(group.value(QStringLiteral("sceneGraphPanel")).toMap());
     m_scenesShotRow->load(group.value(QStringLiteral("scenesShotRow")).toMap());
     m_scenesTab->load(group.value(QStringLiteral("scenesTab")).toMap());
     m_scopes->load(group.value(QStringLiteral("scopes")).toMap());

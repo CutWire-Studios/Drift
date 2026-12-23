@@ -1292,20 +1292,34 @@ QColor ThemeGroupPortItem::colorFor(const QString &key, const QColor &fallback) 
         return m_audio;
     if (key == QLatin1StringView("bool"))
         return m_bool;
+    if (key == QLatin1StringView("camera"))
+        return m_camera;
     if (key == QLatin1StringView("color"))
         return m_color;
+    if (key == QLatin1StringView("environment"))
+        return m_environment;
+    if (key == QLatin1StringView("field"))
+        return m_field;
     if (key == QLatin1StringView("fill"))
         return m_fill;
     if (key == QLatin1StringView("float"))
         return m_float;
+    if (key == QLatin1StringView("geometry"))
+        return m_geometry;
     if (key == QLatin1StringView("image"))
         return m_image;
     if (key == QLatin1StringView("int"))
         return m_int;
+    if (key == QLatin1StringView("light"))
+        return m_light;
+    if (key == QLatin1StringView("material"))
+        return m_material;
     if (key == QLatin1StringView("mod"))
         return m_mod;
     if (key == QLatin1StringView("other"))
         return m_other;
+    if (key == QLatin1StringView("points"))
+        return m_points;
     if (key == QLatin1StringView("vec2"))
         return m_vec2;
     if (key == QLatin1StringView("vec3"))
@@ -1320,11 +1334,18 @@ QStringList ThemeGroupPortItem::keys() const
     return {
         QStringLiteral("audio"),
         QStringLiteral("borderWidth"),
+        QStringLiteral("camera"),
         QStringLiteral("color"),
+        QStringLiteral("environment"),
+        QStringLiteral("field"),
         QStringLiteral("fill"),
+        QStringLiteral("geometry"),
         QStringLiteral("image"),
+        QStringLiteral("light"),
+        QStringLiteral("material"),
         QStringLiteral("mod"),
         QStringLiteral("other"),
+        QStringLiteral("points"),
         QStringLiteral("ringBorderWidth"),
         QStringLiteral("vec2"),
         QStringLiteral("vec3"),
@@ -1337,11 +1358,18 @@ void ThemeGroupPortItem::load(const QVariantMap &group)
     bool dirty = false;
     dirty |= assign(m_audio, group.value(QStringLiteral("audio")));
     dirty |= assign(m_borderWidth, group.value(QStringLiteral("borderWidth")));
+    dirty |= assign(m_camera, group.value(QStringLiteral("camera")));
     dirty |= assign(m_color, group.value(QStringLiteral("color")));
+    dirty |= assign(m_environment, group.value(QStringLiteral("environment")));
+    dirty |= assign(m_field, group.value(QStringLiteral("field")));
     dirty |= assign(m_fill, group.value(QStringLiteral("fill")));
+    dirty |= assign(m_geometry, group.value(QStringLiteral("geometry")));
     dirty |= assign(m_image, group.value(QStringLiteral("image")));
+    dirty |= assign(m_light, group.value(QStringLiteral("light")));
+    dirty |= assign(m_material, group.value(QStringLiteral("material")));
     dirty |= assign(m_mod, group.value(QStringLiteral("mod")));
     dirty |= assign(m_other, group.value(QStringLiteral("other")));
+    dirty |= assign(m_points, group.value(QStringLiteral("points")));
     dirty |= assign(m_ringBorderWidth, group.value(QStringLiteral("ringBorderWidth")));
     dirty |= assign(m_vec2, group.value(QStringLiteral("vec2")));
     dirty |= assign(m_vec3, group.value(QStringLiteral("vec3")));
@@ -1513,6 +1541,52 @@ void ThemeGroupRippleIllustration::load(const QVariantMap &group)
 {
     bool dirty = false;
     dirty |= assign(m_mutedOpacity, group.value(QStringLiteral("mutedOpacity")));
+    if (dirty)
+        emit changed();
+}
+
+ThemeGroupSceneGraphPanel::ThemeGroupSceneGraphPanel(QObject *parent)
+    : QObject(parent)
+{
+}
+
+QStringList ThemeGroupSceneGraphPanel::keys() const
+{
+    return {
+        QStringLiteral("background"),
+        QStringLiteral("bannerBackground"),
+        QStringLiteral("bannerForeground"),
+        QStringLiteral("border"),
+        QStringLiteral("borderWidth"),
+        QStringLiteral("codeBackground"),
+        QStringLiteral("error"),
+        QStringLiteral("foreground"),
+        QStringLiteral("foregroundMuted"),
+        QStringLiteral("headerBackground"),
+        QStringLiteral("radius"),
+        QStringLiteral("rowBackground"),
+        QStringLiteral("selection"),
+        QStringLiteral("warning"),
+    };
+}
+
+void ThemeGroupSceneGraphPanel::load(const QVariantMap &group)
+{
+    bool dirty = false;
+    dirty |= assign(m_background, group.value(QStringLiteral("background")));
+    dirty |= assign(m_bannerBackground, group.value(QStringLiteral("bannerBackground")));
+    dirty |= assign(m_bannerForeground, group.value(QStringLiteral("bannerForeground")));
+    dirty |= assign(m_border, group.value(QStringLiteral("border")));
+    dirty |= assign(m_borderWidth, group.value(QStringLiteral("borderWidth")));
+    dirty |= assign(m_codeBackground, group.value(QStringLiteral("codeBackground")));
+    dirty |= assign(m_error, group.value(QStringLiteral("error")));
+    dirty |= assign(m_foreground, group.value(QStringLiteral("foreground")));
+    dirty |= assign(m_foregroundMuted, group.value(QStringLiteral("foregroundMuted")));
+    dirty |= assign(m_headerBackground, group.value(QStringLiteral("headerBackground")));
+    dirty |= assign(m_radius, group.value(QStringLiteral("radius")));
+    dirty |= assign(m_rowBackground, group.value(QStringLiteral("rowBackground")));
+    dirty |= assign(m_selection, group.value(QStringLiteral("selection")));
+    dirty |= assign(m_warning, group.value(QStringLiteral("warning")));
     if (dirty)
         emit changed();
 }
