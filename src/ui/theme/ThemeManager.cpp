@@ -15,7 +15,6 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QFontDatabase>
-#include <QJSEngine>
 #include <QQmlEngine>
 #include <QtQml/qqml.h>
 #include <QRegularExpression>
@@ -761,13 +760,6 @@ QVariantMap ThemeManager::builtinComponent(const QString &variant, const QString
     QStringList stack;
     const QVariant resolved = resolveTree(lookupPath(root, at), root, &stack, at, path);
     return coerceTree(resolved, at, path).toMap();
-}
-
-ThemeManager *ThemeManager::create(QQmlEngine *, QJSEngine *)
-{
-    // shared() is a function-local static, so the engine must never delete it.
-    QJSEngine::setObjectOwnership(shared(), QJSEngine::CppOwnership);
-    return shared();
 }
 
 ThemeManager::ThemeManager(QObject *parent)

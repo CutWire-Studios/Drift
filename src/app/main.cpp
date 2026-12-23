@@ -1092,6 +1092,7 @@ static int runDrift(int argc, char *argv[])
     const QStringList shellArgs = app.arguments();
     const QString envShell = qEnvironmentVariable("DRIFT_SHELL");
     QString shellPreference = PreferencesController::storedInterfaceShell();
+    qmlforeign::ThemeManagerQml::instance = ThemeManager::shared();
     if (shellArgs.contains(QStringLiteral("--shell=mobile")))
         shellPreference = QStringLiteral("mobile");
     else if (shellArgs.contains(QStringLiteral("--shell=desktop")))

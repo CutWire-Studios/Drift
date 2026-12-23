@@ -31,7 +31,7 @@
 #include "ui/theme/ThemeManager.h"
 
 namespace {
-// The app gets ThemeManager from the Drift QML module (ThemeManager::create); a test process has
+// The app gets ThemeManager from the Drift QML module (ThemeManagerQml); a test process has
 // no such module, so it publishes the same instance by hand, once.
 void registerThemeManager()
 {

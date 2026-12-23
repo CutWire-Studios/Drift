@@ -89,6 +89,7 @@
 #include "ui/preview/PreviewController.h"
 #include "ui/preview/PreviewMediaPlayer.h"
 #include "ui/preview/PreviewVideoOutput.h"
+#include "ui/theme/ThemeManager.h"
 #include "ui/timeline/TimelineTrackItem.h"
 #include "ui/timeline/TimelineViewState.h"
 #if !defined(Q_OS_ANDROID) && !defined(Q_OS_WASM)
@@ -153,6 +154,9 @@ DRIFT_QML_INSTANCE_SINGLETON(GamepadQml, drift::Gamepad, Gamepad)
 DRIFT_QML_INSTANCE_SINGLETON(SurfaceHubQml, drift::SurfaceHub, SurfaceHub)
 DRIFT_QML_INSTANCE_SINGLETON(PlatformDragQml, drift::PlatformDrag, PlatformDrag)
 DRIFT_QML_INSTANCE_SINGLETON(CrashReportsQml, CrashReporter, CrashReports)
+// Compiled into drift, but wrapped all the same: ThemeManager is default-constructible, and Qt then
+// ignores a create() of its own and gives QML a second instance.
+DRIFT_QML_INSTANCE_SINGLETON(ThemeManagerQml, ThemeManager, ThemeManager)
 
 struct ManipQml
 {

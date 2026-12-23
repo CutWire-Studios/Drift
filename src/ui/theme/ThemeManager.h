@@ -8,11 +8,7 @@
 #include <QStringList>
 #include <QUrl>
 #include <QVariant>
-#include <QtQml/qqmlregistration.h>
 
-
-class QJSEngine;
-class QQmlEngine;
 class ThemeTokens;
 
 // One row of the theme picker and of the MCP list_themes reply.
@@ -70,8 +66,6 @@ public:
 class ThemeManager : public QObject
 {
     Q_OBJECT
-    QML_ELEMENT
-    QML_SINGLETON
 
     Q_PROPERTY(QQmlPropertyMap *palette READ palette CONSTANT FINAL)
     Q_PROPERTY(QQmlPropertyMap *semantic READ semantic CONSTANT FINAL)
@@ -121,9 +115,9 @@ public:
 
     explicit ThemeManager(QObject *parent = nullptr);
 
-    // Process-wide instance QML binds to; a ThemeManager constructed anywhere else stays private.
+    // Process-wide instance QML binds to (ThemeManagerQml in app/QmlForeignTypes.h); a ThemeManager
+    // constructed anywhere else stays private.
     static ThemeManager *shared();
-    static ThemeManager *create(QQmlEngine *, QJSEngine *);
     // One component block of the built-in "dark" or "light" theme, resolved, without building
     // a ThemeManager. For UI shown before the theme system is up (the startup splash).
     static QVariantMap builtinComponent(const QString &variant, const QString &component);
