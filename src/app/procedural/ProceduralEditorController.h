@@ -108,6 +108,9 @@ public:
 
     // Loads a package's source into the drafts; false (and a console line) when it cannot be read.
     Q_INVOKABLE bool open(const QString &id);
+    // Selects the procedural clip and opens its package, keeping unapplied edits of another one.
+    // False (with a message) when there is nothing to show in the scene maker.
+    Q_INVOKABLE bool editScene(int track, int clip);
     Q_INVOKABLE void close();
     Q_INVOKABLE QString text(const QString &file) const;
     Q_INVOKABLE void setText(const QString &file, const QString &text);

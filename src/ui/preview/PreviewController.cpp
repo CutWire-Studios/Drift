@@ -276,6 +276,7 @@ void PreviewController::refreshOutliner()
             entry.clip = c;
             entry.selected = t == m_app.m_selectedTrack && c == m_app.m_selectedClip;
             entry.hidden = track.hidden;
+            entry.procedural = clip.type == drift::ClipType::Procedural;
             entries.append(entry);
         }
     }

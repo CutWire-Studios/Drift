@@ -3,7 +3,8 @@ import QtQuick
 import QtQuick.Controls.Basic
 import Drift
 // The cameras, models and 3D layers under the playhead, grouped. Clicking a row selects its clip
-// (the timeline selection follows), double-clicking frames it in the 3D viewport. A clip has no
+// (the timeline selection follows), double-clicking frames it in the 3D viewport. On a 3D scene a
+// mouse double-click outside the name, a right-click or a long press offers Edit scene. A clip has no
 // visibility or lock of its own, so the eye hides the track it sits on.
 PanelFrame {
     id: root
@@ -14,6 +15,33 @@ PanelFrame {
     }
 
     property bool shown: false
+    property int menuTrack: -1
+    property int menuClip: -1
+
+    function frameClip(track, clip) {
+        EditorState.selectClip(track, clip)
+        EditorState.preview.frameSelection()
+    }
+
+    function editScene(track, clip) {
+        if (ProceduralEditor.editScene(track, clip))
+            ShellBridge.goDeeper({ workspace: "procedural", panel: "proceduralEditor" })
+    }
+
+    function openRowMenu(track, clip) {
+        root.menuTrack = track
+        root.menuClip = clip
+        rowMenu.popup()
+    }
+
+    ThemedContextMenu {
+        id: rowMenu
+        ThemedMenuItem {
+            text: qsTr("Edit scene")
+            icon.name: Theme.icons.pencil
+            onTriggered: root.editScene(root.menuTrack, root.menuClip)
+        }
+    }
 
     readonly property var groupLabels: [qsTr("Cameras"), qsTr("Models"), qsTr("Layers")]
     readonly property var groupGlyphs: [Theme.icons.video, Theme.icons.box, Theme.icons.layers]
@@ -81,6 +109,7 @@ PanelFrame {
             required property int clipIndex
             required property bool selected
             required property bool hidden
+            required property bool procedural
 
             width: ListView.view.width
             height: 30
@@ -89,11 +118,30 @@ PanelFrame {
 
             HoverHandler { id: rowHover }
             TapHandler {
+                acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad | PointerDevice.Stylus
                 onTapped: EditorState.selectClip(row.trackIndex, row.clipIndex)
-                onDoubleTapped: {
-                    EditorState.selectClip(row.trackIndex, row.clipIndex)
-                    EditorState.preview.frameSelection()
+                onDoubleTapped: eventPoint => {
+                    const x = eventPoint.position.x
+                    const onName = x >= label.x && x <= label.x + label.width
+                    if (row.procedural && !onName && x < eye.x)
+                        root.editScene(row.trackIndex, row.clipIndex)
+                    else
+                        root.frameClip(row.trackIndex, row.clipIndex)
                 }
+            }
+            TapHandler {
+                acceptedDevices: PointerDevice.TouchScreen
+                onTapped: EditorState.selectClip(row.trackIndex, row.clipIndex)
+                onDoubleTapped: root.frameClip(row.trackIndex, row.clipIndex)
+                onLongPressed: {
+                    if (row.procedural)
+                        root.openRowMenu(row.trackIndex, row.clipIndex)
+                }
+            }
+            TapHandler {
+                enabled: row.procedural
+                acceptedButtons: Qt.RightButton
+                onTapped: root.openRowMenu(row.trackIndex, row.clipIndex)
             }
 
             IconGlyph {
@@ -107,10 +155,10 @@ PanelFrame {
             }
 
             Text {
+                id: label
                 anchors.left: kindIcon.right
                 anchors.leftMargin: Theme.spacingMd
-                anchors.right: eye.left
-                anchors.rightMargin: Theme.spacingSm
+                width: Math.min(implicitWidth, eye.x - x - Theme.spacingSm)
                 anchors.verticalCenter: parent.verticalCenter
                 text: row.name.length > 0 ? row.name : root.groupLabels[row.group]
                 elide: Text.ElideRight
