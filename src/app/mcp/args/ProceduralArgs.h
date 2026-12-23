@@ -86,4 +86,67 @@ struct EvaluateProceduralArgs
     std::optional<int> height;
 };
 
+struct ListSceneNodesArgs
+{
+    std::optional<QString> type;
+    std::optional<QString> category;
+};
+
+struct SceneGraphGetArgs
+{
+    std::optional<QString> id;
+    std::optional<QString> clip;
+    std::optional<std::vector<QString>> nodes;
+    std::optional<bool> lua;
+};
+
+enum class SceneGraphOpKind { add, set, remove, connect, disconnect, expose, unexpose, move };
+
+// One flat struct for every op of scene_graph_update; which fields an op takes is checked by its handler.
+struct SceneGraphOpArgs
+{
+    SceneGraphOpKind op = SceneGraphOpKind::add;
+    std::optional<QString> type;
+    std::optional<QString> node;
+    std::optional<QString> title;
+    std::optional<QVariantMap> inputs;
+    std::optional<QVariantMap> options;
+    std::optional<double> x;
+    std::optional<double> y;
+    std::optional<QString> from;
+    std::optional<QString> to;
+    std::optional<int> index;
+    std::optional<QString> input;
+    std::optional<QString> key;
+    std::optional<QString> label;
+    std::optional<QString> group;
+    std::optional<double> min;
+    std::optional<double> max;
+    std::optional<double> step;
+    std::optional<bool> force;
+};
+
+enum class SceneGraphStart { empty, default_ };
+
+struct SceneGraphCreateArgs
+{
+    QString slug;
+    std::optional<QString> name;
+    std::optional<SceneGraphStart> start;
+};
+
+struct SceneGraphUpdateArgs
+{
+    std::optional<QString> id;
+    std::optional<SceneGraphCreateArgs> create;
+    std::optional<std::vector<SceneGraphOpArgs>> ops;
+    std::optional<int> revision;
+    std::optional<bool> dry_run;
+};
+
+struct SceneToScriptArgs
+{
+    QString id;
+};
+
 } // namespace drift::mcp

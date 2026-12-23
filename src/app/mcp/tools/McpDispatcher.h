@@ -666,6 +666,10 @@ private:
     QJsonObject opSaveProceduralToLibrary(const SaveProceduralToLibraryArgs &args);
     QJsonObject opAddProcedural(const AddProceduralArgs &args);
     QJsonObject opEvaluateProcedural(const EvaluateProceduralArgs &args);
+    QJsonObject opListSceneNodes(const ListSceneNodesArgs &args);
+    QJsonObject opSceneGraphGet(const SceneGraphGetArgs &args);
+    QJsonObject opSceneGraphUpdate(const SceneGraphUpdateArgs &args);
+    QJsonObject opSceneToScript(const SceneToScriptArgs &args);
 
     // generators
     QJsonObject opListGenerators(const ListGeneratorsArgs &);

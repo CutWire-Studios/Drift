@@ -5,6 +5,7 @@
 #include "app/mcp/ViewJson.h"
 #include "app/mcp/protocol/McpJson.h"
 #include "app/procedural/ProceduralAuthoringService.h"
+#include "app/scenegraph/SceneGraphService.h"
 #include "core/edit/TimelineOps.h"
 #include "core/project/Project.h"
 #include "engine/packages/procedurals/ProceduralCatalog.h"
@@ -51,6 +52,13 @@ QJsonValue uniformJson(const float *values, int count)
     for (int i = 0; i < count; ++i)
         out.append(number(values[i]));
     return out;
+}
+
+// The files of a graph the user has open are behind it by up to a second.
+void flushSceneGraph(AppController *controller)
+{
+    if (controller)
+        controller->sceneGraph()->flush();
 }
 
 // Packages are saved with the project, so writing one leaves it unsaved.
@@ -136,6 +144,7 @@ QJsonObject materialPresets()
 
 QJsonObject create(AppController *controller, const CreateProceduralArgs &args)
 {
+    flushSceneGraph(controller);
     return edited(controller,
                   ProceduralAuthoringService::create(args.slug, QJsonObject::fromVariantMap(args.manifest), args.files,
                                                      canvasOf(nullptr, std::nullopt, std::nullopt),
@@ -144,6 +153,7 @@ QJsonObject create(AppController *controller, const CreateProceduralArgs &args)
 
 QJsonObject update(AppController *controller, const UpdateProceduralArgs &args)
 {
+    flushSceneGraph(controller);
     const QString id = args.id.trimmed();
     QMap<QString, QString> files = args.files.value_or(QMap<QString, QString>());
     const std::vector<ProceduralEditArgs> edits = args.edits.value_or(std::vector<ProceduralEditArgs>());
@@ -179,6 +189,7 @@ QJsonObject update(AppController *controller, const UpdateProceduralArgs &args)
 
 QJsonObject source(AppController *controller, const GetProceduralSourceArgs &args)
 {
+    flushSceneGraph(controller);
     const QString id = args.id.trimmed();
     const ProceduralAuthoringService::Source src = ProceduralAuthoringService::getSource(id);
     if (!src.ok)
@@ -202,6 +213,7 @@ QJsonObject source(AppController *controller, const GetProceduralSourceArgs &arg
 
 QJsonObject remove(AppController *controller, const DeleteProceduralArgs &args)
 {
+    flushSceneGraph(controller);
     const QString id = args.id.trimmed();
     const int uses = controller ? ProceduralAuthoringService::usesInProject(*controller->project(), id) : 0;
     if (uses > 0 && !args.force.value_or(false)) {
@@ -219,13 +231,19 @@ QJsonObject remove(AppController *controller, const DeleteProceduralArgs &args)
     return out;
 }
 
-QJsonObject saveToLibrary(const SaveProceduralToLibraryArgs &args)
+QJsonObject saveToLibrary(AppController *controller, const SaveProceduralToLibraryArgs &args)
 {
-    return ProceduralAuthoringService::saveToLibrary(args.id.trimmed(), args.overwrite.value_or(false)).toJson();
+    flushSceneGraph(controller);
+    const ProceduralAuthoringService::Result result =
+        ProceduralAuthoringService::saveToLibrary(args.id.trimmed(), args.overwrite.value_or(false));
+    if (result.ok && controller)
+        emit controller->projectFile()->packagesChanged();
+    return result.toJson();
 }
 
 QJsonObject add(AppController *controller, const AddProceduralArgs &args)
 {
+    flushSceneGraph(controller);
     const QString id = args.id.trimmed();
     if (id.isEmpty())
         return err("bad_args", QStringLiteral("id required - call list_procedurals"));
@@ -251,6 +269,7 @@ QJsonObject add(AppController *controller, const AddProceduralArgs &args)
 
 QJsonObject evaluate(AppController *controller, const EvaluateProceduralArgs &args, const drift::Clip *clip)
 {
+    flushSceneGraph(controller);
     ProceduralAuthoringService::EvaluateRequest request;
     const drift::Project *project = controller ? controller->project() : nullptr;
     if (project)
