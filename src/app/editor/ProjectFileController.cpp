@@ -248,8 +248,6 @@ void ProjectFileController::sweepExtractionDirs()
     for (const drift::MediaAsset &asset : m_app->m_project.assets())
         liveFiles.insert(asset.path);
     liveFiles.unite(m_app->historyMediaPaths());
-#ifdef Q_OS_ANDROID
-#endif
 
     // A recent project whose manifest can't be read right now (a Flatpak document-portal path
     // after a reboot, say) may still reference media under projects, so nothing is reclaimed
