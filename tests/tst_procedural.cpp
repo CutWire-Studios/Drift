@@ -251,6 +251,16 @@ private slots:
         QCOMPARE(s.stats.vertexCount, size_t(48));
     }
 
+    void topologyNames()
+    {
+        const ProceduralScene s = run(R"(
+            assert(geo.box(1, 1, 1):topology() == "triangles")
+            assert(geo.line({{0, 0, 0}, {1, 0, 0}}):topology() == "lines")
+            assert(geo.points(3):copy():topology() == "points")
+        )");
+        QVERIFY2(s.ok(), qPrintable(errorsOf(s)));
+    }
+
     void instancesAndAttributes()
     {
         const ProceduralScene s = run(R"(

@@ -215,6 +215,7 @@ Lines draw as 1 px GL lines and points as GL points (set `gl_PointSize` in the v
 | `m:instances(buf)` | draws the mesh once per element: a mat4 buffer, or a vec4 buffer of `(x, y, z, uniformScale)`. Without an argument returns the instance count |
 | `m:copy()` | independent copy |
 | `m:count()` | vertex count, triangle (or line) count |
+| `m:topology()` | `"triangles"`, `"lines"` or `"points"`. `m:recomputeNormals()` is an error on the last two |
 
 ### Buffers (`buf`)
 
