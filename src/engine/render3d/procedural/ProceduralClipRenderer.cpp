@@ -275,6 +275,7 @@ std::shared_ptr<const ProceduralRequest> makeProceduralRequest(const BuildInput 
     request->scene = scene;
     request->packageId = pkg.id;
     request->sourceHash = pkg.sourceHash.toStdString();
+    request->assetHash = pkg.assetHash.toStdString();
     request->shaders = pkg.shaders;
     for (const ProceduralShaderPair &pair : pkg.shaders) {
         for (const QString *source : {&pair.vert, &pair.frag}) {

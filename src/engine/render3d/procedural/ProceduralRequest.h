@@ -26,6 +26,7 @@ struct ProceduralRequest
     std::shared_ptr<const ProceduralScene> scene;
     QString packageId;
     std::string sourceHash; // keys the compiled programs and their compile logs
+    std::string assetHash;  // keys the uploaded textures
     QMap<QString, ProceduralShaderPair> shaders; // by the name scene:add refers to
 
     // Every image the scene's meshes read, decoded (RGBA8888), by the name the entry uses

@@ -1510,10 +1510,15 @@ void TestProceduralRender::packageTexturesAreCached()
     stage.render();
     QVERIFY(cached() == first);
 
-    // The same name in another package, or in an edited one, is another picture.
+    // An edit of the script alone uploads nothing.
+    stage.request.sourceHash = "tst_proceduralrender-edited";
+    stage.render();
+    QVERIFY(cached() == first);
+
+    // The same name in another package, or after the files changed, is another picture.
     image.fill(Qt::blue);
     stage.request.textures = {{QStringLiteral("a.png"), image}};
-    stage.request.sourceHash = "tst_proceduralrender-edited";
+    stage.request.assetHash = "tst_proceduralrender-other-files";
     VERIFY_PIXEL(stage.render().color, QPoint(80, 45), 0, 0, 255, 255);
     QCOMPARE(cached().size(), size_t(2));
 }
@@ -2173,6 +2178,7 @@ void TestProceduralRender::pbrMaterialTextures()
                         + "\nscene:add(geo.grid(160, 90), 'drift.pbr', " + uniforms
                         + ", {transform = mat.translate(80, 45, 0) * " + turn + "})");
         stage.request.sourceHash = hash.toStdString();
+        stage.request.assetHash = stage.request.sourceHash;
         for (const auto &[sampler, image] : images) {
             stage.scene.meshes[0].textures[sampler] = sampler + ".png";
             stage.request.textures.insert(QString::fromStdString(sampler + ".png"), image);
@@ -2352,6 +2358,7 @@ void TestProceduralRender::matcapMaterial()
     }
     stage.request.textures.insert(QStringLiteral("ball.png"), image);
     stage.request.sourceHash = "tst_proceduralrender-matcap";
+    stage.request.assetHash = stage.request.sourceHash;
     stage.scene.meshes[0].textures["matcap"] = "ball.png";
     const QImage picture = stage.render().color;
     VERIFY_PIXEL(picture, QPoint(65, 30), 255, 0, 0, 255);
