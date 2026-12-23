@@ -660,10 +660,67 @@ private:
 };
 #endif
 
+#if !defined(Q_OS_ANDROID) && !defined(Q_OS_WASM)
+void printUsage()
+{
+    std::fputs(R"(Drift )" DRIFT_VERSION R"( - video editor
+
+Usage:
+  drift [options] [project]            open the editor
+  drift --headless [options] [project] run without a window and serve MCP
+  drift --mcp-stdio                    connect MCP on stdin/stdout to a running editor
+  drift lint <folder> [--json] [--all] check a project folder
+  drift --lsp                          language server for project folders, on stdin/stdout
+
+Editor:
+  --safe-mode                default graphics API and no add-ons, for this run
+  --graphics-api=<name>      opengl, or vulkan, d3d11, d3d12, metal where available
+  --shell=desktop|mobile     which interface to use
+  --agent-access             turn Agent access on for this run
+  --isolated-session         do not use or change the saved session
+
+MCP:
+  --mcp-instance <pid>       with --mcp-stdio: the editor to connect to
+  --mcp-stdio                with --headless: serve on stdin/stdout (the default)
+  --mcp-port <port>          with --headless: serve over HTTP; 0 takes any free port
+  --mcp-host <ip>            address for --mcp-port (default 127.0.0.1)
+  --mcp-token <token>        token for --mcp-port (default: a generated one)
+
+Rendering, with --headless:
+  --render <project> -o <file>
+                             render a project and exit
+      --preset <name>, --codec <name>, --crf <n>, --height <px>, --fps <n>,
+      --start <seconds>, --end <seconds>
+  --render <template folder> -o <pattern> [--data <csv>] [--row <n> | --all]
+                             render a template once per row
+  --gpu <index>              GPU to render on
+  --list-gpus                list the GPUs and exit
+
+Render farm, with --headless:
+  --farm-coordinator [--port <port>] [--token <token>]
+  --farm-worker <host:port> --token <token> [--name <name>] [--cache-gb <n>]
+
+Add-ons, with --headless:
+  --install-addons <id,...> [--addons-root <folder>]
+                             install add-ons and exit
+
+Other:
+  --verbose                  more log output
+  -h, --help                 show this help
+)", stdout);
+}
+#endif
+
 } // namespace
 
 static int runDrift(int argc, char *argv[])
 {
+#if !defined(Q_OS_ANDROID) && !defined(Q_OS_WASM)
+    if (hasArgument(argc, argv, "--help") || hasArgument(argc, argv, "-h")) {
+        printUsage();
+        return 0;
+    }
+#endif
     forceStderrLogging();
     applyLogLevel(verboseLoggingRequested(argc, argv));
     // Per-frame polish/sync/render/swap from Qt's own render loop, next to DriftPerf's figures.
@@ -1035,6 +1092,7 @@ static int runDrift(int argc, char *argv[])
     qmlforeign::SurfaceHubQml::instance = &surfaceHub;
     qmlforeign::PlatformDragQml::instance = &platformDrag;
     qmlforeign::CrashReportsQml::instance = &crashReporter;
+    qmlforeign::ThemeManagerQml::instance = ThemeManager::shared();
     // DRIFT_THEME is a session-only override. ThemeManager applies it after the
     // persisted selection and does not write Theme/selection. setVariant, which
     // Theme.qml calls at startup and when the light/dark toggle changes, leaves
@@ -1092,7 +1150,6 @@ static int runDrift(int argc, char *argv[])
     const QStringList shellArgs = app.arguments();
     const QString envShell = qEnvironmentVariable("DRIFT_SHELL");
     QString shellPreference = PreferencesController::storedInterfaceShell();
-    qmlforeign::ThemeManagerQml::instance = ThemeManager::shared();
     if (shellArgs.contains(QStringLiteral("--shell=mobile")))
         shellPreference = QStringLiteral("mobile");
     else if (shellArgs.contains(QStringLiteral("--shell=desktop")))
