@@ -181,7 +181,11 @@ bool ProceduralEditorController::syncGraph()
     if (m_original.value(key) == m_drafts.value(key)) {
         m_drafts.insert(key, manifestText(source.manifest));
     } else if (error.error == QJsonParseError::NoError) {
+        const QJsonObject original = QJsonDocument::fromJson(m_original.value(key).toUtf8()).object();
         for (const QString &list : {QStringLiteral("parameters"), QStringLiteral("texts")}) {
+            // A change of the user's own stays, for apply() to refuse.
+            if (draft.value(list) != original.value(list))
+                continue;
             if (source.manifest.contains(list))
                 draft.insert(list, source.manifest.value(list));
             else
