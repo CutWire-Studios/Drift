@@ -11,6 +11,7 @@
 #include "engine/compositor/FrameCompositor.h"
 #include "engine/compositor/GpuCompositor.h"
 #include "engine/encode/export/Exporter.h"
+#include "engine/packages/assets/FontCatalog.h"
 #include "engine/packages/procedurals/ProceduralCatalog.h"
 #include "engine/packages/procedurals/ProceduralPackageStore.h"
 #include "engine/packages/procedurals/ProceduralSceneFile.h"
@@ -109,6 +110,7 @@ private slots:
     void cleanupTestCase();
 
     void bundleDrawsTheSameOnAnEmptyProfile();
+    void textFontTravelsInABundle();
     void folderProjectCarriesItsPackages();
     void openingAnOlderProjectCopiesLibraryPackages();
     void missingPackageStaysMissing();
@@ -237,6 +239,70 @@ void TestProjectPackages::bundleDrawsTheSameOnAnEmptyProfile()
     QVERIFY(!QFileInfo::exists(library(QStringLiteral("box"))));
     app.projectFile()->acceptSceneCode();
     QCOMPARE(render(*app.project()), before);
+}
+
+void TestProjectPackages::textFontTravelsInABundle()
+{
+#ifndef DRIFT_WITH_SKIA
+    QSKIP("built without Skia");
+#else
+    REQUIRE_GL();
+    // Without the catalog, Anton is a font only this user has.
+    QTemporaryDir noCatalog;
+    reloadFontCatalog({noCatalog.path()});
+    const auto restore = qScopeGuard([] {
+        removeUserFont(QStringLiteral("Anton"));
+        reloadFontCatalog();
+    });
+    if (fontOrigin(QStringLiteral("Anton")) != FontOrigin::Missing)
+        QSKIP("Anton is installed on this system");
+
+    const QString path = m_tmp.filePath(QStringLiteral("title.drift"));
+    const QString box = library(QStringLiteral("box"));
+    QVERIFY(writePackage(box, QStringLiteral("user.box"), kRed));
+    QVERIFY(writeFile(box + QStringLiteral("/procedural.json"),
+                      R"({"id": "user.box", "texts": {"title": {"text": "HHH", "font": "Anton", "weight": 400, "size": 400}}})"));
+    QVERIFY(writeFile(box + QStringLiteral("/main.lua"),
+                      "for _, p in ipairs(geo.text('title')) do\n"
+                      "  scene:add(p.mesh, 'drift.unlit', {baseColor = p.role == 'front' and {1, 0, 0} or {0, 1, 0}},\n"
+                      "            {transform = mat.translate(canvas.w / 2, canvas.h / 2, 0)})\n"
+                      "end"));
+    QImage fallback, before;
+    {
+        reloadProceduralCatalog();
+        AssetLibrary assets;
+        AppController app(&assets);
+        QVERIFY(app.addProceduralClip(QStringLiteral("user.box"), -1, 0.0, {}).ok);
+        QCOMPARE(drift::bundle::collectMissingFonts(*app.project()).size(), 1);
+        fallback = render(*app.project());
+        QVERIFY(importUserFontFile(QStringLiteral(DRIFT_TEST_FONTS_DIR "/anton/Anton-400.ttf")));
+        before = render(*app.project());
+        QVERIFY(before != fallback);
+        QCOMPARE(before.pixel(before.width() / 2, before.height() / 2), qRgb(255, 0, 0));
+        const auto usage = drift::bundle::collectFontUsage(*app.project());
+        QCOMPARE(usage.size(), 1);
+        QCOMPARE(usage.first().family, QStringLiteral("Anton"));
+        QCOMPARE(usage.first().weight, 400);
+        QCOMPARE(usage.first().clips.size(), 1);
+        // Fonts travel with a package of the project, not with a plain save.
+        QSignalSpy finished(app.projectFile(), &ProjectFileController::packageFinished);
+        app.projectFile()->packageProject(QUrl::fromLocalFile(path));
+        QVERIFY(finished.wait(30000));
+        QVERIFY2(finished.first().at(0).toBool(), qPrintable(finished.first().at(1).toString()));
+    }
+
+    QVERIFY(removeUserFont(QStringLiteral("Anton")));
+    wipeProfile();
+    QCOMPARE(fontOrigin(QStringLiteral("Anton")), FontOrigin::Missing);
+
+    AssetLibrary assets;
+    AppController app(&assets);
+    QVERIFY(load(app, path));
+    QCOMPARE(fontOrigin(QStringLiteral("Anton")), FontOrigin::User);
+    QVERIFY(drift::bundle::collectMissingFonts(*app.project()).isEmpty());
+    app.projectFile()->acceptSceneCode();
+    QCOMPARE(render(*app.project()), before);
+#endif
 }
 
 void TestProjectPackages::folderProjectCarriesItsPackages()

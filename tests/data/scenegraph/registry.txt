@@ -74,6 +74,20 @@ model (geometry)
   in  size number = 300 soft 0..2000 hard -inf..inf step 1
   out geometry geometry
   opt file = ""
+text (geometry)
+  in  material material = -
+  in  side_material material = -
+  in  bevel_material material = -
+  out geometry geometry
+  opt text = "Text"
+  opt font = "Inter"
+  opt weight = "700" 100|200|300|400|500|600|700|800|900
+  opt italic = "false"
+  opt size = "200"
+  opt align = "center" left|center|right
+  opt depth = "40"
+  opt bevel = "4"
+  opt bevelSegments = "3" 1|2|3|4|5|6|7|8
 point_grid (geometry)
   in  width number = 600 soft 0..4000 hard -inf..inf step 1
   in  height number = 600 soft 0..4000 hard -inf..inf step 1

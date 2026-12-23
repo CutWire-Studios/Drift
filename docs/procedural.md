@@ -205,6 +205,30 @@ Every parameter is also bound as a shader uniform under its own `identifier`, wh
 
 Numeric, bool, enum and colour-channel parameters can be keyframed. Over MCP the property is `proc.<identifier>`; a colour animates per channel (`proc.tint.r`, `.g`, `.b`, `.a`) and a vec2 as `proc.origin.x`, `proc.origin.y`.
 
+### Texts
+
+`texts` names the pieces of 3D text the script can ask for with `geo.text`. They are in the manifest, not the script, because the letters are turned into meshes before the script runs, and so that project files know which fonts to carry:
+
+```json
+"texts": {
+  "title": {"text": "Drift", "font": "Inter", "weight": 700, "italic": false, "size": 200, "align": "center",
+            "depth": 40, "bevel": 4, "bevelSegments": 3}
+}
+```
+
+| key | default | |
+|---|---|---|
+| `text` | required | up to 500 characters; `\n` starts a new line, and lines are not wrapped |
+| `font` | `"Inter"` | a font family: bundled, installed as an add-on, imported or from the system. A missing one is replaced by another, with a warning |
+| `weight`, `italic` | 700, false | 1 to 1000 |
+| `size` | 200 | font size in px, 1 to 2000 |
+| `align` | `"center"` | `left`, `center` or `right`: how the lines sit against each other |
+| `depth` | 40 | px from the front face to the back, 0 to 2000 |
+| `bevel` | 4 | px, 0 to 200; no more than half the depth is used |
+| `bevelSegments` | 3 | 1 to 8; 1 is a flat chamfer, more round the edge |
+
+A package has at most 16 texts, and a value out of range makes it invalid. A font project files can embed (imported or system) travels with them, like the font of a title clip.
+
 ## Lua API (v1)
 
 Lua 5.4, sandboxed. Available libraries: base, `table`, `string`, `math`, `utf8`. Removed: `io`, `os`, `package`, `debug`, `require`, `dofile`, `loadfile`, `collectgarbage`, `string.dump`, `math.random` / `math.randomseed` (use `rand.new`). `load` accepts source text only. `print` goes to the console (and to the MCP result's `log`). `main.lua` runs from the top on a fresh state every frame (once for all frames when it never reads `time` or `frame`); nothing carries over between frames.
@@ -247,9 +271,24 @@ Reading anything from `camera` marks the scene as camera-dependent: it is re-eva
 | `geo.line(points)` | line strip through a table of vec3 or a vec3 buffer (2 or more points) |
 | `geo.points(n_or_buffer)` | `n` points at the origin, or one per element of a vec3 buffer |
 | `geo.model(name)` | the parts of a package `.glb`; see [models](#assets-textures-and-includes) |
+| `geo.text(name)` | the parts of a text of the manifest; see [text](#3d-text) |
 | `geo.merge(a, b, ...)` | one mesh from several, with the same topology; meshes that have instances cannot be merged |
 
 Lines draw as 1 px GL lines and points as GL points (set `gl_PointSize` in the vertex shader).
+
+### 3D text
+
+`geo.text("title")` returns the extruded solid of the manifest's [text](#texts) `title`, as a list like the one `geo.model` returns: each part has a `mesh`, the same material fields (white, not metallic) and a `role` of `"front"` (the front and back faces), `"side"` or `"bevel"` (absent when `bevel` is 0). Unlike a model the meshes are **in px** already, centred on the origin, facing the viewer. They have no useful `uv`.
+
+```lua
+local place = mat.translate(canvas.w / 2, canvas.h / 2, 0) * mat.rotate(0, math.sin(time), 0)
+for _, part in ipairs(geo.text("title")) do
+    local preset = part.role == "front" and "drift.gold" or "drift.chrome"
+    scene:add(part.mesh, preset, {}, {transform = place})
+end
+```
+
+It is a script error when the name is not in the manifest, when the text has nothing to extrude (only spaces or colour emoji, which have no outline and are left out), when it would make more than 500,000 vertices or all texts together more than the package's vertex limit, and in a build of Drift without Skia.
 
 ### Mesh methods
 
@@ -445,7 +484,7 @@ A script that reads `time` or `frame` runs every frame, on the compositor thread
 - GPU buffers are cached by mesh content, so a mesh that is identical from one frame to the next costs nothing to upload. Move it with the `transform` of `scene:add` rather than `m:transform`, which rewrites, hashes and uploads every vertex.
 - Every pass draws its entries again, and every shadow light draws all casters again. Give targets a `scale` of 0.5 or 0.25 where you can, `depth = false` to targets that only hold post-processing, and list only what a reflection needs.
 - The main pass is drawn at twice the size up to 1080p; targets and `after` passes are not.
-- `geo.model` meshes are shared, not copied, until you change one.
+- `geo.model` and `geo.text` meshes are shared, not copied, until you change one. Texts are laid out once, when the manifest or the installed fonts change, not per frame.
 
 ## Shader contract
 

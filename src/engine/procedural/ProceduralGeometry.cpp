@@ -1375,32 +1375,12 @@ void setString(lua_State *L, const char *key, const std::string &v)
     lua_setfield(L, -2, key);
 }
 
-int geoModel(lua_State *L)
+void pushParts(lua_State *L, const std::vector<ProceduralModelPart> &parts)
 {
-    const char *name = luaL_checkstring(L, 1);
-    const ProceduralAssetSet *assets = geo(L)->limits->assets;
-    const std::vector<ProceduralModelPart> *parts = nullptr;
-    if (assets) {
-        const auto it = assets->models.find(name);
-        if (it != assets->models.end())
-            parts = &it->second;
-    }
-    if (!parts) {
-        lua_pushliteral(L, "");
-        if (assets) {
-            for (const auto &model : assets->models) {
-                lua_pushfstring(L, "%s%s%s", lua_tostring(L, -1), lua_rawlen(L, -1) ? ", " : "", model.first.c_str());
-                lua_remove(L, -2);
-            }
-        }
-        return luaL_error(L, "geo.model: unknown model '%s' (available: %s)", name,
-                          lua_rawlen(L, -1) ? lua_tostring(L, -1) : "none");
-    }
-
-    lua_createtable(L, int(parts->size()), 0);
+    lua_createtable(L, int(parts.size()), 0);
     lua_Integer index = 0;
-    for (const ProceduralModelPart &part : *parts) {
-        lua_createtable(L, 0, 9);
+    for (const ProceduralModelPart &part : parts) {
+        lua_createtable(L, 0, 10);
         pushMeshUD(L)->data = part.mesh;
         lua_setfield(L, -2, "mesh");
         setNumbers(L, "baseColor", part.baseColor);
@@ -1424,9 +1404,63 @@ int geoModel(lua_State *L)
         setString(L, "occlusion", part.occlusionTexture);
         setString(L, "emissive", part.emissiveTexture);
         lua_setfield(L, -2, "textures");
+        setString(L, "role", part.role);
         lua_rawseti(L, -2, ++index);
     }
+}
+
+int geoModel(lua_State *L)
+{
+    const char *name = luaL_checkstring(L, 1);
+    const ProceduralAssetSet *assets = geo(L)->limits->assets;
+    const std::vector<ProceduralModelPart> *parts = nullptr;
+    if (assets) {
+        const auto it = assets->models.find(name);
+        if (it != assets->models.end())
+            parts = &it->second;
+    }
+    if (!parts) {
+        lua_pushliteral(L, "");
+        if (assets) {
+            for (const auto &model : assets->models) {
+                lua_pushfstring(L, "%s%s%s", lua_tostring(L, -1), lua_rawlen(L, -1) ? ", " : "", model.first.c_str());
+                lua_remove(L, -2);
+            }
+        }
+        return luaL_error(L, "geo.model: unknown model '%s' (available: %s)", name,
+                          lua_rawlen(L, -1) ? lua_tostring(L, -1) : "none");
+    }
+
+    pushParts(L, *parts);
     return 1;
+}
+
+int geoText(lua_State *L)
+{
+    const char *name = luaL_checkstring(L, 1);
+    const ProceduralAssetSet *assets = geo(L)->limits->assets;
+    if (assets) {
+        if (const auto it = assets->texts.find(name); it != assets->texts.end()) {
+            pushParts(L, it->second);
+            return 1;
+        }
+        if (const auto it = assets->textErrors.find(name); it != assets->textErrors.end())
+            return luaL_error(L, "geo.text: '%s': %s", name, it->second.c_str());
+    }
+    lua_pushliteral(L, "");
+    if (assets) {
+        std::set<std::string> names;
+        for (const auto &text : assets->texts)
+            names.insert(text.first);
+        for (const auto &text : assets->textErrors)
+            names.insert(text.first);
+        for (const std::string &known : names) {
+            lua_pushfstring(L, "%s%s%s", lua_tostring(L, -1), lua_rawlen(L, -1) ? ", " : "", known.c_str());
+            lua_remove(L, -2);
+        }
+    }
+    return luaL_error(L, "geo.text: unknown text '%s' (the manifest's texts are: %s)", name,
+                      lua_rawlen(L, -1) ? lua_tostring(L, -1) : "none");
 }
 
 // --- mesh methods ----------------------------------------------------------------------------------------
@@ -1865,7 +1899,8 @@ void registerProceduralGeometry(lua_State *L, GeometryLimits *limits)
 
     static const luaL_Reg geoFuncs[] = {
         {"grid", geoGrid}, {"box", geoBox}, {"sphere", geoSphere}, {"cylinder", geoCylinder}, {"torus", geoTorus},
-        {"line", geoLine}, {"points", geoPoints}, {"merge", geoMerge}, {"model", geoModel}, {nullptr, nullptr}};
+        {"line", geoLine}, {"points", geoPoints}, {"merge", geoMerge}, {"model", geoModel},
+        {"text", geoText}, {nullptr, nullptr}};
     luaL_newlib(L, geoFuncs);
     lua_setglobal(L, "geo");
 

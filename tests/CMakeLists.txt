@@ -458,6 +458,7 @@ qt_add_executable(tst_projectpackages tst_projectpackages.cpp)
 target_include_directories(tst_projectpackages PRIVATE ../src)
 # Repeated drifttestapp, for the reason given above tst_mcp.
 target_link_libraries(tst_projectpackages PRIVATE Qt6::Test Qt6::Gui Qt6::Quick Qt6::Multimedia Qt6::Concurrent Qt6::Network drifttestapp driftapp driftcore driftengine drifttestapp)
+target_compile_definitions(tst_projectpackages PRIVATE DRIFT_TEST_FONTS_DIR="${CMAKE_SOURCE_DIR}/fonts")
 drift_add_test(NAME ProjectPackages COMMAND tst_projectpackages)
 
 qt_add_executable(tst_scenegraph tst_scenegraph.cpp)
@@ -694,7 +695,8 @@ drift_add_test(NAME Procedural COMMAND tst_procedural)
 
 qt_add_executable(tst_proceduralpackages tst_proceduralpackages.cpp)
 target_include_directories(tst_proceduralpackages PRIVATE ../src)
-target_link_libraries(tst_proceduralpackages PRIVATE Qt6::Test driftengine driftcore)
+target_link_libraries(tst_proceduralpackages PRIVATE Qt6::Test Qt6::Gui driftengine driftcore driftscenegraph)
+target_compile_definitions(tst_proceduralpackages PRIVATE DRIFT_TEST_FONTS_DIR="${CMAKE_SOURCE_DIR}/fonts")
 drift_add_test(NAME ProceduralPackages COMMAND tst_proceduralpackages)
 
 qt_add_executable(tst_proceduralrender tst_proceduralrender.cpp)

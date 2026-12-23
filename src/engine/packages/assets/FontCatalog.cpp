@@ -18,6 +18,7 @@
 #include <QStandardPaths>
 
 #include <algorithm>
+#include <atomic>
 #include <cstdlib>
 #include <limits>
 #include <optional>
@@ -67,6 +68,7 @@ QList<FontFamilyEntry> g_catalog;
 QHash<QString, qsizetype> g_familyIndex; // lowercased family name -> index
 QMutex g_mutex;
 bool g_initialized = false;
+std::atomic<quint64> g_generation{0};
 
 FontFamilyEntry loadPackage(const QString &packageDir)
 {
@@ -169,6 +171,9 @@ void rebuildLocked(const QStringList &packageRoots)
     for (int i = 0; i < g_catalog.size(); ++i)
         g_familyIndex.insert(g_catalog.at(i).family.toLower(), i);
 
+    // Nothing was laid out before the first build.
+    if (g_initialized)
+        ++g_generation;
     g_initialized = true;
 }
 
@@ -200,6 +205,11 @@ const FontFace *nearestFace(const FontFamilyEntry &entry, int weight, bool itali
 }
 
 } // namespace
+
+quint64 fontRegistryGeneration()
+{
+    return g_generation;
+}
 
 void reloadFontCatalog(const QStringList &packageRoots)
 {
@@ -293,6 +303,7 @@ void reloadUserFonts()
         else
             qWarning("FontCatalog: could not load user font %s", qPrintable(path));
     }
+    ++g_generation;
 }
 
 Expected<QStringList> importUserFontFile(const QString &path)
@@ -319,6 +330,7 @@ Expected<QStringList> importUserFontFile(const QString &path)
     }
     QMutexLocker lock(&g_userMutex);
     g_userFonts.append(font);
+    ++g_generation;
     return font.families;
 }
 
@@ -338,6 +350,8 @@ bool removeUserFont(const QString &family)
         g_userFonts.removeAt(i);
         removed = true;
     }
+    if (removed)
+        ++g_generation;
     return removed;
 }
 

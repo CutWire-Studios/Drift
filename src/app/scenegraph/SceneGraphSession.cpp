@@ -173,10 +173,10 @@ QByteArray withLists(const QByteArray &manifest, const QJsonValue &parameters, c
     const QString kParameters = QStringLiteral("parameters");
     const QString kTexts = QStringLiteral("texts");
     QJsonObject root = QJsonDocument::fromJson(manifest).object();
-    if (json(root.value(kParameters)) == json(parameters) && json(root.value(kTexts)) == json(texts))
+    if (json(root.value(kParameters)) == json(parameters) && root.value(kTexts).toObject() == texts.toObject())
         return manifest;
     root.insert(kParameters, parameters.toArray());
-    if (texts.toArray().isEmpty())
+    if (texts.toObject().isEmpty())
         root.remove(kTexts);
     else
         root.insert(kTexts, texts);

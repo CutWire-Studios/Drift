@@ -122,6 +122,7 @@ private slots:
     void cleanupTestCase();
 
     void editIsShownThenWritten();
+    void textsGoIntoTheManifest();
     void movingANodeRunsNothing();
     void burstsAreOneStep();
     void aSessionThatIsOpenStays();
@@ -264,6 +265,55 @@ void TestSceneGraph::editIsShownThenWritten()
     QVERIFY(ball->flush());
     QCOMPARE(readAll(app.dir() + QStringLiteral("/main.lua")), before);
     QCOMPARE(shownLua(), QString::fromUtf8(before));
+}
+
+void TestSceneGraph::textsGoIntoTheManifest()
+{
+    App app;
+    SceneGraphSession *ball = app.ball();
+    QVERIFY(ball);
+    const auto texts = [&] {
+        return QJsonDocument::fromJson(readAll(app.dir() + QStringLiteral("/procedural.json"))).object()
+            .value(QStringLiteral("texts")).toObject();
+    };
+    const auto write = [](const QString &words) {
+        SceneOp set;
+        set.kind = SceneOp::Kind::Set;
+        set.node = QStringLiteral("title");
+        set.options.insert(QStringLiteral("text"), words);
+        return set;
+    };
+    SceneOp add;
+    add.kind = SceneOp::Kind::Add;
+    add.type = QStringLiteral("text");
+    add.node = QStringLiteral("title");
+    SceneOp connect;
+    connect.kind = SceneOp::Kind::Connect;
+    connect.from = QStringLiteral("title.geometry");
+    connect.to = QStringLiteral("out.geometry");
+    const EditResult added = ball->apply({add, connect, write(QStringLiteral("Hi"))});
+    QVERIFY2(added.ok(), qPrintable(added.message));
+    QTRY_VERIFY_WITH_TIMEOUT(!ball->busy() && !ball->behind(), 20000);
+    QVERIFY(ball->errors().isEmpty());
+    QCOMPARE(proceduralForId(kBall).texts.size(), 1);
+    QCOMPARE(proceduralForId(kBall).texts.constFirst().text, QStringLiteral("Hi"));
+    QVERIFY(ball->flush());
+    QCOMPARE(texts().value(QStringLiteral("title")).toObject().value(QStringLiteral("text")).toString(), QStringLiteral("Hi"));
+
+    // Only the manifest changes with the words: the script stays the same.
+    const QByteArray lua = ball->lua();
+    QVERIFY(ball->apply({write(QStringLiteral("Bye"))}).ok());
+    QVERIFY(ball->flush());
+    QCOMPARE(ball->lua(), lua);
+    QCOMPARE(proceduralForId(kBall).texts.constFirst().text, QStringLiteral("Bye"));
+    QCOMPARE(texts().value(QStringLiteral("title")).toObject().value(QStringLiteral("text")).toString(), QStringLiteral("Bye"));
+
+    SceneOp remove;
+    remove.kind = SceneOp::Kind::Remove;
+    remove.node = QStringLiteral("title");
+    QVERIFY(ball->apply({remove}).ok());
+    QVERIFY(ball->flush());
+    QVERIFY(texts().isEmpty());
 }
 
 void TestSceneGraph::movingANodeRunsNothing()

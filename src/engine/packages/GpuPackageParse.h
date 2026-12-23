@@ -127,6 +127,7 @@ struct PackageDoc
     std::optional<double> padding;
     QVariant maxVertices;
     QVariant maxInstances;
+    QVariant texts; // procedural.json only
 };
 
 // Tolerant: a newer package may carry keys this Drift does not know.

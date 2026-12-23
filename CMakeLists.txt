@@ -932,6 +932,7 @@ add_library(driftscenegraph STATIC
     src/app/scenegraph/SceneOps.cpp
     src/app/scenegraph/SceneEmit.h
     src/app/scenegraph/SceneEmit.cpp
+    src/app/scenegraph/SceneEmitText.cpp
     src/app/scenegraph/SceneCompiler.h
     src/app/scenegraph/SceneCompiler.cpp
 )

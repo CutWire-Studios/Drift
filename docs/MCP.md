@@ -965,7 +965,8 @@ is placed, animated, saved and shared like any other.
 
 1. `list_scene_nodes({type?, category?})` returns `{nodes:[{type, label, category, description}], conversions}`; with
    `type` or `category` (`values`, `geometry`, `materials`, `scene`, `script`) each row also has `inputs:[{id, type, default?,
-   min?, max?, soft, integer?, list?, required?, unit?}]`, `outputs:[{id, type}]` and `options:[{id, kind, default?, choices?}]`.
+   min?, max?, soft, integer?, list?, required?, unit?}]`, `outputs:[{id, type}]` and
+   `options:[{id, kind, default?, choices?, min?, max?}]`.
    Outputs connect to inputs of the same type, or as in `conversions:[[from, to]]`.
 2. `scene_graph_update({id | create:{slug, name?, start?}, ops, revision?, dry_run?})` applies 1 to 500 ops in order, all or none:
 
