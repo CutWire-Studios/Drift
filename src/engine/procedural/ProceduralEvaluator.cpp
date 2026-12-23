@@ -433,11 +433,28 @@ void appendToList(lua_State *L, const char *item)
     lua_remove(L, -2);
 }
 
-void readDrawState(lua_State *L, int idx, ProceduralDrawState &state)
+// The mat at `idx`. mesh:transform divides by w, which a matrix can only do in the vertex shader when
+// it is the same everywhere, so a perspective is refused.
+void readAffine(lua_State *L, int idx, const char *what, const char *key, std::array<float, 16> &out)
 {
+    float m[16];
+    if (!toProceduralMat(L, idx, m))
+        luaL_error(L, "%s: '%s' must be a mat", what, key);
+    if (m[3] != 0.f || m[7] != 0.f || m[11] != 0.f || m[15] == 0.f)
+        luaL_error(L, "%s: '%s' must not be a perspective matrix", what, key);
+    for (std::size_t i = 0; i < 16; ++i) {
+        out[i] = m[i] / m[15];
+        if (!std::isfinite(out[i]))
+            luaL_error(L, "%s: '%s' must hold finite numbers", what, key);
+    }
+}
+
+void readDrawState(lua_State *L, int idx, ProceduralMeshEntry &entry)
+{
+    ProceduralDrawState &state = entry.state;
     static const char *const what = "scene:add state";
     luaL_checktype(L, idx, LUA_TTABLE);
-    checkKeys(L, idx, what, {"pass", "blend", "depthWrite", "depthTest", "cull", "castShadow"});
+    checkKeys(L, idx, what, {"pass", "blend", "depthWrite", "depthTest", "cull", "castShadow", "transform"});
     if (optField(L, idx, "pass")) {
         const int value = lua_gettop(L);
         const auto append = [&] {
@@ -467,6 +484,10 @@ void readDrawState(lua_State *L, int idx, ProceduralDrawState &state)
     state.cull = ProceduralDrawState::Cull(optChoice(L, idx, what, "cull", {"none", "back", "front"}, int(state.cull)));
     if (!optBool(L, idx, what, "castShadow", state.castShadow))
         state.castShadow = state.blend != ProceduralDrawState::Blend::Add;
+    if (optField(L, idx, "transform")) {
+        readAffine(L, -1, what, "transform", entry.transform);
+        lua_pop(L, 1);
+    }
 }
 
 // The key and value on top of the stack. Strict where a package's own shader is not, since here the
@@ -565,7 +586,7 @@ int sceneAdd(lua_State *L)
         }
     }
     if (!lua_isnoneornil(L, 5))
-        readDrawState(L, 5, entry.state);
+        readDrawState(L, 5, entry);
 
     // Fetched only now: reading the tables above can run script code, which may replace the mesh data.
     const ProceduralMesh *mesh = toProceduralMesh(L, 2);
@@ -838,9 +859,6 @@ void finalize(ProceduralScene &scene)
         st.instanceCount += std::max<std::size_t>(1, m.instanceCount());
         if (m.topology == ProceduralMesh::Topology::Triangles)
             st.triangleCount += m.indices.size() / 3;
-        std::array<float, 3> mn, mx;
-        if (!m.bounds(mn, mx))
-            continue;
         auto grow = [&](const float *p) {
             if (!scene.aabbValid) {
                 scene.aabbMin = {p[0], p[1], p[2]};
@@ -853,6 +871,18 @@ void finalize(ProceduralScene &scene)
                 scene.aabbMax[a] = std::max(scene.aabbMax[a], p[a]);
             }
         };
+        float o[3];
+        if (e.hasTransform() && m.instanceCount() == 0) {
+            // Vertex by vertex: the corners of a turned box reach further than what is in it.
+            for (std::size_t i = 0; i < m.vertexCount(); ++i) {
+                transformPoint(e.transform.data(), &m.position[i * 3], o);
+                grow(o);
+            }
+            continue;
+        }
+        std::array<float, 3> mn, mx;
+        if (!m.bounds(mn, mx))
+            continue;
         const std::size_t n = std::max<std::size_t>(1, m.instanceCount());
         for (std::size_t i = 0; i < n; ++i)
             for (int corner = 0; corner < 8; ++corner) {
@@ -860,8 +890,11 @@ void finalize(ProceduralScene &scene)
                 if (m.instanceCount() == 0) {
                     grow(c);
                 } else {
-                    float o[3];
                     transformPoint(&m.instances[i * 16], c, o);
+                    if (e.hasTransform()) {
+                        const float placed[3] = {o[0], o[1], o[2]};
+                        transformPoint(e.transform.data(), placed, o);
+                    }
                     grow(o);
                 }
             }

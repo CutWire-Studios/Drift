@@ -197,7 +197,7 @@ void addProceduralOps(QList<RegisteredOp> &ops)
         .description = "Runs main.lua on the spot (no rendering) and returns {cameraMode: world|own, cameraRead, stats:{"
                        "meshCount, vertexCount, instanceCount, triangleCount, luaBytesPeak, elapsedMs}, bounds:{min, max}, "
                        "meshes:[{shader, vertices, instances, uniforms, textures?, pass?, blend?, depthWrite?, depthTest?, "
-                       "cull?, castShadow?}], lights (shadow? per light), targets?, passes?, output? ({hdr, linear, tonemap, exposure}), environment?, camera? (own mode), "
+                       "cull?, castShadow?, transform? (16 numbers, column-major)}], lights (shadow? per light), targets?, passes?, output? ({hdr, linear, tonemap, exposure}), environment?, camera? (own mode), "
                        "log (print output), errors}. Fields marked ? are left out at their defaults. Give id to try a package with default params plus params overrides, or clip to evaluate a "
                        "placed clip as it renders at timeline second t (keyframes, seed and the covering Camera clip "
                        "included; params overrides still apply). cameraMode is world when the Camera clip frames the scene "

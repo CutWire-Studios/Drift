@@ -648,6 +648,40 @@ private slots:
         QCOMPARE(s.output.exposure, 0.5f);
     }
 
+    void entryTransform()
+    {
+        const char *turn = "local m = mat.translate(5, 6, 7) * mat.rotate(0.4, 0.5, 0.6) * mat.scale(3, -1, 0.5) ";
+        const ProceduralScene moved = run((std::string(turn) + "scene:add(geo.sphere(10), 'a', nil, {transform = m})").c_str());
+        const ProceduralScene baked = run((std::string(turn) + "scene:add(geo.sphere(10):transform(m), 'a')").c_str());
+        const ProceduralScene plain = run("scene:add(geo.sphere(10), 'a')");
+        QVERIFY2(moved.ok() && baked.ok(), qPrintable(errorsOf(moved)));
+        QVERIFY(moved.meshes[0].hasTransform() && !baked.meshes[0].hasTransform() && !plain.meshes[0].hasTransform());
+        QCOMPARE(moved.meshes[0].transform[12], 5.f);
+        QCOMPARE(proceduralMeshHash(*moved.meshes[0].mesh), proceduralMeshHash(*plain.meshes[0].mesh));
+        const auto sameBounds = [](const ProceduralScene &a, const ProceduralScene &b) {
+            bool same = a.aabbValid && b.aabbValid;
+            for (size_t i = 0; i < 3; ++i)
+                same = same && std::abs(a.aabbMin[i] - b.aabbMin[i]) < 1e-3f && std::abs(a.aabbMax[i] - b.aabbMax[i]) < 1e-3f;
+            return same;
+        };
+        QVERIFY(sameBounds(moved, baked));
+
+        const char *spread = "local i = mat.translate(20, 0, 0) * mat.rotate(0, 0, 1) ";
+        const std::string head = std::string(turn) + spread;
+        const ProceduralScene group = run((head + "scene:add(geo.box(2, 4, 6):instances(buf.from({i, i * i})), 'a', nil, {transform = m})").c_str());
+        const ProceduralScene each = run((head + "scene:add(geo.box(2, 4, 6):instances(buf.from({m * i, m * i * i})), 'a')").c_str());
+        QVERIFY2(group.ok() && each.ok(), qPrintable(errorsOf(group)));
+        QVERIFY(sameBounds(group, each));
+
+        QVERIFY(!run("scene:add(geo.box(1, 1, 1), 'a', nil, {transform = mat.identity()})").meshes[0].hasTransform());
+        QVERIFY(run("scene:add(geo.box(1, 1, 1), 'a', nil, {transform = mat.compose({1, 2, 3}, {4, 5, 6}, {7, 8, 9}):inverse()})").ok());
+        const char *add = "scene:add(geo.box(1, 1, 1), 'a', nil, ";
+        expectError(std::string(add) + "{transform = {1, 0, 0}})", "'transform' must be a mat");
+        expectError(std::string(add) + "{transform = mat.perspective(1, 1, 1, 10)})", "perspective");
+        expectError(std::string(add) + "{transform = mat.scale(0 / 0)})", "finite");
+        expectError(std::string(add) + "{transform = mat.translate(math.huge, 0, 0)})", "finite");
+    }
+
     void declarationErrors()
     {
         expectError("scene:target('main')", "invalid name 'main'");

@@ -142,8 +142,8 @@ bool same(const ProceduralOutput &a, const ProceduralOutput &b)
 bool same(const ProceduralMeshEntry &a, const ProceduralMeshEntry &b)
 {
     const auto fields = [](const ProceduralMeshEntry &e) {
-        const auto &[mesh, shader, uniforms, textures, state] = e;
-        return std::tie(shader, uniforms, textures);
+        const auto &[mesh, shader, uniforms, textures, state, transform] = e;
+        return std::tie(shader, uniforms, textures, transform);
     };
     const auto stateFields = [](const ProceduralDrawState &s) {
         const auto &[passes, blend, depthWrite, depthTest, cull, castShadow] = s;

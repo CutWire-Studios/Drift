@@ -134,6 +134,12 @@ void addDrawState(const ProceduralMeshEntry &entry, QJsonObject *mesh)
     }
     if (state.castShadow != (state.blend != ProceduralDrawState::Blend::Add))
         mesh->insert(QStringLiteral("castShadow"), state.castShadow);
+    if (entry.hasTransform()) {
+        QJsonArray transform;
+        for (const float v : entry.transform)
+            transform.append(double(v));
+        mesh->insert(QStringLiteral("transform"), transform);
+    }
 }
 
 QJsonObject targetJson(const ProceduralTarget &target)

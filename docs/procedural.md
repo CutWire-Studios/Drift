@@ -252,6 +252,14 @@ The optional `state` table of `scene:add` (unknown keys are errors):
 | `depthWrite`, `depthTest` | boolean | `true` |
 | `cull` | `"none"`, `"back"`, `"front"` | `"none"` |
 | `castShadow` | boolean | `true`, or `false` with `blend = "add"` |
+| `transform` | a `mat` that places the mesh; any but a perspective one | identity |
+
+`transform` gives the same picture as `mesh:transform(m)` without touching a vertex, so a mesh that only moves is built, hashed and uploaded once however long it moves. On a mesh with instances it moves the whole group: it applies after the instance matrices, where `mesh:transform` changes the mesh inside each of them. A matrix that mirrors keeps front faces and `cull` right.
+
+```lua
+local ship = geo.sphere(80)
+scene:add(ship, "drift.gold", nil, {transform = mat.translate(canvas.w / 2, canvas.h / 2, 0) * mat.rotate(0, time, 0) * mat.scale(3, 1, 1)})
+```
 
 ## Built-in materials
 
@@ -356,7 +364,7 @@ The script runs every frame, on the compositor thread, within 250 ms in preview.
 - `buf:map(fn)` and per-element Lua loops call back into the interpreter for every element. They are fine for hundreds of elements and a trap for hundreds of thousands. When you need per-element variation, build a float buffer with `:noise` or arithmetic and use it as a mask, or move the variation into the shader (a custom per-vertex attribute via `m:set`, and the time in `u_time`).
 - Draw many copies of one mesh with `m:instances(...)` rather than `geo.merge` of copies: instances share one vertex buffer and count against a much larger budget.
 - Expensive work that does not depend on `time` is still redone each frame; keep resolutions modest (a 24 x 12 sphere is usually enough) and let the shader do the shading.
-- GPU buffers are cached by mesh content, so a mesh that is identical from one frame to the next costs nothing to upload.
+- GPU buffers are cached by mesh content, so a mesh that is identical from one frame to the next costs nothing to upload. Move it with the `transform` of `scene:add` rather than `m:transform`, which rewrites, hashes and uploads every vertex.
 - Every pass draws its entries again, and every shadow light draws all casters again. Give targets a `scale` of 0.5 or 0.25 where you can, `depth = false` to targets that only hold post-processing, and list only what a reflection needs.
 - The main pass is drawn at twice the size up to 1080p; targets and `after` passes are not.
 - `geo.model` meshes are shared, not copied, until you change one.
@@ -384,7 +392,7 @@ Declare attributes with plain `in`. The custom ones come from `m:set("<name>", b
 
 | uniform | type | meaning |
 |---|---|---|
-| `u_model` | mat4 | script space to world; carries the clip's own position, rotation and tilt |
+| `u_model` | mat4 | the mesh to world; carries the entry's `transform` and then the clip's own position, rotation and tilt |
 | `u_view`, `u_proj` | mat4 | see [camera modes](#camera-modes) |
 | `u_normalMatrix` | mat3 | inverse-transpose of `u_model`'s upper 3x3 |
 | `u_cameraPos` | vec3 | the eye in world space |
@@ -416,7 +424,7 @@ vec4 p = u_invViewProj * vec4(uv * 2.0 - 1.0, depth * 2.0 - 1.0, 1.0);
 vec3 world = p.xyz / p.w;
 ```
 
-Lights are written in script space and mapped through `u_model` to world space, so they follow the clip when it moves. Every manifest parameter is also a uniform under its own name, and so is each key of the uniforms table passed to `scene:add`. Uniforms the shader does not declare are ignored.
+Lights are written in script space and mapped through the clip's placement (`u_model` without the entry's `transform`) to world space, so they follow the clip when it moves. Every manifest parameter is also a uniform under its own name, and so is each key of the uniforms table passed to `scene:add`. Uniforms the shader does not declare are ignored.
 
 ### Camera modes
 
@@ -442,7 +450,7 @@ local toWorld = mat.translate(canvas.w / 2, canvas.h / 2 + s * eyeY, 0) * mat.sc
 scene:add(mesh, "lit", {toWorld = toWorld, toBlock = toWorld:inverse()})
 ```
 
-`mat.scale(s, -s, -s)` flips two axes, so it is a proper rotation (180 degrees about X), not a mirror: winding and normals stay correct. It still scales by `s`, so columns of `mat3(u_model) * mat3(toWorld)` and directions taken through it are `s` times too long: `normalize` them before using them as directions, normals or tangents. In the vertex shader use `u_model * toWorld * vec4(a_position, 1.0)`. In GLSL the eye in your unit space is `toBlock * inverse(u_model) * vec4(u_cameraPos, 1.0)`; use it for lighting, fog and ray origins.
+`mat.scale(s, -s, -s)` flips two axes, so it is a proper rotation (180 degrees about X), not a mirror: winding and normals stay correct. It still scales by `s`, so columns of `mat3(u_model) * mat3(toWorld)` and directions taken through it are `s` times too long: `normalize` them before using them as directions, normals or tangents. In the vertex shader use `u_model * toWorld * vec4(a_position, 1.0)`. In GLSL the eye in your unit space is `toBlock * inverse(u_model) * vec4(u_cameraPos, 1.0)` (for an entry without a `transform`); use it for lighting, fog and ray origins.
 
 In Lua, `camera.eye` is the eye in world pixels (`toWorld:inverse():apply(x, y, z)` maps a point into unit space, ignoring the clip's own `u_model`) and reading it marks the scene camera-dependent, so it is re-evaluated as the camera moves. Use it to centre camera-relative things, such as a sky sphere or particles that must follow the viewer; scenes that never read `camera` are cached per time value.
 

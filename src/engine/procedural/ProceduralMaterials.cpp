@@ -17,6 +17,7 @@ uniform mat4 u_model;
 uniform mat4 u_view;
 uniform mat4 u_proj;
 uniform mat3 u_normalMatrix;
+uniform float u_driftUnitNormals;
 uniform vec2 u_resolution;
 uniform vec2 u_renderResolution;
 out vec3 v_world;
@@ -29,6 +30,8 @@ void main()
     mat3 m = mat3(a_instanceMatrix);
     v_world = world.xyz;
     v_normal = u_normalMatrix * (mat3(cross(m[1], m[2]), cross(m[2], m[0]), cross(m[0], m[1])) * a_normal);
+    if (u_driftUnitNormals > 0.5 && dot(v_normal, v_normal) > 0.0)
+        v_normal = normalize(v_normal);
     v_color = a_color;
     v_clip = u_proj * u_view * world;
     gl_Position = v_clip;
