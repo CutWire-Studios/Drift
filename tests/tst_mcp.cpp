@@ -93,6 +93,7 @@
 #include "engine/EngineTuning.h"
 #include "engine/decode/hw/HwAccel.h"
 #include "engine/decode/readers/ClipReader.h"
+#include "engine/render3d/scene/SceneLights.h"
 #include "app/bin/MediaBinController.h"
 #include "app/online/downloads/DownloadCenter.h"
 #include "app/online/assets/DriftAssetStore.h"
@@ -240,6 +241,9 @@ private slots:
     void textResultRoundsNumbers();
     void validateRejectsWrongType();
     void setTransformWrites3dPose();
+    void sceneLightOps();
+    void lightLookAtOp();
+    void sceneLightingOnClips();
     void setTransformIgnoreCamera();
     void setTransformMotionBlurOnProceduralClip();
     void setTransformLayer3dOnAlways3dClips();
@@ -548,8 +552,8 @@ void McpTest::catalogOpsIncludeWhen()
     const qsizetype compactSize = QJsonDocument(compact).toJson(QJsonDocument::Compact).size();
     // Raise for the bake ops, new_timeline/close_timeline, get/set_teleprompter, use_as_mask/convert_clip_to_mask,
     // slip_clip, mask_faces, the capture ops, the generator and text script ops, title templates, the beat-sync ops,
-    // set_clip_preserve_pitch, the chapter ops, the media repair and voice isolation ops, accept_scene_code and the scene graph ops.
-    QVERIFY2(compactSize < 31100, qPrintable(QString::number(compactSize)));
+    // set_clip_preserve_pitch, the chapter ops, the media repair and voice isolation ops, accept_scene_code, the scene graph ops and the scene light ops.
+    QVERIFY2(compactSize < 31300, qPrintable(QString::number(compactSize)));
     const qsizetype briefSize = QJsonDocument(drift::mcp::catalogPayload({.brief = true, .guide = {}, .endpoints = {}}))
                                     .toJson(QJsonDocument::Compact).size();
     QVERIFY2(briefSize < 15000, qPrintable(QString::number(briefSize))); // raise for the bake, animation, timeline, teleprompter, mask, generator, text script, title template, beat-sync, preserve pitch, chapter, repair, voice isolation and playhead keyframe ops
@@ -13310,6 +13314,227 @@ void McpTest::setTransformMotionBlurOnProceduralClip()
     FrameCompositor::RenderOptions live;
     live.skipProceduralBlur = true;
     QVERIFY(!CompositorService::isRedundantRequest(1000, paused, 1000, live));
+}
+
+namespace {
+
+QJsonArray point3(double x, double y, double z)
+{
+    return {x, y, z};
+}
+
+QJsonObject pointArg(double x, double y, double z)
+{
+    return {{QStringLiteral("x"), x}, {QStringLiteral("y"), y}, {QStringLiteral("z"), z}};
+}
+
+} // namespace
+
+void McpTest::sceneLightOps()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    state.project()->setResolution(1000, 1000);
+    drift::mcp::McpDispatcher dispatcher(&state);
+    const auto call = [&](const char *tool, const QJsonObject &args) {
+        return dispatcher.applyOne(QString::fromLatin1(tool), args);
+    };
+    const auto errorOf = [&](const char *tool, const QJsonObject &args) {
+        return call(tool, args).value(QStringLiteral("error")).toString();
+    };
+    const QString badArgs = QStringLiteral("bad_args");
+    const QString model = addTextClip(dispatcher);
+    const auto stored = [&](const QString &id) -> drift::Clip & {
+        const QPair<int, int> loc = state.mcp()->locateClip(id);
+        return state.project()->tracks()[loc.first].clips[loc.second];
+    };
+    stored(model).type = drift::ClipType::Model3d;
+    stored(model).positionX.setStaticValue(700.0);
+    stored(model).positionY.setStaticValue(300.0);
+
+    // Refused before anything is added.
+    const qsizetype trackCount = state.project()->tracks().size();
+    QCOMPARE(errorOf("add_light", {{QStringLiteral("type"), QStringLiteral("area")}}), badArgs);
+    QCOMPARE(errorOf("add_light", {{QStringLiteral("color"), QStringLiteral("nope")}}), badArgs);
+    QCOMPARE(errorOf("add_light", {{QStringLiteral("intensity"), -1}}), badArgs);
+    QCOMPARE(errorOf("add_light", {{QStringLiteral("cone"), 200}}), badArgs);
+    QCOMPARE(errorOf("add_light", {{QStringLiteral("at"), -1}}), badArgs);
+    QCOMPARE(errorOf("add_light", {{QStringLiteral("glow"), 1}}), badArgs);
+    QCOMPARE(errorOf("add_light", {{QStringLiteral("target"), QStringLiteral("missing")}}), QStringLiteral("not_found"));
+    QCOMPARE(state.project()->tracks().size(), trackCount);
+
+    const qsizetype depth = state.undoHistory().size();
+    const QJsonObject added = call("add_light", {{QStringLiteral("type"), QStringLiteral("directional")},
+                                                 {QStringLiteral("name"), QStringLiteral("Sun")},
+                                                 {QStringLiteral("color"), QStringLiteral("#ffcc00")},
+                                                 {QStringLiteral("intensity"), 2.5},
+                                                 {QStringLiteral("position"), pointArg(100, -400, -900)},
+                                                 {QStringLiteral("target"), model}});
+    QVERIFY2(added.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(added).toJson(QJsonDocument::Compact)));
+    QCOMPARE(added.value(QStringLiteral("ignoring")).toArray(), QJsonArray{model});
+    QCOMPARE(state.undoHistory().size(), depth + 1);
+    const QString light = added.value(QStringLiteral("clip")).toString();
+    QCOMPARE(state.mcp()->locateClip(light),
+             qMakePair(added.value(QStringLiteral("track")).toInt(), added.value(QStringLiteral("index")).toInt()));
+    QCOMPARE(stored(light).name, QStringLiteral("Sun"));
+
+    QJsonObject scene = call("get_scene_lights", {{QStringLiteral("at"), 0.5}});
+    QCOMPARE(scene.value(QStringLiteral("lights")).toArray().size(), 1);
+    QCOMPARE(scene.value(QStringLiteral("limits")).toObject().value(QStringLiteral("lights")).toInt(), drift::kMaxSceneLights);
+    QVERIFY(scene.value(QStringLiteral("shadow_note")).toString().contains(QStringLiteral("not drawn yet")));
+    const QJsonObject row = scene.value(QStringLiteral("lights")).toArray().at(0).toObject();
+    QCOMPARE(row.value(QStringLiteral("clip")).toString(), light);
+    QVERIFY(row.value(QStringLiteral("has_shadow")).toBool());
+    const QJsonObject read = row.value(QStringLiteral("light")).toObject();
+    QCOMPARE(read.value(QStringLiteral("type")).toString(), QStringLiteral("directional"));
+    QCOMPARE(read.value(QStringLiteral("color")).toString(), QStringLiteral("#ffcc00"));
+    QCOMPARE(read.value(QStringLiteral("intensity")).toDouble(), 2.5);
+    QCOMPARE(read.value(QStringLiteral("position")).toArray(), point3(100, -400, -900));
+    QCOMPARE(read.value(QStringLiteral("target")).toArray(), point3(700, 300, 0));
+
+    // set_light changes what it is given and nothing else, in one step.
+    const QJsonObject set = call("set_light", {{QStringLiteral("clip"), light},
+                                               {QStringLiteral("type"), QStringLiteral("spot")},
+                                               {QStringLiteral("cone"), 30},
+                                               {QStringLiteral("range"), 1500},
+                                               {QStringLiteral("position"), QJsonObject{{QStringLiteral("x"), 200}}},
+                                               {QStringLiteral("casts_shadow"), false}});
+    QVERIFY2(set.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(set).toJson(QJsonDocument::Compact)));
+    QCOMPARE(state.undoHistory().size(), depth + 2);
+    QVERIFY(set.contains(QStringLiteral("shadow_note")));
+    const QJsonObject now = set.value(QStringLiteral("light")).toObject();
+    QCOMPARE(now.value(QStringLiteral("type")).toString(), QStringLiteral("spot"));
+    QCOMPARE(now.value(QStringLiteral("cone")).toDouble(), 30.0);
+    QCOMPARE(now.value(QStringLiteral("range")).toDouble(), 1500.0);
+    QCOMPARE(now.value(QStringLiteral("intensity")).toDouble(), 2.5);
+    QCOMPARE(now.value(QStringLiteral("position")).toArray(), point3(200, -400, -900));
+    QVERIFY(!now.value(QStringLiteral("casts_shadow")).toBool());
+    QVERIFY(!call("get_scene_lights", {}).value(QStringLiteral("lights")).toArray().at(0).toObject()
+                 .value(QStringLiteral("has_shadow")).toBool());
+    // The same again is no undo step.
+    QVERIFY(call("set_light", {{QStringLiteral("clip"), light}, {QStringLiteral("casts_shadow"), false}})
+                .value(QStringLiteral("ok")).toBool());
+    QCOMPARE(state.undoHistory().size(), depth + 2);
+
+    QCOMPARE(errorOf("set_light", {{QStringLiteral("clip"), light}}), badArgs);
+    QCOMPARE(errorOf("set_light", {{QStringLiteral("clip"), light}, {QStringLiteral("position"), QJsonObject{}}}), badArgs);
+    QCOMPARE(errorOf("set_light", {{QStringLiteral("clip"), light}, {QStringLiteral("range"), -5}}), badArgs);
+    QCOMPARE(errorOf("set_light", {{QStringLiteral("clip"), model}, {QStringLiteral("intensity"), 1}}), QStringLiteral("type_mismatch"));
+    QCOMPARE(errorOf("set_light", {{QStringLiteral("clip"), QStringLiteral("missing")}, {QStringLiteral("intensity"), 1}}),
+             QStringLiteral("not_found"));
+
+    // The new keyframe properties, and set_light on one that is animated.
+    for (const auto &[at, value] : {std::pair{0.0, 0.0}, std::pair{2.0, 4.0}}) {
+        QVERIFY(call("set_keyframe", {{QStringLiteral("clip"), light}, {QStringLiteral("prop"), QStringLiteral("lightIntensity")},
+                                      {QStringLiteral("at"), at}, {QStringLiteral("value"), value}})
+                    .value(QStringLiteral("ok")).toBool());
+    }
+    QVERIFY(call("set_light", {{QStringLiteral("clip"), light}, {QStringLiteral("intensity"), 9}, {QStringLiteral("at"), 1.0}})
+                .value(QStringLiteral("ok")).toBool());
+    QCOMPARE(stored(light).light.intensity.keyframes().size(), 3);
+    QCOMPARE(errorOf("set_light", {{QStringLiteral("clip"), light}, {QStringLiteral("intensity"), 9}, {QStringLiteral("at"), 900.0}}), badArgs);
+    const QJsonObject inspected = dispatcher.inspect({{QStringLiteral("clip"), light}, {QStringLiteral("detail"), true}});
+    QVERIFY(QJsonDocument(inspected).toJson().contains("aim_at_target"));
+
+    // The ninth light at one time is over the limit, and says so.
+    for (int i = 0; i < drift::kMaxSceneLights; ++i)
+        QVERIFY(call("add_light", {}).value(QStringLiteral("ok")).toBool());
+    scene = call("get_scene_lights", {{QStringLiteral("at"), 0.5}});
+    const QJsonObject last = scene.value(QStringLiteral("lights")).toArray().last().toObject();
+    QCOMPARE(last.value(QStringLiteral("clip")).toString(), light);
+    QVERIFY(last.value(QStringLiteral("over_limit")).toBool());
+    QCOMPARE(last.value(QStringLiteral("warnings")).toArray().size(), 1);
+    QVERIFY(call("get_scene_lights", {{QStringLiteral("at"), 9000}}).value(QStringLiteral("lights")).toArray().isEmpty());
+}
+
+void McpTest::lightLookAtOp()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    state.project()->setResolution(1000, 1000);
+    drift::mcp::McpDispatcher dispatcher(&state);
+    const auto call = [&](const char *tool, const QJsonObject &args) {
+        return dispatcher.applyOne(QString::fromLatin1(tool), args);
+    };
+    const QString text = addTextClip(dispatcher);
+    const QString light = call("add_light", {}).value(QStringLiteral("clip")).toString();
+    QVERIFY(!light.isEmpty());
+    const auto lightOf = [](const QJsonObject &reply) { return reply.value(QStringLiteral("light")).toObject(); };
+
+    const qsizetype depth = state.undoHistory().size();
+    QJsonObject look = call("light_look_at", {{QStringLiteral("clip"), light}, {QStringLiteral("target"), pointArg(300, 600, 50)}});
+    QVERIFY2(look.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(look).toJson(QJsonDocument::Compact)));
+    QCOMPARE(state.undoHistory().size(), depth + 1);
+    QCOMPARE(lightOf(look).value(QStringLiteral("target")).toArray(), point3(300, 600, 50));
+    QCOMPARE(lightOf(look).value(QStringLiteral("position")).toArray(), point3(250, -250, -1000));
+
+    // By keys: the aim changes over the clip.
+    QVERIFY(call("light_look_at", {{QStringLiteral("clip"), light}, {QStringLiteral("target"), pointArg(0, 500, 0)},
+                                   {QStringLiteral("at"), 0.0}, {QStringLiteral("keyframe"), true}}).value(QStringLiteral("ok")).toBool());
+    QVERIFY(call("light_look_at", {{QStringLiteral("clip"), light}, {QStringLiteral("target"), pointArg(1000, 500, 0)},
+                                   {QStringLiteral("at"), 2.0}, {QStringLiteral("keyframe"), true}}).value(QStringLiteral("ok")).toBool());
+    const auto targetX = [&](double at) {
+        return call("get_scene_lights", {{QStringLiteral("at"), at}}).value(QStringLiteral("lights")).toArray().at(0).toObject()
+            .value(QStringLiteral("light")).toObject().value(QStringLiteral("target")).toArray().at(0).toDouble();
+    };
+    QCOMPARE(targetX(0.0), 0.0);
+    QCOMPARE(targetX(1.0), 500.0);
+    QCOMPARE(targetX(2.0), 1000.0);
+
+    // A free light turns instead, and a clip id works as target.
+    QVERIFY(call("set_light", {{QStringLiteral("clip"), light}, {QStringLiteral("aim_at_target"), false}}).value(QStringLiteral("ok")).toBool());
+    look = call("light_look_at", {{QStringLiteral("clip"), light}, {QStringLiteral("target"), text}});
+    QVERIFY(look.value(QStringLiteral("ok")).toBool());
+    QVERIFY(!lightOf(look).value(QStringLiteral("aim_at_target")).toBool());
+    const QJsonArray direction = lightOf(look).value(QStringLiteral("direction")).toArray();
+    const QVector3D wanted = (QVector3D(500, 500, 0) - QVector3D(250, -250, -1000)).normalized();
+    QVERIFY((QVector3D(direction.at(0).toDouble(), direction.at(1).toDouble(), direction.at(2).toDouble()) - wanted).length() < 0.001f);
+
+    const auto refusal = [&](const QJsonObject &args) { return call("light_look_at", args).value(QStringLiteral("error")).toString(); };
+    QCOMPARE(refusal({{QStringLiteral("clip"), light}}), QStringLiteral("bad_args"));
+    QCOMPARE(refusal({{QStringLiteral("clip"), light}, {QStringLiteral("target"), QStringLiteral("missing")}}), QStringLiteral("not_found"));
+    QCOMPARE(refusal({{QStringLiteral("clip"), light}, {QStringLiteral("target"), light}}), QStringLiteral("bad_args"));
+    QCOMPARE(refusal({{QStringLiteral("clip"), text}, {QStringLiteral("target"), pointArg(0, 0, 0)}}), QStringLiteral("type_mismatch"));
+    QCOMPARE(refusal({{QStringLiteral("clip"), light}, {QStringLiteral("target"), pointArg(0, 0, 0)},
+                      {QStringLiteral("at"), 900.0}, {QStringLiteral("keyframe"), true}}), QStringLiteral("bad_args"));
+    QVERIFY(call("set_light", {{QStringLiteral("clip"), light}, {QStringLiteral("type"), QStringLiteral("point")}}).value(QStringLiteral("ok")).toBool());
+    QCOMPARE(refusal({{QStringLiteral("clip"), light}, {QStringLiteral("target"), pointArg(0, 0, 0)}}), QStringLiteral("bad_args"));
+}
+
+void McpTest::sceneLightingOnClips()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    drift::mcp::McpDispatcher dispatcher(&state);
+    const auto set = [&](const QString &clip, const QJsonObject &fields) {
+        QJsonObject args = fields;
+        args.insert(QStringLiteral("clip"), clip);
+        return dispatcher.applyOne(QStringLiteral("set_transform"), args);
+    };
+    const QString clip = addTextClip(dispatcher);
+    const QPair<int, int> loc = state.mcp()->locateClip(clip);
+    const auto stored = [&]() -> drift::Clip & { return state.project()->tracks()[loc.first].clips[loc.second]; };
+
+    // Flat text is refused, and what came with it is not written.
+    const QJsonObject flat = set(clip, {{QStringLiteral("scene_lighting"), QStringLiteral("add")}, {QStringLiteral("rotation"), 20}});
+    QCOMPARE(flat.value(QStringLiteral("error")).toString(), QStringLiteral("bad_args"));
+    QVERIFY(stored().rotation.isEmpty());
+    QVERIFY(!set(clip, {{QStringLiteral("rotation"), 0}}).contains(QStringLiteral("scene_lighting")));
+
+    stored().textStyle.solid3d.enabled = true;
+    const qsizetype depth = state.undoHistory().size();
+    const QJsonObject lit = set(clip, {{QStringLiteral("scene_lighting"), QStringLiteral("replace")}, {QStringLiteral("cast_shadow"), false}});
+    QVERIFY2(lit.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(lit).toJson(QJsonDocument::Compact)));
+    QCOMPARE(lit.value(QStringLiteral("scene_lighting")).toString(), QStringLiteral("replace"));
+    QCOMPARE(lit.value(QStringLiteral("cast_shadow")), QJsonValue(false));
+    QVERIFY(lit.value(QStringLiteral("shadow_note")).toString().contains(QStringLiteral("not drawn yet")));
+    QCOMPARE(stored().sceneLighting, drift::SceneLighting::Replace);
+    QVERIFY(!stored().castShadow);
+    QCOMPARE(state.undoHistory().size(), depth + 1);
+    QCOMPARE(set(clip, {{QStringLiteral("scene_lighting"), QStringLiteral("on")}}).value(QStringLiteral("error")).toString(),
+             QStringLiteral("bad_args"));
+    state.undo();
+    QCOMPARE(stored().sceneLighting, drift::SceneLighting::Off);
 }
 
 void McpTest::setTransformWrites3dPose()

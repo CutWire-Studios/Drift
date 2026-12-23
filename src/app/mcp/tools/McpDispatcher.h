@@ -37,12 +37,17 @@
 #include <QUrl>
 #include <QVariantList>
 #include <QVariantMap>
+#include <QVector3D>
 
 #include <functional>
 
 class AppController;
 
 namespace drift::mcp {
+
+// Sent with every reply about a shadow setting until the renderer draws shadows between clips.
+inline constexpr const char *kSceneShadowNote =
+    "Shadow settings are stored, but shadows between clips are not drawn yet";
 
 struct RegisteredOp;
 
@@ -242,6 +247,17 @@ private:
     QJsonObject opResetCamera(const ResetCameraArgs &args);
     QJsonObject opCameraLookAt(const CameraLookAtArgs &args);
     QJsonObject opCameraMove(const CameraMoveArgs &args);
+    QJsonObject opAddLight(const AddLightArgs &args);
+    QJsonObject opSetLight(const SetLightArgs &args);
+    QJsonObject opLightLookAt(const LightLookAtArgs &args);
+    QJsonObject opGetSceneLights(const GetSceneLightsArgs &args) const;
+    // The light clip a light tool acts on, or an error object in `error`.
+    ClipRef resolveLight(const ClipRefArgs &clipArgs, QJsonObject *error) const;
+    // A light's `target` argument as a point in the light's own space. Returns an error object, or {}.
+    QJsonObject lightTarget(const CameraTarget &target, const ClipRef &light, double at, QVector3D *point) const;
+    // Writes the light fields add_light and set_light share. Returns an error object, or {}.
+    template <typename Args>
+    QJsonObject writeLight(const ClipRef &light, const Args &args, double at, const QString &undoText);
     // export_video / export_with_preset: {bakes: mode, bakes_reused: {n, stale, stale_skipped}}.
     QJsonObject bakeReuseReply(const QString &mode, const drift::ExportOptions &options) const;
     // The camera clip a camera tool acts on: the named one, else the one covering `at`. Fills

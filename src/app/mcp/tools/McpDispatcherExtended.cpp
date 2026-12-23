@@ -58,6 +58,7 @@
 #include "ui/preview/PreviewController.h"
 #include "ui/theme/ThemeManager.h"
 #include "engine/render3d/scene/EditorView3d.h"
+#include "engine/render3d/scene/SceneLights.h"
 #include "engine/render3d/scene/SceneCamera3d.h"
 
 #include <QByteArray>
@@ -829,6 +830,218 @@ QJsonObject McpDispatcher::opCameraLookAt(const CameraLookAtArgs &args)
                {QStringLiteral("aimAtTarget"), result.aimAtTarget},
                {QStringLiteral("poi"), QJsonArray{result.targetX, result.targetY, result.targetZ}},
                {QStringLiteral("eye"), eyeArray(result)}});
+}
+
+McpDispatcher::ClipRef McpDispatcher::resolveLight(const ClipRefArgs &clipArgs, QJsonObject *error) const
+{
+    const ClipRef ref = resolveClip(clipArgs);
+    if (!ref.valid())
+        *error = clipRefError(clipArgs);
+    else if (!drift::isLightClip(m_controller->project()->tracks().at(ref.track).clips.at(ref.clip)))
+        *error = err("type_mismatch", QStringLiteral("%1 is not a light clip; add_light makes one").arg(ref.id));
+    return ref;
+}
+
+QJsonObject McpDispatcher::lightTarget(const CameraTarget &target, const ClipRef &light, double at,
+                                       QVector3D *point) const
+{
+    if (const auto *given = std::get_if<CameraPointArgs>(&target)) {
+        *point = QVector3D(float(given->x), float(given->y), float(given->z.value_or(0.0)));
+        return {};
+    }
+    const ClipRefArgs targetArgs{.clip = std::get<QString>(target), .track = {}, .index = {}};
+    const ClipRef ref = resolveClip(targetArgs);
+    if (!ref.valid())
+        return clipRefError(targetArgs);
+    if (!drift::isTransformableTrack(m_controller->project()->tracks().at(ref.track)))
+        return err("bad_args", QStringLiteral("target must be a clip that is seen, or a point {x,y,z}"));
+    *point = m_controller->clipCentreForLight(light.track, ref.track, ref.clip, at);
+    return {};
+}
+
+template <typename Args>
+QJsonObject McpDispatcher::writeLight(const ClipRef &light, const Args &args, double at, const QString &undoText)
+{
+    AppController::LightPatch fixed{.type = args.type,
+                                    .color = {},
+                                    .castsShadow = args.casts_shadow,
+                                    .shadowArea = args.shadow_area,
+                                    .aimAtTarget = args.aim_at_target};
+    if (args.color) {
+        fixed.color = QColor(*args.color);
+        if (!fixed.color->isValid())
+            return err("bad_args", QStringLiteral("color must be #rrggbb"));
+    }
+    QVariantMap values;
+    const auto put = [&values](const char *prop, const std::optional<double> &value) {
+        if (value)
+            values.insert(QString::fromLatin1(prop), *value);
+    };
+    put("lightIntensity", args.intensity);
+    put("lightRange", args.range);
+    put("lightCone", args.cone);
+    if (args.position) {
+        put("positionX", args.position->x);
+        put("positionY", args.position->y);
+        put("z", args.position->z);
+    }
+    if (args.target) {
+        QVector3D point;
+        if (const QJsonObject bad = lightTarget(*args.target, light, at, &point); !bad.isEmpty())
+            return bad;
+        put("anchorX", point.x());
+        put("anchorY", point.y());
+        put("anchorZ", point.z());
+        fixed.aimAtTarget = args.aim_at_target.value_or(true);
+    }
+    McpController *mcp = m_controller->mcp();
+    mcp->beginBatch();
+    // First, because it refuses before it writes anything.
+    if (!values.isEmpty()) {
+        if (const auto set = mcp->setClipCanvas(light.track, light.clip, values, at); !set) {
+            mcp->endBatch(undoText, false);
+            return err("bad_args", set.error().isEmpty() ? QStringLiteral("Light change refused") : set.error());
+        }
+    }
+    m_controller->setLight(light.track, light.clip, fixed, undoText);
+    mcp->endBatch(undoText, mcp->batchChangedProject());
+    return {};
+}
+
+QJsonObject McpDispatcher::opAddLight(const AddLightArgs &args)
+{
+    const double at = args.at.value_or(0.0);
+    if (at < 0.0)
+        return err("bad_args", QStringLiteral("at must be >= 0 timeline seconds"));
+    // Checked before the light exists, so a refused call adds nothing.
+    if (args.color && !QColor(*args.color).isValid())
+        return err("bad_args", QStringLiteral("color must be #rrggbb"));
+    if (args.target) {
+        QVector3D point;
+        if (const QJsonObject bad = lightTarget(*args.target, ClipRef{}, at, &point); !bad.isEmpty())
+            return bad;
+    }
+    const QString undoText = QStringLiteral("Add light");
+    m_controller->mcp()->beginBatch();
+    const QString id = m_controller->addLight(at, args.dur.value_or(-1.0));
+    const ClipRefArgs lightArgs{.clip = id, .track = {}, .index = {}};
+    const ClipRef ref = resolveClip(lightArgs);
+    if (args.name)
+        m_controller->setClipName(ref.track, ref.clip, *args.name);
+    const QJsonObject bad = writeLight(ref, args, at, undoText);
+    m_controller->mcp()->endBatch(undoText, true);
+    if (!bad.isEmpty())
+        return bad;
+    return ok({{QStringLiteral("clip"), id},
+               {QStringLiteral("track"), ref.track},
+               {QStringLiteral("index"), ref.clip},
+               {QStringLiteral("ignoring"),
+                QJsonArray::fromStringList(m_controller->clipsIgnoringLight(ref.track, ref.clip))}});
+}
+
+QJsonObject McpDispatcher::opSetLight(const SetLightArgs &args)
+{
+    QJsonObject bad;
+    const ClipRef ref = resolveLight(clipRef(args), &bad);
+    if (!bad.isEmpty())
+        return bad;
+    const bool moves = args.position && (args.position->x || args.position->y || args.position->z);
+    if (!args.type && !args.color && !args.intensity && !args.range && !args.cone && !moves && !args.target
+        && !args.aim_at_target && !args.casts_shadow && !args.shadow_area)
+        return err("bad_args", QStringLiteral("No light fields"));
+    const double at = args.at.value_or(m_controller->playheadSeconds());
+    if (at < 0.0)
+        return err("bad_args", QStringLiteral("at must be >= 0 timeline seconds"));
+    if (bad = writeLight(ref, args, at, QStringLiteral("Set light")); !bad.isEmpty())
+        return bad;
+    QJsonObject reply{{QStringLiteral("clip"), ref.id},
+                      {QStringLiteral("track"), ref.track},
+                      {QStringLiteral("index"), ref.clip},
+                      {QStringLiteral("light"), m_controller->mcp()->lightState(ref.track, ref.clip, at)}};
+    if (args.casts_shadow || args.shadow_area)
+        reply.insert(QStringLiteral("shadow_note"), QString::fromLatin1(kSceneShadowNote));
+    return ok(reply);
+}
+
+QJsonObject McpDispatcher::opLightLookAt(const LightLookAtArgs &args)
+{
+    QJsonObject bad;
+    const ClipRef ref = resolveLight(clipRef(args), &bad);
+    if (!bad.isEmpty())
+        return bad;
+    const double at = args.at.value_or(m_controller->playheadSeconds());
+    if (at < 0.0)
+        return err("bad_args", QStringLiteral("at must be >= 0 timeline seconds"));
+    const drift::Clip &clip = m_controller->project()->tracks().at(ref.track).clips.at(ref.clip);
+    if (clip.light.type == drift::LightType::Point)
+        return err("bad_args", QStringLiteral("A point light shines every way: it has nothing to aim"));
+    QVector3D target;
+    if (bad = lightTarget(args.target, ref, at, &target); !bad.isEmpty())
+        return bad;
+    const bool keyframe = args.keyframe.value_or(false);
+    if (keyframe && (drift::secondsToUs(at) < clip.timelineStart || drift::secondsToUs(at) > clip.timelineEnd()))
+        return err("bad_args", QStringLiteral("at is outside the light clip"));
+
+    const drift::SceneCamera3d aimed = drift::aimAt(
+        drift::lightPose(clip, drift::secondsToUs(at),
+                         QSizeF(m_controller->project()->width(), m_controller->project()->height())),
+        target);
+    QList<QPair<QString, double>> writes{{QStringLiteral("rotationX"), aimed.rotationX},
+                                         {QStringLiteral("rotationY"), aimed.rotationY},
+                                         {QStringLiteral("rotation"), aimed.rotationZ}};
+    if (aimed.aimAtTarget) {
+        writes.append({{QStringLiteral("anchorX"), aimed.targetX},
+                       {QStringLiteral("anchorY"), aimed.targetY},
+                       {QStringLiteral("anchorZ"), aimed.targetZ}});
+    }
+    const QString undoText = QStringLiteral("Aim light");
+    McpController *mcp = m_controller->mcp();
+    mcp->beginBatch();
+    if (keyframe) {
+        for (const auto &[prop, value] : std::as_const(writes))
+            m_controller->setClipKeyframe(ref.track, ref.clip, prop, at, value);
+    } else {
+        QVariantMap plain;
+        for (const auto &[prop, value] : std::as_const(writes))
+            plain.insert(prop, value);
+        if (const auto set = mcp->setClipCanvas(ref.track, ref.clip, plain, at); !set) {
+            mcp->endBatch(undoText, false);
+            return err("bad_args", set.error().isEmpty() ? QStringLiteral("Light aim refused") : set.error());
+        }
+    }
+    mcp->endBatch(undoText, mcp->batchChangedProject());
+    return ok({{QStringLiteral("clip"), ref.id},
+               {QStringLiteral("track"), ref.track},
+               {QStringLiteral("index"), ref.clip},
+               {QStringLiteral("light"), mcp->lightState(ref.track, ref.clip, at)}});
+}
+
+QJsonObject McpDispatcher::opGetSceneLights(const GetSceneLightsArgs &args) const
+{
+    const double at = args.at.value_or(m_controller->playheadSeconds());
+    const QList<drift::Track> &tracks = m_controller->project()->tracks();
+    QJsonArray lights;
+    for (const drift::ActiveSceneLight &light : drift::activeSceneLights(tracks, drift::secondsToUs(at))) {
+        QJsonObject row{{QStringLiteral("clip"), tracks.at(light.track).clips.at(light.clip).id},
+                        {QStringLiteral("track"), light.track},
+                        {QStringLiteral("index"), light.clip},
+                        {QStringLiteral("light"), m_controller->mcp()->lightState(light.track, light.clip, at)},
+                        {QStringLiteral("has_shadow"), light.shadowSlot >= 0}};
+        if (light.overLimit)
+            row.insert(QStringLiteral("over_limit"), true);
+        if (light.shadowOverLimit)
+            row.insert(QStringLiteral("shadow_over_limit"), true);
+        if (const QStringList warnings = m_controller->lightWarnings(light.track, light.clip, at); !warnings.isEmpty())
+            row.insert(QStringLiteral("warnings"), QJsonArray::fromStringList(warnings));
+        if (const QJsonArray parented = transformedBy(light.track); !parented.isEmpty())
+            row.insert(QStringLiteral("parented"), parented);
+        lights.append(row);
+    }
+    return ok({{QStringLiteral("at"), at},
+               {QStringLiteral("lights"), lights},
+               {QStringLiteral("limits"), QJsonObject{{QStringLiteral("lights"), drift::kMaxSceneLights},
+                                                      {QStringLiteral("shadows"), drift::kMaxSceneShadows}}},
+               {QStringLiteral("shadow_note"), QString::fromLatin1(kSceneShadowNote)}});
 }
 
 QJsonObject McpDispatcher::opCameraMove(const CameraMoveArgs &args)

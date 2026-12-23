@@ -365,6 +365,7 @@ QString agentGuideText()
         "1. procedural_authoring_guide for the Lua API, the manifest and the shader contract.\n"
         "   Leave the script in world mode and move the view with add_camera + set_keyframes\n"
         "   (interpolation \"smooth\"); scene:camera is only for self-contained shots.\n"
+        "   add_light lights this clip together with models and 3D text.\n"
         "2. create_procedural({slug, manifest, files:{\"main.lua\", \"<n>.vert\", \"<n>.frag\"}}) - the Lua is run and\n"
         "   the shaders compiled first; fix and retry on lua_error / shader_compile_failed.\n"
         "3. evaluate_procedural({id, t}) for counts, bounds, lights and print output; update_procedural to iterate\n"

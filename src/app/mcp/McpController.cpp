@@ -74,6 +74,7 @@
 #include "engine/audio/analysis/AudioEvents.h"
 #include "engine/audio/analysis/AudioSync.h"
 #include "engine/ml/speech/transcription/WhisperTranscriber.h"
+#include "engine/render3d/scene/SceneLights.h"
 #include "app/mcp/protocol/McpJson.h"
 
 #include <QBuffer>
@@ -825,6 +826,14 @@ QVariantMap McpController::compactClip(int trackIndex, int clipIndex, bool inclu
     }
     if (clip.ignoreCamera)
         out.insert(QStringLiteral("ignoreCamera"), true);
+    if (drift::takesSceneLights(clip)) {
+        out.insert(QStringLiteral("sceneLighting"), drift::sceneLightingToString(clip.sceneLighting));
+        out.insert(QStringLiteral("castShadow"), clip.castShadow);
+    }
+    if (drift::isLightClip(clip)) {
+        out.insert(QStringLiteral("light"), lightState(trackIndex, clipIndex, at).toVariantMap());
+        return out;
+    }
     if (clip.layer3d) {
         out.insert(QStringLiteral("layer3d"), true);
         if (clip.depthOcclude)
@@ -837,6 +846,25 @@ QVariantMap McpController::compactClip(int trackIndex, int clipIndex, bool inclu
             out.insert(QStringLiteral("anchorZ"), m_app->propertyValueAt(trackIndex, clipIndex, QStringLiteral("anchorZ"), at, 0));
     }
     return out;
+}
+
+QJsonObject McpController::lightState(int trackIndex, int clipIndex, double atSeconds) const
+{
+    const drift::Clip &clip = m_app->m_project.tracks().at(trackIndex).clips.at(clipIndex);
+    const drift::ClipLight light = drift::lightFromClip(clip, drift::secondsToUs(atSeconds),
+                                                        QSizeF(m_app->m_project.width(), m_app->m_project.height()));
+    const auto vec = [](const QVector3D &v) { return QJsonArray{v.x(), v.y(), v.z()}; };
+    return {{QStringLiteral("type"), drift::lightTypeToString(light.type)},
+            {QStringLiteral("color"), light.color.name()},
+            {QStringLiteral("intensity"), light.intensity},
+            {QStringLiteral("range"), light.range},
+            {QStringLiteral("cone"), light.cone},
+            {QStringLiteral("position"), vec(light.position)},
+            {QStringLiteral("aim_at_target"), clip.aimAtTarget},
+            {QStringLiteral("target"), vec(light.target)},
+            {QStringLiteral("direction"), vec(light.direction)},
+            {QStringLiteral("casts_shadow"), light.castsShadow},
+            {QStringLiteral("shadow_area"), light.shadowArea}};
 }
 
 QJsonObject McpController::clipCrop(int trackIndex, int clipIndex) const
@@ -997,8 +1025,13 @@ QJsonObject McpController::inspect(const InspectOptions &options) const
                             if (canvas.contains(QLatin1String(key)))
                                 transform.insert(QLatin1String(key), canvas.value(QLatin1String(key)));
                         }
-                        clips.append(trimmed(mcpDetailRow(drift::appcontroller_detail::clipViewToVariant(fullClip),
-                                                                   transform, options.verbose)));
+                        QVariantMap clipMap = drift::appcontroller_detail::clipViewToVariant(fullClip);
+                        // As the light tools and set_transform name them, not as the inspector does.
+                        for (const char *key : {"light", "castShadow"}) {
+                            if (canvas.contains(QLatin1String(key)))
+                                clipMap.insert(QLatin1String(key), canvas.value(QLatin1String(key)));
+                        }
+                        clips.append(trimmed(mcpDetailRow(clipMap, transform, options.verbose)));
                     }
                 } else {
                     const QVariantMap compact = compactClip(t, c, false);
@@ -1252,6 +1285,9 @@ Expected<> McpController::setClipCanvas(int trackIndex, int clipIndex, const QVa
         {QStringLiteral("anchorY"), QStringLiteral("anchorY")},
         {QStringLiteral("anchorZ"), QStringLiteral("anchorZ")},
         {QStringLiteral("opacity"), QStringLiteral("opacity")},
+        {QStringLiteral("lightIntensity"), QStringLiteral("lightIntensity")},
+        {QStringLiteral("lightRange"), QStringLiteral("lightRange")},
+        {QStringLiteral("lightCone"), QStringLiteral("lightCone")},
     };
     // Would any of these writes become a keyframe? Only then does the time matter. Mirrors
     // keyTrackValue: a parked track takes the value on its first key whatever the time.
@@ -1311,6 +1347,11 @@ Expected<> McpController::setClipCanvas(int trackIndex, int clipIndex, const QVa
     // Same refusals as setClipIgnoreCamera: adjustment clips draw no pixels of their own.
     if (patch.contains(QStringLiteral("ignoreCamera")) && clip.type == drift::ClipType::Adjustment)
         return std::unexpected(QStringLiteral("ignore_camera is not available on adjustment clips"));
+    if ((patch.contains(QStringLiteral("sceneLighting")) || patch.contains(QStringLiteral("castShadow")))
+        && !drift::takesSceneLights(clip)) {
+        return std::unexpected(
+            QStringLiteral("scene_lighting and cast_shadow are only for model, 3D text and procedural clips"));
+    }
 
     const drift::Project before = m_app->m_project;
     // Inside the clip by the check above whenever the write keys; a constant write ignores it.
@@ -1345,6 +1386,17 @@ Expected<> McpController::setClipCanvas(int trackIndex, int clipIndex, const QVa
         const bool enable = patch.value(QStringLiteral("ignoreCamera")).toBool();
         any = any || clip.ignoreCamera != enable;
         clip.ignoreCamera = enable;
+    }
+    if (patch.contains(QStringLiteral("sceneLighting"))) {
+        const drift::SceneLighting next =
+            drift::sceneLightingFromString(patch.value(QStringLiteral("sceneLighting")).toString());
+        any = any || clip.sceneLighting != next;
+        clip.sceneLighting = next;
+    }
+    if (patch.contains(QStringLiteral("castShadow"))) {
+        const bool enable = patch.value(QStringLiteral("castShadow")).toBool();
+        any = any || clip.castShadow != enable;
+        clip.castShadow = enable;
     }
     if (blurPatch) {
         drift::ClipMotionBlur next = clip.motionBlur;
