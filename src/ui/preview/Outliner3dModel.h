@@ -12,7 +12,7 @@ class Outliner3dModel : public QAbstractListModel
 
 public:
     enum Group { Cameras, Models, Layers };
-    enum Role { GroupRole = Qt::UserRole + 1, NameRole, TrackRole, ClipRole, SelectedRole, HiddenRole };
+    enum Role { GroupRole = Qt::UserRole + 1, NameRole, TrackRole, ClipRole, SelectedRole, HiddenRole, ProceduralRole };
 
     struct Entry
     {
@@ -22,6 +22,7 @@ public:
         int clip = -1;
         bool selected = false;
         bool hidden = false;
+        bool procedural = false;
 
         bool operator==(const Entry &) const = default;
     };

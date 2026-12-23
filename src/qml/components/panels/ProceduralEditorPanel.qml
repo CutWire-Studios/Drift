@@ -11,7 +11,7 @@ PanelFrame {
     id: root
     SearchAnchor {
         searchId: "procedural-editor"
-        title: qsTr("Procedural code editor")
+        title: qsTr("3D scene code editor")
         keywords: "lua glsl shader script procedural 3d scene code edit apply"
     }
 
@@ -133,7 +133,7 @@ PanelFrame {
                 model: root.packages.map(p => p.id.startsWith("user.") ? p.name : qsTr("%1 (read-only)").arg(p.name))
                 currentIndex: root.packageIndex
                 displayText: root.packageIndex < 0 ? qsTr("Pick a package") : currentText
-                tooltip: qsTr("The package to edit. Selecting a procedural clip opens its package.")
+                tooltip: qsTr("The package to edit. Selecting a 3D scene opens its package.")
                 onActivated: root.requestOpen(root.packages[currentIndex].id)
             }
 
@@ -142,12 +142,12 @@ PanelFrame {
                 glyph: Theme.icons.plus
                 enabled: !ProceduralEditor.dirty
                 tooltip: ProceduralEditor.dirty ? qsTr("Apply or revert your edits first")
-                                                : qsTr("Create a minimal procedural package")
+                                                : qsTr("Create a minimal 3D scene package")
                 onClicked: root.creating = !root.creating
                 SearchAnchor {
                     searchId: "procedural-new"
-                    title: qsTr("New procedural package")
-                    keywords: "create template lua shader"
+                    title: qsTr("New 3D scene package")
+                    keywords: "create template lua shader procedural"
                 }
             }
 
@@ -156,12 +156,12 @@ PanelFrame {
                 text: qsTr("Duplicate to edit")
                 glyph: Theme.icons.copy
                 variant: "primary"
-                tooltip: qsTr("Copy this package to your own procedurals and edit the copy")
+                tooltip: qsTr("Copy this package to your own 3D scene packages and edit the copy")
                 onClicked: ProceduralEditor.duplicate()
                 SearchAnchor {
                     searchId: "procedural-duplicate"
-                    title: qsTr("Duplicate procedural to edit")
-                    keywords: "copy fork bundled read-only"
+                    title: qsTr("Duplicate 3D scene package to edit")
+                    keywords: "copy fork bundled read-only procedural"
                 }
             }
 
@@ -174,8 +174,8 @@ PanelFrame {
                 onClicked: root.applyEdits()
                 SearchAnchor {
                     searchId: "procedural-apply"
-                    title: qsTr("Apply procedural code")
-                    keywords: "save run validate install ctrl+s"
+                    title: qsTr("Apply 3D scene code")
+                    keywords: "save run validate install ctrl+s procedural"
                 }
             }
 
@@ -210,8 +210,8 @@ PanelFrame {
                 onClicked: root.saveToLibrary()
                 SearchAnchor {
                     searchId: "procedural-save-library"
-                    title: qsTr("Save procedural to library")
-                    keywords: "reuse share export package other projects"
+                    title: qsTr("Save 3D scene package to library")
+                    keywords: "reuse share export package other projects procedural"
                 }
             }
         }
@@ -437,8 +437,8 @@ PanelFrame {
                 onClicked: root.importFile()
                 SearchAnchor {
                     searchId: "procedural-import"
-                    title: qsTr("Import file into procedural package")
-                    keywords: "asset image texture model glb png jpg webp"
+                    title: qsTr("Import file into 3D scene package")
+                    keywords: "asset image texture model glb png jpg webp procedural"
                 }
             }
         }
@@ -570,6 +570,6 @@ PanelFrame {
         visible: !root.hasPackage
         compact: true
         title: qsTr("No package open")
-        hint: qsTr("Select a procedural clip, pick a package above, or create a new one.")
+        hint: qsTr("Select a 3D scene, pick a package above, or create a new one.")
     }
 }

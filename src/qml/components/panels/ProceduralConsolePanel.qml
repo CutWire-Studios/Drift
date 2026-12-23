@@ -9,8 +9,8 @@ PanelFrame {
     id: root
     SearchAnchor {
         searchId: "procedural-console"
-        title: qsTr("Procedural console")
-        keywords: "lua errors print log shader compile output diagnostics"
+        title: qsTr("3D scene console")
+        keywords: "lua errors print log shader compile output diagnostics procedural"
     }
 
     property bool shown: true

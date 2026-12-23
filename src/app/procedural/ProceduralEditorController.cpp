@@ -160,6 +160,28 @@ bool ProceduralEditorController::open(const QString &id)
     return loadSource(id);
 }
 
+bool ProceduralEditorController::editScene(int track, int clip)
+{
+    const QList<drift::Track> &tracks = m_app->project()->tracks();
+    if (track < 0 || track >= tracks.size() || clip < 0 || clip >= tracks.at(track).clips.size()
+        || tracks.at(track).clips.at(clip).type != drift::ClipType::Procedural)
+        return false;
+    if (tracks.at(track).locked) {
+        m_app->setLastMessage(tr("Unlock the track to edit this 3D scene."), QStringLiteral("warning"));
+        return false;
+    }
+    const QString id = tracks.at(track).clips.at(clip).procedural.packageId;
+    m_app->selectClip(track, clip);
+    if (!hasProcedural(id)) {
+        m_app->setLastMessage(tr("3D scene package \"%1\" not found.").arg(id), QStringLiteral("error"));
+        return false;
+    }
+    // The editor panel asks before it replaces unapplied edits.
+    if (id != m_id && !dirty())
+        open(id);
+    return true;
+}
+
 void ProceduralEditorController::close()
 {
     m_id.clear();

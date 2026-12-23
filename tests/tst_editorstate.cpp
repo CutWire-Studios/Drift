@@ -15,6 +15,7 @@
 #include "app/jobs/vision/SceneDetectController.h"
 #include "app/jobs/vision/SegmentationController.h"
 #include "app/jobs/vision/TrackingController.h"
+#include "app/procedural/ProceduralEditorController.h"
 #include "app/jobs/audio/TtsController.h"
 #include "app/jobs/audio/VoiceLibrary.h"
 #include "app/editor/keymap/Keymap.h"
@@ -174,6 +175,7 @@ private slots:
     void cameraGizmoMovesAndTurnsTheEye();
     void flyMovesTheCameraWhenLookingThrough();
     void outlinerListsCamerasAndFollowsSelection();
+    void editSceneOpensTheClipsPackage();
     void undoRestoresEditsMadeThroughEarlierPointers();
     void compositeClipSpeedRetimesToFit();
     void importedMediaIsCentredAndResetsToItsFit();
@@ -1422,6 +1424,45 @@ void EditorStateTest::cameraMovesThePreviewOverlayWithThePicture()
     QCOMPARE(hit.kind, QStringLiteral("image"));
     // And where it used to be is now empty canvas.
     QCOMPARE(state.preview()->clipAtCanvasPoint(restRendered.x(), restRendered.y()).track, -1);
+}
+
+void EditorStateTest::editSceneOpensTheClipsPackage()
+{
+    QStandardPaths::setTestModeEnabled(true);
+    const auto restore = qScopeGuard([] { QStandardPaths::setTestModeEnabled(false); });
+
+    AssetLibrary library;
+    AppController state(&library);
+    ProceduralEditorController editor(&state);
+    const QString scene = editor.createNew(QStringLiteral("edit_scene_a"));
+    const QString other = editor.createNew(QStringLiteral("edit_scene_b"));
+    QVERIFY(!scene.isEmpty() && !other.isEmpty());
+    state.addProceduralClip(scene, -1, 0.0, {});
+    const int track = state.selectedTrack();
+    const int clip = state.selectedClip();
+    QVERIFY(clip >= 0);
+    Outliner3dModel *outliner = state.preview()->outliner();
+    QCOMPARE(outliner->rowCount(), 1);
+    QVERIFY(outliner->data(outliner->index(0), Outliner3dModel::ProceduralRole).toBool());
+
+    state.clearSelection();
+    QVERIFY(editor.editScene(track, clip));
+    QCOMPARE(state.selectedClip(), clip);
+    QCOMPARE(editor.packageId(), scene);
+
+    QVERIFY(editor.open(other));
+    editor.setText(QStringLiteral("main.lua"), QStringLiteral("-- draft"));
+    QVERIFY(editor.editScene(track, clip));
+    QCOMPARE(editor.packageId(), other);
+    QVERIFY(editor.dirty());
+
+    QVERIFY(!editor.editScene(-1, 0));
+    state.project()->tracks()[track].locked = true;
+    QVERIFY(!editor.editScene(track, clip));
+    state.project()->tracks()[track].locked = false;
+    state.project()->tracks()[track].clips[clip].procedural.packageId = QStringLiteral("user.gone");
+    QVERIFY(!editor.editScene(track, clip));
+    QCOMPARE(editor.packageId(), other);
 }
 
 void EditorStateTest::outlinerListsCamerasAndFollowsSelection()
