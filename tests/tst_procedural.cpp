@@ -160,6 +160,61 @@ private slots:
         QVERIFY2(!s.ok(), "pcall must not swallow the memory limit");
     }
 
+    void limitErrorsNameTheLine()
+    {
+        ProceduralBudgets b = ProceduralBudgets::forPlatform();
+        b.maxVertices = 1000;
+        b.maxWork = 100000;
+        b.luaMemoryBytes = 8u * 1024u * 1024u;
+        b.deadlineMs = 1000;
+        const auto trace = [&](const std::string &source) {
+            const ProceduralScene s = run(source.c_str(), b);
+            return s.ok() ? QString("no error") : errorsOf(s);
+        };
+        const auto names = [&](const std::string &source, const char *reason, std::vector<const char *> lines) {
+            const QString error = trace(source);
+            bool ok = error.startsWith(reason) && error.contains("stack traceback:");
+            qsizetype at = 0;
+            for (const char *line : lines) {
+                at = error.indexOf(line, at);
+                ok = ok && at >= 0;
+            }
+            QVERIFY2(ok, qPrintable(QString::fromStdString(source) + "\n -> " + error));
+        };
+        names("local function build()\n  return geo.sphere(1, 64, 64)\nend\nbuild()", "vertex budget exceeded",
+              {"[C]: in ", "main.lua:2: in ", "main.lua:4: in main chunk"});
+        names("\nfor i = 1, 9 do\n  scene:add(geo.sphere(1, 16, 16), 'a')\nend", "vertex budget exceeded", {"in method 'add'", "main.lua:3:"});
+        names("\npcall(function()\n  geo.sphere(1, 64, 64)\nend)", "vertex budget exceeded", {"main.lua:3:", "main.lua:2:"});
+        names("local x = buf.new('float', 900)\nfor i = 1, 1000 do\n  x = x:add(1)\nend", "work budget exceeded", {"main.lua:3:"});
+        names("local function spin()\n  while true do end\nend\nspin()", "script exceeded the time limit", {"main.lua:2:", "main.lua:4:"});
+        names("\nwhile true do pcall(function() while true do end end) end", "script exceeded the time limit", {"main.lua:2:"});
+        names("local keep = {}\nfor i = 1, 1e9 do\n  keep = {keep, i}\nend", "script exceeded the memory limit", {"main.lua:3:"});
+        names("local keep = {}\npcall(function()\n  while true do keep = {keep} end\nend)", "script exceeded the memory limit", {"main.lua:3:"});
+
+        // A deep stack and a long name cost neither time nor a long message.
+        const auto t0 = std::chrono::steady_clock::now();
+        const QString deep = trace("local function f(n) if n == 0 then geo.sphere(1, 64, 64) end return (f(n - 1)) end f(20000)");
+        const QString cut = trace("local function f(n) if n == 0 then geo.sphere(1, 64, 64) end return (f(n - 1)) end\nf(40)");
+        const QString named = trace("local t = {[string.rep('x', 100000)] = function() while true do end end}\nfor k, v in pairs(t) do t[k]() end");
+        QVERIFY(std::chrono::steady_clock::now() - t0 < std::chrono::seconds(5));
+        for (const QString &error : {deep, cut, named})
+            QVERIFY2(error.contains("main.lua:1:") && error.size() < 2000, qPrintable(error.left(2000)));
+        QVERIFY2(cut.contains("...") && cut.contains("main.lua:2: in main chunk"), qPrintable(cut));
+    }
+
+    void memoryStaysWithinTheReserve()
+    {
+        ProceduralBudgets b = ProceduralBudgets::forPlatform();
+        b.luaMemoryBytes = 8u * 1024u * 1024u;
+        for (const char *source : {"local keep = {} while true do keep = {keep} end", "local s = 'x' while true do s = s .. s end",
+                                   "local t = {} while true do t[#t + 1] = string.rep('x', 5000, tostring(#t)) end",
+                                   "while true do pcall(string.rep, 'x', 1e8) end"}) {
+            const ProceduralScene s = run(source, b);
+            QVERIFY2(!s.ok() && errorsOf(s).contains("memory limit"), qPrintable(errorsOf(s)));
+            QVERIFY2(s.stats.luaBytesPeak <= 9u * 1024u * 1024u, source);
+        }
+    }
+
     void infiniteLoopHitsDeadline()
     {
         ProceduralBudgets b = ProceduralBudgets::forPlatform();

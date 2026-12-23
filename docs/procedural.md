@@ -345,7 +345,7 @@ Going over a budget gives an error scene: the clip renders nothing, and the erro
 - Vertices and instances are summed over every `scene:add`, so a mesh added twice (say, for a reflection) counts twice. The manifest's `maxVertices` / `maxInstances` can only lower them.
 - Time limit: 250 ms per evaluation in preview, 5 s in export. The check runs every 1000 VM instructions, so the limit cannot be caught with `pcall`. A pathological `string.find` pattern is the one thing it cannot interrupt.
 - Work limit: the elements touched by native operations and `:map` callbacks are counted against a per-frame allowance of 16 times the vertex budget. A loop that creates many individually legal meshes still stops.
-- Budget, deadline and memory errors abort the script and cannot be swallowed by `pcall`.
+- Budget, deadline and memory errors abort the script and cannot be swallowed by `pcall`. They come with a traceback, so they name the line of `main.lua` that went over. For the time limit that is the line the script had reached, not the slow one. A memory error has no line when a single large allocation (a huge `string.rep`, a table doubling its size) went over.
 - Lights: up to 32 may be created, 8 are drawn. `print` keeps the last 200 lines.
 
 ## Determinism

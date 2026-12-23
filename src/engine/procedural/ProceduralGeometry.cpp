@@ -217,7 +217,7 @@ GeoState *geo(lua_State *L)
 {
     const char *msg = lua_pushfstring(L, "%s budget exceeded (%I of %I)", what, lua_Integer(have), lua_Integer(limit));
     if (LuaSandbox *sb = LuaSandbox::from(L))
-        sb->abort(msg);
+        sb->abort(L, msg);
     for (;;)
         lua_error(L);
 }
