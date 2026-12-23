@@ -1575,6 +1575,7 @@ target_link_libraries(driftapp PUBLIC
     driftcore
     driftengine
     driftforge
+    driftscenegraph
     driftsurfaces
 )
 if(ANDROID)
@@ -2063,6 +2064,10 @@ target_sources(driftapp PRIVATE
     src/app/procedural/ProceduralEditorController.cpp
     src/app/procedural/ProceduralHighlighter.h
     src/app/procedural/ProceduralHighlighter.cpp
+    src/app/scenegraph/SceneGraphService.h
+    src/app/scenegraph/SceneGraphService.cpp
+    src/app/scenegraph/SceneGraphSession.h
+    src/app/scenegraph/SceneGraphSession.cpp
     src/app/mcp/tools/McpMarket.cpp
 )
 

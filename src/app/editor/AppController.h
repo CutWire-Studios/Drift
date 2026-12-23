@@ -100,6 +100,10 @@ class QTimer;
 class AddonManager;
 class JobRegistry;
 
+namespace drift::scenegraph {
+class SceneGraphService;
+}
+
 namespace drift {
 struct MediaEditSpec;
 struct EffectStackPreset;
@@ -643,6 +647,8 @@ public:
     FaceTrackingController *faces() const { return m_faces; }
     StabilizeController *stabilize() const { return m_stabilize; }
     CommandBarController *commandBar() const { return m_commandBar; }
+    // Null only while this object is built and torn down.
+    drift::scenegraph::SceneGraphService *sceneGraph() const { return m_sceneGraph; }
     TrackingController *tracking() const { return m_tracking; }
     TtsController *tts() const { return m_tts; }
     VoiceLibrary *voices() const { return m_voices; }
@@ -3241,6 +3247,7 @@ protected:
     FaceTrackingController *m_faces = nullptr;
     StabilizeController *m_stabilize = nullptr;
     CommandBarController *m_commandBar = nullptr;
+    drift::scenegraph::SceneGraphService *m_sceneGraph = nullptr;
     TrackingController *m_tracking = nullptr;
     MediaBinController *m_bin = nullptr;
     SourceLabController *m_sourceLab = nullptr;
