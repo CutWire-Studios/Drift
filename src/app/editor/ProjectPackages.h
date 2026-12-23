@@ -35,7 +35,7 @@ public:
     // they belong and continues there. The old folder keeps its copy. `folder` is empty for
     // anything but a project folder. On failure the packages stay where they were.
     [[nodiscard]] Expected<> relocate(const QString &id, const QString &folder);
-    // The project took another id where it is (an undo across a Save As).
+    // The project took another id where it is (project.json edited on disk).
     void followId(const QString &id);
 
 private:

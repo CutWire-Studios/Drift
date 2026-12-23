@@ -1,6 +1,7 @@
 #include "engine/packages/procedurals/ProceduralCatalog.h"
 
 #include "engine/packages/procedurals/ProceduralPackageStore.h"
+#include "engine/packages/procedurals/ProceduralTrust.h"
 
 #include <QDir>
 #include <QHash>
@@ -40,6 +41,7 @@ struct Catalog
 struct ProjectCatalog
 {
     QString root;
+    bool runUnaccepted = false;
     bool pinned = false; // never scanned again
     Catalog merged; // the project's packages, then the library's it does not replace
 };
@@ -62,6 +64,31 @@ const Catalog &libraryLocked()
     return g_library;
 }
 
+// Accepted earlier, or a copy of what the library already runs.
+bool acceptedLocked(const drift::ProceduralPackage &package)
+{
+    if (ProceduralTrust::isTrusted(package.contentHash))
+        return true;
+    const drift::ProceduralPackage library = libraryLocked().find(package.id);
+    if (!library.valid
+        || ProceduralPackageLoader::loadPackage(library.packageDir, nullptr, {}, /*hashContent=*/true).contentHash
+            != package.contentHash)
+        return false;
+    // Remembered, or the project's copy would be withheld once the library's changes or goes.
+    ProceduralTrust::trust({package.contentHash});
+    return true;
+}
+
+void withholdCode(drift::ProceduralPackage *package)
+{
+    package->codeWithheld = true;
+    package->luaSource.clear();
+    for (drift::ProceduralShaderPair &pair : package->shaders)
+        pair = {};
+    // The scene, shader and bake caches must not take the two for one package.
+    package->sourceHash.prepend(QLatin1String("withheld:"));
+}
+
 const Catalog &catalogLocked(const QString &projectId)
 {
     auto it = g_projects.find(projectId);
@@ -74,8 +101,20 @@ const Catalog &catalogLocked(const QString &projectId)
 
     QList<drift::ProceduralPackage> list = ProceduralPackageStore::loadProjectPackages(it->root);
     QSet<QString> own;
-    for (const drift::ProceduralPackage &package : std::as_const(list))
+    QStringList unaccepted;
+    for (drift::ProceduralPackage &package : list) {
         own.insert(package.id);
+        if (acceptedLocked(package))
+            continue;
+        if (it->runUnaccepted)
+            unaccepted.append(package.id);
+        else
+            withholdCode(&package);
+    }
+    if (!unaccepted.isEmpty()) {
+        qWarning("Running 3D scene code from the project that has not been accepted on this device: %s",
+                 qPrintable(unaccepted.join(QLatin1String(", "))));
+    }
     for (const drift::ProceduralPackage &package : libraryLocked().packages) {
         if (!own.contains(package.id))
             list.append(package);
@@ -84,10 +123,21 @@ const Catalog &catalogLocked(const QString &projectId)
     return it->merged;
 }
 
-void registerLocked(const QString &projectId, const QString &root)
+QList<drift::ProceduralPackage> withheldLocked(const QString &projectId)
+{
+    QList<drift::ProceduralPackage> out;
+    for (const drift::ProceduralPackage &package : catalogLocked(projectId).packages) {
+        if (package.codeWithheld)
+            out.append(package);
+    }
+    return out;
+}
+
+void registerLocked(const QString &projectId, const QString &root, bool runUnaccepted)
 {
     ProjectCatalog &project = g_projects[projectId];
     project.root = root;
+    project.runUnaccepted = runUnaccepted;
     project.merged.scanned = false;
 }
 
@@ -117,7 +167,7 @@ bool replaceProceduralPackage(const drift::ProceduralPackage &package)
     const auto current = std::find_if(list.begin(), list.end(), [&](const drift::ProceduralPackage &own) {
         return own.id == package.id && QDir::cleanPath(own.packageDir) == dir;
     });
-    if (current == list.end())
+    if (current == list.end() || current->codeWithheld)
         return false;
     *current = package;
     project->merged.set(list);
@@ -139,12 +189,12 @@ ProceduralCatalogPin::~ProceduralCatalogPin()
     unregisterProceduralProject(m_id);
 }
 
-void registerProceduralProject(const QString &projectId, const QString &root)
+void registerProceduralProject(const QString &projectId, const QString &root, bool runUnaccepted)
 {
     if (projectId.isEmpty())
         return;
     QMutexLocker lock(&g_mutex);
-    registerLocked(projectId, root);
+    registerLocked(projectId, root, runUnaccepted);
 }
 
 void unregisterProceduralProject(const QString &projectId)
@@ -157,7 +207,7 @@ void setActiveProceduralProject(const QString &projectId, const QString &root)
 {
     QMutexLocker lock(&g_mutex);
     if (!projectId.isEmpty())
-        registerLocked(projectId, root);
+        registerLocked(projectId, root, false);
     g_activeProject = projectId;
 }
 
@@ -171,6 +221,41 @@ QString activeProceduralRoot()
 {
     QMutexLocker lock(&g_mutex);
     return g_projects.value(g_activeProject).root;
+}
+
+QList<drift::ProceduralPackage> withheldProcedurals()
+{
+    QMutexLocker lock(&g_mutex);
+    return withheldLocked(g_activeProject);
+}
+
+QList<drift::ProceduralPackage> withheldProcedurals(const QString &projectId)
+{
+    QMutexLocker lock(&g_mutex);
+    return withheldLocked(projectId);
+}
+
+bool hasWithheldProcedurals(const QString &root)
+{
+    QMutexLocker lock(&g_mutex);
+    const QList<drift::ProceduralPackage> packages = ProceduralPackageStore::loadProjectPackages(root);
+    return std::any_of(packages.cbegin(), packages.cend(),
+                       [](const drift::ProceduralPackage &package) { return !acceptedLocked(package); });
+}
+
+void acceptWithheldProcedurals()
+{
+    QMutexLocker lock(&g_mutex);
+    QStringList hashes;
+    for (const drift::ProceduralPackage &package : withheldLocked(g_activeProject))
+        hashes.append(package.contentHash);
+    if (hashes.isEmpty())
+        return;
+    ProceduralTrust::trust(hashes);
+    for (ProjectCatalog &project : g_projects) {
+        if (!project.pinned)
+            project.merged.scanned = false;
+    }
 }
 
 const QList<drift::ProceduralPackage> proceduralCatalog()

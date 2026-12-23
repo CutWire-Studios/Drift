@@ -42,7 +42,8 @@ public:
         bool ok = false;
         // Empty on success. Else one of: bad_args, exists, not_found, not_user_procedural, io_error,
         // bad_manifest, bad_asset, lua_error, shader_compile_failed, graph_scene (update: that part of
-        // the package is made by its scene graph).
+        // the package is made by its scene graph), untrusted_scene_code (the package came with the
+        // project and its code has not been accepted on this device).
         QString code;
         QString message;
         QString id;         // user.<slug>

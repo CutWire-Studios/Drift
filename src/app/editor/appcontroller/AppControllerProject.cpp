@@ -26,6 +26,8 @@
 #include "engine/gpu/GlRuntime.h"
 #include "playback/stats/PlaybackDiagnostics.h"
 #include "engine/packages/assets/StickerCatalog.h"
+#include "engine/packages/procedurals/ProceduralCatalog.h"
+#include "engine/packages/procedurals/ProceduralPackageStore.h"
 #ifdef DRIFT_WITH_SKIA
 #include "engine/render2d/text/SkiaTextPainter.h"
 #endif
@@ -711,6 +713,15 @@ void AppController::captureCurrentFrame(const QUrl &outputUrl, bool copyToClipbo
         return;
     }
 
+    m_sceneGraph->flush(); // before the check: it can find that files were changed outside Drift
+    if (ProceduralPackageStore::drawsWithheldCode(m_project.exportView(m_project.activeSequenceId()), m_playheadUs,
+                                                  m_playheadUs + 1)) {
+        m_projectFile->showSceneCodeNotice();
+        setLastMessage(Exporter::sceneCodeMessage(), QStringLiteral("error"));
+        emit imageExportFinished(false);
+        return;
+    }
+
     QString outputPath;
     bool disposable = false;
     if (!copyToClipboard) {
@@ -739,7 +750,6 @@ void AppController::captureCurrentFrame(const QUrl &outputUrl, bool copyToClipbo
     emit imageExportInProgressChanged();
     setLastMessage(copyToClipboard ? tr("Copying current frame…") : tr("Saving current frame…"));
 
-    m_sceneGraph->flush();
     const drift::TimeUs playheadUs = m_playheadUs;
     // The timeline on screen (an open composite included), seen as an export sees it: review
     // tracks marked excludeFromExport stay out of the image.
@@ -846,11 +856,26 @@ QList<QPair<drift::TimeUs, drift::TimeUs>> AppController::exportReviewSpans() co
     return reviewSpans;
 }
 
+bool AppController::exportNeedsSceneCode(const drift::ExportOptions &settings) const
+{
+    if (withheldProcedurals().isEmpty() || !m_project.hasSequence(settings.sequenceId))
+        return false;
+    return Exporter::needsSceneCode(m_project.exportView(settings.sequenceId), exportSettingsOf(settings));
+}
+
 void AppController::exportWithSettings(const QUrl &outputUrl, const drift::ExportOptions &settings,
                                        bool rememberChoice)
 {
     if (!m_project.hasSequence(settings.sequenceId)) {
         setLastMessage(tr("The timeline to export is no longer in the project"), QStringLiteral("error"));
+        emit exportFinished(false);
+        return;
+    }
+
+    m_sceneGraph->flush(); // before the check: it can find that files were changed outside Drift
+    if (exportNeedsSceneCode(settings)) {
+        m_projectFile->showSceneCodeNotice();
+        setLastMessage(Exporter::sceneCodeMessage(), QStringLiteral("error"));
         emit exportFinished(false);
         return;
     }
@@ -913,7 +938,6 @@ void AppController::exportWithSettings(const QUrl &outputUrl, const drift::Expor
     emit exportInProgressChanged();
     setLastMessage(tr("Exporting…"));
 
-    m_sceneGraph->flush();
     // Snapshot the project so edits during export can't race the encoder. The timeline is the
     // one the settings name, whichever tab is open.
     // Review tracks (excludeFromExport) are hidden and muted in what gets rendered.

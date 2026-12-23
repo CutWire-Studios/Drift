@@ -255,6 +255,10 @@ std::shared_ptr<const ProceduralRequest> makeProceduralRequest(const BuildInput 
         report(input.clipId, input.source.packageId, nullptr, why.toStdString());
         return nullptr;
     }
+    if (pkg.codeWithheld) {
+        report(input.clipId, input.source.packageId, nullptr, "this 3D scene's code is waiting for permission to run");
+        return nullptr;
+    }
 
     QMap<QString, QVariant> values;
     ProceduralEvalRequest eval = makeEvalRequest(pkg, input.source.parameters, input.sourceTimeUs,

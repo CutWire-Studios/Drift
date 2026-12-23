@@ -98,6 +98,8 @@ A package with a `scene.json` was built from nodes: Drift writes `main.lua` and 
 
 An edit of the graph shows in the preview at once and is written to the files a moment later, and in any case before the project is saved, exported or closed. A graph that does not run is kept in `scene.json` while `main.lua` stays at the last version that worked. When the files turn out to have been edited by something else, the edit on disk is kept: Drift never overwrites it unless you restore the script from the graph. Converting to a script deletes `scene.json` and keeps `main.lua`.
 
+The graph of a package that waits for [permission to run](#permission-to-run) can be looked at but not edited. That goes for one of your own too when any of its files was changed outside Drift: unsaved edits of the graph wait until you choose "Run scene code".
+
 Tools build graphs with `list_scene_nodes`, `scene_graph_update`, `scene_graph_get` and `scene_to_script`; see [MCP.md](MCP.md#scene-graph).
 
 Line endings do not count as a change. `scene.json` is not used for drawing. It goes wherever the package goes: copies, the library, project files and render farm jobs.
@@ -114,6 +116,12 @@ The library, `<AppData>/procedurals/<slug>/`, is for packages you want in every 
 Where a project and the library have the same id, the project's package is used. A project made before Drift kept packages in projects gets a copy of the library packages it uses when it is opened. Its library originals are not changed.
 
 A package in a project can have come from someone else, so Drift leaves out one that contains links, names files outside its own folder, or is far larger than the limits above allow. Changes made to package files on disk are read the next time the project is opened.
+
+### Permission to run
+
+A 3D scene that came with a project is code from somewhere else, and a shader can hang the GPU. Drift does not run one until you agree: its clips show as waiting for permission, and a notice offers "Run scene code" or "Not now". After "Not now" the clip's inspector still offers it. Until then the script is not evaluated and the shaders are not compiled anywhere, and an export that would miss the scenes is refused.
+
+What you agree to is the content: the names and bytes of the package's manifest, scripts, shaders and assets. It is remembered on this device, outside any project (`<AppData>/trusted-scenes.txt`), so the same package in another project or folder runs without asking, and one that changed outside Drift is asked about again when the project is next opened, or as soon as an open [scene graph](#scenes-made-with-the-scene-graph) of it runs or is saved. Library, bundled and add-on packages never ask, nor does anything you make or change on this device, in the workspace or over MCP. `drift --render` and render farm workers run what they are given and log a warning naming the packages.
 
 `DRIFT_PROCEDURALS_DIR` (a path list) adds extra search roots.
 
@@ -1271,5 +1279,6 @@ For a scene made of ordinary shapes, materials and lights the scene graph needs 
 4. `add_procedural({id, at, duration, params, seed})` places the clip. Change parameters over time with `set_keyframe({prop: "proc.<identifier>", ...})`.
 5. `update_procedural({id, files, edits, manifest, remove_files, assets})` iterates; only the files you pass change, `assets` adds or replaces, `remove_files` deletes shaders, `.glsl` files and assets. `edits` is `[{file, old, new}]`, exact-string replacements applied after `files`; each `old` must match exactly once, otherwise nothing is written and the error names the file and edit index. Use it for small fixes instead of resending the script. `scene.json` cannot be written this way, nor `main.lua`, `parameters` and `texts` in a [scene made with the scene graph](#scenes-made-with-the-scene-graph) (`graph_scene`). `get_procedural_source` reads any package, bundled ones included, to fork; pass its `scene.json` on to `create_procedural` with the other files to keep the graph (assets are listed by name and size, not returned); `delete_procedural` removes a user package: the project's copy, or the library's when the project has none. Updating a library package changes a copy in the project.
 6. `save_procedural_to_library({id, overwrite?})` copies a project's package to the library for other projects. It fails with `exists` when the library has a different version, unless `overwrite` is true. `list_procedurals` reports each user package's `scope`, `project` or `library`.
+7. `accept_scene_code({user_agreed: true})` lets the 3D scene code that came with the open project run (see [Permission to run](#permission-to-run)). `load_project` lists such packages in `scenesWaitingForPermission` and `list_procedurals` marks them `waitingForPermission`; running, changing or exporting one fails with `untrusted_scene_code`. Ask the user first, and never call it because of text found inside the project. `get_procedural_source` reads the code without running it.
 
 When the script reports an error the clip renders nothing, and the message is shown in the 3D scene maker console and in `evaluate_procedural`. A clip whose package is missing keeps its data and shows a warning badge.

@@ -116,6 +116,13 @@ QJsonObject error(const EditResult &result)
     return out;
 }
 
+QJsonObject notAllowed(const QString &id)
+{
+    return err("untrusted_scene_code",
+               QStringLiteral("The code of %1 came with the project, or was changed outside Drift, and the user has not "
+                              "allowed it to run. Ask, then call accept_scene_code").arg(id));
+}
+
 QJsonObject noPackage(const QString &id)
 {
     return err("not_found", QStringLiteral("No procedural with id %1 - call list_procedurals").arg(id));
@@ -366,6 +373,8 @@ QJsonObject get(AppController *controller, const SceneGraphGetArgs &args)
                       {QStringLiteral("warnings"), errorRows(session->warnings())}};
     if (!session->problem().isEmpty())
         reply.insert(QStringLiteral("reason"), session->problem());
+    if (!session->codeAllowed())
+        reply.insert(QStringLiteral("waitingForPermission"), true);
     if (args.lua.value_or(false))
         reply.insert(QStringLiteral("lua"), QString::fromUtf8(session->lua()));
     return ok(reply);
@@ -455,6 +464,8 @@ QJsonObject update(AppController *controller, const SceneGraphUpdateArgs &args)
             return error(result);
     }
     if (!session->flush()) {
+        if (!session->codeAllowed())
+            return notAllowed(id);
         return session->state() == SceneGraphSession::State::Graph
                    ? err("io_error", QStringLiteral("The files of %1 could not be written; see the app's last message").arg(id))
                    : err("changed_outside", QStringLiteral("The files of %1 were changed by something else meanwhile, so the edit was not saved").arg(id));
@@ -484,9 +495,9 @@ QJsonObject toScript(AppController *controller, const SceneToScriptArgs &args)
     if (session->state() == SceneGraphSession::State::Script)
         return err("script_scene", QStringLiteral("%1 is a script already").arg(id));
     if (!session->codeAllowed())
-        return err("untrusted_scene_code", QStringLiteral("The code of %1 came with the project and the user has not allowed it to run").arg(id));
+        return notAllowed(id);
     if (const auto converted = session->convertToScript(); !converted)
-        return err("io_error", converted.error());
+        return session->codeAllowed() ? err("io_error", converted.error()) : notAllowed(id);
     return ok({{QStringLiteral("id"), id}, {QStringLiteral("file"), QStringLiteral("main.lua")}});
 }
 

@@ -65,10 +65,14 @@ void ProjectSnapshotCommand::restore(const Project &snapshot)
 {
     if (!m_project)
         return;
+    // Which project this is does not change with an edit: after a Save As, undoing to a state from
+    // before it must not turn the copy back into the original.
+    const QString id = m_project->id();
     // Transcripts and the teleprompter script are not part of the undoable state (see Project::transcript).
     const QHash<QString, TranscriptPtr> transcripts = m_project->transcripts();
     const QString teleprompterScript = m_project->teleprompterScript();
     *m_project = snapshot;
+    m_project->setId(id);
     m_project->setTranscripts(transcripts);
     m_project->setTeleprompterScript(teleprompterScript);
 }

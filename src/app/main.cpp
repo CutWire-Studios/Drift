@@ -1049,6 +1049,8 @@ static int runDrift(int argc, char *argv[])
             return drift::mcp::ChapterQueueResult{.jobIds = summary.jobIds, .error = summary.error};
         });
     renderQueue.setSnapshotProvider([&editorState] { return editorState.exportSnapshotJson(); });
+    QObject::connect(&renderQueue, &drift::farm::RenderQueue::sceneCodeRefused, editorState.projectFile(),
+                     &ProjectFileController::showSceneCodeNotice);
 #endif
     drift::PointerDevices pointerDevices;
     drift::PointerLock pointerLock;

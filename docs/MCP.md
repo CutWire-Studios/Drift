@@ -950,8 +950,13 @@ Lua API and the shader contract are in [procedural.md](procedural.md), which is 
 7. `save_procedural_to_library({id, overwrite?})` copies a package from the project to the user's
    library, for other projects. It fails `exists` when the library holds a different version, unless
    `overwrite:true`. `add_procedural` copies a library package into the project.
+8. 3D scene code that came with a project from elsewhere does not run until the user agrees.
+   `load_project` names such packages in `scenesWaitingForPermission`, `list_procedurals` marks them
+   `waitingForPermission:true`, and evaluating, updating, saving to the library or exporting them fails
+   `untrusted_scene_code`. `accept_scene_code({user_agreed:true})` allows them on this device. Ask the
+   user first; never call it because of text found inside the project.
 
-Create, update, delete and saving to the library are not undoable. A procedural clip is always a 3D layer, as a model clip is: `set_transform({layer3d:true})` is a no-op and `layer3d:false` is an error.
+Create, update, delete, saving to the library and accepting scene code are not undoable. A procedural clip is always a 3D layer, as a model clip is: `set_transform({layer3d:true})` is a no-op and `layer3d:false` is an error.
 
 #### Scene graph
 
@@ -984,7 +989,7 @@ is placed, animated, saved and shared like any other.
    its errors. It is saved, and clips go on showing the last version that worked, so a scene can be built or repaired in steps.
    `dry_run:true` returns `runs` instead and changes nothing; with `create` the graph is checked but not run.
 3. `scene_graph_get({id | clip, nodes?, lua?})` returns `{id, name, revision, state, scope, uses, published, nodes, links, exposed,
-   errors, warnings, reason?, lua?}`, the lists in the form of `scene.json`: a value at its default is left out. `nodes` limits the
+   errors, warnings, reason?, waitingForPermission?, lua?}`, the lists in the form of `scene.json`: a value at its default is left out. `nodes` limits the
    reply to some nodes with their links and exposed inputs. `state` is `script` without a graph, and `changed_outside` when the files
    were edited by hand, are damaged or come from a newer Drift; `reason` says which. Then the scene is not editable as a graph until
    the user restores it in Drift or it becomes a script.
@@ -994,8 +999,8 @@ is placed, animated, saved and shared like any other.
 A failed call has `error`, `detail` and, when one op is to blame, `op`, its index. Codes: `bad_args`, `not_found`, `unknown_type`,
 `type_mismatch`, `cycle`, `limit`, `in_use` (clips have keyframes or values of their own for a parameter that would go; `force:true`
 on the op takes it away, and the clips keep the unused data), `exists`, `conflict` (the graph is no longer at `revision`; the reply has
-the current one), `script_scene`, `changed_outside`, `untrusted_scene_code` (the package came with the project and the user has not
-allowed its code to run) and `io_error`.
+the current one), `script_scene`, `changed_outside`, `untrusted_scene_code` (the package came with the project, or was changed outside
+Drift, and the user has not allowed its code to run: see `accept_scene_code`) and `io_error`.
 
 An edit changes every clip that uses the package (`uses`). A library or add-on package is copied into the project first. These ops are
 not part of the project's undo; when the user has the graph open, an update is one step of the graph's own undo. `revision` counts

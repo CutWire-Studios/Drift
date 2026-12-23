@@ -178,6 +178,7 @@ QStringList undoExemptOps()
         QStringLiteral("create_procedural"),   QStringLiteral("update_procedural"),
         QStringLiteral("delete_procedural"),   QStringLiteral("save_procedural_to_library"),
         QStringLiteral("scene_graph_update"),  QStringLiteral("scene_to_script"),
+        QStringLiteral("accept_scene_code"),
         QStringLiteral("set_acceleration"),    QStringLiteral("switch_angle"),
         QStringLiteral("end_multicam"),
         // Background work and stored analysis: nothing on the timeline changes.

@@ -26,13 +26,27 @@ drift::ProceduralPackage libraryProceduralForId(const QString &id);
 
 // The folder project `projectId` carries its packages in; it need not exist yet. The registration
 // outlives the project being open, so an export still running keeps drawing its own packages.
-void registerProceduralProject(const QString &projectId, const QString &root);
+//
+// A project's package whose content this device has not accepted (ProceduralTrust) comes out of the
+// catalog with codeWithheld set and without its Lua and shaders, so no caller can run them. With
+// `runUnaccepted` they are kept, and named in one warning: for a render someone started by hand.
+void registerProceduralProject(const QString &projectId, const QString &root, bool runUnaccepted = false);
 void unregisterProceduralProject(const QString &projectId);
 // Registers it and makes it the open project; an empty id leaves none open.
 void setActiveProceduralProject(const QString &projectId, const QString &root);
 QString activeProceduralProject();
 // The open project's package folder, empty when none is open.
 QString activeProceduralRoot();
+
+// The packages with codeWithheld set, of the open project or of `projectId`.
+QList<drift::ProceduralPackage> withheldProcedurals();
+QList<drift::ProceduralPackage> withheldProcedurals(const QString &projectId);
+// Accepts what withheldProcedurals() lists for the open project, for this device, and has the
+// projects rescanned. Content that changed on disk since it was listed is not covered.
+void acceptWithheldProcedurals();
+
+// Whether a package in `root`, the package folder of any project, would come out withheld.
+bool hasWithheldProcedurals(const QString &root);
 
 // Shows `package` in place of the open project's own package with that id, without reading or writing
 // any file: how an edit reaches the preview before it is saved. Load it with
@@ -45,7 +59,7 @@ QString activeProceduralRoot();
 //
 // False, with nothing changed, when the package is invalid or the open project has none in that folder
 // under that id. So an edit that arrives after a project switch goes nowhere, and a library package has
-// to be copied into the project first.
+// to be copied into the project first. Also false while that package has codeWithheld set.
 bool replaceProceduralPackage(const drift::ProceduralPackage &package);
 
 // What `projectId` sees now, live edits included, kept under an id of its own while this object lives:

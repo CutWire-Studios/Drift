@@ -363,7 +363,20 @@ ThemedDialog {
         return s
     }
 
-    onAccepted: {
+    // `next` runs once the 3D scene code the export needs may run; "Not now" drops it.
+    property var sceneCodeNext: null
+    function withSceneCode(next) {
+        if (EditorState.exportNeedsSceneCode(buildSettings())) {
+            sceneCodeNext = next
+            sceneCodeDialog.open()
+            return
+        }
+        next()
+    }
+
+    onAccepted: withSceneCode(checkBakes)
+
+    function checkBakes() {
         if (useBakes && exportsMainTimeline && !isAudioOnly && !isGifExport) {
             const wholeRange = !(exportWorkAreaOnly && EditorState.workAreaActive && exportsOpenTimeline)
             staleBakes = EditorState.bakes.staleBakesIn(
@@ -448,9 +461,49 @@ ThemedDialog {
     }
     onExtraClicked: (id) => {
         if (id === "queue_chapters")
-            queueChapters("local")
+            withSceneCode(() => queueChapters("local"))
         else
-            queueExport(id === "farm" ? "farm" : "local")
+            withSceneCode(() => queueExport(id === "farm" ? "farm" : "local"))
+    }
+
+    ThemedDialog {
+        id: sceneCodeDialog
+        title: qsTr("3D scenes are waiting for permission")
+        preferredWidth: Theme.dialogWidthSm
+        showFooter: false
+        acceptOnReturn: false
+
+        contentItem: Column {
+            width: parent ? parent.width : Theme.dialogWidthSm
+            spacing: Theme.spacingXl
+
+            ThemedLabel {
+                width: parent.width
+                size: "sm"
+                tone: "default"
+                text: qsTr("This project contains 3D scene code that hasn’t run on this device, and the export would miss those scenes. Run it only if you trust where the project came from.")
+            }
+
+            Flow {
+                width: parent.width
+                spacing: Theme.spacingMd
+
+                ThemedButton {
+                    variant: "primary"
+                    text: qsTr("Run scene code")
+                    onClicked: {
+                        sceneCodeDialog.close()
+                        EditorState.projectFile.acceptSceneCode()
+                        root.sceneCodeNext()
+                    }
+                }
+                ThemedButton {
+                    variant: "ghost"
+                    text: qsTr("Not now")
+                    onClicked: sceneCodeDialog.close()
+                }
+            }
+        }
     }
 
     ThemedDialog {

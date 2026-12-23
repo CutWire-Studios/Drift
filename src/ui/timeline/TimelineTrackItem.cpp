@@ -1342,6 +1342,8 @@ void TimelineTrackItem::appendClip(int index, const QRectF &baseRect, bool selec
             drawBadge(s.missing, s.missingTooltip);
         if (row.packageMissing)
             drawBadge(s.missing, tr("3D scene package not found. The clip renders nothing until it is installed again."));
+        if (row.codeWithheld)
+            drawBadge(s.warning, tr("Waiting for permission to run this 3D scene’s code. Select the clip to allow it."));
 
         const double nameRoom = std::max(0.0, rowLeft + rowWidth - x - pillsWidth);
         const QString name = tinyMetrics.elidedText(row.name, Qt::ElideRight, nameRoom);

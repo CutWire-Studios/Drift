@@ -1259,6 +1259,7 @@ ClipView AppController::clipToView(const drift::Clip &clip, const drift::Clip *v
         for (auto it = clip.procedural.parameters.constBegin(); it != clip.procedural.parameters.constEnd(); ++it)
             view.procedural.parameters.append({it.key(), it.value()});
         view.procedural.packageMissing = !package.valid;
+        view.procedural.codeWithheld = package.codeWithheld;
     }
     if (clip.type == drift::ClipType::Generator) {
         const drift::GeneratorKind *kind = drift::generatorKind(clip.procedural.packageId);
@@ -1406,7 +1407,11 @@ TimelineClipsModel::Row AppController::clipRow(const drift::Clip &clip,
         row.name = clip.mask.name;
     row.path = clip.path;
     row.kind = drift::clipTypeToString(clip.type);
-    row.packageMissing = clip.type == drift::ClipType::Procedural && !hasProcedural(clip.procedural.packageId);
+    if (clip.type == drift::ClipType::Procedural) {
+        const drift::ProceduralPackage package = proceduralForId(clip.procedural.packageId);
+        row.packageMissing = !package.valid;
+        row.codeWithheld = package.codeWithheld;
+    }
     row.adjustmentKind = drift::adjustmentKindToString(clip.adjustmentKind);
     row.linkedClipId = clip.linkedClipId;
     row.linkId = clip.linkId;

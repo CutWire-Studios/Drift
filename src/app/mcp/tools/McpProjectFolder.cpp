@@ -4,6 +4,8 @@
 #include "app/editor/ProjectFileController.h"
 #include "app/editor/ProjectFolderController.h"
 #include "app/mcp/protocol/McpJson.h"
+#include "engine/packages/procedurals/ProceduralCatalog.h"
+#include "engine/packages/procedurals/ProceduralPackageStore.h"
 #include "engine/projdir/ProjectFolderLint.h"
 #include "engine/projdir/ProjectGuide.h"
 #include "engine/projdir/ProjectTemplate.h"
@@ -83,6 +85,12 @@ QJsonObject renderTemplate(const QJsonObject &args)
     QList<Problem> problems;
     if (!readTemplate(contents.templateJson, &spec, &problems))
         return err("bad_template", formatProblems(problems));
+    // A render of its own runs whatever it is given.
+    if (hasWithheldProcedurals(QDir(contents.rootDir).filePath(ProceduralPackageStore::folderName()))) {
+        return err("untrusted_scene_code",
+                   QStringLiteral("this template has 3D scene code that has not been allowed to run on this device. "
+                                  "Open the project and ask the user whether to allow it, see accept_scene_code"));
+    }
 
     const QString data = args.value(QStringLiteral("data")).toString();
     QByteArray dataBytes;

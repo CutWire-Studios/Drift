@@ -2454,6 +2454,8 @@ public:
     // neither reaches into the other's.
     Q_INVOKABLE void exportWithSettings(const QUrl &outputUrl, const drift::ExportOptions &settings,
                                         bool rememberChoice = true);
+    // The export would miss 3D scenes whose code has not been allowed to run here; it is refused then.
+    Q_INVOKABLE bool exportNeedsSceneCode(const drift::ExportOptions &settings) const;
     Q_INVOKABLE void cancelExport();
     // The main timeline as an export renders it (review tracks hidden and muted), as project JSON:
     // what the render queue stores so a job outlives later edits.

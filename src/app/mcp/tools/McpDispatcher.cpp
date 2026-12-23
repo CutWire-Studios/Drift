@@ -3,6 +3,7 @@
 #include "app/forge/PackageInstaller.h"
 #include "engine/packages/audio/AudioEffectCatalog.h"
 #include "engine/packages/effects/EffectCatalog.h"
+#include "engine/encode/export/Exporter.h"
 #include "core/base/CacheRoot.h"
 #include "core/edit/TimelineOps.h"
 #include "app/editor/PreferencesController.h"
@@ -3042,6 +3043,9 @@ QJsonObject McpDispatcher::opExportVideo(const ExportVideoArgs &args)
     const QString folder = info.absolutePath();
     if (!folder.isEmpty() && !QDir().mkpath(folder))
         return err("bad_args", QStringLiteral("Could not create output folder"));
+
+    if (m_controller->exportNeedsSceneCode(options))
+        return err("untrusted_scene_code", Exporter::sceneCodeMessage());
 
     // A refused export reports failure synchronously, from inside exportWithSettings.
     bool finished = false;

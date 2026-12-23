@@ -8,16 +8,20 @@
 #include "engine/packages/procedurals/ProceduralCatalog.h"
 #include "engine/packages/procedurals/ProceduralPackageStore.h"
 #include "engine/packages/procedurals/ProceduralSceneFile.h"
+#include "engine/packages/procedurals/ProceduralTrust.h"
 #include "engine/procedural/ProceduralDiagnostics.h"
 #include "engine/procedural/ProceduralSceneCache.h"
 #include "engine/render3d/procedural/ProceduralClipRenderer.h"
 #include "playback/PlaybackEngine.h"
 
+#include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QMutex>
+#include <QMutexLocker>
 #include <QSet>
 #include <QUndoCommand>
 #include <QtConcurrent/QtConcurrentRun>
@@ -31,6 +35,7 @@ namespace drift::scenegraph {
 struct EvaluationJob
 {
     QString dir;
+    bool inProject = false;
     ProceduralPackageLoader::Overrides overrides;
     QMap<QString, QVariant> parameters;
     TimeUs sourceTimeUs = 0;
@@ -43,8 +48,9 @@ struct EvaluationJob
 struct EvaluationOutcome
 {
     ProceduralPackage package;
-    std::shared_ptr<const ProceduralScene> scene; // null when the package is invalid
+    std::shared_ptr<const ProceduralScene> scene; // null when it was not run
     QString packageError;
+    bool withheld = false; // what is on disk now may not run on this device
 };
 
 namespace {
@@ -60,12 +66,66 @@ const std::array<QString, 3> &vectorParts()
     return parts;
 }
 
+QByteArray readAll(const QString &path)
+{
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly))
+        return {};
+    const QByteArray bytes = file.readAll();
+    return bytes.isNull() ? QByteArray("") : bytes;
+}
+
+// Whether what a project's package holds on disk now may run on this device. The catalog decided that
+// for what it read, but an edit brings only the manifest and the script: the shaders and assets come from
+// disk each time, and may have changed since. Fails when the files are no package. Any thread.
+Expected<bool> filesAccepted(const QString &dir)
+{
+    QString error;
+    const ProceduralPackage package = ProceduralPackageStore::loadProjectPackage(dir, &error);
+    if (!package.valid)
+        return std::unexpected(error);
+    // The content hash reads every asset, which is too much for each step of a drag. The source hash has
+    // their sizes and times instead.
+    const QByteArray scene = readAll(QDir(dir).filePath(ProceduralSceneFile::fileName()));
+    const QString files = package.sourceHash
+                          + QString::fromLatin1(QCryptographicHash::hash(scene, QCryptographicHash::Sha256).toHex());
+    static QMutex mutex;
+    static QString lastAccepted;
+    {
+        QMutexLocker lock(&mutex);
+        if (files == lastAccepted)
+            return true;
+    }
+    if (!ProceduralTrust::isTrusted(ProceduralPackageStore::loadProjectPackage(dir, nullptr, {}, /*hashContent=*/true).contentHash))
+        return false;
+    QMutexLocker lock(&mutex);
+    lastAccepted = files;
+    return true;
+}
+
+QString withheldMessage()
+{
+    return SceneGraphSession::tr("The code of this 3D scene came with the project, or was changed outside Drift, and has "
+                                 "not been allowed to run");
+}
+
 std::shared_ptr<EvaluationOutcome> evaluateJob(const EvaluationJob &job)
 {
     auto out = std::make_shared<EvaluationOutcome>();
     out->package = ProceduralPackageStore::loadProjectPackage(job.dir, &out->packageError, job.overrides);
     if (!out->package.valid)
         return out;
+    if (job.inProject) {
+        const auto accepted = filesAccepted(job.dir);
+        if (!accepted) {
+            out->packageError = accepted.error();
+            return out;
+        }
+        if (!*accepted) {
+            out->withheld = true;
+            return out;
+        }
+    }
     // The compositor's request for the same clip and frame has the same key, so it finds this scene.
     out->scene = ProceduralSceneCache::shared().evaluate(
         procedural3d::makeEvalRequest(out->package, job.parameters, job.sourceTimeUs, job.frameRate, job.projectSize,
@@ -83,6 +143,10 @@ struct Verdict
 Verdict judge(const EvaluationOutcome &outcome, const CompileResult &compiled)
 {
     Verdict out;
+    if (outcome.withheld) {
+        out.errors.append({{}, {}, QStringLiteral("untrusted_scene_code"), withheldMessage()});
+        return out;
+    }
     if (!outcome.scene) {
         out.errors.append({{}, {}, QStringLiteral("script"), outcome.packageError});
         return out;
@@ -95,15 +159,6 @@ Verdict judge(const EvaluationOutcome &outcome, const CompileResult &compiled)
         out.warnings = std::exchange(out.errors, {});
     out.runs = out.errors.isEmpty();
     return out;
-}
-
-QByteArray readAll(const QString &path)
-{
-    QFile file(path);
-    if (!file.open(QIODevice::ReadOnly))
-        return {};
-    const QByteArray bytes = file.readAll();
-    return bytes.isNull() ? QByteArray("") : bytes;
 }
 
 QByteArray json(const QJsonValue &value)
@@ -241,7 +296,17 @@ QString SceneGraphSession::packageName() const
 // The one place that decides it.
 bool SceneGraphSession::codeAllowed() const
 {
-    return true;
+    return !proceduralForId(m_id).codeWithheld;
+}
+
+// The files are not the ones the catalog accepted. Has it read them again, so that nothing goes on
+// drawing with them and the user is asked.
+void SceneGraphSession::withhold()
+{
+    reloadProceduralCatalog();
+    m_app->projectFile()->refreshSceneCode();
+    m_app->playback()->refreshFrame();
+    emit stateChanged();
 }
 
 SceneGraphSession::Files SceneGraphSession::readFiles(const QString &dirPath)
@@ -335,11 +400,9 @@ void SceneGraphSession::openDocument()
         } else if (m_shownGenerator == kSceneGenerator) {
             // It was saved while it did not run. Say why again; what is shown stays until an edit.
             m_wanted = Content{m_compiled.lua, manifestFor(m_compiled)};
-            if (codeAllowed()) {
-                m_checking = true;
-                m_wantsEvaluation = true;
-                startEvaluation();
-            }
+            m_checking = true;
+            m_wantsEvaluation = true;
+            startEvaluation();
         }
     }
     setSelection({});
@@ -375,15 +438,22 @@ bool SceneGraphSession::sync()
                                  shown.value(QStringLiteral("texts")));
     if (upToDate)
         m_wanted = m_shown;
-    if (m_unwritten) {
+    if (m_unwritten && codeAllowed()) {
         // The catalog has read the files, which are behind.
         const ProceduralPackage package =
             ProceduralPackageStore::loadProjectPackage(m_dir, nullptr, {m_shown.manifest, m_shown.lua});
-        if (package.valid && codeAllowed())
+        const auto accepted = filesAccepted(m_dir);
+        if (accepted && !*accepted) {
+            withhold();
+        } else if (accepted && package.valid) {
             replaceProceduralPackage(package);
+            m_app->playback()->refreshFrame();
+            m_writeTimer.start();
+        }
     }
     const bool assetsChanged = m_assets.models != oldAssets.models || m_assets.images != oldAssets.images;
-    if (m_state == State::Graph && (assetsChanged || (m_evaluating && oldDir != m_dir)))
+    const bool waited = m_wantsEvaluation && !m_evaluating;
+    if (m_state == State::Graph && (assetsChanged || waited || (m_evaluating && oldDir != m_dir)))
         scheduleCompile();
     emit stateChanged();
     emit usesChanged();
@@ -400,7 +470,15 @@ void SceneGraphSession::showFiles()
 {
     if (m_scope != Scope::Project || !codeAllowed())
         return;
-    replaceProceduralPackage(ProceduralPackageStore::loadProjectPackage(m_dir));
+    const ProceduralPackage package = ProceduralPackageStore::loadProjectPackage(m_dir);
+    const auto accepted = filesAccepted(m_dir);
+    if (!accepted)
+        return;
+    if (!*accepted) {
+        withhold();
+        return;
+    }
+    replaceProceduralPackage(package);
     m_app->playback()->refreshFrame();
 }
 
@@ -440,7 +518,7 @@ EditResult SceneGraphSession::refuseEdit() const
         out.message = m_problem;
     } else if (!codeAllowed()) {
         out.code = QStringLiteral("untrusted_scene_code");
-        out.message = tr("The code of this 3D scene came with the project and has not been allowed to run");
+        out.message = withheldMessage();
     }
     return out;
 }
@@ -459,6 +537,7 @@ Expected<> SceneGraphSession::ensureInProject()
     if (!copied)
         return std::unexpected(copied.error());
     reloadProceduralCatalog();
+    m_app->projectFile()->refreshSceneCode();
     if (!resolvePackage() || m_scope != Scope::Project)
         return std::unexpected(tr("The copy of the 3D scene in the project cannot be used"));
     if (readFiles(m_dir) != m_disk) {
@@ -569,6 +648,11 @@ TryResult SceneGraphSession::tryOut(const QList<SceneOp> &ops) const
     if (!compiled.ok())
         return out;
     const auto outcome = evaluateJob(makeJob({compiled.lua, manifestFor(compiled)}));
+    if (outcome->withheld) {
+        out.edit.code = QStringLiteral("untrusted_scene_code");
+        out.edit.message = withheldMessage();
+        return out;
+    }
     const Verdict verdict = judge(*outcome, compiled);
     out.errors += verdict.errors;
     out.warnings += verdict.warnings;
@@ -733,6 +817,7 @@ EvaluationJob SceneGraphSession::makeJob(const Content &content) const
     const Project &project = *m_app->project();
     EvaluationJob job;
     job.dir = m_dir;
+    job.inProject = m_scope == Scope::Project;
     job.overrides = {content.manifest, content.lua};
     job.frameRate = project.fps() > 0 ? project.fps() : 30;
     job.projectSize = QSizeF(project.width(), project.height());
@@ -756,7 +841,8 @@ EvaluationJob SceneGraphSession::makeJob(const Content &content) const
 
 void SceneGraphSession::startEvaluation()
 {
-    if (m_evaluating || !m_wantsEvaluation || !m_wanted)
+    // Without permission it goes on waiting; sync() comes back to it.
+    if (m_evaluating || !m_wantsEvaluation || !m_wanted || !codeAllowed())
         return;
     m_wantsEvaluation = false;
     m_evaluating = true;
@@ -775,6 +861,20 @@ void SceneGraphSession::finishEvaluation()
     const CompileResult compiled = std::exchange(m_runningCompiled, {});
     const bool checking = std::exchange(m_checking, false);
     m_evaluating = false;
+
+    if (outcome->withheld)
+        withhold();
+    if (outcome->withheld || !codeAllowed()) {
+        const bool restoring = std::exchange(m_restoring, false);
+        m_wantsEvaluation = !restoring;
+        m_checking = checking;
+        m_runErrors = {{{}, {}, QStringLiteral("untrusted_scene_code"), withheldMessage()}};
+        m_runWarnings.clear();
+        emit statusChanged();
+        if (restoring)
+            emit restoreFinished(false);
+        return;
+    }
 
     Verdict verdict = judge(*outcome, compiled);
     const bool current = m_wanted == content && !m_compileTimer.isActive();
@@ -912,7 +1012,22 @@ bool SceneGraphSession::write(bool restore)
         return false;
     }
 
-    // Read again, since other keys of the manifest may have been changed by hand.
+    // The shaders and assets, or keys of the manifest that are not the graph's.
+    const auto accepted = filesAccepted(m_dir);
+    if (!accepted) {
+        m_app->projectFile()->notify(tr("Couldn’t save the 3D scene: %1").arg(accepted.error()), QStringLiteral("error"));
+        return false;
+    }
+    if (!*accepted) {
+        if (codeAllowed())
+            withhold();
+        m_app->projectFile()->notify(tr("The last edits of \"%1\" are not saved: files of this 3D scene were changed outside "
+                                        "Drift. Choose “Run scene code” to go on").arg(packageName()),
+                                     QStringLiteral("warning"));
+        return false;
+    }
+
+    // Read again, since other keys of the manifest may have been changed by hand and accepted since.
     const QJsonObject shown = jsonObject(m_shown.manifest);
     const QByteArray manifest = withLists(now.manifest, shown.value(QStringLiteral("parameters")),
                                           shown.value(QStringLiteral("texts")));
@@ -949,7 +1064,7 @@ Expected<> SceneGraphSession::restoreFromGraph()
     if (m_restoring)
         return {};
     if (!codeAllowed())
-        return std::unexpected(tr("The code of this 3D scene came with the project and has not been allowed to run"));
+        return std::unexpected(withheldMessage());
     if (const auto copied = ensureInProject(); !copied)
         return copied;
     m_runErrors.clear();
@@ -971,14 +1086,23 @@ Expected<> SceneGraphSession::convertToScript()
     if (m_state == State::Script)
         return std::unexpected(tr("This 3D scene is a script already"));
     if (!codeAllowed())
-        return std::unexpected(tr("The code of this 3D scene came with the project and has not been allowed to run"));
+        return std::unexpected(withheldMessage());
     if (!flush())
         return std::unexpected(tr("The last edits of the graph could not be saved"));
     if (const auto copied = ensureInProject(); !copied)
         return copied;
+    const auto accepted = filesAccepted(m_dir);
+    if (!accepted)
+        return std::unexpected(accepted.error());
+    if (!*accepted) {
+        withhold();
+        return std::unexpected(withheldMessage());
+    }
     QFile scene(QDir(m_dir).filePath(ProceduralSceneFile::fileName()));
     if (scene.exists() && !scene.remove())
         return std::unexpected(tr("Couldn’t delete %1: %2").arg(QDir::toNativeSeparators(scene.fileName()), scene.errorString()));
+    // What was accepted, less the graph.
+    ProceduralTrust::trust({ProceduralPackageStore::loadProjectPackage(m_dir, nullptr, {}, /*hashContent=*/true).contentHash});
     m_app->projectFile()->markPackagesUnsaved();
     reload();
     return {};
