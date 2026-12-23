@@ -1013,7 +1013,22 @@ uniform sampler2D u_currentTexture;
 uniform vec2 u_texel;  // 1/srcSize
 uniform float u_taps;  // 1 = single sample, 2 = 2x2 box
 uniform float u_exposure;
-uniform float u_aces;
+uniform float u_tonemap; // ProceduralOutput::Tonemap
+// Troy Sobotka's AgX in the polynomial fit of Benjamin Wrensch. The curve ends in display values; the
+// power takes them back to linear, like the ACES curve, so middle grey comes out near 0.21.
+vec3 agx(vec3 c) {
+    c = mat3(0.842479062253094, 0.0423282422610123, 0.0423756549057051,
+             0.0784335999999992, 0.878468636469772, 0.0784336,
+             0.0792237451477643, 0.0791661274605434, 0.879142973793104) * c;
+    c = clamp((log2(max(c, vec3(1e-10))) + 12.47393) / 16.5, 0.0, 1.0);
+    vec3 c2 = c * c;
+    vec3 c4 = c2 * c2;
+    c = 15.5 * c4 * c2 - 40.14 * c4 * c + 31.96 * c4 - 6.868 * c2 * c + 0.4298 * c2 + 0.1191 * c - 0.00232;
+    c = mat3(1.19687900512017, -0.0528968517574562, -0.0529716355144438,
+             -0.0980208811401368, 1.15190312990417, -0.0980434501171241,
+             -0.0990297440797205, -0.0989611768448433, 1.15107367264116) * c;
+    return pow(max(c, vec3(0.0)), vec3(2.2));
+}
 void main() {
     vec4 c;
     if (u_taps > 1.5) {
@@ -1027,7 +1042,9 @@ void main() {
     }
     // The upper bound keeps a half-float overflow from turning into inf / inf below.
     vec3 rgb = clamp((c.a > 0.0 ? c.rgb / c.a : vec3(0.0)) * u_exposure, 0.0, 65504.0);
-    if (u_aces > 0.5)
+    if (u_tonemap > 1.5)
+        rgb = agx(rgb);
+    else if (u_tonemap > 0.5)
         rgb = rgb * (2.51 * rgb + 0.03) / (rgb * (2.43 * rgb + 0.59) + 0.14);
     float noise = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
     fragColor = vec4(clamp(rgb, 0.0, 1.0) + (noise - 0.5) / 255.0, clamp(c.a, 0.0, 1.0));
@@ -1110,7 +1127,7 @@ GlTarget finished(GlRuntime &rt, QOpenGLExtraFunctions *gl, const GlTarget &sour
     program->bind();
     program->setUniformValue("u_taps", supersample ? 2.f : 1.f);
     program->setUniformValue("u_exposure", output.exposure);
-    program->setUniformValue("u_aces", output.tonemap == ProceduralOutput::Tonemap::Aces ? 1.f : 0.f);
+    program->setUniformValue("u_tonemap", float(int(output.tonemap)));
     drawFullscreen(rt, gl, program, source, out);
     return out;
 }

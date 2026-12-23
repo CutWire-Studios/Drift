@@ -395,7 +395,7 @@ int sceneOutput(lua_State *L)
     checkKeys(L, 2, what, {"hdr", "tonemap", "exposure"});
     ProceduralOutput output;
     optBool(L, 2, what, "hdr", output.hdr);
-    output.tonemap = ProceduralOutput::Tonemap(optChoice(L, 2, what, "tonemap", {"none", "aces"}, 0));
+    output.tonemap = ProceduralOutput::Tonemap(optChoice(L, 2, what, "tonemap", {"none", "aces", "agx"}, 0));
     optNumber(L, 2, what, "exposure", output.exposure);
     if (output.exposure < 0.f)
         return luaL_error(L, "%s: 'exposure' must not be negative", what);

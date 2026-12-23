@@ -678,11 +678,11 @@ ProceduralAuthoringService::EvaluateResult ProceduralAuthoringService::evaluate(
         out.targets.append(targetJson(target));
     for (const ProceduralPass &pass : scene.passes)
         out.passes.append(passJson(pass));
+    static const char *const kTonemaps[] = {"none", "aces", "agx"};
     if (scene.output.hdr || scene.output.tonemap != ProceduralOutput::Tonemap::None || scene.output.exposure != 1.f) {
         out.output = {{QStringLiteral("hdr"), scene.output.hdr},
                       {QStringLiteral("tonemap"),
-                       scene.output.tonemap == ProceduralOutput::Tonemap::Aces ? QStringLiteral("aces")
-                                                                              : QStringLiteral("none")},
+                       QString::fromLatin1(kTonemaps[int(scene.output.tonemap)])},
                       {QStringLiteral("exposure"), double(scene.output.exposure)}};
     }
     if (scene.hasCamera) {

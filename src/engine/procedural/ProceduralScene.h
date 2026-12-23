@@ -97,7 +97,7 @@ struct ProceduralPass
 
 struct ProceduralOutput
 {
-    enum class Tonemap { None, Aces };
+    enum class Tonemap { None, Aces, Agx };
 
     bool hdr = false;
     Tonemap tonemap = Tonemap::None;
