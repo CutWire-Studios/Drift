@@ -1,10 +1,51 @@
 # Procedural 3D
 
-A Procedural clip is a whole 3D scene built from code. A Lua script builds meshes, lights and optionally a camera for every frame, and shaders you write in GLSL draw them. There is no default material: a package always carries its own shaders. The clip goes on a graphic (Shape) track and behaves like any 3D layer: it occludes and is occluded by other 3D clips, and the orbit view in the 3D workspace shows it as world geometry.
+A Procedural clip is a whole 3D scene built from code. A Lua script builds meshes, lights and optionally a camera for every frame, and either [built-in materials](#built-in-materials) or shaders you write in GLSL draw them. The clip goes on a graphic (Shape) track and behaves like any 3D layer: it occludes and is occluded by other 3D clips, and the orbit view in the 3D workspace shows it as world geometry.
 
 This file is also what the MCP tool `procedural_authoring_guide` returns, so what you read here is what an agent reads.
 
-Contents: [package layout](#package-layout), [the manifest](#the-manifest), [Lua API](#lua-api-v1), [assets and includes](#assets-textures-and-includes), [budgets](#budgets), [determinism](#determinism), [performance](#performance), [the shader contract](#shader-contract), [passes, targets and HDR](#passes-targets-and-hdr), [shadows](#shadows), [motion blur](#motion-blur), [recipes](#recipes), [raymarching](#raymarching-with-gl_fragdepth), [worked example](#worked-example), [MCP workflow](#mcp-workflow).
+Contents: [first scene](#first-scene), [package layout](#package-layout), [the manifest](#the-manifest), [Lua API](#lua-api-v1), [built-in materials](#built-in-materials), [assets and includes](#assets-textures-and-includes), [budgets](#budgets), [determinism](#determinism), [performance](#performance), [the shader contract](#shader-contract), [passes, targets and HDR](#passes-targets-and-hdr), [shadows](#shadows), [motion blur](#motion-blur), [recipes](#recipes), [raymarching](#raymarching-with-gl_fragdepth), [worked example](#worked-example), [MCP workflow](#mcp-workflow).
+
+## First scene
+
+A gold ball over a floor, lit and shadowed, with no shaders: two files are the whole package.
+
+### procedural.json
+
+```json
+{
+  "displayName": "Gold Ball",
+  "description": "A gold ball bouncing over a clay floor.",
+  "category": "demo",
+  "parameters": [
+    {"identifier": "radius", "displayName": "Radius", "type": "float", "minValue": 40, "maxValue": 300, "defaultValue": 170},
+    {"identifier": "roughness", "displayName": "Roughness", "type": "float", "minValue": 0, "maxValue": 1, "defaultValue": 0.2}
+  ]
+}
+```
+
+### main.lua
+
+```lua
+local cx, floorY = canvas.w / 2, canvas.h * 0.8
+local r = params.radius
+local bounce = math.abs(math.sin(time * 2.5)) * r
+
+scene:environment{rig = "studio"}
+scene:output{hdr = true, tonemap = "aces"}
+
+local floor = geo.grid(canvas.w * 3, 3000)
+floor:transform(mat.translate(cx, floorY, 600) * mat.rotate(-math.pi / 2, 0, 0))
+scene:add(floor, "drift.clay")
+
+local ball = geo.sphere(r, 64, 32)
+ball:transform(mat.translate(cx, floorY - r - bounce, 300))
+scene:add(ball, "drift.gold", {roughness = params.roughness})
+
+scene:light{type = "directional", dir = {0.5, 1, 0.6}, intensity = 1.2, shadow = true}
+```
+
+`drift.gold` and `drift.clay` are [built-in materials](#built-in-materials). Write your own shaders when you need a look they do not have; the [worked example](#worked-example) does.
 
 ## Package layout
 
@@ -13,14 +54,14 @@ A package is a folder, normally `<AppData>/procedurals/<slug>/` (this is where `
 ```
 procedural.json   manifest (required)
 main.lua          the script, run once per frame (required)
-<name>.vert       vertex shader   } a pair: both halves are required;
+<name>.vert       vertex shader   } optional, a pair: both halves are required;
 <name>.frag       fragment shader }   <name> is what scene:add refers to
 <file>.glsl       optional shared code for #include
 <file>.png ...    optional images (.png .jpg .jpeg .webp) and .glb models
 thumbnail.webp    optional card image
 ```
 
-At least one shader pair is required, at most 32. Limits: manifest 256 KiB, `main.lua` 1 MiB, each shader or `.glsl` file 256 KiB, at most 32 `.glsl` files, at most 32 asset files and 64 MiB of assets in total (the thumbnail does not count). A half without its partner makes the whole package invalid. Package ids made by the tools are always `user.<slug>`.
+A package has at most 32 shader pairs, and needs none when `main.lua` only uses [built-in materials](#built-in-materials). Shader names starting with `drift.` are reserved for those. Limits: manifest 256 KiB, `main.lua` 1 MiB, each shader or `.glsl` file 256 KiB, at most 32 `.glsl` files, at most 32 asset files and 64 MiB of assets in total (the thumbnail does not count). A half without its partner makes the whole package invalid. Package ids made by the tools are always `user.<slug>`.
 
 `DRIFT_PROCEDURALS_DIR` (a path list) adds extra search roots.
 
@@ -62,7 +103,7 @@ for _, part in ipairs(geo.model("ship.glb")) do
 end
 ```
 
-**Includes.** A line `#include "common.glsl"` pastes a package `.glsl` file into a shader; `#include <drift/normalmap.glsl>` and `#include <drift/shadow.glsl>` are built in. Included files may include others, and must not have a `#version` line. Each file is pasted once per shader, so put the line at top level after `#version`, never inside `#if`: a copy pasted into a disabled block is not pasted again. A missing file or a cycle makes the package invalid, with the file and line. Driver errors in `create_procedural` / `update_procedural` results name the file they are in (`common.glsl:2`).
+**Includes.** A line `#include "common.glsl"` pastes a package `.glsl` file into a shader; `#include <drift/normalmap.glsl>`, `#include <drift/shadow.glsl>` and [`#include <drift/lighting.glsl>`](#lighting-in-your-own-shaders) are built in. Included files may include others, and must not have a `#version` line. Each file is pasted once per shader, so put the line at top level after `#version`, never inside `#if`: a copy pasted into a disabled block is not pasted again. A missing file or a cycle makes the package invalid, with the file and line. Driver errors in `create_procedural` / `update_procedural` results name the file they are in (`common.glsl:2`).
 
 `driftNormalMap(vec3 n, vec3 worldPos, vec2 uv, vec3 mapSample)` (fragment shaders only) returns the normal bent by a tangent-space normal map (green up, as in glTF). It needs no tangents; flip `n` for back faces first. See the [normal-mapped recipe](#normal-mapped-surface).
 
@@ -182,8 +223,9 @@ A buffer is a typed array of `float`, `vec2`, `vec3`, `vec4` or `mat4` elements,
 
 ### `scene`
 
-- `scene:add(mesh, "shaderName", {uniform = value, ...}, state)` adds a mesh drawn with the shader pair `shaderName.vert` / `shaderName.frag`. Uniform values are a number, boolean (sent as 0/1), a table of 2 to 4 numbers (vec2 to vec4), a `mat`, or a string naming a [texture](#assets-textures-and-includes). The shader declares the matching GLSL type. The mesh is copied at that moment, so changing it later does not affect the scene. A shader name the package does not have is an error caught by `create_procedural`.
+- `scene:add(mesh, "shaderName", {uniform = value, ...}, state)` adds a mesh drawn with the shader pair `shaderName.vert` / `shaderName.frag`, or with a [built-in material](#built-in-materials) such as `"drift.pbr"`. Uniform values are a number, boolean (sent as 0/1), a table of 2 to 4 numbers (vec2 to vec4), a `mat`, or a string naming a [texture](#assets-textures-and-includes). The shader declares the matching GLSL type. The mesh is copied at that moment, so changing it later does not affect the scene. A shader name that is neither a pair of the package nor a built-in is a script error.
 - `scene:light{type = "point"|"directional"|"spot", pos = , dir = , color = , intensity = , range = , cone = }`. Defaults: point, white, intensity 1, range 0 (unlimited), cone 0.5 rad. `dir` is the direction the light shines (normalised for you). Lights belong to this clip only and reach only its shaders. The renderer uses the first 8. `shadow` on a spot or directional light casts [shadows](#shadows).
+- `scene:environment{rig = "studio", intensity = 1}`: the light from all around, for ambient and reflections. See [environment](#environment).
 - `scene:camera{eye = , target = , up = , fov = , near = , far = }`: the script's own camera. See [camera modes](#camera-modes).
 - `scene:target(name, options)`, `scene:pass(name, options)` and `scene:output{...}`: see [passes, targets and HDR](#passes-targets-and-hdr).
 
@@ -196,6 +238,71 @@ The optional `state` table of `scene:add` (unknown keys are errors):
 | `depthWrite`, `depthTest` | boolean | `true` |
 | `cull` | `"none"`, `"back"`, `"front"` | `"none"` |
 | `castShadow` | boolean | `true`, or `false` with `blend = "add"` |
+
+## Built-in materials
+
+Give one of these names to `scene:add` in place of a shader name. The uniforms table sets its parameters; what you leave out keeps its default, and an unknown name or a wrong type is a script error.
+
+```lua
+scene:add(mesh, "drift.pbr", {baseColor = {1, 0.7, 0.2}, metallic = 1, roughness = 0.25})
+scene:add(mesh, "drift.gold", {roughness = 0.4}) -- a preset, with one value changed
+```
+
+| material | parameters (default) | look |
+|---|---|---|
+| `drift.pbr` | `metallic` (0), `roughness` (0.5), `ior` (1.5), `emissive` ({0, 0, 0}) | physically based; uses lights, shadows and the environment |
+| `drift.matcap` | `matcap` (a neutral studio ball) | shading from a picture of a lit ball, by the angle to the viewer; no lights |
+| `drift.toon` | `bands` (3), `shade` (0.35), `highlight` (0.5) | flat tones and a hard highlight; uses lights and shadows |
+| `drift.unlit` | | the colour as it is |
+| `drift.wireframe` | `width` (2, canvas px), `fill` ({0, 0, 0, 0}) | the edges of every triangle; `fill` colours the faces |
+
+All of them also take `baseColor` (white; `{r, g, b}` or `{r, g, b, a}`) and `opacity` (1). `baseColor` is multiplied by the mesh's vertex colours (`m:set("color", ...)`). `matcap` is a [texture](#assets-textures-and-includes) name; the other parameters take no textures.
+
+A **preset** is a material with values filled in. Use its name the same way:
+
+| preset | from `drift.pbr` with |
+|---|---|
+| `drift.plastic` | red, `roughness` 0.3 |
+| `drift.clay` | terracotta, `roughness` 1 |
+| `drift.brushedMetal` | steel, `metallic` 1, `roughness` 0.45 |
+| `drift.chrome` | `metallic` 1, `roughness` 0.05 |
+| `drift.gold` | gold, `metallic` 1, `roughness` 0.22 |
+| `drift.glass` | `opacity` 0.12, `roughness` 0.05, and `cull = "back"` in the state |
+| `drift.neon` | near black, `emissive` {3, 0.35, 2.2} |
+
+The MCP tool `list_material_presets` returns both lists with every value.
+
+- Manifest parameters do not reach a built-in by name. Pass them: `{roughness = params.roughness, baseColor = params.tint}`.
+- Metals mostly show reflections: give `drift.chrome` and `drift.gold` an [environment](#environment).
+- `opacity` below 1 keeps reflections, highlights and `emissive`, so glass shows its edges. Add see-through meshes after the opaque ones, and give closed ones `cull = "back"`. Below 0.5 a mesh casts no shadow.
+- Lights add up in display values, so several bright ones clip. `scene:output{hdr = true, tonemap = "aces"}` or `"agx"` rolls highlights off instead, and `emissive` above 1 needs `hdr` to survive to a [bloom](#bloom) pass.
+- Meshes without normals are shaded flat. Points are drawn about 4 canvas px wide.
+- `drift.wireframe` counts three vertices per triangle against the budget.
+
+### Environment
+
+`scene:environment{rig = "studio", intensity = 1}` sets what surrounds the scene: `"studio"` (a large soft key, a fill and a back light over grey; the default), `"three-point"` (the same roles, dark and contrasty) or `"sunset"` (a low warm sun, orange horizon, blue sky). It is a formula, not an image. It stands still in the world while the clip turns, gives `drift.pbr` its ambient light and reflections, and is not drawn as a background. It casts no shadows: add a `scene:light` for those. Without the call, `drift.pbr` gets a dim, even grey.
+
+### Lighting in your own shaders
+
+`#include <drift/lighting.glsl>` gives a fragment shader the same lights, shadows and environment:
+
+| function | returns |
+|---|---|
+| `void driftLights(vec3 worldPos, vec3 n, vec3 v, vec3 f0, float roughness, out vec3 diffuse, out vec3 specular)` | the sum of every light with its range, cone and shadow. Multiply `diffuse` by the surface colour; `specular` is ready to add |
+| `vec3 driftLight(int i, vec3 worldPos, vec3 n, out vec3 toLight)` | one light's colour here with range, cone and shadow, before the angle: multiply by `max(dot(n, toLight), 0.0)` |
+| `vec3 driftEnvironmentDiffuse(vec3 n)` | ambient light, to multiply by the surface colour |
+| `vec3 driftEnvironment(vec3 dir, float roughness)` | the environment seen in that direction, blurred by roughness |
+| `vec3 driftFresnel(vec3 n, vec3 v, vec3 f0, float roughness)` | how much of the environment the surface reflects |
+
+`n` and `v` (towards the eye) are unit vectors in world space. `f0` is the reflectance head on: `vec3(0.04)` for most things, the surface colour for a metal. The file includes `<drift/shadow.glsl>` and declares `u_lightCount`, `u_lightPos`, `u_lightDir`, `u_lightColor`, `u_lightParams` and `u_driftEnvironment`: do not declare them again.
+
+```glsl
+#include <drift/lighting.glsl>
+vec3 diffuse, specular;
+driftLights(v_world, n, v, vec3(0.04), 0.5, diffuse, specular);
+vec3 color = albedo * (diffuse + driftEnvironmentDiffuse(n)) + specular;
+```
 
 ## Budgets
 
@@ -238,7 +345,7 @@ The script runs every frame, on the compositor thread, within 250 ms in preview.
 
 ## Shader contract
 
-Write `#version 330 core`; Drift translates to GLSL ES 3.00 on mobile and in the browser. No compute or geometry shaders. Each `<name>.vert` + `<name>.frag` pair is one material. Output is **straight** (not premultiplied) alpha.
+Write `#version 330 core`; Drift translates to GLSL ES 3.00 on mobile and in the browser. No compute or geometry shaders. Each `<name>.vert` + `<name>.frag` pair is one material; the [built-in ones](#built-in-materials) need no files. Output is **straight** (not premultiplied) alpha.
 
 ### Vertex attributes
 
@@ -278,6 +385,7 @@ Declare attributes with plain `in`. The custom ones come from `m:set("<name>", b
 | `u_invViewProj` | mat4 | clip space back to world, for this pass's camera |
 | `u_floatBuffers` | float | 1 when HDR / `rgba16f` really is float on this GPU |
 | `u_shadowPass` | float | 1 while drawing a shadow map |
+| `u_driftEnvironment` | vec2 | declared by `<drift/lighting.glsl>`; do not declare it yourself |
 | `u_shadowMap`, `u_shadowMatrix[4]`, `u_lightShadow[16]` | | declared by `<drift/shadow.glsl>`; do not declare them yourself |
 
 `u_view`, `u_proj`, `u_invViewProj` and `u_cameraPos` belong to the pass being drawn, so they differ in a mirror, a pass with its own camera and a shadow map.
@@ -385,7 +493,7 @@ fragColor = vec4(c.rgb / max(c.a, 1e-4), c.a);
 
 Other 3D clips are occluded by, and occlude, what the **main** pass drew.
 
-**HDR and tone mapping.** `scene:output{hdr = true, tonemap = "aces", exposure = 1.0}`. `hdr` keeps the main picture in half float, so colours above 1 survive until the final step, which multiplies by `exposure`, tone maps (`"none"` or `"aces"`) and dithers. `"aces"` is the filmic curve only, with **no sRGB encode**: output is taken as display values. On a GPU without float targets, `hdr` and `rgba16f` fall back to 8 bits and clip at 1.
+**HDR and tone mapping.** `scene:output{hdr = true, tonemap = "aces", exposure = 1.0}`. `hdr` keeps the main picture in half float, so colours above 1 survive until the final step, which multiplies by `exposure`, tone maps (`"none"`, `"aces"` or `"agx"`) and dithers. `"aces"` is contrasty and keeps bright colours saturated; `"agx"` is softer and lets them fade towards white. Both are the filmic curve only, with **no sRGB encode**: output is taken as display values. On a GPU without float targets, `hdr` and `rgba16f` fall back to 8 bits and clip at 1.
 
 ## Shadows
 
@@ -1029,9 +1137,9 @@ void main()
 
 ## MCP workflow
 
-1. `procedural_authoring_guide` returns this file.
-2. `create_procedural({slug, manifest, files})` with `files` = `{"main.lua": ..., "<name>.vert": ..., "<name>.frag": ..., "<file>.glsl": ...}` and optionally `assets` = `{"hull.png": "/absolute/path"}` (images and `.glb`, copied into the package). The package is parsed, its assets are decoded, `main.lua` is run at `t = 0` with default parameters and camera, and every shader pair is compiled on the GL thread, all before anything is installed. The reply has `stats` (counts, `elapsedMs`), `log` (your `print` output), `shaders` (`{name: {ok, log}}`) and, on failure, `error` (`bad_args`, `bad_manifest`, `bad_asset` for an image or model that cannot be read, `lua_error`, `shader_compile_failed`) and `errors[]`, with driver logs prefixed by the shader name. Nothing is installed on failure. When OpenGL is unavailable the shaders are not compiled and `shaderCheck` is `"skipped"`.
-3. `evaluate_procedural({id, t, params})` runs the script without rendering and reports `stats`, `bounds` (world-space AABB over all instances), `meshes` (with `textures` and any non-default state), `lights` (with `shadow`), `targets`, `passes`, `output`, `cameraMode` (`world` or `own`, with the camera) and `errors`. Use it to see how big the scene is and whether it sits on the canvas, for example the bounds against `canvas`, before placing it.
+1. `procedural_authoring_guide` returns this file, `list_material_presets` the built-in materials and presets with their values.
+2. `create_procedural({slug, manifest, files})` with `files` = `{"main.lua": ..., "<name>.vert": ..., "<name>.frag": ..., "<file>.glsl": ...}` (`main.lua` alone is enough with built-in materials) and optionally `assets` = `{"hull.png": "/absolute/path"}` (images and `.glb`, copied into the package). The package is parsed, its assets are decoded, `main.lua` is run at `t = 0` with default parameters and camera, and every shader pair is compiled on the GL thread, all before anything is installed. The reply has `stats` (counts, `elapsedMs`), `log` (your `print` output), `shaders` (`{name: {ok, log}}`) and, on failure, `error` (`bad_args`, `bad_manifest`, `bad_asset` for an image or model that cannot be read, `lua_error`, `shader_compile_failed`) and `errors[]`, with driver logs prefixed by the shader name. Nothing is installed on failure. When OpenGL is unavailable the shaders are not compiled and `shaderCheck` is `"skipped"`.
+3. `evaluate_procedural({id, t, params})` runs the script without rendering and reports `stats`, `bounds` (world-space AABB over all instances), `meshes` (with `textures` and any non-default state), `lights` (with `shadow`), `targets`, `passes`, `output`, `environment`, `cameraMode` (`world` or `own`, with the camera) and `errors`. Use it to see how big the scene is and whether it sits on the canvas, for example the bounds against `canvas`, before placing it.
 4. `add_procedural({id, at, duration, params, seed})` places the clip. Change parameters over time with `set_keyframe({prop: "proc.<identifier>", ...})`.
 5. `update_procedural({id, files, edits, manifest, remove_files, assets})` iterates; only the files you pass change, `assets` adds or replaces, `remove_files` deletes shaders, `.glsl` files and assets. `edits` is `[{file, old, new}]`, exact-string replacements applied after `files`; each `old` must match exactly once, otherwise nothing is written and the error names the file and edit index. Use it for small fixes instead of resending the script. `get_procedural_source` reads any package, bundled ones included, to fork (assets are listed by name and size, not returned); `delete_procedural` removes a user package.
 
