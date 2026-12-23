@@ -40,12 +40,14 @@ ManipOverlay {
 
     // In 3D mode the scene camera, as a gizmo box at its eye (see previewCameraBox).
     property var cameraBox: null
+    // In 3D mode the lights that are on, as gizmo boxes (see lightBoxes).
+    property list<previewBox> lightBoxes
     // In 3D mode the Transform node selected in the scene graph, as a gizmo box (see sceneNodeBox).
     // Without one the gizmo is the clip's.
     property var nodeBox: null
 
     // The two views edit differently: the camera output takes the flat grips (move, resize,
-    // rotate) on every clip, the 3D scene only the 3D gizmo, and only on 3D layers and the camera.
+    // rotate) on every clip, the 3D scene only the 3D gizmo, and only on 3D layers, lights and the camera.
     // The host says which viewport this overlay is on: 0 the camera's, 1 the editor's.
     property int viewport: 0
     readonly property bool mode3d: viewport === 1
@@ -90,6 +92,10 @@ ManipOverlay {
         if (cameraBox && cameraBox.track === EditorState.selectedTrack
                 && cameraBox.clip === EditorState.selectedClip)
             return cameraBox
+        for (const b of lightBoxes) {
+            if (b.track === EditorState.selectedTrack && b.clip === EditorState.selectedClip)
+                return b
+        }
         if (nodeBox)
             return nodeBox
         for (const b of overlayClips) {
@@ -225,6 +231,7 @@ ManipOverlay {
             return
         const camera = EditorState.preview.cameraBox(viewport)
         cameraBox = camera.kind === "camera" ? camera : null
+        lightBoxes = EditorState.preview.lightBoxes(viewport)
         const node = EditorState.preview.sceneNodeBox(viewport)
         nodeBox = node.kind === "sceneNode" ? node : null
         const next = EditorState.preview.clipsAtPlayhead(viewport)
@@ -732,7 +739,8 @@ ManipOverlay {
             onDragStarted: (byTouch) => {
                 const tool = EditorState.preview.gizmoTool
                 const ofNode = box.kind === "sceneNode"
-                const text = tool === "move" ? (ofNode ? qsTr("Move node") : qsTr("Move clip in 3D"))
+                const text = box.kind === "light" ? (tool === "move" ? qsTr("Move light") : qsTr("Rotate light"))
+                    : tool === "move" ? (ofNode ? qsTr("Move node") : qsTr("Move clip in 3D"))
                     : tool === "rotate" ? (ofNode ? qsTr("Rotate node") : qsTr("Rotate clip in 3D"))
                                         : (ofNode ? qsTr("Scale node") : qsTr("Scale clip"))
                 root.beginGesture("gizmo", byTouch ? DragSession.Touch : DragSession.Mouse, text, null)

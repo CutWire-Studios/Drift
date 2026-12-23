@@ -44,7 +44,7 @@ class PreviewController : public QObject
 {
     Q_OBJECT
 
-    // The cameras, models and 3D layers under the playhead, for the 3D Outliner.
+    // The cameras, lights, models and 3D layers under the playhead, for the 3D Outliner.
     Q_PROPERTY(Outliner3dModel *outliner READ outliner CONSTANT FINAL)
 
     // Whether a 3D viewport is showing. The panel sets it while it is visible; MCP can ask for it.
@@ -241,6 +241,21 @@ public:
     // turned as the camera is, which gizmoGeometry/Pick/applyGizmoDrag move and turn. Empty for the
     // Camera viewport (kind then empty).
     Q_INVOKABLE drift::PreviewBox cameraBox(int viewport) const;
+    // In the editor viewport, every light that is on at the playhead as a gizmo box (kind "light"),
+    // topmost first: a point where the light stands, turned as it shines, in the space of the
+    // transform layers over its track. Empty for the Camera viewport.
+    Q_INVOKABLE QList<drift::PreviewBox> lightBoxes(int viewport) const;
+    // The same lights as symbols to draw at `scale` overlay px per canvas px. Lights behind the view
+    // are left out.
+    Q_INVOKABLE QList<drift::SceneLightMarker> lightMarkers(double scale) const;
+    // In the editor viewport, selects the light whose symbol is nearest to (canvasX, canvasY), within
+    // `tolerance` canvas px. False when none is there.
+    Q_INVOKABLE bool pickLight(double canvasX, double canvasY, double tolerance);
+    // Puts the target of a light under canvas (x, y) at the distance from the view it has now, inside
+    // the running preview drag.
+    Q_INVOKABLE void moveLightTarget(int trackIndex, int clipIndex, double canvasX, double canvasY);
+    // Stands a light where the editor viewport looks from, shining the way it looks. One undo step.
+    Q_INVOKABLE bool placeLightAtView(int trackIndex, int clipIndex);
     // In the editor viewport, the selected Transform node of the open scene graph as a gizmo box (kind
     // "sceneNode"), when the selected clip shows that scene. gizmoGeometry/Pick/applyGizmoDrag move, turn
     // and scale the node through it, in the graph or, for an exposed input, in the clip. Kind is empty

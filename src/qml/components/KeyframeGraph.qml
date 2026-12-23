@@ -60,7 +60,22 @@ Item {
     // Spelled-out names for the one-to-three character property chips.
     readonly property bool cameraClip: clipData.id !== "" && clipData.kind === "adjustment" && clipData.adjustmentKind === "camera"
 
+    readonly property bool lightClip: clipData.id !== "" && clipData.kind === "adjustment" && clipData.adjustmentKind === "light"
+
     function propertyLabel(id) {
+        if (lightClip) {
+            switch (id) {
+            case "positionX": return qsTr("Position X")
+            case "positionY": return qsTr("Position Y")
+            case "rotation": return qsTr("Rotation Z")
+            case "anchorX": return qsTr("Target X")
+            case "anchorY": return qsTr("Target Y")
+            case "anchorZ": return qsTr("Target Z")
+            case "lightIntensity": return qsTr("Intensity")
+            case "lightRange": return qsTr("Range")
+            case "lightCone": return qsTr("Cone")
+            }
+        }
         if (cameraClip) {
             switch (id) {
             case "positionX": return qsTr("Position X")
@@ -110,6 +125,16 @@ Item {
     function chipLabel(id) {
         if (cameraClip && id === "perspective")
             return "Zm"
+        if (lightClip) {
+            switch (id) {
+            case "anchorX": return "TX"
+            case "anchorY": return "TY"
+            case "anchorZ": return "TZ"
+            case "lightIntensity": return "Int"
+            case "lightRange": return "Rng"
+            case "lightCone": return "Con"
+            }
+        }
         switch (id) {
         case "positionX": return "X"
         case "positionY": return "Y"
@@ -141,7 +166,7 @@ Item {
     function supportsProperty(id) {
         if (clipData.id === "")
             return false
-        if (cameraClip && (id === "scaleX" || id === "scaleY"))
+        if ((cameraClip || lightClip) && (id === "scaleX" || id === "scaleY"))
             return false
         if (id === "volume")
             return clipData.kind === "audio" || clipData.kind === "video"

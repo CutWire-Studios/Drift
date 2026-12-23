@@ -1783,6 +1783,7 @@ target_sources(driftapp PRIVATE
     src/app/editor/TextCatalogViews.h
     src/app/editor/TextStyleViews.h
     src/app/editor/CameraState.h
+    src/app/editor/LightViews.h
     src/app/editor/appcontroller/AppControllerInternal.h
     src/app/editor/appcontroller/AppControllerClipModel.cpp
     src/app/editor/appcontroller/AppControllerInternal.cpp
@@ -1791,6 +1792,7 @@ target_sources(driftapp PRIVATE
     src/app/editor/appcontroller/AppControllerAdjustments.cpp
     src/app/editor/appcontroller/AppControllerClipProps.cpp
     src/app/editor/appcontroller/AppControllerComposite.cpp
+    src/app/editor/appcontroller/AppControllerLights.cpp
     src/app/editor/appcontroller/AppControllerVector.cpp
     src/app/editor/appcontroller/AppControllerShapeEdit.cpp
     src/app/editor/appcontroller/AppControllerKeyframes.cpp
@@ -2624,6 +2626,7 @@ qt_add_qml_module(drift
         src/qml/components/preview/masking/TrackerOverlay.qml
         src/qml/components/preview/DepthEffectOverlay.qml
         src/qml/components/preview/DepthLight3dOverlay.qml
+        src/qml/components/preview/SceneLightOverlay.qml
         src/qml/components/preview/Checkerboard.qml
         src/qml/components/android/AndroidCropOverlay.qml
         src/qml/SegmentationWindow.qml
@@ -2651,6 +2654,8 @@ qt_add_qml_module(drift
         src/qml/components/properties/TransformInspector.qml
         src/qml/components/properties/AutoZoomSection.qml
         src/qml/components/properties/CameraInspector.qml
+        src/qml/components/properties/LightInspector.qml
+        src/qml/components/properties/SceneLightingRow.qml
         src/qml/components/properties/TransformLayerCard.qml
         src/qml/components/properties/ShapeCropSection.qml
         src/qml/components/properties/StabilizeInspector.qml
@@ -3363,6 +3368,7 @@ qt_add_qml_module(drift
         src/qml/components/android/pages/AndroidModel3dPage.qml
         src/qml/components/android/pages/AndroidPdfPage.qml
         src/qml/components/android/pages/AndroidCameraPage.qml
+        src/qml/components/android/pages/AndroidLightPage.qml
         src/qml/components/android/pages/AndroidMaskEditPage.qml
         src/qml/components/android/pages/AndroidTransitionPage.qml
         src/qml/components/android/pages/AndroidAudioEffectsPage.qml

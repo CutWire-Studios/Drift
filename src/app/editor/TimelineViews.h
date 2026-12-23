@@ -113,7 +113,7 @@ public:
 };
 
 // One row of AppController::tracks: the track's flags and layout, its clips and transitions.
-// adjustmentKind is "transform" or "camera" for those layers, an adjustment track's first clip's
+// adjustmentKind is "transform", "camera" or "light" for those layers, an adjustment track's first clip's
 // kind, else empty. transformCoveredBy lists the transform layers over the track, outermost
 // first; spanDepth is its size on a transform layer and 0 elsewhere.
 struct TrackView
@@ -127,6 +127,7 @@ struct TrackView
     Q_PROPERTY(QString adjustmentKind MEMBER adjustmentKind FINAL)
     Q_PROPERTY(bool isTransformLayer MEMBER isTransformLayer FINAL)
     Q_PROPERTY(bool isCameraLayer MEMBER isCameraLayer FINAL)
+    Q_PROPERTY(bool isLightLayer MEMBER isLightLayer FINAL)
     Q_PROPERTY(QString spanEndTrackId MEMBER spanEndTrackId FINAL)
     Q_PROPERTY(int spanEndIndex MEMBER spanEndIndex FINAL)
     Q_PROPERTY(int spanDepth MEMBER spanDepth FINAL)
@@ -156,6 +157,7 @@ public:
     QString adjustmentKind;
     bool isTransformLayer = false;
     bool isCameraLayer = false;
+    bool isLightLayer = false;
     QString spanEndTrackId;
     int spanEndIndex = -1;
     int spanDepth = 0;

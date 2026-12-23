@@ -2,6 +2,7 @@
 
 #include "app/editor/EffectViews.h"
 #include "app/editor/GraphicClipViews.h"
+#include "app/editor/LightViews.h"
 #include "app/editor/MaskView.h"
 #include "app/editor/TextCatalogViews.h"
 #include "app/editor/TextStyleViews.h"
@@ -388,6 +389,8 @@ struct ClipView
     Q_PROPERTY(double motionBlurShutter MEMBER motionBlurShutter FINAL)
     Q_PROPERTY(QString motionBlurQuality MEMBER motionBlurQuality FINAL)
     Q_PROPERTY(bool aimAtTarget MEMBER aimAtTarget FINAL)
+    Q_PROPERTY(QString sceneLighting MEMBER sceneLighting FINAL)
+    Q_PROPERTY(ClipLightView light MEMBER light FINAL)
     Q_PROPERTY(bool flipV MEMBER flipV FINAL)
     Q_PROPERTY(int rotationCorrection MEMBER rotationCorrection FINAL)
     Q_PROPERTY(int orientation MEMBER orientation FINAL)
@@ -486,6 +489,9 @@ public:
     double motionBlurShutter = 180.0;
     QString motionBlurQuality = QStringLiteral("auto");
     bool aimAtTarget = false;
+    // "off", "add" or "replace" on a clip scene lights can reach, else empty.
+    QString sceneLighting;
+    ClipLightView light; // a Light clip only
     bool flipV = false;
     int rotationCorrection = 0;
     int orientation = 0;

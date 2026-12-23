@@ -120,6 +120,7 @@ const QList<ActionDef> kActions = {
     {"swapWithNext", QT_TRANSLATE_NOOP("AppController", "Swap with next clip"), "timelineEditing"},
     {"addAdjustmentLayer", QT_TRANSLATE_NOOP("AppController", "Add adjustment layer"), "timelineEditing"},
     {"addCamera", QT_TRANSLATE_NOOP("AppController", "Add camera"), "timelineEditing"},
+    {"addLight", QT_TRANSLATE_NOOP("AppController", "Add light"), "timelineEditing"},
     {"addText", QT_TRANSLATE_NOOP("AppController", "Add text at playhead"), "timelineEditing"},
     {"toggleClipEnabled", QT_TRANSLATE_NOOP("AppController", "Enable or disable selected clips"), "clips"},
     {"transformTogether", QT_TRANSLATE_NOOP("AppController", "Transform selection together"), "clips"},

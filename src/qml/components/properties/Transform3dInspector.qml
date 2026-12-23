@@ -18,9 +18,10 @@ Item {
     readonly property bool hasSelection: clipData.id !== ""
     readonly property string clipKind: hasSelection ? clipData.kind : ""
     readonly property bool isCamera: clipKind === "adjustment" && clipData.adjustmentKind === "camera"
+    readonly property bool isLight: clipKind === "adjustment" && clipData.adjustmentKind === "light"
     readonly property bool isModel3d: clipKind === "model3d"
     readonly property bool isText: clipKind === "text" || clipKind === "subtitle"
-    readonly property bool is3d: hasSelection && !isCamera && (isModel3d || clipData.layer3d)
+    readonly property bool is3d: hasSelection && !isCamera && !isLight && (isModel3d || clipData.layer3d)
     readonly property bool canMake3d: hasSelection && !isCamera && !isModel3d && !clipData.layer3d
                                       && clipKind !== "adjustment" && clipKind !== "audio"
     readonly property bool blendIsNormal: !hasSelection || (clipData.blendMode || "normal") === "normal"
@@ -290,6 +291,7 @@ Item {
             width: parent.width
             visible: !root.is3d
             text: root.isCamera ? qsTr("A camera has no transform of its own. Position, rotation and zoom are in the Camera panel.")
+                  : root.isLight ? qsTr("A light has no transform of its own. Position, target and rotation are in the Light panel.")
                   : root.canMake3d ? qsTr("This clip is flat. Make it a 3D layer to rotate it and move it in depth.")
                   : qsTr("Select a 3D layer, a model or a splat.")
             color: Theme.c.transform3dPanel.foregroundMuted

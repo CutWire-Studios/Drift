@@ -29,13 +29,6 @@ float meanScale(const QMatrix4x4 &m)
     return float(std::cbrt(std::abs(m.determinant())));
 }
 
-QMatrix4x4 worldOf(const TransformParent &parent)
-{
-    if (parent.in3d)
-        return parent.world;
-    return parent.hasParent ? worldParentFromAffine(parent.matrix, {}) : QMatrix4x4();
-}
-
 // `light` moved by `m`. False when the matrix leaves it no direction.
 bool moveLight(SceneLight &light, const QMatrix4x4 &m)
 {
@@ -59,12 +52,23 @@ LightRestPose lightRestPose(const QSizeF &projectSize)
     return {{0.25f * w, -0.25f * h, -h}, {0.5f * w, 0.5f * h, 0.f}};
 }
 
-ClipLight lightFromClip(const Clip &clip, TimeUs timelineUs, const QSizeF &projectSize)
+QMatrix4x4 lightParentWorld(const TransformParent &parent)
+{
+    if (parent.in3d)
+        return parent.world;
+    return parent.hasParent ? worldParentFromAffine(parent.matrix, {}) : QMatrix4x4();
+}
+
+bool takesSceneLights(const Clip &clip)
+{
+    return clip.type == ClipType::Model3d || clip.type == ClipType::Procedural
+           || (clip.type == ClipType::Text && clip.textStyle.solid3d.enabled);
+}
+
+SceneCamera3d lightPose(const Clip &clip, TimeUs timelineUs, const QSizeF &projectSize)
 {
     const TimeUs relative = timelineUs - clip.timelineStart;
     const LightRestPose rest = lightRestPose(projectSize);
-
-    // The aim is the camera's, so a light and a camera set alike look the same way.
     SceneCamera3d pose;
     pose.positionX = trackValue(clip.positionX, relative, rest.position.x());
     pose.positionY = trackValue(clip.positionY, relative, rest.position.y());
@@ -76,6 +80,14 @@ ClipLight lightFromClip(const Clip &clip, TimeUs timelineUs, const QSizeF &proje
     pose.targetX = trackValue(clip.anchorX, relative, rest.target.x());
     pose.targetY = trackValue(clip.anchorY, relative, rest.target.y());
     pose.targetZ = trackValue(clip.anchorZ, relative, rest.target.z());
+    return pose;
+}
+
+ClipLight lightFromClip(const Clip &clip, TimeUs timelineUs, const QSizeF &projectSize)
+{
+    const TimeUs relative = timelineUs - clip.timelineStart;
+    // The aim is the camera's, so a light and a camera set alike look the same way.
+    const SceneCamera3d pose = lightPose(clip, timelineUs, projectSize);
 
     const LightSource &source = clip.light;
     const double opacity =
@@ -153,7 +165,7 @@ std::shared_ptr<SceneLights> sceneLightsAt(const QList<Track> &tracks, TimeUs ti
             intensity *= parent.opacity;
             // A layer scaled away to nothing takes its lights along, but they stay on, so the clips
             // they replace the own lights of do not flash at that instant.
-            if (!moveLight(light, drawToLights(worldOf(parent), renderScale, true)))
+            if (!moveLight(light, drawToLights(lightParentWorld(parent), renderScale, true)))
                 intensity = 0.0;
         }
         light.color = QVector3D(linearFromSrgb(source.color.redF()), linearFromSrgb(source.color.greenF()),

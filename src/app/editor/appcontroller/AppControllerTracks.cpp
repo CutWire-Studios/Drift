@@ -1785,6 +1785,8 @@ void AppController::triggerAction(const QString &actionId)
         addAdjustmentClip(-1, -1);
     else if (actionId == QStringLiteral("addCamera"))
         addCameraTrack();
+    else if (actionId == QStringLiteral("addLight"))
+        addLight();
     else if (actionId == QStringLiteral("addText"))
         addTextClip(QString(), -1);
     else if (actionId == QStringLiteral("recordVoiceover")) {

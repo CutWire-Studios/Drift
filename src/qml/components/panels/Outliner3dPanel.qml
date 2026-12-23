@@ -2,7 +2,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls.Basic
 import Drift
-// The cameras, models and 3D layers under the playhead, grouped. Clicking a row selects its clip
+// The cameras, lights, models and 3D layers under the playhead, grouped. Clicking a row selects its clip
 // (the timeline selection follows), double-clicking frames it in the 3D viewport. On a 3D scene a
 // mouse double-click outside the name, a right-click or a long press offers Edit scene. A clip has no
 // visibility or lock of its own, so the eye hides the track it sits on.
@@ -11,7 +11,7 @@ PanelFrame {
     SearchAnchor {
         searchId: "outliner3d-panel"
         title: qsTr("3D Outliner")
-        keywords: "3d scene list cameras models layers objects hierarchy visibility"
+        keywords: "3d scene list cameras lights models layers objects hierarchy visibility"
     }
 
     property bool shown: false
@@ -44,8 +44,8 @@ PanelFrame {
         }
     }
 
-    readonly property var groupLabels: [qsTr("Cameras"), qsTr("Models"), qsTr("Layers")]
-    readonly property var groupGlyphs: [Theme.icons.video, Theme.icons.box, Theme.icons.layers]
+    readonly property var groupLabels: [qsTr("Cameras"), qsTr("Lights"), qsTr("Models"), qsTr("Layers")]
+    readonly property var groupGlyphs: [Theme.icons.video, Theme.icons.sun, Theme.icons.box, Theme.icons.layers]
 
     AssetsPanelHeader {
         id: header
@@ -62,7 +62,7 @@ PanelFrame {
         anchors.margins: Theme.spacingLg
         visible: list.count === 0
         glyph: Theme.icons.box
-        title: qsTr("No cameras, models or 3D layers at the playhead.")
+        title: qsTr("No cameras, lights, models or 3D layers at the playhead.")
     }
 
     ListView {
@@ -111,6 +111,7 @@ PanelFrame {
             required property bool selected
             required property bool hidden
             required property bool procedural
+            required property string warning
 
             width: ListView.view.width
             height: 30
@@ -159,7 +160,7 @@ PanelFrame {
                 id: label
                 anchors.left: kindIcon.right
                 anchors.leftMargin: Theme.spacingMd
-                width: Math.min(implicitWidth, eye.x - x - Theme.spacingSm)
+                width: Math.min(implicitWidth, (caution.visible ? caution.x : eye.x) - x - Theme.spacingSm)
                 anchors.verticalCenter: parent.verticalCenter
                 text: row.name.length > 0 ? row.name : root.groupLabels[row.group]
                 elide: Text.ElideRight
@@ -167,6 +168,23 @@ PanelFrame {
                 color: Theme.c.outliner3dPanel.foreground
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeSm
+            }
+
+            IconGlyph {
+                id: caution
+                visible: row.warning.length > 0
+                anchors.right: eye.left
+                anchors.rightMargin: Theme.spacingSm
+                anchors.verticalCenter: parent.verticalCenter
+                glyph: Theme.icons.warning
+                iconSize: 14
+                iconColor: Theme.c.model3DInspector.iconWarning
+
+                HoverHandler { id: cautionHover }
+                ThemedToolTip {
+                    text: row.warning
+                    visible: cautionHover.hovered
+                }
             }
 
             IconButton {

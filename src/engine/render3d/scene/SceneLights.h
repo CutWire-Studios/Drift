@@ -21,6 +21,7 @@ namespace drift {
 
 struct Clip;
 struct ProceduralRequest;
+struct SceneCamera3d;
 struct Track;
 struct TransformParent;
 
@@ -69,6 +70,14 @@ struct ClipLight
     double shadowArea = 0.0;
 };
 ClipLight lightFromClip(const Clip &clip, TimeUs timelineUs, const QSizeF &projectSize);
+// The light's place and aim as a camera standing there, so the camera's aim helpers solve lights too.
+SceneCamera3d lightPose(const Clip &clip, TimeUs timelineUs, const QSizeF &projectSize);
+
+// Whether scene lights can reach a clip at all: a model, a splat, 3D text or a 3D scene.
+bool takesSceneLights(const Clip &clip);
+
+// What the transform layers over a track do to the lights on it, in project px (`parent` at renderScale 1).
+QMatrix4x4 lightParentWorld(const TransformParent &parent);
 
 // One light that is on at an instant: its clip is enabled, on a visible light track and under the
 // playhead. The limits count these whatever their intensity, so a fade never moves a shadow from

@@ -633,6 +633,10 @@ vec3 world = p.xyz / p.w;
 
 Lights are written in script space and mapped through the clip's placement (`u_model` without the entry's `transform`) to world space, so they follow the clip when it moves. Every manifest parameter is also a uniform under its own name, and so is each key of the uniforms table passed to `scene:add`. Uniforms the shader does not declare are ignored.
 
+### Scene lights
+
+Light clips on the timeline (**Light** in the new-track menu, or `add_light` over MCP) light every 3D clip under them, so a model, a 3D text and a 3D scene can share one sun. In the clip's **Scene lights** setting (`set_transform({clip, scene_lighting})`), **Add to own** (`add`) puts them on top of the lights the script makes, **Instead of own** (`replace`) uses them instead, and **Ignore** (`off`) leaves them out. A new 3D scene clip starts with Add to own. Shadows from one clip onto another are not drawn yet; the shadows a script asks for with `shadow = true` work as before inside its own clip.
+
 ### Camera modes
 
 The mode is decided per frame by the script. **Prefer world mode with a Drift Camera clip** for anything that moves the view; own-camera mode is for special cases.

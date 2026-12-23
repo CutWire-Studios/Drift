@@ -31,6 +31,7 @@ enum class CanvasStabilizeMode { bake, keyframes };
 enum class CanvasReframeMode { face, center, motion };
 enum class FitFrameMode { fit, fill };
 enum class MotionBlurQualityArg { automatic, low, high };
+enum class SceneLightingArg { off, add, replace };
 
 enum class CanvasMaskShape { none, rectangle, ellipse, star, heart, bars, split, freeform, media, matte, sequence };
 enum class CanvasMaskCombine { add, subtract, intersect };
@@ -82,6 +83,8 @@ struct SetTransformArgs
     std::optional<bool> layer3d;
     std::optional<bool> depth_occlude;
     std::optional<bool> ignore_camera;
+    std::optional<SceneLightingArg> scene_lighting;
+    std::optional<bool> cast_shadow;
     std::optional<bool> motion_blur;
     std::optional<double> shutter_angle;
     std::optional<MotionBlurQualityArg> motion_blur_quality;

@@ -182,6 +182,8 @@ Item {
             }
         }
 
+        SceneLightingRow { width: parent.width }
+
         Column {
             width: parent.width
             spacing: 6

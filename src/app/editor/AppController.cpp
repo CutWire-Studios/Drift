@@ -1131,6 +1131,7 @@ QList<TrackView> AppController::tracks() const
         // The camera track: no span and no pixels, so the timeline gives it a row and a label
         // but none of the coverage drawing a Range track gets.
         row.isCameraLayer = track.isCameraLayer();
+        row.isLightLayer = track.isLightLayer();
         row.spanEndTrackId = track.spanEndTrackId;
         row.spanEndIndex = drift::transformSpanEndIndex(m_project.tracks(), ti);
         row.spanDepth = track.isTransformLayer() ? int(row.transformCoveredBy.size()) : 0;

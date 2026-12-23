@@ -146,6 +146,7 @@ Values are the document text. `$palette` and `$semantic` references are unresolv
 | categoryLime | #84cc16 | #84cc16 |
 | categoryOrange | #f97316 | #f97316 |
 | categoryIndigo | #6366f1 | #6366f1 |
+| categoryFuchsia | #d946ef | #d946ef |
 | nodeGridMinor | #12ffffff | #14000000 |
 | nodeGridMajor | #24ffffff | #28000000 |
 | controlsFieldWhite | #ffffffff | #ffffffff |
@@ -3400,6 +3401,7 @@ Values are the document text. `$palette` and `$semantic` references are unresolv
 | portItem | mod | $palette.categoryViolet | $palette.categoryViolet |
 | portItem | geometry | $palette.categoryEmerald | $palette.categoryEmerald |
 | portItem | points | $palette.categoryLime | $palette.categoryLime |
+| portItem | clones | $palette.categoryFuchsia | $palette.categoryFuchsia |
 | portItem | field | $palette.categoryIndigo | $palette.categoryIndigo |
 | portItem | material | $palette.categoryViolet | $palette.categoryViolet |
 | portItem | light | $semantic.foreground | $semantic.foreground |

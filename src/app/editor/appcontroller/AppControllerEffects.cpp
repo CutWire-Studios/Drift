@@ -8,6 +8,7 @@
 #include "app/online/addons/AddonManager.h"
 #include "engine/packages/audio/AudioEffectCatalog.h"
 #include "engine/packages/effects/EffectTemplateCatalog.h"
+#include "engine/render3d/scene/SceneLights.h"
 // Engine-internal by its own header comment, and included here only for releaseCaches(): the GPU
 // caches have no other owner outside src/engine to ask. A one-line forwarder on GpuCompositor
 // would restore the boundary.
@@ -2233,6 +2234,11 @@ void AppController::pasteAttributes(const PasteAttributeOptions &options)
             targetClip.layer3d = sourceClip.layer3d && targetClip.type != drift::ClipType::Model3d;
             targetClip.opacity = rescaleKeyframeTrackTimes(sourceClip.opacity, srcDurationUs, targetDurationUs);
             targetClip.ignoreCamera = sourceClip.ignoreCamera;
+            // Flat clips have no scene light settings of their own to hand on.
+            if (drift::takesSceneLights(sourceClip) && drift::takesSceneLights(targetClip)) {
+                targetClip.sceneLighting = sourceClip.sceneLighting;
+                targetClip.castShadow = sourceClip.castShadow;
+            }
             targetClip.blendMode = sourceClip.blendMode;
             targetClip.flipH = sourceClip.flipH;
             targetClip.flipV = sourceClip.flipV;

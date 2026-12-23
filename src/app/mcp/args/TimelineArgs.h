@@ -2,6 +2,7 @@
 
 #include "app/mcp/args/McpArgs.h"
 #include "app/mcp/args/MediaArgs.h"
+#include "core/project/sources/LightSource.h"
 
 #include <QList>
 #include <QString>
@@ -403,6 +404,64 @@ struct CameraLookAtArgs
     std::optional<double> at;
     std::optional<bool> keyframe;
     std::optional<bool> aimAtTarget;
+};
+
+// Where a light stands, in canvas px; an axis left out keeps its value.
+struct LightPositionArgs
+{
+    std::optional<double> x;
+    std::optional<double> y;
+    std::optional<double> z;
+};
+
+struct AddLightArgs
+{
+    std::optional<double> at;
+    std::optional<double> dur;
+    std::optional<QString> name;
+    std::optional<drift::LightType> type;
+    std::optional<QString> color;
+    std::optional<double> intensity;
+    std::optional<double> range;
+    std::optional<double> cone;
+    std::optional<LightPositionArgs> position;
+    std::optional<CameraTarget> target;
+    std::optional<bool> aim_at_target;
+    std::optional<bool> casts_shadow;
+    std::optional<double> shadow_area;
+};
+
+struct SetLightArgs
+{
+    std::optional<QString> clip;
+    std::optional<int> track;
+    std::optional<int> index;
+    std::optional<double> at;
+    std::optional<drift::LightType> type;
+    std::optional<QString> color;
+    std::optional<double> intensity;
+    std::optional<double> range;
+    std::optional<double> cone;
+    std::optional<LightPositionArgs> position;
+    std::optional<CameraTarget> target;
+    std::optional<bool> aim_at_target;
+    std::optional<bool> casts_shadow;
+    std::optional<double> shadow_area;
+};
+
+struct LightLookAtArgs
+{
+    std::optional<QString> clip;
+    std::optional<int> track;
+    std::optional<int> index;
+    CameraTarget target;
+    std::optional<double> at;
+    std::optional<bool> keyframe;
+};
+
+struct GetSceneLightsArgs
+{
+    std::optional<double> at;
 };
 
 enum class CameraMoveKind {

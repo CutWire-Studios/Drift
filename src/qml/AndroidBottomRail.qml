@@ -82,6 +82,7 @@ Item {
             case "audioEffects": return [tool("audioFxEdit", qsTr("Audio FX"), Theme.icons.audioLines), details]
             case "transform": return [transform, animation, details]
             case "camera": return [tool("camera", qsTr("Camera"), Theme.icons.video), details]
+            case "light": return [tool("light", qsTr("Light"), Theme.icons.sun), details]
             }
             return [details]
         }

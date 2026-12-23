@@ -20,6 +20,8 @@ QVariant Outliner3dModel::data(const QModelIndex &index, int role) const
         return e.hidden;
     case ProceduralRole:
         return e.procedural;
+    case WarningRole:
+        return e.warning;
     default:
         return {};
     }
@@ -29,7 +31,7 @@ QHash<int, QByteArray> Outliner3dModel::roleNames() const
 {
     return {{GroupRole, "group"}, {NameRole, "name"},         {TrackRole, "trackIndex"},
             {ClipRole, "clipIndex"},   {SelectedRole, "selected"}, {HiddenRole, "hidden"},
-            {ProceduralRole, "procedural"}};
+            {ProceduralRole, "procedural"}, {WarningRole, "warning"}};
 }
 
 void Outliner3dModel::setEntries(const QList<Entry> &entries)

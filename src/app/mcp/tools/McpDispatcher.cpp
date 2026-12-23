@@ -608,6 +608,10 @@ QJsonObject McpDispatcher::clipFeedback(const ClipRef &ref, const QJsonObject &e
         out.insert(QStringLiteral("depth_occlude"), true);
     if (clip.value(QStringLiteral("ignoreCamera")).toBool())
         out.insert(QStringLiteral("ignore_camera"), true);
+    if (clip.contains(QStringLiteral("sceneLighting")))
+        out.insert(QStringLiteral("scene_lighting"), clip.value(QStringLiteral("sceneLighting")).toString());
+    if (clip.contains(QStringLiteral("castShadow")))
+        out.insert(QStringLiteral("cast_shadow"), clip.value(QStringLiteral("castShadow")).toBool());
     copyNum("rotationX", "rotationX");
     copyNum("rotationY", "rotationY");
     copyNum("z", "z");
@@ -2250,6 +2254,12 @@ QJsonObject McpDispatcher::opSetTransform(const SetTransformArgs &args)
         patch.insert(QStringLiteral("depthOcclude"), *args.depth_occlude);
     if (args.ignore_camera)
         patch.insert(QStringLiteral("ignoreCamera"), *args.ignore_camera);
+    if (args.scene_lighting) {
+        static constexpr const char *kModes[] = {"off", "add", "replace"};
+        patch.insert(QStringLiteral("sceneLighting"), QString::fromLatin1(kModes[int(*args.scene_lighting)]));
+    }
+    if (args.cast_shadow)
+        patch.insert(QStringLiteral("castShadow"), *args.cast_shadow);
     if (args.motion_blur)
         patch.insert(QStringLiteral("motionBlur"), *args.motion_blur);
     if (args.shutter_angle)
@@ -2280,6 +2290,8 @@ QJsonObject McpDispatcher::opSetTransform(const SetTransformArgs &args)
     const QJsonArray parented = transformedBy(after.track);
     if (!parented.isEmpty())
         extra.insert(QStringLiteral("parented"), parented);
+    if (args.cast_shadow)
+        extra.insert(QStringLiteral("shadow_note"), QString::fromLatin1(kSceneShadowNote));
     return ok(clipFeedback(after, extra));
 }
 

@@ -21,6 +21,7 @@
 #include "app/editor/WaveformChannelPeaks.h"
 #include "app/editor/LoudnessOutcome.h"
 #include "app/editor/CameraState.h"
+#include "app/editor/LightViews.h"
 #include "app/bin/AssetView.h"
 #include "app/editor/TimelineClipsModel.h"
 #include "app/editor/sessions/KeyframePointView.h"
@@ -40,6 +41,7 @@
 #include <QHash>
 #include <QImage>
 #include <QJsonObject>
+#include <QMatrix4x4>
 #include <QMediaDevices>
 #include <QObject>
 #include <QPair>
@@ -52,6 +54,7 @@
 #include <QUrl>
 #include <QVariantList>
 #include <QVariantMap>
+#include <QVector3D>
 
 #include <atomic>
 #include <functional>
@@ -109,6 +112,7 @@ struct MediaEditSpec;
 struct EffectStackPreset;
 struct TextAnimationPreset;
 struct TransformParent;
+struct SceneCamera3d;
 }
 
 #include "playback/PlaybackEngine.h"
@@ -1741,6 +1745,49 @@ public:
     Q_INVOKABLE void addCameraClip(double atSeconds = -1.0, double durationSeconds = -1.0);
     // True once the sequence has a camera track, whether or not any clip is on it.
     Q_INVOKABLE bool hasCameraTrack() const;
+
+    // Scene lights (engine/render3d/scene/SceneLights.h): Light clips, which light the 3D content of
+    // the whole sequence. Adds one in its rest pose on a track of its own, over the sequence's length
+    // unless a start or a length is given (seconds), selects it and returns its id.
+    Q_INVOKABLE QString addLight(double atSeconds = -1.0, double durationSeconds = -1.0);
+    // Whether the sequence has a track with a picture on it, which is when a light has work to do.
+    Q_INVOKABLE bool hasVisualTrack() const;
+    // The settings of a light that are not keyframe tracks; unset fields stay as they are.
+    struct LightPatch
+    {
+        std::optional<drift::LightType> type = {};
+        std::optional<QColor> color = {};
+        std::optional<bool> castsShadow = {};
+        std::optional<double> shadowArea = {};
+        std::optional<bool> aimAtTarget = {};
+    };
+    // One undo step. False when the clip is no light or already has these settings.
+    bool setLight(int trackIndex, int clipIndex, const LightPatch &patch, const QString &undoText);
+    // `type` is "spot", "directional" or "point".
+    Q_INVOKABLE void setLightType(int trackIndex, int clipIndex, const QString &type);
+    Q_INVOKABLE void setLightColor(int trackIndex, int clipIndex, const QString &color);
+    Q_INVOKABLE void previewSetLightColor(int trackIndex, int clipIndex, const QString &color);
+    Q_INVOKABLE void setLightAimAtTarget(int trackIndex, int clipIndex, bool enabled);
+    // The clips under the playhead a light can be aimed at.
+    Q_INVOKABLE QList<LightAimTarget> lightAimTargets() const;
+    // Turns the light towards a clip's centre, or the canvas centre with targetTrack -1, and keeps it
+    // aimed there. A point light has no direction to turn.
+    Q_INVOKABLE bool aimLightAt(int trackIndex, int clipIndex, int targetTrack = -1, int targetClip = -1);
+    // Stands the light "front", "left", "right", "top" or "back" of what it aims at, or where the
+    // scene camera is ("camera"), facing it.
+    Q_INVOKABLE bool placeLight(int trackIndex, int clipIndex, const QString &direction);
+    // Why this light does not do at the playhead what its settings say, one sentence each.
+    Q_INVOKABLE QStringList lightWarnings(int trackIndex, int clipIndex, double atSeconds = -1.0) const;
+    // Ids of the 3D clips on screen while this light is on that ignore scene lights, and the one
+    // undo step that lights them.
+    Q_INVOKABLE QStringList clipsIgnoringLight(int trackIndex, int clipIndex) const;
+    Q_INVOKABLE void lightIgnoringClips(int trackIndex, int clipIndex);
+    // How a model, a 3D text or a 3D scene takes the scene lights: "off", "add" or "replace".
+    Q_INVOKABLE void setClipSceneLighting(int trackIndex, int clipIndex, const QString &mode);
+    // Where a clip's centre is at `seconds` in the space a light on `lightTrack` is placed in, with
+    // the transform layers over both tracks taken into account.
+    QVector3D clipCentreForLight(int lightTrack, int targetTrack, int targetClip, double seconds) const;
+
     Q_INVOKABLE void makeTransformLayerFromSelection();
     // A layer directly above the topmost track holding one of `clipIds`, spanning to the lowest,
     // with one clip over their time range (or [atSeconds, +durationSeconds) when given). One undo
@@ -2950,6 +2997,11 @@ protected:
     void restoreFilmstripsAfterLoad();
     void normalizeSelection();
     bool isValidClipIndex(int trackIndex, int clipIndex) const;
+    bool isLightAt(int trackIndex, int clipIndex) const;
+    // What the transform layers over a track do to a light on it, in project px.
+    QMatrix4x4 layersOverTrack(int trackIndex, drift::TimeUs timelineUs) const;
+    // Writes a light's place and aim at the playhead under the edit rule, as one undo step.
+    bool writeLightPose(int trackIndex, int clipIndex, const drift::SceneCamera3d &next, const QString &undoText);
     // Indices of the tracks removeEmptyTracks() would delete, ascending.
     QList<int> removableEmptyTrackIndices() const;
     // Adds a video Drift rendered to the bin as one undoable edit; returns its asset id.

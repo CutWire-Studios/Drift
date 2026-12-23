@@ -5,6 +5,7 @@
 #include "engine/packages/effects/EffectCatalog.h"
 #include "engine/packages/procedurals/ProceduralCatalog.h"
 #include "engine/render3d/models/ModelAsset.h"
+#include "engine/render3d/scene/SceneLights.h"
 #include "engine/packages/transitions/TransitionCatalog.h"
 #include "app/jobs/vision/StabilizeController.h"
 #include "app/editor/ProjectFileController.h"
@@ -1175,6 +1176,14 @@ ClipView AppController::clipToView(const drift::Clip &clip, const drift::Clip *v
     view.motionBlurShutter = clip.motionBlur.shutterAngle;
     view.motionBlurQuality = drift::motionBlurQualityToString(clip.motionBlur.quality);
     view.aimAtTarget = clip.aimAtTarget;
+    if (drift::takesSceneLights(clip))
+        view.sceneLighting = drift::sceneLightingToString(clip.sceneLighting);
+    if (drift::isLightClip(clip)) {
+        view.light = {drift::lightTypeToString(clip.light.type), clip.light.color.name(),
+                      keyframeTrackToView(clip.light.intensity, clip.timelineStart),
+                      keyframeTrackToView(clip.light.range, clip.timelineStart),
+                      keyframeTrackToView(clip.light.cone, clip.timelineStart)};
+    }
     view.flipV = clip.flipV;
     // Discrete lossless orientation fix, distinct from the free "rotation" keyframe track.
     // "orientation" is the absolute result (what the inspector shows), the correction is what is
@@ -1357,6 +1366,10 @@ QVariantMap clipViewToVariant(const ClipView &view)
     for (const char *key : {"vector", "model3d", "pdf", "procedural", "generator", "textScript", "textWordRoles",
                             "textLayoutMode", "textPaddingInsideBounds", "caps"})
         m.remove(QLatin1String(key));
+    if (view.light.type.isEmpty())
+        m.remove(QStringLiteral("light"));
+    if (view.sceneLighting.isEmpty())
+        m.remove(QStringLiteral("sceneLighting"));
     if (view.kind == QLatin1String("vector"))
         m.insert(QStringLiteral("vector"), vectorSourceViewToVariant(view.vector));
     if (view.kind == QLatin1String("model3d"))

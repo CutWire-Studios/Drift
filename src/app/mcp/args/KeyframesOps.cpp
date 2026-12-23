@@ -44,7 +44,7 @@ const glz::schema kAnimProp{.description =
     "perspective), and the older model3d.<scale|depth|rotX|rotY|rotZ> are still accepted as "
     "shorthands that write those; model3d.modelScale and modelScaleZ resize the model about the clip's anchor "
     "(modelScaleZ only its depth). On a procedural clip proc.<paramKey> for any numeric, switch, enum or colour-channel param of its package (proc.tint.r, proc.origin.x for vec2). On a PDF clip pdf.scrollX and pdf.scrollY (page units: 1 moves "
-    "one page, or one grid row/column) and pdf.zoom (0.1..10). "
+    "one page, or one grid row/column) and pdf.zoom (0.1..10). On a light clip lightIntensity (0..100), lightRange (px) and lightCone (degrees). "
     "positionX/Y is the clip anchor on the canvas (px), scaleX/Y a factor on the clip's frame (1 = fit size). Spellings live in this "
     "schema — list_animated_properties returns only properties that already have keys (empty on a "
     "fresh clip), so do not use it to learn names."};

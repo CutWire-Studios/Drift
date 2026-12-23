@@ -341,7 +341,7 @@
       "target": "panel:outliner3d#outliner3d-panel",
       "context": "Outliner3dPanel",
       "source": "3D Outliner",
-      "keywords": "3d scene list cameras models layers objects hierarchy visibility",
+      "keywords": "3d scene list cameras lights models layers objects hierarchy visibility",
       "needs": []
     },
     {
@@ -899,6 +899,56 @@
       ]
     },
     {
+      "id": "light-type",
+      "target": "panel:properties.light#light-type",
+      "context": "LightInspector",
+      "source": "Light type",
+      "keywords": "3d spot directional sun point lamp",
+      "needs": [
+        "adj:light"
+      ]
+    },
+    {
+      "id": "light-color",
+      "target": "panel:properties.light#light-color",
+      "context": "LightInspector",
+      "source": "Light colour",
+      "keywords": "3d color tint",
+      "needs": [
+        "adj:light"
+      ]
+    },
+    {
+      "id": "light-intensity",
+      "target": "panel:properties.light#light-intensity",
+      "context": "LightInspector",
+      "source": "Light intensity",
+      "keywords": "3d brightness strength",
+      "needs": [
+        "adj:light"
+      ]
+    },
+    {
+      "id": "light-aim-at-target",
+      "target": "panel:properties.light#light-aim-at-target",
+      "context": "LightInspector",
+      "source": "Aim light at target",
+      "keywords": "3d look at direction",
+      "needs": [
+        "adj:light"
+      ]
+    },
+    {
+      "id": "light-position",
+      "target": "panel:properties.light#light-position",
+      "context": "LightInspector",
+      "source": "Light position",
+      "keywords": "3d place move",
+      "needs": [
+        "adj:light"
+      ]
+    },
+    {
       "id": "masks-combine",
       "target": "panel:properties.masks#masks-combine",
       "context": "MasksInspector",
@@ -1036,6 +1086,16 @@
       "keywords": "keyframe procedural",
       "needs": [
         "procedural"
+      ]
+    },
+    {
+      "id": "clip-scene-lights",
+      "target": "panel:properties.model3d#clip-scene-lights",
+      "context": "SceneLightingRow",
+      "source": "Scene lights on a 3D clip",
+      "keywords": "light lighting ignore add replace model text scene",
+      "needs": [
+        "model3d"
       ]
     },
     {
@@ -2548,6 +2608,14 @@
       "source": "Camera",
       "needs": [
         "adj:camera"
+      ]
+    },
+    {
+      "id": "light",
+      "context": "PropertiesPanel",
+      "source": "Light",
+      "needs": [
+        "adj:light"
       ]
     },
     {

@@ -119,6 +119,8 @@ public:
     // the clip itself for an adjustment. {-1,-1} when it has none.
     QPair<int, int> effectHostOf(const QString &clipId, bool audio) const;
     QVariantMap compactClip(int trackIndex, int clipIndex, bool includeCanvas = true) const;
+    // A light clip's settings and pose at a time, with keys and fades, in the light's own space.
+    QJsonObject lightState(int trackIndex, int clipIndex, double atSeconds) const;
     // A video/image clip's crop: the normalised source window and its straighten angle, plus the
     // window in source pixels when the asset's size is known. Empty for any other clip.
     QJsonObject clipCrop(int trackIndex, int clipIndex) const;

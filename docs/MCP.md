@@ -847,6 +847,41 @@ The camera moves every visual clip, flat layers included. `set_transform({clip, 
 apply. It is refused on audio and adjustment clips (camera and transform clips included), and `inspect`
 reports `ignore_camera:true` on clips that have it.
 
+### Scene lights
+
+`add_light` puts a Light clip on a track of its own at the top of the timeline. It lights every 3D
+clip it overlaps in time: models, 3D text and 3D scenes, each through its `scene_lighting` setting.
+Up to 8 lights shine at once; the topmost tracks win. Lights only light, they are never seen.
+**Shadows between clips are not drawn yet**: `casts_shadow`, `shadow_area` and `cast_shadow` are
+stored for later, and replies about them carry a `shadow_note` saying so.
+
+| Call | Effect |
+|---|---|
+| `add_light({type?, at?, dur?, name?, color?, intensity?, range?, cone?, position?, target?, aim_at_target?, casts_shadow?, shadow_area?})` | Adds a light for the whole timeline, or from `at`. Returns `{clip, track, index, ignoring:[clip ids]}`: the 3D clips in its time that ignore scene lights |
+| `set_light({clip, at?, ...})` | Changes any of the fields above but `dur` and `name`; the rest stays. Returns the light as `get_scene_lights` does |
+| `light_look_at({clip, target, at?, keyframe?})` | Turns the light in place towards a clip id (its centre) or a point `{x,y,z}`. `bad_args` on a point light |
+| `get_scene_lights({at?})` | Read-only. `{at, lights:[{clip, track, index, light, has_shadow, over_limit?, shadow_over_limit?, warnings?, parented?}], limits:{lights, shadows}, shadow_note}`, topmost first |
+| `set_transform({clip, scene_lighting?, cast_shadow?})` | The two settings of a lit clip. `scene_lighting` is `off`, `add` (on top of its own lights) or `replace` (instead of them) |
+
+`type` is `spot` (default), `directional` (parallel rays, like the sun) or `point`. `intensity` 1 lights
+a white surface that faces the light fully, `range` is the distance in px at which the light has faded
+to nothing (0 = no falloff) and `cone` the full angle of a spot in degrees. `position` and `target` use
+the camera's space: canvas px from the top-left, +y down, +z away from the viewer. A new light is a
+white spot left of, above and in front of the canvas, aimed at its centre.
+
+The pose is made of the usual clip props, so the keyframe ops animate it: `positionX`/`positionY`/`z`
+are the light, `anchorX`/`anchorY`/`anchorZ` its target while `aim_at_target` is on (default), and
+`rotationX`/`rotationY` its direction while it is off. `lightIntensity`, `lightRange` and `lightCone`
+are keyframe props too, and opacity and fades scale the intensity. A light aimed at a clip id does not
+follow that clip later: key the target, or put both under one transform layer. A transform layer over
+the light's track moves the light, and then `position` and `target` are inside that layer
+(`parented` lists the layers).
+
+New model, 3D text and 3D scene clips take the lights at once (`replace` for models and text, `add`
+for 3D scenes). Clips from projects made before lights existed keep `off`, which `ignoring` lists; set
+`scene_lighting` on them. `scene_lighting` and `cast_shadow` are `bad_args` on other clips, and clip
+replies report both for every clip that has them.
+
 ### PDF documents
 
 A `.pdf` goes through `import_media` like any file and places with `place_clip` as a **PDF clip**

@@ -395,6 +395,13 @@ Item {
 
         // A wrapper, because the host sizes what it loads to the whole viewport.
         Item {
+            SceneLightOverlay {
+                x: viewport.canvas.x
+                y: viewport.canvas.y
+                width: viewport.canvas.width
+                height: viewport.canvas.height
+                visible: root.view3d && EditorState.preview.handlesVisible
+            }
             PreviewDropOverlay {
                 id: previewDrop
                 x: viewport.canvas.x

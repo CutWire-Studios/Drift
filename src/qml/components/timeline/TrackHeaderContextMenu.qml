@@ -146,9 +146,9 @@ ThemedContextMenu {
         onTriggered: EditorState.setTrackLocked(header.index, !header.trackLocked)
     }
     // A review track: still shown and heard while editing, never exported. Not offered for a
-    // transform or camera layer, whose absence would silently reframe everything under it.
+    // transform, camera or light layer, whose absence would silently change everything under it.
     ThemedMenuItem {
-        visible: (!header.isTransformLayer && !header.isCameraLayer) || header.trackExcludedFromExport
+        visible: (!header.isTransformLayer && !header.isCameraLayer && !header.isLightLayer) || header.trackExcludedFromExport
         height: visible ? implicitHeight : 0
         text: header.trackExcludedFromExport ? qsTr("Include in export") : qsTr("Exclude from export")
         icon.name: Theme.icons.film

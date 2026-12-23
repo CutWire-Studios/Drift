@@ -231,6 +231,8 @@ Item {
             }
         }
 
+        SceneLightingRow { width: parent.width }
+
         Model3DLighting {
             width: parent.width
             visible: !root.isSplat

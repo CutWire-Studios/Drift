@@ -480,6 +480,100 @@ struct glz::json_schema<drift::mcp::CameraLookAtArgs>
 };
 
 template <>
+struct glz::meta<drift::LightType>
+{
+    using enum drift::LightType;
+    static constexpr auto value = glz::enumerate("spot", Spot, "directional", Directional, "point", Point);
+};
+
+template <>
+struct glz::json_schema<drift::mcp::LightPositionArgs>
+{
+    schema x{.description = "Canvas px from the left"};
+    schema y{.description = "Canvas px from the top (y down)"};
+    schema z{.description = "Canvas px away from the viewer; negative is in front of the canvas"};
+};
+
+namespace {
+
+const glz::schema kLightType{.description = "spot: a cone from its position; directional: parallel rays along its "
+                                            "direction, like the sun; point: every way from its position"};
+const glz::schema kLightColor{.description = "#rrggbb"};
+const glz::schema kLightIntensity{.description = "Brightness; 1 lights a white surface facing it fully",
+                                  .minimum = 0.0, .maximum = drift::kMaxLightIntensity};
+const glz::schema kLightRange{.description = "px at which the light has faded to nothing; 0 = no falloff. Not used by "
+                                             "directional",
+                              .minimum = 0.0};
+const glz::schema kLightCone{.description = "spot: the full angle in degrees",
+                             .minimum = drift::kMinLightCone, .maximum = drift::kMaxLightCone};
+const glz::schema kLightPosition{.description = "Where the light stands, in canvas px from the canvas top-left (+z away "
+                                                "from the viewer); an omitted axis keeps its value"};
+const glz::schema kLightTarget{.description = "What it aims at: a clip id (its centre) or a point {x,y,z} in canvas px. "
+                                              "Turns aim_at_target on unless you pass false"};
+const glz::schema kLightAim{.description = "true = it faces its target; false = its rotation sets the direction"};
+const glz::schema kLightCastsShadow{.description = "Whether it should cast shadows (spot and directional). Stored only: "
+                                                   "shadows between clips are not drawn yet"};
+const glz::schema kLightShadowArea{.description = "directional: px its shadow covers, 0 = automatic. Stored only: shadows "
+                                                  "between clips are not drawn yet",
+                                   .minimum = 0.0};
+
+} // namespace
+
+template <>
+struct glz::json_schema<drift::mcp::AddLightArgs>
+{
+    schema at{.description = "Start in seconds (default: the start of the timeline)"};
+    schema dur{.description = "Duration in seconds (default: to the end of the timeline)", .exclusiveMinimum = 0.0};
+    schema name{.description = "Name for the light clip"};
+    schema type = kLightType;
+    schema color = kLightColor;
+    schema intensity = kLightIntensity;
+    schema range = kLightRange;
+    schema cone = kLightCone;
+    schema position = kLightPosition;
+    schema target = kLightTarget;
+    schema aim_at_target = kLightAim;
+    schema casts_shadow = kLightCastsShadow;
+    schema shadow_area = kLightShadowArea;
+};
+
+template <>
+struct glz::json_schema<drift::mcp::SetLightArgs>
+{
+    schema clip = drift::mcp::kClipRefClip;
+    schema track = drift::mcp::kClipRefTrack;
+    schema index = drift::mcp::kClipRefIndex;
+    schema at{.description = "Timeline seconds for the keyframe when the write keys (default: the playhead)"};
+    schema type = kLightType;
+    schema color = kLightColor;
+    schema intensity = kLightIntensity;
+    schema range = kLightRange;
+    schema cone = kLightCone;
+    schema position = kLightPosition;
+    schema target = kLightTarget;
+    schema aim_at_target = kLightAim;
+    schema casts_shadow = kLightCastsShadow;
+    schema shadow_area = kLightShadowArea;
+};
+
+template <>
+struct glz::json_schema<drift::mcp::LightLookAtArgs>
+{
+    schema clip = drift::mcp::kClipRefClip;
+    schema track = drift::mcp::kClipRefTrack;
+    schema index = drift::mcp::kClipRefIndex;
+    schema target{.description = "Clip id to aim at, or a point {x,y,z} in canvas px from the canvas top-left (+z away)"};
+    schema at{.description = "Timeline seconds (default: the playhead)"};
+    schema keyframe{.description = "Write keyframes at `at` instead of plain values"};
+};
+
+template <>
+struct glz::json_schema<drift::mcp::GetSceneLightsArgs>
+{
+    schema at{.description = "Timeline seconds (default: the playhead)"};
+};
+
+template <>
 struct glz::json_schema<drift::mcp::CameraMoveArgs>
 {
     schema clip = drift::mcp::kClipRefClip;
@@ -580,6 +674,21 @@ void addTimelineOps(QList<RegisteredOp> &ops)
                        "keys, set_transform moves it too. While a camera runs it replaces each clip's own "
                        "perspective, because a scene has one viewer. "
                        "Returns {clip, track, index}.",
+    }));
+    ops.append(makeOp<&McpDispatcher::opAddLight>({
+        .name = "add_light",
+        .toolbox = "timeline",
+        .when = "Light the 3D clips of the scene",
+        .description = "One light for every 3D clip under it in time: models, 3D text and 3D scenes. Each light is a clip "
+                       "on a track of its own. Without `at` it lasts the whole timeline. A new light is a white spot "
+                       "left of, above and in front of the canvas, aimed at the canvas centre. Animate it with "
+                       "set_keyframe on the returned clip: positionX/positionY/z (where it stands), "
+                       "anchorX/anchorY/anchorZ (its target), rotationX/rotationY (its direction when aim_at_target is "
+                       "off), lightIntensity, lightRange, lightCone; opacity and fades scale the intensity. At most 8 "
+                       "lights shine at once, the topmost tracks first. A clip only takes the light when its "
+                       "scene_lighting is add or replace (set_transform); new 3D clips do. Shadows between clips are "
+                       "not drawn yet. One undo step. Returns {clip, track, index, ignoring:[ids of 3D clips in its "
+                       "time that ignore scene lights]}.",
     }));
     ops.append(makeOp<&McpDispatcher::opSetTransformSpan>({
         .name = "set_transform_span",
@@ -1210,6 +1319,43 @@ void addTimelineOps(QList<RegisteredOp> &ops)
                        "move closer. Orbit keys interpolate pose linearly, so an orbit past ~90 degrees is a "
                        "chord rather than an arc; split it. easing is ease (default) or linear. start..end must "
                        "lie inside the camera clip (default: the one covering `start`). Needs add_camera first.",
+    }));
+    ops.append(makeOp<&McpDispatcher::opSetLight>({
+        .name = "set_light",
+        .toolbox = "timeline",
+        .when = "Change a light: type, colour, brightness, place",
+        .description = "Changes the given fields of a light clip and leaves the rest. position and target are in the "
+                       "light's own space, which is the canvas unless a transform layer covers its track. intensity, "
+                       "range, cone, position and target follow set_transform's rule: a property that is already "
+                       "animated (or autoKey on) takes a key at `at`, otherwise the plain value. casts_shadow and "
+                       "shadow_area are stored but shadows between clips are not drawn yet. One undo step. Returns "
+                       "{clip, track, index, light}.",
+    }));
+    ops.append(makeOp<&McpDispatcher::opLightLookAt>({
+        .name = "light_look_at",
+        .toolbox = "timeline",
+        .when = "Aim a light at a clip or point",
+        .description = "Turns the light in place towards `target`: a clip id (its centre, transform layers included) or "
+                       "a point {x,y,z} in the light's own space (canvas px, y down, +z away from the viewer; z defaults "
+                       "to 0). With aim_at_target on (the default) its target anchorX/anchorY/anchorZ is written and the "
+                       "rotation offset cleared, otherwise rotationX/rotationY. The aim does not follow a clip that "
+                       "moves later. `at` and keyframe work as in camera_look_at. bad_args on a point light, which "
+                       "shines every way. One undo step. Returns {clip, track, index, light}.",
+    }));
+    ops.append(makeOp<&McpDispatcher::opGetSceneLights>({
+        .name = "get_scene_lights",
+        .toolbox = "timeline",
+        .when = "Read the lights that shine at a time",
+        .description = "The light clips on at `at` (default the playhead), topmost first, which is also the order of "
+                       "preference when there are too many. Returns {at, lights:[{clip, track, index, light:{type, "
+                       "color, intensity, range, cone, position:[x,y,z], aim_at_target, target:[x,y,z], "
+                       "direction:[x,y,z], casts_shadow, shadow_area}, over_limit?, has_shadow, shadow_over_limit?, "
+                       "warnings?, parented?}], limits:{lights, shadows}, shadow_note}. Values are as animated at that time, "
+                       "fades included in intensity, in the light's own space before the transform layers in parented. "
+                       "over_limit: gives no light. has_shadow: holds one of the shadow places; shadows between clips are "
+                       "not drawn yet. Read-only.",
+        .readOnly = true,
+        .idempotent = true,
     }));
     ops.append(makeOp<&McpDispatcher::opSetRipple>({
         .name = "set_ripple",

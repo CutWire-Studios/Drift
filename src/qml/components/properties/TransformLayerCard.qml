@@ -35,6 +35,7 @@ Column {
 
     function trackTypeLabel(track) {
         if (track.isTransformLayer) return qsTr("Transform")
+        if (track.isLightLayer) return qsTr("Light")
         switch (track.type) {
         case "audio": return qsTr("Audio")
         case "text": return qsTr("Text")

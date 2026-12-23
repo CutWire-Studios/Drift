@@ -213,6 +213,8 @@ CollapsibleSection {
             label: qsTr("Roughness")
             tip: qsTr("Low is glossy, high is matte")
         }
+        SceneLightingRow { width: parent.width }
+
         SolidSlider {
             host: root
             key: "lightYaw"
