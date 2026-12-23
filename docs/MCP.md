@@ -940,10 +940,13 @@ Lua API and the shader contract are in [procedural.md](procedural.md), which is 
    (`proc.origin.x`). `list_animated_properties` lists the keyed ones. Writing a key on an
    unkeyed param with one key holds a constant value.
 6. `update_procedural({id, manifest?, files?, remove_files?})` replaces only what you pass and
-   revalidates; `get_procedural_source({id})` returns `{manifest, files, user, uses}` for any package
+   revalidates; `get_procedural_source({id})` returns `{manifest, files, state, user, uses}` for any package
    to read or fork; `list_procedurals` lists ids with their params, and `scope` (`project` or `library`)
    for user packages; `delete_procedural({id, force?})` refuses `in_use` unless `force:true` (clips keep
    their data and render nothing). Updating a library package changes a copy in the project only.
+   `state` is `script`, `graph` (made with the scene graph, `scene.json` in `files`) or `changed_outside`
+   (`main.lua` was edited since). In a `graph` package `update_procedural` fails `graph_scene` for
+   `main.lua` and for a manifest whose `parameters` or `texts` differ; other files and manifest keys are fine.
 7. `save_procedural_to_library({id, overwrite?})` copies a package from the project to the user's
    library, for other projects. It fails `exists` when the library holds a different version, unless
    `overwrite:true`. `add_procedural` copies a library package into the project.
