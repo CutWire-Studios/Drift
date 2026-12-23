@@ -440,20 +440,29 @@ GLuint textureNamed(ClipDraw &draw, const std::string &name)
 
 // Every sampler of the program gets a texture, named by the entry or not, so none is left reading
 // what the previous mesh had bound. The units fit: linking fails for a program with more samplers
-// than the context has units.
-void bindTextures(ClipDraw &draw, const UserProgram &program, const ProceduralMeshEntry &entry)
+// than the context has units (the built-in with the most has four, and the shadow map one above them,
+// of the 16 that GL 3.3 and GLES 3.0 guarantee). Returns u_driftMaps: which of drift.pbr's have a picture.
+QVector4D bindTextures(ClipDraw &draw, const UserProgram &program, const ProceduralMeshEntry &entry)
 {
+    static constexpr std::string_view kPbrMaps[4] = {"baseColorTexture", "metallicRoughnessTexture", "normalTexture",
+                                                     "emissiveTexture"};
+    QVector4D maps;
     for (size_t unit = 0; unit < program.samplers.size(); ++unit) {
         const auto &[sampler, location] = program.samplers[unit];
         // First, so an upload binds here and not over the previous sampler's texture.
         draw.gl->glActiveTexture(GLenum(GL_TEXTURE0 + unit));
         const auto named = entry.textures.find(sampler);
         GLuint texture = named == entry.textures.end() ? 0 : textureNamed(draw, named->second);
+        for (int i = 0; texture && i < 4; ++i) {
+            if (sampler == kPbrMaps[i])
+                maps[i] = 1.f;
+        }
         if (!texture)
             texture = transparentTexture(draw.rt, draw.gl);
         draw.gl->glBindTexture(GL_TEXTURE_2D, texture);
         draw.gl->glUniform1i(location, GLint(unit));
     }
+    return maps;
 }
 
 void unbindTextures(QOpenGLExtraFunctions *gl, const UserProgram &program)
@@ -640,7 +649,7 @@ void drawEntries(ClipDraw &draw, const PassCamera &camera, const PassSurface &su
         setMeshUniforms(gl, program, entry);
         const bool bindsTextures = draw.bindsTextures || builtin;
         if (bindsTextures)
-            bindTextures(draw, *user, entry);
+            program->setUniformValue("u_driftMaps", bindTextures(draw, *user, entry));
         setShadows(draw, *user, surface.shadowPass);
 
         gl->glBindVertexArray(vaoFor(gl, gpu, mesh, shape, *user));

@@ -1000,6 +1000,10 @@ private slots:
         expectError(std::string(add) + "'drift.matcap', {matcap = 1})", "texture name");
         expectError(std::string(add) + "'drift.matcap', {matcap = 'nope.png'})", "unknown texture 'nope.png'");
         expectError(std::string(add) + "'drift.')", "no built-in material");
+        expectError(std::string(add) + "'drift.pbr', {normalTexture = {0, 0, 1}})", "'normalTexture' must be a texture name");
+        expectError(std::string(add) + "'drift.pbr', {baseColorTexture = 'nope.png'})", "unknown texture 'nope.png'");
+        expectError("scene:target('t') scene:add(geo.box(1, 1, 1), 'drift.pbr', {emissiveTexture = '@t'})", "not a target");
+        expectError(std::string(add) + "'drift.unlit', {baseColorTexture = 'waves.png'})", "no 'baseColorTexture'");
     }
 
     void presetsMatchTheirMaterials()
@@ -1229,6 +1233,31 @@ private slots:
         expectError("geo.model('boat.glb')", "available: ship.glb");
         const ProceduralScene none = run("geo.model('ship.glb')");
         QVERIFY(!none.ok() && errorsOf(none).contains("available: none"));
+    }
+
+    void packageModelsGoIntoThePbrMaterial()
+    {
+        auto assets = std::make_shared<ProceduralAssetSet>(*testAssets());
+        ProceduralModelPart &hull = assets->models["ship.glb"][0];
+        assets->textures = {"ship.glb#0", "ship.glb#1", "ship.glb#2", "ship.glb#3"};
+        hull.metallicRoughnessTexture = "ship.glb#1";
+        hull.normalTexture = "ship.glb#2";
+        hull.emissiveTexture = "ship.glb#3";
+        const ProceduralScene s = runAssets(R"(
+            for _, part in ipairs(geo.model("ship.glb")) do
+                scene:add(part.mesh, "drift.pbr", {
+                    baseColor = part.baseColor, metallic = part.metallic, roughness = part.roughness, emissive = part.emissive,
+                    baseColorTexture = part.textures.baseColor, metallicRoughnessTexture = part.textures.metallicRoughness,
+                    normalTexture = part.textures.normal, emissiveTexture = part.textures.emissive,
+                }, {cull = part.doubleSided and "none" or "back"})
+            end
+        )", assets);
+        QVERIFY2(s.ok(), qPrintable(errorsOf(s)));
+        const std::map<std::string, std::string> all{{"baseColorTexture", "ship.glb#0"}, {"metallicRoughnessTexture", "ship.glb#1"},
+                                                     {"normalTexture", "ship.glb#2"}, {"emissiveTexture", "ship.glb#3"}};
+        QVERIFY(s.meshes[0].textures == all);
+        QCOMPARE(s.meshes[0].uniforms.at("emissive"), (std::vector<float>{1.f, 2.f, 3.f}));
+        QVERIFY(s.meshes[1].textures.empty());
     }
 
     void meshesAreCopyOnWrite()

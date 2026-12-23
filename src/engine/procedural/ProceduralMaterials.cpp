@@ -11,6 +11,7 @@ namespace {
 constexpr const char *kSurfaceVert = R"(#version 330 core
 in vec3 a_position;
 in vec3 a_normal;
+in vec2 a_uv;
 in vec4 a_color;
 in mat4 a_instanceMatrix;
 uniform mat4 u_model;
@@ -22,6 +23,7 @@ uniform vec2 u_resolution;
 uniform vec2 u_renderResolution;
 out vec3 v_world;
 out vec3 v_normal;
+out vec2 v_texCoord;
 out vec4 v_color;
 out vec4 v_clip;
 void main()
@@ -32,6 +34,7 @@ void main()
     v_normal = u_normalMatrix * (mat3(cross(m[1], m[2]), cross(m[2], m[0]), cross(m[0], m[1])) * a_normal);
     if (u_driftUnitNormals > 0.5 && dot(v_normal, v_normal) > 0.0)
         v_normal = normalize(v_normal);
+    v_texCoord = a_uv;
     v_color = a_color;
     v_clip = u_proj * u_view * world;
     gl_Position = v_clip;
@@ -81,8 +84,15 @@ bool shadowPass(float alpha)
 )";
 
 // Reflections and emission are not dimmed by `opacity`: they add the coverage they need, which is what
-// makes glass show its edges and highlights.
+// makes glass show its edges and highlights. Texture channels are glTF's, and only colours are decoded.
 constexpr const char *kPbrFrag = R"(#include <drift/lighting.glsl>
+#include <drift/normalmap.glsl>
+in vec2 v_texCoord;
+uniform vec4 u_driftMaps; // 1 for each texture there is, in the order below
+uniform sampler2D baseColorTexture;
+uniform sampler2D metallicRoughnessTexture;
+uniform sampler2D normalTexture;
+uniform sampler2D emissiveTexture;
 uniform float metallic;
 uniform float roughness;
 uniform float ior;
@@ -90,12 +100,26 @@ uniform vec3 emissive;
 void main()
 {
     vec4 base = surfaceColor();
+    if (u_driftMaps.x > 0.5) {
+        vec4 texel = texture(baseColorTexture, v_texCoord);
+        base *= vec4(driftToLinear(texel.rgb), texel.a);
+    }
     if (shadowPass(base.a))
         return;
     vec3 v = normalize(u_cameraPos - v_world);
     vec3 n = surfaceNormal(v);
+    if (u_driftMaps.z > 0.5)
+        n = driftNormalMap(n, v_world, v_texCoord, texture(normalTexture, v_texCoord).xyz);
     float metal = clamp(metallic, 0.0, 1.0);
     float rough = clamp(roughness, 0.0, 1.0);
+    if (u_driftMaps.y > 0.5) {
+        vec4 texel = texture(metallicRoughnessTexture, v_texCoord);
+        rough *= texel.g;
+        metal *= texel.b;
+    }
+    vec3 emission = driftToLinear(emissive);
+    if (u_driftMaps.w > 0.5)
+        emission *= driftToLinear(texture(emissiveTexture, v_texCoord).rgb);
     float bend = (max(ior, 1.0) - 1.0) / (max(ior, 1.0) + 1.0);
     vec3 f0 = mix(vec3(bend * bend), base.rgb, metal);
 
@@ -107,7 +131,7 @@ void main()
     specular += driftEnvironment(reflect(-v, n), rough) * fresnel;
 
     vec3 body = base.rgb * (1.0 - metal) * diffuse;
-    vec3 glow = min(specular + driftToLinear(emissive), vec3(1000.0));
+    vec3 glow = min(specular + emission, vec3(1000.0));
     float veil = max(fresnel.r, max(fresnel.g, fresnel.b));
     float alpha = clamp(max(mix(veil, 1.0, base.a), max(glow.r, max(glow.g, glow.b))), 0.0, 1.0);
     fragColor = vec4(driftStore((body * base.a + glow) / max(alpha, 1e-4)), alpha);
@@ -266,7 +290,12 @@ const std::vector<ProceduralMaterial> &proceduralMaterials()
           {"roughness", 1, {0.5f, 0.f, 0.f, 0.f}, "0 mirror-smooth to 1 matte"},
           {"ior", 1, {1.5f, 0.f, 0.f, 0.f}, "Index of refraction: how strongly a non-metal reflects"},
           {"emissive", 3, {0.f, 0.f, 0.f, 0.f}, "Light it gives off, {r, g, b}; above 1 with linear or hdr output"},
-          kOpacity}},
+          kOpacity,
+          {"baseColorTexture", 0, {0.f, 0.f, 0.f, 0.f}, "Package image, sRGB; multiplied with baseColor, its alpha too"},
+          {"metallicRoughnessTexture", 0, {0.f, 0.f, 0.f, 0.f},
+           "Package image, not a colour: green is multiplied with roughness and blue with metallic"},
+          {"normalTexture", 0, {0.f, 0.f, 0.f, 0.f}, "Package image, not a colour: a tangent-space normal map with green up"},
+          {"emissiveTexture", 0, {0.f, 0.f, 0.f, 0.f}, "Package image, sRGB; multiplied with emissive, which is black by default"}}},
         {"drift.matcap", "Fixed studio shading by the angle to the viewer; ignores lights",
          kSurfaceVert, surface(kMatcapFrag),
          {kBaseColor,

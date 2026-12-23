@@ -105,7 +105,7 @@ A name that does not exist is a script error. A `sampler2D` that `scene:add` doe
 | `doubleSided` | boolean |
 | `textures` | `baseColor`, `normal`, `metallicRoughness`, `occlusion`, `emissive`: texture names, `nil` when the material has none |
 
-The model is the file's rest pose (no skins or animation), **recentred on the origin and scaled to 1 unit wide** (its largest side if it has no width), already in scene axes (+Y down), so it stands upright facing the viewer. Scale it up to the size you want in pixels. The material is data only: your shader does the shading.
+The model is the file's rest pose (no skins or animation), **recentred on the origin and scaled to 1 unit wide** (its largest side if it has no width), already in scene axes (+Y down), so it stands upright facing the viewer. Scale it up to the size you want in pixels. The material is data only: pass it to [`drift.pbr`](#textured-surfaces) or shade it yourself:
 
 ```lua
 local pose = mat.translate(canvas.w / 2, canvas.h / 2, 0) * mat.scale(600)
@@ -273,15 +273,15 @@ scene:add(mesh, "drift.gold", {roughness = 0.4}) -- a preset, with one value cha
 
 | material | parameters (default) | look |
 |---|---|---|
-| `drift.pbr` | `metallic` (0), `roughness` (0.5), `ior` (1.5), `emissive` ({0, 0, 0}) | physically based; uses lights, shadows and the environment |
+| `drift.pbr` | `metallic` (0), `roughness` (0.5), `ior` (1.5), `emissive` ({0, 0, 0}), and [textures](#textured-surfaces) | physically based; uses lights, shadows and the environment |
 | `drift.matcap` | `matcap` (a neutral studio ball) | shading from a picture of a lit ball, by the angle to the viewer; no lights |
 | `drift.toon` | `bands` (3), `shade` (0.5), `highlight` (0.5) | flat tones and a hard highlight; uses lights and shadows |
 | `drift.unlit` | | the colour as it is |
 | `drift.wireframe` | `width` (2, canvas px), `fill` ({0, 0, 0, 0}) | the edges of every triangle; `fill` colours the faces |
 
-All of them also take `baseColor` (white; `{r, g, b}` or `{r, g, b, a}`) and `opacity` (1). `baseColor` is multiplied by the mesh's vertex colours (`m:set("color", ...)`). `matcap` is the name of a package [image](#assets-textures-and-includes), not of a target; the other parameters take no textures.
+All of them also take `baseColor` (white; `{r, g, b}` or `{r, g, b, a}`) and `opacity` (1). `baseColor` is multiplied by the mesh's vertex colours (`m:set("color", ...)`). `matcap` and the textures of `drift.pbr` are names of package [images](#assets-textures-and-includes), not of targets; the other parameters take no textures.
 
-**Colours are sRGB**, as a colour picker shows them (divided by 255): `baseColor`, `emissive`, `fill`, vertex colours, matcap images and the `color` of lights. The materials convert them to linear light, do the lighting there and convert back, so `drift.unlit` shows exactly its `baseColor`. Alpha is never converted. Above 1 a channel is linear light: 1 is white and 2 is twice as much light as white. Light and environment `intensity` are linear too.
+**Colours are sRGB**, as a colour picker shows them (divided by 255): `baseColor`, `emissive`, `fill`, vertex colours, matcap images, `baseColorTexture`, `emissiveTexture` and the `color` of lights. The materials convert them to linear light, do the lighting there and convert back, so `drift.unlit` shows exactly its `baseColor`. Alpha is never converted. Above 1 a channel is linear light: 1 is white and 2 is twice as much light as white. Light and environment `intensity` are linear too.
 
 A **preset** is a material with values filled in. Use its name the same way:
 
@@ -304,6 +304,34 @@ The MCP tool `list_material_presets` returns both lists with every value.
 - `drift.toon` picks its tone by the light that arrives; `shade` is the sRGB brightness of the darkest one.
 - Meshes without normals are shaded flat. Points are drawn about 4 canvas px wide.
 - `drift.wireframe` counts three vertices per triangle against the budget.
+
+### Textured surfaces
+
+`drift.pbr` takes four images, laid on by the mesh's `uv` and laid out as in glTF. Each is optional and is **multiplied with** the parameters beside it:
+
+| texture | content | multiplied with |
+|---|---|---|
+| `baseColorTexture` | sRGB colour, with alpha | `baseColor`, and its alpha with `opacity` too |
+| `metallicRoughnessTexture` | data: green is roughness, blue is metalness | `roughness` and `metallic` |
+| `normalTexture` | data: a tangent-space normal map, green up | |
+| `emissiveTexture` | sRGB colour | `emissive` |
+
+So give `metallic = 1, roughness = 1` and `emissive = {1, 1, 1}` to take the last ones as they are: with the defaults a texture's metal stays plastic and its glow stays off. A mesh without `uv` reads one texel everywhere and ignores the normal map.
+
+What `geo.model` returns goes straight in, since a texture the model lacks is `nil`:
+
+```lua
+local place = mat.translate(canvas.w / 2, canvas.h / 2, 0) * mat.rotate(0, time, 0) * mat.scale(600)
+for _, part in ipairs(geo.model("ship.glb")) do
+    scene:add(part.mesh, "drift.pbr", {
+        baseColor = part.baseColor, metallic = part.metallic, roughness = part.roughness, emissive = part.emissive,
+        baseColorTexture = part.textures.baseColor, metallicRoughnessTexture = part.textures.metallicRoughness,
+        normalTexture = part.textures.normal, emissiveTexture = part.textures.emissive,
+    }, {transform = place, cull = part.doubleSided and "none" or "back"})
+end
+```
+
+Add parts whose `alpha` is `"blend"` last. What `drift.pbr` leaves out of glTF: `alphaCutoff` (a `"mask"` part is blended at its edges), ignoring the alpha of an `"opaque"` part, occlusion maps and a normal map's strength. glTF's colour factors are linear numbers and `baseColor` and `emissive` are read as sRGB, as a Model clip reads them too, so a part coloured by a factor alone comes out darker than in other viewers; white and black, the usual factors beside a texture, are the same either way.
 
 ### Environment
 
