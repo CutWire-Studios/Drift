@@ -1018,6 +1018,7 @@ void TestProceduralRender::depthOutComesFromMain()
         QCOMPARE(graded.depth.size(), plain.depth.size());
         VERIFY_PIXEL(graded.color, QPoint(2, 2), 0, 255, 0, 255);
         QCOMPARE(qAlpha(plain.color.pixel(2, 2)), 0);
+        QCOMPARE(plain.depth.pixel(2, 2), qRgb(255, 255, 254));
         QCOMPARE(qAlpha(plain.color.pixel(stage.pixel({80, 45, 5}))), 255);
         for (int y = 0; y < H; ++y) {
             for (int x = 0; x < W; ++x) {

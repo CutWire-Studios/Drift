@@ -1329,7 +1329,6 @@ struct SceneDraw
     TimeUs frameTimeUs;
     bool supersample;
     QPointF jitter{};             // canvas px
-    bool blurAroundDepth = false; // see drawProceduralMotion
 };
 
 // Every pass of one scene. The picture comes back premultiplied and before scene:output, at twice the
@@ -1364,18 +1363,15 @@ GlTarget drawScene(GlRuntime &rt, QOpenGLExtraFunctions *gl, const SceneDraw &wh
     const bool floatMain = scene.output.hdr && draw.floatBuffers;
 
     bool readsMainDepth = false;
-    bool paintsWithoutDepth = false;
     for (const ProceduralMeshEntry &entry : scene.meshes) {
         draw.bindsTextures = draw.bindsTextures || !entry.textures.empty();
         for (const auto &[sampler, source] : entry.textures)
             readsMainDepth = readsMainDepth || source == "@main.depth";
-        paintsWithoutDepth = paintsWithoutDepth || !entry.state.depthWrite;
     }
     bool hasAfterPass = false;
     for (const ProceduralPass &pass : scene.passes) {
         const bool after = pass.stage == ProceduralPass::Stage::After;
         hasAfterPass = hasAfterPass || after;
-        paintsWithoutDepth = paintsWithoutDepth || (after && pass.target.empty());
     }
 
     GlTarget scratch;
@@ -1503,8 +1499,7 @@ GlTarget drawScene(GlRuntime &rt, QOpenGLExtraFunctions *gl, const SceneDraw &wh
     }
 
     if (depthTexture && depthOut) {
-        GlTarget depth = packModelClipDepth(rt, gl, depthTexture, canvasSize, supersample,
-                                            paintsWithoutDepth || what.blurAroundDepth);
+        GlTarget depth = packModelClipDepth(rt, gl, depthTexture, canvasSize, supersample);
         if (depth.isValid())
             *depthOut = std::move(depth);
     }
@@ -1571,8 +1566,7 @@ GlTarget drawProceduralMotion(GlRuntime &rt, QOpenGLExtraFunctions *gl, const Pr
     if (depthOut && !centre.ownCamera()) {
         // No sample sits at the middle of the shutter, and theirs are at half the resolution and
         // jittered, so the depth takes a draw of its own.
-        SceneDraw still{centre, canvasSize, viewProjection, globalAudio, centre.sourceTimeUs, supersampled(canvasSize)};
-        still.blurAroundDepth = true;
+        const SceneDraw still{centre, canvasSize, viewProjection, globalAudio, centre.sourceTimeUs, supersampled(canvasSize)};
         rt.releaseTarget(drawScene(rt, gl, still, depthOut));
     }
 

@@ -114,12 +114,12 @@ GlTarget resolveModelClipScratch(GlRuntime &rt, QOpenGLExtraFunctions *gl, GlTar
 // The sampleable depth texture a clip draw attaches to its scratch when the compositor wants the
 // clip's depth (one slot on the runtime, resized as needed), and the packing of that texture into
 // the layer-sized colour target the depth-aware layer shader unpacks. `supersample` is whether the
-// scratch was drawn at twice the output size. `farVisible` puts pixels without any depth just in
-// front of the far plane, for a clip that paints there without writing depth: the compositor's
+// scratch was drawn at twice the output size. Pixels without any depth come out just in
+// front of the far plane, since a clip may paint there without writing depth: the compositor's
 // GL_LESS against a cleared buffer would drop them at the far plane itself.
 GLuint modelClipDepthTexture(GlRuntime &rt, QOpenGLExtraFunctions *gl, int width, int height);
 GlTarget packModelClipDepth(GlRuntime &rt, QOpenGLExtraFunctions *gl, GLuint depthTexture,
-                            const QSize &outSize, bool supersample, bool farVisible = false);
+                            const QSize &outSize, bool supersample);
 
 void destroyGlModels(GlRuntime &rt, QOpenGLExtraFunctions *gl);
 
