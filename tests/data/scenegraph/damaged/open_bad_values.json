@@ -1,0 +1,1 @@
+{"format": 1, "nodes": [{"id": "out", "type": "output"}, {"id": "a", "type": "sphere", "inputs": {"radius": "big", "rings": 1e9}}], "links": [{"from": "a.geometry", "to": "out.geometry"}]}
