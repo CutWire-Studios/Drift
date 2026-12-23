@@ -919,6 +919,10 @@ add_library(driftprocedural ${DRIFT_LIB_TYPE}
 )
 target_include_directories(driftprocedural PUBLIC src)
 target_link_libraries(driftprocedural PUBLIC drift_lua)
+# A scene must come out the same on every machine, and ARM compilers fuse multiply-adds by default.
+if(DRIFT_NO_FP_CONTRACT)
+    target_compile_options(driftprocedural PRIVATE "${DRIFT_NO_FP_CONTRACT}")
+endif()
 
 # The document, node registry, edit operations and Lua compiler behind the 3D scene graph. Static so
 # that driftapp and the graph UI in drift can both link it.
