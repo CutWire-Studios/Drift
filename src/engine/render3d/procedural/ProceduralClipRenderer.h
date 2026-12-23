@@ -41,6 +41,8 @@ struct BuildInput
     // is that frame's, or randomness keyed to it would differ between the samples and smear, and
     // ProceduralDiagnostics hears of the frame alone.
     std::optional<TimeUs> frameTimeUs;
+    // Whose packages to look the id up in; empty for the open project's.
+    QString projectId;
 };
 
 // What the Lua `camera` global reports for a scene camera, in project px.
