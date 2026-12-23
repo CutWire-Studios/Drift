@@ -5,6 +5,7 @@
 
 #include <QByteArray>
 #include <QHash>
+#include <QJsonObject>
 #include <QSet>
 
 #include <optional>
@@ -35,6 +36,7 @@ enum class Helper {
     Positions,
     GltfMaterial,
     Model,
+    TextParts,
     Unshared,
     AsValue,
     AsGeometry,
@@ -70,6 +72,8 @@ public:
     int codeLine = -1; // index in `lines` of a Script node's code
     QSet<int> helpers;
     QList<NodeError> warnings;
+    // The manifest "texts" entry of this node, named after it.
+    std::optional<QJsonObject> textEntry;
 
     const SocketDef &input(const QString &id) const;
     bool wired(const QString &id) const { return wires.contains(id); }
@@ -124,6 +128,7 @@ void emitCylinder(EmitContext &c);
 void emitTorus(EmitContext &c);
 void emitLine(EmitContext &c);
 void emitModel(EmitContext &c);
+void emitText(EmitContext &c); // SceneEmitText.cpp
 void emitPointGrid(EmitContext &c);
 void emitPointsFrom(EmitContext &c);
 void emitPointsShow(EmitContext &c);

@@ -210,6 +210,16 @@ end
 end
 )",
                      {Helper::GltfMaterial}},
+        /* TextParts */ {R"(local function text_parts(id, front, side, bevel)
+  local materials = {front = front, side = side or front, bevel = bevel or front}
+  local out = {}
+  for i, p in ipairs(geo.text(id)) do
+    out[i] = {mesh = p.mesh, material = materials[p.role], trace = {id, false, false}}
+  end
+  return out
+end
+)",
+                         {}},
         /* Unshared */ {R"(local function unshared(id, parts)
   return each(id, parts, function(a)
     a.mesh = baked(a)

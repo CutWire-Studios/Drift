@@ -1,6 +1,7 @@
 #include "app/scenegraph/SceneRegistry.h"
 
 #include "app/scenegraph/SceneEmit.h"
+#include "engine/procedural/ProceduralAssetSet.h"
 #include "engine/procedural/ProceduralMaterials.h"
 
 #include <QCoreApplication>
@@ -109,6 +110,20 @@ OptionDef choice(const char *id, const char *label, const QVariant &def, const Q
 OptionDef option(const char *id, const char *label, OptionKind kind, const QVariant &def)
 {
     return {QString::fromLatin1(id), english(label), kind, def, {}};
+}
+
+OptionDef numberOption(const char *id, const char *label, double def, double min, double max, double step)
+{
+    return {QString::fromLatin1(id), english(label), OptionKind::Number, def, {}, min, max, step};
+}
+
+// A choice of whole numbers, each its own label.
+OptionDef countChoice(const char *id, const char *label, int def, int from, int to, int step)
+{
+    OptionDef o = choice(id, label, double(def), {});
+    for (int n = from; n <= to; n += step)
+        o.choices.append({double(n), QString::number(n)});
+    return o;
 }
 
 OptionChoice item(const char *value, const char *label)
@@ -433,6 +448,28 @@ QList<NodeDef> geometryNodes()
          {QStringLiteral("glb"), QStringLiteral("gltf"), QStringLiteral("import"), QStringLiteral("mesh")},
          {pixels("size", QT_TRANSLATE_NOOP("SceneGraph", "Width"), 300, 2000)}, {geometryOut()},
          {option("file", QT_TRANSLATE_NOOP("SceneGraph", "File"), OptionKind::Model, QString())}, emitModel},
+        {QStringLiteral("text"), english(QT_TRANSLATE_NOOP("SceneGraph", "Text")), category,
+         english(QT_TRANSLATE_NOOP("SceneGraph", "Letters with depth and a bevelled edge")), make,
+         {QStringLiteral("title"), QStringLiteral("letters"), QStringLiteral("type"), QStringLiteral("font")},
+         {socket("material", QT_TRANSLATE_NOOP("SceneGraph", "Material"), SocketType::Material),
+          socket("side_material", QT_TRANSLATE_NOOP("SceneGraph", "Side material"), SocketType::Material),
+          socket("bevel_material", QT_TRANSLATE_NOOP("SceneGraph", "Bevel material"), SocketType::Material)},
+         {geometryOut()},
+         {option("text", QT_TRANSLATE_NOOP("SceneGraph", "Text"), OptionKind::Text,
+                 QString::fromLatin1(QT_TRANSLATE_NOOP("SceneGraph", "Text"))),
+          option("font", QT_TRANSLATE_NOOP("SceneGraph", "Font"), OptionKind::Font, QStringLiteral("Inter")),
+          countChoice("weight", QT_TRANSLATE_NOOP("SceneGraph", "Weight"), 700, 100, 900, 100),
+          option("italic", QT_TRANSLATE_NOOP("SceneGraph", "Italic"), OptionKind::Toggle, false),
+          numberOption("size", QT_TRANSLATE_NOOP("SceneGraph", "Size"), 200, drift::kMinProceduralTextSize,
+                       drift::kMaxProceduralTextSize, 1),
+          choice("align", QT_TRANSLATE_NOOP("SceneGraph", "Alignment"), QStringLiteral("center"),
+                 {item("left", QT_TRANSLATE_NOOP("SceneGraph", "Left")), item("center", QT_TRANSLATE_NOOP("SceneGraph", "Center")),
+                  item("right", QT_TRANSLATE_NOOP("SceneGraph", "Right"))}),
+          numberOption("depth", QT_TRANSLATE_NOOP("SceneGraph", "Depth"), 40, 0, drift::kMaxProceduralTextDepth, 1),
+          numberOption("bevel", QT_TRANSLATE_NOOP("SceneGraph", "Bevel"), 4, 0, drift::kMaxProceduralTextBevel, 0.5),
+          countChoice("bevelSegments", QT_TRANSLATE_NOOP("SceneGraph", "Bevel segments"), 3, 1,
+                      drift::kMaxProceduralTextBevelSegments, 1)},
+         emitText},
         {QStringLiteral("point_grid"), english(QT_TRANSLATE_NOOP("SceneGraph", "Point grid")), category,
          english(QT_TRANSLATE_NOOP("SceneGraph", "Points in rows and columns")), make, {QStringLiteral("points"), QStringLiteral("array")},
          {pixels("width", QT_TRANSLATE_NOOP("SceneGraph", "Width"), 600, 4000), pixels("height", QT_TRANSLATE_NOOP("SceneGraph", "Height"), 600, 4000),
@@ -834,6 +871,32 @@ bool checkOption(const OptionDef &option, const QVariant &value, QString *error)
             return bad(QCoreApplication::translate("SceneGraph", "\"%1\" must be text").arg(option.id));
         return value.toString().toUtf8().size() <= kMaxScriptBytes
                || bad(QCoreApplication::translate("SceneGraph", "The code exceeds the %1 KiB limit").arg(kMaxScriptBytes / 1024));
+    case OptionKind::Text: {
+        if (value.typeId() != QMetaType::QString)
+            return bad(QCoreApplication::translate("SceneGraph", "\"%1\" must be text").arg(option.id));
+        const QString s = value.toString();
+        if (textLength(s) > drift::kMaxProceduralTextLength)
+            return bad(QCoreApplication::translate("SceneGraph", "The text exceeds %1 characters").arg(drift::kMaxProceduralTextLength));
+        const bool control = std::any_of(s.begin(), s.end(), [](QChar c) {
+            return c.category() == QChar::Other_Control && c != QLatin1Char('\n') && c != QLatin1Char('\r') && c != QLatin1Char('\t');
+        });
+        return !control || bad(QCoreApplication::translate("SceneGraph", "The text has control characters"));
+    }
+    case OptionKind::Font: {
+        const QString s = value.toString();
+        return (value.typeId() == QMetaType::QString && !s.trimmed().isEmpty() && s.size() <= drift::kMaxProceduralFontNameLength
+                && std::none_of(s.begin(), s.end(), [](QChar c) { return c.category() == QChar::Other_Control; }))
+               || bad(QCoreApplication::translate("SceneGraph", "\"%1\" must be a font family name").arg(option.id));
+    }
+    case OptionKind::Number: {
+        const int type = value.typeId();
+        const bool numeric = type == QMetaType::Double || type == QMetaType::Int || type == QMetaType::LongLong
+                             || type == QMetaType::ULongLong;
+        const double n = value.toDouble();
+        return (numeric && std::isfinite(n) && n >= option.min && n <= option.max)
+               || bad(QCoreApplication::translate("SceneGraph", "\"%1\" must be a number from %2 to %3")
+                          .arg(option.id, formatNumber(option.min), formatNumber(option.max)));
+    }
     case OptionKind::Sockets:
         return readScriptSockets(value, option.id == QLatin1String("inputs") ? kMaxScriptInputs : kMaxScriptOutputs, error).has_value();
     }
