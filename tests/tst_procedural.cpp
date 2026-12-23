@@ -504,7 +504,7 @@ private slots:
     void sceneCacheEvictsOverTheByteCap()
     {
         ProceduralSceneCache cache(64 * 1024);
-        const char *big = "scene:add(geo.grid(100, 100, 20, 20), 'flat')"; // ~ 24 kB a scene, so the cap holds two
+        const char *big = "scene:add(geo.grid(100 + time, 100, 20, 20), 'flat')"; // ~ 24 kB a scene, so the cap holds two
         for (int i = 0; i < 12; ++i)
             QVERIFY(cache.evaluate(request(big, double(i)))->ok());
         const auto stats = cache.stats();
@@ -910,7 +910,7 @@ private slots:
                     "string.rep('x', 100000) end", "memory budget", b);
     }
 
-    void cacheMemoisesHashesAndSharesModelMeshes()
+    void cacheMemoisesHashesAndSharesMeshes()
     {
         const auto assets = testAssets();
         const ProceduralMesh &part = *assets->models.at("ship.glb")[0].mesh;
@@ -926,12 +926,37 @@ private slots:
             QCOMPARE(first->meshHashes[i], proceduralMeshHash(*first->meshes[i].mesh));
         QCOMPARE(ProceduralMesh(part).hashMemo.value.load(), std::uint64_t(0));
 
-        const size_t own = proceduralSceneBytes(*first, assets.get());
-        QVERIFY(own + part.byteSize() <= proceduralSceneBytes(*first));
+        // The model part is drawn twice and held once.
+        const ProceduralMesh *moving = first->meshes[2].mesh.get();
+        QCOMPARE(cache.stats().bytes, proceduralSceneBytes(*first) + part.byteSize() + moving->byteSize());
         const size_t one = cache.stats().bytes;
         r.time = 1.0;
         QCOMPARE(cache.evaluate(r)->meshHashes[0], first->meshHashes[0]);
         QVERIFY(cache.stats().bytes < 2 * one - part.byteSize() / 2);
+        cache.setMaxBytes(0);
+        QCOMPARE(cache.stats().bytes, size_t(0));
+    }
+
+    // Motion blur evaluates up to 17 scenes a frame, which only fit the cache if what stands still is
+    // held once.
+    void cacheHoldsAnUnchangedMeshOnce()
+    {
+        const char *script = "scene:add(geo.grid(100, 100, 40, 40), 'a') scene:add(geo.box(time + 1, 1, 1), 'b')";
+        ProceduralSceneCache cache;
+        const auto first = cache.evaluate(request(script, 0.0));
+        QVERIFY2(first->ok(), qPrintable(errorsOf(*first)));
+        const size_t still = first->meshes[0].mesh->byteSize();
+        cache.setMaxBytes(3 * still);
+        std::vector<ProceduralSceneCache::ScenePtr> scenes;
+        for (int i = 0; i < 17; ++i) {
+            scenes.push_back(cache.evaluate(request(script, double(i))));
+            QCOMPARE(scenes.back()->meshes[0].mesh.get(), first->meshes[0].mesh.get());
+        }
+        QVERIFY(scenes[1]->meshes[1].mesh.get() != scenes[2]->meshes[1].mesh.get());
+        const size_t evaluations = cache.stats().evaluations;
+        for (int i = 0; i < 17; ++i)
+            QCOMPARE(cache.evaluate(request(script, double(i))).get(), scenes[size_t(i)].get());
+        QCOMPARE(cache.stats().evaluations, evaluations);
         cache.setMaxBytes(0);
         QCOMPARE(cache.stats().bytes, size_t(0));
     }

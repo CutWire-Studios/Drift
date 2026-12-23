@@ -4,6 +4,7 @@
 #include <exception>
 #include <functional>
 #include <unordered_set>
+#include <utility>
 
 namespace drift {
 
@@ -110,17 +111,6 @@ bool failedOnTime(const ProceduralScene &scene)
     return false;
 }
 
-std::unordered_set<const ProceduralMesh *> modelMeshesOf(const ProceduralAssetSet *assets)
-{
-    std::unordered_set<const ProceduralMesh *> meshes;
-    if (assets) {
-        for (const auto &[name, parts] : assets->models)
-            for (const ProceduralModelPart &part : parts)
-                meshes.insert(part.mesh.get());
-    }
-    return meshes;
-}
-
 std::uint64_t memoisedHash(const ProceduralMesh &mesh)
 {
     std::uint64_t hash = mesh.hashMemo.value.load(std::memory_order_relaxed);
@@ -152,14 +142,11 @@ std::uint64_t proceduralMeshHash(const ProceduralMesh &mesh)
     return h.h ? h.h : 1; // 0 is reserved for "not hashed"
 }
 
-std::size_t proceduralSceneBytes(const ProceduralScene &scene, const ProceduralAssetSet *assets)
+std::size_t proceduralSceneBytes(const ProceduralScene &scene)
 {
     std::size_t b = sizeof(ProceduralScene) + scene.lights.size() * sizeof(ProceduralLight)
                     + scene.targets.size() * sizeof(ProceduralTarget) + scene.passes.size() * sizeof(ProceduralPass);
-    std::unordered_set<const ProceduralMesh *> counted = modelMeshesOf(assets);
     for (const ProceduralMeshEntry &m : scene.meshes) {
-        if (m.mesh && counted.insert(m.mesh.get()).second)
-            b += m.mesh->byteSize();
         b += sizeof(ProceduralMeshEntry);
         for (const auto &[name, v] : m.uniforms)
             b += name.size() + v.size() * sizeof(float) + 64;
@@ -199,34 +186,36 @@ void ProceduralSceneCache::evictLocked()
 void ProceduralSceneCache::eraseLocked(std::unordered_map<std::string, Entry>::iterator it)
 {
     m_bytes -= it->second.bytes;
-    for (const auto &mesh : it->second.modelMeshes) {
-        const auto uses = m_modelMeshUses.find(mesh.get());
-        if (--uses->second == 0) {
-            m_bytes -= mesh->byteSize();
-            m_modelMeshUses.erase(uses);
+    for (const std::uint64_t hash : it->second.meshes) {
+        const auto held = m_meshes.find(hash);
+        if (--held->second.uses == 0) {
+            m_bytes -= held->second.mesh->byteSize();
+            m_meshes.erase(held);
         }
     }
     m_lru.erase(it->second.lru);
     m_entries.erase(it);
 }
 
-void ProceduralSceneCache::insertLocked(const std::string &key, ScenePtr scene, bool cameraRead,
-                                        const ProceduralAssetSet *assets)
+void ProceduralSceneCache::insertLocked(const std::string &key, ScenePtr scene, bool cameraRead)
 {
     if (const auto old = m_entries.find(key); old != m_entries.end())
         eraseLocked(old);
     m_lru.push_front(key);
     Entry entry;
-    entry.bytes = scene ? proceduralSceneBytes(*scene, assets) : key.size() + 64;
+    entry.bytes = scene ? proceduralSceneBytes(*scene) : key.size() + 64;
     if (scene) {
-        std::unordered_set<const ProceduralMesh *> shared = modelMeshesOf(assets);
-        for (const ProceduralMeshEntry &m : scene->meshes) {
-            // erase() so that a part drawn twice is held once.
-            if (!shared.erase(m.mesh.get()))
+        std::unordered_set<std::uint64_t> seen; // a mesh drawn twice is held once
+        for (std::size_t i = 0; i < scene->meshes.size(); ++i) {
+            const std::uint64_t hash = scene->meshHashes[i];
+            if (!hash || !seen.insert(hash).second)
                 continue;
-            entry.modelMeshes.push_back(m.mesh);
-            if (++m_modelMeshUses[m.mesh.get()] == 1)
-                m_bytes += m.mesh->byteSize();
+            entry.meshes.push_back(hash);
+            HeldMesh &held = m_meshes[hash];
+            if (++held.uses == 1) {
+                held.mesh = scene->meshes[i].mesh;
+                m_bytes += held.mesh->byteSize();
+            }
         }
     }
     entry.scene = std::move(scene);
@@ -289,15 +278,22 @@ ProceduralSceneCache::ScenePtr ProceduralSceneCache::evaluate(const ProceduralEv
     scene->meshHashes.reserve(scene->meshes.size());
     for (const ProceduralMeshEntry &m : scene->meshes)
         scene->meshHashes.push_back(m.mesh ? memoisedHash(*m.mesh) : 0);
-    ScenePtr result = std::move(scene);
 
+    std::vector<std::shared_ptr<const ProceduralMesh>> duplicates; // freed once the lock is gone
     lock.lock();
+    // The samples of a motion blur differ in what moves; the rest was only built again.
+    for (std::size_t i = 0; i < scene->meshes.size(); ++i) {
+        const auto held = m_meshes.find(scene->meshHashes[i]);
+        if (held != m_meshes.end() && held->second.mesh != scene->meshes[i].mesh)
+            duplicates.push_back(std::exchange(scene->meshes[i].mesh, held->second.mesh));
+    }
+    ScenePtr result = std::move(scene);
     if (!failedOnTime(*result)) {
         if (result->cameraRead) {
             insertLocked(base, nullptr, true);
-            insertLocked(full, result, true, request.assets.get());
+            insertLocked(full, result, true);
         } else {
-            insertLocked(base, result, false, request.assets.get());
+            insertLocked(base, result, false);
         }
     }
     mine->result = result;
@@ -318,7 +314,7 @@ void ProceduralSceneCache::clear()
 {
     std::lock_guard lock(m_mutex);
     m_entries.clear();
-    m_modelMeshUses.clear();
+    m_meshes.clear();
     m_lru.clear();
     m_bytes = 0;
 }
