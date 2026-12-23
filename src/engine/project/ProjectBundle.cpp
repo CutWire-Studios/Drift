@@ -602,7 +602,7 @@ Expected<> write(const QString &path, const WriteRequest &request, const Progres
         if (!entry.embedded)
             continue;
 
-        if (!entry.data.isEmpty()) {
+        if (entry.role == MediaRole::Font && !entry.data.isEmpty()) {
             const QByteArray digest = QCryptographicHash::hash(entry.data, QCryptographicHash::Sha256);
             const QString key = QStringLiteral("data:") + QString::fromLatin1(digest.toHex());
             const auto shared = blobByPath.constFind(key);
@@ -655,7 +655,7 @@ Expected<> write(const QString &path, const WriteRequest &request, const Progres
             continue;
         }
 
-        const QString key = info.canonicalFilePath();
+        const QString key = entry.data.isEmpty() ? info.canonicalFilePath() : info.absoluteFilePath();
         const auto existing = blobByPath.constFind(key);
         if (existing != blobByPath.constEnd()) {
             entry.blob = existing.value();
@@ -665,18 +665,21 @@ Expected<> write(const QString &path, const WriteRequest &request, const Progres
 
         BlobRecord blob;
         blob.sourcePath = info.absoluteFilePath();
-        blob.size = quint64(info.size());
+        blob.size = quint64(entry.data.isEmpty() ? info.size() : entry.data.size());
         blob.compressed = shouldCompress(entry.role, info.filePath(), blob.size);
         blob.offset = offset;
         blob.storedSize = blob.size; // raw entries store what they are
 
         if (blob.compressed) {
-            QFile source(blob.sourcePath);
-            if (!source.open(QIODevice::ReadOnly)) {
-                entry.embedded = false;
-                continue;
+            QByteArray raw = entry.data;
+            if (raw.isEmpty()) {
+                QFile source(blob.sourcePath);
+                if (!source.open(QIODevice::ReadOnly)) {
+                    entry.embedded = false;
+                    continue;
+                }
+                raw = source.readAll();
             }
-            const QByteArray raw = source.readAll();
             blob.packed = compressBytes(raw, 10);
             if (blob.packed.isEmpty() && !raw.isEmpty())
                 return std::unexpected(QCoreApplication::translate("ProjectBundle", "cannot compress %1").arg(info.fileName()));

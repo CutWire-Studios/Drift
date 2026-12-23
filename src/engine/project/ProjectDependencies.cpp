@@ -278,6 +278,13 @@ QList<MediaEntry> collectMedia(const Project &project, bool embedSource, const Q
         for (const QFileInfo &file : *files) {
             if (!appendEntry(file.absoluteFilePath(), QString(), MediaRole::Package, true))
                 continue;
+            // What an edit of a 3D scene writes: the bundle is written on a worker, and an edit in the
+            // meantime must not leave it a graph beside another version's script.
+            const QString suffix = file.suffix().toLower();
+            if (suffix == QLatin1String("json") || suffix == QLatin1String("lua")) {
+                if (QFile source(file.absoluteFilePath()); source.open(QIODevice::ReadOnly))
+                    media.last().data = source.readAll();
+            }
             media.last().fileName = ProceduralPackageStore::folderName() + QLatin1Char('/') + QFileInfo(dir).fileName()
                 + QLatin1Char('/') + file.fileName();
         }
