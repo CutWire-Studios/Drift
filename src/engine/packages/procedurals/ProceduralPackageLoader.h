@@ -2,12 +2,14 @@
 
 #include "core/effects/EffectPreset.h"
 
+#include <QByteArray>
 #include <QList>
 #include <QMap>
 #include <QString>
 #include <QStringList>
 
 #include <cstddef>
+#include <optional>
 
 // Procedural 3D packages: <slug>/procedural.json, main.lua and any number of
 // <name>.vert + <name>.frag pairs (none when the script only uses the built-in materials).
@@ -64,8 +66,17 @@ constexpr int kMaxIncludeFiles = 32;
 constexpr int kMaxAssetFiles = 32;
 constexpr qint64 kMaxAssetBytes = 64 * 1024 * 1024; // all asset files together
 
+// Stand in for the files of the same name, which are then not read and need not exist.
+struct Overrides
+{
+    std::optional<QByteArray> manifest; // procedural.json
+    std::optional<QByteArray> lua;      // main.lua
+};
+
 // On failure the returned package has valid == false and errorMessage set (also copied to errorOut).
-drift::ProceduralPackage loadPackage(const QString &packageDir, QString *errorOut = nullptr);
+// With overrides the result is the package those files would make, sourceHash included.
+drift::ProceduralPackage loadPackage(const QString &packageDir, QString *errorOut = nullptr,
+                                     const Overrides &overrides = {});
 
 // Immediate subdirectories of each root that contain procedural.json; first root wins on duplicate ids.
 QList<drift::ProceduralPackage> scanDirectories(const QStringList &rootDirs);

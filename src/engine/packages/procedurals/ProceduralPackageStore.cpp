@@ -4,6 +4,7 @@
 #include "engine/packages/procedurals/ProceduralCatalog.h"
 
 #include <QCoreApplication>
+#include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
 #include <QJsonDocument>
@@ -164,27 +165,44 @@ QStringList ProceduralPackageStore::packageDirs(const QString &root)
     return out;
 }
 
+drift::ProceduralPackage ProceduralPackageStore::loadProjectPackage(const QString &packageDir, QString *errorOut,
+                                                                    const ProceduralPackageLoader::Overrides &overrides)
+{
+    drift::ProceduralPackage package = ProceduralPackageLoader::loadPackage(packageDir, errorOut, overrides);
+    if (!package.valid)
+        return package;
+    // Manifest paths may be absolute or climb out; opening one is a file read (a network one
+    // for a UNC path on Windows) the author of the project would choose.
+    const bool escapes = (!package.thumbnailPath.isEmpty() && !isInside(package.thumbnailPath, packageDir))
+        || std::any_of(package.parameters.cbegin(), package.parameters.cend(), [&](const drift::EffectParamSpec &spec) {
+               return (spec.isFilePath() || spec.isSampler()) && !spec.defaultString.isEmpty()
+                   && (QDir::isAbsolutePath(spec.defaultString) || spec.defaultString.contains(QLatin1String("..")))
+                   && !isInside(spec.defaultString, packageDir);
+           });
+    if (escapes) {
+        package.valid = false;
+        package.errorMessage = QStringLiteral("it names a file outside its folder");
+        if (errorOut)
+            *errorOut = package.errorMessage;
+        return package;
+    }
+    if (!package.assetFiles.isEmpty()) {
+        package.sourceHash = QString::fromLatin1(
+            QCryptographicHash::hash((package.sourceHash + QLatin1Char('\n') + package.packageDir).toUtf8(),
+                                     QCryptographicHash::Sha256).toHex());
+    }
+    return package;
+}
+
 QList<drift::ProceduralPackage> ProceduralPackageStore::loadProjectPackages(const QString &root)
 {
     QList<drift::ProceduralPackage> out;
     QSet<QString> seen;
     for (const QString &dir : packageDirs(root)) {
         QString error;
-        const drift::ProceduralPackage package = ProceduralPackageLoader::loadPackage(dir, &error);
+        const drift::ProceduralPackage package = loadProjectPackage(dir, &error);
         if (!package.valid) {
             qWarning("ProceduralPackageStore: skip %s: %s", qPrintable(dir), qPrintable(error));
-            continue;
-        }
-        // Manifest paths may be absolute or climb out; opening one is a file read (a network one
-        // for a UNC path on Windows) the author of the project would choose.
-        const bool escapes = (!package.thumbnailPath.isEmpty() && !isInside(package.thumbnailPath, dir))
-            || std::any_of(package.parameters.cbegin(), package.parameters.cend(), [&](const drift::EffectParamSpec &spec) {
-                   return (spec.isFilePath() || spec.isSampler()) && !spec.defaultString.isEmpty()
-                       && (QDir::isAbsolutePath(spec.defaultString) || spec.defaultString.contains(QLatin1String("..")))
-                       && !isInside(spec.defaultString, dir);
-               });
-        if (escapes) {
-            qWarning("ProceduralPackageStore: skip %s: it names a file outside its folder", qPrintable(dir));
             continue;
         }
         if (seen.contains(package.id))
