@@ -122,6 +122,7 @@ QString portTypeLabel(const QString &type)
     static const QHash<QString, const char *> labels{
         {QStringLiteral("geometry"), QT_TRANSLATE_NOOP("SceneGraph", "Geometry")},
         {QStringLiteral("points"), QT_TRANSLATE_NOOP("SceneGraph", "Points")},
+        {QStringLiteral("clones"), QT_TRANSLATE_NOOP("SceneGraph", "Clones")},
         {QStringLiteral("field"), QT_TRANSLATE_NOOP("SceneGraph", "Field")},
         {QStringLiteral("material"), QT_TRANSLATE_NOOP("SceneGraph", "Material")},
         {QStringLiteral("light"), QT_TRANSLATE_NOOP("SceneGraph", "Light")},
@@ -285,6 +286,7 @@ QList<NodeGraphController::CatalogEntry> catalogEntries()
     static const QHash<QString, const char *> categories{
         {QStringLiteral("values"), QT_TRANSLATE_NOOP("SceneGraph", "Values")},
         {QStringLiteral("geometry"), QT_TRANSLATE_NOOP("SceneGraph", "Geometry")},
+        {QStringLiteral("clones"), QT_TRANSLATE_NOOP("SceneGraph", "Clones")},
         {QStringLiteral("materials"), QT_TRANSLATE_NOOP("SceneGraph", "Materials")},
         {QStringLiteral("scene"), QT_TRANSLATE_NOOP("SceneGraph", "Scene")},
         {QStringLiteral("script"), QT_TRANSLATE_NOOP("SceneGraph", "Script")},
@@ -303,6 +305,7 @@ QList<NodeGraphController::CatalogEntry> catalogEntries()
             entry.inputs.append({s.id, portType(s.type)});
         for (const SocketDef &s : def.outputs)
             entry.outputs.append({s.id, portType(s.type)});
+        entry.keywords = def.keywords;
         out.append(entry);
     }
     return out;

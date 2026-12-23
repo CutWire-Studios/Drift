@@ -11,7 +11,7 @@ namespace drift::scenegraph {
 
 class EmitContext;
 
-enum class SocketType { Geometry, Points, Field, Material, Light, Environment, Camera, Number, Vec3, Color, Bool };
+enum class SocketType { Geometry, Points, Clones, Field, Material, Light, Environment, Camera, Number, Vec3, Color, Bool };
 
 // Values are a double, a bool, a "#rrggbb" string for a colour and a list of three doubles for a
 // vec3. Socket types that only take a wire have no value.
@@ -60,7 +60,7 @@ struct NodeDef
 {
     QString type;
     QString label;
-    QString category; // "values", "geometry", "materials", "scene" or "script"
+    QString category; // "values", "geometry", "clones", "materials", "scene" or "script"
     QString description;
     QString accent; // a key of the theme's nodeDelegate.accent
     QStringList keywords;

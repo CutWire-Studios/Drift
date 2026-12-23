@@ -95,7 +95,7 @@ template <>
 struct glz::json_schema<drift::mcp::ListSceneNodesArgs>
 {
     schema type{.description = "One node type, with its sockets and options"};
-    schema category{.description = "values, geometry, materials, scene or script: those types, with sockets and options"};
+    schema category{.description = "values, geometry, clones, materials, scene or script: those types, with sockets and options"};
 };
 
 template <>

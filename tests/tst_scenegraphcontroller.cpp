@@ -4,6 +4,7 @@
 #include "app/procedural/ProceduralEditorController.h"
 #include "app/scenegraph/SceneGraphController.h"
 #include "app/scenegraph/SceneGraphService.h"
+#include "app/scenegraph/SceneRegistry.h"
 #include "engine/packages/procedurals/ProceduralCatalog.h"
 
 #include <QSettings>
@@ -22,6 +23,7 @@ private slots:
     void controllerCallsMakeTheSameScriptAsOps();
     void makeCopyKeepsTheClipsValues();
     void codeChangedOutsideIsNotCopied();
+    void inspectorShowsEveryNode();
 
 private:
     static void wipeProfile();
@@ -128,6 +130,32 @@ void TestSceneGraphController::controllerCallsMakeTheSameScriptAsOps()
     QCOMPARE(session->lua(), compile(ops.doc, {}).lua);
     QVERIFY(session->errors().isEmpty());
     QCOMPARE(graph.lua(), QString::fromUtf8(session->lua()));
+}
+
+void TestSceneGraphController::inspectorShowsEveryNode()
+{
+    wipeProfile();
+    AssetLibrary assets;
+    AppController state{&assets};
+    ProceduralEditorController editor(&state);
+    SceneGraphController graph(&state, &editor);
+    const auto made = state.sceneGraph()->createScene(QStringLiteral("all"), QStringLiteral("All"), SceneGraphService::Start::Empty);
+    QVERIFY2(made.ok, qPrintable(made.message));
+    QVERIFY(state.sceneGraph()->open(made.id));
+    for (const NodeDef &def : allNodeDefs()) {
+        const QString id = def.type == QLatin1String("output") ? QStringLiteral("out") : graph.addNode(def.type, QPointF(0, 0));
+        const SceneNodeInfo info = graph.nodeInfo(id);
+        QCOMPARE(info.type, def.type);
+        QVERIFY2(!info.typeName.isEmpty() && !info.description.isEmpty(), qPrintable(def.type));
+        for (const SceneInputView &in : info.inputs)
+            QVERIFY2(!in.label.isEmpty() && !in.typeLabel.isEmpty(), qPrintable(def.type + QLatin1Char('.') + in.id));
+    }
+    const QString path = graph.addNode(QStringLiteral("clone_path"), QPointF(0, 0));
+    QStringList inputs;
+    const QList<SceneInputView> shown = graph.nodeInfo(path).inputs;
+    for (const SceneInputView &in : shown)
+        inputs.append(in.id);
+    QCOMPARE(inputs, (QStringList{QStringLiteral("points"), QStringLiteral("count"), QStringLiteral("offset")}));
 }
 
 void TestSceneGraphController::makeCopyKeepsTheClipsValues()

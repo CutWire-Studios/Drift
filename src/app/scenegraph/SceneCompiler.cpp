@@ -407,6 +407,12 @@ private:
         };
         std::vector<Block> blocks;
         QSet<int> helpers;
+        // A Script can clone too, but the word is in its code then.
+        const bool clones = std::any_of(order.begin(), order.end(), [&](int at) {
+            const SceneNode &n = *m_entries[std::size_t(at)].node;
+            return n.type == QLatin1String("cloner")
+                   || (n.type == QLatin1String("script") && optionValue(n, QStringLiteral("code")).toString().contains(QLatin1String("clones")));
+        });
         for (const int at : order) {
             const Entry &e = m_entries[std::size_t(at)];
             EmitContext c;
@@ -414,6 +420,7 @@ private:
             c.inputs = e.inputs;
             c.outputs = e.outputs;
             c.exposedKeys = exposed.value(e.node->id);
+            c.sceneHasClones = clones;
             for (const int l : e.incoming) {
                 const SceneLink &link = m_doc.links.at(l);
                 const Entry &source = m_entries[std::size_t(m_byId.value(link.fromNode))];
@@ -445,7 +452,7 @@ private:
             lua += '\n';
         for (int h = 0; h < int(Helper::Count); ++h)
             if (helpers.contains(h))
-                lua += helperSource(Helper(h));
+                lua += helperSource(Helper(h), clones);
 
         qsizetype counted = 0;
         int line = 1;

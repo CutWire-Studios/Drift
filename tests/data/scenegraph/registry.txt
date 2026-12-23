@@ -48,6 +48,7 @@ box (geometry)
   in  width number = 240 soft 0..2000 hard -inf..inf step 1
   in  height number = 240 soft 0..2000 hard -inf..inf step 1
   in  depth number = 240 soft 0..2000 hard -inf..inf step 1
+  in  segments vec3 = [1, 1, 1] soft 1..100 hard 1..1000 step 1 integer
   out geometry geometry
 sphere (geometry)
   in  radius number = 140 soft 0..1000 hard -inf..inf step 1
@@ -58,6 +59,7 @@ cylinder (geometry)
   in  radius number = 100 soft 0..1000 hard -inf..inf step 1
   in  height number = 240 soft 0..2000 hard -inf..inf step 1
   in  segments number = 48 soft 3..512 hard 3..512 step 1 integer
+  in  rings number = 1 soft 1..1000 hard 1..1000 step 1 integer
   out geometry geometry
 torus (geometry)
   in  radius number = 140 soft 0..1000 hard -inf..inf step 1
@@ -114,6 +116,30 @@ displace (geometry)
   in  offset vec3 = [0, 0, 0] soft -10..10 hard -inf..inf step 0.01
   out geometry geometry
   opt kind = "perlin" perlin|simplex
+twist (geometry)
+  in  geometry geometry = - required
+  in  angle number = 90 soft -360..360 hard -inf..inf step 1
+  in  from number = 0 soft 0..1 hard -inf..inf step 0.01
+  in  to number = 1 soft 0..1 hard -inf..inf step 0.01
+  out geometry geometry
+  opt axis = "y" x|y|z
+  opt flip = "false"
+bend (geometry)
+  in  geometry geometry = - required
+  in  angle number = 90 soft -360..360 hard -inf..inf step 1
+  in  from number = 0 soft 0..1 hard -inf..inf step 0.01
+  in  to number = 1 soft 0..1 hard -inf..inf step 0.01
+  out geometry geometry
+  opt axis = "y" x|y|z
+  opt flip = "false"
+taper (geometry)
+  in  geometry geometry = - required
+  in  scale number = 0.5 soft 0..4 hard 0..inf step 0.01
+  in  from number = 0 soft 0..1 hard -inf..inf step 0.01
+  in  to number = 1 soft 0..1 hard -inf..inf step 0.01
+  out geometry geometry
+  opt axis = "y" x|y|z
+  opt flip = "false"
 normals (geometry)
   in  geometry geometry = - required
   out geometry geometry
@@ -125,6 +151,107 @@ set_material (geometry)
   in  material material = -
   out geometry geometry
   opt only_unassigned = "false"
+cloner (clones)
+  in  geometry geometry = - required
+  in  clones clones = -
+  out geometry geometry
+clone_grid (clones)
+  in  columns number = 5 soft 1..50 hard 1..100000 step 1 integer
+  in  rows number = 5 soft 1..50 hard 1..100000 step 1 integer
+  in  layers number = 1 soft 1..50 hard 1..100000 step 1 integer
+  in  spacing vec3 = [100, 100, 100] soft 0..1000 hard -inf..inf step 1
+  out clones clones
+clone_linear (clones)
+  in  count number = 5 soft 1..100 hard 1..100000 step 1 integer
+  in  step vec3 = [100, 0, 0] soft -1000..1000 hard -inf..inf step 1
+  out clones clones
+clone_radial (clones)
+  in  count number = 12 soft 1..100 hard 1..100000 step 1 integer
+  in  radius number = 300 soft 0..2000 hard -inf..inf step 1
+  in  start number = 0 soft -360..360 hard -inf..inf step 1
+  in  sweep number = 360 soft -360..360 hard -inf..inf step 1
+  out clones clones
+  opt align = "true"
+clone_surface (clones)
+  in  geometry geometry = - required
+  in  count number = 200 soft 1..2000 hard 1..100000 step 1 integer
+  in  seed number = 0 soft 0..100 hard 0..1e+06 step 1 integer
+  out clones clones
+  opt align = "true"
+clone_path (clones)
+  in  points points = - required
+  in  count number = 20 soft 1..200 hard 1..100000 step 1 integer
+  in  offset number = 0 soft -1..1 hard -inf..inf step 0.01
+  out clones clones
+  opt align = "true"
+  opt closed = "false"
+  opt loop = "false"
+fx_plain (clones)
+  in  clones clones = - required
+  in  position vec3 = [0, 0, 0] soft -500..500 hard -inf..inf step 1
+  in  rotation vec3 = [0, 0, 0] soft -360..360 hard -inf..inf step 1
+  in  scale vec3 = [0, 0, 0] soft -1..3 hard -inf..inf step 0.01
+  in  strength number = 1 soft 0..1 hard -inf..inf step 0.01
+  in  field field = -
+  out clones clones
+fx_step (clones)
+  in  clones clones = - required
+  in  position vec3 = [0, 0, 0] soft -500..500 hard -inf..inf step 1
+  in  rotation vec3 = [0, 0, 0] soft -360..360 hard -inf..inf step 1
+  in  scale vec3 = [0, 0, 0] soft -1..3 hard -inf..inf step 0.01
+  in  strength number = 1 soft 0..1 hard -inf..inf step 0.01
+  in  field field = -
+  out clones clones
+fx_random (clones)
+  in  clones clones = - required
+  in  position vec3 = [0, 0, 0] soft -500..500 hard -inf..inf step 1
+  in  rotation vec3 = [0, 0, 0] soft -360..360 hard -inf..inf step 1
+  in  scale vec3 = [0, 0, 0] soft -1..3 hard -inf..inf step 0.01
+  in  strength number = 1 soft 0..1 hard -inf..inf step 0.01
+  in  field field = -
+  in  seed number = 0 soft 0..100 hard 0..1e+06 step 1 integer
+  out clones clones
+fx_noise (clones)
+  in  clones clones = - required
+  in  position vec3 = [0, 0, 0] soft -500..500 hard -inf..inf step 1
+  in  rotation vec3 = [0, 0, 0] soft -360..360 hard -inf..inf step 1
+  in  scale vec3 = [0, 0, 0] soft -1..3 hard -inf..inf step 0.01
+  in  strength number = 1 soft 0..1 hard -inf..inf step 0.01
+  in  field field = -
+  in  size number = 100 soft 1..2000 hard 0.01..inf step 1
+  in  octaves number = 1 soft 1..8 hard 1..8 step 1 integer
+  in  offset vec3 = [0, 0, 0] soft -10..10 hard -inf..inf step 0.01
+  out clones clones
+  opt kind = "perlin" perlin|simplex
+fx_color (clones)
+  in  clones clones = - required
+  in  color color = #ff8000
+  in  strength number = 1 soft 0..1 hard 0..1 step 0.01
+  in  field field = -
+  out clones clones
+field_sphere (clones)
+  in  center vec3 = [0, 0, 0] soft -2000..2000 hard -inf..inf step 1
+  in  radius number = 300 soft 0..2000 hard 0..inf step 1
+  in  inner number = 0 soft 0..1 hard 0..1 step 0.01
+  in  and field = -
+  out field field
+  opt smooth = "true"
+  opt invert = "false"
+field_box (clones)
+  in  center vec3 = [0, 0, 0] soft -2000..2000 hard -inf..inf step 1
+  in  size vec3 = [400, 400, 400] soft 0..4000 hard -inf..inf step 1
+  in  inner number = 0 soft 0..1 hard 0..1 step 0.01
+  in  and field = -
+  out field field
+  opt smooth = "true"
+  opt invert = "false"
+field_linear (clones)
+  in  from vec3 = [-300, 0, 0] soft -2000..2000 hard -inf..inf step 1
+  in  to vec3 = [300, 0, 0] soft -2000..2000 hard -inf..inf step 1
+  in  and field = -
+  out field field
+  opt smooth = "true"
+  opt invert = "false"
 pbr (materials)
   in  baseColor color = #ffffff
   in  metallic number = 0 soft 0..1 hard 0..1 step 0.01

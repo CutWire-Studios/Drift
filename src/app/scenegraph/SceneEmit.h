@@ -26,6 +26,16 @@ enum class Helper {
     Centred,
     Sampled,
     Remap,
+    Cells,
+    Positive,
+    ClonesWarn,
+    ClonesFit,
+    ClonesCount,
+    ClonesAt,
+    ClonesPath,
+    ClonesMoved,
+    ClonesTurned,
+    ClonesTinted,
     Part,
     Each,
     Join,
@@ -34,6 +44,10 @@ enum class Helper {
     Placed,
     Move,
     Positions,
+    ClonesSurface,
+    ClonesColors,
+    Cloned,
+    Deformed,
     GltfMaterial,
     Model,
     TextParts,
@@ -44,7 +58,9 @@ enum class Helper {
     Count
 };
 
-QByteArray helperSource(Helper helper);
+// `clones`: some parts of the scene may be cloned. Without any, scripts are what they were before there
+// were clones.
+QByteArray helperSource(Helper helper, bool clones);
 
 // A wire into one of the node's inputs.
 struct EmitWire
@@ -67,6 +83,7 @@ public:
     QHash<QString, QList<EmitWire>> wires;
     // By input, or input.component for one number of a vec3.
     QHash<QString, QString> exposedKeys;
+    bool sceneHasClones = false;
 
     QStringList lines;
     int codeLine = -1; // index in `lines` of a Script node's code
@@ -85,6 +102,7 @@ public:
     // Lua expressions for an input's value. number() rounds and clamps an integer that is not known
     // now; bounded() clamps the others, for inputs whose range the native call insists on.
     QString number(const QString &id);
+    QString raw(const QString &id); // the number as it comes, neither rounded nor clamped
     QString bounded(const QString &id);
     QString real(const QString &id); // a literal with a decimal point, in brackets when negative
     QString vec3(const QString &id);
@@ -94,6 +112,8 @@ public:
     QStringList list(const QString &id) const;
     // A geometry input. Empty when nothing is connected, with a warning when it is required.
     QString geometry(const QString &id);
+    // A layout, made from points where those are connected. No clones when nothing is, with a warning.
+    QString clones(const QString &id);
 
     QVariant option(const QString &id) const;
 
@@ -111,6 +131,9 @@ QString luaVector(const QString &x, const QString &y, const QString &z);
 QString luaOutput(const SceneNode &node, const QList<SocketDef> &outputs, const QString &output);
 // The line above a Script's code, without what it is assigned to.
 QString scriptHeader(const QList<SocketDef> &inputs);
+
+// v.id = each("id", source, function(a) ... return a end), or nothing to draw without a source.
+void assignEach(EmitContext &c, const QString &source, const QStringList &body, const QString &result = QStringLiteral("a"));
 
 void emitNumber(EmitContext &c);
 void emitVector(EmitContext &c);
@@ -137,6 +160,25 @@ void emitDisplace(EmitContext &c);
 void emitNormals(EmitContext &c);
 void emitMerge(EmitContext &c);
 void emitSetMaterial(EmitContext &c);
+
+// SceneEmitClones.cpp
+void emitCloneGrid(EmitContext &c);
+void emitCloneRow(EmitContext &c);
+void emitCloneRing(EmitContext &c);
+void emitCloneSurface(EmitContext &c);
+void emitClonePath(EmitContext &c);
+void emitCloner(EmitContext &c);
+void emitPlainEffector(EmitContext &c);
+void emitStepEffector(EmitContext &c);
+void emitRandomEffector(EmitContext &c);
+void emitNoiseEffector(EmitContext &c);
+void emitColorEffector(EmitContext &c);
+void emitSphereField(EmitContext &c);
+void emitBoxField(EmitContext &c);
+void emitLinearField(EmitContext &c);
+void emitTwist(EmitContext &c);
+void emitBend(EmitContext &c);
+void emitTaper(EmitContext &c);
 
 void emitPbr(EmitContext &c);
 void emitMatcap(EmitContext &c);

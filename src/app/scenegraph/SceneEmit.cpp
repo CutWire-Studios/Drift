@@ -21,6 +21,9 @@ struct HelperDef
 {
     const char *source;
     QList<Helper> needs;
+    // In place of `source`, and on top of `needs`, in a scene with clones.
+    const char *withClones = nullptr;
+    QList<Helper> clonesNeed = {};
 };
 
 // How a glTF material becomes a drift.pbr one, and the only place that knows. drift.pbr has no
@@ -48,6 +51,10 @@ end
 
 // Two rules keep a mesh that several nodes read intact. Part tables are never changed in place, and
 // whatever writes vertices takes a copy first (baked).
+//
+// A part stands for m * clones[i] * vertex. Its mesh never has instances: `draw` gives them to a copy.
+// `clones` is a mat4 buffer with at least one element or nil, `colors` a vec4 buffer as long or nil. No
+// buffer is written to once another node can see it.
 const HelperDef &helperDef(Helper helper)
 {
     static const HelperDef defs[int(Helper::Count)] = {
@@ -129,6 +136,81 @@ end
 end
 )",
                      {}},
+        /* Cells */ {R"(local function cells(n)
+  return whole(n[1], 1, 1000), whole(n[2], 1, 1000), whole(n[3], 1, 1000)
+end
+)",
+                     {Helper::Whole}},
+        /* Positive */ {R"(local function positive(size)
+  return {math.max(0, size[1]), math.max(0, size[2]), math.max(0, size[3])}
+end
+)",
+                        {}},
+        /* ClonesWarn: SceneGraphSession turns the line into a warning on the node. */ {R"(local function clones_warn(id, text)
+  print("warning: [" .. id .. "] " .. text)
+end
+)",
+                                                                                        {}},
+        /* ClonesFit */ {R"(local function clones_fit(id, clones, colors, room, size)
+  if #clones <= room then
+    return clones, colors
+  end
+  clones_warn(id, string.format("%d clones are too many here: the first %d are kept", #clones * size, room * size))
+  return clones:slice(1, room), colors and colors:slice(1, room)
+end
+)",
+                         {Helper::ClonesWarn}},
+        /* ClonesCount: whole numbers of at least 1 whose product is within the limit. */ {R"(local function clones_count(id, ...)
+  local out, room = {}, limits.instances
+  for i, x in ipairs({...}) do
+    local asked = math.floor(math.min(1e9, math.max(-1e9, x)) + 0.5)
+    out[i] = math.max(1, math.min(room, asked))
+    if out[i] ~= asked then
+      clones_warn(id, string.format("a count of %d is not possible here: it is %d", asked, out[i]))
+    end
+    room = room // out[i]
+  end
+  return table.unpack(out)
+end
+)",
+                                                                                           {Helper::ClonesWarn}},
+        /* ClonesAt */ {R"(local function clones_at(id, points)
+  return {m = clone.points((clones_fit(id, points, nil, limits.instances, 1)))}
+end
+)",
+                        {Helper::ClonesFit}},
+        /* ClonesPath: one point is a place and no path. */ {R"(local function clones_path(points, n, options)
+  return {m = #points > 1 and clone.path(points, n, options) or clone.points(points)}
+end
+)",
+                                                             {}},
+        /* ClonesMoved */ {R"(local function clones_moved(effect, c, options, strength, field)
+  local r = options.rotation
+  options.rotation = {math.rad(r[1]), math.rad(r[2]), math.rad(r[3])}
+  options.weight = field and field(c.m):mul(strength) or strength
+  return {m = effect(c.m, options), colors = c.colors}
+end
+)",
+                           {}},
+        /* ClonesTurned: about X, then Y, then Z, as a Transform. One call would turn the other way round. */ {R"(local function clones_turned(effect, c, options, strength, field)
+  local x, y, z = math.rad(options.rotation[1]), math.rad(options.rotation[2]), math.rad(options.rotation[3])
+  local weight = field and field(c.m):mul(strength) or strength
+  local m = effect(c.m, {position = options.position, rotation = {x, 0, 0}, weight = weight})
+  if y ~= 0 then
+    m = effect(m, {rotation = {0, y, 0}, weight = weight})
+  end
+  return {m = effect(m, {rotation = {0, 0, z}, scale = options.scale, weight = weight}), colors = c.colors}
+end
+)",
+                                                                                                               {}},
+        /* ClonesTinted */ {R"(local function clones_tinted(c, color, strength, field)
+  local n = #c.m
+  local colors = c.colors or buf.new("vec4", n):fill({1, 1, 1, 1})
+  local weight = field and field(c.m):mul(strength) or strength
+  return {m = c.m, colors = colors:lerp(buf.new("vec4", n):fill({color[1], color[2], color[3], 1}), weight)}
+end
+)",
+                            {}},
         /* Part */ {R"(local function part(id, mesh, material, m)
   return {{mesh = mesh, material = material, m = m, trace = {id, false, false}}}
 end
@@ -142,7 +224,15 @@ end
   return out
 end
 )",
-                    {}},
+                    {},
+                    R"(local function each(id, parts, fn)
+  local out = {}
+  for i, a in ipairs(parts) do
+    out[i] = fn({mesh = a.mesh, material = a.material, m = a.m, clones = a.clones, colors = a.colors, trace = {id, false, a.trace}})
+  end
+  return out
+end
+)"},
         /* Join */ {R"(local function join(...)
   local out = {}
   for _, parts in ipairs({...}) do
@@ -161,7 +251,16 @@ end
   return mesh
 end
 )",
-                     {}},
+                     {},
+                     R"(local function baked(a)
+  local mesh = a.mesh:copy()
+  if a.m and not a.clones then
+    mesh:transform(a.m)
+    a.m = nil
+  end
+  return mesh
+end
+)"},
         /* Smooth */ {R"(local function smooth(mesh)
   if mesh:topology() == "triangles" then
     mesh:recomputeNormals()
@@ -199,7 +298,111 @@ end
   return geo.merge(table.unpack(out)):get("position")
 end
 )",
-                         {Helper::Baked}},
+                         {Helper::Baked},
+                         R"(local function positions(parts, id)
+  if #parts == 0 then
+    return buf.new("vec3", 0)
+  end
+  local out = {}
+  for i, a in ipairs(parts) do
+    if a.clones then
+      clones_warn(id, "the points are those of the mesh, once, and not of its clones")
+    end
+    out[i] = baked({mesh = a.mesh, m = a.m}):get("position")
+  end
+  if #out == 1 then
+    return out[1]
+  end
+  for i, p in ipairs(out) do
+    out[i] = geo.points(p)
+  end
+  return geo.merge(table.unpack(out)):get("position")
+end
+)",
+                         {Helper::ClonesWarn}},
+        /* ClonesSurface */ {R"(local function clones_surface(id, parts, n, options)
+  local meshes = {}
+  for _, a in ipairs(parts) do
+    if a.clones or a.mesh:instances() > 0 then
+      clones_warn(id, "geometry that is itself cloned is left out")
+    elseif a.mesh:topology() == "triangles" and select(2, a.mesh:count()) > 0 then
+      meshes[#meshes + 1] = baked({mesh = a.mesh, m = a.m})
+    end
+  end
+  if #meshes == 0 then
+    return {m = buf.new("mat4", 0)}
+  end
+  return {m = clone.surface(#meshes == 1 and meshes[1] or geo.merge(table.unpack(meshes)), n, options)}
+end
+)",
+                             {Helper::ClonesWarn, Helper::Baked}},
+        /* ClonesColors: of n clones of `size` clones each. The outer colours win. */ {R"(local function clones_colors(outer, inner, n, size)
+  if outer and size == 1 then
+    return outer
+  end
+  local from, out = {}, buf.new("vec4", n * size)
+  for i = 1, outer and n or size do
+    from[i] = (outer or inner)[i]
+  end
+  for i = 1, n do
+    for j = 1, size do
+      out[(i - 1) * size + j] = from[outer and i or j]
+    end
+  end
+  return out
+end
+)",
+                                                                                       {}},
+        /* Cloned: without a clone nothing is left, since a mesh with no instances is drawn once. */ {R"(local function cloned(id, parts, layout)
+  if #layout.m == 0 then
+    return {}
+  end
+  return each(id, parts, function(a)
+    if a.mesh:instances() > 0 then
+      clones_warn(id, "the instances of this mesh are replaced; a Script returns them as the clones of a part")
+    end
+    local inner = a.clones and a.m and clone.nest(a.m, a.clones) or a.clones or a.m
+    local size = a.clones and #a.clones or 1
+    local m, colors = clones_fit(id, layout.m, layout.colors, limits.instances // size, size)
+    if colors or a.colors then
+      a.colors = clones_colors(colors, a.colors, #m, size)
+    end
+    a.clones = inner and clone.nest(m, inner) or m
+    a.m = nil
+    return a
+  end)
+end
+)",
+                                                                                                      {Helper::ClonesFit, Helper::ClonesColors, Helper::Each}},
+        /* Deformed: the range spans all parts, so that those of a text stay together. A part with clones is
+           deformed in its own space, so it is measured apart. */
+        {R"(local function deformed(id, parts, axis, flip, from, to, fn)
+  local i = ({x = 1, y = 2, z = 3})[axis]
+  local low, high = {}, {}
+  local out = each(id, parts, function(a)
+    a.mesh = baked(a)
+    local min, max = a.mesh:bounds()
+    if min then
+      local space = a.clones and "clone" or "scene"
+      low[space] = math.min(low[space] or min[i], min[i])
+      high[space] = math.max(high[space] or max[i], max[i])
+    end
+    return a
+  end)
+  for _, a in ipairs(out) do
+    local space = a.clones and "clone" or "scene"
+    if low[space] then
+      local start, size = low[space], high[space] - low[space]
+      if flip then
+        start, size = high[space], -size
+      end
+      fn(a.mesh, {axis = axis, from = start + size * from, to = start + size * to})
+    end
+  end
+  return out
+end
+)",
+         {Helper::Each, Helper::Baked}},
         /* GltfMaterial */ {kGltfMaterial, {}},
         /* Model */ {R"(local function model(id, file, size)
   local out = {}
@@ -228,7 +431,17 @@ end
   end)
 end
 )",
-                        {Helper::Each, Helper::Baked, Helper::Copied}},
+                        {Helper::Each, Helper::Baked, Helper::Copied},
+                        R"(local function unshared(id, parts)
+  return each(id, parts, function(a)
+    a.mesh = baked(a)
+    a.material = copied(a.material)
+    a.clones = a.clones and a.clones:slice()
+    a.colors = a.colors and a.colors:slice()
+    return a
+  end)
+end
+)"},
         /* AsValue */ {R"(local function as_value(output, kind, x)
   if kind == "number" and type(x) == "number" then
     return x + 0.0
@@ -274,7 +487,46 @@ end
   return out
 end
 )",
-                          {}},
+                          {},
+                          R"(local function as_geometry(id, x)
+  local function is_mesh(m)
+    return type(m) == "userdata" and tostring(m):sub(1, 5) == "mesh["
+  end
+  local function is_buffer(b, kind)
+    return type(b) == "userdata" and tostring(b):sub(1, 12) == "buffer<" .. kind .. ">"
+  end
+  if is_mesh(x) then
+    x = {{mesh = x}}
+  elseif type(x) ~= "table" then
+    error("a geometry output must be a mesh or a list of parts, not a " .. type(x))
+  elseif is_mesh(x.mesh) then
+    x = {x}
+  end
+  local out = {}
+  for i, a in ipairs(x) do
+    if type(a) ~= "table" or not is_mesh(a.mesh) then
+      error("part " .. i .. " of a geometry output has no mesh")
+    end
+    local clones, colors = a.clones, nil
+    if clones ~= nil then
+      if not is_buffer(clones, "mat4") then
+        error("the clones of part " .. i .. " are not a mat4 buffer")
+      end
+      colors = a.colors
+      if colors ~= nil and not (is_buffer(colors, "vec4") and #colors == #clones) then
+        error("the colors of part " .. i .. " are not a vec4 buffer with one for each clone")
+      end
+      clones, colors = clones_fit(id, clones, colors, limits.instances, 1)
+    end
+    if a.mesh:count() > 0 and (not clones or #clones > 0) then
+      local trace = type(a.trace) == "table" and a.trace or {id, false, false}
+      out[#out + 1] = {mesh = a.mesh, material = a.material, m = a.m, clones = clones, colors = colors, trace = trace}
+    end
+  end
+  return out
+end
+)",
+                          {Helper::ClonesFit}},
         /* Draw */ {R"(local function draw(parts)
   local root = mat.translate(canvas.w * 0.5, canvas.h * 0.5, 0)
   for _, clear in ipairs({false, true}) do
@@ -287,7 +539,30 @@ end
   end
 end
 )",
-                    {}},
+                    {},
+                    R"(local function draw(parts)
+  local root = mat.translate(canvas.w * 0.5, canvas.h * 0.5, 0)
+  local room = limits.instances
+  for _, clear in ipairs({false, true}) do
+    for _, a in ipairs(parts) do
+      local s = a.material or {name = "drift.pbr"}
+      if (s.clear or false) == clear then
+        local mesh, shown = a.mesh, true
+        if a.clones then
+          local clones, colors = clones_fit(a.trace[1], a.clones, a.colors, room, 1)
+          room = room - #clones
+          shown = #clones > 0
+          mesh = shown and mesh:copy():instances(clones, colors)
+        end
+        if shown then
+          scene:add(mesh, s.name, s.uniforms, {transform = a.m and root * a.m or root, cull = s.cull, trace = a.trace})
+        end
+      end
+    end
+  end
+end
+)",
+                    {Helper::ClonesFit}},
     };
     return defs[int(helper)];
 }
@@ -299,9 +574,10 @@ QString text(const char *s)
 
 } // namespace
 
-QByteArray helperSource(Helper helper)
+QByteArray helperSource(Helper helper, bool clones)
 {
-    return helperDef(helper).source;
+    const HelperDef &def = helperDef(helper);
+    return clones && def.withClones ? def.withClones : def.source;
 }
 
 // --- expressions ------------------------------------------------------------------------------------
@@ -390,13 +666,20 @@ QString EmitContext::number(const QString &id)
 {
     if (const std::optional<double> value = literal(id))
         return formatNumber(*value);
-    const QString source = wired(id) ? wire(id) : param(exposedKeys.value(id));
+    const QString source = raw(id);
     const SocketDef &socket = input(id);
     if (!socket.integer)
         return source;
     use(Helper::Whole);
     return QStringLiteral("whole(") + source + QStringLiteral(", ") + formatNumber(socket.min) + QStringLiteral(", ")
            + formatNumber(socket.max) + QLatin1Char(')');
+}
+
+QString EmitContext::raw(const QString &id)
+{
+    if (const std::optional<double> value = literal(id))
+        return formatNumber(*value);
+    return wired(id) ? wire(id) : param(exposedKeys.value(id));
 }
 
 QString EmitContext::bounded(const QString &id)
@@ -487,6 +770,16 @@ QString EmitContext::geometry(const QString &id)
     return wire(id);
 }
 
+QString EmitContext::clones(const QString &id)
+{
+    if (geometry(id).isEmpty())
+        return QStringLiteral("{m = buf.new(\"mat4\", 0)}");
+    if (wires.value(id).first().type != SocketType::Points)
+        return wire(id);
+    use(Helper::ClonesAt);
+    return QStringLiteral("clones_at(\"") + node->id + QStringLiteral("\", ") + wire(id) + QLatin1Char(')');
+}
+
 QVariant EmitContext::option(const QString &id) const
 {
     return optionValue(*node, id);
@@ -499,7 +792,8 @@ QString EmitContext::target(const QString &output) const
 
 void EmitContext::use(Helper helper)
 {
-    for (const Helper needed : helperDef(helper).needs)
+    const HelperDef &def = helperDef(helper);
+    for (const Helper needed : sceneHasClones ? def.needs + def.clonesNeed : def.needs)
         use(needed);
     helpers.insert(int(helper));
 }
@@ -616,8 +910,9 @@ void assignPart(EmitContext &c, const QString &mesh)
     c.assign(QStringLiteral("part(\"") + c.id() + QStringLiteral("\", ") + mesh + QLatin1Char(')'));
 }
 
-// v.id = each("id", source, function(a) ... return a end), or nothing to draw without a source.
-void assignEach(EmitContext &c, const QString &source, const QStringList &body, const QString &result = QStringLiteral("a"))
+} // namespace
+
+void assignEach(EmitContext &c, const QString &source, const QStringList &body, const QString &result)
 {
     if (source.isEmpty()) {
         c.assign(QStringLiteral("{}"));
@@ -631,8 +926,6 @@ void assignEach(EmitContext &c, const QString &source, const QStringList &body, 
     c.add(QStringLiteral("end)"));
 }
 
-} // namespace
-
 void emitPlane(EmitContext &c)
 {
     assignPart(c, QStringLiteral("geo.grid(") + numbers(c, {"width", "height", "columns", "rows"}) + QLatin1Char(')'));
@@ -640,7 +933,16 @@ void emitPlane(EmitContext &c)
 
 void emitBox(EmitContext &c)
 {
-    assignPart(c, QStringLiteral("geo.box(") + numbers(c, {"width", "height", "depth"}) + QLatin1Char(')'));
+    QString size = numbers(c, {"width", "height", "depth"});
+    const QString segments = text("segments");
+    if (c.wired(segments) || std::any_of(c.exposedKeys.keyBegin(), c.exposedKeys.keyEnd(), [&](const QString &key) { return key.startsWith(segments); })) {
+        c.use(Helper::Cells);
+        size += QStringLiteral(", cells(") + c.vec3(segments) + QLatin1Char(')');
+    } else if (!c.untouched(segments)) {
+        for (const QVariant &n : inputValue(*c.node, c.input(segments)).toList())
+            size += QStringLiteral(", ") + formatNumber(std::clamp(std::round(n.toDouble()), 1.0, 1000.0));
+    }
+    assignPart(c, QStringLiteral("geo.box(") + size + QLatin1Char(')'));
 }
 
 void emitSphere(EmitContext &c)
@@ -650,7 +952,8 @@ void emitSphere(EmitContext &c)
 
 void emitCylinder(EmitContext &c)
 {
-    assignPart(c, QStringLiteral("geo.cylinder(") + numbers(c, {"radius", "height", "segments"}) + QLatin1Char(')'));
+    assignPart(c, QStringLiteral("geo.cylinder(") + numbers(c, {"radius", "height", "segments"})
+                      + (c.untouched(text("rings")) ? QString() : QStringLiteral(", ") + c.number(text("rings"))) + QLatin1Char(')'));
 }
 
 void emitTorus(EmitContext &c)
@@ -698,7 +1001,8 @@ void emitPointsFrom(EmitContext &c)
 {
     const QString source = c.geometry(text("geometry"));
     c.use(Helper::Positions);
-    c.assign(QStringLiteral("positions(") + (source.isEmpty() ? QStringLiteral("{}") : source) + QLatin1Char(')'));
+    c.assign(QStringLiteral("positions(") + (source.isEmpty() ? QStringLiteral("{}") : source)
+             + (c.sceneHasClones ? QStringLiteral(", \"") + c.id() + QStringLiteral("\")") : QStringLiteral(")")));
 }
 
 void emitPointsShow(EmitContext &c)

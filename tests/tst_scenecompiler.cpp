@@ -125,6 +125,15 @@ ProceduralScene evaluate(const QByteArray &lua, const ProceduralParams &params =
     return ProceduralEvaluator::evaluate(lua.toStdString(), params, time, {}, {}, budgets, 0, 0, assets, std::vector<std::string>());
 }
 
+// The same on a device that draws only so many clones.
+ProceduralScene evaluateWithin(std::size_t instances, const QByteArray &lua)
+{
+    ProceduralBudgets budgets = ProceduralBudgets::forPlatform(true);
+    budgets.deadlineMs = 30000;
+    budgets.maxInstances = instances;
+    return ProceduralEvaluator::evaluate(lua.toStdString(), {}, 1.5, {}, {}, budgets, 0, 0, nullptr, std::vector<std::string>());
+}
+
 ProceduralParams defaultsOf(const CompileResult &r)
 {
     ProceduralParams out;
@@ -221,7 +230,17 @@ QList<SceneOp> sink(const QString &from, SocketType type, int index, bool probe)
     case SocketType::Vec3: return into("light_point", "position", "light", s("out.light"));
     case SocketType::Color: return into("light_point", "color", "light", s("out.light"));
     case SocketType::Bool: return into("light_directional", "shadow", "light", s("out.light"));
-    case SocketType::Field: break;
+    case SocketType::Clones: {
+        QList<SceneOp> ops{add(s("cloner"), n + s("c")), add(s("box"), n + s("b")), wire(n + s("b.geometry"), n + s("c.geometry")), wire(from, n + s("c.clones"))};
+        if (!probe)
+            return ops + QList<SceneOp>{wire(n + s("c.geometry"), s("out.geometry"))};
+        const QVariantMap options = script({socket("x", SocketType::Geometry)}, {socket("light", SocketType::Light)}, s("return {intensity = #x[1].clones}"));
+        return ops + QList<SceneOp>{add(s("script"), n, {}, options), wire(n + s("c.geometry"), n + s(".x")), wire(n + s(".light"), s("out.light"))};
+    }
+    case SocketType::Field:
+        return QList<SceneOp>{add(s("clone_grid"), n + s("g")), add(s("fx_plain"), n + s("e"), {{s("position"), QVariantList{0.0, 50.0, 0.0}}}),
+                              wire(n + s("g.clones"), n + s("e.clones")), wire(from, n + s("e.field"))}
+               + sink(n + s("e.clones"), SocketType::Clones, index, probe);
     }
     return {};
 }
@@ -249,7 +268,8 @@ QList<SceneOp> source(const QString &to, SocketType type, int index)
         const QVariantMap options = script({}, {socket("on", SocketType::Bool)}, s("return time > 1"));
         return {add(s("script"), n, {}, options), wire(n + s(".on"), to)};
     }
-    case SocketType::Field: break;
+    case SocketType::Clones: return from("clone_linear", "clones");
+    case SocketType::Field: return from("field_linear", "field");
     }
     return {};
 }
@@ -387,6 +407,22 @@ private slots:
     void fanOut();
     void displaceKeepsTheOriginal();
     void pointsFromSeveralParts();
+    void clonerInACloner();
+    void movedGroup();
+    void effectorsTurnAsTransforms();
+    void meshNodesOnClones();
+    void cloneColors();
+    void fieldOnAnEffector();
+    void combinedFields();
+    void countsAreClamped();
+    void tooManyClones();
+    void noPointsNoClones();
+    void layoutsFromGeometry();
+    void scriptsWithClones();
+    void scriptClonesErrors_data();
+    void scriptClonesErrors();
+    void seedsDiffer();
+    void deformersMeasureAllParts();
     void lightsAndCamera();
     void models_data();
     void models();
@@ -499,7 +535,7 @@ void TestSceneCompiler::onlyWhatReachesTheOutput()
     SceneDoc broken = doc;
     SceneNode unknown;
     unknown.id = s("future");
-    unknown.type = s("cloner");
+    unknown.type = s("teapot");
     broken.nodes.append(unknown);
     const CompileResult r = mustCompile(broken);
     QCOMPARE(r.lines.size(), 2);
@@ -572,6 +608,12 @@ void TestSceneCompiler::variants()
 
     QCOMPARE(line(s("displace"), {{s("octaves"), 5}}, {{s("kind"), s("simplex")}}).split(QLatin1Char('\n')).value(2),
              s("  a.mesh:displace({freq = 1 / 100, offset = {0, 0, 0}, kind = \"simplex\"}, 20)"));
+    QCOMPARE(line(s("box"), {{s("segments"), QVariantList{2.0, 0.0, 3.4}}}, {}), s("v.n = part(\"n\", geo.box(240, 240, 240, 2, 1, 3))"));
+    QCOMPARE(line(s("box"), {}, {}, {expose(s("n.segments.y"), s("cuts"))}), s("v.n = part(\"n\", geo.box(240, 240, 240, cells({1, params.cuts, 1})))"));
+    QCOMPARE(line(s("fx_noise"), {{s("octaves"), 5}}, {{s("kind"), s("simplex")}}),
+             s("v.n = clones_moved(clone.noise, v.a1, {position = {0, 0, 0}, rotation = {0, 0, 0}, scale = {0, 0, 0}, freq = 1 / 100, offset = {0, 0, 0}, kind = \"simplex\"}, 1)"));
+    QCOMPARE(line(s("clone_path"), {}, {{s("align"), false}, {s("closed"), true}, {s("loop"), true}}),
+             s("v.n = clones_path(v.a1, clones_count(\"n\", 20), {offset = 0, align = false, closed = true, loop = true})"));
     QCOMPARE(line(s("noise"), {}, {{s("kind"), s("simplex")}}), s("v.n = sampled(noise.simplex, {0, 0, 0}, 1) * 1"));
     QCOMPARE(line(s("remap"), {}, {{s("clamp"), false}}), s("v.n = remap(0.0, 0.0, 1.0, 0.0, 1.0, false)"));
     QCOMPARE(line(s("set_material"), {}, {{s("only_unassigned"), true}}, {add(s("toon"), s("m")), wire(s("m.material"), s("n.material"))}),
@@ -659,7 +701,8 @@ void TestSceneCompiler::everyNodeEvaluates()
     const CompileResult r = mustCompile(sceneFor(type, Mode(mode), true), kAssets);
     const ProceduralScene scene = evaluate(r.lua, defaultsOf(r), 1.5, shipAssets(false));
     QVERIFY2(scene.ok(), qPrintable(errorOf(scene) + QLatin1Char('\n') + QString::fromUtf8(r.lua)));
-    if (nodeDef(type)->category == s("geometry"))
+    const QString category = nodeDef(type)->category;
+    if (category == s("geometry") || (category == s("clones") && Mode(mode) == Mode::Wired))
         QVERIFY(!scene.lights.empty() && scene.lights.front().intensity > 0.f);
 }
 
@@ -722,7 +765,7 @@ void TestSceneCompiler::errors_data()
     const auto row = [](const char *name, const char *nodes, const char *links, const QStringList &codes) {
         QTest::newRow(name) << QByteArray(nodes) << QByteArray(links) << codes;
     };
-    row("unknown type", R"({"id": "a", "type": "cloner"})", R"({"from": "a.geometry", "to": "out.geometry"})", {s("a::unknown_type")});
+    row("unknown type", R"({"id": "a", "type": "teapot"})", R"({"from": "a.geometry", "to": "out.geometry"})", {s("a::unknown_type")});
     row("unknown input with a value", R"({"id": "a", "type": "box", "inputs": {"bevel": 2}})", R"({"from": "a.geometry", "to": "out.geometry"})",
         {s("a:bevel:unknown_socket")});
     row("unknown option", R"({"id": "a", "type": "box", "options": {"round": true}})", R"({"from": "a.geometry", "to": "out.geometry"})",
@@ -730,6 +773,14 @@ void TestSceneCompiler::errors_data()
     row("unknown output", R"({"id": "a", "type": "box"})", R"({"from": "a.instances", "to": "out.geometry"})", {s("a:instances:unknown_socket")});
     row("unknown target", R"({"id": "a", "type": "box"})", R"({"from": "a.geometry", "to": "out.fog"})", {s("out:fog:unknown_socket")});
     row("wrong type", R"({"id": "a", "type": "color"})", R"({"from": "a.color", "to": "out.geometry"})", {s("out:geometry:type_mismatch")});
+    row("geometry as clones", R"({"id": "a", "type": "box"}, {"id": "b", "type": "cloner"})",
+        R"({"from": "a.geometry", "to": "b.clones"}, {"from": "a.geometry", "to": "b.geometry"}, {"from": "b.geometry", "to": "out.geometry"})", {s("b:clones:type_mismatch")});
+    row("clones as points", R"({"id": "a", "type": "clone_grid"}, {"id": "b", "type": "points_show"})",
+        R"({"from": "a.clones", "to": "b.points"}, {"from": "b.geometry", "to": "out.geometry"})", {s("b:points:type_mismatch")});
+    row("clones as geometry", R"({"id": "a", "type": "clone_grid"})", R"({"from": "a.clones", "to": "out.geometry"})", {s("out:geometry:type_mismatch")});
+    row("a number as a field", R"({"id": "a", "type": "clone_grid"}, {"id": "b", "type": "fx_plain"}, {"id": "c", "type": "cloner"}, {"id": "d", "type": "box"}, {"id": "e", "type": "number"})",
+        R"({"from": "a.clones", "to": "b.clones"}, {"from": "e.value", "to": "b.field"}, {"from": "b.clones", "to": "c.clones"}, {"from": "d.geometry", "to": "c.geometry"},
+           {"from": "c.geometry", "to": "out.geometry"})", {s("b:field:type_mismatch")});
     row("two wires", R"({"id": "a", "type": "number"}, {"id": "b", "type": "number"}, {"id": "c", "type": "number"})",
         R"({"from": "a.value", "to": "out.exposure"}, {"from": "b.value", "to": "out.exposure"}, {"from": "c.value", "to": "out.exposure"})",
         {s("out:exposure:limit")});
@@ -744,7 +795,7 @@ void TestSceneCompiler::errors_data()
         R"({"from": "d.geometry", "to": "a.geometry"}, {"from": "b.geometry", "to": "a.geometry"}, {"from": "a.geometry", "to": "b.geometry"},
            {"from": "b.geometry", "to": "c.geometry"}, {"from": "c.geometry", "to": "out.geometry"})",
         {s("a::cycle"), s("b::cycle")});
-    row("nothing of it reaches the Output", R"({"id": "a", "type": "cloner"}, {"id": "b", "type": "sphere", "inputs": {"rings": 1}})",
+    row("nothing of it reaches the Output", R"({"id": "a", "type": "teapot"}, {"id": "b", "type": "sphere", "inputs": {"rings": 1}})",
         R"({"from": "a.x", "to": "b.radius"})", {});
 }
 
@@ -1134,6 +1185,413 @@ void TestSceneCompiler::pointsFromSeveralParts()
     const ProceduralScene scene = evaluate(r.lua);
     QVERIFY2(scene.ok(), qPrintable(errorOf(scene)));
     QCOMPARE(logOf(scene), QStringList{s("26\t101.0\t6.0")});
+}
+
+// --- clones ---------------------------------------------------------------------------------------------------
+
+namespace {
+
+QVariantList xyz(double x, double y, double z)
+{
+    return {x, y, z};
+}
+
+// Where a mesh of the scene is drawn, from the centre of the canvas, one entry for each clone.
+QStringList placesOf(const drift::ProceduralMeshEntry &entry)
+{
+    QStringList out;
+    const std::size_t n = entry.mesh->instanceCount();
+    for (std::size_t i = 0; i < std::max<std::size_t>(n, 1); ++i) {
+        const float origin[4] = {0.f, 0.f, 0.f, 1.f};
+        const float *place = n ? &entry.mesh->instances[i * 16 + 12] : origin;
+        QStringList numbers;
+        for (std::size_t row = 0; row < 3; ++row) {
+            float v = 0.f;
+            for (std::size_t c = 0; c < 4; ++c)
+                v += entry.transform[c * 4 + row] * place[c];
+            numbers.append(QString::number(qRound(v - (row == 0 ? 960.f : row == 1 ? 540.f : 0.f))));
+        }
+        out.append(numbers.join(QLatin1Char(' ')));
+    }
+    return out;
+}
+
+// A box "b" through a Cloner "c" over the clones of `from`, to the Output.
+QList<SceneOp> clonedBox(const QString &from)
+{
+    return {add(s("box"), s("b")), add(s("cloner"), s("c")), wire(s("b.geometry"), s("c.geometry")), wire(from, s("c.clones")), wire(s("c.geometry"), s("out.geometry"))};
+}
+
+SceneOp row(const char *id, int count, const QVariantList &step)
+{
+    return add(s("clone_linear"), s(id), {{s("count"), count}, {s("step"), step}});
+}
+
+#define VERIFY_RUNS(scene) QVERIFY2((scene).ok(), qPrintable(errorOf(scene)))
+
+} // namespace
+
+void TestSceneCompiler::clonerInACloner()
+{
+    // A row of two, 10 up and turned a quarter about Z, in a row of three.
+    QList<SceneOp> ops{row("inner", 2, xyz(100, 0, 0)), row("outer", 3, xyz(1000, 0, 0)), add(s("box"), s("b")), add(s("cloner"), s("c1")),
+                       add(s("transform"), s("t"), {{s("translate"), xyz(0, -10, 0)}, {s("rotate"), xyz(0, 0, 90)}}), add(s("cloner"), s("c2")),
+                       wire(s("b.geometry"), s("c1.geometry")), wire(s("inner.clones"), s("c1.clones")), wire(s("c1.geometry"), s("t.geometry")),
+                       wire(s("t.geometry"), s("c2.geometry")), wire(s("outer.clones"), s("c2.clones")), wire(s("c2.geometry"), s("out.geometry"))};
+    const ProceduralScene scene = evaluate(mustCompile(must(emptyScene(), ops)).lua);
+    VERIFY_RUNS(scene);
+    QCOMPARE(scene.meshes.size(), std::size_t(1));
+    QCOMPARE(placesOf(scene.meshes[0]), (QStringList{s("0 -10 0"), s("0 90 0"), s("1000 -10 0"), s("1000 90 0"), s("2000 -10 0"), s("2000 90 0")}));
+    // No vertex was touched.
+    QCOMPARE(scene.meshes[0].mesh->vertexCount(), std::size_t(24));
+    QCOMPARE(scene.stats.instanceCount, std::size_t(6));
+}
+
+void TestSceneCompiler::movedGroup()
+{
+    QList<SceneOp> ops{row("r", 3, xyz(100, 0, 0)), add(s("box"), s("b")), add(s("cloner"), s("c")),
+                       add(s("transform"), s("t"), {{s("translate"), xyz(5, 0, 0)}, {s("scale"), xyz(2, 2, 2)}}), wire(s("b.geometry"), s("c.geometry")),
+                       wire(s("r.clones"), s("c.clones")), wire(s("c.geometry"), s("t.geometry")), wire(s("t.geometry"), s("out.geometry"))};
+    const ProceduralScene scene = evaluate(mustCompile(must(emptyScene(), ops)).lua);
+    VERIFY_RUNS(scene);
+    QCOMPARE(placesOf(scene.meshes[0]), (QStringList{s("5 0 0"), s("205 0 0"), s("405 0 0")}));
+    // Through the entry's matrix, so a group that moves is not uploaded again.
+    QCOMPARE(scene.meshes[0].transform[0], 2.f);
+    QCOMPARE(scene.meshes[0].mesh->instances[16 + 12], 100.f);
+
+    // Without a layout the Cloner hands its geometry on.
+    const ProceduralScene plain = evaluate(mustCompile(must(emptyScene(), {add(s("box"), s("b")), add(s("cloner"), s("c")), wire(s("b.geometry"), s("c.geometry")),
+                                                                           wire(s("c.geometry"), s("out.geometry"))})).lua);
+    VERIFY_RUNS(plain);
+    QCOMPARE(plain.meshes.size(), std::size_t(1));
+    QCOMPARE(plain.meshes[0].mesh->instanceCount(), std::size_t(0));
+}
+
+void TestSceneCompiler::effectorsTurnAsTransforms()
+{
+    const QVariantList turn = xyz(30, 50, 70);
+    for (const char *effector : {"fx_plain", "fx_step"}) {
+        // The last clone of a Step gets all of it.
+        QList<SceneOp> ops{row("r", 2, xyz(0, 0, 0)), add(s(effector), s("e"), {{s("position"), xyz(1, 2, 3)}, {s("rotation"), turn}, {s("scale"), xyz(1, 0, 0)}}), wire(s("r.clones"), s("e.clones")),
+                           add(s("box"), s("b2")), add(s("transform"), s("t"), {{s("translate"), xyz(1, 2, 3)}, {s("rotate"), turn}, {s("scale"), xyz(2, 1, 1)}}),
+                           wire(s("b2.geometry"), s("t.geometry"))};
+        ops += clonedBox(s("e.clones"));
+        ops.append(wire(s("t.geometry"), s("out.geometry")));
+        const ProceduralScene scene = evaluate(mustCompile(must(emptyScene(), ops)).lua);
+        VERIFY_RUNS(scene);
+        QCOMPARE(scene.meshes.size(), std::size_t(2));
+        for (std::size_t i = 0; i < 16; ++i) {
+            const float centre = i == 12 ? 960.f : i == 13 ? 540.f : 0.f;
+            QVERIFY2(std::abs(scene.meshes[0].mesh->instances[16 + i] + centre - scene.meshes[1].transform[i]) < 1e-3f, effector);
+        }
+    }
+}
+
+// Displace, Smooth normals and the deformers change the mesh inside the clones and leave the group's matrix.
+void TestSceneCompiler::meshNodesOnClones()
+{
+    for (const char *type : {"displace", "normals", "twist", "bend", "taper"}) {
+        QList<SceneOp> ops{row("r", 4, xyz(100, 0, 0)), add(s("box"), s("b"), {{s("segments"), xyz(1, 6, 1)}}), add(s("cloner"), s("c")), add(s("transform"), s("t"), {{s("translate"), xyz(0, 40, 0)}}),
+                           add(s(type), s("d")), wire(s("b.geometry"), s("c.geometry")), wire(s("r.clones"), s("c.clones")), wire(s("c.geometry"), s("t.geometry")),
+                           wire(s("t.geometry"), s("d.geometry")), wire(s("d.geometry"), s("out.geometry")), wire(s("b.geometry"), s("out.geometry"))};
+        const ProceduralScene scene = evaluate(mustCompile(must(emptyScene(), ops)).lua);
+        VERIFY_RUNS(scene);
+        QCOMPARE(scene.meshes.size(), std::size_t(2));
+        QCOMPARE(placesOf(scene.meshes[0]), (QStringList{s("0 40 0"), s("100 40 0"), s("200 40 0"), s("300 40 0")}));
+        QCOMPARE(scene.meshes[0].mesh->vertexCount(), scene.meshes[1].mesh->vertexCount());
+        const bool normals = s(type) == s("normals");
+        QCOMPARE(scene.meshes[0].mesh->position == scene.meshes[1].mesh->position, normals);
+        QVERIFY(scene.meshes[0].mesh->normal != scene.meshes[1].mesh->normal);
+        // The box itself is as it was.
+        QCOMPARE(scene.meshes[1].mesh->instanceCount(), std::size_t(0));
+    }
+}
+
+void TestSceneCompiler::cloneColors()
+{
+    const auto reds = [](const ProceduralScene &scene) {
+        QStringList out;
+        const std::vector<float> &c = scene.meshes.at(0).mesh->instanceColor;
+        for (std::size_t i = 0; i < c.size(); i += 4)
+            out.append(QString::number(double(c[i]), 'g', 3));
+        return out.join(QLatin1Char(' '));
+    };
+    // White on the left, black on the right.
+    const auto shaded = [](const char *id, int count, const char *layout) {
+        const QString n = s(id);
+        return QList<SceneOp>{row(layout, count, xyz(100, 0, 0)), add(s("field_linear"), n + s("f"), {{s("from"), xyz(0, 0, 0)}, {s("to"), xyz(100.0 * (count - 1), 0, 0)}}, {{s("smooth"), false}}),
+                              add(s("fx_color"), n, {{s("color"), s("#000000")}}), wire(s(layout) + s(".clones"), n + s(".clones")), wire(n + s("f.field"), n + s(".field"))};
+    };
+    ProceduralScene scene = evaluate(mustCompile(must(emptyScene(), shaded("e", 3, "r") + clonedBox(s("e.clones")))).lua);
+    VERIFY_RUNS(scene);
+    QCOMPARE(reds(scene), s("1 0.5 0"));
+
+    const auto nested = [&](const QString &inner, const QString &outer) {
+        return evaluate(mustCompile(must(emptyScene(), shaded("e", 2, "r") + shaded("g", 3, "q")
+                                                           + QList<SceneOp>{add(s("box"), s("b")), add(s("cloner"), s("c1")), add(s("cloner"), s("c2")), wire(s("b.geometry"), s("c1.geometry")),
+                                                                            wire(inner, s("c1.clones")), wire(s("c1.geometry"), s("c2.geometry")), wire(outer, s("c2.clones")),
+                                                                            wire(s("c2.geometry"), s("out.geometry"))})).lua);
+    };
+    scene = nested(s("e.clones"), s("q.clones"));
+    VERIFY_RUNS(scene);
+    QCOMPARE(reds(scene), s("1 0 1 0 1 0"));
+    scene = nested(s("r.clones"), s("g.clones"));
+    VERIFY_RUNS(scene);
+    QCOMPARE(reds(scene), s("1 1 0.5 0.5 0 0"));
+    // Both have some: the outer ones win.
+    scene = nested(s("e.clones"), s("g.clones"));
+    VERIFY_RUNS(scene);
+    QCOMPARE(reds(scene), s("1 1 0.5 0.5 0 0"));
+}
+
+void TestSceneCompiler::fieldOnAnEffector()
+{
+    const auto places = [](const char *effector, bool invert, double strength) {
+        QList<SceneOp> ops{row("r", 3, xyz(100, 0, 0)), add(s("field_linear"), s("f"), {{s("from"), xyz(0, 0, 0)}, {s("to"), xyz(200, 0, 0)}}, {{s("smooth"), false}, {s("invert"), invert}}),
+                           add(s(effector), s("e"), {{s("position"), xyz(0, 80, 0)}, {s("strength"), strength}}), wire(s("r.clones"), s("e.clones")), wire(s("f.field"), s("e.field"))};
+        const ProceduralScene scene = evaluate(mustCompile(must(emptyScene(), ops + clonedBox(s("e.clones")))).lua);
+        return scene.ok() ? placesOf(scene.meshes.at(0)) : QStringList{errorOf(scene)};
+    };
+    QCOMPARE(places("fx_plain", false, 1.0), (QStringList{s("0 0 0"), s("100 40 0"), s("200 80 0")}));
+    QCOMPARE(places("fx_plain", true, 1.0), (QStringList{s("0 80 0"), s("100 40 0"), s("200 0 0")}));
+    QCOMPARE(places("fx_plain", false, 0.5), (QStringList{s("0 0 0"), s("100 20 0"), s("200 40 0")}));
+    QCOMPARE(places("fx_step", false, 1.0), (QStringList{s("0 0 0"), s("100 20 0"), s("200 80 0")}));
+    // The first clone is out of reach.
+    QCOMPARE(places("fx_random", false, 1.0).first(), s("0 0 0"));
+    QVERIFY(places("fx_random", false, 1.0).last() != s("200 0 0"));
+    QCOMPARE(places("fx_noise", false, 1.0).first(), s("0 0 0"));
+    QVERIFY(places("fx_noise", false, 1.0).last() != s("200 0 0"));
+}
+
+void TestSceneCompiler::combinedFields()
+{
+    // Everything in the box but what the ball covers.
+    QList<SceneOp> ops{row("r", 4, xyz(100, 0, 0)), add(s("field_sphere"), s("ball"), {{s("radius"), 50}, {s("inner"), 1.0}}, {{s("invert"), true}}),
+                       add(s("field_box"), s("f"), {{s("size"), xyz(500, 100, 100)}, {s("inner"), 1.0}}), wire(s("ball.field"), s("f.and")),
+                       add(s("fx_plain"), s("e"), {{s("position"), xyz(0, 10, 0)}}), wire(s("r.clones"), s("e.clones")), wire(s("f.field"), s("e.field"))};
+    ops += clonedBox(s("e.clones"));
+    ProceduralScene scene = evaluate(mustCompile(must(emptyScene(), ops)).lua);
+    VERIFY_RUNS(scene);
+    QCOMPARE(placesOf(scene.meshes[0]), (QStringList{s("0 0 0"), s("100 10 0"), s("200 10 0"), s("300 0 0")}));
+
+    // A size or a radius below nothing reaches nothing.
+    ops += QList<SceneOp>{add(s("number"), s("n"), {{s("value"), -1.0}}), wire(s("n.value"), s("f.size")), wire(s("n.value"), s("ball.radius"))};
+    scene = evaluate(mustCompile(must(emptyScene(), ops)).lua);
+    VERIFY_RUNS(scene);
+    QCOMPARE(placesOf(scene.meshes[0]).at(1), s("100 0 0"));
+}
+
+void TestSceneCompiler::countsAreClamped()
+{
+    struct Layout
+    {
+        const char *type;
+        const char *input;
+        int others;
+    };
+    for (const Layout &layout : {Layout{"clone_grid", "columns", 1}, {"clone_grid", "layers", 5}, {"clone_linear", "count", 1}, {"clone_radial", "count", 1}, {"clone_path", "count", 1}, {"clone_surface", "count", 1}}) {
+        for (const auto &[value, expected] : {std::pair(0.0, 1), std::pair(-1e30, 1), std::pair(2.6, 3), std::pair(1e30, 20)}) {
+            QList<SceneOp> ops{add(s("number"), s("n"), {{s("value"), value}}), add(s(layout.type), s("l")), wire(s("n.value"), s("l.") + s(layout.input))};
+            if (s(layout.type) == s("clone_grid")) {
+                ops[1].inputs = {{s("rows"), 1}};
+                ops[1].inputs.insert(s("columns"), layout.others);
+                ops[1].inputs.remove(s(layout.input));
+            }
+            for (const SocketDef &in : nodeDef(s(layout.type))->inputs)
+                if (in.required)
+                    ops += source(s("l.") + in.id, in.type, 1);
+            const CompileResult r = mustCompile(must(emptyScene(), ops + clonedBox(s("l.clones"))));
+            const ProceduralScene scene = evaluateWithin(20, r.lua);
+            VERIFY_RUNS(scene);
+            const int clones = std::min(20, expected * layout.others);
+            QCOMPARE(int(scene.stats.instanceCount), clones);
+            const bool warned = value != 2.6;
+            QCOMPARE(logOf(scene).size(), warned ? 1 : 0);
+            if (warned)
+                QVERIFY2(logOf(scene).first().startsWith(s("warning: [l] a count of ")), qPrintable(logOf(scene).first()));
+        }
+    }
+    QVERIFY(!applyOps(emptyScene(), {add(s("clone_linear"), s("r"), {{s("count"), 0}})}).ok());
+}
+
+void TestSceneCompiler::tooManyClones()
+{
+    // Four times six on a device that draws ten: a cloner leaves out whole groups.
+    QList<SceneOp> ops{row("inner", 4, xyz(1, 0, 0)), row("outer", 6, xyz(0, 100, 0)), add(s("box"), s("b")), add(s("cloner"), s("c1")), add(s("cloner"), s("c2")),
+                       wire(s("b.geometry"), s("c1.geometry")), wire(s("inner.clones"), s("c1.clones")), wire(s("c1.geometry"), s("c2.geometry")),
+                       wire(s("outer.clones"), s("c2.clones")), wire(s("c2.geometry"), s("out.geometry"))};
+    ProceduralScene scene = evaluateWithin(10, mustCompile(must(emptyScene(), ops)).lua);
+    VERIFY_RUNS(scene);
+    QCOMPARE(scene.stats.instanceCount, std::size_t(8));
+    QCOMPARE(logOf(scene), QStringList{s("warning: [c2] 24 clones are too many here: the first 8 are kept")});
+
+    // Three meshes of seven share the ten.
+    ops = {row("r", 7, xyz(1, 0, 0))};
+    for (const char *id : {"x", "y", "z"}) {
+        const QString n = s(id);
+        ops += QList<SceneOp>{add(s("box"), n + s("b")), add(s("cloner"), n), wire(n + s("b.geometry"), n + s(".geometry")), wire(s("r.clones"), n + s(".clones")), wire(n + s(".geometry"), s("out.geometry"))};
+    }
+    scene = evaluateWithin(10, mustCompile(must(emptyScene(), ops)).lua);
+    VERIFY_RUNS(scene);
+    QCOMPARE(scene.meshes.size(), std::size_t(2));
+    QCOMPARE(scene.stats.instanceCount, std::size_t(10));
+    QCOMPARE(logOf(scene).size(), 2);
+}
+
+// An empty buffer given to mesh:instances would draw the mesh once.
+void TestSceneCompiler::noPointsNoClones()
+{
+    const QVariantMap none = script({}, {socket("p", SocketType::Points)}, s("return buf.new('vec3', 0)"));
+    const QVariantMap one = script({}, {socket("p", SocketType::Points)}, s("return buf.from({{7, 8, 9}})"));
+    const QList<QList<SceneOp>> between{
+        {wire(s("w.p"), s("c.clones"))},
+        {add(s("clone_path"), s("l")), wire(s("w.p"), s("l.points")), wire(s("l.clones"), s("c.clones"))},
+        {add(s("fx_noise"), s("l"), {{s("position"), xyz(0, 0, 0)}}), wire(s("w.p"), s("l.clones")), wire(s("l.clones"), s("c.clones"))},
+        {add(s("fx_color"), s("l")), wire(s("w.p"), s("l.clones")), wire(s("l.clones"), s("c.clones"))},
+        {add(s("fx_plain"), s("l")), add(s("field_sphere"), s("f")), wire(s("f.field"), s("l.field")), wire(s("w.p"), s("l.clones")), wire(s("l.clones"), s("c.clones"))}};
+    for (const QList<SceneOp> &ops : between) {
+        const QList<SceneOp> box{add(s("box"), s("b")), add(s("cloner"), s("c")), wire(s("b.geometry"), s("c.geometry")), wire(s("c.geometry"), s("out.geometry"))};
+        const ProceduralScene empty = evaluate(mustCompile(must(emptyScene(), QList<SceneOp>{add(s("script"), s("w"), {}, none)} + box + ops)).lua);
+        VERIFY_RUNS(empty);
+        QVERIFY(empty.meshes.empty());
+        const ProceduralScene single = evaluate(mustCompile(must(emptyScene(), QList<SceneOp>{add(s("script"), s("w"), {}, one)} + box + ops)).lua);
+        VERIFY_RUNS(single);
+        QCOMPARE(placesOf(single.meshes.at(0)), QStringList{s("7 8 9")});
+    }
+
+    // Required inputs left open, up to a cloner in a cloner.
+    const SceneDoc open = must(emptyScene(), {add(s("clone_surface"), s("l")), add(s("fx_step"), s("e")), add(s("clone_path"), s("p")), add(s("box"), s("b")), add(s("cloner"), s("c1")), add(s("cloner"), s("c2")),
+                                              add(s("cloner"), s("c3")), add(s("twist"), s("t")), wire(s("b.geometry"), s("c1.geometry")), wire(s("l.clones"), s("c1.clones")), wire(s("c1.geometry"), s("c2.geometry")),
+                                              wire(s("e.clones"), s("c2.clones")), wire(s("c2.geometry"), s("out.geometry")), wire(s("t.geometry"), s("c3.geometry")), wire(s("p.clones"), s("c3.clones")),
+                                              wire(s("c3.geometry"), s("out.geometry"))});
+    const CompileResult r = mustCompile(open);
+    QStringList codes = codesOf(r.warnings);
+    codes.sort();
+    QCOMPARE(codes, (QStringList{s("e:clones:unconnected"), s("l:geometry:unconnected"), s("p:points:unconnected"), s("t:geometry:unconnected")}));
+    const ProceduralScene scene = evaluate(r.lua);
+    VERIFY_RUNS(scene);
+    QVERIFY(scene.meshes.empty());
+}
+
+void TestSceneCompiler::layoutsFromGeometry()
+{
+    // A moved plane, a line and a cloned box: only the plane has a surface to stand on.
+    QList<SceneOp> ops{add(s("plane"), s("p")), add(s("transform"), s("t"), {{s("translate"), xyz(0, 0, 500)}}), wire(s("p.geometry"), s("t.geometry")), add(s("line"), s("i")), row("r", 2, xyz(9, 0, 0)),
+                       add(s("box"), s("b1")), add(s("cloner"), s("k")), wire(s("b1.geometry"), s("k.geometry")), wire(s("r.clones"), s("k.clones")), add(s("merge"), s("m")),
+                       wire(s("t.geometry"), s("m.geometry")), wire(s("i.geometry"), s("m.geometry")), wire(s("k.geometry"), s("m.geometry")), add(s("clone_surface"), s("l"), {{s("count"), 30}}),
+                       wire(s("m.geometry"), s("l.geometry"))};
+    ProceduralScene scene = evaluate(mustCompile(must(emptyScene(), ops + clonedBox(s("l.clones")))).lua);
+    VERIFY_RUNS(scene);
+    QCOMPARE(logOf(scene), QStringList{s("warning: [l] geometry that is itself cloned is left out")});
+    const QStringList places = placesOf(scene.meshes.at(0));
+    QCOMPARE(places.size(), 30);
+    for (const QString &place : places)
+        QVERIFY2(place.endsWith(s(" 500")), qPrintable(place));
+
+    // The vertices of the mesh, once.
+    ops = {row("r", 5, xyz(9, 0, 0)), add(s("box"), s("b1")), add(s("cloner"), s("k")), wire(s("b1.geometry"), s("k.geometry")), wire(s("r.clones"), s("k.clones")), add(s("points_from"), s("f")),
+           wire(s("k.geometry"), s("f.geometry"))};
+    scene = evaluate(mustCompile(must(emptyScene(), ops + clonedBox(s("f.points")))).lua);
+    VERIFY_RUNS(scene);
+    QCOMPARE(scene.stats.instanceCount, std::size_t(24));
+    QCOMPARE(logOf(scene), QStringList{s("warning: [f] the points are those of the mesh, once, and not of its clones")});
+}
+
+void TestSceneCompiler::scriptsWithClones()
+{
+    // It gets the group's matrix, the clones and their colours, all of them its own, and hands them on.
+    const QVariantMap options = script({socket("x", SocketType::Geometry)}, {socket("g", SocketType::Geometry)},
+                                       s("local a = x[1]\nprint(#a.clones, #a.colors, a.m ~= nil)\na.clones[1] = mat.translate(0, 70, 0)\nreturn x"));
+    QList<SceneOp> ops{row("r", 2, xyz(100, 0, 0)), add(s("fx_color"), s("e")), wire(s("r.clones"), s("e.clones"))};
+    ops += clonedBox(s("e.clones"));
+    ops += QList<SceneOp>{add(s("transform"), s("t"), {{s("translate"), xyz(5, 0, 0)}}), wire(s("c.geometry"), s("t.geometry")), add(s("script"), s("w"), {}, options),
+                          wire(s("t.geometry"), s("w.x")), wire(s("w.g"), s("out.geometry"))};
+    ProceduralScene scene = evaluate(mustCompile(must(emptyScene(), ops)).lua);
+    VERIFY_RUNS(scene);
+    QCOMPARE(logOf(scene), QStringList{s("2\t2\ttrue")});
+    QCOMPARE(scene.meshes.size(), std::size_t(2));
+    QCOMPARE(placesOf(scene.meshes[0]), (QStringList{s("0 0 0"), s("100 0 0")}));
+    QCOMPARE(placesOf(scene.meshes[1]), (QStringList{s("5 70 0"), s("105 0 0")}));
+    QCOMPARE(scene.meshes[1].mesh->instanceColor.size(), std::size_t(8));
+
+    // Made by a Script, in a scene without a Cloner; a part whose clones are none is not drawn.
+    const QVariantMap maker = script({}, {socket("g", SocketType::Geometry)},
+                                     s("local box = geo.box(1, 1, 1)\nreturn {{mesh = box, clones = clone.linear(3, {1, 0, 0})}, {mesh = box, clones = buf.new('mat4', 0)}}"));
+    scene = evaluate(mustCompile(must(emptyScene(), {add(s("script"), s("w"), {}, maker), wire(s("w.g"), s("out.geometry"))})).lua);
+    VERIFY_RUNS(scene);
+    QCOMPARE(scene.meshes.size(), std::size_t(1));
+    QCOMPARE(scene.stats.instanceCount, std::size_t(3));
+
+    // Instances in the mesh itself are lost in a Cloner, which says so.
+    const QVariantMap old = script({}, {socket("g", SocketType::Geometry)}, s("return geo.box(1, 1, 1):instances(clone.linear(3, {1, 0, 0}))"));
+    scene = evaluate(mustCompile(must(emptyScene(), {add(s("script"), s("w"), {}, old), row("r", 2, xyz(9, 0, 0)), add(s("cloner"), s("c")), wire(s("w.g"), s("c.geometry")),
+                                                     wire(s("r.clones"), s("c.clones")), wire(s("c.geometry"), s("out.geometry"))})).lua);
+    VERIFY_RUNS(scene);
+    QCOMPARE(scene.stats.instanceCount, std::size_t(2));
+    QCOMPARE(logOf(scene).size(), 1);
+}
+
+void TestSceneCompiler::scriptClonesErrors_data()
+{
+    QTest::addColumn<QString>("fields");
+    QTest::addColumn<QString>("error");
+    QTest::newRow("a table") << s("clones = {}") << s("the clones of part 1 are not a mat4 buffer");
+    QTest::newRow("points") << s("clones = buf.new('vec3', 2)") << s("the clones of part 1 are not a mat4 buffer");
+    QTest::newRow("colours too few") << s("clones = clone.linear(2, {1, 0, 0}), colors = buf.new('vec4', 1)")
+                                     << s("the colors of part 1 are not a vec4 buffer with one for each clone");
+}
+
+void TestSceneCompiler::scriptClonesErrors()
+{
+    QFETCH(QString, fields);
+    QFETCH(QString, error);
+    const QVariantMap options = script({}, {socket("g", SocketType::Geometry)}, s("return {mesh = geo.box(1, 1, 1), ") + fields + QLatin1Char('}'));
+    const CompileResult r = mustCompile(must(emptyScene(), {add(s("script"), s("w"), {}, options), wire(s("w.g"), s("out.geometry"))}));
+    const NodeError e = locateError(r, errorOf(evaluate(r.lua)));
+    QCOMPARE(e.node, s("w"));
+    QCOMPARE(e.message, error);
+}
+
+void TestSceneCompiler::seedsDiffer()
+{
+    const auto places = [](int seed, std::int64_t clip) {
+        const QList<SceneOp> ops{row("r", 3, xyz(0, 0, 0)), add(s("fx_random"), s("e"), {{s("position"), xyz(500, 500, 500)}, {s("seed"), seed}}), wire(s("r.clones"), s("e.clones"))};
+        const CompileResult r = mustCompile(must(emptyScene(), ops + clonedBox(s("e.clones"))));
+        const ProceduralScene scene = ProceduralEvaluator::evaluate(r.lua.toStdString(), {}, 0.0, {}, {}, ProceduralBudgets::forPlatform(true), 0, clip, nullptr, std::vector<std::string>());
+        return scene.ok() ? placesOf(scene.meshes.at(0)) : QStringList{errorOf(scene)};
+    };
+    QCOMPARE(places(1, 5), places(1, 5));
+    QVERIFY(places(1, 5) != places(2, 5));
+    QVERIFY(places(1, 5) != places(1, 6)); // another clip of the same scene
+}
+
+void TestSceneCompiler::deformersMeasureAllParts()
+{
+    // Two boxes one above the other, from -150 to 150, as the parts of a text are: they taper as one.
+    const auto widths = [](const QVariantMap &inputs, const QVariantMap &options) {
+        QList<SceneOp> ops{add(s("merge"), s("m")), add(s("taper"), s("d"), inputs, options), wire(s("m.geometry"), s("d.geometry")), wire(s("d.geometry"), s("out.geometry"))};
+        for (const auto &[id, y] : {std::pair("a", -100.0), std::pair("z", 100.0)}) {
+            const QString n = s(id);
+            ops += QList<SceneOp>{add(s("box"), n, {{s("width"), 120}, {s("height"), 100}, {s("depth"), 120}}), add(s("transform"), n + s("t"), {{s("translate"), xyz(0, y, 0)}}),
+                                  wire(n + s(".geometry"), n + s("t.geometry")), wire(n + s("t.geometry"), s("m.geometry"))};
+        }
+        const ProceduralScene scene = evaluate(mustCompile(must(emptyScene(), ops)).lua);
+        QStringList out;
+        for (const drift::ProceduralMeshEntry &e : scene.meshes) {
+            QMap<int, float> at; // half the width, by height
+            for (std::size_t i = 0; i < e.mesh->position.size(); i += 3) {
+                float &w = at[qRound(e.mesh->position[i + 1])];
+                w = std::max(w, e.mesh->position[i]);
+            }
+            for (const float w : at)
+                out.append(QString::number(qRound(w)));
+        }
+        return scene.ok() ? out.join(QLatin1Char(' ')) : errorOf(scene);
+    };
+    QCOMPARE(widths({{s("scale"), 0.0}}, {}), s("60 40 20 0"));
+    QCOMPARE(widths({{s("scale"), 0.0}}, {{s("flip"), true}}), s("0 20 40 60"));
+    QCOMPARE(widths({{s("scale"), 0.0}, {s("to"), 0.5}}, {}), s("60 20 0 0"));
+    QCOMPARE(widths({{s("scale"), 0.0}, {s("to"), 0.5}}, {{s("flip"), true}}), s("0 0 20 60"));
 }
 
 void TestSceneCompiler::lightsAndCamera()

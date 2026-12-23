@@ -68,10 +68,10 @@ QJsonObject optionRow(const OptionDef &option)
 
 QJsonArray conversions()
 {
-    static const SocketType kTypes[] = {SocketType::Geometry, SocketType::Points,      SocketType::Material,
-                                        SocketType::Light,    SocketType::Environment, SocketType::Camera,
-                                        SocketType::Number,   SocketType::Vec3,        SocketType::Color,
-                                        SocketType::Bool};
+    static const SocketType kTypes[] = {SocketType::Geometry, SocketType::Points,   SocketType::Clones,
+                                        SocketType::Field,    SocketType::Material, SocketType::Light,
+                                        SocketType::Environment, SocketType::Camera, SocketType::Number,
+                                        SocketType::Vec3,     SocketType::Color,    SocketType::Bool};
     QJsonArray out;
     for (const SocketType from : kTypes) {
         for (const SocketType to : kTypes) {
