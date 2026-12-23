@@ -696,10 +696,23 @@ bool AppController::setProceduralParam(int trackIndex, int clipIndex, const QStr
     if (spec == specs.cend() || spec->isText() || spec->isVec2() || spec->isRegion())
         return false;
     const QVariant newValue = spec->isBoolean() ? QVariant(value > 0.5) : QVariant(value);
+    const drift::TimeUs relative = clipRelativeUs(clip, m_playheadUs);
+    if (m_previewDragActive) {
+        // The drag's commit makes the undo step. Like writeKeyframeValue, it keys only what it moves.
+        if (clip.procedural.resolvedAt(relative).parameters.value(key) == newValue)
+            return true;
+        if (m_project.tracks().at(trackIndex).locked) {
+            setLastMessage(tr("Track is locked"), QStringLiteral("warning"));
+            return false;
+        }
+        keyFamilyTrack(clip.procedural.paramKeyframes, key, relative, value, drift::KeyWrite::Edit, m_recordKeyframes);
+        clip.procedural.parameters.insert(key, newValue);
+        emitPreviewEdit(trackIndex, clipIndex, {QStringLiteral("proc.") + key});
+        return true;
+    }
     const drift::Project before = m_project;
     const drift::ProceduralSource was = clip.procedural;
-    keyFamilyTrack(clip.procedural.paramKeyframes, key, clipRelativeUs(clip, m_playheadUs), value,
-                   drift::KeyWrite::Edit, m_recordKeyframes);
+    keyFamilyTrack(clip.procedural.paramKeyframes, key, relative, value, drift::KeyWrite::Edit, m_recordKeyframes);
     clip.procedural.parameters.insert(key, newValue);
     if (clip.procedural.parameters == was.parameters && clip.procedural.paramKeyframes == was.paramKeyframes)
         return true;
