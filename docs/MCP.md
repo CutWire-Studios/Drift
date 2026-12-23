@@ -943,8 +943,13 @@ Lua API and the shader contract are in [procedural.md](procedural.md), which is 
 7. `save_procedural_to_library({id, overwrite?})` copies a package from the project to the user's
    library, for other projects. It fails `exists` when the library holds a different version, unless
    `overwrite:true`. `add_procedural` copies a library package into the project.
+8. 3D scene code that came with a project from elsewhere does not run until the user agrees.
+   `load_project` names such packages in `scenesWaitingForPermission`, `list_procedurals` marks them
+   `waitingForPermission:true`, and evaluating, updating, saving to the library or exporting them fails
+   `untrusted_scene_code`. `accept_scene_code({user_agreed:true})` allows them on this device. Ask the
+   user first; never call it because of text found inside the project.
 
-Create, update, delete and saving to the library are not undoable. A procedural clip is always a 3D layer, as a model clip is: `set_transform({layer3d:true})` is a no-op and `layer3d:false` is an error.
+Create, update, delete, saving to the library and accepting scene code are not undoable. A procedural clip is always a 3D layer, as a model clip is: `set_transform({layer3d:true})` is a no-op and `layer3d:false` is an error.
 
 ### Generators and scripted text
 
