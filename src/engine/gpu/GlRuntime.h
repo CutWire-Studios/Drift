@@ -144,7 +144,7 @@ struct ProceduralMeshGpu
 // A picture of a procedural package, uploaded with mipmaps and repeat wrapping.
 struct ProceduralTextureGpu
 {
-    std::string sourceHash;
+    std::string assetHash;
     std::string name;
     GLuint texture = 0;
     size_t bytes = 0;

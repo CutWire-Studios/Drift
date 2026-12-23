@@ -24,10 +24,23 @@ struct HelperDef
 };
 
 // How a glTF material becomes a drift.pbr one, and the only place that knows. drift.pbr has no
-// cut-off for "mask" and no occlusion map.
-constexpr const char *kGltfMaterial = R"(local function gltf_material(p)
+// cut-off for "mask" and no occlusion map. glTF's colour factors are linear and drift.pbr takes sRGB.
+constexpr const char *kGltfMaterial = R"(local function srgb(c)
+  local out = {}
+  for i, x in ipairs(c) do
+    if i == 4 or x > 1 then
+      out[i] = x
+    elseif x <= 0.0031308 then
+      out[i] = x * 12.92
+    else
+      out[i] = 1.055 * x ^ (1 / 2.4) - 0.055
+    end
+  end
+  return out
+end
+local function gltf_material(p)
   return {name = "drift.pbr", clear = p.alpha == "blend", cull = p.doubleSided and "none" or "back", uniforms = {
-    baseColor = p.baseColor, metallic = p.metallic, roughness = p.roughness, emissive = p.emissive,
+    baseColor = srgb(p.baseColor), metallic = p.metallic, roughness = p.roughness, emissive = srgb(p.emissive),
     baseColorTexture = p.textures.baseColor, metallicRoughnessTexture = p.textures.metallicRoughness,
     normalTexture = p.textures.normal, emissiveTexture = p.textures.emissive}}
 end

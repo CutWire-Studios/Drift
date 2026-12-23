@@ -282,7 +282,7 @@ GLuint packageTexture(GlRuntime &rt, QOpenGLExtraFunctions *gl, const Procedural
 {
     auto &cache = rt.procedurals;
     for (auto it = cache.textures.begin(); it != cache.textures.end(); ++it) {
-        if (it->name == name && it->sourceHash == request.sourceHash) {
+        if (it->name == name && it->assetHash == request.assetHash) {
             cache.textures.splice(cache.textures.begin(), cache.textures, it);
             it->lastUsed = cache.draws;
             return it->texture;
@@ -292,7 +292,7 @@ GLuint packageTexture(GlRuntime &rt, QOpenGLExtraFunctions *gl, const Procedural
     if (image == request.textures.constEnd() || image->isNull())
         return 0;
     ProceduralTextureGpu gpu;
-    gpu.sourceHash = request.sourceHash;
+    gpu.assetHash = request.assetHash;
     gpu.name = name;
     gpu.texture = uploadTexture(gl, *image);
     gpu.lastUsed = cache.draws;

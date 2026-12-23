@@ -149,43 +149,6 @@ QString errorOf(const ProceduralScene &scene)
     return scene.ok() ? QString() : QString::fromStdString(scene.errors.front());
 }
 
-// The native parts of work package 1 that generated Lua relies on. Until they are there, the tests that
-// need them skip; nothing has to change here when they arrive.
-struct Native
-{
-    bool draw = evaluate("scene:add(geo.box(1, 1, 1), 'drift.pbr', {}, {transform = mat.identity(), trace = {'a', false, false}})").ok();
-    bool topology = evaluate("if geo.box(1, 1, 1):topology() ~= 'triangles' then error('no') end").ok();
-    bool pbrTextures = [] {
-        // An unknown file instead of an unknown parameter.
-        return errorOf(evaluate("scene:add(geo.box(1, 1, 1), 'drift.pbr', {baseColorTexture = 'a.png', metallicRoughnessTexture = 'a.png', "
-                                "normalTexture = 'a.png', emissiveTexture = 'a.png'})"))
-            .contains(s("unknown texture"));
-    }();
-    bool budgetTraceback = errorOf(evaluate("local function build()\n  return geo.grid(1, 1, 5000, 5000)\nend\nbuild()\n")).contains(s("main.lua:2"));
-};
-
-const Native &native()
-{
-    static const Native n;
-    return n;
-}
-
-QString missing(const QByteArray &lua)
-{
-    if (lua.contains("scene:add(") && !native().draw)
-        return s("scene:add has no 'transform' and 'trace' yet (work package 1, additions 1 and 2)");
-    if (lua.contains(":topology()") && !native().topology)
-        return s("mesh:topology() does not exist yet (work package 1, addition 6)");
-    return {};
-}
-
-#define NEEDS_NATIVE(lua)                       \
-    do {                                        \
-        const QString why = missing(lua);       \
-        if (!why.isEmpty())                     \
-            QSKIP(qPrintable(why));             \
-    } while (false)
-
 std::shared_ptr<const ProceduralMesh> triangle()
 {
     auto mesh = std::make_shared<ProceduralMesh>();
@@ -461,7 +424,6 @@ void TestSceneCompiler::example()
 void TestSceneCompiler::exampleEvaluates()
 {
     const CompileResult r = compile(parseScene(readFile(kRoot + s("/example.json"))).doc, {});
-    NEEDS_NATIVE(r.lua);
     const ProceduralScene scene = evaluate(r.lua, defaultsOf(r));
     QVERIFY2(scene.ok(), qPrintable(errorOf(scene)));
     QCOMPARE(scene.meshes.size(), std::size_t(3));
@@ -636,7 +598,6 @@ void TestSceneCompiler::everyNodeEvaluates()
     QFETCH(QString, type);
     QFETCH(int, mode);
     const CompileResult r = mustCompile(sceneFor(type, Mode(mode), true), kAssets);
-    NEEDS_NATIVE(r.lua);
     const ProceduralScene scene = evaluate(r.lua, defaultsOf(r), 1.5, shipAssets(false));
     QVERIFY2(scene.ok(), qPrintable(errorOf(scene) + QLatin1Char('\n') + QString::fromUtf8(r.lua)));
     if (nodeDef(type)->category == s("geometry"))
@@ -653,10 +614,11 @@ void TestSceneCompiler::everyNodeDraws()
     QFETCH(QString, type);
     QFETCH(int, mode);
     const CompileResult r = mustCompile(sceneFor(type, Mode(mode), false), kAssets);
-    NEEDS_NATIVE(r.lua);
     const ProceduralScene scene = evaluate(r.lua, defaultsOf(r), 1.5, shipAssets(false));
     QVERIFY2(scene.ok(), qPrintable(errorOf(scene) + QLatin1Char('\n') + QString::fromUtf8(r.lua)));
-    QCOMPARE(scene.meshes.empty(), !r.lua.contains("draw("));
+    // The Script hands on the geometry it gets, which by default is none.
+    const bool nothing = type == s("script") && Mode(mode) == Mode::Defaults;
+    QCOMPARE(scene.meshes.empty(), nothing || !r.lua.contains("draw("));
 }
 
 // --- the graph ------------------------------------------------------------------------------------------
@@ -1094,7 +1056,6 @@ void TestSceneCompiler::displaceKeepsTheOriginal()
     ops += printer(s("n.geometry"), SocketType::Geometry, radius, "p2");
     ops += printer(s("b.geometry"), SocketType::Geometry, radius, "p3");
     const CompileResult r = mustCompile(must(emptyScene(), ops));
-    NEEDS_NATIVE(r.lua);
     const ProceduralScene scene = evaluate(r.lua);
     QVERIFY2(scene.ok(), qPrintable(errorOf(scene)));
     // Those whose inputs are ready first run first: the sphere is read after both were made from it.
@@ -1160,14 +1121,16 @@ void TestSceneCompiler::models()
 {
     QFETCH(bool, textured);
     const CompileResult r = mustCompile(must(emptyScene(), {add(s("model"), s("m"), {}, {{s("file"), s("ship.glb")}}), wire(s("m.geometry"), s("out.geometry"))}), kAssets);
-    NEEDS_NATIVE(r.lua);
-    if (textured && !native().pbrTextures)
-        QSKIP("drift.pbr has no texture parameters yet (work package 1, addition 5)");
     const ProceduralScene scene = evaluate(r.lua, {}, 0.0, shipAssets(textured));
     QVERIFY2(scene.ok(), qPrintable(errorOf(scene)));
     QCOMPARE(scene.meshes.size(), std::size_t(2));
     const drift::ProceduralMeshEntry &hull = scene.meshes[0];
-    QCOMPARE(hull.uniforms.at("baseColor"), (std::vector<float>{0.5f, 0.25f, 0.125f, 1.f}));
+    // The file's linear 0.5, 0.25 and 0.125 as sRGB; alpha stays.
+    const std::vector<float> &base = hull.uniforms.at("baseColor");
+    QCOMPARE(base.size(), std::size_t(4));
+    const float expected[4] = {0.7354f, 0.5371f, 0.3886f, 1.f};
+    for (std::size_t i = 0; i < 4; ++i)
+        QVERIFY2(std::abs(base[i] - expected[i]) < 0.0005f, qPrintable(QString::number(base[i])));
     QCOMPARE(hull.uniforms.at("roughness"), std::vector<float>{0.75f});
     QCOMPARE(hull.state.cull, drift::ProceduralDrawState::Cull::Back);
     QCOMPARE(scene.meshes[1].state.cull, drift::ProceduralDrawState::Cull::None);
@@ -1277,8 +1240,6 @@ void TestSceneCompiler::locatesRealBudgetErrors()
     const ProceduralScene scene = evaluate(r.lua);
     const NodeError e = locateError(r, errorOf(scene));
     QCOMPARE(e.code, s("budget"));
-    if (!native().budgetTraceback)
-        QSKIP("A budget error has no traceback yet (work package 1, addition 3)");
     QCOMPARE(e.node, s("big"));
 }
 
@@ -1365,7 +1326,6 @@ void TestSceneCompiler::largeGraphEvaluates()
 void TestSceneCompiler::largeGraphDraws()
 {
     const CompileResult r = mustCompile(largeScene(300, true));
-    NEEDS_NATIVE(r.lua);
     const ProceduralScene scene = evaluate(r.lua);
     QVERIFY2(scene.ok(), qPrintable(errorOf(scene)));
     QCOMPARE(scene.meshes.size(), std::size_t(29));
