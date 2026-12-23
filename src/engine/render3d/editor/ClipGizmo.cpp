@@ -44,6 +44,9 @@ struct Space
     // The parent's inverse takes world directions into the folded space the gizmo works in; the
     // screen axes (world space) are the View orientation's.
     QMatrix4x4 parentInverse;
+    // The parent itself. A parent that stretches or shears changes lengths and angles, so whatever
+    // compares those does it on the vectors this maps.
+    QMatrix4x4 toWorld;
     bool hasScreen = false;
     QVector3D screen[3];
 
@@ -159,10 +162,8 @@ Space spaceFor(const Pose &pose, double scale, const View &view = {})
             s.orthoForward = s.ray(QPointF()).normalized();
         else
             s.viewEye = eyeOf(s.view);
-        if (!pose.parent.isIdentity())
-            s.parentInverse = worldParentFromAffine(pose.parent, pose.canvas).inverted();
-        else if (!pose.parentWorld.isIdentity())
-            s.parentInverse = pose.parentWorld.inverted();
+        s.toWorld = pose.parent.isIdentity() ? pose.parentWorld : worldParentFromAffine(pose.parent, pose.canvas);
+        s.parentInverse = s.toWorld.inverted();
         if (view.hasAxes) {
             s.hasScreen = true;
             s.screen[0] = view.right;
@@ -208,6 +209,26 @@ QVector3D axisFor(const Pose &pose, const Space &s, Tool tool, Orientation orien
     return s.hasView ? s.parentInverse.mapVector(world).normalized() : world;
 }
 
+// World px in one px along `dir` (a unit vector) of the folded space.
+double stretch(const Space &s, const QVector3D &dir)
+{
+    return std::max(1e-6, double(s.toWorld.mapVector(dir).length()));
+}
+
+// How square to the plane of the unit vectors u and v `dir` is: 1 along its normal, 0 in the plane.
+double facingPlane(const Space &s, const QVector3D &u, const QVector3D &v, const QVector3D &dir)
+{
+    const QVector3D normal = QVector3D::crossProduct(s.toWorld.mapVector(u), s.toWorld.mapVector(v)).normalized();
+    return std::abs(QVector3D::dotProduct(s.toWorld.mapVector(dir).normalized(), normal));
+}
+
+// Two unit vectors spanning the plane a turn about `axis` runs in.
+void ringBasis(const QVector3D &axis, QVector3D *u, QVector3D *v)
+{
+    *u = QVector3D::crossProduct(axis, std::abs(axis.x()) < 0.9f ? basis(0) : basis(1)).normalized();
+    *v = QVector3D::crossProduct(axis, *u);
+}
+
 // Overlay px per world px at the origin, so handles keep their on-screen size at any depth and
 // under any parent scale.
 double magnification(const Space &s, const QVector3D &origin, QPointF screenOrigin, double scale)
@@ -219,7 +240,7 @@ double magnification(const Space &s, const QVector3D &origin, QPointF screenOrig
         for (int axis = 0; axis < 3; ++axis) {
             QPointF step;
             if (s.project(origin + basis(axis), &step))
-                magnify = std::max(magnify, QLineF(screenOrigin, step).length());
+                magnify = std::max(magnify, QLineF(screenOrigin, step).length() / stretch(s, basis(axis)));
         }
         magnify = std::max(1e-6, magnify);
     } else if (!s.parent.isIdentity()) {
@@ -275,12 +296,14 @@ QPolygonF circle(QPointF centre, double radius)
 bool lineParam(const Space &s, const QVector3D &origin, const QVector3D &axis, QPointF overlay,
                double *t)
 {
-    const QVector3D r = s.ray(overlay);
-    const QVector3D w0 = origin - s.rayOrigin(overlay, origin);
-    const double a = QVector3D::dotProduct(axis, axis);
-    const double b = QVector3D::dotProduct(axis, r);
+    // Which point is closest depends on the parent's stretch; where it lies along the axis does not.
+    const QVector3D along = s.toWorld.mapVector(axis);
+    const QVector3D r = s.toWorld.mapVector(s.ray(overlay));
+    const QVector3D w0 = s.toWorld.mapVector(origin - s.rayOrigin(overlay, origin));
+    const double a = QVector3D::dotProduct(along, along);
+    const double b = QVector3D::dotProduct(along, r);
     const double c = QVector3D::dotProduct(r, r);
-    const double dd = QVector3D::dotProduct(axis, w0);
+    const double dd = QVector3D::dotProduct(along, w0);
     const double e = QVector3D::dotProduct(r, w0);
     const double denom = a * c - b * b;
     if (denom < 1e-4 * a * c)
@@ -372,13 +395,13 @@ Geometry geometry(const Pose &pose, Tool tool, Orientation orientation, double s
     const double magnify = magnification(s, origin, g.origin, scale);
 
     if (tool == Tool::Rotate) {
-        const double radius = kRingRadius * size / magnify;
-        const QVector3D toEye = s.toEye(origin);
+        const QVector3D toEye = s.toWorld.mapVector(s.toEye(origin));
         for (int axis = 0; axis < 3; ++axis) {
             const QVector3D a = axisFor(pose, s, tool, orientation, axis);
-            QVector3D u = QVector3D::crossProduct(a, std::abs(a.x()) < 0.9f ? basis(0) : basis(1));
-            u.normalize();
-            const QVector3D v = QVector3D::crossProduct(a, u);
+            QVector3D u;
+            QVector3D v;
+            ringBasis(a, &u, &v);
+            const double radius = kRingRadius * size / (magnify * std::max(stretch(s, u), stretch(s, v)));
             Handle h;
             h.id = idFor(axis);
             h.axis = axis;
@@ -390,7 +413,7 @@ Geometry geometry(const Pose &pose, Tool tool, Orientation orientation, double s
                 const QVector3D offset = (u * float(std::cos(t)) + v * float(std::sin(t))) * float(radius);
                 QPointF p;
                 const bool visible = s.project(origin + offset, &p);
-                const bool front = QVector3D::dotProduct(offset, toEye) >= 0.f;
+                const bool front = QVector3D::dotProduct(s.toWorld.mapVector(offset), toEye) >= 0.f;
                 if (!visible || (front != runFront && !run.isEmpty())) {
                     if (visible)
                         run << p; // share the joint so the two halves meet
@@ -418,7 +441,7 @@ Geometry geometry(const Pose &pose, Tool tool, Orientation orientation, double s
         h.id = idFor(axis);
         h.axis = axis;
         QPointF tip;
-        const bool visible = s.project(origin + a * float(length), &tip);
+        const bool visible = s.project(origin + a * float(length / stretch(s, a)), &tip);
         const double screenLength = visible ? QLineF(g.origin, tip).length() : 0.0;
         if (screenLength < kArrowLength * size * 0.3) {
             // Pointing (nearly) at the viewer: nothing to follow on screen.
@@ -430,7 +453,8 @@ Geometry geometry(const Pose &pose, Tool tool, Orientation orientation, double s
             continue;
         }
         const QPointF dir = unit(tip - g.origin);
-        h.alpha = handleAlpha(std::abs(double(QVector3D::dotProduct(a, s.toEye(origin)))));
+        h.alpha = handleAlpha(std::abs(double(QVector3D::dotProduct(
+            s.toWorld.mapVector(a).normalized(), s.toWorld.mapVector(s.toEye(origin)).normalized()))));
         h.kind = tool == Tool::Scale ? HandleKind::Scale : HandleKind::Arrow;
         h.front << QPolygonF({g.origin, tip});
         h.head = tool == Tool::Scale ? square(tip, dir, size) : arrowHead(tip, dir, size);
@@ -441,7 +465,7 @@ Geometry geometry(const Pose &pose, Tool tool, Orientation orientation, double s
         const QVector3D diag =
             (axisFor(pose, s, tool, orientation, 0) + axisFor(pose, s, tool, orientation, 1)).normalized();
         QPointF p;
-        if (s.project(origin + diag * float(length * 0.55), &p)) {
+        if (s.project(origin + diag * float(length * 0.55 / stretch(s, diag)), &p)) {
             Handle h;
             h.id = QStringLiteral("xy");
             h.kind = HandleKind::Uniform;
@@ -477,8 +501,9 @@ QList<LockGuide> lockGuides(const Pose &pose, Tool tool, Orientation orientation
     for (int axis = 0; axis < 3; ++axis) {
         if (lockPlane ? axis == lockAxis : axis != lockAxis)
             continue;
+        const QVector3D a = axisFor(pose, s, tool, orientation, axis);
         QPointF tip;
-        if (s.project(origin + axisFor(pose, s, tool, orientation, axis) * float(length), &tip)
+        if (s.project(origin + a * float(length / stretch(s, a)), &tip)
             && QLineF(screenOrigin, tip).length() > 1.0)
             out.append({axis, QLineF(screenOrigin, tip)});
     }
@@ -577,8 +602,7 @@ DragResult drag(const Pose &start, Tool tool, Orientation orientation, const QSt
         orientation = *extras.orientation;
     const Space s = spaceFor(start, scale, view);
     const QVector3D origin = originOf(start);
-    const double d = s.ortho ? 1000.0
-                     : s.hasView ? std::max(1.0, double((s.eye() - origin).length())) : s.d;
+    const double d = s.d;
 
     if (tool == Tool::Scale) {
         bool uniform = handle == QLatin1String("xy");
@@ -641,17 +665,21 @@ DragResult drag(const Pose &start, Tool tool, Orientation orientation, const QSt
             const int v = axis == 2 ? 1 : 2;
             const QVector3D au = axisFor(start, s, tool, orientation, u);
             const QVector3D av = axisFor(start, s, tool, orientation, v);
+            const QVector3D normal = QVector3D::crossProduct(au, av);
             const auto hit = [&](QPointF at) {
                 const QVector3D r = s.ray(at);
                 const QVector3D from = s.rayOrigin(at, origin);
-                return from + r * (QVector3D::dotProduct(origin - from, a) / QVector3D::dotProduct(r, a));
+                return from + r * (QVector3D::dotProduct(origin - from, normal) / QVector3D::dotProduct(r, normal));
             };
-            if (std::abs(QVector3D::dotProduct(s.ray(press).normalized(), a)) < kPlaneEdgeOn
-                || std::abs(QVector3D::dotProduct(s.ray(now).normalized(), a)) < kPlaneEdgeOn)
+            if (facingPlane(s, au, av, s.ray(press)) < kPlaneEdgeOn || facingPlane(s, au, av, s.ray(now)) < kPlaneEdgeOn)
                 return result;
             const QVector3D travel = hit(now) - hit(press);
-            double du = QVector3D::dotProduct(travel, au);
-            double dv = QVector3D::dotProduct(travel, av);
+            // World axes seen through a parent that stretches are not square to each other.
+            const double skew = QVector3D::dotProduct(au, av);
+            const double alongU = QVector3D::dotProduct(travel, au);
+            const double alongV = QVector3D::dotProduct(travel, av);
+            double du = (alongU - skew * alongV) / (1.0 - skew * skew);
+            double dv = (alongV - skew * alongU) / (1.0 - skew * skew);
             if (extras.typed) {
                 du = *extras.typed;
                 dv = 0.0;
@@ -678,7 +706,11 @@ DragResult drag(const Pose &start, Tool tool, Orientation orientation, const QSt
                     delta = t1 - t0;
                 } else {
                     // 300 px of vertical drag moves one perspective distance; down comes toward the viewer.
-                    delta = (now.y() - press.y()) * d / 300.0 * (a.z() >= 0.f ? -1.0 : 1.0);
+                    const QVector3D away = s.toWorld.mapVector(a);
+                    const double distance = s.ortho ? 1000.0
+                                            : s.hasView ? double(s.toWorld.mapVector(s.eye() - origin).length()) : d;
+                    const double reach = std::max(1.0, distance / stretch(s, a));
+                    delta = (now.y() - press.y()) * reach / 300.0 * (away.z() >= 0.f ? -1.0 : 1.0);
                 }
                 if (snap)
                     delta = snapToStep(delta, moveStep);
@@ -706,7 +738,10 @@ DragResult drag(const Pose &start, Tool tool, Orientation orientation, const QSt
     } else {
         const QVector3D r0 = s.ray(press);
         const QVector3D r1 = s.ray(now);
-        const double facing = std::abs(QVector3D::dotProduct(r0.normalized(), a));
+        QVector3D u;
+        QVector3D v;
+        ringBasis(a, &u, &v);
+        const double facing = facingPlane(s, u, v, r0);
         if (facing < 0.08) {
             // The ring is edge-on: its plane gives no angle, so read it off the drag along the line
             // it projects to. A +turn carries the ring's nearest point along a × toEye.

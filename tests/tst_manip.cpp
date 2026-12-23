@@ -7,6 +7,8 @@
 #include "core/shapes/ShapeStyle.h"
 #include "engine/compositor/layers/MaskApplier.h"
 #include "engine/render3d/editor/ClipGizmo.h"
+#include "engine/render3d/procedural/ProceduralTrace.h"
+#include "engine/render3d/scene/EditorView3d.h"
 #include "engine/render3d/scene/ClipTransform3d.h"
 #include "ui/manip/ClipFrameMapper.h"
 #include "ui/manip/CurveGraphModel.h"
@@ -21,6 +23,7 @@
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QPainterPath>
+#include <QQuaternion>
 #include <QQuickItem>
 
 #include <cmath>
@@ -56,6 +59,39 @@ drift::gizmo::Pose centredPose()
     drift::gizmo::Pose pose;
     pose.canvas = QSizeF(1920, 1080);
     pose.rect = QRectF(760, 390, 400, 300);
+    return pose;
+}
+
+// A scene graph Transform node's matrix, as the generated code multiplies it (SceneEmit's `placed`).
+QMatrix4x4 nodeMatrix(const QVector3D &move, const QVector3D &turn, const QVector3D &scale)
+{
+    QMatrix4x4 m;
+    m.translate(move);
+    m.rotate(turn.x(), 1, 0, 0);
+    m.rotate(turn.y(), 0, 1, 0);
+    m.rotate(turn.z(), 0, 0, 1);
+    m.scale(scale);
+    return m;
+}
+
+ProceduralTraceStep traceStep(const char *node, const QMatrix4x4 &matrix)
+{
+    ProceduralTraceStep step{node, true, {}};
+    std::copy_n(matrix.constData(), 16, step.matrix.begin());
+    return step;
+}
+
+// The node standing in what comes after it, as PreviewController hands it to the gizmo.
+drift::gizmo::Pose nodePose(const QVector3D &move, const QVector3D &turn, const QMatrix4x4 &parentWorld)
+{
+    drift::gizmo::Pose pose;
+    pose.canvas = QSizeF(1920, 1080);
+    pose.rect = QRectF(move.x() - 50.0, move.y() - 50.0, 100.0, 100.0);
+    pose.pose3d.positionZ = move.z();
+    pose.pose3d.rotationX = turn.x();
+    pose.pose3d.rotationY = turn.y();
+    pose.rotation = turn.z();
+    pose.parentWorld = parentWorld;
     return pose;
 }
 
@@ -1445,6 +1481,205 @@ private slots:
         QCOMPARE(plane.size(), 1);
         QCOMPARE(plane.first().axis, 1);
         QVERIFY(lockGuides(pose, Tool::Move, Orientation::World, 1.0, -1, false).isEmpty());
+    }
+
+    // A Transform node with two others after it, in a turned, tilted and scaled clip under a tilted
+    // transform layer. What a drag gives has to come out where the pointer is once the node's matrix is
+    // multiplied with all of those again, as the renderer does.
+    void nodeGizmoFollowsThePointer_data()
+    {
+        QTest::addColumn<QVector3D>("firstScale");
+        QTest::addColumn<QVector3D>("secondScale");
+        QTest::addColumn<bool>("ortho");
+        for (const bool ortho : {false, true}) {
+            const auto name = [&](const char *what) { return QByteArray(what) + (ortho ? " ortho" : ""); };
+            QTest::newRow(name("uniform").constData()) << QVector3D(1.5f, 1.5f, 1.5f) << QVector3D(1, 1, 1) << ortho;
+            QTest::newRow(name("mirrored").constData()) << QVector3D(-1.2f, 1.2f, 1.2f) << QVector3D(1, 1, 1) << ortho;
+            QTest::newRow(name("mirrored twice").constData()) << QVector3D(-1, 1, 1) << QVector3D(1, -2, 1) << ortho;
+            QTest::newRow(name("stretched").constData()) << QVector3D(4, 1, 0.5f) << QVector3D(1, 1, 1) << ortho;
+            QTest::newRow(name("sheared").constData()) << QVector3D(2, 1, 1) << QVector3D(0.5f, 1, -1.5f) << ortho;
+        }
+    }
+    void nodeGizmoFollowsThePointer()
+    {
+        using namespace drift::gizmo;
+        QFETCH(QVector3D, firstScale);
+        QFETCH(QVector3D, secondScale);
+        QFETCH(bool, ortho);
+        const QSizeF canvas(1920, 1080);
+        const double scale = 0.5;
+
+        const QVector3D move(60, -40, 90);
+        const QVector3D turn(20, -35, 50);
+        const QVector3D size(1.3f, 0.8f, 1);
+        const QMatrix4x4 own = nodeMatrix(move, turn, size);
+        const QMatrix4x4 first = nodeMatrix({80, 30, -60}, {0, 40, 15}, firstScale);
+        const QMatrix4x4 second = nodeMatrix({-120, 10, 40}, {25, 0, -30}, secondScale);
+        ProceduralScene scene;
+        scene.meshes.emplace_back();
+        scene.meshes[0].trace = {traceStep("second", second), {"painted", false, {}}, traceStep("first", first),
+                                 traceStep("node", own), {"ball", false, {}}};
+        const ProceduralNodePlacement placement = proceduralNodePlacement(scene, "node", canvas);
+        QVERIFY(placement.found && !placement.severalCopies);
+        QCOMPARE(placement.own, own);
+
+        ClipPose3d clip;
+        clip.rotationX = 15.0;
+        clip.rotationY = 30.0;
+        clip.positionZ = -70.0;
+        ClipPose3d layer;
+        layer.rotationY = -25.0;
+        QMatrix4x4 half;
+        half.scale(0.5f);
+        const QMatrix4x4 clipWorld = clipLocalToWorld(QRectF(300, 100, 960, 540), 35.0, clip, canvas);
+        const QMatrix4x4 layerWorld = clipLocalToWorld(QRectF(100, 50, 960, 540), 10.0, layer, canvas) * half;
+        const QMatrix4x4 parentWorld = layerWorld * clipWorld * placement.parent;
+        // Written out rather than taken from the code under test.
+        QMatrix4x4 centre;
+        centre.translate(960, 540, 0);
+        const auto world = [&](const QMatrix4x4 &node, const QVector3D &p) {
+            return (layerWorld * clipWorld * centre * second * first * node).map(p);
+        };
+
+        EditorView3d editor = EditorView3d::overview(canvas);
+        editor.ortho = ortho;
+        const QMatrix4x4 worldToCanvas = editorViewProjection(editor, canvas, defaultSceneCamera(canvas));
+        const EditorViewAxes screen = editorViewAxes(editor);
+        View worldView{true, worldToCanvas, true, screen.right, screen.down, screen.forward};
+        View view = worldView;
+        view.worldToCanvas = worldToCanvas * parentWorld;
+        const auto onOverlay = [&](const QVector3D &p) {
+            const QVector4D h = worldToCanvas.map(QVector4D(p, 1.f));
+            return QPointF(h.x() / h.w(), h.y() / h.w()) * scale;
+        };
+        const Pose pose = nodePose(move, turn, parentWorld);
+        const auto matrixAfter = [&](const Pose &p) {
+            return nodeMatrix(p.pose3d.pivot(p.rect),
+                              QVector3D(float(p.pose3d.rotationX), float(p.pose3d.rotationY), float(p.rotation)), size);
+        };
+        const QVector3D origin = world(own, {});
+        const QPointF press = onOverlay(origin);
+        const char *const ids[3] = {"x", "y", "z"};
+
+        for (const Orientation orientation : {Orientation::World, Orientation::Local, Orientation::View}) {
+            const Geometry g = geometry(pose, Tool::Move, orientation, scale, 1.0, view);
+            QVERIFY(g.valid);
+            QVERIFY(QLineF(g.origin, press).length() < 0.1);
+
+            // The same handle on something that stands free at the node's place, turned so that its own
+            // axes lie where the node's do. It measures in the world, so it is the reference.
+            for (int axis = 0; axis < 3; ++axis) {
+                QVector3D along;
+                along[axis] = 1.f;
+                if (orientation == Orientation::View)
+                    along = axis == 0 ? screen.right : axis == 1 ? screen.down : screen.forward;
+                else if (orientation == Orientation::Local)
+                    along = (world(own, along) - origin).normalized();
+                double none[3] = {0, 0, 0};
+                double angles[3];
+                eulerFromMatrix(QMatrix4x4(QQuaternion::rotationTo({1, 0, 0}, along).toRotationMatrix()), none, angles);
+                const Pose reference = nodePose(origin, QVector3D(float(angles[0]), float(angles[1]), float(angles[2])), {});
+                const Handle shown = *std::find_if(g.handles.begin(), g.handles.end(),
+                                                   [&](const Handle &h) { return h.axis == axis; });
+                const Geometry freeGeometry = geometry(reference, Tool::Move, Orientation::Local, scale, 1.0, worldView);
+                QCOMPARE(shown.kind, freeGeometry.handles.first().kind);
+                QVERIFY(std::abs(shown.alpha - freeGeometry.handles.first().alpha) < 1e-2);
+
+                // Beside the axis too, as a hand does it.
+                for (const QPointF off : {QPointF(40, 10), QPointF(-25, 60)}) {
+                    const DragResult moved = drag(pose, Tool::Move, orientation, QLatin1String(ids[axis]), press,
+                                                  press + off, false, scale, view);
+                    const DragResult wanted = drag(reference, Tool::Move, Orientation::Local, QStringLiteral("x"), press,
+                                                   press + off, false, scale, worldView);
+                    const QVector3D got = world(matrixAfter(moved.pose), {});
+                    const QVector3D expected = wanted.pose.pose3d.pivot(wanted.pose.rect);
+                    QVERIFY2((got - expected).length() < 0.02f * std::max(20.f, (expected - origin).length()),
+                             qPrintable(QStringLiteral("%1 axis %2: %3 %4 %5, not %6 %7 %8")
+                                            .arg(int(orientation)).arg(axis).arg(got.x()).arg(got.y()).arg(got.z())
+                                            .arg(expected.x()).arg(expected.y()).arg(expected.z())));
+                }
+            }
+
+            // A plane lock keeps the node right under the pointer.
+            for (int axis = 0; axis < 3; ++axis) {
+                DragExtras extras;
+                extras.lockAxis = axis;
+                extras.lockPlane = true;
+                const QPointF now = press + QPointF(12, -9);
+                const DragResult moved = drag(pose, Tool::Move, orientation, QStringLiteral("x"), press, now, false, scale,
+                                              view, 0.0, 0.0, extras);
+                if (moved.amount == 0.0 && moved.amount2 == 0.0)
+                    continue; // seen edge-on
+                QVERIFY(QLineF(onOverlay(world(matrixAfter(moved.pose), {})), now).length() < 0.3);
+            }
+
+            // Rotate: a point on the ring goes along with the pointer.
+            int rings = 0;
+            for (int axis = 0; axis < 3; ++axis) {
+                QVector3D along;
+                along[axis] = 1.f;
+                if (orientation == Orientation::View)
+                    along = axis == 0 ? screen.right : axis == 1 ? screen.down : screen.forward;
+                along = orientation == Orientation::Local ? nodeMatrix({}, turn, {1, 1, 1}).mapVector(along)
+                                                          : parentWorld.inverted().mapVector(along).normalized();
+                const QVector3D arm = QVector3D::crossProduct(along, std::abs(along.x()) < 0.9f ? QVector3D(1, 0, 0)
+                                                                                                 : QVector3D(0, 1, 0)).normalized() * 40.f;
+                const QVector3D normal = QVector3D::crossProduct(
+                    parentWorld.mapVector(arm), parentWorld.mapVector(QVector3D::crossProduct(along, arm))).normalized();
+                const QVector3D look = ortho ? screen.forward : (origin - editorViewEye(editor)).normalized();
+                if (std::abs(QVector3D::dotProduct(normal, look)) < 0.15f)
+                    continue; // seen edge-on, where the drag along it counts instead
+                ++rings;
+                QMatrix4x4 by;
+                by.rotate(25.f, along);
+                QMatrix4x4 placed;
+                placed.translate(move);
+                const QVector3D held = (placed * nodeMatrix({}, turn, size)).inverted().map(move + arm);
+                const DragResult turned = drag(pose, Tool::Rotate, orientation, QLatin1String(ids[axis]),
+                                               onOverlay(world(placed, arm)), onOverlay(world(placed, by.map(arm))), false,
+                                               scale, view);
+                if (std::abs(turned.amount - 25.0) > 0.5)
+                    qWarning("orientation %d axis %d turned %f", int(orientation), axis, turned.amount);
+                QVERIFY(std::abs(turned.amount - 25.0) < 0.5);
+                QVERIFY(QLineF(onOverlay(world(matrixAfter(turned.pose), held)), onOverlay(world(placed, by.map(arm)))).length() < 0.5);
+            }
+            QVERIFY(rings > 0);
+        }
+
+        // Scale: the grabbed point of an edge stays under the pointer.
+        for (int axis = 0; axis < 2; ++axis) {
+            QVector3D edge;
+            edge[axis] = 60.f;
+            const DragResult scaled = drag(pose, Tool::Scale, Orientation::Local, QLatin1String(ids[axis]),
+                                           onOverlay(world(own, edge)), onOverlay(world(own, edge * 1.5f)), false, scale, view);
+            QVERIFY(std::abs(scaled.amount - 1.5) < 0.01);
+            QVERIFY(std::abs((axis == 0 ? scaled.pose.rect.width() : scaled.pose.rect.height()) - 150.0) < 1.0);
+            QCOMPARE(scaled.pose.rect.center(), pose.rect.center());
+        }
+    }
+
+    void nodePlacementTakesTheFirstCopy()
+    {
+        const QMatrix4x4 own = nodeMatrix({1, 2, 3}, {}, {1, 1, 1});
+        const QMatrix4x4 left = nodeMatrix({-10, 0, 0}, {}, {1, 1, 1});
+        const QMatrix4x4 right = nodeMatrix({10, 0, 0}, {}, {1, 1, 1});
+        ProceduralScene scene;
+        const auto add = [&](const QMatrix4x4 &after) {
+            scene.meshes.emplace_back();
+            scene.meshes.back().trace = {traceStep("side", after), traceStep("node", own)};
+        };
+        QVERIFY(!proceduralNodePlacement(scene, "node", QSizeF(200, 100)).found);
+        // A model's parts go the same way: that is one copy.
+        add(left);
+        add(left);
+        const ProceduralNodePlacement one = proceduralNodePlacement(scene, "node", QSizeF(200, 100));
+        QVERIFY(one.found && !one.severalCopies);
+        QCOMPARE(one.parent.map(QVector3D()), QVector3D(90, 50, 0));
+        add(right);
+        const ProceduralNodePlacement two = proceduralNodePlacement(scene, "node", QSizeF(200, 100));
+        QVERIFY(two.found && two.severalCopies);
+        QCOMPARE(two.parent, one.parent);
+        QVERIFY(!proceduralNodePlacement(scene, "other", QSizeF(200, 100)).found);
     }
 
     // --- CurveGraphModel --------------------------------------------------------------------
