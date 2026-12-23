@@ -4,15 +4,18 @@
 #include <QList>
 #include <QString>
 
-// The 3D Outliner's rows: the cameras, models and 3D layers under the playhead, in that order.
+// The 3D Outliner's rows: the cameras, lights, models and 3D layers under the playhead, in that order.
 // PreviewController fills it; the model only holds the rows and tells views what changed.
 class Outliner3dModel : public QAbstractListModel
 {
     Q_OBJECT
 
 public:
-    enum Group { Cameras, Models, Layers };
-    enum Role { GroupRole = Qt::UserRole + 1, NameRole, TrackRole, ClipRole, SelectedRole, HiddenRole, ProceduralRole };
+    enum Group { Cameras, Lights, Models, Layers };
+    enum Role {
+        GroupRole = Qt::UserRole + 1, NameRole, TrackRole, ClipRole, SelectedRole, HiddenRole, ProceduralRole,
+        WarningRole
+    };
 
     struct Entry
     {
@@ -23,6 +26,7 @@ public:
         bool selected = false;
         bool hidden = false;
         bool procedural = false;
+        QString warning; // why a light does not shine as set, empty when it does
 
         bool operator==(const Entry &) const = default;
     };

@@ -204,7 +204,7 @@ public:
     bool operator==(const SceneCameraEntry &) const = default;
 };
 
-// One polyline of a gizmo handle, in overlay px.
+// One polyline of a gizmo handle or a light's symbol, in overlay px.
 struct GizmoStroke
 {
     Q_GADGET
@@ -212,6 +212,36 @@ struct GizmoStroke
 public:
     QList<QPointF> points;
     bool operator==(const GizmoStroke &) const = default;
+};
+
+// A scene light as the 3D viewport draws it, in overlay px. `lines` show where the light goes (the
+// cone of a spot, parallel rays for a directional light) and, like the target, are the selected
+// light's only.
+struct SceneLightMarker
+{
+    Q_GADGET
+    Q_PROPERTY(int track MEMBER track FINAL)
+    Q_PROPERTY(int clip MEMBER clip FINAL)
+    Q_PROPERTY(QString name MEMBER name FINAL)
+    Q_PROPERTY(QString color MEMBER color FINAL)
+    Q_PROPERTY(bool selected MEMBER selected FINAL)
+    Q_PROPERTY(bool warning MEMBER warning FINAL)
+    Q_PROPERTY(QPointF position MEMBER position FINAL)
+    Q_PROPERTY(bool hasTarget MEMBER hasTarget FINAL)
+    Q_PROPERTY(QPointF target MEMBER target FINAL)
+    Q_PROPERTY(QList<drift::GizmoStroke> lines MEMBER lines FINAL)
+public:
+    int track = -1;
+    int clip = -1;
+    QString name;
+    QString color;
+    bool selected = false;
+    bool warning = false;
+    QPointF position;
+    bool hasTarget = false;
+    QPointF target;
+    QList<GizmoStroke> lines;
+    bool operator==(const SceneLightMarker &) const = default;
 };
 
 struct GizmoHandleView

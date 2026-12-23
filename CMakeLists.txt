@@ -1781,6 +1781,7 @@ target_sources(driftapp PRIVATE
     src/app/editor/TextCatalogViews.h
     src/app/editor/TextStyleViews.h
     src/app/editor/CameraState.h
+    src/app/editor/LightViews.h
     src/app/editor/appcontroller/AppControllerInternal.h
     src/app/editor/appcontroller/AppControllerClipModel.cpp
     src/app/editor/appcontroller/AppControllerInternal.cpp
@@ -1789,6 +1790,7 @@ target_sources(driftapp PRIVATE
     src/app/editor/appcontroller/AppControllerAdjustments.cpp
     src/app/editor/appcontroller/AppControllerClipProps.cpp
     src/app/editor/appcontroller/AppControllerComposite.cpp
+    src/app/editor/appcontroller/AppControllerLights.cpp
     src/app/editor/appcontroller/AppControllerVector.cpp
     src/app/editor/appcontroller/AppControllerShapeEdit.cpp
     src/app/editor/appcontroller/AppControllerKeyframes.cpp

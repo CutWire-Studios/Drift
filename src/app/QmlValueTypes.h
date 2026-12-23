@@ -75,6 +75,7 @@
 #include "playback/stats/PlaybackDiagnostics.h"
 #include "app/color/ColorController.h"
 #include "app/editor/CameraState.h"
+#include "app/editor/LightViews.h"
 #include "ui/theme/ThemeManager.h"
 #include "ui/color/CurvePlot.h"
 #include "app/editor/ExportGadgets.h"
@@ -127,6 +128,13 @@ struct PreviewViewAxisQml
     Q_GADGET
     QML_FOREIGN(drift::PreviewViewAxis)
     QML_VALUE_TYPE(previewViewAxis)
+};
+
+struct SceneLightMarkerQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::SceneLightMarker)
+    QML_VALUE_TYPE(sceneLightMarker)
 };
 
 struct SceneCameraEntryQml
@@ -2182,6 +2190,20 @@ struct CameraStateQml
     Q_GADGET
     QML_FOREIGN(CameraState)
     QML_VALUE_TYPE(cameraState)
+};
+
+struct ClipLightViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(ClipLightView)
+    QML_VALUE_TYPE(clipLightView)
+};
+
+struct LightAimTargetQml
+{
+    Q_GADGET
+    QML_FOREIGN(LightAimTarget)
+    QML_VALUE_TYPE(lightAimTarget)
 };
 
 struct CameraMovePresetQml

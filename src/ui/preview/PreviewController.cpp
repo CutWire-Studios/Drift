@@ -134,13 +134,15 @@ drift::gizmo::Pose gizmoPoseOfBox(const PreviewBox &box)
 // off how much this grew.
 constexpr double kNodeRect = 100.0;
 
-// A camera has no size to scale (the lens is the inspector's), and scene geometry is not stretched by the
-// clip's. A wired input of a node is not the gizmo's to change.
+// A camera and a light have no size to scale, a point light has no direction to turn, and scene geometry
+// is not stretched by the clip's. A wired input of a node is not the gizmo's to change.
 bool toolApplies(const PreviewBox &box, drift::gizmo::Tool tool)
 {
     using drift::gizmo::Tool;
     if (box.kind == QLatin1String("sceneNode"))
         return tool == Tool::Move ? !box.moveFixed : tool == Tool::Rotate ? !box.rotateFixed : !box.scaleFixed;
+    if (box.kind == QLatin1String("light"))
+        return tool == Tool::Move || (tool == Tool::Rotate && !box.rotateFixed);
     return tool != Tool::Scale || (box.kind != QLatin1String("camera") && !box.hasBoundsCentre);
 }
 
@@ -200,6 +202,12 @@ QVector3D groupMemberCentre(const PreviewBox &box)
     const QVector3D pivot = previewBoxPose(box).pivot(rect);
     const QPointF c = previewBoxParent(box).map(QPointF(pivot.x(), pivot.y()));
     return QVector3D(float(c.x()), float(c.y()), pivot.z());
+}
+
+// Where a box of the editor viewport that carries its own parentWorld stands in the scene.
+QVector3D boxPivotInWorld(const PreviewBox &box)
+{
+    return box.parentWorld.map(previewBoxPose(box).pivot(QRectF(box.x, box.y, box.width, box.height)));
 }
 
 } // namespace
@@ -323,9 +331,11 @@ void PreviewController::refreshOutliner()
             Outliner3dModel::Entry entry;
             if (drift::isCameraClip(clip))
                 entry.group = Outliner3dModel::Cameras;
+            else if (drift::isLightClip(clip))
+                entry.group = Outliner3dModel::Lights;
             else if (clip.type == drift::ClipType::Model3d || clip.type == drift::ClipType::Procedural)
                 entry.group = Outliner3dModel::Models;
-            else if (clip.layer3d && !track.isTransformLayer() && !drift::isLightClip(clip))
+            else if (clip.layer3d && !track.isTransformLayer())
                 entry.group = Outliner3dModel::Layers;
             else
                 continue;
@@ -335,6 +345,8 @@ void PreviewController::refreshOutliner()
             entry.selected = t == m_app.m_selectedTrack && c == m_app.m_selectedClip;
             entry.hidden = track.hidden;
             entry.procedural = clip.type == drift::ClipType::Procedural;
+            if (entry.group == Outliner3dModel::Lights)
+                entry.warning = m_app.lightWarnings(t, c).join(QLatin1Char('\n'));
             entries.append(entry);
         }
     }
@@ -626,15 +638,17 @@ PreviewBox PreviewController::applyGizmoDrag(const PreviewBox &start, const QStr
         return applyNodeDrag(start, tool, result);
     const Pose pose = start.hasBoundsCentre ? anchoredLike(result.pose, gizmoPoseFromBox(start)) : result.pose;
 
-    if (start.kind == QLatin1String("camera")) {
-        if (!drift::isCameraClip(clip) || tool == Tool::Scale)
+    const bool light = start.kind == QLatin1String("light");
+    if (light || start.kind == QLatin1String("camera")) {
+        if (!(light ? drift::isLightClip(clip) : drift::isCameraClip(clip)) || !toolApplies(start, tool))
             return start;
-        // The gizmo moved or turned the eye, in world space, which is how the camera stores it.
-        // A turn is the gizmo's X-Y-Z Euler angles re-solved into the camera's yaw-first order,
+        // The gizmo moved or turned the eye in world space, or in the space of the layers over a
+        // light, which is how the camera and the light store it. A turn is the gizmo's X-Y-Z Euler angles re-solved into the camera's yaw-first order,
         // as an offset from the aim when the camera has a point of interest.
         const QVector3D eye = pose.pose3d.pivot(pose.rect);
         const drift::SceneCamera3d current =
-            drift::sceneCameraFromClip(clip, m_app.m_playheadUs, 1.0, projectSize());
+            light ? drift::lightPose(clip, m_app.m_playheadUs, projectSize())
+                  : drift::sceneCameraFromClip(clip, m_app.m_playheadUs, 1.0, projectSize());
         double angles[3] = {current.rotationX, current.rotationY, current.rotationZ};
         if (tool == Tool::Rotate) {
             QMatrix4x4 turn;
@@ -650,7 +664,10 @@ PreviewBox PreviewController::applyGizmoDrag(const PreviewBox &start, const QStr
             drift::cameraEulerFromMatrix(turn, nearest, angles);
         }
 
-        m_app.beginImplicitPreviewDrag(tool == Tool::Move ? AppController::tr("Move camera") : AppController::tr("Rotate camera"));
+        m_app.beginImplicitPreviewDrag(light ? (tool == Tool::Move ? AppController::tr("Move light")
+                                                                   : AppController::tr("Rotate light"))
+                                             : (tool == Tool::Move ? AppController::tr("Move camera")
+                                                                   : AppController::tr("Rotate camera")));
         const drift::TimeUs relative = clipRelativeUs(clip, m_app.m_playheadUs);
         bool wrote = false;
         QStringList keys;
@@ -1328,7 +1345,8 @@ bool PreviewController::selectionSphere(QVector3D *centre, double *radius) const
         *centre = drift::sceneCameraEye(camera);
         *radius = camera.zoom * 0.5;
     } else if (drift::isLightClip(clip)) {
-        *centre = drift::lightFromClip(clip, m_app.m_playheadUs, canvas).position;
+        *centre = m_app.layersOverTrack(m_app.m_selectedTrack, m_app.m_playheadUs)
+                      .map(drift::lightFromClip(clip, m_app.m_playheadUs, canvas).position);
         *radius = drift::defaultClipPerspective(canvas.height()) * 0.5;
     } else {
         const QRectF rect = drift::clipPlacementAt(clip, relative, 1.0, canvas).rect;
@@ -1368,6 +1386,8 @@ void PreviewController::frameAll()
     const drift::SceneCamera3d camera = sceneCamera(&cameraOn);
     if (cameraOn)
         grow(drift::sceneCameraEye(camera), 0.0);
+    for (const PreviewBox &box : lightBoxes(kEditorViewport))
+        grow(boxPivotInWorld(box), 0.0);
     const QVector3D centre = (lo + hi) * 0.5f;
     setView(drift::frameEditorView(m_editor.view, centre, std::max(1.0, double((hi - lo).length()) * 0.5)));
 }
@@ -1549,6 +1569,43 @@ PreviewBox PreviewController::cameraBox(int viewport) const
     box.canvasWidth = m_app.m_project.width();
     box.canvasHeight = m_app.m_project.height();
     return box;
+}
+
+QList<PreviewBox> PreviewController::lightBoxes(int viewport) const
+{
+    QList<PreviewBox> out;
+    if (viewport != kEditorViewport)
+        return out;
+    const QList<drift::Track> &tracks = m_app.m_project.tracks();
+    for (const drift::ActiveSceneLight &light : drift::activeSceneLights(tracks, m_app.m_playheadUs)) {
+        const drift::Clip &clip = tracks.at(light.track).clips.at(light.clip);
+        const drift::SceneCamera3d pose = drift::lightPose(clip, m_app.m_playheadUs, projectSize());
+        // As cameraBox does for the camera.
+        double nearest[3] = {pose.rotationX, pose.rotationY, pose.rotationZ};
+        double angles[3];
+        drift::gizmo::eulerFromMatrix(drift::sceneCameraRotation(pose), nearest, angles);
+        PreviewBox box;
+        box.track = light.track;
+        box.clip = light.clip;
+        box.kind = QStringLiteral("light");
+        box.name = clip.name;
+        box.x = pose.positionX - 0.5;
+        box.y = pose.positionY - 0.5;
+        box.width = 1.0;
+        box.height = 1.0;
+        box.z = pose.positionZ;
+        box.rotationX = angles[0];
+        box.rotationY = angles[1];
+        box.rotation = angles[2];
+        box.layer3d = true;
+        box.rotateFixed = clip.light.type == drift::LightType::Point;
+        box.parent3d = true;
+        box.parentWorld = m_app.layersOverTrack(light.track, m_app.m_playheadUs);
+        box.canvasWidth = m_app.m_project.width();
+        box.canvasHeight = m_app.m_project.height();
+        out.append(box);
+    }
+    return out;
 }
 
 // --- scene graph nodes ---
@@ -3119,6 +3176,139 @@ PreviewBox PreviewController::trackerFrameOf(int trackIndex, int clipIndex) cons
     out.inside = inside;
     out.hasFrame = inside;
     return out;
+}
+
+namespace {
+
+// Where the light goes, as polylines in the space its clip is placed in.
+QList<QList<QVector3D>> lightGuides(const drift::ClipLight &light, bool aimed, const QSizeF &canvas)
+{
+    QList<QList<QVector3D>> out;
+    if (light.type == drift::LightType::Point)
+        return out;
+    float reach = float(drift::defaultClipPerspective(canvas.height()) * 0.5);
+    if (aimed)
+        reach = std::max(1.f, (light.target - light.position).length());
+    const QVector3D end = light.position + light.direction * reach;
+    const QVector3D side = QVector3D::crossProduct(light.direction, std::abs(light.direction.y()) < 0.9f
+                                                                        ? QVector3D(0.f, 1.f, 0.f)
+                                                                        : QVector3D(1.f, 0.f, 0.f)).normalized();
+    const QVector3D up = QVector3D::crossProduct(side, light.direction);
+    const auto around = [&](double turns) {
+        return side * float(std::cos(turns * 2.0 * M_PI)) + up * float(std::sin(turns * 2.0 * M_PI));
+    };
+    out.append({light.position, end});
+    const bool spot = light.type == drift::LightType::Spot;
+    // Past about 75 degrees off the axis the cone's mouth runs off towards the horizon.
+    const float mouth = spot ? reach * float(std::tan(qDegreesToRadians(std::min(light.cone * 0.5, 75.0))))
+                             : float(canvas.height()) * 0.05f;
+    QList<QVector3D> rim;
+    for (int i = 0; i <= 48; ++i)
+        rim.append(end + around(i / 48.0) * mouth);
+    if (spot)
+        out.append(rim);
+    for (int i = 0; i < 4; ++i)
+        out.append({spot ? light.position : light.position + around(i / 4.0) * mouth, end + around(i / 4.0) * mouth});
+    return out;
+}
+
+} // namespace
+
+QList<drift::SceneLightMarker> PreviewController::lightMarkers(double scale) const
+{
+    QList<drift::SceneLightMarker> out;
+    QMatrix4x4 view;
+    if (!viewProjection(&view, kEditorViewport))
+        return out;
+    for (const PreviewBox &box : lightBoxes(kEditorViewport)) {
+        const drift::Clip &clip = m_app.m_project.tracks().at(box.track).clips.at(box.clip);
+        const drift::ClipLight light = drift::lightFromClip(clip, m_app.m_playheadUs, projectSize());
+        const QMatrix4x4 toCanvas = view * box.parentWorld;
+        drift::SceneLightMarker marker;
+        if (!projectToCanvas(toCanvas, light.position, &marker.position))
+            continue;
+        marker.position *= scale;
+        marker.track = box.track;
+        marker.clip = box.clip;
+        marker.name = box.name;
+        marker.color = light.color.name();
+        marker.selected = box.track == m_app.m_selectedTrack && box.clip == m_app.m_selectedClip;
+        marker.warning = !m_app.lightWarnings(box.track, box.clip).isEmpty();
+        if (marker.selected) {
+            const bool aimed = clip.aimAtTarget && light.type != drift::LightType::Point;
+            marker.hasTarget = aimed && projectToCanvas(toCanvas, light.target, &marker.target);
+            marker.target *= scale;
+            for (const QList<QVector3D> &guide : lightGuides(light, aimed, projectSize())) {
+                drift::GizmoStroke stroke;
+                for (const QVector3D &point : guide) {
+                    QPointF at;
+                    if (projectToCanvas(toCanvas, point, &at))
+                        stroke.points.append(at * scale);
+                }
+                if (stroke.points.size() > 1)
+                    marker.lines.append(stroke);
+            }
+        }
+        out.append(marker);
+    }
+    return out;
+}
+
+bool PreviewController::pickLight(double canvasX, double canvasY, double tolerance)
+{
+    double nearest = tolerance;
+    int track = -1;
+    int clip = -1;
+    for (const drift::SceneLightMarker &marker : lightMarkers(1.0)) {
+        const double distance = QLineF(marker.position, QPointF(canvasX, canvasY)).length();
+        if (distance > nearest || (track >= 0 && distance == nearest))
+            continue;
+        nearest = distance;
+        track = marker.track;
+        clip = marker.clip;
+    }
+    if (track < 0)
+        return false;
+    m_app.selectClip(track, clip);
+    return true;
+}
+
+void PreviewController::moveLightTarget(int trackIndex, int clipIndex, double canvasX, double canvasY)
+{
+    QMatrix4x4 view;
+    if (!m_app.isLightAt(trackIndex, clipIndex) || !viewProjection(&view, kEditorViewport))
+        return;
+    drift::Clip &clip = m_app.m_project.tracks()[trackIndex].clips[clipIndex];
+    const QVector3D from = drift::lightFromClip(clip, m_app.m_playheadUs, projectSize()).target;
+    QVector3D to;
+    if (!unprojectAtDepth(view * m_app.layersOverTrack(trackIndex, m_app.m_playheadUs), from, canvasX, canvasY, &to))
+        return;
+    m_app.beginImplicitPreviewDrag(AppController::tr("Aim light"));
+    const drift::TimeUs relative = clipRelativeUs(clip, m_app.m_playheadUs);
+    QStringList keys;
+    const auto write = [&](drift::KeyframeTrack<double> &track, double value, const QString &key) {
+        if (writeKeyframeValue(track, relative, value, drift::KeyWrite::Edit, m_app.m_recordKeyframes))
+            keys << key;
+    };
+    write(clip.anchorX, to.x(), QStringLiteral("anchorX"));
+    write(clip.anchorY, to.y(), QStringLiteral("anchorY"));
+    write(clip.anchorZ, to.z(), QStringLiteral("anchorZ"));
+    if (!keys.isEmpty())
+        m_app.emitPreviewEdit(trackIndex, clipIndex, keys);
+}
+
+bool PreviewController::placeLightAtView(int trackIndex, int clipIndex)
+{
+    if (!m_app.isLightAt(trackIndex, clipIndex))
+        return false;
+    const drift::EditorView3d view =
+        m_editor.view.lookThrough ? drift::editorViewOfCamera(sceneCamera()) : currentView();
+    const QMatrix4x4 toLight = m_app.layersOverTrack(trackIndex, m_app.m_playheadUs).inverted();
+    const drift::SceneCamera3d pose = drift::lightPose(m_app.m_project.tracks().at(trackIndex).clips.at(clipIndex),
+                                                       m_app.m_playheadUs, projectSize());
+    return m_app.writeLightPose(trackIndex, clipIndex,
+                                drift::aimAt(pose, toLight.map(drift::editorViewEye(view)), toLight.map(view.target)),
+                                AppController::tr("Place light at view"));
 }
 
 bool PreviewController::resetSceneCamera(int trackIndex, int clipIndex)

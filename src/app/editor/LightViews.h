@@ -1,0 +1,39 @@
+#pragma once
+
+#include "app/editor/sessions/KeyframePointView.h"
+
+#include <QString>
+#include <QtCore/qobjectdefs.h>
+
+// The payload of a Light clip for the inspector: type is "spot", "directional" or "point", color
+// #rrggbb. Its position, target and rotation are the clip's ordinary keyframes.
+struct ClipLightView
+{
+    Q_GADGET
+    Q_PROPERTY(QString type MEMBER type FINAL)
+    Q_PROPERTY(QString color MEMBER color FINAL)
+    Q_PROPERTY(drift::KeyframeTrackView intensity MEMBER intensity FINAL)
+    Q_PROPERTY(drift::KeyframeTrackView range MEMBER range FINAL)
+    Q_PROPERTY(drift::KeyframeTrackView cone MEMBER cone FINAL)
+public:
+    QString type;
+    QString color;
+    drift::KeyframeTrackView intensity;
+    drift::KeyframeTrackView range;
+    drift::KeyframeTrackView cone;
+    bool operator==(const ClipLightView &) const = default;
+};
+
+// A clip under the playhead that a light can be aimed at.
+struct LightAimTarget
+{
+    Q_GADGET
+    Q_PROPERTY(int track MEMBER track FINAL)
+    Q_PROPERTY(int clip MEMBER clip FINAL)
+    Q_PROPERTY(QString name MEMBER name FINAL)
+public:
+    int track = -1;
+    int clip = -1;
+    QString name;
+    bool operator==(const LightAimTarget &) const = default;
+};
