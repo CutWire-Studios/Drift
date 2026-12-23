@@ -32,7 +32,7 @@ local r = params.radius
 local bounce = math.abs(math.sin(time * 2.5)) * r
 
 scene:environment{rig = "studio"}
-scene:output{hdr = true, tonemap = "aces"}
+scene:output{linear = true, tonemap = "aces"}
 
 local floor = geo.grid(canvas.w * 3, 3000)
 floor:transform(mat.translate(cx, floorY, 600) * mat.rotate(-math.pi / 2, 0, 0))
@@ -45,7 +45,7 @@ scene:add(ball, "drift.gold", {roughness = params.roughness})
 scene:light{type = "directional", dir = {0.5, 1, 0.6}, intensity = 1.2, shadow = true}
 ```
 
-`drift.gold` and `drift.clay` are [built-in materials](#built-in-materials). Write your own shaders when you need a look they do not have; the [worked example](#worked-example) does.
+`linear = true` with a tone map gives the most natural light; use it for new scenes ([linear light](#linear-light)). `drift.gold` and `drift.clay` are [built-in materials](#built-in-materials). Write your own shaders when you need a look they do not have; the [worked example](#worked-example) does.
 
 ## Package layout
 
@@ -103,7 +103,7 @@ for _, part in ipairs(geo.model("ship.glb")) do
 end
 ```
 
-**Includes.** A line `#include "common.glsl"` pastes a package `.glsl` file into a shader; `#include <drift/normalmap.glsl>`, `#include <drift/shadow.glsl>` and [`#include <drift/lighting.glsl>`](#lighting-in-your-own-shaders) are built in. Included files may include others, and must not have a `#version` line. Each file is pasted once per shader, so put the line at top level after `#version`, never inside `#if`: a copy pasted into a disabled block is not pasted again. A missing file or a cycle makes the package invalid, with the file and line. Driver errors in `create_procedural` / `update_procedural` results name the file they are in (`common.glsl:2`).
+**Includes.** A line `#include "common.glsl"` pastes a package `.glsl` file into a shader; `#include <drift/normalmap.glsl>`, `#include <drift/shadow.glsl>`, [`#include <drift/color.glsl>`](#linear-light) and [`#include <drift/lighting.glsl>`](#lighting-in-your-own-shaders) are built in. Included files may include others, and must not have a `#version` line. Each file is pasted once per shader, so put the line at top level after `#version`, never inside `#if`: a copy pasted into a disabled block is not pasted again. A missing file or a cycle makes the package invalid, with the file and line. Driver errors in `create_procedural` / `update_procedural` results name the file they are in (`common.glsl:2`).
 
 `driftNormalMap(vec3 n, vec3 worldPos, vec2 uv, vec3 mapSample)` (fragment shaders only) returns the normal bent by a tangent-space normal map (green up, as in glTF). It needs no tangents; flip `n` for back faces first. See the [normal-mapped recipe](#normal-mapped-surface).
 
@@ -252,11 +252,13 @@ scene:add(mesh, "drift.gold", {roughness = 0.4}) -- a preset, with one value cha
 |---|---|---|
 | `drift.pbr` | `metallic` (0), `roughness` (0.5), `ior` (1.5), `emissive` ({0, 0, 0}) | physically based; uses lights, shadows and the environment |
 | `drift.matcap` | `matcap` (a neutral studio ball) | shading from a picture of a lit ball, by the angle to the viewer; no lights |
-| `drift.toon` | `bands` (3), `shade` (0.35), `highlight` (0.5) | flat tones and a hard highlight; uses lights and shadows |
+| `drift.toon` | `bands` (3), `shade` (0.5), `highlight` (0.5) | flat tones and a hard highlight; uses lights and shadows |
 | `drift.unlit` | | the colour as it is |
 | `drift.wireframe` | `width` (2, canvas px), `fill` ({0, 0, 0, 0}) | the edges of every triangle; `fill` colours the faces |
 
-All of them also take `baseColor` (white; `{r, g, b}` or `{r, g, b, a}`) and `opacity` (1). `baseColor` is multiplied by the mesh's vertex colours (`m:set("color", ...)`). `matcap` is a [texture](#assets-textures-and-includes) name; the other parameters take no textures.
+All of them also take `baseColor` (white; `{r, g, b}` or `{r, g, b, a}`) and `opacity` (1). `baseColor` is multiplied by the mesh's vertex colours (`m:set("color", ...)`). `matcap` is the name of a package [image](#assets-textures-and-includes), not of a target; the other parameters take no textures.
+
+**Colours are sRGB**, as a colour picker shows them (divided by 255): `baseColor`, `emissive`, `fill`, vertex colours, matcap images and the `color` of lights. The materials convert them to linear light, do the lighting there and convert back, so `drift.unlit` shows exactly its `baseColor`. Alpha is never converted. Above 1 a channel is linear light: 1 is white and 2 is twice as much light as white. Light and environment `intensity` are linear too.
 
 A **preset** is a material with values filled in. Use its name the same way:
 
@@ -267,41 +269,43 @@ A **preset** is a material with values filled in. Use its name the same way:
 | `drift.brushedMetal` | steel, `metallic` 1, `roughness` 0.45 |
 | `drift.chrome` | `metallic` 1, `roughness` 0.05 |
 | `drift.gold` | gold, `metallic` 1, `roughness` 0.22 |
-| `drift.glass` | `opacity` 0.12, `roughness` 0.05, and `cull = "back"` in the state |
-| `drift.neon` | near black, `emissive` {3, 0.35, 2.2} |
+| `drift.glass` | `opacity` 0.06, `roughness` 0.05, and `cull = "back"` in the state |
+| `drift.neon` | near black, `emissive` {1.6, 0.1, 0.7} |
 
 The MCP tool `list_material_presets` returns both lists with every value.
 
 - Manifest parameters do not reach a built-in by name. Pass them: `{roughness = params.roughness, baseColor = params.tint}`.
 - Metals mostly show reflections: give `drift.chrome` and `drift.gold` an [environment](#environment).
 - `opacity` below 1 keeps reflections, highlights and `emissive`, so glass shows its edges. Add see-through meshes after the opaque ones, and give closed ones `cull = "back"`. Below 0.5 a mesh casts no shadow.
-- Lights add up in display values, so several bright ones clip. `scene:output{hdr = true, tonemap = "aces"}` or `"agx"` rolls highlights off instead, and `emissive` above 1 needs `hdr` to survive to a [bloom](#bloom) pass.
+- One light of `intensity` 1 straight onto a white surface makes it white, so several lights and an environment go past white and clip. `scene:output{linear = true, tonemap = "aces"}` or `"agx"` rolls highlights off instead, and keeps `emissive` above 1 for a [bloom](#bloom) pass.
+- `drift.toon` picks its tone by the light that arrives; `shade` is the sRGB brightness of the darkest one.
 - Meshes without normals are shaded flat. Points are drawn about 4 canvas px wide.
 - `drift.wireframe` counts three vertices per triangle against the budget.
 
 ### Environment
 
-`scene:environment{rig = "studio", intensity = 1}` sets what surrounds the scene: `"studio"` (a large soft key, a fill and a back light over grey; the default), `"three-point"` (the same roles, dark and contrasty) or `"sunset"` (a low warm sun, orange horizon, blue sky). It is a formula, not an image. It stands still in the world while the clip turns, gives `drift.pbr` its ambient light and reflections, and is not drawn as a background. It casts no shadows: add a `scene:light` for those. Without the call, `drift.pbr` gets a dim, even grey.
+`scene:environment{rig = "studio", intensity = 1}` sets what surrounds the scene: `"studio"` (a large soft key, a fill and a back light over grey; the default), `"three-point"` (the same roles, dark and contrasty) or `"sunset"` (a low warm sun, orange horizon, blue sky). It is a formula, not an image. It stands still in the world while the clip turns, gives `drift.pbr` its ambient light and reflections, and is not drawn as a background. It casts no shadows: add a `scene:light` for those. Without the call, `drift.pbr` gets a dim, even grey (0.15 in linear light).
 
 ### Lighting in your own shaders
 
-`#include <drift/lighting.glsl>` gives a fragment shader the same lights, shadows and environment:
+`#include <drift/lighting.glsl>` gives a fragment shader the same lights, shadows and environment. It works in **linear light**: convert colours with `driftToLinear` before you use them and write the result with `driftStore` (both from `<drift/color.glsl>`, which it includes; see [linear light](#linear-light)).
 
 | function | returns |
 |---|---|
 | `void driftLights(vec3 worldPos, vec3 n, vec3 v, vec3 f0, float roughness, out vec3 diffuse, out vec3 specular)` | the sum of every light with its range, cone and shadow. Multiply `diffuse` by the surface colour; `specular` is ready to add |
-| `vec3 driftLight(int i, vec3 worldPos, vec3 n, out vec3 toLight)` | one light's colour here with range, cone and shadow, before the angle: multiply by `max(dot(n, toLight), 0.0)` |
+| `vec3 driftLight(int i, vec3 worldPos, vec3 n, out vec3 toLight)` | one light's linear colour here with range, cone and shadow, before the angle: multiply by `max(dot(n, toLight), 0.0)` |
 | `vec3 driftEnvironmentDiffuse(vec3 n)` | ambient light, to multiply by the surface colour |
 | `vec3 driftEnvironment(vec3 dir, float roughness)` | the environment seen in that direction, blurred by roughness |
 | `vec3 driftFresnel(vec3 n, vec3 v, vec3 f0, float roughness)` | how much of the environment the surface reflects |
 
-`n` and `v` (towards the eye) are unit vectors in world space. `f0` is the reflectance head on: `vec3(0.04)` for most things, the surface colour for a metal. The file includes `<drift/shadow.glsl>` and declares `u_lightCount`, `u_lightPos`, `u_lightDir`, `u_lightColor`, `u_lightParams` and `u_driftEnvironment`: do not declare them again.
+`n` and `v` (towards the eye) are unit vectors in world space. `f0` is the reflectance head on: `vec3(0.04)` for most things, the linear surface colour for a metal. The file includes `<drift/shadow.glsl>` and declares `u_lightCount`, `u_lightPos`, `u_lightDir`, `u_lightParams`, `u_driftLightColor`, `u_driftEnvironment` and `u_driftLinear`: do not declare them again.
 
 ```glsl
 #include <drift/lighting.glsl>
 vec3 diffuse, specular;
 driftLights(v_world, n, v, vec3(0.04), 0.5, diffuse, specular);
-vec3 color = albedo * (diffuse + driftEnvironmentDiffuse(n)) + specular;
+vec3 light = driftToLinear(albedo) * (diffuse + driftEnvironmentDiffuse(n)) + specular;
+fragColor = vec4(driftStore(light), 1.0);
 ```
 
 ## Budgets
@@ -380,12 +384,13 @@ Declare attributes with plain `in`. The custom ones come from `m:set("<name>", b
 | `u_lightCount` | int | number of lights, 0 to 8 |
 | `u_lightPos[8]` | vec3 | positions in world space |
 | `u_lightDir[8]` | vec3 | unit directions the light shines (spot and directional) |
-| `u_lightColor[8]` | vec3 | colour already multiplied by intensity |
+| `u_lightColor[8]` | vec3 | the colour as given, multiplied by intensity; not converted to linear light |
 | `u_lightParams[8]` | vec3 | `x` type (0 point, 1 directional, 2 spot), `y` range (0 = unlimited), `z` cone half-angle in radians |
 | `u_invViewProj` | mat4 | clip space back to world, for this pass's camera |
 | `u_floatBuffers` | float | 1 when HDR / `rgba16f` really is float on this GPU |
 | `u_shadowPass` | float | 1 while drawing a shadow map |
-| `u_driftEnvironment` | vec2 | declared by `<drift/lighting.glsl>`; do not declare it yourself |
+| `u_driftEnvironment`, `u_driftLightColor[8]` | | declared by `<drift/lighting.glsl>`; do not declare them yourself |
+| `u_driftLinear` | float | declared by `<drift/color.glsl>`; do not declare it yourself. 1 while the buffers hold [linear light](#linear-light) |
 | `u_shadowMap`, `u_shadowMatrix[4]`, `u_lightShadow[16]` | | declared by `<drift/shadow.glsl>`; do not declare them yourself |
 
 `u_view`, `u_proj`, `u_invViewProj` and `u_cameraPos` belong to the pass being drawn, so they differ in a mirror, a pass with its own camera and a shadow map.
@@ -455,7 +460,7 @@ scene:add(mesh, "lit", {}, {pass = {"reflect", "main"}})
 |---|---|
 | `stage` | `"before"` (default) or `"after"` the main pass |
 | `target` | a target name. Required for `before`. Without it an `after` pass replaces the main picture |
-| `clear` | `{r, g, b, a}` straight alpha, default transparent |
+| `clear` | `{r, g, b, a}` straight alpha, default transparent. In a [linear](#linear-light) scene the colour is converted like any other |
 | `camera` | the pass's own view; default is the main camera |
 | `mirror` | `{point = {x, y, z}, normal = {x, y, z}}`: the main camera reflected in that plane. Not together with `camera` |
 
@@ -493,7 +498,38 @@ fragColor = vec4(c.rgb / max(c.a, 1e-4), c.a);
 
 Other 3D clips are occluded by, and occlude, what the **main** pass drew.
 
-**HDR and tone mapping.** `scene:output{hdr = true, tonemap = "aces", exposure = 1.0}`. `hdr` keeps the main picture in half float, so colours above 1 survive until the final step, which multiplies by `exposure`, tone maps (`"none"`, `"aces"` or `"agx"`) and dithers. `"aces"` is contrasty and keeps bright colours saturated; `"agx"` is softer and lets them fade towards white. Both are the filmic curve only, with **no sRGB encode**: output is taken as display values. On a GPU without float targets, `hdr` and `rgba16f` fall back to 8 bits and clip at 1.
+**HDR and tone mapping.** `scene:output{hdr = true, linear = false, tonemap = "aces", exposure = 1.0}`. `hdr` keeps the main picture in half float, so colours above 1 survive until the final step, which multiplies by `exposure`, tone maps (`"none"`, `"aces"` or `"agx"`) and dithers. `"aces"` is contrasty and keeps bright colours saturated; `"agx"` is softer and lets them fade towards white. On a GPU without float targets, `hdr` and `rgba16f` fall back to 8 bits and clip at 1.
+
+### Linear light
+
+By default a scene's buffers hold **display values** (sRGB): what a shader writes is what you see. Built-in materials still light in linear and encode what they write, so they look right there and beside your own shaders. Blending, bloom and the tone map then work on display values: `"aces"` is the bare curve with **no sRGB encode**, which looks harsh on such colours. `"agx"` converts to linear and back itself, but blending and bloom still see display values.
+
+`scene:output{linear = true}` makes the buffers hold **linear light** instead. The final step does exposure, tone map and then the sRGB encode. This is the better choice for new scenes. It implies `hdr`, and every colour target is `rgba16f` whatever its `format` says (which counts against the target memory).
+
+| | `linear = false` (default) | `linear = true` |
+|---|---|---|
+| your shader writes | display values | linear light |
+| built-in materials write, into the main picture and every target | sRGB | linear light |
+| `@main` and `@target` hold | what was written, premultiplied | what was written, premultiplied |
+| the tone map sees | display values (`"agx"`: decoded first) | linear light |
+
+A hand-written shader has to match the scene. `#include <drift/color.glsl>` does it in both modes, and on GPUs without float targets, where a linear scene falls back to 8-bit buffers holding sRGB and clips at 1:
+
+| function | use |
+|---|---|
+| `vec3 driftToLinear(vec3 srgb)` | a picked colour, a vertex colour or a colour image, as light |
+| `vec3 driftToSrgb(vec3 light)` | the exact opposite |
+| `vec3 driftStore(vec3 light)` | light, as this scene's buffers hold it: use it for `fragColor`, with straight alpha beside it |
+| `vec3 driftLoad(vec3 stored)` | the opposite, for `@main` and colour targets. Divide by alpha first, as they are premultiplied |
+
+```glsl
+#include <drift/color.glsl>
+vec4 c = texture(src, v_uv); // "@main" or a target
+vec3 light = driftLoad(c.rgb / max(c.a, 1e-4));
+fragColor = vec4(driftStore(light * driftToLinear(tint)), c.a);
+```
+
+Up to 1 these follow the sRGB curve; above 1 stored and linear are the same number. A shader that only copies, blurs or adds what it reads needs none of them. Normal maps, masks and other data are not colours: never convert them.
 
 ## Shadows
 
@@ -589,7 +625,7 @@ void main()
 
 ### Planar water reflection
 
-Package: `solid.vert` and `water.vert` are `lit.vert`. The reflected entries are added again with `clipY`, so what is under the water is cut from the mirror image only.
+Package: `solid.vert` and `water.vert` are `lit.vert`. The reflected entries are added again with `clipY`, so what is under the water is cut from the mirror image only. Built-in materials can be mirrored the same way (`pass = {"reflect", "main"}`), but have no `clipY`.
 
 `main.lua`
 
@@ -660,7 +696,7 @@ void main()
 
 ### Bloom
 
-HDR, a bright pass and a two-step blur at quarter size, then an `after` pass that adds the glow back. `glow.vert` is `lit.vert`; `bright.vert`, `blur.vert` and `combine.vert` are `screen.vert`.
+HDR, a bright pass and a two-step blur at quarter size, then an `after` pass that adds the glow back. It is the same with `scene:output{linear = true, tonemap = "aces"}`, which glows more naturally: the bright pass then takes the light above white, for example from the `emissive` of a [built-in material](#built-in-materials) in place of `glow`. `glow.vert` is `lit.vert`; `bright.vert`, `blur.vert` and `combine.vert` are `screen.vert`.
 
 `main.lua`
 
