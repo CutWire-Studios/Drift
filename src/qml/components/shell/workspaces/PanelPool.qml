@@ -102,6 +102,8 @@ Item {
         "proceduralEditor": proceduralEditorC,
         "proceduralParams": proceduralParamsC,
         "proceduralConsole": proceduralConsoleC,
+        "sceneGraph": sceneGraphC,
+        "sceneInspector": sceneInspectorC,
         "forgeGraph": forgeGraphC,
         "forgePalette": forgePaletteC,
         "forgeInspector": forgeInspectorC,
@@ -153,6 +155,8 @@ Item {
     Component { id: proceduralEditorC; LazyPanel { panel: ProceduralEditorPanel {} } }
     Component { id: proceduralParamsC; LazyPanel { panel: ProceduralParamsPanel {} } }
     Component { id: proceduralConsoleC; LazyPanel { panel: ProceduralConsolePanel {} } }
+    Component { id: sceneGraphC; LazyPanel { panel: SceneGraphPanel {} } }
+    Component { id: sceneInspectorC; LazyPanel { panel: SceneInspectorPanel {} } }
     Component { id: forgeGraphC; LazyPanel { panel: ForgeGraphPanel {} } }
     Component { id: forgePaletteC; LazyPanel { panel: ForgePalettePanel {} } }
     Component { id: forgeInspectorC; LazyPanel { panel: ForgeInspectorPanel {} } }

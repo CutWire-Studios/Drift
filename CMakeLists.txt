@@ -2332,6 +2332,13 @@ qt_add_resources(drift "drift_workspaces"
     FILES ${DRIFT_WORKSPACE_PRESET_FILES}
 )
 
+file(GLOB DRIFT_SCENE_PRESET_PICTURES CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/resources/scene-presets/*.png")
+qt_add_resources(drift "drift_scene_presets"
+    PREFIX "/scene-presets"
+    BASE resources/scene-presets
+    FILES ${DRIFT_SCENE_PRESET_PICTURES}
+)
+
 qt_add_resources(drift "drift_marketplace"
     PREFIX "/"
     BASE resources
@@ -2856,6 +2863,15 @@ qt_add_qml_module(drift
         src/qml/components/panels/AudioForgeGraphPanel.qml
         src/qml/components/panels/AudioForgePalettePanel.qml
         src/qml/components/panels/AudioForgeInspectorPanel.qml
+        src/qml/components/panels/SceneStateBanners.qml
+        src/qml/components/panels/SceneGraphPanel.qml
+        src/qml/components/panels/SceneInspectorPanel.qml
+        src/qml/components/properties/SceneNodeInspector.qml
+        src/qml/components/properties/SceneOptionRow.qml
+        src/qml/components/properties/SceneInputRow.qml
+        src/qml/components/properties/ScenePresetPicker.qml
+        src/qml/components/properties/SceneScriptEditor.qml
+        src/qml/components/properties/SceneExposedList.qml
         src/qml/components/panels/AudioForgeAuditionBar.qml
         src/qml/components/panels/AudioForgeNodeTab.qml
         src/qml/components/panels/SubtitleLanePanel.qml

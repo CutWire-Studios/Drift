@@ -38,8 +38,11 @@ PanelFrame {
         return -1
     }
 
+    // While the graph panel edits this package, its script is newer than the installed one.
+    readonly property bool liveFromGraph: fromGraph && SceneGraph.packageId === ProceduralEditor.packageId
+
     function loadFile() {
-        const wanted = ProceduralEditor.text(root.currentFile)
+        const wanted = liveFromGraph ? SceneGraph.lua : ProceduralEditor.text(root.currentFile)
         if (editor.text === wanted)
             return
         loading = true
@@ -90,11 +93,18 @@ PanelFrame {
     }
 
     onSelectedPackageChanged: requestOpen(selectedPackage)
+    onLiveFromGraphChanged: loadFile()
     Component.onCompleted: {
+        SceneGraph.watch(root)
         requestOpen(selectedPackage)
         loadFile()
     }
     onCurrentFileChanged: loadFile()
+
+    Connections {
+        target: SceneGraph
+        function onLuaChanged() { root.loadFile() }
+    }
 
     Connections {
         target: ProceduralEditor
@@ -182,6 +192,18 @@ PanelFrame {
             }
 
             ThemedButton {
+                visible: ProceduralEditor.graphScene && !ProceduralEditor.readOnly
+                text: qsTr("Convert to script")
+                tooltip: qsTr("Edit the code by hand. The node graph is deleted.")
+                onClicked: SceneGraph.askConvert(ProceduralEditor.packageId)
+                SearchAnchor {
+                    searchId: "procedural-convert"
+                    title: qsTr("Convert 3D scene graph to script")
+                    keywords: "nodes code lua edit by hand procedural"
+                }
+            }
+
+            ThemedButton {
                 text: qsTr("Check")
                 enabled: root.hasPackage
                 tooltip: qsTr("Validate the edits without installing them")
@@ -219,13 +241,21 @@ PanelFrame {
         }
     }
 
+    SceneStateBanners {
+        id: sceneBanners
+        anchors.top: toolbar.bottom
+        width: parent.width
+        visible: SceneGraph.packageId === ProceduralEditor.packageId
+        height: visible ? implicitHeight : 0
+    }
+
     Rectangle {
         id: banner
         readonly property bool confirming: root.pendingOpen.length > 0
         readonly property bool replacing: !confirming && root.pendingLibrary.length > 0
         readonly property bool naming: !confirming && !replacing && root.creating
         visible: confirming || replacing || naming
-        anchors.top: toolbar.bottom
+        anchors.top: sceneBanners.bottom
         width: parent.width
         height: visible ? bannerRow.height + Theme.spacingMd * 2 : 0
         color: Theme.c.proceduralEditorPanel.bannerBackground

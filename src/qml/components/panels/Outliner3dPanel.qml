@@ -24,8 +24,9 @@ PanelFrame {
     }
 
     function editScene(track, clip) {
-        if (ProceduralEditor.editScene(track, clip))
-            ShellBridge.goDeeper({ workspace: "procedural", panel: "proceduralEditor" })
+        const panel = SceneGraph.editScene(track, clip)
+        if (panel !== "")
+            ShellBridge.goDeeper({ workspace: "procedural", panel: panel })
     }
 
     function openRowMenu(track, clip) {

@@ -16,6 +16,8 @@ QtObject {
     property bool procedural: false
     property bool model3d: false
     property bool camera: false
+    // A new node-graph 3D scene, opened once a scene graph panel watches.
+    property bool sceneGraph: false
 
     readonly property bool ready: root._placed
     property bool _placed: false
@@ -69,6 +71,8 @@ QtObject {
             EditorState.addModel3dClip(PreviewMediaDir + "/../cube.glb", -1, 0)
         if (root.camera)
             EditorState.addCameraClip(0, 4)
+        if (root.sceneGraph)
+            SceneGraph.newScene()
         root._placed = true
     }
 

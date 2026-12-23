@@ -103,7 +103,7 @@ Item {
         WorkspaceLink {
             active: root.errorText.length > 0 && !root.procedural.packageMissing
             label: qsTr("Edit package ↗")
-            target: ({ panel: "proceduralEditor" })
+            target: ({ panel: SceneGraph.panelFor(root.procedural.packageId) })
         }
 
         Column {
