@@ -28,6 +28,7 @@ struct NodePortView
     Q_PROPERTY(QString id MEMBER id FINAL)
     Q_PROPERTY(QString label MEMBER label FINAL)
     Q_PROPERTY(QString type MEMBER type FINAL)
+    Q_PROPERTY(QString typeLabel MEMBER typeLabel FINAL)
     Q_PROPERTY(bool connected MEMBER connected FINAL)
     Q_PROPERTY(bool hidePort MEMBER hidePort FINAL)
     Q_PROPERTY(QString widget MEMBER widget FINAL)
@@ -47,6 +48,8 @@ public:
     QString id;
     QString label;
     QString type;
+    // What the port tooltip calls the type; the raw type without one.
+    QString typeLabel;
     bool connected = false;
     bool hidePort = false;
     QString widget;
@@ -84,6 +87,7 @@ struct NodeItem
     Q_PROPERTY(QString error MEMBER error FINAL)
     Q_PROPERTY(QString thumbnail MEMBER thumbnail FINAL)
     Q_PROPERTY(bool deletable MEMBER deletable FINAL)
+    Q_PROPERTY(bool dimmed MEMBER dimmed FINAL)
 public:
     QString nodeId;
     QString type;
@@ -99,6 +103,7 @@ public:
     QString error;
     QString thumbnail;
     bool deletable = true;
+    bool dimmed = false; // takes no part in the result
     bool operator==(const NodeItem &) const = default;
 };
 
@@ -124,6 +129,7 @@ public:
         ErrorRole,
         ThumbnailRole,
         DeletableRole,
+        DimmedRole,
     };
     Q_ENUM(Role)
 

@@ -81,6 +81,7 @@ Item {
             case "swatch": return swatchControl
             case "seed": return seedControl
             case "choice": return choiceControl
+            case "readout": return readoutControl
             }
             return null
         }
@@ -174,6 +175,21 @@ Item {
                     }
                 }
             }
+        }
+    }
+
+    // A value this editor has no control for, edited in the inspector.
+    Component {
+        id: readoutControl
+
+        Text {
+            text: String(root.value ?? "")
+            elide: Text.ElideRight
+            verticalAlignment: Text.AlignVCenter
+            horizontalAlignment: Text.AlignRight
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontSizeXs
+            color: Theme.c.nodeDelegate.foreground
         }
     }
 

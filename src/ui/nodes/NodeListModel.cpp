@@ -30,6 +30,7 @@ QVariant NodeListModel::data(const QModelIndex &index, int role) const
     case ErrorRole: return n.error;
     case ThumbnailRole: return n.thumbnail;
     case DeletableRole: return n.deletable;
+    case DimmedRole: return n.dimmed;
     default: return {};
     }
 }
@@ -51,6 +52,7 @@ QHash<int, QByteArray> NodeListModel::roleNames() const
         {ErrorRole, "error"},
         {ThumbnailRole, "thumbnail"},
         {DeletableRole, "deletable"},
+        {DimmedRole, "dimmed"},
     };
 }
 
@@ -70,6 +72,7 @@ QList<int> NodeListModel::changedRoles(const NodeItem &a, const NodeItem &b) con
     if (a.error != b.error) roles << ErrorRole;
     if (a.thumbnail != b.thumbnail) roles << ThumbnailRole;
     if (a.deletable != b.deletable) roles << DeletableRole;
+    if (a.dimmed != b.dimmed) roles << DimmedRole;
     return roles;
 }
 

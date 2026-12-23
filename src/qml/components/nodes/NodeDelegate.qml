@@ -51,6 +51,7 @@ Item {
     width: model.width > 0 ? model.width : 220
     height: bodyTop + (outputs.length + inputs.length) * rowH + Theme.spacingSm
     z: selected ? 2 : 1
+    opacity: model.dimmed && !selected ? 0.55 : 1
 
     onHeightChanged: if (controller) controller.reportNodeHeight(nodeId, height)
     Component.onCompleted: {
@@ -330,6 +331,7 @@ Item {
             isOutput: true
             portId: info.id
             portType: info.type
+            typeLabel: info.typeLabel
             connected: info.connected
             label: info.label
             x: root.width - radius
@@ -349,6 +351,7 @@ Item {
             visible: !info.hidePort
             portId: info.id
             portType: info.type
+            typeLabel: info.typeLabel
             connected: info.connected
             label: info.label
             x: -radius

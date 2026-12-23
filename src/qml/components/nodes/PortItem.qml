@@ -14,6 +14,7 @@ Item {
     required property string portType
     property bool connected: false
     property string label: ""
+    property string typeLabel: ""
 
     readonly property real radius: 4.5
     readonly property string key: node.nodeId + (isOutput ? ":o:" : ":i:") + portId
@@ -95,6 +96,6 @@ Item {
 
     ThemedToolTip {
         visible: knob.hovered && !knob.active && !root.pending && !Theme.touchInput
-        text: (root.label.length > 0 ? root.label + " - " : "") + root.portType
+        text: (root.label.length > 0 ? root.label + " - " : "") + (root.typeLabel.length > 0 ? root.typeLabel : root.portType)
     }
 }
