@@ -3624,6 +3624,12 @@ if(NOT ANDROID AND NOT EMSCRIPTEN)
             elseif(TARGET SDL3-static)
                 set(_drift_sdl_target SDL3-static)
             endif()
+            # Before 3.4 (which adds the SDL_TRAY option), SDL compiles its macOS tray code only when
+            # video is on, and its dummy tray is empty on macOS, so the static library has
+            # undefined tray symbols.
+            if(APPLE AND TARGET SDL3-static AND NOT DEFINED CACHE{SDL_TRAY})
+                target_sources(SDL3-static PRIVATE "${SDL3_SOURCE_DIR}/src/tray/cocoa/SDL_tray.m")
+            endif()
         endif()
         if(_drift_sdl_target)
             target_link_libraries(drift PRIVATE ${_drift_sdl_target})
