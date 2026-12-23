@@ -148,6 +148,10 @@ public:
 
     static Source getSource(const QString &id);
 
+    // Whether the package's files, as they are on disk now, may run here; else untrusted_scene_code. For a
+    // copy made with create(), which takes whatever it is given for the user's own.
+    static Result checkAccepted(const QString &id);
+
     // Removes the project's copy of a user package, or the library's when the project has none, and
     // rescans. Without a library copy left, clips using it keep their data and render nothing.
     static Result remove(const QString &id);

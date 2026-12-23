@@ -1,5 +1,6 @@
 #include "app/bin/AssetLibrary.h"
 #include "app/editor/AppController.h"
+#include "app/editor/ProjectFileController.h"
 #include "app/procedural/ProceduralEditorController.h"
 #include "app/scenegraph/SceneGraphController.h"
 #include "app/scenegraph/SceneGraphService.h"
@@ -20,6 +21,7 @@ private slots:
     void cleanupTestCase();
     void controllerCallsMakeTheSameScriptAsOps();
     void makeCopyKeepsTheClipsValues();
+    void codeChangedOutsideIsNotCopied();
 
 private:
     static void wipeProfile();
@@ -159,6 +161,37 @@ void TestSceneGraphController::makeCopyKeepsTheClipsValues()
     state.undo();
     QCOMPARE(clip().packageId, original);
     QCOMPARE(clip().parameters, before.parameters);
+}
+
+void TestSceneGraphController::codeChangedOutsideIsNotCopied()
+{
+    wipeProfile();
+    AssetLibrary assets;
+    AppController state{&assets};
+    ProceduralEditorController editor(&state);
+    SceneGraphController graph(&state, &editor);
+    QObject viewer;
+    graph.watch(&viewer);
+    QVERIFY(graph.newScene());
+    const QString id = graph.packageId();
+    QVERIFY(editor.open(id));
+    QVERIFY(state.sceneGraph()->flush());
+    const qsizetype count = proceduralIds().size();
+
+    // The graph's files stay the same, so nothing but the hash can tell.
+    QFile shader(proceduralForId(id).packageDir + QStringLiteral("/extra.glsl"));
+    QVERIFY(shader.open(QIODevice::WriteOnly) && shader.write("// from elsewhere\n") > 0);
+    shader.close();
+    QVERIFY(!proceduralForId(id).codeWithheld);
+    QVERIFY(!graph.makeCopy());
+    QVERIFY(proceduralForId(id).codeWithheld);
+    QVERIFY(state.projectFile()->sceneCodeNoticeVisible());
+    QVERIFY(editor.duplicate().isEmpty());
+    QCOMPARE(proceduralIds().size(), count);
+
+    state.projectFile()->acceptSceneCode();
+    QVERIFY(graph.makeCopy());
+    QCOMPARE(proceduralIds().size(), count + 1);
 }
 
 QTEST_MAIN(TestSceneGraphController)

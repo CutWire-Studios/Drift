@@ -640,6 +640,14 @@ ProceduralAuthoringService::Result ProceduralAuthoringService::check(const QStri
                    {}, assets, canvas, true);
 }
 
+ProceduralAuthoringService::Result ProceduralAuthoringService::checkAccepted(const QString &id)
+{
+    Result r;
+    r.id = id;
+    r.ok = mayRun(id, packageDirForId(id), &r);
+    return r;
+}
+
 ProceduralAuthoringService::Source ProceduralAuthoringService::getSource(const QString &id)
 {
     Source s;

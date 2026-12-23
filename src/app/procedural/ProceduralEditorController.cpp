@@ -401,8 +401,10 @@ QString ProceduralEditorController::duplicate()
     if (m_id.isEmpty() || !syncGraph())
         return {};
     // A copy is a package of the user's own, so making one would let the code run.
-    if (proceduralForId(m_id).codeWithheld) {
+    if (!ProceduralAuthoringService::checkAccepted(m_id).ok) {
         log(QStringLiteral("error"), tr("Choose “Run scene code” before duplicating a 3D scene that came with the project"));
+        if (m_app)
+            m_app->projectFile()->showSceneCodeNotice();
         emit consoleChanged();
         return {};
     }

@@ -1291,6 +1291,12 @@ bool SceneGraphController::makeCopy()
     if (!current || !m_session->flush())
         return false;
     const drift::ProceduralSource before = current->procedural;
+    // A copy is a package of the user's own, so making one would let the code run.
+    if (!ProceduralAuthoringService::checkAccepted(before.packageId).ok) {
+        warn(tr("Choose “Run scene code” before copying this 3D scene"));
+        m_app->projectFile()->showSceneCodeNotice();
+        return false;
+    }
     const ProceduralAuthoringService::Source source = ProceduralAuthoringService::getSource(before.packageId);
     if (!source.ok) {
         warn(source.message);
