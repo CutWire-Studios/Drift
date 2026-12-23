@@ -97,6 +97,8 @@ Item {
                  editLabel: qsTr("PDF"), showRangeBar: true, needsClip: true },
         "camera": { url: "pages/AndroidCameraPage.qml", title: qsTr("Camera"),
                     editLabel: qsTr("Camera"), showRangeBar: true, needsClip: true },
+        "light": { url: "pages/AndroidLightPage.qml", title: qsTr("Light"),
+                   editLabel: qsTr("Light"), showRangeBar: true, needsClip: true },
         "maskEdit": { url: "pages/AndroidMaskEditPage.qml", title: qsTr("Mask"),
                       editLabel: qsTr("Mask"), showRangeBar: true, needsClip: true },
         "audioFxEdit": { url: "pages/AndroidAudioEffectsPage.qml", title: qsTr("Audio FX"),

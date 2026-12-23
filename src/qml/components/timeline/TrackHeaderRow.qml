@@ -29,7 +29,8 @@ Item {
         ? column.tracks[index].name
         : column.tracks[index].isCameraLayer === true
           ? column.trackTypeLabel(column.tracks[index].type, false, true)
-          : column.trackTypeLabel(column.tracks[index].type, column.tracks[index].isTransformLayer)
+          : column.trackTypeLabel(column.tracks[index].type, column.tracks[index].isTransformLayer, false,
+                                  column.tracks[index].isLightLayer)
             + " " + column.trackTypeOrdinal(index)
     // Same, but falling back to the short "V1"/"A2" form the compact header uses when
     // there's no custom name to show instead.
@@ -38,10 +39,12 @@ Item {
         ? column.tracks[index].name
         : column.tracks[index].isCameraLayer === true
           ? column.trackTypeShortLabel(column.tracks[index].type, false, true)
-          : column.trackTypeShortLabel(column.tracks[index].type, column.tracks[index].isTransformLayer)
+          : column.trackTypeShortLabel(column.tracks[index].type, column.tracks[index].isTransformLayer, false,
+                                       column.tracks[index].isLightLayer)
             + column.trackTypeOrdinal(index)
     readonly property bool isTransformLayer: column.tracks[index].isTransformLayer === true
     readonly property bool isCameraLayer: column.tracks[index].isCameraLayer === true
+    readonly property bool isLightLayer: column.tracks[index].isLightLayer === true
     readonly property bool transformable: ["video", "text", "subtitle", "shape"]
                                           .indexOf(column.tracks[index].type) !== -1
     readonly property bool insideBracket: (column.tracks[index].transformCoveredBy || []).length > 0
@@ -77,6 +80,8 @@ Item {
     readonly property real centerOffset: contentTop + contentHeight / 2 - height / 2
     readonly property string hideLabel: isTransformLayer
         ? (trackHidden ? qsTr("Turn transform on") : qsTr("Turn transform off"))
+        : isLightLayer
+          ? (trackHidden ? qsTr("Turn light on") : qsTr("Turn light off"))
         : column.tracks[index].type === "adjustment"
           ? (trackHidden ? qsTr("Turn adjustment on") : qsTr("Turn adjustment off"))
           : (trackHidden ? qsTr("Show track") : qsTr("Hide track"))

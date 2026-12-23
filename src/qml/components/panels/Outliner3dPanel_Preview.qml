@@ -12,6 +12,7 @@ Item {
         procedural: true
         model3d: true
         camera: true
+        light: true
     }
 
     Outliner3dPanel {

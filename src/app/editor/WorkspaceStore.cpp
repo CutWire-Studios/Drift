@@ -110,6 +110,7 @@ const PanelType kPropertiesTabTypes[] = {
     {"properties.captions", QT_TRANSLATE_NOOP("WorkspaceStore", "Captions")},
     {"properties.transform", QT_TRANSLATE_NOOP("WorkspaceStore", "Transform")},
     {"properties.camera", QT_TRANSLATE_NOOP("WorkspaceStore", "Camera")},
+    {"properties.light", QT_TRANSLATE_NOOP("WorkspaceStore", "Light")},
     {"properties.stabilize", QT_TRANSLATE_NOOP("WorkspaceStore", "Stabilization")},
     {"properties.animation", QT_TRANSLATE_NOOP("WorkspaceStore", "Animation")},
     {"properties.audio", QT_TRANSLATE_NOOP("WorkspaceStore", "Audio")},

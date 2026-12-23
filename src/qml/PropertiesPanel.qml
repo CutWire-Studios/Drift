@@ -151,6 +151,8 @@ PanelFrame {
           needs: ["transformable"], opens: "adj:transform" },
         { id: "camera", label: qsTr("Camera"), icon: Theme.icons.video, group: 1, body: qsTr("Pan, zoom and move the viewpoint."),
           needs: ["adj:camera"], opens: "adj:camera" },
+        { id: "light", label: qsTr("Light"), icon: Theme.icons.sun, group: 1, body: qsTr("Aim and colour a light for the 3D clips."),
+          needs: ["adj:light"], opens: "adj:light" },
         { id: "stabilize", label: qsTr("Stabilization"), icon: Theme.icons.locateFixed, group: 1, body: qsTr("Smooth out shaky handheld footage."),
           needs: ["stabilizable"] },
         { id: "animation", label: qsTr("Animation"), icon: Theme.icons.sparkles, group: 1, body: qsTr("Add intro, outro and looping motion."), needs: ["animatable"] },
@@ -563,6 +565,12 @@ PanelFrame {
                     active: root.currentTabId === "camera"
                     visible: active
                     sourceComponent: Component { CameraInspector { width: tabColumn.width } }
+                }
+
+                Loader {
+                    active: root.currentTabId === "light"
+                    visible: active
+                    sourceComponent: Component { LightInspector { width: tabColumn.width } }
                 }
 
                 Loader {

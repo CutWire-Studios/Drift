@@ -142,8 +142,9 @@ Item {
     // Single-letter stand-in for the type glyph plus name band, which do not fit a 72px
     // compact header. "V1"/"A2" is the fallback identification a phone gets until the track
     // has a custom name — see trackCompactLabel, which prefers that name when it's set.
-    function trackTypeShortLabel(type, isTransform, isCamera) {
+    function trackTypeShortLabel(type, isTransform, isCamera, isLight) {
         if (isCamera) return qsTr("CAM");
+        if (isLight) return qsTr("L");
         if (isTransform) return qsTr("TF");
         if (type === "adjustment") return qsTr("FX");
         if (type === "audio") return qsTr("A");
@@ -154,8 +155,9 @@ Item {
     }
 
     // Human label for a track type.
-    function trackTypeLabel(type, isTransform, isCamera) {
+    function trackTypeLabel(type, isTransform, isCamera, isLight) {
         if (isCamera) return qsTr("Camera");
+        if (isLight) return qsTr("Light");
         if (isTransform) return qsTr("Transform");
         if (type === "adjustment") return qsTr("Adjustment");
         if (type === "audio") return qsTr("Audio");
@@ -173,13 +175,15 @@ Item {
             return 1
         if (tracks[index].number > 0)
             return tracks[index].number
-        // Transform layers are adjustment tracks by type but count on their own, so an
+        // Transform and light layers are adjustment tracks by type but count on their own, so an
         // adjustment and a transform layer never share a number.
         const type = tracks[index].type
         const transform = tracks[index].isTransformLayer === true
+        const light = tracks[index].isLightLayer === true
         var ordinal = 0
         for (var i = 0; i <= index; i++) {
-            if (tracks[i].type === type && (tracks[i].isTransformLayer === true) === transform)
+            if (tracks[i].type === type && (tracks[i].isTransformLayer === true) === transform
+                    && (tracks[i].isLightLayer === true) === light)
                 ordinal++
         }
         return Math.max(1, ordinal)
@@ -240,7 +244,7 @@ Item {
             return tracks[i].name
         if (tracks[i].isCameraLayer === true)
             return trackTypeLabel(tracks[i].type, false, true)
-        return trackTypeLabel(tracks[i].type, tracks[i].isTransformLayer) + " " + trackTypeOrdinal(i)
+        return trackTypeLabel(tracks[i].type, tracks[i].isTransformLayer, false, tracks[i].isLightLayer) + " " + trackTypeOrdinal(i)
     }
 
     function selectCoveredClips(layerIndex) {
