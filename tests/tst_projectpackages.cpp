@@ -88,6 +88,8 @@ private slots:
     void saveAsCopyOpensAsItsOwnProject();
     void undoAfterSaveAsKeepsTheCopy();
     void crashRecoveryKeepsPackages();
+    void crashRecoveryReturnsToTheProjectFolder();
+    void crashRecoveryWithoutTheProjectFolder();
     void editsLeaveTheLibraryAlone();
     void twoInstancesKeepTheirOwnPackages();
     void queuedJobCarriesItsPackages();
@@ -95,6 +97,8 @@ private slots:
     void recordsAddonlessLibraryPackageAsMedia();
 
 private:
+    // What a crash of a session with `project` open leaves behind.
+    bool writeRecovery(const drift::Project &project, const QString &originalPath, const QString &packagesDir) const;
     // As a new user on a new machine: nothing in the library, no unpacked projects.
     void wipeProfile();
     QString library(const QString &slug) const { return m_appData + QStringLiteral("/procedurals/") + slug; }
@@ -449,6 +453,73 @@ void TestProjectPackages::crashRecoveryKeepsPackages()
     QTRY_VERIFY(!app.projectFile()->projectLoadPending());
     QCOMPARE(app.projectFile()->packagesRoot(), root);
     QVERIFY(hasProcedural(QStringLiteral("user.fresh")));
+}
+
+bool TestProjectPackages::writeRecovery(const drift::Project &project, const QString &originalPath,
+                                        const QString &packagesDir) const
+{
+    QJsonObject json = project.toJson();
+    json.insert(QStringLiteral("__recovery"), QJsonObject{{QStringLiteral("originalPath"), originalPath},
+                                                          {QStringLiteral("projectName"), project.name()},
+                                                          {QStringLiteral("savedAt"), QStringLiteral("2026-01-01T00:00:00")},
+                                                          {QStringLiteral("packagesDir"), packagesDir}});
+    return writeFile(m_appData + QStringLiteral("/recovery/autosave.json"),
+                     QJsonDocument(json).toJson(QJsonDocument::Compact));
+}
+
+void TestProjectPackages::crashRecoveryReturnsToTheProjectFolder()
+{
+    QVERIFY(writePackage(library(QStringLiteral("box")), QStringLiteral("user.box"), kRed));
+    reloadProceduralCatalog();
+    QString path;
+    QByteArray saved;
+    {
+        AssetLibrary assets;
+        AppController app(&assets);
+        QVERIFY(app.addProceduralClip(QStringLiteral("user.box"), -1, 0.0, {}).ok);
+        app.projectFile()->folder()->saveAsFolder(QUrl::fromLocalFile(m_tmp.path()), QStringLiteral("crashed"));
+        path = app.projectFile()->currentProjectPath();
+        saved = readAll(path + QStringLiteral("/markers.json"));
+        // Crashes before the edit reaches the folder.
+        app.addBookmark(1.0, QStringLiteral("Unsaved"));
+        QVERIFY(writeRecovery(*app.project(), path, app.projectFile()->packagesRoot()));
+    }
+
+    AssetLibrary assets;
+    AppController app(&assets);
+    QVERIFY(app.projectFile()->recoveryAvailable());
+    app.projectFile()->restoreAutosave();
+    QTRY_VERIFY(!app.projectFile()->projectLoadPending());
+    QCOMPARE(app.bookmarks().size(), 1);
+    QCOMPARE(app.projectFile()->currentProjectPath(), path);
+    QVERIFY(app.projectFile()->folder()->active());
+    QCOMPARE(app.projectFile()->folder()->folderPath(), path);
+    QCOMPARE(app.projectFile()->packagesRoot(), path + QStringLiteral("/procedurals"));
+    QCOMPARE(proceduralForId(QStringLiteral("user.box")).packageDir, path + QStringLiteral("/procedurals/box"));
+
+    // It syncs again, and what it replaced is kept.
+    QTRY_VERIFY(!app.projectFile()->hasUnsavedChanges());
+    QVERIFY(readAll(path + QStringLiteral("/markers.json")).contains("Unsaved"));
+    const QDir conflicts(path + QStringLiteral("/.drift/conflicts"));
+    const QStringList kept = conflicts.entryList(QDir::Dirs | QDir::NoDotAndDotDot);
+    QCOMPARE(kept.size(), 1);
+    if (!saved.isEmpty())
+        QCOMPARE(readAll(conflicts.filePath(kept.first() + QStringLiteral("/markers.json"))), saved);
+}
+
+void TestProjectPackages::crashRecoveryWithoutTheProjectFolder()
+{
+    drift::Project project;
+    project.setName(QStringLiteral("Orphan"));
+    QVERIFY(writeRecovery(project, m_tmp.filePath(QStringLiteral("gone.driftproj")), QString()));
+    AssetLibrary assets;
+    AppController app(&assets);
+    app.projectFile()->restoreAutosave();
+    QTRY_VERIFY(!app.projectFile()->projectLoadPending());
+    QCOMPARE(app.projectFile()->projectName(), QStringLiteral("Orphan"));
+    QVERIFY(app.projectFile()->currentProjectPath().isEmpty());
+    QVERIFY(!app.projectFile()->folder()->active());
+    QVERIFY(app.projectFile()->hasUnsavedChanges());
 }
 
 void TestProjectPackages::editsLeaveTheLibraryAlone()

@@ -1456,18 +1456,35 @@ void ProjectFileController::finishLoad(int generation, const QUrl &url,
 
     if (result->kind == LoadResult::Kind::Recovery) {
         result->parsed->fromRecovery = true;
-        if (QFileInfo(m_recoveryPackagesDir).isDir())
+        QString original = result->originalPath;
+        std::optional<ProjectFolderController::Composed> folder;
+        if (QFileInfo(original).isDir()) {
+            original = QDir::cleanPath(QFileInfo(original).absoluteFilePath());
+            folder = ProjectFolderController::compose(original);
+            if (folder->contents.project.isEmpty())
+                folder.reset();
+        }
+        // A project folder that is gone leaves the work untitled: a save to its path would write a
+        // bundle under a folder's name.
+        if (!folder && original.endsWith(QLatin1String(drift::projdir::kFolderSuffix)) && !QFileInfo(original).isFile())
+            original.clear();
+        if (folder)
+            m_pendingPackages.folder = original;
+        else if (QFileInfo(m_recoveryPackagesDir).isDir())
             m_pendingPackages.seed = m_recoveryPackagesDir;
         m_app->applyParsedProject(std::move(*result->parsed));
         // Restore the association with the original file (if any) and mark unsaved so
         // the user is nudged to re-save; keep the recovery file until the next save.
-        setCurrentProjectPath(result->originalPath);
+        setCurrentProjectPath(original);
+        const bool replaces = folder && m_folder->activateRecovered(original, *folder);
         setDirty(true);
         m_recoveryAvailable = false;
         m_recoveryInfo = {};
         emit recoveryChanged();
         m_app->setProjectLayoutChosen(true);
-        const QString message = tr("Recovered unsaved work");
+        const QString message = replaces
+            ? tr("Recovered unsaved work. The files it replaces in the project folder are in .drift/conflicts.")
+            : tr("Recovered unsaved work");
         m_app->setLastMessage(message, QStringLiteral("success"));
         reportMissingFonts({});
         finishProjectLoad(true, message);

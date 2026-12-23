@@ -127,6 +127,10 @@ public:
 
     // Becomes the folder behind the open project.
     void activate(const QString &path, const Composed &composed);
+    // activate() for a project restored from a crash, which is about to be written over the folder.
+    // The folder may have changed since the crash, so the files that will be replaced or deleted are
+    // copied to .drift/conflicts first. Returns whether there were any.
+    bool activateRecovered(const QString &path, const Composed &composed);
     void close();
     void setProblems(const QList<drift::projdir::Problem> &problems);
 

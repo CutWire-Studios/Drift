@@ -246,6 +246,25 @@ void ProjectFolderController::activate(const QString &path, const Composed &comp
     emit problemsChanged();
 }
 
+bool ProjectFolderController::activateRecovered(const QString &path, const Composed &composed)
+{
+    activate(path, composed);
+    const ProjectFileController::FolderCapture capture = m_file->captureFolder();
+    QJsonObject doc = capture.project->toJson(true);
+    if (!capture.guides.isEmpty())
+        doc.insert(QStringLiteral("guides"), capture.guides);
+    const FileMap files = splitProject(doc, m_path);
+    FileMap replaced;
+    for (auto it = m_known.constBegin(); it != m_known.constEnd(); ++it) {
+        if (files.value(it.key()) != it.value())
+            replaced.insert(it.key(), it.value());
+    }
+    if (replaced.isEmpty())
+        return false;
+    writeProjectFolderRaw(conflictDir(), replaced);
+    return true;
+}
+
 void ProjectFolderController::close()
 {
     if (!active())
