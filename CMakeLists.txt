@@ -903,6 +903,8 @@ add_library(driftprocedural ${DRIFT_LIB_TYPE}
     src/engine/procedural/ProceduralMesh.h
     src/engine/procedural/ProceduralGeometry.h
     src/engine/procedural/ProceduralGeometry.cpp
+    src/engine/procedural/ProceduralClones.h
+    src/engine/procedural/ProceduralClones.cpp
     src/engine/procedural/ProceduralAssetSet.h
     src/engine/procedural/ProceduralScene.h
     src/engine/procedural/ProceduralEvaluator.h

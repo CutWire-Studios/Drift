@@ -766,6 +766,7 @@ private slots:
     void matcapMaterial();
     void wireframeMaterial();
     void instancedMaterialNormals();
+    void clonesLandWhereTheyShould();
     void entryTransform_data();
     void entryTransform();
     void entryTransformUploadsNothing();
@@ -2419,6 +2420,30 @@ void TestProceduralRender::instancedMaterialNormals()
         const QString why = pixelError(picture, QPoint(x, 45), {white, white, white, 255}, 4);
         QVERIFY2(why.isEmpty(), qPrintable(why));
     }
+}
+
+void TestProceduralRender::clonesLandWhereTheyShould()
+{
+    // Three by two on the canvas, then the ones a falloff reaches go down by 10 and a ring of four.
+    Stage stage;
+    play(stage, R"(
+        local tile = geo.box(8, 8, 2)
+        local tiles = clone.grid({3, 2, 1}, {30, 30, 1})
+        tiles = clone.plain(tiles, {position = {0, 10, 0}, weight = field.linear(tiles, {0, 0, 0}, {30, 0, 0})})
+        scene:add(tile:copy():instances(tiles), "drift.unlit", {baseColor = {1, 0, 0}}, {transform = mat.translate(45, 45, 0)})
+        -- Longer outward than across.
+        local bar = geo.box(12, 4, 2)
+        scene:add(bar:instances(clone.radial(4, 20)), "drift.unlit", {baseColor = {0, 0, 1}}, {transform = mat.translate(125, 45, 0)})
+    )");
+    const QImage picture = stage.render().color;
+    for (const QPoint at : {QPoint(15, 30), QPoint(45, 30), QPoint(75, 40), QPoint(15, 60), QPoint(45, 60), QPoint(75, 70)})
+        VERIFY_PIXEL(picture, at, 255, 0, 0, 255);
+    for (const QPoint at : {QPoint(30, 30), QPoint(75, 30), QPoint(45, 45), QPoint(75, 60)})
+        VERIFY_PIXEL(picture, at, 0, 0, 0, 0);
+    for (const QPoint at : {QPoint(145, 45), QPoint(149, 45), QPoint(125, 65), QPoint(125, 69), QPoint(105, 45), QPoint(125, 21)})
+        VERIFY_PIXEL(picture, at, 0, 0, 255, 255);
+    for (const QPoint at : {QPoint(125, 45), QPoint(145, 49), QPoint(129, 65)})
+        VERIFY_PIXEL(picture, at, 0, 0, 0, 0);
 }
 
 void TestProceduralRender::entryTransform_data()

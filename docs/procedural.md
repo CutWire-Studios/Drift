@@ -231,7 +231,7 @@ Lua 5.4, sandboxed. Available libraries: base, `table`, `string`, `math`, `utf8`
 | `canvas` | `{w, h}`, the project size in pixels |
 | `camera` | read-only: `eye`, `right`, `up`, `forward` (vec3 tables), `fov` (radians, vertical), `near`, `far`, `view`, `proj` (`mat`). It is the Camera clip covering the procedural clip, or the default flat 2D camera |
 | `scene` | the output; see below |
-| `geo`, `buf`, `mat`, `noise`, `rand` | the libraries below |
+| `geo`, `buf`, `mat`, `noise`, `rand`, `clone`, `field` | the libraries below |
 
 Reading anything from `camera` marks the scene as camera-dependent: it is re-evaluated when the camera moves. In the same way reading `time` or `frame`, by whatever route, marks it as time-dependent. A script that touches neither is evaluated once per set of parameter values and used for every frame; shaders still get `u_time`. Listing the globals, or giving `_G` a metatable, counts as reading both. `evaluate_procedural` reports `cameraRead` and `timeRead`.
 
@@ -259,12 +259,87 @@ Lines draw as 1 px GL lines and points as GL points (set `gl_PointSize` in the v
 | `m:set(name, buf)` | `"position"` (vec3), `"normal"` (vec3), `"uv"` (vec2), `"color"` (vec4), or a custom attribute name (float, vec2, vec3 or vec4; up to 8 per mesh). The buffer length must equal the vertex count |
 | `m:get(name)` | a copy as a buffer, or `nil` when the mesh has none |
 | `m:displace(spec, amount)` | moves each vertex along its normal by `noise * amount`. `spec` is a frequency number or `{freq=, octaves=, offset={x,y,z}, kind="perlin"\|"simplex"}` |
+| `m:twist(angle, options)`, `m:taper(scale, options)`, `m:bend(angle, options)` | see [deformers](#deformers) |
 | `m:recomputeNormals()` | smooth normals; vertices that share a position are welded for shading |
 | `m:bounds()` | `min, max` as two vec3 tables, or `nil` when empty |
-| `m:instances(buf)` | draws the mesh once per element: a mat4 buffer, or a vec4 buffer of `(x, y, z, uniformScale)`. Without an argument returns the instance count |
+| `m:instances(buf)` | draws the mesh once per element: a mat4 buffer, for example from [`clone`](#clone-layouts-and-effectors), or a vec4 buffer of `(x, y, z, uniformScale)`. Without an argument returns the instance count. An empty buffer removes the instances, so the mesh is drawn once |
 | `m:copy()` | independent copy |
 | `m:count()` | vertex count, triangle (or line) count |
 | `m:topology()` | `"triangles"`, `"lines"` or `"points"`. `m:recomputeNormals()` is an error on the last two |
+
+### Deformers
+
+Mesh methods that bend the mesh itself. Like the others they change it in place. Normals follow, and hard edges stay hard. Only vertices move, so the mesh needs enough of them along the axis: `geo.box(80, 400, 80, 1, 40, 1)`, not `geo.box(80, 400, 80)`.
+
+| call | effect |
+|---|---|
+| `m:twist(angle, options)` | turns the mesh about the axis, from nothing at `from` to `angle` at `to` |
+| `m:taper(scale, options)` | scales it across the axis, from 1 at `from` to `scale` (0 or more) at `to` |
+| `m:bend(angle, options)` | bends it into an arc of `angle`, keeping its length. The `from` end stays where it is |
+
+`options` is a table or nothing, and an unknown key is an error:
+
+- `axis`: `"x"`, `"y"` (default) or `"z"`, through the mesh's origin.
+- `from`, `to`: where along the axis the effect begins and ends. The default is the whole mesh, from its smallest coordinate to its largest. Swap them to hold the other end: for Y, `from` is the top of the mesh unless you do. Beyond them the mesh carries on rigidly.
+- `direction` (`bend` only): the side it bends to, in radians about the axis. 0 is +X (+Y for the X axis), a quarter turn is +Z (+Y for the Z axis).
+
+To deform only part of a mesh, mix the positions with a [falloff](#field-falloffs): `m:set("position", still:lerp(m:get("position"), weights))`, then `m:recomputeNormals()`. On a mesh with instances a deformer changes the mesh inside each of them.
+
+```lua
+local stem = geo.cylinder(12, 400, 16, 40)
+stem:taper(0.3, {from = 200, to = -200}):bend(math.sin(time) * 0.6, {from = 200, to = -200})
+```
+
+### `clone`: layouts and effectors
+
+A layout makes a mat4 buffer, one matrix per clone. Effectors move the clones of such a buffer. `m:instances(buffer)` draws them. All of it runs in C++: 10,000 clones with several effectors take a few milliseconds.
+
+```lua
+local g = clone.grid({100, 100, 1}, {30, 30, 30})
+g = clone.noise(g, {position = {0, 0, 80}, freq = 0.004, offset = {0, 0, time}})
+g = clone.random(g, {rotation = {3, 3, 3}, scale = 0.4, seed = seed})
+local near = field.sphere(g, {math.cos(time) * 600, 0, 0}, 500)
+g = clone.plain(g, {position = {0, 0, -200}, scale = 1, weight = near})
+scene:add(geo.box(16, 16, 16):instances(g), "drift.clay", nil, {transform = mat.translate(canvas.w / 2, canvas.h / 2, 0)})
+```
+
+**Layouts** are laid out about the origin; place the group with the `transform` of `scene:add`. There is always at least one clone.
+
+| call | result |
+|---|---|
+| `clone.grid({nx, ny, nz}, {dx, dy, dz})` | a centred grid with that spacing. X runs fastest, then Y, then Z |
+| `clone.linear(n, {dx, dy, dz})` | a row that starts at the origin |
+| `clone.radial(n, radius, options)` | a ring in the XY plane, facing the viewer. `start` 0 and `sweep` a full turn, in radians, clockwise on screen from +X. The clones divide the sweep into `n`, so the last one stops short of its end. `align` (default `true`) turns each clone's +X outward |
+| `clone.surface(mesh, n, options)` | random places on a triangle mesh, evenly over its area. `align` (default `true`) points each clone's top (-Y) away from the surface. `seed` (default 0) picks the places. Raising `n` leaves the earlier clones where they are. Scatter on the still mesh: places on one that changes shape jump about |
+| `clone.path(points, n, options)` | evenly spaced along the line through `points` (a vec3 buffer or a table of vec3). `align` (default `true`) turns each clone's +X along the path without rolling. `closed` joins the end to the start. `offset` moves the clones on by a fraction of the path; they stop at its end, or start again with `loop = true` or `closed` |
+| `clone.points(points)` | one clone at each point, for example `mesh:get("position")` |
+| `clone.nest(outer, inner)` | every clone of `inner` inside every clone of `outer`; either may be a single `mat` |
+
+**Effectors** take a mat4 buffer and options, and return a new buffer. They share these options:
+
+- `position` (vec3), `rotation` (vec3, radians) and `scale` (a number for all axes or a vec3): how far to move, turn and grow a clone. A `scale` of 0.5 is half as large again and -1 is nothing; a clone never gets smaller than that.
+- `weight`: a number, or a float buffer with one number per clone, such as a [falloff](#field-falloffs). Default 1.
+
+The change is made in the clone's own space, move first, then turn (as `mat.rotate` does), then scale: `position = {50, 0, 0}` moves the clones of an aligned ring outward, and a clone that an earlier effector shrank moves less.
+
+| call | how much of `position`, `rotation` and `scale` a clone gets |
+|---|---|
+| `clone.plain(b, options)` | all of it |
+| `clone.step(b, options)` | none for the first clone, all for the last, evenly in between |
+| `clone.random(b, options)` | a random share from -1 to 1 for each axis. `seed` (default 0) as for `rand.new`; use the global `seed` to make clips differ. A clone keeps its numbers when the count changes |
+| `clone.noise(b, options)` | smooth noise, about -1 to 1, at the clone's place, so neighbours move alike. `freq` (default 0.01, bumps about 100 px apart), `octaves` 1 to 8 (default 1), `offset` (vec3; use `time` in it), `kind` `"perlin"` or `"simplex"` (which has no octaves) |
+
+### `field`: falloffs
+
+Each takes a vec3 or mat4 buffer (then the places of the clones) and returns a float buffer of weights from 0 to 1.
+
+| call | weight |
+|---|---|
+| `field.sphere(b, center, radius, options)` | 1 at the centre, 0 from `radius` on |
+| `field.box(b, center, {w, h, d}, options)` | 1 at the centre, 0 from the faces on |
+| `field.linear(b, from, to, options)` | 0 up to `from`, 1 past `to`, across the plane between the two points |
+
+`smooth` (default `true`) eases the slope at both ends. `inner` (0 to 1, sphere and box) is the part of the size that keeps the full weight. Turn a field inside out with `w:mul(-1):add(1)`, combine two with `a:mul(b)`.
 
 ### Buffers (`buf`)
 
@@ -438,9 +513,9 @@ The same inputs must give the same scene, because frames are cached, evaluated o
 
 A script that reads `time` or `frame` runs every frame, on the compositor thread, within 250 ms in preview. One that does not runs once, and again when a parameter or, if it reads it, the camera changes: leave `time` out of a still scene, or animate it in the shader with `u_time`.
 
-- Prefer bulk native operations to loops: `buf:mul`, `buf:add`, `buf:lerp`, `buf:noise`, `m:displace`, `m:transform`, `m:instances`, `geo.merge`. They run in C++.
+- Prefer bulk native operations to loops: `buf:mul`, `buf:add`, `buf:lerp`, `buf:noise`, `m:displace`, `m:transform`, `m:instances`, `geo.merge`, and everything in `clone` and `field`. They run in C++.
 - `buf:map(fn)` and per-element Lua loops call back into the interpreter for every element. They are fine for hundreds of elements and a trap for hundreds of thousands. When you need per-element variation, build a float buffer with `:noise` or arithmetic and use it as a mask, or move the variation into the shader (a custom per-vertex attribute via `m:set`, and the time in `u_time`).
-- Draw many copies of one mesh with `m:instances(...)` rather than `geo.merge` of copies: instances share one vertex buffer and count against a much larger budget.
+- Draw many copies of one mesh with `m:instances(...)` rather than `geo.merge` of copies: instances share one vertex buffer and count against a much larger budget. Laying out the clones is cheap; what costs is drawing them, so 10,000 of them want a mesh of tens of triangles. When the clones move, the mesh is hashed and uploaded with them, one more reason to keep it small.
 - In a script that reads `time`, expensive work that does not depend on it is still redone each frame; keep resolutions modest (a 24 x 12 sphere is usually enough) and let the shader do the shading.
 - GPU buffers are cached by mesh content, so a mesh that is identical from one frame to the next costs nothing to upload. Move it with the `transform` of `scene:add` rather than `m:transform`, which rewrites, hashes and uploads every vertex.
 - Every pass draws its entries again, and every shadow light draws all casters again. Give targets a `scale` of 0.5 or 0.25 where you can, `depth = false` to targets that only hold post-processing, and list only what a reflection needs.

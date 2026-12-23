@@ -22,7 +22,7 @@ struct GeometryLimits
     const ProceduralAssetSet *assets = nullptr;
 };
 
-// Adds geo, buf, mat, noise and rand to the state's globals and attaches `limits` (must outlive the state).
+// Adds geo, buf, mat, noise, rand, clone and field to the state's globals and attaches `limits` (must outlive the state).
 void registerProceduralGeometry(lua_State *L, GeometryLimits *limits);
 
 // Reads a mesh/mat userdata from the Lua stack; null/false if the value is not one. The mesh pointer
@@ -41,5 +41,16 @@ void pushProceduralVec3(lua_State *L, float x, float y, float z);
 void checkProceduralVertices(lua_State *L, std::size_t count);
 // Counts memory the scene keeps against the native budget; an overflow aborts the evaluation.
 void chargeProceduralBytes(lua_State *L, std::size_t bytes);
+// The same for `count` clones, and for elements a native operation is about to visit.
+void checkProceduralInstances(lua_State *L, std::size_t count);
+void addProceduralWork(lua_State *L, std::size_t count);
+// The buffer at `idx`, null if it is not one.
+const ProceduralBuffer *toProceduralBuffer(lua_State *L, int idx);
+// Pushes a zeroed buffer, counted against the budgets.
+ProceduralBuffer &newProceduralBuffer(lua_State *L, BufferKind kind, std::size_t count);
+// The mesh userdata at `idx` for changing its values in place, cloned first if anything shares its data.
+ProceduralMesh &writableProceduralMesh(lua_State *L, int idx);
+// Column-major, as mat.rotate has it.
+void proceduralRotation(float rx, float ry, float rz, float out[16]);
 
 } // namespace drift

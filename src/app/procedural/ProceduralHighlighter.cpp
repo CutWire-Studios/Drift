@@ -18,7 +18,7 @@ const QSet<QString> &luaKeywords()
 const QSet<QString> &luaBuiltins()
 {
     static const QSet<QString> set{
-        "geo", "mat", "buf", "noise", "rand", "scene", "camera", "params", "time", "frame", "seed", "canvas",
+        "geo", "mat", "buf", "noise", "rand", "clone", "field", "scene", "camera", "params", "time", "frame", "seed", "canvas",
         "print", "math", "string", "table", "utf8", "pairs", "ipairs", "type", "tostring", "tonumber", "select",
         "error", "assert", "pcall", "next", "unpack"};
     return set;

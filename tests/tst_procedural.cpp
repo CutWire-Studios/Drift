@@ -15,7 +15,7 @@ using namespace drift;
 
 namespace {
 
-ProceduralScene run(const char *source, ProceduralBudgets budgets = ProceduralBudgets::forPlatform(),
+ProceduralScene run(const std::string &source, ProceduralBudgets budgets = ProceduralBudgets::forPlatform(),
                     const ProceduralParams &params = {}, double t = 0.0, std::int64_t seed = 1,
                     const ProceduralCameraInput &camera = {})
 {
@@ -35,6 +35,19 @@ bool sameMesh(const ProceduralMesh &a, const ProceduralMesh &b)
     return a.position == b.position && a.normal == b.normal && a.uv == b.uv && a.indices == b.indices
         && a.instances == b.instances;
 }
+
+// Asserts for the clones in a buffer: where clone `i` is, and where its axis `a` (1 to 3) points.
+const std::string kCloneHelpers = R"(
+    local function near(a, b) return math.abs(a - b) < 1e-4 end
+    local function at(b, i, x, y, z)
+        local e = b[i]
+        assert(near(e[13], x) and near(e[14], y) and near(e[15], z), i .. ": " .. e[13] .. " " .. e[14] .. " " .. e[15])
+    end
+    local function axis(b, i, a, x, y, z)
+        local e, k = b[i], a * 4 - 3
+        assert(near(e[k], x) and near(e[k + 1], y) and near(e[k + 2], z), i .. ": " .. e[k] .. " " .. e[k + 1] .. " " .. e[k + 2])
+    end
+)";
 
 // Triangles whose corners' normals are not close to the way the triangle faces.
 int foldedTriangles(const ProceduralMesh &m)
@@ -403,6 +416,363 @@ private slots:
         const ProceduralMesh &cylinder = *s.meshes[1].mesh;
         QCOMPARE(cylinder.vertexCount(), size_t(13 * 5 + 2 * 13));
         QVERIFY(foldedTriangles(cylinder) == 0);
+    }
+
+    void cloneLayouts()
+    {
+        const ProceduralScene s = run(kCloneHelpers + R"(
+            local g = clone.grid({2, 3, 2}, {10, 20, 30})
+            assert(#g == 12 and g:kind() == "mat4")
+            at(g, 1, -5, -20, -15); at(g, 2, 5, -20, -15); at(g, 3, -5, 0, -15); at(g, 12, 5, 20, 15)
+
+            local l = clone.linear(3, {10, -5, 1})
+            assert(#l == 3)
+            at(l, 1, 0, 0, 0); at(l, 3, 20, -10, 2)
+
+            local r = clone.radial(4, 100)
+            at(r, 1, 100, 0, 0); at(r, 2, 0, 100, 0); at(r, 3, -100, 0, 0); at(r, 4, 0, -100, 0)
+            axis(r, 2, 1, 0, 1, 0); axis(r, 2, 3, 0, 0, 1)
+            r = clone.radial(2, 10, {start = math.pi / 2, sweep = math.pi, align = false})
+            at(r, 1, 0, 10, 0); at(r, 2, -10, 0, 0); axis(r, 2, 1, 1, 0, 0)
+
+            local p = clone.points(geo.grid(10, 10):get("position"))
+            assert(#p == 4)
+            at(p, 1, -5, -5, 0)
+            at(clone.points({{1, 2, 3}}), 1, 1, 2, 3)
+
+            local n = clone.nest(clone.linear(2, {100, 0, 0}), clone.linear(3, {0, 10, 0}))
+            assert(#n == 6)
+            at(n, 2, 0, 10, 0); at(n, 4, 100, 0, 0); at(n, 6, 100, 20, 0)
+            at(clone.nest(mat.scale(2), clone.linear(2, {5, 0, 0})), 2, 10, 0, 0)
+            at(clone.nest(clone.linear(2, {5, 0, 0}), mat.translate(0, 1, 0)), 2, 5, 1, 0)
+        )");
+        QVERIFY2(s.ok(), qPrintable(errorsOf(s)));
+    }
+
+    void clonesAlongAPath()
+    {
+        const ProceduralScene s = run(kCloneHelpers + R"(
+            local corner = {{0, 0, 0}, {100, 0, 0}, {100, 100, 0}}
+            local p = clone.path(corner, 5)
+            at(p, 1, 0, 0, 0); at(p, 2, 50, 0, 0); at(p, 3, 100, 0, 0); at(p, 4, 100, 50, 0); at(p, 5, 100, 100, 0)
+            axis(p, 2, 1, 1, 0, 0); axis(p, 4, 1, 0, 1, 0); axis(p, 4, 2, -1, 0, 0); axis(p, 4, 3, 0, 0, 1)
+            axis(clone.path(buf.from(corner), 5, {align = false}), 4, 1, 1, 0, 0)
+            at(clone.path(corner, 1), 1, 0, 0, 0)
+
+            -- Nothing rolls over on a path that turns back.
+            local back = clone.path({{100, 0, 0}, {0, 0, 0}}, 2)
+            axis(back, 1, 1, -1, 0, 0); axis(back, 1, 3, 0, 0, 1)
+
+            local square = {{0, 0, 0}, {100, 0, 0}, {100, 100, 0}, {0, 100, 0}}
+            p = clone.path(square, 4, {closed = true, offset = 0.125})
+            at(p, 1, 50, 0, 0); at(p, 2, 100, 50, 0); at(p, 3, 50, 100, 0); at(p, 4, 0, 50, 0)
+
+            local line = {{0, 0, 0}, {100, 0, 0}}
+            p = clone.path(line, 4, {loop = true, offset = 0.9})
+            at(p, 1, 90, 0, 0); at(p, 2, 15, 0, 0); at(p, 3, 40, 0, 0); at(p, 4, 65, 0, 0)
+            p = clone.path(line, 3, {offset = 0.5})
+            at(p, 1, 50, 0, 0); at(p, 2, 100, 0, 0); at(p, 3, 100, 0, 0)
+
+            -- Repeated points, at the start and all the way.
+            p = clone.path({{0, 0, 0}, {0, 0, 0}, {0, 100, 0}}, 2)
+            at(p, 2, 0, 100, 0); axis(p, 1, 1, 0, 1, 0)
+            at(clone.path({{7, 0, 0}, {7, 0, 0}}, 3), 3, 7, 0, 0)
+        )");
+        QVERIFY2(s.ok(), qPrintable(errorsOf(s)));
+    }
+
+    void clonesOnASurface()
+    {
+        const ProceduralScene s = run(kCloneHelpers + R"(
+            -- The clone's top (-Y) points away from the surface, on every side of a box.
+            local many = clone.surface(geo.box(2, 2, 2), 600, {seed = 4})
+            local sides = {}
+            for i = 1, #many do
+                local e = many[i]
+                assert(near(e[5] * e[13] + e[6] * e[14] + e[7] * e[15], -1), i)
+                for a = 13, 15 do assert(math.abs(e[a]) < 1.0001) end
+                local side = string.format("%.0f %.0f %.0f", e[5], e[6], e[7])
+                sides[side] = (sides[side] or 0) + 1
+            end
+            local seen = 0
+            for _, n in pairs(sides) do seen = seen + 1; assert(n > 60 and n < 140, n) end
+            assert(seen == 6)
+            axis(clone.surface(geo.box(2, 2, 2), 1, {align = false}), 1, 2, 0, 1, 0)
+
+            -- More clones leave the ones there where they are.
+            local few = clone.surface(geo.box(2, 2, 2), 10, {seed = 4})
+            for i = 1, 10 do for k = 1, 16 do assert(few[i][k] == many[i][k]) end end
+            assert(clone.surface(geo.box(2, 2, 2), 1, {seed = 5})[1][13] ~= few[1][13])
+
+            -- Even over the area: the small sheet has a hundredth of it.
+            local sheets = geo.merge(geo.grid(100, 100, 3, 3), geo.grid(10, 10, 9, 9):transform(mat.translate(0, 0, 500)))
+            local all, small = clone.surface(sheets, 10000), 0
+            for i = 1, #all do small = small + (all[i][15] == 500 and 1 or 0) end
+            assert(small > 60 and small < 145, small)
+
+            at(clone.surface(geo.box(0, 0, 0), 3), 3, 0, 0, 0)
+        )");
+        QVERIFY2(s.ok(), qPrintable(errorsOf(s)));
+    }
+
+    void falloffs()
+    {
+        const ProceduralScene s = run(kCloneHelpers + R"(
+            local p = buf.from({{0, 0, 0}, {50, 0, 0}, {75, 0, 0}, {100, 0, 0}, {500, 0, 0}})
+            local function is(b, ...)
+                assert(b:kind() == "float" and #b == 5)
+                for i, v in ipairs({...}) do assert(near(b[i], v), i .. ": " .. b[i]) end
+            end
+            is(field.sphere(p, {0, 0, 0}, 100, {smooth = false}), 1, 0.5, 0.25, 0, 0)
+            is(field.sphere(p, {0, 0, 0}, 100), 1, 0.5, 0.15625, 0, 0)
+            is(field.sphere(p, {0, 0, 0}, 100, {inner = 0.5, smooth = false}), 1, 1, 0.5, 0, 0)
+            is(field.sphere(p, {0, 0, 0}, 100, {inner = 1}), 1, 1, 1, 1, 0)
+            is(field.sphere(p, {0, 0, 0}, 0), 0, 0, 0, 0, 0)
+            is(field.box(p, {0, 0, 0}, {200, 10, 10}, {smooth = false}), 1, 0.5, 0.25, 0, 0)
+            is(field.box(p, {0, 2.5, 0}, {200, 10, 10}, {smooth = false}), 0.5, 0.5, 0.25, 0, 0)
+            is(field.box(p, {0, 0, 0}, {200, 0, 10}), 0, 0, 0, 0, 0)
+            is(field.linear(p, {0, 0, 0}, {100, 0, 0}, {smooth = false}), 0, 0.5, 0.75, 1, 1)
+            is(field.linear(p, {100, 0, 0}, {0, 0, 0}, {smooth = false}), 1, 0.5, 0.25, 0, 0)
+            is(field.linear(p, {1, 0, 0}, {1, 0, 0}), 0, 0, 0, 0, 0)
+            is(field.sphere(clone.points(p), {0, 0, 0}, 100, {smooth = false}), 1, 0.5, 0.25, 0, 0)
+        )");
+        QVERIFY2(s.ok(), qPrintable(errorsOf(s)));
+    }
+
+    void effectors()
+    {
+        const ProceduralScene s = run(kCloneHelpers + R"(
+            local function same(a, b, eps)
+                assert(#a == #b)
+                for i = 1, #a do for k = 1, 16 do
+                    assert(math.abs(a[i][k] - b[i][k]) <= (eps or 0), i .. "/" .. k .. ": " .. a[i][k] .. " " .. b[i][k])
+                end end
+            end
+            local one = clone.points({{0, 0, 0}})
+            local e = clone.plain(one, {position = {10, 0, 0}, rotation = {0.3, 0.4, 0.5}, scale = {1, 0.5, -0.5}})
+            same(e, buf.from({mat.translate(10, 0, 0) * mat.rotate(0.3, 0.4, 0.5) * mat.scale(2, 1.5, 0.5)}), 1e-5)
+            e = clone.plain(one, {position = {10, 0, 0}, rotation = {0, 0, math.pi / 2}, scale = 1, weight = 0.5})
+            same(e, buf.from({mat.translate(5, 0, 0) * mat.rotate(0, 0, math.pi / 4) * mat.scale(1.5)}), 1e-5)
+            same(clone.plain(one, {scale = -3}), buf.from({mat.scale(0)}))
+            same(clone.plain(one), one)
+
+            -- In each clone's own space: outward for a ring.
+            local ring = clone.plain(clone.radial(4, 100), {position = {10, 0, 0}})
+            at(ring, 1, 110, 0, 0); at(ring, 2, 0, 110, 0); at(ring, 3, -110, 0, 0)
+
+            local row = clone.linear(5, {10, 0, 0})
+            local up = clone.step(row, {position = {0, 8, 0}, scale = -1})
+            for i = 1, 5 do at(up, i, (i - 1) * 10, (i - 1) * 2, 0); assert(near(up[i][1], 1 - (i - 1) / 4)) end
+            at(row, 5, 40, 0, 0) -- the input stays
+            same(clone.step(one, {position = {1, 1, 1}}), one)
+            at(clone.plain(row, {position = {0, 1, 0}, weight = buf.from({0, 1, 2, 3, 4})}), 4, 30, 3, 0)
+
+            -- Fixed for good: a saved scene depends on these numbers.
+            local r = clone.random(clone.linear(10000, {0, 0, 0}), {position = {1, 1, 1}, seed = 7})
+            assert(near(clone.random(one, {position = {1, 0, 0}})[1][13], 0.3048970))
+            assert(near(r[4][14], -0.0372307) and near(r[10000][15], 0.4052915))
+            local sum, low, high = 0, 1, -1
+            for i = 1, #r do local x = r[i][13]; sum, low, high = sum + x, math.min(low, x), math.max(high, x) end
+            assert(math.abs(sum / #r) < 0.03 and low >= -1 and low < -0.99 and high <= 1 and high > 0.99)
+            local part = clone.random(clone.linear(10, {0, 0, 0}), {position = {1, 1, 1}, seed = 7})
+            same(part, r:slice(1, 10))
+            assert(clone.random(row, {position = {1, 1, 1}, seed = 8})[1][13] ~= r[1][13])
+            same(clone.random(row, {position = {9, 9, 9}, rotation = {1, 1, 1}, scale = 1, weight = 0}), row)
+            local even = clone.random(row, {scale = 0.5})
+            assert(even[2][1] == even[2][6] and even[2][1] == even[2][11] and even[2][1] ~= even[3][1])
+            local uneven = clone.random(row, {scale = {0.5, 0.5, 0.5}})
+            assert(uneven[2][1] ~= uneven[2][6])
+
+            local g = clone.grid({3, 1, 1}, {100, 100, 100})
+            local waves = clone.noise(g, {position = {40, 0, 0}, freq = 0.01, octaves = 2, offset = {0, 0, 5}})
+            for i = 1, 3 do
+                local x = (i - 2) * 100
+                at(waves, i, x + 40 * noise.fbm(x * 0.01 + 31.416, 17.853, 52.247, 2), 0, 0)
+                assert(waves[i][13] ~= x) -- though the spacing is a whole number of cells
+            end
+            waves = clone.noise(g, {position = {40, 0, 0}, freq = 0.01, kind = "simplex"})
+            at(waves, 3, 100 + 40 * noise.simplex(32.416, 17.853, 47.247), 0, 0)
+        )");
+        QVERIFY2(s.ok(), qPrintable(errorsOf(s)));
+    }
+
+    void deformers()
+    {
+        const ProceduralScene s = run(kCloneHelpers + R"(
+            local function is(mesh, ...)
+                local p = mesh:get("position")
+                for i, v in ipairs({...}) do
+                    for a = 1, 3 do assert(math.abs(p[i][a] - v[a]) < 1e-3, i .. "/" .. a .. ": " .. p[i][a]) end
+                end
+            end
+            local pi = math.pi
+            local function posts() return geo.points(buf.from({{1, -5, 0}, {1, 5, 0}, {1, 0, 0}})) end
+            is(posts():twist(pi), {1, -5, 0}, {-1, 5, 0}, {0, 0, -1})
+            is(posts():twist(pi, {from = 5, to = -5}), {-1, -5, 0}, {1, 5, 0}, {0, 0, -1})
+            is(posts():twist(pi, {from = -5, to = 0}), {1, -5, 0}, {-1, 5, 0}, {-1, 0, 0})
+            is(geo.points(buf.from({{0, 1, 0}, {10, 1, 0}})):twist(pi / 2, {axis = "x"}), {0, 1, 0}, {10, 0, 1})
+            is(posts():taper(0.5), {1, -5, 0}, {0.5, 5, 0}, {0.75, 0, 0})
+            is(posts():taper(0), {1, -5, 0}, {0, 5, 0}, {0.5, 0, 0})
+            is(posts():taper(3, {axis = "z"}), {1, -5, 0}, {1, 5, 0}) -- flat along z: nothing to taper
+
+            local r = 100 / (pi / 2)
+            local function bar() return geo.points(buf.from({{0, 0, 0}, {0, 100, 0}, {10, 100, 0}, {0, 150, 0}})) end
+            local span = {from = 0, to = 100}
+            is(bar():bend(pi / 2, span), {0, 0, 0}, {r, r, 0}, {r, r - 10, 0}, {r + 50, r, 0})
+            is(bar():bend(0, span), {0, 0, 0}, {0, 100, 0}, {10, 100, 0}, {0, 150, 0})
+            is(bar():bend(1e-5, span), {0, 0, 0}, {0.0005, 100, 0}, {10, 100, 0}, {0.001, 150, 0})
+            is(bar():bend(pi / 2, {from = 0, to = 100, direction = pi / 2}), {0, 0, 0}, {0, r, r})
+            is(bar():bend(pi / 2, {from = 100, to = 0}), {r, 100 - r, 0}, {0, 100, 0}, {10, 100, 0}, {0, 150, 0})
+            is(geo.points(buf.from({{0, 0, 0}, {0, 0, 100}})):bend(pi / 2, {axis = "z"}), {0, 0, 0}, {r, 0, r})
+
+            local box = geo.box(1, 1, 1)
+            local kept = box:copy()
+            box:twist(1):bend(1):taper(0.5)
+            assert(kept:get("position")[1][1] == geo.box(1, 1, 1):get("position")[1][1])
+
+            local function column() return geo.box(20, 100, 30, 8, 64, 8) end
+            scene:add(column():twist(2), "a")
+            scene:add(column():taper(0.3), "a")
+            scene:add(column():taper(2, {from = 50, to = -50}), "a")
+            scene:add(column():bend(1.5), "a")
+            scene:add(column():bend(1.5, {from = 30, to = -20, direction = 0.7}), "a")
+            scene:add(geo.box(100, 20, 30, 64, 8, 8):bend(-2, {axis = "x"}), "a")
+            scene:add(geo.box(20, 30, 100, 8, 8, 64):twist(-2, {axis = "z"}), "a")
+        )");
+        QVERIFY2(s.ok(), qPrintable(errorsOf(s)));
+        for (size_t i = 0; i < s.meshes.size(); ++i)
+            QVERIFY2(foldedTriangles(*s.meshes[i].mesh) == 0,
+                     qPrintable(QString("mesh %1: %2").arg(i).arg(foldedTriangles(*s.meshes[i].mesh))));
+    }
+
+    void cloneErrors_data()
+    {
+        QTest::addColumn<QString>("source");
+        QTest::addColumn<QString>("expected");
+        const auto row = [](const char *source, const char *expected) { QTest::newRow(source) << source << expected; };
+        row("clone.grid({2, 2}, {1, 1, 1})", "#1 to 'grid' (must be a {x, y, z} vector");
+        row("clone.grid({2, 2.5, 1}, {1, 1, 1})", "whole numbers of at least 1");
+        row("clone.grid({2, 0, 1}, {1, 1, 1})", "whole numbers of at least 1");
+        row("clone.grid({2, 2, 1}, {1, 0/0, 1})", "#2 to 'grid'");
+        row("clone.linear(0, {1, 0, 0})", "at least 1 clone");
+        row("clone.linear(-1, {1, 0, 0})", "at least 1 clone");
+        row("clone.linear(2.5, {1, 0, 0})", "no integer representation");
+        row("clone.radial(4, 1/0)", "must be finite");
+        row("clone.radial(4, 1, {angle = 1})", "clone.radial: unknown option 'angle'");
+        row("clone.radial(4, 1, {start = 'x'})", "clone.radial: 'start' must be a finite number");
+        row("clone.radial(4, 1, {align = 1})", "clone.radial: 'align' must be true or false");
+        row("clone.radial(4, 1, 5)", "clone.radial: options must be a table, got number");
+        row("clone.points(buf.new('vec2', 4))", "vec3 buffer");
+        row("clone.points({{1, 2, 3}, {1, 2}})", "point 2 is not");
+        row("clone.surface(5, 3)", "must be a mesh");
+        row("clone.surface(geo.points(4), 3)", "with triangles");
+        row("clone.surface(geo.box(1, 1, 1):instances(clone.linear(2, {1, 0, 0})), 3)", "without instances");
+        row("clone.surface(geo.box(1, 1, 1), 3, {seed = 'a'})", "'seed' must be a number");
+        row("clone.path({{0, 0, 0}}, 3)", "at least two points");
+        row("clone.path({{0, 0, 0}, {1, 0, 0}}, 3, {offset = 0/0})", "'offset' must be a finite number");
+        row("clone.nest(clone.linear(2, {1, 0, 0}), 4)", "#2 to 'nest' (must be a mat4 buffer or a mat)");
+        row("clone.plain(buf.new('vec3', 2), {})", "must be a mat4 buffer");
+        row("clone.plain(buf.new('mat4', 2), {position = 5})", "clone.plain: 'position' must be a {x, y, z} vector");
+        row("clone.plain(buf.new('mat4', 2), {scale = 'big'})", "clone.plain: 'scale' must be a finite number or");
+        row("clone.plain(buf.new('mat4', 2), {weight = buf.new('float', 3)})", "'weight' has 3 elements for 2 clones");
+        row("clone.plain(buf.new('mat4', 2), {weight = buf.new('vec3', 2)})", "'weight' must be a number or a float buffer");
+        row("clone.plain(buf.new('mat4', 2), {seed = 2})", "unknown option 'seed'");
+        row("clone.noise(buf.new('mat4', 2), {octaves = 9})", "'octaves' must be a whole number from 1 to 8");
+        row("clone.noise(buf.new('mat4', 2), {kind = 'worley'})", "'kind' must be");
+        row("field.sphere(buf.new('float', 2), {0, 0, 0}, 1)", "vec3 or mat4 buffer");
+        row("field.sphere(buf.new('vec3', 2), {0, 0, 0}, -1)", "must not be negative");
+        row("field.sphere(buf.new('vec3', 2), {0, 0, 0}, 1, {inner = 2})", "'inner' must be between 0 and 1");
+        row("field.box(buf.new('vec3', 2), {0, 0, 0}, 5)", "#3 to 'box'");
+        row("field.linear(buf.new('vec3', 2), {0, 0, 0}, {1, 0, 0}, {inner = 0})", "field.linear: unknown option 'inner'");
+        row("geo.box(1, 1, 1):twist()", "number expected");
+        row("geo.box(1, 1, 1):twist(1, {axis = 'w'})", "twist: 'axis' must be");
+        row("geo.box(1, 1, 1):twist(1, {direction = 1})", "twist: unknown option 'direction'");
+        row("geo.box(1, 1, 1):taper(-1)", "must not be negative");
+        row("geo.box(1, 1, 1):bend(1, {from = 1/0})", "bend: 'from' must be a finite number");
+        row("geo.box(1, 1, 1, 0)", "must be between 1 and 10000");
+    }
+
+    void cloneErrors()
+    {
+        QFETCH(QString, source);
+        QFETCH(QString, expected);
+        expectError(source.toStdString(), expected.toUtf8().constData());
+    }
+
+    void cloneLimits()
+    {
+        ProceduralBudgets b = ProceduralBudgets::forPlatform();
+        b.maxInstances = 100;
+        QVERIFY(run("clone.grid({10, 10, 1}, {1, 1, 1})", b).ok());
+        for (const char *source :
+             {"clone.grid({11, 10, 1}, {1, 1, 1})", "clone.grid({1e30, 1e30, 1e30}, {1, 1, 1})", "clone.linear(101, {1, 0, 0})",
+              "clone.linear(math.maxinteger, {1, 0, 0})", "clone.radial(101, 1)", "clone.points(buf.new('vec3', 101))",
+              "clone.surface(geo.box(1, 1, 1), 101)", "clone.path({{0, 0, 0}, {1, 0, 0}}, 101)",
+              "local l = clone.linear(11, {1, 0, 0}) clone.nest(l, l)", "pcall(clone.linear, 101, {1, 0, 0})"})
+            expectError(source, "instance budget", b);
+
+        b = ProceduralBudgets::forPlatform();
+        b.maxWork = 2000;
+        expectError("local g = clone.linear(200, {1, 0, 0}) for i = 1, 20 do g = clone.random(g, {scale = 1}) end", "work budget", b);
+        expectError("clone.noise(clone.linear(200, {1, 0, 0}), {position = {1, 1, 1}, octaves = 4})", "work budget", b);
+        b.maxWork = 60;
+        expectError("local m = geo.box(1, 1, 1) m:twist(1):twist(1)", "work budget", b);
+
+        b = ProceduralBudgets::forPlatform();
+        b.nativeMemoryBytes = 64 * 1024;
+        expectError("local keep = {} for i = 1, 20 do keep[i] = clone.linear(100, {1, 0, 0}) end", "memory budget", b);
+    }
+
+    void clonesAreDeterministic()
+    {
+        const std::string source = R"(
+            local path = clone.path({{0, 0, 0}, {300, 40, 0}, {200, 300, 100}}, 200, {closed = true, offset = time})
+            local spread = clone.surface(geo.box(100, 200, 300, 3, 3, 3), 300, {seed = seed})
+            local all = clone.nest(mat.translate(5, 6, 7), spread)
+            all = clone.random(all, {position = {40, 50, 60}, scale = {0.5, 0.5, 0.5}, seed = seed + 1})
+            all = clone.noise(all, {position = {30, 30, 30}, freq = 0.013, octaves = 3, offset = {0, 0, time},
+                                    weight = field.sphere(all, {0, 0, 0}, 250, {inner = 0.2})})
+            scene:add(geo.box(4, 4, 4):instances(path), "a")
+            scene:add(geo.box(4, 4, 4):instances(all), "a")
+        )";
+        const std::string turning = source + "scene:add(geo.box(9, 90, 9, 1, 20, 1):twist(time):bend(1):taper(0.4)"
+                                             ":instances(clone.random(clone.radial(50, 80), {rotation = {1, 2, 3}})), 'a')";
+        const ProceduralScene first = run(turning, ProceduralBudgets::forPlatform(), {}, 0.25, 7);
+        QVERIFY2(first.ok(), qPrintable(errorsOf(first)));
+        std::atomic<int> differ{0};
+        std::vector<std::thread> threads;
+        for (int t = 0; t < 4; ++t) {
+            threads.emplace_back([&] {
+                for (int i = 0; i < 5; ++i) {
+                    const ProceduralScene again = run(turning, ProceduralBudgets::forPlatform(), {}, 0.25, 7);
+                    for (size_t m = 0; m < first.meshes.size(); ++m)
+                        differ += !again.ok() || !sameMesh(*first.meshes[m].mesh, *again.meshes[m].mesh);
+                }
+            });
+        }
+        for (std::thread &t : threads)
+            t.join();
+        QCOMPARE(differ.load(), 0);
+        QVERIFY(!sameMesh(*first.meshes[1].mesh, *run(source, ProceduralBudgets::forPlatform(), {}, 0.25, 8).meshes[1].mesh));
+
+        // No sine or cosine in here, so these are the bits on every machine.
+        QCOMPARE(proceduralMeshHash(*first.meshes[0].mesh), std::uint64_t(17391365787185281309ull));
+        QCOMPARE(proceduralMeshHash(*first.meshes[1].mesh), std::uint64_t(2598468399358827697ull));
+    }
+
+    void tenThousandAnimatedClones()
+    {
+        const ProceduralScene s = run(R"(
+            local g = clone.grid({100, 100, 1}, {20, 20, 20})
+            g = clone.noise(g, {position = {0, 0, 60}, rotation = {0.5, 0.5, 0}, freq = 0.004, octaves = 2, offset = {0, 0, time}})
+            g = clone.random(g, {position = {4, 4, 4}, rotation = {1, 1, 1}, scale = 0.4, seed = seed})
+            g = clone.step(g, {rotation = {0, 0, time}})
+            g = clone.plain(g, {position = {0, 0, -120}, scale = 1.5, weight = field.sphere(g, {0, 0, 0}, 500)})
+            scene:add(geo.sphere(8, 12, 8):instances(g), "a")
+        )", ProceduralBudgets::forPlatform(), {}, 0.5);
+        QVERIFY2(s.ok(), qPrintable(errorsOf(s)));
+        QCOMPARE(s.stats.instanceCount, size_t(10000));
+        qInfo("10,000 clones through 4 effectors: %.1f ms", s.stats.elapsedMs);
     }
 
     void mapIsCountedAgainstBudget()

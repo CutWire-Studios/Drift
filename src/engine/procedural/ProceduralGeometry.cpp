@@ -1,6 +1,7 @@
 #include "engine/procedural/ProceduralGeometry.h"
 
 #include "engine/procedural/LuaSandbox.h"
+#include "engine/procedural/ProceduralClones.h"
 
 #include <algorithm>
 #include <cctype>
@@ -1810,6 +1811,37 @@ void chargeProceduralBytes(lua_State *L, std::size_t bytes)
     chargeBytes(L, bytes);
 }
 
+void checkProceduralInstances(lua_State *L, std::size_t count)
+{
+    needInstances(L, count);
+}
+
+void addProceduralWork(lua_State *L, std::size_t count)
+{
+    addWork(L, count);
+}
+
+const ProceduralBuffer *toProceduralBuffer(lua_State *L, int idx)
+{
+    auto *ud = static_cast<BufUD *>(luaL_testudata(L, idx, kBufMT));
+    return ud ? &ud->buf : nullptr;
+}
+
+ProceduralBuffer &newProceduralBuffer(lua_State *L, BufferKind kind, std::size_t count)
+{
+    return newBuf(L, kind, count)->buf;
+}
+
+ProceduralMesh &writableProceduralMesh(lua_State *L, int idx)
+{
+    return writable(L, checkMesh(L, idx));
+}
+
+void proceduralRotation(float rx, float ry, float rz, float out[16])
+{
+    matEuler(rx, ry, rz, out);
+}
+
 void registerProceduralGeometry(lua_State *L, GeometryLimits *limits)
 {
     auto *state = static_cast<GeoState *>(lua_newuserdatauv(L, sizeof(GeoState), 0));
@@ -1824,6 +1856,7 @@ void registerProceduralGeometry(lua_State *L, GeometryLimits *limits)
     luaL_newmetatable(L, kMeshMT);
     lua_newtable(L);
     setFuncs(L, meshMethods);
+    setFuncs(L, kProceduralDeformers);
     lua_setfield(L, -2, "__index");
     lua_pushcfunction(L, meshGc);
     lua_setfield(L, -2, "__gc");
@@ -1899,6 +1932,8 @@ void registerProceduralGeometry(lua_State *L, GeometryLimits *limits)
     static const luaL_Reg randFuncs[] = {{"new", randNew}, {nullptr, nullptr}};
     luaL_newlib(L, randFuncs);
     lua_setglobal(L, "rand");
+
+    registerProceduralClones(L);
 }
 
 } // namespace drift
