@@ -241,6 +241,9 @@ private slots:
         const NodeQuickAddEntry first = c.quickAddEntries("noi", "", true).first();
         QCOMPARE(first.type, QStringLiteral("noise"));
         QCOMPARE(first.accent, QStringLiteral("pink"));
+
+        c.entries[3].keywords = {"paint", "dye"};
+        QCOMPARE(labels(c.quickAddEntries("pai", "", true)), (QStringList{"Tint"}));
     }
 };
 

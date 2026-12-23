@@ -129,6 +129,8 @@ QList<NodeQuickAddEntry> NodeGraphController::quickAddEntries(const QString &que
                 score = 4;
             else if (e.label.toLower().contains(q))
                 score = 3;
+            else if (std::any_of(e.keywords.cbegin(), e.keywords.cend(), [&](const QString &k) { return k.startsWith(q); }))
+                score = 2.5;
             else if (e.category.toLower().contains(q))
                 score = 2;
             else if (e.description.toLower().contains(q))

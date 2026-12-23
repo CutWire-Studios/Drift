@@ -77,6 +77,7 @@ public:
         QString accent;
         QList<CatalogSocket> inputs;
         QList<CatalogSocket> outputs;
+        QStringList keywords = {}; // other words to find it by
     };
 
     explicit NodeGraphController(QObject *parent = nullptr);
