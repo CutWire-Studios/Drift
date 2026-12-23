@@ -128,6 +128,16 @@ struct ProceduralDrawState
     bool castShadow = true; // the script default is false for Blend::Add
 };
 
+inline constexpr std::array<float, 16> kProceduralIdentity{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+
+// One editor node an entry's mesh came through (scene:add's `trace`).
+struct ProceduralTraceStep
+{
+    std::string node;
+    bool hasMatrix = false; // the node moved the mesh by `matrix`
+    std::array<float, 16> matrix = kProceduralIdentity;
+};
+
 struct ProceduralMeshEntry
 {
     std::shared_ptr<const ProceduralMesh> mesh;
@@ -138,7 +148,13 @@ struct ProceduralMeshEntry
     // ("ship.glb#3"), or a target ("@name", "@name.depth", "@main", "@main.depth").
     std::map<std::string, std::string> textures;
     ProceduralDrawState state;
+    // Column-major and affine (the last row is 0, 0, 0, 1). Applied after the instance matrices and before
+    // the clip's own placement; not part of the mesh, so changing it uploads nothing.
+    std::array<float, 16> transform = kProceduralIdentity;
+    // Newest first. For the editor alone: it changes nothing that is drawn.
+    std::vector<ProceduralTraceStep> trace;
 
+    bool hasTransform() const { return transform != kProceduralIdentity; }
     std::size_t instanceCount() const { return mesh ? mesh->instanceCount() : 0; }
 };
 
@@ -175,6 +191,8 @@ struct ProceduralScene
     // True when the script read any field of the `camera` global; the scene cache keys on the camera
     // matrices only then.
     bool cameraRead = false;
+    // The same for `time` and `frame`: without it the scene is the one for every time.
+    bool timeRead = false;
 
     // Content hash per mesh (parallel to `meshes`), filled by ProceduralSceneCache so the GL side
     // can key its buffer cache without rehashing every frame. Empty for a scene built elsewhere.

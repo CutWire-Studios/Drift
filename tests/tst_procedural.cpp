@@ -8,6 +8,7 @@
 #include <chrono>
 #include <atomic>
 #include <cmath>
+#include <functional>
 #include <thread>
 
 using namespace drift;
@@ -160,6 +161,61 @@ private slots:
         QVERIFY2(!s.ok(), "pcall must not swallow the memory limit");
     }
 
+    void limitErrorsNameTheLine()
+    {
+        ProceduralBudgets b = ProceduralBudgets::forPlatform();
+        b.maxVertices = 1000;
+        b.maxWork = 100000;
+        b.luaMemoryBytes = 8u * 1024u * 1024u;
+        b.deadlineMs = 1000;
+        const auto trace = [&](const std::string &source) {
+            const ProceduralScene s = run(source.c_str(), b);
+            return s.ok() ? QString("no error") : errorsOf(s);
+        };
+        const auto names = [&](const std::string &source, const char *reason, std::vector<const char *> lines) {
+            const QString error = trace(source);
+            bool ok = error.startsWith(reason) && error.contains("stack traceback:");
+            qsizetype at = 0;
+            for (const char *line : lines) {
+                at = error.indexOf(line, at);
+                ok = ok && at >= 0;
+            }
+            QVERIFY2(ok, qPrintable(QString::fromStdString(source) + "\n -> " + error));
+        };
+        names("local function build()\n  return geo.sphere(1, 64, 64)\nend\nbuild()", "vertex budget exceeded",
+              {"[C]: in ", "main.lua:2: in ", "main.lua:4: in main chunk"});
+        names("\nfor i = 1, 9 do\n  scene:add(geo.sphere(1, 16, 16), 'a')\nend", "vertex budget exceeded", {"in method 'add'", "main.lua:3:"});
+        names("\npcall(function()\n  geo.sphere(1, 64, 64)\nend)", "vertex budget exceeded", {"main.lua:3:", "main.lua:2:"});
+        names("local x = buf.new('float', 900)\nfor i = 1, 1000 do\n  x = x:add(1)\nend", "work budget exceeded", {"main.lua:3:"});
+        names("local function spin()\n  while true do end\nend\nspin()", "script exceeded the time limit", {"main.lua:2:", "main.lua:4:"});
+        names("\nwhile true do pcall(function() while true do end end) end", "script exceeded the time limit", {"main.lua:2:"});
+        names("local keep = {}\nfor i = 1, 1e9 do\n  keep = {keep, i}\nend", "script exceeded the memory limit", {"main.lua:3:"});
+        names("local keep = {}\npcall(function()\n  while true do keep = {keep} end\nend)", "script exceeded the memory limit", {"main.lua:3:"});
+
+        // A deep stack and a long name cost neither time nor a long message.
+        const auto t0 = std::chrono::steady_clock::now();
+        const QString deep = trace("local function f(n) if n == 0 then geo.sphere(1, 64, 64) end return (f(n - 1)) end f(20000)");
+        const QString cut = trace("local function f(n) if n == 0 then geo.sphere(1, 64, 64) end return (f(n - 1)) end\nf(40)");
+        const QString named = trace("local t = {[string.rep('x', 100000)] = function() while true do end end}\nfor k, v in pairs(t) do t[k]() end");
+        QVERIFY(std::chrono::steady_clock::now() - t0 < std::chrono::seconds(5));
+        for (const QString &error : {deep, cut, named})
+            QVERIFY2(error.contains("main.lua:1:") && error.size() < 2000, qPrintable(error.left(2000)));
+        QVERIFY2(cut.contains("...") && cut.contains("main.lua:2: in main chunk"), qPrintable(cut));
+    }
+
+    void memoryStaysWithinTheReserve()
+    {
+        ProceduralBudgets b = ProceduralBudgets::forPlatform();
+        b.luaMemoryBytes = 8u * 1024u * 1024u;
+        for (const char *source : {"local keep = {} while true do keep = {keep} end", "local s = 'x' while true do s = s .. s end",
+                                   "local t = {} while true do t[#t + 1] = string.rep('x', 5000, tostring(#t)) end",
+                                   "while true do pcall(string.rep, 'x', 1e8) end"}) {
+            const ProceduralScene s = run(source, b);
+            QVERIFY2(!s.ok() && errorsOf(s).contains("memory limit"), qPrintable(errorsOf(s)));
+            QVERIFY2(s.stats.luaBytesPeak <= 9u * 1024u * 1024u, source);
+        }
+    }
+
     void infiniteLoopHitsDeadline()
     {
         ProceduralBudgets b = ProceduralBudgets::forPlatform();
@@ -249,6 +305,16 @@ private slots:
         QCOMPARE(s.aabbMin[0], -0.5f);
         QCOMPARE(s.aabbMax[0], 11.f);
         QCOMPARE(s.stats.vertexCount, size_t(48));
+    }
+
+    void topologyNames()
+    {
+        const ProceduralScene s = run(R"(
+            assert(geo.box(1, 1, 1):topology() == "triangles")
+            assert(geo.line({{0, 0, 0}, {1, 0, 0}}):topology() == "lines")
+            assert(geo.points(3):copy():topology() == "points")
+        )");
+        QVERIFY2(s.ok(), qPrintable(errorsOf(s)));
     }
 
     void instancesAndAttributes()
@@ -428,6 +494,57 @@ private slots:
         QVERIFY(s.cameraRead);
     }
 
+    void timeReadFlag()
+    {
+        for (const char *still : {"scene:add(geo.box(1, 1, 1), 'a')", "-- time and frame\nlocal t = {time = 1, frame = 2} print(t.time, 'time')",
+                                  "x = 1 x = nil y = _G.x _G['z'] = 2 assert(_G.z == 2 and rawget(_G, 'z') == 2 and undefined == nil)",
+                                  "for k in pairs({1, 2}) do end assert(next({}) == nil and getmetatable('').__index == string)",
+                                  "local t = setmetatable({}, {__index = _G}) assert(t.math == math and t.nothing == nil)",
+                                  "scene:light{type = 'point'} local s = seed + params.x + canvas.w",
+                                  "if false then print(time) end"}) {
+            ProceduralParams params;
+            params["x"] = ProceduralParam::fromNumber(1);
+            const ProceduralScene s = run(still, ProceduralBudgets::forPlatform(), params);
+            QVERIFY2(s.ok(), qPrintable(errorsOf(s)));
+            QVERIFY2(!s.timeRead, still);
+        }
+        // `t` must be 1.5 and `f` 3 by every route, as they are when plain globals.
+        for (const char *route : {
+                 "local t, f = time, frame",
+                 "local t, f = _G.time, _G.frame",
+                 "local t, f = _G['ti' .. 'me'], _G[string.char(102, 114, 97, 109, 101)]",
+                 "local t, f = rawget(_G, 'time'), rawget(_G, 'frame')",
+                 "local _, t = pcall(rawget, _G, 'time') local _, f = pcall(function() return frame end)",
+                 "local t, f = _ENV.time, _ENV.frame",
+                 "local t, f = load('return time, frame')()",
+                 "local t, f = load('return time, frame', 'c', 't', setmetatable({}, {__index = _G}))()",
+                 "local g = setmetatable({}, {__index = _G}) local t, f = g.time, g.frame",
+                 "local t, f for k, v in pairs(_G) do if k == 'time' then t = v elseif k == 'frame' then f = v end end",
+                 "local t, f local k, v = next(_G) while k do if k == 'time' then t = v elseif k == 'frame' then f = v end k, v = next(_G, k) end",
+                 "setmetatable(_G, {__index = function(_, k) error('undeclared ' .. k) end}) local t, f = time, frame",
+                 "assert(getmetatable(_G) == nil) local t, f = time, frame",
+                 "local t = tonumber((string.gsub('time', '%a+', _G))) local f = frame",
+                 "time = time * 1 local t, f = time, frame",
+                 "local later = function() return time, frame end local t, f = later()",
+                 "local t, f = select(2, xpcall(function() return time, frame end, print))",
+             }) {
+            const std::string source = std::string(route) + "\nassert(t == 1.5 and f == 3, tostring(t) .. ' ' .. tostring(f))";
+            const ProceduralScene s = run(source.c_str(), ProceduralBudgets::forPlatform(), {}, 1.5);
+            QVERIFY2(s.ok(), qPrintable(errorsOf(s)));
+            QVERIFY2(s.timeRead, route);
+        }
+        QVERIFY(run("time = nil assert(time == nil and rawget(_G, 'time') == nil)").ok());
+        QVERIFY(run("rawset(_G, 'time', nil) assert(time == nil)").ok());
+        QVERIFY(run("time = nil").timeRead);
+        // Also in a scene that failed, and before the failure alone.
+        QVERIFY(run("local t = time error('x')").timeRead);
+        QVERIFY(!run("error('x') local t = time").timeRead);
+        QVERIFY(run("error('at ' .. time)").timeRead);
+        // The functions that stand in keep their errors.
+        QVERIFY2(errorsOf(run("\nnext(nil)")).startsWith("main.lua:2: bad argument #1 to 'next'"), qPrintable(errorsOf(run("\nnext(nil)"))));
+        QVERIFY(errorsOf(run("\nsetmetatable({}, {__gc = print})")).startsWith("main.lua:2: __gc"));
+    }
+
     void ownCameraIsRecorded()
     {
         const ProceduralScene s = run(R"(
@@ -500,6 +617,89 @@ private slots:
         };
         QCOMPARE(width(*c0), 10.f);
         QCOMPARE(width(*c1), 60.f);
+    }
+
+    void stillSceneIsEvaluatedOnce()
+    {
+        const char *still = R"(
+            for i = 1, 20 do
+                local ball = geo.sphere(40, 48, 24):displace({freq = 0.05, octaves = 3}, 6):recomputeNormals()
+                scene:add(ball, "drift.pbr", {roughness = i / 20}, {transform = mat.translate(i * 60, 300, 0)})
+            end
+        )";
+        const auto milliseconds = [](const std::function<void()> &work) {
+            const auto t0 = std::chrono::steady_clock::now();
+            work();
+            return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+        };
+        ProceduralSceneCache cache;
+        ProceduralSceneCache::ScenePtr first;
+        const auto frames = [&](const char *source, ProceduralSceneCache &into) {
+            for (int i = 0; i < 100; ++i) {
+                ProceduralEvalRequest r = request(source, i / 30.0);
+                r.frame = i;
+                r.budgets.deadlineMs = 10000;
+                const auto scene = into.evaluate(r);
+                QVERIFY2(scene->ok(), qPrintable(errorsOf(*scene)));
+                if (i == 0)
+                    first = scene;
+                QCOMPARE(scene.get() == first.get(), i == 0 || !scene->timeRead);
+            }
+        };
+        const double once = milliseconds([&] { frames(still, cache); });
+        QCOMPARE(cache.stats().evaluations, size_t(1));
+        QCOMPARE(cache.stats().hits, size_t(99));
+        ProceduralSceneCache other;
+        const double each = milliseconds([&] { frames((std::string("local t = time\n") + still).c_str(), other); });
+        QCOMPARE(other.stats().evaluations, size_t(100));
+        qInfo("100 frames of a still scene: %.1f ms, and %.1f ms when it reads time", once, each);
+    }
+
+    // What a script reads may depend on what it has read. Every scene must be the one a fresh
+    // evaluation gives, whatever came before it.
+    void sceneCacheFollowsWhatWasRead()
+    {
+        const auto size = [](const ProceduralScene &scene) {
+            std::array<float, 3> mn, mx;
+            scene.meshes[0].mesh->bounds(mn, mx);
+            return mx[0] - mn[0];
+        };
+        for (const char *source : {
+                 "local w = 1 if camera.eye.x > 5 then w = w + time end scene:add(geo.box(w, 1, 1), 'a')",
+                 "local w = 1 if time > 1 then w = w + camera.eye.x end scene:add(geo.box(w, 1, 1), 'a')",
+                 "local w = 1 if params.live then w = w + time end scene:add(geo.box(w, 1, 1), 'a')",
+                 "local w = 1 if params.live then w = w + frame + camera.eye.x end scene:add(geo.box(w, 1, 1), 'a')",
+             }) {
+            ProceduralSceneCache cache;
+            for (int round = 0; round < 2; ++round) {
+                for (const double time : {0.0, 2.0, 0.5, 3.0}) {
+                    for (const float x : {0.f, 10.f, 20.f}) {
+                        for (const bool live : {false, true}) {
+                            ProceduralEvalRequest r = request(source, time, x);
+                            r.frame = int(time * 30);
+                            r.params["live"] = ProceduralParam::fromBool(live);
+                            const auto cached = cache.evaluate(r);
+                            const ProceduralScene fresh = ProceduralEvaluator::evaluate(r.source, r.params, r.time, r.camera, r.canvas,
+                                                                                        r.budgets, r.frame, r.seed);
+                            QVERIFY2(cached->ok() && fresh.ok(), qPrintable(errorsOf(fresh)));
+                            QVERIFY2(size(*cached) == size(fresh), source);
+                        }
+                    }
+                }
+            }
+            QVERIFY(cache.stats().hits >= size_t(24));
+        }
+        // One number in the time and the same in the frame are different keys, as are the seeds.
+        ProceduralSceneCache cache;
+        ProceduralEvalRequest a = request("scene:add(geo.box(1 + frame, 1, 1), 'a')", 1.0);
+        ProceduralEvalRequest b = a;
+        b.frame = 7;
+        QVERIFY(cache.evaluate(a).get() != cache.evaluate(b).get());
+        ProceduralEvalRequest still = request("scene:add(geo.box(seed, 1, 1), 'a')", 1.0);
+        still.seed = 1;
+        ProceduralEvalRequest reseeded = still;
+        reseeded.seed = 2;
+        QVERIFY(cache.evaluate(still).get() != cache.evaluate(reseeded).get());
     }
 
     void sceneCacheEvictsOverTheByteCap()
@@ -638,6 +838,91 @@ private slots:
         QCOMPARE(s.output.exposure, 0.5f);
     }
 
+    void entryTransform()
+    {
+        const char *turn = "local m = mat.translate(5, 6, 7) * mat.rotate(0.4, 0.5, 0.6) * mat.scale(3, -1, 0.5) ";
+        const ProceduralScene moved = run((std::string(turn) + "scene:add(geo.sphere(10), 'a', nil, {transform = m})").c_str());
+        const ProceduralScene baked = run((std::string(turn) + "scene:add(geo.sphere(10):transform(m), 'a')").c_str());
+        const ProceduralScene plain = run("scene:add(geo.sphere(10), 'a')");
+        QVERIFY2(moved.ok() && baked.ok(), qPrintable(errorsOf(moved)));
+        QVERIFY(moved.meshes[0].hasTransform() && !baked.meshes[0].hasTransform() && !plain.meshes[0].hasTransform());
+        QCOMPARE(moved.meshes[0].transform[12], 5.f);
+        QCOMPARE(proceduralMeshHash(*moved.meshes[0].mesh), proceduralMeshHash(*plain.meshes[0].mesh));
+        const auto sameBounds = [](const ProceduralScene &a, const ProceduralScene &b) {
+            bool same = a.aabbValid && b.aabbValid;
+            for (size_t i = 0; i < 3; ++i)
+                same = same && std::abs(a.aabbMin[i] - b.aabbMin[i]) < 1e-3f && std::abs(a.aabbMax[i] - b.aabbMax[i]) < 1e-3f;
+            return same;
+        };
+        QVERIFY(sameBounds(moved, baked));
+
+        const char *spread = "local i = mat.translate(20, 0, 0) * mat.rotate(0, 0, 1) ";
+        const std::string head = std::string(turn) + spread;
+        const ProceduralScene group = run((head + "scene:add(geo.box(2, 4, 6):instances(buf.from({i, i * i})), 'a', nil, {transform = m})").c_str());
+        const ProceduralScene each = run((head + "scene:add(geo.box(2, 4, 6):instances(buf.from({m * i, m * i * i})), 'a')").c_str());
+        QVERIFY2(group.ok() && each.ok(), qPrintable(errorsOf(group)));
+        QVERIFY(sameBounds(group, each));
+
+        QVERIFY(!run("scene:add(geo.box(1, 1, 1), 'a', nil, {transform = mat.identity()})").meshes[0].hasTransform());
+        QVERIFY(run("scene:add(geo.box(1, 1, 1), 'a', nil, {transform = mat.compose({1, 2, 3}, {4, 5, 6}, {7, 8, 9}):inverse()})").ok());
+        const char *add = "scene:add(geo.box(1, 1, 1), 'a', nil, ";
+        expectError(std::string(add) + "{transform = {1, 0, 0}})", "'transform' must be a mat");
+        expectError(std::string(add) + "{transform = mat.perspective(1, 1, 1, 10)})", "perspective");
+        expectError(std::string(add) + "{transform = mat.scale(0 / 0)})", "finite");
+        expectError(std::string(add) + "{transform = mat.translate(math.huge, 0, 0)})", "finite");
+    }
+
+    void entryTrace()
+    {
+        const ProceduralScene s = run(R"(
+            local a = {"ball", false, false}
+            local b = {"move_2", mat.translate(1, 2, 3), a}
+            scene:add(geo.box(1, 1, 1), "a", nil, {trace = {"paint", false, b}})
+            scene:add(geo.box(1, 1, 1), "a", nil, {trace = a})
+            scene:add(geo.box(1, 1, 1), "a")
+            local long = false
+            for i = 1, 1024 do long = {"n" .. i, false, long} end
+            scene:add(geo.box(1, 1, 1), "a", nil, {trace = long})
+        )");
+        QVERIFY2(s.ok(), qPrintable(errorsOf(s)));
+        const std::vector<ProceduralTraceStep> &trace = s.meshes[0].trace;
+        QCOMPARE(trace.size(), size_t(3));
+        QCOMPARE(trace[0].node, std::string("paint"));
+        QCOMPARE(trace[1].node, std::string("move_2"));
+        QCOMPARE(trace[2].node, std::string("ball"));
+        QVERIFY(!trace[0].hasMatrix && trace[1].hasMatrix && !trace[2].hasMatrix);
+        QCOMPARE(trace[1].matrix[14], 3.f);
+        QCOMPARE(s.meshes[1].trace.size(), size_t(1));
+        QVERIFY(s.meshes[2].trace.empty());
+        QCOMPARE(s.meshes[3].trace.size(), size_t(1024));
+
+        const auto bad = [](const std::string &trace, const char *expected) {
+            expectError("scene:add(geo.box(1, 1, 1), 'a', nil, {trace = " + trace + "})", expected);
+        };
+        bad("'ball'", "'trace' must be a table");
+        bad("false", "'trace' must be a table");
+        bad("{}", "a step must be");
+        bad("{'ball', false}", "a step must be");
+        bad("{'ball', false, true}", "a step must be");
+        bad("{'ball', false, false, 1}", "a step must be");
+        bad("{'ball', false, false, x = 1}", "a step must be");
+        bad("{5, false, false}", "a step must be");
+        bad("{'', false, false}", "a step must be");
+        bad("{'a b', false, false}", "a step must be");
+        bad("{'a\\0b', false, false}", "a step must be");
+        bad("{string.rep('a', 65), false, false}", "a step must be");
+        bad("{'ball', true, false}", "must be a mat");
+        bad("{'ball', {1, 2, 3}, false}", "must be a mat");
+        bad("{'ball', false, {'ball', 1, false}}", "must be a mat");
+        // A metatable cannot stand in for the fields, nor run code while they are read.
+        bad("setmetatable({}, {__index = function() error('ran') end})", "a step must be");
+        expectError("local a = {'a', false, false} a[3] = a scene:add(geo.box(1, 1, 1), 'a', nil, {trace = a})", "more than 1024 steps");
+        ProceduralBudgets b = ProceduralBudgets::forPlatform();
+        b.nativeMemoryBytes = 1000000;
+        expectError("local t = false for i = 1, 1000 do t = {'n', false, t} end "
+                    "local m = geo.points(1) for i = 1, 1000 do scene:add(m, 'a', nil, {trace = t}) end", "memory budget", b);
+    }
+
     void declarationErrors()
     {
         expectError("scene:target('main')", "invalid name 'main'");
@@ -715,6 +1000,10 @@ private slots:
         expectError(std::string(add) + "'drift.matcap', {matcap = 1})", "texture name");
         expectError(std::string(add) + "'drift.matcap', {matcap = 'nope.png'})", "unknown texture 'nope.png'");
         expectError(std::string(add) + "'drift.')", "no built-in material");
+        expectError(std::string(add) + "'drift.pbr', {normalTexture = {0, 0, 1}})", "'normalTexture' must be a texture name");
+        expectError(std::string(add) + "'drift.pbr', {baseColorTexture = 'nope.png'})", "unknown texture 'nope.png'");
+        expectError("scene:target('t') scene:add(geo.box(1, 1, 1), 'drift.pbr', {emissiveTexture = '@t'})", "not a target");
+        expectError(std::string(add) + "'drift.unlit', {baseColorTexture = 'waves.png'})", "no 'baseColorTexture'");
     }
 
     void presetsMatchTheirMaterials()
@@ -944,6 +1233,31 @@ private slots:
         expectError("geo.model('boat.glb')", "available: ship.glb");
         const ProceduralScene none = run("geo.model('ship.glb')");
         QVERIFY(!none.ok() && errorsOf(none).contains("available: none"));
+    }
+
+    void packageModelsGoIntoThePbrMaterial()
+    {
+        auto assets = std::make_shared<ProceduralAssetSet>(*testAssets());
+        ProceduralModelPart &hull = assets->models["ship.glb"][0];
+        assets->textures = {"ship.glb#0", "ship.glb#1", "ship.glb#2", "ship.glb#3"};
+        hull.metallicRoughnessTexture = "ship.glb#1";
+        hull.normalTexture = "ship.glb#2";
+        hull.emissiveTexture = "ship.glb#3";
+        const ProceduralScene s = runAssets(R"(
+            for _, part in ipairs(geo.model("ship.glb")) do
+                scene:add(part.mesh, "drift.pbr", {
+                    baseColor = part.baseColor, metallic = part.metallic, roughness = part.roughness, emissive = part.emissive,
+                    baseColorTexture = part.textures.baseColor, metallicRoughnessTexture = part.textures.metallicRoughness,
+                    normalTexture = part.textures.normal, emissiveTexture = part.textures.emissive,
+                }, {cull = part.doubleSided and "none" or "back"})
+            end
+        )", assets);
+        QVERIFY2(s.ok(), qPrintable(errorsOf(s)));
+        const std::map<std::string, std::string> all{{"baseColorTexture", "ship.glb#0"}, {"metallicRoughnessTexture", "ship.glb#1"},
+                                                     {"normalTexture", "ship.glb#2"}, {"emissiveTexture", "ship.glb#3"}};
+        QVERIFY(s.meshes[0].textures == all);
+        QCOMPARE(s.meshes[0].uniforms.at("emissive"), (std::vector<float>{1.f, 2.f, 3.f}));
+        QVERIFY(s.meshes[1].textures.empty());
     }
 
     void meshesAreCopyOnWrite()

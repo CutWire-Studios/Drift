@@ -120,7 +120,7 @@ A name that does not exist is a script error. A `sampler2D` that `scene:add` doe
 | `doubleSided` | boolean |
 | `textures` | `baseColor`, `normal`, `metallicRoughness`, `occlusion`, `emissive`: texture names, `nil` when the material has none |
 
-The model is the file's rest pose (no skins or animation), **recentred on the origin and scaled to 1 unit wide** (its largest side if it has no width), already in scene axes (+Y down), so it stands upright facing the viewer. Scale it up to the size you want in pixels. The material is data only: your shader does the shading.
+The model is the file's rest pose (no skins or animation), **recentred on the origin and scaled to 1 unit wide** (its largest side if it has no width), already in scene axes (+Y down), so it stands upright facing the viewer. Scale it up to the size you want in pixels. The material is data only: pass it to [`drift.pbr`](#textured-surfaces) or shade it yourself:
 
 ```lua
 local pose = mat.translate(canvas.w / 2, canvas.h / 2, 0) * mat.scale(600)
@@ -173,7 +173,7 @@ Numeric, bool, enum and colour-channel parameters can be keyframed. Over MCP the
 
 ## Lua API (v1)
 
-Lua 5.4, sandboxed. Available libraries: base, `table`, `string`, `math`, `utf8`. Removed: `io`, `os`, `package`, `debug`, `require`, `dofile`, `loadfile`, `collectgarbage`, `string.dump`, `math.random` / `math.randomseed` (use `rand.new`). `load` accepts source text only. `print` goes to the console (and to the MCP result's `log`). `main.lua` runs from the top on a fresh state every frame; nothing carries over between frames.
+Lua 5.4, sandboxed. Available libraries: base, `table`, `string`, `math`, `utf8`. Removed: `io`, `os`, `package`, `debug`, `require`, `dofile`, `loadfile`, `collectgarbage`, `string.dump`, `math.random` / `math.randomseed` (use `rand.new`). `load` accepts source text only. `print` goes to the console (and to the MCP result's `log`). `main.lua` runs from the top on a fresh state every frame (once for all frames when it never reads `time` or `frame`); nothing carries over between frames.
 
 ### Conventions
 
@@ -199,7 +199,7 @@ Lua 5.4, sandboxed. Available libraries: base, `table`, `string`, `math`, `utf8`
 | `scene` | the output; see below |
 | `geo`, `buf`, `mat`, `noise`, `rand` | the libraries below |
 
-Reading anything from `camera` marks the scene as camera-dependent: it is re-evaluated when the camera moves. A script that never touches `camera` is evaluated once per time value.
+Reading anything from `camera` marks the scene as camera-dependent: it is re-evaluated when the camera moves. In the same way reading `time` or `frame`, by whatever route, marks it as time-dependent. A script that touches neither is evaluated once per set of parameter values and used for every frame; shaders still get `u_time`. Listing the globals, or giving `_G` a metatable, counts as reading both. `evaluate_procedural` reports `cameraRead` and `timeRead`.
 
 ### `geo` primitives
 
@@ -230,6 +230,7 @@ Lines draw as 1 px GL lines and points as GL points (set `gl_PointSize` in the v
 | `m:instances(buf)` | draws the mesh once per element: a mat4 buffer, or a vec4 buffer of `(x, y, z, uniformScale)`. Without an argument returns the instance count |
 | `m:copy()` | independent copy |
 | `m:count()` | vertex count, triangle (or line) count |
+| `m:topology()` | `"triangles"`, `"lines"` or `"points"`. `m:recomputeNormals()` is an error on the last two |
 
 ### Buffers (`buf`)
 
@@ -266,6 +267,15 @@ The optional `state` table of `scene:add` (unknown keys are errors):
 | `depthWrite`, `depthTest` | boolean | `true` |
 | `cull` | `"none"`, `"back"`, `"front"` | `"none"` |
 | `castShadow` | boolean | `true`, or `false` with `blend = "add"` |
+| `transform` | a `mat` that places the mesh; any but a perspective one | identity |
+| `trace` | the editor nodes the mesh came through, newest first: `{node, matrix or false, previous step or false}`, up to 1024 steps. Drift's node editor writes it to find what is on screen; it changes nothing that is drawn, and a script written by hand has no use for it | none |
+
+`transform` gives the same picture as `mesh:transform(m)` without touching a vertex, so a mesh that only moves is built, hashed and uploaded once however long it moves. On a mesh with instances it moves the whole group: it applies after the instance matrices, where `mesh:transform` changes the mesh inside each of them. A matrix that mirrors keeps front faces and `cull` right.
+
+```lua
+local ship = geo.sphere(80)
+scene:add(ship, "drift.gold", nil, {transform = mat.translate(canvas.w / 2, canvas.h / 2, 0) * mat.rotate(0, time, 0) * mat.scale(3, 1, 1)})
+```
 
 ## Built-in materials
 
@@ -278,15 +288,15 @@ scene:add(mesh, "drift.gold", {roughness = 0.4}) -- a preset, with one value cha
 
 | material | parameters (default) | look |
 |---|---|---|
-| `drift.pbr` | `metallic` (0), `roughness` (0.5), `ior` (1.5), `emissive` ({0, 0, 0}) | physically based; uses lights, shadows and the environment |
+| `drift.pbr` | `metallic` (0), `roughness` (0.5), `ior` (1.5), `emissive` ({0, 0, 0}), and [textures](#textured-surfaces) | physically based; uses lights, shadows and the environment |
 | `drift.matcap` | `matcap` (a neutral studio ball) | shading from a picture of a lit ball, by the angle to the viewer; no lights |
 | `drift.toon` | `bands` (3), `shade` (0.5), `highlight` (0.5) | flat tones and a hard highlight; uses lights and shadows |
 | `drift.unlit` | | the colour as it is |
 | `drift.wireframe` | `width` (2, canvas px), `fill` ({0, 0, 0, 0}) | the edges of every triangle; `fill` colours the faces |
 
-All of them also take `baseColor` (white; `{r, g, b}` or `{r, g, b, a}`) and `opacity` (1). `baseColor` is multiplied by the mesh's vertex colours (`m:set("color", ...)`). `matcap` is the name of a package [image](#assets-textures-and-includes), not of a target; the other parameters take no textures.
+All of them also take `baseColor` (white; `{r, g, b}` or `{r, g, b, a}`) and `opacity` (1). `baseColor` is multiplied by the mesh's vertex colours (`m:set("color", ...)`). `matcap` and the textures of `drift.pbr` are names of package [images](#assets-textures-and-includes), not of targets; the other parameters take no textures.
 
-**Colours are sRGB**, as a colour picker shows them (divided by 255): `baseColor`, `emissive`, `fill`, vertex colours, matcap images and the `color` of lights. The materials convert them to linear light, do the lighting there and convert back, so `drift.unlit` shows exactly its `baseColor`. Alpha is never converted. Above 1 a channel is linear light: 1 is white and 2 is twice as much light as white. Light and environment `intensity` are linear too.
+**Colours are sRGB**, as a colour picker shows them (divided by 255): `baseColor`, `emissive`, `fill`, vertex colours, matcap images, `baseColorTexture`, `emissiveTexture` and the `color` of lights. The materials convert them to linear light, do the lighting there and convert back, so `drift.unlit` shows exactly its `baseColor`. Alpha is never converted. Above 1 a channel is linear light: 1 is white and 2 is twice as much light as white. Light and environment `intensity` are linear too.
 
 A **preset** is a material with values filled in. Use its name the same way:
 
@@ -309,6 +319,34 @@ The MCP tool `list_material_presets` returns both lists with every value.
 - `drift.toon` picks its tone by the light that arrives; `shade` is the sRGB brightness of the darkest one.
 - Meshes without normals are shaded flat. Points are drawn about 4 canvas px wide.
 - `drift.wireframe` counts three vertices per triangle against the budget.
+
+### Textured surfaces
+
+`drift.pbr` takes four images, laid on by the mesh's `uv` and laid out as in glTF. Each is optional and is **multiplied with** the parameters beside it:
+
+| texture | content | multiplied with |
+|---|---|---|
+| `baseColorTexture` | sRGB colour, with alpha | `baseColor`, and its alpha with `opacity` too |
+| `metallicRoughnessTexture` | data: green is roughness, blue is metalness | `roughness` and `metallic` |
+| `normalTexture` | data: a tangent-space normal map, green up | |
+| `emissiveTexture` | sRGB colour | `emissive` |
+
+So give `metallic = 1, roughness = 1` and `emissive = {1, 1, 1}` to take the last ones as they are: with the defaults a texture's metal stays plastic and its glow stays off. A mesh without `uv` reads one texel everywhere and ignores the normal map.
+
+What `geo.model` returns goes straight in, since a texture the model lacks is `nil`:
+
+```lua
+local place = mat.translate(canvas.w / 2, canvas.h / 2, 0) * mat.rotate(0, time, 0) * mat.scale(600)
+for _, part in ipairs(geo.model("ship.glb")) do
+    scene:add(part.mesh, "drift.pbr", {
+        baseColor = part.baseColor, metallic = part.metallic, roughness = part.roughness, emissive = part.emissive,
+        baseColorTexture = part.textures.baseColor, metallicRoughnessTexture = part.textures.metallicRoughness,
+        normalTexture = part.textures.normal, emissiveTexture = part.textures.emissive,
+    }, {transform = place, cull = part.doubleSided and "none" or "back"})
+end
+```
+
+Add parts whose `alpha` is `"blend"` last. What `drift.pbr` leaves out of glTF: `alphaCutoff` (a `"mask"` part is blended at its edges), ignoring the alpha of an `"opaque"` part, occlusion maps and a normal map's strength. glTF's colour factors are linear numbers and `baseColor` and `emissive` are read as sRGB, as a Model clip reads them too, so a part coloured by a factor alone comes out darker than in other viewers; white and black, the usual factors beside a texture, are the same either way.
 
 ### Environment
 
@@ -350,7 +388,7 @@ Going over a budget gives an error scene: the clip renders nothing, and the erro
 - Vertices and instances are summed over every `scene:add`, so a mesh added twice (say, for a reflection) counts twice. The manifest's `maxVertices` / `maxInstances` can only lower them.
 - Time limit: 250 ms per evaluation in preview, 5 s in export. The check runs every 1000 VM instructions, so the limit cannot be caught with `pcall`. A pathological `string.find` pattern is the one thing it cannot interrupt.
 - Work limit: the elements touched by native operations and `:map` callbacks are counted against a per-frame allowance of 16 times the vertex budget. A loop that creates many individually legal meshes still stops.
-- Budget, deadline and memory errors abort the script and cannot be swallowed by `pcall`.
+- Budget, deadline and memory errors abort the script and cannot be swallowed by `pcall`. They come with a traceback, so they name the line of `main.lua` that went over. For the time limit that is the line the script had reached, not the slow one. A memory error has no line when a single large allocation (a huge `string.rep`, a table doubling its size) went over.
 - Lights: up to 32 may be created, 8 are drawn. `print` keeps the last 200 lines.
 
 ## Determinism
@@ -358,19 +396,19 @@ Going over a budget gives an error scene: the clip renders nothing, and the erro
 The same inputs must give the same scene, because frames are cached, evaluated on several threads (preview, editor view, export) and compared against exports.
 
 - Use `rand.new(seed)` for randomness. Mix in `seed` (the clip's seed) so clips differ, for example `rand.new(seed * 1000 + i)`. There is no clock; `math.random` is removed.
-- `time` and `frame` are the only things that vary.
+- For one clip and one set of parameters only `time`, `frame` and `camera` vary, and a scene is kept for as long as what its script read of them stays the same.
 - `pairs()` order is **unspecified**. Iterate arrays with `ipairs` or a numeric `for`, and sort keys before using them. (The bundled Lua fixes its hash seed, but Flatpak builds use the system Lua where the order can vary between runs.)
 - Do not depend on floating point formatting in `tostring`.
 
 ## Performance
 
-The script runs every frame, on the compositor thread, within 250 ms in preview.
+A script that reads `time` or `frame` runs every frame, on the compositor thread, within 250 ms in preview. One that does not runs once, and again when a parameter or, if it reads it, the camera changes: leave `time` out of a still scene, or animate it in the shader with `u_time`.
 
 - Prefer bulk native operations to loops: `buf:mul`, `buf:add`, `buf:lerp`, `buf:noise`, `m:displace`, `m:transform`, `m:instances`, `geo.merge`. They run in C++.
 - `buf:map(fn)` and per-element Lua loops call back into the interpreter for every element. They are fine for hundreds of elements and a trap for hundreds of thousands. When you need per-element variation, build a float buffer with `:noise` or arithmetic and use it as a mask, or move the variation into the shader (a custom per-vertex attribute via `m:set`, and the time in `u_time`).
 - Draw many copies of one mesh with `m:instances(...)` rather than `geo.merge` of copies: instances share one vertex buffer and count against a much larger budget.
-- Expensive work that does not depend on `time` is still redone each frame; keep resolutions modest (a 24 x 12 sphere is usually enough) and let the shader do the shading.
-- GPU buffers are cached by mesh content, so a mesh that is identical from one frame to the next costs nothing to upload.
+- In a script that reads `time`, expensive work that does not depend on it is still redone each frame; keep resolutions modest (a 24 x 12 sphere is usually enough) and let the shader do the shading.
+- GPU buffers are cached by mesh content, so a mesh that is identical from one frame to the next costs nothing to upload. Move it with the `transform` of `scene:add` rather than `m:transform`, which rewrites, hashes and uploads every vertex.
 - Every pass draws its entries again, and every shadow light draws all casters again. Give targets a `scale` of 0.5 or 0.25 where you can, `depth = false` to targets that only hold post-processing, and list only what a reflection needs.
 - The main pass is drawn at twice the size up to 1080p; targets and `after` passes are not.
 - `geo.model` meshes are shared, not copied, until you change one.
@@ -398,7 +436,7 @@ Declare attributes with plain `in`. The custom ones come from `m:set("<name>", b
 
 | uniform | type | meaning |
 |---|---|---|
-| `u_model` | mat4 | script space to world; carries the clip's own position, rotation and tilt |
+| `u_model` | mat4 | the mesh to world; carries the entry's `transform` and then the clip's own position, rotation and tilt |
 | `u_view`, `u_proj` | mat4 | see [camera modes](#camera-modes) |
 | `u_normalMatrix` | mat3 | inverse-transpose of `u_model`'s upper 3x3 |
 | `u_cameraPos` | vec3 | the eye in world space |
@@ -430,7 +468,7 @@ vec4 p = u_invViewProj * vec4(uv * 2.0 - 1.0, depth * 2.0 - 1.0, 1.0);
 vec3 world = p.xyz / p.w;
 ```
 
-Lights are written in script space and mapped through `u_model` to world space, so they follow the clip when it moves. Every manifest parameter is also a uniform under its own name, and so is each key of the uniforms table passed to `scene:add`. Uniforms the shader does not declare are ignored.
+Lights are written in script space and mapped through the clip's placement (`u_model` without the entry's `transform`) to world space, so they follow the clip when it moves. Every manifest parameter is also a uniform under its own name, and so is each key of the uniforms table passed to `scene:add`. Uniforms the shader does not declare are ignored.
 
 ### Camera modes
 
@@ -456,9 +494,9 @@ local toWorld = mat.translate(canvas.w / 2, canvas.h / 2 + s * eyeY, 0) * mat.sc
 scene:add(mesh, "lit", {toWorld = toWorld, toBlock = toWorld:inverse()})
 ```
 
-`mat.scale(s, -s, -s)` flips two axes, so it is a proper rotation (180 degrees about X), not a mirror: winding and normals stay correct. It still scales by `s`, so columns of `mat3(u_model) * mat3(toWorld)` and directions taken through it are `s` times too long: `normalize` them before using them as directions, normals or tangents. In the vertex shader use `u_model * toWorld * vec4(a_position, 1.0)`. In GLSL the eye in your unit space is `toBlock * inverse(u_model) * vec4(u_cameraPos, 1.0)`; use it for lighting, fog and ray origins.
+`mat.scale(s, -s, -s)` flips two axes, so it is a proper rotation (180 degrees about X), not a mirror: winding and normals stay correct. It still scales by `s`, so columns of `mat3(u_model) * mat3(toWorld)` and directions taken through it are `s` times too long: `normalize` them before using them as directions, normals or tangents. In the vertex shader use `u_model * toWorld * vec4(a_position, 1.0)`. In GLSL the eye in your unit space is `toBlock * inverse(u_model) * vec4(u_cameraPos, 1.0)` (for an entry without a `transform`); use it for lighting, fog and ray origins.
 
-In Lua, `camera.eye` is the eye in world pixels (`toWorld:inverse():apply(x, y, z)` maps a point into unit space, ignoring the clip's own `u_model`) and reading it marks the scene camera-dependent, so it is re-evaluated as the camera moves. Use it to centre camera-relative things, such as a sky sphere or particles that must follow the viewer; scenes that never read `camera` are cached per time value.
+In Lua, `camera.eye` is the eye in world pixels (`toWorld:inverse():apply(x, y, z)` maps a point into unit space, ignoring the clip's own `u_model`) and reading it marks the scene camera-dependent, so it is re-evaluated as the camera moves. Use it to centre camera-relative things, such as a sky sphere or particles that must follow the viewer; scenes that never read `camera` are not.
 
 ### Faces, depth and blending
 

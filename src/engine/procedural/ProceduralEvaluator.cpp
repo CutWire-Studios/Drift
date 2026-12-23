@@ -41,6 +41,7 @@ ProceduralBudgets ProceduralBudgets::forPlatform(bool exportMode)
 namespace {
 
 constexpr std::size_t kMaxLights = 32;
+constexpr std::size_t kMaxTraceSteps = 1024;
 
 struct EvalCtx
 {
@@ -53,6 +54,9 @@ struct EvalCtx
     int shadowLights = 0; // asked for, which may be more than the budget allows
     ProceduralCanvas canvas;
     bool cameraRead = false;
+    double time = 0.0;
+    int frame = 0;
+    bool timeRead = false; // see showClock
     // Declarations are built here and committed whole. A Lua error may longjmp past the call, so
     // nothing that owns memory lives on its stack, and a pcall never sees half a declaration.
     ProceduralMeshEntry entry;
@@ -69,7 +73,7 @@ EvalCtx *ctxOf(lua_State *L)
 {
     const char *msg = lua_pushfstring(L, "%s budget exceeded (%I of %I)", what, lua_Integer(have), lua_Integer(limit));
     if (LuaSandbox *sb = LuaSandbox::from(L))
-        sb->abort(msg);
+        sb->abort(L, msg);
     for (;;)
         lua_error(L);
 }
@@ -433,11 +437,69 @@ void appendToList(lua_State *L, const char *item)
     lua_remove(L, -2);
 }
 
-void readDrawState(lua_State *L, int idx, ProceduralDrawState &state)
+// The mat at `idx`. mesh:transform divides by w, which a matrix can only do in the vertex shader when
+// it is the same everywhere, so a perspective is refused.
+void readAffine(lua_State *L, int idx, const char *what, const char *key, std::array<float, 16> &out)
 {
+    float m[16];
+    if (!toProceduralMat(L, idx, m))
+        luaL_error(L, "%s: '%s' must be a mat", what, key);
+    if (m[3] != 0.f || m[7] != 0.f || m[11] != 0.f || m[15] == 0.f)
+        luaL_error(L, "%s: '%s' must not be a perspective matrix", what, key);
+    for (std::size_t i = 0; i < 16; ++i) {
+        out[i] = m[i] / m[15];
+        if (!std::isfinite(out[i]))
+            luaL_error(L, "%s: '%s' must hold finite numbers", what, key);
+    }
+}
+
+// The linked list {node, matrixOrFalse, previousOrFalse} at the stack's top, which it pops. Read raw, so
+// no metamethod runs, and bounded, so a list that bites its tail ends in an error.
+void readTrace(lua_State *L, std::vector<ProceduralTraceStep> &trace)
+{
+    static const char *const what = "scene:add trace";
+    luaL_checkstack(L, 8, what);
+    while (lua_type(L, -1) != LUA_TBOOLEAN) {
+        if (!lua_istable(L, -1))
+            luaL_error(L, "%s: a step must be {node, matrix or false, previous step or false}", what);
+        if (trace.size() >= kMaxTraceSteps)
+            luaL_error(L, "%s: more than %d steps", what, int(kMaxTraceSteps));
+        const int step = lua_gettop(L);
+        int fields = 0;
+        lua_pushnil(L);
+        while (fields <= 3 && lua_next(L, step)) {
+            ++fields;
+            lua_pop(L, 1);
+        }
+        lua_settop(L, step);
+        lua_rawgeti(L, step, 1);
+        lua_rawgeti(L, step, 2);
+        lua_rawgeti(L, step, 3);
+        const auto isFalse = [L](int idx) { return lua_isboolean(L, idx) && !lua_toboolean(L, idx); };
+        std::size_t length = 0;
+        const char *node = lua_type(L, step + 1) == LUA_TSTRING ? lua_tolstring(L, step + 1, &length) : nullptr;
+        if (fields != 3 || !node || !validName(node, 64) || std::strlen(node) != length
+            || !(isFalse(step + 3) || lua_istable(L, step + 3)))
+            luaL_error(L, "%s: a step must be {node, matrix or false, previous step or false}", what);
+        chargeProceduralBytes(L, sizeof(ProceduralTraceStep) + length);
+        ProceduralTraceStep &out = trace.emplace_back();
+        out.node = node;
+        if (!isFalse(step + 2)) {
+            readAffine(L, step + 2, what, "matrix", out.matrix);
+            out.hasMatrix = true;
+        }
+        lua_replace(L, step);
+        lua_settop(L, step);
+    }
+    lua_pop(L, 1);
+}
+
+void readDrawState(lua_State *L, int idx, ProceduralMeshEntry &entry)
+{
+    ProceduralDrawState &state = entry.state;
     static const char *const what = "scene:add state";
     luaL_checktype(L, idx, LUA_TTABLE);
-    checkKeys(L, idx, what, {"pass", "blend", "depthWrite", "depthTest", "cull", "castShadow"});
+    checkKeys(L, idx, what, {"pass", "blend", "depthWrite", "depthTest", "cull", "castShadow", "transform", "trace"});
     if (optField(L, idx, "pass")) {
         const int value = lua_gettop(L);
         const auto append = [&] {
@@ -467,6 +529,12 @@ void readDrawState(lua_State *L, int idx, ProceduralDrawState &state)
     state.cull = ProceduralDrawState::Cull(optChoice(L, idx, what, "cull", {"none", "back", "front"}, int(state.cull)));
     if (!optBool(L, idx, what, "castShadow", state.castShadow))
         state.castShadow = state.blend != ProceduralDrawState::Blend::Add;
+    if (optField(L, idx, "transform")) {
+        readAffine(L, -1, what, "transform", entry.transform);
+        lua_pop(L, 1);
+    }
+    if (optTable(L, idx, what, "trace"))
+        readTrace(L, entry.trace);
 }
 
 // The key and value on top of the stack. Strict where a package's own shader is not, since here the
@@ -565,7 +633,7 @@ int sceneAdd(lua_State *L)
         }
     }
     if (!lua_isnoneornil(L, 5))
-        readDrawState(L, 5, entry.state);
+        readDrawState(L, 5, entry);
 
     // Fetched only now: reading the tables above can run script code, which may replace the mesh data.
     const ProceduralMesh *mesh = toProceduralMesh(L, 2);
@@ -799,6 +867,94 @@ void pushCamera(lua_State *L, EvalCtx *ctx, const ProceduralCameraInput &c)
     lua_remove(L, -2); // backing
 }
 
+// `time` and `frame` are not among the globals until something asks for them, so whatever does is seen.
+// From then on they are ordinary globals and the table has no metatable, as if it had always been so.
+// That makes one read enough, and any other way to look at the table safe once it has called this:
+// reading by name (whoever does it, through _G, _ENV or another table's __index), assigning to them, and
+// the functions of guardClock, which look past metamethods.
+void showClock(lua_State *L, EvalCtx *ctx)
+{
+    if (ctx->timeRead)
+        return;
+    ctx->timeRead = true;
+    lua_pushglobaltable(L);
+    lua_pushnil(L);
+    lua_setmetatable(L, -2);
+    lua_pushnumber(L, ctx->time);
+    lua_setfield(L, -2, "time");
+    lua_pushinteger(L, ctx->frame);
+    lua_setfield(L, -2, "frame");
+    lua_pop(L, 1);
+}
+
+bool namesClock(lua_State *L, int idx)
+{
+    if (lua_type(L, idx) != LUA_TSTRING)
+        return false;
+    const char *key = lua_tostring(L, idx);
+    return !std::strcmp(key, "time") || !std::strcmp(key, "frame");
+}
+
+int globalsIndex(lua_State *L)
+{
+    if (namesClock(L, 2))
+        showClock(L, ctxOf(L));
+    lua_pushvalue(L, 2);
+    lua_rawget(L, 1);
+    return 1;
+}
+
+int globalsNewIndex(lua_State *L)
+{
+    if (namesClock(L, 2))
+        showClock(L, ctxOf(L));
+    lua_rawset(L, 1);
+    return 0;
+}
+
+// Stands in for a function that reaches a table's own content. Upvalues: the one the original has (so it
+// can run in this frame and its errors stay the same), the context, the original, and whether only a
+// call that names the clock counts.
+int guardClock(lua_State *L)
+{
+    auto *ctx = static_cast<EvalCtx *>(lua_touserdata(L, lua_upvalueindex(2)));
+    if (!ctx->timeRead && lua_istable(L, 1)) {
+        lua_pushglobaltable(L);
+        const bool globals = lua_rawequal(L, 1, -1);
+        lua_pop(L, 1);
+        if (globals && (!lua_toboolean(L, lua_upvalueindex(4)) || (lua_gettop(L) >= 2 && namesClock(L, 2))))
+            showClock(L, ctx);
+    }
+    return lua_tocfunction(L, lua_upvalueindex(3))(L);
+}
+
+void hideClock(lua_State *L, EvalCtx *ctx)
+{
+    const struct { const char *name; bool byKey; } raw[] = {
+        {"next", false}, {"pairs", false}, {"getmetatable", false}, {"setmetatable", false}, {"rawget", true}, {"rawset", true}};
+    for (const auto &fn : raw) {
+        lua_getglobal(L, fn.name);
+        if (!lua_getupvalue(L, -1, 1))
+            lua_pushnil(L);
+        lua_insert(L, -2);
+        lua_pushlightuserdata(L, ctx);
+        lua_insert(L, -2);
+        lua_pushboolean(L, fn.byKey);
+        lua_pushcclosure(L, guardClock, 4);
+        lua_setglobal(L, fn.name);
+    }
+    lua_pushglobaltable(L);
+    lua_createtable(L, 0, 2);
+    const struct { const char *name; lua_CFunction fn; } events[] = {{"__index", globalsIndex}, {"__newindex", globalsNewIndex}};
+    for (const auto &event : events) {
+        lua_pushlightuserdata(L, ctx);
+        lua_pushcclosure(L, event.fn, 1);
+        lua_setfield(L, -2, event.name);
+    }
+    lua_setmetatable(L, -2);
+    lua_pop(L, 1);
+}
+
 void pushScene(lua_State *L, EvalCtx *ctx)
 {
     lua_newtable(L);
@@ -838,9 +994,6 @@ void finalize(ProceduralScene &scene)
         st.instanceCount += std::max<std::size_t>(1, m.instanceCount());
         if (m.topology == ProceduralMesh::Topology::Triangles)
             st.triangleCount += m.indices.size() / 3;
-        std::array<float, 3> mn, mx;
-        if (!m.bounds(mn, mx))
-            continue;
         auto grow = [&](const float *p) {
             if (!scene.aabbValid) {
                 scene.aabbMin = {p[0], p[1], p[2]};
@@ -853,6 +1006,18 @@ void finalize(ProceduralScene &scene)
                 scene.aabbMax[a] = std::max(scene.aabbMax[a], p[a]);
             }
         };
+        float o[3];
+        if (e.hasTransform() && m.instanceCount() == 0) {
+            // Vertex by vertex: the corners of a turned box reach further than what is in it.
+            for (std::size_t i = 0; i < m.vertexCount(); ++i) {
+                transformPoint(e.transform.data(), &m.position[i * 3], o);
+                grow(o);
+            }
+            continue;
+        }
+        std::array<float, 3> mn, mx;
+        if (!m.bounds(mn, mx))
+            continue;
         const std::size_t n = std::max<std::size_t>(1, m.instanceCount());
         for (std::size_t i = 0; i < n; ++i)
             for (int corner = 0; corner < 8; ++corner) {
@@ -860,8 +1025,11 @@ void finalize(ProceduralScene &scene)
                 if (m.instanceCount() == 0) {
                     grow(c);
                 } else {
-                    float o[3];
                     transformPoint(&m.instances[i * 16], c, o);
+                    if (e.hasTransform()) {
+                        const float placed[3] = {o[0], o[1], o[2]};
+                        transformPoint(e.transform.data(), placed, o);
+                    }
                     grow(o);
                 }
             }
@@ -982,6 +1150,8 @@ ProceduralScene ProceduralEvaluator::evaluate(const std::string &source, const P
     ctx.budgets = &budgets;
     ctx.shaders = shaders ? &*shaders : nullptr;
     ctx.canvas = canvas;
+    ctx.time = t;
+    ctx.frame = frame;
     std::string error;
     std::size_t luaPeak = 0;
     {
@@ -1000,10 +1170,6 @@ ProceduralScene ProceduralEvaluator::evaluate(const std::string &source, const P
         geometry.assets = assets.get();
         registerProceduralGeometry(L, &geometry);
 
-        lua_pushnumber(L, t);
-        lua_setglobal(L, "time");
-        lua_pushinteger(L, frame);
-        lua_setglobal(L, "frame");
         lua_pushinteger(L, lua_Integer(seed));
         lua_setglobal(L, "seed");
         pushParams(L, params);
@@ -1018,6 +1184,7 @@ ProceduralScene ProceduralEvaluator::evaluate(const std::string &source, const P
         lua_setglobal(L, "camera");
         pushScene(L, &ctx);
         lua_setglobal(L, "scene");
+        hideClock(L, &ctx);
 
         const bool ok = sandbox.run(source, "=main.lua", &error);
         if (ok && scene.output.linear)
@@ -1034,6 +1201,7 @@ ProceduralScene ProceduralEvaluator::evaluate(const std::string &source, const P
             makeErrorScene(scene, std::move(error));
     }
     scene.cameraRead = ctx.cameraRead;
+    scene.timeRead = ctx.timeRead;
     if (scene.ok())
         finalize(scene);
     scene.stats.luaBytesPeak = luaPeak;

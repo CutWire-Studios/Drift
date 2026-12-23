@@ -556,6 +556,22 @@ void play(Stage &stage, const std::string &script)
     }
 }
 
+// How many pixels are further apart than `tolerance` in some channel.
+int differing(const QImage &a, const QImage &b, int tolerance)
+{
+    int count = 0;
+    for (int y = 0; y < a.height(); ++y) {
+        for (int x = 0; x < a.width(); ++x) {
+            const QColor p = a.pixelColor(x, y);
+            const QColor q = b.pixelColor(x, y);
+            count += std::max({std::abs(p.red() - q.red()), std::abs(p.green() - q.green()), std::abs(p.blue() - q.blue()),
+                               std::abs(p.alpha() - q.alpha())})
+                     > tolerance;
+        }
+    }
+    return count;
+}
+
 int brightness(const QImage &image, QPoint at)
 {
     const QColor c = image.pixelColor(at);
@@ -740,6 +756,8 @@ private slots:
     void materialsMatchInBothModes();
     void unlitMaterial();
     void pbrMaterial();
+    void pbrMaterialTextures_data();
+    void pbrMaterialTextures();
     void pbrMaterialShadows();
     void pbrMaterialGlass();
     void environmentRigs();
@@ -748,6 +766,10 @@ private slots:
     void matcapMaterial();
     void wireframeMaterial();
     void instancedMaterialNormals();
+    void entryTransform_data();
+    void entryTransform();
+    void entryTransformUploadsNothing();
+    void traceIsNotDrawn();
     void lightingInclude();
     void packageWithoutShaders();
 };
@@ -2124,6 +2146,92 @@ void TestProceduralRender::pbrMaterial()
     QVERIFY2(grey > 95 && grey < 125, qPrintable(QString::number(grey)));
 }
 
+void TestProceduralRender::pbrMaterialTextures_data()
+{
+    QTest::addColumn<bool>("shadows");
+    QTest::newRow("plain") << false;
+    QTest::newRow("beside the shadow map") << true;
+}
+
+void TestProceduralRender::pbrMaterialTextures()
+{
+    QFETCH(bool, shadows);
+    const auto filled = [](const QColor &colour) {
+        QImage image(4, 4, QImage::Format_RGBA8888);
+        image.fill(colour);
+        return image;
+    };
+    const QString hash = QStringLiteral("tst_proceduralrender-pbr");
+    const auto draw = [&](const std::string &uniforms, const std::map<std::string, QImage> &images, const std::string &light = {},
+                          const std::string &turn = "mat.identity()") {
+        dropGpuCaches();
+        Stage stage;
+        play(stage, "scene:environment{intensity = 0}\n"
+                        + (light.empty() ? std::string("scene:light{type = 'directional', dir = {0, 0, 1}, shadow = ")
+                                               + (shadows ? "true}" : "false}")
+                                         : light)
+                        + "\nscene:add(geo.grid(160, 90), 'drift.pbr', " + uniforms
+                        + ", {transform = mat.translate(80, 45, 0) * " + turn + "})");
+        stage.request.sourceHash = hash.toStdString();
+        for (const auto &[sampler, image] : images) {
+            stage.scene.meshes[0].textures[sampler] = sampler + ".png";
+            stage.request.textures.insert(QString::fromStdString(sampler + ".png"), image);
+        }
+        return stage.render().color;
+    };
+    const QPoint centre(80, 45);
+    // A texture is the same as its value given as the parameter. 51 / 255 is 0.2.
+    const auto verifySame = [&](const std::string &textured, const std::map<std::string, QImage> &images, const std::string &plain) {
+        const QImage a = draw(textured, images);
+        const QImage b = draw(plain, {});
+        QVERIFY(!a.isNull() && a.pixelColor(centre).alpha() > 0);
+        const int apart = differing(a, b, 1);
+        QVERIFY2(apart == 0, qPrintable(QStringLiteral("%1: %2 pixels differ; %3 against %4 in the centre").arg(plain.c_str()).arg(apart)
+                                            .arg(a.pixelColor(centre).name(QColor::HexArgb), b.pixelColor(centre).name(QColor::HexArgb))));
+    };
+    verifySame("{roughness = 1}", {{"baseColorTexture", filled(QColor(255, 102, 51))}}, "{roughness = 1, baseColor = {1, 0.4, 0.2}}");
+    verifySame("{roughness = 1}", {{"baseColorTexture", filled(QColor(255, 255, 255, 51))}}, "{roughness = 1, opacity = 0.2}");
+    verifySame("{roughness = 0.5, metallic = 1, baseColor = {1, 0.5, 0.2}}",
+               {{"metallicRoughnessTexture", filled(QColor(7, 204, 102))}}, "{roughness = 0.4, metallic = 0.4, baseColor = {1, 0.5, 0.2}}");
+    verifySame("{roughness = 1, baseColor = {0, 0, 0}, emissive = {1, 1, 1}}", {{"emissiveTexture", filled(QColor(0, 102, 204))}},
+               "{roughness = 1, baseColor = {0, 0, 0}, emissive = {0, 0.4, 0.8}}");
+    verifySame("{roughness = 1}", {{"emissiveTexture", filled(Qt::white)}}, "{roughness = 1}"); // emissive is black
+    // Factors multiply in linear light, and a picture that could not be decoded counts as none.
+    const int product = clampByte(toSrgb(0.96 * toLinear(0.4) * toLinear(0.8) + 0.04 / 4));
+    VERIFY_PIXEL(draw("{roughness = 1, baseColor = {0.4, 0.4, 0.4}}", {{"baseColorTexture", filled(QColor(204, 204, 204))}}), centre,
+                 product, product, product, 255);
+    verifySame("{roughness = 1}", {{"baseColorTexture", QImage()}, {"normalTexture", QImage()}}, "{roughness = 1}");
+
+    // Leaning towards the image's right (red) or top (green up, on screen as in the image). The mesh
+    // seen as it is, from behind, and mirrored.
+    const auto lean = [&](const QColor &normal, const char *dir, const char *turn) {
+        const QImage image = draw("{roughness = 1}", {{"normalTexture", filled(normal)}},
+                                  std::string("scene:light{type = 'directional', dir = ") + dir + "}", turn);
+        return brightness(image, centre);
+    };
+    const QColor right(218, 128, 218);
+    const QColor top(128, 218, 218);
+    for (const char *turn : {"mat.identity()", "mat.scale(1, 1, -1)"}) {
+        QVERIFY(lean(right, "{-1, 0, 1}", turn) > lean(right, "{1, 0, 1}", turn) + 200);
+        QVERIFY(lean(top, "{0, 1, 1}", turn) > lean(top, "{0, -1, 1}", turn) + 200);
+    }
+    // Mirrored left to right, the image's right is on the left.
+    QVERIFY(lean(right, "{1, 0, 1}", "mat.scale(-1, 1, 1)") > lean(right, "{-1, 0, 1}", "mat.scale(-1, 1, 1)") + 200);
+    QVERIFY(lean(top, "{0, 1, 1}", "mat.scale(-1, 1, 1)") > lean(top, "{0, -1, 1}", "mat.scale(-1, 1, 1)") + 200);
+    verifySame("{roughness = 1}", {{"normalTexture", filled(QColor(128, 128, 255))}}, "{roughness = 1}");
+
+    // Upright and not mirrored: the image's top left is the mesh's uv origin.
+    QImage corners(64, 64, QImage::Format_RGBA8888);
+    for (int y = 0; y < 64; ++y) {
+        for (int x = 0; x < 64; ++x)
+            corners.setPixelColor(x, y, y < 32 ? (x < 32 ? Qt::red : Qt::green) : (x < 32 ? Qt::blue : Qt::black));
+    }
+    const QImage picture = draw("{roughness = 1}", {{"baseColorTexture", corners}});
+    QVERIFY(picture.pixelColor(40, 22).red() > 200 && picture.pixelColor(40, 22).green() < 60);
+    QVERIFY(picture.pixelColor(120, 22).green() > 200 && picture.pixelColor(120, 22).red() < 60);
+    QVERIFY(picture.pixelColor(40, 67).blue() > 200 && picture.pixelColor(40, 67).red() < 60);
+}
+
 void TestProceduralRender::pbrMaterialShadows()
 {
     for (const char *light : {"scene:light{type = 'directional', dir = {1, 0, 1}, shadow = {size = 1024}}",
@@ -2304,6 +2412,110 @@ void TestProceduralRender::instancedMaterialNormals()
         const QString why = pixelError(picture, QPoint(x, 45), {white, white, white, 255}, 4);
         QVERIFY2(why.isEmpty(), qPrintable(why));
     }
+}
+
+void TestProceduralRender::entryTransform_data()
+{
+    QTest::addColumn<QString>("mode");
+    QTest::addColumn<QString>("mesh");
+    QTest::addColumn<QString>("matrix");
+    QTest::addColumn<QString>("state");
+    const QString turned = QStringLiteral("mat.rotate(0.5, 0.7, 0.3) * mat.scale(1.8, 0.7, 1.2)");
+    const QString mirrored = QStringLiteral("mat.rotate(0.5, 0.7, 0.3) * mat.scale(-1.8, 0.7, 1.2)");
+    const QString ball = QStringLiteral("geo.sphere(18, 24, 12)");
+    for (const char *mode : {"world", "own", "orbit", "moved"})
+        QTest::addRow("%s", mode) << QString(mode) << ball << turned << QString();
+    QTest::newRow("box") << "world" << "geo.box(30, 30, 30)" << turned << "";
+    QTest::newRow("mirrored") << "world" << ball << mirrored << "";
+    QTest::newRow("mirrored, back faces culled") << "world" << ball << mirrored << "cull = 'back'";
+    QTest::newRow("mirrored, front faces culled") << "world" << ball << mirrored << "cull = 'front'";
+    QTest::newRow("turned, front faces culled") << "world" << ball << turned << "cull = 'front'";
+    QTest::newRow("open, seen from behind") << "world" << "geo.grid(40, 40)" << "mat.rotate(0, 2.8, 0)" << "";
+    QTest::newRow("flattened") << "world" << ball << "mat.scale(1.5, 1, 0)" << "";
+    QTest::newRow("lines") << "world" << "geo.line({{-20, -20, 0}, {20, 0, 5}, {-10, 20, 0}})" << turned << "";
+    const QString group = QStringLiteral("GROUP");
+    QTest::newRow("instances") << "world" << group << turned << "";
+    QTest::newRow("instances, mirrored") << "world" << group << mirrored << "";
+}
+
+void TestProceduralRender::entryTransform()
+{
+    QFETCH(QString, mode);
+    QFETCH(QString, mesh);
+    QFETCH(QString, matrix);
+    QFETCH(QString, state);
+    // Shadows on the wall and on itself, once with a map of its own size and once fitted to the bounds,
+    // and a mirror that shows the other side.
+    const auto draw = [&](bool baked, bool placed) {
+        QString add;
+        if (mesh == QLatin1String("GROUP")) {
+            add = baked ? QStringLiteral("local mesh = geo.sphere(9, 16, 8):instances(buf.from({m * a, m * b}))")
+                        : QStringLiteral("local mesh = geo.sphere(9, 16, 8):instances(buf.from({a, b}))");
+        } else {
+            add = QStringLiteral("local mesh = ") + mesh + (baked ? QStringLiteral(":transform(m)") : QString());
+        }
+        const QString extra = !baked && placed ? QStringLiteral("transform = m") : QString();
+        Stage stage(mode, QSize(W, H) * 2);
+        play(stage, QStringLiteral(R"(
+            scene:environment{rig = "studio"}
+            scene:light{type = "directional", dir = {0.5, 0.3, 1}, shadow = {size = 1024, center = {160, 90, 0}, extent = 160}}
+            scene:light{type = "directional", dir = {-0.6, 0.2, 1}, intensity = 0.5, shadow = {size = 2048}}
+            scene:target("m")
+            scene:pass("m", {target = "m", mirror = {point = {160, 90, 60}, normal = {0, 0, 1}}})
+            local m = mat.translate(110, 90, 0) * %1
+            local a, b = mat.translate(-12, 0, 0) * mat.scale(1, 2, 1), mat.translate(14, 4, 0) * mat.rotate(0, 0, 1) * mat.scale(1, 1.5, 0.5)
+            scene:add(geo.grid(320, 180):transform(mat.translate(160, 90, 60)), "drift.pbr", {roughness = 1}, {castShadow = false})
+            %2
+            scene:add(mesh, "drift.pbr", {baseColor = {1, 0.4, 0.2}, roughness = 0.4}, {pass = {"main", "m"}, %3; %4})
+            scene:add(geo.grid(160, 90):transform(mat.translate(240, 90, 50)), "drift.matcap", nil, {castShadow = false})
+        )").arg(matrix, add, state.isEmpty() ? QStringLiteral("blend = 'alpha'") : state, extra).toStdString());
+        ProceduralMeshEntry &screen = stage.scene.meshes[2];
+        screen.shader = "textured";
+        screen.uniforms.clear();
+        screen.textures["image"] = "@m";
+        return stage.render().color;
+    };
+    const QImage baked = draw(true, true);
+    const QImage moved = draw(false, true);
+    QVERIFY(!baked.isNull() && baked.size() == moved.size());
+    const int apart = differing(baked, moved, 3);
+    QVERIFY2(apart <= baked.width() * baked.height() / 500, qPrintable(QStringLiteral("%1 pixels differ").arg(apart)));
+    QVERIFY(differing(baked, draw(false, false), 3) > 30);
+}
+
+void TestProceduralRender::entryTransformUploadsNothing()
+{
+    dropGpuCaches();
+    gl::GlRuntime &rt = gl::runtime();
+    const auto uploaded = [&rt] {
+        size_t count = 0;
+        rt.exec([&] { count = rt.procedurals.lru.size(); });
+        return count;
+    };
+    for (int i = 0; i < 5; ++i) {
+        Stage stage;
+        play(stage, "scene:light{type = 'directional', dir = {0, 0, 1}, shadow = true}\n"
+                    "scene:add(geo.sphere(10), 'drift.pbr', nil, {transform = mat.translate(20 + 20 * " + std::to_string(i) + ", 45, 0)})");
+        const QImage picture = stage.render().color;
+        QVERIFY(picture.pixelColor(20 + 20 * i, 45).alpha() == 255);
+        QVERIFY(picture.pixelColor(150, 10).alpha() == 0);
+        QCOMPARE(uploaded(), size_t(1));
+    }
+}
+
+void TestProceduralRender::traceIsNotDrawn()
+{
+    const auto scene = [](const char *state) {
+        Stage stage;
+        play(stage, std::string("scene:add(geo.box(9, 9, 9), 'drift.pbr', nil, {") + state + "})");
+        ProceduralRequest r = stage.finished();
+        auto hashed = std::make_shared<ProceduralScene>(*r.scene);
+        hashed->meshHashes = {proceduralMeshHash(*hashed->meshes[0].mesh)};
+        r.scene = std::move(hashed);
+        return r;
+    };
+    QVERIFY(procedural3d::sameDrawing(scene("trace = {'a', false, false}"), scene("trace = {'b', mat.scale(2), false}")));
+    QVERIFY(!procedural3d::sameDrawing(scene(""), scene("transform = mat.scale(2)")));
 }
 
 void TestProceduralRender::lightingInclude()

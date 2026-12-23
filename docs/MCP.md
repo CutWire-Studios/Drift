@@ -928,7 +928,7 @@ Lua API and the shader contract are in [procedural.md](procedural.md), which is 
    log, shaders:{name:{ok, log}}, shaderCheck, warnings?}`; `shaderCheck` is `skipped` without OpenGL.
    The id is always `user.<slug>`. The package is stored in the open project, which becomes unsaved.
 3. `evaluate_procedural({id, t?, params?, seed?})` runs the script without rendering and returns
-   `{cameraMode: world|own, cameraRead, stats, bounds:{min,max}, meshes, lights, output?, environment?, camera?, log, errors}`;
+   `{cameraMode: world|own, cameraRead, timeRead, stats, bounds:{min,max}, meshes, lights, output?, environment?, camera?, log, errors}`;
    `output` is `{hdr, linear, tonemap, exposure}`.
    With `clip` instead of `id` it evaluates the placed clip at timeline second `t` (keyframes, seed and
    the covering Camera clip included); `params` still overrides.

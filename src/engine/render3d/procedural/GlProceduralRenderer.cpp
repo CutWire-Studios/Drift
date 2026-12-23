@@ -37,6 +37,20 @@ QMatrix4x4 fromColumnMajor(const std::array<float, 16> &a)
     return QMatrix4x4(a.data()).transposed();
 }
 
+// The inverse transpose of an entry's transform. All zero for one that flattens the mesh, which leaves it
+// without normals as mesh:transform does.
+QMatrix3x3 transformNormalMatrix(const std::array<float, 16> &t)
+{
+    const double a = t[0], b = t[4], c = t[8], d = t[1], e = t[5], f = t[9], g = t[2], h = t[6], i = t[10];
+    const double cofactors[9] = {e * i - f * h, f * g - d * i, d * h - e * g, c * h - b * i, a * i - c * g,
+                                 b * g - a * h, b * f - c * e, c * d - a * f, a * e - b * d};
+    const double det = a * cofactors[0] + b * cofactors[1] + c * cofactors[2];
+    float rows[9];
+    for (int k = 0; k < 9; ++k)
+        rows[k] = det != 0.0 ? float(cofactors[k] / det) : 0.f;
+    return QMatrix3x3(rows);
+}
+
 // A mesh attribute only counts when its array is the size the vertex count implies; anything else
 // is treated as absent rather than read past its end.
 struct MeshShape
@@ -426,20 +440,29 @@ GLuint textureNamed(ClipDraw &draw, const std::string &name)
 
 // Every sampler of the program gets a texture, named by the entry or not, so none is left reading
 // what the previous mesh had bound. The units fit: linking fails for a program with more samplers
-// than the context has units.
-void bindTextures(ClipDraw &draw, const UserProgram &program, const ProceduralMeshEntry &entry)
+// than the context has units (the built-in with the most has four, and the shadow map one above them,
+// of the 16 that GL 3.3 and GLES 3.0 guarantee). Returns u_driftMaps: which of drift.pbr's have a picture.
+QVector4D bindTextures(ClipDraw &draw, const UserProgram &program, const ProceduralMeshEntry &entry)
 {
+    static constexpr std::string_view kPbrMaps[4] = {"baseColorTexture", "metallicRoughnessTexture", "normalTexture",
+                                                     "emissiveTexture"};
+    QVector4D maps;
     for (size_t unit = 0; unit < program.samplers.size(); ++unit) {
         const auto &[sampler, location] = program.samplers[unit];
         // First, so an upload binds here and not over the previous sampler's texture.
         draw.gl->glActiveTexture(GLenum(GL_TEXTURE0 + unit));
         const auto named = entry.textures.find(sampler);
         GLuint texture = named == entry.textures.end() ? 0 : textureNamed(draw, named->second);
+        for (int i = 0; texture && i < 4; ++i) {
+            if (sampler == kPbrMaps[i])
+                maps[i] = 1.f;
+        }
         if (!texture)
             texture = transparentTexture(draw.rt, draw.gl);
         draw.gl->glBindTexture(GL_TEXTURE_2D, texture);
         draw.gl->glUniform1i(location, GLint(unit));
     }
+    return maps;
 }
 
 void unbindTextures(QOpenGLExtraFunctions *gl, const UserProgram &program)
@@ -465,8 +488,9 @@ void setShadows(ClipDraw &draw, const UserProgram &user, bool shadowPass)
     const int location = program->uniformLocation("u_shadowMap");
     if (location < 0)
         return;
-    const GLuint texture = maps.atlas ? maps.atlas->depthTexture : litShadowMap(draw.rt, draw.gl);
+    // First, since making the empty map binds it, and the unit left active holds the last sampler's texture.
     draw.gl->glActiveTexture(GLenum(GL_TEXTURE0 + user.samplers.size()));
+    const GLuint texture = maps.atlas ? maps.atlas->depthTexture : litShadowMap(draw.rt, draw.gl);
     draw.gl->glBindTexture(GL_TEXTURE_2D, texture);
     draw.gl->glUniform1i(location, GLint(user.samplers.size()));
     draw.gl->glActiveTexture(GL_TEXTURE0);
@@ -546,10 +570,6 @@ void drawEntries(ClipDraw &draw, const PassCamera &camera, const PassSurface &su
     gl->glClearColor(clear(0), clear(1), clear(2), alpha);
     gl->glDepthMask(GL_TRUE);
     gl->glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-    // Front faces come out as gl_FrontFacing == true for the outward (v1-v0)x(v2-v0) winding, which
-    // is clockwise once the canvas's top-first row order is accounted for.
-    gl->glFrontFace(camera.mirrored ? GL_CCW : GL_CW);
-
     for (size_t i = 0; i < scene.meshes.size(); ++i) {
         const ProceduralMeshEntry &entry = scene.meshes[i];
         if (!entry.mesh || entry.mesh->vertexCount() == 0 || !select(entry))
@@ -590,6 +610,19 @@ void drawEntries(ClipDraw &draw, const PassCamera &camera, const PassSurface &su
             applyCasterState(gl);
         else
             applyDrawState(gl, entry.state);
+        const bool placed = entry.hasTransform();
+        QMatrix4x4 model = draw.model;
+        QMatrix3x3 normalMatrix = draw.model.normalMatrix();
+        bool mirrored = camera.mirrored;
+        if (placed) {
+            const QMatrix4x4 transform = fromColumnMajor(entry.transform);
+            model = draw.model * transform;
+            normalMatrix = normalMatrix * transformNormalMatrix(entry.transform);
+            mirrored = mirrored != (transform.determinant() < 0.0);
+        }
+        // Front faces come out as gl_FrontFacing == true for the outward (v1-v0)x(v2-v0) winding, which
+        // is clockwise once the canvas's top-first row order is accounted for.
+        gl->glFrontFace(mirrored ? GL_CCW : GL_CW);
         program->bind();
         // Their parameters come from scene:add alone: a package parameter may share a name and not a type.
         static const QMap<QString, QVariant> kNoParams;
@@ -599,11 +632,14 @@ void drawEntries(ClipDraw &draw, const PassCamera &camera, const PassSurface &su
             const double rate = request.frameRate > 0 ? request.frameRate : 30;
             program->setUniformValue("u_frameIndex", int(std::floor(double(draw.frameTimeUs) * rate / 1'000'000.0 + 0.5)));
         }
-        program->setUniformValue("u_model", draw.model);
+        program->setUniformValue("u_model", model);
         program->setUniformValue("u_view", camera.view);
         program->setUniformValue("u_proj", camera.proj);
         program->setUniformValue("u_invViewProj", camera.invViewProj);
-        program->setUniformValue("u_normalMatrix", draw.model.normalMatrix());
+        program->setUniformValue("u_normalMatrix", normalMatrix);
+        // mesh:transform leaves unit normals, and between vertices the length of each one counts. With
+        // instances it would have multiplied their matrices instead, which does not touch the length.
+        program->setUniformValue("u_driftUnitNormals", placed && !shape.instances ? 1.f : 0.f);
         program->setUniformValue("u_cameraPos", camera.eye);
         program->setUniformValue("u_renderResolution",
                                  QVector2D(float(surface.resolution.width()), float(surface.resolution.height())));
@@ -614,7 +650,7 @@ void drawEntries(ClipDraw &draw, const PassCamera &camera, const PassSurface &su
         setMeshUniforms(gl, program, entry);
         const bool bindsTextures = draw.bindsTextures || builtin;
         if (bindsTextures)
-            bindTextures(draw, *user, entry);
+            program->setUniformValue("u_driftMaps", bindTextures(draw, *user, entry));
         setShadows(draw, *user, surface.shadowPass);
 
         gl->glBindVertexArray(vaoFor(gl, gpu, mesh, shape, *user));
@@ -802,7 +838,12 @@ struct LightView
     float texel = 0.f; // world px a texel covers, for a clip w of 1
 };
 
-using CasterBounds = QVarLengthArray<std::array<float, 6>, 32>;
+struct Caster
+{
+    std::array<float, 6> bounds; // before `transform`
+    QMatrix4x4 transform;
+};
+using CasterBounds = QVarLengthArray<Caster, 32>;
 
 // What a light sees, laid out in script space and moved with the clip like the light itself.
 // ProceduralShadow::bias is a fraction of the map's width where the point is, so it means the same
@@ -822,9 +863,11 @@ LightView lightView(const ProceduralLight &light, const CasterBounds &casters, i
     constexpr float kInf = std::numeric_limits<float>::infinity();
     QVector3D low(kInf, kInf, kInf);
     QVector3D high(-kInf, -kInf, -kInf);
-    for (const std::array<float, 6> &box : casters) {
+    for (const Caster &caster : casters) {
+        const std::array<float, 6> &box = caster.bounds;
+        const QMatrix4x4 toLight = view * caster.transform;
         for (size_t corner = 0; corner < 8; ++corner) {
-            const QVector3D p = view.map(QVector3D(box[corner & 1 ? 3 : 0], box[corner & 2 ? 4 : 1],
+            const QVector3D p = toLight.map(QVector3D(box[corner & 1 ? 3 : 0], box[corner & 2 ? 4 : 1],
                                                    box[corner & 4 ? 5 : 2]));
             for (int axis = 0; axis < 3; ++axis) {
                 low[axis] = std::min(low[axis], p[axis]);
@@ -976,7 +1019,7 @@ void drawShadowMaps(ClipDraw &draw)
         const std::array<float, 6> &bounds =
             meshBounds(acquireMesh(draw.rt, gl, meshHashAt(scene, i), mesh, shape), mesh, shape);
         if (bounds[0] <= bounds[3])
-            casters.append(bounds);
+            casters.append({bounds, scene.meshes[i].hasTransform() ? fromColumnMajor(scene.meshes[i].transform) : QMatrix4x4()});
     }
 
     GLint maxSide = 0;

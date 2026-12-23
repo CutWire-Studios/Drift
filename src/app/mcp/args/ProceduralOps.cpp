@@ -198,15 +198,15 @@ void addProceduralOps(QList<RegisteredOp> &ops)
         .name = "evaluate_procedural",
         .toolbox = "procedural",
         .when = "Run a package's Lua and report the scene",
-        .description = "Runs main.lua on the spot (no rendering) and returns {cameraMode: world|own, cameraRead, stats:{"
+        .description = "Runs main.lua on the spot (no rendering) and returns {cameraMode: world|own, cameraRead, timeRead, stats:{"
                        "meshCount, vertexCount, instanceCount, triangleCount, luaBytesPeak, elapsedMs}, bounds:{min, max}, "
                        "meshes:[{shader, vertices, instances, uniforms, textures?, pass?, blend?, depthWrite?, depthTest?, "
-                       "cull?, castShadow?}], lights (shadow? per light), targets?, passes?, output? ({hdr, linear, tonemap, exposure}), environment?, camera? (own mode), "
+                       "cull?, castShadow?, transform? (16 numbers, column-major)}], lights (shadow? per light), targets?, passes?, output? ({hdr, linear, tonemap, exposure}), environment?, camera? (own mode), "
                        "log (print output), errors}. Fields marked ? are left out at their defaults. Give id to try a package with default params plus params overrides, or clip to evaluate a "
                        "placed clip as it renders at timeline second t (keyframes, seed and the covering Camera clip "
                        "included; params overrides still apply). cameraMode is world when the Camera clip frames the scene "
                        "(recommended) and own when the script called scene:camera. Without clip, t is the script's `time`. A script error "
-                       "returns ok:false lua_error with errors[]. Use it to check bounds and counts without exporting.",
+                       "returns ok:false lua_error with errors[]. timeRead false means main.lua never read time or frame and runs once for the whole clip. Use it to check bounds and counts without exporting.",
         .readOnly = true,
         .idempotent = true,
     }));

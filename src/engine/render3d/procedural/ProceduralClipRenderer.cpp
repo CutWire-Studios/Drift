@@ -138,12 +138,12 @@ bool same(const ProceduralOutput &a, const ProceduralOutput &b)
     return fields(a) == fields(b);
 }
 
-// All but the mesh, which ProceduralScene::meshHashes speaks for.
+// All but the mesh, which ProceduralScene::meshHashes speaks for, and the trace, which is not drawn.
 bool same(const ProceduralMeshEntry &a, const ProceduralMeshEntry &b)
 {
     const auto fields = [](const ProceduralMeshEntry &e) {
-        const auto &[mesh, shader, uniforms, textures, state] = e;
-        return std::tie(shader, uniforms, textures);
+        const auto &[mesh, shader, uniforms, textures, state, transform, trace] = e;
+        return std::tie(shader, uniforms, textures, transform);
     };
     const auto stateFields = [](const ProceduralDrawState &s) {
         const auto &[passes, blend, depthWrite, depthTest, cull, castShadow] = s;

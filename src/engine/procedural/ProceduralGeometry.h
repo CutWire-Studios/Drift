@@ -39,5 +39,7 @@ bool readProceduralVec3(lua_State *L, int idx, float out[3]);
 void pushProceduralVec3(lua_State *L, float x, float y, float z);
 // Raises a Lua error, and aborts the evaluation, when `count` more vertices would pass the budget.
 void checkProceduralVertices(lua_State *L, std::size_t count);
+// Counts memory the scene keeps against the native budget; an overflow aborts the evaluation.
+void chargeProceduralBytes(lua_State *L, std::size_t bytes);
 
 } // namespace drift
