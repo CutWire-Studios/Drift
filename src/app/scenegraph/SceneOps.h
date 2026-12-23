@@ -66,6 +66,10 @@ struct EditResult
     bool ok() const { return code.isEmpty(); }
 };
 
+// What New scene makes: a sphere in the canvas centre, turning, with Radius, Speed and Tint exposed, a sun
+// and the studio environment.
+SceneDoc defaultScene();
+
 // All of them or none.
 EditResult applyOps(const SceneDoc &doc, const QList<SceneOp> &ops, const EditContext &context = {});
 

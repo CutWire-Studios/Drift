@@ -354,6 +354,8 @@ public:
     // The procedural packages the project carries: where they are, and that one was written or removed.
     QString packagesRoot() const { return m_packages.root(); }
     void packagesEdited();
+    // For the scene graph, whose edits reach the files and the picture by themselves.
+    void markPackagesUnsaved();
     // Package edits since the last save. They are not in the document, so no comparison shows them.
     bool packagesUnsaved() const { return m_packagesUnsaved; }
     // Copies library packages the project's clips use into the project.
@@ -378,6 +380,8 @@ signals:
     void documentEdited();
     // Another project's procedural packages are the ones in the catalog now.
     void packagesOpened();
+    // Files of its packages were written, or read again, or are in another folder now.
+    void packagesChanged();
     void projectNameChanged();
     void projectMetadataChanged();
     // The canvas size or the frame rate, by any route: an edit, undo, a load or a new project.
@@ -485,6 +489,8 @@ private:
     void deleteRecoveryFile();
     static QString recoveryFilePath();
 
+    // The edits of an open 3D scene graph that are not in its package yet.
+    void flushSceneGraph();
     // After a save landed somewhere: moves on to the packages' new home.
     void relocatePackages();
 

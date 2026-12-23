@@ -349,6 +349,7 @@ void ProjectFolderController::flushNow()
 {
     if (!active())
         return;
+    m_file->flushSceneGraph();
     m_writeTimer->stop();
     // A write in flight lands first, and may start the one it deferred.
     while (m_writing) {
@@ -514,6 +515,7 @@ void ProjectFolderController::renderTemplate(const QUrl &dataFile, const QString
 #if QT_CONFIG(process)
     if (!active() || m_render)
         return;
+    m_file->flushSceneGraph(); // another process reads the folder
     QStringList args{QStringLiteral("--headless"), QStringLiteral("--isolated-session"), QStringLiteral("--render"), m_path};
     if (dataFile.isLocalFile())
         args << QStringLiteral("--data") << dataFile.toLocalFile();

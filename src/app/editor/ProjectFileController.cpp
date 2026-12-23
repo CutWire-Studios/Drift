@@ -11,6 +11,7 @@
 
 #include "app/bin/AssetLibrary.h"
 #include "app/platform/RunningInstances.h"
+#include "app/scenegraph/SceneGraphService.h"
 #include "core/project/media/ImageSequence.h"
 #include "core/interchange/InterchangeFormats.h"
 #include "engine/addons/AddonRegistry.h"
@@ -85,7 +86,10 @@ ProjectFileController::ProjectFileController(AppController *app, QObject *parent
     // Undo, loads and crops replace the project without going through setProjectSetup; they all
     // announce tracksChanged.
     connect(m_app, &AppController::tracksChanged, this, [this] {
+        const QString before = activeProceduralProject();
         m_packages.followId(m_app->m_project.id());
+        if (activeProceduralProject() != before)
+            emit packagesChanged();
         const QSize size(projectWidth(), projectHeight());
         const int fps = projectFps();
         if (size == m_announcedSize && fps == m_announcedFps)
@@ -106,6 +110,7 @@ ProjectFileController::ProjectFileController(AppController *app, QObject *parent
     });
     m_autosaveTimer->start(kAutosaveIntervalMs);
     connect(qApp, &QCoreApplication::aboutToQuit, this, [this] {
+        flushSceneGraph();
         // Remember the open project so opt-in reopen can load a clean .drift next launch.
         if (!m_isolatedSession)
             QSettings().setValue(QStringLiteral("lastSessionPath"), m_currentProjectPath);
@@ -756,6 +761,7 @@ void ProjectFileController::runBundleSave(const QUrl &url, const std::optional<P
     const QString path = writeTargetPath(url);
 
     m_app->m_project.setModifiedAt(QDateTime::currentDateTimeUtc());
+    flushSceneGraph();
     adoptUsedPackages(m_app->m_project);
 
     // Captured up front: the worker must not be reading the project while the timeline is free to
@@ -1098,6 +1104,7 @@ void ProjectFileController::packageProject(const QUrl &url)
         return;
 
     m_app->m_project.setModifiedAt(QDateTime::currentDateTimeUtc());
+    flushSceneGraph();
     adoptUsedPackages(m_app->m_project);
     m_packageCancel = 0;
     m_packaging = true;
@@ -1904,6 +1911,7 @@ void ProjectFileController::rehydrateMissingSources()
 
 void ProjectFileController::newProject(bool silent)
 {
+    m_app->sceneGraph()->close();
     m_app->setPlaying(false);
     m_app->resetSessionState();
     // Whole-document replacement rather than resetToDefaultTimeline(), which only clears the
@@ -2136,6 +2144,7 @@ void ProjectFileController::exportBundleCopy(const QUrl &url)
         m_app->setLastMessage(tr("That save location isn’t valid"), QStringLiteral("error"));
         return;
     }
+    flushSceneGraph();
     adoptUsedPackages(m_app->m_project);
     auto capture = std::make_shared<SaveCapture>(captureSave(/*embedSource=*/false));
     (void)QtConcurrent::run([this, path, url, capture]() {
@@ -2335,9 +2344,22 @@ void ProjectFileController::setDirty(bool dirty)
 
 void ProjectFileController::packagesEdited()
 {
+    markPackagesUnsaved();
+    m_app->playback()->refreshFrame();
+    emit packagesChanged();
+}
+
+void ProjectFileController::markPackagesUnsaved()
+{
     setDirty(true);
     m_packagesUnsaved = true;
-    m_app->playback()->refreshFrame();
+}
+
+void ProjectFileController::flushSceneGraph()
+{
+    // Missing while the app is built and torn down.
+    if (m_app->sceneGraph())
+        m_app->sceneGraph()->flush();
 }
 
 void ProjectFileController::adoptUsedPackages(const drift::Project &project)
@@ -2345,12 +2367,15 @@ void ProjectFileController::adoptUsedPackages(const drift::Project &project)
     const auto added = ProceduralPackageStore::adoptUsedPackages(project, m_packages.root());
     if (!added)
         m_app->setLastMessage(added.error(), QStringLiteral("warning"));
-    if (!added || *added)
+    if (!added || *added) {
         reloadProceduralCatalog();
+        emit packagesChanged();
+    }
 }
 
 void ProjectFileController::openPackages(const drift::Project &project)
 {
+    m_app->sceneGraph()->close();
     const PendingPackages pending = std::exchange(m_pendingPackages, {});
     if (pending.folder.isEmpty())
         m_packages.open(project.id(), pending.seed, pending.takeSeed);
@@ -2363,9 +2388,11 @@ void ProjectFileController::openPackages(const drift::Project &project)
 
 void ProjectFileController::relocatePackages()
 {
+    flushSceneGraph();
     const auto moved = m_packages.relocate(m_app->m_project.id(), m_folder->active() ? m_folder->folderPath() : QString());
     if (!moved)
         m_app->setLastMessage(moved.error(), QStringLiteral("error"));
+    emit packagesChanged();
 }
 
 void ProjectFileController::setCurrentProjectPath(const QString &path)
@@ -2392,6 +2419,7 @@ QString ProjectFileController::recoveryFilePath()
 
 void ProjectFileController::flushRecoverySnapshot()
 {
+    flushSceneGraph();
     // Same two things aboutToQuit does, because on Android it never runs: without the settings
     // write, "reopen last project at startup" also silently never has a path to reopen.
     if (!m_isolatedSession)

@@ -4,6 +4,7 @@
 #include "app/editor/AppController.h"
 #include "app/jobs/JobRegistry.h"
 #include "app/jobs/render/BakeFingerprint.h"
+#include "app/scenegraph/SceneGraphService.h"
 #include "core/base/CacheRoot.h"
 #include "core/project/Project.h"
 #include "engine/encode/bake/BakeFile.h"
@@ -490,6 +491,7 @@ void BakeController::startNext()
 
     // Same reason as export: the bake walks the decode pools from its own thread.
     m_app->setPlaying(false);
+    m_app->sceneGraph()->flush();
     recomputeStale();
 
     auto state = std::make_shared<JobState>(m_app->m_project.id());

@@ -11,6 +11,7 @@
 #include "app/editor/ProjectFileController.h"
 #include "app/mcp/McpController.h"
 #include "app/mcp/protocol/McpJson.h"
+#include "app/scenegraph/SceneGraphService.h"
 #include "ui/preview/PreviewController.h"
 
 #include "engine/decode/readers/ClipReaderPool.h"
@@ -677,6 +678,8 @@ double AppController::exportProgress() const
 
 QByteArray AppController::exportSnapshotJson() const
 {
+    // The render queue copies the project's packages along with this.
+    m_sceneGraph->flush();
     return QJsonDocument(m_project.exportView({}).toJson()).toJson(QJsonDocument::Compact);
 }
 
@@ -736,6 +739,7 @@ void AppController::captureCurrentFrame(const QUrl &outputUrl, bool copyToClipbo
     emit imageExportInProgressChanged();
     setLastMessage(copyToClipboard ? tr("Copying current frame…") : tr("Saving current frame…"));
 
+    m_sceneGraph->flush();
     const drift::TimeUs playheadUs = m_playheadUs;
     // The timeline on screen (an open composite included), seen as an export sees it: review
     // tracks marked excludeFromExport stay out of the image.
@@ -909,6 +913,7 @@ void AppController::exportWithSettings(const QUrl &outputUrl, const drift::Expor
     emit exportInProgressChanged();
     setLastMessage(tr("Exporting…"));
 
+    m_sceneGraph->flush();
     // Snapshot the project so edits during export can't race the encoder. The timeline is the
     // one the settings name, whichever tab is open.
     // Review tracks (excludeFromExport) are hidden and muted in what gets rendered.
