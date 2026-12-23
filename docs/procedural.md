@@ -6,7 +6,27 @@ In the editor a procedural clip is shown as a "3D scene" and its workspace as "3
 
 This file is also what the MCP tool `procedural_authoring_guide` returns, so what you read here is what an agent reads.
 
-Contents: [first scene](#first-scene), [package layout](#package-layout), [where packages live](#where-packages-live), [the manifest](#the-manifest), [Lua API](#lua-api-v1), [built-in materials](#built-in-materials), [assets and includes](#assets-textures-and-includes), [budgets](#budgets), [determinism](#determinism), [performance](#performance), [the shader contract](#shader-contract), [passes, targets and HDR](#passes-targets-and-hdr), [shadows](#shadows), [motion blur](#motion-blur), [recipes](#recipes), [raymarching](#raymarching-with-gl_fragdepth), [worked example](#worked-example), [MCP workflow](#mcp-workflow).
+Contents: [building with nodes](#building-a-scene-with-nodes), [first scene](#first-scene), [package layout](#package-layout), [where packages live](#where-packages-live), [the manifest](#the-manifest), [Lua API](#lua-api-v1), [built-in materials](#built-in-materials), [assets and includes](#assets-textures-and-includes), [budgets](#budgets), [determinism](#determinism), [performance](#performance), [the shader contract](#shader-contract), [passes, targets and HDR](#passes-targets-and-hdr), [shadows](#shadows), [motion blur](#motion-blur), [recipes](#recipes), [raymarching](#raymarching-with-gl_fragdepth), [worked example](#worked-example), [MCP workflow](#mcp-workflow).
+
+## Building a scene with nodes
+
+No code is needed for a scene made of shapes, materials and lights. Open the **3D scene maker** workspace and press **New scene**: you get a turning sphere with a sun and a studio environment, and its Radius, Speed and Tint already exposed. **New script** starts from code instead.
+
+**The graph.** Boxes are nodes; wires carry shapes, materials, lights and numbers into **Output**, which is what the clip shows. A node that nothing connects to Output is dimmed and ignored.
+
+- **Add** a node with the Add button, or drag a wire from a port into empty space to see only what fits there.
+- **Connect** by dragging from one port to another. Ports of the same colour fit, and a number also fits a vector or a colour. Output and Merge grow a free port for each shape or light you plug in.
+- **Undo and redo** in the graph panels are the scene's own history, apart from the project's.
+
+**The inspector.** The **Node** tab holds every setting of the selected node. A connected input names its source and can be disconnected there. A PBR material starts with a row of presets. A Script node lists its sockets and its Lua, which applies when you leave the field or press Ctrl+Enter.
+
+**Settings for the clip.** The diamond on an input makes it a setting of the clip and keys it at the playhead; right-click or hold it to expose without a key, or to expose one axis of a vector. The **Exposed** tab orders these settings and sets their label, group, range and default. They show in the clip's properties like any other 3D scene's parameters.
+
+**One scene, several clips.** Clips of the same scene share the graph. **Make a copy** gives the selected clip its own.
+
+**When something is wrong,** the bar below the graph says what, the node is marked, and the preview keeps showing the last working version.
+
+**Code.** **View code** shows the Lua the graph makes, read-only. **Convert to script** lets you edit it by hand and deletes the graph for good. If `main.lua` was changed outside Drift, you are asked whether to convert to a script or restore the script from the graph.
 
 ## First scene
 
