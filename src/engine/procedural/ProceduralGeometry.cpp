@@ -17,7 +17,7 @@ namespace drift {
 std::size_t ProceduralMesh::byteSize() const
 {
     std::size_t b = (position.capacity() + normal.capacity() + uv.capacity() + color.capacity()
-                     + instances.capacity()) * sizeof(float)
+                     + instances.capacity() + instanceColor.capacity()) * sizeof(float)
         + indices.capacity() * sizeof(std::uint32_t);
     for (const Custom &c : custom)
         b += c.data.capacity() * sizeof(float);
@@ -1685,6 +1685,9 @@ int meshInstances(lua_State *L)
     if (b->buf.kind != BufferKind::Mat4 && b->buf.kind != BufferKind::Vec4)
         return luaL_error(L, "instances: expected a mat4 buffer or a vec4 buffer of (x, y, z, scale)");
     const std::size_t n = b->buf.count();
+    const BufUD *colors = lua_isnoneornil(L, 3) ? nullptr : checkBuf(L, 3);
+    if (colors && (colors->buf.kind != BufferKind::Vec4 || colors->buf.count() != n))
+        return luaL_error(L, "instances: the colours must be a vec4 buffer with one element per instance (%d)", int(n));
     needInstances(L, n);
     addWork(L, n);
     ProceduralMesh &m = writable(L, ud);
@@ -1702,6 +1705,10 @@ int meshInstances(lua_State *L)
             o[14] = s[2];
         }
     }
+    if (colors)
+        m.instanceColor = colors->buf.data;
+    else
+        m.instanceColor.clear();
     recharge(L, ud);
     lua_settop(L, 1);
     return 1;

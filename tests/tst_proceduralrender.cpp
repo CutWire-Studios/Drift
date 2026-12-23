@@ -767,6 +767,8 @@ private slots:
     void wireframeMaterial();
     void instancedMaterialNormals();
     void clonesLandWhereTheyShould();
+    void instanceColours_data();
+    void instanceColours();
     void entryTransform_data();
     void entryTransform();
     void entryTransformUploadsNothing();
@@ -2444,6 +2446,42 @@ void TestProceduralRender::clonesLandWhereTheyShould()
         VERIFY_PIXEL(picture, at, 0, 0, 255, 255);
     for (const QPoint at : {QPoint(125, 45), QPoint(145, 49), QPoint(129, 65)})
         VERIFY_PIXEL(picture, at, 0, 0, 0, 0);
+}
+
+void TestProceduralRender::instanceColours_data()
+{
+    QTest::addColumn<QString>("shader");
+    QTest::newRow("unlit") << "drift.unlit";
+    QTest::newRow("wireframe") << "drift.wireframe";
+}
+
+void TestProceduralRender::instanceColours()
+{
+    QFETCH(QString, shader);
+    // The colour of the clone, whether or not the vertices have their own, and theirs again without it.
+    Stage stage;
+    play(stage, QStringLiteral(R"(
+        local function tile(green)
+            local t = geo.grid(20, 20)
+            return green and t:set("color", buf.new("vec4", 4):fill({0, 1, 0, 1})) or t
+        end
+        local places = clone.linear(2, {40, 0, 0})
+        local colours = buf.from({{1, 0, 0, 1}, {0, 0, 1, 1}})
+        local uniforms = "%1" == "drift.wireframe" and {width = 60} or {}
+        for i, mesh in ipairs({tile(), tile(true)}) do
+            scene:add(mesh:instances(places, colours), "%1", uniforms, {transform = mat.translate(i * 80 - 60, 25, 0)})
+        end
+        scene:add(tile(true):instances(places), "%1", uniforms, {transform = mat.translate(20, 65, 0)})
+        scene:add(tile():instances(places), "%1", uniforms, {transform = mat.translate(100, 65, 0)})
+    )").arg(shader).toStdString());
+    const QImage picture = stage.render().color;
+    for (const int x : {20, 100}) {
+        VERIFY_PIXEL(picture, QPoint(x, 25), 255, 0, 0, 255);
+        VERIFY_PIXEL(picture, QPoint(x + 40, 25), 0, 0, 255, 255);
+    }
+    VERIFY_PIXEL(picture, QPoint(20, 65), 0, 255, 0, 255);
+    VERIFY_PIXEL(picture, QPoint(60, 65), 0, 255, 0, 255);
+    VERIFY_PIXEL(picture, QPoint(100, 65), 255, 255, 255, 255);
 }
 
 void TestProceduralRender::entryTransform_data()

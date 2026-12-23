@@ -262,7 +262,7 @@ Lines draw as 1 px GL lines and points as GL points (set `gl_PointSize` in the v
 | `m:twist(angle, options)`, `m:taper(scale, options)`, `m:bend(angle, options)` | see [deformers](#deformers) |
 | `m:recomputeNormals()` | smooth normals; vertices that share a position are welded for shading |
 | `m:bounds()` | `min, max` as two vec3 tables, or `nil` when empty |
-| `m:instances(buf)` | draws the mesh once per element: a mat4 buffer, for example from [`clone`](#clone-layouts-and-effectors), or a vec4 buffer of `(x, y, z, uniformScale)`. Without an argument returns the instance count. An empty buffer removes the instances, so the mesh is drawn once |
+| `m:instances(buf, colors)` | draws the mesh once per element: a mat4 buffer, for example from [`clone`](#clone-layouts-and-effectors), or a vec4 buffer of `(x, y, z, uniformScale)`. `colors` is an optional vec4 buffer with a colour for each, which a shader gets as `a_color` in place of the mesh's `"color"`; the built-in materials multiply `baseColor` by it. Without an argument returns the instance count. An empty buffer removes the instances, so the mesh is drawn once |
 | `m:copy()` | independent copy |
 | `m:count()` | vertex count, triangle (or line) count |
 | `m:topology()` | `"triangles"`, `"lines"` or `"points"`. `m:recomputeNormals()` is an error on the last two |
@@ -328,6 +328,8 @@ The change is made in the clone's own space, move first, then turn (as `mat.rota
 | `clone.step(b, options)` | none for the first clone, all for the last, evenly in between |
 | `clone.random(b, options)` | a random share from -1 to 1 for each axis. `seed` (default 0) as for `rand.new`; use the global `seed` to make clips differ. A clone keeps its numbers when the count changes |
 | `clone.noise(b, options)` | smooth noise, about -1 to 1, at the clone's place, so neighbours move alike. `freq` (default 0.01, bumps about 100 px apart), `octaves` 1 to 8 (default 1), `offset` (vec3; use `time` in it), `kind` `"perlin"` or `"simplex"` (which has no octaves) |
+
+A colour per clone is a buffer operation, for example `buf.new("vec4", #g):fill(a):lerp(buf.new("vec4", #g):fill(b), weights)`, passed as `m:instances(g, colors)`.
 
 ### `field`: falloffs
 
@@ -533,7 +535,7 @@ Write `#version 330 core`; Drift translates to GLSL ES 3.00 on mobile and in the
 | 0 | `a_position` | vec3 | always present |
 | 1 | `a_normal` | vec3 | 0 |
 | 2 | `a_uv` | vec2 | 0 |
-| 3 | `a_color` | vec4 | white |
+| 3 | `a_color` | vec4, per clone when `m:instances` was given colours | white |
 | 4 to 11 | `a_<name>` | float to vec4 | 0 |
 | 12 to 15 | `a_instanceMatrix` | mat4 | identity |
 

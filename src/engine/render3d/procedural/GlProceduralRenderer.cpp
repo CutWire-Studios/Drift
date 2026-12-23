@@ -60,6 +60,7 @@ struct MeshShape
     bool uv = false;
     bool color = false;
     bool instances = false;
+    bool instanceColor = false; // stands in for `color`
     std::vector<bool> custom;
 
     explicit MeshShape(const ProceduralMesh &mesh)
@@ -68,6 +69,7 @@ struct MeshShape
         , uv(mesh.uv.size() == vertices * 2)
         , color(mesh.color.size() == vertices * 4)
         , instances(!mesh.instances.empty() && mesh.instances.size() % 16 == 0)
+        , instanceColor(instances && mesh.instanceColor.size() == mesh.instanceCount() * 4)
     {
         for (const ProceduralMesh::Custom &c : mesh.custom) {
             custom.push_back(c.components >= 1 && c.components <= 4
@@ -114,8 +116,8 @@ ProceduralMeshGpu &acquireMesh(GlRuntime &rt, QOpenGLExtraFunctions *gl, std::ui
         gpu.normal = uploadBuffer(gl, GL_ARRAY_BUFFER, mesh.normal, &gpu.bytes);
     if (shape.uv)
         gpu.uv = uploadBuffer(gl, GL_ARRAY_BUFFER, mesh.uv, &gpu.bytes);
-    if (shape.color)
-        gpu.color = uploadBuffer(gl, GL_ARRAY_BUFFER, mesh.color, &gpu.bytes);
+    if (shape.color || shape.instanceColor)
+        gpu.color = uploadBuffer(gl, GL_ARRAY_BUFFER, shape.instanceColor ? mesh.instanceColor : mesh.color, &gpu.bytes);
     for (size_t i = 0; i < mesh.custom.size(); ++i)
         gpu.custom.push_back(shape.custom[i] ? uploadBuffer(gl, GL_ARRAY_BUFFER, mesh.custom[i].data, &gpu.bytes) : 0u);
     if (shape.instances)
@@ -149,11 +151,11 @@ GLuint vaoFor(QOpenGLExtraFunctions *gl, ProceduralMeshGpu &gpu, const Procedura
     GLuint vao = 0;
     gl->glGenVertexArrays(1, &vao);
     gl->glBindVertexArray(vao);
-    const auto attribute = [gl](GLuint location, GLuint buffer, int components) {
+    const auto attribute = [gl](GLuint location, GLuint buffer, int components, GLuint divisor = 0) {
         gl->glBindBuffer(GL_ARRAY_BUFFER, buffer);
         gl->glEnableVertexAttribArray(location);
         gl->glVertexAttribPointer(location, components, GL_FLOAT, GL_FALSE, 0, nullptr);
-        gl->glVertexAttribDivisor(location, 0);
+        gl->glVertexAttribDivisor(location, divisor);
     };
     attribute(0, gpu.position, 3);
     if (gpu.normal)
@@ -161,7 +163,7 @@ GLuint vaoFor(QOpenGLExtraFunctions *gl, ProceduralMeshGpu &gpu, const Procedura
     if (gpu.uv)
         attribute(2, gpu.uv, 2);
     if (gpu.color)
-        attribute(3, gpu.color, 4);
+        attribute(3, gpu.color, 4, shape.instanceColor ? 1 : 0);
     for (size_t i = 0; i < mesh.custom.size(); ++i) {
         const qsizetype slot = program.customNames.indexOf(QString::fromStdString(mesh.custom[i].name));
         if (slot >= 0 && gpu.custom[i])
@@ -658,7 +660,7 @@ void drawEntries(ClipDraw &draw, const PassCamera &camera, const PassSurface &su
             gl->glVertexAttrib3f(1, 0.f, 0.f, 0.f);
         if (!shape.uv)
             gl->glVertexAttrib2f(2, 0.f, 0.f);
-        if (!shape.color)
+        if (!shape.color && !shape.instanceColor)
             gl->glVertexAttrib4f(3, 1.f, 1.f, 1.f, 1.f);
         for (int slot = 0; slot < user->customNames.size(); ++slot) {
             bool provided = false;

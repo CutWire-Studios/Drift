@@ -645,6 +645,24 @@ private slots:
                      qPrintable(QString("mesh %1: %2").arg(i).arg(foldedTriangles(*s.meshes[i].mesh))));
     }
 
+    void instanceColours()
+    {
+        const ProceduralScene s = run(R"(
+            local m = geo.box(1, 1, 1):instances(clone.linear(2, {5, 0, 0}), buf.from({{1, 0, 0, 1}, {0, 1, 0, 1}}))
+            scene:add(m, "a")
+            scene:add(m, "drift.wireframe")
+            scene:add(m:copy():instances(clone.linear(2, {5, 0, 0})), "a")
+        )");
+        QVERIFY2(s.ok(), qPrintable(errorsOf(s)));
+        const std::vector<float> colours{1, 0, 0, 1, 0, 1, 0, 1};
+        QVERIFY(s.meshes[0].mesh->instanceColor == colours);
+        QVERIFY(s.meshes[1].mesh->instanceColor == colours);
+        QVERIFY(s.meshes[2].mesh->instanceColor.empty());
+        QVERIFY(proceduralMeshHash(*s.meshes[0].mesh) != proceduralMeshHash(*s.meshes[2].mesh));
+        expectError("geo.box(1,1,1):instances(clone.linear(2, {5, 0, 0}), buf.new('vec4', 3))", "one element per instance (2)");
+        expectError("geo.box(1,1,1):instances(clone.linear(2, {5, 0, 0}), buf.new('vec3', 2))", "vec4 buffer");
+    }
+
     void cloneErrors_data()
     {
         QTest::addColumn<QString>("source");

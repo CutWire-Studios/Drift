@@ -145,6 +145,7 @@ std::uint64_t proceduralMeshHash(const ProceduralMesh &mesh)
     }
     h.vec(mesh.indices);
     h.vec(mesh.instances);
+    h.vec(mesh.instanceColor);
     return h.h ? h.h : 1; // 0 is reserved for "not hashed"
 }
 

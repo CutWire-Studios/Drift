@@ -66,6 +66,7 @@ struct ProceduralMesh
     std::vector<Custom> custom;  // attribute locations 4.. in this order
     std::vector<std::uint32_t> indices;
     std::vector<float> instances; // column-major mat4 per instance; empty means a single draw
+    std::vector<float> instanceColor; // rgba, empty or one per instance; drawn in place of `color`
 
     std::size_t vertexCount() const { return position.size() / 3; }
     std::size_t instanceCount() const { return instances.size() / 16; }

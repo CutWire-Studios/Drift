@@ -371,6 +371,7 @@ std::shared_ptr<const ProceduralMesh> proceduralWireframeMesh(const ProceduralMe
     }
     out->custom.push_back(std::move(corners));
     out->instances = mesh.instances;
+    out->instanceColor = mesh.instanceColor;
     return out;
 }
 
