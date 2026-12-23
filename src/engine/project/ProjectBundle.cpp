@@ -2,6 +2,7 @@
 
 #include "core/base/Json.h"
 #include "core/project/media/ImageSequence.h"
+#include "engine/packages/procedurals/ProceduralPackageStore.h"
 
 #include <QCoreApplication>
 #include <QDebug>
@@ -136,8 +137,36 @@ bool shouldCompress(MediaRole role, const QString &path, quint64 size)
         QStringLiteral("json"), QStringLiteral("txt"),  QStringLiteral("srt"),
         QStringLiteral("vtt"),  QStringLiteral("xml"),  QStringLiteral("svg"),
         QStringLiteral("wav"),  QStringLiteral("aiff"), QStringLiteral("bmp"),
+        QStringLiteral("lua"),  QStringLiteral("glsl"), QStringLiteral("vert"),
+        QStringLiteral("frag"),
     };
     return kCompressible.contains(QFileInfo(path).suffix().toLower());
+}
+
+// The project's packages unpack into this folder, beside the media; no media may land in it.
+bool inPackageFolder(const QString &fileName)
+{
+    return fileName.section(QLatin1Char('/'), 0, 0).startsWith(ProceduralPackageStore::folderName(), Qt::CaseInsensitive);
+}
+
+// The Package entries as a whole: "procedurals/<folder>/<file>", each part a name a package may use.
+[[nodiscard]] Expected<> checkPackageEntries(const QList<MediaEntry> &media, const QList<quint64> &blobSizes)
+{
+    QHash<QString, std::pair<int, quint64>> packages;
+    for (const MediaEntry &entry : media) {
+        if (entry.role != MediaRole::Package || !entry.embedded)
+            continue;
+        if (!ProceduralPackageStore::isPackagePath(entry.fileName))
+            return std::unexpected(QCoreApplication::translate("ProjectBundle", "unsafe file name in project: %1")
+                                       .arg(entry.fileName));
+        auto &[files, bytes] = packages[entry.fileName.section(QLatin1Char('/'), 1, 1).toCaseFolded()];
+        ++files;
+        bytes += blobSizes.at(entry.blob);
+        if (packages.size() > ProceduralPackageStore::kMaxPackages || files > ProceduralPackageStore::kMaxPackageFiles
+            || bytes > quint64(ProceduralPackageStore::kMaxPackageBytes))
+            return std::unexpected(QCoreApplication::translate("ProjectBundle", "the 3D scene packages in this project are too large"));
+    }
+    return {};
 }
 
 struct BlobRecord
@@ -483,6 +512,8 @@ QString mediaRoleToString(MediaRole role)
         return QStringLiteral("stabilized");
     case MediaRole::Font:
         return QStringLiteral("font");
+    case MediaRole::Package:
+        return QStringLiteral("package");
     case MediaRole::Source:
         break;
     }
@@ -503,6 +534,8 @@ MediaRole mediaRoleFromString(const QString &role)
         return MediaRole::Stabilized;
     if (role == QLatin1String("font"))
         return MediaRole::Font;
+    if (role == QLatin1String("package"))
+        return MediaRole::Package;
     return MediaRole::Source;
 }
 
@@ -607,7 +640,9 @@ Expected<> write(const QString &path, const WriteRequest &request, const Progres
 
         const QFileInfo info(backingFile(entry.originalPath));
         QString layoutName; // fixed by the document's layout rather than picked freely
-        if (!entry.resourceOf.isEmpty()) {
+        if (entry.role == MediaRole::Package)
+            layoutName = entry.fileName;
+        else if (!entry.resourceOf.isEmpty()) {
             layoutName = documentFolder.value(entry.resourceOf) + QLatin1Char('/')
                          + QDir(QFileInfo(documentFile(entry.resourceOf)).absolutePath())
                                .relativeFilePath(info.absoluteFilePath());
@@ -826,13 +861,19 @@ Expected<BundleInfo> readManifest(const QString &path)
 }
 
 Expected<> extract(const QString &path, const QString &destDir, const ProgressFn &progress,
-                   QHash<QString, QString> *pathRemap)
+                   QHash<QString, QString> *pathRemap, const QString &packagesDir)
 {
     QFile file;
     BundleInfo info;
     QList<BlobRecord> blobs;
     qint64 blobRegion = 0;
     if (const auto r = readAll(path, &file, &info, &blobs, &blobRegion); !r)
+        return r;
+
+    QList<quint64> blobSizes;
+    for (const BlobRecord &blob : std::as_const(blobs))
+        blobSizes.append(blob.size);
+    if (const auto r = checkPackageEntries(info.media, blobSizes); !r)
         return r;
 
     if (!QDir().mkpath(destDir))
@@ -862,11 +903,14 @@ Expected<> extract(const QString &path, const QString &destDir, const ProgressFn
     qint64 done = 0;
     QSet<QString> extracted;
     for (const MediaEntry &entry : info.media) {
-        if (!entry.embedded)
+        const bool package = entry.role == MediaRole::Package;
+        if (!entry.embedded || (package && packagesDir.isEmpty()))
             continue;
 
         const BlobRecord &blob = blobs.at(entry.blob);
-        const QString target = QDir(destDir).filePath(entry.fileName);
+        const QString target = package
+            ? QDir(packagesDir).filePath(entry.fileName.section(QLatin1Char('/'), 1))
+            : QDir(destDir).filePath(inPackageFolder(entry.fileName) ? QLatin1Char('_') + entry.fileName : entry.fileName);
         if (isSequenceEntry(entry)) {
             // Only the path is remapped; the frames land through their own resource entries.
             if (pathRemap) {
@@ -876,7 +920,7 @@ Expected<> extract(const QString &path, const QString &destDir, const ProgressFn
             }
             continue;
         }
-        if (pathRemap && entry.resourceOf.isEmpty() && entry.role != MediaRole::Font)
+        if (pathRemap && entry.resourceOf.isEmpty() && entry.role != MediaRole::Font && !package)
             pathRemap->insert(entry.originalPath, target);
         if (extracted.contains(entry.fileName))
             continue;
@@ -884,7 +928,7 @@ Expected<> extract(const QString &path, const QString &destDir, const ProgressFn
 
         // Reopening the same bundle should not re-extract gigabytes it already unpacked.
         const QFileInfo existing(target);
-        if (existing.isFile() && existing.size() == qint64(blob.size)) {
+        if (!package && existing.isFile() && existing.size() == qint64(blob.size)) {
             done += qint64(blob.size);
             if (progress && !progress(done, total))
                 return std::unexpected(QCoreApplication::translate("ProjectBundle", "Cancelled"));

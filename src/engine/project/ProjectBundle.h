@@ -40,7 +40,7 @@ namespace drift::bundle {
 // Bumped only by this file. Major is the compatibility gate: a reader refuses a larger major and
 // warns on a larger minor.
 inline constexpr int kFormatMajor = 1;
-inline constexpr int kFormatMinor = 4;
+inline constexpr int kFormatMinor = 5;
 inline constexpr int kFormatPatch = 0;
 
 QString formatVersionString();
@@ -61,7 +61,10 @@ struct AddonRef
 
 // Source media is the only thing that can be referenced instead of embedded; derived artifacts are
 // always embedded, because they live in a volatile app-data cache the user never backs up.
-enum class MediaRole { Source, Matte, FaceTrack, Model3d, Depth, Stabilized, Font };
+//
+// Package is one file of a procedural package the project carries: always embedded, under
+// procedurals/<folder>/<file>, and unpacked apart from the media (see extract).
+enum class MediaRole { Source, Matte, FaceTrack, Model3d, Depth, Stabilized, Font, Package };
 
 QString mediaRoleToString(MediaRole role);
 MediaRole mediaRoleFromString(const QString &role);
@@ -124,7 +127,8 @@ struct WriteRequest
     QDateTime modifiedAt;
 
     QList<AddonRef> addons;
-    // `blob` and `fileName` are assigned by write(); callers set originalPath, role and embedded.
+    // `blob` and `fileName` are assigned by write(); callers set originalPath, role and embedded,
+    // and a Package entry's fileName.
     QList<MediaEntry> media;
 };
 
@@ -155,7 +159,13 @@ bool isCompressedText(const QByteArray &data);
 // Unpacks every embedded blob into destDir, verifying each against the trailer as it lands, and
 // fills pathRemap with originalPath -> extracted path for them. A blob already present at the
 // right size is left alone, so reopening the same bundle is cheap.
+//
+// Package files go to packagesDir/<folder>/<file> instead, and to nowhere without one; they get no
+// pathRemap entry. They hold scripts and shaders from whoever made the bundle, so an entry whose
+// name, type, count or size a package could not have fails the extraction. packagesDir should be
+// empty: what is there is overwritten, never trusted to match.
 [[nodiscard]] Expected<> extract(const QString &path, const QString &destDir,
-                                 const ProgressFn &progress, QHash<QString, QString> *pathRemap);
+                                 const ProgressFn &progress, QHash<QString, QString> *pathRemap,
+                                 const QString &packagesDir = {});
 
 } // namespace drift::bundle

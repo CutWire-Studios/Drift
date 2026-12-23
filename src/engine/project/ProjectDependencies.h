@@ -22,7 +22,11 @@ namespace drift::bundle {
 // with `resourceOf` set and their document's `embedded`; flip them together with it.
 //
 // Thumbnails and filmstrips are deliberately absent: they are cache renders regenerated on load.
-QList<MediaEntry> collectMedia(const Project &project, bool embedSource);
+//
+// `packageRoot` is the folder the project carries its procedural packages in. Every package there
+// is listed, one Package entry per file and always embedded, placed on the timeline or not: the
+// bundle is the only place a .drift project keeps them.
+QList<MediaEntry> collectMedia(const Project &project, bool embedSource, const QString &packageRoot = {});
 
 // Addons that must be present for the project to render as saved. Resolved by tracing each catalog
 // entry the project uses back to the install directory it came from, so an effect that ships with
@@ -76,8 +80,8 @@ QStringList importBundledFonts(const QList<MediaEntry> &media, const QString &ex
 //
 // A name already taken in destDir is reused when its bytes hash the same, so collecting twice
 // copies nothing, and otherwise the file lands under a " (2)" suffix — nothing there is ever
-// overwritten. Files already inside destDir, missing files, 3D models and files an addon owns
-// are left where they are.
+// overwritten. Files already inside destDir, missing files, 3D models, procedural package files
+// (the project already carries those) and files an addon owns are left where they are.
 //
 // `move` renames where the filesystem allows and deletes the originals once everything has
 // landed; a failure or a cancel undoes the renames and removes what this run created, so either
