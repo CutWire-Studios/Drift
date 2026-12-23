@@ -1,6 +1,7 @@
 #include "engine/render3d/procedural/GlProceduralRenderer.h"
 
 #include "engine/gpu/effects/GpuEffectDefinition.h"
+#include "engine/packages/procedurals/ProceduralIncludes.h"
 #include "engine/procedural/ProceduralCamera.h"
 #include "engine/procedural/ProceduralDiagnostics.h"
 #include "engine/procedural/ProceduralMaterials.h"
@@ -203,12 +204,28 @@ void setMeshUniforms(QOpenGLExtraFunctions *gl, QOpenGLShaderProgram *program, c
     }
 }
 
+// driftToLinear in <drift/color.glsl>.
+float toLinear(float c)
+{
+    if (c > 1.f)
+        return c;
+    return c <= 0.04045f ? std::max(c, 0.f) / 12.92f : std::pow((c + 0.055f) / 1.055f, 2.4f);
+}
+
+// Whether a scene's buffers hold linear light. Eight bits are too few for it, so without float targets the
+// shaders encode what they write as in any other scene.
+bool storesLinear(GlRuntime &rt, const ProceduralOutput &output)
+{
+    return output.linear && rt.supportsFloatTargets();
+}
+
 // Lights are written in the script's space, so they travel with the scene when the clip moves it.
 void setLights(QOpenGLShaderProgram *program, const ProceduralScene &scene, const QMatrix4x4 &model)
 {
     QVector3D positions[kMaxLights];
     QVector3D directions[kMaxLights];
     QVector3D colors[kMaxLights];
+    QVector3D linearColors[kMaxLights];
     QVector3D params[kMaxLights];
     const int count = int(std::min<size_t>(scene.lights.size(), kMaxLights));
     for (int i = 0; i < count; ++i) {
@@ -219,12 +236,15 @@ void setLights(QOpenGLShaderProgram *program, const ProceduralScene &scene, cons
             dir.normalize();
         directions[i] = dir;
         colors[i] = QVector3D(light.color[0], light.color[1], light.color[2]) * light.intensity;
+        linearColors[i] =
+            QVector3D(toLinear(light.color[0]), toLinear(light.color[1]), toLinear(light.color[2])) * light.intensity;
         params[i] = QVector3D(float(int(light.type)), light.range, light.cone);
     }
     program->setUniformValue("u_lightCount", count);
     program->setUniformValueArray("u_lightPos", positions, kMaxLights);
     program->setUniformValueArray("u_lightDir", directions, kMaxLights);
     program->setUniformValueArray("u_lightColor", colors, kMaxLights);
+    program->setUniformValueArray("u_driftLightColor", linearColors, kMaxLights);
     program->setUniformValueArray("u_lightParams", params, kMaxLights);
 }
 
@@ -370,6 +390,7 @@ struct ClipDraw
     drift::GpuEffectDefinition packageUniforms{};
     QMatrix4x4 model{};
     bool floatBuffers = false;
+    bool linear = false; // see storesLinear
     bool bindsTextures = false;
     QVarLengthArray<SceneTarget, 8> targets{};
     GLuint mainColor = 0; // "@main": 0 until the main pass is done
@@ -521,7 +542,8 @@ void drawEntries(ClipDraw &draw, const PassCamera &camera, const PassSurface &su
     gl->glBindFramebuffer(GL_FRAMEBUFFER, surface.framebuffer);
     gl->glViewport(surface.origin.x(), surface.origin.y(), surface.size.width(), surface.size.height());
     const float alpha = surface.clear[3];
-    gl->glClearColor(surface.clear[0] * alpha, surface.clear[1] * alpha, surface.clear[2] * alpha, alpha);
+    const auto clear = [&](size_t i) { return (draw.linear ? toLinear(surface.clear[i]) : surface.clear[i]) * alpha; };
+    gl->glClearColor(clear(0), clear(1), clear(2), alpha);
     gl->glDepthMask(GL_TRUE);
     gl->glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     // Front faces come out as gl_FrontFacing == true for the outward (v1-v0)x(v2-v0) winding, which
@@ -586,6 +608,7 @@ void drawEntries(ClipDraw &draw, const PassCamera &camera, const PassSurface &su
         program->setUniformValue("u_renderResolution",
                                  QVector2D(float(surface.resolution.width()), float(surface.resolution.height())));
         program->setUniformValue("u_floatBuffers", draw.floatBuffers ? 1.f : 0.f);
+        program->setUniformValue("u_driftLinear", draw.linear ? 1.f : 0.f);
         setLights(program, scene, draw.model);
         setEnvironment(program, scene.environment);
         setMeshUniforms(gl, program, entry);
@@ -1022,9 +1045,10 @@ void main() {
 }
 )";
 
-// scene:output: exposure and tone map over the resolved colour, then a dither of under one 8-bit
-// step that depends on the pixel alone, so an export repeats exactly.
+// scene:output: exposure and tone map over the resolved colour, in a linear scene the sRGB encode, then a
+// dither of under one 8-bit step that depends on the pixel alone, so an export repeats exactly.
 constexpr const char *kFinishFrag = R"(#version 330 core
+#include <drift/color.glsl>
 in vec2 v_texCoord;
 out vec4 fragColor;
 uniform sampler2D u_currentTexture;
@@ -1032,8 +1056,10 @@ uniform vec2 u_texel;  // 1/srcSize
 uniform float u_taps;  // 1 = single sample, 2 = 2x2 box
 uniform float u_exposure;
 uniform float u_tonemap; // ProceduralOutput::Tonemap
-// Troy Sobotka's AgX in the polynomial fit of Benjamin Wrensch. The curve ends in display values; the
-// power takes them back to linear, like the ACES curve, so middle grey comes out near 0.21.
+uniform float u_decode;  // the source is encoded and the rest wants linear light
+uniform float u_encode;
+// Troy Sobotka's AgX in the polynomial fit of Benjamin Wrensch, from linear light to linear light: the
+// curve ends in display values, which the power takes back.
 vec3 agx(vec3 c) {
     c = mat3(0.842479062253094, 0.0423282422610123, 0.0423756549057051,
              0.0784335999999992, 0.878468636469772, 0.0784336,
@@ -1059,11 +1085,16 @@ void main() {
         c = texture(u_currentTexture, v_texCoord);
     }
     // The upper bound keeps a half-float overflow from turning into inf / inf below.
-    vec3 rgb = clamp((c.a > 0.0 ? c.rgb / c.a : vec3(0.0)) * u_exposure, 0.0, 65504.0);
+    vec3 rgb = c.a > 0.0 ? c.rgb / c.a : vec3(0.0);
+    if (u_decode > 0.5)
+        rgb = driftToLinear(rgb);
+    rgb = clamp(rgb * u_exposure, 0.0, 65504.0);
     if (u_tonemap > 1.5)
         rgb = agx(rgb);
     else if (u_tonemap > 0.5)
         rgb = rgb * (2.51 * rgb + 0.03) / (rgb * (2.43 * rgb + 0.59) + 0.14);
+    if (u_encode > 0.5)
+        rgb = driftToSrgb(rgb);
     float noise = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
     fragColor = vec4(clamp(rgb, 0.0, 1.0) + (noise - 0.5) / 255.0, clamp(c.a, 0.0, 1.0));
 }
@@ -1137,8 +1168,10 @@ GlTarget downsampled(GlRuntime &rt, QOpenGLExtraFunctions *gl, const GlTarget &s
 GlTarget finished(GlRuntime &rt, QOpenGLExtraFunctions *gl, const GlTarget &source, const QSize &size, bool supersample,
                   const ProceduralOutput &output)
 {
+    static const QByteArray frag =
+        ProceduralIncludes::expand(QString::fromLatin1(kFinishFrag), QStringLiteral("finish.frag"), {})->source.toLatin1();
     QOpenGLShaderProgram *program =
-        rt.builtinProgram(QStringLiteral("procedural_finish"), kQuadVertexShader, kFinishFrag);
+        rt.builtinProgram(QStringLiteral("procedural_finish"), kQuadVertexShader, frag.constData());
     GlTarget out = program ? rt.acquireTarget(size.width(), size.height()) : GlTarget{};
     if (!out.isValid())
         return {};
@@ -1146,6 +1179,11 @@ GlTarget finished(GlRuntime &rt, QOpenGLExtraFunctions *gl, const GlTarget &sour
     program->setUniformValue("u_taps", supersample ? 2.f : 1.f);
     program->setUniformValue("u_exposure", output.exposure);
     program->setUniformValue("u_tonemap", float(int(output.tonemap)));
+    // AgX is defined on linear light, so it gets that in every scene. ACES in a plain scene is the bare
+    // curve over display values, which released packages were made with.
+    const bool linearLight = output.linear || output.tonemap == ProceduralOutput::Tonemap::Agx;
+    program->setUniformValue("u_decode", linearLight && !storesLinear(rt, output) ? 1.f : 0.f);
+    program->setUniformValue("u_encode", linearLight ? 1.f : 0.f);
     drawFullscreen(rt, gl, program, source, out);
     return out;
 }
@@ -1396,6 +1434,7 @@ GlTarget drawScene(GlRuntime &rt, QOpenGLExtraFunctions *gl, const SceneDraw &wh
     if (wantsFloat && !draw.floatBuffers)
         warnNoFloatTargets(rt, request, draw.sourceHash);
     const bool floatMain = scene.output.hdr && draw.floatBuffers;
+    draw.linear = storesLinear(rt, scene.output);
 
     bool readsMainDepth = false;
     for (const ProceduralMeshEntry &entry : scene.meshes) {

@@ -109,7 +109,8 @@ struct ProceduralOutput
 {
     enum class Tonemap { None, Aces, Agx };
 
-    bool hdr = false;
+    bool hdr = false;    // always set with `linear`
+    bool linear = false; // the buffers hold linear light and the last step encodes it as sRGB
     Tonemap tonemap = Tonemap::None;
     float exposure = 1.f;
 };

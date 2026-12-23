@@ -36,7 +36,9 @@ void main()
 }
 )";
 
+// Colours come in as sRGB, are worked with as linear light, and leave through driftStore.
 constexpr const char *kSurfaceFrag = R"(#version 330 core
+#include <drift/color.glsl>
 in vec3 v_world;
 in vec3 v_normal;
 in vec4 v_color;
@@ -49,8 +51,8 @@ uniform float opacity;
 
 vec4 surfaceColor()
 {
-    vec4 c = baseColor * v_color;
-    return vec4(c.rgb, clamp(c.a * opacity, 0.0, 1.0));
+    return vec4(driftToLinear(baseColor.rgb) * driftToLinear(v_color.rgb),
+                clamp(baseColor.a * v_color.a * opacity, 0.0, 1.0));
 }
 
 // Meshes without normals are shaded flat; lines and points, which have no face either, face the viewer.
@@ -102,10 +104,10 @@ void main()
     specular += driftEnvironment(reflect(-v, n), rough) * fresnel;
 
     vec3 body = base.rgb * (1.0 - metal) * diffuse;
-    vec3 glow = min(specular + emissive, vec3(1000.0));
+    vec3 glow = min(specular + driftToLinear(emissive), vec3(1000.0));
     float veil = max(fresnel.r, max(fresnel.g, fresnel.b));
     float alpha = clamp(max(mix(veil, 1.0, base.a), max(glow.r, max(glow.g, glow.b))), 0.0, 1.0);
-    fragColor = vec4((body * base.a + glow) / max(alpha, 1e-4), alpha);
+    fragColor = vec4(driftStore((body * base.a + glow) / max(alpha, 1e-4)), alpha);
 }
 )";
 
@@ -134,11 +136,11 @@ void main()
 
     // Without a picture (it reads transparent), a studio ball: lit from the upper left, with a rim.
     float key = max(dot(ball, normalize(vec3(-0.5, -0.6, 0.65))), 0.0);
-    vec3 made = vec3(0.18 + 0.82 * key * key + 0.25 * pow(1.0 - ball.z, 3.0));
+    vec3 made = vec3(0.32 + 0.68 * key * key + 0.2 * pow(1.0 - ball.z, 3.0));
     float shine = 0.6 * smoothstep(0.93, 0.99, key);
     vec4 image = texture(matcap, ball.xy * 0.49 + 0.5);
-    vec3 light = mix(made, image.rgb, image.a);
-    fragColor = vec4(base.rgb * light + shine * (1.0 - image.a), base.a);
+    vec3 light = driftToLinear(mix(made, image.rgb, image.a));
+    fragColor = vec4(driftStore(base.rgb * light + shine * (1.0 - image.a)), base.a);
 }
 )";
 
@@ -168,7 +170,8 @@ void main()
     float gloss = max(specular.r, max(specular.g, specular.b));
     float edge = clamp(fwidth(gloss), 1e-4, 0.4);
     float shine = highlight * smoothstep(0.5 - edge, 0.5 + edge, gloss);
-    fragColor = vec4(base.rgb * mix(vec3(shade), tint, tone) + tint * shine, base.a);
+    vec3 ink = driftToLinear(mix(vec3(shade), driftToSrgb(tint), tone));
+    fragColor = vec4(driftStore(base.rgb * ink + tint * shine), base.a);
 }
 )";
 
@@ -177,7 +180,7 @@ constexpr const char *kUnlitFrag = R"(void main()
     vec4 base = surfaceColor();
     if (shadowPass(base.a))
         return;
-    fragColor = base;
+    fragColor = vec4(driftStore(base.rgb), base.a);
 }
 )";
 
@@ -207,6 +210,7 @@ void main()
 // Lines and points have no barycentric attribute, so they are all edge. The width is measured on the
 // canvas: how much of it a fragment covers depends on the preview scale and on supersampling.
 constexpr const char *kWireframeFrag = R"(#version 330 core
+#include <drift/color.glsl>
 in vec4 v_color;
 in vec4 v_clip;
 in vec3 v_barycentric;
@@ -225,11 +229,11 @@ void main()
     float nearest = min(away.x, min(away.y, away.z));
     float edge = clamp(0.5 * width / pixel - nearest + 0.5, 0.0, 1.0);
     // The line over the fill.
-    vec4 line = baseColor * v_color;
-    line.a *= edge;
+    vec4 line = vec4(driftToLinear(baseColor.rgb) * driftToLinear(v_color.rgb), baseColor.a * v_color.a * edge);
     float under = fill.a * (1.0 - line.a);
     float alpha = line.a + under;
-    vec4 color = vec4((line.rgb * line.a + fill.rgb * under) / max(alpha, 1e-4), clamp(alpha * opacity, 0.0, 1.0));
+    vec4 color = vec4(driftStore((line.rgb * line.a + driftToLinear(fill.rgb) * under) / max(alpha, 1e-4)),
+                      clamp(alpha * opacity, 0.0, 1.0));
     if (color.a < 0.004)
         discard;
     fragColor = color;
@@ -237,7 +241,7 @@ void main()
 )";
 
 const ProceduralMaterialParam kBaseColor{"baseColor", 4, {1.f, 1.f, 1.f, 1.f},
-                                         "Colour, {r, g, b} or {r, g, b, a}; multiplied by the mesh's vertex colours"};
+                                         "sRGB colour, {r, g, b} or {r, g, b, a}; multiplied by the mesh's vertex colours"};
 const ProceduralMaterialParam kOpacity{"opacity", 1, {1.f, 0.f, 0.f, 0.f}, "0 to 1, multiplied with the alpha of baseColor"};
 
 } // namespace
@@ -258,7 +262,7 @@ const std::vector<ProceduralMaterial> &proceduralMaterials()
           {"metallic", 1, {0.f, 0.f, 0.f, 0.f}, "0 for plastic, wood or glass, 1 for metal"},
           {"roughness", 1, {0.5f, 0.f, 0.f, 0.f}, "0 mirror-smooth to 1 matte"},
           {"ior", 1, {1.5f, 0.f, 0.f, 0.f}, "Index of refraction: how strongly a non-metal reflects"},
-          {"emissive", 3, {0.f, 0.f, 0.f, 0.f}, "Light it gives off, {r, g, b}; above 1 with hdr output"},
+          {"emissive", 3, {0.f, 0.f, 0.f, 0.f}, "Light it gives off, {r, g, b}; above 1 with linear or hdr output"},
           kOpacity}},
         {"drift.matcap", "Fixed studio shading by the angle to the viewer; ignores lights",
          kSurfaceVert, surface(kMatcapFrag),
@@ -269,7 +273,7 @@ const std::vector<ProceduralMaterial> &proceduralMaterials()
          kSurfaceVert, surface(kToonFrag),
          {kBaseColor,
           {"bands", 1, {3.f, 0.f, 0.f, 0.f}, "Number of tones, 2 or more"},
-          {"shade", 1, {0.35f, 0.f, 0.f, 0.f}, "Brightness of the darkest tone, 0 to 1"},
+          {"shade", 1, {0.5f, 0.f, 0.f, 0.f}, "Brightness of the darkest tone, 0 to 1, as sRGB"},
           {"highlight", 1, {0.5f, 0.f, 0.f, 0.f}, "Strength of the hard highlight, 0 for none"},
           kOpacity}},
         {"drift.unlit", "The colour as it is, without any shading", kSurfaceVert, surface(kUnlitFrag), {kBaseColor, kOpacity}},
@@ -286,17 +290,17 @@ const std::vector<ProceduralMaterialPreset> &proceduralMaterialPresets()
 {
     static const std::vector<ProceduralMaterialPreset> presets{
         {"drift.plastic", "drift.pbr", "Glossy coloured plastic", {{"baseColor", {0.85f, 0.12f, 0.1f, 1.f}}, {"roughness", {0.3f}}}},
-        {"drift.clay", "drift.pbr", "Matte clay", {{"baseColor", {0.76f, 0.5f, 0.38f, 1.f}}, {"roughness", {1.f}}}},
+        {"drift.clay", "drift.pbr", "Matte clay", {{"baseColor", {0.71f, 0.44f, 0.33f, 1.f}}, {"roughness", {1.f}}}},
         {"drift.brushedMetal", "drift.pbr", "Soft steel reflections",
          {{"baseColor", {0.72f, 0.73f, 0.75f, 1.f}}, {"metallic", {1.f}}, {"roughness", {0.45f}}}},
         {"drift.chrome", "drift.pbr", "Polished mirror metal; needs an environment to reflect",
          {{"baseColor", {0.95f, 0.95f, 0.96f, 1.f}}, {"metallic", {1.f}}, {"roughness", {0.05f}}}},
         {"drift.gold", "drift.pbr", "Polished gold",
-         {{"baseColor", {1.f, 0.77f, 0.34f, 1.f}}, {"metallic", {1.f}}, {"roughness", {0.22f}}}},
+         {{"baseColor", {1.f, 0.74f, 0.4f, 1.f}}, {"metallic", {1.f}}, {"roughness", {0.22f}}}},
         {"drift.glass", "drift.pbr", "Clear glass: reflections and edges over what is behind; add it last",
-         {{"baseColor", {0.85f, 0.95f, 1.f, 1.f}}, {"roughness", {0.05f}}, {"opacity", {0.12f}}}, true},
-        {"drift.neon", "drift.pbr", "Glowing tube; pair it with hdr output",
-         {{"baseColor", {0.05f, 0.02f, 0.05f, 1.f}}, {"emissive", {3.f, 0.35f, 2.2f}}}},
+         {{"baseColor", {0.85f, 0.95f, 1.f, 1.f}}, {"roughness", {0.05f}}, {"opacity", {0.06f}}}, true},
+        {"drift.neon", "drift.pbr", "Glowing tube; pair it with linear output and bloom",
+         {{"baseColor", {0.05f, 0.02f, 0.05f, 1.f}}, {"emissive", {1.6f, 0.1f, 0.7f}}}},
     };
     return presets;
 }

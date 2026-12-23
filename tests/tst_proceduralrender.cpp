@@ -583,6 +583,17 @@ int clampByte(double v)
     return int(std::lround(std::clamp(v, 0.0, 1.0) * 255.0));
 }
 
+// As <drift/color.glsl> has them, for 0 to 1.
+double toLinear(double c)
+{
+    return c <= 0.04045 ? c / 12.92 : std::pow((c + 0.055) / 1.055, 2.4);
+}
+
+double toSrgb(double c)
+{
+    return c <= 0.0031308 ? c * 12.92 : 1.055 * std::pow(c, 1 / 2.4) - 0.055;
+}
+
 double aces(double x)
 {
     return std::clamp(x * (2.51 * x + 0.03) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
@@ -722,6 +733,11 @@ private slots:
     void motionKeepsLineWidth();
     void motionReusesTargets();
     void agxToneMap();
+    void handWrittenShadersKeepDisplayValues();
+    void linearOutput();
+    void linearFallback();
+    void linearTargets();
+    void materialsMatchInBothModes();
     void unlitMaterial();
     void pbrMaterial();
     void pbrMaterialShadows();
@@ -1895,9 +1911,147 @@ void TestProceduralRender::agxToneMap()
     stage.scene.output.exposure = 2.f;
     stage.scene.meshes = {flat(rect(0, 0, 80, 90), {0.5f, 0.2f, 0.05f, 1}), flat(rect(80, 0, 160, 90), {0, 0, 0, 1})};
     const QImage picture = stage.render().color;
-    const std::array<double, 3> warm = agx({1.0, 0.4, 0.1});
-    VERIFY_PIXEL(picture, QPoint(40, 45), clampByte(warm[0]), clampByte(warm[1]), clampByte(warm[2]), 255);
+    // It works on the light the display values stand for, in every scene.
+    const std::array<double, 3> warm = agx({2 * toLinear(0.5), 2 * toLinear(0.2), 2 * toLinear(0.05)});
+    VERIFY_PIXEL(picture, QPoint(40, 45), clampByte(toSrgb(warm[0])), clampByte(toSrgb(warm[1])), clampByte(toSrgb(warm[2])), 255);
     VERIFY_PIXEL(picture, QPoint(120, 45), 0, 0, 0, 255);
+}
+
+// Packages from before the built-in materials: no conversion anywhere, with or without a tone map.
+void TestProceduralRender::handWrittenShadersKeepDisplayValues()
+{
+    const auto expand = [](const char *body) {
+        return ProceduralIncludes::expand(QStringLiteral("#version 330 core\n#include <drift/shadow.glsl>\n") + QLatin1String(body),
+                                          QStringLiteral("own.frag"), {})
+            .value_or(ProceduralIncludes::Expanded{})
+            .source;
+    };
+    Stage stage;
+    stage.request.shaders.insert(QStringLiteral("display"), {kWorldVert, expand(R"(in vec3 v_world;
+out vec4 fragColor;
+uniform vec3 u_lightDir[8];
+uniform vec3 u_lightColor[8];
+void main()
+{
+    vec3 n = vec3(0.0, 0.0, -1.0);
+    fragColor = vec4(u_lightColor[0] * max(dot(n, -u_lightDir[0]), 0.0) * driftShadow(0, v_world, n) + 0.1, 1.0);
+}
+)")});
+    ProceduralLight light = sun({0, 0, 1});
+    light.color = {0.5f, 0.25f, 0.f};
+    light.intensity = 1.2f;
+    stage.scene.lights = {light};
+    stage.scene.meshes = {entry(rect(0, 0, 80, 90), "display"), flat(rect(80, 0, 160, 90), {0.5f, 0.2f, 0.05f, 1})};
+    // A built-in material in the same scene changes nothing for them.
+    for (const bool mixed : {false, true}) {
+        if (mixed) {
+            stage.request.shaders.insert(QStringLiteral("drift.pbr"), *builtinProceduralShader(QStringLiteral("drift.pbr")));
+            stage.scene.meshes.push_back(entry(rect(150, 80, 160, 90, -5), "drift.pbr"));
+        }
+        for (const bool hdr : {false, true}) {
+            stage.scene.output = {};
+            stage.scene.output.hdr = hdr;
+            QImage picture = stage.render().color;
+            VERIFY_PIXEL(picture, QPoint(40, 45), clampByte(0.7), clampByte(0.4), clampByte(0.1), 255);
+            VERIFY_PIXEL(picture, QPoint(120, 45), clampByte(0.5), clampByte(0.2), clampByte(0.05), 255);
+            stage.scene.output.tonemap = ProceduralOutput::Tonemap::Aces;
+            picture = stage.render().color;
+            VERIFY_PIXEL(picture, QPoint(40, 45), clampByte(aces(0.7)), clampByte(aces(0.4)), clampByte(aces(0.1)), 255);
+            VERIFY_PIXEL(picture, QPoint(120, 45), clampByte(aces(0.5)), clampByte(aces(0.2)), clampByte(aces(0.05)), 255);
+        }
+    }
+}
+
+void TestProceduralRender::linearOutput()
+{
+    if (bool ok = false; !gl::runtime().exec([&] { ok = gl::runtime().supportsFloatTargets(); }) || !ok)
+        QSKIP("no float targets");
+    Stage stage;
+    stage.scene.output.hdr = true;
+    stage.scene.output.linear = true;
+    stage.scene.output.exposure = 0.5f;
+    stage.scene.meshes = {flat(rect(0, 0, 80, 90), {1.5f, 0.4f, 0.002f, 1}), flat(rect(80, 0, 160, 90), {1, 1, 1, 0.5f})};
+    QImage picture = stage.render().color;
+    VERIFY_PIXEL(picture, QPoint(40, 45), clampByte(toSrgb(0.75)), clampByte(toSrgb(0.2)), clampByte(toSrgb(0.001)), 255);
+    VERIFY_PIXEL(picture, QPoint(120, 45), clampByte(toSrgb(0.5)), clampByte(toSrgb(0.5)), clampByte(toSrgb(0.5)), 128);
+
+    stage.scene.output.tonemap = ProceduralOutput::Tonemap::Aces;
+    VERIFY_PIXEL(stage.render().color, QPoint(40, 45), clampByte(toSrgb(aces(0.75))), clampByte(toSrgb(aces(0.2))),
+                 clampByte(toSrgb(aces(0.001))), 255);
+    stage.scene.output.tonemap = ProceduralOutput::Tonemap::Agx;
+    const std::array<double, 3> c = agx({0.75, 0.2, 0.001});
+    VERIFY_PIXEL(stage.render().color, QPoint(40, 45), clampByte(toSrgb(c[0])), clampByte(toSrgb(c[1])), clampByte(toSrgb(c[2])), 255);
+}
+
+void TestProceduralRender::linearFallback()
+{
+    const QString frag = ProceduralIncludes::expand(QStringLiteral(R"(#version 330 core
+#include <drift/color.glsl>
+out vec4 fragColor;
+uniform vec4 color;
+void main() { fragColor = vec4(driftStore(color.rgb), color.a); }
+)"), QStringLiteral("store.frag"), {}).value_or(ProceduralIncludes::Expanded{}).source;
+    Stage stage;
+    stage.request.shaders.insert(QStringLiteral("store"), {kWorldVert, frag});
+    stage.scene.output.hdr = true;
+    stage.scene.output.linear = true;
+    stage.scene.output.tonemap = ProceduralOutput::Tonemap::Aces;
+    stage.scene.output.exposure = 1.5f;
+    stage.scene.meshes = {entry(rect(0, 0, 160, 90), "store")};
+    stage.scene.meshes[0].uniforms["color"] = {0.6f, 0.2f, 0.02f, 1.f};
+    const auto check = [&] {
+        VERIFY_PIXEL(stage.render().color, QPoint(80, 45), clampByte(toSrgb(aces(0.9))), clampByte(toSrgb(aces(0.3))),
+                     clampByte(toSrgb(aces(0.03))), 255);
+    };
+    check();
+    gl::runtime().exec([] { gl::runtime().setFloatTargetsDisabledForTest(true); });
+    const auto restore = qScopeGuard(
+        [] { gl::runtime().exec([] { gl::runtime().setFloatTargetsDisabledForTest(false); }); });
+    check();
+}
+
+void TestProceduralRender::linearTargets()
+{
+    // A target holds what the main picture does: a copy of one lands on the colour it was drawn with.
+    for (const bool linear : {true, false}) {
+        for (const bool floats : {true, false}) {
+            gl::runtime().exec([&] { gl::runtime().setFloatTargetsDisabledForTest(!floats); });
+            const auto restore = qScopeGuard(
+                [] { gl::runtime().exec([] { gl::runtime().setFloatTargetsDisabledForTest(false); }); });
+            Stage stage;
+            play(stage, "scene:output{linear = " + std::string(linear ? "true" : "false") + R"(}
+                scene:target("t")
+                scene:pass("fill", {target = "t", clear = {0.25, 0.5, 0.75, 1}})
+                scene:add(geo.grid(80, 90):transform(mat.translate(40, 45, 0)), "drift.unlit", {baseColor = {0.8, 0.4, 0.1}}, {pass = "fill"})
+            )");
+            stage.scene.meshes.push_back(copyOf("@t"));
+            const QImage picture = stage.render().color;
+            VERIFY_PIXEL(picture, QPoint(40, 45), clampByte(0.8), clampByte(0.4), clampByte(0.1), 255);
+            VERIFY_PIXEL(picture, QPoint(120, 45), clampByte(0.25), clampByte(0.5), clampByte(0.75), 255);
+        }
+    }
+}
+
+void TestProceduralRender::materialsMatchInBothModes()
+{
+    // Opaque colours within range: the encode in the shader and the one in the last step agree.
+    const auto draw = [](const char *output) {
+        Stage stage;
+        play(stage, std::string(output) + R"(
+            scene:light{type = "directional", dir = {0.5, 0.8, 1}, intensity = 0.4}
+            scene:add(geo.grid(240, 150):transform(mat.translate(80, 45, 60)), "drift.unlit", {baseColor = {0.2, 0.3, 0.4}})
+            for i, name in ipairs{"drift.pbr", "drift.toon", "drift.matcap"} do
+                scene:add(geo.sphere(22, 48, 24):transform(mat.translate(i * 50 - 20, 45, 0)), name, {baseColor = {0.7, 0.5, 0.2}})
+            end
+        )");
+        return stage.render().color;
+    };
+    const QImage plain = draw("");
+    const QImage linear = draw("scene:output{linear = true}");
+    for (const QPoint at : {QPoint(5, 5), QPoint(30, 45), QPoint(36, 56), QPoint(80, 50), QPoint(130, 50), QPoint(136, 56)}) {
+        const QColor c = plain.pixelColor(at);
+        VERIFY_PIXEL(linear, at, c.red(), c.green(), c.blue(), 255);
+    }
 }
 
 void TestProceduralRender::unlitMaterial()
@@ -1913,7 +2067,24 @@ void TestProceduralRender::unlitMaterial()
     )");
     const QImage picture = stage.render().color;
     VERIFY_PIXEL(picture, QPoint(40, 45), 255, 128, 64, 128);
-    VERIFY_PIXEL(picture, QPoint(120, 45), 128, 64, 0, 255);
+    VERIFY_PIXEL(picture, QPoint(120, 45), 128, clampByte(toSrgb(toLinear(0.5) * toLinear(0.5))), 0, 255);
+
+    // Its colour comes out as given, also through a linear scene.
+    for (const char *output : {"", "scene:output{linear = true}", "scene:output{hdr = true}"}) {
+        Stage ramp;
+        play(ramp, std::string(output) + R"(
+            for i = 0, 15 do
+                local v = i / 15
+                scene:add(geo.grid(10, 90):transform(mat.translate(i * 10 + 5, 45, 0)), "drift.unlit", {baseColor = {v, 1 - v, v * v}})
+            end
+        )");
+        const QImage steps = ramp.render().color;
+        for (int i = 0; i < 16; ++i) {
+            const double v = i / 15.0;
+            const QString why = pixelError(steps, QPoint(i * 10 + 5, 45), {clampByte(v), clampByte(1 - v), clampByte(v * v), 255}, 1);
+            QVERIFY2(why.isEmpty(), qPrintable(QLatin1String(output) + why));
+        }
+    }
 }
 
 void TestProceduralRender::pbrMaterial()
@@ -1926,13 +2097,14 @@ void TestProceduralRender::pbrMaterial()
     };
     const std::string sunlight = "scene:light{type = 'directional', dir = {0, 0, 1}}";
     // Head on and fully rough: D is 1 / pi, the visibility 1 / 4 and Fresnel the reflectance itself.
-    const int white = clampByte(0.96 + 0.04 / 4);
+    const int white = clampByte(toSrgb(0.96 + 0.04 / 4));
     VERIFY_PIXEL(centre(sunlight, "{roughness = 1}"), QPoint(80, 45), white, white, white, 255);
-    VERIFY_PIXEL(centre(sunlight, "{roughness = 1, metallic = 1, baseColor = {1, 0.5, 0.25}}"), QPoint(80, 45), 64, 32, 16, 255);
+    VERIFY_PIXEL(centre(sunlight, "{roughness = 1, metallic = 1, baseColor = {1, 0.5, 0.25}}"), QPoint(80, 45),
+                 clampByte(toSrgb(0.25)), clampByte(toSrgb(toLinear(0.5) / 4)), clampByte(toSrgb(toLinear(0.25) / 4)), 255);
     VERIFY_PIXEL(centre("", "{emissive = {0, 0.25, 0.5}}"), QPoint(80, 45), 0, 64, 128, 255);
 
     // Half the range away, then out of it; then beside the cone.
-    const int half = clampByte((0.96 + 0.04 / 4) / 2);
+    const int half = clampByte(toSrgb((0.96 + 0.04 / 4) / 2));
     VERIFY_PIXEL(centre("scene:light{pos = {80, 45, -50}, range = 100}", "{roughness = 1}"), QPoint(80, 45), half, half, half, 255);
     VERIFY_PIXEL(centre("scene:light{pos = {80, 45, -50}, range = 49}", "{roughness = 1}"), QPoint(80, 45), 0, 0, 0, 255);
     const QImage spot = centre("scene:light{type = 'spot', pos = {80, 45, -50}, dir = {0, 0, 1}, cone = 0.5}", "{roughness = 1}");
@@ -1949,7 +2121,7 @@ void TestProceduralRender::pbrMaterial()
     Stage plain;
     play(plain, "scene:add(geo.grid(160, 90):transform(mat.translate(80, 45, 0)), 'drift.pbr')");
     const int grey = brightness(plain.render().color, QPoint(80, 45)) / 3;
-    QVERIFY2(grey > 25 && grey < 60, qPrintable(QString::number(grey)));
+    QVERIFY2(grey > 95 && grey < 125, qPrintable(QString::number(grey)));
 }
 
 void TestProceduralRender::pbrMaterialShadows()
@@ -2044,7 +2216,7 @@ void TestProceduralRender::toonMaterial()
         }
         QCOMPARE(flat.size(), bands);
         VERIFY_PIXEL(picture, QPoint(62, 27), 255, 128, 0, 255);
-        VERIFY_PIXEL(picture, QPoint(107, 72), 64, 32, 0, 255);
+        VERIFY_PIXEL(picture, QPoint(107, 72), 64, clampByte(toSrgb(toLinear(0.25) * toLinear(0.5))), 0, 255);
     }
 }
 
@@ -2126,7 +2298,7 @@ void TestProceduralRender::instancedMaterialNormals()
         scene:add(cube, "drift.pbr", {roughness = 1})
     )");
     const QImage picture = stage.render().color;
-    const int white = clampByte(0.96 + 0.04 / 4);
+    const int white = clampByte(toSrgb(0.96 + 0.04 / 4));
     // Off the axis the view turns a little, which the last bit of reflection follows.
     for (const int x : {40, 120}) {
         const QString why = pixelError(picture, QPoint(x, 45), {white, white, white, 255}, 4);
@@ -2146,7 +2318,7 @@ void main()
     vec3 diffuse;
     vec3 specular;
     driftLights(v_world, n, n, vec3(0.0), 1.0, diffuse, specular);
-    fragColor = vec4(diffuse, 1.0) + vec4(driftEnvironmentDiffuse(n), 0.0);
+    fragColor = vec4(driftStore(diffuse + driftEnvironmentDiffuse(n)), 1.0);
 }
 )");
     const auto expanded = ProceduralIncludes::expand(frag, QStringLiteral("own.frag"), {});
@@ -2158,9 +2330,13 @@ void main()
     light.color = {0.5f, 0.25f, 0.f};
     stage.scene.lights = {light};
     stage.scene.meshes = {entry(rect(0, 0, 160, 90), "own")};
-    VERIFY_PIXEL(stage.render().color, QPoint(80, 45), clampByte(0.65), clampByte(0.4), clampByte(0.15), 255);
+    const auto check = [&](double ambient) {
+        VERIFY_PIXEL(stage.render().color, QPoint(80, 45), clampByte(toSrgb(toLinear(0.5) + ambient)),
+                     clampByte(toSrgb(toLinear(0.25) + ambient)), clampByte(toSrgb(ambient)), 255);
+    };
+    check(0.15);
     stage.scene.environment.intensity = 2.f;
-    VERIFY_PIXEL(stage.render().color, QPoint(80, 45), clampByte(0.8), clampByte(0.55), clampByte(0.3), 255);
+    check(0.3);
 }
 
 void TestProceduralRender::packageWithoutShaders()

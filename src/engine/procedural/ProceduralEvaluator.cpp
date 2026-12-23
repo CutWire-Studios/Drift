@@ -239,6 +239,14 @@ bool hasName(const std::vector<T> &list, const std::string &name)
     return std::any_of(list.begin(), list.end(), [&](const T &item) { return item.name == name; });
 }
 
+std::size_t targetTexels(const ProceduralTarget &target, const ProceduralCanvas &canvas)
+{
+    const auto side = [&](int fixed, int whole) {
+        return fixed ? std::size_t(fixed) : std::size_t(std::max(1.0, std::round(whole * target.scale)));
+    };
+    return side(target.width, canvas.width) * side(target.height, canvas.height);
+}
+
 int sceneTarget(lua_State *L)
 {
     static const char *const what = "scene:target";
@@ -277,14 +285,10 @@ int sceneTarget(lua_State *L)
         return luaL_error(L, "%s: '%s' is already declared", what, name);
     if (ctx->out->targets.size() >= ctx->budgets->maxTargets)
         budgetFail(L, "target", ctx->out->targets.size() + 1, ctx->budgets->maxTargets);
-    const auto side = [&](int fixed, int canvas) {
-        return fixed ? std::size_t(fixed) : std::size_t(std::max(1.0, std::round(canvas * target.scale)));
-    };
     const std::size_t colour = target.format == ProceduralTarget::Format::Rgba8     ? 4
                                : target.format == ProceduralTarget::Format::Rgba16F ? 8
                                                                                     : 0;
-    const std::size_t bytes = side(target.width, ctx->canvas.width) * side(target.height, ctx->canvas.height)
-                              * (colour + (target.depth ? 4 : 0));
+    const std::size_t bytes = targetTexels(target, ctx->canvas) * (colour + (target.depth ? 4 : 0));
     if (ctx->targetBytes + bytes > ctx->budgets->maxTargetBytes)
         budgetFail(L, "target memory", ctx->targetBytes + bytes, ctx->budgets->maxTargetBytes);
     ctx->targetBytes += bytes;
@@ -394,9 +398,11 @@ int sceneOutput(lua_State *L)
     static const char *const what = "scene:output";
     EvalCtx *ctx = ctxOf(L);
     luaL_checktype(L, 2, LUA_TTABLE);
-    checkKeys(L, 2, what, {"hdr", "tonemap", "exposure"});
+    checkKeys(L, 2, what, {"hdr", "linear", "tonemap", "exposure"});
     ProceduralOutput output;
     optBool(L, 2, what, "hdr", output.hdr);
+    optBool(L, 2, what, "linear", output.linear);
+    output.hdr = output.hdr || output.linear;
     output.tonemap = ProceduralOutput::Tonemap(optChoice(L, 2, what, "tonemap", {"none", "aces", "agx"}, 0));
     optNumber(L, 2, what, "exposure", output.exposure);
     if (output.exposure < 0.f)
@@ -479,6 +485,9 @@ void readMaterialParam(lua_State *L, const ProceduralMaterial &material, Procedu
     if (param->components == 0) {
         if (lua_type(L, -1) != LUA_TSTRING)
             luaL_error(L, "scene:add: %s '%s' must be a texture name", material.name, key);
+        // It would hold colour as the scene stores it, and the material expects a picture's sRGB.
+        if (*lua_tostring(L, -1) == '@')
+            luaL_error(L, "scene:add: %s '%s' must be an image of the package, not a target", material.name, key);
         entry.textures[key] = lua_tostring(L, -1);
         return;
     }
@@ -859,6 +868,22 @@ void finalize(ProceduralScene &scene)
     }
 }
 
+// Linear light needs the precision: with scene:output{linear = true} every colour target is half float.
+// Only known once the script is done. Returns an error or an empty string.
+std::string widenTargets(EvalCtx &ctx)
+{
+    for (ProceduralTarget &target : ctx.out->targets) {
+        if (target.format != ProceduralTarget::Format::Rgba8)
+            continue;
+        target.format = ProceduralTarget::Format::Rgba16F;
+        ctx.targetBytes += targetTexels(target, ctx.canvas) * 4;
+    }
+    if (ctx.targetBytes <= ctx.budgets->maxTargetBytes)
+        return {};
+    return "scene:output{linear = true} stores every colour target as rgba16f: " + std::to_string(ctx.targetBytes)
+           + " bytes of targets, and the budget is " + std::to_string(ctx.budgets->maxTargetBytes);
+}
+
 // The checks that need every declaration, since the script may make them in any order. Returns the
 // first problem, or an empty string.
 std::string checkReferences(const ProceduralScene &scene, const ProceduralAssetSet *assets)
@@ -995,13 +1020,15 @@ ProceduralScene ProceduralEvaluator::evaluate(const std::string &source, const P
         lua_setglobal(L, "scene");
 
         const bool ok = sandbox.run(source, "=main.lua", &error);
+        if (ok && scene.output.linear)
+            error = widenTargets(ctx);
         scene.log = sandbox.takeLog();
         if (ctx.shadowLights > budgets.maxShadowLights) {
             scene.log.push_back("warning: " + std::to_string(ctx.shadowLights) + " lights ask for shadows and this device draws "
                                 + std::to_string(budgets.maxShadowLights) + "; the later ones are lit without shadows");
         }
         luaPeak = sandbox.memoryUsed();
-        if (ok)
+        if (ok && error.empty())
             error = checkReferences(scene, assets.get());
         if (!error.empty() || !ok)
             makeErrorScene(scene, std::move(error));

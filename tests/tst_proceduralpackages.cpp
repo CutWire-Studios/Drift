@@ -472,7 +472,7 @@ private slots:
                                                     "fragColor = vec4(diffuse + specular + driftEnvironmentDiffuse(n), 1.0);\n}\n",
                                                     "main.frag", {});
         QVERIFY2(out.has_value(), qPrintable(out ? QString() : out.error()));
-        QCOMPARE(out->files, (QStringList{"main.frag", "drift/shadow.glsl", "drift/lighting.glsl"}));
+        QCOMPARE(out->files, (QStringList{"main.frag", "drift/shadow.glsl", "drift/lighting.glsl", "drift/color.glsl"}));
         const QString validator = QStandardPaths::findExecutable("glslangValidator");
         if (validator.isEmpty())
             QSKIP("glslangValidator is not installed");

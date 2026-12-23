@@ -673,6 +673,7 @@ ProceduralAuthoringService::EvaluateResult ProceduralAuthoringService::evaluate(
     static const char *const kTonemaps[] = {"none", "aces", "agx"};
     if (scene.output.hdr || scene.output.tonemap != ProceduralOutput::Tonemap::None || scene.output.exposure != 1.f) {
         out.output = {{QStringLiteral("hdr"), scene.output.hdr},
+                      {QStringLiteral("linear"), scene.output.linear},
                       {QStringLiteral("tonemap"),
                        QString::fromLatin1(kTonemaps[int(scene.output.tonemap)])},
                       {QStringLiteral("exposure"), double(scene.output.exposure)}};

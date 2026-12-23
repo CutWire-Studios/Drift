@@ -78,15 +78,43 @@ float driftShadow(int light, vec3 worldPos, vec3 normal)
 }
 )";
 
-// The only place that loops over the lights. A light of intensity 1 straight onto a white surface makes
-// it white, the convention of the recipes in docs/procedural.md, so the highlight carries the same
+// Up to 1 a channel follows the sRGB curve; above it stored and linear are the same number, so 2 is twice
+// the light of white either way and each function undoes the other. u_driftLinear says which of the two
+// the scene's buffers hold: it is 0 without scene:output{linear = true}, and also with it where the GPU
+// has no float targets.
+constexpr const char *kColor = R"(uniform float u_driftLinear;
+vec3 driftToLinear(vec3 c)
+{
+    c = max(c, vec3(0.0));
+    vec3 curve = mix(pow((c + 0.055) / 1.055, vec3(2.4)), c / 12.92, vec3(lessThanEqual(c, vec3(0.04045))));
+    return mix(curve, c, vec3(greaterThan(c, vec3(1.0))));
+}
+vec3 driftToSrgb(vec3 c)
+{
+    c = max(c, vec3(0.0));
+    vec3 curve = mix(1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, c * 12.92, vec3(lessThanEqual(c, vec3(0.0031308))));
+    return mix(curve, c, vec3(greaterThan(c, vec3(1.0))));
+}
+vec3 driftStore(vec3 light)
+{
+    return u_driftLinear > 0.5 ? light : driftToSrgb(light);
+}
+vec3 driftLoad(vec3 stored)
+{
+    return u_driftLinear > 0.5 ? stored : driftToLinear(stored);
+}
+)";
+
+// The only place that loops over the lights. Everything is linear light. A light of intensity 1 straight
+// onto a white surface makes it white, the convention of the recipes in docs/procedural.md, so the highlight carries the same
 // factor of pi. The environments are sums of round lobes, which can be blurred exactly enough by
 // widening them: that stands in for prefiltered maps. `blur` is the sharpness of the lobe that looks.
-constexpr const char *kLighting = R"(#include <drift/shadow.glsl>
+constexpr const char *kLighting = R"(#include <drift/color.glsl>
+#include <drift/shadow.glsl>
 uniform int u_lightCount;
 uniform vec3 u_lightPos[8];
 uniform vec3 u_lightDir[8];
-uniform vec3 u_lightColor[8];
+uniform vec3 u_driftLightColor[8];
 uniform vec3 u_lightParams[8];
 uniform vec2 u_driftEnvironment;
 
@@ -109,7 +137,7 @@ vec3 driftLight(int i, vec3 worldPos, vec3 normal, out vec3 toLight)
     }
     if (reach <= 0.0 || dot(normal, toLight) <= 0.0)
         return vec3(0.0);
-    return u_lightColor[i] * reach * driftShadow(i, worldPos, normal);
+    return u_driftLightColor[i] * reach * driftShadow(i, worldPos, normal);
 }
 
 void driftLights(vec3 worldPos, vec3 n, vec3 v, vec3 f0, float roughness, out vec3 diffuse, out vec3 specular)
@@ -145,11 +173,11 @@ vec3 driftLobe(vec3 dir, vec3 towards, vec3 color, float sharpness, float blur)
     return color * (s / sharpness * exp(s * (dot(dir, normalize(towards)) - 1.0)));
 }
 
-vec3 driftSky(vec3 dir, vec3 top, vec3 horizon, vec3 ground, float blur)
+vec3 driftSky(vec3 dir, vec3 top, vec3 horizon, vec3 ground, float edge, float blur)
 {
     float soft = 1.0 / sqrt(blur);
     vec3 sky = mix(horizon, top, smoothstep(0.0, 0.7 + soft, -dir.y));
-    return mix(ground, sky, smoothstep(-soft, soft, -dir.y));
+    return mix(ground, sky, smoothstep(-edge - soft, edge + soft, -dir.y));
 }
 
 vec3 driftEnvironmentLobe(vec3 dir, float blur)
@@ -157,18 +185,21 @@ vec3 driftEnvironmentLobe(vec3 dir, float blur)
     int rig = int(u_driftEnvironment.x + 0.5);
     vec3 c = vec3(0.15);
     if (rig == 1) {
-        c = driftSky(dir, vec3(0.38, 0.39, 0.4), vec3(0.2, 0.2, 0.21), vec3(0.05), blur);
-        c += driftLobe(dir, vec3(-0.6, -0.75, -0.5), vec3(2.2, 2.15, 2.05), 14.0, blur);
-        c += driftLobe(dir, vec3(0.85, -0.2, -0.45), vec3(0.8, 0.85, 0.95), 8.0, blur);
-        c += driftLobe(dir, vec3(0.2, -0.5, 0.85), vec3(1.4), 18.0, blur);
+        c = driftSky(dir, vec3(0.18, 0.183, 0.19), vec3(0.32), vec3(0.12, 0.117, 0.113), 0.3, blur);
+        c += driftLobe(dir, vec3(-0.6, -0.75, -0.5), vec3(3.2, 3.1, 2.95), 14.0, blur);
+        c += driftLobe(dir, vec3(0.85, -0.2, -0.45), vec3(0.85, 0.87, 0.92), 8.0, blur);
+        c += driftLobe(dir, vec3(0.2, -0.5, 0.85), vec3(1.6), 18.0, blur);
+        c += driftLobe(dir, vec3(-0.25, 0.75, -0.6), vec3(0.22, 0.21, 0.2), 5.0, blur);
     } else if (rig == 2) {
-        c = driftSky(dir, vec3(0.07, 0.07, 0.08), vec3(0.04), vec3(0.02), blur);
-        c += driftLobe(dir, vec3(-0.65, -0.5, -0.6), vec3(3.2, 2.95, 2.6), 20.0, blur);
-        c += driftLobe(dir, vec3(0.8, -0.1, -0.6), vec3(0.45, 0.55, 0.75), 6.0, blur);
-        c += driftLobe(dir, vec3(0.35, -0.45, 0.85), vec3(2.6, 2.75, 3.1), 24.0, blur);
+        c = driftSky(dir, vec3(0.07, 0.071, 0.076), vec3(0.11), vec3(0.08, 0.077, 0.074), 0.3, blur);
+        c += driftLobe(dir, vec3(-0.65, -0.5, -0.6), vec3(4.2, 3.85, 3.4), 16.0, blur);
+        c += driftLobe(dir, vec3(0.8, -0.1, -0.6), vec3(0.5, 0.55, 0.68), 5.0, blur);
+        c += driftLobe(dir, vec3(0.35, -0.45, 0.85), vec3(3.4, 3.55, 3.8), 20.0, blur);
+        c += driftLobe(dir, vec3(-0.25, 0.75, -0.6), vec3(0.17, 0.16, 0.15), 5.0, blur);
     } else if (rig == 3) {
-        c = driftSky(dir, vec3(0.12, 0.16, 0.36), vec3(0.9, 0.42, 0.2), vec3(0.09, 0.06, 0.06), blur);
-        c += driftLobe(dir, vec3(0.8, -0.15, -0.5), vec3(6.0, 2.9, 1.1), 50.0, blur);
+        c = driftSky(dir, vec3(0.1, 0.13, 0.27), vec3(0.68, 0.32, 0.16), vec3(0.1, 0.065, 0.05), 0.22, blur);
+        c += driftLobe(dir, vec3(0.8, -0.15, -0.5), vec3(8.0, 3.7, 1.4), 40.0, blur);
+        c += driftLobe(dir, vec3(0.3, 0.7, -0.6), vec3(0.22, 0.13, 0.085), 5.0, blur);
     }
     return c * u_driftEnvironment.y;
 }
@@ -195,6 +226,7 @@ vec3 driftFresnel(vec3 n, vec3 v, vec3 f0, float roughness)
 
 constexpr Builtin kBuiltins[] = {
     {"drift/normalmap.glsl", kNormalMap},
+    {"drift/color.glsl", kColor},
     {"drift/shadow.glsl", kShadow},
     {"drift/lighting.glsl", kLighting},
 };

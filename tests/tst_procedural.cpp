@@ -764,6 +764,25 @@ private slots:
         QVERIFY(run("scene:output{tonemap = 'agx'}").output.tonemap == ProceduralOutput::Tonemap::Agx);
     }
 
+    void linearOutput()
+    {
+        QVERIFY(!run("scene:output{hdr = true}").output.linear);
+        // Implies half float, for the targets too, wherever the call stands.
+        const char *script = "scene:target('a') scene:target('d', {format = 'depth'}) "
+                             "scene:pass('p', {target = 'a'}) scene:output{linear = true}";
+        const ProceduralScene s = run(script);
+        QVERIFY2(s.ok(), qPrintable(errorsOf(s)));
+        QVERIFY(s.output.linear && s.output.hdr);
+        QVERIFY(s.targets[0].format == ProceduralTarget::Format::Rgba16F);
+        QVERIFY(s.targets[1].format == ProceduralTarget::Format::Depth);
+        ProceduralBudgets b = ProceduralBudgets::forPlatform();
+        b.maxTargetBytes = 100000; // 80000 as rgba8 with depth, 120000 as rgba16f
+        QVERIFY(run("scene:target('a', {size = {100, 100}})", b).ok());
+        expectError("scene:target('a', {size = {100, 100}}) scene:output{linear = true}", "rgba16f", b);
+        expectError("scene:output{linear = 1}", "true or false");
+        expectError("scene:target('t') scene:add(geo.box(1, 1, 1), 'drift.matcap', {matcap = '@t'})", "not a target");
+    }
+
     void targetBudgets()
     {
         ProceduralBudgets b = ProceduralBudgets::forPlatform();
