@@ -1,0 +1,793 @@
+#include "app/bin/AssetLibrary.h"
+#include "app/editor/AppController.h"
+#include "app/editor/ProjectFileController.h"
+#include "app/procedural/ProceduralAuthoringService.h"
+#include "app/scenegraph/SceneGraphService.h"
+#include "core/project/Project.h"
+#include "engine/packages/procedurals/ProceduralCatalog.h"
+#include "engine/packages/procedurals/ProceduralPackageStore.h"
+#include "engine/packages/procedurals/ProceduralSceneFile.h"
+#include "engine/procedural/ProceduralScene.h"
+#include "engine/project/ProjectBundle.h"
+#include "engine/project/ProjectDependencies.h"
+
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QSettings>
+#include <QSignalSpy>
+#include <QStandardPaths>
+#include <QTemporaryDir>
+#include <QtTest>
+
+using namespace drift::scenegraph;
+using State = SceneGraphSession::State;
+using Scope = SceneGraphSession::Scope;
+
+namespace {
+
+const QString kBall = QStringLiteral("user.ball");
+
+QByteArray readAll(const QString &path)
+{
+    QFile file(path);
+    return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+}
+
+bool writeFile(const QString &path, const QByteArray &data)
+{
+    QFile file(path);
+    return QDir().mkpath(QFileInfo(path).absolutePath()) && file.open(QIODevice::WriteOnly) && file.write(data) == data.size();
+}
+
+SceneOp setInput(const char *node, const char *input, const QVariant &value)
+{
+    SceneOp op;
+    op.kind = SceneOp::Kind::Set;
+    op.node = QLatin1String(node);
+    op.inputs.insert(QLatin1String(input), value);
+    return op;
+}
+
+SceneOp removeNode(const char *node)
+{
+    SceneOp op;
+    op.kind = SceneOp::Kind::Remove;
+    op.node = QLatin1String(node);
+    return op;
+}
+
+SceneOp connectTo(const char *from, const char *to)
+{
+    SceneOp op;
+    op.kind = SceneOp::Kind::Connect;
+    op.from = QLatin1String(from);
+    op.to = QLatin1String(to);
+    return op;
+}
+
+SceneOp moveNode(const char *node, double x)
+{
+    SceneOp op;
+    op.kind = SceneOp::Kind::Move;
+    op.node = QLatin1String(node);
+    op.x = x;
+    op.y = 0;
+    return op;
+}
+
+// A Script node that fails when it runs, on its way to the output.
+QList<SceneOp> failingScript()
+{
+    SceneOp add;
+    add.kind = SceneOp::Kind::Add;
+    add.type = QStringLiteral("script");
+    add.node = QStringLiteral("broken");
+    add.options = {{QStringLiteral("code"), QStringLiteral("local a = 1\nerror('on purpose')")},
+                   {QStringLiteral("outputs"),
+                    QVariantList{QVariantMap{{QStringLiteral("id"), QStringLiteral("shape")},
+                                             {QStringLiteral("label"), QStringLiteral("Shape")},
+                                             {QStringLiteral("type"), QStringLiteral("geometry")}}}}};
+    return {add, connectTo("broken.shape", "out.geometry")};
+}
+
+QString shownLua()
+{
+    return proceduralForId(kBall).luaSource;
+}
+
+} // namespace
+
+class TestSceneGraph : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void initTestCase();
+    void init();
+    void cleanupTestCase();
+
+    void editIsShownThenWritten();
+    void movingANodeRunsNothing();
+    void burstsAreOneStep();
+    void aSessionThatIsOpenStays();
+    void brokenGraphKeepsTheLastVersion();
+    void structuralErrorKeepsTheLastVersion();
+    void newestEditWins();
+    void saveHasTheLastEdit();
+    void bundleIsOfOneMoment();
+    void projectSwitchWithAPendingEdit();
+    void shutdownWithAPendingEdit();
+    void libraryPackageIsCopiedOnTheFirstEdit();
+    void changedOutside();
+    void changedOutsideWhileEditing();
+    void interruptedWriteLosesNothing();
+    void unusableFiles();
+    void convertsToAScript();
+    void clipsHoldTheirParameters();
+    void otherToolsKeepTheHistory();
+    void movesATransformNode();
+    void tryingOutChangesNothing();
+
+private:
+    struct App
+    {
+        AssetLibrary assets;
+        AppController state{&assets};
+
+        SceneGraphService *service() { return state.sceneGraph(); }
+        QString dir() const { return state.projectFile()->packagesRoot() + QStringLiteral("/ball"); }
+        // The default scene, open.
+        SceneGraphSession *ball()
+        {
+            const auto made = service()->createScene(QStringLiteral("ball"), QStringLiteral("Ball"), SceneGraphService::Start::Default);
+            if (!made.ok)
+                qWarning("%s", qPrintable(made.message));
+            return made.ok ? service()->open(kBall) : nullptr;
+        }
+    };
+
+    static void wipeProfile();
+    static QString library(const QString &slug) { return s_appData + QStringLiteral("/procedurals/") + slug; }
+
+    static QString s_appData;
+    QTemporaryDir m_tmp;
+};
+
+QString TestSceneGraph::s_appData;
+
+void TestSceneGraph::initTestCase()
+{
+    QStandardPaths::setTestModeEnabled(true);
+    QCoreApplication::setOrganizationName(QStringLiteral("DriftTest"));
+    QCoreApplication::setApplicationName(QStringLiteral("tst_scenegraph"));
+    s_appData = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+}
+
+void TestSceneGraph::init()
+{
+    wipeProfile();
+}
+
+void TestSceneGraph::cleanupTestCase()
+{
+    wipeProfile();
+}
+
+void TestSceneGraph::wipeProfile()
+{
+    QDir(s_appData).removeRecursively();
+    QSettings().clear();
+    reloadProceduralCatalog();
+}
+
+void TestSceneGraph::editIsShownThenWritten()
+{
+    App app;
+    SceneGraphSession *ball = app.ball();
+    QVERIFY(ball);
+    QCOMPARE(ball->state(), State::Graph);
+    QCOMPARE(ball->scope(), Scope::Project);
+    QCOMPARE(ball->packageName(), QStringLiteral("Ball"));
+    QVERIFY(ball->editable() && !ball->behind() && !ball->busy() && !ball->canUndo());
+    QCOMPARE(ball->revision(), 0);
+    QVERIFY(ball->errors().isEmpty());
+    QCOMPARE(proceduralForId(kBall).parameters.size(), 3);
+    const QByteArray before = readAll(app.dir() + QStringLiteral("/main.lua"));
+
+    QSignalSpy shown(ball, &SceneGraphSession::shown);
+    const EditResult edit = ball->apply({setInput("ball", "segments", 12)});
+    QVERIFY2(edit.ok(), qPrintable(edit.message));
+    QCOMPARE(ball->revision(), 1);
+    QVERIFY(ball->busy() && ball->behind() && ball->canUndo());
+    QVERIFY(app.state.projectFile()->hasUnsavedChanges());
+
+    QTRY_COMPARE(shown.size(), 1);
+    QVERIFY(!ball->busy() && !ball->behind());
+    QVERIFY(ball->scene() && ball->scene()->ok() && ball->scene()->stats.vertexCount > 0);
+    QCOMPARE(shownLua(), QString::fromUtf8(ball->lua()));
+    QVERIFY(ball->lua() != before);
+    QCOMPARE(readAll(app.dir() + QStringLiteral("/main.lua")), before);
+
+    QTRY_COMPARE_WITH_TIMEOUT(readAll(app.dir() + QStringLiteral("/main.lua")), ball->lua(), 5000);
+    QCOMPARE(ProceduralSceneFile::state(app.dir()), ProceduralSceneFile::State::Graph);
+    QCOMPARE(shownLua(), QString::fromUtf8(ball->lua()));
+
+    ball->undo();
+    QVERIFY(ball->canRedo());
+    QCOMPARE(ball->revision(), 2);
+    QVERIFY(ball->flush());
+    QCOMPARE(readAll(app.dir() + QStringLiteral("/main.lua")), before);
+    QCOMPARE(shownLua(), QString::fromUtf8(before));
+}
+
+void TestSceneGraph::movingANodeRunsNothing()
+{
+    App app;
+    SceneGraphSession *ball = app.ball();
+    QVERIFY(ball);
+    QSignalSpy shown(ball, &SceneGraphSession::shown);
+    const QByteArray lua = readAll(app.dir() + QStringLiteral("/main.lua"));
+    QVERIFY(ball->apply({moveNode("ball", 321)}).ok());
+    QVERIFY(ball->flush());
+    QCOMPARE(shown.size(), 0);
+    QCOMPARE(readAll(app.dir() + QStringLiteral("/main.lua")), lua);
+    QCOMPARE(parseScene(readAll(app.dir() + QStringLiteral("/scene.json"))).doc.node(QStringLiteral("ball"))->x, 321.0);
+
+    // Nothing changed: no step.
+    const int revision = ball->revision();
+    QVERIFY(ball->apply({moveNode("ball", 321)}).ok());
+    QCOMPARE(ball->revision(), revision);
+}
+
+void TestSceneGraph::burstsAreOneStep()
+{
+    App app;
+    SceneGraphSession *ball = app.ball();
+    QVERIFY(ball);
+    const SceneDoc original = ball->document();
+    const EditOptions slider{QStringLiteral("Radius"), QStringLiteral("ball.rings"), false};
+    QVERIFY(ball->apply({setInput("ball", "rings", 10)}, slider).ok());
+    QVERIFY(ball->apply({setInput("ball", "rings", 11)}, slider).ok());
+    const SceneDoc afterBurst = ball->document();
+    QTest::qWait(450);
+    QVERIFY(ball->apply({setInput("ball", "rings", 12)}, slider).ok());
+    QCOMPARE(ball->undoText(), QStringLiteral("Radius"));
+    ball->undo();
+    QCOMPARE(ball->document(), afterBurst);
+    // After an undo the next edit is a step of its own.
+    QVERIFY(ball->apply({setInput("ball", "rings", 13)}, slider).ok());
+    ball->undo();
+    QCOMPARE(ball->document(), afterBurst);
+    ball->undo();
+    QCOMPARE(ball->document(), original);
+    QVERIFY(!ball->canUndo());
+
+    const EditOptions drag{{}, QStringLiteral("drag 1"), true};
+    QVERIFY(ball->apply({moveNode("ball", 1)}, drag).ok());
+    QTest::qWait(450);
+    QVERIFY(ball->apply({moveNode("ball", 2)}, drag).ok());
+    ball->undo();
+    QCOMPARE(ball->document(), original);
+}
+
+void TestSceneGraph::aSessionThatIsOpenStays()
+{
+    App app;
+    SceneGraphSession *ball = app.ball();
+    QVERIFY(ball);
+    QVERIFY(ball->apply({moveNode("ball", 5)}).ok());
+    const auto clip = app.state.addProceduralClip(kBall, -1, 0.0, {});
+    QVERIFY(clip.ok);
+    QSignalSpy changed(app.service(), &SceneGraphService::sessionChanged);
+    QCOMPARE(app.service()->openClip(clip.id), ball);
+    QCOMPARE(ball->clipId(), clip.id);
+    QCOMPARE(app.service()->open(QStringLiteral("user.nope")), nullptr);
+    QCOMPARE(app.service()->session(), ball);
+    QCOMPARE(changed.size(), 0);
+    QVERIFY(ball->canUndo());
+
+    ball->setSelection({QStringLiteral("ball"), QStringLiteral("nope")});
+    QCOMPARE(ball->selection(), QStringList{QStringLiteral("ball")});
+    SceneOp gone = removeNode("ball");
+    gone.force = true;
+    QVERIFY(ball->apply({gone}).ok());
+    QVERIFY(ball->selection().isEmpty());
+
+    app.service()->close();
+    QCOMPARE(changed.size(), 1);
+    QCOMPARE(app.service()->session(), nullptr);
+}
+
+void TestSceneGraph::brokenGraphKeepsTheLastVersion()
+{
+    App app;
+    SceneGraphSession *ball = app.ball();
+    QVERIFY(ball);
+    const QByteArray lua = readAll(app.dir() + QStringLiteral("/main.lua"));
+
+    const EditResult edit = ball->apply(failingScript());
+    QVERIFY2(edit.ok(), qPrintable(edit.message));
+    QVERIFY(ball->flush());
+    QVERIFY(ball->behind() && !ball->busy());
+    QCOMPARE(ball->errors().size(), 1);
+    QCOMPARE(ball->errors().first().node, QStringLiteral("broken"));
+    QCOMPARE(ball->errors().first().line, 2);
+    QCOMPARE(shownLua(), QString::fromUtf8(lua));
+    QCOMPARE(readAll(app.dir() + QStringLiteral("/main.lua")), lua);
+    const QByteArray scene = readAll(app.dir() + QStringLiteral("/scene.json"));
+    QVERIFY(scene.contains("on purpose"));
+    QCOMPARE(ProceduralSceneFile::state(app.dir()), ProceduralSceneFile::State::Graph);
+
+    // Opened again, it says so again and changes no file.
+    app.service()->close();
+    ball = app.service()->open(kBall);
+    QVERIFY(ball);
+    QTRY_VERIFY(!ball->busy());
+    QVERIFY(ball->behind());
+    QCOMPARE(ball->errors().size(), 1);
+    QCOMPARE(ball->errors().first().node, QStringLiteral("broken"));
+    QVERIFY(app.service()->flush());
+    QCOMPARE(readAll(app.dir() + QStringLiteral("/scene.json")), scene);
+    QCOMPARE(shownLua(), QString::fromUtf8(lua));
+
+    QVERIFY(ball->apply({removeNode("broken")}).ok());
+    ball->settle();
+    QVERIFY(!ball->behind());
+    QVERIFY(ball->errors().isEmpty());
+}
+
+void TestSceneGraph::structuralErrorKeepsTheLastVersion()
+{
+    App app;
+    SceneGraphSession *ball = app.ball();
+    QVERIFY(ball);
+    const QByteArray lua = readAll(app.dir() + QStringLiteral("/main.lua"));
+    SceneOp model;
+    model.type = QStringLiteral("model");
+    model.node = QStringLiteral("ship");
+    model.options = {{QStringLiteral("file"), QStringLiteral("nope.glb")}};
+    QVERIFY(ball->apply({model, connectTo("ship.geometry", "out.geometry")}).ok());
+    QVERIFY(ball->flush());
+    QVERIFY(ball->behind());
+    QVERIFY(!ball->errors().isEmpty());
+    QCOMPARE(ball->errors().first().code, QStringLiteral("missing_asset"));
+    QCOMPARE(readAll(app.dir() + QStringLiteral("/main.lua")), lua);
+    QVERIFY(readAll(app.dir() + QStringLiteral("/scene.json")).contains("nope.glb"));
+    ball->undo();
+    ball->settle();
+    QVERIFY(!ball->behind() && ball->errors().isEmpty());
+}
+
+void TestSceneGraph::newestEditWins()
+{
+    App app;
+    SceneGraphSession *ball = app.ball();
+    QVERIFY(ball);
+    // Edits land while the ones before are still running.
+    for (int segments = 10; segments < 40; ++segments) {
+        QVERIFY(ball->apply({setInput("ball", "segments", segments)}).ok());
+        QCoreApplication::processEvents();
+    }
+    QTRY_VERIFY(!ball->busy());
+    QVERIFY(!ball->behind());
+    const QByteArray lua = compile(ball->document(), {}).lua;
+    QCOMPARE(ball->lua(), lua);
+    QCOMPARE(shownLua(), QString::fromUtf8(lua));
+}
+
+void TestSceneGraph::saveHasTheLastEdit()
+{
+    const QString path = m_tmp.filePath(QStringLiteral("last-edit.drift"));
+    SceneDoc doc;
+    QByteArray lua;
+    {
+        App app;
+        SceneGraphSession *ball = app.ball();
+        QVERIFY(ball);
+        QVERIFY(ball->apply({setInput("ball", "segments", 9)}).ok());
+        app.state.projectFile()->saveProject(QUrl::fromLocalFile(path));
+        app.state.projectFile()->waitForSave();
+        QVERIFY(!app.state.projectFile()->hasUnsavedChanges());
+        lua = ball->lua();
+
+        // Save As goes on in another folder, with the same graph open.
+        const QString before = app.dir();
+        QVERIFY(ball->apply({setInput("ball", "segments", 8)}).ok());
+        app.state.projectFile()->saveProjectAs(QUrl::fromLocalFile(m_tmp.filePath(QStringLiteral("last-edit-copy.drift"))));
+        app.state.projectFile()->waitForSave();
+        QVERIFY(app.dir() != before);
+        QCOMPARE(app.service()->session(), ball);
+        QVERIFY(ball->canUndo());
+        QVERIFY(ball->apply({setInput("ball", "segments", 7)}).ok());
+        QVERIFY(ball->flush());
+        QCOMPARE(readAll(app.dir() + QStringLiteral("/main.lua")), ball->lua());
+        QVERIFY(readAll(before + QStringLiteral("/main.lua")) != ball->lua());
+
+        // What goes to the render queue is flushed as well.
+        QVERIFY(ball->apply({setInput("ball", "segments", 6)}).ok());
+        QVERIFY(!app.state.exportSnapshotJson().isEmpty());
+        QCOMPARE(readAll(app.dir() + QStringLiteral("/main.lua")), compile(ball->document(), {}).lua);
+    }
+    wipeProfile();
+    App app;
+    app.state.projectFile()->loadProject(QUrl::fromLocalFile(path));
+    QTRY_VERIFY_WITH_TIMEOUT(!app.state.projectFile()->projectLoadPending(), 20000);
+    QCOMPARE(readAll(app.dir() + QStringLiteral("/main.lua")), lua);
+    SceneGraphSession *ball = app.service()->open(kBall);
+    QVERIFY(ball);
+    QCOMPARE(ball->state(), State::Graph);
+    QVERIFY(!ball->behind());
+}
+
+void TestSceneGraph::bundleIsOfOneMoment()
+{
+    App app;
+    SceneGraphSession *ball = app.ball();
+    QVERIFY(ball);
+    const QByteArray lua = readAll(app.dir() + QStringLiteral("/main.lua"));
+    drift::bundle::WriteRequest request;
+    request.projectId = app.state.project()->id();
+    request.document = QJsonDocument(app.state.project()->toJson()).toJson(QJsonDocument::Compact);
+    request.media = drift::bundle::collectMedia(*app.state.project(), false, app.state.projectFile()->packagesRoot());
+    // The worker writes while the user goes on.
+    QVERIFY(ball->apply({setInput("ball", "segments", 9)}).ok());
+    QVERIFY(ball->flush());
+    const QString path = m_tmp.filePath(QStringLiteral("moment.drift"));
+    QVERIFY(drift::bundle::write(path, request, {}).has_value());
+
+    App other;
+    other.state.projectFile()->loadProject(QUrl::fromLocalFile(path));
+    QTRY_VERIFY_WITH_TIMEOUT(!other.state.projectFile()->projectLoadPending(), 20000);
+    const QString dir = proceduralForId(kBall).packageDir;
+    QCOMPARE(readAll(dir + QStringLiteral("/main.lua")), lua);
+    QCOMPARE(ProceduralSceneFile::state(dir), ProceduralSceneFile::State::Graph);
+}
+
+void TestSceneGraph::projectSwitchWithAPendingEdit()
+{
+    for (const bool running : {false, true}) {
+        wipeProfile();
+        App app;
+        SceneGraphSession *ball = app.ball();
+        QVERIFY(ball);
+        const QString oldDir = app.dir();
+        QVERIFY(ball->apply({setInput("ball", "segments", 9)}).ok());
+        const QByteArray lua = compile(ball->document(), {}).lua;
+        if (running)
+            QTest::qWait(1);
+        QSignalSpy changed(app.service(), &SceneGraphService::sessionChanged);
+        app.state.projectFile()->newProject(true);
+        QCOMPARE(changed.size(), 1);
+        QCOMPARE(app.service()->session(), nullptr);
+        QCOMPARE(readAll(oldDir + QStringLiteral("/main.lua")), lua);
+        QCOMPARE(ProceduralSceneFile::state(oldDir), ProceduralSceneFile::State::Graph);
+
+        // The next project has a package of the same id, and nothing of the old one gets into it.
+        QVERIFY(!hasProcedural(kBall));
+        QVERIFY(app.ball());
+        const QString fresh = shownLua();
+        QTest::qWait(900);
+        QCOMPARE(shownLua(), fresh);
+        QVERIFY(app.dir() != oldDir);
+        QCOMPARE(QString::fromUtf8(readAll(app.dir() + QStringLiteral("/main.lua"))), fresh);
+    }
+}
+
+void TestSceneGraph::shutdownWithAPendingEdit()
+{
+    QString dir;
+    QByteArray lua;
+    {
+        App app;
+        SceneGraphSession *ball = app.ball();
+        QVERIFY(ball);
+        dir = app.dir();
+        QVERIFY(ball->apply({setInput("ball", "segments", 9)}).ok());
+        lua = compile(ball->document(), {}).lua;
+        QCoreApplication::processEvents();
+    }
+    QCOMPARE(readAll(dir + QStringLiteral("/main.lua")), lua);
+    QCOMPARE(ProceduralSceneFile::state(dir), ProceduralSceneFile::State::Graph);
+}
+
+void TestSceneGraph::libraryPackageIsCopiedOnTheFirstEdit()
+{
+    App app;
+    QVERIFY(app.ball());
+    app.service()->close();
+    QVERIFY(drift::ProceduralAuthoringService::saveToLibrary(kBall, false).ok);
+    app.state.projectFile()->newProject(true);
+    const QByteArray original = readAll(library(QStringLiteral("ball/main.lua")));
+
+    SceneGraphSession *ball = app.service()->open(kBall);
+    QVERIFY(ball);
+    QCOMPARE(ball->scope(), Scope::Library);
+    QVERIFY(!QFileInfo::exists(app.dir()));
+
+    // An edit that is refused, and one that is only tried, copy nothing.
+    QCOMPARE(ball->apply({removeNode("nope")}).code, QStringLiteral("not_found"));
+    QVERIFY(ball->tryOut({setInput("ball", "segments", 9)}).runs);
+    QVERIFY(!QFileInfo::exists(app.dir()));
+
+    QSignalSpy copied(ball, &SceneGraphSession::copiedToProject);
+    QVERIFY(ball->apply({setInput("ball", "segments", 9)}).ok());
+    QCOMPARE(copied.size(), 1);
+    QCOMPARE(ball->scope(), Scope::Project);
+    QVERIFY(ball->flush());
+    QCOMPARE(proceduralForId(kBall).packageDir, app.dir());
+    QCOMPARE(readAll(app.dir() + QStringLiteral("/main.lua")), ball->lua());
+    QVERIFY(ball->lua() != original);
+    QCOMPARE(readAll(library(QStringLiteral("ball/main.lua"))), original);
+}
+
+void TestSceneGraph::changedOutside()
+{
+    App app;
+    QVERIFY(app.ball());
+    app.service()->close();
+    const QString script = app.dir() + QStringLiteral("/main.lua");
+    const QByteArray generated = readAll(script);
+
+    // A checkout on Windows is no change.
+    QVERIFY(writeFile(script, QByteArray(generated).replace("\n", "\r\n")));
+    SceneGraphSession *ball = app.service()->open(kBall);
+    QCOMPARE(ball->state(), State::Graph);
+    QVERIFY(!ball->behind());
+    app.service()->close();
+
+    const QByteArray byHand = generated + "\n-- by hand\n";
+    QVERIFY(writeFile(script, byHand));
+    ball = app.service()->open(kBall);
+    QCOMPARE(ball->state(), State::ChangedOutside);
+    QVERIFY(!ball->editable() && !ball->problem().isEmpty());
+    QCOMPARE(ball->document().nodes.size(), defaultScene().nodes.size());
+    QCOMPARE(ball->apply({setInput("ball", "segments", 9)}).code, QStringLiteral("changed_outside"));
+    QVERIFY(ball->flush());
+    QCOMPARE(readAll(script), byHand);
+
+    QSignalSpy restored(ball, &SceneGraphSession::restoreFinished);
+    QVERIFY(ball->restoreFromGraph().has_value());
+    QTRY_COMPARE(restored.size(), 1);
+    QVERIFY(restored.first().first().toBool());
+    QCOMPARE(ball->state(), State::Graph);
+    QCOMPARE(readAll(script), generated);
+    QVERIFY(ball->apply({setInput("ball", "segments", 9)}).ok());
+}
+
+void TestSceneGraph::changedOutsideWhileEditing()
+{
+    App app;
+    SceneGraphSession *ball = app.ball();
+    QVERIFY(ball);
+    const QString script = app.dir() + QStringLiteral("/main.lua");
+    QVERIFY(ball->apply({setInput("ball", "segments", 9)}).ok());
+    const QByteArray wanted = compile(ball->document(), {}).lua;
+    const QByteArray byHand = readAll(script) + "\n-- by hand\n";
+    QVERIFY(writeFile(script, byHand));
+
+    // The hand edit wins and is what draws; the graph keeps its own for a restore.
+    QVERIFY(!ball->flush());
+    QCOMPARE(ball->state(), State::ChangedOutside);
+    QCOMPARE(readAll(script), byHand);
+    QCOMPARE(shownLua(), QString::fromUtf8(byHand));
+    QVERIFY(!ball->canUndo());
+    QVERIFY(ball->restoreFromGraph().has_value());
+    ball->settle();
+    QCOMPARE(ball->state(), State::Graph);
+    QCOMPARE(readAll(script), wanted);
+    QVERIFY(ball->canUndo());
+
+    // Another graph, say from a checkout: opened as it is.
+    SceneDoc other = emptyScene();
+    const QByteArray otherLua = compile(other, {}).lua;
+    other.luaSha256 = luaHash(otherLua);
+    QVERIFY(ball->apply({setInput("ball", "segments", 10)}).ok());
+    QVERIFY(writeFile(app.dir() + QStringLiteral("/scene.json"), writeScene(other)));
+    QVERIFY(writeFile(script, otherLua));
+    QVERIFY(!ball->flush());
+    QCOMPARE(ball->state(), State::Graph);
+    QCOMPARE(ball->document().nodes.size(), 1);
+    QCOMPARE(readAll(script), otherLua);
+    QCOMPARE(shownLua(), QString::fromUtf8(otherLua));
+}
+
+void TestSceneGraph::interruptedWriteLosesNothing()
+{
+    App app;
+    SceneGraphSession *ball = app.ball();
+    QVERIFY(ball);
+    const QStringList names{QStringLiteral("scene.json"), QStringLiteral("procedural.json"), QStringLiteral("main.lua")};
+    QList<QByteArray> before;
+    for (const QString &name : names)
+        before.append(readAll(app.dir() + QLatin1Char('/') + name));
+    SceneOp rename;
+    rename.kind = SceneOp::Kind::Expose;
+    rename.input = QStringLiteral("ball.segments");
+    QVERIFY(ball->apply({rename}).ok());
+    QVERIFY(ball->flush());
+    QList<QByteArray> after;
+    for (const QString &name : names)
+        after.append(readAll(app.dir() + QLatin1Char('/') + name));
+    app.service()->close();
+
+    // Killed after the first and the second file: the old script is still there, and nothing overwrites
+    // it without being asked.
+    for (int written = 1; written < names.size(); ++written) {
+        for (int i = 0; i < names.size(); ++i)
+            QVERIFY(writeFile(app.dir() + QLatin1Char('/') + names.at(i), i < written ? after.at(i) : before.at(i)));
+        reloadProceduralCatalog();
+        ball = app.service()->open(kBall);
+        QCOMPARE(ball->state(), State::ChangedOutside);
+        QVERIFY(app.service()->flush());
+        QCOMPARE(readAll(app.dir() + QStringLiteral("/main.lua")), before.at(2));
+        QVERIFY(ball->restoreFromGraph().has_value());
+        ball->settle();
+        QCOMPARE(ball->state(), State::Graph);
+        for (int i = 0; i < names.size(); ++i)
+            QCOMPARE(readAll(app.dir() + QLatin1Char('/') + names.at(i)), after.at(i));
+        app.service()->close();
+    }
+}
+
+void TestSceneGraph::unusableFiles()
+{
+    App app;
+    QVERIFY(app.ball());
+    app.service()->close();
+    const QString file = app.dir() + QStringLiteral("/scene.json");
+    const QByteArray lua = readAll(app.dir() + QStringLiteral("/main.lua"));
+    const QList<std::pair<QByteArray, State>> cases{
+        {"{\"format\": 99, \"nodes\": []}", State::NewerFormat},
+        {"{ not json", State::Unreadable},
+        {QByteArray(int(kMaxSceneBytes) + 1, ' '), State::Unreadable},
+    };
+    for (const auto &[bytes, state] : cases) {
+        QVERIFY(writeFile(file, bytes));
+        SceneGraphSession *ball = app.service()->open(kBall);
+        QVERIFY(ball);
+        QCOMPARE(ball->state(), state);
+        QVERIFY(!ball->problem().isEmpty());
+        QCOMPARE(ball->apply({moveNode("ball", 1)}).code, QStringLiteral("changed_outside"));
+        QVERIFY(!ball->restoreFromGraph().has_value());
+        app.service()->close();
+        QCOMPARE(readAll(file), bytes);
+    }
+    SceneGraphSession *ball = app.service()->open(kBall);
+    QVERIFY(ball->convertToScript().has_value());
+    QVERIFY(!QFileInfo::exists(file));
+    QCOMPARE(readAll(app.dir() + QStringLiteral("/main.lua")), lua);
+}
+
+void TestSceneGraph::convertsToAScript()
+{
+    App app;
+    SceneGraphSession *ball = app.ball();
+    QVERIFY(ball);
+    QVERIFY(ball->apply({setInput("ball", "segments", 9)}).ok());
+    const QByteArray lua = compile(ball->document(), {}).lua;
+    QVERIFY(ball->convertToScript().has_value());
+    QCOMPARE(ball->state(), State::Script);
+    QVERIFY(!ball->canUndo() && !ball->editable());
+    QVERIFY(!QFileInfo::exists(app.dir() + QStringLiteral("/scene.json")));
+    QCOMPARE(readAll(app.dir() + QStringLiteral("/main.lua")), lua);
+    QCOMPARE(shownLua(), QString::fromUtf8(lua));
+    QCOMPARE(ball->apply({moveNode("ball", 1)}).code, QStringLiteral("script_scene"));
+    QVERIFY(!ball->convertToScript().has_value());
+}
+
+void TestSceneGraph::clipsHoldTheirParameters()
+{
+    App app;
+    SceneGraphSession *ball = app.ball();
+    QVERIFY(ball);
+    QVERIFY(app.state.addProceduralClip(kBall, -1, 0.0, {}).ok);
+    const auto second = app.state.addProceduralClip(kBall, -1, 20.0, {});
+    QVERIFY(second.ok);
+    QCOMPARE(ball->clipCount(), 2);
+    // A new clip holds the defaults, which is no use of them.
+    QVERIFY(ball->parameterUses().isEmpty());
+
+    QVERIFY(app.state.setProceduralParam(second.track, second.index, QStringLiteral("radius"), 222.0));
+    QCOMPARE(ball->parameterUses().value(QStringLiteral("radius")).clips, 1);
+    QCOMPARE(ball->parameterUses().value(QStringLiteral("radius")).animated, 0);
+    SceneOp unexpose;
+    unexpose.kind = SceneOp::Kind::Unexpose;
+    unexpose.key = QStringLiteral("radius");
+    const EditResult refused = ball->apply({unexpose});
+    QCOMPARE(refused.code, QStringLiteral("in_use"));
+    QCOMPARE(ball->revision(), 0);
+    unexpose.force = true;
+    QVERIFY(ball->apply({unexpose}).ok());
+    ball->settle();
+    QCOMPARE(proceduralForId(kBall).parameters.size(), 2);
+    // The clip still has its value, for an undo.
+    QCOMPARE(ball->parameterUses().value(QStringLiteral("radius")).clips, 2);
+}
+
+void TestSceneGraph::otherToolsKeepTheHistory()
+{
+    App app;
+    SceneGraphSession *ball = app.ball();
+    QVERIFY(ball);
+    QVERIFY(ball->apply({setInput("ball", "segments", 9)}).ok());
+    QVERIFY(app.service()->flush());
+
+    QJsonObject manifest = drift::ProceduralAuthoringService::getSource(kBall).manifest;
+    manifest.insert(QStringLiteral("displayName"), QStringLiteral("Renamed"));
+    const auto updated = drift::ProceduralAuthoringService::update(kBall, manifest, {});
+    QVERIFY2(updated.ok, qPrintable(updated.message));
+    app.state.projectFile()->packagesEdited();
+    QCOMPARE(app.service()->session(), ball);
+    QCOMPARE(ball->packageName(), QStringLiteral("Renamed"));
+    QVERIFY(ball->canUndo());
+
+    // An unwritten edit is shown again after something read the files, and keeps their other changes.
+    QVERIFY(ball->apply({setInput("ball", "segments", 10)}).ok());
+    ball->settle();
+    const QString edited = shownLua();
+    reloadProceduralCatalog();
+    QVERIFY(shownLua() != edited);
+    app.state.projectFile()->packagesEdited();
+    QCOMPARE(shownLua(), edited);
+    QVERIFY(ball->flush());
+    QCOMPARE(proceduralForId(kBall).displayName, QStringLiteral("Renamed"));
+
+    QVERIFY(drift::ProceduralAuthoringService::remove(kBall).ok);
+    app.state.projectFile()->packagesEdited();
+    QCOMPARE(app.service()->session(), nullptr);
+}
+
+void TestSceneGraph::movesATransformNode()
+{
+    App app;
+    SceneGraphSession *ball = app.ball();
+    QVERIFY(ball);
+    const auto clip = app.state.addProceduralClip(kBall, -1, 0.0, {});
+    QVERIFY(clip.ok);
+    ball->setClip(clip.id);
+    TransformEdit move;
+    move.translate = {10, 20, 30};
+    QVERIFY(ball->setTransform(QStringLiteral("spin"), move).ok());
+    QCOMPARE(ball->document().node(QStringLiteral("spin"))->inputs.value(QStringLiteral("translate")).toList(), (QVariantList{10.0, 20.0, 30.0}));
+
+    TransformEdit turn;
+    turn.rotate = {1, 2, 3};
+    QCOMPARE(ball->setTransform(QStringLiteral("spin"), turn).code, QStringLiteral("type_mismatch"));
+    QCOMPARE(ball->setTransform(QStringLiteral("ball"), move).code, QStringLiteral("not_found"));
+
+    SceneOp expose;
+    expose.kind = SceneOp::Kind::Expose;
+    expose.input = QStringLiteral("spin.translate.y");
+    expose.key = QStringLiteral("height");
+    expose.min = -1000;
+    expose.max = 1000;
+    QVERIFY(ball->apply({expose}).ok());
+    ball->settle();
+    const int revision = ball->revision();
+    move.translate = {10, 77, 30};
+    QVERIFY(ball->setTransform(QStringLiteral("spin"), move).ok());
+    QCOMPARE(ball->revision(), revision);
+    QCOMPARE(app.state.project()->tracks().at(clip.track).clips.at(clip.index).procedural.parameters.value(QStringLiteral("height")).toDouble(), 77.0);
+}
+
+void TestSceneGraph::tryingOutChangesNothing()
+{
+    App app;
+    SceneGraphSession *ball = app.ball();
+    QVERIFY(ball);
+    const SceneDoc doc = ball->document();
+    const QString lua = shownLua();
+    const TryResult good = ball->tryOut({setInput("ball", "segments", 9)});
+    QVERIFY(good.runs && good.scene && good.errors.isEmpty());
+    const TryResult bad = ball->tryOut(failingScript());
+    QVERIFY(bad.edit.ok() && !bad.runs);
+    QCOMPARE(bad.errors.first().node, QStringLiteral("broken"));
+    QCOMPARE(ball->document(), doc);
+    QCOMPARE(ball->revision(), 0);
+    QVERIFY(!ball->canUndo() && !ball->busy());
+    QCOMPARE(shownLua(), lua);
+}
+
+QTEST_MAIN(TestSceneGraph)
+
+#include "tst_scenegraph.moc"

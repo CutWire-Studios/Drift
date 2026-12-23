@@ -460,6 +460,12 @@ target_include_directories(tst_projectpackages PRIVATE ../src)
 target_link_libraries(tst_projectpackages PRIVATE Qt6::Test Qt6::Gui Qt6::Quick Qt6::Multimedia Qt6::Concurrent Qt6::Network drifttestapp driftapp driftcore driftengine drifttestapp)
 drift_add_test(NAME ProjectPackages COMMAND tst_projectpackages)
 
+qt_add_executable(tst_scenegraph tst_scenegraph.cpp)
+target_include_directories(tst_scenegraph PRIVATE ../src)
+# Repeated drifttestapp, for the reason given above tst_mcp.
+target_link_libraries(tst_scenegraph PRIVATE Qt6::Test Qt6::Gui Qt6::Quick Qt6::Multimedia Qt6::Concurrent Qt6::Network drifttestapp driftapp driftcore driftengine drifttestapp)
+drift_add_test(NAME SceneGraph COMMAND tst_scenegraph)
+
 qt_add_executable(tst_effectshaders tst_effectshaders.cpp)
 target_include_directories(tst_effectshaders PRIVATE ../src)
 target_link_libraries(tst_effectshaders PRIVATE Qt6::Test Qt6::Gui Qt6::OpenGL driftengine driftcore)
