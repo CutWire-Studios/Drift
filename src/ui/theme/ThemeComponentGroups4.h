@@ -1519,6 +1519,7 @@ class ThemeGroupPortItem : public QObject
     Q_PROPERTY(QColor audio READ audio NOTIFY changed FINAL)
     Q_PROPERTY(qreal borderWidth READ borderWidth NOTIFY changed FINAL)
     Q_PROPERTY(QColor camera READ camera NOTIFY changed FINAL)
+    Q_PROPERTY(QColor clones READ clones NOTIFY changed FINAL)
     Q_PROPERTY(QColor color READ color NOTIFY changed FINAL)
     Q_PROPERTY(QColor environment READ environment NOTIFY changed FINAL)
     Q_PROPERTY(QColor field READ field NOTIFY changed FINAL)
@@ -1541,6 +1542,7 @@ public:
     QColor audio() const { return m_audio; }
     qreal borderWidth() const { return m_borderWidth; }
     QColor camera() const { return m_camera; }
+    QColor clones() const { return m_clones; }
     QColor color() const { return m_color; }
     QColor environment() const { return m_environment; }
     QColor field() const { return m_field; }
@@ -1572,6 +1574,7 @@ private:
     QColor m_audio;
     qreal m_borderWidth = 0;
     QColor m_camera;
+    QColor m_clones;
     QColor m_color;
     QColor m_environment;
     QColor m_field;
