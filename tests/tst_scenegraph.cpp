@@ -2,6 +2,7 @@
 #include "app/editor/AppController.h"
 #include "app/editor/ProjectFileController.h"
 #include "app/procedural/ProceduralAuthoringService.h"
+#include "app/procedural/ProceduralEditorController.h"
 #include "app/scenegraph/SceneGraphService.h"
 #include "core/project/Project.h"
 #include "engine/packages/procedurals/ProceduralCatalog.h"
@@ -125,6 +126,7 @@ private slots:
     void convertsToAScript();
     void clipsHoldTheirParameters();
     void otherToolsKeepTheHistory();
+    void codeEditorSeesTheLastEdit();
     void movesATransformNode();
     void tryingOutChangesNothing();
 
@@ -735,6 +737,29 @@ void TestSceneGraph::otherToolsKeepTheHistory()
     QVERIFY(drift::ProceduralAuthoringService::remove(kBall).ok);
     app.state.projectFile()->packagesEdited();
     QCOMPARE(app.service()->session(), nullptr);
+}
+
+void TestSceneGraph::codeEditorSeesTheLastEdit()
+{
+    App app;
+    SceneGraphSession *ball = app.ball();
+    QVERIFY(ball);
+    ProceduralEditorController editor(&app.state);
+    QVERIFY(editor.open(kBall));
+    QVERIFY(ball->apply({setInput("ball", "segments", 9)}).ok());
+    const QByteArray lua = compile(ball->document(), {}).lua;
+    const QString copy = editor.duplicate();
+    QVERIFY(!copy.isEmpty());
+    const QString dir = proceduralForId(copy).packageDir;
+    QCOMPARE(readAll(dir + QStringLiteral("/main.lua")), lua);
+    QCOMPARE(ProceduralSceneFile::state(dir), ProceduralSceneFile::State::Graph);
+    QCOMPARE(app.service()->session(), ball);
+
+    QVERIFY(ball->apply({setInput("ball", "segments", 8)}).ok());
+    QVERIFY(editor.open(kBall));
+    QCOMPARE(editor.saveToLibrary(false), QStringLiteral("ok"));
+    QCOMPARE(readAll(library(QStringLiteral("ball/main.lua"))), compile(ball->document(), {}).lua);
+    QVERIFY(ball->canUndo());
 }
 
 void TestSceneGraph::movesATransformNode()
