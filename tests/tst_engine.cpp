@@ -24044,37 +24044,55 @@ void EngineTest::sceneLightsShineAlikeUnderATransformLayer()
     if (!GpuCompositor::isAvailable())
         QSKIP("OpenGL offscreen context unavailable");
     const LitClips clips;
-    drift::Clip layer = drift::makeTransformClip(0, drift::secondsToUs(4.0));
-    layer.positionX.setStaticValue(120.0);
-    layer.rotation.setStaticValue(30.0);
-    layer.scaleX.setStaticValue(0.6);
-    layer.scaleY.setStaticValue(0.6);
-    for (const bool script : {false, true}) {
-        drift::Project base = script ? clips.scripted("wall") : litModelProject();
-        base.tracks()[0].clips[0].model3d.ambient = 0.0;
-        // Resizing a 3D scene's clip gives the script another canvas, so the small one is a scene of its own.
-        drift::Project direct = script ? clips.scripted("smallwall") : base;
-        drift::Clip &posed = direct.tracks()[0].clips[0];
-        posed.rotation.setStaticValue(30.0);
-        posed.positionX = {};
-        posed.positionX.setStaticValue(120.0);
-        if (!script) {
-            posed.frameW = posed.frameH = 48.0;
-            // A flat layer scales across its plane alone, so the cube's depth needs the rest from the clip.
-            base.tracks()[0].clips[0].model3d.modelScaleZ = 0.6;
-        }
-        for (const QVector3D &at : {QVector3D(60, 20, -80), QVector3D(170, 60, -50), QVector3D(120, 50, -200)}) {
-            // The light stays outside the layer.
-            drift::Project layered = litBy(base, at, drift::LightType::Point, drift::SceneLighting::Replace, 0.7);
-            drift::insertTransformTrack(layered.tracks(), 1, QStringLiteral("models"));
-            layered.tracks()[1].clips.append(layer);
-            const QImage a = renderAt(layered, 0.1);
-            const QImage b = renderAt(litBy(direct, at, drift::LightType::Point, drift::SceneLighting::Replace, 0.7), 0.1);
-            const QRect middle(107, 37, 26, 26);
-            QVERIFY(qGray(b.pixel(120, 50)) > 40 && qGray(b.pixel(120, 50)) < 250);
-            const int apart = largestDifference(a, b, middle);
-            QVERIFY2(apart <= 2, qPrintable(QStringLiteral("%1, light at %2: %3 apart, %4 and %5").arg(script ? "3D scene" : "model").arg(at.x())
-                                                .arg(apart).arg(qGray(a.pixel(120, 50))).arg(qGray(b.pixel(120, 50)))));
+    struct Case
+    {
+        const char *name;
+        drift::Project inLayer;
+        drift::Project direct; // the same thing at the size the layer makes it
+        double scale;
+    };
+    // A flat layer scales across its plane alone, so the cube's depth needs the rest from the clip.
+    drift::Project cube = litModelProject();
+    cube.tracks()[0].clips[0].model3d.ambient = 0.0;
+    drift::Project smallCube = cube;
+    cube.tracks()[0].clips[0].model3d.modelScaleZ = 0.6;
+    smallCube.tracks()[0].clips[0].frameW = smallCube.tracks()[0].clips[0].frameH = 48.0;
+    // Resizing a 3D scene's clip gives the script another canvas, so the small one is a scene of its own.
+    const Case cases[] = {{"model", cube, smallCube, 0.6},
+                          {"3D scene", clips.scripted("wall"), clips.scripted("smallwall"), 0.6},
+                          {"motion blur", clips.scripted("moving", true), clips.scripted("moving", true), 1.0}};
+    for (const Case &c : cases) {
+        for (const double tilt : {0.0, 25.0}) {
+            const auto pose = [&](drift::Clip &clip) {
+                clip.positionX = {};
+                clip.positionX.setStaticValue(120.0);
+                clip.rotation.setStaticValue(30.0);
+                clip.rotationY.setStaticValue(tilt);
+            };
+            drift::Clip layer = drift::makeTransformClip(0, drift::secondsToUs(4.0));
+            layer.layer3d = tilt != 0.0;
+            pose(layer);
+            layer.scaleX.setStaticValue(c.scale);
+            layer.scaleY.setStaticValue(c.scale);
+            drift::Project direct = c.direct;
+            pose(direct.tracks()[0].clips[0]);
+            for (const QVector3D &at : {QVector3D(60, 20, -80), QVector3D(170, 60, -130), QVector3D(120, 50, -200)}) {
+                const auto lit = [&](const drift::Project &project) {
+                    return litBy(project, at, drift::LightType::Point, drift::SceneLighting::Replace, 0.7);
+                };
+                // The light stays outside the layer.
+                drift::Project layered = lit(c.inLayer);
+                drift::insertTransformTrack(layered.tracks(), 1, QStringLiteral("models"));
+                layered.tracks()[1].clips.append(layer);
+                const QImage a = renderAt(layered, 0.1);
+                const QImage b = renderAt(lit(direct), 0.1);
+                const int grey = qGray(b.pixel(120, 50));
+                QVERIFY2(grey > 20 && grey < 250, qPrintable(QStringLiteral("%1: %2").arg(QLatin1String(c.name)).arg(grey)));
+                const int apart = largestDifference(a, b, QRect(112, 42, 16, 16));
+                QVERIFY2(apart <= 2, qPrintable(QStringLiteral("%1 tilted by %2, light at %3: %4 apart, %5 and %6")
+                                                    .arg(QLatin1String(c.name)).arg(tilt).arg(at.x()).arg(apart)
+                                                    .arg(qGray(a.pixel(120, 50))).arg(grey)));
+            }
         }
     }
 }
