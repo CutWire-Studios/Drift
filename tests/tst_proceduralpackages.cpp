@@ -1,8 +1,10 @@
 #include "engine/packages/procedurals/ProceduralAssets.h"
 #include "engine/packages/procedurals/ProceduralCatalog.h"
 #include "engine/packages/procedurals/ProceduralIncludes.h"
+#include "engine/packages/procedurals/ProceduralMaterialShaders.h"
 #include "engine/packages/procedurals/ProceduralPackageLoader.h"
 #include "engine/procedural/ProceduralEvaluator.h"
+#include "engine/procedural/ProceduralMaterials.h"
 #include "engine/render3d/models/ModelAsset.h"
 #include "engine/render3d/procedural/ProceduralClipRenderer.h"
 
@@ -121,6 +123,36 @@ QByteArray quadGlb()
            + json + le32(quint32(bin.size())) + QByteArray("BIN\0", 4) + bin;
 }
 
+// The package's scene as a clip evaluates it.
+drift::ProceduralScene evaluated(const drift::ProceduralPackage &pkg)
+{
+    const auto eval = drift::procedural3d::makeEvalRequest(pkg, {}, 0, 30, {320, 180}, {}, 0, false);
+    return drift::ProceduralEvaluator::evaluate(eval.source, eval.params, eval.time, eval.camera, eval.canvas,
+                                                eval.budgets, eval.frame, eval.seed, eval.assets, eval.shaders);
+}
+
+// Compiles and links the pair as GlRuntime hands it to an ES 3.0 context (Android, the web) and to a
+// desktop one. Returns what glslangValidator says about it, empty when it is content.
+QString validated(const QString &validator, const QString &vert, const QString &frag)
+{
+    const auto es = [](const QString &source, bool fragment) {
+        return QByteArray("#version 300 es\nprecision highp float;\nprecision highp int;\n")
+               + (fragment ? "precision highp sampler2D;\n" : "") + source.mid(source.indexOf('\n') + 1).toUtf8();
+    };
+    QTemporaryDir dir;
+    writeFile(dir.path() + "/es.vert", es(vert, false));
+    writeFile(dir.path() + "/es.frag", es(frag, true));
+    writeFile(dir.path() + "/desktop.vert", vert.toUtf8());
+    writeFile(dir.path() + "/desktop.frag", frag.toUtf8());
+    for (const char *kind : {"/es", "/desktop"}) {
+        QProcess process;
+        process.start(validator, {"-l", dir.path() + kind + ".vert", dir.path() + kind + ".frag"});
+        if (!process.waitForFinished() || process.exitCode() != 0)
+            return QString::fromLatin1(kind) + ": " + QString::fromUtf8(process.readAllStandardOutput());
+    }
+    return {};
+}
+
 drift::ProceduralPackage load(const QString &dir)
 {
     return ProceduralPackageLoader::loadPackage(dir);
@@ -208,14 +240,72 @@ private slots:
         QVERIFY2(err.contains("main.lua"), qPrintable(err));
     }
 
-    void noShadersRejected()
+    void packageWithoutShaders()
     {
         QTemporaryDir tmp;
         const QString dir = tmp.path() + "/p";
+        writeFile(dir + "/procedural.json", kManifest);
+        writeFile(dir + "/main.lua", "scene:add(geo.sphere(10), 'drift.pbr', {roughness = params.amount / 10})");
+        QString err;
+        const auto pkg = ProceduralPackageLoader::loadPackage(dir, &err);
+        QVERIFY2(pkg.valid, qPrintable(err));
+        QVERIFY(pkg.shaders.isEmpty());
+        QCOMPARE(pkg.sourceHash.size(), 64);
+        const auto scene = evaluated(pkg);
+        QVERIFY2(scene.ok(), scene.ok() ? "" : scene.errors.front().c_str());
+        QCOMPARE(scene.meshes.at(0).uniforms.at("roughness"), std::vector<float>{0.2f});
+    }
+
+    void reservedShaderPrefixRejected_data()
+    {
+        QTest::addColumn<QStringList>("files");
+        QTest::addColumn<QString>("named");
+        QTest::newRow("existing name") << QStringList{"drift.pbr.vert", "drift.pbr.frag"} << "drift.pbr.vert";
+        QTest::newRow("new name") << QStringList{"drift.mine.vert", "drift.mine.frag"} << "drift.mine.vert";
+        QTest::newRow("half") << QStringList{"drift.pbr.frag"} << "drift.pbr.frag";
+    }
+    void reservedShaderPrefixRejected()
+    {
+        QFETCH(QStringList, files);
+        QFETCH(QString, named);
+        QTemporaryDir tmp;
+        const QString dir = tmp.path() + "/p";
         makePackage(dir);
-        QFile::remove(dir + "/main.vert");
-        QFile::remove(dir + "/main.frag");
-        QVERIFY(!ProceduralPackageLoader::loadPackage(dir).valid);
+        for (const QString &file : files)
+            writeFile(dir + "/" + file, "#version 330 core\nvoid main(){}");
+        QString err;
+        QVERIFY(!ProceduralPackageLoader::loadPackage(dir, &err).valid);
+        QVERIFY2(err.contains(named) && err.contains("reserved"), qPrintable(err));
+    }
+
+    void unknownShaderNamesFailTheScene_data()
+    {
+        QTest::addColumn<bool>("ownShaders");
+        QTest::addColumn<QString>("name");
+        QTest::addColumn<QStringList>("expected");
+        QTest::newRow("not in the package") << true << "mian" << QStringList{"main.lua:1:", "'mian'", "has main"};
+        QTest::newRow("no shaders at all") << false << "main" << QStringList{"'main'", "none of its own", "drift."};
+        QTest::newRow("not a built-in") << true << "drift.gld" << QStringList{"'drift.gld'", "drift.pbr", "drift.gold"};
+    }
+    void unknownShaderNamesFailTheScene()
+    {
+        QFETCH(bool, ownShaders);
+        QFETCH(QString, name);
+        QFETCH(QStringList, expected);
+        QTemporaryDir tmp;
+        const QString dir = tmp.path() + "/p";
+        if (ownShaders)
+            makePackage(dir);
+        else
+            writeFile(dir + "/procedural.json", kManifest);
+        writeFile(dir + "/main.lua", "scene:add(geo.box(1, 1, 1), '" + name.toUtf8() + "')");
+        const auto pkg = load(dir);
+        QVERIFY2(pkg.valid, qPrintable(pkg.errorMessage));
+        const auto scene = evaluated(pkg);
+        QCOMPARE(scene.errors.size(), size_t(1));
+        const QString error = QString::fromStdString(scene.errors.front());
+        for (const QString &part : expected)
+            QVERIFY2(error.contains(part), qPrintable(error));
     }
 
     void oversizedFileRejected()
@@ -351,6 +441,45 @@ private slots:
             QVERIFY(process.waitForFinished());
             QVERIFY2(process.exitCode() == 0, process.readAllStandardOutput().constData());
         }
+    }
+
+    void builtinMaterialsAreValidEs_data()
+    {
+        QTest::addColumn<QString>("name");
+        for (const drift::ProceduralMaterial &material : drift::proceduralMaterials())
+            QTest::newRow(material.name) << QString(material.name);
+    }
+    void builtinMaterialsAreValidEs()
+    {
+        QFETCH(QString, name);
+        const drift::ProceduralShaderPair *pair = drift::builtinProceduralShader(name);
+        QVERIFY(pair);
+        QVERIFY(!pair->frag.contains("#include"));
+        const QString validator = QStandardPaths::findExecutable("glslangValidator");
+        if (validator.isEmpty())
+            QSKIP("glslangValidator is not installed");
+        const QString log = validated(validator, pair->vert, pair->frag);
+        QVERIFY2(log.isEmpty(), qPrintable(log));
+    }
+
+    void lightingIncludeInAPackageShader()
+    {
+        // Beside <drift/shadow.glsl>, which it includes itself.
+        const auto out = ProceduralIncludes::expand("#version 330 core\n#include <drift/shadow.glsl>\n"
+                                                    "#include <drift/lighting.glsl>\nin vec3 v_world;\nout vec4 fragColor;\n"
+                                                    "void main()\n{\nvec3 n = vec3(0.0, 0.0, -1.0);\nvec3 diffuse, specular;\n"
+                                                    "driftLights(v_world, n, n, vec3(0.04), 0.5, diffuse, specular);\n"
+                                                    "fragColor = vec4(diffuse + specular + driftEnvironmentDiffuse(n), 1.0);\n}\n",
+                                                    "main.frag", {});
+        QVERIFY2(out.has_value(), qPrintable(out ? QString() : out.error()));
+        QCOMPARE(out->files, (QStringList{"main.frag", "drift/shadow.glsl", "drift/lighting.glsl"}));
+        const QString validator = QStandardPaths::findExecutable("glslangValidator");
+        if (validator.isEmpty())
+            QSKIP("glslangValidator is not installed");
+        const QString log = validated(validator, "#version 330 core\nin vec3 a_position;\nout vec3 v_world;\n"
+                                                 "void main() { v_world = a_position; gl_Position = vec4(a_position, 1.0); }\n",
+                                      out->source);
+        QVERIFY2(log.isEmpty(), qPrintable(log));
     }
 
     void badIncludesNameFileAndLine_data()

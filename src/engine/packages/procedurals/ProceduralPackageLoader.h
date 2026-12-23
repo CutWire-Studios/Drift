@@ -9,7 +9,8 @@
 
 #include <cstddef>
 
-// Procedural 3D packages: <slug>/procedural.json, main.lua and one or more <name>.vert + <name>.frag pairs.
+// Procedural 3D packages: <slug>/procedural.json, main.lua and any number of
+// <name>.vert + <name>.frag pairs (none when the script only uses the built-in materials).
 namespace drift {
 
 struct ProceduralShaderPair

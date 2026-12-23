@@ -2,8 +2,12 @@
 
 #include "data/procedural-render/LegacyProceduralRenderer.h"
 
+#include "engine/packages/procedurals/ProceduralCatalog.h"
 #include "engine/packages/procedurals/ProceduralIncludes.h"
+#include "engine/packages/procedurals/ProceduralMaterialShaders.h"
 #include "engine/procedural/ProceduralDiagnostics.h"
+#include "engine/procedural/ProceduralEvaluator.h"
+#include "engine/render3d/procedural/ProceduralClipRenderer.h"
 #include "engine/render3d/procedural/GlProceduralRenderer.h"
 #include "engine/render3d/procedural/ProceduralRequest.h"
 #include "engine/render3d/scene/EditorView3d.h"
@@ -11,6 +15,7 @@
 
 #include <QCryptographicHash>
 #include <QMatrix4x4>
+#include <QTemporaryDir>
 
 #include <cmath>
 #include <functional>
@@ -534,6 +539,29 @@ void dropGpuCaches()
     rt.exec([&] { gl::destroyGlProcedurals(rt, rt.functions()); });
 }
 
+// Replaces the stage's scene by what `script` builds on its canvas, but for the stage's own camera. The
+// built-in materials it names come along, as makeProceduralRequest brings them.
+void play(Stage &stage, const std::string &script)
+{
+    ProceduralScene scene = ProceduralEvaluator::evaluate(script, {}, 0.0, {}, {stage.project.width(), stage.project.height()},
+                                                          ProceduralBudgets::forPlatform());
+    QVERIFY2(scene.ok(), scene.ok() ? "" : scene.errors.front().c_str());
+    scene.hasCamera = stage.scene.hasCamera;
+    scene.camera = stage.scene.camera;
+    stage.scene = std::move(scene);
+    for (const ProceduralMeshEntry &e : stage.scene.meshes) {
+        const QString name = QString::fromStdString(e.shader);
+        if (const ProceduralShaderPair *pair = builtinProceduralShader(name))
+            stage.request.shaders.insert(name, *pair);
+    }
+}
+
+int brightness(const QImage &image, QPoint at)
+{
+    const QColor c = image.pixelColor(at);
+    return c.red() + c.green() + c.blue();
+}
+
 // A box in front of a wall at z = 40, whose shadow lands on (120, 45, 40) by the lights below.
 const QVector3D kShade(120, 45, 40);
 const QVector3D kLit(120, 75, 40);
@@ -558,6 +586,28 @@ int clampByte(double v)
 double aces(double x)
 {
     return std::clamp(x * (2.51 * x + 0.03) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
+}
+
+// As kFinishFrag has it.
+std::array<double, 3> agx(const std::array<double, 3> &c)
+{
+    static constexpr double kIn[3][3] = {{0.842479062253094, 0.0784335999999992, 0.0792237451477643},
+                                         {0.0423282422610123, 0.878468636469772, 0.0791661274605434},
+                                         {0.0423756549057051, 0.0784336, 0.879142973793104}};
+    static constexpr double kOut[3][3] = {{1.19687900512017, -0.0980208811401368, -0.0990297440797205},
+                                          {-0.0528968517574562, 1.15190312990417, -0.0989611768448433},
+                                          {-0.0529716355144438, -0.0980434501171241, 1.15107367264116}};
+    std::array<double, 3> curve;
+    for (size_t i = 0; i < 3; ++i) {
+        const double x = kIn[i][0] * c[0] + kIn[i][1] * c[1] + kIn[i][2] * c[2];
+        const double t = std::clamp((std::log2(std::max(x, 1e-10)) + 12.47393) / 16.5, 0.0, 1.0);
+        curve[i] = 15.5 * std::pow(t, 6) - 40.14 * std::pow(t, 5) + 31.96 * std::pow(t, 4) - 6.868 * std::pow(t, 3)
+                   + 0.4298 * t * t + 0.1191 * t - 0.00232;
+    }
+    std::array<double, 3> out;
+    for (size_t i = 0; i < 3; ++i)
+        out[i] = std::pow(std::max(kOut[i][0] * curve[0] + kOut[i][1] * curve[1] + kOut[i][2] * curve[2], 0.0), 2.2);
+    return out;
 }
 
 // The worked example of docs/procedural.md with its geometry built here: one lumpy sphere drawn as a
@@ -671,6 +721,19 @@ private slots:
     void motionKeepsTheFrameIndex();
     void motionKeepsLineWidth();
     void motionReusesTargets();
+    void agxToneMap();
+    void unlitMaterial();
+    void pbrMaterial();
+    void pbrMaterialShadows();
+    void pbrMaterialGlass();
+    void environmentRigs();
+    void toonMaterial();
+    void matcapMaterial_data();
+    void matcapMaterial();
+    void wireframeMaterial();
+    void instancedMaterialNormals();
+    void lightingInclude();
+    void packageWithoutShaders();
 };
 
 void TestProceduralRender::init()
@@ -1821,6 +1884,324 @@ void TestProceduralRender::motionReusesTargets()
     VERIFY_PIXEL(picture, stage.pixel(kLit), 255, 255, 0, 255);
     QCOMPARE(shadowAtlases(), std::vector<QSize>{QSize(1024, 1024)});
     gl::runtime().exec([] { QCOMPARE(gl::runtime().procedurals.targets.size(), size_t(2)); });
+}
+
+void TestProceduralRender::agxToneMap()
+{
+    // AgX puts middle grey at half the encoded range.
+    QVERIFY(std::abs(std::pow(agx({0.18, 0.18, 0.18})[0], 1 / 2.2) - 0.5) < 0.01);
+    Stage stage;
+    stage.scene.output.tonemap = ProceduralOutput::Tonemap::Agx;
+    stage.scene.output.exposure = 2.f;
+    stage.scene.meshes = {flat(rect(0, 0, 80, 90), {0.5f, 0.2f, 0.05f, 1}), flat(rect(80, 0, 160, 90), {0, 0, 0, 1})};
+    const QImage picture = stage.render().color;
+    const std::array<double, 3> warm = agx({1.0, 0.4, 0.1});
+    VERIFY_PIXEL(picture, QPoint(40, 45), clampByte(warm[0]), clampByte(warm[1]), clampByte(warm[2]), 255);
+    VERIFY_PIXEL(picture, QPoint(120, 45), 0, 0, 0, 255);
+}
+
+void TestProceduralRender::unlitMaterial()
+{
+    Stage stage;
+    // A package parameter that shares the name must not reach the material.
+    stage.request.uniforms.insert(QStringLiteral("baseColor"), QStringLiteral("#00ff00"));
+    play(stage, R"(
+        scene:add(geo.grid(80, 90):transform(mat.translate(40, 45, 0)), "drift.unlit", {baseColor = {1, 0.5, 0.25}, opacity = 0.5})
+        local painted = geo.grid(80, 90):transform(mat.translate(120, 45, 0))
+        painted:set("color", buf.new("vec4", 4):fill(0.5))
+        scene:add(painted, "drift.unlit", {baseColor = {1, 0.5, 0, 2}})
+    )");
+    const QImage picture = stage.render().color;
+    VERIFY_PIXEL(picture, QPoint(40, 45), 255, 128, 64, 128);
+    VERIFY_PIXEL(picture, QPoint(120, 45), 128, 64, 0, 255);
+}
+
+void TestProceduralRender::pbrMaterial()
+{
+    const auto centre = [](const std::string &light, const std::string &uniforms) {
+        Stage stage;
+        play(stage, "scene:environment{intensity = 0}\n" + light + "\nscene:add(geo.grid(160, 90):transform(mat.translate(80, 45, 0)), "
+                        "'drift.pbr', " + uniforms + ")");
+        return stage.render().color;
+    };
+    const std::string sunlight = "scene:light{type = 'directional', dir = {0, 0, 1}}";
+    // Head on and fully rough: D is 1 / pi, the visibility 1 / 4 and Fresnel the reflectance itself.
+    const int white = clampByte(0.96 + 0.04 / 4);
+    VERIFY_PIXEL(centre(sunlight, "{roughness = 1}"), QPoint(80, 45), white, white, white, 255);
+    VERIFY_PIXEL(centre(sunlight, "{roughness = 1, metallic = 1, baseColor = {1, 0.5, 0.25}}"), QPoint(80, 45), 64, 32, 16, 255);
+    VERIFY_PIXEL(centre("", "{emissive = {0, 0.25, 0.5}}"), QPoint(80, 45), 0, 64, 128, 255);
+
+    // Half the range away, then out of it; then beside the cone.
+    const int half = clampByte((0.96 + 0.04 / 4) / 2);
+    VERIFY_PIXEL(centre("scene:light{pos = {80, 45, -50}, range = 100}", "{roughness = 1}"), QPoint(80, 45), half, half, half, 255);
+    VERIFY_PIXEL(centre("scene:light{pos = {80, 45, -50}, range = 49}", "{roughness = 1}"), QPoint(80, 45), 0, 0, 0, 255);
+    const QImage spot = centre("scene:light{type = 'spot', pos = {80, 45, -50}, dir = {0, 0, 1}, cone = 0.5}", "{roughness = 1}");
+    VERIFY_PIXEL(spot, QPoint(80, 45), white, white, white, 255);
+    VERIFY_PIXEL(spot, QPoint(120, 45), 0, 0, 0, 255);
+
+    // A smoother surface gathers the highlight.
+    const QImage rough = centre("scene:light{pos = {80, 45, -50}}", "{baseColor = {0, 0, 0}, roughness = 0.6}");
+    const QImage smooth = centre("scene:light{pos = {80, 45, -50}}", "{baseColor = {0, 0, 0}, roughness = 0.2}");
+    QVERIFY(brightness(smooth, QPoint(80, 45)) > brightness(rough, QPoint(80, 45)));
+    QVERIFY(brightness(smooth, QPoint(110, 45)) < brightness(rough, QPoint(110, 45)));
+
+    // Unlit and without a call for an environment there is a little grey, not black.
+    Stage plain;
+    play(plain, "scene:add(geo.grid(160, 90):transform(mat.translate(80, 45, 0)), 'drift.pbr')");
+    const int grey = brightness(plain.render().color, QPoint(80, 45)) / 3;
+    QVERIFY2(grey > 25 && grey < 60, qPrintable(QString::number(grey)));
+}
+
+void TestProceduralRender::pbrMaterialShadows()
+{
+    for (const char *light : {"scene:light{type = 'directional', dir = {1, 0, 1}, shadow = {size = 1024}}",
+                              "scene:light{type = 'spot', pos = {40, 45, -40}, dir = {1, 0, 1}, shadow = {size = 1024}}"}) {
+        for (const char *material : {"'drift.pbr'", "'drift.toon', {shade = 0}"}) {
+            Stage stage;
+            play(stage, std::string("scene:environment{intensity = 0}\n") + light
+                            + "\nscene:add(geo.grid(160, 90):transform(mat.translate(80, 45, 40)), " + material + ")"
+                            + "\nscene:add(geo.sphere(8):transform(mat.translate(80, 45, 0)), " + material + ")");
+            const QImage picture = stage.render().color;
+            const int shade = brightness(picture, stage.pixel(kShade));
+            const int lit = brightness(picture, stage.pixel(kLit));
+            QVERIFY2(lit > shade * 2 && lit > 150, qPrintable(QStringLiteral("%1: lit %2, shade %3").arg(material).arg(lit).arg(shade)));
+            stage.scene.meshes[1].state.castShadow = false;
+            QVERIFY(brightness(stage.render().color, stage.pixel(kShade)) > shade * 2);
+        }
+    }
+}
+
+void TestProceduralRender::pbrMaterialGlass()
+{
+    Stage stage;
+    play(stage, R"(
+        scene:environment{rig = "studio"}
+        scene:add(geo.sphere(40, 64, 32):transform(mat.translate(80, 45, 0)), "drift.glass")
+    )");
+    const QImage picture = stage.render().color;
+    const int middle = picture.pixelColor(80, 45).alpha();
+    const int rim = picture.pixelColor(80, 45 + 39).alpha();
+    QVERIFY2(middle > 20 && middle < 128 && rim > middle + 40, qPrintable(QStringLiteral("middle %1, rim %2").arg(middle).arg(rim)));
+
+    // What is behind it shows, tinted by nothing but the glass.
+    Stage behind;
+    play(behind, R"(
+        scene:add(geo.grid(160, 90):transform(mat.translate(80, 45, 60)), "drift.unlit", {baseColor = {1, 0, 0}})
+        scene:add(geo.sphere(40, 64, 32):transform(mat.translate(80, 45, 0)), "drift.glass")
+    )");
+    const QColor through = behind.render().color.pixelColor(80, 45);
+    QVERIFY(through.red() > 180 && through.blue() < 60);
+}
+
+void TestProceduralRender::environmentRigs()
+{
+    QList<QImage> pictures;
+    for (const char *rig : {"studio", "three-point", "sunset"}) {
+        Stage stage;
+        play(stage, std::string("scene:environment{rig = '") + rig + R"('}
+            scene:add(geo.sphere(35, 64, 32):transform(mat.translate(40, 45, 0)), "drift.chrome")
+            scene:add(geo.sphere(35, 64, 32):transform(mat.translate(120, 45, 0)), "drift.pbr", {roughness = 1})
+        )");
+        const QImage picture = stage.render().color;
+        // Light comes from above: the lower side of the matte ball is the darker one.
+        QVERIFY2(brightness(picture, QPoint(120, 20)) > brightness(picture, QPoint(120, 76)) + 20, rig);
+        QVERIFY2(brightness(picture, QPoint(120, 45)) > 40, rig);
+        for (const QImage &other : pictures) {
+            QVERIFY(std::abs(brightness(picture, QPoint(30, 35)) - brightness(other, QPoint(30, 35)))
+                        + std::abs(brightness(picture, QPoint(110, 35)) - brightness(other, QPoint(110, 35))) > 20);
+        }
+        pictures.append(picture);
+
+        stage.scene.environment.intensity = 0.f;
+        VERIFY_PIXEL(stage.render().color, QPoint(120, 45), 0, 0, 0, 255);
+    }
+    // The sun is low on the right.
+    const QColor sunset = pictures[2].pixelColor(145, 45);
+    QVERIFY(sunset.red() > sunset.blue() + 30);
+}
+
+void TestProceduralRender::toonMaterial()
+{
+    for (const int bands : {2, 3, 5}) {
+        Stage stage;
+        play(stage, R"(
+            scene:light{type = "directional", dir = {0.6, 0.6, 1}}
+            scene:add(geo.sphere(40, 96, 48):transform(mat.translate(80, 45, 0)), "drift.toon",
+                      {baseColor = {1, 0.5, 0}, highlight = 0, shade = 0.25, bands = )" + std::to_string(bands) + "})");
+        const QImage picture = stage.render().color;
+        QMap<QRgb, int> tones;
+        for (int y = 0; y < H; ++y) {
+            for (int x = 0; x < W; ++x) {
+                if (qAlpha(picture.pixel(x, y)) == 255)
+                    ++tones[picture.pixel(x, y)];
+            }
+        }
+        // Edges between the tones are smooth; whole areas have exactly one.
+        QList<QRgb> flat;
+        for (auto it = tones.cbegin(); it != tones.cend(); ++it) {
+            if (it.value() > 60)
+                flat.append(it.key());
+        }
+        QCOMPARE(flat.size(), bands);
+        VERIFY_PIXEL(picture, QPoint(62, 27), 255, 128, 0, 255);
+        VERIFY_PIXEL(picture, QPoint(107, 72), 64, 32, 0, 255);
+    }
+}
+
+void TestProceduralRender::matcapMaterial_data()
+{
+    QTest::addColumn<QString>("mode");
+    QTest::newRow("world") << QStringLiteral("world");
+    QTest::newRow("own") << QStringLiteral("own");
+}
+
+void TestProceduralRender::matcapMaterial()
+{
+    QFETCH(QString, mode);
+    const char *ball = "scene:add(geo.sphere(40, 64, 32):transform(mat.translate(80, 45, 0)), 'drift.matcap')";
+    Stage stage(mode);
+    play(stage, ball);
+    const QImage made = stage.render().color;
+    QVERIFY(brightness(made, QPoint(65, 28)) > brightness(made, QPoint(98, 66)) + 100);
+
+    // One colour per corner of the picture ends up on that corner of the ball.
+    QImage image(64, 64, QImage::Format_RGBA8888);
+    for (int y = 0; y < 64; ++y) {
+        for (int x = 0; x < 64; ++x)
+            image.setPixelColor(x, y, y < 32 ? (x < 32 ? Qt::red : Qt::green) : (x < 32 ? Qt::blue : Qt::white));
+    }
+    stage.request.textures.insert(QStringLiteral("ball.png"), image);
+    stage.request.sourceHash = "tst_proceduralrender-matcap";
+    stage.scene.meshes[0].textures["matcap"] = "ball.png";
+    const QImage picture = stage.render().color;
+    VERIFY_PIXEL(picture, QPoint(65, 30), 255, 0, 0, 255);
+    VERIFY_PIXEL(picture, QPoint(95, 30), 0, 255, 0, 255);
+    VERIFY_PIXEL(picture, QPoint(65, 60), 0, 0, 255, 255);
+    VERIFY_PIXEL(picture, QPoint(95, 60), 255, 255, 255, 255);
+}
+
+void TestProceduralRender::wireframeMaterial()
+{
+    Stage stage;
+    play(stage, R"(
+        scene:add(geo.grid(100, 60):transform(mat.translate(80, 45, 0)), "drift.wireframe", {baseColor = {1, 0.5, 0}, width = 6})
+    )");
+    QImage picture = stage.render().color;
+    VERIFY_PIXEL(picture, QPoint(31, 45), 255, 128, 0, 255); // the left side
+    VERIFY_PIXEL(picture, QPoint(80, 45), 255, 128, 0, 255); // the diagonal
+    // Beside the diagonal, whichever way it runs.
+    VERIFY_PIXEL(picture, QPoint(80, 30), 0, 0, 0, 0);
+    VERIFY_PIXEL(picture, QPoint(80, 60), 0, 0, 0, 0);
+    stage.scene.meshes[0].uniforms["fill"] = {0.f, 0.f, 1.f, 1.f};
+    picture = stage.render().color;
+    VERIFY_PIXEL(picture, QPoint(31, 45), 255, 128, 0, 255);
+    VERIFY_PIXEL(picture, QPoint(80, 30), 0, 0, 255, 255);
+
+    // The lines cover as much of the canvas in a half-size preview.
+    const auto coverage = [](double scale) {
+        Stage scaled(QStringLiteral("world"), QSize(640, 360), scale);
+        play(scaled, "scene:add(geo.grid(500, 300, 4, 3):transform(mat.translate(320, 180, 0)), 'drift.wireframe', {width = 4})");
+        const QImage image = scaled.render().color;
+        double sum = 0;
+        for (int y = 0; y < image.height(); ++y) {
+            for (int x = 0; x < image.width(); ++x)
+                sum += image.pixelColor(x, y).alphaF();
+        }
+        return sum / (image.width() * image.height());
+    };
+    const double full = coverage(1.0);
+    QVERIFY(full > 0.01);
+    QVERIFY2(std::abs(coverage(0.5) / full - 1.0) < 0.05, qPrintable(QString::number(coverage(0.5) / full)));
+}
+
+void TestProceduralRender::instancedMaterialNormals()
+{
+    // A slab squeezed out of a cube, and its mirror image: both are lit from the front like a flat wall.
+    Stage stage;
+    play(stage, R"(
+        scene:environment{intensity = 0}
+        scene:light{type = "directional", dir = {0, 0, 1}}
+        local cube = geo.box(1, 1, 1)
+        cube:instances(buf.from({mat.translate(40, 45, 0) * mat.scale(60, 70, 4), mat.translate(120, 45, 0) * mat.scale(-60, 70, 4)}))
+        scene:add(cube, "drift.pbr", {roughness = 1})
+    )");
+    const QImage picture = stage.render().color;
+    const int white = clampByte(0.96 + 0.04 / 4);
+    // Off the axis the view turns a little, which the last bit of reflection follows.
+    for (const int x : {40, 120}) {
+        const QString why = pixelError(picture, QPoint(x, 45), {white, white, white, 255}, 4);
+        QVERIFY2(why.isEmpty(), qPrintable(why));
+    }
+}
+
+void TestProceduralRender::lightingInclude()
+{
+    const QString frag = QStringLiteral(R"(#version 330 core
+#include <drift/lighting.glsl>
+in vec3 v_world;
+out vec4 fragColor;
+void main()
+{
+    vec3 n = vec3(0.0, 0.0, -1.0);
+    vec3 diffuse;
+    vec3 specular;
+    driftLights(v_world, n, n, vec3(0.0), 1.0, diffuse, specular);
+    fragColor = vec4(diffuse, 1.0) + vec4(driftEnvironmentDiffuse(n), 0.0);
+}
+)");
+    const auto expanded = ProceduralIncludes::expand(frag, QStringLiteral("own.frag"), {});
+    QVERIFY(expanded.has_value());
+    Stage stage;
+    stage.request.shaders.insert(QStringLiteral("own"), {kWorldVert, expanded->source, {}, expanded->files});
+    ProceduralLight light = sun({0, 0, 1});
+    light.shadow.enabled = false;
+    light.color = {0.5f, 0.25f, 0.f};
+    stage.scene.lights = {light};
+    stage.scene.meshes = {entry(rect(0, 0, 160, 90), "own")};
+    VERIFY_PIXEL(stage.render().color, QPoint(80, 45), clampByte(0.65), clampByte(0.4), clampByte(0.15), 255);
+    stage.scene.environment.intensity = 2.f;
+    VERIFY_PIXEL(stage.render().color, QPoint(80, 45), clampByte(0.8), clampByte(0.55), clampByte(0.3), 255);
+}
+
+void TestProceduralRender::packageWithoutShaders()
+{
+    QTemporaryDir root;
+    const QDir dir(root.filePath(QStringLiteral("ball")));
+    QVERIFY(QDir().mkpath(dir.path()));
+    const auto write = [&dir](const char *name, const char *text) {
+        QFile file(dir.filePath(QLatin1String(name)));
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write(text);
+    };
+    write("procedural.json", R"({"id": "test.ball", "displayName": "Ball"})");
+    write("main.lua", R"(
+        scene:environment{rig = "studio", intensity = 0.4}
+        scene:light{type = "directional", dir = {1, 0, 1}, shadow = {size = 1024}}
+        scene:add(geo.grid(160, 90):transform(mat.translate(80, 45, 40)), "drift.clay")
+        scene:add(geo.sphere(8, 48, 24):transform(mat.translate(80, 45, 0)), "drift.gold")
+    )");
+    reloadProceduralCatalog({root.path()});
+    const auto restore = qScopeGuard([] { reloadProceduralCatalog(); });
+
+    Stage stage;
+    procedural3d::BuildInput input;
+    input.source.packageId = QStringLiteral("test.ball");
+    input.projectSize = QSizeF(W, H);
+    input.projectRect = QRectF(0, 0, W, H);
+    input.camera = defaultSceneCamera(QSizeF(W, H));
+    input.renderPose = stage.request.pose3d;
+    input.projectPose = stage.request.pose3d;
+    const auto request = procedural3d::makeProceduralRequest(input);
+    QVERIFY(request);
+    QCOMPARE(request->shaders.keys(), QStringList{QStringLiteral("drift.pbr")});
+    stage.request = *request;
+    stage.scene = *request->scene;
+    const QImage picture = stage.render().color;
+    const QColor ball = picture.pixelColor(77, 45);
+    QVERIFY2(ball.red() > ball.blue() + 40, qPrintable(ball.name()));
+    const int shade = brightness(picture, stage.pixel(kShade));
+    const int lit = brightness(picture, stage.pixel(kLit));
+    QVERIFY2(lit * 2 > shade * 3 && shade > 20, qPrintable(QStringLiteral("lit %1, shade %2").arg(lit).arg(shade)));
 }
 
 QTEST_MAIN(TestProceduralRender)

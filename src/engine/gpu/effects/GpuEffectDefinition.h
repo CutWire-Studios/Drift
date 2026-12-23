@@ -70,7 +70,7 @@ inline bool isProceduralContractUniform(const QString &name)
         QStringLiteral("u_lightCount"),  QStringLiteral("u_lightPos"),    QStringLiteral("u_lightDir"),
         QStringLiteral("u_lightColor"),  QStringLiteral("u_lightParams"),
         QStringLiteral("u_invViewProj"), QStringLiteral("u_shadowPass"), QStringLiteral("u_shadowMap"),
-        QStringLiteral("u_shadowMatrix"), QStringLiteral("u_lightShadow")};
+        QStringLiteral("u_shadowMatrix"), QStringLiteral("u_lightShadow"), QStringLiteral("u_driftEnvironment")};
     return names.contains(name);
 }
 

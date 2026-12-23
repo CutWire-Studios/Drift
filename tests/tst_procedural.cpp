@@ -2,6 +2,7 @@
 
 #include "engine/procedural/ProceduralDiagnostics.h"
 #include "engine/procedural/ProceduralEvaluator.h"
+#include "engine/procedural/ProceduralMaterials.h"
 #include "engine/procedural/ProceduralSceneCache.h"
 
 #include <chrono>
@@ -679,6 +680,88 @@ private slots:
         expectError("scene:output{hdr = 1}", "true or false");
 
         QVERIFY(run("assert(not pcall(scene.target, scene, 'a', {scale = 9})) scene:target('a')").ok());
+    }
+
+    void builtinMaterials()
+    {
+        const ProceduralScene s = runAssets(R"(
+            local m = geo.box(1, 1, 1)
+            scene:add(m, "drift.pbr")
+            scene:add(m, "drift.pbr", {baseColor = {1, 0.5, 0.25}, metallic = true})
+            scene:add(m, "drift.gold", {roughness = 0.5})
+            scene:add(m, "drift.glass")
+            scene:add(m, "drift.glass", nil, {cull = "none"})
+            scene:add(m, "drift.matcap", {matcap = "waves.png"})
+        )", testAssets());
+        QVERIFY2(s.ok(), qPrintable(errorsOf(s)));
+        for (int i = 0; i < 5; ++i)
+            QCOMPARE(s.meshes[size_t(i)].shader, std::string("drift.pbr"));
+        // Every parameter is there, so nothing is left of the entry drawn before.
+        QCOMPARE(s.meshes[0].uniforms.size(), size_t(6));
+        QCOMPARE(s.meshes[0].uniforms.at("roughness"), std::vector<float>{0.5f});
+        QCOMPARE(s.meshes[1].uniforms.at("baseColor"), (std::vector<float>{1.f, 0.5f, 0.25f, 1.f}));
+        QCOMPARE(s.meshes[1].uniforms.at("metallic"), std::vector<float>{1.f});
+        QCOMPARE(s.meshes[2].uniforms.at("metallic"), std::vector<float>{1.f});
+        QCOMPARE(s.meshes[2].uniforms.at("roughness"), std::vector<float>{0.5f});
+        QVERIFY(s.meshes[3].state.cull == ProceduralDrawState::Cull::Back);
+        QVERIFY(s.meshes[4].state.cull == ProceduralDrawState::Cull::None);
+        QCOMPARE(s.meshes[5].textures.at("matcap"), std::string("waves.png"));
+
+        const char *add = "scene:add(geo.box(1, 1, 1), ";
+        expectError(std::string(add) + "'drift.pbr', {rougness = 1})", "no 'rougness'; it has baseColor, metallic");
+        expectError(std::string(add) + "'drift.pbr', {roughness = {1, 2}})", "'roughness' must be a number");
+        expectError(std::string(add) + "'drift.pbr', {roughness = 'waves.png'})", "'roughness' must be a number");
+        expectError(std::string(add) + "'drift.pbr', {baseColor = {1, 2}})", "{r, g, b, a}");
+        expectError(std::string(add) + "'drift.matcap', {matcap = 1})", "texture name");
+        expectError(std::string(add) + "'drift.matcap', {matcap = 'nope.png'})", "unknown texture 'nope.png'");
+        expectError(std::string(add) + "'drift.')", "no built-in material");
+    }
+
+    void presetsMatchTheirMaterials()
+    {
+        for (const ProceduralMaterialPreset &preset : proceduralMaterialPresets()) {
+            QVERIFY2(isBuiltinShaderName(preset.name) && !proceduralMaterial(preset.name), preset.name);
+            const ProceduralMaterial *material = proceduralMaterial(preset.material);
+            QVERIFY2(material, preset.name);
+            for (const auto &[name, values] : preset.values) {
+                const ProceduralMaterialParam *param = material->param(name);
+                QVERIFY2(param && values.size() == size_t(param->components), preset.name);
+            }
+        }
+    }
+
+    void wireframeMeshHasItsOwnCorners()
+    {
+        const char *script = "scene:add(geo.box(2, 2, 2):instances(buf.new('vec4', 3)), 'drift.wireframe')"
+                             "scene:add(geo.line({{0, 0, 0}, {1, 0, 0}}), 'drift.wireframe')";
+        const ProceduralScene s = run(script);
+        QVERIFY2(s.ok(), qPrintable(errorsOf(s)));
+        const ProceduralMesh &mesh = *s.meshes[0].mesh;
+        QCOMPARE(mesh.vertexCount(), size_t(36));
+        QVERIFY(mesh.indices.empty());
+        QCOMPARE(mesh.instanceCount(), size_t(3));
+        QCOMPARE(mesh.custom.size(), size_t(1));
+        QCOMPARE(mesh.custom[0].name, std::string("barycentric"));
+        QVERIFY(s.meshes[1].mesh->custom.empty());
+        // Counted as drawn, not as given.
+        ProceduralBudgets b = ProceduralBudgets::forPlatform();
+        b.maxVertices = 30;
+        expectError("scene:add(geo.box(2, 2, 2), 'drift.wireframe')", "vertex budget", b);
+    }
+
+    void environment()
+    {
+        QVERIFY(run("").environment.rig == ProceduralEnvironment::Rig::Even);
+        const ProceduralScene s = run("scene:environment{rig = 'sunset', intensity = 0.5}");
+        QVERIFY2(s.ok(), qPrintable(errorsOf(s)));
+        QVERIFY(s.environment.rig == ProceduralEnvironment::Rig::Sunset);
+        QCOMPARE(s.environment.intensity, 0.5f);
+        QVERIFY(run("scene:environment{}").environment.rig == ProceduralEnvironment::Rig::Studio);
+        QVERIFY(run("scene:environment{rig = 'three-point'}").environment.rig == ProceduralEnvironment::Rig::ThreePoint);
+        expectError("scene:environment{rig = 'beach'}", "'studio', 'three-point', 'sunset'");
+        expectError("scene:environment{hdri = 'x'}", "unknown key 'hdri'");
+        expectError("scene:environment{intensity = -1}", "negative");
+        QVERIFY(run("scene:output{tonemap = 'agx'}").output.tonemap == ProceduralOutput::Tonemap::Agx);
     }
 
     void targetBudgets()

@@ -92,9 +92,10 @@ public:
         QJsonObject bounds; // {min:[x,y,z], max:[x,y,z]}; empty when the scene has no geometry
         QJsonArray meshes;  // [{shader, vertices, instances, uniforms:[names], textures?, non-default draw state}]
         QJsonArray lights;
-        QJsonArray targets; // these three are empty when the script leaves them at the default
+        QJsonArray targets; // these four are empty when the script leaves them at the default
         QJsonArray passes;
         QJsonObject output;
+        QJsonObject environment;
         QJsonObject camera; // the script's own camera, own mode only
 
         QJsonObject toJson() const;

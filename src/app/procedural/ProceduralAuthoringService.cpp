@@ -271,7 +271,7 @@ void validate(const QString &dir, QSize canvas, ProceduralAuthoringService::Resu
     const ProceduralEvalRequest eval = procedural3d::makeEvalRequest(pkg, {}, 0, 30, project, defaultSceneCamera(project), 0, false);
     const ProceduralScene scene = ProceduralEvaluator::evaluate(eval.source, eval.params, eval.time, eval.camera,
                                                                 eval.canvas, eval.budgets, eval.frame, eval.seed,
-                                                                eval.assets);
+                                                                eval.assets, eval.shaders);
     r->luaLog = toList(scene.log);
     r->stats = statsJson(scene);
     if (!scene.ok()) {
@@ -281,16 +281,6 @@ void validate(const QString &dir, QSize canvas, ProceduralAuthoringService::Resu
     } else {
         if (scene.meshes.empty())
             r->warnings << QStringLiteral("main.lua added no meshes at t = 0 with default params");
-        for (const ProceduralMeshEntry &entry : scene.meshes) {
-            const QString shader = QString::fromStdString(entry.shader);
-            if (!pkg.shaders.contains(shader)) {
-                const QString text = QStringLiteral("scene:add refers to shader \"%1\" but the package has: %2")
-                                         .arg(shader, QStringList(pkg.shaders.keys()).join(QStringLiteral(", ")));
-                r->errors << text;
-                if (r->code.isEmpty())
-                    failure(r, "lua_error", text);
-            }
-        }
     }
 
     bool compileFailed = false;
@@ -428,6 +418,8 @@ QJsonObject ProceduralAuthoringService::EvaluateResult::toJson() const
         o.insert(QStringLiteral("passes"), passes);
     if (!output.isEmpty())
         o.insert(QStringLiteral("output"), output);
+    if (!environment.isEmpty())
+        o.insert(QStringLiteral("environment"), environment);
     if (!camera.isEmpty())
         o.insert(QStringLiteral("camera"), camera);
     o.insert(QStringLiteral("log"), QJsonArray::fromStringList(luaLog));
@@ -630,7 +622,7 @@ ProceduralAuthoringService::EvaluateResult ProceduralAuthoringService::evaluate(
         request.camera.value_or(defaultSceneCamera(project)), request.seed, false);
     const ProceduralScene scene = ProceduralEvaluator::evaluate(eval.source, eval.params, eval.time, eval.camera,
                                                                 eval.canvas, eval.budgets, eval.frame, eval.seed,
-                                                                eval.assets);
+                                                                eval.assets, eval.shaders);
     out.luaLog = toList(scene.log);
     out.errors = toList(scene.errors);
     out.stats = statsJson(scene);
@@ -684,6 +676,11 @@ ProceduralAuthoringService::EvaluateResult ProceduralAuthoringService::evaluate(
                       {QStringLiteral("tonemap"),
                        QString::fromLatin1(kTonemaps[int(scene.output.tonemap)])},
                       {QStringLiteral("exposure"), double(scene.output.exposure)}};
+    }
+    if (scene.environment.rig != ProceduralEnvironment::Rig::Even) {
+        static const char *const kRigs[] = {"", "studio", "three-point", "sunset"};
+        out.environment = {{QStringLiteral("rig"), QString::fromLatin1(kRigs[int(scene.environment.rig)])},
+                           {QStringLiteral("intensity"), double(scene.environment.intensity)}};
     }
     if (scene.hasCamera) {
         const ProceduralSceneCamera &c = scene.camera;

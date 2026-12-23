@@ -908,6 +908,8 @@ add_library(driftprocedural ${DRIFT_LIB_TYPE}
     src/engine/procedural/ProceduralEvaluator.h
     src/engine/procedural/ProceduralEvaluator.cpp
     src/engine/procedural/ProceduralCamera.h
+    src/engine/procedural/ProceduralMaterials.h
+    src/engine/procedural/ProceduralMaterials.cpp
     src/engine/procedural/ProceduralSceneCache.h
     src/engine/procedural/ProceduralSceneCache.cpp
     src/engine/procedural/ProceduralDiagnostics.h
@@ -1069,6 +1071,8 @@ add_library(driftengine ${DRIFT_LIB_TYPE}
     src/engine/packages/procedurals/ProceduralPackageLoader.cpp
     src/engine/packages/procedurals/ProceduralIncludes.h
     src/engine/packages/procedurals/ProceduralIncludes.cpp
+    src/engine/packages/procedurals/ProceduralMaterialShaders.h
+    src/engine/packages/procedurals/ProceduralMaterialShaders.cpp
     src/engine/packages/procedurals/ProceduralAssets.h
     src/engine/packages/procedurals/ProceduralAssets.cpp
     src/engine/packages/procedurals/ProceduralCatalog.h

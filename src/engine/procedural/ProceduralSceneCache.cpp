@@ -270,7 +270,7 @@ ProceduralSceneCache::ScenePtr ProceduralSceneCache::evaluate(const ProceduralEv
     try {
         scene = std::make_shared<ProceduralScene>(ProceduralEvaluator::evaluate(
             request.source, request.params, request.time, request.camera, request.canvas, request.budgets,
-            request.frame, request.seed, request.assets));
+            request.frame, request.seed, request.assets, request.shaders));
     } catch (const std::exception &e) {
         scene = std::make_shared<ProceduralScene>();
         scene->errors.push_back(std::string("evaluation failed: ") + e.what());

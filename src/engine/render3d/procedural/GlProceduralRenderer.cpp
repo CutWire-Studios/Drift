@@ -3,6 +3,7 @@
 #include "engine/gpu/effects/GpuEffectDefinition.h"
 #include "engine/procedural/ProceduralCamera.h"
 #include "engine/procedural/ProceduralDiagnostics.h"
+#include "engine/procedural/ProceduralMaterials.h"
 #include "engine/procedural/ProceduralSceneCache.h"
 #include "engine/render3d/models/GlModelRenderer.h"
 #include "engine/render3d/procedural/GlProceduralTargets.h"
@@ -225,6 +226,11 @@ void setLights(QOpenGLShaderProgram *program, const ProceduralScene &scene, cons
     program->setUniformValueArray("u_lightDir", directions, kMaxLights);
     program->setUniformValueArray("u_lightColor", colors, kMaxLights);
     program->setUniformValueArray("u_lightParams", params, kMaxLights);
+}
+
+void setEnvironment(QOpenGLShaderProgram *program, const ProceduralEnvironment &environment)
+{
+    program->setUniformValue("u_driftEnvironment", QVector2D(float(int(environment.rig)), environment.intensity));
 }
 
 GLenum primitiveFor(ProceduralMesh::Topology topology)
@@ -542,9 +548,17 @@ void drawEntries(ClipDraw &draw, const PassCamera &camera, const PassSurface &su
             }
             continue;
         }
-        const UserProgram *user = rt.compileUserProgram(draw.sourceHash, shaderName, pair->vert, pair->frag);
-        if (!user)
+        // The built-in materials are compiled once for all packages.
+        const bool builtin = drift::isBuiltinShaderName(entry.shader);
+        static const QString kBuiltinHash = QStringLiteral("drift");
+        QString log;
+        const UserProgram *user =
+            rt.compileUserProgram(builtin ? kBuiltinHash : draw.sourceHash, shaderName, pair->vert, pair->frag, &log);
+        if (!user) {
+            if (builtin)
+                drift::ProceduralDiagnostics::shared().setShader(request.sourceHash, entry.shader, {false, log.toStdString()});
             continue;
+        }
         QOpenGLShaderProgram *program = user->program.get();
 
         const MeshShape shape(mesh);
@@ -555,7 +569,9 @@ void drawEntries(ClipDraw &draw, const PassCamera &camera, const PassSurface &su
         else
             applyDrawState(gl, entry.state);
         program->bind();
-        setPackageUniforms(program, draw.packageUniforms, request.uniforms, request.projectSize,
+        // Their parameters come from scene:add alone: a package parameter may share a name and not a type.
+        static const QMap<QString, QVariant> kNoParams;
+        setPackageUniforms(program, draw.packageUniforms, builtin ? kNoParams : request.uniforms, request.projectSize,
                            request.sourceTimeUs, 0.0, &draw.aux);
         if (draw.frameTimeUs != request.sourceTimeUs) {
             const double rate = request.frameRate > 0 ? request.frameRate : 30;
@@ -571,8 +587,10 @@ void drawEntries(ClipDraw &draw, const PassCamera &camera, const PassSurface &su
                                  QVector2D(float(surface.resolution.width()), float(surface.resolution.height())));
         program->setUniformValue("u_floatBuffers", draw.floatBuffers ? 1.f : 0.f);
         setLights(program, scene, draw.model);
+        setEnvironment(program, scene.environment);
         setMeshUniforms(gl, program, entry);
-        if (draw.bindsTextures)
+        const bool bindsTextures = draw.bindsTextures || builtin;
+        if (bindsTextures)
             bindTextures(draw, *user, entry);
         setShadows(draw, *user, surface.shadowPass);
 
@@ -606,7 +624,7 @@ void drawEntries(ClipDraw &draw, const PassCamera &camera, const PassSurface &su
             gl->glDrawArraysInstanced(primitive, 0, GLsizei(mesh.vertexCount()), instances);
         }
         gl->glBindVertexArray(0);
-        if (draw.bindsTextures)
+        if (bindsTextures)
             unbindTextures(gl, *user);
         unbindShadows(gl, *user);
         program->release();

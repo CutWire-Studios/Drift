@@ -95,6 +95,16 @@ struct ProceduralPass
     std::array<float, 4> clear{0, 0, 0, 0};
 };
 
+// What <drift/lighting.glsl> gives for the light from all around. Formulas, no images.
+struct ProceduralEnvironment
+{
+    // The numbers are the shader's. Even is the dim grey a scene has without scene:environment.
+    enum class Rig { Even = 0, Studio = 1, ThreePoint = 2, Sunset = 3 };
+
+    Rig rig = Rig::Even;
+    float intensity = 1.f;
+};
+
 struct ProceduralOutput
 {
     enum class Tonemap { None, Aces, Agx };
@@ -120,7 +130,7 @@ struct ProceduralDrawState
 struct ProceduralMeshEntry
 {
     std::shared_ptr<const ProceduralMesh> mesh;
-    std::string shader; // basename of a vert/frag pair in the package
+    std::string shader; // basename of a vert/frag pair in the package, or a built-in material ("drift.pbr")
     // Each uniform is 1, 2, 3, 4 or 16 floats (float/vecN/mat4); the shader declares the type.
     std::map<std::string, std::vector<float>> uniforms;
     // Sampler name to what it reads: a package image ("hull.png"), an image inside a model
@@ -150,6 +160,7 @@ struct ProceduralScene
     std::vector<ProceduralTarget> targets;
     std::vector<ProceduralPass> passes; // in declaration order; the evaluator has checked every name
     ProceduralOutput output;
+    ProceduralEnvironment environment;
 
     // World-space bounds over every mesh including instance transforms; empty scenes have valid == false.
     bool aabbValid = false;

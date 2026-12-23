@@ -4,6 +4,7 @@
 #include "engine/packages/GpuPackageParse.h"
 #include "engine/packages/procedurals/ProceduralIncludes.h"
 #include "engine/procedural/ProceduralEvaluator.h"
+#include "engine/procedural/ProceduralMaterials.h"
 
 #include <QCryptographicHash>
 #include <QDateTime>
@@ -104,8 +105,6 @@ ProceduralPackage ProceduralPackageLoader::loadPackage(const QString &packageDir
         {QStringLiteral("*.vert"), QStringLiteral("*.frag")}, QDir::Files, QDir::Name);
     for (const QFileInfo &info : shaderFiles)
         names.insert(info.completeBaseName());
-    if (names.isEmpty())
-        return fail(pkg, errorOut, QStringLiteral("no shader pairs (*.vert + *.frag)"));
     if (names.size() > kMaxShaderPairs)
         return fail(pkg, errorOut, QStringLiteral("more than %1 shader pairs").arg(kMaxShaderPairs));
 
@@ -138,6 +137,10 @@ ProceduralPackage ProceduralPackageLoader::loadPackage(const QString &packageDir
     for (const QString &name : std::as_const(sorted)) {
         const QString vertName = name + QStringLiteral(".vert");
         const QString fragName = name + QStringLiteral(".frag");
+        if (drift::isBuiltinShaderName(name.toStdString())) {
+            return fail(pkg, errorOut, QStringLiteral("%1: shader names starting with \"drift.\" are reserved for the built-in materials")
+                                           .arg(QFileInfo::exists(dir.filePath(vertName)) ? vertName : fragName));
+        }
         if (!QFileInfo::exists(dir.filePath(vertName)))
             return fail(pkg, errorOut, QStringLiteral("%1 has no matching %2").arg(fragName, vertName));
         if (!QFileInfo::exists(dir.filePath(fragName)))

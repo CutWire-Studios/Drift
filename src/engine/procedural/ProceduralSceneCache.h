@@ -9,6 +9,7 @@
 #include <list>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -36,6 +37,8 @@ struct ProceduralEvalRequest
     ProceduralBudgets budgets;
     // The package's images and models. Not part of the cache key: sourceHash changes with them.
     std::shared_ptr<const ProceduralAssetSet> assets;
+    // Its shader names (see ProceduralEvaluator::evaluate), not part of the key for the same reason.
+    std::optional<std::vector<std::string>> shaders;
 };
 
 // A byte-capped LRU of evaluated scenes. The key is the package revision, params, time, frame, seed,

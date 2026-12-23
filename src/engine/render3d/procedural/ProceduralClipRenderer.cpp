@@ -4,6 +4,7 @@
 #include "engine/packages/effects/EffectCatalog.h"
 #include "engine/packages/procedurals/ProceduralAssets.h"
 #include "engine/packages/procedurals/ProceduralCatalog.h"
+#include "engine/packages/procedurals/ProceduralMaterialShaders.h"
 #include "engine/procedural/ProceduralCamera.h"
 #include "engine/procedural/ProceduralDiagnostics.h"
 #include "engine/procedural/ProceduralSceneCache.h"
@@ -119,6 +120,15 @@ bool same(const ProceduralPass &a, const ProceduralPass &b)
            && same(a.camera.look, b.camera.look);
 }
 
+bool same(const ProceduralEnvironment &a, const ProceduralEnvironment &b)
+{
+    const auto fields = [](const ProceduralEnvironment &e) {
+        const auto &[rig, intensity] = e;
+        return std::tie(rig, intensity);
+    };
+    return fields(a) == fields(b);
+}
+
 bool same(const ProceduralOutput &a, const ProceduralOutput &b)
 {
     const auto fields = [](const ProceduralOutput &o) {
@@ -152,7 +162,8 @@ bool same(const ProceduralScene &a, const ProceduralScene &b)
 {
     return a.meshHashes == b.meshHashes && same(a.meshes, b.meshes) && same(a.lights, b.lights)
            && a.hasCamera == b.hasCamera && (!a.hasCamera || same(a.camera, b.camera))
-           && same(a.targets, b.targets) && same(a.passes, b.passes) && same(a.output, b.output);
+           && same(a.targets, b.targets) && same(a.passes, b.passes) && same(a.output, b.output)
+           && same(a.environment, b.environment);
 }
 
 // u_time or u_timeUs in a shader the scene draws with.
@@ -216,6 +227,9 @@ ProceduralEvalRequest makeEvalRequest(const ProceduralPackage &pkg, const QMap<Q
     eval.source = pkg.luaSource.toStdString();
     eval.sourceHash = pkg.sourceHash.toStdString();
     eval.assets = proceduralAssetSet(pkg);
+    eval.shaders.emplace();
+    for (auto it = pkg.shaders.keyBegin(); it != pkg.shaders.keyEnd(); ++it)
+        eval.shaders->push_back(it->toStdString());
     eval.params = scriptParams(pkg, values);
     eval.time = double(sourceTimeUs) / 1'000'000.0;
     eval.frame = frameAt(sourceTimeUs, frameRate);
@@ -271,6 +285,11 @@ std::shared_ptr<const ProceduralRequest> makeProceduralRequest(const BuildInput 
         }
     }
     for (const ProceduralMeshEntry &entry : scene->meshes) {
+        const QString shader = QString::fromStdString(entry.shader);
+        if (!request->shaders.contains(shader)) {
+            if (const ProceduralShaderPair *builtin = builtinProceduralShader(shader))
+                request->shaders.insert(shader, *builtin);
+        }
         for (const auto &[sampler, texture] : entry.textures) {
             if (texture.starts_with('@'))
                 continue;
