@@ -335,7 +335,9 @@ void WorkspaceStoreTest::findsWorkspaceWithPanel()
 
 void WorkspaceStoreTest::dropsSavedSceneMakerOverrideOnce()
 {
-    const QJsonArray list{QJsonObject::fromVariantMap(workspaceWith(slot("proceduralEditor"), "procedural"))};
+    QVariantMap override = workspaceWith(slot("proceduralEditor"), "procedural");
+    override.insert("modified", true);
+    const QJsonArray list{QJsonObject::fromVariantMap(override)};
     const QString saved = QString::fromUtf8(QJsonDocument(list).toJson(QJsonDocument::Compact));
     QSettings().setValue("ui/workspaces/list", saved);
     {
