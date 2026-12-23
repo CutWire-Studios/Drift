@@ -22,6 +22,7 @@
 #include <QJsonDocument>
 #include <QMutex>
 #include <QMutexLocker>
+#include <QRegularExpression>
 #include <QSet>
 #include <QUndoCommand>
 #include <QtConcurrent/QtConcurrentRun>
@@ -158,6 +159,18 @@ Verdict judge(const EvaluationOutcome &outcome, const CompileResult &compiled)
     if (!out.errors.isEmpty() && std::all_of(out.errors.cbegin(), out.errors.cend(), slow))
         out.warnings = std::exchange(out.errors, {});
     out.runs = out.errors.isEmpty();
+
+    // The helpers of a scene with clones print these (SceneEmit's `clones_warn`), once for each part.
+    static const QRegularExpression notice(QStringLiteral("^warning: \\[([A-Za-z0-9_]+)\\] (.+)$"));
+    QSet<QString> seen;
+    for (const std::string &line : outcome.scene->log) {
+        const QString text = QString::fromStdString(line);
+        const QRegularExpressionMatch match = notice.match(text);
+        if (match.hasMatch() && !seen.contains(text)) {
+            seen.insert(text);
+            out.warnings.append({match.captured(1), {}, QStringLiteral("clones"), match.captured(2)});
+        }
+    }
     return out;
 }
 
