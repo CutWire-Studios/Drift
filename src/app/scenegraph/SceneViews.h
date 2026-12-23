@@ -76,16 +76,25 @@ struct SceneOptionView
     Q_GADGET
     Q_PROPERTY(QString id MEMBER id FINAL)
     Q_PROPERTY(QString label MEMBER label FINAL)
-    // "choice", "toggle", "model" or "image".
+    // "choice", "toggle", "model", "image", "text", "font" or "number".
     Q_PROPERTY(QString kind MEMBER kind FINAL)
     Q_PROPERTY(QList<NodePortChoice> choices MEMBER choices FINAL)
     Q_PROPERTY(QVariant value MEMBER value FINAL)
+    // Of a number.
+    Q_PROPERTY(double min MEMBER min FINAL)
+    Q_PROPERTY(double max MEMBER max FINAL)
+    Q_PROPERTY(double step MEMBER step FINAL)
+    Q_PROPERTY(int decimals MEMBER decimals FINAL)
 public:
     QString id;
     QString label;
     QString kind;
     QList<NodePortChoice> choices;
     QVariant value;
+    double min = 0.0;
+    double max = 0.0;
+    double step = 1.0;
+    int decimals = 0;
     bool operator==(const SceneOptionView &) const = default;
 };
 
