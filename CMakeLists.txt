@@ -1775,6 +1775,8 @@ target_sources(driftapp PRIVATE
     src/app/editor/InterchangeController.cpp
     src/app/editor/ProjectFileController.h
     src/app/editor/ProjectFileController.cpp
+    src/app/editor/ProjectPackages.h
+    src/app/editor/ProjectPackages.cpp
     src/app/editor/ProjectFolderController.h
     src/app/editor/ProjectFolderController.cpp
     src/app/bin/AssetPreviewController.h

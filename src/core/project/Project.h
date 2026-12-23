@@ -195,7 +195,7 @@ struct ProjectDoc
 class Project
 {
 public:
-    static constexpr int kCurrentVersion = 55;
+    static constexpr int kCurrentVersion = 56;
 
     Project() { resetToDefaultTimeline(); }
 

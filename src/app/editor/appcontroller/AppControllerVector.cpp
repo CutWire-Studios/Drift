@@ -2,6 +2,7 @@
 #include "engine/packages/procedurals/ProceduralCatalog.h"
 #include "engine/procedural/ProceduralDiagnostics.h"
 #include "app/editor/PreferencesController.h"
+#include "app/editor/ProjectFileController.h"
 #include "engine/packages/effects/EffectCatalog.h"
 #include "engine/render3d/models/ModelAsset.h"
 #include "engine/render2d/pdf/PdfiumRuntime.h"
@@ -628,6 +629,7 @@ drift::ProceduralClipResult AppController::addProceduralClip(const QString &pack
 
     track.clips.append(clip);
     const int newClipIndex = track.clips.size() - 1;
+    m_projectFile->adoptUsedPackages(m_project);
     pushProjectEdit(before, tr("Procedural clip added"));
     finishEdit(tr("Procedural clip added"));
     selectClip(target, newClipIndex);
@@ -675,6 +677,7 @@ bool AppController::setProceduralPackage(int trackIndex, int clipIndex, const QS
         else
             it = clip.procedural.paramKeyframes.erase(it);
     }
+    m_projectFile->adoptUsedPackages(m_project);
     pushProjectEdit(before, tr("Change procedural"));
     finishEdit(tr("Procedural changed"));
     return true;

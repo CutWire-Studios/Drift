@@ -1,5 +1,6 @@
 #pragma once
 
+#include "app/editor/ProjectPackages.h"
 #include "core/base/Expected.h"
 #include "core/edit/commands/ProjectCommands.h"
 #include "core/interchange/InterchangeReport.h"
@@ -350,6 +351,16 @@ public:
     const QHash<QString, QString> &pendingPathRemap() const { return m_pendingPathRemap; }
     QSet<QString> &embeddedSources() { return m_embeddedSources; }
     const QSet<QString> &embeddedSources() const { return m_embeddedSources; }
+    // The procedural packages the project carries: where they are, and that one was written or removed.
+    QString packagesRoot() const { return m_packages.root(); }
+    void packagesEdited();
+    // Package edits since the last save. They are not in the document, so no comparison shows them.
+    bool packagesUnsaved() const { return m_packagesUnsaved; }
+    // Copies library packages the project's clips use into the project.
+    void adoptUsedPackages(const drift::Project &project);
+    // Points the catalog at the packages of a project about to become the open one, as the load
+    // that parsed it asked, and migrates library packages into it. Before anything draws it.
+    void openPackages(const drift::Project &project);
     void remapProjectPaths(const QHash<QString, QString> &remap);
     static void remapPaths(drift::Project &project, const QHash<QString, QString> &remap);
     // The same walk over every path that names a file (assets, clips, masks, transcripts, face
@@ -365,6 +376,8 @@ public:
 signals:
     // Every edit to the document, however small; the folder sync debounces it.
     void documentEdited();
+    // Another project's procedural packages are the ones in the catalog now.
+    void packagesOpened();
     void projectNameChanged();
     void projectMetadataChanged();
     // The canvas size or the frame rate, by any route: an edit, undo, a load or a new project.
@@ -472,7 +485,22 @@ private:
     void deleteRecoveryFile();
     static QString recoveryFilePath();
 
+    // After a save landed somewhere: moves on to the packages' new home.
+    void relocatePackages();
+
     AppController *m_app = nullptr;
+
+    ProjectPackages m_packages;
+    bool m_packagesUnsaved = false;
+    // Handed to openPackages by a load, and cleared there. `seed` as in ProjectPackages::open.
+    struct PendingPackages
+    {
+        QString folder; // a project folder
+        std::optional<QString> seed;
+        bool takeSeed = false;
+    };
+    PendingPackages m_pendingPackages;
+    QString m_recoveryPackagesDir;
 
     // Source paths that were embedded when this project was last read or written, so a plain Save
     // keeps a packaged project packaged instead of quietly making it depend on the cache dir.

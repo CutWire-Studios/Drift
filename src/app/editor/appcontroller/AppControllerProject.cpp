@@ -229,6 +229,7 @@ void AppController::applyParsedProject(ParsedProject parsed)
     const ParsedSession *session = parsed.session ? &*parsed.session : nullptr;
 
     resetSessionState();
+    m_projectFile->openPackages(parsed.project);
     m_project = std::move(parsed.project);
 
     // Stickers moved out of the QRC and into an addon, so projects saved before that store paths

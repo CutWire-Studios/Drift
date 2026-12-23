@@ -1716,6 +1716,8 @@ QJsonObject McpController::dirtyDetail() const
         other.append(QStringLiteral("sequence_tabs"));
     if (m_app->projectFile()->savedProject().teleprompterScript() != m_app->m_project.teleprompterScript())
         other.append(QStringLiteral("teleprompter_script"));
+    if (m_app->projectFile()->packagesUnsaved())
+        other.append(QStringLiteral("procedural_packages"));
     QJsonObject out = drift::projectDiffToJson(diff);
     const bool dirty = m_app->projectFile()->hasUnsavedChanges();
     out.insert(QStringLiteral("dirty"), dirty);
@@ -1829,7 +1831,7 @@ void McpController::rollbackBatch()
     m_app->m_undoSelectionCaptured = true;
     m_app->syncAfterProjectSwap();
     m_app->m_undoSelectionCaptured = false;
-    m_app->projectFile()->setDirty(point->dirty || keptChanges);
+    m_app->projectFile()->setDirty(point->dirty || keptChanges || m_app->projectFile()->packagesUnsaved());
     // Playing, the engine clock owns the playhead (see finishEdit).
     if (!m_app->playing())
         m_app->setPlayheadUs(point->playheadUs);
