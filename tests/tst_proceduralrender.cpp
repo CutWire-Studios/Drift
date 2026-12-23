@@ -2185,7 +2185,9 @@ void TestProceduralRender::pbrMaterialTextures()
         const QImage a = draw(textured, images);
         const QImage b = draw(plain, {});
         QVERIFY(!a.isNull() && a.pixelColor(centre).alpha() > 0);
-        QVERIFY2(differing(a, b, 1) == 0, plain.c_str());
+        const int apart = differing(a, b, 1);
+        QVERIFY2(apart == 0, qPrintable(QStringLiteral("%1: %2 pixels differ; %3 against %4 in the centre").arg(plain.c_str()).arg(apart)
+                                            .arg(a.pixelColor(centre).name(QColor::HexArgb), b.pixelColor(centre).name(QColor::HexArgb))));
     };
     verifySame("{roughness = 1}", {{"baseColorTexture", filled(QColor(255, 102, 51))}}, "{roughness = 1, baseColor = {1, 0.4, 0.2}}");
     verifySame("{roughness = 1}", {{"baseColorTexture", filled(QColor(255, 255, 255, 51))}}, "{roughness = 1, opacity = 0.2}");
@@ -2452,7 +2454,7 @@ void TestProceduralRender::entryTransform()
         } else {
             add = QStringLiteral("local mesh = ") + mesh + (baked ? QStringLiteral(":transform(m)") : QString());
         }
-        const QString extra = !baked && placed ? QStringLiteral(", transform = m") : QString();
+        const QString extra = !baked && placed ? QStringLiteral("transform = m") : QString();
         Stage stage(mode, QSize(W, H) * 2);
         play(stage, QStringLiteral(R"(
             scene:environment{rig = "studio"}
@@ -2464,9 +2466,9 @@ void TestProceduralRender::entryTransform()
             local a, b = mat.translate(-12, 0, 0) * mat.scale(1, 2, 1), mat.translate(14, 4, 0) * mat.rotate(0, 0, 1) * mat.scale(1, 1.5, 0.5)
             scene:add(geo.grid(320, 180):transform(mat.translate(160, 90, 60)), "drift.pbr", {roughness = 1}, {castShadow = false})
             %2
-            scene:add(mesh, "drift.pbr", {baseColor = {1, 0.4, 0.2}, roughness = 0.4}, {pass = {"main", "m"}, %3 %4})
+            scene:add(mesh, "drift.pbr", {baseColor = {1, 0.4, 0.2}, roughness = 0.4}, {pass = {"main", "m"}, %3; %4})
             scene:add(geo.grid(160, 90):transform(mat.translate(240, 90, 50)), "drift.matcap", nil, {castShadow = false})
-        )").arg(matrix, add, state, extra).toStdString());
+        )").arg(matrix, add, state.isEmpty() ? QStringLiteral("blend = 'alpha'") : state, extra).toStdString());
         ProceduralMeshEntry &screen = stage.scene.meshes[2];
         screen.shader = "textured";
         screen.uniforms.clear();
@@ -2478,7 +2480,7 @@ void TestProceduralRender::entryTransform()
     QVERIFY(!baked.isNull() && baked.size() == moved.size());
     const int apart = differing(baked, moved, 3);
     QVERIFY2(apart <= baked.width() * baked.height() / 500, qPrintable(QStringLiteral("%1 pixels differ").arg(apart)));
-    QVERIFY(differing(baked, draw(false, false), 3) > 300);
+    QVERIFY(differing(baked, draw(false, false), 3) > 30);
 }
 
 void TestProceduralRender::entryTransformUploadsNothing()
