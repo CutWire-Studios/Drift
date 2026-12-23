@@ -615,6 +615,10 @@
         <translation>카메라</translation>
     </message>
     <message>
+        <source>Light</source>
+        <translation type="unfinished">밝게</translation>
+    </message>
+    <message>
         <source>Stabilize</source>
         <translation>흔들림 보정</translation>
     </message>
@@ -952,6 +956,10 @@
         <translation>카메라</translation>
     </message>
     <message>
+        <source>Light</source>
+        <translation type="unfinished">밝게</translation>
+    </message>
+    <message>
         <source>Mask</source>
         <translation>마스크</translation>
     </message>
@@ -1199,6 +1207,37 @@
     <message>
         <source>Done</source>
         <translation>완료</translation>
+    </message>
+</context>
+<context>
+    <name>AndroidLightPage</name>
+    <message>
+        <source>Light from</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Front</source>
+        <translation type="unfinished">정면</translation>
+    </message>
+    <message>
+        <source>Left</source>
+        <translation type="unfinished">왼쪽</translation>
+    </message>
+    <message>
+        <source>Right</source>
+        <translation type="unfinished">오른쪽</translation>
+    </message>
+    <message>
+        <source>Top</source>
+        <translation type="unfinished">위</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation type="unfinished">뒤로</translation>
+    </message>
+    <message>
+        <source>Camera</source>
+        <translation type="unfinished">카메라</translation>
     </message>
 </context>
 <context>
@@ -3016,6 +3055,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Add light</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Add text at playhead</source>
         <translation type="unfinished"></translation>
     </message>
@@ -3938,8 +3981,70 @@
         <translation>속도 곡선이 제거됨</translation>
     </message>
     <message>
+        <source>Light added</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Light updated</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Light type</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Light color</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Aim light at target</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Free light</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Clip</source>
         <translation>클립</translation>
+    </message>
+    <message>
+        <source>Aim light</source>
+        <translation type="unfinished">조명 조준</translation>
+    </message>
+    <message>
+        <source>Place light</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Only the top %1 lights shine at the same time. This one gives no light here.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The clips that ignore lights are on locked tracks</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Light clips</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>%n clip(s) now take the scene lights</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Scene lights</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clip ignores the scene lights</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clip takes the scene lights</source>
+        <translation type="unfinished"></translation>
     </message>
     <message numerus="yes">
         <source>Imported %n subtitles</source>
@@ -4416,6 +4521,10 @@
     <message>
         <source>Install the emoji sticker pack to add emoji</source>
         <translation>이모지 스티커 팩을 설치하여 이모지를 추가하세요</translation>
+    </message>
+    <message>
+        <source>Light layers take no effects or masks.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Aim camera at target</source>
@@ -5294,6 +5403,14 @@
         <translation>새 트랙에 추가</translation>
     </message>
     <message>
+        <source>Move light</source>
+        <translation type="unfinished">조명 이동</translation>
+    </message>
+    <message>
+        <source>Rotate light</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Move clip in 3D</source>
         <translation>3D에서 클립 이동</translation>
     </message>
@@ -5336,6 +5453,10 @@
     <message>
         <source>Add to preview</source>
         <translation>미리보기에 추가</translation>
+    </message>
+    <message>
+        <source>Place light at view</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Enable 3D</source>
@@ -5958,6 +6079,10 @@
     <message>
         <source>Track unlocked</source>
         <translation>트랙 잠금 해제됨</translation>
+    </message>
+    <message>
+        <source>Light %1</source>
+        <translation type="unfinished">조명 %1</translation>
     </message>
     <message>
         <source>Move track</source>
@@ -15735,6 +15860,34 @@
         <translation>확대/축소</translation>
     </message>
     <message>
+        <source>Light</source>
+        <translation type="unfinished">밝게</translation>
+    </message>
+    <message>
+        <source>Target X</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Target Y</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Target Z</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Intensity</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Range</source>
+        <translation type="unfinished">범위</translation>
+    </message>
+    <message>
+        <source>Cone</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Scale X</source>
         <translation>배율 X</translation>
     </message>
@@ -15866,6 +16019,30 @@
     <message>
         <source>Rotation Z</source>
         <translation>회전 Z</translation>
+    </message>
+    <message>
+        <source>Target X</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Target Y</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Target Z</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Intensity</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Range</source>
+        <translation type="unfinished">범위</translation>
+    </message>
+    <message>
+        <source>Cone</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Point of Interest X</source>
@@ -16606,6 +16783,147 @@
     <message>
         <source>720p</source>
         <translation>720p</translation>
+    </message>
+</context>
+<context>
+    <name>LightInspector</name>
+    <message>
+        <source>Select a light clip to aim and colour it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>%n clip(s) ignore scene lights</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Light them</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Let every 3D clip under this light take the scene lights</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation type="unfinished">유형</translation>
+    </message>
+    <message>
+        <source>Light type</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Spot</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Directional</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Point</source>
+        <translation type="unfinished">포인트</translation>
+    </message>
+    <message>
+        <source>Spot: a cone from where the light stands. Directional: parallel rays, like the sun. Point: every way, like a bulb.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Colour</source>
+        <translation type="unfinished">색상</translation>
+    </message>
+    <message>
+        <source>Light colour</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose light colour</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Light intensity</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Intensity</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cone</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Range (0 = endless)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Aim at</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Turn the light towards a clip or the centre of the canvas</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Place at view</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Put the light where the 3D view looks from</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Aim at target</source>
+        <translation type="unfinished">대상 조준</translation>
+    </message>
+    <message>
+        <source>Keep the light facing its target. Rotation then turns the light relative to that aim.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Aim light at target</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Target X</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Target Y</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Target Z</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Light position</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Position X</source>
+        <translation type="unfinished">위치 X</translation>
+    </message>
+    <message>
+        <source>Position Y</source>
+        <translation type="unfinished">위치 Y</translation>
+    </message>
+    <message>
+        <source>Position Z</source>
+        <translation type="unfinished">위치 Z</translation>
+    </message>
+    <message>
+        <source>Rotation X</source>
+        <translation type="unfinished">회전 X</translation>
+    </message>
+    <message>
+        <source>Rotation Y</source>
+        <translation type="unfinished">회전 Y</translation>
+    </message>
+    <message>
+        <source>Canvas centre</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -21099,6 +21417,10 @@
         <translation>카메라</translation>
     </message>
     <message>
+        <source>Light</source>
+        <translation type="unfinished">밝게</translation>
+    </message>
+    <message>
         <source>New track</source>
         <translation>새 트랙</translation>
     </message>
@@ -21252,8 +21574,12 @@
         <translation>레이어</translation>
     </message>
     <message>
-        <source>No cameras, models or 3D layers at the playhead.</source>
-        <translation>재생 헤드 위치에 카메라, 모델 또는 3D 레이어가 없습니다.</translation>
+        <source>Lights</source>
+        <translation type="unfinished">조명</translation>
+    </message>
+    <message>
+        <source>No cameras, lights, models or 3D layers at the playhead.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Show this clip&apos;s track</source>
@@ -23684,6 +24010,14 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Pan, zoom and move the viewpoint.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Light</source>
+        <translation type="unfinished">밝게</translation>
+    </message>
+    <message>
+        <source>Aim and colour a light for the 3D clips.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -27319,6 +27653,40 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Exposed</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>SceneLightOverlay</name>
+    <message>
+        <source>Aim light</source>
+        <translation type="unfinished">조명 조준</translation>
+    </message>
+</context>
+<context>
+    <name>SceneLightingRow</name>
+    <message>
+        <source>Scene lights</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Scene lights on a 3D clip</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Ignore</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add to own</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Instead of own</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>What the light clips on the timeline do to this clip: nothing, shine on top of its own lights, or replace them</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -37301,6 +37669,14 @@ If playback stutters, try another.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Add light</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A light every 3D model, 3D text and 3D scene on the timeline can take.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Save current frame as PNG</source>
         <translation type="unfinished"></translation>
     </message>
@@ -37446,6 +37822,10 @@ If playback stutters, try another.</source>
     <message>
         <source>Transform</source>
         <translation>변환</translation>
+    </message>
+    <message>
+        <source>Light</source>
+        <translation type="unfinished">밝게</translation>
     </message>
     <message>
         <source>Adjustment</source>
@@ -37655,6 +38035,10 @@ If playback stutters, try another.</source>
         <translation>CAM</translation>
     </message>
     <message>
+        <source>L</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>TF</source>
         <translation>TF</translation>
     </message>
@@ -37685,6 +38069,10 @@ If playback stutters, try another.</source>
     <message>
         <source>Camera</source>
         <translation>카메라</translation>
+    </message>
+    <message>
+        <source>Light</source>
+        <translation type="unfinished">밝게</translation>
     </message>
     <message>
         <source>Transform</source>
@@ -38044,6 +38432,14 @@ If playback stutters, try another.</source>
     <message>
         <source>Turn transform off</source>
         <translation>변환 끄기</translation>
+    </message>
+    <message>
+        <source>Turn light on</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Turn light off</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Turn adjustment on</source>
@@ -38799,6 +39195,10 @@ If playback stutters, try another.</source>
         <translation>카메라 자체에는 변환 속성이 없습니다. 위치, 회전 및 줌은 카메라 패널에 있습니다.</translation>
     </message>
     <message>
+        <source>A light has no transform of its own. Position, target and rotation are in the Light panel.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>This clip is flat. Make it a 3D layer to rotate it and move it in depth.</source>
         <translation>이 클립은 2D 평면입니다. 3D 레이어로 만들어 회전하고 깊이 방향으로 이동하세요.</translation>
     </message>
@@ -39271,6 +39671,10 @@ If playback stutters, try another.</source>
         <translation>변환</translation>
     </message>
     <message>
+        <source>Light</source>
+        <translation type="unfinished">밝게</translation>
+    </message>
+    <message>
         <source>Audio</source>
         <translation>오디오</translation>
     </message>
@@ -39378,6 +39782,14 @@ If playback stutters, try another.</source>
     <message>
         <source>Free</source>
         <translation type="unfinished">자유</translation>
+    </message>
+    <message>
+        <source>Move light</source>
+        <translation type="unfinished">조명 이동</translation>
+    </message>
+    <message>
+        <source>Rotate light</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Move clip in 3D</source>
@@ -41253,6 +41665,10 @@ If playback stutters, try another.</source>
     <message>
         <source>3D Scene Inspector</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Light</source>
+        <translation type="unfinished">밝게</translation>
     </message>
     <message>
         <source>Stabilization</source>

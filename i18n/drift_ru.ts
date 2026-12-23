@@ -615,6 +615,10 @@
         <translation>Камера</translation>
     </message>
     <message>
+        <source>Light</source>
+        <translation type="unfinished">Свет</translation>
+    </message>
+    <message>
         <source>Stabilize</source>
         <translation>Стабилизировать</translation>
     </message>
@@ -954,6 +958,10 @@
         <translation>Камера</translation>
     </message>
     <message>
+        <source>Light</source>
+        <translation type="unfinished">Свет</translation>
+    </message>
+    <message>
         <source>Mask</source>
         <translation>Маска</translation>
     </message>
@@ -1201,6 +1209,37 @@
     <message>
         <source>Done</source>
         <translation>Готово</translation>
+    </message>
+</context>
+<context>
+    <name>AndroidLightPage</name>
+    <message>
+        <source>Light from</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Front</source>
+        <translation type="unfinished">Спереди</translation>
+    </message>
+    <message>
+        <source>Left</source>
+        <translation type="unfinished">Слева</translation>
+    </message>
+    <message>
+        <source>Right</source>
+        <translation type="unfinished">Справа</translation>
+    </message>
+    <message>
+        <source>Top</source>
+        <translation type="unfinished">Сверху</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation type="unfinished">Назад</translation>
+    </message>
+    <message>
+        <source>Camera</source>
+        <translation type="unfinished">Камера</translation>
     </message>
 </context>
 <context>
@@ -3022,6 +3061,10 @@
         <translation>Поменять местами со следующим клипом</translation>
     </message>
     <message>
+        <source>Add light</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Add text at playhead</source>
         <translation>Добавить текст в позиции курсора</translation>
     </message>
@@ -3954,8 +3997,72 @@
         <translation>Кривая скорости удалена</translation>
     </message>
     <message>
+        <source>Light added</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Light updated</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Light type</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Light color</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Aim light at target</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Free light</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Clip</source>
         <translation>Клип</translation>
+    </message>
+    <message>
+        <source>Aim light</source>
+        <translation type="unfinished">Направить свет</translation>
+    </message>
+    <message>
+        <source>Place light</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Only the top %1 lights shine at the same time. This one gives no light here.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The clips that ignore lights are on locked tracks</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Light clips</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>%n clip(s) now take the scene lights</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Scene lights</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clip ignores the scene lights</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clip takes the scene lights</source>
+        <translation type="unfinished"></translation>
     </message>
     <message numerus="yes">
         <source>Imported %n subtitles</source>
@@ -4440,6 +4547,10 @@
     <message>
         <source>Install the emoji sticker pack to add emoji</source>
         <translation>Установите пакет стикеров эмодзи, чтобы добавлять эмодзи</translation>
+    </message>
+    <message>
+        <source>Light layers take no effects or masks.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Aim camera at target</source>
@@ -5318,6 +5429,14 @@
         <translation>Добавить на новую дорожку</translation>
     </message>
     <message>
+        <source>Move light</source>
+        <translation type="unfinished">Переместить свет</translation>
+    </message>
+    <message>
+        <source>Rotate light</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Move clip in 3D</source>
         <translation>Переместить клип в 3D</translation>
     </message>
@@ -5360,6 +5479,10 @@
     <message>
         <source>Add to preview</source>
         <translation>Добавить в окно предпросмотра</translation>
+    </message>
+    <message>
+        <source>Place light at view</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Enable 3D</source>
@@ -5992,6 +6115,10 @@
     <message>
         <source>Track unlocked</source>
         <translation>Дорожка разблокирована</translation>
+    </message>
+    <message>
+        <source>Light %1</source>
+        <translation type="unfinished">Источник света %1</translation>
     </message>
     <message>
         <source>Move track</source>
@@ -15861,6 +15988,34 @@
         <translation>Масштаб</translation>
     </message>
     <message>
+        <source>Light</source>
+        <translation type="unfinished">Свет</translation>
+    </message>
+    <message>
+        <source>Target X</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Target Y</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Target Z</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Intensity</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Range</source>
+        <translation type="unfinished">Диапазон</translation>
+    </message>
+    <message>
+        <source>Cone</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Scale X</source>
         <translation>Масштаб X</translation>
     </message>
@@ -15994,6 +16149,30 @@
     <message>
         <source>Rotation Z</source>
         <translation>Поворот Z</translation>
+    </message>
+    <message>
+        <source>Target X</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Target Y</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Target Z</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Intensity</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Range</source>
+        <translation type="unfinished">Диапазон</translation>
+    </message>
+    <message>
+        <source>Cone</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Point of Interest X</source>
@@ -16738,6 +16917,149 @@
     <message>
         <source>720p</source>
         <translation>720p</translation>
+    </message>
+</context>
+<context>
+    <name>LightInspector</name>
+    <message>
+        <source>Select a light clip to aim and colour it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>%n clip(s) ignore scene lights</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Light them</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Let every 3D clip under this light take the scene lights</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation type="unfinished">Тип</translation>
+    </message>
+    <message>
+        <source>Light type</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Spot</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Directional</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Point</source>
+        <translation type="unfinished">Точечный</translation>
+    </message>
+    <message>
+        <source>Spot: a cone from where the light stands. Directional: parallel rays, like the sun. Point: every way, like a bulb.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Colour</source>
+        <translation type="unfinished">Цвет</translation>
+    </message>
+    <message>
+        <source>Light colour</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose light colour</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Light intensity</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Intensity</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cone</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Range (0 = endless)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Aim at</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Turn the light towards a clip or the centre of the canvas</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Place at view</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Put the light where the 3D view looks from</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Aim at target</source>
+        <translation type="unfinished">Направить на цель</translation>
+    </message>
+    <message>
+        <source>Keep the light facing its target. Rotation then turns the light relative to that aim.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Aim light at target</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Target X</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Target Y</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Target Z</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Light position</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Position X</source>
+        <translation type="unfinished">Положение X</translation>
+    </message>
+    <message>
+        <source>Position Y</source>
+        <translation type="unfinished">Положение Y</translation>
+    </message>
+    <message>
+        <source>Position Z</source>
+        <translation type="unfinished">Положение Z</translation>
+    </message>
+    <message>
+        <source>Rotation X</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Rotation Y</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Canvas centre</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -21295,6 +21617,10 @@
         <translation>Камера</translation>
     </message>
     <message>
+        <source>Light</source>
+        <translation type="unfinished">Свет</translation>
+    </message>
+    <message>
         <source>New track</source>
         <translation>Новая дорожка</translation>
     </message>
@@ -21448,8 +21774,12 @@
         <translation>Слои</translation>
     </message>
     <message>
-        <source>No cameras, models or 3D layers at the playhead.</source>
-        <translation>На плейхеде нет камер, моделей или 3D-слоев.</translation>
+        <source>Lights</source>
+        <translation type="unfinished">Освещение</translation>
+    </message>
+    <message>
+        <source>No cameras, lights, models or 3D layers at the playhead.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Show this clip&apos;s track</source>
@@ -23923,6 +24253,14 @@ If playback stutters, try another.</source>
     <message>
         <source>Pan, zoom and move the viewpoint.</source>
         <translation>Панорамируйте, масштабируйте и перемещайте точку обзора.</translation>
+    </message>
+    <message>
+        <source>Light</source>
+        <translation type="unfinished">Свет</translation>
+    </message>
+    <message>
+        <source>Aim and colour a light for the 3D clips.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Stabilization</source>
@@ -27578,6 +27916,40 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Exposed</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>SceneLightOverlay</name>
+    <message>
+        <source>Aim light</source>
+        <translation type="unfinished">Направить свет</translation>
+    </message>
+</context>
+<context>
+    <name>SceneLightingRow</name>
+    <message>
+        <source>Scene lights</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Scene lights on a 3D clip</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Ignore</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add to own</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Instead of own</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>What the light clips on the timeline do to this clip: nothing, shine on top of its own lights, or replace them</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -37589,6 +37961,14 @@ If playback stutters, try another.</source>
         <translation>Единая точка обзора для всего таймлайна. Используйте для панорамирования и приближения.</translation>
     </message>
     <message>
+        <source>Add light</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A light every 3D model, 3D text and 3D scene on the timeline can take.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Save current frame as PNG</source>
         <translation type="unfinished"></translation>
     </message>
@@ -37734,6 +38114,10 @@ If playback stutters, try another.</source>
     <message>
         <source>Transform</source>
         <translation>Трансформация</translation>
+    </message>
+    <message>
+        <source>Light</source>
+        <translation type="unfinished">Свет</translation>
     </message>
     <message>
         <source>Adjustment</source>
@@ -37945,6 +38329,10 @@ If playback stutters, try another.</source>
         <translation>КАМ</translation>
     </message>
     <message>
+        <source>L</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>TF</source>
         <translation>TF</translation>
     </message>
@@ -37975,6 +38363,10 @@ If playback stutters, try another.</source>
     <message>
         <source>Camera</source>
         <translation>Камера</translation>
+    </message>
+    <message>
+        <source>Light</source>
+        <translation type="unfinished">Свет</translation>
     </message>
     <message>
         <source>Transform</source>
@@ -38336,6 +38728,14 @@ If playback stutters, try another.</source>
     <message>
         <source>Turn transform off</source>
         <translation>Выключить трансформацию</translation>
+    </message>
+    <message>
+        <source>Turn light on</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Turn light off</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Turn adjustment on</source>
@@ -39093,6 +39493,10 @@ If playback stutters, try another.</source>
         <translation>У камеры нет собственной трансформации. Положение, поворот и зум находятся на панели «Камера».</translation>
     </message>
     <message>
+        <source>A light has no transform of its own. Position, target and rotation are in the Light panel.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>This clip is flat. Make it a 3D layer to rotate it and move it in depth.</source>
         <translation>Этот клип плоский. Сделайте его 3D-слоем, чтобы вращать и перемещать его по глубине.</translation>
     </message>
@@ -39567,6 +39971,10 @@ If playback stutters, try another.</source>
         <translation>Трансформация</translation>
     </message>
     <message>
+        <source>Light</source>
+        <translation type="unfinished">Свет</translation>
+    </message>
+    <message>
         <source>Audio</source>
         <translation>Аудио</translation>
     </message>
@@ -39676,6 +40084,14 @@ If playback stutters, try another.</source>
     <message>
         <source>Free</source>
         <translation>Произвольно</translation>
+    </message>
+    <message>
+        <source>Move light</source>
+        <translation type="unfinished">Переместить свет</translation>
+    </message>
+    <message>
+        <source>Rotate light</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Move clip in 3D</source>
@@ -41559,6 +41975,10 @@ If playback stutters, try another.</source>
     <message>
         <source>3D Scene Inspector</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Light</source>
+        <translation type="unfinished">Свет</translation>
     </message>
     <message>
         <source>Stabilization</source>
