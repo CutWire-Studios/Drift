@@ -767,6 +767,11 @@ void ProjectFileController::runBundleSave(const QUrl &url, const std::optional<P
     if (adopt) {
         capture->request.projectId = adopt->id;
         capture->request.title = adopt->name;
+        // The document inside the file too: it is what a load takes the id and name from.
+        auto copy = std::make_shared<drift::Project>(*capture->project);
+        copy->setId(adopt->id);
+        copy->setName(adopt->name);
+        capture->project = std::move(copy);
     }
 
     // A project that arrived as a package keeps its media inside it (see captureSave), so a plain
@@ -905,7 +910,7 @@ void ProjectFileController::runBundleSave(const QUrl &url, const std::optional<P
                     relocatePackages();
                     addRecentProject(location);
                     queueSaveThumbnail(location);
-                    landWrite(*capture, adopt);
+                    landWrite(*capture);
                     emit projectMetadataChanged();
                 }
                 if (historyDropped)
@@ -1167,7 +1172,7 @@ void ProjectFileController::packageProject(const QUrl &url)
                     rememberEmbeddedSources(media);
                     setCurrentProjectPath(location);
                     relocatePackages();
-                    landWrite(*capture, std::nullopt);
+                    landWrite(*capture);
                     emit projectMetadataChanged();
                 }
                 m_app->setLastMessage(tr("Shareable copy ready"), QStringLiteral("success"));
@@ -2286,17 +2291,11 @@ void ProjectFileController::removeRecentProject(const QString &path)
     emit recentProjectsChanged();
 }
 
-void ProjectFileController::landWrite(const SaveCapture &capture, const std::optional<ProjectIdentity> &adopt)
+void ProjectFileController::landWrite(const SaveCapture &capture)
 {
     // The baseline follows the file even when edits came in during the write: those are what is
-    // unsaved now, not what the file holds. Save As wrote the copy's identity into the file.
-    std::shared_ptr<const drift::Project> written = capture.project;
-    if (written && adopt) {
-        auto renamed = std::make_shared<drift::Project>(*written);
-        renamed->setId(adopt->id);
-        renamed->setName(adopt->name);
-        written = renamed;
-    }
+    // unsaved now, not what the file holds.
+    const std::shared_ptr<const drift::Project> &written = capture.project;
     if (m_dirtyRevision != capture.dirtyRevision) {
         if (written)
             m_savedProject = written;

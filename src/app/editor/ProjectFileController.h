@@ -531,7 +531,7 @@ private:
     std::shared_ptr<const drift::Project> m_savedProject;
     // A save or package landed: the file now holds `written`; the project is clean only if
     // nothing changed since it was captured.
-    void landWrite(const SaveCapture &capture, const std::optional<ProjectIdentity> &adopt);
+    void landWrite(const SaveCapture &capture);
     // Clean, with `baseline` as what the file holds.
     void markClean(std::shared_ptr<const drift::Project> baseline);
     // Bumped by every setDirty(true). A save records it when it captures the document and only

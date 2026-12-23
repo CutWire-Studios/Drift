@@ -85,6 +85,7 @@ private slots:
     void missingPackageStaysMissing();
     void sameIdInTwoProjects();
     void packagesFollowSaves();
+    void saveAsCopyOpensAsItsOwnProject();
     void crashRecoveryKeepsPackages();
     void editsLeaveTheLibraryAlone();
     void twoInstancesKeepTheirOwnPackages();
@@ -358,6 +359,38 @@ void TestProjectPackages::packagesFollowSaves()
     QCOMPARE(app.projectFile()->packagesRoot(), unsavedRoot);
     QVERIFY(!proceduralForId(QStringLiteral("user.box")).packageDir.isEmpty());
     QVERIFY(!QFileInfo::exists(unsavedRoot + QStringLiteral("/box/notes.glsl")));
+}
+
+// The copy's file has to name the copy: opened under the original's id it would take over the
+// original's folder, packages included.
+void TestProjectPackages::saveAsCopyOpensAsItsOwnProject()
+{
+    const QString original = m_tmp.filePath(QStringLiteral("wedding.drift"));
+    const QString copy = m_tmp.filePath(QStringLiteral("wedding-short.drift"));
+    QVERIFY(writePackage(library(QStringLiteral("box")), QStringLiteral("user.box"), kRed));
+    reloadProceduralCatalog();
+    AssetLibrary assets;
+    AppController app(&assets);
+    QVERIFY(app.addProceduralClip(QStringLiteral("user.box"), -1, 0.0, {}).ok);
+    app.projectFile()->setProjectName(QStringLiteral("Wedding"));
+    QVERIFY(save(app, original));
+    const QString originalId = app.project()->id();
+    const QString originalRoot = app.projectFile()->packagesRoot();
+
+    app.projectFile()->saveProjectAs(QUrl::fromLocalFile(copy));
+    app.projectFile()->waitForSave();
+    const QString copyId = app.project()->id();
+    QVERIFY(copyId != originalId);
+    QVERIFY(!app.projectFile()->hasUnsavedChanges());
+
+    // Only in the original's folder, as an unsaved package edit there would be.
+    QVERIFY(writeFile(originalRoot + QStringLiteral("/box/notes.txt"), "original"));
+    app.projectFile()->newProject();
+    QVERIFY(load(app, copy));
+    QCOMPARE(app.project()->id(), copyId);
+    QCOMPARE(app.projectFile()->projectName(), QStringLiteral("wedding-short"));
+    QVERIFY(app.projectFile()->packagesRoot() != originalRoot);
+    QCOMPARE(readAll(originalRoot + QStringLiteral("/box/notes.txt")), QByteArray("original"));
 }
 
 void TestProjectPackages::crashRecoveryKeepsPackages()
