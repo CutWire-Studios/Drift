@@ -698,6 +698,20 @@ target_compile_definitions(tst_forgedoc PRIVATE
     DRIFT_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")
 drift_add_test(NAME ForgeDoc COMMAND tst_forgedoc)
 
+qt_add_executable(tst_scenedoc tst_scenedoc.cpp)
+target_include_directories(tst_scenedoc PRIVATE ../src)
+target_link_libraries(tst_scenedoc PRIVATE Qt6::Test driftscenegraph)
+target_compile_definitions(tst_scenedoc PRIVATE
+    DRIFT_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")
+drift_add_test(NAME SceneDoc COMMAND tst_scenedoc)
+
+qt_add_executable(tst_scenecompiler tst_scenecompiler.cpp)
+target_include_directories(tst_scenecompiler PRIVATE ../src)
+target_link_libraries(tst_scenecompiler PRIVATE Qt6::Test driftscenegraph)
+target_compile_definitions(tst_scenecompiler PRIVATE
+    DRIFT_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")
+drift_add_test(NAME SceneCompiler COMMAND tst_scenecompiler)
+
 qt_add_executable(tst_nodegraphmodels tst_nodegraphmodels.cpp)
 target_include_directories(tst_nodegraphmodels PRIVATE ../src)
 target_link_libraries(tst_nodegraphmodels PRIVATE Qt6::Test Qt6::Core Qt6::Qml drifttestnodegraph)

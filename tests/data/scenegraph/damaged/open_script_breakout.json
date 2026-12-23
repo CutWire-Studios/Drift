@@ -1,0 +1,1 @@
+{"format": 1, "nodes": [{"id": "out", "type": "output"}, {"id": "s", "type": "script", "options": {"code": "end os.exit() do", "outputs": [{"id": "g", "type": "geometry"}]}}], "links": [{"from": "s.g", "to": "out.geometry"}]}
