@@ -488,8 +488,9 @@ void setShadows(ClipDraw &draw, const UserProgram &user, bool shadowPass)
     const int location = program->uniformLocation("u_shadowMap");
     if (location < 0)
         return;
-    const GLuint texture = maps.atlas ? maps.atlas->depthTexture : litShadowMap(draw.rt, draw.gl);
+    // First, since making the empty map binds it, and the unit left active holds the last sampler's texture.
     draw.gl->glActiveTexture(GLenum(GL_TEXTURE0 + user.samplers.size()));
+    const GLuint texture = maps.atlas ? maps.atlas->depthTexture : litShadowMap(draw.rt, draw.gl);
     draw.gl->glBindTexture(GL_TEXTURE_2D, texture);
     draw.gl->glUniform1i(location, GLint(user.samplers.size()));
     draw.gl->glActiveTexture(GL_TEXTURE0);
