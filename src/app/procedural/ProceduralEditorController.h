@@ -87,8 +87,11 @@ class ProceduralEditorController : public QObject
     Q_PROPERTY(QString packageName READ packageName NOTIFY packageChanged FINAL)
     // Bundled and addon packages open for reading only; Duplicate makes an editable copy.
     Q_PROPERTY(bool readOnly READ readOnly NOTIFY packageChanged FINAL)
+    // The scene graph writes the package's main.lua and its parameters, so they cannot be edited here.
+    Q_PROPERTY(bool graphScene READ graphScene NOTIFY packageChanged FINAL)
     Q_PROPERTY(bool dirty READ dirty NOTIFY dirtyChanged FINAL)
-    // procedural.json, main.lua, then the shaders and .glsl files by name.
+    // procedural.json, main.lua, then the shaders and .glsl files by name. Not scene.json, which is
+    // kept among the drafts only so that a duplicate has it.
     Q_PROPERTY(QStringList fileNames READ fileNames NOTIFY packageChanged FINAL)
     // The package's images and models. They are written at once, not drafted.
     Q_PROPERTY(QList<ProceduralAssetRow> assets READ assets NOTIFY assetsChanged FINAL)
@@ -101,6 +104,7 @@ public:
     QString packageId() const { return m_id; }
     QString packageName() const { return m_name; }
     bool readOnly() const { return !m_id.isEmpty() && !m_user; }
+    bool graphScene() const { return m_graph; }
     bool dirty() const;
     QStringList fileNames() const;
     QList<ProceduralAssetRow> assets() const { return m_assets; }
@@ -163,6 +167,7 @@ private:
     QString m_id;
     QString m_name;
     bool m_user = false;
+    bool m_graph = false;
     QMap<QString, QString> m_original;
     QMap<QString, QString> m_drafts;
     QList<ProceduralAssetRow> m_assets;

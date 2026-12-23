@@ -18,6 +18,8 @@
 #include <QRegularExpression>
 #include <QStandardPaths>
 
+#include <algorithm>
+
 namespace drift {
 namespace {
 
@@ -39,8 +41,8 @@ bool validTextName(const QString &name)
 {
     const QString suffix = QFileInfo(name).suffix().toLower();
     return bareName(name)
-        && (name == QLatin1String("main.lua") || suffix == QLatin1String("vert") || suffix == QLatin1String("frag")
-            || suffix == QLatin1String("glsl"));
+        && (name == QLatin1String("main.lua") || name == ProceduralSceneFile::fileName()
+            || suffix == QLatin1String("vert") || suffix == QLatin1String("frag") || suffix == QLatin1String("glsl"));
 }
 
 bool validAssetName(const QString &name)
@@ -79,6 +81,43 @@ bool checkAssets(const QMap<QString, QString> &assets, ProceduralAuthoringServic
         }
     }
     return true;
+}
+
+// QJsonValue's own comparison tells 1 from 1.0 inside an array or object.
+bool sameJson(const QJsonValue &a, const QJsonValue &b)
+{
+    if (a.isArray() && b.isArray()) {
+        const QJsonArray x = a.toArray();
+        const QJsonArray y = b.toArray();
+        return std::equal(x.begin(), x.end(), y.begin(), y.end(), sameJson);
+    }
+    if (a.isObject() && b.isObject()) {
+        const QJsonObject x = a.toObject();
+        const QJsonObject y = b.toObject();
+        return x.keys() == y.keys()
+            && std::ranges::all_of(x.keys(), [&](const QString &key) { return sameJson(x.value(key), y.value(key)); });
+    }
+    return a == b;
+}
+
+// The part of the change that the scene graph of the package in `dir` owns; empty when there is none.
+QString graphOwned(const QString &dir, const std::optional<QJsonObject> &manifest, const QMap<QString, QString> &files)
+{
+    if (files.contains(ProceduralSceneFile::fileName()))
+        return ProceduralSceneFile::fileName();
+    if (ProceduralSceneFile::state(dir) != ProceduralSceneFile::State::Graph)
+        return {};
+    if (files.contains(QStringLiteral("main.lua")))
+        return QStringLiteral("main.lua");
+    if (!manifest)
+        return {};
+    QFile file(QDir(dir).filePath(QStringLiteral("procedural.json")));
+    const QJsonObject current = file.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(file.readAll()).object() : QJsonObject();
+    for (const QString &key : {QStringLiteral("parameters"), QStringLiteral("texts")}) {
+        if (!sameJson(manifest->value(key), current.value(key)))
+            return QStringLiteral("the manifest's ") + key;
+    }
+    return {};
 }
 
 [[nodiscard]] Expected<> writeFile(const QString &path, const QByteArray &bytes)
@@ -211,7 +250,8 @@ bool stage(const QString &staging, const QString &base, const QString &id, const
     body.insert(QStringLiteral("id"), id);
 
     for (const QString &name : removeFiles) {
-        if ((!validTextName(name) && !validAssetName(name)) || name == QLatin1String("main.lua")) {
+        if ((!validTextName(name) && !validAssetName(name)) || name == QLatin1String("main.lua")
+            || name == ProceduralSceneFile::fileName()) {
             failure(r, "bad_args", QStringLiteral("remove_files: \"%1\" must be a shader, .glsl or asset file name").arg(name));
             return false;
         }
@@ -223,7 +263,13 @@ bool stage(const QString &staging, const QString &base, const QString &id, const
                     QStringLiteral("files: \"%1\" must be main.lua or a bare .vert / .frag / .glsl file name").arg(it.key()));
             return false;
         }
-        if (const auto written = writeFile(QDir(staging).filePath(it.key()), it.value().toUtf8()); !written) {
+        const QByteArray bytes = it.value().toUtf8();
+        if (it.key() == ProceduralSceneFile::fileName() && bytes.size() > ProceduralSceneFile::kMaxBytes) {
+            failure(r, "bad_args", QStringLiteral("files: scene.json exceeds the %1 KiB limit")
+                                       .arg(ProceduralSceneFile::kMaxBytes / 1024));
+            return false;
+        }
+        if (const auto written = writeFile(QDir(staging).filePath(it.key()), bytes); !written) {
             failure(r, "io_error", written.error());
             return false;
         }
@@ -539,6 +585,12 @@ ProceduralAuthoringService::Result ProceduralAuthoringService::update(const QStr
                 QStringLiteral("%1 ships with Drift or an add-on; fork it with create_procedural instead").arg(id));
         return r;
     }
+    if (const QString owned = graphOwned(dir, manifest, files); !owned.isEmpty()) {
+        failure(&r, "graph_scene",
+                QStringLiteral("%1 of %2 comes from its scene graph: use scene_graph_update to change the graph, or "
+                               "scene_to_script to turn it into a plain script first").arg(owned, id));
+        return r;
+    }
     // A library package is changed in the project alone: the library copy is other projects' too.
     const QString folder = ProceduralPackageStore::folderFor(installRoot(), id, QFileInfo(QDir::cleanPath(dir)).fileName());
     return install(id, folder, QDir::cleanPath(dir), manifest, files, removeFiles, assets, canvas, false);
@@ -576,11 +628,14 @@ ProceduralAuthoringService::Source ProceduralAuthoringService::getSource(const Q
         if (!validTextName(info.fileName()))
             continue;
         QFile f(info.absoluteFilePath());
+        if (info.fileName() == ProceduralSceneFile::fileName() && info.size() > ProceduralSceneFile::kMaxBytes)
+            continue;
         if (f.open(QIODevice::ReadOnly))
             s.files.insert(info.fileName(), QString::fromUtf8(f.readAll()));
     }
     s.assets = proceduralForId(id).assetFiles;
     s.user = isUserDir(dir);
+    s.state = ProceduralSceneFile::state(dir);
     s.ok = true;
     return s;
 }

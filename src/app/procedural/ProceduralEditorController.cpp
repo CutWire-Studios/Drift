@@ -108,7 +108,7 @@ QStringList ProceduralEditorController::fileNames() const
         return {};
     QStringList names{QString::fromLatin1(kManifest), QStringLiteral("main.lua")};
     for (auto it = m_drafts.cbegin(); it != m_drafts.cend(); ++it) {
-        if (!names.contains(it.key()))
+        if (!names.contains(it.key()) && it.key() != ProceduralSceneFile::fileName())
             names.append(it.key());
     }
     return names;
@@ -143,6 +143,7 @@ bool ProceduralEditorController::loadSource(const QString &id)
     }
     m_id = id;
     m_user = source.user;
+    m_graph = source.state == ProceduralSceneFile::State::Graph;
     m_name = source.manifest.value(QStringLiteral("displayName")).toString();
     if (m_name.isEmpty())
         m_name = id;
@@ -187,6 +188,7 @@ void ProceduralEditorController::close()
     m_id.clear();
     m_name.clear();
     m_user = false;
+    m_graph = false;
     m_original.clear();
     m_drafts.clear();
     setAssets({});
@@ -201,7 +203,8 @@ QString ProceduralEditorController::text(const QString &file) const
 
 void ProceduralEditorController::setText(const QString &file, const QString &text)
 {
-    if (readOnly() || !m_drafts.contains(file) || m_drafts.value(file) == text)
+    if (readOnly() || !m_drafts.contains(file) || m_drafts.value(file) == text
+        || (m_graph && file == QLatin1String("main.lua")) || file == ProceduralSceneFile::fileName())
         return;
     const bool wasDirty = dirty();
     m_drafts[file] = text;
@@ -258,7 +261,8 @@ void ProceduralEditorController::report(const QString &title, const ProceduralAu
                 .arg(stats.value(QStringLiteral("instanceCount")).toInt())
                 .arg(qRound(stats.value(QStringLiteral("elapsedMs")).toDouble())));
     } else {
-        log(QStringLiteral("error"), tr("%1 failed: %2").arg(title, r.message));
+        log(QStringLiteral("error"), tr("%1 failed: %2").arg(title, r.code == QLatin1String("graph_scene")
+                ? tr("The parameters of this scene come from its scene graph and cannot be changed here") : r.message));
     }
     for (const QString &error : r.errors)
         log(QStringLiteral("error"), error);
