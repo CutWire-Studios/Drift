@@ -603,6 +603,12 @@ private slots:
             QSKIP("glslangValidator is not installed");
         const QString log = validated(validator, pair->vert, pair->frag);
         QVERIFY2(log.isEmpty(), qPrintable(log));
+        // As a draw that Light clips reach compiles it.
+        const auto sceneLit = [](QString source) {
+            return source.insert(source.indexOf('\n') + 1, QStringLiteral("#define %1 1\n").arg(ProceduralIncludes::kSceneLightsMarker));
+        };
+        const QString litLog = validated(validator, sceneLit(pair->vert), sceneLit(pair->frag));
+        QVERIFY2(litLog.isEmpty(), qPrintable(litLog));
     }
 
     void lightingIncludeInAPackageShader()

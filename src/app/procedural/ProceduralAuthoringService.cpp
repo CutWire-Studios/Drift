@@ -324,9 +324,9 @@ bool mayRun(const QString &id, const QString &packageDir, ProceduralAuthoringSer
     return false;
 }
 
-// Loader and assets, then the Lua at t = 0 with default params and camera, then every shader pair. Each stage
-// reports into `r` even when an earlier one failed, so one round trip shows all the problems. Returns the
-// package's contentHash.
+// Loader and assets, then the Lua at t = 0 with default params and camera, then every shader pair, as it is
+// and as Light clips need it. Each stage reports into `r` even when an earlier one failed, so one round trip
+// shows all the problems. Returns the package's contentHash.
 QString validate(const QString &dir, QSize canvas, ProceduralAuthoringService::Result *r)
 {
     QString error;
@@ -368,15 +368,21 @@ QString validate(const QString &dir, QSize canvas, ProceduralAuthoringService::R
         if (glAvailable) {
             QString log;
             bool built = false;
+            bool plain = false;
             drift::gl::runtime().exec([&] {
-                built = drift::gl::runtime().compileUserProgram(pkg.sourceHash, it.key(), it.value().vert,
+                plain = drift::gl::runtime().compileUserProgram(pkg.sourceHash, it.key(), it.value().vert,
                                                                 it.value().frag, &log) != nullptr;
+                built = plain
+                        && drift::gl::runtime().compileUserProgram(pkg.sourceHash, it.key(), it.value().vert,
+                                                                   it.value().frag, &log, /*sceneLit=*/true)
+                               != nullptr;
             });
             report.compiled = built;
             report.log = ProceduralAuthoringService::namedShaderLog(log, it.key(), it.value());
             if (!built) {
                 compileFailed = true;
-                r->errors << QStringLiteral("%1: %2").arg(it.key(), report.log.trimmed());
+                const QString what = plain ? it.key() + QStringLiteral(" with scene lights") : it.key();
+                r->errors << QStringLiteral("%1: %2").arg(what, report.log.trimmed());
             }
         }
         r->shaders.append(report);

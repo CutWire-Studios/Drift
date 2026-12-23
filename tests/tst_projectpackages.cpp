@@ -135,6 +135,7 @@ private slots:
     void acceptedSceneCodeStaysAccepted();
     void changedSceneCodeAsksAgain();
     void ownSceneCodeNeverAsks();
+    void importChecksTheSceneLitShader();
     void exportsRefuseWaitingScenes();
     void queueRefusesCodeChangedWhileOpen();
     void sceneCodeNoticeFollowsTheOpenProject();
@@ -979,6 +980,30 @@ void TestProjectPackages::ownSceneCodeNeverAsks()
     QVERIFY(writePackage(library(QStringLiteral("box")), QStringLiteral("user.box"), kGreen));
     reloadProceduralCatalog();
     QVERIFY(!proceduralForId(QStringLiteral("user.box")).codeWithheld);
+}
+
+void TestProjectPackages::importChecksTheSceneLitShader()
+{
+    if (!GpuCompositor::isAvailable())
+        QSKIP("OpenGL offscreen context unavailable");
+    using Service = drift::ProceduralAuthoringService;
+    const auto created = [](const QString &slug, const QString &insert) {
+        const QMap<QString, QString> files{
+            {QStringLiteral("main.lua"), QStringLiteral("scene:add(geo.box(200, 200, 4), 'main')\n")},
+            {QStringLiteral("main.vert"), QString::fromLatin1(kVert)},
+            {QStringLiteral("main.frag"),
+             QStringLiteral("#version 330 core\n#include <drift/lighting.glsl>\n%1\nout vec4 fragColor;\n"
+                            "void main() { vec3 d, s; driftLights(vec3(0.0), vec3(0.0, 0.0, -1.0), vec3(0.0, 0.0, -1.0), vec3(0.04), 0.5, d, s);\n"
+                            "fragColor = vec4(d + s, 1.0); }\n").arg(insert)}};
+        return Service::create(slug, {{QStringLiteral("displayName"), slug}}, files);
+    };
+    const auto good = created(QStringLiteral("lit"), QString());
+    QVERIFY2(good.ok, qPrintable(good.message));
+    // Only the variant that Light clips use is broken.
+    const auto broken = created(QStringLiteral("brokenlit"), QStringLiteral("#ifdef DRIFT_SCENE_LIGHTS\nnonsense\n#endif"));
+    QVERIFY(!broken.ok);
+    QVERIFY2(broken.errors.join(QLatin1Char('\n')).startsWith(QStringLiteral("main with scene lights: ")),
+             qPrintable(broken.errors.join(QLatin1Char('\n'))));
 }
 
 void TestProjectPackages::exportsRefuseWaitingScenes()
