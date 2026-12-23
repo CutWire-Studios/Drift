@@ -327,7 +327,7 @@ Ops read their arguments strictly. The JSON Schema that `catalog`, `toolbox` and
 | `shapes` | Builtin shapes, stickers, emoji |
 | `motion` | Lottie animations and SVG drawings as vector clips: add, inspect, swap the document, re-theme through slots or the `svg.*` element overrides |
 | `model3d` | 3D models (glTF binary `.glb`) as model clips: add, inspect, pick the animation, pose and light them — see [3D models](#3d-models) |
-| `procedural` | Lua-built 3D scenes with built-in materials (`list_material_presets`) or your own GLSL shaders: guide, write packages into My Procedurals, evaluate, place, keyframe `proc.<key>` — see [Procedural 3D](#procedural-3d) |
+| `procedural` | 3D scenes built from nodes (`list_scene_nodes`, `scene_graph_update`, see [Scene graph](#scene-graph)) or from Lua, with built-in materials (`list_material_presets`) or your own GLSL shaders: guide, write packages into My Procedurals, evaluate, place, keyframe `proc.<key>` — see [Procedural 3D](#procedural-3d) |
 | `subtitles` | Subtitle clips, cues, import/export, Whisper generation |
 | `effects` | Video/audio effects, transitions, templates, effect clipboard, writing new ones into My Effects — see [Custom effects](#custom-effects) |
 | `project` | Open/new/save/package, canvas, background, metadata, export |
@@ -952,6 +952,71 @@ Lua API and the shader contract are in [procedural.md](procedural.md), which is 
    `overwrite:true`. `add_procedural` copies a library package into the project.
 
 Create, update, delete and saving to the library are not undoable. A procedural clip is always a 3D layer, as a model clip is: `set_transform({layer3d:true})` is a no-op and `layer3d:false` is an error.
+
+#### Scene graph
+
+The same scenes without code: a graph of nodes, from which Drift writes `main.lua` and the parameters. The package
+is placed, animated, saved and shared like any other.
+
+1. `list_scene_nodes({type?, category?})` returns `{nodes:[{type, label, category, description}], conversions}`; with
+   `type` or `category` (`values`, `geometry`, `materials`, `scene`, `script`) each row also has `inputs:[{id, type, default?,
+   min?, max?, soft, integer?, list?, required?, unit?}]`, `outputs:[{id, type}]` and `options:[{id, kind, default?, choices?}]`.
+   Outputs connect to inputs of the same type, or as in `conversions:[[from, to]]`.
+2. `scene_graph_update({id | create:{slug, name?, start?}, ops, revision?, dry_run?})` applies 1 to 500 ops in order, all or none:
+
+   | `op` | Fields |
+   | :- | :- |
+   | `add` | `type`, `node?` (the id to use), `title?`, `inputs?`, `options?`, `x?`, `y?` |
+   | `set` | `node`, `inputs?`, `options?`, `title?`, `force?`; a `null` value puts the default back |
+   | `remove` | `node`, `force?` |
+   | `connect` | `from`, `to` (both `node.socket`), `index?` for a list input. Replaces the wire of a single input |
+   | `disconnect` | `to`, `from?` for one wire of a list input |
+   | `expose` | `input` (`node.input`, or `node.input.x` for one number of a vector), `key?`, `label?`, `min?`, `max?`, `step?`, `group?`. On an exposed input it edits the entry |
+   | `unexpose` | `key`, `force?` |
+   | `move` | `node`, `x`, `y` |
+
+   A field that the op does not take fails `bad_args`. Everything drawn has to reach the Output node, whose id is `out`.
+   `create` makes `user.<slug>` in the project with only that node, or with a turning sphere for `start: "default"`; `ops` is
+   optional then, and a batch with a mistake leaves no package behind. Returns `{id, revision, created, exposed_keys, published,
+   errors:[{node?, input?, code, message, line?}], warnings, stats?}` once the files are written.
+
+   **A graph that applies but does not run** (a script error, a missing file, over budget) returns `ok:true, published:false` with
+   its errors. It is saved, and clips go on showing the last version that worked, so a scene can be built or repaired in steps.
+   `dry_run:true` returns `runs` instead and changes nothing; with `create` the graph is checked but not run.
+3. `scene_graph_get({id | clip, nodes?, lua?})` returns `{id, name, revision, state, scope, uses, published, nodes, links, exposed,
+   errors, warnings, reason?, lua?}`, the lists in the form of `scene.json`: a value at its default is left out. `nodes` limits the
+   reply to some nodes with their links and exposed inputs. `state` is `script` without a graph, and `changed_outside` when the files
+   were edited by hand, are damaged or come from a newer Drift; `reason` says which. Then the scene is not editable as a graph until
+   the user restores it in Drift or it becomes a script.
+4. `scene_to_script({id})` deletes the graph and keeps `main.lua`, which `update_procedural` can edit from then on.
+   There is no way back.
+
+A failed call has `error`, `detail` and, when one op is to blame, `op`, its index. Codes: `bad_args`, `not_found`, `unknown_type`,
+`type_mismatch`, `cycle`, `limit`, `in_use` (clips have keyframes or values of their own for a parameter that would go; `force:true`
+on the op takes it away, and the clips keep the unused data), `exists`, `conflict` (the graph is no longer at `revision`; the reply has
+the current one), `script_scene`, `changed_outside`, `untrusted_scene_code` (the package came with the project and the user has not
+allowed its code to run) and `io_error`.
+
+An edit changes every clip that uses the package (`uses`). A library or add-on package is copied into the project first. These ops are
+not part of the project's undo; when the user has the graph open, an update is one step of the graph's own undo. `revision` counts
+edits since Drift started and is not saved.
+
+```json
+{"op": "scene_graph_update", "args": {"create": {"slug": "ball", "name": "Ball"}, "ops": [
+  {"op": "add", "type": "time", "node": "clock", "inputs": {"speed": 60}},
+  {"op": "add", "type": "vector", "node": "turn"},
+  {"op": "add", "type": "box", "node": "box"},
+  {"op": "add", "type": "transform", "node": "spin"},
+  {"op": "add", "type": "environment", "node": "sky"},
+  {"op": "connect", "from": "clock.time", "to": "turn.y"},
+  {"op": "connect", "from": "box.geometry", "to": "spin.geometry"},
+  {"op": "connect", "from": "turn.vector", "to": "spin.rotate"},
+  {"op": "connect", "from": "spin.geometry", "to": "out.geometry"},
+  {"op": "connect", "from": "sky.environment", "to": "out.environment"},
+  {"op": "expose", "input": "clock.speed", "key": "speed", "label": "Speed", "min": 0, "max": 360}]}}
+```
+
+Then `add_procedural({id: "user.ball"})`, and `set_keyframe` on `proc.speed`.
 
 ### Generators and scripted text
 

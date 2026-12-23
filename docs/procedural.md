@@ -76,6 +76,10 @@ A package with a `scene.json` was built from nodes: Drift writes `main.lua` and 
 | `graph` | the graph made `main.lua`. The code editor shows the script read-only, and `update_procedural` refuses `main.lua`, `parameters` and `texts` with `graph_scene`; an edit would be lost with the next change of the graph. Shaders, assets and the rest of the manifest stay editable |
 | `changed_outside` | `main.lua` was edited by something other than Drift, or `scene.json` cannot be read. The scene draws what `main.lua` says and is edited as a script; `scene.json` is left as it is |
 
+An edit of the graph shows in the preview at once and is written to the files a moment later, and in any case before the project is saved, exported or closed. A graph that does not run is kept in `scene.json` while `main.lua` stays at the last version that worked. When the files turn out to have been edited by something else, the edit on disk is kept: Drift never overwrites it unless you restore the script from the graph. Converting to a script deletes `scene.json` and keeps `main.lua`.
+
+Tools build graphs with `list_scene_nodes`, `scene_graph_update`, `scene_graph_get` and `scene_to_script`; see [MCP.md](MCP.md#scene-graph).
+
 Line endings do not count as a change. `scene.json` is not used for drawing. It goes wherever the package goes: copies, the library, project files and render farm jobs.
 
 ## Where packages live
@@ -1238,6 +1242,8 @@ void main()
 `tint` is the manifest colour parameter (bound as a `vec3`); `shininess` comes from the uniforms table in `scene:add`. This script never reads `camera`, so it is evaluated once per time value regardless of camera moves.
 
 ## MCP workflow
+
+For a scene made of ordinary shapes, materials and lights the scene graph needs no Lua: `list_scene_nodes`, then `scene_graph_update` with `create` (see [Scenes made with the scene graph](#scenes-made-with-the-scene-graph)). To write the code yourself:
 
 1. `procedural_authoring_guide` returns this file, `list_material_presets` the built-in materials and presets with their values.
 2. `create_procedural({slug, manifest, files})` with `files` = `{"main.lua": ..., "<name>.vert": ..., "<name>.frag": ..., "<file>.glsl": ...}` (`main.lua` alone is enough with built-in materials) and optionally `assets` = `{"hull.png": "/absolute/path"}` (images and `.glb`, copied into the package). The package is parsed, its assets are decoded, `main.lua` is run at `t = 0` with default parameters and camera, and every shader pair is compiled on the GL thread, all before anything is installed. The reply has `stats` (counts, `elapsedMs`), `log` (your `print` output), `shaders` (`{name: {ok, log}}`) and, on failure, `error` (`bad_args`, `bad_manifest`, `bad_asset` for an image or model that cannot be read, `lua_error`, `shader_compile_failed`) and `errors[]`, with driver logs prefixed by the shader name. Nothing is installed on failure. When OpenGL is unavailable the shaders are not compiled and `shaderCheck` is `"skipped"`.
