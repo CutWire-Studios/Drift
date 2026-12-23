@@ -86,6 +86,7 @@ private slots:
     void sameIdInTwoProjects();
     void packagesFollowSaves();
     void saveAsCopyOpensAsItsOwnProject();
+    void undoAfterSaveAsKeepsTheCopy();
     void crashRecoveryKeepsPackages();
     void editsLeaveTheLibraryAlone();
     void twoInstancesKeepTheirOwnPackages();
@@ -391,6 +392,33 @@ void TestProjectPackages::saveAsCopyOpensAsItsOwnProject()
     QCOMPARE(app.projectFile()->projectName(), QStringLiteral("wedding-short"));
     QVERIFY(app.projectFile()->packagesRoot() != originalRoot);
     QCOMPARE(readAll(originalRoot + QStringLiteral("/box/notes.txt")), QByteArray("original"));
+}
+
+void TestProjectPackages::undoAfterSaveAsKeepsTheCopy()
+{
+    const QString original = m_tmp.filePath(QStringLiteral("undo.drift"));
+    const QString copy = m_tmp.filePath(QStringLiteral("undo-copy.drift"));
+    AssetLibrary assets;
+    AppController app(&assets);
+    app.addBookmark(1.0, QStringLiteral("One"));
+    app.addBookmark(2.0, QStringLiteral("Two"));
+    QVERIFY(save(app, original));
+    const QString originalId = app.project()->id();
+    app.projectFile()->saveProjectAs(QUrl::fromLocalFile(copy));
+    app.projectFile()->waitForSave();
+    const QString copyId = app.project()->id();
+    QVERIFY(copyId != originalId);
+
+    app.undo();
+    QCOMPARE(app.bookmarks().size(), 1);
+    QCOMPARE(app.project()->id(), copyId);
+    QVERIFY(save(app, copy));
+    const auto manifest = drift::bundle::readManifest(copy);
+    QVERIFY(manifest.has_value());
+    QCOMPARE(manifest->projectId, copyId);
+    app.redo();
+    QCOMPARE(app.bookmarks().size(), 2);
+    QCOMPARE(app.project()->id(), copyId);
 }
 
 void TestProjectPackages::crashRecoveryKeepsPackages()

@@ -2083,10 +2083,12 @@ void ProjectFileController::applyFolderProject(drift::Project project, bool guid
                                                const QString &label)
 {
     const drift::Project before = m_app->m_project;
+    const QString id = project.id();
     const auto transcripts = project.transcripts();
-    // The command's redo() assigns the snapshot, which keeps the live transcripts rather than the
-    // new project's, so those are put back afterwards.
+    // The command's redo() assigns the snapshot, which keeps the live id and transcripts rather than
+    // the new project's, so those are put back afterwards.
     m_app->m_undoStack.push(new drift::ProjectSnapshotCommand(&m_app->m_project, before, std::move(project), label));
+    m_app->m_project.setId(id);
     m_app->m_project.setTranscripts(transcripts);
     adoptUsedPackages(m_app->m_project);
 
