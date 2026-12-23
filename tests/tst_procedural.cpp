@@ -812,7 +812,13 @@ private slots:
         expectError("scene:light{type = 'spot', shadow = {center = {0,0,0}, extent = 4}}", "directional");
         ProceduralBudgets b = ProceduralBudgets::forPlatform();
         b.maxShadowLights = 1;
-        expectError("for i = 1, 2 do scene:light{type = 'spot', shadow = true} end", "shadow light budget", b);
+        const ProceduralScene over = run("for i = 1, 3 do scene:light{type = 'spot', shadow = i ~= 2} end", b);
+        QVERIFY2(over.ok(), qPrintable(errorsOf(over)));
+        QCOMPARE(over.lights.size(), size_t(3));
+        QVERIFY(over.lights[0].shadow.enabled && !over.lights[1].shadow.enabled && !over.lights[2].shadow.enabled);
+        QCOMPARE(over.log.size(), size_t(1));
+        QVERIFY(QString::fromStdString(over.log[0]).startsWith("warning: 2 lights ask for shadows"));
+        QVERIFY(s.log.empty());
     }
 
     void packageModels()

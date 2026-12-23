@@ -207,7 +207,7 @@ Going over a budget gives an error scene: the clip renders nothing, and the erro
 | Android | 300,000 | 30,000 | 24 MB | 4 | 64 MiB | 2 |
 | wasm | 150,000 | 15,000 | 24 MB | 4 | 64 MiB | 2 |
 
-- Target memory counts, at project size times `scale` (or `size`), 4 bytes a pixel for `rgba8`, 8 for `rgba16f`, plus 4 for depth. One target or shadow light too many is a script error for the whole clip.
+- Target memory counts, at project size times `scale` (or `size`), 4 bytes a pixel for `rgba8`, 8 for `rgba16f`, plus 4 for depth. One target too many is a script error for the whole clip. Shadow lights past the limit are lit without shadows, in the order of the `scene:light` calls, and the console shows a warning.
 - Vertices and instances are summed over every `scene:add`, so a mesh added twice (say, for a reflection) counts twice. The manifest's `maxVertices` / `maxInstances` can only lower them.
 - Time limit: 250 ms per evaluation in preview, 5 s in export. The check runs every 1000 VM instructions, so the limit cannot be caught with `pcall`. A pathological `string.find` pattern is the one thing it cannot interrupt.
 - Work limit: the elements touched by native operations and `:map` callbacks are counted against a per-frame allowance of 16 times the vertex budget. A loop that creates many individually legal meshes still stops.
@@ -395,7 +395,7 @@ scene:light{type = "directional", dir = {0.3, 1, 0.4},
             shadow = {size = 2048, bias = 0.002, center = {960, 800, 0}, extent = 900}}
 ```
 
-Spot and directional lights only. `shadow` is `true` or a table: `size` (256 to 4096, default 2048), `bias` (default 0.002), and for directional lights `center` with `extent` (half the side of the square covered). At most 4 shadow lights (2 on Android and web); only the first 8 lights of a scene are drawn or shadowed.
+Spot and directional lights only. `shadow` is `true` or a table: `size` (256 to 4096, default 2048), `bias` (default 0.002), and for directional lights `center` with `extent` (half the side of the square covered). At most 4 lights cast shadows (2 on Android and web) and later ones are lit without, so declare the most important first; only the first 8 lights of a scene are drawn or shadowed.
 
 In the shader:
 

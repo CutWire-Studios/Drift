@@ -48,7 +48,7 @@ struct EvalCtx
     std::size_t vertexTotal = 0;
     std::size_t instanceTotal = 0;
     std::size_t targetBytes = 0;
-    int shadowLights = 0;
+    int shadowLights = 0; // asked for, which may be more than the budget allows
     ProceduralCanvas canvas;
     bool cameraRead = false;
     // Declarations are built here and committed whole. A Lua error may longjmp past the call, so
@@ -566,10 +566,10 @@ int sceneLight(lua_State *L)
     if (light.shadow.enabled) {
         if (light.type == ProceduralLight::Type::Point)
             return luaL_error(L, "scene:light: point lights cannot cast shadows");
-        if (ctx->shadowLights >= ctx->budgets->maxShadowLights)
-            budgetFail(L, "shadow light", std::size_t(ctx->shadowLights) + 1,
-                       std::size_t(ctx->budgets->maxShadowLights));
-        ++ctx->shadowLights;
+        // Lit without its shadow rather than an error: the limit is lower on phones and the web, and a
+        // package made on a desktop should still draw there. evaluate() logs the warning.
+        if (++ctx->shadowLights > ctx->budgets->maxShadowLights)
+            light.shadow.enabled = false;
     }
     ctx->out->lights.push_back(light);
     return 0;
@@ -901,6 +901,10 @@ ProceduralScene ProceduralEvaluator::evaluate(const std::string &source, const P
 
         const bool ok = sandbox.run(source, "=main.lua", &error);
         scene.log = sandbox.takeLog();
+        if (ctx.shadowLights > budgets.maxShadowLights) {
+            scene.log.push_back("warning: " + std::to_string(ctx.shadowLights) + " lights ask for shadows and this device draws "
+                                + std::to_string(budgets.maxShadowLights) + "; the later ones are lit without shadows");
+        }
         luaPeak = sandbox.memoryUsed();
         if (ok)
             error = checkReferences(scene, assets.get());
