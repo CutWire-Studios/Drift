@@ -10,6 +10,7 @@
 #include "engine/encode/bake/BakeReader.h"
 #include "engine/encode/bake/BakeWriter.h"
 #include "engine/encode/export/Exporter.h"
+#include "engine/packages/procedurals/ProceduralCatalog.h"
 
 #include <QDir>
 #include <QFile>
@@ -104,6 +105,10 @@ struct BakeController::JobState
         bool fresh = false;
     };
 
+    // The snapshot goes by the pin's id: a 3D scene edited meanwhile must not get into the bake, nor
+    // into the fingerprints taken of it before and after.
+    explicit JobState(const QString &projectId) : scenes(projectId) {}
+    ProceduralCatalogPin scenes;
     std::shared_ptr<const drift::Project> snapshot;
     std::shared_ptr<drift::BakeFile> file;
     QByteArray fingerprint;
@@ -487,11 +492,13 @@ void BakeController::startNext()
     m_app->setPlaying(false);
     recomputeStale();
 
-    auto state = std::make_shared<JobState>();
+    auto state = std::make_shared<JobState>(m_app->m_project.id());
     state->file = m_file;
     state->request = request;
     state->preset = bakeQuality();
-    state->snapshot = std::make_shared<const drift::Project>(m_app->m_project.sequenceView({}).detachedCopy());
+    drift::Project snapshot = m_app->m_project.sequenceView({}).detachedCopy();
+    snapshot.setId(state->scenes.projectId());
+    state->snapshot = std::make_shared<const drift::Project>(std::move(snapshot));
     state->fingerprint = drift::bakeFingerprint(*state->snapshot, request.startFrame, request.endFrame);
     m_activePreIds.clear();
     for (const drift::Bake &bake : m_index->bakes) {
