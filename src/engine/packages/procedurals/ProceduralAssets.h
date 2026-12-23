@@ -9,8 +9,8 @@
 
 #include <memory>
 
-// The decoded side of a package's asset files. Thread-safe; everything is cached by the package's
-// assetHash, so the files are read once, however often the script changes. A failure is cached by
+// The decoded side of a package's asset files and the meshes of its texts. Thread-safe; everything is
+// cached by the package's assetHash, so this is done once, however often the script changes. A failure is cached by
 // sourceHash instead: a file can be missing only because the package is just being replaced.
 namespace drift {
 
@@ -20,7 +20,8 @@ inline constexpr int kMaxProceduralTextureEdge = 2048;
 inline constexpr int kMaxProceduralTextureEdge = 4096;
 #endif
 
-// What geo.model hands the script, one part per glTF primitive. Null for a package without assets.
+// What geo.model and geo.text hand the script, one part per glTF primitive or per role of a text. Null
+// for a package with neither assets nor texts.
 //
 // The vertices are the file's rest pose with node transforms applied (skins and animations are not
 // evaluated), recentred on the origin and scaled so the model is 1 unit wide (its largest side when
@@ -32,7 +33,8 @@ inline constexpr int kMaxProceduralTextureEdge = 4096;
 // decodable images in order.
 std::shared_ptr<const ProceduralAssetSet> proceduralAssetSet(const ProceduralPackage &pkg);
 
-// Why any of the package's asset files could not be loaded; such a file is absent from the set.
+// Why any of the package's asset files or texts could not be loaded or built, or why a text is not in
+// its own font.
 QStringList proceduralAssetErrors(const ProceduralPackage &pkg);
 
 // RGBA8888, longest edge capped at kMaxProceduralTextureEdge. Null for an unknown or unreadable name.

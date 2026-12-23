@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/effects/EffectPreset.h"
+#include "core/text/TextStyle.h"
 
 #include <QByteArray>
 #include <QList>
@@ -32,6 +33,21 @@ struct ProceduralAssetFile
     qint64 size = 0;
 };
 
+// One entry of the manifest's "texts": what geo.text(name) makes a solid of. Lengths are canvas px.
+struct ProceduralText
+{
+    QString name;
+    QString text;
+    QString font = QStringLiteral("Inter");
+    int weight = 700;
+    bool italic = false;
+    double size = 200.0;
+    TextAlign align = TextAlign::Center; // of the lines against each other
+    double depth = 40.0;
+    double bevel = 4.0;
+    int bevelSegments = 3;
+};
+
 struct ProceduralPackage
 {
     QString id;
@@ -49,11 +65,12 @@ struct ProceduralPackage
     // the same wherever and whenever the package was written. What ProceduralTrust remembers. Only set
     // for packages loaded with hashContent.
     QString contentHash;
-    // Hex SHA-256 over what the decoded images and models come from: the folder and each asset file's
-    // name, size and modification time. Keys their cache, so an edit of the script does not decode them
-    // again. Empty for a package without any.
+    // Hex SHA-256 over what the decoded images, models and texts come from: the folder, each asset
+    // file's name, size and modification time, and the manifest's texts. Keys their cache, so an edit of
+    // the script does not build them again. Empty for a package without any.
     QString assetHash;
     QList<ProceduralAssetFile> assetFiles;       // images and models, sorted by name
+    QList<ProceduralText> texts;                 // sorted by name
     std::size_t maxVertices = 0;                 // manifest value clamped to the platform budget
     std::size_t maxInstances = 0;
     QString packageDir;

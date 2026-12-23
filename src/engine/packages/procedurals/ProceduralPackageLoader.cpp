@@ -4,6 +4,7 @@
 #include "engine/packages/GpuPackageParse.h"
 #include "engine/packages/procedurals/ProceduralIncludes.h"
 #include "engine/packages/procedurals/ProceduralSceneFile.h"
+#include "engine/procedural/ProceduralAssetSet.h"
 #include "engine/procedural/ProceduralEvaluator.h"
 #include "engine/procedural/ProceduralMaterials.h"
 
@@ -12,11 +13,15 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonDocument>
 #include <QSet>
 
 #include <algorithm>
+#include <cmath>
 
 using drift::ProceduralPackage;
+using drift::ProceduralText;
 
 namespace {
 
@@ -62,6 +67,115 @@ std::size_t clampLimit(const QVariant &v, std::size_t platform)
     return std::min(static_cast<std::size_t>(limit), platform);
 }
 
+bool hasControlCharacters(const QString &s, QStringView allowed = {})
+{
+    return std::any_of(s.begin(), s.end(), [&](QChar c) {
+        return c.category() == QChar::Other_Control && !allowed.contains(c);
+    });
+}
+
+// The manifest comes from anywhere, and every value here sets how much geometry gets built.
+[[nodiscard]] Expected<QList<ProceduralText>> parseTexts(const QVariant &value)
+{
+    QList<ProceduralText> out;
+    if (!value.isValid())
+        return out;
+    if (value.typeId() != QMetaType::QVariantMap)
+        return std::unexpected(QStringLiteral("\"texts\" must be an object"));
+    const QVariantMap texts = value.toMap();
+    if (texts.size() > drift::kMaxProceduralTexts)
+        return std::unexpected(QStringLiteral("more than %1 texts").arg(drift::kMaxProceduralTexts));
+
+    for (auto entry = texts.begin(); entry != texts.end(); ++entry) {
+        ProceduralText t;
+        t.name = entry.key();
+        if (t.name.isEmpty() || t.name.size() > 64 || hasControlCharacters(t.name))
+            return std::unexpected(QStringLiteral("a text's name must have 1 to 64 characters"));
+        const auto bad = [&t](const QString &what) {
+            return std::unexpected(QStringLiteral("text \"%1\": %2").arg(t.name, what));
+        };
+        if (entry->typeId() != QMetaType::QVariantMap)
+            return bad(QStringLiteral("not an object"));
+        const QVariantMap map = entry->toMap();
+
+        const auto string = [&map](const char *key, QString *into) {
+            const auto it = map.find(QLatin1String(key));
+            if (it == map.end())
+                return true;
+            if (it->typeId() != QMetaType::QString)
+                return false;
+            *into = it->toString();
+            return true;
+        };
+        const auto number = [&map](const char *key, double low, double high, double *into) {
+            const auto it = map.find(QLatin1String(key));
+            if (it == map.end())
+                return true;
+            const int type = it->typeId();
+            if (type != QMetaType::Double && type != QMetaType::LongLong && type != QMetaType::ULongLong)
+                return false;
+            const double n = it->toDouble();
+            if (!std::isfinite(n) || n < low || n > high)
+                return false;
+            *into = n;
+            return true;
+        };
+        const auto integer = [&number](const char *key, int low, int high, int *into) {
+            double n = *into;
+            if (!number(key, low, high, &n) || n != std::floor(n))
+                return false;
+            *into = int(n);
+            return true;
+        };
+        const auto range = [&bad](const char *key, double low, double high) {
+            return bad(QStringLiteral("\"%1\" must be a number from %2 to %3").arg(QLatin1String(key)).arg(low).arg(high));
+        };
+
+        if (!map.contains(QStringLiteral("text")) || !string("text", &t.text))
+            return bad(QStringLiteral("\"text\" must be a string"));
+        t.text.replace(QLatin1String("\r\n"), QLatin1String("\n"));
+        if (t.text.toUcs4().size() > drift::kMaxProceduralTextLength)
+            return bad(QStringLiteral("more than %1 characters").arg(drift::kMaxProceduralTextLength));
+        if (hasControlCharacters(t.text, u"\n\t"))
+            return bad(QStringLiteral("\"text\" has control characters"));
+        if (!string("font", &t.font) || t.font.trimmed().isEmpty() || t.font.size() > drift::kMaxProceduralFontNameLength
+            || hasControlCharacters(t.font))
+            return bad(QStringLiteral("\"font\" must be a font family name"));
+        if (!integer("weight", 1, 1000, &t.weight))
+            return range("weight", 1, 1000);
+        if (const auto it = map.find(QStringLiteral("italic")); it != map.end()) {
+            if (it->typeId() != QMetaType::Bool)
+                return bad(QStringLiteral("\"italic\" must be true or false"));
+            t.italic = it->toBool();
+        }
+        if (!number("size", drift::kMinProceduralTextSize, drift::kMaxProceduralTextSize, &t.size))
+            return range("size", drift::kMinProceduralTextSize, drift::kMaxProceduralTextSize);
+        if (!number("depth", 0, drift::kMaxProceduralTextDepth, &t.depth))
+            return range("depth", 0, drift::kMaxProceduralTextDepth);
+        if (!number("bevel", 0, drift::kMaxProceduralTextBevel, &t.bevel))
+            return range("bevel", 0, drift::kMaxProceduralTextBevel);
+        if (!integer("bevelSegments", 1, drift::kMaxProceduralTextBevelSegments, &t.bevelSegments))
+            return range("bevelSegments", 1, drift::kMaxProceduralTextBevelSegments);
+        QString align = QStringLiteral("center");
+        if (!string("align", &align)
+            || (align != QLatin1String("left") && align != QLatin1String("center") && align != QLatin1String("right")))
+            return bad(QStringLiteral("\"align\" must be left, center or right"));
+        t.align = drift::textAlignFromString(align);
+        out.append(t);
+    }
+    return out;
+}
+
+QByteArray textsStamp(const QList<ProceduralText> &texts)
+{
+    QJsonArray all;
+    for (const ProceduralText &t : texts) {
+        all.append(QJsonArray{t.name, t.text, t.font, t.weight, t.italic, t.size, int(t.align), t.depth, t.bevel,
+                              t.bevelSegments});
+    }
+    return QJsonDocument(all).toJson(QJsonDocument::Compact);
+}
+
 } // namespace
 
 ProceduralPackage ProceduralPackageLoader::loadPackage(const QString &packageDir, QString *errorOut,
@@ -100,6 +214,11 @@ ProceduralPackage ProceduralPackageLoader::loadPackage(const QString &packageDir
                                                              &pkg.parameters, /*gpuBackend=*/true, packageDir);
         !params)
         return fail(pkg, errorOut, params.error());
+
+    auto texts = parseTexts(root.texts);
+    if (!texts)
+        return fail(pkg, errorOut, texts.error());
+    pkg.texts = std::move(*texts);
 
     const drift::ProceduralBudgets budgets = drift::ProceduralBudgets::forPlatform();
     pkg.maxVertices = clampLimit(root.maxVertices, budgets.maxVertices);
@@ -209,8 +328,10 @@ ProceduralPackage ProceduralPackageLoader::loadPackage(const QString &packageDir
                                        .arg(kMaxAssetBytes / (1024 * 1024)));
     }
     pkg.sourceHash = QString::fromLatin1(hash.result().toHex());
+    if (!pkg.texts.isEmpty())
+        feed(assetHash, QStringLiteral("texts"), textsStamp(pkg.texts));
     // Anything else in the manifest that makes an asset is fed to assetHash above, and counted here.
-    if (!pkg.assetFiles.isEmpty())
+    if (!pkg.assetFiles.isEmpty() || !pkg.texts.isEmpty())
         pkg.assetHash = QString::fromLatin1(assetHash.result().toHex());
     if (hashContent) {
         for (const drift::ProceduralAssetFile &asset : std::as_const(pkg.assetFiles)) {
