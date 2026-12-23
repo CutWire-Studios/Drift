@@ -18,6 +18,9 @@ QJsonObject update(AppController *controller, const UpdateProceduralArgs &args);
 QJsonObject source(AppController *controller, const GetProceduralSourceArgs &args);
 QJsonObject remove(AppController *controller, const DeleteProceduralArgs &args);
 QJsonObject saveToLibrary(const SaveProceduralToLibraryArgs &args);
+QJsonObject acceptSceneCode(AppController *controller, const AcceptSceneCodeArgs &args);
+// Ids of the open project's packages whose code the user has not allowed to run.
+QStringList waitingForPermission();
 QJsonObject add(AppController *controller, const AddProceduralArgs &args);
 // `clip` is the clip the caller resolved from clip/track+index, or null to evaluate a package by id.
 QJsonObject evaluate(AppController *controller, const EvaluateProceduralArgs &args, const drift::Clip *clip);

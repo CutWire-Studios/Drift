@@ -4175,6 +4175,8 @@ QJsonObject McpDispatcher::opLoadProject(const LoadProjectArgs &args)
     if (!projectFile->lastMissingFonts().isEmpty())
         result.insert(QStringLiteral("missingFonts"),
                       QJsonArray::fromVariantList(projectFile->lastMissingFonts()));
+    if (const QStringList waiting = procedural::waitingForPermission(); !waiting.isEmpty())
+        result.insert(QStringLiteral("scenesWaitingForPermission"), QJsonArray::fromStringList(waiting));
     return result;
 }
 
@@ -4275,6 +4277,8 @@ QJsonObject McpDispatcher::opExportWithPreset(const ExportWithPresetArgs &args)
     drift::ExportOptions reviewed;
     reviewed.bakes = bakeMode;
     reviewed.targetHeight = scale ? scale->targetHeight : 0;
+    if (m_controller->exportNeedsSceneCode(reviewed))
+        return err("untrusted_scene_code", Exporter::sceneCodeMessage());
     QJsonObject reply = bakeReuseReply(bakeMode, reviewed);
     m_controller->setExportRequestedByAgent(true);
     if (args.embed_chapters) {
@@ -6220,6 +6224,11 @@ QJsonObject McpDispatcher::opDeleteProcedural(const DeleteProceduralArgs &args)
 QJsonObject McpDispatcher::opSaveProceduralToLibrary(const SaveProceduralToLibraryArgs &args)
 {
     return procedural::saveToLibrary(args);
+}
+
+QJsonObject McpDispatcher::opAcceptSceneCode(const AcceptSceneCodeArgs &args)
+{
+    return procedural::acceptSceneCode(m_controller, args);
 }
 
 QJsonObject McpDispatcher::opAddProcedural(const AddProceduralArgs &args)

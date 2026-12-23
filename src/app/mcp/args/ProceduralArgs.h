@@ -60,6 +60,11 @@ struct SaveProceduralToLibraryArgs
     std::optional<bool> overwrite;
 };
 
+struct AcceptSceneCodeArgs
+{
+    bool user_agreed = false;
+};
+
 struct AddProceduralArgs
 {
     QString id;

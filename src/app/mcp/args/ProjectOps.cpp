@@ -482,7 +482,8 @@ void addProjectOps(QList<RegisteredOp> &ops)
                        "missingFonts as {family, clips, addonId, addonName} and render with a fallback face. "
                        "addonId/addonName are non-empty when the project's bundle recorded a fonts addon that "
                        "is not installed as the provider of that family (install it with the addon tools); "
-                       "empty means nothing is known to supply it.",
+                       "empty means nothing is known to supply it. scenesWaitingForPermission lists the 3D scene "
+                       "packages that came with the project and will not run until the user allows it (accept_scene_code).",
         .destructive = true,
     }));
     ops.append(makeOp<&McpDispatcher::opNewProject>({
