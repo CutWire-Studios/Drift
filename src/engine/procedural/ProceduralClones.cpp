@@ -565,10 +565,13 @@ Effect effectOptions(const Options &o, std::size_t n)
                 luaL_error(o.L, "%s: 'weight' must be a number or a float buffer", o.who);
             if (b->count() != n)
                 luaL_error(o.L, "%s: 'weight' has %d elements for %d clones", o.who, int(b->count()), int(n));
-            e.weights = b->data.data(); // kept alive by the options table
-        } else if (!toFinite(o.L, -1, &e.weight)) {
-            luaL_error(o.L, "%s: 'weight' must be a finite number or a float buffer", o.who);
+            // Left on the stack, which keeps it alive: a table with a metatable may have made it just now,
+            // and a script it runs later may drop it.
+            e.weights = b->data.data();
+            return e;
         }
+        if (!toFinite(o.L, -1, &e.weight))
+            luaL_error(o.L, "%s: 'weight' must be a finite number or a float buffer", o.who);
         lua_pop(o.L, 1);
     }
     return e;

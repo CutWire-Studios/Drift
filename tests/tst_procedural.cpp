@@ -663,6 +663,31 @@ private slots:
         expectError("geo.box(1,1,1):instances(clone.linear(2, {5, 0, 0}), buf.new('vec3', 2))", "vec4 buffer");
     }
 
+    // Reading the offset runs a script, which here drops the weights read before it and reuses their memory.
+    void cloneWeightsDroppedDuringTheCall()
+    {
+        const ProceduralScene s = run(R"(
+            local n = 2000
+            local row = clone.linear(n, {1, 0, 0})
+            local function weights() return buf.new("float", n):fill(1) end
+            local options = {position = {0, 100, 0}, weight = weights()}
+            local kept = {}
+            options.offset = setmetatable({}, {__index = function()
+                if options.weight then
+                    options.weight = nil
+                    for i = 1, 100000 do local garbage = {i} end
+                    for i = 1, 50 do kept[i] = buf.new("float", n):fill(1000) end
+                end
+                return 0
+            end})
+            local waves = clone.noise(row, options)
+            assert(options.weight == nil and #kept == 50)
+            local expected = clone.noise(row, {position = {0, 100, 0}, weight = weights()})
+            for i = 1, n do assert(waves[i][14] == expected[i][14], i) end
+        )");
+        QVERIFY2(s.ok(), qPrintable(errorsOf(s)));
+    }
+
     void cloneErrors_data()
     {
         QTest::addColumn<QString>("source");
