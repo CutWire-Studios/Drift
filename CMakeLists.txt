@@ -2465,6 +2465,11 @@ qt_add_qml_module(drift
         src/app/forge/audio/RackGraphMapping.cpp
         src/app/forge/AudioForgeController.h
         src/app/forge/AudioForgeController.cpp
+        src/app/scenegraph/SceneViews.h
+        src/app/scenegraph/SceneGraphMapping.h
+        src/app/scenegraph/SceneGraphMapping.cpp
+        src/app/scenegraph/SceneGraphController.h
+        src/app/scenegraph/SceneGraphController.cpp
         src/app/online/marketplace/MarketSourceBrowser.h
         src/app/online/marketplace/MarketSourceBrowser.cpp
         src/app/online/marketplace/MarketItemLoader.h
@@ -3558,6 +3563,7 @@ target_link_libraries(drift PRIVATE
     driftapp
     driftcore
     driftengine
+    driftscenegraph
     ${DRIFT_ZSTD_TARGET}
 )
 # Mouse-look for 3D fly mode on Wayland binds zwp_pointer_constraints_v1 and zwp_relative_pointer_v1

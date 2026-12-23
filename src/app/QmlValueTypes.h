@@ -50,6 +50,7 @@
 #include "app/online/updates/UpdateChecker.h"
 #include "app/procedural/ProceduralEditorController.h"
 #include "app/forge/ForgeViews.h"
+#include "app/scenegraph/SceneViews.h"
 #include "ui/nodes/EdgeListModel.h"
 #include "ui/nodes/NodeGraphController.h"
 #include "ui/nodes/NodeListModel.h"
@@ -1772,6 +1773,56 @@ struct ForgeNodeOptionQml
     Q_GADGET
     QML_FOREIGN(ForgeNodeOption)
     QML_VALUE_TYPE(forgeNodeOption)
+};
+
+struct SceneSourceViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(SceneSourceView)
+    QML_VALUE_TYPE(sceneSourceView)
+};
+
+struct SceneInputViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(SceneInputView)
+    QML_VALUE_TYPE(sceneInputView)
+};
+
+struct SceneOptionViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(SceneOptionView)
+    QML_VALUE_TYPE(sceneOptionView)
+};
+
+struct ScenePresetViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(ScenePresetView)
+    QML_VALUE_TYPE(scenePresetView)
+};
+
+struct SceneSocketViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(SceneSocketView)
+    QML_VALUE_TYPE(sceneSocketView)
+};
+
+struct SceneNodeInfoQml
+{
+    Q_GADGET
+    QML_FOREIGN(SceneNodeInfo)
+    QML_VALUE_TYPE(sceneNodeInfo)
+    QML_STRUCTURED_VALUE
+};
+
+struct SceneExposedViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(SceneExposedView)
+    QML_VALUE_TYPE(sceneExposedView)
 };
 
 struct ForgeNodeInfoQml
