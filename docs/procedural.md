@@ -191,7 +191,7 @@ Numeric, bool, enum and colour-channel parameters can be keyframed. Over MCP the
 | key | default | |
 |---|---|---|
 | `text` | required | up to 500 characters; `\n` starts a new line, and lines are not wrapped |
-| `font` | `"Inter"` | a font family: bundled, installed as an add-on, imported or from the system. A missing one is replaced by another, and the console says so |
+| `font` | `"Inter"` | a font family: bundled, installed as an add-on, imported or from the system. A missing one is replaced by another, with a warning |
 | `weight`, `italic` | 700, false | 1 to 1000 |
 | `size` | 200 | font size in px, 1 to 2000 |
 | `align` | `"center"` | `left`, `center` or `right`: how the lines sit against each other |

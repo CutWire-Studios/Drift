@@ -79,6 +79,7 @@ struct BuiltSet
 {
     std::shared_ptr<const ProceduralAssetSet> set;
     QStringList errors;
+    QStringList warnings;
 };
 
 bool isModel(const QString &fileName)
@@ -230,21 +231,22 @@ std::vector<ProceduralModelPart> textParts(const ProceduralText &spec, std::size
 }
 #endif
 
-// Returns the bytes of the meshes. A text in a font this machine lacks is drawn in another, with a note
-// in `notes`; one without a mesh goes to textErrors as well.
-qsizetype buildTexts(const ProceduralPackage &pkg, ProceduralAssetSet &set, QStringList &notes)
+// Returns the bytes of the meshes. A text in a font this machine lacks is drawn in another, which is only
+// a warning; one without a mesh goes to textErrors and errors.
+qsizetype buildTexts(const ProceduralPackage &pkg, ProceduralAssetSet &set, QStringList &errors,
+                     QStringList &warnings)
 {
     qsizetype bytes = 0;
     std::size_t vertices = 0;
     for (const ProceduralText &spec : pkg.texts) {
-        const auto note = [&](const QString &message) {
-            notes.append(QStringLiteral("text \"%1\": %2").arg(spec.name, message));
-            qWarning("procedural package %s: %s", qPrintable(pkg.id), qPrintable(notes.constLast()));
+        const auto note = [&](QStringList &to, const QString &message) {
+            to.append(QStringLiteral("text \"%1\": %2").arg(spec.name, message));
+            qWarning("procedural package %s: %s", qPrintable(pkg.id), qPrintable(to.constLast()));
         };
         QString why;
 #ifdef DRIFT_WITH_SKIA
         if (fontOrigin(spec.font) == FontOrigin::Missing)
-            note(QStringLiteral("the font \"%1\" is not installed, so another one is drawn").arg(spec.font));
+            note(warnings, QStringLiteral("the font \"%1\" is not installed, so another one is drawn").arg(spec.font));
         std::vector<ProceduralModelPart> parts = textParts(spec, pkg.maxVertices - vertices, &why);
         if (!parts.empty()) {
             for (const ProceduralModelPart &part : parts) {
@@ -258,7 +260,7 @@ qsizetype buildTexts(const ProceduralPackage &pkg, ProceduralAssetSet &set, QStr
         why = QStringLiteral("text needs a build with Skia");
 #endif
         set.textErrors.emplace(spec.name.toStdString(), why.toStdString());
-        note(why);
+        note(errors, why);
     }
     return bytes;
 }
@@ -303,7 +305,7 @@ BuiltSet builtSet(const ProceduralPackage &pkg)
     }
     // Only a failed file may be a passing state; what a text comes to follows from the manifest and fonts.
     const bool filesFailed = !built.errors.isEmpty();
-    bytes += buildTexts(pkg, *set, built.errors);
+    bytes += buildTexts(pkg, *set, built.errors, built.warnings);
     built.set = std::move(set);
     cache.put((filesFailed ? pkg.sourceHash : pkg.assetHash) + fonts, built, bytes);
     return built;
@@ -349,6 +351,11 @@ std::shared_ptr<const ProceduralAssetSet> proceduralAssetSet(const ProceduralPac
 QStringList proceduralAssetErrors(const ProceduralPackage &pkg)
 {
     return builtSet(pkg).errors;
+}
+
+QStringList proceduralAssetWarnings(const ProceduralPackage &pkg)
+{
+    return builtSet(pkg).warnings;
 }
 
 QImage proceduralTexture(const ProceduralPackage &pkg, const QString &name)

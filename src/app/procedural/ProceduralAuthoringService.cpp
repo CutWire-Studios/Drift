@@ -342,6 +342,7 @@ QString validate(const QString &dir, QSize canvas, ProceduralAuthoringService::R
         r->errors << assetErrors;
         failure(r, "bad_asset", assetErrors.join(QLatin1Char('\n')));
     }
+    r->warnings << proceduralAssetWarnings(pkg);
 
     const QSizeF project(canvas.width(), canvas.height());
     const ProceduralEvalRequest eval = procedural3d::makeEvalRequest(pkg, {}, 0, 30, project, defaultSceneCamera(project), 0, false);

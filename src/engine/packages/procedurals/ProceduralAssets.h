@@ -33,9 +33,11 @@ inline constexpr int kMaxProceduralTextureEdge = 4096;
 // decodable images in order.
 std::shared_ptr<const ProceduralAssetSet> proceduralAssetSet(const ProceduralPackage &pkg);
 
-// Why any of the package's asset files or texts could not be loaded or built, or why a text is not in
-// its own font.
+// Why any of the package's asset files or texts could not be loaded or built.
 QStringList proceduralAssetErrors(const ProceduralPackage &pkg);
+
+// The texts drawn in another font because theirs is not installed.
+QStringList proceduralAssetWarnings(const ProceduralPackage &pkg);
 
 // RGBA8888, longest edge capped at kMaxProceduralTextureEdge. Null for an unknown or unreadable name.
 QImage proceduralTexture(const ProceduralPackage &pkg, const QString &name);

@@ -1346,10 +1346,11 @@ private slots:
         QTemporaryDir tmp;
         const auto pkg = textPackage(tmp.path(), R"({"t": {"text": "Ab", "font": "No Such Family 7f3a"}})");
         QVERIFY(!drift::proceduralAssetSet(pkg)->texts.at("t").empty());
-        const QStringList errors = drift::proceduralAssetErrors(pkg);
-        QCOMPARE(errors.size(), 1);
-        QVERIFY2(errors.first().contains("No Such Family 7f3a") && errors.first().contains("not installed"),
-                 qPrintable(errors.first()));
+        QVERIFY(drift::proceduralAssetErrors(pkg).isEmpty());
+        const QStringList warnings = drift::proceduralAssetWarnings(pkg);
+        QCOMPARE(warnings.size(), 1);
+        QVERIFY2(warnings.first().contains("No Such Family 7f3a") && warnings.first().contains("not installed"),
+                 qPrintable(warnings.first()));
     }
 
     void aFontThatArrivesIsUsed()
@@ -1363,10 +1364,10 @@ private slots:
         const auto pkg = textPackage(tmp.path(), R"({"t": {"text": "Drift", "font": "Anton", "weight": 400}})");
         const auto before = drift::proceduralAssetSet(pkg);
         const auto eval = drift::procedural3d::makeEvalRequest(pkg, {}, 0, 30, {320, 180}, {}, 0, false);
-        if (drift::proceduralAssetErrors(pkg).isEmpty())
+        if (drift::proceduralAssetWarnings(pkg).isEmpty())
             QSKIP("Anton is installed on this system");
         reloadFontCatalog({QString::fromUtf8(DRIFT_TEST_FONTS_DIR)});
-        QVERIFY(drift::proceduralAssetErrors(pkg).isEmpty());
+        QVERIFY(drift::proceduralAssetWarnings(pkg).isEmpty());
         QVERIFY(boundsOf(drift::proceduralAssetSet(pkg)->texts.at("t")).size(0) != boundsOf(before->texts.at("t")).size(0));
         QVERIFY(drift::procedural3d::makeEvalRequest(pkg, {}, 0, 30, {320, 180}, {}, 0, false).sourceHash != eval.sourceHash);
     }
