@@ -37,7 +37,7 @@ QList<AddonRef> collectAddons(const Project &project);
 
 // One face of one family some text style in the project asks for: the block's font, each word
 // role's, and the bold/italic a per-word override forces, across title clips, subtitle clips and
-// every cue's own style pack. `clips` names the clips that use the family, for messages.
+// every cue's own style pack, and the texts of the 3D scenes that clips show. `clips` names the clips that use the family, for messages.
 struct FontUsage
 {
     QString family;
