@@ -703,7 +703,7 @@ public:
     // The clips of one track, as a role model. This is where the timeline delegate's data lives;
     // `tracks` above carries only what the panel's JS helpers need to lay a row out. Index slots
     // are never reused or freed, so a model handed to a Repeater stays valid for the session.
-    Q_INVOKABLE QObject *clipsModel(int trackIndex) const;
+    Q_INVOKABLE TimelineClipsModel *clipsModel(int trackIndex) const;
     quint32 tracksRevision() const { return m_tracksRevision; }
     int trackCount() const { return m_project.tracks().size(); }
     int clipCount() const;

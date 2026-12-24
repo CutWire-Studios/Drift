@@ -24,6 +24,7 @@
 #include "app/editor/ProjectFileController.h"
 #include "app/editor/ProjectFolderController.h"
 #include "app/editor/SearchIndex.h"
+#include "app/editor/TimelineClipsModel.h"
 #include "app/editor/WorkspaceStore.h"
 #include "app/editor/keymap/Keymap.h"
 #include "app/editor/sessions/CurveEditorController.h"
@@ -216,6 +217,14 @@ struct KeyframeTimeViewQml
     Q_GADGET
     QML_FOREIGN(KeyframeTimeView)
     QML_NAMED_ELEMENT(KeyframeTimeView)
+};
+
+struct TimelineClipsModelQml
+{
+    Q_GADGET
+    QML_FOREIGN(TimelineClipsModel)
+    QML_NAMED_ELEMENT(TimelineClipsModel)
+    QML_UNCREATABLE("Use EditorState.clipsModel()")
 };
 
 struct KeyframeRowsModelQml

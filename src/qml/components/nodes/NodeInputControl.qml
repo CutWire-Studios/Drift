@@ -149,6 +149,7 @@ Item {
         id: pointControl
 
         Row {
+            id: pair
             spacing: Theme.spacingXs
 
             Repeater {
@@ -157,8 +158,8 @@ Item {
                 ThemedNumberField {
                     id: axis
                     required property int index
-                    width: (parent.width - parent.spacing) / 2
-                    height: parent.height
+                    width: (pair.width - pair.spacing) / 2
+                    height: pair.height
                     decimals: 2
                     step: root.port.hasStep ? root.port.step : 0.01
                     font.pixelSize: Theme.fontSizeXs
