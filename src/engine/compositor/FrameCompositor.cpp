@@ -2930,6 +2930,11 @@ GpuScene buildGpuScene(const drift::Project &project, drift::TimeUs timelineUs, 
         if (!layer.model3d && (!layer.procedural || layer.procedural->ownCamera()))
             return;
         layer.sceneLighting = clip.sceneLighting;
+        // A 3D scene tones its own light in scene:output.
+        if (layer.model3d) {
+            layer.sceneToneMap = clip.sceneToneMap;
+            layer.sceneExposure = float(clip.sceneExposure);
+        }
         // Splats write no depth, so they have nothing to cast with.
         layer.castsShadow = casts && clip.castShadow && !(layer.model3d && layer.model3d->splat);
         if (sceneLights && clip.sceneLighting != drift::SceneLighting::Off) {

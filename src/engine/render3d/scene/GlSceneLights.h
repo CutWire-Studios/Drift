@@ -28,6 +28,9 @@ struct SceneLightInput
     QMatrix4x4 toLights; // the draw's v_world to the space of the lights
     SceneLighting mode = SceneLighting::Off;
     SceneShadowAtlas *shadows = nullptr; // SceneShadowAtlas.h; null: the lights shine through everything
+    // Models, 3D text and splats: u_driftSceneToneMap and u_driftSceneExposure of their scene-lit programs.
+    SceneToneMap toneMap = SceneToneMap::None;
+    float exposure = 1.f;
 
     bool lit() const { return lights != nullptr; }
     // Whether lights of the clip's own shine beside the scene's.

@@ -569,6 +569,9 @@ private slots:
     void sceneLightsLeaveUnlitFramesAlone();
     void sceneLightsAgreeAcrossRenderers();
     void sceneLitFramesMatchAtHalfSize();
+    void sceneToneMapNoneKeepsTheLitPicture();
+    void sceneToneMapsMatchTheSceneFinish();
+    void sceneToneMapRollsOffBrightLight();
     void sceneLightsShineAlikeUnderATransformLayer();
     void sceneLightAtZeroLeavesTheOwnLook();
     void sceneLightsStopAtEight();
@@ -23744,6 +23747,16 @@ struct LitClips
                              "scene:add(geo.sphere(40, 64, 32):transform(mat.translate(100, 50, 0)), 'drift.pbr', {roughness = 1})");
         packages.add("metalball", "scene:add(geo.sphere(40, 64, 32):transform(mat.translate(100, 50, 0)), 'drift.pbr', "
                                   "{metallic = 1, roughness = 0.3})");
+        // "cube" through scene:output's tone maps, to hold a model's own to them.
+        for (const char *toneMap : {"aces", "agx"}) {
+            for (const char *exposure : {"1", "0.6"}) {
+                const QByteArray name = "cube" + QByteArray(toneMap) + QByteArray(exposure).replace(".", "");
+                packages.add(name.constData(),
+                             "scene:output{linear = true, tonemap = '" + QByteArray(toneMap) + "', exposure = " + exposure
+                                 + "}\nscene:environment{intensity = 0}\n"
+                                   "scene:add(geo.box(80, 80, 80):transform(mat.translate(100, 50, 0)), 'drift.pbr', {roughness = 1})");
+            }
+        }
         reloadProceduralCatalog({packages.dir.path()});
 
         // Grey, nearly opaque splats in a flat sheet of 21 by 21.
@@ -24085,6 +24098,145 @@ void EngineTest::sceneLightsAgreeAcrossRenderers()
     const int near = qGray(image.pixel(72, 50));
     const int far = qGray(image.pixel(130, 50));
     QVERIFY2(near > far * 3 / 2 && far > 10, qPrintable(QStringLiteral("near %1, far %2").arg(near).arg(far)));
+}
+
+namespace {
+
+drift::Project toned(drift::Project project, drift::SceneToneMap toneMap, double exposure = 1.0)
+{
+    project.tracks()[0].clips[0].sceneToneMap = toneMap;
+    project.tracks()[0].clips[0].sceneExposure = exposure;
+    return project;
+}
+
+} // namespace
+
+void EngineTest::sceneToneMapNoneKeepsTheLitPicture()
+{
+    if (!GpuCompositor::isAvailable())
+        QSKIP("OpenGL offscreen context unavailable");
+    const LitClips clips;
+    std::vector<std::pair<const char *, drift::Project>> cases{{"model", litModelProject()},
+                                                               {"skinned model", clips.skinned()},
+                                                               {"splat", clips.splat()}};
+    if (haveSolidText(clips))
+        cases.push_back({"3D text", clips.text()});
+
+    // The scene-lit programs as they were before the tone map, put where the renderers look for theirs.
+    const drift::gl::ModelClipShaders model = drift::gl::modelClipShaders();
+    QByteArray oldModelFrag = model.sceneFrag;
+    oldModelFrag.replace("driftToSrgb(driftSceneToneMap(driftToLinear(rgb) + surface * (1.0 - metal) * sceneDiffuse + sceneShine))",
+                         "driftToSrgb(driftToLinear(rgb) + surface * (1.0 - metal) * sceneDiffuse + sceneShine)");
+    QVERIFY(!oldModelFrag.contains("driftSceneToneMap(driftToLinear"));
+    const drift::gl::SplatClipShaders splat = drift::gl::splatClipShaders();
+    QByteArray oldSplatVert = splat.sceneVert;
+    oldSplatVert.replace("driftToSrgb(driftSceneToneMap(driftToLinear(v_color.rgb) * light))",
+                         "driftToSrgb(driftToLinear(v_color.rgb) * light)");
+    QVERIFY(!oldSplatVert.contains("driftSceneToneMap(driftToLinear"));
+    const auto useOldPrograms = [&] {
+        dropSceneLitPrograms();
+        bool compiled = false;
+        drift::gl::GlRuntime &rt = drift::gl::runtime();
+        rt.exec([&] {
+            compiled = rt.builtinProgram(QStringLiteral("model_clip_lit_scene"), model.vert, oldModelFrag.constData())
+                       && rt.builtinProgram(QStringLiteral("model_clip_lit_skin_scene"), model.skinVert, oldModelFrag.constData())
+                       && rt.builtinProgram(QStringLiteral("splat_clip_scene"), oldSplatVert.constData(), splat.frag);
+        });
+        return compiled;
+    };
+
+    for (const auto &[name, project] : cases) {
+        for (const drift::SceneLighting mode : {drift::SceneLighting::Replace, drift::SceneLighting::Add}) {
+            // litBy puts the light's track on top.
+            const auto litWith = [&](drift::SceneToneMap toneMap, double exposure) {
+                return litBy(toned(project, toneMap, exposure), {60, 20, -90}, drift::LightType::Point, mode, 2.0);
+            };
+            const drift::Project lit = litWith(drift::SceneToneMap::None, 1.0);
+            QVERIFY(useOldPrograms());
+            const QImage before = renderAt(lit, 0.1);
+            dropSceneLitPrograms();
+            const QImage now = renderAt(lit, 0.1);
+            // Drawn with the programs of today, which the render compiled afresh.
+            QVERIFY2(!sceneLitPrograms().isEmpty(), name);
+            QVERIFY2(!before.isNull() && now == before, name);
+            // Without a light the settings do nothing at all.
+            QVERIFY2(renderAt(toned(project, drift::SceneToneMap::Agx, 3.0), 0.1) == renderAt(project, 0.1), name);
+            // The comparison can tell.
+            QVERIFY2(renderAt(litWith(drift::SceneToneMap::Aces, 1.0), 0.1) != now, name);
+            QVERIFY2(renderAt(litWith(drift::SceneToneMap::None, 0.5), 0.1) != now, name);
+        }
+    }
+
+    // A 3D scene tones its light in its script, so the clip's settings are not its.
+    const auto scene = [&](drift::SceneToneMap toneMap, double exposure) {
+        return renderAt(litBy(toned(clips.scripted("cube"), toneMap, exposure), {60, 20, -90}, drift::LightType::Point,
+                              drift::SceneLighting::Replace, 2.0), 0.1);
+    };
+    QCOMPARE(scene(drift::SceneToneMap::Aces, 4.0), scene(drift::SceneToneMap::None, 1.0));
+}
+
+void EngineTest::sceneToneMapsMatchTheSceneFinish()
+{
+    if (!GpuCompositor::isAvailable())
+        QSKIP("OpenGL offscreen context unavailable");
+    if (bool ok = false; !drift::gl::runtime().exec([&] { ok = drift::gl::runtime().supportsFloatTargets(); }) || !ok)
+        QSKIP("no float targets: a linear 3D scene stores 8-bit sRGB here and clips before its finish");
+    const LitClips clips;
+    drift::Project model = litModelProject();
+    model.tracks()[0].clips[0].model3d.ambient = 0.0;
+    const QRect face(64, 14, 72, 72); // of the cube's front, inside its edges
+    const std::pair<drift::SceneToneMap, const char *> toneMaps[] = {{drift::SceneToneMap::Aces, "aces"},
+                                                                       {drift::SceneToneMap::Agx, "agx"}};
+    for (const auto &[toneMap, name] : toneMaps) {
+        for (const auto &[exposure, suffix] : {std::pair{1.0, "1"}, std::pair{0.6, "06"}}) {
+            // From dim to well past white, and across the face from the light's foot outwards: a ramp.
+            for (const double intensity : {0.3, 1.0, 3.0, 8.0}) {
+                const auto shot = [&](const drift::Project &project) {
+                    return renderAt(litBy(project, {110, 40, -140}, drift::LightType::Point, drift::SceneLighting::Replace,
+                                          intensity), 0.1);
+                };
+                const QImage a = shot(toned(model, toneMap, exposure));
+                const QImage b = shot(clips.scripted(qPrintable(QStringLiteral("cube%1%2").arg(QLatin1String(name), QLatin1String(suffix)))));
+                const int apart = largestDifference(a, b, face);
+                QVERIFY2(apart <= 3, qPrintable(QStringLiteral("%1 at exposure %2, intensity %3: %4 apart")
+                                                    .arg(QLatin1String(name)).arg(exposure).arg(intensity).arg(apart)));
+                // Far past white both curves end at white too, so only below that can the comparison tell.
+                QVERIFY2(largestDifference(a, shot(model), face) > 3 || intensity > 3.0, name);
+            }
+        }
+    }
+}
+
+void EngineTest::sceneToneMapRollsOffBrightLight()
+{
+    if (!GpuCompositor::isAvailable())
+        QSKIP("OpenGL offscreen context unavailable");
+    drift::Project model = litModelProject();
+    model.tracks()[0].clips[0].model3d.ambient = 0.0;
+    const QRect face(64, 14, 72, 72);
+    const auto shot = [&](drift::SceneToneMap toneMap) {
+        return renderAt(litBy(toned(model, toneMap), {110, 40, -140}, drift::LightType::Point, drift::SceneLighting::Replace, 5.0),
+                        0.1);
+    };
+    const auto whites = [&](const QImage &image) {
+        int n = 0;
+        for (int y = face.top(); y <= face.bottom(); ++y) {
+            for (int x = face.left(); x <= face.right(); ++x)
+                n += qGray(image.pixel(x, y)) >= 255 ? 1 : 0;
+        }
+        return n;
+    };
+    // Without a tone map the white cube's front is flat white where the light falls.
+    const QImage clipped = shot(drift::SceneToneMap::None);
+    QVERIFY2(whites(clipped) > face.width() * face.height() / 2, qPrintable(QString::number(whites(clipped))));
+    for (const drift::SceneToneMap toneMap : {drift::SceneToneMap::Aces, drift::SceneToneMap::Agx}) {
+        const QImage rolled = shot(toneMap);
+        // Bright, but nothing clips, and the light still falls off from its foot to the corner, if by little.
+        QVERIFY2(whites(rolled) == 0, qPrintable(QString::number(whites(rolled))));
+        const int foot = qGray(rolled.pixel(110, 40));
+        const int corner = qGray(rolled.pixel(66, 84));
+        QVERIFY2(foot > 200 && foot >= corner, qPrintable(QStringLiteral("foot %1, corner %2").arg(foot).arg(corner)));
+    }
 }
 
 void EngineTest::sceneLitFramesMatchAtHalfSize()

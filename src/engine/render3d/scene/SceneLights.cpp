@@ -95,6 +95,11 @@ bool takesSceneLights(const Clip &clip)
            || (clip.type == ClipType::Text && clip.textStyle.solid3d.enabled);
 }
 
+bool takesSceneToneMap(const Clip &clip)
+{
+    return takesSceneLights(clip) && clip.type != ClipType::Procedural;
+}
+
 SceneCamera3d lightPose(const Clip &clip, TimeUs timelineUs, const QSizeF &projectSize)
 {
     const TimeUs relative = timelineUs - clip.timelineStart;

@@ -105,6 +105,35 @@ vec3 driftLoad(vec3 stored)
 }
 )";
 
+// Clip::sceneToneMap and sceneExposure, for the engine's scene-lit model and splat programs only: in
+// <drift/color.glsl> it would change the text every package compiles. The curves are kFinishFrag's
+// (GlProceduralRenderer.cpp), kept apart so neither can change the other's look; a test holds them
+// equal. With none and 1 the light passes unchanged, so a clip lit before they existed keeps its bits.
+constexpr const char *kSceneToneMap = R"(uniform float u_driftSceneToneMap; // SceneToneMap
+uniform float u_driftSceneExposure;
+vec3 driftSceneToneMap(vec3 c)
+{
+    c *= u_driftSceneExposure;
+    if (u_driftSceneToneMap < 0.5)
+        return c;
+    // The upper bound keeps the curves finite, as in the finish pass.
+    c = clamp(c, 0.0, 65504.0);
+    if (u_driftSceneToneMap < 1.5)
+        return c * (2.51 * c + 0.03) / (c * (2.43 * c + 0.59) + 0.14);
+    c = mat3(0.842479062253094, 0.0423282422610123, 0.0423756549057051,
+             0.0784335999999992, 0.878468636469772, 0.0784336,
+             0.0792237451477643, 0.0791661274605434, 0.879142973793104) * c;
+    c = clamp((log2(max(c, vec3(1e-10))) + 12.47393) / 16.5, 0.0, 1.0);
+    vec3 c2 = c * c;
+    vec3 c4 = c2 * c2;
+    c = 15.5 * c4 * c2 - 40.14 * c4 * c + 31.96 * c4 - 6.868 * c2 * c + 0.4298 * c2 + 0.1191 * c - 0.00232;
+    c = mat3(1.19687900512017, -0.0528968517574562, -0.0529716355144438,
+             -0.0980208811401368, 1.15190312990417, -0.0980434501171241,
+             -0.0990297440797205, -0.0989611768448433, 1.15107367264116) * c;
+    return pow(max(c, vec3(0.0)), vec3(2.2));
+}
+)";
+
 // The highlight and the share of the light that goes into the surface, for the light from `l` that the loop
 // around it found. One text for the script's lights and the scene's, so both shine alike.
 #define DRIFT_GGX_SETUP R"(    float a = max(roughness, 0.05);
@@ -533,7 +562,7 @@ private:
 
 QByteArray ProceduralIncludes::sceneLights()
 {
-    return QByteArray(kColor) + DRIFT_SCENE_LIGHTS_GLSL;
+    return QByteArray(kColor) + DRIFT_SCENE_LIGHTS_GLSL + kSceneToneMap;
 }
 
 QByteArray ProceduralIncludes::sceneEnvironment()

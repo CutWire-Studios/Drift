@@ -81,6 +81,8 @@ SceneCamera3d lightPose(const Clip &clip, TimeUs timelineUs, const QSizeF &proje
 
 // Whether scene lights can reach a clip at all: a model, a splat, 3D text or a 3D scene.
 bool takesSceneLights(const Clip &clip);
+// Whether its Clip::sceneToneMap and sceneExposure act: as above but for 3D scenes, which tone their own light.
+bool takesSceneToneMap(const Clip &clip);
 
 // What the transform layers over a track do to the lights on it, in project px (`parent` at renderScale 1).
 QMatrix4x4 lightParentWorld(const TransformParent &parent);

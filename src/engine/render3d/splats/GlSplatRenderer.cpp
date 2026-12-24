@@ -131,7 +131,7 @@ const QByteArray &splatSceneVert()
         const qsizetype end = out.lastIndexOf('}');
         out.insert(end, R"(    vec3 world = (u_world * vec4(uintBitsToFloat(a.xyz), 1.0)).xyz;
     vec3 light = u_ambient + driftSceneLightSum(world);
-    v_color.rgb = min(driftToSrgb(driftToLinear(v_color.rgb) * light), vec3(1.0));
+    v_color.rgb = min(driftToSrgb(driftSceneToneMap(driftToLinear(v_color.rgb) * light)), vec3(1.0));
 )");
         return out;
     }();
@@ -426,6 +426,8 @@ GlTarget drawSplatClip(GlRuntime &rt, QOpenGLExtraFunctions *gl, const model3d::
                                                                          : 0.f;
             prog->setUniformValue("u_ambient", QVector3D(own, own, own) + sceneLights.lights->environment.average());
             SceneLightUniforms(sceneLights).set(prog);
+            prog->setUniformValue("u_driftSceneToneMap", float(int(sceneLights.toneMap)));
+            prog->setUniformValue("u_driftSceneExposure", sceneLights.exposure);
             bindShadowMaps(rt, gl, prog, kSceneShadowUniforms, sceneShadows ? *sceneShadows : ShadowMaps(), kSceneShadowUnit);
         }
         gl->glActiveTexture(GL_TEXTURE0);

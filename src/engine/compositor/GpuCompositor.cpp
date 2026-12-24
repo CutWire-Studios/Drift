@@ -1100,7 +1100,8 @@ GlTarget buildLayerTarget(GlRuntime &rt, QOpenGLExtraFunctions *gl, const GpuLay
 
     GlTarget target;
     const drift::gl::SceneLightInput sceneLights{layer.sceneLights.get(), layer.toLights, layer.sceneLighting,
-                                                  SceneShadowComposite::atlasFor(rt, layer.sceneLights.get())};
+                                                  SceneShadowComposite::atlasFor(rt, layer.sceneLights.get()),
+                                                  layer.sceneToneMap, layer.sceneExposure};
     if (layer.model3d && layer.model3d->splat) {
         target = drift::gl::drawSplatClip(rt, gl, *layer.model3d, canvasSize,
                                           layerViewProjection(layer, canvasSize), sceneLights);

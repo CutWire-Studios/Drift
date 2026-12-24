@@ -235,7 +235,7 @@ const QByteArray &modelClipSceneFrag()
         sceneDiffuse += driftSceneEnvironmentDiffuse(n) * (1.0 - fresnel);
         sceneShine += driftSceneReflection(v, n, rough) * fresnel;
     }
-    rgb = driftToSrgb(driftToLinear(rgb) + surface * (1.0 - metal) * sceneDiffuse + sceneShine);
+    rgb = driftToSrgb(driftSceneToneMap(driftToLinear(rgb) + surface * (1.0 - metal) * sceneDiffuse + sceneShine));
     fragColor = vec4(rgb * a, a);
 )");
         return out;
@@ -1352,6 +1352,8 @@ GlTarget drawModelClip(GlRuntime &rt, QOpenGLExtraFunctions *gl,
         if (sceneLit) {
             const SceneLightUniforms uniforms(sceneLights);
             uniforms.set(prog);
+            prog->setUniformValue("u_driftSceneToneMap", float(int(sceneLights.toneMap)));
+            prog->setUniformValue("u_driftSceneExposure", sceneLights.exposure);
             uniforms.setEnvironment(rt, gl, prog, kSceneShadowUnit + 1);
             bindShadowMaps(rt, gl, prog, kSceneShadowUniforms, sceneShadows ? *sceneShadows : ShadowMaps(), kSceneShadowUnit);
         }

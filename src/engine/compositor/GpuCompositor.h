@@ -247,6 +247,10 @@ struct GpuLayer
     // The clip's settings, valid on those layers whether or not a light is on: with Add the own
     // lights stay, with Replace they go out while sceneLights is set (own ambient stays).
     drift::SceneLighting sceneLighting = drift::SceneLighting::Off;
+    // A model's, 3D text's or splat's Clip::sceneToneMap and sceneExposure, which act only while
+    // sceneLights is set.
+    drift::SceneToneMap sceneToneMap = drift::SceneToneMap::None;
+    float sceneExposure = 1.f;
     bool castsShadow = false;
     // Drawn already in place (a model clip renders itself through the viewpoint into a
     // canvas-sized target): the layer covers the canvas and is not placed a second time.
