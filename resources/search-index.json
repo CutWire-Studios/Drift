@@ -791,6 +791,46 @@
       ]
     },
     {
+      "id": "camera-depth-of-field",
+      "target": "panel:properties.camera#camera-depth-of-field",
+      "context": "CameraInspector",
+      "source": "Depth of field",
+      "keywords": "3d camera blur bokeh focus lens",
+      "needs": [
+        "adj:camera"
+      ]
+    },
+    {
+      "id": "camera-focus-distance",
+      "target": "panel:properties.camera#camera-focus-distance",
+      "context": "CameraInspector",
+      "source": "Focus distance",
+      "keywords": "3d camera depth of field sharp focus plane",
+      "needs": [
+        "adj:camera"
+      ]
+    },
+    {
+      "id": "camera-f-stop",
+      "target": "panel:properties.camera#camera-f-stop",
+      "context": "CameraInspector",
+      "source": "Aperture / f-stop",
+      "keywords": "3d camera depth of field blur amount iris",
+      "needs": [
+        "adj:camera"
+      ]
+    },
+    {
+      "id": "camera-fog",
+      "target": "panel:properties.camera#camera-fog",
+      "context": "CameraInspector",
+      "source": "Fog",
+      "keywords": "3d camera mist haze distance depth atmosphere",
+      "needs": [
+        "adj:camera"
+      ]
+    },
+    {
       "id": "effects-face-tracking",
       "target": "panel:properties.effects#effects-face-tracking",
       "context": "EffectsFaceSection",
