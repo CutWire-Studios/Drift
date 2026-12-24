@@ -64,6 +64,16 @@ enum class SceneLighting { Off, Add, Replace };
 QString sceneLightingToString(SceneLighting lighting);
 SceneLighting sceneLightingFromString(const QString &lighting);
 
+// The curve a model, 3D text or splat puts its scene-lit light through before the sRGB encode, as
+// scene:output's tonemap does for a 3D scene. None leaves the light as it is, so white clips.
+enum class SceneToneMap { None, Aces, Agx };
+
+QString sceneToneMapToString(SceneToneMap toneMap);
+SceneToneMap sceneToneMapFromString(const QString &toneMap);
+
+// The range of Clip::sceneExposure, the same as scene:output's exposure in the graph's Output node.
+inline constexpr double kMaxSceneExposure = 8.0;
+
 enum class StabilizeMode { Bake, Keyframes };
 
 QString stabilizeModeToString(StabilizeMode mode);
@@ -298,6 +308,11 @@ struct Clip
     // Clips with 3D content only. Off here and in the file, so projects from before scene lights
     // look the same; new clips are given their own setting where they are created.
     SceneLighting sceneLighting = SceneLighting::Off;
+    // Models, 3D text and splats, and only while scene lights reach them: a 3D scene chooses its own in
+    // scene:output. None and 1 here and in the file, so a clip lit before they existed keeps its look;
+    // new clips start with Aces where they are created. The exposure multiplies the light, 0 to 8.
+    SceneToneMap sceneToneMap = SceneToneMap::None;
+    double sceneExposure = 1.0;
     // Whether the clip throws shadows onto other clips lit by the scene's lights.
     bool castShadow = true;
     ClipMotionBlur motionBlur;

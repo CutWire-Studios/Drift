@@ -3719,7 +3719,9 @@ void CoreTest::lightLayerRoundTripsAndNormalizes()
             .value(QStringLiteral("clips")).toArray().at(clip).toObject();
     };
     QCOMPARE(project.tracks().at(0).clips.at(0).sceneLighting, drift::SceneLighting::Off);
-    for (const char *key : {"light", "sceneLighting", "castShadow"})
+    QCOMPARE(project.tracks().at(0).clips.at(0).sceneToneMap, drift::SceneToneMap::None);
+    QCOMPARE(project.tracks().at(0).clips.at(0).sceneExposure, 1.0);
+    for (const char *key : {"light", "sceneLighting", "castShadow", "sceneToneMap", "sceneExposure"})
         QVERIFY2(!clipJson(project, 0).contains(QLatin1String(key)), key);
 
     // A project of the version before lights differs from its new self in the version alone. Loaded
@@ -3762,6 +3764,8 @@ void CoreTest::lightLayerRoundTripsAndNormalizes()
     edited.light.shadowArea = 1200.0;
     project.tracks()[1].clips[0].sceneLighting = drift::SceneLighting::Replace;
     project.tracks()[1].clips[0].castShadow = false;
+    project.tracks()[1].clips[0].sceneToneMap = drift::SceneToneMap::Agx;
+    project.tracks()[1].clips[0].sceneExposure = 2.5;
     project.ensureTrackIds();
     QCOMPARE(project.tracks().at(0).number, 1);
     QCOMPARE(drift::trackDefaultLabel(project.tracks().at(0)), QStringLiteral("Light 1"));
@@ -3780,6 +3784,23 @@ void CoreTest::lightLayerRoundTripsAndNormalizes()
     QCOMPARE(back.shadowArea, 1200.0);
     QCOMPARE(parsed->tracks().at(1).clips.at(0).sceneLighting, drift::SceneLighting::Replace);
     QVERIFY(!parsed->tracks().at(1).clips.at(0).castShadow);
+    QCOMPARE(parsed->tracks().at(1).clips.at(0).sceneToneMap, drift::SceneToneMap::Agx);
+    QCOMPARE(parsed->tracks().at(1).clips.at(0).sceneExposure, 2.5);
+    QCOMPARE(clipJson(project, 1).value(QStringLiteral("sceneToneMap")).toString(), QStringLiteral("agx"));
+    // An exposure written by hand past the range is held to it.
+    QJsonObject bright = project.toJson();
+    {
+        QJsonArray tracks = bright.value(QStringLiteral("tracks")).toArray();
+        QJsonObject track = tracks.at(1).toObject();
+        QJsonArray clips = track.value(QStringLiteral("clips")).toArray();
+        QJsonObject clip = clips.at(0).toObject();
+        clip[QStringLiteral("sceneExposure")] = 40.0;
+        clips[0] = clip;
+        track[QStringLiteral("clips")] = clips;
+        tracks[1] = track;
+        bright[QStringLiteral("tracks")] = tracks;
+    }
+    QCOMPARE(drift::Project::fromJson(bright).value().tracks().at(1).clips.at(0).sceneExposure, drift::kMaxSceneExposure);
 
     // The light's keys belong to the clip like any other: they show as key times and move with a split.
     QVERIFY(drift::clipKeyTimes(project.tracks().at(0).clips.at(0)).contains(drift::secondsToUs(1.0)));

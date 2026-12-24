@@ -71,6 +71,13 @@ struct glz::meta<drift::SceneLighting>
 };
 
 template <>
+struct glz::meta<drift::SceneToneMap>
+{
+    using enum drift::SceneToneMap;
+    static constexpr auto value = glz::enumerate("none", None, "aces", Aces, "agx", Agx);
+};
+
+template <>
 struct glz::meta<drift::StabilizeMode>
 {
     using enum drift::StabilizeMode;
@@ -427,7 +434,15 @@ struct glz::meta<drift::Clip>
         "rotationY", DRIFT_JSON_SKIP_IF(T, rotationY, self.rotationY.isEmpty()),
         "scaleX", &T::scaleX,
         "scaleY", &T::scaleY,
+        "sceneExposure",
+        glz::custom<[](T &self, double in) { self.sceneExposure = std::clamp(in, 0.0, drift::kMaxSceneExposure); },
+                    [](const T &self) -> std::optional<double> {
+                        if (self.sceneExposure == 1.0)
+                            return std::nullopt;
+                        return self.sceneExposure;
+                    }>,
         "sceneLighting", DRIFT_JSON_SKIP_IF(T, sceneLighting, self.sceneLighting == drift::SceneLighting::Off),
+        "sceneToneMap", DRIFT_JSON_SKIP_IF(T, sceneToneMap, self.sceneToneMap == drift::SceneToneMap::None),
         "sequenceId", DRIFT_JSON_SKIP_IF(T, sequenceId, self.sequenceId.isEmpty()),
         "shapeStyle", glz::custom<[](T &self, const drift::json::Generic &in, glz::context &ctx) {
                         drift::json::readNested(self.shapeStyle, in, ctx, "unreadable shape style", false);

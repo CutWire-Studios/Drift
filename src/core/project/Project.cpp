@@ -1474,7 +1474,8 @@ Expected<Project> Project::fromDoc(ProjectDoc doc, int version, const LegacyCarr
     // Version 57 added scene lights: AdjustmentKind::Light and Environment on AdjustmentScope::Light
     // tracks with the Clip::light object, and Clip::sceneLighting / castShadow on the clips they reach. Absent keys
     // mean Off and true, so older projects render as before; nothing to migrate. The bump is a gate:
-    // an older build cannot read the new kinds and would drop the settings on save.
+    // an older build cannot read the new kinds and would drop the settings on save. Clip::sceneToneMap and
+    // sceneExposure joined it before its release; absent they mean none and 1, the look from before them.
     // Version 56 keeps a project's user procedural packages with the project instead of in the user's
     // library. The document itself is unchanged: opening it copies the library packages its clips use
     // (ProjectFileController::openPackages). The bump is a gate: an older build would save the project

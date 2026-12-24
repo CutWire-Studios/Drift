@@ -42,6 +42,8 @@ QString fieldName(const QString &key)
         {QStringLiteral("motionBlur"), QStringLiteral("transform")},
         {QStringLiteral("sceneLighting"), QStringLiteral("lighting")},
         {QStringLiteral("castShadow"), QStringLiteral("lighting")},
+        {QStringLiteral("sceneToneMap"), QStringLiteral("lighting")},
+        {QStringLiteral("sceneExposure"), QStringLiteral("lighting")},
         {QStringLiteral("assetId"), QStringLiteral("media")},
         {QStringLiteral("path"), QStringLiteral("media")},
         {QStringLiteral("textContent"), QStringLiteral("text")},

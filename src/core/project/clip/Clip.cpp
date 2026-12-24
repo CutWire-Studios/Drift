@@ -51,6 +51,16 @@ SceneLighting sceneLightingFromString(const QString &s)
     return json::enumFromName<SceneLighting>(s).value_or(SceneLighting::Off);
 }
 
+QString sceneToneMapToString(SceneToneMap v)
+{
+    return json::enumName(v);
+}
+
+SceneToneMap sceneToneMapFromString(const QString &s)
+{
+    return json::enumFromName<SceneToneMap>(s).value_or(SceneToneMap::None);
+}
+
 QString blendModeToString(BlendMode v)
 {
     return json::enumName(v);
