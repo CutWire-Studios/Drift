@@ -1677,8 +1677,11 @@ GlTarget finishPicture(GlRuntime &rt, QOpenGLExtraFunctions *gl, GlTarget &&pict
         GlTarget glow = bloomGlow(rt, gl, picture, canvasSize, output);
         GlTarget out = glow.isValid() ? finished(rt, gl, picture, canvasSize, downsample, output, &glow) : GlTarget{};
         rt.releaseTarget(std::move(glow));
-        rt.releaseTarget(std::move(picture));
-        return out;
+        // A GPU that cannot make the glow still shows the scene, which the step below finishes without it.
+        if (out.isValid()) {
+            rt.releaseTarget(std::move(picture));
+            return out;
+        }
     }
     if (output.hdr || output.tonemap != ProceduralOutput::Tonemap::None || output.exposure != 1.f) {
         GlTarget out = finished(rt, gl, picture, canvasSize, downsample, output);
