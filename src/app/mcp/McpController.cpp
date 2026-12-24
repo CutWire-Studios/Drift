@@ -74,6 +74,7 @@
 #include "engine/audio/analysis/AudioEvents.h"
 #include "engine/audio/analysis/AudioSync.h"
 #include "engine/ml/speech/transcription/WhisperTranscriber.h"
+#include "engine/render3d/scene/SceneCamera3d.h"
 #include "engine/render3d/scene/SceneLights.h"
 #include "app/mcp/protocol/McpJson.h"
 
@@ -844,6 +845,9 @@ QVariantMap McpController::compactClip(int trackIndex, int clipIndex, bool inclu
         out.insert(QStringLiteral("light"), lightState(trackIndex, clipIndex, at).toVariantMap());
         return out;
     }
+    // Only when set, so the replies for a camera without lens settings stay as they were.
+    if (drift::isCameraClip(clip) && !(clip.lens == drift::CameraLens{}))
+        out.insert(QStringLiteral("lens"), lensState(trackIndex, clipIndex, at).toVariantMap());
     if (clip.layer3d) {
         out.insert(QStringLiteral("layer3d"), true);
         if (clip.depthOcclude)
@@ -875,6 +879,24 @@ QJsonObject McpController::lightState(int trackIndex, int clipIndex, double atSe
             {QStringLiteral("direction"), vec(light.direction)},
             {QStringLiteral("casts_shadow"), light.castsShadow},
             {QStringLiteral("shadow_area"), light.shadowArea}};
+}
+
+QJsonObject McpController::lensState(int trackIndex, int clipIndex, double atSeconds) const
+{
+    const drift::Clip &clip = m_app->m_project.tracks().at(trackIndex).clips.at(clipIndex);
+    const drift::SceneLens lens = drift::lensFromClip(clip, drift::secondsToUs(atSeconds), 1.0,
+                                                      QSizeF(m_app->m_project.width(), m_app->m_project.height()));
+    const drift::LensSharpRange sharp = drift::lensSharpRange(lens);
+    return {{QStringLiteral("depth_of_field"), lens.depthOfField},
+            {QStringLiteral("focus_distance"), lens.focusDistance},
+            {QStringLiteral("f_stop"), lens.fStop},
+            {QStringLiteral("near_sharp"), sharp.nearest},
+            // JSON has no infinity: null is "everything behind the focus is sharp".
+            {QStringLiteral("far_sharp"), std::isfinite(sharp.farthest) ? QJsonValue(sharp.farthest) : QJsonValue()},
+            {QStringLiteral("fog"), lens.fog},
+            {QStringLiteral("fog_color"), lens.fogColor.name()},
+            {QStringLiteral("fog_start"), lens.fogStart},
+            {QStringLiteral("fog_density"), lens.fogDensity}};
 }
 
 QJsonObject McpController::environmentState(int trackIndex, int clipIndex, double atSeconds) const
@@ -1051,7 +1073,7 @@ QJsonObject McpController::inspect(const InspectOptions &options) const
                         }
                         QVariantMap clipMap = drift::appcontroller_detail::clipViewToVariant(fullClip);
                         // As the light tools and set_transform name them, not as the inspector does.
-                        for (const char *key : {"light", "environment", "castShadow"}) {
+                        for (const char *key : {"light", "environment", "castShadow", "lens"}) {
                             if (canvas.contains(QLatin1String(key)))
                                 clipMap.insert(QLatin1String(key), canvas.value(QLatin1String(key)));
                         }

@@ -241,6 +241,7 @@ private:
     QJsonObject opSnapClipsToBeats(const SnapClipsToBeatsArgs &args);
     QJsonObject opGetCameraState(const GetCameraStateArgs &args);
     QJsonObject opResetCamera(const ResetCameraArgs &args);
+    QJsonObject opSetCameraLens(const SetCameraLensArgs &args);
     QJsonObject opCameraLookAt(const CameraLookAtArgs &args);
     QJsonObject opCameraMove(const CameraMoveArgs &args);
     QJsonObject opAddLight(const AddLightArgs &args);

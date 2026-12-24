@@ -121,6 +121,8 @@ public:
     QVariantMap compactClip(int trackIndex, int clipIndex, bool includeCanvas = true) const;
     // A light clip's settings and pose at a time, with keys and fades, in the light's own space.
     QJsonObject lightState(int trackIndex, int clipIndex, double atSeconds) const;
+    // A camera clip's lens at a time, as get_camera_state and the clip replies report it, project px.
+    QJsonObject lensState(int trackIndex, int clipIndex, double atSeconds) const;
     QJsonObject environmentState(int trackIndex, int clipIndex, double atSeconds) const;
     // A video/image clip's crop: the normalised source window and its straighten angle, plus the
     // window in source pixels when the asset's size is known. Empty for any other clip.

@@ -70,6 +70,8 @@
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QSaveFile>
+
+#include <limits>
 #include <QSet>
 #include <QStringList>
 #include <QTemporaryDir>
@@ -737,7 +739,66 @@ QJsonObject McpDispatcher::opGetCameraState(const GetCameraStateArgs &args)
                {QStringLiteral("zoom"), camera.zoom},
                {QStringLiteral("focalLength"), state.focalLength},
                {QStringLiteral("fov"), state.fov},
-               {QStringLiteral("eye"), eyeArray(camera)}});
+               {QStringLiteral("eye"), eyeArray(camera)},
+               {QStringLiteral("lens"), m_controller->mcp()->lensState(track, index, at)}});
+}
+
+QJsonObject McpDispatcher::opSetCameraLens(const SetCameraLensArgs &args)
+{
+    const double at = args.at.value_or(m_controller->playheadSeconds());
+    if (at < 0.0)
+        return err("bad_args", QStringLiteral("at must be >= 0 timeline seconds"));
+    CameraState state;
+    if (const QJsonObject bad = resolveCamera(clipRef(args), at, &state); !bad.isEmpty())
+        return bad;
+    if (!args.depth_of_field && !args.focus_distance && !args.focus_on && !args.f_stop && !args.fog && !args.fog_color
+        && !args.fog_start && !args.fog_density)
+        return err("bad_args", QStringLiteral("No lens fields"));
+    if (args.focus_distance && args.focus_on)
+        return err("bad_args", QStringLiteral("Pass focus_distance or focus_on, not both"));
+    const auto outOfRange = [](const std::optional<double> &v, double lo, double hi) { return v && !(*v >= lo && *v <= hi); };
+    constexpr double far = std::numeric_limits<double>::max();
+    if (outOfRange(args.focus_distance, drift::kMinLensFocusDistance, far))
+        return err("bad_args", QStringLiteral("focus_distance must be at least %1 px").arg(drift::kMinLensFocusDistance));
+    if (outOfRange(args.f_stop, drift::kMinLensFStop, drift::kMaxLensFStop))
+        return err("bad_args", QStringLiteral("f_stop must be %1 to %2").arg(drift::kMinLensFStop).arg(drift::kMaxLensFStop));
+    if (outOfRange(args.fog_start, 0.0, far))
+        return err("bad_args", QStringLiteral("fog_start must be >= 0"));
+    if (outOfRange(args.fog_density, 0.0, drift::kMaxFogDensity))
+        return err("bad_args", QStringLiteral("fog_density must be 0 to %1").arg(drift::kMaxFogDensity));
+    AppController::LensPatch patch{.depthOfField = args.depth_of_field,
+                                   .focusDistance = args.focus_distance,
+                                   .fStop = args.f_stop,
+                                   .fog = args.fog,
+                                   .fogColor = {},
+                                   .fogStart = args.fog_start,
+                                   .fogDensity = args.fog_density};
+    if (args.fog_color) {
+        patch.fogColor = QColor(*args.fog_color);
+        if (!patch.fogColor->isValid())
+            return err("bad_args", QStringLiteral("fog_color must be #rrggbb"));
+    }
+    const int track = state.track;
+    const int index = state.clip;
+    if (args.focus_on) {
+        const ClipRefArgs targetRef{.clip = *args.focus_on, .track = {}, .index = {}};
+        const ClipRef ref = resolveClip(targetRef);
+        if (!ref.valid())
+            return clipRefError(targetRef);
+        if (ref.track == track && ref.clip == index)
+            return err("bad_args", QStringLiteral("A camera cannot focus on itself"));
+        patch.focusDistance = m_controller->cameraFocusDistanceTo(track, index, ref.track, ref.clip, at);
+        if (!patch.focusDistance)
+            return err("bad_args", QStringLiteral("%1 is not in front of the camera at %2 s").arg(ref.id).arg(at));
+    }
+    if (const Expected<bool> set = m_controller->setCameraLens(track, index, patch, at, args.keyframe.value_or(false),
+                                                               QStringLiteral("Set camera lens"));
+        !set)
+        return err("bad_args", set.error());
+    return ok({{QStringLiteral("clip"), m_controller->mcp()->clipId(track, index)},
+               {QStringLiteral("track"), track},
+               {QStringLiteral("index"), index},
+               {QStringLiteral("lens"), m_controller->mcp()->lensState(track, index, at)}});
 }
 
 QJsonObject McpDispatcher::opResetCamera(const ResetCameraArgs &args)

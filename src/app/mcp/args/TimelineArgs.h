@@ -406,6 +406,23 @@ struct CameraLookAtArgs
     std::optional<bool> aimAtTarget;
 };
 
+struct SetCameraLensArgs
+{
+    std::optional<QString> clip;
+    std::optional<int> track;
+    std::optional<int> index;
+    std::optional<double> at;
+    std::optional<bool> keyframe;
+    std::optional<bool> depth_of_field;
+    std::optional<double> focus_distance;
+    std::optional<QString> focus_on;
+    std::optional<double> f_stop;
+    std::optional<bool> fog;
+    std::optional<QString> fog_color;
+    std::optional<double> fog_start;
+    std::optional<double> fog_density;
+};
+
 // Where a light stands, in canvas px; an axis left out keeps its value.
 struct LightPositionArgs
 {

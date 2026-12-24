@@ -1,6 +1,7 @@
 #include "app/mcp/args/McpOpThunk.h"
 #include "app/mcp/args/TimelineArgs.h"
 #include "app/mcp/tools/McpDispatcher.h"
+#include "core/project/sources/CameraLens.h"
 
 template <>
 struct glz::json_schema<drift::mcp::SetDurationArgs>
@@ -463,6 +464,30 @@ struct glz::json_schema<drift::mcp::CameraPointArgs>
     schema x{.description = "Canvas px from the left"};
     schema y{.description = "Canvas px from the top (y down)"};
     schema z{.description = "Canvas px away from the viewer (default 0)"};
+};
+
+template <>
+struct glz::json_schema<drift::mcp::SetCameraLensArgs>
+{
+    schema clip = drift::mcp::kClipRefClip;
+    schema track = drift::mcp::kClipRefTrack;
+    schema index = drift::mcp::kClipRefIndex;
+    schema at{.description = "Timeline seconds (default: the playhead)"};
+    schema keyframe{.description = "Write keyframes at `at` instead of plain values"};
+    schema depth_of_field{.description = "Blur what is nearer or farther than the focus distance"};
+    schema focus_distance{.description = "px from the eye along its view that is sharp (default: the zoom, the canvas "
+                                         "plane of a camera at rest)",
+                          .minimum = drift::kMinLensFocusDistance};
+    schema focus_on{.description = "Instead of focus_distance: a clip id; focuses on its centre as seen at `at`, "
+                                   "transform layers included. A distance, not a link: key it again if the clip moves"};
+    schema f_stop{.description = "Aperture as an f-number; smaller blurs more (default 2.8)",
+                  .minimum = drift::kMinLensFStop, .maximum = drift::kMaxLensFStop};
+    schema fog{.description = "Fade what is far from the eye into fog_color"};
+    schema fog_color{.description = "#rrggbb"};
+    schema fog_start{.description = "px from the eye along its view where the fog begins (default: the zoom)",
+                     .minimum = 0.0};
+    schema fog_density{.description = "How fast the fog thickens, per frame height past fog_start (default 1)",
+                       .minimum = 0.0, .maximum = drift::kMaxFogDensity};
 };
 
 template <>
@@ -1331,9 +1356,24 @@ void addTimelineOps(QList<RegisteredOp> &ops)
                        "extra offset in the camera's own frame. zoom is the distance in px at which the canvas "
                        "fills the frame; focalLength is the same value in mm on a 36 x 24 mm film back and fov the "
                        "vertical field of view in degrees (set zoom, i.e. perspective, to change any of them). "
+                       "lens is {depth_of_field, focus_distance, f_stop, near_sharp, far_sharp, fog, fog_color, "
+                       "fog_start, fog_density} (set_camera_lens); near_sharp and far_sharp are the depths between "
+                       "which the blur stays under half a pixel of a 1080 px frame, far_sharp null for infinity. "
                        "Read-only.",
         .readOnly = true,
         .idempotent = true,
+    }));
+    ops.append(makeOp<&McpDispatcher::opSetCameraLens>({
+        .name = "set_camera_lens",
+        .toolbox = "timeline",
+        .when = "Set the camera's depth of field or fog",
+        .description = "The lens of the camera clip covering `at` (default the playhead), or `clip`. Distances are px "
+                       "from the eye along its view. focus_distance, f_stop, fog_start and fog_density are keyframe "
+                       "props (focusDistance, fStop, fogStart, fogDensity): a prop that already animates takes a key "
+                       "at `at`, otherwise the plain value is written, unless keyframe:true. focus_on is the "
+                       "inspector's Focus on: bad_args when that clip's centre is not in front of the camera. One "
+                       "undo step. not_found without a camera. Returns {clip, track, index, lens} as get_camera_state "
+                       "reports it.",
     }));
     ops.append(makeOp<&McpDispatcher::opResetCamera>({
         .name = "reset_camera",

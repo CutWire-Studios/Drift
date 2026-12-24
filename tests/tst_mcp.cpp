@@ -411,6 +411,7 @@ private slots:
     void pdfClipOptionsAndKeyframes();
     void model3dKeyframesAndOptions();
     void sceneCameraTools();
+    void cameraLensOp();
     void orbitBackUndoesOrbit();
     void lottieBatchUndoesAsOneStep();
     void setTextStyleAcceptsAnimation();
@@ -10650,6 +10651,109 @@ void McpTest::sceneCameraTools()
     QVERIFY(!call("camera_move", {{QStringLiteral("move"), QStringLiteral("crane_up")}, {QStringLiteral("start"), 0}}).value(QStringLiteral("ok")).toBool());
     QVERIFY(!call("camera_move", {{QStringLiteral("move"), QStringLiteral("crane_up")}, {QStringLiteral("start"), 0}, {QStringLiteral("end"), 1}, {QStringLiteral("easing"), QStringLiteral("bounce")}}).value(QStringLiteral("ok")).toBool());
     QVERIFY(!call("get_camera_state", {{QStringLiteral("clip"), subject}}).value(QStringLiteral("ok")).toBool());
+}
+
+void McpTest::cameraLensOp()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    state.addTextClip(QStringLiteral("Subject"), 0.0);
+    const QString subject = state.mcp()->compactClip(state.selectedTrack(), state.selectedClip()).value(QStringLiteral("id")).toString();
+    drift::mcp::McpDispatcher dispatcher(&state);
+    auto call = [&](const char *tool, const QJsonObject &args) {
+        return dispatcher.applyOne(QString::fromLatin1(tool), args);
+    };
+    const auto dump = [](const QJsonObject &o) { return QJsonDocument(o).toJson(QJsonDocument::Compact); };
+
+    QCOMPARE(call("set_camera_lens", {{QStringLiteral("fog"), true}}).value(QStringLiteral("error")).toString(),
+             QStringLiteral("not_found"));
+    const QString camera = call("add_camera", {}).value(QStringLiteral("clip")).toString();
+    QVERIFY(!camera.isEmpty());
+
+    // Off and at its defaults until set; the reply of a plain camera clip has no lens.
+    QJsonObject cs = call("get_camera_state", {{QStringLiteral("at"), 0.5}});
+    const double zoom = cs.value(QStringLiteral("zoom")).toDouble();
+    QJsonObject lens = cs.value(QStringLiteral("lens")).toObject();
+    QVERIFY2(!lens.value(QStringLiteral("depth_of_field")).toBool(), dump(cs).constData());
+    QCOMPARE(lens.value(QStringLiteral("focus_distance")).toDouble(), zoom);
+    QCOMPARE(lens.value(QStringLiteral("f_stop")).toDouble(), 2.8);
+    QCOMPARE(lens.value(QStringLiteral("fog_color")).toString(), QStringLiteral("#c8d2de"));
+    QVERIFY(lens.value(QStringLiteral("far_sharp")).isNull());
+    const auto cameraRef = [&] {
+        for (int t = 0; t < state.project()->tracks().size(); ++t) {
+            if (state.project()->tracks().at(t).isCameraLayer())
+                return t;
+        }
+        return -1;
+    };
+    QVERIFY(!state.mcp()->compactClip(cameraRef(), 0).contains(QStringLiteral("lens")));
+
+    QCOMPARE(call("set_camera_lens", {}).value(QStringLiteral("error")).toString(), QStringLiteral("bad_args"));
+    QCOMPARE(call("set_camera_lens", {{QStringLiteral("f_stop"), 0.1}}).value(QStringLiteral("error")).toString(),
+             QStringLiteral("bad_args"));
+    QCOMPARE(call("set_camera_lens", {{QStringLiteral("fog_density"), 11}}).value(QStringLiteral("error")).toString(),
+             QStringLiteral("bad_args"));
+    QCOMPARE(call("set_camera_lens", {{QStringLiteral("fog_color"), QStringLiteral("teal-ish")}})
+                 .value(QStringLiteral("error")).toString(),
+             QStringLiteral("bad_args"));
+    QCOMPARE(call("set_camera_lens", {{QStringLiteral("focus_on"), camera}}).value(QStringLiteral("error")).toString(),
+             QStringLiteral("bad_args"));
+    QCOMPARE(call("set_camera_lens", {{QStringLiteral("focus_on"), subject}, {QStringLiteral("focus_distance"), 100}})
+                 .value(QStringLiteral("error")).toString(),
+             QStringLiteral("bad_args"));
+    QCOMPARE(state.project()->tracks().at(cameraRef()).clips.at(0).lens, drift::CameraLens{});
+
+    // Everything in one call is one undo step.
+    const int undoBefore = state.undoIndex();
+    QJsonObject set = call("set_camera_lens", {{QStringLiteral("depth_of_field"), true},
+                                               {QStringLiteral("f_stop"), 4},
+                                               {QStringLiteral("focus_distance"), 3000},
+                                               {QStringLiteral("fog"), true},
+                                               {QStringLiteral("fog_color"), QStringLiteral("#203040")},
+                                               {QStringLiteral("fog_start"), 1500},
+                                               {QStringLiteral("fog_density"), 2.5}});
+    QVERIFY2(set.value(QStringLiteral("ok")).toBool(), dump(set).constData());
+    QCOMPARE(state.undoIndex(), undoBefore + 1);
+    lens = set.value(QStringLiteral("lens")).toObject();
+    QVERIFY(lens.value(QStringLiteral("depth_of_field")).toBool());
+    QCOMPARE(lens.value(QStringLiteral("focus_distance")).toDouble(), 3000.0);
+    QCOMPARE(lens.value(QStringLiteral("f_stop")).toDouble(), 4.0);
+    QCOMPARE(lens.value(QStringLiteral("fog_color")).toString(), QStringLiteral("#203040"));
+    QCOMPARE(lens.value(QStringLiteral("fog_start")).toDouble(), 1500.0);
+    QCOMPARE(lens.value(QStringLiteral("fog_density")).toDouble(), 2.5);
+    const double nearSharp = lens.value(QStringLiteral("near_sharp")).toDouble();
+    // 50 mm at f/4 focused at 3000 px of a 2250 px zoom: 12.5 * 2250 / 3000 = 9.375 px at infinity,
+    // so the near limit is 3000 / (1 + 0.5 / 9.375).
+    QVERIFY2(qAbs(nearSharp - 2848.101266) < 0.01, qPrintable(QString::number(nearSharp, 'f', 6)));
+    QVERIFY(lens.value(QStringLiteral("far_sharp")).toDouble() > 3000.0);
+    QVERIFY(state.mcp()->compactClip(cameraRef(), 0).contains(QStringLiteral("lens")));
+
+    // focus_on: a clip on the canvas plane is one zoom in front of a camera at rest.
+    set = call("set_camera_lens", {{QStringLiteral("focus_on"), subject}});
+    QVERIFY2(set.value(QStringLiteral("ok")).toBool(), dump(set).constData());
+    QVERIFY(qAbs(set.value(QStringLiteral("lens")).toObject().value(QStringLiteral("focus_distance")).toDouble() - zoom) < 0.01);
+
+    // keyframe:true keys at `at`; the props are ordinary keyframe props.
+    set = call("set_camera_lens", {{QStringLiteral("f_stop"), 8}, {QStringLiteral("at"), 1.0}, {QStringLiteral("keyframe"), true}});
+    QVERIFY2(set.value(QStringLiteral("ok")).toBool(), dump(set).constData());
+    QVERIFY(call("set_keyframe", {{QStringLiteral("clip"), camera}, {QStringLiteral("prop"), QStringLiteral("fStop")},
+                                  {QStringLiteral("at"), 2.0}, {QStringLiteral("value"), 16}})
+                .value(QStringLiteral("ok")).toBool());
+    QCOMPARE(call("list_keyframes", {{QStringLiteral("clip"), camera}, {QStringLiteral("prop"), QStringLiteral("fStop")}})
+                 .value(QStringLiteral("keys")).toArray().size(),
+             2);
+    cs = call("get_camera_state", {{QStringLiteral("at"), 1.5}});
+    QCOMPARE(cs.value(QStringLiteral("lens")).toObject().value(QStringLiteral("f_stop")).toDouble(), 12.0);
+    // A key cannot land outside the camera clip.
+    QCOMPARE(call("set_camera_lens", {{QStringLiteral("clip"), camera}, {QStringLiteral("f_stop"), 2}, {QStringLiteral("at"), 999.0}})
+                 .value(QStringLiteral("error")).toString(),
+             QStringLiteral("bad_args"));
+
+    state.undo();
+    state.undo();
+    state.undo();
+    state.undo();
+    QCOMPARE(state.project()->tracks().at(cameraRef()).clips.at(0).lens, drift::CameraLens{});
 }
 
 // An orbit turns the camera about the axis through the target, so orbiting the same amount back
