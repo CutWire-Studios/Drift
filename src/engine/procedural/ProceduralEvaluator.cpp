@@ -545,7 +545,7 @@ void readDrawState(lua_State *L, int idx, ProceduralMeshEntry &entry)
     optBool(L, idx, what, "depthTest", state.depthTest);
     state.cull = ProceduralDrawState::Cull(optChoice(L, idx, what, "cull", {"none", "back", "front"}, int(state.cull)));
     if (!optBool(L, idx, what, "castShadow", state.castShadow))
-        state.castShadow = state.blend != ProceduralDrawState::Blend::Add;
+        state.castShadow = state.castShadow && state.blend != ProceduralDrawState::Blend::Add;
     if (optField(L, idx, "transform")) {
         readAffine(L, -1, what, "transform", entry.transform);
         lua_pop(L, 1);
@@ -613,6 +613,7 @@ int sceneAdd(lua_State *L)
             if (p.components > 0)
                 entry.uniforms[p.name].assign(p.value.begin(), p.value.begin() + p.components);
         }
+        entry.state.castShadow = material->castShadow;
         if (preset) {
             for (const auto &[name, values] : preset->values)
                 entry.uniforms[name] = values;

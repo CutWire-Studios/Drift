@@ -272,6 +272,52 @@ void main()
 }
 )";
 
+// An inverted hull: the mesh again, pushed out along its normals by the same distance on the canvas
+// whatever its depth, and only the sides that face away. Sorted out here rather than by GL's culling,
+// since a mirrored instance turns its triangles round and one draw can hold both kinds.
+constexpr const char *kOutlineVert = R"(#version 330 core
+in vec3 a_position;
+in vec3 a_normal;
+in mat4 a_instanceMatrix;
+uniform mat4 u_model;
+uniform mat4 u_view;
+uniform mat4 u_proj;
+uniform mat3 u_normalMatrix;
+uniform vec2 u_resolution;
+uniform float width;
+out float v_mirrored;
+void main()
+{
+    mat3 m = mat3(a_instanceMatrix);
+    mat3 cofactors = mat3(cross(m[1], m[2]), cross(m[2], m[0]), cross(m[0], m[1]));
+    float side = dot(m[0], cofactors[0]) < 0.0 ? -1.0 : 1.0;
+    v_mirrored = side < 0.0 ? 1.0 : 0.0;
+    vec3 normal = u_normalMatrix * (cofactors * a_normal) * side;
+    vec4 clip = u_proj * u_view * u_model * a_instanceMatrix * vec4(a_position, 1.0);
+    vec4 along = u_proj * u_view * vec4(normal, 0.0);
+    // Which way the projected point moves along the normal, in canvas pixels.
+    vec2 way = (along.xy * clip.w - clip.xy * along.w) * u_resolution;
+    float len = length(way);
+    if (len > 0.0)
+        clip.xy += way / len * width * 2.0 / u_resolution * clip.w;
+    gl_Position = clip;
+    gl_PointSize = 1.0;
+}
+)";
+
+constexpr const char *kOutlineFrag = R"(#version 330 core
+#include <drift/color.glsl>
+in float v_mirrored;
+out vec4 fragColor;
+uniform vec4 color;
+void main()
+{
+    if (gl_FrontFacing != (v_mirrored > 0.5))
+        discard;
+    fragColor = vec4(driftStore(driftToLinear(color.rgb)), color.a);
+}
+)";
+
 const ProceduralMaterialParam kBaseColor{"baseColor", 4, {1.f, 1.f, 1.f, 1.f},
                                          "sRGB colour, {r, g, b} or {r, g, b, a}; multiplied by the mesh's vertex colours"};
 const ProceduralMaterialParam kOpacity{"opacity", 1, {1.f, 0.f, 0.f, 0.f}, "0 to 1, multiplied with the alpha of baseColor"};
@@ -319,6 +365,11 @@ const std::vector<ProceduralMaterial> &proceduralMaterials()
           {"width", 1, {2.f, 0.f, 0.f, 0.f}, "Line width in canvas pixels"},
           {"fill", 4, {0.f, 0.f, 0.f, 0.f}, "Colour between the lines, {r, g, b, a}; empty by default"},
           kOpacity}},
+        {"drift.outline", "An ink line around a closed shape: add the same mesh again with it. Ignores lights and casts no shadow",
+         kOutlineVert, kOutlineFrag,
+         {{"color", 4, {0.f, 0.f, 0.f, 1.f}, "Line colour, sRGB, {r, g, b} or {r, g, b, a}"},
+          {"width", 1, {3.f, 0.f, 0.f, 0.f}, "Line width in canvas pixels"}},
+         false},
     };
     return materials;
 }

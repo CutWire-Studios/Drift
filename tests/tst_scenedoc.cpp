@@ -983,7 +983,7 @@ void TestSceneDoc::registryIsConsistent()
             QVERIFY(checkOption(o, o.def));
         }
     }
-    QCOMPARE(types.size(), 54);
+    QCOMPARE(types.size(), 55);
 }
 
 void TestSceneDoc::everyMaterialParameterHasARange()
@@ -992,7 +992,8 @@ void TestSceneDoc::everyMaterialParameterHasARange()
                                         {QStringLiteral("drift.matcap"), QStringLiteral("matcap")},
                                         {QStringLiteral("drift.toon"), QStringLiteral("toon")},
                                         {QStringLiteral("drift.unlit"), QStringLiteral("unlit")},
-                                        {QStringLiteral("drift.wireframe"), QStringLiteral("wireframe")}};
+                                        {QStringLiteral("drift.wireframe"), QStringLiteral("wireframe")},
+                                        {QStringLiteral("drift.outline"), QStringLiteral("outline")}};
     for (const drift::ProceduralMaterial &m : drift::proceduralMaterials()) {
         const NodeDef *def = nodeDef(nodes.value(QString::fromLatin1(m.name)));
         QVERIFY2(def, m.name);

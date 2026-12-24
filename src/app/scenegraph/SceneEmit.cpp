@@ -242,6 +242,18 @@ end
 end
 )",
                     {}},
+        /* Outlined: every part, and once more in ink. */ {R"(local function outlined(id, parts, ink)
+  local function same(a)
+    return a
+  end
+  local function inked(a)
+    a.material = ink
+    return a
+  end
+  return join(each(id, parts, same), each(id, parts, inked))
+end
+)",
+                                                            {Helper::Join, Helper::Each}},
         /* Baked */ {R"(local function baked(a)
   local mesh = a.mesh:copy()
   if a.m then
@@ -837,6 +849,12 @@ void emitTime(EmitContext &c)
     c.assign(QStringLiteral("time * ") + c.number(text("speed")) + QStringLiteral(" + ") + c.number(text("offset")));
 }
 
+void emitCanvas(EmitContext &c)
+{
+    c.add(c.target(text("width")) + QStringLiteral(" = canvas.w + 0.0"));
+    c.add(c.target(text("height")) + QStringLiteral(" = canvas.h + 0.0"));
+}
+
 void emitMath(EmitContext &c)
 {
     const QString op = c.option(text("op")).toString();
@@ -849,12 +867,6 @@ void emitMath(EmitContext &c)
             return *divisor == 0.0 ? QStringLiteral("0.0") : infix(sign);
         return b + QStringLiteral(" == 0 and 0.0 or ") + infix(sign);
     };
-void emitCanvas(EmitContext &c)
-{
-    c.add(c.target(text("width")) + QStringLiteral(" = canvas.w + 0.0"));
-    c.add(c.target(text("height")) + QStringLiteral(" = canvas.h + 0.0"));
-}
-
     if (op == QLatin1String("add"))
         c.assign(infix("+"));
     else if (op == QLatin1String("subtract"))
@@ -1089,6 +1101,19 @@ void emitSetMaterial(EmitContext &c)
                     + material);
     }
     assignEach(c, source, body);
+}
+
+void emitOutline(EmitContext &c)
+{
+    const QString source = c.geometry(text("geometry"));
+    if (source.isEmpty()) {
+        assignEach(c, source, {});
+        return;
+    }
+    c.use(Helper::Outlined);
+    c.assign(QStringLiteral("outlined(\"") + c.id() + QStringLiteral("\", ") + source
+             + QStringLiteral(", {name = \"drift.outline\", uniforms = {color = ") + c.color(text("color"))
+             + QStringLiteral(", width = ") + c.bounded(text("width")) + QStringLiteral("}})"));
 }
 
 // --- materials ------------------------------------------------------------------------------------------

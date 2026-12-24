@@ -458,10 +458,11 @@ scene:add(mesh, "drift.gold", {roughness = 0.4}) -- a preset, with one value cha
 | `drift.toon` | `bands` (3), `shade` (0.5), `highlight` (0.5) | flat tones and a hard highlight; uses lights and shadows |
 | `drift.unlit` | | the colour as it is |
 | `drift.wireframe` | `width` (2, canvas px), `fill` ({0, 0, 0, 0}) | the edges of every triangle; `fill` colours the faces |
+| `drift.outline` | `color` ({0, 0, 0}), `width` (3, canvas px) | an ink line around a closed mesh; add it as a second draw of the same mesh |
 
-All of them also take `baseColor` (white; `{r, g, b}` or `{r, g, b, a}`) and `opacity` (1). `baseColor` is multiplied by the mesh's vertex colours (`m:set("color", ...)`). `matcap` and the textures of `drift.pbr` are names of package [images](#assets-textures-and-includes), not of targets; the other parameters take no textures.
+All but `drift.outline` also take `baseColor` (white; `{r, g, b}` or `{r, g, b, a}`) and `opacity` (1). `baseColor` is multiplied by the mesh's vertex colours (`m:set("color", ...)`). `matcap` and the textures of `drift.pbr` are names of package [images](#assets-textures-and-includes), not of targets; the other parameters take no textures.
 
-**Colours are sRGB**, as a colour picker shows them (divided by 255): `baseColor`, `emissive`, `fill`, vertex colours, matcap images, `baseColorTexture`, `emissiveTexture` and the `color` of lights. The materials convert them to linear light, do the lighting there and convert back, so `drift.unlit` shows exactly its `baseColor`. Alpha is never converted. Above 1 a channel is linear light: 1 is white and 2 is twice as much light as white. Light and environment `intensity` are linear too.
+**Colours are sRGB**, as a colour picker shows them (divided by 255): `baseColor`, `emissive`, `fill`, the `color` of `drift.outline`, vertex colours, matcap images, `baseColorTexture`, `emissiveTexture` and the `color` of lights. The materials convert them to linear light, do the lighting there and convert back, so `drift.unlit` shows exactly its `baseColor`. Alpha is never converted. Above 1 a channel is linear light: 1 is white and 2 is twice as much light as white. Light and environment `intensity` are linear too.
 
 A **preset** is a material with values filled in. Use its name the same way:
 
@@ -484,6 +485,12 @@ The MCP tool `list_material_presets` returns both lists with every value.
 - `drift.toon` picks its tone by the light that arrives; `shade` is the sRGB brightness of the darkest one.
 - Meshes without normals are shaded flat. Points are drawn about 4 canvas px wide.
 - `drift.wireframe` counts three vertices per triangle against the budget.
+- `drift.outline` draws the far side of the mesh again, pushed out along its normals, so the line is as wide far away as near. It casts no shadow and draws nothing for lines, points or meshes without normals. Where a mesh has split normals, as at the corners of a box, the line opens; `m:recomputeNormals()` on welded vertices closes it. In the scene maker it is the **Ink outline** node.
+
+```lua
+scene:add(ball, "drift.toon", {baseColor = {1, 0.5, 0.2}})
+scene:add(ball, "drift.outline", {width = 4})
+```
 
 ### Textured surfaces
 

@@ -39,6 +39,7 @@ enum class Helper {
     Part,
     Each,
     Join,
+    Outlined,
     Baked,
     Smooth,
     Placed,
@@ -140,8 +141,8 @@ void emitVector(EmitContext &c);
 void emitSplit(EmitContext &c);
 void emitColor(EmitContext &c);
 void emitTime(EmitContext &c);
-void emitMath(EmitContext &c);
 void emitCanvas(EmitContext &c);
+void emitMath(EmitContext &c);
 void emitNoise(EmitContext &c);
 void emitRemap(EmitContext &c);
 
@@ -161,6 +162,7 @@ void emitDisplace(EmitContext &c);
 void emitNormals(EmitContext &c);
 void emitMerge(EmitContext &c);
 void emitSetMaterial(EmitContext &c);
+void emitOutline(EmitContext &c);
 
 // SceneEmitClones.cpp
 void emitCloneGrid(EmitContext &c);

@@ -154,6 +154,11 @@ set_material (geometry)
   in  material material = -
   out geometry geometry
   opt only_unassigned = "false"
+outline (geometry)
+  in  geometry geometry = - required
+  in  color color = #000000
+  in  width number = 3 soft 0..20 hard 0..inf step 0.1
+  out geometry geometry
 cloner (clones)
   in  geometry geometry = - required
   in  clones clones = -
@@ -339,4 +344,7 @@ output (scene)
   in  environment environment = -
   in  camera camera = -
   in  exposure number = 1 soft 0..8 hard 0..inf step 0.01
+  in  bloom number = 0 soft 0..2 hard 0..4 step 0.01
+  in  bloomThreshold number = 1 soft 0..4 hard 0..16 step 0.01
+  in  bloomRadius number = 0.5 soft 0..1 hard 0..1 step 0.01
   opt tonemap = "aces" aces|agx|none

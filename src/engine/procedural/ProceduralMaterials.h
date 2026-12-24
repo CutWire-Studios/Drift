@@ -36,6 +36,7 @@ struct ProceduralMaterial
     std::string vert; // #includes not expanded
     std::string frag;
     std::vector<ProceduralMaterialParam> params;
+    bool castShadow = true; // unless scene:add says otherwise
 
     const ProceduralMaterialParam *param(std::string_view key) const;
 };

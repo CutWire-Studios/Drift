@@ -582,6 +582,12 @@ QList<NodeDef> geometryNodes()
          english(QT_TRANSLATE_NOOP("SceneGraph", "Gives geometry a material")), change, {QStringLiteral("assign"), QStringLiteral("shader")},
          {geometryIn(), socket("material", QT_TRANSLATE_NOOP("SceneGraph", "Material"), SocketType::Material)}, {geometryOut()},
          {option("only_unassigned", QT_TRANSLATE_NOOP("SceneGraph", "Only parts without a material"), OptionKind::Toggle, false)}, emitSetMaterial},
+        {QStringLiteral("outline"), english(QT_TRANSLATE_NOOP("SceneGraph", "Ink outline")), category,
+         english(QT_TRANSLATE_NOOP("SceneGraph", "Draws an ink line around closed shapes. Goes after Set material")), change,
+         {QStringLiteral("toon"), QStringLiteral("cartoon"), QStringLiteral("stroke"), QStringLiteral("border")},
+         {geometryIn(), color("color", QT_TRANSLATE_NOOP("SceneGraph", "Color"), QStringLiteral("#000000")),
+          number("width", QT_TRANSLATE_NOOP("SceneGraph", "Width"), {3.0, {0.0, 20.0}, 0.1, {0.0, kInf}, "px"})},
+         {geometryOut()}, {}, emitOutline},
     };
 }
 

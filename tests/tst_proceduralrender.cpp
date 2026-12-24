@@ -855,6 +855,7 @@ private slots:
     void matcapMaterial_data();
     void matcapMaterial();
     void wireframeMaterial();
+    void outlineMaterial();
     void instancedMaterialNormals();
     void clonesLandWhereTheyShould();
     void clonedGraph();
@@ -2538,6 +2539,53 @@ void TestProceduralRender::wireframeMaterial()
     const double full = coverage(1.0);
     QVERIFY(full > 0.01);
     QVERIFY2(std::abs(coverage(0.5) / full - 1.0) < 0.05, qPrintable(QString::number(coverage(0.5) / full)));
+}
+
+void TestProceduralRender::outlineMaterial()
+{
+    // A ball, the same ball as two clones of which one is mirrored, and a pushed-back one that shrinks.
+    const auto ballWith = [](const char *instances) {
+        return std::string("local ball = geo.sphere(25, 64, 32)\n") + instances + R"(
+            scene:add(ball, "drift.unlit", {baseColor = {1, 1, 1}})
+            scene:add(ball, "drift.outline", {color = {1, 0, 0}, width = 6}))";
+    };
+    const auto ring = [](const QImage &picture, int centre) {
+        // Ink from the edge of the ball out to the width, none inside and none beyond.
+        for (const int way : {-1, 1}) {
+            VERIFY_PIXEL(picture, QPoint(centre + way * 20, 45), 255, 255, 255, 255);
+            VERIFY_PIXEL(picture, QPoint(centre + way * 28, 45), 255, 0, 0, 255);
+            VERIFY_PIXEL(picture, QPoint(centre, 45 + way * 28), 255, 0, 0, 255);
+            VERIFY_PIXEL(picture, QPoint(centre + way * 35, 45), 0, 0, 0, 0);
+        }
+        VERIFY_PIXEL(picture, QPoint(centre, 45), 255, 255, 255, 255);
+    };
+    Stage stage;
+    play(stage, ballWith("ball:transform(mat.translate(80, 45, 0))"));
+    ring(stage.render().color, 80);
+    QVERIFY(!stage.scene.meshes[1].state.castShadow && stage.scene.meshes[0].state.castShadow);
+
+    Stage clones;
+    play(clones, ballWith("ball:instances(buf.from({mat.translate(40, 45, 0), mat.translate(120, 45, 0) * mat.scale(-1, 1, 1)}))"));
+    const QImage both = clones.render().color;
+    ring(both, 40);
+    ring(both, 120);
+
+    // The width is one on the canvas: the same for a ball far away, and as much of a half-size preview.
+    const auto widthOf = [](double z, double scale) {
+        Stage deep(QStringLiteral("world"), QSize(640, 360), scale);
+        play(deep, "local ball = geo.sphere(80, 96, 48):transform(mat.translate(320, 180, " + std::to_string(z) + "))\n"
+                   "scene:add(ball, 'drift.unlit', {baseColor = {0, 0, 1}})\n"
+                   "scene:add(ball, 'drift.outline', {color = {1, 0, 0}, width = 12})");
+        const QImage picture = deep.render().color;
+        double red = 0;
+        for (int x = 0; x < picture.width(); ++x)
+            red += picture.pixelColor(x, picture.height() / 2).redF() * picture.pixelColor(x, picture.height() / 2).alphaF();
+        return red / 2 / scale;
+    };
+    for (const auto &[z, scale] : {std::pair{0.0, 1.0}, std::pair{600.0, 1.0}, std::pair{0.0, 0.5}}) {
+        const double width = widthOf(z, scale);
+        QVERIFY2(std::abs(width - 12.0) < 1.5, qPrintable(QStringLiteral("%1 at %2, scale %3").arg(width).arg(z).arg(scale)));
+    }
 }
 
 void TestProceduralRender::instancedMaterialNormals()
