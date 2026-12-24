@@ -2206,6 +2206,13 @@ struct ClipLightViewQml
     QML_VALUE_TYPE(clipLightView)
 };
 
+struct ClipLensViewQml
+{
+    Q_GADGET
+    QML_FOREIGN(ClipLensView)
+    QML_VALUE_TYPE(clipLensView)
+};
+
 struct ClipEnvironmentViewQml
 {
     Q_GADGET

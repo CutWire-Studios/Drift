@@ -175,6 +175,8 @@ private slots:
     void lightsArePickedAndDraggedInTheViewport();
     void lightsMoveInsideTheirTransformLayer();
     void lightsAimAndPlaceAtView();
+    void cameraFocusesOnAClip();
+    void cameraLensIsEditedAndUndone();
     void lightsOverTheLimitWarn();
     void lightShadowSettingsAreOneUndoStepEach();
     void clipCastShadowSwitch();
@@ -21876,6 +21878,157 @@ void EditorStateTest::lightsAimAndPlaceAtView()
 
     state.setLightType(0, 0, QStringLiteral("point"));
     QVERIFY(!state.aimLightAt(0, 0, 1, 0));
+}
+
+void EditorStateTest::cameraFocusesOnAClip()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    setUpUnlitModel(state);
+    state.addCameraClip(0.0, 4.0);
+    QList<drift::Track> &tracks = state.project()->tracks();
+    const int cam = drift::cameraTrackIndex(tracks);
+    QVERIFY(cam >= 0);
+    const auto modelTrack = [&] {
+        for (int t = 0; t < tracks.size(); ++t) {
+            if (!tracks.at(t).clips.isEmpty() && tracks.at(t).clips.at(0).name == QLatin1String("model"))
+                return t;
+        }
+        return -1;
+    };
+    const auto place = [&](double x, double y, double z) {
+        drift::Clip &model = tracks[modelTrack()].clips[0];
+        model.positionX = {};
+        model.positionY = {};
+        model.positionZ = {};
+        model.positionX.setStaticValue(x);
+        model.positionY.setStaticValue(y);
+        model.positionZ.setStaticValue(z);
+    };
+    const auto focus = [&] { return tracks.at(cam).clips.at(0).lens.focusDistance; };
+    const double zoom = drift::defaultClipPerspective(1000);
+
+    // Straight ahead of a camera at rest: the eye is one zoom in front of the canvas.
+    place(500, 500, 300);
+    QCOMPARE(state.lightAimTargets().size(), 1);
+    QVERIFY(state.focusCameraOn(cam, 0, modelTrack(), 0));
+    QVERIFY(qAbs(focus().staticValue() - (zoom + 300)) < 0.01);
+    // Off the axis it is the depth along the view, not the straight-line distance.
+    place(900, 100, 300);
+    QVERIFY(qAbs(*state.cameraFocusDistanceTo(cam, 0, modelTrack(), 0, 0.0) - (zoom + 300)) < 0.01);
+    // Behind the eye there is nothing to focus on, and nothing is written.
+    place(500, 500, -zoom - 100);
+    const int undoBefore = state.undoIndex();
+    QVERIFY(!state.cameraFocusDistanceTo(cam, 0, modelTrack(), 0, 0.0));
+    QVERIFY(!state.focusCameraOn(cam, 0, modelTrack(), 0));
+    QCOMPARE(state.undoIndex(), undoBefore);
+    QVERIFY(qAbs(focus().staticValue() - (zoom + 300)) < 0.01);
+    // A camera does not focus on itself.
+    QVERIFY(!state.cameraFocusDistanceTo(cam, 0, cam, 0, 0.0));
+
+    // A camera turned to look along +x (yaw 90) at eye (0, 500, 0): the depth is the x distance.
+    drift::Clip &camera = tracks[cam].clips[0];
+    camera.positionX.setStaticValue(0.0);
+    camera.positionY.setStaticValue(500.0);
+    camera.positionZ.setStaticValue(0.0);
+    camera.rotationY.setStaticValue(90.0);
+    place(700, 500, 0);
+    QVERIFY(qAbs(*state.cameraFocusDistanceTo(cam, 0, modelTrack(), 0, 0.0) - 700.0) < 0.01);
+    // Under a layer that turns a quarter and halves about the canvas centre, the clip is seen at
+    // (500, 600, 0), as lightsMoveInsideTheirTransformLayer shows.
+    drift::insertTransformTrack(tracks, modelTrack(), tracks.at(modelTrack()).id);
+    state.project()->ensureTrackIds();
+    const int layerTrack = modelTrack() - 1;
+    QVERIFY(tracks.at(layerTrack).isTransformLayer());
+    drift::Clip layer = drift::makeTransformClip(0, drift::secondsToUs(4.0));
+    layer.layer3d = true;
+    layer.rotation.setStaticValue(90.0);
+    layer.scaleX.setStaticValue(0.5);
+    layer.scaleY.setStaticValue(0.5);
+    tracks[layerTrack].clips.append(layer);
+    const int camNow = drift::cameraTrackIndex(tracks);
+    QVERIFY(qAbs(*state.cameraFocusDistanceTo(camNow, 0, modelTrack(), 0, 0.0) - 500.0) < 0.01);
+
+    // With the focus animated, focusing keys it at the playhead, as one undo step.
+    tracks[camNow].clips[0].lens.focusDistance = {};
+    tracks[camNow].clips[0].lens.focusDistance.setKeyframe(0, 100.0);
+    tracks[camNow].clips[0].lens.focusDistance.setKeyframe(drift::secondsToUs(4.0), 200.0);
+    state.setPlayheadSeconds(1.0);
+    const int undoKeyed = state.undoIndex();
+    QVERIFY(state.focusCameraOn(camNow, 0, modelTrack(), 0));
+    QCOMPARE(state.undoIndex(), undoKeyed + 1);
+    const drift::KeyframeTrack<double> keyed = tracks.at(camNow).clips.at(0).lens.focusDistance;
+    QCOMPARE(keyed.keyframes().size(), 3);
+    QVERIFY(qAbs(keyed.evaluateAt(drift::secondsToUs(1.0)) - 500.0) < 0.01);
+    QVERIFY(!keyed.hasStaticValue());
+    state.undo();
+    QCOMPARE(tracks.at(camNow).clips.at(0).lens.focusDistance.keyframes().size(), 2);
+}
+
+void EditorStateTest::cameraLensIsEditedAndUndone()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    setUpUnlitModel(state);
+    state.addCameraClip(0.0, 4.0);
+    const int cam = drift::cameraTrackIndex(state.project()->tracks());
+    const auto lens = [&] { return state.project()->tracks().at(cam).clips.at(0).lens; };
+
+    state.setCameraDepthOfField(cam, 0, true);
+    QVERIFY(lens().depthOfField);
+    QVERIFY(state.clipAt(cam, 0).lens.depthOfField);
+    QVERIFY(!state.cameraSharpRangeText(cam, 0).isEmpty());
+    state.setCameraFog(cam, 0, true);
+    state.setCameraFogColor(cam, 0, QStringLiteral("#102030"));
+    QCOMPARE(lens().fogColor, QColor(0x10, 0x20, 0x30));
+    QCOMPARE(state.clipAt(cam, 0).lens.fogColor, QStringLiteral("#102030"));
+    state.undo();
+    QCOMPARE(lens().fogColor, drift::kDefaultFogColor);
+    state.undo();
+    QVERIFY(!lens().fog);
+    state.undo();
+    QVERIFY(!lens().depthOfField);
+    QVERIFY(state.cameraSharpRangeText(cam, 0).isEmpty());
+
+    // The keyframe props: rows, base values, keys through the generic writer.
+    QStringList rows;
+    for (const drift::KeyframePropEntry &entry : state.keyframes()->animatableProperties(cam, 0))
+        rows << entry.prop;
+    for (const char *prop : {"focusDistance", "fStop", "fogStart", "fogDensity"})
+        QVERIFY2(rows.contains(QLatin1String(prop)), prop);
+    QCOMPARE(state.propertyValueAt(cam, 0, QStringLiteral("fStop"), 0.0, 0.0), 2.8);
+    QCOMPARE(state.propertyValueAt(cam, 0, QStringLiteral("focusDistance"), 0.0, 0.0),
+             drift::defaultClipPerspective(1000));
+    QCOMPARE(state.propertyValueAt(cam, 0, QStringLiteral("fogDensity"), 0.0, 0.0), 1.0);
+    state.setClipKeyframe(cam, 0, QStringLiteral("fStop"), 1.0, 5.6);
+    QCOMPARE(lens().fStop.keyframes().size(), 1);
+    QVERIFY(state.clipAnimatedProperties(cam, 0).contains(QStringLiteral("fStop")));
+
+    // A forced key outside the clip is refused with nothing written.
+    const drift::CameraLens before = lens();
+    const Expected<bool> outside =
+        state.setCameraLens(cam, 0, {.fogStart = 900.0}, 9.0, true, QStringLiteral("Lens"));
+    QVERIFY(!outside);
+    QVERIFY(lens() == before);
+    // Values are clamped to their ranges on the way in.
+    QVERIFY(state.setCameraLens(cam, 0, {.fogDensity = 50.0}, 0.0, false, QStringLiteral("Lens")).value_or(false));
+    QCOMPARE(lens().fogDensity.staticValue(), drift::kMaxFogDensity);
+    // Nothing to change is no undo step.
+    const int undoBefore = state.undoIndex();
+    QVERIFY(!state.setCameraLens(cam, 0, {.fogDensity = 10.0}, 0.0, false, QStringLiteral("Lens")).value_or(true));
+    QCOMPARE(state.undoIndex(), undoBefore);
+    QVERIFY(!state.setCameraLens(cam == 0 ? 1 : 0, 0, {.fog = true}, 0.0, false, QStringLiteral("Lens")));
+
+    // Splitting the camera keeps its lens keys on both halves.
+    drift::Clip &camera = state.project()->tracks()[cam].clips[0];
+    camera.lens.focusDistance.setKeyframe(0, 1000.0);
+    camera.lens.focusDistance.setKeyframe(drift::secondsToUs(4.0), 3000.0);
+    state.selectClip(cam, 0);
+    state.setPlayheadSeconds(2.0);
+    state.splitAtPlayhead();
+    QCOMPARE(state.project()->tracks().at(cam).clips.size(), 2);
+    QCOMPARE(state.project()->tracks().at(cam).clips.at(1).lens.focusDistance.evaluateAt(0), 2000.0);
+    QCOMPARE(state.project()->tracks().at(cam).clips.at(0).lens.fStop.keyframes().size(), 1);
 }
 
 void EditorStateTest::lightsOverTheLimitWarn()

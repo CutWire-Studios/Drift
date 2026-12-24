@@ -1069,6 +1069,39 @@ public:
     Q_INVOKABLE double cameraZoomFromFocalLength(double millimetres) const;
     Q_INVOKABLE double cameraZoomFromFov(double degrees) const;
     Q_INVOKABLE void setCameraAimAtTarget(int trackIndex, int clipIndex, bool enabled);
+    // A Camera clip's lens settings (Clip::lens); unset fields stay as they are. The numbers are
+    // keyframe tracks, written at `atSeconds` (< 0: the playhead) under the edit rule, or as keys
+    // with `keyframe`. Values are clamped to their ranges (core/project/sources/CameraLens.h).
+    struct LensPatch
+    {
+        std::optional<bool> depthOfField = {};
+        std::optional<double> focusDistance = {};
+        std::optional<double> fStop = {};
+        std::optional<bool> fog = {};
+        std::optional<QColor> fogColor = {};
+        std::optional<double> fogStart = {};
+        std::optional<double> fogDensity = {};
+    };
+    // One undo step. True when it changed something; an error, with nothing written, when the clip is
+    // no camera or a key would fall outside the clip.
+    [[nodiscard]] Expected<bool> setCameraLens(int trackIndex, int clipIndex, const LensPatch &patch, double atSeconds,
+                                               bool keyframe, const QString &undoText);
+    Q_INVOKABLE void setCameraDepthOfField(int trackIndex, int clipIndex, bool enabled);
+    Q_INVOKABLE void setCameraFog(int trackIndex, int clipIndex, bool enabled);
+    Q_INVOKABLE void setCameraFogColor(int trackIndex, int clipIndex, const QString &color);
+    Q_INVOKABLE void previewSetCameraFogColor(int trackIndex, int clipIndex, const QString &color);
+    // How far a clip's centre is in front of a Camera clip's eye at `seconds`, along the camera's
+    // view, in project px, with the transform layers over the clip taken into account. Empty when
+    // the centre is not in front of the eye, or either clip is not there.
+    std::optional<double> cameraFocusDistanceTo(int cameraTrack, int cameraClip, int targetTrack, int targetClip,
+                                                double seconds) const;
+    // Focuses the camera on a clip at the playhead (the menu lists lightAimTargets): sets the focus
+    // distance to cameraFocusDistanceTo, as a key where it already animates. One undo step. A
+    // distance, not a link: a clip that moves needs the focus keyed again. Says why when it cannot.
+    Q_INVOKABLE bool focusCameraOn(int trackIndex, int clipIndex, int targetTrack, int targetClip);
+    // "Nearest / farthest sharp" at `atSeconds` (< 0: the playhead) for the inspector, in project px;
+    // empty with depth of field off.
+    Q_INVOKABLE QString cameraSharpRangeText(int trackIndex, int clipIndex, double atSeconds = -1.0) const;
     static QStringList cameraMoveIds();
     // The named moves as {id, label}, in the order the add-camera-move menu lists them.
     Q_INVOKABLE QList<CameraMovePreset> cameraMovePresets() const;

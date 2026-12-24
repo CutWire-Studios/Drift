@@ -3,7 +3,7 @@ import Drift
 
 Item {
     implicitWidth: 420
-    implicitHeight: 720
+    implicitHeight: 1280
 
     readonly property bool previewReady: mock.ready
 
@@ -16,6 +16,9 @@ Item {
         function onReadyChanged() {
             if (mock.ready) {
                 EditorState.addCameraClip(1, 4)
+                // Both lens groups open, so their rows show.
+                EditorState.setCameraDepthOfField(EditorState.selectedTrack, EditorState.selectedClip, true)
+                EditorState.setCameraFog(EditorState.selectedTrack, EditorState.selectedClip, true)
             }
         }
     }

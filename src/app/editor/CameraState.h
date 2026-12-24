@@ -1,5 +1,7 @@
 #pragma once
 
+#include "app/editor/sessions/KeyframePointView.h"
+
 #include <QList>
 #include <QString>
 #include <QtCore/qobjectdefs.h>
@@ -60,4 +62,27 @@ public:
     QString id;
     QString label;
     bool operator==(const CameraMovePreset &) const = default;
+};
+
+// The lens of a Camera clip for the inspector (Clip::lens): fogColor is #rrggbb, and an empty track
+// means its default (core/project/sources/CameraLens.h).
+struct ClipLensView
+{
+    Q_GADGET
+    Q_PROPERTY(bool depthOfField MEMBER depthOfField FINAL)
+    Q_PROPERTY(drift::KeyframeTrackView focusDistance MEMBER focusDistance FINAL)
+    Q_PROPERTY(drift::KeyframeTrackView fStop MEMBER fStop FINAL)
+    Q_PROPERTY(bool fog MEMBER fog FINAL)
+    Q_PROPERTY(QString fogColor MEMBER fogColor FINAL)
+    Q_PROPERTY(drift::KeyframeTrackView fogStart MEMBER fogStart FINAL)
+    Q_PROPERTY(drift::KeyframeTrackView fogDensity MEMBER fogDensity FINAL)
+public:
+    bool depthOfField = false;
+    drift::KeyframeTrackView focusDistance;
+    drift::KeyframeTrackView fStop;
+    bool fog = false;
+    QString fogColor;
+    drift::KeyframeTrackView fogStart;
+    drift::KeyframeTrackView fogDensity;
+    bool operator==(const ClipLensView &) const = default;
 };

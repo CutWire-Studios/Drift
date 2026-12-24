@@ -585,7 +585,8 @@ QString normalizeKeyframeProp(const QString &prop)
         QStringLiteral("scaleY"),    QStringLiteral("rotationX"), QStringLiteral("rotationY"),
         QStringLiteral("anchorX"),   QStringLiteral("anchorY"),   QStringLiteral("anchorZ"),
         QStringLiteral("lightIntensity"), QStringLiteral("lightRange"), QStringLiteral("lightCone"),
-        QStringLiteral("environmentRotation")};
+        QStringLiteral("environmentRotation"), QStringLiteral("focusDistance"), QStringLiteral("fStop"),
+        QStringLiteral("fogStart"), QStringLiteral("fogDensity")};
     for (const QString &name : camelCase) {
         if (trimmed.compare(name, Qt::CaseInsensitive) == 0)
             return name;
@@ -1195,6 +1196,15 @@ ClipView AppController::clipToView(const drift::Clip &clip, const drift::Clip *v
                       keyframeTrackToView(clip.light.cone, clip.timelineStart), clip.light.castsShadow,
                       clip.light.shadowArea};
     }
+    if (drift::isCameraClip(clip)) {
+        view.lens = {clip.lens.depthOfField,
+                     keyframeTrackToView(clip.lens.focusDistance, clip.timelineStart),
+                     keyframeTrackToView(clip.lens.fStop, clip.timelineStart),
+                     clip.lens.fog,
+                     clip.lens.fogColor.name(),
+                     keyframeTrackToView(clip.lens.fogStart, clip.timelineStart),
+                     keyframeTrackToView(clip.lens.fogDensity, clip.timelineStart)};
+    }
     if (drift::isEnvironmentClip(clip)) {
         view.environment = {drift::environmentRigToString(clip.light.rig),
                             QFileInfo(clip.path).fileName(),
@@ -1381,7 +1391,7 @@ QVariantMap clipViewToVariant(const ClipView &view)
     m.insert(QStringLiteral("audioEffects"), audioEffects);
 
     for (const char *key : {"vector", "model3d", "pdf", "procedural", "generator", "textScript", "textWordRoles",
-                            "textLayoutMode", "textPaddingInsideBounds", "caps"})
+                            "textLayoutMode", "textPaddingInsideBounds", "caps", "lens"})
         m.remove(QLatin1String(key));
     if (view.light.type.isEmpty())
         m.remove(QStringLiteral("light"));

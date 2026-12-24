@@ -4,11 +4,13 @@ import Drift
 // The scene camera: one viewpoint the whole sequence is seen through. A camera clip has no pixels
 // of its own, so this is its entire inspector.
 //
-// It stores no properties of its own either — position (the eye, world px), rotation, point of
+// Its pose is not stored apart either — position (the eye, world px), rotation, point of
 // interest and zoom are the clip's ordinary tracks read with camera meanings (see
 // engine/render3d/scene/SceneCamera3d.h), which is what gives the camera keyframes, the keyframe
 // graph, easing and undo with no new machinery. The property keys below are therefore the familiar
 // ones: x/y/z, rotationX/rotationY/rotation, anchorX/Y/Z and perspective (the zoom).
+// Only the lens (depth of field and fog) is the camera's own: Clip::lens, whose four numbers are
+// keyframe props too (focusDistance, fStop, fogStart, fogDensity).
 Item {
     id: root
 
@@ -50,6 +52,27 @@ Item {
         return EditorState.propertyValueAt(EditorState.selectedTrack, EditorState.selectedClip,
                                            "perspective", EditorState.inspectorPlayheadSeconds,
                                            root.defaultZoom)
+    }
+
+    readonly property clipLensView lens: clipData.lens
+    readonly property string sharpRange: {
+        Reactive.dependsOn(clipDataRevision)
+        Reactive.dependsOn(EditorState.tracksRevision)
+        if (!isCamera || !lens.depthOfField)
+            return ""
+        return EditorState.cameraSharpRangeText(EditorState.selectedTrack, EditorState.selectedClip,
+                                                EditorState.inspectorPlayheadSeconds)
+    }
+
+    component LensRow: PropertyKeyframeRow {
+        id: lensRow
+        property string key
+        property string label
+        property real def: 0
+        property int decimals: 0
+        width: parent ? parent.width : 0
+        propDef: ({ "key": lensRow.key, "label": lensRow.label, "def": lensRow.def, "decimals": lensRow.decimals })
+        useSlider: true
     }
 
     function setZoom(zoom) {
@@ -304,6 +327,153 @@ Item {
                     text: qsTr("Reset camera")
                     tooltip: qsTr("Back to rest: the default position, no rotation, no target and the default zoom, framing the canvas head on.")
                     onClicked: EditorState.preview.resetSceneCamera(EditorState.selectedTrack, EditorState.selectedClip)
+                }
+            }
+
+            SearchAnchor {
+                searchId: "camera-depth-of-field"
+                title: qsTr("Depth of field")
+                keywords: "3d camera blur bokeh focus lens"
+                target: dofHeader
+            }
+            CollapsibleSectionHeader {
+                id: dofHeader
+                objectName: "cameraDepthOfField"
+                title: qsTr("Depth of field")
+                tooltip: qsTr("Blur what is nearer or farther than the focus distance")
+                collapsible: false
+                showSwitch: true
+                switchChecked: root.lens.depthOfField
+                switchTooltip: qsTr("Blur what is nearer or farther than the focus distance")
+                onSwitchToggled: on => EditorState.setCameraDepthOfField(EditorState.selectedTrack,
+                                                                         EditorState.selectedClip, on)
+            }
+            Column {
+                width: parent.width
+                visible: root.lens.depthOfField
+                spacing: Theme.spacingMd
+
+                SearchAnchor {
+                    searchId: "camera-focus-distance"
+                    title: qsTr("Focus distance")
+                    keywords: "3d camera depth of field sharp focus plane"
+                    target: focusRow
+                }
+                LensRow {
+                    id: focusRow
+                    key: "focusDistance"
+                    label: qsTr("Focus distance")
+                    def: root.zoomNow
+                    keyframeList: root.lens.focusDistance.points
+                    sliderFrom: 1
+                    sliderTo: 8000
+                    unit: "px"
+                }
+                ThemedButton {
+                    id: focusButton
+                    text: qsTr("Focus on clip")
+                    tooltip: qsTr("Set the focus distance to a clip's distance from the camera at the playhead")
+                    onClicked: {
+                        focusMenu.targets = EditorState.lightAimTargets()
+                        focusMenu.popup(focusButton, 0, focusButton.height + 2)
+                    }
+                }
+                SearchAnchor {
+                    searchId: "camera-f-stop"
+                    title: qsTr("Aperture / f-stop")
+                    keywords: "3d camera depth of field blur amount iris"
+                    target: fStopRow
+                }
+                LensRow {
+                    id: fStopRow
+                    key: "fStop"
+                    label: qsTr("F-stop")
+                    def: 2.8
+                    decimals: 1
+                    keyframeList: root.lens.fStop.points
+                    sliderFrom: 0.5
+                    sliderTo: 22
+                }
+                ThemedLabel {
+                    objectName: "cameraSharpRange"
+                    width: parent.width
+                    text: root.sharpRange
+                }
+            }
+
+            SearchAnchor {
+                searchId: "camera-fog"
+                title: qsTr("Fog")
+                keywords: "3d camera mist haze distance depth atmosphere"
+                target: fogHeader
+            }
+            CollapsibleSectionHeader {
+                id: fogHeader
+                objectName: "cameraFog"
+                title: qsTr("Fog")
+                tooltip: qsTr("Fade what is far from the camera into a colour")
+                collapsible: false
+                showSwitch: true
+                switchChecked: root.lens.fog
+                switchTooltip: qsTr("Fade what is far from the camera into a colour")
+                onSwitchToggled: on => EditorState.setCameraFog(EditorState.selectedTrack, EditorState.selectedClip, on)
+            }
+            Column {
+                width: parent.width
+                visible: root.lens.fog
+                spacing: Theme.spacingMd
+
+                Column {
+                    width: parent.width
+                    spacing: Theme.spacingXs
+
+                    ThemedLabel {
+                        text: qsTr("Colour")
+                    }
+                    ColorSwatchField {
+                        hex: root.isCamera ? root.lens.fogColor : "#c8d2de"
+                        tooltip: qsTr("Choose fog colour")
+                        livePreview: true
+                        onPreviewed: value => EditorState.previewSetCameraFogColor(EditorState.selectedTrack,
+                                                                                   EditorState.selectedClip, value)
+                        onEdited: value => EditorState.setCameraFogColor(EditorState.selectedTrack,
+                                                                         EditorState.selectedClip, value)
+                    }
+                }
+                LensRow {
+                    key: "fogStart"
+                    label: qsTr("Starts at")
+                    def: root.zoomNow
+                    keyframeList: root.lens.fogStart.points
+                    sliderFrom: 0
+                    sliderTo: 8000
+                    unit: "px"
+                }
+                LensRow {
+                    key: "fogDensity"
+                    label: qsTr("Density")
+                    def: 1
+                    decimals: 2
+                    keyframeList: root.lens.fogDensity.points
+                    sliderFrom: 0
+                    sliderTo: 10
+                }
+            }
+
+            ThemedContextMenu {
+                id: focusMenu
+                property list<lightAimTarget> targets
+
+                Instantiator {
+                    model: focusMenu.targets
+                    delegate: ThemedMenuItem {
+                        required property lightAimTarget modelData
+                        text: modelData.name
+                        onTriggered: EditorState.focusCameraOn(EditorState.selectedTrack, EditorState.selectedClip,
+                                                               modelData.track, modelData.clip)
+                    }
+                    onObjectAdded: (i, object) => focusMenu.insertItem(i, object)
+                    onObjectRemoved: (i, object) => focusMenu.removeItem(object)
                 }
             }
 

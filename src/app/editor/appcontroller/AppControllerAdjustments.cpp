@@ -15,7 +15,12 @@
 #include "engine/platform/AndroidUri.h"
 
 #include "engine/render2d/shapes/UserShapeStore.h"
+#include "engine/render3d/scene/SceneCamera3d.h"
 #include <QTemporaryFile>
+
+#include <algorithm>
+#include <cmath>
+#include <limits>
 
 
 using namespace drift::appdetail;
@@ -1365,6 +1370,133 @@ void AppController::setCameraAimAtTarget(int trackIndex, int clipIndex, bool ena
     m_project.tracks()[trackIndex].clips[clipIndex].aimAtTarget = enabled;
     pushProjectEdit(before, enabled ? tr("Aim camera at target") : tr("Free camera"));
     finishEdit(enabled ? tr("Camera aims at its point of interest") : tr("Camera uses its own rotation"));
+}
+
+Expected<bool> AppController::setCameraLens(int trackIndex, int clipIndex, const LensPatch &patch, double atSeconds,
+                                            bool keyframe, const QString &undoText)
+{
+    if (!isValidClipIndex(trackIndex, clipIndex) || !drift::isCameraClip(m_project.tracks().at(trackIndex).clips.at(clipIndex)))
+        return std::unexpected(tr("That is not a camera clip"));
+    const drift::Clip &now = m_project.tracks().at(trackIndex).clips.at(clipIndex);
+    const drift::TimeUs atUs = atSeconds < 0.0 ? m_playheadUs : drift::secondsToUs(atSeconds);
+    drift::Clip next = now;
+    const drift::KeyWrite mode = keyframe ? drift::KeyWrite::Explicit : drift::KeyWrite::Edit;
+    bool outside = false;
+    const auto write = [&](drift::KeyframeTrack<double> &track, const std::optional<double> &value, double lo,
+                           double hi) {
+        if (!value)
+            return;
+        // A parked track takes the value on its first key whatever the time (keyTrackValue).
+        const bool keys = keyframe || ((track.isAnimated() || m_recordKeyframes) && track.enabled());
+        if (keys && (atUs < next.timelineStart || atUs > next.timelineEnd())) {
+            outside = true;
+            return;
+        }
+        writeKeyframeValue(track, clipRelativeUs(next, atUs), std::clamp(*value, lo, hi), mode, m_recordKeyframes);
+    };
+    constexpr double far = std::numeric_limits<double>::max();
+    write(next.lens.focusDistance, patch.focusDistance, drift::kMinLensFocusDistance, far);
+    write(next.lens.fStop, patch.fStop, drift::kMinLensFStop, drift::kMaxLensFStop);
+    write(next.lens.fogStart, patch.fogStart, 0.0, far);
+    write(next.lens.fogDensity, patch.fogDensity, 0.0, drift::kMaxFogDensity);
+    if (outside)
+        return std::unexpected(tr("The time is outside the camera clip, so no key can be set there"));
+    if (patch.depthOfField)
+        next.lens.depthOfField = *patch.depthOfField;
+    if (patch.fog)
+        next.lens.fog = *patch.fog;
+    if (patch.fogColor)
+        next.lens.fogColor = QColor(patch.fogColor->rgb());
+    if (next.lens == now.lens)
+        return false;
+    const drift::Project before = m_project;
+    m_project.tracks()[trackIndex].clips[clipIndex] = next;
+    pushProjectEdit(before, undoText);
+    finishEdit(undoText);
+    return true;
+}
+
+void AppController::setCameraDepthOfField(int trackIndex, int clipIndex, bool enabled)
+{
+    (void)setCameraLens(trackIndex, clipIndex, {.depthOfField = enabled}, -1.0, false,
+                        enabled ? tr("Depth of field on") : tr("Depth of field off"));
+}
+
+void AppController::setCameraFog(int trackIndex, int clipIndex, bool enabled)
+{
+    (void)setCameraLens(trackIndex, clipIndex, {.fog = enabled}, -1.0, false, enabled ? tr("Fog on") : tr("Fog off"));
+}
+
+void AppController::setCameraFogColor(int trackIndex, int clipIndex, const QString &color)
+{
+    if (const QColor parsed(color); parsed.isValid())
+        (void)setCameraLens(trackIndex, clipIndex, {.fogColor = parsed}, -1.0, false, tr("Fog colour"));
+}
+
+void AppController::previewSetCameraFogColor(int trackIndex, int clipIndex, const QString &color)
+{
+    const QColor parsed(color);
+    if (!parsed.isValid() || !isValidClipIndex(trackIndex, clipIndex)
+        || !drift::isCameraClip(m_project.tracks().at(trackIndex).clips.at(clipIndex)))
+        return;
+    beginImplicitPreviewDrag(tr("Fog colour"));
+    m_project.tracks()[trackIndex].clips[clipIndex].lens.fogColor = QColor(parsed.rgb());
+    emitPreviewEdit(trackIndex, clipIndex, {QStringLiteral("fogColor")});
+}
+
+std::optional<double> AppController::cameraFocusDistanceTo(int cameraTrack, int cameraClip, int targetTrack,
+                                                           int targetClip, double seconds) const
+{
+    if (!isValidClipIndex(cameraTrack, cameraClip) || !isValidClipIndex(targetTrack, targetClip)
+        || !drift::isCameraClip(m_project.tracks().at(cameraTrack).clips.at(cameraClip))
+        || (cameraTrack == targetTrack && cameraClip == targetClip))
+        return std::nullopt;
+    const drift::TimeUs timeUs = drift::secondsToUs(seconds);
+    const QVariantList c = clipWorldCentreAt(targetTrack, targetClip, seconds);
+    // The camera is not under any transform layer; the clip is seen through the layers over its track.
+    const QVector3D centre = layersOverTrack(targetTrack, timeUs)
+                                 .map(QVector3D(float(c.value(0).toDouble()), float(c.value(1).toDouble()),
+                                                float(c.value(2).toDouble())));
+    const drift::SceneCamera3d camera = drift::sceneCameraFromClip(
+        m_project.tracks().at(cameraTrack).clips.at(cameraClip), timeUs, 1.0,
+        QSizeF(m_project.width(), m_project.height()));
+    const QVector3D ahead = drift::sceneCameraRotation(camera).mapVector(QVector3D(0.f, 0.f, 1.f));
+    const double distance = QVector3D::dotProduct(centre - drift::sceneCameraEye(camera), ahead);
+    if (!(distance > 0.0))
+        return std::nullopt;
+    return distance;
+}
+
+bool AppController::focusCameraOn(int trackIndex, int clipIndex, int targetTrack, int targetClip)
+{
+    const std::optional<double> distance =
+        cameraFocusDistanceTo(trackIndex, clipIndex, targetTrack, targetClip, drift::usToSeconds(m_playheadUs));
+    if (!distance) {
+        if (isValidClipIndex(targetTrack, targetClip))
+            setLastMessage(tr("That clip is not in front of the camera here"), QStringLiteral("warning"));
+        return false;
+    }
+    const Expected<bool> set =
+        setCameraLens(trackIndex, clipIndex, {.focusDistance = *distance}, -1.0, false, tr("Focus on clip"));
+    if (!set)
+        setLastMessage(set.error(), QStringLiteral("warning"));
+    return set.value_or(false);
+}
+
+QString AppController::cameraSharpRangeText(int trackIndex, int clipIndex, double atSeconds) const
+{
+    if (!isValidClipIndex(trackIndex, clipIndex))
+        return {};
+    const drift::Clip &clip = m_project.tracks().at(trackIndex).clips.at(clipIndex);
+    if (!drift::isCameraClip(clip) || !clip.lens.depthOfField)
+        return {};
+    const drift::TimeUs timeUs = atSeconds < 0.0 ? m_playheadUs : drift::secondsToUs(atSeconds);
+    const drift::LensSharpRange range = drift::lensSharpRange(
+        drift::lensFromClip(clip, timeUs, 1.0, QSizeF(m_project.width(), m_project.height())));
+    const QString nearest = QString::number(qRound(range.nearest));
+    if (!std::isfinite(range.farthest))
+        return tr("Sharp from %1 px to infinity").arg(nearest);
+    return tr("Sharp from %1 to %2 px").arg(nearest, QString::number(qRound(range.farthest)));
 }
 
 namespace {

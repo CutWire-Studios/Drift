@@ -1563,6 +1563,14 @@ drift::KeyframeTrack<double> *transformTrackForProp(drift::Clip &clip, const QSt
         return &clip.light.cone;
     if (prop == QStringLiteral("environmentRotation"))
         return &clip.light.rotation;
+    if (prop == QStringLiteral("focusDistance"))
+        return &clip.lens.focusDistance;
+    if (prop == QStringLiteral("fStop"))
+        return &clip.lens.fStop;
+    if (prop == QStringLiteral("fogStart"))
+        return &clip.lens.fogStart;
+    if (prop == QStringLiteral("fogDensity"))
+        return &clip.lens.fogDensity;
     return nullptr;
 }
 

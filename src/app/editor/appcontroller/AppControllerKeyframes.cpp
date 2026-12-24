@@ -457,6 +457,12 @@ double AppController::propertyBaseValue(int trackIndex, int clipIndex, const QSt
         return drift::kDefaultLightRange;
     if (prop == QLatin1String("lightCone"))
         return drift::kDefaultLightCone;
+    if (prop == QLatin1String("fStop"))
+        return drift::kDefaultLensFStop;
+    if (prop == QLatin1String("fogDensity"))
+        return drift::kDefaultFogDensity;
+    if (prop == QLatin1String("focusDistance") || prop == QLatin1String("fogStart"))
+        return propertyBaseValue(trackIndex, clipIndex, QStringLiteral("perspective"), fallback);
     if (prop == QLatin1String("positionX"))
         return m_project.width() / 2.0;
     if (prop == QLatin1String("positionY"))
@@ -679,6 +685,8 @@ QStringList AppController::clipAnimatedProperties(int trackIndex, int clipIndex)
         QStringLiteral("opacity"), QStringLiteral("volume"),
         QStringLiteral("lightIntensity"), QStringLiteral("lightRange"), QStringLiteral("lightCone"),
         QStringLiteral("environmentRotation"),
+        QStringLiteral("focusDistance"), QStringLiteral("fStop"), QStringLiteral("fogStart"),
+        QStringLiteral("fogDensity"),
     };
     for (const QString &prop : transformProps) {
         const drift::KeyframeTrack<double> *kt = keyframeTrackForProp(clip, prop);

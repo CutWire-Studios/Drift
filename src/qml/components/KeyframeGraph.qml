@@ -93,6 +93,10 @@ Item {
             case "anchorY": return qsTr("Point of Interest Y")
             case "anchorZ": return qsTr("Point of Interest Z")
             case "perspective": return qsTr("Zoom")
+            case "focusDistance": return qsTr("Focus distance")
+            case "fStop": return qsTr("F-stop")
+            case "fogStart": return qsTr("Fog start")
+            case "fogDensity": return qsTr("Fog density")
             }
         }
         switch (id) {
@@ -131,8 +135,15 @@ Item {
         return id
     }
     function chipLabel(id) {
-        if (cameraClip && id === "perspective")
-            return "Zm"
+        if (cameraClip) {
+            switch (id) {
+            case "perspective": return "Zm"
+            case "focusDistance": return "Foc"
+            case "fStop": return "f/"
+            case "fogStart": return "FgS"
+            case "fogDensity": return "FgD"
+            }
+        }
         if (environmentClip) {
             switch (id) {
             case "lightIntensity": return "Int"

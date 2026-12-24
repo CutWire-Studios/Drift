@@ -125,7 +125,14 @@ QList<drift::KeyframePropEntry> KeyframeController::animatableProperties(int tra
              << scalarRow(QStringLiteral("anchorX"), tr("Point of Interest X"), group, groupLabel, -reach, reach, 0)
              << scalarRow(QStringLiteral("anchorY"), tr("Point of Interest Y"), group, groupLabel, -reach, reach, 0)
              << scalarRow(QStringLiteral("anchorZ"), tr("Point of Interest Z"), group, groupLabel, -reach, reach, 0)
-             << scalarRow(QStringLiteral("perspective"), tr("Zoom"), group, groupLabel, 200, 8000, 0);
+             << scalarRow(QStringLiteral("perspective"), tr("Zoom"), group, groupLabel, 200, 8000, 0)
+             << scalarRow(QStringLiteral("focusDistance"), tr("Focus Distance"), group, groupLabel,
+                          drift::kMinLensFocusDistance, reach, 0)
+             << scalarRow(QStringLiteral("fStop"), tr("F-Stop"), group, groupLabel, drift::kMinLensFStop,
+                          drift::kMaxLensFStop, 1)
+             << scalarRow(QStringLiteral("fogStart"), tr("Fog Start"), group, groupLabel, 0, reach, 0)
+             << scalarRow(QStringLiteral("fogDensity"), tr("Fog Density"), group, groupLabel, 0,
+                          drift::kMaxFogDensity, 2);
     } else if (drift::isLightClip(target)) {
         const QString group = QStringLiteral("light");
         const QString groupLabel = tr("Light");

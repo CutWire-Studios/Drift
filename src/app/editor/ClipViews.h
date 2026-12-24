@@ -1,5 +1,6 @@
 #pragma once
 
+#include "app/editor/CameraState.h"
 #include "app/editor/EffectViews.h"
 #include "app/editor/GraphicClipViews.h"
 #include "app/editor/LightViews.h"
@@ -395,6 +396,7 @@ struct ClipView
     Q_PROPERTY(double sceneExposure MEMBER sceneExposure FINAL)
     Q_PROPERTY(ClipLightView light MEMBER light FINAL)
     Q_PROPERTY(ClipEnvironmentView environment MEMBER environment FINAL)
+    Q_PROPERTY(ClipLensView lens MEMBER lens FINAL)
     Q_PROPERTY(bool flipV MEMBER flipV FINAL)
     Q_PROPERTY(int rotationCorrection MEMBER rotationCorrection FINAL)
     Q_PROPERTY(int orientation MEMBER orientation FINAL)
@@ -501,6 +503,7 @@ public:
     double sceneExposure = 1.0;
     ClipLightView light; // a Light clip only
     ClipEnvironmentView environment; // an Environment clip only
+    ClipLensView lens;               // a Camera clip only
     bool flipV = false;
     int rotationCorrection = 0;
     int orientation = 0;
