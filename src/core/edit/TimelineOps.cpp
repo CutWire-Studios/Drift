@@ -984,7 +984,7 @@ const Clip *cameraClipAt(const QList<Track> &tracks, TimeUs timelineUs)
     if (index < 0 || tracks.at(index).hidden)
         return nullptr;
     for (const Clip &clip : tracks.at(index).clips) {
-        if (isCameraClip(clip) && clip.containsTime(timelineUs))
+        if (isCameraClip(clip) && clip.activeAt(timelineUs))
             return &clip;
     }
     return nullptr;

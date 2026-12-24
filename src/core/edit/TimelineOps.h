@@ -263,7 +263,7 @@ int insertCameraTrack(QList<Track> &tracks);
 // A camera clip at rest — the default viewpoint — over [startUs, startUs + durationUs).
 Clip makeCameraClip(TimeUs startUs, TimeUs durationUs);
 
-// The camera at `timelineUs`, or nothing when no camera clip covers it. Several clips on the track
+// The camera at `timelineUs`, or nothing when no enabled camera clip covers it. Several clips on the track
 // cannot overlap, so the first match wins; this is what gives camera cuts.
 const Clip *cameraClipAt(const QList<Track> &tracks, TimeUs timelineUs);
 

@@ -1524,7 +1524,7 @@ QList<drift::SceneCameraEntry> PreviewController::sceneCameras() const
             if (!drift::isCameraClip(clip))
                 continue;
             out.append({t, c, clip.name, drift::usToSeconds(clip.timelineStart),
-                        clip.containsTime(m_app.m_playheadUs)});
+                        clip.activeAt(m_app.m_playheadUs)});
         }
     }
     return out;
