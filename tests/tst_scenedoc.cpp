@@ -983,7 +983,7 @@ void TestSceneDoc::registryIsConsistent()
             QVERIFY(checkOption(o, o.def));
         }
     }
-    QCOMPARE(types.size(), 53);
+    QCOMPARE(types.size(), 54);
 }
 
 void TestSceneDoc::everyMaterialParameterHasARange()

@@ -141,6 +141,7 @@ void emitSplit(EmitContext &c);
 void emitColor(EmitContext &c);
 void emitTime(EmitContext &c);
 void emitMath(EmitContext &c);
+void emitCanvas(EmitContext &c);
 void emitNoise(EmitContext &c);
 void emitRemap(EmitContext &c);
 

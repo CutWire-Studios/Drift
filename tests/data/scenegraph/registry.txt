@@ -18,6 +18,9 @@ time (values)
   in  speed number = 1 soft -4..4 hard -inf..inf step 0.01
   in  offset number = 0 soft -10..10 hard -inf..inf step 0.1
   out time number
+canvas (values)
+  out width number
+  out height number
 math (values)
   in  a number = 0 soft -100..100 hard -inf..inf step 0.1
   in  b number = 0 soft -100..100 hard -inf..inf step 0.1

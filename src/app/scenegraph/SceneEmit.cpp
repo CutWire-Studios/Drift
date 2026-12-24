@@ -849,6 +849,12 @@ void emitMath(EmitContext &c)
             return *divisor == 0.0 ? QStringLiteral("0.0") : infix(sign);
         return b + QStringLiteral(" == 0 and 0.0 or ") + infix(sign);
     };
+void emitCanvas(EmitContext &c)
+{
+    c.add(c.target(text("width")) + QStringLiteral(" = canvas.w + 0.0"));
+    c.add(c.target(text("height")) + QStringLiteral(" = canvas.h + 0.0"));
+}
+
     if (op == QLatin1String("add"))
         c.assign(infix("+"));
     else if (op == QLatin1String("subtract"))
