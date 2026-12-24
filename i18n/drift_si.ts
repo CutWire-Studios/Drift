@@ -662,6 +662,10 @@
         <source>3D Model</source>
         <translation>3D ආකෘතිය</translation>
     </message>
+    <message>
+        <source>Lighting</source>
+        <translation type="unfinished">ආලෝකකරණය</translation>
+    </message>
     <message numerus="yes">
         <source>%n clip(s) selected</source>
         <translation>
@@ -951,6 +955,10 @@
     <message>
         <source>3D Model</source>
         <translation>3D ආකෘතිය</translation>
+    </message>
+    <message>
+        <source>Scene lights</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>PDF</source>
@@ -4033,6 +4041,18 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Light casts shadow</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Light casts no shadow</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Shadow area</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Aim light at target</source>
         <translation type="unfinished"></translation>
     </message>
@@ -4053,7 +4073,23 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>The 3D scene &quot;%1&quot; is drawn without scene lights: this device could not compile its shader with them.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Some clips under this light are drawn without scene lights: this device could not compile their shader with them.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Only the top %1 lights shine at the same time. This one gives no light here.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This device draws shadows for the top %1 lights. This one shines without a shadow.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This device could not draw the shadows of the scene lights, so this light shines without one.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -4063,6 +4099,13 @@
     <message>
         <source>Only the topmost environment counts. This one does nothing here.</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>%n clip(s) that cast a shadow have &quot;Occlude by depth&quot; off. They are drawn in track order, so a shadow can look wrong where they overlap other clips.</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
     </message>
     <message>
         <source>The clips that ignore lights are on locked tracks</source>
@@ -4089,6 +4132,18 @@
     </message>
     <message>
         <source>Clip takes the scene lights</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Casts shadow</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clip casts a shadow</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clip casts no shadow</source>
         <translation type="unfinished"></translation>
     </message>
     <message numerus="yes">
@@ -17012,6 +17067,14 @@
 <context>
     <name>LightInspector</name>
     <message>
+        <source>Auto</source>
+        <translation type="unfinished">ස්වයංක්‍රීය</translation>
+    </message>
+    <message>
+        <source>%1 px</source>
+        <translation type="unfinished">%1 px</translation>
+    </message>
+    <message>
         <source>Select a light clip to aim and colour it.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -17081,6 +17144,34 @@
     <message>
         <source>Range (0 = endless)</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Casts shadow</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Let the clips lit by this light throw shadows onto each other. A device draws them for a limited number of lights.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Light casts shadow</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Light shadow area</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Shadow area: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Shadow area</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Automatic</source>
+        <translation type="unfinished">ස්වයංක්‍රීය</translation>
     </message>
     <message>
         <source>Aim at</source>
@@ -27991,6 +28082,18 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>What the light clips on the timeline do to this clip: nothing, shine on top of its own lights, or replace them</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Casts shadow</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Turn on scene lights to let this clip throw shadows</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Whether this clip throws a shadow onto other clips that take scene lights. A clip fainter than half opacity throws none.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
