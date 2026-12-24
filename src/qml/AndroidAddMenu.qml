@@ -78,6 +78,12 @@ AndroidBottomSheet {
             icon: Theme.icons.shapes
         },
         {
+            id: "scenes3d",
+            label: qsTr("3D scene"),
+            detail: qsTr("Animated 3D backgrounds from templates"),
+            icon: Theme.icons.box
+        },
+        {
             id: "templates",
             label: qsTr("Effect templates"),
             detail: qsTr("Saved stacks of effects to drop on a clip"),

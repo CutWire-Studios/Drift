@@ -13,6 +13,7 @@ Item {
     // A full-page tool; AndroidEditor.openTool() maps the id to a page.
     signal toolRequested(string toolId, var props)
     signal editTextRequested()
+    signal replaceSceneRequested()
     signal addRequested()
 
     readonly property bool hasSelection: {
@@ -117,7 +118,9 @@ Item {
         case "model3d":
             return [tool("model3d", qsTr("3D Model"), Theme.icons.box), transform, effects, mask, blending, details]
         case "procedural":
-            return [tool("sceneLights", qsTr("Lighting"), Theme.icons.sun), details]
+            return [tool("procedural", qsTr("3D scene"), Theme.icons.box),
+                    { id: "replaceScene", kind: "replaceScene", label: qsTr("Replace"), icon: Theme.icons.refresh },
+                    transform, blending, details]
         }
         return [details]
     }
@@ -220,6 +223,8 @@ Item {
                         root.editTextRequested()
                     } else if (modelData.kind === "tab") {
                         root.tabRequested(modelData.id)
+                    } else if (modelData.kind === "replaceScene") {
+                        root.replaceSceneRequested()
                     } else {
                         root.toolRequested(modelData.id, modelData.props)
                     }

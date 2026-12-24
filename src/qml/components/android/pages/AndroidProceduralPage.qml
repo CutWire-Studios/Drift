@@ -2,8 +2,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import Drift
 
-// Scene lights of a 3D scene clip on the phone: how it takes the timeline's Light clips and whether it
-// throws shadows. The 3D scene has no other page of its own here.
+// 3D scene tab of the properties sheet.
 Item {
     id: root
 
@@ -15,13 +14,13 @@ Item {
         id: scroll
         anchors.fill: parent
         contentWidth: width
-        contentHeight: row.height + Theme.pagePadding * 2
+        contentHeight: inspector.height + Theme.pagePadding * 2
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         ScrollBar.vertical: AppScrollBar { }
 
-        SceneLightingRow {
-            id: row
+        ProceduralInspector {
+            id: inspector
             x: Theme.pagePadding
             y: Theme.pagePadding
             width: scroll.width - Theme.pagePadding * 2

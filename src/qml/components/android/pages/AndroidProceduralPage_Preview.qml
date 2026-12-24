@@ -1,9 +1,10 @@
 import QtQuick
 import Drift
 
+// At the narrowest width a phone gives it.
 Item {
-    implicitWidth: 380
-    implicitHeight: 360
+    implicitWidth: 360
+    implicitHeight: 640
 
     readonly property bool previewReady: mock.ready
 
@@ -15,7 +16,7 @@ Item {
         procedural: true
     }
 
-    AndroidSceneLightsPage {
+    AndroidProceduralPage {
         anchors.fill: parent
     }
 }

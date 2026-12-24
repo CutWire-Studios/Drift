@@ -93,8 +93,8 @@ Item {
                     editLabel: qsTr("Motion"), showRangeBar: true, needsClip: true },
         "model3d": { url: "pages/AndroidModel3dPage.qml", title: qsTr("3D Model"),
                      editLabel: qsTr("3D Model"), showRangeBar: true, needsClip: true },
-        "sceneLights": { url: "pages/AndroidSceneLightsPage.qml", title: qsTr("Scene lights"),
-                         editLabel: qsTr("Scene lights"), showRangeBar: true, needsClip: true },
+        "procedural": { url: "pages/AndroidProceduralPage.qml", title: qsTr("3D scene"),
+                        editLabel: qsTr("3D scene"), showRangeBar: true, needsClip: true },
         "pdf": { url: "pages/AndroidPdfPage.qml", title: qsTr("PDF"),
                  editLabel: qsTr("PDF"), showRangeBar: true, needsClip: true },
         "camera": { url: "pages/AndroidCameraPage.qml", title: qsTr("Camera"),
@@ -170,6 +170,13 @@ Item {
         assetsSheet.title = assetsPanel.tabLabel(tabId)
         if (!assetsSheet.opened)
             assetsSheet.open()
+    }
+
+    // Another 3D scene for the selected clip.
+    function replaceScene() {
+        toolPage.apply()
+        if (SceneTemplates.beginReplace())
+            root.openAssetsTab("scenes3d")
     }
 
     function openTransitionPicker(track, leftClip, transitionId, currentKind) {
@@ -649,6 +656,7 @@ Item {
             width: parent.width
             visible: !root.previewFullscreen
             onTabRequested: (tabId) => root.openAssetsTab(tabId)
+            onReplaceSceneRequested: root.replaceScene()
             onToolRequested: (toolId, props) => root.openTool(toolId, props)
             onEditTextRequested: root.startInlineTextEdit(EditorState.selectedTrack,
                                                           EditorState.selectedClip, false)
@@ -753,6 +761,7 @@ Item {
                 sheetKind = ""
                 rail.activeId = ""
             }
+            SceneTemplates.cancelReplace()
         }
 
         AssetsPanel {

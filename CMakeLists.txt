@@ -3386,7 +3386,7 @@ qt_add_qml_module(drift
         src/qml/components/android/pages/AndroidPdfPage.qml
         src/qml/components/android/pages/AndroidCameraPage.qml
         src/qml/components/android/pages/AndroidLightPage.qml
-        src/qml/components/android/pages/AndroidSceneLightsPage.qml
+        src/qml/components/android/pages/AndroidProceduralPage.qml
         src/qml/components/android/pages/AndroidEnvironmentPage.qml
         src/qml/components/android/pages/AndroidMaskEditPage.qml
         src/qml/components/android/pages/AndroidTransitionPage.qml
