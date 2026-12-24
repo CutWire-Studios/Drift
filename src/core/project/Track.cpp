@@ -54,7 +54,8 @@ bool Track::acceptsClip(const Clip &clip) const
         return true;
     if ((clip.adjustmentKind == AdjustmentKind::Camera) != isCameraLayer())
         return false;
-    if ((clip.adjustmentKind == AdjustmentKind::Light) != isLightLayer())
+    const bool lights = clip.adjustmentKind == AdjustmentKind::Light || clip.adjustmentKind == AdjustmentKind::Environment;
+    if (lights != isLightLayer())
         return false;
     return (clip.adjustmentKind == AdjustmentKind::Transform) == isTransformLayer();
 }

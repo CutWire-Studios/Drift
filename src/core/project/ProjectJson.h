@@ -60,7 +60,7 @@ struct glz::meta<drift::AdjustmentKind>
 {
     using enum drift::AdjustmentKind;
     static constexpr auto value = glz::enumerate("videoEffects", VideoEffects, "audioEffects", AudioEffects, "mask", Mask,
-                                                 "transform", Transform, "camera", Camera, "light", Light);
+                                                 "transform", Transform, "camera", Camera, "light", Light, "environment", Environment);
 };
 
 template <>
@@ -368,7 +368,8 @@ struct glz::meta<drift::Clip>
                         drift::json::readNested(self.light, in, ctx, "unreadable light", false);
                     },
                     [](const T &self) -> std::optional<drift::json::Generic> {
-                        if (self.adjustmentKind != drift::AdjustmentKind::Light)
+                        if (self.adjustmentKind != drift::AdjustmentKind::Light
+                            && self.adjustmentKind != drift::AdjustmentKind::Environment)
                             return std::nullopt;
                         return drift::json::toGeneric(self.light);
                     }>,

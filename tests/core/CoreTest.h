@@ -265,6 +265,7 @@ private slots:
     void trackDefaultLabelUsesTheNumber();
     void cameraLayerRoundTripsAndNormalizes();
     void lightLayerRoundTripsAndNormalizes();
+    void environmentClipRoundTripsAndNormalizes();
     void retargetClipToSourceKeepsPlacementAndSyncsSource();
     void retargetClipToSourceClearsPerSourceState();
     void slipClipSourceKeepsPlacement();

@@ -273,13 +273,15 @@ const Clip *cameraClipAt(const QList<Track> &tracks, TimeUs timelineUs);
 // the camera track, creating it when the sequence has none), and no span or parent on the track.
 void normalizeCameraLayers(QList<Track> &tracks);
 
-// Scene lights. A Light track holds Light clips, which light the 3D content of the whole sequence
+// Scene lights. A Light track holds Light and Environment clips, which light the 3D content of the whole sequence
 // (engine/render3d/scene/SceneLights.h). It covers no span and flattens nothing, and lights add up,
 // so there may be several tracks and overlapping clips on different ones. The topmost lights are
 // the ones kept when more are active than the renderer takes.
 
 // True for a Light adjustment clip.
 bool isLightClip(const Clip &clip);
+// True for an Environment adjustment clip.
+bool isEnvironmentClip(const Clip &clip);
 
 // Inserts an empty Light track at the top and returns its index.
 int insertLightTrack(QList<Track> &tracks);
@@ -287,9 +289,11 @@ int insertLightTrack(QList<Track> &tracks);
 // A light in its rest pose over [startUs, startUs + durationUs): beside, above and in front of the
 // canvas, aimed at its centre.
 Clip makeLightClip(TimeUs startUs, TimeUs durationUs);
+// The studio rig over [startUs, startUs + durationUs).
+Clip makeEnvironmentClip(TimeUs startUs, TimeUs durationUs);
 
-// Keeps light tracks well formed after any edit: only Light clips on them (strays are lifted onto a
-// track of their own, never dropped), no Light clip anywhere else (strays get a light track, or
+// Keeps light tracks well formed after any edit: only Light and Environment clips on them (strays are
+// lifted onto a track of their own, never dropped), none of those anywhere else (strays get a light track, or
 // their own track becomes one when it holds nothing else), no pins, and no span or parent.
 void normalizeLightLayers(QList<Track> &tracks);
 

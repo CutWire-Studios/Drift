@@ -133,7 +133,7 @@ QStringList trackTypes()
 QStringList adjustmentKinds()
 {
     QStringList out;
-    for (int i = static_cast<int>(AdjustmentKind::VideoEffects); i <= static_cast<int>(AdjustmentKind::Light); ++i)
+    for (int i = static_cast<int>(AdjustmentKind::VideoEffects); i <= static_cast<int>(AdjustmentKind::Environment); ++i)
         out.append(adjustmentKindToString(static_cast<AdjustmentKind>(i)));
     return out;
 }
@@ -250,7 +250,9 @@ QList<FieldDesc> clipFields()
         f("light", "object",
           "Light clips: {type: spot|directional|point, color, intensity, range (px, 0 = no falloff), "
           "cone (degrees), castsShadow, shadowArea (px, 0 = automatic)}; intensity, range and cone are keyframes. "
-          "The light sits at positionX/positionY/z and aims at anchorX/anchorY/anchorZ."),
+          "The light sits at positionX/positionY/z and aims at anchorX/anchorY/anchorZ. "
+          "Environment clips, on the same tracks: {rig: even|studio|threePoint|sunset|file, intensity, rotation (degrees about "
+          "the vertical axis)}; intensity and rotation are keyframes, and with rig file the clip's path is a .hdr panorama."),
         f("vector", "object", "Inline vector document of a vector clip."),
         f("model3d", "object", "3D model settings of a model3d clip."),
         f("pdf", "object", "PDF settings of a pdf clip."),
