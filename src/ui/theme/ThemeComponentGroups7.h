@@ -387,6 +387,49 @@ private:
     QColor m_border;
 };
 
+class ThemeGroupCameraFocusPlane : public QObject
+{
+    Q_OBJECT
+    QML_ANONYMOUS
+    Q_PROPERTY(QColor handle READ handle NOTIFY changed FINAL)
+    Q_PROPERTY(QColor handleBorder READ handleBorder NOTIFY changed FINAL)
+    Q_PROPERTY(QColor handleBorderHover READ handleBorderHover NOTIFY changed FINAL)
+    Q_PROPERTY(qreal handleBorderWidth READ handleBorderWidth NOTIFY changed FINAL)
+    Q_PROPERTY(qreal handleSize READ handleSize NOTIFY changed FINAL)
+    Q_PROPERTY(QColor stroke READ stroke NOTIFY changed FINAL)
+    Q_PROPERTY(qreal strokeOpacity READ strokeOpacity NOTIFY changed FINAL)
+    Q_PROPERTY(qreal strokeWidth READ strokeWidth NOTIFY changed FINAL)
+
+public:
+    explicit ThemeGroupCameraFocusPlane(QObject *parent);
+
+    QColor handle() const { return m_handle; }
+    QColor handleBorder() const { return m_handleBorder; }
+    QColor handleBorderHover() const { return m_handleBorderHover; }
+    qreal handleBorderWidth() const { return m_handleBorderWidth; }
+    qreal handleSize() const { return m_handleSize; }
+    QColor stroke() const { return m_stroke; }
+    qreal strokeOpacity() const { return m_strokeOpacity; }
+    qreal strokeWidth() const { return m_strokeWidth; }
+
+    // Token names, for QML that walks a group (Theme.keyframeLaneColors).
+    Q_INVOKABLE QStringList keys() const;
+    void load(const QVariantMap &group);
+
+signals:
+    void changed();
+
+private:
+    QColor m_handle;
+    QColor m_handleBorder;
+    QColor m_handleBorderHover;
+    qreal m_handleBorderWidth = 0;
+    qreal m_handleSize = 0;
+    QColor m_stroke;
+    qreal m_strokeOpacity = 0;
+    qreal m_strokeWidth = 0;
+};
+
 class ThemeGroupColorEyedropper : public QObject
 {
     Q_OBJECT

@@ -151,6 +151,13 @@ struct GizmoStrokeQml
     QML_VALUE_TYPE(gizmoStroke)
 };
 
+struct CameraFocusPlaneQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::CameraFocusPlane)
+    QML_VALUE_TYPE(cameraFocusPlane)
+};
+
 struct GizmoHandleViewQml
 {
     Q_GADGET

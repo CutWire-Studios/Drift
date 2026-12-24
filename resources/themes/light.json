@@ -3069,6 +3069,16 @@
     "depthEffectOverlay": {
       "light": "$semantic.onMedia"
     },
+    "cameraFocusPlane": {
+      "handle": "$semantic.onMedia",
+      "handleBorder": "$semantic.primaryForeground",
+      "handleBorderHover": "$semantic.primary",
+      "handleBorderWidth": 2,
+      "handleSize": 14,
+      "stroke": "$semantic.onMedia",
+      "strokeOpacity": 0.85,
+      "strokeWidth": 1.5
+    },
     "depthLight3dAimRing": {
       "border": "$semantic.onMedia",
       "borderHover": "$semantic.primary",

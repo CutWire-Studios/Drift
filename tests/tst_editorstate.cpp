@@ -177,6 +177,7 @@ private slots:
     void lightsMoveInsideTheirTransformLayer();
     void lightsAimAndPlaceAtView();
     void cameraFocusesOnAClip();
+    void cameraFocusPlaneIsDraggedInTheViewport();
     void cameraLensIsEditedAndUndone();
     void lightsOverTheLimitWarn();
     void lightShadowSettingsAreOneUndoStepEach();
@@ -21993,6 +21994,112 @@ void EditorStateTest::cameraFocusesOnAClip()
     QVERIFY(!keyed.hasStaticValue());
     state.undo();
     QCOMPARE(tracks.at(camNow).clips.at(0).lens.focusDistance.keyframes().size(), 2);
+}
+
+void EditorStateTest::cameraFocusPlaneIsDraggedInTheViewport()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    setUpUnlitModel(state);
+    state.addCameraClip(0.0, 4.0);
+    QList<drift::Track> &tracks = state.project()->tracks();
+    const int cam = drift::cameraTrackIndex(tracks);
+    QVERIFY(cam >= 0);
+    PreviewController &preview = *state.preview();
+    preview.setViewport3dOpen(true);
+    state.selectClip(cam, 0);
+    const auto focus = [&] { return tracks.at(cam).clips.at(0).lens.focusDistance; };
+    const double zoom = drift::defaultClipPerspective(1000);
+    // A camera at rest: the eye one zoom in front of the canvas centre, looking along +z.
+    const auto handleAt = [&](double s) { return QVector3D(500.f, 500.f, float(s - zoom)); };
+
+    // Only with depth of field on.
+    QVERIFY(!preview.cameraFocusPlane(1.0).valid);
+    state.setCameraDepthOfField(cam, 0, true);
+    drift::CameraFocusPlane plane = preview.cameraFocusPlane(1.0);
+    QVERIFY(plane.valid);
+    QCOMPARE(plane.track, cam);
+    QCOMPARE(plane.distance, zoom);
+    QCOMPARE(plane.lines.size(), 4);
+    QVERIFY(plane.hasHandle);
+    QVERIFY(QLineF(plane.handle, onEditorView(preview, handleAt(zoom))).length() < 0.01);
+    QVERIFY(QLineF(preview.cameraFocusPlane(2.0).handle, plane.handle * 2.0).length() < 0.01);
+    // With the camera's gizmo: the camera selected, enabled, on a visible track.
+    state.selectClip(cam == 0 ? 1 : 0, 0);
+    QVERIFY(!preview.cameraFocusPlane(1.0).valid);
+    state.selectClip(cam, 0);
+    state.setClipEnabled(cam, 0, false);
+    QVERIFY(!preview.cameraFocusPlane(1.0).valid);
+    state.undo();
+    state.setTrackHidden(cam, true);
+    QVERIFY(!preview.cameraFocusPlane(1.0).valid);
+    state.undo();
+    state.selectClip(cam, 0);
+    QVERIFY(preview.cameraFocusPlane(1.0).valid);
+
+    // A drag of several moves writes the plain value and is one undo step.
+    const QPointF press = onEditorView(preview, handleAt(zoom));
+    const int undoBefore = state.undoIndex();
+    state.beginPreviewDrag();
+    preview.dragCameraFocus(cam, 0, zoom, press.x(), press.y(), press.x() + 3.0, press.y());
+    const QPointF now = onEditorView(preview, handleAt(zoom + 40.0));
+    preview.dragCameraFocus(cam, 0, zoom, press.x(), press.y(), now.x(), now.y());
+    state.commitPreviewDrag();
+    QCOMPARE(state.undoIndex(), undoBefore + 1);
+    QVERIFY(!focus().isAnimated());
+    QVERIFY2(qAbs(focus().staticValue() - (zoom + 40.0)) < 1.0, qPrintable(QString::number(focus().staticValue())));
+    QVERIFY(qAbs(preview.cameraFocusPlane(1.0).distance - focus().staticValue()) < 1e-9);
+    state.undo();
+    QVERIFY(!focus().hasStaticValue());
+
+    // Cancelled, it leaves nothing behind.
+    state.beginPreviewDrag();
+    preview.dragCameraFocus(cam, 0, zoom, press.x(), press.y(), now.x(), now.y());
+    state.cancelPreviewDrag();
+    QVERIFY(!focus().hasStaticValue());
+    QCOMPARE(state.undoIndex(), undoBefore);
+
+    // Dragged far toward the eye it stops at the minimum.
+    const QPointF eyeward = press + (onEditorView(preview, handleAt(zoom - 100.0)) - press) * 50.0;
+    state.beginPreviewDrag();
+    preview.dragCameraFocus(cam, 0, zoom, press.x(), press.y(), eyeward.x(), eyeward.y());
+    state.commitPreviewDrag();
+    QCOMPARE(focus().staticValue(), drift::kMinLensFocusDistance);
+    state.undo();
+
+    // Where the focus animates, the drag keys it at the playhead.
+    tracks[cam].clips[0].lens.focusDistance = {};
+    tracks[cam].clips[0].lens.focusDistance.setKeyframe(0, zoom);
+    tracks[cam].clips[0].lens.focusDistance.setKeyframe(drift::secondsToUs(4.0), zoom + 400.0);
+    state.setPlayheadSeconds(1.0);
+    plane = preview.cameraFocusPlane(1.0);
+    QVERIFY(qAbs(plane.distance - (zoom + 100.0)) < 1e-6);
+    const QPointF keyPress = onEditorView(preview, handleAt(plane.distance));
+    const QPointF keyNow = onEditorView(preview, handleAt(plane.distance + 30.0));
+    const int undoKeyed = state.undoIndex();
+    state.beginPreviewDrag();
+    preview.dragCameraFocus(cam, 0, plane.distance, keyPress.x(), keyPress.y(), keyNow.x(), keyNow.y());
+    state.commitPreviewDrag();
+    QCOMPARE(state.undoIndex(), undoKeyed + 1);
+    QCOMPARE(focus().keyframes().size(), 3);
+    QVERIFY(!focus().hasStaticValue());
+    QVERIFY2(qAbs(focus().evaluateAt(drift::secondsToUs(1.0)) - (zoom + 130.0)) < 1.0,
+             qPrintable(QString::number(focus().evaluateAt(drift::secondsToUs(1.0)))));
+    state.undo();
+    QCOMPARE(focus().keyframes().size(), 2);
+
+    // Looking through the camera the axis points at the viewer: the drag stays finite, and up is away.
+    state.setPlayheadSeconds(0.0);
+    preview.toggleLookThrough();
+    plane = preview.cameraFocusPlane(1.0);
+    QVERIFY(plane.valid && plane.hasHandle);
+    QVERIFY(QLineF(plane.handle, QPointF(500, 500)).length() < 0.01);
+    state.beginPreviewDrag();
+    preview.dragCameraFocus(cam, 0, zoom, 500, 500, 500, 450);
+    state.commitPreviewDrag();
+    // At the zoom one world px across is one px on screen, and the floor is a quarter of that.
+    const double through = focus().evaluateAt(0);
+    QVERIFY2(qAbs(through - (zoom + 200.0)) < 0.5, qPrintable(QString::number(through)));
 }
 
 void EditorStateTest::cameraLensIsEditedAndUndone()

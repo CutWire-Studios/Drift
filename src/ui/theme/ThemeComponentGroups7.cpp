@@ -339,6 +339,40 @@ void ThemeGroupAndroidTransformClipOutline::load(const QVariantMap &group)
         emit changed();
 }
 
+ThemeGroupCameraFocusPlane::ThemeGroupCameraFocusPlane(QObject *parent)
+    : QObject(parent)
+{
+}
+
+QStringList ThemeGroupCameraFocusPlane::keys() const
+{
+    return {
+        QStringLiteral("handle"),
+        QStringLiteral("handleBorder"),
+        QStringLiteral("handleBorderHover"),
+        QStringLiteral("handleBorderWidth"),
+        QStringLiteral("handleSize"),
+        QStringLiteral("stroke"),
+        QStringLiteral("strokeOpacity"),
+        QStringLiteral("strokeWidth"),
+    };
+}
+
+void ThemeGroupCameraFocusPlane::load(const QVariantMap &group)
+{
+    bool dirty = false;
+    dirty |= assign(m_handle, group.value(QStringLiteral("handle")));
+    dirty |= assign(m_handleBorder, group.value(QStringLiteral("handleBorder")));
+    dirty |= assign(m_handleBorderHover, group.value(QStringLiteral("handleBorderHover")));
+    dirty |= assign(m_handleBorderWidth, group.value(QStringLiteral("handleBorderWidth")));
+    dirty |= assign(m_handleSize, group.value(QStringLiteral("handleSize")));
+    dirty |= assign(m_stroke, group.value(QStringLiteral("stroke")));
+    dirty |= assign(m_strokeOpacity, group.value(QStringLiteral("strokeOpacity")));
+    dirty |= assign(m_strokeWidth, group.value(QStringLiteral("strokeWidth")));
+    if (dirty)
+        emit changed();
+}
+
 ThemeGroupColorEyedropper::ThemeGroupColorEyedropper(QObject *parent)
     : QObject(parent)
 {

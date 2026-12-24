@@ -108,6 +108,7 @@ class ThemeGroupBinBreadcrumb;
 class ThemeGroupBlendCard;
 class ThemeGroupBlendingInspector;
 class ThemeGroupCamera3dPanel;
+class ThemeGroupCameraFocusPlane;
 class ThemeGroupCameraInspector;
 class ThemeGroupCaptureBar;
 class ThemeGroupChannelKeyButton;
@@ -768,6 +769,7 @@ class ThemeComponents : public QObject
     Q_PROPERTY(ThemeGroupBlendCard *blendCard READ blendCard CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupBlendingInspector *blendingInspector READ blendingInspector CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupCamera3dPanel *camera3dPanel READ camera3dPanel CONSTANT FINAL)
+    Q_PROPERTY(ThemeGroupCameraFocusPlane *cameraFocusPlane READ cameraFocusPlane CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupCameraInspector *cameraInspector READ cameraInspector CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupCaptureBar *captureBar READ captureBar CONSTANT FINAL)
     Q_PROPERTY(ThemeGroupChannelKeyButton *channelKeyButton READ channelKeyButton CONSTANT FINAL)
@@ -1418,6 +1420,7 @@ public:
     ThemeGroupBlendCard *blendCard() const { return m_blendCard; }
     ThemeGroupBlendingInspector *blendingInspector() const { return m_blendingInspector; }
     ThemeGroupCamera3dPanel *camera3dPanel() const { return m_camera3dPanel; }
+    ThemeGroupCameraFocusPlane *cameraFocusPlane() const { return m_cameraFocusPlane; }
     ThemeGroupCameraInspector *cameraInspector() const { return m_cameraInspector; }
     ThemeGroupCaptureBar *captureBar() const { return m_captureBar; }
     ThemeGroupChannelKeyButton *channelKeyButton() const { return m_channelKeyButton; }
@@ -2074,6 +2077,7 @@ private:
     ThemeGroupBlendCard *m_blendCard = nullptr;
     ThemeGroupBlendingInspector *m_blendingInspector = nullptr;
     ThemeGroupCamera3dPanel *m_camera3dPanel = nullptr;
+    ThemeGroupCameraFocusPlane *m_cameraFocusPlane = nullptr;
     ThemeGroupCameraInspector *m_cameraInspector = nullptr;
     ThemeGroupCaptureBar *m_captureBar = nullptr;
     ThemeGroupChannelKeyButton *m_channelKeyButton = nullptr;

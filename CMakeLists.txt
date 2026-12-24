@@ -2634,6 +2634,7 @@ qt_add_qml_module(drift
         src/qml/components/preview/DepthEffectOverlay.qml
         src/qml/components/preview/DepthLight3dOverlay.qml
         src/qml/components/preview/SceneLightOverlay.qml
+        src/qml/components/preview/CameraFocusOverlay.qml
         src/qml/components/preview/Checkerboard.qml
         src/qml/components/android/AndroidCropOverlay.qml
         src/qml/SegmentationWindow.qml

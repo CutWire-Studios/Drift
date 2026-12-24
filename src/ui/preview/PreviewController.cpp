@@ -13,6 +13,7 @@
 #include "core/base/CameraEuler.h"
 #include "core/edit/TimelineOps.h"
 #include "engine/render3d/editor/ClipGizmo.h"
+#include "engine/render3d/editor/EditorOverlay.h"
 #include "engine/render3d/scene/ClipTransform3d.h"
 #include "engine/render3d/scene/SceneLights.h"
 #include "engine/procedural/ProceduralDiagnostics.h"
@@ -3297,6 +3298,51 @@ void PreviewController::moveLightTarget(int trackIndex, int clipIndex, double ca
     write(clip.anchorZ, to.z(), QStringLiteral("anchorZ"));
     if (!keys.isEmpty())
         m_app.emitPreviewEdit(trackIndex, clipIndex, keys);
+}
+
+drift::CameraFocusPlane PreviewController::cameraFocusPlane(double scale) const
+{
+    drift::CameraFocusPlane out;
+    // Shown with the camera's gizmo: the camera covering the playhead, selected, in the editor viewport.
+    const PreviewBox box = cameraBox(kEditorViewport);
+    QMatrix4x4 view;
+    if (box.kind.isEmpty() || box.track != m_app.m_selectedTrack || box.clip != m_app.m_selectedClip
+        || !viewProjection(&view, kEditorViewport))
+        return out;
+    const drift::SceneLens lens = drift::lensFromClip(m_app.m_project.tracks().at(box.track).clips.at(box.clip),
+                                                      m_app.m_playheadUs, 1.0, projectSize());
+    if (!lens.depthOfField)
+        return out;
+    const drift::FocusPlaneGuide guide = drift::focusPlaneGuide(sceneCamera(), lens.focusDistance, projectSize());
+    out.valid = true;
+    out.track = box.track;
+    out.clip = box.clip;
+    out.distance = lens.focusDistance;
+    for (int i = 0; i < guide.corners.size(); ++i) {
+        QPointF a;
+        QPointF b;
+        if (drift::clipEditorSegment(view, guide.corners.at(i), guide.corners.at((i + 1) % guide.corners.size()), &a, &b))
+            out.lines.append(drift::GizmoStroke{{a * scale, b * scale}});
+    }
+    out.hasHandle = projectToCanvas(view, guide.handle, &out.handle);
+    out.handle *= scale;
+    return out;
+}
+
+void PreviewController::dragCameraFocus(int trackIndex, int clipIndex, double startDistance, double pressX,
+                                        double pressY, double nowX, double nowY)
+{
+    const PreviewBox box = cameraBox(kEditorViewport);
+    QMatrix4x4 view;
+    if (box.kind.isEmpty() || box.track != trackIndex || box.clip != clipIndex || !viewProjection(&view, kEditorViewport))
+        return;
+    const double distance = drift::dragFocusDistance(sceneCamera(), startDistance, view, QPointF(pressX, pressY),
+                                                     QPointF(nowX, nowY), drift::kMinLensFocusDistance);
+    m_app.beginImplicitPreviewDrag(AppController::tr("Focus distance"));
+    drift::Clip &clip = m_app.m_project.tracks()[trackIndex].clips[clipIndex];
+    if (writeKeyframeValue(clip.lens.focusDistance, clipRelativeUs(clip, m_app.m_playheadUs), distance,
+                           drift::KeyWrite::Edit, m_app.m_recordKeyframes))
+        m_app.emitPreviewEdit(trackIndex, clipIndex, {QStringLiteral("focusDistance")});
 }
 
 bool PreviewController::placeLightAtView(int trackIndex, int clipIndex)

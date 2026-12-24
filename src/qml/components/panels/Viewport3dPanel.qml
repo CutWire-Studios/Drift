@@ -282,6 +282,13 @@ PanelFrame {
                 height: editorView.canvas.height
                 visible: EditorState.preview.handlesVisible
             }
+            CameraFocusOverlay {
+                x: editorView.canvas.x
+                y: editorView.canvas.y
+                width: editorView.canvas.width
+                height: editorView.canvas.height
+                visible: EditorState.preview.handlesVisible
+            }
         }
     }
 }

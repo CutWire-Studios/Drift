@@ -254,6 +254,14 @@ public:
     // Puts the target of a light under canvas (x, y) at the distance from the view it has now, inside
     // the running preview drag.
     Q_INVOKABLE void moveLightTarget(int trackIndex, int clipIndex, double canvasX, double canvasY);
+    // In the editor viewport, the focus plane of the camera covering the playhead while it is selected
+    // and its depth of field is on, at `scale` overlay px per canvas px. Not valid otherwise.
+    Q_INVOKABLE drift::CameraFocusPlane cameraFocusPlane(double scale) const;
+    // Drags that camera's focus handle from press to now (canvas px) from a plane at `startDistance`
+    // (project px), inside the running preview drag: keyed where the focus distance animates, else
+    // the plain value, and never nearer than kMinLensFocusDistance.
+    Q_INVOKABLE void dragCameraFocus(int trackIndex, int clipIndex, double startDistance, double pressX,
+                                     double pressY, double nowX, double nowY);
     // Stands a light where the editor viewport looks from, shining the way it looks. One undo step.
     Q_INVOKABLE bool placeLightAtView(int trackIndex, int clipIndex);
     // In the editor viewport, the selected Transform node of the open scene graph as a gizmo box (kind

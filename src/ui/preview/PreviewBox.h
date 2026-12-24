@@ -244,6 +244,30 @@ public:
     bool operator==(const SceneLightMarker &) const = default;
 };
 
+// The selected camera's focus plane as the 3D viewport draws it while its depth of field is on, in
+// overlay px: the frame at the focus distance and the handle on the view axis that drags it.
+// `distance` is the focus distance in project px, where a drag starts from.
+struct CameraFocusPlane
+{
+    Q_GADGET
+    Q_PROPERTY(bool valid MEMBER valid FINAL)
+    Q_PROPERTY(int track MEMBER track FINAL)
+    Q_PROPERTY(int clip MEMBER clip FINAL)
+    Q_PROPERTY(double distance MEMBER distance FINAL)
+    Q_PROPERTY(QList<drift::GizmoStroke> lines MEMBER lines FINAL)
+    Q_PROPERTY(bool hasHandle MEMBER hasHandle FINAL)
+    Q_PROPERTY(QPointF handle MEMBER handle FINAL)
+public:
+    bool valid = false;
+    int track = -1;
+    int clip = -1;
+    double distance = 0.0;
+    QList<GizmoStroke> lines;
+    bool hasHandle = false;
+    QPointF handle;
+    bool operator==(const CameraFocusPlane &) const = default;
+};
+
 struct GizmoHandleView
 {
     Q_GADGET

@@ -112,6 +112,7 @@ ThemeComponents::ThemeComponents(QQmlPropertyMap *source, QObject *parent)
     , m_blendCard(new ThemeGroupBlendCard(this))
     , m_blendingInspector(new ThemeGroupBlendingInspector(this))
     , m_camera3dPanel(new ThemeGroupCamera3dPanel(this))
+    , m_cameraFocusPlane(new ThemeGroupCameraFocusPlane(this))
     , m_cameraInspector(new ThemeGroupCameraInspector(this))
     , m_captureBar(new ThemeGroupCaptureBar(this))
     , m_channelKeyButton(new ThemeGroupChannelKeyButton(this))
@@ -764,6 +765,7 @@ QStringList ThemeComponents::keys() const
         QStringLiteral("blendCard"),
         QStringLiteral("blendingInspector"),
         QStringLiteral("camera3dPanel"),
+        QStringLiteral("cameraFocusPlane"),
         QStringLiteral("cameraInspector"),
         QStringLiteral("captureBar"),
         QStringLiteral("channelKeyButton"),
@@ -1415,6 +1417,7 @@ void ThemeComponents::load(const QVariantMap &group)
     m_blendCard->load(group.value(QStringLiteral("blendCard")).toMap());
     m_blendingInspector->load(group.value(QStringLiteral("blendingInspector")).toMap());
     m_camera3dPanel->load(group.value(QStringLiteral("camera3dPanel")).toMap());
+    m_cameraFocusPlane->load(group.value(QStringLiteral("cameraFocusPlane")).toMap());
     m_cameraInspector->load(group.value(QStringLiteral("cameraInspector")).toMap());
     m_captureBar->load(group.value(QStringLiteral("captureBar")).toMap());
     m_channelKeyButton->load(group.value(QStringLiteral("channelKeyButton")).toMap());
