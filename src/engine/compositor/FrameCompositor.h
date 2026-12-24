@@ -56,6 +56,9 @@ public:
         // and its beat reads 0 until it is. Only the preview sets it; export and every other caller
         // wait, so a frame never depends on how fast the analysis happened to run.
         bool deferAudioAnalysis = false;
+        // An Environment clip's panorama that is not read yet is read in the background, and the clip gives
+        // plain grey light until it is. Only the preview sets it.
+        bool deferEnvironmentMaps = false;
         // Show a baked range's frame instead of compositing it. Range baking turns it off so a
         // bake never reads another.
         bool useBakes = true;

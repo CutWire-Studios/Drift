@@ -3,6 +3,7 @@
 #include "core/edit/TimelineOps.h"
 #include "core/project/Track.h"
 #include "engine/compositor/layers/TransformLayer.h"
+#include "engine/render3d/scene/EnvironmentMap.h"
 #include "engine/render3d/scene/SceneCamera3d.h"
 
 #include <algorithm>
@@ -162,7 +163,7 @@ QList<ActiveSceneLight> activeSceneLights(const QList<Track> &tracks, TimeUs tim
 
 ClipEnvironment environmentFromClip(const Clip &clip, TimeUs timelineUs)
 {
-    return {clip.light.rig, shownIntensity(clip, timelineUs),
+    return {clip.light.rig, clip.light.rig == EnvironmentRig::File ? clip.path : QString(), shownIntensity(clip, timelineUs),
             trackValue(clip.light.rotation, timelineUs - clip.timelineStart, 0.0)};
 }
 
@@ -184,6 +185,8 @@ QVector3D SceneEnvironment::average() const
 {
     // The rigs of <drift/lighting.glsl> as they light a matte surface, averaged over the ways it can face.
     static constexpr std::array<QVector3D, 4> kRigs{QVector3D(0.15f, 0.15f, 0.15f), QVector3D(0.4253f, 0.4210f, 0.4169f), QVector3D(0.3635f, 0.3590f, 0.3620f), QVector3D(0.4184f, 0.2205f, 0.1474f)};
+    if (map)
+        return map->diffuse[0] * intensity;
     return kRigs[rig == EnvironmentRig::File ? 0 : size_t(rig)] * intensity;
 }
 
@@ -232,7 +235,8 @@ std::shared_ptr<SceneLights> sceneLightsAt(const QList<Track> &tracks, TimeUs ti
             environmentFromClip(tracks.at(surroundings.track).clips.at(surroundings.clip), timelineUs);
         SceneEnvironment &environment = out->environment;
         environment.active = true;
-        environment.rig = source.rig == EnvironmentRig::File ? EnvironmentRig::Even : source.rig;
+        environment.rig = source.rig;
+        environment.file = source.file;
         double intensity = source.intensity;
         QMatrix4x4 turn;
         if (!parents.isEmpty()) {

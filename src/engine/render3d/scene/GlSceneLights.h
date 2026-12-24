@@ -9,6 +9,7 @@
 
 #include <array>
 
+class QOpenGLExtraFunctions;
 class QOpenGLShaderProgram;
 
 // The scene's Light and Environment clips on the GL side. Every renderer has two sets of programs: the ones from before
@@ -40,7 +41,7 @@ public:
     explicit SceneLightUniforms(const SceneLightInput &input);
     void set(QOpenGLShaderProgram *program) const;
     // After the draw's own surroundings are set, since an Environment clip replaces them.
-    void setEnvironment(QOpenGLShaderProgram *program) const;
+    void setEnvironment(GlRuntime &rt, QOpenGLExtraFunctions *gl, QOpenGLShaderProgram *program) const;
 
 private:
     int m_count = 0;
@@ -55,5 +56,7 @@ private:
 // this GPU, which is tried once; the caller then draws with the plain program and the clip's own lights,
 // and ProceduralDiagnostics::sceneLightsWarning says so.
 QOpenGLShaderProgram *sceneLitProgram(GlRuntime &rt, const QString &id, const char *vert, const char *frag);
+
+void destroyGlEnvironments(GlRuntime &rt, QOpenGLExtraFunctions *gl);
 
 } // namespace drift::gl

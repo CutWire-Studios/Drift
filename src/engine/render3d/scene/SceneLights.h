@@ -7,6 +7,7 @@
 #include <QList>
 #include <QMatrix4x4>
 #include <QSizeF>
+#include <QString>
 #include <QVarLengthArray>
 #include <QVector3D>
 
@@ -20,6 +21,7 @@ struct ModelDrawRequest;
 namespace drift {
 
 struct Clip;
+struct EnvironmentMap;
 struct ProceduralRequest;
 struct SceneCamera3d;
 struct Track;
@@ -100,6 +102,7 @@ QList<ActiveSceneLight> activeSceneLights(const QList<Track> &tracks, TimeUs tim
 struct ClipEnvironment
 {
     EnvironmentRig rig = EnvironmentRig::Studio;
+    QString file; // the panorama of EnvironmentRig::File
     double intensity = 0.0; // opacity and fades included
     double rotation = 0.0;  // degrees about the vertical axis
 };
@@ -121,6 +124,8 @@ struct SceneEnvironment
     EnvironmentRig rig = EnvironmentRig::Even;
     float intensity = 0.f; // opacity and fades included
     QMatrix3x3 turn;       // a direction in the space of the lights to one in the surroundings' own
+    QString file = {};     // of EnvironmentRig::File, and its picture, which FrameCompositor adds
+    std::shared_ptr<const EnvironmentMap> map = {}; // without it a file gives the light of Even
 
     // The linear light of all of it that reaches a point from every side on average, for a splat.
     QVector3D average() const;

@@ -245,15 +245,24 @@ vec3 driftEnvironmentLobe(vec3 dir, float blur)
 )"
 
 // The Environment clip of the timeline, which takes the place of what surrounds a draw of its own. Kind is 0
-// without one, and 1 for a rig, which u_driftEnvironment then holds. Turn takes a direction from the space of
+// without one, 1 for a rig, which u_driftEnvironment then holds, and 2 for a picture (EnvironmentMap.h), whose
+// level 5 is blurred for roughness 1. Turn takes a direction from the space of
 // the lights to the surroundings'. Directions and normals come in as v_world has them.
 #define DRIFT_SCENE_ENVIRONMENT_GLSL R"(uniform float u_driftSceneEnvironmentKind;
 uniform highp mat3 u_driftSceneEnvironmentTurn;
+uniform highp vec3 u_driftSceneEnvironmentSh[9];
+uniform highp sampler2D u_driftSceneEnvironmentMap;
 
 vec3 driftSceneEnvironmentFrom(vec3 dir, float roughness)
 {
+    highp vec3 d = u_driftSceneEnvironmentTurn * normalize(dir);
+    if (u_driftSceneEnvironmentKind > 1.5) {
+        highp float around = abs(d.x) + abs(d.z) > 1e-6 ? atan(d.x, d.z) : 0.0;
+        highp vec2 at = vec2(0.5 + around * 0.15915494, 0.5 + asin(clamp(d.y, -1.0, 1.0)) * 0.31830989);
+        return textureLod(u_driftSceneEnvironmentMap, at, clamp(roughness, 0.0, 1.0) * 5.0).rgb * u_driftEnvironment.y;
+    }
     float a = max(roughness * roughness, 0.01);
-    return driftEnvironmentLobe(u_driftSceneEnvironmentTurn * normalize(dir), 2.0 + 0.5 / (a * a));
+    return driftEnvironmentLobe(d, 2.0 + 0.5 / (a * a));
 }
 
 vec3 driftSceneEnvironment(vec3 dir, float roughness)
@@ -269,7 +278,16 @@ vec3 driftSceneReflection(vec3 v, vec3 n, float roughness)
 
 vec3 driftSceneEnvironmentDiffuse(vec3 n)
 {
-    return driftEnvironmentLobe(u_driftSceneEnvironmentTurn * normalize(u_driftSceneNormal * n), 2.1);
+    highp vec3 d = u_driftSceneEnvironmentTurn * normalize(u_driftSceneNormal * n);
+    if (u_driftSceneEnvironmentKind > 1.5) {
+        highp vec3 c = u_driftSceneEnvironmentSh[0] + u_driftSceneEnvironmentSh[1] * d.x
+            + u_driftSceneEnvironmentSh[2] * d.y + u_driftSceneEnvironmentSh[3] * d.z
+            + u_driftSceneEnvironmentSh[4] * (d.x * d.y) + u_driftSceneEnvironmentSh[5] * (d.y * d.z)
+            + u_driftSceneEnvironmentSh[6] * (d.x * d.z) + u_driftSceneEnvironmentSh[7] * (3.0 * d.z * d.z - 1.0)
+            + u_driftSceneEnvironmentSh[8] * (d.x * d.x - d.y * d.y);
+        return max(c, vec3(0.0)) * u_driftEnvironment.y;
+    }
+    return driftEnvironmentLobe(d, 2.1);
 }
 )"
 

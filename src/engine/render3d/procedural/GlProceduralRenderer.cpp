@@ -660,7 +660,7 @@ void drawEntries(ClipDraw &draw, const PassCamera &camera, const PassSurface &su
             draw.sceneUniforms.set(program);
         setEnvironment(program, scene.environment);
         if (sceneLit)
-            draw.sceneUniforms.setEnvironment(program);
+            draw.sceneUniforms.setEnvironment(draw.rt, gl, program);
         setMeshUniforms(gl, program, entry);
         const bool bindsTextures = draw.bindsTextures || builtin;
         if (bindsTextures)

@@ -49,6 +49,7 @@ struct SwsContext;
 
 namespace drift {
 struct DepthFrame;
+struct EnvironmentMap;
 }
 
 namespace drift::skia {
@@ -243,6 +244,15 @@ public:
 
     // The built-in programs whose scene-lit variant this GPU rejected, so sceneLitProgram() tries each once.
     QSet<QString> failedSceneVariants;
+
+    // The pictures of Environment clips, each as long as somebody holds its map. Destroyed in shutdown() and
+    // releaseCaches().
+    struct EnvironmentTexture
+    {
+        std::weak_ptr<const drift::EnvironmentMap> map;
+        GLuint texture = 0;
+    };
+    std::vector<EnvironmentTexture> environmentTextures;
 
     // Procedural clips: linked user programs by "<sourceHash>/<shader>", with "+scene" behind it for the
     // variant that reads the scene lights, and uploaded meshes,

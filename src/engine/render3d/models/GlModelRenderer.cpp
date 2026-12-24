@@ -1349,7 +1349,7 @@ GlTarget drawModelClip(GlRuntime &rt, QOpenGLExtraFunctions *gl,
         if (sceneLit) {
             const SceneLightUniforms uniforms(sceneLights);
             uniforms.set(prog);
-            uniforms.setEnvironment(prog);
+            uniforms.setEnvironment(rt, gl, prog);
         }
 
         gl->glBindVertexArray(skinning ? model->rigVao : model->vao);
