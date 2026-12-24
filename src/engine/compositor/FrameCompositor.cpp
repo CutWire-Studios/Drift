@@ -2088,8 +2088,13 @@ void stampSceneLights(GpuLayer &layer, const std::shared_ptr<drift::SceneLights>
 {
     layer.sceneLights = lights;
     layer.toLights = toLights;
-    if (layer.castsShadow && layer.opacity >= drift::kMinCasterOpacity)
-        lights->casters.push_back({layer.model3d, layer.procedural, toLights});
+    if (layer.castsShadow && layer.opacity >= drift::kMinCasterOpacity) {
+        const std::array<float, 3> audio =
+            layer.globalAudio
+                ? std::array<float, 3>{layer.globalAudio->level, layer.globalAudio->bass, layer.globalAudio->beat}
+                : std::array<float, 3>{};
+        lights->casters.push_back({layer.model3d, layer.procedural, toLights, audio});
+    }
 }
 
 // The sub-frame scenes a procedural clip's motion blur averages, or null when none of them differs
@@ -3338,7 +3343,6 @@ GpuScene buildGpuScene(const drift::Project &project, drift::TimeUs timelineUs, 
                 continue;
             applyParent(item.layer, ti);
             applyCamera(item.layer, clip);
-            applyLights(item.layer, clip, true);
             if (scene.backgroundBlur && !blurReferenceChosen
                 && (clip.type == drift::ClipType::Video || clip.type == drift::ClipType::Image)) {
                 const QRectF reference = layerCanvasBounds(item.layer, scene.canvasSize);
@@ -3351,6 +3355,7 @@ GpuScene buildGpuScene(const drift::Project &project, drift::TimeUs timelineUs, 
 #endif
             attachTrackInputs(item.layer);
             attachAudioInputs(item.layer);
+            applyLights(item.layer, clip, true); // a caster takes the layer's audio along
             noteSelection(clip, item.layer);
             placeProcedural(clip, item.layer);
             placeRelief(clip, item.layer);

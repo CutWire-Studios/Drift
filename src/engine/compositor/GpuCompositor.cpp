@@ -18,6 +18,7 @@
 #include "engine/render3d/models/ModelClipRenderer.h"
 #include "engine/render3d/procedural/GlProceduralRenderer.h"
 #include "engine/render3d/procedural/ProceduralRequest.h"
+#include "engine/render3d/scene/SceneShadowAtlas.h"
 #include "engine/compositor/layers/TransformLayer.h"
 
 #include <QLineF>
@@ -1098,7 +1099,8 @@ GlTarget buildLayerTarget(GlRuntime &rt, QOpenGLExtraFunctions *gl, const GpuLay
         return {};
 
     GlTarget target;
-    const drift::gl::SceneLightInput sceneLights{layer.sceneLights.get(), layer.toLights, layer.sceneLighting};
+    const drift::gl::SceneLightInput sceneLights{layer.sceneLights.get(), layer.toLights, layer.sceneLighting,
+                                                  SceneShadowComposite::atlasFor(rt, layer.sceneLights.get())};
     if (layer.model3d && layer.model3d->splat) {
         target = drift::gl::drawSplatClip(rt, gl, *layer.model3d, canvasSize,
                                           layerViewProjection(layer, canvasSize), sceneLights);
@@ -2568,6 +2570,7 @@ void composeOnGlThread(GlRuntime &rt, const GpuScene &scene, GlTarget &outCanvas
         return;
 
     const drift::gl::HistoryComposite historyPass(rt, scene.historyScope);
+    const SceneShadowComposite shadowPass(rt, gl);
     const QSize canvasSize = scene.canvasSize;
 
     // Per-clip depth occlusion needs a depth buffer, and the canvas the caller owns has none — a

@@ -4412,11 +4412,12 @@ DepthTile drawDepthTile(const std::vector<std::shared_ptr<const drift::model3d::
         gl->glDepthMask(GL_TRUE);
         gl->glClear(GL_DEPTH_BUFFER_BIT);
         out.drawn = true;
+        const std::array tiles{drift::gl::ShadowTile{
+            .view = {.view = lightViewProjection, .proj = {}, .eye = {}}, .rect = QRect(DepthTile::kSide, 0, DepthTile::kSide, DepthTile::kSide)}};
         for (const auto &request : requests) {
             out.drawn = out.drawn
                         && drift::gl::drawModelDepth(rt, gl, *request, QSize(DepthTile::kSide, DepthTile::kSide),
-                                                     lightViewProjection, map->fbo,
-                                                     QRect(DepthTile::kSide, 0, DepthTile::kSide, DepthTile::kSide));
+                                                     QMatrix4x4(), map->fbo, tiles);
         }
         GLboolean colorMask[4] = {};
         gl->glGetBooleanv(GL_COLOR_WRITEMASK, colorMask);

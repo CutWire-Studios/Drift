@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/gpu/GlRuntime.h"
+#include "engine/render3d/scene/ShadowMaps.h"
 
 #include <QOpenGLExtraFunctions>
 
@@ -22,6 +23,11 @@ struct ProceduralTargetSpec
 ProceduralTargetGpu *acquireProceduralTarget(GlRuntime &rt, QOpenGLExtraFunctions *gl,
                                              const ProceduralTargetSpec &spec);
 void releaseProceduralTarget(ProceduralTargetGpu *target);
+
+// Lays the shadow tiles out and takes an atlas for them. They shrink until it fits the byte cap of the pool
+// beside the `taken` bytes in use. Null when the driver refuses it.
+ProceduralTargetGpu *acquireShadowAtlas(GlRuntime &rt, QOpenGLExtraFunctions *gl,
+                                        QVarLengthArray<QRect, kMaxShadowLights> &tiles, size_t taken);
 
 // One depth-compare texel at the far plane, which shadows nothing. Leaves no texture bound on the
 // active unit.

@@ -4075,7 +4075,8 @@ void SkiaTest::solidTextDrawsDepth()
             f->glBindFramebuffer(GL_FRAMEBUFFER, map->fbo);
             f->glDepthMask(GL_TRUE);
             f->glClear(GL_DEPTH_BUFFER_BIT);
-            QVERIFY(gl::drawModelDepth(rt, f, *request, size, light, map->fbo, QRect(QPoint(), size)));
+            QVERIFY(gl::drawModelDepth(rt, f, *request, size, QMatrix4x4(), map->fbo,
+                                       std::array{gl::ShadowTile{.view = {.view = light, .proj = {}, .eye = {}}, .rect = QRect(QPoint(), size)}}));
             f->glBindFramebuffer(GL_FRAMEBUFFER, map->fbo);
             f->glReadPixels(0, 0, size.width(), size.height(), GL_DEPTH_COMPONENT, GL_FLOAT, depth.data());
             QOpenGLFramebufferObject::bindDefault();

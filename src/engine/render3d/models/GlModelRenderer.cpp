@@ -7,6 +7,7 @@
 #include "engine/face/tracking/FaceMesh.h"
 #include "engine/packages/procedurals/ProceduralIncludes.h"
 #include "engine/render3d/models/ModelAsset.h"
+#include "engine/render3d/scene/SceneShadowAtlas.h"
 
 #include <QFileInfo>
 #include <QMatrix4x4>
@@ -1237,6 +1238,7 @@ GlTarget drawModelClip(GlRuntime &rt, QOpenGLExtraFunctions *gl,
 {
     if (!gl || !request.asset || canvasSize.isEmpty())
         return {};
+    const ShadowMaps *sceneShadows = sceneShadowMaps(rt, gl, sceneLights);
 
     GlModelGpu *model = request.assetKey.isEmpty() ? acquireGlModel(rt, gl, request.path, request.asset)
                                                    : acquireGlModelKeyed(rt, gl, request.assetKey, request.asset);
@@ -1339,8 +1341,11 @@ GlTarget drawModelClip(GlRuntime &rt, QOpenGLExtraFunctions *gl,
         setModelClipLights(prog, request, viewProjection,
                            request.canvas.isEmpty() ? QSizeF(canvasSize) : request.canvas,
                            !sceneLit || sceneLights.keepsOwnLights());
-        if (sceneLit)
+        constexpr int kSceneShadowUnit = 2;
+        if (sceneLit) {
             SceneLightUniforms(sceneLights).set(prog);
+            bindShadowMaps(rt, gl, prog, kSceneShadowUniforms, sceneShadows ? *sceneShadows : ShadowMaps(), kSceneShadowUnit);
+        }
 
         gl->glBindVertexArray(skinning ? model->rigVao : model->vao);
         drawModelPrimitives(gl, prog, skinning ? cpu.rig->primitives : cpu.primitives,
@@ -1349,6 +1354,8 @@ GlTarget drawModelClip(GlRuntime &rt, QOpenGLExtraFunctions *gl,
         gl->glActiveTexture(GL_TEXTURE1);
         gl->glBindTexture(GL_TEXTURE_2D, 0);
         gl->glActiveTexture(GL_TEXTURE0);
+        if (sceneLit)
+            unbindShadowMaps(gl, kSceneShadowUnit);
         prog->release();
         gl->glDepthMask(GL_TRUE);
         gl->glDisable(GL_DEPTH_TEST);
@@ -1389,8 +1396,8 @@ GlTarget drawModelClip(GlRuntime &rt, QOpenGLExtraFunctions *gl,
 }
 
 bool drawModelDepth(GlRuntime &rt, QOpenGLExtraFunctions *gl, const model3d::ModelDrawRequest &request,
-                    const QSize &canvasSize, const QMatrix4x4 &lightViewProjection, GLuint framebuffer,
-                    const QRect &tile)
+                    const QSize &canvasSize, const QMatrix4x4 &toLights, GLuint framebuffer,
+                    std::span<const ShadowTile> tiles)
 {
     GlModelGpu *model = request.assetKey.isEmpty() ? acquireGlModel(rt, gl, request.path, request.asset)
                                                    : acquireGlModelKeyed(rt, gl, request.assetKey, request.asset);
@@ -1398,15 +1405,17 @@ bool drawModelDepth(GlRuntime &rt, QOpenGLExtraFunctions *gl, const model3d::Mod
         return false;
     const ModelAsset &cpu = *model->cpu;
     const bool skinning = ensureRigGpu(rt, gl, *model);
-    QOpenGLShaderProgram *prog =
-        skinning ? rt.builtinProgram(QStringLiteral("model_depth_skin"), kModelDepthSkinVert, kModelDepthFrag)
-                 : rt.builtinProgram(QStringLiteral("model_depth"), kModelDepthVert, kModelDepthFrag);
-    if (!prog)
+    const QString id = skinning ? QStringLiteral("model_depth_skin") : QStringLiteral("model_depth");
+    if (rt.failedSceneVariants.contains(id))
         return false;
+    QOpenGLShaderProgram *prog = rt.builtinProgram(id, skinning ? kModelDepthSkinVert : kModelDepthVert, kModelDepthFrag);
+    if (!prog) {
+        rt.failedSceneVariants.insert(id);
+        return false;
+    }
 
     GlStateGuard guard(gl);
     gl->glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
-    gl->glViewport(tile.x(), tile.y(), tile.width(), tile.height());
     gl->glEnable(GL_DEPTH_TEST);
     gl->glDepthFunc(GL_LESS);
     gl->glDepthMask(GL_TRUE);
@@ -1415,8 +1424,7 @@ bool drawModelDepth(GlRuntime &rt, QOpenGLExtraFunctions *gl, const model3d::Mod
     gl->glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
 
     prog->bind();
-    prog->setUniformValue("u_mvp", lightViewProjection
-                                       * model3d::modelDrawWorld(request, QSizeF(canvasSize), skinning));
+    const QMatrix4x4 world = toLights * model3d::modelDrawWorld(request, QSizeF(canvasSize), skinning);
     if (skinning) {
         gl->glActiveTexture(GL_TEXTURE1);
         uploadPalette(gl, *model, request.pose ? request.pose->palette : evaluateModelPose(*cpu.rig, -1, 0.0).palette);
@@ -1435,8 +1443,12 @@ bool drawModelDepth(GlRuntime &rt, QOpenGLExtraFunctions *gl, const model3d::Mod
                                                                                               : 0.5f);
         prog->setUniformValue("u_hasBaseColorTexture", hasTex ? 1.f : 0.f);
         gl->glBindTexture(GL_TEXTURE_2D, hasTex ? model->textures.at(mat.baseColorTexture) : 0);
-        gl->glDrawElements(GL_TRIANGLES, prim.indexCount, GL_UNSIGNED_INT,
-                           reinterpret_cast<void *>(uintptr_t(prim.firstIndex) * sizeof(uint32_t)));
+        for (const ShadowTile &tile : tiles) {
+            gl->glViewport(tile.rect.x(), tile.rect.y(), tile.rect.width(), tile.rect.height());
+            prog->setUniformValue("u_mvp", tile.view.proj * tile.view.view * world);
+            gl->glDrawElements(GL_TRIANGLES, prim.indexCount, GL_UNSIGNED_INT,
+                               reinterpret_cast<void *>(uintptr_t(prim.firstIndex) * sizeof(uint32_t)));
+        }
     }
     gl->glBindVertexArray(0);
     gl->glBindTexture(GL_TEXTURE_2D, 0);

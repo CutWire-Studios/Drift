@@ -1216,6 +1216,8 @@ add_library(driftengine ${DRIFT_LIB_TYPE}
     src/engine/render3d/scene/GlSceneLights.cpp
     src/engine/render3d/scene/ShadowMaps.h
     src/engine/render3d/scene/ShadowMaps.cpp
+    src/engine/render3d/scene/SceneShadowAtlas.h
+    src/engine/render3d/scene/SceneShadowAtlas.cpp
     src/engine/compositor/PreviewSnap.h
     src/engine/render3d/scene/EditorView3d.h
     src/engine/render3d/scene/EditorView3d.cpp

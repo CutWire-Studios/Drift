@@ -1,6 +1,9 @@
 #include "engine/render3d/scene/ShadowMaps.h"
 
 #include "engine/procedural/ProceduralCamera.h"
+#include "engine/render3d/procedural/GlProceduralTargets.h"
+
+#include <QOpenGLShaderProgram>
 
 #include <algorithm>
 #include <cmath>
@@ -142,6 +145,42 @@ QVector4D shadowTileBounds(const QRect &tile, const QSize &atlas)
     const float x = float(tile.x());
     const float y = float(tile.y());
     return QVector4D((x + 0.5f) / w, (y + 0.5f) / h, (x + side - 0.5f) / w, (y + side - 0.5f) / h);
+}
+
+ShadowMaps::ShadowMaps()
+{
+    for (int i = 0; i < kLights; ++i)
+        lights[i].setX(-1.f);
+}
+
+void ShadowMaps::set(int light, int slot, const ShadowTile &tile, const QSize &atlasSize)
+{
+    matrices[slot] = shadowAtlasMatrix(tile.view, tile.rect, atlasSize);
+    // Two texels is what a filtered 3x3 tap reaches sideways, so a surface clears itself at any slope.
+    lights[light] = QVector4D(float(slot), tile.view.bias, 2.f * tile.view.texel, 0.f);
+    lights[kLights + light] = shadowTileBounds(tile.rect, atlasSize);
+}
+
+void bindShadowMaps(GlRuntime &rt, QOpenGLExtraFunctions *gl, QOpenGLShaderProgram *program,
+                    const ShadowUniformNames &names, const ShadowMaps &maps, int unit)
+{
+    program->setUniformValueArray(names.matrices, maps.matrices, kMaxShadowLights);
+    program->setUniformValueArray(names.lights, maps.lights, 2 * ShadowMaps::kLights);
+    const int location = program->uniformLocation(names.map);
+    if (location < 0)
+        return;
+    // First, since making the empty map binds it, and the unit left active holds the last sampler's texture.
+    gl->glActiveTexture(GLenum(GL_TEXTURE0 + unit));
+    gl->glBindTexture(GL_TEXTURE_2D, maps.atlas ? maps.atlas->depthTexture : litShadowMap(rt, gl));
+    gl->glUniform1i(location, unit);
+    gl->glActiveTexture(GL_TEXTURE0);
+}
+
+void unbindShadowMaps(QOpenGLExtraFunctions *gl, int unit)
+{
+    gl->glActiveTexture(GLenum(GL_TEXTURE0 + unit));
+    gl->glBindTexture(GL_TEXTURE_2D, 0);
+    gl->glActiveTexture(GL_TEXTURE0);
 }
 
 ShadowStateGuard::ShadowStateGuard(QOpenGLExtraFunctions *g)

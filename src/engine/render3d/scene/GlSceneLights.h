@@ -21,6 +21,7 @@ struct SceneLights;
 namespace drift::gl {
 
 class GlRuntime;
+class SceneShadowAtlas;
 
 // GpuLayer's sceneLights, toLights and sceneLighting, for one draw. As constructed no light reaches it.
 struct SceneLightInput
@@ -28,13 +29,15 @@ struct SceneLightInput
     const SceneLights *lights = nullptr;
     QMatrix4x4 toLights; // the draw's v_world to the space of the lights
     SceneLighting mode = SceneLighting::Off;
+    SceneShadowAtlas *shadows = nullptr; // SceneShadowAtlas.h; null: the lights shine through everything
 
     bool lit() const { return lights != nullptr; }
     // Whether lights of the clip's own shine beside the scene's.
     bool keepsOwnLights() const { return !lit() || mode != SceneLighting::Replace; }
 };
 
-// The uniforms of ProceduralIncludes::sceneLights(), worked out once per draw.
+// The uniforms of ProceduralIncludes::sceneLights() but for the shadows (kSceneShadowUniforms), worked out
+// once per draw.
 class SceneLightUniforms
 {
 public:
