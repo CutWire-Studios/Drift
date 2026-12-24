@@ -4677,6 +4677,50 @@
         <translation>Камера использует собственное вращение</translation>
     </message>
     <message>
+        <source>That is not a camera clip</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The time is outside the camera clip, so no key can be set there</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Depth of field on</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Depth of field off</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fog on</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fog off</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fog colour</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>That clip is not in front of the camera here</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Focus on clip</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sharp from %1 px to infinity</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sharp from %1 to %2 px</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Dolly in</source>
         <translation>Наезд камеры (Dolly in)</translation>
     </message>
@@ -9495,6 +9539,58 @@
     <message>
         <source>Back to rest: the default position, no rotation, no target and the default zoom, framing the canvas head on.</source>
         <translation>Возврат в исходное состояние: положение по умолчанию, без поворота, без цели и масштаб по умолчанию, направленный прямо на холст.</translation>
+    </message>
+    <message>
+        <source>Depth of field</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Blur what is nearer or farther than the focus distance</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Focus distance</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Focus on clip</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Set the focus distance to a clip&apos;s distance from the camera at the playhead</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Aperture / f-stop</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>F-stop</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fog</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fade what is far from the camera into a colour</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Colour</source>
+        <translation type="unfinished">Цвет</translation>
+    </message>
+    <message>
+        <source>Choose fog colour</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Starts at</source>
+        <translation type="unfinished">Начало</translation>
+    </message>
+    <message>
+        <source>Density</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Camera position</source>
@@ -16214,6 +16310,22 @@
         <translation>Масштаб</translation>
     </message>
     <message>
+        <source>Focus Distance</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>F-Stop</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fog Start</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fog Density</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Light</source>
         <translation type="unfinished">Свет</translation>
     </message>
@@ -16439,6 +16551,22 @@
     <message>
         <source>Rotation</source>
         <translation>Поворот</translation>
+    </message>
+    <message>
+        <source>Focus distance</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>F-stop</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fog start</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fog density</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Rotation X</source>
