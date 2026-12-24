@@ -24,15 +24,18 @@ public:
     bool operator==(const ClipLightView &) const = default;
 };
 
-// The payload of an Environment clip: rig is "even", "studio", "threePoint" or "sunset".
+// The payload of an Environment clip: rig is "even", "studio", "threePoint", "sunset" or
+// "file", whose panorama is called fileName.
 struct ClipEnvironmentView
 {
     Q_GADGET
     Q_PROPERTY(QString rig MEMBER rig FINAL)
+    Q_PROPERTY(QString fileName MEMBER fileName FINAL)
     Q_PROPERTY(drift::KeyframeTrackView intensity MEMBER intensity FINAL)
     Q_PROPERTY(drift::KeyframeTrackView rotation MEMBER rotation FINAL)
 public:
     QString rig;
+    QString fileName;
     drift::KeyframeTrackView intensity;
     drift::KeyframeTrackView rotation;
     bool operator==(const ClipEnvironmentView &) const = default;

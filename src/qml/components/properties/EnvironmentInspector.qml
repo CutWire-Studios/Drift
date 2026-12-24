@@ -13,7 +13,20 @@ Item {
     }
     readonly property bool isEnvironment: clipData.id !== "" && clipData.environment.rig !== ""
 
+    // Bumped when a panorama has been read, or could not be.
+    property int filesRevision: 0
+    Connections {
+        target: EditorState
+        function onEnvironmentFilesChanged() { root.filesRevision++ }
+    }
+
+    readonly property bool loading: {
+        Reactive.dependsOn(clipDataRevision)
+        Reactive.dependsOn(filesRevision)
+        return EditorState.environmentLoading(EditorState.selectedTrack, EditorState.selectedClip)
+    }
     readonly property list<string> warnings: {
+        Reactive.dependsOn(filesRevision)
         Reactive.dependsOn(clipDataRevision)
         Reactive.dependsOn(EditorState.tracksRevision)
         Reactive.dependsOn(EditorState.inspectorPlayheadSeconds)
@@ -23,6 +36,12 @@ Item {
         Reactive.dependsOn(clipDataRevision)
         Reactive.dependsOn(EditorState.tracksRevision)
         return EditorState.clipsIgnoringLight(EditorState.selectedTrack, EditorState.selectedClip).length
+    }
+
+    function chooseFile() {
+        const url = FileDialogs.openFile(qsTr("Choose a Panorama"), [qsTr("Radiance HDR (*.hdr *.pic)")])
+        if (url.toString() !== "")
+            EditorState.setEnvironmentFile(EditorState.selectedTrack, EditorState.selectedClip, url)
     }
 
     implicitHeight: column.implicitHeight
@@ -90,18 +109,40 @@ Item {
                     SearchAnchor {
                         searchId: "environment-rig"
                         title: qsTr("Environment surroundings")
-                        keywords: "3d light rig studio sunset ambient reflection"
+                        keywords: "3d light rig studio sunset ambient reflection hdri hdr panorama"
                     }
                 }
                 ThemedComboBox {
                     objectName: "environmentRig"
-                    readonly property var ids: ["studio", "threePoint", "sunset", "even"]
+                    readonly property var ids: ["studio", "threePoint", "sunset", "even", "file"]
                     width: parent.width
-                    model: [qsTr("Studio"), qsTr("Three-point"), qsTr("Sunset"), qsTr("Even grey")]
+                    model: [qsTr("Studio"), qsTr("Three-point"), qsTr("Sunset"), qsTr("Even grey"),
+                            qsTr("Panorama file")]
                     currentIndex: ids.indexOf(root.clipData.environment.rig)
                     tooltip: qsTr("What the 3D clips are lit by from all around and mirror. It is not drawn behind them.")
-                    onActivated: EditorState.setEnvironmentRig(EditorState.selectedTrack, EditorState.selectedClip,
-                                                               ids[currentIndex])
+                    onActivated: {
+                        if (ids[currentIndex] === "file")
+                            root.chooseFile()
+                        else
+                            EditorState.setEnvironmentRig(EditorState.selectedTrack, EditorState.selectedClip,
+                                                          ids[currentIndex])
+                        // Back to what the clip has when no file was chosen.
+                        currentIndex = Qt.binding(() => ids.indexOf(root.clipData.environment.rig))
+                    }
+                }
+                ThemedButton {
+                    objectName: "environmentFile"
+                    width: parent.width
+                    visible: root.clipData.environment.rig === "file"
+                    text: root.clipData.environment.fileName || qsTr("Choose a file")
+                    tooltip: qsTr("Choose another panorama. The middle of the picture is straight ahead.")
+                    onClicked: root.chooseFile()
+                }
+                ThemedLabel {
+                    objectName: "environmentLoading"
+                    width: parent.width
+                    visible: root.loading
+                    text: qsTr("Reading the panorama. Until then the light is plain grey.")
                 }
             }
 

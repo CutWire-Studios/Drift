@@ -1,7 +1,9 @@
 #include "app/editor/appcontroller/AppControllerInternal.h"
 
 #include "engine/compositor/layers/TransformLayer.h"
+#include "engine/platform/AndroidUri.h"
 #include "engine/render3d/scene/ClipTransform3d.h"
+#include "engine/render3d/scene/EnvironmentMap.h"
 #include "engine/render3d/scene/SceneCamera3d.h"
 #include "engine/render3d/scene/SceneLights.h"
 
@@ -79,10 +81,43 @@ bool AppController::setEnvironmentRig(int trackIndex, int clipIndex, const QStri
         || m_project.tracks().at(trackIndex).clips.at(clipIndex).light.rig == *next)
         return false;
     const drift::Project before = m_project;
-    m_project.tracks()[trackIndex].clips[clipIndex].light.rig = *next;
+    drift::Clip &clip = m_project.tracks()[trackIndex].clips[clipIndex];
+    clip.light.rig = *next;
+    clip.path.clear(); // or it would travel with the project, and be missed, unused
     pushProjectEdit(before, tr("Environment rig"));
     finishEdit(tr("Environment updated"));
     return true;
+}
+
+bool AppController::setEnvironmentFile(int trackIndex, int clipIndex, const QUrl &url)
+{
+    if (!isEnvironmentAt(trackIndex, clipIndex) || url.isEmpty())
+        return false;
+    QString path = url.isLocalFile() ? url.toLocalFile() : url.toString(QUrl::PreferLocalFile);
+#ifdef Q_OS_ANDROID
+    // Gone after the next start, and the reader wants a file.
+    if (AndroidUri::isContentUri(url))
+        path = materializeContentUrl(url);
+#endif
+    if (const QString problem = drift::environmentFileProblem(path); !problem.isEmpty()) {
+        setLastMessage(problem, QStringLiteral("warning"));
+        return false;
+    }
+    const drift::Project before = m_project;
+    drift::Clip &clip = m_project.tracks()[trackIndex].clips[clipIndex];
+    clip.light.rig = drift::EnvironmentRig::File;
+    clip.path = path;
+    pushProjectEdit(before, tr("Environment panorama"));
+    finishEdit(tr("Environment updated"));
+    return true;
+}
+
+bool AppController::environmentLoading(int trackIndex, int clipIndex) const
+{
+    if (!isEnvironmentAt(trackIndex, clipIndex))
+        return false;
+    const drift::Clip &clip = m_project.tracks().at(trackIndex).clips.at(clipIndex);
+    return clip.light.rig == drift::EnvironmentRig::File && drift::EnvironmentMaps::shared().status(clip.path).loading;
 }
 
 bool AppController::setLight(int trackIndex, int clipIndex, const LightPatch &patch, const QString &undoText)
@@ -265,7 +300,13 @@ QStringList AppController::lightWarnings(int trackIndex, int clipIndex, double a
     }
     if (isEnvironmentAt(trackIndex, clipIndex)) {
         const drift::Track &track = m_project.tracks().at(trackIndex);
-        const bool on = !track.hidden && track.clips.at(clipIndex).activeAt(timeUs);
+        const drift::Clip &clip = track.clips.at(clipIndex);
+        if (clip.light.rig == drift::EnvironmentRig::File) {
+            const QString problem = drift::EnvironmentMaps::shared().status(clip.path).problem;
+            if (!problem.isEmpty())
+                out << tr("%1 Plain grey light takes its place.").arg(problem);
+        }
+        const bool on = !track.hidden && clip.activeAt(timeUs);
         if (on && drift::activeEnvironment(m_project.tracks(), timeUs) != drift::ActiveEnvironment{trackIndex, clipIndex})
             out << tr("Only the topmost environment counts. This one does nothing here.");
     }

@@ -1190,6 +1190,7 @@ ClipView AppController::clipToView(const drift::Clip &clip, const drift::Clip *v
     }
     if (drift::isEnvironmentClip(clip)) {
         view.environment = {drift::environmentRigToString(clip.light.rig),
+                            QFileInfo(clip.path).fileName(),
                             keyframeTrackToView(clip.light.intensity, clip.timelineStart),
                             keyframeTrackToView(clip.light.rotation, clip.timelineStart)};
     }

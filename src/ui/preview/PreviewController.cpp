@@ -313,6 +313,7 @@ PreviewController::PreviewController(AppController &app, QObject *parent)
     connect(&m_app, &AppController::tracksChanged, this, &PreviewController::refreshOutliner);
     connect(&m_app, &AppController::playheadSecondsChanged, this, &PreviewController::refreshOutliner);
     connect(&m_app, &AppController::selectionChanged, this, &PreviewController::refreshOutliner);
+    connect(&m_app, &AppController::environmentFilesChanged, this, &PreviewController::refreshOutliner);
     refreshOutliner();
 }
 
