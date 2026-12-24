@@ -27410,6 +27410,18 @@ Se la riproduzione va a scatti, prova un&apos;altra opzione.</translation>
         <translation type="unfinished">Esposizione</translation>
     </message>
     <message>
+        <source>Bloom</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Bloom threshold</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Bloom radius</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Tone map</source>
         <translation type="unfinished"></translation>
     </message>

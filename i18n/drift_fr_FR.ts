@@ -27411,6 +27411,18 @@ En cas de saccades à la lecture, essayez un autre mode.</translation>
         <translation type="unfinished">Exposition</translation>
     </message>
     <message>
+        <source>Bloom</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Bloom threshold</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Bloom radius</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Tone map</source>
         <translation type="unfinished"></translation>
     </message>
