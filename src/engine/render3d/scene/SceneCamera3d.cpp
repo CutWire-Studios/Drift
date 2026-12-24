@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 
 namespace drift {
 
@@ -179,6 +180,42 @@ SceneCamera3d sceneCameraFromClip(const Clip &clip, TimeUs timelineUs, double re
     camera.targetY = trackValue(clip.anchorY, relative, projectSize.height() * 0.5) * renderScale;
     camera.targetZ = trackValue(clip.anchorZ, relative, 0.0) * renderScale;
     return camera;
+}
+
+SceneLens lensFromClip(const Clip &clip, TimeUs timelineUs, double renderScale, const QSizeF &projectSize)
+{
+    const TimeUs relative = timelineUs - clip.timelineStart;
+    const CameraLens &source = clip.lens;
+    const double zoom = sceneCameraFromClip(clip, timelineUs, renderScale, projectSize).zoom;
+    SceneLens lens;
+    lens.frameHeight = projectSize.height() * renderScale;
+    lens.depthOfField = source.depthOfField;
+    lens.focusDistance = source.focusDistance.isEmpty()
+                             ? zoom
+                             : std::max(source.focusDistance.evaluateAt(relative), kMinLensFocusDistance) * renderScale;
+    lens.fStop = std::clamp(trackValue(source.fStop, relative, kDefaultLensFStop), kMinLensFStop, kMaxLensFStop);
+    const double aperture = focalLengthFromZoom(zoom, lens.frameHeight) / lens.fStop;
+    lens.cocScale = aperture * (lens.frameHeight / 1080.0) * (zoom / lens.focusDistance);
+    lens.fog = source.fog;
+    lens.fogColor = source.fogColor;
+    lens.fogStart = source.fogStart.isEmpty() ? zoom : std::max(source.fogStart.evaluateAt(relative), 0.0) * renderScale;
+    lens.fogDensity = std::clamp(trackValue(source.fogDensity, relative, kDefaultFogDensity), 0.0, kMaxFogDensity);
+    return lens;
+}
+
+double lensBlurDiameter(const SceneLens &lens, double z)
+{
+    return lens.depthOfField ? lens.cocScale * std::abs(1.0 - lens.focusDistance / z) : 0.0;
+}
+
+LensSharpRange lensSharpRange(const SceneLens &lens)
+{
+    constexpr double infinity = std::numeric_limits<double>::infinity();
+    if (!lens.depthOfField)
+        return {0.0, infinity};
+    // cocScale * |1 - S/z| <= limit  <=>  1 - e <= S/z <= 1 + e, with e = limit / cocScale.
+    const double e = kLensSharpBlur1080 * (lens.frameHeight / 1080.0) / lens.cocScale;
+    return {lens.focusDistance / (1.0 + e), e < 1.0 ? lens.focusDistance / (1.0 - e) : infinity};
 }
 
 namespace {

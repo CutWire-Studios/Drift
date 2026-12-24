@@ -171,6 +171,8 @@ class Transform3dTest : public QObject
     Q_OBJECT
 
 private slots:
+    void lensFollowsTheRenderScale();
+    void lensSharpRangeMatchesTheThinLens();
     void migrationKeepsClipWorldMatrices();
     void migrationKeepsModelsAndLights();
     void migrationKeepsPerspectiveAndConvertsCameras();
@@ -875,6 +877,108 @@ void Transform3dTest::worldIsRightHandedWithYDown()
     const QPolygonF farQuad = drift::projectedClipQuad(QRectF(660, 340, 600, 400), 0.0, far, canvas);
     const QPolygonF nearQuad = drift::projectedClipQuad(QRectF(660, 340, 600, 400), 0.0, near, canvas);
     QVERIFY(farQuad.boundingRect().width() < nearQuad.boundingRect().width());
+}
+
+void Transform3dTest::lensFollowsTheRenderScale()
+{
+    const QSizeF project(1920, 1080);
+    drift::Clip camera = drift::makeCameraClip(0, drift::secondsToUs(4.0));
+
+    // Defaults: the default zoom is 1080 * 0.5 / 0.24 = 2250 px, a 50 mm lens. f/2.8 gives an
+    // aperture of 50 / 2.8 mm, and focused on the canvas plane (S = zoom) the blur at infinity is
+    // that many px at 1080p.
+    drift::SceneLens lens = drift::lensFromClip(camera, 0, 1.0, project);
+    QVERIFY(!lens.depthOfField && !lens.fog);
+    QCOMPARE(lens.focusDistance, 2250.0);
+    QCOMPARE(lens.fStop, 2.8);
+    QCOMPARE(lens.fogStart, 2250.0);
+    QCOMPARE(lens.fogDensity, 1.0);
+    QCOMPARE(lens.fogColor, QColor(0xc8, 0xd2, 0xde));
+    QCOMPARE(lens.frameHeight, 1080.0);
+    QVERIFY(qAbs(lens.cocScale - 50.0 / 2.8) < 1e-9);
+    // Off, nothing blurs.
+    QCOMPARE(drift::lensBlurDiameter(lens, 4500.0), 0.0);
+
+    camera.lens.depthOfField = true;
+    camera.lens.focusDistance.setKeyframe(0, 3000.0);
+    camera.lens.focusDistance.setKeyframe(drift::secondsToUs(2.0), 5000.0);
+    camera.lens.fogStart.setStaticValue(4000.0);
+    camera.perspective.setStaticValue(3000.0);
+    // At 1 s: S = 4000 px, zoom 3000 px, f = 24 * 3000 / 1080 = 66.67 mm, D = f / 2.8.
+    lens = drift::lensFromClip(camera, drift::secondsToUs(1.0), 1.0, project);
+    const double aperture = 24.0 * 3000.0 / 1080.0 / 2.8;
+    QCOMPARE(lens.focusDistance, 4000.0);
+    QVERIFY(qAbs(lens.cocScale - aperture * 3000.0 / 4000.0) < 1e-9);
+    // Twice as far as the focus: |1 - 1/2| of the blur at infinity.
+    QVERIFY(qAbs(drift::lensBlurDiameter(lens, 8000.0) - lens.cocScale * 0.5) < 1e-9);
+    QCOMPARE(drift::lensBlurDiameter(lens, 4000.0), 0.0);
+
+    // Half the render scale: every length halves, and so does the blur in px; the angles do not move.
+    const drift::SceneLens half = drift::lensFromClip(camera, drift::secondsToUs(1.0), 0.5, project);
+    QCOMPARE(half.focusDistance, 2000.0);
+    QCOMPARE(half.fogStart, 2000.0);
+    QCOMPARE(half.frameHeight, 540.0);
+    QCOMPARE(half.fStop, lens.fStop);
+    QVERIFY(qAbs(half.cocScale - lens.cocScale * 0.5) < 1e-9);
+    QVERIFY(qAbs(drift::lensBlurDiameter(half, 4000.0) - drift::lensBlurDiameter(lens, 8000.0) * 0.5) < 1e-9);
+
+    // Clamped where they are read.
+    camera.lens.fStop.setStaticValue(500.0);
+    camera.lens.fogDensity.setStaticValue(-2.0);
+    camera.lens.focusDistance = {};
+    camera.lens.focusDistance.setStaticValue(0.0);
+    camera.lens.fogStart.setStaticValue(-10.0);
+    lens = drift::lensFromClip(camera, 0, 0.5, project);
+    QCOMPARE(lens.fStop, drift::kMaxLensFStop);
+    QCOMPARE(lens.fogDensity, 0.0);
+    QCOMPARE(lens.focusDistance, drift::kMinLensFocusDistance * 0.5);
+    QCOMPARE(lens.fogStart, 0.0);
+    camera.lens.fStop.setStaticValue(0.1);
+    camera.lens.fogDensity.setStaticValue(20.0);
+    lens = drift::lensFromClip(camera, 0, 1.0, project);
+    QCOMPARE(lens.fStop, drift::kMinLensFStop);
+    QCOMPARE(lens.fogDensity, drift::kMaxFogDensity);
+}
+
+void Transform3dTest::lensSharpRangeMatchesTheThinLens()
+{
+    const QSizeF project(1920, 1080);
+    drift::Clip camera = drift::makeCameraClip(0, drift::secondsToUs(4.0));
+    camera.lens.depthOfField = true;
+
+    // 50 mm at f/2.8 focused at 2250 px: blur at infinity 50 / 2.8 px, so sharp (under 0.5 px) for
+    // |1 - S/z| <= 0.5 * 2.8 / 50 = 0.028, i.e. z from 2250 / 1.028 to 2250 / 0.972.
+    drift::LensSharpRange range = drift::lensSharpRange(drift::lensFromClip(camera, 0, 1.0, project));
+    QVERIFY2(qAbs(range.nearest - 2188.715953) < 1e-3, qPrintable(QString::number(range.nearest, 'f', 6)));
+    QVERIFY2(qAbs(range.farthest - 2314.814815) < 1e-3, qPrintable(QString::number(range.farthest, 'f', 6)));
+    // The same in render px at half the scale.
+    const drift::LensSharpRange half = drift::lensSharpRange(drift::lensFromClip(camera, 0, 0.5, project));
+    QVERIFY(qAbs(half.nearest - range.nearest * 0.5) < 1e-6);
+    QVERIFY(qAbs(half.farthest - range.farthest * 0.5) < 1e-6);
+    // A 4K frame of the same shot keeps the same range relative to its size.
+    const drift::LensSharpRange uhd = drift::lensSharpRange(drift::lensFromClip(camera, 0, 1.0, QSizeF(3840, 2160)));
+    QVERIFY(qAbs(uhd.nearest - range.nearest * 2.0) < 1e-6);
+
+    // f/64 focused at 6000 px: blur at infinity 50 / 64 * 2250 / 6000 = 0.29297 px, under half a
+    // pixel, so everything behind the focus is sharp. e = 0.5 / 0.29297 = 1.70667 and the near
+    // limit is 6000 / 2.70667.
+    camera.lens.fStop.setStaticValue(64.0);
+    camera.lens.focusDistance.setStaticValue(6000.0);
+    range = drift::lensSharpRange(drift::lensFromClip(camera, 0, 1.0, project));
+    QVERIFY(std::isinf(range.farthest));
+    QVERIFY2(qAbs(range.nearest - 2216.748768) < 1e-3, qPrintable(QString::number(range.nearest, 'f', 6)));
+
+    // The limits are where the blur crosses half a pixel.
+    camera.lens.fStop.setStaticValue(4.0);
+    const drift::SceneLens lens = drift::lensFromClip(camera, 0, 1.0, project);
+    range = drift::lensSharpRange(lens);
+    QVERIFY(qAbs(drift::lensBlurDiameter(lens, range.nearest) - 0.5) < 1e-9);
+    QVERIFY(qAbs(drift::lensBlurDiameter(lens, range.farthest) - 0.5) < 1e-9);
+
+    camera.lens.depthOfField = false;
+    range = drift::lensSharpRange(drift::lensFromClip(camera, 0, 1.0, project));
+    QCOMPARE(range.nearest, 0.0);
+    QVERIFY(std::isinf(range.farthest));
 }
 
 QTEST_MAIN(Transform3dTest)

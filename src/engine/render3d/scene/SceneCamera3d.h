@@ -4,6 +4,7 @@
 
 #include "core/base/Time.h"
 
+#include <QColor>
 #include <QMatrix4x4>
 #include <QSizeF>
 #include <QTransform>
@@ -97,6 +98,58 @@ struct Clip;
 // than the pixels.
 SceneCamera3d sceneCameraFromClip(const Clip &clip, TimeUs timelineUs, double renderScale,
                                   const QSizeF &projectSize);
+
+// A Camera clip's lens (core/project/sources/CameraLens.h) evaluated at one time. Lengths are in
+// render px, the project px times renderScale, like SceneCamera3d. Distances are along the eye's view
+// axis (view-space depth), not straight-line distances from the eye.
+//
+// Depth of field is a thin lens on the 24 mm high film back of focalLengthFromZoom, with the world
+// read as millimetres scaled to the frame, 1 mm = frameHeight / 1080 px. With focal length f, f-stop
+// N, aperture D = f / N, focus distance S and the zoom, a point at depth z blurs into a circle of
+//
+//     c = D * (frameHeight / 1080) * (zoom / S) * |1 - S / z|     render px across
+//
+// cocScale is everything in front of |1 - S / z|: the blur of a point at infinity. c grows with the
+// frame height, so a preview at renderScale 0.5 blurs half as many pixels of a frame half as tall,
+// and a 4K project looks like the same one at 1080p.
+//
+// Fog: f = 1 - exp(-fogDensity * max(0, z - fogStart) / frameHeight), mixed towards fogColor.
+struct SceneLens
+{
+    bool depthOfField = false;
+    double focusDistance = 0.0; // S
+    double fStop = 0.0;
+    double cocScale = 0.0;
+    bool fog = false;
+    QColor fogColor;
+    double fogStart = 0.0;
+    double fogDensity = 0.0;
+    double frameHeight = 0.0; // project height times renderScale
+};
+
+// The lens a Camera clip describes at `timelineUs`, with its defaults and clamps applied: focus
+// distance at least kMinLensFocusDistance project px and by default the camera's zoom (the canvas
+// plane of a camera at rest), f-stop 0.5 to 64, fog start at least 0 and by default the zoom, fog
+// density 0 to 10. The zoom is sceneCameraFromClip's, so the two agree at every renderScale.
+SceneLens lensFromClip(const Clip &clip, TimeUs timelineUs, double renderScale, const QSizeF &projectSize);
+
+// The blur circle diameter in render px of a point at depth z (render px, > 0); 0 with depth of field off.
+double lensBlurDiameter(const SceneLens &lens, double z);
+
+// The largest blur that still counts as sharp: half a pixel of a frame 1080 px tall, scaled with the
+// frame like the blur itself, so the range below does not change with renderScale or the project
+// size. Half a pixel is the point under which a blur does not change a pixel's value noticeably.
+inline constexpr double kLensSharpBlur1080 = 0.5;
+
+// The depths, in render px, between which lensBlurDiameter stays within the sharp limit above.
+// farthest is +infinity when everything behind the focus is sharp, which is also the case for
+// both ends with depth of field off (nearest 0).
+struct LensSharpRange
+{
+    double nearest = 0.0;
+    double farthest = 0.0;
+};
+LensSharpRange lensSharpRange(const SceneLens &lens);
 
 // World → homogeneous canvas pixels, top-left origin: divide
 // x, y by w to get the pixel. This is the projection half of clipQuadToCanvas lifted out so one
