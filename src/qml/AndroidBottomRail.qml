@@ -115,6 +115,8 @@ Item {
                     mask, blending, details]
         case "model3d":
             return [tool("model3d", qsTr("3D Model"), Theme.icons.box), transform, effects, mask, blending, details]
+        case "procedural":
+            return [tool("sceneLights", qsTr("Lighting"), Theme.icons.sun), details]
         }
         return [details]
     }

@@ -93,6 +93,8 @@ Item {
                     editLabel: qsTr("Motion"), showRangeBar: true, needsClip: true },
         "model3d": { url: "pages/AndroidModel3dPage.qml", title: qsTr("3D Model"),
                      editLabel: qsTr("3D Model"), showRangeBar: true, needsClip: true },
+        "sceneLights": { url: "pages/AndroidSceneLightsPage.qml", title: qsTr("Scene lights"),
+                         editLabel: qsTr("Scene lights"), showRangeBar: true, needsClip: true },
         "pdf": { url: "pages/AndroidPdfPage.qml", title: qsTr("PDF"),
                  editLabel: qsTr("PDF"), showRangeBar: true, needsClip: true },
         "camera": { url: "pages/AndroidCameraPage.qml", title: qsTr("Camera"),
