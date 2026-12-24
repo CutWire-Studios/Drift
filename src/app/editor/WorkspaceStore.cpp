@@ -91,6 +91,7 @@ const PanelType kAssetTabTypes[] = {
     {"assets.speech", QT_TRANSLATE_NOOP("WorkspaceStore", "Speech")},
     {"assets.stickers", QT_TRANSLATE_NOOP("WorkspaceStore", "Stickers")},
     {"assets.shapes", QT_TRANSLATE_NOOP("WorkspaceStore", "Shapes")},
+    {"assets.scenes3d", QT_TRANSLATE_NOOP("WorkspaceStore", "3D scenes")},
     {"assets.masks", QT_TRANSLATE_NOOP("WorkspaceStore", "Masks")},
     {"assets.scenes", QT_TRANSLATE_NOOP("WorkspaceStore", "Scenes")},
     {"assets.effects", QT_TRANSLATE_NOOP("WorkspaceStore", "Effects")},

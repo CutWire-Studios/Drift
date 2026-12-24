@@ -44,6 +44,7 @@
 #include "app/forge/AudioForgeController.h"
 #include "app/forge/ForgeController.h"
 #include "app/scenegraph/SceneGraphController.h"
+#include "app/scenegraph/SceneTemplateController.h"
 #include "app/jobs/audio/AudioAlignController.h"
 #include "app/jobs/audio/DenoiseController.h"
 #include "app/jobs/audio/TtsController.h"
@@ -133,6 +134,7 @@ DRIFT_QML_INSTANCE_SINGLETON(ProceduralEditorQml, ProceduralEditorController, Pr
 DRIFT_QML_INSTANCE_SINGLETON(ForgeQml, ForgeController, Forge)
 DRIFT_QML_INSTANCE_SINGLETON(AudioForgeQml, AudioForgeController, AudioForge)
 DRIFT_QML_INSTANCE_SINGLETON(SceneGraphQml, SceneGraphController, SceneGraph)
+DRIFT_QML_INSTANCE_SINGLETON(SceneTemplatesQml, SceneTemplateController, SceneTemplates)
 DRIFT_QML_INSTANCE_SINGLETON(FileDialogsQml, FileDialogs, FileDialogs)
 DRIFT_QML_INSTANCE_SINGLETON(AddonsQml, AddonManager, Addons)
 DRIFT_QML_INSTANCE_SINGLETON(StockInstallerQml, StockInstaller, StockInstaller)

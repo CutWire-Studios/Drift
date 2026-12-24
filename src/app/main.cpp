@@ -5,6 +5,7 @@
 #include "app/editor/PreferencesController.h"
 #include "app/forge/AudioForgeController.h"
 #include "app/scenegraph/SceneGraphController.h"
+#include "app/scenegraph/SceneTemplateController.h"
 #include "app/forge/ForgeController.h"
 #include "ui/nodes/NodeGraphController.h"
 #include "ui/nodes/NodeGridItem.h"
@@ -1017,6 +1018,7 @@ static int runDrift(int argc, char *argv[])
     ForgeController forge(&editorState, &workspaceStore);
     AudioForgeController audioForge(&editorState, &workspaceStore);
     SceneGraphController sceneGraph(&editorState, &proceduralEditor);
+    SceneTemplateController sceneTemplates(&editorState);
     drift::Haptics haptics;
 #if !defined(Q_OS_ANDROID) && !defined(Q_OS_WASM)
     drift::farm::RenderQueue renderQueue;
@@ -1070,6 +1072,7 @@ static int runDrift(int argc, char *argv[])
     qmlforeign::ForgeQml::instance = &forge;
     qmlforeign::AudioForgeQml::instance = &audioForge;
     qmlforeign::SceneGraphQml::instance = &sceneGraph;
+    qmlforeign::SceneTemplatesQml::instance = &sceneTemplates;
     qmlforeign::AppControllerQml::instance = &editorState;
     qmlforeign::FileDialogsQml::instance = &fileDialogs;
     qmlforeign::AddonsQml::instance = &addonManager;

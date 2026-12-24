@@ -2514,6 +2514,8 @@ qt_add_qml_module(drift
         src/app/scenegraph/SceneGraphController.cpp
         src/app/online/marketplace/MarketSourceBrowser.h
         src/app/online/marketplace/MarketSourceBrowser.cpp
+        src/app/scenegraph/SceneTemplateController.h
+        src/app/scenegraph/SceneTemplateController.cpp
         src/app/online/marketplace/MarketItemLoader.h
         src/app/online/marketplace/MarketItemLoader.cpp
         ${DRIFT_BACKDROP_PLATFORM_SOURCES}
@@ -2789,6 +2791,8 @@ qt_add_qml_module(drift
         src/qml/components/assets/GeneratorCard.qml
         src/qml/components/assets/AssetSearchBar.qml
         src/qml/components/assets/AssetDragSource.qml
+        src/qml/components/assets/SceneTemplatesTab.qml
+        src/qml/components/assets/SceneTemplateCard.qml
         src/qml/components/assets/MasksTab.qml
         src/qml/components/assets/SoundsTab.qml
         src/qml/components/assets/TransitionsTab.qml

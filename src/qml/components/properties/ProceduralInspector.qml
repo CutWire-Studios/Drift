@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Window
 import Drift
 
 // Procedural 3D clip inspector: which package builds the scene, that package's parameters (the
@@ -60,6 +61,12 @@ Item {
     Connections {
         target: ProceduralEditor
         function onCatalogChanged() { root.packages = EditorState.proceduralPackages() }
+    }
+
+    // A scene from the gallery is a new package.
+    Connections {
+        target: EditorState.projectFile
+        function onPackagesChanged() { root.packages = EditorState.proceduralPackages() }
     }
 
     // Evaluation happens on the compositor worker and has no signal to the UI, so the report is polled.
@@ -139,6 +146,8 @@ Item {
             }
 
             ThemedComboBox {
+                // Its list is of package names, which mean little without the scene maker.
+                visible: !Theme.phone
                 width: parent.width
                 model: root.packages.map(p => p.name)
                 currentIndex: root.packageIndex
@@ -147,6 +156,48 @@ Item {
                     if (!EditorState.setProceduralPackage(EditorState.selectedTrack, EditorState.selectedClip,
                                                           root.packages[currentIndex].id))
                         EditorState.setLastMessage(qsTr("Could not change the package"), "error")
+                }
+            }
+
+            Row {
+                visible: Theme.phone && root.hasProcedural
+                width: parent.width
+                spacing: Theme.spacingMd
+
+                Image {
+                    id: thumbnail
+                    visible: status === Image.Ready
+                    width: Theme.androidMinTouchTarget
+                    height: width
+                    source: root.packageIndex >= 0 && root.packages[root.packageIndex].thumbnail
+                            ? EditorState.imageUrl(root.packages[root.packageIndex].thumbnail) : ""
+                    sourceSize: Qt.size(width * Screen.devicePixelRatio, height * Screen.devicePixelRatio)
+                    fillMode: Image.PreserveAspectCrop
+                    asynchronous: true
+                }
+
+                ThemedLabel {
+                    width: parent.width - (thumbnail.visible ? thumbnail.width + parent.spacing : 0)
+                    anchors.verticalCenter: parent.verticalCenter
+                    wrapMode: Text.Wrap
+                    text: root.packageIndex >= 0 ? root.packages[root.packageIndex].name : root.procedural.packageId
+                }
+            }
+
+            ThemedButton {
+                visible: root.hasProcedural
+                text: qsTr("Replace…")
+                tooltip: qsTr("Pick a ready-made 3D scene for this clip")
+                onClicked: {
+                    if (ShellBridge.phoneShell)
+                        ShellBridge.main.editorPage.replaceScene()
+                    else if (SceneTemplates.beginReplace())
+                        ShellBridge.navigate("panel:assets.scenes3d")
+                }
+                SearchAnchor {
+                    searchId: "procedural-replace"
+                    title: qsTr("Replace 3D scene")
+                    keywords: "template gallery preset swap procedural"
                 }
             }
 

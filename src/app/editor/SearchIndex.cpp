@@ -53,6 +53,7 @@ const AddonPlace kAddonPlaces[] = {
     {"transitions", "panel:assets.transitions"},
     {"audio-effects", "panel:assets.sounds"},
     {"effect-templates", "panel:assets.templates"},
+    {"scene-templates", "panel:assets.scenes3d"},
     {"looks", "panel:looks"},
     {"text-styles", "panel:assets.captions"},
     {"title-templates", "panel:assets.text"},

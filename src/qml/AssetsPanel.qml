@@ -819,7 +819,7 @@ PanelFrame {
     function assetVisible(kind) {
         const tabId = tabsModel.get(activeTab).tabId
         if (tabId === "text" || tabId === "subtitles" || tabId === "captions" || tabId === "speech" || tabId === "stickers" || tabId === "shapes"
-                || tabId === "generators"
+                || tabId === "generators" || tabId === "scenes3d"
                 || tabId === "effects" || tabId === "templates" || tabId === "adjustment"
                 || tabId === "sounds" || tabId === "transitions" || tabId === "masks"
                 || tabId === "scenes")
@@ -839,6 +839,7 @@ PanelFrame {
         "stickers": qsTr("Stickers"),
         "shapes": qsTr("Shapes"),
         "generators": qsTr("Generators"),
+        "scenes3d": qsTr("3D scenes"),
         "scenes": qsTr("Scenes"),
         "masks": qsTr("Masks"),
         "effects": qsTr("Effects"),
@@ -856,6 +857,7 @@ PanelFrame {
         "stickers": qsTr("Emoji and stickers to place over your video."),
         "shapes": qsTr("Shapes and arrows for callouts and backgrounds."),
         "generators": qsTr("Solid colours, gradients, noise, test patterns, countdowns and particle effects."),
+        "scenes3d": qsTr("Animated 3D backgrounds and shapes, ready to adjust."),
         "scenes": qsTr("Find the cuts in a long clip so you can jump to each scene."),
         "masks": qsTr("Show only part of a clip, or cut a subject out of its background."),
         "effects": qsTr("Looks, glitches, blurs and more. Click one to apply it."),
@@ -877,6 +879,7 @@ PanelFrame {
         ListElement { tabId: "stickers"; icon: 3; separatorAfter: false }
         ListElement { tabId: "shapes"; icon: 4; separatorAfter: false }
         ListElement { tabId: "generators"; icon: 14; separatorAfter: false }
+        ListElement { tabId: "scenes3d"; icon: 16; separatorAfter: false }
         ListElement { tabId: "masks"; icon: 11; separatorAfter: true }
         ListElement { tabId: "scenes"; icon: 10; separatorAfter: true }
         ListElement { tabId: "effects"; icon: 5; separatorAfter: false }
@@ -900,7 +903,8 @@ PanelFrame {
         Theme.icons.store,
         Theme.icons.micVocal,
         Theme.icons.asterism,
-        Theme.icons.sparkles
+        Theme.icons.sparkles,
+        Theme.icons.box
     ]
     property int activeTab: locked ? tabIndexOf(lockedTab) : tabIndexOf(LayoutMemory.layoutString("assets/tab", "media"))
     readonly property string currentTabId: tabsModel.get(activeTab).tabId
@@ -1035,7 +1039,7 @@ PanelFrame {
                 id: assetsHeader
                 readonly property string tabId: tabsModel.get(root.activeTab).tabId
                 readonly property bool hasActions: kindsForTab(tabId).length > 0
-                readonly property bool searchBarTab: ["text", "stickers", "shapes", "generators", "effects", "templates",
+                readonly property bool searchBarTab: ["text", "stickers", "shapes", "generators", "scenes3d", "effects", "templates",
                                                       "transitions", "sounds"].indexOf(tabId) >= 0
                 width: parent.width
                 height: (searchBarTab && !root.locked) || (root.sheetMode && (!hasActions || Theme.phone)) ? 0 : Theme.panelHeaderHeight
@@ -1258,6 +1262,23 @@ PanelFrame {
                         Component.onCompleted: root.restoreBrowserTab(this, "generators")
                         onSearchTextChanged: root.rememberTab("generators", "search", searchText)
                         onActiveCategoryChanged: root.rememberTab("generators", "category", activeCategory)
+                    }
+                }
+            }
+
+            Loader {
+                active: root.currentTabId === "scenes3d"
+                visible: active
+                width: parent.width
+                height: parent.height - assetsHeader.height
+                clip: true
+                opacity: root.tabOpacity
+                sourceComponent: Component {
+                    SceneTemplatesTab {
+                        onAdded: root.addCompleted()
+                        Component.onCompleted: root.restoreBrowserTab(this, "scenes3d")
+                        onSearchTextChanged: root.rememberTab("scenes3d", "search", searchText)
+                        onActiveCategoryChanged: root.rememberTab("scenes3d", "category", activeCategory)
                     }
                 }
             }

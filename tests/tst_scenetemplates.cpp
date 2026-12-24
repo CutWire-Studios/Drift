@@ -4,6 +4,7 @@
 #include "app/procedural/ProceduralAuthoringService.h"
 #include "app/scenegraph/SceneDoc.h"
 #include "app/scenegraph/SceneGraphService.h"
+#include "app/scenegraph/SceneTemplateController.h"
 #include "app/scenegraph/SceneTemplateService.h"
 #include "core/project/Project.h"
 #include "engine/packages/procedurals/ProceduralCatalog.h"
@@ -14,6 +15,7 @@
 
 #include <QJsonDocument>
 #include <QSettings>
+#include <QSignalSpy>
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QTranslator>
@@ -73,6 +75,7 @@ private slots:
     void textIsTranslated();
     void libraryItems();
     void projectOpensWithoutTheTemplate();
+    void gallery();
 
 private:
     struct App
@@ -343,6 +346,52 @@ void TestSceneTemplates::projectOpensWithoutTheTemplate()
     const drift::ProceduralPackage package = proceduralForId(QStringLiteral("user.test_graph"));
     QVERIFY(package.valid);
     QCOMPARE(ProceduralSceneFile::state(package.packageDir), ProceduralSceneFile::State::Graph);
+}
+
+void TestSceneTemplates::gallery()
+{
+    App app;
+    SceneTemplateController gallery(&app.state);
+    QSignalSpy replacing(&gallery, &SceneTemplateController::replaceChanged);
+    gallery.refresh();
+    QCOMPARE(gallery.templates().size(), 2);
+    QCOMPARE(gallery.templates().first().label, QStringLiteral("Golden ball"));
+    QCOMPARE(gallery.templates().first().parameters, QStringLiteral("Radius"));
+    QVERIFY(gallery.libraryEmpty());
+    app.state.setSelection({});
+    QVERIFY(!gallery.beginReplace());
+
+    QVERIFY(gallery.use(kGraph));
+    QCOMPARE(app.clipCount(), 1);
+    const drift::Clip *clip = nullptr;
+    const auto find = [&] {
+        for (int t = 0; t < app.state.project()->tracks().size(); ++t) {
+            for (int i = 0; i < app.state.project()->tracks().at(t).clips.size(); ++i) {
+                app.state.selectClip(t, i);
+                clip = &std::as_const(*app.state.project()).tracks().at(t).clips.at(i);
+            }
+        }
+    };
+    find();
+    QVERIFY(gallery.beginReplace());
+    QCOMPARE(gallery.replaceClipId(), clip->id);
+    QCOMPARE(gallery.replaceClipName(), QStringLiteral("Golden ball"));
+    // Another scene for the same clip, whatever is selected by then.
+    app.state.setSelection({});
+    QVERIFY(gallery.use(kScript));
+    QCOMPARE(app.clipCount(), 1);
+    QVERIFY(gallery.replaceClipId().isEmpty());
+
+    // The clip goes away while the gallery waits.
+    find();
+    QCOMPARE(clip->name, QStringLiteral("Scripted box"));
+    QVERIFY(gallery.beginReplace());
+    replacing.clear();
+    app.state.undo();
+    app.state.undo();
+    QCOMPARE(app.clipCount(), 0);
+    QVERIFY(gallery.replaceClipId().isEmpty());
+    QVERIFY(!replacing.isEmpty());
 }
 
 QTEST_MAIN(TestSceneTemplates)

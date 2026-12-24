@@ -286,6 +286,7 @@ class AppController : public QObject
     friend class AudioAlignController;
     friend class ColorController;
     friend class SceneGraphController;
+    friend class SceneTemplateController;
     friend class BlendPreviewController;
     friend class KeyframeController;
     friend class MaskingController;

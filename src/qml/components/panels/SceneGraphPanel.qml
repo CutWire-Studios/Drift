@@ -137,11 +137,12 @@ PanelFrame {
             }
 
             EmptyState {
+                id: noScene
                 anchors.centerIn: parent
                 width: Math.min(parent.width - Theme.spacing3xl, 320)
                 visible: SceneGraph.sceneState === "none"
                 title: qsTr("Select a 3D scene clip")
-                hint: qsTr("Or start a new one and build it from nodes.")
+                hint: qsTr("Or start a new one: build it from nodes, or change a ready-made scene.")
                 actionText: qsTr("New scene")
                 actionVariant: "primary"
                 secondaryText: qsTr("New script")
@@ -150,6 +151,15 @@ PanelFrame {
                     if (SceneGraph.newScript())
                         root.openCode()
                 }
+            }
+
+            ThemedButton {
+                anchors.horizontalCenter: parent.horizontalCenter
+                y: noScene.y + noScene.height + Theme.spacingLg
+                visible: noScene.visible && y + height <= parent.height
+                variant: "ghost"
+                text: qsTr("Browse templates")
+                onClicked: ShellBridge.navigate("panel:assets.scenes3d")
             }
 
             EmptyState {

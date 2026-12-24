@@ -467,7 +467,9 @@ target_include_directories(tst_scenegraph PRIVATE ../src)
 target_link_libraries(tst_scenegraph PRIVATE Qt6::Test Qt6::Gui Qt6::Quick Qt6::Multimedia Qt6::Concurrent Qt6::Network drifttestapp driftapp driftcore driftengine drifttestapp)
 drift_add_test(NAME SceneGraph COMMAND tst_scenegraph)
 
-qt_add_executable(tst_scenetemplates tst_scenetemplates.cpp)
+qt_add_executable(tst_scenetemplates tst_scenetemplates.cpp
+    ../src/app/scenegraph/SceneTemplateController.h
+    ../src/app/scenegraph/SceneTemplateController.cpp)
 target_include_directories(tst_scenetemplates PRIVATE ../src)
 # Repeated drifttestapp, for the reason given above tst_mcp.
 target_link_libraries(tst_scenetemplates PRIVATE Qt6::Test Qt6::Gui Qt6::Quick Qt6::Multimedia Qt6::Concurrent Qt6::Network drifttestapp driftapp driftcore driftengine drifttestapp)
