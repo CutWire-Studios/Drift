@@ -468,6 +468,7 @@ struct AddEnvironmentArgs
     std::optional<double> dur;
     std::optional<QString> name;
     std::optional<EnvironmentRigArg> rig;
+    std::optional<QString> file;
     std::optional<double> intensity;
     std::optional<double> rotation;
 };
@@ -479,6 +480,7 @@ struct SetEnvironmentArgs
     std::optional<int> index;
     std::optional<double> at;
     std::optional<EnvironmentRigArg> rig;
+    std::optional<QString> file;
     std::optional<double> intensity;
     std::optional<double> rotation;
 };

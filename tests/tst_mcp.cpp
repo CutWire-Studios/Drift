@@ -88,6 +88,7 @@
 #include "app/editor/AppController.h"
 #include "ui/preview/PreviewController.h"
 #include "app/jobs/render/BakeController.h"
+#include "TestHdr.h"
 #include "TestZip.h"
 #include "app/bin/AssetLibrary.h"
 #include "engine/EngineTuning.h"
@@ -243,6 +244,7 @@ private slots:
     void setTransformWrites3dPose();
     void sceneLightOps();
     void environmentOps();
+    void environmentFileOps();
     void lightLookAtOp();
     void sceneLightingOnClips();
     void setTransformIgnoreCamera();
@@ -13515,6 +13517,66 @@ void McpTest::environmentOps()
     QVERIFY(!call("get_scene_lights", {{QStringLiteral("at"), 9000}}).contains(QStringLiteral("environment")));
     const QJsonObject inspected = dispatcher.inspect({{QStringLiteral("clip"), id}, {QStringLiteral("detail"), true}});
     QVERIFY(QJsonDocument(inspected).toJson().contains("\"rig\": \"even\""));
+}
+
+void McpTest::environmentFileOps()
+{
+    QTemporaryDir dir;
+    QVERIFY(QDir(dir.path()).mkpath(QStringLiteral("old")) && QDir(dir.path()).mkpath(QStringLiteral("new")));
+    const QString path = dir.filePath(QStringLiteral("old/sky.hdr"));
+    QVERIFY(writeHdr(path, 64, 32, [](float, float) { return QVector3D(1.f, 0.5f, 0.2f); }));
+    const QString text = dir.filePath(QStringLiteral("text.hdr"));
+    {
+        QFile f(text);
+        QVERIFY(f.open(QIODevice::WriteOnly) && f.write("no picture") > 0);
+    }
+    AssetLibrary library;
+    AppController state(&library);
+    drift::mcp::McpDispatcher dispatcher(&state);
+    const auto call = [&](const char *tool, const QJsonObject &args) {
+        return dispatcher.applyOne(QString::fromLatin1(tool), args);
+    };
+    const auto errorOf = [&](const char *tool, const QJsonObject &args) {
+        return call(tool, args).value(QStringLiteral("error")).toString();
+    };
+    addTextClip(dispatcher);
+    const QString file = QStringLiteral("file");
+    const qsizetype trackCount = state.project()->tracks().size();
+    QCOMPARE(errorOf("add_environment", {{file, dir.filePath(QStringLiteral("none.hdr"))}}), QStringLiteral("not_found"));
+    QCOMPARE(errorOf("add_environment", {{file, QString()}}), QStringLiteral("not_found"));
+    QCOMPARE(errorOf("add_environment", {{file, text}}), QStringLiteral("bad_args"));
+    QCOMPARE(errorOf("add_environment", {{file, path}, {QStringLiteral("rig"), QStringLiteral("even")}}), QStringLiteral("bad_args"));
+    QCOMPARE(state.project()->tracks().size(), trackCount);
+
+    const qsizetype depth = state.undoHistory().size();
+    const QJsonObject added = call("add_environment", {{file, path}, {QStringLiteral("rotation"), 90}});
+    QVERIFY2(added.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(added).toJson(QJsonDocument::Compact)));
+    QCOMPARE(state.undoHistory().size(), depth + 1);
+    const QJsonObject environment = added.value(QStringLiteral("environment")).toObject();
+    QCOMPARE(environment.value(QStringLiteral("rig")).toString(), file);
+    QCOMPARE(environment.value(file).toString(), path);
+    QTRY_VERIFY(!state.environmentLoading(0, 0));
+    const auto shown = [&] { return call("get_scene_lights", {{QStringLiteral("at"), 1.0}}).value(QStringLiteral("environment")).toObject(); };
+    QVERIFY(!shown().contains(QStringLiteral("loading")) && !shown().contains(QStringLiteral("warnings")));
+
+    const QString id = added.value(QStringLiteral("clip")).toString();
+    QCOMPARE(errorOf("set_environment", {{QStringLiteral("clip"), id}, {file, text}}), QStringLiteral("bad_args"));
+    QCOMPARE(shown().value(file).toString(), path);
+
+    // The file moves: a warning, then a relink of its folder like any other media.
+    const QString moved = dir.filePath(QStringLiteral("new/sky.hdr"));
+    QVERIFY(QFile::rename(path, moved));
+    QTRY_COMPARE(shown().value(QStringLiteral("warnings")).toArray().size(), 1);
+    const QJsonObject relinked = call("relink_media", {{QStringLiteral("from"), dir.filePath(QStringLiteral("old"))},
+                                                       {QStringLiteral("to"), dir.filePath(QStringLiteral("new"))}});
+    QCOMPARE(relinked.value(QStringLiteral("n")).toInt(), 1);
+    QCOMPARE(shown().value(file).toString(), moved);
+    QTRY_VERIFY(!state.environmentLoading(0, 0));
+    QVERIFY(!shown().contains(QStringLiteral("warnings")));
+
+    QVERIFY(call("set_environment", {{QStringLiteral("clip"), id}, {QStringLiteral("rig"), QStringLiteral("studio")}})
+                .value(QStringLiteral("ok")).toBool());
+    QVERIFY(!shown().contains(file));
 }
 
 void McpTest::lightLookAtOp()

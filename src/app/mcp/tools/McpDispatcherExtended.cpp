@@ -58,6 +58,7 @@
 #include "ui/preview/PreviewController.h"
 #include "ui/theme/ThemeManager.h"
 #include "engine/render3d/scene/EditorView3d.h"
+#include "engine/render3d/scene/EnvironmentMap.h"
 #include "engine/render3d/scene/SceneLights.h"
 #include "engine/render3d/scene/SceneCamera3d.h"
 
@@ -1016,6 +1017,24 @@ QJsonObject McpDispatcher::opLightLookAt(const LightLookAtArgs &args)
                {QStringLiteral("light"), mcp->lightState(ref.track, ref.clip, at)}});
 }
 
+namespace {
+
+// What keeps `file` from being the surroundings, said before anything is written.
+QJsonObject environmentFileError(const std::optional<QString> &file, bool alsoRig)
+{
+    if (!file)
+        return {};
+    if (alsoRig)
+        return err("bad_args", QStringLiteral("rig and file exclude each other"));
+    const QString path = localPath(*file);
+    const QString problem = drift::environmentFileProblem(path);
+    if (problem.isEmpty())
+        return {};
+    return QFileInfo(path).isFile() ? err("bad_args", problem) : err("not_found", QStringLiteral("File not found"));
+}
+
+} // namespace
+
 template <typename Args>
 QJsonObject McpDispatcher::writeEnvironment(const ClipRef &environment, const Args &args, double at,
                                             const QString &undoText)
@@ -1039,6 +1058,8 @@ QJsonObject McpDispatcher::writeEnvironment(const ClipRef &environment, const Ar
         m_controller->setEnvironmentRig(environment.track, environment.clip,
                                         QString::fromLatin1(kRigs[int(*args.rig)]));
     }
+    if (args.file)
+        m_controller->setEnvironmentFile(environment.track, environment.clip, QUrl::fromLocalFile(localPath(*args.file)));
     mcp->endBatch(undoText, mcp->batchChangedProject());
     return {};
 }
@@ -1048,6 +1069,8 @@ QJsonObject McpDispatcher::opAddEnvironment(const AddEnvironmentArgs &args)
     const double at = args.at.value_or(0.0);
     if (at < 0.0)
         return err("bad_args", QStringLiteral("at must be >= 0 timeline seconds"));
+    if (const QJsonObject bad = environmentFileError(args.file, args.rig.has_value()); !bad.isEmpty())
+        return bad;
     const QString undoText = QStringLiteral("Add environment");
     m_controller->mcp()->beginBatch();
     const QString id = m_controller->addEnvironment(at, args.dur.value_or(-1.0));
@@ -1075,11 +1098,13 @@ QJsonObject McpDispatcher::opSetEnvironment(const SetEnvironmentArgs &args)
         return clipRefError(clipArgs);
     if (!drift::isEnvironmentClip(m_controller->project()->tracks().at(ref.track).clips.at(ref.clip)))
         return err("type_mismatch", QStringLiteral("%1 is not an environment clip; add_environment makes one").arg(ref.id));
-    if (!args.rig && !args.intensity && !args.rotation)
+    if (!args.rig && !args.file && !args.intensity && !args.rotation)
         return err("bad_args", QStringLiteral("No environment fields"));
     const double at = args.at.value_or(m_controller->playheadSeconds());
     if (at < 0.0)
         return err("bad_args", QStringLiteral("at must be >= 0 timeline seconds"));
+    if (const QJsonObject bad = environmentFileError(args.file, args.rig.has_value()); !bad.isEmpty())
+        return bad;
     if (const QJsonObject bad = writeEnvironment(ref, args, at, QStringLiteral("Set environment")); !bad.isEmpty())
         return bad;
     return ok({{QStringLiteral("clip"), ref.id},

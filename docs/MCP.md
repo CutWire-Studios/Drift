@@ -860,8 +860,8 @@ stored for later, and replies about them carry a `shadow_note` saying so.
 | `add_light({type?, at?, dur?, name?, color?, intensity?, range?, cone?, position?, target?, aim_at_target?, casts_shadow?, shadow_area?})` | Adds a light for the whole timeline, or from `at`. Returns `{clip, track, index, ignoring:[clip ids]}`: the 3D clips in its time that ignore scene lights |
 | `set_light({clip, at?, ...})` | Changes any of the fields above but `dur` and `name`; the rest stays. Returns the light as `get_scene_lights` does |
 | `light_look_at({clip, target, at?, keyframe?})` | Turns the light in place towards a clip id (its centre) or a point `{x,y,z}`. `bad_args` on a point light |
-| `add_environment({rig?, at?, dur?, name?, intensity?, rotation?})` | Adds light from all around, for the whole timeline or from `at`. Returns `{clip, track, index, environment:{rig, intensity, rotation}, ignoring:[clip ids]}` |
-| `set_environment({clip, at?, rig?, intensity?, rotation?})` | Changes the given fields; the rest stays. Returns the environment |
+| `add_environment({rig?, file?, at?, dur?, name?, intensity?, rotation?})` | Adds light from all around, for the whole timeline or from `at`. Returns `{clip, track, index, environment:{rig, intensity, rotation, file?, loading?}, ignoring:[clip ids]}` |
+| `set_environment({clip, at?, rig?, file?, intensity?, rotation?})` | Changes the given fields; the rest stays. Returns the environment |
 | `get_scene_lights({at?})` | Read-only. `{at, lights:[{clip, track, index, light, has_shadow, over_limit?, shadow_over_limit?, warnings?, parented?}], limits:{lights, shadows}, shadow_note, environment?}`, topmost first |
 | `set_transform({clip, scene_lighting?, cast_shadow?})` | The two settings of a lit clip. `scene_lighting` is `off`, `add` (on top of its own lights) or `replace` (instead of them) |
 
@@ -881,7 +881,10 @@ the light's track moves the light, and then `position` and `target` are inside t
 
 `add_environment` lights the same clips from all around and is what metals mirror. It is never seen as a
 background, and only the topmost one counts at a time. `rig` is `studio` (default), `threePoint`,
-`sunset` or `even`, and `rotation` turns it about the vertical axis in degrees. `lightIntensity` and
+`sunset` or `even`. `file` takes the path of an equirectangular panorama in a Radiance `.hdr` instead: the
+middle of the picture is straight ahead of the viewer. The preview has plain grey light while the file is
+read (`loading`), an export waits, and a file that goes missing leaves plain grey light and a warning in
+`get_scene_lights`. `rotation` turns it about the vertical axis in degrees. `lightIntensity` and
 `environmentRotation` are its keyframe props. It takes the place of a 3D scene's own environment with
 both `add` and `replace`; the ambient light of a model or 3D text stays with `add` and goes out with
 `replace`. Own lights stay until a Light clip is on.

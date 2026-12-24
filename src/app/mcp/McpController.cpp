@@ -877,9 +877,14 @@ QJsonObject McpController::environmentState(int trackIndex, int clipIndex, doubl
 {
     const drift::ClipEnvironment environment = drift::environmentFromClip(
         m_app->m_project.tracks().at(trackIndex).clips.at(clipIndex), drift::secondsToUs(atSeconds));
-    return {{QStringLiteral("rig"), drift::environmentRigToString(environment.rig)},
-            {QStringLiteral("intensity"), environment.intensity},
-            {QStringLiteral("rotation"), environment.rotation}};
+    QJsonObject out{{QStringLiteral("rig"), drift::environmentRigToString(environment.rig)},
+                    {QStringLiteral("intensity"), environment.intensity},
+                    {QStringLiteral("rotation"), environment.rotation}};
+    if (environment.rig == drift::EnvironmentRig::File)
+        out.insert(QStringLiteral("file"), environment.file);
+    if (m_app->environmentLoading(trackIndex, clipIndex))
+        out.insert(QStringLiteral("loading"), true);
+    return out;
 }
 
 QJsonObject McpController::clipCrop(int trackIndex, int clipIndex) const
