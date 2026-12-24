@@ -23545,13 +23545,14 @@ void EngineTest::sceneLightSpacesFollowParents()
                     const float unit = layer.procedural ? 1.f : float(scale);
                     QVERIFY(nearPoint(layer.toLights.map(probe * unit), parents.map(probe)));
 
-                    const drift::SceneLightList local = drift::lightsForDraw(*layer.sceneLights, layer.toLights);
-                    QCOMPARE(local.size(), 1);
+                    const QVector3D aim(100.f, 50.f, 0.f);
+                    QVERIFY(nearPoint(light.dir, (lightInside ? parents.map(aim) - light.pos : aim - kLightRest).normalized(), 1e-3f));
                     if (lightInside) {
-                        // Moving a light and a clip together changes nothing between them.
-                        QVERIFY(nearPoint(local.at(0).pos, kLightRest * unit));
-                        QVERIFY(nearPoint(local.at(0).dir,
-                                          (QVector3D(100.f, 50.f, 0.f) - kLightRest).normalized(), 1e-3f));
+                        // Where the light stands and aims among the clip's own points is where the shader
+                        // takes those points.
+                        QVERIFY(nearPoint(layer.toLights.map(kLightRest * unit), light.pos));
+                        const QVector3D ahead = layer.toLights.map(aim * unit) - light.pos;
+                        QVERIFY(nearPoint(ahead.normalized(), light.dir, 1e-3f));
                     }
                 }
             }
@@ -23567,7 +23568,9 @@ void EngineTest::sceneLightSpacesFollowParents()
     const GpuLayer faded = lightScene(project).items.first().layer;
     // A flat layer scales within its plane only, so the mean of the three axes counts.
     QVERIFY(std::abs(faded.sceneLights->lights.at(0).range - 300.f * float(std::cbrt(4.0))) < 0.1f);
-    QVERIFY(std::abs(drift::lightsForDraw(*faded.sceneLights, faded.toLights).at(0).range - 300.f) < 0.1f);
+    // The shader measures the way to a surface where the layer has scaled it.
+    const QVector3D aside = faded.toLights.map(kLightRest + QVector3D(30.f, 0.f, 0.f)) - faded.sceneLights->lights.at(0).pos;
+    QVERIFY(std::abs(aside.length() - 60.f) < 0.02f);
     QVERIFY(std::abs(faded.sceneLights->lights.at(0).color.x() - 0.5f) < 1e-4f);
 }
 

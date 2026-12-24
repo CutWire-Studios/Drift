@@ -142,9 +142,4 @@ std::shared_ptr<SceneLights> sceneLightsAt(const QList<Track> &tracks, TimeUs ti
 // in project px (`projectPx`).
 QMatrix4x4 drawToLights(const QMatrix4x4 &parentWorld, double renderScale, bool projectPx);
 
-// The lights moved into the space of a draw's v_world. Range and shadowArea follow the mean scale,
-// so under an uneven scale they are approximate, and so are the angles; the shaders therefore do it the
-// other way round. Empty when `toLights` squashes the draw flat.
-SceneLightList lightsForDraw(const SceneLights &lights, const QMatrix4x4 &toLights);
-
 } // namespace drift
