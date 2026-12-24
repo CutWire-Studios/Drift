@@ -109,10 +109,19 @@ struct ProceduralOutput
 {
     enum class Tonemap { None, Aces, Agx };
 
-    bool hdr = false;    // always set with `linear`
+    // Glow from what is brighter than `threshold`, before exposure and the tone map. Off at amount 0.
+    struct Bloom
+    {
+        float amount = 0.f;    // 0 to 4
+        float threshold = 1.f; // 0 to 16, in the values the tone map sees
+        float radius = 0.5f;   // 0 to 1, of the canvas height
+    };
+
+    bool hdr = false;    // always set with `linear` and `bloom`
     bool linear = false; // the buffers hold linear light and the last step encodes it as sRGB
     Tonemap tonemap = Tonemap::None;
     float exposure = 1.f;
+    Bloom bloom;
 };
 
 struct ProceduralDrawState

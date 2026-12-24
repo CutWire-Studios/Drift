@@ -11691,7 +11691,7 @@ void McpTest::proceduralAuthoringAssets()
         "          {pass = {'early', 'main'}, blend = 'add', depthWrite = false, cull = 'back'})\n"
         "scene:add(geo.sphere(50, 8, 4), 'lit', {albedo = '@half'})\n"
         "scene:light{type = 'spot', pos = {0, -100, 0}, dir = {0, 1, 0}, shadow = true}\n"
-        "scene:output{hdr = true, tonemap = 'aces'}\n");
+        "scene:output{hdr = true, tonemap = 'aces', bloom = {amount = 0.5, radius = 0.25}}\n");
     const QString common = QStringLiteral("vec4 shade(vec4 c) { return c; }\n");
     const QString vert = QStringLiteral(
         "#version 330 core\n#include \"common.glsl\"\nin vec3 a_position;\nuniform mat4 u_model;\n"
@@ -11766,6 +11766,8 @@ void McpTest::proceduralAuthoringAssets()
     QCOMPARE(pass.value(QStringLiteral("camera")).toString(), QStringLiteral("mirror"));
     QCOMPARE(eval.value(QStringLiteral("output")).toObject().value(QStringLiteral("tonemap")).toString(),
              QStringLiteral("aces"));
+    QCOMPARE(eval.value(QStringLiteral("output")).toObject().value(QStringLiteral("bloom")).toObject(),
+             (QJsonObject{{QStringLiteral("amount"), 0.5}, {QStringLiteral("threshold"), 1.0}, {QStringLiteral("radius"), 0.25}}));
     QVERIFY(eval.value(QStringLiteral("lights")).toArray().at(0).toObject().contains(QStringLiteral("shadow")));
 
     const QJsonObject listed = source();

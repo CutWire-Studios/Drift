@@ -1560,6 +1560,38 @@ private slots:
         expectError("scene:target('t') scene:add(geo.box(1, 1, 1), 'drift.matcap', {matcap = '@t'})", "not a target");
     }
 
+    void bloomOutput()
+    {
+        const ProceduralScene off = run("scene:output{tonemap = 'aces'}");
+        QCOMPARE(off.output.bloom.amount, 0.f);
+        QVERIFY(!off.output.hdr);
+        const ProceduralScene s = run("scene:output{bloom = {amount = 1.5, threshold = 2, radius = 0.25}}");
+        QVERIFY2(s.ok(), qPrintable(errorsOf(s)));
+        QCOMPARE(s.output.bloom.amount, 1.5f);
+        QCOMPARE(s.output.bloom.threshold, 2.f);
+        QCOMPARE(s.output.bloom.radius, 0.25f);
+        QVERIFY(s.output.hdr && !s.output.linear);
+        // The defaults, and hdr even with no glow, so that keying it to 0 changes nothing else.
+        const ProceduralScene defaults = run("scene:output{bloom = {}}");
+        QCOMPARE(defaults.output.bloom.amount, 0.f);
+        QCOMPARE(defaults.output.bloom.threshold, 1.f);
+        QCOMPARE(defaults.output.bloom.radius, 0.5f);
+        QVERIFY(defaults.output.hdr);
+        QVERIFY(run("scene:output{bloom = {amount = 4, threshold = 16, radius = 1}}").ok());
+        QVERIFY(run("scene:output{bloom = {amount = 0, threshold = 0, radius = 0}}").ok());
+
+        expectError("scene:output{bloom = 1}", "'bloom' must be a table");
+        expectError("scene:output{bloom = {size = 2}}", "scene:output bloom: unknown key 'size'");
+        expectError("scene:output{bloom = {amount = 'lots'}}", "'amount' must be a number");
+        expectError("scene:output{bloom = {amount = 0 / 0}}", "'amount' must be a number");
+        expectError("scene:output{bloom = {amount = -0.1}}", "'amount' must be in [0, 4]");
+        expectError("scene:output{bloom = {amount = 4.5}}", "'amount' must be in [0, 4]");
+        expectError("scene:output{bloom = {threshold = -1}}", "'threshold' must be in [0, 16]");
+        expectError("scene:output{bloom = {threshold = 17}}", "'threshold' must be in [0, 16]");
+        expectError("scene:output{bloom = {radius = -0.5}}", "'radius' must be in [0, 1]");
+        expectError("scene:output{bloom = {radius = 2}}", "'radius' must be in [0, 1]");
+    }
+
     void targetBudgets()
     {
         ProceduralBudgets b = ProceduralBudgets::forPlatform();

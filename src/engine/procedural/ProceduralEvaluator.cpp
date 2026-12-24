@@ -402,7 +402,7 @@ int sceneOutput(lua_State *L)
     static const char *const what = "scene:output";
     EvalCtx *ctx = ctxOf(L);
     luaL_checktype(L, 2, LUA_TTABLE);
-    checkKeys(L, 2, what, {"hdr", "linear", "tonemap", "exposure"});
+    checkKeys(L, 2, what, {"hdr", "linear", "tonemap", "exposure", "bloom"});
     ProceduralOutput output;
     optBool(L, 2, what, "hdr", output.hdr);
     optBool(L, 2, what, "linear", output.linear);
@@ -411,6 +411,23 @@ int sceneOutput(lua_State *L)
     optNumber(L, 2, what, "exposure", output.exposure);
     if (output.exposure < 0.f)
         return luaL_error(L, "%s: 'exposure' must not be negative", what);
+    if (const int bloom = optTable(L, 2, what, "bloom")) {
+        static const char *const inBloom = "scene:output bloom";
+        checkKeys(L, bloom, inBloom, {"amount", "threshold", "radius"});
+        ProceduralOutput::Bloom &b = output.bloom;
+        optNumber(L, bloom, inBloom, "amount", b.amount);
+        optNumber(L, bloom, inBloom, "threshold", b.threshold);
+        optNumber(L, bloom, inBloom, "radius", b.radius);
+        if (b.amount < 0.f || b.amount > 4.f)
+            return luaL_error(L, "%s: 'amount' must be in [0, 4]", inBloom);
+        if (b.threshold < 0.f || b.threshold > 16.f)
+            return luaL_error(L, "%s: 'threshold' must be in [0, 16]", inBloom);
+        if (b.radius < 0.f || b.radius > 1.f)
+            return luaL_error(L, "%s: 'radius' must be in [0, 1]", inBloom);
+        // Even at amount 0, so that a glow keyed down to nothing does not switch the dither off.
+        output.hdr = true;
+        lua_pop(L, 1);
+    }
     ctx->out->output = output;
     return 0;
 }

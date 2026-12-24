@@ -909,6 +909,23 @@ void main() {
 }
 )";
 
+// Troy Sobotka's AgX in the polynomial fit of Benjamin Wrensch, from linear light to linear light: the
+// curve ends in display values, which the power takes back.
+#define DRIFT_AGX_GLSL R"(vec3 agx(vec3 c) {
+    c = mat3(0.842479062253094, 0.0423282422610123, 0.0423756549057051,
+             0.0784335999999992, 0.878468636469772, 0.0784336,
+             0.0792237451477643, 0.0791661274605434, 0.879142973793104) * c;
+    c = clamp((log2(max(c, vec3(1e-10))) + 12.47393) / 16.5, 0.0, 1.0);
+    vec3 c2 = c * c;
+    vec3 c4 = c2 * c2;
+    c = 15.5 * c4 * c2 - 40.14 * c4 * c + 31.96 * c4 - 6.868 * c2 * c + 0.4298 * c2 + 0.1191 * c - 0.00232;
+    c = mat3(1.19687900512017, -0.0528968517574562, -0.0529716355144438,
+             -0.0980208811401368, 1.15190312990417, -0.0980434501171241,
+             -0.0990297440797205, -0.0989611768448433, 1.15107367264116) * c;
+    return pow(max(c, vec3(0.0)), vec3(2.2));
+}
+)"
+
 // scene:output: exposure and tone map over the resolved colour, in a linear scene the sRGB encode, then a
 // dither of under one 8-bit step that depends on the pixel alone, so an export repeats exactly.
 constexpr const char *kFinishFrag = R"(#version 330 core
@@ -922,22 +939,7 @@ uniform float u_exposure;
 uniform float u_tonemap; // ProceduralOutput::Tonemap
 uniform float u_decode;  // the source is encoded and the rest wants linear light
 uniform float u_encode;
-// Troy Sobotka's AgX in the polynomial fit of Benjamin Wrensch, from linear light to linear light: the
-// curve ends in display values, which the power takes back.
-vec3 agx(vec3 c) {
-    c = mat3(0.842479062253094, 0.0423282422610123, 0.0423756549057051,
-             0.0784335999999992, 0.878468636469772, 0.0784336,
-             0.0792237451477643, 0.0791661274605434, 0.879142973793104) * c;
-    c = clamp((log2(max(c, vec3(1e-10))) + 12.47393) / 16.5, 0.0, 1.0);
-    vec3 c2 = c * c;
-    vec3 c4 = c2 * c2;
-    c = 15.5 * c4 * c2 - 40.14 * c4 * c + 31.96 * c4 - 6.868 * c2 * c + 0.4298 * c2 + 0.1191 * c - 0.00232;
-    c = mat3(1.19687900512017, -0.0528968517574562, -0.0529716355144438,
-             -0.0980208811401368, 1.15190312990417, -0.0980434501171241,
-             -0.0990297440797205, -0.0989611768448433, 1.15107367264116) * c;
-    return pow(max(c, vec3(0.0)), vec3(2.2));
-}
-void main() {
+)" DRIFT_AGX_GLSL R"(void main() {
     vec4 c;
     if (u_taps > 1.5) {
         c  = texture(u_currentTexture, v_texCoord + u_texel * vec2(-0.5, -0.5));
@@ -961,6 +963,113 @@ void main() {
         rgb = driftToSrgb(rgb);
     float noise = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
     fragColor = vec4(clamp(rgb, 0.0, 1.0) + (noise - 0.5) / 255.0, clamp(c.a, 0.0, 1.0));
+}
+)";
+
+// scene:output bloom, one level of the downsample chain: the 13 taps of Jimenez's "Next generation post
+// processing in Call of Duty" (2014), half a texel of this level apart. The first level reads the
+// picture, at canvas size or twice that, and keeps what is above the threshold, with a knee from half
+// the threshold up.
+constexpr const char *kBloomDownFrag = R"(#version 330 core
+#include <drift/color.glsl>
+in vec2 v_texCoord;
+out vec4 fragColor;
+uniform sampler2D u_currentTexture;
+uniform vec2 u_step; // half a texel of this level
+uniform float u_first;
+uniform float u_decode;
+uniform float u_threshold;
+vec3 tap(vec2 offset) {
+    vec4 c = min(texture(u_currentTexture, v_texCoord + u_step * offset), vec4(65504.0));
+    if (u_decode > 0.5 && c.a > 0.0)
+        c.rgb = driftToLinear(c.rgb / c.a) * c.a;
+    return c.rgb;
+}
+void main() {
+    vec3 c = tap(vec2(0.0)) * 0.125;
+    c += (tap(vec2(-2.0, -2.0)) + tap(vec2(2.0, -2.0)) + tap(vec2(-2.0, 2.0)) + tap(vec2(2.0, 2.0))) * 0.03125;
+    c += (tap(vec2(0.0, -2.0)) + tap(vec2(-2.0, 0.0)) + tap(vec2(2.0, 0.0)) + tap(vec2(0.0, 2.0))) * 0.0625;
+    c += (tap(vec2(-1.0, -1.0)) + tap(vec2(1.0, -1.0)) + tap(vec2(-1.0, 1.0)) + tap(vec2(1.0, 1.0))) * 0.125;
+    if (u_first > 0.5) {
+        float bright = max(c.r, max(c.g, c.b));
+        float knee = 0.5 * u_threshold;
+        float soft = clamp(bright - u_threshold + knee, 0.0, 2.0 * knee);
+        soft = soft * soft / (4.0 * knee + 1e-5);
+        c *= max(soft, bright - u_threshold) / max(bright, 1e-5);
+    }
+    fragColor = vec4(c, 0.0);
+}
+)";
+
+// The 3x3 tent over the coarser level, added onto the finer one, which the blend weighs by the alpha.
+// Weighing as they are summed keeps every level in range, which an 8-bit chain needs.
+constexpr const char *kBloomUpFrag = R"(#version 330 core
+in vec2 v_texCoord;
+out vec4 fragColor;
+uniform sampler2D u_currentTexture;
+uniform vec2 u_step;     // the spread, in its uv
+uniform float u_coarse;  // the coarser level's weight, 1 once it holds a sum
+uniform float u_fine;    // the finer level's
+void main() {
+    vec2 d = u_step;
+    vec4 c = texture(u_currentTexture, v_texCoord) * 4.0;
+    c += (texture(u_currentTexture, v_texCoord + vec2(-d.x, 0.0)) + texture(u_currentTexture, v_texCoord + vec2(d.x, 0.0))
+          + texture(u_currentTexture, v_texCoord + vec2(0.0, -d.y)) + texture(u_currentTexture, v_texCoord + vec2(0.0, d.y))) * 2.0;
+    c += texture(u_currentTexture, v_texCoord - d) + texture(u_currentTexture, v_texCoord + d)
+         + texture(u_currentTexture, v_texCoord + vec2(d.x, -d.y)) + texture(u_currentTexture, v_texCoord + vec2(-d.x, d.y));
+    fragColor = vec4(c.rgb * (u_coarse / 16.0), u_fine);
+}
+)";
+
+// scene:output as above, with the glow of the chain added to the light. The picture leaves with straight
+// alpha, where light without coverage would be lost, so past the silhouette the glow is a layer of its
+// own under the picture, covering as much as it is bright once tone mapped. Over black that looks the
+// same as the scene drawn on black; over lighter footage it lightens a little less than pure light would.
+constexpr const char *kBloomFinishFrag = R"(#version 330 core
+#include <drift/color.glsl>
+in vec2 v_texCoord;
+out vec4 fragColor;
+uniform sampler2D u_currentTexture;
+uniform sampler2D u_glow; // light, in what the tone map sees
+uniform vec2 u_texel;  // 1/srcSize
+uniform float u_taps;  // 1 = single sample, 2 = 2x2 box
+uniform float u_exposure;
+uniform float u_tonemap; // ProceduralOutput::Tonemap
+uniform float u_decode;  // the source is encoded and the rest wants linear light
+uniform float u_encode;
+uniform float u_amount;
+)" DRIFT_AGX_GLSL R"(
+vec3 shown(vec3 rgb) {
+    rgb = clamp(rgb * u_exposure, 0.0, 65504.0);
+    if (u_tonemap > 1.5)
+        rgb = agx(rgb);
+    else if (u_tonemap > 0.5)
+        rgb = rgb * (2.51 * rgb + 0.03) / (rgb * (2.43 * rgb + 0.59) + 0.14);
+    if (u_encode > 0.5)
+        rgb = driftToSrgb(rgb);
+    return clamp(rgb, 0.0, 1.0);
+}
+void main() {
+    vec4 c;
+    if (u_taps > 1.5) {
+        c  = texture(u_currentTexture, v_texCoord + u_texel * vec2(-0.5, -0.5));
+        c += texture(u_currentTexture, v_texCoord + u_texel * vec2( 0.5, -0.5));
+        c += texture(u_currentTexture, v_texCoord + u_texel * vec2(-0.5,  0.5));
+        c += texture(u_currentTexture, v_texCoord + u_texel * vec2( 0.5,  0.5));
+        c *= 0.25;
+    } else {
+        c = texture(u_currentTexture, v_texCoord);
+    }
+    vec3 rgb = c.a > 0.0 ? c.rgb / c.a : vec3(0.0);
+    if (u_decode > 0.5)
+        rgb = driftToLinear(rgb);
+    vec3 glow = min(texture(u_glow, v_texCoord).rgb * u_amount, vec3(65504.0));
+    float alpha = clamp(c.a, 0.0, 1.0);
+    vec3 halo = shown(glow);
+    float a = alpha + max(halo.r, max(halo.g, halo.b)) * (1.0 - alpha);
+    vec3 straight = a > 0.0 ? (shown(rgb + glow) * alpha + halo * (1.0 - alpha)) / a : vec3(0.0);
+    float noise = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+    fragColor = vec4(straight + (noise - 0.5) / 255.0, a);
 }
 )";
 
@@ -1029,17 +1138,39 @@ GlTarget downsampled(GlRuntime &rt, QOpenGLExtraFunctions *gl, const GlTarget &s
     return out;
 }
 
+// Shaders sample "@main" between texels; pooled targets come with nearest filtering.
+void filterLinear(QOpenGLExtraFunctions *gl, GLuint texture)
+{
+    gl->glBindTexture(GL_TEXTURE_2D, texture);
+    gl->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    gl->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    gl->glBindTexture(GL_TEXTURE_2D, 0);
+}
+
+// `glow` is the bloom chain's widest level, or null.
 GlTarget finished(GlRuntime &rt, QOpenGLExtraFunctions *gl, const GlTarget &source, const QSize &size, bool supersample,
-                  const ProceduralOutput &output)
+                  const ProceduralOutput &output, const GlTarget *glow = nullptr)
 {
     static const QByteArray frag =
         ProceduralIncludes::expand(QString::fromLatin1(kFinishFrag), QStringLiteral("finish.frag"), {})->source.toLatin1();
+    static const QByteArray bloomFrag =
+        ProceduralIncludes::expand(QString::fromLatin1(kBloomFinishFrag), QStringLiteral("bloom_finish.frag"), {})
+            ->source.toLatin1();
     QOpenGLShaderProgram *program =
-        rt.builtinProgram(QStringLiteral("procedural_finish"), kQuadVertexShader, frag.constData());
+        glow ? rt.builtinProgram(QStringLiteral("procedural_bloom_finish"), kQuadVertexShader, bloomFrag.constData())
+             : rt.builtinProgram(QStringLiteral("procedural_finish"), kQuadVertexShader, frag.constData());
     GlTarget out = program ? rt.acquireTarget(size.width(), size.height()) : GlTarget{};
     if (!out.isValid())
         return {};
     program->bind();
+    if (glow) {
+        program->setUniformValue("u_glow", 1);
+        program->setUniformValue("u_amount", output.bloom.amount);
+        filterLinear(gl, glow->texture());
+        gl->glActiveTexture(GL_TEXTURE1);
+        gl->glBindTexture(GL_TEXTURE_2D, glow->texture());
+        gl->glActiveTexture(GL_TEXTURE0);
+    }
     program->setUniformValue("u_taps", supersample ? 2.f : 1.f);
     program->setUniformValue("u_exposure", output.exposure);
     program->setUniformValue("u_tonemap", float(int(output.tonemap)));
@@ -1049,16 +1180,12 @@ GlTarget finished(GlRuntime &rt, QOpenGLExtraFunctions *gl, const GlTarget &sour
     program->setUniformValue("u_decode", linearLight && !storesLinear(rt, output) ? 1.f : 0.f);
     program->setUniformValue("u_encode", linearLight ? 1.f : 0.f);
     drawFullscreen(rt, gl, program, source, out);
+    if (glow) {
+        gl->glActiveTexture(GL_TEXTURE1);
+        gl->glBindTexture(GL_TEXTURE_2D, 0);
+        gl->glActiveTexture(GL_TEXTURE0);
+    }
     return out;
-}
-
-// Shaders sample "@main" between texels; pooled targets come with nearest filtering.
-void filterLinear(QOpenGLExtraFunctions *gl, GLuint texture)
-{
-    gl->glBindTexture(GL_TEXTURE_2D, texture);
-    gl->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-    gl->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    gl->glBindTexture(GL_TEXTURE_2D, 0);
 }
 
 GlTarget clearedTarget(GlRuntime &rt, QOpenGLExtraFunctions *gl, const QSize &size, bool floatColor)
@@ -1460,11 +1587,99 @@ GlTarget drawScene(GlRuntime &rt, QOpenGLExtraFunctions *gl, const SceneDraw &wh
     return out;
 }
 
+constexpr int kBloomLevels = 8;
+
+// The glow of scene:output bloom in `picture`, which stays the caller's: the widest level of the chain, at half
+// the canvas size. Invalid on failure.
+GlTarget bloomGlow(GlRuntime &rt, QOpenGLExtraFunctions *gl, const GlTarget &picture, const QSize &canvasSize,
+                   const ProceduralOutput &output)
+{
+    static const QByteArray downFrag =
+        ProceduralIncludes::expand(QString::fromLatin1(kBloomDownFrag), QStringLiteral("bloom_down.frag"), {})->source.toLatin1();
+    QOpenGLShaderProgram *down = rt.builtinProgram(QStringLiteral("procedural_bloom_down"), kQuadVertexShader, downFrag.constData());
+    QOpenGLShaderProgram *up = rt.builtinProgram(QStringLiteral("procedural_bloom_up"), kQuadVertexShader, kBloomUpFrag);
+    if (!down || !up)
+        return {};
+
+    // Level i is 2^(i+1) canvas px to the texel. The widest is chosen at about a quarter of the reach
+    // and the upsample spreads by the rest, so a canvas at half the size, as the preview draws it,
+    // takes the same levels less the finest one, with the same spread: preview and export glow alike.
+    const ProceduralOutput::Bloom &bloom = output.bloom;
+    const double reach = double(bloom.radius) * canvasSize.height();
+    const int wanted = std::clamp(int(std::ceil(std::log2(std::max(reach / 4.0, 1.0)))), 1, kBloomLevels);
+    std::array<QSize, kBloomLevels> sizes;
+    QSize size = canvasSize;
+    int count = 0;
+    while (count < wanted) {
+        size = QSize((size.width() + 1) / 2, (size.height() + 1) / 2);
+        if (count > 0 && std::min(size.width(), size.height()) < 2)
+            break;
+        sizes[size_t(count++)] = size;
+    }
+    const float spread = float(reach / (4.0 * std::exp2(count)));
+    // Each level is worth sqrt(2) times the finer one, the shares adding up to 1. A level's weight
+    // follows its size against the canvas, so the finest level, which the preview has no room for, is
+    // the only one it lacks: a few percent of the glow at the default radius.
+    float total = 0.f;
+    for (int i = 0; i < count; ++i)
+        total += std::exp2(0.5f * float(i));
+    const auto weight = [total](int level) { return std::exp2(0.5f * float(level)) / total; };
+    const bool linearLight = output.linear || output.tonemap == ProceduralOutput::Tonemap::Agx;
+    const bool decode = linearLight && !storesLinear(rt, output);
+
+    GlStateGuard guard(gl);
+    PassStateGuard passGuard(gl);
+    gl->glDisable(GL_BLEND);
+    gl->glDisable(GL_DEPTH_TEST);
+    gl->glDisable(GL_CULL_FACE);
+    std::array<GlTarget, kBloomLevels> chain;
+    const auto release = qScopeGuard([&] {
+        for (GlTarget &target : chain)
+            rt.releaseTarget(std::move(target));
+    });
+    for (int i = 0; i < count; ++i) {
+        const QSize &level = sizes[size_t(i)];
+        GlTarget &dest = chain[size_t(i)];
+        dest = rt.acquireTarget(level.width(), level.height(), false, picture.floatColor);
+        if (!dest.isValid())
+            return {};
+        const GlTarget &source = i ? chain[size_t(i - 1)] : picture;
+        filterLinear(gl, source.texture());
+        down->bind();
+        down->setUniformValue("u_step", QVector2D(0.5f / float(level.width()), 0.5f / float(level.height())));
+        down->setUniformValue("u_first", i ? 0.f : 1.f);
+        down->setUniformValue("u_decode", !i && decode ? 1.f : 0.f);
+        down->setUniformValue("u_threshold", bloom.threshold);
+        drawFullscreen(rt, gl, down, source, dest);
+    }
+    gl->glEnable(GL_BLEND);
+    gl->glBlendFuncSeparate(GL_ONE, GL_SRC_ALPHA, GL_ZERO, GL_ONE);
+    for (int i = count - 1; i > 0; --i) {
+        const GlTarget &coarse = chain[size_t(i)];
+        filterLinear(gl, coarse.texture());
+        up->bind();
+        up->setUniformValue("u_step", QVector2D(spread / float(coarse.width), spread / float(coarse.height)));
+        up->setUniformValue("u_coarse", i == count - 1 ? weight(i) : 1.f);
+        up->setUniformValue("u_fine", weight(i - 1));
+        drawFullscreen(rt, gl, up, coarse, chain[size_t(i - 1)]);
+    }
+
+    GlTarget out = std::move(chain[0]);
+    return out;
+}
+
 // scene:output and straight alpha, at canvas size.
 GlTarget finishPicture(GlRuntime &rt, QOpenGLExtraFunctions *gl, GlTarget &&picture, const QSize &canvasSize,
                        const ProceduralOutput &output)
 {
     const bool downsample = picture.width > canvasSize.width();
+    if (output.bloom.amount > 0.f) {
+        GlTarget glow = bloomGlow(rt, gl, picture, canvasSize, output);
+        GlTarget out = glow.isValid() ? finished(rt, gl, picture, canvasSize, downsample, output, &glow) : GlTarget{};
+        rt.releaseTarget(std::move(glow));
+        rt.releaseTarget(std::move(picture));
+        return out;
+    }
     if (output.hdr || output.tonemap != ProceduralOutput::Tonemap::None || output.exposure != 1.f) {
         GlTarget out = finished(rt, gl, picture, canvasSize, downsample, output);
         rt.releaseTarget(std::move(picture));

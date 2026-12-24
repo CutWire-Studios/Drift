@@ -19,6 +19,7 @@
 
 #include <QCryptographicHash>
 #include <QMatrix4x4>
+#include <QPainter>
 #include <QRegularExpression>
 #include <QTemporaryDir>
 
@@ -629,6 +630,43 @@ int brightness(const QImage &image, QPoint at)
     return c.red() + c.green() + c.blue();
 }
 
+// A square of `light` on a 320 x 180 canvas, in a linear scene with bloom.
+Stage bloomStage(float light, float amount, float threshold = 1.f, float radius = 0.5f, double scale = 1.0)
+{
+    Stage stage(QStringLiteral("world"), QSize(320, 180), scale);
+    stage.scene.output.hdr = stage.scene.output.linear = true;
+    stage.scene.output.bloom = {amount, threshold, radius};
+    stage.scene.meshes = {flat(rect(140, 70, 180, 110), {light, light * 0.5f, light * 0.25f, 1})};
+    return stage;
+}
+
+bool floatTargets()
+{
+    bool ok = false;
+    return gl::runtime().exec([&] { ok = gl::runtime().supportsFloatTargets(); }) && ok;
+}
+
+// The largest difference in a channel of two pictures premultiplied, and how many pixels are more than
+// `tolerance` apart.
+std::pair<int, int> premultipliedDifference(const QImage &a, const QImage &b, int tolerance)
+{
+    const QImage p = a.convertToFormat(QImage::Format_ARGB32_Premultiplied);
+    const QImage q = b.convertToFormat(QImage::Format_ARGB32_Premultiplied);
+    int largest = 0;
+    int count = 0;
+    for (int y = 0; y < p.height(); ++y) {
+        for (int x = 0; x < p.width(); ++x) {
+            const QRgb u = p.pixel(x, y);
+            const QRgb v = q.pixel(x, y);
+            const int d = std::max({std::abs(qRed(u) - qRed(v)), std::abs(qGreen(u) - qGreen(v)), std::abs(qBlue(u) - qBlue(v)),
+                                    std::abs(qAlpha(u) - qAlpha(v))});
+            largest = std::max(largest, d);
+            count += d > tolerance;
+        }
+    }
+    return {largest, count};
+}
+
 // A box in front of a wall at z = 40, whose shadow lands on (120, 45, 40) by the lights below.
 const QVector3D kShade(120, 45, 40);
 const QVector3D kLit(120, 75, 40);
@@ -837,6 +875,12 @@ private slots:
     void brokenSceneLightVariantFallsBack();
     void motionSamplesKeepTheirOwnLightSpace();
     void packageWithoutShaders();
+    void bloomOffChangesNothing();
+    void bloomGlows_data();
+    void bloomGlows();
+    void bloomFollowsTheMotionBlur();
+    void bloomAtHalfScale();
+    void bloomOnATransparentBackground();
 };
 
 void TestProceduralRender::init()
@@ -3087,6 +3131,142 @@ void TestProceduralRender::packageWithoutShaders()
     const int lit = brightness(picture, stage.pixel(kLit));
     QVERIFY2(lit * 2 > shade * 3 && shade > 20, qPrintable(QStringLiteral("lit %1, shade %2").arg(lit).arg(shade)));
 }
+
+void TestProceduralRender::bloomOffChangesNothing()
+{
+    // A glow keyed down to nothing, and its threshold and radius, leave the picture as it was.
+    const auto picture = [](const char *output) {
+        Stage stage;
+        play(stage, std::string(output) + " scene:add(geo.grid(60, 40):transform(mat.translate(80, 45, 0)), "
+                                          "'drift.unlit', {baseColor = {3, 1, 0.5, 1}})");
+        return stage.render().color;
+    };
+    const QImage plain = picture("scene:output{hdr = true, tonemap = 'aces'}");
+    QVERIFY(qAlpha(plain.pixel(80, 45)) == 255);
+    QVERIFY(picture("scene:output{tonemap = 'aces', bloom = {amount = 0, threshold = 0.1, radius = 1}}") == plain);
+
+    // A cached picture is redrawn when the glow changes.
+    const auto request = [](float amount, float threshold, float radius) {
+        ProceduralRequest r = bloomStage(4, amount, threshold, radius).finished();
+        auto hashed = std::make_shared<ProceduralScene>(*r.scene);
+        hashed->meshHashes = {proceduralMeshHash(*hashed->meshes[0].mesh)};
+        r.scene = std::move(hashed);
+        return r;
+    };
+    QVERIFY(procedural3d::sameDrawing(request(1, 1, 0.5f), request(1, 1, 0.5f)));
+    QVERIFY(!procedural3d::sameDrawing(request(1, 1, 0.5f), request(0.5f, 1, 0.5f)));
+    QVERIFY(!procedural3d::sameDrawing(request(1, 1, 0.5f), request(1, 2, 0.5f)));
+    QVERIFY(!procedural3d::sameDrawing(request(1, 1, 0.5f), request(1, 1, 0.25f)));
+}
+
+void TestProceduralRender::bloomGlows_data()
+{
+    QTest::addColumn<bool>("floats");
+    QTest::newRow("float targets") << true;
+    QTest::newRow("rgba8") << false;
+}
+
+void TestProceduralRender::bloomGlows()
+{
+    QFETCH(bool, floats);
+    if (floats && !floatTargets())
+        QSKIP("no float targets");
+    gl::runtime().exec([&] { gl::runtime().setFloatTargetsDisabledForTest(!floats); });
+    const auto restore = qScopeGuard([] { gl::runtime().exec([] { gl::runtime().setFloatTargetsDisabledForTest(false); }); });
+
+    const QPoint inside(160, 90);
+    const QPoint near(190, 90); // 10 px right of the square
+    const QPoint wide(230, 90);
+    const QImage plain = bloomStage(4, 0).render().color;
+    QCOMPARE(qAlpha(plain.pixel(near)), 0);
+    VERIFY_PIXEL(plain, inside, 255, 255, 255, 255);
+    if (floats) {
+        const QImage glow = bloomStage(4, 1).render().color;
+        const QColor c = glow.pixelColor(near);
+        QVERIFY2(c.alpha() > 60, qPrintable(QStringLiteral("alpha %1").arg(c.alpha())));
+        // The colour of the square, which is brightest in red.
+        QVERIFY2(c.red() > c.green() && c.green() > c.blue(), qPrintable(c.name(QColor::HexArgb)));
+        QVERIFY(qAlpha(glow.pixel(5, 5)) <= 2);
+        VERIFY_PIXEL(glow, inside, 255, 255, 255, 255);
+        // Nothing above the threshold, nothing glows; a wider radius reaches further.
+        QVERIFY(differing(bloomStage(4, 1, 8).render().color, plain, 1) == 0);
+        const int narrow = qAlpha(bloomStage(4, 1, 1, 0.1f).render().color.pixel(wide));
+        const int broad = qAlpha(bloomStage(4, 1, 1, 1.f).render().color.pixel(wide));
+        QVERIFY2(broad > narrow + 20, qPrintable(QStringLiteral("%1 %2").arg(narrow).arg(broad)));
+        QVERIFY(qAlpha(bloomStage(4, 2).render().color.pixel(near)) > c.alpha());
+    } else {
+        // Eight bits clip the square at 1, which a threshold of 2 keeps out and one of 0.5 lets through.
+        QVERIFY(differing(bloomStage(4, 1, 2).render().color, plain, 1) == 0);
+        const QImage glow = bloomStage(4, 1, 0.5f).render().color;
+        QVERIFY2(qAlpha(glow.pixel(near)) > 40, qPrintable(QStringLiteral("alpha %1").arg(qAlpha(glow.pixel(near)))));
+        QVERIFY(qAlpha(glow.pixel(5, 5)) <= 2);
+    }
+}
+
+void TestProceduralRender::bloomFollowsTheMotionBlur()
+{
+    if (!floatTargets())
+        QSKIP("no float targets");
+    // A light of 8 for a quarter of the shutter is a steady 2: past a threshold of 1, but not of 4.
+    const auto blurred = [](float threshold) {
+        std::vector<Stage> samples;
+        for (int i = 0; i < 4; ++i)
+            samples.push_back(bloomStage(i == 1 ? 8.f : 0.f, 1, threshold));
+        return renderMotion(samples[2], samples).color;
+    };
+    const QPoint near(190, 90);
+    QVERIFY2(qAlpha(blurred(4).pixel(near)) <= 1, qPrintable(QString::number(qAlpha(blurred(4).pixel(near)))));
+    QVERIFY2(qAlpha(blurred(1).pixel(near)) > 30, qPrintable(QString::number(qAlpha(blurred(1).pixel(near)))));
+}
+
+void TestProceduralRender::bloomAtHalfScale()
+{
+    if (!floatTargets())
+        QSKIP("no float targets");
+    // The preview draws at half the size. Its glow has to be the export's, scaled down.
+    const auto shot = [](float radius, double scale) {
+        Stage stage(QStringLiteral("world"), QSize(640, 360), scale);
+        stage.scene.output.hdr = stage.scene.output.linear = true;
+        stage.scene.output.bloom = {1.f, 1.f, radius};
+        stage.scene.meshes = {flat(rect(280, 140, 360, 220), {4, 2, 1, 1}), flat(rect(60, 60, 70, 70), {2, 4, 8, 1})};
+        return stage.render().color;
+    };
+    const QImage half = shot(0.5f, 0.5);
+    QCOMPARE(half.size(), QSize(320, 180));
+    const QImage full = shot(0.5f, 1.0).convertToFormat(QImage::Format_ARGB32_Premultiplied)
+                            .scaled(half.size(), Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+    const auto [largest, count] = premultipliedDifference(full, half, 6);
+    qInfo("half against full: largest %d, %d pixels over 6", largest, count);
+    // What is left is mostly the edges of the shapes, drawn at another size.
+    QVERIFY2(largest <= 32 && count < half.width() * half.height() / 200,
+             qPrintable(QStringLiteral("largest %1, %2 pixels").arg(largest).arg(count)));
+    // Not a tolerance that anything passes: another radius is far outside it.
+    const auto [otherLargest, otherCount] = premultipliedDifference(shot(0.25f, 0.5), half, 6);
+    QVERIFY2(otherLargest > 40 && otherCount > 50 * count,
+             qPrintable(QStringLiteral("largest %1, %2 pixels").arg(otherLargest).arg(otherCount)));
+}
+
+void TestProceduralRender::bloomOnATransparentBackground()
+{
+    if (!floatTargets())
+        QSKIP("no float targets");
+    // Past the silhouette the glow covers as much as it is bright, so over black it is the scene on black.
+    Stage clear = bloomStage(4, 1.5f);
+    Stage onBlack = clear;
+    onBlack.scene.meshes.insert(onBlack.scene.meshes.begin(), flat(rect(-200, -200, 520, 380, 50), {0, 0, 0, 1}));
+    const QImage glow = clear.render().color;
+    const QImage black = onBlack.render().color;
+    QCOMPARE(qAlpha(black.pixel(5, 5)), 255);
+    QVERIFY(qAlpha(glow.pixel(190, 90)) > 60 && qAlpha(glow.pixel(190, 90)) < 255);
+    QVERIFY(qAlpha(glow.pixel(5, 5)) <= 2);
+    QCOMPARE(qAlpha(glow.pixel(160, 90)), 255);
+    QImage over(glow.size(), QImage::Format_ARGB32_Premultiplied);
+    over.fill(Qt::black);
+    QPainter(&over).drawImage(0, 0, glow);
+    const auto [largest, count] = premultipliedDifference(over, black, 3);
+    QVERIFY2(count == 0, qPrintable(QStringLiteral("largest %1, %2 pixels").arg(largest).arg(count)));
+}
+
 
 QTEST_MAIN(TestProceduralRender)
 #include "tst_proceduralrender.moc"
