@@ -821,6 +821,36 @@
       ]
     },
     {
+      "id": "environment-rig",
+      "target": "panel:properties.environment#environment-rig",
+      "context": "EnvironmentInspector",
+      "source": "Environment surroundings",
+      "keywords": "3d light rig studio sunset ambient reflection hdri hdr panorama",
+      "needs": [
+        "adj:environment"
+      ]
+    },
+    {
+      "id": "environment-intensity",
+      "target": "panel:properties.environment#environment-intensity",
+      "context": "EnvironmentInspector",
+      "source": "Environment intensity",
+      "keywords": "3d brightness strength ambient",
+      "needs": [
+        "adj:environment"
+      ]
+    },
+    {
+      "id": "environment-rotation",
+      "target": "panel:properties.environment#environment-rotation",
+      "context": "EnvironmentInspector",
+      "source": "Environment rotation",
+      "keywords": "3d turn spin direction",
+      "needs": [
+        "adj:environment"
+      ]
+    },
+    {
       "id": "general-clip-name",
       "target": "panel:properties.general#general-clip-name",
       "context": "GeneralInspector",
@@ -2616,6 +2646,14 @@
       "source": "Light",
       "needs": [
         "adj:light"
+      ]
+    },
+    {
+      "id": "environment",
+      "context": "PropertiesPanel",
+      "source": "Environment",
+      "needs": [
+        "adj:environment"
       ]
     },
     {
