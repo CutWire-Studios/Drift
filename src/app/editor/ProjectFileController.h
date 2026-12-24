@@ -417,6 +417,7 @@ signals:
     // family / clips (names of the clips that use it), for MissingFontsDialog. Not blocking: the
     // project renders with a fallback face meanwhile.
     void missingFonts(const QVariantList &fonts);
+    void missingMediaDetected(int count);
     // Terminal result of loadProject()/loadProjectJson()/restoreAutosave(): exactly one per call that
     // reaches a load generation still current when it finishes. A bundle with embedded
     // media raises the "Unpacking project media…" lastMessage first and this only once

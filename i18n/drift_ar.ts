@@ -20557,6 +20557,22 @@
         <translation>المسار مقفل</translation>
     </message>
     <message>
+        <source>Selected path is not a folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The media bin isn&apos;t available. Nothing was relinked</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Relink missing media</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A locked track holds a clip using these files; unlock it and try again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Sub-clip added</source>
         <translation>تمت إضافة مقطع فرعي</translation>
     </message>
@@ -24785,12 +24801,8 @@ If playback stutters, try another.</source>
         <translation>إزالة الأصول غير المستخدمة…</translation>
     </message>
     <message>
-        <source>Relink folder…</source>
-        <translation>إعادة ربط المجلد…</translation>
-    </message>
-    <message>
-        <source>Search folder for missing media…</source>
-        <translation>البحث في مجلد عن الوسائط المفقودة…</translation>
+        <source>Relink missing media…</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -26347,6 +26359,157 @@ If playback stutters, try another.</source>
     <message>
         <source>Auto-saved: %1</source>
         <translation>تم الحفظ تلقائيًا: %1</translation>
+    </message>
+</context>
+<context>
+    <name>RelinkMediaDialog</name>
+    <message>
+        <source>Relink missing media</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Keep offline</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>Relinked %n file(s), %1 still missing</source>
+        <translation type="unfinished">
+            <numerusform>تمت إعادة ربط %n ملف، ولا يزال %1 مفقودًا</numerusform>
+            <numerusform>تمت إعادة ربط %n ملف، ولا يزال %1 مفقودًا</numerusform>
+            <numerusform>تمت إعادة ربط %n ملفين، ولا يزال %1 مفقودًا</numerusform>
+            <numerusform>تمت إعادة ربط %n ملفات، ولا يزال %1 مفقودًا</numerusform>
+            <numerusform>تمت إعادة ربط %n ملفًا، ولا يزال %1 مفقودًا</numerusform>
+            <numerusform>تمت إعادة ربط %n ملف، ولا يزال %1 مفقودًا</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Relinked %n file(s)</source>
+        <translation type="unfinished">
+            <numerusform>تمت إعادة ربط %n ملف</numerusform>
+            <numerusform>تمت إعادة ربط %n ملف</numerusform>
+            <numerusform>تمت إعادة ربط %n ملفين</numerusform>
+            <numerusform>تمت إعادة ربط %n ملفات</numerusform>
+            <numerusform>تمت إعادة ربط %n ملفًا</numerusform>
+            <numerusform>تمت إعادة ربط %n ملف</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Search folder…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Search a folder and its subfolders recursively for missing media</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Search folder for missing media</source>
+        <translation type="unfinished">البحث في مجلد عن الوسائط المفقودة</translation>
+    </message>
+    <message>
+        <source>Prefix remap</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Replace an old drive or folder prefix across all missing files</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Match transcoded</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Match files with the same name but a different media extension (e.g. .avi to .mov)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Ignore size</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Allow matches whose file size differs from the original</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Old folder (e.g. D:/Footage)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>New folder (e.g. /mnt/Jellyfish/Footage)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Browse…</source>
+        <translation type="unfinished">استعراض…</translation>
+    </message>
+    <message>
+        <source>New folder</source>
+        <translation type="unfinished">مجلد جديد</translation>
+    </message>
+    <message>
+        <source>Match</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Scanning… %1 files checked, %2 matched</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation type="unfinished">إلغاء</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n missing</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>%1 ready to relink</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>All project media is online.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Select match…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clear match</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Not found</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Locate file manually (also checks sibling files in the same folder)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Locate %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>Relink %n file(s)</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Relink</source>
+        <translation type="unfinished">إعادة الربط</translation>
     </message>
 </context>
 <context>

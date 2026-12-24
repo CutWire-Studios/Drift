@@ -79,6 +79,7 @@ AppWindow {
     function openMulticam(): void {}
     function openPasteAttributes(): void {}
     function openProjectProperties(): void {}
+    function openRelinkMediaDialog(): void {}
     function openRestore(track: int, clip: int): void {}
     function openRestoreAsset(assetId: string): void {}
     function openSegmentation(track: int, clip: int, startSeconds: real, durationSeconds: real): void {}

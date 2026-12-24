@@ -1644,6 +1644,8 @@ void ProjectFileController::finishLoad(int generation, const QUrl &url,
             relinked);
         m_app->setLastMessage(message, missing > 0 ? QStringLiteral("warning") : QStringLiteral("success"));
         reportMissingFonts({});
+        if (missing > 0 && !m_isolatedSession)
+            emit missingMediaDetected(missing);
         finishProjectLoad(true, message);
         return;
     }
@@ -1696,6 +1698,8 @@ void ProjectFileController::finishLoad(int generation, const QUrl &url,
     m_app->setLastMessage(message, missing > 0 ? QStringLiteral("warning") : QStringLiteral("success"));
     reportMissingAddons(bundle.addons);
     reportMissingFonts(bundle.addons);
+    if (missing > 0 && !m_isolatedSession)
+        emit missingMediaDetected(missing);
     finishProjectLoad(true, message);
 }
 
