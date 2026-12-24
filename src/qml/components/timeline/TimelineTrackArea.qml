@@ -194,7 +194,7 @@ Item {
     // The clip was selected by the press that asked for this, which already gave it an overlay.
     function openContextMenu(clipIndex) {
         for (let i = 0; i < overlays.count; i++) {
-            const item = overlays.itemAt(i)
+            const item = overlays.itemAt(i) as TimelineClipItem
             if (item && item.clipIndex === clipIndex) {
                 item.openContextMenu()
                 return
@@ -212,8 +212,9 @@ Item {
     function openKeyframeMenu(clipIndex, seconds) {
         keyMenuClip = clipIndex
         keyMenuSeconds = seconds
-        if (keyframeMenuLoader.item) {
-            keyframeMenuLoader.item.openFor(clipIndex, seconds)
+        const menu = keyframeMenuLoader.item as TimelineKeyframeMenu
+        if (menu) {
+            menu.openFor(clipIndex, seconds)
             return
         }
         keyframeMenuLoader.active = true
@@ -231,7 +232,7 @@ Item {
                 onUnloadRequested: Qt.callLater(function() { keyframeMenuLoader.active = false })
             }
         }
-        onLoaded: item.openFor(area.keyMenuClip, area.keyMenuSeconds)
+        onLoaded: (item as TimelineKeyframeMenu).openFor(area.keyMenuClip, area.keyMenuSeconds)
     }
 
     Repeater {

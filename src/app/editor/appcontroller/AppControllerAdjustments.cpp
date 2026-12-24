@@ -1308,7 +1308,7 @@ CameraState AppController::cameraStateAt(double seconds, int trackIndex, int cli
         if (trackIndex >= 0 && !tracks.at(trackIndex).hidden) {
             for (int c = 0; c < tracks.at(trackIndex).clips.size(); ++c) {
                 const drift::Clip &clip = tracks.at(trackIndex).clips.at(c);
-                if (drift::isCameraClip(clip) && clip.containsTime(timeUs)) {
+                if (drift::isCameraClip(clip) && clip.activeAt(timeUs)) {
                     found = &clip;
                     clipIndex = c;
                     break;

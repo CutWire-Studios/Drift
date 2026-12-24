@@ -120,7 +120,9 @@ vec3 driftLoad(vec3 stored)
         float nh = max(dot(n, h), 0.0);
         float spread = nh * nh * (a2 - 1.0) + 1.0;
         float visible = 0.5 / (nl * sqrt(nv * nv * (1.0 - a2) + a2) + nv * sqrt(nl * nl * (1.0 - a2) + a2));
-        vec3 fresnel = f0 + (1.0 - f0) * pow(1.0 - max(dot(v, h), 0.0), 5.0);
+        // The dot can round to above 1 with the light straight behind the viewer, and pow() of a negative
+        // number leaves a black dot.
+        vec3 fresnel = f0 + (1.0 - f0) * pow(1.0 - clamp(dot(v, h), 0.0, 1.0), 5.0);
         specular += light * fresnel * (a2 / (spread * spread) * visible);
         diffuse += light * (1.0 - fresnel);
 )"
@@ -201,9 +203,7 @@ void driftSceneLights(vec3 worldPos, vec3 n, vec3 v, vec3 f0, float roughness, i
 {
     vec3 at = (u_driftSceneToLights * vec4(worldPos, 1.0)).xyz;
     n = normalize(u_driftSceneNormal * n);
-    // Just short of 1: with the light straight behind the viewer dot(v, h) can round to above 1, and the
-    // pow() of a negative number leaves a black dot.
-    v = normalize(mat3(u_driftSceneToLights) * v) * 0.99999;
+    v = normalize(mat3(u_driftSceneToLights) * v);
 )" DRIFT_GGX_SETUP R"(    for (int i = 0; i < 8; ++i) {
         if (i >= u_driftSceneLightCount)
             break;

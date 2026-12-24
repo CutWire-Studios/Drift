@@ -1689,7 +1689,7 @@ int AppController::timelineOverviewLaneCount() const
     return lanes;
 }
 
-QObject *AppController::clipsModel(int trackIndex) const
+TimelineClipsModel *AppController::clipsModel(int trackIndex) const
 {
     if (trackIndex < 0)
         return nullptr;

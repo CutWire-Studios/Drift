@@ -197,7 +197,7 @@ Item {
         function refresh() {
             const wanted = lazy.shown || grace.running
             if (wanted && !lazy._item) {
-                const inner = lazy.panel.createObject(lazy, lazy.props)
+                const inner = lazy.panel.createObject(lazy, lazy.props) as Item
                 inner.anchors.fill = lazy
                 if ("shown" in inner)
                     inner.shown = Qt.binding(() => lazy.shown)

@@ -830,6 +830,7 @@ private slots:
     void lightingIncludeIsUnchangedWithoutSceneLights();
     void sceneLightsShineAsTheScripts_data();
     void sceneLightsShineAsTheScripts();
+    void lightsBehindTheViewerLeaveNoHoles();
     void sceneLightVariantsAreCompiledOnDemand();
     void environmentClipReplacesTheScripts();
     void environmentAverageMatchesTheRigs();
@@ -2754,10 +2755,11 @@ void TestProceduralRender::lightingIncludeIsUnchangedWithoutSceneLights()
                                            QRegularExpression::DotMatchesEverythingOption);
     QCOMPARE(source.count(blocks), 5);
     source.remove(blocks);
-    // What the include was before scene lights existed. A clip no Light clip reaches must keep its picture
+    // What the include was before scene lights existed, but for the clamp that keeps the highlight from
+    // turning into NaN (lightsBehindTheViewerLeaveNoHoles). A clip no Light clip reaches must keep its picture
     // to the bit, so a change that alters this text is a change to every released 3D scene.
     QCOMPARE(QCryptographicHash::hash(source.toUtf8(), QCryptographicHash::Sha256).toHex(),
-             QByteArray("806e91d6ae1af397e5a8963da03a73336d704644d316cb6bed48636e6e879333"));
+             QByteArray("8e63b58a29841feef47222ef671a98f620c491b11ec16c8ff3f547b813af658d"));
 }
 
 void TestProceduralRender::sceneLightsShineAsTheScripts_data()
@@ -2820,6 +2822,32 @@ void TestProceduralRender::sceneLightsShineAsTheScripts()
         out.lights[0].color = {};
         QVERIFY(matches(renderLit(withScript({own}), out, SceneLighting::Add), withScript({own}).render().color));
     }
+}
+
+// With a light where the viewer is, dot(v, h) is 1 but for rounding, and a little above it is a pixel of NaN.
+void TestProceduralRender::lightsBehindTheViewerLeaveNoHoles()
+{
+    Stage stage;
+    play(stage, "scene:environment{intensity = 0}\n"
+                "scene:add(geo.grid(400, 400):transform(mat.translate(80, 45, 0)), 'drift.pbr', {roughness = 0.5})\n"
+                "scene:add(geo.sphere(30, 48, 24):transform(mat.translate(80, 45, -40)), 'drift.pbr', {roughness = 0.5})");
+    const QVector3D eye = stage.eye();
+    ProceduralLight light;
+    light.pos = {eye.x(), eye.y(), eye.z()};
+    light.intensity = 0.5f;
+    const auto holes = [](const QImage &image) {
+        int count = 0;
+        for (int y = 0; y < image.height(); ++y) {
+            for (int x = 0; x < image.width(); ++x)
+                count += image.pixelColor(x, y).red() < 40;
+        }
+        return count;
+    };
+    SceneLights lights;
+    lights.lights.append(sceneLight(light));
+    QCOMPARE(holes(renderLit(stage, lights, SceneLighting::Replace)), 0);
+    stage.scene.lights = {light};
+    QCOMPARE(holes(stage.render().color), 0);
 }
 
 void TestProceduralRender::sceneLightVariantsAreCompiledOnDemand()

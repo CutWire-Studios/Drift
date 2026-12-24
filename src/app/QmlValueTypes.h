@@ -1676,6 +1676,13 @@ struct ProceduralLiveShaderQml
     QML_VALUE_TYPE(proceduralLiveShader)
 };
 
+struct ProceduralAssetRowQml
+{
+    Q_GADGET
+    QML_FOREIGN(ProceduralAssetRow)
+    QML_VALUE_TYPE(proceduralAssetRow)
+};
+
 struct ProceduralLiveReportQml
 {
     Q_GADGET

@@ -96,7 +96,7 @@ QtObject {
     readonly property string monoFontFamily: ThemeManager.monoFontFamily
 
     // --- Light/dark mode: follows the OS until the user picks a side -----------
-    // Qt.styleHints.colorScheme is live-updated by the platform theme (Qt 6.5+).
+    // Application.styleHints.colorScheme is live-updated by the platform theme (Qt 6.5+).
     // Once toggled, the choice lives in QSettings via EditorState.preferences and survives
     // restarts; it is app-wide, not stored per project.
     //
@@ -104,7 +104,7 @@ QtObject {
     // ThemeManager.effectiveVariant and must not be written back by setVariant, or the
     // two sides chase each other. The toggle records the requested side and selects
     // the system theme, which is what actually loads a built-in.
-    readonly property bool systemPrefersDark: Qt.styleHints.colorScheme !== Qt.Light
+    readonly property bool systemPrefersDark: Application.styleHints.colorScheme !== Qt.Light
     // Single-variant user themes report their own side. A pinned built-in does
     // too: setVariant will not unpin it, and the header checkmarks read darkMode.
     // Selection "system" follows the appearance preference, otherwise the OS.

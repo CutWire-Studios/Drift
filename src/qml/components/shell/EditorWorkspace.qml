@@ -112,7 +112,7 @@ Column {
                 workspaceId: root.effectiveId,
                 windowId: entry.id,
                 entry: entry
-            })
+            }) as WorkspaceWindow
             win.closedByUser.connect(root._windowClosed)
             win.build()
             opened.push(win)

@@ -3945,6 +3945,10 @@ void CoreTest::cameraLayerRoundTripsAndNormalizes()
     drift::Project hidden = loaded;
     hidden.tracks()[0].hidden = true;
     QVERIFY(drift::cameraClipAt(hidden.tracks(), 0) == nullptr);
+    // So is a disabled clip.
+    drift::Project disabled = loaded;
+    disabled.tracks()[0].clips[0].enabled = false;
+    QVERIFY(drift::cameraClipAt(disabled.tracks(), 0) == nullptr);
 
     // Two camera tracks collapse to one, keeping every clip.
     drift::Project doubled = loaded;
