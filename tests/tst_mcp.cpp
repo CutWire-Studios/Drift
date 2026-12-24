@@ -242,6 +242,7 @@ private slots:
     void validateRejectsWrongType();
     void setTransformWrites3dPose();
     void sceneLightOps();
+    void environmentOps();
     void lightLookAtOp();
     void sceneLightingOnClips();
     void setTransformIgnoreCamera();
@@ -552,8 +553,8 @@ void McpTest::catalogOpsIncludeWhen()
     const qsizetype compactSize = QJsonDocument(compact).toJson(QJsonDocument::Compact).size();
     // Raise for the bake ops, new_timeline/close_timeline, get/set_teleprompter, use_as_mask/convert_clip_to_mask,
     // slip_clip, mask_faces, the capture ops, the generator and text script ops, title templates, the beat-sync ops,
-    // set_clip_preserve_pitch, the chapter ops, the media repair and voice isolation ops, accept_scene_code, the scene graph ops and the scene light ops.
-    QVERIFY2(compactSize < 31300, qPrintable(QString::number(compactSize)));
+    // set_clip_preserve_pitch, the chapter ops, the media repair and voice isolation ops, accept_scene_code, the scene graph ops, the scene light ops and the environment ops.
+    QVERIFY2(compactSize < 31400, qPrintable(QString::number(compactSize)));
     const qsizetype briefSize = QJsonDocument(drift::mcp::catalogPayload({.brief = true, .guide = {}, .endpoints = {}}))
                                     .toJson(QJsonDocument::Compact).size();
     QVERIFY2(briefSize < 15000, qPrintable(QString::number(briefSize))); // raise for the bake, animation, timeline, teleprompter, mask, generator, text script, title template, beat-sync, preserve pitch, chapter, repair, voice isolation and playhead keyframe ops
@@ -13445,6 +13446,75 @@ void McpTest::sceneLightOps()
     QVERIFY(last.value(QStringLiteral("over_limit")).toBool());
     QCOMPARE(last.value(QStringLiteral("warnings")).toArray().size(), 1);
     QVERIFY(call("get_scene_lights", {{QStringLiteral("at"), 9000}}).value(QStringLiteral("lights")).toArray().isEmpty());
+}
+
+void McpTest::environmentOps()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    drift::mcp::McpDispatcher dispatcher(&state);
+    const auto call = [&](const char *tool, const QJsonObject &args) {
+        return dispatcher.applyOne(QString::fromLatin1(tool), args);
+    };
+    const auto errorOf = [&](const char *tool, const QJsonObject &args) {
+        return call(tool, args).value(QStringLiteral("error")).toString();
+    };
+    const QString badArgs = QStringLiteral("bad_args");
+    const QString model = addTextClip(dispatcher);
+    const auto stored = [&](const QString &id) -> drift::Clip & {
+        const QPair<int, int> loc = state.mcp()->locateClip(id);
+        return state.project()->tracks()[loc.first].clips[loc.second];
+    };
+    stored(model).type = drift::ClipType::Model3d;
+
+    const qsizetype trackCount = state.project()->tracks().size();
+    QCOMPARE(errorOf("add_environment", {{QStringLiteral("rig"), QStringLiteral("moon")}}), badArgs);
+    QCOMPARE(errorOf("add_environment", {{QStringLiteral("intensity"), -1}}), badArgs);
+    QCOMPARE(errorOf("add_environment", {{QStringLiteral("at"), -1}}), badArgs);
+    QCOMPARE(errorOf("add_environment", {{QStringLiteral("color"), QStringLiteral("#ffffff")}}), badArgs);
+    QCOMPARE(state.project()->tracks().size(), trackCount);
+
+    const qsizetype depth = state.undoHistory().size();
+    const QJsonObject added = call("add_environment", {{QStringLiteral("rig"), QStringLiteral("threePoint")},
+                                                       {QStringLiteral("name"), QStringLiteral("Room")},
+                                                       {QStringLiteral("intensity"), 1.5},
+                                                       {QStringLiteral("rotation"), -40}});
+    QVERIFY2(added.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(added).toJson(QJsonDocument::Compact)));
+    QCOMPARE(added.value(QStringLiteral("ignoring")).toArray(), QJsonArray{model});
+    QCOMPARE(added.value(QStringLiteral("environment")).toObject(),
+             (QJsonObject{{QStringLiteral("rig"), QStringLiteral("threePoint")}, {QStringLiteral("intensity"), 1.5},
+                          {QStringLiteral("rotation"), -40.0}}));
+    QCOMPARE(state.undoHistory().size(), depth + 1);
+    const QString id = added.value(QStringLiteral("clip")).toString();
+    QVERIFY(drift::isEnvironmentClip(stored(id)));
+    QCOMPARE(stored(id).name, QStringLiteral("Room"));
+
+    const QJsonObject set = call("set_environment", {{QStringLiteral("clip"), id}, {QStringLiteral("rig"), QStringLiteral("even")}});
+    QVERIFY(set.value(QStringLiteral("ok")).toBool());
+    QCOMPARE(set.value(QStringLiteral("environment")).toObject().value(QStringLiteral("rig")).toString(), QStringLiteral("even"));
+    QCOMPARE(set.value(QStringLiteral("environment")).toObject().value(QStringLiteral("rotation")).toDouble(), -40.0);
+    QCOMPARE(state.undoHistory().size(), depth + 2);
+    QCOMPARE(errorOf("set_environment", {{QStringLiteral("clip"), id}}), badArgs);
+    QCOMPARE(errorOf("set_environment", {{QStringLiteral("clip"), id}, {QStringLiteral("intensity"), 1000}}), badArgs);
+    QCOMPARE(errorOf("set_environment", {{QStringLiteral("clip"), model}, {QStringLiteral("rotation"), 1}}), QStringLiteral("type_mismatch"));
+    QCOMPARE(errorOf("set_environment", {{QStringLiteral("clip"), QStringLiteral("missing")}, {QStringLiteral("rotation"), 1}}),
+             QStringLiteral("not_found"));
+    QCOMPARE(errorOf("set_light", {{QStringLiteral("clip"), id}, {QStringLiteral("intensity"), 1}}), QStringLiteral("type_mismatch"));
+
+    // The rotation is a keyframe property like any other, and is read as it is at a time.
+    for (const auto &[at, value] : {std::pair{0.0, 0.0}, std::pair{2.0, 90.0}}) {
+        QVERIFY(call("set_keyframe", {{QStringLiteral("clip"), id}, {QStringLiteral("prop"), QStringLiteral("environmentRotation")},
+                                      {QStringLiteral("at"), at}, {QStringLiteral("value"), value}})
+                    .value(QStringLiteral("ok")).toBool());
+    }
+    const QJsonObject scene = call("get_scene_lights", {{QStringLiteral("at"), 1.0}});
+    QVERIFY(scene.value(QStringLiteral("lights")).toArray().isEmpty());
+    const QJsonObject on = scene.value(QStringLiteral("environment")).toObject();
+    QCOMPARE(on.value(QStringLiteral("clip")).toString(), id);
+    QCOMPARE(on.value(QStringLiteral("rotation")).toDouble(), 45.0);
+    QVERIFY(!call("get_scene_lights", {{QStringLiteral("at"), 9000}}).contains(QStringLiteral("environment")));
+    const QJsonObject inspected = dispatcher.inspect({{QStringLiteral("clip"), id}, {QStringLiteral("detail"), true}});
+    QVERIFY(QJsonDocument(inspected).toJson().contains("\"rig\": \"even\""));
 }
 
 void McpTest::lightLookAtOp()

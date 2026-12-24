@@ -1016,6 +1016,78 @@ QJsonObject McpDispatcher::opLightLookAt(const LightLookAtArgs &args)
                {QStringLiteral("light"), mcp->lightState(ref.track, ref.clip, at)}});
 }
 
+template <typename Args>
+QJsonObject McpDispatcher::writeEnvironment(const ClipRef &environment, const Args &args, double at,
+                                            const QString &undoText)
+{
+    QVariantMap values;
+    if (args.intensity)
+        values.insert(QStringLiteral("lightIntensity"), *args.intensity);
+    if (args.rotation)
+        values.insert(QStringLiteral("environmentRotation"), *args.rotation);
+    McpController *mcp = m_controller->mcp();
+    mcp->beginBatch();
+    // First, because it refuses before it writes anything.
+    if (!values.isEmpty()) {
+        if (const auto set = mcp->setClipCanvas(environment.track, environment.clip, values, at); !set) {
+            mcp->endBatch(undoText, false);
+            return err("bad_args", set.error().isEmpty() ? QStringLiteral("Environment change refused") : set.error());
+        }
+    }
+    if (args.rig) {
+        static constexpr const char *kRigs[] = {"even", "studio", "threePoint", "sunset"};
+        m_controller->setEnvironmentRig(environment.track, environment.clip,
+                                        QString::fromLatin1(kRigs[int(*args.rig)]));
+    }
+    mcp->endBatch(undoText, mcp->batchChangedProject());
+    return {};
+}
+
+QJsonObject McpDispatcher::opAddEnvironment(const AddEnvironmentArgs &args)
+{
+    const double at = args.at.value_or(0.0);
+    if (at < 0.0)
+        return err("bad_args", QStringLiteral("at must be >= 0 timeline seconds"));
+    const QString undoText = QStringLiteral("Add environment");
+    m_controller->mcp()->beginBatch();
+    const QString id = m_controller->addEnvironment(at, args.dur.value_or(-1.0));
+    const ClipRefArgs clipArgs{.clip = id, .track = {}, .index = {}};
+    const ClipRef ref = resolveClip(clipArgs);
+    if (args.name)
+        m_controller->setClipName(ref.track, ref.clip, *args.name);
+    const QJsonObject bad = writeEnvironment(ref, args, at, undoText);
+    m_controller->mcp()->endBatch(undoText, true);
+    if (!bad.isEmpty())
+        return bad;
+    return ok({{QStringLiteral("clip"), id},
+               {QStringLiteral("track"), ref.track},
+               {QStringLiteral("index"), ref.clip},
+               {QStringLiteral("environment"), m_controller->mcp()->environmentState(ref.track, ref.clip, at)},
+               {QStringLiteral("ignoring"),
+                QJsonArray::fromStringList(m_controller->clipsIgnoringLight(ref.track, ref.clip))}});
+}
+
+QJsonObject McpDispatcher::opSetEnvironment(const SetEnvironmentArgs &args)
+{
+    const ClipRefArgs clipArgs = clipRef(args);
+    const ClipRef ref = resolveClip(clipArgs);
+    if (!ref.valid())
+        return clipRefError(clipArgs);
+    if (!drift::isEnvironmentClip(m_controller->project()->tracks().at(ref.track).clips.at(ref.clip)))
+        return err("type_mismatch", QStringLiteral("%1 is not an environment clip; add_environment makes one").arg(ref.id));
+    if (!args.rig && !args.intensity && !args.rotation)
+        return err("bad_args", QStringLiteral("No environment fields"));
+    const double at = args.at.value_or(m_controller->playheadSeconds());
+    if (at < 0.0)
+        return err("bad_args", QStringLiteral("at must be >= 0 timeline seconds"));
+    if (const QJsonObject bad = writeEnvironment(ref, args, at, QStringLiteral("Set environment")); !bad.isEmpty())
+        return bad;
+    return ok({{QStringLiteral("clip"), ref.id},
+               {QStringLiteral("track"), ref.track},
+               {QStringLiteral("index"), ref.clip},
+               {QStringLiteral("environment"), m_controller->mcp()->environmentState(ref.track, ref.clip, at)}});
+}
+
 QJsonObject McpDispatcher::opGetSceneLights(const GetSceneLightsArgs &args) const
 {
     const double at = args.at.value_or(m_controller->playheadSeconds());
@@ -1037,11 +1109,23 @@ QJsonObject McpDispatcher::opGetSceneLights(const GetSceneLightsArgs &args) cons
             row.insert(QStringLiteral("parented"), parented);
         lights.append(row);
     }
-    return ok({{QStringLiteral("at"), at},
-               {QStringLiteral("lights"), lights},
-               {QStringLiteral("limits"), QJsonObject{{QStringLiteral("lights"), drift::kMaxSceneLights},
-                                                      {QStringLiteral("shadows"), drift::kMaxSceneShadows}}},
-               {QStringLiteral("shadow_note"), QString::fromLatin1(kSceneShadowNote)}});
+    QJsonObject reply{{QStringLiteral("at"), at},
+                      {QStringLiteral("lights"), lights},
+                      {QStringLiteral("limits"), QJsonObject{{QStringLiteral("lights"), drift::kMaxSceneLights},
+                                                             {QStringLiteral("shadows"), drift::kMaxSceneShadows}}},
+                      {QStringLiteral("shadow_note"), QString::fromLatin1(kSceneShadowNote)}};
+    if (const drift::ActiveEnvironment on = drift::activeEnvironment(tracks, drift::secondsToUs(at)); on.track >= 0) {
+        QJsonObject row = m_controller->mcp()->environmentState(on.track, on.clip, at);
+        row.insert(QStringLiteral("clip"), tracks.at(on.track).clips.at(on.clip).id);
+        row.insert(QStringLiteral("track"), on.track);
+        row.insert(QStringLiteral("index"), on.clip);
+        if (const QStringList warnings = m_controller->lightWarnings(on.track, on.clip, at); !warnings.isEmpty())
+            row.insert(QStringLiteral("warnings"), QJsonArray::fromStringList(warnings));
+        if (const QJsonArray parented = transformedBy(on.track); !parented.isEmpty())
+            row.insert(QStringLiteral("parented"), parented);
+        reply.insert(QStringLiteral("environment"), row);
+    }
+    return ok(reply);
 }
 
 QJsonObject McpDispatcher::opCameraMove(const CameraMoveArgs &args)

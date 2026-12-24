@@ -480,6 +480,13 @@ struct glz::json_schema<drift::mcp::CameraLookAtArgs>
 };
 
 template <>
+struct glz::meta<drift::mcp::EnvironmentRigArg>
+{
+    using enum drift::mcp::EnvironmentRigArg;
+    static constexpr auto value = glz::enumerate(even, studio, threePoint, sunset);
+};
+
+template <>
 struct glz::meta<drift::LightType>
 {
     using enum drift::LightType;
@@ -517,7 +524,37 @@ const glz::schema kLightShadowArea{.description = "directional: px its shadow co
                                                   "between clips are not drawn yet",
                                    .minimum = 0.0};
 
+const glz::schema kEnvironmentRig{.description = "What surrounds the scene. studio: a large soft key, a fill and a back "
+                                                 "light over grey; threePoint: the same roles, dark and contrasty; "
+                                                 "sunset: a low warm sun, orange horizon, blue sky; even: plain grey"};
+const glz::schema kEnvironmentIntensity{.description = "Brightness; 1 is the rig as it is", .minimum = 0.0,
+                                        .maximum = drift::kMaxLightIntensity};
+const glz::schema kEnvironmentRotation{.description = "Degrees about the vertical axis, the way a clip's rotationY turns"};
+
 } // namespace
+
+template <>
+struct glz::json_schema<drift::mcp::AddEnvironmentArgs>
+{
+    schema at{.description = "Start in seconds (default: the start of the timeline)"};
+    schema dur{.description = "Duration in seconds (default: to the end of the timeline)", .exclusiveMinimum = 0.0};
+    schema name{.description = "Name for the environment clip"};
+    schema rig = kEnvironmentRig;
+    schema intensity = kEnvironmentIntensity;
+    schema rotation = kEnvironmentRotation;
+};
+
+template <>
+struct glz::json_schema<drift::mcp::SetEnvironmentArgs>
+{
+    schema clip = drift::mcp::kClipRefClip;
+    schema track = drift::mcp::kClipRefTrack;
+    schema index = drift::mcp::kClipRefIndex;
+    schema at{.description = "Timeline seconds for the keyframe when the write keys (default: the playhead)"};
+    schema rig = kEnvironmentRig;
+    schema intensity = kEnvironmentIntensity;
+    schema rotation = kEnvironmentRotation;
+};
 
 template <>
 struct glz::json_schema<drift::mcp::AddLightArgs>
@@ -689,6 +726,20 @@ void addTimelineOps(QList<RegisteredOp> &ops)
                        "scene_lighting is add or replace (set_transform); new 3D clips do. Shadows between clips are "
                        "not drawn yet. One undo step. Returns {clip, track, index, ignoring:[ids of 3D clips in its "
                        "time that ignore scene lights]}.",
+    }));
+    ops.append(makeOp<&McpDispatcher::opAddEnvironment>({
+        .name = "add_environment",
+        .toolbox = "timeline",
+        .when = "Surround the 3D clips with light and reflections",
+        .description = "Light from all around for every 3D clip under it in time, and what metals mirror. It is a clip on "
+                       "a track of its own and is never seen as a background. Without `at` it lasts the whole timeline. "
+                       "The default is the studio rig. One counts at a time, the topmost. Animate it with set_keyframe "
+                       "on the returned clip: lightIntensity and environmentRotation; opacity and fades scale the "
+                       "intensity. It takes the place of a 3D scene's own environment; the ambient light of a model or "
+                       "3D text goes out with scene_lighting replace and stays with add. A clip only takes it when its "
+                       "scene_lighting is one of those (set_transform); new 3D clips do. One undo step. Returns {clip, "
+                       "track, index, environment:{rig, intensity, rotation}, ignoring:[ids of 3D clips in its time that "
+                       "ignore scene lights]}.",
     }));
     ops.append(makeOp<&McpDispatcher::opSetTransformSpan>({
         .name = "set_transform_span",
@@ -1331,6 +1382,15 @@ void addTimelineOps(QList<RegisteredOp> &ops)
                        "shadow_area are stored but shadows between clips are not drawn yet. One undo step. Returns "
                        "{clip, track, index, light}.",
     }));
+    ops.append(makeOp<&McpDispatcher::opSetEnvironment>({
+        .name = "set_environment",
+        .toolbox = "timeline",
+        .when = "Change what surrounds the 3D clips",
+        .description = "Changes the given fields of an environment clip and leaves the rest. intensity and rotation follow "
+                       "set_transform's rule: a property that is already animated (or autoKey on) takes a key at `at`, "
+                       "otherwise the plain value. One undo step. Returns {clip, track, index, environment:{rig, "
+                       "intensity, rotation}}.",
+    }));
     ops.append(makeOp<&McpDispatcher::opLightLookAt>({
         .name = "light_look_at",
         .toolbox = "timeline",
@@ -1350,7 +1410,8 @@ void addTimelineOps(QList<RegisteredOp> &ops)
                        "preference when there are too many. Returns {at, lights:[{clip, track, index, light:{type, "
                        "color, intensity, range, cone, position:[x,y,z], aim_at_target, target:[x,y,z], "
                        "direction:[x,y,z], casts_shadow, shadow_area}, over_limit?, has_shadow, shadow_over_limit?, "
-                       "warnings?, parented?}], limits:{lights, shadows}, shadow_note}. Values are as animated at that time, "
+                       "warnings?, parented?}], limits:{lights, shadows}, shadow_note, environment?:{clip, "
+                       "track, index, rig, intensity, rotation, warnings?, parented?}}. Values are as animated at that time, "
                        "fades included in intensity, in the light's own space before the transform layers in parented. "
                        "over_limit: gives no light. has_shadow: holds one of the shadow places; shadows between clips are "
                        "not drawn yet. Read-only.",

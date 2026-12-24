@@ -637,6 +637,8 @@ Lights are written in script space and mapped through the clip's placement (`u_m
 
 Light clips on the timeline (**Light** in the new-track menu, or `add_light` over MCP) light every 3D clip under them, so a model, a 3D text and a 3D scene can share one sun. In the clip's **Scene lights** setting (`set_transform({clip, scene_lighting})`), **Add to own** (`add`) puts them on top of the lights the script makes, **Instead of own** (`replace`) uses them instead, and **Ignore** (`off`) leaves them out. A new 3D scene clip starts with Add to own. Shadows from one clip onto another are not drawn yet; the shadows a script asks for with `shadow = true` work as before inside its own clip.
 
+An **Environment** clip (same menu, or `add_environment`) lights every 3D clip from all around. While one is on, `driftEnvironment` and `driftEnvironmentDiffuse` give its light and reflections in place of the script's `scene:environment`, with Add to own as well as with Instead of own, because an object has one surrounding.
+
 ### Camera modes
 
 The mode is decided per frame by the script. **Prefer world mode with a Drift Camera clip** for anything that moves the view; own-camera mode is for special cases.

@@ -250,6 +250,8 @@ private:
     QJsonObject opAddLight(const AddLightArgs &args);
     QJsonObject opSetLight(const SetLightArgs &args);
     QJsonObject opLightLookAt(const LightLookAtArgs &args);
+    QJsonObject opAddEnvironment(const AddEnvironmentArgs &args);
+    QJsonObject opSetEnvironment(const SetEnvironmentArgs &args);
     QJsonObject opGetSceneLights(const GetSceneLightsArgs &args) const;
     // The light clip a light tool acts on, or an error object in `error`.
     ClipRef resolveLight(const ClipRefArgs &clipArgs, QJsonObject *error) const;
@@ -258,6 +260,9 @@ private:
     // Writes the light fields add_light and set_light share. Returns an error object, or {}.
     template <typename Args>
     QJsonObject writeLight(const ClipRef &light, const Args &args, double at, const QString &undoText);
+    // The same for add_environment and set_environment.
+    template <typename Args>
+    QJsonObject writeEnvironment(const ClipRef &environment, const Args &args, double at, const QString &undoText);
     // export_video / export_with_preset: {bakes: mode, bakes_reused: {n, stale, stale_skipped}}.
     QJsonObject bakeReuseReply(const QString &mode, const drift::ExportOptions &options) const;
     // The camera clip a camera tool acts on: the named one, else the one covering `at`. Fills
