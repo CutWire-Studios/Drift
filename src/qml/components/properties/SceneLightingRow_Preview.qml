@@ -1,15 +1,26 @@
 import QtQuick
 import Drift
 
+// A new model clip, which takes the scene lights with ACES, here at a raised exposure.
 Item {
-    implicitWidth: 320
-    implicitHeight: 120
+    id: root
 
-    readonly property bool previewReady: mock.ready
+    implicitWidth: 320
+    implicitHeight: 260
+
+    property bool previewReady: false
 
     PreviewMockData {
         id: mock
         model3d: true
+    }
+
+    Connections {
+        target: mock
+        function onReadyChanged() {
+            EditorState.setClipSceneExposure(EditorState.selectedTrack, EditorState.selectedClip, 2.5)
+            root.previewReady = true
+        }
     }
 
     SceneLightingRow {
