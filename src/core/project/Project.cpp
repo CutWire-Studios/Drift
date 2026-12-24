@@ -687,6 +687,7 @@ void detachClip(Clip &clip)
     clip.light.intensity.detachSharedData();
     clip.light.range.detachSharedData();
     clip.light.cone.detachSharedData();
+    clip.light.rotation.detachSharedData();
     clip.speedCurve.detachSharedData();
     clip.mask.vertices.detach();
     clip.mask.pathKeys.detach();
@@ -1470,10 +1471,10 @@ Expected<Project> Project::fromDoc(ProjectDoc doc, int version, const LegacyCarr
     // (a per-role, optionally sweeping word underline), Karaoke selector envelopes and a role's now-played
     // emphasisAnimation. Absent keys are the defaults, so older projects render as before; nothing to
     // migrate. The bump is a gate: an older build would drop the new keys on save.
-    // Version 57 added scene lights: AdjustmentKind::Light on AdjustmentScope::Light tracks with the
-    // Clip::light object, and Clip::sceneLighting / castShadow on the clips they reach. Absent keys
+    // Version 57 added scene lights: AdjustmentKind::Light and Environment on AdjustmentScope::Light
+    // tracks with the Clip::light object, and Clip::sceneLighting / castShadow on the clips they reach. Absent keys
     // mean Off and true, so older projects render as before; nothing to migrate. The bump is a gate:
-    // an older build cannot read the new kind and would drop the settings on save.
+    // an older build cannot read the new kinds and would drop the settings on save.
     // Version 56 keeps a project's user procedural packages with the project instead of in the user's
     // library. The document itself is unchanged: opening it copies the library packages its clips use
     // (ProjectFileController::openPackages). The bump is a gate: an older build would save the project
@@ -1825,7 +1826,7 @@ qint64 clipKeyframeBytes(const Clip &clip)
          {&clip.opacity, &clip.positionX, &clip.positionY, &clip.scaleX, &clip.scaleY,
           &clip.rotation, &clip.volume, &clip.rotationX, &clip.rotationY, &clip.positionZ,
           &clip.perspective, &clip.anchorX, &clip.anchorY, &clip.anchorZ,
-          &clip.light.intensity, &clip.light.range, &clip.light.cone})
+          &clip.light.intensity, &clip.light.range, &clip.light.cone, &clip.light.rotation})
         bytes += keyframeBytes(*track);
     return bytes;
 }

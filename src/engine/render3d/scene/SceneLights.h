@@ -7,6 +7,7 @@
 #include <QList>
 #include <QMatrix4x4>
 #include <QSizeF>
+#include <QString>
 #include <QVarLengthArray>
 #include <QVector3D>
 
@@ -21,15 +22,16 @@ struct ModelDrawRequest;
 namespace drift {
 
 struct Clip;
+struct EnvironmentMap;
 struct ProceduralRequest;
 struct SceneCamera3d;
 struct Track;
 struct TransformParent;
 
-// The scene's Light clips, from the timeline to what a renderer uploads.
+// The scene's Light and Environment clips, from the timeline to what a renderer uploads.
 //
 //   tracks -> activeSceneLights   which lights shine, and which the limits cut (the warnings)
-//          -> sceneLightsAt       one SceneLights per sequence and frame, null without a light
+//          -> sceneLightsAt       one SceneLights per sequence and frame, null without either
 //          -> GpuLayer            sceneLights + toLights, stamped by FrameCompositor
 //          -> SceneShadowAtlas    draws the casters' depth when the first lit layer needs it
 //          -> SceneLightUniforms  uploads the lights; the shader takes the surface to them (GlSceneLights.h)
@@ -100,6 +102,39 @@ struct ActiveSceneLight
 // asking the last rendered frame.
 QList<ActiveSceneLight> activeSceneLights(const QList<Track> &tracks, TimeUs timelineUs);
 
+// An Environment clip at one instant, before any transform layer over its track.
+struct ClipEnvironment
+{
+    EnvironmentRig rig = EnvironmentRig::Studio;
+    QString file; // the panorama of EnvironmentRig::File
+    double intensity = 0.0; // opacity and fades included
+    double rotation = 0.0;  // degrees about the vertical axis
+};
+ClipEnvironment environmentFromClip(const Clip &clip, TimeUs timelineUs);
+
+// The Environment clip of a sequence at `timelineUs`: the topmost one that is on. -1 without one.
+struct ActiveEnvironment
+{
+    int track = -1;
+    int clip = -1;
+    bool operator==(const ActiveEnvironment &) const = default;
+};
+ActiveEnvironment activeEnvironment(const QList<Track> &tracks, TimeUs timelineUs);
+
+// What surrounds the scene as the shaders take it.
+struct SceneEnvironment
+{
+    bool active = false;
+    EnvironmentRig rig = EnvironmentRig::Even;
+    float intensity = 0.f; // opacity and fades included
+    QMatrix3x3 turn;       // a direction in the space of the lights to one in the surroundings' own
+    QString file = {};     // of EnvironmentRig::File, and its picture, which FrameCompositor adds
+    std::shared_ptr<const EnvironmentMap> map = {}; // without it a file gives the light of Even
+
+    // The linear light of all of it that reaches a point from every side on average, for a splat.
+    QVector3D average() const;
+};
+
 // A light as the shaders take it, in the conventions of ProceduralIncludes: `dir` is the way the
 // light travels, the cone is given by the cosines of its half angle, and falloff is
 // max(0, 1 - distance / range) when range > 0.
@@ -131,11 +166,12 @@ struct ShadowCaster
 // so the pointer can key what is made once per frame from it.
 struct SceneLights
 {
-    SceneLightList lights; // topmost first, never empty
+    SceneLightList lights; // topmost first; empty when only an Environment clip is on
+    SceneEnvironment environment;
     std::vector<ShadowCaster> casters;
 };
 
-// The lights at `timelineUs`, without casters; null when none is on. `parents` is what
+// The lights at `timelineUs`, without casters; null when no light and no environment is on. `parents` is what
 // transformParentsAt gave for the same tracks, instant and renderScale, and moves the lights whose
 // track a transform layer covers.
 std::shared_ptr<SceneLights> sceneLightsAt(const QList<Track> &tracks, TimeUs timelineUs,

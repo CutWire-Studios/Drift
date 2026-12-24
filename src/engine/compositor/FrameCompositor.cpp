@@ -29,6 +29,7 @@
 #include "engine/render3d/text/TextSolidDraw.h"
 #include "engine/render3d/procedural/ProceduralClipRenderer.h"
 #include "engine/render3d/splats/SplatAsset.h"
+#include "engine/render3d/scene/EnvironmentMap.h"
 #include "engine/render3d/procedural/ProceduralRequest.h"
 #include "engine/render3d/procedural/ProceduralTrace.h"
 #include "engine/render2d/vector/VectorClipRenderer.h"
@@ -1957,6 +1958,7 @@ struct SceneMotionContext
     bool ignoreCamera = false; // the clip's own switch
     drift::TimeUs frameDurationUs = 0;
     bool proceduralBlur = true; // off in live playback and while scrubbing
+    bool deferEnvironmentMaps = false;
 };
 
 void applySceneAt(const SceneMotionContext &ctx, drift::TimeUs timelineUs, GpuMotionSample *sample,
@@ -2515,6 +2517,7 @@ GpuLayer buildGpuLayer(const drift::Project &project, const drift::Clip &clip,
             FrameCompositor::RenderOptions nestedOptions;
             nestedOptions.frameDurationUs = motion ? motion->frameDurationUs : 0;
             nestedOptions.skipProceduralBlur = !motion || !motion->proceduralBlur;
+            nestedOptions.deferEnvironmentMaps = motion && motion->deferEnvironmentMaps;
             auto scene = std::make_shared<GpuScene>(
                 buildGpuScene(*nested, clip.timelineToSourceUs(timelineUs), canvasWidth,
                               canvasHeight, renderScale, nestedOptions, true));
@@ -2917,6 +2920,11 @@ GpuScene buildGpuScene(const drift::Project &project, drift::TimeUs timelineUs, 
     // and then nothing below touches a layer beyond noting its settings.
     const std::shared_ptr<drift::SceneLights> sceneLights = drift::sceneLightsAt(
         project.tracks(), timelineUs, QSizeF(projectWidth, projectHeight), parents, renderScale);
+    if (sceneLights && sceneLights->environment.rig == drift::EnvironmentRig::File) {
+        drift::EnvironmentMaps &maps = drift::EnvironmentMaps::shared();
+        drift::SceneEnvironment &environment = sceneLights->environment;
+        environment.map = options.deferEnvironmentMaps ? maps.loadLater(environment.file) : maps.load(environment.file);
+    }
     // Runs after applyParent. A script with its own camera is a picture, not part of the world.
     const auto applyLights = [&](GpuLayer &layer, const drift::Clip &clip, bool casts) {
         if (!layer.model3d && (!layer.procedural || layer.procedural->ownCamera()))
@@ -3113,6 +3121,7 @@ GpuScene buildGpuScene(const drift::Project &project, drift::TimeUs timelineUs, 
     motion.hasParents = !parents.isEmpty();
     motion.frameDurationUs = options.frameDurationUs > 0 ? options.frameDurationUs : drift::frameDurationUs(fps);
     motion.proceduralBlur = !options.skipProceduralBlur && !options.approximateSeek;
+    motion.deferEnvironmentMaps = options.deferEnvironmentMaps;
     const SceneMotionContext *motionContext = editorView ? nullptr : &motion;
     const auto applyCamera = [&sceneView, sceneViewActive, editorView, layoutCanvas](GpuLayer &layer,
                                                                                      const drift::Clip &clip) {

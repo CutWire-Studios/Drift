@@ -48,14 +48,17 @@ ClipType clipTypeFromString(const QString &type);
 // one camera serves the whole sequence for as long as the clip lasts.
 // Light is a scene light: its payload is `light` plus the clip's own position, target and rotation
 // (see engine/render3d/scene/SceneLights.h). It has no pixels either and reaches the whole sequence.
-enum class AdjustmentKind { VideoEffects, AudioEffects, Mask, Transform, Camera, Light };
+// Environment lives on the same tracks and lights the scene from all around: its payload is the
+// intensity, rig and rotation in `light`, and `path` for a panorama file.
+enum class AdjustmentKind { VideoEffects, AudioEffects, Mask, Transform, Camera, Light, Environment };
 
 QString adjustmentKindToString(AdjustmentKind kind);
 AdjustmentKind adjustmentKindFromString(const QString &kind);
 
 // What the scene's Light clips do to a clip with 3D content of its own (model, splat, 3D scene, 3D
 // text). Add: they shine on top of the clip's own lights. Replace: they take the place of its own
-// lights for as long as any of them is active.
+// lights for as long as any of them is active. An Environment clip takes the place of the surroundings
+// in both, and of the clip's own ambient light in Replace.
 enum class SceneLighting { Off, Add, Replace };
 
 QString sceneLightingToString(SceneLighting lighting);
@@ -107,7 +110,7 @@ struct Clip
     // mirroring is enforced centrally so every move/trim/split path keeps it true.
     // Directional, unlike `linkId`, which symmetrically pairs A/V companions.
     QString linkedClipId;
-    LightSource light; // only meaningful when adjustmentKind == Light
+    LightSource light; // only meaningful when adjustmentKind is Light or Environment
     // Legacy: older builds could tuck a linked effects layer out of its lane. Kept so those
     // projects round-trip; the timeline always draws lanes now.
     bool hiddenInLane = false;

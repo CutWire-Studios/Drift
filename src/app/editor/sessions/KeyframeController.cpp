@@ -145,6 +145,13 @@ QList<drift::KeyframePropEntry> KeyframeController::animatableProperties(int tra
              << scalarRow(QStringLiteral("lightCone"), tr("Cone"), group, groupLabel, drift::kMinLightCone,
                           drift::kMaxLightCone, 1)
              << scalarRow(QStringLiteral("opacity"), tr("Opacity"), group, groupLabel, 0, 1, 2);
+    } else if (drift::isEnvironmentClip(target)) {
+        const QString group = QStringLiteral("environment");
+        const QString groupLabel = tr("Environment");
+        rows << scalarRow(QStringLiteral("lightIntensity"), tr("Intensity"), group, groupLabel, 0,
+                          drift::kMaxLightIntensity, 2)
+             << scalarRow(QStringLiteral("environmentRotation"), tr("Rotation"), group, groupLabel, 0, 0, 1)
+             << scalarRow(QStringLiteral("opacity"), tr("Opacity"), group, groupLabel, 0, 1, 2);
     } else     if (!audio) {
         const QString group = QStringLiteral("transform");
         const QString groupLabel = tr("Transform");

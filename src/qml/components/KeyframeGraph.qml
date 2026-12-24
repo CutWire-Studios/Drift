@@ -62,7 +62,15 @@ Item {
 
     readonly property bool lightClip: clipData.id !== "" && clipData.kind === "adjustment" && clipData.adjustmentKind === "light"
 
+    readonly property bool environmentClip: clipData.id !== "" && clipData.kind === "adjustment" && clipData.adjustmentKind === "environment"
+
     function propertyLabel(id) {
+        if (environmentClip) {
+            switch (id) {
+            case "lightIntensity": return qsTr("Intensity")
+            case "environmentRotation": return qsTr("Rotation")
+            }
+        }
         if (lightClip) {
             switch (id) {
             case "positionX": return qsTr("Position X")
@@ -125,6 +133,12 @@ Item {
     function chipLabel(id) {
         if (cameraClip && id === "perspective")
             return "Zm"
+        if (environmentClip) {
+            switch (id) {
+            case "lightIntensity": return "Int"
+            case "environmentRotation": return "Rot"
+            }
+        }
         if (lightClip) {
             switch (id) {
             case "anchorX": return "TX"
@@ -165,6 +179,8 @@ Item {
     // Volume and audio effects only exist on clips that carry audio; the rest are visual.
     function supportsProperty(id) {
         if (clipData.id === "")
+            return false
+        if (environmentClip && ["positionX", "positionY", "scaleX", "scaleY", "rotation"].indexOf(id) !== -1)
             return false
         if ((cameraClip || lightClip) && (id === "scaleX" || id === "scaleY"))
             return false

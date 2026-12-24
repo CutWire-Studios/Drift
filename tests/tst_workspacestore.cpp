@@ -193,7 +193,7 @@ void WorkspaceStoreTest::acceptsTabPanelTypes()
         QVERIFY(t.value("type").toString().startsWith(t.value("group").toString() + "."));
         QVERIFY(!t.value("tab").toString().isEmpty());
     }
-    QCOMPARE(tabTypes, 33);
+    QCOMPARE(tabTypes, 34);
 }
 
 void WorkspaceStoreTest::sizesAreNormalizedAndSplitCollapses()

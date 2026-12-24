@@ -1212,6 +1212,8 @@ add_library(driftengine ${DRIFT_LIB_TYPE}
     src/engine/render3d/scene/SceneCamera3d.cpp
     src/engine/render3d/scene/SceneLights.h
     src/engine/render3d/scene/SceneLights.cpp
+    src/engine/render3d/scene/EnvironmentMap.h
+    src/engine/render3d/scene/EnvironmentMap.cpp
     src/engine/render3d/scene/GlSceneLights.h
     src/engine/render3d/scene/GlSceneLights.cpp
     src/engine/render3d/scene/ShadowMaps.h
@@ -2657,6 +2659,7 @@ qt_add_qml_module(drift
         src/qml/components/properties/AutoZoomSection.qml
         src/qml/components/properties/CameraInspector.qml
         src/qml/components/properties/LightInspector.qml
+        src/qml/components/properties/EnvironmentInspector.qml
         src/qml/components/properties/SceneLightingRow.qml
         src/qml/components/properties/TransformLayerCard.qml
         src/qml/components/properties/ShapeCropSection.qml
@@ -3372,6 +3375,7 @@ qt_add_qml_module(drift
         src/qml/components/android/pages/AndroidCameraPage.qml
         src/qml/components/android/pages/AndroidLightPage.qml
         src/qml/components/android/pages/AndroidSceneLightsPage.qml
+        src/qml/components/android/pages/AndroidEnvironmentPage.qml
         src/qml/components/android/pages/AndroidMaskEditPage.qml
         src/qml/components/android/pages/AndroidTransitionPage.qml
         src/qml/components/android/pages/AndroidAudioEffectsPage.qml

@@ -114,6 +114,7 @@ INSPECTOR_PREFIXES = (
     ("ShapeInspector", "shape"),
     ("CameraInspector", "camera"),
     ("LightInspector", "light"),
+    ("EnvironmentInspector", "environment"),
     ("PdfInspector", "pdf"),
     ("Model3DInspector", "model3d"),
     ("ProceduralInspector", "procedural"),

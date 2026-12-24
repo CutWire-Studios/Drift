@@ -163,6 +163,14 @@ struct glz::meta<drift::LightType>
 };
 
 template <>
+struct glz::meta<drift::EnvironmentRig>
+{
+    using enum drift::EnvironmentRig;
+    static constexpr auto value = glz::enumerate("even", Even, "studio", Studio, "threePoint", ThreePoint, "sunset", Sunset,
+                                                 "file", File);
+};
+
+template <>
 struct glz::meta<drift::LightSource>
 {
     using T = drift::LightSource;
@@ -172,6 +180,8 @@ struct glz::meta<drift::LightSource>
         "cone", DRIFT_JSON_SKIP_IF(T, cone, self.cone.isEmpty()),
         "intensity", DRIFT_JSON_SKIP_IF(T, intensity, self.intensity.isEmpty()),
         "range", DRIFT_JSON_SKIP_IF(T, range, self.range.isEmpty()),
+        "rig", DRIFT_JSON_SKIP_IF(T, rig, self.rig == drift::EnvironmentRig::Studio),
+        "rotation", DRIFT_JSON_SKIP_IF(T, rotation, self.rotation.isEmpty()),
         "shadowArea", &T::shadowArea,
         "type", &T::type);
 };

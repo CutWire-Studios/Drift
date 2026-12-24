@@ -23,7 +23,7 @@ TrackType trackTypeFromString(const QString &type);
 // seen through. Unlike AllBelow it never snapshots or flattens the canvas — it contributes a
 // matrix and nothing else — and unlike Range it covers no span, because a scene has one viewer.
 // There is at most one of these per sequence; normalizeCameraLayers enforces that.
-// Light holds the scene's Light clips, which light the 3D content of the whole sequence. Like the
+// Light holds the scene's Light and Environment clips, which light the 3D content of the whole sequence. Like the
 // camera it covers no span, but lights add up, so a sequence may have several of these tracks.
 enum class AdjustmentScope { AllBelow, ParentTrack, Range, Camera, Light };
 
@@ -81,7 +81,7 @@ struct Track
     bool allowsClipType(ClipType clipType) const;
     // allowsClipType plus the adjustment kind: a Range track holds Transform clips and nothing
     // else, a Camera track holds Camera clips and nothing else, a Light track the same for Light
-    // clips, and none of these kinds lives anywhere but on its own sort of track.
+    // and Environment clips, and none of these kinds lives anywhere but on its own sort of track.
     bool acceptsClip(const Clip &clip) const;
 
     bool isAdjustment() const { return type == TrackType::Adjustment; }

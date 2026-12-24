@@ -1090,6 +1090,11 @@ bool isLightClip(const Clip &clip)
     return clip.type == ClipType::Adjustment && clip.adjustmentKind == AdjustmentKind::Light;
 }
 
+bool isEnvironmentClip(const Clip &clip)
+{
+    return clip.type == ClipType::Adjustment && clip.adjustmentKind == AdjustmentKind::Environment;
+}
+
 int insertLightTrack(QList<Track> &tracks)
 {
     Track track;
@@ -1116,13 +1121,23 @@ Clip makeLightClip(TimeUs startUs, TimeUs durationUs)
     return clip;
 }
 
+Clip makeEnvironmentClip(TimeUs startUs, TimeUs durationUs)
+{
+    Clip clip = makeLightClip(startUs, durationUs);
+    clip.adjustmentKind = AdjustmentKind::Environment;
+    clip.name = QStringLiteral("Environment");
+    clip.aimAtTarget = false;
+    return clip;
+}
+
 void normalizeLightLayers(QList<Track> &tracks)
 {
+    const auto lightsScene = [](const Clip &clip) { return isLightClip(clip) || isEnvironmentClip(clip); };
     // Downwards, because both fixes insert tracks: at the index or below it, or at the very top.
     QList<Track> lifted;
     for (qsizetype i = tracks.size() - 1; i >= 0; --i) {
         const Track &track = tracks.at(i);
-        const auto lights = std::count_if(track.clips.cbegin(), track.clips.cend(), isLightClip);
+        const auto lights = std::count_if(track.clips.cbegin(), track.clips.cend(), lightsScene);
         if (!track.isLightLayer()) {
             if (lights == 0)
                 continue;
@@ -1133,7 +1148,7 @@ void normalizeLightLayers(QList<Track> &tracks)
                 QList<Track> own;
                 insertLightTrack(own);
                 for (qsizetype c = track.clips.size() - 1; c >= 0; --c) {
-                    if (isLightClip(tracks.at(i).clips.at(c)))
+                    if (lightsScene(tracks.at(i).clips.at(c)))
                         own[0].clips.prepend(tracks[i].clips.takeAt(c));
                 }
                 for (Clip &clip : own[0].clips)
@@ -1143,7 +1158,7 @@ void normalizeLightLayers(QList<Track> &tracks)
             }
         } else if (lights != track.clips.size()) {
             for (qsizetype c = tracks.at(i).clips.size() - 1; c >= 0; --c) {
-                if (isLightClip(tracks.at(i).clips.at(c)))
+                if (lightsScene(tracks.at(i).clips.at(c)))
                     continue;
                 Track own;
                 own.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
@@ -2736,6 +2751,7 @@ void visitKeyframeTracks(ClipT &clip, Fn &&fn)
     fn(clip.light.intensity);
     fn(clip.light.range);
     fn(clip.light.cone);
+    fn(clip.light.rotation);
     const auto visitMap = [&fn](auto &tracks) {
         for (auto it = tracks.begin(); it != tracks.end(); ++it)
             fn(it.value());

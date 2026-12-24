@@ -1663,6 +1663,7 @@ void GlRuntime::releaseCaches()
             destroyGlModels(*this, gl);
             destroyGlSplats(*this, gl);
             destroyGlProcedurals(*this, gl);
+            destroyGlEnvironments(*this, gl);
         }
     });
 }
@@ -1721,6 +1722,7 @@ void GlRuntime::shutdown()
                 destroyGlModels(*this, gl);
                 destroyGlSplats(*this, gl);
                 destroyGlProcedurals(*this, gl);
+                destroyGlEnvironments(*this, gl);
                 for (const auto &entry : staticTextures) {
                     GLuint tex = entry.second;
                     gl->glDeleteTextures(1, &tex);
@@ -3572,7 +3574,8 @@ const UserProgram *GlRuntime::compileUserProgram(const QString &sourceHash, cons
                 GLint size = 0;
                 GLenum type = 0;
                 gl->glGetActiveUniform(program->programId(), GLuint(i), sizeof(name), nullptr, &size, &type, name);
-                if (type == GL_SAMPLER_2D && size == 1 && !drift::isReservedGpuUniform(QString::fromLatin1(name)))
+                if (type == GL_SAMPLER_2D && size == 1 && !drift::isReservedGpuUniform(QString::fromLatin1(name))
+                    && std::strcmp(name, "u_driftSceneEnvironmentMap") != 0)
                     result.samplers.emplace_back(name, program->uniformLocation(name));
             }
         }

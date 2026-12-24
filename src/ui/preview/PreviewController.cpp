@@ -314,6 +314,7 @@ PreviewController::PreviewController(AppController &app, QObject *parent)
     connect(&m_app, &AppController::playheadSecondsChanged, this, &PreviewController::refreshOutliner);
     connect(&m_app, &AppController::selectionChanged, this, &PreviewController::refreshOutliner);
     connect(&m_app, &AppController::lightWarningsChanged, this, &PreviewController::refreshOutliner);
+    connect(&m_app, &AppController::environmentFilesChanged, this, &PreviewController::refreshOutliner);
     refreshOutliner();
 }
 
@@ -332,7 +333,7 @@ void PreviewController::refreshOutliner()
             Outliner3dModel::Entry entry;
             if (drift::isCameraClip(clip))
                 entry.group = Outliner3dModel::Cameras;
-            else if (drift::isLightClip(clip))
+            else if (drift::isLightClip(clip) || drift::isEnvironmentClip(clip))
                 entry.group = Outliner3dModel::Lights;
             else if (clip.type == drift::ClipType::Model3d || clip.type == drift::ClipType::Procedural)
                 entry.group = Outliner3dModel::Models;

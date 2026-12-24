@@ -127,10 +127,10 @@ const QByteArray &splatSceneVert()
     static const QByteArray source = [] {
         QByteArray out(kSplatVert);
         out.replace("uniform int u_width;\n",
-                    "uniform int u_width;\nuniform mat4 u_world;\nuniform float u_ambient;\n" + ProceduralIncludes::sceneLights());
+                    "uniform int u_width;\nuniform mat4 u_world;\nuniform vec3 u_ambient;\n" + ProceduralIncludes::sceneLights());
         const qsizetype end = out.lastIndexOf('}');
         out.insert(end, R"(    vec3 world = (u_world * vec4(uintBitsToFloat(a.xyz), 1.0)).xyz;
-    vec3 light = vec3(u_ambient) + driftSceneLightSum(world);
+    vec3 light = u_ambient + driftSceneLightSum(world);
     v_color.rgb = min(driftToSrgb(driftToLinear(v_color.rgb) * light), vec3(1.0));
 )");
         return out;
@@ -420,7 +420,11 @@ GlTarget drawSplatClip(GlRuntime &rt, QOpenGLExtraFunctions *gl, const model3d::
         constexpr int kSceneShadowUnit = 1;
         if (sceneLit) {
             prog->setUniformValue("u_world", world);
-            prog->setUniformValue("u_ambient", sceneLights.keepsOwnLights() ? 1.f : float(request.params.ambient));
+            // A splat's own look is its ambient, and it has no side, so what surrounds it is just more of that.
+            const float own = sceneLights.mode != SceneLighting::Replace ? 1.f
+                              : sceneLights.keepsOwnAmbient()            ? float(request.params.ambient)
+                                                                         : 0.f;
+            prog->setUniformValue("u_ambient", QVector3D(own, own, own) + sceneLights.lights->environment.average());
             SceneLightUniforms(sceneLights).set(prog);
             bindShadowMaps(rt, gl, prog, kSceneShadowUniforms, sceneShadows ? *sceneShadows : ShadowMaps(), kSceneShadowUnit);
         }

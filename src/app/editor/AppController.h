@@ -1753,6 +1753,16 @@ public:
     // the whole sequence. Adds one in its rest pose on a track of its own, over the sequence's length
     // unless a start or a length is given (seconds), selects it and returns its id.
     Q_INVOKABLE QString addLight(double atSeconds = -1.0, double durationSeconds = -1.0);
+    // The same for an Environment clip, which lights the 3D content from all around. Of several that
+    // are on, the topmost one counts.
+    Q_INVOKABLE QString addEnvironment(double atSeconds = -1.0, double durationSeconds = -1.0);
+    // `rig` is "even", "studio", "threePoint" or "sunset". The clip lets go of its panorama.
+    Q_INVOKABLE bool setEnvironmentRig(int trackIndex, int clipIndex, const QString &rig);
+    // Surrounds the scene with a panorama, a Radiance .hdr file. Says why when the file is none.
+    Q_INVOKABLE bool setEnvironmentFile(int trackIndex, int clipIndex, const QUrl &url);
+    // Whether the panorama is still being read, during which the preview has plain grey light.
+    // environmentFilesChanged fires when that ends; lightWarnings then says what is wrong with the file.
+    Q_INVOKABLE bool environmentLoading(int trackIndex, int clipIndex) const;
     // Whether the sequence has a track with a picture on it, which is when a light has work to do.
     Q_INVOKABLE bool hasVisualTrack() const;
     // The settings of a light that are not keyframe tracks; unset fields stay as they are.
@@ -1779,12 +1789,12 @@ public:
     // Stands the light "front", "left", "right", "top" or "back" of what it aims at, or where the
     // scene camera is ("camera"), facing it.
     Q_INVOKABLE bool placeLight(int trackIndex, int clipIndex, const QString &direction);
-    // Why this light does not do at the playhead what its settings say, one sentence each.
+    // Why this light or environment does not do at the playhead what its settings say, one sentence each.
     Q_INVOKABLE QStringList lightWarnings(int trackIndex, int clipIndex, double atSeconds = -1.0) const;
     // A note, not a fault, for the inspector of a light with a shadow: empty unless clips that cast
     // are drawn in track order among other lit clips.
     Q_INVOKABLE QString lightShadowHint(int trackIndex, int clipIndex, double atSeconds = -1.0) const;
-    // Ids of the 3D clips on screen while this light is on that ignore scene lights, and the one
+    // Ids of the 3D clips on screen while this light or environment is on that ignore scene lights, and the one
     // undo step that lights them.
     Q_INVOKABLE QStringList clipsIgnoringLight(int trackIndex, int clipIndex) const;
     Q_INVOKABLE void lightIgnoringClips(int trackIndex, int clipIndex);
@@ -2555,6 +2565,7 @@ signals:
     void solid3dFallbackChanged(const QString &clipId);
     // A scene-light or shadow warning of the renderer appeared, changed or went (see lightWarnings).
     void lightWarningsChanged();
+    void environmentFilesChanged();
     void userTextAnimationPresetsChanged();
     void easingPresetsChanged();
 
@@ -3011,6 +3022,10 @@ protected:
     void normalizeSelection();
     bool isValidClipIndex(int trackIndex, int clipIndex) const;
     bool isLightAt(int trackIndex, int clipIndex) const;
+    bool isEnvironmentAt(int trackIndex, int clipIndex) const;
+    // What addLight and addEnvironment share: `clip` on a new light track. Returns its id.
+    QString placeOnLightTrack(drift::Clip clip, double atSeconds, double durationSeconds, const QString &undoText,
+                              const QString &message);
     // What the transform layers over a track do to a light on it, in project px.
     QMatrix4x4 layersOverTrack(int trackIndex, drift::TimeUs timelineUs) const;
     // Writes a light's place and aim at the playhead under the edit rule, as one undo step.

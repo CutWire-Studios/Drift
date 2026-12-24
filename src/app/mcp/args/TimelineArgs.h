@@ -459,6 +459,32 @@ struct LightLookAtArgs
     std::optional<bool> keyframe;
 };
 
+// drift::EnvironmentRig as an argument: a file is given by `file`.
+enum class EnvironmentRigArg { even, studio, threePoint, sunset };
+
+struct AddEnvironmentArgs
+{
+    std::optional<double> at;
+    std::optional<double> dur;
+    std::optional<QString> name;
+    std::optional<EnvironmentRigArg> rig;
+    std::optional<QString> file;
+    std::optional<double> intensity;
+    std::optional<double> rotation;
+};
+
+struct SetEnvironmentArgs
+{
+    std::optional<QString> clip;
+    std::optional<int> track;
+    std::optional<int> index;
+    std::optional<double> at;
+    std::optional<EnvironmentRigArg> rig;
+    std::optional<QString> file;
+    std::optional<double> intensity;
+    std::optional<double> rotation;
+};
+
 struct GetSceneLightsArgs
 {
     std::optional<double> at;

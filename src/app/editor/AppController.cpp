@@ -45,6 +45,7 @@
 
 #include "app/online/addons/AddonManager.h"
 #include "engine/render2d/pdf/PdfClipRenderer.h"
+#include "engine/render3d/scene/EnvironmentMap.h"
 // Engine-internal by its own header comment, and included here only for releaseCaches(): the GPU
 // caches have no other owner outside src/engine to ask. A one-line forwarder on GpuCompositor
 // would restore the boundary.
@@ -528,6 +529,7 @@ AppController::~AppController()
 {
     FrameCompositor::setSolid3dFallbackListener({});
     drift::ProceduralDiagnostics::shared().removeSceneWarningsListener(m_sceneWarningsListener);
+    drift::EnvironmentMaps::shared().setListener({});
     // Tile decode captures `this` and posts back to the GUI thread. Finish that
     // work, and point playback at m_project, before members start disappearing.
     // Otherwise a worker that outlives the controller — typical in the
@@ -636,6 +638,16 @@ AppController::AppController(AssetLibrary *assetLibrary, QObject *parent)
                 m_lightWarningsQueued = false;
                 ++m_lightWarningsRevision;
                 emit lightWarningsChanged();
+            },
+            Qt::QueuedConnection);
+    });
+    drift::EnvironmentMaps::shared().setListener([self = QPointer<AppController>(this)] {
+        QMetaObject::invokeMethod(
+            qApp, [self] {
+                if (!self)
+                    return;
+                self->m_playback.refreshFrame();
+                emit self->environmentFilesChanged();
             },
             Qt::QueuedConnection);
     });

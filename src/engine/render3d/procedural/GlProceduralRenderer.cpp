@@ -428,7 +428,7 @@ GLuint textureNamed(ClipDraw &draw, const std::string &name)
 
 // Every sampler of the program gets a texture, named by the entry or not, so none is left reading
 // what the previous mesh had bound. The units fit: linking fails for a program with more samplers
-// than the context has units (the built-in with the most has four, and the shadow map one above them,
+// than the context has units (the built-in with the most has four, and the shadow maps and the panorama three above them,
 // of the 16 that GL 3.3 and GLES 3.0 guarantee). Returns u_driftMaps: which of drift.pbr's have a picture.
 QVector4D bindTextures(ClipDraw &draw, const UserProgram &program, const ProceduralMeshEntry &entry)
 {
@@ -642,6 +642,8 @@ void drawEntries(ClipDraw &draw, const PassCamera &camera, const PassSurface &su
         if (sceneLit)
             draw.sceneUniforms.set(program);
         setEnvironment(program, scene.environment);
+        if (sceneLit)
+            draw.sceneUniforms.setEnvironment(draw.rt, gl, program, int(user->samplers.size()) + 2); // above setShadows' two
         setMeshUniforms(gl, program, entry);
         const bool bindsTextures = draw.bindsTextures || builtin;
         if (bindsTextures)

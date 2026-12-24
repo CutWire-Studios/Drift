@@ -265,6 +265,7 @@ private slots:
     void trackDefaultLabelUsesTheNumber();
     void cameraLayerRoundTripsAndNormalizes();
     void lightLayerRoundTripsAndNormalizes();
+    void environmentClipRoundTripsAndNormalizes();
     void retargetClipToSourceKeepsPlacementAndSyncsSource();
     void retargetClipToSourceClearsPerSourceState();
     void slipClipSourceKeepsPlacement();
@@ -292,6 +293,7 @@ private slots:
     void detectImportFormatByExtensionAndContent();
     void edlReportFlagsTransitionsAndSpeed();
     void fcpxmlReportFlagsTransitionsAndMarkers();
+    void timelineExportsLeaveOutPanoramas();
     void analyzeExportReportsEdlLosses();
     void analyzeExportTsvDropsClips();
     void timelineExporterRoundTripsFcpxmlEdlOtioAndTsv();

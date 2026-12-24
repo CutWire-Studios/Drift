@@ -3830,6 +3830,64 @@ void CoreTest::lightLayerRoundTripsAndNormalizes()
     QCOMPARE(mixed.tracks().at(4).clips.at(0).id, QStringLiteral("effect"));
 }
 
+void CoreTest::environmentClipRoundTripsAndNormalizes()
+{
+    drift::Project project;
+    project.tracks().clear();
+    drift::insertLightTrack(project.tracks());
+    const drift::Clip bare = drift::makeEnvironmentClip(0, drift::secondsToUs(5.0));
+    QVERIFY(drift::isEnvironmentClip(bare) && !drift::isLightClip(bare));
+    QVERIFY(project.tracks().at(0).acceptsClip(bare));
+    drift::Track effects;
+    effects.type = drift::TrackType::Adjustment;
+    QVERIFY(!effects.acceptsClip(bare));
+
+    project.tracks()[0].clips.append(bare);
+    const auto written = [](const drift::Project &p) {
+        return p.toJson().value(QStringLiteral("tracks")).toArray().at(0).toObject()
+            .value(QStringLiteral("clips")).toArray().at(0).toObject();
+    };
+    QCOMPARE(written(project).value(QStringLiteral("adjustmentKind")).toString(), QStringLiteral("environment"));
+    QJsonObject light = written(project).value(QStringLiteral("light")).toObject();
+    QVERIFY(!light.contains(QStringLiteral("rig")) && !light.contains(QStringLiteral("rotation")));
+
+    drift::Clip &edited = project.tracks()[0].clips[0];
+    edited.light.rig = drift::EnvironmentRig::ThreePoint;
+    edited.light.intensity.setStaticValue(0.5);
+    edited.light.rotation.setKeyframe(0, 0.0);
+    edited.light.rotation.setKeyframe(drift::secondsToUs(2.0), 90.0);
+    project.ensureTrackIds();
+    QCOMPARE(written(project).value(QStringLiteral("light")).toObject().value(QStringLiteral("rig")).toString(),
+             QStringLiteral("threePoint"));
+    const auto parsed = drift::Project::fromJson(project.toJson());
+    QVERIFY2(parsed.has_value(), parsed ? "" : qPrintable(parsed.error()));
+    const drift::Clip &back = parsed->tracks().at(0).clips.at(0);
+    QVERIFY(parsed->tracks().at(0).isLightLayer() && drift::isEnvironmentClip(back));
+    QCOMPARE(back.light.rig, drift::EnvironmentRig::ThreePoint);
+    QCOMPARE(back.light.intensity.staticValue(), 0.5);
+    QCOMPARE(back.light.rotation.evaluateAt(drift::secondsToUs(1.0)), 45.0);
+    QCOMPARE(drift::Project::fromJson(parsed->toJson()).value().toJson(), parsed->toJson());
+    QVERIFY(drift::clipKeyTimes(back).contains(drift::secondsToUs(2.0)));
+
+    // It shares the light tracks: at home beside a light, and lifted onto one from anywhere else.
+    drift::Project mixed = *parsed;
+    mixed.tracks()[0].clips.append(drift::makeLightClip(drift::secondsToUs(5.0), drift::secondsToUs(1.0)));
+    const QString hash = mixed.contentHash();
+    drift::normalizeLightLayers(mixed.tracks());
+    QCOMPARE(mixed.contentHash(), hash);
+    effects.id = QStringLiteral("fx");
+    drift::Clip effect;
+    effect.id = QStringLiteral("effect");
+    effect.type = drift::ClipType::Adjustment;
+    effects.clips = {effect, bare};
+    mixed.tracks().append(effects);
+    drift::normalizeLightLayers(mixed.tracks());
+    QCOMPARE(mixed.tracks().size(), 3);
+    QVERIFY(mixed.tracks().at(0).isLightLayer());
+    QCOMPARE(mixed.tracks().at(0).clips.at(0).id, bare.id);
+    QCOMPARE(mixed.tracks().at(2).clips.size(), 1);
+}
+
 void CoreTest::cameraLayerRoundTripsAndNormalizes()
 {
     drift::Project project;

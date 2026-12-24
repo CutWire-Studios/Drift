@@ -1083,6 +1083,7 @@ FrameCompositor::RenderOptions PlaybackEngine::playbackRenderOptions(PreviewStre
 
     options.allowProxies = true;
     options.deferAudioAnalysis = true;
+    options.deferEnvironmentMaps = true;
     options.editor = streamState.editorView;
     options.maskView = m_maskView;
     if (m_scopeConsumers > 0

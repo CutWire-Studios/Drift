@@ -779,6 +779,12 @@ QVariantMap McpController::compactClip(int trackIndex, int clipIndex, bool inclu
         return out;
 
     const double at = m_app->playheadSeconds();
+    if (drift::isEnvironmentClip(clip)) {
+        out.insert(QStringLiteral("opacity"),
+                   m_app->propertyValueAt(trackIndex, clipIndex, QStringLiteral("opacity"), at, 1));
+        out.insert(QStringLiteral("environment"), environmentState(trackIndex, clipIndex, at).toVariantMap());
+        return out;
+    }
     for (const char *key : {"positionX", "positionY"}) {
         const QString k = QLatin1String(key);
         out.insert(k, m_app->propertyValueAt(trackIndex, clipIndex, k, at, 0));
@@ -865,6 +871,20 @@ QJsonObject McpController::lightState(int trackIndex, int clipIndex, double atSe
             {QStringLiteral("direction"), vec(light.direction)},
             {QStringLiteral("casts_shadow"), light.castsShadow},
             {QStringLiteral("shadow_area"), light.shadowArea}};
+}
+
+QJsonObject McpController::environmentState(int trackIndex, int clipIndex, double atSeconds) const
+{
+    const drift::ClipEnvironment environment = drift::environmentFromClip(
+        m_app->m_project.tracks().at(trackIndex).clips.at(clipIndex), drift::secondsToUs(atSeconds));
+    QJsonObject out{{QStringLiteral("rig"), drift::environmentRigToString(environment.rig)},
+                    {QStringLiteral("intensity"), environment.intensity},
+                    {QStringLiteral("rotation"), environment.rotation}};
+    if (environment.rig == drift::EnvironmentRig::File)
+        out.insert(QStringLiteral("file"), environment.file);
+    if (m_app->environmentLoading(trackIndex, clipIndex))
+        out.insert(QStringLiteral("loading"), true);
+    return out;
 }
 
 QJsonObject McpController::clipCrop(int trackIndex, int clipIndex) const
@@ -1027,7 +1047,7 @@ QJsonObject McpController::inspect(const InspectOptions &options) const
                         }
                         QVariantMap clipMap = drift::appcontroller_detail::clipViewToVariant(fullClip);
                         // As the light tools and set_transform name them, not as the inspector does.
-                        for (const char *key : {"light", "castShadow"}) {
+                        for (const char *key : {"light", "environment", "castShadow"}) {
                             if (canvas.contains(QLatin1String(key)))
                                 clipMap.insert(QLatin1String(key), canvas.value(QLatin1String(key)));
                         }
@@ -1288,6 +1308,7 @@ Expected<> McpController::setClipCanvas(int trackIndex, int clipIndex, const QVa
         {QStringLiteral("lightIntensity"), QStringLiteral("lightIntensity")},
         {QStringLiteral("lightRange"), QStringLiteral("lightRange")},
         {QStringLiteral("lightCone"), QStringLiteral("lightCone")},
+        {QStringLiteral("environmentRotation"), QStringLiteral("environmentRotation")},
     };
     // Would any of these writes become a keyframe? Only then does the time matter. Mirrors
     // keyTrackValue: a parked track takes the value on its first key whatever the time.
@@ -1336,7 +1357,8 @@ Expected<> McpController::setClipCanvas(int trackIndex, int clipIndex, const QVa
             || (clip.type == drift::ClipType::Adjustment
                 && (clip.adjustmentKind == drift::AdjustmentKind::Camera
                     || clip.adjustmentKind == drift::AdjustmentKind::Transform
-                    || clip.adjustmentKind == drift::AdjustmentKind::Light)))) {
+                    || clip.adjustmentKind == drift::AdjustmentKind::Light
+                    || clip.adjustmentKind == drift::AdjustmentKind::Environment)))) {
         return std::unexpected(QStringLiteral("motion blur is not available on this clip type"));
     }
 

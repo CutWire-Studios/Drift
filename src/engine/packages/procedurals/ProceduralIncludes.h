@@ -27,6 +27,8 @@ struct Expanded
 // The text <drift/lighting.glsl> adds under DRIFT_SCENE_LIGHTS, with <drift/color.glsl> in front: the scene's
 // Light clips for the engine's own model and splat shaders.
 QByteArray sceneLights();
+// What the engine's own shaders need behind sceneLights() to take the Environment clip as well.
+QByteArray sceneEnvironment();
 
 // Defined ahead of a shader's variant that reads the scene lights. A shader without this name in its
 // expanded source has no such variant.

@@ -1559,6 +1559,8 @@ drift::KeyframeTrack<double> *transformTrackForProp(drift::Clip &clip, const QSt
         return &clip.light.range;
     if (prop == QStringLiteral("lightCone"))
         return &clip.light.cone;
+    if (prop == QStringLiteral("environmentRotation"))
+        return &clip.light.rotation;
     return nullptr;
 }
 

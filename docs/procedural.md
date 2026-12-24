@@ -643,6 +643,8 @@ Which clips cast, and how many shadows there are:
 - A clip fainter than half opacity casts nothing, above that a full shadow. Masks, effects and in or out animations do not change a shadow.
 - A device draws shadows for the topmost 4 lights (2 on Android and the web) and the rest shine without. An export made on a phone can therefore differ from one made on a desktop. The Light inspector and `get_scene_lights` name a light that has none.
 
+An **Environment** clip (same menu, or `add_environment`) lights every 3D clip from all around. While one is on, `driftEnvironment` and `driftEnvironmentDiffuse` give its light and reflections in place of the script's `scene:environment`, with Add to own as well as with Instead of own, because an object has one surrounding. It can hold one of four rigs or a panorama of yours, an equirectangular Radiance `.hdr` picture, which `driftEnvironment` then blurs by roughness.
+
 ### Camera modes
 
 The mode is decided per frame by the script. **Prefer world mode with a Drift Camera clip** for anything that moves the view; own-camera mode is for special cases.

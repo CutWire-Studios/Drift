@@ -137,6 +137,7 @@
 #include "engine/render3d/procedural/GlProceduralTargets.h"
 #include "engine/render3d/scene/SceneShadowAtlas.h"
 #include "engine/render3d/scene/ShadowMaps.h"
+#include "engine/render3d/scene/EnvironmentMap.h"
 #include "engine/gpu/GlRuntime.h"
 #include "engine/packages/assets/EmojiCatalog.h"
 #include "engine/packages/assets/FontCatalog.h"
@@ -168,6 +169,7 @@
 #include "engine/packages/transitions/TransitionCatalog.h"
 #include "core/project/Transition.h"
 #include "TestClipLayout.h"
+#include "TestHdr.h"
 #include "TestZip.h"
 
 extern "C" {
@@ -570,6 +572,16 @@ private slots:
     void sceneLightsShineAlikeUnderATransformLayer();
     void sceneLightAtZeroLeavesTheOwnLook();
     void sceneLightsStopAtEight();
+    void environmentFollowsTheTimeline();
+    void environmentLeavesOtherFramesAlone();
+    void environmentAgreesAcrossRenderers();
+    void environmentTakesThePlaceOfTheAmbient();
+    void environmentTurnsWithItsLayers();
+    void environmentMapsAreReadFromFiles();
+    void environmentFileProblemsAreNamed();
+    void environmentPanoramaLightsTheClips();
+    void environmentPanoramaHasNoSeam();
+    void environmentPanoramaWaitsForItsFile();
     void sceneLightsFallBackToThePlainProgram();
     void sceneShadowsFallOnEveryKind();
     void sceneShadowsFollowASkinnedModel();
@@ -23728,6 +23740,10 @@ struct LitClips
         packages.add("owncam", "scene:camera{eye = {0, 0, -300}, target = {0, 0, 0}, fov = 0.9}\n"
                                "scene:light{pos = {-50, -50, -200}, intensity = 0.5}\n"
                                "scene:add(geo.box(100, 80, 40), 'drift.pbr')");
+        packages.add("ball", "scene:environment{intensity = 0}\n"
+                             "scene:add(geo.sphere(40, 64, 32):transform(mat.translate(100, 50, 0)), 'drift.pbr', {roughness = 1})");
+        packages.add("metalball", "scene:add(geo.sphere(40, 64, 32):transform(mat.translate(100, 50, 0)), 'drift.pbr', "
+                                  "{metallic = 1, roughness = 0.3})");
         reloadProceduralCatalog({packages.dir.path()});
 
         // Grey, nearly opaque splats in a flat sheet of 21 by 21.
@@ -23761,6 +23777,51 @@ struct LitClips
         clip.model3d.path = path;
         return project;
     }
+    // A white ball as geo.sphere makes it, filling the clip.
+    drift::Project ball(double metallic, double roughness) const
+    {
+        constexpr int kAcross = 64;
+        constexpr int kDown = 32;
+        QByteArray points;
+        QByteArray indices;
+        for (int y = 0; y <= kDown; ++y) {
+            for (int x = 0; x <= kAcross; ++x) {
+                const double a = 2.0 * M_PI * x / kAcross;
+                const double b = M_PI * y / kDown;
+                const float p[] = {float(std::sin(b) * std::cos(a)), float(std::cos(b)), float(std::sin(b) * std::sin(a))};
+                points.append(reinterpret_cast<const char *>(p), sizeof(p));
+                if (x == kAcross || y == kDown)
+                    continue;
+                const quint32 i = quint32(y * (kAcross + 1) + x);
+                const quint32 quad[] = {i, i + 1, i + kAcross + 1, i + 1, i + kAcross + 2, i + kAcross + 1};
+                indices.append(reinterpret_cast<const char *>(quad), sizeof(quad));
+            }
+        }
+        const qsizetype vertices = points.size() / 12;
+        QByteArray json = QStringLiteral(R"({"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[0]}],"nodes":[{"mesh":0}],
+"meshes":[{"primitives":[{"attributes":{"POSITION":0,"NORMAL":0},"indices":1,"material":0}]}],
+"materials":[{"pbrMetallicRoughness":{"metallicFactor":%1,"roughnessFactor":%2}}],
+"accessors":[{"bufferView":0,"componentType":5126,"count":%3,"type":"VEC3","min":[-1,-1,-1],"max":[1,1,1]},
+{"bufferView":1,"componentType":5125,"count":%4,"type":"SCALAR"}],
+"bufferViews":[{"buffer":0,"byteLength":%5},{"buffer":0,"byteOffset":%5,"byteLength":%6}],"buffers":[{"byteLength":%7}]})")
+                              .arg(metallic).arg(roughness).arg(vertices).arg(indices.size() / 4).arg(points.size())
+                              .arg(indices.size()).arg(points.size() + indices.size()).toUtf8();
+        while (json.size() % 4)
+            json.append(' ');
+        const QByteArray bin = points + indices;
+        const QString path = dir.filePath(QStringLiteral("ball_%1_%2.glb").arg(metallic).arg(roughness));
+        QFile f(path);
+        if (f.open(QIODevice::WriteOnly)) {
+            const quint32 head[] = {0x46546C67u, 2u, quint32(28 + json.size() + bin.size()), quint32(json.size()), 0x4E4F534Au};
+            f.write(reinterpret_cast<const char *>(head), sizeof(head));
+            f.write(json);
+            const quint32 chunk[] = {quint32(bin.size()), 0x004E4942u};
+            f.write(reinterpret_cast<const char *>(chunk), sizeof(chunk));
+            f.write(bin);
+        }
+        f.close();
+        return model(path);
+    }
     drift::Project skinned() const { return model(QStringLiteral(DRIFT_TEST_DATA_DIR "/model/RiggedSimple.glb")); }
     drift::Project splat() const { return model(dir.filePath(QStringLiteral("sheet.ply"))); }
     drift::Project text() const
@@ -23789,7 +23850,10 @@ struct LitClips
         outer.timelineDuration = drift::secondsToUs(4.0);
         outer.srcOut = outer.timelineDuration;
         setTestRect(outer, 0.0, 0.0, 200.0, 100.0);
-        project.tracks()[0].clips = {outer};
+        // The last one holds the clip; what lights it is above.
+        drift::Track track = project.tracks().last();
+        track.clips = {outer};
+        project.tracks() = {track};
         return project;
     }
 };
@@ -24201,6 +24265,461 @@ void EngineTest::sceneLightsFallBackToThePlainProgram()
         QCOMPARE(renderAt(litBy(project, {60, 20, -90}), 0.1), renderAt(off, 0.1));
     }
     QVERIFY2(QByteArrayView(warning()).contains("model_clip_lit"), warning().c_str());
+}
+
+namespace {
+
+// `project` with an Environment clip over the first two seconds that its first clip takes.
+drift::Project surrounded(drift::Project project, drift::EnvironmentRig rig, double rotation = 0.0,
+                          drift::SceneLighting lighting = drift::SceneLighting::Replace, double intensity = 1.0)
+{
+    project.tracks()[0].clips[0].sceneLighting = lighting;
+    const int track = drift::insertLightTrack(project.tracks());
+    project.ensureTrackIds();
+    drift::Clip clip = drift::makeEnvironmentClip(0, drift::secondsToUs(2.0));
+    clip.light.rig = rig;
+    clip.light.intensity.setStaticValue(intensity);
+    clip.light.rotation.setStaticValue(rotation);
+    project.tracks()[track].clips.append(clip);
+    return project;
+}
+
+const QRect kBallMiddle(76, 26, 48, 48); // of a ball 80 across in the middle of 200x100
+
+} // namespace
+
+void EngineTest::environmentFollowsTheTimeline()
+{
+    using Rig = drift::EnvironmentRig;
+    const auto lights = [](const drift::Project &project, double seconds = 1.0, const QList<drift::TransformParent> &parents = {}) {
+        return drift::sceneLightsAt(project.tracks(), drift::secondsToUs(seconds), QSizeF(200, 100), parents, 1.0);
+    };
+    QVERIFY(!lights(litModelProject()));
+    drift::Project project = surrounded(litModelProject(), Rig::Sunset, 90.0, drift::SceneLighting::Add, 2.0);
+    auto got = lights(project);
+    QVERIFY(got && got->lights.isEmpty() && got->environment.active);
+    QCOMPARE(got->environment.rig, Rig::Sunset);
+    QCOMPARE(got->environment.intensity, 2.f);
+    // It turns as a clip turns by rotationY, so what was ahead of the viewer is now to the right.
+    const QMatrix4x4 turn(got->environment.turn);
+    QVERIFY(nearPoint(turn.map(QVector3D(1.f, 0.f, 0.f)), {0.f, 0.f, 1.f}, 1e-4f));
+    QVERIFY(nearPoint(turn.map(QVector3D(0.f, 1.f, 0.f)), {0.f, 1.f, 0.f}, 1e-4f));
+
+    // Off, hidden and out of range there is nothing.
+    QVERIFY(!lights(project, 3.0));
+    drift::Project other = project;
+    other.tracks()[0].hidden = true;
+    QVERIFY(!lights(other));
+    other = project;
+    other.tracks()[0].clips[0].enabled = false;
+    QVERIFY(!lights(other));
+
+    // The topmost one that is on wins, and lights keep their own limit beside it.
+    project.tracks()[0].clips[0].opacity.setStaticValue(0.25);
+    project.tracks()[0].clips[0].light.rotation.setKeyframe(0, 0.0);
+    other = surrounded(project, Rig::Studio);
+    QCOMPARE(lights(other)->environment.rig, Rig::Studio);
+    QCOMPARE(drift::activeEnvironment(other.tracks(), 0), (drift::ActiveEnvironment{0, 0}));
+    other.tracks()[0].clips[0].enabled = false;
+    QCOMPARE(lights(other)->environment.rig, Rig::Sunset);
+    QCOMPARE(lights(other)->environment.intensity, 0.5f);
+    for (int i = 0; i < drift::kMaxSceneLights; ++i)
+        addLight(other);
+    QCOMPARE(lights(other)->lights.size(), drift::kMaxSceneLights);
+    QVERIFY(lights(other)->environment.active);
+
+    // A layer over its track scales the intensity by its opacity, and one without a size puts it out.
+    drift::TransformParent parent;
+    parent.hasParent = true;
+    parent.opacity = 0.5;
+    parent.matrix.scale(3.0, 0.5);
+    parent.matrix.rotate(90.0);
+    got = lights(project, 1.0, {parent, {}});
+    QCOMPARE(got->environment.intensity, 0.25f);
+    const QMatrix4x4 layered(got->environment.turn);
+    QVERIFY(std::abs(layered.map(QVector3D(1.f, 2.f, 3.f)).length() - std::sqrt(14.f)) < 1e-4f);
+    parent.matrix = QTransform::fromScale(0.0, 0.0);
+    QCOMPARE(lights(project, 1.0, {parent, {}})->environment.intensity, 0.f);
+}
+
+void EngineTest::environmentLeavesOtherFramesAlone()
+{
+    if (!GpuCompositor::isAvailable())
+        QSKIP("OpenGL offscreen context unavailable");
+    const LitClips clips;
+    using Mode = drift::SceneLighting;
+    std::vector<std::pair<const char *, drift::Project>> cases{{"model", litModelProject(Mode::Off)},
+                                                               {"skinned model", clips.skinned()},
+                                                               {"splat", clips.splat()},
+                                                               {"3D scene", clips.scripted("scene")},
+                                                               {"motion blur", clips.scripted("moving", true)}};
+    if (haveSolidText(clips))
+        cases.push_back({"3D text", clips.text()});
+    dropSceneLitPrograms();
+    std::vector<QImage> before;
+    for (const auto &[name, project] : cases) {
+        for (const bool inside : {false, true}) {
+            const auto framed = [&](const drift::Project &p) { return inside ? LitClips::nested(p) : p; };
+            before.push_back(renderAt(framed(project), 0.1));
+            const auto same = [&](Mode mode, const auto &edit) {
+                drift::Project changed = surrounded(project, drift::EnvironmentRig::Sunset, 30.0, mode);
+                edit(changed.tracks()[0]);
+                return renderAt(framed(changed), 0.1) == before.back();
+            };
+            QVERIFY2(same(Mode::Off, [](drift::Track &) {}), name);
+            QVERIFY2(same(Mode::Replace, [](drift::Track &track) { track.clips[0].enabled = false; }), name);
+            QVERIFY2(same(Mode::Replace, [](drift::Track &track) { track.hidden = true; }), name);
+            QVERIFY2(same(Mode::Add, [](drift::Track &track) { track.clips[0].timelineStart = drift::secondsToUs(2.0); }), name);
+        }
+    }
+    QCOMPARE(sceneLitPrograms(), QStringList());
+    // Without a single Light clip it reaches all of them, inside a composite as well.
+    for (size_t i = 0; i < cases.size(); ++i) {
+        const drift::Project lit = surrounded(cases[i].second, drift::EnvironmentRig::Sunset, 30.0, Mode::Add);
+        QVERIFY2(largestDifference(renderAt(lit, 0.1), before[2 * i], QRect(0, 0, 200, 100)) > 20, cases[i].first);
+        QVERIFY2(largestDifference(renderAt(LitClips::nested(lit), 0.1), before[2 * i + 1], QRect(0, 0, 200, 100)) > 20,
+                 cases[i].first);
+    }
+}
+
+void EngineTest::environmentAgreesAcrossRenderers()
+{
+    if (!GpuCompositor::isAvailable())
+        QSKIP("OpenGL offscreen context unavailable");
+    const LitClips clips;
+    using Rig = drift::EnvironmentRig;
+    const std::pair<drift::Project, drift::Project> pairs[] = {{clips.ball(1.0, 0.3), clips.scripted("metalball")},
+                                                               {clips.ball(0.0, 1.0), clips.scripted("ball")}};
+    for (const auto &[model, scene] : pairs) {
+        QImage last;
+        for (const Rig rig : {Rig::Even, Rig::Studio, Rig::ThreePoint, Rig::Sunset}) {
+            for (const double rotation : {0.0, 120.0}) {
+                // Replace takes out the light a model starts with only for a Light clip, so one at 0 does that.
+                const auto shot = [&](const drift::Project &project) {
+                    drift::Project lit = surrounded(project, rig, rotation);
+                    addLight(lit).light.intensity.setStaticValue(0.0);
+                    return renderAt(lit, 0.1);
+                };
+                const QImage a = shot(model);
+                const QImage b = shot(scene);
+                const int apart = largestDifference(a, b, kBallMiddle);
+                QVERIFY2(apart <= 4, qPrintable(QStringLiteral("rig %1 at %2: %3 apart").arg(int(rig)).arg(rotation).arg(apart)));
+                // Each rig and each turn of it is another picture; the even one looks alike from every side.
+                QVERIFY(rig == Rig::Even || largestDifference(a, last, kBallMiddle) > 12);
+                last = a;
+            }
+        }
+    }
+
+    // A splat takes the average of what is round it.
+    drift::Project splat = clips.splat();
+    splat.tracks()[0].clips[0].model3d.ambient = 0.5;
+    const auto linear = [](int c) { return c <= 10 ? c / 255.0 / 12.92 : std::pow((c / 255.0 + 0.055) / 1.055, 2.4); };
+    const QColor own = renderAt(splat, 0.1).pixelColor(100, 50);
+    const QColor lit = renderAt(surrounded(splat, Rig::Sunset), 0.1).pixelColor(100, 50);
+    const QVector3D average = drift::SceneEnvironment{true, Rig::Sunset, 1.f, {}}.average();
+    QVERIFY(own.red() > 60);
+    QVERIFY(std::abs(linear(lit.red()) / linear(own.red()) - average.x()) < 0.03);
+    QVERIFY(std::abs(linear(lit.blue()) / linear(own.blue()) - average.z()) < 0.03);
+}
+
+void EngineTest::environmentTakesThePlaceOfTheAmbient()
+{
+    if (!GpuCompositor::isAvailable())
+        QSKIP("OpenGL offscreen context unavailable");
+    const LitClips clips;
+    using Mode = drift::SceneLighting;
+    const auto apart = [](const drift::Project &a, const drift::Project &b) {
+        return largestDifference(renderAt(a, 0.1), renderAt(b, 0.1), QRect(0, 0, 200, 100));
+    };
+    const auto black = [](const drift::Project &project, Mode mode) {
+        return surrounded(project, drift::EnvironmentRig::Studio, 0.0, mode, 0.0);
+    };
+    drift::Project model = litModelProject(Mode::Off);
+    model.tracks()[0].clips[0].model3d.ambient = 0.4;
+    drift::Project bare = model;
+    bare.tracks()[0].clips[0].model3d.ambient = 0.0;
+    QVERIFY(apart(model, bare) > 40);
+    // On top of its own look, or instead of its ambient light alone: its lights go out for a Light clip.
+    QVERIFY(apart(black(model, Mode::Add), model) <= 1);
+    QVERIFY(apart(black(model, Mode::Replace), bare) <= 1);
+    drift::Project both = black(model, Mode::Replace);
+    addLight(both).light.intensity.setStaticValue(0.0);
+    QCOMPARE(qGray(renderAt(both, 0.1).pixel(100, 50)), 0);
+
+    drift::Project splat = clips.splat();
+    splat.tracks()[0].clips[0].model3d.ambient = 0.5;
+    QVERIFY(apart(black(splat, Mode::Add), splat) <= 1);
+    QCOMPARE(qGray(renderAt(black(splat, Mode::Replace), 0.1).pixel(100, 50)), 0);
+
+    // A 3D scene has one surrounding, so its own goes in both modes: this one has no light of its own.
+    const drift::Project ball = clips.scripted("metalball");
+    QVERIFY(qGray(renderAt(ball, 0.1).pixel(100, 50)) > 60);
+    QCOMPARE(qGray(renderAt(black(ball, Mode::Add), 0.1).pixel(100, 50)), 0);
+    QCOMPARE(qGray(renderAt(black(ball, Mode::Replace), 0.1).pixel(100, 50)), 0);
+}
+
+void EngineTest::environmentTurnsWithItsLayers()
+{
+    if (!GpuCompositor::isAvailable())
+        QSKIP("OpenGL offscreen context unavailable");
+    const LitClips clips;
+    using Rig = drift::EnvironmentRig;
+    const auto over = [](drift::Project project, int track, const QString &last, double turn, double scale) {
+        drift::Clip layer = drift::makeTransformClip(0, drift::secondsToUs(4.0));
+        layer.layer3d = turn != 0.0;
+        layer.rotationY.setStaticValue(turn);
+        layer.scaleX.setStaticValue(scale);
+        layer.scaleY.setStaticValue(scale);
+        drift::insertTransformTrack(project.tracks(), track, last);
+        project.tracks()[track].clips.append(layer);
+        return project;
+    };
+    // Without the light a model starts with, which turns with it.
+    drift::Project model = clips.ball(1.0, 0.3);
+    for (drift::ModelLight &light : model.tracks()[0].clips[0].model3d.lights)
+        light.enabled = false;
+    for (const drift::Project &ball : {model, clips.scripted("metalball")}) {
+        const auto close = [](const drift::Project &a, const drift::Project &b) {
+            const int apart = largestDifference(renderAt(a, 0.1), renderAt(b, 0.1), QRect(88, 38, 24, 24));
+            if (apart > 3)
+                qWarning("%d apart", apart);
+            return apart <= 3;
+        };
+        const drift::Project plain = surrounded(ball, Rig::ThreePoint);
+        const drift::Project turned = surrounded(ball, Rig::ThreePoint, 50.0);
+        QVERIFY(largestDifference(renderAt(plain, 0.1), renderAt(turned, 0.1), QRect(88, 38, 24, 24)) > 12);
+        // A layer over the environment alone turns it as its own rotation does.
+        drift::Project layered = surrounded(ball, Rig::ThreePoint);
+        const QString track = layered.tracks().at(0).id;
+        QVERIFY(close(over(layered, 0, track, 50.0, 1.0), turned));
+        // One over the clip alone does not: the ball turns, and mirrors the same surroundings.
+        QVERIFY(close(over(plain, 1, QStringLiteral("models"), 50.0, 1.0), plain));
+    }
+}
+
+namespace {
+
+// `project` inside the panorama at `path`, without the light a model starts with.
+drift::Project inPanorama(const drift::Project &project, const QString &path, double rotation = 0.0)
+{
+    drift::Project lit = surrounded(project, drift::EnvironmentRig::File, rotation);
+    lit.tracks()[0].clips[0].path = path;
+    addLight(lit).light.intensity.setStaticValue(0.0);
+    return lit;
+}
+
+} // namespace
+
+void EngineTest::environmentMapsAreReadFromFiles()
+{
+    QTemporaryDir dir;
+    const QVector3D colour(0.25f, 0.5f, 3.f);
+    for (const bool packed : {false, true}) {
+        for (const char *magic : {"#?RADIANCE", "#?RGBE"}) {
+            const QString path = dir.filePath(QStringLiteral("one%1%2.hdr").arg(packed).arg(QLatin1String(magic + 2)));
+            QVERIFY(writeHdr(path, 64, 32, [&](float, float) { return colour; }, packed, magic));
+            const auto map = drift::readEnvironmentMap(path);
+            QVERIFY2(map.has_value(), qPrintable(map.error_or(QString())));
+            // One colour is that colour however rough or matte the surface is that looks at it.
+            QVERIFY(nearPoint((*map)->diffuse[0], colour, 0.02f));
+            for (size_t i = 1; i < 9; ++i)
+                QVERIFY2(nearPoint((*map)->diffuse[i], {}, 0.002f), qPrintable(QString::number(i)));
+            for (int level = 0; level < drift::EnvironmentMap::kLevels; ++level) {
+                const auto &pixels = (*map)->levels[size_t(level)];
+                QCOMPARE(pixels.size(), size_t(4 * (512 >> level) * (256 >> level)));
+                for (const size_t at : {size_t(0), pixels.size() / 8 * 4, pixels.size() - 4})
+                    QVERIFY(nearPoint({float(pixels[at]), float(pixels[at + 1]), float(pixels[at + 2])}, colour, 0.02f));
+            }
+        }
+    }
+
+    // A light to the right of the viewer is right of the middle of the picture, one above is above it.
+    const auto facing = [](const drift::EnvironmentMap &map, const QVector3D &n) {
+        const float terms[] = {1.f, n.x(), n.y(), n.z(), n.x() * n.y(), n.y() * n.z(), n.x() * n.z(),
+                               3.f * n.z() * n.z() - 1.f, n.x() * n.x() - n.y() * n.y()};
+        QVector3D sum;
+        for (size_t i = 0; i < 9; ++i)
+            sum += map.diffuse[i] * terms[i];
+        return sum;
+    };
+    const QString path = dir.filePath(QStringLiteral("sides.hdr"));
+    QVERIFY(writeHdr(path, 128, 64, [](float u, float v) {
+        if (v < 0.2f)
+            return QVector3D(0.f, 0.f, 4.f);
+        return std::abs(u - 0.75f) < 0.1f ? QVector3D(4.f, 0.f, 0.f) : std::abs(u - 0.5f) < 0.1f ? QVector3D(0.f, 4.f, 0.f) : QVector3D();
+    }));
+    const auto map = drift::readEnvironmentMap(path);
+    QVERIFY(map.has_value());
+    const QVector3D right = facing(**map, {1.f, 0.f, 0.f});
+    const QVector3D ahead = facing(**map, {0.f, 0.f, 1.f});
+    const QVector3D up = facing(**map, {0.f, -1.f, 0.f});
+    QVERIFY(right.x() > 3.f * right.y() && right.x() > 3.f * right.z());
+    QVERIFY(ahead.y() > 3.f * ahead.x() && ahead.y() > 3.f * ahead.z());
+    QVERIFY(up.z() > 2.f * up.x() && up.z() > 2.f * up.y());
+    // The light spreads as the roughness grows.
+    const float sharp = float((*map)->levels[0][size_t(128 * 512 + 384) * 4]);
+    float before = sharp;
+    for (int level = 0; level < drift::EnvironmentMap::kLevels; ++level) {
+        const int width = 512 >> level;
+        const float red = float((*map)->levels[size_t(level)][size_t((128 >> level) * width + width * 3 / 4) * 4]);
+        QVERIFY2(red <= before * 1.001f, qPrintable(QStringLiteral("level %1: %2 after %3").arg(level).arg(red).arg(before)));
+        before = red;
+    }
+    QVERIFY(before < 0.6f * sharp);
+}
+
+void EngineTest::environmentFileProblemsAreNamed()
+{
+    QTemporaryDir dir;
+    const auto file = [&](const char *name, const QByteArray &bytes) {
+        const QString path = dir.filePath(QString::fromLatin1(name));
+        QFile f(path);
+        if (f.open(QIODevice::WriteOnly))
+            f.write(bytes);
+        return path;
+    };
+    const auto refused = [](const QString &path, const char *why) {
+        const auto map = drift::readEnvironmentMap(path);
+        return !map && map.error().contains(QLatin1String(why)) && drift::environmentFileProblem(path) == map.error();
+    };
+    QVERIFY(refused(dir.filePath(QStringLiteral("none.hdr")), "missing"));
+    QVERIFY(refused(QString(), "missing"));
+    QVERIFY(refused(dir.path(), "missing"));
+    QVERIFY(refused(file("png.hdr", "\x89PNG and so on"), "not a Radiance"));
+    QVERIFY(refused(file("empty.hdr", {}), "not a Radiance"));
+    QVERIFY(refused(file("huge.hdr", "#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y 20000 +X 40000\n"), "too large"));
+    // What only the pixels show.
+    const QString cut = file("cut.hdr", "#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y 32 +X 64\n");
+    QVERIFY(drift::environmentFileProblem(cut).isEmpty());
+    const auto map = drift::readEnvironmentMap(cut);
+    QVERIFY(!map && map.error().contains(QLatin1String("damaged")));
+
+    // The shared maps remember an answer until the file changes.
+    drift::EnvironmentMaps &maps = drift::EnvironmentMaps::shared();
+    QVERIFY(!maps.load(cut));
+    QCOMPARE(maps.status(cut).problem, map.error());
+    QVERIFY(writeHdr(cut, 64, 32, [](float, float) { return QVector3D(1.f, 1.f, 1.f); }));
+    const auto good = maps.load(cut);
+    QVERIFY(good);
+    QVERIFY(maps.status(cut).problem.isEmpty() && !maps.status(cut).loading);
+    QCOMPARE(maps.load(cut), good);
+    QVERIFY(QFile::remove(cut));
+    QVERIFY(!maps.load(cut));
+}
+
+void EngineTest::environmentPanoramaLightsTheClips()
+{
+    if (!GpuCompositor::isAvailable())
+        QSKIP("OpenGL offscreen context unavailable");
+    const LitClips clips;
+    const QString one = clips.dir.filePath(QStringLiteral("one.hdr"));
+    QVERIFY(writeHdr(one, 64, 32, [](float, float) { return QVector3D(0.1f, 0.4f, 0.7f); }));
+    const auto srgb = [](double c) { return int(std::lround((1.055 * std::pow(c, 1.0 / 2.4) - 0.055) * 255.0)); };
+    const int expected[] = {srgb(0.1), srgb(0.4), srgb(0.7)};
+    // To the byte or two on a matte white, and somewhat less near the edge of a metal, as with a rig.
+    const std::pair<drift::Project, int> balls[] = {{clips.ball(0.0, 1.0), 2}, {clips.scripted("ball"), 2},
+                                                    {clips.ball(1.0, 0.3), 20}, {clips.scripted("metalball"), 20}};
+    for (const auto &[ball, most] : balls) {
+        const QImage shot = renderAt(inPanorama(ball, one), 0.1);
+        for (int y = kBallMiddle.top(); y <= kBallMiddle.bottom(); ++y) {
+            for (int x = kBallMiddle.left(); x <= kBallMiddle.right(); ++x) {
+                const QColor c = shot.pixelColor(x, y);
+                const int apart = std::max({std::abs(c.red() - expected[0]), std::abs(c.green() - expected[1]),
+                                            std::abs(c.blue() - expected[2])});
+                QVERIFY2(apart <= most, qPrintable(QStringLiteral("%1,%2: %3 is %4 off").arg(x).arg(y).arg(c.name()).arg(apart)));
+            }
+        }
+    }
+
+    // Red on the right, green on the left, blue behind the viewer, where the ball's middle looks.
+    const QString sides = clips.dir.filePath(QStringLiteral("sides.hdr"));
+    QVERIFY(writeHdr(sides, 256, 128, [](float u, float) {
+        return u > 0.65f && u < 0.85f ? QVector3D(1.f, 0.f, 0.f) : u > 0.15f && u < 0.35f ? QVector3D(0.f, 1.f, 0.f)
+               : u < 0.1f || u > 0.9f ? QVector3D(0.f, 0.f, 1.f) : QVector3D(0.05f, 0.05f, 0.05f);
+    }));
+    const QImage model = renderAt(inPanorama(clips.ball(1.0, 0.3), sides), 0.1);
+    const QImage scene = renderAt(inPanorama(clips.scripted("metalball"), sides), 0.1);
+    QVERIFY(largestDifference(model, scene, kBallMiddle) <= 4);
+    QVERIFY(model.pixelColor(100, 50).blue() > 150 && model.pixelColor(100, 50).red() < 100);
+    QVERIFY(model.pixelColor(128, 50).red() > 2 * model.pixelColor(128, 50).green());
+    QVERIFY(model.pixelColor(72, 50).green() > 2 * model.pixelColor(72, 50).red());
+    // A quarter turn moves what is round it as rotationY moves a clip: the right side comes to the front.
+    const QColor turned = renderAt(inPanorama(clips.ball(1.0, 0.3), sides, 90.0), 0.1).pixelColor(100, 50);
+    QVERIFY2(turned.red() > 150 && turned.blue() < 100, qPrintable(turned.name()));
+
+    // A splat takes the average.
+    const QColor splat = renderAt(inPanorama(clips.splat(), one), 0.1).pixelColor(100, 50);
+    const auto linear = [](int c) { return std::pow((c / 255.0 + 0.055) / 1.055, 2.4); };
+    QVERIFY2(std::abs(linear(splat.green()) / linear(splat.red()) - 4.0) < 0.3
+                 && std::abs(linear(splat.blue()) / linear(splat.red()) - 7.0) < 0.5, qPrintable(splat.name()));
+}
+
+void EngineTest::environmentPanoramaHasNoSeam()
+{
+    if (!GpuCompositor::isAvailable())
+        QSKIP("OpenGL offscreen context unavailable");
+    const LitClips clips;
+    // The same surroundings twice: once with the edges of the picture behind the viewer, where the ball's
+    // middle looks, and once with them straight ahead, where nothing can see them. The colour jumps there, so a
+    // blurred copy that stops at its edge shows.
+    const auto picture = [](float shift) {
+        return [shift](float u, float v) {
+            const float turn = u + shift - std::floor(u + shift);
+            return QVector3D(turn < 0.5f ? 0.8f : 0.05f, turn, 0.2f + 0.5f * v);
+        };
+    };
+    const QString back = clips.dir.filePath(QStringLiteral("back.hdr"));
+    const QString front = clips.dir.filePath(QStringLiteral("front.hdr"));
+    QVERIFY(writeHdr(back, 512, 256, picture(0.f)) && writeHdr(front, 512, 256, picture(0.5f)));
+    for (const double roughness : {0.2, 0.6, 1.0}) {
+        const drift::Project ball = clips.ball(1.0, roughness);
+        const int apart = largestDifference(renderAt(inPanorama(ball, back), 0.1), renderAt(inPanorama(ball, front, 180.0), 0.1),
+                                            kBallMiddle);
+        QVERIFY2(apart <= 2, qPrintable(QStringLiteral("%1 apart at %2").arg(apart).arg(roughness)));
+    }
+}
+
+void EngineTest::environmentPanoramaWaitsForItsFile()
+{
+    if (!GpuCompositor::isAvailable())
+        QSKIP("OpenGL offscreen context unavailable");
+    const LitClips clips;
+    const auto shot = [](const drift::Project &project, bool defer) {
+        FrameCompositor compositor;
+        compositor.setProject(&project);
+        FrameCompositor::RenderOptions options;
+        options.deferEnvironmentMaps = defer;
+        return compositor.compositeAt(drift::secondsToUs(0.1), options);
+    };
+    drift::Project even = inPanorama(clips.ball(0.0, 1.0), QString());
+    even.tracks()[1].clips[0].light.rig = drift::EnvironmentRig::Even;
+    const QImage grey = shot(even, false);
+    std::atomic_int told = 0;
+    drift::EnvironmentMaps &maps = drift::EnvironmentMaps::shared();
+    maps.setListener([&told] { ++told; });
+    const auto silence = qScopeGuard([&maps] { maps.setListener({}); });
+    for (const bool inside : {false, true}) {
+        const QString path = clips.dir.filePath(QStringLiteral("wait%1.hdr").arg(inside));
+        QVERIFY(writeHdr(path, 1024, 512, [](float, float) { return QVector3D(0.9f, 0.1f, 0.1f); }));
+        const drift::Project flat = inPanorama(clips.ball(0.0, 1.0), path);
+        const drift::Project lit = inside ? LitClips::nested(flat) : flat;
+        const int before = told;
+        // The preview goes on with grey light and is told when to draw again.
+        const QImage first = shot(lit, true);
+        if (!inside)
+            QCOMPARE(first, grey);
+        QTRY_COMPARE(told.load(), before + 1);
+        const QImage then = shot(lit, true);
+        QVERIFY(largestDifference(then, first, kBallMiddle) > 60);
+        QCOMPARE(shot(lit, false), then);
+    }
+    // An export has the picture from the first frame on, and grey light only for want of a file.
+    const QString late = clips.dir.filePath(QStringLiteral("late.hdr"));
+    const drift::Project lit = inPanorama(clips.ball(0.0, 1.0), late);
+    QCOMPARE(shot(lit, false), grey);
+    QVERIFY(writeHdr(late, 1024, 512, [](float, float) { return QVector3D(0.9f, 0.1f, 0.1f); }));
+    QVERIFY(largestDifference(shot(lit, false), grey, kBallMiddle) > 60);
 }
 
 namespace {

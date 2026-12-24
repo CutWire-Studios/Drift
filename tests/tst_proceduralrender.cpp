@@ -831,6 +831,8 @@ private slots:
     void sceneLightsShineAsTheScripts_data();
     void sceneLightsShineAsTheScripts();
     void sceneLightVariantsAreCompiledOnDemand();
+    void environmentClipReplacesTheScripts();
+    void environmentAverageMatchesTheRigs();
     void brokenSceneLightVariantFallsBack();
     void motionSamplesKeepTheirOwnLightSpace();
     void packageWithoutShaders();
@@ -2750,7 +2752,7 @@ void TestProceduralRender::lightingIncludeIsUnchangedWithoutSceneLights()
     QString source = expanded->source;
     static const QRegularExpression blocks(QStringLiteral("#ifdef DRIFT_SCENE_LIGHTS\n.*?#endif\n"),
                                            QRegularExpression::DotMatchesEverythingOption);
-    QCOMPARE(source.count(blocks), 2);
+    QCOMPARE(source.count(blocks), 5);
     source.remove(blocks);
     // What the include was before scene lights existed. A clip no Light clip reaches must keep its picture
     // to the bit, so a change that alters this text is a change to every released 3D scene.
@@ -2853,6 +2855,80 @@ void TestProceduralRender::sceneLightVariantsAreCompiledOnDemand()
     QCOMPARE(renderLit(stage, lights, SceneLighting::Add), lit);
     QCOMPARE(programsOf(QStringLiteral("drift")), (QStringList{"drift.pbr+scene", "drift.unlit"}));
     QCOMPARE(programsOf(package), QStringList{"flat"});
+}
+
+void TestProceduralRender::environmentClipReplacesTheScripts()
+{
+    for (const char *material : {"drift.pbr', {roughness = 0.2, metallic = 1}", "drift.pbr', {roughness = 0.7}"}) {
+        Stage stage;
+        play(stage, std::string("scene:add(geo.sphere(35, 48, 24):transform(mat.translate(80, 45, 0)), '") + material + ")");
+        stage.scene.lights = {lamp({40, 0, -120}, {0.3f, 0.3f, 1}, 1.f)};
+        stage.scene.lights[0].intensity = 0.2f;
+        const auto within = [&](ProceduralEnvironment::Rig rig, float intensity) {
+            Stage s = stage;
+            s.scene.environment = {rig, intensity};
+            return s;
+        };
+        const QImage own = within(ProceduralEnvironment::Rig::Even, 1.f).render().color;
+        for (const EnvironmentRig rig : {EnvironmentRig::Even, EnvironmentRig::Studio, EnvironmentRig::ThreePoint, EnvironmentRig::Sunset}) {
+            SceneLights lights;
+            lights.environment = {true, rig, 0.8f, {}};
+            const QImage want = within(ProceduralEnvironment::Rig(int(rig)), 0.8f).render().color;
+            // No Light clip is on, so the script's lights stay in either mode.
+            for (const SceneLighting mode : {SceneLighting::Add, SceneLighting::Replace})
+                QCOMPARE(differing(renderLit(within(ProceduralEnvironment::Rig::Even, 1.f), lights, mode), want, 1), 0);
+            QVERIFY(rig == EnvironmentRig::Even || differing(own, want, 8) > 500);
+
+            // Turned about the vertical axis, and by a transform layer the other way.
+            QMatrix4x4 turn;
+            turn.rotate(70.f, 0.f, 1.f, 0.f);
+            lights.environment.turn = turn.transposed().toGenericMatrix<3, 3>();
+            const QImage turned = renderLit(stage, lights, SceneLighting::Add);
+            QVERIFY(rig == EnvironmentRig::Even || differing(turned, want, 8) > 300);
+            QCOMPARE(differing(renderLit(stage, lights, SceneLighting::Add, turn), want, 2), 0);
+        }
+    }
+}
+
+void TestProceduralRender::environmentAverageMatchesTheRigs()
+{
+    // Every way a surface can face, unrolled over the canvas.
+    const QString frag = QStringLiteral(R"(#version 330 core
+#include <drift/lighting.glsl>
+in vec3 v_world;
+out vec4 fragColor;
+void main()
+{
+    vec2 a = v_world.xy * vec2(6.28318531 / 160.0, 3.14159265 / 90.0);
+    fragColor = vec4(driftEnvironmentDiffuse(vec3(sin(a.y) * cos(a.x), cos(a.y), sin(a.y) * sin(a.x))) * 0.5, 1.0);
+}
+)");
+    const auto expanded = ProceduralIncludes::expand(frag, QStringLiteral("own.frag"), {});
+    QVERIFY(expanded.has_value());
+    Stage stage;
+    stage.request.sourceHash = "tst_proceduralrender-average";
+    stage.request.shaders.insert(QStringLiteral("own"), {kWorldVert, expanded->source, {}, expanded->files});
+    stage.scene.meshes = {entry(rect(0, 0, 160, 90), "own")};
+    for (const EnvironmentRig rig : {EnvironmentRig::Even, EnvironmentRig::Studio, EnvironmentRig::ThreePoint, EnvironmentRig::Sunset}) {
+        SceneLights lights;
+        lights.environment = {true, rig, 1.f, {}};
+        const QImage image = renderLit(stage, lights, SceneLighting::Add);
+        QVector3D sum;
+        double weights = 0.0;
+        for (int y = 0; y < image.height(); ++y) {
+            const float weight = std::sin(float((y + 0.5) / image.height() * M_PI));
+            for (int x = 0; x < image.width(); ++x) {
+                const QColor c = image.pixelColor(x, y);
+                sum += QVector3D(c.redF(), c.greenF(), c.blueF()) * 2.f * weight;
+                weights += weight;
+            }
+        }
+        const QVector3D got = sum / float(weights);
+        const QVector3D want = lights.environment.average();
+        QVERIFY2((got - want).length() < 0.006f,
+                 qPrintable(QStringLiteral("rig %1: %2 %3 %4, not %5 %6 %7").arg(int(rig)).arg(got.x()).arg(got.y()).arg(got.z())
+                                .arg(want.x()).arg(want.y()).arg(want.z())));
+    }
 }
 
 void TestProceduralRender::brokenSceneLightVariantFallsBack()
