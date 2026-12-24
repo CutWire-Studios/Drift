@@ -152,6 +152,22 @@ struct GpuProceduralSample
     QMatrix4x4 toLights; // as on GpuLayer; the lights themselves are the frame's for every sample
 };
 
+// The scene camera's lens on one layer (engine/compositor/LensPass.h). Inactive unless the camera
+// moves this layer and its depth of field is on, and an inactive lens leaves the layer exactly as
+// it was drawn before lenses existed. The depth the blur is measured at comes from the matrices
+// the layer is drawn with, at draw time; `depth` only says where to read it.
+struct GpuLens
+{
+    enum class Depth : quint8 {
+        Texture,  // the depth the renderer drew (models, 3D text, 3D scenes in the shared world)
+        Plane,    // a flat picture: 1/z is affine across it (clips, cards, compositions)
+        Constant, // the clip's pivot (splats, which draw no depth)
+    };
+    bool active = false;
+    drift::SceneLens lens; // the frame's, at this render scale
+    Depth depth = Depth::Plane;
+};
+
 struct GpuLayer
 {
     QImage source; // null => fully transparent layer (unless video or vector is set)
@@ -252,6 +268,10 @@ struct GpuLayer
     drift::SceneToneMap sceneToneMap = drift::SceneToneMap::None;
     float sceneExposure = 1.f;
     bool castsShadow = false;
+    // Depth of field. Applied after the layer's effects and its motion blur, before its shader
+    // animations: a 3D layer's picture is blurred inside buildLayerTarget, a flat one on its
+    // isolated canvas-sized render.
+    GpuLens lens;
     // Drawn already in place (a model clip renders itself through the viewpoint into a
     // canvas-sized target): the layer covers the canvas and is not placed a second time.
     bool screenSpace = false;

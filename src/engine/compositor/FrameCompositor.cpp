@@ -2911,9 +2911,13 @@ GpuScene buildGpuScene(const drift::Project &project, drift::TimeUs timelineUs, 
     // has, which is what makes a project without a camera render identically.
     drift::SceneCamera3d sceneCamera = drift::defaultSceneCamera(QSizeF(width, height));
     bool sceneCameraActive = false;
+    // Its lens, at this render scale like the camera: stamped onto the layers it moves once the scene
+    // is built, see fillLens.
+    drift::SceneLens sceneLens;
     if (const drift::Clip *cameraClip = drift::cameraClipAt(project.tracks(), timelineUs)) {
         sceneCamera = drift::sceneCameraFromClip(*cameraClip, timelineUs, renderScale,
                                                  QSizeF(projectWidth, projectHeight));
+        sceneLens = drift::lensFromClip(*cameraClip, timelineUs, renderScale, QSizeF(projectWidth, projectHeight));
         sceneCameraActive = true;
     }
     // The scene's lights, resolved once per frame like the camera. Null without a light that is on,
@@ -3393,6 +3397,30 @@ GpuScene buildGpuScene(const drift::Project &project, drift::TimeUs timelineUs, 
         }
     }
 
+    // Last, so the occluders depth occlusion picked above are known, and so the models lifted out of a
+    // composite take this camera's lens in place of their own sequence's. The 3D view is not seen
+    // through a lens.
+    {
+        const bool lensOn = sceneLens.depthOfField && !editorView;
+        const auto fillLens = [&sceneLens, lensOn](GpuLayer &layer) {
+            layer.lens = {};
+            // Seen through the camera, and not the flat side of depth occlusion: that draws on the
+            // canvas's depth test with its own quad, which the isolated route the lens needs has not.
+            if (!lensOn || !layer.viewActive
+                || (!layer.screenSpace && (layer.depthOcclude || layer.emitDepthCanvas)))
+                return;
+            layer.lens.active = true;
+            layer.lens.lens = sceneLens;
+            layer.lens.depth = !layer.screenSpace                         ? GpuLens::Depth::Plane
+                               : layer.model3d && layer.model3d->splat ? GpuLens::Depth::Constant
+                                                                       : GpuLens::Depth::Texture;
+        };
+        for (GpuItem &item : scene.items) {
+            fillLens(item.layer);
+            fillLens(item.from);
+            fillLens(item.to);
+        }
+    }
     if (scene.backgroundBlur && !blurReferenceChosen)
         scene.blurReferenceRect = blurCanvasRect;
     if (editorView)
@@ -3535,6 +3563,65 @@ quint64 FrameCompositor::nextHistoryId()
 {
     static std::atomic<quint64> counter{0};
     return ++counter;
+}
+
+QStringList FrameCompositor::lensSkippedClipIds(const drift::Project &project, drift::TimeUs timelineUs)
+{
+    QStringList out;
+    const drift::Clip *cameraClip = drift::cameraClipAt(project.tracks(), timelineUs);
+    if (!cameraClip || !cameraClip->lens.depthOfField)
+        return out;
+    // The same walk as buildGpuScene's, back to front, with the clips that become the nearest depth
+    // occluder; whether that clip's depth sidecar has a frame at this instant is not checked here.
+    const QList<drift::Track> &tracks = project.tracks();
+    const drift::Clip *nearest = nullptr;
+    QHash<QString, const drift::Clip *> below; // the video and image clips walked so far
+    QSet<QString> occluders;
+    const auto occludeWith = [&occluders](const drift::Clip *clip) {
+        if (clip && !clip->depthPath.isEmpty())
+            occluders.insert(clip->id);
+    };
+    QList<const drift::Clip *> flat;
+    for (int ti = int(tracks.size()) - 1; ti >= 0; --ti) {
+        const drift::Track &track = tracks.at(ti);
+        if (track.hidden || track.type == drift::TrackType::Audio || track.isTransformLayer()
+            || track.isCameraLayer() || track.isLightLayer() || track.isAdjustmentLane())
+            continue;
+        drift::TimeUs start = 0;
+        drift::TimeUs end = 0;
+        const drift::Transition *transition = drift::activeTransitionAt(track, timelineUs, start, end);
+        for (const drift::Clip &clip : track.clips) {
+            if (!clip.activeAt(timelineUs) || clip.type == drift::ClipType::Adjustment
+                || (transition && (clip.id == transition->fromClipId || clip.id == transition->toClipId)))
+                continue;
+            QList<drift::Effect> effects = resolvedClipEffects(clip, timelineUs - clip.timelineStart);
+            effects.append(laneAdjustmentEffects(project, ti, timelineUs, clip.id));
+            for (const drift::Effect &effect : std::as_const(effects)) {
+                if (!effect.enabled || effect.catalogId != QLatin1String("depth.occlude"))
+                    continue;
+                const EffectPresetEntry *def = effectDefForId(effect.catalogId);
+                const QString target =
+                    def ? resolvedEffectParameters(effect, *def).value(QStringLiteral("target")).toString() : QString();
+                occludeWith(!target.isEmpty() && projectHasClip(project, target) ? below.value(target) : nearest);
+            }
+            if (clip.type == drift::ClipType::Video || clip.type == drift::ClipType::Image) {
+                nearest = &clip;
+                below.insert(clip.id, &clip);
+            }
+            const bool solidText = (clip.type == drift::ClipType::Text || clip.type == drift::ClipType::Subtitle)
+                                   && clip.textStyle.solid3d.enabled;
+            if (clip.ignoreCamera || clip.type == drift::ClipType::Model3d || clip.type == drift::ClipType::Procedural
+                || solidText)
+                continue;
+            flat.append(&clip);
+        }
+    }
+    for (const drift::Clip *clip : std::as_const(flat)) {
+        const bool occludes = clip->depthOcclude && clip->layer3d && clip->blendMode == drift::BlendMode::Normal;
+        if (occludes || occluders.contains(clip->id))
+            out.append(clip->id);
+    }
+    return out;
 }
 
 QString FrameCompositor::solid3dFallbackReason(const QString &clipId)

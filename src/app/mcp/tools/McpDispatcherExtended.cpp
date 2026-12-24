@@ -18,6 +18,7 @@
 #include "app/editor/sessions/MaskingController.h"
 #include "app/jobs/vision/SegmentationController.h"
 #include "app/mcp/McpController.h"
+#include "engine/compositor/FrameCompositor.h"
 #include "app/mcp/tools/McpDispatcher.h"
 #include "app/jobs/capture/CaptureController.h"
 
@@ -740,7 +741,10 @@ QJsonObject McpDispatcher::opGetCameraState(const GetCameraStateArgs &args)
                {QStringLiteral("focalLength"), state.focalLength},
                {QStringLiteral("fov"), state.fov},
                {QStringLiteral("eye"), eyeArray(camera)},
-               {QStringLiteral("lens"), m_controller->mcp()->lensState(track, index, at)}});
+               {QStringLiteral("lens"), m_controller->mcp()->lensState(track, index, at)},
+               {QStringLiteral("lens_skipped"),
+                QJsonArray::fromStringList(
+                    FrameCompositor::lensSkippedClipIds(*m_controller->project(), drift::secondsToUs(at)))}});
 }
 
 QJsonObject McpDispatcher::opSetCameraLens(const SetCameraLensArgs &args)
@@ -795,10 +799,14 @@ QJsonObject McpDispatcher::opSetCameraLens(const SetCameraLensArgs &args)
                                                                QStringLiteral("Set camera lens"));
         !set)
         return err("bad_args", set.error());
-    return ok({{QStringLiteral("clip"), m_controller->mcp()->clipId(track, index)},
-               {QStringLiteral("track"), track},
-               {QStringLiteral("index"), index},
-               {QStringLiteral("lens"), m_controller->mcp()->lensState(track, index, at)}});
+    QJsonObject reply{{QStringLiteral("clip"), m_controller->mcp()->clipId(track, index)},
+                      {QStringLiteral("track"), track},
+                      {QStringLiteral("index"), index},
+                      {QStringLiteral("lens"), m_controller->mcp()->lensState(track, index, at)}};
+    if (const QStringList skipped = FrameCompositor::lensSkippedClipIds(*m_controller->project(), drift::secondsToUs(at));
+        !skipped.isEmpty())
+        reply.insert(QStringLiteral("skipped"), QJsonArray::fromStringList(skipped));
+    return ok(reply);
 }
 
 QJsonObject McpDispatcher::opResetCamera(const ResetCameraArgs &args)

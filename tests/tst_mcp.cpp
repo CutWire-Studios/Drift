@@ -10727,6 +10727,26 @@ void McpTest::cameraLensOp()
     QVERIFY2(qAbs(nearSharp - 2848.101266) < 0.01, qPrintable(QString::number(nearSharp, 'f', 6)));
     QVERIFY(lens.value(QStringLiteral("far_sharp")).toDouble() > 3000.0);
     QVERIFY(state.mcp()->compactClip(cameraRef(), 0).contains(QStringLiteral("lens")));
+    // The text clip takes the lens, so nothing is left sharp.
+    QVERIFY2(!set.contains(QStringLiteral("skipped")), dump(set).constData());
+    QCOMPARE(call("get_camera_state", {{QStringLiteral("at"), 0.5}}).value(QStringLiteral("lens_skipped")).toArray(),
+             QJsonArray());
+    // A flat clip sorted by depth occlusion draws against the canvas's depth test and keeps no lens.
+    QVERIFY(call("set_transform", {{QStringLiteral("clip"), subject}, {QStringLiteral("layer3d"), true},
+                                   {QStringLiteral("depth_occlude"), true}})
+                .value(QStringLiteral("ok")).toBool());
+    QCOMPARE(call("get_camera_state", {{QStringLiteral("at"), 0.5}}).value(QStringLiteral("lens_skipped")).toArray(),
+             QJsonArray{subject});
+    set = call("set_camera_lens", {{QStringLiteral("f_stop"), 4}});
+    QCOMPARE(set.value(QStringLiteral("skipped")).toArray(), QJsonArray{subject});
+    // With depth of field off nothing is skipped.
+    set = call("set_camera_lens", {{QStringLiteral("depth_of_field"), false}});
+    QVERIFY2(!set.contains(QStringLiteral("skipped")), dump(set).constData());
+    QCOMPARE(call("get_camera_state", {{QStringLiteral("at"), 0.5}}).value(QStringLiteral("lens_skipped")).toArray(),
+             QJsonArray());
+    state.undo();
+    state.undo();
+    state.undo();
 
     // focus_on: a clip on the canvas plane is one zoom in front of a camera at rest.
     set = call("set_camera_lens", {{QStringLiteral("focus_on"), subject}});

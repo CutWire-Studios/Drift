@@ -10,6 +10,7 @@
 #include <QHash>
 #include <QImage>
 #include <QString>
+#include <QStringList>
 #include <functional>
 
 #include <memory>
@@ -182,6 +183,12 @@ public:
     // derived pixels — a cleared entry costs one re-read of the file. For the Android
     // application-state handler. Safe from any thread.
     static void clearStillImageCache();
+
+    // The clips the camera's depth of field moves but leaves sharp at `timelineUs`: flat clips with
+    // depth occlusion on, and the flat clips whose depth map occludes another. Both draw against the
+    // canvas's depth test, which the isolated picture the lens works on does not have. Empty while
+    // the camera's depth of field is off. Reads the project only, so it is cheap on any thread.
+    static QStringList lensSkippedClipIds(const drift::Project &project, drift::TimeUs timelineUs);
 
     // Why the clip's extruded text is drawn flat at its last built frame (emoji only, over the mesh
     // caps), or empty when it is drawn as a solid or is not solid text. For the inspector to show.

@@ -14,6 +14,7 @@
 #include "engine/gpu/device/GpuDevice.h"
 #include "engine/gpu/effects/FrameHistory.h"
 #include "engine/gpu/effects/GpuEffectDefinition.h"
+#include "engine/compositor/LensPass.h"
 #include "engine/compositor/layers/MaskApplier.h"
 #include "engine/render3d/models/ModelClipRenderer.h"
 #include "engine/render3d/procedural/GlProceduralRenderer.h"
@@ -880,6 +881,109 @@ QMatrix4x4 layerViewProjection(const GpuLayer &layer, const QSize &canvas)
     return view * layer.liftWorld;
 }
 
+// The camera's view depth of the clip's pivot, render px: what a splat, or a 3D layer whose depth
+// could not be drawn, is blurred at. Not positive when it is not in front of the eye.
+double lensPivotDepth(const GpuLayer &layer, const QSize &canvas)
+{
+    QVector4D pivot(0.f, 0.f, 0.f, 1.f);
+    if (layer.model3d) {
+        const drift::model3d::ModelDrawRequest &model = *layer.model3d;
+        pivot = drift::clipQuadToWorld(model.rect, model.rotation, false, false, model.pose3d, QSizeF(canvas))
+                    .map(pivot);
+    } else if (layer.procedural) {
+        const drift::ProceduralRequest &request = *layer.procedural;
+        QMatrix4x4 toRender;
+        toRender.scale(float(request.renderScale));
+        pivot = (toRender * request.model)
+                    .map(QVector4D(float(request.projectSize.width()) * 0.5f,
+                                   float(request.projectSize.height()) * 0.5f, 0.f, 1.f));
+    }
+    return drift::gl::lensViewDepth(layerViewProjection(layer, canvas).map(pivot), layer.viewProj);
+}
+
+// A flat layer's quad, unit square to homogeneous canvas px, exactly as modelMatrixFor places it
+// under the camera.
+QMatrix4x4 lensQuadToCanvas(const GpuLayer &layer, const QSize &canvas)
+{
+    return drift::viewQuadToCanvas(layer.viewProj, layer.rect, layer.rotation, layer.flipH, layer.flipV,
+                                   layer.pose3d, layer.parent, layer.hasParent,
+                                   layer.layoutCanvas.isEmpty() ? QSizeF(canvas) : layer.layoutCanvas);
+}
+
+// 1/z over the layer's pixels for its lens, from the matrices it is drawn with. False when there is
+// nothing in front of the camera to measure.
+bool lensDepthFor(const GpuLayer &layer, const QSize &canvas, GLuint depthTexture, drift::gl::LensDepth *out)
+{
+    *out = {};
+    if (layer.lens.depth == GpuLens::Depth::Plane) {
+        // Under a tilted transform layer the card is placed through its own eye and the camera then
+        // sees the result as a picture on the canvas plane (viewQuadToCanvas), so that plane is its depth.
+        const bool onCanvasPlane = layer.hasParent && !layer.parent.isAffine();
+        const QVector3D plane = drift::gl::lensInverseDepthOfPlane(
+            onCanvasPlane ? layer.viewProj : lensQuadToCanvas(layer, canvas), layer.viewProj);
+        out->inverseDepth = QVector4D(plane, 0.f);
+        return !plane.isNull();
+    }
+    if (layer.lens.depth == GpuLens::Depth::Texture && depthTexture) {
+        out->inverseDepth = drift::gl::lensInverseDepthFromWindow(layerViewProjection(layer, canvas), layer.viewProj);
+        out->depthTexture = depthTexture;
+        return !out->inverseDepth.isNull();
+    }
+    const double depth = lensPivotDepth(layer, canvas);
+    if (!(depth > 0.0))
+        return false;
+    out->inverseDepth = QVector4D(0.f, 0.f, float(1.0 / depth), 0.f);
+    return true;
+}
+
+// Whether a Plane or Constant layer's lens can be left out, so that it draws exactly as without one:
+// all of it inside lensSharpRange. A plane's blur is affine in 1/z, so its corners bound it; each
+// has to be in front of the eye. A rendered depth is known only after the draw, so never for those.
+bool lensKeepsLayerSharp(const GpuLayer &layer, const QSize &canvas)
+{
+    const drift::LensSharpRange range = drift::lensSharpRange(layer.lens.lens);
+    const auto sharp = [&](double z) { return z > 0.0 && z >= range.nearest && z <= range.farthest; };
+    if (layer.lens.depth == GpuLens::Depth::Texture)
+        return false;
+    if (layer.lens.depth == GpuLens::Depth::Constant)
+        return sharp(lensPivotDepth(layer, canvas));
+    drift::gl::LensDepth depth;
+    if (!lensDepthFor(layer, canvas, 0, &depth))
+        return true;
+    const QMatrix4x4 quad = lensQuadToCanvas(layer, canvas);
+    for (const QVector4D corner : {QVector4D(-1.f, -1.f, 0.f, 1.f), QVector4D(1.f, -1.f, 0.f, 1.f),
+                                   QVector4D(-1.f, 1.f, 0.f, 1.f), QVector4D(1.f, 1.f, 0.f, 1.f)}) {
+        const QVector4D at = quad.map(corner);
+        if (!(at.w() > 0.f))
+            return false;
+        const double inverse = QVector3D::dotProduct(depth.inverseDepth.toVector3D(),
+                                                     QVector3D(at.x() / at.w(), at.y() / at.w(), 1.f));
+        if (!(inverse > 0.0) || !sharp(1.0 / inverse))
+            return false;
+    }
+    return true;
+}
+
+// A flat layer whose lens blurs it: it is drawn isolated, canvas-sized, for the lens to work on.
+bool lensBlursFlatLayer(const GpuLayer &layer, const QSize &canvas)
+{
+    return layer.lens.active && !layer.screenSpace && !lensKeepsLayerSharp(layer, canvas);
+}
+
+// The lens on a layer's picture, in place; the sharp picture stays when a pass cannot run.
+void applyLayerLens(GlRuntime &rt, QOpenGLExtraFunctions *gl, GlTarget &picture, bool premultiplied, QPoint pad,
+                    const GpuLayer &layer, const QSize &canvas, GLuint depthTexture)
+{
+    drift::gl::LensDepth depth;
+    if (!lensDepthFor(layer, canvas, depthTexture, &depth))
+        return;
+    GlTarget lensed = drift::gl::applyLens(rt, gl, picture, premultiplied, pad, canvas, layer.lens.lens, depth);
+    if (!lensed.isValid())
+        return;
+    rt.releaseTarget(std::move(picture));
+    picture = std::move(lensed);
+}
+
 // Where the compositor puts the canvas-sized picture of a procedural layer posed at `pose`, in canvas
 // px. A world scene has its transform layers and camera in the drawing already.
 QTransform proceduralPlacement(const GpuLayer &layer, const GpuMotionSample &pose, const QSizeF &canvas)
@@ -1099,6 +1203,17 @@ GlTarget buildLayerTarget(GlRuntime &rt, QOpenGLExtraFunctions *gl, const GpuLay
         return {};
 
     GlTarget target;
+    // The lens measures a 3D layer at the depth its renderer drew: asked for here even without depth
+    // occlusion, which keeps using the sharp depth in the caller's modelDepth.
+    GlTarget lensDepth;
+    const bool lensOnPicture = layer.lens.active && layer.screenSpace;
+    GlTarget *depthOut = layer.depthOcclude && modelDepth ? modelDepth
+                         : lensOnPicture && layer.lens.depth == GpuLens::Depth::Texture ? &lensDepth
+                                                                                        : nullptr;
+    const auto releaseLensDepth = qScopeGuard([&] {
+        if (lensDepth.isValid())
+            rt.releaseTarget(std::move(lensDepth));
+    });
     const drift::gl::SceneLightInput sceneLights{layer.sceneLights.get(), layer.toLights, layer.sceneLighting,
                                                   SceneShadowComposite::atlasFor(rt, layer.sceneLights.get()),
                                                   layer.sceneToneMap, layer.sceneExposure};
@@ -1107,15 +1222,14 @@ GlTarget buildLayerTarget(GlRuntime &rt, QOpenGLExtraFunctions *gl, const GpuLay
                                           layerViewProjection(layer, canvasSize), sceneLights);
     } else if (layer.model3d) {
         target = drift::gl::drawModelClip(rt, gl, *layer.model3d, canvasSize,
-                                          layerViewProjection(layer, canvasSize),
-                                          layer.depthOcclude ? modelDepth : nullptr, sceneLights);
+                                          layerViewProjection(layer, canvasSize), depthOut, sceneLights);
     } else if (layer.procedural) {
         const std::array<float, 3> audio =
             layer.globalAudio
                 ? std::array<float, 3>{layer.globalAudio->level, layer.globalAudio->bass, layer.globalAudio->beat}
                 : std::array<float, 3>{};
         const QMatrix4x4 view = layerViewProjection(layer, canvasSize);
-        GlTarget *depth = layer.depthOcclude ? modelDepth : nullptr;
+        GlTarget *depth = depthOut;
         target = layer.proceduralMotion
                      ? drift::gl::drawProceduralMotion(rt, gl, *layer.procedural, proceduralSamples(layer, canvasSize),
                                                        canvasSize, view, depth, audio, sceneLights)
@@ -1353,6 +1467,10 @@ GlTarget buildLayerTarget(GlRuntime &rt, QOpenGLExtraFunctions *gl, const GpuLay
         rt.releaseTarget(std::move(ahead));
     if (neighbours.atlas.isValid())
         rt.releaseTarget(std::move(neighbours.atlas));
+    if (lensOnPicture && !lensKeepsLayerSharp(layer, canvasSize)) {
+        applyLayerLens(rt, gl, target, target.premultiplied, pad, layer, canvasSize,
+                       depthOut && depthOut->isValid() ? depthOut->texture() : 0u);
+    }
     if (padOut)
         *padOut = pad;
     return target;
@@ -2332,6 +2450,9 @@ GlTarget renderIsolatedLayer(GlRuntime &rt, QOpenGLExtraFunctions *gl, const Gpu
         drawLayerOnCanvas(rt, gl, isolated, source, base, drift::BlendMode::Normal, canvasSize);
     }
     rt.releaseTarget(std::move(source));
+    // After the motion blur sum, on the frame's own pose: the lens blurs what the shutter saw.
+    if (lensBlursFlatLayer(layer, canvasSize))
+        applyLayerLens(rt, gl, isolated, true, {}, layer, canvasSize, 0u);
     if (premultiplied)
         return isolated;
 
@@ -2361,8 +2482,9 @@ GlTarget renderIsolatedLayer(GlRuntime &rt, QOpenGLExtraFunctions *gl, const Gpu
         glyphLayer.maskPatch.clear();
         glyphLayer.glyphs = {};
         glyphLayer.opacity = 1.0;
-        // Summed glyph codes would name no glyph: the index stays at the frame's own pose.
+        // Summed glyph codes would name no glyph: the index stays at the frame's own pose, sharp.
         glyphLayer.motion = nullptr;
+        glyphLayer.lens = {};
         glyphCanvas = renderIsolatedLayer(rt, gl, glyphLayer, canvasSize, nullptr, true);
     }
 
@@ -2746,7 +2868,9 @@ void composeOnGlThread(GlRuntime &rt, const GpuScene &scene, GlTarget &outCanvas
             continue;
         }
 
-        if (!item.isTransition && (!item.layer.shaderAnims.isEmpty() || item.layer.motion) && !scene.editorView
+        if (!item.isTransition
+            && (!item.layer.shaderAnims.isEmpty() || item.layer.motion || lensBlursFlatLayer(item.layer, canvasSize))
+            && !scene.editorView
             && !item.layer.depthOcclude && !item.layer.emitDepthCanvas
             && !showsMaskView(item.layer) && itemIndex != matteItem) {
             GlTarget animated = renderIsolatedLayer(rt, gl, item.layer, canvasSize);

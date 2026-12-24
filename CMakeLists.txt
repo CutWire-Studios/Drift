@@ -1128,6 +1128,8 @@ add_library(driftengine ${DRIFT_LIB_TYPE}
     src/engine/gpu/effects/GpuEffectDefinition.h
     src/engine/compositor/GpuCompositor.h
     src/engine/compositor/GpuCompositor.cpp
+    src/engine/compositor/LensPass.h
+    src/engine/compositor/LensPass.cpp
     src/engine/EngineTuning.h
     src/engine/gpu/GlRuntime.h
     src/engine/gpu/GlRuntime.cpp

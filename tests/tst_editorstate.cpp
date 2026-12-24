@@ -168,6 +168,7 @@ private slots:
     void bakeFingerprintTracksTransitionPartner();
     void bakeFingerprintTracksTransitionsByWindow();
     void bakeFingerprintTracksSceneLights();
+    void bakeFingerprintTracksCameraLens();
     void newClipsChooseTheirSceneLighting();
     void lightClipsAreEditedAsLights();
     void addLightSpansTheTimeline();
@@ -21327,6 +21328,35 @@ void EditorStateTest::bakeFingerprintTracksSceneLights()
     const QByteArray added = drift::bakeFingerprint(project, 0, 60);
     project.tracks()[1].clips[0].sceneToneMap = drift::SceneToneMap::Aces;
     QVERIFY(drift::bakeFingerprint(project, 0, 60) != added);
+}
+
+// The lens blurs every clip the camera moves, so a baked frame is stale once it changes.
+void EditorStateTest::bakeFingerprintTracksCameraLens()
+{
+    drift::Project project;
+    project.setResolution(1280, 720);
+    project.setFps(30);
+    project.tracks().clear();
+    drift::Track track;
+    track.id = QStringLiteral("t1");
+    track.type = drift::TrackType::Shape;
+    track.clips.append(boxShape(QStringLiteral("a"), QRectF(0, 0, 100, 100)));
+    project.tracks().append(track);
+    const int cameras = drift::insertCameraTrack(project.tracks());
+    project.tracks()[cameras].id = QStringLiteral("camera");
+    project.tracks()[cameras].clips.append(drift::makeCameraClip(0, drift::secondsToUs(3.0)));
+    project = drift::Project::fromJson(project.toJson()).value();
+    const QByteArray sharp = drift::bakeFingerprint(project, 0, 60);
+
+    drift::CameraLens &lens = project.tracks()[cameras].clips[0].lens;
+    lens.depthOfField = true;
+    const QByteArray blurred = drift::bakeFingerprint(project, 0, 60);
+    QVERIFY(blurred != sharp);
+    lens.fStop.setKeyframe(0, 1.4);
+    QVERIFY(drift::bakeFingerprint(project, 0, 60) != blurred);
+    const QByteArray wide = drift::bakeFingerprint(project, 0, 60);
+    lens.focusDistance.setKeyframe(0, 900.0);
+    QVERIFY(drift::bakeFingerprint(project, 0, 60) != wide);
 }
 
 void EditorStateTest::newClipsChooseTheirSceneLighting()

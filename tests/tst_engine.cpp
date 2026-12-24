@@ -72,6 +72,7 @@
 #include "engine/render3d/editor/EditorOverlay.h"
 #include "engine/compositor/layers/TransformLayer.h"
 #include "engine/compositor/GpuCompositor.h"
+#include "engine/compositor/LensPass.h"
 #include "engine/packages/procedurals/ProceduralCatalog.h"
 #include "engine/procedural/ProceduralDiagnostics.h"
 #include "engine/procedural/ProceduralEvaluator.h"
@@ -271,6 +272,18 @@ private slots:
     void editorOverlayDrawsTheCameraAndClipsAtTheEye();
     void sceneCameraRendersThroughTheCompositor();
     void sceneCameraClipDrivesTheWholeTimeline();
+    void lensLeavesAnInFocusCardBitIdentical();
+    void lensPlaneDepthMatchesTheCardsCorners();
+    void lensBlurOfATiltedCardGrowsLinearlyInInverseDepth();
+    void lensReadsTheDepthAModelDrew();
+    void lensBlursAModelLikeACardAtItsDepth();
+    void lensKeepsPremultipliedEdgesOnTransparency();
+    void lensSurvivesAPlaneCrossingTheEye();
+    void lensNeedsNoFloatTargets();
+    void lensMatchesAcrossRenderScales();
+    void lensOffDrawsEveryKindAsBefore();
+    void lensBlursACompositionOnce();
+    void lensSkipsDepthOccludingFlatClips();
     void depthOcclusionOverridesTrackOrderWhenOptedIn();
     void trackParamResolvesItsSourceClip();
     void audioWindowOfSilenceIsFlat();
@@ -25555,6 +25568,634 @@ void EngineTest::rotatedKeepingEyeTurnsInPlace()
     // +rotationX looks up, so the scene slides down.
     const drift::SceneCamera3d tilted = drift::rotatedKeepingEye(camera, 10.0, 0.0);
     QVERIFY(projectedPoint(tilted, canvas, QVector3D(500, 500, 0)).y() > 500.0);
+}
+
+
+namespace {
+
+// A depth of field by hand, in SceneLens's units for a frame `height` px tall.
+drift::SceneLens handLens(double focus, double cocScale, double height)
+{
+    drift::SceneLens lens;
+    lens.depthOfField = true;
+    lens.focusDistance = focus;
+    lens.fStop = 2.8;
+    lens.cocScale = cocScale;
+    lens.frameHeight = height;
+    return lens;
+}
+
+// A solid card seen through `camera`, through `lens` when one is given.
+GpuLayer lensCard(const QSize &canvas, const QRectF &rect, const drift::ClipPose3d &pose,
+                  const drift::SceneCamera3d &camera, const drift::SceneLens *lens, const QColor &colour = Qt::white)
+{
+    QImage pixels(64, 64, QImage::Format_RGBA8888);
+    pixels.fill(colour);
+    GpuLayer layer;
+    layer.source = pixels;
+    layer.rect = rect;
+    layer.pose3d = pose;
+    layer.viewProj = drift::cameraViewProjection(camera, QSizeF(canvas));
+    layer.viewActive = true;
+    layer.valid = true;
+    if (lens) {
+        layer.lens.active = true;
+        layer.lens.lens = *lens;
+        layer.lens.depth = GpuLens::Depth::Plane;
+    }
+    return layer;
+}
+
+// The cube, its rect's size across and centred on it, drawn in place through `camera`.
+GpuLayer lensCube(const QSize &canvas, const QRectF &rect, const drift::SceneCamera3d &camera,
+                  const drift::SceneLens *lens)
+{
+    drift::model3d::RenderRequest request;
+    request.path = QStringLiteral(DRIFT_TEST_DATA_DIR "/cube.glb");
+    request.rect = rect;
+    request.canvas = QSizeF(canvas);
+    request.source.path = request.path;
+    GpuLayer layer;
+    layer.model3d = drift::model3d::makeDrawRequest(request);
+    layer.rect = QRectF(QPointF(0, 0), QSizeF(canvas));
+    layer.screenSpace = true;
+    layer.viewProj = drift::cameraViewProjection(camera, QSizeF(canvas));
+    layer.viewActive = true;
+    layer.valid = layer.model3d != nullptr;
+    if (lens) {
+        layer.lens.active = true;
+        layer.lens.lens = *lens;
+        layer.lens.depth = GpuLens::Depth::Texture;
+    }
+    return layer;
+}
+
+QImage renderLayers(const QSize &canvas, const QList<GpuLayer> &layers, const QColor &background = QColor(0, 0, 0, 0))
+{
+    GpuScene scene;
+    scene.canvasSize = canvas;
+    scene.backgroundColor = background;
+    for (const GpuLayer &layer : layers) {
+        GpuItem item;
+        item.layer = layer;
+        scene.items.append(item);
+    }
+    return GpuCompositor::render(scene).convertToFormat(QImage::Format_RGBA8888);
+}
+
+// How many px of row y, from x0 up to x1, have an alpha between 10 % and 90 %: the width of an edge.
+int alphaRamp(const QImage &image, int y, int x0, int x1)
+{
+    int n = 0;
+    for (int x = x0; x < x1; ++x) {
+        const int a = qAlpha(image.pixel(x, y));
+        n += a > 25 && a < 230 ? 1 : 0;
+    }
+    return n;
+}
+
+// The first x on row y from x0 where the alpha reaches half.
+int alphaEdge(const QImage &image, int y, int x0, int x1)
+{
+    for (int x = x0; x < x1; ++x) {
+        if (qAlpha(image.pixel(x, y)) >= 128)
+            return x;
+    }
+    return -1;
+}
+
+// 1/z at canvas px (x, y) of a flat layer's lens plane, from its quad as the compositor draws it.
+double planeInverseDepth(const GpuLayer &layer, const QSize &canvas, double x, double y)
+{
+    const QMatrix4x4 quad = drift::viewQuadToCanvas(layer.viewProj, layer.rect, layer.rotation, false, false,
+                                                    layer.pose3d, {}, false, QSizeF(canvas));
+    const QVector3D plane = drift::gl::lensInverseDepthOfPlane(quad, layer.viewProj);
+    return QVector3D::dotProduct(plane, QVector3D(float(x), float(y), 1.f));
+}
+
+// A box filter down to half size, as a preview at render scale 0.5 sees the frame.
+QImage halved(const QImage &image)
+{
+    QImage out(image.width() / 2, image.height() / 2, QImage::Format_RGBA8888);
+    for (int y = 0; y < out.height(); ++y) {
+        for (int x = 0; x < out.width(); ++x) {
+            int sum[4] = {};
+            for (int k = 0; k < 4; ++k) {
+                const QRgb p = image.pixel(2 * x + k % 2, 2 * y + k / 2);
+                sum[0] += qRed(p);
+                sum[1] += qGreen(p);
+                sum[2] += qBlue(p);
+                sum[3] += qAlpha(p);
+            }
+            out.setPixel(x, y, qRgba((sum[0] + 2) / 4, (sum[1] + 2) / 4, (sum[2] + 2) / 4, (sum[3] + 2) / 4));
+        }
+    }
+    return out;
+}
+
+double meanDifference(const QImage &a, const QImage &b)
+{
+    double sum = 0.0;
+    for (int y = 0; y < a.height(); ++y) {
+        for (int x = 0; x < a.width(); ++x) {
+            const QRgb p = a.pixel(x, y);
+            const QRgb q = b.pixel(x, y);
+            sum += std::abs(qRed(p) - qRed(q)) + std::abs(qGreen(p) - qGreen(q)) + std::abs(qBlue(p) - qBlue(q))
+                   + std::abs(qAlpha(p) - qAlpha(q));
+        }
+    }
+    return sum / (4.0 * a.width() * a.height());
+}
+
+// A camera clip on its own track over `project`, panned a little so it is not at rest.
+drift::Clip &addLensCamera(drift::Project &project)
+{
+    const int track = drift::insertCameraTrack(project.tracks());
+    project.ensureTrackIds();
+    drift::Clip camera = drift::makeCameraClip(0, drift::secondsToUs(4.0));
+    camera.positionX.setKeyframe(0, project.width() * 0.5 + 3.0);
+    project.tracks()[track].clips.append(camera);
+    drift::normalizeCameraLayers(project.tracks());
+    return project.tracks()[drift::cameraTrackIndex(project.tracks())].clips[0];
+}
+
+} // namespace
+
+// A flat layer the lens leaves sharp all over is not routed anywhere new: it is the same picture
+// to the bit, which is what keeps every existing project with a camera unchanged.
+void EngineTest::lensLeavesAnInFocusCardBitIdentical()
+{
+    if (!GpuCompositor::isAvailable())
+        QSKIP("OpenGL offscreen context unavailable");
+    const QSize canvas(160, 160);
+    const drift::SceneCamera3d camera = drift::defaultSceneCamera(QSizeF(canvas));
+    drift::ClipPose3d tilt;
+    tilt.rotationX = 20.0;
+    const QRectF rect(40, 40, 80, 80);
+    for (const QColor &background : {QColor(0, 0, 0, 0), QColor(Qt::black)}) {
+        const QImage sharp = renderLayers(canvas, {lensCard(canvas, rect, tilt, camera, nullptr)}, background);
+        QVERIFY(!sharp.isNull());
+        // Focused on the canvas plane through a lens so slow that the card's tilt stays under the limit.
+        const drift::SceneLens slow = handLens(camera.zoom, 0.6, canvas.height());
+        QCOMPARE(renderLayers(canvas, {lensCard(canvas, rect, tilt, camera, &slow)}, background), sharp);
+        // A faster lens blurs the same card, so the comparison above could have failed.
+        const drift::SceneLens fast = handLens(camera.zoom, 30.0, canvas.height());
+        QVERIFY(renderLayers(canvas, {lensCard(canvas, rect, tilt, camera, &fast)}, background) != sharp);
+    }
+}
+
+// The plane a flat card's blur is measured on gives the camera's view depth of the card's own
+// corners, worked out here from the world, through a plain camera and one turned and moved.
+void EngineTest::lensPlaneDepthMatchesTheCardsCorners()
+{
+    const QSize canvas(320, 240);
+    const QSizeF canvasF(canvas);
+    drift::SceneCamera3d turned = drift::defaultSceneCamera(canvasF);
+    turned.positionX += 60.0;
+    turned.positionZ -= 150.0;
+    turned.rotationY = -12.0;
+    turned.rotationX = 7.0;
+    drift::ClipPose3d tilt;
+    tilt.rotationX = 55.0;
+    tilt.rotationY = -20.0;
+    tilt.positionZ = 90.0;
+    const QRectF rect(70, 50, 160, 120);
+    for (const drift::SceneCamera3d &camera : {drift::defaultSceneCamera(canvasF), turned}) {
+        const GpuLayer card = lensCard(canvas, rect, tilt, camera, nullptr);
+        const QMatrix4x4 world = drift::clipQuadToWorld(rect, 0.0, false, false, tilt, canvasF);
+        const QVector3D eye = drift::sceneCameraEye(camera);
+        const QVector3D ahead = drift::sceneCameraRotation(camera).map(QVector3D(0.f, 0.f, 1.f));
+        for (const QPointF &uv : {QPointF(-1, -1), QPointF(1, -1), QPointF(-1, 1), QPointF(1, 1), QPointF(0.3, -0.2)}) {
+            const QVector3D point = world.map(QVector3D(float(uv.x()), float(uv.y()), 0.f));
+            const double known = QVector3D::dotProduct(point - eye, ahead);
+            const QVector4D at = card.viewProj.map(QVector4D(point, 1.f));
+            QVERIFY(at.w() > 0.f);
+            const double z = 1.0 / planeInverseDepth(card, canvas, at.x() / at.w(), at.y() / at.w());
+            QVERIFY2(std::abs(z - known) < 1e-3 * known, qPrintable(QStringLiteral("%1 vs %2").arg(z).arg(known)));
+            QVERIFY(std::abs(drift::gl::lensViewDepth(at, card.viewProj) - known) < 1e-3 * known);
+        }
+    }
+}
+
+// The blur of a tilted card follows its depth row by row, linearly in the blur diameter the thin
+// lens gives there, which is affine in 1/z.
+void EngineTest::lensBlurOfATiltedCardGrowsLinearlyInInverseDepth()
+{
+    if (!GpuCompositor::isAvailable())
+        QSKIP("OpenGL offscreen context unavailable");
+    const QSize canvas(320, 320);
+    const drift::SceneCamera3d camera = drift::defaultSceneCamera(QSizeF(canvas));
+    drift::ClipPose3d tilt;
+    tilt.rotationX = 75.0;
+    const QRectF rect(40, 40, 240, 240);
+    const drift::SceneLens lens = handLens(900.0, 30.0, canvas.height());
+    const GpuLayer sharpCard = lensCard(canvas, rect, tilt, camera, nullptr);
+    const QImage sharp = renderLayers(canvas, {sharpCard});
+    const QImage blurred = renderLayers(canvas, {lensCard(canvas, rect, tilt, camera, &lens)});
+    int top = -1;
+    int bottom = -1;
+    for (int y = 0; y < canvas.height(); ++y) {
+        if (qAlpha(sharp.pixel(canvas.width() / 2, y)) >= 128) {
+            top = top < 0 ? y : top;
+            bottom = y;
+        }
+    }
+    QVERIFY2(bottom - top > 40, qPrintable(QStringLiteral("%1..%2").arg(top).arg(bottom)));
+    std::vector<double> diameters;
+    std::vector<double> widths;
+    // Clear of the blurred top and bottom edges.
+    for (int y = top + 12; y <= bottom - 12; y += 3) {
+        const int edge = alphaEdge(sharp, y, 0, canvas.width() / 2);
+        QVERIFY(edge > 0);
+        const double c = drift::lensBlurDiameter(lens, 1.0 / planeInverseDepth(sharpCard, canvas, edge, y + 0.5));
+        diameters.push_back(c);
+        widths.push_back(alphaRamp(blurred, y, 0, canvas.width() / 2));
+    }
+    QVERIFY(diameters.size() >= 6);
+    const double range = *std::max_element(diameters.begin(), diameters.end())
+                         - *std::min_element(diameters.begin(), diameters.end());
+    QVERIFY2(range > 6.0, qPrintable(QString::number(range)));
+    // Least squares: width = slope * diameter + offset.
+    const double n = double(diameters.size());
+    double sx = 0, sy = 0, sxx = 0, sxy = 0, syy = 0;
+    for (size_t i = 0; i < diameters.size(); ++i) {
+        sx += diameters[i];
+        sy += widths[i];
+        sxx += diameters[i] * diameters[i];
+        sxy += diameters[i] * widths[i];
+        syy += widths[i] * widths[i];
+    }
+    const double slope = (n * sxy - sx * sy) / (n * sxx - sx * sx);
+    const double r2 = (n * sxy - sx * sy) * (n * sxy - sx * sy) / ((n * sxx - sx * sx) * (n * syy - sy * sy));
+    QString rows;
+    for (size_t i = 0; i < diameters.size(); ++i)
+        rows += QStringLiteral(" %1:%2").arg(diameters[i], 0, 'f', 1).arg(widths[i]);
+    QVERIFY2(r2 > 0.9 && slope > 0.4 && slope < 1.2,
+             qPrintable(QStringLiteral("slope %1 r2 %2 rows%3").arg(slope).arg(r2).arg(rows)));
+}
+
+// The window depth a model draws, unpacked through the matrix it was drawn with, is the camera's
+// view depth of its front face, also under a 3D transform layer that pushes it back and grows it.
+void EngineTest::lensReadsTheDepthAModelDrew()
+{
+    if (!GpuCompositor::isAvailable())
+        QSKIP("OpenGL offscreen context unavailable");
+    const auto cube = depthRequest(QStringLiteral(DRIFT_TEST_DATA_DIR "/cube.glb"));
+    QVERIFY(cube);
+    const QSize canvas(64, 64);
+    const drift::SceneCamera3d camera = drift::defaultSceneCamera(QSizeF(canvas));
+    const QMatrix4x4 view = drift::cameraViewProjection(camera, QSizeF(canvas));
+    QMatrix4x4 layer;
+    layer.translate(32.f, 32.f, 40.f);
+    layer.scale(1.5f);
+    layer.translate(-32.f, -32.f, 0.f);
+    // The cube's 32 px front face sits 16 px towards the eye from its centre on the canvas plane.
+    for (const auto &[parent, expected] : {std::pair{QMatrix4x4(), camera.zoom - 16.0},
+                                          std::pair{layer, camera.zoom + 40.0 - 24.0}}) {
+        const QMatrix4x4 draw = view * parent;
+        QImage packed;
+        drift::gl::GlRuntime &rt = drift::gl::runtime();
+        rt.exec([&] {
+            drift::gl::GlTarget depth;
+            drift::gl::GlTarget picture = drift::gl::drawModelClip(rt, rt.functions(), *cube, canvas, draw, &depth);
+            if (depth.isValid())
+                packed = rt.readTarget(depth);
+            rt.releaseTarget(std::move(picture));
+            rt.releaseTarget(std::move(depth));
+        });
+        QVERIFY(!packed.isNull());
+        const QRgb texel = packed.pixel(30, 30);
+        const double d = (qRed(texel) * 65536.0 + qGreen(texel) * 256.0 + qBlue(texel)) / 16777215.0;
+        const QVector4D inverse = drift::gl::lensInverseDepthFromWindow(draw, view);
+        const double z = 1.0 / (inverse.z() + inverse.w() * d);
+        QVERIFY2(std::abs(z - expected) < 0.005 * expected, qPrintable(QStringLiteral("%1 vs %2").arg(z).arg(expected)));
+    }
+}
+
+// A model is blurred by the depth it drew: its edge spreads like that of a flat card standing where
+// its front face is, whose blur is worked out on the CPU, and by about the diameter the thin lens
+// gives there. Also under a 3D transform layer.
+void EngineTest::lensBlursAModelLikeACardAtItsDepth()
+{
+    if (!GpuCompositor::isAvailable())
+        QSKIP("OpenGL offscreen context unavailable");
+    const QSize canvas(160, 160);
+    const drift::SceneCamera3d camera = drift::defaultSceneCamera(QSizeF(canvas));
+    const QRectF rect(56, 56, 48, 48);
+    const drift::SceneLens lens = handLens(3.0 * camera.zoom, 4.5, canvas.height());
+    for (const double back : {0.0, 60.0}) {
+        GpuLayer cube = lensCube(canvas, rect, camera, &lens);
+        QVERIFY(cube.valid);
+        if (back > 0.0) {
+            cube.parent3d = true;
+            cube.parentWorld.translate(0.f, 0.f, float(back));
+        }
+        drift::ClipPose3d face;
+        face.positionZ = back - 24.0;
+        const GpuLayer card = lensCard(canvas, rect, face, camera, &lens);
+        const double depth = camera.zoom + back - 24.0;
+        QVERIFY(std::abs(1.0 / planeInverseDepth(card, canvas, 80, 80) - depth) < 1e-3 * depth);
+        const QImage model = renderLayers(canvas, {cube});
+        const QImage flat = renderLayers(canvas, {card});
+        const double expected = drift::lensBlurDiameter(lens, depth);
+        const int modelWidth = alphaRamp(model, 80, 0, 80);
+        const int flatWidth = alphaRamp(flat, 80, 0, 80);
+        QVERIFY2(std::abs(modelWidth - flatWidth) <= 2 && flatWidth >= 0.45 * expected && flatWidth <= 1.05 * expected,
+                 qPrintable(QStringLiteral("back %1: model %2 card %3 thin lens %4")
+                                .arg(back).arg(modelWidth).arg(flatWidth).arg(expected)));
+    }
+}
+
+// The passes work on premultiplied colour, so a blurred edge over a transparent background fades its
+// alpha and keeps its colour, with no dark or light fringe.
+void EngineTest::lensKeepsPremultipliedEdgesOnTransparency()
+{
+    if (!GpuCompositor::isAvailable())
+        QSKIP("OpenGL offscreen context unavailable");
+    const QSize canvas(160, 160);
+    const drift::SceneCamera3d camera = drift::defaultSceneCamera(QSizeF(canvas));
+    const drift::SceneLens lens = handLens(2.0 * camera.zoom, 12.0, canvas.height());
+    const drift::SceneLens cube = handLens(3.0 * camera.zoom, 8.0, canvas.height());
+    drift::ClipPose3d tilt;
+    tilt.rotationY = 30.0;
+    const QImage card = renderLayers(canvas, {lensCard(canvas, QRectF(40, 40, 80, 80), tilt, camera, &lens, QColor(255, 40, 0))});
+    const QImage model = renderLayers(canvas, {lensCube(canvas, QRectF(50, 50, 60, 60), camera, &cube)});
+    const auto check = [](const QImage &image, const char *what, bool ownColour) {
+        int fringe = 0;
+        for (int y = 0; y < image.height(); ++y) {
+            for (int x = 0; x < image.width(); ++x) {
+                const QRgb p = image.pixel(x, y);
+                if (qAlpha(p) <= 20 || qAlpha(p) >= 235)
+                    continue;
+                ++fringe;
+                // The passes store premultiplied 8-bit colour, one step of which is 255 / alpha here.
+                const int step = 255 / qAlpha(p);
+                if (ownColour && (qRed(p) < 245 || std::abs(qGreen(p) - 40) > 4 + step || qBlue(p) > 4 + step))
+                    QFAIL(qPrintable(QStringLiteral("%1 at %2,%3: %4").arg(what).arg(x).arg(y).arg(QColor::fromRgba(p).name(QColor::HexArgb))));
+            }
+        }
+        QVERIFY2(fringe > 100, qPrintable(QStringLiteral("%1: %2").arg(what).arg(fringe)));
+    };
+    check(card, "card", true);
+    // A shaded model has no one colour; its fringe has to exist and its corners stay empty.
+    check(model, "model", false);
+    QCOMPARE(qAlpha(model.pixel(2, 2)), 0);
+    QCOMPARE(qAlpha(card.pixel(2, 2)), 0);
+}
+
+// A card reaching behind the eye has 1/z <= 0 off its visible part. The blur stays finite there,
+// and nothing inside the card turns transparent.
+void EngineTest::lensSurvivesAPlaneCrossingTheEye()
+{
+    if (!GpuCompositor::isAvailable())
+        QSKIP("OpenGL offscreen context unavailable");
+    const QSize canvas(160, 160);
+    const drift::SceneCamera3d camera = drift::defaultSceneCamera(QSizeF(canvas));
+    drift::ClipPose3d tilt;
+    tilt.rotationX = 80.0;
+    tilt.positionZ = -300.0;
+    const QRectF rect(0, 0, 160, 160);
+    const drift::SceneLens lens = handLens(camera.zoom, 8.0, canvas.height());
+    const GpuLayer sharpCard = lensCard(canvas, rect, tilt, camera, nullptr);
+    // Some of it is behind the eye.
+    const QMatrix4x4 quad = drift::viewQuadToCanvas(sharpCard.viewProj, rect, 0.0, false, false, tilt, {}, false,
+                                                    QSizeF(canvas));
+    QVERIFY(quad.map(QVector4D(-1.f, -1.f, 0.f, 1.f)).w() <= 0.f || quad.map(QVector4D(-1.f, 1.f, 0.f, 1.f)).w() <= 0.f);
+    const QImage sharp = renderLayers(canvas, {sharpCard});
+    const QImage blurred = renderLayers(canvas, {lensCard(canvas, rect, tilt, camera, &lens)});
+    QVERIFY(!sharp.isNull() && blurred != sharp);
+    const int reach = 12;
+    int inside = 0;
+    for (int y = reach; y < canvas.height() - reach; ++y) {
+        for (int x = reach; x < canvas.width() - reach; ++x) {
+            const auto opaque = [&](int px, int py) { return qAlpha(sharp.pixel(px, py)) == 255; };
+            if (!opaque(x, y) || !opaque(x - reach, y) || !opaque(x + reach, y) || !opaque(x, y - reach)
+                || !opaque(x, y + reach))
+                continue;
+            ++inside;
+            QVERIFY2(qAlpha(blurred.pixel(x, y)) >= 250,
+                     qPrintable(QStringLiteral("hole at %1,%2: %3").arg(x).arg(y).arg(qAlpha(blurred.pixel(x, y)))));
+            QVERIFY(qRed(blurred.pixel(x, y)) >= 250);
+        }
+    }
+    QVERIFY2(inside > 1000, qPrintable(QString::number(inside)));
+}
+
+// Depth of field is drawn in 8 bits: without float targets the same frame comes out, and a motion
+// blurred layer is still blurred by the lens on its 8-bit sum.
+void EngineTest::lensNeedsNoFloatTargets()
+{
+    if (!GpuCompositor::isAvailable())
+        QSKIP("OpenGL offscreen context unavailable");
+    const QSize canvas(160, 160);
+    const drift::SceneCamera3d camera = drift::defaultSceneCamera(QSizeF(canvas));
+    const drift::SceneLens lens = handLens(2.0 * camera.zoom, 12.0, canvas.height());
+    drift::ClipPose3d tilt;
+    tilt.rotationY = 30.0;
+    GpuLayer moving = lensCard(canvas, QRectF(40, 40, 80, 80), tilt, camera, &lens);
+    auto path = std::make_shared<GpuMotionPath>();
+    path->count = 4;
+    for (int k = 0; k < path->count; ++k) {
+        GpuMotionSample &sample = path->samples[size_t(k)];
+        sample.rect = moving.rect.translated(4.0 * k, 0.0);
+        sample.pose3d = moving.pose3d;
+        sample.viewProj = moving.viewProj;
+        sample.viewActive = true;
+    }
+    GpuLayer still = moving;
+    moving.motion = path;
+    GpuLayer movingSharp = moving;
+    movingSharp.lens = {};
+    const auto renderAll = [&] {
+        return std::array{renderLayers(canvas, {still}), renderLayers(canvas, {moving}), renderLayers(canvas, {movingSharp})};
+    };
+    const auto withFloats = renderAll();
+    drift::gl::runtime().exec([] { drift::gl::runtime().setFloatTargetsDisabledForTest(true); });
+    const auto restore = qScopeGuard([] { drift::gl::runtime().exec([] { drift::gl::runtime().setFloatTargetsDisabledForTest(false); }); });
+    const auto without = renderAll();
+    QCOMPARE(without[0], withFloats[0]);
+    QVERIFY(!without[1].isNull() && without[1] != without[2]);
+    QVERIFY(meanDifference(without[1], withFloats[1]) < 1.0);
+}
+
+// The lens scales with the frame: a preview at render scale 0.5 shows what the export at 1 does.
+void EngineTest::lensMatchesAcrossRenderScales()
+{
+    if (!GpuCompositor::isAvailable())
+        QSKIP("OpenGL offscreen context unavailable");
+    drift::Clip card = solidShape(QStringLiteral("card"), QRectF(30, 40, 100, 80), Qt::white);
+    card.layer3d = true;
+    card.rotationX.setKeyframe(0, 60.0);
+    drift::Project project = transformLayerProject(card, nullptr);
+    project.setResolution(160, 160);
+    drift::Clip &camera = addLensCamera(project);
+    camera.lens.fStop.setKeyframe(0, 0.7);
+    // Well behind the card, or the blur is too small to tell from the scaling.
+    camera.lens.focusDistance.setKeyframe(0, 3.0 * drift::defaultSceneCamera(QSizeF(160, 160)).zoom);
+    FrameCompositor compositor;
+    compositor.setProject(&project);
+    const auto at = [&](double scale) {
+        FrameCompositor::RenderOptions options;
+        options.previewScale = scale;
+        return compositor.compositeAt(drift::secondsToUs(1.0), options).convertToFormat(QImage::Format_RGBA8888);
+    };
+    const QImage sharpFull = at(1.0);
+    const QImage sharpHalf = at(0.5);
+    project.tracks()[drift::cameraTrackIndex(project.tracks())].clips[0].lens.depthOfField = true;
+    const QImage full = at(1.0);
+    const QImage half = at(0.5);
+    QCOMPARE(full.size(), QSize(160, 160));
+    QCOMPARE(half.size(), QSize(80, 80));
+    const double blur = meanDifference(full, sharpFull);
+    const double scales = meanDifference(halved(full), half);
+    const double sharpScales = meanDifference(halved(sharpFull), sharpHalf);
+    QVERIFY2(blur > 2.0 && scales < sharpScales + 1.5,
+             qPrintable(QStringLiteral("blur %1, 0.5 vs 1 %2, sharp 0.5 vs 1 %3").arg(blur).arg(scales).arg(sharpScales)));
+}
+
+// Every kind of layer: with the camera's depth of field off (or no camera) no layer has a lens, and
+// the frame is the one it was before the lens was switched on and off again.
+void EngineTest::lensOffDrawsEveryKindAsBefore()
+{
+    if (!GpuCompositor::isAvailable())
+        QSKIP("OpenGL offscreen context unavailable");
+    drift::Clip shape = solidShape(QStringLiteral("c"), QRectF(12, 14, 40, 30), Qt::white);
+    shape.layer3d = true;
+    shape.rotationY.setKeyframe(0, 30.0);
+    drift::Clip cube;
+    cube.id = QStringLiteral("c");
+    cube.type = drift::ClipType::Model3d;
+    cube.path = QStringLiteral(DRIFT_TEST_DATA_DIR "/cube.glb");
+    cube.model3d.path = cube.path;
+    cube.layer3d = true;
+    cube.timelineDuration = drift::secondsToUs(4.0);
+    cube.srcOut = cube.timelineDuration;
+    setTestRect(cube, 17.0, 17.0, 30.0, 30.0);
+    drift::Clip composite;
+    composite.id = QStringLiteral("c");
+    composite.type = drift::ClipType::Composite;
+    composite.timelineDuration = drift::secondsToUs(4.0);
+    composite.srcOut = composite.timelineDuration;
+    setTestRect(composite, 8.0, 8.0, 48.0, 48.0);
+
+    for (const drift::Clip &source : {shape, cube, composite}) {
+        drift::Project project = transformLayerProject(source, nullptr);
+        if (source.type == drift::ClipType::Composite) {
+            drift::Track inner = project.tracks().at(0);
+            inner.id = QStringLiteral("inner");
+            inner.clips = {solidShape(QStringLiteral("inner-shape"), QRectF(10, 10, 44, 44), Qt::red)};
+            project.tracks()[0].clips[0].sequenceId = project.addSequence({inner});
+        }
+        const auto lensesOn = [&] {
+            FrameCompositor compositor;
+            compositor.setProject(&project);
+            GpuScene scene;
+            if (!compositor.buildSceneAt(drift::secondsToUs(1.0), {}, &scene))
+                return -1;
+            int on = 0;
+            for (const GpuItem &item : scene.items)
+                on += item.layer.lens.active + item.from.lens.active + item.to.lens.active;
+            return on;
+        };
+        QCOMPARE(lensesOn(), 0);
+        const QImage noCamera = renderAt(project, 1.0);
+        addLensCamera(project);
+        QCOMPARE(lensesOn(), 0);
+        const QImage off = renderAt(project, 1.0);
+        QVERIFY(!off.isNull() && !noCamera.isNull());
+        drift::CameraLens &lens = project.tracks()[drift::cameraTrackIndex(project.tracks())].clips[0].lens;
+        lens.depthOfField = true;
+        lens.fStop.setKeyframe(0, 0.5);
+        lens.focusDistance.setKeyframe(0, 30.0);
+        QCOMPARE(lensesOn(), 1);
+        QVERIFY2(renderAt(project, 1.0) != off, qPrintable(source.id + QString::number(int(source.type))));
+        lens.depthOfField = false;
+        QCOMPARE(lensesOn(), 0);
+        QCOMPARE(renderAt(project, 1.0), off);
+    }
+}
+
+// A composition's own camera blurs its layers inside it; the outer camera blurs its card as a whole
+// picture. Neither lens reaches the other's layers, so nothing is blurred twice.
+void EngineTest::lensBlursACompositionOnce()
+{
+    drift::Clip composite;
+    composite.id = QStringLiteral("comp");
+    composite.type = drift::ClipType::Composite;
+    composite.timelineDuration = drift::secondsToUs(4.0);
+    composite.srcOut = composite.timelineDuration;
+    setTestRect(composite, 8.0, 8.0, 48.0, 48.0);
+    drift::Project project = transformLayerProject(composite, nullptr);
+    QList<drift::Track> inner{project.tracks().at(0)};
+    inner[0].id = QStringLiteral("inner");
+    inner[0].clips = {solidShape(QStringLiteral("inner-shape"), QRectF(10, 10, 44, 44), Qt::red)};
+    const int innerCamera = drift::insertCameraTrack(inner);
+    drift::Clip camera = drift::makeCameraClip(0, drift::secondsToUs(4.0));
+    camera.lens.depthOfField = true;
+    inner[innerCamera].clips.append(camera);
+    const QString sequence = project.addSequence(inner);
+    project.tracks()[0].clips[0].sequenceId = sequence;
+
+    const auto lenses = [&](bool *outer, bool *nested) {
+        FrameCompositor compositor;
+        compositor.setProject(&project);
+        GpuScene scene;
+        QVERIFY(compositor.buildSceneAt(drift::secondsToUs(1.0), {}, &scene));
+        QCOMPARE(scene.items.size(), 1);
+        const GpuLayer &card = scene.items.at(0).layer;
+        QVERIFY(card.nested && card.nested->items.size() == 1);
+        *outer = card.lens.active;
+        *nested = card.nested->items.at(0).layer.lens.active;
+    };
+    bool outer = false;
+    bool nested = false;
+    lenses(&outer, &nested);
+    QVERIFY(!outer && nested);
+    drift::Clip &outerCamera = addLensCamera(project);
+    outerCamera.lens.depthOfField = true;
+    lenses(&outer, &nested);
+    QVERIFY(outer && nested);
+    project.forEachTrackList([](QList<drift::Track> &tracks) {
+        if (tracks.isEmpty() || std::none_of(tracks.cbegin(), tracks.cend(),
+                                             [](const drift::Track &t) { return t.id == QLatin1String("inner"); }))
+            return;
+        for (drift::Track &track : tracks) {
+            for (drift::Clip &clip : track.clips)
+                clip.lens.depthOfField = false;
+        }
+    });
+    lenses(&outer, &nested);
+    QVERIFY(outer && !nested);
+}
+
+// A flat clip in depth occlusion draws against the canvas's depth test, which the isolated picture
+// the lens works on has not: it keeps no lens, and is reported as left sharp.
+void EngineTest::lensSkipsDepthOccludingFlatClips()
+{
+    drift::Clip card = solidShape(QStringLiteral("card"), QRectF(12, 14, 40, 30), Qt::white);
+    card.layer3d = true;
+    drift::Project project = transformLayerProject(card, nullptr);
+    drift::Clip &camera = addLensCamera(project);
+    const auto build = [&] {
+        FrameCompositor compositor;
+        compositor.setProject(&project);
+        GpuScene scene;
+        compositor.buildSceneAt(drift::secondsToUs(1.0), {}, &scene);
+        return scene.items.isEmpty() ? GpuLens{} : scene.items.at(0).layer.lens;
+    };
+    const auto skipped = [&] { return FrameCompositor::lensSkippedClipIds(project, drift::secondsToUs(1.0)); };
+    QVERIFY(!build().active && skipped().isEmpty());
+    camera.lens.depthOfField = true;
+    QVERIFY(build().active && skipped().isEmpty());
+    QCOMPARE(build().depth, GpuLens::Depth::Plane);
+    drift::Clip &clip = project.tracks()[project.tracks().size() - 1].clips[0];
+    QCOMPARE(clip.id, QStringLiteral("card"));
+    clip.depthOcclude = true;
+    QVERIFY(!build().active);
+    QCOMPARE(skipped(), QStringList{QStringLiteral("card")});
+    // The camera does not move a clip that ignores it, so there is no lens to skip.
+    clip.ignoreCamera = true;
+    QVERIFY(skipped().isEmpty());
 }
 
 #include "tst_engine.moc"
