@@ -30,6 +30,8 @@ No code is needed for a scene made of shapes, materials and lights. Open the **3
 
 **Bending shapes.** Twist, Bend and Taper need geometry with enough corners along their axis, so raise **Segments** on a Box or **Rings** on a Cylinder first.
 
+**Glow.** Output's **Bloom** makes what is brighter than white glow, such as the `emissive` of Neon or another emissive material: 1 is a clear glow, 0 is off. **Bloom threshold** sets how bright a colour has to be (1 is white) and **Bloom radius** how far the glow reaches, as a share of the picture's height. See [bloom](#scene-bloom).
+
 **Settings for the clip.** The diamond on an input makes it a setting of the clip and keys it at the playhead; right-click or hold it to expose without a key, or to expose one axis of a vector. The **Exposed** tab orders these settings and sets their label, group, range and default. They show in the clip's properties like any other 3D scene's parameters.
 
 **One scene, several clips.** Clips of the same scene share the graph. **Make a copy** gives the selected clip its own.
@@ -739,7 +741,7 @@ fragColor = vec4(c.rgb / max(c.a, 1e-4), c.a);
 
 Other 3D clips are occluded by, and occlude, what the **main** pass drew.
 
-**HDR and tone mapping.** `scene:output{hdr = true, linear = false, tonemap = "aces", exposure = 1.0}`. `hdr` keeps the main picture in half float, so colours above 1 survive until the final step, which multiplies by `exposure`, tone maps (`"none"`, `"aces"` or `"agx"`) and dithers. `"aces"` is contrasty and keeps bright colours saturated; `"agx"` is softer and lets them fade towards white. On a GPU without float targets, `hdr` and `rgba16f` fall back to 8 bits and clip at 1.
+**HDR and tone mapping.** `scene:output{hdr = true, linear = false, tonemap = "aces", exposure = 1.0}`. `hdr` keeps the main picture in half float, so colours above 1 survive until the final step, which multiplies by `exposure`, tone maps (`"none"`, `"aces"` or `"agx"`) and dithers. `"aces"` is contrasty and keeps bright colours saturated; `"agx"` is softer and lets them fade towards white. On a GPU without float targets, `hdr` and `rgba16f` fall back to 8 bits and clip at 1. `bloom` makes bright colours glow: see [scene bloom](#scene-bloom).
 
 ### Linear light
 
@@ -771,6 +773,18 @@ fragColor = vec4(driftStore(light * driftToLinear(tint)), c.a);
 ```
 
 Up to 1 these follow the sRGB curve; above 1 stored and linear are the same number. A shader that only copies, blurs or adds what it reads needs none of them. Normal maps, masks and other data are not colours: never convert them.
+
+### Scene bloom
+
+`scene:output{linear = true, tonemap = "aces", bloom = {amount = 1, threshold = 1, radius = 0.5}}` makes what is brighter than `threshold` glow, before `exposure` and the tone map, and after [motion blur](#motion-blur) has averaged its samples. It implies `hdr`.
+
+| key | range | default | meaning |
+|---|---|---|---|
+| `amount` | 0 to 4 | 0 (off) | how much of the glow is added; 1 adds it once |
+| `threshold` | 0 to 16 | 1 | how bright a colour has to be to glow, in what the tone map sees (linear light in a linear scene, so 1 is white). A soft knee starts at half of it |
+| `radius` | 0 to 1 | 0.5 | how far the glow reaches, as a share of the canvas height. Preview and export glow alike |
+
+The picture is blurred down to a few pixels and back up, so a wide radius costs little more than a narrow one. A key that animates `amount` to 0 turns the glow off and nothing else. On a transparent background the glow spreads past the shapes with a coverage as great as its brightness after the tone map: over black it looks the same as the scene drawn on black, over lighter footage it lightens a little less than pure light would. On a GPU without float targets the picture is clipped at 1: only colours near white glow, and a `threshold` of 2 or more lets nothing through. The whole scene glows alike; for a glow of some meshes only, write the passes yourself as in the [bloom recipe](#bloom).
 
 ## Shadows
 
@@ -936,6 +950,8 @@ void main()
 ```
 
 ### Bloom
+
+For a glow of the whole scene, [`scene:output{bloom = ...}`](#scene-bloom) needs no shaders, follows motion blur and the render scale, and is cheaper. Write the passes yourself, as here, when only some meshes may glow, when the glow needs a shape or colour of its own, or when a later pass reads it.
 
 HDR, a bright pass and a two-step blur at quarter size, then an `after` pass that adds the glow back. It is the same with `scene:output{linear = true, tonemap = "aces"}`, which glows more naturally: the bright pass then takes the light above white, for example from the `emissive` of a [built-in material](#built-in-materials) in place of `glow`. `glow.vert` is `lit.vert`; `bright.vert`, `blur.vert` and `combine.vert` are `screen.vert`.
 

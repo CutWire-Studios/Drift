@@ -133,8 +133,8 @@ bool same(const ProceduralEnvironment &a, const ProceduralEnvironment &b)
 bool same(const ProceduralOutput &a, const ProceduralOutput &b)
 {
     const auto fields = [](const ProceduralOutput &o) {
-        const auto &[hdr, linear, tonemap, exposure] = o;
-        return std::tie(hdr, linear, tonemap, exposure);
+        const auto &[hdr, linear, tonemap, exposure, bloom] = o;
+        return std::tie(hdr, linear, tonemap, exposure, bloom.amount, bloom.threshold, bloom.radius);
     };
     return fields(a) == fields(b);
 }

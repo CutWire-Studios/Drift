@@ -1297,8 +1297,14 @@ void emitScript(EmitContext &c)
 
 void emitOutput(EmitContext &c)
 {
+    // Untouched, it writes nothing, so graphs from before it compile to the same main.lua.
+    const QString bloom = c.untouched(text("bloom"))
+                              ? QString()
+                              : QStringLiteral(", bloom = {amount = ") + c.bounded(text("bloom")) + QStringLiteral(", threshold = ")
+                                    + c.bounded(text("bloomThreshold")) + QStringLiteral(", radius = ")
+                                    + c.bounded(text("bloomRadius")) + QLatin1Char('}');
     c.add(QStringLiteral("scene:output{linear = true, tonemap = ") + luaString(c.option(text("tonemap")).toString())
-          + QStringLiteral(", exposure = ") + c.bounded(text("exposure")) + QLatin1Char('}'));
+          + QStringLiteral(", exposure = ") + c.bounded(text("exposure")) + bloom + QLatin1Char('}'));
     if (c.wired(text("camera"))) {
         c.use(Helper::Centred);
         c.add(QStringLiteral("scene:camera(centred(") + c.wire(text("camera")) + QStringLiteral(", \"eye\", \"target\"))"));

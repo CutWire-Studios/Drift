@@ -376,6 +376,7 @@ private slots:
     void nodeGoldens_data();
     void nodeGoldens();
     void variants();
+    void outputBloom();
     void texts();
     void everyNodeEvaluates_data();
     void everyNodeEvaluates();
@@ -634,6 +635,49 @@ void TestSceneCompiler::variants()
         return op;
     }()}));
     QVERIFY(agx.lua.endsWith("-- Output \"Final\" [out]\nscene:output{linear = true, tonemap = \"agx\", exposure = 1.5}\n"));
+}
+
+// The Output node's bloom: nothing at all until it has an amount, so older graphs keep their main.lua.
+void TestSceneCompiler::outputBloom()
+{
+    const auto output = [](const QVariantMap &inputs, const QList<SceneOp> &more = {}) {
+        SceneOp op;
+        op.kind = Kind::Set;
+        op.node = s("out");
+        op.inputs = inputs;
+        return mustCompile(must(emptyScene(), QList<SceneOp>{op} + more));
+    };
+    const QByteArray plain = mustCompile(emptyScene()).lua;
+    QVERIFY(!plain.contains("bloom"));
+    QCOMPARE(output({{s("bloomThreshold"), 3.0}, {s("bloomRadius"), 0.2}}).lua, plain);
+
+    const CompileResult on = output({{s("bloom"), 1.5}, {s("bloomRadius"), 0.2}});
+    QVERIFY2(on.lua.endsWith("scene:output{linear = true, tonemap = \"aces\", exposure = 1, "
+                             "bloom = {amount = 1.5, threshold = 1, radius = 0.2}}\n"),
+             on.lua.constData());
+    ProceduralScene scene = evaluate(on.lua);
+    QVERIFY2(scene.ok(), qPrintable(errorOf(scene)));
+    QCOMPARE(scene.output.bloom.amount, 1.5f);
+    QCOMPARE(scene.output.bloom.threshold, 1.f);
+    QCOMPARE(scene.output.bloom.radius, 0.2f);
+
+    // A wire may carry anything, so it is held to what scene:output takes.
+    const CompileResult wired = output({}, {add(s("number"), s("n"), {{s("value"), 9.0}}), wire(s("n.value"), s("out.bloom")),
+                                            wire(s("n.value"), s("out.bloomRadius")), wire(s("n.value"), s("out.bloomThreshold"))});
+    scene = evaluate(wired.lua);
+    QVERIFY2(scene.ok(), qPrintable(errorOf(scene)));
+    QCOMPARE(scene.output.bloom.amount, 4.f);
+    QCOMPARE(scene.output.bloom.radius, 1.f);
+    QCOMPARE(scene.output.bloom.threshold, 9.f);
+
+    // Exposed, it is written even while its value is 0, so that keys can raise it.
+    const CompileResult exposed = output({}, {expose(s("out.bloom"), s("glow"))});
+    QVERIFY2(exposed.lua.contains("bloom = {amount = math.max(0, math.min(4, params.glow)), threshold = 1, radius = 0.5}"),
+             exposed.lua.constData());
+    scene = evaluate(exposed.lua, defaultsOf(exposed));
+    QVERIFY2(scene.ok(), qPrintable(errorOf(scene)));
+    QCOMPARE(scene.output.bloom.amount, 0.f);
+    QVERIFY(scene.output.hdr);
 }
 
 void TestSceneCompiler::texts()

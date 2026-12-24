@@ -841,6 +841,11 @@ ProceduralAuthoringService::EvaluateResult ProceduralAuthoringService::evaluate(
                       {QStringLiteral("tonemap"),
                        QString::fromLatin1(kTonemaps[int(scene.output.tonemap)])},
                       {QStringLiteral("exposure"), double(scene.output.exposure)}};
+        if (scene.output.bloom.amount > 0.f) {
+            out.output.insert(QStringLiteral("bloom"), QJsonObject{{QStringLiteral("amount"), double(scene.output.bloom.amount)},
+                                                                  {QStringLiteral("threshold"), double(scene.output.bloom.threshold)},
+                                                                  {QStringLiteral("radius"), double(scene.output.bloom.radius)}});
+        }
     }
     if (scene.environment.rig != ProceduralEnvironment::Rig::Even) {
         static const char *const kRigs[] = {"", "studio", "three-point", "sunset"};

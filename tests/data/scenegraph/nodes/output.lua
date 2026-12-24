@@ -73,8 +73,17 @@ v.a4 = {eye = {0, 0, -1200}, target = {0, 0, 0}, fov = math.rad(45)}
 -- Number [a5]
 v.a5 = 2.4
 
+-- Number [a6]
+v.a6 = 2.4
+
+-- Number [a7]
+v.a7 = 2.4
+
+-- Number [a8]
+v.a8 = 2.4
+
 -- Output [out]
-scene:output{linear = true, tonemap = "aces", exposure = math.max(0, v.a5)}
+scene:output{linear = true, tonemap = "aces", exposure = math.max(0, v.a5), bloom = {amount = math.max(0, math.min(4, v.a6)), threshold = math.max(0, math.min(16, v.a7)), radius = math.max(0, math.min(1, v.a8))}}
 scene:camera(centred(v.a4, "eye", "target"))
 scene:environment(v.a3)
 scene:light(centred(v.a2, "pos"))
@@ -146,7 +155,7 @@ v.a3 = {rig = "studio", intensity = 1}
 v.a4 = {eye = {0, 0, -1200}, target = {0, 0, 0}, fov = math.rad(45)}
 
 -- Output [out]
-scene:output{linear = true, tonemap = "aces", exposure = math.max(0, params.exposure)}
+scene:output{linear = true, tonemap = "aces", exposure = math.max(0, params.exposure), bloom = {amount = math.max(0, math.min(4, params.bloom)), threshold = math.max(0, math.min(16, params.bloom_threshold)), radius = math.max(0, math.min(1, params.bloom_radius))}}
 scene:camera(centred(v.a4, "eye", "target"))
 scene:environment(v.a3)
 scene:light(centred(v.a2, "pos"))

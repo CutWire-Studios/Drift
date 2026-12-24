@@ -27410,6 +27410,18 @@ Si la reproducción se corta, prueba con otra opción.</translation>
         <translation type="unfinished">Exposición</translation>
     </message>
     <message>
+        <source>Bloom</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Bloom threshold</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Bloom radius</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Tone map</source>
         <translation type="unfinished"></translation>
     </message>
