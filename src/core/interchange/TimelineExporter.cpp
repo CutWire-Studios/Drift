@@ -254,7 +254,8 @@ QByteArray exportToFcpxml(const Project &project)
     }
     for (const Track &track : project.tracks()) {
         for (const Clip &clip : track.clips) {
-            if (!clip.path.isEmpty() && !pathToResId.contains(clip.path)) {
+            // An adjustment clip's file is no footage: the panorama of an environment.
+            if (clip.type != ClipType::Adjustment && !clip.path.isEmpty() && !pathToResId.contains(clip.path)) {
                 const bool isAudio = (clip.type == ClipType::Audio);
                 registerAsset(clip.path, clip.name, qMax(clip.srcOut, clip.timelineDuration), !isAudio, isAudio);
             }

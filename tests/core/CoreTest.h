@@ -293,6 +293,7 @@ private slots:
     void detectImportFormatByExtensionAndContent();
     void edlReportFlagsTransitionsAndSpeed();
     void fcpxmlReportFlagsTransitionsAndMarkers();
+    void timelineExportsLeaveOutPanoramas();
     void analyzeExportReportsEdlLosses();
     void analyzeExportTsvDropsClips();
     void timelineExporterRoundTripsFcpxmlEdlOtioAndTsv();

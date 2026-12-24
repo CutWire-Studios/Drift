@@ -11,6 +11,7 @@
 #include "core/base/ZipArchive.h"
 #include "core/interchange/TimelineExporter.h"
 #include "core/project/Transcript.h"
+#include "core/edit/TimelineOps.h"
 #include "core/edit/commands/ProjectCommands.h"
 #include "core/text/animation/TextAnimationPreset.h"
 #include "core/text/animation/TextAnimator.h"
@@ -598,6 +599,32 @@ void CoreTest::edlReportFlagsTransitionsAndSpeed()
     }
     QVERIFY(transition);
     QVERIFY(speed);
+}
+
+void CoreTest::timelineExportsLeaveOutPanoramas()
+{
+    drift::Project project;
+    drift::Clip clip;
+    clip.id = QStringLiteral("a");
+    clip.type = drift::ClipType::Video;
+    clip.path = QStringLiteral("/media/a.mp4");
+    clip.timelineDuration = clip.srcOut = drift::secondsToUs(2.0);
+    drift::Track track;
+    track.id = QStringLiteral("t");
+    track.type = drift::TrackType::Video;
+    track.clips = {clip};
+    project.tracks() = {track};
+    const int lights = drift::insertLightTrack(project.tracks());
+    drift::Clip sky = drift::makeEnvironmentClip(0, drift::secondsToUs(2.0));
+    sky.light.rig = drift::EnvironmentRig::File;
+    sky.path = QStringLiteral("/media/sky.hdr");
+    project.tracks()[lights].clips.append(sky);
+    // It is no footage, and no other editor could place it.
+    for (const QByteArray &out : {drift::interchange::exportToFcpxml(project), drift::interchange::exportToEdl(project),
+                                  drift::interchange::exportToOtio(project)}) {
+        QVERIFY(out.contains("a.mp4"));
+        QVERIFY2(!out.contains("sky.hdr"), out.constData());
+    }
 }
 
 void CoreTest::fcpxmlReportFlagsTransitionsAndMarkers()
