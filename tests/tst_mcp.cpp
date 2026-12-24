@@ -247,6 +247,7 @@ private slots:
     void environmentFileOps();
     void lightLookAtOp();
     void sceneLightingOnClips();
+    void sceneToneMapOnClips();
     void setTransformIgnoreCamera();
     void setTransformMotionBlurOnProceduralClip();
     void setTransformLayer3dOnAlways3dClips();
@@ -13667,6 +13668,72 @@ void McpTest::sceneLightingOnClips()
              QStringLiteral("bad_args"));
     state.undo();
     QCOMPARE(stored().sceneLighting, drift::SceneLighting::Off);
+}
+
+void McpTest::sceneToneMapOnClips()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    drift::mcp::McpDispatcher dispatcher(&state);
+    const auto set = [&](const QString &clip, const QJsonObject &fields) {
+        QJsonObject args = fields;
+        args.insert(QStringLiteral("clip"), clip);
+        return dispatcher.applyOne(QStringLiteral("set_transform"), args);
+    };
+    const auto error = [&](const QString &clip, const QJsonObject &fields) {
+        return set(clip, fields).value(QStringLiteral("error")).toString();
+    };
+    const QString clip = addTextClip(dispatcher);
+    const QPair<int, int> loc = state.mcp()->locateClip(clip);
+    const auto stored = [&]() -> drift::Clip & { return state.project()->tracks()[loc.first].clips[loc.second]; };
+
+    // Flat text has nothing to tone, and what came with it is not written.
+    QCOMPARE(error(clip, {{QStringLiteral("scene_tone_map"), QStringLiteral("aces")}, {QStringLiteral("rotation"), 20}}),
+             QStringLiteral("bad_args"));
+    QVERIFY(stored().rotation.isEmpty());
+    QVERIFY(!set(clip, {{QStringLiteral("rotation"), 0}}).contains(QStringLiteral("scene_tone_map")));
+
+    // A 3D scene chooses its own.
+    stored().type = drift::ClipType::Procedural;
+    const QJsonObject refused = set(clip, {{QStringLiteral("scene_exposure"), 2.0}});
+    QCOMPARE(refused.value(QStringLiteral("error")).toString(), QStringLiteral("bad_args"));
+    QVERIFY(refused.value(QStringLiteral("detail")).toString().contains(QStringLiteral("scene:output")));
+    QVERIFY(!set(clip, {{QStringLiteral("rotation"), 0}}).contains(QStringLiteral("scene_tone_map")));
+    stored().type = drift::ClipType::Text;
+
+    stored().textStyle.solid3d.enabled = true;
+    const QJsonObject plain = set(clip, {{QStringLiteral("rotation"), 0}});
+    QCOMPARE(plain.value(QStringLiteral("scene_tone_map")).toString(), QStringLiteral("none"));
+    QCOMPARE(plain.value(QStringLiteral("scene_exposure")).toDouble(), 1.0);
+
+    const qsizetype depth = state.undoHistory().size();
+    const QJsonObject toned = set(clip, {{QStringLiteral("scene_tone_map"), QStringLiteral("agx")}, {QStringLiteral("scene_exposure"), 2.5}});
+    QVERIFY2(toned.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(toned).toJson(QJsonDocument::Compact)));
+    QCOMPARE(toned.value(QStringLiteral("scene_tone_map")).toString(), QStringLiteral("agx"));
+    QCOMPARE(toned.value(QStringLiteral("scene_exposure")).toDouble(), 2.5);
+    // Its scene_lighting is off, so they wait for it.
+    QVERIFY(toned.value(QStringLiteral("note")).toString().contains(QStringLiteral("scene_lighting")));
+    QCOMPARE(stored().sceneToneMap, drift::SceneToneMap::Agx);
+    QCOMPARE(stored().sceneExposure, 2.5);
+    QCOMPARE(state.undoHistory().size(), depth + 1);
+
+    stored().sceneLighting = drift::SceneLighting::Replace;
+    const QJsonObject lit = set(clip, {{QStringLiteral("scene_tone_map"), QStringLiteral("aces")}});
+    QVERIFY(lit.value(QStringLiteral("ok")).toBool());
+    QVERIFY(!lit.contains(QStringLiteral("note")));
+    QCOMPARE(state.undoHistory().size(), depth + 2);
+
+    QCOMPARE(error(clip, {{QStringLiteral("scene_tone_map"), QStringLiteral("filmic")}}), QStringLiteral("bad_args"));
+    QCOMPARE(error(clip, {{QStringLiteral("scene_exposure"), 9.0}}), QStringLiteral("bad_args"));
+    QCOMPARE(error(clip, {{QStringLiteral("scene_exposure"), -1.0}}), QStringLiteral("bad_args"));
+    QCOMPARE(stored().sceneExposure, 2.5);
+    QCOMPARE(state.undoHistory().size(), depth + 2);
+
+    state.undo();
+    QCOMPARE(stored().sceneToneMap, drift::SceneToneMap::Agx);
+    state.undo();
+    QCOMPARE(stored().sceneToneMap, drift::SceneToneMap::None);
+    QCOMPARE(stored().sceneExposure, 1.0);
 }
 
 void McpTest::setTransformWrites3dPose()

@@ -871,6 +871,7 @@ axis, 0 = fit to the casters.
 | `set_environment({clip, at?, rig?, file?, intensity?, rotation?})` | Changes the given fields; the rest stays. Returns the environment |
 | `get_scene_lights({at?})` | Read-only. `{at, lights:[{clip, track, index, light, has_shadow, over_limit?, shadow_over_limit?, warnings?, parented?}], limits:{lights, shadows}, environment?}`, topmost first. `warnings` tell why a light, or its shadow, is missing |
 | `set_transform({clip, scene_lighting?, cast_shadow?})` | The two settings of a lit clip. `scene_lighting` is `off`, `add` (on top of its own lights) or `replace` (instead of them) |
+| `set_transform({clip, scene_tone_map?, scene_exposure?})` | How a lit model, 3D text or splat turns light into colour. `scene_tone_map` is `none`, `aces` or `agx`; `scene_exposure` multiplies the light, 0 to 8 (default 1) |
 
 `type` is `spot` (default), `directional` (parallel rays, like the sun) or `point`. `intensity` 1 lights
 a white surface that faces the light fully, `range` is the distance in px at which the light has faded
@@ -900,6 +901,15 @@ New model, 3D text and 3D scene clips take the lights at once (`replace` for mod
 for 3D scenes). Clips from projects made before lights existed keep `off`, which `ignoring` lists; set
 `scene_lighting` on them. `scene_lighting` and `cast_shadow` are `bad_args` on other clips, and clip
 replies report both for every clip that has them.
+
+Under scene lights a model, 3D text or splat adds the light in linear light, then multiplies it by
+`scene_exposure` and puts it through `scene_tone_map` before it becomes a colour, the way `scene:output`
+does for a 3D scene (same curves, same exposure range). With `none` a white surface under a bright light
+clips to flat white; `aces` and `agx` roll it off. New model, 3D text and splat clips start with `aces`;
+clips from before keep `none` and 1, so they look as they did. Without a scene light reaching the clip
+both do nothing, and `set_transform` says so in a `note`. Both are `bad_args` on 3D scene clips, whose
+script chooses its own in `scene:output`, and on clips without 3D content. Clip replies report
+`scene_tone_map` and `scene_exposure` for every clip that has them.
 
 ### PDF documents
 

@@ -30,6 +30,7 @@ DRIFT_ENUM_META(CanvasReframeMode, "face", face, "center", center, "motion", mot
 DRIFT_ENUM_META(FitFrameMode, "fit", fit, "fill", fill);
 DRIFT_ENUM_META(MotionBlurQualityArg, "auto", automatic, "low", low, "high", high);
 DRIFT_ENUM_META(SceneLightingArg, "off", off, "add", add, "replace", replace);
+DRIFT_ENUM_META(SceneToneMapArg, "none", none, "aces", aces, "agx", agx);
 DRIFT_ENUM_META(CanvasMaskShape, "none", none, "rectangle", rectangle, "ellipse", ellipse, "star", star, "heart",
                 heart, "bars", bars, "split", split, "freeform", freeform, "media", media, "matte", matte,
                 "sequence", sequence);
@@ -75,6 +76,8 @@ struct glz::json_schema<drift::mcp::SetTransformArgs>
     schema ignore_camera{.description = "The scene camera does not move this clip (flat or 3D); transform layers above it still do. Refused on audio and adjustment clips. Not drawn in depth occlusion while on"};
     schema scene_lighting{.description = "How the timeline's lights (add_light) light this clip: off = it ignores them; add = on top of its own lights; replace = instead of its own lights. Only for model, 3D text and procedural clips"};
     schema cast_shadow{.description = "Whether this clip should throw a shadow onto others. Only for model, 3D text and procedural clips; a splat throws none and a clip below half opacity casts none. A script's meshes with castShadow off stay out whatever this says"};
+    schema scene_tone_map{.description = "Tone map of the scene-lit result, so bright light rolls off instead of clipping: none, aces (new clips), agx. Only for model, 3D text and splat clips (a 3D scene sets its own in scene:output), and only acts while scene lights reach the clip"};
+    schema scene_exposure{.description = "Multiplier on the scene-lit light before the tone map (default 1). Same clips and condition as scene_tone_map", .minimum = 0.0, .maximum = 8.0};
     schema motion_blur{.description = "Turn transform motion blur on or off: blurs the clip's own keyframed and animated movement (position, scale, rotation, parent transforms). Movement inside the footage is not blurred: add the `motion.blur` effect (\"Video Motion Blur\") for that. On a procedural clip it blurs everything that moves in the scene, script time (`time`, u_time) included; `frame` stays the frame's own. Exports and the paused preview show it, live playback does not. Plain value, not keyframed; refused on audio, camera, transform-layer and model clips"};
     schema shutter_angle{.description = "Motion blur shutter angle in degrees, 0-360 (default 180); larger blurs more of the keyframed movement", .minimum = 0.0, .maximum = 360.0};
     schema motion_blur_quality{.description = "Motion blur sample quality"};

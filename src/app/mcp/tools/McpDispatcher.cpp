@@ -612,6 +612,9 @@ QJsonObject McpDispatcher::clipFeedback(const ClipRef &ref, const QJsonObject &e
         out.insert(QStringLiteral("scene_lighting"), clip.value(QStringLiteral("sceneLighting")).toString());
     if (clip.contains(QStringLiteral("castShadow")))
         out.insert(QStringLiteral("cast_shadow"), clip.value(QStringLiteral("castShadow")).toBool());
+    if (clip.contains(QStringLiteral("sceneToneMap")))
+        out.insert(QStringLiteral("scene_tone_map"), clip.value(QStringLiteral("sceneToneMap")).toString());
+    copyNum("sceneExposure", "scene_exposure");
     copyNum("rotationX", "rotationX");
     copyNum("rotationY", "rotationY");
     copyNum("z", "z");
@@ -2260,6 +2263,12 @@ QJsonObject McpDispatcher::opSetTransform(const SetTransformArgs &args)
     }
     if (args.cast_shadow)
         patch.insert(QStringLiteral("castShadow"), *args.cast_shadow);
+    if (args.scene_tone_map) {
+        static constexpr const char *kToneMaps[] = {"none", "aces", "agx"};
+        patch.insert(QStringLiteral("sceneToneMap"), QString::fromLatin1(kToneMaps[int(*args.scene_tone_map)]));
+    }
+    if (args.scene_exposure)
+        patch.insert(QStringLiteral("sceneExposure"), *args.scene_exposure);
     if (args.motion_blur)
         patch.insert(QStringLiteral("motionBlur"), *args.motion_blur);
     if (args.shutter_angle)
@@ -2290,6 +2299,13 @@ QJsonObject McpDispatcher::opSetTransform(const SetTransformArgs &args)
     const QJsonArray parented = transformedBy(after.track);
     if (!parented.isEmpty())
         extra.insert(QStringLiteral("parented"), parented);
+    if ((args.scene_tone_map || args.scene_exposure)
+        && m_controller->mcp()->compactClip(after.track, after.clip).value(QStringLiteral("sceneLighting"))
+               == QLatin1String("off")) {
+        extra.insert(QStringLiteral("note"),
+                     QStringLiteral("scene_tone_map and scene_exposure act only while scene lights reach the clip; "
+                                    "its scene_lighting is off"));
+    }
     return ok(clipFeedback(after, extra));
 }
 

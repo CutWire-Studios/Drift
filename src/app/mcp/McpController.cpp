@@ -836,6 +836,10 @@ QVariantMap McpController::compactClip(int trackIndex, int clipIndex, bool inclu
         out.insert(QStringLiteral("sceneLighting"), drift::sceneLightingToString(clip.sceneLighting));
         out.insert(QStringLiteral("castShadow"), clip.castShadow);
     }
+    if (drift::takesSceneToneMap(clip)) {
+        out.insert(QStringLiteral("sceneToneMap"), drift::sceneToneMapToString(clip.sceneToneMap));
+        out.insert(QStringLiteral("sceneExposure"), clip.sceneExposure);
+    }
     if (drift::isLightClip(clip)) {
         out.insert(QStringLiteral("light"), lightState(trackIndex, clipIndex, at).toVariantMap());
         return out;
@@ -1374,6 +1378,18 @@ Expected<> McpController::setClipCanvas(int trackIndex, int clipIndex, const QVa
         return std::unexpected(
             QStringLiteral("scene_lighting and cast_shadow are only for model, 3D text and procedural clips"));
     }
+    if ((patch.contains(QStringLiteral("sceneToneMap")) || patch.contains(QStringLiteral("sceneExposure")))
+        && !drift::takesSceneToneMap(clip)) {
+        return std::unexpected(clip.type == drift::ClipType::Procedural
+                                   ? QStringLiteral("a 3D scene sets its own tone map and exposure in scene:output")
+                                   : QStringLiteral("scene_tone_map and scene_exposure are only for model, 3D text "
+                                                    "and splat clips"));
+    }
+    if (patch.contains(QStringLiteral("sceneExposure"))) {
+        const double exposure = patch.value(QStringLiteral("sceneExposure")).toDouble();
+        if (!(exposure >= 0.0 && exposure <= drift::kMaxSceneExposure))
+            return std::unexpected(QStringLiteral("scene_exposure must be 0 to 8"));
+    }
 
     const drift::Project before = m_app->m_project;
     // Inside the clip by the check above whenever the write keys; a constant write ignores it.
@@ -1419,6 +1435,17 @@ Expected<> McpController::setClipCanvas(int trackIndex, int clipIndex, const QVa
         const bool enable = patch.value(QStringLiteral("castShadow")).toBool();
         any = any || clip.castShadow != enable;
         clip.castShadow = enable;
+    }
+    if (patch.contains(QStringLiteral("sceneToneMap"))) {
+        const drift::SceneToneMap next =
+            drift::sceneToneMapFromString(patch.value(QStringLiteral("sceneToneMap")).toString());
+        any = any || clip.sceneToneMap != next;
+        clip.sceneToneMap = next;
+    }
+    if (patch.contains(QStringLiteral("sceneExposure"))) {
+        const double next = patch.value(QStringLiteral("sceneExposure")).toDouble();
+        any = any || clip.sceneExposure != next;
+        clip.sceneExposure = next;
     }
     if (blurPatch) {
         drift::ClipMotionBlur next = clip.motionBlur;
