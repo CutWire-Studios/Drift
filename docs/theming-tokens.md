@@ -2233,6 +2233,14 @@ Values are the document text. `$palette` and `$semantic` references are unresolv
 | depthEffectLightKnob | borderWidth | 2 | 2 |
 | depthEffectLightKnob | foreground | $semantic.preview.lightKnobForeground | $semantic.preview.lightKnobForeground |
 | depthEffectOverlay | light | $semantic.onMedia | $semantic.onMedia |
+| cameraFocusPlane | handle | $semantic.onMedia | $semantic.onMedia |
+| cameraFocusPlane | handleBorder | $semantic.primaryForeground | $semantic.primaryForeground |
+| cameraFocusPlane | handleBorderHover | $semantic.primary | $semantic.primary |
+| cameraFocusPlane | handleBorderWidth | 2 | 2 |
+| cameraFocusPlane | handleSize | 14 | 14 |
+| cameraFocusPlane | stroke | $semantic.onMedia | $semantic.onMedia |
+| cameraFocusPlane | strokeOpacity | 0.85 | 0.85 |
+| cameraFocusPlane | strokeWidth | 1.5 | 1.5 |
 | depthLight3dAimRing | border | $semantic.onMedia | $semantic.onMedia |
 | depthLight3dAimRing | borderHover | $semantic.primary | $semantic.primary |
 | depthLight3dAimRing | borderWidth | 2 | 2 |

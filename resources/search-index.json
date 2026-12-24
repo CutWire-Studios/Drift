@@ -1159,6 +1159,16 @@
       ]
     },
     {
+      "id": "procedural-replace",
+      "target": "panel:properties.procedural#procedural-replace",
+      "context": "ProceduralInspector",
+      "source": "Replace 3D scene",
+      "keywords": "template gallery preset swap procedural",
+      "needs": [
+        "procedural"
+      ]
+    },
+    {
       "id": "procedural-seed",
       "target": "panel:properties.procedural#procedural-seed",
       "context": "ProceduralInspector",
