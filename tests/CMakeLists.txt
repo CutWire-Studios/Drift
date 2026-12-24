@@ -473,7 +473,10 @@ qt_add_executable(tst_scenetemplates tst_scenetemplates.cpp
 target_include_directories(tst_scenetemplates PRIVATE ../src)
 # Repeated drifttestapp, for the reason given above tst_mcp.
 target_link_libraries(tst_scenetemplates PRIVATE Qt6::Test Qt6::Gui Qt6::Quick Qt6::Multimedia Qt6::Concurrent Qt6::Network drifttestapp driftapp driftcore driftengine drifttestapp)
-target_compile_definitions(tst_scenetemplates PRIVATE DRIFT_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")
+target_compile_definitions(tst_scenetemplates PRIVATE
+    DRIFT_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data"
+    DRIFT_SCENE_TEMPLATES="${CMAKE_SOURCE_DIR}/scene-templates"
+    DRIFT_SCENE_TEMPLATE_STRINGS="${CMAKE_SOURCE_DIR}/src/app/scenegraph/SceneTemplateStrings.cpp")
 # Where the Android and web builds have the bundled ones.
 qt_add_resources(tst_scenetemplates "scene_templates"
     PREFIX "/packages"

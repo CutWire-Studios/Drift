@@ -65,8 +65,8 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 
 [Files]
 ; Recursive: alongside the exe and its Qt runtime this carries the bundled
-; effects\, transitions\, effect-templates\ and audio-effects\ package
-; directories, which the app resolves relative to the executable.
+; effects\, transitions\, effect-templates\, audio-effects\ and scene-templates\
+; package directories, which the app resolves relative to the executable.
 Source: "{#MyAppSource}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]

@@ -1,0 +1,54 @@
+{
+    "category": "backgrounds",
+    "description": "Cartoon balls, cubes and rings with ink outlines, drifting slowly.",
+    "displayName": "Toon float",
+    "id": "template.toon_float",
+    "keywords": [
+        "cartoon",
+        "outline",
+        "shapes",
+        "playful",
+        "explainer",
+        "social"
+    ],
+    "order": 4,
+    "parameters": [
+        {
+            "defaultValue": "#ff6b5e",
+            "displayName": "Color 1",
+            "identifier": "color_1",
+            "type": "color"
+        },
+        {
+            "defaultValue": "#ffd23f",
+            "displayName": "Color 2",
+            "identifier": "color_2",
+            "type": "color"
+        },
+        {
+            "defaultValue": "#3ec6c0",
+            "displayName": "Color 3",
+            "identifier": "color_3",
+            "type": "color"
+        },
+        {
+            "defaultValue": 4,
+            "displayName": "Outline width",
+            "identifier": "outline_width",
+            "maxValue": 20,
+            "minValue": 0,
+            "step": 0.1,
+            "type": "float"
+        },
+        {
+            "defaultValue": 0.15,
+            "displayName": "Drift speed",
+            "identifier": "drift_speed",
+            "maxValue": 2,
+            "minValue": 0,
+            "step": 0.01,
+            "type": "float"
+        }
+    ],
+    "thumbnail": "thumbnail.webp"
+}

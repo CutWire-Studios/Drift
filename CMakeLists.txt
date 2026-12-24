@@ -400,6 +400,7 @@ set(DRIFT_CORE_TRANSITIONS crossfade dip dip_white)
 set(DRIFT_CORE_ANIMATIONS "")
 set(DRIFT_CORE_AUDIO_EFFECTS "")
 set(DRIFT_CORE_EFFECT_TEMPLATES "")
+set(DRIFT_CORE_SCENE_TEMPLATES stage kinetic_grid neon_ring toon_float retro_grid)
 find_package(OnnxRuntime QUIET)
 if(DRIFT_BUNDLE_ONNXRUNTIME AND OnnxRuntime_FOUND AND NOT ONNXRUNTIME_RUNTIME_LIBS
    AND DRIFT_FETCH_ONNXRUNTIME)
@@ -2103,6 +2104,7 @@ target_sources(driftapp PRIVATE
     src/app/scenegraph/SceneGraphSession.cpp
     src/app/scenegraph/SceneTemplateService.h
     src/app/scenegraph/SceneTemplateService.cpp
+    src/app/scenegraph/SceneTemplateStrings.cpp
     src/app/mcp/tools/McpMarket.cpp
 )
 
@@ -2512,10 +2514,10 @@ qt_add_qml_module(drift
         src/app/scenegraph/SceneGraphMapping.cpp
         src/app/scenegraph/SceneGraphController.h
         src/app/scenegraph/SceneGraphController.cpp
-        src/app/online/marketplace/MarketSourceBrowser.h
-        src/app/online/marketplace/MarketSourceBrowser.cpp
         src/app/scenegraph/SceneTemplateController.h
         src/app/scenegraph/SceneTemplateController.cpp
+        src/app/online/marketplace/MarketSourceBrowser.h
+        src/app/online/marketplace/MarketSourceBrowser.cpp
         src/app/online/marketplace/MarketItemLoader.h
         src/app/online/marketplace/MarketItemLoader.cpp
         ${DRIFT_BACKDROP_PLATFORM_SOURCES}
@@ -2789,10 +2791,10 @@ qt_add_qml_module(drift
         src/qml/components/assets/ShapesTab.qml
         src/qml/components/assets/GeneratorsTab.qml
         src/qml/components/assets/GeneratorCard.qml
-        src/qml/components/assets/AssetSearchBar.qml
-        src/qml/components/assets/AssetDragSource.qml
         src/qml/components/assets/SceneTemplatesTab.qml
         src/qml/components/assets/SceneTemplateCard.qml
+        src/qml/components/assets/AssetSearchBar.qml
+        src/qml/components/assets/AssetDragSource.qml
         src/qml/components/assets/MasksTab.qml
         src/qml/components/assets/SoundsTab.qml
         src/qml/components/assets/TransitionsTab.qml
@@ -3846,11 +3848,14 @@ if(ANDROID OR EMSCRIPTEN)
          "audio-effects/*/thumbnail.png"
          "audio-effects/*/thumbnail.webp"
          "effect-templates/*/template.json"
-         "effect-templates/*/thumbnail.png")
+         "effect-templates/*/thumbnail.png"
+         "scene-templates/*/*.json"
+         "scene-templates/*/*.lua"
+         "scene-templates/*/thumbnail.webp")
     list(REMOVE_DUPLICATES DRIFT_PACKAGE_FILES)
     if(DRIFT_BUNDLE_CORE_PACKAGES_ONLY)
         set(_drift_keep "")
-        foreach(_kind effects transitions animations audio-effects effect-templates)
+        foreach(_kind effects transitions animations audio-effects effect-templates scene-templates)
             string(TOUPPER "${_kind}" _upper)
             string(REPLACE "-" "_" _upper "${_upper}")
             foreach(_id ${DRIFT_CORE_${_upper}})
@@ -4161,12 +4166,14 @@ if(NOT ANDROID AND NOT EMSCRIPTEN)
     if(DRIFT_BUNDLE_CORE_PACKAGES_ONLY)
         drift_stage_packages(drift effects ONLY ${DRIFT_CORE_EFFECTS})
         drift_stage_packages(drift effect-templates ONLY ${DRIFT_CORE_EFFECT_TEMPLATES})
+        drift_stage_packages(drift scene-templates ONLY ${DRIFT_CORE_SCENE_TEMPLATES})
         drift_stage_packages(drift transitions ONLY ${DRIFT_CORE_TRANSITIONS})
         drift_stage_packages(drift animations ONLY ${DRIFT_CORE_ANIMATIONS})
         drift_stage_packages(drift audio-effects ONLY ${DRIFT_CORE_AUDIO_EFFECTS})
     else()
         drift_copy_effects(drift)
         drift_copy_effect_templates(drift)
+        drift_stage_packages(drift scene-templates)
         drift_copy_transitions(drift)
         drift_copy_animations(drift)
         drift_copy_audio_effects(drift)
@@ -4225,7 +4232,7 @@ else()
     # the app searches <appDir>/<subdir> (PackageSearchPaths::defaultSearchPaths). Installing
     # them here (rather than via the DRIFT_*_DIR env vars) keeps installed addons able to
     # supersede the bundled copies.
-    foreach(_assetdir effects transitions animations effect-templates audio-effects)
+    foreach(_assetdir effects transitions animations effect-templates audio-effects scene-templates)
         if(DRIFT_BUNDLE_CORE_PACKAGES_ONLY)
             string(TOUPPER "${_assetdir}" _upper)
             string(REPLACE "-" "_" _upper "${_upper}")

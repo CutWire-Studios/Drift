@@ -310,6 +310,7 @@
       "audio-effects",
       "presets",
       "effect-templates",
+      "scene-templates",
       "i18n",
       "src/qml",
       "android/res",
@@ -396,6 +397,10 @@
       {
         "pattern": "**/*.frag",
         "loader": "EffectShaders"
+      },
+      {
+        "pattern": "scene-templates/*/main.lua",
+        "loader": "SceneTemplates"
       },
       {
         "pattern": "src/qml/**/*.qml",

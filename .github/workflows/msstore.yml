@@ -276,7 +276,7 @@ jobs:
             --no-opengl-sw --skip-plugin-types multimedia --qmldir src\qml dist\bin\drift.exe
           Copy-Item vcpkg_installed\${{ matrix.arch }}-windows-drift\bin\*.dll dist\bin -Force
           Copy-Item .deps\ffmpeg\bin\*.dll dist\bin -Force
-          foreach ($dir in "effects", "transitions", "effect-templates", "audio-effects") {
+          foreach ($dir in "effects", "transitions", "effect-templates", "audio-effects", "scene-templates") {
             if (Test-Path "build\$dir") {
               Copy-Item "build\$dir" dist\bin -Recurse -Force
             }

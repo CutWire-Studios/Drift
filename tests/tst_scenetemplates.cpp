@@ -2,6 +2,7 @@
 #include "app/editor/AppController.h"
 #include "app/editor/ProjectFileController.h"
 #include "app/procedural/ProceduralAuthoringService.h"
+#include "app/scenegraph/SceneCompiler.h"
 #include "app/scenegraph/SceneDoc.h"
 #include "app/scenegraph/SceneGraphService.h"
 #include "app/scenegraph/SceneTemplateController.h"
@@ -12,7 +13,10 @@
 #include "engine/packages/procedurals/SceneTemplateCatalog.h"
 #include "engine/project/ProjectBundle.h"
 #include "engine/project/ProjectDependencies.h"
+#include "engine/render3d/procedural/ProceduralClipRenderer.h"
+#include "engine/render3d/scene/SceneCamera3d.h"
 
+#include <QImage>
 #include <QJsonDocument>
 #include <QSettings>
 #include <QSignalSpy>
@@ -76,6 +80,9 @@ private slots:
     void libraryItems();
     void projectOpensWithoutTheTemplate();
     void gallery();
+    void bundled_data();
+    void bundled();
+    void bundledTextIsInTheCatalogue();
 
 private:
     struct App
@@ -392,6 +399,70 @@ void TestSceneTemplates::gallery()
     QCOMPARE(app.clipCount(), 0);
     QVERIFY(gallery.replaceClipId().isEmpty());
     QVERIFY(!replacing.isEmpty());
+}
+
+void TestSceneTemplates::bundled_data()
+{
+    drift::reloadSceneTemplates({QStringLiteral(DRIFT_SCENE_TEMPLATES)});
+    QCOMPARE(drift::sceneTemplateCatalog().size(), QDir(QStringLiteral(DRIFT_SCENE_TEMPLATES)).entryList(QDir::Dirs | QDir::NoDotAndDotDot).size());
+    QTest::addColumn<QString>("id");
+    for (const SceneTemplate &item : drift::sceneTemplateCatalog())
+        QTest::newRow(qPrintable(item.package.id)) << item.package.id;
+}
+
+void TestSceneTemplates::bundled()
+{
+    QFETCH(QString, id);
+    drift::reloadSceneTemplates({QStringLiteral(DRIFT_SCENE_TEMPLATES)});
+    const QList<SceneTemplate> all = drift::sceneTemplateCatalog();
+    const auto item = std::find_if(all.cbegin(), all.cend(), [&](const SceneTemplate &t) { return t.package.id == id; });
+    QVERIFY(item != all.cend());
+    const drift::ProceduralPackage &package = item->package;
+    QVERIFY2(package.valid, qPrintable(package.errorMessage));
+    QCOMPARE(item->state, ProceduralSceneFile::State::Graph);
+    QCOMPARE(QImage(package.thumbnailPath).size(), QSize(320, 320));
+
+    // tools/scenethumbs has run since the graph or the compiler changed.
+    const CompileResult compiled = compile(parseScene(readAll(package.packageDir + QStringLiteral("/scene.json"))).doc, {});
+    QVERIFY2(compiled.errors.isEmpty(), qPrintable(compiled.errors.isEmpty() ? QString() : compiled.errors.first().message));
+    QVERIFY2(compiled.warnings.isEmpty(), qPrintable(compiled.warnings.isEmpty() ? QString() : compiled.warnings.first().message));
+    QCOMPARE(luaHash(compiled.lua), luaHash(package.luaSource.toUtf8()));
+
+    for (const QSize canvas : {QSize(1920, 1080), QSize(1080, 1920), QSize(3840, 2160)}) {
+        for (const double at : {0.0, 1.0, 5.0}) {
+            auto request = drift::procedural3d::makeEvalRequest(package, {}, drift::secondsToUs(at), 30, canvas,
+                                                                drift::defaultSceneCamera(canvas), 0, false);
+            // What a phone allows, and far less of it than that. Not its time: this may be a debug build.
+            request.budgets.maxVertices = 30000;
+            request.budgets.maxInstances = 1000;
+            request.budgets.maxShadowLights = 2;
+            request.budgets.luaMemoryBytes = 24u * 1024u * 1024u;
+            request.budgets.nativeMemoryBytes = 192u * 1024u * 1024u;
+            request.budgets.deadlineMs = 5000;
+            const drift::ProceduralScene scene = drift::ProceduralEvaluator::evaluate(
+                request.source, request.params, request.time, request.camera, request.canvas, request.budgets, request.frame,
+                request.seed, request.assets, request.shaders);
+            QVERIFY2(scene.ok(), scene.errors.empty() ? "" : scene.errors.front().c_str());
+            QVERIFY2(scene.log.empty(), scene.log.empty() ? "" : scene.log.front().c_str());
+            QVERIFY(!scene.meshes.empty());
+            QVERIFY(!scene.hasCamera);
+        }
+    }
+}
+
+void TestSceneTemplates::bundledTextIsInTheCatalogue()
+{
+    drift::reloadSceneTemplates({QStringLiteral(DRIFT_SCENE_TEMPLATES)});
+    const QString table = QString::fromUtf8(readAll(QStringLiteral(DRIFT_SCENE_TEMPLATE_STRINGS)));
+    QVERIFY(!table.isEmpty());
+    for (const SceneTemplate &item : drift::sceneTemplateCatalog()) {
+        QStringList texts{item.package.displayName, item.package.description};
+        for (const ExposedInput &exposed : parseScene(readAll(item.package.packageDir + QStringLiteral("/scene.json"))).doc.exposed)
+            texts << exposed.label << exposed.group;
+        texts.removeAll(QString());
+        for (const QString &text : std::as_const(texts))
+            QVERIFY2(table.contains(QStringLiteral("QT_TRANSLATE_NOOP(\"SceneTemplates\", \"%1\")").arg(text)), qPrintable(text));
+    }
 }
 
 QTEST_MAIN(TestSceneTemplates)
