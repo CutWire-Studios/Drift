@@ -298,4 +298,45 @@ bool rayHitsQuadPlane(const QVector3D &eye, const QVector3D &through, const QMat
     return true;
 }
 
+FocusPlaneGuide focusPlaneGuide(const SceneCamera3d &camera, double focusDistance, const QSizeF &canvas)
+{
+    const QMatrix4x4 c = sceneCameraWorld(camera);
+    const float d = float(focusDistance);
+    // The frame at the zoom is the canvas; at depth d it is that frame scaled by d / zoom.
+    const float k = d / float(std::max(1.0, camera.zoom));
+    const float hw = float(canvas.width() * 0.5) * k;
+    const float hh = float(canvas.height() * 0.5) * k;
+    return {{c.map({-hw, -hh, d}), c.map({hw, -hh, d}), c.map({hw, hh, d}), c.map({-hw, hh, d})},
+            c.map({0.f, 0.f, d})};
+}
+
+double dragFocusDistance(const SceneCamera3d &camera, double startDistance, const QMatrix4x4 &view,
+                         const QPointF &press, const QPointF &now, double minimum)
+{
+    const QMatrix4x4 c = sceneCameraWorld(camera);
+    const QVector4D h = view.map(QVector4D(c.map(QVector3D(0.f, 0.f, float(startDistance))), 1.f));
+    if (!(h.w() > 1e-6f))
+        return startDistance;
+    // Screen px per world px of a step along `v` from the handle (the derivative of x/w, y/w).
+    const auto rate = [&](const QVector3D &v) {
+        const QVector4D hv = view.map(QVector4D(c.mapVector(v), 0.f));
+        const double w2 = double(h.w()) * double(h.w());
+        return QPointF((double(hv.x()) * h.w() - double(h.x()) * hv.w()) / w2,
+                       (double(hv.y()) * h.w() - double(h.y()) * hv.w()) / w2);
+    };
+    const QPointF along = rate({0.f, 0.f, 1.f});
+    const QPointF right = rate({1.f, 0.f, 0.f});
+    const QPointF down = rate({0.f, 1.f, 0.f});
+    const double across = std::max(std::hypot(right.x(), right.y()), std::hypot(down.x(), down.y()));
+    if (!(across > 0.0))
+        return startDistance;
+    const double length = std::hypot(along.x(), along.y());
+    // Below a thousandth of the rate across, the axis's direction on screen is rounding noise.
+    const QPointF direction = length > across * 1e-3 ? along / length : QPointF(0.0, -1.0);
+    const double perPx = std::max(length, across * 0.25);
+    const QPointF moved = now - press;
+    const double next = startDistance + (moved.x() * direction.x() + moved.y() * direction.y()) / perPx;
+    return std::max(next, minimum);
+}
+
 } // namespace drift

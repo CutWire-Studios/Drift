@@ -95,4 +95,23 @@ bool clipEditorSegment(const QMatrix4x4 &viewProj, const QVector3D &a, const QVe
 bool rayHitsQuadPlane(const QVector3D &eye, const QVector3D &through, const QMatrix4x4 &quad,
                       QVector3D *hit);
 
+// A camera's focus plane, in world px: the frame it sees, scaled out to `focusDistance` along its
+// view (a cross-section of the frustum buildEditorOverlay draws), and the point on the view axis
+// that the 3D view's focus handle sits on.
+struct FocusPlaneGuide
+{
+    QList<QVector3D> corners;
+    QVector3D handle;
+};
+FocusPlaneGuide focusPlaneGuide(const SceneCamera3d &camera, double focusDistance, const QSizeF &canvas);
+
+// The focus distance after dragging the handle of a plane at `startDistance` from `press` to `now`,
+// canvas px of `view` (world -> homogeneous canvas px), at least `minimum`. The pointer's travel
+// along the axis's direction on screen at the press, divided by how many screen px one world px
+// along the axis covers there. When the axis points nearly at the viewer that rate goes to zero,
+// so it is held at a quarter of the rate across the view, which keeps the drag finite; straight
+// head on, dragging up moves the plane away. Fixed from the press, so a drag never flips midway.
+double dragFocusDistance(const SceneCamera3d &camera, double startDistance, const QMatrix4x4 &view,
+                         const QPointF &press, const QPointF &now, double minimum);
+
 } // namespace drift

@@ -270,6 +270,7 @@ private slots:
     void alignCameraToViewRoundTrips();
     void editorOrbitKeepsThePivotOnScreen();
     void editorOverlayDrawsTheCameraAndClipsAtTheEye();
+    void focusPlaneIsDraggedAlongTheCameraAxis();
     void sceneCameraRendersThroughTheCompositor();
     void sceneCameraClipDrivesTheWholeTimeline();
     void lensLeavesAnInFocusCardBitIdentical();
@@ -2510,6 +2511,81 @@ void EngineTest::editorViewLooksAtTheWorld()
     shift.translate(float(wide.offset.x()), float(wide.offset.y()));
     QCOMPARE(drift::editorViewProjection(through, wide, canvas, camera),
              shift * drift::cameraViewProjection(camera, canvas));
+}
+
+void EngineTest::focusPlaneIsDraggedAlongTheCameraAxis()
+{
+    const QSizeF canvas(1920, 1080);
+    const drift::SceneCamera3d camera = drift::defaultSceneCamera(canvas);
+    const double zoom = camera.zoom;
+    const auto near = [](const QVector3D &a, const QVector3D &b) { return (a - b).length() < 0.01f; };
+
+    // At the zoom the plane is the stage; at half of it, the frame halfway to the eye.
+    drift::FocusPlaneGuide plane = drift::focusPlaneGuide(camera, zoom, canvas);
+    QCOMPARE(plane.corners.size(), 4);
+    QVERIFY(near(plane.corners.at(0), {0, 0, 0}));
+    QVERIFY(near(plane.corners.at(2), {1920, 1080, 0}));
+    QVERIFY(near(plane.handle, {960, 540, 0}));
+    plane = drift::focusPlaneGuide(camera, zoom * 0.5, canvas);
+    QVERIFY(near(plane.corners.at(0), {480, 270, float(-zoom * 0.5)}));
+    QVERIFY(near(plane.handle, {960, 540, float(-zoom * 0.5)}));
+
+    const auto onScreen = [](const QMatrix4x4 &view, const QVector3D &p) {
+        const QVector4D h = view.map(QVector4D(p, 1.f));
+        return QPointF(h.x() / h.w(), h.y() / h.w());
+    };
+    const auto handleAt = [&](double s) { return drift::focusPlaneGuide(camera, s, canvas).handle; };
+    const double start = 1500.0;
+
+    // Seen from the side in parallel projection the axis lies flat on screen, so the handle stays
+    // under the pointer exactly.
+    drift::EditorView3d side = drift::EditorView3d::overview(canvas);
+    side.yaw = 90.0;
+    side.pitch = 0.0;
+    side.ortho = true;
+    side.target = handleAt(start);
+    QMatrix4x4 view = drift::editorViewProjection(side, canvas, camera);
+    QPointF press = onScreen(view, handleAt(start));
+    QCOMPARE(drift::dragFocusDistance(camera, start, view, press, press, 1.0), start);
+    double moved = drift::dragFocusDistance(camera, start, view, press, onScreen(view, handleAt(start + 300.0)), 1.0);
+    QVERIFY2(qAbs(moved - (start + 300.0)) < 0.05, qPrintable(QString::number(moved)));
+    // The pointer's travel across the axis does nothing.
+    moved = drift::dragFocusDistance(camera, start, view, press, press + QPointF(0, 80), 1.0);
+    QVERIFY2(qAbs(moved - start) < 0.05, qPrintable(QString::number(moved)));
+    // Never nearer than the minimum, however far toward the eye.
+    QCOMPARE(drift::dragFocusDistance(camera, start, view, press, onScreen(view, handleAt(start - 9000.0)), 1.0),
+             1.0);
+
+    // In perspective from an angle, a short drag follows the pointer too.
+    view = drift::editorViewProjection(drift::EditorView3d::overview(canvas), canvas, camera);
+    press = onScreen(view, handleAt(start));
+    moved = drift::dragFocusDistance(camera, start, view, press, onScreen(view, handleAt(start + 10.0)), 1.0);
+    QVERIFY2(qAbs(moved - (start + 10.0)) < 0.2, qPrintable(QString::number(moved)));
+
+    // Looking through the camera the axis is a point on screen. The drag stays finite: up moves the
+    // plane away at four times the scale across the view, which at the zoom is 1 world px per px.
+    drift::EditorView3d through;
+    through.lookThrough = true;
+    view = drift::editorViewProjection(through, canvas, camera);
+    press = onScreen(view, handleAt(zoom));
+    QVERIFY(qAbs(press.x() - 960.0) < 0.01 && qAbs(press.y() - 540.0) < 0.01);
+    moved = drift::dragFocusDistance(camera, zoom, view, press, press + QPointF(0, -100), 1.0);
+    QVERIFY2(qAbs(moved - (zoom + 400.0)) < 0.5, qPrintable(QString::number(moved)));
+    moved = drift::dragFocusDistance(camera, zoom, view, press, press + QPointF(0, 100), 1.0);
+    QVERIFY2(qAbs(moved - (zoom - 400.0)) < 0.5, qPrintable(QString::number(moved)));
+    moved = drift::dragFocusDistance(camera, zoom, view, press, press + QPointF(100, 0), 1.0);
+    QVERIFY2(qAbs(moved - zoom) < 0.5, qPrintable(QString::number(moved)));
+
+    // A hair off head on, the rate is held at the same floor rather than blowing up as it nears 0:
+    // this view shows about 0.84 px per world px across, so a px moves the plane at most 1 / (0.25 * 0.84).
+    const drift::EditorView3d almost = drift::orbitEditorView(drift::editorViewOfCamera(camera), 0.0, 0.05);
+    view = drift::editorViewProjection(almost, canvas, camera);
+    press = onScreen(view, handleAt(zoom));
+    for (const QPointF &step : {QPointF(0, -100), QPointF(0, 100), QPointF(100, 0), QPointF(70, 70)}) {
+        moved = drift::dragFocusDistance(camera, zoom, view, press, press + step, 1.0);
+        QVERIFY2(std::isfinite(moved) && qAbs(moved - zoom) <= std::hypot(step.x(), step.y()) * 5.0,
+                 qPrintable(QString::number(moved)));
+    }
 }
 
 void EngineTest::editorOverlayDrawsTheCameraAndClipsAtTheEye()
