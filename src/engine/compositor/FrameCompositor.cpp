@@ -3401,7 +3401,7 @@ GpuScene buildGpuScene(const drift::Project &project, drift::TimeUs timelineUs, 
     // composite take this camera's lens in place of their own sequence's. The 3D view is not seen
     // through a lens.
     {
-        const bool lensOn = sceneLens.depthOfField && !editorView;
+        const bool lensOn = (sceneLens.depthOfField || sceneLens.fog) && !editorView;
         const auto fillLens = [&sceneLens, lensOn](GpuLayer &layer) {
             layer.lens = {};
             // Seen through the camera, and not the flat side of depth occlusion: that draws on the
@@ -3569,7 +3569,7 @@ QStringList FrameCompositor::lensSkippedClipIds(const drift::Project &project, d
 {
     QStringList out;
     const drift::Clip *cameraClip = drift::cameraClipAt(project.tracks(), timelineUs);
-    if (!cameraClip || !cameraClip->lens.depthOfField)
+    if (!cameraClip || (!cameraClip->lens.depthOfField && !cameraClip->lens.fog))
         return out;
     // The same walk as buildGpuScene's, back to front, with the clips that become the nearest depth
     // occluder; whether that clip's depth sidecar has a frame at this instant is not checked here.

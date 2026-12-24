@@ -643,8 +643,8 @@ camera (see [Scene camera](#scene-camera)); `set_transform({ignore_camera:true})
 
 `depth_occlude:true` makes a 3D layer sort by depth against the other depth-occluding layers (needs blend mode
 Normal). `depth_occlude` and `ignore_camera` can both be stored on one clip, but the renderer leaves an
-ignoring clip out of depth occlusion. A flat clip with `depth_occlude` keeps no camera depth of field
-(`lens_skipped` in `get_camera_state`).
+ignoring clip out of depth occlusion. A flat clip with `depth_occlude` gets no camera depth of field
+or fog (`lens_skipped` in `get_camera_state`).
 
 **The world follows After Effects.** Units are project pixels with the origin at the canvas
 **top-left**, `+x` right, `+y` down and `+z` **away** from the viewer: a right-handed system.
@@ -838,17 +838,18 @@ frame height of distance, towards `fog_color` (default `#c8d2de`). Only the clip
 background stays as it is. `focus_on` writes a distance, not a link: when the clip moves, focus again
 at a later time to key the focus. Clip replies of a camera with lens settings include `lens`.
 
-Depth of field blurs every clip the camera moves (not `ignoreCamera` ones, not scripts with their own
+Depth of field and fog change every clip the camera moves (not `ignoreCamera` ones, not scripts with their own
 camera) by its own depth, after its effects and motion blur: models, 3D text and 3D scenes by the depth
 they draw, flat clips and composition cards as the plane they lie on, splats at their pivot. A flat
-clip that is sharp all over draws exactly as without the lens. Flat clips with depth occlusion on, and
-flat clips whose depth map occludes another, stay sharp; `get_camera_state` lists them as
-`lens_skipped`. The 3D view always shows the scene sharp.
+clip that is sharp all over and nearer than the fog draws exactly as without the lens. What a 3D clip
+draws without depth (glass, a glow around it) counts as being next to it, at the depth of its centre. Flat
+clips with depth occlusion on, and flat clips whose depth map occludes another, get neither;
+`get_camera_state` lists them as `lens_skipped`. The 3D view always shows the scene sharp and clear.
 
 | Call | Effect |
 |---|---|
-| `get_camera_state({at?, clip?})` | Read-only. `{active, at, clip, track, x, y, z, rotationX, rotationY, rotation, aimAtTarget, poi:[x,y,z], zoom, focalLength, fov, eye:[x,y,z], lens}`; `active:false` when no camera covers `at` (default the playhead). `lens` is `{depth_of_field, focus_distance, f_stop, near_sharp, far_sharp, fog, fog_color, fog_start, fog_density}`, evaluated at `at`; `lens_skipped` the clip ids depth of field leaves sharp there (empty with it off) |
-| `set_camera_lens({clip?, at?, keyframe?, depth_of_field?, focus_distance?, f_stop?, focus_on?, fog?, fog_color?, fog_start?, fog_density?})` | Depth of field and fog. `focus_on` is a clip id: the focus distance becomes its centre's distance at `at` (transform layers included), `bad_args` when it is not in front of the camera. Number props key as in `camera_look_at`. One undo step; returns `{clip, track, index, lens}`, plus `skipped` (as `lens_skipped`) when depth of field is on and leaves clips sharp |
+| `get_camera_state({at?, clip?})` | Read-only. `{active, at, clip, track, x, y, z, rotationX, rotationY, rotation, aimAtTarget, poi:[x,y,z], zoom, focalLength, fov, eye:[x,y,z], lens}`; `active:false` when no camera covers `at` (default the playhead). `lens` is `{depth_of_field, focus_distance, f_stop, near_sharp, far_sharp, fog, fog_color, fog_start, fog_density}`, evaluated at `at`; `lens_skipped` the clip ids both leave as they are there (empty with both off) |
+| `set_camera_lens({clip?, at?, keyframe?, depth_of_field?, focus_distance?, f_stop?, focus_on?, fog?, fog_color?, fog_start?, fog_density?})` | Depth of field and fog. `focus_on` is a clip id: the focus distance becomes its centre's distance at `at` (transform layers included), `bad_args` when it is not in front of the camera. Number props key as in `camera_look_at`. One undo step; returns `{clip, track, index, lens}`, plus `skipped` (as `lens_skipped`) when depth of field or fog is on and leaves clips out |
 | `reset_camera({clip?})` | Clears position, rotation, point of interest and zoom and their keys and turns `aimAtTarget` off. One undo step; `not_found` without a camera |
 | `camera_look_at({target, at?, keyframe?, aimAtTarget?, clip?})` | Aims the camera at a clip id (its centre, with `z`; transform-layer parents ignored) or a world point `{x,y,z}` (canvas px from the top-left, +z away), roll 0. Writes `rotationX`/`rotationY` (eye held), or with `aimAtTarget:true` the point of interest; keys at `at` with `keyframe:true` or on properties that already animate |
 | `camera_move({move, start, end, amount?, easing?, target?, clip?})` | Start and end keyframes from the pose at `start`; one undo step |

@@ -10739,14 +10739,16 @@ void McpTest::cameraLensOp()
              QJsonArray{subject});
     set = call("set_camera_lens", {{QStringLiteral("f_stop"), 4}});
     QCOMPARE(set.value(QStringLiteral("skipped")).toArray(), QJsonArray{subject});
-    // With depth of field off nothing is skipped.
+    // Fog alone skips it too; with both off nothing is skipped.
     set = call("set_camera_lens", {{QStringLiteral("depth_of_field"), false}});
+    QCOMPARE(set.value(QStringLiteral("skipped")).toArray(), QJsonArray{subject});
+    state.undo();
+    set = call("set_camera_lens", {{QStringLiteral("depth_of_field"), false}, {QStringLiteral("fog"), false}});
     QVERIFY2(!set.contains(QStringLiteral("skipped")), dump(set).constData());
     QCOMPARE(call("get_camera_state", {{QStringLiteral("at"), 0.5}}).value(QStringLiteral("lens_skipped")).toArray(),
              QJsonArray());
-    state.undo();
-    state.undo();
-    state.undo();
+    while (state.undoIndex() > undoBefore + 1)
+        state.undo();
 
     // focus_on: a clip on the canvas plane is one zoom in front of a camera at rest.
     set = call("set_camera_lens", {{QStringLiteral("focus_on"), subject}});

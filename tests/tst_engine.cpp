@@ -284,6 +284,10 @@ private slots:
     void lensOffDrawsEveryKindAsBefore();
     void lensBlursACompositionOnce();
     void lensSkipsDepthOccludingFlatClips();
+    void fogMixesACardByItsDepth();
+    void fogMeasuresTheDepthAModelDrew();
+    void fogStartsBehindEverythingOfAModel();
+    void fogIsBlurredWithTheClip();
     void depthOcclusionOverridesTrackOrderWhenOptedIn();
     void trackParamResolvesItsSourceClip();
     void audioWindowOfSilenceIsFlat();
@@ -26193,9 +26197,150 @@ void EngineTest::lensSkipsDepthOccludingFlatClips()
     clip.depthOcclude = true;
     QVERIFY(!build().active);
     QCOMPARE(skipped(), QStringList{QStringLiteral("card")});
+    camera.lens.depthOfField = false;
+    QVERIFY(skipped().isEmpty());
+    camera.lens.fog = true;
+    QCOMPARE(skipped(), QStringList{QStringLiteral("card")});
+    clip.depthOcclude = false;
+    QVERIFY(build().active && skipped().isEmpty());
+    clip.depthOcclude = true;
     // The camera does not move a clip that ignores it, so there is no lens to skip.
     clip.ignoreCamera = true;
     QVERIFY(skipped().isEmpty());
+}
+
+namespace {
+
+// Fog alone, in SceneLens's units for a frame `height` px tall.
+drift::SceneLens handFog(double start, double density, double height, const QColor &colour)
+{
+    drift::SceneLens lens;
+    lens.fog = true;
+    lens.fogColor = colour;
+    lens.fogStart = start;
+    lens.fogDensity = density;
+    lens.frameHeight = height;
+    return lens;
+}
+
+// One 8-bit channel mixed towards the fog's in linear light.
+int fogged(int value, int fog, double amount)
+{
+    const auto toLinear = [](double c) { return c <= 0.04045 ? c / 12.92 : std::pow((c + 0.055) / 1.055, 2.4); };
+    const double mixed = toLinear(value / 255.0) * (1.0 - amount) + toLinear(fog / 255.0) * amount;
+    return qRound(255.0 * (mixed <= 0.0031308 ? mixed * 12.92 : 1.055 * std::pow(mixed, 1.0 / 2.4) - 0.055));
+}
+
+} // namespace
+
+// Cards at three depths take the share of the fog's colour their distance past its start gives. The one
+// it starts behind is the same picture to the bit, and nothing is drawn where there is no card.
+void EngineTest::fogMixesACardByItsDepth()
+{
+    if (!GpuCompositor::isAvailable())
+        QSKIP("OpenGL offscreen context unavailable");
+    const QSize canvas(160, 160);
+    const drift::SceneCamera3d camera = drift::defaultSceneCamera(QSizeF(canvas));
+    const QColor paint(200, 40, 0);
+    const QColor haze(0x40, 0x80, 0xc0);
+    const drift::SceneLens fog = handFog(camera.zoom, 0.8, canvas.height(), haze);
+    const QRectF rect(40, 40, 80, 80);
+    for (const double back : {0.0, 80.0, 400.0}) {
+        drift::ClipPose3d pose;
+        pose.positionZ = back;
+        const QImage clear = renderLayers(canvas, {lensCard(canvas, rect, pose, camera, nullptr, paint)});
+        const QImage hazy = renderLayers(canvas, {lensCard(canvas, rect, pose, camera, &fog, paint)});
+        QVERIFY(!clear.isNull());
+        if (back == 0.0) {
+            QCOMPARE(hazy, clear);
+            continue;
+        }
+        const double amount = 1.0 - std::exp(-0.8 * back / canvas.height());
+        QVERIFY(std::abs(drift::lensFogAmount(fog, camera.zoom + back) - amount) < 1e-9);
+        const QRgb p = hazy.pixel(80, 80);
+        QVERIFY2(std::abs(qRed(p) - fogged(200, 0x40, amount)) <= 2 && std::abs(qGreen(p) - fogged(40, 0x80, amount)) <= 2
+                     && std::abs(qBlue(p) - fogged(0, 0xc0, amount)) <= 2,
+                 qPrintable(QStringLiteral("back %1: %2").arg(back).arg(QColor(p).name())));
+        for (int y = 0; y < canvas.height(); ++y) {
+            for (int x = 0; x < canvas.width(); ++x)
+                QVERIFY(std::abs(qAlpha(hazy.pixel(x, y)) - qAlpha(clear.pixel(x, y))) <= 1);
+        }
+        QCOMPARE(hazy.pixel(2, 2), clear.pixel(2, 2));
+    }
+}
+
+// A model is fogged at the depth of its own surface, which is not that of its centre.
+void EngineTest::fogMeasuresTheDepthAModelDrew()
+{
+    if (!GpuCompositor::isAvailable())
+        QSKIP("OpenGL offscreen context unavailable");
+    const QSize canvas(160, 160);
+    const drift::SceneCamera3d camera = drift::defaultSceneCamera(QSizeF(canvas));
+    const QRectF rect(40, 40, 80, 80);
+    const double start = camera.zoom * 0.5;
+    const drift::SceneLens fog = handFog(start, 1.0, canvas.height(), Qt::blue);
+    const QRgb clear = renderLayers(canvas, {lensCube(canvas, rect, camera, nullptr)}).pixel(80, 80);
+    const QRgb hazy = renderLayers(canvas, {lensCube(canvas, rect, camera, &fog)}).pixel(80, 80);
+    QCOMPARE(qAlpha(clear), 255);
+    // Its front face is 40 px nearer than its centre on the canvas plane.
+    const double front = 1.0 - std::exp(-(camera.zoom - 40.0 - start) / canvas.height());
+    QVERIFY2(std::abs(qBlue(hazy) - fogged(qBlue(clear), 255, front)) <= 3
+                 && std::abs(qRed(hazy) - fogged(qRed(clear), 0, front)) <= 3,
+             qPrintable(QColor(clear).name() + QLatin1Char(' ') + QColor(hazy).name()));
+}
+
+// Fog that starts just behind a model leaves all of it alone, its smoothed edges included: they have
+// colour but may have no depth, and taken for the far plane they would be a rim of pure fog.
+void EngineTest::fogStartsBehindEverythingOfAModel()
+{
+    if (!GpuCompositor::isAvailable())
+        QSKIP("OpenGL offscreen context unavailable");
+    const QSize canvas(160, 160);
+    drift::SceneCamera3d camera = drift::defaultSceneCamera(QSizeF(canvas));
+    camera.rotationZ = 20.0; // slanted edges
+    const QRectF rect(45, 45, 70, 70);
+    const drift::SceneLens fog = handFog(camera.zoom + 80.0, 10.0, canvas.height(), Qt::green);
+    const QImage clear = renderLayers(canvas, {lensCube(canvas, rect, camera, nullptr)}, Qt::black);
+    const QImage hazy = renderLayers(canvas, {lensCube(canvas, rect, camera, &fog)}, Qt::black);
+    QVERIFY(!clear.isNull());
+    for (int y = 0; y < canvas.height(); ++y) {
+        for (int x = 0; x < canvas.width(); ++x) {
+            const QRgb a = clear.pixel(x, y);
+            const QRgb b = hazy.pixel(x, y);
+            QVERIFY2(std::abs(qRed(a) - qRed(b)) <= 2 && std::abs(qGreen(a) - qGreen(b)) <= 2 && std::abs(qBlue(a) - qBlue(b)) <= 2,
+                     qPrintable(QStringLiteral("%1,%2: %3 %4").arg(x).arg(y).arg(QColor(a).name(), QColor(b).name())));
+        }
+    }
+}
+
+// With depth of field on too, the blurred edge around a model has the fogged colour of the model.
+void EngineTest::fogIsBlurredWithTheClip()
+{
+    if (!GpuCompositor::isAvailable())
+        QSKIP("OpenGL offscreen context unavailable");
+    const QSize canvas(160, 160);
+    const drift::SceneCamera3d camera = drift::defaultSceneCamera(QSizeF(canvas));
+    const QRectF rect(50, 50, 60, 60);
+    drift::SceneLens lens = handLens(3.0 * camera.zoom, 8.0, canvas.height());
+    const QImage blurred = renderLayers(canvas, {lensCube(canvas, rect, camera, &lens)});
+    lens.fog = true;
+    lens.fogColor = Qt::green;
+    lens.fogStart = camera.zoom + 60.0;
+    lens.fogDensity = 10.0;
+    const QImage both = renderLayers(canvas, {lensCube(canvas, rect, camera, &lens)});
+    int fringe = 0;
+    for (int y = 0; y < canvas.height(); ++y) {
+        for (int x = 0; x < canvas.width(); ++x) {
+            const QRgb a = blurred.pixel(x, y);
+            const QRgb b = both.pixel(x, y);
+            QVERIFY(std::abs(qAlpha(a) - qAlpha(b)) <= 2);
+            if (qAlpha(a) <= 40 || qAlpha(a) >= 235)
+                continue;
+            ++fringe;
+            QVERIFY2(std::abs(qGreen(a) - qGreen(b)) <= 12, qPrintable(QColor(a).name() + QLatin1Char(' ') + QColor(b).name()));
+        }
+    }
+    QVERIFY(fringe > 100);
 }
 
 #include "tst_engine.moc"

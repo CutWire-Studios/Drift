@@ -882,7 +882,7 @@ QMatrix4x4 layerViewProjection(const GpuLayer &layer, const QSize &canvas)
 }
 
 // The camera's view depth of the clip's pivot, render px: what a splat, or a 3D layer whose depth
-// could not be drawn, is blurred at. Not positive when it is not in front of the eye.
+// could not be drawn, is measured at. Not positive when it is not in front of the eye.
 double lensPivotDepth(const GpuLayer &layer, const QSize &canvas)
 {
     QVector4D pivot(0.f, 0.f, 0.f, 1.f);
@@ -927,6 +927,8 @@ bool lensDepthFor(const GpuLayer &layer, const QSize &canvas, GLuint depthTextur
     if (layer.lens.depth == GpuLens::Depth::Texture && depthTexture) {
         out->inverseDepth = drift::gl::lensInverseDepthFromWindow(layerViewProjection(layer, canvas), layer.viewProj);
         out->depthTexture = depthTexture;
+        const double pivot = lensPivotDepth(layer, canvas);
+        out->emptyInverse = pivot > 0.0 ? float(1.0 / pivot) : out->inverseDepth.z() + out->inverseDepth.w();
         return !out->inverseDepth.isNull();
     }
     const double depth = lensPivotDepth(layer, canvas);
@@ -936,52 +938,81 @@ bool lensDepthFor(const GpuLayer &layer, const QSize &canvas, GLuint depthTextur
     return true;
 }
 
-// Whether a Plane or Constant layer's lens can be left out, so that it draws exactly as without one:
-// all of it inside lensSharpRange. A plane's blur is affine in 1/z, so its corners bound it; each
-// has to be in front of the eye. A rendered depth is known only after the draw, so never for those.
-bool lensKeepsLayerSharp(const GpuLayer &layer, const QSize &canvas)
+struct LensWork
 {
-    const drift::LensSharpRange range = drift::lensSharpRange(layer.lens.lens);
-    const auto sharp = [&](double z) { return z > 0.0 && z >= range.nearest && z <= range.farthest; };
+    bool blur = false;
+    bool fog = false;
+};
+
+// What the lens has to do to the layer; neither, and it draws exactly as without one. A Plane or
+// Constant layer is left out when all of it is inside lensSharpRange, or nearer than fog that would
+// change a value. A plane's depth lies between those of its corners, each of which has to be in front of
+// the eye. A rendered depth is known only after the draw, so those always get what is on.
+LensWork lensWork(const GpuLayer &layer, const QSize &canvas)
+{
+    const drift::SceneLens &lens = layer.lens.lens;
+    if (!layer.lens.active)
+        return {};
+    const LensWork all{lens.depthOfField, lens.fog && lens.fogDensity > 0.0};
     if (layer.lens.depth == GpuLens::Depth::Texture)
-        return false;
+        return all;
+    const drift::LensSharpRange range = drift::lensSharpRange(lens);
+    LensWork work;
+    // False when z is not in front of the eye.
+    const auto add = [&](double z) {
+        if (!(z > 0.0))
+            return false;
+        work.blur = work.blur || (all.blur && !(z >= range.nearest && z <= range.farthest));
+        work.fog = work.fog || (all.fog && drift::lensFogAmount(lens, z) >= 0.5 / 255.0);
+        return true;
+    };
     if (layer.lens.depth == GpuLens::Depth::Constant)
-        return sharp(lensPivotDepth(layer, canvas));
+        return add(lensPivotDepth(layer, canvas)) ? work : LensWork{};
     drift::gl::LensDepth depth;
     if (!lensDepthFor(layer, canvas, 0, &depth))
-        return true;
+        return {};
     const QMatrix4x4 quad = lensQuadToCanvas(layer, canvas);
     for (const QVector4D corner : {QVector4D(-1.f, -1.f, 0.f, 1.f), QVector4D(1.f, -1.f, 0.f, 1.f),
                                    QVector4D(-1.f, 1.f, 0.f, 1.f), QVector4D(1.f, 1.f, 0.f, 1.f)}) {
         const QVector4D at = quad.map(corner);
         if (!(at.w() > 0.f))
-            return false;
+            return all;
         const double inverse = QVector3D::dotProduct(depth.inverseDepth.toVector3D(),
                                                      QVector3D(at.x() / at.w(), at.y() / at.w(), 1.f));
-        if (!(inverse > 0.0) || !sharp(1.0 / inverse))
-            return false;
+        if (!(inverse > 0.0) || !add(1.0 / inverse))
+            return all;
     }
-    return true;
+    return work;
 }
 
-// A flat layer whose lens blurs it: it is drawn isolated, canvas-sized, for the lens to work on.
-bool lensBlursFlatLayer(const GpuLayer &layer, const QSize &canvas)
+// A flat layer the lens changes: it is drawn isolated, canvas-sized, for the lens to work on.
+bool lensChangesFlatLayer(const GpuLayer &layer, const QSize &canvas)
 {
-    return layer.lens.active && !layer.screenSpace && !lensKeepsLayerSharp(layer, canvas);
+    if (layer.screenSpace)
+        return false;
+    const LensWork work = lensWork(layer, canvas);
+    return work.blur || work.fog;
 }
 
-// The lens on a layer's picture, in place; the sharp picture stays when a pass cannot run.
+// The lens on a layer's picture, in place; the picture stays as it is where a pass cannot run.
 void applyLayerLens(GlRuntime &rt, QOpenGLExtraFunctions *gl, GlTarget &picture, bool premultiplied, QPoint pad,
                     const GpuLayer &layer, const QSize &canvas, GLuint depthTexture)
 {
+    const LensWork work = lensWork(layer, canvas);
     drift::gl::LensDepth depth;
-    if (!lensDepthFor(layer, canvas, depthTexture, &depth))
+    if ((!work.blur && !work.fog) || !lensDepthFor(layer, canvas, depthTexture, &depth))
         return;
-    GlTarget lensed = drift::gl::applyLens(rt, gl, picture, premultiplied, pad, canvas, layer.lens.lens, depth);
-    if (!lensed.isValid())
-        return;
-    rt.releaseTarget(std::move(picture));
-    picture = std::move(lensed);
+    const auto take = [&](GlTarget changed) {
+        if (!changed.isValid())
+            return;
+        rt.releaseTarget(std::move(picture));
+        picture = std::move(changed);
+        premultiplied = true;
+    };
+    if (work.fog)
+        take(drift::gl::applyFog(rt, gl, picture, premultiplied, pad, canvas, layer.lens.lens, depth));
+    if (work.blur)
+        take(drift::gl::applyLens(rt, gl, picture, premultiplied, pad, canvas, layer.lens.lens, depth));
 }
 
 // Where the compositor puts the canvas-sized picture of a procedural layer posed at `pose`, in canvas
@@ -1467,7 +1498,7 @@ GlTarget buildLayerTarget(GlRuntime &rt, QOpenGLExtraFunctions *gl, const GpuLay
         rt.releaseTarget(std::move(ahead));
     if (neighbours.atlas.isValid())
         rt.releaseTarget(std::move(neighbours.atlas));
-    if (lensOnPicture && !lensKeepsLayerSharp(layer, canvasSize)) {
+    if (lensOnPicture) {
         applyLayerLens(rt, gl, target, target.premultiplied, pad, layer, canvasSize,
                        depthOut && depthOut->isValid() ? depthOut->texture() : 0u);
     }
@@ -2450,8 +2481,8 @@ GlTarget renderIsolatedLayer(GlRuntime &rt, QOpenGLExtraFunctions *gl, const Gpu
         drawLayerOnCanvas(rt, gl, isolated, source, base, drift::BlendMode::Normal, canvasSize);
     }
     rt.releaseTarget(std::move(source));
-    // After the motion blur sum, on the frame's own pose: the lens blurs what the shutter saw.
-    if (lensBlursFlatLayer(layer, canvasSize))
+    // After the motion blur sum, on the frame's own pose: the lens works on what the shutter saw.
+    if (!layer.screenSpace)
         applyLayerLens(rt, gl, isolated, true, {}, layer, canvasSize, 0u);
     if (premultiplied)
         return isolated;
@@ -2869,7 +2900,7 @@ void composeOnGlThread(GlRuntime &rt, const GpuScene &scene, GlTarget &outCanvas
         }
 
         if (!item.isTransition
-            && (!item.layer.shaderAnims.isEmpty() || item.layer.motion || lensBlursFlatLayer(item.layer, canvasSize))
+            && (!item.layer.shaderAnims.isEmpty() || item.layer.motion || lensChangesFlatLayer(item.layer, canvasSize))
             && !scene.editorView
             && !item.layer.depthOcclude && !item.layer.emitDepthCanvas
             && !showsMaskView(item.layer) && itemIndex != matteItem) {

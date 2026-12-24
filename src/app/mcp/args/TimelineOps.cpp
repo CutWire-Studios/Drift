@@ -1359,8 +1359,8 @@ void addTimelineOps(QList<RegisteredOp> &ops)
                        "lens is {depth_of_field, focus_distance, f_stop, near_sharp, far_sharp, fog, fog_color, "
                        "fog_start, fog_density} (set_camera_lens); near_sharp and far_sharp are the depths between "
                        "which the blur stays under half a pixel of a 1080 px frame, far_sharp null for infinity. "
-                       "lens_skipped lists the clip ids the depth of field leaves sharp although the camera moves "
-                       "them: flat clips with depth occlusion on, and flat clips whose depth map occludes another. "
+                       "lens_skipped lists the clip ids depth of field and fog leave as they are although the "
+                       "camera moves them: flat clips with depth occlusion on, and flat clips whose depth map occludes another. "
                        "Read-only.",
         .readOnly = true,
         .idempotent = true,
@@ -1375,8 +1375,8 @@ void addTimelineOps(QList<RegisteredOp> &ops)
                        "at `at`, otherwise the plain value is written, unless keyframe:true. focus_on is the "
                        "inspector's Focus on: bad_args when that clip's centre is not in front of the camera. One "
                        "undo step. not_found without a camera. Returns {clip, track, index, lens} as get_camera_state "
-                       "reports it, plus skipped (get_camera_state's lens_skipped) when depth of field is on and "
-                       "leaves clips sharp.",
+                       "reports it, plus skipped (get_camera_state's lens_skipped) when depth of field or fog is "
+                       "on and leaves clips out.",
     }));
     ops.append(makeOp<&McpDispatcher::opResetCamera>({
         .name = "reset_camera",

@@ -208,6 +208,11 @@ double lensBlurDiameter(const SceneLens &lens, double z)
     return lens.depthOfField ? lens.cocScale * std::abs(1.0 - lens.focusDistance / z) : 0.0;
 }
 
+double lensFogAmount(const SceneLens &lens, double z)
+{
+    return lens.fog ? 1.0 - std::exp(-lens.fogDensity * std::max(z - lens.fogStart, 0.0) / lens.frameHeight) : 0.0;
+}
+
 LensSharpRange lensSharpRange(const SceneLens &lens)
 {
     constexpr double infinity = std::numeric_limits<double>::infinity();

@@ -184,10 +184,10 @@ public:
     // application-state handler. Safe from any thread.
     static void clearStillImageCache();
 
-    // The clips the camera's depth of field moves but leaves sharp at `timelineUs`: flat clips with
+    // The clips the camera moves but its depth of field and fog leave as they are at `timelineUs`: flat clips with
     // depth occlusion on, and the flat clips whose depth map occludes another. Both draw against the
     // canvas's depth test, which the isolated picture the lens works on does not have. Empty while
-    // the camera's depth of field is off. Reads the project only, so it is cheap on any thread.
+    // the camera has neither on. Reads the project only, so it is cheap on any thread.
     static QStringList lensSkippedClipIds(const drift::Project &project, drift::TimeUs timelineUs);
 
     // Why the clip's extruded text is drawn flat at its last built frame (emoji only, over the mesh

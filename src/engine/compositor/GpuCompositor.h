@@ -153,8 +153,8 @@ struct GpuProceduralSample
 };
 
 // The scene camera's lens on one layer (engine/compositor/LensPass.h). Inactive unless the camera
-// moves this layer and its depth of field is on, and an inactive lens leaves the layer exactly as
-// it was drawn before lenses existed. The depth the blur is measured at comes from the matrices
+// moves this layer and its depth of field or fog is on, and an inactive lens leaves the layer exactly as
+// it was drawn before lenses existed. The depth they are measured at comes from the matrices
 // the layer is drawn with, at draw time; `depth` only says where to read it.
 struct GpuLens
 {
@@ -268,8 +268,8 @@ struct GpuLayer
     drift::SceneToneMap sceneToneMap = drift::SceneToneMap::None;
     float sceneExposure = 1.f;
     bool castsShadow = false;
-    // Depth of field. Applied after the layer's effects and its motion blur, before its shader
-    // animations: a 3D layer's picture is blurred inside buildLayerTarget, a flat one on its
+    // Depth of field and fog. Applied after the layer's effects and its motion blur, before its shader
+    // animations: a 3D layer's picture is changed inside buildLayerTarget, a flat one on its
     // isolated canvas-sized render.
     GpuLens lens;
     // Drawn already in place (a model clip renders itself through the viewpoint into a

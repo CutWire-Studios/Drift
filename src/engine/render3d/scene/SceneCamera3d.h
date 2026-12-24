@@ -136,6 +136,9 @@ SceneLens lensFromClip(const Clip &clip, TimeUs timelineUs, double renderScale, 
 // The blur circle diameter in render px of a point at depth z (render px, > 0); 0 with depth of field off.
 double lensBlurDiameter(const SceneLens &lens, double z);
 
+// How much of a point at depth z (render px, > 0) the fog covers, 0 to 1; 0 with fog off.
+double lensFogAmount(const SceneLens &lens, double z);
+
 // The largest blur that still counts as sharp: half a pixel of a frame 1080 px tall, scaled with the
 // frame like the blur itself, so the range below does not change with renderScale or the project
 // size. Half a pixel is the point under which a blur does not change a pixel's value noticeably.

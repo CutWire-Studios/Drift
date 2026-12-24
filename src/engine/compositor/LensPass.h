@@ -11,9 +11,9 @@
 
 namespace drift::gl {
 
-// The scene camera's depth of field, applied to one layer at a time before it is put on the canvas.
-// Layers are drawn in track order, not depth order, so the lens cannot be one pass over a finished
-// depth buffer: every layer is blurred by its own depth instead, the After Effects way.
+// The scene camera's depth of field and fog, applied to one layer at a time before it is put on the
+// canvas. Layers are drawn in track order, not depth order, so the lens cannot be one pass over a
+// finished depth buffer: every layer is changed by its own depth instead, the After Effects way.
 //
 // Depth is carried as 1/z, z the camera's view depth in render px (SceneLens's units), over the
 // layer's pixels:
@@ -28,6 +28,9 @@ struct LensDepth
 {
     QVector4D inverseDepth;
     GLuint depthTexture = 0; // canvas-sized; 0 when inverseDepth.w is not used
+    // With a depthTexture: 1/z of pixels that have colour but no depth, such as glass, a glow the clip's
+    // effects put around it or a smoothed edge. Pixels next to one with a depth take that one's.
+    float emptyInverse = 0.f;
 };
 
 // The largest blur radius, render px: a 30th of the frame height, 36 px at 1080p.
@@ -47,6 +50,13 @@ QVector3D lensInverseDepthOfPlane(const QMatrix4x4 &plane, const QMatrix4x4 &cam
 
 // The camera's view depth of a homogeneous point it maps to `cameraHomogeneous`, render px.
 double lensViewDepth(const QVector4D &cameraHomogeneous, const QMatrix4x4 &cameraViewProjection);
+
+// The layer's picture in the fog: its colour mixed towards the fog's in linear light by lensFogAmount,
+// its alpha as it was. Pixels the fog does not reach keep their value. Comes before applyLens, since
+// the lens blurs what is seen through the fog: a blurred edge has no depth of its own to be fogged at.
+// Arguments, result and limits as applyLens's.
+GlTarget applyFog(GlRuntime &rt, QOpenGLExtraFunctions *gl, const GlTarget &picture, bool premultiplied,
+                  QPoint pad, const QSize &canvas, const SceneLens &lens, const LensDepth &depth);
 
 // The layer's picture through the lens: CoC at half size, a 32-tap gather at half size, and a
 // combine at full size that keeps every pixel whose blur is under lensSharpRange's limit exactly as

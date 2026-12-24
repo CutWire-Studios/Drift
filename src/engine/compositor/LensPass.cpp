@@ -22,6 +22,7 @@ uniform float u_sourcePremul;
 uniform highp sampler2D u_depth;
 uniform float u_hasDepth;
 uniform vec4 u_inverseDepth;
+uniform float u_emptyInverse;
 uniform vec2 u_pad;
 uniform vec2 u_canvas;
 uniform float u_focus;
@@ -36,20 +37,60 @@ vec4 sourceAt(vec2 sourcePx) {
     return u_sourcePremul > 0.5 ? c : vec4(c.rgb * c.a, c.a);
 }
 
+// Over 0 to 16777215. The renderers write 16777214 where they drew no depth.
 float windowDepthAt(vec2 canvasPx) {
     if (any(lessThan(canvasPx, vec2(0.0))) || any(greaterThanEqual(canvasPx, u_canvas)))
-        return 1.0;
+        return 16777214.0;
     vec3 b = floor(texelFetch(u_depth, ivec2(floor(canvasPx)), 0).rgb * 255.0 + 0.5);
-    return (b.r * 65536.0 + b.g * 256.0 + b.b) / 16777215.0;
+    return b.r * 65536.0 + b.g * 256.0 + b.b;
+}
+
+// 1/z at a source px that has colour.
+float inverseDepthAt(vec2 sourcePx) {
+    vec2 canvasPx = sourcePx - u_pad;
+    float inv = dot(u_inverseDepth.xyz, vec3(canvasPx, 1.0));
+    if (u_hasDepth < 0.5)
+        return inv;
+    float d = windowDepthAt(canvasPx);
+    if (d >= 16777214.0) {
+        for (int i = 0; i < 9; ++i)
+            d = min(d, windowDepthAt(canvasPx + vec2(float(i % 3) - 1.0, float(i / 3) - 1.0)));
+        if (d >= 16777214.0)
+            return u_emptyInverse;
+    }
+    return inv + u_inverseDepth.w * (d / 16777215.0);
 }
 
 // Blur radius in px at a source px. Affine in 1/z, so it stays finite wherever the plane is.
 float cocAt(vec2 sourcePx) {
-    vec2 canvasPx = sourcePx - u_pad;
-    float inv = dot(u_inverseDepth.xyz, vec3(canvasPx, 1.0));
-    if (u_hasDepth > 0.5)
-        inv += u_inverseDepth.w * windowDepthAt(canvasPx);
-    return min(0.5 * u_cocScale * abs(1.0 - u_focus * inv), u_maxRadius);
+    return min(0.5 * u_cocScale * abs(1.0 - u_focus * inverseDepthAt(sourcePx)), u_maxRadius);
+}
+)";
+
+// Full size. Straight colour, since the curve is not linear in premultiplied one.
+constexpr const char *kLensFogMain = R"(
+uniform vec3 u_fogColor; // linear
+uniform float u_fogStart;
+uniform float u_fogDensity; // per px
+out vec4 fragColor;
+vec3 toLinear(vec3 c) {
+    return mix(pow((c + 0.055) / 1.055, vec3(2.4)), c / 12.92, vec3(lessThanEqual(c, vec3(0.04045))));
+}
+vec3 toDisplay(vec3 c) {
+    return mix(1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, c * 12.92, vec3(lessThanEqual(c, vec3(0.0031308))));
+}
+void main() {
+    vec4 picture = sourceAt(gl_FragCoord.xy);
+    fragColor = picture;
+    if (picture.a <= 0.0)
+        return;
+    // A plane crossing the eye has 1/z <= 0 only where it is not seen.
+    float z = 1.0 / max(inverseDepthAt(gl_FragCoord.xy), 1e-7);
+    float fog = 1.0 - exp(-u_fogDensity * max(z - u_fogStart, 0.0));
+    if (fog < 0.5 / 255.0)
+        return;
+    vec3 colour = toLinear(clamp(picture.rgb / picture.a, 0.0, 1.0));
+    fragColor.rgb = toDisplay(mix(colour, u_fogColor, fog)) * picture.a;
 }
 )";
 
@@ -178,6 +219,12 @@ QByteArray lensShader(const char *main)
     return out + kLensCommon + main;
 }
 
+const char *fogSource()
+{
+    static const QByteArray source = lensShader(kLensFogMain);
+    return source.constData();
+}
+
 const char *cocSource()
 {
     static const QByteArray source = lensShader(kLensCocMain);
@@ -201,6 +248,33 @@ void setFilter(QOpenGLExtraFunctions *gl, GLuint texture, GLint filter)
     gl->glBindTexture(GL_TEXTURE_2D, texture);
     gl->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, filter);
     gl->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, filter);
+}
+
+void setLensUniforms(QOpenGLShaderProgram *program, bool premultiplied, QPoint pad, const QSize &canvas,
+                     const SceneLens &lens, const LensDepth &depth)
+{
+    program->setUniformValue("u_source", 0);
+    program->setUniformValue("u_depth", 1);
+    program->setUniformValue("u_sourcePremul", premultiplied ? 1.f : 0.f);
+    program->setUniformValue("u_hasDepth", depth.depthTexture ? 1.f : 0.f);
+    program->setUniformValue("u_inverseDepth", depth.inverseDepth);
+    program->setUniformValue("u_emptyInverse", depth.emptyInverse);
+    program->setUniformValue("u_pad", QVector2D(pad));
+    program->setUniformValue("u_canvas", QVector2D(float(canvas.width()), float(canvas.height())));
+    program->setUniformValue("u_focus", float(lens.focusDistance));
+    program->setUniformValue("u_cocScale", float(lens.cocScale));
+    program->setUniformValue("u_maxRadius", float(lensMaxRadius(lens)));
+}
+
+void drawLensPass(GlRuntime &rt, QOpenGLExtraFunctions *gl, QOpenGLShaderProgram *program, GlTarget &target)
+{
+    target.fbo->bind();
+    gl->glViewport(0, 0, target.width, target.height);
+    gl->glBindVertexArray(rt.vao);
+    gl->glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+    gl->glBindVertexArray(0);
+    program->release();
+    target.fbo->release();
 }
 
 } // namespace
@@ -248,6 +322,37 @@ double lensViewDepth(const QVector4D &cameraHomogeneous, const QMatrix4x4 &camer
     return cameraHomogeneous.w() / cameraViewProjection.row(3).toVector3D().length();
 }
 
+GlTarget applyFog(GlRuntime &rt, QOpenGLExtraFunctions *gl, const GlTarget &picture, bool premultiplied,
+                  QPoint pad, const QSize &canvas, const SceneLens &lens, const LensDepth &depth)
+{
+    QOpenGLShaderProgram *fog = rt.builtinProgram(QStringLiteral("__lens_fog__"), kQuadVertexShader, fogSource());
+    if (!fog || !picture.isValid())
+        return {};
+    GlTarget out = rt.acquireTarget(picture.width, picture.height);
+    if (!out.isValid())
+        return {};
+
+    gl->glDisable(GL_BLEND);
+    gl->glActiveTexture(GL_TEXTURE1);
+    gl->glBindTexture(GL_TEXTURE_2D, depth.depthTexture);
+    gl->glActiveTexture(GL_TEXTURE0);
+    gl->glBindTexture(GL_TEXTURE_2D, picture.texture());
+    const auto toLinear = [](double c) { return float(c <= 0.04045 ? c / 12.92 : std::pow((c + 0.055) / 1.055, 2.4)); };
+    fog->bind();
+    setLensUniforms(fog, premultiplied, pad, canvas, lens, depth);
+    fog->setUniformValue("u_fogColor", QVector3D(toLinear(lens.fogColor.redF()), toLinear(lens.fogColor.greenF()),
+                                                 toLinear(lens.fogColor.blueF())));
+    fog->setUniformValue("u_fogStart", float(lens.fogStart));
+    fog->setUniformValue("u_fogDensity", float(lens.fogDensity / lens.frameHeight));
+    drawLensPass(rt, gl, fog, out);
+    gl->glActiveTexture(GL_TEXTURE1);
+    gl->glBindTexture(GL_TEXTURE_2D, 0);
+    gl->glActiveTexture(GL_TEXTURE0);
+    gl->glBindTexture(GL_TEXTURE_2D, 0);
+    out.premultiplied = true;
+    return out;
+}
+
 GlTarget applyLens(GlRuntime &rt, QOpenGLExtraFunctions *gl, const GlTarget &picture, bool premultiplied,
                    QPoint pad, const QSize &canvas, const SceneLens &lens, const LensDepth &depth)
 {
@@ -270,28 +375,10 @@ GlTarget applyLens(GlRuntime &rt, QOpenGLExtraFunctions *gl, const GlTarget &pic
         return {};
     }
 
-    const float maxRadius = float(lensMaxRadius(lens));
     const auto setCommon = [&](QOpenGLShaderProgram *program) {
-        program->setUniformValue("u_source", 0);
-        program->setUniformValue("u_depth", 1);
-        program->setUniformValue("u_sourcePremul", premultiplied ? 1.f : 0.f);
-        program->setUniformValue("u_hasDepth", depth.depthTexture ? 1.f : 0.f);
-        program->setUniformValue("u_inverseDepth", depth.inverseDepth);
-        program->setUniformValue("u_pad", QVector2D(pad));
-        program->setUniformValue("u_canvas", QVector2D(float(canvas.width()), float(canvas.height())));
-        program->setUniformValue("u_focus", float(lens.focusDistance));
-        program->setUniformValue("u_cocScale", float(lens.cocScale));
-        program->setUniformValue("u_maxRadius", maxRadius);
+        setLensUniforms(program, premultiplied, pad, canvas, lens, depth);
     };
-    const auto run = [&](QOpenGLShaderProgram *program, GlTarget &target) {
-        target.fbo->bind();
-        gl->glViewport(0, 0, target.width, target.height);
-        gl->glBindVertexArray(rt.vao);
-        gl->glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
-        gl->glBindVertexArray(0);
-        program->release();
-        target.fbo->release();
-    };
+    const auto run = [&](QOpenGLShaderProgram *program, GlTarget &target) { drawLensPass(rt, gl, program, target); };
 
     gl->glDisable(GL_BLEND);
     gl->glActiveTexture(GL_TEXTURE1);
