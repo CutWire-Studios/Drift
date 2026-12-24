@@ -6,6 +6,7 @@
 #include "engine/decode/hw/HwAccel.h"
 #include "engine/decode/probe/MediaProbe.h"
 #include "engine/decode/SwsColorRange.h"
+#include "core/project/media/ImageSequence.h"
 
 #include <QScopeGuard>
 #include <QTransform>
@@ -297,6 +298,7 @@ void ClipReader::teardownVideoDecoder()
     m_hwPixFmt = AV_PIX_FMT_NONE;
     m_hwFormatRequest = {};
     m_videoPositioned = false;
+    m_videoAtEof = false;
     m_lastVideoPtsUs = 0;
     m_pendingVideoPacket.reset();
     m_decodeW = 0;
@@ -876,6 +878,8 @@ void ClipReader::close()
     m_sourceRotation = 0;
     m_hwAccelDisabled = false;
     m_hwScalerFailed = false;
+    m_imageSequence = false;
+    m_videoEndUs = 0;
     m_audioPositioned = false;
     m_audioNextPtsUs = 0;
     m_audioLeftover.clear();
@@ -905,6 +909,7 @@ bool ClipReader::open(const QString &path, int audioStreamOrdinal)
         return false;
 
     m_fmt = std::move(fmt);
+    m_imageSequence = drift::isImageSequencePath(path);
     int audioCount = 0;
     for (unsigned i = 0; i < m_fmt->nb_streams; ++i) {
         const AVMediaType type = m_fmt->streams[i]->codecpar->codec_type;
@@ -926,11 +931,15 @@ bool ClipReader::open(const QString &path, int audioStreamOrdinal)
     }
 
     if (m_videoStream >= 0) {
-        m_sourceRotation = displayRotationOf(m_fmt->streams[m_videoStream]);
-        const AVRational rate = m_fmt->streams[m_videoStream]->avg_frame_rate;
+        AVStream *stream = m_fmt->streams[m_videoStream];
+        m_sourceRotation = displayRotationOf(stream);
+        const AVRational rate = stream->avg_frame_rate;
         if (rate.num > 0 && rate.den > 0) {
             m_sourceFrameDurationUs =
                 static_cast<drift::TimeUs>(std::llround(drift::kUsPerSecond * double(rate.den) / rate.num));
+        }
+        if (m_imageSequence && stream->duration != AV_NOPTS_VALUE && stream->duration > 0) {
+            m_videoEndUs = av_rescale_q(stream->duration, stream->time_base, {1, AV_TIME_BASE});
         }
     }
 
@@ -1690,8 +1699,31 @@ bool ClipReader::seekVideoStream(drift::TimeUs sourceUs)
 
     AVStream *stream = m_fmt->streams[m_videoStream];
     const int64_t startTs = stream->start_time != AV_NOPTS_VALUE ? stream->start_time : 0;
-    const int64_t targetTs = av_rescale_q(sourceUs, {1, AV_TIME_BASE}, stream->time_base) + startTs;
-    // A seek invalidates decoder surfaces held in the cover/peek cursor.
+    if (m_imageSequence) {
+        // Image sequences reject seeks past their last frame, so round the target down.
+        const int64_t rescaled =
+            av_rescale_q_rnd(sourceUs, {1, AV_TIME_BASE}, stream->time_base, AV_ROUND_DOWN);
+        int64_t targetTs = rescaled + startTs;
+        if (stream->duration != AV_NOPTS_VALUE && stream->duration > 0)
+            targetTs = qMin(targetTs, startTs + stream->duration - 1);
+        // Drop the cursor only after the seek succeeds: its surfaces are invalidated on success,
+        // and a failure must keep the last frame.
+        if (av_seek_frame(m_fmt.get(), m_videoStream, targetTs, AVSEEK_FLAG_BACKWARD) < 0) {
+            if (sourceUs > 0)
+                return false;
+            if (av_seek_frame(m_fmt.get(), m_videoStream, 0, AVSEEK_FLAG_BACKWARD) < 0)
+                return false;
+        }
+        clearVideoCursor();
+        m_pendingVideoPacket.reset();
+        avcodec_flush_buffers(m_videoCtx.get());
+        m_videoPositioned = true;
+        m_videoAtEof = false;
+        return true;
+    }
+
+    const int64_t targetTs =
+        av_rescale_q(sourceUs, {1, AV_TIME_BASE}, stream->time_base) + startTs;
     clearVideoCursor();
     m_pendingVideoPacket.reset();
     if (av_seek_frame(m_fmt.get(), m_videoStream, targetTs, AVSEEK_FLAG_BACKWARD) < 0) {
@@ -1815,6 +1847,10 @@ bool ClipReader::advanceVideoTo(drift::TimeUs sourceUs, bool *hwFailure,
     if (coverHolds(sourceUs))
         return true;
     if (m_hasCover && sourceUs == m_coverPtsUs)
+        return true;
+    // The last image-sequence frame stays visible until the stream's end.
+    if (m_imageSequence && !limits.forceSeek && m_videoAtEof && !m_hasPeek && m_hasCover
+        && sourceUs >= m_coverPtsUs && (m_videoEndUs <= 0 || sourceUs < m_videoEndUs))
         return true;
 
     const bool needSeek = limits.forceSeek || !m_videoPositioned
@@ -1967,6 +2003,7 @@ bool ClipReader::advanceVideoTo(drift::TimeUs sourceUs, bool *hwFailure,
         if (hwFailure)
             *hwFailure = true;
         m_videoPositioned = false;
+        m_videoAtEof = false;
         clearVideoCursor();
         return false;
     }
@@ -1979,7 +2016,10 @@ bool ClipReader::advanceVideoTo(drift::TimeUs sourceUs, bool *hwFailure,
         return false;
     }
 
+    // A frame-threaded decoder can still have frames queued at EOF, so only a drain with no next
+    // frame means this is truly the last one.
     m_videoPositioned = !drained && !droppedPacket;
+    m_videoAtEof = m_imageSequence && drained && !m_hasPeek;
     return true;
 }
 
