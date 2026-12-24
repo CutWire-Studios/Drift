@@ -63,6 +63,7 @@ class D3d11GlInterop;
 #endif
 
 struct FrameHistoryStore;
+struct SceneShadowStore;
 
 // A framebuffer plus its size. Owns the FBO; hand it back to GlRuntime with
 // releaseTarget() so it can be recycled rather than freed.
@@ -243,6 +244,7 @@ public:
     ModelCache models;
 
     // The built-in programs whose scene-lit variant this GPU rejected, so sceneLitProgram() tries each once.
+    // The same for the programs of drawModelDepth().
     QSet<QString> failedSceneVariants;
 
     // The pictures of Environment clips, each as long as somebody holds its map. Destroyed in shutdown() and
@@ -360,6 +362,10 @@ public:
     // Per-clip source frames and per-effect previous outputs; see FrameHistory.h. Created on first
     // use and emptied by releaseCaches() and shutdown() with the context current.
     std::shared_ptr<FrameHistoryStore> frameHistory;
+
+    // The shadow atlases of the composition under way; see SceneShadowAtlas.h. They live in the target pool
+    // of `procedurals`.
+    std::shared_ptr<SceneShadowStore> sceneShadows;
 
     // A sampleable depth attachment for model clips that take part in depth occlusion: the
     // pooled targets carry a renderbuffer, which a later pass cannot read. One is enough, since

@@ -1,5 +1,7 @@
 #include "engine/render3d/procedural/GlProceduralTargets.h"
 
+#include <algorithm>
+
 // Qt's GLES2 headers stop short of these ES 3.0 constants.
 #ifndef GL_RGBA8
 #define GL_RGBA8 0x8058
@@ -125,6 +127,23 @@ ProceduralTargetGpu *acquireProceduralTarget(GlRuntime &rt, QOpenGLExtraFunction
 void releaseProceduralTarget(ProceduralTargetGpu *target)
 {
     target->inUse = false;
+}
+
+ProceduralTargetGpu *acquireShadowAtlas(GlRuntime &rt, QOpenGLExtraFunctions *gl,
+                                        QVarLengthArray<QRect, kMaxShadowLights> &tiles, size_t taken)
+{
+    GLint maxSide = 0;
+    gl->glGetIntegerv(GL_MAX_TEXTURE_SIZE, &maxSide);
+    // Targets that fill the cap leave coarse shadows rather than none.
+    constexpr size_t kCap = GlRuntime::ProceduralCache::kMaxTargetBytes;
+    const size_t budget = std::max(kCap / 8, kCap - std::min(kCap, taken));
+    const QSize size = layOutShadowTiles(tiles, maxSide, budget);
+    ProceduralTargetSpec spec;
+    spec.width = size.width();
+    spec.height = size.height();
+    spec.color = false;
+    spec.depthCompare = true;
+    return acquireProceduralTarget(rt, gl, spec);
 }
 
 GLuint litShadowMap(GlRuntime &rt, QOpenGLExtraFunctions *gl)

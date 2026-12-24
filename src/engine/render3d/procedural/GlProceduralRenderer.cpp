@@ -9,6 +9,7 @@
 #include "engine/render3d/models/GlModelRenderer.h"
 #include "engine/render3d/procedural/GlProceduralTargets.h"
 #include "engine/render3d/procedural/ProceduralRequest.h"
+#include "engine/render3d/scene/SceneShadowAtlas.h"
 #include "engine/render3d/scene/ShadowMaps.h"
 
 #include <QOpenGLContext>
@@ -365,20 +366,7 @@ struct PassSurface
     std::array<float, 4> clear{0, 0, 0, 0}; // straight alpha
     QPoint origin{};         // of `size` in the framebuffer; the clear covers all of it unless scissored
     bool shadowPass = false; // entries leave their depth and nothing else
-};
-
-// The shadow uniforms of a frame, as <drift/shadow.glsl> reads them. As constructed, no light has one.
-struct ShadowMaps
-{
-    ProceduralTargetGpu *atlas = nullptr;
-    QMatrix4x4 matrices[kMaxShadowLights]; // world to atlas uv and depth
-    QVector4D lights[2 * kMaxLights];      // see kShadow in ProceduralIncludes.cpp
-
-    ShadowMaps()
-    {
-        for (int i = 0; i < kMaxLights; ++i)
-            lights[i].setX(-1.f);
-    }
+    bool addsToOthers = false; // nothing is cleared
 };
 
 struct SceneTarget
@@ -408,7 +396,8 @@ struct ClipDraw
     QVarLengthArray<SceneTarget, 8> targets{};
     GLuint mainColor = 0; // "@main": 0 until the main pass is done
     GLuint mainDepth = 0;
-    ShadowMaps shadows{};
+    ShadowMaps shadows{};                    // of the script's own lights
+    const ShadowMaps *sceneShadows = nullptr; // of the timeline's; null for none
 
     SceneTarget *findTarget(std::string_view name)
     {
@@ -439,7 +428,7 @@ GLuint textureNamed(ClipDraw &draw, const std::string &name)
 
 // Every sampler of the program gets a texture, named by the entry or not, so none is left reading
 // what the previous mesh had bound. The units fit: linking fails for a program with more samplers
-// than the context has units (the built-in with the most has four, and the shadow map one above them,
+// than the context has units (the built-in with the most has four, and the shadow maps and the panorama three above them,
 // of the 16 that GL 3.3 and GLES 3.0 guarantee). Returns u_driftMaps: which of drift.pbr's have a picture.
 QVector4D bindTextures(ClipDraw &draw, const UserProgram &program, const ProceduralMeshEntry &entry)
 {
@@ -473,35 +462,28 @@ void unbindTextures(QOpenGLExtraFunctions *gl, const UserProgram &program)
     gl->glActiveTexture(GL_TEXTURE0);
 }
 
-// The shadow map goes on the unit above the program's own samplers. A program that declares it always
-// gets a depth-compare texture there: another kind, or a unit shared with a sampler2D, fails the draw.
-// The shadow pass itself reads the empty map, since the atlas is what it draws into.
+// The shadow maps go on the units above the program's own samplers. A shadow pass itself reads empty ones,
+// since an atlas is what it draws into.
 void setShadows(ClipDraw &draw, const UserProgram &user, bool shadowPass)
 {
     static const ShadowMaps kNone;
-    const ShadowMaps &maps = shadowPass ? kNone : draw.shadows;
     QOpenGLShaderProgram *program = user.program.get();
+    const int unit = int(user.samplers.size());
     program->setUniformValue("u_shadowPass", shadowPass ? 1.f : 0.f);
-    program->setUniformValueArray("u_shadowMatrix", maps.matrices, kMaxShadowLights);
-    program->setUniformValueArray("u_lightShadow", maps.lights, 2 * kMaxLights);
-    const int location = program->uniformLocation("u_shadowMap");
-    if (location < 0)
-        return;
-    // First, since making the empty map binds it, and the unit left active holds the last sampler's texture.
-    draw.gl->glActiveTexture(GLenum(GL_TEXTURE0 + user.samplers.size()));
-    const GLuint texture = maps.atlas ? maps.atlas->depthTexture : litShadowMap(draw.rt, draw.gl);
-    draw.gl->glBindTexture(GL_TEXTURE_2D, texture);
-    draw.gl->glUniform1i(location, GLint(user.samplers.size()));
-    draw.gl->glActiveTexture(GL_TEXTURE0);
+    bindShadowMaps(draw.rt, draw.gl, program, kScriptShadowUniforms, shadowPass ? kNone : draw.shadows, unit);
+    if (draw.sceneLights.lit()) {
+        bindShadowMaps(draw.rt, draw.gl, program, kSceneShadowUniforms,
+                       shadowPass || !draw.sceneShadows ? kNone : *draw.sceneShadows, unit + 1);
+    }
 }
 
-void unbindShadows(QOpenGLExtraFunctions *gl, const UserProgram &user)
+void unbindShadows(const ClipDraw &draw, const UserProgram &user)
 {
-    if (user.program->uniformLocation("u_shadowMap") < 0)
-        return;
-    gl->glActiveTexture(GLenum(GL_TEXTURE0 + user.samplers.size()));
-    gl->glBindTexture(GL_TEXTURE_2D, 0);
-    gl->glActiveTexture(GL_TEXTURE0);
+    const int unit = int(user.samplers.size());
+    if (user.program->uniformLocation(kScriptShadowUniforms.map) >= 0)
+        unbindShadowMaps(draw.gl, unit);
+    if (draw.sceneLights.lit() && user.program->uniformLocation(kSceneShadowUniforms.map) >= 0)
+        unbindShadowMaps(draw.gl, unit + 1);
 }
 
 void applyDrawState(QOpenGLExtraFunctions *gl, const ProceduralDrawState &state)
@@ -552,8 +534,8 @@ std::uint64_t meshHashAt(const ProceduralScene &scene, size_t index)
                                                                       : proceduralMeshHash(*scene.meshes[index].mesh);
 }
 
-// Clears `surface` and draws the entries `select` picks into it, seen through `camera`. Runs inside
-// a GlStateGuard and a PassStateGuard; leaves the default framebuffer bound.
+// Clears `surface`, unless it adds to what is there, and draws the entries `select` picks into it, seen
+// through `camera`. Runs inside a GlStateGuard and a PassStateGuard; leaves the default framebuffer bound.
 template <typename Select>
 void drawEntries(ClipDraw &draw, const PassCamera &camera, const PassSurface &surface, const Select &select)
 {
@@ -568,7 +550,8 @@ void drawEntries(ClipDraw &draw, const PassCamera &camera, const PassSurface &su
     const auto clear = [&](size_t i) { return (draw.linear ? toLinear(surface.clear[i]) : surface.clear[i]) * alpha; };
     gl->glClearColor(clear(0), clear(1), clear(2), alpha);
     gl->glDepthMask(GL_TRUE);
-    gl->glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    if (!surface.addsToOthers)
+        gl->glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     for (size_t i = 0; i < scene.meshes.size(); ++i) {
         const ProceduralMeshEntry &entry = scene.meshes[i];
         if (!entry.mesh || entry.mesh->vertexCount() == 0 || !select(entry))
@@ -660,7 +643,7 @@ void drawEntries(ClipDraw &draw, const PassCamera &camera, const PassSurface &su
             draw.sceneUniforms.set(program);
         setEnvironment(program, scene.environment);
         if (sceneLit)
-            draw.sceneUniforms.setEnvironment(draw.rt, gl, program);
+            draw.sceneUniforms.setEnvironment(draw.rt, gl, program, int(user->samplers.size()) + 2); // above setShadows' two
         setMeshUniforms(gl, program, entry);
         const bool bindsTextures = draw.bindsTextures || builtin;
         if (bindsTextures)
@@ -699,7 +682,7 @@ void drawEntries(ClipDraw &draw, const PassCamera &camera, const PassSurface &su
         gl->glBindVertexArray(0);
         if (bindsTextures)
             unbindTextures(gl, *user);
-        unbindShadows(gl, *user);
+        unbindShadows(draw, *user);
         program->release();
     }
     QOpenGLFramebufferObject::bindDefault();
@@ -845,6 +828,24 @@ const std::array<float, 6> &meshBounds(ProceduralMeshGpu &gpu, const ProceduralM
     return gpu.bounds;
 }
 
+// The boxes of what `scene` casts with, which `placement` takes from script space to the space of the lights.
+void appendCasters(GlRuntime &rt, QOpenGLExtraFunctions *gl, const ProceduralScene &scene, const QMatrix4x4 &placement,
+                   ShadowCasters *casters)
+{
+    for (size_t i = 0; i < scene.meshes.size(); ++i) {
+        if (!castsShadow(scene.meshes[i]))
+            continue;
+        const ProceduralMesh &mesh = *scene.meshes[i].mesh;
+        const MeshShape shape(mesh);
+        const std::array<float, 6> &bounds =
+            meshBounds(acquireMesh(rt, gl, meshHashAt(scene, i), mesh, shape), mesh, shape);
+        if (bounds[0] > bounds[3])
+            continue;
+        casters->append({bounds, scene.meshes[i].hasTransform() ? placement * fromColumnMajor(scene.meshes[i].transform)
+                                                                : placement});
+    }
+}
+
 // Fills draw.shadows, before any pass has run. Without a shadow light or anything to cast one it
 // allocates nothing; without an atlas the lights shine through everything. Nor does it with the script's
 // lights put out by the timeline's; a shader without a working scene-lit variant then shines unshadowed.
@@ -868,35 +869,16 @@ void drawShadowMaps(ClipDraw &draw)
         return;
 
     ShadowCasters casters;
-    for (size_t i = 0; i < scene.meshes.size(); ++i) {
-        if (!castsShadow(scene.meshes[i]))
-            continue;
-        const ProceduralMesh &mesh = *scene.meshes[i].mesh;
-        const MeshShape shape(mesh);
-        const std::array<float, 6> &bounds =
-            meshBounds(acquireMesh(draw.rt, gl, meshHashAt(scene, i), mesh, shape), mesh, shape);
-        if (bounds[0] <= bounds[3])
-            casters.append({bounds, scene.meshes[i].hasTransform() ? fromColumnMajor(scene.meshes[i].transform) : QMatrix4x4()});
-    }
+    appendCasters(draw.rt, gl, scene, QMatrix4x4(), &casters);
 
-    GLint maxSide = 0;
-    gl->glGetIntegerv(GL_MAX_TEXTURE_SIZE, &maxSide);
-    size_t taken = 0;
+    size_t taken = draw.sceneShadows && draw.sceneShadows->atlas ? draw.sceneShadows->atlas->bytes : 0;
     for (const SceneTarget &target : draw.targets)
         taken += target.gpu->bytes;
-    // A scene whose own targets fill the cap keeps coarse shadows rather than none.
-    constexpr size_t kCap = GlRuntime::ProceduralCache::kMaxTargetBytes;
-    const size_t budget = std::max(kCap / 8, kCap - std::min(kCap, taken));
-    const QSize atlasSize = layOutShadowTiles(tiles, maxSide, budget);
-    ProceduralTargetSpec spec;
-    spec.width = atlasSize.width();
-    spec.height = atlasSize.height();
-    spec.color = false;
-    spec.depthCompare = true;
-    ProceduralTargetGpu *atlas = acquireProceduralTarget(draw.rt, gl, spec);
+    ProceduralTargetGpu *atlas = acquireShadowAtlas(draw.rt, gl, tiles, taken);
     if (!atlas)
         return;
     draw.shadows.atlas = atlas;
+    const QSize atlasSize(atlas->width, atlas->height);
 
     ShadowStateGuard guard(gl);
     for (qsizetype slot = 0; slot < lights.size(); ++slot) {
@@ -908,11 +890,7 @@ void drawShadowMaps(ClipDraw &draw)
         surface.shadowPass = true;
         const PassCamera camera{view.view, view.proj, (view.proj * view.view).inverted(), view.eye};
         drawEntries(draw, camera, surface, castsShadow);
-
-        draw.shadows.matrices[slot] = shadowAtlasMatrix(view, tile, atlasSize);
-        // Two texels is what a filtered 3x3 tap reaches sideways, so a surface clears itself at any slope.
-        draw.shadows.lights[lights[slot]] = QVector4D(float(slot), view.bias, 2.f * view.texel, 0.f);
-        draw.shadows.lights[kMaxLights + lights[slot]] = shadowTileBounds(tile, atlasSize);
+        draw.shadows.set(lights[slot], int(slot), {view, tile}, atlasSize);
     }
 }
 
@@ -1288,8 +1266,35 @@ struct SceneDraw
     TimeUs frameTimeUs;
     bool supersample;
     SceneLightInput sceneLights;
+    const ShadowMaps *sceneShadows = nullptr;
     QPointF jitter{};             // canvas px
 };
+
+// What the passes of `what` share, before any target or shadow map is made. Keeps references into `what`.
+ClipDraw clipDraw(GlRuntime &rt, QOpenGLExtraFunctions *gl, const SceneDraw &what)
+{
+    const ProceduralRequest &request = what.request;
+    const ProceduralScene &scene = *request.scene;
+    ClipDraw draw{rt, gl, request, scene, QString::fromStdString(request.sourceHash), what.frameTimeUs,
+                  what.sceneLights, SceneLightUniforms(what.sceneLights)};
+    draw.sceneShadows = what.sceneShadows;
+    draw.aux.frameRate = request.frameRate;
+    draw.aux.globalAudio = what.globalAudio;
+    draw.packageUniforms.regionParams = request.regionParams;
+    if (!request.ownCamera())
+        draw.model = request.model;
+
+    bool wantsFloat = scene.output.hdr;
+    for (const ProceduralTarget &target : scene.targets)
+        wantsFloat = wantsFloat || target.format == ProceduralTarget::Format::Rgba16F;
+    draw.floatBuffers = wantsFloat && rt.supportsFloatTargets();
+    if (wantsFloat && !draw.floatBuffers)
+        warnNoFloatTargets(rt, request, draw.sourceHash);
+    draw.linear = storesLinear(rt, scene.output);
+    for (const ProceduralMeshEntry &entry : scene.meshes)
+        draw.bindsTextures = draw.bindsTextures || !entry.textures.empty();
+    return draw;
+}
 
 // Every pass of one scene. The picture comes back premultiplied and before scene:output, at twice the
 // canvas size when it was supersampled and no after pass brought it down. Invalid on failure.
@@ -1307,26 +1312,11 @@ GlTarget drawScene(GlRuntime &rt, QOpenGLExtraFunctions *gl, const SceneDraw &wh
     const int drawW = supersample ? outW * 2 : outW;
     const int drawH = supersample ? outH * 2 : outH;
 
-    ClipDraw draw{rt, gl, request, scene, QString::fromStdString(request.sourceHash), what.frameTimeUs,
-                  what.sceneLights, SceneLightUniforms(what.sceneLights)};
-    draw.aux.frameRate = request.frameRate;
-    draw.aux.globalAudio = what.globalAudio;
-    draw.packageUniforms.regionParams = request.regionParams;
-    if (!request.ownCamera())
-        draw.model = request.model;
-
-    bool wantsFloat = scene.output.hdr;
-    for (const ProceduralTarget &target : scene.targets)
-        wantsFloat = wantsFloat || target.format == ProceduralTarget::Format::Rgba16F;
-    draw.floatBuffers = wantsFloat && rt.supportsFloatTargets();
-    if (wantsFloat && !draw.floatBuffers)
-        warnNoFloatTargets(rt, request, draw.sourceHash);
+    ClipDraw draw = clipDraw(rt, gl, what);
     const bool floatMain = scene.output.hdr && draw.floatBuffers;
-    draw.linear = storesLinear(rt, scene.output);
 
     bool readsMainDepth = false;
     for (const ProceduralMeshEntry &entry : scene.meshes) {
-        draw.bindsTextures = draw.bindsTextures || !entry.textures.empty();
         for (const auto &[sampler, source] : entry.textures)
             readsMainDepth = readsMainDepth || source == "@main.depth";
     }
@@ -1500,6 +1490,36 @@ void destroyGlProcedurals(GlRuntime &rt, QOpenGLExtraFunctions *gl)
     destroyProceduralTargets(rt, gl);
 }
 
+void addProceduralCasters(GlRuntime &rt, QOpenGLExtraFunctions *gl, const ProceduralRequest &request,
+                          const QMatrix4x4 &toLights, ShadowCasters *casters)
+{
+    appendCasters(rt, gl, *request.scene, toLights * request.model, casters);
+}
+
+void drawProceduralDepth(GlRuntime &rt, QOpenGLExtraFunctions *gl, const ProceduralRequest &request, TimeUs frameTimeUs,
+                         const std::array<float, 3> &globalAudio, const SceneLightInput &sceneLights, GLuint framebuffer,
+                         std::span<const ShadowTile> tiles)
+{
+    // Lit like the clip's own passes, so that one program serves both.
+    const SceneDraw what{request, {}, {}, globalAudio, frameTimeUs, false, sceneLights};
+    ClipDraw draw = clipDraw(rt, gl, what);
+    GlStateGuard guard(gl);
+    PassStateGuard passGuard(gl);
+    for (const ShadowTile &tile : tiles) {
+        PassCamera camera;
+        camera.view = tile.view.view * sceneLights.toLights;
+        camera.proj = tile.view.proj;
+        camera.invViewProj = (camera.proj * camera.view).inverted();
+        camera.eye = sceneLights.toLights.inverted().map(tile.view.eye);
+        camera.mirrored = sceneLights.toLights.determinant() < 0.0;
+        PassSurface surface{framebuffer, tile.rect.size(), tile.rect.size()};
+        surface.origin = tile.rect.topLeft();
+        surface.shadowPass = true;
+        surface.addsToOthers = true;
+        drawEntries(draw, camera, surface, castsShadow);
+    }
+}
+
 GlTarget drawProceduralClip(GlRuntime &rt, QOpenGLExtraFunctions *gl, const ProceduralRequest &request,
                             const QSize &canvasSize, const QMatrix4x4 &viewProjection, GlTarget *depthOut,
                             const std::array<float, 3> &globalAudio, const SceneLightInput &sceneLights)
@@ -1509,7 +1529,7 @@ GlTarget drawProceduralClip(GlRuntime &rt, QOpenGLExtraFunctions *gl, const Proc
     ++rt.procedurals.draws;
     GlTarget picture = drawScene(rt, gl,
                                  {request, canvasSize, viewProjection, globalAudio, request.sourceTimeUs,
-                                  supersampled(canvasSize), sceneLights},
+                                  supersampled(canvasSize), sceneLights, sceneShadowMaps(rt, gl, sceneLights)},
                                  depthOut);
     if (!picture.isValid())
         return {};
@@ -1529,7 +1549,7 @@ GlTarget drawProceduralMotion(GlRuntime &rt, QOpenGLExtraFunctions *gl, const Pr
         // No sample sits at the middle of the shutter, and theirs are at half the resolution and
         // jittered, so the depth takes a draw of its own.
         const SceneDraw still{centre, canvasSize, viewProjection, globalAudio, centre.sourceTimeUs, supersampled(canvasSize),
-                              sceneLights};
+                              sceneLights, sceneShadowMaps(rt, gl, sceneLights)};
         rt.releaseTarget(drawScene(rt, gl, still, depthOut));
     }
 
@@ -1543,11 +1563,17 @@ GlTarget drawProceduralMotion(GlRuntime &rt, QOpenGLExtraFunctions *gl, const Pr
             const ProceduralMotionSample &sample = samples[size_t(i)];
             GlTarget picture;
             if (sample.request && sample.request->scene && !sample.request->scene->meshes.empty()) {
+                // A moving clip has to meet its own shadow where it is now.
+                const ShadowMaps *shadows =
+                    sceneLights.shadows
+                        ? &sceneLights.shadows->withSample(rt, gl, centre, *sample.request, sample.toLights)
+                        : nullptr;
                 const bool supersample = supersampled(canvasSize) && drawsLinesOrPoints(*sample.request->scene);
                 picture = drawScene(rt, gl,
                                     {*sample.request, canvasSize, sample.viewProjection, globalAudio,
                                      centre.sourceTimeUs, supersample,
-                                     {sceneLights.lights, sample.toLights, sceneLights.mode}, sampleJitter(i, count)},
+                                     {sceneLights.lights, sample.toLights, sceneLights.mode}, shadows,
+                                     sampleJitter(i, count)},
                                     nullptr);
                 if (picture.width > canvasSize.width()) {
                     GlTarget small = downsampled(rt, gl, picture, canvasSize);

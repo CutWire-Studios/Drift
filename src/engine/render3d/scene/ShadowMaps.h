@@ -13,9 +13,14 @@
 #include <array>
 #include <cstddef>
 
-// Fitting shadow maps to what casts into them, and packing them into one atlas.
+class QOpenGLShaderProgram;
+
+// Fitting shadow maps to what casts into them, packing them into one atlas, and handing it to a shader.
 
 namespace drift::gl {
+
+class GlRuntime;
+struct ProceduralTargetGpu;
 
 inline constexpr int kMaxShadowLights = 4;
 
@@ -54,6 +59,44 @@ QMatrix4x4 shadowAtlasMatrix(const ShadowView &view, const QRect &tile, const QS
 // The uv a tap may touch, min then max: half a texel in, where linear filtering stops short of the
 // neighbouring tile.
 QVector4D shadowTileBounds(const QRect &tile, const QSize &atlas);
+
+// A light's place in the atlas and what it sees there.
+struct ShadowTile
+{
+    ShadowView view;
+    QRect rect;
+};
+
+// What a shader with a set of shadow uniforms reads, for up to 8 lights. As constructed, no light has a
+// shadow. The layout is described at kShadow in ProceduralIncludes.cpp.
+struct ShadowMaps
+{
+    static constexpr int kLights = 8;
+
+    ProceduralTargetGpu *atlas = nullptr;
+    QMatrix4x4 matrices[kMaxShadowLights]; // the lights' space to atlas uv and depth
+    QVector4D lights[2 * kLights];
+
+    ShadowMaps();
+    void set(int light, int slot, const ShadowTile &tile, const QSize &atlasSize);
+};
+
+struct ShadowUniformNames
+{
+    const char *map;
+    const char *matrices;
+    const char *lights;
+};
+inline constexpr ShadowUniformNames kScriptShadowUniforms{"u_shadowMap", "u_shadowMatrix", "u_lightShadow"};
+inline constexpr ShadowUniformNames kSceneShadowUniforms{"u_driftSceneShadowMap", "u_driftSceneShadowMatrix",
+                                                         "u_driftSceneShadow"};
+
+// Sets the uniforms and binds the atlas to texture unit `unit`, which no other sampler of the program may
+// use: a program that declares the map fails to draw without a depth-compare texture there, so without an
+// atlas it gets litShadowMap(). Leaves unit 0 active.
+void bindShadowMaps(GlRuntime &rt, QOpenGLExtraFunctions *gl, QOpenGLShaderProgram *program,
+                    const ShadowUniformNames &names, const ShadowMaps &maps, int unit);
+void unbindShadowMaps(QOpenGLExtraFunctions *gl, int unit);
 
 // Turns on what every shadow map is drawn with (scissor test, depth offset, no colour writes) and puts
 // back what was there. The caller sets the scissor box, to one tile at a time.

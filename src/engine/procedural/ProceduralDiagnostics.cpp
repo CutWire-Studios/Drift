@@ -82,4 +82,16 @@ std::string ProceduralDiagnostics::sceneLightsWarning(const std::string &sourceH
     return {};
 }
 
+void ProceduralDiagnostics::setSceneShadowsWarning(std::string warning)
+{
+    std::lock_guard lock(m_mutex);
+    m_sceneShadowsWarning = std::move(warning);
+}
+
+std::string ProceduralDiagnostics::sceneShadowsWarning() const
+{
+    std::lock_guard lock(m_mutex);
+    return m_sceneShadowsWarning;
+}
+
 } // namespace drift

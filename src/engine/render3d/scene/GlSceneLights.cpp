@@ -13,10 +13,6 @@ namespace drift::gl {
 
 namespace {
 
-// Above every unit a clip's own textures and shadow map take, from the first one up. GL 3.3 and GLES 3.0
-// guarantee 16.
-constexpr int kEnvironmentUnit = 15;
-
 GLuint environmentTexture(GlRuntime &rt, QOpenGLExtraFunctions *gl, const std::shared_ptr<const EnvironmentMap> &map)
 {
     for (const GlRuntime::EnvironmentTexture &entry : rt.environmentTextures) {
@@ -96,12 +92,13 @@ void SceneLightUniforms::set(QOpenGLShaderProgram *program) const
     program->setUniformValueArray("u_driftSceneLightColor", m_color.data(), int(m_color.size()));
 }
 
-void SceneLightUniforms::setEnvironment(GlRuntime &rt, QOpenGLExtraFunctions *gl, QOpenGLShaderProgram *program) const
+void SceneLightUniforms::setEnvironment(GlRuntime &rt, QOpenGLExtraFunctions *gl, QOpenGLShaderProgram *program,
+                                        int unit) const
 {
     const EnvironmentMap *map = m_environment.map.get();
     program->setUniformValue("u_driftSceneEnvironmentKind", !m_environment.active ? 0.f : map ? 2.f : 1.f);
     // Even without a picture: a sampler left on the unit of a shadow map fails the draw.
-    program->setUniformValue("u_driftSceneEnvironmentMap", kEnvironmentUnit);
+    program->setUniformValue("u_driftSceneEnvironmentMap", unit);
     if (!m_environment.active)
         return;
     const EnvironmentRig rig = m_environment.rig == EnvironmentRig::File ? EnvironmentRig::Even : m_environment.rig;
@@ -110,7 +107,7 @@ void SceneLightUniforms::setEnvironment(GlRuntime &rt, QOpenGLExtraFunctions *gl
     if (!map)
         return;
     program->setUniformValueArray("u_driftSceneEnvironmentSh", map->diffuse.data(), int(map->diffuse.size()));
-    gl->glActiveTexture(GL_TEXTURE0 + kEnvironmentUnit);
+    gl->glActiveTexture(GLenum(GL_TEXTURE0 + unit));
     gl->glBindTexture(GL_TEXTURE_2D, environmentTexture(rt, gl, m_environment.map));
     gl->glActiveTexture(GL_TEXTURE0);
 }

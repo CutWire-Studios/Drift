@@ -262,18 +262,4 @@ QMatrix4x4 drawToLights(const QMatrix4x4 &parentWorld, double renderScale, bool 
     return m;
 }
 
-SceneLightList lightsForDraw(const SceneLights &lights, const QMatrix4x4 &toLights)
-{
-    bool invertible = false;
-    const QMatrix4x4 fromLights = toLights.inverted(&invertible);
-    if (!invertible)
-        return {};
-    SceneLightList out;
-    for (SceneLight light : lights.lights) {
-        if (moveLight(light, fromLights))
-            out.append(light);
-    }
-    return out;
-}
-
 } // namespace drift

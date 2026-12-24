@@ -133,7 +133,9 @@
 #include "engine/face/swap/GlFaceSwapRenderer.h"
 #include "engine/face/swap/FaceSwapSource.h"
 #include "engine/render3d/models/GlModelRenderer.h"
+#include "engine/render3d/procedural/GlProceduralRenderer.h"
 #include "engine/render3d/procedural/GlProceduralTargets.h"
+#include "engine/render3d/scene/SceneShadowAtlas.h"
 #include "engine/render3d/scene/ShadowMaps.h"
 #include "engine/render3d/scene/EnvironmentMap.h"
 #include "engine/gpu/GlRuntime.h"
@@ -581,6 +583,16 @@ private slots:
     void environmentPanoramaHasNoSeam();
     void environmentPanoramaWaitsForItsFile();
     void sceneLightsFallBackToThePlainProgram();
+    void sceneShadowsFallOnEveryKind();
+    void sceneShadowsFollowASkinnedModel();
+    void sceneShadowsLeaveFlatSurfacesClean();
+    void sceneShadowEdgesDoNotCrawl();
+    void sceneShadowsStopAtTheLimit();
+    void sceneShadowAreaBoundsTheShadow();
+    void sceneShadowAtlasGoesBackToThePool();
+    void sceneShadowsFailWithAWarning();
+    void sceneShadowsMatchAcrossSizesLayersAndComposites();
+    void sceneShadowsFollowMotionBlur();
     void proceduralMotionBlurFollowsShaderTime();
     void proceduralMotionBlurKeepsFrameRandomness();
     void proceduralMotionBlurStopsAtAFailure();
@@ -4424,11 +4436,12 @@ DepthTile drawDepthTile(const std::vector<std::shared_ptr<const drift::model3d::
         gl->glDepthMask(GL_TRUE);
         gl->glClear(GL_DEPTH_BUFFER_BIT);
         out.drawn = true;
+        const std::array tiles{drift::gl::ShadowTile{
+            .view = {.view = lightViewProjection, .proj = {}, .eye = {}}, .rect = QRect(DepthTile::kSide, 0, DepthTile::kSide, DepthTile::kSide)}};
         for (const auto &request : requests) {
             out.drawn = out.drawn
                         && drift::gl::drawModelDepth(rt, gl, *request, QSize(DepthTile::kSide, DepthTile::kSide),
-                                                     lightViewProjection, map->fbo,
-                                                     QRect(DepthTile::kSide, 0, DepthTile::kSide, DepthTile::kSide));
+                                                     QMatrix4x4(), map->fbo, tiles);
         }
         GLboolean colorMask[4] = {};
         gl->glGetBooleanv(GL_COLOR_WRITEMASK, colorMask);
@@ -23557,13 +23570,14 @@ void EngineTest::sceneLightSpacesFollowParents()
                     const float unit = layer.procedural ? 1.f : float(scale);
                     QVERIFY(nearPoint(layer.toLights.map(probe * unit), parents.map(probe)));
 
-                    const drift::SceneLightList local = drift::lightsForDraw(*layer.sceneLights, layer.toLights);
-                    QCOMPARE(local.size(), 1);
+                    const QVector3D aim(100.f, 50.f, 0.f);
+                    QVERIFY(nearPoint(light.dir, (lightInside ? parents.map(aim) - light.pos : aim - kLightRest).normalized(), 1e-3f));
                     if (lightInside) {
-                        // Moving a light and a clip together changes nothing between them.
-                        QVERIFY(nearPoint(local.at(0).pos, kLightRest * unit));
-                        QVERIFY(nearPoint(local.at(0).dir,
-                                          (QVector3D(100.f, 50.f, 0.f) - kLightRest).normalized(), 1e-3f));
+                        // Where the light stands and aims among the clip's own points is where the shader
+                        // takes those points.
+                        QVERIFY(nearPoint(layer.toLights.map(kLightRest * unit), light.pos));
+                        const QVector3D ahead = layer.toLights.map(aim * unit) - light.pos;
+                        QVERIFY(nearPoint(ahead.normalized(), light.dir, 1e-3f));
                     }
                 }
             }
@@ -23579,7 +23593,9 @@ void EngineTest::sceneLightSpacesFollowParents()
     const GpuLayer faded = lightScene(project).items.first().layer;
     // A flat layer scales within its plane only, so the mean of the three axes counts.
     QVERIFY(std::abs(faded.sceneLights->lights.at(0).range - 300.f * float(std::cbrt(4.0))) < 0.1f);
-    QVERIFY(std::abs(drift::lightsForDraw(*faded.sceneLights, faded.toLights).at(0).range - 300.f) < 0.1f);
+    // The shader measures the way to a surface where the layer has scaled it.
+    const QVector3D aside = faded.toLights.map(kLightRest + QVector3D(30.f, 0.f, 0.f)) - faded.sceneLights->lights.at(0).pos;
+    QVERIFY(std::abs(aside.length() - 60.f) < 0.02f);
     QVERIFY(std::abs(faded.sceneLights->lights.at(0).color.x() - 0.5f) < 1e-4f);
 }
 
@@ -23945,6 +23961,15 @@ void EngineTest::sceneLightsLeaveUnlitFramesAlone()
         cases.push_back({cases[i].name, LitClips::nested(cases[i].project), cases[i].lightable});
 
     dropSceneLitPrograms();
+    const auto atlasDraws = [] {
+        quint64 draws = 0;
+        drift::gl::runtime().exec([&] {
+            const auto &shadows = drift::gl::runtime().sceneShadows;
+            draws = shadows ? shadows->atlasDraws : 0;
+        });
+        return draws;
+    };
+    const quint64 drawn = atlasDraws();
     std::vector<QImage> before;
     for (const Case &c : cases) {
         before.push_back(renderAt(c.project, 0.1));
@@ -23978,6 +24003,7 @@ void EngineTest::sceneLightsLeaveUnlitFramesAlone()
         QVERIFY(same(Mode::Replace, [](drift::Clip &light, drift::Project &) { light.timelineStart = drift::secondsToUs(2.0); }));
     }
     QCOMPARE(sceneLitPrograms(), QStringList());
+    QCOMPARE(atlasDraws(), drawn);
 
     // The comparison can tell: a light that is on and allowed changes each of them.
     for (size_t i = 0; i < plain; ++i) {
@@ -24694,6 +24720,567 @@ void EngineTest::environmentPanoramaWaitsForItsFile()
     QCOMPARE(shot(lit, false), grey);
     QVERIFY(writeHdr(late, 1024, 512, [](float, float) { return QVector3D(0.9f, 0.1f, 0.1f); }));
     QVERIFY(largestDifference(shot(lit, false), grey, kBallMiddle) > 60);
+}
+
+namespace {
+
+// Clips that throw shadows onto each other, on a 200x100 canvas. A receiver stands at (120, 50, 40), 80 px
+// wide, so that a cube shows its front at z = 0. A caster of about 30 px stands before its left edge, and the
+// light falls to the right as far as it goes in.
+struct ShadowClips : LitClips
+{
+    const QVector3D receiverAt{120.f, 50.f, 40.f};
+    const QVector3D casterAt{50.f, 50.f, -50.f};
+    bool haveText = false;
+
+    ShadowClips()
+    {
+        packages.add("smallcube", "scene:environment{intensity = 0}\n"
+                                  "scene:add(geo.box(30, 30, 30):transform(mat.translate(100, 50, 0)), 'drift.pbr', {roughness = 1})");
+        // Nears the viewer by 1000 px a second.
+        packages.add("nearing", "scene:environment{intensity = 0}\n"
+                                "scene:add(geo.box(60, 60, 40):transform(mat.translate(100, 50, 150 - 1000 * time)), 'drift.pbr', {roughness = 1})");
+        packages.add("backdrop", "scene:environment{intensity = 0}\n"
+                                 "scene:add(geo.grid(400, 300):transform(mat.translate(100, 50, 0)), 'drift.pbr', {roughness = 1})");
+        reloadProceduralCatalog({packages.dir.path()});
+        haveText = haveSolidText(*this);
+    }
+
+    // The clip of `project` alone, moved to `at`, lit by scene lights only and `size` px large if given.
+    static drift::Clip placed(const drift::Project &project, const QVector3D &at, double size = 0.0)
+    {
+        drift::Clip clip = project.tracks().at(0).clips.at(0);
+        if (size > 0.0)
+            setTestRect(clip, at.x() - size / 2, at.y() - size / 2, size, size);
+        clip.positionX = {}; // of setTestRect's keys
+        clip.positionY = {};
+        clip.positionX.setStaticValue(at.x());
+        clip.positionY.setStaticValue(at.y());
+        clip.positionZ.setStaticValue(at.z());
+        clip.sceneLighting = drift::SceneLighting::Replace;
+        clip.model3d.ambient = 0.0;
+        clip.textStyle.solid3d.ambient = 0.0;
+        return clip;
+    }
+
+    std::vector<std::pair<const char *, drift::Clip>> casters() const
+    {
+        std::vector<std::pair<const char *, drift::Clip>> out{
+            {"model", placed(litModelProject(), casterAt, 30)}, {"3D scene", placed(scripted("smallcube"), casterAt)}};
+        if (haveText) {
+            drift::Clip small = placed(text(), casterAt, 40);
+            small.textStyle.pixelSize = 36;
+            out.push_back({"3D text", small});
+        }
+        return out;
+    }
+    std::vector<std::pair<const char *, drift::Clip>> receivers() const
+    {
+        std::vector<std::pair<const char *, drift::Clip>> out{{"model", placed(litModelProject(), receiverAt)},
+                                                              {"3D scene", placed(scripted("cube"), receiverAt)},
+                                                              {"splat", placed(splat(), {120, 50, 0})}};
+        if (haveText)
+            out.push_back({"3D text", placed(text(), {120, 50, 10})});
+        return out;
+    }
+
+    // One track for each of `clips`, topmost first.
+    static drift::Project stacked(const QList<drift::Clip> &clips)
+    {
+        drift::Project project = litModelProject();
+        project.tracks().clear();
+        for (const drift::Clip &clip : clips) {
+            drift::Track track;
+            track.id = QStringLiteral("shadow-%1").arg(project.tracks().size());
+            track.type = clip.type == drift::ClipType::Text ? drift::TrackType::Text : drift::TrackType::Shape;
+            track.clips.append(clip);
+            track.clips.last().id = QStringLiteral("clip-%1").arg(project.tracks().size());
+            project.tracks().append(track);
+        }
+        return project;
+    }
+
+    // `project` with a light on top that travels along `dir` through the middle of the canvas.
+    static drift::Project sunlit(drift::Project project, const QVector3D &dir, drift::LightType type = drift::LightType::Directional)
+    {
+        const QVector3D target(100.f, 50.f, 0.f);
+        const QVector3D from = target - dir.normalized() * 260.f;
+        drift::Clip &light = addLight(project);
+        light.light.type = type;
+        light.light.intensity.setStaticValue(1.0);
+        light.light.cone.setStaticValue(70.0);
+        light.aimAtTarget = true;
+        light.positionX.setStaticValue(from.x());
+        light.positionY.setStaticValue(from.y());
+        light.positionZ.setStaticValue(from.z());
+        light.anchorX.setStaticValue(target.x());
+        light.anchorY.setStaticValue(target.y());
+        light.anchorZ.setStaticValue(target.z());
+        return project;
+    }
+
+    static drift::Project withoutShadows(drift::Project project)
+    {
+        for (drift::Track &track : project.tracks()) {
+            for (drift::Clip &clip : track.clips)
+                clip.castShadow = false;
+        }
+        return project;
+    }
+};
+
+const QVector3D kAcross(1.f, 0.f, 1.f);
+// Of a receiver: where the caster's shadow falls, and a part above it that keeps its light.
+const QRect kShadowed(90, 42, 34, 16);
+const QRect kStaysLit(84, 14, 72, 8);
+
+// Of the pixels in `area` that `open` lights, the share that `shaded` leaves in the dark. -1 without any.
+double darkShare(const QImage &shaded, const QImage &open, const QRect &area)
+{
+    int lit = 0;
+    int dark = 0;
+    for (int y = area.top(); y <= area.bottom(); ++y) {
+        for (int x = area.left(); x <= area.right(); ++x) {
+            const int grey = qGray(open.pixel(x, y));
+            lit += grey > 80;
+            dark += grey > 80 && qGray(shaded.pixel(x, y)) < grey / 2;
+        }
+    }
+    return lit ? double(dark) / lit : -1.0;
+}
+
+struct AtlasPool
+{
+    size_t targets = 0;
+    size_t bytes = 0;
+    int atlases = 0;
+    int inUse = 0;
+    quint64 atlasDraws = 0;
+    quint64 casterDraws = 0;
+    size_t held = 0;
+};
+
+AtlasPool atlasPool()
+{
+    AtlasPool out;
+    drift::gl::GlRuntime &rt = drift::gl::runtime();
+    rt.exec([&] {
+        out.targets = rt.procedurals.targets.size();
+        out.bytes = rt.procedurals.targetBytes;
+        for (const drift::gl::ProceduralTargetGpu &t : rt.procedurals.targets) {
+            out.atlases += t.depthCompare;
+            out.inUse += t.inUse;
+        }
+        if (rt.sceneShadows) {
+            out.atlasDraws = rt.sceneShadows->atlasDraws;
+            out.casterDraws = rt.sceneShadows->casterDraws;
+            out.held = rt.sceneShadows->atlases.size();
+        }
+    });
+    return out;
+}
+
+} // namespace
+
+void EngineTest::sceneShadowsFallOnEveryKind()
+{
+    if (!GpuCompositor::isAvailable())
+        QSKIP("OpenGL offscreen context unavailable");
+    const ShadowClips clips;
+    if (!clips.haveText)
+        qWarning("no solid text here, so its pairs are left out");
+    for (const drift::LightType type : {drift::LightType::Directional, drift::LightType::Spot}) {
+        for (const auto &[casterName, caster] : clips.casters()) {
+            for (const auto &[receiverName, receiver] : clips.receivers()) {
+                for (const bool above : {true, false}) {
+                    const drift::Project project = ShadowClips::sunlit(
+                        ShadowClips::stacked(above ? QList{caster, receiver} : QList{receiver, caster}), kAcross, type);
+                    const QImage open = renderAt(ShadowClips::withoutShadows(project), 0.1);
+                    const QImage shaded = renderAt(project, 0.1);
+                    const double dark = darkShare(shaded, open, kShadowed);
+                    const double wrong = darkShare(shaded, open, kStaysLit);
+                    QVERIFY2(dark > 0.4 && wrong == 0.0,
+                             qPrintable(QStringLiteral("%1 %2 %3, light %4: %5 dark in the shadow, %6 beside it")
+                                            .arg(QLatin1String(casterName), QLatin1String(above ? "over" : "under"),
+                                                 QLatin1String(receiverName))
+                                            .arg(int(type)).arg(dark).arg(wrong)));
+                }
+            }
+        }
+    }
+}
+
+void EngineTest::sceneShadowsFollowASkinnedModel()
+{
+    if (!GpuCompositor::isAvailable())
+        QSKIP("OpenGL offscreen context unavailable");
+    const ShadowClips clips;
+    drift::Clip figure = ShadowClips::placed(clips.skinned(), {60, 50, -60}, 60);
+    figure.model3d.loop = drift::VectorLoop::Hold;
+    drift::Clip wall = ShadowClips::placed(clips.scripted("backdrop"), {100, 50, 0});
+    wall.castShadow = false; // so that the map is fitted to the figure alone
+    const drift::Project project = ShadowClips::sunlit(ShadowClips::stacked({figure, wall}), kAcross);
+
+    // The pose that reaches furthest out of the rest box.
+    double seconds = 0.0;
+    std::vector<QPointF> outside; // where the light takes those vertices on the backdrop, on screen
+    float furthest = 0.f;
+    const QMatrix4x4 screen = drift::cameraViewProjection(drift::defaultSceneCamera(QSizeF(200, 100)), QSizeF(200, 100));
+    for (int step = 1; step < 20; ++step) {
+        const GpuScene scene = lightScene(project, step * 0.1);
+        const auto it = std::find_if(scene.items.begin(), scene.items.end(),
+                                     [](const auto &item) { return item.layer.model3d != nullptr; });
+        QVERIFY(it != scene.items.end());
+        const drift::model3d::ModelDrawRequest &request = *it->layer.model3d;
+        QVERIFY(request.pose);
+        const drift::ModelRig &rig = *request.asset->rig;
+        const QMatrix4x4 world = it->layer.toLights * drift::model3d::modelDrawWorld(request, request.canvas);
+        float reach = 0.f;
+        std::vector<QPointF> points;
+        for (int i = 0; i < rig.vertexCount(); ++i) {
+            const float *v = rig.vertices.constData() + i * drift::kRigVertStride;
+            QVector4D posed;
+            for (int k = 0; k < 4; ++k)
+                posed += v[12 + k] * (request.pose->palette.at(int(v[8 + k])) * QVector4D(v[0], v[1], v[2], 1.f));
+            const QVector3D p = posed.toVector3DAffine();
+            float out = 0.f;
+            for (int axis = 0; axis < 3; ++axis)
+                out = std::max({out, rig.restAabbMin[axis] - p[axis], p[axis] - rig.restAabbMax[axis]});
+            reach = std::max(reach, out);
+            if (out < 0.05f)
+                continue;
+            QVector3D at = world.map(p);
+            at += kAcross * -at.z();
+            const QVector4D on = screen.map(QVector4D(at, 1.f));
+            points.push_back(QPointF(on.x() / on.w(), on.y() / on.w()));
+        }
+        if (reach > furthest) {
+            furthest = reach;
+            seconds = step * 0.1;
+            outside = points;
+        }
+    }
+    QVERIFY2(furthest > 0.05f && !outside.empty(), qPrintable(QString::number(furthest)));
+
+    const QImage open = renderAt(ShadowClips::withoutShadows(project), seconds);
+    const QImage shaded = renderAt(project, seconds);
+    int checked = 0;
+    int dark = 0;
+    for (const QPointF &p : outside) {
+        const QPoint at(int(std::floor(p.x())), int(std::floor(p.y())));
+        if (!open.rect().adjusted(1, 1, -1, -1).contains(at) || qGray(open.pixel(at)) < 80)
+            continue;
+        ++checked;
+        // A vertex lies on the outline, so the darkest pixel around it counts.
+        int least = 255;
+        for (int y = -1; y <= 1; ++y)
+            for (int x = -1; x <= 1; ++x)
+                least = std::min(least, qGray(shaded.pixel(at + QPoint(x, y))));
+        dark += least < qGray(open.pixel(at)) / 2;
+    }
+    QVERIFY2(checked > 4 && dark == checked, qPrintable(QStringLiteral("%1 of %2 dark at %3 s").arg(dark).arg(checked).arg(seconds)));
+}
+
+void EngineTest::sceneShadowsLeaveFlatSurfacesClean()
+{
+    if (!GpuCompositor::isAvailable())
+        QSKIP("OpenGL offscreen context unavailable");
+    const ShadowClips clips;
+    // Something far off to the side makes the texels of the sun coarse.
+    const drift::Clip aside = ShadowClips::placed(litModelProject(), {-900, 50, 0}, 30);
+    for (const drift::LightType type : {drift::LightType::Directional, drift::LightType::Spot}) {
+        for (const auto &[name, clip] : clips.receivers()) {
+            drift::Clip receiver = clip;
+            receiver.textContent = QStringLiteral("I"); // one stem of an H shades the side of the other
+            for (const double angle : {0.0, 25.0, 45.0, 60.0, 75.0}) {
+                const double a = qDegreesToRadians(angle);
+                const QVector3D dir(float(std::sin(a)), float(0.4 * std::sin(a)), float(std::cos(a)));
+                const drift::Project project = ShadowClips::sunlit(ShadowClips::stacked({receiver, aside}), dir, type);
+                const int apart = largestDifference(renderAt(project, 0.1), renderAt(ShadowClips::withoutShadows(project), 0.1),
+                                                    QRect(84, 14, 72, 72));
+                QVERIFY2(apart <= 2, qPrintable(QStringLiteral("%1 at %2 degrees, light %3: %4 apart")
+                                                    .arg(QLatin1String(name)).arg(angle).arg(int(type)).arg(apart)));
+            }
+        }
+    }
+}
+
+void EngineTest::sceneShadowEdgesDoNotCrawl()
+{
+    if (!GpuCompositor::isAvailable())
+        QSKIP("OpenGL offscreen context unavailable");
+    const ShadowClips clips;
+    const drift::Clip wall = ShadowClips::placed(clips.scripted("backdrop"), {100, 50, 0});
+    const drift::Clip still = ShadowClips::placed(litModelProject(), {50, 50, -50}, 30);
+    // How much of row 50 lies in shadow right of the caster, in px.
+    const auto shadow = [](const drift::Project &project) {
+        const QImage open = renderAt(ShadowClips::withoutShadows(project), 0.1);
+        const QImage shaded = renderAt(project, 0.1);
+        double sum = 0.0;
+        for (int x = 100; x < 180; ++x)
+            sum += 1.0 - double(qGray(shaded.pixel(x, 50))) / std::max(1, qGray(open.pixel(x, 50)));
+        return sum;
+    };
+    // The light turns by a hundredth at a time, which takes the edge along by half a pixel.
+    for (const drift::LightType type : {drift::LightType::Directional, drift::LightType::Spot}) {
+        std::vector<double> edge;
+        for (int step = 0; step < 12; ++step)
+            edge.push_back(shadow(ShadowClips::sunlit(ShadowClips::stacked({still, wall}), {1.f + 0.01f * float(step), 0.f, 1.f}, type)));
+        QVERIFY2(edge.back() - edge.front() > 2.0, qPrintable(QString::number(edge.back() - edge.front())));
+        const double stride = (edge.back() - edge.front()) / double(edge.size() - 1);
+        for (size_t i = 1; i < edge.size(); ++i) {
+            QVERIFY2(std::abs(edge[i] - edge[i - 1] - stride) < 0.35,
+                     qPrintable(QStringLiteral("light %1, step %2: %3 px, not %4").arg(int(type)).arg(i)
+                                    .arg(edge[i] - edge[i - 1]).arg(stride)));
+        }
+    }
+    // What moves elsewhere changes the bounds the map is fitted to, and not the edges of what stands still.
+    const auto withMover = [&](float x) {
+        return ShadowClips::sunlit(ShadowClips::stacked({still, ShadowClips::placed(litModelProject(), {x, 50, -300}, 20), wall}), kAcross);
+    };
+    const double rest = shadow(withMover(-250.f));
+    for (int step = 1; step <= 10; ++step) {
+        const double now = shadow(withMover(-250.f - 0.7f * float(step)));
+        QVERIFY2(std::abs(now - rest) < 0.1, qPrintable(QStringLiteral("step %1: %2 px").arg(step).arg(now - rest)));
+    }
+}
+
+void EngineTest::sceneShadowsStopAtTheLimit()
+{
+    if (!GpuCompositor::isAvailable())
+        QSKIP("OpenGL offscreen context unavailable");
+    const ShadowClips clips;
+    const drift::Project base = ShadowClips::stacked({clips.casters()[0].second, clips.receivers()[0].second});
+    // The bright light was there first, so each dark one goes over it.
+    const auto lit = [&](int above) {
+        drift::Project project = ShadowClips::sunlit(base, kAcross);
+        for (int i = 0; i < above; ++i) {
+            project = ShadowClips::sunlit(project, {1.f, 0.f, 2.f});
+            project.tracks()[0].clips[0].light.intensity.setStaticValue(0.0);
+        }
+        return project;
+    };
+    const auto dark = [](const drift::Project &project) {
+        return darkShare(renderAt(project, 0.1), renderAt(ShadowClips::withoutShadows(project), 0.1), kShadowed);
+    };
+    const drift::Project last = lit(drift::kMaxSceneShadows - 1);
+    QVERIFY(dark(last) > 0.4);
+    const drift::Project over = lit(drift::kMaxSceneShadows);
+    QCOMPARE(dark(over), 0.0);
+    QVERIFY(!drift::activeSceneLights(last.tracks(), drift::secondsToUs(0.1)).last().shadowOverLimit);
+    QVERIFY(drift::activeSceneLights(over.tracks(), drift::secondsToUs(0.1)).last().shadowOverLimit);
+
+    // All four at once, one of them at full light, each in its own tile.
+    for (int bright = 0; bright < drift::kMaxSceneShadows; ++bright) {
+        drift::Project project = base;
+        for (int i = 0; i < drift::kMaxSceneShadows; ++i) {
+            project = ShadowClips::sunlit(project, i == bright ? kAcross : QVector3D(-1.f, float(i), 2.f));
+            project.tracks()[0].clips[0].light.intensity.setStaticValue(i == bright ? 1.0 : 0.01);
+        }
+        QVERIFY2(dark(project) > 0.4, qPrintable(QString::number(bright)));
+    }
+}
+
+void EngineTest::sceneShadowAreaBoundsTheShadow()
+{
+    if (!GpuCompositor::isAvailable())
+        QSKIP("OpenGL offscreen context unavailable");
+    const ShadowClips clips;
+    const drift::Project base = ShadowClips::stacked({clips.casters()[0].second, clips.receivers()[0].second});
+    // Its axis meets the front of the receiver at (100, 50), in the middle of the shadow.
+    drift::Project project = ShadowClips::sunlit(base, kAcross);
+    const QImage open = renderAt(ShadowClips::withoutShadows(project), 0.1);
+    const QRect middle(98, 48, 5, 5);
+    const QRect rim(98, 61, 5, 2); // still in the caster's shadow
+    QCOMPARE(darkShare(renderAt(project, 0.1), open, middle), 1.0);
+    QCOMPARE(darkShare(renderAt(project, 0.1), open, rim), 1.0);
+    project.tracks()[0].clips[0].light.shadowArea = 14.0;
+    QCOMPARE(darkShare(renderAt(project, 0.1), open, middle), 1.0);
+    QCOMPARE(darkShare(renderAt(project, 0.1), open, rim), 0.0);
+}
+
+void EngineTest::sceneShadowAtlasGoesBackToThePool()
+{
+    if (!GpuCompositor::isAvailable())
+        QSKIP("OpenGL offscreen context unavailable");
+    drift::gl::GlRuntime &rt = drift::gl::runtime();
+    const auto drop = [&] { rt.exec([&] { drift::gl::destroyGlProcedurals(rt, rt.functions()); }); };
+    const ShadowClips clips;
+    // Models alone, so nothing else uses the pool.
+    const drift::Project dark = ShadowClips::stacked({clips.casters()[0].second, clips.receivers()[0].second});
+    const drift::Project lit = ShadowClips::sunlit(dark, kAcross);
+    drop();
+
+    // Without a light, a caster or a light that wants a shadow there is no atlas.
+    const quint64 before = atlasPool().atlasDraws;
+    renderAt(dark, 0.1);
+    renderAt(ShadowClips::withoutShadows(lit), 0.1);
+    drift::Project plain = lit;
+    plain.tracks()[0].clips[0].light.castsShadow = false;
+    renderAt(plain, 0.1);
+    renderAt(ShadowClips::sunlit(dark, kAcross, drift::LightType::Point), 0.1);
+    QCOMPARE(atlasPool().atlasDraws, before);
+    QCOMPARE(atlasPool().targets, size_t(0));
+
+    // One atlas a frame, drawn once however many layers it falls on.
+    renderAt(lit, 0.1);
+    const AtlasPool first = atlasPool();
+    QCOMPARE(first.atlasDraws, before + 1);
+    QCOMPARE(first.atlases, 1);
+    QCOMPARE(first.inUse, 0);
+    QCOMPARE(first.held, size_t(0));
+    for (int i = 0; i < 5; ++i)
+        renderAt(lit, 0.1);
+    const AtlasPool later = atlasPool();
+    QCOMPARE(later.atlasDraws, before + 6);
+    QCOMPARE(later.targets, first.targets);
+    QCOMPARE(later.bytes, first.bytes);
+
+    // Once the light is gone, so is its memory after a while.
+    for (quint64 i = 0; i <= drift::gl::GlRuntime::ProceduralCache::kMaxIdleDraws + 1; ++i)
+        renderAt(dark, 0.1);
+    QCOMPARE(atlasPool().targets, size_t(0));
+    QCOMPARE(atlasPool().bytes, size_t(0));
+}
+
+void EngineTest::sceneShadowsFailWithAWarning()
+{
+    if (!GpuCompositor::isAvailable())
+        QSKIP("OpenGL offscreen context unavailable");
+    drift::gl::GlRuntime &rt = drift::gl::runtime();
+    const auto warning = [] { return drift::ProceduralDiagnostics::shared().sceneShadowsWarning(); };
+    const ShadowClips clips;
+    for (const auto &[name, receiver] : clips.receivers()) {
+        const drift::Project lit = ShadowClips::sunlit(ShadowClips::stacked({clips.casters()[1].second, receiver}), kAcross);
+        const QImage shaded = renderAt(lit, 0.1);
+        const QImage open = renderAt(ShadowClips::withoutShadows(lit), 0.1);
+        QVERIFY(warning().empty());
+        QVERIFY2(shaded != open, name);
+
+        const auto refuse = [&](bool on) { rt.exec([&] { rt.sceneShadows->refuseAtlasForTest = on; }); };
+        const auto restore = qScopeGuard([&] { refuse(false); });
+        rt.exec([&] { drift::gl::destroyGlProcedurals(rt, rt.functions()); });
+        refuse(true);
+        QCOMPARE(renderAt(lit, 0.1), open);
+        QVERIFY2(QByteArrayView(warning()).contains("no room"), warning().c_str());
+        refuse(false);
+        QCOMPARE(renderAt(lit, 0.1), shaded);
+        QVERIFY(warning().empty());
+    }
+}
+
+void EngineTest::sceneShadowsMatchAcrossSizesLayersAndComposites()
+{
+    if (!GpuCompositor::isAvailable())
+        QSKIP("OpenGL offscreen context unavailable");
+    const ShadowClips clips;
+    for (const auto &[casterName, caster] : clips.casters()) {
+        for (const auto &[receiverName, receiver] : clips.receivers()) {
+            const QString pair = QStringLiteral("%1 on %2").arg(QLatin1String(casterName), QLatin1String(receiverName));
+            const drift::Project unlit = ShadowClips::stacked({caster, receiver});
+            const drift::Project lit = ShadowClips::sunlit(unlit, kAcross);
+            const QImage direct = renderAt(lit, 0.1).convertToFormat(QImage::Format_RGB32);
+
+            const QImage half = renderScaled(lit, 0.1, 0.5).convertToFormat(QImage::Format_RGB32);
+            const QImage halfOpen = renderScaled(ShadowClips::withoutShadows(lit), 0.1, 0.5);
+            const QRect small(kShadowed.topLeft() / 2, kShadowed.size() / 2);
+            QVERIFY2(darkShare(half, halfOpen, small) > 0.4, qPrintable(pair));
+            const auto meanApart = [](const QImage &small, const QImage &large) {
+                const QImage shrunk = large.scaled(small.size(), Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+                double sum = 0.0;
+                for (int y = 0; y < small.height(); ++y)
+                    for (int x = 0; x < small.width(); ++x)
+                        sum += std::abs(qGray(small.pixel(x, y)) - qGray(shrunk.pixel(x, y)));
+                return sum / (small.width() * small.height());
+            };
+            // The edges of the clips themselves differ too, a splat's more than the others'.
+            const double mean = meanApart(half, direct);
+            const double openMean = meanApart(halfOpen.convertToFormat(QImage::Format_RGB32),
+                                              renderAt(ShadowClips::withoutShadows(lit), 0.1).convertToFormat(QImage::Format_RGB32));
+            QVERIFY2(mean < openMean + 0.5,
+                     qPrintable(QStringLiteral("%1: %2 at half size, %3 without shadows").arg(pair).arg(mean).arg(openMean)));
+
+            // The whole scene, light and all, inside a composite.
+            drift::Project nested = lit;
+            drift::Clip outer = LitClips::nested(lit).tracks().at(0).clips.at(0);
+            outer.sequenceId = nested.addSequence(nested.tracks());
+            nested.tracks() = ShadowClips::stacked({outer}).tracks();
+            const int apart = largestDifference(renderAt(nested, 0.1).convertToFormat(QImage::Format_RGB32), direct, direct.rect());
+            QVERIFY2(apart <= 2, qPrintable(QStringLiteral("%1: %2 apart in a composite").arg(pair).arg(apart)));
+        }
+    }
+
+    // A caster in a turned and shifted layer throws the shadow it throws when it is posed that way itself, and a
+    // receiver in one takes the same.
+    const auto turn = [](drift::Clip &clip, const QVector3D &at) {
+        clip.positionX.setStaticValue(at.x());
+        clip.positionY.setStaticValue(at.y());
+        clip.rotation.setStaticValue(30.0);
+    };
+    for (const bool casterInside : {true, false}) {
+        const QVector3D at = casterInside ? QVector3D(50, 50, 0) : QVector3D(120, 50, 0);
+        drift::Clip caster = clips.casters()[0].second;
+        drift::Clip receiver = clips.receivers()[0].second;
+        drift::Project direct = ShadowClips::stacked({caster, receiver});
+        turn(direct.tracks()[casterInside ? 0 : 1].clips[0], at);
+        // At the middle of the layer, which then goes where the clip was.
+        drift::Clip &inside = casterInside ? caster : receiver;
+        inside.positionX.setStaticValue(100.0);
+        drift::Project layered = ShadowClips::stacked({caster, receiver});
+        drift::Clip layer = drift::makeTransformClip(0, drift::secondsToUs(4.0));
+        turn(layer, at);
+        const QString track = layered.tracks()[casterInside ? 0 : 1].id;
+        drift::insertTransformTrack(layered.tracks(), casterInside ? 0 : 1, track);
+        layered.tracks()[casterInside ? 0 : 1].clips.append(layer);
+        const QImage a = renderAt(ShadowClips::sunlit(layered, kAcross), 0.1);
+        const QImage b = renderAt(ShadowClips::sunlit(direct, kAcross), 0.1);
+        const QImage open = renderAt(ShadowClips::withoutShadows(ShadowClips::sunlit(direct, kAcross)), 0.1);
+        QVERIFY2(darkShare(b, open, kShadowed) > 0.4, casterInside ? "caster" : "receiver");
+        // An outline may fall on the other side of a pixel's middle, so few pixels may differ.
+        int differ = 0;
+        for (int y = 0; y < a.height(); ++y)
+            for (int x = 0; x < a.width(); ++x)
+                differ += std::abs(qGray(a.pixel(x, y)) - qGray(b.pixel(x, y))) > 12;
+        QVERIFY2(differ <= 12, qPrintable(QStringLiteral("%1 in a layer: %2 px differ").arg(QLatin1String(casterInside ? "caster" : "receiver")).arg(differ)));
+    }
+}
+
+void EngineTest::sceneShadowsFollowMotionBlur()
+{
+    if (!GpuCompositor::isAvailable())
+        QSKIP("OpenGL offscreen context unavailable");
+    const ShadowClips clips;
+    // Coming nearer, the box of one instant stands behind that of the next: against the frame's one map it would
+    // lie in its own shadow.
+    drift::Clip box = ShadowClips::placed(clips.scripted("nearing", true), {100, 50, 0});
+    box.motionBlur.quality = drift::MotionBlurQuality::Low;
+    const drift::Clip wall = ShadowClips::placed(clips.scripted("backdrop"), {100, 50, 120});
+    const QRect beside(135, 0, 65, 100); // of the box, where the wall has an edge of its shadow
+    const drift::Project alone = ShadowClips::sunlit(ShadowClips::stacked({box}), {0.3f, 0.f, 1.f});
+    QCOMPARE(proceduralSampleCount(ShadowClips::stacked({box}), 0.1), 4);
+    const AtlasPool before = atlasPool();
+    const QImage shaded = renderAt(alone, 0.1);
+    const AtlasPool after = atlasPool();
+    const int apart = largestDifference(shaded, renderAt(ShadowClips::withoutShadows(alone), 0.1), QRect(85, 35, 30, 30));
+    QVERIFY2(qGray(shaded.pixel(100, 50)) > 80 && apart <= 2, qPrintable(QStringLiteral("%1 apart").arg(apart)));
+    QCOMPARE(after.atlasDraws - before.atlasDraws, quint64(4));
+    QCOMPARE(after.inUse, 0);
+
+    // Everything else has the frame's shadows, whether it is drawn before the blurred clip or after it.
+    drift::Clip sharp = box;
+    sharp.motionBlur.enabled = false;
+    for (const bool wallFirst : {true, false}) {
+        const auto shot = [&](const drift::Clip &moving) {
+            return renderAt(ShadowClips::sunlit(ShadowClips::stacked(wallFirst ? QList{moving, wall} : QList{wall, moving}), kAcross), 0.1);
+        };
+        const QImage a = shot(box);
+        const QImage b = shot(sharp);
+        QVERIFY2(largestDifference(a, b, beside) <= 2, wallFirst ? "drawn before" : "drawn after");
+    }
+    // The wall does have a shadow there.
+    const drift::Project both = ShadowClips::sunlit(ShadowClips::stacked({sharp, wall}), kAcross);
+    const double share = darkShare(renderAt(both, 0.1), renderAt(ShadowClips::withoutShadows(both), 0.1), beside);
+    QVERIFY2(share > 0.1 && share < 0.9, qPrintable(QString::number(share)));
 }
 
 void EngineTest::proceduralMotionBlurFollowsShaderTime()

@@ -57,11 +57,17 @@ public:
     std::string sceneLightsWarning(const std::string &sourceHash) const;
     static constexpr const char *kEngineShaders = "drift";
 
+    // Why the last frame with scene lights is missing shadows they ask for, beyond the limits that
+    // activeSceneLights() reports. Empty when it has them all.
+    void setSceneShadowsWarning(std::string warning);
+    std::string sceneShadowsWarning() const;
+
 private:
     mutable std::mutex m_mutex;
     std::unordered_map<std::string, ProceduralClipReport> m_clips;
     std::map<std::string, std::map<std::string, ProceduralShaderStatus>> m_shaders;
     std::uint64_t m_serial = 0;
+    std::string m_sceneShadowsWarning;
 };
 
 } // namespace drift

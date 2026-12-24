@@ -4,6 +4,7 @@
 #include "engine/face/props/FaceModelTransform.h"
 #include "engine/gpu/GlRuntime.h"
 #include "engine/render3d/scene/GlSceneLights.h"
+#include "engine/render3d/scene/ShadowMaps.h"
 
 #include <QMatrix4x4>
 #include <QOpenGLExtraFunctions>
@@ -12,6 +13,7 @@
 #include <QString>
 
 #include <memory>
+#include <span>
 
 namespace drift::model3d {
 struct ModelDrawRequest;
@@ -119,15 +121,15 @@ struct ModelClipShaders
 };
 ModelClipShaders modelClipShaders();
 
-// Draw the depth of a model or 3D text request, and nothing else, into `tile` (px) of `framebuffer`,
-// which needs a depth attachment and is not cleared, so casters add up. `lightViewProjection` takes the
-// world the request is placed in (modelDrawWorld) to clip space, with the map's top row at y = -1. Both
+// Draw the depth of a model or 3D text request, and nothing else, into `tiles` of `framebuffer`, which
+// needs a depth attachment and is not cleared, so casters add up. `toLights` takes the world the request is
+// placed in (modelDrawWorld) to the space the views of the tiles start from. Both
 // sides of every face count. What a material makes see-through is left out: below its cutoff for a
 // cut-out one, below half for a blended one. Leaves the default framebuffer bound. False when nothing
 // could be drawn, as for a splat scene.
 bool drawModelDepth(GlRuntime &rt, QOpenGLExtraFunctions *gl, const model3d::ModelDrawRequest &request,
-                    const QSize &canvasSize, const QMatrix4x4 &lightViewProjection, GLuint framebuffer,
-                    const QRect &tile);
+                    const QSize &canvasSize, const QMatrix4x4 &toLights, GLuint framebuffer,
+                    std::span<const ShadowTile> tiles);
 
 // The sources drawModelDepth compiles, which a test compiles for GLES.
 struct ModelDepthShaders

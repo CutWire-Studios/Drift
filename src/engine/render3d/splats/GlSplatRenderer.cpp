@@ -4,6 +4,7 @@
 #include "engine/render3d/models/GlModelRenderer.h"
 #include "engine/render3d/models/ModelClipRenderer.h"
 #include "engine/render3d/models/ModelClipTransform.h"
+#include "engine/render3d/scene/SceneShadowAtlas.h"
 #include "engine/render3d/splats/SplatAsset.h"
 
 #include <QDebug>
@@ -351,6 +352,7 @@ GlTarget drawSplatClip(GlRuntime &rt, QOpenGLExtraFunctions *gl, const model3d::
     if (!gl || !request.splat || canvasSize.isEmpty() || request.splat->count <= 0)
         return {};
     const SplatData &data = *request.splat;
+    const ShadowMaps *sceneShadows = sceneShadowMaps(rt, gl, sceneLights);
 
     static const QString kId = QStringLiteral("splat_clip");
     QOpenGLShaderProgram *prog =
@@ -415,6 +417,7 @@ GlTarget drawSplatClip(GlRuntime &rt, QOpenGLExtraFunctions *gl, const model3d::
                               QVector2D(static_cast<float>(outW) * 0.5f, static_cast<float>(outH) * 0.5f));
         prog->setUniformValue("u_width", splat->texWidth);
         prog->setUniformValue("u_splats", 0);
+        constexpr int kSceneShadowUnit = 1;
         if (sceneLit) {
             prog->setUniformValue("u_world", world);
             // A splat's own look is its ambient, and it has no side, so what surrounds it is just more of that.
@@ -423,6 +426,7 @@ GlTarget drawSplatClip(GlRuntime &rt, QOpenGLExtraFunctions *gl, const model3d::
                                                                          : 0.f;
             prog->setUniformValue("u_ambient", QVector3D(own, own, own) + sceneLights.lights->environment.average());
             SceneLightUniforms(sceneLights).set(prog);
+            bindShadowMaps(rt, gl, prog, kSceneShadowUniforms, sceneShadows ? *sceneShadows : ShadowMaps(), kSceneShadowUnit);
         }
         gl->glActiveTexture(GL_TEXTURE0);
         gl->glBindTexture(GL_TEXTURE_2D, splat->texture);
@@ -431,6 +435,8 @@ GlTarget drawSplatClip(GlRuntime &rt, QOpenGLExtraFunctions *gl, const model3d::
             gl->glDrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 4, GLsizei(splat->indices.size()));
         gl->glBindVertexArray(0);
         gl->glBindTexture(GL_TEXTURE_2D, 0);
+        if (sceneLit)
+            unbindShadowMaps(gl, kSceneShadowUnit);
         prog->release();
 
         gl->glBlendFuncSeparate(GLenum(blendFunc[0]), GLenum(blendFunc[1]), GLenum(blendFunc[2]),

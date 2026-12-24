@@ -11,6 +11,7 @@
 #include <QVarLengthArray>
 #include <QVector3D>
 
+#include <array>
 #include <memory>
 #include <vector>
 
@@ -32,7 +33,8 @@ struct TransformParent;
 //   tracks -> activeSceneLights   which lights shine, and which the limits cut (the warnings)
 //          -> sceneLightsAt       one SceneLights per sequence and frame, null without either
 //          -> GpuLayer            sceneLights + toLights, stamped by FrameCompositor
-//          -> SceneLightUniforms  uploads both; the shader takes the surface to the lights (GlSceneLights.h)
+//          -> SceneShadowAtlas    draws the casters' depth when the first lit layer needs it
+//          -> SceneLightUniforms  uploads the lights; the shader takes the surface to them (GlSceneLights.h)
 //
 // SceneLights lives in the project px of its own sequence (origin top-left, +y down, +z away from
 // the viewer, no renderScale), so a preview and an export hold the same numbers.
@@ -41,8 +43,10 @@ struct TransformParent;
 inline constexpr int kMaxSceneLights = 8;
 #if defined(Q_OS_ANDROID) || defined(Q_OS_WASM)
 inline constexpr int kMaxSceneShadows = 2;
+inline constexpr int kSceneShadowTile = 1024; // texels a side of one light's shadow map
 #else
 inline constexpr int kMaxSceneShadows = 4;
+inline constexpr int kSceneShadowTile = 2048;
 #endif
 // A layer fainter than this throws no shadow; a shadow map holds no half shadow.
 inline constexpr double kMinCasterOpacity = 0.5;
@@ -143,7 +147,7 @@ struct SceneLight
     float range = 0.f;            // px; 0 = no falloff
     float cosOuter = -1.f;        // full light above cosInner, none below cosOuter; spot only
     float cosInner = -1.f;
-    float shadowArea = 0.f; // directional: px the shadow covers; 0 = fit to the casters
+    float shadowArea = 0.f; // directional: px the shadow covers around the light's axis; 0 = fit to the casters
     int shadowSlot = -1;    // the light's tile in the shadow atlas, or -1
 };
 using SceneLightList = QVarLengthArray<SceneLight, kMaxSceneLights>;
@@ -155,6 +159,7 @@ struct ShadowCaster
     std::shared_ptr<const model3d::ModelDrawRequest> model; // a mesh or 3D text, never a splat
     std::shared_ptr<const ProceduralRequest> scene;         // also the layer's own `procedural`
     QMatrix4x4 toLights;
+    std::array<float, 3> globalAudio{}; // for a scene: level, bass and beat, which may move its vertices
 };
 
 // Never written after buildGpuScene returns, and shared by every layer of the sequence it lights,
@@ -177,10 +182,5 @@ std::shared_ptr<SceneLights> sceneLightsAt(const QList<Track> &tracks, TimeUs ti
 // layers do to it, in render px. A model, text or splat has v_world in render px; a 3D scene has it
 // in project px (`projectPx`).
 QMatrix4x4 drawToLights(const QMatrix4x4 &parentWorld, double renderScale, bool projectPx);
-
-// The lights moved into the space of a draw's v_world. Range and shadowArea follow the mean scale,
-// so under an uneven scale they are approximate, and so are the angles; the shaders therefore do it the
-// other way round. Empty when `toLights` squashes the draw flat.
-SceneLightList lightsForDraw(const SceneLights &lights, const QMatrix4x4 &toLights);
 
 } // namespace drift

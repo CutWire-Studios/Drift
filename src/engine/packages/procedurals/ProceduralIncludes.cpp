@@ -134,7 +134,9 @@ vec3 driftLoad(vec3 stored)
 // A point light has cosines below -1, which every direction passes. `at` is a point in the space of the
 // lights, and `normal` is zero for a splat, which has none and takes the light from every side.
 //
-// driftSceneShadow is what reaches `at` of light i past the things that cast a shadow: 1 for all of it.
+// driftSceneShadow is what reaches `at` of light i past the things that cast a shadow: 1 for all of it. Its
+// uniforms are laid out as kShadow's, and SceneShadowAtlas draws the map. A splat takes one tap, since it asks
+// in the vertex shader and has no surface to filter along.
 #define DRIFT_SCENE_LIGHTS_GLSL R"(uniform int u_driftSceneLightCount;
 uniform highp vec4 u_driftSceneLightPos[8];
 uniform highp vec4 u_driftSceneLightDir[8];
@@ -142,9 +144,38 @@ uniform highp vec4 u_driftSceneLightColor[8];
 uniform highp mat4 u_driftSceneToLights;
 uniform highp mat3 u_driftSceneNormal;
 
+uniform highp sampler2DShadow u_driftSceneShadowMap;
+uniform highp mat4 u_driftSceneShadowMatrix[4];
+uniform highp vec4 u_driftSceneShadow[16];
+
 float driftSceneShadow(int i, vec3 at, vec3 normal)
 {
-    return 1.0;
+    highp vec4 info = u_driftSceneShadow[i];
+    int slot = int(info.x);
+    if (slot < 0)
+        return 1.0;
+    highp vec4 p = u_driftSceneShadowMatrix[slot] * vec4(at, 1.0);
+    if (p.w <= 0.0)
+        return 1.0;
+    p = u_driftSceneShadowMatrix[slot] * vec4(at + normal * info.z * p.w, 1.0);
+    if (p.w <= 0.0)
+        return 1.0;
+    highp vec4 tile = u_driftSceneShadow[i + 8];
+    highp vec2 uv = p.xy / p.w;
+    if (any(lessThan(uv, tile.xy)) || any(greaterThan(uv, tile.zw)))
+        return 1.0;
+    highp float depth = clamp((p.z - info.y) / p.w, 0.0, 1.0);
+    if (dot(normal, normal) == 0.0)
+        return textureLod(u_driftSceneShadowMap, vec3(uv, depth), 0.0);
+    highp vec2 texel = 1.0 / vec2(textureSize(u_driftSceneShadowMap, 0));
+    float lit = 0.0;
+    for (int y = -1; y <= 1; ++y) {
+        for (int x = -1; x <= 1; ++x) {
+            highp vec2 tap = clamp(uv + vec2(float(x), float(y)) * texel, tile.xy, tile.zw);
+            lit += textureLod(u_driftSceneShadowMap, vec3(tap, depth), 0.0);
+        }
+    }
+    return lit / 9.0;
 }
 
 vec3 driftSceneLight(int i, vec3 at, vec3 normal, out vec3 toLight)

@@ -2,6 +2,7 @@
 
 #include "engine/gpu/GlRuntime.h"
 #include "engine/render3d/scene/GlSceneLights.h"
+#include "engine/render3d/scene/ShadowMaps.h"
 
 #include <QMatrix4x4>
 #include <QOpenGLExtraFunctions>
@@ -9,6 +10,7 @@
 #include <QTransform>
 
 #include <array>
+#include <span>
 #include <vector>
 
 namespace drift {
@@ -58,12 +60,25 @@ struct ProceduralMotionSample
 //
 // Each sample is drawn at canvas resolution, shifted by a fraction of a pixel of its own, so the
 // average is antialiased as the supersampled single draw is. The lights of `sceneLights` stay where the
-// frame has them; how each sample lies to them is its own `toLights`.
+// frame has them; how each sample lies to them is its own `toLights`. A clip that throws a shadow has the
+// atlas drawn again for every sample.
 GlTarget drawProceduralMotion(GlRuntime &rt, QOpenGLExtraFunctions *gl, const ProceduralRequest &centre,
                               const std::vector<ProceduralMotionSample> &samples, const QSize &canvasSize,
                               const QMatrix4x4 &viewProjection, GlTarget *depthOut = nullptr,
                               const std::array<float, 3> &globalAudio = {},
                               const SceneLightInput &sceneLights = {});
+
+// The boxes of the meshes that cast in the shadow map of a light of the timeline: triangles drawn in the
+// main pass with castShadow on.
+void addProceduralCasters(GlRuntime &rt, QOpenGLExtraFunctions *gl, const ProceduralRequest &request,
+                          const QMatrix4x4 &toLights, ShadowCasters *casters);
+
+// Draws the depth of those meshes, each with its own shader and u_shadowPass = 1, into `tiles` of
+// `framebuffer`, which is not cleared, so casters add up. Runs inside a ShadowStateGuard. `frameTimeUs` is
+// the frame u_frameIndex counts, as in a motion blur sample. Leaves the default framebuffer bound.
+void drawProceduralDepth(GlRuntime &rt, QOpenGLExtraFunctions *gl, const ProceduralRequest &request, TimeUs frameTimeUs,
+                         const std::array<float, 3> &globalAudio, const SceneLightInput &sceneLights, GLuint framebuffer,
+                         std::span<const ShadowTile> tiles);
 
 void destroyGlProcedurals(GlRuntime &rt, QOpenGLExtraFunctions *gl);
 
