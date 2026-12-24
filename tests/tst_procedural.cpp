@@ -1,3 +1,4 @@
+#include <QScopeGuard>
 #include <QtTest>
 
 #include "engine/procedural/ProceduralDiagnostics.h"
@@ -1245,6 +1246,42 @@ private slots:
         QCOMPARE(shaders.size(), size_t(2));
         QVERIFY(!shaders.at("flat").ok);
         QVERIFY(d.shaders("other").empty());
+    }
+
+    void sceneWarningsAreAnnouncedOnChange()
+    {
+        ProceduralDiagnostics &d = ProceduralDiagnostics::shared();
+        int calls = 0;
+        const int id = d.addSceneWarningsListener([&calls] { ++calls; });
+        const auto leave = qScopeGuard([&] {
+            d.removeSceneWarningsListener(id);
+            d.setSceneShadowsWarning({});
+            d.setShader("announce", "flat:sceneLights", {true, ""});
+        });
+        QVERIFY(!d.hasSceneLightsWarning());
+
+        d.setSceneShadowsWarning("no room");
+        QCOMPARE(calls, 1);
+        // A frame that renews the same text is no news.
+        d.setSceneShadowsWarning("no room");
+        QCOMPARE(calls, 1);
+        d.setSceneShadowsWarning({});
+        QCOMPARE(calls, 2);
+        d.setSceneShadowsWarning({});
+        QCOMPARE(calls, 2);
+
+        d.setSceneLightsWarning("announce", "flat", "0:3: error");
+        QCOMPARE(calls, 3);
+        QVERIFY(d.hasSceneLightsWarning());
+        d.setSceneLightsWarning("announce", "flat", "0:3: error");
+        QCOMPARE(calls, 3);
+        d.setSceneLightsWarning("announce", "flat", "0:4: error");
+        QCOMPARE(calls, 4);
+
+        // A listener that was removed hears nothing.
+        d.removeSceneWarningsListener(id);
+        d.setSceneShadowsWarning("again");
+        QCOMPARE(calls, 4);
     }
 
     void targetsPassesAndOutput()

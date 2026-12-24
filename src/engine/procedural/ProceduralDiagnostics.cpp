@@ -52,9 +52,19 @@ void ProceduralDiagnostics::setShader(const std::string &sourceHash, const std::
                                       ProceduralShaderStatus status)
 {
     std::lock_guard lock(m_mutex);
+    storeShaderLocked(sourceHash, shader, std::move(status));
+}
+
+bool ProceduralDiagnostics::storeShaderLocked(const std::string &sourceHash, const std::string &shader,
+                                              ProceduralShaderStatus status)
+{
     if (m_shaders.size() >= kMaxPackages && !m_shaders.count(sourceHash))
         m_shaders.erase(m_shaders.begin());
-    m_shaders[sourceHash][shader] = std::move(status);
+    auto &stored = m_shaders[sourceHash];
+    const auto it = stored.find(shader);
+    const bool changed = it == stored.end() || it->second.ok != status.ok || it->second.log != status.log;
+    stored[shader] = std::move(status);
+    return changed;
 }
 
 std::map<std::string, ProceduralShaderStatus> ProceduralDiagnostics::shaders(const std::string &sourceHash) const
@@ -70,7 +80,13 @@ void ProceduralDiagnostics::setSceneLightsWarning(const std::string &sourceHash,
     std::string log = "scene lights do not reach '" + shader + "': its shader with them does not compile on this GPU";
     if (!driverLog.empty())
         log += ": " + driverLog;
-    setShader(sourceHash, shader + std::string(kSceneLightsSuffix), {true, std::move(log)});
+    bool changed = false;
+    {
+        std::lock_guard lock(m_mutex);
+        changed = storeShaderLocked(sourceHash, shader + std::string(kSceneLightsSuffix), {true, std::move(log)});
+    }
+    if (changed)
+        notifySceneWarningsChanged();
 }
 
 std::string ProceduralDiagnostics::sceneLightsWarning(const std::string &sourceHash) const
@@ -82,16 +98,53 @@ std::string ProceduralDiagnostics::sceneLightsWarning(const std::string &sourceH
     return {};
 }
 
-void ProceduralDiagnostics::setSceneShadowsWarning(std::string warning)
+bool ProceduralDiagnostics::hasSceneLightsWarning() const
 {
     std::lock_guard lock(m_mutex);
-    m_sceneShadowsWarning = std::move(warning);
+    for (const auto &[hash, shaders] : m_shaders) {
+        for (const auto &[name, status] : shaders) {
+            if (name.ends_with(kSceneLightsSuffix) && !status.log.empty())
+                return true;
+        }
+    }
+    return false;
+}
+
+void ProceduralDiagnostics::setSceneShadowsWarning(std::string warning)
+{
+    {
+        std::lock_guard lock(m_mutex);
+        if (m_sceneShadowsWarning == warning)
+            return;
+        m_sceneShadowsWarning = std::move(warning);
+    }
+    notifySceneWarningsChanged();
 }
 
 std::string ProceduralDiagnostics::sceneShadowsWarning() const
 {
     std::lock_guard lock(m_mutex);
     return m_sceneShadowsWarning;
+}
+
+int ProceduralDiagnostics::addSceneWarningsListener(std::function<void()> listener)
+{
+    std::lock_guard lock(m_listenerMutex);
+    m_listeners.emplace(++m_nextListener, std::move(listener));
+    return m_nextListener;
+}
+
+void ProceduralDiagnostics::removeSceneWarningsListener(int id)
+{
+    std::lock_guard lock(m_listenerMutex);
+    m_listeners.erase(id);
+}
+
+void ProceduralDiagnostics::notifySceneWarningsChanged()
+{
+    std::lock_guard lock(m_listenerMutex);
+    for (const auto &[id, listener] : m_listeners)
+        listener();
 }
 
 } // namespace drift
