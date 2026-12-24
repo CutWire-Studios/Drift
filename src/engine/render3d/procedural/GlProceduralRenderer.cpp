@@ -659,6 +659,8 @@ void drawEntries(ClipDraw &draw, const PassCamera &camera, const PassSurface &su
         if (sceneLit)
             draw.sceneUniforms.set(program);
         setEnvironment(program, scene.environment);
+        if (sceneLit)
+            draw.sceneUniforms.setEnvironment(program);
         setMeshUniforms(gl, program, entry);
         const bool bindsTextures = draw.bindsTextures || builtin;
         if (bindsTextures)

@@ -6,6 +6,7 @@
 #include "engine/render3d/scene/SceneCamera3d.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <numbers>
 
@@ -41,6 +42,34 @@ bool moveLight(SceneLight &light, const QMatrix4x4 &m)
     light.range *= scale;
     light.shadowArea *= scale;
     return true;
+}
+
+// The rotation in `m`, without its scale. The vertical axis is kept, so a slanted layer tilts the
+// surroundings as it tilts an upright object. False when the matrix leaves it no axes.
+bool rotationOf(const QMatrix4x4 &m, QMatrix4x4 *rotation)
+{
+    const QVector3D down = m.mapVector(QVector3D(0.f, 1.f, 0.f)).normalized();
+    QVector3D away = m.mapVector(QVector3D(0.f, 0.f, 1.f));
+    away = (away - down * QVector3D::dotProduct(away, down)).normalized();
+    if (std::abs(m.determinant()) < 1e-12 || down.isNull() || away.isNull())
+        return false;
+    const QVector3D right = QVector3D::crossProduct(down, away) * (m.determinant() < 0.0 ? -1.f : 1.f);
+    *rotation = QMatrix4x4(right.x(), down.x(), away.x(), 0.f, right.y(), down.y(), away.y(), 0.f, right.z(), down.z(),
+                           away.z(), 0.f, 0.f, 0.f, 0.f, 1.f);
+    return true;
+}
+
+double shownOpacity(const Clip &clip, TimeUs timelineUs)
+{
+    return std::clamp(trackValue(clip.opacity, timelineUs - clip.timelineStart, 1.0), 0.0, 1.0)
+           * clip.fadeMultiplier(timelineUs);
+}
+
+double shownIntensity(const Clip &clip, TimeUs timelineUs)
+{
+    return std::clamp(trackValue(clip.light.intensity, timelineUs - clip.timelineStart, kDefaultLightIntensity), 0.0,
+                      kMaxLightIntensity)
+           * shownOpacity(clip, timelineUs);
 }
 
 } // namespace
@@ -90,16 +119,13 @@ ClipLight lightFromClip(const Clip &clip, TimeUs timelineUs, const QSizeF &proje
     const SceneCamera3d pose = lightPose(clip, timelineUs, projectSize);
 
     const LightSource &source = clip.light;
-    const double opacity =
-        std::clamp(trackValue(clip.opacity, relative, 1.0), 0.0, 1.0) * clip.fadeMultiplier(timelineUs);
     ClipLight light;
     light.type = source.type;
     light.position = sceneCameraEye(pose);
     light.target = QVector3D(float(pose.targetX), float(pose.targetY), float(pose.targetZ));
     light.direction = sceneCameraRotation(pose).mapVector(QVector3D(0.f, 0.f, 1.f)).normalized();
     light.color = source.color;
-    light.intensity =
-        std::clamp(trackValue(source.intensity, relative, kDefaultLightIntensity), 0.0, kMaxLightIntensity) * opacity;
+    light.intensity = shownIntensity(clip, timelineUs);
     light.range = std::max(0.0, trackValue(source.range, relative, kDefaultLightRange));
     light.cone = std::clamp(trackValue(source.cone, relative, kDefaultLightCone), kMinLightCone, kMaxLightCone);
     light.castsShadow = source.castsShadow && source.type != LightType::Point;
@@ -134,12 +160,40 @@ QList<ActiveSceneLight> activeSceneLights(const QList<Track> &tracks, TimeUs tim
     return out;
 }
 
+ClipEnvironment environmentFromClip(const Clip &clip, TimeUs timelineUs)
+{
+    return {clip.light.rig, shownIntensity(clip, timelineUs),
+            trackValue(clip.light.rotation, timelineUs - clip.timelineStart, 0.0)};
+}
+
+ActiveEnvironment activeEnvironment(const QList<Track> &tracks, TimeUs timelineUs)
+{
+    for (int t = 0; t < tracks.size(); ++t) {
+        const Track &track = tracks.at(t);
+        if (!track.isLightLayer() || track.hidden)
+            continue;
+        for (int c = 0; c < track.clips.size(); ++c) {
+            if (isEnvironmentClip(track.clips.at(c)) && track.clips.at(c).activeAt(timelineUs))
+                return {t, c};
+        }
+    }
+    return {};
+}
+
+QVector3D SceneEnvironment::average() const
+{
+    // The rigs of <drift/lighting.glsl> as they light a matte surface, averaged over the ways it can face.
+    static constexpr std::array<QVector3D, 4> kRigs{QVector3D(0.15f, 0.15f, 0.15f), QVector3D(0.4253f, 0.4210f, 0.4169f), QVector3D(0.3635f, 0.3590f, 0.3620f), QVector3D(0.4184f, 0.2205f, 0.1474f)};
+    return kRigs[rig == EnvironmentRig::File ? 0 : size_t(rig)] * intensity;
+}
+
 std::shared_ptr<SceneLights> sceneLightsAt(const QList<Track> &tracks, TimeUs timelineUs,
                                            const QSizeF &projectSize, const QList<TransformParent> &parents,
                                            double renderScale)
 {
     const QList<ActiveSceneLight> active = activeSceneLights(tracks, timelineUs);
-    if (active.isEmpty())
+    const ActiveEnvironment surroundings = activeEnvironment(tracks, timelineUs);
+    if (active.isEmpty() && surroundings.track < 0)
         return nullptr;
 
     auto out = std::make_shared<SceneLights>();
@@ -172,6 +226,24 @@ std::shared_ptr<SceneLights> sceneLightsAt(const QList<Track> &tracks, TimeUs ti
                                 linearFromSrgb(source.color.blueF()))
                       * float(intensity);
         out->lights.append(light);
+    }
+    if (surroundings.track >= 0) {
+        const ClipEnvironment source =
+            environmentFromClip(tracks.at(surroundings.track).clips.at(surroundings.clip), timelineUs);
+        SceneEnvironment &environment = out->environment;
+        environment.active = true;
+        environment.rig = source.rig == EnvironmentRig::File ? EnvironmentRig::Even : source.rig;
+        double intensity = source.intensity;
+        QMatrix4x4 turn;
+        if (!parents.isEmpty()) {
+            const TransformParent &parent = parents.at(surroundings.track);
+            intensity *= parent.opacity;
+            if (!rotationOf(drawToLights(lightParentWorld(parent), renderScale, true), &turn))
+                intensity = 0.0;
+        }
+        turn.rotate(float(source.rotation), 0.f, 1.f, 0.f);
+        environment.intensity = float(intensity);
+        environment.turn = turn.transposed().toGenericMatrix<3, 3>();
     }
     return out;
 }

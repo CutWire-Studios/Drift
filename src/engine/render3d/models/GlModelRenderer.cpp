@@ -214,19 +214,26 @@ void main() {
 }
 )";
 
-// kModelClipFrag with the scene's lights over its own result, which the Light clips leave as it is at
-// intensity 0. Spliced rather than written out, so the clip's own part cannot come to differ.
+// kModelClipFrag with the scene's lights over its own result, which Light and Environment clips leave as it is
+// at intensity 0. Spliced rather than written out, so the clip's own part cannot come to differ.
 const QByteArray &modelClipSceneFrag()
 {
     static const QByteArray source = [] {
         QByteArray out(kModelClipFrag);
-        out.replace("void main() {\n", ProceduralIncludes::sceneLights() + "void main() {\n");
+        out.replace("void main() {\n", ProceduralIncludes::sceneLights() + ProceduralIncludes::sceneEnvironment()
+                                             + "void main() {\n");
         out.replace("    fragColor = vec4(rgb * a, a);\n", R"(    vec3 surface = driftToLinear(base.rgb);
     float metal = clamp(u_metallic, 0.0, 1.0);
+    float rough = clamp(u_roughness, 0.0, 1.0);
+    vec3 f0 = mix(vec3(0.04), surface, metal);
     vec3 sceneDiffuse = vec3(0.0);
     vec3 sceneShine = vec3(0.0);
-    driftSceneLights(v_world, n, v, mix(vec3(0.04), surface, metal), clamp(u_roughness, 0.0, 1.0),
-                     sceneDiffuse, sceneShine);
+    driftSceneLights(v_world, n, v, f0, rough, sceneDiffuse, sceneShine);
+    if (u_driftSceneEnvironmentKind > 0.5) {
+        vec3 fresnel = driftFresnel(n, v, f0, rough);
+        sceneDiffuse += driftSceneEnvironmentDiffuse(n) * (1.0 - fresnel);
+        sceneShine += driftSceneReflection(v, n, rough) * fresnel;
+    }
     rgb = driftToSrgb(driftToLinear(rgb) + surface * (1.0 - metal) * sceneDiffuse + sceneShine);
     fragColor = vec4(rgb * a, a);
 )");
@@ -1334,13 +1341,16 @@ GlTarget drawModelClip(GlRuntime &rt, QOpenGLExtraFunctions *gl,
         }
         prog->setUniformValue("u_world", world);
         prog->setUniformValue("u_normalMatrix", world.normalMatrix());
-        prog->setUniformValue("u_ambient", float(request.params.ambient));
+        prog->setUniformValue("u_ambient", !sceneLit || sceneLights.keepsOwnAmbient() ? float(request.params.ambient) : 0.f);
         prog->setUniformValue("u_baseColorTexture", 0);
         setModelClipLights(prog, request, viewProjection,
                            request.canvas.isEmpty() ? QSizeF(canvasSize) : request.canvas,
                            !sceneLit || sceneLights.keepsOwnLights());
-        if (sceneLit)
-            SceneLightUniforms(sceneLights).set(prog);
+        if (sceneLit) {
+            const SceneLightUniforms uniforms(sceneLights);
+            uniforms.set(prog);
+            uniforms.setEnvironment(prog);
+        }
 
         gl->glBindVertexArray(skinning ? model->rigVao : model->vao);
         drawModelPrimitives(gl, prog, skinning ? cpu.rig->primitives : cpu.primitives,

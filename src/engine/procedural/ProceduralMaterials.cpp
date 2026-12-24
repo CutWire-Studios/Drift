@@ -128,6 +128,11 @@ void main()
     driftLights(v_world, n, v, f0, rough, diffuse, specular);
     vec3 fresnel = driftFresnel(n, v, f0, rough);
     diffuse += driftEnvironmentDiffuse(n) * (1.0 - fresnel);
+#ifdef DRIFT_SCENE_LIGHTS
+    if (u_driftSceneEnvironmentKind > 0.5)
+        specular += driftSceneReflection(v, n, rough) * fresnel;
+    else
+#endif
     specular += driftEnvironment(reflect(-v, n), rough) * fresnel;
 
     vec3 body = base.rgb * (1.0 - metal) * diffuse;
