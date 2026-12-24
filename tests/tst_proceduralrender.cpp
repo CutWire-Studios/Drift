@@ -881,6 +881,7 @@ private slots:
     void bloomFollowsTheMotionBlur();
     void bloomAtHalfScale();
     void bloomOnATransparentBackground();
+    void neonGlowsInAGraph();
 };
 
 void TestProceduralRender::init()
@@ -3265,6 +3266,38 @@ void TestProceduralRender::bloomOnATransparentBackground()
     QPainter(&over).drawImage(0, 0, glow);
     const auto [largest, count] = premultipliedDifference(over, black, 3);
     QVERIFY2(count == 0, qPrintable(QStringLiteral("largest %1, %2 pixels").arg(largest).arg(count)));
+}
+
+void TestProceduralRender::neonGlowsInAGraph()
+{
+    if (!floatTargets())
+        QSKIP("no float targets");
+    const auto drawn = [](double bloom) {
+        const QByteArray json = QStringLiteral(R"({"format": 1, "nodes": [
+            {"id": "ball", "type": "sphere", "inputs": {"radius": 20}},
+            {"id": "tube", "type": "pbr", "options": {"preset": "drift.neon"}},
+            {"id": "painted", "type": "set_material"},
+            {"id": "out", "type": "output", "inputs": {"bloom": %1}}], "links": [
+            {"from": "ball.geometry", "to": "painted.geometry"}, {"from": "tube.material", "to": "painted.material"},
+            {"from": "painted.geometry", "to": "out.geometry"}]})")
+                                    .arg(bloom)
+                                    .toUtf8();
+        const scenegraph::ParseResult parsed = scenegraph::parseScene(json);
+        const scenegraph::CompileResult compiled = scenegraph::compile(parsed.doc, {});
+        if (!parsed.ok() || !compiled.ok())
+            return QImage();
+        Stage stage;
+        play(stage, compiled.lua.toStdString());
+        return stage.render().color;
+    };
+    const QImage plain = drawn(0);
+    const QImage glowing = drawn(1);
+    QVERIFY(!plain.isNull() && !glowing.isNull());
+    const QPoint past(108, 45); // 8 px beside the ball, which a graph puts in the middle
+    QCOMPARE(qAlpha(plain.pixel(past)), 0);
+    const QColor c = glowing.pixelColor(past);
+    // drift.neon's pink.
+    QVERIFY2(c.alpha() > 40 && c.red() > c.green() && c.blue() > c.green(), qPrintable(c.name(QColor::HexArgb)));
 }
 
 
