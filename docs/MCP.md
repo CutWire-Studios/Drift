@@ -983,7 +983,7 @@ Lua API and the shader contract are in [procedural.md](procedural.md), which is 
    The id is always `user.<slug>`. The package is stored in the open project, which becomes unsaved.
 3. `evaluate_procedural({id, t?, params?, seed?})` runs the script without rendering and returns
    `{cameraMode: world|own, cameraRead, timeRead, stats, bounds:{min,max}, meshes, lights, output?, environment?, camera?, log, errors}`;
-   `output` is `{hdr, linear, tonemap, exposure}`.
+   `output` is `{hdr, linear, tonemap, exposure, bloom?}`, `bloom` being `{amount, threshold, radius}` when it glows.
    With `clip` instead of `id` it evaluates the placed clip at timeline second `t` (keyframes, seed and
    the covering Camera clip included); `params` still overrides.
 4. `add_procedural({id, at?, track?, duration?, seed?, name?, params?})` places a clip on a graphic
