@@ -391,6 +391,8 @@ struct ClipView
     Q_PROPERTY(bool aimAtTarget MEMBER aimAtTarget FINAL)
     Q_PROPERTY(QString sceneLighting MEMBER sceneLighting FINAL)
     Q_PROPERTY(bool castShadow MEMBER castShadow FINAL)
+    Q_PROPERTY(QString sceneToneMap MEMBER sceneToneMap FINAL)
+    Q_PROPERTY(double sceneExposure MEMBER sceneExposure FINAL)
     Q_PROPERTY(ClipLightView light MEMBER light FINAL)
     Q_PROPERTY(ClipEnvironmentView environment MEMBER environment FINAL)
     Q_PROPERTY(bool flipV MEMBER flipV FINAL)
@@ -494,6 +496,9 @@ public:
     // "off", "add" or "replace" on a clip scene lights can reach, else empty.
     QString sceneLighting;
     bool castShadow = true;
+    // "none", "aces" or "agx" on a model, 3D text or splat, else empty: a 3D scene tones its own light.
+    QString sceneToneMap;
+    double sceneExposure = 1.0;
     ClipLightView light; // a Light clip only
     ClipEnvironmentView environment; // an Environment clip only
     bool flipV = false;

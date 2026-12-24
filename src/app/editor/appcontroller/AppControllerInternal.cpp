@@ -1492,8 +1492,10 @@ bool parseProceduralProp(const drift::Clip &clip, const QString &prop, QString *
 
 void lightNewSolidText(drift::Clip &clip, bool wasSolid)
 {
-    if (!wasSolid && clip.type == drift::ClipType::Text && clip.textStyle.solid3d.enabled)
+    if (!wasSolid && clip.type == drift::ClipType::Text && clip.textStyle.solid3d.enabled) {
         clip.sceneLighting = drift::SceneLighting::Replace;
+        clip.sceneToneMap = drift::SceneToneMap::Aces;
+    }
 }
 
 void tiltNewSolidText(drift::Clip &clip, bool wasSolid)

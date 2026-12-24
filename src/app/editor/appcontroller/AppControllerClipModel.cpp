@@ -1184,6 +1184,10 @@ ClipView AppController::clipToView(const drift::Clip &clip, const drift::Clip *v
         view.sceneLighting = drift::sceneLightingToString(clip.sceneLighting);
         view.castShadow = clip.castShadow;
     }
+    if (drift::takesSceneToneMap(clip)) {
+        view.sceneToneMap = drift::sceneToneMapToString(clip.sceneToneMap);
+        view.sceneExposure = clip.sceneExposure;
+    }
     if (drift::isLightClip(clip)) {
         view.light = {drift::lightTypeToString(clip.light.type), clip.light.color.name(),
                       keyframeTrackToView(clip.light.intensity, clip.timelineStart),
@@ -1386,6 +1390,10 @@ QVariantMap clipViewToVariant(const ClipView &view)
     if (view.sceneLighting.isEmpty()) {
         m.remove(QStringLiteral("sceneLighting"));
         m.remove(QStringLiteral("castShadow"));
+    }
+    if (view.sceneToneMap.isEmpty()) {
+        m.remove(QStringLiteral("sceneToneMap"));
+        m.remove(QStringLiteral("sceneExposure"));
     }
     if (view.kind == QLatin1String("vector"))
         m.insert(QStringLiteral("vector"), vectorSourceViewToVariant(view.vector));

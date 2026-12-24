@@ -2239,6 +2239,10 @@ void AppController::pasteAttributes(const PasteAttributeOptions &options)
                 targetClip.sceneLighting = sourceClip.sceneLighting;
                 targetClip.castShadow = sourceClip.castShadow;
             }
+            if (drift::takesSceneToneMap(sourceClip) && drift::takesSceneToneMap(targetClip)) {
+                targetClip.sceneToneMap = sourceClip.sceneToneMap;
+                targetClip.sceneExposure = sourceClip.sceneExposure;
+            }
             targetClip.blendMode = sourceClip.blendMode;
             targetClip.flipH = sourceClip.flipH;
             targetClip.flipV = sourceClip.flipV;

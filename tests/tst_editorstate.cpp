@@ -178,6 +178,7 @@ private slots:
     void lightsOverTheLimitWarn();
     void lightShadowSettingsAreOneUndoStepEach();
     void clipCastShadowSwitch();
+    void clipSceneToneMapAndExposure();
     void lightWarningsExplainMissingShadows();
     void lightWarningsExplainShadersWithoutLights();
     void lightWarningsFollowTheRenderer();
@@ -21321,6 +21322,9 @@ void EditorStateTest::bakeFingerprintTracksSceneLights()
     const QByteArray before = drift::bakeFingerprint(project, 0, 60);
     project.tracks()[1].clips[0].sceneLighting = drift::SceneLighting::Add;
     QVERIFY(drift::bakeFingerprint(project, 0, 60) != before);
+    const QByteArray added = drift::bakeFingerprint(project, 0, 60);
+    project.tracks()[1].clips[0].sceneToneMap = drift::SceneToneMap::Aces;
+    QVERIFY(drift::bakeFingerprint(project, 0, 60) != added);
 }
 
 void EditorStateTest::newClipsChooseTheirSceneLighting()
@@ -21351,14 +21355,17 @@ void EditorStateTest::newClipsChooseTheirSceneLighting()
     QVERIFY(model.track >= 0);
     QCOMPARE(state.m_project.tracks().at(model.track).clips.at(model.index).sceneLighting,
              drift::SceneLighting::Replace);
+    QCOMPARE(state.m_project.tracks().at(model.track).clips.at(model.index).sceneToneMap, drift::SceneToneMap::Aces);
 
     // Flat text is left alone until it turns 3D, and a choice made after that is kept.
     state.addTextClip(QStringLiteral("Flat"), 0.0);
     QCOMPARE(clip().sceneLighting, drift::SceneLighting::Off);
+    QCOMPARE(clip().sceneToneMap, drift::SceneToneMap::None);
     state.patchTextStyle(state.selectedTrack(), state.selectedClip(), {{QStringLiteral("fontWeight"), 500}});
     QCOMPARE(clip().sceneLighting, drift::SceneLighting::Off);
     state.patchTextStyle(state.selectedTrack(), state.selectedClip(), on);
     QCOMPARE(clip().sceneLighting, drift::SceneLighting::Replace);
+    QCOMPARE(clip().sceneToneMap, drift::SceneToneMap::Aces);
     state.m_project.tracks()[state.selectedTrack()].clips[state.selectedClip()].sceneLighting =
         drift::SceneLighting::Off;
     state.patchTextStyle(state.selectedTrack(), state.selectedClip(),
@@ -21377,6 +21384,7 @@ void EditorStateTest::newClipsChooseTheirSceneLighting()
     state.addTextClip(QStringLiteral("Born solid"), 0.0, packId);
     QVERIFY(clip().textStyle.solid3d.enabled);
     QCOMPARE(clip().sceneLighting, drift::SceneLighting::Replace);
+    QCOMPARE(clip().sceneToneMap, drift::SceneToneMap::Aces);
 }
 
 void EditorStateTest::lightClipsAreEditedAsLights()
@@ -22003,6 +22011,81 @@ void EditorStateTest::clipCastShadowSwitch()
     QVERIFY(clipById(state, QStringLiteral("scene")).castShadow);
     state.undo();
     QVERIFY(clipById(state, QStringLiteral("model")).castShadow);
+}
+
+void EditorStateTest::clipSceneToneMapAndExposure()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    setUpUnlitModel(state);
+    drift::Clip scene = boxShape(QStringLiteral("scene"), QRectF(0, 0, 100, 100));
+    scene.type = drift::ClipType::Procedural;
+    scene.sceneLighting = drift::SceneLighting::Add;
+    drift::Clip splat = scene;
+    splat.id = QStringLiteral("splat");
+    splat.type = drift::ClipType::Model3d;
+    splat.model3d.path = QStringLiteral("scan.ply");
+    drift::Clip flat = boxShape(QStringLiteral("flat"), QRectF(0, 0, 10, 10));
+    state.project()->tracks()[0].clips.append({scene, splat, flat});
+    state.project()->ensureTrackIds();
+    const auto model = [&]() -> const drift::Clip & { return clipById(state, QStringLiteral("model")); };
+
+    QCOMPARE(state.clipAt(0, 0).sceneToneMap, QStringLiteral("none"));
+    QCOMPARE(state.clipAt(0, 0).sceneExposure, 1.0);
+    QCOMPARE(state.clipAt(0, 2).sceneToneMap, QStringLiteral("none"));
+    // A 3D scene tones its own light, and a flat clip has none to tone.
+    QVERIFY(state.clipAt(0, 1).sceneToneMap.isEmpty());
+    QVERIFY(state.clipAt(0, 3).sceneToneMap.isEmpty());
+
+    const qsizetype depth = state.undoHistory().size();
+    state.setClipSceneToneMap(0, 0, QStringLiteral("agx"));
+    QCOMPARE(model().sceneToneMap, drift::SceneToneMap::Agx);
+    QCOMPARE(state.clipAt(0, 0).sceneToneMap, QStringLiteral("agx"));
+    QCOMPARE(state.undoHistory().size(), depth + 1);
+    state.setClipSceneToneMap(0, 0, QStringLiteral("agx"));
+    QCOMPARE(state.undoHistory().size(), depth + 1);
+    state.setClipSceneToneMap(0, 2, QStringLiteral("aces"));
+    QCOMPARE(clipById(state, QStringLiteral("splat")).sceneToneMap, drift::SceneToneMap::Aces);
+    QCOMPARE(state.undoHistory().size(), depth + 2);
+
+    state.setClipSceneExposure(0, 0, 2.0);
+    QCOMPARE(model().sceneExposure, 2.0);
+    QCOMPARE(state.clipAt(0, 0).sceneExposure, 2.0);
+    QCOMPARE(state.undoHistory().size(), depth + 3);
+    state.setClipSceneExposure(0, 0, 99.0);
+    QCOMPARE(model().sceneExposure, drift::kMaxSceneExposure);
+    QCOMPARE(state.undoHistory().size(), depth + 4);
+
+    // A slider drag shows at once and is one undo step.
+    state.beginPreviewDrag(QStringLiteral("Exposure"));
+    state.previewSetClipSceneExposure(0, 0, 3.0);
+    state.previewSetClipSceneExposure(0, 0, 0.5);
+    QCOMPARE(model().sceneExposure, 0.5);
+    state.commitPreviewDrag();
+    QCOMPARE(state.undoHistory().size(), depth + 5);
+    QCOMPARE(state.clipAt(0, 0).sceneExposure, 0.5);
+
+    // Refused where they would not act.
+    for (const int index : {1, 3}) {
+        state.setClipSceneToneMap(0, index, QStringLiteral("aces"));
+        state.setClipSceneExposure(0, index, 4.0);
+        state.previewSetClipSceneExposure(0, index, 4.0);
+        const drift::Clip &clip = state.project()->tracks().at(0).clips.at(index);
+        QCOMPARE(clip.sceneToneMap, drift::SceneToneMap::None);
+        QCOMPARE(clip.sceneExposure, 1.0);
+    }
+    QCOMPARE(state.undoHistory().size(), depth + 5);
+
+    state.undo();
+    QCOMPARE(model().sceneExposure, drift::kMaxSceneExposure);
+    state.undo();
+    QCOMPARE(model().sceneExposure, 2.0);
+    state.undo();
+    QCOMPARE(model().sceneExposure, 1.0);
+    state.undo();
+    QCOMPARE(clipById(state, QStringLiteral("splat")).sceneToneMap, drift::SceneToneMap::None);
+    state.undo();
+    QCOMPARE(model().sceneToneMap, drift::SceneToneMap::None);
 }
 
 namespace {

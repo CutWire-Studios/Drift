@@ -476,6 +476,44 @@ void AppController::setClipSceneLighting(int trackIndex, int clipIndex, const QS
                                                  : tr("Clip takes the scene lights"));
 }
 
+void AppController::setClipSceneToneMap(int trackIndex, int clipIndex, const QString &toneMap)
+{
+    if (!isValidClipIndex(trackIndex, clipIndex))
+        return;
+    drift::Clip &clip = m_project.tracks()[trackIndex].clips[clipIndex];
+    const drift::SceneToneMap next = drift::sceneToneMapFromString(toneMap);
+    if (!drift::takesSceneToneMap(clip) || clip.sceneToneMap == next)
+        return;
+    const drift::Project before = m_project;
+    clip.sceneToneMap = next;
+    pushProjectEdit(before, tr("Tone map"));
+    finishEdit(tr("Tone map changed"));
+}
+
+void AppController::setClipSceneExposure(int trackIndex, int clipIndex, double exposure)
+{
+    if (!isValidClipIndex(trackIndex, clipIndex))
+        return;
+    drift::Clip &clip = m_project.tracks()[trackIndex].clips[clipIndex];
+    const double next = qBound(0.0, exposure, drift::kMaxSceneExposure);
+    if (!drift::takesSceneToneMap(clip) || clip.sceneExposure == next)
+        return;
+    const drift::Project before = m_project;
+    clip.sceneExposure = next;
+    pushProjectEdit(before, tr("Exposure"));
+    finishEdit(tr("Exposure changed"));
+}
+
+void AppController::previewSetClipSceneExposure(int trackIndex, int clipIndex, double exposure)
+{
+    if (!isValidClipIndex(trackIndex, clipIndex)
+        || !drift::takesSceneToneMap(m_project.tracks().at(trackIndex).clips.at(clipIndex)))
+        return;
+    beginImplicitPreviewDrag(tr("Exposure"));
+    m_project.tracks()[trackIndex].clips[clipIndex].sceneExposure = qBound(0.0, exposure, drift::kMaxSceneExposure);
+    emitPreviewEdit(trackIndex, clipIndex, {QStringLiteral("sceneExposure")});
+}
+
 void AppController::setClipCastShadow(int trackIndex, int clipIndex, bool enabled)
 {
     if (!isValidClipIndex(trackIndex, clipIndex))

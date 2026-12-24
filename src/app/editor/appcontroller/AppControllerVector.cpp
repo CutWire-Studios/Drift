@@ -540,6 +540,7 @@ drift::Model3dClipResult AppController::addModel3dClip(const QString &path, int 
     clip.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
     clip.type = drift::ClipType::Model3d;
     clip.sceneLighting = drift::SceneLighting::Replace;
+    clip.sceneToneMap = drift::SceneToneMap::Aces;
     clip.path = model.path;
     clip.model3d = model;
     clip.name = QFileInfo(model.path).completeBaseName();

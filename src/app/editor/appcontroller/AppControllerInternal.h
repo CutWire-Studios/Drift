@@ -251,8 +251,8 @@ void clearClipPose3d(drift::Clip &clip);
 // (`wasSolid` was the state before) on a flat clip, makes the clip a 3D layer with a slight tilt, unless
 // it already is one. Part of the edit that turned the solid on, never run when a project loads.
 void tiltNewSolidText(drift::Clip &clip, bool wasSolid);
-// Lets the scene's lights take over from a text's own the moment it turns 3D. Every setter that can
-// switch TextStyle::solid3d on calls it, with whether it was on before.
+// Lets the scene's lights take over from a text's own the moment it turns 3D, through the tone map a new
+// model starts with. Every setter that can switch TextStyle::solid3d on calls it, with whether it was on before.
 void lightNewSolidText(drift::Clip &clip, bool wasSolid);
 
 drift::KeyframeTrack<double> *transformTrackForProp(drift::Clip &clip, const QString &prop);

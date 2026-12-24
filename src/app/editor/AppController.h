@@ -1802,6 +1802,11 @@ public:
     Q_INVOKABLE void setClipSceneLighting(int trackIndex, int clipIndex, const QString &mode);
     // Whether a model, 3D text or 3D scene throws shadows from the scene lights. Not on a splat.
     Q_INVOKABLE void setClipCastShadow(int trackIndex, int clipIndex, bool enabled);
+    // The tone map ("none", "aces", "agx") and exposure (0 to 8) of a model, 3D text or splat under scene
+    // lights. Not on a 3D scene, whose script chooses its own.
+    Q_INVOKABLE void setClipSceneToneMap(int trackIndex, int clipIndex, const QString &toneMap);
+    Q_INVOKABLE void setClipSceneExposure(int trackIndex, int clipIndex, double exposure);
+    Q_INVOKABLE void previewSetClipSceneExposure(int trackIndex, int clipIndex, double exposure);
     Q_INVOKABLE void setLightCastsShadow(int trackIndex, int clipIndex, bool enabled);
     Q_INVOKABLE void setLightShadowArea(int trackIndex, int clipIndex, double area);
     Q_INVOKABLE void previewSetLightShadowArea(int trackIndex, int clipIndex, double area);
