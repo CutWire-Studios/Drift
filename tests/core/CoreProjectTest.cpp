@@ -4591,3 +4591,111 @@ void CoreTest::rhythmMapsThroughTrimAndSpeed()
     const drift::RhythmMap moved = drift::rhythmOnTimeline(rhythm.detected, clips);
     QCOMPARE(moved.beats[0].seconds, 20.0);
 }
+
+void CoreTest::cameraLensSavesOnlyWhenSet()
+{
+    drift::Project project;
+    project.tracks().clear();
+    drift::insertCameraTrack(project.tracks());
+    drift::Clip camera = drift::makeCameraClip(0, drift::secondsToUs(5.0));
+    camera.positionX.setKeyframe(0, 100.0);
+    project.tracks()[0].clips.append(camera);
+    project.ensureTrackIds();
+    // The camera clip as written; the project around it carries times of its own.
+    const auto bytes = [](const drift::Project &p) {
+        const QJsonObject clip = p.toJson().value(QStringLiteral("tracks")).toArray().at(0).toObject()
+                                     .value(QStringLiteral("clips")).toArray().at(0).toObject();
+        return QJsonDocument(clip).toJson(QJsonDocument::Compact);
+    };
+
+    // A camera without lens settings writes no lens, and a loaded one saves to the same bytes again.
+    // (The first load fills in defaults such as the fade shapes, so the loaded form is the reference.)
+    const QByteArray unset = bytes(project);
+    QVERIFY(!unset.contains("\"lens\""));
+    const auto reloaded = drift::Project::fromJson(project.toJson());
+    QVERIFY2(reloaded.has_value(), reloaded ? "" : qPrintable(reloaded.error()));
+    const QByteArray plain = bytes(*reloaded);
+    QVERIFY(!plain.contains("\"lens\""));
+    QCOMPARE(bytes(*drift::Project::fromJson(reloaded->toJson())), plain);
+    QCOMPARE(reloaded->tracks().at(0).clips.at(0).lens, drift::CameraLens{});
+
+    // Every field round-trips, keys included.
+    drift::Project edited = *reloaded;
+    drift::CameraLens &lens = edited.tracks()[0].clips[0].lens;
+    lens.depthOfField = true;
+    lens.focusDistance.setKeyframe(0, 1800.0);
+    lens.focusDistance.setKeyframe(drift::secondsToUs(2.0), 3200.0);
+    lens.fStop.setStaticValue(1.4);
+    lens.fog = true;
+    lens.fogColor = QColor(10, 20, 30);
+    lens.fogStart.setStaticValue(2500.0);
+    lens.fogDensity.setKeyframe(drift::secondsToUs(1.0), 3.5);
+    const QByteArray set = bytes(edited);
+    QVERIFY(set.contains("\"lens\""));
+    const auto parsed = drift::Project::fromJson(edited.toJson());
+    QVERIFY2(parsed.has_value(), parsed ? "" : qPrintable(parsed.error()));
+    QVERIFY(parsed->tracks().at(0).clips.at(0).lens == lens);
+    QCOMPARE(bytes(*parsed), set);
+
+    // Back at the defaults it is gone from the file again.
+    lens = drift::CameraLens{};
+    QCOMPARE(bytes(edited), plain);
+
+    // Only a Camera clip writes it: the field means nothing on any other clip.
+    drift::Project other;
+    other.tracks().clear();
+    drift::insertLightTrack(other.tracks());
+    drift::Clip light = drift::makeLightClip(0, drift::secondsToUs(5.0));
+    light.lens.depthOfField = true;
+    other.tracks()[0].clips.append(light);
+    other.ensureTrackIds();
+    QVERIFY(!bytes(other).contains("\"lens\""));
+
+    // Out-of-range values in a file load as written; lensFromClip clamps them where they are read.
+    QJsonObject root = edited.toJson();
+    QJsonArray tracks = root.value(QStringLiteral("tracks")).toArray();
+    QJsonObject track = tracks.at(0).toObject();
+    QJsonArray clips = track.value(QStringLiteral("clips")).toArray();
+    QJsonObject clip = clips.at(0).toObject();
+    clip.insert(QStringLiteral("lens"), QJsonObject{{QStringLiteral("depthOfField"), true},
+                                                    {QStringLiteral("fStop"),
+                                                     QJsonObject{{QStringLiteral("value"), 500.0}}}});
+    clips.replace(0, clip);
+    track.insert(QStringLiteral("clips"), clips);
+    tracks.replace(0, track);
+    root.insert(QStringLiteral("tracks"), tracks);
+    const auto odd = drift::Project::fromJson(root);
+    QVERIFY2(odd.has_value(), odd ? "" : qPrintable(odd.error()));
+    QVERIFY(odd->tracks().at(0).clips.at(0).lens.depthOfField);
+    QCOMPARE(odd->tracks().at(0).clips.at(0).lens.fStop.staticValue(), 500.0);
+}
+
+void CoreTest::cameraLensKeysFollowSplitAndShift()
+{
+    drift::Clip camera = drift::makeCameraClip(0, drift::secondsToUs(4.0));
+    camera.lens.focusDistance.setKeyframe(0, 1000.0);
+    camera.lens.focusDistance.setKeyframe(drift::secondsToUs(4.0), 3000.0);
+    camera.lens.fStop.setKeyframe(drift::secondsToUs(3.0), 8.0);
+    camera.lens.fogStart.setKeyframe(drift::secondsToUs(1.0), 500.0);
+    camera.lens.fogDensity.setKeyframe(drift::secondsToUs(3.5), 2.0);
+
+    // Split at 2 s: the tail starts where the head left off.
+    drift::Clip head = camera;
+    drift::Clip tail;
+    QVERIFY(drift::splitClipAtOffset(head, tail, drift::secondsToUs(2.0)));
+    QCOMPARE(tail.lens.focusDistance.evaluateAt(0), 2000.0);
+    QVERIFY(tail.lens.fStop.keyframes().contains(drift::secondsToUs(1.0)));
+    QVERIFY(tail.lens.fogDensity.keyframes().contains(drift::secondsToUs(1.5)));
+    QCOMPARE(head.lens.focusDistance.evaluateAt(drift::secondsToUs(1.0)), 1500.0);
+
+    // A trim of the start shifts every curve the clip has; the timeline's key markers list them too.
+    drift::Clip trimmed = camera;
+    drift::shiftClipKeyframes(trimmed, -drift::secondsToUs(1.0));
+    QVERIFY(trimmed.lens.fogStart.keyframes().contains(0));
+    QVERIFY(trimmed.lens.fStop.keyframes().contains(drift::secondsToUs(2.0)));
+    QVERIFY(trimmed.lens.fogDensity.keyframes().contains(drift::secondsToUs(2.5)));
+    QVERIFY(trimmed.lens.focusDistance.keyframes().contains(drift::secondsToUs(3.0)));
+    const QList<drift::TimeUs> times = drift::clipKeyTimes(camera);
+    for (const drift::TimeUs t : {drift::secondsToUs(1.0), drift::secondsToUs(3.0), drift::secondsToUs(3.5)})
+        QVERIFY(times.contains(t));
+}

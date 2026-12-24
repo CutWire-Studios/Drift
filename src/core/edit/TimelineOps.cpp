@@ -2752,6 +2752,10 @@ void visitKeyframeTracks(ClipT &clip, Fn &&fn)
     fn(clip.light.range);
     fn(clip.light.cone);
     fn(clip.light.rotation);
+    fn(clip.lens.focusDistance);
+    fn(clip.lens.fStop);
+    fn(clip.lens.fogStart);
+    fn(clip.lens.fogDensity);
     const auto visitMap = [&fn](auto &tracks) {
         for (auto it = tracks.begin(); it != tracks.end(); ++it)
             fn(it.value());

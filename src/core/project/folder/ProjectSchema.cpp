@@ -256,6 +256,11 @@ QList<FieldDesc> clipFields()
           "The light sits at positionX/positionY/z and aims at anchorX/anchorY/anchorZ. "
           "Environment clips, on the same tracks: {rig: even|studio|threePoint|sunset|file, intensity, rotation (degrees about "
           "the vertical axis)}; intensity and rotation are keyframes, and with rig file the clip's path is a .hdr panorama."),
+        f("lens", "object",
+          "Camera clips: {depthOfField, focusDistance (px from the eye along its view; default the zoom), fStop (0.5-64, "
+          "default 2.8), fog, fogColor, fogStart (px from the eye; default the zoom), fogDensity (per frame height of "
+          "distance past the start, 0-10, default 1)}; focusDistance, fStop, fogStart and fogDensity are keyframes. "
+          "Missing means depth of field and fog off."),
         f("vector", "object", "Inline vector document of a vector clip."),
         f("model3d", "object", "3D model settings of a model3d clip."),
         f("pdf", "object", "PDF settings of a pdf clip."),

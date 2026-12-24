@@ -13,6 +13,7 @@
 #include "core/text/TextStyle.h"
 #include "core/base/Time.h"
 #include "core/tracking/MotionTracker.h"
+#include "core/project/sources/CameraLens.h"
 #include "core/project/sources/LightSource.h"
 #include "core/project/sources/Model3dSource.h"
 #include "core/project/sources/ProceduralSource.h"
@@ -121,6 +122,7 @@ struct Clip
     // Directional, unlike `linkId`, which symmetrically pairs A/V companions.
     QString linkedClipId;
     LightSource light; // only meaningful when adjustmentKind is Light or Environment
+    CameraLens lens;   // only meaningful when adjustmentKind is Camera
     // Legacy: older builds could tuck a linked effects layer out of its lane. Kept so those
     // projects round-trip; the timeline always draws lanes now.
     bool hiddenInLane = false;

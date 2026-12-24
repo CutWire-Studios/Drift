@@ -700,6 +700,7 @@ add_library(driftcore ${DRIFT_LIB_TYPE}
     src/core/project/sources/Model3dSource.cpp
     src/core/project/sources/ProceduralSource.h
     src/core/project/sources/ProceduralSource.cpp
+    src/core/project/sources/CameraLens.h
     src/core/project/sources/LightSource.h
     src/core/project/sources/LightSource.cpp
     src/core/project/sources/GeneratorKinds.h

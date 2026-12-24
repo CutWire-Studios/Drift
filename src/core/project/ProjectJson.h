@@ -371,6 +371,14 @@ struct glz::meta<drift::Clip>
         "ignoreCamera", DRIFT_JSON_SKIP_IF(T, ignoreCamera, !self.ignoreCamera),
         "label", DRIFT_JSON_SKIP_IF(T, label, self.label.isEmpty()),
         "layer3d", DRIFT_JSON_SKIP_IF(T, layer3d, !self.layer3d),
+        "lens", glz::custom<[](T &self, const drift::json::Generic &in, glz::context &ctx) {
+                        drift::json::readNested(self.lens, in, ctx, "unreadable camera lens", false);
+                    },
+                    [](const T &self) -> std::optional<drift::json::Generic> {
+                        if (self.adjustmentKind != drift::AdjustmentKind::Camera || self.lens == drift::CameraLens{})
+                            return std::nullopt;
+                        return drift::json::toGeneric(self.lens);
+                    }>,
         "light", glz::custom<[](T &self, const drift::json::Generic &in, glz::context &ctx) {
                         drift::json::readNested(self.light, in, ctx, "unreadable light", false);
                     },

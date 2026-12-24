@@ -25,7 +25,7 @@ inline const QList<SidecarGroup> &sidecarGroups()
         {QStringLiteral("masks"), {QStringLiteral("mask")}},
         {QStringLiteral("effects"), {QStringLiteral("effects"), QStringLiteral("audioEffects")}},
         {QStringLiteral("payload"),
-         {QStringLiteral("vector"), QStringLiteral("model3d"), QStringLiteral("light"), QStringLiteral("pdf"),
+         {QStringLiteral("vector"), QStringLiteral("model3d"), QStringLiteral("light"), QStringLiteral("lens"), QStringLiteral("pdf"),
           QStringLiteral("motionTrackers"), QStringLiteral("subtitleCues")}},
     };
     return groups;

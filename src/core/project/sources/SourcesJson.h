@@ -7,6 +7,7 @@
 #include "core/project/GuideSet.h"
 #include "core/project/Transcript.h"
 #include "core/project/media/SourceLab.h"
+#include "core/project/sources/CameraLens.h"
 #include "core/project/sources/LightSource.h"
 #include "core/project/sources/Model3dSource.h"
 #include "core/project/sources/PdfSource.h"
@@ -184,6 +185,20 @@ struct glz::meta<drift::LightSource>
         "rotation", DRIFT_JSON_SKIP_IF(T, rotation, self.rotation.isEmpty()),
         "shadowArea", &T::shadowArea,
         "type", &T::type);
+};
+
+template <>
+struct glz::meta<drift::CameraLens>
+{
+    using T = drift::CameraLens;
+    static constexpr auto value = glz::object(
+        "depthOfField", &T::depthOfField,
+        "fStop", DRIFT_JSON_SKIP_IF(T, fStop, self.fStop.isEmpty()),
+        "focusDistance", DRIFT_JSON_SKIP_IF(T, focusDistance, self.focusDistance.isEmpty()),
+        "fog", &T::fog,
+        "fogColor", &T::fogColor,
+        "fogDensity", DRIFT_JSON_SKIP_IF(T, fogDensity, self.fogDensity.isEmpty()),
+        "fogStart", DRIFT_JSON_SKIP_IF(T, fogStart, self.fogStart.isEmpty()));
 };
 
 template <>
