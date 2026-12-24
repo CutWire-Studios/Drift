@@ -1159,6 +1159,26 @@
       ]
     },
     {
+      "id": "clip-scene-tone-map",
+      "target": "panel:properties.model3d#clip-scene-tone-map",
+      "context": "SceneLightingRow",
+      "source": "Tone map of a lit 3D clip",
+      "keywords": "tone map tonemap aces agx highlight clip roll off light model text splat",
+      "needs": [
+        "model3d"
+      ]
+    },
+    {
+      "id": "clip-scene-exposure",
+      "target": "panel:properties.model3d#clip-scene-exposure",
+      "context": "SceneLightingRow",
+      "source": "Exposure of a lit 3D clip",
+      "keywords": "exposure brightness light multiplier model text splat",
+      "needs": [
+        "model3d"
+      ]
+    },
+    {
       "id": "transform-shape",
       "target": "panel:properties.transform#transform-shape",
       "context": "ShapeCropSection",
