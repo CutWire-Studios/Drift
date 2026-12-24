@@ -71,6 +71,7 @@
 #include <zlib.h>
 
 #include <filesystem>
+#include <thread>
 
 #include "TestClipLayout.h"
 #include "playback/preview/CompositorService.h"
@@ -114,6 +115,8 @@
 #include "core/base/CameraEuler.h"
 #include "engine/render3d/scene/SceneCamera3d.h"
 #include "engine/render3d/scene/SceneLights.h"
+#include "engine/packages/procedurals/ProceduralCatalog.h"
+#include "engine/procedural/ProceduralDiagnostics.h"
 #include "engine/tracking/MotionTracking.h"
 #include "core/project/clip/Clip.h"
 #include "core/animation/EasingPresetStore.h"
@@ -171,6 +174,12 @@ private slots:
     void lightsMoveInsideTheirTransformLayer();
     void lightsAimAndPlaceAtView();
     void lightsOverTheLimitWarn();
+    void lightShadowSettingsAreOneUndoStepEach();
+    void clipCastShadowSwitch();
+    void lightWarningsExplainMissingShadows();
+    void lightWarningsExplainShadersWithoutLights();
+    void lightWarningsFollowTheRenderer();
+    void lightShadowHintNamesClipsStackedByTrack();
     void pasteAttributesCopiesSceneLighting();
     void unsafeProjectIdStaysInItsFolders();
     void bakeFingerprintTracksRangeEdits();
@@ -21716,15 +21725,334 @@ void EditorStateTest::lightsOverTheLimitWarn()
         ++rows;
         if (!outliner->data(row, Outliner3dModel::WarningRole).toString().isEmpty()) {
             ++warned;
-            QCOMPARE(outliner->data(row, Outliner3dModel::TrackRole).toInt(), lowest);
+            QVERIFY(outliner->data(row, Outliner3dModel::TrackRole).toInt() >= drift::kMaxSceneShadows);
         }
     }
     QCOMPARE(rows, drift::kMaxSceneLights + 1);
-    QCOMPARE(warned, 1);
+    // The ones with no light, and the ones below the shadow limit that have no shadow.
+    QCOMPARE(warned, drift::kMaxSceneLights + 1 - drift::kMaxSceneShadows);
 
-    // Hiding one above makes room.
+    // Hiding one above makes room for the light, though not for its shadow.
     state.setTrackHidden(0, true);
-    QVERIFY(state.lightWarnings(lowest, 0).isEmpty());
+    QVERIFY(!state.lightWarnings(lowest, 0).join(QLatin1Char(' ')).contains(QStringLiteral("shine at the same time")));
+}
+
+void EditorStateTest::lightShadowSettingsAreOneUndoStepEach()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    setUpUnlitModel(state);
+    state.addLight();
+    const auto light = [&] { return state.project()->tracks().at(0).clips.at(0).light; };
+    QVERIFY(light().castsShadow);
+    QVERIFY(state.clipAt(0, 0).light.castsShadow);
+    QCOMPARE(state.clipAt(0, 0).light.shadowArea, 0.0);
+
+    const qsizetype depth = state.undoHistory().size();
+    state.setLightCastsShadow(0, 0, false);
+    QVERIFY(!light().castsShadow);
+    QVERIFY(!state.clipAt(0, 0).light.castsShadow);
+    QCOMPARE(state.undoHistory().size(), depth + 1);
+    state.setLightCastsShadow(0, 0, false);
+    QCOMPARE(state.undoHistory().size(), depth + 1);
+
+    state.setLightShadowArea(0, 0, 640.0);
+    QCOMPARE(light().shadowArea, 640.0);
+    QCOMPARE(state.clipAt(0, 0).light.shadowArea, 640.0);
+    QCOMPARE(state.undoHistory().size(), depth + 2);
+    state.setLightShadowArea(0, 0, 640.0);
+    QCOMPARE(state.undoHistory().size(), depth + 2);
+    state.setLightShadowArea(0, 0, -5.0);
+    QCOMPARE(light().shadowArea, 0.0);
+    QCOMPARE(state.undoHistory().size(), depth + 3);
+
+    // A slider drag shows at once and is one undo step.
+    state.beginPreviewDrag(QStringLiteral("Shadow area"));
+    state.previewSetLightShadowArea(0, 0, 300.0);
+    state.previewSetLightShadowArea(0, 0, 500.0);
+    QCOMPARE(light().shadowArea, 500.0);
+    state.commitPreviewDrag();
+    QCOMPARE(state.undoHistory().size(), depth + 4);
+    QCOMPARE(state.clipAt(0, 0).light.shadowArea, 500.0);
+
+    state.undo();
+    QCOMPARE(light().shadowArea, 0.0);
+    state.undo();
+    QCOMPARE(light().shadowArea, 640.0);
+    state.undo();
+    QCOMPARE(light().shadowArea, 0.0);
+    state.undo();
+    QVERIFY(light().castsShadow);
+
+    // Only a light has these settings.
+    state.setLightCastsShadow(1, 0, false);
+    QVERIFY(state.project()->tracks().at(1).clips.at(0).castShadow);
+}
+
+void EditorStateTest::clipCastShadowSwitch()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    setUpUnlitModel(state);
+    state.project()->tracks()[0].clips[0].model3d.path = QStringLiteral("cube.glb");
+    drift::Clip scene = boxShape(QStringLiteral("scene"), QRectF(0, 0, 100, 100));
+    scene.type = drift::ClipType::Procedural;
+    scene.sceneLighting = drift::SceneLighting::Add;
+    drift::Clip splat = scene;
+    splat.id = QStringLiteral("splat");
+    splat.type = drift::ClipType::Model3d;
+    splat.model3d.path = QStringLiteral("scan.ply");
+    drift::Clip flat = boxShape(QStringLiteral("flat"), QRectF(0, 0, 10, 10));
+    state.project()->tracks()[0].clips.append({scene, splat, flat});
+    state.project()->ensureTrackIds();
+
+    QVERIFY(state.clipAt(0, 0).castShadow);
+    QVERIFY(!state.clipAt(0, 0).model3d.isSplat);
+    QVERIFY(state.clipAt(0, 2).model3d.isSplat);
+    QVERIFY(clipById(state, QStringLiteral("model")).castShadow);
+
+    const qsizetype depth = state.undoHistory().size();
+    state.setClipCastShadow(0, 0, false);
+    QVERIFY(!clipById(state, QStringLiteral("model")).castShadow);
+    QVERIFY(!state.clipAt(0, 0).castShadow);
+    QCOMPARE(state.undoHistory().size(), depth + 1);
+    state.setClipCastShadow(0, 0, false);
+    QCOMPARE(state.undoHistory().size(), depth + 1);
+
+    state.setClipCastShadow(0, 1, false);
+    QVERIFY(!clipById(state, QStringLiteral("scene")).castShadow);
+    QCOMPARE(state.undoHistory().size(), depth + 2);
+
+    // A splat only receives, and a flat clip has no such choice.
+    state.setClipCastShadow(0, 2, false);
+    QVERIFY(clipById(state, QStringLiteral("splat")).castShadow);
+    state.setClipCastShadow(0, 3, false);
+    QVERIFY(clipById(state, QStringLiteral("flat")).castShadow);
+    QCOMPARE(state.undoHistory().size(), depth + 2);
+    QVERIFY(state.clipAt(0, 3).sceneLighting.isEmpty());
+
+    state.undo();
+    QVERIFY(clipById(state, QStringLiteral("scene")).castShadow);
+    state.undo();
+    QVERIFY(clipById(state, QStringLiteral("model")).castShadow);
+}
+
+namespace {
+
+// The renderer's warnings are process-wide: leave them as they were found.
+struct SceneWarningsGuard
+{
+    ~SceneWarningsGuard()
+    {
+        drift::ProceduralDiagnostics &d = drift::ProceduralDiagnostics::shared();
+        d.setSceneShadowsWarning({});
+        d.setShader(drift::ProceduralDiagnostics::kEngineShaders, "model:sceneLights", {true, {}});
+        if (!hash.isEmpty())
+            d.setShader(hash.toStdString(), "flat:sceneLights", {true, {}});
+    }
+    QString hash;
+};
+
+} // namespace
+
+void EditorStateTest::lightWarningsExplainMissingShadows()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    setUpUnlitModel(state);
+    drift::ProceduralDiagnostics &diagnostics = drift::ProceduralDiagnostics::shared();
+    SceneWarningsGuard guard;
+
+    state.addLight();
+    QVERIFY(state.lightWarnings(0, 0).isEmpty());
+
+    // The atlas could not be made: a light that wants a shadow says so, one that does not stays quiet.
+    diagnostics.setSceneShadowsWarning("this GPU has no room for the shadows of the scene lights");
+    const QStringList atlas = state.lightWarnings(0, 0);
+    QCOMPARE(atlas.size(), 1);
+    QVERIFY2(!atlas.first().contains(QStringLiteral("GPU has no room")), "no engine text in the UI");
+    state.setLightCastsShadow(0, 0, false);
+    QVERIFY(state.lightWarnings(0, 0).isEmpty());
+    state.setLightCastsShadow(0, 0, true);
+    state.setLightType(0, 0, QStringLiteral("point"));
+    QVERIFY(state.lightWarnings(0, 0).isEmpty());
+    state.setLightType(0, 0, QStringLiteral("directional"));
+    QCOMPARE(state.lightWarnings(0, 0).size(), 1);
+    diagnostics.setSceneShadowsWarning({});
+    QVERIFY(state.lightWarnings(0, 0).isEmpty());
+
+    // More lights with a shadow than the device has places for: the one added first is the lowest.
+    for (int i = 0; i < drift::kMaxSceneShadows; ++i)
+        state.addLight();
+    const int last = drift::kMaxSceneShadows;
+    for (int i = 0; i < last; ++i)
+        QVERIFY2(state.lightWarnings(i, 0).isEmpty(), qPrintable(QString::number(i)));
+    const QStringList over = state.lightWarnings(last, 0);
+    QCOMPARE(over.size(), 1);
+    QVERIFY(over.first().contains(QString::number(drift::kMaxSceneShadows)));
+    // Without the switch, or as a point light, it wants none and has nothing to report.
+    state.setLightCastsShadow(last, 0, false);
+    QVERIFY(state.lightWarnings(last, 0).isEmpty());
+    state.setLightCastsShadow(last, 0, true);
+    state.setLightType(last, 0, QStringLiteral("point"));
+    QVERIFY(state.lightWarnings(last, 0).isEmpty());
+}
+
+void EditorStateTest::lightWarningsExplainShadersWithoutLights()
+{
+    QStandardPaths::setTestModeEnabled(true);
+    const auto restore = qScopeGuard([] { QStandardPaths::setTestModeEnabled(false); });
+    AssetLibrary library;
+    AppController state(&library);
+    ProceduralEditorController editor(&state);
+    setUpUnlitModel(state);
+    state.project()->tracks()[0].clips[0].model3d.path = QStringLiteral("cube.glb");
+    const QString scenePackage = editor.createNew(QStringLiteral("light_warn_scene"));
+    QVERIFY(!scenePackage.isEmpty());
+    state.addProceduralClip(scenePackage, -1, 0.0, {});
+    state.project()->tracks()[0].clips[0].sceneLighting = drift::SceneLighting::Off;
+    const QString hash = proceduralForId(scenePackage, state.project()->id()).sourceHash;
+    QVERIFY(!hash.isEmpty());
+    drift::ProceduralDiagnostics &diagnostics = drift::ProceduralDiagnostics::shared();
+    SceneWarningsGuard guard{hash};
+    state.addLight();
+    const auto at = [&](const QString &id) {
+        for (int t = 0; t < state.project()->tracks().size(); ++t) {
+            for (int c = 0; c < state.project()->tracks().at(t).clips.size(); ++c) {
+                if (state.project()->tracks().at(t).clips.at(c).id == id)
+                    return qMakePair(t, c);
+            }
+        }
+        return qMakePair(-1, -1);
+    };
+    const auto warnings = [&] { return state.lightWarnings(0, 0); };
+    QVERIFY(warnings().isEmpty());
+
+    // The engine's own programs (models, 3D text, splats): only a clip that takes the light is affected.
+    diagnostics.setSceneLightsWarning(drift::ProceduralDiagnostics::kEngineShaders, "model", "0:1: error");
+    QVERIFY(warnings().isEmpty());
+    const auto model = at(QStringLiteral("model"));
+    state.setClipSceneLighting(model.first, model.second, QStringLiteral("add"));
+    QCOMPARE(warnings().size(), 1);
+    QVERIFY2(!warnings().first().contains(QStringLiteral("0:1: error")), "no driver log in the UI");
+    state.setClipSceneLighting(model.first, model.second, QStringLiteral("off"));
+    QVERIFY(warnings().isEmpty());
+
+    // A 3D scene whose own shader failed with them is named.
+    diagnostics.setShader(drift::ProceduralDiagnostics::kEngineShaders, "model:sceneLights", {true, {}});
+    QVERIFY(warnings().isEmpty());
+    QPair<int, int> scene{-1, -1};
+    for (int t = 0; t < state.project()->tracks().size(); ++t) {
+        for (int c = 0; c < state.project()->tracks().at(t).clips.size(); ++c) {
+            if (state.project()->tracks().at(t).clips.at(c).type == drift::ClipType::Procedural)
+                scene = {t, c};
+        }
+    }
+    QVERIFY(scene.first >= 0);
+    QCOMPARE(state.project()->tracks().at(scene.first).clips.at(scene.second).sceneLighting, drift::SceneLighting::Off);
+    diagnostics.setSceneLightsWarning(hash.toStdString(), "flat", "0:2: error");
+    QVERIFY(warnings().isEmpty());
+    state.setClipSceneLighting(scene.first, scene.second, QStringLiteral("add"));
+    const QStringList named = warnings();
+    QCOMPARE(named.size(), 1);
+    QVERIFY(!named.first().contains(QStringLiteral("0:2: error")));
+    // Another scene's failure is not this one's.
+    diagnostics.setShader(hash.toStdString(), "flat:sceneLights", {true, {}});
+    diagnostics.setSceneLightsWarning("another-package", "flat", "0:2: error");
+    QVERIFY(warnings().isEmpty());
+    diagnostics.setShader("another-package", "flat:sceneLights", {true, {}});
+
+    // A light that gives no light has nothing more to say about its shaders.
+    diagnostics.setSceneLightsWarning(drift::ProceduralDiagnostics::kEngineShaders, "model", "0:1: error");
+    QCOMPARE(warnings().size(), 1);
+    for (int i = 0; i < drift::kMaxSceneLights; ++i)
+        state.addLight();
+    QCOMPARE(state.lightWarnings(drift::kMaxSceneLights, 0).size(), 1);
+    QVERIFY(state.lightWarnings(drift::kMaxSceneLights, 0).first().contains(QString::number(drift::kMaxSceneLights)));
+}
+
+void EditorStateTest::lightWarningsFollowTheRenderer()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    setUpUnlitModel(state);
+    drift::ProceduralDiagnostics &diagnostics = drift::ProceduralDiagnostics::shared();
+    SceneWarningsGuard guard;
+    state.addLight();
+    Outliner3dModel *outliner = state.preview()->outliner();
+    const auto marked = [&] {
+        for (int i = 0; i < outliner->rowCount(); ++i) {
+            const QModelIndex row = outliner->index(i);
+            if (outliner->data(row, Outliner3dModel::GroupRole).toInt() == Outliner3dModel::Lights)
+                return !outliner->data(row, Outliner3dModel::WarningRole).toString().isEmpty();
+        }
+        return false;
+    };
+    QVERIFY(!marked());
+
+    // The renderer writes this on its own thread; the controller hears of it on the GUI thread.
+    QSignalSpy changed(&state, &AppController::lightWarningsChanged);
+    const quint32 revision = state.lightWarningsRevision();
+    std::thread([&] { diagnostics.setSceneShadowsWarning("no room"); }).join();
+    QVERIFY(changed.wait(2000));
+    QCOMPARE(state.lightWarningsRevision(), revision + 1);
+    QVERIFY(marked());
+
+    // The same text again, or a burst of changes, is one refresh at most.
+    changed.clear();
+    std::thread([&] {
+        diagnostics.setSceneShadowsWarning("no room");
+        diagnostics.setSceneShadowsWarning("no room either");
+        diagnostics.setSceneShadowsWarning({});
+    }).join();
+    QVERIFY(changed.wait(2000));
+    QCOMPARE(changed.size(), 1);
+    QVERIFY(!marked());
+}
+
+void EditorStateTest::lightShadowHintNamesClipsStackedByTrack()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    setUpUnlitModel(state);
+    drift::Clip second = state.project()->tracks()[0].clips[0];
+    second.id = QStringLiteral("second");
+    state.project()->tracks()[0].clips[0].model3d.path = QStringLiteral("cube.glb");
+    second.model3d.path = QStringLiteral("cube.glb");
+    state.project()->tracks()[0].clips.append(second);
+    state.project()->ensureTrackIds();
+    state.setClipSceneLighting(0, 0, QStringLiteral("add"));
+    state.setClipSceneLighting(0, 1, QStringLiteral("add"));
+    state.addLight();
+
+    // Both clips cast and are stacked by track.
+    const QString hint = state.lightShadowHint(0, 0);
+    QVERIFY(!hint.isEmpty());
+    QVERIFY(hint.contains(QStringLiteral("Occlude by depth")));
+    QVERIFY(hint.contains(QStringLiteral("2")));
+
+    state.setClipCastShadow(1, 1, false);
+    QVERIFY(state.lightShadowHint(0, 0).contains(QLatin1Char('1')));
+    state.setClipCastShadow(1, 0, false);
+    QVERIFY(state.lightShadowHint(0, 0).isEmpty());
+    state.setClipCastShadow(1, 0, true);
+    state.setClipCastShadow(1, 1, true);
+
+    // Sorted by depth, or with nothing to fall on, there is nothing to say.
+    state.project()->tracks()[1].clips[0].depthOcclude = true;
+    state.project()->tracks()[1].clips[1].depthOcclude = true;
+    QVERIFY(state.lightShadowHint(0, 0).isEmpty());
+    state.project()->tracks()[1].clips[0].depthOcclude = false;
+    state.project()->tracks()[1].clips[1].depthOcclude = false;
+    QVERIFY(!state.lightShadowHint(0, 0).isEmpty());
+    state.setClipSceneLighting(1, 1, QStringLiteral("off"));
+    QVERIFY(state.lightShadowHint(0, 0).isEmpty());
+    state.setClipSceneLighting(1, 1, QStringLiteral("add"));
+    state.setLightCastsShadow(0, 0, false);
+    QVERIFY(state.lightShadowHint(0, 0).isEmpty());
+    state.setLightCastsShadow(0, 0, true);
+    state.setLightType(0, 0, QStringLiteral("point"));
+    QVERIFY(state.lightShadowHint(0, 0).isEmpty());
 }
 
 void EditorStateTest::pasteAttributesCopiesSceneLighting()

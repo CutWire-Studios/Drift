@@ -24,7 +24,23 @@ Item {
         Reactive.dependsOn(clipDataRevision)
         Reactive.dependsOn(EditorState.tracksRevision)
         Reactive.dependsOn(EditorState.inspectorPlayheadSeconds)
+        // The renderer's news (a shader that did not compile, a shadow that could not be made).
+        Reactive.dependsOn(EditorState.lightWarningsRevision)
         return EditorState.lightWarnings(EditorState.selectedTrack, EditorState.selectedClip)
+    }
+    readonly property string shadowHint: {
+        Reactive.dependsOn(clipDataRevision)
+        Reactive.dependsOn(EditorState.tracksRevision)
+        Reactive.dependsOn(EditorState.inspectorPlayheadSeconds)
+        return isLight ? EditorState.lightShadowHint(EditorState.selectedTrack, EditorState.selectedClip) : ""
+    }
+    // A point light throws no shadow.
+    readonly property bool shadowCapable: isLight && type !== "point"
+    readonly property bool castsShadow: shadowCapable && clipData.light.castsShadow
+    readonly property real shadowArea: isLight ? clipData.light.shadowArea : 0
+    readonly property real shadowAreaMax: canvasW * 4
+    function shadowAreaText(area: real): string {
+        return area < 1 ? qsTr("Auto") : qsTr("%1 px").arg(Math.round(area))
     }
     readonly property int ignoringCount: {
         Reactive.dependsOn(clipDataRevision)
@@ -79,6 +95,13 @@ Item {
                         text: warningRow.modelData
                     }
                 }
+            }
+
+            ThemedLabel {
+                objectName: "lightShadowHint"
+                width: parent.width
+                visible: root.shadowHint !== ""
+                text: root.shadowHint
             }
 
             Column {
@@ -181,6 +204,78 @@ Item {
                 sliderFrom: 0
                 sliderTo: root.canvasW * 4
                 unit: "px"
+            }
+
+            ThemedSwitch {
+                objectName: "lightCastsShadow"
+                visible: root.shadowCapable
+                text: qsTr("Casts shadow")
+                tooltip: qsTr("Let the clips lit by this light throw shadows onto each other. A device draws them for a limited number of lights.")
+                SearchAnchor {
+                    searchId: "light-casts-shadow"
+                    title: qsTr("Light casts shadow")
+                    keywords: "3d shadow cast"
+                }
+                Binding on checked {
+                    value: root.castsShadow
+                }
+                onToggled: EditorState.setLightCastsShadow(EditorState.selectedTrack, EditorState.selectedClip, checked)
+            }
+
+            Column {
+                objectName: "lightShadowArea"
+                width: parent.width
+                spacing: Theme.spacingXs
+                visible: root.castsShadow && root.type === "directional"
+
+                SearchAnchor {
+                    searchId: "light-shadow-area"
+                    title: qsTr("Light shadow area")
+                    keywords: "3d shadow directional sun size"
+                }
+                ThemedLabel {
+                    visible: !Theme.touchInput
+                    text: qsTr("Shadow area: %1").arg(root.shadowAreaText(areaSlider.pressed ? areaSlider.value : root.shadowArea))
+                }
+                ThemedSlider {
+                    id: areaSlider
+                    visible: !Theme.touchInput
+                    width: parent.width
+                    label: qsTr("Shadow area")
+                    from: 0
+                    to: root.shadowAreaMax
+                    valueFormatter: root.shadowAreaText
+                    Binding on value {
+                        when: !areaSlider.pressed
+                        value: root.shadowArea
+                    }
+                    onMoved: EditorState.previewSetLightShadowArea(EditorState.selectedTrack,
+                                                                   EditorState.selectedClip, value)
+                    onPressedChanged: {
+                        if (pressed)
+                            EditorState.beginPreviewDrag(qsTr("Shadow area"))
+                        else
+                            EditorState.commitPreviewDrag()
+                    }
+                }
+                AndroidSliderRow {
+                    visible: Theme.touchInput
+                    width: parent.width
+                    label: qsTr("Shadow area")
+                    value: root.shadowArea
+                    from: 0
+                    to: root.shadowAreaMax
+                    valueFormatter: root.shadowAreaText
+                    resettable: true
+                    resetEnabled: root.shadowArea >= 1
+                    resetTooltip: qsTr("Automatic")
+                    onMoved: v => EditorState.previewSetLightShadowArea(EditorState.selectedTrack,
+                                                                        EditorState.selectedClip, v)
+                    onDragBegan: EditorState.beginPreviewDrag(qsTr("Shadow area"))
+                    onDragEnded: EditorState.commitPreviewDrag()
+                    onResetRequested: EditorState.setLightShadowArea(EditorState.selectedTrack,
+                                                                     EditorState.selectedClip, 0)
+                }
             }
 
             Flow {

@@ -30,6 +30,7 @@ Item {
         function onSelectionChanged() { root.refreshOverlay() }
         function onPlayheadSecondsChanged() { root.refreshOverlay() }
         function onPlayingChanged() { root.refreshOverlay() }
+        function onLightWarningsChanged() { root.refreshOverlay() }
     }
     Connections {
         target: EditorState.preview

@@ -1,4 +1,5 @@
 #include "engine/compositor/FrameCompositor.h"
+#include "engine/procedural/ProceduralDiagnostics.h"
 #include "app/surfaces/EditorSurfaceTargets.h"
 #include "engine/platform/AndroidUri.h"
 #include "engine/encode/proxies/ProxyLocation.h"
@@ -526,6 +527,7 @@ QString materializeContentUrl(const QUrl &url)
 AppController::~AppController()
 {
     FrameCompositor::setSolid3dFallbackListener({});
+    drift::ProceduralDiagnostics::shared().removeSceneWarningsListener(m_sceneWarningsListener);
     // Tile decode captures `this` and posts back to the GUI thread. Finish that
     // work, and point playback at m_project, before members start disappearing.
     // Otherwise a worker that outlives the controller — typical in the
@@ -620,6 +622,20 @@ AppController::AppController(AssetLibrary *assetLibrary, QObject *parent)
             qApp, [self, clipId] {
                 if (self)
                     emit self->solid3dFallbackChanged(clipId);
+            },
+            Qt::QueuedConnection);
+    });
+    // Same hand-over for the scene-light warnings. One queued call at a time, so a burst of changes
+    // makes one refresh.
+    m_sceneWarningsListener = drift::ProceduralDiagnostics::shared().addSceneWarningsListener([this] {
+        if (m_lightWarningsQueued.exchange(true))
+            return;
+        QMetaObject::invokeMethod(
+            this,
+            [this] {
+                m_lightWarningsQueued = false;
+                ++m_lightWarningsRevision;
+                emit lightWarningsChanged();
             },
             Qt::QueuedConnection);
     });

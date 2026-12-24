@@ -1176,13 +1176,16 @@ ClipView AppController::clipToView(const drift::Clip &clip, const drift::Clip *v
     view.motionBlurShutter = clip.motionBlur.shutterAngle;
     view.motionBlurQuality = drift::motionBlurQualityToString(clip.motionBlur.quality);
     view.aimAtTarget = clip.aimAtTarget;
-    if (drift::takesSceneLights(clip))
+    if (drift::takesSceneLights(clip)) {
         view.sceneLighting = drift::sceneLightingToString(clip.sceneLighting);
+        view.castShadow = clip.castShadow;
+    }
     if (drift::isLightClip(clip)) {
         view.light = {drift::lightTypeToString(clip.light.type), clip.light.color.name(),
                       keyframeTrackToView(clip.light.intensity, clip.timelineStart),
                       keyframeTrackToView(clip.light.range, clip.timelineStart),
-                      keyframeTrackToView(clip.light.cone, clip.timelineStart)};
+                      keyframeTrackToView(clip.light.cone, clip.timelineStart), clip.light.castsShadow,
+                      clip.light.shadowArea};
     }
     view.flipV = clip.flipV;
     // Discrete lossless orientation fix, distinct from the free "rotation" keyframe track.
@@ -1368,8 +1371,10 @@ QVariantMap clipViewToVariant(const ClipView &view)
         m.remove(QLatin1String(key));
     if (view.light.type.isEmpty())
         m.remove(QStringLiteral("light"));
-    if (view.sceneLighting.isEmpty())
+    if (view.sceneLighting.isEmpty()) {
         m.remove(QStringLiteral("sceneLighting"));
+        m.remove(QStringLiteral("castShadow"));
+    }
     if (view.kind == QLatin1String("vector"))
         m.insert(QStringLiteral("vector"), vectorSourceViewToVariant(view.vector));
     if (view.kind == QLatin1String("model3d"))

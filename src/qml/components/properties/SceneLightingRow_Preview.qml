@@ -3,7 +3,7 @@ import Drift
 
 Item {
     implicitWidth: 320
-    implicitHeight: 80
+    implicitHeight: 120
 
     readonly property bool previewReady: mock.ready
 

@@ -427,6 +427,8 @@ class AppController : public QObject
     // the list for that rebuilt every clip in the project into QVariantMaps, once per binding,
     // per emission — with two dozen such bindings across the desktop and touch shells.
     Q_PROPERTY(quint32 tracksRevision READ tracksRevision NOTIFY tracksChanged FINAL)
+    // Counts the renderer's news about scene lights and shadows that lightWarnings() reports.
+    Q_PROPERTY(quint32 lightWarningsRevision READ lightWarningsRevision NOTIFY lightWarningsChanged FINAL)
     // For the bindings that only ask how many tracks there are, or whether there are any.
     Q_PROPERTY(int trackCount READ trackCount NOTIFY tracksChanged FINAL)
     // "Is the timeline empty?" — asked by the empty-state copy in both shells, which used to
@@ -705,6 +707,7 @@ public:
     // are never reused or freed, so a model handed to a Repeater stays valid for the session.
     Q_INVOKABLE QObject *clipsModel(int trackIndex) const;
     quint32 tracksRevision() const { return m_tracksRevision; }
+    quint32 lightWarningsRevision() const { return m_lightWarningsRevision; }
     int trackCount() const { return m_project.tracks().size(); }
     int clipCount() const;
     double playheadSeconds() const;
@@ -1778,12 +1781,20 @@ public:
     Q_INVOKABLE bool placeLight(int trackIndex, int clipIndex, const QString &direction);
     // Why this light does not do at the playhead what its settings say, one sentence each.
     Q_INVOKABLE QStringList lightWarnings(int trackIndex, int clipIndex, double atSeconds = -1.0) const;
+    // A note, not a fault, for the inspector of a light with a shadow: empty unless clips that cast
+    // are drawn in track order among other lit clips.
+    Q_INVOKABLE QString lightShadowHint(int trackIndex, int clipIndex, double atSeconds = -1.0) const;
     // Ids of the 3D clips on screen while this light is on that ignore scene lights, and the one
     // undo step that lights them.
     Q_INVOKABLE QStringList clipsIgnoringLight(int trackIndex, int clipIndex) const;
     Q_INVOKABLE void lightIgnoringClips(int trackIndex, int clipIndex);
     // How a model, a 3D text or a 3D scene takes the scene lights: "off", "add" or "replace".
     Q_INVOKABLE void setClipSceneLighting(int trackIndex, int clipIndex, const QString &mode);
+    // Whether a model, 3D text or 3D scene throws shadows from the scene lights. Not on a splat.
+    Q_INVOKABLE void setClipCastShadow(int trackIndex, int clipIndex, bool enabled);
+    Q_INVOKABLE void setLightCastsShadow(int trackIndex, int clipIndex, bool enabled);
+    Q_INVOKABLE void setLightShadowArea(int trackIndex, int clipIndex, double area);
+    Q_INVOKABLE void previewSetLightShadowArea(int trackIndex, int clipIndex, double area);
     // Where a clip's centre is at `seconds` in the space a light on `lightTrack` is placed in, with
     // the transform layers over both tracks taken into account.
     QVector3D clipCentreForLight(int lightTrack, int targetTrack, int targetClip, double seconds) const;
@@ -2542,6 +2553,8 @@ public:
 signals:
     void compositeNameRequested();
     void solid3dFallbackChanged(const QString &clipId);
+    // A scene-light or shadow warning of the renderer appeared, changed or went (see lightWarnings).
+    void lightWarningsChanged();
     void userTextAnimationPresetsChanged();
     void easingPresetsChanged();
 
@@ -3133,6 +3146,9 @@ protected:
     mutable double m_durationSecondsCache = 0.0;
     mutable bool m_durationCacheValid = false;
     quint32 m_tracksRevision = 0;
+    quint32 m_lightWarningsRevision = 0;
+    int m_sceneWarningsListener = 0;
+    std::atomic<bool> m_lightWarningsQueued = false;
     // One model per track index, parented to this. Grown on demand and never shrunk: a Repeater
     // holds the pointer it was handed, and deleting the model out from under it on a track
     // removal would leave it dangling. An unused slot just holds no rows.

@@ -390,6 +390,7 @@ struct ClipView
     Q_PROPERTY(QString motionBlurQuality MEMBER motionBlurQuality FINAL)
     Q_PROPERTY(bool aimAtTarget MEMBER aimAtTarget FINAL)
     Q_PROPERTY(QString sceneLighting MEMBER sceneLighting FINAL)
+    Q_PROPERTY(bool castShadow MEMBER castShadow FINAL)
     Q_PROPERTY(ClipLightView light MEMBER light FINAL)
     Q_PROPERTY(bool flipV MEMBER flipV FINAL)
     Q_PROPERTY(int rotationCorrection MEMBER rotationCorrection FINAL)
@@ -491,6 +492,7 @@ public:
     bool aimAtTarget = false;
     // "off", "add" or "replace" on a clip scene lights can reach, else empty.
     QString sceneLighting;
+    bool castShadow = true;
     ClipLightView light; // a Light clip only
     bool flipV = false;
     int rotationCorrection = 0;

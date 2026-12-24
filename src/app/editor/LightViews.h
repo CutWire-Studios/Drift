@@ -15,12 +15,16 @@ struct ClipLightView
     Q_PROPERTY(drift::KeyframeTrackView intensity MEMBER intensity FINAL)
     Q_PROPERTY(drift::KeyframeTrackView range MEMBER range FINAL)
     Q_PROPERTY(drift::KeyframeTrackView cone MEMBER cone FINAL)
+    Q_PROPERTY(bool castsShadow MEMBER castsShadow FINAL)
+    Q_PROPERTY(double shadowArea MEMBER shadowArea FINAL)
 public:
     QString type;
     QString color;
     drift::KeyframeTrackView intensity;
     drift::KeyframeTrackView range;
     drift::KeyframeTrackView cone;
+    bool castsShadow = true;
+    double shadowArea = 0.0; // px; 0 = automatic
     bool operator==(const ClipLightView &) const = default;
 };
 

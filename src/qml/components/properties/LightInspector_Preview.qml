@@ -1,7 +1,8 @@
 import QtQuick
 import Drift
 
-// A light over a model that ignores scene lights, so the notice shows as well.
+// The lowest of five directional lights over a model that ignores scene lights: this device has no
+// shadow left for it, so the warning and the ignored-clips notice both show, with the shadow controls.
 Item {
     id: root
 
@@ -19,7 +20,11 @@ Item {
         target: mock
         function onReadyChanged() {
             EditorState.setClipSceneLighting(EditorState.selectedTrack, EditorState.selectedClip, "off")
-            EditorState.addLight()
+            for (let i = 0; i < 5; ++i)
+                EditorState.addLight()
+            // The first light added sits lowest, below every light with a shadow.
+            EditorState.selectClip(4, 0)
+            EditorState.setLightType(4, 0, "directional")
             root.previewReady = true
         }
     }

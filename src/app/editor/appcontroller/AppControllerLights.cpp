@@ -1,6 +1,8 @@
 #include "app/editor/appcontroller/AppControllerInternal.h"
 
 #include "engine/compositor/layers/TransformLayer.h"
+#include "engine/packages/procedurals/ProceduralCatalog.h"
+#include "engine/procedural/ProceduralDiagnostics.h"
 #include "engine/render3d/scene/ClipTransform3d.h"
 #include "engine/render3d/scene/SceneCamera3d.h"
 #include "engine/render3d/scene/SceneLights.h"
@@ -16,6 +18,19 @@ bool ignoresLight(const drift::Track &track, const drift::Clip &clip, const drif
     return !track.hidden && clip.enabled && drift::takesSceneLights(clip)
            && clip.sceneLighting == drift::SceneLighting::Off && clip.timelineStart < light.timelineEnd()
            && light.timelineStart < clip.timelineEnd();
+}
+
+// A model, 3D text or 3D scene that takes scene lights and is on screen at `timeUs`.
+bool litAt(const drift::Track &track, const drift::Clip &clip, drift::TimeUs timeUs)
+{
+    return !track.hidden && clip.enabled && drift::takesSceneLights(clip)
+           && clip.sceneLighting != drift::SceneLighting::Off && clip.activeAt(timeUs);
+}
+
+// Splats receive shadows but throw none.
+bool castsShadowOnOthers(const drift::Clip &clip)
+{
+    return clip.castShadow && !(clip.type == drift::ClipType::Model3d && isSplatSourcePath(clip.model3d.path));
 }
 
 } // namespace
@@ -100,6 +115,25 @@ void AppController::previewSetLightColor(int trackIndex, int clipIndex, const QS
     beginImplicitPreviewDrag(tr("Light color"));
     m_project.tracks()[trackIndex].clips[clipIndex].light.color = QColor(parsed.rgb());
     emitPreviewEdit(trackIndex, clipIndex, {QStringLiteral("lightColor")});
+}
+
+void AppController::setLightCastsShadow(int trackIndex, int clipIndex, bool enabled)
+{
+    setLight(trackIndex, clipIndex, {.castsShadow = enabled}, enabled ? tr("Light casts shadow") : tr("Light casts no shadow"));
+}
+
+void AppController::setLightShadowArea(int trackIndex, int clipIndex, double area)
+{
+    setLight(trackIndex, clipIndex, {.shadowArea = area}, tr("Shadow area"));
+}
+
+void AppController::previewSetLightShadowArea(int trackIndex, int clipIndex, double area)
+{
+    if (!isLightAt(trackIndex, clipIndex))
+        return;
+    beginImplicitPreviewDrag(tr("Shadow area"));
+    m_project.tracks()[trackIndex].clips[clipIndex].light.shadowArea = qMax(0.0, area);
+    emitPreviewEdit(trackIndex, clipIndex, {QStringLiteral("lightShadowArea")});
 }
 
 void AppController::setLightAimAtTarget(int trackIndex, int clipIndex, bool enabled)
@@ -228,11 +262,74 @@ QStringList AppController::lightWarnings(int trackIndex, int clipIndex, double a
     QStringList out;
     const drift::TimeUs timeUs = atSeconds < 0.0 ? m_playheadUs : drift::secondsToUs(atSeconds);
     for (const drift::ActiveSceneLight &light : drift::activeSceneLights(m_project.tracks(), timeUs)) {
-        if (light.track == trackIndex && light.clip == clipIndex && light.overLimit)
+        if (light.track != trackIndex || light.clip != clipIndex)
+            continue;
+        if (light.overLimit) {
             out << tr("Only the top %1 lights shine at the same time. This one gives no light here.")
                        .arg(drift::kMaxSceneLights);
+            break;
+        }
+        // The renderer's own news: written on its thread when a frame is drawn, announced by
+        // lightWarningsChanged.
+        const drift::ProceduralDiagnostics &diagnostics = drift::ProceduralDiagnostics::shared();
+        if (light.shadowOverLimit) {
+            out << tr("This device draws shadows for the top %1 lights. This one shines without a shadow.")
+                       .arg(drift::kMaxSceneShadows);
+        } else if (light.shadowSlot >= 0 && !diagnostics.sceneShadowsWarning().empty()) {
+            out << tr("This device could not draw the shadows of the scene lights, so this light shines without one.");
+        }
+        // The playhead moves the outliner through here every frame: skip the clip scan when no shader failed.
+        if (!diagnostics.hasSceneLightsWarning())
+            continue;
+        bool engineShaders = false;
+        for (const drift::Track &track : m_project.tracks()) {
+            for (const drift::Clip &clip : track.clips) {
+                if (!litAt(track, clip, timeUs))
+                    continue;
+                engineShaders = true;
+                if (clip.type != drift::ClipType::Procedural)
+                    continue;
+                const drift::ProceduralPackage package = proceduralForId(clip.procedural.packageId, m_project.id());
+                if (!diagnostics.sceneLightsWarning(package.sourceHash.toStdString()).empty())
+                    out << tr("The 3D scene \"%1\" is drawn without scene lights: this device could not compile its "
+                              "shader with them.")
+                               .arg(clip.name.isEmpty() ? clip.procedural.packageId : clip.name);
+            }
+        }
+        if (engineShaders && !diagnostics.sceneLightsWarning(drift::ProceduralDiagnostics::kEngineShaders).empty())
+            out << tr("Some clips under this light are drawn without scene lights: this device could not compile "
+                      "their shader with them.");
     }
     return out;
+}
+
+QString AppController::lightShadowHint(int trackIndex, int clipIndex, double atSeconds) const
+{
+    const drift::TimeUs timeUs = atSeconds < 0.0 ? m_playheadUs : drift::secondsToUs(atSeconds);
+    for (const drift::ActiveSceneLight &light : drift::activeSceneLights(m_project.tracks(), timeUs)) {
+        if (light.track != trackIndex || light.clip != clipIndex)
+            continue;
+        if (light.shadowSlot < 0)
+            return {};
+        // A shadow needs something to fall on: it is only in question where lit clips overlap.
+        int lit = 0;
+        int stackedByTrack = 0;
+        for (const drift::Track &track : m_project.tracks()) {
+            for (const drift::Clip &clip : track.clips) {
+                if (!litAt(track, clip, timeUs))
+                    continue;
+                ++lit;
+                if (castsShadowOnOthers(clip) && clip.layer3d && !clip.depthOcclude)
+                    ++stackedByTrack;
+            }
+        }
+        if (lit < 2 || stackedByTrack == 0)
+            return {};
+        return tr("%n clip(s) that cast a shadow have \"Occlude by depth\" off. They are drawn in track order, so a "
+                  "shadow can look wrong where they overlap other clips.",
+                  nullptr, stackedByTrack);
+    }
+    return {};
 }
 
 QStringList AppController::clipsIgnoringLight(int trackIndex, int clipIndex) const
@@ -294,4 +391,18 @@ void AppController::setClipSceneLighting(int trackIndex, int clipIndex, const QS
     pushProjectEdit(before, tr("Scene lights"));
     finishEdit(next == drift::SceneLighting::Off ? tr("Clip ignores the scene lights")
                                                  : tr("Clip takes the scene lights"));
+}
+
+void AppController::setClipCastShadow(int trackIndex, int clipIndex, bool enabled)
+{
+    if (!isValidClipIndex(trackIndex, clipIndex))
+        return;
+    drift::Clip &clip = m_project.tracks()[trackIndex].clips[clipIndex];
+    if (!drift::takesSceneLights(clip) || (clip.type == drift::ClipType::Model3d && isSplatSourcePath(clip.model3d.path))
+        || clip.castShadow == enabled)
+        return;
+    const drift::Project before = m_project;
+    clip.castShadow = enabled;
+    pushProjectEdit(before, tr("Casts shadow"));
+    finishEdit(enabled ? tr("Clip casts a shadow") : tr("Clip casts no shadow"));
 }
