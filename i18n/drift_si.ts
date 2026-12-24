@@ -408,6 +408,14 @@
         <translation>කොටු, කව සහ රේඛා</translation>
     </message>
     <message>
+        <source>3D scene</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Animated 3D backgrounds from templates</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Effect templates</source>
         <translation>ප්‍රයෝග ආකෘති</translation>
     </message>
@@ -643,6 +651,14 @@
         <translation>පෙළ විලාසය</translation>
     </message>
     <message>
+        <source>3D scene</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Replace</source>
+        <translation type="unfinished">ප්‍රතිස්ථාපනය කරන්න</translation>
+    </message>
+    <message>
         <source>Subtitles</source>
         <translation>උපසිරැසි</translation>
     </message>
@@ -661,10 +677,6 @@
     <message>
         <source>3D Model</source>
         <translation>3D ආකෘතිය</translation>
-    </message>
-    <message>
-        <source>Lighting</source>
-        <translation type="unfinished">ආලෝකකරණය</translation>
     </message>
     <message numerus="yes">
         <source>%n clip(s) selected</source>
@@ -957,7 +969,7 @@
         <translation>3D ආකෘතිය</translation>
     </message>
     <message>
-        <source>Scene lights</source>
+        <source>3D scene</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -5619,6 +5631,10 @@
         <translation>පෙරදසුනට එක් කරන්න</translation>
     </message>
     <message>
+        <source>Focus distance</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Place light at view</source>
         <translation type="unfinished"></translation>
     </message>
@@ -7344,6 +7360,10 @@
         <translation>උත්පාදක (Generators)</translation>
     </message>
     <message>
+        <source>3D scenes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Scenes</source>
         <translation>දර්ශන</translation>
     </message>
@@ -7398,6 +7418,10 @@
     <message>
         <source>Solid colours, gradients, noise, test patterns, countdowns and particle effects.</source>
         <translation>තනි වර්ණ, අනුක්‍රමණ, ඝෝෂාව, පරීක්ෂණ රටා, ගණන්කිරීම් සහ අංශු ප්‍රයෝග.</translation>
+    </message>
+    <message>
+        <source>Animated 3D backgrounds and shapes, ready to adjust.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Find the cuts in a long clip so you can jump to each scene.</source>
@@ -9402,6 +9426,13 @@
     <message>
         <source>Select this camera and look through it</source>
         <translation>මෙම කැමරාව තෝරා ඒ හරහා බලන්න</translation>
+    </message>
+</context>
+<context>
+    <name>CameraFocusOverlay</name>
+    <message>
+        <source>Focus distance</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -23585,6 +23616,18 @@ If playback stutters, try another.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Replace…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Pick a ready-made 3D scene for this clip</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Replace 3D scene</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>3D scene seed</source>
         <translation type="unfinished"></translation>
     </message>
@@ -26986,6 +27029,14 @@ If playback stutters, try another.</source>
         <translation type="unfinished">Seed</translation>
     </message>
     <message>
+        <source>Canvas</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The size of the video frame in pixels, to fit a scene to it</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Rings</source>
         <translation type="unfinished"></translation>
     </message>
@@ -27207,6 +27258,14 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Only parts without a material</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Ink outline</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Draws an ink line around closed shapes. Goes after Set material</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -28105,7 +28164,7 @@ If playback stutters, try another.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Or start a new one and build it from nodes.</source>
+        <source>Or start a new one: build it from nodes, or change a ready-made scene.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -28114,6 +28173,10 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>New script</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Browse templates</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -28414,6 +28477,217 @@ If playback stutters, try another.</source>
     </message>
     <message>
         <source>Editing this project&apos;s copy. The one in your library is unchanged.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>SceneTemplateCard</name>
+    <message>
+        <source>Your library</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Adjustable: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>SceneTemplateController</name>
+    <message>
+        <source>Backgrounds</source>
+        <translation type="unfinished">පසුබිම්</translation>
+    </message>
+    <message>
+        <source>Motion</source>
+        <translation type="unfinished">චලනය (Motion)</translation>
+    </message>
+    <message>
+        <source>Accents</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Your library</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>SceneTemplateService</name>
+    <message>
+        <source>There is no 3D scene template &quot;%1&quot;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The open 3D scene could not be saved</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>unknown param &quot;%1&quot;</source>
+        <translation type="unfinished">නොදන්නා පරාමිතිය “%1”</translation>
+    </message>
+    <message>
+        <source>The clip is not a 3D scene</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>SceneTemplates</name>
+    <message>
+        <source>Studio stage</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A curved backdrop and a turning pedestal under a key light. Put a 3D text clip or a model above it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Backdrop color</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Pedestal color</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Turn speed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Key light</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Environment light</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Kinetic grid</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A wall of cubes moving in a wave with a two-color gradient, for titles and intros.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Color A</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Color B</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Wave height</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Wave speed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cube size</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Neon ring</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A spinning ring of glowing dots on a transparent background, for loaders and logo frames.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Glow color</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Count</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Radius</source>
+        <translation type="unfinished">අරය</translation>
+    </message>
+    <message>
+        <source>Spin speed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Glow</source>
+        <translation type="unfinished">දීප්තිය (Glow)</translation>
+    </message>
+    <message>
+        <source>Toon float</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cartoon balls, cubes and rings with ink outlines, drifting slowly.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Color 1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Color 2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Color 3</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Outline width</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Drift speed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Retro horizon</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A neon wireframe landscape rolling towards the viewer under a glowing sun.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Grid color</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sun color</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Hills</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Speed</source>
+        <translation type="unfinished">වේගය</translation>
+    </message>
+</context>
+<context>
+    <name>SceneTemplatesTab</name>
+    <message>
+        <source>Search 3D scenes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Replacing “%1”</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation type="unfinished">අවලංගු කරන්න</translation>
+    </message>
+    <message>
+        <source>No 3D scenes match “%1”.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save a scene to your library in the scene maker to see it here.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -42240,6 +42514,10 @@ If playback stutters, try another.</source>
     <message>
         <source>Shapes</source>
         <translation>හැඩතල</translation>
+    </message>
+    <message>
+        <source>3D scenes</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Masks</source>
