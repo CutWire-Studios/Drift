@@ -745,7 +745,8 @@ void AppController::moveAdjustmentToLane(int fromTrack, int fromClip, int parent
         return;
     const drift::Clip &source = m_project.tracks().at(fromTrack).clips.at(fromClip);
     if (source.type != drift::ClipType::Adjustment
-        || source.adjustmentKind == drift::AdjustmentKind::Transform || drift::isLightClip(source))
+        || source.adjustmentKind == drift::AdjustmentKind::Transform || drift::isLightClip(source)
+        || drift::isEnvironmentClip(source))
         return;
     if (parentTrackIndex < 0 || parentTrackIndex >= m_project.tracks().size())
         return;
@@ -802,7 +803,8 @@ void AppController::moveAdjustmentToOwnTrack(int fromTrack, int fromClip, double
     if (m_project.tracks().at(fromTrack).clips.at(fromClip).type != drift::ClipType::Adjustment
         || m_project.tracks().at(fromTrack).clips.at(fromClip).adjustmentKind
                == drift::AdjustmentKind::Transform
-        || drift::isLightClip(m_project.tracks().at(fromTrack).clips.at(fromClip)))
+        || drift::isLightClip(m_project.tracks().at(fromTrack).clips.at(fromClip))
+        || drift::isEnvironmentClip(m_project.tracks().at(fromTrack).clips.at(fromClip)))
         return;
 
     const drift::Project before = m_project;

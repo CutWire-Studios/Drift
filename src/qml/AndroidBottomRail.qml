@@ -83,6 +83,7 @@ Item {
             case "transform": return [transform, animation, details]
             case "camera": return [tool("camera", qsTr("Camera"), Theme.icons.video), details]
             case "light": return [tool("light", qsTr("Light"), Theme.icons.sun), details]
+            case "environment": return [tool("environment", qsTr("Environment"), Theme.icons.orbit), details]
             }
             return [details]
         }

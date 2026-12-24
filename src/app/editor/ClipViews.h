@@ -391,6 +391,7 @@ struct ClipView
     Q_PROPERTY(bool aimAtTarget MEMBER aimAtTarget FINAL)
     Q_PROPERTY(QString sceneLighting MEMBER sceneLighting FINAL)
     Q_PROPERTY(ClipLightView light MEMBER light FINAL)
+    Q_PROPERTY(ClipEnvironmentView environment MEMBER environment FINAL)
     Q_PROPERTY(bool flipV MEMBER flipV FINAL)
     Q_PROPERTY(int rotationCorrection MEMBER rotationCorrection FINAL)
     Q_PROPERTY(int orientation MEMBER orientation FINAL)
@@ -492,6 +493,7 @@ public:
     // "off", "add" or "replace" on a clip scene lights can reach, else empty.
     QString sceneLighting;
     ClipLightView light; // a Light clip only
+    ClipEnvironmentView environment; // an Environment clip only
     bool flipV = false;
     int rotationCorrection = 0;
     int orientation = 0;

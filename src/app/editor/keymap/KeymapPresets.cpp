@@ -138,6 +138,7 @@ QHash<QString, QStringList> driftChords()
         {QStringLiteral("addAdjustmentLayer"), {}},
         {QStringLiteral("addCamera"), {}},
         {QStringLiteral("addLight"), {}},
+        {QStringLiteral("addEnvironment"), {}},
         {QStringLiteral("addText"), {}},
         {QStringLiteral("replaceClip"), {}},
         {QStringLiteral("moveToOwnTrack"), {}},

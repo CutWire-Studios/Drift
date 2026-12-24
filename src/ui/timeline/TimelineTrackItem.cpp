@@ -1459,6 +1459,7 @@ void TimelineTrackItem::appendClip(int index, const QRectF &baseRect, bool selec
                    : row.adjustmentKind == QLatin1String("mask")       ? tr("Mask")
                    : row.adjustmentKind == QLatin1String("transform")  ? tr("Transform")
                    : row.adjustmentKind == QLatin1String("light")      ? tr("Light")
+                   : row.adjustmentKind == QLatin1String("environment") ? tr("Environment")
                                                                        : tr("Adjustment");
         }
         if (row.adjustmentKind == QLatin1String("transform") && !s.spanToolTip.isEmpty())

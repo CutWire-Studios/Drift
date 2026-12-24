@@ -153,6 +153,8 @@ PanelFrame {
           needs: ["adj:camera"], opens: "adj:camera" },
         { id: "light", label: qsTr("Light"), icon: Theme.icons.sun, group: 1, body: qsTr("Aim and colour a light for the 3D clips."),
           needs: ["adj:light"], opens: "adj:light" },
+        { id: "environment", label: qsTr("Environment"), icon: Theme.icons.orbit, group: 1, body: qsTr("Choose what surrounds the 3D clips and lights them."),
+          needs: ["adj:environment"], opens: "adj:environment" },
         { id: "stabilize", label: qsTr("Stabilization"), icon: Theme.icons.locateFixed, group: 1, body: qsTr("Smooth out shaky handheld footage."),
           needs: ["stabilizable"] },
         { id: "animation", label: qsTr("Animation"), icon: Theme.icons.sparkles, group: 1, body: qsTr("Add intro, outro and looping motion."), needs: ["animatable"] },
@@ -571,6 +573,12 @@ PanelFrame {
                     active: root.currentTabId === "light"
                     visible: active
                     sourceComponent: Component { LightInspector { width: tabColumn.width } }
+                }
+
+                Loader {
+                    active: root.currentTabId === "environment"
+                    visible: active
+                    sourceComponent: Component { EnvironmentInspector { width: tabColumn.width } }
                 }
 
                 Loader {

@@ -31,27 +31,58 @@ bool AppController::hasVisualTrack() const
     return std::any_of(m_project.tracks().cbegin(), m_project.tracks().cend(), drift::isTransformableTrack);
 }
 
-QString AppController::addLight(double atSeconds, double durationSeconds)
+bool AppController::isEnvironmentAt(int trackIndex, int clipIndex) const
+{
+    return isValidClipIndex(trackIndex, clipIndex)
+           && drift::isEnvironmentClip(m_project.tracks().at(trackIndex).clips.at(clipIndex));
+}
+
+QString AppController::placeOnLightTrack(drift::Clip clip, double atSeconds, double durationSeconds,
+                                         const QString &undoText, const QString &message)
 {
     const drift::Project before = m_project;
     m_project.ensureTrackIds();
     // Without a start the light covers the whole sequence, so it lights every shot. Past the end, or on
     // an empty timeline, it still gets a usable length.
-    const drift::TimeUs start = atSeconds < 0.0 ? 0 : drift::secondsToUs(atSeconds);
-    const drift::TimeUs rest = m_project.durationUs() - start;
-    const drift::TimeUs span = durationSeconds > 0.0 ? drift::secondsToUs(durationSeconds)
-                               : rest > 0            ? rest
-                                                     : drift::imageClipDurationUs();
+    clip.timelineStart = atSeconds < 0.0 ? 0 : drift::secondsToUs(atSeconds);
+    const drift::TimeUs rest = m_project.durationUs() - clip.timelineStart;
+    clip.timelineDuration = durationSeconds > 0.0 ? drift::secondsToUs(durationSeconds)
+                            : rest > 0            ? rest
+                                                  : drift::imageClipDurationUs();
+    clip.srcOut = clip.timelineDuration;
     // Lights add up, so each gets a track of its own.
     const int index = drift::insertLightTrack(m_project.tracks());
     if (m_selectedTransitionTrack >= 0)
         ++m_selectedTransitionTrack;
-    const drift::Clip clip = drift::makeLightClip(start, span);
     m_project.tracks()[index].clips.append(clip);
-    pushProjectEdit(before, tr("Add light"));
-    finishEdit(tr("Light added"));
+    pushProjectEdit(before, undoText);
+    finishEdit(message);
     selectClipById(clip.id);
     return clip.id;
+}
+
+QString AppController::addLight(double atSeconds, double durationSeconds)
+{
+    return placeOnLightTrack(drift::makeLightClip(0, 0), atSeconds, durationSeconds, tr("Add light"), tr("Light added"));
+}
+
+QString AppController::addEnvironment(double atSeconds, double durationSeconds)
+{
+    return placeOnLightTrack(drift::makeEnvironmentClip(0, 0), atSeconds, durationSeconds, tr("Add environment"),
+                             tr("Environment added"));
+}
+
+bool AppController::setEnvironmentRig(int trackIndex, int clipIndex, const QString &rig)
+{
+    const std::optional<drift::EnvironmentRig> next = drift::environmentRigFromString(rig);
+    if (!next || *next == drift::EnvironmentRig::File || !isEnvironmentAt(trackIndex, clipIndex)
+        || m_project.tracks().at(trackIndex).clips.at(clipIndex).light.rig == *next)
+        return false;
+    const drift::Project before = m_project;
+    m_project.tracks()[trackIndex].clips[clipIndex].light.rig = *next;
+    pushProjectEdit(before, tr("Environment rig"));
+    finishEdit(tr("Environment updated"));
+    return true;
 }
 
 bool AppController::setLight(int trackIndex, int clipIndex, const LightPatch &patch, const QString &undoText)
@@ -232,13 +263,19 @@ QStringList AppController::lightWarnings(int trackIndex, int clipIndex, double a
             out << tr("Only the top %1 lights shine at the same time. This one gives no light here.")
                        .arg(drift::kMaxSceneLights);
     }
+    if (isEnvironmentAt(trackIndex, clipIndex)) {
+        const drift::Track &track = m_project.tracks().at(trackIndex);
+        const bool on = !track.hidden && track.clips.at(clipIndex).activeAt(timeUs);
+        if (on && drift::activeEnvironment(m_project.tracks(), timeUs) != drift::ActiveEnvironment{trackIndex, clipIndex})
+            out << tr("Only the topmost environment counts. This one does nothing here.");
+    }
     return out;
 }
 
 QStringList AppController::clipsIgnoringLight(int trackIndex, int clipIndex) const
 {
     QStringList out;
-    if (!isLightAt(trackIndex, clipIndex))
+    if (!isLightAt(trackIndex, clipIndex) && !isEnvironmentAt(trackIndex, clipIndex))
         return out;
     const drift::Clip &light = m_project.tracks().at(trackIndex).clips.at(clipIndex);
     for (const drift::Track &track : m_project.tracks()) {
@@ -252,7 +289,7 @@ QStringList AppController::clipsIgnoringLight(int trackIndex, int clipIndex) con
 
 void AppController::lightIgnoringClips(int trackIndex, int clipIndex)
 {
-    if (!isLightAt(trackIndex, clipIndex))
+    if (!isLightAt(trackIndex, clipIndex) && !isEnvironmentAt(trackIndex, clipIndex))
         return;
     const drift::Project before = m_project;
     const drift::Clip light = m_project.tracks().at(trackIndex).clips.at(clipIndex);

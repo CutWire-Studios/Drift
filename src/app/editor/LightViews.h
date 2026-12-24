@@ -24,6 +24,20 @@ public:
     bool operator==(const ClipLightView &) const = default;
 };
 
+// The payload of an Environment clip: rig is "even", "studio", "threePoint" or "sunset".
+struct ClipEnvironmentView
+{
+    Q_GADGET
+    Q_PROPERTY(QString rig MEMBER rig FINAL)
+    Q_PROPERTY(drift::KeyframeTrackView intensity MEMBER intensity FINAL)
+    Q_PROPERTY(drift::KeyframeTrackView rotation MEMBER rotation FINAL)
+public:
+    QString rig;
+    drift::KeyframeTrackView intensity;
+    drift::KeyframeTrackView rotation;
+    bool operator==(const ClipEnvironmentView &) const = default;
+};
+
 // A clip under the playhead that a light can be aimed at.
 struct LightAimTarget
 {

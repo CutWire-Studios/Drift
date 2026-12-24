@@ -465,7 +465,8 @@ double AppController::propertyBaseValue(int trackIndex, int clipIndex, const QSt
         || prop == QLatin1String("opacity") || prop == QLatin1String("volume"))
         return 1.0;
     if (prop == QLatin1String("rotation") || prop == QLatin1String("rotationX")
-        || prop == QLatin1String("rotationY") || prop == QLatin1String("z")) {
+        || prop == QLatin1String("rotationY") || prop == QLatin1String("z")
+        || prop == QLatin1String("environmentRotation")) {
         return 0.0;
     }
     if (prop == QLatin1String("perspective"))
@@ -677,6 +678,7 @@ QStringList AppController::clipAnimatedProperties(int trackIndex, int clipIndex)
         QStringLiteral("anchorX"), QStringLiteral("anchorY"), QStringLiteral("anchorZ"),
         QStringLiteral("opacity"), QStringLiteral("volume"),
         QStringLiteral("lightIntensity"), QStringLiteral("lightRange"), QStringLiteral("lightCone"),
+        QStringLiteral("environmentRotation"),
     };
     for (const QString &prop : transformProps) {
         const drift::KeyframeTrack<double> *kt = keyframeTrackForProp(clip, prop);

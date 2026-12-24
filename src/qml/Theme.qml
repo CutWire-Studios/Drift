@@ -604,6 +604,7 @@ QtObject {
         final readonly property string externalLink: "external-link"
         final readonly property string moon: "moon"
         final readonly property string sun: "sun"
+        final readonly property string orbit: "orbit"
         final readonly property string grid: "grid-3x3"
         // The media bin's grid toggle; grid-3x3 above still marks the layout
         // pickers and the preview overlay's guide grid.

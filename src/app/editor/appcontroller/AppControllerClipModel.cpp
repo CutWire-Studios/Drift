@@ -131,6 +131,9 @@ QStringList inspectorCaps(const drift::Clip &clip, drift::TrackType trackType)
         case drift::AdjustmentKind::Light:
             caps << QStringLiteral("adj:light");
             break;
+        case drift::AdjustmentKind::Environment:
+            caps << QStringLiteral("adj:environment");
+            break;
         }
         return caps;
     }
@@ -581,7 +584,8 @@ QString normalizeKeyframeProp(const QString &prop)
         QStringLiteral("positionX"), QStringLiteral("positionY"), QStringLiteral("scaleX"),
         QStringLiteral("scaleY"),    QStringLiteral("rotationX"), QStringLiteral("rotationY"),
         QStringLiteral("anchorX"),   QStringLiteral("anchorY"),   QStringLiteral("anchorZ"),
-        QStringLiteral("lightIntensity"), QStringLiteral("lightRange"), QStringLiteral("lightCone")};
+        QStringLiteral("lightIntensity"), QStringLiteral("lightRange"), QStringLiteral("lightCone"),
+        QStringLiteral("environmentRotation")};
     for (const QString &name : camelCase) {
         if (trimmed.compare(name, Qt::CaseInsensitive) == 0)
             return name;
@@ -1184,6 +1188,11 @@ ClipView AppController::clipToView(const drift::Clip &clip, const drift::Clip *v
                       keyframeTrackToView(clip.light.range, clip.timelineStart),
                       keyframeTrackToView(clip.light.cone, clip.timelineStart)};
     }
+    if (drift::isEnvironmentClip(clip)) {
+        view.environment = {drift::environmentRigToString(clip.light.rig),
+                            keyframeTrackToView(clip.light.intensity, clip.timelineStart),
+                            keyframeTrackToView(clip.light.rotation, clip.timelineStart)};
+    }
     view.flipV = clip.flipV;
     // Discrete lossless orientation fix, distinct from the free "rotation" keyframe track.
     // "orientation" is the absolute result (what the inspector shows), the correction is what is
@@ -1368,6 +1377,8 @@ QVariantMap clipViewToVariant(const ClipView &view)
         m.remove(QLatin1String(key));
     if (view.light.type.isEmpty())
         m.remove(QStringLiteral("light"));
+    if (view.environment.rig.isEmpty())
+        m.remove(QStringLiteral("environment"));
     if (view.sceneLighting.isEmpty())
         m.remove(QStringLiteral("sceneLighting"));
     if (view.kind == QLatin1String("vector"))

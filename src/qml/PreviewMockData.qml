@@ -11,12 +11,13 @@ QtObject {
     property bool subtitles: false
 
     // Each adds one clip of that kind after the media clips and selects it, so the last enabled flag
-    // wins the selection: vector, then procedural, then model3d, then camera, then light.
+    // wins the selection: vector, then procedural, then model3d, then camera, then light, then environment.
     property bool vector: false
     property bool procedural: false
     property bool model3d: false
     property bool camera: false
     property bool light: false
+    property bool environment: false
     // A new node-graph 3D scene, opened once a scene graph panel watches.
     property bool sceneGraph: false
 
@@ -74,6 +75,8 @@ QtObject {
             EditorState.addCameraClip(0, 4)
         if (root.light)
             EditorState.addLight()
+        if (root.environment)
+            EditorState.addEnvironment()
         if (root.sceneGraph)
             SceneGraph.newScene()
         root._placed = true

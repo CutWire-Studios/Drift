@@ -171,6 +171,7 @@ private slots:
     void lightsMoveInsideTheirTransformLayer();
     void lightsAimAndPlaceAtView();
     void lightsOverTheLimitWarn();
+    void environmentClipsAreEditedAsEnvironments();
     void pasteAttributesCopiesSceneLighting();
     void unsafeProjectIdStaysInItsFolders();
     void bakeFingerprintTracksRangeEdits();
@@ -21293,6 +21294,12 @@ void EditorStateTest::bakeFingerprintTracksSceneLights()
     QVERIFY(lit != unlit);
     project.tracks()[lights].clips[0].light.color = Qt::red;
     QVERIFY(drift::bakeFingerprint(project, 0, 60) != lit);
+    const QByteArray red = drift::bakeFingerprint(project, 0, 60);
+    project.tracks()[lights].clips[0].adjustmentKind = drift::AdjustmentKind::Environment;
+    const QByteArray studio = drift::bakeFingerprint(project, 0, 60);
+    QVERIFY(studio != red);
+    project.tracks()[lights].clips[0].light.rig = drift::EnvironmentRig::Sunset;
+    QVERIFY(drift::bakeFingerprint(project, 0, 60) != studio);
     // Out of its reach nothing changes.
     drift::Project without = project;
     without.tracks().removeAt(lights);
@@ -21525,6 +21532,69 @@ void EditorStateTest::lightIgnoringClipsIsOneUndoStep()
     state.setClipSceneLighting(2, 2, QStringLiteral("add"));
     QCOMPARE(clipById(state, QStringLiteral("flat")).sceneLighting, drift::SceneLighting::Off);
     QVERIFY(state.clipAt(2, 2).sceneLighting.isEmpty());
+}
+
+void EditorStateTest::environmentClipsAreEditedAsEnvironments()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    setUpUnlitModel(state);
+    const qsizetype depth = state.undoHistory().size();
+    const QString id = state.addEnvironment();
+    QCOMPARE(state.undoHistory().size(), depth + 1);
+    QVERIFY(state.project()->tracks().at(0).isLightLayer());
+    const auto clip = [&]() -> const drift::Clip & { return state.project()->tracks().at(0).clips.at(0); };
+    QCOMPARE(clip().id, id);
+    QCOMPARE(clip().timelineDuration, state.project()->durationUs());
+    QCOMPARE(state.selectedClipData().id, id);
+    const ClipView view = state.clipAt(0, 0);
+    QCOMPARE(view.environment.rig, QStringLiteral("studio"));
+    QVERIFY(view.light.type.isEmpty());
+    const QStringList caps = state.selectedClipData().caps;
+    QVERIFY(caps.contains(QStringLiteral("adj:environment")) && !caps.contains(QStringLiteral("adj:light")));
+    QCOMPARE(state.propertyValueAt(0, 0, QStringLiteral("lightIntensity"), 0.0, -1.0), 1.0);
+    QCOMPARE(state.propertyValueAt(0, 0, QStringLiteral("environmentRotation"), 0.0, -1.0), 0.0);
+
+    QVERIFY(state.setEnvironmentRig(0, 0, QStringLiteral("sunset")));
+    QCOMPARE(state.clipAt(0, 0).environment.rig, QStringLiteral("sunset"));
+    QCOMPARE(state.undoHistory().size(), depth + 2);
+    QVERIFY(!state.setEnvironmentRig(0, 0, QStringLiteral("sunset")));
+    QVERIFY(!state.setEnvironmentRig(0, 0, QStringLiteral("moon")));
+    QVERIFY(!state.setEnvironmentRig(1, 0, QStringLiteral("even"))); // the model
+    QCOMPARE(state.undoHistory().size(), depth + 2);
+    state.undo();
+    QCOMPARE(clip().light.rig, drift::EnvironmentRig::Studio);
+
+    state.setClipKeyframe(0, 0, QStringLiteral("environmentRotation"), 0.0, 0.0);
+    state.setClipKeyframe(0, 0, QStringLiteral("environmentRotation"), 2.0, 90.0);
+    QCOMPARE(state.propertyValueAt(0, 0, QStringLiteral("environmentRotation"), 1.0, -1.0), 45.0);
+    QCOMPARE(state.clipAnimatedProperties(0, 0), QStringList{QStringLiteral("environmentRotation")});
+    QCOMPARE(state.clipAt(0, 0).environment.rotation.points.size(), 2);
+
+    // The model ignores it until told otherwise, in one step.
+    QCOMPARE(state.clipsIgnoringLight(0, 0).size(), 1);
+    state.lightIgnoringClips(0, 0);
+    QVERIFY(state.clipsIgnoringLight(0, 0).isEmpty());
+
+    // Only the topmost one counts, and the covered one says so while it is on.
+    QVERIFY(state.lightWarnings(0, 0, 0.5).isEmpty());
+    state.addEnvironment(0.0, 1.0);
+    QVERIFY(state.lightWarnings(0, 0, 0.5).isEmpty());
+    QCOMPARE(state.lightWarnings(1, 0, 0.5).size(), 1);
+    QVERIFY(state.lightWarnings(1, 0, 1.5).isEmpty());
+
+    // It has no transform to blur, nest or drag, and a copy pasted over it gets a track of its own.
+    state.setClipMotionBlur(0, 0, true, 180.0, QStringLiteral("auto"));
+    QVERIFY(!clip().motionBlur.enabled);
+    PreviewController &preview = *state.preview();
+    QVERIFY(preview.lightBoxes(0).isEmpty());
+    state.selectClip(0, 0);
+    state.copySelection();
+    state.setPlayheadSeconds(0.5);
+    const qsizetype tracks = state.project()->tracks().size();
+    state.pasteAtPlayhead();
+    QCOMPARE(state.project()->tracks().size(), tracks + 1);
+    QVERIFY(state.project()->tracks().at(0).isLightLayer() && drift::isEnvironmentClip(clip()));
 }
 
 void EditorStateTest::lightsArePickedAndDraggedInTheViewport()

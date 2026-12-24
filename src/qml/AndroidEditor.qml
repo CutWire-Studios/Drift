@@ -99,6 +99,8 @@ Item {
                     editLabel: qsTr("Camera"), showRangeBar: true, needsClip: true },
         "light": { url: "pages/AndroidLightPage.qml", title: qsTr("Light"),
                    editLabel: qsTr("Light"), showRangeBar: true, needsClip: true },
+        "environment": { url: "pages/AndroidEnvironmentPage.qml", title: qsTr("Environment"),
+                         editLabel: qsTr("Environment"), showRangeBar: true, needsClip: true },
         "maskEdit": { url: "pages/AndroidMaskEditPage.qml", title: qsTr("Mask"),
                       editLabel: qsTr("Mask"), showRangeBar: true, needsClip: true },
         "audioFxEdit": { url: "pages/AndroidAudioEffectsPage.qml", title: qsTr("Audio FX"),

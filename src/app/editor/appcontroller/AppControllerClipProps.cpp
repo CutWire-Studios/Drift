@@ -2596,7 +2596,8 @@ void AppController::setClipMotionBlur(int trackIndex, int clipIndex, bool enable
         || (clip.type == drift::ClipType::Adjustment
             && (clip.adjustmentKind == drift::AdjustmentKind::Camera
                 || clip.adjustmentKind == drift::AdjustmentKind::Transform
-                || clip.adjustmentKind == drift::AdjustmentKind::Light)))
+                || clip.adjustmentKind == drift::AdjustmentKind::Light
+                || clip.adjustmentKind == drift::AdjustmentKind::Environment)))
         return;
     drift::ClipMotionBlur next;
     next.enabled = enabled;

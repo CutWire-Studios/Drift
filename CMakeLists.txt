@@ -2655,6 +2655,7 @@ qt_add_qml_module(drift
         src/qml/components/properties/AutoZoomSection.qml
         src/qml/components/properties/CameraInspector.qml
         src/qml/components/properties/LightInspector.qml
+        src/qml/components/properties/EnvironmentInspector.qml
         src/qml/components/properties/SceneLightingRow.qml
         src/qml/components/properties/TransformLayerCard.qml
         src/qml/components/properties/ShapeCropSection.qml
@@ -3369,6 +3370,7 @@ qt_add_qml_module(drift
         src/qml/components/android/pages/AndroidPdfPage.qml
         src/qml/components/android/pages/AndroidCameraPage.qml
         src/qml/components/android/pages/AndroidLightPage.qml
+        src/qml/components/android/pages/AndroidEnvironmentPage.qml
         src/qml/components/android/pages/AndroidMaskEditPage.qml
         src/qml/components/android/pages/AndroidTransitionPage.qml
         src/qml/components/android/pages/AndroidAudioEffectsPage.qml

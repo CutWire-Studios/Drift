@@ -74,6 +74,7 @@ Item {
         case "transformLayer": EditorState.addTransformLayerForSelection(); break
         case "camera": EditorState.addCameraTrack(); break
         case "light": EditorState.addLight(); break
+        case "environment": EditorState.addEnvironment(); break
         case "saveFrame": ShellBridge.main.saveCurrentFrame(); break
         case "copyFrame": EditorState.copyCurrentFrame(); break
         }
@@ -91,6 +92,7 @@ Item {
                                      || EditorState.workAreaOutSeconds >= 0
         case "merge": return EditorState.mergeAvailable
         case "light":
+        case "environment":
             Reactive.dependsOn(EditorState.tracksRevision)
             return EditorState.hasVisualTrack()
         case "saveFrame":

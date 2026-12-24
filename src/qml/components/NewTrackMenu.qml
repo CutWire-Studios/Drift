@@ -28,12 +28,14 @@ Popup {
     // Adjustment tracks carry a kind, so they go through their own call rather than widening
     // addTrack()'s type whitelist with compound strings.
     function addTrackOfType(type) {
-        // The camera and light lanes carry a clip from the moment they are made — an empty one would
+        // The camera, light and environment lanes carry a clip from the moment they are made — an empty one would
         // frame or light nothing — so they go through their own calls rather than addTrack's bare lane.
         if (type === "camera")
             EditorState.addCameraTrack()
         else if (type === "light")
             EditorState.addLight()
+        else if (type === "environment")
+            EditorState.addEnvironment()
         else if (type.indexOf("adjustment:") === 0)
             EditorState.addAdjustmentTrack(type.substring("adjustment:".length))
         else
@@ -126,6 +128,7 @@ Popup {
           needsVisualTrack: true, oncePerSequence: true },
         // Lights add up, so there may be several.
         { type: "light", label: qsTr("Light"), icon: Theme.icons.sun, needsVisualTrack: true },
+        { type: "environment", label: qsTr("Environment"), icon: Theme.icons.orbit, needsVisualTrack: true },
     ]
 
     background: Rectangle {

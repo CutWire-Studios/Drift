@@ -1260,7 +1260,7 @@ void AppController::pasteAtPlayhead()
 
         int targetTrack = -1;
         // Lights add up, so one pasted over another goes on a track of its own.
-        const bool light = drift::isLightClip(clip);
+        const bool light = drift::isLightClip(clip) || drift::isEnvironmentClip(clip);
         for (int i = 0; i < m_project.tracks().size(); ++i) {
             const drift::Track &candidate = m_project.tracks().at(i);
             if (candidate.type == item.trackType && candidate.acceptsClip(clip)
@@ -1787,6 +1787,8 @@ void AppController::triggerAction(const QString &actionId)
         addCameraTrack();
     else if (actionId == QStringLiteral("addLight"))
         addLight();
+    else if (actionId == QStringLiteral("addEnvironment"))
+        addEnvironment();
     else if (actionId == QStringLiteral("addText"))
         addTextClip(QString(), -1);
     else if (actionId == QStringLiteral("recordVoiceover")) {

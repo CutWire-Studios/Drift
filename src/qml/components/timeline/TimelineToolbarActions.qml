@@ -85,6 +85,8 @@ QtObject {
                     body: qsTr("One viewpoint the whole timeline is seen through. Use it for pans and zooms.") },
         "light": { glyph: Theme.icons.sun, label: qsTr("Add light"), shortcut: "addLight",
                    body: qsTr("A light every 3D model, 3D text and 3D scene on the timeline can take.") },
+        "environment": { glyph: Theme.icons.orbit, label: qsTr("Add environment"), shortcut: "addEnvironment",
+                         body: qsTr("Light and reflections from all around for every 3D model, 3D text and 3D scene.") },
         "saveFrame": { glyph: Theme.icons.image, label: qsTr("Save current frame as PNG") },
         "copyFrame": { glyph: Theme.icons.copy, label: qsTr("Copy current frame") }
     })
@@ -96,7 +98,7 @@ QtObject {
     readonly property var defaultMenuItems: [
         "trimStart", "trimEnd", "separator", "copy", "paste", "duplicate", "separator",
         "bookmark", "markIn", "markOut", "loop", "clearWorkArea", "separator",
-        "merge", "freeze", "adjustmentLayer", "transformLayer", "camera", "light"
+        "merge", "freeze", "adjustmentLayer", "transformLayer", "camera", "light", "environment"
     ]
 
     // The stored layout, cleaned: unknown or repeated ids are dropped and any action missing
