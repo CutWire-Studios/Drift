@@ -23,6 +23,9 @@ QJsonObject acceptSceneCode(AppController *controller, const AcceptSceneCodeArgs
 // Ids of the open project's packages whose code the user has not allowed to run.
 QStringList waitingForPermission();
 QJsonObject add(AppController *controller, const AddProceduralArgs &args);
+QJsonObject templates(const ListSceneTemplatesArgs &args);
+QJsonObject addTemplate(AppController *controller, const AddSceneTemplateArgs &args);
+QJsonObject replaceTemplate(AppController *controller, const ReplaceSceneTemplateArgs &args, int track, int index);
 // `clip` is the clip the caller resolved from clip/track+index, or null to evaluate a package by id.
 QJsonObject evaluate(AppController *controller, const EvaluateProceduralArgs &args, const drift::Clip *clip);
 

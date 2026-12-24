@@ -6,6 +6,7 @@
 #include "app/mcp/protocol/McpJson.h"
 #include "app/procedural/ProceduralAuthoringService.h"
 #include "app/scenegraph/SceneGraphService.h"
+#include "app/scenegraph/SceneTemplateService.h"
 #include "core/edit/TimelineOps.h"
 #include "core/project/Project.h"
 #include "engine/packages/procedurals/ProceduralCatalog.h"
@@ -32,6 +33,20 @@ QString paramType(const EffectParamSpec &spec)
     if (spec.isInt())
         return QStringLiteral("int");
     return QStringLiteral("float");
+}
+
+QJsonArray paramsJson(const ProceduralPackage &pkg)
+{
+    QJsonArray params;
+    for (const EffectParamSpec &spec : pkg.parameters) {
+        params.append(QJsonObject{{QStringLiteral("key"), spec.key},
+                                  {QStringLiteral("label"), spec.label},
+                                  {QStringLiteral("type"), paramType(spec)},
+                                  {QStringLiteral("min"), spec.min},
+                                  {QStringLiteral("max"), spec.max},
+                                  {QStringLiteral("default"), QJsonValue::fromVariant(spec.defaultVariant())}});
+    }
+    return params;
 }
 
 QSize canvasOf(AppController *controller, std::optional<int> width, std::optional<int> height)
@@ -86,21 +101,12 @@ QJsonObject list()
 {
     QJsonArray rows;
     for (const ProceduralPackage &pkg : proceduralCatalog()) {
-        QJsonArray params;
-        for (const EffectParamSpec &spec : pkg.parameters) {
-            params.append(QJsonObject{{QStringLiteral("key"), spec.key},
-                                      {QStringLiteral("label"), spec.label},
-                                      {QStringLiteral("type"), paramType(spec)},
-                                      {QStringLiteral("min"), spec.min},
-                                      {QStringLiteral("max"), spec.max},
-                                      {QStringLiteral("default"), QJsonValue::fromVariant(spec.defaultVariant())}});
-        }
         QJsonObject row{{QStringLiteral("id"), pkg.id},
                         {QStringLiteral("name"), pkg.displayName},
                         {QStringLiteral("description"), pkg.description},
                         {QStringLiteral("category"), pkg.category},
                         {QStringLiteral("shaders"), QJsonArray::fromStringList(pkg.shaders.keys())},
-                        {QStringLiteral("params"), params}};
+                        {QStringLiteral("params"), paramsJson(pkg)}};
         if (ProceduralAuthoringService::isUserDir(pkg.packageDir)) {
             row.insert(QStringLiteral("user"), true);
             row.insert(QStringLiteral("scope"), ProceduralAuthoringService::isProjectDir(pkg.packageDir)
@@ -287,6 +293,54 @@ QJsonObject add(AppController *controller, const AddProceduralArgs &args)
     out.remove(QStringLiteral("error"));
     out.insert(QStringLiteral("n"), 1);
     return out;
+}
+
+QJsonObject templates(const ListSceneTemplatesArgs &args)
+{
+    QJsonArray rows;
+    for (const SceneTemplate &item : drift::scenegraph::sceneTemplates()) {
+        const ProceduralPackage &pkg = item.package;
+        if (!drift::scenegraph::matchesTemplate(item, args.query.value_or(QString()))
+            || (args.category && pkg.category != *args.category))
+            continue;
+        const QString source = item.source == SceneTemplate::Source::Library ? QStringLiteral("library")
+                               : item.source == SceneTemplate::Source::Addon ? QStringLiteral("addon")
+                                                                             : QStringLiteral("bundled");
+        rows.append(QJsonObject{{QStringLiteral("id"), pkg.id},
+                                {QStringLiteral("name"), pkg.displayName},
+                                {QStringLiteral("description"), pkg.description},
+                                {QStringLiteral("category"), pkg.category},
+                                {QStringLiteral("source"), source},
+                                {QStringLiteral("state"), ProceduralSceneFile::stateName(item.state)},
+                                {QStringLiteral("keywords"), QJsonArray::fromStringList(pkg.keywords)},
+                                {QStringLiteral("params"), paramsJson(pkg)}});
+    }
+    return ok({{QStringLiteral("templates"), rows}});
+}
+
+QJsonObject addTemplate(AppController *controller, const AddSceneTemplateArgs &args)
+{
+    drift::scenegraph::SceneTemplateOptions options;
+    options.track = args.track.value_or(-1);
+    options.at = args.at.value_or(-1.0);
+    options.duration = args.duration.value_or(0.0);
+    options.name = args.name.value_or(QString());
+    options.params = args.params.value_or(QVariantMap());
+    const auto added = drift::scenegraph::addTemplate(controller, args.template_, options);
+    if (!added.ok)
+        return err(added.code.toUtf8().constData(), added.message);
+    return ok({{QStringLiteral("package"), added.packageId},
+               {QStringLiteral("clip"), added.clipId},
+               {QStringLiteral("track"), added.track},
+               {QStringLiteral("index"), added.index}});
+}
+
+QJsonObject replaceTemplate(AppController *controller, const ReplaceSceneTemplateArgs &args, int track, int index)
+{
+    const auto replaced = drift::scenegraph::replaceWithTemplate(controller, track, index, args.template_);
+    if (!replaced.ok)
+        return err(replaced.code.toUtf8().constData(), replaced.message);
+    return ok({{QStringLiteral("package"), replaced.packageId}});
 }
 
 QJsonObject evaluate(AppController *controller, const EvaluateProceduralArgs &args, const drift::Clip *clip)

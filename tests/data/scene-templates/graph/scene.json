@@ -1,0 +1,22 @@
+{
+  "format": 1,
+  "lua": {"sha256": "0fa5b37478a59feb9d478e8e453407dd24379f1fc5d5368c67bb86015fafa5e1", "generator": 1},
+  "nodes": [
+    {"id": "ball", "type": "sphere", "x": 0, "y": 0, "inputs": {"radius": 150}},
+    {"id": "gold", "type": "pbr", "x": 0, "y": 220, "options": {"preset": "drift.gold"}},
+    {"id": "gold_ball", "type": "set_material", "x": 260, "y": 0},
+    {"id": "out", "type": "output", "x": 780, "y": 0},
+    {"id": "place", "type": "transform", "x": 520, "y": 0, "inputs": {"translate": [960, 540, 0]}},
+    {"id": "sky", "type": "environment", "x": 520, "y": 220}
+  ],
+  "links": [
+    {"from": "ball.geometry", "to": "gold_ball.geometry"},
+    {"from": "gold.material", "to": "gold_ball.material"},
+    {"from": "gold_ball.geometry", "to": "place.geometry"},
+    {"from": "place.geometry", "to": "out.geometry"},
+    {"from": "sky.environment", "to": "out.environment"}
+  ],
+  "exposed": [
+    {"key": "radius", "input": "ball.radius", "label": "Radius", "min": 10, "max": 500}
+  ]
+}

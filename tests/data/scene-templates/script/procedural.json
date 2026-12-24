@@ -1,0 +1,9 @@
+{
+  "id": "template.test_script",
+  "displayName": "Scripted box",
+  "category": "accents",
+  "order": 2,
+  "parameters": [
+    {"identifier": "size", "displayName": "Size", "type": "float", "minValue": 1, "maxValue": 1000, "defaultValue": 200}
+  ]
+}

@@ -205,6 +205,7 @@ ProceduralPackage ProceduralPackageLoader::loadPackage(const QString &packageDir
     pkg.description = root.description;
     pkg.category = GpuPackageParse::slugifyCategory(
         root.category.isEmpty() ? QStringLiteral("procedural") : root.category);
+    pkg.keywords = QStringList(root.keywords.cbegin(), root.keywords.cend());
     pkg.order = root.order;
 
     if (const auto features = GpuPackageParse::checkNextFeatures(root); !features)

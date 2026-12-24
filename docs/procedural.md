@@ -1437,6 +1437,8 @@ void main()
 
 ## MCP workflow
 
+The quickest start is a template: `list_scene_templates`, then `add_scene_template({template})` copies one into the project and places it.
+
 For a scene made of ordinary shapes, materials and lights the scene graph needs no Lua: `list_scene_nodes`, then `scene_graph_update` with `create` (see [Scenes made with the scene graph](#scenes-made-with-the-scene-graph)). To write the code yourself:
 
 1. `procedural_authoring_guide` returns this file, `list_material_presets` the built-in materials and presets with their values.

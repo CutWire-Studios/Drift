@@ -78,6 +78,31 @@ struct AddProceduralArgs
     std::optional<QString> name;
 };
 
+struct ListSceneTemplatesArgs
+{
+    std::optional<QString> query;
+    std::optional<QString> category;
+};
+
+struct AddSceneTemplateArgs
+{
+    // `template` is a C++ keyword.
+    QString template_;
+    std::optional<int> track;
+    std::optional<double> at;
+    std::optional<double> duration;
+    std::optional<QVariantMap> params;
+    std::optional<QString> name;
+};
+
+struct ReplaceSceneTemplateArgs
+{
+    std::optional<QString> clip;
+    std::optional<int> track;
+    std::optional<int> index;
+    QString template_;
+};
+
 struct EvaluateProceduralArgs
 {
     std::optional<QString> clip;

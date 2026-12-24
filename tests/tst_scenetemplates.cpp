@@ -1,0 +1,350 @@
+#include "app/bin/AssetLibrary.h"
+#include "app/editor/AppController.h"
+#include "app/editor/ProjectFileController.h"
+#include "app/procedural/ProceduralAuthoringService.h"
+#include "app/scenegraph/SceneDoc.h"
+#include "app/scenegraph/SceneGraphService.h"
+#include "app/scenegraph/SceneTemplateService.h"
+#include "core/project/Project.h"
+#include "engine/packages/procedurals/ProceduralCatalog.h"
+#include "engine/packages/procedurals/ProceduralSceneFile.h"
+#include "engine/packages/procedurals/SceneTemplateCatalog.h"
+#include "engine/project/ProjectBundle.h"
+#include "engine/project/ProjectDependencies.h"
+
+#include <QJsonDocument>
+#include <QSettings>
+#include <QStandardPaths>
+#include <QTemporaryDir>
+#include <QTranslator>
+#include <QtTest>
+
+using namespace drift::scenegraph;
+using drift::SceneTemplate;
+
+namespace {
+
+const QString kGraph = QStringLiteral("template.test_graph");
+const QString kScript = QStringLiteral("template.test_script");
+
+QByteArray readAll(const QString &path)
+{
+    QFile file(path);
+    return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+}
+
+SceneDoc documentOf(const QString &packageId)
+{
+    return parseScene(readAll(proceduralForId(packageId).packageDir + QStringLiteral("/scene.json"))).doc;
+}
+
+// "<text>" for text of the templates.
+class Marked : public QTranslator
+{
+public:
+    QString translate(const char *context, const char *text, const char *, int) const override
+    {
+        return qstrcmp(context, "SceneTemplates") == 0 ? QLatin1Char('<') + QString::fromUtf8(text) + QLatin1Char('>') : QString();
+    }
+    bool isEmpty() const override { return false; }
+};
+
+} // namespace
+
+class TestSceneTemplates : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void initTestCase();
+    void init();
+    void cleanupTestCase();
+
+    void scanLeavesBrokenOnesOut();
+    void search();
+    void graphIsCopied_data();
+    void graphIsCopied();
+    void scriptIsCopied();
+    void everyUseIsItsOwn();
+    void addIsOneStep();
+    void refusalsMakeNothing();
+    void replace();
+    void replaceKeepsANameOfTheUsers();
+    void textIsTranslated();
+    void libraryItems();
+    void projectOpensWithoutTheTemplate();
+
+private:
+    struct App
+    {
+        AssetLibrary assets;
+        AppController state{&assets};
+
+        drift::Clip clip(const SceneTemplateResult &at) const { return state.project()->tracks().at(at.track).clips.at(at.index); }
+        QStringList packages() const
+        {
+            return QDir(state.projectFile()->packagesRoot()).entryList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name);
+        }
+        int clipCount() const
+        {
+            int n = 0;
+            for (const drift::Track &track : state.project()->tracks())
+                n += int(track.clips.size());
+            return n;
+        }
+    };
+
+    static void wipeProfile();
+
+    static QString s_appData;
+    QTemporaryDir m_tmp;
+};
+
+QString TestSceneTemplates::s_appData;
+
+void TestSceneTemplates::initTestCase()
+{
+    QStandardPaths::setTestModeEnabled(true);
+    QCoreApplication::setOrganizationName(QStringLiteral("DriftTest"));
+    QCoreApplication::setApplicationName(QStringLiteral("tst_scenetemplates"));
+    s_appData = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+}
+
+void TestSceneTemplates::init()
+{
+    wipeProfile();
+    drift::reloadSceneTemplates({QStringLiteral(DRIFT_TEST_DATA_DIR "/scene-templates")});
+}
+
+void TestSceneTemplates::cleanupTestCase()
+{
+    wipeProfile();
+}
+
+void TestSceneTemplates::wipeProfile()
+{
+    QDir(s_appData).removeRecursively();
+    QSettings().clear();
+    reloadProceduralCatalog();
+}
+
+void TestSceneTemplates::scanLeavesBrokenOnesOut()
+{
+    const QList<SceneTemplate> all = sceneTemplates();
+    QCOMPARE(all.size(), 2);
+    QCOMPARE(all.at(0).package.id, kGraph);
+    QCOMPARE(all.at(0).state, ProceduralSceneFile::State::Graph);
+    QCOMPARE(all.at(0).source, SceneTemplate::Source::Bundled);
+    QCOMPARE(all.at(0).package.keywords, (QStringList{QStringLiteral("metal"), QStringLiteral("sphere")}));
+    QCOMPARE(QFileInfo(all.at(0).package.thumbnailPath).fileName(), QStringLiteral("card.png"));
+    QCOMPARE(all.at(1).package.id, kScript);
+    QCOMPARE(all.at(1).state, ProceduralSceneFile::State::Script);
+    // They are no packages a clip can use.
+    QVERIFY(!hasProcedural(kGraph));
+}
+
+void TestSceneTemplates::search()
+{
+    const SceneTemplate ball = sceneTemplates().first();
+    for (const char *query : {"", " BALL ", "metal", "background", "middle"})
+        QVERIFY2(matchesTemplate(ball, QLatin1String(query)), query);
+    QVERIFY(!matchesTemplate(ball, QStringLiteral("neon")));
+}
+
+void TestSceneTemplates::graphIsCopied_data()
+{
+    QTest::addColumn<QString>("root");
+    QTest::newRow("files") << QStringLiteral(DRIFT_TEST_DATA_DIR "/scene-templates");
+    QTest::newRow("resources") << QStringLiteral(":/packages/scene-templates");
+}
+
+void TestSceneTemplates::graphIsCopied()
+{
+    QFETCH(QString, root);
+    drift::reloadSceneTemplates({root});
+    App app;
+    const auto added = addTemplate(&app.state, kGraph, {.at = 2.0, .duration = 3.0, .params = {{QStringLiteral("radius"), 80.0}}});
+    QVERIFY2(added.ok, qPrintable(added.message));
+    QCOMPARE(added.packageId, QStringLiteral("user.test_graph"));
+    QVERIFY(app.state.projectFile()->hasUnsavedChanges());
+
+    const drift::ProceduralPackage package = proceduralForId(added.packageId);
+    QVERIFY(package.valid && !package.codeWithheld);
+    QCOMPARE(package.packageDir, app.state.projectFile()->packagesRoot() + QStringLiteral("/test_graph"));
+    QCOMPARE(package.displayName, QStringLiteral("Golden ball"));
+    QCOMPARE(package.category, QStringLiteral("backgrounds"));
+    QCOMPARE(QFileInfo(package.thumbnailPath).fileName(), QStringLiteral("card.png"));
+    QVERIFY(QFileInfo::exists(package.thumbnailPath));
+    // The script is made here and now, not taken from the template.
+    QVERIFY(package.luaSource.contains(QStringLiteral("scene:add")));
+    QCOMPARE(ProceduralSceneFile::state(package.packageDir), ProceduralSceneFile::State::Graph);
+    QCOMPARE(package.parameters.size(), 1);
+
+    const drift::Clip clip = app.clip(added);
+    QCOMPARE(clip.id, added.clipId);
+    QCOMPARE(clip.name, QStringLiteral("Golden ball"));
+    QCOMPARE(clip.procedural.packageId, added.packageId);
+    QCOMPARE(clip.procedural.parameters.value(QStringLiteral("radius")).toDouble(), 80.0);
+    QCOMPARE(clip.timelineStart, drift::secondsToUs(2.0));
+    QCOMPARE(clip.timelineDuration, drift::secondsToUs(3.0));
+
+    const auto ran = drift::ProceduralAuthoringService::evaluate({.packageId = added.packageId});
+    QVERIFY2(ran.ok, qPrintable(ran.errors.join(QLatin1Char('\n'))));
+    QCOMPARE(ran.meshes.size(), 1);
+    QVERIFY(app.state.sceneGraph()->open(added.packageId)->editable());
+}
+
+void TestSceneTemplates::scriptIsCopied()
+{
+    App app;
+    const auto added = addTemplate(&app.state, kScript, {.name = QStringLiteral("My box")});
+    QVERIFY2(added.ok, qPrintable(added.message));
+    const drift::ProceduralPackage package = proceduralForId(added.packageId);
+    QCOMPARE(package.luaSource.toUtf8(), readAll(QStringLiteral(DRIFT_TEST_DATA_DIR "/scene-templates/script/main.lua")));
+    QCOMPARE(ProceduralSceneFile::state(package.packageDir), ProceduralSceneFile::State::Script);
+    QCOMPARE(app.clip(added).name, QStringLiteral("My box"));
+    QCOMPARE(app.clip(added).procedural.parameters.value(QStringLiteral("size")).toDouble(), 200.0);
+}
+
+void TestSceneTemplates::everyUseIsItsOwn()
+{
+    App app;
+    const auto first = addTemplate(&app.state, kGraph);
+    const auto second = addTemplate(&app.state, kGraph);
+    QVERIFY(first.ok && second.ok);
+    QCOMPARE(second.packageId, QStringLiteral("user.test_graph2"));
+
+    SceneGraphSession *graph = app.state.sceneGraph()->open(first.packageId);
+    QVERIFY(graph);
+    SceneOp op;
+    op.kind = SceneOp::Kind::Set;
+    op.node = QStringLiteral("ball");
+    op.inputs.insert(QStringLiteral("segments"), 9);
+    QVERIFY(graph->apply({op}).ok());
+    // Using a template writes what is still pending in the open scene first.
+    QVERIFY(addTemplate(&app.state, kGraph).ok);
+    QCOMPARE(documentOf(first.packageId).node(QStringLiteral("ball"))->inputs.value(QStringLiteral("segments")).toInt(), 9);
+    QVERIFY(!documentOf(second.packageId).node(QStringLiteral("ball"))->inputs.contains(QStringLiteral("segments")));
+}
+
+void TestSceneTemplates::addIsOneStep()
+{
+    App app;
+    const auto added = addTemplate(&app.state, kGraph);
+    QVERIFY(added.ok);
+    QCOMPARE(app.clipCount(), 1);
+    app.state.undo();
+    QCOMPARE(app.clipCount(), 0);
+    // Redo needs it.
+    QVERIFY(hasProcedural(added.packageId));
+    app.state.redo();
+    QCOMPARE(app.clip(added).procedural.packageId, added.packageId);
+}
+
+void TestSceneTemplates::refusalsMakeNothing()
+{
+    App app;
+    QCOMPARE(addTemplate(&app.state, QStringLiteral("template.test_broken")).code, QStringLiteral("not_found"));
+    QCOMPARE(addTemplate(&app.state, kGraph, {.params = {{QStringLiteral("nope"), 1}}}).code, QStringLiteral("bad_args"));
+    QCOMPARE(replaceWithTemplate(&app.state, 0, 0, kGraph).code, QStringLiteral("bad_args"));
+    QVERIFY(app.packages().isEmpty());
+    QCOMPARE(app.clipCount(), 0);
+}
+
+void TestSceneTemplates::replace()
+{
+    App app;
+    const auto added = addTemplate(&app.state, kGraph, {.at = 1.0, .params = {{QStringLiteral("radius"), 80.0}}});
+    QVERIFY(added.ok);
+    const auto replaced = replaceWithTemplate(&app.state, added.track, added.index, kScript);
+    QVERIFY2(replaced.ok, qPrintable(replaced.message));
+    QCOMPARE(replaced.clipId, added.clipId);
+    const drift::Clip clip = app.clip(added);
+    QCOMPARE(clip.procedural.packageId, replaced.packageId);
+    QCOMPARE(clip.procedural.parameters.keys(), QStringList{QStringLiteral("size")});
+    QCOMPARE(clip.name, QStringLiteral("Scripted box"));
+    QCOMPARE(clip.timelineStart, drift::secondsToUs(1.0));
+    QVERIFY(hasProcedural(added.packageId));
+
+    app.state.undo();
+    QCOMPARE(app.clip(added).procedural.packageId, added.packageId);
+    QCOMPARE(app.clip(added).procedural.parameters.value(QStringLiteral("radius")).toDouble(), 80.0);
+    QCOMPARE(app.clip(added).name, QStringLiteral("Golden ball"));
+}
+
+void TestSceneTemplates::replaceKeepsANameOfTheUsers()
+{
+    App app;
+    const auto added = addTemplate(&app.state, kGraph, {.name = QStringLiteral("Intro")});
+    QVERIFY(added.ok);
+    QVERIFY(replaceWithTemplate(&app.state, added.track, added.index, kScript).ok);
+    QCOMPARE(app.clip(added).name, QStringLiteral("Intro"));
+}
+
+void TestSceneTemplates::textIsTranslated()
+{
+    Marked marked;
+    QVERIFY(QCoreApplication::installTranslator(&marked));
+    const auto cleanup = qScopeGuard([&] { QCoreApplication::removeTranslator(&marked); });
+    const drift::ProceduralPackage shown = sceneTemplates().first().package;
+    QCOMPARE(shown.displayName, QStringLiteral("<Golden ball>"));
+    QCOMPARE(shown.parameters.first().label, QStringLiteral("<Radius>"));
+
+    App app;
+    const auto added = addTemplate(&app.state, kGraph);
+    QVERIFY2(added.ok, qPrintable(added.message));
+    const drift::ProceduralPackage package = proceduralForId(added.packageId);
+    QCOMPARE(package.displayName, QStringLiteral("<Golden ball>"));
+    QCOMPARE(package.parameters.first().label, QStringLiteral("<Radius>"));
+    QCOMPARE(package.parameters.first().key, QStringLiteral("radius"));
+    QCOMPARE(documentOf(added.packageId).exposed.first().label, QStringLiteral("<Radius>"));
+}
+
+void TestSceneTemplates::libraryItems()
+{
+    App app;
+    const auto added = addTemplate(&app.state, kGraph);
+    QVERIFY(added.ok);
+    QCOMPARE(sceneTemplates().size(), 2);
+    QVERIFY(drift::ProceduralAuthoringService::saveToLibrary(added.packageId, false).ok);
+    const QList<SceneTemplate> all = sceneTemplates();
+    QCOMPARE(all.size(), 3);
+    QCOMPARE(all.last().source, SceneTemplate::Source::Library);
+    QCOMPARE(all.last().package.id, added.packageId);
+
+    // Used from another project it is a copy with an id of its own, not the shared package.
+    app.state.projectFile()->newProject(true);
+    const auto used = addTemplate(&app.state, added.packageId);
+    QVERIFY2(used.ok, qPrintable(used.message));
+    QCOMPARE(used.packageId, QStringLiteral("user.test_graph2"));
+    QCOMPARE(app.packages(), QStringList{QStringLiteral("test_graph2")});
+}
+
+void TestSceneTemplates::projectOpensWithoutTheTemplate()
+{
+    const QString path = m_tmp.filePath(QStringLiteral("used.drift"));
+    {
+        App app;
+        QVERIFY(addTemplate(&app.state, kGraph).ok);
+        drift::bundle::WriteRequest request;
+        request.projectId = app.state.project()->id();
+        request.document = QJsonDocument(app.state.project()->toJson()).toJson(QJsonDocument::Compact);
+        request.media = drift::bundle::collectMedia(*app.state.project(), false, app.state.projectFile()->packagesRoot());
+        QVERIFY(drift::bundle::write(path, request, {}).has_value());
+    }
+    wipeProfile();
+    drift::reloadSceneTemplates({m_tmp.path()});
+    QVERIFY(sceneTemplates().isEmpty());
+
+    App other;
+    other.state.projectFile()->loadProject(QUrl::fromLocalFile(path));
+    QTRY_VERIFY_WITH_TIMEOUT(!other.state.projectFile()->projectLoadPending(), 20000);
+    QCOMPARE(other.clipCount(), 1);
+    const drift::ProceduralPackage package = proceduralForId(QStringLiteral("user.test_graph"));
+    QVERIFY(package.valid);
+    QCOMPARE(ProceduralSceneFile::state(package.packageDir), ProceduralSceneFile::State::Graph);
+}
+
+QTEST_MAIN(TestSceneTemplates)
+
+#include "tst_scenetemplates.moc"

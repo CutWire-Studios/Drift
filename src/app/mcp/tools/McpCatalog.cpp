@@ -354,6 +354,7 @@ QString agentGuideText()
         "4. update_effect to iterate, delete_effect to drop it, export_effect for a .driftfx.\n"
         "\n"
         "3D scenes from nodes, no code (procedural toolbox):\n"
+        "0. list_scene_templates first: add_scene_template({template}) places a finished scene to change from there.\n"
         "1. list_scene_nodes for the types, then list_scene_nodes({type}) for the sockets of the ones you need.\n"
         "2. scene_graph_update({create:{slug, name}, ops:[add, connect, expose, ...]}); connect geometry, lights and\n"
         "   environment to the node called out. errors name the node to repair; published says if it is shown.\n"

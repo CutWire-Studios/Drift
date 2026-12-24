@@ -75,6 +75,7 @@
 #include "engine/packages/animations/AnimationCatalog.h"
 #include "engine/packages/effects/EffectCatalog.h"
 #include "engine/packages/procedurals/ProceduralCatalog.h"
+#include "engine/packages/procedurals/SceneTemplateCatalog.h"
 #include "app/procedural/ProceduralAuthoringService.h"
 #include "app/scenegraph/SceneGraphService.h"
 #include "engine/packages/procedurals/ProceduralSceneFile.h"
@@ -227,6 +228,7 @@ private slots:
     void authoredEffectTimeHistory();
     void proceduralAuthoringLifecycle();
     void acceptSceneCodeOp();
+    void sceneTemplateOps();
     void proceduralAuthoringAssets();
     void proceduralBuiltinMaterials();
     void sceneGraph();
@@ -557,11 +559,11 @@ void McpTest::catalogOpsIncludeWhen()
     const qsizetype compactSize = QJsonDocument(compact).toJson(QJsonDocument::Compact).size();
     // Raise for the bake ops, new_timeline/close_timeline, get/set_teleprompter, use_as_mask/convert_clip_to_mask,
     // slip_clip, mask_faces, the capture ops, the generator and text script ops, title templates, the beat-sync ops,
-    // set_clip_preserve_pitch, the chapter ops, the media repair and voice isolation ops, accept_scene_code, the scene graph ops, the scene light ops and the environment ops.
-    QVERIFY2(compactSize < 31400, qPrintable(QString::number(compactSize)));
+    // set_clip_preserve_pitch, the chapter ops, the media repair and voice isolation ops, accept_scene_code, the scene graph ops, the scene light ops, the environment ops and the scene template ops.
+    QVERIFY2(compactSize < 31800, qPrintable(QString::number(compactSize)));
     const qsizetype briefSize = QJsonDocument(drift::mcp::catalogPayload({.brief = true, .guide = {}, .endpoints = {}}))
                                     .toJson(QJsonDocument::Compact).size();
-    QVERIFY2(briefSize < 15000, qPrintable(QString::number(briefSize))); // raise for the bake, animation, timeline, teleprompter, mask, generator, text script, title template, beat-sync, preserve pitch, chapter, repair, voice isolation and playhead keyframe ops
+    QVERIFY2(briefSize < 15200, qPrintable(QString::number(briefSize))); // raise for the bake, animation, timeline, teleprompter, mask, generator, text script, title template, beat-sync, preserve pitch, chapter, repair, voice isolation, playhead keyframe and scene template ops
 
     const QJsonObject cat = drift::mcp::catalogPayload({.brief = {}, .guide = true, .endpoints = true});
     const QJsonArray boxes = cat.value(QStringLiteral("toolboxes")).toArray();
@@ -12223,6 +12225,68 @@ void McpTest::listEffectsNamesEnumOptions()
         }
     }
     QVERIFY2(enums > 0, "the catalog has no enum parameter to check");
+}
+
+void McpTest::sceneTemplateOps()
+{
+    QStandardPaths::setTestModeEnabled(true);
+    drift::reloadSceneTemplates({QStringLiteral(DRIFT_TEST_DATA_DIR "/scene-templates")});
+    const auto restore = qScopeGuard([] {
+        drift::reloadSceneTemplates();
+        reloadProceduralCatalog();
+        QStandardPaths::setTestModeEnabled(false);
+    });
+    AssetLibrary library;
+    AppController state(&library);
+    drift::mcp::McpDispatcher dispatcher(&state);
+    const auto call = [&](const char *op, const QJsonObject &args = {}) {
+        return dispatcher.applyOne(QString::fromLatin1(op), args);
+    };
+    const auto error = [](const QJsonObject &reply) { return reply.value(QStringLiteral("error")).toString(); };
+    const auto dump = [](const QJsonObject &o) { return qPrintable(QJsonDocument(o).toJson()); };
+    const auto ids = [&](const QJsonObject &args) {
+        QStringList out;
+        for (const QJsonValue &v : call("list_scene_templates", args).value(QStringLiteral("templates")).toArray()) {
+            if (v.toObject().value(QStringLiteral("source")) != QLatin1String("library"))
+                out.append(v.toObject().value(QStringLiteral("id")).toString());
+        }
+        return out;
+    };
+    const QString graph = QStringLiteral("template.test_graph");
+    const QString script = QStringLiteral("template.test_script");
+    QCOMPARE(ids({}), (QStringList{graph, script}));
+    QCOMPARE(ids({{QStringLiteral("query"), QStringLiteral("metal")}}), QStringList{graph});
+    QCOMPARE(ids({{QStringLiteral("category"), QStringLiteral("accents")}}), QStringList{script});
+    const QJsonObject row = call("list_scene_templates").value(QStringLiteral("templates")).toArray().first().toObject();
+    QCOMPARE(row.value(QStringLiteral("state")).toString(), QStringLiteral("graph"));
+    QCOMPARE(row.value(QStringLiteral("source")).toString(), QStringLiteral("bundled"));
+    QCOMPARE(row.value(QStringLiteral("params")).toArray().first().toObject().value(QStringLiteral("key")).toString(),
+             QStringLiteral("radius"));
+
+    const QJsonObject added = call("add_scene_template", {{QStringLiteral("template"), graph},
+                                                          {QStringLiteral("at"), 1.0},
+                                                          {QStringLiteral("params"), QJsonObject{{QStringLiteral("radius"), 80}}}});
+    QVERIFY2(added.value(QStringLiteral("ok")).toBool(), dump(added));
+    const QString package = added.value(QStringLiteral("package")).toString();
+    QVERIFY(package.startsWith(QStringLiteral("user.test_graph")));
+    const QString clip = added.value(QStringLiteral("clip")).toString();
+    const QJsonObject opened = call("scene_graph_get", {{QStringLiteral("clip"), clip}});
+    QCOMPARE(opened.value(QStringLiteral("id")).toString(), package);
+    QCOMPARE(opened.value(QStringLiteral("state")).toString(), QStringLiteral("graph"));
+
+    const QJsonObject replaced = call("replace_scene_template", {{QStringLiteral("clip"), clip}, {QStringLiteral("template"), script}});
+    QVERIFY2(replaced.value(QStringLiteral("ok")).toBool(), dump(replaced));
+    const QJsonObject ran = call("evaluate_procedural", {{QStringLiteral("clip"), clip}});
+    QVERIFY2(ran.value(QStringLiteral("ok")).toBool(), dump(ran));
+    QCOMPARE(ran.value(QStringLiteral("meshes")).toArray().size(), 1);
+
+    const QJsonObject unknown{{QStringLiteral("template"), QStringLiteral("template.nope")}};
+    QCOMPARE(error(call("add_scene_template", unknown)), QStringLiteral("not_found"));
+    QCOMPARE(error(call("add_scene_template", {{QStringLiteral("template"), graph},
+                                               {QStringLiteral("params"), QJsonObject{{QStringLiteral("nope"), 1}}}})),
+             QStringLiteral("bad_args"));
+    QCOMPARE(error(call("replace_scene_template", {{QStringLiteral("clip"), QStringLiteral("nope")}, {QStringLiteral("template"), graph}})),
+             error(call("evaluate_procedural", {{QStringLiteral("clip"), QStringLiteral("nope")}})));
 }
 
 void McpTest::acceptSceneCodeOp()

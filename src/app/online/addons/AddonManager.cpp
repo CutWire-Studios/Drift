@@ -12,6 +12,8 @@
 #include "engine/packages/effects/EffectCatalog.h"
 #include "engine/packages/effects/EffectPackageLoader.h"
 #include "engine/packages/effects/EffectTemplateCatalog.h"
+#include "engine/packages/procedurals/ProceduralCatalog.h"
+#include "engine/packages/procedurals/SceneTemplateCatalog.h"
 #include "engine/packages/looks/LookCatalog.h"
 #include "engine/packages/assets/EmojiCatalog.h"
 #include "engine/packages/assets/FontCatalog.h"
@@ -1338,6 +1340,10 @@ void AddonManager::reloadForKinds(const QStringList &kinds)
             reloadAudioEffectCatalog();
         else if (kind == QLatin1String("effect-templates"))
             reloadEffectTemplateCatalog();
+        else if (kind == QLatin1String("procedurals"))
+            reloadProceduralCatalog();
+        else if (kind == QLatin1String("scene-templates"))
+            drift::reloadSceneTemplates();
         else if (kind == QLatin1String("looks"))
             drift::reloadLookCatalog();
         else if (kind == QLatin1String("text-styles"))

@@ -54,6 +54,7 @@ struct ProceduralPackage
     QString displayName;
     QString description;
     QString category;
+    QStringList keywords; // for search
     int order = 0;
     QList<EffectParamSpec> parameters;
     QString luaSource;

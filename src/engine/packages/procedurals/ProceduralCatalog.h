@@ -22,6 +22,7 @@ QStringList proceduralIds();
 // As `projectId` sees it. A project that was never registered is taken for the open one.
 drift::ProceduralPackage proceduralForId(const QString &id, const QString &projectId);
 // The library alone.
+QList<drift::ProceduralPackage> libraryProcedurals();
 drift::ProceduralPackage libraryProceduralForId(const QString &id);
 
 // The folder project `projectId` carries its packages in; it need not exist yet. The registration

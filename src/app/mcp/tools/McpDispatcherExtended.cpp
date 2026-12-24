@@ -6629,6 +6629,24 @@ QJsonObject McpDispatcher::opAddProcedural(const AddProceduralArgs &args)
     return procedural::add(m_controller, args);
 }
 
+QJsonObject McpDispatcher::opListSceneTemplates(const ListSceneTemplatesArgs &args)
+{
+    return procedural::templates(args);
+}
+
+QJsonObject McpDispatcher::opAddSceneTemplate(const AddSceneTemplateArgs &args)
+{
+    return procedural::addTemplate(m_controller, args);
+}
+
+QJsonObject McpDispatcher::opReplaceSceneTemplate(const ReplaceSceneTemplateArgs &args)
+{
+    const ClipRef ref = resolveClip(clipRef(args));
+    if (!ref.valid())
+        return clipRefError(clipRef(args));
+    return procedural::replaceTemplate(m_controller, args, ref.track, ref.clip);
+}
+
 QJsonObject McpDispatcher::opEvaluateProcedural(const EvaluateProceduralArgs &args)
 {
     const bool byClip = args.clip || (args.track && args.index);

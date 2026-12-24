@@ -467,6 +467,22 @@ target_include_directories(tst_scenegraph PRIVATE ../src)
 target_link_libraries(tst_scenegraph PRIVATE Qt6::Test Qt6::Gui Qt6::Quick Qt6::Multimedia Qt6::Concurrent Qt6::Network drifttestapp driftapp driftcore driftengine drifttestapp)
 drift_add_test(NAME SceneGraph COMMAND tst_scenegraph)
 
+qt_add_executable(tst_scenetemplates tst_scenetemplates.cpp)
+target_include_directories(tst_scenetemplates PRIVATE ../src)
+# Repeated drifttestapp, for the reason given above tst_mcp.
+target_link_libraries(tst_scenetemplates PRIVATE Qt6::Test Qt6::Gui Qt6::Quick Qt6::Multimedia Qt6::Concurrent Qt6::Network drifttestapp driftapp driftcore driftengine drifttestapp)
+target_compile_definitions(tst_scenetemplates PRIVATE DRIFT_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")
+# Where the Android and web builds have the bundled ones.
+qt_add_resources(tst_scenetemplates "scene_templates"
+    PREFIX "/packages"
+    BASE data
+    FILES
+        data/scene-templates/graph/procedural.json
+        data/scene-templates/graph/main.lua
+        data/scene-templates/graph/scene.json
+        data/scene-templates/graph/card.png)
+drift_add_test(NAME SceneTemplates COMMAND tst_scenetemplates)
+
 qt_add_executable(tst_scenegraphmapping tst_scenegraphmapping.cpp
     ../src/app/scenegraph/SceneGraphMapping.cpp)
 target_include_directories(tst_scenegraphmapping PRIVATE ../src)

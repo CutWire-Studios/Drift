@@ -78,6 +78,47 @@ struct glz::json_schema<drift::mcp::AddProceduralArgs>
 };
 
 template <>
+struct glz::json_schema<drift::mcp::ListSceneTemplatesArgs>
+{
+    schema query{.description = "Only those whose name, description, category or keywords contain this"};
+    schema category{.description = "Only this category, e.g. backgrounds"};
+};
+
+template <>
+struct glz::meta<drift::mcp::AddSceneTemplateArgs>
+{
+    using T = drift::mcp::AddSceneTemplateArgs;
+    static constexpr auto modify = glz::object("template", &T::template_);
+};
+
+template <>
+struct glz::json_schema<drift::mcp::AddSceneTemplateArgs>
+{
+    schema template_{.description = "Id from list_scene_templates"};
+    schema track{.description = "Optional destination graphic track; omitted picks or creates one"};
+    schema at{.description = "Start seconds (default: playhead)"};
+    schema duration{.description = "Clip length in seconds (default 5)"};
+    schema params{.description = "Starting values by param key; unknown keys fail bad_args"};
+    schema name{.description = "Clip name (default: the template's name)"};
+};
+
+template <>
+struct glz::meta<drift::mcp::ReplaceSceneTemplateArgs>
+{
+    using T = drift::mcp::ReplaceSceneTemplateArgs;
+    static constexpr auto modify = glz::object("template", &T::template_);
+};
+
+template <>
+struct glz::json_schema<drift::mcp::ReplaceSceneTemplateArgs>
+{
+    schema clip = drift::mcp::kClipRefClip;
+    schema track = drift::mcp::kClipRefTrack;
+    schema index = drift::mcp::kClipRefIndex;
+    schema template_{.description = "Id from list_scene_templates"};
+};
+
+template <>
 struct glz::json_schema<drift::mcp::EvaluateProceduralArgs>
 {
     schema clip = drift::mcp::kClipRefClip;
@@ -292,6 +333,33 @@ void addProceduralOps(QList<RegisteredOp> &ops)
                        "scene:camera in the script. Params start at the manifest defaults; params sets "
                        "starting values, and set_keyframe on proc.<key> animates them later (one key holds a constant). "
                        "Returns {id, track, index}.",
+    }));
+    ops.append(makeOp<&McpDispatcher::opListSceneTemplates>({
+        .name = "list_scene_templates",
+        .toolbox = "procedural",
+        .when = "Ready-made 3D scenes to start from",
+        .description = "Returns {templates:[{id, name, description, category, source: bundled|addon|library, state: "
+                       "graph|script|changed_outside, keywords, params:[{key, label, type, min, max, default}]}]}. library ones "
+                       "are the user's saved scenes. add_scene_template places one, replace_scene_template swaps it into a clip.",
+        .readOnly = true,
+        .idempotent = true,
+    }));
+    ops.append(makeOp<&McpDispatcher::opAddSceneTemplate>({
+        .name = "add_scene_template",
+        .toolbox = "procedural",
+        .when = "Place a ready-made 3D scene",
+        .description = "Copies a template into the project as a new package user.<slug> and adds a clip of it. Every use is "
+                       "a scene of its own: edit it with scene_graph_update({id: package}) when its state is graph, or "
+                       "animate proc.<key> with set_keyframe. Undo removes the clip and leaves the package. Returns "
+                       "{package, clip, track, index}.",
+    }));
+    ops.append(makeOp<&McpDispatcher::opReplaceSceneTemplate>({
+        .name = "replace_scene_template",
+        .toolbox = "procedural",
+        .when = "Swap a 3D scene clip's scene for a template",
+        .description = "The procedural clip keeps its time, layer transform and effects and gets a copy of the template, as "
+                       "add_scene_template makes one. Its parameters go to the template's values; keyframes stay for keys the "
+                       "new scene has too. Undoable in one step. Returns {package}.",
     }));
     ops.append(makeOp<&McpDispatcher::opEvaluateProcedural>({
         .name = "evaluate_procedural",

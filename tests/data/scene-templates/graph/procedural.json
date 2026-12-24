@@ -1,0 +1,12 @@
+{
+  "id": "template.test_graph",
+  "displayName": "Golden ball",
+  "description": "A ball in the middle of the picture",
+  "category": "backgrounds",
+  "order": 1,
+  "thumbnail": "card.png",
+  "keywords": ["metal", "sphere"],
+  "parameters": [
+    {"identifier": "radius", "displayName": "Radius", "type": "float", "minValue": 10, "maxValue": 500, "defaultValue": 150}
+  ]
+}

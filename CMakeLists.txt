@@ -1107,6 +1107,8 @@ add_library(driftengine ${DRIFT_LIB_TYPE}
     src/engine/packages/procedurals/ProceduralAssets.cpp
     src/engine/packages/procedurals/ProceduralCatalog.h
     src/engine/packages/procedurals/ProceduralCatalog.cpp
+    src/engine/packages/procedurals/SceneTemplateCatalog.h
+    src/engine/packages/procedurals/SceneTemplateCatalog.cpp
     src/engine/packages/procedurals/ProceduralPackageStore.h
     src/engine/packages/procedurals/ProceduralPackageStore.cpp
     src/engine/packages/procedurals/ProceduralSceneFile.h
@@ -2099,6 +2101,8 @@ target_sources(driftapp PRIVATE
     src/app/scenegraph/SceneGraphService.cpp
     src/app/scenegraph/SceneGraphSession.h
     src/app/scenegraph/SceneGraphSession.cpp
+    src/app/scenegraph/SceneTemplateService.h
+    src/app/scenegraph/SceneTemplateService.cpp
     src/app/mcp/tools/McpMarket.cpp
 )
 

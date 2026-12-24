@@ -276,6 +276,12 @@ drift::ProceduralPackage proceduralForId(const QString &id, const QString &proje
     return catalogLocked(projectId).find(id);
 }
 
+QList<drift::ProceduralPackage> libraryProcedurals()
+{
+    QMutexLocker lock(&g_mutex);
+    return libraryLocked().packages;
+}
+
 drift::ProceduralPackage libraryProceduralForId(const QString &id)
 {
     QMutexLocker lock(&g_mutex);
