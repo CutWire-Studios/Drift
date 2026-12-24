@@ -954,13 +954,10 @@ QJsonObject McpDispatcher::opSetLight(const SetLightArgs &args)
         return err("bad_args", QStringLiteral("at must be >= 0 timeline seconds"));
     if (bad = writeLight(ref, args, at, QStringLiteral("Set light")); !bad.isEmpty())
         return bad;
-    QJsonObject reply{{QStringLiteral("clip"), ref.id},
-                      {QStringLiteral("track"), ref.track},
-                      {QStringLiteral("index"), ref.clip},
-                      {QStringLiteral("light"), m_controller->mcp()->lightState(ref.track, ref.clip, at)}};
-    if (args.casts_shadow || args.shadow_area)
-        reply.insert(QStringLiteral("shadow_note"), QString::fromLatin1(kSceneShadowNote));
-    return ok(reply);
+    return ok({{QStringLiteral("clip"), ref.id},
+               {QStringLiteral("track"), ref.track},
+               {QStringLiteral("index"), ref.clip},
+               {QStringLiteral("light"), m_controller->mcp()->lightState(ref.track, ref.clip, at)}});
 }
 
 QJsonObject McpDispatcher::opLightLookAt(const LightLookAtArgs &args)
@@ -1040,8 +1037,7 @@ QJsonObject McpDispatcher::opGetSceneLights(const GetSceneLightsArgs &args) cons
     return ok({{QStringLiteral("at"), at},
                {QStringLiteral("lights"), lights},
                {QStringLiteral("limits"), QJsonObject{{QStringLiteral("lights"), drift::kMaxSceneLights},
-                                                      {QStringLiteral("shadows"), drift::kMaxSceneShadows}}},
-               {QStringLiteral("shadow_note"), QString::fromLatin1(kSceneShadowNote)}});
+                                                      {QStringLiteral("shadows"), drift::kMaxSceneShadows}}}});
 }
 
 QJsonObject McpDispatcher::opCameraMove(const CameraMoveArgs &args)

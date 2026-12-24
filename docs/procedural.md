@@ -637,6 +637,12 @@ Lights are written in script space and mapped through the clip's placement (`u_m
 
 Light clips on the timeline (**Light** in the new-track menu, or `add_light` over MCP) light every 3D clip under them, so a model, a 3D text and a 3D scene can share one sun. In the clip's **Scene lights** setting (`set_transform({clip, scene_lighting})`), **Add to own** (`add`) puts them on top of the lights the script makes, **Instead of own** (`replace`) uses them instead, and **Ignore** (`off`) leaves them out. A new 3D scene clip starts with Add to own. Spot and directional Light clips also throw shadows from any of these clips onto the others and onto splats: the scene's triangle meshes cast into them with their own shaders, under the same rules as [a script's own shadows](#shadows), and receive them wherever `driftLights` is used. The shadows a script asks for with `shadow = true` stay inside its own clip.
 
+Which clips cast, and how many shadows there are:
+
+- A model, a 3D text and a 3D scene cast when the clip's **Casts shadow** (`set_transform({clip, cast_shadow})`) is on and its scene lights are not `off`. A splat only receives. A mesh of your script with `castShadow = false` stays out whatever the clip says.
+- A clip fainter than half opacity casts nothing, above that a full shadow. Masks, effects and in or out animations do not change a shadow.
+- A device draws shadows for the topmost 4 lights (2 on Android and the web) and the rest shine without. An export made on a phone can therefore differ from one made on a desktop. The Light inspector and `get_scene_lights` name a light that has none.
+
 ### Camera modes
 
 The mode is decided per frame by the script. **Prefer world mode with a Drift Camera clip** for anything that moves the view; own-camera mode is for special cases.

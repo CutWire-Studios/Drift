@@ -553,7 +553,7 @@ void McpTest::catalogOpsIncludeWhen()
     // Raise for the bake ops, new_timeline/close_timeline, get/set_teleprompter, use_as_mask/convert_clip_to_mask,
     // slip_clip, mask_faces, the capture ops, the generator and text script ops, title templates, the beat-sync ops,
     // set_clip_preserve_pitch, the chapter ops, the media repair and voice isolation ops, accept_scene_code, the scene graph ops and the scene light ops.
-    QVERIFY2(compactSize < 31300, qPrintable(QString::number(compactSize)));
+    QVERIFY2(compactSize < 31250, qPrintable(QString::number(compactSize)));
     const qsizetype briefSize = QJsonDocument(drift::mcp::catalogPayload({.brief = true, .guide = {}, .endpoints = {}}))
                                     .toJson(QJsonDocument::Compact).size();
     QVERIFY2(briefSize < 15000, qPrintable(QString::number(briefSize))); // raise for the bake, animation, timeline, teleprompter, mask, generator, text script, title template, beat-sync, preserve pitch, chapter, repair, voice isolation and playhead keyframe ops
@@ -13381,7 +13381,7 @@ void McpTest::sceneLightOps()
     QJsonObject scene = call("get_scene_lights", {{QStringLiteral("at"), 0.5}});
     QCOMPARE(scene.value(QStringLiteral("lights")).toArray().size(), 1);
     QCOMPARE(scene.value(QStringLiteral("limits")).toObject().value(QStringLiteral("lights")).toInt(), drift::kMaxSceneLights);
-    QVERIFY(scene.value(QStringLiteral("shadow_note")).toString().contains(QStringLiteral("not drawn yet")));
+    QVERIFY(!scene.contains(QStringLiteral("shadow_note")));
     const QJsonObject row = scene.value(QStringLiteral("lights")).toArray().at(0).toObject();
     QCOMPARE(row.value(QStringLiteral("clip")).toString(), light);
     QVERIFY(row.value(QStringLiteral("has_shadow")).toBool());
@@ -13401,7 +13401,7 @@ void McpTest::sceneLightOps()
                                                {QStringLiteral("casts_shadow"), false}});
     QVERIFY2(set.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(set).toJson(QJsonDocument::Compact)));
     QCOMPARE(state.undoHistory().size(), depth + 2);
-    QVERIFY(set.contains(QStringLiteral("shadow_note")));
+    QVERIFY(!set.contains(QStringLiteral("shadow_note")));
     const QJsonObject now = set.value(QStringLiteral("light")).toObject();
     QCOMPARE(now.value(QStringLiteral("type")).toString(), QStringLiteral("spot"));
     QCOMPARE(now.value(QStringLiteral("cone")).toDouble(), 30.0);
@@ -13527,7 +13527,7 @@ void McpTest::sceneLightingOnClips()
     QVERIFY2(lit.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(lit).toJson(QJsonDocument::Compact)));
     QCOMPARE(lit.value(QStringLiteral("scene_lighting")).toString(), QStringLiteral("replace"));
     QCOMPARE(lit.value(QStringLiteral("cast_shadow")), QJsonValue(false));
-    QVERIFY(lit.value(QStringLiteral("shadow_note")).toString().contains(QStringLiteral("not drawn yet")));
+    QVERIFY(!lit.contains(QStringLiteral("shadow_note")));
     QCOMPARE(stored().sceneLighting, drift::SceneLighting::Replace);
     QVERIFY(!stored().castShadow);
     QCOMPARE(state.undoHistory().size(), depth + 1);

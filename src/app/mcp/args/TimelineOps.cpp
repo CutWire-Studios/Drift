@@ -511,10 +511,11 @@ const glz::schema kLightPosition{.description = "Where the light stands, in canv
 const glz::schema kLightTarget{.description = "What it aims at: a clip id (its centre) or a point {x,y,z} in canvas px. "
                                               "Turns aim_at_target on unless you pass false"};
 const glz::schema kLightAim{.description = "true = it faces its target; false = its rotation sets the direction"};
-const glz::schema kLightCastsShadow{.description = "Whether it should cast shadows (spot and directional). Stored only: "
-                                                   "shadows between clips are not drawn yet"};
-const glz::schema kLightShadowArea{.description = "directional: px its shadow covers, 0 = automatic. Stored only: shadows "
-                                                  "between clips are not drawn yet",
+const glz::schema kLightCastsShadow{.description = "Whether it casts shadows (spot and directional; a point light casts "
+                                                   "none). A device shadows only its top lights: 4 on a desktop, 2 on a "
+                                                   "phone or the web"};
+const glz::schema kLightShadowArea{.description = "directional: px its shadow covers around its axis, 0 = fit to the "
+                                                  "casters",
                                    .minimum = 0.0};
 
 } // namespace
@@ -686,9 +687,8 @@ void addTimelineOps(QList<RegisteredOp> &ops)
                        "anchorX/anchorY/anchorZ (its target), rotationX/rotationY (its direction when aim_at_target is "
                        "off), lightIntensity, lightRange, lightCone; opacity and fades scale the intensity. At most 8 "
                        "lights shine at once, the topmost tracks first. A clip only takes the light when its "
-                       "scene_lighting is add or replace (set_transform); new 3D clips do. Shadows between clips are "
-                       "not drawn yet. One undo step. Returns {clip, track, index, ignoring:[ids of 3D clips in its "
-                       "time that ignore scene lights]}.",
+                       "scene_lighting is add or replace (set_transform); new 3D clips do. One undo step. Returns "
+                       "{clip, track, index, ignoring:[ids of 3D clips in its time that ignore scene lights]}.",
     }));
     ops.append(makeOp<&McpDispatcher::opSetTransformSpan>({
         .name = "set_transform_span",
@@ -1327,8 +1327,7 @@ void addTimelineOps(QList<RegisteredOp> &ops)
         .description = "Changes the given fields of a light clip and leaves the rest. position and target are in the "
                        "light's own space, which is the canvas unless a transform layer covers its track. intensity, "
                        "range, cone, position and target follow set_transform's rule: a property that is already "
-                       "animated (or autoKey on) takes a key at `at`, otherwise the plain value. casts_shadow and "
-                       "shadow_area are stored but shadows between clips are not drawn yet. One undo step. Returns "
+                       "animated (or autoKey on) takes a key at `at`, otherwise the plain value. One undo step. Returns "
                        "{clip, track, index, light}.",
     }));
     ops.append(makeOp<&McpDispatcher::opLightLookAt>({
@@ -1350,10 +1349,11 @@ void addTimelineOps(QList<RegisteredOp> &ops)
                        "preference when there are too many. Returns {at, lights:[{clip, track, index, light:{type, "
                        "color, intensity, range, cone, position:[x,y,z], aim_at_target, target:[x,y,z], "
                        "direction:[x,y,z], casts_shadow, shadow_area}, over_limit?, has_shadow, shadow_over_limit?, "
-                       "warnings?, parented?}], limits:{lights, shadows}, shadow_note}. Values are as animated at that time, "
+                       "warnings?, parented?}], limits:{lights, shadows}}. Values are as animated at that time, "
                        "fades included in intensity, in the light's own space before the transform layers in parented. "
-                       "over_limit: gives no light. has_shadow: holds one of the shadow places; shadows between clips are "
-                       "not drawn yet. Read-only.",
+                       "over_limit: gives no light. has_shadow: holds one of the shadow places. shadow_over_limit: wants "
+                       "one but the lights above it have them all. limits are this device's: an export made on a phone "
+                       "can differ from a desktop's. warnings say why a light or its shadow is missing. Read-only.",
         .readOnly = true,
         .idempotent = true,
     }));

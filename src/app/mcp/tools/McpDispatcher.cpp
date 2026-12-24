@@ -2290,8 +2290,6 @@ QJsonObject McpDispatcher::opSetTransform(const SetTransformArgs &args)
     const QJsonArray parented = transformedBy(after.track);
     if (!parented.isEmpty())
         extra.insert(QStringLiteral("parented"), parented);
-    if (args.cast_shadow)
-        extra.insert(QStringLiteral("shadow_note"), QString::fromLatin1(kSceneShadowNote));
     return ok(clipFeedback(after, extra));
 }
 

@@ -45,10 +45,6 @@ class AppController;
 
 namespace drift::mcp {
 
-// Sent with every reply about a shadow setting until the renderer draws shadows between clips.
-inline constexpr const char *kSceneShadowNote =
-    "Shadow settings are stored, but shadows between clips are not drawn yet";
-
 struct RegisteredOp;
 
 // An effect catalog id reduced for matching: lower case, '.' and '_' interchangeable, the

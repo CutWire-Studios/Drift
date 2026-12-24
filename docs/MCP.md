@@ -852,15 +852,22 @@ reports `ignore_camera:true` on clips that have it.
 `add_light` puts a Light clip on a track of its own at the top of the timeline. It lights every 3D
 clip it overlaps in time: models, 3D text and 3D scenes, each through its `scene_lighting` setting.
 Up to 8 lights shine at once; the topmost tracks win. Lights only light, they are never seen.
-**Shadows between clips are not drawn yet**: `casts_shadow`, `shadow_area` and `cast_shadow` are
-stored for later, and replies about them carry a `shadow_note` saying so.
+Spot and directional lights can cast shadows (`casts_shadow`, on by default; a point light casts none).
+A model, 3D text or 3D scene clip casts one when its `cast_shadow` is on and its `scene_lighting` is not
+`off`; a splat only receives. A clip below half opacity casts nothing, above that a full shadow, and
+masks, effects and animations do not change a shadow. In a 3D scene, a script's meshes with `castShadow`
+off stay out whatever `cast_shadow` says. A device draws shadows for its topmost 4 lights (2 on Android
+and the web); later ones shine without, and `get_scene_lights` says so (`has_shadow`,
+`shadow_over_limit`, `limits.shadows`, `warnings`). An export made on a phone can therefore differ from
+one made on a desktop. `shadow_area` is the width in px a directional light's shadow covers around its
+axis, 0 = fit to the casters.
 
 | Call | Effect |
 |---|---|
 | `add_light({type?, at?, dur?, name?, color?, intensity?, range?, cone?, position?, target?, aim_at_target?, casts_shadow?, shadow_area?})` | Adds a light for the whole timeline, or from `at`. Returns `{clip, track, index, ignoring:[clip ids]}`: the 3D clips in its time that ignore scene lights |
 | `set_light({clip, at?, ...})` | Changes any of the fields above but `dur` and `name`; the rest stays. Returns the light as `get_scene_lights` does |
 | `light_look_at({clip, target, at?, keyframe?})` | Turns the light in place towards a clip id (its centre) or a point `{x,y,z}`. `bad_args` on a point light |
-| `get_scene_lights({at?})` | Read-only. `{at, lights:[{clip, track, index, light, has_shadow, over_limit?, shadow_over_limit?, warnings?, parented?}], limits:{lights, shadows}, shadow_note}`, topmost first |
+| `get_scene_lights({at?})` | Read-only. `{at, lights:[{clip, track, index, light, has_shadow, over_limit?, shadow_over_limit?, warnings?, parented?}], limits:{lights, shadows}}`, topmost first. `warnings` tell why a light, or its shadow, is missing |
 | `set_transform({clip, scene_lighting?, cast_shadow?})` | The two settings of a lit clip. `scene_lighting` is `off`, `add` (on top of its own lights) or `replace` (instead of them) |
 
 `type` is `spot` (default), `directional` (parallel rays, like the sun) or `point`. `intensity` 1 lights
