@@ -959,6 +959,26 @@
       ]
     },
     {
+      "id": "light-casts-shadow",
+      "target": "panel:properties.light#light-casts-shadow",
+      "context": "LightInspector",
+      "source": "Light casts shadow",
+      "keywords": "3d shadow cast",
+      "needs": [
+        "adj:light"
+      ]
+    },
+    {
+      "id": "light-shadow-area",
+      "target": "panel:properties.light#light-shadow-area",
+      "context": "LightInspector",
+      "source": "Light shadow area",
+      "keywords": "3d shadow directional sun size",
+      "needs": [
+        "adj:light"
+      ]
+    },
+    {
       "id": "light-aim-at-target",
       "target": "panel:properties.light#light-aim-at-target",
       "context": "LightInspector",
@@ -1124,6 +1144,16 @@
       "context": "SceneLightingRow",
       "source": "Scene lights on a 3D clip",
       "keywords": "light lighting ignore add replace model text scene",
+      "needs": [
+        "model3d"
+      ]
+    },
+    {
+      "id": "clip-cast-shadow",
+      "target": "panel:properties.model3d#clip-cast-shadow",
+      "context": "SceneLightingRow",
+      "source": "Casts shadow",
+      "keywords": "light lighting shadow cast model text scene",
       "needs": [
         "model3d"
       ]
