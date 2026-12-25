@@ -9,6 +9,17 @@
 
 #include <algorithm>
 
+// Qt's GLES2 headers stop short of these ES 3.0 constants.
+#ifndef GL_RGBA16F
+#define GL_RGBA16F 0x881A
+#endif
+#ifndef GL_HALF_FLOAT
+#define GL_HALF_FLOAT 0x140B
+#endif
+#ifndef GL_TEXTURE_MAX_LEVEL
+#define GL_TEXTURE_MAX_LEVEL 0x813D
+#endif
+
 namespace drift::gl {
 
 namespace {
