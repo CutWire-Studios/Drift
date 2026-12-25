@@ -2139,6 +2139,14 @@
         <translation>保留原項目並在副本中繼續編輯</translation>
     </message>
     <message>
+        <source>Restore previous version</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open an earlier save of this project</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Share a copy</source>
         <translation>分享副本</translation>
     </message>
@@ -11757,16 +11765,8 @@
         <translation>儲存項目</translation>
     </message>
     <message>
-        <source>Save Project JSON</source>
-        <translation>儲存項目 JSON</translation>
-    </message>
-    <message>
         <source>JSON document (*.json)</source>
         <translation>JSON 檔案 (*.json)</translation>
-    </message>
-    <message>
-        <source>Open Project JSON</source>
-        <translation>開啟項目 JSON</translation>
     </message>
     <message>
         <source>All Files (*)</source>
@@ -17348,6 +17348,33 @@
     </message>
 </context>
 <context>
+    <name>LoadReportDialog</name>
+    <message>
+        <source>Some parts of this project need attention</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>OK</source>
+        <translation type="unfinished">確定</translation>
+    </message>
+    <message>
+        <source>The damaged file has not been changed. Saving will ask for a new place.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Lost</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Repaired from the backup copy in the file</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>From a newer version of Drift: kept, but not shown</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>LooksPanel</name>
     <message>
         <source>LUT files (*.cube)</source>
@@ -17536,12 +17563,12 @@
         <translation>項目另存為(&amp;A)…</translation>
     </message>
     <message>
-        <source>Save Project &amp;JSON…</source>
-        <translation>儲存項目 JSON(&amp;J)…</translation>
+        <source>Save as Project &amp;Folder…</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Open Project JSON…</source>
-        <translation>開啟項目 JSON…</translation>
+        <source>Restore Previous Version…</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>&amp;Export Video…</source>
@@ -23617,6 +23644,18 @@ If playback stutters, try another.</source>
         <source>This file isn’t a Drift project.</source>
         <translation>該檔案不是 Drift 項目。</translation>
     </message>
+    <message>
+        <source>This project was saved by a newer version of Drift. Update Drift to open it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>None of the tracks in this project file can be read.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The project&apos;s manifest cannot be read.</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>ProjectBundle</name>
@@ -23681,6 +23720,10 @@ If playback stutters, try another.</source>
         <translation>項目媒體條目缺少對應的 blob</translation>
     </message>
     <message>
+        <source>%1 did not read back as it was written; the disk may be failing</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>unsafe file name in project: %1</source>
         <translation>項目中存在不安全的檔案名：%1</translation>
     </message>
@@ -23697,36 +23740,20 @@ If playback stutters, try another.</source>
         <translation>項目檔案被截斷或含有多餘數據</translation>
     </message>
     <message>
+        <source>This is not a Drift project file, or it is damaged beyond reading.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>compressed block is too large</source>
         <translation>壓縮區塊過大</translation>
-    </message>
-    <message>
-        <source>cannot compress %1</source>
-        <translation>無法壓縮 %1</translation>
-    </message>
-    <message>
-        <source>cannot build the project manifest</source>
-        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>project is too large to save</source>
         <translation>項目過大，無法儲存</translation>
     </message>
     <message>
-        <source>cannot compress the project manifest</source>
-        <translation>無法壓縮項目清單</translation>
-    </message>
-    <message>
         <source>cannot write %1</source>
         <translation>無法寫入 %1</translation>
-    </message>
-    <message>
-        <source>cannot write the project manifest</source>
-        <translation>無法寫入項目清單</translation>
-    </message>
-    <message>
-        <source>cannot write project data</source>
-        <translation>無法寫入項目數據</translation>
     </message>
     <message>
         <source>Cancelled</source>
@@ -23735,10 +23762,6 @@ If playback stutters, try another.</source>
     <message>
         <source>cannot read %1</source>
         <translation>無法讀取 %1</translation>
-    </message>
-    <message>
-        <source>%1 changed while saving</source>
-        <translation>儲存期間 %1 發生了變化</translation>
     </message>
     <message>
         <source>cannot finish writing %1</source>
@@ -23811,14 +23834,6 @@ If playback stutters, try another.</source>
         <translation>已儲存副本</translation>
     </message>
     <message>
-        <source>Couldn’t write %1: %2</source>
-        <translation>無法寫入 %1：%2</translation>
-    </message>
-    <message>
-        <source>Project JSON saved</source>
-        <translation>項目 JSON 已儲存</translation>
-    </message>
-    <message>
         <source>Still opening a project — try again in a moment.</source>
         <translation>正在開啟項目——請稍後再試。</translation>
     </message>
@@ -23831,16 +23846,6 @@ If playback stutters, try another.</source>
         <translation>
             <numerusform>已將 %n 個片段重新連結至 ProRes 轉檔檔案</numerusform>
         </translation>
-    </message>
-    <message numerus="yes">
-        <source>Project JSON loaded, but %n media file(s) could not be found</source>
-        <translation>
-            <numerusform>項目 JSON 已載入，但有 %n 個媒體檔案未找到</numerusform>
-        </translation>
-    </message>
-    <message>
-        <source>Project JSON loaded</source>
-        <translation>項目 JSON 已載入</translation>
     </message>
     <message>
         <source>This project uses %1 effects, transitions or animations that aren’t installed (%2%3) — they won’t show. Open Extras to install them.</source>
@@ -23861,14 +23866,6 @@ If playback stutters, try another.</source>
     <message>
         <source>Project saved without its undo history: the history was too large to save</source>
         <translation>項目已儲存，但未包含復原歷史記錄：歷史記錄過大無法儲存</translation>
-    </message>
-    <message>
-        <source>Couldn’t write %1</source>
-        <translation>無法寫入 %1</translation>
-    </message>
-    <message>
-        <source>Couldn’t read %1</source>
-        <translation>無法讀取 %1</translation>
     </message>
     <message>
         <source>That folder isn’t valid</source>
@@ -23931,6 +23928,10 @@ If playback stutters, try another.</source>
         <translation>正在解包項目媒體…</translation>
     </message>
     <message>
+        <source>Couldn’t prepare the project for saving</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>%1 files open from File › Import/Export…</source>
         <translation>%1 檔案請從「檔案 › 導入／導出…」開啟</translation>
     </message>
@@ -23948,6 +23949,20 @@ If playback stutters, try another.</source>
         <source>%n media file(s) could not be found.</source>
         <translation>
             <numerusform>找不到 %n 個媒體檔案。</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Parts of this project are damaged and were left out. The file is unchanged; saving asks for a new place.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The file was damaged and has been read from its second copy. Save the project to repair it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>%n embedded media file(s) are damaged and show as offline: %1.</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
         </translation>
     </message>
     <message>
@@ -23991,6 +24006,136 @@ If playback stutters, try another.</source>
     <message>
         <source>Recovered unsaved work</source>
         <translation>已恢復未儲存的工作</translation>
+    </message>
+    <message>
+        <source>Couldn’t read the recovery file</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>That earlier version is no longer available</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Restored an earlier version, unsaved</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Project settings</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Bin folders</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Markers</source>
+        <translation type="unfinished">標記</translation>
+    </message>
+    <message>
+        <source>Guides</source>
+        <translation type="unfinished">參考線</translation>
+    </message>
+    <message>
+        <source>Beat maps</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Editor state</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Media entry</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Transcript</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Nested timeline</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clips</source>
+        <translation type="unfinished">片段</translation>
+    </message>
+    <message>
+        <source>Position and size</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Speed</source>
+        <translation type="unfinished">速度</translation>
+    </message>
+    <message>
+        <source>Audio settings</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fades</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation type="unfinished">文本</translation>
+    </message>
+    <message>
+        <source>Subtitles</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Shapes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Effects</source>
+        <translation type="unfinished">效果</translation>
+    </message>
+    <message>
+        <source>Masks</source>
+        <translation type="unfinished">遮罩</translation>
+    </message>
+    <message>
+        <source>3D models</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>3D scene settings</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Graphic sources</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tracking</source>
+        <translation type="unfinished">跟蹤</translation>
+    </message>
+    <message>
+        <source>Stabilization</source>
+        <translation type="unfinished">防抖</translation>
+    </message>
+    <message>
+        <source>Cached previews</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>File index</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 on track %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>%1 (%n clip(s))</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Discarded unsaved work from the last session</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Started new session</source>
@@ -24857,8 +25002,44 @@ If playback stutters, try another.</source>
         <translation>A%1</translation>
     </message>
     <message>
+        <source>%1 is damaged in the archive</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Not a valid ZIP archive</source>
         <translation>不是有效的 ZIP 壓縮包</translation>
+    </message>
+    <message>
+        <source>%1 is too large</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 uses an unsupported compression method</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Couldn&apos;t write %1: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cancelled</source>
+        <translation type="unfinished">已取消</translation>
+    </message>
+    <message>
+        <source>Unsafe file name in archive: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 is in the archive twice</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Couldn&apos;t read all of %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Couldn&apos;t write the archive: %1</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>MOGRT archive is empty or invalid</source>
@@ -25605,6 +25786,10 @@ If playback stutters, try another.</source>
         <translation>開啟…</translation>
     </message>
     <message>
+        <source>Restore previous version…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Export video…</source>
         <translation>導出視頻…</translation>
     </message>
@@ -25615,14 +25800,6 @@ If playback stutters, try another.</source>
     <message>
         <source>Import / Export</source>
         <translation>導入／導出</translation>
-    </message>
-    <message>
-        <source>Save project as JSON…</source>
-        <translation>將項目另存為 JSON…</translation>
-    </message>
-    <message>
-        <source>Open project from JSON…</source>
-        <translation>從 JSON 開啟項目…</translation>
     </message>
     <message>
         <source>Open project folder…</source>
@@ -25738,6 +25915,14 @@ If playback stutters, try another.</source>
         <translation>新會話</translation>
     </message>
     <message>
+        <source>Discard</source>
+        <translation type="unfinished">放棄</translation>
+    </message>
+    <message>
+        <source>Earlier sessions had unsaved changes. Choose one to restore or discard.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Your last session had unsaved changes. You can restore them or start a new empty session.</source>
         <translation>上次會話有未儲存的更改，可以恢復它們，或開始一個新的空會話</translation>
     </message>
@@ -25748,6 +25933,25 @@ If playback stutters, try another.</source>
     <message>
         <source>Auto-saved: %1</source>
         <translation>自動儲存於：%1</translation>
+    </message>
+</context>
+<context>
+    <name>RecoveryStore</name>
+    <message>
+        <source>Couldn’t read the saved copy</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not write to the location you picked</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cancelled</source>
+        <translation type="unfinished">已取消</translation>
+    </message>
+    <message>
+        <source>The saved file does not match what was written. Your project is safe in the recovery list.</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -26077,6 +26281,37 @@ If playback stutters, try another.</source>
     <message>
         <source>Refresh model list</source>
         <translation>刷新模型列表</translation>
+    </message>
+</context>
+<context>
+    <name>RestoreVersionDialog</name>
+    <message>
+        <source>Restore previous version</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Restore</source>
+        <translation type="unfinished">恢復</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation type="unfinished">取消</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation type="unfinished">關閉</translation>
+    </message>
+    <message>
+        <source>The chosen version opens as unsaved work. The project file is not changed.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>There are no earlier versions of this project yet. One is kept each time you save over it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 — %2</source>
+        <translation type="unfinished">%1 — %2</translation>
     </message>
 </context>
 <context>

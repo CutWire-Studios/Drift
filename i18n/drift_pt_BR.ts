@@ -2141,6 +2141,14 @@
         <translation>Mantenha o original e continue em uma cópia</translation>
     </message>
     <message>
+        <source>Restore previous version</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open an earlier save of this project</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Share a copy</source>
         <translation>Compartilhar uma cópia</translation>
     </message>
@@ -11808,16 +11816,8 @@
         <translation>Salvar projeto</translation>
     </message>
     <message>
-        <source>Save Project JSON</source>
-        <translation>Salvar JSON do projeto</translation>
-    </message>
-    <message>
         <source>JSON document (*.json)</source>
         <translation>Documento JSON (*.json)</translation>
-    </message>
-    <message>
-        <source>Open Project JSON</source>
-        <translation>Abrir JSON do projeto</translation>
     </message>
     <message>
         <source>All Files (*)</source>
@@ -17418,6 +17418,33 @@
     </message>
 </context>
 <context>
+    <name>LoadReportDialog</name>
+    <message>
+        <source>Some parts of this project need attention</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>OK</source>
+        <translation type="unfinished">OK</translation>
+    </message>
+    <message>
+        <source>The damaged file has not been changed. Saving will ask for a new place.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Lost</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Repaired from the backup copy in the file</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>From a newer version of Drift: kept, but not shown</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>LooksPanel</name>
     <message>
         <source>LUT files (*.cube)</source>
@@ -17608,12 +17635,12 @@
         <translation>Salvar projeto &amp;como…</translation>
     </message>
     <message>
-        <source>Save Project &amp;JSON…</source>
-        <translation>Salvar &amp;JSON do projeto…</translation>
+        <source>Save as Project &amp;Folder…</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Open Project JSON…</source>
-        <translation>Abrir JSON do projeto…</translation>
+        <source>Restore Previous Version…</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>&amp;Export Video…</source>
@@ -23723,6 +23750,18 @@ Se a reprodução travar, experimente outro.</translation>
         <source>This file isn’t a Drift project.</source>
         <translation>Este arquivo não é um projeto do Drift.</translation>
     </message>
+    <message>
+        <source>This project was saved by a newer version of Drift. Update Drift to open it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>None of the tracks in this project file can be read.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The project&apos;s manifest cannot be read.</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>ProjectBundle</name>
@@ -23787,6 +23826,10 @@ Se a reprodução travar, experimente outro.</translation>
         <translation>uma entrada de mídia do projeto não referencia nenhum blob</translation>
     </message>
     <message>
+        <source>%1 did not read back as it was written; the disk may be failing</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>unsafe file name in project: %1</source>
         <translation>nome de arquivo inseguro no projeto: %1</translation>
     </message>
@@ -23803,36 +23846,20 @@ Se a reprodução travar, experimente outro.</translation>
         <translation>o arquivo do projeto está truncado ou tem dados extras no final</translation>
     </message>
     <message>
+        <source>This is not a Drift project file, or it is damaged beyond reading.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>compressed block is too large</source>
         <translation>bloco compactado é grande demais</translation>
-    </message>
-    <message>
-        <source>cannot compress %1</source>
-        <translation>não foi possível comprimir %1</translation>
-    </message>
-    <message>
-        <source>cannot build the project manifest</source>
-        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>project is too large to save</source>
         <translation>o projeto é grande demais para salvar</translation>
     </message>
     <message>
-        <source>cannot compress the project manifest</source>
-        <translation>não foi possível comprimir o manifesto do projeto</translation>
-    </message>
-    <message>
         <source>cannot write %1</source>
         <translation>não foi possível gravar %1</translation>
-    </message>
-    <message>
-        <source>cannot write the project manifest</source>
-        <translation>não foi possível gravar o manifesto do projeto</translation>
-    </message>
-    <message>
-        <source>cannot write project data</source>
-        <translation>não foi possível gravar os dados do projeto</translation>
     </message>
     <message>
         <source>Cancelled</source>
@@ -23841,10 +23868,6 @@ Se a reprodução travar, experimente outro.</translation>
     <message>
         <source>cannot read %1</source>
         <translation>não foi possível ler %1</translation>
-    </message>
-    <message>
-        <source>%1 changed while saving</source>
-        <translation>%1 foi alterado durante o salvamento</translation>
     </message>
     <message>
         <source>cannot finish writing %1</source>
@@ -23917,14 +23940,6 @@ Se a reprodução travar, experimente outro.</translation>
         <translation>Cópia salva</translation>
     </message>
     <message>
-        <source>Couldn’t write %1: %2</source>
-        <translation>Não foi possível gravar %1: %2</translation>
-    </message>
-    <message>
-        <source>Project JSON saved</source>
-        <translation>JSON do projeto salvo</translation>
-    </message>
-    <message>
         <source>Still opening a project — try again in a moment.</source>
         <translation>Ainda abrindo um projeto — tente novamente em instantes.</translation>
     </message>
@@ -23938,17 +23953,6 @@ Se a reprodução travar, experimente outro.</translation>
             <numerusform>%n clipe revinculado às transcodificações em ProRes</numerusform>
             <numerusform>%n clipes revinculados às transcodificações em ProRes</numerusform>
         </translation>
-    </message>
-    <message numerus="yes">
-        <source>Project JSON loaded, but %n media file(s) could not be found</source>
-        <translation>
-            <numerusform>JSON do projeto carregado, mas %n arquivo de mídia não foi encontrado</numerusform>
-            <numerusform>JSON do projeto carregado, mas %n arquivos de mídia não foram encontrados</numerusform>
-        </translation>
-    </message>
-    <message>
-        <source>Project JSON loaded</source>
-        <translation>JSON do projeto carregado</translation>
     </message>
     <message>
         <source>This project uses %1 effects, transitions or animations that aren’t installed (%2%3) — they won’t show. Open Extras to install them.</source>
@@ -23969,14 +23973,6 @@ Se a reprodução travar, experimente outro.</translation>
     <message>
         <source>Project saved without its undo history: the history was too large to save</source>
         <translation>Projeto salvo sem seu histórico de desfazer: o histórico era grande demais para salvar</translation>
-    </message>
-    <message>
-        <source>Couldn’t write %1</source>
-        <translation>Não foi possível gravar %1</translation>
-    </message>
-    <message>
-        <source>Couldn’t read %1</source>
-        <translation>Não foi possível ler %1</translation>
     </message>
     <message>
         <source>That folder isn’t valid</source>
@@ -24041,6 +24037,10 @@ Se a reprodução travar, experimente outro.</translation>
         <translation>Extraindo mídia do projeto…</translation>
     </message>
     <message>
+        <source>Couldn’t prepare the project for saving</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>%1 files open from File › Import/Export…</source>
         <translation>Arquivos %1 abrem por Arquivo › Importar/Exportar…</translation>
     </message>
@@ -24060,6 +24060,21 @@ Se a reprodução travar, experimente outro.</translation>
         <translation>
             <numerusform>%n arquivo de mídia não pôde ser encontrado.</numerusform>
             <numerusform>%n arquivos de mídia não puderam ser encontrados.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Parts of this project are damaged and were left out. The file is unchanged; saving asks for a new place.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The file was damaged and has been read from its second copy. Save the project to repair it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>%n embedded media file(s) are damaged and show as offline: %1.</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
         </translation>
     </message>
     <message>
@@ -24104,6 +24119,137 @@ Se a reprodução travar, experimente outro.</translation>
     <message>
         <source>Recovered unsaved work</source>
         <translation>Trabalho não salvo recuperado</translation>
+    </message>
+    <message>
+        <source>Couldn’t read the recovery file</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>That earlier version is no longer available</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Restored an earlier version, unsaved</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Project settings</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Bin folders</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Markers</source>
+        <translation type="unfinished">Marcadores</translation>
+    </message>
+    <message>
+        <source>Guides</source>
+        <translation type="unfinished">Guias</translation>
+    </message>
+    <message>
+        <source>Beat maps</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Editor state</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Media entry</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Transcript</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Nested timeline</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clips</source>
+        <translation type="unfinished">Clipes</translation>
+    </message>
+    <message>
+        <source>Position and size</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Speed</source>
+        <translation type="unfinished">Velocidade</translation>
+    </message>
+    <message>
+        <source>Audio settings</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fades</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation type="unfinished">Texto</translation>
+    </message>
+    <message>
+        <source>Subtitles</source>
+        <translation type="unfinished">Legendas</translation>
+    </message>
+    <message>
+        <source>Shapes</source>
+        <translation type="unfinished">Formas</translation>
+    </message>
+    <message>
+        <source>Effects</source>
+        <translation type="unfinished">Efeitos</translation>
+    </message>
+    <message>
+        <source>Masks</source>
+        <translation type="unfinished">Máscaras</translation>
+    </message>
+    <message>
+        <source>3D models</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>3D scene settings</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Graphic sources</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tracking</source>
+        <translation type="unfinished">Rastreamento</translation>
+    </message>
+    <message>
+        <source>Stabilization</source>
+        <translation type="unfinished">Estabilização</translation>
+    </message>
+    <message>
+        <source>Cached previews</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>File index</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 on track %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>%1 (%n clip(s))</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Discarded unsaved work from the last session</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Started new session</source>
@@ -24976,8 +25122,44 @@ Se a reprodução travar, experimente outro.</translation>
         <translation>A%1</translation>
     </message>
     <message>
+        <source>%1 is damaged in the archive</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Not a valid ZIP archive</source>
         <translation>Não é um arquivo ZIP válido</translation>
+    </message>
+    <message>
+        <source>%1 is too large</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 uses an unsupported compression method</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Couldn&apos;t write %1: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cancelled</source>
+        <translation type="unfinished">Cancelado</translation>
+    </message>
+    <message>
+        <source>Unsafe file name in archive: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 is in the archive twice</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Couldn&apos;t read all of %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Couldn&apos;t write the archive: %1</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>MOGRT archive is empty or invalid</source>
@@ -25724,6 +25906,10 @@ Se a reprodução travar, experimente outro.</translation>
         <translation>Abrir…</translation>
     </message>
     <message>
+        <source>Restore previous version…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Export video…</source>
         <translation>Exportar vídeo…</translation>
     </message>
@@ -25734,14 +25920,6 @@ Se a reprodução travar, experimente outro.</translation>
     <message>
         <source>Import / Export</source>
         <translation>Importar / Exportar</translation>
-    </message>
-    <message>
-        <source>Save project as JSON…</source>
-        <translation>Salvar projeto como JSON…</translation>
-    </message>
-    <message>
-        <source>Open project from JSON…</source>
-        <translation>Abrir projeto a partir de JSON…</translation>
     </message>
     <message>
         <source>Open project folder…</source>
@@ -25857,6 +26035,14 @@ Se a reprodução travar, experimente outro.</translation>
         <translation>Nova sessão</translation>
     </message>
     <message>
+        <source>Discard</source>
+        <translation type="unfinished">Descartar</translation>
+    </message>
+    <message>
+        <source>Earlier sessions had unsaved changes. Choose one to restore or discard.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Your last session had unsaved changes. You can restore them or start a new empty session.</source>
         <translation>Sua última sessão tinha alterações não salvas. Você pode restaurá-las ou começar uma nova sessão vazia.</translation>
     </message>
@@ -25867,6 +26053,25 @@ Se a reprodução travar, experimente outro.</translation>
     <message>
         <source>Auto-saved: %1</source>
         <translation>Salvo automaticamente: %1</translation>
+    </message>
+</context>
+<context>
+    <name>RecoveryStore</name>
+    <message>
+        <source>Couldn’t read the saved copy</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not write to the location you picked</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cancelled</source>
+        <translation type="unfinished">Cancelado</translation>
+    </message>
+    <message>
+        <source>The saved file does not match what was written. Your project is safe in the recovery list.</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -26197,6 +26402,37 @@ Se a reprodução travar, experimente outro.</translation>
     <message>
         <source>Refresh model list</source>
         <translation>Atualizar lista de modelos</translation>
+    </message>
+</context>
+<context>
+    <name>RestoreVersionDialog</name>
+    <message>
+        <source>Restore previous version</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Restore</source>
+        <translation type="unfinished">Restaurar</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation type="unfinished">Cancelar</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation type="unfinished">Fechar</translation>
+    </message>
+    <message>
+        <source>The chosen version opens as unsaved work. The project file is not changed.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>There are no earlier versions of this project yet. One is kept each time you save over it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 — %2</source>
+        <translation type="unfinished">%1 — %2</translation>
     </message>
 </context>
 <context>

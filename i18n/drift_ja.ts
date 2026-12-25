@@ -2139,6 +2139,14 @@
         <translation>オリジナルは保存し、コピーを使って作業を続ける</translation>
     </message>
     <message>
+        <source>Restore previous version</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open an earlier save of this project</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Share a copy</source>
         <translation>コピーを共有する</translation>
     </message>
@@ -11757,16 +11765,8 @@
         <translation>プロジェクトを保存</translation>
     </message>
     <message>
-        <source>Save Project JSON</source>
-        <translation>プロジェクト JSON を保存</translation>
-    </message>
-    <message>
         <source>JSON document (*.json)</source>
         <translation>JSON ドキュメント (*.json)</translation>
-    </message>
-    <message>
-        <source>Open Project JSON</source>
-        <translation>プロジェクト JSON を開く</translation>
     </message>
     <message>
         <source>All Files (*)</source>
@@ -17348,6 +17348,33 @@
     </message>
 </context>
 <context>
+    <name>LoadReportDialog</name>
+    <message>
+        <source>Some parts of this project need attention</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>OK</source>
+        <translation type="unfinished">OK</translation>
+    </message>
+    <message>
+        <source>The damaged file has not been changed. Saving will ask for a new place.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Lost</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Repaired from the backup copy in the file</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>From a newer version of Drift: kept, but not shown</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>LooksPanel</name>
     <message>
         <source>LUT files (*.cube)</source>
@@ -17536,12 +17563,12 @@
         <translation>プロジェクトに名前を付けて保存(&amp;A)…</translation>
     </message>
     <message>
-        <source>Save Project &amp;JSON…</source>
-        <translation>プロジェクトを JSON で保存(&amp;J)…</translation>
+        <source>Save as Project &amp;Folder…</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Open Project JSON…</source>
-        <translation>プロジェクト JSON を開く…</translation>
+        <source>Restore Previous Version…</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>&amp;Export Video…</source>
@@ -23617,6 +23644,18 @@ If playback stutters, try another.</source>
         <source>This file isn’t a Drift project.</source>
         <translation>このファイルは Drift プロジェクトではありません。</translation>
     </message>
+    <message>
+        <source>This project was saved by a newer version of Drift. Update Drift to open it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>None of the tracks in this project file can be read.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The project&apos;s manifest cannot be read.</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>ProjectBundle</name>
@@ -23681,6 +23720,10 @@ If playback stutters, try another.</source>
         <translation>プロジェクトメディアエントリに BLOB がありません</translation>
     </message>
     <message>
+        <source>%1 did not read back as it was written; the disk may be failing</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>unsafe file name in project: %1</source>
         <translation>プロジェクト内に安全でないファイル名があります: %1</translation>
     </message>
@@ -23697,36 +23740,20 @@ If playback stutters, try another.</source>
         <translation>プロジェクトファイルが切り詰められているか、末尾に余分なデータがあります</translation>
     </message>
     <message>
+        <source>This is not a Drift project file, or it is damaged beyond reading.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>compressed block is too large</source>
         <translation>圧縮ブロックが大きすぎます</translation>
-    </message>
-    <message>
-        <source>cannot compress %1</source>
-        <translation>%1 を圧縮できません</translation>
-    </message>
-    <message>
-        <source>cannot build the project manifest</source>
-        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>project is too large to save</source>
         <translation>プロジェクトが大きすぎて保存できません</translation>
     </message>
     <message>
-        <source>cannot compress the project manifest</source>
-        <translation>プロジェクトマニフェストを圧縮できません</translation>
-    </message>
-    <message>
         <source>cannot write %1</source>
         <translation>%1 に書き込めません</translation>
-    </message>
-    <message>
-        <source>cannot write the project manifest</source>
-        <translation>プロジェクトマニフェストを書き込めません</translation>
-    </message>
-    <message>
-        <source>cannot write project data</source>
-        <translation>プロジェクトデータを書き込めません</translation>
     </message>
     <message>
         <source>Cancelled</source>
@@ -23735,10 +23762,6 @@ If playback stutters, try another.</source>
     <message>
         <source>cannot read %1</source>
         <translation>%1 を読み取れません</translation>
-    </message>
-    <message>
-        <source>%1 changed while saving</source>
-        <translation>保存中に %1 が変更されました</translation>
     </message>
     <message>
         <source>cannot finish writing %1</source>
@@ -23811,14 +23834,6 @@ If playback stutters, try another.</source>
         <translation>コピーを保存しました</translation>
     </message>
     <message>
-        <source>Couldn’t write %1: %2</source>
-        <translation>%1 に書き込めませんでした: %2</translation>
-    </message>
-    <message>
-        <source>Project JSON saved</source>
-        <translation>プロジェクト JSON を保存しました</translation>
-    </message>
-    <message>
         <source>Still opening a project — try again in a moment.</source>
         <translation>プロジェクトの読み込み中です — しばらくしてからもう一度試してください。</translation>
     </message>
@@ -23831,16 +23846,6 @@ If playback stutters, try another.</source>
         <translation>
             <numerusform>%n 個のクリップを ProRes トランスコードに再リンクしました</numerusform>
         </translation>
-    </message>
-    <message numerus="yes">
-        <source>Project JSON loaded, but %n media file(s) could not be found</source>
-        <translation>
-            <numerusform>プロジェクトの JSON を読み込みましたが、%n 個のメディアファイルが見つかりませんでした</numerusform>
-        </translation>
-    </message>
-    <message>
-        <source>Project JSON loaded</source>
-        <translation>プロジェクト JSON を読み込みました</translation>
     </message>
     <message>
         <source>This project uses %1 effects, transitions or animations that aren’t installed (%2%3) — they won’t show. Open Extras to install them.</source>
@@ -23861,14 +23866,6 @@ If playback stutters, try another.</source>
     <message>
         <source>Project saved without its undo history: the history was too large to save</source>
         <translation>プロジェクトは元に戻す履歴なしで保存されました: 履歴が大きすぎて保存できませんでした</translation>
-    </message>
-    <message>
-        <source>Couldn’t write %1</source>
-        <translation>%1 を書き込めませんでした</translation>
-    </message>
-    <message>
-        <source>Couldn’t read %1</source>
-        <translation>%1 を読み込めませんでした</translation>
     </message>
     <message>
         <source>That folder isn’t valid</source>
@@ -23931,6 +23928,10 @@ If playback stutters, try another.</source>
         <translation>プロジェクトメディアを展開中…</translation>
     </message>
     <message>
+        <source>Couldn’t prepare the project for saving</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>%1 files open from File › Import/Export…</source>
         <translation>ファイル › インポート/エクスポートから %1 個のファイルが開かれています…</translation>
     </message>
@@ -23948,6 +23949,20 @@ If playback stutters, try another.</source>
         <source>%n media file(s) could not be found.</source>
         <translation>
             <numerusform>%n 個のメディアファイルが見つかりませんでした。</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Parts of this project are damaged and were left out. The file is unchanged; saving asks for a new place.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The file was damaged and has been read from its second copy. Save the project to repair it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>%n embedded media file(s) are damaged and show as offline: %1.</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
         </translation>
     </message>
     <message>
@@ -23991,6 +24006,136 @@ If playback stutters, try another.</source>
     <message>
         <source>Recovered unsaved work</source>
         <translation>未保存の作業を復元しました</translation>
+    </message>
+    <message>
+        <source>Couldn’t read the recovery file</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>That earlier version is no longer available</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Restored an earlier version, unsaved</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Project settings</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Bin folders</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Markers</source>
+        <translation type="unfinished">マーカー</translation>
+    </message>
+    <message>
+        <source>Guides</source>
+        <translation type="unfinished">ガイド</translation>
+    </message>
+    <message>
+        <source>Beat maps</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Editor state</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Media entry</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Transcript</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Nested timeline</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clips</source>
+        <translation type="unfinished">クリップ</translation>
+    </message>
+    <message>
+        <source>Position and size</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Speed</source>
+        <translation type="unfinished">速度</translation>
+    </message>
+    <message>
+        <source>Audio settings</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fades</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation type="unfinished">テキスト</translation>
+    </message>
+    <message>
+        <source>Subtitles</source>
+        <translation type="unfinished">字幕</translation>
+    </message>
+    <message>
+        <source>Shapes</source>
+        <translation type="unfinished">シェイプ</translation>
+    </message>
+    <message>
+        <source>Effects</source>
+        <translation type="unfinished">エフェクト</translation>
+    </message>
+    <message>
+        <source>Masks</source>
+        <translation type="unfinished">マスク</translation>
+    </message>
+    <message>
+        <source>3D models</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>3D scene settings</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Graphic sources</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tracking</source>
+        <translation type="unfinished">トラッキング</translation>
+    </message>
+    <message>
+        <source>Stabilization</source>
+        <translation type="unfinished">手ぶれ補正</translation>
+    </message>
+    <message>
+        <source>Cached previews</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>File index</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 on track %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>%1 (%n clip(s))</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Discarded unsaved work from the last session</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Started new session</source>
@@ -24857,8 +25002,44 @@ If playback stutters, try another.</source>
         <translation>A%1</translation>
     </message>
     <message>
+        <source>%1 is damaged in the archive</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Not a valid ZIP archive</source>
         <translation>有効な ZIP アーカイブではありません</translation>
+    </message>
+    <message>
+        <source>%1 is too large</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 uses an unsupported compression method</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Couldn&apos;t write %1: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cancelled</source>
+        <translation type="unfinished">キャンセルされました</translation>
+    </message>
+    <message>
+        <source>Unsafe file name in archive: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 is in the archive twice</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Couldn&apos;t read all of %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Couldn&apos;t write the archive: %1</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>MOGRT archive is empty or invalid</source>
@@ -25605,6 +25786,10 @@ If playback stutters, try another.</source>
         <translation>開く…</translation>
     </message>
     <message>
+        <source>Restore previous version…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Export video…</source>
         <translation>ビデオをエクスポート…</translation>
     </message>
@@ -25615,14 +25800,6 @@ If playback stutters, try another.</source>
     <message>
         <source>Import / Export</source>
         <translation>インポート / エクスポート</translation>
-    </message>
-    <message>
-        <source>Save project as JSON…</source>
-        <translation>プロジェクトを JSON として保存…</translation>
-    </message>
-    <message>
-        <source>Open project from JSON…</source>
-        <translation>JSON からプロジェクトを開く…</translation>
     </message>
     <message>
         <source>Open project folder…</source>
@@ -25738,6 +25915,14 @@ If playback stutters, try another.</source>
         <translation>新しいセッション</translation>
     </message>
     <message>
+        <source>Discard</source>
+        <translation type="unfinished">破棄</translation>
+    </message>
+    <message>
+        <source>Earlier sessions had unsaved changes. Choose one to restore or discard.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Your last session had unsaved changes. You can restore them or start a new empty session.</source>
         <translation>前回のセッションには未保存の変更がありました。復元するか、新しい空のセッションを開始できます。</translation>
     </message>
@@ -25748,6 +25933,25 @@ If playback stutters, try another.</source>
     <message>
         <source>Auto-saved: %1</source>
         <translation>自動保存: %1</translation>
+    </message>
+</context>
+<context>
+    <name>RecoveryStore</name>
+    <message>
+        <source>Couldn’t read the saved copy</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not write to the location you picked</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cancelled</source>
+        <translation type="unfinished">キャンセルされました</translation>
+    </message>
+    <message>
+        <source>The saved file does not match what was written. Your project is safe in the recovery list.</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -26077,6 +26281,37 @@ If playback stutters, try another.</source>
     <message>
         <source>Refresh model list</source>
         <translation>モデルリストを更新</translation>
+    </message>
+</context>
+<context>
+    <name>RestoreVersionDialog</name>
+    <message>
+        <source>Restore previous version</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Restore</source>
+        <translation type="unfinished">復元</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation type="unfinished">キャンセル</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation type="unfinished">閉じる</translation>
+    </message>
+    <message>
+        <source>The chosen version opens as unsaved work. The project file is not changed.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>There are no earlier versions of this project yet. One is kept each time you save over it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 — %2</source>
+        <translation type="unfinished">%1 — %2</translation>
     </message>
 </context>
 <context>
