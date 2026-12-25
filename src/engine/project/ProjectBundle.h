@@ -31,6 +31,10 @@
 //
 // Unlike .driftpkg neither is signed — a user document is not distributed code.
 
+namespace drift {
+class Project;
+}
+
 namespace drift::parts {
 struct LoadedParts;
 }
@@ -152,6 +156,8 @@ bool isCompressedText(const QByteArray &data);
                                const ProgressFn &progress, bool *atomicUnavailable = nullptr);
 // The same file without its media, in memory: a recovery snapshot.
 [[nodiscard]] Expected<QByteArray> writeDocument(const WriteRequest &request);
+// Of the project alone, without session or history: a history snapshot or a render job.
+[[nodiscard]] Expected<QByteArray> writeDocument(const Project &project);
 
 // What File > Restore previous version keeps of a project: no media and no undo history.
 struct Backup

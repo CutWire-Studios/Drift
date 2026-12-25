@@ -46,7 +46,7 @@ using ProgressFn = std::function<bool(double)>;
 TaskResult runTask(const RenderTask &task, const ProgressFn &progress);
 
 // The folder beside a queued project document that holds the procedural packages it carries. A
-// .drift has them inside instead.
+// .drift the user saved has them inside instead.
 QString packagesBeside(const QString &projectPath);
 
 // Loads a project JSON or .drift bundle (embedded media is unpacked under the cache) into `out`.

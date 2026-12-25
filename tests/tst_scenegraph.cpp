@@ -505,7 +505,7 @@ void TestSceneGraph::saveHasTheLastEdit()
 
         // What goes to the render queue is flushed as well.
         QVERIFY(ball->apply({setInput("ball", "segments", 6)}).ok());
-        QVERIFY(!app.state.exportSnapshotJson().isEmpty());
+        QVERIFY(!app.state.exportSnapshot().tracks().isEmpty());
         QCOMPARE(readAll(app.dir() + QStringLiteral("/main.lua")), compile(ball->document(), {}).lua);
     }
     wipeProfile();

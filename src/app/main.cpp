@@ -1050,7 +1050,7 @@ static int runDrift(int argc, char *argv[])
                 renderQueue.addChapterBatch(outputDir, settings, target, hold);
             return drift::mcp::ChapterQueueResult{.jobIds = summary.jobIds, .error = summary.error};
         });
-    renderQueue.setSnapshotProvider([&editorState] { return editorState.exportSnapshotJson(); });
+    renderQueue.setSnapshotProvider([&editorState] { return editorState.exportSnapshot(); });
     QObject::connect(&renderQueue, &drift::farm::RenderQueue::sceneCodeRefused, editorState.projectFile(),
                      &ProjectFileController::showSceneCodeNotice);
 #endif

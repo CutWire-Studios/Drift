@@ -63,8 +63,8 @@ Expected<> loadProjectDocument(const QString &path, drift::Project *out, const Q
     if (!parsed->report.lost.isEmpty())
         return std::unexpected(QStringLiteral("%1 is damaged: %2").arg(path, parsed->report.lost.join(QStringLiteral(", "))));
     QHash<QString, QString> remap;
-    // A project JSON has nothing to unpack.
-    if (drift::bundle::readManifest(path)) {
+    // Neither a project JSON nor a queued snapshot has anything to unpack.
+    if (const auto info = drift::bundle::readManifest(path); info && !info->media.isEmpty()) {
         const QString key = QString::fromLatin1(
             QCryptographicHash::hash(QFileInfo(path).canonicalFilePath().toUtf8(), QCryptographicHash::Sha1)
                 .toHex().left(16));

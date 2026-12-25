@@ -134,7 +134,9 @@ reads as the old one, so an interrupted conversion loses nothing.
 
 ## Autosave and backups
 
-Both are `.drift` files without media, so they can be opened like any other.
+Both are `.drift` files without media, so they can be opened like any other. So are the snapshots of the MCP
+op `take_snapshot` (`<AppData>/history/<hash>.drift`), the projects the render queue keeps for its jobs and
+the ones the farm sends its workers.
 
 - `<AppData>/recovery/<sessionId>/<n>.drift`, the newest 3, with undo history. A session file is
   removed only when that same document is saved, or by an explicit discard. Opening another project

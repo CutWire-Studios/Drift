@@ -275,7 +275,7 @@ void FarmWorker::run(const std::atomic<bool> &stop)
             continue;
         }
 
-        const QString projectFile = QDir(taskDir).filePath(QStringLiteral("project.json"));
+        const QString projectFile = QDir(taskDir).filePath(QStringLiteral("project.drift"));
         if (const HttpResult r = http.download(QStringLiteral("/v1/tasks/%1/project").arg(id), projectFile); !r.ok()) {
             finish(false, QStringLiteral("Could not fetch the project: %1").arg(r.error), 0);
             continue;

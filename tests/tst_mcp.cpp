@@ -15,6 +15,8 @@
 #include "engine/compositor/FrameCompositor.h"
 #include "engine/compositor/GpuCompositor.h"
 #include "engine/encode/bake/BakeFile.h"
+#include "engine/project/ProjectBundle.h"
+#include "core/project/parts/SaveParts.h"
 #include <QUuid>
 #include "core/project/Transcript.h"
 #include "app/online/CloudProviders.h"
@@ -427,7 +429,7 @@ private slots:
     void setTrackSolo();
     void historyEntriesHaveHashes();
     void undoToByHash();
-    void snapshotFileHashMatchesHistory();
+    void snapshotsOutliveTheStack();
     void linearHistoryDropsRedo();
     void updateBookmarkKeepsTimeWhenAtOmitted();
     void setMaskRoundTripsFreeformPoints();
@@ -11169,7 +11171,7 @@ void McpTest::undoToByHash()
     QCOMPARE(dispatcher.inspect({}).value(QStringLiteral("clips")).toInt(), 1);
 }
 
-void McpTest::snapshotFileHashMatchesHistory()
+void McpTest::snapshotsOutliveTheStack()
 {
     QStandardPaths::setTestModeEnabled(true);
     const auto restore = qScopeGuard([] { QStandardPaths::setTestModeEnabled(false); });
@@ -11196,15 +11198,56 @@ void McpTest::snapshotFileHashMatchesHistory()
     const QString path = snap.value(QStringLiteral("path")).toString();
     QVERIFY(QFile::exists(path));
 
-    QFile file(path);
-    QVERIFY(file.open(QIODevice::ReadOnly));
-    const QByteArray json = file.readAll();
-    QCOMPARE(QString::fromLatin1(QCryptographicHash::hash(json, QCryptographicHash::Sha256).toHex()),
-             hash);
+    QCOMPARE(QFileInfo(path).fileName(), hash + QStringLiteral(".drift"));
+    QCOMPARE(snap.value(QStringLiteral("bytes")).toInteger(), QFileInfo(path).size());
+    const auto saved = drift::bundle::readProject(path);
+    QVERIFY2(saved.has_value(), qPrintable(saved.error_or(QString())));
+    QCOMPARE(saved->project.contentHash(), hash);
 
     const QJsonObject listed = dispatcher.applyOne(QStringLiteral("list_snapshots"), {});
     QVERIFY(listed.value(QStringLiteral("ok")).toBool());
     QVERIFY(listed.value(QStringLiteral("n")).toInt() >= 1);
+
+    // Once the state is off the stack, the file is what diff and restore_snapshot read.
+    const QByteArray project = state.project()->toCompactJson();
+    const auto addAnotherAndForget = [&] {
+        return dispatcher.applyOne(QStringLiteral("add_text"), {{QStringLiteral("text"), QStringLiteral("Later")},
+                                                                {QStringLiteral("at"), 5.0}})
+                   .value(QStringLiteral("ok")).toBool()
+            && dispatcher.applyOne(QStringLiteral("clear_history"), {}).value(QStringLiteral("ok")).toBool();
+    };
+    const auto checkRestores = [&] {
+        const QJsonObject diff = dispatcher.applyOne(QStringLiteral("diff"), {{QStringLiteral("from"), hash}});
+        QVERIFY2(diff.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(diff).toJson()));
+        QCOMPARE(diff.value(QStringLiteral("same")).toBool(), false);
+        const QJsonObject restored =
+            dispatcher.applyOne(QStringLiteral("restore_snapshot"), {{QStringLiteral("hash"), hash.left(12)}});
+        QVERIFY2(restored.value(QStringLiteral("ok")).toBool(), qPrintable(QJsonDocument(restored).toJson()));
+        QCOMPARE(restored.value(QStringLiteral("hash")).toString(), hash);
+        QCOMPARE(restored.value(QStringLiteral("reset")).toBool(), true);
+        QCOMPARE(state.project()->toCompactJson(), project);
+    };
+    QVERIFY(addAnotherAndForget());
+    checkRestores();
+    if (QTest::currentTestFailed())
+        return;
+
+    // One an earlier Drift wrote: the bare project object, named by the hash of its bytes.
+    QVERIFY(QFile::remove(path));
+    const QString old = QFileInfo(path).absolutePath() + QLatin1Char('/') + hash + QStringLiteral(".json");
+    QFile oldFile(old);
+    QVERIFY(oldFile.open(QIODevice::WriteOnly) && oldFile.write(project) == project.size());
+    oldFile.close();
+    QVERIFY(addAnotherAndForget());
+    checkRestores();
+    if (QTest::currentTestFailed())
+        return;
+
+    // Taking it again replaces the old file.
+    QVERIFY(dispatcher.applyOne(QStringLiteral("take_snapshot"), {}).value(QStringLiteral("ok")).toBool());
+    QVERIFY(QFile::exists(path));
+    QVERIFY(!QFile::exists(old));
+    QVERIFY(QFile::remove(path));
 }
 
 void McpTest::linearHistoryDropsRedo()

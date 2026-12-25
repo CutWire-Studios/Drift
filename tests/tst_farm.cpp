@@ -5,6 +5,7 @@
 #include "app/farm/TemplateBatch.h"
 #include "core/project/Project.h"
 #include "core/project/folder/ProjectFolder.h"
+#include "engine/project/ProjectBundle.h"
 
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -203,9 +204,12 @@ void TestFarm::templateBatchQueuesOneUnchunkedJobPerRow()
              QStringLiteral("Third"));
     QCOMPARE(QFileInfo(job->source.value(QStringLiteral("template")).toString()), QFileInfo(root));
     QVERIFY(QFileInfo::exists(job->projectPath));
-    QFile snapshot(job->projectPath);
-    QVERIFY(snapshot.open(QIODevice::ReadOnly));
-    QVERIFY(snapshot.readAll().contains("Third"));
+    // Stored in parts, so that part migrations reach a job that outlives an update.
+    QVERIFY(drift::bundle::readManifest(job->projectPath).has_value());
+    drift::Project snapshot;
+    const auto loaded = loadProjectDocument(job->projectPath, &snapshot);
+    QVERIFY2(loaded.has_value(), qPrintable(loaded.error_or(QString())));
+    QVERIFY(snapshot.toCompactJson().contains("Third"));
 
     batch.all = false;
     batch.row = 9;
@@ -226,9 +230,7 @@ void TestFarm::chapterBatchQueuesOneJobPerBookmark()
 
     RenderQueue queue(dir.filePath(QStringLiteral("q")));
     queue.setPaused(true);
-    queue.setSnapshotProvider([&] {
-        return QJsonDocument(project.toJson(true)).toJson(QJsonDocument::Compact);
-    });
+    queue.setSnapshotProvider([&] { return project; });
 
     drift::ExportOptions settings;
     settings.videoCodecId = QStringLiteral("h264");
@@ -258,6 +260,11 @@ void TestFarm::chapterBatchQueuesOneJobPerBookmark()
     const RenderJob *first = queue.find(ids.at(0));
     const RenderJob *second = queue.find(ids.at(1));
     QVERIFY(first && second);
+
+    QVERIFY(drift::bundle::readManifest(first->projectPath).has_value());
+    drift::Project queued;
+    QVERIFY(loadProjectDocument(first->projectPath, &queued).has_value());
+    QCOMPARE(queued.contentHash(), project.exportView({}).contentHash());
 
     QCOMPARE(first->output, QDir(outDir).filePath(QStringLiteral("01 - Intro.mp4")));
     QCOMPARE(first->settings.value(QStringLiteral("startUs")).toDouble(), static_cast<double>(drift::secondsToUs(0.0)));

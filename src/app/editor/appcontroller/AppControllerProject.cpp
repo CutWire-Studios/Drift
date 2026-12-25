@@ -694,11 +694,11 @@ double AppController::exportProgress() const
     return m_exportProgress;
 }
 
-QByteArray AppController::exportSnapshotJson() const
+drift::Project AppController::exportSnapshot() const
 {
     // The render queue copies the project's packages along with this.
     m_sceneGraph->flush();
-    return QJsonDocument(m_project.exportView({}).toJson()).toJson(QJsonDocument::Compact);
+    return m_project.exportView({});
 }
 
 void AppController::cancelExport()
@@ -1718,10 +1718,10 @@ QString AppController::historySnapshotDir()
 
 namespace {
 
-// A snapshot file is named by the SHA-256 of its bytes. A file whose name no longer matches
-// (an older format whose bytes were rewritten, or a truncated write) is not a snapshot.
-bool snapshotBytesMatchName(const QFileInfo &info)
+bool isHistorySnapshot(const QFileInfo &info)
 {
+    if (info.suffix() == QLatin1String("drift"))
+        return drift::bundle::readManifest(info.absoluteFilePath()).has_value();
     QFile file(info.absoluteFilePath());
     if (!file.open(QIODevice::ReadOnly))
         return false;
@@ -1730,36 +1730,51 @@ bool snapshotBytesMatchName(const QFileInfo &info)
     return hash.compare(info.completeBaseName(), Qt::CaseInsensitive) == 0;
 }
 
+const QStringList &snapshotNameFilters()
+{
+    static const QStringList filters{QStringLiteral("*.drift"), QStringLiteral("*.json")};
+    return filters;
+}
+
 } // namespace
+
+QFileInfoList AppController::historySnapshots(QDir::SortFlags sort)
+{
+    QFileInfoList files = QDir(historySnapshotDir()).entryInfoList(snapshotNameFilters(), QDir::Files, sort);
+    files.removeIf([](const QFileInfo &info) { return !isHistorySnapshot(info); });
+    return files;
+}
+
+Expected<drift::parts::LoadedParts> AppController::readHistorySnapshot(const QFileInfo &info)
+{
+    if (info.suffix() == QLatin1String("json")) {
+        QFile file(info.absoluteFilePath());
+        if (!file.open(QIODevice::ReadOnly))
+            return std::unexpected(QStringLiteral("Could not read snapshot"));
+        QByteArray json = file.readAll();
+        // The project object alone, unless it is from when that held its version itself.
+        if (!QJsonDocument::fromJson(json).object().contains(QStringLiteral("version")))
+            json = "{\"version\":" + QByteArray::number(drift::Project::kCurrentVersion) + ",\"project\":" + json + '}';
+        QBuffer document(&json);
+        document.open(QIODevice::ReadOnly);
+        return drift::bundle::readProject(document);
+    }
+    auto loaded = drift::bundle::readProject(info.absoluteFilePath());
+    if (loaded && !loaded->report.lost.isEmpty())
+        return std::unexpected(QStringLiteral("The snapshot is damaged: %1").arg(loaded->report.lost.join(QStringLiteral(", "))));
+    return loaded;
+}
 
 void AppController::pruneHistorySnapshots()
 {
     constexpr int kMax = 32;
-    QDir dir(historySnapshotDir());
-    if (!dir.exists())
-        return;
-    const QFileInfoList all = dir.entryInfoList({QStringLiteral("*.json")}, QDir::Files, QDir::Time);
+    const QFileInfoList all =
+        QDir(historySnapshotDir()).entryInfoList(snapshotNameFilters(), QDir::Files, QDir::Time);
+    int kept = 0;
     for (const QFileInfo &info : all) {
-        if (!snapshotBytesMatchName(info))
+        if (!isHistorySnapshot(info) || ++kept > kMax)
             QFile::remove(info.absoluteFilePath());
     }
-    const QFileInfoList files = dir.entryInfoList({QStringLiteral("*.json")}, QDir::Files, QDir::Time);
-    for (int i = kMax; i < files.size(); ++i)
-        QFile::remove(files.at(i).absoluteFilePath());
-}
-
-QByteArray AppController::historyJsonAt(int stackIndex) const
-{
-    if (stackIndex < 0 || stackIndex > m_undoStack.count())
-        return {};
-    if (stackIndex == 0) {
-        if (m_undoStack.count() == 0)
-            return m_project.toCompactJson();
-        const auto *cmd = historyCommand(m_undoStack, 0);
-        return cmd ? cmd->before().toCompactJson() : m_project.toCompactJson();
-    }
-    const auto *cmd = historyCommand(m_undoStack, stackIndex - 1);
-    return cmd ? cmd->after().toCompactJson() : m_project.toCompactJson();
 }
 
 namespace {
@@ -1922,9 +1937,9 @@ drift::HistoryTake AppController::takeSnapshot(const QString &label)
     flushUndoHistoryTrim(); // history indices as they will stay
     using namespace drift::mcp;
     const int current = m_undoStack.index();
-    const QByteArray json = historyJsonAt(current);
+    std::optional<drift::Project> project = historyProjectAt(current);
     const QString hash = historyHashAt(current);
-    if (json.isEmpty() || hash.isEmpty())
+    if (!project || hash.isEmpty())
         return {.ok = false,
                 .error = QStringLiteral("bad_args"),
                 .detail = QStringLiteral("Nothing to snapshot"),
@@ -1948,11 +1963,14 @@ drift::HistoryTake AppController::takeSnapshot(const QString &label)
                 .existed = false,
                 .bytes = 0,
                 .label = {}};
-    const QString path = dir + QLatin1Char('/') + hash + QStringLiteral(".json");
+    const QString path = dir + QLatin1Char('/') + hash + QStringLiteral(".drift");
     bool existed = QFile::exists(path);
     if (!existed) {
+        // The hash does not cover transcripts, so they are left out.
+        project->setTranscripts({});
+        const auto document = drift::bundle::writeDocument(*project);
         QSaveFile file(path);
-        if (!file.open(QIODevice::WriteOnly))
+        if (!document || !file.open(QIODevice::WriteOnly))
             return {.ok = false,
                     .error = QStringLiteral("bad_args"),
                     .detail = QStringLiteral("Could not write snapshot"),
@@ -1963,7 +1981,7 @@ drift::HistoryTake AppController::takeSnapshot(const QString &label)
                     .existed = false,
                     .bytes = 0,
                     .label = {}};
-        file.write(json);
+        file.write(*document);
         if (!file.commit())
             return {.ok = false,
                     .error = QStringLiteral("bad_args"),
@@ -1975,6 +1993,7 @@ drift::HistoryTake AppController::takeSnapshot(const QString &label)
                     .existed = false,
                     .bytes = 0,
                     .label = {}};
+        QFile::remove(dir + QLatin1Char('/') + hash + QStringLiteral(".json"));
         pruneHistorySnapshots();
     }
     drift::HistoryTake reply{
@@ -1986,7 +2005,7 @@ drift::HistoryTake AppController::takeSnapshot(const QString &label)
         .path = path,
         .index = current,
         .existed = existed,
-        .bytes = json.size(),
+        .bytes = QFileInfo(path).size(),
         .label = {},
     };
     if (!label.trimmed().isEmpty())
@@ -2002,12 +2021,7 @@ drift::HistorySnapshotList AppController::listSnapshots() const
 {
     using namespace drift::mcp;
     QList<drift::HistorySnapshot> snapshots;
-    QDir dir(historySnapshotDir());
-    const QFileInfoList files =
-        dir.entryInfoList({QStringLiteral("*.json")}, QDir::Files, QDir::Time);
-    for (const QFileInfo &info : files) {
-        if (!snapshotBytesMatchName(info))
-            continue;
+    for (const QFileInfo &info : historySnapshots(QDir::Time)) {
         const QString hash = info.completeBaseName();
         snapshots.append(drift::HistorySnapshot{
             .hash = hash,
@@ -2038,26 +2052,20 @@ drift::HistoryJump AppController::restoreSnapshot(const QString &hash)
     if (onStack >= 0)
         return jumpToHistory(onStack, {});
 
-    QDir dir(historySnapshotDir());
-    QString path;
+    QFileInfo snapshot;
     int matches = 0;
-    const QFileInfoList files =
-        dir.entryInfoList({QStringLiteral("*.json")}, QDir::Files, QDir::Name);
-    for (const QFileInfo &info : files) {
-        if (!snapshotBytesMatchName(info))
-            continue;
+    for (const QFileInfo &info : historySnapshots(QDir::Name)) {
         const QString name = info.completeBaseName();
         if (name.startsWith(needle, Qt::CaseInsensitive) || needle.startsWith(name, Qt::CaseInsensitive)) {
             ++matches;
-            path = info.absoluteFilePath();
+            snapshot = info;
             if (name.compare(needle, Qt::CaseInsensitive) == 0) {
-                path = info.absoluteFilePath();
                 matches = 1;
                 break;
             }
         }
     }
-    if (matches != 1 || path.isEmpty())
+    if (matches != 1)
         return {.ok = false,
                 .error = QStringLiteral("not_found"),
                 .detail = QStringLiteral("No snapshot matches that hash"),
@@ -2066,36 +2074,20 @@ drift::HistoryJump AppController::restoreSnapshot(const QString &hash)
                 .shortHash = {},
                 .reset = false};
 
-    QFile file(path);
-    if (!file.open(QIODevice::ReadOnly))
+    auto loaded = readHistorySnapshot(snapshot);
+    if (!loaded)
         return {.ok = false,
                 .error = QStringLiteral("bad_args"),
-                .detail = QStringLiteral("Could not read snapshot"),
+                .detail = loaded.error(),
                 .index = 0,
                 .hash = {},
                 .shortHash = {},
                 .reset = false};
-    QByteArray json = file.readAll();
-    const QString fileHash = QString::fromLatin1(
-        QCryptographicHash::hash(json, QCryptographicHash::Sha256).toHex());
-    // Snapshots are the compact project object, with no version. A save file already has one.
-    const QJsonDocument snapshot = QJsonDocument::fromJson(json);
-    if (snapshot.isObject() && !snapshot.object().contains(QStringLiteral("version"))) {
-        json = QJsonDocument(QJsonObject{{QStringLiteral("version"), drift::Project::kCurrentVersion},
-                                         {QStringLiteral("project"), snapshot.object()}})
-                   .toJson(QJsonDocument::Compact);
-    }
     // Snapshots are hashed without transcripts; keep the session's so restoring one never loses them.
     const auto transcripts = m_project.transcripts();
-    if (const auto applied = applyProjectJson(json); !applied) {
-        return {.ok = false,
-                .error = QStringLiteral("bad_args"),
-                .detail = applied.error().isEmpty() ? QStringLiteral("Snapshot refused") : applied.error(),
-                .index = 0,
-                .hash = {},
-                .shortHash = {},
-                .reset = false};
-    }
+    ParsedProject parsed = parsedFrom(std::move(*loaded));
+    parsed.preserved = m_projectFile->preservedParts();
+    applyParsedProject(std::move(parsed));
     for (auto it = transcripts.cbegin(); it != transcripts.cend(); ++it) {
         if (!m_project.transcript(it.key()))
             m_project.setTranscript(it.key(), it.value());
@@ -2104,6 +2096,7 @@ drift::HistoryJump AppController::restoreSnapshot(const QString &hash)
         mcp()->setPendingChangeLabel(QStringLiteral("Restore snapshot"));
         mcp()->bumpEditRevision();
     }
+    const QString fileHash = snapshot.completeBaseName();
     return {
         .ok = true,
         .error = {},

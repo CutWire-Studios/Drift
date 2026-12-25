@@ -6,7 +6,7 @@
 #include "core/project/media/ImageSequence.h"
 #include "core/project/media/ImageSequence.h"
 #include "core/project/ProjectDiff.h"
-#include "core/project/SaveFileJson.h"
+#include "core/project/parts/SaveParts.h"
 #include "app/editor/ProjectFileController.h"
 #include "app/jobs/vision/SceneDetectController.h"
 
@@ -1767,32 +1767,19 @@ Expected<drift::Project> McpController::projectForState(const QString &state) co
             return *project;
         return std::unexpected(QString());
     }
-    QDir dir(m_app->historySnapshotDir());
-    QString path;
+    QFileInfo snapshot;
     int matches = 0;
-    for (const QFileInfo &info : dir.entryInfoList({QStringLiteral("*.json")}, QDir::Files, QDir::Name)) {
+    for (const QFileInfo &info : AppController::historySnapshots(QDir::Name)) {
         if (info.completeBaseName().startsWith(needle, Qt::CaseInsensitive)) {
             ++matches;
-            path = info.absoluteFilePath();
+            snapshot = info;
         }
     }
     if (matches != 1) {
         return std::unexpected(matches == 0 ? QStringLiteral("No history version or snapshot matches %1").arg(needle)
                                             : QStringLiteral("%1 matches several snapshots; give more characters").arg(needle));
     }
-    QFile file(path);
-    if (!file.open(QIODevice::ReadOnly)) {
-        return std::unexpected(QStringLiteral("Could not read snapshot %1").arg(needle));
-    }
-    QByteArray json = file.readAll();
-    // Snapshots are the compact project object, with no version. A save file already has one.
-    const QJsonDocument snapshot = QJsonDocument::fromJson(json);
-    if (snapshot.isObject() && !snapshot.object().contains(QStringLiteral("version"))) {
-        json = QJsonDocument(QJsonObject{{QStringLiteral("version"), drift::Project::kCurrentVersion},
-                                         {QStringLiteral("project"), snapshot.object()}})
-                   .toJson(QJsonDocument::Compact);
-    }
-    const auto loaded = drift::readProjectFile(json);
+    auto loaded = AppController::readHistorySnapshot(snapshot);
     if (!loaded)
         return std::unexpected(loaded.error());
     return std::move(loaded->project);
@@ -2594,7 +2581,8 @@ QJsonObject McpController::listHistory(int limit) const
         QJsonObject entry{{QStringLiteral("index"), i},
                           {QStringLiteral("label"), i == 0 ? QStringLiteral("Origin") : m_app->m_undoStack.text(i - 1)},
                           {QStringLiteral("short"), shortHash(hash)}};
-        if (QFile::exists(dir + QLatin1Char('/') + hash + QStringLiteral(".json")))
+        const QString file = dir + QLatin1Char('/') + hash;
+        if (QFile::exists(file + QStringLiteral(".drift")) || QFile::exists(file + QStringLiteral(".json")))
             entry.insert(QStringLiteral("snapshot"), true);
         entries.append(entry);
     }

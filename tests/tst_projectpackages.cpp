@@ -1043,7 +1043,7 @@ void TestProjectPackages::exportsRefuseWaitingScenes()
 
     QTemporaryDir queueDir;
     drift::farm::RenderQueue queue(queueDir.path());
-    queue.setSnapshotProvider([&app] { return app.exportSnapshotJson(); });
+    queue.setSnapshotProvider([&app] { return app.exportSnapshot(); });
     QVERIFY(queue.addCurrent(QUrl::fromLocalFile(output), options, QStringLiteral("local"), true).isEmpty());
 
     // Someone who starts a render by hand asked for the code to run; it says so once.
@@ -1077,7 +1077,7 @@ void TestProjectPackages::queueRefusesCodeChangedWhileOpen()
 
     QTemporaryDir queueDir;
     drift::farm::RenderQueue queue(queueDir.path());
-    queue.setSnapshotProvider([&app] { return app.exportSnapshotJson(); });
+    queue.setSnapshotProvider([&app] { return app.exportSnapshot(); });
     connect(&queue, &drift::farm::RenderQueue::sceneCodeRefused, app.projectFile(),
             &ProjectFileController::showSceneCodeNotice);
     const QUrl output = QUrl::fromLocalFile(m_tmp.filePath(QStringLiteral("queued.mp4")));

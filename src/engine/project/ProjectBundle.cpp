@@ -1164,6 +1164,19 @@ Expected<QByteArray> writeDocument(const WriteRequest &request)
     return bytes;
 }
 
+Expected<QByteArray> writeDocument(const Project &project)
+{
+    WriteRequest request;
+    request.parts = parts::writeParts(project, {});
+    request.projectId = project.id();
+    request.title = project.name();
+    request.author = project.author();
+    request.description = project.description();
+    request.createdAt = project.createdAt();
+    request.modifiedAt = project.modifiedAt();
+    return writeDocument(request);
+}
+
 Expected<Backup> backupOf(const WriteRequest &request)
 {
     WriteRequest document = request;

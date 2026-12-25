@@ -37,6 +37,8 @@
 #include <QAtomicInt>
 #include <QColor>
 #include <QCursor>
+#include <QDir>
+#include <QFileInfo>
 #include <QElapsedTimer>
 #include <QFuture>
 #include <QHash>
@@ -2574,9 +2576,9 @@ public:
     // The export would miss 3D scenes whose code has not been allowed to run here; it is refused then.
     Q_INVOKABLE bool exportNeedsSceneCode(const drift::ExportOptions &settings) const;
     Q_INVOKABLE void cancelExport();
-    // The main timeline as an export renders it (review tracks hidden and muted), as project JSON:
-    // what the render queue stores so a job outlives later edits.
-    QByteArray exportSnapshotJson() const;
+    // The main timeline as an export renders it (review tracks hidden and muted): what the render
+    // queue stores so a job outlives later edits.
+    drift::Project exportSnapshot() const;
     // Copies the finished export into the shared media collection and hands it to the system share
     // sheet. Deferred to this point rather than done as part of the export because it is a second
     // full copy of the video, and most exports are never shared. Android only; false/no-op elsewhere.
@@ -3172,8 +3174,11 @@ public:
                                    QList<drift::HistoryStatePtr> *states = nullptr);
 protected:
     int historyIndexForHash(const QString &prefix) const;
-    QByteArray historyJsonAt(int stackIndex) const;
+    // Files of take_snapshot: a .drift without media named by the history hash of its project. One from
+    // before the save format had parts is `<hash>.json`, the project object those bytes hash to.
     static QString historySnapshotDir();
+    static QFileInfoList historySnapshots(QDir::SortFlags sort);
+    [[nodiscard]] static Expected<drift::parts::LoadedParts> readHistorySnapshot(const QFileInfo &info);
     static void pruneHistorySnapshots();
 
     AssetLibrary *m_assetLibrary = nullptr;

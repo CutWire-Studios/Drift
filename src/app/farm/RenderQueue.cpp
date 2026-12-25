@@ -5,10 +5,10 @@
 #include "app/mcp/ViewJson.h"
 #include "core/interchange/TimelineExporter.h"
 #include "core/project/Project.h"
-#include "core/project/SaveFileJson.h"
 #include "engine/encode/export/Exporter.h"
 #include "engine/packages/procedurals/ProceduralCatalog.h"
 #include "engine/packages/procedurals/ProceduralPackageStore.h"
+#include "engine/project/ProjectBundle.h"
 
 #include <QCoreApplication>
 #include <QDesktopServices>
@@ -32,16 +32,15 @@ bool isTerminal(JobState state)
 }
 
 // The queue renders on its own later, so what the project may not run has to be refused here.
-bool needsSceneCode(const QByteArray &document, const drift::ExportOptions &settings)
+bool needsSceneCode(const drift::Project &project, const drift::ExportOptions &settings)
 {
     // Jobs copy the packages from disk, where they may have changed since the project was opened.
     if (hasWithheldProcedurals(activeProceduralRoot()))
         reloadProceduralCatalog();
     if (withheldProcedurals().isEmpty())
         return false;
-    const auto loaded = drift::readProjectFile(document);
-    return loaded && loaded->project.hasSequence(settings.sequenceId)
-        && Exporter::needsSceneCode(loaded->project.exportView(settings.sequenceId),
+    return project.hasSequence(settings.sequenceId)
+        && Exporter::needsSceneCode(project.exportView(settings.sequenceId),
                                     Exporter::settingsFromMap(drift::json::toVariant(settings).toMap()));
 }
 
@@ -233,6 +232,20 @@ QString RenderQueue::addProjectFile(const QString &projectFile, const QString &o
     return job.id;
 }
 
+QString RenderQueue::writeStaging(const drift::Project &project)
+{
+    const QString staging = m_directory + QStringLiteral("/staging-") + QUuid::createUuid().toString(QUuid::Id128)
+        + QStringLiteral(".drift");
+    const auto document = drift::bundle::writeDocument(project);
+    QFile file(staging);
+    if (!document || !file.open(QIODevice::WriteOnly) || file.write(*document) != document->size() || !file.flush()) {
+        file.remove();
+        emit message(tr("Couldn’t write the render queue"), QStringLiteral("error"));
+        return {};
+    }
+    return staging;
+}
+
 QString RenderQueue::addCurrent(const QUrl &output, const drift::ExportOptions &settings, const QString &target,
                                 bool hold)
 {
@@ -245,20 +258,15 @@ QString RenderQueue::addCurrent(const QUrl &output, const drift::ExportOptions &
         emit message(tr("That save location isn’t valid"), QStringLiteral("error"));
         return {};
     }
-    const QByteArray document = m_snapshot();
-    if (needsSceneCode(document, settings)) {
+    const drift::Project project = m_snapshot();
+    if (needsSceneCode(project, settings)) {
         emit sceneCodeRefused();
         emit message(Exporter::sceneCodeMessage(), QStringLiteral("error"));
         return {};
     }
-    // Written beside the queue first so addProjectFile's copy has something to read.
-    const QString staging = m_directory + QStringLiteral("/staging-") + QUuid::createUuid().toString(QUuid::Id128) + QStringLiteral(".json");
-    QFile file(staging);
-    if (!file.open(QIODevice::WriteOnly) || file.write(document) < 0) {
-        emit message(tr("Couldn’t write the render queue"), QStringLiteral("error"));
+    const QString staging = writeStaging(project);
+    if (staging.isEmpty())
         return {};
-    }
-    file.close();
     const QString id = addProjectFile(staging, path, drift::json::toVariant(settings).toMap(),
                                       target == QLatin1String("farm") ? JobTarget::Farm : JobTarget::Local, hold,
                                       {}, activeProceduralRoot());
@@ -300,17 +308,13 @@ ChapterBatchSummary RenderQueue::addChapterBatch(const QUrl &outputDir, const dr
     if (dirPath.isEmpty())
         return failed(tr("That folder isn’t valid"));
 
-    const QByteArray bytes = m_snapshot();
-    const auto loaded = drift::readProjectFile(bytes);
-    if (!loaded)
-        return failed(loaded.error());
-
-    if (needsSceneCode(bytes, settings)) {
+    const drift::Project project = m_snapshot();
+    if (needsSceneCode(project, settings)) {
         emit sceneCodeRefused();
         return failed(Exporter::sceneCodeMessage());
     }
 
-    const QList<drift::interchange::ChapterSpan> spans = drift::interchange::chapterSpans(loaded->project);
+    const QList<drift::interchange::ChapterSpan> spans = drift::interchange::chapterSpans(project);
     if (spans.isEmpty()) {
         const QString err = tr("No bookmarks to export as chapters");
         emit message(err, QStringLiteral("warning"));
@@ -320,14 +324,9 @@ ChapterBatchSummary RenderQueue::addChapterBatch(const QUrl &outputDir, const dr
     if (!QDir().mkpath(dirPath))
         return failed(tr("Couldn’t create the output folder"));
 
-    const QString staging = m_directory + QStringLiteral("/staging-")
-        + QUuid::createUuid().toString(QUuid::Id128) + QStringLiteral(".json");
-    QFile file(staging);
-    if (!file.open(QIODevice::WriteOnly) || file.write(bytes) < 0) {
-        emit message(tr("Couldn’t write the render queue"), QStringLiteral("error"));
+    const QString staging = writeStaging(project);
+    if (staging.isEmpty())
         return failed(tr("Couldn’t write the render queue"));
-    }
-    file.close();
 
     const QString container = settings.gifExport
         ? QStringLiteral("gif")
