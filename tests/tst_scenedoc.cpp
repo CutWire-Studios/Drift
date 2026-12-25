@@ -547,7 +547,7 @@ void TestSceneDoc::truncatedAndFlipped()
         state = state * 1664525u + 1013904223u;
         return qsizetype((state >> 8) % quint32(limit));
     };
-    const QByteArray bytes("\"{}[]:,.-0189eEnul\\xy_\n\0\xff\xc3", 28);
+    const QByteArray bytes("\"{}[]:,.-0189eEnul\\xy_\n\0\xff\xc3", 27);
     for (int i = 0; i < 4000; ++i) {
         QByteArray json = whole;
         for (qsizetype n = 1 + random(3); n > 0; --n) {
