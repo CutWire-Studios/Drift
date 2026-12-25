@@ -1,6 +1,7 @@
 #[[
 Locates FFmpeg libraries and exposes them as imported targets:
 
+  FFmpeg::avdevice  (webcam capture: v4l2, dshow, avfoundation)
   FFmpeg::avformat
   FFmpeg::avcodec
   FFmpeg::avfilter
@@ -13,14 +14,14 @@ Sets FFmpeg_FOUND when all required components are present.
 
 pkg-config is used when it can answer, because it is the only source that also carries the
 transitive link flags a static FFmpeg needs. Where it cannot — MSVC, and the prebuilt
-win64/linux64 archives from CutWire-Studios/FFmpeg-Builds whose bundled .pc files carry the prefix of the
+win64/linux64 FFmpeg-Builds archives (deps-mirror.yml) whose bundled .pc files carry the prefix of the
 machine they were built on — the component falls back to a plain find_path/find_library pair,
 which picks the archive up from CMAKE_PREFIX_PATH.
 #]]
 
 find_package(PkgConfig QUIET)
 
-set(_ffmpeg_components avformat avcodec avfilter avutil swscale swresample)
+set(_ffmpeg_components avdevice avformat avcodec avfilter avutil swscale swresample)
 set(_ffmpeg_all_found TRUE)
 
 foreach(_comp ${_ffmpeg_components})
@@ -66,6 +67,7 @@ endforeach()
 if(_ffmpeg_all_found AND NOT TARGET FFmpeg::FFmpeg)
     add_library(FFmpeg::FFmpeg INTERFACE IMPORTED)
     target_link_libraries(FFmpeg::FFmpeg INTERFACE
+        FFmpeg::avdevice
         FFmpeg::avformat
         FFmpeg::avcodec
         FFmpeg::avfilter

@@ -43,70 +43,66 @@ QString manifestName(Kind kind)
     }
 }
 
-bool writeFile(const QString &path, const QByteArray &bytes, QString *error)
+[[nodiscard]] Expected<> writeFile(const QString &path, const QByteArray &bytes)
 {
     QFile file(path);
-    if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate) || file.write(bytes) != bytes.size()) {
-        *error = QStringLiteral("cannot write %1: %2").arg(path, file.errorString());
-        return false;
-    }
-    return true;
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate) || file.write(bytes) != bytes.size())
+        return std::unexpected(QStringLiteral("cannot write %1: %2").arg(path, file.errorString()));
+    return {};
 }
 
 template <typename Entry>
-bool checkGpu(const Entry &entry, QString *error)
+[[nodiscard]] Expected<> checkGpu(const Entry &entry, const QString &loadError)
 {
-    if (!error->isEmpty())
-        return false;
-    if (!entry.gpu.valid) {
-        *error = entry.gpu.errorMessage.isEmpty() ? QStringLiteral("invalid pipeline") : entry.gpu.errorMessage;
-        return false;
-    }
-    return true;
+    if (!loadError.isEmpty())
+        return std::unexpected(loadError);
+    if (!entry.gpu.valid)
+        return std::unexpected(entry.gpu.errorMessage.isEmpty() ? QStringLiteral("invalid pipeline")
+                                                                : entry.gpu.errorMessage);
+    return {};
 }
 
 // Parses `dir`; when `publish` is set also installs the result into the kind's draft slot.
 // `gpu` receives the pipeline to test-compile (left invalid for audio).
-bool load(Kind kind, const QString &dir, bool publish, drift::GpuEffectDefinition *gpu, QString *error)
+Expected<> load(Kind kind, const QString &dir, bool publish, drift::GpuEffectDefinition *gpu)
 {
+    QString error;
     switch (kind) {
     case Kind::Effect: {
-        EffectPresetEntry entry = EffectPackageLoader::loadPackage(dir, error);
-        if (!checkGpu(entry, error))
-            return false;
+        EffectPresetEntry entry = EffectPackageLoader::loadPackage(dir, &error);
+        if (const auto fits = checkGpu(entry, error); !fits)
+            return fits;
         *gpu = entry.gpu;
         if (publish)
             setDraftEffect(std::move(entry));
-        return true;
+        return {};
     }
     case Kind::Transition: {
-        TransitionPresetEntry entry = TransitionPackageLoader::loadPackage(dir, error);
-        if (!checkGpu(entry, error))
-            return false;
+        TransitionPresetEntry entry = TransitionPackageLoader::loadPackage(dir, &error);
+        if (const auto fits = checkGpu(entry, error); !fits)
+            return fits;
         *gpu = entry.gpu;
         if (publish)
             setDraftTransition(std::move(entry));
-        return true;
+        return {};
     }
     case Kind::Animation: {
-        AnimationPresetEntry entry = AnimationPackageLoader::loadPackage(dir, error);
-        if (!checkGpu(entry, error))
-            return false;
+        AnimationPresetEntry entry = AnimationPackageLoader::loadPackage(dir, &error);
+        if (const auto fits = checkGpu(entry, error); !fits)
+            return fits;
         *gpu = entry.gpu;
         if (publish)
             setDraftAnimation(std::move(entry));
-        return true;
+        return {};
     }
     default: {
-        std::optional<AudioEffectEntry> entry = loadAudioEffectPackage(dir, error);
-        if (!entry) {
-            if (error->isEmpty())
-                *error = QStringLiteral("invalid audio effect package");
-            return false;
-        }
+        auto entry = loadAudioEffectPackage(dir);
+        if (!entry)
+            return std::unexpected(entry.error().isEmpty() ? QStringLiteral("invalid audio effect package")
+                                                           : entry.error());
         if (publish)
-            setDraftAudio(std::move(entry));
-        return true;
+            setDraftAudio(std::move(*entry));
+        return {};
     }
     }
 }
@@ -142,16 +138,22 @@ DraftResult stageDraft(const QString &kindName, const QJsonObject &manifest, con
         result.error = QStringLiteral("cannot create %1").arg(stagingDir);
         return result;
     }
-    if (!writeFile(QDir(stagingDir).filePath(manifestName(kind)), QJsonDocument(manifest).toJson(QJsonDocument::Indented),
-                   &result.error))
+    if (const auto written = writeFile(QDir(stagingDir).filePath(manifestName(kind)),
+                                       QJsonDocument(manifest).toJson(QJsonDocument::Indented));
+        !written) {
+        result.error = written.error();
         return result;
+    }
     for (auto it = files.cbegin(); it != files.cend(); ++it) {
-        if (!writeFile(QDir(stagingDir).filePath(it.key()), it.value(), &result.error))
+        if (const auto written = writeFile(QDir(stagingDir).filePath(it.key()), it.value()); !written) {
+            result.error = written.error();
             return result;
+        }
     }
 
     drift::GpuEffectDefinition gpu;
-    if (!load(kind, stagingDir, false, &gpu, &result.error)) {
+    if (const auto loaded = load(kind, stagingDir, false, &gpu); !loaded) {
+        result.error = loaded.error();
         QDir(stagingDir).removeRecursively();
         return result;
     }
@@ -172,8 +174,10 @@ DraftResult stageDraft(const QString &kindName, const QJsonObject &manifest, con
         result.error = QStringLiteral("cannot move %1 to %2").arg(stagingDir, finalDir);
         return result;
     }
-    if (!load(kind, finalDir, true, &gpu, &result.error))
+    if (const auto loaded = load(kind, finalDir, true, &gpu); !loaded) {
+        result.error = loaded.error();
         return result;
+    }
     result.ok = true;
     return result;
 }

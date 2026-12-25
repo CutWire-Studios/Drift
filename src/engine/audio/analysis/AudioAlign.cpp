@@ -1,5 +1,7 @@
 #include "engine/audio/analysis/AudioAlign.h"
 
+#include "engine/media/FfmpegPtr.h"
+
 extern "C" {
 #include <libavutil/mem.h>
 #include <libavutil/tx.h>
@@ -34,8 +36,8 @@ QList<SilenceSpan> findSilence(const float *mono, qint64 frames, int sampleRate,
         if (quiet && run < 0)
             run = w;
         if (!quiet && run >= 0) {
-            const double start = run * winSeconds;
-            const double end = w * winSeconds;
+            const double start = static_cast<double>(run) * winSeconds;
+            const double end = static_cast<double>(w) * winSeconds;
             if (end - start >= params.minSilence) {
                 SilenceSpan span;
                 span.start = run == 0 ? start : start + params.padding;
@@ -95,7 +97,8 @@ AudioOffsetResult findAudioOffset(const std::vector<float> &anchorIn, const std:
 
     // Spectra hold size/2 + 1 complex bins; the spare floats keep a packed Nyquist from overrunning.
     const size_t specFloats = size_t(size) + 4;
-    AlignedBuffer timeA(size), timeB(size), specA(specFloats), specB(specFloats), corr(size);
+    const size_t sizeCount = size_t(size);
+    AlignedBuffer timeA(sizeCount), timeB(sizeCount), specA(specFloats), specB(specFloats), corr(sizeCount);
     if (!timeA.data || !timeB.data || !specA.data || !specB.data || !corr.data)
         return result;
 
@@ -110,31 +113,23 @@ AudioOffsetResult findAudioOffset(const std::vector<float> &anchorIn, const std:
     removeMean(anchorIn, timeA.data);
     removeMean(otherIn, timeB.data);
 
-    AVTXContext *fwd = nullptr;
-    AVTXContext *inv = nullptr;
+    AVTXContext *rawFwd = nullptr;
+    AVTXContext *rawInv = nullptr;
     av_tx_fn fwdFn = nullptr;
     av_tx_fn invFn = nullptr;
     float fwdScale = 1.0f;
     float invScale = 1.0f / float(size);
-    const bool ready = av_tx_init(&fwd, &fwdFn, AV_TX_FLOAT_RDFT, 0, int(size), &fwdScale, 0) >= 0
-                       && av_tx_init(&inv, &invFn, AV_TX_FLOAT_RDFT, 1, int(size), &invScale, 0) >= 0;
-    auto release = [&]() {
-        if (fwd)
-            av_tx_uninit(&fwd);
-        if (inv)
-            av_tx_uninit(&inv);
-    };
-    if (!ready) {
-        release();
+    const bool ready = av_tx_init(&rawFwd, &fwdFn, AV_TX_FLOAT_RDFT, 0, int(size), &fwdScale, 0) >= 0
+                       && av_tx_init(&rawInv, &invFn, AV_TX_FLOAT_RDFT, 1, int(size), &invScale, 0) >= 0;
+    const AvTxContextPtr fwd(rawFwd);
+    const AvTxContextPtr inv(rawInv);
+    if (!ready)
         return result;
-    }
 
-    fwdFn(fwd, specA.data, timeA.data, sizeof(float));
-    fwdFn(fwd, specB.data, timeB.data, sizeof(float));
-    if (keepGoing && !keepGoing()) {
-        release();
+    fwdFn(fwd.get(), specA.data, timeA.data, sizeof(float));
+    fwdFn(fwd.get(), specB.data, timeB.data, sizeof(float));
+    if (keepGoing && !keepGoing())
         return result;
-    }
     const qint64 bins = size / 2 + 1;
     for (qint64 i = 0; i < bins; ++i) {
         const float ar = specA.data[2 * i], ai = specA.data[2 * i + 1];
@@ -142,8 +137,7 @@ AudioOffsetResult findAudioOffset(const std::vector<float> &anchorIn, const std:
         specA.data[2 * i] = ar * br + ai * bi;
         specA.data[2 * i + 1] = ai * br - ar * bi;
     }
-    invFn(inv, corr.data, specA.data, sizeof(float));
-    release();
+    invFn(inv.get(), corr.data, specA.data, sizeof(float));
     if (keepGoing && !keepGoing()) {
         return result;
     }

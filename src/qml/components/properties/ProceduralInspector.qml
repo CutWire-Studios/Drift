@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Window
 import Drift
 
 // Procedural 3D clip inspector: which package builds the scene, that package's parameters (the
@@ -8,16 +9,13 @@ Item {
     id: root
 
     property int clipDataRevision: 0
-    readonly property var clipData: {
-        void clipDataRevision
+    readonly property clipView clipData: {
+        Reactive.dependsOn(clipDataRevision)
         return EditorState.selectedClipData
     }
-    readonly property bool hasProcedural: !!clipData && clipData.kind === "procedural" && !!clipData.procedural
-    readonly property var procedural: hasProcedural ? clipData.procedural : ({
-                                                          "packageId": "", "packageName": "", "seed": 0,
-                                                          "params": [], "packageMissing": false
-                                                      })
-    readonly property var params: procedural.params || []
+    readonly property bool hasProcedural: clipData.id !== "" && clipData.kind === "procedural"
+    readonly property proceduralClipView procedural: clipData.procedural
+    readonly property list<effectParamRow> params: procedural.params
     property var packages: []
     readonly property int packageIndex: {
         for (let i = 0; i < packages.length; i++) {
@@ -27,16 +25,16 @@ Item {
         return -1
     }
     readonly property string packageDescription: packageIndex >= 0 ? packages[packageIndex].description : ""
-    property var diagnostics: ({})
+    property proceduralDiagnosticsView diagnostics
     readonly property string errorText: {
-        if (!hasProcedural)
+        if (!hasProcedural || procedural.codeWithheld)
             return ""
         if (procedural.packageMissing)
             return qsTr("Package \"%1\" is not installed; the clip renders nothing until it returns.")
                 .arg(procedural.packageId)
-        if (diagnostics.known !== true || diagnostics.packageId !== procedural.packageId)
+        if (!diagnostics.known || diagnostics.packageId !== procedural.packageId)
             return ""
-        const lines = [diagnostics.error].concat(diagnostics.errors || []).filter(l => l && l.length > 0)
+        const lines = [diagnostics.error].concat(diagnostics.errors).filter(l => l && l.length > 0)
         return lines.slice(0, 3).join("\n")
     }
 
@@ -46,7 +44,7 @@ Item {
     }
 
     function pollDiagnostics() {
-        if (hasProcedural && clipData.id)
+        if (hasProcedural)
             diagnostics = EditorState.proceduralDiagnostics(clipData.id)
     }
 
@@ -63,6 +61,12 @@ Item {
     Connections {
         target: ProceduralEditor
         function onCatalogChanged() { root.packages = EditorState.proceduralPackages() }
+    }
+
+    // A scene from the gallery is a new package.
+    Connections {
+        target: EditorState.projectFile
+        function onPackagesChanged() { root.packages = EditorState.proceduralPackages() }
     }
 
     // Evaluation happens on the compositor worker and has no signal to the UI, so the report is polled.
@@ -103,10 +107,29 @@ Item {
             }
         }
 
+        Column {
+            objectName: "sceneCodeWaiting"
+            width: parent.width
+            spacing: Theme.spacingMd
+            visible: root.hasProcedural && root.procedural.codeWithheld
+
+            ThemedLabel {
+                width: parent.width
+                wrapMode: Text.Wrap
+                text: qsTr("This 3D scene is waiting for permission. It contains code that came with the project and hasn’t run on this device. Run it only if you trust where the project came from.")
+            }
+
+            ThemedButton {
+                text: qsTr("Run scene code")
+                tooltip: qsTr("Allows the code of every 3D scene in this project")
+                onClicked: EditorState.projectFile.acceptSceneCode()
+            }
+        }
+
         WorkspaceLink {
             active: root.errorText.length > 0 && !root.procedural.packageMissing
             label: qsTr("Edit package ↗")
-            target: ({ panel: "proceduralEditor" })
+            target: ({ panel: SceneGraph.panelFor(root.procedural.packageId) })
         }
 
         Column {
@@ -117,12 +140,14 @@ Item {
                 text: qsTr("Package")
                 SearchAnchor {
                     searchId: "procedural-package"
-                    title: qsTr("Procedural package")
-                    keywords: "lua scene generator"
+                    title: qsTr("3D scene package")
+                    keywords: "lua scene generator procedural"
                 }
             }
 
             ThemedComboBox {
+                // Its list is of package names, which mean little without the scene maker.
+                visible: !Theme.phone
                 width: parent.width
                 model: root.packages.map(p => p.name)
                 currentIndex: root.packageIndex
@@ -131,6 +156,48 @@ Item {
                     if (!EditorState.setProceduralPackage(EditorState.selectedTrack, EditorState.selectedClip,
                                                           root.packages[currentIndex].id))
                         EditorState.setLastMessage(qsTr("Could not change the package"), "error")
+                }
+            }
+
+            Row {
+                visible: Theme.phone && root.hasProcedural
+                width: parent.width
+                spacing: Theme.spacingMd
+
+                Image {
+                    id: thumbnail
+                    visible: status === Image.Ready
+                    width: Theme.androidMinTouchTarget
+                    height: width
+                    source: root.packageIndex >= 0 && root.packages[root.packageIndex].thumbnail
+                            ? EditorState.imageUrl(root.packages[root.packageIndex].thumbnail) : ""
+                    sourceSize: Qt.size(width * Screen.devicePixelRatio, height * Screen.devicePixelRatio)
+                    fillMode: Image.PreserveAspectCrop
+                    asynchronous: true
+                }
+
+                ThemedLabel {
+                    width: parent.width - (thumbnail.visible ? thumbnail.width + parent.spacing : 0)
+                    anchors.verticalCenter: parent.verticalCenter
+                    wrapMode: Text.Wrap
+                    text: root.packageIndex >= 0 ? root.packages[root.packageIndex].name : root.procedural.packageId
+                }
+            }
+
+            ThemedButton {
+                visible: root.hasProcedural
+                text: qsTr("Replace…")
+                tooltip: qsTr("Pick a ready-made 3D scene for this clip")
+                onClicked: {
+                    if (ShellBridge.phoneShell)
+                        ShellBridge.main.editorPage.replaceScene()
+                    else if (SceneTemplates.beginReplace())
+                        ShellBridge.navigate("panel:assets.scenes3d")
+                }
+                SearchAnchor {
+                    searchId: "procedural-replace"
+                    title: qsTr("Replace 3D scene")
+                    keywords: "template gallery preset swap procedural"
                 }
             }
 
@@ -151,8 +218,8 @@ Item {
                 text: qsTr("Seed")
                 SearchAnchor {
                     searchId: "procedural-seed"
-                    title: qsTr("Procedural seed")
-                    keywords: "random"
+                    title: qsTr("3D scene seed")
+                    keywords: "random procedural"
                 }
             }
 
@@ -166,6 +233,8 @@ Item {
             }
         }
 
+        SceneLightingRow { width: parent.width }
+
         Column {
             width: parent.width
             spacing: 6
@@ -175,8 +244,8 @@ Item {
                 text: qsTr("Parameters")
                 SearchAnchor {
                     searchId: "procedural-params"
-                    title: qsTr("Procedural parameters")
-                    keywords: "keyframe"
+                    title: qsTr("3D scene parameters")
+                    keywords: "keyframe procedural"
                 }
             }
 
@@ -185,7 +254,7 @@ Item {
                 delegate: Column {
                     id: paramRow
                     required property int index
-                    readonly property var paramData: root.params[index] || ({})
+                    readonly property effectParamRow paramData: root.params[index]
                     width: root.width
                     spacing: 4
 
@@ -217,19 +286,19 @@ Item {
                         visible: paramRow.paramData.type === "int" || paramRow.paramData.type === "float"
                         width: parent.width
                         propDef: ({
-                            key: paramRow.paramData.prop || "",
+                            key: paramRow.paramData.prop,
                             label: paramRow.paramData.label,
                             def: paramRow.paramData.value,
                             decimals: paramRow.paramData.type === "int" ? 0
-                                      : (paramRow.paramData.step || 0) >= 1 ? 0
+                                      : paramRow.paramData.step >= 1 ? 0
                                       : Math.abs(paramRow.paramData.max - paramRow.paramData.min) >= 10 ? 1 : 2
                         })
-                        keyframeList: (paramRow.paramData.keyframes && paramRow.paramData.keyframes.points) || []
+                        keyframeList: paramRow.paramData.keyframes.points
                         useSlider: true
                         editableWhilePlaying: true
                         sliderFrom: paramRow.paramData.min
                         sliderTo: paramRow.paramData.max
-                        sliderStep: paramRow.paramData.step || 0
+                        sliderStep: paramRow.paramData.step
                     }
                 }
             }

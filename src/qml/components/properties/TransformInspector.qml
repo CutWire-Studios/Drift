@@ -5,27 +5,29 @@ Item {
     id: root
 
     property int clipDataRevision: 0
-    readonly property var clipData: {
-        void clipDataRevision
+    readonly property clipView clipData: {
+        Reactive.dependsOn(clipDataRevision)
         return EditorState.selectedClipData
     }
-    readonly property bool hasSelection: !!clipData && Object.keys(clipData).length > 0
-    readonly property string clipKind: hasSelection ? (clipData.kind || "") : ""
+    readonly property bool hasSelection: clipData.id !== ""
+    readonly property string clipKind: hasSelection ? clipData.kind : ""
     // A model clip is always a 3D layer: its rect is the model's bounding-box front face.
     readonly property bool isModel3d: clipKind === "model3d"
     readonly property bool isTransformLayer: clipKind === "adjustment"
                                              && clipData.adjustmentKind === "transform"
+    readonly property bool supportsMotionBlur: hasSelection && clipKind !== "audio" && clipKind !== "model3d"
+                                               && !isTransformLayer
+                                               && !(clipKind === "adjustment" && clipData.adjustmentKind === "camera")
+    readonly property bool supportsIgnoreCamera: hasSelection && clipKind !== "audio" && clipKind !== "adjustment"
     // The transform clips over this one, innermost first; the nearest names its frame.
-    readonly property var transformParents: hasSelection ? (clipData.transformParents || []) : []
+    readonly property list<transformParentRef> transformParents: hasSelection ? clipData.transformParents : []
     readonly property string parentName: transformParents.length > 0
                                          ? (transformParents[0].name || qsTr("Transform")) : ""
     readonly property int canvasW: {
-        void EditorState.tracksRevision
-        return Math.max(1, EditorState.projectFile.projectWidth())
+        return Math.max(1, EditorState.projectFile.projectWidth)
     }
     readonly property int canvasH: {
-        void EditorState.tracksRevision
-        return Math.max(1, EditorState.projectFile.projectHeight())
+        return Math.max(1, EditorState.projectFile.projectHeight)
     }
 
     readonly property var propOpacity: { "key": "opacity", "label": qsTr("Opacity"), "def": 1.0, "decimals": 2 }
@@ -36,7 +38,7 @@ Item {
     readonly property var propWidth: { "key": "scaleX", "label": qsTr("Width"), "def": 1.0, "decimals": 0 }
     readonly property var propHeight: { "key": "scaleY", "label": qsTr("Height"), "def": 1.0, "decimals": 0 }
     readonly property var propRotation: ({ "key": "rotation",
-                                           "label": (clipData && clipData.layer3d) ? qsTr("Rotation Z") : qsTr("Rotation"),
+                                           "label": clipData.layer3d ? qsTr("Rotation Z") : qsTr("Rotation"),
                                            "def": 0.0, "decimals": 1 })
 
     // Link X and Y keyframes and motion curves together for synchronized 2D paths
@@ -55,8 +57,8 @@ Item {
     // multiplies both axes by the same factor.
     property int liveRevision: 0
     readonly property real scaleAtPlayhead: {
-        void clipDataRevision
-        void liveRevision
+        Reactive.dependsOn(clipDataRevision)
+        Reactive.dependsOn(liveRevision)
         if (!hasSelection)
             return 1
         return transformAt("scaleX", 1)
@@ -65,12 +67,10 @@ Item {
     // Scale is presented as a single control, but the project stores its animation as two
     // independent scaleX/scaleY curves. Keep the navigation and add/remove button in sync
     // with either curve, including clips that were keyed while the dimensions were unlinked.
-    readonly property var scaleWidthKeys: (clipData && clipData.keyframes && clipData.keyframes.scaleX
-                                           && clipData.keyframes.scaleX.points) || []
-    readonly property var scaleHeightKeys: (clipData && clipData.keyframes && clipData.keyframes.scaleY
-                                            && clipData.keyframes.scaleY.points) || []
+    readonly property list<keyframePointView> scaleWidthKeys: clipData.keyframes.scaleX.points
+    readonly property list<keyframePointView> scaleHeightKeys: clipData.keyframes.scaleY.points
     readonly property var scaleKeyTimes: {
-        const times = scaleWidthKeys.concat(scaleHeightKeys).map(k => Number(k.seconds)).filter(t => isFinite(t))
+        const times = [...scaleWidthKeys, ...scaleHeightKeys].map(k => Number(k.seconds)).filter(t => isFinite(t))
         times.sort((a, b) => a - b)
         return times.filter((t, i) => i === 0 || t - times[i - 1] > 1 / 30)
     }
@@ -97,14 +97,13 @@ Item {
                                            key, EditorState.inspectorPlayheadSeconds, def)
     }
 
-    function keyedAtPlayhead(key) {
-        const points = (clipData.keyframes && clipData.keyframes[key] && clipData.keyframes[key].points) || []
+    function keyedAtPlayhead(points) {
         const t = EditorState.inspectorPlayheadSeconds
-        return points.some(p => Math.abs(p.seconds - t) <= 1 / 30)
+        return points.some(p => Math.abs(p.seconds - t) <= EditorState.keyframeToleranceSeconds)
     }
 
-    readonly property bool widthKeyed: keyedAtPlayhead("scaleX")
-    readonly property bool heightKeyed: keyedAtPlayhead("scaleY")
+    readonly property bool widthKeyed: keyedAtPlayhead(clipData.keyframes.scaleX.points)
+    readonly property bool heightKeyed: keyedAtPlayhead(clipData.keyframes.scaleY.points)
 
     function beginScaleDrag() {
         scaleDragStart = {
@@ -177,8 +176,8 @@ Item {
                 visible: !Theme.phone
                 width: parent.width
                 wrapMode: Text.WordWrap
-                text: Theme.touchInput ? qsTr("Move the playhead, set a value, then tap the diamond to keyframe it. Auto keyframes does this as you drag.")
-                                     : qsTr("Move to a time, set a value, then click the diamond to add a keyframe. With Auto keyframes on, dragging a slider or the preview also creates them.")
+                text: Theme.touchInput ? qsTr("Move the playhead, set a value, then tap the diamond to keyframe it. Record keyframes does this as you drag.")
+                                     : qsTr("Move to a time, set a value, then click the diamond to add a keyframe. With Record keyframes on, dragging a slider or the preview also creates them.")
                 color: Theme.c.transformInspector.foregroundMuted
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.touchInput ? Theme.fontSizeSm : Theme.fontSizeXs
@@ -188,9 +187,9 @@ Item {
                 spacing: Theme.spacingMd
                 ThemedChip {
                     id: autoKeyChip
-                    text: qsTr("Auto keyframes")
-                    selected: EditorState.autoKeyEnabled
-                    onClicked: EditorState.autoKeyEnabled = !EditorState.autoKeyEnabled
+                    text: qsTr("Record keyframes")
+                    selected: EditorState.recordKeyframes
+                    onClicked: EditorState.recordKeyframes = !EditorState.recordKeyframes
                 }
                 Item {
                     visible: Theme.phone
@@ -200,7 +199,7 @@ Item {
                 AndroidInfoButton {
                     id: infoButton
                     anchors.verticalCenter: parent.verticalCenter
-                    hint: qsTr("Move the playhead, set a value, then tap the diamond to keyframe it. Auto keyframes does this as you drag.")
+                    hint: qsTr("Move the playhead, set a value, then tap the diamond to keyframe it. Record keyframes does this as you drag.")
                 }
             }
             Item {
@@ -263,7 +262,7 @@ Item {
             PropertyKeyframeRow {
                 width: parent.width
                 propDef: root.propX
-                keyframeList: (root.clipData.keyframes && root.clipData.keyframes.positionX && root.clipData.keyframes.positionX.points) || []
+                keyframeList: root.clipData.keyframes.positionX.points
                 linkedPropKey: root.positionLinked ? "positionY" : ""
                 useSlider: true
                 sliderFrom: -root.canvasW
@@ -281,7 +280,7 @@ Item {
             PropertyKeyframeRow {
                 width: parent.width
                 propDef: root.propY
-                keyframeList: (root.clipData.keyframes && root.clipData.keyframes.positionY && root.clipData.keyframes.positionY.points) || []
+                keyframeList: root.clipData.keyframes.positionY.points
                 linkedPropKey: root.positionLinked ? "positionX" : ""
                 resetGroup: Theme.phone ? "position" : ""
                 useSlider: true
@@ -291,9 +290,8 @@ Item {
             }
 
             WorkspaceLink {
-                readonly property var keys: (root.clipData.keyframes && root.clipData.keyframes.positionX
-                                             && root.clipData.keyframes.positionX.points) || []
-                active: keys.length >= 2 && !!root.clipData.id
+                readonly property list<keyframePointView> keys: root.clipData.keyframes.positionX.points
+                active: keys.length >= 2 && root.clipData.id !== ""
                 label: qsTr("Follow an object…")
                 target: ({ panel: "tracking", followerId: root.clipData.id })
             }
@@ -357,10 +355,10 @@ Item {
 
             InlineTip {
                 tipId: "transform.scaleKeyframes"
-                shown: !EditorState.autoKeyEnabled
-                text: qsTr("To animate Scale, move to a time and change it. Auto keyframes adds the keyframes for you.")
-                actionText: qsTr("Turn on Auto keyframes")
-                onActionTriggered: EditorState.autoKeyEnabled = true
+                shown: !EditorState.recordKeyframes
+                text: qsTr("To animate Scale, move to a time and change it. Record keyframes adds the keyframes for you.")
+                actionText: qsTr("Turn on Record keyframes")
+                onActionTriggered: EditorState.recordKeyframes = true
             }
 
             Row {
@@ -588,7 +586,7 @@ Item {
                 visible: !root.sizeLinked
                 width: parent.width
                 propDef: root.propWidth
-                keyframeList: (root.clipData.keyframes && root.clipData.keyframes.scaleX && root.clipData.keyframes.scaleX.points) || []
+                keyframeList: root.clipData.keyframes.scaleX.points
                 useSlider: true
                 displayFactor: root.frameW
                 sliderFrom: 1 / root.frameW
@@ -599,7 +597,7 @@ Item {
                 visible: !root.sizeLinked
                 width: parent.width
                 propDef: root.propHeight
-                keyframeList: (root.clipData.keyframes && root.clipData.keyframes.scaleY && root.clipData.keyframes.scaleY.points) || []
+                keyframeList: root.clipData.keyframes.scaleY.points
                 useSlider: true
                 displayFactor: root.frameH
                 sliderFrom: 1 / root.frameH
@@ -660,7 +658,7 @@ Item {
                 width: parent.width
                 propDef: root.propOpacity
                 resetGroup: "opacity"
-                keyframeList: (root.clipData.keyframes && root.clipData.keyframes.opacity && root.clipData.keyframes.opacity.points) || []
+                keyframeList: root.clipData.keyframes.opacity.points
                 useSlider: true
                 sliderFrom: 0
                 sliderTo: 1
@@ -678,8 +676,9 @@ Item {
                 width: parent.width
                 propDef: root.propRotation
                 resetGroup: "rotation"
-                keyframeList: (root.clipData.keyframes && root.clipData.keyframes.rotation && root.clipData.keyframes.rotation.points) || []
+                keyframeList: root.clipData.keyframes.rotation.points
                 useSlider: true
+                turns: true
                 sliderFrom: -180
                 sliderTo: 180
                 unit: "°"
@@ -702,9 +701,10 @@ Item {
                     delegate: ThemedChip {
                         required property int modelData
                         text: modelData + "°"
+                        // Any turn of the chip's angle: the chip keeps the turn count.
                         selected: {
-                            const cur = EditorState.selectedClipRotationAtPlayhead
-                            return Math.abs(cur - modelData) < 0.5
+                            const off = ((EditorState.selectedClipRotationAtPlayhead - modelData) % 360 + 360) % 360
+                            return off < 0.5 || off > 359.5
                         }
                         onClicked: EditorState.setClipRotationSnap(
                                        EditorState.selectedTrack, EditorState.selectedClip,
@@ -723,16 +723,35 @@ Item {
                 // would otherwise sever it and leave the switch stale on the next clip.
                 Binding on checked {
                     value: {
-                        void root.clipDataRevision
-                        return !!root.clipData.layer3d
+                        Reactive.dependsOn(root.clipDataRevision)
+                        return root.clipData.layer3d
                     }
                 }
                 onToggled: EditorState.setClipLayer3d(EditorState.selectedTrack,
                                                       EditorState.selectedClip, checked)
             }
 
+            ThemedSwitch {
+                visible: root.supportsIgnoreCamera
+                text: qsTr("Ignore camera")
+                tooltip: qsTr("Keep this clip fixed on screen while the scene camera moves. Transform layers above it still apply.")
+                SearchAnchor {
+                    searchId: "transform-ignore-camera"
+                    title: qsTr("Ignore camera")
+                    keywords: "scene camera fixed stick screen hud overlay"
+                }
+                Binding on checked {
+                    value: {
+                        Reactive.dependsOn(root.clipDataRevision)
+                        return root.clipData.ignoreCamera
+                    }
+                }
+                onToggled: EditorState.setClipIgnoreCamera(EditorState.selectedTrack,
+                                                           EditorState.selectedClip, checked)
+            }
+
             WorkspaceLink {
-                active: !!root.clipData.layer3d || root.isModel3d
+                active: root.clipData.layer3d || root.isModel3d
                 label: qsTr("Open 3D workspace ↗")
                 target: ({ panel: "viewport3d" })
             }
@@ -771,7 +790,7 @@ Item {
                         required property int modelData
                         text: modelData + "°"
                         selected: {
-                            void root.clipDataRevision
+                            Reactive.dependsOn(root.clipDataRevision)
                             return Number(root.clipData.orientation) === modelData
                         }
                         onClicked: EditorState.setClipOrientation(
@@ -800,7 +819,7 @@ Item {
                 ThemedChip {
                     text: qsTr("Flip H")
                     selected: {
-                        void root.clipDataRevision
+                        Reactive.dependsOn(root.clipDataRevision)
                         return !!root.clipData.flipH
                     }
                     onClicked: EditorState.setClipFlip(
@@ -810,7 +829,7 @@ Item {
                 ThemedChip {
                     text: qsTr("Flip V")
                     selected: {
-                        void root.clipDataRevision
+                        Reactive.dependsOn(root.clipDataRevision)
                         return !!root.clipData.flipV
                     }
                     onClicked: EditorState.setClipFlip(
@@ -819,22 +838,151 @@ Item {
                 }
             }
 
+            Text {
+                visible: root.supportsMotionBlur
+                text: qsTr("Motion blur")
+                SearchAnchor {
+                    searchId: "transform-motion-blur"
+                    title: qsTr("Motion blur")
+                    keywords: "shutter blur movement keyframe"
+                }
+                color: Theme.touchInput ? Theme.c.transformInspector.foreground : Theme.c.transformInspector.foregroundMuted
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.touchInput ? Theme.fontSizeSm : Theme.fontSizeXs
+                font.weight: Font.Medium
+            }
+
+            ThemedSwitch {
+                visible: root.supportsMotionBlur
+                text: qsTr("Motion blur")
+                Binding on checked {
+                    value: {
+                        Reactive.dependsOn(root.clipDataRevision)
+                        return root.clipData.motionBlur
+                    }
+                }
+                onToggled: EditorState.setClipMotionBlur(
+                               EditorState.selectedTrack, EditorState.selectedClip, checked,
+                               root.clipData.motionBlurShutter, root.clipData.motionBlurQuality)
+            }
+
+            ThemedSlider {
+                id: shutterSlider
+                visible: root.supportsMotionBlur && root.clipData.motionBlur
+                width: parent.width
+                label: qsTr("Shutter angle")
+                from: 0
+                to: 360
+                stepSize: 1
+                valueFormatter: function (v) { return Math.round(v) + "°" }
+                Binding on value {
+                    when: !shutterSlider.pressed
+                    value: {
+                        Reactive.dependsOn(root.clipDataRevision)
+                        return root.clipData.motionBlurShutter
+                    }
+                }
+                onPressedChanged: {
+                    if (!pressed)
+                        EditorState.setClipMotionBlur(
+                                    EditorState.selectedTrack, EditorState.selectedClip, true,
+                                    value, root.clipData.motionBlurQuality)
+                }
+            }
+
+            Flow {
+                visible: root.supportsMotionBlur && root.clipData.motionBlur
+                width: parent.width
+                spacing: 6
+                Repeater {
+                    model: [
+                        { "id": "auto", "label": qsTr("Auto") },
+                        { "id": "low", "label": qsTr("Low") },
+                        { "id": "high", "label": qsTr("High") }
+                    ]
+                    delegate: ThemedChip {
+                        required property var modelData
+                        text: modelData.label
+                        selected: {
+                            Reactive.dependsOn(root.clipDataRevision)
+                            return root.clipData.motionBlurQuality === modelData.id
+                        }
+                        onClicked: EditorState.setClipMotionBlur(
+                                       EditorState.selectedTrack, EditorState.selectedClip, true,
+                                       root.clipData.motionBlurShutter, modelData.id)
+                    }
+                }
+            }
+
+            Text {
+                visible: root.supportsMotionBlur
+                width: parent.width
+                wrapMode: Text.WordWrap
+                text: root.clipKind === "procedural"
+                      ? qsTr("Blurs everything that moves in the scene. Shown in exports and while paused, not during playback.")
+                      : qsTr("Blurs the clip's keyframed and animated movement. For movement inside the footage, add the Video Motion Blur effect.")
+                color: Theme.c.transformInspector.foregroundMuted
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSizeXs
+            }
+
             ShapeCropSection {
                 visible: root.clipKind === "video" || root.clipKind === "image"
                 width: parent.width
             }
 
             SearchAnchor {
+                searchId: "transform-auto-zoom"
+                title: qsTr("Zoom to clicks")
+                keywords: "zoom clicks pointer screen recording push in auto"
+                target: autoZoomSection
+            }
+            AutoZoomSection {
+                id: autoZoomSection
+                width: parent.width
+                clipDataRevision: root.clipDataRevision
+            }
+
+            SearchAnchor {
+                searchId: "transform-fit-frame"
+                title: qsTr("Fit to frame")
+                keywords: "fit scale canvas letterbox frame size contain"
+                target: transformFitButton
+            }
+            SearchAnchor {
+                searchId: "transform-fill-frame"
+                title: qsTr("Fill frame")
+                keywords: "fill scale canvas crop cover frame size"
+                target: transformFillButton
+            }
+            SearchAnchor {
                 searchId: "transform-reset-size"
                 title: qsTr("Reset all")
                 keywords: "fit position size transform opacity rotation flip"
                 target: transformResetButton
             }
-            ThemedButton {
-                id: transformResetButton
-                text: qsTr("Reset all")
-                onClicked: EditorState.resetClipTransform(
-                               EditorState.selectedTrack, EditorState.selectedClip)
+            Row {
+                spacing: Theme.spacingSm
+                ThemedButton {
+                    id: transformFitButton
+                    visible: root.clipKind !== "audio"
+                    text: qsTr("Fit")
+                    onClicked: EditorState.fitClipToFrame(
+                                   EditorState.selectedTrack, EditorState.selectedClip, false)
+                }
+                ThemedButton {
+                    id: transformFillButton
+                    visible: root.clipKind !== "audio"
+                    text: qsTr("Fill")
+                    onClicked: EditorState.fitClipToFrame(
+                                   EditorState.selectedTrack, EditorState.selectedClip, true)
+                }
+                ThemedButton {
+                    id: transformResetButton
+                    text: qsTr("Reset all")
+                    onClicked: EditorState.resetClipTransform(
+                                   EditorState.selectedTrack, EditorState.selectedClip)
+                }
             }
         }
     }

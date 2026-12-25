@@ -109,6 +109,18 @@ QList<InterchangeFormat> buildFormats()
     rows.append(makeFormat(QStringLiteral("tsv"), untranslated(QT_TRANSLATE_NOOP("Interchange", "VEGAS markers (TSV)")), {QStringLiteral("txt")}, false,
                            {untranslated(QT_TRANSLATE_NOOP("Interchange", "Only markers and regions are written; clips are not exported."))}));
 
+    const QStringList chapterGaps = {
+        untranslated(QT_TRANSLATE_NOOP("Interchange", "Only bookmarks are written as chapters; clips are not exported."))};
+    rows.append(makeFormat(QStringLiteral("chapters_txt"),
+                           untranslated(QT_TRANSLATE_NOOP("Interchange", "YouTube chapters (TXT)")),
+                           {QStringLiteral("txt")}, false, chapterGaps));
+    rows.append(makeFormat(QStringLiteral("chapters_csv"),
+                           untranslated(QT_TRANSLATE_NOOP("Interchange", "Chapters (CSV)")),
+                           {QStringLiteral("csv")}, false, chapterGaps));
+    rows.append(makeFormat(QStringLiteral("chapters_json"),
+                           untranslated(QT_TRANSLATE_NOOP("Interchange", "Chapters (JSON)")),
+                           {QStringLiteral("json")}, false, chapterGaps));
+
     return rows;
 }
 
@@ -146,25 +158,25 @@ QString detectImportFormat(const QString &path)
     return {};
 }
 
-std::optional<Project> readImport(const QString &formatId, const QString &path, InterchangeReport *report,
-                                  QString *error)
+Expected<Project> readImport(const QString &formatId, const QString &path, InterchangeReport *report)
 {
-    std::optional<Project> project;
+    Expected<Project> project = std::unexpected(QString());
     if (formatId == QLatin1String("veg"))
-        project = vegas::readProject(path, error, report);
+        project = vegas::readProject(path, report);
     else if (formatId == QLatin1String("prproj"))
-        project = prproj::readProject(path, error, report);
+        project = prproj::readProject(path, report);
     else if (formatId == QLatin1String("resolve"))
-        project = resolve::readProject(path, error, report);
+        project = resolve::readProject(path, report);
     else if (formatId == QLatin1String("kdenlive"))
-        project = kdenlive::readProject(path, error, report);
+        project = kdenlive::readProject(path, report);
     else if (formatId == QLatin1String("edl"))
-        project = edl::readProject(path, error, report);
+        project = edl::readProject(path, report);
     else if (formatId == QLatin1String("otio"))
-        project = otio::readProject(path, error, report);
-    else if (error)
-        *error = formatId == QLatin1String("mogrt") ? tr("Motion graphics templates are not opened as projects.")
-                                                    : tr("Unknown import format.");
+        project = otio::readProject(path, report);
+    else
+        project = std::unexpected(formatId == QLatin1String("mogrt")
+                                      ? tr("Motion graphics templates are not opened as projects.")
+                                      : tr("Unknown import format."));
 
     if (project && report) {
         report->formatId = formatId;
@@ -182,7 +194,10 @@ InterchangeReport analyzeExport(const Project &project, const QString &formatId)
         report.add(Severity::Dropped, QString::fromLatin1(category), tr(message), name, at);
     };
 
-    if (formatId == QLatin1String("tsv")) {
+    if (formatId == QLatin1String("tsv")
+        || formatId == QLatin1String("chapters_txt")
+        || formatId == QLatin1String("chapters_csv")
+        || formatId == QLatin1String("chapters_json")) {
         for (const Track &track : project.tracks())
             for (int i = 0; i < track.clips.size(); ++i)
                 drop("clips", QT_TRANSLATE_NOOP("Interchange", "Clips and tracks are not written; only markers are exported."));

@@ -162,13 +162,13 @@ public:
     }
 };
 
-bool ensureLoaded(QString *error)
+Expected<> ensureLoaded()
 {
     QMutexLocker lock(&g_loadMutex);
     if (g_state != State::Unloaded) {
-        if (error)
-            *error = g_error;
-        return g_state == State::Loaded;
+        if (g_state == State::Loaded)
+            return {};
+        return std::unexpected(g_error);
     }
 
     const auto fail = [&](const QString &message, bool sticky) {
@@ -176,9 +176,7 @@ bool ensureLoaded(QString *error)
             g_state = State::Failed;
             g_error = message;
         }
-        if (error)
-            *error = message;
-        return false;
+        return std::unexpected(message);
     };
 
     const QStringList found = candidates();
@@ -239,7 +237,7 @@ bool ensureLoaded(QString *error)
     g_api = api;
     g_state = State::Loaded;
     qInfo("[pdfium] loaded %s", qUtf8Printable(libPath));
-    return true;
+    return {};
 }
 
 bool available()
@@ -256,18 +254,15 @@ bool loaded()
     return g_state == State::Loaded;
 }
 
-std::shared_ptr<Document> openDocument(const QString &path, QString *error)
+Expected<std::shared_ptr<Document>> openDocument(const QString &path)
 {
-    if (!ensureLoaded(error))
-        return nullptr;
+    if (const auto loaded = ensureLoaded(); !loaded)
+        return std::unexpected(loaded.error());
 
     const QFileInfo info(path);
     const QString canonical = info.canonicalFilePath();
-    if (canonical.isEmpty()) {
-        if (error)
-            *error = QStringLiteral("Cannot find %1").arg(path);
-        return nullptr;
-    }
+    if (canonical.isEmpty())
+        return std::unexpected(QStringLiteral("Cannot find %1").arg(path));
     const QDateTime modified = info.lastModified();
     const qint64 size = info.size();
 
@@ -282,11 +277,9 @@ std::shared_ptr<Document> openDocument(const QString &path, QString *error)
 
     auto document = std::make_shared<Document>();
     document->file.setFileName(canonical);
-    if (!document->file.open(QIODevice::ReadOnly)) {
-        if (error)
-            *error = QStringLiteral("Cannot open %1: %2").arg(path, document->file.errorString());
-        return nullptr;
-    }
+    if (!document->file.open(QIODevice::ReadOnly))
+        return std::unexpected(
+            QStringLiteral("Cannot open %1: %2").arg(path, document->file.errorString()));
     document->access.m_FileLen = static_cast<unsigned long>(document->file.size());
     document->access.m_GetBlock = readBlock;
     document->access.m_Param = &document->file;
@@ -295,12 +288,9 @@ std::shared_ptr<Document> openDocument(const QString &path, QString *error)
         QMutexLocker lock(&g_pdfiumMutex);
         document->handle = g_api.LoadCustomDocument(&document->access, nullptr);
         if (!document->handle) {
-            if (error) {
-                *error = QStringLiteral("PDFium could not open %1 (error %2)")
-                             .arg(path)
-                             .arg(g_api.GetLastError());
-            }
-            return nullptr;
+            return std::unexpected(QStringLiteral("PDFium could not open %1 (error %2)")
+                                       .arg(path)
+                                       .arg(g_api.GetLastError()));
         }
     }
 

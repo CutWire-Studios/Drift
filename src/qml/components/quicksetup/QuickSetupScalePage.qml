@@ -12,7 +12,7 @@ QuickSetupPage {
 
     readonly property var scales: [0.75, 0.8, 0.9, 1.0, 1.25, 1.5, 1.75, 2.0]
                                   .concat(Qt.platform.os === "windows" ? [0] : [])
-    readonly property real recommended: Window.window ? Window.window.recommendedScale : 1.0
+    readonly property real recommended: (Window.window as QuickSetup)?.recommendedScale ?? 1.0
     readonly property real applied: EditorState.preferences.appliedUiScale > 0
                                     ? EditorState.preferences.appliedUiScale : 1.0
     readonly property real ratio: (EditorState.preferences.uiScale > 0

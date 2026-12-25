@@ -1,7 +1,5 @@
 #include "app/online/updates/UpdateAsset.h"
 
-#include <QJsonObject>
-#include <QJsonValue>
 #include <QRegularExpression>
 #include <QUrl>
 
@@ -18,9 +16,9 @@ bool isGitHubDownload(const QUrl &url)
     return url.path().contains(QLatin1String("/releases/download/"));
 }
 
-QString sha256Digest(const QJsonObject &asset)
+QString sha256Digest(const GithubAsset &asset)
 {
-    const QString digest = asset.value(QStringLiteral("digest")).toString();
+    const QString digest = asset.digest.value_or(QString());
     const QString prefix = QStringLiteral("sha256:");
     if (!digest.startsWith(prefix))
         return {};
@@ -34,7 +32,7 @@ QString sha256Digest(const QJsonObject &asset)
 
 } // namespace
 
-ReleaseAsset selectReleaseAsset(const QJsonArray &assets, const QString &platform, const QString &arch)
+ReleaseAsset selectReleaseAsset(const QList<GithubAsset> &assets, const QString &platform, const QString &arch)
 {
     const bool windows = platform == QLatin1String("windows");
     const bool macos = platform == QLatin1String("macos");
@@ -55,9 +53,8 @@ ReleaseAsset selectReleaseAsset(const QJsonArray &assets, const QString &platfor
     else
         return {};
 
-    for (const QJsonValue &value : assets) {
-        const QJsonObject asset = value.toObject();
-        const QString name = asset.value(QStringLiteral("name")).toString();
+    for (const GithubAsset &asset : assets) {
+        const QString &name = asset.name;
         if (!name.endsWith(suffix))
             continue;
         // The portable zip is not an installer, and a dmg is never named Setup.
@@ -66,7 +63,7 @@ ReleaseAsset selectReleaseAsset(const QJsonArray &assets, const QString &platfor
         if (!windows && !name.startsWith(QLatin1String("Drift-")))
             continue;
 
-        const QUrl url(asset.value(QStringLiteral("browser_download_url")).toString());
+        const QUrl url(asset.browser_download_url);
         if (!isGitHubDownload(url))
             continue;
 
@@ -74,7 +71,7 @@ ReleaseAsset selectReleaseAsset(const QJsonArray &assets, const QString &platfor
         out.name = name;
         out.url = url.toString();
         out.sha256 = sha256Digest(asset);
-        out.size = asset.value(QStringLiteral("size")).toVariant().toLongLong();
+        out.size = asset.size;
         return out;
     }
     return {};

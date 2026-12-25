@@ -43,6 +43,9 @@ struct Pose
     // Transform layers over the clip, canvas px to canvas px: the handles are drawn through it and
     // the pointer is read back through its inverse, so the solving stays in the clip's own space.
     QTransform parent;
+    // A 3D transform layer over a model: the view passed in already goes through it, and this is
+    // only for pointing world and screen axes the right way. `parent` is then the identity.
+    QMatrix4x4 parentWorld;
 };
 
 // A viewpoint other than the clip's own eye: the scene camera, or the preview's free 3D view.

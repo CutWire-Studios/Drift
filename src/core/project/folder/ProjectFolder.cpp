@@ -27,8 +27,8 @@ bool keyBefore(const QString &a, const QString &b)
     static const QStringList priority{QStringLiteral("$schema"), QStringLiteral("id"),
                                       QStringLiteral("type"), QStringLiteral("kind"),
                                       QStringLiteral("name")};
-    const int pa = priority.indexOf(a);
-    const int pb = priority.indexOf(b);
+    const qsizetype pa = priority.indexOf(a);
+    const qsizetype pb = priority.indexOf(b);
     if (pa >= 0 || pb >= 0) {
         if (pa < 0)
             return false;
@@ -174,11 +174,6 @@ QByteArray compact(const QJsonObject &object)
     return QJsonDocument(object).toJson(QJsonDocument::Compact);
 }
 
-QString pathOf(const QString &dir, const QString &file)
-{
-    return QDir::cleanPath(dir + QLatin1Char('/') + file);
-}
-
 // Absolute media path under the folder -> relative; relative -> absolute. Resource (":/") and URL
 // paths are left alone.
 void relativize(QJsonObject &object, const QString &key, const QString &root)
@@ -239,7 +234,7 @@ void put(FileMap &files, const QString &path, QJsonObject object)
 void splitTracks(const QJsonArray &tracks, const QString &dir, const QString &root, FileMap &files,
                  QSet<QString> &sidecarDirs)
 {
-    const int width = qMax(2, QString::number(tracks.size()).size());
+    const int width = qMax(2, static_cast<int>(QString::number(tracks.size()).size()));
     for (int i = 0; i < tracks.size(); ++i) {
         QJsonObject track = tracks.at(i).toObject();
         QList<QJsonObject> clips;

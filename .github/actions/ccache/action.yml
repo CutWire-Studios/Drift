@@ -45,6 +45,13 @@ runs:
           echo "CCACHE_DIR=${{ inputs.path != '' && inputs.path || format('{0}/ccache', runner.temp) }}"
           echo "CCACHE_MAXSIZE=${{ inputs.max-size }}"
           echo "CCACHE_COMPRESS=1"
+          # Hash the compiler binary content instead of its mtime: fresh NDK/apt/brew installs on
+          # each runner give the identical compiler a new mtime, which caused 0% hit rates.
+          echo "CCACHE_COMPILERCHECK=content"
+          echo "CCACHE_NOHASHDIR=true"
+          if [ "${RUNNER_OS:-}" != "Windows" ]; then
+            echo "CCACHE_BASEDIR=${GITHUB_WORKSPACE}"
+          fi
           # Lets ccache hit on objects built against the precompiled header.
           echo "CCACHE_SLOPPINESS=pch_defines,time_macros,include_file_mtime,include_file_ctime"
         } >> "$GITHUB_ENV"

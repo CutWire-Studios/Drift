@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Guide for coding agents and human contributors working on Drift (C++20, Qt 6.11+, QML, FFmpeg,
+Guide for coding agents and human contributors working on Drift (C++23, Qt 6.11+, QML, FFmpeg,
 GPL-3.0). It holds the rules and design decisions you cannot easily work out from the code. Read
 [CONTRIBUTING.md](CONTRIBUTING.md) for the PR process and [docs/BUILDING.md](docs/BUILDING.md) for
 setup.
@@ -104,12 +104,19 @@ The version is in several places that must be bumped together. See
 - `cmake --preset dev` (clang, Debug, `build-dev/`, QML cachegen off) is the fast inner loop;
   `dev-gcc` and `ci-linux` also exist. A plain `cmake -B build -DCMAKE_BUILD_TYPE=Debug` works too.
   `DRIFT_LINKER`, ccache and `DRIFT_PCH` are set up in `cmake/DriftBuildSpeed.cmake` and `CMakeLists.txt`.
-- Pick `-j` from free memory, about 2 GB per job, capped at nproc. An unbounded `-j` runs out of
-  memory, and that looks like a compiler error:
+- Install `mold` and `ccache` (`sudo apt install mold ccache`, or your distro's packages). The
+  build uses them when found and silently falls back to a slow linker and no cache otherwise. If
+  configure prints `Drift linker: gold` or `default`, or no `Drift ccache:` line, ask the user to
+  install them. In an existing build directory the "not found" result is cached: after
+  installing, run `cmake -U 'DRIFT_LINKER_HAS_*' -U DRIFT_CCACHE_PROGRAM <build-dir>`.
+- Build with `-j "$(nproc)"` unless asked otherwise: `cmake --build build -j "$(nproc)"`. Never
+  use an unbounded `-j`; it runs out of memory, and that looks like a compiler error. On a
+  low-memory machine, pick `-j` from free memory instead (about 2 GB per job, capped at nproc):
   `cmake --build build -j "$(python3 scripts/dev/jobs.py)"`
 - `scripts/dev/` holds stdlib-only helpers for this work. Each has `--help`:
-  - `jobs.py`: the job count above
+  - `jobs.py`: the memory-based job count above
   - `previews.py`, `smoke_load.py`: QML checks
+  - `verify.py`: test profiles and the QML checks (`verify.py qml`)
   - `lint.py`: clang-tidy, clazy and qmllint on changed files
   - `pre_pr.py`: mechanical PR checks
   - `i18n_diff.py`: catalogue changes
@@ -120,12 +127,19 @@ The version is in several places that must be bumped together. See
   `QT_QPA_PLATFORM=offscreen` (Mesa offscreen has no usable GL, so compositor tests compare
   against a null frame). Headless:
   `QT_QPA_PLATFORM=xcb xvfb-run -a -s "-screen 0 1280x1024x24" ctest --test-dir build --output-on-failure`
+- **Lint tool minimums:** clang-tidy 18, clazy built against LLVM 18, and Qt's own qmllint 6.11
+  (`/usr/lib/qt6/bin/qmllint`, not the old `qmllint 1.0` some distros put on PATH). `lint.py`
+  exits 2 below these, on a config parse error or on a tool failure, so an old clang-tidy can no
+  longer ignore `.clang-tidy` and pass silently. CI runs the Lint job in an Arch container to get
+  current versions.
 - **Linting:** `python3 scripts/dev/lint.py` runs clang-tidy (`.clang-tidy`), clazy
-  (`cmake/clazy-checks.txt`) and qmllint (`.qmllint.ini`) on the files changed against `origin/main`
-  (`--all` for the tree, `--only cpp|clazy|qml`). It needs a build directory configured with
-  `-DCMAKE_EXPORT_COMPILE_COMMANDS=ON` and built, so the generated sources exist. The CI `lint` job
-  runs the same script and fails on bug-finding clang-tidy groups (`WarningsAsErrors`), any clazy
-  finding and qmllint `error` categories; naming and performance findings only warn. Suppress a
+  (`cmake/clazy-checks.txt` fails, `cmake/clazy-warn-checks.txt` only warns) and qmllint
+  (`.qmllint.ini`) on the files changed against `origin/main` (`--all` for the tree,
+  `--only cpp|clazy|qml`). It needs a build directory configured with clang and
+  `-DCMAKE_EXPORT_COMPILE_COMMANDS=ON` and built, so the generated sources exist (a GCC build's
+  compile commands carry flags clang-tidy and clazy reject). The CI `lint` job runs the same script
+  and fails on the explicit clang-tidy `WarningsAsErrors` list, the clazy error list and qmllint
+  `error` categories; everything else only warns. Suppress a
   false positive on its line with `// NOLINT(check-name): reason`, never a blanket `NOLINT`.
 - Local builds run lupdate (`DRIFT_AUTO_UPDATE_TRANSLATIONS`), and the `Translations` test
   regenerates catalogues. Both rewrite `i18n/*.ts`. Run `git checkout -- i18n` unless you meant to

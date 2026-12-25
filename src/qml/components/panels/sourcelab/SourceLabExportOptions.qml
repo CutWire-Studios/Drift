@@ -41,7 +41,7 @@ Column {
     readonly property bool copying: root.streamCopy && root.canStreamCopy
     readonly property bool lossless: root.container === "wav" || root.container === "flac"
     readonly property string displayPath: root.path.replace(/^file:\/\//, "")
-    readonly property var options: ({
+    readonly property sourceLabExportOptions options: ({
         path: root.path,
         container: root.container,
         videoCodec: root.codec,

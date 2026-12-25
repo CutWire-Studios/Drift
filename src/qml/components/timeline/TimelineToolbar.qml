@@ -49,6 +49,7 @@ Item {
         switch (id) {
         case "select": panel.timelineTool = ""; break
         case "cut": panel.timelineTool = panel.timelineTool === "split" ? "" : "split"; break
+        case "slip": panel.timelineTool = panel.timelineTool === "slip" ? "" : "slip"; break
         case "trimStart": panel.timelineTool = panel.timelineTool === "trimStart" ? "" : "trimStart"; break
         case "trimEnd": panel.timelineTool = panel.timelineTool === "trimEnd" ? "" : "trimEnd"; break
         case "deleteLeft": EditorState.splitSelectedClipLeft(); break
@@ -72,6 +73,10 @@ Item {
         case "adjustmentLayer": EditorState.addAdjustmentClip(-1, -1); break
         case "transformLayer": EditorState.addTransformLayerForSelection(); break
         case "camera": EditorState.addCameraTrack(); break
+        case "light": EditorState.addLight(); break
+        case "environment": EditorState.addEnvironment(); break
+        case "saveFrame": ShellBridge.main.saveCurrentFrame(); break
+        case "copyFrame": EditorState.copyCurrentFrame(); break
         }
     }
 
@@ -86,6 +91,12 @@ Item {
         case "clearWorkArea": return EditorState.workAreaInSeconds >= 0
                                      || EditorState.workAreaOutSeconds >= 0
         case "merge": return EditorState.mergeAvailable
+        case "light":
+        case "environment":
+            Reactive.dependsOn(EditorState.tracksRevision)
+            return EditorState.hasVisualTrack()
+        case "saveFrame":
+        case "copyFrame": return !EditorState.exportInProgress && !EditorState.imageExportInProgress
         }
         return true
     }
@@ -94,6 +105,7 @@ Item {
         switch (id) {
         case "select": return panel.timelineTool === ""
         case "cut": return panel.timelineTool === "split"
+        case "slip": return panel.timelineTool === "slip"
         case "trimStart": return panel.timelineTool === "trimStart"
         case "trimEnd": return panel.timelineTool === "trimEnd"
         case "markIn": return EditorState.workAreaInSeconds >= 0

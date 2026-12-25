@@ -114,7 +114,7 @@ Column {
             onActiveChanged: {
                 if (active) {
                     AssetDrag.begin("transition", root.modelData.kind, root.modelData.label)
-                    PlatformDrag.start({ "application/x-drift-transition": root.modelData.kind },
+                    PlatformDrag.start([{ key: "application/x-drift-transition", value: root.modelData.kind }],
                                        Qt.point(root.width / 2, root.cardSize / 2))
                 } else
                     AssetDrag.end()

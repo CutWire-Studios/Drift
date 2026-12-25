@@ -1,0 +1,101 @@
+{
+  "format": 1,
+  "id": "lt-boxed-name",
+  "label": "Lower third: boxed name",
+  "category": "lower-third",
+  "order": 85,
+  "duration": 5,
+  "elements": [
+    {
+      "type": "shape",
+      "name": "Card",
+      "shape": "rounded-rectangle",
+      "box": [
+        0.06,
+        0.74,
+        0.32,
+        0.15
+      ],
+      "fill": "#E6111827",
+      "radius": 0.14,
+      "stroke": {
+        "width": 0.03,
+        "color": "#FF5A36"
+      },
+      "in": {
+        "anim": "slideUp",
+        "duration": 0.5,
+        "ease": "easeOut"
+      },
+      "out": {
+        "anim": "slideDown",
+        "duration": 0.4,
+        "ease": "easeIn"
+      }
+    },
+    {
+      "type": "text",
+      "key": "name",
+      "label": "Name",
+      "text": "Casey Morgan",
+      "box": [
+        0.085,
+        0.755,
+        0.27,
+        0.06
+      ],
+      "font": "Poppins",
+      "weight": 700,
+      "size": 0.042,
+      "color": "#FFFFFF",
+      "align": "left",
+      "valign": "middle",
+      "start": 0.2,
+      "in": {
+        "preset": "fade",
+        "duration": 0.4,
+        "unit": "block",
+        "ease": "easeOut"
+      },
+      "out": {
+        "preset": "fade",
+        "duration": 0.35,
+        "unit": "block",
+        "ease": "easeIn"
+      }
+    },
+    {
+      "type": "text",
+      "key": "role",
+      "label": "Role",
+      "text": "Director of Research",
+      "box": [
+        0.085,
+        0.815,
+        0.27,
+        0.05
+      ],
+      "font": "Poppins",
+      "weight": 500,
+      "size": 0.024,
+      "color": "#FF5A36",
+      "align": "left",
+      "valign": "middle",
+      "case": "upper",
+      "letterSpacing": 0.15,
+      "start": 0.35,
+      "in": {
+        "preset": "fade",
+        "duration": 0.4,
+        "unit": "block",
+        "ease": "easeOut"
+      },
+      "out": {
+        "preset": "fade",
+        "duration": 0.35,
+        "unit": "block",
+        "ease": "easeIn"
+      }
+    }
+  ]
+}

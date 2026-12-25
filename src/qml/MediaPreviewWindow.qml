@@ -27,7 +27,7 @@ Window {
            ? (view.assetName.length > 0 ? qsTr("Crop — %1").arg(view.assetName) : qsTr("Crop"))
            : (view.assetName.length > 0 ? qsTr("Preview — %1").arg(view.assetName) : qsTr("Preview"))
     color: {
-        const opacity = ThemeManager.window.backgroundOpacity
+        const opacity = ThemeManager.tokens.window.backgroundOpacity
         const multiplier = (opacity === undefined || opacity === null) ? 1 : opacity
         return WindowBackdrop.windowBackground(Theme.c.mediaPreviewWindow.background, multiplier)
     }

@@ -4,9 +4,11 @@
 #include "core/project/clip/Clip.h"
 #include "core/effects/Effect.h"
 #include "core/effects/Mask.h"
+#include "core/text/TextShading.h"
 #include "core/base/Time.h"
 #include "engine/render3d/scene/ClipTransform3d.h"
 #include "engine/render3d/scene/SceneCamera3d.h"
+#include "engine/render3d/scene/SceneLights.h"
 #include "engine/ml/vision/depth/DepthSidecar.h"
 #include "engine/face/tracking/FaceLandmarker.h"
 #include "engine/gpu/device/GpuStatus.h"
@@ -23,6 +25,7 @@
 #include <QTransform>
 #include <QVariant>
 
+#include <array>
 #include <cstdint>
 #include <memory>
 #include <vector>
@@ -81,6 +84,90 @@ struct GpuShaderAnim
     drift::TimeUs timeUs = 0;
 };
 
+// One video layer of a text clip, bottom first: `matte` is the layer's coverage (white on clear, the
+// same size as the layer's `vector`) and the GPU shows `video` through it over everything beneath,
+// then draws `above` (the layers up to the next video layer, null for none) over the result.
+struct GpuTextFillStep
+{
+    PreviewVideoFrame video;
+    std::shared_ptr<const drift::skia::VectorPainter> matte;
+    std::shared_ptr<const drift::skia::VectorPainter> above;
+    drift::TextTexture texture;
+};
+
+// A text clip whose fill or stroke is a video: `vector` holds the layers beneath the first video
+// layer. `box` and `baseSize` are in the raster's pixels at the size the mattes were built.
+struct GpuTextFill
+{
+    QList<GpuTextFillStep> steps;
+    QRectF box;
+    QSize baseSize;
+
+    bool active() const { return !steps.isEmpty(); }
+};
+
+// A text clip's glyph index raster, built only when an effect on the clip asks for it: the same size
+// as the layer's `vector`, plus the glyph, word and line counts the codes are normalised by.
+struct GpuTextGlyphs
+{
+    std::shared_ptr<const drift::skia::VectorPainter> painter;
+    std::array<float, 3> counts{};
+};
+
+// One instant inside a motion-blurred layer's shutter: the GpuLayer fields that place the layer, as
+// they stand at that instant. `opacity` is the whole of it, fades and transform-layer parents included.
+struct GpuMotionSample
+{
+    QRectF rect;
+    double rotation = 0.0;
+    drift::ClipPose3d pose3d;
+    QTransform parent;
+    bool hasParent = false;
+    QMatrix4x4 viewProj;
+    bool viewActive = false;
+    double opacity = 1.0;
+    QRectF maskRect; // as on GpuLayer
+    double maskRotation = 0.0;
+};
+
+// The poses a motion-blurred layer is drawn at and averaged over. Fixed capacity, so a blurred
+// layer costs one allocation per frame however many samples it takes.
+struct GpuMotionPath
+{
+    static constexpr int kMaxSamples = 64;
+    std::array<GpuMotionSample, kMaxSamples> samples;
+    int count = 0;
+};
+
+// One instant inside a motion-blurred procedural clip's shutter: its scene evaluated for that instant,
+// and what places it. The same instant's transform layers and camera, which `pose` shares with every
+// other layer, are here in full, for a scene with depth of its own.
+struct GpuProceduralSample
+{
+    std::shared_ptr<const drift::ProceduralRequest> request; // null: scaled away to nothing
+    GpuMotionSample pose;
+    bool parent3d = false; // as on GpuLayer
+    QMatrix4x4 parentWorld;
+    QMatrix4x4 parentEyeView;
+    QMatrix4x4 toLights; // as on GpuLayer; the lights themselves are the frame's for every sample
+};
+
+// The scene camera's lens on one layer (engine/compositor/LensPass.h). Inactive unless the camera
+// moves this layer and its depth of field or fog is on, and an inactive lens leaves the layer exactly as
+// it was drawn before lenses existed. The depth they are measured at comes from the matrices
+// the layer is drawn with, at draw time; `depth` only says where to read it.
+struct GpuLens
+{
+    enum class Depth : quint8 {
+        Texture,  // the depth the renderer drew (models, 3D text, 3D scenes in the shared world)
+        Plane,    // a flat picture: 1/z is affine across it (clips, cards, compositions)
+        Constant, // the clip's pivot (splats, which draw no depth)
+    };
+    bool active = false;
+    drift::SceneLens lens; // the frame's, at this render scale
+    Depth depth = Depth::Plane;
+};
+
 struct GpuLayer
 {
     QImage source; // null => fully transparent layer (unless video or vector is set)
@@ -89,14 +176,22 @@ struct GpuLayer
     QRectF videoCrop{0, 0, 1, 1};
     // Straighten applied before videoCrop is cut (Clip::sourceFrameAngle), degrees clockwise.
     double videoCropAngle = 0.0;
+    // The largest the decoded media is drawn across the clip's scale keys, in canvas pixels. A
+    // smaller source is enlarged to it before the effect chain runs. Empty for every other layer.
+    QSize effectSize;
     // Skia-drawn content (text, shapes, Lottie). Declared whether or not Skia is compiled in so
     // the struct has one layout; without DRIFT_WITH_SKIA nothing ever sets it. When Skia cannot
     // draw it, `source` is the fallback if the builder filled one.
     std::shared_ptr<const drift::skia::VectorPainter> vector;
+    GpuTextFill textFill;
+    GpuTextGlyphs glyphs;
     // A glTF model drawn by GlModelRenderer straight into a full-canvas layer target.
     std::shared_ptr<const drift::model3d::ModelDrawRequest> model3d;
     // A Lua-built scene drawn by GlProceduralRenderer into a full-canvas layer target, like a model.
     std::shared_ptr<const drift::ProceduralRequest> procedural;
+    // Motion blur of that scene: drawn once per sample and averaged. `procedural` stays the frame's
+    // own instant, which the layer's masks, depth and placement come from. Null draws it once.
+    std::shared_ptr<const std::vector<GpuProceduralSample>> proceduralMotion;
     // A composite clip's nested timeline, composed into a canvas-sized layer target.
     std::shared_ptr<const struct GpuScene> nested;
     QList<drift::Effect> effects;
@@ -109,6 +204,14 @@ struct GpuLayer
     QList<MaskMediaFrame> maskMedia;
     // Parallel to maskMedia: a brush fix for this frame (gray = coverage, alpha = painted), else null.
     QList<QImage> maskPatch;
+    // Where the masks' frame sits when it is not the layer's own rect: the raster of text and shapes
+    // reaches past the clip's frame, and whole-block text motion moves it behind a mask that stays
+    // put. A clip drawn in place (model, procedural, extruded text) is a whole canvas, and its masks
+    // take the clip's own pose and viewpoint. Null: the masks fill the layer. `maskSize` is the frame's size at rest, in canvas pixels,
+    // which the masks are rasterized and feathered at.
+    QRectF maskRect;
+    double maskRotation = 0.0;
+    QSize maskSize;
     // The decontaminated foreground, when a lone media mask carries one. Single rather than
     // index-parallel: it replaces the layer's colour outright, which only makes sense when one
     // media mask owns the coverage — see soleMediaIndex.
@@ -132,6 +235,10 @@ struct GpuLayer
     // Transform layers over this clip's track, in canvas pixels; see drift::transformParentsAt.
     QTransform parent;
     bool hasParent = false;
+    // The same for a layer with depth of its own (model3d, procedural), see TransformParent::in3d.
+    bool parent3d = false;
+    QMatrix4x4 parentWorld;
+    QMatrix4x4 parentEyeView;
     // The shared viewpoint at this frame, world -> homogeneous canvas px: the scene camera's
     // (drift::cameraViewProjection), or the preview's free 3D view. Carried per layer rather than
     // read off the scene so modelMatrixFor stays a pure function of the layer, the same way
@@ -147,9 +254,30 @@ struct GpuLayer
     // carried into the outer world through the composite's pose. Applied after `parent`; the
     // identity for every layer that was not lifted.
     QMatrix4x4 liftWorld;
+    // The scene lights that reach this layer (a model, 3D text, splat, or 3D scene without a camera
+    // of its own). Null when no light is on or the clip's sceneLighting is Off: the layer is then
+    // drawn exactly as it was before scene lights existed. `toLights` maps its v_world into their
+    // space (drift::gl::SceneLightInput).
+    std::shared_ptr<const drift::SceneLights> sceneLights;
+    QMatrix4x4 toLights;
+    // The clip's settings, valid on those layers whether or not a light is on: with Add the own
+    // lights stay, with Replace they go out while sceneLights is set (own ambient stays).
+    drift::SceneLighting sceneLighting = drift::SceneLighting::Off;
+    // A model's, 3D text's or splat's Clip::sceneToneMap and sceneExposure, which act only while
+    // sceneLights is set.
+    drift::SceneToneMap sceneToneMap = drift::SceneToneMap::None;
+    float sceneExposure = 1.f;
+    bool castsShadow = false;
+    // Depth of field and fog. Applied after the layer's effects and its motion blur, before its shader
+    // animations: a 3D layer's picture is changed inside buildLayerTarget, a flat one on its
+    // isolated canvas-sized render.
+    GpuLens lens;
     // Drawn already in place (a model clip renders itself through the viewpoint into a
     // canvas-sized target): the layer covers the canvas and is not placed a second time.
     bool screenSpace = false;
+    // Transform motion blur: the layer's target is drawn once per sample, each pose at 1/count of
+    // the weight, instead of once at the fields above. Null draws it once, as without blur.
+    std::shared_ptr<const GpuMotionPath> motion;
     double opacity = 1.0;
     MaskViewMode maskView = MaskViewMode::Off;
     QColor maskViewTint = QColor(0xFF, 0x30, 0x30, 0x80);
@@ -244,8 +372,12 @@ struct GpuScene
     QColor backgroundColor = Qt::black;
     bool backgroundBlur = false;
     double blurStrengthPx = 20.0;
+    int blurScalePercent = 100;
     QSize blurReferenceSize; // project dimensions for the blur sample spacing
-    QImage blurSource; // bottommost visual frame, already decoded
+    QRectF blurReferenceRect; // blur sampling bounds in canvas pixels
+    // The bottommost video/image item, or -1. The blur samples the canvas as it stands once this item
+    // is drawn, so titles, logos and picture-in-picture clips above it stay out of the fill.
+    int blurReferenceItem = -1;
     QList<GpuItem> items; // back-to-front
     // Paused preview: keep converted video sources on the GPU between composites.
     bool cacheVideoSources = false;

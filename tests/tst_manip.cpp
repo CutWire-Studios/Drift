@@ -7,6 +7,8 @@
 #include "core/shapes/ShapeStyle.h"
 #include "engine/compositor/layers/MaskApplier.h"
 #include "engine/render3d/editor/ClipGizmo.h"
+#include "engine/render3d/procedural/ProceduralTrace.h"
+#include "engine/render3d/scene/EditorView3d.h"
 #include "engine/render3d/scene/ClipTransform3d.h"
 #include "ui/manip/ClipFrameMapper.h"
 #include "ui/manip/CurveGraphModel.h"
@@ -15,10 +17,14 @@
 #include "ui/manip/PathEditCore.h"
 #include "ui/manip/SnapService.h"
 #include "ui/manip/StrokeSmoother.h"
+#include "ui/preview/ToolCursor.h"
 
+#include <QCursor>
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QPainterPath>
+#include <QQuaternion>
+#include <QQuickItem>
 
 #include <cmath>
 #include <numbers>
@@ -53,6 +59,39 @@ drift::gizmo::Pose centredPose()
     drift::gizmo::Pose pose;
     pose.canvas = QSizeF(1920, 1080);
     pose.rect = QRectF(760, 390, 400, 300);
+    return pose;
+}
+
+// A scene graph Transform node's matrix, as the generated code multiplies it (SceneEmit's `placed`).
+QMatrix4x4 nodeMatrix(const QVector3D &move, const QVector3D &turn, const QVector3D &scale)
+{
+    QMatrix4x4 m;
+    m.translate(move);
+    m.rotate(turn.x(), 1, 0, 0);
+    m.rotate(turn.y(), 0, 1, 0);
+    m.rotate(turn.z(), 0, 0, 1);
+    m.scale(scale);
+    return m;
+}
+
+ProceduralTraceStep traceStep(const char *node, const QMatrix4x4 &matrix)
+{
+    ProceduralTraceStep step{node, true, {}};
+    std::copy_n(matrix.constData(), 16, step.matrix.begin());
+    return step;
+}
+
+// The node standing in what comes after it, as PreviewController hands it to the gizmo.
+drift::gizmo::Pose nodePose(const QVector3D &move, const QVector3D &turn, const QMatrix4x4 &parentWorld)
+{
+    drift::gizmo::Pose pose;
+    pose.canvas = QSizeF(1920, 1080);
+    pose.rect = QRectF(move.x() - 50.0, move.y() - 50.0, 100.0, 100.0);
+    pose.pose3d.positionZ = move.z();
+    pose.pose3d.rotationX = turn.x();
+    pose.pose3d.rotationY = turn.y();
+    pose.rotation = turn.z();
+    pose.parentWorld = parentWorld;
     return pose;
 }
 
@@ -100,10 +139,10 @@ int ctrlFlag() { return int(Qt::ControlModifier); }
 int mouse() { return int(DragSession::Device::Mouse); }
 int touchDev() { return int(DragSession::Device::Touch); }
 
-QVariantMap gp(double x, double y, double inDx = 0, double inDy = 0, double outDx = 0, double outDy = 0,
-                      bool smooth = false)
+CurveGraphPoint gp(double x, double y, double inDx = 0, double inDy = 0, double outDx = 0, double outDy = 0,
+                   bool smooth = false)
 {
-    return {{"x", x}, {"y", y}, {"inDx", inDx}, {"inDy", inDy}, {"outDx", outDx}, {"outDy", outDy}, {"smooth", smooth}};
+    return {x, y, inDx, inDy, outDx, outDy, smooth, {}};
 }
 
 void drag(CurveGraphModel &m, const QPointF &from, const QPointF &to, int mods = 0, int device = 0)
@@ -477,7 +516,46 @@ private slots:
         QCOMPARE(commits, 3);
     }
 
-    void nudgesCoalesce()
+    void nudgeBurstCoalescesToOneCommit()
+    {
+        int begins = 0, commits = 0, cancels = 0;
+        QString hudAtCommit;
+        DragSession s;
+        DragHooks h;
+        h.begin = [&](const QString &) { ++begins; };
+        h.commit = [&] {
+            ++commits;
+            hudAtCommit = s.hudText();
+        };
+        h.cancel = [&] { ++cancels; };
+        s.setHooks(h);
+        s.setNudgeWindowMs(0);
+        QSignalSpy committed(&s, &DragSession::committed);
+        QSignalSpy cancelled(&s, &DragSession::cancelled);
+
+        for (int i = 1; i <= 5; ++i) {
+            s.nudge();
+            s.update(QString::number(i));
+        }
+        QCOMPARE(begins, 1);
+        QCOMPARE(commits, 0);
+        QVERIFY(s.interacting());
+
+        QVERIFY(committed.wait(5000));
+        QCOMPARE(committed.count(), 1);
+        QCOMPARE(commits, 1);
+        QCOMPARE(hudAtCommit, QStringLiteral("5"));
+        QCOMPARE(begins, 1);
+        QCOMPARE(cancels, 0);
+        QCOMPARE(cancelled.count(), 0);
+        QVERIFY(!s.interacting());
+
+        // The commit must not repeat once the burst has closed.
+        QCoreApplication::processEvents();
+        QCOMPARE(commits, 1);
+    }
+
+    void nudgeCancelBeforeDeliverySuppressesCommit()
     {
         int begins = 0, commits = 0, cancels = 0;
         DragSession s;
@@ -486,26 +564,68 @@ private slots:
         h.commit = [&] { ++commits; };
         h.cancel = [&] { ++cancels; };
         s.setHooks(h);
-        s.setNudgeWindowMs(1500);
+        s.setNudgeWindowMs(0);
+        QSignalSpy committed(&s, &DragSession::committed);
+        QSignalSpy cancelled(&s, &DragSession::cancelled);
 
         s.nudge();
-        QTest::qWait(50);
         s.nudge();
-        QTest::qWait(50);
         s.nudge();
+        s.cancel();
         QCOMPARE(begins, 1);
+        QCOMPARE(cancels, 1);
+        QCOMPARE(cancelled.count(), 1);
+
+        // A zero-interval timer would have fired on this cycle.
+        QCoreApplication::processEvents();
         QCOMPARE(commits, 0);
-        QVERIFY(s.interacting());
-        QTRY_COMPARE_WITH_TIMEOUT(commits, 1, 5000);
+        QCOMPARE(committed.count(), 0);
         QVERIFY(!s.interacting());
-        QCOMPARE(begins, 1);
 
         s.nudge();
         QCOMPARE(begins, 2);
-        s.cancel();
-        QCOMPARE(cancels, 1);
-        QTest::qWait(2000);
+        QVERIFY(committed.wait(5000));
         QCOMPARE(commits, 1);
+        QCOMPARE(cancels, 1);
+    }
+
+    void nudgeRestartsWindowOnEachNudge()
+    {
+        // The window is far longer than the steps, which run on consecutive event-loop cycles, so a
+        // commit can only be the window lapsing after the last nudge. Only ordering is asserted.
+        QStringList log;
+        int begins = 0, commits = 0;
+        DragSession s;
+        DragHooks h;
+        h.begin = [&](const QString &) { ++begins; };
+        h.commit = [&] {
+            ++commits;
+            log << QStringLiteral("commit");
+        };
+        s.setHooks(h);
+        s.setNudgeWindowMs(1000);
+        QSignalSpy committed(&s, &DragSession::committed);
+
+        for (int i = 0; i < 3; ++i) {
+            s.nudge();
+            log << QStringLiteral("nudge");
+            QCoreApplication::processEvents();
+            QVERIFY(s.interacting());
+        }
+        QCOMPARE(commits, 0);
+        QCOMPARE(begins, 1);
+
+        QVERIFY(committed.wait(5000));
+        QCOMPARE(log, (QStringList{QStringLiteral("nudge"), QStringLiteral("nudge"), QStringLiteral("nudge"),
+                                   QStringLiteral("commit")}));
+        QCOMPARE(commits, 1);
+        QCOMPARE(begins, 1);
+        QVERIFY(!s.interacting());
+
+        s.nudge();
+        QCOMPARE(begins, 2);
+        QTRY_COMPARE_WITH_TIMEOUT(commits, 2, 5000);
+        QVERIFY(!s.interacting());
     }
 
     void dragAfterNudgeCommitsNudgeFirst()
@@ -636,7 +756,7 @@ private slots:
     {
         drift::Project project;
         project.tracks().clear();
-        project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+        project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
         drift::Clip clip;
         clip.id = QStringLiteral("mask-clip");
         clip.type = drift::ClipType::Adjustment;
@@ -677,9 +797,9 @@ private slots:
                 QCOMPARE(v.toArray().size(), 2);
         }
 
-        QString error;
-        const drift::Project loaded = drift::Project::fromJson(json, &error);
-        QVERIFY2(error.isEmpty(), qPrintable(error));
+        const auto loadedParsed = drift::Project::fromJson(json);
+        QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
+        const drift::Project loaded = *loadedParsed;
         const drift::Mask &m = loaded.tracks().at(0).clips.at(0).mask;
         QCOMPARE(m.vertices.size(), 4);
         for (int i = 0; i < 4; ++i) {
@@ -726,9 +846,9 @@ private slots:
         const QJsonObject json = maskProject(mask).toJson();
         QCOMPARE(json.value(QStringLiteral("version")).toInt(), drift::Project::kCurrentVersion);
 
-        QString error;
-        const drift::Project loaded = drift::Project::fromJson(json, &error);
-        QVERIFY2(error.isEmpty(), qPrintable(error));
+        const auto loadedParsed = drift::Project::fromJson(json);
+        QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
+        const drift::Project loaded = *loadedParsed;
         const drift::Mask &m = loaded.tracks().at(0).clips.at(0).mask;
         QCOMPARE(m.vertices, mask.vertices);
         QCOMPARE(m.pathKeys, mask.pathKeys);
@@ -758,7 +878,7 @@ private slots:
                                                                 {QStringLiteral("inX"), -0.1}, {QStringLiteral("outX"), 0.1},
                                                                 {QStringLiteral("smooth"), true}},
                                                     QJsonObject{{QStringLiteral("x"), 0.9}, {QStringLiteral("y"), 0.9}}}}}});
-        const ShapeStyle old = shapeStyleFromJson(o);
+        const ShapeStyle old = shapeStyleFromJson(o).value();
         QCOMPARE(old.contours.size(), 1);
         QCOMPARE(old.contours.at(0).vertices.at(0).mode, TangentMode::Mirrored);
         QCOMPARE(old.contours.at(0).vertices.at(0).out, QPointF(0.1, 0.0));
@@ -770,12 +890,13 @@ private slots:
         const QJsonObject written = shapeStyleToJson(styled);
         const QJsonArray vertices = written.value(QStringLiteral("contours")).toArray().at(0).toObject()
                                         .value(QStringLiteral("vertices")).toArray();
-        QVERIFY(vertices.at(0).toObject().value(QStringLiteral("smooth")).toBool());
-        QVERIFY(!vertices.at(0).toObject().contains(QStringLiteral("mode")));
-        QVERIFY(vertices.at(1).toObject().value(QStringLiteral("smooth")).toBool());
+        // `smooth` is read but no longer written: `mode` is the only tangent key.
+        for (const QJsonValue &vertex : vertices)
+            QVERIFY(!vertex.toObject().contains(QStringLiteral("smooth")));
+        QCOMPARE(vertices.at(0).toObject().value(QStringLiteral("mode")).toString(), QStringLiteral("mirrored"));
         QCOMPARE(vertices.at(1).toObject().value(QStringLiteral("mode")).toString(), QStringLiteral("aligned"));
-        QVERIFY(!vertices.at(2).toObject().value(QStringLiteral("smooth")).toBool());
-        QCOMPARE(shapeStyleFromJson(written).contours, styled.contours);
+        QCOMPARE(vertices.at(2).toObject().value(QStringLiteral("mode")).toString(), QStringLiteral("free"));
+        QCOMPARE(shapeStyleFromJson(written).value().contours, styled.contours);
     }
 
     // ---- PathEditCore: the geometry behind the pen / path editor ----
@@ -1362,6 +1483,205 @@ private slots:
         QVERIFY(lockGuides(pose, Tool::Move, Orientation::World, 1.0, -1, false).isEmpty());
     }
 
+    // A Transform node with two others after it, in a turned, tilted and scaled clip under a tilted
+    // transform layer. What a drag gives has to come out where the pointer is once the node's matrix is
+    // multiplied with all of those again, as the renderer does.
+    void nodeGizmoFollowsThePointer_data()
+    {
+        QTest::addColumn<QVector3D>("firstScale");
+        QTest::addColumn<QVector3D>("secondScale");
+        QTest::addColumn<bool>("ortho");
+        for (const bool ortho : {false, true}) {
+            const auto name = [&](const char *what) { return QByteArray(what) + (ortho ? " ortho" : ""); };
+            QTest::newRow(name("uniform").constData()) << QVector3D(1.5f, 1.5f, 1.5f) << QVector3D(1, 1, 1) << ortho;
+            QTest::newRow(name("mirrored").constData()) << QVector3D(-1.2f, 1.2f, 1.2f) << QVector3D(1, 1, 1) << ortho;
+            QTest::newRow(name("mirrored twice").constData()) << QVector3D(-1, 1, 1) << QVector3D(1, -2, 1) << ortho;
+            QTest::newRow(name("stretched").constData()) << QVector3D(4, 1, 0.5f) << QVector3D(1, 1, 1) << ortho;
+            QTest::newRow(name("sheared").constData()) << QVector3D(2, 1, 1) << QVector3D(0.5f, 1, -1.5f) << ortho;
+        }
+    }
+    void nodeGizmoFollowsThePointer()
+    {
+        using namespace drift::gizmo;
+        QFETCH(QVector3D, firstScale);
+        QFETCH(QVector3D, secondScale);
+        QFETCH(bool, ortho);
+        const QSizeF canvas(1920, 1080);
+        const double scale = 0.5;
+
+        const QVector3D move(60, -40, 90);
+        const QVector3D turn(20, -35, 50);
+        const QVector3D size(1.3f, 0.8f, 1);
+        const QMatrix4x4 own = nodeMatrix(move, turn, size);
+        const QMatrix4x4 first = nodeMatrix({80, 30, -60}, {0, 40, 15}, firstScale);
+        const QMatrix4x4 second = nodeMatrix({-120, 10, 40}, {25, 0, -30}, secondScale);
+        ProceduralScene scene;
+        scene.meshes.emplace_back();
+        scene.meshes[0].trace = {traceStep("second", second), {"painted", false, {}}, traceStep("first", first),
+                                 traceStep("node", own), {"ball", false, {}}};
+        const ProceduralNodePlacement placement = proceduralNodePlacement(scene, "node", canvas);
+        QVERIFY(placement.found && !placement.severalCopies);
+        QCOMPARE(placement.own, own);
+
+        ClipPose3d clip;
+        clip.rotationX = 15.0;
+        clip.rotationY = 30.0;
+        clip.positionZ = -70.0;
+        ClipPose3d layer;
+        layer.rotationY = -25.0;
+        QMatrix4x4 half;
+        half.scale(0.5f);
+        const QMatrix4x4 clipWorld = clipLocalToWorld(QRectF(300, 100, 960, 540), 35.0, clip, canvas);
+        const QMatrix4x4 layerWorld = clipLocalToWorld(QRectF(100, 50, 960, 540), 10.0, layer, canvas) * half;
+        const QMatrix4x4 parentWorld = layerWorld * clipWorld * placement.parent;
+        // Written out rather than taken from the code under test.
+        QMatrix4x4 centre;
+        centre.translate(960, 540, 0);
+        const auto world = [&](const QMatrix4x4 &node, const QVector3D &p) {
+            return (layerWorld * clipWorld * centre * second * first * node).map(p);
+        };
+
+        EditorView3d editor = EditorView3d::overview(canvas);
+        editor.ortho = ortho;
+        const QMatrix4x4 worldToCanvas = editorViewProjection(editor, canvas, defaultSceneCamera(canvas));
+        const EditorViewAxes screen = editorViewAxes(editor);
+        View worldView{true, worldToCanvas, true, screen.right, screen.down, screen.forward};
+        View view = worldView;
+        view.worldToCanvas = worldToCanvas * parentWorld;
+        const auto onOverlay = [&](const QVector3D &p) {
+            const QVector4D h = worldToCanvas.map(QVector4D(p, 1.f));
+            return QPointF(h.x() / h.w(), h.y() / h.w()) * scale;
+        };
+        const Pose pose = nodePose(move, turn, parentWorld);
+        const auto matrixAfter = [&](const Pose &p) {
+            return nodeMatrix(p.pose3d.pivot(p.rect),
+                              QVector3D(float(p.pose3d.rotationX), float(p.pose3d.rotationY), float(p.rotation)), size);
+        };
+        const QVector3D origin = world(own, {});
+        const QPointF press = onOverlay(origin);
+        const char *const ids[3] = {"x", "y", "z"};
+
+        for (const Orientation orientation : {Orientation::World, Orientation::Local, Orientation::View}) {
+            const Geometry g = geometry(pose, Tool::Move, orientation, scale, 1.0, view);
+            QVERIFY(g.valid);
+            QVERIFY(QLineF(g.origin, press).length() < 0.1);
+
+            // The same handle on something that stands free at the node's place, turned so that its own
+            // axes lie where the node's do. It measures in the world, so it is the reference.
+            for (int axis = 0; axis < 3; ++axis) {
+                QVector3D along;
+                along[axis] = 1.f;
+                if (orientation == Orientation::View)
+                    along = axis == 0 ? screen.right : axis == 1 ? screen.down : screen.forward;
+                else if (orientation == Orientation::Local)
+                    along = (world(own, along) - origin).normalized();
+                double none[3] = {0, 0, 0};
+                double angles[3];
+                eulerFromMatrix(QMatrix4x4(QQuaternion::rotationTo({1, 0, 0}, along).toRotationMatrix()), none, angles);
+                const Pose reference = nodePose(origin, QVector3D(float(angles[0]), float(angles[1]), float(angles[2])), {});
+                const Handle shown = *std::find_if(g.handles.begin(), g.handles.end(),
+                                                   [&](const Handle &h) { return h.axis == axis; });
+                const Geometry freeGeometry = geometry(reference, Tool::Move, Orientation::Local, scale, 1.0, worldView);
+                QCOMPARE(shown.kind, freeGeometry.handles.first().kind);
+                QVERIFY(std::abs(shown.alpha - freeGeometry.handles.first().alpha) < 1e-2);
+
+                // Beside the axis too, as a hand does it.
+                for (const QPointF off : {QPointF(40, 10), QPointF(-25, 60)}) {
+                    const DragResult moved = drag(pose, Tool::Move, orientation, QLatin1String(ids[axis]), press,
+                                                  press + off, false, scale, view);
+                    const DragResult wanted = drag(reference, Tool::Move, Orientation::Local, QStringLiteral("x"), press,
+                                                   press + off, false, scale, worldView);
+                    const QVector3D got = world(matrixAfter(moved.pose), {});
+                    const QVector3D expected = wanted.pose.pose3d.pivot(wanted.pose.rect);
+                    QVERIFY2((got - expected).length() < 0.02f * std::max(20.f, (expected - origin).length()),
+                             qPrintable(QStringLiteral("%1 axis %2: %3 %4 %5, not %6 %7 %8")
+                                            .arg(int(orientation)).arg(axis).arg(got.x()).arg(got.y()).arg(got.z())
+                                            .arg(expected.x()).arg(expected.y()).arg(expected.z())));
+                }
+            }
+
+            // A plane lock keeps the node right under the pointer.
+            for (int axis = 0; axis < 3; ++axis) {
+                DragExtras extras;
+                extras.lockAxis = axis;
+                extras.lockPlane = true;
+                const QPointF now = press + QPointF(12, -9);
+                const DragResult moved = drag(pose, Tool::Move, orientation, QStringLiteral("x"), press, now, false, scale,
+                                              view, 0.0, 0.0, extras);
+                if (moved.amount == 0.0 && moved.amount2 == 0.0)
+                    continue; // seen edge-on
+                QVERIFY(QLineF(onOverlay(world(matrixAfter(moved.pose), {})), now).length() < 0.3);
+            }
+
+            // Rotate: a point on the ring goes along with the pointer.
+            int rings = 0;
+            for (int axis = 0; axis < 3; ++axis) {
+                QVector3D along;
+                along[axis] = 1.f;
+                if (orientation == Orientation::View)
+                    along = axis == 0 ? screen.right : axis == 1 ? screen.down : screen.forward;
+                along = orientation == Orientation::Local ? nodeMatrix({}, turn, {1, 1, 1}).mapVector(along)
+                                                          : parentWorld.inverted().mapVector(along).normalized();
+                const QVector3D arm = QVector3D::crossProduct(along, std::abs(along.x()) < 0.9f ? QVector3D(1, 0, 0)
+                                                                                                 : QVector3D(0, 1, 0)).normalized() * 40.f;
+                const QVector3D normal = QVector3D::crossProduct(
+                    parentWorld.mapVector(arm), parentWorld.mapVector(QVector3D::crossProduct(along, arm))).normalized();
+                const QVector3D look = ortho ? screen.forward : (origin - editorViewEye(editor)).normalized();
+                if (std::abs(QVector3D::dotProduct(normal, look)) < 0.15f)
+                    continue; // seen edge-on, where the drag along it counts instead
+                ++rings;
+                QMatrix4x4 by;
+                by.rotate(25.f, along);
+                QMatrix4x4 placed;
+                placed.translate(move);
+                const QVector3D held = (placed * nodeMatrix({}, turn, size)).inverted().map(move + arm);
+                const DragResult turned = drag(pose, Tool::Rotate, orientation, QLatin1String(ids[axis]),
+                                               onOverlay(world(placed, arm)), onOverlay(world(placed, by.map(arm))), false,
+                                               scale, view);
+                if (std::abs(turned.amount - 25.0) > 0.5)
+                    qWarning("orientation %d axis %d turned %f", int(orientation), axis, turned.amount);
+                QVERIFY(std::abs(turned.amount - 25.0) < 0.5);
+                QVERIFY(QLineF(onOverlay(world(matrixAfter(turned.pose), held)), onOverlay(world(placed, by.map(arm)))).length() < 0.5);
+            }
+            QVERIFY(rings > 0);
+        }
+
+        // Scale: the grabbed point of an edge stays under the pointer.
+        for (int axis = 0; axis < 2; ++axis) {
+            QVector3D edge;
+            edge[axis] = 60.f;
+            const DragResult scaled = drag(pose, Tool::Scale, Orientation::Local, QLatin1String(ids[axis]),
+                                           onOverlay(world(own, edge)), onOverlay(world(own, edge * 1.5f)), false, scale, view);
+            QVERIFY(std::abs(scaled.amount - 1.5) < 0.01);
+            QVERIFY(std::abs((axis == 0 ? scaled.pose.rect.width() : scaled.pose.rect.height()) - 150.0) < 1.0);
+            QCOMPARE(scaled.pose.rect.center(), pose.rect.center());
+        }
+    }
+
+    void nodePlacementTakesTheFirstCopy()
+    {
+        const QMatrix4x4 own = nodeMatrix({1, 2, 3}, {}, {1, 1, 1});
+        const QMatrix4x4 left = nodeMatrix({-10, 0, 0}, {}, {1, 1, 1});
+        const QMatrix4x4 right = nodeMatrix({10, 0, 0}, {}, {1, 1, 1});
+        ProceduralScene scene;
+        const auto add = [&](const QMatrix4x4 &after) {
+            scene.meshes.emplace_back();
+            scene.meshes.back().trace = {traceStep("side", after), traceStep("node", own)};
+        };
+        QVERIFY(!proceduralNodePlacement(scene, "node", QSizeF(200, 100)).found);
+        // A model's parts go the same way: that is one copy.
+        add(left);
+        add(left);
+        const ProceduralNodePlacement one = proceduralNodePlacement(scene, "node", QSizeF(200, 100));
+        QVERIFY(one.found && !one.severalCopies);
+        QCOMPARE(one.parent.map(QVector3D()), QVector3D(90, 50, 0));
+        add(right);
+        const ProceduralNodePlacement two = proceduralNodePlacement(scene, "node", QSizeF(200, 100));
+        QVERIFY(two.found && two.severalCopies);
+        QCOMPARE(two.parent, one.parent);
+        QVERIFY(!proceduralNodePlacement(scene, "other", QSizeF(200, 100)).found);
+    }
+
     // --- CurveGraphModel --------------------------------------------------------------------
 
     void graphMappingRoundTripsAndZooms()
@@ -1402,9 +1722,9 @@ private slots:
         m->move(m->toPx(0.9, 0.3), 0);
         m->move(m->toPx(0.95, 0.3), 0);
         m->release(m->toPx(0.95, 0.3), 0);
-        const QVariantList pts = m->points();
-        QVERIFY(pts[1].toMap()["x"].toDouble() < pts[2].toMap()["x"].toDouble());
-        QVERIFY(qAbs(pts[1].toMap()["x"].toDouble() - (0.7 - 0.002)) < 1e-9);
+        const QList<CurveGraphPoint> pts = m->points();
+        QVERIFY(pts[1].x < pts[2].x);
+        QVERIFY(qAbs(pts[1].x - (0.7 - 0.002)) < 1e-9);
     }
 
     void graphEndsStayPinned()
@@ -1412,17 +1732,17 @@ private slots:
         QObject root;
         CurveGraphModel *m = polyline(&root);
         drag(*m, m->toPx(0, 0), m->toPx(0.3, 0.5));
-        QCOMPARE(m->points()[0].toMap()["x"].toDouble(), 0.0);
-        QCOMPARE(m->points()[0].toMap()["y"].toDouble(), 0.0);
+        QCOMPARE(m->points()[0].x, 0.0);
+        QCOMPARE(m->points()[0].y, 0.0);
 
         CurveGraphModel speed;
         speed.setupSpeed(0.1, 100);
         speed.setPlot(QRectF(0, 0, 200, 300));
         speed.setSnapEnabled(false);
         drag(speed, speed.toPx(1, 1), speed.toPx(0.5, 4));
-        const QVariantMap end = speed.points().last().toMap();
-        QCOMPARE(end["x"].toDouble(), 1.0);
-        QVERIFY(qAbs(end["y"].toDouble() - 4.0) < 0.2);
+        const CurveGraphPoint end = speed.points().last();
+        QCOMPARE(end.x, 1.0);
+        QVERIFY(qAbs(end.y - 4.0) < 0.2);
     }
 
     void graphYIsClampedToTheBackendRange()
@@ -1430,20 +1750,20 @@ private slots:
         QObject root;
         CurveGraphModel *m = polyline(&root);
         drag(*m, m->toPx(0.4, 0.3), QPointF(m->toPx(0.4, 0.3).x(), -500));
-        QCOMPARE(m->points()[1].toMap()["y"].toDouble(), 1.0);
+        QCOMPARE(m->points()[1].y, 1.0);
 
         CurveGraphModel c;
         c.setupCubic(true);
         c.setPlot(QRectF(0, 0, 100, 100));
         c.setSnapEnabled(false);
         drag(c, c.toPx(1.0 / 3.0, 1.0 / 3.0), c.toPx(0.5, 1.4));
-        QCOMPARE(c.cubic()[1].toDouble(), 1.0);
+        QCOMPARE(c.cubic()[1], 1.0);
         CurveGraphModel o;
         o.setupCubic(false);
         o.setPlot(QRectF(0, 0, 100, 200));
         o.setSnapEnabled(false);
         drag(o, o.toPx(1.0 / 3.0, 1.0 / 3.0), o.toPx(0.5, 1.4));
-        QVERIFY(qAbs(o.cubic()[1].toDouble() - 1.4) < 0.02);
+        QVERIFY(qAbs(o.cubic()[1] - 1.4) < 0.02);
     }
 
     void graphCubicHandleStaysInsideTheXRangeAndShiftFlattensIt()
@@ -1454,11 +1774,11 @@ private slots:
         c.setSnapEnabled(false);
         c.setCubic({0.42, 0.0, 0.58, 1.0});
         drag(c, c.toPx(0.42, 0.0), c.toPx(-0.3, 0.4));
-        QCOMPARE(c.cubic()[0].toDouble(), 0.0);
-        QVERIFY(qAbs(c.cubic()[1].toDouble() - 0.4) < 0.02);
+        QCOMPARE(c.cubic()[0], 0.0);
+        QVERIFY(qAbs(c.cubic()[1] - 0.4) < 0.02);
         drag(c, c.toPx(0.58, 1.0), c.toPx(0.9, 0.2), shiftFlag());
-        QVERIFY(qAbs(c.cubic()[2].toDouble() - 0.9) < 0.02);
-        QCOMPARE(c.cubic()[3].toDouble(), 1.0);
+        QVERIFY(qAbs(c.cubic()[2] - 0.9) < 0.02);
+        QCOMPARE(c.cubic()[3], 1.0);
     }
 
     void graphSpeedTangentsAreMirroredUntilAltBreaksThem()
@@ -1471,18 +1791,18 @@ private slots:
         m.selectOnly(1);
         const QPointF out = m.toPx(0.7, 2.5);
         drag(m, out, m.toPx(0.65, 3.0));
-        QVariantMap p = m.points()[1].toMap();
-        QVERIFY(qAbs(p["outDx"].toDouble() - 0.15) < 0.01);
-        QVERIFY(qAbs(p["inDx"].toDouble() + p["outDx"].toDouble()) < 1e-9);
-        QVERIFY(qAbs(p["inDy"].toDouble() + p["outDy"].toDouble()) < 1e-9);
-        QVERIFY(p["smooth"].toBool());
+        CurveGraphPoint p = m.points()[1];
+        QVERIFY(qAbs(p.outDx - 0.15) < 0.01);
+        QVERIFY(qAbs(p.inDx + p.outDx) < 1e-9);
+        QVERIFY(qAbs(p.inDy + p.outDy) < 1e-9);
+        QVERIFY(p.smooth);
 
         m.selectOnly(1);
-        const double inBefore = p["inDy"].toDouble();
-        drag(m, m.toPx(0.5 + p["outDx"].toDouble(), 2 + p["outDy"].toDouble()), m.toPx(0.62, 1.2), altFlag());
-        p = m.points()[1].toMap();
-        QCOMPARE(p["inDy"].toDouble(), inBefore);
-        QVERIFY(!p["smooth"].toBool());
+        const double inBefore = p.inDy;
+        drag(m, m.toPx(0.5 + p.outDx, 2 + p.outDy), m.toPx(0.62, 1.2), altFlag());
+        p = m.points()[1];
+        QCOMPARE(p.inDy, inBefore);
+        QVERIFY(!p.smooth);
     }
 
     void graphSpeedHandleStopsAtTheNeighbour()
@@ -1494,8 +1814,8 @@ private slots:
         m.setPoints({gp(0, 1), gp(0.4, 2, -0.1, 0, 0.1, 0, false), gp(0.6, 2), gp(1, 1)});
         m.selectOnly(1);
         drag(m, m.toPx(0.5, 2), m.toPx(0.95, 3), altFlag());
-        const QVariantMap p = m.points()[1].toMap();
-        QVERIFY(p["outDx"].toDouble() <= 0.2 + 1e-9);
+        const CurveGraphPoint p = m.points()[1];
+        QVERIFY(p.outDx <= 0.2 + 1e-9);
     }
 
     void graphClickOnTheCurveAddsAPointWithoutChangingTheShape()
@@ -1534,7 +1854,7 @@ private slots:
         CurveGraphModel *m = polyline(&root);
         m->selectOnly(1);
         m->resetSelected();
-        QVERIFY(qAbs(m->points()[1].toMap()["y"].toDouble() - 0.4) < 1e-9);
+        QVERIFY(qAbs(m->points()[1].y - 0.4) < 1e-9);
         m->resetCurve();
         QCOMPARE(m->pointCount(), 2);
 
@@ -1542,8 +1862,8 @@ private slots:
         c.setupCubic(false);
         c.setCubic({0.1, 0.9, 0.2, 0.3});
         c.resetCurve();
-        QVERIFY(qAbs(c.cubic()[0].toDouble() - 1.0 / 3.0) < 1e-9);
-        QVERIFY(qAbs(c.cubic()[2].toDouble() - 2.0 / 3.0) < 1e-9);
+        QVERIFY(qAbs(c.cubic()[0] - 1.0 / 3.0) < 1e-9);
+        QVERIFY(qAbs(c.cubic()[2] - 2.0 / 3.0) < 1e-9);
     }
 
     void graphMarqueeSelectsAndMovesTogether()
@@ -1555,11 +1875,11 @@ private slots:
         QVERIFY(m->marqueeActive());
         m->release(QPointF(150, 90), 0);
         QCOMPARE(m->selectionCount(), 2);
-        const double y1 = m->points()[1].toMap()["y"].toDouble();
-        const double y2 = m->points()[2].toMap()["y"].toDouble();
+        const double y1 = m->points()[1].y;
+        const double y2 = m->points()[2].y;
         drag(*m, m->toPx(0.4, 0.3), m->toPx(0.4, 0.1));
-        QVERIFY(qAbs(m->points()[1].toMap()["y"].toDouble() - (y1 - 0.2)) < 0.02);
-        QVERIFY(qAbs(m->points()[2].toMap()["y"].toDouble() - (y2 - 0.2)) < 0.02);
+        QVERIFY(qAbs(m->points()[1].y - (y1 - 0.2)) < 0.02);
+        QVERIFY(qAbs(m->points()[2].y - (y2 - 0.2)) < 0.02);
     }
 
     void graphSnapsToTheGridAndCtrlSuspendsIt()
@@ -1568,14 +1888,14 @@ private slots:
         CurveGraphModel *m = polyline(&root, true);
         const QPointF p = m->toPx(0.4, 0.3);
         drag(*m, p, QPointF(m->toPx(0.5, 0.5).x() + 2, m->toPx(0.5, 0.5).y() + 2));
-        QCOMPARE(m->points()[1].toMap()["x"].toDouble(), 0.5);
-        QCOMPARE(m->points()[1].toMap()["y"].toDouble(), 0.5);
+        QCOMPARE(m->points()[1].x, 0.5);
+        QCOMPARE(m->points()[1].y, 0.5);
         drag(*m, m->toPx(0.5, 0.5), QPointF(m->toPx(0.5, 0.5).x() + 5, m->toPx(0.5, 0.5).y() + 2), ctrlFlag());
-        QVERIFY(m->points()[1].toMap()["x"].toDouble() > 0.5);
+        QVERIFY(m->points()[1].x > 0.5);
         m->setSnapEnabled(false);
-        drag(*m, m->toPx(m->points()[1].toMap()["x"].toDouble(), m->points()[1].toMap()["y"].toDouble()),
+        drag(*m, m->toPx(m->points()[1].x, m->points()[1].y),
              QPointF(m->toPx(0.25, 0.25).x() + 2, m->toPx(0.25, 0.25).y() + 2));
-        QVERIFY(m->points()[1].toMap()["x"].toDouble() != 0.25);
+        QVERIFY(m->points()[1].x != 0.25);
     }
 
     void graphOneUndoStepPerDragAndEscRestores()
@@ -1592,7 +1912,7 @@ private slots:
         QCOMPARE(begun, 1);
         QCOMPARE(committed, 1);
 
-        const QVariantList before = m->points();
+        const QList<CurveGraphPoint> before = m->points();
         m->press(m->toPx(0.45, 0.6), 0, mouse());
         m->move(m->toPx(0.5, 0.2), 0);
         m->move(m->toPx(0.55, 0.1), 0);
@@ -1617,7 +1937,7 @@ private slots:
     {
         QObject root;
         CurveGraphModel *m = polyline(&root);
-        const QVariantList before = m->points();
+        const QList<CurveGraphPoint> before = m->points();
         QSignalSpy began(m, &CurveGraphModel::gestureBegan);
         QSignalSpy ended(m, &CurveGraphModel::gestureEnded);
         m->press(m->toPx(0.4, 0.3), 0, mouse());
@@ -1645,11 +1965,11 @@ private slots:
         QObject root;
         CurveGraphModel *m = polyline(&root);
         m->selectOnly(1);
-        const double y0 = m->points()[1].toMap()["y"].toDouble();
+        const double y0 = m->points()[1].y;
         m->nudge(0, 1, false);
-        QVERIFY(qAbs(m->points()[1].toMap()["y"].toDouble() - (y0 + 0.01)) < 1e-9);
+        QVERIFY(qAbs(m->points()[1].y - (y0 + 0.01)) < 1e-9);
         m->nudge(0, -1, true);
-        QVERIFY(qAbs(m->points()[1].toMap()["y"].toDouble() - (y0 - 0.09)) < 1e-9);
+        QVERIFY(qAbs(m->points()[1].y - (y0 - 0.09)) < 1e-9);
 
         DragSession session;
         int begun = 0;
@@ -1668,8 +1988,8 @@ private slots:
         QCOMPARE(m->press(QPointF(50, 10), 0, mouse()), QStringLiteral("curve"));
         QCOMPARE(m->release(QPointF(50, 10), 0), QStringLiteral("add"));
         QCOMPARE(m->pointCount(), 3);
-        QCOMPARE(m->points()[1].toMap()["x"].toDouble(), 0.5);
-        QCOMPARE(m->points()[1].toMap()["y"].toDouble(), 0.5);
+        QCOMPARE(m->points()[1].x, 0.5);
+        QCOMPARE(m->points()[1].y, 0.5);
         QCOMPARE(m->addPointAtX(0.505), -1);
         while (m->pointCount() < 16)
             QVERIFY(m->addPointAtX(0.06 * m->pointCount()) >= 0 || m->pointCount() >= 16);
@@ -1682,7 +2002,7 @@ private slots:
         CurveGraphModel *m = colorModel(&root);
         m->addPointAtX(0.5);
         drag(*m, m->toPx(0.5, 0.5), QPointF(120, 10));
-        QVERIFY(qAbs(m->points()[1].toMap()["x"].toDouble() - (1.0 - 0.01)) < 1e-9 || m->pointCount() == 2);
+        QVERIFY(qAbs(m->points()[1].x - (1.0 - 0.01)) < 1e-9 || m->pointCount() == 2);
     }
 
     void graphColorDragOffShowsTheDeleteZoneAndDeletesOnRelease()
@@ -1733,11 +2053,11 @@ private slots:
 
         CurveGraphModel *h = colorModel(&root, true);
         drag(*h, h->toPx(0, 0.5), h->toPx(0, 0.8));
-        QVERIFY(qAbs(h->points()[0].toMap()["y"].toDouble() - 0.8) < 0.02);
-        QCOMPARE(h->points()[1].toMap()["y"].toDouble(), h->points()[0].toMap()["y"].toDouble());
+        QVERIFY(qAbs(h->points()[0].y - 0.8) < 0.02);
+        QCOMPARE(h->points()[1].y, h->points()[0].y);
         h->selectOnly(1);
         h->nudge(0, -1, true);
-        QCOMPARE(h->points()[0].toMap()["y"].toDouble(), h->points()[1].toMap()["y"].toDouble());
+        QCOMPARE(h->points()[0].y, h->points()[1].y);
     }
 
     void graphColorNudgeIsOneOver255AndShiftTen()
@@ -1747,9 +2067,9 @@ private slots:
         m->addPointAtX(0.5);
         m->selectOnly(1);
         m->nudge(0, 1, false);
-        QVERIFY(qAbs(m->points()[1].toMap()["y"].toDouble() - (0.5 + 1.0 / 255.0)) < 1e-12);
+        QVERIFY(qAbs(m->points()[1].y - (0.5 + 1.0 / 255.0)) < 1e-12);
         m->nudge(1, 0, true);
-        QVERIFY(qAbs(m->points()[1].toMap()["x"].toDouble() - (0.5 + 10.0 / 255.0)) < 1e-12);
+        QVERIFY(qAbs(m->points()[1].x - (0.5 + 10.0 / 255.0)) < 1e-12);
     }
 
     void graphTypedEntryUsesBackendUnits()
@@ -1759,7 +2079,7 @@ private slots:
         m->addPointAtX(0.5);
         m->selectOnly(1);
         m->applyTyped(51);
-        QVERIFY(qAbs(m->points()[1].toMap()["y"].toDouble() - 0.2) < 1e-12);
+        QVERIFY(qAbs(m->points()[1].y - 0.2) < 1e-12);
         QCOMPARE(m->hudText(), QObject::tr("In %1 \u2192 Out %2").arg(128).arg(51));
 
         CurveGraphModel s;
@@ -1767,7 +2087,7 @@ private slots:
         s.setPoints({gp(0, 1), gp(0.5, 1), gp(1, 1)});
         s.selectOnly(1);
         s.applyTyped(2.5);
-        QCOMPARE(s.points()[1].toMap()["y"].toDouble(), 2.5);
+        QCOMPARE(s.points()[1].y, 2.5);
         QVERIFY(s.hudText().contains(QStringLiteral("2.50")));
     }
 
@@ -1778,13 +2098,49 @@ private slots:
         s.setPoints({gp(0, 1), gp(0.5, 2), gp(1, 1)});
         s.selectOnly(1);
         QVERIFY(s.setSelectedSmooth(true));
-        QVariantMap p = s.points()[1].toMap();
-        QVERIFY(p["smooth"].toBool());
-        QVERIFY(p["outDx"].toDouble() > 0.0);
-        QCOMPARE(p["inDx"].toDouble(), -p["outDx"].toDouble());
+        CurveGraphPoint p = s.points()[1];
+        QVERIFY(p.smooth);
+        QVERIFY(p.outDx > 0.0);
+        QCOMPARE(p.inDx, -p.outDx);
         QVERIFY(s.setSelectedSmooth(false));
-        p = s.points()[1].toMap();
-        QCOMPARE(p["outDx"].toDouble(), 0.0);
+        p = s.points()[1];
+        QCOMPARE(p.outDx, 0.0);
+    }
+
+    void toolCursorMapsNativeResizeAndRotate()
+    {
+        QQuickItem item;
+        ToolCursor cursor;
+        cursor.setTarget(&item);
+
+        const auto expectShape = [&](const char *name, Qt::CursorShape expected) {
+            cursor.setShape(QLatin1String(name));
+            QCOMPARE(item.cursor().shape(), expected);
+        };
+
+        expectShape("resize-native:0", Qt::SizeHorCursor);
+        expectShape("resize-native:20", Qt::SizeHorCursor);
+        expectShape("resize-native:23", Qt::SizeFDiagCursor);
+        expectShape("resize-native:45", Qt::SizeFDiagCursor);
+        expectShape("resize-native:68", Qt::SizeVerCursor);
+        expectShape("resize-native:90", Qt::SizeVerCursor);
+        expectShape("resize-native:135", Qt::SizeBDiagCursor);
+        expectShape("resize-native:179", Qt::SizeHorCursor);
+        expectShape("resize-native:-45", Qt::SizeBDiagCursor);
+        expectShape("resize-native:-1", Qt::SizeHorCursor);
+        expectShape("resize-native:225", Qt::SizeFDiagCursor);
+
+        expectShape("resize:45", Qt::SizeFDiagCursor);
+        expectShape("resize:20", Qt::BitmapCursor);
+        QVERIFY(!item.cursor().pixmap().isNull());
+
+        expectShape("rotate", Qt::BitmapCursor);
+        QVERIFY(!item.cursor().pixmap().isNull());
+
+        expectShape("busy", Qt::BusyCursor);
+
+        cursor.setShape(QString());
+        QCOMPARE(item.cursor().shape(), Qt::ArrowCursor);
     }
 };
 

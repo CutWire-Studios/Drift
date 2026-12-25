@@ -1,0 +1,12 @@
+{
+  "format": 1, "id": "supersize", "label": "Supersize", "category": "word", "sampleText": "Make it big",
+  "slots": ["loop"], "order": 505,
+  "params": [
+    { "id": "scale", "type": "scalar", "label": "Scale", "unit": "%", "min": 100, "max": 300, "step": 1, "default": 140 },
+    { "id": "attack", "type": "scalar", "label": "Attack", "unit": "ms", "min": 0, "max": 400, "step": 5, "default": 80 }
+  ],
+  "animators": [ {
+    "selectors": [ { "driver": "karaoke", "domain": "word", "ease": "easeOut", "attackUs": { "$": "attack", "mul": 1000 } } ],
+    "props": { "scale": "{scale}" }
+  } ]
+}

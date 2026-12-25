@@ -486,7 +486,7 @@ int ClipReaderPool::readAudioInterleaved(const QString &path, quint64 streamId,
                               Q_RETURN_ARG(int, written),
                               Q_ARG(quint64, streamId), Q_ARG(drift::TimeUs, sourceStartUs),
                               Q_ARG(int, sampleCount), Q_ARG(int, outputSampleRate),
-                              Q_ARG(float *, interleavedStereoOut),
+                              Q_ARG(float*, interleavedStereoOut),
                               Q_ARG(int, audioStreamOrdinal));
 
     std::unique_ptr<WorkerEntry> retired;

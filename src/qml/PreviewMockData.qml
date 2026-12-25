@@ -11,11 +11,15 @@ QtObject {
     property bool subtitles: false
 
     // Each adds one clip of that kind after the media clips and selects it, so the last enabled flag
-    // wins the selection: vector, then procedural, then model3d, then camera.
+    // wins the selection: vector, then procedural, then model3d, then camera, then light, then environment.
     property bool vector: false
     property bool procedural: false
     property bool model3d: false
     property bool camera: false
+    property bool light: false
+    property bool environment: false
+    // A new node-graph 3D scene, opened once a scene graph panel watches.
+    property bool sceneGraph: false
 
     readonly property bool ready: root._placed
     property bool _placed: false
@@ -69,6 +73,12 @@ QtObject {
             EditorState.addModel3dClip(PreviewMediaDir + "/../cube.glb", -1, 0)
         if (root.camera)
             EditorState.addCameraClip(0, 4)
+        if (root.light)
+            EditorState.addLight()
+        if (root.environment)
+            EditorState.addEnvironment()
+        if (root.sceneGraph)
+            SceneGraph.newScene()
         root._placed = true
     }
 

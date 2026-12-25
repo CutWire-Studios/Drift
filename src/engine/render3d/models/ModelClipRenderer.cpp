@@ -10,6 +10,7 @@
 #include <QMutexLocker>
 
 #include <list>
+#include <optional>
 
 namespace drift::model3d {
 
@@ -28,10 +29,9 @@ std::list<SplatCacheEntry> g_splatCache; // most recent first
 
 // A scene is up to ~100 MB of floats, so only a couple stay resident. Held under the lock while
 // loading so concurrent workers asking for the same file parse it once. With classify set, a
-// path that is not a splat returns false without being cached, and a cache hit skips the sniff
+// path that is not a splat returns nullopt without being cached, and a cache hit skips the sniff
 // (which can open a zip), so steady-state frames never read the file.
-bool loadSplatCached(const QString &path, bool classify, std::shared_ptr<const SplatData> *out,
-                     QString *error = nullptr)
+std::optional<Expected<std::shared_ptr<const SplatData>>> loadSplatCached(const QString &path, bool classify)
 {
     constexpr size_t kMaxScenes = 3;
     const QFileInfo info(path);
@@ -42,14 +42,13 @@ bool loadSplatCached(const QString &path, bool classify, std::shared_ptr<const S
     for (auto it = g_splatCache.begin(); it != g_splatCache.end(); ++it) {
         if (it->path == abs && it->mtime == mtime) {
             g_splatCache.splice(g_splatCache.begin(), g_splatCache, it);
-            *out = it->data;
-            if (error)
-                *error = it->error;
-            return true;
+            if (!it->data)
+                return std::unexpected(it->error);
+            return it->data;
         }
     }
     if (classify && !isSplatPath(path))
-        return false;
+        return std::nullopt;
     SplatData loaded = loadSplatAsset(abs, kSplatBudget);
     const QString loadError = loaded.error;
     std::shared_ptr<const SplatData> data;
@@ -60,19 +59,16 @@ bool loadSplatCached(const QString &path, bool classify, std::shared_ptr<const S
     g_splatCache.push_front({abs, mtime, data, loadError});
     while (g_splatCache.size() > kMaxScenes)
         g_splatCache.pop_back();
-    *out = data;
-    if (error)
-        *error = loadError;
-    return true;
+    if (!data)
+        return std::unexpected(loadError);
+    return data;
 }
 
 } // namespace
 
-std::shared_ptr<const SplatData> loadSplatSceneCached(const QString &path, QString *error)
+Expected<std::shared_ptr<const SplatData>> loadSplatSceneCached(const QString &path)
 {
-    std::shared_ptr<const SplatData> data;
-    loadSplatCached(path, false, &data, error);
-    return data;
+    return *loadSplatCached(path, false);
 }
 
 std::shared_ptr<const ModelDrawRequest> makeDrawRequest(const RenderRequest &request)
@@ -87,9 +83,10 @@ std::shared_ptr<const ModelDrawRequest> makeDrawRequest(const RenderRequest &req
     out->canvas = request.canvas;
 
     out->params = modelClipParamsFromSource(request.source);
-    if (loadSplatCached(request.path, true, &out->splat)) {
-        if (!out->splat)
+    if (const auto splat = loadSplatCached(request.path, true)) {
+        if (!*splat)
             return nullptr;
+        out->splat = **splat;
         return out;
     }
 
@@ -100,7 +97,7 @@ std::shared_ptr<const ModelDrawRequest> makeDrawRequest(const RenderRequest &req
 
     if (asset->rig && !asset->rig->animations.isEmpty()) {
         const int animIndex =
-            qBound(0, request.source.animation, asset->rig->animations.size() - 1);
+            qBound(0, request.source.animation, static_cast<int>(asset->rig->animations.size() - 1));
         const TimeUs durationUs = modelAnimationDurationUs(*asset, animIndex);
         TimeUs animUs = 0;
         // Offset first, then fold by the loop mode against the chosen animation's length.
@@ -112,6 +109,35 @@ std::shared_ptr<const ModelDrawRequest> makeDrawRequest(const RenderRequest &req
         out->pose = std::move(pose);
     }
     return out;
+}
+
+QMatrix4x4 modelDrawWorld(const ModelDrawRequest &request, const QSizeF &canvas, bool posed)
+{
+    const ModelAsset &asset = *request.asset;
+    if (request.placement == ModelPlacement::TextBlock && asset.rig) {
+        return textClipWorld(request.rect, request.rotation, request.pose3d, asset.rig->restCentre,
+                             asset.rig->restInvScale, request.blockScale);
+    }
+    QVector3D aabbMin = asset.aabbMin;
+    QVector3D aabbMax = asset.aabbMax;
+    if (posed)
+        modelClipBounds(asset, &aabbMin, &aabbMax);
+    return modelClipWorld(request.rect, request.rotation, request.pose3d, aabbMin, aabbMax,
+                          request.canvas.isEmpty() ? canvas : request.canvas, request.params.scale,
+                          request.params.scaleZ);
+}
+
+bool modelDrawBounds(const ModelDrawRequest &request, std::array<float, 6> *bounds)
+{
+    if (!request.asset)
+        return false;
+    if (request.asset->rig && request.pose)
+        return posedModelBounds(*request.asset->rig, request.pose->palette, bounds);
+    QVector3D low;
+    QVector3D high;
+    modelClipBounds(*request.asset, &low, &high);
+    *bounds = {low.x(), low.y(), low.z(), high.x(), high.y(), high.z()};
+    return true;
 }
 
 } // namespace drift::model3d

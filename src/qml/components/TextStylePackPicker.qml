@@ -8,25 +8,29 @@ Item {
     id: root
 
     property string packId: ""
+    property bool modified: false
     signal packPicked(string packId)
 
-    readonly property var presets: EditorState.textPresets()
+    readonly property list<textPresetView> presets: {
+        Reactive.dependsOn(Addons.kindRevision)
+        return EditorState.textPresets()
+    }
 
-    // A QVariantList from an invokable is not reactive, so saving or deleting a style is picked
+    // A list from an invokable is not reactive, so saving or deleting a style is picked
     // up by poking this counter from the controller's signal.
     property int userPresetsTick: 0
-    readonly property var userPresets: {
-        void root.userPresetsTick
+    readonly property list<textPresetView> userPresets: {
+        Reactive.dependsOn(root.userPresetsTick)
         return EditorState.userTextPresets()
     }
 
     property int favoritesTick: 0
     readonly property var orderedUserPresets: {
-        void root.favoritesTick
+        Reactive.dependsOn(root.favoritesTick)
         return root.favoritesFirst(root.userPresets)
     }
     readonly property var orderedPresets: {
-        void root.favoritesTick
+        Reactive.dependsOn(root.favoritesTick)
         return root.favoritesFirst(root.presets)
     }
 
@@ -46,11 +50,11 @@ Item {
             return qsTr("Custom")
         for (let i = 0; i < root.userPresets.length; ++i) {
             if (root.userPresets[i].id === root.packId)
-                return root.userPresets[i].label
+                return root.modified ? qsTr("%1 · Modified").arg(root.userPresets[i].label) : root.userPresets[i].label
         }
         for (let j = 0; j < root.presets.length; ++j) {
             if (root.presets[j].id === root.packId)
-                return root.presets[j].label
+                return root.modified ? qsTr("%1 · Modified").arg(root.presets[j].label) : root.presets[j].label
         }
         return qsTr("Custom")
     }
@@ -122,7 +126,7 @@ Item {
 
         Column {
             id: packCard
-            required property var modelData
+            required property textPresetView modelData
             readonly property bool selected: root.packId === modelData.id
             width: packColumn.cellWidth
             spacing: 4

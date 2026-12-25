@@ -2,6 +2,7 @@
 #include "app/editor/AppControllerDetail.h"
 #include "app/bin/AssetLibrary.h"
 #include "core/text/animation/TextAnimationPreset.h"
+#include "engine/packages/animations/AnimationCatalog.h"
 #include "engine/render2d/pdf/PdfiumRuntime.h"
 #include "engine/packages/effects/EffectCatalog.h"
 #include "engine/packages/procedurals/ProceduralCatalog.h"
@@ -10,9 +11,11 @@
 #include "engine/render3d/models/ModelClipRenderer.h"
 #include "engine/render3d/splats/SplatAsset.h"
 #include "engine/packages/transitions/TransitionCatalog.h"
+#include "app/mcp/ViewJson.h"
 #include "app/mcp/McpDetail.h"
 #include "engine/render2d/shapes/SvgShapeImport.h"
 
+#include <QCoreApplication>
 #include <QStandardPaths>
 #include <QDir>
 
@@ -142,8 +145,11 @@ drift::VectorSlotValue slotValueFromVariant(const QVariant &v, drift::VectorSlot
 {
     if (v.userType() == QMetaType::QVariantMap) {
         const QVariantMap m = v.toMap();
-        if (m.contains(QStringLiteral("type")))
-            return drift::VectorSlotValue::fromJson(QJsonObject::fromVariantMap(m));
+        if (m.contains(QStringLiteral("type"))) {
+            if (auto slot = drift::VectorSlotValue::fromJson(QJsonObject::fromVariantMap(m)))
+                return *slot;
+            return {};
+        }
     }
     switch (hint) {
     case drift::VectorSlotValue::Type::Color:
@@ -192,11 +198,20 @@ drift::VectorSlotValue::Type guessSlotType(const QVariant &v)
     return drift::VectorSlotValue::Type::Scalar;
 }
 
-QVariantMap paramsToMap(const QMap<QString, drift::VectorSlotValue> &params)
+QList<drift::KeyValueEntry> paramsToEntries(const QMap<QString, drift::VectorSlotValue> &params)
+{
+    QList<drift::KeyValueEntry> out;
+    out.reserve(params.size());
+    for (auto it = params.constBegin(); it != params.constEnd(); ++it)
+        out.append({it.key(), slotValueToVariant(*it)});
+    return out;
+}
+
+QVariantMap entriesToMap(const QList<drift::KeyValueEntry> &entries)
 {
     QVariantMap out;
-    for (auto it = params.constBegin(); it != params.constEnd(); ++it)
-        out.insert(it.key(), slotValueToVariant(*it));
+    for (const drift::KeyValueEntry &entry : entries)
+        out.insert(entry.key, entry.value);
     return out;
 }
 
@@ -215,8 +230,87 @@ void mergeParamsFromMap(QMap<QString, drift::VectorSlotValue> *params, const QVa
     }
 }
 
+QList<drift::TextAnimParamSpec> shaderAnimationParamSpecs(const AnimationPresetEntry &def, const QString &slot)
+{
+    QList<drift::TextAnimParamSpec> out;
+    const auto scalar = [&out](const char *id, const QString &label, double min, double max, double value) {
+        drift::TextAnimParamSpec s;
+        s.id = QLatin1String(id);
+        s.label = label;
+        s.unit = QStringLiteral("s");
+        s.min = min;
+        s.max = max;
+        s.step = 0.01;
+        s.defaultValue = drift::VectorSlotValue::fromScalar(value);
+        out.append(s);
+    };
+    const double defaultSec = def.defaultDurationMs / 1000.0;
+    if (slot != QLatin1String("loop"))
+        scalar("duration", QCoreApplication::translate("AppController", "Duration"), 0.0, 5.0, defaultSec);
+    if (slot.isEmpty() || slot == QLatin1String("loop"))
+        scalar("period", QCoreApplication::translate("AppController", "Period"), 0.1, 10.0, defaultSec);
+    if (slot != QLatin1String("loop")) {
+        drift::TextAnimParamSpec ease;
+        ease.id = QStringLiteral("ease");
+        ease.label = QCoreApplication::translate("AppController", "Ease");
+        ease.type = drift::TextAnimParamSpec::Type::Enum;
+        ease.enumValues = {QStringLiteral("linear"), QStringLiteral("easeIn"), QStringLiteral("easeOut"),
+                           QStringLiteral("easeInOut"), QStringLiteral("back"), QStringLiteral("bounce"),
+                           QStringLiteral("smooth")};
+        ease.defaultValue = drift::VectorSlotValue::fromText(QStringLiteral("smooth"));
+        out.append(ease);
+    }
+    for (const drift::EffectParamSpec &p : def.meta.parameters) {
+        drift::TextAnimParamSpec s;
+        s.id = p.key;
+        s.label = p.label.isEmpty() ? p.key : p.label;
+        s.group = p.group;
+        s.min = p.min;
+        s.max = p.max;
+        s.step = p.step;
+        switch (p.type) {
+        case drift::EffectParamType::Float:
+            s.defaultValue = drift::VectorSlotValue::fromScalar(p.defaultValue);
+            break;
+        case drift::EffectParamType::Int:
+        case drift::EffectParamType::Seed:
+            s.step = qMax(1.0, p.step);
+            s.defaultValue = drift::VectorSlotValue::fromScalar(p.defaultValue);
+            break;
+        case drift::EffectParamType::Bool:
+            s.type = drift::TextAnimParamSpec::Type::Bool;
+            s.defaultValue = drift::VectorSlotValue::fromScalar(p.defaultValue > 0.5 ? 1.0 : 0.0);
+            break;
+        case drift::EffectParamType::Enum:
+            if (p.options.isEmpty())
+                continue;
+            s.type = drift::TextAnimParamSpec::Type::Enum;
+            s.enumValues = p.options;
+            s.defaultValue = drift::VectorSlotValue::fromText(p.options.value(qBound(0, int(p.defaultValue), p.options.size() - 1)));
+            break;
+        case drift::EffectParamType::Color:
+            s.type = drift::TextAnimParamSpec::Type::Color;
+            s.defaultValue = drift::VectorSlotValue::fromColor(QColor(p.defaultColorHex));
+            break;
+        case drift::EffectParamType::Vec2:
+            s.type = drift::TextAnimParamSpec::Type::Vec2;
+            s.defaultValue = drift::VectorSlotValue::fromVec2(QPointF(p.defaultX, p.defaultY));
+            break;
+        default:
+            continue;
+        }
+        out.append(s);
+    }
+    return out;
+}
+
 QList<drift::TextAnimParamSpec> specsForSlot(const drift::TextAnimationSlot &slot)
 {
+    if (drift::isShaderTextAnimationId(slot.presetId)) {
+        if (const AnimationPresetEntry *def = animationDefForId(drift::shaderTextAnimationPackageId(slot.presetId)))
+            return shaderAnimationParamSpecs(*def, QString());
+        return {};
+    }
     if (!slot.presetId.isEmpty()) {
         if (const std::optional<drift::TextAnimationPreset> preset =
                 drift::TextAnimationPresetCatalog::instance().presetForId(slot.presetId))
@@ -227,63 +321,110 @@ QList<drift::TextAnimParamSpec> specsForSlot(const drift::TextAnimationSlot &slo
 
 extern const char *const kSlotShortcuts[] = {"duration", "stagger", "unit", "order", "ease", "period", "amount"};
 
-QVariantMap textAnimationSlotToMap(const drift::TextAnimationSlot &slot)
+drift::TextAnimationSlotView textAnimationSlotToView(const drift::TextAnimationSlot &slot)
 {
-    QVariantMap m{
-        {QStringLiteral("preset"), slot.presetId},
-        {QStringLiteral("enabled"), slot.enabled},
-        {QStringLiteral("custom"), slot.presetId.isEmpty() && !slot.animators.isEmpty()},
-    };
-    // An empty slot is just that; its defaults would only bloat every clip row.
+    drift::TextAnimationSlotView view;
+    view.preset = slot.presetId;
+    view.enabled = slot.enabled;
+    view.custom = slot.presetId.isEmpty() && !slot.animators.isEmpty();
     if (slot.presetId.isEmpty() && slot.animators.isEmpty())
-        return m;
-    m.insert(QStringLiteral("delay"), drift::usToSeconds(slot.delayUs));
-    m.insert(QStringLiteral("period"), drift::usToSeconds(slot.periodUs));
+        return view;
+    view.delay = drift::usToSeconds(slot.delayUs);
+    view.period = drift::usToSeconds(slot.periodUs);
     QMap<QString, drift::VectorSlotValue> params;
     for (const drift::TextAnimParamSpec &spec : specsForSlot(slot))
         params.insert(spec.id, spec.defaultValue);
     for (auto it = slot.params.constBegin(); it != slot.params.constEnd(); ++it)
         params.insert(it.key(), *it);
-    m.insert(QStringLiteral("params"), paramsToMap(params));
-    for (const char *key : kSlotShortcuts) {
+    view.params = paramsToEntries(params);
+    const auto shortcut = [&params](const char *key) {
         const auto it = params.constFind(QLatin1String(key));
-        if (it != params.constEnd())
-            m.insert(QLatin1String(key), slotValueToVariant(*it));
-    }
-    if (slot.presetId.isEmpty() && !slot.animators.isEmpty()) {
-        QVariantList animators;
+        return it != params.constEnd() ? slotValueToVariant(*it) : QVariant();
+    };
+    view.duration = shortcut("duration");
+    view.stagger = shortcut("stagger");
+    view.unit = shortcut("unit");
+    view.order = shortcut("order");
+    view.ease = shortcut("ease");
+    view.amount = shortcut("amount");
+    // A "period" param stands in for the slot's own period, as the map's key did.
+    if (const QVariant period = shortcut("period"); period.isValid())
+        view.period = period;
+    if (view.custom) {
         for (const drift::TextAnimator &a : slot.animators)
-            animators.append(drift::textAnimatorToJson(a).toVariantMap());
+            view.animators.append(drift::textAnimatorToJson(a));
+    }
+    return view;
+}
+
+QVariantMap textAnimationSlotViewToVariant(const drift::TextAnimationSlotView &view)
+{
+    QVariantMap m = drift::json::toVariant(view).toMap();
+    // An empty slot is just that; its defaults would only bloat every clip row.
+    if (view.preset.isEmpty() && !view.custom) {
+        return {{QStringLiteral("preset"), view.preset},
+                {QStringLiteral("enabled"), view.enabled},
+                {QStringLiteral("custom"), view.custom}};
+    }
+    m.insert(QStringLiteral("params"), entriesToMap(view.params));
+    for (const char *key : {"duration", "stagger", "unit", "order", "ease", "amount"}) {
+        if (m.value(QLatin1String(key)).typeId() == QMetaType::Nullptr)
+            m.remove(QLatin1String(key));
+    }
+    if (view.custom) {
+        QVariantList animators;
+        for (const QJsonObject &a : view.animators)
+            animators.append(a.toVariantMap());
         m.insert(QStringLiteral("animators"), animators);
     }
     return m;
 }
 
-QVariantMap textAnimationSetToMap(const drift::TextAnimationSet &set)
+drift::TextAnimationSetView textAnimationSetToView(const drift::TextAnimationSet &set)
 {
     const drift::TextCaret &c = set.caret;
-    return {
-        {QStringLiteral("in"), textAnimationSlotToMap(set.in)},
-        {QStringLiteral("out"), textAnimationSlotToMap(set.out)},
-        {QStringLiteral("loop"), textAnimationSlotToMap(set.loop)},
-        {QStringLiteral("caret"), QVariantMap{{QStringLiteral("enabled"), c.enabled},
-                                              {QStringLiteral("lead"), drift::usToSeconds(c.leadUs)},
-                                              {QStringLiteral("blinkOn"), drift::usToSeconds(c.blinkOnUs)},
-                                              {QStringLiteral("blinkOff"), drift::usToSeconds(c.blinkOffUs)},
-                                              {QStringLiteral("holdAfter"), c.holdAfterUs < 0 ? -1.0 : drift::usToSeconds(c.holdAfterUs)},
-                                              {QStringLiteral("widthEm"), c.widthEm},
-                                              {QStringLiteral("heightEm"), c.heightEm},
-                                              {QStringLiteral("shape"), drift::textCaretShapeToString(c.shape)},
-                                              {QStringLiteral("color"), c.color.isValid() ? c.color.name(QColor::HexArgb) : QString()}}},
-        {QStringLiteral("anchorGrouping"), drift::textAnchorGroupingToString(set.anchorGrouping)},
-        {QStringLiteral("anchorAlignment"), QVariantList{set.anchorAlignment.x(), set.anchorAlignment.y()}},
-        {QStringLiteral("custom"), (set.in.presetId.isEmpty() && !set.in.animators.isEmpty())
-                                       || (set.out.presetId.isEmpty() && !set.out.animators.isEmpty())
-                                       || (set.loop.presetId.isEmpty() && !set.loop.animators.isEmpty())},
-    };
+    drift::TextAnimationSetView view;
+    view.in = textAnimationSlotToView(set.in);
+    view.out = textAnimationSlotToView(set.out);
+    view.loop = textAnimationSlotToView(set.loop);
+    view.caret.enabled = c.enabled;
+    view.caret.lead = drift::usToSeconds(c.leadUs);
+    view.caret.blinkOn = drift::usToSeconds(c.blinkOnUs);
+    view.caret.blinkOff = drift::usToSeconds(c.blinkOffUs);
+    view.caret.holdAfter = c.holdAfterUs < 0 ? -1.0 : drift::usToSeconds(c.holdAfterUs);
+    view.caret.widthEm = c.widthEm;
+    view.caret.heightEm = c.heightEm;
+    view.caret.shape = drift::textCaretShapeToString(c.shape);
+    view.caret.color = c.color.isValid() ? c.color.name(QColor::HexArgb) : QString();
+    view.anchorGrouping = drift::textAnchorGroupingToString(set.anchorGrouping);
+    view.anchorAlignment = {set.anchorAlignment.x(), set.anchorAlignment.y()};
+    view.custom = view.in.custom || view.out.custom || view.loop.custom;
+    return view;
 }
 
-void applyTextAnimationSlotPatch(drift::TextAnimationSlot *slot, const QVariantMap &m)
+QVariantMap textAnimationSetViewToVariant(const drift::TextAnimationSetView &view)
+{
+    QVariantMap m = drift::json::toVariant(view).toMap();
+    m.insert(QStringLiteral("in"), textAnimationSlotViewToVariant(view.in));
+    m.insert(QStringLiteral("out"), textAnimationSlotViewToVariant(view.out));
+    m.insert(QStringLiteral("loop"), textAnimationSlotViewToVariant(view.loop));
+    return m;
+}
+
+namespace {
+
+bool presetLocksControl(const QString &presetId, const QString &control, bool loop)
+{
+    if (drift::isShaderTextAnimationId(presetId))
+        return control == QLatin1String("unit") || control == QLatin1String("order") || control == QLatin1String("stagger")
+               || (loop && control == QLatin1String("ease"));
+    const auto preset = drift::TextAnimationPresetCatalog::instance().presetForId(presetId);
+    return preset && preset->flag(control + QStringLiteral("Locked"));
+}
+
+} // namespace
+
+void applyTextAnimationSlotPatch(drift::TextAnimationSlot *slot, const QVariantMap &m, bool loop)
 {
     if (m.contains(QStringLiteral("preset"))) {
         const QString id = m.value(QStringLiteral("preset")).toString();
@@ -294,7 +435,7 @@ void applyTextAnimationSlotPatch(drift::TextAnimationSlot *slot, const QVariantM
             if (m.value(QStringLiteral("keepControls")).toBool()) {
                 for (const char *key : kSlotShortcuts) {
                     const auto it = slot->params.constFind(QLatin1String(key));
-                    if (it != slot->params.constEnd())
+                    if (it != slot->params.constEnd() && !presetLocksControl(id, it.key(), loop))
                         kept.insert(QLatin1String(key), *it);
                 }
             }
@@ -310,7 +451,8 @@ void applyTextAnimationSlotPatch(drift::TextAnimationSlot *slot, const QVariantM
     if (m.contains(QStringLiteral("animators"))) {
         slot->animators.clear();
         for (const QVariant &v : m.value(QStringLiteral("animators")).toList())
-            slot->animators.append(drift::textAnimatorFromJson(QJsonObject::fromVariantMap(v.toMap())));
+            if (auto animator = drift::textAnimatorFromJson(QJsonObject::fromVariantMap(v.toMap())))
+                slot->animators.append(std::move(*animator));
         slot->presetId.clear();
         slot->params.clear();
         slot->enabled = true;
@@ -366,7 +508,7 @@ void applyTextAnimationSetPatch(drift::TextAnimationSet *set, const QVariantMap 
     if (m.contains(QStringLiteral("out")))
         applyTextAnimationSlotPatch(&set->out, m.value(QStringLiteral("out")).toMap());
     if (m.contains(QStringLiteral("loop")))
-        applyTextAnimationSlotPatch(&set->loop, m.value(QStringLiteral("loop")).toMap());
+        applyTextAnimationSlotPatch(&set->loop, m.value(QStringLiteral("loop")).toMap(), true);
     if (m.contains(QStringLiteral("caret")))
         applyTextCaretPatch(&set->caret, m.value(QStringLiteral("caret")).toMap());
     if (m.contains(QStringLiteral("anchorGrouping")))
@@ -390,28 +532,143 @@ const QMap<QString, QString> &legacyKindForPreset()
     return kinds;
 }
 
-QVariantMap legacyTextAnimationMap(const drift::TextAnimationSlot &slot)
+drift::LegacyTextAnimationView legacyTextAnimationToView(const drift::TextAnimationSlot &slot)
 {
-    const QVariantMap full = textAnimationSlotToMap(slot);
-    QString kind = QStringLiteral("none");
-    if (slot.isActive())
-        kind = legacyKindForPreset().value(slot.presetId, slot.presetId.isEmpty() ? QStringLiteral("custom") : slot.presetId);
-    return {
-        {QStringLiteral("kind"), kind},
-        {QStringLiteral("duration"), full.value(QStringLiteral("duration"), 0.4)},
-        {QStringLiteral("ease"), full.value(QStringLiteral("ease"), QStringLiteral("easeOut"))},
-        {QStringLiteral("unit"), full.value(QStringLiteral("unit"), QStringLiteral("block"))},
-        {QStringLiteral("stagger"), full.value(QStringLiteral("stagger"), 0.06)},
-        {QStringLiteral("order"), full.value(QStringLiteral("order"), QStringLiteral("forward"))},
+    const drift::TextAnimationSlotView full = textAnimationSlotToView(slot);
+    const auto orDefault = [](const QVariant &value, const QVariant &fallback) {
+        return value.isValid() ? value : fallback;
     };
+    drift::LegacyTextAnimationView view;
+    view.kind = QStringLiteral("none");
+    if (slot.isActive())
+        view.kind = legacyKindForPreset().value(slot.presetId, slot.presetId.isEmpty() ? QStringLiteral("custom") : slot.presetId);
+    view.duration = orDefault(full.duration, 0.4);
+    view.ease = orDefault(full.ease, QStringLiteral("easeOut"));
+    view.unit = orDefault(full.unit, QStringLiteral("block"));
+    view.stagger = orDefault(full.stagger, 0.06);
+    view.order = orDefault(full.order, QStringLiteral("forward"));
+    return view;
 }
 
-QVariantMap textLayerToMap(const drift::TextShadingLayer &layer)
+drift::ShadingLayerView shadingLayerToView(const drift::TextShadingLayer &layer)
 {
-    QVariantMap map = drift::textShadingLayerToJson(layer).toVariantMap();
-    // The JSON omits the default, which the inspector would then have to know.
-    map.insert(QStringLiteral("cap"), drift::strokeCapToString(layer.cap));
-    return map;
+    drift::ShadingLayerView view;
+    view.id = layer.id;
+    view.kind = drift::textLayerKindToString(layer.kind);
+    view.enabled = layer.enabled;
+    const drift::TextPaint &paint = layer.paint;
+    view.paint.kind = drift::textPaintKindToString(paint.kind);
+    view.paint.color = paint.color.name(QColor::HexArgb);
+    const drift::TextGradient &g = paint.gradient;
+    view.paint.gradient.kind = drift::textGradientKindToString(g.kind);
+    for (const drift::TextGradientStop &stop : g.stops)
+        view.paint.gradient.stops.append({stop.pos, stop.color.name(QColor::HexArgb)});
+    view.paint.gradient.angle = g.angle;
+    view.paint.gradient.offset = g.offset;
+    view.paint.gradient.offsetSpeed = g.offsetSpeed;
+    view.paint.gradient.scale = g.scale;
+    view.paint.gradient.center = {g.center.x(), g.center.y()};
+    view.paint.gradient.repeat = g.repeat;
+    view.paint.gradient.oklab = g.oklab;
+    view.paint.gradient.space = drift::textGradientSpaceToString(g.space);
+    view.paint.texture.path = paint.texture.path;
+    view.paint.texture.scale = paint.texture.scale;
+    view.paint.texture.angle = paint.texture.angle;
+    view.paint.texture.offset = {paint.texture.offset.x(), paint.texture.offset.y()};
+    view.paint.texture.tile = paint.texture.tile;
+    view.paint.texture.source = drift::textTextureSourceToString(paint.texture.source);
+    view.paint.texture.asset = paint.texture.assetId;
+    view.paint.texture.videoOffset = paint.texture.videoOffsetSec;
+    view.paint.texture.videoSpeed = paint.texture.videoSpeed;
+    view.paint.texture.videoLoop = paint.texture.videoLoop;
+    view.paint.effect.id = paint.effect.id;
+    for (auto it = paint.effect.params.constBegin(); it != paint.effect.params.constEnd(); ++it)
+        view.paint.effect.params.append({it.key(), drift::vectorSlotTypeToString(it->type), slotValueToVariant(*it)});
+    view.opacity = layer.opacity;
+    view.blend = drift::blendModeToString(layer.blend);
+    view.offsetX = layer.offsetX;
+    view.offsetY = layer.offsetY;
+    view.blur = layer.blur;
+    view.width = layer.width;
+    view.spread = layer.spread;
+    view.scope = drift::textLayerScopeToString(layer.scope);
+    view.strokeAlign = drift::strokeAlignToString(layer.strokeAlign);
+    view.dash = drift::strokeDashToString(layer.dash);
+    view.join = drift::strokeJoinToString(layer.join);
+    view.cap = drift::strokeCapToString(layer.cap);
+    view.miterLimit = layer.miterLimit;
+    view.dashOffset = layer.dashOffset;
+    view.sketchLength = layer.sketchLength;
+    view.sketchDeviation = layer.sketchDeviation;
+    view.sketchSeed = layer.sketchSeed;
+    view.sketchBoilFrames = layer.sketchBoilFrames;
+    view.knockout = layer.knockout;
+    view.trimStart = layer.trimStart;
+    view.trimEnd = layer.trimEnd;
+    view.extrudeSteps = layer.extrudeSteps;
+    view.extrudeAngle = layer.extrudeAngle;
+    view.extrudeDarken = layer.extrudeDarken;
+    view.extrudeMode = layer.extrudeLong ? QStringLiteral("long") : QStringLiteral("extrude");
+    view.extrudeFade = layer.extrudeFade;
+    view.extrudeColorEnd = layer.extrudeColorEnd.isValid() ? layer.extrudeColorEnd.name(QColor::HexArgb) : QString();
+    return view;
+}
+
+QVariantMap shadingLayerViewToVariant(const drift::ShadingLayerView &view)
+{
+    // The keys drift::textShadingLayerToJson leaves out, except `cap`: the inspector reads it on
+    // every layer, so it was always written.
+    QVariantMap m = drift::json::toVariant(view).toMap();
+    QVariantMap paint = m.value(QStringLiteral("paint")).toMap();
+    if (view.paint.kind != drift::textPaintKindToString(drift::TextPaintKind::Gradient))
+        paint.remove(QStringLiteral("gradient"));
+    if (view.paint.kind != drift::textPaintKindToString(drift::TextPaintKind::Texture))
+        paint.remove(QStringLiteral("texture"));
+    if (view.paint.kind != drift::textPaintKindToString(drift::TextPaintKind::Effect))
+        paint.remove(QStringLiteral("effect"));
+    if (paint.contains(QStringLiteral("texture"))) {
+        QVariantMap texture = paint.value(QStringLiteral("texture")).toMap();
+        if (view.paint.texture.source != QLatin1String("video")) {
+            for (const char *key : {"source", "asset", "videoOffset", "videoSpeed", "videoLoop"})
+                texture.remove(QLatin1String(key));
+        } else if (view.paint.texture.asset.isEmpty()) {
+            texture.remove(QStringLiteral("asset"));
+        }
+        paint.insert(QStringLiteral("texture"), texture);
+    }
+    m.insert(QStringLiteral("paint"), paint);
+    if (view.kind != drift::textLayerKindToString(drift::TextLayerKind::Stroke)) {
+        for (const char *key : {"strokeAlign", "dash", "join", "miterLimit", "dashOffset"})
+            m.remove(QLatin1String(key));
+    } else if (view.miterLimit == 4.0) {
+        m.remove(QStringLiteral("miterLimit"));
+    }
+    if (!(view.sketchLength > 0.0 || view.sketchDeviation > 0.0)) {
+        for (const char *key : {"sketchLength", "sketchDeviation", "sketchSeed", "sketchBoilFrames"})
+            m.remove(QLatin1String(key));
+    } else if (view.sketchBoilFrames <= 0) {
+        m.remove(QStringLiteral("sketchBoilFrames"));
+    }
+    if (!view.knockout)
+        m.remove(QStringLiteral("knockout"));
+    if (qFuzzyIsNull(view.trimStart) && qFuzzyCompare(view.trimEnd, 1.0)) {
+        m.remove(QStringLiteral("trimStart"));
+        m.remove(QStringLiteral("trimEnd"));
+    }
+    if (view.kind != drift::textLayerKindToString(drift::TextLayerKind::Extrude)) {
+        for (const char *key : {"extrudeSteps", "extrudeAngle", "extrudeDarken"})
+            m.remove(QLatin1String(key));
+    }
+    if (view.kind != drift::textLayerKindToString(drift::TextLayerKind::Extrude) || view.extrudeMode != QLatin1String("long")) {
+        for (const char *key : {"extrudeMode", "extrudeFade", "extrudeColorEnd"})
+            m.remove(QLatin1String(key));
+    } else {
+        if (view.extrudeFade == 0.0)
+            m.remove(QStringLiteral("extrudeFade"));
+        if (view.extrudeColorEnd.isEmpty())
+            m.remove(QStringLiteral("extrudeColorEnd"));
+    }
+    return m;
 }
 
 QJsonObject deepMergeJson(QJsonObject base, const QJsonObject &patch)
@@ -428,9 +685,11 @@ QJsonObject deepMergeJson(QJsonObject base, const QJsonObject &patch)
 void applyTextLayerPatch(drift::TextShadingLayer *layer, const QVariantMap &patch)
 {
     const QString id = layer->id;
-    *layer = drift::textShadingLayerFromJson(
-        deepMergeJson(drift::textShadingLayerToJson(*layer), QJsonObject::fromVariantMap(patch)));
-    layer->id = id;
+    if (auto parsed = drift::textShadingLayerFromJson(
+            deepMergeJson(drift::textShadingLayerToJson(*layer), QJsonObject::fromVariantMap(patch)))) {
+        *layer = std::move(*parsed);
+        layer->id = id;
+    }
 }
 
 bool applyLayerStackPatch(QList<drift::TextShadingLayer> &stack, const QVariantMap &m,
@@ -440,7 +699,10 @@ bool applyLayerStackPatch(QList<drift::TextShadingLayer> &stack, const QVariantM
     if (m.contains(QStringLiteral("layers"))) {
         QList<drift::TextShadingLayer> layers;
         for (const QVariant &v : m.value(QStringLiteral("layers")).toList()) {
-            drift::TextShadingLayer layer = drift::textShadingLayerFromJson(QJsonObject::fromVariantMap(v.toMap()));
+            auto parsed = drift::textShadingLayerFromJson(QJsonObject::fromVariantMap(v.toMap()));
+            if (!parsed)
+                continue;
+            drift::TextShadingLayer layer = std::move(*parsed);
             if (layer.id.isEmpty() || drift::findTextLayer(layers, layer.id))
                 layer.id = drift::mintTextLayerId(layers);
             layers.append(layer);
@@ -496,14 +758,12 @@ int naturalLayerIndex(const QList<drift::TextShadingLayer> &layers, drift::TextL
     return index;
 }
 
-QVariantMap textHighlightToMap(const drift::TextHighlight &h)
+drift::TextHighlightView textHighlightToView(const drift::TextHighlight &h)
 {
-    return {
-        {QStringLiteral("enabled"), h.enabled},
-        {QStringLiteral("color"), h.color.name(QColor::HexArgb)},
-        {QStringLiteral("padding"), h.padding},
-        {QStringLiteral("radius"), h.radius},
-    };
+    drift::TextHighlightView view{h.enabled, h.color.name(QColor::HexArgb), h.padding, h.radius, h.tweenMs, {}};
+    if (h.tweenMs > 0)
+        view.ease = drift::textEaseSpecToJson(h.ease).toVariant();
+    return view;
 }
 
 void applyTextHighlightPatch(drift::TextHighlight *highlight, const QVariantMap &m)
@@ -516,112 +776,345 @@ void applyTextHighlightPatch(drift::TextHighlight *highlight, const QVariantMap 
         highlight->padding = qMax(0.0, m.value(QStringLiteral("padding")).toDouble());
     if (m.contains(QStringLiteral("radius")))
         highlight->radius = qMax(0.0, m.value(QStringLiteral("radius")).toDouble());
+    if (m.contains(QStringLiteral("tweenMs")))
+        highlight->tweenMs = qBound(0, m.value(QStringLiteral("tweenMs")).toInt(), 2000);
+    if (m.contains(QStringLiteral("ease")))
+        if (auto ease = drift::textEaseSpecFromJson(QJsonValue::fromVariant(m.value(QStringLiteral("ease")))))
+            highlight->ease = std::move(*ease);
 }
 
-QVariantMap wordAccentToMap(const drift::WordAccent &a)
+drift::WordAccentView wordAccentToView(const drift::WordAccent &a)
 {
-    return {
-        {QStringLiteral("rule"), drift::wordAccentRuleToString(a.rule)},
-        {QStringLiteral("n"), a.n},
-        {QStringLiteral("phase"), a.phase},
-        {QStringLiteral("colorEnabled"), a.colorEnabled},
-        {QStringLiteral("color"), a.color.name(QColor::HexArgb)},
-        {QStringLiteral("sizeScale"), a.sizeScale},
-        {QStringLiteral("outlineEnabled"), a.outlineEnabled},
-        {QStringLiteral("outlineWidth"), a.outlineWidth},
-        {QStringLiteral("outlineColor"), a.outlineColor.name(QColor::HexArgb)},
-        {QStringLiteral("highlight"), textHighlightToMap(a.highlight)},
-    };
+    return {drift::wordAccentRuleToString(a.rule),
+            a.n,
+            a.phase,
+            a.colorEnabled,
+            a.color.name(QColor::HexArgb),
+            a.sizeScale,
+            a.outlineEnabled,
+            a.outlineWidth,
+            a.outlineColor.name(QColor::HexArgb),
+            textHighlightToView(a.highlight)};
 }
 
-QVariantMap textStyleToMap(const drift::TextStyle &s, drift::TimeUs timelineStart)
+QList<drift::KeyValueEntry> wordRolesToEntries(const QMap<int, int> &roles)
 {
-    QVariantList layers;
+    QList<drift::KeyValueEntry> entries;
+    entries.reserve(roles.size());
+    for (auto it = roles.constBegin(); it != roles.constEnd(); ++it)
+        entries.append({QString::number(it.key()), it.value()});
+    return entries;
+}
+
+drift::WordRoleView wordRoleToView(const drift::WordRoleStyle &r)
+{
+    drift::WordRoleView view;
+    view.colorEnabled = r.colorEnabled;
+    view.color = r.color.name(QColor::HexArgb);
+    view.scale = r.scale;
+    view.weight = r.weight;
+    view.italic = r.italic;
+    view.fontFamily = r.fontFamily;
+    view.strokeEnabled = r.strokeEnabled;
+    view.strokeColor = r.strokeColor.name(QColor::HexArgb);
+    view.strokeWidth = r.strokeWidth;
+    view.highlight = textHighlightToView(r.highlight);
+    view.underline = {r.underline.enabled, r.underline.color.name(QColor::HexArgb), r.underline.width,
+                      r.underline.offset, r.underline.sweep};
+    view.emphasisAnimation = r.emphasisAnimation;
+    return view;
+}
+
+drift::CaptionLayoutView captionLayoutToView(const drift::CaptionLayout &l)
+{
+    return {drift::captionChunkingToString(l.chunking), l.wordsPerLine, l.linesPerPage, l.maxChars,
+            l.pauseBreakMs, l.positionY, drift::textCaseToString(l.caseOverride), l.hidePunctuation,
+            drift::captionEmojiToString(l.emoji), l.autoEmphasis};
+}
+
+drift::TextSolidView textSolidToView(const drift::TextSolid &s)
+{
+    return {s.enabled,
+            s.depth,
+            s.bevelSize,
+            s.bevelSegments,
+            drift::textBevelProfileToString(s.bevelProfile),
+            s.sideColor.isValid() ? s.sideColor.name(QColor::HexArgb) : QString(),
+            s.bevelColor.isValid() ? s.bevelColor.name(QColor::HexArgb) : QString(),
+            s.metallic,
+            s.roughness,
+            s.lightYaw,
+            s.lightPitch,
+            s.lightIntensity,
+            s.ambient};
+}
+
+drift::TextStyleView textStyleToView(const drift::TextStyle &s, drift::TimeUs timelineStart)
+{
+    drift::TextStyleView view;
+    view.packId = s.packId;
+    view.fontFamily = s.fontFamily;
+    view.pixelSize = s.pixelSize;
+    view.fontWeight = s.fontWeight;
+    view.italic = s.italic;
     for (const drift::TextShadingLayer &layer : s.layers)
-        layers.append(textLayerToMap(layer));
-    QVariantMap map{
-        {QStringLiteral("packId"), s.packId},
-        {QStringLiteral("fontFamily"), s.fontFamily},
-        {QStringLiteral("pixelSize"), s.pixelSize},
-        {QStringLiteral("fontWeight"), s.fontWeight},
-        {QStringLiteral("italic"), s.italic},
-        {QStringLiteral("layers"), layers},
-        {QStringLiteral("lookId"), s.lookId},
-        {QStringLiteral("lookParams"), paramsToMap(s.lookParams)},
-        {QStringLiteral("pathBend"), s.pathBend},
-        {QStringLiteral("align"), drift::textAlignToString(s.align)},
-        {QStringLiteral("valign"), drift::textVAlignToString(s.valign)},
-        {QStringLiteral("wordWrap"), s.wordWrap},
-        {QStringLiteral("lineHeight"), s.lineHeight},
-        {QStringLiteral("letterSpacing"), s.letterSpacing},
-        {QStringLiteral("textCase"), drift::textCaseToString(s.textCase)},
-        {QStringLiteral("boxEnabled"), s.boxEnabled},
-        {QStringLiteral("boxColor"), s.boxColor.name(QColor::HexArgb)},
-        {QStringLiteral("boxPadding"), s.boxPadding},
-        {QStringLiteral("boxRadius"), s.boxRadius},
-        {QStringLiteral("wordHighlight"), textHighlightToMap(s.wordHighlight)},
-        {QStringLiteral("underlineEnabled"), s.underlineEnabled},
-        {QStringLiteral("underlineColor"), s.underlineColor.name(QColor::HexArgb)},
-        {QStringLiteral("underlineWidth"), s.underlineWidth},
-        {QStringLiteral("underlineOffset"), s.underlineOffset},
-        {QStringLiteral("strikethroughEnabled"), s.strikethroughEnabled},
-        {QStringLiteral("accent"), wordAccentToMap(s.accent)},
-        {QStringLiteral("animation"), textAnimationSetToMap(s.animation)},
-    };
-
-    // Only scrolling styles carry the keys, which keeps agent-facing clip rows small.
-    if (s.scroll != drift::TextScroll::None) {
-        map.insert(QStringLiteral("scroll"), drift::textScrollToString(s.scroll));
-        map.insert(QStringLiteral("scrollEnterOffscreen"), s.scrollEnterOffscreen);
-        map.insert(QStringLiteral("scrollExitOffscreen"), s.scrollExitOffscreen);
+        view.layers.append(shadingLayerToView(layer));
+    view.lookId = s.lookId;
+    view.lookParams = paramsToEntries(s.lookParams);
+    view.pathBend = s.pathBend;
+    view.align = drift::textAlignToString(s.align);
+    view.valign = drift::textVAlignToString(s.valign);
+    view.wordWrap = s.wordWrap;
+    view.scroll = drift::textScrollToString(s.scroll);
+    view.scrollEnterOffscreen = s.scrollEnterOffscreen;
+    view.scrollExitOffscreen = s.scrollExitOffscreen;
+    view.lineHeight = s.lineHeight;
+    view.letterSpacing = s.letterSpacing;
+    view.textCase = drift::textCaseToString(s.textCase);
+    view.boxEnabled = s.boxEnabled;
+    view.boxColor = s.boxColor.name(QColor::HexArgb);
+    view.boxPadding = s.boxPadding;
+    const QMarginsF padding = s.boxPaddingInsets();
+    view.boxPaddingLeft = padding.left();
+    view.boxPaddingTop = padding.top();
+    view.boxPaddingRight = padding.right();
+    view.boxPaddingBottom = padding.bottom();
+    view.boxBorder = shadingLayerToView(s.boxBorder);
+    view.boxRadius = s.boxRadius;
+    view.boxFrame = s.boxFrame;
+    view.wordHighlight = textHighlightToView(s.wordHighlight);
+    view.underlineEnabled = s.underlineEnabled;
+    view.underlineColor = s.underlineColor.name(QColor::HexArgb);
+    view.underlineWidth = s.underlineWidth;
+    view.underlineOffset = s.underlineOffset;
+    view.strikethroughEnabled = s.strikethroughEnabled;
+    view.accent = wordAccentToView(s.accent);
+    view.animation = textAnimationSetToView(s.animation);
+    for (const drift::WordRoleStyle &role : s.roles)
+        view.roles.append(wordRoleToView(role));
+    view.caption = captionLayoutToView(s.caption);
+    view.solid3d = textSolidToView(s.solid3d);
+    for (auto it = s.keyframes.constBegin(); it != s.keyframes.constEnd(); ++it) {
+        if (!it->isEmpty())
+            view.keyframes.append({it.key(), keyframeListToPoints(it.value(), timelineStart)});
     }
 
     // Read-only mirrors of the flat v6 look, kept one release for the inspector rows and agents
     // that still read them.
-    map.insert(QStringLiteral("color"), s.primaryColor().name(QColor::HexArgb));
+    view.color = s.primaryColor().name(QColor::HexArgb);
     const drift::TextShadingLayer *fill = drift::firstTextLayerOfKind(s.layers, drift::TextLayerKind::Fill, true);
     if (!fill)
         fill = drift::firstTextLayerOfKind(s.layers, drift::TextLayerKind::Fill, false);
-    QString fillKind = QStringLiteral("solid");
+    view.fillKind = QStringLiteral("solid");
     QColor secondary(255, 120, 0);
-    double gradientAngle = 90.0;
     if (fill && fill->paint.kind == drift::TextPaintKind::Gradient) {
-        fillKind = fill->paint.gradient.kind == drift::TextGradientKind::Radial ? QStringLiteral("radialGradient")
-                                                                               : QStringLiteral("linearGradient");
+        view.fillKind = fill->paint.gradient.kind == drift::TextGradientKind::Radial ? QStringLiteral("radialGradient")
+                                                                                    : QStringLiteral("linearGradient");
         if (!fill->paint.gradient.stops.isEmpty())
             secondary = fill->paint.gradient.stops.last().color;
-        gradientAngle = fill->paint.gradient.angle;
+        view.gradientAngle = fill->paint.gradient.angle;
     }
-    map.insert(QStringLiteral("fillKind"), fillKind);
-    map.insert(QStringLiteral("colorSecondary"), secondary.name(QColor::HexArgb));
-    map.insert(QStringLiteral("gradientAngle"), gradientAngle);
+    view.colorSecondary = secondary.name(QColor::HexArgb);
     const drift::TextShadingLayer *stroke = drift::firstTextLayerOfKind(s.layers, drift::TextLayerKind::Stroke, false);
-    map.insert(QStringLiteral("outlineEnabled"), stroke && stroke->enabled);
-    map.insert(QStringLiteral("outlineWidth"), stroke ? stroke->width : 2.0);
-    map.insert(QStringLiteral("outlineColor"), (stroke ? stroke->paint.color : QColor(Qt::black)).name(QColor::HexArgb));
+    view.outlineEnabled = stroke && stroke->enabled;
+    view.outlineWidth = stroke ? stroke->width : 2.0;
+    view.outlineColor = (stroke ? stroke->paint.color : QColor(Qt::black)).name(QColor::HexArgb);
     const drift::TextShadingLayer *shadow = drift::firstTextLayerOfKind(s.layers, drift::TextLayerKind::Shadow, false);
-    map.insert(QStringLiteral("shadowEnabled"), shadow && shadow->enabled);
-    map.insert(QStringLiteral("shadowOffsetX"), shadow ? shadow->offsetX : 0.0);
-    map.insert(QStringLiteral("shadowOffsetY"), shadow ? shadow->offsetY : 4.0);
-    map.insert(QStringLiteral("shadowBlur"), shadow ? shadow->blur : 8.0);
-    map.insert(QStringLiteral("shadowOpacity"), shadow ? shadow->opacity : 0.6);
-    map.insert(QStringLiteral("shadowColor"), (shadow ? shadow->paint.color : QColor(Qt::black)).name(QColor::HexArgb));
+    view.shadowEnabled = shadow && shadow->enabled;
+    view.shadowOffsetX = shadow ? shadow->offsetX : 0.0;
+    view.shadowOffsetY = shadow ? shadow->offsetY : 4.0;
+    view.shadowBlur = shadow ? shadow->blur : 8.0;
+    view.shadowOpacity = shadow ? shadow->opacity : 0.6;
+    view.shadowColor = (shadow ? shadow->paint.color : QColor(Qt::black)).name(QColor::HexArgb);
     const drift::TextShadingLayer *glow = drift::firstTextLayerOfKind(s.layers, drift::TextLayerKind::Glow, false);
-    map.insert(QStringLiteral("glowEnabled"), glow && glow->enabled);
-    map.insert(QStringLiteral("glowColor"), (glow ? glow->paint.color : QColor(Qt::white)).name(QColor::HexArgb));
-    map.insert(QStringLiteral("glowRadius"), glow ? glow->blur : 18.0);
-    map.insert(QStringLiteral("glowOpacity"), glow ? glow->opacity : 0.8);
-    map.insert(QStringLiteral("animIn"), legacyTextAnimationMap(s.animation.in));
-    map.insert(QStringLiteral("animOut"), legacyTextAnimationMap(s.animation.out));
+    view.glowEnabled = glow && glow->enabled;
+    view.glowColor = (glow ? glow->paint.color : QColor(Qt::white)).name(QColor::HexArgb);
+    view.glowRadius = glow ? glow->blur : 18.0;
+    view.glowOpacity = glow ? glow->opacity : 0.8;
+    view.animIn = legacyTextAnimationToView(s.animation.in);
+    view.animOut = legacyTextAnimationToView(s.animation.out);
+    return view;
+}
 
-    QVariantMap keyframes;
-    for (auto it = s.keyframes.constBegin(); it != s.keyframes.constEnd(); ++it) {
-        if (!it->isEmpty())
-            keyframes.insert(it.key(), keyframeTrackToMap(it.value(), timelineStart));
+namespace {
+
+QVariantMap trimmedHighlightVariant(const drift::TextHighlightView &highlight)
+{
+    QVariantMap m = drift::json::toVariant(highlight).toMap();
+    if (highlight.tweenMs <= 0) {
+        m.remove(QStringLiteral("tweenMs"));
+        m.remove(QStringLiteral("ease"));
     }
-    if (!keyframes.isEmpty())
-        map.insert(QStringLiteral("keyframes"), keyframes);
-    return map;
+    return m;
+}
+
+// The role as the project file's JSON writes it, which is also what the patch format reads.
+QVariantMap wordRoleViewToVariant(const drift::WordRoleView &role)
+{
+    QVariantMap m = drift::json::toVariant(role).toMap();
+    m.insert(QStringLiteral("highlight"), trimmedHighlightVariant(role.highlight));
+    if (role.weight <= 0)
+        m.remove(QStringLiteral("weight"));
+    if (role.italic < 0)
+        m.remove(QStringLiteral("italic"));
+    else
+        m.insert(QStringLiteral("italic"), role.italic == 1);
+    if (role.fontFamily.isEmpty())
+        m.remove(QStringLiteral("fontFamily"));
+    if (!role.underline.enabled)
+        m.remove(QStringLiteral("underline"));
+    if (role.emphasisAnimation.isEmpty())
+        m.remove(QStringLiteral("emphasisAnimation"));
+    return m;
+}
+
+QVariantList wordRoleViewsToVariant(const QList<drift::WordRoleView> &roles)
+{
+    QVariantList out;
+    out.reserve(roles.size());
+    for (const drift::WordRoleView &role : roles)
+        out.append(wordRoleViewToVariant(role));
+    return out;
+}
+
+QVariantMap textSolidViewToVariant(const drift::TextSolidView &solid)
+{
+    QVariantMap m = drift::json::toVariant(solid).toMap();
+    if (solid.sideColor.isEmpty())
+        m.remove(QStringLiteral("sideColor"));
+    if (solid.bevelColor.isEmpty())
+        m.remove(QStringLiteral("bevelColor"));
+    return m;
+}
+
+} // namespace
+
+QVariantMap textStyleViewToVariant(const drift::TextStyleView &view)
+{
+    QVariantMap m = drift::json::toVariant(view).toMap();
+    m.insert(QStringLiteral("roles"), wordRoleViewsToVariant(view.roles));
+    m.insert(QStringLiteral("solid3d"), textSolidViewToVariant(view.solid3d));
+    QVariantList layers;
+    layers.reserve(view.layers.size());
+    for (const drift::ShadingLayerView &layer : view.layers)
+        layers.append(shadingLayerViewToVariant(layer));
+    m.insert(QStringLiteral("layers"), layers);
+    if (view.boxBorder == shadingLayerToView(drift::TextStyle::defaultBoxBorder()))
+        m.remove(QStringLiteral("boxBorder"));
+    else
+        m.insert(QStringLiteral("boxBorder"), shadingLayerViewToVariant(view.boxBorder));
+    if (qFuzzyCompare(view.boxPaddingLeft, view.boxPadding) && qFuzzyCompare(view.boxPaddingTop, view.boxPadding)
+        && qFuzzyCompare(view.boxPaddingRight, view.boxPadding)
+        && qFuzzyCompare(view.boxPaddingBottom, view.boxPadding)) {
+        for (const char *key : {"boxPaddingLeft", "boxPaddingTop", "boxPaddingRight", "boxPaddingBottom"})
+            m.remove(QLatin1String(key));
+    }
+    m.insert(QStringLiteral("lookParams"), entriesToMap(view.lookParams));
+    m.insert(QStringLiteral("animation"), textAnimationSetViewToVariant(view.animation));
+    // Only scrolling styles carry the keys, which keeps agent-facing clip rows small.
+    if (view.scroll == drift::textScrollToString(drift::TextScroll::None)) {
+        m.remove(QStringLiteral("scroll"));
+        m.remove(QStringLiteral("scrollEnterOffscreen"));
+        m.remove(QStringLiteral("scrollExitOffscreen"));
+    }
+    if (view.keyframes.isEmpty())
+        m.remove(QStringLiteral("keyframes"));
+    // The map builder wrote each of these only when the style had them.
+    if (view.roles.isEmpty())
+        m.remove(QStringLiteral("roles"));
+    if (view.caption == captionLayoutToView({}))
+        m.remove(QStringLiteral("caption"));
+    if (view.solid3d == textSolidToView({}))
+        m.remove(QStringLiteral("solid3d"));
+    if (!view.boxFrame)
+        m.remove(QStringLiteral("boxFrame"));
+    // A highlight carries its tween only when it glides.
+    const auto trimHighlight = [](QVariantMap highlight) {
+        if (highlight.value(QStringLiteral("tweenMs")).toInt() <= 0) {
+            highlight.remove(QStringLiteral("tweenMs"));
+            highlight.remove(QStringLiteral("ease"));
+        }
+        return highlight;
+    };
+    m.insert(QStringLiteral("wordHighlight"), trimHighlight(m.value(QStringLiteral("wordHighlight")).toMap()));
+    QVariantMap accent = m.value(QStringLiteral("accent")).toMap();
+    accent.insert(QStringLiteral("highlight"), trimHighlight(accent.value(QStringLiteral("highlight")).toMap()));
+    m.insert(QStringLiteral("accent"), accent);
+    return m;
+}
+
+namespace {
+// Keys of `after` whose value differs from `before`, recursing into maps for `depth` more levels.
+QVariantMap diffVariantMaps(const QVariantMap &before, const QVariantMap &after, int depth)
+{
+    QVariantMap patch;
+    for (auto it = after.constBegin(); it != after.constEnd(); ++it) {
+        const QVariant old = before.value(it.key());
+        if (before.contains(it.key()) && old == it.value())
+            continue;
+        if (depth > 0 && before.contains(it.key()) && old.metaType() == QMetaType::fromType<QVariantMap>()
+            && it->metaType() == QMetaType::fromType<QVariantMap>())
+            patch.insert(it.key(), diffVariantMaps(old.toMap(), it->toMap(), depth - 1));
+        else
+            patch.insert(it.key(), it.value());
+    }
+    return patch;
+}
+
+// textStyleViewToVariant leaves some keys out of a style that has none of them; an edit that
+// removes the value must still send it.
+QVariantMap textStyleVariantWithRemovableKeys(const drift::TextStyleView &view)
+{
+    QVariantMap m = textStyleViewToVariant(view);
+    const QVariantMap full = drift::json::toVariant(view).toMap();
+    for (const char *key : {"scroll", "scrollEnterOffscreen", "scrollExitOffscreen", "keyframes", "boxFrame",
+                            "boxPaddingLeft", "boxPaddingTop", "boxPaddingRight", "boxPaddingBottom"}) {
+        if (!m.contains(QLatin1String(key)))
+            m.insert(QLatin1String(key), full.value(QLatin1String(key)));
+    }
+    m.insert(QStringLiteral("boxBorder"), shadingLayerViewToVariant(view.boxBorder));
+    // The groups go whole, with the solid's two colours present even when empty: an empty one is
+    // how an edit gives the colour back to the text colour.
+    m.insert(QStringLiteral("roles"), wordRoleViewsToVariant(view.roles));
+    m.insert(QStringLiteral("caption"), full.value(QStringLiteral("caption")));
+    m.insert(QStringLiteral("solid3d"), full.value(QStringLiteral("solid3d")));
+    return m;
+}
+} // namespace
+
+QVariantMap textStyleViewPatch(const drift::TextStyleView &before, const drift::TextStyleView &after)
+{
+    const QVariantMap a = textStyleVariantWithRemovableKeys(before);
+    const QVariantMap b = textStyleVariantWithRemovableKeys(after);
+    QVariantMap patch;
+    for (auto it = b.constBegin(); it != b.constEnd(); ++it) {
+        const QVariant old = a.value(it.key());
+        if (a.contains(it.key()) && old == it.value())
+            continue;
+        // The patch merges caption and solid3d one key deep and the other groups at every level.
+        if (old.metaType() == QMetaType::fromType<QVariantMap>() && it->metaType() == QMetaType::fromType<QVariantMap>())
+            patch.insert(it.key(), diffVariantMaps(old.toMap(), it->toMap(),
+                                                   it.key() == QLatin1String("caption") || it.key() == QLatin1String("solid3d") ? 0 : 3));
+        else
+            patch.insert(it.key(), it.value());
+    }
+    return patch;
+}
+
+QVariantMap shadingLayerViewPatch(const drift::ShadingLayerView &before, const drift::ShadingLayerView &after)
+{
+    // The full gadget map, not shadingLayerViewToVariant: that drops keys by kind, and a dropped
+    // key could not carry its edit back to the default.
+    QVariantMap patch = diffVariantMaps(drift::json::toVariant(before).toMap(),
+                                        drift::json::toVariant(after).toMap(), 3);
+    patch.remove(QStringLiteral("id"));
+    return patch;
+}
+
+QVariantMap textAnimationSlotViewPatch(const drift::TextAnimationSlotView &before,
+                                       const drift::TextAnimationSlotView &after)
+{
+    return diffVariantMaps(textAnimationSlotViewToVariant(before), textAnimationSlotViewToVariant(after), 1);
 }
 
 QVariant vectorSlotValueToVariant(const drift::VectorSlotValue &v)
@@ -641,31 +1134,25 @@ QVariant vectorSlotValueToVariant(const drift::VectorSlotValue &v)
     return {};
 }
 
-QVariantMap pdfSourceToMap(const drift::PdfSource &s, drift::TimeUs timelineStart)
+drift::PdfSourceView pdfSourceToView(const drift::PdfSource &s, drift::TimeUs timelineStart)
 {
-    QVariantMap keyframes;
+    drift::PdfSourceView view;
+    view.path = s.path;
+    view.pageCount = s.pageCount;
+    view.firstPage = s.firstPage;
+    view.lastPage = s.lastPage;
+    view.layout = drift::pdfLayoutToString(s.layout);
+    view.gridColumns = s.gridColumns;
+    view.gap = s.gap;
+    view.addonAvailable = drift::pdfium::available();
+    view.scrollX = s.scrollX;
+    view.scrollY = s.scrollY;
+    view.zoom = s.zoom;
     for (auto it = s.keyframes.cbegin(); it != s.keyframes.cend(); ++it) {
         if (!it->isEmpty())
-            keyframes.insert(it.key(), keyframeTrackToMap(it.value(), timelineStart));
+            view.keyframes.append({it.key(), keyframeListToPoints(it.value(), timelineStart)});
     }
-    QVariantMap map{
-        {QStringLiteral("path"), s.path},
-        {QStringLiteral("pageCount"), s.pageCount},
-        {QStringLiteral("firstPage"), s.firstPage},
-        {QStringLiteral("lastPage"), s.lastPage},
-        {QStringLiteral("layout"), drift::pdfLayoutToString(s.layout)},
-        {QStringLiteral("gridColumns"), s.gridColumns},
-        {QStringLiteral("gap"), s.gap},
-        {QStringLiteral("addonAvailable"), drift::pdfium::available()},
-    };
-    for (const QString &key : drift::pdfKeyframeProperties()) {
-        double v = 0.0;
-        drift::pdfScalar(s, key, &v);
-        map.insert(key, v);
-    }
-    if (!keyframes.isEmpty())
-        map.insert(QStringLiteral("keyframes"), keyframes);
-    return map;
+    return view;
 }
 
 bool isSplatSourcePath(const QString &path)
@@ -673,48 +1160,44 @@ bool isSplatSourcePath(const QString &path)
     return QFileInfo(path).suffix().compare(QLatin1String("glb"), Qt::CaseInsensitive) != 0;
 }
 
-QVariantMap model3dSourceToMap(const drift::Model3dSource &m, drift::TimeUs timelineStart)
+drift::Model3dSourceView model3dSourceToView(const drift::Model3dSource &m, drift::TimeUs timelineStart)
 {
-    QVariantList animations;
-    for (const drift::Model3dAnimationRef &a : m.animations) {
-        animations.append(QVariantMap{
-            {QStringLiteral("name"), a.name},
-            {QStringLiteral("durationSec"), drift::usToSeconds(a.durationUs)},
-        });
-    }
-    QVariantMap keyframes;
-    for (auto it = m.keyframes.cbegin(); it != m.keyframes.cend(); ++it) {
-        if (!it->isEmpty())
-            keyframes.insert(it.key(), keyframeTrackToMap(it.value(), timelineStart));
-    }
-    QVariantMap map{
-        {QStringLiteral("path"), m.path},
-        {QStringLiteral("animations"), animations},
-        {QStringLiteral("animation"), m.animation},
-        {QStringLiteral("loop"), drift::vectorLoopToString(m.loop)},
-        {QStringLiteral("offset"), drift::usToSeconds(m.startOffsetUs)},
-        {QStringLiteral("isSplat"), isSplatSourcePath(m.path)},
-    };
-    for (const QString &key : drift::model3dKeyframeProperties()) {
-        double v = 0.0;
-        drift::model3dScalar(m, key, &v);
-        map.insert(key, v);
-    }
+    drift::Model3dSourceView view;
+    view.path = m.path;
+    for (const drift::Model3dAnimationRef &a : m.animations)
+        view.animations.append({a.name, drift::usToSeconds(a.durationUs)});
+    view.animation = m.animation;
+    view.loop = drift::vectorLoopToString(m.loop);
+    view.offset = drift::usToSeconds(m.startOffsetUs);
+    view.isSplat = isSplatSourcePath(m.path);
+    drift::model3dScalar(m, QStringLiteral("ambient"), &view.ambient);
+    drift::model3dScalar(m, QStringLiteral("modelScale"), &view.modelScale);
+    drift::model3dScalar(m, QStringLiteral("modelScaleZ"), &view.modelScaleZ);
     for (int n = 0; n < drift::kModelLightCount; ++n) {
         const QString prefix = QStringLiteral("light%1_").arg(n + 1);
-        map.insert(prefix + QLatin1String("enabled"), m.lights[size_t(n)].enabled);
-        map.insert(prefix + QLatin1String("color"), m.lights[size_t(n)].color.name());
+        drift::ModelLightView light;
+        light.enabled = m.lights[size_t(n)].enabled;
+        light.color = m.lights[size_t(n)].color.name();
+        drift::model3dScalar(m, prefix + QLatin1String("x"), &light.x);
+        drift::model3dScalar(m, prefix + QLatin1String("y"), &light.y);
+        drift::model3dScalar(m, prefix + QLatin1String("z"), &light.z);
+        drift::model3dScalar(m, prefix + QLatin1String("intensity"), &light.intensity);
+        drift::model3dScalar(m, prefix + QLatin1String("radius"), &light.radius);
+        drift::model3dScalar(m, prefix + QLatin1String("cone"), &light.cone);
+        drift::model3dScalar(m, prefix + QLatin1String("aimX"), &light.aimX);
+        drift::model3dScalar(m, prefix + QLatin1String("aimY"), &light.aimY);
+        view.lights.append(light);
     }
-    if (!keyframes.isEmpty())
-        map.insert(QStringLiteral("keyframes"), keyframes);
-    const QString warning = drift::modelAssetWarning(m.path);
-    if (!warning.isEmpty())
-        map.insert(QStringLiteral("warning"), warning);
-    return map;
+    for (auto it = m.keyframes.cbegin(); it != m.keyframes.cend(); ++it) {
+        if (!it->isEmpty())
+            view.keyframes.append({it.key(), keyframeListToPoints(it.value(), timelineStart)});
+    }
+    view.warning = drift::modelAssetWarning(m.path);
+    return view;
 }
 
 QList<QPair<QString, double>> legacyModel3dPoseWrites(const drift::Clip &clip, const QString &key,
-                                                      double value, drift::TimeUs relative,
+                                                      double value, drift::TimeUs /*relative*/,
                                                       double projectHeight)
 {
     if (clip.type != drift::ClipType::Model3d)
@@ -747,40 +1230,35 @@ bool isLegacyModel3dPoseKey(const QString &key)
            || key == QLatin1String("rotZ");
 }
 
-drift::Mask maskFromMap(const QVariantMap &m)
+drift::Mask maskFromView(const drift::MaskView &v)
 {
     drift::Mask mask;
-    mask.shape = drift::maskShapeFromString(m.value(QStringLiteral("shape")).toString());
-    mask.x = m.value(QStringLiteral("x"), mask.x).toDouble();
-    mask.y = m.value(QStringLiteral("y"), mask.y).toDouble();
-    mask.w = m.value(QStringLiteral("w"), mask.w).toDouble();
-    mask.h = m.value(QStringLiteral("h"), mask.h).toDouble();
-    mask.rotation = m.value(QStringLiteral("rotation"), mask.rotation).toDouble();
-    mask.feather = m.value(QStringLiteral("feather"), mask.feather).toDouble();
-    mask.roundness = m.value(QStringLiteral("roundness"), mask.roundness).toDouble();
-    mask.invert = m.value(QStringLiteral("invert"), mask.invert).toBool();
-    mask.lockAspect = m.value(QStringLiteral("lockAspect"), mask.lockAspect).toBool();
-    mask.op = drift::maskOpFromString(m.value(QStringLiteral("op")).toString());
-    mask.enabled = m.value(QStringLiteral("enabled"), mask.enabled).toBool();
-    mask.name = m.value(QStringLiteral("name"), mask.name).toString();
-    mask.mediaPath = m.value(QStringLiteral("mediaPath"), mask.mediaPath).toString();
-    mask.mediaFgrPath = m.value(QStringLiteral("mediaFgrPath"), mask.mediaFgrPath).toString();
-    mask.mediaSrcOffsetUs =
-        drift::TimeUs(m.value(QStringLiteral("mediaSrcOffsetUs"), qint64(0)).toLongLong());
-    mask.mediaFit = drift::maskMediaFitFromString(m.value(QStringLiteral("mediaFit")).toString());
-    mask.mediaChannel =
-        drift::maskMediaChannelFromString(m.value(QStringLiteral("mediaChannel")).toString());
-    mask.sequenceId = m.value(QStringLiteral("sequenceId")).toString();
-    mask.mediaLoop = m.value(QStringLiteral("mediaLoop"), mask.mediaLoop).toBool();
-    if (m.contains(QStringLiteral("mediaTimeBase")))
-        mask.mediaTimeBase =
-            drift::maskMediaTimeBaseFromString(m.value(QStringLiteral("mediaTimeBase")).toString());
-    // Plain [x, y] pairs and {x, y} maps still come in from older MCP clients; they become corners.
-    mask.vertices = maskVerticesFromVariant(m.value(QStringLiteral("points")).toList());
+    mask.shape = drift::maskShapeFromString(v.shape);
+    mask.x = v.x;
+    mask.y = v.y;
+    mask.w = v.w;
+    mask.h = v.h;
+    mask.rotation = v.rotation;
+    mask.feather = v.feather;
+    mask.roundness = v.roundness;
+    mask.invert = v.invert;
+    mask.lockAspect = v.lockAspect;
+    mask.op = drift::maskOpFromString(v.op);
+    mask.enabled = v.enabled;
+    mask.name = v.name;
+    mask.mediaPath = v.mediaPath;
+    mask.mediaFgrPath = v.mediaFgrPath;
+    mask.mediaSrcOffsetUs = drift::TimeUs(v.mediaSrcOffsetUs);
+    mask.mediaFit = drift::maskMediaFitFromString(v.mediaFit);
+    mask.mediaChannel = drift::maskMediaChannelFromString(v.mediaChannel);
+    mask.sequenceId = v.sequenceId;
+    mask.mediaLoop = v.mediaLoop;
+    mask.mediaTimeBase = drift::maskMediaTimeBaseFromString(v.mediaTimeBase);
+    mask.vertices = drift::MaskVertexView::toShapes(v.points);
     return mask;
 }
 
-QVariantMap transitionToMap(const drift::Project &project, const drift::Track &track, const drift::Transition &t)
+TransitionView transitionToView(const drift::Project &project, const drift::Track &track, const drift::Transition &t)
 {
     drift::TimeUs startUs = 0;
     drift::TimeUs endUs = 0;
@@ -792,52 +1270,65 @@ QVariantMap transitionToMap(const drift::Project &project, const drift::Track &t
 
     const TransitionPresetEntry *def = transitionDefForId(t.kindId);
 
+    TransitionView view;
     // Whether each side has media past the cut: without it, that side dips instead of crossfading.
-    QVariantMap handles;
     if (fromClip && toClip && !overlapping && hasWindow) {
-        handles.insert(QStringLiteral("out"),
-                       drift::clipHandleAfterUs(*fromClip, drift::sourceDurationForClip(project, *fromClip))
-                           >= endUs - fromClip->timelineEnd());
-        handles.insert(QStringLiteral("in"),
-                       drift::clipHandleBeforeUs(*toClip, drift::sourceDurationForClip(project, *toClip))
-                           >= toClip->timelineStart - startUs);
+        view.handles.known = true;
+        view.handles.handleOut = drift::clipHandleAfterUs(*fromClip, drift::sourceDurationForClip(project, *fromClip))
+                                 >= endUs - fromClip->timelineEnd();
+        view.handles.handleIn = drift::clipHandleBeforeUs(*toClip, drift::sourceDurationForClip(project, *toClip))
+                                >= toClip->timelineStart - startUs;
     }
 
-    // Current value per parameter, so the properties panel can build its sliders.
-    QVariantList params;
+    // Current value per parameter, so the properties panel can build its sliders. Transition
+    // params never animate, so the rows carry no keyframes.
     if (def) {
         const QMap<QString, QVariant> resolved = resolvedTransitionParameters(t, *def);
-        for (const drift::EffectParamSpec &p : def->meta.parameters) {
-            params.append(QVariantMap{
-                {QStringLiteral("key"), p.key},
-                {QStringLiteral("label"), p.label},
-                {QStringLiteral("min"), p.min},
-                {QStringLiteral("max"), p.max},
-                {QStringLiteral("default"), p.defaultValue},
-                {QStringLiteral("isBoolean"), p.isBoolean()},
-                {QStringLiteral("type"), p.typeName()},
-                {QStringLiteral("value"), resolved.value(p.key, p.defaultValue)},
-            });
-        }
+        for (const drift::EffectParamSpec &p : def->meta.parameters)
+            view.params.append(paramSpecToRow(p, resolved, {}, QString(), 0));
     }
 
-    return {
-        {QStringLiteral("id"), t.id},
-        {QStringLiteral("fromClipId"), t.fromClipId},
-        {QStringLiteral("toClipId"), t.toClipId},
-        {QStringLiteral("kind"), t.kindId},
-        {QStringLiteral("duration"), drift::usToSeconds(durationUs)},
-        {QStringLiteral("start"), hasWindow ? drift::usToSeconds(startUs) : 0.0},
-        {QStringLiteral("end"), hasWindow ? drift::usToSeconds(endUs) : 0.0},
-        {QStringLiteral("overlapping"), overlapping},
-        {QStringLiteral("label"), def ? def->meta.displayName : t.kindId},
-        {QStringLiteral("params"), params},
-        {QStringLiteral("easingCurve"), drift::fadeCurveToString(t.easingCurve)},
-        {QStringLiteral("easingHandles"), handlesToVariant(t.easingShape)},
-        {QStringLiteral("audioOnly"), track.type == drift::TrackType::Audio},
-        {QStringLiteral("audioCurve"), def && !def->audioCurve.isEmpty() ? def->audioCurve : QStringLiteral("crossfade")},
-        {QStringLiteral("handles"), handles},
-    };
+    view.id = t.id;
+    view.fromClipId = t.fromClipId;
+    view.toClipId = t.toClipId;
+    view.kind = t.kindId;
+    view.duration = drift::usToSeconds(durationUs);
+    view.start = hasWindow ? drift::usToSeconds(startUs) : 0.0;
+    view.end = hasWindow ? drift::usToSeconds(endUs) : 0.0;
+    view.overlapping = overlapping;
+    view.label = def ? def->meta.displayName : t.kindId;
+    view.easingCurve = drift::fadeCurveToString(t.easingCurve);
+    view.easingHandles = {t.easingShape.handle1().x(), t.easingShape.handle1().y(),
+                          t.easingShape.handle2().x(), t.easingShape.handle2().y()};
+    view.audioOnly = track.type == drift::TrackType::Audio;
+    view.audioCurve = def && !def->audioCurve.isEmpty() ? def->audioCurve : QStringLiteral("crossfade");
+    return view;
+}
+
+QVariant transitionViewToVariant(const TransitionView &view)
+{
+    QVariantMap map = drift::json::toVariant(view).toMap();
+    QVariantList params;
+    for (const EffectParamRow &row : view.params) {
+        params.append(QVariantMap{
+            {QStringLiteral("key"), row.key},
+            {QStringLiteral("label"), row.label},
+            {QStringLiteral("min"), row.min},
+            {QStringLiteral("max"), row.max},
+            {QStringLiteral("default"), row.defaultValue},
+            {QStringLiteral("isBoolean"), row.isBoolean},
+            {QStringLiteral("type"), row.type},
+            {QStringLiteral("value"), row.value},
+        });
+    }
+    map.insert(QStringLiteral("params"), params);
+    QVariantMap handles;
+    if (view.handles.known) {
+        handles.insert(QStringLiteral("out"), view.handles.handleOut);
+        handles.insert(QStringLiteral("in"), view.handles.handleIn);
+    }
+    map.insert(QStringLiteral("handles"), handles);
+    return map;
 }
 
 bool isSyntheticTimelineClip(drift::ClipType type)
@@ -999,6 +1490,27 @@ bool parseProceduralProp(const drift::Clip &clip, const QString &prop, QString *
     return false;
 }
 
+void lightNewSolidText(drift::Clip &clip, bool wasSolid)
+{
+    if (!wasSolid && clip.type == drift::ClipType::Text && clip.textStyle.solid3d.enabled) {
+        clip.sceneLighting = drift::SceneLighting::Replace;
+        clip.sceneToneMap = drift::SceneToneMap::Aces;
+    }
+}
+
+void tiltNewSolidText(drift::Clip &clip, bool wasSolid)
+{
+    constexpr double kTiltY = -20.0;
+    constexpr double kTiltX = 10.0;
+    if (wasSolid || !clip.textStyle.solid3d.enabled || clip.layer3d)
+        return;
+    clip.layer3d = true;
+    if (clip.rotationY.isEmpty())
+        clip.rotationY.setStaticValue(kTiltY);
+    if (clip.rotationX.isEmpty())
+        clip.rotationX.setStaticValue(kTiltX);
+}
+
 void clearClipPose3d(drift::Clip &clip)
 {
     clip.rotationX = {};
@@ -1043,6 +1555,22 @@ drift::KeyframeTrack<double> *transformTrackForProp(drift::Clip &clip, const QSt
         return &clip.anchorZ;
     if (prop == QStringLiteral("volume"))
         return &clip.volume;
+    if (prop == QStringLiteral("lightIntensity"))
+        return &clip.light.intensity;
+    if (prop == QStringLiteral("lightRange"))
+        return &clip.light.range;
+    if (prop == QStringLiteral("lightCone"))
+        return &clip.light.cone;
+    if (prop == QStringLiteral("environmentRotation"))
+        return &clip.light.rotation;
+    if (prop == QStringLiteral("focusDistance"))
+        return &clip.lens.focusDistance;
+    if (prop == QStringLiteral("fStop"))
+        return &clip.lens.fStop;
+    if (prop == QStringLiteral("fogStart"))
+        return &clip.lens.fogStart;
+    if (prop == QStringLiteral("fogDensity"))
+        return &clip.lens.fogDensity;
     return nullptr;
 }
 
@@ -1191,93 +1719,59 @@ void storeParamValue(QMap<QString, QVariant> &parameters, const QString &key, do
 }
 } // namespace
 
+void keyFamilyTrack(QMap<QString, drift::KeyframeTrack<double>> &tracks, const QString &key,
+                    drift::TimeUs relative, double value, drift::KeyWrite mode, bool record)
+{
+    const auto it = tracks.find(key);
+    if (it != tracks.end())
+        keyTrackValue(*it, relative, value, mode, record);
+    else if (mode == drift::KeyWrite::Explicit || record)
+        keyTrackValue(tracks[key], relative, value, mode, record);
+}
+
 bool writeClipPropValue(drift::Clip &clip, const QString &prop, drift::TimeUs relative, double value,
-                        bool autoKey, bool force)
+                        drift::KeyWrite mode, bool record)
 {
     // A mask scalar mirrors an effect param: the static member holds the last value so clearing
     // the track leaves the mask where the user put it, rather than snapping to the struct default.
     QString maskKey;
     if (parseMaskProp(prop, &maskKey)) {
-        const auto existing = clip.mask.keyframes.constFind(maskKey);
-        const bool keyed = existing != clip.mask.keyframes.constEnd() && !existing->isEmpty();
-        if (!keyed && !force && !autoKey)
-            return writeMaskScalar(clip.mask, maskKey, value);
-        if (!writeKeyframeValue(clip.mask.keyframes[maskKey], relative, value, autoKey, force))
-            return false;
-        writeMaskScalar(clip.mask, maskKey, value);
-        return true;
+        keyFamilyTrack(clip.mask.keyframes, maskKey, relative, value, mode, record);
+        return writeMaskScalar(clip.mask, maskKey, value);
     }
 
     // Same again for a text scalar: the style member is the static home.
     QString textKey;
     if (parseTextProp(clip.textStyle, prop, &textKey)) {
-        const auto existing = clip.textStyle.keyframes.constFind(textKey);
-        const bool keyed = existing != clip.textStyle.keyframes.constEnd() && !existing->isEmpty();
-        if (!keyed && !force && !autoKey)
-            return drift::setTextStyleScalar(clip.textStyle, textKey, value);
-        if (!writeKeyframeValue(clip.textStyle.keyframes[textKey], relative, value, autoKey, force))
-            return false;
-        drift::setTextStyleScalar(clip.textStyle, textKey, value);
-        return true;
+        keyFamilyTrack(clip.textStyle.keyframes, textKey, relative, value, mode, record);
+        return drift::setTextStyleScalar(clip.textStyle, textKey, value);
     }
 
     QString shapeKey;
     if (parseShapeProp(clip, prop, &shapeKey)) {
-        const auto existing = clip.shapeStyle.keyframes.constFind(shapeKey);
-        const bool keyed = existing != clip.shapeStyle.keyframes.constEnd() && !existing->isEmpty();
-        if (!keyed && !force && !autoKey)
-            return drift::setShapeStyleScalar(clip.shapeStyle, shapeKey, value);
-        if (!writeKeyframeValue(clip.shapeStyle.keyframes[shapeKey], relative, value, autoKey, force))
-            return false;
-        drift::setShapeStyleScalar(clip.shapeStyle, shapeKey, value);
-        return true;
+        keyFamilyTrack(clip.shapeStyle.keyframes, shapeKey, relative, value, mode, record);
+        return drift::setShapeStyleScalar(clip.shapeStyle, shapeKey, value);
     }
     QString vectorKey;
     if (parseVectorProp(clip, prop, &vectorKey)) {
-        const auto existing = clip.vector.keyframes.constFind(vectorKey);
-        const bool keyed = existing != clip.vector.keyframes.constEnd() && !existing->isEmpty();
-        if (!keyed && !force && !autoKey)
-            return drift::setVectorSlotScalar(clip.vector, vectorKey, value);
-        if (!writeKeyframeValue(clip.vector.keyframes[vectorKey], relative, value, autoKey, force))
-            return false;
-        drift::setVectorSlotScalar(clip.vector, vectorKey, value);
-        return true;
+        keyFamilyTrack(clip.vector.keyframes, vectorKey, relative, value, mode, record);
+        return drift::setVectorSlotScalar(clip.vector, vectorKey, value);
     }
     QString modelKey;
     if (parseModel3dProp(clip, prop, &modelKey)) {
-        const auto existing = clip.model3d.keyframes.constFind(modelKey);
-        const bool keyed = existing != clip.model3d.keyframes.constEnd() && !existing->isEmpty();
-        if (!keyed && !force && !autoKey)
-            return drift::setModel3dScalar(clip.model3d, modelKey, value);
-        if (!writeKeyframeValue(clip.model3d.keyframes[modelKey], relative, value, autoKey, force))
-            return false;
-        drift::setModel3dScalar(clip.model3d, modelKey, value);
-        return true;
+        keyFamilyTrack(clip.model3d.keyframes, modelKey, relative, value, mode, record);
+        return drift::setModel3dScalar(clip.model3d, modelKey, value);
     }
     QString procKey;
     if (parseProceduralProp(clip, prop, &procKey)) {
-        const auto store = [&] { storeParamValue(clip.procedural.parameters, procKey, value); };
-        const auto existing = clip.procedural.paramKeyframes.constFind(procKey);
-        const bool keyed = existing != clip.procedural.paramKeyframes.constEnd() && !existing->isEmpty();
-        if (!keyed && !force && !autoKey) {
-            store();
-            return true;
-        }
-        if (!writeKeyframeValue(clip.procedural.paramKeyframes[procKey], relative, value, autoKey, force))
-            return false;
-        store();
+        keyFamilyTrack(clip.procedural.paramKeyframes, procKey, relative, value, mode, record);
+        storeParamValue(clip.procedural.parameters, procKey, value);
         return true;
     }
     QString pdfKey;
     if (parsePdfProp(clip, prop, &pdfKey)) {
-        const auto existing = clip.pdf.keyframes.constFind(pdfKey);
-        const bool keyed = existing != clip.pdf.keyframes.constEnd() && !existing->isEmpty();
-        if (!keyed && !force && !autoKey)
-            return drift::setPdfScalar(clip.pdf, pdfKey, value);
-        if (!writeKeyframeValue(clip.pdf.keyframes[pdfKey], relative, value, autoKey, force))
-            return false;
-        drift::setPdfScalar(clip.pdf, pdfKey, value);
-        return true;
+        keyFamilyTrack(clip.pdf.keyframes, pdfKey, relative, value, mode, record);
+        return drift::setPdfScalar(clip.pdf, pdfKey, value);
     }
 
     int effectIndex = -1;
@@ -1286,18 +1780,15 @@ bool writeClipPropValue(drift::Clip &clip, const QString &prop, drift::TimeUs re
         if (effectIndex >= clip.audioEffects.size())
             return false;
         drift::Effect &effect = clip.audioEffects[effectIndex];
-        const auto existing = effect.paramKeyframes.constFind(paramKey);
-        const bool keyed = existing != effect.paramKeyframes.constEnd() && !existing->isEmpty();
-        if ((keyed || force || autoKey)
-            && !writeKeyframeValue(effect.paramKeyframes[paramKey], relative, value, autoKey, force))
-            return false;
+        keyFamilyTrack(effect.paramKeyframes, paramKey, relative, value, mode, record);
         effect.parameters.insert(paramKey, value);
         return true;
     }
     if (!parseEffectProp(prop, &effectIndex, &paramKey)) {
         drift::KeyframeTrack<double> *kt = transformTrackForProp(clip, prop);
-        if (!kt || !writeKeyframeValue(*kt, relative, value, autoKey, force))
+        if (!kt)
             return false;
+        writeKeyframeValue(*kt, relative, value, mode, record);
         // A 3D value written to a flat clip would do nothing, so writing one makes it a 3D layer.
         if (kt == &clip.rotationX || kt == &clip.rotationY || kt == &clip.positionZ
             || kt == &clip.perspective || kt == &clip.anchorZ) {
@@ -1310,56 +1801,40 @@ bool writeClipPropValue(drift::Clip &clip, const QString &prop, drift::TimeUs re
         return false;
 
     drift::Effect &effect = clip.effects[effectIndex];
-    const auto existing = effect.paramKeyframes.constFind(paramKey);
-    const bool keyed = existing != effect.paramKeyframes.constEnd() && !existing->isEmpty();
-    if (!keyed && !force && !autoKey) {
-        storeParamValue(effect.parameters, paramKey, value);
-        return true;
-    }
-    if (!writeKeyframeValue(effect.paramKeyframes[paramKey], relative, value, autoKey, force))
-        return false;
+    keyFamilyTrack(effect.paramKeyframes, paramKey, relative, value, mode, record);
     storeParamValue(effect.parameters, paramKey, value);
     return true;
 }
 
-drift::EasingSpec easingSpecFromVariant(const QVariantMap &spec)
+QList<drift::KeyframePointView> keyframeListToPoints(const drift::KeyframeTrack<double> &track, drift::TimeUs timelineStart)
 {
-    return drift::EasingSpec::fromJson(QJsonObject::fromVariantMap(spec));
-}
-
-QVariantList keyframeListToVariant(const drift::KeyframeTrack<double> &track, drift::TimeUs timelineStart)
-{
-    QVariantList out;
+    QList<drift::KeyframePointView> out;
     for (auto it = track.keyframes().constBegin(); it != track.keyframes().constEnd(); ++it) {
         const drift::Keyframe<double> &key = it.value();
         // Handle dx reaches QML in seconds, matching `seconds`, so the curve editor can work
         // in one unit throughout instead of converting on every drag.
-        out.append(QVariantMap{
-            {QStringLiteral("seconds"), drift::usToSeconds(timelineStart + it.key())},
-            {QStringLiteral("value"), key.value},
-            {QStringLiteral("inDx"), drift::usToSeconds(static_cast<drift::TimeUs>(key.inDx))},
-            {QStringLiteral("inDy"), key.inDy},
-            {QStringLiteral("outDx"), drift::usToSeconds(static_cast<drift::TimeUs>(key.outDx))},
-            {QStringLiteral("outDy"), key.outDy},
-            {QStringLiteral("corner"), key.corner},
-            {QStringLiteral("hold"), key.hold},
-            {QStringLiteral("easing"), drift::interpolationToString(track.easingAt(it.key()))},
-            {QStringLiteral("custom"), track.hasCustomTangents(it.key())},
-            {QStringLiteral("fn"), drift::easingFnToString(key.fn)},
-            {QStringLiteral("fnAmp"), key.fnAmplitude},
-            {QStringLiteral("fnPeriod"), key.fnPeriod},
-        });
+        drift::KeyframePointView point;
+        point.seconds = drift::usToSeconds(timelineStart + it.key());
+        point.value = key.value;
+        point.inDx = drift::usToSeconds(static_cast<drift::TimeUs>(key.inDx));
+        point.inDy = key.inDy;
+        point.outDx = drift::usToSeconds(static_cast<drift::TimeUs>(key.outDx));
+        point.outDy = key.outDy;
+        point.corner = key.corner;
+        point.hold = key.hold;
+        point.easing = drift::interpolationToString(track.easingAt(it.key()));
+        point.custom = track.hasCustomTangents(it.key());
+        point.fn = drift::easingFnToString(key.fn);
+        point.fnAmp = key.fnAmplitude;
+        point.fnPeriod = key.fnPeriod;
+        out.append(point);
     }
     return out;
 }
 
-QVariantMap keyframeTrackToMap(const drift::KeyframeTrack<double> &track, drift::TimeUs timelineStart)
+drift::KeyframeTrackView keyframeTrackToView(const drift::KeyframeTrack<double> &track, drift::TimeUs timelineStart)
 {
-    // `interpolation` is per-key now and travels inside each point; the map keeps its shape so
-    // the inspector's bindings do not all have to change at once.
-    return {
-        {QStringLiteral("points"), keyframeListToVariant(track, timelineStart)},
-    };
+    return {keyframeListToPoints(track, timelineStart)};
 }
 
 void fitClipLayoutToCanvas(drift::Clip &clip, int mediaW, int mediaH, int canvasW, int canvasH)
@@ -1374,7 +1849,7 @@ void fitClipLayoutToCanvas(drift::Clip &clip, int mediaW, int mediaH, int canvas
     clip.frameH = mediaH * scale;
 }
 
-void placeModelClipLayout(drift::Clip &clip, int canvasW, int canvasH)
+void placeModelClipLayout(drift::Clip &clip, int canvasH)
 {
     const QSizeF face =
         drift::modelClipFaceSize(clip.model3d.aabbMin, clip.model3d.aabbMax, 0.5 * canvasH);
@@ -1392,8 +1867,8 @@ void probeModel3dSource(drift::Model3dSource &source)
     if (isSplatSourcePath(source.path)) {
         source.animation = 0;
         if (const auto splat = drift::model3d::loadSplatSceneCached(source.path)) {
-            source.aabbMin = splat->fitMin;
-            source.aabbMax = splat->fitMax;
+            source.aabbMin = (*splat)->fitMin;
+            source.aabbMax = (*splat)->fitMax;
         }
         return;
     }
@@ -1406,19 +1881,18 @@ void probeModel3dSource(drift::Model3dSource &source)
     source.animation = qBound(0, source.animation, qMax(0, source.animations.size() - 1));
 }
 
-bool assetHasTrim(const QVariantMap &asset)
+bool assetHasTrim(const drift::AssetView &asset)
 {
-    return asset.value(QStringLiteral("trimInSeconds"), 0.0).toDouble() > 0.0
-           || asset.value(QStringLiteral("trimOutSeconds"), -1.0).toDouble() >= 0.0;
+    return asset.trimInSeconds > 0.0 || asset.trimOutSeconds >= 0.0;
 }
 
-drift::TimeUs trimmedClipDurationUs(const QVariantMap &asset, drift::TimeUs fullDurationUs)
+drift::TimeUs trimmedClipDurationUs(const drift::AssetView &asset, drift::TimeUs fullDurationUs)
 {
     if (!assetHasTrim(asset))
         return fullDurationUs;
     const drift::TimeUs trimIn = qBound<drift::TimeUs>(
-        0, drift::secondsToUs(asset.value(QStringLiteral("trimInSeconds"), 0.0).toDouble()), fullDurationUs);
-    const double trimOutSeconds = asset.value(QStringLiteral("trimOutSeconds"), -1.0).toDouble();
+        0, drift::secondsToUs(asset.trimInSeconds), fullDurationUs);
+    const double trimOutSeconds = asset.trimOutSeconds;
     const drift::TimeUs trimOut =
         trimOutSeconds < 0.0
             ? fullDurationUs
@@ -1426,37 +1900,35 @@ drift::TimeUs trimmedClipDurationUs(const QVariantMap &asset, drift::TimeUs full
     return trimOut - trimIn;
 }
 
-void applyAssetLayout(drift::Clip &clip, const QVariantMap &asset, int canvasW, int canvasH)
+void applyAssetLayout(drift::Clip &clip, const drift::AssetView &asset, int canvasW, int canvasH)
 {
-    int mediaW = asset.value(QStringLiteral("width")).toInt();
-    int mediaH = asset.value(QStringLiteral("height")).toInt();
+    int mediaW = asset.width;
+    int mediaH = asset.height;
     // "effectiveRotation" folds in any bin-preview override over the probed rotationDegrees
     // (AssetLibrary::assetAt). The clip carries the bin's correction as its own from here on, so
     // its orientation stays put even if the bin asset's override changes later.
-    const int rotation = asset.value(QStringLiteral("effectiveRotation")).toInt();
+    const int rotation = asset.effectiveRotation;
     if (rotation == 90 || rotation == 270)
         std::swap(mediaW, mediaH);
     if (clip.type == drift::ClipType::Video || clip.type == drift::ClipType::Image) {
-        clip.sourceFrame = asset.value(QStringLiteral("sourceFrame"), QRectF(0, 0, 1, 1)).toRectF();
+        clip.sourceFrame = asset.sourceFrame;
         if (mediaW > 0 && mediaH > 0) {
             mediaW = qMax(1, qRound(mediaW * clip.sourceFrame.width()));
             mediaH = qMax(1, qRound(mediaH * clip.sourceFrame.height()));
         }
     }
     if (clip.type == drift::ClipType::Model3d)
-        placeModelClipLayout(clip, canvasW, canvasH);
+        placeModelClipLayout(clip, canvasH);
     else
         fitClipLayoutToCanvas(clip, mediaW, mediaH, canvasW, canvasH);
-    clip.rotationCorrection = asset.value(QStringLiteral("rotationCorrection")).toInt();
+    clip.rotationCorrection = asset.rotationCorrection;
 
     // A bin-preview trim is non-destructive (AssetLibrary::setAssetTrim never touches the file),
     // so a freshly placed clip has to start at that saved range itself rather than the caller's
     // default full-source srcIn/srcOut — the same idea as the rotation bake-in just above.
     if (assetHasTrim(asset)) {
-        const drift::TimeUs durationUs =
-            drift::secondsToUs(asset.value(QStringLiteral("durationSeconds")).toDouble());
-        const drift::TimeUs trimIn = qBound<drift::TimeUs>(
-            0, drift::secondsToUs(asset.value(QStringLiteral("trimInSeconds"), 0.0).toDouble()), durationUs);
+        const drift::TimeUs durationUs = drift::secondsToUs(asset.durationSeconds);
+        const drift::TimeUs trimIn = qBound<drift::TimeUs>(0, drift::secondsToUs(asset.trimInSeconds), durationUs);
         clip.timelineDuration = trimmedClipDurationUs(asset, durationUs);
         clip.srcIn = trimIn;
         clip.srcOut = trimIn + clip.timelineDuration;
@@ -1479,6 +1951,8 @@ void applyDefaultVisualLayout(drift::Clip &clip, int canvasW, int canvasH, doubl
         return;
     }
     if (clip.type == drift::ClipType::Text) {
+        clip.textLayoutMode = drift::TextLayoutMode::AutoHeight;
+        clip.textPaddingInsideBounds = true;
         setClipFrameBox(clip, 0, canvasH * 0.35, canvasW, canvasH * 0.30);
         return;
     }
@@ -1572,6 +2046,7 @@ drift::Clip makeAudioCompanionFromVideo(const drift::Clip &videoClip, const QStr
     audio.srcIn = videoClip.srcIn;
     audio.srcOut = videoClip.srcOut;
     audio.speed = videoClip.speed;
+    audio.preservePitch = videoClip.preservePitch;
     // Mirror the whole retiming, not just the scalar: a curve supersedes `speed` outright, so a
     // companion without it plays the ramped source at a constant rate and drifts against the
     // picture until the next edit runs it through syncLinkedTiming.
@@ -1912,7 +2387,7 @@ void applyShapeStylePatch(drift::ShapeStyle &s, const QVariantMap &m)
     // A path replaces the outline, so the keys that animated the old one go.
     if (m.contains(QStringLiteral("path"))) {
         QVector<drift::ShapeContour> contours;
-        if (drift::contoursFromSvgPath(m.value(QStringLiteral("path")).toString(), &contours, nullptr, nullptr)) {
+        if (drift::contoursFromSvgPath(m.value(QStringLiteral("path")).toString(), &contours, nullptr)) {
             s.kind = drift::ShapeKind::Path;
             s.contours = contours;
             s.pathKeys.clear();
@@ -1924,26 +2399,6 @@ void applyShapeStylePatch(drift::ShapeStyle &s, const QVariantMap &m)
     if (m.contains(QStringLiteral("fillRule")))
         s.fillRule = m.value(QStringLiteral("fillRule")).toString() == QLatin1String("evenodd") ? Qt::OddEvenFill
                                                                                               : Qt::WindingFill;
-}
-
-QVariantList shapeContoursToVariant(const QVector<drift::ShapeContour> &contours)
-{
-    QVariantList out;
-    for (const drift::ShapeContour &contour : contours) {
-        QVariantList vertices;
-        for (const drift::ShapeVertex &v : contour.vertices) {
-            vertices.append(QVariantMap{{QStringLiteral("x"), v.p.x()},
-                                        {QStringLiteral("y"), v.p.y()},
-                                        {QStringLiteral("inX"), v.in.x()},
-                                        {QStringLiteral("inY"), v.in.y()},
-                                        {QStringLiteral("outX"), v.out.x()},
-                                        {QStringLiteral("outY"), v.out.y()},
-                                        {QStringLiteral("smooth"), v.smooth()},
-                                        {QStringLiteral("mode"), drift::tangentModeToString(v.mode)}});
-        }
-        out.append(QVariantMap{{QStringLiteral("vertices"), vertices}, {QStringLiteral("closed"), contour.closed}});
-    }
-    return out;
 }
 
 QVector<drift::ShapeContour> shapeContoursFromVariant(const QVariantList &list)

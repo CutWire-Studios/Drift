@@ -4,7 +4,7 @@ import Drift
 // One grip on a canvas: 8 px to look at, 14 px to hit with a mouse and 48 dp with a finger. The
 // area is always the larger one; which reach applies is decided per press from the event's own
 // source, so a touchscreen laptop gets both. Modifiers come from the event, never from polling.
-// `cursor` is a Qt.CursorShape, or a ToolCursor shape string such as "resize:45" or "rotate:90"
+// `cursor` is a Qt.CursorShape, or a ToolCursor shape string such as "resize:45" or "rotate"
 // (set it once per knob: a ToolCursor that goes back to empty drops the cursor of the area too).
 Item {
     id: knob
@@ -125,6 +125,9 @@ Item {
         anchors.centerIn: parent
         width: knob.mouseHitSize
         height: knob.mouseHitHeight
+        // Keep cursor hit-testing above the MouseArea's arrow fallback. The MouseArea
+        // still owns input over the larger hit area.
+        z: 1
     }
 
     ToolCursor {
@@ -146,6 +149,8 @@ Item {
         property bool dragging: false
         property bool near: false
         property bool moved: false
+        property real lastX: 0
+        property real lastY: 0
         readonly property bool hot: near || dragging
 
         function reach(mouse) {
@@ -171,6 +176,8 @@ Item {
             pressedByTouch = mouse.source !== Qt.MouseEventNotSynthesized
             dragging = true
             moved = false
+            lastX = mouse.x
+            lastY = mouse.y
             knob.pressed(spot(mouse), mouse.modifiers, device())
         }
 
@@ -179,6 +186,12 @@ Item {
                 near = mouse.source === Qt.MouseEventNotSynthesized && reach(mouse)
                 return
             }
+            // xcb can deliver a move at the press position in the middle of a touch tap. Counting it
+            // as a drag swallowed the click, so a double-tap reset only worked some of the time.
+            if (mouse.x === lastX && mouse.y === lastY)
+                return
+            lastX = mouse.x
+            lastY = mouse.y
             moved = true
             knob.moved(spot(mouse), mouse.modifiers, device())
         }

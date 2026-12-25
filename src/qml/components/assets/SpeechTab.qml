@@ -1,7 +1,6 @@
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Window
-import QtMultimedia
 import Drift
 // Speech tab: local text-to-speech with optional voice cloning, placed at the playhead.
 Item {
@@ -12,10 +11,7 @@ Item {
     property string resultText: ""
     property bool resultOk: true
 
-    readonly property string clipKind: {
-        const data = EditorState.selectedClipData
-        return (data && data.kind) ? data.kind : ""
-    }
+    readonly property string clipKind: EditorState.selectedClipData.kind
     readonly property bool clipUsable: clipKind === "video" || clipKind === "audio"
     readonly property bool busy: EditorState.tts.running || EditorState.voices.encoding
     readonly property bool canGenerate: ready && !busy && scriptField.text.trim().length > 0
@@ -63,9 +59,8 @@ Item {
         }
     }
 
-    MediaPlayer {
+    PreviewMediaPlayer {
         id: voicePlayer
-        audioOutput: AudioOutput {}
     }
 
     Flickable {
@@ -165,7 +160,7 @@ Item {
                     IconButton {
                         id: previewButton
                         anchors.verticalCenter: parent.verticalCenter
-                        readonly property bool playing: voicePlayer.playbackState === MediaPlayer.PlayingState
+                        readonly property bool playing: voicePlayer.playbackState === PreviewMediaPlayer.PlayingState
                         glyph: playing ? Theme.icons.pause : Theme.icons.play
                         tooltip: playing ? qsTr("Stop") : qsTr("Play the voice sample")
                         onClicked: {

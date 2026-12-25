@@ -97,7 +97,7 @@ void WaveformBlockCache::forgetSource(const QString &sourcePath)
         forgetStream(sourcePath, ordinal);
         m_streams.remove(streamKeyFor(sourcePath, ordinal));
     }
-    for (int i = m_queue.size() - 1; i >= 0; --i) {
+    for (qsizetype i = m_queue.size() - 1; i >= 0; --i) {
         const QueueItem &item = m_queue.at(i);
         if (item.sourcePath != sourcePath)
             continue;
@@ -137,7 +137,7 @@ void WaveformBlockCache::trimToBudget(const QString &keepStreamKey)
         if (oldestKey.isEmpty())
             return;
 
-        const int split = oldestKey.lastIndexOf(QLatin1Char('#'));
+        const qsizetype split = oldestKey.lastIndexOf(QLatin1Char('#'));
         const QString path = oldestKey.left(split);
         const int ordinal = oldestKey.mid(split + 1).toInt();
         forgetStream(path, ordinal);
@@ -204,9 +204,11 @@ QVector<float> WaveformBlockCache::range(const QString &sourcePath, double start
 
     for (int j = 0; j < outCount; ++j) {
         const qint64 g0 = firstPeak
-                          + static_cast<qint64>(static_cast<double>(j) * spanPeaks / outCount);
+                          + static_cast<qint64>(static_cast<double>(j) * static_cast<double>(spanPeaks)
+                                                  / static_cast<double>(outCount));
         qint64 g1 = firstPeak
-                    + static_cast<qint64>(static_cast<double>(j + 1) * spanPeaks / outCount);
+                    + static_cast<qint64>(static_cast<double>(j + 1) * static_cast<double>(spanPeaks)
+                                          / static_cast<double>(outCount));
         if (g1 <= g0)
             g1 = g0 + 1;
         float peak = -1.0f;
@@ -263,7 +265,7 @@ void WaveformBlockCache::runBatch()
     const int streamOrdinal = m_queue.last().streamOrdinal;
 
     QSet<int> wanted;
-    for (int i = m_queue.size() - 1; i >= 0 && wanted.size() < kBatchBlocks; --i) {
+    for (qsizetype i = m_queue.size() - 1; i >= 0 && wanted.size() < kBatchBlocks; --i) {
         if (m_queue.at(i).sourcePath != sourcePath || m_queue.at(i).streamOrdinal != streamOrdinal)
             continue;
         const int block = m_queue.at(i).block;
@@ -287,7 +289,7 @@ void WaveformBlockCache::runBatch()
         requested.append(block);
         m_queued.remove(blockKeyFor(sourcePath, block, streamOrdinal));
     }
-    for (int i = m_queue.size() - 1; i >= 0; --i) {
+    for (qsizetype i = m_queue.size() - 1; i >= 0; --i) {
         if (m_queue.at(i).sourcePath == sourcePath && m_queue.at(i).streamOrdinal == streamOrdinal
             && m_queue.at(i).block >= first && m_queue.at(i).block <= last)
             m_queue.removeAt(i);
@@ -299,7 +301,7 @@ void WaveformBlockCache::runBatch()
     m_abort.store(false, std::memory_order_relaxed);
     const double startSeconds = static_cast<double>(first) * kBlockSeconds;
     const double endSeconds = static_cast<double>(last + 1) * kBlockSeconds;
-    QThreadPool::globalInstance()->start([this, sourcePath, first, streamOrdinal, startSeconds, endSeconds,
+    QThreadPool::globalInstance()->start([this, sourcePath, streamOrdinal, startSeconds, endSeconds,
                                           requested] {
         // Always decode per-channel, whatever this stream is currently storing: the samples
         // have to be read either way, the merged envelope folds out of the result for free,
@@ -310,14 +312,14 @@ void WaveformBlockCache::runBatch()
 
         QMetaObject::invokeMethod(
             this,
-            [this, sourcePath, first, streamOrdinal, decoded, requested, aborted] {
-                applyBatch(sourcePath, first, streamOrdinal, decoded, requested, aborted);
+            [this, sourcePath, streamOrdinal, decoded, requested, aborted] {
+                applyBatch(sourcePath, streamOrdinal, decoded, requested, aborted);
             },
             Qt::QueuedConnection);
     });
 }
 
-void WaveformBlockCache::applyBatch(const QString &sourcePath, int firstBlock, int streamOrdinal,
+void WaveformBlockCache::applyBatch(const QString &sourcePath, int streamOrdinal,
                                     const MediaWaveform::PerChannel &decoded,
                                     const QList<int> &requested, bool aborted)
 {
@@ -349,9 +351,9 @@ void WaveformBlockCache::applyBatch(const QString &sourcePath, int firstBlock, i
     }
 
     StreamState &state = m_streams[streamKeyFor(sourcePath, streamOrdinal)];
-    const int channels = decoded.channels.size();
+    const qsizetype channels = decoded.channels.size();
     if (channels > 0) {
-        state.channelCount = channels;
+        state.channelCount = static_cast<int>(channels);
         state.channelNames = decoded.channelNames;
     }
 
@@ -367,9 +369,9 @@ void WaveformBlockCache::applyBatch(const QString &sourcePath, int firstBlock, i
             continue;
 
         // Split the one decode back into per-block entries so panning reuses them piecemeal.
-        QVector<float> merged = decoded.channels.first().mid(from, kPeaksPerBlock);
+        QVector<float> merged = decoded.rms.first().mid(from, kPeaksPerBlock);
         for (int c = 1; c < channels; ++c) {
-            const QVector<float> &channel = decoded.channels.at(c);
+            const QVector<float> &channel = decoded.rms.at(c);
             for (int j = 0; j < merged.size() && from + j < channel.size(); ++j)
                 merged[j] = qMax(merged[j], channel.at(from + j));
         }
@@ -381,7 +383,7 @@ void WaveformBlockCache::applyBatch(const QString &sourcePath, int firstBlock, i
         // storing merged-only now would strand the lane with nothing to draw.
         if (state.perChannel) {
             for (int c = 0; c < channels; ++c) {
-                const QVector<float> lane = decoded.channels.at(c).mid(from, kPeaksPerBlock);
+                const QVector<float> lane = decoded.rms.at(c).mid(from, kPeaksPerBlock);
                 m_storedPeaks += lane.size();
                 m_blocks.insert(keyFor(sourcePath, block, streamOrdinal, c), lane);
             }

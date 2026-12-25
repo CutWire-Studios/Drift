@@ -20,10 +20,9 @@ QByteArray readFile(const QString &path)
 
 ForgeDoc load(const QString &name)
 {
-    QString error;
-    const ForgeDoc doc = ForgeDoc::fromJsonText(readFile(kRoot + "/" + name + "/forge.json"), &error);
-    Q_ASSERT(error.isEmpty());
-    return doc;
+    const auto parsed = ForgeDoc::fromJsonText(readFile(kRoot + "/" + name + "/forge.json"));
+    Q_ASSERT(parsed.has_value());
+    return parsed.value_or(ForgeDoc{});
 }
 
 QByteArray fileData(const PackageContents &c, const QString &path)
@@ -69,10 +68,9 @@ private slots:
 
         const QByteArray forge = fileData(c, "forge.json");
         QVERIFY(!forge.isEmpty());
-        QString error;
-        const ForgeDoc again = ForgeDoc::fromJsonText(forge, &error);
-        QVERIFY(error.isEmpty());
-        QCOMPARE(again.toJson(), doc.toJson());
+        const auto reparsed = ForgeDoc::fromJsonText(forge);
+        QVERIFY(reparsed.has_value());
+        QCOMPARE(reparsed.value_or(ForgeDoc{}).toJson(), doc.toJson());
         QVERIFY(exportProblem(doc).isEmpty());
     }
 

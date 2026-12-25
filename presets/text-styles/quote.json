@@ -1,0 +1,143 @@
+{
+    "category": "text",
+    "id": "quote",
+    "label": "Quote",
+    "order": 60,
+    "sampleText": "Words worth keeping",
+    "style": {
+        "accent": {
+            "color": "#ffffd640",
+            "colorEnabled": false,
+            "highlight": {
+                "color": "#ffe62828",
+                "enabled": false,
+                "padding": 6,
+                "radius": 4
+            },
+            "n": 2,
+            "outlineColor": "#ff000000",
+            "outlineEnabled": false,
+            "outlineWidth": 0,
+            "phase": 0,
+            "rule": "none",
+            "sizeScale": 1
+        },
+        "align": "center",
+        "animation": {
+            "in": {
+                "params": {
+                    "duration": {
+                        "type": "scalar",
+                        "value": 0.7
+                    },
+                    "ease": {
+                        "type": "text",
+                        "value": "easeOut"
+                    }
+                },
+                "preset": "blur-in-words"
+            },
+            "out": {
+                "params": {
+                    "duration": {
+                        "type": "scalar",
+                        "value": 0.5
+                    },
+                    "ease": {
+                        "type": "text",
+                        "value": "easeIn"
+                    }
+                },
+                "preset": "fade-shift"
+            }
+        },
+        "boxColor": "#80000000",
+        "boxEnabled": false,
+        "boxPadding": 8,
+        "boxRadius": 0,
+        "fontFamily": "Playfair Display",
+        "fontWeight": 500,
+        "italic": true,
+        "layers": [
+            {
+                "blend": "normal",
+                "blur": 14,
+                "enabled": true,
+                "id": "glow",
+                "kind": "glow",
+                "offsetX": 0,
+                "offsetY": 0,
+                "opacity": 0.35,
+                "paint": {
+                    "color": "#ffffffff",
+                    "kind": "solid"
+                },
+                "scope": "all",
+                "spread": 0,
+                "width": 2
+            },
+            {
+                "blend": "normal",
+                "blur": 0,
+                "enabled": true,
+                "id": "fill",
+                "kind": "fill",
+                "offsetX": 0,
+                "offsetY": 0,
+                "opacity": 1,
+                "paint": {
+                    "color": "#ffffffff",
+                    "gradient": {
+                        "angle": 90,
+                        "center": [
+                            0.5,
+                            0.5
+                        ],
+                        "kind": "linear",
+                        "offset": 0,
+                        "offsetSpeed": 0,
+                        "oklab": false,
+                        "repeat": false,
+                        "scale": 1,
+                        "space": "block",
+                        "stops": [
+                            {
+                                "color": "#ffffffff",
+                                "pos": 0
+                            },
+                            {
+                                "color": "#ff787878",
+                                "pos": 1
+                            }
+                        ]
+                    },
+                    "kind": "gradient"
+                },
+                "scope": "all",
+                "spread": 0,
+                "width": 2
+            }
+        ],
+        "letterSpacing": 0,
+        "lineHeight": 1.4,
+        "packId": "",
+        "pathBend": 0,
+        "pixelSize": 64,
+        "strikethroughEnabled": false,
+        "textCase": "none",
+        "underlineColor": "#ffe62828",
+        "underlineEnabled": false,
+        "underlineOffset": 4,
+        "underlineWidth": 6,
+        "valign": "center",
+        "wordHighlight": {
+            "color": "#ffe62828",
+            "enabled": false,
+            "padding": 6,
+            "radius": 4
+        },
+        "wordWrap": true
+    },
+    "tags": [
+    ]
+}

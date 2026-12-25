@@ -41,8 +41,8 @@ QColor parseColorValue(const QJsonValue &val)
             double a = arr.size() >= 4 ? arr.at(3).toDouble() : 1.0;
             // Scale if in 0.0 - 1.0 range
             if (r <= 1.0 && g <= 1.0 && b <= 1.0) {
-                return QColor::fromRgbF(qBound(0.0, r, 1.0), qBound(0.0, g, 1.0),
-                                        qBound(0.0, b, 1.0), qBound(0.0, a, 1.0));
+                return QColor::fromRgbF(static_cast<float>(qBound(0.0, r, 1.0)), static_cast<float>(qBound(0.0, g, 1.0)),
+                                        static_cast<float>(qBound(0.0, b, 1.0)), static_cast<float>(qBound(0.0, a, 1.0)));
             }
             return QColor(qBound(0, static_cast<int>(r), 255),
                           qBound(0, static_cast<int>(g), 255),
@@ -83,11 +83,11 @@ void parseDefinitionJson(const QByteArray &jsonData, MogrtTemplate &tmpl)
     if (seqObj.contains(QStringLiteral("height")) && seqObj.value(QStringLiteral("height")).toInt() > 0)
         tmpl.height = seqObj.value(QStringLiteral("height")).toInt();
 
-    // FPS / Timebase
+    // FPS / Timebase. Clamped before the int cast: a double outside int's range is UB.
     if (seqObj.contains(QStringLiteral("fps")) && seqObj.value(QStringLiteral("fps")).toDouble() > 0)
-        tmpl.fps = qBound(1, static_cast<int>(seqObj.value(QStringLiteral("fps")).toDouble()), 120);
+        tmpl.fps = static_cast<int>(qBound(1.0, seqObj.value(QStringLiteral("fps")).toDouble(), 120.0));
     else if (seqObj.contains(QStringLiteral("framerate")) && seqObj.value(QStringLiteral("framerate")).toDouble() > 0)
-        tmpl.fps = qBound(1, static_cast<int>(seqObj.value(QStringLiteral("framerate")).toDouble()), 120);
+        tmpl.fps = static_cast<int>(qBound(1.0, seqObj.value(QStringLiteral("framerate")).toDouble(), 120.0));
 
     // Duration
     if (seqObj.contains(QStringLiteral("duration"))) {
@@ -239,7 +239,7 @@ bool isMogrtFile(const QString &filePath)
     if (!file.open(QIODevice::ReadOnly))
         return false;
 
-    const auto entries = drift::zip::readEntries(file, nullptr);
+    const auto entries = drift::zip::readEntries(file).value_or(QList<drift::zip::Entry>());
     for (const auto &e : entries) {
         if (e.path.endsWith(QLatin1String("definition.json"), Qt::CaseInsensitive)
             || e.path.endsWith(QLatin1String("manifest.json"), Qt::CaseInsensitive)) {
@@ -254,23 +254,19 @@ bool isMogrtData(const QByteArray &data)
     return drift::zip::looksLikeZip(data);
 }
 
-std::optional<MogrtTemplate> readTemplate(const QString &filePath,
-                                         const QString &destDir,
-                                         QString *error)
+Expected<MogrtTemplate> readTemplate(const QString &filePath, const QString &destDir)
 {
     QFile file(filePath);
     if (!file.open(QIODevice::ReadOnly)) {
-        if (error)
-            *error = QObject::tr("Cannot open file: %1").arg(filePath);
-        return std::nullopt;
+        return std::unexpected(QObject::tr("Cannot open file: %1").arg(filePath));
     }
 
-    const QList<drift::zip::Entry> entries = drift::zip::readEntries(file, error);
-    if (entries.isEmpty()) {
-        if (error && error->isEmpty())
-            *error = QObject::tr("MOGRT archive is empty or invalid");
-        return std::nullopt;
-    }
+    const auto zipEntries = drift::zip::readEntries(file);
+    if (!zipEntries)
+        return std::unexpected(zipEntries.error());
+    const QList<drift::zip::Entry> &entries = *zipEntries;
+    if (entries.isEmpty())
+        return std::unexpected(QObject::tr("MOGRT archive is empty or invalid"));
 
     QString extractRoot = destDir;
     if (extractRoot.isEmpty()) {
@@ -335,25 +331,18 @@ std::optional<MogrtTemplate> readTemplate(const QString &filePath,
     return tmpl;
 }
 
-bool analyzeTemplate(const QString &path, MogrtTemplate *out, drift::interchange::InterchangeReport *report,
-                     QString *error)
+Expected<> analyzeTemplate(const QString &path, MogrtTemplate *out, drift::interchange::InterchangeReport *report)
 {
     using Severity = drift::interchange::InterchangeIssue::Severity;
 
-    QString zipError;
-    const QList<drift::interchange::ZipEntryData> metaEntries = drift::interchange::readZipEntries(
-        path,
-        [](const QString &name) {
-            const QString fileName = QFileInfo(name).fileName();
-            return fileName.compare(QLatin1String("definition.json"), Qt::CaseInsensitive) == 0
-                || fileName.compare(QLatin1String("manifest.xml"), Qt::CaseInsensitive) == 0;
-        },
-        &zipError);
-    if (!zipError.isEmpty()) {
-        if (error)
-            *error = zipError;
-        return false;
-    }
+    const auto zipEntries = drift::interchange::readZipEntries(path, [](const QString &name) {
+        const QString fileName = QFileInfo(name).fileName();
+        return fileName.compare(QLatin1String("definition.json"), Qt::CaseInsensitive) == 0
+            || fileName.compare(QLatin1String("manifest.xml"), Qt::CaseInsensitive) == 0;
+    });
+    if (!zipEntries)
+        return std::unexpected(zipEntries.error());
+    const QList<drift::interchange::ZipEntryData> &metaEntries = *zipEntries;
 
     // Names only: media and inner projects can be large, and nothing here needs their bytes.
     bool hasPrproj = false;
@@ -467,13 +456,12 @@ bool analyzeTemplate(const QString &path, MogrtTemplate *out, drift::interchange
 
     if (out)
         *out = tmpl;
-    return true;
+    return {};
 }
 
-bool applyTemplateToProject(const MogrtTemplate &tmpl,
-                            Project &project,
-                            TimeUs insertTimeUs,
-                            QString *error)
+Expected<> applyTemplateToProject(const MogrtTemplate &tmpl,
+                                  Project &project,
+                                  TimeUs insertTimeUs)
 {
     // Check if the project currently has any clips
     bool hasExistingClips = false;
@@ -540,8 +528,7 @@ bool applyTemplateToProject(const MogrtTemplate &tmpl,
 
     // 3. If an inner Premiere project was bundled in the MOGRT, import its tracks
     if (!tmpl.prprojFilePath.isEmpty()) {
-        QString prprojError;
-        const auto prproj = drift::prproj::readProject(tmpl.prprojFilePath, &prprojError);
+        const auto prproj = drift::prproj::readProject(tmpl.prprojFilePath);
         if (prproj) {
             for (const Track &t : prproj->tracks()) {
                 Track copy = t;
@@ -552,15 +539,15 @@ bool applyTemplateToProject(const MogrtTemplate &tmpl,
                 project.tracks().append(copy);
             }
             project.ensureTrackIds();
-            return true;
+            return {};
         }
     }
 
     // 4. Instantiate visual and text clips on timeline
     // Find or create video track for background/overlay graphics
-    int visualTrackIdx = -1;
-    int textTrackIdx = -1;
-    int audioTrackIdx = -1;
+    qsizetype visualTrackIdx = -1;
+    qsizetype textTrackIdx = -1;
+    qsizetype audioTrackIdx = -1;
 
     for (int i = 0; i < project.tracks().size(); ++i) {
         if (project.tracks().at(i).type == TrackType::Video) {
@@ -674,14 +661,14 @@ bool applyTemplateToProject(const MogrtTemplate &tmpl,
             ? (project.height() * 0.38)
             : (project.height() * 0.35 + textIndex * 70);
         textClip.frameH = project.height() * 0.25;
-        textClip.positionY.setKeyframe(0, yPos + textClip.frameH / 2.0);
+        textClip.positionY.setStaticValue(yPos + textClip.frameH / 2.0);
 
         project.tracks()[textTrackIdx].clips.append(textClip);
         textIndex++;
     }
 
     project.ensureTrackIds();
-    return true;
+    return {};
 }
 
 } // namespace drift::mogrt

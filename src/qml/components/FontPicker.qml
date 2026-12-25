@@ -32,32 +32,29 @@ Item {
         if (url.toString().length === 0)
             return
         const families = EditorState.importFontFile(url)
-        if (families.length > 0)
+        if (families.length > 0) {
+            EditorState.preferences.pushRecentFont(families[0])
             root.familyPicked(families[0])
+        }
     }
 
     function rebuild() {
-        const rows = []
         const needle = root.filter
         const matches = (name) => needle === "" || name.toLowerCase().indexOf(needle) >= 0
+        const all = []
 
         const catalog = EditorState.fontCatalog()
         root.usingSystemFonts = catalog.length === 0
         for (let i = 0; i < catalog.length; ++i) {
-            if (!matches(catalog[i].family))
-                continue
-            rows.push({
-                "name": catalog[i].family,
-                "previewFamily": catalog[i].qtFamily,
-                "group": catalog[i].categoryLabel,
-                "removable": false
-            })
+            if (matches(catalog[i].family))
+                all.push({ "name": catalog[i].family, "previewFamily": catalog[i].qtFamily,
+                           "group": catalog[i].categoryLabel, "removable": false })
         }
 
         const user = EditorState.userFonts()
         for (let i = 0; i < user.length; ++i) {
             if (matches(user[i]))
-                rows.push({ "name": user[i], "previewFamily": user[i], "group": qsTr("My fonts"), "removable": true })
+                all.push({ "name": user[i], "previewFamily": user[i], "group": qsTr("My fonts"), "removable": true })
         }
 
         // Rendering each system family in its own face stalls scrolling on Windows (#345): every row
@@ -67,11 +64,33 @@ Item {
         const system = EditorState.systemFontFamilies()
         for (let i = 0; i < system.length; ++i) {
             if (matches(system[i]))
-                rows.push({ "name": system[i], "previewFamily": "", "group": qsTr("System fonts"), "removable": false })
+                all.push({ "name": system[i], "previewFamily": "", "group": qsTr("System fonts"), "removable": false })
         }
 
+        const byName = {}
+        for (const row of all)
+            byName[row.name] = row
+        const withGroup = (row, group) => ({ "name": row.name, "previewFamily": row.previewFamily,
+                                             "group": group, "removable": false })
+
+        const rows = []
+        for (const row of all) {
+            if (EditorState.isAssetFavorite("fonts", row.name))
+                rows.push(withGroup(row, qsTr("Favourites")))
+        }
+        for (const name of EditorState.preferences.recentFonts) {
+            if (byName[name])
+                rows.push(withGroup(byName[name], qsTr("Recent")))
+        }
+        for (const row of all)
+            rows.push(row)
+        for (const row of rows)
+            row.favourite = EditorState.isAssetFavorite("fonts", row.name)
+
+        const scroll = list.contentY
         familyModel.clear()
         familyModel.append(rows)
+        list.contentY = scroll
     }
 
     Timer {
@@ -85,6 +104,16 @@ Item {
     Connections {
         target: EditorState
         function onUserFontsChanged() { root.rebuild() }
+    }
+
+    Connections {
+        target: EditorState
+        function onAssetFavoritesChanged() { root.rebuild() }
+    }
+
+    Connections {
+        target: EditorState.preferences
+        function onRecentFontsChanged() { root.rebuild() }
     }
 
     Connections {
@@ -107,12 +136,19 @@ Item {
             }
         }
 
-        let nextIndex = 0;
+        // A family can sit in Favourites, Recent and its own section: step past its copies.
+        let nextIndex = -1;
         if (currentIndex === -1) {
             nextIndex = delta > 0 ? 0 : familyModel.count - 1;
         } else {
-            nextIndex = currentIndex + delta;
-            nextIndex = Math.max(0, Math.min(familyModel.count - 1, nextIndex));
+            for (let i = currentIndex + delta; i >= 0 && i < familyModel.count; i += delta) {
+                if (familyModel.get(i).name !== root.family) {
+                    nextIndex = i;
+                    break;
+                }
+            }
+            if (nextIndex === -1)
+                return;
         }
 
         if (nextIndex !== currentIndex) {
@@ -238,8 +274,12 @@ Item {
                     selectedFamily: root.family
                     onFamilyChosen: function(familyName) {
                         root.forceActiveFocus()
+                        EditorState.preferences.pushRecentFont(familyName)
                         root.familyPicked(familyName)
                         popup.close()
+                    }
+                    onFavouriteToggled: function(familyName) {
+                        EditorState.toggleAssetFavorite("fonts", familyName)
                     }
                     onRemoveRequested: function(familyName) {
                         EditorState.removeUserFont(familyName)

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/animation/Keyframe.h"
+#include "core/base/Expected.h"
 #include "core/base/Time.h"
 #include "core/project/sources/VectorSource.h"
 
@@ -50,6 +51,11 @@ struct ModelLight
 inline constexpr int kModelLightCount = 4;
 std::array<ModelLight, kModelLightCount> defaultModelLights();
 
+// One enabled white light standing out along a screen-space direction (+x right, +y up, +z toward the
+// viewer, as yaw and pitch in degrees), bright enough that the clip's centre gets `intensity`. `aspect`
+// is the clip's width over its height, which light x is measured in.
+ModelLight modelKeyLight(double yawDeg, double pitchDeg, double intensity, double aspect);
+
 struct Model3dSource
 {
     QString path; // kept equal to Clip::path (remapProjectPaths re-points both)
@@ -98,7 +104,7 @@ struct Model3dSource
     Model3dSource resolvedAt(TimeUs clipTimeUs) const;
 
     QJsonObject toJson() const;
-    static Model3dSource fromJson(const QJsonObject &o);
+    [[nodiscard]] static Expected<Model3dSource> fromJson(const QJsonObject &o);
 };
 
 // Fixed order: ambient, modelScale, modelScaleZ, then each light's x, y, z, intensity, radius, cone, aimX, aimY.

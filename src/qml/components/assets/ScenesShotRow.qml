@@ -12,7 +12,7 @@ Rectangle {
     border.width: Theme.c.scenesShotRow.borderWidth
     border.color: rowMouse.containsMouse ? Theme.c.scenesShotRow.borderHover : "transparent"
 
-    required property var modelData
+    required property sceneRow modelData
 
     Row {
         anchors.fill: parent
@@ -36,7 +36,7 @@ Rectangle {
                 // Level 0 tiles cover one source second each, so the tile index is
                 // simply the whole second the representative frame falls in.
                 source: {
-                    root.tileRevision // re-evaluate when a decode lands
+                    Reactive.dependsOn(root.tileRevision) // re-evaluate when a decode lands
                     return EditorState.scenes.clipPath === ""
                         ? ""
                         : EditorState.filmstripTileUrl(

@@ -3,6 +3,7 @@
 #include "engine/procedural/ProceduralScene.h"
 
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -48,11 +49,41 @@ public:
     void setShader(const std::string &sourceHash, const std::string &shader, ProceduralShaderStatus status);
     std::map<std::string, ProceduralShaderStatus> shaders(const std::string &sourceHash) const;
 
+    // A clip whose shader has no working variant with scene lights is drawn with its plain one, so the
+    // timeline's Light clips do not reach it. Stored beside the shader's own status as an entry
+    // "<shader>:sceneLights" that is ok and has a log, renewed by every such draw.
+    void setSceneLightsWarning(const std::string &sourceHash, const std::string &shader, const std::string &driverLog);
+    // The first such warning of a package, or of the engine's own programs (models, 3D text, splats and the
+    // drift.* materials) for kEngineShaders. Empty when scene lights work.
+    std::string sceneLightsWarning(const std::string &sourceHash) const;
+    static constexpr const char *kEngineShaders = "drift";
+    // Whether any package or the engine has such a warning: a cheap test before looking clips up by package.
+    bool hasSceneLightsWarning() const;
+
+    // Why the last frame with scene lights is missing shadows they ask for, beyond the limits that
+    // activeSceneLights() reports. Empty when it has them all.
+    void setSceneShadowsWarning(std::string warning);
+    std::string sceneShadowsWarning() const;
+
+    // Both warnings above are set on the render thread while a frame is drawn. A listener is called on
+    // that thread, once each time one of them appears, changes or goes, never for a draw that renews the
+    // same text, so a listener only has to hand the news over to the thread it belongs to. It must not
+    // block or call back into this class. remove returns once no call of it is still running.
+    int addSceneWarningsListener(std::function<void()> listener);
+    void removeSceneWarningsListener(int id);
+
 private:
+    bool storeShaderLocked(const std::string &sourceHash, const std::string &shader, ProceduralShaderStatus status);
+    void notifySceneWarningsChanged();
+
     mutable std::mutex m_mutex;
+    std::mutex m_listenerMutex;
+    std::map<int, std::function<void()>> m_listeners;
+    int m_nextListener = 0;
     std::unordered_map<std::string, ProceduralClipReport> m_clips;
     std::map<std::string, std::map<std::string, ProceduralShaderStatus>> m_shaders;
     std::uint64_t m_serial = 0;
+    std::string m_sceneShadowsWarning;
 };
 
 } // namespace drift

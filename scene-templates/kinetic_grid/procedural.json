@@ -1,0 +1,57 @@
+{
+    "category": "motion",
+    "description": "A wall of cubes moving in a wave with a two-color gradient, for titles and intros.",
+    "displayName": "Kinetic grid",
+    "id": "template.kinetic_grid",
+    "keywords": [
+        "cubes",
+        "wave",
+        "gradient",
+        "title",
+        "intro",
+        "mograph"
+    ],
+    "order": 2,
+    "parameters": [
+        {
+            "defaultValue": "#ff3d81",
+            "displayName": "Color A",
+            "identifier": "color_a",
+            "type": "color"
+        },
+        {
+            "defaultValue": "#3a5bff",
+            "displayName": "Color B",
+            "identifier": "color_b",
+            "type": "color"
+        },
+        {
+            "defaultValue": 220,
+            "displayName": "Wave height",
+            "identifier": "wave_height",
+            "maxValue": 600,
+            "minValue": 0,
+            "step": 1,
+            "type": "float"
+        },
+        {
+            "defaultValue": 0.3,
+            "displayName": "Wave speed",
+            "identifier": "wave_speed",
+            "maxValue": 2,
+            "minValue": 0,
+            "step": 0.01,
+            "type": "float"
+        },
+        {
+            "defaultValue": 66,
+            "displayName": "Cube size",
+            "identifier": "cube_size",
+            "maxValue": 120,
+            "minValue": 10,
+            "step": 1,
+            "type": "float"
+        }
+    ],
+    "thumbnail": "thumbnail.webp"
+}

@@ -49,11 +49,12 @@ std::vector<float> readMono(const QString &path, TimeUs inUs, TimeUs outUs, int 
         if (got <= 0)
             break;
         const size_t base = mono.size();
-        mono.resize(base + got);
-        for (int i = 0; i < got; ++i)
-            mono[base + i] = 0.5f * (stereo[i * 2] + stereo[i * 2 + 1]);
+        const size_t gotCount = static_cast<size_t>(got);
+        mono.resize(base + gotCount);
+        for (size_t i = 0; i < gotCount; ++i)
+            mono[base + i] = 0.5f * (stereo[static_cast<qsizetype>(i * 2)] + stereo[static_cast<qsizetype>(i * 2 + 1)]);
         pos += (static_cast<int64_t>(got) * kUsPerSecond) / sampleRate;
-        if (progress && !progress(std::min(1.0, static_cast<double>(pos - inUs) / spanUs))) {
+        if (progress && !progress(std::min(1.0, static_cast<double>(pos - inUs) / static_cast<double>(spanUs)))) {
             if (cancelled)
                 *cancelled = true;
             return {};
@@ -62,23 +63,23 @@ std::vector<float> readMono(const QString &path, TimeUs inUs, TimeUs outUs, int 
     return mono;
 }
 
-QString writeTempFlac16k(const std::vector<float> &pcm, QString *errorOut)
+Expected<QString> writeTempFlac16k(const std::vector<float> &pcm)
 {
     const QString path = QDir::temp().filePath(
         QStringLiteral("drift-speech-%1.flac").arg(QUuid::createUuid().toString(QUuid::Id128).left(12)));
     AudioFileWriter writer;
-    if (!writer.open(path, kSpeechSampleRate, 1, errorOut))
-        return {};
+    if (const auto opened = writer.open(path, kSpeechSampleRate, 1); !opened)
+        return std::unexpected(opened.error());
     constexpr int kBlock = 1 << 16;
     for (size_t off = 0; off < pcm.size(); off += kBlock) {
         const int n = static_cast<int>(std::min<size_t>(kBlock, pcm.size() - off));
-        if (!writer.writeFrames(pcm.data() + off, n, errorOut)) {
+        if (const auto written = writer.writeFrames(pcm.data() + off, n); !written) {
             writer.abort();
-            return {};
+            return std::unexpected(written.error());
         }
     }
-    if (!writer.finish(errorOut))
-        return {};
+    if (const auto finished = writer.finish(); !finished)
+        return std::unexpected(finished.error());
     return path;
 }
 

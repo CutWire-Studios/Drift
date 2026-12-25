@@ -10,7 +10,8 @@ Column {
     required property var designer
     property bool confirmDelete: false
 
-    readonly property var current: designer.creating ? null : Workspaces.workspace(designer.selectedId)
+    readonly property var current: designer.creating ? null
+        : (Reactive.dependsOn(Workspaces.workspaces), Workspaces.workspace(designer.selectedId))
     readonly property bool saved: !designer.creating && !!current && !!current.id
 
     spacing: Theme.spacingMd

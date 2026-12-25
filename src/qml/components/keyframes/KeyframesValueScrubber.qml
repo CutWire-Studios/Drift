@@ -7,24 +7,22 @@ import Drift
 Item {
     id: root
 
-    required property var row
+    required property keyframeRow row
     required property int track
     required property int clipIndex
     required property real playhead
 
     readonly property bool isScale: row.type === "scale"
-    readonly property string kind: row.kind ?? ""
+    readonly property string kind: row.kind
     readonly property bool scrubbable: isScale || kind === "scalar" || kind === "int"
     readonly property bool locked: EditorState.playing
-    readonly property string label: row.label ?? ""
+    readonly property string label: row.label
 
     readonly property int canvasW: {
-        void EditorState.tracksRevision
-        return Math.max(1, EditorState.projectFile.projectWidth())
+        return Math.max(1, EditorState.projectFile.projectWidth)
     }
     readonly property int canvasH: {
-        void EditorState.tracksRevision
-        return Math.max(1, EditorState.projectFile.projectHeight())
+        return Math.max(1, EditorState.projectFile.projectHeight)
     }
     readonly property real scaleFrom: 0.05
     readonly property real scaleTo: 4
@@ -34,14 +32,14 @@ Item {
     property bool typing: false
     readonly property bool editing: typing || dragging
     property real liveValue: 0
-    property var scaleStart: null
+    property keyframeScale scaleStart
     property real pressX: 0
     property real startValue: 0
 
     readonly property real currentValue: {
-        void valueRevision
-        void EditorState.tracksRevision
-        void playhead
+        Reactive.dependsOn(valueRevision)
+        Reactive.dependsOn(EditorState.tracksRevision)
+        Reactive.dependsOn(playhead)
         return valueAt()
     }
     readonly property real shownValue: dragging ? liveValue : currentValue
@@ -63,9 +61,9 @@ Item {
     }
 
     function readOnlyText() {
-        void valueRevision
-        void EditorState.tracksRevision
-        void playhead
+        Reactive.dependsOn(valueRevision)
+        Reactive.dependsOn(EditorState.tracksRevision)
+        Reactive.dependsOn(playhead)
         const parts = []
         for (let i = 0; i < row.tracks.length; ++i)
             parts.push(Number(trackValue(row.tracks[i], 0)).toFixed(2))
@@ -73,9 +71,9 @@ Item {
     }
 
     function swatchColor() {
-        void valueRevision
-        void EditorState.tracksRevision
-        void playhead
+        Reactive.dependsOn(valueRevision)
+        Reactive.dependsOn(EditorState.tracksRevision)
+        Reactive.dependsOn(playhead)
         return Qt.rgba(trackValue(row.tracks[0], 0), trackValue(row.tracks[1], 0),
                        trackValue(row.tracks[2], 0), trackValue(row.tracks[3], 1))
     }
@@ -146,7 +144,7 @@ Item {
             EditorState.commitPreviewDrag()
             return
         }
-        EditorState.setClipKeyframe(track, clipIndex, row.keyProp, EditorState.playheadSeconds, quantize(v))
+        EditorState.setClipPropertyValue(track, clipIndex, row.keyProp, EditorState.playheadSeconds, quantize(v))
     }
 
     function openEditor() {
@@ -266,8 +264,8 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         checked: root.currentValue > 0.5
         enabled: !root.locked
-        onToggled: EditorState.setClipKeyframe(root.track, root.clipIndex, root.row.keyProp,
-                                               EditorState.playheadSeconds, checked ? 1 : 0)
+        onToggled: EditorState.setClipPropertyValue(root.track, root.clipIndex, root.row.keyProp,
+                                                    EditorState.playheadSeconds, checked ? 1 : 0)
     }
 
     Rectangle {

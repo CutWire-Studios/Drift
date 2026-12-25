@@ -5,6 +5,7 @@
 #include "app/editor/ProjectFileController.h"
 #include "core/animation/AutoZoom.h"
 #include "core/input/InputLog.h"
+#include "core/project/media/MediaAsset.h"
 #include "engine/capture/CaptureDevices.h"
 #include "engine/capture/CaptureWriter.h"
 #include "engine/capture/RecordingLocation.h"
@@ -14,6 +15,7 @@
 #include <QAudioDevice>
 #include <QAudioFormat>
 #include <QAudioSource>
+#include <QtConcurrentRun>
 #include <QDateTime>
 #include <QFile>
 #include <QFileInfo>
@@ -22,6 +24,7 @@
 #include <QUrl>
 
 #include <cstring>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -49,6 +52,10 @@ struct CaptureController::Impl
     AppController *app = nullptr;
     CaptureController *owner = nullptr;
 
+    QList<drift::CameraDevice> cameras;
+    bool scanningCameras = false;
+    bool rescanCameras = false;
+
     std::unique_ptr<drift::ScreenCaptureSource> source;
     std::unique_ptr<drift::CaptureWriter> writer;
     std::unique_ptr<QAudioSource> audio;
@@ -57,6 +64,8 @@ struct CaptureController::Impl
     std::unique_ptr<drift::SystemAudioSource> systemAudio;
 
     QString path;
+    // Normalized crop to apply to the imported asset, empty for a whole-screen recording.
+    QRectF region;
     QString statusText;
     double seconds = 0.0;
     bool recording = false;
@@ -88,6 +97,7 @@ struct CaptureController::Impl
     void pullAudio();
     void teardown();
     void finishRecording();
+    void applyRegionCrop(const QString &mediaPath, const QRectF &crop);
 };
 
 QString CaptureController::Impl::resolveOutputPath(const QString &kind)
@@ -163,9 +173,8 @@ bool CaptureController::Impl::startSystemAudio()
                      [this](const QVector<float> &interleaved) {
                          if (!writerOpen || !writer || interleaved.isEmpty())
                              return;
-                         QString error;
-                         writer->writeAudio(interleaved.constData(),
-                                            interleaved.size() / kAudioChannels, &error);
+                         (void)writer->writeAudio(interleaved.constData(),
+                                                  interleaved.size() / kAudioChannels);
                      });
     QObject::connect(systemAudio.get(), &drift::SystemAudioSource::failed, owner,
                      [this](const QString &message) {
@@ -173,8 +182,7 @@ bool CaptureController::Impl::startSystemAudio()
                          // over a sound device would be worse than losing the sound.
                          app->setLastMessage(message, QStringLiteral("warning"));
                      });
-    QString error;
-    if (!systemAudio->start(kAudioRate, kAudioChannels, &error)) {
+    if (!systemAudio->start(kAudioRate, kAudioChannels)) {
         systemAudio.reset();
         return false;
     }
@@ -194,15 +202,14 @@ void CaptureController::Impl::beginWriting(const QSize &size, const QString &aud
     settings.audioChannels = kAudioChannels;
 
     writer = std::make_unique<drift::CaptureWriter>();
-    QString error;
-    if (!writer->open(path, settings, &error)) {
+    if (const auto r = writer->open(path, settings); !r) {
         writer.reset();
         if (source)
             source->stop();
         recording = false;
         emit owner->recordingChanged();
-        app->setLastMessage(error, QStringLiteral("error"));
-        emit owner->failed(error);
+        app->setLastMessage(r.error(), QStringLiteral("error"));
+        emit owner->failed(r.error());
         return;
     }
     writerOpen = true;
@@ -270,8 +277,7 @@ void CaptureController::Impl::pullAudio()
         }
     }
 
-    QString error;
-    writer->writeAudio(audioFloats.data(), frames, &error);
+    (void)writer->writeAudio(audioFloats.data(), frames);
 }
 
 void CaptureController::Impl::teardown()
@@ -293,21 +299,36 @@ void CaptureController::Impl::teardown()
     writerOpen = false;
 }
 
+// Puts the requested region on the imported asset, so every clip placed from the recording starts
+// cropped to it. Not burnt into the pixels: the user keeps the whole frame to re-crop from, which
+// also means a region that turns out to be slightly wrong is a drag rather than a re-record.
+void CaptureController::Impl::applyRegionCrop(const QString &mediaPath, const QRectF &crop)
+{
+    QHash<QString, drift::MediaAsset> &assets = app->m_project.assets();
+    for (auto it = assets.begin(); it != assets.end(); ++it) {
+        if (it->path != mediaPath)
+            continue;
+        it->sourceFrame = crop;
+        // No undo step: the asset was created by this import, which is not undoable either (see
+        // undoExemptOps), so there is no earlier state to return to.
+        return;
+    }
+}
+
 void CaptureController::Impl::finishRecording()
 {
     const QString file = path;
     const bool keep = !discard;
 
     if (writer && writerOpen) {
-        QString error;
         if (keep) {
-            if (!writer->finish(&error)) {
+            if (const auto r = writer->finish(); !r) {
                 teardown();
                 recording = false;
                 emit owner->recordingChanged();
-                setStatus(error);
-                app->setLastMessage(error, QStringLiteral("error"));
-                emit owner->failed(error);
+                setStatus(r.error());
+                app->setLastMessage(r.error(), QStringLiteral("error"));
+                emit owner->failed(r.error());
                 return;
             }
         } else {
@@ -335,8 +356,13 @@ void CaptureController::Impl::finishRecording()
     }
 
     setStatus(QString());
-    if (AssetLibrary *library = app->assetLibrary())
+    const QRectF crop = region;
+    region = QRectF();
+    if (AssetLibrary *library = app->assetLibrary()) {
         library->importUrls({QUrl::fromLocalFile(file)});
+        if (!crop.isEmpty())
+            applyRegionCrop(file, crop);
+    }
     app->setLastMessage(tr("Recording saved and added to the bin"), QStringLiteral("success"));
     emit owner->finished(file);
 }
@@ -347,6 +373,7 @@ CaptureController::CaptureController(AppController *app, QObject *parent)
 {
     d->app = app;
     d->owner = this;
+    refreshCameras();
 }
 
 CaptureController::~CaptureController()
@@ -381,7 +408,28 @@ bool CaptureController::screenAvailable() const
 
 bool CaptureController::cameraAvailable() const
 {
-    return drift::makeCameraCaptureSource() != nullptr;
+    return !d->cameras.isEmpty();
+}
+
+void CaptureController::refreshCameras()
+{
+    if (d->scanningCameras) {
+        d->rescanCameras = true;
+        return;
+    }
+    d->scanningCameras = true;
+    // The continuation runs on this thread, and is dropped if the controller is destroyed first;
+    // the scan itself touches nothing of ours.
+    QtConcurrent::run(&drift::CaptureDevices::cameras)
+        .then(this, [this](const QList<drift::CameraDevice> &cameras) {
+            d->scanningCameras = false;
+            if (cameras != d->cameras) {
+                d->cameras = cameras;
+                emit camerasChanged();
+            }
+            if (std::exchange(d->rescanCameras, false))
+                refreshCameras();
+        });
 }
 
 bool CaptureController::platformChoosesScreen() const
@@ -390,12 +438,12 @@ bool CaptureController::platformChoosesScreen() const
     return probe && probe->capabilities().platformChoosesSource;
 }
 
-QVariantList CaptureController::cameras() const
+QList<drift::CameraDevice> CaptureController::cameras() const
 {
-    return drift::CaptureDevices::cameras();
+    return d->cameras;
 }
 
-QVariantList CaptureController::audioInputs() const
+QList<drift::AudioInputDevice> CaptureController::audioInputs() const
 {
     return drift::CaptureDevices::audioInputs();
 }
@@ -411,7 +459,8 @@ bool CaptureController::systemAudioAvailable() const
     return drift::makeSystemAudioSource() != nullptr;
 }
 
-bool CaptureController::recordScreen(const QString &audioInputId, int fps, bool systemAudio)
+bool CaptureController::recordScreen(const QString &audioInputId, int fps, bool systemAudio,
+                                     const QRectF &region)
 {
     if (d->recording) {
         d->app->setLastMessage(tr("A recording is already running."), QStringLiteral("warning"));
@@ -428,9 +477,12 @@ bool CaptureController::recordScreen(const QString &audioInputId, int fps, bool 
     d->source = std::move(source);
 
     drift::CaptureRequest request;
-    request.source = drift::CaptureSource::Screen;
+    // Region is a screen capture that gets cropped: no platform offers a rectangle grab, and on
+    // Wayland the source is not even ours to choose.
+    request.source = region.isEmpty() ? drift::CaptureSource::Screen : drift::CaptureSource::Region;
     request.fps = drift::clampCaptureFps(fps);
     d->fps = request.fps;
+    d->region = region.intersected(QRectF(0.0, 0.0, 1.0, 1.0));
 
     d->path = d->resolveOutputPath(tr("Screen"));
     if (d->path.isEmpty()) {
@@ -450,8 +502,7 @@ bool CaptureController::recordScreen(const QString &audioInputId, int fps, bool 
             [this](const QImage &image, drift::TimeUs timestampUs) {
                 if (!d->writerOpen || !d->writer)
                     return;
-                QString error;
-                d->writer->writeVideoFrame(image, timestampUs, &error);
+                (void)d->writer->writeVideoFrame(image, timestampUs);
                 const double seconds = double(timestampUs) / double(drift::kUsPerSecond);
                 if (seconds - d->seconds >= 0.1) {
                     d->seconds = seconds;
@@ -521,8 +572,7 @@ bool CaptureController::recordCamera(const QString &cameraId,
             [this](const QImage &image, drift::TimeUs timestampUs) {
                 if (!d->writerOpen || !d->writer)
                     return;
-                QString error;
-                d->writer->writeVideoFrame(image, timestampUs, &error);
+                (void)d->writer->writeVideoFrame(image, timestampUs);
                 const double seconds = double(timestampUs) / double(drift::kUsPerSecond);
                 if (seconds - d->seconds >= 0.1) {
                     d->seconds = seconds;
@@ -571,8 +621,9 @@ int CaptureController::applyAutoZoom(int trackIndex, int clipIndex, double zoom)
     }
 
     drift::InputLog log;
-    QString error;
-    if (!drift::readInputLog(sidecar, &log, &error) || log.isEmpty()) {
+    const auto loaded = drift::readInputLog(sidecar, &log);
+    if (!loaded || log.isEmpty()) {
+        const QString error = loaded ? QString() : loaded.error();
         d->app->setLastMessage(error.isEmpty()
                                    ? tr("This clip's recorded mouse activity is empty.")
                                    : error,

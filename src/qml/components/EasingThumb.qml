@@ -57,8 +57,8 @@ Item {
     }
 
     readonly property var curvePath: {
-        void width
-        void height
+        Reactive.dependsOn(width)
+        Reactive.dependsOn(height)
         const out = []
         const n = root.samples ? root.samples.length : 0
         const span = root._yMax - root._yMin

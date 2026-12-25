@@ -23,7 +23,7 @@ Column {
         NumberAnimation { duration: Theme.durationFast; easing.type: Theme.easing }
     }
 
-    function add() {
+    function addGenerator() {
         const reply = EditorState.addGeneratorClip(root.modelData.id, -1, -1, ({}))
         if (reply.ok)
             root.added()
@@ -55,7 +55,7 @@ Column {
             anchors.fill: parent
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
-            onClicked: root.add()
+            onClicked: root.addGenerator()
         }
 
         ThemedToolTip {
@@ -70,7 +70,7 @@ Column {
             anchors.margins: 4
             revealed: tap.containsMouse
             tooltip: qsTr("Add at playhead")
-            onClicked: root.add()
+            onClicked: root.addGenerator()
         }
     }
 

@@ -23,10 +23,12 @@ Item {
     property var panel
     readonly property var trackRow: parent
     property var timelineColumn
-    // Filled by Repeater when used as a delegate (AOT-safe).
+    // Filled by Repeater when used as a delegate (AOT-safe). index is the row in the filtered
+    // overlay model; the clip's index on the track is the source row.
     required property int index
+    required property int sourceIndex
     property int trackIndex
-    property int clipIndex: index
+    property int clipIndex: sourceIndex
     // Wider trim hit areas for phones; desktop leaves this false.
     property bool touchMode: false
     // The renderer, told about the live trim so it draws the body where the edge currently is.
@@ -52,17 +54,29 @@ Item {
         }
     }
 
-    // The row object from EditorState.clipsModel(trackIndex), whose properties are that model's
-    // roles. Required rather than passed in, so this can only ever be a delegate of that model.
-    //
-    // Roles, not a QVariantMap out of panel.tracks: that rebuilt and re-converted every clip in
-    // the project on every edit, and handed each delegate a brand-new JS object, so every
-    // binding through it re-ran even for a clip nothing had touched.
-    required property var model
-    readonly property var clipData: model
+    // One required property per clip-model role this delegate or its children read (through
+    // `owner`). Each is its own binding, so a change to one role re-runs only what reads it.
+    required property string clipId
+    required property string name
+    required property string path
+    required property string kind
+    required property string adjustmentKind
+    required property string linkedClipId
+    required property string linkId
+    required property string generatedBy
+    required property string sequenceId
+    required property bool linked
+    required property bool loop
+    required property bool clipEnabled
+    required property real start
+    required property real duration
+    required property real fadeIn
+    required property real fadeOut
+    required property var effects
+    required property var audioEffects
     // The revision, not the selection itself: reading EditorState.selection rebuilt a list of
     // maps for the whole selection, and this binding exists once per clip in the project.
-    property bool selected: (EditorState.selectionRevision,
+    property bool selected: (Reactive.dependsOn(EditorState.selectionRevision),
                              EditorState.selectionContains(trackIndex, clipIndex))
     // Live trim geometry, held here instead of being written to the project on every pointer
     // sample. Applying the edit per sample meant rebuilding the whole timeline model each time —
@@ -78,16 +92,16 @@ Item {
     // The A/V companion of the clip being trimmed. The commit hands it identical timing, so it
     // follows the same preview rather than sitting still until release.
     readonly property bool trimFollowFollower: panel.trimFollowActive
-                                               && !!clipData.linkId
-                                               && clipData.linkId === panel.trimFollowLinkId
-                                               && clipData.id !== panel.trimFollowClipId
+                                               && !!linkId
+                                               && linkId === panel.trimFollowLinkId
+                                               && clipId !== panel.trimFollowClipId
     // A clip after the one being trimmed, pushed along by ripple.
     readonly property bool rippleShifted: panel.rippleShiftIds.length > 0
-                                          && panel.rippleShiftMap[clipData.id] === true
+                                          && panel.rippleShiftMap[clipId] === true
 
     function syncLivePreview() {
         if (trackClips)
-            trackClips.setLivePreview(clipData.id, trimPreviewActive, trimPreviewStart,
+            trackClips.setLivePreview(clipId, trimPreviewActive, trimPreviewStart,
                                       trimPreviewDuration, trimPreviewIn, trimPreviewOut)
     }
     onTrimPreviewActiveChanged: syncLivePreview()
@@ -98,25 +112,25 @@ Item {
 
     readonly property real effectiveStart: trimPreviewActive ? trimPreviewStart
                                            : trimFollowFollower ? panel.trimFollowStart
-                                           : rippleShifted ? (clipData.start || 0) + panel.rippleShiftDelta
-                                           : (clipData.start || 0)
+                                           : rippleShifted ? (start || 0) + panel.rippleShiftDelta
+                                           : (start || 0)
     readonly property real effectiveDuration: trimPreviewActive ? trimPreviewDuration
                                               : trimFollowFollower ? panel.trimFollowDuration
-                                              : (clipData.duration || 0)
+                                              : (duration || 0)
 
     // The bin asset behind this clip, by path: the clip model carries no asset id.
-    readonly property string mediaAssetId: (AssetLibrary.badgeRevision,
-                                            clipData.kind === "video"
-                                            ? AssetLibrary.assetIdForPath(clipData.path || "") : "")
-    readonly property bool mediaEditFriendly: (AssetLibrary.badgeRevision,
+    readonly property string mediaAssetId: (Reactive.dependsOn(AssetLibrary.badgeRevision),
+                                            kind === "video"
+                                            ? AssetLibrary.assetIdForPath(path || "") : "")
+    readonly property bool mediaEditFriendly: (Reactive.dependsOn(AssetLibrary.badgeRevision),
                                                mediaAssetId.length > 0
                                                && AssetLibrary.isEditFriendly(mediaAssetId))
     property string trackType: panel.tracks[trackIndex]?.type ?? ""
-    property var clipEffects: clipData.effects || []
-    property var clipAudioEffects: clipData.audioEffects || []
+    property var clipEffects: effects || []
+    property var clipAudioEffects: audioEffects || []
     readonly property bool hasAnyEffects: clipEffects.length > 0 || clipAudioEffects.length > 0
-    readonly property bool isTransformClip: clipData.kind === "adjustment"
-                                            && clipData.adjustmentKind === "transform"
+    readonly property bool isTransformClip: kind === "adjustment"
+                                            && adjustmentKind === "transform"
     // A transform layer moves this clip's track.
     readonly property bool hasTransformParent:
         (panel.tracks[trackIndex]?.transformCoveredBy || []).length > 0
@@ -124,14 +138,16 @@ Item {
     // rather than by pixel position. The timeline is the app's main interaction surface and had
     // no accessible identity at all.
     Accessible.role: Accessible.Button
-    Accessible.name: qsTr("%1, track %2").arg(clipItem.clipData.name || "").arg(clipItem.trackIndex + 1)
+    Accessible.name: qsTr("%1, track %2").arg(clipItem.name || "").arg(clipItem.trackIndex + 1)
     Accessible.selected: clipItem.selected
     Accessible.onPressAction: EditorState.selectClip(clipItem.trackIndex, clipItem.clipIndex)
 
     // Subtitles keep cue-owned timing; text clips use the same edge fades as video. On touch the
     // fades live in the toolbar's Fade sheet: a dot a finger can hit sits right next to the trim
     // handle, and one of the two always got grabbed instead of the other.
+    // The volume line follows the same policy: it is a pointer-only grab.
     readonly property bool timelineFadeHandles: trackType !== "subtitle" && !touchMode
+                                                 && panel.timelineTool !== "slip"
 
     // Four ToolTips — each a Popup — existed on every clip in the project for the sake of the
     // one clip the pointer is actually over. Gated on the clip being touched at all; each
@@ -180,18 +196,19 @@ Item {
     }
     Component.onDestruction: {
         if (trimPreviewActive && trackClips)
-            trackClips.setLivePreview(clipData.id, false, 0, 0, 0, 0)
+            trackClips.setLivePreview(clipId, false, 0, 0, 0, 0)
     }
 
     // An adjustment pinned to a clip takes its extent from that clip, so its edges are not the
     // user's to drag — unlink it first and they become live.
-    readonly property bool pinnedToClip: clipData.kind === "adjustment"
-                                         && !!clipData.linkedClipId
+    readonly property bool pinnedToClip: kind === "adjustment"
+                                         && !!linkedClipId
 
     // Below the width floor the whole clip is a move target; trim it after zooming in.
     readonly property bool showTrimHandles: selected && !pinnedToClip && width >= Theme.clipControlsMinWidth
+                                             && panel.timelineTool !== "slip"
     readonly property real minDurationSeconds: Math.max(
-        1.0 / Math.max(1, EditorState.projectFile.projectFps()),
+        1.0 / Math.max(1, EditorState.projectFile.projectFps),
         Theme.clipMinWidth / panel.pxPerSecond)
     // On touch the bars give way on a narrow clip, so its middle — where a long-press picks it
     // up — never shrinks to a sliver between two trim handles. The grab outside the clip stays.
@@ -316,6 +333,11 @@ Item {
             }
         }
         onLoaded: clipItem.popupContextMenu(item)
+    }
+
+    // Below the trim handles and fade dots, which keep the corners; the hit band is the line only.
+    TimelineVolumeLine {
+        owner: clipItem
     }
 
     // Fade dots sit above trim handles so they stay

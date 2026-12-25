@@ -35,16 +35,16 @@ QList<SurfaceBindingDef> mixerDefaults()
     QList<SurfaceBindingDef> out;
     for (int i = 1; i <= kStrips; ++i) {
         const QString n = QString::number(i);
-        out.append({indexed("fader", i), QStringLiteral("mixer.volume.") + n, {}, false, 1.0});
-        out.append({indexed("mute", i), QStringLiteral("mixer.mute.") + n, {}, false, 1.0});
-        out.append({indexed("solo", i), QStringLiteral("mixer.solo.") + n, {}, false, 1.0});
-        out.append({indexed("vpot", i), QStringLiteral("mixer.pan.") + n, {}, false, 2.0});
+        out.append({indexed("fader", i), QStringLiteral("mixer.volume.") + n, {}, false, 1.0, {}});
+        out.append({indexed("mute", i), QStringLiteral("mixer.mute.") + n, {}, false, 1.0, {}});
+        out.append({indexed("solo", i), QStringLiteral("mixer.solo.") + n, {}, false, 1.0, {}});
+        out.append({indexed("vpot", i), QStringLiteral("mixer.pan.") + n, {}, false, 2.0, {}});
     }
-    out.append({QStringLiteral("play"), QStringLiteral("playPause"), {}, false, 1.0});
-    out.append({QStringLiteral("stop"), QStringLiteral("stop"), {}, false, 1.0});
-    out.append({QStringLiteral("rewind"), QStringLiteral("jumpBack"), {}, false, 1.0});
-    out.append({QStringLiteral("ffwd"), QStringLiteral("jumpForward"), {}, false, 1.0});
-    out.append({QStringLiteral("jog"), QStringLiteral("playhead.jog"), {}, false, 1.0});
+    out.append({QStringLiteral("play"), QStringLiteral("playPause"), {}, false, 1.0, {}});
+    out.append({QStringLiteral("stop"), QStringLiteral("stop"), {}, false, 1.0, {}});
+    out.append({QStringLiteral("rewind"), QStringLiteral("jumpBack"), {}, false, 1.0, {}});
+    out.append({QStringLiteral("ffwd"), QStringLiteral("jumpForward"), {}, false, 1.0, {}});
+    out.append({QStringLiteral("jog"), QStringLiteral("playhead.jog"), {}, false, 1.0, {}});
     return out;
 }
 
@@ -249,10 +249,10 @@ SurfaceDevice MackieProtocol::describe(const QString &name) const
                                   SurfaceControl::Button));
     }
     d.defaults = mixerDefaults();
-    d.defaults.append({QStringLiteral("bankPrev"), QStringLiteral("mixer.bankPrev"), {}, false, 1.0});
-    d.defaults.append({QStringLiteral("bankNext"), QStringLiteral("mixer.bankNext"), {}, false, 1.0});
-    d.defaults.append({QStringLiteral("left"), QStringLiteral("stepBack"), {}, false, 1.0});
-    d.defaults.append({QStringLiteral("right"), QStringLiteral("stepForward"), {}, false, 1.0});
+    d.defaults.append({QStringLiteral("bankPrev"), QStringLiteral("mixer.bankPrev"), {}, false, 1.0, {}});
+    d.defaults.append({QStringLiteral("bankNext"), QStringLiteral("mixer.bankNext"), {}, false, 1.0, {}});
+    d.defaults.append({QStringLiteral("left"), QStringLiteral("stepBack"), {}, false, 1.0, {}});
+    d.defaults.append({QStringLiteral("right"), QStringLiteral("stepForward"), {}, false, 1.0, {}});
     return d;
 }
 

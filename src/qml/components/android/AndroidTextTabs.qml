@@ -12,9 +12,9 @@ Item {
     property string tab: "font"
     property bool embedded: false
 
-    readonly property var clipData: EditorState.selectedClipData
-    readonly property bool isText: !!clipData && clipData.kind === "text"
-    readonly property string content: isText ? String(clipData.textContent || "") : ""
+    readonly property clipView clipData: EditorState.selectedClipData
+    readonly property bool isText: clipData.kind === "text"
+    readonly property string content: isText ? clipData.textContent : ""
 
     readonly property var tabs: [
         { id: "font", label: qsTr("Font") },

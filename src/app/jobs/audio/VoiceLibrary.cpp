@@ -3,20 +3,32 @@
 #include "app/editor/AppController.h"
 #include "app/jobs/JobRegistry.h"
 #include "app/jobs/audio/TtsController.h"
+#include "core/base/Json.h"
 #include "engine/addons/AddonRegistry.h"
 #include "engine/encode/writers/AudioFileWriter.h"
 #include "engine/decode/probe/MediaProbe.h"
 #include "engine/ml/speech/SpeechAudio.h"
 
+#include <QDebug>
 #include <QDir>
+
+#include <optional>
 #include <QFile>
-#include <QJsonDocument>
 #include <QJsonObject>
 #include <QPointer>
 #include <QStandardPaths>
 #include <QUuid>
 
 #include <algorithm>
+
+struct VoiceMeta
+{
+    QString name;
+    QString created;
+    QString source;
+    QString modelId;
+    QString modelVersion;
+};
 
 namespace {
 
@@ -43,19 +55,24 @@ QString modelVersion()
     return addon ? addon->version : QString();
 }
 
-QJsonObject readMeta(const QString &dir)
+std::optional<VoiceMeta> readMeta(const QString &dir)
 {
     QFile file(QDir(dir).filePath(QStringLiteral("voice.json")));
     if (!file.open(QIODevice::ReadOnly))
-        return {};
-    return QJsonDocument::fromJson(file.readAll()).object();
+        return VoiceMeta{};
+    const auto parsed = drift::json::readTolerant<VoiceMeta>(file.readAll());
+    if (!parsed) {
+        qWarning().noquote() << "Could not read" << file.fileName() << ":" << parsed.error();
+        return std::nullopt;
+    }
+    return *parsed;
 }
 
-bool writeMeta(const QString &dir, const QJsonObject &meta)
+bool writeMeta(const QString &dir, const VoiceMeta &meta)
 {
     QFile file(QDir(dir).filePath(QStringLiteral("voice.json")));
     return file.open(QIODevice::WriteOnly | QIODevice::Truncate)
-           && file.write(QJsonDocument(meta).toJson(QJsonDocument::Indented)) >= 0;
+           && file.write(drift::json::write(meta, true)) >= 0;
 }
 
 bool writeBytes(const QString &path, const QByteArray &bytes)
@@ -85,13 +102,10 @@ VoiceLibrary::VoiceLibrary(AppController *app, TtsController *tts, QObject *pare
     for (const QString &name : dir.entryList(QDir::Dirs | QDir::NoDotAndDotDot)) {
         if (name.startsWith(QLatin1Char('_')))
             continue;
-        const QJsonObject meta = readMeta(dir.filePath(name));
-        if (meta.value(QStringLiteral("name")).toString().isEmpty()
-            || !QFile::exists(dir.filePath(name + QStringLiteral("/reference.flac"))))
+        const std::optional<VoiceMeta> meta = readMeta(dir.filePath(name));
+        if (!meta || meta->name.isEmpty() || !QFile::exists(dir.filePath(name + QStringLiteral("/reference.flac"))))
             continue;
-        saved.append({name, meta.value(QStringLiteral("name")).toString(),
-                      meta.value(QStringLiteral("source")).toString(),
-                      QDateTime::fromString(meta.value(QStringLiteral("created")).toString(), Qt::ISODate), false});
+        saved.append({name, meta->name, meta->source, QDateTime::fromString(meta->created, Qt::ISODate), false});
     }
     std::sort(saved.begin(), saved.end(), [](const Entry &a, const Entry &b) { return a.created < b.created; });
     m_entries.append(saved);
@@ -162,16 +176,16 @@ void VoiceLibrary::setEncoding(bool encoding)
     emit encodingChanged();
 }
 
-bool VoiceLibrary::writeFlac24k(const QString &path, const std::vector<float> &pcm, QString *err)
+Expected<> VoiceLibrary::writeFlac24k(const QString &path, const std::vector<float> &pcm)
 {
     drift::AudioFileWriter writer;
-    if (!writer.open(path, drift::ChatterboxTts::kSampleRate, 1, err))
-        return false;
-    if (!writer.writeFrames(pcm.data(), static_cast<int>(pcm.size()), err)) {
+    if (const auto opened = writer.open(path, drift::ChatterboxTts::kSampleRate, 1); !opened)
+        return opened;
+    if (const auto written = writer.writeFrames(pcm.data(), static_cast<int>(pcm.size())); !written) {
         writer.abort();
-        return false;
+        return written;
     }
-    return writer.finish(err);
+    return writer.finish();
 }
 
 QString VoiceLibrary::addFromMedia(const QString &path, double inSeconds, double outSeconds, const QString &name)
@@ -228,26 +242,23 @@ QString VoiceLibrary::addVoice(const QString &mediaPath, double inSeconds, doubl
             if (ctx.cancelled())
                 return;
             const QString dir = voiceDir(id);
-            QString err;
             QDir().mkpath(dir);
             ctx.progress(0.2, QStringLiteral("Loading voice model…"));
-            if (!tts->ensureLoaded(&err)) {
-                outcome->error = err;
-                return ctx.fail(QStringLiteral("internal"), err);
+            if (const auto loaded = tts->ensureLoaded(); !loaded) {
+                outcome->error = loaded.error();
+                return ctx.fail(QStringLiteral("internal"), loaded.error());
             }
             ctx.progress(0.7, QStringLiteral("Learning the voice…"));
-            const auto conditioning = tts->engine().encodeVoice(pcm, &err);
+            const auto conditioning = tts->engine().encodeVoice(pcm);
             if (!conditioning) {
-                outcome->error = err;
-                return ctx.fail(QStringLiteral("internal"), err);
+                outcome->error = conditioning.error();
+                return ctx.fail(QStringLiteral("internal"), conditioning.error());
             }
-            if (!writeFlac24k(QDir(dir).filePath(QStringLiteral("reference.flac")), pcm, &err)
+            const auto flac = writeFlac24k(QDir(dir).filePath(QStringLiteral("reference.flac")), pcm);
+            if (!flac
                 || !writeBytes(QDir(dir).filePath(QStringLiteral("conditioning.bin")), conditioning->serialize())
-                || !writeMeta(dir, {{QStringLiteral("name"), name.trimmed()},
-                                    {QStringLiteral("created"), created.toString(Qt::ISODate)},
-                                    {QStringLiteral("source"), source},
-                                    {QStringLiteral("modelId"), kModelId},
-                                    {QStringLiteral("modelVersion"), modelVersion()}})) {
+                || !writeMeta(dir, {name.trimmed(), created.toString(Qt::ISODate), source, kModelId, modelVersion()})) {
+                const QString err = flac ? QString() : flac.error();
                 outcome->error = err.isEmpty() ? QObject::tr("Could not save the voice") : err;
                 return ctx.fail(QStringLiteral("internal"), outcome->error);
             }
@@ -280,9 +291,11 @@ void VoiceLibrary::rename(const QString &id, const QString &name)
     if (row < 0 || m_entries.at(row).builtIn || trimmed.isEmpty())
         return;
     const QString dir = voiceDir(id);
-    QJsonObject meta = readMeta(dir);
-    meta.insert(QStringLiteral("name"), trimmed);
-    writeMeta(dir, meta);
+    std::optional<VoiceMeta> meta = readMeta(dir);
+    if (!meta)
+        return;
+    meta->name = trimmed;
+    writeMeta(dir, *meta);
     m_entries[row].name = trimmed;
     emit dataChanged(index(row), index(row), {NameRole, Qt::DisplayRole});
 }
@@ -311,10 +324,9 @@ void VoiceLibrary::startRecording()
             }))
         return;
     const QString deviceName = m_app->m_audioRecorder.currentDeviceName();
-    for (const QVariant &d : m_app->m_audioRecorder.availableDevices()) {
-        const QVariantMap device = d.toMap();
-        if (device.value(QStringLiteral("name")).toString() == deviceName) {
-            m_recorder.selectDevice(device.value(QStringLiteral("id")).toString());
+    for (const drift::MicrophoneDevice &device : m_app->m_audioRecorder.availableDevices()) {
+        if (device.name == deviceName) {
+            m_recorder.selectDevice(device.id);
             break;
         }
     }
@@ -349,14 +361,13 @@ void VoiceLibrary::cancelRecording()
         m_recorder.cancelRecording();
 }
 
-std::optional<drift::VoiceConditioning> VoiceLibrary::conditioning(const QString &id, QString *err)
+Expected<drift::VoiceConditioning> VoiceLibrary::conditioning(const QString &id)
 {
     const QString voiceId = id.isEmpty() ? kDefaultId : id;
     const QString dir = voiceDir(voiceId);
     QString reference;
     if (dir.isEmpty()) {
-        *err = QStringLiteral("Unknown voice");
-        return std::nullopt;
+        return std::unexpected(QStringLiteral("Unknown voice"));
     }
     if (voiceId == kDefaultId) {
         const QString modelDir = drift::resolveChatterboxModelDir();
@@ -367,37 +378,37 @@ std::optional<drift::VoiceConditioning> VoiceLibrary::conditioning(const QString
         reference = QDir(dir).filePath(QStringLiteral("reference.flac"));
     }
     if (reference.isEmpty() || !QFile::exists(reference)) {
-        *err = QStringLiteral("The reference recording for this voice is missing");
-        return std::nullopt;
+        return std::unexpected(QStringLiteral("The reference recording for this voice is missing"));
     }
 
     const QString version = modelVersion();
-    QJsonObject meta = readMeta(dir);
+    std::optional<VoiceMeta> meta = readMeta(dir);
+    if (!meta)
+        return std::unexpected(QStringLiteral("Could not read this voice"));
     const QString cachePath = QDir(dir).filePath(QStringLiteral("conditioning.bin"));
-    if (meta.value(QStringLiteral("modelVersion")).toString() == version && QFile::exists(cachePath)) {
+    if (meta->modelVersion == version && QFile::exists(cachePath)) {
         QFile file(cachePath);
         if (file.open(QIODevice::ReadOnly)) {
             if (auto cached = drift::VoiceConditioning::deserialize(file.readAll()))
-                return cached;
+                return std::move(*cached);
         }
     }
 
-    if (!m_tts->ensureLoaded(err))
-        return std::nullopt;
+    if (const auto loaded = m_tts->ensureLoaded(); !loaded)
+        return std::unexpected(loaded.error());
     const std::vector<float> pcm = drift::readMono(reference, 0, kMaxReferenceUs, drift::ChatterboxTts::kSampleRate);
     if (pcm.empty()) {
-        *err = QStringLiteral("Could not read the reference recording");
-        return std::nullopt;
+        return std::unexpected(QStringLiteral("Could not read the reference recording"));
     }
-    auto fresh = m_tts->engine().encodeVoice(pcm, err);
+    auto fresh = m_tts->engine().encodeVoice(pcm);
     if (!fresh)
-        return std::nullopt;
+        return std::unexpected(fresh.error());
     if (writeBytes(cachePath, fresh->serialize())) {
-        meta.insert(QStringLiteral("modelId"), kModelId);
-        meta.insert(QStringLiteral("modelVersion"), version);
-        writeMeta(dir, meta);
+        meta->modelId = kModelId;
+        meta->modelVersion = version;
+        writeMeta(dir, *meta);
     }
-    return fresh;
+    return std::move(*fresh);
 }
 
 #include "moc_VoiceLibrary.cpp"

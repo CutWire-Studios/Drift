@@ -10,13 +10,13 @@ Column {
     readonly property string keyframeKey: "vector." + slotKey
     readonly property bool animated: ["r", "g", "b", "a"].some(c => host.svgKeyframeList(prop, c).length > 0)
     readonly property bool keysEnabled: {
-        void host.clipDataRevision
+        Reactive.dependsOn(host.clipDataRevision)
         return !animated || EditorState.clipPropertyKeyframesEnabled(EditorState.selectedTrack, EditorState.selectedClip,
                                                                      keyframeKey + ".r")
     }
-    readonly property bool overridden: host.svgSlots[slotKey] !== undefined
+    readonly property bool overridden: host.svgSlotValue(slotKey) !== undefined
     readonly property string hex: {
-        void host.clipDataRevision
+        Reactive.dependsOn(host.clipDataRevision)
         if (animated) {
             const t = EditorState.inspectorPlayheadSeconds
             const ch = c => EditorState.propertyValueAt(EditorState.selectedTrack, EditorState.selectedClip,
@@ -24,7 +24,7 @@ Column {
             return Qt.rgba(ch("r"), ch("g"), ch("b"), ch("a")).toString()
         }
         if (overridden)
-            return String(host.svgSlots[slotKey])
+            return String(host.svgSlotValue(slotKey))
         const own = host.svgDocumentValue(prop)
         return own.length > 0 && own !== "none" && own.indexOf("url(") < 0 ? own : "#ff000000"
     }
@@ -32,7 +32,7 @@ Column {
     spacing: 4
 
     function commit(value) {
-        if (colorRow.animated || EditorState.autoKeyEnabled) {
+        if (colorRow.animated || EditorState.recordKeyframes) {
             EditorState.showKeyframeGraphProperty(colorRow.keyframeKey + ".r")
             EditorState.setClipColorKeyframe(EditorState.selectedTrack, EditorState.selectedClip, colorRow.keyframeKey,
                                              EditorState.playheadSeconds, value)

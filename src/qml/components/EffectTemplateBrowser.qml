@@ -8,8 +8,14 @@ Column {
     spacing: 0
 
     readonly property string mineId: "__mine__"
-    readonly property var categories: EditorState.effectTemplateCategories()
-    readonly property var catalog: EditorState.effectTemplateCatalog()
+    readonly property var categories: {
+        Reactive.dependsOn(Addons.kindRevision)
+        return EditorState.effectTemplateCategories()
+    }
+    readonly property var catalog: {
+        Reactive.dependsOn(Addons.kindRevision)
+        return EditorState.effectTemplateCatalog()
+    }
     // Saved stacks are a different kind of card with their own actions, so My presets swaps the
     // grid for EffectStacksSection rather than being a section in it.
     property bool showStacks: catalog.length === 0

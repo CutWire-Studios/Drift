@@ -34,11 +34,11 @@ ManipOverlay {
 
     // Snapshot from PreviewController::maskingFrame(): the selection's frame, and whether it is under the
     // playhead. Nothing is placed or accepted while it is not.
-    property var editorState: ({})
+    property previewBox editorState
     readonly property bool hasFrame: !!editorState.hasFrame
     // The selection's mask target (MaskingController::maskTarget). Assigned, not bound, so it
     // refreshes on the same signals as editorState.
-    property var target: ({ kind: "none" })
+    property maskTargetView target: ({ kind: "none" })
     readonly property bool clipTarget: target.kind === "clip"
 
     readonly property real canvasW: Math.max(1, editorState.canvasWidth || 1)
@@ -120,7 +120,7 @@ ManipOverlay {
             ? qsTr("Click to select a region of similar colour. Shift adds, Alt or right-click subtracts.")
           : touch
             ? qsTr("Paint with one finger, or switch to Navigate to pan. Two fingers always zoom and pan.")
-            : qsTr("Paint to add. Right-drag, Alt or %1 to subtract. [ ] sizes, Shift+[ ] sets hardness. Shift-drag or Alt+right-drag resizes.").arg(EditorState.shortcutFor("masking.brushToggleErase"))
+            : qsTr("Paint to add. Right-drag, Alt or %1 to subtract. [ ] sizes, Shift+[ ] sets hardness. Shift-drag or Alt+right-drag resizes.").arg((Reactive.dependsOn(EditorState.keymap.chords), EditorState.shortcutFor("masking.brushToggleErase")))
     hud: Component {
         LiveReadout {
             visible: (root.resizing || (root.sizeLabelShown && root.hovering)) && root.hasFrame
@@ -148,7 +148,7 @@ ManipOverlay {
     }
 
     function normalizedPoints(points) {
-        return points.map(q => ({ x: q.x / clipFrame.width, y: q.y / clipFrame.height }))
+        return points.map(q => Qt.point(q.x / clipFrame.width, q.y / clipFrame.height))
     }
 
     function targetClipId() {
@@ -419,19 +419,24 @@ ManipOverlay {
         readonly property bool is3d: (root.editorState.rotationX || 0) !== 0
                                      || (root.editorState.rotationY || 0) !== 0
                                      || (root.editorState.z || 0) !== 0
-                                     || root.editorState.anchorX !== undefined || root.editorState.anchorY !== undefined
+                                     || root.editorState.hasAnchorX || root.editorState.hasAnchorY
         // Moved by a transform layer: composed through that parent as well, flat or not.
         readonly property bool hasParent: root.editorState.parentActive === true
         rotation: is3d || hasParent ? 0 : (root.editorState.rotation || 0)
         transform: Matrix4x4 {
-            matrix: clipFrame.is3d || clipFrame.hasParent
-                    ? EditorState.preview.clipPoseMatrix(root.editorState, root.editorState.x || 0,
-                                                        root.editorState.y || 0,
-                                                        root.editorState.width || root.canvasW,
-                                                        root.editorState.height || root.canvasH,
-                                                        root.editorState.rotation || 0,
-                                                        root.sx, root.sy)
-                    : Qt.matrix4x4()
+            matrix: {
+                if (!(clipFrame.is3d || clipFrame.hasParent))
+                    return Qt.matrix4x4()
+                // clipPoseMatrix places the clip through the scene camera at the playhead.
+                Reactive.dependsOn(EditorState.playheadSeconds)
+                Reactive.dependsOn(EditorState.tracksRevision)
+                return EditorState.preview.clipPoseMatrix(root.editorState, root.editorState.x || 0,
+                                                          root.editorState.y || 0,
+                                                          root.editorState.width || root.canvasW,
+                                                          root.editorState.height || root.canvasH,
+                                                          root.editorState.rotation || 0,
+                                                          root.sx, root.sy)
+            }
         }
 
         MaskOverlayClipBounds { }
@@ -825,7 +830,7 @@ ManipOverlay {
                     model: EditorState.masking.brushPresets()
 
                     ThemedChip {
-                        required property var modelData
+                        required property brushPresetView modelData
                         anchors.verticalCenter: parent.verticalCenter
                         text: modelData.name
                         variant: "outline"

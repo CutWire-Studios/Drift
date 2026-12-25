@@ -7,6 +7,7 @@ CollapsibleSection {
     property alias accentEveryNField: accentEveryNField
     property alias accentSizeScaleField: accentSizeScaleField
     property alias accentOutlineWidthField: accentOutlineWidthField
+    property alias accentPillGlideField: accentPillGlideField
     width: parent.width
     title: qsTr("Word accent")
     tooltip: qsTr("Style some words differently from the rest, chosen by rule")
@@ -59,7 +60,7 @@ CollapsibleSection {
                 hex: inspector.textStyle.accent.color
                 tooltip: qsTr("Choose accent colour")
                 livePreview: true
-                onPreviewed: value => inspector.previewTextStyle({ "accent": { "color": value } })
+                onPreviewed: value => inspector.previewTextGroupKey("accent", "color", value)
                 onEdited: value => inspector.setTextGroupKey("accent", "color", value)
             }
         }
@@ -113,7 +114,7 @@ CollapsibleSection {
                 hex: inspector.textStyle.accent.outlineColor
                 tooltip: qsTr("Choose accent outline colour")
                 livePreview: true
-                onPreviewed: value => inspector.previewTextStyle({ "accent": { "outlineColor": value } })
+                onPreviewed: value => inspector.previewTextGroupKey("accent", "outlineColor", value)
                 onEdited: value => inspector.setTextGroupKey("accent", "outlineColor", value)
             }
 
@@ -154,8 +155,34 @@ CollapsibleSection {
                 hex: inspector.textStyle.accent.highlight.color
                 tooltip: qsTr("Choose accent highlight colour")
                 livePreview: true
-                onPreviewed: value => inspector.previewTextStyle({ "accent": { "highlight": { "color": value } } })
+                onPreviewed: value => inspector.previewTextAccentHighlightKey("color", value)
                 onEdited: value => inspector.setTextAccentHighlightKey("color", value)
+            }
+
+            Column {
+                width: (parent.width - 8) / 2
+                spacing: 4
+                Text {
+                    text: qsTr("Glide")
+                    color: Theme.c.textInspectorAccentSection.foregroundMuted
+                    font.pixelSize: Theme.fontSizeXs
+                    font.family: Theme.fontFamily
+                    HoverHandler { id: tipHoverGlide }
+                    ThemedToolTip {
+                        text: qsTr("With a karaoke accent, slide the pill from the previous word to the next over this time. 0 snaps")
+                        visible: tipHoverGlide.hovered
+                    }
+                }
+                ThemedNumberField {
+                    id: accentPillGlideField
+                    to: 2000
+                    unit: "ms"
+                    width: parent.width
+                    decimals: 0
+                    step: 10
+                    from: 0
+                    onEdited: v => inspector.setTextAccentHighlightKey("tweenMs", v)
+                }
             }
         }
     }

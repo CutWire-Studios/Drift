@@ -8,12 +8,12 @@ Item {
     property int clipDataRevision: 0
     property int transitionDataRevision: 0
 
-    readonly property var clipData: {
-        void clipDataRevision
+    readonly property clipView clipData: {
+        Reactive.dependsOn(clipDataRevision)
         return EditorState.selectedClipData
     }
-    readonly property bool hasSelection: !!clipData && Object.keys(clipData).length > 0
-    readonly property string clipKind: hasSelection ? (clipData.kind || "") : ""
+    readonly property bool hasSelection: clipData.id !== ""
+    readonly property string clipKind: hasSelection ? clipData.kind : ""
 
     readonly property int transitionEditTrack: EditorState.selectedTransitionTrack >= 0
                                                  ? EditorState.selectedTransitionTrack
@@ -21,15 +21,15 @@ Item {
     readonly property int transitionEditLeftClip: EditorState.selectedTransitionLeftClip >= 0
                                                     ? EditorState.selectedTransitionLeftClip
                                                     : EditorState.selectedClip
-    readonly property var activeTransition: {
-        void transitionDataRevision
+    readonly property transitionView activeTransition: {
+        Reactive.dependsOn(transitionDataRevision)
         const selected = EditorState.selectedTransitionData
-        if (selected && Object.keys(selected).length > 0)
+        if (selected.id !== "")
             return selected
         return EditorState.transitionBetweenClips(
                    root.transitionEditTrack, root.transitionEditLeftClip)
     }
-    readonly property bool hasActiveTransition: !!activeTransition && Object.keys(activeTransition).length > 0
+    readonly property bool hasActiveTransition: activeTransition.id !== ""
     readonly property bool canAddOutgoingTransition: {
         if (!root.hasSelection)
             return false
@@ -114,8 +114,8 @@ Item {
                                 : qsTr("Overlap transition. Drag another kind from Transitions to replace it."))
             : (Theme.touchInput ? qsTr("Transition to the next clip. Scrub across the cut to preview it.")
                                 : qsTr("Transition to the next clip. Move across the cut to preview it."))
-        const h = t.handles || {}
-        if (!t.overlapping && (h.out === false || h.in === false))
+        const h = t.handles
+        if (!t.overlapping && h.known && (!h.out || !h.in))
             line += " " + qsTr("One side has no media past the cut, so its sound fades through silence instead of crossfading.")
         return line.trim()
     }

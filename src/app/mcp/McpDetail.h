@@ -15,8 +15,9 @@
 
 #include "core/project/Project.h"
 #include "engine/audio/AudioMixer.h"
-#include "engine/audio/analysis/AudioOnsets.h"
+#include "engine/audio/analysis/RhythmAnalysis.h"
 #include "engine/ml/vision/detection/SceneDetect.h"
+#include "app/jobs/vision/SceneValues.h"
 
 #include <QVariant>
 #include <QVector>
@@ -117,24 +118,22 @@ inline bool findClipById(const drift::Project &project, const QString &clipId, i
     return false;
 }
 
-inline QVariantList sceneRowsFromAnalysis(const drift::SceneAnalysis &analysis)
+inline QList<drift::SceneRow> sceneRowsFromAnalysis(const drift::SceneAnalysis &analysis)
 {
-    QVariantList rows;
+    QList<drift::SceneRow> rows;
     rows.reserve(analysis.scenes.size());
     for (int i = 0; i < analysis.scenes.size(); ++i) {
         const drift::Scene &scene = analysis.scenes.at(i);
-        rows.append(QVariantMap{
-            {QStringLiteral("index"), i},
-            {QStringLiteral("sourceStart"), drift::usToSeconds(scene.sourceIn)},
-            {QStringLiteral("sourceEnd"), drift::usToSeconds(scene.sourceOut)},
-            {QStringLiteral("duration"), drift::usToSeconds(scene.duration())},
-            {QStringLiteral("thumbnailSeconds"), drift::usToSeconds(scene.thumbnailUs)},
-            {QStringLiteral("motion"), scene.motion},
-            {QStringLiteral("loudness"), scene.loudness},
-            {QStringLiteral("objects"), scene.objects},
-            {QStringLiteral("score"), scene.score},
-            {QStringLiteral("labels"), scene.labels},
-        });
+        rows.append({.index = i,
+                     .sourceStart = drift::usToSeconds(scene.sourceIn),
+                     .sourceEnd = drift::usToSeconds(scene.sourceOut),
+                     .duration = drift::usToSeconds(scene.duration()),
+                     .thumbnailSeconds = drift::usToSeconds(scene.thumbnailUs),
+                     .motion = scene.motion,
+                     .loudness = scene.loudness,
+                     .objects = scene.objects,
+                     .score = scene.score,
+                     .labels = scene.labels});
     }
     return rows;
 }
@@ -143,16 +142,16 @@ inline QVariantList sceneRowsFromAnalysis(const drift::SceneAnalysis &analysis)
 // in music, live above 4 kHz.
 inline constexpr int kBeatAnalysisRate = 22050;
 
-// Mixes [startUs, +durUs) down to mono at kBeatAnalysisRate and runs onset/tempo detection.
+// Mixes [startUs, +durUs) down to mono at kBeatAnalysisRate and runs the rhythm analysis.
 //
 // `snap` must be a copy the caller owns: this runs off the GUI thread and the mixer would
 // otherwise race the live project.
 //
-// The mix is pulled a window at a time rather than allocated whole. AudioOnsets needs the mono
+// The mix is pulled a window at a time rather than allocated whole. RhythmAnalysis needs the mono
 // buffer contiguous, so that one stays, but holding the interleaved stereo alongside it doubled
 // the peak for no reason — at the ten-minute ceiling MCP allows that is 106 MB of scratch to
 // produce 53 MB of mono.
-inline AudioBeatAnalysis runBeatAnalysis(const drift::Project &snap, drift::TimeUs startUs,
+inline RhythmMap runBeatAnalysis(const drift::Project &snap, drift::TimeUs startUs,
                                   drift::TimeUs durUs, double startSeconds)
 {
     const int frames =
@@ -176,7 +175,10 @@ inline AudioBeatAnalysis runBeatAnalysis(const drift::Project &snap, drift::Time
         done += want;
     }
 
-    return AudioOnsets::analyze(mono.constData(), frames, kBeatAnalysisRate, startSeconds);
+    return RhythmAnalysis::analyze({.mono = mono.constData(),
+                                    .frameCount = frames,
+                                    .sampleRate = kBeatAnalysisRate,
+                                    .startSeconds = startSeconds});
 }
 
 } // namespace drift::mcpdetail

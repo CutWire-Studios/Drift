@@ -8,6 +8,7 @@
 #include "include/core/SkBlendMode.h"
 #include "include/core/SkBlender.h"
 #include "include/core/SkPaint.h"
+#include "include/core/SkPath.h"
 #include "include/core/SkPathEffect.h"
 #include "include/core/SkRefCnt.h"
 
@@ -41,6 +42,14 @@ sk_sp<SkPathEffect> fillPathEffectFor(const TextShadingLayer &layer, double scal
 
 // The sketch seed in effect at `timeSec`: the layer's seed, advanced once per `sketchBoilFrames` frames.
 int effectiveSketchSeed(const TextShadingLayer &layer, double timeSec, double frameRate);
+
+// The union of `path` and itself translated by `sweep`: the solid a long shadow fills. Built from
+// the glyph's flattened edges, so costly enough to cache by the caller.
+SkPath sweptPath(const SkPath &path, SkVector sweep);
+// A long shadow's gradient on `paint`: the layer colour at the middle of `bounds` along `sweep`,
+// fading to extrudeColorEnd (its alpha lowered by extrudeFade) at the tail `sweep`'s length beyond the far edge.
+void applyLongShadowPaint(SkPaint &paint, const TextShadingLayer &layer, const SkRect &bounds, SkVector sweep,
+                          double alpha);
 
 // Wraps the layer's draws in a saveLayer when its opacity, blend, knockout, spread or blur asks
 // for one. Blur is left out for strokes and extrudes, which draw sharp. Every begin is matched by

@@ -56,6 +56,15 @@ QMatrix4x4 modelClipWorld(const QRectF &rect, double rotation, const ClipPose3d 
                           const QVector3D &aabbMin, const QVector3D &aabbMax, const QSizeF &canvas,
                           double scale = 1.0, double scaleZ = 1.0);
 
+// The placement of an extruded text block (ModelPlacement::TextBlock), in the same space and with
+// the same turns as modelClipWorld. The mesh is in render px, so nothing is fitted: one mesh px is
+// one world px, its origin is the rect's top-left corner and its front face lies at `pose.positionZ`.
+// The model's own normalisation (the rig's restCentre / restInvScale, which the palette rows apply)
+// is undone, so a row with an identity motion leaves the glyphs where the 2D layout put them.
+// `scale` resizes the block about the rect's centre, as the text animation's block scale does.
+QMatrix4x4 textClipWorld(const QRectF &rect, double rotation, const ClipPose3d &pose,
+                         const QVector3D &restCentre, float restInvScale, double scale = 1.0);
+
 // The size a model's bounding box front face gets when the largest rest extent spans `span` px.
 QSizeF modelClipFaceSize(const QVector3D &aabbMin, const QVector3D &aabbMax, double span);
 

@@ -1,12 +1,16 @@
 #pragma once
 
+#include "core/base/Expected.h"
 #include "core/project/BinFolder.h"
 #include "core/project/media/MediaAsset.h"
+#include "core/project/RhythmMap.h"
 #include "core/project/Transcript.h"
 #include "core/project/Track.h"
+#include "core/text/TextShading.h"
 #include "core/base/Time.h"
 
 #include <QColor>
+#include <QtCore/qobjectdefs.h>
 #include <QDateTime>
 #include <QHash>
 #include <QJsonObject>
@@ -15,16 +19,29 @@
 #include <QStringList>
 
 #include <initializer_list>
+#include <optional>
 
 namespace drift {
 
+// QML and MCP read a bookmark as {seconds, label, color}, with color "" when unset.
 struct Bookmark
 {
+    Q_GADGET
+    Q_PROPERTY(double seconds READ seconds FINAL)
+    Q_PROPERTY(QString label MEMBER label FINAL)
+    Q_PROPERTY(QString color READ colorName FINAL)
+public:
     TimeUs timeUs = 0;
     QString label;
     // Empty/invalid means the theme's own marker colour. Set, it tints this one flag, so a
     // timeline can be read in sections at a glance rather than as one undifferentiated row.
     QColor color;
+
+    double seconds() const { return usToSeconds(timeUs); }
+    // Empty when unset: the marker falls back to the theme colour rather than carrying a
+    // resolved one, so a theme change recolours every uncoloured flag with it.
+    QString colorName() const { return color.isValid() ? color.name() : QString(); }
+    bool operator==(const Bookmark &) const = default;
 };
 
 // How the canvas area behind/around clips is filled.
@@ -32,9 +49,13 @@ enum class BackgroundKind { Color, Blur, Transparent };
 
 struct Background
 {
+    static constexpr int minBlurScalePercent = 100;
+    static constexpr int maxBlurScalePercent = 400;
+
     BackgroundKind kind = BackgroundKind::Color;
     QColor color = Qt::black;    // used when kind == Color
     double blurStrength = 20.0;  // px blur radius; used when kind == Blur
+    int blurScalePercent = minBlurScalePercent;
 };
 
 inline QString backgroundKindToString(BackgroundKind kind)
@@ -134,11 +155,47 @@ struct Sequence
     TrackList tracks;
 };
 
+struct LegacyCarry;
+
+// One asset in a project document, with its transcript beside it when a save keeps transcripts.
+struct SavedAsset
+{
+    MediaAsset asset;
+    TranscriptPtr transcript;
+};
+
+// The `project` object of a save file. `version` lives on the save root, not here.
+struct ProjectDoc
+{
+    QList<SavedAsset> assets;
+    QString author;
+    Background background;
+    QList<BinFolder> binFolders;
+    QList<Bookmark> bookmarks;
+    QString beatSourceClipId;
+    QDateTime createdAt;
+    QString description;
+    int fps = 30;
+    int height = 1080;
+    QString id;
+    QDateTime modifiedAt;
+    QStringList openSequenceTabs;
+    QString projectName = QStringLiteral("Untitled Project");
+    int sampleRate = 48000;
+    QList<Sequence> sequences;
+    QString teleprompterScript;
+    QList<SourceRhythm> rhythm;
+    QList<Track> tracks;
+    int width = 1920;
+    std::optional<TimeUs> workAreaInUs;
+    std::optional<TimeUs> workAreaOutUs;
+};
+
 // Root project document: tracks, assets, output settings.
 class Project
 {
 public:
-    static constexpr int kCurrentVersion = 35;
+    static constexpr int kCurrentVersion = 57;
 
     Project() { resetToDefaultTimeline(); }
 
@@ -239,6 +296,17 @@ public:
     const QHash<QString, BinFolder> &binFolders() const { return m_binFoldersById; }
     QHash<QString, BinFolder> &binFolders() { return m_binFoldersById; }
 
+    // Rhythm maps by media file, with the user's corrections. Part of the undoable state: a
+    // correction is one undo step. The id of the clip the user picked to drive the beat grid, empty
+    // for automatic.
+    const QList<SourceRhythm> &rhythm() const { return m_rhythm; }
+    QList<SourceRhythm> &rhythm() { return m_rhythm; }
+    const SourceRhythm *rhythmForPath(const QString &path) const;
+    // For a write: detaches the list first, so an undo snapshot taken before it is left alone.
+    SourceRhythm *editableRhythmForPath(const QString &path);
+    QString beatSourceClipId() const { return m_beatSourceClipId; }
+    void setBeatSourceClipId(const QString &id) { m_beatSourceClipId = id; }
+
     const QList<Bookmark> &bookmarks() const { return m_bookmarks; }
     QList<Bookmark> &bookmarks() { return m_bookmarks; }
 
@@ -255,7 +323,12 @@ public:
     bool hasWorkArea() const { return m_workAreaInUs >= 0 && m_workAreaOutUs > m_workAreaInUs; }
 
     const Background &background() const { return m_background; }
-    void setBackground(const Background &background) { m_background = background; }
+    void setBackground(const Background &background)
+    {
+        m_background = background;
+        m_background.blurScalePercent = qBound(Background::minBlurScalePercent, background.blurScalePercent,
+                                               Background::maxBlurScalePercent);
+    }
 
     void resetToDefaultTimeline();
     TimeUs durationUs() const;
@@ -277,6 +350,8 @@ public:
     QString addAsset(MediaAsset asset);
     MediaAsset *asset(const QString &id);
     const MediaAsset *asset(const QString &id) const;
+    // The file a text video fill plays: its bin asset's, else the texture's own path.
+    QString textureSourcePath(const TextTexture &texture) const;
     int assetIndex(const QString &id) const;
     QString assetIdAt(int index) const;
 
@@ -294,14 +369,29 @@ public:
     int binFolderIndex(const QString &id) const;
     QString binFolderIdAt(int index) const;
 
-    static Project fromJson(const QJsonObject &object, QString *errorOut = nullptr);
+    [[nodiscard]] static Expected<Project> fromJson(const QJsonObject &object);
     QJsonObject toJson(bool includeTranscripts = true) const;
+    // The project object of a save. Transcripts are left out of undo snapshots and content hashes.
+    ProjectDoc toDoc(bool includeTranscripts = true) const;
+    // `fromVersion` is the save's version before it was rewritten to the current shape. `carry`
+    // holds legacy clip keys that only a struct migration reads.
+    [[nodiscard]] static Expected<Project> fromDoc(ProjectDoc doc, int fromVersion, const LegacyCarry *carry = nullptr);
     // Compact JSON of toJson(false); SHA-256 hex of those bytes. Undo history and on-disk
     // history snapshots share this so a file named <hash>.json hashes back to <hash>.
     // Transcripts are left out: they are not undoable state, and hashing hundreds of KB of
     // words on every edit would be wasted work.
     QByteArray toCompactJson() const;
     QString contentHash() const;
+
+    // Roughly what a copy of this project occupies, in bytes, for the undo history's memory
+    // budget (AppController::trimUndoHistory). It counts the containers that dominate a
+    // snapshot — clips, cues, cue words, keyframes, effect parameters, assets — and absorbs
+    // each clip's scalar members into a flat per-clip cost, so a field added later only
+    // undercounts slightly. toCompactJson().size() would be exact but costs ~90 ms on a
+    // project of 2000 captioned cues, which is the same reason contentHash() is lazy, and a
+    // budget only has to tell a megabyte from a gigabyte. Shared transcripts are left out:
+    // snapshots point at the same Transcript rather than copying it.
+    qint64 estimatedBytes() const;
 
 private:
     QString m_name = QStringLiteral("Untitled Project");
@@ -323,6 +413,8 @@ private:
     QString m_activeSequenceId;
     QStringList m_openSequenceTabs;
     QList<Bookmark> m_bookmarks;
+    QList<SourceRhythm> m_rhythm;
+    QString m_beatSourceClipId;
     TimeUs m_workAreaInUs = -1;
     TimeUs m_workAreaOutUs = -1;
     Background m_background;

@@ -102,20 +102,17 @@ bool readTemplate(const QByteArray &templateJson, TemplateSpec *spec, QList<Prob
     return ok;
 }
 
-QJsonArray templateRows(const FolderContents &folder, const TemplateSpec &spec, const QByteArray &dataOverride,
-                        const QString &dataName, QString *error)
+Expected<QJsonArray> templateRows(const FolderContents &folder, const TemplateSpec &spec,
+                                  const QByteArray &dataOverride, const QString &dataName)
 {
     if (!dataOverride.isEmpty())
-        return parseDataRows(dataName, dataOverride, error);
+        return parseDataRows(dataName, dataOverride);
     if (spec.dataFile.isEmpty())
-        return {};
+        return QJsonArray();
     const QString key = QDir::cleanPath(spec.dataFile);
-    if (!folder.data.contains(key)) {
-        if (error)
-            *error = QStringLiteral("data file %1 not found").arg(spec.dataFile);
-        return {};
-    }
-    return parseDataRows(spec.dataFile, folder.data.value(key), error);
+    if (!folder.data.contains(key))
+        return std::unexpected(QStringLiteral("data file %1 not found").arg(spec.dataFile));
+    return parseDataRows(spec.dataFile, folder.data.value(key));
 }
 
 QJsonObject resolveParams(const FolderContents &folder, const TemplateSpec &spec, const QJsonObject &row,

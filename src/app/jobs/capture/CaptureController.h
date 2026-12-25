@@ -1,7 +1,9 @@
 #pragma once
 
+#include "engine/capture/CaptureDevices.h"
 #include "engine/capture/CaptureRequest.h"
 
+#include <QRectF>
 #include <QObject>
 #include <QString>
 #include <QVariantList>
@@ -22,9 +24,13 @@ class AppController;
 class CaptureController : public QObject
 {
     Q_OBJECT
-    Q_PROPERTY(bool recording READ recording NOTIFY recordingChanged)
-    Q_PROPERTY(double recordedSeconds READ recordedSeconds NOTIFY recordedSecondsChanged)
-    Q_PROPERTY(QString status READ status NOTIFY statusChanged)
+    Q_PROPERTY(bool recording READ recording NOTIFY recordingChanged FINAL)
+    Q_PROPERTY(double recordedSeconds READ recordedSeconds NOTIFY recordedSecondsChanged FINAL)
+    Q_PROPERTY(QString status READ status NOTIFY statusChanged FINAL)
+    // The cameras as of the last scan. Listing them blocks (each device is opened or bound), so a
+    // worker does it: at startup and on refreshCameras().
+    Q_PROPERTY(QList<drift::CameraDevice> cameras READ cameras NOTIFY camerasChanged FINAL)
+    Q_PROPERTY(bool cameraAvailable READ cameraAvailable NOTIFY camerasChanged FINAL)
 
 public:
     explicit CaptureController(AppController *app, QObject *parent = nullptr);
@@ -38,15 +44,18 @@ public:
     // — a Linux build without PipeWire, a Wayland session with no portal, or a platform whose
     // backend is not written yet — and the UI must hide the button rather than offer it.
     Q_INVOKABLE bool screenAvailable() const;
-    Q_INVOKABLE bool cameraAvailable() const;
+    bool cameraAvailable() const;
 
     // True when the platform shows its own share picker and ignores any screen the app nominated.
     // A UI that offered its own screen list here would make the user choose twice and honour only
     // the second answer, so it must show one "Choose what to share…" action instead.
     Q_INVOKABLE bool platformChoosesScreen() const;
 
-    Q_INVOKABLE QVariantList cameras() const;
-    Q_INVOKABLE QVariantList audioInputs() const;
+    QList<drift::CameraDevice> cameras() const;
+    // Rescans on a worker; `cameras` updates when it finishes. A call during a scan runs one more
+    // afterwards, so a camera plugged in meanwhile is not missed.
+    Q_INVOKABLE void refreshCameras();
+    Q_INVOKABLE QList<drift::AudioInputDevice> audioInputs() const;
     // The audio input that records the computer's own sound through Qt's device list, or empty
     // when it lists none — which is the usual answer, since Qt hides monitor sources. Prefer
     // systemAudioAvailable(), which goes to the platform directly.
@@ -63,8 +72,14 @@ public:
     // exclusive, not mixable: the file carries one audio track, and two capture devices run on
     // independent clocks that would have to be resampled against each other to stay in step. Use
     // the existing voiceover recording for a commentary over a recording with system sound.
+    //
+    // `region` crops the result, normalized to the recorded frame (0..1, top-left origin). An
+    // empty rect records the whole thing. The crop is applied to the imported asset rather than
+    // burnt in, so the user can still adjust or remove it — and it has to work that way on
+    // Wayland regardless: the compositor's own picker decides what gets shared, so Drift cannot
+    // ask for a rectangle of a screen it has not been given yet.
     Q_INVOKABLE bool recordScreen(const QString &audioInputId = QString(), int fps = 30,
-                                  bool systemAudio = false);
+                                  bool systemAudio = false, const QRectF &region = QRectF());
     Q_INVOKABLE bool recordCamera(const QString &cameraId = QString(),
                                   const QString &audioInputId = QString(), int fps = 30,
                                   bool systemAudio = false);
@@ -91,6 +106,7 @@ signals:
     void recordingChanged();
     void recordedSecondsChanged();
     void statusChanged();
+    void camerasChanged();
     // The file is written and has been handed to the bin.
     void finished(const QString &path);
     void failed(const QString &message);

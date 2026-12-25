@@ -46,10 +46,10 @@ HistogramData computeHistogram(const QImage &frame)
     for (int row = 0; row < img.height(); ++row) {
         const QRgb *px = reinterpret_cast<const QRgb *>(img.constScanLine(row));
         for (int x = 0; x < img.width(); ++x) {
-            h.r[qRed(px[x])]++;
-            h.g[qGreen(px[x])]++;
-            h.b[qBlue(px[x])]++;
-            h.y[lumaOf(px[x])]++;
+            h.r[static_cast<std::size_t>(qRed(px[x]))]++;
+            h.g[static_cast<std::size_t>(qGreen(px[x]))]++;
+            h.b[static_cast<std::size_t>(qBlue(px[x]))]++;
+            h.y[static_cast<std::size_t>(lumaOf(px[x]))]++;
         }
     }
     return h;
@@ -61,7 +61,7 @@ QImage renderHistogram(const HistogramData &data, QSize size)
 
     // The ends are where clipped pixels pile up; leaving them out keeps the rest readable.
     quint32 peak = 1;
-    for (int i = 1; i < 255; ++i) {
+    for (std::size_t i = 1; i < 255; ++i) {
         peak = std::max({peak, data.r[i], data.g[i], data.b[i], data.y[i]});
     }
 
@@ -71,7 +71,7 @@ QImage renderHistogram(const HistogramData &data, QSize size)
         QPolygonF poly;
         poly << QPointF(0, h);
         for (int x = 0; x < w; ++x) {
-            const double v = std::min(1.0, double(bins[x * 256 / w]) / peak);
+            const double v = std::min(1.0, double(bins[static_cast<std::size_t>(x * 256 / w)]) / peak);
             poly << QPointF(x, h - v * h);
         }
         poly << QPointF(w - 1, h);
@@ -108,25 +108,27 @@ QImage renderWaveform(const QImage &frame, bool parade, QSize size)
     const int cols = parade ? third : w;
 
     // Source column -> waveform column, and value -> row (0 at the bottom).
-    std::vector<int> colOf(std::max(1, img.width()));
+    std::vector<int> colOf(static_cast<std::size_t>(std::max(1, img.width())));
     for (int x = 0; x < img.width(); ++x)
-        colOf[x] = std::min(cols - 1, x * cols / img.width());
+        colOf[static_cast<std::size_t>(x)] = std::min(cols - 1, x * cols / img.width());
     std::array<int, 256> rowOf{};
-    for (int v = 0; v < 256; ++v)
-        rowOf[v] = qRound((h - 1) * (1.0 - v / 255.0));
+    for (std::size_t v = 0; v < 256; ++v)
+        rowOf[v] = qRound((h - 1) * (1.0 - static_cast<double>(v) / 255.0));
 
-    std::vector<float> counts(size_t(w) * h, 0.f);
+    std::vector<float> counts(size_t(w) * size_t(h), 0.f);
     for (int sy = 0; sy < img.height(); ++sy) {
         const QRgb *px = reinterpret_cast<const QRgb *>(img.constScanLine(sy));
         for (int sx = 0; sx < img.width(); ++sx) {
             if (parade) {
                 const int values[3] = {qRed(px[sx]), qGreen(px[sx]), qBlue(px[sx])};
                 for (int c = 0; c < 3; ++c) {
-                    const int col = std::min(w - 1, c * third + colOf[sx]);
-                    counts[size_t(rowOf[values[c]]) * w + col] += 1.f;
+                    const int col = std::min(w - 1, c * third + colOf[static_cast<std::size_t>(sx)]);
+                    counts[size_t(rowOf[static_cast<std::size_t>(values[c])]) * size_t(w)
+                           + static_cast<std::size_t>(col)] += 1.f;
                 }
             } else {
-                counts[size_t(rowOf[lumaOf(px[sx])]) * w + colOf[sx]] += 1.f;
+                counts[size_t(rowOf[static_cast<std::size_t>(lumaOf(px[sx]))]) * size_t(w)
+                       + static_cast<std::size_t>(colOf[static_cast<std::size_t>(sx)])] += 1.f;
             }
         }
     }
@@ -139,7 +141,7 @@ QImage renderWaveform(const QImage &frame, bool parade, QSize size)
     QImage out = blankImage(size);
     for (int row = 0; row < h; ++row) {
         for (int col = 0; col < w; ++col) {
-            const float c = counts[size_t(row) * w + col];
+            const float c = counts[size_t(row) * size_t(w) + size_t(col)];
             if (c <= 0.f)
                 continue;
             const float intensity = std::log1p(c) / logPeak;
@@ -177,7 +179,7 @@ QImage renderVectorscope(const QImage &frame, QSize size)
     // Map Cb/Cr in [-0.5, 0.5] onto the square, with Cr pointing up.
     auto binOf = [&](double v) { return std::clamp(int(std::floor((v + 0.5) * side)), 0, side - 1); };
 
-    const size_t bins = size_t(side) * side;
+    const size_t bins = size_t(side) * size_t(side);
     std::vector<float> count(bins, 0.f);
     std::vector<float> sum(bins * 3, 0.f);
     for (int sy = 0; sy < img.height(); ++sy) {
@@ -189,7 +191,7 @@ QImage renderVectorscope(const QImage &frame, QSize size)
             const QPointF c = chromaOf(r, g, b);
             const int bx = binOf(c.x());
             const int by = side - 1 - binOf(c.y());
-            const size_t i = size_t(by) * side + bx;
+            const size_t i = size_t(by) * size_t(side) + size_t(bx);
             count[i] += 1.f;
             sum[i * 3] += float(r);
             sum[i * 3 + 1] += float(g);
@@ -205,7 +207,7 @@ QImage renderVectorscope(const QImage &frame, QSize size)
     QImage out = blankImage(size);
     for (int by = 0; by < side; ++by) {
         for (int bx = 0; bx < side; ++bx) {
-            const size_t i = size_t(by) * side + bx;
+            const size_t i = size_t(by) * size_t(side) + size_t(bx);
             if (count[i] <= 0.f)
                 continue;
             const float n = count[i];

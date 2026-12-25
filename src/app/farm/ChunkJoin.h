@@ -1,5 +1,7 @@
 #pragma once
 
+#include "core/base/Expected.h"
+
 #include <QString>
 #include <QStringList>
 
@@ -9,7 +11,8 @@ namespace drift::farm {
 // into `output` by copying packets, so nothing is re-encoded. `chunkFrames[i]` is how many frames
 // chunk i holds; its packets are shifted to start where the previous chunk's frames end. Chunk
 // files may carry their own (silent) audio; it is ignored. `audioFile` may be empty.
-bool joinChunks(const QStringList &chunks, const QList<qint64> &chunkFrames, int fpsNum, int fpsDen,
-                const QString &audioFile, const QString &output, QString *error);
+[[nodiscard]] Expected<> joinChunks(const QStringList &chunks, const QList<qint64> &chunkFrames,
+                                    int fpsNum, int fpsDen, const QString &audioFile,
+                                    const QString &output);
 
 } // namespace drift::farm

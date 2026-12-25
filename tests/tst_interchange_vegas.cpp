@@ -166,17 +166,15 @@ void TestInterchangeVegas::detectsVegasProject()
 
 void TestInterchangeVegas::invalidDataFailsGracefully()
 {
-    QString err;
-    const auto result = drift::vegas::readProjectData(QByteArray("random truncated junk"), QString(), &err);
+    const auto result = drift::vegas::readProjectData(QByteArray("random truncated junk"), QString());
     QVERIFY(!result.has_value());
-    QVERIFY(!err.isEmpty());
+    QVERIFY(!result.error().isEmpty());
 }
 
 void TestInterchangeVegas::readsFixtureVegasProject()
 {
-    QString error;
-    const auto optProj = drift::vegas::readProject(QStringLiteral(DRIFT_TEST_DATA_DIR "/sample.veg"), &error);
-    QVERIFY2(optProj.has_value(), qPrintable(error));
+    const auto optProj = drift::vegas::readProject(QStringLiteral(DRIFT_TEST_DATA_DIR "/sample.veg"));
+    QVERIFY2(optProj.has_value(), optProj ? "" : qPrintable(optProj.error()));
 
     const drift::Project &proj = *optProj;
     QCOMPARE(proj.tracks().size(), 5);
@@ -224,9 +222,8 @@ void TestInterchangeVegas::detectsCrossfadesAndTransitions()
 {
     const QByteArray data = makeProject({}, makeEvent(0, 30000000) + makeEvent(20000000, 30000000));
 
-    QString err;
-    const auto optProj = drift::vegas::readProjectData(data, QString(), &err);
-    QVERIFY2(optProj.has_value(), qPrintable(err));
+    const auto optProj = drift::vegas::readProjectData(data, QString());
+    QVERIFY2(optProj.has_value(), optProj ? "" : qPrintable(optProj.error()));
     const drift::Project &proj = *optProj;
 
     QCOMPARE(proj.tracks().size(), 1);
@@ -260,9 +257,8 @@ void TestInterchangeVegas::readsTimelineMarkers()
     marker.append(QByteArray(8 - marker.size() % 8, 0));
 
     const QByteArray data = makeProject(makeList(kTypeMarkerList, marker), makeEvent(0, 30000000));
-    QString err;
-    const auto optProj = drift::vegas::readProjectData(data, QString(), &err);
-    QVERIFY2(optProj.has_value(), qPrintable(err));
+    const auto optProj = drift::vegas::readProjectData(data, QString());
+    QVERIFY2(optProj.has_value(), optProj ? "" : qPrintable(optProj.error()));
     QCOMPARE(optProj->bookmarks().size(), 1);
     QCOMPARE(optProj->bookmarks()[0].timeUs, 5000000);
     QCOMPARE(optProj->bookmarks()[0].label, name);
@@ -286,7 +282,7 @@ void TestInterchangeVegas::absurdChunkSizesFailCleanly()
         std::memcpy(&size, fixture.constData() + pos + 16, 8);
         QByteArray copy = fixture;
         patchU64(copy, pos + 16, absurd);
-        drift::vegas::readProjectData(copy);
+        (void)drift::vegas::readProjectData(copy);
         ++patched;
         if (size < 24 || size > quint64(fixture.size() - pos))
             break;
@@ -294,11 +290,44 @@ void TestInterchangeVegas::absurdChunkSizesFailCleanly()
     }
     QVERIFY(patched > 3);
 
-    // Nested chunk headers too: each 8-byte aligned slot that looks like a size field.
-    for (qsizetype off = 56; off + 8 <= fixture.size(); off += off < 16384 ? 8 : 4096) {
-        QByteArray copy = fixture;
+    // Nested chunk headers too: walk every LIST chunk recursively and corrupt each unique
+    // (guid, listType, depth) chunk size field, plus a coarse sweep across the rest of the file.
+    QSet<QByteArray> seenKeys;
+    QList<qsizetype> nestedSizeOffsets;
+    const auto collectNested = [&](auto &&self, qsizetype start, qsizetype end, int depth) -> void {
+        qsizetype cur = start;
+        while (cur + 24 <= end) {
+            quint64 sz = 0;
+            std::memcpy(&sz, fixture.constData() + cur + 16, 8);
+            const bool isList = std::memcmp(fixture.constData() + cur, kW64List, 16) == 0 && sz >= 40;
+            QByteArray key(fixture.constData() + cur, 16);
+            if (isList)
+                key.append(fixture.constData() + cur + 24, 16);
+            key.append(char(depth));
+            if (!seenKeys.contains(key)) {
+                seenKeys.insert(key);
+                nestedSizeOffsets.append(cur + 16);
+            }
+            if (sz < 24 || sz > quint64(end - cur))
+                break;
+            if (isList)
+                self(self, cur + 40, cur + qsizetype(sz), depth + 1);
+            cur += qsizetype((sz + 7) & ~quint64(7));
+        }
+    };
+    collectNested(collectNested, 40, fixture.size(), 0);
+    QVERIFY(nestedSizeOffsets.size() > patched);
+
+    QByteArray copy = fixture;
+    for (qsizetype off : nestedSizeOffsets) {
         patchU64(copy, off, absurd);
-        drift::vegas::readProjectData(copy);
+        (void)drift::vegas::readProjectData(copy);
+        std::memcpy(copy.data() + off, fixture.constData() + off, 8);
+    }
+    for (qsizetype off = 56; off + 8 <= fixture.size(); off += 4096) {
+        patchU64(copy, off, absurd);
+        (void)drift::vegas::readProjectData(copy);
+        std::memcpy(copy.data() + off, fixture.constData() + off, 8);
     }
 }
 
@@ -311,9 +340,8 @@ void TestInterchangeVegas::absurdEventCountFailsCleanly()
     const QByteArray groups = makeList(kTypeEventGroupList, makeChunk(kChunkEventGroup, group));
 
     const QByteArray data = makeProject(groups, makeEvent(0, 10000000));
-    QString err;
-    const auto optProj = drift::vegas::readProjectData(data, QString(), &err);
-    QVERIFY2(optProj.has_value(), qPrintable(err));
+    const auto optProj = drift::vegas::readProjectData(data, QString());
+    QVERIFY2(optProj.has_value(), optProj ? "" : qPrintable(optProj.error()));
     QCOMPARE(optProj->tracks()[0].clips.size(), 1);
 }
 
@@ -322,17 +350,16 @@ void TestInterchangeVegas::truncatedProjectFailsCleanly()
     const QByteArray fixture = readFixture();
     QVERIFY(!fixture.isEmpty());
     for (qsizetype len = 0; len < fixture.size(); len += 4099)
-        drift::vegas::readProjectData(fixture.left(len));
+        (void)drift::vegas::readProjectData(fixture.left(len));
     for (qsizetype len = fixture.size() - 40; len < fixture.size(); ++len)
-        drift::vegas::readProjectData(fixture.left(len));
+        (void)drift::vegas::readProjectData(fixture.left(len));
 }
 
 void TestInterchangeVegas::absurdTickValuesAreClamped()
 {
     const QByteArray data = makeProject({}, makeEvent(0xFFFFFFFFFFFFFFFFULL, 0xFFFFFFFFFFFFFFF0ULL));
-    QString err;
-    const auto optProj = drift::vegas::readProjectData(data, QString(), &err);
-    QVERIFY2(optProj.has_value(), qPrintable(err));
+    const auto optProj = drift::vegas::readProjectData(data, QString());
+    QVERIFY2(optProj.has_value(), optProj ? "" : qPrintable(optProj.error()));
     QCOMPARE(optProj->tracks()[0].clips.size(), 1);
     const drift::Clip &clip = optProj->tracks()[0].clips[0];
     QVERIFY(clip.timelineStart >= 0 && clip.timelineStart < Q_INT64_C(1) << 50);
@@ -342,9 +369,8 @@ void TestInterchangeVegas::absurdTickValuesAreClamped()
 
 void TestInterchangeVegas::missingMediaKeepsStoredPath()
 {
-    QString error;
-    const auto optProj = drift::vegas::readProject(QStringLiteral(DRIFT_TEST_DATA_DIR "/sample.veg"), &error);
-    QVERIFY2(optProj.has_value(), qPrintable(error));
+    const auto optProj = drift::vegas::readProject(QStringLiteral(DRIFT_TEST_DATA_DIR "/sample.veg"));
+    QVERIFY2(optProj.has_value(), optProj ? "" : qPrintable(optProj.error()));
     for (const drift::MediaAsset &asset : optProj->assets()) {
         if (asset.kind == drift::MediaKind::Composite)
             continue;
@@ -369,10 +395,9 @@ void TestInterchangeVegas::nestedProjectIsParsedOncePerImport()
                                                          + makeMediaEntry(2, QStringLiteral("D:\\Other\\inner.veg")));
     write(QStringLiteral("outer.veg"), makeProject(pool, makeEvent(0, 10000000, 1) + makeEvent(10000000, 10000000, 2)));
 
-    QString err;
     drift::interchange::InterchangeReport report;
-    const auto optProj = drift::vegas::readProject(dir.filePath(QStringLiteral("outer.veg")), &err, &report);
-    QVERIFY2(optProj.has_value(), qPrintable(err));
+    const auto optProj = drift::vegas::readProject(dir.filePath(QStringLiteral("outer.veg")), &report);
+    QVERIFY2(optProj.has_value(), optProj ? "" : qPrintable(optProj.error()));
     QCOMPARE(report.droppedCount(), 0);
     QCOMPARE(optProj->sequenceIds().size(), 1);
     const auto &clips = optProj->tracks()[0].clips;
@@ -392,10 +417,9 @@ void TestInterchangeVegas::selfReferencingProjectIsCounted()
     file.write(makeProject(pool, makeEvent(0, 10000000, 1)));
     file.close();
 
-    QString err;
     drift::interchange::InterchangeReport report;
-    const auto optProj = drift::vegas::readProject(file.fileName(), &err, &report);
-    QVERIFY2(optProj.has_value(), qPrintable(err));
+    const auto optProj = drift::vegas::readProject(file.fileName(), &report);
+    QVERIFY2(optProj.has_value(), optProj ? "" : qPrintable(optProj.error()));
     QCOMPARE(report.droppedCount(), 1);
     QVERIFY(optProj->sequenceIds().isEmpty());
 }

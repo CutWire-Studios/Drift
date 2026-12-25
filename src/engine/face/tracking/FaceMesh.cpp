@@ -107,9 +107,9 @@ double headScale(const FaceAnchors &face)
 void accumulateNormals(const QVector<QVector3D> &positions, const QVector<uint32_t> &indices,
                        QVector<QVector3D> *outNormals)
 {
-    const int n = positions.size();
+    const qsizetype n = positions.size();
     outNormals->fill(QVector3D(), n);
-    const int triCount = indices.size() / 3;
+    const qsizetype triCount = indices.size() / 3;
     for (int t = 0; t < triCount; ++t) {
         const uint32_t i0 = indices[t * 3 + 0];
         const uint32_t i1 = indices[t * 3 + 1];
@@ -237,13 +237,13 @@ void kRing(const QVector<QVector<int>> &adj, const QVector<int> &seeds, const QV
 // 1 = upper lip only, 2 = lower lip only, 0 = neither or both (mouth corners).
 QVector<char> lipTags(const FaceMeshRest &rest)
 {
-    const int n = rest.positions.size();
+    const qsizetype n = rest.positions.size();
     QVector<char> tags(n, 0);
     if (n == 0 || rest.indices.size() < 3)
         return tags;
 
     QVector<QVector<int>> adj(n);
-    const int triCount = rest.indices.size() / 3;
+    const qsizetype triCount = rest.indices.size() / 3;
     for (int t = 0; t < triCount; ++t) {
         const int i0 = int(rest.indices[t * 3 + 0]);
         const int i1 = int(rest.indices[t * 3 + 1]);
@@ -457,7 +457,7 @@ void warpFaceMesh(const FaceMeshRest &rest, const FaceAnchors &face,
     if (!outPositions || !outNormals)
         return;
 
-    const int n = rest.positions.size();
+    const qsizetype n = rest.positions.size();
     outPositions->resize(n);
     outNormals->resize(n);
     if (n == 0)
@@ -512,7 +512,7 @@ void warpFaceMesh(const FaceMeshRest &rest, const FaceAnchors &face,
         handleDisp[j] = handleTarget[j] - handleRest[j];
     }
 
-    const int nh = handleRest.size();
+    const qsizetype nh = handleRest.size();
     const QVector<char> lip = lipTags(rest);
     for (int i = 0; i < n; ++i) {
         const QVector3D p = rest.positions[i] * simScale;

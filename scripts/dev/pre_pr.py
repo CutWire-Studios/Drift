@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Mechanical pre-PR checks for the commits on this branch (BASE...HEAD).
 
-Checks commit style, generated files, preview fixtures, colour literals, JS state in QML, effect
-files and files that must not change. Prints a PASS/WARN/FAIL checklist; exits 1 on any FAIL.
+Checks commit style, generated files, preview fixtures, colour literals, JS state in QML, scene
+template thumbnails, effect files and files that must not change. Prints a PASS/WARN/FAIL checklist; exits 1 on any FAIL.
 It does not run the tests: use ctest for that (see AGENTS.md, "Build and test").
 """
 
@@ -82,15 +82,19 @@ def check_theme_tokens() -> tuple[str, list[str]]:
     spec = importlib.util.spec_from_file_location("gen_theme_tokens", ROOT / "scripts" / "gen-theme-tokens.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    current = ROOT / "docs" / "theming-tokens.md"
+    docs, cpp_dir = module.OUT_PATH, module.CPP_DIR
+    stale = []
     with tempfile.TemporaryDirectory() as tmp:
-        module.OUT_PATH = Path(tmp) / "theming-tokens.md"
+        module.OUT_PATH = Path(tmp) / docs.name
+        module.CPP_DIR = Path(tmp) / "cpp"
+        module.CPP_DIR.mkdir()
         with contextlib.redirect_stdout(io.StringIO()):
             module.main()
-        fresh = module.OUT_PATH.read_text(encoding="utf-8")
-    if current.read_text(encoding="utf-8") != fresh:
-        return "FAIL", ["docs/theming-tokens.md is stale (run python3 scripts/gen-theme-tokens.py)"]
-    return "PASS", []
+        fresh = [(module.OUT_PATH, docs)] + [(f, cpp_dir / f.name) for f in sorted(module.CPP_DIR.iterdir())]
+        for generated, current in fresh:
+            if not current.exists() or current.read_text(encoding="utf-8") != generated.read_text(encoding="utf-8"):
+                stale.append(f"{current.relative_to(ROOT)} is stale (run python3 scripts/gen-theme-tokens.py)")
+    return ("FAIL", stale) if stale else ("PASS", [])
 
 
 def added_lines(base: str, pathspec: str) -> list[tuple[str, str]]:
@@ -146,6 +150,11 @@ def main() -> int:
 
     js_state = [f"{p}: {t.strip()}" for p, t in qml_added if JS_STATE.search(t)]
     checks.append(("no arrays/objects held in QML property var", "WARN" if js_state else "PASS", js_state))
+
+    stale = [f for f in touched if f.startswith("scene-templates/") and f.endswith("/scene.json")
+             and f.replace("scene.json", "thumbnail.webp") not in touched]
+    checks.append(("scene template thumbnails", "WARN" if stale else "PASS",
+                   [f"{f}: thumbnail.webp did not change (run build/tools/scenethumbs --templates scene-templates)" for f in stale]))
 
     effects = sorted({f for f in added if f.startswith(EFFECT_DIRS)})
     checks.append(("effect files", "WARN" if effects else "PASS",

@@ -106,7 +106,7 @@ void ReverseProxyCache::insert(const QString &sourcePath, TimeUs coverInUs, Time
     QList<Entry> &list = m_entries[info.absoluteFilePath()];
     // A new render supersedes any older one it fully covers — keeping both would leave a large
     // file on disk that lookup can never prefer.
-    for (int i = list.size() - 1; i >= 0; --i) {
+    for (qsizetype i = list.size() - 1; i >= 0; --i) {
         const Entry &old = list.at(i);
         if (old.sourceMtimeMs != entry.sourceMtimeMs || old.sourceSize != entry.sourceSize
             || (!old.preview && entry.coverInUs <= old.coverInUs
@@ -162,7 +162,7 @@ void ReverseProxyCache::insertPreview(const QString &sourcePath, int shortSide,
     QList<Entry> &list = m_entries[info.absoluteFilePath()];
     // One preview proxy per source: a proxy at another size is dead weight once the setting
     // moved, and a stale-source entry of either kind can never be read again.
-    for (int i = list.size() - 1; i >= 0; --i) {
+    for (qsizetype i = list.size() - 1; i >= 0; --i) {
         const Entry &old = list.at(i);
         if (old.preview || old.sourceMtimeMs != entry.sourceMtimeMs
             || old.sourceSize != entry.sourceSize) {
@@ -186,7 +186,7 @@ void ReverseProxyCache::removePreview(const QString &sourcePath)
         if (it == m_entries.end())
             return;
         QList<Entry> &list = it.value();
-        for (int i = list.size() - 1; i >= 0; --i) {
+        for (qsizetype i = list.size() - 1; i >= 0; --i) {
             if (list.at(i).preview) {
                 removed.append(list.at(i).proxyPath);
                 list.removeAt(i);
@@ -246,7 +246,7 @@ void ReverseProxyCache::addReversedSidecar(const QString &sourcePath, TimeUs cov
     QStringList superseded;
     updateSidecars(sourcePath, [&](Sidecars &set) {
         // Same rule as insert(): a render that fully covers an older one makes it dead weight.
-        for (int i = set.reversed.size() - 1; i >= 0; --i) {
+        for (qsizetype i = set.reversed.size() - 1; i >= 0; --i) {
             const Sidecars::Reversed &old = set.reversed.at(i);
             if (old.path == path) {
                 set.reversed.removeAt(i);
@@ -357,7 +357,7 @@ void ReverseProxyCache::load()
     if (!settings.value(purgedKey, false).toBool()) {
         for (auto it = m_entries.begin(); it != m_entries.end();) {
             QList<Entry> &list = it.value();
-            for (int i = list.size() - 1; i >= 0; --i) {
+            for (qsizetype i = list.size() - 1; i >= 0; --i) {
                 if (list.at(i).preview) {
                     QFile::remove(list.at(i).proxyPath);
                     list.removeAt(i);
@@ -409,7 +409,7 @@ void ReverseProxyCache::sweep(qint64 maxBytes)
     QMutexLocker lock(&m_mutex);
     for (auto it = m_entries.begin(); it != m_entries.end();) {
         QList<Entry> &list = it.value();
-        for (int i = list.size() - 1; i >= 0; --i) {
+        for (qsizetype i = list.size() - 1; i >= 0; --i) {
             if (removed.contains(QFileInfo(list.at(i).proxyPath).absoluteFilePath()))
                 list.removeAt(i);
         }

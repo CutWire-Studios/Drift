@@ -10,6 +10,24 @@ CollapsibleSection {
     showHeader: !phone
     visible: inspector.hasTextStyle
     readonly property bool phone: Theme.touchInput && Theme.compact
+    property int fontScaleRevision: 0
+    readonly property real fontDisplayScale: {
+        Reactive.dependsOn(fontScaleRevision)
+        return inspector.clipKind === "text"
+            ? EditorState.preview.textFontDisplayScale(EditorState.selectedTrack, EditorState.selectedClip,
+                                                        EditorState.inspectorPlayheadSeconds)
+            : 1
+    }
+
+    Connections {
+        target: EditorState
+        function onSelectedClipDataChanged() { root.fontScaleRevision++ }
+        function onClipPropertiesPreviewed(trackIndex, clipIndex, keys) {
+            if (trackIndex === EditorState.selectedTrack && clipIndex === EditorState.selectedClip
+                    && (keys.includes("scaleX") || keys.includes("scaleY")))
+                root.fontScaleRevision++
+        }
+    }
 
     Text {
         visible: inspector.mode !== "settings" && !root.phone
@@ -38,6 +56,7 @@ CollapsibleSection {
         spacing: 8
 
         Column {
+            visible: !inspector.variableWeight.variable
             width: (parent.width - parent.spacing) / 2
             spacing: 4
             Text {
@@ -60,6 +79,7 @@ CollapsibleSection {
             visible: !root.phone
             width: (parent.width - parent.spacing) / 2
             propDef: inspector.textProp("pixelSize", qsTr("Size"), 0)
+            displayFactor: root.fontDisplayScale
             keyframeList: inspector.textKeyframes("pixelSize")
             useSlider: true
             sliderFrom: 1
@@ -69,9 +89,21 @@ CollapsibleSection {
     }
 
     PropertyKeyframeRow {
+        visible: inspector.variableWeight.variable && inspector.mode !== "settings"
+        width: parent.width
+        propDef: inspector.textProp("fontWeight", qsTr("Weight"), 0)
+        keyframeList: inspector.textKeyframes("fontWeight")
+        useSlider: true
+        sliderFrom: inspector.variableWeight.variable ? inspector.variableWeight.min : 1
+        sliderTo: inspector.variableWeight.variable ? inspector.variableWeight.max : 1000
+        sliderStep: 1
+    }
+
+    PropertyKeyframeRow {
         visible: root.phone && inspector.mode !== "settings"
         width: parent.width
         propDef: inspector.textProp("pixelSize", qsTr("Size"), 0)
+        displayFactor: root.fontDisplayScale
         keyframeList: inspector.textKeyframes("pixelSize")
         useSlider: true
         sliderFrom: 1
@@ -105,7 +137,7 @@ CollapsibleSection {
                          ? qsTr("Choose the gradient's first colour")
                          : qsTr("Choose text colour")
                 livePreview: true
-                onPreviewed: value => inspector.previewTextStyle({ "color": value })
+                onPreviewed: value => inspector.previewTextStyleKey("color", value)
                 onEdited: value => inspector.setTextStyleKey("color", value)
             }
             Text {

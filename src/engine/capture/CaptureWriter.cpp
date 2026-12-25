@@ -1,5 +1,7 @@
 #include "engine/capture/CaptureWriter.h"
 
+#include "engine/media/FfmpegPtr.h"
+
 #include <QFile>
 
 #include <vector>
@@ -30,21 +32,21 @@ constexpr int kAacFrameSamples = 1024;
 
 struct CaptureWriter::Impl
 {
-    AVFormatContext *fmt = nullptr;
+    AvFormatOutputPtr fmt;
 
-    AVCodecContext *video = nullptr;
+    AvCodecContextPtr video;
     AVStream *videoStream = nullptr;
-    AVFrame *videoFrame = nullptr;
-    SwsContext *sws = nullptr;
+    AvFramePtr videoFrame;
+    SwsContextPtr sws;
 
-    AVCodecContext *audio = nullptr;
+    AvCodecContextPtr audio;
     AVStream *audioStream = nullptr;
-    AVFrame *audioFrame = nullptr;
-    AVAudioFifo *fifo = nullptr;
-    SwrContext *swr = nullptr;
+    AvFramePtr audioFrame;
+    AvAudioFifoPtr fifo;
+    SwrContextPtr swr;
     int64_t audioSamplesWritten = 0;
 
-    AVPacket *pkt = nullptr;
+    AvPacketPtr pkt;
 
     QString path;
     QString tmpPath;
@@ -55,62 +57,41 @@ struct CaptureWriter::Impl
     bool headerWritten = false;
     bool finished = false;
 
-    bool drain(AVCodecContext *codec, AVStream *stream, QString *errorOut);
-    bool encodeAudioFrame(QString *errorOut);
+    [[nodiscard]] Expected<> drain(AVCodecContext *codec, AVStream *stream);
+    [[nodiscard]] Expected<> encodeAudioFrame();
     void teardown();
 };
 
-bool CaptureWriter::Impl::drain(AVCodecContext *codec, AVStream *stream, QString *errorOut)
+Expected<> CaptureWriter::Impl::drain(AVCodecContext *codec, AVStream *stream)
 {
     for (;;) {
-        const int rc = avcodec_receive_packet(codec, pkt);
+        const int rc = avcodec_receive_packet(codec, pkt.get());
         if (rc == AVERROR(EAGAIN) || rc == AVERROR_EOF)
-            return true;
+            return {};
         if (rc < 0) {
-            if (errorOut)
-                *errorOut = QStringLiteral("Failed to read an encoded packet");
-            return false;
+            return std::unexpected(QStringLiteral("Failed to read an encoded packet"));
         }
-        av_packet_rescale_ts(pkt, codec->time_base, stream->time_base);
+        av_packet_rescale_ts(pkt.get(), codec->time_base, stream->time_base);
         pkt->stream_index = stream->index;
-        const int wrc = av_interleaved_write_frame(fmt, pkt);
-        av_packet_unref(pkt);
+        const int wrc = av_interleaved_write_frame(fmt.get(), pkt.get());
+        av_packet_unref(pkt.get());
         if (wrc < 0) {
-            if (errorOut)
-                *errorOut = QStringLiteral("Failed to write a packet to the recording");
-            return false;
+            return std::unexpected(QStringLiteral("Failed to write a packet to the recording"));
         }
     }
 }
 
 void CaptureWriter::Impl::teardown()
 {
-    if (sws) {
-        sws_freeContext(sws);
-        sws = nullptr;
-    }
-    if (swr)
-        swr_free(&swr);
-    if (fifo) {
-        av_audio_fifo_free(fifo);
-        fifo = nullptr;
-    }
-    if (videoFrame)
-        av_frame_free(&videoFrame);
-    if (audioFrame)
-        av_frame_free(&audioFrame);
-    if (pkt)
-        av_packet_free(&pkt);
-    if (video)
-        avcodec_free_context(&video);
-    if (audio)
-        avcodec_free_context(&audio);
-    if (fmt) {
-        if (fmt->pb && !(fmt->oformat->flags & AVFMT_NOFILE))
-            avio_closep(&fmt->pb);
-        avformat_free_context(fmt);
-        fmt = nullptr;
-    }
+    sws.reset();
+    swr.reset();
+    fifo.reset();
+    videoFrame.reset();
+    audioFrame.reset();
+    pkt.reset();
+    video.reset();
+    audio.reset();
+    fmt.reset();
     videoStream = nullptr;
     audioStream = nullptr;
 }
@@ -130,13 +111,11 @@ int CaptureWriter::droppedFrames() const
     return d->dropped;
 }
 
-bool CaptureWriter::open(const QString &path, const Settings &settings, QString *errorOut)
+Expected<> CaptureWriter::open(const QString &path, const Settings &settings)
 {
     auto fail = [&](const QString &message) {
-        if (errorOut)
-            *errorOut = message;
         d->teardown();
-        return false;
+        return std::unexpected(message);
     };
 
     if (settings.size.isEmpty())
@@ -154,7 +133,9 @@ bool CaptureWriter::open(const QString &path, const Settings &settings, QString 
         QFile::remove(d->tmpPath);
 
     const QByteArray tmpUtf8 = d->tmpPath.toUtf8();
-    avformat_alloc_output_context2(&d->fmt, nullptr, "mp4", tmpUtf8.constData());
+    AVFormatContext *rawFmt = nullptr;
+    avformat_alloc_output_context2(&rawFmt, nullptr, "mp4", tmpUtf8.constData());
+    d->fmt.reset(rawFmt);
     if (!d->fmt)
         return fail(QStringLiteral("Could not create the recording container"));
 
@@ -162,8 +143,8 @@ bool CaptureWriter::open(const QString &path, const Settings &settings, QString 
     if (!h264)
         return fail(QStringLiteral("H.264 encoder not available"));
 
-    d->videoStream = avformat_new_stream(d->fmt, nullptr);
-    d->video = avcodec_alloc_context3(h264);
+    d->videoStream = avformat_new_stream(d->fmt.get(), nullptr);
+    d->video.reset(avcodec_alloc_context3(h264));
     if (!d->videoStream || !d->video)
         return fail(QStringLiteral("Could not allocate the recording's video stream"));
 
@@ -189,9 +170,9 @@ bool CaptureWriter::open(const QString &path, const Settings &settings, QString 
     av_opt_set(d->video->priv_data, "preset", "veryfast", 0);
     av_opt_set(d->video->priv_data, "tune", "zerolatency", 0);
 
-    if (avcodec_open2(d->video, h264, nullptr) < 0)
+    if (avcodec_open2(d->video.get(), h264, nullptr) < 0)
         return fail(QStringLiteral("Could not open the H.264 encoder"));
-    avcodec_parameters_from_context(d->videoStream->codecpar, d->video);
+    avcodec_parameters_from_context(d->videoStream->codecpar, d->video.get());
     d->videoStream->time_base = kVideoTimeBase;
     d->videoStream->avg_frame_rate = AVRational{qMax(1, settings.fps), 1};
 
@@ -202,8 +183,8 @@ bool CaptureWriter::open(const QString &path, const Settings &settings, QString 
         if (settings.audioSampleRate <= 0 || settings.audioChannels <= 0)
             return fail(QStringLiteral("The recording's audio format is invalid"));
 
-        d->audioStream = avformat_new_stream(d->fmt, nullptr);
-        d->audio = avcodec_alloc_context3(aac);
+        d->audioStream = avformat_new_stream(d->fmt.get(), nullptr);
+        d->audio.reset(avcodec_alloc_context3(aac));
         if (!d->audioStream || !d->audio)
             return fail(QStringLiteral("Could not allocate the recording's audio stream"));
 
@@ -215,34 +196,35 @@ bool CaptureWriter::open(const QString &path, const Settings &settings, QString 
         if (d->fmt->oformat->flags & AVFMT_GLOBALHEADER)
             d->audio->flags |= AV_CODEC_FLAG_GLOBAL_HEADER;
 
-        if (avcodec_open2(d->audio, aac, nullptr) < 0)
+        if (avcodec_open2(d->audio.get(), aac, nullptr) < 0)
             return fail(QStringLiteral("Could not open the AAC encoder"));
-        avcodec_parameters_from_context(d->audioStream->codecpar, d->audio);
+        avcodec_parameters_from_context(d->audioStream->codecpar, d->audio.get());
         d->audioStream->time_base = d->audio->time_base;
 
         // Capture backends hand over whatever buffer size their device uses; AAC wants exactly
         // 1024 samples a frame. The FIFO is what reconciles the two without dropping samples at
         // every boundary, which would be an audible tick per buffer.
-        d->fifo = av_audio_fifo_alloc(AV_SAMPLE_FMT_FLTP, settings.audioChannels, kAacFrameSamples * 8);
+        d->fifo.reset(av_audio_fifo_alloc(AV_SAMPLE_FMT_FLTP, settings.audioChannels, kAacFrameSamples * 8));
         if (!d->fifo)
             return fail(QStringLiteral("Could not allocate the audio buffer"));
 
-        if (swr_alloc_set_opts2(&d->swr, &d->audio->ch_layout, AV_SAMPLE_FMT_FLTP,
-                                settings.audioSampleRate, &d->audio->ch_layout,
-                                AV_SAMPLE_FMT_FLT, settings.audioSampleRate, 0, nullptr)
-                < 0
-            || swr_init(d->swr) < 0) {
+        SwrContext *rawSwr = nullptr;
+        const int swrRc = swr_alloc_set_opts2(&rawSwr, &d->audio->ch_layout, AV_SAMPLE_FMT_FLTP,
+                                              settings.audioSampleRate, &d->audio->ch_layout,
+                                              AV_SAMPLE_FMT_FLT, settings.audioSampleRate, 0, nullptr);
+        d->swr.reset(rawSwr);
+        if (swrRc < 0 || swr_init(d->swr.get()) < 0) {
             return fail(QStringLiteral("Could not create the audio converter"));
         }
 
-        d->audioFrame = av_frame_alloc();
+        d->audioFrame.reset(av_frame_alloc());
         if (!d->audioFrame)
             return fail(QStringLiteral("Could not allocate the audio frame"));
         d->audioFrame->format = AV_SAMPLE_FMT_FLTP;
         d->audioFrame->sample_rate = settings.audioSampleRate;
         d->audioFrame->nb_samples = kAacFrameSamples;
         av_channel_layout_copy(&d->audioFrame->ch_layout, &d->audio->ch_layout);
-        if (av_frame_get_buffer(d->audioFrame, 0) < 0)
+        if (av_frame_get_buffer(d->audioFrame.get(), 0) < 0)
             return fail(QStringLiteral("Could not allocate the audio frame buffer"));
     }
 
@@ -250,38 +232,36 @@ bool CaptureWriter::open(const QString &path, const Settings &settings, QString 
         if (avio_open(&d->fmt->pb, tmpUtf8.constData(), AVIO_FLAG_WRITE) < 0)
             return fail(QStringLiteral("Could not open the recording for writing"));
     }
-    if (avformat_write_header(d->fmt, nullptr) < 0)
+    if (avformat_write_header(d->fmt.get(), nullptr) < 0)
         return fail(QStringLiteral("Could not write the recording header"));
     d->headerWritten = true;
 
-    d->pkt = av_packet_alloc();
-    d->videoFrame = av_frame_alloc();
+    d->pkt.reset(av_packet_alloc());
+    d->videoFrame.reset(av_frame_alloc());
     if (!d->pkt || !d->videoFrame)
         return fail(QStringLiteral("Could not allocate recording buffers"));
 
     d->videoFrame->format = AV_PIX_FMT_YUV420P;
     d->videoFrame->width = d->size.width();
     d->videoFrame->height = d->size.height();
-    if (av_frame_get_buffer(d->videoFrame, 0) < 0)
+    if (av_frame_get_buffer(d->videoFrame.get(), 0) < 0)
         return fail(QStringLiteral("Could not allocate the video frame"));
 
     // Screen and camera frames arrive as 32-bit BGRA. Converting here rather than asking the
     // backend to is what lets one writer serve the portal, Windows and macOS alike.
-    d->sws = sws_getContext(d->size.width(), d->size.height(), AV_PIX_FMT_BGRA, d->size.width(),
-                            d->size.height(), AV_PIX_FMT_YUV420P, SWS_BILINEAR, nullptr, nullptr,
-                            nullptr);
+    d->sws.reset(sws_getContext(d->size.width(), d->size.height(), AV_PIX_FMT_BGRA, d->size.width(),
+                                d->size.height(), AV_PIX_FMT_YUV420P, SWS_BILINEAR, nullptr, nullptr,
+                                nullptr));
     if (!d->sws)
         return fail(QStringLiteral("Could not create the recording's colour converter"));
 
-    return true;
+    return {};
 }
 
-bool CaptureWriter::writeVideoFrame(const QImage &image, TimeUs timestampUs, QString *errorOut)
+Expected<> CaptureWriter::writeVideoFrame(const QImage &image, TimeUs timestampUs)
 {
     if (!d->video || !d->videoFrame || d->finished) {
-        if (errorOut)
-            *errorOut = QStringLiteral("The recording is not open");
-        return false;
+        return std::unexpected(QStringLiteral("The recording is not open"));
     }
 
     // A PTS that does not advance makes the file unseekable, and a capture backend repeating a
@@ -289,7 +269,7 @@ bool CaptureWriter::writeVideoFrame(const QImage &image, TimeUs timestampUs, QSt
     const int64_t pts = qMax<int64_t>(0, timestampUs);
     if (pts <= d->lastVideoPts) {
         ++d->dropped;
-        return true;
+        return {};
     }
 
     QImage src = image.format() == QImage::Format_ARGB32
@@ -298,63 +278,51 @@ bool CaptureWriter::writeVideoFrame(const QImage &image, TimeUs timestampUs, QSt
     if (src.size() != d->size)
         src = src.scaled(d->size, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
 
-    if (av_frame_make_writable(d->videoFrame) < 0) {
-        if (errorOut)
-            *errorOut = QStringLiteral("Could not make the video frame writable");
-        return false;
+    if (av_frame_make_writable(d->videoFrame.get()) < 0) {
+        return std::unexpected(QStringLiteral("Could not make the video frame writable"));
     }
 
     const uint8_t *planes[1] = {src.constBits()};
     const int strides[1] = {int(src.bytesPerLine())};
-    sws_scale(d->sws, planes, strides, 0, d->size.height(), d->videoFrame->data,
+    sws_scale(d->sws.get(), planes, strides, 0, d->size.height(), d->videoFrame->data,
               d->videoFrame->linesize);
 
     d->videoFrame->pts = pts;
     d->lastVideoPts = pts;
-    if (avcodec_send_frame(d->video, d->videoFrame) < 0) {
-        if (errorOut)
-            *errorOut = QStringLiteral("Could not encode a recorded frame");
-        return false;
+    if (avcodec_send_frame(d->video.get(), d->videoFrame.get()) < 0) {
+        return std::unexpected(QStringLiteral("Could not encode a recorded frame"));
     }
-    return d->drain(d->video, d->videoStream, errorOut);
+    return d->drain(d->video.get(), d->videoStream);
 }
 
-bool CaptureWriter::Impl::encodeAudioFrame(QString *errorOut)
+Expected<> CaptureWriter::Impl::encodeAudioFrame()
 {
-    if (av_audio_fifo_size(fifo) < kAacFrameSamples)
-        return true;
-    if (av_frame_make_writable(audioFrame) < 0) {
-        if (errorOut)
-            *errorOut = QStringLiteral("Could not make the audio frame writable");
-        return false;
+    if (av_audio_fifo_size(fifo.get()) < kAacFrameSamples)
+        return {};
+    if (av_frame_make_writable(audioFrame.get()) < 0) {
+        return std::unexpected(QStringLiteral("Could not make the audio frame writable"));
     }
-    if (av_audio_fifo_read(fifo, reinterpret_cast<void **>(audioFrame->data), kAacFrameSamples)
+    if (av_audio_fifo_read(fifo.get(), reinterpret_cast<void **>(audioFrame->data), kAacFrameSamples)
         < kAacFrameSamples) {
-        if (errorOut)
-            *errorOut = QStringLiteral("Could not read buffered audio");
-        return false;
+        return std::unexpected(QStringLiteral("Could not read buffered audio"));
     }
     // Timed by samples written, not by a wall clock: a device that delivers slightly early or late
     // must not shift the audio against the video, and counting is exact.
     audioFrame->pts = audioSamplesWritten;
     audioSamplesWritten += kAacFrameSamples;
-    if (avcodec_send_frame(audio, audioFrame) < 0) {
-        if (errorOut)
-            *errorOut = QStringLiteral("Could not encode recorded audio");
-        return false;
+    if (avcodec_send_frame(audio.get(), audioFrame.get()) < 0) {
+        return std::unexpected(QStringLiteral("Could not encode recorded audio"));
     }
-    return drain(audio, audioStream, errorOut);
+    return drain(audio.get(), audioStream);
 }
 
-bool CaptureWriter::writeAudio(const float *interleaved, int frames, QString *errorOut)
+Expected<> CaptureWriter::writeAudio(const float *interleaved, int frames)
 {
     if (!d->audio || !d->fifo || d->finished) {
-        if (errorOut)
-            *errorOut = QStringLiteral("This recording has no audio");
-        return false;
+        return std::unexpected(QStringLiteral("This recording has no audio"));
     }
     if (!interleaved || frames <= 0)
-        return true;
+        return {};
 
     const int channels = d->settings.audioChannels;
     // Deinterleave into the planar layout AAC wants. swresample does this and nothing else here,
@@ -364,83 +332,71 @@ bool CaptureWriter::writeAudio(const float *interleaved, int frames, QString *er
     for (int c = 0; c < channels; ++c)
         out[size_t(c)] = reinterpret_cast<uint8_t *>(planar.data() + size_t(c) * size_t(frames));
     const uint8_t *in[1] = {reinterpret_cast<const uint8_t *>(interleaved)};
-    if (swr_convert(d->swr, out.data(), frames, in, frames) < 0) {
-        if (errorOut)
-            *errorOut = QStringLiteral("Could not convert recorded audio");
-        return false;
+    if (swr_convert(d->swr.get(), out.data(), frames, in, frames) < 0) {
+        return std::unexpected(QStringLiteral("Could not convert recorded audio"));
     }
 
-    if (av_audio_fifo_realloc(d->fifo, av_audio_fifo_size(d->fifo) + frames) < 0) {
-        if (errorOut)
-            *errorOut = QStringLiteral("Could not grow the audio buffer");
-        return false;
+    if (av_audio_fifo_realloc(d->fifo.get(), av_audio_fifo_size(d->fifo.get()) + frames) < 0) {
+        return std::unexpected(QStringLiteral("Could not grow the audio buffer"));
     }
-    if (av_audio_fifo_write(d->fifo, reinterpret_cast<void **>(out.data()), frames) < frames) {
-        if (errorOut)
-            *errorOut = QStringLiteral("Could not buffer recorded audio");
-        return false;
+    if (av_audio_fifo_write(d->fifo.get(), reinterpret_cast<void **>(out.data()), frames) < frames) {
+        return std::unexpected(QStringLiteral("Could not buffer recorded audio"));
     }
 
-    while (av_audio_fifo_size(d->fifo) >= kAacFrameSamples) {
-        if (!d->encodeAudioFrame(errorOut))
-            return false;
+    while (av_audio_fifo_size(d->fifo.get()) >= kAacFrameSamples) {
+        if (auto r = d->encodeAudioFrame(); !r)
+            return std::unexpected(r.error());
     }
-    return true;
+    return {};
 }
 
-bool CaptureWriter::finish(QString *errorOut)
+Expected<> CaptureWriter::finish()
 {
     if (d->finished)
-        return true;
+        return {};
     if (!d->fmt || !d->headerWritten) {
-        if (errorOut)
-            *errorOut = QStringLiteral("The recording is not open");
-        return false;
+        return std::unexpected(QStringLiteral("The recording is not open"));
     }
 
     // Whatever is left in the FIFO is a partial AAC frame. Padding it with silence is better than
     // dropping it: the alternative truncates up to 21 ms off the end of the sound.
-    if (d->audio && d->fifo && av_audio_fifo_size(d->fifo) > 0) {
-        const int remaining = av_audio_fifo_size(d->fifo);
+    if (d->audio && d->fifo && av_audio_fifo_size(d->fifo.get()) > 0) {
+        const int remaining = av_audio_fifo_size(d->fifo.get());
         std::vector<float> silence(size_t(kAacFrameSamples - remaining), 0.0f);
         std::vector<uint8_t *> pads(size_t(d->settings.audioChannels));
         for (int c = 0; c < d->settings.audioChannels; ++c)
             pads[size_t(c)] = reinterpret_cast<uint8_t *>(silence.data());
-        if (av_audio_fifo_realloc(d->fifo, kAacFrameSamples) >= 0)
-            av_audio_fifo_write(d->fifo, reinterpret_cast<void **>(pads.data()),
+        if (av_audio_fifo_realloc(d->fifo.get(), kAacFrameSamples) >= 0)
+            av_audio_fifo_write(d->fifo.get(), reinterpret_cast<void **>(pads.data()),
                                 kAacFrameSamples - remaining);
-        d->encodeAudioFrame(errorOut);
+        (void)d->encodeAudioFrame();
     }
 
-    if (d->video) {
-        avcodec_send_frame(d->video, nullptr);
-        d->drain(d->video, d->videoStream, errorOut);
+    if (d->video.get()) {
+        avcodec_send_frame(d->video.get(), nullptr);
+        (void)d->drain(d->video.get(), d->videoStream);
     }
-    if (d->audio) {
-        avcodec_send_frame(d->audio, nullptr);
-        d->drain(d->audio, d->audioStream, errorOut);
+    if (d->audio.get()) {
+        avcodec_send_frame(d->audio.get(), nullptr);
+        (void)d->drain(d->audio.get(), d->audioStream);
     }
 
-    const bool trailer = av_write_trailer(d->fmt) >= 0;
+    const bool trailer = av_write_trailer(d->fmt.get()) >= 0;
     d->teardown();
     d->finished = true;
 
     if (!trailer) {
         QFile::remove(d->tmpPath);
-        if (errorOut)
-            *errorOut = QStringLiteral("Could not finish writing the recording");
-        return false;
+        return std::unexpected(QStringLiteral("Could not finish writing the recording"));
     }
 
     if (QFile::exists(d->path))
         QFile::remove(d->path);
     if (!QFile::rename(d->tmpPath, d->path)) {
         QFile::remove(d->tmpPath);
-        if (errorOut)
-            *errorOut = QStringLiteral("Could not move the recording into place");
-        return false;
+        return std::unexpected(QStringLiteral("Could not move the recording into place"));
     }
-    return true;
+    return {};
 }
 
 void CaptureWriter::abort()

@@ -1,9 +1,11 @@
 #pragma once
 
+#include "app/editor/ExportGadgets.h"
 #include "app/farm/RenderJob.h"
 #include "app/farm/RenderTask.h"
 
 #include <QAbstractListModel>
+#include <QStringList>
 #include <QTimer>
 #include <QUrl>
 
@@ -15,17 +17,45 @@ namespace drift::farm {
 
 class WorkerProcess;
 
+// What a template batch did: how many rows were queued, the rows that were not, and why nothing was.
+struct TemplateBatchSummary
+{
+    Q_GADGET
+    Q_PROPERTY(int queued MEMBER queued FINAL)
+    Q_PROPERTY(QStringList failures MEMBER failures FINAL)
+    Q_PROPERTY(QString error MEMBER error FINAL)
+public:
+    int queued = 0;
+    QStringList failures;
+    QString error;
+    bool operator==(const TemplateBatchSummary &) const = default;
+};
+
+// What a per-chapter batch queued: the job ids, or why nothing was.
+struct ChapterBatchSummary
+{
+    Q_GADGET
+    Q_PROPERTY(int queued MEMBER queued FINAL)
+    Q_PROPERTY(QStringList jobIds MEMBER jobIds FINAL)
+    Q_PROPERTY(QString error MEMBER error FINAL)
+public:
+    int queued = 0;
+    QStringList jobIds;
+    QString error;
+    bool operator==(const ChapterBatchSummary &) const = default;
+};
+
 // The persistent list of renders waiting, running and finished. Jobs aimed at this machine are run
 // one at a time here, in the editor's process or in a `--headless --worker` child; jobs aimed at
 // the farm are only stored here and driven by FarmCoordinator through update().
 class RenderQueue : public QAbstractListModel
 {
     Q_OBJECT
-    Q_PROPERTY(bool autoStart READ autoStart WRITE setAutoStart NOTIFY autoStartChanged)
-    Q_PROPERTY(bool paused READ paused WRITE setPaused NOTIFY pausedChanged)
-    Q_PROPERTY(bool useWorkerProcess READ useWorkerProcess WRITE setUseWorkerProcess NOTIFY useWorkerProcessChanged)
-    Q_PROPERTY(int activeCount READ activeCount NOTIFY countChanged)
-    Q_PROPERTY(int count READ rowCount NOTIFY countChanged)
+    Q_PROPERTY(bool autoStart READ autoStart WRITE setAutoStart NOTIFY autoStartChanged FINAL)
+    Q_PROPERTY(bool paused READ paused WRITE setPaused NOTIFY pausedChanged FINAL)
+    Q_PROPERTY(bool useWorkerProcess READ useWorkerProcess WRITE setUseWorkerProcess NOTIFY useWorkerProcessChanged FINAL)
+    Q_PROPERTY(int activeCount READ activeCount NOTIFY countChanged FINAL)
+    Q_PROPERTY(int count READ rowCount NOTIFY countChanged FINAL)
 
 public:
     enum Role {
@@ -66,16 +96,22 @@ public:
 
     // From the export dialog. `target` is "local" or "farm"; `hold` forces the job to wait for
     // start() even when the queue auto-starts. Returns the job id, empty if nothing could be queued.
-    Q_INVOKABLE QString addCurrent(const QUrl &output, const QVariantMap &settings, const QString &target,
+    Q_INVOKABLE QString addCurrent(const QUrl &output, const drift::ExportOptions &settings, const QString &target,
                                    bool hold = false);
     // A job from a project file already on disk (the CLI, a template batch row). The file is copied
-    // into the queue's own folder.
+    // into the queue's own folder, and the procedural packages under packagesRoot with it.
     QString addProjectFile(const QString &projectFile, const QString &output, const QVariantMap &settings,
-                           JobTarget target, bool hold, const QJsonObject &source = {});
+                           JobTarget target, bool hold, const QJsonObject &source = {},
+                           const QString &packagesRoot = {});
     // From "Render with data": one job per row of the template at `folder`. `target` is "local" or
     // "farm". Returns {queued, failures, error}.
-    Q_INVOKABLE QVariantMap addTemplateBatch(const QString &folder, const QUrl &dataFile, const QString &output,
-                                             int row, bool all, const QString &target);
+    Q_INVOKABLE drift::farm::TemplateBatchSummary addTemplateBatch(const QString &folder, const QUrl &dataFile,
+                                                                   const QString &output, int row, bool all,
+                                                                   const QString &target);
+    // Queues one job per timeline bookmark chapter into `outputDir`, named "<01> - <Title>.<ext>".
+    Q_INVOKABLE drift::farm::ChapterBatchSummary addChapterBatch(const QUrl &outputDir,
+                                                                 const drift::ExportOptions &settings,
+                                                                 const QString &target, bool hold = false);
     Q_INVOKABLE void start(const QString &id);
     Q_INVOKABLE void startAll();
     Q_INVOKABLE void hold(const QString &id);
@@ -99,6 +135,8 @@ signals:
     void useWorkerProcessChanged();
     void countChanged();
     void message(const QString &text, const QString &severity);
+    // The open project has 3D scene code that may not run yet.
+    void sceneCodeRefused();
     // A farm job entered or left Queued, or was asked to stop.
     void farmWorkChanged();
     void jobFinished(const QString &id, bool ok);

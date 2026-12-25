@@ -56,11 +56,11 @@ bool levelPeak(const AudioLevelEnvelopes &levels, double t, LevelPeak &out)
     const QVector<float> *bands[2] = {&levels.full, &levels.high};
     for (const QVector<float> *bp : bands) {
         const QVector<float> &s = *bp;
-        const int n = s.size();
+        const qsizetype n = s.size();
         const int c = int(std::lround((t - levels.t0) * 100.0));
         const int radius = int(kPeakRadius * 100);
         const int a = std::max(0, c - radius);
-        const int b = std::min(n, c + radius + 1);
+        const qsizetype b = std::min(n, static_cast<qsizetype>(c + radius + 1));
         if (b - a < 3)
             continue;
         int i = a;
@@ -70,7 +70,7 @@ bool levelPeak(const AudioLevelEnvelopes &levels, double t, LevelPeak &out)
         }
         const int w = int(kPeakLocalSeconds * 100);
         float localMax = s[std::max(0, i - w)];
-        for (int k = std::max(0, i - w); k < std::min(n, i + w + 1); ++k)
+        for (int k = std::max(0, i - w); k < std::min(n, static_cast<qsizetype>(i + w + 1)); ++k)
             localMax = std::max(localMax, s[k]);
         if (s[i] < localMax || i < 5)
             continue;
@@ -78,7 +78,7 @@ bool levelPeak(const AudioLevelEnvelopes &levels, double t, LevelPeak &out)
         for (int k = std::max(0, i - 60); k < i; ++k)
             before = std::min(before, s[k]);
         const double rise = double(s[i]) - before;
-        const int afterEnd = std::min(n, i + 31);
+        const qsizetype afterEnd = std::min(n, static_cast<qsizetype>(i + 31));
         float after = s[i];
         for (int k = i; k < afterEnd; ++k)
             after = std::min(after, s[k]);
@@ -226,7 +226,7 @@ AudioSyncResult matchSync(const QList<double> &cues, const QList<AudioEvent> &ev
     }
 
     AudioSyncStats &st = result.stats;
-    st.n = result.items.size();
+    st.n = static_cast<int>(result.items.size());
     st.toleranceMs = tol * 1000.0;
     if (st.n == 0)
         return result;

@@ -1,5 +1,6 @@
 #include "engine/ml/speech/transcription/CtcAligner.h"
 
+#include "core/base/Json.h"
 #include "engine/addons/PackageSearchPaths.h"
 #include "engine/ml/runtime/OrtSupport.h"
 #include "engine/ml/speech/SpeechAudio.h"
@@ -7,8 +8,6 @@
 #include <QDebug>
 #include <QDir>
 #include <QFile>
-#include <QJsonDocument>
-#include <QJsonObject>
 #include <QMutex>
 #include <QMutexLocker>
 #include <QRegularExpression>
@@ -18,8 +17,20 @@
 #include <array>
 #include <cmath>
 #include <limits>
+#include <optional>
 
 namespace drift {
+
+struct CtcAlignerConfig
+{
+    QString language;
+    std::optional<QString> model;
+    std::optional<bool> upper;
+    std::optional<bool> normalize;
+    std::optional<int> stride;
+    std::optional<int> blank;
+    QString word_sep;
+};
 
 namespace {
 
@@ -44,23 +55,24 @@ bool readModelInfo(const QString &dir, ModelInfo *out)
     QFile vocabFile(QDir(dir).filePath(QStringLiteral("vocab.json")));
     if (!cfg.open(QIODevice::ReadOnly) || !vocabFile.open(QIODevice::ReadOnly))
         return false;
-    const QJsonObject c = QJsonDocument::fromJson(cfg.readAll()).object();
+    const auto c = json::readTolerant<CtcAlignerConfig>(cfg.readAll());
+    const auto v = json::readTolerant<QMap<QString, int>>(vocabFile.readAll());
+    if (!c || !v)
+        return false;
     ModelInfo info;
     info.dir = dir;
-    info.language = c.value(QStringLiteral("language")).toString();
-    info.modelFile = c.value(QStringLiteral("model")).toString(info.modelFile);
-    info.upper = c.value(QStringLiteral("upper")).toBool(true);
-    info.normalize = c.value(QStringLiteral("normalize")).toBool(true);
-    info.stride = c.value(QStringLiteral("stride")).toInt(320);
-    info.blank = c.value(QStringLiteral("blank")).toInt(0);
-    const QString sep = c.value(QStringLiteral("word_sep")).toString();
-    const QJsonObject v = QJsonDocument::fromJson(vocabFile.readAll()).object();
-    for (auto it = v.begin(); it != v.end(); ++it) {
+    info.language = c->language;
+    info.modelFile = c->model.value_or(info.modelFile);
+    info.upper = c->upper.value_or(true);
+    info.normalize = c->normalize.value_or(true);
+    info.stride = c->stride.value_or(320);
+    info.blank = c->blank.value_or(0);
+    for (auto it = v->begin(); it != v->end(); ++it) {
         if (it.key().size() == 1)
-            info.vocab.insert(it.key().at(0), it.value().toInt());
+            info.vocab.insert(it.key().at(0), it.value());
     }
-    if (!sep.isEmpty() && v.contains(sep))
-        info.wordSep = v.value(sep).toInt();
+    if (const auto sep = v->constFind(c->word_sep); !c->word_sep.isEmpty() && sep != v->cend())
+        info.wordSep = sep.value();
     if (info.language.isEmpty() || info.vocab.isEmpty()
         || !QFile::exists(QDir(dir).filePath(info.modelFile)))
         return false;
@@ -190,47 +202,47 @@ QList<QPair<int, int>> ctcForcedAlign(const float *lp, int frames, int vocab, co
         return {};
     // Repeated labels need a blank between them, so the path is at least this long.
     int needed = L;
-    for (int k = 1; k < L; ++k)
+    for (size_t k = 1; k < static_cast<size_t>(L); ++k)
         needed += tokens[k] == tokens[k - 1] ? 1 : 0;
     if (frames < needed)
         return {};
 
     const int S = 2 * L + 1;
-    auto label = [&](int s) { return (s % 2 == 0) ? blank : tokens[s / 2]; };
+    auto label = [&](int s) { return (s % 2 == 0) ? blank : tokens[static_cast<size_t>(s / 2)]; };
     constexpr float kNeg = -std::numeric_limits<float>::infinity();
-    std::vector<float> prev(S, kNeg), cur(S, kNeg);
+    std::vector<float> prev(static_cast<size_t>(S), kNeg), cur(static_cast<size_t>(S), kNeg);
     // 0 = stay, 1 = from s-1, 2 = from s-2
-    std::vector<quint8> back(static_cast<size_t>(frames) * S, 0);
+    std::vector<quint8> back(static_cast<size_t>(frames) * static_cast<size_t>(S), 0);
 
     prev[0] = lp[blank];
     prev[1] = lp[label(1)];
     for (int t = 1; t < frames; ++t) {
-        const float *row = lp + static_cast<size_t>(t) * vocab;
+        const float *row = lp + static_cast<size_t>(t) * static_cast<size_t>(vocab);
         // States that can't be reached yet (too few frames so far) or can no longer finish stay -inf.
         const int sMin = std::max(0, S - 2 - 2 * (frames - 1 - t));
         const int sMax = std::min(S - 1, 2 * t + 1);
         std::fill(cur.begin(), cur.end(), kNeg);
         for (int s = sMin; s <= sMax; ++s) {
-            float best = prev[s];
+            float best = prev[static_cast<size_t>(s)];
             quint8 from = 0;
-            if (s >= 1 && prev[s - 1] > best) {
-                best = prev[s - 1];
+            if (s >= 1 && prev[static_cast<size_t>(s - 1)] > best) {
+                best = prev[static_cast<size_t>(s - 1)];
                 from = 1;
             }
-            if (s >= 2 && label(s) != blank && label(s) != label(s - 2) && prev[s - 2] > best) {
-                best = prev[s - 2];
+            if (s >= 2 && label(s) != blank && label(s) != label(s - 2) && prev[static_cast<size_t>(s - 2)] > best) {
+                best = prev[static_cast<size_t>(s - 2)];
                 from = 2;
             }
             if (best == kNeg)
                 continue;
-            cur[s] = best + row[label(s)];
-            back[static_cast<size_t>(t) * S + s] = from;
+            cur[static_cast<size_t>(s)] = best + row[label(s)];
+            back[static_cast<size_t>(t) * static_cast<size_t>(S) + static_cast<size_t>(s)] = from;
         }
         std::swap(prev, cur);
     }
 
-    int s = prev[S - 1] >= prev[S - 2] ? S - 1 : S - 2;
-    if (prev[s] == kNeg)
+    int s = prev[static_cast<size_t>(S - 1)] >= prev[static_cast<size_t>(S - 2)] ? S - 1 : S - 2;
+    if (prev[static_cast<size_t>(s)] == kNeg)
         return {};
     QList<QPair<int, int>> spans(L, {-1, -1});
     for (int t = frames - 1; t >= 0; --t) {
@@ -241,7 +253,7 @@ QList<QPair<int, int>> ctcForcedAlign(const float *lp, int frames, int vocab, co
                 span.second = t;
         }
         if (t > 0)
-            s -= back[static_cast<size_t>(t) * S + s];
+            s -= back[static_cast<size_t>(t) * static_cast<size_t>(S) + static_cast<size_t>(s)];
     }
     for (const auto &span : std::as_const(spans)) {
         if (span.first < 0)
@@ -258,6 +270,8 @@ struct CtcAligner::Impl
     std::unique_ptr<Ort::Session> session;
     std::string inName;
     std::string outName;
+    // The provider "auto" picked for the session, or empty for CPU or an explicit choice.
+    QString autoEp;
 
     bool ensureLoaded(const QString &language);
 };
@@ -267,8 +281,10 @@ bool CtcAligner::Impl::ensureLoaded(const QString &language)
     if (session && info.language == language)
         return true;
     session.reset();
-    if (!ort::ensureLoaded(&error))
+    if (const auto rt = ort::ensureLoaded(); !rt) {
+        error = rt.error();
         return false;
+    }
     bool found = false;
     for (const ModelInfo &m : discoverModels()) {
         if (m.language == language) {
@@ -283,10 +299,14 @@ bool CtcAligner::Impl::ensureLoaded(const QString &language)
         return false;
     }
     const auto path = ort::ortPath(QDir(info.dir).filePath(info.modelFile));
-    if (!ort::buildSessions(ort::env(), "align", false, &error, [&](Ort::SessionOptions &opts) {
+    const QString ep = ort::providerToTry("align");
+    if (const auto built = ort::buildSessions(ort::env(), "align", false, [&](Ort::SessionOptions &opts) {
             session = std::make_unique<Ort::Session>(ort::env(), path.c_str(), opts);
-        }))
+        });
+        !built) {
+        error = built.error();
         return false;
+    }
     const auto ins = ort::sessionNames(*session, true);
     const auto outs = ort::sessionNames(*session, false);
     if (ins.empty() || outs.empty()) {
@@ -296,6 +316,8 @@ bool CtcAligner::Impl::ensureLoaded(const QString &language)
     }
     inName = ins.front();
     outName = outs.front();
+    // buildSessions marks the provider failed when it fell back to CPU while building.
+    autoEp = ort::variantExplicit() || ort::autoProviderFailed("align", ep) ? QString() : ep;
     return true;
 }
 
@@ -391,17 +413,28 @@ QList<AlignedWord> CtcAligner::align(const float *pcm, size_t samples, const QSt
     }
 
     std::vector<Ort::Value> outputs;
-    try {
-        const std::array<int64_t, 2> shape{1, static_cast<int64_t>(input.size())};
-        Ort::Value in = Ort::Value::CreateTensor<float>(ort::cpuMemory(), input.data(), input.size(),
-                                                        shape.data(), shape.size());
-        const char *inN = d->inName.c_str();
-        const char *outN = d->outName.c_str();
-        outputs = d->session->Run(Ort::RunOptions{nullptr}, &inN, &in, 1, &outN, 1);
-    } catch (const Ort::Exception &e) {
-        d->error = QString::fromUtf8(e.what());
-        qWarning() << "[align] inference failed:" << d->error;
-        return result;
+    for (;;) {
+        try {
+            const std::array<int64_t, 2> shape{1, static_cast<int64_t>(input.size())};
+            Ort::Value in = Ort::Value::CreateTensor<float>(ort::cpuMemory(), input.data(), input.size(),
+                                                            shape.data(), shape.size());
+            const char *inN = d->inName.c_str();
+            const char *outN = d->outName.c_str();
+            outputs = d->session->Run(Ort::RunOptions{nullptr}, &inN, &in, 1, &outN, 1);
+            break;
+        } catch (const Ort::Exception &e) {
+            d->error = QString::fromUtf8(e.what());
+            qWarning() << "[align] inference failed:" << d->error;
+            // A WebGPU session whose pipeline failed to compile (DXC E_FAIL) crashes the EP on
+            // the next Run (#635), so an auto-picked provider is dropped for this model and the
+            // segment retried on whatever comes next, CPU at the latest.
+            if (d->autoEp.isEmpty())
+                return result;
+            ort::markAutoProviderFailed("align", d->autoEp);
+            d->session.reset();
+            if (!d->ensureLoaded(language))
+                return result;
+        }
     }
     const auto shape = outputs[0].GetTensorTypeAndShapeInfo().GetShape();
     if (shape.size() != 3)
@@ -409,9 +442,9 @@ QList<AlignedWord> CtcAligner::align(const float *pcm, size_t samples, const QSt
     const int frames = static_cast<int>(shape[1]);
     const int vocab = static_cast<int>(shape[2]);
     std::vector<float> lp(outputs[0].GetTensorData<float>(),
-                          outputs[0].GetTensorData<float>() + static_cast<size_t>(frames) * vocab);
+                          outputs[0].GetTensorData<float>() + static_cast<size_t>(frames) * static_cast<size_t>(vocab));
     for (int t = 0; t < frames; ++t) {
-        float *row = lp.data() + static_cast<size_t>(t) * vocab;
+        float *row = lp.data() + static_cast<size_t>(t) * static_cast<size_t>(vocab);
         const float mx = *std::max_element(row, row + vocab);
         double sum = 0.0;
         for (int v = 0; v < vocab; ++v)
@@ -436,10 +469,10 @@ QList<AlignedWord> CtcAligner::align(const float *pcm, size_t samples, const QSt
         double score = 0.0;
         int n = 0;
         for (int k = tk.first; k <= tk.second; ++k) {
-            if (tokens[k] == info.wordSep)
+            if (tokens[static_cast<size_t>(k)] == info.wordSep)
                 continue;
             for (int t = spans.at(k).first; t <= spans.at(k).second; ++t) {
-                score += std::exp(lp[static_cast<size_t>(t) * vocab + tokens[k]]);
+                score += std::exp(lp[static_cast<size_t>(t) * static_cast<size_t>(vocab) + static_cast<size_t>(tokens[static_cast<size_t>(k)])]);
                 ++n;
             }
         }

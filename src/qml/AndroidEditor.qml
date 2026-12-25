@@ -93,10 +93,16 @@ Item {
                     editLabel: qsTr("Motion"), showRangeBar: true, needsClip: true },
         "model3d": { url: "pages/AndroidModel3dPage.qml", title: qsTr("3D Model"),
                      editLabel: qsTr("3D Model"), showRangeBar: true, needsClip: true },
+        "procedural": { url: "pages/AndroidProceduralPage.qml", title: qsTr("3D scene"),
+                        editLabel: qsTr("3D scene"), showRangeBar: true, needsClip: true },
         "pdf": { url: "pages/AndroidPdfPage.qml", title: qsTr("PDF"),
                  editLabel: qsTr("PDF"), showRangeBar: true, needsClip: true },
         "camera": { url: "pages/AndroidCameraPage.qml", title: qsTr("Camera"),
                     editLabel: qsTr("Camera"), showRangeBar: true, needsClip: true },
+        "light": { url: "pages/AndroidLightPage.qml", title: qsTr("Light"),
+                   editLabel: qsTr("Light"), showRangeBar: true, needsClip: true },
+        "environment": { url: "pages/AndroidEnvironmentPage.qml", title: qsTr("Environment"),
+                         editLabel: qsTr("Environment"), showRangeBar: true, needsClip: true },
         "maskEdit": { url: "pages/AndroidMaskEditPage.qml", title: qsTr("Mask"),
                       editLabel: qsTr("Mask"), showRangeBar: true, needsClip: true },
         "audioFxEdit": { url: "pages/AndroidAudioEffectsPage.qml", title: qsTr("Audio FX"),
@@ -105,6 +111,8 @@ Item {
                         editLabel: qsTr("Transition"), showRangeBar: false, needsClip: false },
         "subtitles": { url: "pages/AndroidSubtitlesPage.qml", title: qsTr("Subtitles"),
                        editLabel: qsTr("Subtitles"), showRangeBar: false, needsClip: true },
+        "captions": { url: "pages/AndroidCaptionsPage.qml", title: qsTr("Captions"),
+                      editLabel: qsTr("Captions"), showRangeBar: false, needsClip: true },
         "details": { url: "pages/AndroidDetailsPage.qml", title: qsTr("Details"),
                      editLabel: qsTr("Details"), showRangeBar: false, needsClip: true },
         "mask": { url: "pages/AndroidMaskPage.qml", title: qsTr("Mask"),
@@ -162,6 +170,13 @@ Item {
         assetsSheet.title = assetsPanel.tabLabel(tabId)
         if (!assetsSheet.opened)
             assetsSheet.open()
+    }
+
+    // Another 3D scene for the selected clip.
+    function replaceScene() {
+        toolPage.apply()
+        if (SceneTemplates.beginReplace())
+            root.openAssetsTab("scenes3d")
     }
 
     function openTransitionPicker(track, leftClip, transitionId, currentKind) {
@@ -321,6 +336,17 @@ Item {
         return !EditorState.projectFile.hasUnsavedChanges
     }
 
+    // No copy-to-clipboard twin here: Qt's Android clipboard carries text, HTML and URLs only.
+    function saveCurrentFrame() {
+        if (EditorState.exportInProgress || EditorState.imageExportInProgress)
+            return
+        const url = FileDialogs.saveFile(qsTr("Save Current Frame"), [qsTr("PNG image (*.png)")],
+                                         EditorState.projectFile.projectName + "-frame", "png",
+                                         EditorState.lastExportFolder(), ["image/png"])
+        if (url !== "")
+            EditorState.exportCurrentFrame(url)
+    }
+
     function packageProject() {
         const url = FileDialogs.saveFile(qsTr("Save Shareable Copy"), root.projectFilter,
                                          EditorState.projectFile.projectName, "drift")
@@ -360,6 +386,9 @@ Item {
             } else {
                 exportDialog.openDialog()
             }
+            break
+        case "saveFrame":
+            root.saveCurrentFrame()
             break
         case "save":
             root.saveProject()
@@ -425,12 +454,18 @@ Item {
             onNotificationsRequested: notificationsSheet.open()
         }
 
+        SceneCodeBanner {
+            id: sceneCodeBanner
+            visible: shown && !root.previewFullscreen
+        }
+
         SplitView {
             id: editorSplit
             width: parent.width
             // Column skips hidden children but their `height` still reads non-zero,
-            // so the two strips only count while they are on screen.
+            // so the strips only count while they are on screen.
             height: Math.max(0, parent.height - (topBar.visible ? topBar.height : 0)
+                                - (sceneCodeBanner.visible ? sceneCodeBanner.height : 0)
                                 - (rail.visible ? rail.height : 0))
             // Landscape and multi-window leave roughly 260px of height, which a vertical
             // split cannot divide into a usable preview and a usable timeline. Side by
@@ -621,6 +656,7 @@ Item {
             width: parent.width
             visible: !root.previewFullscreen
             onTabRequested: (tabId) => root.openAssetsTab(tabId)
+            onReplaceSceneRequested: root.replaceScene()
             onToolRequested: (toolId, props) => root.openTool(toolId, props)
             onEditTextRequested: root.startInlineTextEdit(EditorState.selectedTrack,
                                                           EditorState.selectedClip, false)
@@ -725,6 +761,7 @@ Item {
                 sheetKind = ""
                 rail.activeId = ""
             }
+            SceneTemplates.cancelReplace()
         }
 
         AssetsPanel {

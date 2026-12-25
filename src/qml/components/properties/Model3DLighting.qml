@@ -7,26 +7,27 @@ Column {
     id: root
 
     property int clipDataRevision: 0
-    readonly property var clipData: {
-        void clipDataRevision
+    readonly property clipView clipData: {
+        Reactive.dependsOn(clipDataRevision)
         return EditorState.selectedClipData
     }
-    readonly property bool hasModel: !!clipData && clipData.kind === "model3d" && !!clipData.model3d
-    readonly property var model3d: hasModel ? clipData.model3d : ({})
-    readonly property var keyframes: (root.model3d && root.model3d.keyframes) || ({})
+    readonly property bool hasModel: clipData.id !== "" && clipData.kind === "model3d"
+    readonly property model3dSourceView model3d: clipData.model3d
 
-    function knob(key, label, decimals) {
-        return { "key": "model3d." + key, "label": label, "def": Number(root.model3d[key]) || 0, "decimals": decimals }
+    function knob(key, label, decimals, value) {
+        return { "key": "model3d." + key, "label": label, "def": value, "decimals": decimals }
     }
     function knobKeyframes(key) {
-        const entry = root.keyframes[key]
-        return (entry && entry.points) || []
+        const keys = root.model3d.keyframes
+        for (let i = 0; i < keys.length; ++i) {
+            if (keys[i].prop === key)
+                return keys[i].points
+        }
+        return []
     }
 
     function setOption(key, value) {
-        const patch = {}
-        patch[key] = value
-        const error = EditorState.setModel3dOptions(EditorState.selectedTrack, EditorState.selectedClip, patch)
+        const error = EditorState.setModel3dOptions(EditorState.selectedTrack, EditorState.selectedClip, [{ "key": key, "value": value }])
         if (error.length > 0)
             EditorState.setLastMessage(error, "error")
     }
@@ -51,7 +52,7 @@ Column {
 
     PropertyKeyframeRow {
         width: parent.width
-        propDef: root.knob("ambient", qsTr("Ambient"), 2)
+        propDef: root.knob("ambient", qsTr("Ambient"), 2, root.model3d.ambient)
         keyframeList: root.knobKeyframes("ambient")
         useSlider: true
         sliderFrom: 0
@@ -60,14 +61,15 @@ Column {
     }
 
     Repeater {
-        model: 4
+        model: root.model3d.lights
 
         delegate: Column {
             id: lightGroup
             required property int index
+            required property modelLightView modelData
             readonly property string prefix: "light" + (index + 1) + "_"
-            readonly property bool on: !!root.model3d[prefix + "enabled"]
-            readonly property bool spot: (Number(root.model3d[prefix + "cone"]) || 180) < 179.5
+            readonly property bool on: modelData.enabled
+            readonly property bool spot: (modelData.cone || 180) < 179.5
 
             width: parent.width
             spacing: Theme.spacingXs
@@ -88,7 +90,7 @@ Column {
                 ColorSwatchField {
                     id: lightSwatch
                     anchors.verticalCenter: parent.verticalCenter
-                    hex: root.model3d[lightGroup.prefix + "color"] || "#ffffff"
+                    hex: lightGroup.modelData.color
                     tooltip: qsTr("Light %1 colour").arg(lightGroup.index + 1)
                     onEdited: value => root.setOption(lightGroup.prefix + "color", value)
                 }
@@ -110,7 +112,7 @@ Column {
 
                 PropertyKeyframeRow {
                     width: parent.cellWidth
-                    propDef: root.knob(lightGroup.prefix + "x", qsTr("Left / right"), 2)
+                    propDef: root.knob(lightGroup.prefix + "x", qsTr("Left / right"), 2, lightGroup.modelData.x)
                     keyframeList: root.knobKeyframes(lightGroup.prefix + "x")
                     useSlider: true
                     sliderFrom: -1
@@ -118,7 +120,7 @@ Column {
                 }
                 PropertyKeyframeRow {
                     width: parent.cellWidth
-                    propDef: root.knob(lightGroup.prefix + "y", qsTr("Up / down"), 2)
+                    propDef: root.knob(lightGroup.prefix + "y", qsTr("Up / down"), 2, lightGroup.modelData.y)
                     keyframeList: root.knobKeyframes(lightGroup.prefix + "y")
                     useSlider: true
                     sliderFrom: -1
@@ -126,7 +128,7 @@ Column {
                 }
                 PropertyKeyframeRow {
                     width: parent.cellWidth
-                    propDef: root.knob(lightGroup.prefix + "z", qsTr("Near / far"), 2)
+                    propDef: root.knob(lightGroup.prefix + "z", qsTr("Near / far"), 2, lightGroup.modelData.z)
                     keyframeList: root.knobKeyframes(lightGroup.prefix + "z")
                     useSlider: true
                     sliderFrom: -3
@@ -134,7 +136,7 @@ Column {
                 }
                 PropertyKeyframeRow {
                     width: parent.cellWidth
-                    propDef: root.knob(lightGroup.prefix + "intensity", qsTr("Brightness"), 2)
+                    propDef: root.knob(lightGroup.prefix + "intensity", qsTr("Brightness"), 2, lightGroup.modelData.intensity)
                     keyframeList: root.knobKeyframes(lightGroup.prefix + "intensity")
                     useSlider: true
                     sliderFrom: 0
@@ -142,7 +144,7 @@ Column {
                 }
                 PropertyKeyframeRow {
                     width: parent.cellWidth
-                    propDef: root.knob(lightGroup.prefix + "radius", qsTr("Reach"), 2)
+                    propDef: root.knob(lightGroup.prefix + "radius", qsTr("Reach"), 2, lightGroup.modelData.radius)
                     keyframeList: root.knobKeyframes(lightGroup.prefix + "radius")
                     useSlider: true
                     sliderFrom: 0.05
@@ -150,7 +152,7 @@ Column {
                 }
                 PropertyKeyframeRow {
                     width: parent.cellWidth
-                    propDef: root.knob(lightGroup.prefix + "cone", qsTr("Spot angle"), 0)
+                    propDef: root.knob(lightGroup.prefix + "cone", qsTr("Spot angle"), 0, lightGroup.modelData.cone)
                     keyframeList: root.knobKeyframes(lightGroup.prefix + "cone")
                     useSlider: true
                     sliderFrom: 10
@@ -160,7 +162,7 @@ Column {
                 PropertyKeyframeRow {
                     visible: lightGroup.spot
                     width: parent.cellWidth
-                    propDef: root.knob(lightGroup.prefix + "aimX", qsTr("Aim left / right"), 2)
+                    propDef: root.knob(lightGroup.prefix + "aimX", qsTr("Aim left / right"), 2, lightGroup.modelData.aimX)
                     keyframeList: root.knobKeyframes(lightGroup.prefix + "aimX")
                     useSlider: true
                     sliderFrom: 0
@@ -169,7 +171,7 @@ Column {
                 PropertyKeyframeRow {
                     visible: lightGroup.spot
                     width: parent.cellWidth
-                    propDef: root.knob(lightGroup.prefix + "aimY", qsTr("Aim up / down"), 2)
+                    propDef: root.knob(lightGroup.prefix + "aimY", qsTr("Aim up / down"), 2, lightGroup.modelData.aimY)
                     keyframeList: root.knobKeyframes(lightGroup.prefix + "aimY")
                     useSlider: true
                     sliderFrom: 0

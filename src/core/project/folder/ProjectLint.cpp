@@ -42,10 +42,10 @@ QString typeName(const QJsonValue &v)
     }
 }
 
-bool matchesType(const FieldDesc &field, const QJsonValue &v)
+bool matchesType(const QJsonObject &property, const QJsonValue &v)
 {
-    const QString &t = field.type;
-    if (t == QLatin1String("any"))
+    const QString t = property.value(QStringLiteral("type")).toString();
+    if (t.isEmpty())
         return true;
     if (t == QLatin1String("string"))
         return v.isString();
@@ -55,11 +55,27 @@ bool matchesType(const FieldDesc &field, const QJsonValue &v)
         return v.isDouble();
     if (t == QLatin1String("integer"))
         return v.isDouble() && v.toDouble() == std::floor(v.toDouble());
-    if (t == QLatin1String("array") || t == QLatin1String("effects"))
+    if (t == QLatin1String("array"))
         return v.isArray();
-    if (t == QLatin1String("object") || t == QLatin1String("keyframes"))
+    if (t == QLatin1String("object"))
         return v.isObject();
     return true;
+}
+
+QStringList enumValues(const QJsonObject &property)
+{
+    QStringList out;
+    for (const QJsonValue &item : property.value(QStringLiteral("enum")).toArray()) {
+        if (item.isString())
+            out.append(item.toString());
+    }
+    return out;
+}
+
+bool schemaClosed(const QJsonObject &schema)
+{
+    const QJsonValue extra = schema.value(QStringLiteral("additionalProperties"));
+    return extra.isBool() && !extra.toBool();
 }
 
 class Linter
@@ -172,36 +188,37 @@ private:
     void checkFields(const QString &file, const QString &kindName, const QJsonObject &object,
                      const QString &path = {})
     {
-        const KindDesc *kind = kindDescription(kindName);
-        if (!kind)
+        const QJsonObject schema = schemaFor(kindName);
+        if (schema.isEmpty())
             return;
-        for (const FieldDesc &field : kind->fields) {
-            if (field.required && !object.contains(field.key))
+        const QJsonObject properties = schema.value(QStringLiteral("properties")).toObject();
+        for (const QJsonValue &key : schema.value(QStringLiteral("required")).toArray()) {
+            if (!object.contains(key.toString()))
                 add(file, QStringLiteral("error"),
-                    QStringLiteral("%1is missing the required key \"%2\"").arg(path, field.key));
+                    QStringLiteral("%1is missing the required key \"%2\"").arg(path, key.toString()));
         }
         for (auto it = object.constBegin(); it != object.constEnd(); ++it) {
             if (it.key() == QLatin1String("$schema"))
                 continue;
-            const FieldDesc *field = kind->field(it.key());
-            if (!field) {
-                if (kind->closed)
+            if (!properties.contains(it.key())) {
+                if (schemaClosed(schema))
                     add(file, QStringLiteral("warning"),
                         QStringLiteral("%1unknown key \"%2\"").arg(path, it.key()), it.key());
                 continue;
             }
-            if (!matchesType(*field, it.value())) {
+            const QJsonObject property = schemaProperty(kindName, it.key());
+            if (!matchesType(property, it.value())) {
+                const QString type = property.value(QStringLiteral("type")).toString();
                 add(file, QStringLiteral("error"),
-                    QStringLiteral("%1\"%2\" should be %3 but is %4")
-                        .arg(path, it.key(), field->type, typeName(it.value())),
+                    QStringLiteral("%1\"%2\" should be %3 but is %4").arg(path, it.key(), type, typeName(it.value())),
                     it.key());
                 continue;
             }
-            if (!field->enumValues.isEmpty() && it.value().isString()
-                && !field->enumValues.contains(it.value().toString()))
+            const QStringList values = enumValues(property);
+            if (!values.isEmpty() && it.value().isString() && !values.contains(it.value().toString()))
                 add(file, QStringLiteral("error"),
                     QStringLiteral("%1\"%2\" is \"%3\"; expected one of: %4")
-                        .arg(path, it.key(), it.value().toString(), field->enumValues.join(QStringLiteral(", "))),
+                        .arg(path, it.key(), it.value().toString(), values.join(QStringLiteral(", "))),
                     it.key(), it.value().toString());
         }
     }
@@ -388,13 +405,17 @@ private:
 
     void checkClipPayload(const QString &file, const QJsonObject &clip, const ClipInfo &info)
     {
-        for (const FieldDesc &field : kindDescription(QStringLiteral("clip"))->fields) {
-            if (!clip.contains(field.key))
+        for (const SidecarGroup &group : sidecarGroups()) {
+            if (group.name != QLatin1String("keyframes") && group.name != QLatin1String("effects"))
                 continue;
-            if (field.type == QLatin1String("keyframes"))
-                checkKeyframes(file, info.id, field.key, clip.value(field.key), info);
-            else if (field.type == QLatin1String("effects"))
-                checkEffectList(file, info.id, field.key, clip.value(field.key), info);
+            for (const QString &key : group.keys) {
+                if (!clip.contains(key))
+                    continue;
+                if (group.name == QLatin1String("keyframes"))
+                    checkKeyframes(file, info.id, key, clip.value(key), info);
+                else
+                    checkEffectList(file, info.id, key, clip.value(key), info);
+            }
         }
     }
 
@@ -461,17 +482,17 @@ void locateKey(const QByteArray &bytes, const QString &key, const QString &value
     const QRegularExpressionMatch match = QRegularExpression(pattern).match(text);
     if (!match.hasMatch())
         return;
-    const int offset = match.capturedStart();
+    const qsizetype offset = match.capturedStart();
     int l = 1;
-    int lastBreak = -1;
-    for (int i = 0; i < offset; ++i) {
+    qsizetype lastBreak = -1;
+    for (qsizetype i = 0; i < offset; ++i) {
         if (text.at(i) == QLatin1Char('\n')) {
             ++l;
             lastBreak = i;
         }
     }
     *line = l;
-    *column = offset - lastBreak;
+    *column = static_cast<int>(offset - lastBreak);
 }
 
 QList<Problem> lintProject(const FileMap &files, const QString &rootDir, const LintContext &context)

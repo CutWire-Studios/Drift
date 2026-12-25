@@ -10,6 +10,7 @@ Item {
     PreviewMockData {
         id: mock
         model3d: true
+        light: true
     }
 
     Viewport3dPanel {

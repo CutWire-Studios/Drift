@@ -1,10 +1,11 @@
 #pragma once
 
+#include "app/platform/LaunchIntent.h"
+
 #include <QList>
 #include <QObject>
 #include <QStringList>
 #include <QUrl>
-#include <QVariantMap>
 
 class QFileDialog;
 
@@ -18,7 +19,7 @@ class FileDialogs : public QObject
     Q_OBJECT
     // True while a blocking picker is up. Its exec() runs a nested event loop, so LazyLoader must
     // not destroy a closed popup whose handler is still waiting on the picker.
-    Q_PROPERTY(bool active READ isActive NOTIFY activeChanged)
+    Q_PROPERTY(bool active READ isActive NOTIFY activeChanged FINAL)
 
 public:
     explicit FileDialogs(QObject *parent = nullptr);
@@ -44,6 +45,25 @@ public:
                               const QString &suffix = QString(),
                               const QString &initialDirectory = QString(),
                               const QStringList &mimeTypeFilters = QStringList()) const;
+
+    // An open-dialog name filter: `label` with %1 filled by "*.ext" globs, each extension also
+    // in upper case. Linux pickers (QFileDialog, GTK, the xdg portal) match globs
+    // case-sensitively, so "*.mp4" alone hides VIDEO.MP4. A character class like "*.[mM][pP]4"
+    // would cover mixed case too, but the Windows common item dialog reads it literally and lists
+    // nothing; Windows and macOS already ignore case, so the extra globs are harmless there.
+    // Inline because driftapp (AssetLibrary) calls it and FileDialogs.cpp only links into drift.
+    Q_INVOKABLE static QString extensionFilter(const QString &label, const QStringList &extensions)
+    {
+        QStringList globs;
+        for (const QString &extension : extensions) {
+            const QString lower = extension.toLower();
+            const QString upper = extension.toUpper();
+            globs.append(QStringLiteral("*.") + lower);
+            if (upper != lower)
+                globs.append(QStringLiteral("*.") + upper);
+        }
+        return label.arg(globs.join(QLatin1Char(' ')));
+    }
 
     // Android share sheet (ACTION_SEND) for a content:// URI — a finished export as
     // Exporter::publishToGallery left it in the media library. `mimeType` is read from the
@@ -72,7 +92,7 @@ public:
     // An empty map means there was nothing to act on. Every consumed extra is stripped from the
     // activity's intent before returning: a configuration change re-reads getIntent(), and a
     // SEND that still carried its payload would import the same clip again on every rotation.
-    Q_INVOKABLE QVariantMap takeLaunchIntent();
+    Q_INVOKABLE drift::LaunchIntent takeLaunchIntent();
 
     // Android 13+ photo picker (MediaStore.ACTION_PICK_IMAGES). Permission-free and scoped to
     // what the user taps, like SAF, but a media grid rather than a file browser.
@@ -98,7 +118,7 @@ signals:
 
     // The warm-start counterpart of takeLaunchIntent(): a share that arrived while the process
     // was already running. Carries the same map. Never emitted on desktop.
-    void incomingIntent(const QVariantMap &intent);
+    void incomingIntent(const drift::LaunchIntent &intent);
 
     // Result of pickVisualMedia(). An empty list means the user backed out.
     void visualMediaPicked(const QList<QUrl> &urls);

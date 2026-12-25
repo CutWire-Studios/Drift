@@ -12,12 +12,12 @@ ThemedDialog {
     acceptText: qsTr("Copy report")
     rejectText: qsTr("Close")
 
-    property var info: ({ codecs: [], encoders: [], system: [], hints: [] })
-    property var playback: ({ rows: [], hints: [] })
-    // The sweep's own sections, kept apart from the live rows above. Copying re-collects the
+    property debugInfo info
+    property playbackDiagnosticsInfo playback
+    // The sweep's own results, kept apart from the live rows above. Copying re-collects the
     // rows in C++ so both halves of the pasted report describe the same instant, and only this
     // travels across.
-    property var benchmark: ({})
+    property list<benchmarkResult> benchmark
     property int activeTab: 0
 
     onOpened: {
@@ -33,8 +33,8 @@ ThemedDialog {
 
     Connections {
         target: EditorState
-        function onPlaybackBenchmarkFinished(result) {
-            root.benchmark = result
+        function onPlaybackBenchmarkFinished(results) {
+            root.benchmark = results
             // The sweep decoded for a couple of seconds against the same counters these rows
             // come from, so what was collected on open is no longer what the report would say.
             root.playback = EditorState.playbackDiagnostics()
@@ -45,35 +45,27 @@ ThemedDialog {
     // than through `parent`, which inside a nested Repeater delegate means several different
     // things depending on where it is read from.
 
-    function ms(v) {
-        return (v === undefined || v === null) ? "\u2014" : v.toFixed(2) + " ms"
+    function ms(v: real): string {
+        return v.toFixed(2) + " ms"
     }
 
     function cellFill(state, striped) {
-        if (state === "unavailable")
-            return striped ? Theme.c.debugInfoDialog.rowStripe : "transparent"
         const c = state === "supported" ? Theme.c.debugInfoDialog.cellSupported
                                         : Theme.c.debugInfoDialog.cellUnsupported
         return Qt.alpha(c, striped ? Theme.c.debugInfoDialog.cellOpacityStriped : Theme.c.debugInfoDialog.cellOpacity)
     }
 
     function cellTextColor(state) {
-        if (state === "unavailable")
-            return Theme.c.debugInfoDialog.foregroundMuted
         return state === "supported" ? Theme.c.debugInfoDialog.cellSupported
                                      : Theme.c.debugInfoDialog.cellUnsupported
     }
 
     function cellLabel(state) {
-        if (state === "unavailable")
-            return qsTr("Unavailable")
         return state === "supported" ? qsTr("Supported") : qsTr("Not supported")
     }
 
-    function cellState(row, hardwareColumn) {
-        if (hardwareColumn && row && row.hardwareUnavailable)
-            return "unavailable"
-        const ok = hardwareColumn ? !!(row && row.hardware) : !!(row && row.software)
+    function cellState(row: codecRow, hardwareColumn: bool): string {
+        const ok = hardwareColumn ? row.hardware : row.software
         return ok ? "supported" : "unsupported"
     }
 

@@ -34,8 +34,9 @@ public:
     // Compiles and runs a text chunk. On failure returns false and fills `error`.
     bool run(const std::string &source, const char *chunkName, std::string *error);
 
-    // Marks the evaluation as dead. pcall/xpcall rethrow once this is set, so a script cannot swallow it.
-    void abort(const std::string &reason);
+    // Marks the evaluation as dead and notes where the script was, for run()'s error. pcall/xpcall
+    // rethrow once this is set, so a script cannot swallow it.
+    void abort(lua_State *L, const std::string &reason);
     bool aborted() const { return m_aborted; }
     const std::string &abortReason() const { return m_abortReason; }
 
@@ -51,7 +52,9 @@ private:
     {
         std::size_t used = 0;
         std::size_t cap = 0;
+        std::size_t reserve = 0; // what may go past `cap` until the hook stops the script
         bool exceeded = false;
+        lua_State *L = nullptr;  // set once the hook can run
     };
     static void *allocate(void *ud, void *ptr, std::size_t osize, std::size_t nsize);
     static void hook(lua_State *L, lua_Debug *ar);
@@ -63,6 +66,7 @@ private:
     bool m_aborted = false;
     bool m_deadlineHit = false;
     std::string m_abortReason;
+    std::string m_abortTrace;
     std::deque<std::string> m_log;
     std::size_t m_droppedLog = 0;
 };

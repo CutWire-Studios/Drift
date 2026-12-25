@@ -11,7 +11,7 @@ Item {
     property var viewport
 
     readonly property Item canvas: viewport ? viewport.canvas : null
-    readonly property real perCanvas: (canvas ? canvas.width : 0) / Math.max(1, EditorState.projectFile.projectWidth())
+    readonly property real perCanvas: (canvas ? canvas.width : 0) / Math.max(1, EditorState.projectFile.projectWidth)
 
     // One numpad step, in degrees. Blender's default rotation angle.
     readonly property real orbitStep: 15
@@ -199,7 +199,10 @@ Item {
         onTapped: (eventPoint) => {
             mode.viewport.forceActiveFocus()
             const p = mode.canvas.mapFromItem(mode, eventPoint.position.x, eventPoint.position.y)
-            EditorState.preview.pickCamera(p.x / mode.perCanvas, p.y / mode.perCanvas, 14 / mode.perCanvas)
+            const x = p.x / mode.perCanvas
+            const y = p.y / mode.perCanvas
+            if (!EditorState.preview.pickLight(x, y, 14 / mode.perCanvas))
+                EditorState.preview.pickCamera(x, y, 14 / mode.perCanvas)
         }
     }
 

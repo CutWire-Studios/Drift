@@ -9,8 +9,8 @@ Item {
     property var panel
     property int trackIndex: -1
 
-    readonly property var lanes: {
-        const dep = panel.tracks
+    readonly property list<adjustmentLaneView> lanes: {
+        Reactive.dependsOn(panel.tracks)
         return EditorState.adjustmentLaneSpans(trackIndex)
     }
     property int hoveredLane: -1
@@ -30,7 +30,7 @@ Item {
         model: ribbons.lanes
         delegate: Item {
             id: ribbon
-            required property var modelData
+            required property adjustmentLaneView modelData
             required property int index
             y: index * Theme.adjustmentRibbonHeight
             width: ribbons.width
@@ -40,7 +40,7 @@ Item {
             Repeater {
                 model: ribbon.modelData.spans
                 delegate: Rectangle {
-                    required property var modelData
+                    required property laneSpan modelData
                     x: modelData.start * ribbons.panel.pxPerSecond
                     width: Math.max(1, (modelData.end - modelData.start) * ribbons.panel.pxPerSecond)
                     height: parent.height
@@ -48,7 +48,7 @@ Item {
 
                     Loader {
                         anchors.fill: parent
-                        active: ribbon.modelData.hidden === true
+                        active: ribbon.modelData.hidden
                         sourceComponent: TimelineDisabledStripes { }
                     }
                 }

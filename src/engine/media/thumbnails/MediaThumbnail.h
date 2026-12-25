@@ -1,15 +1,19 @@
 #pragma once
 
 #include "core/project/sources/VectorSource.h"
+#include "engine/media/FfmpegPtr.h"
 
 #include <QList>
 
 #include <atomic>
+#include <QImage>
 #include <QString>
 
-struct AVCodecContext;
-struct AVFormatContext;
-struct SwsContext;
+namespace drift {
+// An RGB888 copy of a decoded frame, scaled to width x height in display orientation and
+// rotated by `rotation` (0/90/180/270). `swsCache` is reused across frames of one source.
+QImage frameToImage(const AVFrame *frame, int width, int height, SwsContextPtr &swsCache, int rotation);
+} // namespace drift
 
 class MediaThumbnail
 {
@@ -84,9 +88,9 @@ public:
         bool ensureOpen(const QString &absolutePath);
 
         QString m_path;
-        AVFormatContext *m_fmt = nullptr;
-        AVCodecContext *m_codecCtx = nullptr;
-        SwsContext *m_sws = nullptr;
+        drift::AvFormatInputPtr m_fmt;
+        drift::AvCodecContextPtr m_codecCtx;
+        drift::SwsContextPtr m_sws;
         int m_videoStreamIndex = -1;
     };
 };

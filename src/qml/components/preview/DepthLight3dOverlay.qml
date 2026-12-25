@@ -13,14 +13,14 @@ import Drift
 Item {
     id: root
 
-    readonly property real sx: width / Math.max(1, EditorState.projectFile.projectWidth())
-    readonly property real sy: height / Math.max(1, EditorState.projectFile.projectHeight())
+    readonly property real sx: width / Math.max(1, EditorState.projectFile.projectWidth)
+    readonly property real sy: height / Math.max(1, EditorState.projectFile.projectHeight)
 
     // True while a grip is being dragged: rebuilding the delegates mid-drag would destroy the one
     // holding the grab.
     property bool interacting: false
 
-    property var lights: []
+    property list<depthLight3dView> lights
     property string lightSignature: ""
 
     function refreshOverlay() {
@@ -81,9 +81,9 @@ Item {
         delegate: Item {
             id: handle
             required property int index
-            required property var modelData
+            required property depthLight3dView modelData
             // Values from the latest refresh; modelData only fixes which light this is.
-            readonly property var values: root.lights[index] || modelData
+            readonly property depthLight3dView values: index < root.lights.length ? root.lights[index] : modelData
             readonly property string prefix: modelData.prefix
 
             // Where the grips sit while dragged, in overlay px, so they follow the pointer without

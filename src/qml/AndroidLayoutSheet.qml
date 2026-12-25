@@ -49,7 +49,7 @@ AndroidBottomSheet {
     property int favoritesTick: 0
 
     readonly property var categoryTemplates: {
-        void root.favoritesTick
+        Reactive.dependsOn(root.favoritesTick)
         const isFav = t => EditorState.isAssetFavorite("layouts", t.id)
         if (root.favoritesOnly)
             return LayoutPresets.templates.filter(isFav)
@@ -86,8 +86,8 @@ AndroidBottomSheet {
     }
 
     function openSheet() {
-        const w = EditorState.projectFile.projectWidth()
-        const h = EditorState.projectFile.projectHeight()
+        const w = EditorState.projectFile.projectWidth
+        const h = EditorState.projectFile.projectHeight
         const match = LayoutPresets.matchProject(w, h)
         const nearest = LayoutPresets.sizeFor(match.templateId, match.qualityId, w, h)
         root.customWidth = w
@@ -103,7 +103,7 @@ AndroidBottomSheet {
             root.templateId = LayoutPresets.customTemplate.id
             root.activeCategory = LayoutPresets.customTemplate.category
         }
-        root.fps = EditorState.projectFile.projectFps()
+        root.fps = EditorState.projectFile.projectFps
         root.customFps = root.fpsPresets.indexOf(root.fps) < 0
         root.open()
     }

@@ -9,7 +9,7 @@ Item {
     id: root
 
     // Supplied by the header column.
-    property var tracks: []
+    property list<trackView> tracks
     property int layerIndex: -1
     property real contentY: 0
     property real indentStep: 8
@@ -110,7 +110,7 @@ Item {
         space: root
         cursor: Qt.SizeVerCursor
 
-        property var options: []
+        property list<transformSpanOption> options: []
         property int snapEnd: -1
         property int snapCount: 0
 

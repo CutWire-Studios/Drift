@@ -41,14 +41,15 @@ ApplicationWindow {
     palette.toolTipBase: Theme.c.appWindow.paletteToolTipBase
     palette.toolTipText: Theme.c.appWindow.paletteToolTipText
 
-    title: root.entry.title || Workspaces.workspace(root.workspaceId).name || qsTr("Drift")
+    title: root.entry.title
+           || (Reactive.dependsOn(Workspaces.workspaces), Workspaces.workspace(root.workspaceId).name) || qsTr("Drift")
     width: 960
     height: 600
     minimumWidth: 320
     minimumHeight: 240
     visibility: Window.Hidden
     color: {
-        const opacity = ThemeManager.window.backgroundOpacity
+        const opacity = ThemeManager.tokens.window.backgroundOpacity
         const multiplier = (opacity === undefined || opacity === null) ? 1 : opacity
         return WindowBackdrop.windowBackground(Theme.c.appWindow.background, multiplier)
     }

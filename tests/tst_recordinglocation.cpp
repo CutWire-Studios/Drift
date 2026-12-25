@@ -77,11 +77,11 @@ void RecordingLocationTest::uniquePathAvoidsCollisions()
     const QString first = uniqueRecordingPath(dir.path(), QStringLiteral("Screen.mp4"));
     QCOMPARE(QFileInfo(first).fileName(), QStringLiteral("Screen.mp4"));
 
-    QFile(first).open(QIODevice::WriteOnly);
+    QVERIFY(QFile(first).open(QIODevice::WriteOnly));
     const QString second = uniqueRecordingPath(dir.path(), QStringLiteral("Screen.mp4"));
     QCOMPARE(QFileInfo(second).fileName(), QStringLiteral("Screen 2.mp4"));
 
-    QFile(second).open(QIODevice::WriteOnly);
+    QVERIFY(QFile(second).open(QIODevice::WriteOnly));
     const QString third = uniqueRecordingPath(dir.path(), QStringLiteral("Screen.mp4"));
     QCOMPARE(QFileInfo(third).fileName(), QStringLiteral("Screen 3.mp4"));
 

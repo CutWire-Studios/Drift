@@ -58,8 +58,7 @@ Item {
     readonly property bool playing: EditorState.playing
 
     readonly property int projectFps: {
-        void EditorState.tracksRevision
-        const fps = EditorState.projectFile.projectFps()
+        const fps = EditorState.projectFile.projectFps
         return fps > 0 ? fps : 30
     }
 
@@ -302,6 +301,18 @@ Item {
         }
     }
 
+    function openSubtitleWord(track, clip, x, y) {
+        const hit = EditorState.subtitles.wordAtCanvasPoint(track, clip, x, y)
+        if (hit.cue < 0 || hit.word < 0)
+            return
+        EditorState.selectedSubtitleCue = hit.cue
+        subtitleWordPopover.openFor(track, clip, hit.cue, hit.word)
+    }
+
+    SubtitleWordPopover {
+        id: subtitleWordPopover
+    }
+
     Component {
         id: transformTool
         TransformManip {
@@ -310,6 +321,7 @@ Item {
             showTouchBar: root.toolBarsShown
             viewport: root.view3d ? 1 : 0
             onTextEditRequested: (track, clip) => root.textEditor.start(track, clip, false)
+            onSubtitleWordRequested: (track, clip, x, y) => root.openSubtitleWord(track, clip, x, y)
         }
     }
 
@@ -383,13 +395,20 @@ Item {
 
         // A wrapper, because the host sizes what it loads to the whole viewport.
         Item {
+            SceneLightOverlay {
+                x: viewport.canvas.x
+                y: viewport.canvas.y
+                width: viewport.canvas.width
+                height: viewport.canvas.height
+                visible: root.view3d && EditorState.preview.handlesVisible
+            }
             PreviewDropOverlay {
                 id: previewDrop
                 x: viewport.canvas.x
                 y: viewport.canvas.y
                 width: viewport.canvas.width
                 height: viewport.canvas.height
-                visible: EditorState.projectFile.projectWidth() > 0
+                visible: EditorState.projectFile.projectWidth > 0
 
                 function local(sceneX, sceneY) {
                     return previewDrop.mapFromItem(null, sceneX, sceneY)

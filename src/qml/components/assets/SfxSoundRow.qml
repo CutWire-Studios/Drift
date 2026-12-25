@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Controls.Basic
-import QtMultimedia
 import Drift
 // One sound effect: preview, name, waveform and add actions.
 Rectangle {
@@ -21,15 +20,15 @@ Rectangle {
         return Math.floor(n / 60) + ":" + (n % 60 < 10 ? "0" : "") + (n % 60)
     }
 
-    required property var modelData
+    required property marketItem modelData
     readonly property bool isCurrent: previewPlayer.soundId === modelData.id
-    readonly property bool isPlaying: isCurrent && previewPlayer.playbackState === MediaPlayer.PlayingState
+    readonly property bool isPlaying: isCurrent && previewPlayer.playbackState === PreviewMediaPlayer.PlayingState
     readonly property string installState: {
-        void MarketInstall.revision
+        Reactive.dependsOn(MarketInstall.revision)
         return MarketInstall.installState(modelData)
     }
     readonly property bool busy: installState === "installing"
-    readonly property var peaks: Sfx.peaksOf(modelData)
+    readonly property list<real> peaks: Sfx.peaksOf(modelData)
     readonly property real progress: isCurrent && previewPlayer.duration > 0
                                      ? Math.min(1, previewPlayer.position / previewPlayer.duration) : 0
 

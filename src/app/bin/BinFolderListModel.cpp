@@ -72,30 +72,18 @@ QHash<int, QByteArray> BinFolderListModel::roleNames() const
     };
 }
 
-QVariantMap BinFolderListModel::folderAt(int index) const
+drift::BinFolder BinFolderListModel::folderAt(int index) const
 {
     const drift::BinFolder *folder = folderAtIndex(index);
-    if (!folder)
-        return {};
-    return {
-        {QStringLiteral("id"), folder->id},
-        {QStringLiteral("name"), folder->name},
-        {QStringLiteral("parentId"), folder->parentId},
-    };
+    return folder ? *folder : drift::BinFolder{};
 }
 
-QVariantMap BinFolderListModel::folderById(const QString &id) const
+drift::BinFolder BinFolderListModel::folderById(const QString &id) const
 {
     if (!m_project || id.isEmpty())
         return {};
     const drift::BinFolder *folder = m_project->binFolder(id);
-    if (!folder)
-        return {};
-    return {
-        {QStringLiteral("id"), folder->id},
-        {QStringLiteral("name"), folder->name},
-        {QStringLiteral("parentId"), folder->parentId},
-    };
+    return folder ? *folder : drift::BinFolder{};
 }
 
 int BinFolderListModel::indexOfId(const QString &id) const

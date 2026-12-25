@@ -30,7 +30,7 @@ ThemedDialog {
     function ask(sequences, done) {
         root.found = sequences
         root._done = done
-        const projectFps = EditorState.projectFile.projectFps()
+        const projectFps = EditorState.projectFile.projectFps
         let best = 3
         for (let i = 0; i < rates.length; ++i) {
             if (Math.abs(rates[i] - projectFps) < 0.05) {

@@ -24,24 +24,24 @@ Item {
     // composer from it.
     signal cueTapped(int index)
 
-    readonly property var clipData: {
-        void EditorState.selectedClipData
+    readonly property clipView clipData: {
+        Reactive.dependsOn(EditorState.selectedClipData)
         return EditorState.selectedClipData
     }
-    readonly property bool isSubtitle: !!clipData && clipData.kind === "subtitle"
-    readonly property var cues: {
-        void EditorState.tracksRevision
-        return (clipData && clipData.subtitleCues) ? clipData.subtitleCues : []
+    readonly property bool isSubtitle: clipData.kind === "subtitle"
+    readonly property list<subtitleCueView> cues: {
+        Reactive.dependsOn(EditorState.tracksRevision)
+        return clipData.subtitleCues
     }
-    readonly property real clipStart: clipData ? (clipData.start || 0) : 0
-    readonly property real clipDuration: clipData ? (clipData.duration || 0) : 0
+    readonly property real clipStart: clipData.start
+    readonly property real clipDuration: clipData.duration
 
     // Voice waveform is locked to video/audio clips on the timeline — never to the
     // selected subtitle clip's start/duration (resizing subtitles must not stretch it).
     // Computed in C++: reading EditorState.tracks here made Qt deep-convert every clip map in
     // the project into JS on every edit, to arrive at two numbers.
-    readonly property var mediaWaveformRange: {
-        void EditorState.tracksRevision
+    readonly property mediaExtent mediaWaveformRange: {
+        Reactive.dependsOn(EditorState.tracksRevision)
         return EditorState.mediaExtentSeconds()
     }
 
@@ -62,7 +62,7 @@ Item {
     function refreshDisplay() {
         const s = []
         for (let i = 0; i < cues.length; i++)
-            s.push({ start: cues[i].start, end: cues[i].end, text: cues[i].text, source: cues[i].source })
+            s.push(Object.assign({}, cues[i]))
         displayCues = s
     }
     onCuesChanged: if (!anyDragging) refreshDisplay()
@@ -109,9 +109,9 @@ Item {
         const list = []
         for (let i = 0; i < b.length; i++) {
             if (i === index)
-                list.push({ start: newStart, end: newEnd, text: b[i].text, source: b[i].source })
+                list.push(Object.assign({}, b[i], { start: newStart, end: newEnd }))
             else
-                list.push({ start: b[i].start, end: b[i].end, text: b[i].text, source: b[i].source })
+                list.push(Object.assign({}, b[i]))
         }
         EditorState.previewSetSubtitleCues(EditorState.selectedTrack, EditorState.selectedClip, list)
     }
@@ -177,7 +177,7 @@ Item {
         dragPointer = dragReadout.parent.mapFromItem(null, sceneX, sceneY)
     }
     function formatTimecode(seconds, withFrames) {
-        const fps = Math.max(1, EditorState.projectFile.projectFps())
+        const fps = Math.max(1, EditorState.projectFile.projectFps)
         const total = Math.round(Math.max(0, seconds) * fps)
         const whole = Math.floor(total / fps)
         const pad = (n) => (n < 10 ? "0" : "") + n

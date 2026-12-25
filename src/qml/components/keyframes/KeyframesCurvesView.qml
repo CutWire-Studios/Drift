@@ -19,7 +19,7 @@ Item {
 
     signal contextRequested(real x, real y, var hit)
 
-    readonly property var series: curvesModel.series
+    readonly property list<keyframeCurveSeries> series: curvesModel.series
     readonly property int focusedIndex: curvesModel.focusedIndex
 
     function fitValues(selectedOnly) {
@@ -66,8 +66,8 @@ Item {
     }
 
     Rectangle {
-        readonly property real x0: root.timeView.xFor(root.timeView.clipStart)
-        readonly property real x1: root.timeView.xFor(root.timeView.clipStart + root.timeView.clipDuration)
+        readonly property real x0: root.timeView.clipStart * root.timeView.pxPerSecond - root.timeView.contentX
+        readonly property real x1: (root.timeView.clipStart + root.timeView.clipDuration) * root.timeView.pxPerSecond - root.timeView.contentX
         x: Math.max(0, x0)
         width: Math.max(0, Math.min(root.width, x1) - x)
         height: parent.height
@@ -78,7 +78,7 @@ Item {
     Repeater {
         model: curvesModel.gridTicks
         delegate: Rectangle {
-            required property var modelData
+            required property keyframeGridTick modelData
 
             y: root.graphMargin + root.graphHeight * (1 - modelData.frac)
             width: root.width
@@ -106,8 +106,8 @@ Item {
         hoverId: root.hoverId
         keyOpacityContext: Theme.c.keyframesCurves.opacityContext
         animationDuration: Theme.durationFast
-        dotStyle: Theme.plainMap(Theme.c.keyframesKeyDot)
-        handleStyle: Theme.plainMap(Theme.c.keyframeGraphTangentHandle)
+        dotStyle: Theme.c.keyframesKeyDot
+        handleStyle: Theme.c.keyframeGraphTangentHandle
     }
 
     KeyframesCurvesInteraction {
@@ -126,12 +126,12 @@ Item {
         Repeater {
             model: curvesModel.labelRange.labelled ? curvesModel.gridTicks : []
             delegate: Text {
-                required property var modelData
+                required property keyframeGridTick modelData
 
                 x: Theme.spacingXs
                 y: root.graphMargin + root.graphHeight * (1 - modelData.frac) - height
                 text: modelData.text
-                color: curvesModel.labelRange.color ?? Theme.c.keyframesCurves.label
+                color: curvesModel.labelRange.hasColor ? curvesModel.labelRange.color : Theme.c.keyframesCurves.label
                 font.family: Theme.monoFontFamily
                 font.pixelSize: Theme.fontSizeXs
             }

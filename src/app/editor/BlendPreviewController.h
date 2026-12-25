@@ -11,8 +11,8 @@ class QTimer;
 class BlendPreviewController : public QObject
 {
     Q_OBJECT
-    Q_PROPERTY(bool active READ active WRITE setActive NOTIFY activeChanged)
-    Q_PROPERTY(int serial READ serial NOTIFY serialChanged)
+    Q_PROPERTY(bool active READ active WRITE setActive NOTIFY activeChanged FINAL)
+    Q_PROPERTY(int serial READ serial NOTIFY serialChanged FINAL)
 
 public:
     explicit BlendPreviewController(AppController *app, QObject *parent = nullptr);

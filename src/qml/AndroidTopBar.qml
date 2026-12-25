@@ -16,11 +16,11 @@ Item {
     signal notificationsRequested()
 
     readonly property int downloadCount: {
-        void Downloads.revision
+        Reactive.dependsOn(Downloads.revision)
         return Downloads.jobs.length
     }
     readonly property int activeDownloadCount: {
-        void Downloads.revision
+        Reactive.dependsOn(Downloads.revision)
         return Downloads.activeCount
     }
 
@@ -145,7 +145,7 @@ Item {
                 onClicked: ShellBridge.main.openExtras()
 
                 AndroidAttentionDot {
-                    visible: ShellBridge.main?.addonAttentionNeeded
+                    visible: !!ShellBridge.main?.addonAttentionNeeded
                     anchors.right: parent.right
                     anchors.top: parent.top
                     anchors.margins: Theme.spacingSm

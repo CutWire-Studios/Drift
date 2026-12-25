@@ -18,29 +18,28 @@ Item {
     signal editTextRequested()
 
     readonly property bool hasSelection: {
-        void EditorState.selectionRevision
+        Reactive.dependsOn(EditorState.selectionRevision)
         return EditorState.selectedTrack >= 0 && EditorState.selectedClip >= 0
     }
     readonly property bool hasTransition: EditorState.selectedTransitionTrack >= 0
     readonly property bool multiSelection: {
-        void EditorState.selectionRevision
+        Reactive.dependsOn(EditorState.selectionRevision)
         return EditorState.selection.length > 1
     }
     readonly property bool transformClipSelected: {
-        void EditorState.selectionRevision
-        const data = root.hasSelection ? EditorState.selectedClipData : ({})
+        Reactive.dependsOn(EditorState.selectionRevision)
+        const data = EditorState.selectedClipData
         return data.kind === "adjustment" && data.adjustmentKind === "transform"
     }
 
     readonly property bool clipDisabled: {
-        void EditorState.selectionRevision
+        Reactive.dependsOn(EditorState.selectionRevision)
         return root.hasSelection && EditorState.selectedClipData.enabled === false
     }
 
     readonly property bool textClipSelected: {
-        void EditorState.selectionRevision
-        const data = root.hasSelection ? EditorState.selectedClipData : ({})
-        return data.kind === "text"
+        Reactive.dependsOn(EditorState.selectionRevision)
+        return EditorState.selectedClipData.kind === "text"
     }
 
     // The strip runs the full width of an edge-to-edge window, so in landscape the system
@@ -148,7 +147,7 @@ Item {
         case "split": {
             const clip = EditorState.clipAt(EditorState.selectedTrack, EditorState.selectedClip)
             const t = EditorState.playheadSeconds
-            if (clip && t > clip.start && t < clip.start + clip.duration)
+            if (clip.id !== "" && t > clip.start && t < clip.start + clip.duration)
                 EditorState.splitClipAt(EditorState.selectedTrack, EditorState.selectedClip, t)
             else
                 Toasts.info(qsTr("Move the playhead over the clip to split it"))

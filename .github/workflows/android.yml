@@ -5,6 +5,8 @@ name: Android
 # release.yml).
 on:
   push:
+    branches:
+      - "**"
     paths-ignore:
       - '**.md'
       - 'docs/**'
@@ -132,6 +134,7 @@ jobs:
         env:
           DRIFT_ANDROID_PACKAGE_NAME: org.cutwire.drift.ci
           DRIFT_ANDROID_APP_NAME: Drift CI
+          DRIFT_QML_CACHEGEN: 'OFF'
           SKIP_APK: '1'
           CMAKE_C_COMPILER_LAUNCHER: ccache
           CMAKE_CXX_COMPILER_LAUNCHER: ccache

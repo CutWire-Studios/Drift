@@ -18,7 +18,7 @@ Item {
     readonly property var looks: EditorState.textLooks()
     property int favoritesTick: 0
     readonly property var orderedLooks: {
-        void root.favoritesTick
+        Reactive.dependsOn(root.favoritesTick)
         const fav = root.looks.filter(l => EditorState.isAssetFavorite("textLooks", l.id))
         return fav.concat(root.looks.filter(l => !EditorState.isAssetFavorite("textLooks", l.id)))
     }

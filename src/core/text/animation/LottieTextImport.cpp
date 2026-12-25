@@ -104,8 +104,8 @@ QColor colorFrom(const QJsonValue &v)
     const QJsonArray a = k.toArray();
     if (a.size() < 3)
         return QColor();
-    return QColor::fromRgbF(std::clamp(a.at(0).toDouble(), 0.0, 1.0), std::clamp(a.at(1).toDouble(), 0.0, 1.0),
-                            std::clamp(a.at(2).toDouble(), 0.0, 1.0), a.size() > 3 ? std::clamp(a.at(3).toDouble(), 0.0, 1.0) : 1.0);
+    return QColor::fromRgbF(static_cast<float>(std::clamp(a.at(0).toDouble(), 0.0, 1.0)), static_cast<float>(std::clamp(a.at(1).toDouble(), 0.0, 1.0)),
+                            static_cast<float>(std::clamp(a.at(2).toDouble(), 0.0, 1.0)), static_cast<float>(a.size() > 3 ? std::clamp(a.at(3).toDouble(), 0.0, 1.0) : 1.0));
 }
 
 std::optional<TextRangeSelector> selectorFrom(const QJsonObject &s, const Comp &comp, QStringList *warnings)
@@ -338,8 +338,8 @@ TextImportReport inspectLottieText(const QByteArray &json)
     return report;
 }
 
-std::optional<TextAnimationPreset> importLottieTextPreset(const QByteArray &json, const ImportOptions &options,
-                                                          QStringList *warnings, QString *error)
+Expected<TextAnimationPreset> importLottieTextPreset(const QByteArray &json, const ImportOptions &options,
+                                                     QStringList *warnings)
 {
     QStringList localWarnings;
     if (!warnings)
@@ -347,15 +347,11 @@ std::optional<TextAnimationPreset> importLottieTextPreset(const QByteArray &json
     QJsonParseError parseError;
     const QJsonDocument doc = QJsonDocument::fromJson(json, &parseError);
     if (!doc.isObject()) {
-        if (error)
-            *error = parseError.errorString();
-        return std::nullopt;
+        return std::unexpected(parseError.errorString());
     }
     const QList<QJsonObject> layers = textLayers(doc.object());
     if (layers.isEmpty()) {
-        if (error)
-            *error = QStringLiteral("the document has no text layer");
-        return std::nullopt;
+        return std::unexpected(QStringLiteral("the document has no text layer"));
     }
     const Comp comp = compOf(doc.object());
 
@@ -381,9 +377,7 @@ std::optional<TextAnimationPreset> importLottieTextPreset(const QByteArray &json
         }
     }
     if (animators.isEmpty()) {
-        if (error)
-            *error = QStringLiteral("no text animator Drift can use");
-        return std::nullopt;
+        return std::unexpected(QStringLiteral("no text animator Drift can use"));
     }
     warnings->removeDuplicates();
 

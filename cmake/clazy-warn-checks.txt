@@ -1,0 +1,1 @@
+range-loop-detach,range-loop-reference,non-pod-global-static,strict-iterators,container-anti-pattern,qstring-arg,qstring-insensitive-allocation,use-static-qregularexpression,qfileinfo-exists,qmap-with-pointer-key,qenums,foreach,install-event-filter

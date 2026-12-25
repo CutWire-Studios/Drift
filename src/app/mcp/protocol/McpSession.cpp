@@ -170,51 +170,45 @@ QString describeSession(const SessionInfo &session)
     return text;
 }
 
-bool resolveAttachedSession(SessionInfo *attached, QString *error)
+Expected<> resolveAttachedSession(SessionInfo *attached)
 {
     const QList<SessionInfo> sessions = listSessions();
     if (attached->pid == 0) {
         if (sessions.size() == 1) {
             *attached = sessions.first();
-            return true;
+            return {};
         }
-        if (!error)
-            return false;
         if (sessions.isEmpty()) {
-            *error = QStringLiteral(
+            return std::unexpected(QStringLiteral(
                 "Drift MCP is off. Open Drift and enable Agent access in Settings, or call "
-                "launch_instance to start a new instance.");
-        } else {
-            QStringList list;
-            for (const SessionInfo &session : sessions)
-                list.append(describeSession(session));
-            *error = QStringLiteral("%1 Drift instances are running; pick one with "
-                                    "use_instance({id}) before editing: %2.")
-                         .arg(sessions.size())
-                         .arg(list.join(QStringLiteral(", ")));
+                "launch_instance to start a new instance."));
         }
-        return false;
+        QStringList list;
+        for (const SessionInfo &session : sessions)
+            list.append(describeSession(session));
+        return std::unexpected(QStringLiteral("%1 Drift instances are running; pick one with "
+                                              "use_instance({id}) before editing: %2.")
+                                   .arg(sessions.size())
+                                   .arg(list.join(QStringLiteral(", "))));
     }
 
     for (const SessionInfo &session : sessions) {
         if (session.pid == attached->pid) {
             *attached = session;
-            return true;
+            return {};
         }
     }
-    if (error) {
-        const QString which = attached->projectName.isEmpty()
-            ? QStringLiteral("pid %1").arg(attached->pid)
-            : QStringLiteral("\"%1\", pid %2").arg(attached->projectName).arg(attached->pid);
-        *error = drift::instances::processAlive(attached->pid)
+    const QString which = attached->projectName.isEmpty()
+        ? QStringLiteral("pid %1").arg(attached->pid)
+        : QStringLiteral("\"%1\", pid %2").arg(attached->projectName).arg(attached->pid);
+    return std::unexpected(
+        drift::instances::processAlive(attached->pid)
             ? QStringLiteral("Agent access is off in the Drift instance this bridge is attached "
                              "to (%1). Enable it there again, or switch with use_instance({id}).")
                   .arg(which)
             : QStringLiteral("The Drift instance this bridge was attached to (%1) has closed. "
                              "instances() lists the others; use_instance({id}) attaches to one.")
-                  .arg(which);
-    }
-    return false;
+                  .arg(which));
 }
 
 } // namespace drift::mcp

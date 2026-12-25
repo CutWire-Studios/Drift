@@ -99,8 +99,8 @@ Dialog {
     // Give the dialog focus on open so the key handlers above are live and the
     // default action is visibly selected.
     onOpened: {
-        const host = Overlay.overlay ? Overlay.overlay.Window.window : null
-        if (host && host.pushOverlayModal)
+        const host = Overlay.overlay ? Overlay.overlay.Window.window as AppWindow : null
+        if (host)
             host.pushOverlayModal()
         if (showAccept)
             acceptButton.forceActiveFocus()
@@ -110,8 +110,8 @@ Dialog {
     }
 
     onClosed: {
-        const host = Overlay.overlay ? Overlay.overlay.Window.window : null
-        if (host && host.popOverlayModal)
+        const host = Overlay.overlay ? Overlay.overlay.Window.window as AppWindow : null
+        if (host)
             host.popOverlayModal()
     }
 

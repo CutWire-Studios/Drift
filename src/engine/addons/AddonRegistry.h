@@ -78,7 +78,7 @@ void setSafeMode(bool on);
 
 // Record or drop an entry and rewrite installed.json atomically. Both refresh the in-memory
 // registry on success; callers still need to reload the affected catalog.
-bool recordInstalledAddon(const PackageInfo &info, QString *error, bool unofficial = false);
-bool forgetInstalledAddon(const QString &id, QString *error);
+[[nodiscard]] Expected<> recordInstalledAddon(const PackageInfo &info, bool unofficial = false);
+[[nodiscard]] Expected<> forgetInstalledAddon(const QString &id);
 
 } // namespace drift::addon

@@ -1,6 +1,6 @@
 #include "app/farm/RenderJob.h"
 
-#include <QJsonArray>
+#include "core/base/Json.h"
 
 namespace drift::farm {
 
@@ -17,55 +17,84 @@ QString jobStateName(JobState state)
     return QStringLiteral("held");
 }
 
-JobState jobStateFromName(const QString &name)
+namespace stored {
+
+struct Job
 {
-    for (const JobState state : {JobState::Held, JobState::Queued, JobState::Running, JobState::Done,
-                                 JobState::Failed, JobState::Cancelled}) {
-        if (jobStateName(state) == name)
-            return state;
+    QString id;
+    QString name;
+    QString projectPath;
+    QVariantMap settings;
+    QString output;
+    JobTarget target = JobTarget::Local;
+    JobState state = JobState::Held;
+    double progress = 0.0;
+    QString error;
+    QStringList log;
+    QDateTime created;
+    QDateTime started;
+    QDateTime finished;
+    QVariantMap source;
+};
+
+} // namespace stored
+
+} // namespace drift::farm
+
+template <>
+struct glz::meta<drift::farm::JobTarget>
+{
+    using enum drift::farm::JobTarget;
+    static constexpr auto value = glz::enumerate("local", Local, "farm", Farm);
+};
+
+template <>
+struct glz::meta<drift::farm::JobState>
+{
+    using enum drift::farm::JobState;
+    static constexpr auto value = glz::enumerate("held", Held, "queued", Queued, "running", Running, "done", Done,
+                                                 "failed", Failed, "cancelled", Cancelled);
+};
+
+namespace drift::farm {
+
+QByteArray writeJobs(const QList<RenderJob> &jobs)
+{
+    QList<stored::Job> out;
+    out.reserve(jobs.size());
+    for (const RenderJob &job : jobs) {
+        out.append({job.id, job.name, job.projectPath, job.settings, job.output, job.target, job.state, job.progress,
+                    job.error, job.log, job.created, job.started, job.finished, job.source.toVariantMap()});
     }
-    return JobState::Held;
+    return drift::json::write(out);
 }
 
-QJsonObject RenderJob::toJson() const
+Expected<QList<RenderJob>> readJobs(QByteArrayView json)
 {
-    return QJsonObject{{QStringLiteral("id"), id},
-                       {QStringLiteral("name"), name},
-                       {QStringLiteral("projectPath"), projectPath},
-                       {QStringLiteral("settings"), QJsonObject::fromVariantMap(settings)},
-                       {QStringLiteral("output"), output},
-                       {QStringLiteral("target"), target == JobTarget::Farm ? QStringLiteral("farm")
-                                                                            : QStringLiteral("local")},
-                       {QStringLiteral("state"), jobStateName(state)},
-                       {QStringLiteral("progress"), progress},
-                       {QStringLiteral("error"), error},
-                       {QStringLiteral("log"), QJsonArray::fromStringList(log)},
-                       {QStringLiteral("created"), created.toString(Qt::ISODate)},
-                       {QStringLiteral("started"), started.toString(Qt::ISODate)},
-                       {QStringLiteral("finished"), finished.toString(Qt::ISODate)},
-                       {QStringLiteral("source"), source}};
-}
-
-RenderJob RenderJob::fromJson(const QJsonObject &object)
-{
-    RenderJob job;
-    job.id = object.value(QStringLiteral("id")).toString();
-    job.name = object.value(QStringLiteral("name")).toString();
-    job.projectPath = object.value(QStringLiteral("projectPath")).toString();
-    job.settings = object.value(QStringLiteral("settings")).toObject().toVariantMap();
-    job.output = object.value(QStringLiteral("output")).toString();
-    job.target = object.value(QStringLiteral("target")).toString() == QLatin1String("farm") ? JobTarget::Farm
-                                                                                              : JobTarget::Local;
-    job.state = jobStateFromName(object.value(QStringLiteral("state")).toString());
-    job.progress = object.value(QStringLiteral("progress")).toDouble();
-    job.error = object.value(QStringLiteral("error")).toString();
-    for (const QJsonValue &line : object.value(QStringLiteral("log")).toArray())
-        job.log.append(line.toString());
-    job.created = QDateTime::fromString(object.value(QStringLiteral("created")).toString(), Qt::ISODate);
-    job.started = QDateTime::fromString(object.value(QStringLiteral("started")).toString(), Qt::ISODate);
-    job.finished = QDateTime::fromString(object.value(QStringLiteral("finished")).toString(), Qt::ISODate);
-    job.source = object.value(QStringLiteral("source")).toObject();
-    return job;
+    const auto in = drift::json::read<QList<stored::Job>>(json);
+    if (!in)
+        return std::unexpected(in.error());
+    QList<RenderJob> jobs;
+    jobs.reserve(in->size());
+    for (const stored::Job &s : *in) {
+        RenderJob job;
+        job.id = s.id;
+        job.name = s.name;
+        job.projectPath = s.projectPath;
+        job.settings = s.settings;
+        job.output = s.output;
+        job.target = s.target;
+        job.state = s.state;
+        job.progress = s.progress;
+        job.error = s.error;
+        job.log = s.log;
+        job.created = s.created.toLocalTime();
+        job.started = s.started.toLocalTime();
+        job.finished = s.finished.toLocalTime();
+        job.source = QJsonObject::fromVariantMap(s.source);
+        jobs.append(job);
+    }
+    return jobs;
 }
 
 void RenderJob::appendLog(const QString &line)

@@ -1,0 +1,48 @@
+{
+    "category": "backgrounds",
+    "description": "A neon wireframe landscape rolling towards the viewer under a glowing sun.",
+    "displayName": "Retro horizon",
+    "id": "template.retro_grid",
+    "keywords": [
+        "synthwave",
+        "80s",
+        "neon",
+        "grid",
+        "music",
+        "sunset"
+    ],
+    "order": 5,
+    "parameters": [
+        {
+            "defaultValue": "#ff2fd0",
+            "displayName": "Grid color",
+            "identifier": "grid_color",
+            "type": "color"
+        },
+        {
+            "defaultValue": "#ff8a2a",
+            "displayName": "Sun color",
+            "identifier": "sun_color",
+            "type": "color"
+        },
+        {
+            "defaultValue": 160,
+            "displayName": "Hills",
+            "identifier": "hills",
+            "maxValue": 500,
+            "minValue": 0,
+            "step": 1,
+            "type": "float"
+        },
+        {
+            "defaultValue": 1.5,
+            "displayName": "Speed",
+            "identifier": "speed",
+            "maxValue": 10,
+            "minValue": 0,
+            "step": 0.1,
+            "type": "float"
+        }
+    ],
+    "thumbnail": "thumbnail.webp"
+}

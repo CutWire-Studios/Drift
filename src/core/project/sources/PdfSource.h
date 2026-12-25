@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/animation/Keyframe.h"
+#include "core/base/Expected.h"
 #include "core/base/Time.h"
 
 #include <QJsonObject>
@@ -50,7 +51,7 @@ struct PdfSource
     PdfSource resolvedAt(TimeUs clipTimeUs) const;
 
     QJsonObject toJson() const;
-    static PdfSource fromJson(const QJsonObject &o);
+    [[nodiscard]] static Expected<PdfSource> fromJson(const QJsonObject &o);
 };
 
 // Fixed order: scrollX, scrollY, zoom.

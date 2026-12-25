@@ -15,8 +15,8 @@ Item {
     // The canvas rectangle whose on-screen geometry the crop frame maps against.
     property var previewCanvas
 
-    readonly property int projW: { void EditorState.tracksRevision; return Math.max(1, EditorState.projectFile.projectWidth()) }
-    readonly property int projH: { void EditorState.tracksRevision; return Math.max(1, EditorState.projectFile.projectHeight()) }
+    readonly property int projW: Math.max(1, EditorState.projectFile.projectWidth)
+    readonly property int projH: Math.max(1, EditorState.projectFile.projectHeight)
     // Project px → viewport px.
     readonly property real pxScale: root.previewCanvas.width / projW
 

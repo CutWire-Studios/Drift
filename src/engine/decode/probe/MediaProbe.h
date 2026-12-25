@@ -39,6 +39,13 @@ struct StreamInfo {
     int channels = 0;
 };
 
+// Metadata for a single container chapter inside a probed media file.
+struct ChapterInfo {
+    int64_t startUs = 0;
+    int64_t endUs = 0;
+    QString title;
+};
+
 // Result of probing a media file with libavformat.
 struct MediaInfo {
     bool ok = false;
@@ -46,6 +53,7 @@ struct MediaInfo {
     QString path;
     int64_t durationUs = 0;
     QList<StreamInfo> streams;
+    QList<ChapterInfo> chapters;
 };
 
 // Thin wrapper around avformat_open_input for reading container/stream

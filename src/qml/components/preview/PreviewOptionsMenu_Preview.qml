@@ -13,5 +13,11 @@ Item {
         y: 20
     }
 
-    Component.onCompleted: menu.open()
+    // Blur is the tallest background mode, so the fixture starts there and the two blur rows
+    // are instantiated during the preview and smoke load.
+    Component.onCompleted: {
+        EditorState.projectFile.setBackground(Object.assign({}, EditorState.projectFile.background,
+                                                           { kind: "blur", blurScalePercent: 175 }))
+        menu.open()
+    }
 }

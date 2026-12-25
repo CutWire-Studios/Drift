@@ -5,7 +5,7 @@ Rectangle {
     id: tile
 
     required property int index
-    required property var modelData
+    required property multicamAngleView modelData
     required property real cellWidth
     required property real cellHeight
 

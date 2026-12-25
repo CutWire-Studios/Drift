@@ -9,15 +9,15 @@
 // Gives a QQuickItem a drawn cursor (crosshair plus a small badge for the tool) in place of a
 // Qt::CursorShape ("busy" is the wait cursor). An empty shape restores the item's default cursor. Shapes: rect, ellipse,
 // polygon, polygonClose, brush, aiInclude, aiExclude, trackPoint, trackPlanar, penPlus, penClose,
-// convert, move, anchor, and the oriented "resize:<degrees>" (0 = a horizontal two-way arrow) and
-// "rotate:<degrees>".
+// convert, move, anchor, and rotate. Resize angles (0 = horizontal) use "resize:<degrees>" for
+// drawn or standard cursors and "resize-native:<degrees>" to use the closest native direction.
 class ToolCursor : public QObject
 {
     Q_OBJECT
     QML_ELEMENT
 
-    Q_PROPERTY(QQuickItem *target READ target WRITE setTarget NOTIFY targetChanged)
-    Q_PROPERTY(QString shape READ shape WRITE setShape NOTIFY shapeChanged)
+    Q_PROPERTY(QQuickItem *target READ target WRITE setTarget NOTIFY targetChanged FINAL)
+    Q_PROPERTY(QString shape READ shape WRITE setShape NOTIFY shapeChanged FINAL)
 
 public:
     explicit ToolCursor(QObject *parent = nullptr);

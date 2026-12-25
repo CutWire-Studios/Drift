@@ -15,7 +15,7 @@ Item {
     signal triggered()
 
     readonly property string _workspaceId: {
-        void Workspaces.activeId
+        Reactive.dependsOn(Workspaces.activeId)
         return target.workspace ?? (target.panel ? Workspaces.workspaceWithPanel(target.panel) : "")
     }
     readonly property string _workspaceName: {
@@ -27,7 +27,7 @@ Item {
         return ""
     }
     readonly property bool _alreadyShown: {
-        void Workspaces.activeId
+        Reactive.dependsOn(Workspaces.activeId)
         const pool = ShellBridge.main?.panelPool
         if (target.panel && pool)
             return pool.inLayout(target.panel)

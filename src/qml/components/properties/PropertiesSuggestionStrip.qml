@@ -11,11 +11,11 @@ Rectangle {
     property var dismissedIds: ({})
 
     readonly property var suggestion: {
-        void root.revision
-        void EditorState.selectedClipData
-        void EditorState.tracks
+        Reactive.dependsOn(root.revision)
+        Reactive.dependsOn(EditorState.selectedClipData)
+        Reactive.dependsOn(EditorState.tracks)
         const data = EditorState.selectedClipData
-        if (EditorState.selectedTrack < 0 || EditorState.selectedClip < 0 || !data || !data.kind)
+        if (EditorState.selectedTrack < 0 || EditorState.selectedClip < 0 || data.id === "")
             return null
         const list = ClipSuggestions.suggest({
             editor: EditorState, addons: Addons, tracks: EditorState.tracks,

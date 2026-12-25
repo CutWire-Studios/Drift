@@ -1,0 +1,164 @@
+{
+    "category": "text",
+    "id": "ice",
+    "label": "Ice",
+    "order": 270,
+    "sampleText": "FROZEN",
+    "style": {
+        "accent": {
+            "color": "#ffffd640",
+            "colorEnabled": false,
+            "highlight": {
+                "color": "#ffe62828",
+                "enabled": false,
+                "padding": 6,
+                "radius": 4
+            },
+            "n": 2,
+            "outlineColor": "#ff000000",
+            "outlineEnabled": false,
+            "outlineWidth": 0,
+            "phase": 0,
+            "rule": "none",
+            "sizeScale": 1
+        },
+        "align": "center",
+        "animation": {
+            "in": {
+                "params": {
+                    "duration": {
+                        "type": "scalar",
+                        "value": 0.7
+                    },
+                    "ease": {
+                        "type": "text",
+                        "value": "easeOut"
+                    }
+                },
+                "preset": "converge"
+            },
+            "out": {
+                "params": {
+                    "duration": {
+                        "type": "scalar",
+                        "value": 0.5
+                    },
+                    "ease": {
+                        "type": "text",
+                        "value": "easeIn"
+                    }
+                },
+                "preset": "fade-scale"
+            }
+        },
+        "boxColor": "#80000000",
+        "boxEnabled": false,
+        "boxPadding": 8,
+        "boxRadius": 0,
+        "fontFamily": "Bebas Neue",
+        "fontWeight": 400,
+        "italic": false,
+        "layers": [
+            {
+                "blend": "normal",
+                "blur": 18,
+                "enabled": true,
+                "id": "glow",
+                "kind": "glow",
+                "offsetX": 0,
+                "offsetY": 0,
+                "opacity": 0.7,
+                "paint": {
+                    "color": "#ffffffff",
+                    "kind": "solid"
+                },
+                "scope": "all",
+                "spread": 0,
+                "width": 2
+            },
+            {
+                "blend": "normal",
+                "blur": 0,
+                "dash": "solid",
+                "dashOffset": 0,
+                "enabled": true,
+                "id": "stroke",
+                "join": "round",
+                "kind": "stroke",
+                "offsetX": 0,
+                "offsetY": 0,
+                "opacity": 1,
+                "paint": {
+                    "color": "#ff8cd2ff",
+                    "kind": "solid"
+                },
+                "scope": "all",
+                "spread": 0,
+                "strokeAlign": "outside",
+                "width": 2
+            },
+            {
+                "blend": "normal",
+                "blur": 0,
+                "enabled": true,
+                "id": "fill",
+                "kind": "fill",
+                "offsetX": 0,
+                "offsetY": 0,
+                "opacity": 1,
+                "paint": {
+                    "color": "#ffffffff",
+                    "gradient": {
+                        "angle": 90,
+                        "center": [
+                            0.5,
+                            0.5
+                        ],
+                        "kind": "linear",
+                        "offset": 0,
+                        "offsetSpeed": 0,
+                        "oklab": false,
+                        "repeat": false,
+                        "scale": 1,
+                        "space": "block",
+                        "stops": [
+                            {
+                                "color": "#ffffffff",
+                                "pos": 0
+                            },
+                            {
+                                "color": "#ff78c8ff",
+                                "pos": 1
+                            }
+                        ]
+                    },
+                    "kind": "gradient"
+                },
+                "scope": "all",
+                "spread": 0,
+                "width": 2
+            }
+        ],
+        "letterSpacing": 4,
+        "lineHeight": 1.2,
+        "packId": "",
+        "pathBend": 0,
+        "pixelSize": 110,
+        "strikethroughEnabled": false,
+        "textCase": "none",
+        "underlineColor": "#ffe62828",
+        "underlineEnabled": false,
+        "underlineOffset": 4,
+        "underlineWidth": 6,
+        "valign": "center",
+        "wordHighlight": {
+            "color": "#ffe62828",
+            "enabled": false,
+            "padding": 6,
+            "radius": 4
+        },
+        "wordWrap": true
+    },
+    "tags": [
+    ]
+}

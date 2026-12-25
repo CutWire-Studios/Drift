@@ -3,21 +3,20 @@
 # layout as the FFmpeg-Builds gpl-shared archives the Linux and Windows jobs download
 # ({bin,include,lib} under one prefix), so the rest of the macOS job treats it the same way.
 #
-# Why a source build: Homebrew no longer bottles anything for Intel macOS, and the pinned
-# FFmpeg-Builds release has no macos64 asset. FFmpeg is pinned to the tag official Qt's FFmpeg
-# backend is built against, because the bundle ships one libavcodec under the install names Qt's
-# own copies use (see scripts/package-macos.sh --ffmpeg-dir).
+# Why a source build: Homebrew no longer bottles anything for Intel macOS, and FFmpeg-Builds has
+# no macos64 target. The tag is the FFMPEG_TAG the other desktop packages use.
 #
 # x264, dav1d and vid.stab are linked statically into the FFmpeg dylibs, so the bundle gains no
 # extra libraries. They are the same set as the Android build: x264 for the exporter's default
 # H.264 preset, dav1d for software AV1 decode (FFmpeg's native av1 decoder is a hwaccel shell)
 # and vid.stab for clip stabilization. VideoToolbox gives the H.264/HEVC hardware encoders.
+# libavdevice carries only the avfoundation input device, which webcam recording reads from.
 # The exporter probes the other encoders it knows by name, so those are left out of its list.
 #
 # Usage: third_party/build-ffmpeg-macos.sh
 #
 # Environment:
-#   FFMPEG_TAG  FFmpeg tag to build (default n7.1, the FFMPEG_TAG pin in package.yml)
+#   FFMPEG_TAG  FFmpeg tag to build (default n9.1, the FFMPEG_TAG pin in package.yml)
 #   OUT_DIR     install prefix (default third_party/prebuilt/ffmpeg/macos-<arch>)
 #   JOBS        make parallelism (default: hw.ncpu)
 #
@@ -25,7 +24,7 @@
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-FFMPEG_TAG="${FFMPEG_TAG:-n7.1}"
+FFMPEG_TAG="${FFMPEG_TAG:-n9.1}"
 OUT="${OUT_DIR:-$HERE/prebuilt/ffmpeg/macos-$(uname -m)}"
 JOBS="${JOBS:-$(sysctl -n hw.ncpu)}"
 
@@ -78,10 +77,11 @@ cmake --build "$SRC/vid.stab/build" --target install
 
 # --- FFmpeg ------------------------------------------------------------------
 # --install-name-dir=@rpath gives the dylibs the install names official Qt's FFmpeg copies have
-# (@rpath/libavcodec.61.dylib), which is what lets package-macos.sh swap them in place. The rpath
+# (@rpath/libavcodec.63.dylib), which is what lets package-macos.sh swap them in place. The rpath
 # on the programs is for bin/ffmpeg, which the tests run straight out of OUT.
 # --pkg-config-flags=--static pulls in the static dependencies' private libraries (libc++ for
 # vid.stab, pthread for dav1d) when they are linked into the dylibs.
+# lzma off: configure would pick up Homebrew's xz, which the app bundle does not carry.
 unpack "ffmpeg@$FFMPEG_TAG" ffmpeg
 rm -rf "$OUT"
 ( cd "$SRC/ffmpeg"
@@ -94,8 +94,9 @@ rm -rf "$OUT"
     --enable-gpl --enable-version3 --enable-libx264 --enable-libdav1d --enable-libvidstab \
     --enable-videotoolbox --enable-audiotoolbox \
     --extra-cflags="-I$DEPS/include" --extra-ldflags="-L$DEPS/lib" \
-    --disable-doc --disable-ffplay --disable-avdevice \
-    --disable-sdl2 --disable-xlib --disable-libxcb \
+    --disable-doc --disable-ffplay \
+    --disable-indevs --disable-outdevs --enable-indev=avfoundation \
+    --disable-sdl2 --disable-xlib --disable-libxcb --disable-lzma \
     --enable-avfilter --enable-swscale --enable-swresample
   make -j"$JOBS" && make install )
 

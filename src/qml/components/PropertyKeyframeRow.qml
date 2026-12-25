@@ -8,8 +8,8 @@ import Drift
 Column {
     id: root
 
-    required property var propDef       // {key, label, def, decimals}
-    required property var keyframeList  // [{seconds, value}, ...] for this property
+    required property keyframePropDef propDef
+    required property list<keyframePointView> keyframeList
     property string aspectPartnerKey: "" // when set, edits also scale this property by the ratio taken at edit start
     property real aspectPartnerDef: 0
     property real aspectRatio: 1
@@ -26,7 +26,10 @@ Column {
     // Snaps the slider to multiples of this (whole-number effect params); 0 is continuous.
     property real sliderStep: 0
     property var sliderGradient: []
-    // Static values can be dragged during playback. Keyed ones (or any with Auto keyframes on)
+    // A rotation: the value is unbounded, the slider covers the angle within the current turn
+    // (sliderFrom..sliderTo should be -180..180) and a turns field beside it counts whole turns.
+    property bool turns: false
+    // Static values can be dragged during playback. Keyed ones (or any with Record keyframes on)
     // stay locked: the write lands at the moving playhead, dropping a key per move.
     property bool editableWhilePlaying: false
     property bool percent: false
@@ -46,9 +49,9 @@ Column {
     // An animated property is tinted with its curve colour so the row, its chip and its curve on
     // the keyframe strip read as one series. Clicking the label switches the animation off without
     // discarding the keys — the property then holds its first key's value.
-    readonly property bool animated: !!keyframeList && keyframeList.length > 0
+    readonly property bool animated: keyframeList.length > 0
     readonly property bool keyframesEnabled: {
-        void valueRevision
+        Reactive.dependsOn(valueRevision)
         return EditorState.clipPropertyKeyframesEnabled(
                    EditorState.selectedTrack, EditorState.selectedClip, propDef.key)
     }
@@ -76,16 +79,27 @@ Column {
     property bool liveSynced: false
 
     readonly property var activeKey: {
-        void valueRevision
+        Reactive.dependsOn(valueRevision)
         return keyframeAtPlayhead()
     }
     readonly property real currentValue: {
-        void valueRevision
-        void liveSynced
-        void keyframeList
+        Reactive.dependsOn(valueRevision)
+        Reactive.dependsOn(liveSynced)
+        Reactive.dependsOn(keyframeList)
         return valueAtPlayhead()
     }
     readonly property real displayedValue: editing ? liveValue : currentValue
+    readonly property real shownTurns: turns ? Manip.rotationTurns(displayedValue) : 0
+    // The turn a slider drag works within, taken at its press.
+    property real sliderTurns: 0
+
+    function withinTurn(v) {
+        return v - Manip.rotationTurns(v) * 360
+    }
+
+    function setTurns(n) {
+        commitValue(n * 360 + withinTurn(currentValue))
+    }
 
     function bumpValue() {
         liveSynced = false
@@ -126,6 +140,8 @@ Column {
     }
 
     function displayReadout(v) {
+        if (turns)
+            v = withinTurn(v)
         if (percent)
             return Math.round(v * 100) + "%"
         const body = Number(v * displayFactor).toFixed(propDef.decimals)
@@ -155,19 +171,21 @@ Column {
     // a binding depends on what it actually read, so a row with no keys never re-evaluates for
     // playback at all.
     function valueAtPlayhead() {
-        if (!liveSynced && (!keyframeList || keyframeList.length === 0))
-            return propDef.def
+        // A static value is the same at every time, so it is read at 0 and playback never touches it.
+        if (!liveSynced && keyframeList.length === 0)
+            return EditorState.propertyValueAt(EditorState.selectedTrack, EditorState.selectedClip,
+                                               propDef.key, 0, propDef.def)
         return EditorState.propertyValueAt(EditorState.selectedTrack, EditorState.selectedClip,
                                            propDef.key, EditorState.inspectorPlayheadSeconds,
                                            propDef.def)
     }
 
     function keyframeAtPlayhead() {
-        if (!keyframeList || keyframeList.length === 0)
+        if (keyframeList.length === 0)
             return null
 
         const t = EditorState.inspectorPlayheadSeconds
-        const tolerance = 1 / 30
+        const tolerance = EditorState.keyframeToleranceSeconds
         let best = null
         for (let i = 0; i < keyframeList.length; ++i) {
             const kf = keyframeList[i]
@@ -187,11 +205,14 @@ Column {
         return sliderStep > 0 ? sliderStep : Math.max(precision, (sliderTo - sliderFrom) / 200)
     }
     readonly property bool scrubLocked: EditorState.playing
-                                        && (!editableWhilePlaying || animated || EditorState.autoKeyEnabled)
+                                        && (!editableWhilePlaying || animated || EditorState.recordKeyframes)
     property real scrubStart: 0
+    property real sliderStart: 0
+    property real partnerStart: 0
+    property bool offsetDrag: false
 
     function limitValue(v) {
-        if (useSlider) {
+        if (useSlider && !turns) {
             v = Math.max(sliderFrom, Math.min(sliderTo, v))
             if (sliderStep > 0)
                 v = sliderFrom + Math.round((v - sliderFrom) / sliderStep) * sliderStep
@@ -209,6 +230,23 @@ Column {
                                                     aspectPartnerKey, EditorState.inspectorPlayheadSeconds,
                                                     aspectPartnerDef)
         aspectRatio = own > 0 ? partner / own : 1
+        partnerStart = partner
+    }
+
+    // Alt-drag of a slider on an animated property shifts every key by the drag's delta instead
+    // of keying at the playhead. Alt is read at press so the mode cannot flip mid-drag.
+    function previewSliderValue(v) {
+        if (!offsetDrag) {
+            EditorState.previewSetClipKeyframe(EditorState.selectedTrack, EditorState.selectedClip,
+                                               propDef.key, EditorState.playheadSeconds, v)
+            previewPartner(v)
+            return
+        }
+        const deltas = {}
+        deltas[propDef.key] = v - sliderStart
+        if (aspectPartnerKey !== "")
+            deltas[aspectPartnerKey] = Math.max(0.05, Math.min(1, v * aspectRatio)) - partnerStart
+        EditorState.previewOffsetClipKeyframes(EditorState.selectedTrack, EditorState.selectedClip, deltas)
     }
 
     function previewPartner(v) {
@@ -265,7 +303,7 @@ Column {
             EditorState.commitPreviewDrag()
             return
         }
-        EditorState.setClipKeyframe(
+        EditorState.setClipPropertyValue(
             EditorState.selectedTrack, EditorState.selectedClip, root.propDef.key,
             EditorState.playheadSeconds, v)
     }
@@ -273,14 +311,14 @@ Column {
     // Read from the engine: the segment's easing is not a field on the key, and the preset
     // match is what the button's tooltip names.
     readonly property var easingState: {
-        void valueRevision
+        Reactive.dependsOn(valueRevision)
         if (!activeKey || keyframeList.length < 2)
             return ({})
         return EditorState.keyframeSegmentEasing(EditorState.selectedTrack, EditorState.selectedClip,
                                                  propDef.key, activeKey.seconds)
     }
     readonly property string easingLabel: {
-        void valueRevision
+        Reactive.dependsOn(valueRevision)
         const id = easingState.presetId
         if (!id)
             return qsTr("Custom")
@@ -300,68 +338,41 @@ Column {
             return
         }
         easingPopupLoader.active = true
-        easingPopupLoader.item.openFor(EditorState.selectedTrack, EditorState.selectedClip,
-                                       root.propDef.key, activeKey.seconds)
+        (easingPopupLoader.item as EasingPickerPopup).openFor(EditorState.selectedTrack, EditorState.selectedClip,
+                                                              root.propDef.key, activeKey.seconds)
     }
 
-    readonly property bool hasPrevKeyframe: {
-        if (!keyframeList || keyframeList.length === 0)
-            return false
-        const t = EditorState.inspectorPlayheadSeconds
-        const tolerance = 1 / 30
-        for (let i = 0; i < keyframeList.length; ++i) {
-            if (keyframeList[i].seconds < t - tolerance)
-                return true
+    readonly property real keyNavTolerance: EditorState.keyframeToleranceSeconds
+
+    function prevKeyframeSeconds(t) {
+        for (let i = keyframeList.length - 1; i >= 0; --i) {
+            if (keyframeList[i].seconds < t - keyNavTolerance)
+                return keyframeList[i].seconds
         }
-        return false
+        return -1
     }
 
-    readonly property bool hasNextKeyframe: {
-        if (!keyframeList || keyframeList.length === 0)
-            return false
-        const t = EditorState.inspectorPlayheadSeconds
-        const tolerance = 1 / 30
+    function nextKeyframeSeconds(t) {
         for (let i = 0; i < keyframeList.length; ++i) {
-            if (keyframeList[i].seconds > t + tolerance)
-                return true
+            if (keyframeList[i].seconds > t + keyNavTolerance)
+                return keyframeList[i].seconds
         }
-        return false
+        return -1
     }
+
+    readonly property bool hasPrevKeyframe: prevKeyframeSeconds(EditorState.inspectorPlayheadSeconds) >= 0
+    readonly property bool hasNextKeyframe: nextKeyframeSeconds(EditorState.inspectorPlayheadSeconds) >= 0
 
     function goToPrevKeyframe() {
-        if (!keyframeList || keyframeList.length === 0)
-            return
-        const t = EditorState.playheadSeconds
-        const tolerance = 1 / 30
-        let targetKf = null
-        for (let i = keyframeList.length - 1; i >= 0; --i) {
-            const kf = keyframeList[i]
-            if (kf.seconds < t - tolerance) {
-                targetKf = kf
-                break
-            }
-        }
-        if (targetKf) {
-            EditorState.playheadSeconds = targetKf.seconds
-        }
+        const target = prevKeyframeSeconds(EditorState.inspectorPlayheadSeconds)
+        if (target >= 0)
+            EditorState.playheadSeconds = target
     }
 
     function goToNextKeyframe() {
-        if (!keyframeList || keyframeList.length === 0)
-            return
-        const t = EditorState.playheadSeconds
-        const tolerance = 1 / 30
-        let targetKf = null
-        for (let i = 0; i < keyframeList.length; ++i) {
-            const kf = keyframeList[i]
-            if (kf.seconds > t + tolerance) {
-                targetKf = kf
-                break
-            }
-        }
-        if (targetKf) {
-            EditorState.playheadSeconds = targetKf.seconds
-        }
+        const target = nextKeyframeSeconds(EditorState.inspectorPlayheadSeconds)
+        if (target >= 0)
+            EditorState.playheadSeconds = target
     }
 
     Connections {
@@ -378,9 +389,25 @@ Column {
         }
     }
 
+    // Tells the keyframe hotkeys (insertKeyframe / deleteKeyframe) which row the pointer is on.
+    HoverHandler {
+        id: keyHover
+        property int hoverTrack: -1
+        property int hoverClip: -1
+        onHoveredChanged: {
+            if (hovered) {
+                hoverTrack = EditorState.selectedTrack
+                hoverClip = EditorState.selectedClip
+            }
+            EditorState.keyframes.setPropertyHover(hovered, hoverTrack, hoverClip, [root.propDef.key])
+        }
+    }
+
     Component.onDestruction: {
         if (valueSlider.pressed)
             EditorState.commitPreviewDrag()
+        if (keyHover.hovered)
+            EditorState.keyframes.setPropertyHover(false, keyHover.hoverTrack, keyHover.hoverClip, [root.propDef.key])
     }
 
     Component.onCompleted: syncEditors()
@@ -549,23 +576,22 @@ Column {
                 }
             }
 
-            IconButton {
+            ChannelKeyButton {
                 id: keyButton
-                buttonSize: root.keyButtonSize
-                iconSize: root.phoneLayout ? Theme.iconSizeLg : 16
-                glyph: root.activeKey ? Theme.icons.diamondMinus : Theme.icons.diamondPlus
-                tooltip: root.activeKey
-                         ? qsTr("Remove %1's keyframe at the playhead").arg(root.propDef.label)
-                         : qsTr("Add a keyframe for %1 at the playhead").arg(root.propDef.label)
-                onClicked: {
+                width: root.keyButtonSize
+                height: root.keyButtonSize
+                anchors.verticalCenter: parent.verticalCenter
+                keyframeList: root.keyframeList
+                label: root.propDef.label
+                onAddRequested: {
                     EditorState.showKeyframeGraphProperty(root.propDef.key)
-                    if (root.activeKey) {
-                        EditorState.removeClipKeyframe(
-                            EditorState.selectedTrack, EditorState.selectedClip, root.propDef.key,
-                            root.activeKey.seconds)
-                    } else {
-                        root.commitValue(root.currentValue)
-                    }
+                    root.commitValue(root.currentValue)
+                }
+                onRemoveRequested: {
+                    EditorState.showKeyframeGraphProperty(root.propDef.key)
+                    EditorState.removeClipKeyframe(
+                        EditorState.selectedTrack, EditorState.selectedClip, root.propDef.key,
+                        root.activeKey.seconds)
                 }
             }
 
@@ -583,15 +609,15 @@ Column {
             }
         }
 
-        IconButton {
+        ChannelKeyButton {
             id: singleKeyButton
             visible: !root.animated
             anchors.verticalCenter: parent.verticalCenter
-            buttonSize: root.keyButtonSize
-            iconSize: root.phoneLayout ? Theme.iconSizeLg : 16
-            glyph: Theme.icons.diamondPlus
-            tooltip: qsTr("Add a keyframe for %1 at the playhead").arg(root.propDef.label)
-            onClicked: {
+            width: root.keyButtonSize
+            height: root.keyButtonSize
+            keyframeList: root.keyframeList
+            label: root.propDef.label
+            onAddRequested: {
                 EditorState.showKeyframeGraphProperty(root.propDef.key)
                 root.commitValue(root.currentValue)
             }
@@ -702,10 +728,11 @@ Column {
 
             ThemedSlider {
                 id: valueSlider
-                lockWhilePlaying: !root.editableWhilePlaying || root.animated || EditorState.autoKeyEnabled
+                lockWhilePlaying: !root.editableWhilePlaying || root.animated || EditorState.recordKeyframes
                 label: root.propDef.label
-                width: root.compactRow ? parent.width - readoutBox.width - parent.spacing
-                                       : (root.phoneLayout ? parent.width : parent.width - readoutBox.width - parent.spacing)
+                width: (root.compactRow ? parent.width - readoutBox.width - parent.spacing
+                                        : (root.phoneLayout ? parent.width : parent.width - readoutBox.width - parent.spacing))
+                       - (turnsBox.visible ? turnsBox.width + parent.spacing : 0)
                 height: root.compactRow ? Theme.androidControlHeight
                                         : (root.phoneLayout ? Theme.androidRowHeight : implicitHeight)
                 containmentMask: root.compactRow ? sliderHit : null
@@ -730,7 +757,7 @@ Column {
                 // displayedValue, so a scrub on the readout moves the thumb along with it.
                 Binding on value {
                     when: !valueSlider.pressed
-                    value: root.displayedValue
+                    value: root.turns ? root.withinTurn(root.displayedValue) : root.displayedValue
                 }
                 Canvas {
                     id: gradientTrack
@@ -768,28 +795,130 @@ Column {
                     }
                 }
                 onMoved: {
-                    root.liveValue = value
                     // Keyboard nudges arrive without a press.
                     if (!pressed) {
                         root.captureAspect()
+                        root.sliderTurns = root.shownTurns
                         EditorState.showKeyframeGraphProperty(root.propDef.key)
                     }
-                    EditorState.previewSetClipKeyframe(
-                        EditorState.selectedTrack, EditorState.selectedClip, root.propDef.key,
-                        EditorState.playheadSeconds, value)
-                    root.previewPartner(value)
+                    const v = root.turns ? root.sliderTurns * 360 + value : value
+                    root.liveValue = v
+                    root.previewSliderValue(v)
                 }
                 onPressedChanged: {
                     if (pressed) {
                         root.captureAspect()
+                        root.sliderTurns = root.shownTurns
                         root.editing = true
-                        root.liveValue = value
+                        root.liveValue = root.turns ? root.sliderTurns * 360 + value : value
+                        root.sliderStart = root.liveValue
+                        root.offsetDrag = root.animated && (EditorState.keyboardModifiers() & Qt.AltModifier) !== 0
                         EditorState.showKeyframeGraphProperty(root.propDef.key)
                         EditorState.beginPreviewDrag(qsTr("Edit %1").arg(root.propDef.label))
                     } else {
                         EditorState.commitPreviewDrag()
+                        root.offsetDrag = false
                         root.editing = false
                     }
+                }
+            }
+
+            // Whole turns of a rotation, edited like the readout: drag to step, click to type.
+            Item {
+                id: turnsBox
+                visible: root.turns
+                width: Math.max(root.compactRow ? 36 : 40,
+                                turnsText.implicitWidth + (root.compactRow ? Theme.spacingSm : Theme.spacingMd) * 2)
+                height: readoutBox.height
+                anchors.verticalCenter: parent.verticalCenter
+
+                property bool typing: false
+
+                function startTyping() {
+                    turnsField.text = String(Manip.rotationTurns(root.currentValue))
+                    typing = true
+                    turnsField.forceActiveFocus()
+                    turnsField.selectAll()
+                }
+
+                function finishTyping(apply) {
+                    if (!typing)
+                        return
+                    typing = false
+                    const n = parseInt(turnsField.text, 10)
+                    if (apply && !isNaN(n))
+                        root.setTurns(n)
+                }
+
+                Rectangle {
+                    anchors.fill: parent
+                    visible: !turnsBox.typing
+                    radius: Theme.c.propertyKeyframeRow.radius
+                    color: turnsArea.scrubbing ? Theme.c.propertyKeyframeRow.backgroundHover : "transparent"
+                }
+
+                Text {
+                    id: turnsText
+                    anchors.right: parent.right
+                    anchors.rightMargin: root.compactRow ? Theme.spacingSm : Theme.spacingMd
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: !turnsBox.typing
+                    text: root.shownTurns + "×"
+                    color: root.shownTurns !== 0 ? Theme.c.propertyKeyframeRow.foreground
+                                                 : Theme.c.propertyKeyframeRow.foregroundMuted
+                    font.family: root.phoneLayout ? Theme.fontFamily : Theme.monoFontFamily
+                    font.pixelSize: Theme.fontSizeSm
+                }
+
+                ThemedTextField {
+                    id: turnsField
+                    anchors.fill: parent
+                    visible: turnsBox.typing
+                    implicitHeight: Theme.controlHeightSm
+                    topPadding: 0
+                    bottomPadding: 0
+                    leftPadding: Theme.spacingSm
+                    rightPadding: Theme.spacingSm
+                    horizontalAlignment: TextInput.AlignRight
+                    verticalAlignment: TextInput.AlignVCenter
+                    inputMethodHints: Qt.ImhFormattedNumbersOnly
+                    validator: IntValidator {}
+                    onAccepted: turnsBox.finishTyping(true)
+                    onActiveFocusChanged: if (!activeFocus)
+                        turnsBox.finishTyping(true)
+                    Keys.onEscapePressed: turnsBox.finishTyping(false)
+                    Keys.onUpPressed: text = String((parseInt(text, 10) || 0) + 1)
+                    Keys.onDownPressed: text = String((parseInt(text, 10) || 0) - 1)
+                }
+
+                ScrubArea {
+                    id: turnsArea
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    enabled: valueSlider.enabled
+                    editing: turnsBox.typing
+                    onScrubStarted: root.beginScrub()
+                    // A turn per 20 px: whole turns only, so the angle within the turn holds.
+                    onScrubbed: steps => {
+                        root.liveValue = root.scrubStart + Math.round(steps / 20) * 360
+                        EditorState.previewSetClipKeyframe(EditorState.selectedTrack, EditorState.selectedClip,
+                                                           root.propDef.key, EditorState.playheadSeconds,
+                                                           root.liveValue)
+                    }
+                    onScrubFinished: root.endScrub()
+                    onActivated: turnsBox.startTyping()
+                }
+
+                // ScrubArea lets touch presses through; a tap types the count.
+                TapHandler {
+                    acceptedDevices: PointerDevice.TouchScreen
+                    enabled: valueSlider.enabled && !turnsBox.typing
+                    onTapped: turnsBox.startTyping()
+                }
+
+                ThemedToolTip {
+                    text: qsTr("Whole turns: drag to add or remove turns, click to type a count")
+                    visible: turnsArea.containsMouse && !turnsBox.typing && !turnsArea.scrubbing
                 }
             }
 

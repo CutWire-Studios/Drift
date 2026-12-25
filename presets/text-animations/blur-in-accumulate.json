@@ -1,0 +1,16 @@
+{
+  "format": 1, "id": "blur-in-accumulate", "label": "Blur in as spoken", "category": "word", "sampleText": "Words appear as spoken",
+  "slots": ["loop"], "order": 515,
+  "params": [
+    { "id": "blur", "type": "scalar", "label": "Blur", "unit": "px", "min": 0, "max": 48, "step": 1, "default": 12 },
+    { "id": "attack", "type": "scalar", "label": "Attack", "unit": "ms", "min": 20, "max": 600, "step": 5, "default": 125 }
+  ],
+  "animators": [ {
+    "selectors": [
+      { "driver": "curves", "domain": "word" },
+      { "driver": "karaoke", "domain": "word", "mode": "subtract", "accumulate": true, "ease": "easeOut",
+        "attackUs": { "$": "attack", "mul": 1000 } }
+    ],
+    "props": { "opacity": 0, "blur": "{blur}" }
+  } ]
+}

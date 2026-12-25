@@ -10,7 +10,7 @@ Column {
     required property var device
     readonly property var surfaces: EditorState.surfaces
     readonly property var bindingList: {
-        void surfaces.devices
+        Reactive.dependsOn(surfaces.devices)
         return surfaces.bindings(device.id)
     }
     readonly property var targetList: surfaces.targets()

@@ -25,6 +25,8 @@ QtObject {
         "cut": { glyph: Theme.icons.scissors, label: qsTr("Cut mode"), shortcut: "bladeTool",
                     body: qsTr("Click a clip to split it there. Fast for chopping out the parts you do not need."),
                     illustration: illToolCut },
+        "slip": { glyph: Theme.icons.moveHorizontal, label: qsTr("Slip"), shortcut: "slipTool",
+                  body: qsTr("Drag a clip to change which part of its media it shows, without moving it or changing its length.") },
         "separateAudio": { glyph: Theme.icons.audioLines, label: qsTr("Show audio on separate track"),
                            shortcut: "separateAudio",
                     body: qsTr("Pull the sound out of a video onto its own track to edit it separately.") },
@@ -80,17 +82,23 @@ QtObject {
                     body: qsTr("Move, scale and rotate the selected clips together as one."),
                     illustration: illTransformLayer },
         "camera": { glyph: Theme.icons.video, label: qsTr("Add camera"), shortcut: "addCamera",
-                    body: qsTr("One viewpoint the whole timeline is seen through. Use it for pans and zooms.") }
+                    body: qsTr("One viewpoint the whole timeline is seen through. Use it for pans and zooms.") },
+        "light": { glyph: Theme.icons.sun, label: qsTr("Add light"), shortcut: "addLight",
+                   body: qsTr("A light every 3D model, 3D text and 3D scene on the timeline can take.") },
+        "environment": { glyph: Theme.icons.orbit, label: qsTr("Add environment"), shortcut: "addEnvironment",
+                         body: qsTr("Light and reflections from all around for every 3D model, 3D text and 3D scene.") },
+        "saveFrame": { glyph: Theme.icons.image, label: qsTr("Save current frame as PNG") },
+        "copyFrame": { glyph: Theme.icons.copy, label: qsTr("Copy current frame") }
     })
 
     readonly property var defaultToolbarItems: [
-        "select", "cut", "deleteLeft", "deleteRight", "separator", "undo", "redo", "delete", "separator",
-        "separateAudio", "unlink", "link"
+        "select", "cut", "slip", "deleteLeft", "deleteRight", "separator", "undo", "redo", "delete", "separator",
+        "separateAudio", "unlink", "link", "separator", "saveFrame", "copyFrame"
     ]
     readonly property var defaultMenuItems: [
         "trimStart", "trimEnd", "separator", "copy", "paste", "duplicate", "separator",
         "bookmark", "markIn", "markOut", "loop", "clearWorkArea", "separator",
-        "merge", "freeze", "adjustmentLayer", "transformLayer", "camera"
+        "merge", "freeze", "adjustmentLayer", "transformLayer", "camera", "light", "environment"
     ]
 
     // The stored layout, cleaned: unknown or repeated ids are dropped and any action missing

@@ -1,0 +1,81 @@
+{
+  "id": "text.liquid_warp",
+  "displayName": "Liquid Warp",
+  "category": "text",
+  "keywords": [
+    "text",
+    "title",
+    "wave",
+    "liquid",
+    "water",
+    "wobble",
+    "fluid"
+  ],
+  "order": 810,
+  "requires": "glyphIndex",
+  "nextFeatures": [
+    "requires:glyphIndex",
+    "layout:padding"
+  ],
+  "parameters": [
+    {
+      "identifier": "amount",
+      "displayName": "Amount",
+      "type": "float",
+      "minValue": 0,
+      "maxValue": 1,
+      "defaultValue": 0.3
+    },
+    {
+      "identifier": "frequency",
+      "displayName": "Frequency",
+      "type": "float",
+      "minValue": 1,
+      "maxValue": 20,
+      "defaultValue": 5
+    },
+    {
+      "identifier": "speed",
+      "displayName": "Speed",
+      "type": "float",
+      "minValue": 0,
+      "maxValue": 4,
+      "defaultValue": 1
+    },
+    {
+      "identifier": "turbulence",
+      "displayName": "Turbulence",
+      "type": "float",
+      "minValue": 0,
+      "maxValue": 1,
+      "defaultValue": 0.5
+    },
+    {
+      "identifier": "glyphPhase",
+      "displayName": "Letter Offset",
+      "type": "float",
+      "minValue": 0,
+      "maxValue": 1,
+      "defaultValue": 0.4
+    }
+  ],
+  "backend": "gpu",
+  "padding": 0.12,
+  "pipeline": {
+    "intermediateBuffers": [],
+    "passes": [
+      {
+        "passIndex": 0,
+        "fragmentShader": "main.frag",
+        "inputs": [
+          {
+            "type": "source_texture"
+          }
+        ],
+        "output": {
+          "type": "canvas"
+        }
+      }
+    ]
+  }
+}

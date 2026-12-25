@@ -22,6 +22,9 @@ Popup {
     property point _pos: Qt.point(-1, -1)
     property bool _aiming: false
     property color _color: "transparent"
+    // Read here: the Overlay attached object is already initialized in this scope by `parent`.
+    readonly property real _safeTop: (Overlay.overlay && Overlay.overlay.SafeArea)
+                                     ? Overlay.overlay.SafeArea.margins.top : 0
 
     parent: Overlay.overlay
     x: 0
@@ -37,13 +40,13 @@ Popup {
     function _refresh() {
         if (_grabbing || !parent || !parent.parent)
             return
-        _grabbing = true
         const target = parent.parent
-        target.grabToImage(function (result) {
+        // Qt already scales the grab to the window's device pixel ratio.
+        _grabbing = target.grabToImage(function (result) {
             root._grabbing = false
             root._grab = result
             root._sample()
-        }, Qt.size(Math.round(target.width * area.dpr), Math.round(target.height * area.dpr)))
+        })
     }
 
     function _sample() {
@@ -103,8 +106,7 @@ Popup {
         Rectangle {
             id: hint
             anchors.horizontalCenter: parent.horizontalCenter
-            y: Theme.spacing2xl + ((Overlay.overlay && Overlay.overlay.SafeArea)
-                                   ? Overlay.overlay.SafeArea.margins.top : 0)
+            y: Theme.spacing2xl + root._safeTop
             width: hintText.implicitWidth + Theme.spacing2xl * 2
                    + (cancelButton.visible ? cancelButton.width : 0)
             height: Theme.controlHeight

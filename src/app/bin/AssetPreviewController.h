@@ -11,27 +11,27 @@ class AppController;
 
 // Media-bin preview session, reached from QML as EditorState.assetPreview. Drives the phone's
 // preview-and-edit page. The asset is auditioned through its own single-clip player rather than
-// QtMultimedia: a VideoOutput in a secondary window paints black on Android, and this decodes
+// a player item: a video item in a secondary window paints black on Android, and this decodes
 // through the same FFmpeg the timeline uses, so whatever the editor plays the preview plays.
 class AssetPreviewController : public QObject
 {
     Q_OBJECT
 
-    Q_PROPERTY(bool active READ active NOTIFY sessionChanged)
-    Q_PROPERTY(int revision READ revision NOTIFY frameChanged)
-    Q_PROPERTY(QSize frameSize READ frameSize NOTIFY frameChanged)
-    Q_PROPERTY(double duration READ duration NOTIFY sessionChanged)
-    Q_PROPERTY(double position READ position NOTIFY positionChanged)
-    Q_PROPERTY(bool playing READ playing NOTIFY playingChanged)
-    Q_PROPERTY(double fps READ fps NOTIFY sessionChanged)
-    Q_PROPERTY(double frameDuration READ frameDuration NOTIFY sessionChanged)
-    Q_PROPERTY(int positionFrame READ positionFrame NOTIFY positionChanged)
+    Q_PROPERTY(bool active READ active NOTIFY sessionChanged FINAL)
+    Q_PROPERTY(int revision READ revision NOTIFY frameChanged FINAL)
+    Q_PROPERTY(QSize frameSize READ frameSize NOTIFY frameChanged FINAL)
+    Q_PROPERTY(double duration READ duration NOTIFY sessionChanged FINAL)
+    Q_PROPERTY(double position READ position NOTIFY positionChanged FINAL)
+    Q_PROPERTY(bool playing READ playing NOTIFY playingChanged FINAL)
+    Q_PROPERTY(double fps READ fps NOTIFY sessionChanged FINAL)
+    Q_PROPERTY(double frameDuration READ frameDuration NOTIFY sessionChanged FINAL)
+    Q_PROPERTY(int positionFrame READ positionFrame NOTIFY positionChanged FINAL)
     // JKL shuttle rate: 0 stopped, ±1/2/4/8. Plain play() and pause() report 0.
-    Q_PROPERTY(int shuttleRate READ shuttleRate NOTIFY shuttleRateChanged)
+    Q_PROPERTY(int shuttleRate READ shuttleRate NOTIFY shuttleRateChanged FINAL)
     // Set by MediaPreviewWindow.qml/AndroidMediaPreview.qml while open, so the bin grid can defer
     // rebuilding its delegate array (and the scroll-position flicker that causes) until the
     // window closes rather than on every metadata change (rotate, trim, a probe landing) it emits.
-    Q_PROPERTY(bool windowOpen READ windowOpen WRITE setWindowOpen NOTIFY windowOpenChanged)
+    Q_PROPERTY(bool windowOpen READ windowOpen WRITE setWindowOpen NOTIFY windowOpenChanged FINAL)
 
 public:
     explicit AssetPreviewController(AppController *app, QObject *parent = nullptr);

@@ -185,7 +185,6 @@ Spec specFor(TimelineCursorKind kind)
 {
     Spec s;
     Glyph &g = s.glyph;
-    const QTransform mirror = QTransform().translate(24, 0).scale(-1, 1);
 
     switch (kind) {
     case TimelineCursorKind::Move:
@@ -228,6 +227,15 @@ Spec specFor(TimelineCursorKind kind)
     case TimelineCursorKind::TransitionMove:
         bowtie(g, 12, 7, 4.5, 4);
         hArrows(g, 12, 18, 10.5, 4.5);
+        s.hotspot = {12, 12};
+        break;
+    case TimelineCursorKind::Slip:
+        // Two edges with the media sliding between them.
+        g.lines.moveTo(6, 4);
+        g.lines.lineTo(6, 20);
+        g.lines.moveTo(18, 4);
+        g.lines.lineTo(18, 20);
+        hArrows(g, 12, 12, 4.5, 3);
         s.hotspot = {12, 12};
         break;
     case TimelineCursorKind::PlayheadScrub:
@@ -294,6 +302,7 @@ bool timelineCursorKindFromName(const QString &name, TimelineCursorKind *kind)
         {QStringLiteral("trackResizeH"), TimelineCursorKind::TrackResizeH},
         {QStringLiteral("trackResizeV"), TimelineCursorKind::TrackResizeV},
         {QStringLiteral("pan"), TimelineCursorKind::Pan},
+        {QStringLiteral("slip"), TimelineCursorKind::Slip},
     };
     const auto it = names.constFind(name);
     if (it == names.constEnd())

@@ -25,6 +25,7 @@ MyFilm.driftproj/
   transcripts/<assetId>.json
   scripts/*.lua           Lua that generates tracks and clips (see Scripts)
   data/                   CSV and JSON the scripts read
+  procedurals/<slug>/     the procedural 3D packages the project carries (`procedural_authoring_guide` has their format)
   template.json           makes the folder a template (see Templates)
   AGENTS.md               this guide
   .luarc.json             Lua language server settings

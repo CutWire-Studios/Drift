@@ -20,19 +20,24 @@ Item {
         "#34c759", "#00c7be", "#0a84ff", "#5e5ce6", "#bf5af2", "#ff2d55",
         "#1c1c1e", "#f2f2f7", "#5d4037", "#1b5e20", "#0d47a1", "#4a148c"
     ]
-    readonly property var background: EditorState.projectFile.background
+    readonly property projectBackground background: EditorState.projectFile.background
     readonly property string currentHex: background.color || "#ff000000"
 
+    // The project setter takes the whole background, so each change starts from the current one.
+    function setBackgroundFields(fields) {
+        EditorState.projectFile.setBackground(Object.assign({}, EditorState.projectFile.background, fields))
+    }
+
     function setColor(hex) {
-        EditorState.projectFile.setBackground({ kind: "color", color: hex })
+        setBackgroundFields({ kind: "color", color: hex })
     }
 
     function discardImage() {
         if (root.imageClipId === "")
             return
         const at = EditorState.locateClip(root.imageClipId)
-        if (at.length === 2) {
-            EditorState.selectClip(at[0], at[1])
+        if (at.track >= 0) {
+            EditorState.selectClip(at.track, at.clip)
             EditorState.deleteSelectedClip()
         }
         root.imageClipId = ""
@@ -40,7 +45,8 @@ Item {
 
     function pickImage() {
         const url = FileDialogs.openFile(qsTr("Choose background image"),
-                                         [qsTr("Images (*.png *.jpg *.jpeg *.webp *.bmp)")])
+                                         [FileDialogs.extensionFilter(qsTr("Images (%1)"),
+                                                                      ["png", "jpg", "jpeg", "webp", "bmp"])])
         if (url === "")
             return
         const duration = EditorState.durationSeconds
@@ -56,13 +62,13 @@ Item {
         const t = EditorState.selectedTrack
         const c = EditorState.selectedClip
         const clip = EditorState.clipAt(t, c)
-        if (!clip.id)
+        if (clip.id === "")
             return
         root.imageClipId = clip.id
         if (duration > 0)
             EditorState.setClipDuration(t, c, duration)
-        const cw = EditorState.projectFile.projectWidth()
-        const ch = EditorState.projectFile.projectHeight()
+        const cw = EditorState.projectFile.projectWidth
+        const ch = EditorState.projectFile.projectHeight
         if (clip.frameW > 0 && clip.frameH > 0) {
             const k = Math.max(cw / clip.frameW, ch / clip.frameH)
             EditorState.beginPreviewDrag(qsTr("Fill canvas"))
@@ -96,9 +102,9 @@ Item {
                     onClicked: {
                         root.section = modelData.id
                         if (modelData.id === "blur" && root.background.kind !== "blur")
-                            EditorState.projectFile.setBackground({ kind: "blur" })
+                            root.setBackgroundFields({ kind: "blur" })
                         else if (modelData.id === "color" && root.background.kind !== "color")
-                            EditorState.projectFile.setBackground({ kind: "color" })
+                            root.setBackgroundFields({ kind: "color" })
                     }
                 }
             }
@@ -167,7 +173,7 @@ Item {
             stepSize: 1
             valueFormatter: function (v) { return Math.round(v) }
             value: root.background.blurStrength || 20
-            onDragEnded: EditorState.projectFile.setBackground({ kind: "blur", blurStrength: blurRow.liveValue })
+            onDragEnded: root.setBackgroundFields({ kind: "blur", blurStrength: blurRow.liveValue })
         }
 
         Column {

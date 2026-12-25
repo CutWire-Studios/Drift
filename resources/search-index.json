@@ -341,22 +341,22 @@
       "target": "panel:outliner3d#outliner3d-panel",
       "context": "Outliner3dPanel",
       "source": "3D Outliner",
-      "keywords": "3d scene list cameras models layers objects hierarchy visibility",
+      "keywords": "3d scene list cameras lights models layers objects hierarchy visibility",
       "needs": []
     },
     {
       "id": "procedural-console",
       "target": "panel:proceduralConsole#procedural-console",
       "context": "ProceduralConsolePanel",
-      "source": "Procedural console",
-      "keywords": "lua errors print log shader compile output diagnostics",
+      "source": "3D scene console",
+      "keywords": "lua errors print log shader compile output diagnostics procedural",
       "needs": []
     },
     {
       "id": "procedural-editor",
       "target": "panel:proceduralEditor#procedural-editor",
       "context": "ProceduralEditorPanel",
-      "source": "Procedural code editor",
+      "source": "3D scene code editor",
       "keywords": "lua glsl shader script procedural 3d scene code edit apply",
       "needs": []
     },
@@ -364,31 +364,55 @@
       "id": "procedural-new",
       "target": "panel:proceduralEditor#procedural-new",
       "context": "ProceduralEditorPanel",
-      "source": "New procedural package",
-      "keywords": "create template lua shader",
+      "source": "New 3D scene package",
+      "keywords": "create template lua shader procedural",
       "needs": []
     },
     {
       "id": "procedural-duplicate",
       "target": "panel:proceduralEditor#procedural-duplicate",
       "context": "ProceduralEditorPanel",
-      "source": "Duplicate procedural to edit",
-      "keywords": "copy fork bundled read-only",
+      "source": "Duplicate 3D scene package to edit",
+      "keywords": "copy fork bundled read-only procedural",
       "needs": []
     },
     {
       "id": "procedural-apply",
       "target": "panel:proceduralEditor#procedural-apply",
       "context": "ProceduralEditorPanel",
-      "source": "Apply procedural code",
-      "keywords": "save run validate install ctrl+s",
+      "source": "Apply 3D scene code",
+      "keywords": "save run validate install ctrl+s procedural",
+      "needs": []
+    },
+    {
+      "id": "procedural-convert",
+      "target": "panel:proceduralEditor#procedural-convert",
+      "context": "ProceduralEditorPanel",
+      "source": "Convert 3D scene graph to script",
+      "keywords": "nodes code lua edit by hand procedural",
+      "needs": []
+    },
+    {
+      "id": "procedural-save-library",
+      "target": "panel:proceduralEditor#procedural-save-library",
+      "context": "ProceduralEditorPanel",
+      "source": "Save 3D scene package to library",
+      "keywords": "reuse share export package other projects procedural",
+      "needs": []
+    },
+    {
+      "id": "procedural-import",
+      "target": "panel:proceduralEditor#procedural-import",
+      "context": "ProceduralEditorPanel",
+      "source": "Import file into 3D scene package",
+      "keywords": "asset image texture model glb png jpg webp procedural",
       "needs": []
     },
     {
       "id": "procedural-params-panel",
       "target": "panel:proceduralParams#procedural-params-panel",
       "context": "ProceduralParamsPanel",
-      "source": "Procedural parameters panel",
+      "source": "3D scene parameters panel",
       "keywords": "procedural params seed package keyframe",
       "needs": []
     },
@@ -398,6 +422,22 @@
       "context": "RecorderPanel",
       "source": "Recorder",
       "keywords": "record voiceover microphone narration audio teleprompter noise",
+      "needs": []
+    },
+    {
+      "id": "scene-graph",
+      "target": "panel:sceneGraph#scene-graph",
+      "context": "SceneGraphPanel",
+      "source": "3D scene graph",
+      "keywords": "3d scene nodes graph procedural sphere material light geometry no code",
+      "needs": []
+    },
+    {
+      "id": "scene-inspector",
+      "target": "panel:sceneInspector#scene-inspector",
+      "context": "SceneInspectorPanel",
+      "source": "3D scene inspector",
+      "keywords": "3d scene node inspector exposed parameters preset material script keyframe",
       "needs": []
     },
     {
@@ -537,6 +577,14 @@
       "needs": []
     },
     {
+      "id": "voice-isolation-panel",
+      "target": "panel:voiceIsolation#voice-isolation-panel",
+      "context": "VoiceIsolationPanel",
+      "source": "Isolate voice",
+      "keywords": "voice isolation stem separation vocals backing track",
+      "needs": []
+    },
+    {
       "id": "sourcelab-crop",
       "target": "panel:sourceLab.process#sourcelab-crop",
       "context": "SourceLabCropSection",
@@ -673,6 +721,16 @@
       ]
     },
     {
+      "id": "audio-isolate-voice",
+      "target": "panel:properties.audio#audio-isolate-voice",
+      "context": "AudioInspector",
+      "source": "Isolate voice…",
+      "keywords": "vocals karaoke acapella instrumental backing track",
+      "needs": [
+        "audible"
+      ]
+    },
+    {
       "id": "audio-auto-subtitles",
       "target": "panel:properties.audio#audio-auto-subtitles",
       "context": "AudioInspector",
@@ -733,6 +791,46 @@
       ]
     },
     {
+      "id": "camera-depth-of-field",
+      "target": "panel:properties.camera#camera-depth-of-field",
+      "context": "CameraInspector",
+      "source": "Depth of field",
+      "keywords": "3d camera blur bokeh focus lens",
+      "needs": [
+        "adj:camera"
+      ]
+    },
+    {
+      "id": "camera-focus-distance",
+      "target": "panel:properties.camera#camera-focus-distance",
+      "context": "CameraInspector",
+      "source": "Focus distance",
+      "keywords": "3d camera depth of field sharp focus plane",
+      "needs": [
+        "adj:camera"
+      ]
+    },
+    {
+      "id": "camera-f-stop",
+      "target": "panel:properties.camera#camera-f-stop",
+      "context": "CameraInspector",
+      "source": "Aperture / f-stop",
+      "keywords": "3d camera depth of field blur amount iris",
+      "needs": [
+        "adj:camera"
+      ]
+    },
+    {
+      "id": "camera-fog",
+      "target": "panel:properties.camera#camera-fog",
+      "context": "CameraInspector",
+      "source": "Fog",
+      "keywords": "3d camera mist haze distance depth atmosphere",
+      "needs": [
+        "adj:camera"
+      ]
+    },
+    {
       "id": "effects-face-tracking",
       "target": "panel:properties.effects#effects-face-tracking",
       "context": "EffectsFaceSection",
@@ -760,6 +858,36 @@
       "keywords": "stack",
       "needs": [
         "effectable"
+      ]
+    },
+    {
+      "id": "environment-rig",
+      "target": "panel:properties.environment#environment-rig",
+      "context": "EnvironmentInspector",
+      "source": "Environment surroundings",
+      "keywords": "3d light rig studio sunset ambient reflection hdri hdr panorama",
+      "needs": [
+        "adj:environment"
+      ]
+    },
+    {
+      "id": "environment-intensity",
+      "target": "panel:properties.environment#environment-intensity",
+      "context": "EnvironmentInspector",
+      "source": "Environment intensity",
+      "keywords": "3d brightness strength ambient",
+      "needs": [
+        "adj:environment"
+      ]
+    },
+    {
+      "id": "environment-rotation",
+      "target": "panel:properties.environment#environment-rotation",
+      "context": "EnvironmentInspector",
+      "source": "Environment rotation",
+      "keywords": "3d turn spin direction",
+      "needs": [
+        "adj:environment"
       ]
     },
     {
@@ -838,6 +966,76 @@
       "keywords": "keyframe colour color emitter rate gravity",
       "needs": [
         "generator"
+      ]
+    },
+    {
+      "id": "light-type",
+      "target": "panel:properties.light#light-type",
+      "context": "LightInspector",
+      "source": "Light type",
+      "keywords": "3d spot directional sun point lamp",
+      "needs": [
+        "adj:light"
+      ]
+    },
+    {
+      "id": "light-color",
+      "target": "panel:properties.light#light-color",
+      "context": "LightInspector",
+      "source": "Light colour",
+      "keywords": "3d color tint",
+      "needs": [
+        "adj:light"
+      ]
+    },
+    {
+      "id": "light-intensity",
+      "target": "panel:properties.light#light-intensity",
+      "context": "LightInspector",
+      "source": "Light intensity",
+      "keywords": "3d brightness strength",
+      "needs": [
+        "adj:light"
+      ]
+    },
+    {
+      "id": "light-casts-shadow",
+      "target": "panel:properties.light#light-casts-shadow",
+      "context": "LightInspector",
+      "source": "Light casts shadow",
+      "keywords": "3d shadow cast",
+      "needs": [
+        "adj:light"
+      ]
+    },
+    {
+      "id": "light-shadow-area",
+      "target": "panel:properties.light#light-shadow-area",
+      "context": "LightInspector",
+      "source": "Light shadow area",
+      "keywords": "3d shadow directional sun size",
+      "needs": [
+        "adj:light"
+      ]
+    },
+    {
+      "id": "light-aim-at-target",
+      "target": "panel:properties.light#light-aim-at-target",
+      "context": "LightInspector",
+      "source": "Aim light at target",
+      "keywords": "3d look at direction",
+      "needs": [
+        "adj:light"
+      ]
+    },
+    {
+      "id": "light-position",
+      "target": "panel:properties.light#light-position",
+      "context": "LightInspector",
+      "source": "Light position",
+      "keywords": "3d place move",
+      "needs": [
+        "adj:light"
       ]
     },
     {
@@ -954,8 +1152,18 @@
       "id": "procedural-package",
       "target": "panel:properties.procedural#procedural-package",
       "context": "ProceduralInspector",
-      "source": "Procedural package",
-      "keywords": "lua scene generator",
+      "source": "3D scene package",
+      "keywords": "lua scene generator procedural",
+      "needs": [
+        "procedural"
+      ]
+    },
+    {
+      "id": "procedural-replace",
+      "target": "panel:properties.procedural#procedural-replace",
+      "context": "ProceduralInspector",
+      "source": "Replace 3D scene",
+      "keywords": "template gallery preset swap procedural",
       "needs": [
         "procedural"
       ]
@@ -964,8 +1172,8 @@
       "id": "procedural-seed",
       "target": "panel:properties.procedural#procedural-seed",
       "context": "ProceduralInspector",
-      "source": "Procedural seed",
-      "keywords": "random",
+      "source": "3D scene seed",
+      "keywords": "random procedural",
       "needs": [
         "procedural"
       ]
@@ -974,10 +1182,50 @@
       "id": "procedural-params",
       "target": "panel:properties.procedural#procedural-params",
       "context": "ProceduralInspector",
-      "source": "Procedural parameters",
-      "keywords": "keyframe",
+      "source": "3D scene parameters",
+      "keywords": "keyframe procedural",
       "needs": [
         "procedural"
+      ]
+    },
+    {
+      "id": "clip-scene-lights",
+      "target": "panel:properties.model3d#clip-scene-lights",
+      "context": "SceneLightingRow",
+      "source": "Scene lights on a 3D clip",
+      "keywords": "light lighting ignore add replace model text scene",
+      "needs": [
+        "model3d"
+      ]
+    },
+    {
+      "id": "clip-cast-shadow",
+      "target": "panel:properties.model3d#clip-cast-shadow",
+      "context": "SceneLightingRow",
+      "source": "Casts shadow",
+      "keywords": "light lighting shadow cast model text scene",
+      "needs": [
+        "model3d"
+      ]
+    },
+    {
+      "id": "clip-scene-tone-map",
+      "target": "panel:properties.model3d#clip-scene-tone-map",
+      "context": "SceneLightingRow",
+      "source": "Tone map of a lit 3D clip",
+      "keywords": "tone map tonemap aces agx highlight clip roll off light model text splat",
+      "needs": [
+        "model3d"
+      ]
+    },
+    {
+      "id": "clip-scene-exposure",
+      "target": "panel:properties.model3d#clip-scene-exposure",
+      "context": "SceneLightingRow",
+      "source": "Exposure of a lit 3D clip",
+      "keywords": "exposure brightness light multiplier model text splat",
+      "needs": [
+        "model3d"
       ]
     },
     {
@@ -1131,6 +1379,16 @@
       ]
     },
     {
+      "id": "text-solid3d",
+      "target": "panel:properties.text#text-solid3d",
+      "context": "TextInspectorSolidSection",
+      "source": "3D text",
+      "keywords": "extrude solid bevel depth metallic roughness light",
+      "needs": [
+        "textStyled"
+      ]
+    },
+    {
       "id": "transform3d-readout",
       "target": "panel:transform3d#transform3d-readout",
       "context": "Transform3dInspector",
@@ -1227,6 +1485,16 @@
       ]
     },
     {
+      "id": "transform-ignore-camera",
+      "target": "panel:properties.transform#transform-ignore-camera",
+      "context": "TransformInspector",
+      "source": "Ignore camera",
+      "keywords": "scene camera fixed stick screen hud overlay",
+      "needs": [
+        "transformable"
+      ]
+    },
+    {
       "id": "transform-fix-orientation",
       "target": "panel:properties.transform#transform-fix-orientation",
       "context": "TransformInspector",
@@ -1242,6 +1510,46 @@
       "context": "TransformInspector",
       "source": "Flip",
       "keywords": "mirror horizontal vertical",
+      "needs": [
+        "transformable"
+      ]
+    },
+    {
+      "id": "transform-motion-blur",
+      "target": "panel:properties.transform#transform-motion-blur",
+      "context": "TransformInspector",
+      "source": "Motion blur",
+      "keywords": "shutter blur movement keyframe",
+      "needs": [
+        "transformable"
+      ]
+    },
+    {
+      "id": "transform-auto-zoom",
+      "target": "panel:properties.transform#transform-auto-zoom",
+      "context": "TransformInspector",
+      "source": "Zoom to clicks",
+      "keywords": "zoom clicks pointer screen recording push in auto",
+      "needs": [
+        "transformable"
+      ]
+    },
+    {
+      "id": "transform-fit-frame",
+      "target": "panel:properties.transform#transform-fit-frame",
+      "context": "TransformInspector",
+      "source": "Fit to frame",
+      "keywords": "fit scale canvas letterbox frame size contain",
+      "needs": [
+        "transformable"
+      ]
+    },
+    {
+      "id": "transform-fill-frame",
+      "target": "panel:properties.transform#transform-fill-frame",
+      "context": "TransformInspector",
+      "source": "Fill frame",
+      "keywords": "fill scale canvas crop cover frame size",
       "needs": [
         "transformable"
       ]
@@ -1866,7 +2174,7 @@
       "source": "Working with AI agents",
       "keywords": "agentic assistant ai ask mcp claude automation",
       "needs": [],
-      "descriptionSource": "None hides the AI and Procedural workspaces and the Ask button in the header."
+      "descriptionSource": "None hides the AI workspace and the Ask button in the header."
     },
     {
       "id": "personalize-accent-colour",
@@ -1957,6 +2265,15 @@
       "keywords": "fill blur",
       "needs": [],
       "descriptionSource": "How much the background is blurred behind clips."
+    },
+    {
+      "id": "preview-blur-scale",
+      "target": "settings:preview#preview-blur-scale",
+      "context": "SettingsPreviewPage",
+      "source": "Blur scale",
+      "keywords": "fill blur background size zoom",
+      "needs": [],
+      "descriptionSource": "How far the blurred background is zoomed in."
     },
     {
       "id": "preview-quality",
@@ -2149,10 +2466,10 @@
       "id": "timeline-auto-keyframes",
       "target": "settings:timeline#timeline-auto-keyframes",
       "context": "SettingsTimelinePage",
-      "source": "Auto keyframes",
+      "source": "Record keyframes",
       "keywords": "keyframe animate record",
       "needs": [],
-      "descriptionSource": "Dragging a slider also creates keyframes."
+      "descriptionSource": "Editing a property with no keyframes yet adds its first keyframe at the playhead."
     },
     {
       "id": "timeline-still-image-duration",
@@ -2247,7 +2564,7 @@
       "id": "timeline",
       "context": "SettingsPane",
       "source": "Timeline",
-      "keywords": "scroll wheel horizontal vertical crossfade transition overview minimap toolbar buttons customize auto keyframes animation"
+      "keywords": "scroll wheel horizontal vertical crossfade transition overview minimap toolbar buttons customize auto record keyframes animation"
     },
     {
       "id": "keymap",
@@ -2378,7 +2695,7 @@
     {
       "id": "procedural",
       "context": "PropertiesPanel",
-      "source": "Procedural",
+      "source": "3D scene",
       "needs": [
         "procedural"
       ]
@@ -2400,6 +2717,14 @@
       ]
     },
     {
+      "id": "captions",
+      "context": "PropertiesPanel",
+      "source": "Captions",
+      "needs": [
+        "subtitle"
+      ]
+    },
+    {
       "id": "transform",
       "context": "PropertiesPanel",
       "source": "Transform",
@@ -2413,6 +2738,22 @@
       "source": "Camera",
       "needs": [
         "adj:camera"
+      ]
+    },
+    {
+      "id": "light",
+      "context": "PropertiesPanel",
+      "source": "Light",
+      "needs": [
+        "adj:light"
+      ]
+    },
+    {
+      "id": "environment",
+      "context": "PropertiesPanel",
+      "source": "Environment",
+      "needs": [
+        "adj:environment"
       ]
     },
     {

@@ -3,7 +3,7 @@ import QtQuick.Controls.Basic
 import QtQuick.Window
 import Drift
 
-ApplicationWindow {
+AppWindow {
     id: window
 
     property string shellPreference: "auto"

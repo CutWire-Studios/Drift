@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/animation/Keyframe.h"
+#include "core/base/Expected.h"
 #include "core/shapes/ShapeVertex.h"
 #include "core/text/TextShading.h"
 #include "core/base/Time.h"
@@ -134,7 +135,7 @@ bool shapeTimeDrivenPaint(const ShapeStyle &style);
 
 QJsonObject shapeStyleToJson(const ShapeStyle &style);
 // Reads the layered form, or the flat fill/stroke form projects before format 8 wrote.
-ShapeStyle shapeStyleFromJson(const QJsonObject &o);
+[[nodiscard]] Expected<ShapeStyle> shapeStyleFromJson(const QJsonObject &o);
 
 // The shapes offered in the assets panel. Several entries can share a ShapeKind and differ only in
 // their default aspect or colour ("circle" vs "ellipse"), so ids — not kinds — are what the UI and

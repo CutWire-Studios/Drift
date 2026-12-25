@@ -1,8 +1,7 @@
-#include "core/project/sources/ProceduralSource.h"
-
-#include "core/effects/Effect.h"
+#include "core/project/sources/SourcesJson.h"
 
 #include <QColor>
+#include <QDebug>
 #include <QSet>
 
 #include <cmath>
@@ -68,38 +67,41 @@ ProceduralSource ProceduralSource::resolvedAt(TimeUs clipTimeUs) const
 
 QJsonObject ProceduralSource::toJson() const
 {
-    QJsonObject params;
-    for (auto it = parameters.constBegin(); it != parameters.constEnd(); ++it)
-        params.insert(it.key(), QJsonValue::fromVariant(it.value()));
-    QJsonObject keys;
-    for (auto it = paramKeyframes.constBegin(); it != paramKeyframes.constEnd(); ++it) {
-        if (!it->isEmpty())
-            keys.insert(it.key(), keyframesToJson(it.value()));
-    }
-    QJsonObject o{
-        {QStringLiteral("packageId"), packageId},
-        {QStringLiteral("parameters"), params},
-        {QStringLiteral("seed"), seed},
-    };
-    if (!keys.isEmpty())
-        o.insert(QStringLiteral("paramKeyframes"), keys);
-    return o;
+    return QJsonDocument::fromJson(json::write(*this)).object();
 }
 
-ProceduralSource ProceduralSource::fromJson(const QJsonObject &o)
+Expected<ProceduralSource> ProceduralSource::fromJson(const QJsonObject &o)
 {
-    ProceduralSource s;
     if (o.isEmpty())
-        return s;
-    s.packageId = o.value(QStringLiteral("packageId")).toString();
-    s.seed = o.value(QStringLiteral("seed")).toInt();
-    const QJsonObject params = o.value(QStringLiteral("parameters")).toObject();
-    for (auto it = params.constBegin(); it != params.constEnd(); ++it)
-        s.parameters.insert(it.key(), it.value().toVariant());
-    const QJsonObject keys = o.value(QStringLiteral("paramKeyframes")).toObject();
-    for (auto it = keys.constBegin(); it != keys.constEnd(); ++it)
-        s.paramKeyframes.insert(it.key(), keyframesFromJson(it.value().toObject()));
+        return ProceduralSource{};
+    json::Generic doc = json::toGeneric(o);
+    migrateProceduralJson(doc);
+    Expected<ProceduralSource> s = json::readGeneric<ProceduralSource>(doc);
+    if (!s)
+        qWarning().noquote() << "Unreadable procedural source:" << s.error();
     return s;
 }
 
+// E1
+void migrateProceduralJson(json::Generic &source)
+{
+    auto *object = source.get_if<json::Generic::object_t>();
+    if (!object)
+        return;
+    const auto it = object->find(std::string_view("paramKeyframes"));
+    auto *tracks = it != object->end() ? it->second.get_if<json::Generic::object_t>() : nullptr;
+    if (!tracks)
+        return;
+    for (auto &entry : *tracks)
+        migrateKeyframesJson(entry.second);
+}
+
 } // namespace drift
+
+namespace drift::json {
+
+template Expected<ProceduralSource> read<ProceduralSource>(QByteArrayView);
+template Expected<ProceduralSource> readTolerant<ProceduralSource>(QByteArrayView);
+template QByteArray write<ProceduralSource>(const ProceduralSource &, bool);
+
+} // namespace drift::json

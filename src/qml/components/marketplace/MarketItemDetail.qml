@@ -1,7 +1,6 @@
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Window
-import QtMultimedia
 import Drift
 // One listing in full: preview, title, who made it and under what licence, the variant to
 // install, and the install action for its source. Stock goes to a folder the user picks,
@@ -10,7 +9,7 @@ import Drift
 Rectangle {
     id: root
 
-    property var item: ({})
+    property marketItem item
     property bool compact: Theme.compact
     property bool shown: false
 
@@ -34,22 +33,22 @@ Rectangle {
         const w = Number(item.width || 16), h = Number(item.height || 9)
         return Math.min(kind === "image" ? 360 : 260, Math.max(120, body.width * h / Math.max(1, w)))
     }
-    readonly property var variants: item.variants || []
+    readonly property list<marketVariant> variants: item.variants
     property string variantId: ""
     readonly property string installState: {
-        void MarketInstall.revision
+        Reactive.dependsOn(MarketInstall.revision)
         return item.id ? MarketInstall.installState(item, variantId) : "none"
     }
     readonly property bool installing: installState === "installing"
-    readonly property var job: {
-        void Downloads.revision
+    readonly property downloadJob job: {
+        Reactive.dependsOn(Downloads.revision)
         const jobs = Downloads.jobs
         const ids = [item.source + "/" + item.id, "sfx:" + item.id, "drift-asset:" + item.id]
         for (let i = 0; i < jobs.length; ++i) {
             if (ids.indexOf(jobs[i].id) >= 0 || (item.source === "drift-assets" && jobs[i].id.indexOf("drift-asset:" + item.id) === 0))
                 return jobs[i]
         }
-        return ({})
+        return Downloads.jobView("")
     }
     readonly property string failureText: {
         if (installState !== "failed")
@@ -185,7 +184,7 @@ Rectangle {
 
                 AnimatedImage {
                     anchors.fill: parent
-                    visible: !root.isAudio && (!root.isVideo || player.playbackState !== MediaPlayer.PlayingState)
+                    visible: !root.isAudio && (!root.isVideo || player.playbackState !== PreviewMediaPlayer.PlayingState)
                     source: root.shown && !root.isVideo && !root.isAudio
                             ? (root.item.previewUrl || root.item.thumbUrl || "")
                             : (root.item.thumbUrl || "")
@@ -193,17 +192,16 @@ Rectangle {
                     asynchronous: true
                     playing: root.shown
                 }
-                VideoOutput {
+                PreviewVideoOutput {
                     id: out
                     anchors.fill: parent
                     visible: root.isVideo
-                    fillMode: VideoOutput.PreserveAspectFit
+                    fillMode: PreviewVideoOutput.PreserveAspectFit
                 }
-                MediaPlayer {
+                PreviewMediaPlayer {
                     id: player
-                    audioOutput: AudioOutput {}
                     videoOutput: out
-                    loops: MediaPlayer.Infinite
+                    loops: PreviewMediaPlayer.Infinite
                     source: root.shown && root.isVideo ? (root.item.previewUrl || "") : ""
                     onSourceChanged: if (source.toString().length > 0) play()
                 }
@@ -216,10 +214,10 @@ Rectangle {
                     IconButton {
                         anchors.verticalCenter: parent.verticalCenter
                         enabled: !!root.item.previewUrl
-                        glyph: audioPlayer.playbackState === MediaPlayer.PlayingState ? Theme.icons.pause : Theme.icons.play
-                        tooltip: audioPlayer.playbackState === MediaPlayer.PlayingState ? qsTr("Pause") : qsTr("Play preview")
+                        glyph: audioPlayer.playbackState === PreviewMediaPlayer.PlayingState ? Theme.icons.pause : Theme.icons.play
+                        tooltip: audioPlayer.playbackState === PreviewMediaPlayer.PlayingState ? qsTr("Pause") : qsTr("Play preview")
                         onClicked: {
-                            if (audioPlayer.playbackState === MediaPlayer.PlayingState) {
+                            if (audioPlayer.playbackState === PreviewMediaPlayer.PlayingState) {
                                 audioPlayer.pause()
                                 return
                             }
@@ -236,9 +234,8 @@ Rectangle {
                         font.pixelSize: Theme.fontSizeSm
                     }
                 }
-                MediaPlayer {
+                PreviewMediaPlayer {
                     id: audioPlayer
-                    audioOutput: AudioOutput {}
                 }
             }
 
@@ -277,10 +274,10 @@ Rectangle {
             Flow {
                 width: parent.width
                 spacing: Theme.spacingSm
-                visible: (root.item.tags || []).length > 0
+                visible: root.item.tags.length > 0
 
                 Repeater {
-                    model: root.item.tags || []
+                    model: root.item.tags
                     delegate: Rectangle {
                         required property string modelData
                         width: tagText.implicitWidth + Theme.spacingXl
@@ -302,7 +299,7 @@ Rectangle {
             Column {
                 width: parent.width
                 spacing: Theme.spacingXs
-                visible: !!root.item.license && !!root.item.license.name
+                visible: root.item.license.name !== ""
 
                 Text {
                     width: parent.width
@@ -313,13 +310,13 @@ Rectangle {
                 }
                 Text {
                     width: parent.width
-                    text: root.item.license ? root.item.license.name : ""
+                    text: root.item.license.name
                     color: licenseUrl ? (licenseHover.hovered ? Theme.c.marketplace.linkHover : Theme.c.marketplace.link)
                                       : Theme.c.marketplace.foreground
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSizeSm
                     wrapMode: Text.WordWrap
-                    readonly property string licenseUrl: root.item.license && root.item.license.url ? root.item.license.url : ""
+                    readonly property string licenseUrl: root.item.license.url
                     HoverHandler { id: licenseHover; cursorShape: parent.licenseUrl ? Qt.PointingHandCursor : Qt.ArrowCursor }
                     TapHandler {
                         enabled: parent.licenseUrl.length > 0
@@ -329,7 +326,7 @@ Rectangle {
                 Text {
                     width: parent.width
                     visible: text.length > 0
-                    text: root.item.license && root.item.license.attribution ? root.item.license.attribution : ""
+                    text: root.item.license.attribution
                     color: Theme.c.marketplace.foregroundMuted
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSizeXs

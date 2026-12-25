@@ -1,0 +1,181 @@
+{
+    "category": "text",
+    "id": "pop",
+    "label": "Pop",
+    "order": 80,
+    "sampleText": "Big news!",
+    "style": {
+        "accent": {
+            "color": "#ffffd640",
+            "colorEnabled": false,
+            "highlight": {
+                "color": "#ffe62828",
+                "enabled": false,
+                "padding": 6,
+                "radius": 4
+            },
+            "n": 2,
+            "outlineColor": "#ff000000",
+            "outlineEnabled": false,
+            "outlineWidth": 0,
+            "phase": 0,
+            "rule": "none",
+            "sizeScale": 1
+        },
+        "align": "center",
+        "animation": {
+            "in": {
+                "params": {
+                    "duration": {
+                        "type": "scalar",
+                        "value": 0.6
+                    },
+                    "ease": {
+                        "type": "text",
+                        "value": "bounce"
+                    },
+                    "unit": {
+                        "type": "text",
+                        "value": "character"
+                    }
+                },
+                "preset": "bounce"
+            },
+            "loop": {
+                "params": {
+                    "amount": {
+                        "type": "scalar",
+                        "value": 0.04
+                    }
+                },
+                "preset": "wave"
+            },
+            "out": {
+                "params": {
+                    "duration": {
+                        "type": "scalar",
+                        "value": 0.3
+                    },
+                    "ease": {
+                        "type": "text",
+                        "value": "easeIn"
+                    }
+                },
+                "preset": "shrink"
+            }
+        },
+        "boxColor": "#80000000",
+        "boxEnabled": false,
+        "boxPadding": 8,
+        "boxRadius": 0,
+        "fontFamily": "Fredoka",
+        "fontWeight": 600,
+        "italic": false,
+        "layers": [
+            {
+                "blend": "normal",
+                "blur": 0,
+                "dash": "solid",
+                "dashOffset": 0,
+                "enabled": true,
+                "id": "outline",
+                "join": "round",
+                "kind": "stroke",
+                "offsetX": 0,
+                "offsetY": 0,
+                "opacity": 1,
+                "paint": {
+                    "color": "#ff000000",
+                    "kind": "solid"
+                },
+                "scope": "all",
+                "spread": 0,
+                "strokeAlign": "outside",
+                "width": 9
+            },
+            {
+                "blend": "normal",
+                "blur": 0,
+                "dash": "solid",
+                "dashOffset": 0,
+                "enabled": true,
+                "id": "stroke",
+                "join": "round",
+                "kind": "stroke",
+                "offsetX": 0,
+                "offsetY": 0,
+                "opacity": 1,
+                "paint": {
+                    "color": "#ffffffff",
+                    "kind": "solid"
+                },
+                "scope": "all",
+                "spread": 0,
+                "strokeAlign": "outside",
+                "width": 5
+            },
+            {
+                "blend": "normal",
+                "blur": 0,
+                "enabled": true,
+                "id": "fill",
+                "kind": "fill",
+                "offsetX": 0,
+                "offsetY": 0,
+                "opacity": 1,
+                "paint": {
+                    "color": "#ffffffff",
+                    "gradient": {
+                        "angle": 0,
+                        "center": [
+                            0.5,
+                            0.5
+                        ],
+                        "kind": "linear",
+                        "offset": 0,
+                        "offsetSpeed": 0,
+                        "oklab": false,
+                        "repeat": false,
+                        "scale": 1,
+                        "space": "word",
+                        "stops": [
+                            {
+                                "color": "#ffff6ec7",
+                                "pos": 0
+                            },
+                            {
+                                "color": "#ff7873f5",
+                                "pos": 1
+                            }
+                        ]
+                    },
+                    "kind": "gradient"
+                },
+                "scope": "all",
+                "spread": 0,
+                "width": 2
+            }
+        ],
+        "letterSpacing": 0,
+        "lineHeight": 1.2,
+        "packId": "",
+        "pathBend": 0,
+        "pixelSize": 80,
+        "strikethroughEnabled": false,
+        "textCase": "none",
+        "underlineColor": "#ffe62828",
+        "underlineEnabled": false,
+        "underlineOffset": 4,
+        "underlineWidth": 6,
+        "valign": "center",
+        "wordHighlight": {
+            "color": "#ffe62828",
+            "enabled": false,
+            "padding": 6,
+            "radius": 4
+        },
+        "wordWrap": true
+    },
+    "tags": [
+    ]
+}

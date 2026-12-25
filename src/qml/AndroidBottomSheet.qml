@@ -46,7 +46,7 @@ Popup {
     // sheet's own content item — which fills the overlay and therefore carries them.
     // Same reason as the insets below: a Popup is not an Item, so Window.window does not
     // attach to it either. The overlay is one and carries both.
-    readonly property var hostWindow: Overlay.overlay ? Overlay.overlay.Window.window : null
+    readonly property AppWindow hostWindow: Overlay.overlay ? Overlay.overlay.Window.window as AppWindow : null
 
     readonly property real safeTop: sheetRoot.SafeArea.margins.top
     readonly property real safeBottom: sheetRoot.SafeArea.margins.bottom
@@ -140,14 +140,14 @@ Popup {
         const host = root.hostWindow
         // The guard exists to stop taps on empty dialog chrome reaching the timeline's
         // PointerHandlers. A non-blocking sheet wants exactly the opposite.
-        if (root.blocking && host && host.pushOverlayModal)
+        if (root.blocking && host)
             host.pushOverlayModal()
         Haptics.press()
     }
 
     onClosed: {
         const host = root.hostWindow
-        if (root.blocking && host && host.popOverlayModal)
+        if (root.blocking && host)
             host.popOverlayModal()
     }
 

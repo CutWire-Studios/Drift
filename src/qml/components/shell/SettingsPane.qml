@@ -28,7 +28,7 @@ Item {
         { id: "personalize", title: qsTr("Personalize"), keywords: "accent colour color rail labels hints tips workspaces hide show experience level beginner pro agentic ai ask what you make youtube shorts films podcasts tutorials" },
         { id: "appearance", title: qsTr("Appearance"), keywords: "theme dark light color translucency interface size scale layout" },
         { id: "workspaces", title: qsTr("Workspaces"), keywords: "workspace layout panel window monitor screen dock preset orientation landscape portrait" },
-        { id: "timeline", title: qsTr("Timeline"), keywords: "scroll wheel horizontal vertical crossfade transition overview minimap toolbar buttons customize auto keyframes animation" },
+        { id: "timeline", title: qsTr("Timeline"), keywords: "scroll wheel horizontal vertical crossfade transition overview minimap toolbar buttons customize auto record keyframes animation" },
         { id: "keymap", title: qsTr("Keyboard shortcuts"), keywords: "keymap keys hotkeys bindings" },
         { id: "surfaces", title: qsTr("Control surfaces"), keywords: "midi osc mackie controller faders knobs jog hardware surface phone remote" },
         { id: "preview", title: qsTr("Preview"), keywords: "quality resolution decode guides background" },
@@ -66,13 +66,14 @@ Item {
         required property string pageId
         property bool allowed: true
 
-        readonly property bool hasMatches: item !== null && item.hasMatches
-        readonly property bool shown: item !== null && (root.query.length > 0 ? item.hasMatches : true)
+        readonly property SettingsPage page: item as SettingsPage
+        readonly property bool hasMatches: page !== null && page.hasMatches
+        readonly property bool shown: page !== null && (root.query.length > 0 ? page.hasMatches : true)
 
         width: parent.width
         // implicitHeight, not height: the Loader writes its own height back onto the item, so a
         // page collapsed to 0 during a search would stay 0.
-        height: shown ? item.implicitHeight : 0
+        height: shown ? page.implicitHeight : 0
         // Clipped rather than hidden: a hidden page would hide its rows too, and the rows' own
         // visibility is what hasMatches reads.
         clip: !shown

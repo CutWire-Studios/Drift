@@ -3,13 +3,13 @@ import Drift
 
 // Work area highlight in the bookmark lane (between In/Out markers).
 Rectangle {
-    property real pxPerSecond: 1
+    property var panel
 
-    visible: EditorState.workAreaActive
+    visible: panel.shownWorkAreaActive
     y: Theme.timelineRulerHeight
     height: Theme.timelineBookmarkRowHeight
-    x: EditorState.workAreaInSeconds * pxPerSecond
-    width: Math.max(0, (EditorState.workAreaOutSeconds - EditorState.workAreaInSeconds) * pxPerSecond)
+    x: panel.shownWorkAreaIn * panel.pxPerSecond
+    width: Math.max(0, (panel.shownWorkAreaOut - panel.shownWorkAreaIn) * panel.pxPerSecond)
     color: Qt.alpha(Theme.c.timelineBookmarkLaneHighlight.background, Theme.c.timelineBookmarkLaneHighlight.backgroundOpacity)
     z: 1
 }

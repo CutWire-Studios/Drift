@@ -4,15 +4,19 @@
 #include "app/bin/MediaBinController.h"
 #include "app/editor/PreferencesController.h"
 #include "app/forge/AudioForgeController.h"
+#include "app/scenegraph/SceneGraphController.h"
+#include "app/scenegraph/SceneTemplateController.h"
 #include "app/forge/ForgeController.h"
 #include "ui/nodes/NodeGraphController.h"
 #include "ui/nodes/NodeGridItem.h"
 #include "app/procedural/ProceduralEditorController.h"
 #include "app/procedural/ProceduralHighlighter.h"
 #include "app/editor/ProjectFileController.h"
+#include "core/project/SaveFileJson.h"
 #if !defined(Q_OS_ANDROID) && !defined(Q_OS_WASM)
 #include "app/ProjectDirCli.h"
 #endif
+#include "app/QmlRunCheck.h"
 #include "app/mcp/McpController.h"
 #include "engine/packages/assets/EmojiCatalog.h"
 #include "engine/packages/assets/FontCatalog.h"
@@ -33,6 +37,7 @@
 #include "app/farm/FarmCoordinator.h"
 #include "app/farm/RenderQueue.h"
 #include "app/farm/TemplateBatch.h"
+#include "app/mcp/tools/McpDispatcher.h"
 #include "app/mcp/tools/McpProjectFolder.h"
 #include <QJsonArray>
 #endif
@@ -67,6 +72,8 @@
 #include "engine/packages/effects/EffectTemplateCatalog.h"
 #include "engine/decode/hw/VaapiZeroCopy.h"
 #include "ui/imageproviders/clippreview/ClipPreviewImageProvider.h"
+#include "app/bin/MediaRepairImageProvider.h"
+#include "ui/imageproviders/slipframe/SlipFrameImageProvider.h"
 #include "ui/imageproviders/color/ColorImageProvider.h"
 #include "ui/imageproviders/DriftImageProvider.h"
 #include "ui/imageproviders/multicam/MulticamImageProvider.h"
@@ -127,6 +134,7 @@
 #include <QtQml/qqml.h>
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QUrl>
 
 #include <algorithm>
@@ -419,18 +427,12 @@ bool runSelfTest()
         return true;
     }
 
-    const QJsonDocument doc = QJsonDocument::fromJson(file.readAll());
-    if (!doc.isObject()) {
-        qWarning("selftest: not a JSON object");
+    auto loaded = drift::readProjectFile(file.readAll());
+    if (!loaded) {
+        qWarning("selftest: project load failed: %s", qPrintable(loaded.error()));
         return true;
     }
-
-    QString error;
-    drift::Project project = drift::Project::fromJson(doc.object(), &error);
-    if (!error.isEmpty()) {
-        qWarning("selftest: project load failed: %s", qPrintable(error));
-        return true;
-    }
+    drift::Project project = std::move(loaded->project);
 
     const drift::TimeUs timeUs = qEnvironmentVariableIntValue("DRIFT_SELFTEST_TIME_US");
 
@@ -660,10 +662,67 @@ private:
 };
 #endif
 
+#if !defined(Q_OS_ANDROID) && !defined(Q_OS_WASM)
+void printUsage()
+{
+    std::fputs(R"(Drift )" DRIFT_VERSION R"( - video editor
+
+Usage:
+  drift [options] [project]            open the editor
+  drift --headless [options] [project] run without a window and serve MCP
+  drift --mcp-stdio                    connect MCP on stdin/stdout to a running editor
+  drift lint <folder> [--json] [--all] check a project folder
+  drift --lsp                          language server for project folders, on stdin/stdout
+
+Editor:
+  --safe-mode                default graphics API and no add-ons, for this run
+  --graphics-api=<name>      opengl, or vulkan, d3d11, d3d12, metal where available
+  --shell=desktop|mobile     which interface to use
+  --agent-access             turn Agent access on for this run
+  --isolated-session         do not use or change the saved session
+
+MCP:
+  --mcp-instance <pid>       with --mcp-stdio: the editor to connect to
+  --mcp-stdio                with --headless: serve on stdin/stdout (the default)
+  --mcp-port <port>          with --headless: serve over HTTP; 0 takes any free port
+  --mcp-host <ip>            address for --mcp-port (default 127.0.0.1)
+  --mcp-token <token>        token for --mcp-port (default: a generated one)
+
+Rendering, with --headless:
+  --render <project> -o <file>
+                             render a project and exit
+      --preset <name>, --codec <name>, --crf <n>, --height <px>, --fps <n>,
+      --start <seconds>, --end <seconds>
+  --render <template folder> -o <pattern> [--data <csv>] [--row <n> | --all]
+                             render a template once per row
+  --gpu <index>              GPU to render on
+  --list-gpus                list the GPUs and exit
+
+Render farm, with --headless:
+  --farm-coordinator [--port <port>] [--token <token>]
+  --farm-worker <host:port> --token <token> [--name <name>] [--cache-gb <n>]
+
+Add-ons, with --headless:
+  --install-addons <id,...> [--addons-root <folder>]
+                             install add-ons and exit
+
+Other:
+  --verbose                  more log output
+  -h, --help                 show this help
+)", stdout);
+}
+#endif
+
 } // namespace
 
-int main(int argc, char *argv[])
+static int runDrift(int argc, char *argv[])
 {
+#if !defined(Q_OS_ANDROID) && !defined(Q_OS_WASM)
+    if (hasArgument(argc, argv, "--help") || hasArgument(argc, argv, "-h")) {
+        printUsage();
+        return 0;
+    }
+#endif
     forceStderrLogging();
     applyLogLevel(verboseLoggingRequested(argc, argv));
     // Per-frame polish/sync/render/swap from Qt's own render loop, next to DriftPerf's figures.
@@ -700,43 +759,7 @@ int main(int argc, char *argv[])
     }
 #endif
 
-    // Desktop only, and only when the user has asked for it. Must be known before
-    // the default format is published: the share context QApplication creates
-    // copies that format, and GlRuntime keeps the copy rather than rebuilding it.
-    const bool translucentWindows = WindowBackdrop::startupWantsAlphaBuffer();
-#if defined(Q_OS_ANDROID) || defined(Q_OS_WASM)
-    // Android and WebGL2 are GLES-only; the desktop 3.3 core profile the engine asks for cannot be created
-    // here at all. Both contexts that matter — the Qt Quick scene graph's and the compositor's
-    // offscreen one in GlRuntime — must agree on the version before they can share textures.
-    QSurfaceFormat androidFormat;
-    androidFormat.setRenderableType(QSurfaceFormat::OpenGLES);
-    androidFormat.setVersion(3, 0);
-    // Qt Quick draws opaque items front to back against the depth buffer and clips rotated items
-    // with the stencil. With neither, a flat opaque item lost to whatever opaque item sat behind
-    // it (the start screen's background showed the editor through).
-    androidFormat.setDepthBufferSize(24);
-    androidFormat.setStencilBufferSize(8);
-    QSurfaceFormat::setDefaultFormat(androidFormat);
-#else
-    // On NVIDIA/Wayland, leaving the API unspecified makes EGL interpret 3.3
-    // as an invalid GLES version and fail with EGL_BAD_MATCH. Start from the
-    // default format to retain the platform-selected window-buffer attributes.
-    QSurfaceFormat format = QSurfaceFormat::defaultFormat();
-    format.setRenderableType(QSurfaceFormat::OpenGL);
-    format.setVersion(3, 3);
-    format.setProfile(QSurfaceFormat::CoreProfile);
-    // OpenGL reads the alpha plane from the surface format. RHI backends
-    // (Vulkan, D3D, Metal) ignore QSurfaceFormat and look at
-    // QQuickWindow::setDefaultAlphaBuffer instead; set both so a transparent
-    // window color survives whichever graphics API is selected. Qt Quick runs
-    // on OpenGL unless Settings picked another API (GraphicsApiChoice.h).
-    if (translucentWindows)
-        format.setAlphaBufferSize(8);
-    QSurfaceFormat::setDefaultFormat(format);
-#endif
-    if (translucentWindows)
-        QQuickWindow::setDefaultAlphaBuffer(true);
-    WindowBackdrop::noteProcessTranslucency(translucentWindows);
+    WindowBackdrop::applyStartupSurfaceFormat();
 
 #ifdef Q_OS_WIN
     // Before allowing desktop OpenGL, Qt looks the GPU up in a blacklist keyed on
@@ -840,9 +863,9 @@ int main(int argc, char *argv[])
                      "(same version as qt6-base).");
         }
         QStringList missing;
-        for (const char *format : {"webp", "tiff"}) {
-            if (!formats.contains(QByteArray(format)))
-                missing.append(QString::fromLatin1(format));
+        for (const char *fmt : {"webp", "tiff"}) {
+            if (!formats.contains(QByteArray(fmt)))
+                missing.append(QString::fromLatin1(fmt));
         }
         if (!missing.isEmpty()) {
             qWarning("Qt ImageFormats plugins missing (%s): those stills will not decode. "
@@ -867,26 +890,55 @@ int main(int argc, char *argv[])
 
     // --preview=Name[,Name...], repeatable: open those QML components, one per window, instead of
     // the editor. The `=` keeps the names from being taken for a startup project path.
+    // --preview-file=<path> opens a fixture file from outside the module (tests/qml-harness).
     // --preview-shot=<dir> saves each as <dir>/<Name>.png and exits; see docs/qml-previews.md.
+    // --preview-load-only renders and checks each preview without saving it; with --preview-shot,
+    // only a failing preview is saved, as <dir>/<Name>.failure.png.
+    // --smoke-load opens the editor, waits for its first frame after it is ready and closes it.
+    // Those runs fail on any QML diagnostic (QmlRunCheck), write them to --diagnostics-out=<file>
+    // and give up after --watchdog=<seconds>.
     QStringList previewNames;
+    QStringList previewFiles;
     QString previewShotDir;
-#ifdef DRIFT_QML_PREVIEWS
+    bool previewLoadOnly = false;
+    bool smokeLoad = false;
+    QString diagnosticsOut;
+    int watchdogSeconds = 60;
     {
         const QStringList args = app.arguments();
         for (const QString &arg : args) {
+#ifdef DRIFT_QML_PREVIEWS
             if (arg.startsWith(QLatin1String("--preview=")))
                 previewNames += arg.mid(10).split(QLatin1Char(','), Qt::SkipEmptyParts);
+            else if (arg.startsWith(QLatin1String("--preview-file=")))
+                previewFiles += QDir(arg.mid(15)).absolutePath();
             else if (arg.startsWith(QLatin1String("--preview-shot=")))
                 previewShotDir = QDir(arg.mid(15)).absolutePath();
+            else if (arg == QLatin1String("--preview-load-only"))
+                previewLoadOnly = true;
+#endif
+            if (arg == QLatin1String("--smoke-load"))
+                smokeLoad = true;
+            else if (arg.startsWith(QLatin1String("--diagnostics-out=")))
+                diagnosticsOut = QDir(arg.mid(18)).absolutePath();
+            else if (arg.startsWith(QLatin1String("--watchdog=")))
+                watchdogSeconds = arg.mid(11).toInt();
         }
     }
-#endif
+    const bool previewing = !previewNames.isEmpty() || !previewFiles.isEmpty();
+    const bool qmlCheck = smokeLoad || (previewing && (previewLoadOnly || !previewShotDir.isEmpty()));
+    if (qmlCheck) {
+        drift::qmlcheck::install(diagnosticsOut, previewShotDir, watchdogSeconds);
+        // QmlRunCheck ends the run once every window is done. Quitting on the last close would race
+        // it and end the run before it saw the teardown.
+        QGuiApplication::setQuitOnLastWindowClosed(false);
+    }
 
     // Guarded: the crash dialog can be the first window, and the splash deletes itself on its first
     // frame, before the editor's startup steps run.
     QPointer<StartupSplash> splash;
 #if !defined(Q_OS_ANDROID) && !defined(Q_OS_WASM)
-    if (previewNames.isEmpty()) {
+    if (!previewing) {
         splash = new StartupSplash;
         splash->show();
         splash->step(StartupSplash::tr("Starting…"), 0.02);
@@ -922,9 +974,10 @@ int main(int argc, char *argv[])
     reloadUserFonts();
     reloadEmojiCatalog();
 
-    // Noise-removal A/B snippets are scratch. Anything still here is from a previous session that
-    // did not get to clean up after itself.
+    // Noise-removal and voice-isolation A/B snippets are scratch. Anything still here is from a
+    // previous session that did not get to clean up after itself.
     drift::sweepDenoisePreviews();
+    drift::sweepStemPreviews();
 
 #ifdef Q_OS_ANDROID
     // Every content:// write is staged through <cache>/staged and unlinked once the copy into the
@@ -964,6 +1017,8 @@ int main(int argc, char *argv[])
     ProceduralEditorController proceduralEditor(&editorState);
     ForgeController forge(&editorState, &workspaceStore);
     AudioForgeController audioForge(&editorState, &workspaceStore);
+    SceneGraphController sceneGraph(&editorState, &proceduralEditor);
+    SceneTemplateController sceneTemplates(&editorState);
     drift::Haptics haptics;
 #if !defined(Q_OS_ANDROID) && !defined(Q_OS_WASM)
     drift::farm::RenderQueue renderQueue;
@@ -988,7 +1043,16 @@ int main(int argc, char *argv[])
                                {QStringLiteral("jobs"), jobs},
                                {QStringLiteral("failures"), QJsonArray::fromStringList(result.failures)}};
         });
+    drift::mcp::setChapterQueueHook(
+        [&renderQueue](const QUrl &outputDir, const drift::ExportOptions &settings, const QString &target,
+                       bool hold) {
+            const drift::farm::ChapterBatchSummary summary =
+                renderQueue.addChapterBatch(outputDir, settings, target, hold);
+            return drift::mcp::ChapterQueueResult{.jobIds = summary.jobIds, .error = summary.error};
+        });
     renderQueue.setSnapshotProvider([&editorState] { return editorState.exportSnapshotJson(); });
+    QObject::connect(&renderQueue, &drift::farm::RenderQueue::sceneCodeRefused, editorState.projectFile(),
+                     &ProjectFileController::showSceneCodeNotice);
 #endif
     drift::PointerDevices pointerDevices;
     drift::PointerLock pointerLock;
@@ -1007,6 +1071,8 @@ int main(int argc, char *argv[])
     qmlforeign::ProceduralEditorQml::instance = &proceduralEditor;
     qmlforeign::ForgeQml::instance = &forge;
     qmlforeign::AudioForgeQml::instance = &audioForge;
+    qmlforeign::SceneGraphQml::instance = &sceneGraph;
+    qmlforeign::SceneTemplatesQml::instance = &sceneTemplates;
     qmlforeign::AppControllerQml::instance = &editorState;
     qmlforeign::FileDialogsQml::instance = &fileDialogs;
     qmlforeign::AddonsQml::instance = &addonManager;
@@ -1034,12 +1100,12 @@ int main(int argc, char *argv[])
     qmlforeign::SurfaceHubQml::instance = &surfaceHub;
     qmlforeign::PlatformDragQml::instance = &platformDrag;
     qmlforeign::CrashReportsQml::instance = &crashReporter;
+    qmlforeign::ThemeManagerQml::instance = ThemeManager::shared();
     // DRIFT_THEME is a session-only override. ThemeManager applies it after the
     // persisted selection and does not write Theme/selection. setVariant, which
     // Theme.qml calls at startup and when the light/dark toggle changes, leaves
     // the override in place. select() is what ends it.
-    if (const QString themeOverride = qEnvironmentVariable("DRIFT_THEME"); !themeOverride.isEmpty())
-        ThemeManager::shared()->applySessionOverride(themeOverride);
+    ThemeManager::shared()->applyEnvironmentOverride();
 
     app.installEventFilter(new FileOpenFilter(&editorState, &editorState));
     {
@@ -1052,7 +1118,6 @@ int main(int argc, char *argv[])
         QStringList forwarded = {args.constFirst()};
         for (int i = 1; i < args.size(); ++i) {
             const QString &arg = args.at(i);
-            const QUrl url(arg);
             forwarded.append(arg);
         }
         editorState.projectFile()->queueExternalProject(ProjectFileController::startupProjectUrlFromArguments(forwarded));
@@ -1074,14 +1139,19 @@ int main(int argc, char *argv[])
     engine.addImageProvider(QStringLiteral("drift"), new DriftImageProvider());
     engine.addImageProvider(QStringLiteral("segment"), new SegmentImageProvider());
     engine.addImageProvider(QStringLiteral("clippreview"), new ClipPreviewImageProvider());
+    engine.addImageProvider(QStringLiteral("slipframe"), new SlipFrameImageProvider());
+    engine.addImageProvider(QStringLiteral("repairframe"), new MediaRepairImageProvider());
     engine.addImageProvider(QStringLiteral("multicam"), new MulticamImageProvider());
     engine.addImageProvider(QStringLiteral("textstyle"), new TextStylePreviewImageProvider());
+    engine.addImageProvider(QStringLiteral("titletemplate"), new TitleTemplatePreviewImageProvider());
     engine.addImageProvider(QStringLiteral("shape"), new ShapePreviewImageProvider());
     engine.addImageProvider(QStringLiteral("textanim"), new TextAnimPreviewImageProvider());
     engine.addImageProvider(QStringLiteral("textlook"), new TextLookPreviewImageProvider());
     engine.addImageProvider(QStringLiteral("color"), new ColorImageProvider());
     QObject::connect(
         &engine, &QQmlApplicationEngine::objectCreationFailed, &app, [] { QGuiApplication::exit(-1); }, Qt::QueuedConnection);
+    if (qmlCheck)
+        drift::qmlcheck::watchEngine(&engine);
     // Shell.qml builds Main.qml (desktop) or AndroidMain.qml (touch) once, at startup. Resolved
     // here in one place, in a fixed precedence: explicit argument, then environment, then the
     // Settings choice (ui/shell), then platform default.
@@ -1100,7 +1170,7 @@ int main(int argc, char *argv[])
     // which counts tablets and DeX as desktop.
     const QString resolvedShell = PreferencesController::resolveInterfaceShell(shellPreference);
 #ifdef DRIFT_QML_PREVIEWS
-    if (!previewNames.isEmpty()) {
+    if (previewing) {
         // No start screen to hand the queued startup project to, so load it directly.
         const QUrl project = ProjectFileController::startupProjectUrlFromArguments(app.arguments());
         if (project.isValid())
@@ -1112,23 +1182,31 @@ int main(int argc, char *argv[])
         // Mock media for fixtures (PreviewMockData.qml); a dev checkout path, debug builds only.
         engine.rootContext()->setContextProperty(QStringLiteral("PreviewMediaDir"),
                                                  QStringLiteral(DRIFT_PREVIEW_MEDIA_DIR));
-        for (const QString &name : std::as_const(previewNames)) {
+        const auto openPreview = [&](const QString &name, const QUrl &fixture) {
+            const int target = qmlCheck ? drift::qmlcheck::addTarget(name) : -1;
             engine.setInitialProperties({{QStringLiteral("componentName"), name},
-                                         {QStringLiteral("shotDir"), previewShotDir}});
+                                         {QStringLiteral("fixtureUrl"), fixture},
+                                         {QStringLiteral("shotDir"), previewLoadOnly ? QString() : previewShotDir}});
+            const qsizetype rootsBefore = engine.rootObjects().size();
             engine.loadFromModule("Drift", "PreviewHost");
+            const QList<QObject *> roots = engine.rootObjects();
+            if (qmlCheck)
+                drift::qmlcheck::watchPreview(target, roots.size() > rootsBefore ? roots.constLast() : nullptr);
+        };
+        for (const QString &name : std::as_const(previewNames))
+            openPreview(name, QUrl());
+        for (const QString &file : std::as_const(previewFiles)) {
+            QString name = QFileInfo(file).completeBaseName();
+            if (name.endsWith(QLatin1String("_Preview")))
+                name.chop(8);
+            openPreview(name, QUrl::fromLocalFile(file));
         }
-        // In shot mode each window closes itself once saved, and the last close ends the loop.
-        const int code = app.exec();
-        if (previewShotDir.isEmpty() || code != 0)
-            return code;
-        const QList<QObject *> hosts = engine.rootObjects();
-        const bool allSaved = std::all_of(hosts.cbegin(), hosts.cend(), [](QObject *host) {
-            return host->property("shotOk").toBool();
-        });
-        return allSaved ? 0 : 1;
+        // Under QmlRunCheck each window is presented and closed, then the check ends the loop.
+        return app.exec();
     }
 #endif
     const bool showSetup = PreferencesController::quickSetupNeeded();
+    const int shellTarget = smokeLoad ? drift::qmlcheck::addTarget(QStringLiteral("Shell")) : -1;
     // Shell.qml is not a window itself; the shell window it builds is its host. QuickSetup.qml is
     // a window, so it has no host.
     const auto windowOf = [](QObject *root) -> QQuickWindow * {
@@ -1204,13 +1282,16 @@ int main(int argc, char *argv[])
         Q_UNUSED(window) Q_UNUSED(first) Q_UNUSED(editor)
 #endif
     };
-    const auto loadShell = [&engine, resolvedShell, windowOf, hookWindow](bool first) {
+    const auto loadShell = [&engine, resolvedShell, windowOf, hookWindow, shellTarget](bool first) {
         engine.setInitialProperties({{QStringLiteral("shellPreference"), resolvedShell}});
         const qsizetype rootsBefore = engine.rootObjects().size();
         engine.loadFromModule("Drift", "Shell");
         // A Shell.qml that fails to load adds no root; objectCreationFailed then exits.
         const QList<QObject *> roots = engine.rootObjects();
-        hookWindow(windowOf(roots.size() > rootsBefore ? roots.constLast() : nullptr), first, true);
+        QObject *root = roots.size() > rootsBefore ? roots.constLast() : nullptr;
+        hookWindow(windowOf(root), first, true);
+        if (shellTarget >= 0)
+            drift::qmlcheck::watchShell(shellTarget, root, windowOf(root), resolvedShell == QLatin1String("mobile"));
     };
 
     const auto startEditor = [&](bool first) {
@@ -1245,6 +1326,10 @@ int main(int argc, char *argv[])
 #ifdef DRIFT_HAS_CRASH_HANDLER
     crashReporter.begin();
 #endif
+    if (smokeLoad && showSetup)
+        drift::qmlcheck::fail(shellTarget, QStringLiteral("Quick Setup opened instead of the editor"));
+    else if (smokeLoad && crashReporter.startupKind() != QLatin1String("none"))
+        drift::qmlcheck::fail(shellTarget, QStringLiteral("the crash report opened instead of the editor"));
     if (crashReporter.startupKind() != QLatin1String("none")) {
         step(StartupSplash::tr("Building the interface…"), 0.5);
         engine.loadFromModule("Drift", "CrashReport");
@@ -1302,4 +1387,10 @@ int main(int argc, char *argv[])
     }
 
     return app.exec();
+}
+
+// QmlRunCheck reports after runDrift has unwound, so the teardown of every QML object is in.
+int main(int argc, char *argv[])
+{
+    return drift::qmlcheck::finish(runDrift(argc, argv));
 }

@@ -22,7 +22,7 @@ PanelFrame {
 
     readonly property var lab: EditorState.sourceLab
     readonly property var preview: EditorState.assetPreview
-    readonly property var recipe: root.lab.recipe
+    readonly property sourceLabRecipe recipe: root.lab.recipe
     readonly property string assetId: root.lab.currentAssetId
     readonly property bool hasAsset: root.assetId.length > 0
     readonly property bool isAudio: root.lab.kind === "audio"

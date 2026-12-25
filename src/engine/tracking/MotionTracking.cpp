@@ -33,7 +33,7 @@ void sampleWindow(const GrayImage &img, float cx, float cy, int r, float *out)
         const float w01 = (1 - ax) * ay;
         const float w11 = ax * ay;
         for (int y = 0; y < n; ++y) {
-            const float *p0 = img.data.data() + size_t(iy + y) * img.width + ix;
+            const float *p0 = img.data.data() + size_t(iy + y) * static_cast<std::size_t>(img.width) + ix;
             const float *p1 = p0 + img.width;
             float *o = out + y * n;
             for (int x = 0; x < n; ++x)
@@ -74,25 +74,29 @@ GrayImage downsample(const GrayImage &src)
     GrayImage dst;
     dst.width = std::max(1, src.width / 2);
     dst.height = std::max(1, src.height / 2);
-    dst.data.resize(size_t(dst.width) * dst.height);
+    const std::size_t dstW = static_cast<std::size_t>(dst.width);
+    const std::size_t dstH = static_cast<std::size_t>(dst.height);
+    const std::size_t srcW = static_cast<std::size_t>(src.width);
+    const std::size_t srcH = static_cast<std::size_t>(src.height);
+    dst.data.resize(dstW * dstH);
     static const float k[5] = {1 / 16.f, 4 / 16.f, 6 / 16.f, 4 / 16.f, 1 / 16.f};
     // Horizontal pass only for the columns that survive, vertical pass for the rows that survive.
-    std::vector<float> tmp(size_t(dst.width) * src.height);
+    std::vector<float> tmp(dstW * srcH);
     for (int y = 0; y < src.height; ++y) {
-        const float *row = src.data.data() + size_t(y) * src.width;
+        const float *row = src.data.data() + static_cast<std::size_t>(y) * srcW;
         for (int x = 0; x < dst.width; ++x) {
             float s = 0;
             for (int t = -2; t <= 2; ++t)
                 s += k[t + 2] * row[std::clamp(2 * x + t, 0, src.width - 1)];
-            tmp[size_t(y) * dst.width + x] = s;
+            tmp[static_cast<std::size_t>(y) * dstW + static_cast<std::size_t>(x)] = s;
         }
     }
     for (int y = 0; y < dst.height; ++y) {
         for (int x = 0; x < dst.width; ++x) {
             float s = 0;
             for (int t = -2; t <= 2; ++t)
-                s += k[t + 2] * tmp[size_t(std::clamp(2 * y + t, 0, src.height - 1)) * dst.width + x];
-            dst.data[size_t(y) * dst.width + x] = s;
+                s += k[t + 2] * tmp[size_t(std::clamp(2 * y + t, 0, src.height - 1)) * dstW + static_cast<std::size_t>(x)];
+            dst.data[static_cast<std::size_t>(y) * dstW + static_cast<std::size_t>(x)] = s;
         }
     }
     return dst;
@@ -101,14 +105,16 @@ GrayImage downsample(const GrayImage &src)
 void scharr(const GrayImage &src, GrayImage *gx, GrayImage *gy)
 {
     const int w = src.width, h = src.height;
+    const std::size_t stride = static_cast<std::size_t>(w);
+    const std::size_t hh = static_cast<std::size_t>(h);
     gx->width = gy->width = w;
     gx->height = gy->height = h;
-    gx->data.assign(size_t(w) * h, 0.0f);
-    gy->data.assign(size_t(w) * h, 0.0f);
+    gx->data.assign(stride * hh, 0.0f);
+    gy->data.assign(stride * hh, 0.0f);
     for (int y = 0; y < h; ++y) {
-        const float *r0 = src.data.data() + size_t(std::max(y - 1, 0)) * w;
-        const float *r1 = src.data.data() + size_t(y) * w;
-        const float *r2 = src.data.data() + size_t(std::min(y + 1, h - 1)) * w;
+        const float *r0 = src.data.data() + size_t(std::max(y - 1, 0)) * stride;
+        const float *r1 = src.data.data() + size_t(y) * stride;
+        const float *r2 = src.data.data() + size_t(std::min(y + 1, h - 1)) * stride;
         for (int x = 0; x < w; ++x) {
             const int xl = std::max(x - 1, 0), xr = std::min(x + 1, w - 1);
             const float dx = 3 * (r0[xr] - r0[xl]) + 10 * (r1[xr] - r1[xl]) + 3 * (r2[xr] - r2[xl]);
@@ -117,8 +123,8 @@ void scharr(const GrayImage &src, GrayImage *gx, GrayImage *gy)
             const float sx = (xr - xl) == 2 ? 1 / 32.f : (xr - xl) == 1 ? 1 / 16.f : 0.f;
             const int yu = std::max(y - 1, 0), yd = std::min(y + 1, h - 1);
             const float sy = (yd - yu) == 2 ? 1 / 32.f : (yd - yu) == 1 ? 1 / 16.f : 0.f;
-            gx->data[size_t(y) * w + x] = dx * sx;
-            gy->data[size_t(y) * w + x] = dy * sy;
+            gx->data[static_cast<std::size_t>(y) * stride + static_cast<std::size_t>(x)] = dx * sx;
+            gy->data[static_cast<std::size_t>(y) * stride + static_cast<std::size_t>(x)] = dy * sy;
         }
     }
 }
@@ -131,7 +137,7 @@ Mat3 mul3(const Mat3 &a, const Mat3 &b)
     for (int i = 0; i < 3; ++i)
         for (int j = 0; j < 3; ++j)
             for (int k = 0; k < 3; ++k)
-                r[i * 3 + j] += a[i * 3 + k] * b[k * 3 + j];
+                r[static_cast<std::size_t>(i * 3 + j)] += a[static_cast<std::size_t>(i * 3 + k)] * b[static_cast<std::size_t>(k * 3 + j)];
     return r;
 }
 
@@ -156,49 +162,50 @@ void jacobiEigen(std::array<double, N * N> a, std::array<double, N> *values, std
 {
     std::array<double, N * N> v{};
     for (int i = 0; i < N; ++i)
-        v[i * N + i] = 1.0;
+        v[static_cast<std::size_t>(i * N + i)] = 1.0;
     for (int sweep = 0; sweep < 60; ++sweep) {
         double off = 0;
         for (int i = 0; i < N; ++i)
             for (int j = i + 1; j < N; ++j)
-                off += a[i * N + j] * a[i * N + j];
+                off += a[static_cast<std::size_t>(i * N + j)] * a[static_cast<std::size_t>(i * N + j)];
         if (off < 1e-26)
             break;
         for (int p = 0; p < N; ++p) {
             for (int q = p + 1; q < N; ++q) {
-                const double apq = a[p * N + q];
+                const double apq = a[static_cast<std::size_t>(p * N + q)];
                 if (std::abs(apq) < 1e-300)
                     continue;
-                const double theta = (a[q * N + q] - a[p * N + p]) / (2 * apq);
+                const double theta = (a[static_cast<std::size_t>(q * N + q)] - a[static_cast<std::size_t>(p * N + p)]) / (2 * apq);
                 const double t = (theta >= 0 ? 1.0 : -1.0) / (std::abs(theta) + std::sqrt(theta * theta + 1));
                 const double c = 1 / std::sqrt(t * t + 1);
                 const double s = t * c;
                 for (int k = 0; k < N; ++k) {
-                    const double akp = a[k * N + p], akq = a[k * N + q];
-                    a[k * N + p] = c * akp - s * akq;
-                    a[k * N + q] = s * akp + c * akq;
+                    const double akp = a[static_cast<std::size_t>(k * N + p)], akq = a[static_cast<std::size_t>(k * N + q)];
+                    a[static_cast<std::size_t>(k * N + p)] = c * akp - s * akq;
+                    a[static_cast<std::size_t>(k * N + q)] = s * akp + c * akq;
                 }
                 for (int k = 0; k < N; ++k) {
-                    const double apk = a[p * N + k], aqk = a[q * N + k];
-                    a[p * N + k] = c * apk - s * aqk;
-                    a[q * N + k] = s * apk + c * aqk;
+                    const double apk = a[static_cast<std::size_t>(p * N + k)], aqk = a[static_cast<std::size_t>(q * N + k)];
+                    a[static_cast<std::size_t>(p * N + k)] = c * apk - s * aqk;
+                    a[static_cast<std::size_t>(q * N + k)] = s * apk + c * aqk;
                 }
                 for (int k = 0; k < N; ++k) {
-                    const double vkp = v[k * N + p], vkq = v[k * N + q];
-                    v[k * N + p] = c * vkp - s * vkq;
-                    v[k * N + q] = s * vkp + c * vkq;
+                    const double vkp = v[static_cast<std::size_t>(k * N + p)], vkq = v[static_cast<std::size_t>(k * N + q)];
+                    v[static_cast<std::size_t>(k * N + p)] = c * vkp - s * vkq;
+                    v[static_cast<std::size_t>(k * N + q)] = s * vkp + c * vkq;
                 }
             }
         }
     }
     std::array<int, N> order;
     for (int i = 0; i < N; ++i)
-        order[i] = i;
-    std::sort(order.begin(), order.end(), [&](int x, int y) { return a[x * N + x] < a[y * N + y]; });
+        order[static_cast<std::size_t>(i)] = i;
+    std::sort(order.begin(), order.end(),
+              [&](int x, int y) { return a[static_cast<std::size_t>(x * N + x)] < a[static_cast<std::size_t>(y * N + y)]; });
     for (int i = 0; i < N; ++i) {
-        (*values)[i] = a[order[i] * N + order[i]];
+        (*values)[static_cast<std::size_t>(i)] = a[static_cast<std::size_t>(order[static_cast<std::size_t>(i)] * N + order[static_cast<std::size_t>(i)])];
         for (int k = 0; k < N; ++k)
-            (*vectors)[k * N + i] = v[k * N + order[i]];
+            (*vectors)[static_cast<std::size_t>(k * N + i)] = v[static_cast<std::size_t>(k * N + order[static_cast<std::size_t>(i)])];
     }
 }
 
@@ -208,26 +215,26 @@ bool solve3(Mat3 a, std::array<double, 3> b, std::array<double, 3> *x)
     for (int c = 0; c < 3; ++c) {
         int piv = c;
         for (int r = c + 1; r < 3; ++r)
-            if (std::abs(a[r * 3 + c]) > std::abs(a[piv * 3 + c]))
+            if (std::abs(a[static_cast<std::size_t>(r * 3 + c)]) > std::abs(a[static_cast<std::size_t>(piv * 3 + c)]))
                 piv = r;
-        if (std::abs(a[piv * 3 + c]) < 1e-12)
+        if (std::abs(a[static_cast<std::size_t>(piv * 3 + c)]) < 1e-12)
             return false;
         if (piv != c) {
             for (int k = 0; k < 3; ++k)
-                std::swap(a[c * 3 + k], a[piv * 3 + k]);
-            std::swap(b[c], b[piv]);
+                std::swap(a[static_cast<std::size_t>(c * 3 + k)], a[static_cast<std::size_t>(piv * 3 + k)]);
+            std::swap(b[static_cast<std::size_t>(c)], b[static_cast<std::size_t>(piv)]);
         }
         for (int r = 0; r < 3; ++r) {
             if (r == c)
                 continue;
-            const double f = a[r * 3 + c] / a[c * 3 + c];
+            const double f = a[static_cast<std::size_t>(r * 3 + c)] / a[static_cast<std::size_t>(c * 3 + c)];
             for (int k = 0; k < 3; ++k)
-                a[r * 3 + k] -= f * a[c * 3 + k];
-            b[r] -= f * b[c];
+                a[static_cast<std::size_t>(r * 3 + k)] -= f * a[static_cast<std::size_t>(c * 3 + k)];
+            b[static_cast<std::size_t>(r)] -= f * b[static_cast<std::size_t>(c)];
         }
     }
     for (int i = 0; i < 3; ++i)
-        (*x)[i] = b[i] / a[i * 3 + i];
+        (*x)[static_cast<std::size_t>(i)] = b[static_cast<std::size_t>(i)] / a[static_cast<std::size_t>(i * 3 + i)];
     return true;
 }
 
@@ -238,12 +245,12 @@ Mat3 normalizer(const QVector<QPointF> &pts)
         cx += p.x();
         cy += p.y();
     }
-    cx /= pts.size();
-    cy /= pts.size();
+    cx /= static_cast<double>(pts.size());
+    cy /= static_cast<double>(pts.size());
     double d = 0;
     for (const QPointF &p : pts)
         d += std::hypot(p.x() - cx, p.y() - cy);
-    d /= pts.size();
+    d /= static_cast<double>(pts.size());
     const double s = d > 1e-12 ? std::sqrt(2.0) / d : 1.0;
     return {s, 0, -s * cx, 0, s, -s * cy, 0, 0, 1};
 }
@@ -259,7 +266,7 @@ float GrayImage::at(int x, int y) const
 {
     x = std::clamp(x, 0, width - 1);
     y = std::clamp(y, 0, height - 1);
-    return data[size_t(y) * width + x];
+    return data[static_cast<std::size_t>(y) * static_cast<std::size_t>(width) + static_cast<std::size_t>(x)];
 }
 
 float GrayImage::sample(float x, float y) const
@@ -272,8 +279,8 @@ float GrayImage::sample(float x, float y) const
     const int x1 = std::min(x0 + 1, width - 1), y1 = std::min(y0 + 1, height - 1);
     const float ax = x - float(x0), ay = y - float(y0);
     const float *d = data.data();
-    const float top = d[size_t(y0) * width + x0] * (1 - ax) + d[size_t(y0) * width + x1] * ax;
-    const float bot = d[size_t(y1) * width + x0] * (1 - ax) + d[size_t(y1) * width + x1] * ax;
+    const float top = d[static_cast<std::size_t>(y0) * static_cast<std::size_t>(width) + static_cast<std::size_t>(x0)] * (1 - ax) + d[static_cast<std::size_t>(y0) * static_cast<std::size_t>(width) + static_cast<std::size_t>(x1)] * ax;
+    const float bot = d[static_cast<std::size_t>(y1) * static_cast<std::size_t>(width) + static_cast<std::size_t>(x0)] * (1 - ax) + d[static_cast<std::size_t>(y1) * static_cast<std::size_t>(width) + static_cast<std::size_t>(x1)] * ax;
     return top * (1 - ay) + bot * ay;
 }
 
@@ -293,10 +300,10 @@ GrayImage toGray(const QImage &image, int maxWidth, double *scale)
     const QImage gray = src.convertToFormat(QImage::Format_Grayscale8);
     out.width = gray.width();
     out.height = gray.height();
-    out.data.resize(size_t(out.width) * out.height);
+    out.data.resize(size_t(out.width) * static_cast<std::size_t>(out.height));
     for (int y = 0; y < out.height; ++y) {
         const uchar *line = gray.constScanLine(y);
-        float *o = out.data.data() + size_t(y) * out.width;
+        float *o = out.data.data() + static_cast<std::size_t>(y) * static_cast<std::size_t>(out.width);
         for (int x = 0; x < out.width; ++x)
             o[x] = float(line[x]);
     }
@@ -341,13 +348,13 @@ LkResult trackPointLk(const Pyramid &prev, const Pyramid &next, QPointF point, i
         const float scale = 1.0f / float(1 << level);
         const float px = float(point.x()) * scale;
         const float py = float(point.y()) * scale;
-        sampleWindow(prev.levels[level], px, py, r, tpl);
-        sampleWindow(prev.gradX[level], px, py, r, tx);
-        sampleWindow(prev.gradY[level], px, py, r, ty);
+        sampleWindow(prev.levels[static_cast<std::size_t>(level)], px, py, r, tpl);
+        sampleWindow(prev.gradX[static_cast<std::size_t>(level)], px, py, r, tx);
+        sampleWindow(prev.gradY[static_cast<std::size_t>(level)], px, py, r, ty);
         // Window taps off the image read clamped border pixels that do not move with the scene; on
         // coarse levels they bias the step enough to send every finer level the wrong way.
         // Zero gradients drop them from the solve.
-        const GrayImage &lv = prev.levels[level];
+        const GrayImage &lv = prev.levels[static_cast<std::size_t>(level)];
         int inside = 0;
         for (int y = 0; y < n; ++y) {
             const float sy = py - float(r) + float(y);
@@ -378,7 +385,7 @@ LkResult trackPointLk(const Pyramid &prev, const Pyramid &next, QPointF point, i
         }
         float vx = 0, vy = 0;
         for (int it = 0; it < std::max(1, maxIterations); ++it) {
-            sampleWindow(next.levels[level], px + gx + vx, py + gy + vy, r, cur);
+            sampleWindow(next.levels[static_cast<std::size_t>(level)], px + gx + vx, py + gy + vy, r, cur);
             double bx = 0, by = 0;
             for (int i = 0; i < n * n; ++i) {
                 const float e = tpl[i] - cur[i];
@@ -498,7 +505,7 @@ bool fitTranslation(const QVector<QPointF> &src, const QVector<QPointF> &dst, QT
         dx += dst[i].x() - src[i].x();
         dy += dst[i].y() - src[i].y();
     }
-    *out = QTransform::fromTranslate(dx / src.size(), dy / src.size());
+    *out = QTransform::fromTranslate(dx / static_cast<double>(src.size()), dy / static_cast<double>(src.size()));
     return true;
 }
 
@@ -509,7 +516,7 @@ bool fitSimilarity(const QVector<QPointF> &src, const QVector<QPointF> &dst, boo
         return fitTranslation(src, dst, out);
     if (!sameSize(src, dst, 2))
         return false;
-    const int n = src.size();
+    const int n = static_cast<int>(src.size()); // tracked point count fits int
     QPointF cs, cd;
     for (int i = 0; i < n; ++i) {
         cs += src[i];
@@ -561,9 +568,9 @@ bool fitAffine(const QVector<QPointF> &src, const QVector<QPointF> &dst, QTransf
         const double v = td[4] * dst[i].y() + td[5];
         for (int a = 0; a < 3; ++a) {
             for (int b = 0; b < 3; ++b)
-                ata[a * 3 + b] += row[a] * row[b];
-            bx[a] += row[a] * u;
-            by[a] += row[a] * v;
+                ata[static_cast<std::size_t>(a * 3 + b)] += row[a] * row[b];
+            bx[static_cast<std::size_t>(a)] += row[a] * u;
+            by[static_cast<std::size_t>(a)] += row[a] * v;
         }
     }
     std::array<double, 3> px, py;
@@ -598,7 +605,7 @@ bool fitHomography(const QVector<QPointF> &src, const QVector<QPointF> &dst, Hom
         const double r2[9] = {0, 0, 0, -x, -y, -1, v * x, v * y, v};
         for (int a = 0; a < 9; ++a)
             for (int b = 0; b < 9; ++b)
-                ata[a * 9 + b] += r1[a] * r1[b] + r2[a] * r2[b];
+                ata[static_cast<std::size_t>(a * 9 + b)] += r1[a] * r1[b] + r2[a] * r2[b];
     }
     std::array<double, 9> values;
     std::array<double, 81> vectors;
@@ -608,7 +615,7 @@ bool fitHomography(const QVector<QPointF> &src, const QVector<QPointF> &dst, Hom
         return false;
     Mat3 hn;
     for (int i = 0; i < 9; ++i)
-        hn[i] = vectors[i * 9];
+        hn[static_cast<std::size_t>(i)] = vectors[static_cast<std::size_t>(i * 9)];
     Mat3 tdInv;
     if (!inv3(td, &tdInv))
         return false;
@@ -662,7 +669,7 @@ bool invertHomography(const Homography &h, Homography *out)
 bool ransacHomography(const QVector<QPointF> &src, const QVector<QPointF> &dst, double thresholdPx,
                       int iterations, Homography *h, QVector<bool> *inliers)
 {
-    const int n = src.size();
+    const int n = static_cast<int>(src.size()); // tracked point count fits int
     if (!sameSize(src, dst, 4))
         return false;
     const double thr2 = thresholdPx * thresholdPx;
@@ -766,20 +773,20 @@ QVector<QPointF> goodFeatures(const Pyramid &pyramid, const QPolygonF &region, i
     const int x0 = std::max(box.left() - 1, 1), y0 = std::max(box.top() - 1, 1);
     const int x1 = std::min(box.right() + 1, w - 2), y1 = std::min(box.bottom() + 1, h - 2);
     const int bw = x1 - x0 + 1, bh = y1 - y0 + 1;
-    std::vector<float> eig(size_t(bw) * bh, 0.0f);
+    std::vector<float> eig(size_t(bw) * static_cast<std::size_t>(bh), 0.0f);
     for (int y = y0; y <= y1; ++y) {
         for (int x = x0; x <= x1; ++x) {
             double sxx = 0, sxy = 0, syy = 0;
             for (int j = -1; j <= 1; ++j) {
-                const float *px = gx.data.data() + size_t(y + j) * w + x - 1;
-                const float *py = gy.data.data() + size_t(y + j) * w + x - 1;
+                const float *px = gx.data.data() + size_t(y + j) * static_cast<std::size_t>(w) + x - 1;
+                const float *py = gy.data.data() + size_t(y + j) * static_cast<std::size_t>(w) + x - 1;
                 for (int i = 0; i < 3; ++i) {
                     sxx += px[i] * px[i];
                     sxy += px[i] * py[i];
                     syy += py[i] * py[i];
                 }
             }
-            eig[size_t(y - y0) * bw + (x - x0)] =
+            eig[static_cast<std::size_t>(y - y0) * static_cast<std::size_t>(bw) + static_cast<std::size_t>(x - x0)] =
                 float(0.5 * (sxx + syy - std::sqrt((sxx - syy) * (sxx - syy) + 4 * sxy * sxy)));
         }
     }
@@ -789,13 +796,13 @@ QVector<QPointF> goodFeatures(const Pyramid &pyramid, const QPolygonF &region, i
     float strongest = 0;
     for (int y = box.top(); y <= box.bottom(); ++y) {
         for (int x = box.left(); x <= box.right(); ++x) {
-            const float e = eig[size_t(y - y0) * bw + (x - x0)];
+            const float e = eig[static_cast<std::size_t>(y - y0) * static_cast<std::size_t>(bw) + static_cast<std::size_t>(x - x0)];
             if (e <= 0)
                 continue;
             bool isMax = true;
             for (int j = -1; j <= 1 && isMax; ++j)
                 for (int i = -1; i <= 1; ++i)
-                    if ((i || j) && eig[size_t(y + j - y0) * bw + (x + i - x0)] > e) {
+                    if ((i || j) && eig[static_cast<std::size_t>(y + j - y0) * static_cast<std::size_t>(bw) + static_cast<std::size_t>(x + i - x0)] > e) {
                         isMax = false;
                         break;
                     }
@@ -853,7 +860,7 @@ PlanarStep trackPlanarStep(const Pyramid &prev, const Pyramid &next, const QVect
     for (int i = 0; i < to.size(); ++i)
         if (mask[i])
             step.features.append(to[i]);
-    step.inlierRatio = double(step.features.size()) / from.size();
+    step.inlierRatio = double(step.features.size()) / static_cast<double>(from.size());
     step.referenceToNext = composeHomography(frame, referenceToPrev);
     if (std::abs(step.referenceToNext[8]) > 1e-12) {
         const double s = step.referenceToNext[8];

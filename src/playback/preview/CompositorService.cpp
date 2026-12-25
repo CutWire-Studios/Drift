@@ -294,6 +294,7 @@ bool CompositorService::isRedundantRequest(drift::TimeUs time,
            && options.maskView == last.maskView
            && options.maskViewTint == last.maskViewTint
            && options.allowProxies == last.allowProxies
+           && options.skipProceduralBlur == last.skipProceduralBlur
            && options.scopeReadbackWidth <= last.scopeReadbackWidth
            && options.editor.active == last.editor.active
            && options.editor.serial == last.editor.serial

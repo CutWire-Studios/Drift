@@ -39,12 +39,13 @@ Popup {
             : []
         const out = []
         let lastCategory = ""
-        for (const e of entries) {
+        for (let i = 0; i < entries.length; ++i) {
+            const e = entries[i]
             if (q.length === 0 && e.category !== lastCategory) {
                 out.push({ header: true, label: e.category })
                 lastCategory = e.category
             }
-            out.push(e)
+            out.push(Object.assign({ header: false }, e))
         }
         rows = out
         highlighted = -1

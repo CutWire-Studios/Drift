@@ -5,12 +5,12 @@
 #include <QHash>
 #include <QPointF>
 #include <QString>
-#include <QVariantMap>
 
 class QPainter;
+class ThemeGroupKeyframesKeyDot;
 
 // How a key diamond (or a hold square) is drawn, read from the keyframesKeyDot theme tokens that
-// QML hands the Keyframes items. The animation duration rides along so selection and hover scale
+// QML hands the Keyframes items (the defaults when none are set). The animation duration rides along so selection and hover scale
 // tween the way the QML key dots did.
 namespace KeyframeDot {
 
@@ -28,7 +28,7 @@ struct Style
     QColor borderCollision;
     QColor summary;
 
-    static Style fromMap(const QVariantMap &map);
+    static Style fromTheme(const ThemeGroupKeyframesKeyDot *tokens);
 };
 
 struct State

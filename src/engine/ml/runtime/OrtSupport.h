@@ -214,8 +214,8 @@ inline QString appendRequestedProvider(Ort::SessionOptions &opts, Ort::Env &env,
 // `build` takes a configured Ort::SessionOptions and creates the sessions; it may be called
 // several times, so it must overwrite rather than append to whatever it fills.
 template <typename BuildFn>
-bool buildSessions(Ort::Env &env, const char *tag, bool sharedArena, QString *errorOut,
-                   BuildFn &&build)
+[[nodiscard]] Expected<> buildSessions(Ort::Env &env, const char *tag, bool sharedArena,
+                                       BuildFn &&build)
 {
     for (;;) {
         const bool explicitEp = variantExplicit();
@@ -227,7 +227,7 @@ bool buildSessions(Ort::Env &env, const char *tag, bool sharedArena, QString *er
             failure = appendRequestedProvider(opts, env, tag, sharedArena);
             if (failure.isEmpty()) {
                 build(opts);
-                return true;
+                return {};
             }
         } catch (const Ort::Exception &e) {
             failure = QString::fromUtf8(e.what());
@@ -242,9 +242,7 @@ bool buildSessions(Ort::Env &env, const char *tag, bool sharedArena, QString *er
         // The user picked this provider, so the user picks what replaces it.
         const QString next = askForOtherProvider(ep, failure);
         if (next.isEmpty() || next == ep) {
-            if (errorOut)
-                *errorOut = failure;
-            return false;
+            return std::unexpected(failure);
         }
         qInfo("[%s] %s failed; retrying with %s.", tag, qUtf8Printable(ep), qUtf8Printable(next));
     }
@@ -253,11 +251,9 @@ bool buildSessions(Ort::Env &env, const char *tag, bool sharedArena, QString *er
         Ort::SessionOptions opts;
         opts.SetIntraOpNumThreads(std::max(1, QThread::idealThreadCount()));
         build(opts);
-        return true;
+        return {};
     } catch (const Ort::Exception &e) {
-        if (errorOut)
-            *errorOut = QString::fromUtf8(e.what());
-        return false;
+        return std::unexpected(QString::fromUtf8(e.what()));
     }
 }
 

@@ -82,12 +82,18 @@ int main(int argc, char *argv[])
     std::unique_ptr<drift::VdaDepth::Pass> pass;
     pass = vda.newPass(shortSide, [&](drift::TimeUs ptsUs, const float *disparity) {
         if (!writerOpen) {
-            writerOpen = writer.open(sidecarPath, pass->size(), vda.variant(), &error);
-            if (!writerOpen)
+            const auto opened = writer.open(sidecarPath, pass->size(), vda.variant());
+            if (!opened) {
+                error = opened.error();
                 return false;
+            }
+            writerOpen = true;
         }
         ++emitted;
-        return writer.writeFrame(ptsUs, disparity, &error);
+        const auto frameWritten = writer.writeFrame(ptsUs, disparity);
+        if (!frameWritten)
+            error = frameWritten.error();
+        return frameWritten.has_value();
     });
     if (!pass) {
         err << "depth model unavailable: " << vda.lastError() << "\n";
@@ -110,7 +116,11 @@ int main(int argc, char *argv[])
             return 1;
         }
     }
-    if (!pass->flush() || !writerOpen || !writer.finish(&error)) {
+    const bool flushed = pass->flush() && writerOpen;
+    const auto finished = flushed ? writer.finish() : Expected<>{};
+    if (!finished)
+        error = finished.error();
+    if (!flushed || !finished) {
         err << "flush failed: " << (error.isEmpty() ? pass->error() : error) << "\n";
         return 1;
     }
@@ -119,12 +129,12 @@ int main(int argc, char *argv[])
         << " frames in " << ms << " ms (" << ms / std::max(1, emitted) << " ms/frame, decode "
         << "included)\n";
 
-    const std::shared_ptr<const drift::DepthSidecar> sidecar =
-        drift::DepthSidecar::open(sidecarPath, &error);
-    if (!sidecar) {
-        err << "reading the sidecar back failed: " << error << "\n";
+    const auto opened = drift::DepthSidecar::open(sidecarPath);
+    if (!opened) {
+        err << "reading the sidecar back failed: " << opened.error() << "\n";
         return 1;
     }
+    const std::shared_ptr<const drift::DepthSidecar> sidecar = *opened;
 
     std::shared_ptr<const drift::DepthFrame> previous;
     for (int i = 0; i < sidecar->frameCount(); ++i) {

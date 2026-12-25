@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/animation/Keyframe.h"
+#include "core/base/Expected.h"
 #include "core/base/Time.h"
 
 #include <QJsonObject>
@@ -31,7 +32,7 @@ struct ProceduralSource
     ProceduralSource resolvedAt(TimeUs clipTimeUs) const;
 
     QJsonObject toJson() const;
-    static ProceduralSource fromJson(const QJsonObject &o);
+    [[nodiscard]] static Expected<ProceduralSource> fromJson(const QJsonObject &o);
 };
 
 } // namespace drift

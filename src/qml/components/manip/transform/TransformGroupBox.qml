@@ -9,7 +9,7 @@ Item {
     id: group
 
     required property var manip
-    required property var boxes
+    required property list<previewBox> boxes
 
     readonly property Item stage: manip.stage
     readonly property real sx: stage.width / Math.max(1, boxes.length > 0 ? boxes[0].canvasWidth : 1)
@@ -129,7 +129,8 @@ Item {
         begin("rotate", device, qsTr("Rotate clips"), p)
         const b = group.bounds
         g.pivot = Qt.point(b.x + b.width / 2, b.y + b.height / 2)
-        g.start = pointerAngle(p)
+        g.lastAngle = pointerAngle(p)
+        g.turned = 0
         g.detent = null
         liveRect = b
     }
@@ -137,12 +138,17 @@ Item {
     function rotateTo(p, mods) {
         if (!g || g.kind !== "rotate")
             return
-        let deg = normalizeDeg(pointerAngle(p) - g.start)
+        // Summed step by step so circling the pivot keeps counting whole turns.
+        const angle = pointerAngle(p)
+        const step = angle - g.lastAngle
+        g.turned += step - 360 * Math.round(step / 360)
+        g.lastAngle = angle
+        let deg = g.turned
         if (Manip.fromQtFlags(mods).constrain) {
-            deg = normalizeDeg(Manip.constrainAngle(deg, 15))
+            deg = Manip.constrainAngle(deg, 15)
         } else if (g.device !== DragSession.Mouse && !manip.modifiersFor(mods).noSnap) {
-            const nearest = normalizeDeg(Manip.constrainAngle(deg, 15))
-            if (Math.abs(normalizeDeg(nearest - deg)) <= 4) {
+            const nearest = Manip.constrainAngle(deg, 15)
+            if (Math.abs(nearest - deg) <= 4) {
                 deg = nearest
                 if (g.detent !== nearest)
                     Haptics.detent()
@@ -154,15 +160,6 @@ Item {
         liveRotation = deg
         EditorState.preview.applyGroupTransform(g.boxes, g.pivot.x, g.pivot.y, 1, 1, deg, 0, 0)
         showHud(Math.round(deg) + "°", p)
-    }
-
-    function normalizeDeg(deg) {
-        let d = deg % 360
-        if (d > 180)
-            d -= 360
-        if (d <= -180)
-            d += 360
-        return d
     }
 
     Rectangle {
@@ -230,7 +227,7 @@ Item {
             shape: isCorner ? "square" : "dot"
             space: group.stage
             visualSize: group.manip.touch ? 14 : 8
-            cursor: "resize:" + ((isCorner ? (dx === dy ? 45 : 135) : (dx !== 0 ? 0 : 90)) + group.liveRotation)
+            cursor: "resize-native:" + ((isCorner ? (dx === dy ? 45 : 135) : (dx !== 0 ? 0 : 90)) + group.liveRotation)
             x: (dx === 0 ? group.width / 2 : (dx < 0 ? 0 : group.width)) - width / 2
             y: (dy === 0 ? group.height / 2 : (dy < 0 ? 0 : group.height)) - height / 2
 
@@ -253,7 +250,7 @@ Item {
         shape: "dot"
         space: group.stage
         visualSize: group.manip.touch ? 16 : 9
-        cursor: "rotate:" + (-90 + group.liveRotation)
+        cursor: "rotate"
         x: group.width / 2 - width / 2
         y: -(group.manip.touch ? 44 : 28) - height / 2
 

@@ -16,14 +16,17 @@ AndroidBottomSheet {
     title: qsTr("More tools")
 
     readonly property bool hasSelection: {
-        void EditorState.selectionRevision
+        Reactive.dependsOn(EditorState.selectionRevision)
         return EditorState.selectedTrack >= 0 && EditorState.selectedClip >= 0
     }
 
     // The clip rows below are what the long-press menu used to hold; long-press now only lifts
     // a clip, so this is where they live. Their conditions are the menu's, read from the
     // selected clip instead of from the delegate that was pressed.
-    readonly property var clipInfo: hasSelection ? EditorState.selectedClipData : ({})
+    readonly property clipView clipInfo: {
+        Reactive.dependsOn(EditorState.selectionRevision)
+        return EditorState.selectedClipData
+    }
     readonly property string trackType: {
         if (!hasSelection || !panel || !panel.tracks)
             return ""
@@ -32,12 +35,12 @@ AndroidBottomSheet {
     }
     readonly property bool isTransformClip: clipInfo.kind === "adjustment"
                                             && clipInfo.adjustmentKind === "transform"
-    readonly property bool hasTransformParent: (clipInfo.transformParents || []).length > 0
-    readonly property bool clipHasEffects: (clipInfo.effects || []).length > 0
-                                           || (clipInfo.audioEffects || []).length > 0
-    readonly property string mediaAssetId: (AssetLibrary.badgeRevision,
+    readonly property bool hasTransformParent: clipInfo.transformParents.length > 0
+    readonly property bool clipHasEffects: clipInfo.effects.length > 0
+                                           || clipInfo.audioEffects.length > 0
+    readonly property string mediaAssetId: (Reactive.dependsOn(AssetLibrary.badgeRevision),
                                             clipInfo.kind === "video"
-                                            ? AssetLibrary.assetIdForPath(clipInfo.path || "") : "")
+                                            ? AssetLibrary.assetIdForPath(clipInfo.path) : "")
     // Clipboard state has no change signal; read it whenever the sheet opens.
     property bool canPasteEffects: false
     property bool canPasteAttributes: false
@@ -255,7 +258,7 @@ AndroidBottomSheet {
         case "transformCovers":
             return root.isTransformClip
         case "unlink":
-            return root.hasSelection && !!root.clipInfo.linked && EditorState.unlinkAvailable
+            return root.hasSelection && root.clipInfo.linked && EditorState.unlinkAvailable
         case "separateAllAudio":
             return root.trackType === "video" && EditorState.separateAudioAvailable
                    && EditorState.clipAudioStreamCount(EditorState.selectedTrack,
@@ -269,7 +272,7 @@ AndroidBottomSheet {
         case "textToSubtitle":
             return root.trackType === "text" && EditorState.textToSubtitleAvailable
         case "unlinkAdjustment":
-            return root.clipInfo.kind === "adjustment" && !!root.clipInfo.linkedClipId
+            return root.clipInfo.kind === "adjustment" && root.clipInfo.linkedClipId !== ""
         case "adjustmentOwnTrack":
             return root.clipInfo.kind === "adjustment" && !!root.panel
                    && root.panel.tracks[EditorState.selectedTrack].isAdjustmentLane === true
@@ -374,7 +377,7 @@ AndroidBottomSheet {
             EditorState.dissolveComposite(track, clipIndex)
             break
         case "makeComposite":
-            EditorState.makeCompositeFromSelection()
+            EditorState.requestMakeComposite()
             break
         case "transformTogether":
             EditorState.makeTransformLayerFromSelection()
@@ -435,7 +438,7 @@ AndroidBottomSheet {
             EditorState.splitSelectedClipRight()
             break
         case "speed":
-            root.hostWindow.openSpeedCurve(EditorState.selectedTrack, EditorState.selectedClip)
+            ShellBridge.main.openSpeedCurve(EditorState.selectedTrack, EditorState.selectedClip)
             break
         case "freeze":
             EditorState.freezeFrameAtPlayhead()
@@ -445,13 +448,13 @@ AndroidBottomSheet {
             break
         case "closeGap": {
             const clip = EditorState.clipAt(EditorState.selectedTrack, EditorState.selectedClip)
-            if (clip && clip.start !== undefined)
+            if (clip.id !== "")
                 EditorState.closeGap(EditorState.selectedTrack, clip.start + clip.duration)
             break
         }
         case "closeGapAll": {
             const clip = EditorState.clipAt(EditorState.selectedTrack, EditorState.selectedClip)
-            if (clip && clip.start !== undefined)
+            if (clip.id !== "")
                 EditorState.closeGapOnAllTracks(EditorState.selectedTrack, clip.start + clip.duration)
             break
         }

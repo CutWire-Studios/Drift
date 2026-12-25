@@ -8,9 +8,12 @@
 #include "engine/packages/assets/FontCatalog.h"
 #include "engine/packages/looks/LookCatalog.h"
 #include "engine/encode/MediaEditor.h"
+#include "engine/packages/procedurals/ProceduralCatalog.h"
+#include "engine/packages/procedurals/ProceduralPackageStore.h"
 #include "engine/packages/transitions/TransitionCatalog.h"
 #include "core/project/media/ImageSequence.h"
 #include "core/project/Project.h"
+#include "core/text/CaptionPages.h"
 
 #include <algorithm>
 
@@ -106,7 +109,7 @@ QStringList documentResources(const QString &documentPath)
 }
 
 void addAddon(const addon::InstalledAddon *installed, const QString &kind,
-              QList<AddonRef> *out, QHash<QString, int> *seen)
+              QList<AddonRef> *out, QHash<QString, qsizetype> *seen)
 {
     if (!installed)
         return;
@@ -163,7 +166,7 @@ QString numberedName(const QString &name, int n)
 
 } // namespace
 
-QList<MediaEntry> collectMedia(const Project &project, bool embedSource)
+QList<MediaEntry> collectMedia(const Project &project, bool embedSource, const QString &packageRoot)
 {
     const QString denoiseDir = denoiseCacheDir();
     // Stabilized renders made before they were written as project media; on load they become
@@ -268,13 +271,32 @@ QList<MediaEntry> collectMedia(const Project &project, bool embedSource)
         }
     }
 
+    for (const QString &dir : ProceduralPackageStore::packageDirs(packageRoot)) {
+        const auto files = ProceduralPackageStore::packageFiles(dir);
+        if (!files)
+            continue;
+        for (const QFileInfo &file : *files) {
+            if (!appendEntry(file.absoluteFilePath(), QString(), MediaRole::Package, true))
+                continue;
+            // What an edit of a 3D scene writes: the bundle is written on a worker, and an edit in the
+            // meantime must not leave it a graph beside another version's script.
+            const QString suffix = file.suffix().toLower();
+            if (suffix == QLatin1String("json") || suffix == QLatin1String("lua")) {
+                if (QFile source(file.absoluteFilePath()); source.open(QIODevice::ReadOnly))
+                    media.last().data = source.readAll();
+            }
+            media.last().fileName = ProceduralPackageStore::folderName() + QLatin1Char('/') + QFileInfo(dir).fileName()
+                + QLatin1Char('/') + file.fileName();
+        }
+    }
+
     return media;
 }
 
 QList<AddonRef> collectAddons(const Project &project)
 {
     QList<AddonRef> addons;
-    QHash<QString, int> seen;
+    QHash<QString, qsizetype> seen;
 
     const auto addForPath = [&](const QString &path, const QString &kind) {
         addAddon(addon::addonForPath(path), kind, &addons, &seen);
@@ -311,9 +333,14 @@ QList<AddonRef> collectAddons(const Project &project)
                     addForPath(def->packageDir, QStringLiteral("audio-effects"));
             }
             if (clip.type == ClipType::Text || clip.type == ClipType::Subtitle) {
-                if (const FontFamilyEntry *font = fontFamilyForName(clip.textStyle.fontFamily))
-                    addForPath(font->packageDir, QStringLiteral("fonts"));
+                const TextAnimationSet &textAnim = clip.textStyle.animation;
+                for (const TextAnimationSlot *slot : {&textAnim.in, &textAnim.loop, &textAnim.out}) {
+                    if (const AnimationPresetEntry *def = animationDefForId(shaderTextAnimationPackageId(slot->presetId)))
+                        addForPath(def->gpu.packageDir, QStringLiteral("animations"));
+                }
             }
+            if (clip.type == ClipType::Procedural)
+                addForPath(proceduralForId(clip.procedural.packageId, project.id()).packageDir, QStringLiteral("procedurals"));
             // Stickers are image clips whose file lives inside the pack that provided them; user
             // media resolves to no addon at all, so this is a cheap miss for ordinary clips.
             addForPath(clip.path, QString());
@@ -328,6 +355,17 @@ QList<AddonRef> collectAddons(const Project &project)
             if (const TransitionPresetEntry *def = transitionDefForId(transition.kindId))
                 addForPath(def->gpu.packageDir, QStringLiteral("transitions"));
         }
+    }
+
+    for (const FontUsage &usage : collectFontUsage(project)) {
+        const FontFamilyEntry *font = fontFamilyForName(usage.family);
+        const addon::InstalledAddon *installed = font ? addon::addonForPath(font->packageDir) : nullptr;
+        if (!installed)
+            continue;
+        addAddon(installed, QStringLiteral("fonts"), &addons, &seen);
+        QStringList &families = addons[seen.value(installed->id)].fontFamilies;
+        if (!families.contains(font->family))
+            families.append(font->family);
     }
 
     // The raster is regenerated from the glyph sequence on load, which needs the font back.
@@ -352,22 +390,184 @@ QList<AddonRef> collectAddons(const Project &project)
     return addons;
 }
 
-bool collectToFolder(const QList<MediaEntry> &media, const QHash<QString, QString> &subfolders,
-                     const QString &destDir, bool move, const ProgressFn &progress,
-                     QHash<QString, QString> *pathRemap, int *undeletedOriginals, QString *error)
+QList<FontUsage> collectFontUsage(const Project &project)
+{
+    QList<FontUsage> usages;
+    QHash<QString, int> index;
+
+    const auto addUsage = [&](const QString &label, const QString &family, int weight, bool italic) {
+        if (family.trimmed().isEmpty())
+            return;
+        weight = qBound(1, weight, 1000);
+        const QString key = family.toLower() + QLatin1Char('|') + QString::number(weight)
+                            + (italic ? QLatin1String("|i") : QLatin1String());
+        auto it = index.find(key);
+        if (it == index.end()) {
+            it = index.insert(key, int(usages.size()));
+            usages.append({family, weight, italic, {}});
+        }
+        QStringList &clips = usages[it.value()].clips;
+        if (!clips.contains(label))
+            clips.append(label);
+    };
+
+    QList<Track> allTracks;
+    project.forEachTrackList([&](const QList<Track> &tracks) { allTracks.append(tracks); });
+    for (const Track &track : allTracks) {
+        for (const Clip &clip : track.clips) {
+            if (clip.type == ClipType::Procedural) {
+                const QString name = clip.label.isEmpty() ? clip.name : clip.label;
+                for (const ProceduralText &text : proceduralForId(clip.procedural.packageId, project.id()).texts)
+                    addUsage(name.isEmpty() ? clip.id : name, text.font, text.weight, text.italic);
+                continue;
+            }
+            if (clip.type != ClipType::Text && clip.type != ClipType::Subtitle)
+                continue;
+            QString label = clip.label.isEmpty() ? clip.name : clip.label;
+            if (label.isEmpty())
+                label = clip.type == ClipType::Subtitle ? QCoreApplication::translate("ProjectDependencies", "Captions") : clip.textContent.simplified().left(32);
+            if (label.isEmpty())
+                label = clip.id;
+
+            const auto add = [&](const QString &family, int weight, bool italic) {
+                addUsage(label, family, weight, italic);
+            };
+            const auto addStyle = [&](const TextStyle &style, const QList<CueWord> &words) {
+                add(style.fontFamily, style.fontWeight, style.italic);
+                for (int role = 0; role < kWordRoleCount; ++role) {
+                    const WordRoleStyle rs = textRoleStyle(style, role);
+                    if (rs.fontFamily.isEmpty() && rs.weight <= 0 && rs.italic < 0)
+                        continue;
+                    add(rs.fontFamily.isEmpty() ? style.fontFamily : rs.fontFamily,
+                        rs.weight > 0 ? rs.weight : style.fontWeight,
+                        rs.italic >= 0 ? rs.italic == 1 : style.italic);
+                }
+                for (const CueWord &word : words) {
+                    if (!word.style || (!word.style->bold && !word.style->italic))
+                        continue;
+                    const WordRoleStyle rs = textRoleStyle(style, qMax(word.role, 0));
+                    const int weight = word.style->bold ? 700 : rs.weight > 0 ? rs.weight : style.fontWeight;
+                    const bool italic = word.style->italic || (rs.italic >= 0 ? rs.italic == 1 : style.italic);
+                    add(rs.fontFamily.isEmpty() ? style.fontFamily : rs.fontFamily, weight, italic);
+                }
+            };
+
+            addStyle(clip.textStyle, {});
+            if (clip.type == ClipType::Subtitle) {
+                for (const SubtitleCue &cue : clip.subtitleCues)
+                    addStyle(captionCueStyle(clip.textStyle, cue), cue.words);
+            }
+        }
+    }
+    return usages;
+}
+
+QList<MediaEntry> collectFonts(const Project &project, QStringList *notEmbedded)
+{
+    QList<MediaEntry> media;
+    for (const FontUsage &usage : collectFontUsage(project)) {
+        const FontOrigin origin = fontOrigin(usage.family);
+        if (origin != FontOrigin::User && origin != FontOrigin::System)
+            continue;
+        const std::optional<EmbeddableFont> font = embeddableFontFile(usage.family, usage.weight, usage.italic);
+        if (!font || font->restricted) {
+            if (notEmbedded && !notEmbedded->contains(usage.family))
+                notEmbedded->append(usage.family);
+            continue;
+        }
+        MediaEntry entry;
+        entry.originalPath = QStringLiteral("font:%1|%2|%3").arg(usage.family).arg(usage.weight).arg(usage.italic);
+        entry.fileName = QStringLiteral("font.") + font->suffix;
+        entry.role = MediaRole::Font;
+        entry.embedded = true;
+        entry.family = usage.family;
+        entry.weight = usage.weight;
+        entry.italic = usage.italic;
+        entry.fontSource = origin == FontOrigin::User ? QStringLiteral("user") : QStringLiteral("system");
+        entry.ttcIndex = font->ttcIndex;
+        entry.data = font->bytes;
+        media.append(entry);
+    }
+    return media;
+}
+
+QList<MissingFont> collectMissingFonts(const Project &project, const QList<AddonRef> &bundleAddons)
+{
+    QList<MissingFont> missing;
+    for (const FontUsage &usage : collectFontUsage(project)) {
+        if (fontOrigin(usage.family) != FontOrigin::Missing)
+            continue;
+        const auto it = std::find_if(missing.begin(), missing.end(), [&](const MissingFont &m) {
+            return m.family.compare(usage.family, Qt::CaseInsensitive) == 0;
+        });
+        if (it == missing.end()) {
+            MissingFont font{usage.family, usage.clips, {}, {}};
+            for (const AddonRef &addon : bundleAddons) {
+                const bool provides = std::any_of(addon.fontFamilies.cbegin(), addon.fontFamilies.cend(),
+                    [&](const QString &family) { return family.compare(usage.family, Qt::CaseInsensitive) == 0; });
+                if (provides && !addon::installedAddon(addon.id)) {
+                    font.addonId = addon.id;
+                    font.addonName = addon.name.isEmpty() ? addon.id : addon.name;
+                    break;
+                }
+            }
+            missing.append(font);
+            continue;
+        }
+        for (const QString &clip : usage.clips) {
+            if (!it->clips.contains(clip))
+                it->clips.append(clip);
+        }
+    }
+    return missing;
+}
+
+QStringList importBundledFonts(const QList<MediaEntry> &media, const QString &extractDir)
+{
+    QStringList imported;
+    QSet<QString> done;
+    for (const MediaEntry &entry : media) {
+        if (entry.role != MediaRole::Font || !entry.embedded || entry.family.isEmpty())
+            continue;
+        if (fontFamilyForName(entry.family))
+            continue;
+        const QString path = QDir(extractDir).filePath(entry.fileName);
+        QFile file(path);
+        if (!file.open(QIODevice::ReadOnly))
+            continue;
+        const QByteArray bytes = file.readAll();
+        file.close();
+        if (const auto have = embeddableFontFile(entry.family, entry.weight, entry.italic)) {
+            if (QCryptographicHash::hash(have->bytes, QCryptographicHash::Sha256)
+                == QCryptographicHash::hash(bytes, QCryptographicHash::Sha256))
+                continue;
+        }
+        if (done.contains(entry.fileName))
+            continue;
+        done.insert(entry.fileName);
+        // A font that will not import stays missing, which the missing-fonts report then shows.
+        const Expected<QStringList> families = importUserFontFile(path);
+        if (!families)
+            continue;
+        for (const QString &family : *families) {
+            if (!imported.contains(family))
+                imported.append(family);
+        }
+    }
+    return imported;
+}
+
+Expected<> collectToFolder(const QList<MediaEntry> &media, const QHash<QString, QString> &subfolders,
+                           const QString &destDir, bool move, const ProgressFn &progress,
+                           QHash<QString, QString> *pathRemap, int *undeletedOriginals)
 {
     const QString root = QDir::cleanPath(destDir);
-    const auto fail = [error](const QString &message) {
-        if (error)
-            *error = message;
-        return false;
-    };
 
     const auto collectable = [&root](const MediaEntry &entry) {
         const auto sequence = parseImageSequencePath(entry.originalPath);
         const QString backing =
             sequence ? imageSequenceFramePath(*sequence, sequence->start) : entry.originalPath;
-        return entry.role != MediaRole::Model3d && QFileInfo(backing).isFile()
+        return entry.role != MediaRole::Model3d && entry.role != MediaRole::Package && QFileInfo(backing).isFile()
                && !isUnder(entry.originalPath, root) && !addon::addonForPath(entry.originalPath);
     };
 
@@ -405,53 +605,54 @@ bool collectToFolder(const QList<MediaEntry> &media, const QHash<QString, QStrin
             QFile::remove(path);
     };
 
-    const auto copyFile = [&](const QString &from, const QString &to) {
+    const auto copyFile = [&](const QString &from, const QString &to) -> Expected<> {
         QFile in(from);
         if (!in.open(QIODevice::ReadOnly))
-            return fail(QCoreApplication::translate("ProjectBundle", "Couldn’t read %1")
+            return std::unexpected(QCoreApplication::translate("ProjectBundle", "Couldn’t read %1")
                             .arg(QDir::toNativeSeparators(from)));
         QSaveFile out(to);
         if (!out.open(QIODevice::WriteOnly))
-            return fail(QCoreApplication::translate("ProjectBundle", "Couldn’t write %1")
+            return std::unexpected(QCoreApplication::translate("ProjectBundle", "Couldn’t write %1")
                             .arg(QDir::toNativeSeparators(to)));
         QByteArray buffer(1 << 20, Qt::Uninitialized);
         while (!in.atEnd()) {
             const qint64 read = in.read(buffer.data(), buffer.size());
             if (read < 0 || out.write(buffer.constData(), read) != read)
-                return fail(QCoreApplication::translate("ProjectBundle", "Couldn’t write %1")
+                return std::unexpected(QCoreApplication::translate("ProjectBundle", "Couldn’t write %1")
                                 .arg(QDir::toNativeSeparators(to)));
             done += read;
             if (progress && !progress(done, total))
-                return fail(QCoreApplication::translate("ProjectBundle", "Cancelled"));
+                return std::unexpected(QCoreApplication::translate("ProjectBundle", "Cancelled"));
         }
         if (!out.commit())
-            return fail(QCoreApplication::translate("ProjectBundle", "Couldn’t write %1")
+            return std::unexpected(QCoreApplication::translate("ProjectBundle", "Couldn’t write %1")
                             .arg(QDir::toNativeSeparators(to)));
         created.append(to);
-        return true;
+        return {};
     };
 
-    const auto transfer = [&](const QString &source, const QString &target) {
+    const auto transfer = [&](const QString &source, const QString &target) -> Expected<> {
         const qint64 size = QFileInfo(current(source)).size();
         if (QFileInfo::exists(target)) {
             // Chosen only when the bytes match: the file is already here.
             done += size;
         } else {
             if (!QDir().mkpath(QFileInfo(target).absolutePath()))
-                return fail(QCoreApplication::translate("ProjectBundle", "Couldn’t create %1")
+                return std::unexpected(QCoreApplication::translate("ProjectBundle", "Couldn’t create %1")
                                 .arg(QDir::toNativeSeparators(QFileInfo(target).absolutePath())));
             if (move && !placed.contains(source) && QFile::rename(source, target)) {
                 renamed.append({source, target});
                 done += size;
-            } else if (!copyFile(current(source), target)) {
-                return false;
+            } else if (const auto copied = copyFile(current(source), target); !copied) {
+                return copied;
             }
         }
         if (move && !placed.contains(source))
             originalsToDelete.insert(source);
         placed.insert(source, placed.value(source, target));
-        return !progress || progress(done, total)
-               || fail(QCoreApplication::translate("ProjectBundle", "Cancelled"));
+        if (progress && !progress(done, total))
+            return std::unexpected(QCoreApplication::translate("ProjectBundle", "Cancelled"));
+        return {};
     };
 
     for (const MediaEntry &entry : files) {
@@ -492,9 +693,9 @@ bool collectToFolder(const QList<MediaEntry> &media, const QHash<QString, QStrin
         }
 
         for (const auto &pair : pairs) {
-            if (!transfer(pair.first, pair.second)) {
+            if (const auto transferred = transfer(pair.first, pair.second); !transferred) {
                 rollback();
-                return false;
+                return transferred;
             }
         }
         if (sequence) {
@@ -515,7 +716,7 @@ bool collectToFolder(const QList<MediaEntry> &media, const QHash<QString, QStrin
         *undeletedOriginals = undeleted;
     if (pathRemap)
         *pathRemap = remap;
-    return true;
+    return {};
 }
 
 } // namespace drift::bundle

@@ -70,15 +70,15 @@ SettingsPage {
     }
 
     SettingsRow {
-        title: qsTr("Auto keyframes")
+        title: qsTr("Record keyframes")
         searchId: "timeline-auto-keyframes"
-        description: qsTr("Dragging a slider also creates keyframes.")
+        description: qsTr("Editing a property with no keyframes yet adds its first keyframe at the playhead.")
         keywords: "keyframe animate record"
         query: page.query
 
         ThemedSwitch {
-            checked: EditorState.autoKeyEnabled
-            onToggled: EditorState.autoKeyEnabled = checked
+            checked: EditorState.recordKeyframes
+            onToggled: EditorState.recordKeyframes = checked
         }
     }
 

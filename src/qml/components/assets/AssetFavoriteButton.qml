@@ -10,7 +10,7 @@ IconButton {
     // A binding rather than a one-shot read so a card recycled onto another item re-reads it.
     property int _favoritesTick: 0
     readonly property bool favorited: {
-        void _favoritesTick
+        Reactive.dependsOn(_favoritesTick)
         return EditorState.isAssetFavorite(tabId, itemId)
     }
 

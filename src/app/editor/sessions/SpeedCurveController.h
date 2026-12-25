@@ -7,7 +7,6 @@
 #include <QObject>
 #include <QSize>
 #include <QString>
-#include <QVariantList>
 
 class AppController;
 
@@ -18,30 +17,30 @@ class SpeedCurveController : public QObject
 {
     Q_OBJECT
 
-    Q_PROPERTY(bool active READ active NOTIFY sessionChanged)
-    Q_PROPERTY(QVariantList points READ points NOTIFY curveChanged)
-    Q_PROPERTY(int revision READ revision NOTIFY frameChanged)
-    Q_PROPERTY(QSize frameSize READ frameSize NOTIFY frameChanged)
-    Q_PROPERTY(double sourceStart READ sourceStart NOTIFY sessionChanged)
+    Q_PROPERTY(bool active READ active NOTIFY sessionChanged FINAL)
+    Q_PROPERTY(QList<drift::SpeedPoint> points READ points NOTIFY curveChanged FINAL)
+    Q_PROPERTY(int revision READ revision NOTIFY frameChanged FINAL)
+    Q_PROPERTY(QSize frameSize READ frameSize NOTIFY frameChanged FINAL)
+    Q_PROPERTY(double sourceStart READ sourceStart NOTIFY sessionChanged FINAL)
     // Whole media length, not the clip's trimmed span — the filmstrip's frames are sampled across
     // the source file, so placing them needs both.
-    Q_PROPERTY(double mediaDuration READ mediaDuration NOTIFY sessionChanged)
-    Q_PROPERTY(double sourceDuration READ sourceDuration NOTIFY sessionChanged)
-    Q_PROPERTY(double retimedDuration READ retimedDuration NOTIFY curveChanged)
-    Q_PROPERTY(double position READ position NOTIFY positionChanged)
+    Q_PROPERTY(double mediaDuration READ mediaDuration NOTIFY sessionChanged FINAL)
+    Q_PROPERTY(double sourceDuration READ sourceDuration NOTIFY sessionChanged FINAL)
+    Q_PROPERTY(double retimedDuration READ retimedDuration NOTIFY curveChanged FINAL)
+    Q_PROPERTY(double position READ position NOTIFY positionChanged FINAL)
     // Where the playhead sits along the *source*, 0..1 — the graph's own axis.
-    Q_PROPERTY(double sourcePosition READ sourcePosition NOTIFY positionChanged)
-    Q_PROPERTY(bool playing READ playing NOTIFY playingChanged)
-    Q_PROPERTY(QString clipName READ clipName NOTIFY sessionChanged)
-    Q_PROPERTY(QString clipPath READ clipPath NOTIFY sessionChanged)
-    Q_PROPERTY(QString filmstripPath READ filmstripPath NOTIFY sessionChanged)
+    Q_PROPERTY(double sourcePosition READ sourcePosition NOTIFY positionChanged FINAL)
+    Q_PROPERTY(bool playing READ playing NOTIFY playingChanged FINAL)
+    Q_PROPERTY(QString clipName READ clipName NOTIFY sessionChanged FINAL)
+    Q_PROPERTY(QString clipPath READ clipPath NOTIFY sessionChanged FINAL)
+    Q_PROPERTY(QString filmstripPath READ filmstripPath NOTIFY sessionChanged FINAL)
 
 public:
     explicit SpeedCurveController(AppController *app, QObject *parent = nullptr);
 
     bool active() const { return m_active; }
-    QVariantList points() const;
-    Q_INVOKABLE void setPoints(const QVariantList &points);
+    QList<drift::SpeedPoint> points() const { return m_curve.points(); }
+    Q_INVOKABLE void setPoints(const QList<drift::SpeedPoint> &points);
     int revision() const { return m_revision; }
     QSize frameSize() const { return m_player.frameSize(); }
     double sourceStart() const;

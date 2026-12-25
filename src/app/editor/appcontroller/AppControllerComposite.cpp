@@ -1,4 +1,5 @@
 #include "app/editor/appcontroller/AppControllerInternal.h"
+#include "core/project/ProjectJson.h"
 #include <QCoreApplication>
 #include "engine/packages/animations/AnimationCatalog.h"
 #include "engine/decode/probe/MediaProbe.h"
@@ -119,15 +120,6 @@ bool detachAllAudioTracksFromVideo(drift::Project &project,
     return true;
 }
 
-
-QVariantMap transformParentToMap(const drift::TransformParent &parent)
-{
-    return {{QStringLiteral("active"), parent.hasParent},
-            {QStringLiteral("affine"), parent.matrix.isAffine()},
-            {QStringLiteral("parent"), transformToList(parent.matrix)},
-            {QStringLiteral("matrix"), liftHomography(parent.matrix)},
-            {QStringLiteral("opacity"), parent.opacity}};
-}
 } // namespace
 
 bool AppController::canMergeSelection() const
@@ -683,7 +675,23 @@ QString AppController::moveClipsToNewSequence(const QSet<QString> &ids, drift::T
     return sequenceId;
 }
 
-void AppController::makeCompositeFromSelection()
+QString AppController::nextCompositeName() const
+{
+    int compositeCount = 0;
+    for (const drift::MediaAsset &existing : m_project.assets()) {
+        if (existing.kind == drift::MediaKind::Composite)
+            ++compositeCount;
+    }
+    return tr("Composite %1").arg(compositeCount + 1);
+}
+
+void AppController::requestMakeComposite()
+{
+    if (canMakeCompositeFromSelection())
+        emit compositeNameRequested();
+}
+
+void AppController::makeCompositeFromSelection(const QString &name)
 {
     if (!canMakeCompositeFromSelection())
         return;
@@ -718,14 +726,9 @@ void AppController::makeCompositeFromSelection()
 
     const QString sequenceId = moveClipsToNewSequence(ids, startUs);
 
-    int compositeCount = 0;
-    for (const drift::MediaAsset &existing : m_project.assets()) {
-        if (existing.kind == drift::MediaKind::Composite)
-            ++compositeCount;
-    }
     drift::MediaAsset asset;
     asset.kind = drift::MediaKind::Composite;
-    asset.name = tr("Composite %1").arg(compositeCount + 1);
+    asset.name = name.trimmed().isEmpty() ? nextCompositeName() : name.trimmed();
     asset.sequenceId = sequenceId;
     asset.durationUs = endUs - startUs;
     asset.width = m_project.width();
@@ -1269,7 +1272,7 @@ QVariantMap AppController::makeTransformLayerForClips(const QStringList &clipIds
             {QStringLiteral("id"), clip.id}};
 }
 
-QVariantList AppController::transformSpanOptions(int trackIndex) const
+QList<TransformSpanOption> AppController::transformSpanOptions(int trackIndex) const
 {
     const QList<drift::Track> &tracks = m_project.tracks();
     if (trackIndex < 0 || trackIndex >= tracks.size() || !tracks.at(trackIndex).isTransformLayer())
@@ -1281,7 +1284,7 @@ QVariantList AppController::transformSpanOptions(int trackIndex) const
         limit = qMin(limit, drift::transformSpanEndIndex(tracks, outer));
 
     const int current = drift::transformSpanEndIndex(tracks, trackIndex);
-    QVariantList out;
+    QList<TransformSpanOption> out;
     int first = -1;
     int count = 0;
     for (int i = trackIndex + 1; i <= limit; ++i) {
@@ -1298,31 +1301,20 @@ QVariantList AppController::transformSpanOptions(int trackIndex) const
         }
         if (cuts)
             continue;
-        out.append(QVariantMap{
-            {QStringLiteral("endId"), tracks.at(i).id},
-            {QStringLiteral("endIndex"), i},
-            {QStringLiteral("firstIndex"), first},
-            {QStringLiteral("count"), count},
-            {QStringLiteral("kind"), count == 1 ? QStringLiteral("only") : QStringLiteral("range")},
-            {QStringLiteral("current"), i == current},
-        });
+        out.append({tracks.at(i).id, i, first, count,
+                    count == 1 ? QStringLiteral("only") : QStringLiteral("range"), i == current});
     }
-    if (!out.isEmpty()) {
-        QVariantMap last = out.constLast().toMap();
-        if (last.value(QStringLiteral("count")).toInt() > 1
-            && lowestTransformableTrackId(tracks, trackIndex) == last.value(QStringLiteral("endId"))) {
-            last.insert(QStringLiteral("kind"), QStringLiteral("all"));
-            out.last() = last;
-        }
-    }
+    if (!out.isEmpty() && out.constLast().count > 1
+        && lowestTransformableTrackId(tracks, trackIndex) == out.constLast().endId)
+        out.last().kind = QStringLiteral("all");
     return out;
 }
 
 bool AppController::setTransformSpan(int trackIndex, const QString &endTrackId)
 {
     bool valid = false;
-    for (const QVariant &option : transformSpanOptions(trackIndex))
-        valid = valid || option.toMap().value(QStringLiteral("endId")).toString() == endTrackId;
+    for (const TransformSpanOption &option : transformSpanOptions(trackIndex))
+        valid = valid || option.endId == endTrackId;
     if (!valid)
         return false;
     if (m_project.tracks().at(trackIndex).spanEndTrackId == endTrackId)
@@ -1335,23 +1327,21 @@ bool AppController::setTransformSpan(int trackIndex, const QString &endTrackId)
     return true;
 }
 
-QVariantMap AppController::transformLayerCoverage(int trackIndex) const
+TransformLayerCoverage AppController::transformLayerCoverage(int trackIndex) const
 {
     const QList<drift::Track> &tracks = m_project.tracks();
     if (trackIndex < 0 || trackIndex >= tracks.size() || !tracks.at(trackIndex).isTransformLayer())
         return {};
-    QVariantList covers;
-    for (const int i : drift::transformSpanTrackIndexes(tracks, trackIndex))
-        covers.append(i);
-    const int end = drift::transformSpanEndIndex(tracks, trackIndex);
-    return {{QStringLiteral("endIndex"), end},
-            {QStringLiteral("endId"), end >= 0 ? tracks.at(end).id : QString()},
-            {QStringLiteral("covers"), covers},
-            {QStringLiteral("count"), covers.size()},
-            {QStringLiteral("depth"), drift::transformLayersCovering(tracks, trackIndex).size()}};
+    TransformLayerCoverage coverage;
+    coverage.covers = drift::transformSpanTrackIndexes(tracks, trackIndex);
+    coverage.endIndex = drift::transformSpanEndIndex(tracks, trackIndex);
+    coverage.endId = coverage.endIndex >= 0 ? tracks.at(coverage.endIndex).id : QString();
+    coverage.count = int(coverage.covers.size());
+    coverage.depth = int(drift::transformLayersCovering(tracks, trackIndex).size());
+    return coverage;
 }
 
-QVariantList AppController::transformLayerCoveredClips(int trackIndex, int clipIndex) const
+QList<ClipRefView> AppController::transformLayerCoveredClips(int trackIndex, int clipIndex) const
 {
     if (!isValidClipIndex(trackIndex, clipIndex))
         return {};
@@ -1359,82 +1349,70 @@ QVariantList AppController::transformLayerCoveredClips(int trackIndex, int clipI
     const drift::Clip &layerClip = tracks.at(trackIndex).clips.at(clipIndex);
     if (!isTransformClipData(layerClip))
         return {};
-    QVariantList out;
+    QList<ClipRefView> out;
     for (const int t : drift::transformSpanTrackIndexes(tracks, trackIndex)) {
         for (int c = 0; c < tracks.at(t).clips.size(); ++c) {
             const drift::Clip &clip = tracks.at(t).clips.at(c);
             if (clip.timelineStart < layerClip.timelineEnd()
                 && clip.timelineEnd() > layerClip.timelineStart) {
-                out.append(QVariantMap{{QStringLiteral("track"), t}, {QStringLiteral("clip"), c}});
+                out.append({t, c});
             }
         }
     }
     return out;
 }
 
-QVariantList AppController::transformLayersCovering(int trackIndex) const
+QList<int> AppController::transformLayersCovering(int trackIndex) const
 {
-    QVariantList out;
-    for (const int layer : drift::transformLayersCovering(m_project.tracks(), trackIndex))
-        out.append(layer);
-    return out;
-}
-
-QVariantMap AppController::transformParentAt(int trackIndex) const
-{
-    return transformParentToMap(transformParentFor(trackIndex));
+    return drift::transformLayersCovering(m_project.tracks(), trackIndex);
 }
 
 void AppController::selectTransformParent()
 {
     if (!isValidClipIndex(m_selectedTrack, m_selectedClip))
         return;
-    const QVariantList parents = clipAt(m_selectedTrack, m_selectedClip)
-                                     .value(QStringLiteral("transformParents"))
-                                     .toList();
+    const QList<TransformParentRef> parents = clipAt(m_selectedTrack, m_selectedClip).transformParents;
     if (parents.isEmpty())
         return;
-    const QVariantMap innermost = parents.constFirst().toMap();
-    selectClip(innermost.value(QStringLiteral("track")).toInt(),
-               innermost.value(QStringLiteral("clip")).toInt());
+    selectClip(parents.constFirst().track, parents.constFirst().clip);
 }
 
 void AppController::selectTransformChildren(int trackIndex, int clipIndex)
 {
-    const QVariantList children = transformLayerCoveredClips(trackIndex, clipIndex);
+    const QList<ClipRefView> children = transformLayerCoveredClips(trackIndex, clipIndex);
     if (!children.isEmpty())
         setSelection(children);
 }
 
-QVariantList AppController::sequenceTabs() const
+QList<SequenceRef> AppController::sequenceTabs() const
 {
     QHash<QString, QString> names;
     for (const drift::MediaAsset &asset : m_project.assets()) {
         if (asset.kind == drift::MediaKind::Composite)
             names.insert(asset.sequenceId, asset.name);
     }
-    QVariantList tabs;
-    for (const QString &id : m_project.openSequenceTabs()) {
-        tabs.append(QVariantMap{
-            {QStringLiteral("id"), id},
-            {QStringLiteral("name"), names.value(id, tr("Composite"))},
-        });
-    }
+    QList<SequenceRef> tabs;
+    for (const QString &id : m_project.openSequenceTabs())
+        tabs.append({id, names.value(id, tr("Composite"))});
     return tabs;
 }
 
-QVariantList AppController::compositeSequences() const
+QList<SequenceRef> AppController::compositeSequences() const
 {
-    QVariantList sequences;
+    QList<SequenceRef> sequences;
     for (const drift::MediaAsset &asset : m_project.assets()) {
         if (asset.kind != drift::MediaKind::Composite || !m_project.hasSequence(asset.sequenceId))
             continue;
-        sequences.append(QVariantMap{
-            {QStringLiteral("id"), asset.sequenceId},
-            {QStringLiteral("name"), asset.name},
-        });
+        sequences.append({asset.sequenceId, asset.name});
     }
     return sequences;
+}
+
+QList<SequenceRef> AppController::exportTimelineChoices() const
+{
+    QList<SequenceRef> choices{{QString(), tr("Main timeline")}};
+    choices.append(compositeSequences());
+    return choices;
 }
 
 QString AppController::createTimeline(const QString &name, const QString &folderId)
@@ -1454,7 +1432,14 @@ QString AppController::createTimeline(const QString &name, const QString &folder
     }
 
     drift::TrackList tracks;
-    tracks.append(drift::Track{.type = drift::TrackType::Video});
+    tracks.append(drift::Track{.id = {},
+                               .type = drift::TrackType::Video,
+                               .clips = {},
+                               .transitions = {},
+                               .name = {},
+                               .generatedBy = {},
+                               .parentTrackId = {},
+                               .spanEndTrackId = {}});
     drift::MediaAsset asset;
     asset.kind = drift::MediaKind::Composite;
     asset.name = timelineName;
@@ -1539,7 +1524,7 @@ bool AppController::flattenComposite(int trackIndex, int clipIndex)
     const drift::Clip clip = m_project.tracks().at(trackIndex).clips.at(clipIndex);
     if (clip.type != drift::ClipType::Composite || !m_project.hasSequence(clip.sequenceId))
         return false;
-    if (m_exportInProgress) {
+    if (m_exportInProgress || m_imageExportInProgress) {
         setLastMessage(tr("Export already in progress"), QStringLiteral("warning"));
         return false;
     }
@@ -1556,6 +1541,9 @@ bool AppController::flattenComposite(int trackIndex, int clipIndex)
     m_exportInProgress = true;
     m_exportByAgent = m_exportRequestedByAgent;
     m_exportAudioOnly = false;
+#ifndef Q_OS_ANDROID
+    m_lastExportUrl.clear();
+#endif
     emit exportInProgressChanged();
     setLastMessage(tr("Flattening composite…"));
 
@@ -1586,7 +1574,10 @@ bool AppController::flattenComposite(int trackIndex, int clipIndex)
                 Qt::QueuedConnection);
             return m_exportCancel.loadRelaxed() == 0 && !Exporter::BackgroundHold::cancelRequested();
         };
-        const bool ok = Exporter::run(source, settings, outputPath, &error, report);
+        const auto exported = Exporter::run(source, settings, outputPath, report);
+        const bool ok = exported.has_value();
+        if (!ok)
+            error = exported.error();
         QMetaObject::invokeMethod(
             this,
             [this, ok, error, outputPath, clipId, sequenceId, name, srcInUs, durationUs]() {
@@ -1836,7 +1827,7 @@ void AppController::separateAllAudioTracksFromSelection()
     finishEdit(tr("All audio tracks separated"));
 }
 
-QVariantList AppController::clipAudioStreams(int trackIndex, int clipIndex) const
+QList<AudioStreamView> AppController::clipAudioStreams(int trackIndex, int clipIndex) const
 {
     if (!isValidClipIndex(trackIndex, clipIndex))
         return {};
@@ -1846,7 +1837,7 @@ QVariantList AppController::clipAudioStreams(int trackIndex, int clipIndex) cons
         return {};
 
     const QList<StreamInfo> streams = cachedAudioStreams(clip.path);
-    QVariantList out;
+    QList<AudioStreamView> out;
     for (int i = 0; i < streams.size(); ++i) {
         const StreamInfo &s = streams.at(i);
         QString label;
@@ -1866,16 +1857,7 @@ QVariantList AppController::clipAudioStreams(int trackIndex, int clipIndex) cons
         if (!s.language.isEmpty())
             label += QStringLiteral(" [%1]").arg(s.language);
 
-        QVariantMap map;
-        map.insert(QStringLiteral("index"), i);
-        map.insert(QStringLiteral("streamIndex"), s.streamIndex);
-        map.insert(QStringLiteral("label"), label);
-        map.insert(QStringLiteral("title"), s.title);
-        map.insert(QStringLiteral("language"), s.language);
-        map.insert(QStringLiteral("codec"), s.codecName);
-        map.insert(QStringLiteral("channels"), s.channels);
-        map.insert(QStringLiteral("sampleRate"), s.sampleRate);
-        out.append(map);
+        out.append({i, s.streamIndex, label, s.title, s.language, s.codecName, s.channels, s.sampleRate});
     }
     return out;
 }
@@ -2142,24 +2124,16 @@ void AppController::setClipAnimation(int trackIndex, int clipIndex, const QStrin
     finishEdit(tr("Clip animation updated"));
 }
 
-QVariantList AppController::clipAnimationKinds() const
+QList<drift::ClipAnimationKindView> AppController::clipAnimationKinds() const
 {
-    QVariantList out;
-    for (const drift::ClipAnimationKindInfo &info : drift::clipAnimationKinds()) {
-        out.append(QVariantMap{
-            {QStringLiteral("id"), info.id},
-            {QStringLiteral("label"), QCoreApplication::translate("ClipAnimation", info.label)},
-            {QStringLiteral("directions"), QStringList{QStringLiteral("in"), QStringLiteral("out")}},
-        });
-    }
+    QList<drift::ClipAnimationKindView> out;
+    for (const drift::ClipAnimationKindInfo &info : drift::clipAnimationKinds())
+        out.append({info.id, QCoreApplication::translate("ClipAnimation", info.label), {},
+                    {QStringLiteral("in"), QStringLiteral("out")}, false});
     for (const AnimationPresetEntry &entry : animationCatalog()) {
-        out.append(QVariantMap{
-            {QStringLiteral("id"), entry.meta.id},
-            {QStringLiteral("label"), entry.meta.displayName},
-            {QStringLiteral("category"), entry.meta.category},
-            {QStringLiteral("directions"), entry.directions},
-            {QStringLiteral("package"), true},
-        });
+        if (!entry.directions.contains(QLatin1String("in")) && !entry.directions.contains(QLatin1String("out")))
+            continue;
+        out.append({entry.meta.id, entry.meta.displayName, entry.meta.category, entry.directions, true});
     }
     return out;
 }
@@ -2219,7 +2193,7 @@ void AppController::applyClipAnimationPreset(int trackIndex, int clipIndex, cons
     clip.fadeInUs = qMin(clip.fadeInUs, clip.timelineDuration);
     clip.fadeOutUs = qMin(clip.fadeOutUs, clip.timelineDuration - clip.fadeInUs);
 
-    if (drift::clipJson(clip) == drift::clipJson(before.tracks()[trackIndex].clips[clipIndex]))
+    if (drift::json::write(clip) == drift::json::write(before.tracks()[trackIndex].clips[clipIndex]))
         return;
 
     syncLinkedPartnersFrom(m_project, clip);

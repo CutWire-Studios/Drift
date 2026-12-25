@@ -12,7 +12,7 @@ Item {
 
     readonly property var column: row.column
     readonly property string kind: {
-        const dep = column.tracks
+        Reactive.dependsOn(column.tracks)
         return EditorState.adjustmentLaneKind(modelData)
     }
     readonly property bool laneHidden: !!column.tracks[modelData] && column.tracks[modelData].hidden === true

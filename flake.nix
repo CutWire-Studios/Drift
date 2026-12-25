@@ -29,12 +29,12 @@
             hash = "sha256-41pi/JrkHquT7+SQ9H8pnAenaO1alDdqWl/UKMPM9Aw=";
           };
 
-          # MIDI control surfaces. Same tag as DRIFT_LIBREMIDI_TAG; Drift builds it from source.
+          # MIDI control surfaces. Same commit as DRIFT_LIBREMIDI_TAG; Drift builds it from source.
           libremidi = pkgs.fetchFromGitHub {
             owner = "celtera";
             repo = "libremidi";
-            tag = "v5.4.3";
-            hash = "sha256-p1abtxCJBwOt2VqKh85sF3yP4ekmwzTsden4XoMKDos=";
+            rev = "1f62921ad06ea7cde180d3dd392d24e6b3e07627";
+            hash = "sha256-lW/U1Jk3CmZGYeWPT0vcGS1+Jmo0D6ko221WLkvq9vg=";
           };
 
           # Headers only: Drift compiles against ONNX Runtime and never links it. The user installs
@@ -120,7 +120,7 @@
         in
         pkgs.stdenv.mkDerivation {
           pname = "drift";
-          version = "0.9.4";
+          version = "1.0.0";
 
           src = lib.cleanSourceWith {
             src = ./.;

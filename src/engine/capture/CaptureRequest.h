@@ -30,7 +30,10 @@ struct CaptureRequest
     int windowIndex = -1;
     QString windowTitle;
     QRect region;       // Region: in the chosen screen's device-independent pixels
-    QString cameraId;     // Camera: QCameraDevice::id(); empty means the default camera
+    // Camera: CameraDevice::id from CaptureDevices::cameras() (/dev/videoN on Linux, the dshow
+    // device path on Windows, the AVCaptureDevice uniqueID on macOS, the camera2 id on Android).
+    // Empty, or a camera no longer connected, means the default camera.
+    QString cameraId;
     QString audioInputId; // empty means no microphone
     bool systemAudio = false;
     int fps = 30;

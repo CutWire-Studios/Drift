@@ -18,20 +18,54 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.version.outputs.version }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+      tag_version: ${{ steps.version.outputs.tag_version }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
+      # vX.Y.Z is a release; vX.Y.Z-rc.N is a release candidate of it, built from the same
+      # version files. The packages carry X.Y.Z because installers and the Android versionCode
+      # need a numeric version; the tag and the GitHub pre-release flag tell the RC apart, and the
+      # in-app updater ignores pre-releases.
       - name: Check tag matches CMakeLists.txt version
         id: version
         shell: bash
         run: |
           tag_version="${GITHUB_REF_NAME#v}"
-          cmake_version="$(grep -oP '^project\(Drift VERSION \K[0-9]+\.[0-9]+\.[0-9]+' CMakeLists.txt)"
-          if [ "${tag_version}" != "${cmake_version}" ]; then
-            echo "::error::Tag ${GITHUB_REF_NAME} (version ${tag_version}) does not match CMakeLists.txt's project version (${cmake_version})"
+          if [[ ! "${tag_version}" =~ ^([0-9]+\.[0-9]+\.[0-9]+)(-rc\.[0-9]+)?$ ]]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} is neither vX.Y.Z nor vX.Y.Z-rc.N"
             exit 1
           fi
-          echo "version=${tag_version}" >> "$GITHUB_OUTPUT"
+          version="${BASH_REMATCH[1]}"
+          prerelease=false
+          [ -n "${BASH_REMATCH[2]}" ] && prerelease=true
+          cmake_version="$(grep -oP '^project\(Drift VERSION \K[0-9]+\.[0-9]+\.[0-9]+' CMakeLists.txt)"
+          if [ "${version}" != "${cmake_version}" ]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} (version ${version}) does not match CMakeLists.txt's project version (${cmake_version})"
+            exit 1
+          fi
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          echo "prerelease=${prerelease}" >> "$GITHUB_OUTPUT"
+          echo "tag_version=${tag_version}" >> "$GITHUB_OUTPUT"
+
+      - name: Check the tag is on its release branch
+        # Releases are tagged from release/X.Y only, so a patch never ships unreleased work from
+        # main. The compare API answers without a full-history checkout: "ahead" or "identical"
+        # means the tagged commit is part of the branch.
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          branch="release/${VERSION%.*}"
+          if ! status="$(gh api "repos/${GITHUB_REPOSITORY}/compare/${GITHUB_SHA}...${branch}" --jq .status)"; then
+            echo "::error::Branch ${branch} does not exist; cut it before tagging ${GITHUB_REF_NAME}"
+            exit 1
+          fi
+          if [ "${status}" != "ahead" ] && [ "${status}" != "identical" ]; then
+            echo "::error::${GITHUB_REF_NAME} (${GITHUB_SHA}) is not on ${branch} (compare status: ${status}); tag from the release branch"
+            exit 1
+          fi
 
       - name: Check the Arch package version matches too
         shell: bash
@@ -65,13 +99,82 @@ jobs:
       version: ${{ needs.verify.outputs.version }}
       android_identity: release
       upload_symbols: true
-      docker_tags: ${{ needs.verify.outputs.version }},latest
+      # An RC image gets only its own tag, so neither X.Y.Z nor latest points at a candidate.
+      docker_tags: ${{ needs.verify.outputs.prerelease == 'true' && needs.verify.outputs.tag_version || format('{0},latest', needs.verify.outputs.version) }}
     secrets: inherit
+
+  # The full CI suite on the tagged commit. tests.yml also runs on the tag push by itself, but
+  # that run is independent: only this one feeds the gate below.
+  tests:
+    name: Tests
+    needs: verify
+    permissions:
+      contents: read
+      actions: write
+    uses: ./.github/workflows/tests.yml
+
+  # Every publication below (GitHub release, Docker tags, store builds) needs this job, which
+  # runs even when a dependency failed or was cancelled, and passes only when every required
+  # job concluded `success`. A skipped or missing result is a failure, not a pass. Add any new
+  # required job to `needs`.
+  quality-gate:
+    name: Quality gate
+    runs-on: ubuntu-latest
+    needs: [verify, tests, package]
+    if: always()
+    steps:
+      - name: Require every result to be success
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          echo "${NEEDS}" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          bad="$(echo "${NEEDS}" | jq -r 'to_entries[] | select(.value.result != "success") | "\(.key): \(.value.result)"')"
+          if [ -n "${bad}" ] || [ "$(echo "${NEEDS}" | jq 'length')" -ne 3 ]; then
+            echo "::error::Release blocked, required jobs not successful:"$'\n'"${bad}"
+            exit 1
+          fi
+
+  # The image was built, smoke-tested and staged by package.yml; this only points the public
+  # tags at that exact digest, so what users pull is what was tested.
+  docker-promote:
+    name: Promote Docker image
+    runs-on: ubuntu-latest
+    needs: [verify, package, quality-gate]
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Log in to ghcr.io
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - name: Tag the staged digest
+        env:
+          IMAGE: ${{ needs.package.outputs.docker_image }}
+          DIGEST: ${{ needs.package.outputs.docker_digest }}
+          DOCKER_TAGS: ${{ needs.verify.outputs.prerelease == 'true' && needs.verify.outputs.tag_version || format('{0},latest', needs.verify.outputs.version) }}
+        run: |
+          if [ -z "${IMAGE}" ] || [ -z "${DIGEST}" ]; then
+            echo "::error::package.yml staged no Docker image"
+            exit 1
+          fi
+          args=()
+          IFS=',' read -ra list <<< "${DOCKER_TAGS}"
+          for tag in "${list[@]}"; do
+            tag="$(echo "${tag}" | tr -d '[:space:]')"
+            if [ -n "${tag}" ]; then args+=(-t "${IMAGE}:${tag}"); fi
+          done
+          docker buildx imagetools create "${args[@]}" "${IMAGE}@${DIGEST}"
 
   release:
     name: Publish GitHub release
     runs-on: ubuntu-latest
-    needs: [verify, package]
+    needs: [verify, package, quality-gate]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
@@ -87,15 +190,14 @@ jobs:
           ## Installing
 
           - **AppImage** (Linux, any distro): `chmod +x Drift-*-x86_64.AppImage && ./Drift-*-x86_64.AppImage`
-            (`Drift-*-aarch64.AppImage` on ARM64 machines)
-          - **Windows installer**: run `Drift-Setup-*-x64.exe` (`Drift-Setup-*-arm64.exe` on Windows on ARM)
-          - **Windows portable**: extract `Drift-Portable-*-x64.zip` (or `-arm64.zip`) anywhere and run `drift.exe` from
+          - **Windows installer**: run `Drift-Setup-*-x64.exe`
+          - **Windows portable**: extract `Drift-Portable-*-x64.zip` anywhere and run `drift.exe` from
             the `Drift` folder inside it. Nothing is installed, but settings and addons are still
             stored per-user under `%APPDATA%\Drift`.
           - **macOS**: open `Drift-*-arm64.dmg` (Apple Silicon) or `Drift-*-x86_64.dmg` (Intel) and drag Drift to Applications. The
             app is signed ad-hoc rather than notarised, so the first launch needs right-click →
             Open, or `xattr -dr com.apple.quarantine /Applications/Drift.app`.
-          - **Arch Linux**: `sudo pacman -U drift-*-x86_64.pkg.tar.zst` (Arch Linux ARM: `sudo pacman -U drift-*-aarch64.pkg.tar.zst`)
+          - **Arch Linux**: `sudo pacman -U drift-*-x86_64.pkg.tar.zst`
           - **Flatpak** (`x86_64` and `aarch64` bundles): requires `flatpak` with the Flathub remote added (`flatpak remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo`), then `flatpak install --user Drift-*-<arch>.flatpak`
           - **Android**: install the APK for your ABI (`arm64-v8a` on virtually all phones; `x86_64` for emulators). Sideload with `adb install Drift-*-arm64-v8a.apk`.
 
@@ -121,9 +223,11 @@ jobs:
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
+          PRERELEASE: ${{ needs.verify.outputs.prerelease }}
         run: |
           gh release create "${GITHUB_REF_NAME}" \
             --title "Drift ${GITHUB_REF_NAME}" \
+            --prerelease="${PRERELEASE}" \
             --notes-file notes.md \
             dist/linux-appimage-*/*.AppImage \
             dist/linux-appimage-*/*.AppImage.zsync \
@@ -136,6 +240,7 @@ jobs:
             SHA256SUMS
 
       - name: Update Homebrew Tap
+        if: needs.verify.outputs.prerelease != 'true'
         continue-on-error: true
         env:
           TAP_GITHUB_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
@@ -336,7 +441,10 @@ jobs:
   store-builds:
     name: Dispatch store builds
     runs-on: ubuntu-latest
-    needs: release
+    needs: [verify, release, quality-gate]
+    # Store builds share X.Y.Z and its versionCode with the final release, so an RC in the stores
+    # would block the real one.
+    if: needs.verify.outputs.prerelease != 'true'
     permissions:
       actions: write
     steps:

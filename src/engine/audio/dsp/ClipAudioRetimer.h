@@ -26,9 +26,10 @@ struct ClipAudioBlock
     drift::TimeUs sourceStartUs = 0;
     double tempo = 1.0;
     bool reverse = false;
+    bool preservePitch = true;
 };
 
-// Pitch-preserving retiming of one clip's audio, as a continuous stream.
+// Retiming of one clip's audio, as a continuous stream.
 //
 // The stretcher's output is only 1/tempo of its input *on average* — it emits in bursts a few audio
 // blocks long — so a stateless per-block stretch cannot work: it either starves (dropouts) or grows

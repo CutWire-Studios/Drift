@@ -54,6 +54,12 @@ struct Span
 };
 Span waveformSpan(double clipX, double clipWidth, const Window &window, double maxWidth = 4096.0);
 
+// Where the volume line sits over a clip's waveform area, as a fraction of its height (1 is the
+// top, 0 the bottom): -30 dB and below at the bottom, +6 dB at the top, so unity is about 0.83.
+double volumeLineFraction(double gain);
+// The inverse: a fraction at or below 0 is silence, otherwise a gain of at most 2.
+double volumeFromLineFraction(double fraction);
+
 enum class Zone { None, Body, Hover };
 
 // Where a point lands on a clip. Body is the part a press moves or selects: the clip minus its

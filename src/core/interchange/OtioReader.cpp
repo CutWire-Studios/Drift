@@ -70,7 +70,10 @@ TimeUs parseRationalTime(const QJsonObject &obj, double fallbackRate)
     double rate = obj.value(QStringLiteral("rate")).toDouble();
     if (rate <= 0.0)
         rate = fallbackRate > 0.0 ? fallbackRate : 24.0;
-    return static_cast<TimeUs>(llround((val / rate) * 1000000.0));
+    // A time beyond ~115 days (the KdenliveReader/VegasReader bound) is garbage; llround would
+    // return INT64_MIN for it and the clip sums after it would overflow.
+    const double us = (val / rate) * 1000000.0;
+    return std::abs(us) <= 1e13 ? static_cast<TimeUs>(llround(us)) : 0;
 }
 
 const QStringList &audioExtensions()
@@ -124,44 +127,35 @@ bool isOtioData(const QByteArray &data)
             || text.contains(QLatin1String("Track"), Qt::CaseInsensitive));
 }
 
-std::optional<Project> readProject(const QString &filePath, QString *error, drift::interchange::InterchangeReport *report)
+Expected<Project> readProject(const QString &filePath, drift::interchange::InterchangeReport *report)
 {
     QFile file(filePath);
     if (!file.open(QIODevice::ReadOnly)) {
-        if (error)
-            *error = QObject::tr("Cannot open file: %1").arg(filePath);
-        return std::nullopt;
+        return std::unexpected(QObject::tr("Cannot open file: %1").arg(filePath));
     }
 
     const QByteArray data = file.readAll();
     const QString sourceDir = QFileInfo(filePath).absolutePath();
-    return readProjectData(data, sourceDir, error, report);
+    return readProjectData(data, sourceDir, report);
 }
 
-std::optional<Project> readProjectData(const QByteArray &data, const QString &sourceDir, QString *error,
-                                      drift::interchange::InterchangeReport *report)
+Expected<Project> readProjectData(const QByteArray &data, const QString &sourceDir, drift::interchange::InterchangeReport *report)
 {
     if (data.isEmpty()) {
-        if (error)
-            *error = QObject::tr("File is empty");
-        return std::nullopt;
+        return std::unexpected(QObject::tr("File is empty"));
     }
 
     QJsonParseError parseErr;
     const QJsonDocument doc = QJsonDocument::fromJson(data, &parseErr);
     if (doc.isNull() || !doc.isObject()) {
-        if (error)
-            *error = QObject::tr("Failed to parse OpenTimelineIO JSON: %1").arg(parseErr.errorString());
-        return std::nullopt;
+        return std::unexpected(QObject::tr("Failed to parse OpenTimelineIO JSON: %1").arg(parseErr.errorString()));
     }
 
     const QJsonObject root = doc.object();
     const QString schema = root.value(QStringLiteral("OTIO_SCHEMA")).toString();
     if (!schema.startsWith(QLatin1String("Timeline"), Qt::CaseInsensitive)
         && !schema.startsWith(QLatin1String("Stack"), Qt::CaseInsensitive)) {
-        if (error)
-            *error = QObject::tr("Not an OpenTimelineIO Timeline or Stack (schema: %1)").arg(schema);
-        return std::nullopt;
+        return std::unexpected(QObject::tr("Not an OpenTimelineIO Timeline or Stack (schema: %1)").arg(schema));
     }
 
     using Severity = drift::interchange::InterchangeIssue::Severity;
@@ -179,12 +173,13 @@ std::optional<Project> readProjectData(const QByteArray &data, const QString &so
     if (!projName.isEmpty())
         project.setName(projName);
 
-    // Frame rate detection
+    // Frame rate detection. Same 1-240 range VegasReader accepts; anything else counts as unstated.
+    const auto usableFps = [](double r) { return r >= 1.0 && r <= 240.0; };
     double projectFps = 24.0;
     const QJsonObject globalStart = root.value(QStringLiteral("global_start_time")).toObject();
     if (globalStart.contains(QStringLiteral("rate"))) {
         const double r = globalStart.value(QStringLiteral("rate")).toDouble();
-        if (r > 0.0)
+        if (usableFps(r))
             projectFps = r;
     }
 
@@ -199,19 +194,19 @@ std::optional<Project> readProjectData(const QByteArray &data, const QString &so
                 width = sub.value(QStringLiteral("width")).toInt();
             if (sub.contains(QStringLiteral("height")) && sub.value(QStringLiteral("height")).toInt() > 0)
                 height = sub.value(QStringLiteral("height")).toInt();
-            if (sub.contains(QStringLiteral("rate")) && sub.value(QStringLiteral("rate")).toDouble() > 0.0)
+            if (sub.contains(QStringLiteral("rate")) && usableFps(sub.value(QStringLiteral("rate")).toDouble()))
                 projectFps = sub.value(QStringLiteral("rate")).toDouble();
         }
     }
 
-    bool fpsFound = globalStart.value(QStringLiteral("rate")).toDouble() > 0.0;
+    bool fpsFound = usableFps(globalStart.value(QStringLiteral("rate")).toDouble());
     bool sizeFound = false;
     for (auto it = meta.constBegin(); it != meta.constEnd(); ++it) {
         if (!it.value().isObject())
             continue;
         const QJsonObject sub = it.value().toObject();
         sizeFound = sizeFound || sub.value(QStringLiteral("width")).toInt() > 0;
-        fpsFound = fpsFound || sub.value(QStringLiteral("rate")).toDouble() > 0.0;
+        fpsFound = fpsFound || usableFps(sub.value(QStringLiteral("rate")).toDouble());
     }
     if (!fpsFound)
         note(Severity::Degraded, "format", tr("The file does not state a frame rate; 24 fps was assumed."));

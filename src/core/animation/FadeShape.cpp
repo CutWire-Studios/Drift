@@ -1,42 +1,29 @@
 #include "core/animation/FadeShape.h"
 
+#include "core/animation/AnimationJson.h"
 #include "core/base/Bezier.h"
 
+#include <QDebug>
+#include <QJsonArray>
+#include <QJsonDocument>
 #include <QJsonObject>
 
 #include <algorithm>
 #include <cmath>
+#include <optional>
+#include <variant>
+#include <vector>
 
 namespace drift {
 
 QString fadeCurveToString(FadeCurve curve)
 {
-    switch (curve) {
-    case FadeCurve::Linear:
-        return QStringLiteral("linear");
-    case FadeCurve::Smooth:
-        return QStringLiteral("smooth");
-    case FadeCurve::EqualPower:
-        return QStringLiteral("equalPower");
-    case FadeCurve::Custom:
-        return QStringLiteral("custom");
-    case FadeCurve::Bezier:
-        return QStringLiteral("bezier");
-    }
-    return QStringLiteral("smooth");
+    return json::enumName(curve);
 }
 
 FadeCurve fadeCurveFromString(const QString &curve)
 {
-    if (curve == QStringLiteral("linear"))
-        return FadeCurve::Linear;
-    if (curve == QStringLiteral("equalPower"))
-        return FadeCurve::EqualPower;
-    if (curve == QStringLiteral("custom"))
-        return FadeCurve::Custom;
-    if (curve == QStringLiteral("bezier"))
-        return FadeCurve::Bezier;
-    return FadeCurve::Smooth;
+    return json::enumFromName<FadeCurve>(curve).value_or(FadeCurve::Smooth);
 }
 
 void FadeShape::setPoints(QList<QPointF> points)
@@ -134,52 +121,23 @@ double FadeShape::gainAt(double t) const
     return m_points.last().y();
 }
 
-// A shape with no handles still writes the bare point array every older build expects. Only a
-// shape that has been given handles is promoted to an object, and then only for that one field.
 QJsonValue FadeShape::toJson() const
 {
-    QJsonArray array;
-    for (const QPointF &p : m_points) {
-        array.append(QJsonObject{
-            {QStringLiteral("t"), p.x()},
-            {QStringLiteral("g"), p.y()},
-        });
-    }
-    if (!m_hasHandles)
-        return array;
-
-    return QJsonObject{
-        {QStringLiteral("points"), array},
-        {QStringLiteral("c1"), QJsonArray{m_c1.x(), m_c1.y()}},
-        {QStringLiteral("c2"), QJsonArray{m_c2.x(), m_c2.y()}},
-    };
+    const QJsonDocument doc = QJsonDocument::fromJson(json::write(*this));
+    return doc.isArray() ? QJsonValue(doc.array()) : QJsonValue(doc.object());
 }
 
 FadeShape FadeShape::fromJson(const QJsonValue &value)
 {
-    const QJsonObject obj = value.toObject();
-    const QJsonArray array = value.isArray() ? value.toArray()
-                                             : obj.value(QStringLiteral("points")).toArray();
-
-    QList<QPointF> points;
-    points.reserve(array.size());
-    for (const QJsonValue &entry : array) {
-        const QJsonObject p = entry.toObject();
-        points.append(QPointF(p.value(QStringLiteral("t")).toDouble(),
-                              p.value(QStringLiteral("g")).toDouble()));
+    const QJsonDocument doc = value.isArray() ? QJsonDocument(value.toArray()) : QJsonDocument(value.toObject());
+    const Expected<FadeShape> shape = json::read<FadeShape>(doc.toJson(QJsonDocument::Compact));
+    if (!shape) {
+        qWarning().noquote() << "Ignoring an unreadable fade shape:" << shape.error();
+        FadeShape fallback;
+        fallback.setPoints({});
+        return fallback;
     }
-    FadeShape shape;
-    shape.setPoints(points);
-
-    if (!value.isArray() && obj.contains(QStringLiteral("c1"))) {
-        const QJsonArray c1 = obj.value(QStringLiteral("c1")).toArray();
-        const QJsonArray c2 = obj.value(QStringLiteral("c2")).toArray();
-        if (c1.size() == 2 && c2.size() == 2) {
-            shape.setHandles(QPointF(c1.at(0).toDouble(), c1.at(1).toDouble()),
-                             QPointF(c2.at(0).toDouble(), c2.at(1).toDouble()));
-        }
-    }
-    return shape;
+    return *shape;
 }
 
 // The CSS keywords, which is what people reach for and what the presets in the editor offer.

@@ -9,16 +9,16 @@ PanelFrame {
     id: root
     SearchAnchor {
         searchId: "procedural-console"
-        title: qsTr("Procedural console")
-        keywords: "lua errors print log shader compile output diagnostics"
+        title: qsTr("3D scene console")
+        keywords: "lua errors print log shader compile output diagnostics procedural"
     }
 
     property bool shown: true
     property var liveLines: []
     property string liveKey: ""
 
-    readonly property var clipData: EditorState.selectedClipData
-    readonly property bool hasProcedural: !!clipData && clipData.kind === "procedural" && !!clipData.procedural
+    readonly property clipView clipData: EditorState.selectedClipData
+    readonly property bool hasProcedural: clipData.kind === "procedural"
 
     function levelColor(level) {
         switch (level) {
@@ -31,7 +31,7 @@ PanelFrame {
     }
 
     function pollLive() {
-        if (!hasProcedural || !clipData.id) {
+        if (!hasProcedural || clipData.id === "") {
             applyLive([])
             return
         }
@@ -71,6 +71,34 @@ PanelFrame {
 
     onClipDataChanged: pollLive()
 
+    // A line of the Apply output or of the live evaluation; one that names a node's Lua selects it.
+    component ConsoleLine: TextEdit {
+        id: line
+        property string level: ""
+        readonly property string node: level === "error" ? SceneGraph.nodeForErrorLine(text) : ""
+
+        padding: Theme.spacingXs
+        leftPadding: Theme.spacingMd
+        rightPadding: node.length > 0 ? Theme.controlHeightSm + Theme.spacingSm : Theme.spacingXs
+        readOnly: true
+        selectByMouse: true
+        wrapMode: TextEdit.Wrap
+        textFormat: TextEdit.PlainText
+        color: root.levelColor(level)
+        font.family: Theme.monoFontFamily
+        font.pixelSize: Theme.fontSizeXs
+
+        IconButton {
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            visible: line.node.length > 0
+            glyph: Theme.icons.link
+            buttonSize: Theme.controlHeightSm
+            tooltip: qsTr("Select the node")
+            onClicked: SceneGraph.select(line.node, false)
+        }
+    }
+
     AssetsPanelHeader {
         id: header
         width: parent.width
@@ -100,19 +128,11 @@ PanelFrame {
         ScrollBar.vertical: AppScrollBar { }
         onCountChanged: Qt.callLater(positionViewAtEnd)
 
-        delegate: TextEdit {
-            required property var modelData
+        delegate: ConsoleLine {
+            required property proceduralConsoleLine modelData
             width: output.width
-            padding: Theme.spacingXs
-            leftPadding: Theme.spacingMd
-            readOnly: true
-            selectByMouse: true
-            wrapMode: TextEdit.Wrap
-            textFormat: TextEdit.PlainText
             text: modelData.text
-            color: root.levelColor(modelData.level)
-            font.family: Theme.monoFontFamily
-            font.pixelSize: Theme.fontSizeXs
+            level: modelData.level
         }
 
         Text {
@@ -166,19 +186,11 @@ PanelFrame {
             boundsBehavior: Flickable.StopAtBounds
             ScrollBar.vertical: AppScrollBar { }
 
-            delegate: TextEdit {
+            delegate: ConsoleLine {
                 required property var modelData
                 width: liveList.width
-                padding: Theme.spacingXs
-                leftPadding: Theme.spacingMd
-                readOnly: true
-                selectByMouse: true
-                wrapMode: TextEdit.Wrap
-                textFormat: TextEdit.PlainText
                 text: modelData.text
-                color: root.levelColor(modelData.level)
-                font.family: Theme.monoFontFamily
-                font.pixelSize: Theme.fontSizeXs
+                level: modelData.level
             }
 
             Text {

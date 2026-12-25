@@ -35,8 +35,8 @@ Canvas {
     // lane is hidden too, which meant dropping a long clip paid for the whole
     // mix with nothing on screen to show for it.
     property var peaks: {
-        void EditorState.tracksRevision
-        void lane.waveformRevision
+        Reactive.dependsOn(EditorState.tracksRevision)
+        Reactive.dependsOn(lane.waveformRevision)
         return (lane.visible && waveDuration > 0)
             ? EditorState.subtitleWaveformColumns(waveStart, waveDuration, peakCount,
                                                   Math.max(1, Math.floor(width)))

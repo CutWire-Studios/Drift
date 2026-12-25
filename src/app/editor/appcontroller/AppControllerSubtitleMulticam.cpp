@@ -1,4 +1,5 @@
 #include "app/editor/appcontroller/AppControllerInternal.h"
+#include "core/text/TextPresetStore.h"
 #include "engine/decode/probe/MediaProbe.h"
 #include "engine/compositor/ScriptedText.h"
 #include "core/text/TextScriptPresets.h"
@@ -40,15 +41,19 @@ void AppController::addTextClip(const QString &text, double atSeconds, const QSt
     const drift::Project before = m_project;
     const bool requestedFits = requestedTrack >= 0 && requestedTrack < m_project.tracks().size()
                                && m_project.tracks().at(requestedTrack).allowsClipType(drift::ClipType::Text);
+    // A free lane, like add_shape takes: ensureTrackForClipType returns the topmost text lane
+    // whether or not anything already sits at this time, so a second title at the same moment was
+    // pushed along the lane instead, silently landing at a later time than asked for.
+    const drift::TimeUs wantUs = atSeconds < 0.0 ? m_playheadUs : drift::secondsToUs(atSeconds);
     const int trackIndex = requestedFits
         ? requestedTrack
-        : drift::ensureTrackForClipType(m_project, drift::ClipType::Text, true);
+        : drift::ensureFreeTrackForClipType(m_project, drift::ClipType::Text, wantUs,
+                                            drift::kTextClipDurationUs, true);
     if (trackIndex < 0)
         return;
 
     drift::Track &track = m_project.tracks()[trackIndex];
-    const drift::TimeUs startSeconds = atSeconds < 0.0 ? m_playheadUs : drift::secondsToUs(atSeconds);
-    const drift::TimeUs start = drift::resolveClipStart(m_project, track, -1, startSeconds,
+    const drift::TimeUs start = drift::resolveClipStart(m_project, track, -1, wantUs,
                                                         drift::kTextClipDurationUs, m_snapEnabled, m_playheadUs);
 
     drift::Clip clip;
@@ -60,19 +65,30 @@ void AppController::addTextClip(const QString &text, double atSeconds, const QSt
     clip.timelineDuration = drift::kTextClipDurationUs;
     clip.srcIn = 0;
     clip.srcOut = drift::kTextClipDurationUs;
+    QList<drift::TextPresetEffect> styleEffects;
     if (!presetId.isEmpty()) {
-        if (const std::optional<drift::TextStyle> preset = drift::textStyleForPresetId(presetId)) {
-            clip.textStyle = *preset;
+        if (const std::optional<drift::TextPreset> preset = drift::textPresetForId(presetId)) {
+            clip.textStyle = preset->style;
+            lightNewSolidText(clip, false);
             clip.textStyle.packId = presetId;
+            clip.textStyle.presetStyleFingerprint = drift::textPresetStyleFingerprint(clip.textStyle);
+            styleEffects = preset->effects;
         }
     }
     applyDefaultVisualLayout(clip, m_project.width(), m_project.height());
 
     track.clips.append(clip);
-    const int newClipIndex = track.clips.size() - 1;
+    int clipTrack = trackIndex;
+    int newClipIndex = track.clips.size() - 1;
+    QStringList missingStyleEffects;
+    if (!styleEffects.isEmpty()) {
+        missingStyleEffects = replaceStyleEffects(clip.id, styleEffects);
+        findClipById(m_project, clip.id, &clipTrack, &newClipIndex);
+    }
     pushProjectEdit(before, tr("Text clip added"));
     finishEdit(tr("Text clip added"));
-    selectClip(trackIndex, newClipIndex);
+    warnMissingStyleEffects(missingStyleEffects);
+    selectClip(clipTrack, newClipIndex);
 
     if (placeholder) {
         // resolveClipStart pushes the clip past anything already occupying the
@@ -80,7 +96,7 @@ void AppController::addTextClip(const QString &text, double atSeconds, const QSt
         // edit) a clip that spans the current time.
         if (m_playheadUs < start || m_playheadUs >= start + drift::kTextClipDurationUs)
             setPlayheadSeconds(drift::usToSeconds(start));
-        emit inlineTextEditRequested(trackIndex, newClipIndex);
+        emit inlineTextEditRequested(clipTrack, newClipIndex);
     }
 }
 
@@ -101,32 +117,30 @@ bool AppController::setTextScript(int trackIndex, int clipIndex, const QString &
     return true;
 }
 
-QVariantMap AppController::textScriptStatus(int trackIndex, int clipIndex) const
+drift::TextScriptStatusView AppController::textScriptStatus(int trackIndex, int clipIndex) const
 {
     if (!isValidClipIndex(trackIndex, clipIndex))
         return {};
     const drift::Clip &clip = m_project.tracks().at(trackIndex).clips.at(clipIndex);
     if (clip.type != drift::ClipType::Text)
         return {};
-    QVariantMap out{{QStringLiteral("script"), clip.textScript}, {QStringLiteral("text"), QString()},
-                    {QStringLiteral("error"), QString()}};
+    drift::TextScriptStatusView out;
+    out.valid = true;
+    out.script = clip.textScript;
     if (clip.textScript.isEmpty())
         return out;
     const bool inside = m_playheadUs >= clip.timelineStart && m_playheadUs < clip.timelineStart + clip.timelineDuration;
     const drift::ScriptedText result = drift::scriptedTextAt(m_project, clip, inside ? m_playheadUs : clip.timelineStart);
-    out.insert(QStringLiteral("text"), result.text);
-    out.insert(QStringLiteral("error"), result.error);
+    out.text = result.text;
+    out.error = result.error;
     return out;
 }
 
-QVariantList AppController::textScriptPresets() const
+QList<drift::TextScriptPresetView> AppController::textScriptPresets() const
 {
-    QVariantList out;
-    for (const drift::TextScriptPreset &preset : drift::textScriptPresets()) {
-        out.append(QVariantMap{{QStringLiteral("id"), preset.id},
-                               {QStringLiteral("label"), preset.label},
-                               {QStringLiteral("script"), preset.script}});
-    }
+    QList<drift::TextScriptPresetView> out;
+    for (const drift::TextScriptPreset &preset : drift::textScriptPresets())
+        out.append({preset.id, preset.label, preset.script});
     return out;
 }
 
@@ -190,9 +204,9 @@ bool AppController::importSubtitleFile(const QUrl &url, double atSeconds)
     }
 
     QList<drift::SubtitleCue> cues;
-    QString error;
-    if (!(isVttPath(path) ? drift::parseVttFile(path, &cues, &error)
-                              : drift::parseSrtFile(path, &cues, &error))) {
+    const auto parsed = isVttPath(path) ? drift::parseVttFile(path, &cues) : drift::parseSrtFile(path, &cues);
+    if (!parsed) {
+        const QString &error = parsed.error();
         setLastMessage(error.isEmpty() ? tr("Could not read subtitle file") : error, QStringLiteral("error"));
         return false;
     }
@@ -254,9 +268,9 @@ bool AppController::importSubtitleFileIntoClip(int trackIndex, int clipIndex, co
     }
 
     QList<drift::SubtitleCue> cues;
-    QString error;
-    if (!(isVttPath(path) ? drift::parseVttFile(path, &cues, &error)
-                              : drift::parseSrtFile(path, &cues, &error))) {
+    const auto parsed = isVttPath(path) ? drift::parseVttFile(path, &cues) : drift::parseSrtFile(path, &cues);
+    if (!parsed) {
+        const QString &error = parsed.error();
         setLastMessage(error.isEmpty() ? tr("Could not read subtitle file") : error, QStringLiteral("error"));
         return false;
     }
@@ -308,9 +322,9 @@ bool AppController::exportSubtitleFile(int trackIndex, int clipIndex, const QUrl
         }
     }
 
-    QString error;
-    if (!(isVttPath(path) ? drift::writeVttFile(path, cues, &error)
-                         : drift::writeSrtFile(path, cues, &error))) {
+    const auto written = isVttPath(path) ? drift::writeVttFile(path, cues) : drift::writeSrtFile(path, cues);
+    if (!written) {
+        const QString &error = written.error();
         setLastMessage(error.isEmpty() ? tr("Could not write subtitle file") : error, QStringLiteral("error"));
         return false;
     }
@@ -325,17 +339,13 @@ void AppController::cancelSubtitleGeneration()
         m_subtitleGenCancel.storeRelaxed(1);
 }
 
-QVariantList AppController::whisperLanguages()
+QList<drift::WhisperLanguageView> AppController::whisperLanguages()
 {
-    QVariantList out;
-    QVariantMap autoRow;
-    autoRow.insert(QStringLiteral("code"), QString());
-    autoRow.insert(QStringLiteral("label"), tr("Auto-detect"));
-    out.append(autoRow);
-
-    const QVariantList langs = drift::WhisperTranscriber::instance().supportedLanguages();
-    for (const QVariant &row : langs)
-        out.append(row);
+    QList<drift::WhisperLanguageView> out{{QString(), tr("Auto-detect")}};
+    for (const QVariant &row : drift::WhisperTranscriber::instance().supportedLanguages()) {
+        const QVariantMap language = row.toMap();
+        out.append({language.value(QStringLiteral("code")).toString(), language.value(QStringLiteral("label")).toString()});
+    }
     return out;
 }
 
@@ -349,19 +359,21 @@ void AppController::generateSubtitlesForClip(int trackIndex, int clipIndex, cons
         setLastMessage(tr("Select a video or audio clip to create captions"), QStringLiteral("warning"));
         return;
     }
+    m_generateEmphasis = m_generateEmoji = false;
     generateSubtitlesForSources({subtitleSourceFromClip(clip)}, language, maxWordsPerCue);
 }
 
-bool AppController::generateSubtitlesForSelection(const QString &language, int maxWordsPerCue)
+bool AppController::generateSubtitlesForSelection(const QString &language, int maxWordsPerCue, bool emphasis,
+                                                  bool emoji)
 {
     QList<QPair<int, int>> pairs = m_selection;
     if (pairs.isEmpty() && m_selectedTrack >= 0 && m_selectedClip >= 0)
         pairs.append(qMakePair(m_selectedTrack, m_selectedClip));
-    return generateSubtitlesForClips(pairs, language, maxWordsPerCue);
+    return generateSubtitlesForClips(pairs, language, maxWordsPerCue, emphasis, emoji);
 }
 
 bool AppController::generateSubtitlesForClips(const QList<QPair<int, int>> &pairs, const QString &language,
-                                              int maxWordsPerCue)
+                                              int maxWordsPerCue, bool emphasis, bool emoji)
 {
     // Selecting a clip pulls in its linked A/V partner, which carries the same speech over the
     // same span. Keep one per link, the audio side when there is one, since that is what plays.
@@ -390,6 +402,8 @@ bool AppController::generateSubtitlesForClips(const QList<QPair<int, int>> &pair
     QList<SubtitleSource> sources;
     for (const drift::Clip &clip : clips)
         sources.append(subtitleSourceFromClip(clip));
+    m_generateEmphasis = emphasis;
+    m_generateEmoji = emoji;
     return generateSubtitlesForSources(sources, language, maxWordsPerCue);
 }
 
@@ -426,6 +440,7 @@ bool AppController::generateSubtitlesForRange(int trackIndex, double startSec, d
         setLastMessage(tr("No video or audio clips in that range"), QStringLiteral("warning"));
         return false;
     }
+    m_generateEmphasis = m_generateEmoji = false;
     return generateSubtitlesForSources(sources, language, maxWordsPerCue);
 }
 
@@ -457,6 +472,14 @@ std::optional<QList<drift::SubtitleCue>> AppController::cuesFromStoredTranscript
             m.endUs = offset + qBound<drift::TimeUs>(0, drift::secondsToUs(tlEnd), source.timelineDuration);
             m.text = cue.text;
             m.source = source.assetId.isEmpty() ? source.path : source.assetId;
+            if (!source.reverse) {
+                for (drift::CueWord w : cue.words) {
+                    w.startUs = std::llround(w.startUs / speed);
+                    w.endUs = std::llround(w.endUs / speed);
+                    m.words.append(w);
+                }
+                drift::clampCueWords(m);
+            }
             if (m.endUs > m.startUs)
                 mapped.append(m);
         }
@@ -665,7 +688,7 @@ bool AppController::generateSubtitlesForSources(QList<SubtitleSource> sources, c
 
         setProgress(0.96, tr("Building caption track…"));
 
-        auto sampleToUs = [rate](size_t sample) {
+        auto sampleToUs = [](size_t sample) {
             return static_cast<drift::TimeUs>((static_cast<int64_t>(sample) * drift::kUsPerSecond) / rate);
         };
 
@@ -896,20 +919,15 @@ void AppController::endMulticamSession()
     emit multicamFramesChanged();
 }
 
-QVariantList AppController::multicamAngles() const
+QList<MulticamAngleView> AppController::multicamAngles() const
 {
-    QVariantList out;
+    QList<MulticamAngleView> out;
     out.reserve(m_multicamSnaps.size());
     const int active = multicamActiveAngle();
     for (int i = 0; i < m_multicamSnaps.size(); ++i) {
         const MulticamAngleSnap &snap = m_multicamSnaps.at(i);
-        out.append(QVariantMap{
-            {QStringLiteral("trackIndex"), snap.trackIndex},
-            {QStringLiteral("label"), tr("Angle %1").arg(i + 1)},
-            {QStringLiteral("clipName"), snap.original.name},
-            {QStringLiteral("hasClip"), snap.original.containsTime(m_playheadUs)},
-            {QStringLiteral("active"), i == active},
-        });
+        out.append({snap.trackIndex, tr("Angle %1").arg(i + 1), snap.original.name,
+                    snap.original.containsTime(m_playheadUs), i == active});
     }
     return out;
 }
@@ -933,9 +951,9 @@ int AppController::multicamActiveAngle() const
                                   m_playheadUs, 0);
 }
 
-QVariantList AppController::multicamProgramClips() const
+QList<MulticamProgramClip> AppController::multicamProgramClips() const
 {
-    QVariantList out;
+    QList<MulticamProgramClip> out;
     if (m_multicamSnaps.isEmpty())
         return out;
     const QList<drift::MulticamInterval> intervals =
@@ -944,12 +962,8 @@ QVariantList AppController::multicamProgramClips() const
         QString name;
         if (interval.angle >= 0 && interval.angle < m_multicamSnaps.size())
             name = m_multicamSnaps.at(interval.angle).original.name;
-        out.append(QVariantMap{
-            {QStringLiteral("start"), drift::usToSeconds(interval.startUs)},
-            {QStringLiteral("duration"), drift::usToSeconds(interval.endUs - interval.startUs)},
-            {QStringLiteral("name"), name},
-            {QStringLiteral("angle"), interval.angle},
-        });
+        out.append({drift::usToSeconds(interval.startUs), drift::usToSeconds(interval.endUs - interval.startUs),
+                    name, interval.angle});
     }
     return out;
 }
@@ -1079,7 +1093,7 @@ bool AppController::multicamCanSetUp() const
 
     int cameras = 0;
     for (int i = 0; i < m_assetLibrary->count(); ++i) {
-        if (m_assetLibrary->assetAt(i).value(QStringLiteral("kind")).toString()
+        if (m_assetLibrary->assetAt(i).kind
             == QStringLiteral("video")) {
             ++cameras;
         }
@@ -1094,7 +1108,7 @@ void AppController::setUpMulticamFromAssets()
 
     QList<int> cameras;
     for (int i = 0; i < m_assetLibrary->count(); ++i) {
-        if (m_assetLibrary->assetAt(i).value(QStringLiteral("kind")).toString()
+        if (m_assetLibrary->assetAt(i).kind
             == QStringLiteral("video")) {
             cameras.append(i);
         }
@@ -1111,15 +1125,15 @@ void AppController::setUpMulticamFromAssets()
     QList<QPair<int, int>> added;
     for (int n = 0; n < cameras.size(); ++n) {
         const int assetIndex = cameras.at(n);
-        const QVariantMap asset = m_assetLibrary->assetAt(assetIndex);
+        const drift::AssetView asset = m_assetLibrary->assetAt(assetIndex);
         m_assetLibrary->ensureMedia(assetIndex);
 
         drift::Clip clip;
         clip.id = newClipId();
         clip.assetId = m_assetLibrary->assetIdAt(assetIndex);
         clip.type = drift::ClipType::Video;
-        clip.name = asset.value(QStringLiteral("name")).toString();
-        clip.path = asset.value(QStringLiteral("path")).toString();
+        clip.name = asset.name;
+        clip.path = asset.path;
         clip.thumbnailPath = m_assetLibrary->thumbnailAt(assetIndex);
         clip.filmstripPath = m_assetLibrary->filmstripAt(assetIndex);
         clip.timelineStart = 0;

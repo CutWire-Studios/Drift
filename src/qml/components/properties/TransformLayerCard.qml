@@ -6,19 +6,19 @@ import Drift
 Column {
     id: root
 
-    property var clipData: ({})
+    property clipView clipData
     property int revision: 0
 
     readonly property int layerTrack: EditorState.selectedTrack
-    readonly property var tracks: EditorState.tracks
-    readonly property var options: {
-        void revision
-        void tracks
+    readonly property list<trackView> tracks: EditorState.tracks
+    readonly property list<transformSpanOption> options: {
+        Reactive.dependsOn(revision)
+        Reactive.dependsOn(tracks)
         return layerTrack >= 0 ? EditorState.transformSpanOptions(layerTrack) : []
     }
     readonly property var liveChildren: {
-        void revision
-        void EditorState.playheadSeconds
+        Reactive.dependsOn(revision)
+        Reactive.dependsOn(EditorState.playheadSeconds)
         const out = []
         const covered = layerTrack >= 0 ? EditorState.transformLayerCoveredClips(layerTrack, EditorState.selectedClip) : []
         const t = EditorState.playheadSeconds
@@ -35,6 +35,7 @@ Column {
 
     function trackTypeLabel(track) {
         if (track.isTransformLayer) return qsTr("Transform")
+        if (track.isLightLayer) return qsTr("Light")
         switch (track.type) {
         case "audio": return qsTr("Audio")
         case "text": return qsTr("Text")

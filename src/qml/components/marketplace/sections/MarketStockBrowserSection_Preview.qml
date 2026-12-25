@@ -32,6 +32,6 @@ Item {
     MarketStockBrowserSection {
         anchors.fill: parent
         host: mockHost
-        section: ({ id: "stock", type: "stock-browser", source: { id: "none", provider: "" } })
+        section: ({ id: "stock", type: "stock-browser", source: { id: "stock.music", provider: "" } })
     }
 }

@@ -10,13 +10,10 @@ AndroidSubPage {
 
     readonly property var client: SurfaceHub.remoteClient
     readonly property bool connected: client !== null && client.state === "connected"
-    readonly property var values: client ? client.values : ({})
-
     title: qsTr("Remote")
 
     function value(control, fallback) {
-        const v = page.values[control]
-        return v === undefined ? fallback : v
+        return client ? client.valueOr(control, fallback) : fallback
     }
 
     Flickable {

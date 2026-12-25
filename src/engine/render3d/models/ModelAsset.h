@@ -8,6 +8,7 @@
 #include <QVector3D>
 #include <QVector4D>
 
+#include <array>
 #include <cstdint>
 #include <memory>
 
@@ -25,6 +26,11 @@ struct ModelMaterial
     int baseColorTexture = -1; // index into ModelAsset::images, or -1
     float metallicFactor = 1.f;
     float roughnessFactor = 1.f;
+    // Indices into ModelAsset::images, or -1. The model renderers read none of these.
+    int normalTexture = -1;
+    int metallicRoughnessTexture = -1;
+    int occlusionTexture = -1;
+    int emissiveTexture = -1;
     QVector3D emissiveFactor{0.f, 0.f, 0.f};
     AlphaMode alphaMode = AlphaMode::Opaque;
     float alphaCutoff = 0.5f;
@@ -40,6 +46,7 @@ struct ModelPrimitive
     int indexCount = 0;
     int material = 0;
     int node = -1; // rig only: the node this primitive is instanced under
+    bool hasNormals = true; // baked list only; false when every normal is the +Z placeholder
 };
 
 // --- Rig: the unbaked scene for animated files -------------------------------------------------
@@ -95,6 +102,13 @@ struct ModelAnimation
     double durationSec = 0.0;
 };
 
+// The vertices one palette row moves, before it moves them.
+struct ModelRowBounds
+{
+    int row = 0;
+    std::array<float, 6> bounds; // min then max
+};
+
 struct ModelRig
 {
     QList<ModelNode> nodes;
@@ -115,7 +129,10 @@ struct ModelRig
     QVector3D restAabbMin{-0.5f, -0.5f, -0.5f};
     QVector3D restAabbMax{0.5f, 0.5f, 0.5f};
 
-    int vertexCount() const { return vertices.size() / 16; }
+    // One entry per row some vertex has a weight on. posedModelBounds makes the bounds of a pose of them.
+    QVector<ModelRowBounds> rowBounds;
+
+    int vertexCount() const { return static_cast<int>(vertices.size() / 16); }
 };
 
 inline constexpr int kRigVertStride = 16;
@@ -150,7 +167,7 @@ struct ModelAsset
     // message in the negative-cache warning via loadModelAssetCached's last-warn channel.
     QString warning;
 
-    int vertexCount() const { return vertices.size() / 8; }
+    int vertexCount() const { return static_cast<int>(vertices.size() / 8); }
 };
 
 // Soft caps. Enforced before cgltf_parse (file size) and after unpack (vertex count) so a hostile
@@ -173,7 +190,7 @@ std::shared_ptr<const ModelAsset> loadModelAsset(const QString &path, QString *w
 std::shared_ptr<const ModelAsset> loadModelAssetCached(const QString &path);
 
 // Warning recorded for the most recent failed (or warned) load of `path`. Empty when the last
-// successful load of that path had no notes. Used by effectToMap to surface Draco / missing-file
+// successful load of that path had no notes. Used by paramSpecToRow to surface Draco / missing-file
 // messages in the inspector without re-parsing.
 QString modelAssetWarning(const QString &path);
 

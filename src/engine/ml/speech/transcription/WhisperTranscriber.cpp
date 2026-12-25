@@ -1,6 +1,7 @@
 #include "engine/ml/speech/transcription/WhisperTranscriber.h"
 
 #include "engine/ml/speech/transcription/WhisperTokenizer.h"
+#include "core/base/Json.h"
 #include "engine/addons/PackageSearchPaths.h"
 #include "engine/ml/runtime/OrtRuntime.h"
 #include "core/base/Time.h"
@@ -10,9 +11,6 @@
 #include <QDir>
 #include <QFile>
 #include <QHash>
-#include <QJsonArray>
-#include <QJsonDocument>
-#include <QJsonObject>
 #include <QLocale>
 #include <QRegularExpression>
 #include <QThread>
@@ -35,6 +33,13 @@ extern "C" {
 #include <vector>
 
 namespace drift {
+
+struct WhisperGenerationConfig
+{
+    QMap<QString, int> lang_to_id;
+    std::vector<int> suppress_tokens;
+    std::vector<int> begin_suppress_tokens;
+};
 
 namespace {
 
@@ -94,24 +99,24 @@ std::vector<std::vector<float>> buildMelFilters()
     std::vector<double> filterFreqs(kNMel + 2);
     const double melMin = hertzToMel(0.0);
     const double melMax = hertzToMel(8000.0);
-    for (int i = 0; i < kNMel + 2; ++i) {
-        const double mel = melMin + (melMax - melMin) * i / (kNMel + 1);
+    for (size_t i = 0; i < kNMel + 2; ++i) {
+        const double mel = melMin + (melMax - melMin) * static_cast<double>(i) / (kNMel + 1);
         filterFreqs[i] = melToHertz(mel);
     }
 
     std::vector<double> fftFreqs(kNBins);
-    for (int k = 0; k < kNBins; ++k)
+    for (size_t k = 0; k < kNBins; ++k)
         fftFreqs[k] = static_cast<double>(k) * (kSampleRate / 2.0) / (kNBins - 1);
 
     std::vector<std::vector<float>> filters(kNMel, std::vector<float>(kNBins, 0.0f));
-    for (int m = 0; m < kNMel; ++m) {
+    for (size_t m = 0; m < kNMel; ++m) {
         const double left = filterFreqs[m];
         const double center = filterFreqs[m + 1];
         const double right = filterFreqs[m + 2];
         const double leftDiff = center - left;
         const double rightDiff = right - center;
         const double enorm = 2.0 / (right - left); // slaney norm
-        for (int k = 0; k < kNBins; ++k) {
+        for (size_t k = 0; k < kNBins; ++k) {
             const double down = (fftFreqs[k] - left) / leftDiff;
             const double up = (right - fftFreqs[k]) / rightDiff;
             const double v = std::min(down, up);
@@ -307,7 +312,7 @@ int WhisperTranscriber::Impl::sampleToken(const float *logits, const std::vector
     constexpr float kNegInf = -std::numeric_limits<float>::infinity();
 
     for (int v = 0; v < kVocab; ++v) {
-        if (suppressMask[v])
+        if (suppressMask[static_cast<size_t>(v)])
             scores[static_cast<size_t>(v)] = kNegInf;
     }
 
@@ -429,7 +434,6 @@ std::vector<int> WhisperTranscriber::Impl::decodeWindow(
         std::unordered_map<std::string, Ort::Value> pastKV;
         std::vector<int> generated;
         int minTimestamp = kTimestampBegin;
-        bool firstStep = true;
         int nextToken = kEosToken;
         int repeatCount = 0;
         int lastTextToken = -1;
@@ -450,8 +454,7 @@ std::vector<int> WhisperTranscriber::Impl::decodeWindow(
             const float *logits = outs[0].GetTensorMutableData<float>();
             const int last = static_cast<int>(prompt.size()) - 1;
             nextToken = sampleToken(logits + static_cast<size_t>(last) * kVocab, generated,
-                                    minTimestamp, firstStep, temperature);
-            firstStep = false;
+                                    minTimestamp, true, temperature);
 
             for (size_t i = 1; i < decOutNames.size(); ++i)
                 pastKV.emplace(presentToPast(decOutNames[i]), std::move(outs[i]));
@@ -498,9 +501,9 @@ std::vector<int> WhisperTranscriber::Impl::decodeWindow(
             for (const std::string &name : decpInNames) {
                 inN.push_back(name.c_str());
                 if (name == "input_ids")
-                    ins.push_back(std::move(idTensor));
+                    ins.push_back(std::move(idTensor)); // NOLINT(bugprone-use-after-move): input names are unique, moved once
                 else if (name == "cache_position")
-                    ins.push_back(std::move(cacheTensor));
+                    ins.push_back(std::move(cacheTensor)); // NOLINT(bugprone-use-after-move): input names are unique, moved once
                 else
                     ins.push_back(floatView(pastKV.at(name), ort::cpuMemory()));
             }
@@ -578,14 +581,16 @@ bool WhisperTranscriber::Impl::ensureLanguageMap()
     if (!gc.open(QIODevice::ReadOnly))
         return false;
 
-    const QJsonObject obj = QJsonDocument::fromJson(gc.readAll()).object();
-    const QJsonObject langs = obj.value(QStringLiteral("lang_to_id")).toObject();
+    const auto config = json::readTolerant<WhisperGenerationConfig>(gc.readAll());
+    if (!config)
+        return false;
+    const QMap<QString, int> &langs = config->lang_to_id;
     languageByCode.clear();
     languageTokenIds.clear();
     languageByCode.reserve(langs.size());
     languageTokenIds.reserve(static_cast<size_t>(langs.size()));
     for (auto it = langs.constBegin(); it != langs.constEnd(); ++it) {
-        const int id = it.value().toInt(-1);
+        const int id = it.value();
         if (id < 0)
             continue;
         const QString code = languageCodeFromTokenName(it.key());
@@ -609,8 +614,10 @@ bool WhisperTranscriber::Impl::ensureLoaded()
                                "or set DRIFT_WHISPER_MODEL_DIR.");
         return false;
     }
-    if (!ort::ensureLoaded(&error))
+    if (const auto rt = ort::ensureLoaded(); !rt) {
+        error = rt.error();
         return false;
+    }
 
     try {
         Ort::Env &ortEnv = ort::env();
@@ -650,14 +657,16 @@ bool WhisperTranscriber::Impl::ensureLoaded()
     suppressMask[kNoTimestampsToken] = 1; // always emit timestamps
     QFile gc(QDir(modelDir).filePath(QStringLiteral("generation_config.json")));
     if (gc.open(QIODevice::ReadOnly)) {
-        const QJsonObject obj = QJsonDocument::fromJson(gc.readAll()).object();
-        for (const QJsonValue v : obj.value(QStringLiteral("suppress_tokens")).toArray()) {
-            const int t = v.toInt(-1);
-            if (t >= 0 && t < kVocab)
-                suppressMask[t] = 1;
+        const auto config = json::readTolerant<WhisperGenerationConfig>(gc.readAll());
+        if (!config) {
+            error = QStringLiteral("Cannot read generation_config.json: %1").arg(config.error());
+            return false;
         }
-        for (const QJsonValue v : obj.value(QStringLiteral("begin_suppress_tokens")).toArray()) {
-            const int t = v.toInt(-1);
+        for (const int t : config->suppress_tokens) {
+            if (t >= 0 && t < kVocab)
+                suppressMask[static_cast<size_t>(t)] = 1;
+        }
+        for (const int t : config->begin_suppress_tokens) {
             if (t >= 0 && t < kVocab)
                 beginSuppress.push_back(t);
         }
@@ -669,8 +678,8 @@ bool WhisperTranscriber::Impl::ensureLoaded()
 
     melFilters = buildMelFilters();
     hann.resize(kNFft);
-    for (int n = 0; n < kNFft; ++n)
-        hann[n] = 0.5f * (1.0f - std::cos(2.0 * M_PI * n / kNFft)); // periodic Hann
+    for (size_t n = 0; n < kNFft; ++n)
+        hann[n] = static_cast<float>(0.5f * (1.0f - std::cos(2.0 * M_PI * static_cast<double>(n) / kNFft))); // periodic Hann
 
     float scale = 1.0f;
     fftIn = static_cast<float *>(av_malloc(sizeof(float) * kNFft));
@@ -690,12 +699,12 @@ std::vector<float> WhisperTranscriber::Impl::logMel(const float *pcm, int count)
     std::vector<float> padded(kChunkSamples + kNFft, 0.0f);
     const int n = std::min(count, kChunkSamples);
     for (int i = 0; i < n; ++i)
-        padded[pad + i] = pcm[i];
+        padded[static_cast<size_t>(pad + i)] = pcm[i];
     // Reflect padding (numpy 'reflect', edge sample not repeated).
     for (int k = 1; k <= pad && k < n; ++k)
-        padded[pad - k] = pcm[k];
+        padded[static_cast<size_t>(pad - k)] = pcm[k];
     for (int k = 1; k <= pad && k < n; ++k)
-        padded[pad + n - 1 + k] = pcm[n - 1 - k];
+        padded[static_cast<size_t>(pad + n - 1 + k)] = pcm[n - 1 - k];
 
     auto *cout = static_cast<float *>(fftOut); // interleaved re,im
     std::vector<float> mel(kNMel * kNFrames, 0.0f);
@@ -704,19 +713,19 @@ std::vector<float> WhisperTranscriber::Impl::logMel(const float *pcm, int count)
     for (int t = 0; t < kNFrames; ++t) {
         const int start = t * kHop;
         for (int i = 0; i < kNFft; ++i)
-            fftIn[i] = padded[start + i] * hann[i];
+            fftIn[i] = padded[static_cast<size_t>(start + i)] * hann[static_cast<size_t>(i)];
         txFn(tx, cout, fftIn, sizeof(float));
 
-        for (int m = 0; m < kNMel; ++m) {
+        for (size_t m = 0; m < kNMel; ++m) {
             const std::vector<float> &fil = melFilters[m];
             float acc = 0.0f;
-            for (int k = 0; k < kNBins; ++k) {
+            for (size_t k = 0; k < kNBins; ++k) {
                 const float re = cout[2 * k];
                 const float im = cout[2 * k + 1];
                 acc += fil[k] * (re * re + im * im);
             }
             float v = std::log10(std::max(acc, 1e-10f));
-            mel[m * kNFrames + t] = v;
+            mel[m * kNFrames + static_cast<size_t>(t)] = v;
             logMax = std::max(logMax, v);
         }
     }

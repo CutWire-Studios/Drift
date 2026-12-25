@@ -23,8 +23,8 @@ Canvas {
     readonly property color wave: Theme.c.subtitleLane.waveform
     property int waveformRevision: 0
     property var peaks: {
-        void EditorState.tracksRevision
-        void waveformRevision
+        Reactive.dependsOn(EditorState.tracksRevision)
+        Reactive.dependsOn(waveformRevision)
         return (visible && waveDuration > 0)
             ? EditorState.subtitleWaveformColumns(waveStart, waveDuration, peakCount,
                                                   Math.max(1, Math.floor(width)))

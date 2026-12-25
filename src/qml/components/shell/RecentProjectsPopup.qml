@@ -234,7 +234,7 @@ Popup {
 
         RecentProjectsActionRow {
             popup: root
-            glyph: Theme.icons.package
+            glyph: Theme.icons.packageIcon
             text: qsTr("Save with media…")
             onTriggered: root.packageRequested()
         }

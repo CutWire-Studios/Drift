@@ -59,7 +59,7 @@ Item {
         if (root.arg("phone-stickers", "") !== "")
             EditorState.importStickerPack("file://" + root.arg("phone-stickers", ""))
         if (root.arg("phone-vector", "") !== "") {
-            EditorState.addVectorClip(root.arg("phone-vector", ""), -1, 0, {})
+            EditorState.addVectorClip(root.arg("phone-vector", ""), -1, 0)
             EditorState.selectClip(0, 0)
             EditorState.playheadSeconds = 1.0
             root.started = true

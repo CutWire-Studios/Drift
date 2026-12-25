@@ -8,7 +8,7 @@ Item {
     id: bookmarkFlag
 
     required property int index
-    required property var modelData
+    required property bookmark modelData
     property real pxPerSecond: 1
     // ThemedContextMenu owned by the timeline. The flag fills its index and label.
     required property var menu

@@ -94,6 +94,12 @@ Item {
         effectPresetNameDialog.openWith(qsTr("Save effect preset"), name)
     }
 
+    function requestSaveTitleTemplate(trackIndex, clipIndex) {
+        if (!EditorState.selectionContains(trackIndex, clipIndex))
+            EditorState.selectClip(trackIndex, clipIndex)
+        titleTemplateNameDialog.openWith(qsTr("Save as title template"), "")
+    }
+
     // === Voiceover control bar (top-right of mobile timeline) ===
     VoiceoverControlBar {
         id: voiceoverBar
@@ -229,6 +235,40 @@ Item {
             bookmarkRenameDialog.bookmarkIndex = -1
         }
         onRejected: bookmarkRenameDialog.bookmarkIndex = -1
+
+        // A bookmark added from More tools is named straight away, as on desktop.
+        Connections {
+            target: EditorState
+            function onBookmarkNameEditRequested(index) {
+                const mark = EditorState.bookmarks[index]
+                if (!mark)
+                    return
+                bookmarkRenameDialog.bookmarkIndex = index
+                bookmarkRenameField.text = mark.label
+                bookmarkRenameDialog.open()
+            }
+        }
+    }
+
+    NameDialog {
+        id: compositeNameDialog
+        acceptText: qsTr("Create")
+        allowEmpty: true
+        placeholder: EditorState.nextCompositeName()
+        onSubmitted: function(name) { EditorState.makeCompositeFromSelection(name) }
+    }
+
+    Connections {
+        target: EditorState
+        function onCompositeNameRequested() {
+            compositeNameDialog.openWith(qsTr("Composite name"), EditorState.nextCompositeName())
+        }
+    }
+
+    NameDialog {
+        id: titleTemplateNameDialog
+        placeholder: qsTr("My lower third")
+        onSubmitted: function(name) { EditorState.saveSelectionAsTitleTemplate(name) }
     }
 
     NameDialog {
@@ -314,7 +354,7 @@ Item {
     // Beat analysis is triggered from AndroidMoreToolsSheet (the beat toggle, which sets
     // beatGridVisible / onsetsVisible and calls analyzeBeats over the whole timeline);
     // this panel only draws what came back.
-    readonly property var beatData: EditorState.beatAnalysis
+    readonly property beatAnalysisView beatData: EditorState.beatAnalysis
     readonly property bool beatGridOn: EditorState.beatGridVisible && !!beatData
                                        && !!beatData.beats && beatData.beats.length > 0
     readonly property bool onsetsOn: EditorState.onsetsVisible && !!beatData
@@ -425,7 +465,7 @@ Item {
         return m.toString().padStart(2, "0") + ":" + s.toString().padStart(2, "0")
     }
 
-    readonly property var tracks: EditorState.tracks
+    readonly property list<trackView> tracks: EditorState.tracks
     // What the scene-graph clip renderer reads from this panel, bound once here instead of once
     // per clip.
     TimelineViewState {
@@ -486,6 +526,7 @@ Item {
             "waveformBarBackground": Theme.c.androidTimeline.waveformBarBackground,
             "fadeFill": Theme.c.androidTimeline.fadeFill,
             "fadeStroke": Theme.c.androidTimeline.fadeStroke,
+            "volumeLine": Theme.c.timelineVolumeLine.line,
             "disabledChipForegroundOpacity": Theme.c.androidTimeline.disabledChipForegroundOpacity,
             "clipEdgeOpacity": Theme.c.androidTimeline.clipEdgeOpacity,
             "effectDropTintOpacity": Theme.c.androidTimeline.effectDropTintOpacity,
@@ -728,7 +769,7 @@ Item {
 
     function assetDurationSeconds(assetIndex) {
         const asset = AssetLibrary.assetAt(assetIndex)
-        if (!asset)
+        if (asset.id === "")
             return 5.0
         if (asset.kind === "image" || !(asset.durationSeconds > 0))
             return 5.0
@@ -852,7 +893,7 @@ Item {
                 EditorState.addClipFromAssetAt(assetIndex, target.track, atSeconds)
         }
 
-        if (ShellBridge.main && ShellBridge.main.configureAndAddAsset)
+        if (ShellBridge.main)
             ShellBridge.main.configureAndAddAsset(assetIndex, runAdd)
         else
             runAdd()
@@ -985,7 +1026,7 @@ Item {
     // Shared with TimelinePanel and TrackHeaderColumn — see the note there on why the rule
     // moved out of QML.
     function trackHeight(index) {
-        const dep = tracks.length
+        Reactive.dependsOn(tracks.length)
         return EditorState.trackRowHeight(index, {
             "video": Theme.trackHeightVideo,
             "audio": Theme.trackHeightAudio,
@@ -1659,7 +1700,7 @@ Item {
         dragPointer = dragReadout.parent.mapFromItem(null, sceneX, sceneY)
     }
     function formatTimecode(seconds, withFrames) {
-        const fps = Math.max(1, EditorState.projectFile.projectFps())
+        const fps = Math.max(1, EditorState.projectFile.projectFps)
         const total = Math.round(Math.max(0, seconds) * fps)
         const whole = Math.floor(total / fps)
         const pad = (n) => (n < 10 ? "0" : "") + n

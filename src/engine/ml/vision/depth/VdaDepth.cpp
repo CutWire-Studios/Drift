@@ -1,13 +1,11 @@
 #include "engine/ml/vision/depth/VdaDepth.h"
 
+#include "core/base/Json.h"
 #include "engine/addons/PackageSearchPaths.h"
 #include "engine/ml/runtime/OrtSupport.h"
 
 #include <QDir>
 #include <QFile>
-#include <QJsonArray>
-#include <QJsonDocument>
-#include <QJsonObject>
 
 #include <onnxruntime_cxx_api.h>
 
@@ -88,7 +86,7 @@ void VdaStitcher::addWindow(const float *raw, const Emit &out)
         const std::vector<float> post = aligned(frame(kVdaOverlap - kVdaInterp + i), m_pixels,
                                                 m_scale, m_shift);
         const float w = float(i) / float(kVdaInterp - 1);
-        std::vector<float> &pre = m_tail[m_tail.size() - kVdaInterp + i];
+        std::vector<float> &pre = m_tail[m_tail.size() - static_cast<std::size_t>(kVdaInterp) + static_cast<std::size_t>(i)];
         for (size_t p = 0; p < m_pixels; ++p)
             pre[p] = pre[p] * (1.0f - w) + post[p] * w;
     }
@@ -112,6 +110,30 @@ void VdaStitcher::emitSettled(size_t keep, const Emit &out)
 }
 
 // --- model --------------------------------------------------------------------------------------
+
+struct VdaGraphFiles
+{
+    QString encoder;
+    QString head;
+};
+
+struct VdaConstantsFiles
+{
+    VdaGraphFiles fp32;
+    VdaGraphFiles fp16;
+};
+
+struct VdaConstants
+{
+    QString variant;
+    VdaConstantsFiles files;
+    int window = 0;
+    int overlap = 0;
+    int interpLen = 0;
+    std::vector<int> keyframes;
+    std::vector<double> mean;
+    std::vector<double> std;
+};
 
 namespace {
 
@@ -146,25 +168,22 @@ struct ModelRoot
 
 // The windowing constants are compiled in (VdaStitcher), so a model exported with different ones
 // must be refused rather than stitched wrongly.
-bool windowingMatches(const QJsonObject &obj)
+bool windowingMatches(const VdaConstants &obj)
 {
-    if (obj.value(QStringLiteral("window")).toInt() != kVdaWindow
-        || obj.value(QStringLiteral("overlap")).toInt() != kVdaOverlap
-        || obj.value(QStringLiteral("interpLen")).toInt() != kVdaInterp) {
+    if (obj.window != kVdaWindow || obj.overlap != kVdaOverlap || obj.interpLen != kVdaInterp)
         return false;
-    }
-    const QJsonArray keyframes = obj.value(QStringLiteral("keyframes")).toArray();
-    if (keyframes.size() != kVdaOverlap)
+    if (obj.keyframes.size() != size_t(kVdaOverlap))
         return false;
     for (int i = 0; i < kVdaOverlap; ++i) {
-        if (keyframes.at(i).toInt() != kVdaKeyframes[i])
+        if (obj.keyframes[size_t(i)] != kVdaKeyframes[i])
             return false;
     }
     return true;
 }
 
-bool discoverRoot(ModelRoot *out, QString *why)
+Expected<ModelRoot> discoverRoot()
 {
+    QString why;
     const QStringList roots = PackageSearchPaths::defaultSearchPaths(
         QStringLiteral("DRIFT_DEPTH_MODEL_DIR"), QStringLiteral("models/depth"),
         QStringLiteral("depth-model"));
@@ -172,47 +191,46 @@ bool discoverRoot(ModelRoot *out, QString *why)
         QFile f(QDir(root).filePath(QStringLiteral("constants.json")));
         if (!f.open(QIODevice::ReadOnly))
             continue;
-        const QJsonObject obj = QJsonDocument::fromJson(f.readAll()).object();
+        const auto parsed = json::readTolerant<VdaConstants>(f.readAll());
+        if (!parsed) {
+            why = QStringLiteral("The depth model in %1 has an invalid constants.json: %2")
+                      .arg(root, parsed.error());
+            continue;
+        }
+        const VdaConstants &obj = *parsed;
         if (!windowingMatches(obj)) {
-            if (why)
-                *why = QStringLiteral("The depth model in %1 was exported with windowing this "
-                                      "version of Drift does not support.")
-                           .arg(root);
+            why = QStringLiteral("The depth model in %1 was exported with windowing this "
+                                 "version of Drift does not support.")
+                      .arg(root);
             continue;
         }
 
         ModelRoot m;
         m.dir = root;
-        m.variant = obj.value(QStringLiteral("variant")).toString();
+        m.variant = obj.variant;
         // A precision only counts when both of its graphs are on disk: a half-synced addon must
         // not look installed.
-        const QJsonObject files = obj.value(QStringLiteral("files")).toObject();
-        const auto pick = [&](const char *precision) {
-            const QJsonObject o = files.value(QLatin1String(precision)).toObject();
-            ModelFiles f{o.value(QStringLiteral("encoder")).toString(),
-                         o.value(QStringLiteral("head")).toString()};
+        const auto pick = [&](const VdaGraphFiles &o) {
+            ModelFiles f{o.encoder, o.head};
             const auto present = [&](const QString &name) {
                 return !name.isEmpty() && QFile::exists(QDir(root).filePath(name));
             };
             return present(f.encoder) && present(f.head) ? f : ModelFiles{};
         };
-        m.fp32 = pick("fp32");
-        m.fp16 = pick("fp16");
+        m.fp32 = pick(obj.files.fp32);
+        m.fp16 = pick(obj.files.fp16);
         if (m.variant.isEmpty() || (m.fp32.encoder.isEmpty() && m.fp16.encoder.isEmpty()))
             continue;
 
-        const QJsonArray mean = obj.value(QStringLiteral("mean")).toArray();
-        const QJsonArray std = obj.value(QStringLiteral("std")).toArray();
-        if (mean.size() != 3 || std.size() != 3)
+        if (obj.mean.size() != 3 || obj.std.size() != 3)
             continue;
-        for (int c = 0; c < 3; ++c) {
-            m.mean[size_t(c)] = float(mean.at(c).toDouble());
-            m.std[size_t(c)] = float(std.at(c).toDouble());
+        for (size_t c = 0; c < 3; ++c) {
+            m.mean[c] = float(obj.mean[c]);
+            m.std[c] = float(obj.std[c]);
         }
-        *out = m;
-        return true;
+        return m;
     }
-    return false;
+    return std::unexpected(why);
 }
 
 } // namespace
@@ -241,15 +259,19 @@ bool VdaDepth::Impl::ensureLoaded()
         return false;
     }
 
-    QString why;
-    if (!discoverRoot(&root, &why)) {
-        error = why.isEmpty() ? QStringLiteral("Depth model not found. Install the Depth addon, or "
-                                               "set DRIFT_DEPTH_MODEL_DIR.")
-                              : why;
+    const auto discovered = discoverRoot();
+    if (!discovered) {
+        error = discovered.error().isEmpty()
+            ? QStringLiteral("Depth model not found. Install the Depth addon, or "
+                             "set DRIFT_DEPTH_MODEL_DIR.")
+            : discovered.error();
         return false;
     }
-    if (!drift::ort::ensureLoaded(&error))
+    root = *discovered;
+    if (const auto rt = drift::ort::ensureLoaded(); !rt) {
+        error = rt.error();
         return false;
+    }
 
     // fp16 only pays on a GPU provider; on CPU ONNX Runtime runs a half graph through inserted
     // casts and it measured about 30% slower than fp32.
@@ -257,9 +279,8 @@ bool VdaDepth::Impl::ensureLoaded()
     const ModelFiles files = wantHalf || root.fp32.encoder.isEmpty() ? root.fp16 : root.fp32;
 
     Ort::Env &env = drift::ort::env();
-    QString loadError;
-    const bool built = drift::ort::buildSessions(
-        env, "depth", false, &loadError, [&](Ort::SessionOptions &opts) {
+    const auto built = drift::ort::buildSessions(
+        env, "depth", false, [&](Ort::SessionOptions &opts) {
             encoder = std::make_unique<Ort::Session>(
                 env, ortPath(QDir(root.dir).filePath(files.encoder)).c_str(), opts);
             head = std::make_unique<Ort::Session>(
@@ -268,7 +289,7 @@ bool VdaDepth::Impl::ensureLoaded()
     if (!built) {
         encoder.reset();
         head.reset();
-        failed = error = QStringLiteral("Failed to load the depth model: ") + loadError;
+        failed = error = QStringLiteral("Failed to load the depth model: ") + built.error();
         return false;
     }
 
@@ -342,15 +363,17 @@ VdaDepth::Pass::State::Features VdaDepth::Pass::State::encode(const QImage &rgb)
 {
     const int w = size.width();
     const int h = size.height();
-    input.resize(size_t(3) * w * h);
+    const std::size_t ww = static_cast<std::size_t>(w);
+    const std::size_t hh = static_cast<std::size_t>(h);
+    input.resize(3 * ww * hh);
     for (int c = 0; c < 3; ++c) {
         const float m = mean[size_t(c)];
         const float sd = std[size_t(c)];
-        float *plane = input.data() + size_t(c) * w * h;
+        float *plane = input.data() + static_cast<std::size_t>(c) * ww * hh;
         for (int y = 0; y < h; ++y) {
             const uchar *line = rgb.constScanLine(y);
             for (int x = 0; x < w; ++x)
-                plane[size_t(y) * w + x] = (float(line[x * 3 + c]) / 255.0f - m) / sd;
+                plane[static_cast<std::size_t>(y) * ww + static_cast<std::size_t>(x)] = (float(line[x * 3 + c]) / 255.0f - m) / sd;
         }
     }
 
@@ -375,7 +398,7 @@ bool VdaDepth::Pass::State::runWindow()
         std::vector<float> &dst = headInput[size_t(i)];
         dst.resize(featurePlane * kVdaWindow);
         for (int t = 0; t < kVdaWindow; ++t)
-            std::memcpy(dst.data() + featurePlane * t, (*window[size_t(t)])[size_t(i)].data(),
+            std::memcpy(dst.data() + featurePlane * static_cast<std::size_t>(t), (*window[size_t(t)])[size_t(i)].data(),
                         featurePlane * sizeof(float));
     }
 
@@ -439,7 +462,7 @@ bool VdaDepth::Pass::push(const QImage &frame, TimeUs ptsUs)
 
     if (s->size.isEmpty()) {
         s->size = VdaDepth::inferenceSize(frame.size(), s->shortSide);
-        s->stitcher = std::make_unique<VdaStitcher>(size_t(s->size.width()) * s->size.height());
+        s->stitcher = std::make_unique<VdaStitcher>(size_t(s->size.width()) * static_cast<std::size_t>(s->size.height()));
     }
     const QImage rgb = frame.scaled(s->size, Qt::IgnoreAspectRatio, Qt::SmoothTransformation)
                            .convertToFormat(QImage::Format_RGB888);
@@ -503,8 +526,7 @@ VdaDepth &VdaDepth::instance()
 
 bool VdaDepth::modelPresent()
 {
-    ModelRoot root;
-    return discoverRoot(&root, nullptr);
+    return discoverRoot().has_value();
 }
 
 bool VdaDepth::available()

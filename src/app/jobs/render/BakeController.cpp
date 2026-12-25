@@ -4,12 +4,14 @@
 #include "app/editor/AppController.h"
 #include "app/jobs/JobRegistry.h"
 #include "app/jobs/render/BakeFingerprint.h"
+#include "app/scenegraph/SceneGraphService.h"
 #include "core/base/CacheRoot.h"
 #include "core/project/Project.h"
 #include "engine/encode/bake/BakeFile.h"
 #include "engine/encode/bake/BakeReader.h"
 #include "engine/encode/bake/BakeWriter.h"
 #include "engine/encode/export/Exporter.h"
+#include "engine/packages/procedurals/ProceduralCatalog.h"
 
 #include <QDir>
 #include <QFile>
@@ -104,6 +106,10 @@ struct BakeController::JobState
         bool fresh = false;
     };
 
+    // The snapshot goes by the pin's id: a 3D scene edited meanwhile must not get into the bake, nor
+    // into the fingerprints taken of it before and after.
+    explicit JobState(const QString &projectId) : scenes(projectId) {}
+    ProceduralCatalogPin scenes;
     std::shared_ptr<const drift::Project> snapshot;
     std::shared_ptr<drift::BakeFile> file;
     QByteArray fingerprint;
@@ -259,37 +265,37 @@ void BakeController::recomputeStale()
 
 // --- QML model --------------------------------------------------------------
 
-QVariantMap BakeController::bakeMap(const drift::Bake &bake, const QString &state, quint64 bytes) const
+drift::BakeEntry BakeController::bakeEntry(const drift::Bake &bake, const QString &state, quint64 bytes) const
 {
     const double fps = qMax(1, bake.fps);
-    return {
-        {QStringLiteral("id"), bake.id},
-        {QStringLiteral("start"), double(bake.startFrame) / fps},
-        {QStringLiteral("end"), double(bake.endFrame) / fps},
-        {QStringLiteral("startFrame"), bake.startFrame},
-        {QStringLiteral("endFrame"), bake.endFrame},
-        {QStringLiteral("state"), state},
-        {QStringLiteral("progress"), state == QLatin1String("baking") ? m_progress : 0.0},
-        {QStringLiteral("bytes"), double(bytes)},
-        {QStringLiteral("quality"), bake.preset},
-        {QStringLiteral("qualityLabel"), qualityLabel(bake.preset)},
-        {QStringLiteral("width"), bake.width},
-        {QStringLiteral("height"), bake.height},
+    return drift::BakeEntry{
+        .id = bake.id,
+        .start = double(bake.startFrame) / fps,
+        .end = double(bake.endFrame) / fps,
+        .startFrame = bake.startFrame,
+        .endFrame = bake.endFrame,
+        .state = state,
+        .progress = state == QLatin1String("baking") ? m_progress : 0.0,
+        .bytes = double(bytes),
+        .quality = bake.preset,
+        .qualityLabel = qualityLabel(bake.preset),
+        .width = bake.width,
+        .height = bake.height,
     };
 }
 
-QVariantList BakeController::bakes() const
+QList<drift::BakeEntry> BakeController::bakes() const
 {
     if (m_detached || !m_index)
         return {};
-    QList<QVariantMap> rows;
+    QList<drift::BakeEntry> rows;
     bool sawActive = false;
     const auto bytes = bakeBytes(*m_index);
     for (const drift::Bake &bake : m_index->bakes) {
         const bool baking = m_busy && !m_activePreIds.contains(bake.id) && bake.startFrame >= m_activeStart
             && bake.endFrame <= m_activeEnd;
         sawActive = sawActive || baking;
-        rows.append(bakeMap(bake, baking                           ? QStringLiteral("baking")
+        rows.append(bakeEntry(bake, baking                           ? QStringLiteral("baking")
                                   : m_staleIds.contains(bake.id) ? QStringLiteral("stale")
                                                                  : QStringLiteral("fresh"),
                               bytes.value(bake.id)));
@@ -303,23 +309,19 @@ QVariantList BakeController::bakes() const
         pending.width = m_app->m_project.width();
         pending.height = m_app->m_project.height();
         pending.preset = bakeQuality();
-        rows.append(bakeMap(pending, QStringLiteral("baking"), 0));
+        rows.append(bakeEntry(pending, QStringLiteral("baking"), 0));
     }
-    std::stable_sort(rows.begin(), rows.end(), [](const QVariantMap &a, const QVariantMap &b) {
-        return a.value(QStringLiteral("start")).toDouble() < b.value(QStringLiteral("start")).toDouble();
+    std::stable_sort(rows.begin(), rows.end(), [](const drift::BakeEntry &a, const drift::BakeEntry &b) {
+        return a.start < b.start;
     });
-    QVariantList out;
-    out.reserve(rows.size());
-    for (const QVariantMap &row : std::as_const(rows))
-        out.append(row);
-    return out;
+    return rows;
 }
 
-QVariantList BakeController::staleBakesIn(double startSeconds, double endSeconds)
+QList<drift::BakeEntry> BakeController::staleBakesIn(double startSeconds, double endSeconds)
 {
     if (m_staleTimer.isActive())
         recomputeStale();
-    QVariantList out;
+    QList<drift::BakeEntry> out;
     if (m_detached || !m_index)
         return out;
     const auto bytes = bakeBytes(*m_index);
@@ -328,7 +330,7 @@ QVariantList BakeController::staleBakesIn(double startSeconds, double endSeconds
             continue;
         const double fps = qMax(1, bake.fps);
         if (double(bake.startFrame) / fps < endSeconds && double(bake.endFrame) / fps > startSeconds)
-            out.append(bakeMap(bake, QStringLiteral("stale"), bytes.value(bake.id)));
+            out.append(bakeEntry(bake, QStringLiteral("stale"), bytes.value(bake.id)));
     }
     return out;
 }
@@ -489,13 +491,16 @@ void BakeController::startNext()
 
     // Same reason as export: the bake walks the decode pools from its own thread.
     m_app->setPlaying(false);
+    m_app->sceneGraph()->flush();
     recomputeStale();
 
-    auto state = std::make_shared<JobState>();
+    auto state = std::make_shared<JobState>(m_app->m_project.id());
     state->file = m_file;
     state->request = request;
     state->preset = bakeQuality();
-    state->snapshot = std::make_shared<const drift::Project>(m_app->m_project.sequenceView({}).detachedCopy());
+    drift::Project snapshot = m_app->m_project.sequenceView({}).detachedCopy();
+    snapshot.setId(state->scenes.projectId());
+    state->snapshot = std::make_shared<const drift::Project>(std::move(snapshot));
     state->fingerprint = drift::bakeFingerprint(*state->snapshot, request.startFrame, request.endFrame);
     m_activePreIds.clear();
     for (const drift::Bake &bake : m_index->bakes) {

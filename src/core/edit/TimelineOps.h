@@ -32,7 +32,7 @@ struct SnapTargets {
     // still sitting at its old position in the model, so without this a short drag snaps
     // straight back to where it started.
     void build(const Project &project, TimeUs playheadUs, const QList<TimeUs> &extraTargets,
-               const QString &excludeClipId = {});
+               const QString &excludeClipId = {}, bool includePlayhead = true);
     bool isEmpty() const { return sorted.empty(); }
 };
 
@@ -130,6 +130,10 @@ struct LaneMask
     // The adjustment's srcIn: how far into its span a split or head-trim has moved it.
     TimeUs adjustmentSrcInUs = 0;
 };
+
+// The time that decides which lane adjustments apply to `hostClipId`: `timelineUs`, held inside
+// the clip's own span during a transition, which draws the clip past its edges. Keyframes still run on the real time.
+TimeUs laneTimeForHost(const Project &project, int trackIndex, TimeUs timelineUs, const QString &hostClipId);
 
 // Every Mask-kind lane adjustment on `trackIndex` covering `timelineUs`, in stack order — lane
 // order first (lanes are listed parent-first, which is the order they were created in), then clip
@@ -259,7 +263,7 @@ int insertCameraTrack(QList<Track> &tracks);
 // A camera clip at rest — the default viewpoint — over [startUs, startUs + durationUs).
 Clip makeCameraClip(TimeUs startUs, TimeUs durationUs);
 
-// The camera at `timelineUs`, or nothing when no camera clip covers it. Several clips on the track
+// The camera at `timelineUs`, or nothing when no enabled camera clip covers it. Several clips on the track
 // cannot overlap, so the first match wins; this is what gives camera cuts.
 const Clip *cameraClipAt(const QList<Track> &tracks, TimeUs timelineUs);
 
@@ -268,6 +272,30 @@ const Clip *cameraClipAt(const QList<Track> &tracks, TimeUs timelineUs);
 // lifted onto a track of their own, never dropped), no Camera clip anywhere else (strays move onto
 // the camera track, creating it when the sequence has none), and no span or parent on the track.
 void normalizeCameraLayers(QList<Track> &tracks);
+
+// Scene lights. A Light track holds Light and Environment clips, which light the 3D content of the whole sequence
+// (engine/render3d/scene/SceneLights.h). It covers no span and flattens nothing, and lights add up,
+// so there may be several tracks and overlapping clips on different ones. The topmost lights are
+// the ones kept when more are active than the renderer takes.
+
+// True for a Light adjustment clip.
+bool isLightClip(const Clip &clip);
+// True for an Environment adjustment clip.
+bool isEnvironmentClip(const Clip &clip);
+
+// Inserts an empty Light track at the top and returns its index.
+int insertLightTrack(QList<Track> &tracks);
+
+// A light in its rest pose over [startUs, startUs + durationUs): beside, above and in front of the
+// canvas, aimed at its centre.
+Clip makeLightClip(TimeUs startUs, TimeUs durationUs);
+// The studio rig over [startUs, startUs + durationUs).
+Clip makeEnvironmentClip(TimeUs startUs, TimeUs durationUs);
+
+// Keeps light tracks well formed after any edit: only Light and Environment clips on them (strays are
+// lifted onto a track of their own, never dropped), none of those anywhere else (strays get a light track, or
+// their own track becomes one when it holds nothing else), no pins, and no span or parent.
+void normalizeLightLayers(QList<Track> &tracks);
 
 int ensureTrackForClipType(Project &project, ClipType type, bool insertAtTop = false);
 

@@ -124,8 +124,9 @@ private slots:
         QCOMPARE(t.sets.last().second, 1.0);
 
         bool sawNote = false;
-        for (const QVariant &c : m.devices().first().toMap().value("controls").toList())
-            sawNote |= c.toMap().value("id").toString() == "note.1.60";
+        const QList<drift::SurfaceDeviceEntry> devices = m.devices();
+        for (const drift::SurfaceDeviceControl &c : devices.first().controls)
+            sawNote |= c.id == "note.1.60";
         QVERIFY(sawNote);
     }
 
@@ -261,7 +262,7 @@ private slots:
         QCOMPARE(io.opened, QStringList{"Behringer X-Touch"});
         QCOMPARE(s.protocolFor("Behringer X-Touch"), QString("mackie"));
         QCOMPARE(m.devices().size(), 1);
-        QVERIFY(m.devices().first().toMap().value("connected").toBool());
+        QVERIFY(m.devices().first().connected);
 
         QTRY_VERIFY(!io.sent.isEmpty());
         bool fader = false;
@@ -275,7 +276,7 @@ private slots:
         io.ports.clear();
         s.poll();
         QCOMPARE(io.closed, QStringList{"Behringer X-Touch"});
-        QVERIFY(!m.devices().first().toMap().value("connected").toBool());
+        QVERIFY(!m.devices().first().connected);
 
         io.ports = {"Launchpad"};
         s.poll();

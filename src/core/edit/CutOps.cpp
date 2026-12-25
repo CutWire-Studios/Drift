@@ -110,14 +110,11 @@ QList<Clip> packedSegments(const Clip &src, const QList<TimeRangeUs> &kept, Time
     return out;
 }
 
-QList<Clip> segmentsFromSourceRanges(const Clip &src, QList<TimeRangeUs> sourceRanges,
-                                     TimeUs mediaDurationUs, TimeUs padUs, TimeUs declickUs,
-                                     QString *error)
+Expected<QList<Clip>> segmentsFromSourceRanges(const Clip &src, QList<TimeRangeUs> sourceRanges,
+                                               TimeUs mediaDurationUs, TimeUs padUs, TimeUs declickUs)
 {
     if (src.hasSpeedCurve()) {
-        if (error)
-            *error = QStringLiteral("clip has a speed ramp; flatten it first");
-        return {};
+        return std::unexpected(QStringLiteral("clip has a speed ramp; flatten it first"));
     }
     const TimeUs maxUs = mediaDurationUs > 0 ? mediaDurationUs : std::numeric_limits<TimeUs>::max();
     QList<TimeRangeUs> ranges;
@@ -133,9 +130,7 @@ QList<Clip> segmentsFromSourceRanges(const Clip &src, QList<TimeRangeUs> sourceR
             ranges.append(r);
     }
     if (ranges.isEmpty()) {
-        if (error)
-            *error = QStringLiteral("no usable ranges");
-        return {};
+        return std::unexpected(QStringLiteral("no usable ranges"));
     }
 
     const double speed = src.effectiveSpeed();
@@ -146,11 +141,11 @@ QList<Clip> segmentsFromSourceRanges(const Clip &src, QList<TimeRangeUs> sourceR
         seg.srcIn = r.startUs;
         seg.srcOut = r.endUs;
         seg.timelineStart = cursor;
-        seg.timelineDuration = qMax<TimeUs>(1, static_cast<TimeUs>(llround(r.length() / speed)));
+        seg.timelineDuration = qMax<TimeUs>(1, static_cast<TimeUs>(llround(static_cast<double>(r.length()) / speed)));
         // Where this range's first played frame sat on src's own clock, so its curves come along.
         const TimeUs playStartSource = src.reverse ? r.endUs : r.startUs;
         const TimeUs localOffset = static_cast<TimeUs>(llround(
-            (src.reverse ? src.srcOut - playStartSource : playStartSource - src.srcIn) / speed));
+            static_cast<double>(src.reverse ? src.srcOut - playStartSource : playStartSource - src.srcIn) / speed));
         shiftClipKeyframes(seg, -localOffset);
         cursor += seg.timelineDuration;
         out.append(seg);

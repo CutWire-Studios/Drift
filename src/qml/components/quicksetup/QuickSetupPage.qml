@@ -15,7 +15,7 @@ Item {
     // Onboarding art, drawn above the title. Empty until the illustration batch lands; the
     // glyph badge shows instead.
     property Component illustration: null
-    readonly property bool mobile: Window.window ? Window.window.shellPreference === "mobile" : false
+    readonly property bool mobile: (Window.window as QuickSetup)?.shellPreference === "mobile"
 
     default property alias content: contentColumn.data
 

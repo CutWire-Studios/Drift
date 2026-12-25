@@ -5,6 +5,8 @@
 #include <QSizeF>
 #include <QString>
 
+#include "core/base/Expected.h"
+
 #include <memory>
 
 // Loading PDFium, which Drift does not link. Same arrangement as OrtRuntime: the "pdfium" addon
@@ -21,7 +23,7 @@ inline constexpr char kPdfiumKind[] = "pdfium";
 // Idempotent. Not finding an installed library is reported but not remembered, so installing the
 // addon later works without a restart; a library that is present but fails to load or lacks an
 // entry point is sticky.
-bool ensureLoaded(QString *error = nullptr);
+[[nodiscard]] Expected<> ensureLoaded();
 
 // Whether a library is installed or already loaded, without loading it.
 bool available();
@@ -34,7 +36,7 @@ class Document;
 
 // Documents are cached by canonical path, modification time and size, so asking again for the same
 // file is cheap. Null when PDFium is not loadable or the file cannot be opened.
-std::shared_ptr<Document> openDocument(const QString &path, QString *error = nullptr);
+[[nodiscard]] Expected<std::shared_ptr<Document>> openDocument(const QString &path);
 
 int pageCount(const Document &document);
 

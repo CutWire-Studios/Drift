@@ -84,24 +84,24 @@ inline QList<SurfaceControl> controls()
 inline QList<SurfaceBindingDef> defaults()
 {
     QList<SurfaceBindingDef> out;
-    out.append({QStringLiteral("jog"), QStringLiteral("playhead.jog"), {}, false, 1.0});
-    out.append({QStringLiteral("play"), QStringLiteral("playPause"), {}, false, 1.0});
-    out.append({QStringLiteral("stop"), QStringLiteral("stop"), {}, false, 1.0});
-    out.append({QStringLiteral("stepBack"), QStringLiteral("stepBack"), {}, false, 1.0});
-    out.append({QStringLiteral("stepForward"), QStringLiteral("stepForward"), {}, false, 1.0});
+    out.append({QStringLiteral("jog"), QStringLiteral("playhead.jog"), {}, false, 1.0, {}});
+    out.append({QStringLiteral("play"), QStringLiteral("playPause"), {}, false, 1.0, {}});
+    out.append({QStringLiteral("stop"), QStringLiteral("stop"), {}, false, 1.0, {}});
+    out.append({QStringLiteral("stepBack"), QStringLiteral("stepBack"), {}, false, 1.0, {}});
+    out.append({QStringLiteral("stepForward"), QStringLiteral("stepForward"), {}, false, 1.0, {}});
     for (const char *ball : {"lift", "gamma", "gain"}) {
         const QString name = QLatin1String(ball);
-        out.append({name + QStringLiteral(".x"), QStringLiteral("color.") + name + QStringLiteral(".x"), {}, false, 1.0});
-        out.append({name + QStringLiteral(".y"), QStringLiteral("color.") + name + QStringLiteral(".y"), {}, false, 1.0});
-        out.append({name + QStringLiteral(".luma"), QStringLiteral("color.") + name + QStringLiteral(".luma"), {}, false, 1.0});
+        out.append({name + QStringLiteral(".x"), QStringLiteral("color.") + name + QStringLiteral(".x"), {}, false, 1.0, {}});
+        out.append({name + QStringLiteral(".y"), QStringLiteral("color.") + name + QStringLiteral(".y"), {}, false, 1.0, {}});
+        out.append({name + QStringLiteral(".luma"), QStringLiteral("color.") + name + QStringLiteral(".luma"), {}, false, 1.0, {}});
     }
     for (int i = 1; i <= kTrackCount; ++i) {
-        out.append({QStringLiteral("fader%1").arg(i), QStringLiteral("mixer.volume.%1").arg(i), {}, false, 1.0});
+        out.append({QStringLiteral("fader%1").arg(i), QStringLiteral("mixer.volume.%1").arg(i), {}, false, 1.0, {}});
     }
-    out.append({QStringLiteral("look.x"), QStringLiteral("view3d.fly.yaw"), {}, false, 1.0});
-    out.append({QStringLiteral("look.y"), QStringLiteral("view3d.fly.pitch"), {}, true, 1.0});
-    out.append({QStringLiteral("gyro.x"), QStringLiteral("view3d.fly.yaw"), {}, false, 1.0});
-    out.append({QStringLiteral("gyro.y"), QStringLiteral("view3d.fly.pitch"), {}, true, 1.0});
+    out.append({QStringLiteral("look.x"), QStringLiteral("view3d.fly.yaw"), {}, false, 1.0, {}});
+    out.append({QStringLiteral("look.y"), QStringLiteral("view3d.fly.pitch"), {}, true, 1.0, {}});
+    out.append({QStringLiteral("gyro.x"), QStringLiteral("view3d.fly.yaw"), {}, false, 1.0, {}});
+    out.append({QStringLiteral("gyro.y"), QStringLiteral("view3d.fly.pitch"), {}, true, 1.0, {}});
     return out;
 }
 

@@ -14,19 +14,20 @@ Item {
     required property string portType
     property bool connected: false
     property string label: ""
+    property string typeLabel: ""
 
     readonly property real radius: 4.5
     readonly property string key: node.nodeId + (isOutput ? ":o:" : ":i:") + portId
     readonly property bool hovered: canvas.hoverPortKey === key
     readonly property bool pending: canvas.pending !== null
     readonly property bool compatible: {
-        void canvas.pendingRevision
+        Reactive.dependsOn(canvas.pendingRevision)
         return pending && canvas.canFinishAt(node.nodeId, isOutput, portId)
     }
     readonly property bool incompatible: pending && !compatible && !isSource
     readonly property bool isSource: pending && canvas.pending.node === node.nodeId
                                      && canvas.pending.isOutput === isOutput && canvas.pending.port === portId
-    readonly property color hue: Theme.c.portItem[portType] ?? Theme.c.portItem.other
+    readonly property color hue: Theme.c.portItem.colorFor(portType, Theme.c.portItem.other)
 
     width: radius * 2
     height: radius * 2
@@ -95,6 +96,6 @@ Item {
 
     ThemedToolTip {
         visible: knob.hovered && !knob.active && !root.pending && !Theme.touchInput
-        text: (root.label.length > 0 ? root.label + " - " : "") + root.portType
+        text: (root.label.length > 0 ? root.label + " - " : "") + (root.typeLabel.length > 0 ? root.typeLabel : root.portType)
     }
 }

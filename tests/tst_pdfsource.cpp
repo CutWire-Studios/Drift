@@ -154,7 +154,7 @@ private slots:
         track.setKeyframe(0, 0.0);
         track.setKeyframe(1000000, 2.0);
         s.keyframes.insert(QStringLiteral("scrollY"), track);
-        const PdfSource r = PdfSource::fromJson(s.toJson());
+        const PdfSource r = PdfSource::fromJson(s.toJson()).value();
         QCOMPARE(r.pageSizes, s.pageSizes);
         QCOMPARE(r.layout, PdfLayout::Grid);
         QCOMPARE(r.gridColumns, 4);

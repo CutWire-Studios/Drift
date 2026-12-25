@@ -22,4 +22,5 @@ with `qmlRegister*` in `main.cpp`.
   `DRIFT_QML_INSTANCE_SINGLETON` line there and assign its `instance` in `main()` before the engine
   loads QML. A default-constructible singleton uses `QML_SINGLETON`; one that wraps an existing
   object needs `static T *create(QQmlEngine *, QJSEngine *)` returning that object with
-  `QJSEngine::CppOwnership`.
+  `QJSEngine::CppOwnership`. Put that `create` in a `QML_FOREIGN` wrapper if the type is
+  default-constructible: Qt prefers the default constructor over the type's own `create`.

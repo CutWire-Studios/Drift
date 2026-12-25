@@ -11,6 +11,7 @@
 #include "app/editor/ProjectFileController.h"
 #include "app/mcp/McpController.h"
 #include "app/mcp/protocol/McpJson.h"
+#include "app/scenegraph/SceneGraphService.h"
 #include "ui/preview/PreviewController.h"
 
 #include "engine/decode/readers/ClipReaderPool.h"
@@ -18,22 +19,28 @@
 #include "engine/project/ProjectDependencies.h"
 #include "engine/encode/export/Exporter.h"
 #include "engine/packages/assets/EmojiCatalog.h"
+#include "core/project/SaveFileJson.h"
 // Engine-internal by its own header comment, and included here only for releaseCaches(): the GPU
 // caches have no other owner outside src/engine to ask. A one-line forwarder on GpuCompositor
 // would restore the boundary.
 #include "engine/gpu/GlRuntime.h"
 #include "playback/stats/PlaybackDiagnostics.h"
 #include "engine/packages/assets/StickerCatalog.h"
+#include "engine/packages/procedurals/ProceduralCatalog.h"
+#include "engine/packages/procedurals/ProceduralPackageStore.h"
 #ifdef DRIFT_WITH_SKIA
 #include "engine/render2d/text/SkiaTextPainter.h"
 #endif
 
+#include <QBuffer>
 #include <QClipboard>
 #include <QDesktopServices>
 #include <QGuiApplication>
 
 #include <QFileInfo>
+#include <QMimeData>
 #include <QMimeDatabase>
+#include <QProcess>
 #include <QUrl>
 #include <QtConcurrent/QtConcurrentRun>
 
@@ -52,15 +59,40 @@ using namespace drift::appcontroller_detail;
 
 QByteArray AppController::serializeProjectJson() const
 {
-    QJsonObject root = m_project.toJson();
-    const QJsonObject session = sessionJson();
-    for (auto it = session.constBegin(); it != session.constEnd(); ++it)
-        root.insert(it.key(), it.value());
-    if (persistsUndoHistory()) {
-        if (const QJsonObject history = historyJson(drift::captureHistory(m_undoStack)); !history.isEmpty())
-            root.insert(QStringLiteral("undoHistory"), history);
+    drift::SaveParts parts;
+    drift::json::wire::SessionDoc session;
+    session.playheadUs = m_playheadUs;
+    session.snapEnabled = m_snapEnabled;
+    session.rippleEnabled = m_rippleEnabled;
+    session.allowClipOverlap = m_allowClipOverlap;
+    session.mediaViewMode = m_mediaViewMode;
+    session.loopWorkArea = m_loopWorkAreaEnabled;
+    // History settings and guides are filled below from the same places sessionJson reads.
+    // sessionJson still serves the project folder's guide block.
+    const QJsonObject legacy = sessionJson();
+    if (legacy.contains(QStringLiteral("undoHistorySettings"))) {
+        const QJsonObject history = legacy.value(QStringLiteral("undoHistorySettings")).toObject();
+        drift::json::wire::UndoHistorySettings settings;
+        if (history.contains(QStringLiteral("steps")))
+            settings.steps = history.value(QStringLiteral("steps")).toInt();
+        if (history.contains(QStringLiteral("persist")))
+            settings.persist = history.value(QStringLiteral("persist")).toBool();
+        session.undoHistorySettings = settings;
     }
-    return QJsonDocument(root).toJson(QJsonDocument::Indented);
+    const QJsonObject guides = legacy.value(QStringLiteral("guides")).toObject();
+    drift::json::wire::GuidesDoc guidesDoc;
+    guidesDoc.enabled = guides.value(QStringLiteral("enabled")).toBool();
+    for (const QJsonValue &id : guides.value(QStringLiteral("active")).toArray())
+        guidesDoc.active.append(id.toString());
+    for (const QJsonValue &value : guides.value(QStringLiteral("sets")).toArray()) {
+        if (auto set = drift::guideSetFromJson(value.toObject()); set && !set->id.isEmpty())
+            guidesDoc.sets.push_back(std::move(*set));
+    }
+    session.guides = guidesDoc;
+    parts.session = std::move(session);
+    if (persistsUndoHistory())
+        parts.history = drift::historyDocForSave(drift::captureHistory(m_undoStack));
+    return drift::writeProjectFile(m_project, parts, true);
 }
 
 // What a saved project records beside the project itself: view and editing state, read on the GUI
@@ -73,9 +105,6 @@ QJsonObject AppController::sessionJson() const
     root.insert(QStringLiteral("rippleEnabled"), m_rippleEnabled);
     root.insert(QStringLiteral("allowClipOverlap"), m_allowClipOverlap);
     root.insert(QStringLiteral("mediaViewMode"), m_mediaViewMode);
-    // Still written so a project saved here opens with the right view in builds that
-    // predate the tree mode.
-    root.insert(QStringLiteral("mediaGridMode"), mediaGridMode());
     root.insert(QStringLiteral("loopWorkArea"), m_loopWorkAreaEnabled);
     if (hasProjectHistorySettings()) {
         QJsonObject history;
@@ -147,51 +176,63 @@ void AppController::resetSessionState()
     emit projectReset();
 }
 
-bool AppController::applyProjectJson(const QByteArray &data, QString *error)
+Expected<> AppController::applyProjectJson(const QByteArray &data)
 {
-    std::optional<ParsedProject> parsed = parseProjectJson(data, error);
+    Expected<ParsedProject> parsed = parseProjectJson(data);
     if (!parsed)
-        return false;
+        return std::unexpected(parsed.error());
     applyParsedProject(std::move(*parsed));
-    return true;
+    return {};
 }
 
-std::optional<AppController::ParsedProject> AppController::parseProjectJson(const QByteArray &data,
-                                                                             QString *error)
+Expected<AppController::ParsedProject> AppController::parseProjectJson(const QByteArray &data)
 {
-    const QJsonDocument document = QJsonDocument::fromJson(data);
-    if (!document.isObject()) {
-        if (error)
-            *error = QStringLiteral("Invalid project file");
-        return std::nullopt;
+    const auto loaded = drift::readProjectFile(data);
+    if (!loaded)
+        return std::unexpected(loaded.error());
+    ParsedProject parsed;
+    parsed.project = std::move(loaded->project);
+    parsed.history = std::move(loaded->history);
+    if (loaded->session || loaded->recovery) {
+        ParsedSession session;
+        if (const auto &doc = loaded->session) {
+            session.snapEnabled = doc->snapEnabled;
+            session.rippleEnabled = doc->rippleEnabled;
+            session.allowClipOverlap = doc->allowClipOverlap;
+            session.mediaViewMode = doc->mediaViewMode;
+            session.loopWorkArea = doc->loopWorkArea;
+            session.hasPlayhead = true;
+            session.playheadUs = doc->playheadUs;
+            if (doc->guides) {
+                session.guidesPresent = true;
+                session.guidesEnabled = doc->guides->enabled;
+                session.guidesActive = doc->guides->active;
+                for (const drift::GuideSet &set : doc->guides->sets)
+                    session.guideSets.append(set);
+            }
+            if (doc->undoHistorySettings) {
+                session.historySteps = doc->undoHistorySettings->steps;
+                session.historyPersist = doc->undoHistorySettings->persist;
+            }
+        }
+        parsed.session = std::move(session);
     }
-    return parseProjectJson(document.object(), error);
-}
-
-std::optional<AppController::ParsedProject> AppController::parseProjectJson(const QJsonObject &root,
-                                                                             QString *error)
-{
-    // Parse into a local and check before touching anything: a project we end up rejecting must
-    // leave the open one exactly as it was, session state included.
-    QString parseError;
-    drift::Project project = drift::Project::fromJson(root, &parseError);
-    if (!parseError.isEmpty()) {
-        if (error)
-            *error = parseError;
-        return std::nullopt;
-    }
-    ParsedProject parsed{std::move(project), root, std::nullopt};
-    // A history that fails to decode is dropped; the project itself still opens.
-    if (root.contains(QStringLiteral("undoHistory")))
-        parsed.history = drift::historyFromJson(root.value(QStringLiteral("undoHistory")).toObject());
+    if (loaded->recovery)
+        parsed.fromRecovery = true;
     return parsed;
+}
+
+Expected<AppController::ParsedProject> AppController::parseProjectJson(const QJsonObject &root)
+{
+    return parseProjectJson(QJsonDocument(root).toJson(QJsonDocument::Compact));
 }
 
 void AppController::applyParsedProject(ParsedProject parsed)
 {
-    const QJsonObject &root = parsed.root;
+    const ParsedSession *session = parsed.session ? &*parsed.session : nullptr;
 
     resetSessionState();
+    m_projectFile->openPackages(parsed.project);
     m_project = std::move(parsed.project);
 
     // Stickers moved out of the QRC and into an addon, so projects saved before that store paths
@@ -253,45 +294,37 @@ void AppController::applyParsedProject(ParsedProject parsed)
     m_projectFile->reportMissingCatalogEntries();
 
     setPlaying(false);
-    m_snapEnabled = root.value(QStringLiteral("snapEnabled")).toBool(true);
-    m_rippleEnabled = root.value(QStringLiteral("rippleEnabled")).toBool(false);
-    m_allowClipOverlap = root.value(QStringLiteral("allowClipOverlap")).toBool(false);
+    m_snapEnabled = session ? session->snapEnabled : true;
+    m_rippleEnabled = session ? session->rippleEnabled : false;
+    m_allowClipOverlap = session ? session->allowClipOverlap : false;
 
-    if (root.contains(QStringLiteral("mediaViewMode"))) {
-        setMediaViewMode(root.value(QStringLiteral("mediaViewMode")).toString());
-    } else if (root.contains(QStringLiteral("mediaGridMode"))) {
-        setMediaGridMode(root.value(QStringLiteral("mediaGridMode")).toBool(true));
-    }
+    if (session && session->mediaViewMode)
+        setMediaViewMode(*session->mediaViewMode);
 
-    if (root.contains(QStringLiteral("loopWorkArea"))) {
-        setLoopWorkAreaEnabled(root.value(QStringLiteral("loopWorkArea")).toBool(false));
-    } else {
+    if (session && session->loopWorkArea)
+        setLoopWorkAreaEnabled(*session->loopWorkArea);
+    else
         m_playback.setLoopWorkArea(m_loopWorkAreaEnabled);
-    }
 
     // Projects from before guides were saved keep whatever the session had.
-    if (root.contains(QStringLiteral("guides"))) {
-        const QJsonObject guides = root.value(QStringLiteral("guides")).toObject();
-        m_preview->restoreGuidesEnabled(guides.value(QStringLiteral("enabled")).toBool(false));
+    if (session && session->guidesPresent) {
+        m_preview->restoreGuidesEnabled(session->guidesEnabled);
         m_projectGuideSets.clear();
-        for (const QJsonValue &value : guides.value(QStringLiteral("sets")).toArray()) {
-            drift::GuideSet set = drift::guideSetFromJson(value.toObject());
+        for (const drift::GuideSet &set : session->guideSets) {
             if (!set.id.isEmpty())
                 m_projectGuideSets.append(set);
         }
         m_activeGuideSets.clear();
-        for (const QJsonValue &value : guides.value(QStringLiteral("active")).toArray()) {
-            const QString id = value.toString();
+        for (const QString &id : session->guidesActive) {
             if (findGuideSet(id) && !m_activeGuideSets.contains(id))
                 m_activeGuideSets.append(id);
         }
     }
 
-    if (root.contains(QStringLiteral("playheadUs"))) {
-        setPlayheadUs(static_cast<drift::TimeUs>(root.value(QStringLiteral("playheadUs")).toDouble()));
-    } else {
-        setPlayheadSeconds(root.value(QStringLiteral("playheadSeconds")).toDouble());
-    }
+    if (session && session->hasPlayhead)
+        setPlayheadUs(session->playheadUs);
+    else
+        setPlayheadSeconds(0);
 
     restoreFilmstripsAfterLoad();
     // Face Swap landmarks are derived from the photo and deliberately not bundled, so a project
@@ -305,13 +338,8 @@ void AppController::applyParsedProject(ParsedProject parsed)
     // recovery file's history is the crashed session's own, so "session" restores it.
     {
         // Before the history itself: the project's own setting decides whether it is restored.
-        const QJsonObject history = root.value(QStringLiteral("undoHistorySettings")).toObject();
-        m_projectHistorySteps = history.contains(QStringLiteral("steps"))
-                                    ? qMax(-1, history.value(QStringLiteral("steps")).toInt())
-                                    : kProjectHistoryUnset;
-        m_projectHistoryPersist = history.contains(QStringLiteral("persist"))
-                                      ? (history.value(QStringLiteral("persist")).toBool() ? 1 : 0)
-                                      : -1;
+        m_projectHistorySteps = session && session->historySteps ? *session->historySteps : kProjectHistoryUnset;
+        m_projectHistoryPersist = session && session->historyPersist ? (*session->historyPersist ? 1 : 0) : -1;
     }
     const bool restoreHistory =
         parsed.fromRecovery ? undoHistoryCap() != 0 : persistsUndoHistory();
@@ -369,36 +397,127 @@ void AppController::releaseTransientCaches()
 }
 
 
-QVariantList AppController::exportPresets() const
+namespace {
+
+// The engine's settings fields are the dialog's, with the fps clamp Exporter::settingsFromMap
+// applies to a map: a nonsensical rate falls back to the project rate.
+ExportSettings exportSettingsOf(const drift::ExportOptions &o)
 {
-    QVariantList out;
+    ExportSettings s;
+    s.targetHeight = o.targetHeight;
+    s.fpsNum = o.fpsNum;
+    s.fpsDen = o.fpsDen;
+    if (s.fpsNum <= 0 || s.fpsDen <= 0) {
+        s.fpsNum = 0;
+        s.fpsDen = 1;
+    } else if (static_cast<int64_t>(s.fpsNum) > static_cast<int64_t>(kMaxExportFps) * s.fpsDen) {
+        s.fpsNum = kMaxExportFps;
+        s.fpsDen = 1;
+    }
+    s.videoCodecId = o.videoCodecId;
+    s.rateControl = o.rateControl;
+    s.crf = o.crf;
+    s.videoBitrateKbps = o.videoBitrateKbps;
+    s.videoPreset = o.videoPreset;
+    s.audioCodecId = o.audioCodecId;
+    s.audioBitrateKbps = o.audioBitrateKbps;
+    s.audioOnly = o.audioOnly;
+    s.gifExport = o.gifExport;
+    s.metadataTitle = o.metadataTitle;
+    s.metadataArtist = o.metadataArtist;
+    s.metadataAlbum = o.metadataAlbum;
+    s.metadataComment = o.metadataComment;
+    s.startUs = o.startUs;
+    s.endUs = o.endUs;
+    s.embedChapters = o.embedChapters;
+    return s;
+}
+
+} // namespace
+
+QList<drift::ExportPreset> AppController::exportPresets() const
+{
+    QList<drift::ExportPreset> out;
     for (const ExportScalePreset &preset : Exporter::scalePresets()) {
-        out.append(QVariantMap{
-            {QStringLiteral("id"), preset.id},
-            {QStringLiteral("label"), preset.label},
-        });
+        drift::ExportPreset item;
+        item.id = preset.id;
+        item.label = preset.label;
+        out.append(item);
     }
     return out;
 }
 
-QVariantList AppController::exportScaleOptions() const
+QList<drift::ExportScaleOption> AppController::exportScaleOptions() const
 {
-    return Exporter::scaleOptions(m_project.width(), m_project.height());
+    QList<drift::ExportScaleOption> out;
+    for (const QVariant &v : Exporter::scaleOptions(m_project.width(), m_project.height())) {
+        const QVariantMap m = v.toMap();
+        drift::ExportScaleOption item;
+        item.id = m.value(QStringLiteral("id")).toString();
+        item.label = m.value(QStringLiteral("label")).toString();
+        item.targetHeight = m.value(QStringLiteral("targetHeight")).toInt();
+        item.width = m.value(QStringLiteral("width")).toInt();
+        item.height = m.value(QStringLiteral("height")).toInt();
+        item.videoBitrateKbps = m.value(QStringLiteral("videoBitrateKbps")).toInt();
+        out.append(item);
+    }
+    return out;
 }
 
-QVariantList AppController::exportFrameRateOptions() const
+QList<drift::ExportFrameRateOption> AppController::exportFrameRateOptions() const
 {
-    return Exporter::frameRateOptions(m_project.fps());
+    QList<drift::ExportFrameRateOption> out;
+    for (const QVariant &v : Exporter::frameRateOptions(m_project.fps())) {
+        const QVariantMap m = v.toMap();
+        drift::ExportFrameRateOption item;
+        item.id = m.value(QStringLiteral("id")).toString();
+        item.label = m.value(QStringLiteral("label")).toString();
+        item.fpsNum = m.value(QStringLiteral("fpsNum")).toInt();
+        item.fpsDen = m.value(QStringLiteral("fpsDen")).toInt();
+        out.append(item);
+    }
+    return out;
 }
 
-QVariantList AppController::exportVideoCodecs() const
+QList<drift::ExportVideoCodec> AppController::exportVideoCodecs() const
 {
-    return Exporter::videoCodecs();
+    QList<drift::ExportVideoCodec> out;
+    for (const QVariant &v : Exporter::videoCodecs()) {
+        const QVariantMap m = v.toMap();
+        drift::ExportVideoCodec item;
+        item.id = m.value(QStringLiteral("id")).toString();
+        item.label = m.value(QStringLiteral("label")).toString();
+        item.available = m.value(QStringLiteral("available")).toBool();
+        item.hardware = m.value(QStringLiteral("hardware")).toBool();
+        item.encoderName = m.value(QStringLiteral("encoderName")).toString();
+        item.supportsCrf = m.value(QStringLiteral("supportsCrf")).toBool();
+        item.supportsBitrate = m.value(QStringLiteral("supportsBitrate")).toBool();
+        item.lossless = m.value(QStringLiteral("lossless")).toBool();
+        item.supportsPreset = m.value(QStringLiteral("supportsPreset")).toBool();
+        item.presets = m.value(QStringLiteral("presets")).toStringList();
+        item.defaultPreset = m.value(QStringLiteral("defaultPreset")).toString();
+        item.defaultCrf = m.value(QStringLiteral("defaultCrf")).toInt();
+        item.container = m.value(QStringLiteral("container")).toString();
+        item.hasAlpha = m.value(QStringLiteral("hasAlpha")).toBool();
+        out.append(item);
+    }
+    return out;
 }
 
-QVariantList AppController::exportAudioCodecs() const
+QList<drift::ExportAudioCodec> AppController::exportAudioCodecs() const
 {
-    return Exporter::audioCodecs();
+    QList<drift::ExportAudioCodec> out;
+    for (const QVariant &v : Exporter::audioCodecs()) {
+        const QVariantMap m = v.toMap();
+        drift::ExportAudioCodec item;
+        item.id = m.value(QStringLiteral("id")).toString();
+        item.label = m.value(QStringLiteral("label")).toString();
+        item.available = m.value(QStringLiteral("available")).toBool();
+        item.lossless = m.value(QStringLiteral("lossless")).toBool();
+        item.container = m.value(QStringLiteral("container")).toString();
+        out.append(item);
+    }
+    return out;
 }
 
 bool AppController::exportGifAvailable() const
@@ -406,76 +525,93 @@ bool AppController::exportGifAvailable() const
     return Exporter::gifAvailable();
 }
 
-QVariantMap AppController::estimateExportSize(const QVariantMap &settings) const
+drift::ExportSizeForecast AppController::estimateExportSize(const drift::ExportOptions &settings) const
 {
-    const ExportSettings s = Exporter::settingsFromMap(settings);
+    const ExportSettings s = exportSettingsOf(settings);
     const QSize size = Exporter::scaledSize(m_project.width(), m_project.height(), s.targetHeight);
     const double fps = s.fpsNum > 0 && s.fpsDen > 0 ? static_cast<double>(s.fpsNum) / s.fpsDen : m_project.fps();
-    const double seconds = static_cast<double>(renderedDurationUs(m_project, s)) / 1e6;
+    drift::TimeUs durationUs = 0;
+    if (settings.sequenceId == m_project.activeSequenceId()) {
+        durationUs = renderedDurationUs(m_project, s);
+    } else {
+        // Another timeline than the open one. The dialog re-evaluates this on every edit, so the
+        // range is clamped to that timeline's length here instead of resolving it on a project copy.
+        const drift::TimeUs total = m_project.sequenceDurationUs(settings.sequenceId);
+        const drift::TimeUs end = s.endUs > 0 ? qMin(s.endUs, total) : total;
+        durationUs = end > s.startUs ? end - s.startUs : total;
+    }
+    const double seconds = static_cast<double>(durationUs) / 1e6;
     const ExportSizeEstimate e = Exporter::estimateSize(s, size.width(), size.height(), fps, seconds);
-    return QVariantMap{{QStringLiteral("bytes"), e.bytes}, {QStringLiteral("approximate"), e.approximate}};
+    drift::ExportSizeForecast out;
+    out.bytes = e.bytes;
+    out.approximate = e.approximate;
+    return out;
 }
 
-QVariantMap AppController::exportDefaultSettings() const
+drift::ExportOptions AppController::exportDefaultSettings() const
 {
     const ExportSettings s = Exporter::defaultSettings();
-    return QVariantMap{
-        {QStringLiteral("targetHeight"), s.targetHeight},
-        {QStringLiteral("fpsNum"), s.fpsNum},
-        {QStringLiteral("fpsDen"), s.fpsDen},
-        {QStringLiteral("videoCodecId"), s.videoCodecId},
-        {QStringLiteral("rateControl"), s.rateControl},
-        {QStringLiteral("crf"), s.crf},
-        {QStringLiteral("videoBitrateKbps"), s.videoBitrateKbps},
-        {QStringLiteral("videoPreset"), s.videoPreset},
-        {QStringLiteral("audioCodecId"), s.audioCodecId},
-        {QStringLiteral("audioBitrateKbps"), s.audioBitrateKbps},
-        {QStringLiteral("audioOnly"), s.audioOnly},
-        {QStringLiteral("gifExport"), s.gifExport},
-    };
+    drift::ExportOptions o;
+    o.targetHeight = s.targetHeight;
+    o.fpsNum = s.fpsNum;
+    o.fpsDen = s.fpsDen;
+    o.videoCodecId = s.videoCodecId;
+    o.rateControl = s.rateControl;
+    o.crf = s.crf;
+    o.videoBitrateKbps = s.videoBitrateKbps;
+    o.videoPreset = s.videoPreset;
+    o.audioCodecId = s.audioCodecId;
+    o.audioBitrateKbps = s.audioBitrateKbps;
+    o.audioOnly = s.audioOnly;
+    o.gifExport = s.gifExport;
+    return o;
 }
 
-QVariantMap AppController::lastExportSettings() const
+bool AppController::hasLastExportSettings() const
 {
     QSettings settings;
     settings.beginGroup(QStringLiteral("export"));
-    if (!settings.contains(QStringLiteral("videoCodecId"))
-        && !settings.contains(QStringLiteral("audioCodecId"))
-        && !settings.contains(QStringLiteral("scaleId"))) {
-        return {};
-    }
+    return settings.contains(QStringLiteral("videoCodecId"))
+           || settings.contains(QStringLiteral("audioCodecId"))
+           || settings.contains(QStringLiteral("scaleId"));
+}
 
+drift::ExportOptions AppController::lastExportSettings() const
+{
     // A relaunch re-parses the INI and hands every value back as a QString, so the
     // types have to be restored here. QML sees these directly, and in JavaScript the
     // string "false" is truthy — an untyped audioOnly would put the export dialog in
     // audio mode on every launch after the first.
-    QVariantMap out;
-    const auto takeString = [&](const QString &key) {
+    drift::ExportOptions out = exportDefaultSettings();
+    QSettings settings;
+    settings.beginGroup(QStringLiteral("export"));
+    const auto takeString = [&](const QString &key, QString &field) {
         if (settings.contains(key))
-            out.insert(key, settings.value(key).toString());
+            field = settings.value(key).toString();
     };
-    const auto takeInt = [&](const QString &key) {
+    const auto takeInt = [&](const QString &key, int &field) {
         if (settings.contains(key))
-            out.insert(key, settings.value(key).toInt());
+            field = settings.value(key).toInt();
     };
-    const auto takeBool = [&](const QString &key) {
+    const auto takeBool = [&](const QString &key, bool &field) {
         if (settings.contains(key))
-            out.insert(key, settings.value(key).toBool());
+            field = settings.value(key).toBool();
     };
-    takeString(QStringLiteral("scaleId"));
-    takeInt(QStringLiteral("targetHeight"));
-    takeInt(QStringLiteral("fpsNum"));
-    takeInt(QStringLiteral("fpsDen"));
-    takeString(QStringLiteral("videoCodecId"));
-    takeString(QStringLiteral("rateControl"));
-    takeInt(QStringLiteral("crf"));
-    takeInt(QStringLiteral("videoBitrateKbps"));
-    takeString(QStringLiteral("videoPreset"));
-    takeString(QStringLiteral("audioCodecId"));
-    takeInt(QStringLiteral("audioBitrateKbps"));
-    takeBool(QStringLiteral("audioOnly"));
-    takeBool(QStringLiteral("gifExport"));
-    takeBool(QStringLiteral("exportWorkAreaOnly"));
+    takeString(QStringLiteral("scaleId"), out.scaleId);
+    takeInt(QStringLiteral("targetHeight"), out.targetHeight);
+    takeInt(QStringLiteral("fpsNum"), out.fpsNum);
+    takeInt(QStringLiteral("fpsDen"), out.fpsDen);
+    takeString(QStringLiteral("videoCodecId"), out.videoCodecId);
+    takeString(QStringLiteral("rateControl"), out.rateControl);
+    takeInt(QStringLiteral("crf"), out.crf);
+    takeInt(QStringLiteral("videoBitrateKbps"), out.videoBitrateKbps);
+    takeString(QStringLiteral("videoPreset"), out.videoPreset);
+    takeString(QStringLiteral("audioCodecId"), out.audioCodecId);
+    takeInt(QStringLiteral("audioBitrateKbps"), out.audioBitrateKbps);
+    takeBool(QStringLiteral("audioOnly"), out.audioOnly);
+    takeBool(QStringLiteral("gifExport"), out.gifExport);
+    takeBool(QStringLiteral("exportWorkAreaOnly"), out.exportWorkAreaOnly);
+    takeBool(QStringLiteral("embedChapters"), out.embedChapters);
     return out;
 }
 
@@ -487,7 +623,7 @@ QString AppController::lastExportFolder() const
     return folder;
 }
 
-void AppController::rememberExportChoice(const QString &outputPath, const QVariantMap &settings)
+void AppController::rememberExportChoice(const QString &outputPath, const drift::ExportOptions &settings)
 {
     QSettings store;
     if (!outputPath.isEmpty()) {
@@ -498,24 +634,21 @@ void AppController::rememberExportChoice(const QString &outputPath, const QVaria
     }
 
     store.beginGroup(QStringLiteral("export"));
-    const auto put = [&](const QString &key) {
-        if (settings.contains(key))
-            store.setValue(key, settings.value(key));
-    };
-    put(QStringLiteral("scaleId"));
-    put(QStringLiteral("targetHeight"));
-    put(QStringLiteral("fpsNum"));
-    put(QStringLiteral("fpsDen"));
-    put(QStringLiteral("videoCodecId"));
-    put(QStringLiteral("rateControl"));
-    put(QStringLiteral("crf"));
-    put(QStringLiteral("videoBitrateKbps"));
-    put(QStringLiteral("videoPreset"));
-    put(QStringLiteral("audioCodecId"));
-    put(QStringLiteral("audioBitrateKbps"));
-    put(QStringLiteral("audioOnly"));
-    put(QStringLiteral("gifExport"));
-    put(QStringLiteral("exportWorkAreaOnly"));
+    store.setValue(QStringLiteral("scaleId"), settings.scaleId);
+    store.setValue(QStringLiteral("targetHeight"), settings.targetHeight);
+    store.setValue(QStringLiteral("fpsNum"), settings.fpsNum);
+    store.setValue(QStringLiteral("fpsDen"), settings.fpsDen);
+    store.setValue(QStringLiteral("videoCodecId"), settings.videoCodecId);
+    store.setValue(QStringLiteral("rateControl"), settings.rateControl);
+    store.setValue(QStringLiteral("crf"), settings.crf);
+    store.setValue(QStringLiteral("videoBitrateKbps"), settings.videoBitrateKbps);
+    store.setValue(QStringLiteral("videoPreset"), settings.videoPreset);
+    store.setValue(QStringLiteral("audioCodecId"), settings.audioCodecId);
+    store.setValue(QStringLiteral("audioBitrateKbps"), settings.audioBitrateKbps);
+    store.setValue(QStringLiteral("audioOnly"), settings.audioOnly);
+    store.setValue(QStringLiteral("gifExport"), settings.gifExport);
+    store.setValue(QStringLiteral("exportWorkAreaOnly"), settings.exportWorkAreaOnly);
+    store.setValue(QStringLiteral("embedChapters"), settings.embedChapters);
     store.endGroup();
 }
 
@@ -547,6 +680,8 @@ double AppController::exportProgress() const
 
 QByteArray AppController::exportSnapshotJson() const
 {
+    // The render queue copies the project's packages along with this.
+    m_sceneGraph->flush();
     return QJsonDocument(m_project.exportView({}).toJson()).toJson(QJsonDocument::Compact);
 }
 
@@ -561,17 +696,137 @@ void AppController::exportProject(const QUrl &outputUrl)
     exportWithSettings(outputUrl, exportDefaultSettings());
 }
 
+void AppController::exportCurrentFrame(const QUrl &outputUrl)
+{
+    captureCurrentFrame(outputUrl, false);
+}
+
+void AppController::copyCurrentFrame()
+{
+    captureCurrentFrame({}, true);
+}
+
+void AppController::captureCurrentFrame(const QUrl &outputUrl, bool copyToClipboard)
+{
+    if (m_exportInProgress || m_imageExportInProgress) {
+        setLastMessage(tr("Another export is already in progress"), QStringLiteral("warning"));
+        return;
+    }
+
+    m_sceneGraph->flush(); // before the check: it can find that files were changed outside Drift
+    if (ProceduralPackageStore::drawsWithheldCode(m_project.exportView(m_project.activeSequenceId()), m_playheadUs,
+                                                  m_playheadUs + 1)) {
+        m_projectFile->showSceneCodeNotice();
+        setLastMessage(Exporter::sceneCodeMessage(), QStringLiteral("error"));
+        emit imageExportFinished(false);
+        return;
+    }
+
+    QString outputPath;
+    bool disposable = false;
+    if (!copyToClipboard) {
+        outputPath = writeTargetPath(outputUrl, QStringLiteral("png"));
+        if (outputPath.isEmpty()) {
+            const QString problem = exportTargetProblem(outputUrl, outputPath);
+            setLastMessage(problem.isEmpty() ? tr("That save location isn’t valid") : problem,
+                           QStringLiteral("error"));
+            emit imageExportFinished(false);
+            return;
+        }
+        disposable = writeTargetIsDisposable(outputUrl);
+        // The chosen location, not the staging file, as for a video export.
+#ifdef Q_OS_ANDROID
+        const QString chosenPath = AndroidUri::filePath(outputUrl);
+#else
+        const QString &chosenPath = outputPath;
+#endif
+        const QFileInfo chosen(chosenPath);
+        if (!chosenPath.isEmpty() && chosen.absoluteDir().exists())
+            QSettings().setValue(QStringLiteral("export/lastFolder"), chosen.absolutePath());
+    }
+
+    setPlaying(false);
+    m_imageExportInProgress = true;
+    emit imageExportInProgressChanged();
+    setLastMessage(copyToClipboard ? tr("Copying current frame…") : tr("Saving current frame…"));
+
+    const drift::TimeUs playheadUs = m_playheadUs;
+    // The timeline on screen (an open composite included), seen as an export sees it: review
+    // tracks marked excludeFromExport stay out of the image.
+    const auto snapshot = std::make_shared<const drift::Project>(
+        m_project.exportView(m_project.activeSequenceId()).detachedCopy());
+    m_exportFuture = QtConcurrent::run(
+        [this, snapshot, playheadUs, outputPath, outputUrl, disposable, copyToClipboard]() {
+            QString error = copyToClipboard ? QString() : exportTargetProblem(outputUrl, outputPath);
+            QImage frame;
+            if (error.isEmpty()) {
+                FrameCompositor compositor;
+                compositor.setProject(snapshot.get());
+                FrameCompositor::RenderOptions options;
+                options.exporting = true;
+                frame = compositor.compositeAt(playheadUs, options);
+                if (frame.isNull())
+                    error = tr("Couldn’t render the current frame");
+            }
+            bool ok = error.isEmpty();
+            QByteArray png;
+            if (ok && copyToClipboard) {
+                QBuffer buffer(&png);
+                ok = buffer.open(QIODevice::WriteOnly) && frame.save(&buffer, "PNG");
+                if (!ok)
+                    error = tr("Couldn’t encode the current frame");
+            } else if (ok) {
+                QSaveFile file(outputPath);
+                ok = file.open(QIODevice::WriteOnly) && frame.save(&file, "PNG") && file.commit();
+                if (!ok)
+                    error = file.errorString();
+                if (ok) {
+                    const auto committed = commitWriteTarget(outputPath, outputUrl, {});
+                    ok = committed.has_value();
+                    if (!committed)
+                        error = committed.error();
+                }
+            }
+            if (!ok && !copyToClipboard)
+                discardWriteTarget(outputPath, outputUrl, disposable);
+
+            QMetaObject::invokeMethod(
+                this,
+                [this, ok, error, frame, png, copyToClipboard]() {
+                    if (ok && copyToClipboard) {
+                        auto *data = new QMimeData;
+                        data->setImageData(frame);
+                        data->setData(QStringLiteral("image/png"), png);
+                        QGuiApplication::clipboard()->setMimeData(data);
+                    }
+                    m_imageExportInProgress = false;
+                    emit imageExportInProgressChanged();
+                    if (ok) {
+                        setLastMessage(copyToClipboard
+                                           ? tr("Copied %1 × %2 frame").arg(frame.width()).arg(frame.height())
+                                           : tr("Saved %1 × %2 frame").arg(frame.width()).arg(frame.height()),
+                                       QStringLiteral("success"));
+                    } else {
+                        setLastMessage(error.isEmpty() ? tr("Current frame export failed") : error,
+                                       QStringLiteral("error"));
+                    }
+                    emit imageExportFinished(ok);
+                },
+                Qt::QueuedConnection);
+        });
+}
+
 void AppController::exportWithPreset(const QUrl &outputUrl, const QString &presetId, const QString &bakes)
 {
-    QVariantMap map = exportDefaultSettings();
+    drift::ExportOptions options = exportDefaultSettings();
     if (const ExportScalePreset *preset = Exporter::scalePresetById(presetId)) {
-        map.insert(QStringLiteral("scaleId"), preset->id);
-        map.insert(QStringLiteral("targetHeight"), preset->targetHeight);
-        map.insert(QStringLiteral("videoBitrateKbps"), preset->videoBitrateKbps);
+        options.scaleId = preset->id;
+        options.targetHeight = preset->targetHeight;
+        options.videoBitrateKbps = preset->videoBitrateKbps;
     }
     if (!bakes.isEmpty())
-        map.insert(QStringLiteral("bakes"), bakes);
-    exportWithSettings(outputUrl, map);
+        options.bakes = bakes;
+    exportWithSettings(outputUrl, options);
 }
 
 QList<QPair<drift::TimeUs, drift::TimeUs>> AppController::exportReviewSpans() const
@@ -601,14 +856,35 @@ QList<QPair<drift::TimeUs, drift::TimeUs>> AppController::exportReviewSpans() co
     return reviewSpans;
 }
 
-void AppController::exportWithSettings(const QUrl &outputUrl, const QVariantMap &settings,
+bool AppController::exportNeedsSceneCode(const drift::ExportOptions &settings) const
+{
+    if (withheldProcedurals().isEmpty() || !m_project.hasSequence(settings.sequenceId))
+        return false;
+    return Exporter::needsSceneCode(m_project.exportView(settings.sequenceId), exportSettingsOf(settings));
+}
+
+void AppController::exportWithSettings(const QUrl &outputUrl, const drift::ExportOptions &settings,
                                        bool rememberChoice)
 {
-    ExportSettings exportSettings = Exporter::settingsFromMap(settings);
-    // "bakes": "all" (default) | "fresh" (skip stale bakes) | "none"; "useBakes": false is "none".
-    const QString bakeMode = settings.value(QStringLiteral("useBakes"), true).toBool()
-        ? settings.value(QStringLiteral("bakes"), QStringLiteral("all")).toString()
-        : QStringLiteral("none");
+    if (!m_project.hasSequence(settings.sequenceId)) {
+        setLastMessage(tr("The timeline to export is no longer in the project"), QStringLiteral("error"));
+        emit exportFinished(false);
+        return;
+    }
+
+    m_sceneGraph->flush(); // before the check: it can find that files were changed outside Drift
+    if (exportNeedsSceneCode(settings)) {
+        m_projectFile->showSceneCodeNotice();
+        setLastMessage(Exporter::sceneCodeMessage(), QStringLiteral("error"));
+        emit exportFinished(false);
+        return;
+    }
+
+    ExportSettings exportSettings = exportSettingsOf(settings);
+    // "bakes": "all" (default) | "fresh" (skip stale bakes) | "none"; useBakes false is "none".
+    // Bakes and their review spans are cut from the main timeline, so another one renders live.
+    const QString bakeMode =
+        settings.useBakes && settings.sequenceId.isEmpty() ? settings.bakes : QStringLiteral("none");
     exportSettings.useBakes = bakeMode != QLatin1String("none");
     if (exportSettings.useBakes) {
         exportSettings.bakes = m_bakes->exportPool(bakeMode != QLatin1String("fresh"), exportReviewSpans());
@@ -632,7 +908,7 @@ void AppController::exportWithSettings(const QUrl &outputUrl, const QVariantMap 
         return;
     }
 
-    if (m_exportInProgress) {
+    if (m_exportInProgress || m_imageExportInProgress) {
         setLastMessage(tr("Export already in progress"), QStringLiteral("warning"));
         return;
     }
@@ -656,13 +932,16 @@ void AppController::exportWithSettings(const QUrl &outputUrl, const QVariantMap 
     m_exportInProgress = true;
     m_exportByAgent = m_exportRequestedByAgent;
     m_exportAudioOnly = exportSettings.audioOnly && !exportSettings.gifExport;
+#ifndef Q_OS_ANDROID
+    m_lastExportUrl.clear();
+#endif
     emit exportInProgressChanged();
     setLastMessage(tr("Exporting…"));
 
-    // Snapshot the project so edits during export can't race the encoder. Always the main
-    // timeline, even while a composite's tab is open.
+    // Snapshot the project so edits during export can't race the encoder. The timeline is the
+    // one the settings name, whichever tab is open.
     // Review tracks (excludeFromExport) are hidden and muted in what gets rendered.
-    const drift::Project snapshot = m_project.exportView({});
+    const drift::Project snapshot = m_project.exportView(settings.sequenceId);
 
     const bool disposable = writeTargetIsDisposable(outputUrl);
 
@@ -687,21 +966,29 @@ void AppController::exportWithSettings(const QUrl &outputUrl, const QVariantMap 
         };
         // On the worker: probing a disconnected network share can block for many seconds.
         error = exportTargetProblem(outputUrl, outputPath);
-        bool ok = error.isEmpty() && Exporter::run(snapshot, exportSettings, outputPath, &error, report);
+        bool ok = error.isEmpty();
+        if (ok) {
+            const auto exported = Exporter::run(snapshot, exportSettings, outputPath, report);
+            ok = exported.has_value();
+            if (!ok)
+                error = exported.error();
+        }
         // Before the commit: on Android the staged file is gone once it has been streamed out.
         const qint64 sizeBytes = ok ? QFileInfo(outputPath).size() : 0;
         // Android: the encoder needs a real file, and the document the user picked is only
         // reachable through the resolver, so the finished encode is streamed into it — the bar
         // runs a second time for that, and cancel still lands.
         if (ok) {
-            ok = commitWriteTarget(
+            const auto committed = commitWriteTarget(
                 outputPath, outputUrl,
                 [&report](qint64 done, qint64 total) {
                     const double fraction = total > 0 ? double(done) / double(total) : 0.0;
                     Exporter::BackgroundHold::setPercent(static_cast<int>(fraction * 100.0));
                     return report(fraction);
-                },
-                &error);
+                });
+            ok = committed.has_value();
+            if (!committed)
+                error = committed.error();
         }
         // An empty document is one this export created through the save picker: without disposing
         // of it a cancel at 5% leaves a 0-byte file the user's gallery shows as a video. A document
@@ -738,12 +1025,10 @@ void AppController::exportWithSettings(const QUrl &outputUrl, const QVariantMap 
                 m_exportProgress = ok ? 1.0 : 0.0;
                 if (ok)
                     recordExport(outputUrl, durationSeconds, sizeBytes, thumbnail);
-#ifdef Q_OS_ANDROID
                 m_lastExportUrl = ok ? outputUrl : QUrl();
+#ifdef Q_OS_ANDROID
                 m_lastExportName = ok ? exportDisplayName(outputUrl) : QString();
                 emit canShareExportChanged();
-#else
-                Q_UNUSED(outputUrl);
 #endif
                 emit exportProgressChanged();
                 emit exportInProgressChanged();
@@ -788,12 +1073,12 @@ void AppController::recordExport(const QUrl &url, double durationSeconds, qint64
     emit exportHistoryChanged();
 }
 
-QVariantList AppController::exportHistory() const
+QList<drift::ExportHistoryEntry> AppController::exportHistory() const
 {
     const QVariantList history = QSettings().value(QStringLiteral("exports/history")).toList();
-    QVariantList out;
+    QList<drift::ExportHistoryEntry> out;
     for (const QVariant &entry : history) {
-        QVariantMap map = entry.toMap();
+        const QVariantMap map = entry.toMap();
         const QUrl url(map.value(QStringLiteral("uri")).toString());
         bool exists;
 #ifdef Q_OS_ANDROID
@@ -804,10 +1089,18 @@ QVariantList AppController::exportHistory() const
             exists = QFileInfo::exists(url.toLocalFile());
         if (!exists)
             continue;
-        const QString thumb = QUrl(map.value(QStringLiteral("thumbnail")).toString()).toLocalFile();
+        drift::ExportHistoryEntry item;
+        item.uri = map.value(QStringLiteral("uri")).toString();
+        item.name = map.value(QStringLiteral("name")).toString();
+        item.created = map.value(QStringLiteral("created")).toString();
+        item.durationSeconds = map.value(QStringLiteral("durationSeconds")).toDouble();
+        item.sizeBytes = map.value(QStringLiteral("sizeBytes")).toLongLong();
+        item.mime = map.value(QStringLiteral("mime")).toString();
+        item.thumbnail = map.value(QStringLiteral("thumbnail")).toString();
+        const QString thumb = QUrl(item.thumbnail).toLocalFile();
         if (!thumb.isEmpty() && !QFileInfo::exists(thumb))
-            map.insert(QStringLiteral("thumbnail"), QString());
-        out.append(map);
+            item.thumbnail.clear();
+        out.append(item);
     }
     return out;
 }
@@ -848,8 +1141,9 @@ void AppController::openExportedFile(const QString &uri, bool share)
     const QString name = exportDisplayName(source);
     (void)QtConcurrent::run([this, source, name, share]() {
         Exporter::BackgroundHold hold(QStringLiteral("Preparing to share"));
-        QString error;
-        const QUrl published = Exporter::publishToGallery(source, name, &error);
+        const auto result = Exporter::publishToGallery(source, name);
+        const QUrl published = result.value_or(QUrl());
+        const QString error = result ? QString() : result.error();
         QMetaObject::invokeMethod(
             this,
             [this, published, error, share]() {
@@ -868,8 +1162,8 @@ void AppController::openExportedFile(const QString &uri, bool share)
             Qt::QueuedConnection);
     });
 #else
-    if (!share)
-        QDesktopServices::openUrl(source);
+    if (!share && !QDesktopServices::openUrl(source))
+        setLastMessage(tr("No app is set up to open this file"), QStringLiteral("warning"));
 #endif
 }
 
@@ -881,6 +1175,39 @@ void AppController::shareFile(const QString &uri)
 void AppController::viewFile(const QString &uri)
 {
     openExportedFile(uri, false);
+}
+
+QUrl AppController::lastLocalExport() const
+{
+#if defined(Q_OS_ANDROID) || defined(Q_OS_WASM)
+    return {};
+#else
+    return m_lastExportUrl.isLocalFile() ? m_lastExportUrl : QUrl();
+#endif
+}
+
+void AppController::revealExport(const QUrl &url)
+{
+    if (!url.isLocalFile())
+        return;
+    const QFileInfo info(url.toLocalFile());
+#if defined(Q_OS_WIN)
+    if (info.exists()) {
+        QProcess explorer;
+        explorer.setProgram(QStringLiteral("explorer.exe"));
+        // Explorer requires the path quoted separately from the /select, prefix.
+        explorer.setNativeArguments(QStringLiteral("/select,\"%1\"")
+                                        .arg(QDir::toNativeSeparators(info.absoluteFilePath())));
+        if (explorer.startDetached())
+            return;
+    }
+#elif defined(Q_OS_MACOS)
+    if (info.exists()
+        && QProcess::startDetached(QStringLiteral("open"), {QStringLiteral("-R"), info.absoluteFilePath()}))
+        return;
+#endif
+    if (!QDesktopServices::openUrl(QUrl::fromLocalFile(info.absolutePath())))
+        setLastMessage(tr("Could not open the export folder"), QStringLiteral("warning"));
 }
 
 bool AppController::canShareExport() const
@@ -908,8 +1235,9 @@ void AppController::saveToGallery(const QString &filePath, const QString &displa
 
     (void)QtConcurrent::run([this, source, name, location]() {
         Exporter::BackgroundHold hold(QStringLiteral("Saving to gallery"));
-        QString error;
-        const QUrl published = Exporter::publishToGallery(source, name, &error);
+        const auto result = Exporter::publishToGallery(source, name);
+        const QUrl published = result.value_or(QUrl());
+        const QString error = result ? QString() : result.error();
         const bool ok = !published.isEmpty();
         QMetaObject::invokeMethod(
             this,
@@ -938,8 +1266,9 @@ void AppController::playLastExport()
     const QString name = m_lastExportName;
     (void)QtConcurrent::run([this, source, name]() {
         Exporter::BackgroundHold hold(QStringLiteral("Preparing to play"));
-        QString error;
-        const QUrl published = Exporter::publishToGallery(source, name, &error);
+        const auto result = Exporter::publishToGallery(source, name);
+        const QUrl published = result.value_or(QUrl());
+        const QString error = result ? QString() : result.error();
         QMetaObject::invokeMethod(
             this,
             [this, published, error]() {
@@ -976,8 +1305,9 @@ void AppController::shareLastExport()
     const QString name = m_lastExportName;
     (void)QtConcurrent::run([this, source, name]() {
         Exporter::BackgroundHold hold(QStringLiteral("Preparing to share"));
-        QString error;
-        const QUrl published = Exporter::publishToGallery(source, name, &error);
+        const auto result = Exporter::publishToGallery(source, name);
+        const QUrl published = result.value_or(QUrl());
+        const QString error = result ? QString() : result.error();
         QMetaObject::invokeMethod(
             this,
             [this, published, error]() {
@@ -1008,12 +1338,12 @@ void copyToClipboard(const QString &text)
 
 } // namespace
 
-QVariantMap AppController::debugInfo() const
+drift::DebugInfo AppController::debugInfo() const
 {
     return DebugReport::collect();
 }
 
-QVariantMap AppController::playbackDiagnostics() const
+drift::PlaybackDiagnosticsInfo AppController::playbackDiagnostics() const
 {
     return PlaybackDiagnostics::collect(*m_playback.stats(), &m_project,
                                         m_playback.displayRefreshRate());
@@ -1050,11 +1380,12 @@ void AppController::startPlaybackBenchmark()
     // the reader pool and the GL runtime — is already called from the compositor's own worker
     // threads, so this adds no new threading assumption.
     QThreadPool::globalInstance()->start([this, timelineClip, canvas] {
-        QVariantMap out;
-        out.insert(QStringLiteral("reference"), PlaybackDiagnostics::benchmarkClip({}, canvas));
+        QList<drift::BenchmarkResult> out;
+        out.append(PlaybackDiagnostics::benchmarkClip({}, canvas));
+        out.last().key = QStringLiteral("reference");
         if (!timelineClip.isEmpty()) {
-            out.insert(QStringLiteral("timeline"),
-                       PlaybackDiagnostics::benchmarkClip(timelineClip, canvas));
+            out.append(PlaybackDiagnostics::benchmarkClip(timelineClip, canvas));
+            out.last().key = QStringLiteral("timeline");
         }
         QMetaObject::invokeMethod(
             this,
@@ -1067,19 +1398,11 @@ void AppController::startPlaybackBenchmark()
     });
 }
 
-void AppController::copyDiagnosticsReport(const QVariantMap &benchmarkInfo)
+void AppController::copyDiagnosticsReport(const QList<drift::BenchmarkResult> &benchmarks)
 {
-    QVariantMap playbackInfo = playbackDiagnostics();
-    // The benchmark's sections ride along; its "rows" key, if it ever grows one, must not
-    // displace the ones just collected.
-    for (auto it = benchmarkInfo.cbegin(); it != benchmarkInfo.cend(); ++it) {
-        if (it.key() != QStringLiteral("rows"))
-            playbackInfo.insert(it.key(), it.value());
-    }
-
     QString report = DebugReport::formatPlainText(DebugReport::collect());
     report += QLatin1Char('\n');
-    report += PlaybackDiagnostics::formatPlainText(playbackInfo);
+    report += PlaybackDiagnostics::formatPlainText(playbackDiagnostics(), benchmarks);
     copyToClipboard(report);
 }
 
@@ -1220,16 +1543,49 @@ int AppController::undoHistoryCap() const
     return limit > 0 ? limit : -1;
 }
 
-static bool undoHistoryOverCap(const QUndoStack &stack, int cap)
+// What the history is allowed to hold on to. A step keeps a copy of the whole project on each
+// side, so its cost is the project's size and not the size of the edit: 200 steps of a project
+// with a few thousand captioned words runs into gigabytes, which a cap counted in steps cannot
+// see (#527 was killed by the OOM reaper at 44 GB of resident memory while subtitles were being
+// edited, #669 sat at over 10 GB while idle).
+qint64 AppController::s_undoHistoryBudgetBytes = 512ll << 20;
+
+// How many of the oldest applied steps have to go for the states the stack keeps to fit the
+// budget. Undone steps are kept whatever it says, the way the step cap keeps them, and one
+// applied step always survives: dropping history cannot help a single snapshot that is bigger
+// than the budget on its own.
+static int undoHistoryByteDrop(const drift::HistoryCapture &capture, qint64 budget)
 {
-    if (cap < 0)
-        return false;
-    return cap == 0 ? stack.count() > 0 : stack.index() > cap;
+    qint64 total = 0;
+    QSet<const drift::HistoryState *> counted;
+    // A history read back from a saved project stores one state per distinct content, so two
+    // steps can point at the same one; it costs memory once.
+    const auto take = [&counted](const drift::HistoryStatePtr &state) -> qint64 {
+        if (!state || counted.contains(state.get()))
+            return 0;
+        counted.insert(state.get());
+        return state->bytes();
+    };
+    for (int i = int(capture.steps.size()) - 1; i >= capture.index; --i) {
+        total += take(capture.steps.at(i).before);
+        total += take(capture.steps.at(i).after);
+    }
+    int kept = 0;
+    for (int i = capture.index - 1; i >= 0; --i) {
+        const qint64 step = take(capture.steps.at(i).before) + take(capture.steps.at(i).after);
+        if (kept > 0 && total + step > budget)
+            return capture.index - kept;
+        total += step;
+        ++kept;
+    }
+    return 0;
 }
 
 void AppController::scheduleUndoHistoryTrim()
 {
-    if (m_undoTrimQueued || !undoHistoryOverCap(m_undoStack, undoHistoryCap()))
+    // Unconditional: whether the stack is over either limit is for trimUndoHistory to work out,
+    // and the budget cannot be read off the step count. One queued call per event loop turn.
+    if (m_undoTrimQueued || m_undoStack.count() == 0)
         return;
     m_undoTrimQueued = true;
     QTimer::singleShot(0, this, [this] {
@@ -1249,7 +1605,7 @@ void AppController::flushUndoHistoryTrim()
 void AppController::trimUndoHistory()
 {
     const int cap = undoHistoryCap();
-    if (!undoHistoryOverCap(m_undoStack, cap))
+    if (m_undoStack.count() == 0)
         return;
     // QUndoStack can only drop its oldest commands through setUndoLimit, which it refuses on a
     // non-empty stack, so the kept steps are rebuilt the way a loaded history is. The states are
@@ -1267,9 +1623,11 @@ void AppController::trimUndoHistory()
         return;
     }
     const drift::HistoryCapture capture = drift::captureHistory(m_undoStack);
-    // The oldest applied steps beyond the cap go. Undone ones stay: dropping one would leave
-    // redo out of step, and the next edit drops them anyway.
-    const int drop = capture.index - cap;
+    // The oldest applied steps beyond the cap go, and as many again as the memory budget needs.
+    // Undone ones stay: dropping one would leave redo out of step, and the next edit drops them
+    // anyway.
+    const int drop = qMax(cap < 0 ? 0 : capture.index - cap,
+                          undoHistoryByteDrop(capture, s_undoHistoryBudgetBytes));
     if (drop <= 0)
         return;
     rebuildUndoStack(capture, drop, int(capture.steps.size()), capture.index - drop);
@@ -1342,13 +1700,34 @@ QString AppController::historySnapshotDir()
            + QStringLiteral("/history");
 }
 
+namespace {
+
+// A snapshot file is named by the SHA-256 of its bytes. A file whose name no longer matches
+// (an older format whose bytes were rewritten, or a truncated write) is not a snapshot.
+bool snapshotBytesMatchName(const QFileInfo &info)
+{
+    QFile file(info.absoluteFilePath());
+    if (!file.open(QIODevice::ReadOnly))
+        return false;
+    const QString hash = QString::fromLatin1(
+        QCryptographicHash::hash(file.readAll(), QCryptographicHash::Sha256).toHex());
+    return hash.compare(info.completeBaseName(), Qt::CaseInsensitive) == 0;
+}
+
+} // namespace
+
 void AppController::pruneHistorySnapshots()
 {
     constexpr int kMax = 32;
     QDir dir(historySnapshotDir());
     if (!dir.exists())
         return;
-    QFileInfoList files = dir.entryInfoList({QStringLiteral("*.json")}, QDir::Files, QDir::Time);
+    const QFileInfoList all = dir.entryInfoList({QStringLiteral("*.json")}, QDir::Files, QDir::Time);
+    for (const QFileInfo &info : all) {
+        if (!snapshotBytesMatchName(info))
+            QFile::remove(info.absoluteFilePath());
+    }
+    const QFileInfoList files = dir.entryInfoList({QStringLiteral("*.json")}, QDir::Files, QDir::Time);
     for (int i = kMax; i < files.size(); ++i)
         QFile::remove(files.at(i).absoluteFilePath());
 }
@@ -1376,7 +1755,7 @@ QString historyShortHash(const QString &hash)
 
 } // namespace
 
-QJsonObject AppController::jumpToHistory(int index, const QString &hash)
+drift::HistoryJump AppController::jumpToHistory(int index, const QString &hash)
 {
     flushUndoHistoryTrim(); // history indices as they will stay
     using namespace drift::mcp;
@@ -1384,12 +1763,30 @@ QJsonObject AppController::jumpToHistory(int index, const QString &hash)
     if (!hash.trimmed().isEmpty()) {
         target = historyIndexForHash(hash);
         if (target < 0)
-            return err("not_found", QStringLiteral("No history entry matches that hash"));
+            return {.ok = false,
+                    .error = QStringLiteral("not_found"),
+                    .detail = QStringLiteral("No history entry matches that hash"),
+                    .index = 0,
+                    .hash = {},
+                    .shortHash = {},
+                    .reset = false};
     } else if (index < 0) {
-        return err("bad_args", QStringLiteral("index or hash required"));
+        return {.ok = false,
+                .error = QStringLiteral("bad_args"),
+                .detail = QStringLiteral("index or hash required"),
+                .index = 0,
+                .hash = {},
+                .shortHash = {},
+                .reset = false};
     }
     if (target < 0 || target > m_undoStack.count())
-        return err("bad_args", QStringLiteral("index out of range"));
+        return {.ok = false,
+                .error = QStringLiteral("bad_args"),
+                .detail = QStringLiteral("index out of range"),
+                .index = 0,
+                .hash = {},
+                .shortHash = {},
+                .reset = false};
     // Same as AppController::undo()/redo(): the selection is carried across by clip id, or the
     // jump leaves it on whatever clip now sits at the old indices.
     captureSelectionClipIds();
@@ -1403,27 +1800,41 @@ QJsonObject AppController::jumpToHistory(int index, const QString &hash)
     // Redoing forward can take the applied steps past the limit again; settle it before replying.
     flushUndoHistoryTrim();
     const QString at = historyHashAt(m_undoStack.index());
-    return ok({{QStringLiteral("index"), m_undoStack.index()},
-               {QStringLiteral("hash"), at},
-               {QStringLiteral("short"), historyShortHash(at)}});
+    return {
+        .ok = true,
+        .error = {},
+        .detail = {},
+        .index = m_undoStack.index(),
+        .hash = at,
+        .shortHash = historyShortHash(at),
+        .reset = false,
+    };
 }
 
-QJsonObject AppController::historySettings() const
+drift::HistorySettings AppController::historySettings() const
 {
-    return {{QStringLiteral("mode"), effectiveUndoHistoryMode()},
-            // Steps that can be undone at most: 0 with history off, -1 with no limit.
-            {QStringLiteral("steps"), undoHistoryCap()},
-            {QStringLiteral("source"), hasProjectHistorySettings() ? QStringLiteral("project")
-                                                                          : QStringLiteral("global")}};
+    return {
+        .mode = effectiveUndoHistoryMode(),
+        // Steps that can be undone at most: 0 with history off, -1 with no limit.
+        .steps = undoHistoryCap(),
+        .source = hasProjectHistorySettings() ? QStringLiteral("project") : QStringLiteral("global"),
+    };
 }
 
-QJsonObject AppController::setHistoryLimit(bool reset, std::optional<int> steps, std::optional<bool> persist)
+drift::HistoryLimitResult AppController::setHistoryLimit(bool reset, std::optional<int> steps, std::optional<bool> persist)
 {
-    using namespace drift::mcp;
     if (!reset && !steps && !persist)
-        return err("bad_args", QStringLiteral("steps, persist or reset required"));
+        return {.ok = false,
+                .error = QStringLiteral("bad_args"),
+                .detail = QStringLiteral("steps, persist or reset required"),
+                .settings = {},
+                .stepsKept = 0};
     if (steps && *steps < -1)
-        return err("bad_args", QStringLiteral("steps must be -1 (no limit), 0 (no history) or more"));
+        return {.ok = false,
+                .error = QStringLiteral("bad_args"),
+                .detail = QStringLiteral("steps must be -1 (no limit), 0 (no history) or more"),
+                .settings = {},
+                .stepsKept = 0};
     const int stepsBefore = m_projectHistorySteps;
     const int persistBefore = m_projectHistoryPersist;
     if (reset) {
@@ -1439,14 +1850,11 @@ QJsonObject AppController::setHistoryLimit(bool reset, std::optional<int> steps,
         m_projectFile->setDirty(true);
     scheduleUndoHistoryTrim();
     flushUndoHistoryTrim();
-    QJsonObject reply = historySettings();
-    reply.insert(QStringLiteral("steps_kept"), m_undoStack.count());
-    return ok(reply);
+    return {.ok = true, .error = {}, .detail = {}, .settings = historySettings(), .stepsKept = m_undoStack.count()};
 }
 
-QJsonObject AppController::historyStats(bool size)
+drift::HistoryStats AppController::historyStats(bool size)
 {
-    using namespace drift::mcp;
     flushUndoHistoryTrim();
     const drift::HistoryCapture capture = drift::captureHistory(m_undoStack);
     // Project snapshots held in memory (a step's before and after, shared where a step reuses
@@ -1460,7 +1868,7 @@ QJsonObject AppController::historyStats(bool size)
             states.insert(snapshot->beforeState().get());
             states.insert(snapshot->afterState().get());
         }
-        for (int c = 0; c < command->childCount(); ++c)
+        for (int c = 0; c < command->childCount(); ++c) // NOLINT(clang-analyzer-core.CallAndMessage): QUndoCommand::child() is non-null below childCount()
             collect(command->child(c));
     };
     for (int i = 0; i < m_undoStack.count(); ++i)
@@ -1470,15 +1878,16 @@ QJsonObject AppController::historyStats(bool size)
     const int mediaCount = media.size();
     if (media.size() > 20)
         media = media.mid(0, 20);
-    QJsonObject reply{
-        {QStringLiteral("steps"), m_undoStack.count()},
-        {QStringLiteral("undoable"), m_undoStack.index()},
-        {QStringLiteral("redoable"), m_undoStack.count() - m_undoStack.index()},
-        {QStringLiteral("snapshots"), int(states.size())},
-        {QStringLiteral("saved_with_project"), persistsUndoHistory()},
-        {QStringLiteral("history_only_media"), mediaCount},
-        {QStringLiteral("history_only_media_paths"), QJsonArray::fromStringList(media)},
-        {QStringLiteral("settings"), historySettings()},
+    drift::HistoryStats reply{
+        .ok = true,
+        .steps = m_undoStack.count(),
+        .undoable = m_undoStack.index(),
+        .redoable = m_undoStack.count() - m_undoStack.index(),
+        .snapshots = int(states.size()),
+        .savedWithProject = persistsUndoHistory(),
+        .historyOnlyMedia = mediaCount,
+        .historyOnlyMediaPaths = media,
+        .settings = historySettings(),
     };
     if (size) {
         // Serialises every state on this thread, so only on request: the history as uncompressed
@@ -1487,12 +1896,12 @@ QJsonObject AppController::historyStats(bool size)
         const drift::HistoryDocument document = drift::historyToJson(capture);
         const qint64 bytes =
             document.json.isEmpty() ? 0 : QJsonDocument(document.json).toJson(QJsonDocument::Compact).size();
-        reply.insert(QStringLiteral("json_bytes"), double(bytes));
+        reply.jsonBytes = double(bytes);
     }
-    return ok(reply);
+    return reply;
 }
 
-QJsonObject AppController::takeSnapshot(const QString &label)
+drift::HistoryTake AppController::takeSnapshot(const QString &label)
 {
     flushUndoHistoryTrim(); // history indices as they will stay
     using namespace drift::mcp;
@@ -1500,63 +1909,113 @@ QJsonObject AppController::takeSnapshot(const QString &label)
     const QByteArray json = historyJsonAt(current);
     const QString hash = historyHashAt(current);
     if (json.isEmpty() || hash.isEmpty())
-        return err("bad_args", QStringLiteral("Nothing to snapshot"));
+        return {.ok = false,
+                .error = QStringLiteral("bad_args"),
+                .detail = QStringLiteral("Nothing to snapshot"),
+                .hash = {},
+                .shortHash = {},
+                .path = {},
+                .index = 0,
+                .existed = false,
+                .bytes = 0,
+                .label = {}};
 
     const QString dir = historySnapshotDir();
     if (!QDir().mkpath(dir))
-        return err("bad_args", QStringLiteral("Could not create history folder"));
+        return {.ok = false,
+                .error = QStringLiteral("bad_args"),
+                .detail = QStringLiteral("Could not create history folder"),
+                .hash = {},
+                .shortHash = {},
+                .path = {},
+                .index = 0,
+                .existed = false,
+                .bytes = 0,
+                .label = {}};
     const QString path = dir + QLatin1Char('/') + hash + QStringLiteral(".json");
     bool existed = QFile::exists(path);
     if (!existed) {
         QSaveFile file(path);
         if (!file.open(QIODevice::WriteOnly))
-            return err("bad_args", QStringLiteral("Could not write snapshot"));
+            return {.ok = false,
+                    .error = QStringLiteral("bad_args"),
+                    .detail = QStringLiteral("Could not write snapshot"),
+                    .hash = {},
+                    .shortHash = {},
+                    .path = {},
+                    .index = 0,
+                    .existed = false,
+                    .bytes = 0,
+                    .label = {}};
         file.write(json);
         if (!file.commit())
-            return err("bad_args", QStringLiteral("Could not write snapshot"));
+            return {.ok = false,
+                    .error = QStringLiteral("bad_args"),
+                    .detail = QStringLiteral("Could not write snapshot"),
+                    .hash = {},
+                    .shortHash = {},
+                    .path = {},
+                    .index = 0,
+                    .existed = false,
+                    .bytes = 0,
+                    .label = {}};
         pruneHistorySnapshots();
     }
-    QJsonObject extra{{QStringLiteral("hash"), hash},
-                      {QStringLiteral("short"), historyShortHash(hash)},
-                      {QStringLiteral("path"), path},
-                      {QStringLiteral("index"), current},
-                      {QStringLiteral("existed"), existed},
-                      {QStringLiteral("bytes"), json.size()}};
+    drift::HistoryTake reply{
+        .ok = true,
+        .error = {},
+        .detail = {},
+        .hash = hash,
+        .shortHash = historyShortHash(hash),
+        .path = path,
+        .index = current,
+        .existed = existed,
+        .bytes = json.size(),
+        .label = {},
+    };
     if (!label.trimmed().isEmpty())
-        extra.insert(QStringLiteral("label"), label.trimmed());
+        reply.label = label.trimmed();
     else if (current > 0)
-        extra.insert(QStringLiteral("label"), m_undoStack.text(current - 1));
+        reply.label = m_undoStack.text(current - 1);
     else
-        extra.insert(QStringLiteral("label"), QStringLiteral("Origin"));
-    return ok(extra);
+        reply.label = QStringLiteral("Origin");
+    return reply;
 }
 
-QJsonObject AppController::listSnapshots() const
+drift::HistorySnapshotList AppController::listSnapshots() const
 {
     using namespace drift::mcp;
-    QJsonArray snapshots;
+    QList<drift::HistorySnapshot> snapshots;
     QDir dir(historySnapshotDir());
     const QFileInfoList files =
         dir.entryInfoList({QStringLiteral("*.json")}, QDir::Files, QDir::Time);
     for (const QFileInfo &info : files) {
+        if (!snapshotBytesMatchName(info))
+            continue;
         const QString hash = info.completeBaseName();
-        snapshots.append(QJsonObject{
-            {QStringLiteral("hash"), hash},
-            {QStringLiteral("short"), historyShortHash(hash)},
-            {QStringLiteral("path"), info.absoluteFilePath()},
-            {QStringLiteral("bytes"), info.size()},
-            {QStringLiteral("savedAt"), info.lastModified().toUTC().toString(Qt::ISODate)},
+        snapshots.append(drift::HistorySnapshot{
+            .hash = hash,
+            .shortHash = historyShortHash(hash),
+            .path = info.absoluteFilePath(),
+            .bytes = info.size(),
+            .savedAt = info.lastModified().toUTC().toString(Qt::ISODate),
         });
     }
-    return ok({{QStringLiteral("snapshots"), snapshots}, {QStringLiteral("n"), snapshots.size()}});
+    return {.ok = true, .snapshots = snapshots};
 }
 
-QJsonObject AppController::restoreSnapshot(const QString &hash)
+drift::HistoryJump AppController::restoreSnapshot(const QString &hash)
 {
     using namespace drift::mcp;
     const QString needle = hash.trimmed();
     if (needle.size() < 8)
-        return err("bad_args", QStringLiteral("hash required"));
+        return {.ok = false,
+                .error = QStringLiteral("bad_args"),
+                .detail = QStringLiteral("hash required"),
+                .index = 0,
+                .hash = {},
+                .shortHash = {},
+                .reset = false};
 
     flushUndoHistoryTrim(); // resolve against the stack as it will stay
     const int onStack = historyIndexForHash(needle);
@@ -1569,6 +2028,8 @@ QJsonObject AppController::restoreSnapshot(const QString &hash)
     const QFileInfoList files =
         dir.entryInfoList({QStringLiteral("*.json")}, QDir::Files, QDir::Name);
     for (const QFileInfo &info : files) {
+        if (!snapshotBytesMatchName(info))
+            continue;
         const QString name = info.completeBaseName();
         if (name.startsWith(needle, Qt::CaseInsensitive) || needle.startsWith(name, Qt::CaseInsensitive)) {
             ++matches;
@@ -1581,19 +2042,44 @@ QJsonObject AppController::restoreSnapshot(const QString &hash)
         }
     }
     if (matches != 1 || path.isEmpty())
-        return err("not_found", QStringLiteral("No snapshot matches that hash"));
+        return {.ok = false,
+                .error = QStringLiteral("not_found"),
+                .detail = QStringLiteral("No snapshot matches that hash"),
+                .index = 0,
+                .hash = {},
+                .shortHash = {},
+                .reset = false};
 
     QFile file(path);
     if (!file.open(QIODevice::ReadOnly))
-        return err("bad_args", QStringLiteral("Could not read snapshot"));
-    const QByteArray json = file.readAll();
+        return {.ok = false,
+                .error = QStringLiteral("bad_args"),
+                .detail = QStringLiteral("Could not read snapshot"),
+                .index = 0,
+                .hash = {},
+                .shortHash = {},
+                .reset = false};
+    QByteArray json = file.readAll();
     const QString fileHash = QString::fromLatin1(
         QCryptographicHash::hash(json, QCryptographicHash::Sha256).toHex());
+    // Snapshots are the compact project object, with no version. A save file already has one.
+    const QJsonDocument snapshot = QJsonDocument::fromJson(json);
+    if (snapshot.isObject() && !snapshot.object().contains(QStringLiteral("version"))) {
+        json = QJsonDocument(QJsonObject{{QStringLiteral("version"), drift::Project::kCurrentVersion},
+                                         {QStringLiteral("project"), snapshot.object()}})
+                   .toJson(QJsonDocument::Compact);
+    }
     // Snapshots are hashed without transcripts; keep the session's so restoring one never loses them.
     const auto transcripts = m_project.transcripts();
-    QString error;
-    if (!applyProjectJson(json, &error))
-        return err("bad_args", error.isEmpty() ? QStringLiteral("Snapshot refused") : error);
+    if (const auto applied = applyProjectJson(json); !applied) {
+        return {.ok = false,
+                .error = QStringLiteral("bad_args"),
+                .detail = applied.error().isEmpty() ? QStringLiteral("Snapshot refused") : applied.error(),
+                .index = 0,
+                .hash = {},
+                .shortHash = {},
+                .reset = false};
+    }
     for (auto it = transcripts.cbegin(); it != transcripts.cend(); ++it) {
         if (!m_project.transcript(it.key()))
             m_project.setTranscript(it.key(), it.value());
@@ -1602,23 +2088,28 @@ QJsonObject AppController::restoreSnapshot(const QString &hash)
         mcp()->setPendingChangeLabel(QStringLiteral("Restore snapshot"));
         mcp()->bumpEditRevision();
     }
-    return ok({{QStringLiteral("index"), 0},
-               {QStringLiteral("hash"), fileHash},
-               {QStringLiteral("short"), historyShortHash(fileHash)},
-               {QStringLiteral("reset"), true}});
+    return {
+        .ok = true,
+        .error = {},
+        .detail = {},
+        .index = 0,
+        .hash = fileHash,
+        .shortHash = historyShortHash(fileHash),
+        .reset = true,
+    };
 }
 
-QJsonObject AppController::setProjectHistorySteps(int steps)
+drift::HistoryLimitResult AppController::setProjectHistorySteps(int steps)
 {
     return setHistoryLimit(false, steps, std::nullopt);
 }
 
-QJsonObject AppController::setProjectHistoryPersist(bool persist)
+drift::HistoryLimitResult AppController::setProjectHistoryPersist(bool persist)
 {
     return setHistoryLimit(false, std::nullopt, persist);
 }
 
-QJsonObject AppController::resetProjectHistory()
+drift::HistoryLimitResult AppController::resetProjectHistory()
 {
     return setHistoryLimit(true, std::nullopt, std::nullopt);
 }

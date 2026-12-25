@@ -260,6 +260,20 @@ QtObject {
         }
     }
 
+    // A video whose index is gone (a recording cut off before it was finished) is what Media
+    // Repair salvages. An empty assetId means the import refused the file outright, so its failure
+    // toast has already been shown; this one says why and what can be done.
+    property Connections _repairWatch: Connections {
+        target: AssetLibrary
+        function onRepairSuggested(assetId, path, name, reason) {
+            const message = assetId.length > 0
+                ? qsTr("%1 looks damaged: %2 Media Repair can check it and save what still plays.").arg(name).arg(reason)
+                : qsTr("%1 could not be imported: %2 Media Repair can check it and save what still plays.").arg(name).arg(reason)
+            Toasts.post("warning", message, 15000, qsTr("Open Media Repair"),
+                        function () { ShellBridge.main.openMediaRepair(assetId, path) })
+        }
+    }
+
     property Connections _finishWatch: Connections {
         target: AssetLibrary
         function onImportFinished(materialized, failed) {

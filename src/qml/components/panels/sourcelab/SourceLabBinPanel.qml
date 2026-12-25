@@ -15,8 +15,8 @@ PanelFrame {
     readonly property string query: search.text.trim().toLowerCase()
     readonly property bool empty: root.sources.length === 0
     readonly property var sources: {
-        void root.refreshTick
-        void AssetLibrary.count
+        Reactive.dependsOn(root.refreshTick)
+        Reactive.dependsOn(AssetLibrary.count)
         const out = []
         for (let i = 0; i < AssetLibrary.count; ++i) {
             const asset = AssetLibrary.assetAt(i)

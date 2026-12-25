@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import QtQuick.Shapes
 import Drift
 
 // One clip's frame on the transform overlay, and every gesture that edits it: move, resize,
@@ -9,13 +10,13 @@ import Drift
 Item {
     id: handle
 
-    required property var modelData
+    required property previewBox modelData
     required property int index
     required property var manip
 
     readonly property Item stage: manip.stage
     // Latest geometry; the model itself is only swapped when the set of clips changes.
-    readonly property var box: manip.overlayClips[index] || modelData
+    readonly property previewBox box: index < manip.overlayClips.length ? manip.overlayClips[index] : modelData
 
     readonly property bool selected: EditorState.selectedTrack === box.track
                                      && EditorState.selectedClip === box.clip
@@ -52,13 +53,16 @@ Item {
     }
     // A member of the multi-selection: outlined as selected, moved through the group frame.
     readonly property bool inGroup: manip.groupMode && !isTransform
-                                    && EditorState.selectionContains(box.track, box.clip)
+                                    && (Reactive.dependsOn(EditorState.selectionRevision),
+                                        EditorState.selectionContains(box.track, box.clip))
     // Dragged with the 3D group gizmo: the model is not rebuilt mid-drag, so it would hang behind.
     readonly property bool movedByGroupGizmo: manip.groupDragging && box.layer3d === true && !isTransform
-                                              && EditorState.selectionContains(box.track, box.clip)
+                                              && (Reactive.dependsOn(EditorState.selectionRevision),
+                                                  EditorState.selectionContains(box.track, box.clip))
     visible: (!isTransform || selected) && !childOfMovingLayer && !movedByGroupGizmo
     enabled: visible
     readonly property bool isText: box.kind === "text"
+    readonly property bool autoHeightText: isText && box.textLayoutMode !== "fixedBox"
     // The gizmo's live pose while it drags this clip: the model is not rebuilt mid-drag.
     readonly property var gizmoPose: manip.gizmoLive && manip.gizmoLive.track === box.track
                                      && manip.gizmoLive.clip === box.clip ? manip.gizmoLive : null
@@ -71,7 +75,7 @@ Item {
     readonly property bool tilted: poseRotX !== 0 || poseRotY !== 0 || poseZ !== 0
     // Drawn through the clip's pose matrix, so its outline and grips land on the rendered quad:
     // tilted, or turning about an anchor that is not the centre.
-    readonly property bool is3d: tilted || box.anchorX !== undefined || box.anchorY !== undefined
+    readonly property bool is3d: tilted || box.hasAnchorX || box.hasAnchorY
     // A camera reframes every box, flat ones included, so the outline and grips have to go through
     // the pose matrix rather than straight onto the canvas.
     readonly property bool viaCamera: box.cameraActive === true
@@ -89,6 +93,7 @@ Item {
     property real liveW: -1
     property real liveH: -1
     property real liveRotation: 1e9
+    property rect liveInkGuide
     // Where the pivot sits in the frame, in layout px from its top-left, while a drag moves it.
     property real livePivotX: -1e12
     property real livePivotY: -1e12
@@ -116,7 +121,7 @@ Item {
     rotation: usesPose ? 0 : layoutRotation
     transform: Matrix4x4 {
         id: poseTransform
-        matrix: (void EditorState.preview.viewRevision, handle.usesPose)
+        matrix: (Reactive.dependsOn(EditorState.preview.viewRevision), handle.usesPose)
                 ? EditorState.preview.clipPoseMatrix({
                                                          "canvasWidth": handle.box.canvasWidth,
                                                          "canvasHeight": handle.box.canvasHeight,
@@ -124,8 +129,10 @@ Item {
                                                          "rotationY": handle.poseRotY,
                                                          "z": handle.poseZ,
                                                          "perspective": handle.posePerspective,
+                                                         "hasAnchorX": handle.livePivotX > -1e11 || handle.box.hasAnchorX,
                                                          "anchorX": handle.livePivotX > -1e11 ? handle.livePivotX
                                                                                               : handle.box.anchorX,
+                                                         "hasAnchorY": handle.livePivotY > -1e11 || handle.box.hasAnchorY,
                                                          "anchorY": handle.livePivotY > -1e11 ? handle.livePivotY
                                                                                               : handle.box.anchorY,
                                                          "anchorZ": handle.box.anchorZ,
@@ -176,13 +183,17 @@ Item {
     readonly property string typedUnit: g && g.kind === "rotate" ? "°" : "px"
 
     // The box as it stood at the grab, in the shape the snapping calls take.
-    function grabBox() {
-        return Object.assign({}, handle.box, {
-            "x": handle.dragStartX, "y": handle.dragStartY,
-            "width": handle.dragStartW, "height": handle.dragStartH,
-            "rotation": handle.layoutRotation,
-            "rotationX": handle.poseRotX, "rotationY": handle.poseRotY, "z": handle.poseZ
-        })
+    function grabBox(): previewBox {
+        let b = handle.box
+        b.x = handle.dragStartX
+        b.y = handle.dragStartY
+        b.width = handle.dragStartW
+        b.height = handle.dragStartH
+        b.rotation = handle.layoutRotation
+        b.rotationX = handle.poseRotX
+        b.rotationY = handle.poseRotY
+        b.z = handle.poseZ
+        return b
     }
 
     function scenePoint(scenePos) {
@@ -217,6 +228,15 @@ Item {
         EditorState.drag.update(text)
     }
 
+    // Alt on a move or rotate of an animated property shifts all its keys instead of keying at the
+    // playhead. Resize already uses Alt for from-centre, so it is left out. Read once at gesture start.
+    function altOffsetsKeys(props) {
+        if (!(EditorState.keyboardModifiers() & Qt.AltModifier))
+            return false
+        const animated = EditorState.clipAnimatedProperties(box.track, box.clip)
+        return props.some(k => animated.includes(k))
+    }
+
     // ---- move ----------------------------------------------------------------------------------
 
     function moveBegin(p, device) {
@@ -226,7 +246,8 @@ Item {
             "press": Qt.point(p.x / sx, p.y / sy),
             "startBox": grabBox(),
             "targets": manip.otherTargets(box),
-            "last": null
+            "last": null,
+            "offsetKeys": altOffsetsKeys(["positionX", "positionY"])
         }
     }
 
@@ -260,7 +281,12 @@ Item {
         const posX = moved.x + box.positionX - box.x
         const posY = moved.y + box.positionY - box.y
         g.last = Qt.point(posX, posY)
-        EditorState.previewSetClipPosition(box.track, box.clip, posX, posY)
+        if (g.offsetKeys)
+            EditorState.previewOffsetClipKeyframes(box.track, box.clip,
+                                                   { "positionX": posX - g.startBox.positionX,
+                                                     "positionY": posY - g.startBox.positionY })
+        else
+            EditorState.previewSetClipPosition(box.track, box.clip, posX, posY)
         showHud(qsTr("X %1   Y %2").arg(Math.round(posX)).arg(Math.round(posY)), p)
     }
 
@@ -270,7 +296,12 @@ Item {
         const alongX = Math.abs(last.x - start.positionX) >= Math.abs(last.y - start.positionY)
         const posX = alongX ? value : last.x
         const posY = alongX ? last.y : value
-        EditorState.previewSetClipPosition(box.track, box.clip, posX, posY)
+        if (g.offsetKeys)
+            EditorState.previewOffsetClipKeyframes(box.track, box.clip,
+                                                   { "positionX": posX - start.positionX,
+                                                     "positionY": posY - start.positionY })
+        else
+            EditorState.previewSetClipPosition(box.track, box.clip, posX, posY)
     }
 
     // ---- resize --------------------------------------------------------------------------------
@@ -280,6 +311,7 @@ Item {
         const throughPose = is3d || viaCamera
         const pp = throughPose ? p : toParentLocal(p)
         const toLocal = throughPose ? overlayToLocalMapper() : null
+        liveInkGuide = box.textInkGuide
         g = {
             "kind": "resize", "device": device,
             "dx": grip.dx, "dy": grip.dy, "isCorner": grip.dx !== 0 && grip.dy !== 0,
@@ -323,7 +355,9 @@ Item {
 
         let locked = false
         if (g.isCorner) {
-            if (g.device !== DragSession.Mouse && manip.touchBarItem)
+            if (autoHeightText)
+                locked = true
+            else if (g.device !== DragSession.Mouse && manip.touchBarItem)
                 locked = manip.touchBarItem.lockRatio
             else
                 locked = lockedByDefault !== Manip.fromQtFlags(mods).constrain
@@ -380,7 +414,7 @@ Item {
         manip.publishGuides(guideX, guideY, sx, sy)
         g.locked = locked
         applySize(w, h, aboutPosition)
-        showHud(Math.round(w) + "×" + Math.round(h), p)
+        showHud(Math.round(g.w) + "×" + Math.round(g.h), p)
     }
 
     // Writes a size reached by the pointer or typed in. The opposite edge or corner stays put unless
@@ -388,6 +422,11 @@ Item {
     function applySize(w, h, aboutPosition) {
         const a = layoutRotation * Math.PI / 180
         const kw = w / dragStartW
+        if (autoHeightText && !g.isCorner) {
+            const frameW = Math.max(1, g.startFrameW * kw)
+            h = Math.max(1, EditorState.textAutoHeight(box.track, box.clip, frameW)
+                             * Math.abs(g.startScaleY))
+        }
         const kh = h / dragStartH
         const offX = g.startPosX - dragStartX
         const offY = g.startPosY - dragStartY
@@ -408,7 +447,7 @@ Item {
         liveW = w
         liveH = h
         // A pivot that is not the centre is part of the pose, so it has to follow the resize.
-        if (box.anchorX !== undefined || box.anchorY !== undefined) {
+        if (box.hasAnchorX || box.hasAnchorY) {
             livePivotX = offX * kw
             livePivotY = offY * kh
         }
@@ -424,6 +463,8 @@ Item {
             EditorState.previewSetClipPlacement(box.track, box.clip, posX, posY,
                                                 g.startScaleX * kw, g.startScaleY * kh)
         }
+        if (isText)
+            liveInkGuide = EditorState.preview.textPaddingGuideAtPlayhead(box.track, box.clip)
     }
 
     function resizeTyped(value) {
@@ -459,33 +500,31 @@ Item {
             "kind": "rotate", "device": device,
             "toLocal": toLocal, "pivotLocal": Qt.point(pivotX * sx, pivotY * sy),
             "pivotStage": Qt.point(box.positionX * sx, box.positionY * sy),
-            "startRotation": box.rotation, "grab": 0, "detent": null
+            "startRotation": box.rotation, "turned": box.rotation, "lastAngle": 0, "detent": null,
+            "offsetKeys": altOffsetsKeys(["rotation"])
         }
         // Turning starts from where the grip was taken, so grabbing it does not snap the clip to the
         // pointer.
-        g.grab = box.rotation - pointerAngle(p, toLocal)
+        g.lastAngle = pointerAngle(p, toLocal)
         liveRotation = box.rotation
-    }
-
-    function normalizeDeg(deg) {
-        let d = deg % 360
-        if (d > 180)
-            d -= 360
-        if (d <= -180)
-            d += 360
-        return d
     }
 
     function rotateTo(p, mods) {
         if (!g || g.kind !== "rotate")
             return
-        let deg = normalizeDeg(pointerAngle(p, g.toLocal) + g.grab)
+        // Summed step by step rather than read off the pointer, so circling the pivot keeps counting
+        // whole turns instead of wrapping at 180.
+        const angle = pointerAngle(p, g.toLocal)
+        const step = angle - g.lastAngle
+        g.turned += step - 360 * Math.round(step / 360)
+        g.lastAngle = angle
+        let deg = g.turned
         if (Manip.fromQtFlags(mods).constrain) {
-            deg = normalizeDeg(Manip.constrainAngle(deg, 15))
+            deg = Manip.constrainAngle(deg, 15)
         } else if (g.device !== DragSession.Mouse && !manip.modifiersFor(mods).noSnap) {
             // No Shift on a finger: a step pulls the angle in as it passes, with a tick.
-            const nearest = normalizeDeg(Manip.constrainAngle(deg, 15))
-            if (Math.abs(normalizeDeg(nearest - deg)) <= 4) {
+            const nearest = Manip.constrainAngle(deg, 15)
+            if (Math.abs(nearest - deg) <= 4) {
                 deg = nearest
                 if (g.detent !== nearest)
                     Haptics.detent()
@@ -500,11 +539,14 @@ Item {
 
     function applyRotation(deg) {
         liveRotation = deg
-        EditorState.previewSetClipRotation(box.track, box.clip, deg)
+        if (g.offsetKeys)
+            EditorState.previewOffsetClipKeyframes(box.track, box.clip, { "rotation": deg - g.startRotation })
+        else
+            EditorState.previewSetClipRotation(box.track, box.clip, deg)
     }
 
     function rotateTyped(value) {
-        applyRotation(normalizeDeg(value))
+        applyRotation(value)
     }
 
     // ---- anchor --------------------------------------------------------------------------------
@@ -633,6 +675,8 @@ Item {
 
     TapHandler {
         id: boxTap
+        // In 2D the manip's canvasTap picks front to back through every clip under the pointer.
+        enabled: handle.manip.mode3d
         property int pressMods: 0
         onPressedChanged: {
             if (pressed)
@@ -653,7 +697,7 @@ Item {
                 const p = handle.scenePoint(eventPoint.scenePosition)
                 const hit = EditorState.preview.clipAtCanvasPoint(p.x / handle.sx, p.y / handle.sy,
                                                                   handle.manip.viewport)
-                if (hit && hit.track !== undefined) {
+                if (hit.track >= 0) {
                     EditorState.selectClip(hit.track, hit.clip)
                     Haptics.select()
                     return
@@ -661,8 +705,29 @@ Item {
             }
             EditorState.selectClip(handle.box.track, handle.box.clip)
             Haptics.select()
-            if (tapCount === 2 && handle.isText && !handle.manip.mode3d)
-                handle.manip.textEditRequested(handle.box.track, handle.box.clip)
+        }
+    }
+
+    Shape {
+        id: paddingGuide
+        readonly property rect guideRect: handle.resizing ? handle.liveInkGuide : handle.box.textInkGuide
+        x: guideRect.x * handle.sx
+        y: guideRect.y * handle.sy
+        width: guideRect.width * handle.sx
+        height: guideRect.height * handle.sy
+        visible: handle.selected && handle.isText && width > 0 && height > 0
+        preferredRendererType: Shape.CurveRenderer
+
+        ShapePath {
+            strokeColor: Theme.c.transformOverlayBoxBorder.borderSelected
+            strokeWidth: 1
+            strokeStyle: ShapePath.DashLine
+            dashPattern: [4, 3]
+            fillColor: "transparent"
+            PathLine { x: paddingGuide.width; y: 0 }
+            PathLine { x: paddingGuide.width; y: paddingGuide.height }
+            PathLine { x: 0; y: paddingGuide.height }
+            PathLine { x: 0; y: 0 }
         }
     }
 
@@ -739,8 +804,7 @@ Item {
                ? [
                    { dx: -1, dy:  0 },
                    { dx:  1, dy:  0 },
-                   { dx:  0, dy: -1 },
-                   { dx:  0, dy:  1 },
+                   ...(handle.autoHeightText ? [] : [{ dx: 0, dy: -1 }, { dx: 0, dy: 1 }]),
                    { dx: -1, dy: -1 },
                    { dx:  1, dy:  1 },
                    { dx:  1, dy: -1 },

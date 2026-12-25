@@ -1,13 +1,17 @@
 #pragma once
 
+#include "app/editor/ProjectPackages.h"
+#include "core/base/Expected.h"
 #include "core/edit/commands/ProjectCommands.h"
 #include "core/interchange/InterchangeReport.h"
+#include "core/project/GuideSet.h"
 #include "core/project/Project.h"
 #include "core/project/folder/ProjectFolder.h"
 #include "engine/project/ProjectBundle.h"
 
 #include <limits>
 #include <QAtomicInt>
+#include <QDateTime>
 #include <QFuture>
 #include <QHash>
 #include <QList>
@@ -15,6 +19,7 @@
 #include <QObject>
 #include <functional>
 #include <QSet>
+#include <QSize>
 #include <QString>
 #include <QStringList>
 #include <QUrl>
@@ -28,6 +33,134 @@ class QTimer;
 class AppController;
 class ProjectFolderController;
 
+namespace drift {
+
+// Whole-value views QML reads and writes. String fields keep the form the MCP JSON has always used.
+struct ProjectBackground
+{
+    Q_GADGET
+    Q_PROPERTY(QString kind MEMBER kind FINAL)
+    Q_PROPERTY(QString color MEMBER color FINAL)
+    Q_PROPERTY(double blurStrength MEMBER blurStrength FINAL)
+    Q_PROPERTY(int blurScalePercent MEMBER blurScalePercent FINAL)
+public:
+    QString kind;
+    QString color;
+    double blurStrength = 0.0;
+    int blurScalePercent = 100;
+    bool operator==(const ProjectBackground &) const = default;
+};
+
+struct ProjectMetadata
+{
+    Q_GADGET
+    Q_PROPERTY(QString title MEMBER title FINAL)
+    Q_PROPERTY(QString author MEMBER author FINAL)
+    Q_PROPERTY(QString description MEMBER description FINAL)
+    Q_PROPERTY(QDateTime createdAt MEMBER createdAt FINAL)
+    Q_PROPERTY(QDateTime modifiedAt MEMBER modifiedAt FINAL)
+public:
+    QString title;
+    QString author;
+    QString description;
+    QDateTime createdAt;
+    QDateTime modifiedAt;
+    bool operator==(const ProjectMetadata &) const = default;
+};
+
+// One row of the recents list. A missing file is kept listed with exists == false.
+struct RecentProject
+{
+    Q_GADGET
+    Q_PROPERTY(QString path MEMBER path FINAL)
+    Q_PROPERTY(QString name MEMBER name FINAL)
+    Q_PROPERTY(bool exists MEMBER exists FINAL)
+    Q_PROPERTY(QString thumbnail MEMBER thumbnail FINAL)
+    Q_PROPERTY(QDateTime modified MEMBER modified FINAL)
+    Q_PROPERTY(qint64 sizeBytes MEMBER sizeBytes FINAL)
+public:
+    QString path;
+    QString name;
+    bool exists = false;
+    QString thumbnail;
+    QDateTime modified;
+    qint64 sizeBytes = 0;
+    bool operator==(const RecentProject &) const = default;
+};
+
+// An addon the project needs that is not installed, for MissingAddonsDialog.
+struct MissingAddon
+{
+    Q_GADGET
+    Q_PROPERTY(QString id MEMBER id FINAL)
+    Q_PROPERTY(QString name MEMBER name FINAL)
+    Q_PROPERTY(QString version MEMBER version FINAL)
+    Q_PROPERTY(QStringList kinds MEMBER kinds FINAL)
+public:
+    QString id;
+    QString name;
+    QString version;
+    QStringList kinds;
+    bool operator==(const MissingAddon &) const = default;
+};
+
+// A font family the project uses that is not installed, with the names of the clips that use it.
+struct MissingFontFamily
+{
+    Q_GADGET
+    Q_PROPERTY(QString family MEMBER family FINAL)
+    Q_PROPERTY(QStringList clips MEMBER clips FINAL)
+public:
+    QString family;
+    QStringList clips;
+    bool operator==(const MissingFontFamily &) const = default;
+};
+
+// A fonts addon the project was saved with that this machine lacks, with the families it would supply.
+struct MissingFontAddon
+{
+    Q_GADGET
+    Q_PROPERTY(QString id MEMBER id FINAL)
+    Q_PROPERTY(QString name MEMBER name FINAL)
+    Q_PROPERTY(QString version MEMBER version FINAL)
+    Q_PROPERTY(QList<drift::MissingFontFamily> families MEMBER families FINAL)
+public:
+    QString id;
+    QString name;
+    QString version;
+    QList<MissingFontFamily> families;
+    bool operator==(const MissingFontAddon &) const = default;
+};
+
+// The missing families as MissingFontsDialog shows them: `addons` supply some families, `missing`
+// are families nothing is known to provide.
+struct MissingFontGroups
+{
+    Q_GADGET
+    Q_PROPERTY(QList<drift::MissingFontAddon> addons MEMBER addons FINAL)
+    Q_PROPERTY(QList<drift::MissingFontFamily> missing MEMBER missing FINAL)
+public:
+    QList<MissingFontAddon> addons;
+    QList<MissingFontFamily> missing;
+    bool operator==(const MissingFontGroups &) const = default;
+};
+
+// Empty when no autosave is waiting.
+struct RecoveryInfo
+{
+    Q_GADGET
+    Q_PROPERTY(QString originalPath MEMBER originalPath FINAL)
+    Q_PROPERTY(QString projectName MEMBER projectName FINAL)
+    Q_PROPERTY(QString savedAt MEMBER savedAt FINAL)
+public:
+    QString originalPath;
+    QString projectName;
+    QString savedAt;
+    bool operator==(const RecoveryInfo &) const = default;
+};
+
+} // namespace drift
+
 // Project-file lifecycle and project setup: save, load, packaging, collect-media,
 // autosave and the startup queue. Reached from QML as EditorState.projectFile.
 // Document ↔ JSON conversion stays on AppController; this class calls it through m_app.
@@ -38,50 +171,57 @@ class ProjectFileController : public QObject
     friend class EditorStateTest;
     friend class ProjectFolderController;
 
-    Q_PROPERTY(QVariantMap background READ background NOTIFY backgroundChanged)
-    Q_PROPERTY(QString projectName READ projectName WRITE setProjectName NOTIFY projectNameChanged)
-    Q_PROPERTY(QVariantMap projectMetadata READ projectMetadata NOTIFY projectMetadataChanged)
-    Q_PROPERTY(bool packaging READ packaging NOTIFY packagingChanged)
-    Q_PROPERTY(double packageProgress READ packageProgress NOTIFY packageProgressChanged)
-    Q_PROPERTY(bool collectingMedia READ collectingMedia NOTIFY collectingMediaChanged)
-    Q_PROPERTY(double collectMediaProgress READ collectMediaProgress NOTIFY collectMediaProgressChanged)
+    Q_PROPERTY(drift::ProjectBackground background READ background NOTIFY backgroundChanged FINAL)
+    Q_PROPERTY(QString projectName READ projectName WRITE setProjectName NOTIFY projectNameChanged FINAL)
+    Q_PROPERTY(drift::ProjectMetadata projectMetadata READ projectMetadata NOTIFY projectMetadataChanged FINAL)
+    Q_PROPERTY(bool packaging READ packaging NOTIFY packagingChanged FINAL)
+    Q_PROPERTY(double packageProgress READ packageProgress NOTIFY packageProgressChanged FINAL)
+    Q_PROPERTY(bool collectingMedia READ collectingMedia NOTIFY collectingMediaChanged FINAL)
+    Q_PROPERTY(double collectMediaProgress READ collectMediaProgress NOTIFY collectMediaProgressChanged FINAL)
     // True from the moment loadProject()/loadProjectJson()/restoreAutosave() is called — by the header,
     // the start screen, an external open, or a startup restore — until projectLoadFinished
     // fires. Tracked here rather than by each QML call site so a load kicked off from C++
     // (consumeStartupProject, restoreLastSessionIfEnabled) is just as visible as one QML
     // started itself; nothing else may replace the document while this is true.
-    Q_PROPERTY(bool projectLoadPending READ projectLoadPending NOTIFY projectLoadPendingChanged)
+    Q_PROPERTY(bool projectLoadPending READ projectLoadPending NOTIFY projectLoadPendingChanged FINAL)
     // Fraction of embedded media unpacked; 0 while the load has no measurable work.
-    Q_PROPERTY(double projectLoadProgress READ projectLoadProgress NOTIFY projectLoadProgressChanged)
-    Q_PROPERTY(bool hasUnsavedChanges READ hasUnsavedChanges NOTIFY dirtyChanged)
-    Q_PROPERTY(QString currentProjectPath READ currentProjectPath NOTIFY currentProjectPathChanged)
-    Q_PROPERTY(bool recoveryAvailable READ recoveryAvailable NOTIFY recoveryChanged)
-    Q_PROPERTY(QVariantMap recoveryInfo READ recoveryInfo NOTIFY recoveryChanged)
-    Q_PROPERTY(QVariantList recentProjects READ recentProjects NOTIFY recentProjectsChanged)
+    Q_PROPERTY(double projectLoadProgress READ projectLoadProgress NOTIFY projectLoadProgressChanged FINAL)
+    Q_PROPERTY(bool hasUnsavedChanges READ hasUnsavedChanges NOTIFY dirtyChanged FINAL)
+    Q_PROPERTY(QString currentProjectPath READ currentProjectPath NOTIFY currentProjectPathChanged FINAL)
+    Q_PROPERTY(bool recoveryAvailable READ recoveryAvailable NOTIFY recoveryChanged FINAL)
+    Q_PROPERTY(drift::RecoveryInfo recoveryInfo READ recoveryInfo NOTIFY recoveryChanged FINAL)
+    Q_PROPERTY(QList<drift::RecentProject> recentProjects READ recentProjects NOTIFY recentProjectsChanged FINAL)
     // An instance an agent launched next to the user's editor (--isolated-session). It must
     // not restore or prompt for the user's last session, and must leave the per-user state
     // that session relies on alone: the crash-recovery file, lastSessionPath, recents. Set
     // before the QML engine loads and never changed after.
-    Q_PROPERTY(bool isolatedSession READ isolatedSession CONSTANT)
+    Q_PROPERTY(bool isolatedSession READ isolatedSession CONSTANT FINAL)
+    Q_PROPERTY(int projectWidth READ projectWidth NOTIFY projectSetupChanged FINAL)
+    Q_PROPERTY(int projectHeight READ projectHeight NOTIFY projectSetupChanged FINAL)
+    Q_PROPERTY(int projectFps READ projectFps NOTIFY projectSetupChanged FINAL)
+    // Packages of the open project whose 3D scene code has not been allowed to run on this device.
+    Q_PROPERTY(int untrustedSceneCount READ untrustedSceneCount NOTIFY sceneCodeChanged FINAL)
+    // The notice about them: from opening the project until it is answered.
+    Q_PROPERTY(bool sceneCodeNoticeVisible READ sceneCodeNoticeVisible NOTIFY sceneCodeChanged FINAL)
     // A project kept as a folder of JSON files. EditorState.projectFile.folder.
-    Q_PROPERTY(ProjectFolderController *folder READ folder CONSTANT)
+    Q_PROPERTY(ProjectFolderController *folder READ folder CONSTANT FINAL)
 
 public:
     explicit ProjectFileController(AppController *app, QObject *parent = nullptr);
     ~ProjectFileController() override;
 
-    QVariantMap background() const;
-    Q_INVOKABLE void setBackground(const QVariantMap &background);
+    drift::ProjectBackground background() const;
+    Q_INVOKABLE void setBackground(const drift::ProjectBackground &background);
 
     QString projectName() const;
     Q_INVOKABLE void setProjectName(const QString &name);
-    QVariantMap projectMetadata() const;
+    drift::ProjectMetadata projectMetadata() const;
     Q_INVOKABLE void setProjectMetadata(const QString &title, const QString &author,
                                         const QString &description);
 
-    Q_INVOKABLE int projectWidth() const;
-    Q_INVOKABLE int projectHeight() const;
-    Q_INVOKABLE int projectFps() const;
+    int projectWidth() const;
+    int projectHeight() const;
+    int projectFps() const;
     Q_INVOKABLE void setProjectResolution(int width, int height);
     Q_INVOKABLE void setProjectFps(int fps);
     Q_INVOKABLE void setProjectSetup(int width, int height, int fps);
@@ -91,6 +231,14 @@ public:
     bool collectingMedia() const { return m_collectingMedia; }
     double collectMediaProgress() const { return m_collectMediaProgress; }
     bool projectLoadPending() const { return m_projectLoadPending; }
+    // What the last project open reported about fonts: families imported from the bundle, and
+    // families still unavailable ({family, clips, addonId, addonName}).
+    QStringList lastImportedFonts() const { return m_lastImportedFonts; }
+    QVariantList lastMissingFonts() const { return m_lastMissingFonts; }
+    // The missing families as the dialog shows them, recomputed against what is installed now:
+    // `addons` are fonts addons the project was saved with that this machine lacks, each with the
+    // families it would supply; `missing` are families nothing is known to provide.
+    Q_INVOKABLE drift::MissingFontGroups missingFontGroups() const;
     double projectLoadProgress() const { return m_projectLoadProgress; }
     bool hasUnsavedChanges() const { return m_dirty; }
     // The project as it was when it last became clean (saved, loaded or new): what
@@ -98,8 +246,8 @@ public:
     const drift::Project &savedProject() const { return *m_savedProject; }
     QString currentProjectPath() const { return m_currentProjectPath; }
     bool recoveryAvailable() const { return m_recoveryAvailable; }
-    QVariantMap recoveryInfo() const { return m_recoveryInfo; }
-    QVariantList recentProjects() const;
+    drift::RecoveryInfo recoveryInfo() const { return m_recoveryInfo; }
+    QList<drift::RecentProject> recentProjects() const;
 
     ProjectFolderController *folder() const { return m_folder; }
     // Opens a <name>.driftproj folder as the project of record (loadProject routes directories here).
@@ -115,7 +263,8 @@ public:
     quint64 documentRevision() const { return m_dirtyRevision; }
     QJsonObject currentDocument() const;
     // The folder changed on disk: the open project becomes `project` as one undo step.
-    void applyFolderProject(drift::Project project, const QJsonObject &root, const QString &label);
+    void applyFolderProject(drift::Project project, bool guidesPresent, bool guidesEnabled, QStringList guidesActive,
+                            QList<drift::GuideSet> guideSets, const QString &label);
     // Clears generatedBy on one clip (and its track), or on everything `script` made (every script when
     // empty). One undo step; not subject to the lock that generated clips are under.
     void detachGenerated(const QString &clipId, const QString &script);
@@ -206,6 +355,28 @@ public:
     const QHash<QString, QString> &pendingPathRemap() const { return m_pendingPathRemap; }
     QSet<QString> &embeddedSources() { return m_embeddedSources; }
     const QSet<QString> &embeddedSources() const { return m_embeddedSources; }
+    // The procedural packages the project carries: where they are, and that one was written or removed.
+    QString packagesRoot() const { return m_packages.root(); }
+    void packagesEdited();
+    // For the scene graph, whose edits reach the files and the picture by themselves.
+    void markPackagesUnsaved();
+    // Package edits since the last save. They are not in the document, so no comparison shows them.
+    bool packagesUnsaved() const { return m_packagesUnsaved; }
+    // Copies library packages the project's clips use into the project.
+    void adoptUsedPackages(const drift::Project &project);
+    // Points the catalog at the packages of a project about to become the open one, as the load
+    // that parsed it asked, and migrates library packages into it. Before anything draws it.
+    void openPackages(const drift::Project &project);
+    int untrustedSceneCount() const { return int(m_untrustedScenes.size()); }
+    bool sceneCodeNoticeVisible() const { return m_sceneCodeNotice; }
+    // Runs the project's 3D scene code from now on, on this device, whichever project it is in.
+    Q_INVOKABLE void acceptSceneCode();
+    Q_INVOKABLE void dismissSceneCodeNotice();
+    // For an action that was refused over scene code. Reads the packages from disk again.
+    void showSceneCodeNotice();
+    // Reads from the catalog what is waiting. The notice comes back for content it has not named yet,
+    // and for all of it when the project was just opened.
+    void refreshSceneCode(bool opened = false);
     void remapProjectPaths(const QHash<QString, QString> &remap);
     static void remapPaths(drift::Project &project, const QHash<QString, QString> &remap);
     // The same walk over every path that names a file (assets, clips, masks, transcripts, face
@@ -221,8 +392,15 @@ public:
 signals:
     // Every edit to the document, however small; the folder sync debounces it.
     void documentEdited();
+    // Another project's procedural packages are the ones in the catalog now.
+    void packagesOpened();
+    // Files of its packages were written, or read again, or are in another folder now.
+    void packagesChanged();
+    void sceneCodeChanged();
     void projectNameChanged();
     void projectMetadataChanged();
+    // The canvas size or the frame rate, by any route: an edit, undo, a load or a new project.
+    void projectSetupChanged();
     void packagingChanged();
     void packageProgressChanged();
     void packageFinished(bool ok, const QString &message);
@@ -235,7 +413,10 @@ signals:
     void saveFailed(const QString &error);
     // Addons the freshly opened project needs but that are not installed. Each entry is
     // id / name / version / kinds, for MissingAddonsDialog.
-    void missingAddons(const QVariantList &addons);
+    void missingAddons(const QList<drift::MissingAddon> &addons);
+    // family / clips (names of the clips that use it), for MissingFontsDialog. Not blocking: the
+    // project renders with a fallback face meanwhile.
+    void missingFonts(const QVariantList &fonts);
     // Terminal result of loadProject()/loadProjectJson()/restoreAutosave(): exactly one per call that
     // reaches a load generation still current when it finishes. A bundle with embedded
     // media raises the "Unpacking project media…" lastMessage first and this only once
@@ -288,6 +469,7 @@ private:
         quint64 dirtyRevision = 0;
         QString projectId;
         QSet<QString> embeddedSources;
+        QStringList fontsNotEmbedded;
     };
     // Shared by saveProject and packageProject. `embedSource` forces every source asset into the
     // bundle; otherwise each keeps whatever mode it had, tracked in m_embeddedSources. GUI thread
@@ -296,9 +478,9 @@ private:
     // Worker side of captureSave: the request with its document and history media filled in.
     static drift::bundle::WriteRequest completeRequest(const SaveCapture &capture);
     // completeRequest + bundle::write on a worker, with any exception turned into an error.
-    static bool writeBundle(const QString &path, const SaveCapture &capture,
-                            const drift::bundle::ProgressFn &progress,
-                            QList<drift::bundle::MediaEntry> *media, QString *error);
+    [[nodiscard]] static Expected<> writeBundle(const QString &path, const SaveCapture &capture,
+                                                const drift::bundle::ProgressFn &progress,
+                                                QList<drift::bundle::MediaEntry> *media);
     // Who the document becomes when a Save As write succeeds. A fresh id keeps the copy from
     // sharing the original's extraction and derived-media directory, both of which are keyed on it.
     struct ProjectIdentity {
@@ -313,6 +495,8 @@ private:
     void adoptProjectIdentity(const std::optional<ProjectIdentity> &adopt);
     void rememberEmbeddedSources(const QList<drift::bundle::MediaEntry> &media);
     void reportMissingAddons(const QList<drift::bundle::AddonRef> &addons);
+    void reportMissingFonts(const QList<drift::bundle::AddonRef> &bundleAddons);
+    void warnFontsNotEmbedded(const QStringList &families);
     void addRecentProject(const QString &path);
     void queueSaveThumbnail(const QString &location);
     // Off the GUI thread unless `synchronous` (quitting), which waits out any write in flight.
@@ -320,7 +504,27 @@ private:
     void deleteRecoveryFile();
     static QString recoveryFilePath();
 
+    // The edits of an open 3D scene graph that are not in its package yet.
+    void flushSceneGraph();
+    // After a save landed somewhere: moves on to the packages' new home.
+    void relocatePackages();
+
     AppController *m_app = nullptr;
+
+    ProjectPackages m_packages;
+    bool m_packagesUnsaved = false;
+    // Handed to openPackages by a load, and cleared there. `seed` as in ProjectPackages::open.
+    struct PendingPackages
+    {
+        QString folder; // a project folder
+        std::optional<QString> seed;
+        bool takeSeed = false;
+    };
+    PendingPackages m_pendingPackages;
+    QString m_recoveryPackagesDir;
+    void redrawScenes();
+    QStringList m_untrustedScenes; // content hashes
+    bool m_sceneCodeNotice = false;
 
     // Source paths that were embedded when this project was last read or written, so a plain Save
     // keeps a packaged project packaged instead of quietly making it depend on the cache dir.
@@ -334,6 +538,9 @@ private:
     bool m_collectingMedia = false;
     double m_collectMediaProgress = 0.0;
     QAtomicInt m_collectMediaCancel = 0;
+    QStringList m_lastImportedFonts;
+    QVariantList m_lastMissingFonts;
+    QList<drift::bundle::AddonRef> m_bundleAddons;
     int m_loadGeneration = 0; // bumped per loadProject; stale extracts are dropped
     bool m_projectLoadPending = false;
     double m_projectLoadProgress = 0.0;
@@ -341,11 +548,14 @@ private:
     // Save state / autosave / crash recovery.
     QString m_currentProjectPath;
     bool m_dirty = false;
+    // What projectSetupChanged last announced.
+    QSize m_announcedSize;
+    int m_announcedFps = 0;
     // Shared with the save that wrote it, so landing a save costs no copy.
     std::shared_ptr<const drift::Project> m_savedProject;
     // A save or package landed: the file now holds `written`; the project is clean only if
     // nothing changed since it was captured.
-    void landWrite(const SaveCapture &capture, const std::optional<ProjectIdentity> &adopt);
+    void landWrite(const SaveCapture &capture);
     // Clean, with `baseline` as what the file holds.
     void markClean(std::shared_ptr<const drift::Project> baseline);
     // Bumped by every setDirty(true). A save records it when it captures the document and only
@@ -378,7 +588,7 @@ private:
     QFuture<QString> m_recoveryWrite;
     quint64 m_recoveryGeneration = 0;
     bool m_recoveryAvailable = false;
-    QVariantMap m_recoveryInfo;
+    drift::RecoveryInfo m_recoveryInfo;
     QUrl m_pendingStartupProject;
     QUrl m_lastExternalProject;
     bool m_uiReady = false;

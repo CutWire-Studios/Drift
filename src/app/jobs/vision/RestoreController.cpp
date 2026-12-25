@@ -44,21 +44,21 @@ int clipIndexById(const drift::Track &track, const QString &id)
 
 } // namespace
 
-QVariantList RestoreController::models()
+QList<drift::RestoreModel> RestoreController::models()
 {
-    QVariantList out;
+    QList<drift::RestoreModel> out;
     for (const drift::Restorer::Model &m : drift::Restorer::models()) {
-        out.append(QVariantMap{{QStringLiteral("id"), m.id},
-                               {QStringLiteral("name"), m.name},
-                               {QStringLiteral("task"), m.task},
-                               {QStringLiteral("scale"), m.scale},
-                               {QStringLiteral("custom"), m.custom},
-                               {QStringLiteral("content"), m.content},
-                               {QStringLiteral("summary"), m.summary},
-                               {QStringLiteral("thumbnail"),
-                                m.thumbnail.isEmpty() ? QString()
-                                                      : QUrl::fromLocalFile(m.thumbnail).toString()},
-                               {QStringLiteral("secondsPerMegapixel"), m.secondsPerMegapixel}});
+        out.append(drift::RestoreModel{
+            .id = m.id,
+            .name = m.name,
+            .task = m.task,
+            .scale = m.scale,
+            .custom = m.custom,
+            .content = m.content,
+            .summary = m.summary,
+            .thumbnail = m.thumbnail.isEmpty() ? QString() : QUrl::fromLocalFile(m.thumbnail).toString(),
+            .secondsPerMegapixel = m.secondsPerMegapixel,
+        });
     }
     return out;
 }
@@ -139,18 +139,20 @@ QString RestoreController::run(const QString &targetId, const QString &decompres
             notify();
 
             QList<std::shared_ptr<drift::Restorer>> chain;
-            QString error;
-            if (!drift::Restorer::loadChain({decompressModel, upscaleModel}, &chain, scale.get(), &error))
-                return ctx.fail(QStringLiteral("model_error"), error);
+            if (const auto loaded = drift::Restorer::loadChain({decompressModel, upscaleModel}, &chain, scale.get()); !loaded)
+                return ctx.fail(QStringLiteral("model_error"), loaded.error());
 
             const auto cancelled = [&ctx](double) { return !ctx.cancelled(); };
-            spec.frameHook = [&](QImage &frame, QString *frameError) {
-                return drift::Restorer::processChain(chain, frame, cancelled, frameError);
+            spec.frameHook = [&](QImage &frame) -> Expected<> {
+                const auto processed = drift::Restorer::processChain(chain, frame, cancelled);
+                if (!processed)
+                    return std::unexpected(processed.error());
+                return {};
             };
             int lastPermille = -1;
             QElapsedTimer timer;
             timer.start();
-            const bool ok = drift::editMedia(spec, &error, [&](double fraction) {
+            const auto edited = drift::editMedia(spec, [&](double fraction) {
                 const int permille = int(fraction * 1000);
                 if (permille != lastPermille) {
                     lastPermille = permille;
@@ -175,8 +177,8 @@ QString RestoreController::run(const QString &targetId, const QString &decompres
             });
             if (ctx.cancelled())
                 return;
-            if (!ok)
-                return ctx.fail(QStringLiteral("render_error"), error);
+            if (!edited)
+                return ctx.fail(QStringLiteral("render_error"), edited.error());
             *info = MediaProbe::probe(spec.outputPath);
             ctx.succeed({{QStringLiteral("path"), spec.outputPath}});
         },
@@ -310,26 +312,24 @@ QString RestoreController::preview(const QString &targetId, const QString &decom
             notify();
 
             QList<std::shared_ptr<drift::Restorer>> chain;
-            QString loadError;
-            if (!drift::Restorer::loadChain({decompressModel, upscaleModel}, &chain, nullptr, &loadError))
-                return ctx.fail(QStringLiteral("model_error"), loadError);
+            if (const auto loaded = drift::Restorer::loadChain({decompressModel, upscaleModel}, &chain, nullptr); !loaded)
+                return ctx.fail(QStringLiteral("model_error"), loaded.error());
 
             QImage frame = original;
             QElapsedTimer timer;
             timer.start();
             for (int i = 0; i < chain.size(); ++i) {
-                QString error;
-                const bool ok = chain.at(i)->process(frame, [&](double fraction) {
+                const auto processed = chain.at(i)->process(frame, [&](double fraction) {
                     ctx.progress((i + fraction) / chain.size(),
                                  QObject::tr("Enhancing this frame… %1%")
                                      .arg(int((i + fraction) / chain.size() * 100)));
                     notify();
                     return !ctx.cancelled();
-                }, &error);
+                });
                 if (ctx.cancelled())
                     return;
-                if (!ok)
-                    return ctx.fail(QStringLiteral("model_error"), error);
+                if (!processed)
+                    return ctx.fail(QStringLiteral("model_error"), processed.error());
             }
             *elapsed = timer.elapsed() / 1000.0;
             *result = frame;
@@ -382,15 +382,16 @@ void RestoreController::calibrateSpeed(const QStringList &modelIds, double megap
     settings.setValue(QStringLiteral("restore/speedCalibrated"), true);
 }
 
-QVariantMap RestoreController::speed() const
+drift::RestoreSpeed RestoreController::speed() const
 {
     QSettings settings;
-    return {{QStringLiteral("factor"), settings.value(QStringLiteral("restore/speedFactor"), 1.0).toDouble()},
-            {QStringLiteral("calibrated"),
-             settings.value(QStringLiteral("restore/speedCalibrated"), false).toBool()}};
+    return drift::RestoreSpeed{
+        .factor = settings.value(QStringLiteral("restore/speedFactor"), 1.0).toDouble(),
+        .calibrated = settings.value(QStringLiteral("restore/speedCalibrated"), false).toBool(),
+    };
 }
 
-QVariantMap RestoreController::targetInfo(const QString &targetId) const
+drift::RestoreTargetInfo RestoreController::targetInfo(const QString &targetId) const
 {
     const std::optional<RestoreSource> src = source(targetId);
     if (!src)
@@ -403,20 +404,24 @@ QVariantMap RestoreController::targetInfo(const QString &targetId) const
             std::swap(width, height);
     }
     const double fps = src->asset && src->asset->fps > 0 ? src->asset->fps : m_app->m_project.fps();
-    return {{QStringLiteral("seconds"), drift::usToSeconds(src->srcOut - src->srcIn)},
-            {QStringLiteral("width"), width},
-            {QStringLiteral("height"), height},
-            {QStringLiteral("fps"), fps}};
+    return drift::RestoreTargetInfo{
+        .seconds = drift::usToSeconds(src->srcOut - src->srcIn),
+        .width = width,
+        .height = height,
+        .fps = fps,
+    };
 }
 
-QVariantMap RestoreController::previewState() const
+drift::RestorePreviewState RestoreController::previewState() const
 {
-    return {{QStringLiteral("revision"), m_previewRevision},
-            {QStringLiteral("width"), m_originalSize.width()},
-            {QStringLiteral("height"), m_originalSize.height()},
-            {QStringLiteral("enhancedWidth"), m_enhancedSize.width()},
-            {QStringLiteral("enhancedHeight"), m_enhancedSize.height()},
-            {QStringLiteral("loading"), m_frameLoading}};
+    return drift::RestorePreviewState{
+        .revision = m_previewRevision,
+        .width = m_originalSize.width(),
+        .height = m_originalSize.height(),
+        .enhancedWidth = m_enhancedSize.width(),
+        .enhancedHeight = m_enhancedSize.height(),
+        .loading = m_frameLoading,
+    };
 }
 
 void RestoreController::endPreview()
@@ -432,7 +437,7 @@ void RestoreController::endPreview()
     emit previewChanged();
 }
 
-QVariantMap RestoreController::job(const QString &targetId) const
+drift::RestoreJob RestoreController::job(const QString &targetId) const
 {
     const QJsonArray jobs = m_app->m_jobs->jobs();
     for (qsizetype i = jobs.size() - 1; i >= 0; --i) {
@@ -442,14 +447,13 @@ QVariantMap RestoreController::job(const QString &targetId) const
             || job.value(QStringLiteral("target")).toString() != targetId) {
             continue;
         }
-        return {{QStringLiteral("kind"), kind},
-                {QStringLiteral("active"), job.value(QStringLiteral("active")).toBool()},
-                {QStringLiteral("progress"), job.value(QStringLiteral("progress")).toDouble()},
-                {QStringLiteral("status"), job.value(QStringLiteral("status")).toString()},
-                {QStringLiteral("error"), job.value(QStringLiteral("error"))
-                                              .toObject()
-                                              .value(QStringLiteral("message"))
-                                              .toString()}};
+        return drift::RestoreJob{
+            .kind = kind,
+            .active = job.value(QStringLiteral("active")).toBool(),
+            .progress = job.value(QStringLiteral("progress")).toDouble(),
+            .status = job.value(QStringLiteral("status")).toString(),
+            .error = job.value(QStringLiteral("error")).toObject().value(QStringLiteral("message")).toString(),
+        };
     }
     return {};
 }

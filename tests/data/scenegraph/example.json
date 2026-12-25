@@ -1,0 +1,52 @@
+{
+  "format": 1,
+  "lua": {"sha256": "", "generator": 1},
+  "nodes": [
+    {"id": "ball", "type": "sphere", "x": 0, "y": 0, "title": "Ball", "inputs": {"rings": 32, "segments": 64}},
+    {"id": "bumps", "type": "displace", "x": 260, "y": 0, "inputs": {"amount": 30, "octaves": 3, "size": 50}},
+    {"id": "cage", "type": "transform", "x": 260, "y": 220, "title": "Cage", "inputs": {"rotate": [0, 0, 20], "scale": [1.35, 1.35, 1.35]}},
+    {"id": "cage_lines", "type": "set_material", "x": 520, "y": 220},
+    {"id": "clay", "type": "pbr", "x": 260, "y": 660, "options": {"preset": "drift.clay"}},
+    {"id": "clock", "type": "time", "x": -520, "y": 0, "inputs": {"speed": 40}},
+    {"id": "floor", "type": "plane", "x": 0, "y": 440, "title": "Floor", "inputs": {"height": 3000, "width": 4000}},
+    {"id": "floor_clay", "type": "set_material", "x": 520, "y": 440},
+    {"id": "floor_place", "type": "transform", "x": 260, "y": 440, "inputs": {"rotate": [-90, 0, 0], "translate": [0, 210, 600]}},
+    {"id": "flow", "type": "vector", "x": 0, "y": -220},
+    {"id": "gold", "type": "pbr", "x": 260, "y": -440, "options": {"preset": "drift.gold"}},
+    {"id": "gold_ball", "type": "set_material", "x": 520, "y": 0},
+    {"id": "lines", "type": "wireframe", "x": 260, "y": 880, "inputs": {"baseColor": "#4fa3ff", "width": 1.5}},
+    {"id": "out", "type": "output", "x": 1040, "y": 0},
+    {"id": "sky", "type": "environment", "x": 780, "y": 660},
+    {"id": "slow", "type": "math", "x": -260, "y": -220, "title": "Slow", "inputs": {"b": 0.01}, "options": {"op": "multiply"}},
+    {"id": "spin", "type": "transform", "x": 780, "y": 0, "title": "Spin"},
+    {"id": "sun", "type": "light_directional", "x": 780, "y": 440, "title": "Sun", "inputs": {"intensity": 1.2}},
+    {"id": "turn", "type": "vector", "x": 520, "y": -220}
+  ],
+  "links": [
+    {"from": "ball.geometry", "to": "bumps.geometry"},
+    {"from": "flow.vector", "to": "bumps.offset"},
+    {"from": "ball.geometry", "to": "cage.geometry"},
+    {"from": "cage.geometry", "to": "cage_lines.geometry"},
+    {"from": "lines.material", "to": "cage_lines.material"},
+    {"from": "floor_place.geometry", "to": "floor_clay.geometry"},
+    {"from": "clay.material", "to": "floor_clay.material"},
+    {"from": "floor.geometry", "to": "floor_place.geometry"},
+    {"from": "slow.value", "to": "flow.z"},
+    {"from": "bumps.geometry", "to": "gold_ball.geometry"},
+    {"from": "gold.material", "to": "gold_ball.material"},
+    {"from": "sky.environment", "to": "out.environment"},
+    {"from": "floor_clay.geometry", "to": "out.geometry"},
+    {"from": "spin.geometry", "to": "out.geometry"},
+    {"from": "cage_lines.geometry", "to": "out.geometry"},
+    {"from": "sun.light", "to": "out.light"},
+    {"from": "clock.time", "to": "slow.a"},
+    {"from": "gold_ball.geometry", "to": "spin.geometry"},
+    {"from": "turn.vector", "to": "spin.rotate"},
+    {"from": "clock.time", "to": "turn.y"}
+  ],
+  "exposed": [
+    {"key": "roughness", "input": "gold.roughness", "label": "Roughness", "min": 0, "max": 1, "step": 0.01, "group": ""},
+    {"key": "cage_color", "input": "lines.baseColor", "label": "Cage color", "group": ""},
+    {"key": "speed", "input": "clock.speed", "label": "Speed", "min": 0, "max": 360, "step": 1, "group": ""}
+  ]
+}

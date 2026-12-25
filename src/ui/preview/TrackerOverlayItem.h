@@ -10,6 +10,61 @@
 #include <QVariantMap>
 #include <QtQml/qqmlregistration.h>
 
+// The point under a press: kind "point" and its index, or kind "" and -1.
+struct TrackerHitView
+{
+    Q_GADGET
+    Q_PROPERTY(QString kind MEMBER kind FINAL)
+    Q_PROPERTY(int index MEMBER index FINAL)
+
+public:
+    QString kind;
+    int index = -1;
+    bool operator==(const TrackerHitView &) const = default;
+};
+
+// One tracked point in item pixels, with the dragged values while a drag runs. `has` false and
+// `shown` false mean the point is not in the frame at all.
+struct TrackerPointView
+{
+    Q_GADGET
+    Q_PROPERTY(double x MEMBER x FINAL)
+    Q_PROPERTY(double y MEMBER y FINAL)
+    Q_PROPERTY(double pw MEMBER pw FINAL)
+    Q_PROPERTY(double ph MEMBER ph FINAL)
+    Q_PROPERTY(double sw MEMBER sw FINAL)
+    Q_PROPERTY(double sh MEMBER sh FINAL)
+    Q_PROPERTY(double nx MEMBER nx FINAL)
+    Q_PROPERTY(double ny MEMBER ny FINAL)
+    Q_PROPERTY(double boxW MEMBER boxW FINAL)
+    Q_PROPERTY(double confidence MEMBER confidence FINAL)
+    Q_PROPERTY(QString tint MEMBER tint FINAL)
+    Q_PROPERTY(bool has MEMBER has FINAL)
+    Q_PROPERTY(bool ghost MEMBER ghost FINAL)
+    Q_PROPERTY(bool userKey MEMBER userKey FINAL)
+    Q_PROPERTY(bool shown MEMBER shown FINAL)
+    Q_PROPERTY(bool selected MEMBER selected FINAL)
+
+public:
+    double x = 0;
+    double y = 0;
+    double pw = 0;
+    double ph = 0;
+    double sw = 0;
+    double sh = 0;
+    double nx = 0;
+    double ny = 0;
+    double boxW = 0;
+    double confidence = 0;
+    QString tint = QStringLiteral("warn");
+    bool has = false;
+    bool ghost = false;
+    bool userKey = false;
+    bool shown = false;
+    bool selected = false;
+    bool operator==(const TrackerPointView &) const = default;
+};
+
 // Draws a tracker over the clip frame it fills: each point's pattern and search boxes and crosshair,
 // ghost markers off the tracked span, the onion-skin path of dots over +-N frames (user keys in their
 // own colour), and a planar tracker's outline. The grips themselves are QML HandleKnobs placed from
@@ -22,27 +77,27 @@ class TrackerOverlayItem : public QQuickItem
     Q_OBJECT
     QML_ELEMENT
 
-    Q_PROPERTY(QObject *tracking READ tracking WRITE setTracking NOTIFY trackingChanged)
-    Q_PROPERTY(QString clipId READ clipId WRITE setClipId NOTIFY clipIdChanged)
-    Q_PROPERTY(QString trackerId READ trackerId WRITE setTrackerId NOTIFY trackerIdChanged)
-    Q_PROPERTY(double seconds READ seconds WRITE setSeconds NOTIFY secondsChanged)
-    Q_PROPERTY(double minConfidence READ minConfidence WRITE setMinConfidence NOTIFY minConfidenceChanged)
-    Q_PROPERTY(bool showTrails READ showTrails WRITE setShowTrails NOTIFY showTrailsChanged)
-    Q_PROPERTY(double lineWidth READ lineWidth WRITE setLineWidth NOTIFY lineWidthChanged)
-    Q_PROPERTY(QColor patternColor MEMBER m_pattern NOTIFY colorsChanged)
-    Q_PROPERTY(QColor trailColor MEMBER m_trail NOTIFY colorsChanged)
-    Q_PROPERTY(QColor goodColor MEMBER m_good NOTIFY colorsChanged)
-    Q_PROPERTY(QColor warnColor MEMBER m_warn NOTIFY colorsChanged)
-    Q_PROPERTY(QColor badColor MEMBER m_bad NOTIFY colorsChanged)
-    Q_PROPERTY(QColor userKeyColor MEMBER m_userKey NOTIFY colorsChanged)
-    Q_PROPERTY(QColor regionColor MEMBER m_region NOTIFY colorsChanged)
-    Q_PROPERTY(QColor searchColor MEMBER m_search NOTIFY colorsChanged)
-    Q_PROPERTY(int revision READ revision NOTIFY layoutChanged)
-    Q_PROPERTY(QString dragKind READ dragKind NOTIFY layoutChanged)
-    Q_PROPERTY(int dragIndex READ dragIndex NOTIFY layoutChanged)
-    Q_PROPERTY(int selectionCount READ selectionCount NOTIFY selectionChanged)
-    Q_PROPERTY(int pointCount READ pointCount NOTIFY frameChanged)
-    Q_PROPERTY(int cornerCount READ cornerCount NOTIFY frameChanged)
+    Q_PROPERTY(QObject *tracking READ tracking WRITE setTracking NOTIFY trackingChanged FINAL)
+    Q_PROPERTY(QString clipId READ clipId WRITE setClipId NOTIFY clipIdChanged FINAL)
+    Q_PROPERTY(QString trackerId READ trackerId WRITE setTrackerId NOTIFY trackerIdChanged FINAL)
+    Q_PROPERTY(double seconds READ seconds WRITE setSeconds NOTIFY secondsChanged FINAL)
+    Q_PROPERTY(double minConfidence READ minConfidence WRITE setMinConfidence NOTIFY minConfidenceChanged FINAL)
+    Q_PROPERTY(bool showTrails READ showTrails WRITE setShowTrails NOTIFY showTrailsChanged FINAL)
+    Q_PROPERTY(double lineWidth READ lineWidth WRITE setLineWidth NOTIFY lineWidthChanged FINAL)
+    Q_PROPERTY(QColor patternColor MEMBER m_pattern NOTIFY colorsChanged FINAL)
+    Q_PROPERTY(QColor trailColor MEMBER m_trail NOTIFY colorsChanged FINAL)
+    Q_PROPERTY(QColor goodColor MEMBER m_good NOTIFY colorsChanged FINAL)
+    Q_PROPERTY(QColor warnColor MEMBER m_warn NOTIFY colorsChanged FINAL)
+    Q_PROPERTY(QColor badColor MEMBER m_bad NOTIFY colorsChanged FINAL)
+    Q_PROPERTY(QColor userKeyColor MEMBER m_userKey NOTIFY colorsChanged FINAL)
+    Q_PROPERTY(QColor regionColor MEMBER m_region NOTIFY colorsChanged FINAL)
+    Q_PROPERTY(QColor searchColor MEMBER m_search NOTIFY colorsChanged FINAL)
+    Q_PROPERTY(int revision READ revision NOTIFY layoutChanged FINAL)
+    Q_PROPERTY(QString dragKind READ dragKind NOTIFY layoutChanged FINAL)
+    Q_PROPERTY(int dragIndex READ dragIndex NOTIFY layoutChanged FINAL)
+    Q_PROPERTY(int selectionCount READ selectionCount NOTIFY selectionChanged FINAL)
+    Q_PROPERTY(int pointCount READ pointCount NOTIFY frameChanged FINAL)
+    Q_PROPERTY(int cornerCount READ cornerCount NOTIFY frameChanged FINAL)
 
 public:
     explicit TrackerOverlayItem(QQuickItem *parent = nullptr);
@@ -72,10 +127,10 @@ public:
     Q_INVOKABLE void refresh();
     // {kind: "point"|"", index} for a position in item pixels; a point's hit area is at least
     // minSide square, which the caller sets from the press device.
-    Q_INVOKABLE QVariantMap hitTest(double x, double y, double minSide = 24) const;
+    Q_INVOKABLE TrackerHitView hitTest(double x, double y, double minSide = 24) const;
     // {x, y, pw, ph, sw, sh (item px; the dragged values while one runs), nx, ny, boxW (normalized),
     // confidence, tint: "good"|"warn"|"bad", has, ghost, userKey, shown, selected}. Empty when there is no such point.
-    Q_INVOKABLE QVariantMap pointInfo(int index) const;
+    Q_INVOKABLE TrackerPointView pointInfo(int index) const;
     Q_INVOKABLE QPointF cornerAt(int index) const;
     // Starts a drag of kind "point" (the selection moves together), "corner", "pattern" or "search"
     // (the box resizes about its centre). `extend` toggles the point in the selection instead of

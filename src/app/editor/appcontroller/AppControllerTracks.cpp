@@ -5,6 +5,7 @@
 #include "app/jobs/audio/AudioAlignController.h"
 #include "engine/decode/probe/MediaProbe.h"
 #include "app/editor/sessions/MaskingController.h"
+#include "app/editor/sessions/KeyframeController.h"
 #include "app/mcp/McpController.h"
 #include "app/jobs/vision/SegmentationController.h"
 #include "app/editor/ProjectFileController.h"
@@ -98,6 +99,9 @@ void AppController::setTrackExcludedFromExport(int trackIndex, bool excluded)
     if (trackIndex < 0 || trackIndex >= m_project.tracks().size())
         return;
     if (m_project.tracks()[trackIndex].excludeFromExport == excluded)
+        return;
+    // Everything it lights would export looking different from the preview.
+    if (excluded && m_project.tracks().at(trackIndex).isLightLayer())
         return;
 
     const drift::Project before = m_project;
@@ -229,7 +233,7 @@ double AppController::trackPan(int trackIndex) const
     return m_project.tracks().at(trackIndex).pan;
 }
 
-QVariantMap AppController::trackAudioLevels(int trackIndex) const
+AudioLevels AppController::trackAudioLevels(int trackIndex) const
 {
     float left = 0.0f;
     float right = 0.0f;
@@ -241,10 +245,7 @@ QVariantMap AppController::trackAudioLevels(int trackIndex) const
         left = levels.first;
         right = levels.second;
     }
-    return {
-        {QStringLiteral("left"), left},
-        {QStringLiteral("right"), right}
-    };
+    return {left, right};
 }
 
 QList<float> AppController::meterLevels(const QList<int> &trackIndexes) const
@@ -267,7 +268,7 @@ QList<float> AppController::meterLevels(const QList<int> &trackIndexes) const
     return out;
 }
 
-QVariantMap AppController::masterAudioLevels() const
+AudioLevels AppController::masterAudioLevels() const
 {
     float left = 0.0f;
     float right = 0.0f;
@@ -279,10 +280,7 @@ QVariantMap AppController::masterAudioLevels() const
         left = m_audioRecorder.audioLevel();
         right = left;
     }
-    return {
-        {QStringLiteral("left"), left},
-        {QStringLiteral("right"), right}
-    };
+    return {left, right};
 }
 
 void AppController::setTrackClipDisplay(int trackIndex, int mode)
@@ -338,13 +336,9 @@ void AppController::setTrackHeightScale(int trackIndex, double scale)
     notifyTracksChanged();
 }
 
-int AppController::trackRowHeight(int trackIndex, const QVariantMap &metrics) const
+int AppController::trackRowHeight(int trackIndex, const TrackRowMetrics &metrics) const
 {
-    const auto metric = [&metrics](const char *key, double fallback) {
-        const QVariant value = metrics.value(QLatin1String(key));
-        return value.isValid() ? value.toDouble() : fallback;
-    };
-    const double baseVideo = metric("video", 65.0);
+    const double baseVideo = metrics.video;
 
     if (trackIndex < 0 || trackIndex >= m_project.tracks().size())
         return qRound(baseVideo);
@@ -359,21 +353,21 @@ int AppController::trackRowHeight(int trackIndex, const QVariantMap &metrics) co
     double base = baseVideo;
     switch (track.type) {
     case drift::TrackType::Audio:
-        base = metric("audio", 50.0);
+        base = metrics.audio;
         break;
     case drift::TrackType::Text:
-        base = metric("text", 25.0);
+        base = metrics.text;
         break;
     case drift::TrackType::Subtitle:
-        base = metric("subtitle", 25.0);
+        base = metrics.subtitle;
         break;
     case drift::TrackType::Shape:
-        base = metric("shape", 50.0);
+        base = metrics.shape;
         break;
     case drift::TrackType::Adjustment:
         // Nothing to show but the effects it carries, so it gets a label's worth of height
         // rather than a video track's.
-        base = metric("adjustment", 28.0);
+        base = metrics.adjustment;
         break;
     case drift::TrackType::Video:
         break;
@@ -381,7 +375,7 @@ int AppController::trackRowHeight(int trackIndex, const QVariantMap &metrics) co
 
     const double scale = track.heightScale > 0 ? track.heightScale : 1.0;
     const int laneCount = visibleAdjustmentLanes(trackIndex).size();
-    const double lanes = laneCount * (track.lanesCollapsed ? metric("ribbon", 3.0) : metric("lane", 20.0));
+    const double lanes = laneCount * (track.lanesCollapsed ? metrics.ribbon : metrics.lane);
     return qRound(qMax(20.0, base * scale + lanes));
 }
 
@@ -395,12 +389,9 @@ int AppController::adjustmentLaneCount(int trackIndex) const
     return visibleAdjustmentLanes(trackIndex).size();
 }
 
-QVariantList AppController::adjustmentLanes(int trackIndex) const
+QList<int> AppController::adjustmentLanes(int trackIndex) const
 {
-    QVariantList out;
-    for (const int laneIndex : visibleAdjustmentLanes(trackIndex))
-        out.append(laneIndex);
-    return out;
+    return visibleAdjustmentLanes(trackIndex);
 }
 
 QString AppController::localizedTrackLabel(const drift::Track &track) const
@@ -420,6 +411,8 @@ QString AppController::localizedTrackLabel(const drift::Track &track) const
         return drift::trackDefaultLabel(track);
     if (track.isTransformLayer())
         return tr("Transform %1").arg(track.number);
+    if (track.isLightLayer())
+        return tr("Light %1").arg(track.number);
     switch (track.type) {
     case drift::TrackType::Video: return tr("Video %1").arg(track.number);
     case drift::TrackType::Audio: return tr("Audio %1").arg(track.number);
@@ -450,24 +443,18 @@ QString AppController::adjustmentLaneKind(int laneIndex) const
     }
 }
 
-QVariantList AppController::adjustmentLaneSpans(int parentIndex) const
+QList<AdjustmentLaneView> AppController::adjustmentLaneSpans(int parentIndex) const
 {
-    QVariantList out;
+    QList<AdjustmentLaneView> out;
     for (const int laneIndex : visibleAdjustmentLanes(parentIndex)) {
         const drift::Track &lane = m_project.tracks().at(laneIndex);
-        QVariantList spans;
-        for (const drift::Clip &clip : lane.clips) {
-            spans.append(QVariantMap{
-                {QStringLiteral("start"), drift::usToSeconds(clip.timelineStart)},
-                {QStringLiteral("end"), drift::usToSeconds(clip.timelineEnd())},
-            });
-        }
-        out.append(QVariantMap{
-            {QStringLiteral("laneIndex"), laneIndex},
-            {QStringLiteral("kind"), adjustmentLaneKind(laneIndex)},
-            {QStringLiteral("hidden"), lane.hidden},
-            {QStringLiteral("spans"), spans},
-        });
+        AdjustmentLaneView view;
+        view.laneIndex = laneIndex;
+        view.kind = adjustmentLaneKind(laneIndex);
+        view.hidden = lane.hidden;
+        for (const drift::Clip &clip : lane.clips)
+            view.spans.append({drift::usToSeconds(clip.timelineStart), drift::usToSeconds(clip.timelineEnd())});
+        out.append(view);
     }
     return out;
 }
@@ -672,7 +659,14 @@ void AppController::addTrack(const QString &type)
     }
 
     const drift::Project before = m_project;
-    m_project.tracks().prepend(drift::Track{.type = drift::trackTypeFromString(normalized)});
+    m_project.tracks().prepend(drift::Track{.id = {},
+                         .type = drift::trackTypeFromString(normalized),
+                         .clips = {},
+                         .transitions = {},
+                         .name = {},
+                         .generatedBy = {},
+                         .parentTrackId = {},
+                         .spanEndTrackId = {}});
     pushProjectEdit(before, tr("Add track"));
     finishEdit(tr("Track added"));
 }
@@ -692,7 +686,14 @@ void AppController::insertTrack(const QString &type, int index)
     const QString transitionTrackId = trackIdAt(m_selectedTransitionTrack);
 
     m_project.tracks().insert(qBound(0, index, int(m_project.tracks().size())),
-                              drift::Track{.type = drift::trackTypeFromString(normalized)});
+                              drift::Track{.id = {},
+                         .type = drift::trackTypeFromString(normalized),
+                         .clips = {},
+                         .transitions = {},
+                         .name = {},
+                         .generatedBy = {},
+                         .parentTrackId = {},
+                         .spanEndTrackId = {}});
     normalizeAdjustmentLanes(m_project);
 
     restoreSelectionByTrackId(selection);
@@ -702,19 +703,9 @@ void AppController::insertTrack(const QString &type, int index)
     finishEdit(tr("Track added"));
 }
 
-QVariantList AppController::bookmarks() const
+QList<drift::Bookmark> AppController::bookmarks() const
 {
-    QVariantList result;
-    for (const drift::Bookmark &bookmark : m_project.bookmarks()) {
-        result.append(QVariantMap{
-            {QStringLiteral("seconds"), drift::usToSeconds(bookmark.timeUs)},
-            {QStringLiteral("label"), bookmark.label},
-            // Empty when unset: the marker falls back to the theme colour rather than carrying
-            // a resolved one, so a theme change recolours every uncoloured flag with it.
-            {QStringLiteral("color"), bookmark.color.isValid() ? bookmark.color.name() : QString()},
-        });
-    }
-    return result;
+    return m_project.bookmarks();
 }
 
 double AppController::workAreaInSeconds() const
@@ -790,6 +781,21 @@ void AppController::clearWorkArea()
     emit workAreaChanged();
 }
 
+void AppController::setWorkArea(double inSeconds, double outSeconds)
+{
+    const drift::TimeUs a = qMax<drift::TimeUs>(0, drift::secondsToUs(qMin(inSeconds, outSeconds)));
+    const drift::TimeUs b = qMax<drift::TimeUs>(0, drift::secondsToUs(qMax(inSeconds, outSeconds)));
+    if (b <= a || (m_project.workAreaInUs() == a && m_project.workAreaOutUs() == b))
+        return;
+
+    const drift::Project before = m_project;
+    m_project.setWorkAreaInUs(a);
+    m_project.setWorkAreaOutUs(b);
+    pushProjectEdit(before, tr("Set work area"));
+    finishEdit(tr("Work area set"));
+    emit workAreaChanged();
+}
+
 void AppController::toggleLoopWorkArea()
 {
     setLoopWorkAreaEnabled(!m_loopWorkAreaEnabled);
@@ -801,6 +807,7 @@ void AppController::addBookmark(double seconds, const QString &label)
     m_project.bookmarks().append({
         .timeUs = qMax<drift::TimeUs>(0, drift::secondsToUs(seconds)),
         .label = label.isEmpty() ? QStringLiteral("Bookmark") : label,
+        .color = {},
     });
     pushProjectEdit(before, tr("Add bookmark"));
     finishEdit(tr("Bookmark added"));
@@ -1011,8 +1018,14 @@ void AppController::toggleBookmarkAtPlayhead()
         }
     }
 
-    const int markNumber = m_project.bookmarks().size() + 1;
-    addBookmark(playheadSeconds(), QStringLiteral("Mark %1").arg(markNumber));
+    int markNumber = marks.size() + 1;
+    QString label = tr("Bookmark %1").arg(markNumber);
+    while (std::any_of(marks.cbegin(), marks.cend(), [&label](const drift::Bookmark &mark) {
+        return mark.label == label;
+    }))
+        label = tr("Bookmark %1").arg(++markNumber);
+    addBookmark(playheadSeconds(), label);
+    emit bookmarkNameEditRequested(m_project.bookmarks().size() - 1);
 }
 
 void AppController::removeBookmarkNearPlayhead()
@@ -1065,7 +1078,7 @@ void AppController::clearPreviewRange()
     m_playback.clearPreviewRange();
 }
 
-QVariantMap AppController::clipTimelineRange(int track, int clip) const
+ClipTimeRange AppController::clipTimelineRange(int track, int clip) const
 {
     if (track < 0 || track >= m_project.tracks().size())
         return {};
@@ -1073,8 +1086,7 @@ QVariantMap AppController::clipTimelineRange(int track, int clip) const
     if (clip < 0 || clip >= t.clips.size())
         return {};
     const drift::Clip &c = t.clips.at(clip);
-    return {{QStringLiteral("startSeconds"), drift::usToSeconds(c.timelineStart)},
-            {QStringLiteral("endSeconds"), drift::usToSeconds(c.timelineStart + c.timelineDuration)}};
+    return {drift::usToSeconds(c.timelineStart), drift::usToSeconds(c.timelineStart + c.timelineDuration)};
 }
 
 void AppController::freezeFrameAtPlayhead()
@@ -1082,7 +1094,7 @@ void AppController::freezeFrameAtPlayhead()
     if (!m_assetLibrary)
         return;
 
-    if (activeVideoClipAtPlayhead().isEmpty()) {
+    if (activeVideoClipAtPlayhead().kind.isEmpty()) {
         setLastMessage(tr("No video at the current time"), QStringLiteral("warning"));
         return;
     }
@@ -1247,8 +1259,14 @@ void AppController::pasteAtPlayhead()
         }
 
         int targetTrack = -1;
+        // Lights add up, so one pasted over another goes on a track of its own.
+        const bool light = drift::isLightClip(clip) || drift::isEnvironmentClip(clip);
         for (int i = 0; i < m_project.tracks().size(); ++i) {
-            if (m_project.tracks().at(i).type == item.trackType && m_project.tracks().at(i).acceptsClip(clip)) {
+            const drift::Track &candidate = m_project.tracks().at(i);
+            if (candidate.type == item.trackType && candidate.acceptsClip(clip)
+                && !(light && std::any_of(candidate.clips.cbegin(), candidate.clips.cend(), [&](const drift::Clip &c) {
+                         return c.timelineStart < clip.timelineEnd() && clip.timelineStart < c.timelineEnd();
+                     }))) {
                 targetTrack = i;
                 break;
             }
@@ -1262,6 +1280,8 @@ void AppController::pasteAtPlayhead()
             }
             targetTrack = drift::insertTransformTrack(m_project.tracks(), 0, lowest);
         }
+        if (targetTrack < 0 && light)
+            targetTrack = drift::insertLightTrack(m_project.tracks());
         if (targetTrack < 0)
             targetTrack = drift::ensureTrackForClipType(m_project, clip.type, true);
         if (targetTrack < 0 || !m_project.tracks()[targetTrack].acceptsClip(clip))
@@ -1619,6 +1639,16 @@ void AppController::triggerAction(const QString &actionId)
         clearWorkArea();
     else if (actionId == QStringLiteral("toggleLoop"))
         toggleLoopWorkArea();
+    else if (actionId == QStringLiteral("previousKeyframe"))
+        m_keyframes->goToAdjacentKey(false);
+    else if (actionId == QStringLiteral("nextKeyframe"))
+        m_keyframes->goToAdjacentKey(true);
+    else if (actionId == QStringLiteral("insertKeyframe"))
+        m_keyframes->insertKeysAtPlayhead();
+    else if (actionId == QStringLiteral("deleteKeyframe"))
+        m_keyframes->deleteKeysAtPlayhead();
+    else if (actionId == QStringLiteral("toggleRecordKeyframes"))
+        setRecordKeyframes(!m_recordKeyframes);
     else if (actionId == QStringLiteral("previousEdit"))
         goToPreviousEdit();
     else if (actionId == QStringLiteral("nextEdit"))
@@ -1681,8 +1711,7 @@ void AppController::triggerAction(const QString &actionId)
     else if (actionId == QStringLiteral("swapWithNext"))
         swapWithNeighbour(m_selectedTrack, m_selectedClip, true);
     else if (actionId == QStringLiteral("makeComposite")) {
-        if (canMakeCompositeFromSelection())
-            makeCompositeFromSelection();
+        requestMakeComposite();
     } else if (actionId == QStringLiteral("openComposite")) {
         if (isValidClipIndex(m_selectedTrack, m_selectedClip)
             && m_project.tracks().at(m_selectedTrack).clips.at(m_selectedClip).type == drift::ClipType::Composite)
@@ -1756,6 +1785,10 @@ void AppController::triggerAction(const QString &actionId)
         addAdjustmentClip(-1, -1);
     else if (actionId == QStringLiteral("addCamera"))
         addCameraTrack();
+    else if (actionId == QStringLiteral("addLight"))
+        addLight();
+    else if (actionId == QStringLiteral("addEnvironment"))
+        addEnvironment();
     else if (actionId == QStringLiteral("addText"))
         addTextClip(QString(), -1);
     else if (actionId == QStringLiteral("recordVoiceover")) {
@@ -1822,7 +1855,7 @@ void AppController::rippleDeleteSelection()
 {
     const bool ripple = m_rippleEnabled;
     m_rippleEnabled = true;
-    deleteSelection(/*withPinnedAdjustments=*/false);
+    (void)deleteSelection(/*withPinnedAdjustments=*/false);
     m_rippleEnabled = ripple;
 }
 
@@ -1898,9 +1931,9 @@ double waveformDisplayLevel(float peak)
 // Max-reduce dense peaks over [first, last) into `buckets` display values. The 0.05 floor
 // keeps silent stretches drawn as a hairline rather than vanishing; a negative input marks a
 // stretch that hasn't been decoded yet and comes back as 0 so nothing is drawn for it.
-QVariantList reduceDensePeaks(const QVector<float> &dense, int first, int last, int buckets)
+QList<double> reduceDensePeaks(const QVector<float> &dense, int first, int last, int buckets)
 {
-    QVariantList result;
+    QList<double> result;
     if (dense.isEmpty() || buckets <= 0)
         return result;
 
@@ -1981,7 +2014,7 @@ void AppController::forgetChangedMediaSource(const QString &path, bool beforeRep
     drift::vec::clearVectorDocumentCache();
 }
 
-QVariantList AppController::waveformPeaks(const QString &path) const
+QList<double> AppController::waveformPeaks(const QString &path) const
 {
     const MediaWaveform::Dense *dense = densePeaksFor(path);
     if (!dense)
@@ -1992,8 +2025,8 @@ QVariantList AppController::waveformPeaks(const QString &path) const
     return reduceDensePeaks(dense->peaks, 0, dense->peaks.size(), buckets);
 }
 
-QVariantList AppController::waveformPeaksForSourceRange(const QString &path, double startSeconds,
-                                                        double durSeconds) const
+QList<double> AppController::waveformPeaksForSourceRange(const QString &path, double startSeconds,
+                                                         double durSeconds) const
 {
     const MediaWaveform::Dense *dense = densePeaksFor(path);
     if (!dense || dense->durationSeconds <= 0.0 || durSeconds <= 0.0)
@@ -2006,8 +2039,8 @@ QVariantList AppController::waveformPeaksForSourceRange(const QString &path, dou
     return reduceDensePeaks(dense->peaks, first, last, qMin(2000, qMax(1, last - first)));
 }
 
-QVariantList AppController::waveformPeaksRange(const QString &path, double startSeconds,
-                                               double durSeconds, int buckets, int audioStreamIndex) const
+QList<double> AppController::waveformPeaksRange(const QString &path, double startSeconds,
+                                                double durSeconds, int buckets, int audioStreamIndex) const
 {
     if (path.isEmpty() || durSeconds <= 0.0 || buckets <= 0)
         return {};
@@ -2022,13 +2055,11 @@ QVariantList AppController::waveformPeaksRange(const QString &path, double start
     return reduceDensePeaks(span, 0, span.size(), span.size());
 }
 
-QVariantMap AppController::waveformChannelPeaksRange(const QString &path, double startSeconds,
-                                                     double durSeconds, int buckets,
-                                                     int audioStreamIndex) const
+drift::WaveformChannelPeaks AppController::waveformChannelPeaksRange(const QString &path, double startSeconds,
+                                                                      double durSeconds, int buckets,
+                                                                      int audioStreamIndex) const
 {
-    QVariantMap result;
-    result.insert(QStringLiteral("channels"), 0);
-    result.insert(QStringLiteral("buckets"), 0);
+    drift::WaveformChannelPeaks result;
     if (path.isEmpty() || durSeconds <= 0.0 || buckets <= 0)
         return result;
 
@@ -2042,7 +2073,7 @@ QVariantMap AppController::waveformChannelPeaksRange(const QString &path, double
     }
 
     const int outCount = qBound(1, buckets, 4096);
-    QVariantList peaks;
+    QList<double> peaks;
     peaks.reserve(channels * outCount);
     int decodedBuckets = -1;
     for (int c = 0; c < channels; ++c) {
@@ -2051,7 +2082,7 @@ QVariantMap AppController::waveformChannelPeaksRange(const QString &path, double
         // Same 48 dB display curve and visibility floor as the merged lane, deliberately not
         // renormalized per channel: a silent surround has to read as quieter than the dialogue
         // rather than being stretched to look like it.
-        const QVariantList reduced = reduceDensePeaks(span, 0, span.size(), span.size());
+        const QList<double> reduced = reduceDensePeaks(span, 0, span.size(), span.size());
         // The caller indexes this as peaks[c * buckets + b], which is only meaningful if every
         // channel came back the same length. They always do — range() returns exactly outCount
         // or nothing — but a ragged result would be read as garbage rather than as missing data.
@@ -2064,10 +2095,10 @@ QVariantMap AppController::waveformChannelPeaksRange(const QString &path, double
     if (decodedBuckets <= 0)
         return result;
 
-    result.insert(QStringLiteral("channels"), channels);
-    result.insert(QStringLiteral("buckets"), decodedBuckets);
-    result.insert(QStringLiteral("names"), m_waveformBlocks.channelNames(path, audioStreamIndex));
-    result.insert(QStringLiteral("peaks"), peaks);
+    result.channels = channels;
+    result.buckets = decodedBuckets;
+    result.names = m_waveformBlocks.channelNames(path, audioStreamIndex);
+    result.peaks = peaks;
     return result;
 }
 
@@ -2131,7 +2162,7 @@ int AppController::trackMaxChannelCount(int trackIndex) const
 QList<float> AppController::subtitleWaveformColumns(double startSeconds, double durSeconds,
                                                     int sampleCount, int columns) const
 {
-    const QVariantList peaks = subtitleWaveformPeaks(startSeconds, durSeconds, sampleCount);
+    const QList<double> peaks = subtitleWaveformPeaks(startSeconds, durSeconds, sampleCount);
     const int n = static_cast<int>(peaks.size());
     if (n == 0 || columns <= 0)
         return {};
@@ -2144,14 +2175,14 @@ QList<float> AppController::subtitleWaveformColumns(double startSeconds, double 
             i1 = qMin(n, i0 + 1);
         float peak = 0.0f;
         for (int i = i0; i < i1; ++i)
-            peak = qMax(peak, peaks.at(i).toFloat());
+            peak = qMax(peak, static_cast<float>(peaks.at(i)));
         out.append(peak);
     }
     return out;
 }
 
-QVariantList AppController::subtitleWaveformPeaks(double startSeconds, double durSeconds,
-                                                  int sampleCount) const
+QList<double> AppController::subtitleWaveformPeaks(double startSeconds, double durSeconds,
+                                                   int sampleCount) const
 {
     if (durSeconds <= 0.0 || sampleCount <= 0)
         return {};
@@ -2176,7 +2207,7 @@ QVariantList AppController::subtitleWaveformPeaks(double startSeconds, double du
             const int rate = 8000; // enough for voice; keeps the render cheap
             const qint64 frames =
                 static_cast<qint64>((static_cast<double>(durUs) / 1'000'000.0) * rate);
-            QVariantList peaks;
+            QList<double> peaks;
             if (frames > 0) {
                 AudioMixer mixer;
                 mixer.setProject(&snap);
@@ -2189,7 +2220,7 @@ QVariantList AppController::subtitleWaveformPeaks(double startSeconds, double du
                 // readers decode forward instead of re-seeking.
                 peaks = MediaWaveform::voicePeaks(
                     frames, rate, peakBuckets,
-                    [&mixer, startUs, rate](float *out, qint64 frameOffset, int maxFrames) {
+                    [&mixer, startUs](float *out, qint64 frameOffset, int maxFrames) {
                         const drift::TimeUs at =
                             startUs + frameOffset * drift::kUsPerSecond / rate;
                         mixer.mix(at, maxFrames, rate, out);
@@ -2224,7 +2255,7 @@ QByteArray AppController::audioLayoutFingerprint() const
         // A plain cut leaves the mix untouched, so consecutive pieces that continue one another
         // hash as the single clip they came from — otherwise split_on_beats drops its own grid.
         const auto plain = [](const drift::Clip &c) {
-            return !c.reverse && !c.loops() && !c.hasSpeedCurve() && c.volume.keyframes().isEmpty();
+            return !c.reverse && !c.loops() && !c.hasSpeedCurve() && c.volume.isEmpty();
         };
         for (qsizetype i = 0; i < track.clips.size(); ++i) {
             const drift::Clip &clip = track.clips.at(i);
@@ -2235,6 +2266,7 @@ QByteArray AppController::audioLayoutFingerprint() const
                 if (!plain(next) || next.assetId != clip.assetId
                     || next.timelineStart != clip.timelineStart + runDuration
                     || next.srcIn != runSrcOut || next.speed != clip.speed
+                    || next.preservePitch != clip.preservePitch
                     || next.suppressEmbeddedAudio != clip.suppressEmbeddedAudio
                     || next.audioEffects.size() != clip.audioEffects.size() || next.pan != clip.pan) {
                     break;
@@ -2255,6 +2287,10 @@ QByteArray AppController::audioLayoutFingerprint() const
                                     .arg(clip.audioEffects.size())
                                     .arg(clip.pan);
             hash.addData(row.toUtf8());
+            if (!clip.preservePitch)
+                hash.addData("|varispeed");
+            if (clip.volume.hasStaticValue())
+                hash.addData(QStringLiteral("vs%1").arg(clip.volume.staticValue()).toUtf8());
             // Tangents shape the volume ramp, so they belong in the digest alongside the values.
             for (const auto &kv : clip.volume.keyframes().asKeyValueRange()) {
                 hash.addData(QStringLiteral("v%1:%2:%3:%4:%5:%6:%7")
@@ -2274,47 +2310,6 @@ QByteArray AppController::audioLayoutFingerprint() const
     return hash.result();
 }
 
-void AppController::analyzeBeats(double startSeconds, double durSeconds)
-{
-    if (durSeconds <= 0.0 || m_beatAnalysisRunning)
-        return;
-
-    // Already showing this exact range — nothing to redo.
-    if (!m_beatAnalysis.isEmpty()
-        && qFuzzyCompare(m_beatAnalysis.value(QStringLiteral("rangeStart")).toDouble() + 1.0,
-                         startSeconds + 1.0)
-        && qFuzzyCompare(m_beatAnalysis.value(QStringLiteral("rangeDuration")).toDouble() + 1.0,
-                         durSeconds + 1.0)) {
-        return;
-    }
-
-    const drift::TimeUs startUs = drift::secondsToUs(startSeconds);
-    const drift::TimeUs durUs = drift::secondsToUs(durSeconds);
-    const quint64 generation = ++m_beatAnalysisGeneration;
-
-    m_beatAnalysisRunning = true;
-    emit beatAnalysisChanged();
-
-    // Snapshot the project so the off-thread mixer never races the live one — same
-    // contract as subtitleWaveformPeaks. The fingerprint is taken from that same snapshot,
-    // so an edit landing mid-analysis is caught by the staleness check rather than being
-    // baked in as the state the result supposedly describes.
-    const drift::Project snap = m_project;
-    const QByteArray fingerprint = audioLayoutFingerprint();
-    (void)QtConcurrent::run([this, snap, startUs, durUs, startSeconds, durSeconds, generation,
-                             fingerprint] {
-        const AudioBeatAnalysis analysis = runBeatAnalysis(snap, startUs, durUs, startSeconds);
-        QMetaObject::invokeMethod(
-            this,
-            [this, analysis, startSeconds, durSeconds, generation, fingerprint] {
-                if (generation != m_beatAnalysisGeneration)
-                    return; // the user moved on; this result is for a range nobody is looking at
-                applyBeatAnalysis(analysis, startSeconds, durSeconds, fingerprint);
-            },
-            Qt::QueuedConnection);
-    });
-}
-
 namespace {
 
 QVariantMap beatFailure(const char *code, const QString &message)
@@ -2325,59 +2320,15 @@ QVariantMap beatFailure(const char *code, const QString &message)
 
 } // namespace
 
-// Mixes the clip on its own, so other music or dialogue on the timeline cannot move the tempo.
-// Blocks in a nested event loop like detect_beats does; a few seconds for a song.
-AudioBeatAnalysis AppController::analyzeClipBeats(const QString &clipId, QVariantMap *failure)
-{
-    const QPair<int, int> at = m_mcpController->locateClip(clipId);
-    if (at.first < 0 || at.second < 0 || !isValidClipIndex(at.first, at.second)) {
-        *failure = beatFailure("not_found", tr("Unknown clip"));
-        return {};
-    }
-    const drift::Clip &clip = m_project.tracks().at(at.first).clips.at(at.second);
-    if (clip.type != drift::ClipType::Audio && clip.type != drift::ClipType::Video) {
-        *failure = beatFailure("bad_args", tr("Beats come from an audio or video clip"));
-        return {};
-    }
-    const double startSeconds = drift::usToSeconds(clip.timelineStart);
-    const double durSeconds = qMin(drift::usToSeconds(clip.timelineDuration), 600.0);
-    if (durSeconds < AudioOnsets::kMinAnalysisSec) {
-        *failure = beatFailure("bad_args", tr("The clip is too short to find a tempo"));
-        return {};
-    }
-
-    drift::Project snap = m_project;
-    drift::Track only = m_project.tracks().at(at.first);
-    only.clips = {clip};
-    only.transitions.clear();
-    only.muted = false;
-    only.solo = false;
-    snap.tracks() = {only};
-
-    const drift::TimeUs startUs = clip.timelineStart;
-    const drift::TimeUs durUs = drift::secondsToUs(durSeconds);
-    auto result = std::make_shared<AudioBeatAnalysis>();
-    QEventLoop loop;
-    (void)QtConcurrent::run([snap, startUs, durUs, startSeconds, result, &loop]() {
-        *result = runBeatAnalysis(snap, startUs, durUs, startSeconds);
-        QMetaObject::invokeMethod(&loop, &QEventLoop::quit, Qt::QueuedConnection);
-    });
-    loop.exec();
-
-    if (result->beats.size() < 2)
-        *failure = beatFailure("not_found", tr("No steady beat found in that clip"));
-    return *result;
-}
-
 QVariantMap AppController::addBeatMarkersForClip(const QString &clipId, int every)
 {
     QVariantMap failure;
-    const AudioBeatAnalysis analysis = analyzeClipBeats(clipId, &failure);
+    const drift::RhythmMap analysis = analyzeClipBeats(clipId, &failure);
     if (!failure.isEmpty())
         return failure;
 
     const int step = every <= 0 ? analysis.beatsPerBar : every;
-    const QList<double> times = drift::beatsEvery(analysis.beats, step, analysis.firstDownbeat);
+    const QList<double> times = drift::beatsEvery(analysis.beatTimes(), step, analysis.firstDownbeat());
     const int added = addBookmarksAtTimes(times, 0.0, 0.0, false, tr("Beat"), tr("Add beat markers"));
     return QVariantMap{{QStringLiteral("added"), added},
                        {QStringLiteral("beats"), static_cast<int>(times.size())},
@@ -2420,7 +2371,7 @@ QVariantMap AppController::autoCutToBeat(const QString &musicClipId, const QStri
     });
 
     QVariantMap failure;
-    const AudioBeatAnalysis analysis = analyzeClipBeats(musicClipId, &failure);
+    const drift::RhythmMap analysis = analyzeClipBeats(musicClipId, &failure);
     if (!failure.isEmpty())
         return failure;
 
@@ -2436,13 +2387,13 @@ QVariantMap AppController::autoCutToBeat(const QString &musicClipId, const QStri
     options.syncToDownbeats = syncDownbeats;
     options.startSeconds = fromPlayhead ? qMax(musicStart, playheadSeconds()) : musicStart;
     options.endSeconds = qMin(musicEnd, musicStart + 600.0);
-    options.firstDownbeat = analysis.firstDownbeat;
+    options.firstDownbeat = analysis.firstDownbeat();
     options.beatsPerBar = analysis.beatsPerBar;
 
     QList<double> available;
     for (const Target &t : std::as_const(targets))
         available.append(t.available);
-    const QList<drift::BeatCutSlot> cuts = drift::planBeatCut(analysis.beats, available, options);
+    const QList<drift::BeatCutSlot> cuts = drift::planBeatCut(analysis.beatTimes(), available, options);
     if (cuts.isEmpty())
         return beatFailure("bad_args", tr("No beat to cut on between the start point and the end of the music"));
 
@@ -2554,91 +2505,6 @@ void AppController::autoCutSelectionToBeat(int trackIndex, int clipIndex, int be
                               : tr("Cut %n clip(s) to the beat", nullptr, placed));
 }
 
-void AppController::applyBeatAnalysis(const AudioBeatAnalysis &analysis, double startSeconds,
-                                      double durSeconds, const QByteArray &fingerprint)
-{
-    QVariantList beats;
-    for (double b : analysis.beats)
-        beats.append(b);
-
-    QVariantList onsets;
-    for (const AudioOnset &o : analysis.onsets) {
-        const auto next = std::lower_bound(analysis.beats.cbegin(), analysis.beats.cend(),
-                                           o.seconds - 0.06);
-        const bool nearBeat = next != analysis.beats.cend() && std::abs(*next - o.seconds) < 0.06;
-        onsets.append(QVariantMap{{QStringLiteral("seconds"), o.seconds},
-                                  {QStringLiteral("strength"), o.strength},
-                                  {QStringLiteral("nearBeat"), nearBeat}});
-    }
-
-    m_beatAnalysis = QVariantMap{
-        {QStringLiteral("rangeStart"), startSeconds},
-        {QStringLiteral("rangeDuration"), durSeconds},
-        {QStringLiteral("bpm"), analysis.bpm},
-        {QStringLiteral("confidence"), analysis.confidence},
-        {QStringLiteral("beatsPerBar"), analysis.beatsPerBar},
-        {QStringLiteral("firstDownbeat"), analysis.firstDownbeat},
-        {QStringLiteral("beats"), beats},
-        {QStringLiteral("onsets"), onsets},
-    };
-
-    m_beatAnalysisRaw = analysis;
-    rebuildBeatSnapTargets();
-
-    m_beatAudioFingerprint = fingerprint;
-    m_beatAnalysisRunning = false;
-    emit beatAnalysisChanged();
-
-    if (m_pendingEffectTemplate && m_pendingEffectTemplate->valid()) {
-        const PendingEffectTemplate pending = *m_pendingEffectTemplate;
-        const EffectTemplateEntry *entry = effectTemplateForId(pending.templateId);
-        if (entry && pending.trackIndex >= 0 && pending.trackIndex < m_project.tracks().size()) {
-            const drift::Track &track = m_project.tracks()[pending.trackIndex];
-            if (pending.clipIndex >= 0 && pending.clipIndex < track.clips.size()
-                && beatAnalysisReadyForClip(track.clips[pending.clipIndex], entry->sync)) {
-                const bool needsSegment =
-                    (entry->requiresSegmentation || entry->usesMultiTrack())
-                    && !clipHasMatte(m_project, pending.trackIndex, pending.clipIndex);
-                if (needsSegment) {
-                    if (m_segmentation->available() && !m_segmentation->running())
-                        m_segmentation->openSegmentationForTemplate(pending.trackIndex, pending.clipIndex);
-                } else {
-                    m_pendingEffectTemplate.reset();
-                    applyEffectTemplateInternal(pending.trackIndex, pending.clipIndex, *entry);
-                }
-            }
-        }
-    }
-}
-
-// Beats first — they are the musically meaningful grid — then onsets that do not already
-// sit within a snap threshold of an accepted target. Without the thinning, a dense onset
-// list would leave no un-snapped position on the timeline.
-void AppController::rebuildBeatSnapTargets()
-{
-    m_beatSnapTargets.clear();
-
-    if (m_beatGridVisible) {
-        for (double b : std::as_const(m_beatAnalysisRaw.beats))
-            m_beatSnapTargets.append(drift::secondsToUs(b));
-    }
-    if (!m_onsetsVisible)
-        return;
-
-    for (const AudioOnset &o : std::as_const(m_beatAnalysisRaw.onsets)) {
-        const drift::TimeUs at = drift::secondsToUs(o.seconds);
-        bool crowded = false;
-        for (drift::TimeUs existing : std::as_const(m_beatSnapTargets)) {
-            if (qAbs(existing - at) < drift::kSnapThresholdUs) {
-                crowded = true;
-                break;
-            }
-        }
-        if (!crowded)
-            m_beatSnapTargets.append(at);
-    }
-}
-
 QList<drift::TimeUs> AppController::extraSnapTargets() const
 {
     QList<drift::TimeUs> targets = m_beatSnapTargets;
@@ -2649,66 +2515,6 @@ QList<drift::TimeUs> AppController::extraSnapTargets() const
         targets.append(m_project.workAreaOutUs());
     }
     return targets;
-}
-
-void AppController::setBeatGridVisible(bool visible)
-{
-    if (m_beatGridVisible == visible)
-        return;
-    m_beatGridVisible = visible;
-    rebuildBeatSnapTargets();
-    emit beatAnalysisChanged();
-}
-
-void AppController::setOnsetsVisible(bool visible)
-{
-    if (m_onsetsVisible == visible)
-        return;
-    m_onsetsVisible = visible;
-    rebuildBeatSnapTargets();
-    emit beatAnalysisChanged();
-}
-
-void AppController::clearBeatAnalysis()
-{
-    // Bump the generation so an in-flight job cannot repopulate what we just cleared.
-    ++m_beatAnalysisGeneration;
-    if (m_beatAnalysis.isEmpty() && !m_beatAnalysisRunning && !m_beatGridVisible
-        && !m_onsetsVisible) {
-        return;
-    }
-    m_beatAnalysis.clear();
-    m_beatAnalysisRaw = {};
-    m_beatSnapTargets.clear();
-    m_beatAudioFingerprint.clear();
-    m_beatAnalysisRunning = false;
-    // The layer toggles come down with the data. Leaving them lit over an empty result
-    // would show two active buttons and nothing drawn, and re-analyzing automatically
-    // would mean a full mix render on every clip nudge.
-    m_beatGridVisible = false;
-    m_onsetsVisible = false;
-    emit beatAnalysisChanged();
-}
-
-AppController::BeatState AppController::beatState() const
-{
-    return {m_beatAnalysisRaw, m_beatAnalysis, m_beatSnapTargets, m_beatAudioFingerprint, m_beatGridVisible,
-            m_onsetsVisible};
-}
-
-void AppController::restoreBeatState(const BeatState &state)
-{
-    // A newer analysis started since wins; so does one still running.
-    if (m_beatAnalysisRunning || !m_beatAnalysis.isEmpty() || state.analysis.isEmpty())
-        return;
-    ++m_beatAnalysisGeneration;
-    m_beatAnalysisRaw = state.raw;
-    m_beatAnalysis = state.analysis;
-    m_beatSnapTargets = state.snapTargets;
-    m_beatAudioFingerprint = state.fingerprint;
-    m_beatGridVisible = state.gridVisible;
-    m_onsetsVisible = state.onsetsVisible;
-    emit beatAnalysisChanged();
 }
 
 void AppController::restoreFilmstripsAfterLoad()
@@ -2808,8 +2614,7 @@ void AppController::normalizeSelection()
     }
     m_selection = kept;
     if (m_selectedTransitionTrack >= 0) {
-        const QVariantMap selected = selectedTransitionData();
-        if (selected.isEmpty())
+        if (selectedTransitionData().id.isEmpty())
             clearTransitionSelection();
     }
     if (m_selection.isEmpty()) {

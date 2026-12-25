@@ -59,7 +59,8 @@ SkMatrix toSkMatrix(const QTransform &t)
 
 SkColor toSkColor(const QColor &c)
 {
-    return SkColorSetARGB(c.alpha(), c.red(), c.green(), c.blue());
+    return SkColorSetARGB(static_cast<unsigned int>(c.alpha()), static_cast<unsigned int>(c.red()),
+                          static_cast<unsigned int>(c.green()), static_cast<unsigned int>(c.blue()));
 }
 
 namespace {
@@ -185,7 +186,7 @@ bool applyPen(SkPaint &paint, const QPen &pen)
         return true;
     }
     std::vector<SkScalar> intervals;
-    intervals.reserve(pattern.size());
+    intervals.reserve(static_cast<std::size_t>(pattern.size()));
     for (qreal len : pattern)
         intervals.push_back(float(qMax(0.0, len) * pen.widthF()));
     paint.setPathEffect(

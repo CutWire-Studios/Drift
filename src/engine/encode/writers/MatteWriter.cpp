@@ -1,5 +1,7 @@
 #include "engine/encode/writers/MatteWriter.h"
 
+#include "engine/media/FfmpegPtr.h"
+
 #include <QDir>
 #include <QFile>
 #include <QStandardPaths>
@@ -17,66 +19,49 @@ namespace drift {
 
 struct MatteWriter::Impl
 {
-    AVFormatContext *fmt = nullptr;
-    AVCodecContext *ctx = nullptr;
+    AvFormatOutputPtr fmt;
+    AvCodecContextPtr ctx;
     AVStream *stream = nullptr;
-    AVFrame *frame = nullptr;
-    AVPacket *pkt = nullptr;
+    AvFramePtr frame;
+    AvPacketPtr pkt;
 
     QString path;
     QString tmpPath;
     QSize size;
     MatteWriter::Mode mode = MatteWriter::Mode::Coverage;
-    SwsContext *sws = nullptr; // Colour mode only: RGB888 -> YUV420P
+    SwsContextPtr sws; // Colour mode only: RGB888 -> YUV420P
     int64_t nextPts = 0;
     bool headerWritten = false;
     bool finished = false;
 
-    bool drainPackets(QString *errorOut);
+    Expected<> drainPackets();
     void teardown();
 };
 
-bool MatteWriter::Impl::drainPackets(QString *errorOut)
+Expected<> MatteWriter::Impl::drainPackets()
 {
     for (;;) {
-        const int rc = avcodec_receive_packet(ctx, pkt);
+        const int rc = avcodec_receive_packet(ctx.get(), pkt.get());
         if (rc == AVERROR(EAGAIN) || rc == AVERROR_EOF)
-            return true;
-        if (rc < 0) {
-            if (errorOut)
-                *errorOut = QStringLiteral("Failed to read an encoded matte packet");
-            return false;
-        }
-        av_packet_rescale_ts(pkt, ctx->time_base, stream->time_base);
+            return {};
+        if (rc < 0)
+            return std::unexpected(QStringLiteral("Failed to read an encoded matte packet"));
+        av_packet_rescale_ts(pkt.get(), ctx->time_base, stream->time_base);
         pkt->stream_index = stream->index;
-        const int wrc = av_interleaved_write_frame(fmt, pkt);
-        av_packet_unref(pkt);
-        if (wrc < 0) {
-            if (errorOut)
-                *errorOut = QStringLiteral("Failed to write a matte packet");
-            return false;
-        }
+        const int wrc = av_interleaved_write_frame(fmt.get(), pkt.get());
+        av_packet_unref(pkt.get());
+        if (wrc < 0)
+            return std::unexpected(QStringLiteral("Failed to write a matte packet"));
     }
 }
 
 void MatteWriter::Impl::teardown()
 {
-    if (sws) {
-        sws_freeContext(sws);
-        sws = nullptr;
-    }
-    if (frame)
-        av_frame_free(&frame);
-    if (pkt)
-        av_packet_free(&pkt);
-    if (ctx)
-        avcodec_free_context(&ctx);
-    if (fmt) {
-        if (fmt->pb && !(fmt->oformat->flags & AVFMT_NOFILE))
-            avio_closep(&fmt->pb);
-        avformat_free_context(fmt);
-        fmt = nullptr;
-    }
+    sws.reset();
+    frame.reset();
+    pkt.reset();
+    ctx.reset();
+    fmt.reset();
     stream = nullptr;
 }
 
@@ -90,14 +75,12 @@ MatteWriter::~MatteWriter()
     abort();
 }
 
-bool MatteWriter::open(const QString &path, const QSize &size, int fpsNum, int fpsDen,
-                       QString *errorOut, Mode mode)
+Expected<> MatteWriter::open(const QString &path, const QSize &size, int fpsNum, int fpsDen,
+                             Mode mode)
 {
     auto fail = [&](const QString &message) {
-        if (errorOut)
-            *errorOut = message;
         d->teardown();
-        return false;
+        return std::unexpected(message);
     };
 
     if (size.isEmpty() || fpsNum <= 0 || fpsDen <= 0)
@@ -113,7 +96,9 @@ bool MatteWriter::open(const QString &path, const QSize &size, int fpsNum, int f
         QFile::remove(d->tmpPath);
 
     const QByteArray tmpUtf8 = d->tmpPath.toUtf8();
-    avformat_alloc_output_context2(&d->fmt, nullptr, "mp4", tmpUtf8.constData());
+    AVFormatContext *rawFmt = nullptr;
+    avformat_alloc_output_context2(&rawFmt, nullptr, "mp4", tmpUtf8.constData());
+    d->fmt.reset(rawFmt);
     if (!d->fmt)
         return fail(QStringLiteral("Could not create the matte container"));
 
@@ -121,11 +106,11 @@ bool MatteWriter::open(const QString &path, const QSize &size, int fpsNum, int f
     if (!codec)
         return fail(QStringLiteral("H.264 encoder not available"));
 
-    d->stream = avformat_new_stream(d->fmt, nullptr);
+    d->stream = avformat_new_stream(d->fmt.get(), nullptr);
     if (!d->stream)
         return fail(QStringLiteral("Could not create the matte stream"));
 
-    d->ctx = avcodec_alloc_context3(codec);
+    d->ctx.reset(avcodec_alloc_context3(codec));
     if (!d->ctx)
         return fail(QStringLiteral("Could not allocate the matte encoder"));
 
@@ -155,10 +140,10 @@ bool MatteWriter::open(const QString &path, const QSize &size, int fpsNum, int f
     av_opt_set(d->ctx->priv_data, "preset", "veryfast", 0);
     av_opt_set(d->ctx->priv_data, "tune", "fastdecode", 0);
 
-    if (avcodec_open2(d->ctx, codec, nullptr) < 0)
+    if (avcodec_open2(d->ctx.get(), codec, nullptr) < 0)
         return fail(QStringLiteral("Could not open the matte encoder"));
 
-    avcodec_parameters_from_context(d->stream->codecpar, d->ctx);
+    avcodec_parameters_from_context(d->stream->codecpar, d->ctx.get());
     d->stream->time_base = d->ctx->time_base;
     // Without this the muxer infers the rate from packet timestamps and lands on 29.97 for a
     // 30 fps matte, which slides the mask off the subject further into the clip.
@@ -170,12 +155,12 @@ bool MatteWriter::open(const QString &path, const QSize &size, int fpsNum, int f
             return fail(QStringLiteral("Could not open the matte file for writing"));
     }
 
-    if (avformat_write_header(d->fmt, nullptr) < 0)
+    if (avformat_write_header(d->fmt.get(), nullptr) < 0)
         return fail(QStringLiteral("Could not write the matte header"));
     d->headerWritten = true;
 
-    d->pkt = av_packet_alloc();
-    d->frame = av_frame_alloc();
+    d->pkt.reset(av_packet_alloc());
+    d->frame.reset(av_frame_alloc());
     if (!d->pkt || !d->frame)
         return fail(QStringLiteral("Could not allocate matte frame buffers"));
 
@@ -183,31 +168,28 @@ bool MatteWriter::open(const QString &path, const QSize &size, int fpsNum, int f
     d->frame->width = size.width();
     d->frame->height = size.height();
     d->frame->color_range = AVCOL_RANGE_JPEG;
-    if (av_frame_get_buffer(d->frame, 0) < 0)
+    if (av_frame_get_buffer(d->frame.get(), 0) < 0)
         return fail(QStringLiteral("Could not allocate the matte frame"));
 
     if (mode == Mode::Colour) {
-        d->sws = sws_getContext(size.width(), size.height(), AV_PIX_FMT_RGB24, size.width(),
-                                size.height(), AV_PIX_FMT_YUV420P, SWS_BILINEAR, nullptr, nullptr,
-                                nullptr);
+        d->sws.reset(sws_getContext(size.width(), size.height(), AV_PIX_FMT_RGB24, size.width(),
+                                    size.height(), AV_PIX_FMT_YUV420P, SWS_BILINEAR, nullptr, nullptr,
+                                    nullptr));
         if (!d->sws)
             return fail(QStringLiteral("Could not create the matte colour converter"));
         // Match the full-range tagging above, or swscale writes limited-range luma into a stream
         // that says otherwise.
         const int *coeff = sws_getCoefficients(SWS_CS_ITU709);
-        sws_setColorspaceDetails(d->sws, coeff, 1, coeff, 1, 0, 1 << 16, 1 << 16);
+        sws_setColorspaceDetails(d->sws.get(), coeff, 1, coeff, 1, 0, 1 << 16, 1 << 16);
     }
 
-    return true;
+    return {};
 }
 
-bool MatteWriter::writeFrame(const QImage &image, QString *errorOut)
+Expected<> MatteWriter::writeFrame(const QImage &image)
 {
-    if (!d->ctx || !d->frame) {
-        if (errorOut)
-            *errorOut = QStringLiteral("Matte writer is not open");
-        return false;
-    }
+    if (!d->ctx || !d->frame)
+        return std::unexpected(QStringLiteral("Matte writer is not open"));
 
     const QImage::Format want =
         d->mode == Mode::Coverage ? QImage::Format_Grayscale8 : QImage::Format_RGB888;
@@ -215,11 +197,8 @@ bool MatteWriter::writeFrame(const QImage &image, QString *errorOut)
     if (src.size() != d->size)
         src = src.scaled(d->size, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
 
-    if (av_frame_make_writable(d->frame) < 0) {
-        if (errorOut)
-            *errorOut = QStringLiteral("Could not make the matte frame writable");
-        return false;
-    }
+    if (av_frame_make_writable(d->frame.get()) < 0)
+        return std::unexpected(QStringLiteral("Could not make the matte frame writable"));
 
     if (d->mode == Mode::Coverage) {
         // Mask into luma; chroma stays neutral and is never read back.
@@ -235,55 +214,40 @@ bool MatteWriter::writeFrame(const QImage &image, QString *errorOut)
     } else {
         const uint8_t *planes[1] = {src.constBits()};
         const int strides[1] = {int(src.bytesPerLine())};
-        sws_scale(d->sws, planes, strides, 0, d->size.height(), d->frame->data,
+        sws_scale(d->sws.get(), planes, strides, 0, d->size.height(), d->frame->data,
                   d->frame->linesize);
     }
     d->frame->pts = d->nextPts++;
     d->frame->duration = 1; // one tick of the encoder time base
 
-    if (avcodec_send_frame(d->ctx, d->frame) < 0) {
-        if (errorOut)
-            *errorOut = QStringLiteral("Matte encoder rejected a frame");
-        return false;
-    }
-    return d->drainPackets(errorOut);
+    if (avcodec_send_frame(d->ctx.get(), d->frame.get()) < 0)
+        return std::unexpected(QStringLiteral("Matte encoder rejected a frame"));
+    return d->drainPackets();
 }
 
-bool MatteWriter::finish(QString *errorOut)
+Expected<> MatteWriter::finish()
 {
     if (d->finished)
-        return true;
-    if (!d->ctx || !d->fmt) {
-        if (errorOut)
-            *errorOut = QStringLiteral("Matte writer is not open");
-        return false;
-    }
+        return {};
+    if (!d->ctx || !d->fmt)
+        return std::unexpected(QStringLiteral("Matte writer is not open"));
 
-    if (avcodec_send_frame(d->ctx, nullptr) < 0) {
-        if (errorOut)
-            *errorOut = QStringLiteral("Could not flush the matte encoder");
-        return false;
-    }
-    if (!d->drainPackets(errorOut))
-        return false;
-    if (av_write_trailer(d->fmt) < 0) {
-        if (errorOut)
-            *errorOut = QStringLiteral("Could not write the matte trailer");
-        return false;
-    }
+    if (avcodec_send_frame(d->ctx.get(), nullptr) < 0)
+        return std::unexpected(QStringLiteral("Could not flush the matte encoder"));
+    if (const auto drained = d->drainPackets(); !drained)
+        return drained;
+    if (av_write_trailer(d->fmt.get()) < 0)
+        return std::unexpected(QStringLiteral("Could not write the matte trailer"));
 
     d->teardown();
 
     if (QFile::exists(d->path))
         QFile::remove(d->path);
-    if (!QFile::rename(d->tmpPath, d->path)) {
-        if (errorOut)
-            *errorOut = QStringLiteral("Could not move the matte into place");
-        return false;
-    }
+    if (!QFile::rename(d->tmpPath, d->path))
+        return std::unexpected(QStringLiteral("Could not move the matte into place"));
 
     d->finished = true;
-    return true;
+    return {};
 }
 
 void MatteWriter::abort()

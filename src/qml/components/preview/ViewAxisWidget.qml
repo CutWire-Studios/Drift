@@ -9,8 +9,8 @@ Item {
     id: widget
 
     readonly property real radius: Theme.c.viewAxisWidget.radius
-    readonly property var axes: {
-        void EditorState.preview.viewRevision
+    readonly property list<previewViewAxis> axes: {
+        Reactive.dependsOn(EditorState.preview.viewRevision)
         return EditorState.preview.axes()
     }
     // Axis ends drawn back to front, so the ones toward the viewer sit on top.

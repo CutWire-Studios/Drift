@@ -34,6 +34,9 @@ Item {
             panel: QtObject {
                 property real pxPerSecond: 80
                 property real totalTracksHeightCached: 160
+                readonly property bool shownWorkAreaActive: EditorState.workAreaActive
+                readonly property real shownWorkAreaIn: EditorState.workAreaInSeconds
+                readonly property real shownWorkAreaOut: EditorState.workAreaOutSeconds
             }
             view: view
         }

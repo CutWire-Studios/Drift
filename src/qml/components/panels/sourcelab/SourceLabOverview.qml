@@ -23,7 +23,7 @@ Rectangle {
     Repeater {
         model: root.lab.ranges
         Rectangle {
-            required property var modelData
+            required property sourceRange modelData
             readonly property color tint: modelData.rating > 0 ? Theme.c.sourceLabStrip.rangeFavorite
                                           : modelData.rating < 0 ? Theme.c.sourceLabStrip.rangeReject
                                                                  : Theme.c.sourceLabStrip.rangeNeutral
@@ -52,7 +52,7 @@ Rectangle {
     Repeater {
         model: root.lab.markers
         Rectangle {
-            required property var modelData
+            required property sourceMarker modelData
             x: modelData.time * root.pxPerSecond
             width: 1
             height: parent.height

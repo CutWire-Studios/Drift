@@ -1,13 +1,12 @@
 #include "engine/ml/vision/segmentation/RvmMatter.h"
 
+#include "core/base/Json.h"
 #include "engine/addons/PackageSearchPaths.h"
 #include "engine/ml/runtime/OrtSupport.h"
 
 #include <QDebug>
 #include <QDir>
 #include <QFile>
-#include <QJsonDocument>
-#include <QJsonObject>
 #include <QThread>
 
 #include <onnxruntime_cxx_api.h>
@@ -17,6 +16,19 @@
 #include <map>
 
 namespace drift {
+
+struct RvmConstantsFiles
+{
+    QString fp32;
+    QString fp16;
+};
+
+struct RvmConstants
+{
+    QString variant;
+    RvmConstantsFiles files;
+};
+
 namespace {
 
 using drift::ort::ortPath;
@@ -71,23 +83,23 @@ QList<ModelRoot> discoverRoots()
         QFile f(QDir(root).filePath(QStringLiteral("constants.json")));
         if (!f.open(QIODevice::ReadOnly))
             continue;
-        const QJsonObject obj = QJsonDocument::fromJson(f.readAll()).object();
+        const auto obj = json::readTolerant<RvmConstants>(f.readAll());
+        if (!obj)
+            continue;
 
         ModelRoot m;
         m.dir = root;
-        m.variant = obj.value(QStringLiteral("variant")).toString();
+        m.variant = obj->variant;
         if (m.variant.isEmpty())
             continue;
 
         // A precision only counts when its file is actually on disk: a half-synced addon must not
         // look installed, and the fp16 weights are optional.
-        const QJsonObject files = obj.value(QStringLiteral("files")).toObject();
-        const auto pick = [&](const char *key) {
-            const QString name = files.value(QLatin1String(key)).toString();
+        const auto pick = [&](const QString &name) {
             return !name.isEmpty() && QFile::exists(QDir(root).filePath(name)) ? name : QString();
         };
-        m.fp32 = pick("fp32");
-        m.fp16 = pick("fp16");
+        m.fp32 = pick(obj->files.fp32);
+        m.fp16 = pick(obj->files.fp16);
         if (m.fp32.isEmpty() && m.fp16.isEmpty())
             continue;
 
@@ -218,8 +230,10 @@ RvmMatter::Impl::Loaded *RvmMatter::Impl::ensureLoaded(const QString &requested)
         return nullptr;
     }
 
-    if (!drift::ort::ensureLoaded(&error))
+    if (const auto rt = drift::ort::ensureLoaded(); !rt) {
+        error = rt.error();
         return nullptr;
+    }
 
     // RVM stays on the plain CPU provider unless an execution provider was asked for by name.
     //
@@ -259,7 +273,10 @@ RvmMatter::Impl::Loaded *RvmMatter::Impl::ensureLoaded(const QString &requested)
     if (useEp) {
         // sharedArena stays false: RVM is one small session, and the env-wide CUDA allocator
         // exists for SAM2's 449 MiB attention matrix spread across five sessions.
-        built = drift::ort::buildSessions(ortEnv, "rvm", false, &loadError, build);
+        if (const auto result = drift::ort::buildSessions(ortEnv, "rvm", false, build); !result) {
+            loadError = result.error();
+            built = false;
+        }
     } else {
         try {
             Ort::SessionOptions opts;
@@ -391,7 +408,7 @@ RvmResult RvmMatter::Track::step(const QImage &frame)
 
     const int64_t srcShape[4] = {1, 3, padH, padW};
     const int64_t ratioShape[1] = {1};
-    const qsizetype srcCount = qsizetype(3) * padH * padW;
+    const std::size_t srcCount = std::size_t(3) * std::size_t(padH) * std::size_t(padW);
 
     try {
         const Ort::MemoryInfo &mem = drift::ort::cpuMemory();
@@ -435,7 +452,7 @@ RvmResult RvmMatter::Track::step(const QImage &frame)
         }
 
         s->recurrent.clear();
-        for (int i = 0; i < kRecurrentCount; ++i)
+        for (std::size_t i = 0; i < static_cast<std::size_t>(kRecurrentCount); ++i)
             s->recurrent.push_back(std::move(outputs[2 + i]));
     } catch (const Ort::Exception &e) {
         result.error = QStringLiteral("Video matting failed: ") + QString::fromUtf8(e.what());

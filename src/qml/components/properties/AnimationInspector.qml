@@ -8,12 +8,12 @@ Item {
     id: root
 
     property int clipDataRevision: 0
-    readonly property var clipData: {
-        void clipDataRevision
+    readonly property clipView clipData: {
+        Reactive.dependsOn(clipDataRevision)
         return EditorState.selectedClipData
     }
-    readonly property bool hasSelection: !!clipData && Object.keys(clipData).length > 0
-    readonly property string clipKind: hasSelection ? (clipData.kind || "") : ""
+    readonly property bool hasSelection: clipData.id !== ""
+    readonly property string clipKind: hasSelection ? clipData.kind : ""
     readonly property bool supportsBodyAnim: clipKind === "video" || clipKind === "image"
                                              || clipKind === "shape" || clipKind === "text"
     readonly property bool supportsFade: supportsBodyAnim || clipKind === "audio"
@@ -24,17 +24,13 @@ Item {
 
     readonly property var animKindList: [{ id: "none", label: qsTr("None") }]
                                         .concat(EditorState.clipAnimationKinds())
-    readonly property var animIn: {
-        void clipDataRevision
-        return (clipData && clipData.animIn)
-               ? clipData.animIn
-               : { kind: "none", duration: 0.5, curve: "smooth" }
+    readonly property clipAnimView animIn: {
+        Reactive.dependsOn(clipDataRevision)
+        return clipData.animIn
     }
-    readonly property var animOut: {
-        void clipDataRevision
-        return (clipData && clipData.animOut)
-               ? clipData.animOut
-               : { kind: "none", duration: 0.5, curve: "smooth" }
+    readonly property clipAnimView animOut: {
+        Reactive.dependsOn(clipDataRevision)
+        return clipData.animOut
     }
 
     height: column.height
@@ -123,12 +119,12 @@ Item {
     component EdgeSection: Column {
         id: sec
 
-        required property Item inspector
+        required property AnimationInspector inspector
         required property string edge
 
         readonly property bool isIn: sec.edge === "in"
         readonly property string animKey: sec.isIn ? "animIn" : "animOut"
-        readonly property var anim: sec.isIn ? sec.inspector.animIn : sec.inspector.animOut
+        readonly property clipAnimView anim: sec.isIn ? sec.inspector.animIn : sec.inspector.animOut
         readonly property real fadeSec: sec.isIn ? sec.inspector.fadeIn : sec.inspector.fadeOut
         readonly property string fadeCurve: (sec.isIn ? sec.inspector.clipData.fadeInCurve
                                                       : sec.inspector.clipData.fadeOutCurve) || "smooth"

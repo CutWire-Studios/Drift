@@ -19,7 +19,7 @@ Item {
     }
 
     function directionList() {
-        return root.forge.meta.directions ?? []
+        return root.forge.meta.directions
     }
 
     function toggleDirection(name, on) {
@@ -52,11 +52,12 @@ Item {
             component MetaField: ThemedTextField {
                 id: field
                 required property string key
+                required property string fieldValue
                 Layout.fillWidth: true
                 implicitHeight: Theme.controlHeightSm
                 font.pixelSize: Theme.fontSizeXs
                 Binding on text {
-                    value: String(root.forge.meta[field.key] ?? "")
+                    value: field.fieldValue
                     when: !field.activeFocus
                 }
                 errorText: key === "id" ? root.idError : ""
@@ -64,10 +65,10 @@ Item {
             }
 
             FieldLabel { text: qsTr("Name") }
-            MetaField { key: "displayName" }
+            MetaField { key: "displayName"; fieldValue: root.forge.meta.displayName }
 
             FieldLabel { text: qsTr("Identifier") }
-            MetaField { key: "id" }
+            MetaField { key: "id"; fieldValue: root.forge.meta.id }
 
             FieldLabel { text: qsTr("Category") }
             ThemedComboBox {
@@ -86,17 +87,17 @@ Item {
                 implicitHeight: 90
                 font.pixelSize: Theme.fontSizeXs
                 Binding on text {
-                    value: String(root.forge.meta.description ?? "")
+                    value: root.forge.meta.description
                     when: !descriptionField.activeFocus
                 }
                 onTextChanged: if (activeFocus) root.forge.setMeta("description", text)
             }
 
             FieldLabel { text: qsTr("Author") }
-            MetaField { key: "author" }
+            MetaField { key: "author"; fieldValue: root.forge.meta.author }
 
             FieldLabel { text: qsTr("Version") }
-            MetaField { key: "version" }
+            MetaField { key: "version"; fieldValue: root.forge.meta.version }
 
             FieldLabel {
                 visible: root.forge.kind === "animation"
@@ -135,7 +136,7 @@ Item {
                 to: 10000
                 step: 50
                 unit: qsTr("ms")
-                value: Number(root.forge.meta.defaultDurationMs ?? 0)
+                value: root.forge.meta.defaultDurationMs
                 onEdited: (v) => root.forge.setMeta("defaultDurationMs", v)
             }
         }

@@ -30,7 +30,7 @@ Item {
     property real marqueeX: 0
     property real marqueeWidth: 0
 
-    readonly property real minDuration: 1 / Math.max(1, EditorState.subtitles.projectFps())
+    readonly property real minDuration: 1 / Math.max(1, EditorState.projectFile.projectFps)
     readonly property real snapThreshold: 8 / timeView.pxPerSecond
 
     function localSec(x) {

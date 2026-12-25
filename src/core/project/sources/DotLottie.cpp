@@ -33,13 +33,9 @@ bool isImageEntry(const QString &path)
 
 } // namespace
 
-QStringList unpackDotLottie(const QString &archivePath, const QString &destRoot, QString *error)
+Expected<QStringList> unpackDotLottie(const QString &archivePath, const QString &destRoot)
 {
-    auto fail = [&](const QString &message) {
-        if (error)
-            *error = message;
-        return QStringList();
-    };
+    auto fail = [](const QString &message) { return std::unexpected(message); };
 
     QFile file(archivePath);
     if (!file.open(QIODevice::ReadOnly))
@@ -47,10 +43,12 @@ QStringList unpackDotLottie(const QString &archivePath, const QString &destRoot,
     if (!zip::looksLikeZip(file.peek(4)))
         return fail(QStringLiteral("not a .lottie bundle (not a zip archive)"));
 
-    QString zipError;
-    const QList<zip::Entry> entries = zip::readEntries(file, &zipError);
+    const auto zipEntries = zip::readEntries(file);
+    if (!zipEntries)
+        return fail(zipEntries.error());
+    const QList<zip::Entry> &entries = *zipEntries;
     if (entries.isEmpty())
-        return fail(zipError.isEmpty() ? QStringLiteral("empty .lottie bundle") : zipError);
+        return fail(QStringLiteral("empty .lottie bundle"));
 
     // Manifest order first, so a multi-animation bundle imports in the order its author listed.
     QStringList animationIds;
@@ -85,7 +83,7 @@ QStringList unpackDotLottie(const QString &archivePath, const QString &destRoot,
     // Manifest order, then anything the manifest forgot.
     std::stable_sort(animations.begin(), animations.end(), [&](const zip::Entry &a, const zip::Entry &b) {
         auto rank = [&](const zip::Entry &e) {
-            const int i = animationIds.indexOf(QFileInfo(e.path).completeBaseName());
+            const qsizetype i = animationIds.indexOf(QFileInfo(e.path).completeBaseName());
             return i < 0 ? animationIds.size() : i;
         };
         return rank(a) < rank(b);

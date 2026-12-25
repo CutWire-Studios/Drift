@@ -116,19 +116,15 @@ void appendSrtBlock(const QStringList &lines, int firstLine, SubtitleParseResult
 
 } // namespace
 
-bool parseSrt(const QString &content, QList<SubtitleCue> *outCues, QString *error)
+Expected<> parseSrt(const QString &content, QList<SubtitleCue> *outCues)
 {
     if (!outCues) {
-        if (error)
-            *error = QCoreApplication::translate("SrtIO", "Missing output");
-        return false;
+        return std::unexpected(QCoreApplication::translate("SrtIO", "Missing output"));
     }
 
     const QString text = normalizeNewlines(content).trimmed();
     if (text.isEmpty()) {
-        if (error)
-            *error = QCoreApplication::translate("SrtIO", "Subtitle file is empty");
-        return false;
+        return std::unexpected(QCoreApplication::translate("SrtIO", "Subtitle file is empty"));
     }
 
     QList<SubtitleCue> cues;
@@ -148,18 +144,14 @@ bool parseSrt(const QString &content, QList<SubtitleCue> *outCues, QString *erro
 
         const auto match = srtTimingRegex().match(lines.at(timingLine).trimmed());
         if (!match.hasMatch()) {
-            if (error)
-                *error = QCoreApplication::translate("SrtIO", "Invalid subtitle timing line");
-            return false;
+            return std::unexpected(QCoreApplication::translate("SrtIO", "Invalid subtitle timing line"));
         }
 
         TimeUs startUs = 0;
         TimeUs endUs = 0;
         if (!parseSrtTimestamp(match.capturedView(1), &startUs)
             || !parseSrtTimestamp(match.capturedView(2), &endUs)) {
-            if (error)
-                *error = QCoreApplication::translate("SrtIO", "Invalid subtitle timestamp");
-            return false;
+            return std::unexpected(QCoreApplication::translate("SrtIO", "Invalid subtitle timestamp"));
         }
         if (endUs <= startUs)
             endUs = startUs + kUsPerMs;
@@ -181,14 +173,12 @@ bool parseSrt(const QString &content, QList<SubtitleCue> *outCues, QString *erro
     }
 
     if (cues.isEmpty()) {
-        if (error)
-            *error = QCoreApplication::translate("SrtIO", "No subtitle cues found");
-        return false;
+        return std::unexpected(QCoreApplication::translate("SrtIO", "No subtitle cues found"));
     }
 
     sortSubtitleCues(cues);
     *outCues = std::move(cues);
-    return true;
+    return {};
 }
 
 SubtitleParseResult parseSrtDetailed(const QString &content)
@@ -211,13 +201,11 @@ SubtitleParseResult parseSrtDetailed(const QString &content)
     return result;
 }
 
-bool parseSrtFile(const QString &path, QList<SubtitleCue> *outCues, QString *error)
+Expected<> parseSrtFile(const QString &path, QList<SubtitleCue> *outCues)
 {
     QFile file(path);
     if (!file.open(QIODevice::ReadOnly)) {
-        if (error)
-            *error = QCoreApplication::translate("SrtIO", "Could not open subtitle file");
-        return false;
+        return std::unexpected(QCoreApplication::translate("SrtIO", "Could not open subtitle file"));
     }
 
     const QByteArray bytes = file.readAll();
@@ -225,7 +213,7 @@ bool parseSrtFile(const QString &path, QList<SubtitleCue> *outCues, QString *err
     QString content = QString::fromUtf8(bytes);
     if (content.contains(QChar::ReplacementCharacter))
         content = QString::fromLatin1(bytes);
-    return parseSrt(content, outCues, error);
+    return parseSrt(content, outCues);
 }
 
 QString writeSrt(const QList<SubtitleCue> &cues)
@@ -254,22 +242,18 @@ QString writeSrt(const QList<SubtitleCue> &cues)
     return out;
 }
 
-bool writeSrtFile(const QString &path, const QList<SubtitleCue> &cues, QString *error)
+Expected<> writeSrtFile(const QString &path, const QList<SubtitleCue> &cues)
 {
     QFile file(path);
     if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
-        if (error)
-            *error = QCoreApplication::translate("SrtIO", "Could not write subtitle file");
-        return false;
+        return std::unexpected(QCoreApplication::translate("SrtIO", "Could not write subtitle file"));
     }
 
     const QByteArray bytes = writeSrt(cues).toUtf8();
     if (file.write(bytes) != bytes.size()) {
-        if (error)
-            *error = QCoreApplication::translate("SrtIO", "Could not write subtitle file");
-        return false;
+        return std::unexpected(QCoreApplication::translate("SrtIO", "Could not write subtitle file"));
     }
-    return true;
+    return {};
 }
 
 } // namespace drift

@@ -25,11 +25,6 @@ constexpr int kApiTimeoutMs = 20000;
 constexpr int kFileTimeoutMs = 10 * 60 * 1000;
 constexpr qint64 kSkewToleranceSecs = 60;
 
-QString tr(const char *text)
-{
-    return QCoreApplication::translate("MarketClient", text);
-}
-
 } // namespace
 
 Problem Response::problem() const

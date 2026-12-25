@@ -1,7 +1,8 @@
 #pragma once
 
+#include "core/base/Expected.h"
+
 #include <QHash>
-#include <QJsonObject>
 #include <QString>
 #include <QVariantMap>
 
@@ -22,16 +23,14 @@ struct RenderTask
     QString id;
     // A project JSON document or a .drift bundle.
     QString projectPath;
-    // The export dialog's map: Exporter::settingsFromMap() keys, plus startUs/endUs.
+    // The export dialog's map: Exporter::settingsFromMap() keys, plus startUs/endUs and the
+    // sequenceId of the timeline to render (empty is the main one).
     QVariantMap settings;
     QString outputPath;
     // originalPath -> where this machine has the file (a farm worker's cache).
     QHash<QString, QString> pathRemap;
     // Chunks carry no audio: it is rendered once and joined in afterwards.
     bool muteAudio = false;
-
-    QJsonObject toJson() const;
-    static RenderTask fromJson(const QJsonObject &object);
 };
 
 struct TaskResult
@@ -46,8 +45,13 @@ using ProgressFn = std::function<bool(double)>;
 
 TaskResult runTask(const RenderTask &task, const ProgressFn &progress);
 
+// The folder beside a queued project document that holds the procedural packages it carries. A
+// .drift has them inside instead.
+QString packagesBeside(const QString &projectPath);
+
 // Loads a project JSON or .drift bundle (embedded media is unpacked under the cache) into `out`.
-bool loadProjectDocument(const QString &path, drift::Project *out, QString *error);
+// A bundle's procedural packages are unpacked into packagesDir when one is given.
+[[nodiscard]] Expected<> loadProjectDocument(const QString &path, drift::Project *out, const QString &packagesDir = {});
 
 // `path` with the extension the settings' container implies, if it has none.
 QString withContainerSuffix(const QVariantMap &settings, const QString &path);

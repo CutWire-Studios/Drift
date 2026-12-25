@@ -4,7 +4,6 @@
 #include "core/project/media/MediaAsset.h"
 #include "core/project/Project.h"
 #include "core/project/Track.h"
-#include "engine/decode/probe/MediaProbe.h"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -25,17 +24,6 @@
 namespace drift::vegas {
 
 namespace {
-static bool isEditFriendlyCodec(const QString &codecName)
-{
-    const QString lower = codecName.toLower();
-    return lower == QLatin1String("prores")
-        || lower == QLatin1String("dnxhd")
-        || lower == QLatin1String("ffv1")
-        || lower == QLatin1String("rawvideo")
-        || lower == QLatin1String("cfhd");
-}
-
-
 // 16-byte Sony/MAGIX Wave64 RIFF chunk and type GUIDs (little-endian)
 static const uint8_t kGuidW64Riff[16] = {
     0x72, 0x69, 0x66, 0x66, 0x2e, 0x91, 0xcf, 0x11, 0xa5, 0xd6, 0x28, 0xdb, 0x04, 0xc1, 0x00, 0x00
@@ -150,7 +138,7 @@ double readUnitDouble(const uint8_t *p)
 
 QColor readRgbaColor(const uint8_t *p)
 {
-    return QColor::fromRgbF(readUnitDouble(p), readUnitDouble(p + 8), readUnitDouble(p + 16), readUnitDouble(p + 24));
+    return QColor::fromRgbF(static_cast<float>(readUnitDouble(p)), static_cast<float>(readUnitDouble(p + 8)), static_cast<float>(readUnitDouble(p + 16)), static_cast<float>(readUnitDouble(p + 24)));
 }
 
 struct ParsedMarker
@@ -338,26 +326,26 @@ VegasParsedRtf parseVegasRtf(const QString &rtf)
     if (rtf.isEmpty())
         return res;
 
-    const int fontTblIdx = rtf.indexOf(QLatin1String("\\fonttbl"));
+    const qsizetype fontTblIdx = rtf.indexOf(QLatin1String("\\fonttbl"));
     if (fontTblIdx >= 0) {
-        const int endTbl = rtf.indexOf(QLatin1String("}}"), fontTblIdx);
+        const qsizetype endTbl = rtf.indexOf(QLatin1String("}}"), fontTblIdx);
         if (endTbl > fontTblIdx) {
             const QString tblStr = rtf.mid(fontTblIdx, endTbl - fontTblIdx);
-            const int fcIdx = tblStr.indexOf(QLatin1String("fcharset0"));
+            const qsizetype fcIdx = tblStr.indexOf(QLatin1String("fcharset0"));
             if (fcIdx >= 0) {
-                const int semi = tblStr.indexOf(QLatin1Char(';'), fcIdx);
+                const qsizetype semi = tblStr.indexOf(QLatin1Char(';'), fcIdx);
                 if (semi > fcIdx + 9) {
                     const QString font = tblStr.mid(fcIdx + 9, semi - (fcIdx + 9)).trimmed();
                     if (!font.isEmpty())
                         res.fontFamily = font;
                 }
             } else {
-                const int f0Idx = tblStr.indexOf(QLatin1String("\\f0"));
+                const qsizetype f0Idx = tblStr.indexOf(QLatin1String("\\f0"));
                 if (f0Idx >= 0) {
-                    const int semi = tblStr.indexOf(QLatin1Char(';'), f0Idx);
+                    const qsizetype semi = tblStr.indexOf(QLatin1Char(';'), f0Idx);
                     if (semi > f0Idx) {
                         const QString segment = tblStr.mid(f0Idx, semi - f0Idx);
-                        const int space = segment.lastIndexOf(QLatin1Char(' '));
+                        const qsizetype space = segment.lastIndexOf(QLatin1Char(' '));
                         if (space >= 0) {
                             const QString font = segment.mid(space + 1).trimmed();
                             if (!font.isEmpty())
@@ -392,8 +380,8 @@ VegasParsedRtf parseVegasRtf(const QString &rtf)
     int groupDepth = 0;
     bool skipGroup = false;
     int skipDepth = 0;
-    int i = 0;
-    const int len = rtf.size();
+    qsizetype i = 0;
+    const qsizetype len = rtf.size();
 
     while (i < len) {
         const QChar ch = rtf.at(i);
@@ -767,8 +755,8 @@ QString cleanMediaPath(const QString &rawPath)
     s.replace(QLatin1Char('\\'), QLatin1Char('/'));
 
     // Handle META:\SubClip\{<path>}
-    const int openBrace = s.indexOf(QLatin1Char('{'));
-    const int closeBrace = s.indexOf(QLatin1Char('}'), openBrace + 1);
+    const qsizetype openBrace = s.indexOf(QLatin1Char('{'));
+    const qsizetype closeBrace = s.indexOf(QLatin1Char('}'), openBrace + 1);
     if (openBrace >= 0 && closeBrace > openBrace) {
         const QString inside = s.mid(openBrace + 1, closeBrace - openBrace - 1);
         if (inside.contains(QLatin1Char('/')) || inside.contains(QLatin1Char('.')))
@@ -780,7 +768,7 @@ QString cleanMediaPath(const QString &rawPath)
 QString cleanMediaFilename(const QString &rawPath)
 {
     QString diskName = QFileInfo(cleanMediaPath(rawPath)).fileName();
-    const int braceIdx = diskName.indexOf(QLatin1Char('}'));
+    const qsizetype braceIdx = diskName.indexOf(QLatin1Char('}'));
     if (braceIdx > 0 && !diskName.startsWith(QLatin1Char('{')))
         diskName = diskName.left(braceIdx);
     return diskName;
@@ -802,7 +790,7 @@ QString resolveMediaFile(const QString &winPath, const QString &diskName, const 
     const QStringList parts = stored.split(QLatin1Char('/'), Qt::SkipEmptyParts);
     if (!sourceDir.isEmpty()) {
         const QDir dir(sourceDir);
-        for (int i = std::min<int>(4, parts.size()); i >= 1; --i) {
+        for (qsizetype i = std::min<qsizetype>(4, parts.size()); i >= 1; --i) {
             const QString sub = parts.mid(parts.size() - i).join(QLatin1Char('/'));
             if (dir.exists(sub))
                 return dir.filePath(sub);
@@ -831,8 +819,7 @@ struct ImportContext
     drift::interchange::InterchangeReport *report = nullptr;
 };
 
-std::optional<Project> readDataImpl(const QByteArray &data, const QString &sourceDir, QString *error,
-                                    ImportContext &ctx);
+Expected<Project> readDataImpl(const QByteArray &data, const QString &sourceDir, ImportContext &ctx);
 
 } // namespace
 
@@ -856,20 +843,18 @@ bool isVegasProject(const QString &filePath)
 
 namespace {
 
-std::optional<Project> readFileImpl(const QString &filePath, QString *error, ImportContext &ctx)
+Expected<Project> readFileImpl(const QString &filePath, ImportContext &ctx)
 {
     QFile file(filePath);
     if (!file.open(QIODevice::ReadOnly)) {
-        if (error)
-            *error = QObject::tr("Could not open file: %1").arg(filePath);
-        return std::nullopt;
+        return std::unexpected(QObject::tr("Could not open file: %1").arg(filePath));
     }
     const QByteArray data = file.readAll();
     const QFileInfo info(filePath);
     const QString canon = info.canonicalFilePath();
     if (!canon.isEmpty())
         ctx.stack.insert(canon);
-    auto result = readDataImpl(data, info.canonicalPath(), error, ctx);
+    auto result = readDataImpl(data, info.canonicalPath(), ctx);
     ctx.stack.remove(canon);
     return result;
 }
@@ -883,8 +868,7 @@ std::shared_ptr<const Project> loadNestedProject(ImportContext &ctx, const QStri
         return cached.value();
 
     ++ctx.depth;
-    QString nestedError;
-    auto parsed = readFileImpl(path, &nestedError, ctx);
+    auto parsed = readFileImpl(path, ctx);
     --ctx.depth;
     std::shared_ptr<const Project> result;
     if (parsed)
@@ -893,13 +877,10 @@ std::shared_ptr<const Project> loadNestedProject(ImportContext &ctx, const QStri
     return result;
 }
 
-std::optional<Project> readDataImpl(const QByteArray &data, const QString &sourceDir, QString *error,
-                                    ImportContext &ctx)
+Expected<Project> readDataImpl(const QByteArray &data, const QString &sourceDir, ImportContext &ctx)
 {
     if (data.size() < 64 || !isVegasData(data)) {
-        if (error)
-            *error = QObject::tr("Not a valid VEGAS Pro project file");
-        return std::nullopt;
+        return std::unexpected(QObject::tr("Not a valid VEGAS Pro project file"));
     }
 
     const auto *bytes = reinterpret_cast<const uint8_t *>(data.constData());
@@ -908,9 +889,7 @@ std::optional<Project> readDataImpl(const QByteArray &data, const QString &sourc
     // Chunk 0: Project settings (starts at offset 40)
     const quint64 c0Size = readU64LE(bytes + 56);
     if (c0Size < 24 || c0Size > quint64(totalSize - 40)) {
-        if (error)
-            *error = QObject::tr("The VEGAS Pro project header is corrupted");
-        return std::nullopt;
+        return std::unexpected(QObject::tr("The VEGAS Pro project header is corrupted"));
     }
 
     const uint8_t *c0Payload = bytes + 64;
@@ -1118,38 +1097,10 @@ std::optional<Project> readDataImpl(const QByteArray &data, const QString &sourc
                     asset.path = resolved;
                     asset.name = QFileInfo(resolved).fileName();
 
+                    // Media that exists on disk keeps MediaKind::Other here and is probed by the
+                    // importing app (InterchangeController): core cannot call into the engine.
                     const QFileInfo resolvedInfo(resolved);
-                    if (resolvedInfo.exists() && resolvedInfo.isFile()) {
-                        const MediaInfo probed = MediaProbe::probe(resolved);
-                        if (probed.ok) {
-                            bool hasVideo = false;
-                            for (const StreamInfo &st : probed.streams) {
-                                if (st.type == StreamInfo::Type::Video && !st.attachedPicture) {
-                                    hasVideo = true;
-                                    break;
-                                }
-                            }
-                            asset.kind = hasVideo ? MediaKind::Video : MediaKind::Audio;
-                            asset.durationUs = probed.durationUs;
-                            for (const StreamInfo &st : probed.streams) {
-                                if (st.type == StreamInfo::Type::Video && !st.attachedPicture) {
-                                    asset.width = st.width;
-                                    asset.height = st.height;
-                                    asset.fps = st.fps;
-                                    asset.codecName = st.codecName;
-                                    if (isEditFriendlyCodec(st.codecName)
-                                        || resolved.endsWith(QLatin1String(".mov"), Qt::CaseInsensitive)) {
-                                        asset.editFriendly = true;
-                                    }
-                                } else if (st.type == StreamInfo::Type::Audio) {
-                                    asset.channels = st.channels;
-                                    asset.sampleRate = st.sampleRate;
-                                    asset.hasAudio = true;
-                                    asset.hasAudioKnown = true;
-                                }
-                            }
-                        }
-                    } else {
+                    if (!(resolvedInfo.exists() && resolvedInfo.isFile())) {
                         const QString ext = resolvedInfo.suffix().toLower();
                         if (ext == QLatin1String("mov") || ext == QLatin1String("mp4")
                             || ext == QLatin1String("mts")
@@ -1169,7 +1120,7 @@ std::optional<Project> readDataImpl(const QByteArray &data, const QString &sourc
                     // Extract embedded source markers from media payload if present
                     qsizetype mScan = 0;
                     while (mScan + 16 <= payloadSize) {
-                        const void *found = std::memchr(payload + mScan, kGuidMarker[0], payloadSize - mScan);
+                        const void *found = std::memchr(payload + mScan, kGuidMarker[0], static_cast<std::size_t>(payloadSize - mScan));
                         if (!found)
                             break;
                         const qsizetype midx = static_cast<const uint8_t *>(found) - payload;
@@ -1384,8 +1335,8 @@ std::optional<Project> readDataImpl(const QByteArray &data, const QString &sourc
                                                 clip.assetId.clear();
                                                 clip.path.clear();
                                                 if (m.textScale > 0.01 && std::abs(m.textScale - 1.0) > 0.01) {
-                                                    clip.scaleX.setKeyframe(0, m.textScale);
-                                                    clip.scaleY.setKeyframe(0, m.textScale);
+                                                    clip.scaleX.setStaticValue(m.textScale);
+                                                    clip.scaleY.setStaticValue(m.textScale);
                                                 }
                                             } else if (m.isSolidColorGenerator) {
                                                 clip.type = ClipType::Shape;
@@ -1507,9 +1458,7 @@ std::optional<Project> readDataImpl(const QByteArray &data, const QString &sourc
     }
 
     if (project.tracks().isEmpty()) {
-        if (error)
-            *error = QObject::tr("No timeline tracks found in the VEGAS Pro project");
-        return std::nullopt;
+        return std::unexpected(QObject::tr("No timeline tracks found in the VEGAS Pro project"));
     }
 
     // Link clips via native VEGAS event groups (kTypeEventGroupList)
@@ -1626,7 +1575,7 @@ std::optional<Project> readDataImpl(const QByteArray &data, const QString &sourc
 
         qsizetype scanPos = 40;
         while (scanPos + 16 <= totalSize) {
-            const void *found = std::memchr(bytes + scanPos, kGuidMarker[0], totalSize - scanPos);
+            const void *found = std::memchr(bytes + scanPos, kGuidMarker[0], static_cast<std::size_t>(totalSize - scanPos));
             if (!found)
                 break;
             const qsizetype idx = static_cast<const uint8_t *>(found) - bytes;
@@ -1705,20 +1654,19 @@ std::optional<Project> readDataImpl(const QByteArray &data, const QString &sourc
 
 } // namespace
 
-std::optional<Project> readProject(const QString &filePath, QString *error, drift::interchange::InterchangeReport *report)
+Expected<Project> readProject(const QString &filePath, drift::interchange::InterchangeReport *report)
 {
     ImportContext ctx;
     ctx.report = report;
-    auto result = readFileImpl(filePath, error, ctx);
+    auto result = readFileImpl(filePath, ctx);
     return result;
 }
 
-std::optional<Project> readProjectData(const QByteArray &data, const QString &sourceDir, QString *error,
-                                       drift::interchange::InterchangeReport *report)
+Expected<Project> readProjectData(const QByteArray &data, const QString &sourceDir, drift::interchange::InterchangeReport *report)
 {
     ImportContext ctx;
     ctx.report = report;
-    auto result = readDataImpl(data, sourceDir, error, ctx);
+    auto result = readDataImpl(data, sourceDir, ctx);
     return result;
 }
 

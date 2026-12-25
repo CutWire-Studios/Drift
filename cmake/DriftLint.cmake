@@ -1,4 +1,4 @@
-# Static analysis for the first-party code: clang-tidy (.clang-tidy) and clazy (cmake/clazy-checks.txt).
+# Static analysis for the first-party code: clang-tidy (.clang-tidy) and clazy (cmake/clazy-checks.txt errors, cmake/clazy-warn-checks.txt warnings).
 # qmllint is not set up here: qt_add_qml_module already generates drift_qmllint and all_qmllint, and
 # reads .qmllint.ini. scripts/dev/lint.py runs all three on changed files; CI uses it.
 #
@@ -31,7 +31,9 @@ if(DRIFT_CLANG_TIDY)
     cmake_language(DEFER DIRECTORY "${CMAKE_SOURCE_DIR}" CALL _drift_enable_clang_tidy)
 endif()
 
-file(STRINGS "${CMAKE_CURRENT_LIST_DIR}/clazy-checks.txt" DRIFT_CLAZY_CHECKS LIMIT_COUNT 1)
+file(STRINGS "${CMAKE_CURRENT_LIST_DIR}/clazy-checks.txt" _drift_clazy_errors LIMIT_COUNT 1)
+file(STRINGS "${CMAKE_CURRENT_LIST_DIR}/clazy-warn-checks.txt" _drift_clazy_warns LIMIT_COUNT 1)
+set(DRIFT_CLAZY_CHECKS "${_drift_clazy_errors},${_drift_clazy_warns}")
 
 if(DRIFT_RUN_CLANG_TIDY_EXE)
     add_custom_target(lint_cpp

@@ -7,9 +7,93 @@
 #include <QString>
 #include <QStringList>
 #include <QVariantList>
-#include <QVariantMap>
 
 #include <functional>
+
+// What a finished job produced, as its producer reports it: a stock or sfx file (path, assetId,
+// destinationDir), a community install (kind, itemId, id) or an addon (addonId). Empty strings mean
+// absent, except destinationDir, which `hasDestinationDir` keeps present even when empty.
+struct DownloadResult
+{
+    Q_GADGET
+    Q_PROPERTY(QString path MEMBER path FINAL)
+    Q_PROPERTY(QString assetId MEMBER assetId FINAL)
+    Q_PROPERTY(QString destinationDir MEMBER destinationDir FINAL)
+    Q_PROPERTY(QString kind MEMBER kind FINAL)
+    Q_PROPERTY(QString itemId MEMBER itemId FINAL)
+    Q_PROPERTY(QString id MEMBER id FINAL)
+    Q_PROPERTY(QString addonId MEMBER addonId FINAL)
+public:
+    QString path;
+    QString assetId;
+    QString destinationDir;
+    QString kind;
+    QString itemId;
+    QString id;
+    QString addonId;
+    bool hasDestinationDir = false;
+    bool isEmpty() const { return *this == DownloadResult{}; }
+    bool operator==(const DownloadResult &) const = default;
+};
+
+// One row of the download list as QML and MCP read it: the job's state plus what the center derives
+// from it (speed, the running and finished flags, the result's path and ids). Plain data, built by
+// DownloadCenter; the filePath, assetId and destinationDir fields are QVariant so an absent value
+// stays null in JSON.
+struct DownloadJob
+{
+    Q_GADGET
+    Q_PROPERTY(QString id MEMBER id FINAL)
+    Q_PROPERTY(QString itemId MEMBER itemId FINAL)
+    Q_PROPERTY(QString kind MEMBER kind FINAL)
+    Q_PROPERTY(QString title MEMBER title FINAL)
+    Q_PROPERTY(QString mediaKind MEMBER mediaKind FINAL)
+    Q_PROPERTY(QString status MEMBER status FINAL)
+    Q_PROPERTY(QString phase MEMBER phase FINAL)
+    Q_PROPERTY(double progress MEMBER progress FINAL)
+    Q_PROPERTY(qint64 bytesReceived MEMBER bytesReceived FINAL)
+    Q_PROPERTY(qint64 bytesTotal MEMBER bytesTotal FINAL)
+    Q_PROPERTY(double speed MEMBER speed FINAL)
+    Q_PROPERTY(QString error MEMBER error FINAL)
+    Q_PROPERTY(QString errorMessage MEMBER errorMessage FINAL)
+    Q_PROPERTY(QString errorCode MEMBER errorCode FINAL)
+    Q_PROPERTY(bool retryable MEMBER retryable FINAL)
+    Q_PROPERTY(bool cancellable MEMBER cancellable FINAL)
+    Q_PROPERTY(bool running MEMBER running FINAL)
+    Q_PROPERTY(bool finished MEMBER finished FINAL)
+    Q_PROPERTY(QDateTime startedAt MEMBER startedAt FINAL)
+    Q_PROPERTY(QDateTime finishedAt MEMBER finishedAt FINAL)
+    Q_PROPERTY(DownloadResult result MEMBER result FINAL)
+    Q_PROPERTY(QVariant filePath MEMBER filePath FINAL)
+    Q_PROPERTY(QVariant assetId MEMBER assetId FINAL)
+    Q_PROPERTY(QVariant destinationDir MEMBER destinationDir FINAL)
+public:
+    QString id;
+    QString itemId;
+    QString kind;
+    QString title;
+    QString mediaKind;
+    QString status;
+    QString phase;
+    double progress = 0;
+    qint64 bytesReceived = 0;
+    qint64 bytesTotal = 0;
+    double speed = 0;
+    QString error;
+    QString errorMessage;
+    QString errorCode;
+    bool retryable = false;
+    bool cancellable = false;
+    bool running = false;
+    bool finished = false;
+    QDateTime startedAt;
+    QDateTime finishedAt;
+    DownloadResult result;
+    QVariant filePath;
+    QVariant assetId;
+    QVariant destinationDir;
+    bool operator==(const DownloadJob &) const = default;
+};
 
 // Every download the app runs, in one list: stock, community and Drift asset installs, app
 // updates and addon packages. Producers own the transfer and push their state in with
@@ -18,9 +102,9 @@
 class DownloadCenter : public QObject
 {
     Q_OBJECT
-    Q_PROPERTY(QVariantList jobs READ jobs NOTIFY jobsChanged)
-    Q_PROPERTY(int activeCount READ activeCount NOTIFY jobsChanged)
-    Q_PROPERTY(int revision READ revision NOTIFY jobsChanged)
+    Q_PROPERTY(QList<DownloadJob> jobs READ jobs NOTIFY jobsChanged FINAL)
+    Q_PROPERTY(int activeCount READ activeCount NOTIFY jobsChanged FINAL)
+    Q_PROPERTY(int revision READ revision NOTIFY jobsChanged FINAL)
 
 public:
     // kind: stock | update | community | drift-asset | sfx | addon
@@ -41,7 +125,7 @@ public:
         QString errorCode;
         bool retryable = false;
         bool cancellable = false;
-        QVariantMap result;
+        DownloadResult result;
         QDateTime startedAt;
         QDateTime finishedAt;
     };
@@ -52,7 +136,7 @@ public:
 
     static DownloadCenter *instance();
 
-    QVariantList jobs() const;
+    QList<DownloadJob> jobs() const;
     int activeCount() const;
     int revision() const { return m_revision; }
 
@@ -64,7 +148,8 @@ public:
     void upsert(const Job &job);
     bool contains(const QString &id) const { return m_jobs.contains(id); }
     Job job(const QString &id) const;
-    QVariantMap jobMap(const QString &id) const;
+    // The row for this id, or one with an empty id when there is no such job.
+    Q_INVOKABLE DownloadJob jobView(const QString &id) const;
     void registerHandler(const QString &kind, Handler cancel, Handler retry);
 
     Q_INVOKABLE void cancel(const QString &id);
@@ -86,7 +171,7 @@ private:
         qint64 sampleBytes = 0;
     };
 
-    static QVariantMap toMap(const Entry &entry);
+    static DownloadJob toView(const Entry &entry);
     void bump();
 
     QHash<QString, Entry> m_jobs;

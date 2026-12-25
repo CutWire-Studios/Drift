@@ -6,7 +6,7 @@ import Drift
 // One mask shape in the masks browser.
 Column {
     id: root
-    required property var modelData
+    required property maskCatalogEntry modelData
     required property real cardSize
     property bool hasVisualSelection: false
     property bool pickerMode: false

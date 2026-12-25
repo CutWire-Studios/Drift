@@ -125,10 +125,10 @@ int runTemplateRender(EditorState &state, const RenderRequest &request)
         }
         dataBytes = file.readAll();
     }
-    QString error;
-    const QJsonArray rows = templateRows(folder, spec, dataBytes, request.dataFile, &error);
-    if (!error.isEmpty()) {
-        print(stderr, QStringLiteral("data: %1\n").arg(error));
+    const auto rowsResult = templateRows(folder, spec, dataBytes, request.dataFile);
+    const QJsonArray rows = rowsResult.value_or(QJsonArray());
+    if (!rowsResult) {
+        print(stderr, QStringLiteral("data: %1\n").arg(rowsResult.error()));
         return 2;
     }
 

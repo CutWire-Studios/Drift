@@ -1,5 +1,6 @@
 #include "engine/ml/speech/tts/ChatterboxTts.h"
 
+#include "core/base/Json.h"
 #include "engine/ml/speech/tts/ChatterboxTokenizer.h"
 #include "engine/addons/PackageSearchPaths.h"
 #include "engine/ml/runtime/OrtSupport.h"
@@ -7,12 +8,10 @@
 #include <QDataStream>
 #include <QDir>
 #include <QFile>
-#include <QJsonArray>
-#include <QJsonDocument>
-#include <QJsonObject>
 
 #include <algorithm>
 #include <cmath>
+#include <optional>
 #include <random>
 
 #ifndef M_PI
@@ -20,6 +19,21 @@
 #endif
 
 namespace drift {
+
+struct ChatterboxConstants
+{
+    std::optional<int> sampleRate;
+    std::optional<int> startSpeechToken;
+    std::optional<int> stopSpeechToken;
+    std::optional<int> numLayers;
+    std::optional<int> numKvHeads;
+    std::optional<int> headDim;
+    std::optional<float> repetitionPenalty;
+    std::optional<int> cfmSteps;
+    std::optional<float> cfmCfgRate;
+    std::optional<QString> cfmSchedule;
+    std::optional<float> cfmTemperature;
+};
 
 namespace {
 
@@ -76,7 +90,7 @@ bool readTensor(QDataStream &in, std::vector<T> &data, std::vector<int64_t> &sha
             return false;
     }
     data.resize(size_t(count));
-    const int bytes = int(count * sizeof(T));
+    const int bytes = int(static_cast<size_t>(count) * sizeof(T));
     return in.readRawData(reinterpret_cast<char *>(data.data()), bytes) == bytes;
 }
 
@@ -148,64 +162,63 @@ struct ChatterboxTts::Impl
     std::vector<std::string> lmIn, lmOut;
     std::vector<int> presentToPast; // output index -> input index of its cache slot
 
-    bool loadConstants(QString *err);
-    bool ensureLoaded(QString *err);
-    std::vector<float> decodeSpeech(std::vector<int64_t> &speech, const VoiceConditioning &voice,
-                                    const std::function<bool(double)> &report, QString *err);
-    std::vector<float> generateChunk(const QString &text, const QString &lang,
-                                     const VoiceConditioning &voice, float exaggeration,
-                                     const std::function<bool(double)> &progress, double base,
-                                     double span, bool *cancelled, QString *err);
+    [[nodiscard]] Expected<> loadConstants();
+    [[nodiscard]] Expected<> ensureLoaded();
+    [[nodiscard]] Expected<std::vector<float>> decodeSpeech(
+        std::vector<int64_t> &speech, const VoiceConditioning &voice,
+        const std::function<bool(double)> &report);
+    [[nodiscard]] Expected<std::vector<float>> generateChunk(
+        const QString &text, const QString &lang, const VoiceConditioning &voice,
+        float exaggeration, const std::function<bool(double)> &progress, double base, double span,
+        bool *cancelled);
 };
 
-bool ChatterboxTts::Impl::loadConstants(QString *err)
+Expected<> ChatterboxTts::Impl::loadConstants()
 {
     QFile f(QDir(modelDir).filePath(QStringLiteral("constants.json")));
     if (!f.open(QIODevice::ReadOnly)) {
-        if (err)
-            *err = QStringLiteral("Cannot read Chatterbox constants.json");
-        return false;
+        return std::unexpected(QStringLiteral("Cannot read Chatterbox constants.json"));
     }
-    const QJsonObject o = QJsonDocument::fromJson(f.readAll()).object();
-    if (o.value(QStringLiteral("sampleRate")).toInt(kSampleRate) != kSampleRate) {
-        if (err)
-            *err = QStringLiteral("Unexpected Chatterbox sample rate");
-        return false;
+    const auto c = json::readTolerant<ChatterboxConstants>(f.readAll());
+    if (!c) {
+        return std::unexpected(QStringLiteral("Invalid Chatterbox constants.json: %1").arg(c.error()));
     }
-    startToken = o.value(QStringLiteral("startSpeechToken")).toInt(startToken);
-    stopToken = o.value(QStringLiteral("stopSpeechToken")).toInt(stopToken);
-    numLayers = o.value(QStringLiteral("numLayers")).toInt(numLayers);
-    numKvHeads = o.value(QStringLiteral("numKvHeads")).toInt(numKvHeads);
-    headDim = o.value(QStringLiteral("headDim")).toInt(headDim);
-    repetitionPenalty = float(o.value(QStringLiteral("repetitionPenalty")).toDouble(repetitionPenalty));
-    cfmSteps = std::clamp(o.value(QStringLiteral("cfmSteps")).toInt(cfmSteps), 1, 100);
-    cfmCfgRate = float(o.value(QStringLiteral("cfmCfgRate")).toDouble(cfmCfgRate));
-    cfmCosine = o.value(QStringLiteral("cfmSchedule")).toString(QStringLiteral("cosine"))
-        == QLatin1String("cosine");
-    cfmTemperature = float(o.value(QStringLiteral("cfmTemperature")).toDouble(cfmTemperature));
-    return true;
+    if (c->sampleRate.value_or(kSampleRate) != kSampleRate) {
+        return std::unexpected(QStringLiteral("Unexpected Chatterbox sample rate"));
+    }
+    startToken = c->startSpeechToken.value_or(startToken);
+    stopToken = c->stopSpeechToken.value_or(stopToken);
+    numLayers = c->numLayers.value_or(numLayers);
+    numKvHeads = c->numKvHeads.value_or(numKvHeads);
+    headDim = c->headDim.value_or(headDim);
+    repetitionPenalty = c->repetitionPenalty.value_or(repetitionPenalty);
+    cfmSteps = std::clamp(c->cfmSteps.value_or(cfmSteps), 1, 100);
+    cfmCfgRate = c->cfmCfgRate.value_or(cfmCfgRate);
+    cfmCosine = c->cfmSchedule.value_or(QStringLiteral("cosine")) == QLatin1String("cosine");
+    cfmTemperature = c->cfmTemperature.value_or(cfmTemperature);
+    return {};
 }
 
-bool ChatterboxTts::Impl::ensureLoaded(QString *err)
+Expected<> ChatterboxTts::Impl::ensureLoaded()
 {
     if (loaded)
-        return true;
+        return {};
 
     modelDir = resolveChatterboxModelDir();
     if (modelDir.isEmpty()) {
-        if (err)
-            *err = QStringLiteral("Text-to-speech model not found. Install the Text to Speech "
-                                  "addon, or set DRIFT_CHATTERBOX_MODEL_DIR.");
-        return false;
+        return std::unexpected(QStringLiteral("Text-to-speech model not found. Install the Text to "
+                                              "Speech addon, or set DRIFT_CHATTERBOX_MODEL_DIR."));
     }
-    if (!drift::ort::ensureLoaded(err))
-        return false;
-    if (!loadConstants(err) || !tokenizer.load(modelDir, err))
-        return false;
+    if (const auto rt = drift::ort::ensureLoaded(); !rt)
+        return rt;
+    if (const auto constants = loadConstants(); !constants)
+        return constants;
+    if (const auto tok = tokenizer.load(modelDir); !tok)
+        return tok;
 
     Ort::Env &ortEnv = drift::ort::env();
     const QDir dir(modelDir);
-    const bool ok = drift::ort::buildSessions(ortEnv, "tts", false, err, [&](Ort::SessionOptions &opts) {
+    const auto ok = drift::ort::buildSessions(ortEnv, "tts", false, [&](Ort::SessionOptions &opts) {
         auto open = [&](const char *name) {
             return std::make_unique<Ort::Session>(
                 ortEnv, ortPath(dir.filePath(QLatin1String(name))).c_str(), opts);
@@ -218,15 +231,13 @@ bool ChatterboxTts::Impl::ensureLoaded(QString *err)
         s3Vocoder = open("s3gen_vocoder.onnx");
     });
     if (!ok) {
-        if (err)
-            *err = QStringLiteral("Failed to load text-to-speech model: ") + *err;
         speechEncoder.reset();
         embedTokens.reset();
         languageModel.reset();
         s3Prepare.reset();
         s3Estimator.reset();
         s3Vocoder.reset();
-        return false;
+        return std::unexpected(QStringLiteral("Failed to load text-to-speech model: ") + ok.error());
     }
     lmIn = sessionNames(*languageModel, true);
     lmOut = sessionNames(*languageModel, false);
@@ -235,21 +246,18 @@ bool ChatterboxTts::Impl::ensureLoaded(QString *err)
         const std::string want = "past_key_values." + lmOut[o].substr(lmOut[o].find('.') + 1);
         const auto it = std::find(lmIn.begin(), lmIn.end(), want);
         if (it == lmIn.end()) {
-            if (err)
-                *err = QStringLiteral("Unexpected language model output ")
-                    + QString::fromStdString(lmOut[o]);
-            return false;
+            return std::unexpected(QStringLiteral("Unexpected language model output ")
+                                   + QString::fromStdString(lmOut[o]));
         }
         presentToPast[o] = int(it - lmIn.begin());
     }
     loaded = true;
-    return true;
+    return {};
 }
 
-std::vector<float> ChatterboxTts::Impl::generateChunk(
+Expected<std::vector<float>> ChatterboxTts::Impl::generateChunk(
     const QString &text, const QString &lang, const VoiceConditioning &voice, float exaggeration,
-    const std::function<bool(double)> &progress, double base, double span, bool *cancelled,
-    QString *err)
+    const std::function<bool(double)> &progress, double base, double span, bool *cancelled)
 {
     std::vector<int64_t> ids = tokenizer.encode(text, lang);
     const int64_t textLen = int64_t(ids.size());
@@ -273,7 +281,7 @@ std::vector<float> ChatterboxTts::Impl::generateChunk(
         return embedTokens->Run(Ort::RunOptions{nullptr}, embIn, in, 3, embOut, 1);
     };
 
-    const double expectedTokens = std::max<double>(60.0, text.size() * 2.0);
+    const double expectedTokens = std::max<double>(60.0, static_cast<double>(text.size()) * 2.0);
     auto report = [&](double frac) {
         if (progress && !progress(base + span * std::clamp(frac, 0.0, 1.0))) {
             *cancelled = true;
@@ -369,9 +377,8 @@ std::vector<float> ChatterboxTts::Impl::generateChunk(
             mask.push_back(1);
         }
     } catch (const Ort::Exception &e) {
-        if (err)
-            *err = QStringLiteral("Speech generation failed: ") + QString::fromUtf8(e.what());
-        return {};
+        return std::unexpected(QStringLiteral("Speech generation failed: ")
+                               + QString::fromUtf8(e.what()));
     }
 
     std::vector<int64_t> speech = voice.promptToken;
@@ -380,13 +387,12 @@ std::vector<float> ChatterboxTts::Impl::generateChunk(
             speech.push_back(generated[i]);
     }
 
-    return decodeSpeech(speech, voice, report, err);
+    return decodeSpeech(speech, voice, report);
 }
 
-std::vector<float> ChatterboxTts::Impl::decodeSpeech(std::vector<int64_t> &speech,
-                                                     const VoiceConditioning &voice,
-                                                     const std::function<bool(double)> &report,
-                                                     QString *err)
+Expected<std::vector<float>> ChatterboxTts::Impl::decodeSpeech(
+    std::vector<int64_t> &speech, const VoiceConditioning &voice,
+    const std::function<bool(double)> &report)
 {
     try {
         const Ort::MemoryInfo &m = drift::ort::cpuMemory();
@@ -409,9 +415,8 @@ std::vector<float> ChatterboxTts::Impl::decodeSpeech(std::vector<int64_t> &speec
         const int64_t frames = muShape.at(2);
         const int64_t promptFrames = voice.promptFeatShape.at(1);
         if (frames <= promptFrames) {
-            if (err)
-                *err = QStringLiteral("Speech decoding failed: no frames beyond the voice prompt");
-            return {};
+            return std::unexpected(
+                QStringLiteral("Speech decoding failed: no frames beyond the voice prompt"));
         }
 
         // Starting noise is redrawn on every call, as in the reference implementation.
@@ -471,9 +476,8 @@ std::vector<float> ChatterboxTts::Impl::decodeSpeech(std::vector<int64_t> &speec
         report(1.0);
         return wav;
     } catch (const Ort::Exception &e) {
-        if (err)
-            *err = QStringLiteral("Speech decoding failed: ") + QString::fromUtf8(e.what());
-        return {};
+        return std::unexpected(QStringLiteral("Speech decoding failed: ")
+                               + QString::fromUtf8(e.what()));
     }
 }
 
@@ -484,9 +488,9 @@ ChatterboxTts::ChatterboxTts()
 
 ChatterboxTts::~ChatterboxTts() = default;
 
-bool ChatterboxTts::load(QString *err)
+Expected<> ChatterboxTts::load()
 {
-    return d->ensureLoaded(err);
+    return d->ensureLoaded();
 }
 
 QStringList ChatterboxTts::supportedLanguages()
@@ -502,19 +506,16 @@ QString ChatterboxTts::modelDir() const
     return d->modelDir;
 }
 
-std::optional<VoiceConditioning> ChatterboxTts::encodeVoice(const std::vector<float> &pcm24k,
-                                                            QString *err)
+Expected<VoiceConditioning> ChatterboxTts::encodeVoice(const std::vector<float> &pcm24k)
 {
-    if (!d->ensureLoaded(err))
-        return std::nullopt;
-    if (pcm24k.empty()) {
-        if (err)
-            *err = QStringLiteral("The reference voice has no audio.");
-        return std::nullopt;
-    }
+    if (const auto loaded = d->ensureLoaded(); !loaded)
+        return std::unexpected(loaded.error());
+    if (pcm24k.empty())
+        return std::unexpected(QStringLiteral("The reference voice has no audio."));
 
     std::vector<float> audio(pcm24k.begin(),
-                             pcm24k.begin() + std::min<size_t>(pcm24k.size(), kMaxVoiceSamples));
+                             pcm24k.begin() + static_cast<qsizetype>(
+                                                  std::min(pcm24k.size(), size_t(kMaxVoiceSamples))));
     try {
         const int64_t shape[] = {1, int64_t(audio.size())};
         Ort::Value in = Ort::Value::CreateTensor<float>(drift::ort::cpuMemory(), audio.data(),
@@ -537,29 +538,21 @@ std::optional<VoiceConditioning> ChatterboxTts::encodeVoice(const std::vector<fl
         grab(3, v.promptFeat, v.promptFeatShape);
         return v;
     } catch (const Ort::Exception &e) {
-        if (err)
-            *err = QStringLiteral("Voice encoding failed: ") + QString::fromUtf8(e.what());
-        return std::nullopt;
+        return std::unexpected(QStringLiteral("Voice encoding failed: ")
+                               + QString::fromUtf8(e.what()));
     }
 }
 
-std::vector<float> ChatterboxTts::synthesize(const QString &text, const QString &lang,
-                                             const VoiceConditioning &voice, float exaggeration,
-                                             const std::function<bool(double)> &progress,
-                                             QString *err)
+Expected<std::vector<float>> ChatterboxTts::synthesize(
+    const QString &text, const QString &lang, const VoiceConditioning &voice, float exaggeration,
+    const std::function<bool(double)> &progress)
 {
-    if (!d->ensureLoaded(err))
-        return {};
-    if (!supportedLanguages().contains(lang)) {
-        if (err)
-            *err = QStringLiteral("Unsupported language: ") + lang;
-        return {};
-    }
-    if (voice.condEmbShape.size() < 2) {
-        if (err)
-            *err = QStringLiteral("Invalid voice conditioning.");
-        return {};
-    }
+    if (const auto loaded = d->ensureLoaded(); !loaded)
+        return std::unexpected(loaded.error());
+    if (!supportedLanguages().contains(lang))
+        return std::unexpected(QStringLiteral("Unsupported language: ") + lang);
+    if (voice.condEmbShape.size() < 2)
+        return std::unexpected(QStringLiteral("Invalid voice conditioning."));
 
     QStringList chunks = ChatterboxTokenizer::splitForSynthesis(text);
     if (chunks.isEmpty())
@@ -569,16 +562,17 @@ std::vector<float> ChatterboxTts::synthesize(const QString &text, const QString 
     bool cancelled = false;
     const double span = 1.0 / double(chunks.size());
     for (qsizetype i = 0; i < chunks.size(); ++i) {
-        const std::vector<float> wav = d->generateChunk(chunks.at(i), lang, voice, exaggeration,
-                                                        progress, double(i) * span, span, &cancelled,
-                                                        err);
+        const auto wav = d->generateChunk(chunks.at(i), lang, voice, exaggeration, progress,
+                                          double(i) * span, span, &cancelled);
         if (cancelled)
-            return {};
-        if (wav.empty())
-            return {};
+            return std::unexpected(QString());
+        if (!wav)
+            return std::unexpected(wav.error());
+        if (wav->empty())
+            return std::unexpected(QString());
         if (i > 0)
             out.insert(out.end(), size_t(kChunkGapSamples), 0.0f);
-        out.insert(out.end(), wav.begin(), wav.end());
+        out.insert(out.end(), wav->begin(), wav->end());
     }
     return out;
 }

@@ -7,7 +7,7 @@ Item {
     property var panel
     property int trackIndex: -1
     property real clipAreaHeight: 0
-    required property var region
+    required property timelineTransitionRegion region
 
     // A capsule docked to the bottom of the clips: it shows the real duration without hiding
     // the thumbnails, and its ends are the duration handles.

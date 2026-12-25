@@ -1,7 +1,8 @@
 #include "app/jobs/render/BakeFingerprint.h"
 
-#include "core/project/Project.h"
+#include "core/project/ProjectJson.h"
 #include "core/project/Transition.h"
+#include "engine/packages/procedurals/ProceduralCatalog.h"
 
 #include <QCryptographicHash>
 #include <QDateTime>
@@ -67,7 +68,7 @@ QByteArray sourceStamp(const QString &path, QHash<QString, QByteArray> &cache)
     return stamp;
 }
 
-Timeline prepare(const QJsonArray &tracks, QHash<QString, QByteArray> &stamps)
+Timeline prepare(const QJsonArray &tracks, const QString &projectId, QHash<QString, QByteArray> &stamps)
 {
     // Left out of a track's head: labels, view state, and what only the mix or the export reads.
     // excludeFromExport only changes what export renders, and export already skips bakes over such
@@ -123,6 +124,10 @@ Timeline prepare(const QJsonArray &tracks, QHash<QString, QByteArray> &stamps)
             for (const QString &key : clipUiKeys)
                 clip.remove(key);
             c.bytes = compact(clip) + sourceStamp(path, stamps);
+            // The scene's code is a file too, edited without the clip changing.
+            const QString package = clip.value(QStringLiteral("procedural")).toObject().value(QStringLiteral("packageId")).toString();
+            if (!package.isEmpty())
+                c.bytes += proceduralForId(package, projectId).sourceHash.toUtf8();
             entry.clips.push_back(std::move(c));
         }
         for (const QJsonValue &transitionValue : track.value(QStringLiteral("transitions")).toArray()) {
@@ -147,17 +152,17 @@ struct Prepared
 
 Prepared prepare(const Project &project)
 {
-    const QJsonObject json = project.toJson(false);
+    const QJsonObject json = QJsonDocument::fromJson(json::write(project.toDoc(false))).object();
     QHash<QString, QByteArray> stamps;
     Prepared p;
     p.header = QByteArray::number(kBakeSchemaVersion) + '|' + QByteArray::number(project.width()) + 'x'
         + QByteArray::number(project.height()) + '@' + QByteArray::number(project.fps()) + '|'
         + compact(json.value(QStringLiteral("background")).toObject());
-    p.root = prepare(json.value(QStringLiteral("tracks")).toArray(), stamps);
+    p.root = prepare(json.value(QStringLiteral("tracks")).toArray(), project.id(), stamps);
     for (const QJsonValue &sequence : json.value(QStringLiteral("sequences")).toArray()) {
         const QJsonObject object = sequence.toObject();
         p.sequences.insert(object.value(QStringLiteral("id")).toString(),
-                           prepare(object.value(QStringLiteral("tracks")).toArray(), stamps));
+                           prepare(object.value(QStringLiteral("tracks")).toArray(), project.id(), stamps));
     }
     return p;
 }
@@ -259,9 +264,9 @@ void hashTimeline(QCryptographicHash &hash, const Prepared &p, const Timeline &t
                 // overlap (audioTransitionEdgeFor).
                 const bool ownsFades = hasWindow && !(to->start < from->end && to->start >= from->start);
                 hash.addData(transition.from.toUtf8());
-                hash.addData("\x1f", 1);
+                hash.addData(QByteArrayView("\x1f", 1));
                 hash.addData(transition.to.toUtf8());
-                hash.addData(ownsFades ? "\x1fw" : "\x1f-", 2);
+                hash.addData(QByteArrayView(ownsFades ? "\x1fw" : "\x1f-", 2));
                 continue;
             }
             hash.addData(transition.bytes);

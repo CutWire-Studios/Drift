@@ -45,6 +45,9 @@ public:
     struct PerChannel
     {
         QVector<QVector<float>> channels; // channels[channel][bucket]
+        // RMS over the same buckets, shaped like `channels`. Peaks pin speech near full scale
+        // on any normalised source; RMS follows loudness, so pauses and loud passages read.
+        QVector<QVector<float>> rms;
         QStringList channelNames;         // parallel to `channels` when the layout is known
     };
 
@@ -66,8 +69,8 @@ public:
     // buckets max-abs amplitude into `buckets` normalized peaks in [0.05, 1.0]. Filter state
     // and the normalization carry across windows, so the result is what feeding it the whole
     // span in one call would have produced.
-    static QVariantList voicePeaks(qint64 totalFrames, int sampleRate, int buckets,
-                                   const FillChunk &fill);
+    static QList<double> voicePeaks(qint64 totalFrames, int sampleRate, int buckets,
+                                    const FillChunk &fill);
 
     // voicePeaks without the speech band-pass, the normalization or the display floor: plain
     // max-abs amplitude per bucket, in [0, 1], pulled a window at a time the same way.

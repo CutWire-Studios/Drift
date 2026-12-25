@@ -6,7 +6,7 @@ Item {
     id: root
 
     // Channel -> stored curve JSON; the plot parses it and falls back to the identity curve.
-    property var curves: ({})
+    property curveChannels curves
     property string channel: hueMode ? "hue" : "master"
     property string histogram: ""
     property bool showTabs: true
@@ -28,14 +28,17 @@ Item {
         sat: qsTr("Hue vs Saturation: make one color more or less vivid"),
         lum: qsTr("Hue vs Luminance: brighten or darken one color")
     })
-    readonly property var channelColors: hueMode
-        ? ({ hue: Theme.c.colorGradeCurveChannels.hue,
-             sat: Theme.c.colorGradeCurveChannels.sat,
-             lum: Theme.c.colorGradeCurveChannels.lum })
-        : ({ master: Theme.c.colorGradeCurveChannels.master,
-             r: Theme.c.colorGradeCurveChannels.r,
-             g: Theme.c.colorGradeCurveChannels.g,
-             b: Theme.c.colorGradeCurveChannels.b })
+    // One object literal, not a ternary: a structured value is only built from a literal, and a
+    // partial map (hue keys or RGB keys) does not convert.
+    readonly property curveChannelColors channelColors: ({
+        master: Theme.c.colorGradeCurveChannels.master,
+        r: Theme.c.colorGradeCurveChannels.r,
+        g: Theme.c.colorGradeCurveChannels.g,
+        b: Theme.c.colorGradeCurveChannels.b,
+        hue: Theme.c.colorGradeCurveChannels.hue,
+        sat: Theme.c.colorGradeCurveChannels.sat,
+        lum: Theme.c.colorGradeCurveChannels.lum
+    })
     readonly property real handleRadius: Theme.touchInput ? 8 : 5
     implicitWidth: 240
     readonly property bool hasSelection: plot.selected >= 0
@@ -70,7 +73,7 @@ Item {
                         anchors.bottom: parent.bottom
                         height: 2
                         radius: Theme.radiusPill
-                        color: root.channelColors?.[tab.modelData] ?? "transparent"
+                        color: root.channelColors.colorOf(tab.modelData)
                         opacity: tab.selected ? 1 : 0.4
                     }
                 }
@@ -142,7 +145,7 @@ Item {
             id: plot
             anchors.fill: parent
             // Unset for a moment when the plot binds before this item's own default does.
-            curves: root.curves ?? ({})
+            curves: root.curves
             channel: root.channel
             hueMode: root.hueMode
             channelColors: root.channelColors

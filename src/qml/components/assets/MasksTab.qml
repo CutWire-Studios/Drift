@@ -16,8 +16,8 @@ Item {
     // selectedClipData is not re-notified when the selection moves, so the binding has to be
     // poked by hand — the same dance the properties inspectors do.
     property int clipDataRevision: 0
-    readonly property var clipData: {
-        void clipDataRevision
+    readonly property clipView clipData: {
+        Reactive.dependsOn(clipDataRevision)
         return EditorState.selectedClipData
     }
 
@@ -29,7 +29,7 @@ Item {
         function onAssetFavoritesChanged() { root.favoritesTick++ }
     }
 
-    readonly property string clipKind: (clipData && clipData.kind) || ""
+    readonly property string clipKind: clipData.kind
     // Audio has no picture to cut into, and text and subtitles are composited from their own
     // styling rather than a masked layer.
     readonly property bool hasVisualSelection: EditorState.selectedClip >= 0
@@ -38,7 +38,7 @@ Item {
 
     property int favoritesTick: 0
     readonly property var masks: {
-        void favoritesTick
+        Reactive.dependsOn(favoritesTick)
         const all = EditorState.maskCatalog()
         const fav = all.filter(m => EditorState.isAssetFavorite("masks", m.id))
         return fav.concat(all.filter(m => !EditorState.isAssetFavorite("masks", m.id)))
@@ -125,8 +125,7 @@ Item {
                     const data = EditorState.selectedClipData
                     ShellBridge.main.openSegmentation(
                         EditorState.selectedTrack, EditorState.selectedClip,
-                        data.start !== undefined ? data.start : 0,
-                        data.duration !== undefined ? data.duration : 0)
+                        data.start, data.duration)
                 }
             }
 
@@ -162,7 +161,9 @@ Item {
                 onClicked: {
                     const url = FileDialogs.openFile(
                         qsTr("Choose a mask image or video"),
-                        [qsTr("Media files (*.png *.jpg *.jpeg *.webp *.heic *.heif *.avif *.tif *.tiff *.bmp *.gif *.mp4 *.mov *.mkv *.webm)"),
+                        [FileDialogs.extensionFilter(qsTr("Media files (%1)"),
+                                                     ["png", "jpg", "jpeg", "webp", "heic", "heif", "avif", "tif",
+                                                      "tiff", "bmp", "gif", "mp4", "mov", "mkv", "webm"]),
                          qsTr("All files (*)")])
                     if (!url || url.toString() === "")
                         return

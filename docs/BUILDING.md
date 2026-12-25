@@ -12,7 +12,7 @@ see is what you get.
 | Dependency | Version |
 |---|---|
 | CMake | ≥ 3.21 |
-| C++ compiler | C++20 |
+| C++ compiler | C++23 (GCC 13+, Clang 18+, MSVC 2022 17.3+) |
 | Qt | 6.11+ (Quick, QuickControls2, Multimedia, Test, Concurrent, Widgets, OpenGL, Network, Svg, LinguistTools) |
 | Qt ImageFormats | runtime only — supplies the `qwebp` / `qtiff` plugins |
 | FFmpeg | 8.x (libavformat, libavcodec, libavutil, libswscale, libswresample, libavfilter) |
@@ -150,7 +150,7 @@ Everything the build downloads is pinned to exact bytes, and a mismatch fails th
 - **Everything else** (CMake's JUCE, libremidi, SDL3 and ONNX Runtime headers; the Skia tarball
   and `gn`; the FFmpeg, x264, dav1d, vid.stab, zstd, OpenSSL and SoundTouch sources the Android,
   wasm and macOS FFmpeg scripts build; the prebuilt FFmpeg CI links; linuxdeploy and the AppImage
-  runtime; ccache and Mesa on Windows CI; the Arch Linux ARM rootfs; aqtinstall and each of its
+  runtime; ccache and Mesa on Windows CI; ccache and nasm on Intel macOS CI; the Arch Linux ARM rootfs; aqtinstall and each of its
   wheels for the Android lanes): `third_party/sources.lock`, one line per file with its
   exact size in bytes and its SHA-512. `third_party/fetch-pinned.sh` stops a download as soon as
   it outgrows the pinned size, then checks the size and the hash. CMake (`cmake/DriftPinned.cmake`)
@@ -289,11 +289,8 @@ Effects, transitions, templates and audio effects are staged into `Drift.app/Con
 ### Disk image
 
 ```bash
-third_party/build-qt-ffmpeg-plugin.sh   # once per Homebrew Qt/FFmpeg upgrade
 scripts/package-macos.sh
 ```
-
-Homebrew builds Qt Multimedia without its FFmpeg backend on macOS, which leaves the media preview unable to play AVI, MKV, WebM and anything else AVFoundation does not open. The first script builds that plugin against Homebrew's Qt and FFmpeg and installs it next to Qt's other multimedia plugins; packaging refuses to continue without it. Qt from qt.io already ships it.
 
 Builds Release, runs `macdeployqt` to copy Qt, FFmpeg, OpenSSL, zstd and SoundTouch into `Contents/Frameworks`, drops the build machine's `LC_RPATH` entries, signs, and writes `dist/Drift-<version>-<arch>.dmg`. The rpath step matters: dyld searches the executable's rpaths before the `@loader_path` entries in the nested frameworks, so a bundle still listing `/opt/homebrew/opt/qt6/lib` loads the host's Qt on any Mac that has one.
 
@@ -340,7 +337,7 @@ Then, for notarisation, **either** an App Store Connect API key:
 
 Encode the two files with `base64 -i cert.p12 | pbcopy`. Setting only the certificate secrets signs without notarising. All of them require a paid Apple Developer account.
 
-Homebrew ships single-architecture bottles and no longer bottles anything for Intel, so a Homebrew image is Apple Silicon only. Its deployment floor also follows Homebrew's rather than the macOS 12 a source build targets — build against Qt from qt.io to reach 12. That is how CI builds the Intel image: `OUT_DIR=.deps/ffmpeg third_party/build-ffmpeg-macos.sh` builds the pinned shared FFmpeg, and the package step takes `--qt-prefix ~/Qt/6.11.1/macos --ffmpeg-dir .deps/ffmpeg`.
+Homebrew ships single-architecture bottles and no longer bottles anything for Intel, so a Homebrew image is Apple Silicon only. Its deployment floor also follows Homebrew's rather than the macOS 12 a source build targets — build against Qt from qt.io to reach 12. That is how CI builds the Intel image: `third_party/fetch-pinned.sh --extract ffmpeg-builds-macos-x86_64 .deps/ffmpeg` downloads the pinned shared FFmpeg (the deps mirror workflow builds it with `third_party/build-ffmpeg-macos.sh`), and the package step takes `--qt-prefix ~/Qt/6.11.1/macos --ffmpeg-dir .deps/ffmpeg`.
 
 ## Addons
 

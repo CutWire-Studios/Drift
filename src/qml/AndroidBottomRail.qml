@@ -13,10 +13,11 @@ Item {
     // A full-page tool; AndroidEditor.openTool() maps the id to a page.
     signal toolRequested(string toolId, var props)
     signal editTextRequested()
+    signal replaceSceneRequested()
     signal addRequested()
 
     readonly property bool hasSelection: {
-        void EditorState.selectionRevision
+        Reactive.dependsOn(EditorState.selectionRevision)
         return EditorState.selectedTrack >= 0 && EditorState.selectedClip >= 0
     }
 
@@ -27,16 +28,16 @@ Item {
     height: Theme.androidBottomRailHeight + bottomInset
     width: parent ? parent.width : 0
 
-    readonly property var clipData: {
-        void EditorState.selectionRevision
-        return root.hasSelection ? EditorState.selectedClipData : ({})
+    readonly property clipView clipData: {
+        Reactive.dependsOn(EditorState.selectionRevision)
+        return EditorState.selectedClipData
     }
-    readonly property string clipKind: root.clipData.kind || ""
-    readonly property string adjustmentKind: root.clipData.adjustmentKind || ""
-    readonly property var clipCaps: root.clipData.caps || []
+    readonly property string clipKind: root.clipData.kind
+    readonly property string adjustmentKind: root.clipData.adjustmentKind
+    readonly property list<string> clipCaps: root.clipData.caps
     readonly property bool hasTransition: EditorState.selectedTransitionTrack >= 0
     readonly property bool multiSelection: {
-        void EditorState.selectionRevision
+        Reactive.dependsOn(EditorState.selectionRevision)
         return EditorState.selection.length > 1
     }
 
@@ -82,6 +83,8 @@ Item {
             case "audioEffects": return [tool("audioFxEdit", qsTr("Audio FX"), Theme.icons.audioLines), details]
             case "transform": return [transform, animation, details]
             case "camera": return [tool("camera", qsTr("Camera"), Theme.icons.video), details]
+            case "light": return [tool("light", qsTr("Light"), Theme.icons.sun), details]
+            case "environment": return [tool("environment", qsTr("Environment"), Theme.icons.orbit), details]
             }
             return [details]
         }
@@ -101,6 +104,7 @@ Item {
                     transform, animation, effects, mask, blending, details]
         case "subtitle":
             return [tool("subtitles", qsTr("Subtitles"), Theme.icons.captions),
+                    tool("captions", qsTr("Captions"), Theme.icons.sparkles),
                     tool("textStyle", qsTr("Text style"), Theme.icons.brush), transform, blending, details]
         case "shape":
             return [tool("shapeStyle", qsTr("Shape style"), Theme.icons.shapes), transform, animation,
@@ -113,6 +117,10 @@ Item {
                     mask, blending, details]
         case "model3d":
             return [tool("model3d", qsTr("3D Model"), Theme.icons.box), transform, effects, mask, blending, details]
+        case "procedural":
+            return [tool("procedural", qsTr("3D scene"), Theme.icons.box),
+                    { id: "replaceScene", kind: "replaceScene", label: qsTr("Replace"), icon: Theme.icons.refresh },
+                    transform, blending, details]
         }
         return [details]
     }
@@ -215,6 +223,8 @@ Item {
                         root.editTextRequested()
                     } else if (modelData.kind === "tab") {
                         root.tabRequested(modelData.id)
+                    } else if (modelData.kind === "replaceScene") {
+                        root.replaceSceneRequested()
                     } else {
                         root.toolRequested(modelData.id, modelData.props)
                     }

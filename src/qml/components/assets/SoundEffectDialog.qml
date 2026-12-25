@@ -6,11 +6,11 @@ ThemedDialog {
     id: root
 
     readonly property bool configured: {
-        void EditorState.cloudProviders.revision
+        Reactive.dependsOn(EditorState.cloudProviders.revision)
         return EditorState.cloudProviders.configured("elevenlabs")
     }
     readonly property bool consented: {
-        void EditorState.cloudProviders.revision
+        Reactive.dependsOn(EditorState.cloudProviders.revision)
         return EditorState.cloudProviders.consent("elevenlabs")
     }
     readonly property bool canGenerate: configured && consented && !EditorState.tts.sfxRunning

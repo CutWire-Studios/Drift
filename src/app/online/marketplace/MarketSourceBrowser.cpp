@@ -43,16 +43,17 @@ void MarketSourceBrowser::schedule()
         schedule();                                                                               \
     }
 
-DRIFT_BROWSER_STRING_SETTER(Source, m_source, sourceChanged)
-DRIFT_BROWSER_STRING_SETTER(Category, m_category, categoryChanged)
-DRIFT_BROWSER_STRING_SETTER(Query, m_query, queryChanged)
-DRIFT_BROWSER_STRING_SETTER(Sort, m_sort, sortChanged)
-DRIFT_BROWSER_STRING_SETTER(Period, m_period, periodChanged)
-DRIFT_BROWSER_STRING_SETTER(Provider, m_provider, providerChanged)
+// The macro body emits the signal; clazy reads the expansion site as a bare signal call.
+DRIFT_BROWSER_STRING_SETTER(Source, m_source, sourceChanged) // clazy:exclude=incorrect-emit
+DRIFT_BROWSER_STRING_SETTER(Category, m_category, categoryChanged) // clazy:exclude=incorrect-emit
+DRIFT_BROWSER_STRING_SETTER(Query, m_query, queryChanged) // clazy:exclude=incorrect-emit
+DRIFT_BROWSER_STRING_SETTER(Sort, m_sort, sortChanged) // clazy:exclude=incorrect-emit
+DRIFT_BROWSER_STRING_SETTER(Period, m_period, periodChanged) // clazy:exclude=incorrect-emit
+DRIFT_BROWSER_STRING_SETTER(Provider, m_provider, providerChanged) // clazy:exclude=incorrect-emit
 
 #undef DRIFT_BROWSER_STRING_SETTER
 
-void MarketSourceBrowser::setFilters(const QVariantMap &value)
+void MarketSourceBrowser::setFilters(const QList<drift::KeyValueEntry> &value)
 {
     if (m_filters == value)
         return;
@@ -108,7 +109,8 @@ void MarketSourceBrowser::reload()
     stopRequest();
     m_nextCursor.clear();
     m_items.clear();
-    m_quota.clear();
+    m_quota = {};
+    m_quotaJson = {};
     m_warnings.clear();
     emit itemsChanged();
     setError({}, {});
@@ -127,7 +129,8 @@ void MarketSourceBrowser::loadFrom(const QString &cursor)
     m_debounce.stop();
     stopRequest();
     m_items.clear();
-    m_quota.clear();
+    m_quota = {};
+    m_quotaJson = {};
     m_warnings.clear();
     emit itemsChanged();
     setError({}, {});
@@ -156,8 +159,8 @@ void MarketSourceBrowser::start(bool append)
     add(QStringLiteral("period"), m_period);
     add(QStringLiteral("provider"), m_provider);
     add(QStringLiteral("limit"), QString::number(m_limit));
-    for (auto it = m_filters.cbegin(); it != m_filters.cend(); ++it)
-        add(it.key(), it.value().toString());
+    for (const drift::KeyValueEntry &filter : std::as_const(m_filters))
+        add(filter.key, filter.value.toString());
     if (append)
         add(QStringLiteral("cursor"), m_nextCursor);
 
@@ -175,12 +178,13 @@ void MarketSourceBrowser::start(bool append)
             return;
         }
         const QJsonObject page = QJsonDocument::fromJson(response.body).object();
-        QVariantList rows = append ? m_items : QVariantList();
+        QList<MarketItem> rows = append ? m_items : QList<MarketItem>();
         for (const QJsonValue &item : page.value(QStringLiteral("items")).toArray())
-            rows.append(item.toObject().toVariantMap());
+            rows.append(MarketItem::fromJson(item.toObject()));
         m_items = rows;
         m_nextCursor = page.value(QStringLiteral("nextCursor")).toString();
-        m_quota = page.value(QStringLiteral("quota")).toObject().toVariantMap();
+        m_quotaJson = page.value(QStringLiteral("quota")).toObject();
+        m_quota = MarketQuota::fromJson(m_quotaJson);
         m_warnings.clear();
         for (const QJsonValue &warning : page.value(QStringLiteral("warnings")).toArray())
             m_warnings.append(warning.toString());

@@ -51,8 +51,8 @@ Item {
         Text {
             id: fadeLabel
             anchors.centerIn: parent
-            text: qsTr("%1s").arg(((handle.outgoing ? owner.clipData.fadeOut
-                                                    : owner.clipData.fadeIn) || 0).toFixed(2))
+            text: qsTr("%1s").arg(((handle.outgoing ? owner.fadeOut
+                                                    : owner.fadeIn) || 0).toFixed(2))
             color: Theme.c.timelineFadeHandle.labelForeground
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSizeTiny
@@ -67,7 +67,7 @@ Item {
         value: {
             const inset = owner.fadeHandleInset
             const maxX = owner.width - inset - handle.width
-            const seconds = outgoing ? (owner.clipData.fadeOut || 0) : (owner.clipData.fadeIn || 0)
+            const seconds = outgoing ? (owner.fadeOut || 0) : (owner.fadeIn || 0)
             const raw = (outgoing ? owner.width - seconds * owner.panel.pxPerSecond
                                   : seconds * owner.panel.pxPerSecond) - handle.width / 2
             return Math.max(inset, Math.min(maxX, raw))
@@ -105,11 +105,11 @@ Item {
                                          px - handle.width / 2))
             let fadeIn, fadeOut
             if (handle.outgoing) {
-                fadeIn = owner.clipData.fadeIn || 0
+                fadeIn = owner.fadeIn || 0
                 fadeOut = Math.max(0, (owner.width - px) / owner.panel.pxPerSecond)
             } else {
                 fadeIn = px / owner.panel.pxPerSecond
-                fadeOut = owner.clipData.fadeOut || 0
+                fadeOut = owner.fadeOut || 0
             }
             EditorState.previewSetClipFade(owner.trackIndex, owner.clipIndex, fadeIn, fadeOut)
             const length = handle.outgoing ? fadeOut : fadeIn
@@ -168,8 +168,8 @@ Item {
                 ThemedToolTip {
                     visible: fadeMouse.hovered && !fadeMouse.active
                     text: handle.outgoing
-                          ? qsTr("Fade out %1s").arg((owner.clipData.fadeOut || 0).toFixed(2))
-                          : qsTr("Fade in %1s").arg((owner.clipData.fadeIn || 0).toFixed(2))
+                          ? qsTr("Fade out %1s").arg((owner.fadeOut || 0).toFixed(2))
+                          : qsTr("Fade in %1s").arg((owner.fadeIn || 0).toFixed(2))
                 }
             }
         }

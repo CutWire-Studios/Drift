@@ -5,58 +5,34 @@ Item {
     id: root
 
     property int clipDataRevision: 0
-    readonly property var clipData: {
-        void clipDataRevision
+    readonly property clipView clipData: {
+        Reactive.dependsOn(clipDataRevision)
         return EditorState.selectedClipData
     }
-    readonly property bool hasSelection: !!clipData && Object.keys(clipData).length > 0
-    readonly property string clipKind: hasSelection ? (clipData.kind || "") : ""
+    readonly property bool hasSelection: clipData.id !== ""
+    readonly property string clipKind: hasSelection ? clipData.kind : ""
+    // Bumped when the renderer starts or stops drawing a clip's solid text flat.
+    property int solidFallbackTick: 0
+    readonly property string solid3dFallbackReason: {
+        Reactive.dependsOn(solidFallbackTick)
+        return hasTextStyle && textStyle.solid3d.enabled === true
+                ? EditorState.solid3dFallbackReason(EditorState.selectedTrack, EditorState.selectedClip) : ""
+    }
     readonly property bool hasTextStyle: hasSelection
                                          && (clipKind === "text" || clipKind === "subtitle" || clipKind === "generator")
-                                         && !!clipData.textStyle
-    readonly property var textStyle: hasTextStyle ? clipData.textStyle : ({
-                                                                       "fontFamily": "Inter",
-                                                                       "pixelSize": 64,
-                                                                       "fontWeight": 700,
-                                                                       "italic": false,
-                                                                       "layers": [],
-                                                                       "lookId": "",
-                                                                       "lookParams": ({}),
-                                                                       "pathBend": 0,
-                                                                       "align": "center",
-                                                                       "valign": "middle",
-                                                                       "wordWrap": true,
-                                                                       "scroll": "none",
-                                                                       "scrollEnterOffscreen": true,
-                                                                       "scrollExitOffscreen": true,
-                                                                       "lineHeight": 1.2,
-                                                                       "letterSpacing": 0,
-                                                                       "boxEnabled": false,
-                                                                       "boxColor": "#80000000",
-                                                                       "boxPadding": 8,
-                                                                       "boxRadius": 0,
-                                                                       "packId": "",
-                                                                       "wordHighlight": { "enabled": false, "color": "#ffe62828", "padding": 6, "radius": 4 },
-                                                                       "underlineEnabled": false,
-                                                                       "underlineColor": "#ffe62828",
-                                                                       "underlineWidth": 6,
-                                                                       "underlineOffset": 4,
-                                                                       "strikethroughEnabled": false,
-                                                                       "accent": { "rule": "none", "n": 2, "phase": 0,
-                                                                                   "colorEnabled": false, "color": "#ffffd640",
-                                                                                   "sizeScale": 1, "outlineEnabled": false,
-                                                                                   "outlineWidth": 0, "outlineColor": "#ff000000",
-                                                                                   "highlight": { "enabled": false, "color": "#ffe62828", "padding": 6, "radius": 4 } },
-                                                                       "animation": { "in": { "preset": "", "enabled": true, "custom": false },
-                                                                                      "out": { "preset": "", "enabled": true, "custom": false },
-                                                                                      "loop": { "preset": "", "enabled": true, "custom": false },
-                                                                                      "custom": false }
-                                                                   })
+    readonly property textStyleView textStyle: clipData.textStyle
+
+    property int userStyleRevision: 0
+    readonly property var presetStatus: {
+        Reactive.dependsOn(clipDataRevision)
+        Reactive.dependsOn(userStyleRevision)
+        return hasTextStyle ? EditorState.textPresetStatus(EditorState.selectedTrack, EditorState.selectedClip) : ({})
+    }
 
     // The selected family's real weight ladder — never an invented one. Single-weight display faces
     // (Anton, Bebas Neue, Pacifico...) expose exactly one entry and no italic.
     readonly property var fontFamilyInfo: {
-        void clipDataRevision
+        Reactive.dependsOn(clipDataRevision)
         const catalog = EditorState.fontCatalog()
         for (let i = 0; i < catalog.length; ++i) {
             if (catalog[i].family === root.textStyle.fontFamily)
@@ -66,6 +42,12 @@ Item {
     }
     readonly property var availableWeights: fontFamilyInfo ? fontFamilyInfo.weights
                                                            : [100, 200, 300, 400, 500, 600, 700, 800, 900]
+    // `variable` when the family has a wght axis; weight is then any integer in min..max.
+    readonly property fontVariableWeight variableWeight: {
+        Reactive.dependsOn(clipDataRevision)
+        return fontFamilyInfo ? fontFamilyInfo.variableWeight
+                              : EditorState.fontVariableWeight(root.textStyle.fontFamily)
+    }
     readonly property bool familyHasItalic: fontFamilyInfo ? fontFamilyInfo.hasItalic : true
 
     readonly property var weightLabels: ({
@@ -83,7 +65,7 @@ Item {
                                              "Spoken word (karaoke)"]
 
     // ----- Layers / looks --------------------------------------------------
-    readonly property var layers: (textStyle && textStyle.layers) || []
+    readonly property list<shadingLayerView> layers: textStyle.layers
     // The fill the Type section's colour swatch edits: the front-most enabled fill, or the
     // front-most fill at all when every fill is hidden.
     readonly property var frontFill: {
@@ -92,21 +74,21 @@ Item {
             const l = root.layers[i]
             if (l.kind !== "fill")
                 continue
-            if (l.enabled !== false)
+            if (l.enabled)
                 return l
             if (!fallback)
                 fallback = l
         }
         return fallback
     }
-    readonly property string frontFillPaintKind: frontFill && frontFill.paint ? (frontFill.paint.kind || "solid") : "solid"
+    readonly property string frontFillPaintKind: frontFill ? frontFill.paint.kind : "solid"
     readonly property string frontFillColor: {
-        if (!root.frontFill || !root.frontFill.paint)
+        if (!root.frontFill)
             return "#ffffffff"
         const p = root.frontFill.paint
         if (root.frontFillPaintKind === "gradient") {
-            const stops = p.gradient && p.gradient.stops
-            return stops && stops.length > 0 ? stops[0].color : "#ffffffff"
+            const stops = p.gradient.stops
+            return stops.length > 0 ? stops[0].color : "#ffffffff"
         }
         return p.color || "#ffffffff"
     }
@@ -119,7 +101,7 @@ Item {
         return null
     }
     readonly property string lookSampleText: {
-        const words = String((root.hasSelection && root.clipData.textContent) || "").trim().split(/\s+/)
+        const words = root.clipData.textContent.trim().split(/\s+/)
         const sample = words.length > 0 ? words[0] : ""
         return sample.length > 0 ? sample : qsTr("Aa")
     }
@@ -132,18 +114,18 @@ Item {
     property bool animFavoritesOnly: false
     property int favoritesTick: 0
     property int userAnimTick: 0
-    readonly property var animPresets: {
-        void root.animSlot
-        void root.userAnimTick
+    readonly property list<textAnimationPresetView> animPresets: {
+        Reactive.dependsOn(root.animSlot)
+        Reactive.dependsOn(root.userAnimTick)
         return EditorState.textAnimationPresets(root.animSlot)
     }
-    readonly property var animCategories: {
-        void root.animSlot
-        void root.userAnimTick
+    readonly property list<textAnimationCategoryView> animCategories: {
+        Reactive.dependsOn(root.animSlot)
+        Reactive.dependsOn(root.userAnimTick)
         return EditorState.textAnimationCategories(root.animSlot)
     }
     readonly property var animTileModel: {
-        void root.favoritesTick
+        Reactive.dependsOn(root.favoritesTick)
         const filtered = root.animFavoritesOnly
                          ? root.animPresets.filter(p => EditorState.isAssetFavorite("textAnim", p.id))
                          : root.animCategory.length === 0
@@ -153,10 +135,12 @@ Item {
         const rest = filtered.filter(p => !EditorState.isAssetFavorite("textAnim", p.id))
         return [{ "id": "", "label": qsTr("None") }].concat(favs, rest)
     }
-    readonly property var animation: (textStyle && textStyle.animation) || ({})
-    readonly property var slotData: animation[animSlot] || ({ "preset": "", "enabled": true, "custom": false })
+    readonly property textAnimationSetView animation: textStyle.animation
+    readonly property textAnimationSlotView slotData: animSlot === "out" ? animation.out
+                                                      : animSlot === "loop" ? animation.loop
+                                                      : animation.in
     readonly property bool selectedPresetIsUser: slotHasPreset && slotData.preset.indexOf("user:") === 0
-    readonly property bool slotHasPreset: !!slotData.preset && slotData.preset.length > 0
+    readonly property bool slotHasPreset: slotData.preset.length > 0
     readonly property var selectedPreset: {
         for (let i = 0; i < root.animPresets.length; ++i) {
             if (root.animPresets[i].id === root.slotData.preset)
@@ -164,7 +148,11 @@ Item {
         }
         return null
     }
-    readonly property var presetFlags: (selectedPreset && selectedPreset.flags) || ({})
+    readonly property bool presetDurationLocked: !!selectedPreset && selectedPreset.durationLocked
+    readonly property bool presetUnitLocked: !!selectedPreset && selectedPreset.unitLocked
+    readonly property bool presetOrderLocked: !!selectedPreset && selectedPreset.orderLocked
+    readonly property bool presetEaseLocked: !!selectedPreset && selectedPreset.easeLocked
+    readonly property bool presetStaggerLocked: !!selectedPreset && selectedPreset.staggerLocked
     readonly property var commonAnimParamIds: ["duration", "stagger", "unit", "order", "ease", "period"]
     readonly property var presetOwnParams: selectedPreset
                                            ? (selectedPreset.params || []).filter(p => root.commonAnimParamIds.indexOf(p.id) < 0)
@@ -194,13 +182,31 @@ Item {
     property real contentFieldHeight: 96
     property string contentClipId: ""
     readonly property bool contentDirty: root.clipKind === "text"
-                                         && textPage.contentField.text !== (root.clipData.textContent || "")
+                                         && textPage.contentField.text !== root.clipData.textContent
 
     readonly property bool animPreviewRunning: previewStopTimer.running
     function stopAnimPreview() {
         previewStopTimer.stop()
         EditorState.playing = false
     }
+    function openUpdateStyle() {
+        const track = EditorState.selectedTrack
+        const index = EditorState.selectedClip
+        updateStyleDialog.targetTrack = track
+        updateStyleDialog.targetIndex = index
+        updateStyleDialog.targetId = root.clipData.id
+        updateStyleDialog.presetId = root.presetStatus.id
+        updateStyleDialog.openFor({ label: root.presetStatus.label })
+    }
+
+    function openResetStyle() {
+        resetStyleDialog.targetTrack = EditorState.selectedTrack
+        resetStyleDialog.targetIndex = EditorState.selectedClip
+        resetStyleDialog.targetId = root.clipData.id
+        resetStyleDialog.styleLabel = root.presetStatus.label
+        resetStyleDialog.open()
+    }
+
     function openSaveStyle() {
         saveStyleDialog.openWith(qsTr("Save text style"),
                                  qsTr("My style %1").arg(EditorState.userTextPresets().length + 1))
@@ -212,12 +218,12 @@ Item {
             return
         const result = EditorState.importTextAnimationPreset(url, root.animSlot)
         if (!result.ok) {
-            Toasts.error(result.error || qsTr("Couldn’t import that animation."))
+            Toasts.error(result.error.length > 0 ? result.error : qsTr("Couldn’t import that animation."))
             return
         }
         root.animFavoritesOnly = false
         root.animCategory = "imported"
-        if (result.unsupported && result.unsupported.length > 0)
+        if (result.unsupported.length > 0)
             Toasts.warning(qsTr("Imported, but some features aren’t supported: %1").arg(result.unsupported.join(", ")))
         else
             Toasts.info(qsTr("Animation imported."))
@@ -255,31 +261,62 @@ Item {
         textPage.contentField.selectAll()
     }
 
+    function sendTextStyle(style, preview) {
+        if (preview)
+            EditorState.previewSetTextStyle(EditorState.selectedTrack, EditorState.selectedClip, style)
+        else
+            EditorState.setTextStyle(EditorState.selectedTrack, EditorState.selectedClip, style)
+    }
+    function editableTextStyle() {
+        // QML reads the bound style as a reference to a read-only property.
+        // The controller's clip snapshot gives each edit its own writable value.
+        return EditorState.clipAt(EditorState.selectedTrack, EditorState.selectedClip).textStyle
+    }
+
     function setTextStyleKey(key, value) {
-        const patch = {}
-        patch[key] = value
-        EditorState.setTextStyle(EditorState.selectedTrack, EditorState.selectedClip, patch)
+        let style = root.editableTextStyle()
+        style[key] = value
+        root.sendTextStyle(style, false)
     }
-
     // A colour picker's live value; no undo step until the picker commits through a setter.
-    function previewTextStyle(patch) {
-        EditorState.previewSetTextStyle(EditorState.selectedTrack, EditorState.selectedClip, patch)
+    function previewTextStyleKey(key, value) {
+        let style = root.editableTextStyle()
+        style[key] = value
+        root.sendTextStyle(style, true)
     }
 
-    // Nested style groups: the C++ side takes the same partial-patch shape one level down.
     function setTextGroupKey(group, key, value) {
-        const inner = {}
+        let style = root.editableTextStyle()
+        let inner = style[group]
         inner[key] = value
-        const patch = {}
-        patch[group] = inner
-        EditorState.setTextStyle(EditorState.selectedTrack, EditorState.selectedClip, patch)
+        style[group] = inner
+        root.sendTextStyle(style, false)
+    }
+    function previewTextGroupKey(group, key, value) {
+        let style = root.editableTextStyle()
+        let inner = style[group]
+        inner[key] = value
+        style[group] = inner
+        root.sendTextStyle(style, true)
     }
 
     function setTextAccentHighlightKey(key, value) {
-        const highlight = {}
+        let style = root.editableTextStyle()
+        let accent = style.accent
+        let highlight = accent.highlight
         highlight[key] = value
-        EditorState.setTextStyle(EditorState.selectedTrack, EditorState.selectedClip,
-                                 { "accent": { "highlight": highlight } })
+        accent.highlight = highlight
+        style.accent = accent
+        root.sendTextStyle(style, false)
+    }
+    function previewTextAccentHighlightKey(key, value) {
+        let style = root.editableTextStyle()
+        let accent = style.accent
+        let highlight = accent.highlight
+        highlight[key] = value
+        accent.highlight = highlight
+        style.accent = accent
+        root.sendTextStyle(style, true)
     }
 
     function setLayerExpanded(id, on) {
@@ -297,16 +334,35 @@ Item {
             root.setLayerExpanded(id, true)
     }
 
-    function setSlot(patch) {
-        EditorState.setTextAnimationSlot(EditorState.selectedTrack, EditorState.selectedClip, root.animSlot, patch)
+    function sendSlot(slot, preview) {
+        if (preview)
+            EditorState.previewSetTextAnimationSlot(EditorState.selectedTrack, EditorState.selectedClip, root.animSlot, slot)
+        else
+            EditorState.setTextAnimationSlot(EditorState.selectedTrack, EditorState.selectedClip, root.animSlot, slot)
     }
-    function previewSlot(patch) {
-        EditorState.previewSetTextAnimationSlot(EditorState.selectedTrack, EditorState.selectedClip, root.animSlot, patch)
+    function setSlotKey(key, value) {
+        let slot = root.slotData
+        slot[key] = value
+        root.sendSlot(slot, false)
     }
-    function slotParamPatch(id, value) {
-        const params = {}
-        params[id] = value
-        return { "params": params }
+    function previewSlotKey(key, value) {
+        let slot = root.slotData
+        slot[key] = value
+        root.sendSlot(slot, true)
+    }
+    function setSlotParam(id, value, preview) {
+        let slot = root.slotData
+        const params = []
+        let found = false
+        for (let i = 0; i < slot.params.length; ++i) {
+            const entry = slot.params[i]
+            found = found || entry.key === id
+            params.push({ "key": entry.key, "value": entry.key === id ? value : entry.value })
+        }
+        if (!found)
+            params.push({ "key": id, "value": value })
+        slot.params = params
+        root.sendSlot(slot, preview)
     }
     function seekToSlotStart() {
         EditorState.playheadSeconds = EditorState.textAnimationSlotStartSeconds(
@@ -317,7 +373,7 @@ Item {
             EditorState.clearTextAnimationSlot(EditorState.selectedTrack, EditorState.selectedClip, root.animSlot)
             return
         }
-        root.setSlot({ "preset": id })
+        root.setSlotKey("preset", id)
         root.seekToSlotStart()
     }
     // Plays the slot from its start and stops once the last unit has finished.
@@ -330,12 +386,12 @@ Item {
         previewStopTimer.restart()
     }
     function revertCustomAnimation() {
-        const slots = ["in", "out", "loop"]
-        for (let i = 0; i < slots.length; ++i) {
-            const s = root.animation[slots[i]]
-            if (s && s.custom)
-                EditorState.clearTextAnimationSlot(EditorState.selectedTrack, EditorState.selectedClip, slots[i])
-        }
+        if (root.animation.in.custom)
+            EditorState.clearTextAnimationSlot(EditorState.selectedTrack, EditorState.selectedClip, "in")
+        if (root.animation.out.custom)
+            EditorState.clearTextAnimationSlot(EditorState.selectedTrack, EditorState.selectedClip, "out")
+        if (root.animation.loop.custom)
+            EditorState.clearTextAnimationSlot(EditorState.selectedTrack, EditorState.selectedClip, "loop")
     }
 
     height: contentCol.height
@@ -345,32 +401,37 @@ Item {
     // back inside textStyle.keyframes with times already on the timeline, like a mask's. `def`
     // tracks the static scalar so an unkeyed row shows the value the clip actually renders with.
     function textKeyframes(key) {
-        const keys = root.textStyle && root.textStyle.keyframes
-        const entry = keys && keys[key]
-        return (entry && entry.points) || []
+        const keys = root.textStyle.keyframes
+        for (let i = 0; i < keys.length; ++i) {
+            if (keys[i].prop === key)
+                return keys[i].points
+        }
+        return []
     }
     function textProp(key, label, decimals) {
-        return { "key": "text." + key, "label": label, "def": Number(root.textStyle[key]),
-                 "decimals": decimals }
+        const s = root.textStyle
+        const def = key === "lineHeight" ? s.lineHeight
+                  : key === "letterSpacing" ? s.letterSpacing
+                  : key === "pathBend" ? s.pathBend
+                  : s.pixelSize
+        return { "key": "text." + key, "label": label, "def": def, "decimals": decimals }
     }
 
     function refreshFields() {
         if (root.hasSelection) {
             // A different clip replaces the field outright, unapplied typing included — the same
             // rule as the subtitle cue editor. The same clip's edits leave focused typing alone.
-            const id = root.clipData.id || ""
+            const id = root.clipData.id
             if (id !== root.contentClipId) {
                 root.contentClipId = id
-                textPage.contentField.text = root.clipData.textContent || ""
+                textPage.contentField.text = root.clipData.textContent
             } else if (!textPage.contentField.activeFocus) {
-                textPage.contentField.text = root.clipData.textContent || ""
+                textPage.contentField.text = root.clipData.textContent
             }
         }
         if (!root.hasTextStyle)
             return
         const s = root.textStyle
-        if (stylePage.boxPaddingField && !stylePage.boxPaddingField.activeFocus)
-            stylePage.boxPaddingField.value = s.boxPadding
         if (stylePage.boxRadiusField && !stylePage.boxRadiusField.activeFocus)
             stylePage.boxRadiusField.value = s.boxRadius
         if (stylePage.wordHighlightPaddingField && !stylePage.wordHighlightPaddingField.activeFocus)
@@ -387,6 +448,8 @@ Item {
             stylePage.accentSizeScaleField.value = s.accent.sizeScale
         if (stylePage.accentOutlineWidthField && !stylePage.accentOutlineWidthField.activeFocus)
             stylePage.accentOutlineWidthField.value = s.accent.outlineWidth
+        if (stylePage.accentPillGlideField && !stylePage.accentPillGlideField.activeFocus)
+            stylePage.accentPillGlideField.value = s.accent.highlight.tweenMs
     }
 
     Connections {
@@ -395,6 +458,7 @@ Item {
         function onSelectedClipDataChanged() { root.clipDataRevision++; root.refreshFields() }
         function onTracksChanged() { root.clipDataRevision++; root.refreshFields() }
         function onAssetFavoritesChanged() { root.favoritesTick++ }
+        function onSolid3dFallbackChanged() { root.solidFallbackTick++ }
     }
 
     Component.onCompleted: refreshFields()
@@ -450,6 +514,62 @@ Item {
     Connections {
         target: EditorState
         function onUserTextAnimationPresetsChanged() { root.userAnimTick++ }
+        function onUserTextPresetsChanged() { root.userStyleRevision++ }
+    }
+
+    SavedTextStyleDialog {
+        id: updateStyleDialog
+        saving: true
+        property int targetTrack: -1
+        property int targetIndex: -1
+        property string targetId: ""
+        property string presetId: ""
+        property bool offerApply: false
+
+        onConfirmed: {
+            if (EditorState.clipAt(targetTrack, targetIndex).id !== targetId
+                || EditorState.textPresetStatus(targetTrack, targetIndex).id !== presetId)
+                return
+            offerApply = EditorState.updateTextStylePreset(targetTrack, targetIndex, "preset").ok
+        }
+
+        onClosed: {
+            if (!offerApply)
+                return
+            offerApply = false
+            applyUpdatedStyleDialog.presetId = presetId
+            applyUpdatedStyleDialog.openFor(EditorState.textPresetTargets(presetId, -1, -1))
+        }
+    }
+
+    SavedTextStyleDialog {
+        id: applyUpdatedStyleDialog
+        afterUpdate: true
+        property string presetId: ""
+        onConfirmed: skipLocalChanges => EditorState.applySavedTextPreset(presetId, skipLocalChanges)
+    }
+
+    ThemedDialog {
+        id: resetStyleDialog
+        title: qsTr("Reset to saved style?")
+        acceptText: qsTr("Reset style")
+        rejectText: qsTr("Cancel")
+        property int targetTrack: -1
+        property int targetIndex: -1
+        property string targetId: ""
+        property string styleLabel: ""
+        contentItem: Text {
+            text: qsTr("Discard this text element’s local style changes and use the latest saved version of “%1”.")
+                .arg(resetStyleDialog.styleLabel)
+            wrapMode: Text.WordWrap
+            color: Theme.c.textInspectorPresetSection.foregroundMuted
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontSizeSm
+        }
+        onAccepted: {
+            if (EditorState.clipAt(targetTrack, targetIndex).id === targetId)
+                EditorState.refreshTextStyle(targetTrack, targetIndex, true)
+        }
     }
 
     NameDialog {

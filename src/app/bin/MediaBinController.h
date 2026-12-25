@@ -2,6 +2,7 @@
 
 #include "core/project/media/MediaAsset.h"
 #include "app/bin/BinFolderListModel.h"
+#include "app/bin/MediaBinHealth.h"
 
 #include <QAtomicInt>
 #include <QJsonObject>
@@ -28,27 +29,27 @@ class MediaBinController : public QObject
 
     Q_OBJECT
 
-    Q_PROPERTY(BinFolderListModel *folderModel READ folderModel CONSTANT)
+    Q_PROPERTY(BinFolderListModel *folderModel READ folderModel CONSTANT FINAL)
     // Which bin folder is currently being viewed; empty = bin root. Transient navigation state —
     // not persisted, not undoable, same treatment as mediaGridMode's touch-only sibling.
     Q_PROPERTY(QString currentFolderId READ currentFolderId WRITE setCurrentFolderId
-                   NOTIFY currentFolderIdChanged)
+                   NOTIFY currentFolderIdChanged FINAL)
     // True while importFolder's off-thread directory walk is running, so the bin can raise its
     // progress overlay over a slow tree (a big hierarchy, or a Flatpak document-portal mount).
-    Q_PROPERTY(bool importingFolder READ importingFolder NOTIFY importingFolderChanged)
+    Q_PROPERTY(bool importingFolder READ importingFolder NOTIFY importingFolderChanged FINAL)
     // Id of the asset whose replacement is being probed, empty when idle. Only that one bin row
     // goes busy: the rest of the panel stays usable, and the wait belongs to the row the user
     // right-clicked.
-    Q_PROPERTY(QString replacingAssetId READ replacingAssetId NOTIFY replacingAssetIdChanged)
+    Q_PROPERTY(QString replacingAssetId READ replacingAssetId NOTIFY replacingAssetIdChanged FINAL)
     // True while a bin-row crop/trim is encoding. Progress belongs to MediaPreviewWindow.
-    Q_PROPERTY(bool editing READ editing NOTIFY editChanged)
-    Q_PROPERTY(double editProgress READ editProgress NOTIFY editChanged)
-    Q_PROPERTY(QString editStatus READ editStatus NOTIFY editChanged)
+    Q_PROPERTY(bool editing READ editing NOTIFY editChanged FINAL)
+    Q_PROPERTY(double editProgress READ editProgress NOTIFY editChanged FINAL)
+    Q_PROPERTY(QString editStatus READ editStatus NOTIFY editChanged FINAL)
     // The running (or, once it finishes, the last) asset edit job is a frame-rate conversion
     // rather than a crop, so the finish can be worded for it. Also carries its name while it runs,
     // since a conversion has no preview window to show progress in.
-    Q_PROPERTY(bool editIsConversion READ editIsConversion NOTIFY editChanged)
-    Q_PROPERTY(QString editName READ editName NOTIFY editChanged)
+    Q_PROPERTY(bool editIsConversion READ editIsConversion NOTIFY editChanged FINAL)
+    Q_PROPERTY(QString editName READ editName NOTIFY editChanged FINAL)
 
 public:
     explicit MediaBinController(AppController *app, QObject *parent = nullptr);
@@ -161,18 +162,16 @@ public:
     // labelled `label`, and refreshes the bin and the timeline's caches. False when a locked track
     // holds one of the clips: the edit is then refused as a whole and nothing changes.
     bool relinkPaths(const QHash<QString, QString> &remap, const QString &label);
-    // Project health, in the MCP reply shapes ({ok, ...}; validateProject has no ok).
-    // validate_project: {problems:[{kind, message, clip?, asset?, track?, sequence?, ...}], n,
-    // counts?:{kind: n}, truncated?, open_sequence?}, at most `limit` rows (n counts them all).
-    Q_INVOKABLE QJsonObject validateProject(int limit = 200) const;
+    // Project health: at most `limit` problems listed (n counts them all).
+    Q_INVOKABLE drift::HealthReport validateProject(int limit = 200) const;
     // Assets whose file is gone, with how many clips use each.
-    Q_INVOKABLE QJsonObject missingMedia() const;
+    Q_INVOKABLE drift::MissingMediaReport missingMedia() const;
     // relink_media({from, to} | {search_dir}, dry_run?): see the catalog entry.
-    QJsonObject relinkMedia(const QJsonObject &args);
-    Q_INVOKABLE QJsonObject relinkFolder(const QString &from, const QString &to, bool dryRun);
-    Q_INVOKABLE QJsonObject relinkSearchFolder(const QUrl &folder, bool dryRun);
+    drift::RelinkReport relinkMedia(const QJsonObject &args);
+    Q_INVOKABLE drift::RelinkReport relinkFolder(const QString &from, const QString &to, bool dryRun);
+    Q_INVOKABLE drift::RelinkReport relinkSearchFolder(const QUrl &folder, bool dryRun);
     // Removes (or with dryRun lists) the assets no clip uses, composites and stabilize sources kept.
-    Q_INVOKABLE QJsonObject removeUnusedAssets(bool dryRun);
+    Q_INVOKABLE drift::RemoveReport removeUnusedAssets(bool dryRun);
 
 signals:
     void currentFolderIdChanged();

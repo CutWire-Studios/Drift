@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/base/Expected.h"
 #include "core/base/Time.h"
 
 #include <QString>
@@ -18,8 +19,9 @@ namespace drift {
 // onProgress is called with 0..1 and returns false to cancel; the phases are decode 0.05-0.25,
 // left channel 0.25-0.60, right channel 0.60-0.95, write 0.95-1. Blocking: run it off the GUI
 // thread. Failure and cancel leave no finished output file behind.
-bool denoiseAudioRange(const QString &input, TimeUs inUs, TimeUs outUs, const QString &outputFlac,
-                       QString *error, const std::function<bool(double)> &onProgress,
-                       const QString &originalFlac = QString());
+[[nodiscard]] Expected<> denoiseAudioRange(const QString &input, TimeUs inUs, TimeUs outUs,
+                                           const QString &outputFlac,
+                                           const std::function<bool(double)> &onProgress,
+                                           const QString &originalFlac = QString());
 
 } // namespace drift

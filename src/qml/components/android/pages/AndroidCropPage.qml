@@ -16,8 +16,8 @@ Item {
 
     readonly property var preview: scaffold ? scaffold.previewItem : null
     readonly property var overlay: preview ? preview.toolHost.item : null
-    readonly property var clipData: EditorState.selectedClipData
-    readonly property bool canCropClip: !!clipData && (clipData.kind === "video" || clipData.kind === "image")
+    readonly property clipView clipData: EditorState.selectedClipData
+    readonly property bool canCropClip: clipData.kind === "video" || clipData.kind === "image"
     readonly property bool clipMode: mode === "clip"
 
     function pushOverlay() {

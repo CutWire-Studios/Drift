@@ -13,15 +13,19 @@
 #include "core/text/TextStyle.h"
 #include "core/base/Time.h"
 #include "core/tracking/MotionTracker.h"
+#include "core/project/sources/CameraLens.h"
+#include "core/project/sources/LightSource.h"
 #include "core/project/sources/Model3dSource.h"
 #include "core/project/sources/ProceduralSource.h"
 #include "core/project/sources/PdfSource.h"
 #include "core/project/sources/VectorSource.h"
 
 #include <QList>
+#include <QMap>
 #include <QPointF>
 #include <QRectF>
 #include <QSizeF>
+#include <QMap>
 #include <QString>
 
 namespace drift {
@@ -43,15 +47,57 @@ ClipType clipTypeFromString(const QString &type);
 // Camera is the other odd one: its payload is the clip's transform read as the sequence's shared
 // viewpoint (see engine/render3d/scene/SceneCamera3d.h), so it has no pixels of its own and covers no range —
 // one camera serves the whole sequence for as long as the clip lasts.
-enum class AdjustmentKind { VideoEffects, AudioEffects, Mask, Transform, Camera };
+// Light is a scene light: its payload is `light` plus the clip's own position, target and rotation
+// (see engine/render3d/scene/SceneLights.h). It has no pixels either and reaches the whole sequence.
+// Environment lives on the same tracks and lights the scene from all around: its payload is the
+// intensity, rig and rotation in `light`, and `path` for a panorama file.
+enum class AdjustmentKind { VideoEffects, AudioEffects, Mask, Transform, Camera, Light, Environment };
 
 QString adjustmentKindToString(AdjustmentKind kind);
 AdjustmentKind adjustmentKindFromString(const QString &kind);
+
+// What the scene's Light clips do to a clip with 3D content of its own (model, splat, 3D scene, 3D
+// text). Add: they shine on top of the clip's own lights. Replace: they take the place of its own
+// lights for as long as any of them is active. An Environment clip takes the place of the surroundings
+// in both, and of the clip's own ambient light in Replace.
+enum class SceneLighting { Off, Add, Replace };
+
+QString sceneLightingToString(SceneLighting lighting);
+SceneLighting sceneLightingFromString(const QString &lighting);
+
+// The curve a model, 3D text or splat puts its scene-lit light through before the sRGB encode, as
+// scene:output's tonemap does for a 3D scene. None leaves the light as it is, so white clips.
+enum class SceneToneMap { None, Aces, Agx };
+
+QString sceneToneMapToString(SceneToneMap toneMap);
+SceneToneMap sceneToneMapFromString(const QString &toneMap);
+
+// The range of Clip::sceneExposure, the same as scene:output's exposure in the graph's Output node.
+inline constexpr double kMaxSceneExposure = 8.0;
 
 enum class StabilizeMode { Bake, Keyframes };
 
 QString stabilizeModeToString(StabilizeMode mode);
 StabilizeMode stabilizeModeFromString(const QString &mode);
+
+// Transform motion blur: averages sub-frame samples of the clip's own movement over the shutter.
+enum class MotionBlurQuality { Auto, Low, High };
+
+QString motionBlurQualityToString(MotionBlurQuality quality);
+MotionBlurQuality motionBlurQualityFromString(const QString &quality);
+
+struct ClipMotionBlur
+{
+    bool enabled = false;
+    double shutterAngle = 180.0; // degrees 0..360, centred on the frame
+    MotionBlurQuality quality = MotionBlurQuality::Auto;
+    bool operator==(const ClipMotionBlur &) const = default;
+};
+
+// AutoHeight wraps at the frame width; AutoSize never wraps, its box hugs the text.
+enum class TextLayoutMode { FixedBox, AutoHeight, AutoSize };
+QString textLayoutModeToString(TextLayoutMode mode);
+TextLayoutMode textLayoutModeFromString(const QString &mode);
 
 struct Clip
 {
@@ -75,6 +121,8 @@ struct Clip
     // mirroring is enforced centrally so every move/trim/split path keeps it true.
     // Directional, unlike `linkId`, which symmetrically pairs A/V companions.
     QString linkedClipId;
+    LightSource light; // only meaningful when adjustmentKind is Light or Environment
+    CameraLens lens;   // only meaningful when adjustmentKind is Camera
     // Legacy: older builds could tuck a linked effects layer out of its lane. Kept so those
     // projects round-trip; the timeline always draws lanes now.
     bool hiddenInLane = false;
@@ -101,9 +149,14 @@ struct Clip
     // A generated clip is locked in the editor and replaced when its script runs again.
     QString generatedBy;
     QString textContent;
+    // Text clips: the role (TextStyle::roles) of individual words, keyed by reading-order word index.
+    // A word without an entry follows the style's accent rule.
+    QMap<int, int> textWordRoles;
     // Text clips: a Lua script that returns the text for each frame. Empty = textContent is shown as is.
     QString textScript;
     TextStyle textStyle; // meaningful when type == Text or Subtitle
+    TextLayoutMode textLayoutMode = TextLayoutMode::FixedBox;
+    bool textPaddingInsideBounds = false;
     QList<SubtitleCue> subtitleCues; // only meaningful when type == Subtitle
     ShapeStyle shapeStyle; // only meaningful when type == Shape
     VectorSource vector;   // only meaningful when type == Vector
@@ -130,6 +183,7 @@ struct Clip
     QString emoji;
 
     BlendMode blendMode = BlendMode::Normal;
+    bool preservePitch = true;
     double speed = 1.0; // 1.0 = realtime; >1 faster, <1 slower
     // Variable rate across the clip. When set it supersedes `speed` outright rather than
     // multiplying with it, so there is only ever one number describing the rate at a given
@@ -250,7 +304,21 @@ struct Clip
     // draws over it if its track is higher, which is what keeps the usual compositing rules
     // intact for everything else on the timeline.
     bool depthOcclude = false;
-    // Camera clips only (see engine/render3d/scene/SceneCamera3d.h): the camera turns to face its
+    // The scene camera does not move this clip, so it stays put as the camera moves. Transform
+    // layers still apply. Works on flat clips too, which the camera otherwise shifts and scales.
+    bool ignoreCamera = false;
+    // Clips with 3D content only. Off here and in the file, so projects from before scene lights
+    // look the same; new clips are given their own setting where they are created.
+    SceneLighting sceneLighting = SceneLighting::Off;
+    // Models, 3D text and splats, and only while scene lights reach them: a 3D scene chooses its own in
+    // scene:output. None and 1 here and in the file, so a clip lit before they existed keeps its look;
+    // new clips start with Aces where they are created. The exposure multiplies the light, 0 to 8.
+    SceneToneMap sceneToneMap = SceneToneMap::None;
+    double sceneExposure = 1.0;
+    // Whether the clip throws shadows onto other clips lit by the scene's lights.
+    bool castShadow = true;
+    ClipMotionBlur motionBlur;
+    // Camera and Light clips (see engine/render3d/scene/SceneCamera3d.h): the clip turns to face its
     // point of interest, which is stored in anchorX/Y/Z. The rotation tracks then offset that aim.
     bool aimAtTarget = false;
     // Discrete pixel-orientation correction (0/90/180/270), applied losslessly at decode time —

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "core/base/Expected.h"
+
 #include <QByteArray>
 #include <QString>
 #include <QVector>
@@ -82,7 +84,7 @@ class BakeFile
 public:
     // Opens, or creates when missing, empty or from another format version (this is cache data, so
     // an unreadable file is discarded rather than reported).
-    static std::unique_ptr<BakeFile> open(const QString &path, QString *errorOut = nullptr);
+    static std::unique_ptr<BakeFile> open(const QString &path);
     ~BakeFile();
 
     const QString &path() const { return m_path; }
@@ -137,7 +139,7 @@ private:
         std::shared_ptr<std::vector<std::weak_ptr<const BakeIndex>>> owners;
     };
 
-    bool load(QString *errorOut);
+    [[nodiscard]] Expected<> load();
     bool commitLocked();
     bool compactToLocked(const QString &partPath);
     quint64 allocate(quint64 size);

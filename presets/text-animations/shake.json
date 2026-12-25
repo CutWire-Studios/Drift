@@ -1,0 +1,16 @@
+{
+  "format": 1, "id": "shake", "label": "Shake", "category": "kinetic", "sampleText": "Shake it",
+  "slots": ["loop"], "order": 435,
+  "params": [
+    { "id": "amount", "type": "scalar", "label": "Amount", "unit": "px", "min": 0, "max": 20, "step": 0.5, "default": 4 },
+    { "id": "angle", "type": "scalar", "label": "Angle", "unit": "°", "min": 0, "max": 15, "step": 0.5, "default": 3 },
+    { "id": "speed", "type": "scalar", "label": "Rate", "unit": "Hz", "min": 1, "max": 40, "step": 1, "default": 22 }
+  ],
+  "animators": [ {
+    "selectors": [
+      { "driver": "karaoke", "domain": "word" },
+      { "driver": "wiggle", "domain": "word", "mode": "intersect", "wave": "noise", "frequencyHz": "{speed}", "spatialPhaseDeg": 97, "minAmount": -100, "maxAmount": 100 }
+    ],
+    "props": { "position": { "x": "{amount}", "y": "{amount}", "unit": "px" }, "rotation": "{angle}" }
+  } ]
+}

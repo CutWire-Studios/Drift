@@ -22,25 +22,29 @@ Item {
     anchors.right: parent.right
     anchors.top: parent.top
     anchors.bottom: parent.bottom
-    width: 20
+    // Keep the desktop divider clear of the rightmost header toggle (its hit area ends at width - 4).
+    width: phone ? 20 : 4
     z: 50
 
     HandleKnob {
         id: mouseStrip
         releaseOnCancel: false
         onCanceled: EditorState.drag.cancel()
-        x: widthHandle.width - 3 - width / 2
+        x: widthHandle.phone ? widthHandle.width - 3 - width / 2 : 0
         y: 0
-        width: touchHitSize
+        width: widthHandle.phone ? touchHitSize : widthHandle.width
+        mouseHitSize: widthHandle.phone ? 14 : width
         height: widthHandle.height
         mouseHitHeight: height
         touchHitHeight: height
         shape: "none"
-        space: widthHandle
+        // The divider moves with the right edge, so measure from the column's fixed left edge.
+        space: widthHandle.column
         cursor: Qt.SplitHCursor
 
         property real dragStartX: 0
         property real dragStartWidth: 0
+        property real lastClickMs: 0
 
         TimelineCursorRequest {
             kind: "trackResizeH"
@@ -55,11 +59,20 @@ Item {
         onMoved: (point, modifiers, device) => {
             const w = Math.round(dragStartWidth + point.x - dragStartX)
             widthHandle.setWidth(w)
-            EditorState.drag.update(qsTr("%1 px").arg(w))
-            widthHandle.column.setDragPointer(mapToItem(null, point.x, point.y).x, mapToItem(null, point.x, point.y).y)
+            EditorState.drag.update(qsTr("%1 px").arg(Math.round(widthHandle.column.labelsWidth)))
+            const scenePoint = widthHandle.column.mapToItem(null, point.x, point.y)
+            widthHandle.column.setDragPointer(scenePoint.x, scenePoint.y)
         }
         onReleased: EditorState.drag.commit()
-
+        onClicked: {
+            const now = Date.now()
+            if (now - lastClickMs > Application.styleHints.mouseDoubleClickInterval) {
+                lastClickMs = now
+                return
+            }
+            lastClickMs = 0
+            widthHandle.setWidth(widthHandle.defaultWidth)
+        }
 
         Connections {
             target: EditorState.drag
@@ -68,11 +81,6 @@ Item {
                     widthHandle.setWidth(mouseStrip.dragStartWidth)
             }
         }
-    }
-
-    TapHandler {
-        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchScreen
-        onDoubleTapped: widthHandle.setWidth(widthHandle.defaultWidth)
     }
 
     Rectangle {

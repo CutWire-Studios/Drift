@@ -41,9 +41,9 @@ struct KaldiFbank::Impl
 KaldiFbank::KaldiFbank() : d(new Impl)
 {
     d->window.resize(kFrameLength);
-    for (int i = 0; i < kFrameLength; ++i)
+    for (size_t i = 0; i < kFrameLength; ++i)
         d->window[i] = static_cast<float>(
-            std::pow(0.5 - 0.5 * std::cos(2.0 * std::numbers::pi * i / (kFrameLength - 1)), 0.85));
+            std::pow(0.5 - 0.5 * std::cos(2.0 * std::numbers::pi * static_cast<double>(i) / (kFrameLength - 1)), 0.85));
 
     const int fftBins = kFft / 2;
     const double binWidth = static_cast<double>(kRate) / kFft;
@@ -52,10 +52,10 @@ KaldiFbank::KaldiFbank() : d(new Impl)
     const double melDelta = (melHigh - melLow) / (kBins + 1);
     d->firstBin.assign(kBins, 0);
     d->weights.assign(kBins, {});
-    for (int b = 0; b < kBins; ++b) {
-        const double left = melLow + b * melDelta;
-        const double center = melLow + (b + 1) * melDelta;
-        const double right = melLow + (b + 2) * melDelta;
+    for (size_t b = 0; b < kBins; ++b) {
+        const double left = melLow + static_cast<double>(b) * melDelta;
+        const double center = melLow + (static_cast<double>(b) + 1) * melDelta;
+        const double right = melLow + (static_cast<double>(b) + 2) * melDelta;
         int first = -1;
         std::vector<float> w;
         for (int i = 0; i < fftBins; ++i) {
@@ -113,26 +113,26 @@ std::vector<float> KaldiFbank::compute(const float *pcm, size_t samples, bool sc
                 if (s >= n)
                     s = 2 * n - 1 - s;
             }
-            frame[i] = pcm[s] * gain;
-            mean += frame[i];
+            frame[static_cast<size_t>(i)] = pcm[s] * gain;
+            mean += frame[static_cast<size_t>(i)];
         }
         mean /= kFrameLength;
         for (float &v : frame)
             v -= static_cast<float>(mean);
         for (int i = kFrameLength - 1; i > 0; --i)
-            frame[i] -= kPreemph * frame[i - 1];
+            frame[static_cast<size_t>(i)] -= kPreemph * frame[static_cast<size_t>(i - 1)];
         frame[0] -= kPreemph * frame[0];
-        for (int i = 0; i < kFft; ++i)
+        for (size_t i = 0; i < kFft; ++i)
             in[i] = i < kFrameLength ? frame[i] * d->window[i] : 0.0f;
         d->txFn(d->tx, spec, in, sizeof(float) * 2);
-        for (int k = 0; k <= kFft / 2; ++k)
+        for (size_t k = 0; k <= size_t(kFft / 2); ++k)
             power[k] = spec[2 * k] * spec[2 * k] + spec[2 * k + 1] * spec[2 * k + 1];
         float *row = out.data() + f * kBins;
-        for (int b = 0; b < kBins; ++b) {
+        for (size_t b = 0; b < kBins; ++b) {
             double energy = 0.0;
             const std::vector<float> &w = d->weights[b];
             for (size_t k = 0; k < w.size(); ++k)
-                energy += w[k] * power[d->firstBin[b] + k];
+                energy += w[k] * power[static_cast<size_t>(d->firstBin[b]) + k];
             row[b] = static_cast<float>(std::log(std::max(energy, static_cast<double>(FLT_EPSILON))));
         }
     }

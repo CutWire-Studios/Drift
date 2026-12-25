@@ -2,12 +2,123 @@
 
 #include "app/forge/audio/AudioManifest.h"
 #include "app/forge/doc/ParamTypes.h"
+#include "app/forge/doc/WireJson.h"
 #include "app/forge/nodes/Registry.h"
 
 #include <QRegularExpression>
 #include <QSet>
 
+#include <variant>
+
+namespace drift::forge::wire::manifest {
+
+struct Buffer
+{
+    QString id;
+    double scale = 1.0;
+};
+
+struct Pass
+{
+    int passIndex = 0;
+    QString fragmentShader;
+    QVariantList inputs;
+    Map output;
+};
+
+struct Texture
+{
+    QString id;
+    QString file;
+};
+
+struct Pipeline
+{
+    std::vector<Buffer> intermediateBuffers;
+    std::vector<Pass> passes;
+    std::optional<std::vector<Texture>> textures;
+};
+
+struct Package
+{
+    QString id;
+    QString displayName;
+    QString category;
+    int order = 1000;
+    std::optional<QString> description;
+    std::optional<QString> backend;
+    std::optional<QString> audioCurve;
+    std::optional<std::vector<QString>> directions;
+    std::optional<double> defaultDurationMs;
+    // One name, or a list when the effect reads several inputs.
+    std::optional<std::variant<QString, std::vector<QString>>> requires_;
+    std::vector<Map> parameters;
+    Pipeline pipeline;
+    std::optional<std::vector<Map>> presets;
+    std::optional<std::vector<QString>> nextFeatures;
+};
+
+}
+
+template <>
+struct glz::meta<drift::forge::wire::manifest::Buffer>
+{
+    using T = drift::forge::wire::manifest::Buffer;
+    static constexpr auto value = glz::object("id", &T::id, "scale", &T::scale);
+};
+
+template <>
+struct glz::meta<drift::forge::wire::manifest::Pass>
+{
+    using T = drift::forge::wire::manifest::Pass;
+    static constexpr auto value = glz::object("passIndex", &T::passIndex, "fragmentShader", &T::fragmentShader,
+                                              "inputs", &T::inputs, "output", &T::output);
+};
+
+template <>
+struct glz::meta<drift::forge::wire::manifest::Texture>
+{
+    using T = drift::forge::wire::manifest::Texture;
+    static constexpr auto value = glz::object("id", &T::id, "file", &T::file);
+};
+
+template <>
+struct glz::meta<drift::forge::wire::manifest::Pipeline>
+{
+    using T = drift::forge::wire::manifest::Pipeline;
+    static constexpr auto value = glz::object("intermediateBuffers", &T::intermediateBuffers, "passes", &T::passes,
+                                              "textures", &T::textures);
+};
+
+template <>
+struct glz::meta<drift::forge::wire::manifest::Package>
+{
+    using T = drift::forge::wire::manifest::Package;
+    static constexpr auto value = glz::object(
+        "id", &T::id, "displayName", &T::displayName, "category", &T::category, "order", &T::order, "description",
+        &T::description, "backend", &T::backend, "audioCurve", &T::audioCurve, "directions", &T::directions,
+        "defaultDurationMs", &T::defaultDurationMs, "requires", &T::requires_, "parameters", &T::parameters,
+        "pipeline", &T::pipeline, "presets", &T::presets, "nextFeatures", &T::nextFeatures);
+};
+
 namespace drift::forge {
+
+namespace {
+
+std::vector<wire::Map> objectsOf(const QJsonArray &a)
+{
+    std::vector<wire::Map> out;
+    for (const QJsonValue &v : a)
+        out.push_back(wire::fromObject(v.toObject()));
+    return out;
+}
+
+std::vector<QString> vectorOf(const QStringList &l)
+{
+    return {l.begin(), l.end()};
+}
+
+}
 
 QJsonObject paramManifestEntry(const ForgeDoc &doc, const ParamDef &p)
 {
@@ -92,72 +203,58 @@ QString minAppVersion(const ForgeDoc &doc, const CompileResult &compiled)
 
 QJsonObject packageManifest(const ForgeDoc &doc, const CompileResult &compiled)
 {
+    namespace mw = wire::manifest;
     if (doc.kind == Kind::Audio)
         return audioManifest(doc);
-    QJsonArray buffers;
+    mw::Package pkg;
     for (const QJsonValue &id : compiled.buffers)
-        buffers.append(QJsonObject{{"id", id}, {"scale", 1.0}});
-    QJsonArray passes;
+        pkg.pipeline.intermediateBuffers.push_back({id.toString(), 1.0});
     for (int i = 0; i < compiled.passes.size(); ++i) {
         const CompiledPass &p = compiled.passes[i];
-        passes.append(QJsonObject{{"passIndex", i}, {"fragmentShader", p.file}, {"inputs", p.inputs}, {"output", p.output}});
+        pkg.pipeline.passes.push_back({i, p.file, p.inputs.toVariantList(), wire::fromObject(p.output)});
     }
-    QJsonObject pipeline{{"intermediateBuffers", buffers}, {"passes", passes}};
     if (!compiled.textures.isEmpty()) {
-        QJsonArray textures;
+        std::vector<mw::Texture> textures;
         for (const QJsonValue &t : compiled.textures)
-            textures.append(QJsonObject{{"id", t.toObject().value("id")}, {"file", t.toObject().value("file")}});
-        pipeline["textures"] = textures;
+            textures.push_back({t.toObject().value("id").toString(), t.toObject().value("file").toString()});
+        pkg.pipeline.textures = std::move(textures);
     }
 
-    QJsonObject json{{"id", doc.meta.id}, {"displayName", doc.meta.displayName}, {"category", doc.meta.category}, {"order", 1000}};
+    pkg.id = doc.meta.id;
+    pkg.displayName = doc.meta.displayName;
+    pkg.category = doc.meta.category;
     if (!doc.meta.description.isEmpty())
-        json["description"] = doc.meta.description;
+        pkg.description = doc.meta.description;
     if (doc.kind == Kind::Effect) {
-        json["backend"] = QStringLiteral("gpu");
+        pkg.backend = QStringLiteral("gpu");
     } else if (doc.kind == Kind::Transition) {
-        json["audioCurve"] = QStringLiteral("crossfade");
+        pkg.audioCurve = QStringLiteral("crossfade");
     } else {
-        QJsonArray directions;
         if (doc.meta.directions && !doc.meta.directions->isEmpty())
-            for (const QString &d : *doc.meta.directions)
-                directions.append(d);
+            pkg.directions = vectorOf(*doc.meta.directions);
         else
-            directions = QJsonArray{QStringLiteral("in"), QStringLiteral("out")};
-        json["directions"] = directions;
-        json["defaultDurationMs"] = doc.meta.defaultDurationMs.value_or(500);
+            pkg.directions = std::vector<QString>{QStringLiteral("in"), QStringLiteral("out")};
+        pkg.defaultDurationMs = doc.meta.defaultDurationMs.value_or(500);
     }
-    QStringList requires_;
+    std::vector<QString> requires_;
     if (compiled.usesMask)
-        requires_ << QStringLiteral("mask");
+        requires_.push_back(QStringLiteral("mask"));
     if (compiled.usesDepth)
-        requires_ << QStringLiteral("depth");
+        requires_.push_back(QStringLiteral("depth"));
     if (compiled.usesFace)
-        requires_ << QStringLiteral("face");
-    if (requires_.size() == 1) {
-        json["requires"] = requires_[0];
-    } else if (!requires_.isEmpty()) {
-        QJsonArray a;
-        for (const QString &r : requires_)
-            a.append(r);
-        json["requires"] = a;
-    }
-    QJsonArray parameters;
+        requires_.push_back(QStringLiteral("face"));
+    if (requires_.size() == 1)
+        pkg.requires_ = requires_[0];
+    else if (!requires_.empty())
+        pkg.requires_ = std::move(requires_);
     for (const ParamDef &p : doc.params)
-        parameters.append(paramManifestEntry(doc, p));
-    json["parameters"] = parameters;
-    json["pipeline"] = pipeline;
-    if (doc.presets && !doc.presets->isEmpty()) {
-        json["presets"] = presetsManifest(doc);
-    }
+        pkg.parameters.push_back(wire::fromObject(paramManifestEntry(doc, p)));
+    if (doc.presets && !doc.presets->isEmpty())
+        pkg.presets = objectsOf(presetsManifest(doc));
     const QStringList features = nextFeatures(doc, compiled);
-    if (!features.isEmpty()) {
-        QJsonArray a;
-        for (const QString &f : features)
-            a.append(f);
-        json["nextFeatures"] = a;
-    }
-    return json;
+    if (!features.isEmpty())
+        pkg.nextFeatures = vectorOf(features);
+    return wire::parseObject(drift::json::write(pkg));
 }
 
 QString packageManifestName(const ForgeDoc &doc)

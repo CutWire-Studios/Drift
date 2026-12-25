@@ -37,7 +37,7 @@ function(drift_pinned_fetch_args out_var name)
         URL_HASH SHA512=${_pin_sha512}
         DOWNLOAD_NAME "${_download_name}")
     if(CMAKE_VERSION VERSION_GREATER_EQUAL 3.24)
-        list(APPEND _args DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
+        list(APPEND _args DOWNLOAD_EXTRACT_TIMESTAMP FALSE)
     endif()
     set(${out_var} "${_args}" PARENT_SCOPE)
 endfunction()

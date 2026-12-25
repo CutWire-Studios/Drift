@@ -1,0 +1,1 @@
+[{"i":9,"transitions":[{"audioCurve":"crossfade","audioOnly":false,"duration":1,"easingCurve":"linear","easingHandles":[0.42,0,0.58,1],"end":5.5,"fromClipId":"clip-video","handles":{"in":false,"out":true},"id":"transition-video","kind":"crossfade","label":"Crossfade","overlapping":false,"params":[],"start":4.5,"toClipId":"clip-video-next"}]}]

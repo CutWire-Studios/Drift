@@ -40,7 +40,7 @@ void addDashed(QList<EditorLine> &out, const QVector3D &a, const QVector3D &b, c
         return;
     const int pieces = std::clamp(int(length / dash), 1, 64);
     for (int i = 0; i < pieces; i += 2)
-        addLine(out, a + (b - a) * (float(i) / pieces), a + (b - a) * (float(i + 1) / pieces), color, width);
+        addLine(out, a + (b - a) * (float(i) / float(pieces)), a + (b - a) * (float(i + 1) / float(pieces)), color, width);
 }
 
 void addCircle(QList<EditorLine> &out, const QVector3D &centre, const QVector3D &u, const QVector3D &v,
@@ -51,6 +51,20 @@ void addCircle(QList<EditorLine> &out, const QVector3D &centre, const QVector3D 
         const double a1 = 2.0 * M_PI * (i + 1) / segments;
         addLine(out, centre + (u * float(std::cos(a0)) + v * float(std::sin(a0))) * radius,
                 centre + (u * float(std::cos(a1)) + v * float(std::sin(a1))) * radius, color, width);
+    }
+}
+
+void addBox(QList<EditorLine> &out, const BoxGuide &box, const QColor &color, float width)
+{
+    const auto corner = [&](int i) {
+        return box.toWorld.map(QVector3D((i & 1) ? box.max.x() : box.min.x(), (i & 2) ? box.max.y() : box.min.y(),
+                                         (i & 4) ? box.max.z() : box.min.z()));
+    };
+    for (int i = 0; i < 8; ++i) {
+        for (const int bit : {1, 2, 4}) {
+            if (!(i & bit))
+                addLine(out, corner(i), corner(i | bit), color, width);
+        }
     }
 }
 
@@ -157,8 +171,8 @@ QList<EditorLine> buildEditorOverlay(const EditorOverlayInput &input)
         right.normalize();
         const QVector3D up = QVector3D::crossProduct(right, forward);
         // The far plane can sit at 1e5; the frame drawn is the one at the target, capped by it.
-        const float reach = float(std::min(double(focus), f.farPlane));
-        const float halfH = reach * float(std::tan(f.fov * 0.5));
+        const float farReach = float(std::min(double(focus), f.farPlane));
+        const float halfH = farReach * float(std::tan(f.fov * 0.5));
         const float halfW = halfH * float(f.aspect);
         const auto plane = [&](float distance, float scale) {
             const QVector3D c = f.eye + forward * distance;
@@ -167,36 +181,26 @@ QList<EditorLine> buildEditorOverlay(const EditorOverlayInput &input)
             return QList<QVector3D>{c - r - u, c + r - u, c + r + u, c - r + u};
         };
         const QColor body = f.selected ? kSelected : kCamera;
-        const QList<QVector3D> frame = plane(reach, 1.f);
+        const QList<QVector3D> frame = plane(farReach, 1.f);
         for (const QVector3D &corner : frame)
             addLine(out, f.eye, corner, kCameraRays, 1.f);
         addLoop(out, frame, body, f.selected ? 2.f : 1.5f);
         const float t = 0.15f;
-        const QList<QVector3D> nearFrame = plane(reach * t, t);
+        const QList<QVector3D> nearFrame = plane(farReach * t, t);
         for (const QVector3D &corner : nearFrame)
             addLine(out, f.eye, corner, body, 2.f);
         addLoop(out, nearFrame, body, 2.f);
-        const QVector3D top = f.eye + forward * reach * t + up * halfH * t * 1.6f;
+        const QVector3D top = f.eye + forward * farReach * t + up * halfH * t * 1.6f;
         addLoop(out,
-                {f.eye + forward * reach * t + up * halfH * t * 1.1f - right * halfW * t * 0.5f,
-                 f.eye + forward * reach * t + up * halfH * t * 1.1f + right * halfW * t * 0.5f, top},
+                {f.eye + forward * farReach * t + up * halfH * t * 1.1f - right * halfW * t * 0.5f,
+                 f.eye + forward * farReach * t + up * halfH * t * 1.1f + right * halfW * t * 0.5f, top},
                 body, 2.f);
     }
 
-    if (input.hasSelectedModel) {
-        const QVector3D lo = input.selectedModelMin;
-        const QVector3D hi = input.selectedModelMax;
-        const auto corner = [&](int i) {
-            return input.selectedModel.map(QVector3D((i & 1) ? hi.x() : lo.x(), (i & 2) ? hi.y() : lo.y(),
-                                                     (i & 4) ? hi.z() : lo.z()));
-        };
-        for (int i = 0; i < 8; ++i) {
-            for (const int bit : {1, 2, 4}) {
-                if (!(i & bit))
-                    addLine(out, corner(i), corner(i | bit), kModelBox, 1.5f);
-            }
-        }
-    }
+    if (input.hasSelectedModel)
+        addBox(out, {input.selectedModel, input.selectedModelMin, input.selectedModelMax}, kModelBox, 1.5f);
+    for (const BoxGuide &box : input.nodeBoxes)
+        addBox(out, box, input.nodeColor.isValid() ? input.nodeColor : kSelected, 2.f);
     return out;
 }
 
@@ -292,6 +296,47 @@ bool rayHitsQuadPlane(const QVector3D &eye, const QVector3D &through, const QMat
         return false;
     *hit = eye + dir * t;
     return true;
+}
+
+FocusPlaneGuide focusPlaneGuide(const SceneCamera3d &camera, double focusDistance, const QSizeF &canvas)
+{
+    const QMatrix4x4 c = sceneCameraWorld(camera);
+    const float d = float(focusDistance);
+    // The frame at the zoom is the canvas; at depth d it is that frame scaled by d / zoom.
+    const float k = d / float(std::max(1.0, camera.zoom));
+    const float hw = float(canvas.width() * 0.5) * k;
+    const float hh = float(canvas.height() * 0.5) * k;
+    return {{c.map({-hw, -hh, d}), c.map({hw, -hh, d}), c.map({hw, hh, d}), c.map({-hw, hh, d})},
+            c.map({0.f, 0.f, d})};
+}
+
+double dragFocusDistance(const SceneCamera3d &camera, double startDistance, const QMatrix4x4 &view,
+                         const QPointF &press, const QPointF &now, double minimum)
+{
+    const QMatrix4x4 c = sceneCameraWorld(camera);
+    const QVector4D h = view.map(QVector4D(c.map(QVector3D(0.f, 0.f, float(startDistance))), 1.f));
+    if (!(h.w() > 1e-6f))
+        return startDistance;
+    // Screen px per world px of a step along `v` from the handle (the derivative of x/w, y/w).
+    const auto rate = [&](const QVector3D &v) {
+        const QVector4D hv = view.map(QVector4D(c.mapVector(v), 0.f));
+        const double w2 = double(h.w()) * double(h.w());
+        return QPointF((double(hv.x()) * h.w() - double(h.x()) * hv.w()) / w2,
+                       (double(hv.y()) * h.w() - double(h.y()) * hv.w()) / w2);
+    };
+    const QPointF along = rate({0.f, 0.f, 1.f});
+    const QPointF right = rate({1.f, 0.f, 0.f});
+    const QPointF down = rate({0.f, 1.f, 0.f});
+    const double across = std::max(std::hypot(right.x(), right.y()), std::hypot(down.x(), down.y()));
+    if (!(across > 0.0))
+        return startDistance;
+    const double length = std::hypot(along.x(), along.y());
+    // Below a thousandth of the rate across, the axis's direction on screen is rounding noise.
+    const QPointF direction = length > across * 1e-3 ? along / length : QPointF(0.0, -1.0);
+    const double perPx = std::max(length, across * 0.25);
+    const QPointF moved = now - press;
+    const double next = startDistance + (moved.x() * direction.x() + moved.y() * direction.y()) / perPx;
+    return std::max(next, minimum);
 }
 
 } // namespace drift

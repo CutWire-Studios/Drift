@@ -11,7 +11,7 @@ Canvas {
     property real viewDur: 1
     property bool perChannel: false
 
-    property var peaks: ({ channels: 0 })
+    property waveformChannelPeaks peaks
     readonly property int bucketCount: Math.max(1, Math.min(4096, Math.ceil(root.width)))
     readonly property color wave: Theme.c.sourceLabStrip.waveform
 
@@ -53,7 +53,7 @@ Canvas {
         const ctx = getContext("2d")
         ctx.clearRect(0, 0, width, height)
         const d = root.peaks
-        if (!d || !d.channels || d.channels <= 0 || !d.peaks)
+        if (d.channels <= 0)
             return
         const rows = root.perChannel ? d.channels : 1
         const rowH = height / rows

@@ -21,12 +21,12 @@ PanelFrame {
     property int loadedTrack: -1
     property int loadedClip: -1
     property var pending: null
-    property var parseResult: ({ "count": 0, "errorCount": 0, "errors": [] })
+    property subtitleParseResult parseResult
 
     readonly property int track: EditorState.selectedTrack
     readonly property int clipIndex: EditorState.selectedClip
-    readonly property var clipData: EditorState.selectedClipData
-    readonly property bool isSubtitle: (clipData?.kind ?? "") === "subtitle"
+    readonly property clipView clipData: EditorState.selectedClipData
+    readonly property bool isSubtitle: clipData.kind === "subtitle"
     readonly property bool clipMismatch: externalChange && (loadedTrack !== track || loadedClip !== clipIndex)
     readonly property bool canApply: dirty && parseResult.count > 0 && !clipMismatch && isSubtitle
     readonly property var errorLines: {

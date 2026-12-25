@@ -8,13 +8,13 @@ Column {
     id: root
 
     property int effectIndex: -1
-    property var effectParams: []
+    property list<effectParamRow> effectParams
 
     property var props: EditorState.facePropLibrary()
     property string menuPropId: ""
     property string menuPropName: ""
 
-    readonly property var modelParam: {
+    readonly property effectParamRow modelParam: {
         for (let i = 0; i < effectParams.length; i++) {
             if (effectParams[i].key === "model")
                 return effectParams[i]

@@ -40,7 +40,7 @@ Rectangle {
 
             Text {
                 Layout.fillWidth: true
-                text: Forge.previewTarget.node !== undefined
+                text: Forge.previewTarget.node.length > 0
                       ? qsTr("Previewing a single node") : Forge.targetDescription
                 elide: Text.ElideRight
                 color: Theme.c.forgePanel.foreground
@@ -69,7 +69,7 @@ Rectangle {
                 onClicked: Forge.playLoop()
             }
             ThemedButton {
-                visible: Forge.previewTarget.node !== undefined
+                visible: Forge.previewTarget.node.length > 0
                 text: qsTr("Preview output")
                 onClicked: Forge.previewOutput()
             }

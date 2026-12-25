@@ -1,0 +1,1 @@
+{"format": 1, "nodes": [{"id": "out", "type": "output"}, {"id": "a", "type": "color"}, {"id": "b", "type": "number"}, {"id": "c", "type": "number"}], "links": [{"from": "a.color", "to": "out.geometry"}, {"from": "b.value", "to": "out.exposure"}, {"from": "c.value", "to": "out.exposure"}]}

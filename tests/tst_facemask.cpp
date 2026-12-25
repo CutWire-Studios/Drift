@@ -201,20 +201,19 @@ void FaceMaskTest::frameAspectSurvivesTheSidecar()
 
     FaceTrack written = trackOf({{anchorsAt(0.5, 0.5, 0.1, 0.1)}});
     written.frameAspect = 9.0 / 16.0;
-    QString error;
-    QVERIFY2(writeFaceTrack(path, written, &error), qPrintable(error));
+    { const auto faceTrackResult = writeFaceTrack(path, written); QVERIFY2(faceTrackResult, qPrintable(faceTrackResult.error_or(QString()))); }
 
     FaceTrack read;
-    QVERIFY2(readFaceTrack(path, &read, &error), qPrintable(error));
+    { const auto faceTrackResult = readFaceTrack(path, &read); QVERIFY2(faceTrackResult, qPrintable(faceTrackResult.error_or(QString()))); }
     QVERIFY(qFuzzyCompare(read.frameAspect, 9.0 / 16.0));
 
     // A sidecar written before the aspect was recorded reads as unknown, which is what lets the
     // caller fall back to the host clip rather than silently assuming a square frame.
     FaceTrack legacy = trackOf({{anchorsAt(0.5, 0.5, 0.1, 0.1)}});
     const QString legacyPath = dir.filePath(QStringLiteral("legacy.json"));
-    QVERIFY2(writeFaceTrack(legacyPath, legacy, &error), qPrintable(error));
+    { const auto faceTrackResult = writeFaceTrack(legacyPath, legacy); QVERIFY2(faceTrackResult, qPrintable(faceTrackResult.error_or(QString()))); }
     FaceTrack legacyRead;
-    QVERIFY2(readFaceTrack(legacyPath, &legacyRead, &error), qPrintable(error));
+    { const auto faceTrackResult = readFaceTrack(legacyPath, &legacyRead); QVERIFY2(faceTrackResult, qPrintable(faceTrackResult.error_or(QString()))); }
     QCOMPARE(legacyRead.frameAspect, 0.0);
 }
 

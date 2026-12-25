@@ -19,8 +19,8 @@ Item {
             return
         }
         const r = EditorState.clipTimelineRange(trackIndex, clipIndex)
-        startSeconds = r.startSeconds ?? 0
-        endSeconds = r.endSeconds ?? 0
+        startSeconds = r.startSeconds
+        endSeconds = r.endSeconds
     }
 
     onTrackIndexChanged: refresh()

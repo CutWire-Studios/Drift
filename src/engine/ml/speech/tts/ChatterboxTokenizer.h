@@ -1,5 +1,7 @@
 #pragma once
 
+#include "core/base/Expected.h"
+
 #include <QHash>
 #include <QString>
 #include <QStringList>
@@ -19,7 +21,7 @@ class ChatterboxTokenizer
 {
 public:
     // dir holds tokenizer.json and Cangjie5_TC.json.
-    bool load(const QString &dir, QString *err);
+    [[nodiscard]] Expected<> load(const QString &dir);
 
     // punc_norm -> preprocess -> BPE -> template. Empty input becomes the upstream placeholder
     // sentence rather than an empty prompt.

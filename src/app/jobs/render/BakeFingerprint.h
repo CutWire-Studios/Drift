@@ -9,7 +9,7 @@ namespace drift {
 class Project;
 
 // Bumped when the bytes a bake would hold for the same project change, so older bakes read as stale.
-constexpr int kBakeSchemaVersion = 1;
+constexpr int kBakeSchemaVersion = 2;
 
 // SHA-256 of everything that decides what frames [startFrame, endFrame) of the main timeline
 // look like: canvas size, fps, background, and every clip whose span overlaps the range (a

@@ -104,7 +104,19 @@ ManipOverlay {
     function propertyValue(id, key) {
         for (const item of items) {
             if (item.id === id)
-                return item[key]
+                return fieldOf(item, key)
+        }
+        return 0
+    }
+
+    // Gadgets have no dynamic property lookup, so the edge keys are spelled out.
+    function fieldOf(item, key) {
+        switch (key) {
+        case "pos": return item.pos
+        case "left": return item.left
+        case "right": return item.right
+        case "top": return item.top
+        case "bottom": return item.bottom
         }
         return 0
     }

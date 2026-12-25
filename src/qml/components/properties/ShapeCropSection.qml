@@ -14,11 +14,11 @@ Column {
                                         qsTr("Square"), qsTr("Diamond"), qsTr("Pentagon"), qsTr("Hexagon"),
                                         qsTr("Octagon"), qsTr("Star"), qsTr("Heart")]
     readonly property string shape: {
-        void revision
+        Reactive.dependsOn(revision)
         return EditorState.masking.clipShape(trackIndex, clipIndex)
     }
-    readonly property var framing: {
-        void revision
+    readonly property reframeView framing: {
+        Reactive.dependsOn(revision)
         return EditorState.masking.reframe(trackIndex, clipIndex)
     }
 

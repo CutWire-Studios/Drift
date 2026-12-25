@@ -7,7 +7,7 @@ Row {
     property var inspector
     // Sibling params of the same effect. Chroma key's u_keyMode/u_keyLuma let a grey pick
     // switch to a brightness key instead of being dropped (#605).
-    property var effectParams: []
+    property list<effectParamRow> effectParams
     id: hueRow
     visible: row.paramData.type === "float"
              && row.paramData.hue === true
@@ -20,7 +20,7 @@ Row {
     }
 
     function sibling(key) {
-        return (effectParams || []).find(p => p.key === key)
+        return effectParams.find(p => p.key === key)
     }
 
     function sliderValue(data) {

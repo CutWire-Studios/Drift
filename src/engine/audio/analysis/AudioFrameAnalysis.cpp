@@ -2,7 +2,8 @@
 
 #include "core/project/Project.h"
 #include "engine/audio/AudioMixer.h"
-#include "engine/audio/analysis/AudioOnsets.h"
+#include "engine/audio/analysis/RhythmAnalysis.h"
+#include "engine/media/FfmpegPtr.h"
 #include "engine/decode/readers/ClipReaderPool.h"
 
 #include <QMutex>
@@ -144,9 +145,9 @@ QList<double> detectOnsets(const drift::Project &project, const QString &trackId
     }
 
     QList<double> times;
-    const AudioBeatAnalysis analysis = AudioOnsets::analyze(mono.constData(), frames, kOnsetRate,
-                                                            static_cast<double>(firstUs) / drift::kUsPerSecond);
-    for (const AudioOnset &onset : analysis.onsets)
+    const QList<drift::RhythmOnset> onsets = drift::RhythmAnalysis::detectOnsets(
+        mono.constData(), frames, kOnsetRate, static_cast<double>(firstUs) / drift::kUsPerSecond);
+    for (const drift::RhythmOnset &onset : onsets)
         times.append(onset.seconds);
     return times;
 }
@@ -207,7 +208,7 @@ std::shared_ptr<const OnsetTimes> onsetsFor(const drift::Project &project, const
 
         QMutexLocker lock(&onsetCacheMutex());
         auto &cache = onsetCache();
-        for (int i = cache.size() - 1; i >= 0; --i) {
+        for (qsizetype i = cache.size() - 1; i >= 0; --i) {
             if (cache.at(i).key == key)
                 cache.removeAt(i);
         }
@@ -253,12 +254,14 @@ quint64 audioSourceFingerprint(const drift::Project &project, const QString &tra
         for (const drift::Clip &clip : track.clips) {
             hash = qHashMulti(hash, clip.id, clip.path, clip.sequenceId, int(clip.type), clip.timelineStart,
                               clip.timelineDuration, clip.srcIn, clip.srcOut, clip.speed, int(clip.reverse),
-                              clip.audioStreamIndex, int(clip.suppressEmbeddedAudio), clip.pan,
+                              clip.preservePitch, clip.audioStreamIndex, int(clip.suppressEmbeddedAudio), clip.pan,
                               clip.fadeInUs, clip.fadeOutUs, clip.audioFadeInUs, clip.audioFadeOutUs,
                               int(clip.fadeInCurve), int(clip.fadeOutCurve), int(clip.enabled));
             const auto &volumeKeys = clip.volume.keyframes();
             for (auto it = volumeKeys.cbegin(); it != volumeKeys.cend(); ++it)
                 hash = qHashMulti(hash, it.key(), it.value().value);
+            if (clip.volume.hasStaticValue())
+                hash = qHashMulti(hash, clip.volume.staticValue());
         }
     }
     return hash;
@@ -268,11 +271,11 @@ QByteArray AudioFrame::rgba() const
 {
     QByteArray out(kTextureBins * 2 * 4, '\0');
     auto *pixels = reinterpret_cast<unsigned char *>(out.data());
-    for (int row = 0; row < 2; ++row) {
+    for (std::size_t row = 0; row < 2; ++row) {
         const std::array<float, 512> &values = row == 0 ? spectrum : wave;
-        for (int x = 0; x < kTextureBins; ++x) {
+        for (std::size_t x = 0; x < static_cast<std::size_t>(kTextureBins); ++x) {
             const auto byte = static_cast<unsigned char>(std::lround(unit(values[x]) * 255.0f));
-            unsigned char *px = pixels + (row * kTextureBins + x) * 4;
+            unsigned char *px = pixels + (row * static_cast<std::size_t>(kTextureBins) + x) * 4;
             px[0] = px[1] = px[2] = byte;
             px[3] = 255;
         }
@@ -289,10 +292,10 @@ AudioFrame analyzeWindow(const float *mono, int sampleRate)
     AudioFrame frame;
 
     constexpr int kWavePerBin = kWindowFrames / kTextureBins;
-    for (int x = 0; x < kTextureBins; ++x) {
+    for (std::size_t x = 0; x < static_cast<std::size_t>(kTextureBins); ++x) {
         double sum = 0.0;
         for (int j = 0; j < kWavePerBin; ++j)
-            sum += mono[x * kWavePerBin + j];
+            sum += mono[x * static_cast<std::size_t>(kWavePerBin) + static_cast<std::size_t>(j)];
         frame.wave[x] = unit((sum / kWavePerBin + 1.0) / 2.0);
     }
 
@@ -301,19 +304,16 @@ AudioFrame analyzeWindow(const float *mono, int sampleRate)
         sumSquares += static_cast<double>(mono[n]) * mono[n];
     frame.level = ratio(toDb(sumSquares / kWindowFrames), kLevelLowDb, kLevelHighDb);
 
-    AVTXContext *tx = nullptr;
+    AVTXContext *rawTx = nullptr;
     av_tx_fn fn = nullptr;
     float txScale = 1.0f;
-    if (av_tx_init(&tx, &fn, AV_TX_FLOAT_RDFT, 0, kWindowFrames, &txScale, 0) < 0)
+    if (av_tx_init(&rawTx, &fn, AV_TX_FLOAT_RDFT, 0, kWindowFrames, &txScale, 0) < 0)
         return frame;
-    std::unique_ptr<float, void (*)(void *)> in(static_cast<float *>(av_malloc(sizeof(float) * kWindowFrames)),
-                                               av_free);
-    std::unique_ptr<float, void (*)(void *)> out(
-        static_cast<float *>(av_malloc(sizeof(float) * 2 * (kFftBins + 1))), av_free);
-    if (!in || !out) {
-        av_tx_uninit(&tx);
+    drift::AvTxContextPtr tx(rawTx);
+    drift::AvMallocPtr<float> in(static_cast<float *>(av_malloc(sizeof(float) * kWindowFrames)));
+    drift::AvMallocPtr<float> out(static_cast<float *>(av_malloc(sizeof(float) * 2 * (kFftBins + 1))));
+    if (!in || !out)
         return frame;
-    }
 
     double windowSum = 0.0;
     for (int n = 0; n < kWindowFrames; ++n) {
@@ -321,13 +321,13 @@ AudioFrame analyzeWindow(const float *mono, int sampleRate)
         windowSum += hann;
         in.get()[n] = static_cast<float>(mono[n] * hann);
     }
-    fn(tx, out.get(), in.get(), sizeof(float));
-    av_tx_uninit(&tx);
+    fn(tx.get(), out.get(), in.get(), sizeof(float));
+    tx.reset();
 
     const double magnitudeScale = 2.0 / windowSum;
     std::vector<double> db(kFftBins);
     std::vector<double> power(kFftBins);
-    for (int i = 0; i < kFftBins; ++i) {
+    for (std::size_t i = 0; i < static_cast<std::size_t>(kFftBins); ++i) {
         const double re = out.get()[2 * i];
         const double im = out.get()[2 * i + 1];
         const double magnitude = std::hypot(re, im) * magnitudeScale;
@@ -339,30 +339,31 @@ AudioFrame analyzeWindow(const float *mono, int sampleRate)
     // none at the bottom of the range; they read the FFT bin nearest their centre.
     constexpr double kLowest = std::numeric_limits<double>::lowest();
     std::vector<double> maxDb(kTextureBins, kLowest);
-    for (int i = 0; i < kFftBins; ++i) {
+    for (std::size_t i = 0; i < static_cast<std::size_t>(kFftBins); ++i) {
         const double hz = static_cast<double>(i) * sampleRate / kWindowFrames;
         if (hz < kMinHz || hz >= kMaxHz)
             continue;
-        const int k = std::min(kTextureBins - 1,
+        const std::size_t k = static_cast<std::size_t>(std::min(kTextureBins - 1,
                                static_cast<int>(std::floor(std::log(hz / kMinHz) / std::log(kLogRatio)
-                                                           * kTextureBins)));
+                                                           * kTextureBins))));
         maxDb[k] = std::max(maxDb[k], db[i]);
     }
-    for (int k = 0; k < kTextureBins; ++k) {
+    for (std::size_t k = 0; k < static_cast<std::size_t>(kTextureBins); ++k) {
         if (maxDb[k] != kLowest)
             continue;
-        const double centre = kMinHz * std::pow(kMaxHz / kMinHz, (k + 0.5) / kTextureBins);
+        const double centre =
+            kMinHz * std::pow(kMaxHz / kMinHz, (static_cast<double>(k) + 0.5) / kTextureBins);
         const int i = std::clamp(static_cast<int>(std::lround(centre * kWindowFrames / sampleRate)), 0,
                                  kFftBins - 1);
-        maxDb[k] = db[i];
+        maxDb[k] = db[static_cast<std::size_t>(i)];
     }
-    for (int k = 0; k < kTextureBins; ++k)
+    for (std::size_t k = 0; k < static_cast<std::size_t>(kTextureBins); ++k)
         frame.spectrum[k] = ratio(maxDb[k], kSpectrumLowDb, kSpectrumHighDb);
 
     // Mean power of the bins below 150 Hz, DC included.
     double bassPower = 0.0;
     int bassBins = 0;
-    for (int i = 0; i < kFftBins && static_cast<double>(i) * sampleRate / kWindowFrames < kBassHz; ++i) {
+    for (std::size_t i = 0; i < static_cast<std::size_t>(kFftBins) && static_cast<double>(i) * sampleRate / kWindowFrames < kBassHz; ++i) {
         bassPower += power[i];
         ++bassBins;
     }

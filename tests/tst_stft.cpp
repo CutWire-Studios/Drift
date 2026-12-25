@@ -18,6 +18,7 @@ class StftTest : public QObject
 
 private slots:
     void rejectsBadSizes();
+    void roundTripsAtAStemModelSize();
     void frameCountCoversTheSignal();
     void roundTripIsExact();
     void roundTripIsExactAtHalfOverlap();
@@ -62,10 +63,29 @@ double maxError(const std::vector<float> &a, const std::vector<float> &b)
 
 void StftTest::rejectsBadSizes()
 {
-    QVERIFY(!Stft(1000, 250).ok()); // not a power of two
+    QVERIFY(!Stft(1001, 250).ok()); // odd: no real spectrum of fftSize / 2 + 1 bins
     QVERIFY(!Stft(1024, 0).ok());
     QVERIFY(!Stft(1024, 2048).ok()); // hop longer than the window leaves gaps
     QVERIFY(Stft(1024, 256).ok());
+}
+
+// The stem separators are trained at sizes that are not powers of two, and resynthesis has to be
+// exact there too or every predicted stem comes back at the wrong scale.
+void StftTest::roundTripsAtAStemModelSize()
+{
+    Stft stft(7680, 1024);
+    QVERIFY(stft.ok());
+    QCOMPARE(stft.bins(), 3841);
+
+    const std::vector<float> pcm = noise(40000);
+    std::vector<float> spectra;
+    stft.analyze(pcm, &spectra);
+    QCOMPARE(int(spectra.size()), stft.frameCount(int64_t(pcm.size())) * stft.bins() * 2);
+
+    std::vector<float> back;
+    stft.synthesize(spectra, int64_t(pcm.size()), &back);
+    QCOMPARE(back.size(), pcm.size());
+    QVERIFY(maxError(pcm, back) < 1e-4);
 }
 
 void StftTest::frameCountCoversTheSignal()

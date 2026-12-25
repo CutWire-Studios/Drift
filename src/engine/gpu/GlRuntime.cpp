@@ -8,6 +8,7 @@
 #include "engine/decode/readers/ClipReader.h"
 #include "engine/face/tracking/Face111.h"
 #include "engine/ml/vision/depth/DepthSidecar.h"
+#include "engine/packages/procedurals/ProceduralIncludes.h"
 #include "engine/procedural/ProceduralDiagnostics.h"
 #include "engine/render3d/models/GlModelRenderer.h"
 #include "engine/render3d/splats/GlSplatRenderer.h"
@@ -251,7 +252,7 @@ QByteArray translateShaderSource(QByteArray body, bool fragment, const char *ext
                                  const char *prelude = nullptr)
 {
     if (body.startsWith("#version")) {
-        const int newline = body.indexOf('\n');
+        const qsizetype newline = body.indexOf('\n');
         body = (newline < 0) ? QByteArray() : body.mid(newline + 1);
     }
     if (prelude)
@@ -374,6 +375,73 @@ uniform float u_hasClipMask;
 float driftMask(vec2 uv)
 {
     return u_hasClipMask > 0.5 ? texture(u_clipMask, uv).r : 0.0;
+}
+)";
+
+// Compiled into every pass of a "requires": "glyphIndex" package. On a text clip u_glyphIndex is
+// Skia's raster of the same layer where every glyph is filled with its own code, so the helpers
+// recover glyph, word and line ordinals; elsewhere u_glyphCounts.w is 0 and they fall back to a
+// left-to-right order over uv.x, so an effect still does something sensible on any clip.
+constexpr const char *kGlyphPrelude = R"(
+uniform sampler2D u_glyphIndex;
+uniform vec4 u_glyphCounts; // glyphs, words, lines, 1 when the map is bound
+
+vec4 driftGlyphCode(vec2 uv)
+{
+    if (u_glyphCounts.w < 0.5)
+        return vec4(0.0);
+    // The map is 8-bit and premultiplied. A rotated or scaled edge bilinear-filters that down to a
+    // couple of levels, and dividing those back out lands in the next glyph's code. The opaque
+    // interior, a pixel away, still holds the code exactly, and the gaps between letters are wider
+    // than this neighbourhood.
+    ivec2 size = textureSize(u_glyphIndex, 0);
+    ivec2 p = ivec2(clamp(uv, 0.0, 0.9999) * vec2(size));
+    vec4 best = texelFetch(u_glyphIndex, clamp(p, ivec2(0), size - 1), 0);
+    for (int dy = -1; dy <= 1; ++dy) {
+        for (int dx = -1; dx <= 1; ++dx) {
+            vec4 c = texelFetch(u_glyphIndex, clamp(p + ivec2(dx, dy), ivec2(0), size - 1), 0);
+            if (c.a > best.a)
+                best = c;
+        }
+    }
+    return best.a > 0.02 ? vec4(best.rgb / best.a, best.a) : vec4(0.0);
+}
+
+// 0-based glyph ordinal at uv in reading order, -1 where no glyph is drawn.
+float driftGlyphId(vec2 uv)
+{
+    vec4 c = driftGlyphCode(uv);
+    return c.a > 0.0 ? floor(c.r * u_glyphCounts.x + 0.5) - 1.0 : -1.0;
+}
+
+float driftWordId(vec2 uv)
+{
+    vec4 c = driftGlyphCode(uv);
+    return c.a > 0.0 ? floor(c.g * u_glyphCounts.y + 0.5) - 1.0 : -1.0;
+}
+
+float driftLineId(vec2 uv)
+{
+    vec4 c = driftGlyphCode(uv);
+    return c.a > 0.0 ? floor(c.b * u_glyphCounts.z + 0.5) - 1.0 : -1.0;
+}
+
+// The glyph's place in reading order, 0 for the first and 1 for the last. Without a map, uv.x.
+float driftGlyphOrder(vec2 uv)
+{
+    if (u_glyphCounts.w < 0.5)
+        return clamp(uv.x, 0.0, 1.0);
+    float id = driftGlyphId(uv);
+    return id < 0.0 ? clamp(uv.x, 0.0, 1.0) : id / max(u_glyphCounts.x - 1.0, 1.0);
+}
+
+// A per-glyph number to hash for jitter. Without a map, the 16-column cell the pixel is in.
+float driftGlyphSeed(vec2 uv)
+{
+    if (u_glyphCounts.w < 0.5)
+        return floor(uv.x * 16.0);
+    float id = driftGlyphId(uv);
+    return id < 0.0 ? floor(uv.x * 16.0) + 97.0 : id;
 }
 )";
 
@@ -521,6 +589,8 @@ QByteArray packagePrelude(const drift::GpuEffectDefinition &gpu)
         out += kDepthPrelude;
     if (gpu.needsMask)
         out += kMaskPrelude;
+    if (gpu.needsGlyphIndex)
+        out += kGlyphPrelude;
     if (gpu.usesFloatBuffers())
         out += kFloatBufferPrelude;
     return out;
@@ -1390,6 +1460,12 @@ bool GlRuntime::initGlObjects()
         return false;
     }
 
+    gl->glGenSamplers(1, &blurSampler);
+    gl->glSamplerParameteri(blurSampler, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    gl->glSamplerParameteri(blurSampler, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    gl->glSamplerParameteri(blurSampler, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    gl->glSamplerParameteri(blurSampler, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+
     const drift::gl::GlStatusInfo ready = describeContext(context.get(), gl, drift::gl::GlStatus::Ready);
     setGlStatus(ready);
     // Decided once, here, rather than per frame: the renderer string cannot change
@@ -1456,7 +1532,7 @@ bool GlRuntime::ensureReady()
                 m_surfaceRequested = true;
                 QMetaObject::invokeMethod(app, [this, format] {
                     QMutexLocker guiLock(&m_initMutex);
-                    m_surfaceRequested = false;
+                    m_surfaceRequested = false; // NOLINT(clang-analyzer-core.NullDereference): this is never null in an invoked member lambda
                     if (!surface && !m_ok && !m_shutDown) {
                         surface = std::make_unique<QOffscreenSurface>();
                         surface->setFormat(format);
@@ -1587,6 +1663,7 @@ void GlRuntime::releaseCaches()
             destroyGlModels(*this, gl);
             destroyGlSplats(*this, gl);
             destroyGlProcedurals(*this, gl);
+            destroyGlEnvironments(*this, gl);
         }
     });
 }
@@ -1637,11 +1714,15 @@ void GlRuntime::shutdown()
             m_pooledTargetBytes = 0;
             programs.clear();
             userPrograms.clear();
+            failedSceneVariants.clear();
             copyProgram.reset();
             if (auto *gl = context->extraFunctions()) {
+                gl->glDeleteSamplers(1, &blurSampler);
+                blurSampler = 0;
                 destroyGlModels(*this, gl);
                 destroyGlSplats(*this, gl);
                 destroyGlProcedurals(*this, gl);
+                destroyGlEnvironments(*this, gl);
                 for (const auto &entry : staticTextures) {
                     GLuint tex = entry.second;
                     gl->glDeleteTextures(1, &tex);
@@ -1748,6 +1829,17 @@ GlTarget GlRuntime::acquireTarget(int width, int height, bool wantDepth, bool fl
         --m_pooledTargets;
         m_pooledTargetBytes -= size_t(target.width) * size_t(target.height)
                                * targetBytesPerPixel(wantDepth, floatColor);
+        // A previous user may have left mipmaps or a linear filter on this texture. Qt creates
+        // FBO textures as nearest, and effects that never set a filter sample whatever is left,
+        // so a reused target would not match one allocated fresh.
+        if (QOpenGLExtraFunctions *gl = functions()) {
+            gl->glBindTexture(GL_TEXTURE_2D, target.texture());
+            gl->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+            gl->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+            gl->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+            gl->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+            gl->glBindTexture(GL_TEXTURE_2D, 0);
+        }
         return target;
     }
 
@@ -1815,6 +1907,20 @@ QImage GlRuntime::readTarget(const GlTarget &target)
     if (auto *gl = functions())
         gl->glFinish();
     return target.fbo->toImage(false).convertToFormat(QImage::Format_RGBA8888);
+}
+
+QImage GlRuntime::readStraightTarget(const GlTarget &target)
+{
+    if (!target.isValid())
+        return {};
+    if (auto *gl = functions())
+        gl->glFinish();
+    QImage image = target.fbo->toImage(false);
+    if (image.format() == QImage::Format_RGBA8888_Premultiplied)
+        image.reinterpretAsFormat(QImage::Format_RGBA8888);
+    else if (image.format() == QImage::Format_ARGB32_Premultiplied)
+        image.reinterpretAsFormat(QImage::Format_ARGB32);
+    return image.convertToFormat(QImage::Format_RGBA8888);
 }
 
 void GlRuntime::destroyExportNv12State()
@@ -1931,7 +2037,7 @@ bool GlRuntime::ensureExportNv12Slot(QOpenGLExtraFunctions *gl, int slot, int wi
         gl->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
         gl->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
         gl->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-        gl->glTexImage2D(GL_TEXTURE_2D, 0, internal, w, h, 0, format, GL_UNSIGNED_BYTE, nullptr);
+        gl->glTexImage2D(GL_TEXTURE_2D, 0, static_cast<GLint>(internal), w, h, 0, format, GL_UNSIGNED_BYTE, nullptr);
 
         gl->glGenFramebuffers(1, fbo);
         gl->glBindFramebuffer(GL_FRAMEBUFFER, *fbo);
@@ -2344,17 +2450,16 @@ void GlRuntime::destroyVideoUploadState()
     m_videoRgbaW = 0;
     m_videoRgbaH = 0;
     m_videoPboIndex = 0;
-    av_frame_free(&m_hwImportStaging);
-    av_frame_free(&m_importNv12);
-    sws_freeContext(m_importSws);
-    m_importSws = nullptr;
+    m_hwImportStaging.reset();
+    m_importNv12.reset();
+    m_importSws.reset();
 }
 
 void GlRuntime::stashCurrentUploadSlot()
 {
     if (m_currentUploadSlot < 0 || m_currentUploadSlot >= int(m_uploadSlots.size()))
         return;
-    VideoUploadSlot &slot = m_uploadSlots[m_currentUploadSlot];
+    VideoUploadSlot &slot = m_uploadSlots[static_cast<std::size_t>(m_currentUploadSlot)];
     slot.cudaY = m_cudaYResource;
     slot.cudaUv = m_cudaUvResource;
     slot.cudaDevice = m_cudaResourceDevice;
@@ -2374,7 +2479,7 @@ void GlRuntime::selectUploadSlot(int index)
         m_cudaTexW = m_cudaTexH = 0;
         return;
     }
-    VideoUploadSlot &slot = m_uploadSlots[index];
+    VideoUploadSlot &slot = m_uploadSlots[static_cast<std::size_t>(index)];
     slot.lastUse = ++m_uploadUseCounter;
     m_videoY = slot.y;
     m_videoUV = slot.uv;
@@ -2392,7 +2497,7 @@ void GlRuntime::releaseUploadSlot(QOpenGLExtraFunctions *gl, int index)
     // Unregistering works on the current view, so make this slot current for it.
     selectUploadSlot(index);
     unregisterCudaResources();
-    VideoUploadSlot &slot = m_uploadSlots[index];
+    VideoUploadSlot &slot = m_uploadSlots[static_cast<std::size_t>(index)];
     if (gl) {
         if (slot.y)
             gl->glDeleteTextures(1, &slot.y);
@@ -2420,11 +2525,11 @@ bool GlRuntime::ensureVideoUploadTextures(QOpenGLExtraFunctions *gl, int width, 
     int sameSize = 0;
     int oldest = -1;
     for (int i = 0; i < int(m_uploadSlots.size()); ++i) {
-        const VideoUploadSlot &slot = m_uploadSlots[i];
+        const VideoUploadSlot &slot = m_uploadSlots[static_cast<std::size_t>(i)];
         if (slot.w != width || slot.h != height)
             continue;
         ++sameSize;
-        if (oldest < 0 || slot.lastUse < m_uploadSlots[oldest].lastUse)
+        if (oldest < 0 || slot.lastUse < m_uploadSlots[static_cast<std::size_t>(oldest)].lastUse)
             oldest = i;
     }
     if (sameSize >= kUploadSlotsPerSize) {
@@ -2435,7 +2540,8 @@ bool GlRuntime::ensureVideoUploadTextures(QOpenGLExtraFunctions *gl, int width, 
     if (int(m_uploadSlots.size()) >= kMaxUploadSlots) {
         int evict = 0;
         for (int i = 1; i < int(m_uploadSlots.size()); ++i) {
-            if (m_uploadSlots[i].lastUse < m_uploadSlots[evict].lastUse)
+            if (m_uploadSlots[static_cast<std::size_t>(i)].lastUse
+                < m_uploadSlots[static_cast<std::size_t>(evict)].lastUse)
                 evict = i;
         }
         releaseUploadSlot(gl, evict);
@@ -2464,7 +2570,7 @@ bool GlRuntime::ensureVideoUploadTextures(QOpenGLExtraFunctions *gl, int width, 
 
     m_videoTexW = width;
     m_videoTexH = height;
-    VideoUploadSlot &slot = m_uploadSlots[m_currentUploadSlot];
+    VideoUploadSlot &slot = m_uploadSlots[static_cast<std::size_t>(m_currentUploadSlot)];
     slot.y = m_videoY;
     slot.uv = m_videoUV;
     slot.w = width;
@@ -2527,7 +2633,7 @@ bool GlRuntime::uploadPlanePbo(QOpenGLExtraFunctions *gl, GLuint texture, int te
         auto *out = static_cast<uint8_t *>(dst);
         const int rowBytes = qMin(packedWidth, srcPitch);
         for (int y = 0; y < texH; ++y)
-            memcpy(out + size_t(y) * packedWidth, src + size_t(y) * srcPitch, size_t(rowBytes));
+            memcpy(out + size_t(y) * size_t(packedWidth), src + size_t(y) * size_t(srcPitch), size_t(rowBytes));
     }
     gl->glUnmapBuffer(GL_PIXEL_UNPACK_BUFFER);
     gl->glBindTexture(GL_TEXTURE_2D, texture);
@@ -3003,8 +3109,8 @@ bool GlRuntime::importVaapiNv12(QOpenGLExtraFunctions *gl, const AVFrame *frame)
     VaDrmPrimeSurfaceDescriptor desc{};
     for (auto &object : desc.objects)
         object.fd = -1;
-    const auto surface = VASurfaceID(uintptr_t(frame->data[3]));
-    if (api.vaExportSurfaceHandle(display, surface, kVaMemTypeDrmPrime2,
+    const auto vaSurface = VASurfaceID(uintptr_t(frame->data[3]));
+    if (api.vaExportSurfaceHandle(display, vaSurface, kVaMemTypeDrmPrime2,
                                   kVaExportReadOnly | kVaExportSeparateLayers, &desc)
         != kVaStatusSuccess) {
         logVaapiImportOnce("vaExportSurfaceHandle failed");
@@ -3160,17 +3266,17 @@ AVFrame *GlRuntime::ensureSoftwareNv12(const AVFrame *src)
 
     if (isHwPixelFormat(static_cast<AVPixelFormat>(src->format))) {
         if (!m_hwImportStaging)
-            m_hwImportStaging = av_frame_alloc();
+            m_hwImportStaging.reset(av_frame_alloc());
         if (!m_hwImportStaging)
             return nullptr;
-        av_frame_unref(m_hwImportStaging);
-        if (av_hwframe_transfer_data(m_hwImportStaging, src, 0) < 0) {
-            av_frame_unref(m_hwImportStaging);
+        av_frame_unref(m_hwImportStaging.get());
+        if (av_hwframe_transfer_data(m_hwImportStaging.get(), src, 0) < 0) {
+            av_frame_unref(m_hwImportStaging.get());
             return nullptr;
         }
-        src = m_hwImportStaging;
+        src = m_hwImportStaging.get();
         if (src->format == AV_PIX_FMT_NV12)
-            return m_hwImportStaging;
+            return m_hwImportStaging.get();
     }
 
     const int tw = src->width & ~1;
@@ -3178,35 +3284,35 @@ AVFrame *GlRuntime::ensureSoftwareNv12(const AVFrame *src)
     if (tw < 2 || th < 2)
         return nullptr;
 
-    m_importSws = sws_getCachedContext(m_importSws, src->width, src->height,
+    m_importSws.reset(sws_getCachedContext(m_importSws.release(), src->width, src->height,
                                        swsSourceFormat(static_cast<AVPixelFormat>(src->format)), tw, th,
-                                       AV_PIX_FMT_NV12, SWS_BILINEAR, nullptr, nullptr, nullptr);
+                                       AV_PIX_FMT_NV12, SWS_BILINEAR, nullptr, nullptr, nullptr));
     if (!m_importSws)
         return nullptr;
     // m_importNv12->color_range is set to src->color_range below, so the conversion must keep
     // the source's range rather than converting it.
-    configureSwsRangePreserving(m_importSws, src);
+    configureSwsRangePreserving(m_importSws.get(), src);
 
     if (!m_importNv12)
-        m_importNv12 = av_frame_alloc();
+        m_importNv12.reset(av_frame_alloc());
     if (!m_importNv12)
         return nullptr;
     if (m_importNv12->format != AV_PIX_FMT_NV12 || m_importNv12->width != tw
         || m_importNv12->height != th || !m_importNv12->data[0]) {
-        av_frame_unref(m_importNv12);
+        av_frame_unref(m_importNv12.get());
         m_importNv12->format = AV_PIX_FMT_NV12;
         m_importNv12->width = tw;
         m_importNv12->height = th;
-        if (av_frame_get_buffer(m_importNv12, 0) < 0) {
-            av_frame_unref(m_importNv12);
+        if (av_frame_get_buffer(m_importNv12.get(), 0) < 0) {
+            av_frame_unref(m_importNv12.get());
             return nullptr;
         }
     }
-    sws_scale(m_importSws, src->data, src->linesize, 0, src->height, m_importNv12->data,
+    sws_scale(m_importSws.get(), src->data, src->linesize, 0, src->height, m_importNv12->data,
               m_importNv12->linesize);
     m_importNv12->colorspace = src->colorspace;
     m_importNv12->color_range = src->color_range;
-    return m_importNv12;
+    return m_importNv12.get();
 }
 
 GlTarget &GlRuntime::acquirePresentTarget(int stream, int width, int height)
@@ -3366,14 +3472,34 @@ QList<UserAttribute> userVertexInputs(const QString &source)
     return out;
 }
 
+bool hasSceneVariant(const QString &vertexSource, const QString &fragmentSource)
+{
+    const QLatin1String marker(ProceduralIncludes::kSceneLightsMarker);
+    return fragmentSource.contains(marker) || vertexSource.contains(marker);
+}
+
 } // namespace
 
 const UserProgram *GlRuntime::compileUserProgram(const QString &sourceHash, const QString &shaderName,
                                                  const QString &vertexSource, const QString &fragmentSource,
-                                                 QString *log)
+                                                 QString *log, bool sceneLit)
 {
-    const QString cacheKey = sourceHash + QLatin1Char('/') + shaderName;
-    const auto cached = userPrograms.find(cacheKey);
+    QString cacheKey = sourceHash + QLatin1Char('/') + shaderName;
+    auto cached = userPrograms.end();
+    if (sceneLit) {
+        const QString variantKey = cacheKey + QLatin1String("+scene");
+        cached = userPrograms.find(variantKey);
+        if (cached == userPrograms.end()) {
+            // Neither the scan nor a second compile for a shader known to have no variant.
+            const auto plain = userPrograms.find(cacheKey);
+            sceneLit = plain != userPrograms.end() ? plain->second.hasSceneVariant
+                                                   : hasSceneVariant(vertexSource, fragmentSource);
+        }
+        if (sceneLit)
+            cacheKey = variantKey;
+    }
+    if (cached == userPrograms.end())
+        cached = userPrograms.find(cacheKey);
     if (cached != userPrograms.end()) {
         if (log)
             *log = cached->second.log;
@@ -3384,10 +3510,14 @@ const UserProgram *GlRuntime::compileUserProgram(const QString &sourceHash, cons
         userPrograms.clear();
 
     UserProgram result;
+    result.hasSceneVariant = sceneLit || hasSceneVariant(vertexSource, fragmentSource);
+    const QByteArray prelude =
+        sceneLit ? QByteArray("#define ") + ProceduralIncludes::kSceneLightsMarker + " 1\n" : QByteArray();
+    const char *defines = sceneLit ? prelude.constData() : nullptr;
     auto program = std::make_unique<QOpenGLShaderProgram>();
     const bool built =
-        program->addShaderFromSourceCode(QOpenGLShader::Vertex, translateShader(vertexSource, false))
-        && program->addShaderFromSourceCode(QOpenGLShader::Fragment, translateShader(fragmentSource, true));
+        program->addShaderFromSourceCode(QOpenGLShader::Vertex, translateShader(vertexSource, false, defines))
+        && program->addShaderFromSourceCode(QOpenGLShader::Fragment, translateShader(fragmentSource, true, defines));
     if (built) {
         static const std::pair<const char *, int> kFixed[] = {{"a_position", 0}, {"a_normal", 1}, {"a_uv", 2},
                                                               {"a_color", 3}, {"a_instanceMatrix", 12}};
@@ -3414,8 +3544,10 @@ const UserProgram *GlRuntime::compileUserProgram(const QString &sourceHash, cons
                 if (location > 11) {
                     result.log = QStringLiteral("more than 8 custom vertex attributes (a_%1 has no slot)").arg(input.name.mid(2));
                     result.ok = false;
-                    drift::ProceduralDiagnostics::shared().setShader(
-                        sourceHash.toStdString(), shaderName.toStdString(), {false, result.log.toStdString()});
+                    if (!sceneLit) {
+                        drift::ProceduralDiagnostics::shared().setShader(
+                            sourceHash.toStdString(), shaderName.toStdString(), {false, result.log.toStdString()});
+                    }
                     userPrograms.emplace(cacheKey, std::move(result));
                     if (log)
                         *log = userPrograms.at(cacheKey).log;
@@ -3434,11 +3566,26 @@ const UserProgram *GlRuntime::compileUserProgram(const QString &sourceHash, cons
         result.ok = false;
     } else {
         result.log = program->log().trimmed();
+        if (QOpenGLExtraFunctions *gl = functions()) {
+            GLint uniforms = 0;
+            gl->glGetProgramiv(program->programId(), GL_ACTIVE_UNIFORMS, &uniforms);
+            for (GLint i = 0; i < uniforms; ++i) {
+                char name[256] = {};
+                GLint size = 0;
+                GLenum type = 0;
+                gl->glGetActiveUniform(program->programId(), GLuint(i), sizeof(name), nullptr, &size, &type, name);
+                if (type == GL_SAMPLER_2D && size == 1 && !drift::isReservedGpuUniform(QString::fromLatin1(name))
+                    && std::strcmp(name, "u_driftSceneEnvironmentMap") != 0)
+                    result.samplers.emplace_back(name, program->uniformLocation(name));
+            }
+        }
         result.program = std::move(program);
         result.ok = true;
     }
-    drift::ProceduralDiagnostics::shared().setShader(sourceHash.toStdString(), shaderName.toStdString(),
-                                                     {result.ok, result.log.toStdString()});
+    if (result.ok || !sceneLit) {
+        drift::ProceduralDiagnostics::shared().setShader(sourceHash.toStdString(), shaderName.toStdString(),
+                                                         {result.ok, result.log.toStdString()});
+    }
     const auto it = userPrograms.emplace(cacheKey, std::move(result)).first;
     if (log)
         *log = it->second.log;
@@ -3459,6 +3606,8 @@ CompiledEffect *GlRuntime::compile(const QString &cacheKey, const drift::GpuEffe
         sourceSig += QLatin1String("#depth");
     if (gpu.needsMask)
         sourceSig += QLatin1String("#mask");
+    if (gpu.needsGlyphIndex)
+        sourceSig += QLatin1String("#glyph");
     if (gpu.historyFrames > 0)
         sourceSig += QLatin1String("#history");
     if (gpu.futureFrames > 0)
@@ -4062,14 +4211,14 @@ void setPackageUniforms(QOpenGLShaderProgram *program, const drift::GpuEffectDef
         for (int s = 0; s < 3; ++s) {
             const int loc = program->uniformLocation(sampler.key + QLatin1String(kAudioScalarSuffixes[s]));
             if (loc >= 0)
-                program->setUniformValue(loc, scalars[s]);
+                program->setUniformValue(loc, scalars[static_cast<std::size_t>(s)]);
         }
     }
     const std::array<float, 3> global = aux ? aux->globalAudio : std::array<float, 3>{};
     for (int s = 0; s < 3; ++s) {
         const int loc = program->uniformLocation(kGlobalAudioUniforms[s]);
         if (loc >= 0)
-            program->setUniformValue(loc, global[s]);
+            program->setUniformValue(loc, global[static_cast<std::size_t>(s)]);
     }
 
     for (auto it = parameters.constBegin(); it != parameters.constEnd(); ++it) {
@@ -4102,7 +4251,7 @@ void setPackageUniforms(QOpenGLShaderProgram *program, const drift::GpuEffectDef
             const auto array = value.value<drift::GpuFloatArray>();
             if (array.tupleSize > 0 && !array.values.isEmpty()) {
                 program->setUniformValueArray(loc, array.values.constData(),
-                                              array.values.size() / array.tupleSize,
+                                              static_cast<int>(array.values.size() / array.tupleSize),
                                               array.tupleSize);
             }
         } else if (value.typeId() == QMetaType::QVector2D) {
@@ -4221,6 +4370,8 @@ GLuint uploadRgba8(QOpenGLExtraFunctions *gl, int width, int height, const void 
     return tex;
 }
 
+} // namespace
+
 GLuint transparentTexture(GlRuntime &rt, QOpenGLExtraFunctions *gl)
 {
     if (!rt.sharedTransparentTexture) {
@@ -4229,6 +4380,8 @@ GLuint transparentTexture(GlRuntime &rt, QOpenGLExtraFunctions *gl)
     }
     return rt.sharedTransparentTexture;
 }
+
+namespace {
 
 // An image param's picture, re-uploaded when the file's mtime changes. Unreadable files and
 // missing paths show transparent black.
@@ -4512,7 +4665,7 @@ GlTarget runPipeline(GlRuntime &rt, QOpenGLExtraFunctions *gl, const QString &ca
             if (failed)
                 break;
 
-            gl->glActiveTexture(GL_TEXTURE0 + texUnit);
+            gl->glActiveTexture(static_cast<GLenum>(GL_TEXTURE0 + texUnit));
             gl->glBindTexture(GL_TEXTURE_2D, tex);
             if (texUnit == 0)
                 program->setUniformValue("u_currentTexture", 0);
@@ -4556,7 +4709,7 @@ GlTarget runPipeline(GlRuntime &rt, QOpenGLExtraFunctions *gl, const QString &ca
                     }
                     continue;
                 }
-                gl->glActiveTexture(GL_TEXTURE0 + unit);
+                gl->glActiveTexture(static_cast<GLenum>(GL_TEXTURE0 + unit));
                 gl->glBindTexture(GL_TEXTURE_2D, paramTextures[size_t(p)]);
                 program->setUniformValue(loc, unit);
             }
@@ -4580,6 +4733,16 @@ GlTarget runPipeline(GlRuntime &rt, QOpenGLExtraFunctions *gl, const QString &ca
                 gl->glActiveTexture(GL_TEXTURE0);
                 program->setUniformValue("u_clipMask", kClipMaskTextureUnit);
                 program->setUniformValue("u_hasClipMask", maskTex ? 1.f : 0.f);
+            }
+
+            if (gpu.needsGlyphIndex) {
+                const GLuint glyphTex = aux ? aux->glyphIndex : 0;
+                gl->glActiveTexture(GL_TEXTURE0 + kGlyphIndexTextureUnit);
+                gl->glBindTexture(GL_TEXTURE_2D, glyphTex);
+                gl->glActiveTexture(GL_TEXTURE0);
+                program->setUniformValue("u_glyphIndex", kGlyphIndexTextureUnit);
+                const std::array<float, 3> counts = glyphTex ? aux->glyphCounts : std::array<float, 3>{};
+                program->setUniformValue("u_glyphCounts", QVector4D(counts[0], counts[1], counts[2], glyphTex ? 1.f : 0.f));
             }
 
             if (gpu.historyFrames > 0) {
@@ -4620,7 +4783,7 @@ GlTarget runPipeline(GlRuntime &rt, QOpenGLExtraFunctions *gl, const QString &ca
                 const int have = aux ? qBound(0, aux->futureCount, 2) : 0;
                 for (int k = 0; k < 2; ++k) {
                     const GLuint tex = have > 0 ? aux->future[size_t(qMin(k, have - 1))] : sourceTexAt(0);
-                    gl->glActiveTexture(GL_TEXTURE0 + kFutureTextureUnit - k);
+                    gl->glActiveTexture(static_cast<GLenum>(GL_TEXTURE0 + kFutureTextureUnit - k));
                     gl->glBindTexture(GL_TEXTURE_2D, tex);
                     program->setUniformValue(k == 0 ? "u_futureTexture1" : "u_futureTexture2",
                                              kFutureTextureUnit - k);

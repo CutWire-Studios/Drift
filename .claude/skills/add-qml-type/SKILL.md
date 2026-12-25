@@ -15,8 +15,8 @@ Expose this C++ type to QML: $ARGUMENTS
 2. Put the logic and state in C++ (`Q_PROPERTY` with NOTIFY, `Q_INVOKABLE` for actions). Keep
    heavy work off the GUI thread.
 3. Add the sources to `CMakeLists.txt` in the matching list: UI items in `qt_add_executable(drift ...)`,
-   app code in `target_sources(driftapp PRIVATE ...)`. A new `src/app` controller also goes in
-   the `tst_mcp` source list in `tests/CMakeLists.txt`.
+   app code in `target_sources(driftapp PRIVATE ...)`. Tests link `driftapp`; don't add app sources
+   to test targets.
 4. Register it through the Drift QML module, not with `qmlRegister*` in `main.cpp`. Put `QML_ELEMENT`
    (or `QML_NAMED_ELEMENT(Name)`; add `QML_UNCREATABLE("reason")` for types QML must not create) in the
    class, with `#include <QtQml/qqmlregistration.h>`. For a class in a static library (`driftapp`,

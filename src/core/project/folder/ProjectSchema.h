@@ -46,6 +46,8 @@ QString kindForPath(const QString &relPath);
 
 // Draft 2020-12 schema for one kind. Clips live inside the track (and sequence-track) schemas.
 QJsonObject schemaFor(const QString &kind);
+// One property of that schema, with a single $ref or anyOf followed. Empty when the kind has no such key.
+QJsonObject schemaProperty(const QString &kind, const QString &key);
 // Relative path of the schema file inside a folder.
 QString schemaPath(const QString &kind);
 // The `$schema` value for a file at `relPath`: a relative URL from the file to its schema.

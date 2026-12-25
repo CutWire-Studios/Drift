@@ -1,21 +1,65 @@
 #include "engine/packages/assets/StickerPackImport.h"
 
+#include "core/base/Json.h"
 #include "core/base/ZipArchive.h"
 
 #include <QCoreApplication>
+#include <QDebug>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QHash>
-#include <QJsonArray>
-#include <QJsonDocument>
-#include <QJsonObject>
 #include <QSet>
 #include <QStandardPaths>
 #include <QTemporaryDir>
 
 #include <algorithm>
 #include <functional>
+#include <optional>
+#include <vector>
+
+struct ImportedCategoryJson
+{
+    QString id;
+    QString label;
+};
+
+struct ImportedStickerJson
+{
+    QString id;
+    QString file;
+    QString label;
+    QString category;
+};
+
+struct ImportedPackJson
+{
+    QString id;
+    QString name;
+    bool custom = true;
+    int order = 0;
+    std::vector<ImportedCategoryJson> categories;
+    std::vector<ImportedStickerJson> stickers;
+};
+
+struct ImportManifestCategoryJson
+{
+    std::optional<QString> id;
+    std::optional<QString> name;
+    std::optional<QString> folder;
+    std::optional<std::vector<QString>> stickers;
+};
+
+struct ImportManifestJson
+{
+    std::optional<QString> name;
+    std::optional<std::vector<ImportManifestCategoryJson>> categories;
+};
+
+struct CustomFlagJson
+{
+    std::optional<bool> custom;
+};
 
 namespace {
 
@@ -132,15 +176,16 @@ StickerPackImportResult install(const QStringList &paths, const QString &fallbac
     }
     const QString stagingRoot = QDir::cleanPath(staging.path());
 
-    QJsonArray categoriesJson;
-    QJsonArray stickersJson;
+    ImportedPackJson pack;
+    pack.id = result.packId;
+    pack.name = layout.name;
+    pack.order = kCustomOrder;
     QSet<QString> usedIds;
     QSet<QString> copied;
     qint64 total = 0;
     for (const StickerPackLayout::Category &category : layout.categories) {
         const QString categoryId = result.packId + QLatin1Char('-') + category.id;
-        categoriesJson.append(QJsonObject{{QStringLiteral("id"), categoryId},
-                                          {QStringLiteral("label"), category.label}});
+        pack.categories.push_back({categoryId, category.label});
         for (const QString &file : category.files) {
             QByteArray data;
             if (!read(file, kMaxImageBytes, &data) || data.isEmpty())
@@ -168,26 +213,17 @@ StickerPackImportResult install(const QStringList &paths, const QString &fallbac
             for (int n = 2; usedIds.contains(id); ++n)
                 id = base + QLatin1Char('-') + QString::number(n);
             usedIds.insert(id);
-            stickersJson.append(QJsonObject{{QStringLiteral("id"), id},
-                                            {QStringLiteral("file"), file},
-                                            {QStringLiteral("label"), labelFor(file)},
-                                            {QStringLiteral("category"), categoryId}});
+            pack.stickers.push_back({id, file, labelFor(file), categoryId});
         }
     }
-    if (stickersJson.isEmpty()) {
+    if (pack.stickers.empty()) {
         result.error = QCoreApplication::translate("StickerPackImport", "No .png or .webp images found");
         return result;
     }
-    result.count = int(stickersJson.size());
+    result.count = int(pack.stickers.size());
 
-    const QJsonObject pack{{QStringLiteral("id"), result.packId},
-                           {QStringLiteral("name"), layout.name},
-                           {QStringLiteral("custom"), true},
-                           {QStringLiteral("order"), kCustomOrder},
-                           {QStringLiteral("categories"), categoriesJson},
-                           {QStringLiteral("stickers"), stickersJson}};
     QFile packFile(QDir(stagingRoot).filePath(QStringLiteral("pack.json")));
-    if (!packFile.open(QIODevice::WriteOnly) || packFile.write(QJsonDocument(pack).toJson()) < 0) {
+    if (!packFile.open(QIODevice::WriteOnly) || packFile.write(drift::json::write(pack, true)) < 0) {
         result.error = QCoreApplication::translate("StickerPackImport", "Could not write the sticker files");
         return result;
     }
@@ -209,7 +245,7 @@ QString commonTopFolder(const QStringList &paths)
 {
     QString top;
     for (const QString &path : paths) {
-        const int slash = path.indexOf(QLatin1Char('/'));
+        const qsizetype slash = path.indexOf(QLatin1Char('/'));
         if (slash < 0)
             return {};
         const QString first = path.left(slash);
@@ -253,9 +289,16 @@ StickerPackLayout planStickerPack(const QStringList &imagePaths, const QByteArra
     StickerPackLayout layout;
     layout.name = fallbackName.trimmed().isEmpty() ? QCoreApplication::translate("StickerPackImport", "Custom stickers") : fallbackName.trimmed();
 
-    const QJsonObject root = QJsonDocument::fromJson(manifestJson).object();
-    const QJsonArray declared = root.value(QStringLiteral("categories")).toArray();
-    if (const QString name = root.value(QStringLiteral("name")).toString().trimmed(); !name.isEmpty())
+    ImportManifestJson root;
+    if (!manifestJson.trimmed().isEmpty()) {
+        const auto parsed = drift::json::readTolerant<ImportManifestJson>(manifestJson);
+        if (!parsed)
+            qWarning().noquote() << "Could not read sticker manifest:" << parsed.error();
+        else
+            root = *parsed;
+    }
+    const std::vector<ImportManifestCategoryJson> declared = root.categories.value_or(std::vector<ImportManifestCategoryJson>());
+    if (const QString name = root.name.value_or(QString()).trimmed(); !name.isEmpty())
         layout.name = name;
 
     QSet<QString> usedIds;
@@ -272,24 +315,23 @@ StickerPackLayout planStickerPack(const QStringList &imagePaths, const QByteArra
         layout.categories.append({id, label.isEmpty() ? id : label, files});
     };
 
-    if (!declared.isEmpty()) {
-        for (const QJsonValue &value : declared) {
-            const QJsonObject object = value.toObject();
+    if (!declared.empty()) {
+        for (const ImportManifestCategoryJson &object : declared) {
             QStringList files;
-            for (const QJsonValue &sticker : object.value(QStringLiteral("stickers")).toArray()) {
-                const QString path = safeRelativePath(sticker.toString());
+            for (const QString &sticker : object.stickers.value_or(std::vector<QString>())) {
+                const QString path = safeRelativePath(sticker);
                 if (images.contains(path) && !files.contains(path))
                     files.append(path);
             }
-            const QString folder = safeRelativePath(object.value(QStringLiteral("folder")).toString());
+            const QString folder = safeRelativePath(object.folder.value_or(QString()));
             if (!folder.isEmpty()) {
                 for (const QString &path : std::as_const(images)) {
                     if (path.startsWith(folder + QLatin1Char('/')) && !files.contains(path))
                         files.append(path);
                 }
             }
-            const QString label = object.value(QStringLiteral("name")).toString().trimmed();
-            addCategory(object.value(QStringLiteral("id")).toString(), label, files);
+            const QString label = object.name.value_or(QString()).trimmed();
+            addCategory(object.id.value_or(QString()), label, files);
         }
         if (!layout.categories.isEmpty())
             return layout;
@@ -299,7 +341,7 @@ StickerPackLayout planStickerPack(const QStringList &imagePaths, const QByteArra
     QHash<QString, QStringList> byFolder;
     QStringList folderOrder;
     for (const QString &path : std::as_const(images)) {
-        const int slash = path.indexOf(QLatin1Char('/'));
+        const qsizetype slash = path.indexOf(QLatin1Char('/'));
         if (slash < 0) {
             rootFiles.append(path);
             continue;
@@ -335,8 +377,9 @@ StickerPackImportResult importStickerPackFromZip(const QString &zipPath, const Q
         result.error = QCoreApplication::translate("StickerPackImport", "%1 is not a .zip archive").arg(archiveName);
         return result;
     }
-    QString zipError;
-    const QList<drift::zip::Entry> entries = drift::zip::readEntries(file, &zipError);
+    const auto zipEntries = drift::zip::readEntries(file);
+    const QList<drift::zip::Entry> entries = zipEntries.value_or(QList<drift::zip::Entry>());
+    const QString zipError = zipEntries ? QString() : zipEntries.error();
     if (entries.size() > kMaxZipEntries) {
         result.error = QCoreApplication::translate("StickerPackImport", "%1 has too many files").arg(archiveName);
         return result;
@@ -402,25 +445,21 @@ StickerPackImportResult importStickerPackFromDirectory(const QString &dirPath, c
     return install(paths, titleFor(base.dirName()), read, destRoot);
 }
 
-bool removeUserStickerPack(const QString &packId, QString *error, const QString &destRoot)
+Expected<> removeUserStickerPack(const QString &packId, const QString &destRoot)
 {
     const QString root = QFileInfo(destRoot).canonicalFilePath();
     const QString target = QFileInfo(QDir(destRoot).filePath(packId)).canonicalFilePath();
     bool custom = false;
     if (!root.isEmpty() && !target.isEmpty() && QFileInfo(target).absolutePath() == root) {
         QFile file(QDir(target).filePath(QStringLiteral("pack.json")));
-        custom = file.open(QIODevice::ReadOnly)
-                 && QJsonDocument::fromJson(file.readAll()).object().value(QStringLiteral("custom")).toBool();
+        if (file.open(QIODevice::ReadOnly)) {
+            const auto flag = drift::json::readTolerant<CustomFlagJson>(file.readAll());
+            custom = flag && flag->custom.value_or(false);
+        }
     }
-    if (!custom) {
-        if (error)
-            *error = QCoreApplication::translate("StickerPackImport", "“%1” is not an imported sticker pack").arg(packId);
-        return false;
-    }
-    if (!QDir(target).removeRecursively()) {
-        if (error)
-            *error = QCoreApplication::translate("StickerPackImport", "Could not delete “%1”").arg(packId);
-        return false;
-    }
-    return true;
+    if (!custom)
+        return std::unexpected(QCoreApplication::translate("StickerPackImport", "“%1” is not an imported sticker pack").arg(packId));
+    if (!QDir(target).removeRecursively())
+        return std::unexpected(QCoreApplication::translate("StickerPackImport", "Could not delete “%1”").arg(packId));
+    return {};
 }

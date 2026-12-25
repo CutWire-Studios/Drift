@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/animation/Keyframe.h"
+#include "core/base/Expected.h"
 #include "core/base/Time.h"
 
 #include <QByteArray>
@@ -49,7 +50,7 @@ struct VectorSlotValue
     static VectorSlotValue fromImage(const QString &path);
 
     QJsonObject toJson() const;
-    static VectorSlotValue fromJson(const QJsonObject &o);
+    [[nodiscard]] static Expected<VectorSlotValue> fromJson(const QJsonObject &o);
     bool operator==(const VectorSlotValue &other) const;
     bool operator!=(const VectorSlotValue &other) const { return !(*this == other); }
 };
@@ -89,7 +90,7 @@ struct VectorSource
     VectorSource resolvedAt(TimeUs clipTimeUs) const;
 
     QJsonObject toJson() const;
-    static VectorSource fromJson(const QJsonObject &o);
+    [[nodiscard]] static Expected<VectorSource> fromJson(const QJsonObject &o);
 };
 
 // An SVG clip is restyled through reserved slot keys:

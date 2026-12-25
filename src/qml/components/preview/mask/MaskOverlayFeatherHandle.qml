@@ -24,7 +24,7 @@ HandleKnob {
     shape: "dot"
     space: knob.mask
     visualSize: Theme.touchInput ? 14 : 8
-    cursor: "resize:" + knob.mask.rotation
+    cursor: "resize-native:" + knob.mask.rotation
     z: 1
     x: (onSplit ? mask.width / 2 + feather * scaleX : onEllipse ? mask.width / 2 + (mask.width / 2 + feather * scaleX) * diag
                   : mask.width + (inCorner

@@ -31,16 +31,23 @@ ManipOverlay {
     // Sizing and the finger-oriented chrome; the device of each press still decides the behaviour.
     property bool touch: Theme.touchInput
 
-    property var overlayClips: []
+    property list<previewBox> overlayClips
 
     // A text clip was double-clicked or double-tapped: the panel opens its inline editor.
     signal textEditRequested(int track, int clip)
+    // A caption was double-clicked or double-tapped at this canvas point (project px).
+    signal subtitleWordRequested(int track, int clip, real x, real y)
 
     // In 3D mode the scene camera, as a gizmo box at its eye (see previewCameraBox).
     property var cameraBox: null
+    // In 3D mode the lights that are on, as gizmo boxes (see lightBoxes).
+    property list<previewBox> lightBoxes
+    // In 3D mode the Transform node selected in the scene graph, as a gizmo box (see sceneNodeBox).
+    // Without one the gizmo is the clip's.
+    property var nodeBox: null
 
     // The two views edit differently: the camera output takes the flat grips (move, resize,
-    // rotate) on every clip, the 3D scene only the 3D gizmo, and only on 3D layers and the camera.
+    // rotate) on every clip, the 3D scene only the 3D gizmo, and only on 3D layers, lights and the camera.
     // The host says which viewport this overlay is on: 0 the camera's, 1 the editor's.
     property int viewport: 0
     readonly property bool mode3d: viewport === 1
@@ -53,6 +60,7 @@ ManipOverlay {
                   "z", "perspective", "anchorX", "anchorY", "frameW", "frameH"]
     onRefreshRequested: refreshOverlay()
 
+    hint: mode3d ? EditorState.preview.sceneNodeNote : ""
     nudgeEnabled: !mode3d && (groupMode || selectedBox !== null)
     nudgeText: qsTr("Nudge clip")
     hudEditable: activeBox !== null ? !touchDrag : gizmo.dragging !== ""
@@ -84,6 +92,12 @@ ManipOverlay {
         if (cameraBox && cameraBox.track === EditorState.selectedTrack
                 && cameraBox.clip === EditorState.selectedClip)
             return cameraBox
+        for (const b of lightBoxes) {
+            if (b.track === EditorState.selectedTrack && b.clip === EditorState.selectedClip)
+                return b
+        }
+        if (nodeBox)
+            return nodeBox
         for (const b of overlayClips) {
             if (b.layer3d
                     && b.track === EditorState.selectedTrack
@@ -92,13 +106,14 @@ ManipOverlay {
         }
         return null
     }
-    readonly property var gizmoLive: gizmo.livePose
+    // The clip's outline follows this; a node's drag moves only what is in the clip.
+    readonly property var gizmoLive: gizmo.livePose && gizmo.livePose.kind !== "sceneNode" ? gizmo.livePose : null
 
     // Several 3D layers selected: one gizmo at their centroid moves, turns and scales them together.
     // Global axes only, since a group has no frame of its own to be "local" to. Cameras and lights
     // are not members.
     readonly property var group3dBoxes: {
-        void EditorState.selectionRevision
+        Reactive.dependsOn(EditorState.selectionRevision)
         if (!mode3d)
             return []
         const out = []
@@ -122,7 +137,7 @@ ManipOverlay {
     // Several clips selected in the flat view: one frame moves, scales and turns them together.
     // The transform layers' own boxes are not members; their children are picked individually.
     readonly property var groupBoxes: {
-        void EditorState.selectionRevision
+        Reactive.dependsOn(EditorState.selectionRevision)
         if (mode3d)
             return []
         const out = []
@@ -174,6 +189,7 @@ ManipOverlay {
             const x = a[i]
             const y = b[i]
             if (x.track !== y.track || x.clip !== y.clip || x.kind !== y.kind
+                    || x.textLayoutMode !== y.textLayoutMode || x.textInkGuide !== y.textInkGuide
                     || x.x !== y.x || x.y !== y.y
                     || x.width !== y.width || x.height !== y.height
                     || x.rotation !== y.rotation
@@ -181,10 +197,14 @@ ManipOverlay {
                     || x.cameraActive !== y.cameraActive
                     || x.rotationX !== y.rotationX || x.rotationY !== y.rotationY
                     || x.z !== y.z || x.perspective !== y.perspective
+                    || x.hasAnchorX !== y.hasAnchorX || x.hasAnchorY !== y.hasAnchorY
                     || x.anchorX !== y.anchorX || x.anchorY !== y.anchorY || x.anchorZ !== y.anchorZ
                     || x.canvasWidth !== y.canvasWidth
                     || x.canvasHeight !== y.canvasHeight
                     || x.parentSig !== y.parentSig)
+                return false
+            // Where the box lands on screen: a moving scene camera changes only this.
+            if (x.quad.length !== y.quad.length || x.quad.some((p, n) => p.x !== y.quad[n].x || p.y !== y.quad[n].y))
                 return false
         }
         return true
@@ -200,17 +220,20 @@ ManipOverlay {
         return true
     }
 
-    function refreshOverlay() {
+    function refreshOverlay(endingGesture = false) {
         // Rebuilding the model mid-drag would destroy the delegate that owns the grab. A burst of
         // nudges is no drag: each key's result has to show for the next one to build on.
         if (EditorState.drag.interacting && EditorState.drag.kind !== "nudge")
             return
         // Playhead ticks ~60 Hz; rebuilding grips every tick during playback is wasted work and
         // stalls the UI on long timelines.
-        if (EditorState.playing)
+        if (EditorState.playing && !endingGesture)
             return
         const camera = EditorState.preview.cameraBox(viewport)
-        cameraBox = camera && camera.kind === "camera" ? camera : null
+        cameraBox = camera.kind === "camera" ? camera : null
+        lightBoxes = EditorState.preview.lightBoxes(viewport)
+        const node = EditorState.preview.sceneNodeBox(viewport)
+        nodeBox = node.kind === "sceneNode" ? node : null
         const next = EditorState.preview.clipsAtPlayhead(viewport)
         if (clipsOverlayEqual(overlayClips, next))
             return
@@ -383,8 +406,9 @@ ManipOverlay {
     // The boxes' own live state follows the session: whichever way it closed, nothing may keep
     // writing to the project from a pointer that is still down.
     function resetGestures() {
+        const hadBox = activeBox !== null
         for (let i = 0; i < clipRepeater.count; ++i) {
-            const item = clipRepeater.itemAt(i)
+            const item = clipRepeater.itemAt(i) as TransformClipBox
             if (item)
                 item.clearGesture()
         }
@@ -395,7 +419,7 @@ ManipOverlay {
         snapLinesY = []
         lastGuideX = -1
         lastGuideY = -1
-        Qt.callLater(refreshOverlay)
+        refreshOverlay(hadBox)
     }
 
     function freshBoxes() {
@@ -482,6 +506,10 @@ ManipOverlay {
     Connections {
         target: EditorState.preview
         function onViewChanged() { root.refreshOverlay() }
+        function onSceneNodeChanged() {
+            if (root.mode3d)
+                root.refreshOverlay()
+        }
     }
 
     Component {
@@ -573,6 +601,45 @@ ManipOverlay {
                     }
                 }
             }
+        }
+    }
+
+    // Watch the whole preview, including the space around the canvas. A drag cancels the tap.
+    TapHandler {
+        id: canvasTap
+        enabled: !root.mode3d && !root.interacting
+        acceptedButtons: Qt.LeftButton
+        gesturePolicy: TapHandler.DragThreshold
+        property int pressMods: 0
+
+        onPressedChanged: {
+            if (pressed)
+                pressMods = point.modifiers
+        }
+        onTapped: (eventPoint) => {
+            root.forceActiveFocus()
+            const additive = (pressMods & (Qt.ShiftModifier | Qt.ControlModifier)) !== 0
+                             || root.addToSelection
+            const scenePoint = eventPoint.scenePosition
+            const p = stage.mapFromItem(null, scenePoint.x, scenePoint.y)
+            if (!stage.contains(p) || root.overlayClips.length === 0) {
+                if (!additive)
+                    EditorState.clearSelection()
+                return
+            }
+            const c = root.overlayClips[0]
+            const canvasPoint = Qt.point(p.x * c.canvasWidth / Math.max(1, stage.width),
+                                         p.y * c.canvasHeight / Math.max(1, stage.height))
+            const doubleTap = tapCount === 2
+            const hit = EditorState.preview.selectCanvasClip(canvasPoint, root.viewport,
+                                                             additive, doubleTap)
+            if (hit.track < 0 || additive)
+                return
+            Haptics.select()
+            if (doubleTap && hit.kind === "text")
+                root.textEditRequested(hit.track, hit.clip)
+            else if (doubleTap && hit.kind === "subtitle")
+                root.subtitleWordRequested(hit.track, hit.clip, canvasPoint.x, canvasPoint.y)
         }
     }
 
@@ -671,11 +738,15 @@ ManipOverlay {
             onPointerMoved: (position) => root.pointerAt(position)
             onDragStarted: (byTouch) => {
                 const tool = EditorState.preview.gizmoTool
-                root.beginGesture("gizmo", byTouch ? DragSession.Touch : DragSession.Mouse,
-                                  tool === "move" ? qsTr("Move clip in 3D") : tool === "rotate" ? qsTr("Rotate clip in 3D")
-                                                                                              : qsTr("Scale clip"), null)
-                // A group keeps its selection; picking one member would collapse it.
-                if (box.kind !== "group")
+                const ofNode = box.kind === "sceneNode"
+                const text = box.kind === "light" ? (tool === "move" ? qsTr("Move light") : qsTr("Rotate light"))
+                    : tool === "move" ? (ofNode ? qsTr("Move node") : qsTr("Move clip in 3D"))
+                    : tool === "rotate" ? (ofNode ? qsTr("Rotate node") : qsTr("Rotate clip in 3D"))
+                                        : (ofNode ? qsTr("Scale node") : qsTr("Scale clip"))
+                root.beginGesture("gizmo", byTouch ? DragSession.Touch : DragSession.Mouse, text, null)
+                // A group keeps its selection; picking one member would collapse it. A node's clip is
+                // selected already.
+                if (box.kind !== "group" && !ofNode)
                     EditorState.selectClip(box.track, box.clip)
             }
             onDragFinished: root.endGesture()

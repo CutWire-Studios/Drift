@@ -134,6 +134,9 @@ Keep alpha: write the source alpha back unless the effect means to change covera
 "requires": "mask" reads the clip's masks instead of cutting the clip out with them: every pass gets
 float driftMask(vec2 uv) (1 inside the mask stack, 0 outside) and u_hasClipMask (0: the clip has no
 mask, driftMask is 0 everywhere). Pair it with Cut out subject for a person matte.
+"requires": "glyphIndex" (nextFeatures "requires:glyphIndex") is for text effects: every pass gets
+driftGlyphId/driftWordId/driftLineId(uv), driftGlyphOrder(uv) (0..1 in reading order) and driftGlyphSeed(uv);
+u_glyphCounts.w is 0 on a clip that is not text, where the helpers fall back to a left-to-right order.
 )";
 
 const char *const kGuideTime = R"(
@@ -226,15 +229,23 @@ isolated layer: u_currentTexture, canvas-sized, straight alpha, transparent outs
 source_texture takes only "index": 0.
 
 Contract: u_progress runs 0..1 in time order across the animation window (already eased) and
-u_direction is 0 for an in animation, 1 for an out animation. Write the shader once for both ends:
+u_direction is 0 for an in animation, 1 for an out animation, 2 for a loop. Write the shader once
+for both ends:
   float settled = mix(u_progress, 1.0 - u_progress, u_direction);
-settled is 0 when the clip is hidden or displaced and 1 when it rests, for in and out alike.
+settled is 0 when the clip is hidden or displaced and 1 when it rests, for in and out alike. In a loop
+u_progress is the phase of one cycle (0..1, repeating), so return to the same picture at 0 and 1.
 
 Determinism rule: output must be a pure function of (u_currentTexture, u_progress, u_direction,
 parameters). Never use u_time or u_frameIndex; derive noise from v_texCoord and u_progress.
 
-Optional manifest fields: "directions": ["in", "out"] (default both; list one to restrict) and
-"defaultDurationMs" (default 500).
+Optional manifest fields: "directions": any of "in", "out", "loop" (default ["in", "out"]); "loop" is
+for the Loop slot of a text clip, set with set_text_animation({which: "loop", preset: "anim:<id>"}) and
+listed by list_text_animations, and a package with only "loop" is not offered as a clip In/Out kind.
+"defaultDurationMs" (default 500; the length of an In/Out, the period of a Loop). "requires":
+"glyphIndex" (nextFeatures "requires:glyphIndex") gives every pass the glyph prelude of effects
+(driftGlyphId/WordId/LineId(uv), driftGlyphOrder(uv) 0..1 in reading order, driftGlyphSeed(uv),
+u_glyphCounts.w = 0 off text, where driftGlyphOrder falls back to uv.x) for per-glyph staggers on text.
+Text slots run these after the clip-level in/out, in the order In, Loop, Out.
 
 {"displayName": "Slide Pop", "category": "basic", "order": 900, "directions": ["in", "out"],
  "defaultDurationMs": 400,
@@ -464,20 +475,20 @@ QJsonObject importPackage(AppController *controller, const QJsonObject &args)
     if (!manager)
         return err("bad_args", QStringLiteral("Addon manager is only available in the running editor"));
 
-    const QVariantMap info = manager->inspectUserPackage(QUrl::fromLocalFile(path));
-    if (info.contains(QStringLiteral("error")))
-        return err("bad_package", info.value(QStringLiteral("error")).toString());
+    const AddonFileInfo info = manager->inspectUserPackage(QUrl::fromLocalFile(path));
+    if (!info.error.isEmpty())
+        return err("bad_package", info.error);
 
-    const QString addonKind = info.value(QStringLiteral("kind")).toString();
+    const QString addonKind = info.kind;
     const auto kind = forge::packageKindForAddon(addonKind);
     if (!kind)
         return err("bad_package", QStringLiteral("unsupported package kind %1").arg(addonKind));
 
-    const QString folder = info.value(QStringLiteral("folder")).toString();
+    const QString folder = info.folder;
     const QString destination = QDir(forge::userRoot(*kind)).filePath(folder);
     if (QFileInfo::exists(destination) && !args.value(QStringLiteral("overwrite")).toBool())
         return err("exists", QStringLiteral("%1 is already installed in My Effects; pass overwrite:true to replace it")
-                                 .arg(info.value(QStringLiteral("name")).toString()));
+                                 .arg(info.name));
 
     QString installError;
     QEventLoop loop;
@@ -503,7 +514,7 @@ QJsonObject importPackage(AppController *controller, const QJsonObject &args)
         id = QStringLiteral("user.") + folder;
     return ok({{QStringLiteral("ids"), QJsonArray{id}},
                {QStringLiteral("kind"), kind->name},
-               {QStringLiteral("name"), info.value(QStringLiteral("name")).toString()}});
+               {QStringLiteral("name"), info.name}});
 }
 
 } // namespace drift::mcp::authoring

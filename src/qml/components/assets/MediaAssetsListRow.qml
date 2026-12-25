@@ -60,7 +60,7 @@ Rectangle {
         && EditorState.bin.replacingAssetId === AssetLibrary.assetIdAt(assetIndex)
     readonly property bool selected: !isFolder && host.isAssetSelected(assetId)
     readonly property bool alreadyOnTimeline: {
-        void EditorState.tracksRevision
+        Reactive.dependsOn(EditorState.tracksRevision)
         return !root.isFolder && root.assetIndex >= 0
                && EditorState.clipCountForAsset(root.assetIndex) > 0
     }
@@ -118,6 +118,9 @@ Rectangle {
             kind: root.kind
             replaceBusy: root.replaceBusy
             showVfr: !root.isFolder && root.kind === "video" && host.vfrWarningOf(root.assetId)
+                     && !listThumbFrame.showDamaged
+            showDamaged: !root.isFolder && root.kind === "video" && host.damagedOf(root.assetId)
+            damageTip: listThumbFrame.showDamaged ? host.damageTipOf(root.assetId) : ""
             showMissing: !root.isFolder && host.missingOf(root.assetId)
         }
 
@@ -187,7 +190,7 @@ Rectangle {
             onActiveChanged: {
                 if (active) {
                     EditorState.draggingAssetIndex = assetIndex
-                    PlatformDrag.start({ "text/plain": assetIndex.toString() },
+                    PlatformDrag.start([{ key: "text/plain", value: assetIndex.toString() }],
                                        Qt.point(root.width / 2, root.height / 2))
                 } else {
                     Qt.callLater(function() {

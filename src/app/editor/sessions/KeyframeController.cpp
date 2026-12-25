@@ -54,7 +54,7 @@ PropRow scalarRow(const QString &prop, const QString &label, const QString &grou
     return row;
 }
 
-// Channel rules mirror effectToMap: a colour keys .r/.g/.b/.a, a vec2 .x/.y and a region .x/.y/.w/.h.
+// Channel rules mirror paramSpecToRow: a colour keys .r/.g/.b/.a, a vec2 .x/.y and a region .x/.y/.w/.h.
 PropRow specRow(const QString &prop, const drift::EffectParamSpec &spec, const QString &group,
                 const QString &groupLabel)
 {
@@ -95,7 +95,7 @@ KeyframeController::KeyframeController(AppController *app, QObject *parent)
 {
 }
 
-QVariantList KeyframeController::animatableProperties(int track, int clip) const
+QList<drift::KeyframePropEntry> KeyframeController::animatableProperties(int track, int clip) const
 {
     const drift::Project &project = m_app->m_project;
     if (track < 0 || track >= project.tracks().size())
@@ -125,7 +125,40 @@ QVariantList KeyframeController::animatableProperties(int track, int clip) const
              << scalarRow(QStringLiteral("anchorX"), tr("Point of Interest X"), group, groupLabel, -reach, reach, 0)
              << scalarRow(QStringLiteral("anchorY"), tr("Point of Interest Y"), group, groupLabel, -reach, reach, 0)
              << scalarRow(QStringLiteral("anchorZ"), tr("Point of Interest Z"), group, groupLabel, -reach, reach, 0)
-             << scalarRow(QStringLiteral("perspective"), tr("Zoom"), group, groupLabel, 200, 8000, 0);
+             << scalarRow(QStringLiteral("perspective"), tr("Zoom"), group, groupLabel, 200, 8000, 0)
+             << scalarRow(QStringLiteral("focusDistance"), tr("Focus Distance"), group, groupLabel,
+                          drift::kMinLensFocusDistance, reach, 0)
+             << scalarRow(QStringLiteral("fStop"), tr("F-Stop"), group, groupLabel, drift::kMinLensFStop,
+                          drift::kMaxLensFStop, 1)
+             << scalarRow(QStringLiteral("fogStart"), tr("Fog Start"), group, groupLabel, 0, reach, 0)
+             << scalarRow(QStringLiteral("fogDensity"), tr("Fog Density"), group, groupLabel, 0,
+                          drift::kMaxFogDensity, 2);
+    } else if (drift::isLightClip(target)) {
+        const QString group = QStringLiteral("light");
+        const QString groupLabel = tr("Light");
+        const double reach = std::max(project.width(), project.height()) * 4;
+        rows << scalarRow(QStringLiteral("positionX"), tr("Position X"), group, groupLabel, -reach, reach, 0)
+             << scalarRow(QStringLiteral("positionY"), tr("Position Y"), group, groupLabel, -reach, reach, 0)
+             << scalarRow(QStringLiteral("z"), tr("Position Z"), group, groupLabel, -reach, reach, 0)
+             << scalarRow(QStringLiteral("rotationX"), tr("Rotation X"), group, groupLabel, -180, 180, 1)
+             << scalarRow(QStringLiteral("rotationY"), tr("Rotation Y"), group, groupLabel, -180, 180, 1)
+             << scalarRow(QStringLiteral("rotation"), tr("Rotation Z"), group, groupLabel, -180, 180, 1)
+             << scalarRow(QStringLiteral("anchorX"), tr("Target X"), group, groupLabel, -reach, reach, 0)
+             << scalarRow(QStringLiteral("anchorY"), tr("Target Y"), group, groupLabel, -reach, reach, 0)
+             << scalarRow(QStringLiteral("anchorZ"), tr("Target Z"), group, groupLabel, -reach, reach, 0)
+             << scalarRow(QStringLiteral("lightIntensity"), tr("Intensity"), group, groupLabel, 0,
+                          drift::kMaxLightIntensity, 2)
+             << scalarRow(QStringLiteral("lightRange"), tr("Range"), group, groupLabel, 0, reach, 0)
+             << scalarRow(QStringLiteral("lightCone"), tr("Cone"), group, groupLabel, drift::kMinLightCone,
+                          drift::kMaxLightCone, 1)
+             << scalarRow(QStringLiteral("opacity"), tr("Opacity"), group, groupLabel, 0, 1, 2);
+    } else if (drift::isEnvironmentClip(target)) {
+        const QString group = QStringLiteral("environment");
+        const QString groupLabel = tr("Environment");
+        rows << scalarRow(QStringLiteral("lightIntensity"), tr("Intensity"), group, groupLabel, 0,
+                          drift::kMaxLightIntensity, 2)
+             << scalarRow(QStringLiteral("environmentRotation"), tr("Rotation"), group, groupLabel, 0, 0, 1)
+             << scalarRow(QStringLiteral("opacity"), tr("Opacity"), group, groupLabel, 0, 1, 2);
     } else     if (!audio) {
         const QString group = QStringLiteral("transform");
         const QString groupLabel = tr("Transform");
@@ -135,10 +168,11 @@ QVariantList KeyframeController::animatableProperties(int track, int clip) const
              << scalarRow(QStringLiteral("positionY"), tr("Position Y"), group, groupLabel, -h, 2 * h, 0)
              << scalarRow(QStringLiteral("scaleX"), tr("Scale X"), group, groupLabel, -10, 10, 3)
              << scalarRow(QStringLiteral("scaleY"), tr("Scale Y"), group, groupLabel, -10, 10, 3)
+             // Unbounded: a spin keys whole turns (0 to 1080 is three).
              << scalarRow(QStringLiteral("rotation"), target.layer3d ? tr("Rotation Z") : tr("Rotation"), group,
-                          groupLabel, -180, 180, 1)
-             << scalarRow(QStringLiteral("rotationX"), tr("Rotation X"), group, groupLabel, -180, 180, 1)
-             << scalarRow(QStringLiteral("rotationY"), tr("Rotation Y"), group, groupLabel, -180, 180, 1)
+                          groupLabel, 0, 0, 1)
+             << scalarRow(QStringLiteral("rotationX"), tr("Rotation X"), group, groupLabel, 0, 0, 1)
+             << scalarRow(QStringLiteral("rotationY"), tr("Rotation Y"), group, groupLabel, 0, 0, 1)
              << scalarRow(QStringLiteral("z"), tr("Position Z"), group, groupLabel, -1500, 4000, 0)
              << scalarRow(QStringLiteral("anchorX"), tr("Anchor X"), group, groupLabel, -w, 2 * w, 0)
              << scalarRow(QStringLiteral("anchorY"), tr("Anchor Y"), group, groupLabel, -h, 2 * h, 0)
@@ -169,7 +203,7 @@ QVariantList KeyframeController::animatableProperties(int track, int clip) const
                 }
             }
         }
-        if (const drift::Clip *host = m_app->effectHostClip(track, clip, drift::AdjustmentKind::Mask)) {
+        if (m_app->effectHostClip(track, clip, drift::AdjustmentKind::Mask)) {
             const QStringList labels = {tr("Center X"), tr("Center Y"), tr("Width"),
                                         tr("Height"), tr("Rotation"), tr("Feather"), tr("Roundness")};
             const QStringList &keys = drift::maskKeyframeProperties();
@@ -257,41 +291,41 @@ QVariantList KeyframeController::animatableProperties(int track, int clip) const
     }
 
     const QStringList animatedNow = m_app->clipAnimatedProperties(track, clip);
-    QVariantList out;
+    QList<drift::KeyframePropEntry> out;
     out.reserve(rows.size());
     for (const PropRow &row : rows) {
         const QString &keyProp = row.tracks.first();
         const bool animated = std::any_of(row.tracks.cbegin(), row.tracks.cend(),
                                           [&animatedNow](const QString &t) { return animatedNow.contains(t); });
-        out.append(QVariantMap{
-            {QStringLiteral("prop"), row.prop},
-            {QStringLiteral("label"), row.label},
-            {QStringLiteral("group"), row.group},
-            {QStringLiteral("groupLabel"), row.groupLabel},
-            {QStringLiteral("kind"), row.kind},
-            {QStringLiteral("tracks"), row.tracks},
-            {QStringLiteral("keyProp"), keyProp},
-            {QStringLiteral("min"), row.min},
-            {QStringLiteral("max"), row.max},
-            {QStringLiteral("hasRange"), row.max > row.min},
-            {QStringLiteral("decimals"), row.decimals},
-            {QStringLiteral("step"), row.step},
-            {QStringLiteral("base"), m_app->propertyBaseValue(track, clip, keyProp, 0.0)},
-            {QStringLiteral("animated"), animated},
-            {QStringLiteral("enabled"), m_app->clipPropertyKeyframesEnabled(track, clip, keyProp)},
+        out.append(drift::KeyframePropEntry{
+            .prop = row.prop,
+            .label = row.label,
+            .group = row.group,
+            .groupLabel = row.groupLabel,
+            .kind = row.kind,
+            .tracks = row.tracks,
+            .keyProp = keyProp,
+            .min = row.min,
+            .max = row.max,
+            .hasRange = row.max > row.min,
+            .decimals = row.decimals,
+            .step = row.step,
+            .base = m_app->propertyBaseValue(track, clip, keyProp, 0.0),
+            .animated = animated,
+            .enabled = m_app->clipPropertyKeyframesEnabled(track, clip, keyProp),
         });
     }
     return out;
 }
 
-QVariantList KeyframeController::keysFor(int track, int clip, const QString &prop) const
+QList<drift::KeyframePointView> KeyframeController::keysFor(int track, int clip, const QString &prop) const
 {
     return m_app->clipKeyframes(track, clip, prop);
 }
 
-QVariantList KeyframeController::keysAt(int track, int clip, double seconds) const
+QList<drift::KeyframeRef> KeyframeController::keysAt(int track, int clip, double seconds) const
 {
-    QVariantList out;
+    QList<drift::KeyframeRef> out;
     for (const QString &prop : m_app->clipAnimatedProperties(track, clip)) {
         KeyTarget target;
         if (!resolveKey(track, clip, prop, seconds, &target))
@@ -304,15 +338,129 @@ QVariantList KeyframeController::keysAt(int track, int clip, double seconds) con
     return out;
 }
 
+QList<double> KeyframeController::keyTimes(int track, int clip, const QStringList &props) const
+{
+    QList<double> times;
+    for (const QString &prop : props) {
+        for (const drift::KeyframePointView &k : keysFor(track, clip, prop))
+            times.append(k.seconds);
+    }
+    return times;
+}
+
+double KeyframeController::prevKeyTime(int track, int clip, const QStringList &props, double seconds) const
+{
+    return KeyframeRows::prevKeyTime(keyTimes(track, clip, props), seconds);
+}
+
+double KeyframeController::nextKeyTime(int track, int clip, const QStringList &props, double seconds) const
+{
+    return KeyframeRows::nextKeyTime(keyTimes(track, clip, props), seconds);
+}
+
+QList<QPair<int, int>> KeyframeController::selectedClips() const
+{
+    QList<QPair<int, int>> clips = m_app->m_selection;
+    if (clips.isEmpty())
+        clips.append(qMakePair(m_app->m_selectedTrack, m_app->m_selectedClip));
+    clips.erase(std::remove_if(clips.begin(), clips.end(),
+                               [this](const QPair<int, int> &c) { return !m_app->isValidClipIndex(c.first, c.second); }),
+                clips.end());
+    return clips;
+}
+
+double KeyframeController::adjacentKeyTime(int track, int clip, bool forward) const
+{
+    if (!m_app->isValidClipIndex(track, clip))
+        return -1;
+    const QList<double> times = keyTimes(track, clip, m_app->clipAnimatedProperties(track, clip));
+    const double playhead = m_app->playheadSeconds();
+    return forward ? KeyframeRows::nextKeyTime(times, playhead) : KeyframeRows::prevKeyTime(times, playhead);
+}
+
+bool KeyframeController::goToAdjacentKey(bool forward)
+{
+    double best = -1;
+    for (const QPair<int, int> &c : selectedClips()) {
+        const double t = adjacentKeyTime(c.first, c.second, forward);
+        if (t < 0)
+            continue;
+        if (best < 0 || (forward ? t < best : t > best))
+            best = t;
+    }
+    if (best < 0)
+        return false;
+    m_app->setPlayheadSeconds(best);
+    emit m_app->playheadJumped();
+    return true;
+}
+
+void KeyframeController::setPropertyHover(bool hovered, int track, int clip, const QStringList &props)
+{
+    if (hovered) {
+        m_hoverTrack = track;
+        m_hoverClip = clip;
+        m_hoverProps = props;
+    } else if (m_hoverTrack == track && m_hoverClip == clip && m_hoverProps == props) {
+        // Only the row that set the hover may clear it: when the pointer crosses from one row to
+        // the next, the new row's enter can arrive before the old row's leave.
+        m_hoverTrack = m_hoverClip = -1;
+        m_hoverProps.clear();
+    }
+}
+
+QList<KeyframeController::KeyTargetSet> KeyframeController::hotkeyTargets() const
+{
+    if (m_hoverTrack == m_app->m_selectedTrack && m_hoverClip == m_app->m_selectedClip
+        && !m_hoverProps.isEmpty() && m_app->isValidClipIndex(m_hoverTrack, m_hoverClip))
+        return {{m_hoverTrack, m_hoverClip, m_hoverProps}};
+
+    QList<KeyTargetSet> out;
+    for (const QPair<int, int> &c : selectedClips()) {
+        const QStringList props = transformKeyProps(c.first, c.second);
+        if (!props.isEmpty())
+            out.append({c.first, c.second, props});
+    }
+    return out;
+}
+
+bool KeyframeController::insertKeysAtPlayhead()
+{
+    const double seconds = m_app->playheadSeconds();
+    const drift::Project before = m_app->m_project;
+    bool any = false;
+    for (const KeyTargetSet &t : hotkeyTargets())
+        any = applyAddKeys(t.track, t.clip, t.props, seconds) || any;
+    if (!any)
+        return false;
+    m_app->pushProjectEdit(before, tr("Add keyframes"));
+    m_app->finishEdit(tr("Keyframes added"));
+    return true;
+}
+
+bool KeyframeController::deleteKeysAtPlayhead()
+{
+    const double seconds = m_app->playheadSeconds();
+    const drift::Project before = m_app->m_project;
+    bool any = false;
+    for (const KeyTargetSet &t : hotkeyTargets())
+        any = applyRemoveKeys(t.track, t.clip, t.props, seconds) || any;
+    if (!any)
+        return false;
+    m_app->pushProjectEdit(before, tr("Remove keyframes"));
+    m_app->finishEdit(tr("Keyframes removed"));
+    return true;
+}
+
 bool KeyframeController::snapEnabled() const
 {
     return m_app->snapEnabled();
 }
 
-void KeyframeController::previewScale(int track, int clip, const QVariantMap &start, double scale)
+void KeyframeController::previewScale(int track, int clip, const drift::KeyframeScale &start, double scale)
 {
-    const double startX = start.value(QStringLiteral("scaleX"), 1.0).toDouble();
-    const double startY = start.value(QStringLiteral("scaleY"), startX).toDouble();
+    const double startX = start.scaleX;
+    const double startY = start.scaleY;
     if (startX == 0.0 || !m_app->isValidClipIndex(track, clip))
         return;
     m_app->previewSetClipScale(track, clip, scale, scale * startY / startX);
@@ -331,7 +479,7 @@ bool KeyframeController::resolveKey(int track, int clip, const QString &prop, do
     if (!kt)
         return false;
     const drift::TimeUs at = kt->nearestKeyframe(drift::secondsToUs(seconds) - host.timelineStart,
-                                                 AppController::keyframeToleranceUs());
+                                                 drift::kKeyframeToleranceUs);
     if (at < 0)
         return false;
     *out = KeyTarget{prop, hostTrack, hostClip, at, 0.0};
@@ -368,7 +516,7 @@ QList<KeyframeController::KeyTarget> KeyframeController::expandLinked(const QLis
         const drift::KeyframeTrack<double> *kt = m_app->propKeyframeTrack(host, mirror.prop);
         if (!kt)
             continue;
-        mirror.rel = kt->nearestKeyframe(key.rel, AppController::keyframeToleranceUs());
+        mirror.rel = kt->nearestKeyframe(key.rel, drift::kKeyframeToleranceUs);
         if (mirror.rel >= 0 && !contains(out, mirror))
             out.append(mirror);
     }
@@ -400,7 +548,7 @@ double KeyframeController::shownValue(int track, int clip, const QString &prop, 
     if (m_app->isValidClipIndex(hostTrack, hostClip)) {
         const drift::Clip &host = m_app->m_project.tracks().at(hostTrack).clips.at(hostClip);
         const drift::KeyframeTrack<double> *kt = m_app->propKeyframeTrack(host, prop);
-        if (kt && !kt->isEmpty() && !kt->enabled())
+        if (kt && kt->isAnimated() && !kt->enabled())
             return kt->keyframes().first().value;
     }
     return m_app->propertyValueAt(track, clip, prop, seconds, 0.0);
@@ -420,11 +568,10 @@ bool KeyframeController::eraseKeys(const QList<KeyTarget> &keys)
     return any;
 }
 
-void KeyframeController::addKeysAt(int track, int clip, const QStringList &props, double seconds)
+bool KeyframeController::applyAddKeys(int track, int clip, const QStringList &props, double seconds)
 {
     if (!m_app->isValidClipIndex(track, clip))
-        return;
-    const drift::Project before = m_app->m_project;
+        return false;
 
     QStringList targets = props;
     targets = mirrorLinkedProps(targets);
@@ -449,51 +596,89 @@ void KeyframeController::addKeysAt(int track, int clip, const QStringList &props
             0, drift::secondsToUs(seconds) - host.timelineStart, host.timelineDuration);
         // A key already there keeps its tangents and its value, so it is not touched at all.
         const drift::KeyframeTrack<double> *kt = m_app->propKeyframeTrack(host, prop);
-        if (kt && kt->nearestKeyframe(rel, AppController::keyframeWriteSnapUs()) >= 0)
+        if (kt && kt->nearestKeyframe(rel, drift::kKeyframeToleranceUs) >= 0)
             continue;
         writes.append(Write{prop, hostTrack, hostClip, rel, shownValue(track, clip, prop, seconds)});
     }
     if (writes.isEmpty())
-        return;
+        return false;
 
     for (const Write &write : writes) {
         drift::Clip &host = m_app->m_project.tracks()[write.track].clips[write.clip];
-        m_app->writeClipProp(host, write.prop, write.rel, write.value, /*autoKey=*/false, /*force=*/true);
+        m_app->writeClipProp(host, write.prop, write.rel, write.value, drift::KeyWrite::Explicit, false);
     }
-    m_app->pushProjectEdit(before, tr("Add keyframes"));
-    m_app->finishEdit(tr("Keyframes added"));
+    return true;
 }
 
-void KeyframeController::removeKeysAt(int track, int clip, const QStringList &props, double seconds)
+bool KeyframeController::addKeysAt(int track, int clip, const QStringList &props, double seconds)
 {
     if (!m_app->isValidClipIndex(track, clip))
-        return;
+        return false;
     const drift::Project before = m_app->m_project;
+    if (!applyAddKeys(track, clip, props, seconds))
+        return false;
+    m_app->pushProjectEdit(before, tr("Add keyframes"));
+    m_app->finishEdit(tr("Keyframes added"));
+    return true;
+}
 
+bool KeyframeController::applyRemoveKeys(int track, int clip, const QStringList &props, double seconds)
+{
+    if (!m_app->isValidClipIndex(track, clip))
+        return false;
     QList<KeyTarget> hits;
     for (const QString &prop : mirrorLinkedProps(props)) {
         KeyTarget key;
         if (resolveKey(track, clip, prop, seconds, &key))
             hits.append(key);
     }
-    if (!eraseKeys(hits))
-        return;
-    m_app->pushProjectEdit(before, tr("Remove keyframes"));
-    m_app->finishEdit(tr("Keyframes removed"));
+    return eraseKeys(hits);
 }
 
-void KeyframeController::removeKeys(int track, int clip, const QVariantList &keys)
+bool KeyframeController::removeKeysAt(int track, int clip, const QStringList &props, double seconds)
+{
+    if (!m_app->isValidClipIndex(track, clip))
+        return false;
+    const drift::Project before = m_app->m_project;
+    if (!applyRemoveKeys(track, clip, props, seconds))
+        return false;
+    m_app->pushProjectEdit(before, tr("Remove keyframes"));
+    m_app->finishEdit(tr("Keyframes removed"));
+    return true;
+}
+
+QStringList KeyframeController::transformKeyProps(int track, int clip) const
+{
+    static const QStringList transform = {QStringLiteral("positionX"), QStringLiteral("positionY"),
+                                          QStringLiteral("scaleX"), QStringLiteral("scaleY"),
+                                          QStringLiteral("rotation")};
+    QStringList props;
+    for (const drift::KeyframePropEntry &entry : animatableProperties(track, clip)) {
+        if (transform.contains(entry.prop))
+            props.append(entry.prop);
+    }
+    return props;
+}
+
+QStringList KeyframeController::keyableProps(int track, int clip) const
+{
+    QStringList props = m_app->clipAnimatedProperties(track, clip);
+    for (const drift::KeyframePropEntry &entry : animatableProperties(track, clip))
+        props << entry.prop << entry.tracks;
+    props.removeDuplicates();
+    return props;
+}
+
+void KeyframeController::removeKeys(int track, int clip, const QList<drift::KeyframeRef> &keys)
 {
     if (!m_app->isValidClipIndex(track, clip))
         return;
     const drift::Project before = m_app->m_project;
 
     QList<KeyTarget> hits;
-    for (const QVariant &ref : keys) {
-        const QVariantMap map = ref.toMap();
+    for (const drift::KeyframeRef &ref : keys) {
         KeyTarget key;
-        if (resolveKey(track, clip, map.value(QStringLiteral("prop")).toString(),
-                       map.value(QStringLiteral("seconds")).toDouble(), &key))
+        if (resolveKey(track, clip, ref.prop, ref.seconds, &key))
             hits.append(key);
     }
     if (!eraseKeys(expandLinked(hits)))
@@ -525,15 +710,15 @@ void KeyframeController::clearProperties(int track, int clip, const QStringList 
             continue;
         const drift::Clip &host = m_app->m_project.tracks().at(hostTrack).clips.at(hostClip);
         const drift::KeyframeTrack<double> *kt = m_app->propKeyframeTrack(host, prop);
-        if (!kt || kt->isEmpty())
+        if (!kt || !kt->isAnimated())
             continue;
         clears.append(Clear{prop, hostTrack, hostClip, shownValue(track, clip, prop, playhead)});
     }
     if (clears.isEmpty())
         return;
 
-    // Emptying the track and then writing without auto-key lands the value on the property's static
-    // home: the single key at 0 for a transform, the param field for an effect.
+    // Emptying the track and then editing with record off lands the value on the property's static
+    // home: the track's static value for a transform, the param field for an effect.
     for (const Clear &c : clears) {
         drift::Clip &host = m_app->m_project.tracks()[c.track].clips[c.clip];
         drift::KeyframeTrack<double> *kt = m_app->propKeyframeTrack(host, c.prop, /*create=*/false);
@@ -541,30 +726,27 @@ void KeyframeController::clearProperties(int track, int clip, const QStringList 
         for (drift::TimeUs time : times)
             kt->removeKeyframe(time);
         kt->setEnabled(true);
-        m_app->writeClipProp(host, c.prop, 0, c.value, /*autoKey=*/false, /*force=*/false);
+        m_app->writeClipProp(host, c.prop, 0, c.value, drift::KeyWrite::Edit, /*record=*/false);
     }
     m_app->pushProjectEdit(before, tr("Clear keyframes"));
     m_app->finishEdit(tr("Keyframes cleared"));
 }
 
-QVariantMap KeyframeController::keyRef(const KeyTarget &key, drift::TimeUs rel) const
+drift::KeyframeRef KeyframeController::keyRef(const KeyTarget &key, drift::TimeUs rel) const
 {
     const drift::Clip &host = m_app->m_project.tracks().at(key.track).clips.at(key.clip);
-    return QVariantMap{{QStringLiteral("prop"), key.prop},
-                       {QStringLiteral("seconds"), drift::usToSeconds(host.timelineStart + rel)}};
+    return drift::KeyframeRef{key.prop, drift::usToSeconds(host.timelineStart + rel)};
 }
 
 QList<KeyframeController::KeyTarget> KeyframeController::resolveKeys(int track, int clip,
-                                                                     const QVariantList &keys) const
+                                                                     const QList<drift::KeyframeRef> &keys) const
 {
     QList<KeyTarget> own;
-    for (const QVariant &ref : keys) {
-        const QVariantMap map = ref.toMap();
+    for (const drift::KeyframeRef &ref : keys) {
         KeyTarget key;
-        if (!resolveKey(track, clip, map.value(QStringLiteral("prop")).toString(),
-                        map.value(QStringLiteral("seconds")).toDouble(), &key))
+        if (!resolveKey(track, clip, ref.prop, ref.seconds, &key))
             continue;
-        key.dv = map.value(QStringLiteral("dv")).toDouble();
+        key.dv = ref.dv;
         own.append(key);
     }
     return own;
@@ -572,11 +754,11 @@ QList<KeyframeController::KeyTarget> KeyframeController::resolveKeys(int track, 
 
 // Puts each affected track back to its pre-drag state, so every preview call starts from the press.
 // A key moved over another one and back must not lose the other.
-void KeyframeController::restorePreviewTracks(int track, int clip, const QVariantList &keys)
+void KeyframeController::restorePreviewTracks(int track, int clip, const QList<drift::KeyframeRef> &keys)
 {
     const drift::Project &original = m_app->m_previewDragBefore;
-    for (const QVariant &ref : keys) {
-        const QString prop = ref.toMap().value(QStringLiteral("prop")).toString();
+    for (const drift::KeyframeRef &ref : keys) {
+        const QString prop = ref.prop;
         for (const QString &name : mirrorLinkedProps({prop})) {
             int hostTrack = track;
             int hostClip = clip;
@@ -610,7 +792,7 @@ void KeyframeController::relocate(const QList<Moved> &moved)
 
 // Shared by moveKeys and previewMoveKeys. Reads the keys as they are in the project, so a preview
 // caller restores its tracks first.
-QVariantList KeyframeController::applyMove(const QList<KeyTarget> &own, double dtSeconds, bool *changed)
+QList<drift::KeyframeRef> KeyframeController::applyMove(const QList<KeyTarget> &own, double dtSeconds, bool *changed)
 {
     // Keys outside their clip are left where they are and do not limit the move.
     QList<KeyTarget> moving;
@@ -639,8 +821,8 @@ QVariantList KeyframeController::applyMove(const QList<KeyTarget> &own, double d
         moved.append(Moved{key, key.rel + dt, copy});
     }
 
-    QVariantList refs;
-    QVariantList collisions;
+    QList<drift::KeyframeRef> refs;
+    QList<drift::KeyframeRef> collisions;
     for (const Moved &m : moved) {
         refs.append(keyRef(m.from, m.to));
         if (m.to == m.from.rel)
@@ -660,7 +842,7 @@ QVariantList KeyframeController::applyMove(const QList<KeyTarget> &own, double d
     return refs;
 }
 
-void KeyframeController::setCollisions(const QVariantList &collisions)
+void KeyframeController::setCollisions(const QList<drift::KeyframeRef> &collisions)
 {
     if (m_collisions == collisions)
         return;
@@ -676,19 +858,15 @@ void KeyframeController::clearCollisions()
 bool KeyframeController::collides(const QString &prop, double seconds) const
 {
     const qint64 us = qRound64(seconds * 1e6);
-    return std::any_of(m_collisions.cbegin(), m_collisions.cend(), [&](const QVariant &c) {
-        const QVariantMap cm = c.toMap();
-        return cm.value(QStringLiteral("prop")).toString() == prop
-               && qRound64(cm.value(QStringLiteral("seconds")).toDouble() * 1e6) == us;
+    return std::any_of(m_collisions.cbegin(), m_collisions.cend(), [&](const drift::KeyframeRef &c) {
+        return c.prop == prop && qRound64(c.seconds * 1e6) == us;
     });
 }
 
-bool KeyframeController::collidesWith(const QVariantList &refs) const
+bool KeyframeController::collidesWith(const QList<drift::KeyframeRef> &refs) const
 {
-    return std::any_of(refs.cbegin(), refs.cend(), [this](const QVariant &r) {
-        const QVariantMap rm = r.toMap();
-        return collides(rm.value(QStringLiteral("prop")).toString(), rm.value(QStringLiteral("seconds")).toDouble());
-    });
+    return std::any_of(refs.cbegin(), refs.cend(),
+                       [this](const drift::KeyframeRef &r) { return collides(r.prop, r.seconds); });
 }
 
 double KeyframeController::baseValue(int track, int clip, const QString &prop) const
@@ -696,19 +874,19 @@ double KeyframeController::baseValue(int track, int clip, const QString &prop) c
     return m_app->propertyBaseValue(track, clip, prop, 0.0);
 }
 
-QVariantMap KeyframeController::curveRange(const QString &prop, const QVariantList &points, double base, bool hasRange,
-                                           double min, double max) const
+drift::KeyframeRange KeyframeController::curveRange(const QString &prop, const QList<drift::KeyframePointView> &points,
+                                             double base, bool hasRange, double min, double max) const
 {
     QList<KeyframeCurves::Point> pts;
-    for (const QVariant &p : points)
-        pts.append(KeyframeCurves::pointFromMap(p.toMap()));
+    for (const drift::KeyframePointView &p : points)
+        pts.append(KeyframeCurves::pointFromView(p));
     const KeyframeCurves::Range range = KeyframeCurves::valueRange(prop, pts, base, hasRange, min, max);
-    return {{QStringLiteral("min"), range.min}, {QStringLiteral("max"), range.max}};
+    return {range.min, range.max};
 }
 
 // Shared by previewStretchKeys. A factor that would merge two selected keys is refused, leaving the
 // tracks at the press state, so the drag does not hand over a key that the next move cannot restore.
-QVariantList KeyframeController::applyStretch(const QList<KeyTarget> &own, double pivotSeconds, double factor)
+QList<drift::KeyframeRef> KeyframeController::applyStretch(const QList<KeyTarget> &own, double pivotSeconds, double factor)
 {
     const double scale = qMax(factor, 0.05);
 
@@ -738,7 +916,7 @@ QVariantList KeyframeController::applyStretch(const QList<KeyTarget> &own, doubl
         }
     }
 
-    QVariantList refs;
+    QList<drift::KeyframeRef> refs;
     if (collides) {
         for (const Moved &m : moved)
             refs.append(keyRef(m.from, m.from.rel));
@@ -750,7 +928,7 @@ QVariantList KeyframeController::applyStretch(const QList<KeyTarget> &own, doubl
     return refs;
 }
 
-double KeyframeController::snapKeyTime(double seconds, double pxPerSecond, const QVariantList &otherKeyTimes,
+double KeyframeController::snapKeyTime(double seconds, double pxPerSecond, const QList<double> &otherKeyTimes,
                                        bool snap) const
 {
     const double fps = std::max(1, m_app->m_project.fps());
@@ -768,12 +946,12 @@ double KeyframeController::snapKeyTime(double seconds, double pxPerSecond, const
         }
     };
     consider(drift::usToSeconds(m_app->m_playheadUs));
-    for (const QVariant &t : otherKeyTimes)
-        consider(t.toDouble());
+    for (double t : otherKeyTimes)
+        consider(t);
     return best;
 }
 
-double KeyframeController::gestureTime(double seconds, double pxPerSecond, const QVariantList &otherKeyTimes,
+double KeyframeController::gestureTime(double seconds, double pxPerSecond, const QList<double> &otherKeyTimes,
                                        bool suspend, bool timeline) const
 {
     const bool snap = snapEnabled() && !suspend;
@@ -796,15 +974,15 @@ void KeyframeController::previewTangents(int track, int clip, const QString &pro
     m_app->previewSetKeyframeTangents(track, clip, prop, seconds, inDx, inDy, outDx, outDy, corner);
 }
 
-static QStringList propsOf(const QVariantList &keys)
+static QStringList propsOf(const QList<drift::KeyframeRef> &keys)
 {
     QStringList props;
-    for (const QVariant &ref : keys)
-        props.append(ref.toMap().value(QStringLiteral("prop")).toString());
+    for (const drift::KeyframeRef &ref : keys)
+        props.append(ref.prop);
     return props;
 }
 
-QVariantList KeyframeController::previewMoveKeys(int track, int clip, const QVariantList &keys,
+QList<drift::KeyframeRef> KeyframeController::previewMoveKeys(int track, int clip, const QList<drift::KeyframeRef> &keys,
                                                  double dtSeconds)
 {
     if (!m_app->isValidClipIndex(track, clip))
@@ -813,12 +991,12 @@ QVariantList KeyframeController::previewMoveKeys(int track, int clip, const QVar
         m_app->beginPreviewDrag(tr("Move keyframes"));
     restorePreviewTracks(track, clip, keys);
     bool changed = false;
-    const QVariantList refs = applyMove(resolveKeys(track, clip, keys), dtSeconds, &changed);
+    const QList<drift::KeyframeRef> refs = applyMove(resolveKeys(track, clip, keys), dtSeconds, &changed);
     m_app->emitPreviewEdit(track, clip, mirrorLinkedProps(propsOf(keys)));
     return refs;
 }
 
-QVariantList KeyframeController::moveKeys(int track, int clip, const QVariantList &keys,
+QList<drift::KeyframeRef> KeyframeController::moveKeys(int track, int clip, const QList<drift::KeyframeRef> &keys,
                                           double dtSeconds)
 {
     if (!m_app->isValidClipIndex(track, clip))
@@ -826,7 +1004,7 @@ QVariantList KeyframeController::moveKeys(int track, int clip, const QVariantLis
     const drift::Project before = m_app->m_project;
 
     bool changed = false;
-    const QVariantList refs = applyMove(resolveKeys(track, clip, keys), dtSeconds, &changed);
+    const QList<drift::KeyframeRef> refs = applyMove(resolveKeys(track, clip, keys), dtSeconds, &changed);
     if (changed) {
         m_app->pushProjectEdit(before, tr("Move keyframes"));
         m_app->finishEdit(tr("Keyframes moved"));
@@ -835,7 +1013,7 @@ QVariantList KeyframeController::moveKeys(int track, int clip, const QVariantLis
     return refs;
 }
 
-QVariantList KeyframeController::previewStretchKeys(int track, int clip, const QVariantList &keys,
+QList<drift::KeyframeRef> KeyframeController::previewStretchKeys(int track, int clip, const QList<drift::KeyframeRef> &keys,
                                                     double pivotSeconds, double factor)
 {
     if (!m_app->isValidClipIndex(track, clip))
@@ -843,21 +1021,19 @@ QVariantList KeyframeController::previewStretchKeys(int track, int clip, const Q
     if (!m_app->previewDragActive())
         m_app->beginPreviewDrag(tr("Stretch keyframes"));
     restorePreviewTracks(track, clip, keys);
-    const QVariantList refs = applyStretch(resolveKeys(track, clip, keys), pivotSeconds, factor);
+    const QList<drift::KeyframeRef> refs = applyStretch(resolveKeys(track, clip, keys), pivotSeconds, factor);
     m_app->emitPreviewEdit(track, clip, mirrorLinkedProps(propsOf(keys)));
     return refs;
 }
 
-void KeyframeController::setSegmentsEasing(int track, int clip, const QVariantList &keys,
-                                           const QVariantMap &spec)
+void KeyframeController::setSegmentsEasing(int track, int clip, const QList<drift::KeyframeRef> &keys,
+                                           const drift::EasingSpecView &spec)
 {
     const drift::Project before = m_app->m_project;
-    const drift::EasingSpec easing = AppController::easingSpecFromMap(spec);
+    const drift::EasingSpec easing = drift::easingSpecFromView(spec);
     bool any = false;
-    for (const QVariant &ref : keys) {
-        const QVariantMap map = ref.toMap();
-        any = m_app->shapeKeyframeSegments(track, clip, map.value(QStringLiteral("prop")).toString(),
-                                           map.value(QStringLiteral("seconds")).toDouble(), easing,
+    for (const drift::KeyframeRef &ref : keys) {
+        any = m_app->shapeKeyframeSegments(track, clip, ref.prop, ref.seconds, easing,
                                            /*allSegments=*/false)
               || any;
     }
@@ -867,7 +1043,7 @@ void KeyframeController::setSegmentsEasing(int track, int clip, const QVariantLi
     m_app->finishEdit(tr("Easing set"));
 }
 
-int KeyframeController::copyKeys(int track, int clip, const QVariantList &keys)
+int KeyframeController::copyKeys(int track, int clip, const QList<drift::KeyframeRef> &keys)
 {
     const QList<KeyTarget> hits = resolveKeys(track, clip, keys);
 
@@ -904,15 +1080,15 @@ int KeyframeController::copyKeys(int track, int clip, const QVariantList &keys)
     return m_clipboard.size();
 }
 
-QVariantList KeyframeController::pasteKeys(int track, int clip, double atSeconds)
+QList<drift::KeyframeRef> KeyframeController::pasteKeys(int track, int clip, double atSeconds)
 {
     if (m_clipboard.isEmpty() || !m_app->isValidClipIndex(track, clip))
         return {};
     const drift::Project before = m_app->m_project;
 
     QSet<QString> offered;
-    for (const QVariant &row : animatableProperties(track, clip)) {
-        for (const QString &name : row.toMap().value(QStringLiteral("tracks")).toStringList())
+    for (const drift::KeyframePropEntry &row : animatableProperties(track, clip)) {
+        for (const QString &name : row.tracks)
             offered.insert(name);
     }
 
@@ -942,7 +1118,7 @@ QVariantList KeyframeController::pasteKeys(int track, int clip, double atSeconds
     };
 
     const drift::TimeUs base = drift::secondsToUs(atSeconds);
-    QVariantList pasted;
+    QList<drift::KeyframeRef> pasted;
     int skipped = 0;
     for (const ClipKey &entry : m_clipboard) {
         QString prop;
@@ -968,12 +1144,11 @@ QVariantList KeyframeController::pasteKeys(int track, int clip, double atSeconds
             ++skipped;
             continue;
         }
-        const drift::TimeUs existing = kt->nearestKeyframe(rel, AppController::keyframeWriteSnapUs());
+        const drift::TimeUs existing = kt->nearestKeyframe(rel, drift::kKeyframeToleranceUs);
         const drift::TimeUs time = existing >= 0 ? existing : rel;
         kt->setEnabled(true);
         kt->setKeyframe(time, entry.key);
-        pasted.append(QVariantMap{{QStringLiteral("prop"), prop},
-                                  {QStringLiteral("seconds"), drift::usToSeconds(host.timelineStart + time)}});
+        pasted.append(drift::KeyframeRef{prop, drift::usToSeconds(host.timelineStart + time)});
     }
 
     if (!pasted.isEmpty()) {

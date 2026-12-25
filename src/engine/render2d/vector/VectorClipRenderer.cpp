@@ -117,7 +117,9 @@ struct SvgOverrides
 SkSVGProperty<SkSVGPaint, true> svgPaintFor(const QColor &c)
 {
     return SkSVGProperty<SkSVGPaint, true>(
-        SkSVGPaint(SkSVGColor(SkColorSetARGB(c.alpha(), c.red(), c.green(), c.blue()))));
+        SkSVGPaint(SkSVGColor(SkColorSetARGB(static_cast<unsigned int>(c.alpha()),
+                                             static_cast<unsigned int>(c.red()), static_cast<unsigned int>(c.green()),
+                                             static_cast<unsigned int>(c.blue())))));
 }
 
 // Writes one element's overrides onto its node. The whole-document colours only replace a paint
@@ -249,7 +251,10 @@ private:
             const VectorSlotValue &v = it.value();
             switch (v.type) {
             case VectorSlotValue::Type::Color:
-                manager.setColorSlot(id, SkColorSetARGB(v.color.alpha(), v.color.red(), v.color.green(), v.color.blue()));
+                manager.setColorSlot(id, SkColorSetARGB(static_cast<unsigned int>(v.color.alpha()),
+                                                        static_cast<unsigned int>(v.color.red()),
+                                                        static_cast<unsigned int>(v.color.green()),
+                                                        static_cast<unsigned int>(v.color.blue())));
                 break;
             case VectorSlotValue::Type::Scalar:
                 manager.setScalarSlot(id, float(v.scalar));
@@ -455,7 +460,8 @@ QImage renderThumbnail(const VectorSource &source, const QSize &size, double atF
     request.source.startOffsetUs = 0;
     request.size = size;
     if (std::shared_ptr<Document> doc = documentCache().get(source))
-        request.animUs = static_cast<TimeUs>(secondsToUs(doc->durationSec) * qBound(0.0, atFraction, 1.0));
+        request.animUs = static_cast<TimeUs>(static_cast<double>(secondsToUs(doc->durationSec))
+                                             * qBound(0.0, atFraction, 1.0));
     return renderToImage(request);
 }
 

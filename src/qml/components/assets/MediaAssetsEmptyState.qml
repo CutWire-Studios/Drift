@@ -17,7 +17,7 @@ Item {
 
     clip: true
 
-    readonly property bool hasMarketplace: !!ShellBridge.main && !!ShellBridge.main.openMarketplace
+    readonly property bool hasMarketplace: !!ShellBridge.main
     readonly property real sectionGap: Theme.spacingXl
     readonly property real buttonsHeight: importRow.height
         + (hasMarketplace ? marketplaceButton.height + sectionGap : 0) + sectionGap

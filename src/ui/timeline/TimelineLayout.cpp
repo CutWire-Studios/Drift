@@ -85,6 +85,20 @@ Span waveformSpan(double clipX, double clipWidth, const Window &window, double m
     return s;
 }
 
+double volumeLineFraction(double gain)
+{
+    if (gain <= 0.0)
+        return 0.0;
+    return std::clamp((20.0 * std::log10(gain) + 30.0) / 36.0, 0.0, 1.0);
+}
+
+double volumeFromLineFraction(double fraction)
+{
+    if (fraction <= 0.0)
+        return 0.0;
+    return std::clamp(std::pow(10.0, (fraction * 36.0 - 30.0) / 20.0), 0.0, 2.0);
+}
+
 Zone hitZone(const QRectF &clip, const QPointF &point, double edgeMargin, double hotspotExtra)
 {
     const QRectF hover = clip.adjusted(-hotspotExtra, -6.0, hotspotExtra, 6.0);

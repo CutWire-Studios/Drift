@@ -119,9 +119,9 @@ QList<QJsonObject> ProjectLsp::publish()
 
 bool ProjectLsp::keyAt(const QByteArray &text, int line, int character, KeyAt *out)
 {
-    int offset = 0;
+    qsizetype offset = 0;
     for (int l = 0; l < line; ++l) {
-        const int next = text.indexOf('\n', offset);
+        const qsizetype next = text.indexOf('\n', offset);
         if (next < 0)
             return false;
         offset = next + 1;
@@ -180,13 +180,21 @@ QString ProjectLsp::hoverText(const QString &relPath, const KeyAt &at)
         kindName = QStringLiteral("clip");
     else if (!at.path.isEmpty())
         return {};
+    const QJsonObject property = schemaProperty(kindName, at.key);
+    if (property.isEmpty())
+        return {};
     const KindDesc *kind = kindDescription(kindName);
     const FieldDesc *field = kind ? kind->field(at.key) : nullptr;
-    if (!field)
-        return {};
-    QString text = QStringLiteral("**%1** (%2)\n\n%3").arg(field->key, field->type, field->doc);
-    if (!field->enumValues.isEmpty())
-        text += QStringLiteral("\n\nOne of: %1").arg(field->enumValues.join(QStringLiteral(", ")));
+    const QString type = property.value(QStringLiteral("type")).toString();
+    const QString doc = field ? field->doc : property.value(QStringLiteral("description")).toString();
+    QString text = QStringLiteral("**%1** (%2)\n\n%3").arg(at.key, type.isEmpty() ? QStringLiteral("value") : type, doc);
+    QStringList values;
+    for (const QJsonValue &item : property.value(QStringLiteral("enum")).toArray()) {
+        if (item.isString())
+            values.append(item.toString());
+    }
+    if (!values.isEmpty())
+        text += QStringLiteral("\n\nOne of: %1").arg(values.join(QStringLiteral(", ")));
     return text;
 }
 

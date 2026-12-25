@@ -53,7 +53,7 @@ Rectangle {
             const moved = EditorState.preview.moveDepthLight3d(knob.source.modelData.effect,
                                                                knob.source.modelData.light,
                                                                x / knob.overlay.sx, y / knob.overlay.sy)
-            if (moved.x === undefined)
+            if (!moved.valid)
                 return
             knob.source.liveX = x
             knob.source.liveY = y

@@ -6,10 +6,12 @@ Rectangle {
     property real rowWidth: 0
     signal familyChosen(string familyName)
     signal removeRequested(string familyName)
+    signal favouriteToggled(string familyName)
     id: row
     required property string name
     required property string previewFamily
     required property bool removable
+    required property bool favourite
 
     width: rowWidth
     height: 34
@@ -24,7 +26,7 @@ Rectangle {
     Text {
         anchors.left: parent.left
         anchors.leftMargin: 8
-        anchors.right: removeButton.visible ? removeButton.left : parent.right
+        anchors.right: removeButton.visible ? removeButton.left : starButton.left
         anchors.rightMargin: 8
         anchors.verticalCenter: parent.verticalCenter
         text: row.name
@@ -40,6 +42,20 @@ Rectangle {
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
         onClicked: row.familyChosen(row.name)
+    }
+
+    IconButton {
+        id: starButton
+        anchors.right: removeButton.visible ? removeButton.left : parent.right
+        anchors.rightMargin: 4
+        anchors.verticalCenter: parent.verticalCenter
+        glyph: Theme.icons.star
+        variant: "ghost"
+        buttonSize: 24
+        iconSize: 12
+        active: row.favourite
+        tooltip: row.favourite ? qsTr("Remove from favourites") : qsTr("Add to favourites")
+        onClicked: row.favouriteToggled(row.name)
     }
 
     IconButton {

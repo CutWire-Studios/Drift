@@ -4,7 +4,6 @@ import Drift
 CollapsibleSection {
     id: root
     property var inspector
-    property alias boxPaddingField: decorations.boxPaddingField
     property alias boxRadiusField: decorations.boxRadiusField
     property alias wordHighlightPaddingField: decorations.wordHighlightPaddingField
     property alias wordHighlightRadiusField: decorations.wordHighlightRadiusField
@@ -30,7 +29,9 @@ CollapsibleSection {
         lookId: inspector.textStyle.lookId || ""
         sampleText: inspector.lookSampleText
         fontFamily: inspector.textStyle.fontFamily || ""
-        fontWeight: Math.round(Number(inspector.textStyle.fontWeight) || 400)
+        // Thumbnails render once per distinct weight; a variable weight dragged through every
+        // integer would re-render the whole grid.
+        fontWeight: Math.round((Number(inspector.textStyle.fontWeight) || 400) / 25) * 25
         italic: inspector.textStyle.italic === true
         onLookPicked: id => EditorState.applyTextLook(EditorState.selectedTrack,
                                                       EditorState.selectedClip, id)
@@ -40,7 +41,12 @@ CollapsibleSection {
         width: parent.width
         visible: !!inspector.selectedLook && (inspector.selectedLook.params || []).length > 0
         specs: inspector.selectedLook ? (inspector.selectedLook.params || []) : []
-        values: inspector.textStyle.lookParams || ({})
+        values: {
+            const byId = ({})
+            for (const entry of inspector.textStyle.lookParams)
+                byId[entry.key] = entry.value
+            return byId
+        }
         onChanged: (id, value) => EditorState.setTextLookParam(
                        EditorState.selectedTrack, EditorState.selectedClip, id, value)
         onPreviewChanged: (id, value) => EditorState.previewSetTextLookParam(

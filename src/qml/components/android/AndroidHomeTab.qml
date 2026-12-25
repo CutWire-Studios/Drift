@@ -25,6 +25,12 @@ Item {
     ]
 
     readonly property var recents: EditorState.projectFile.recentProjects
+    readonly property var recentCards: {
+        const out = []
+        for (let i = 0; i < Math.min(root.recents.length, 12); ++i)
+            out.push(root.recents[i])
+        return out
+    }
 
     Flickable {
         anchors.fill: parent
@@ -207,7 +213,7 @@ Item {
                     leftMargin: Theme.androidPagePadding
                     rightMargin: Theme.androidPagePadding
                     boundsBehavior: Flickable.StopAtBounds
-                    model: root.recents.slice(0, 12)
+                    model: root.recentCards
 
                     delegate: AndroidHomeRecentCard {
                         width: 168

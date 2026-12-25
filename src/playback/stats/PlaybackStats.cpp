@@ -17,12 +17,9 @@ qint64 nowNs()
         .count();
 }
 
-QVariantMap statRow(const QString &label, const QString &value)
+drift::DiagnosticsEntry statRow(const QString &label, const QString &value)
 {
-    QVariantMap row;
-    row.insert(QStringLiteral("label"), label);
-    row.insert(QStringLiteral("value"), value);
-    return row;
+    return {.label = label, .value = value};
 }
 
 QString msText(double ms)
@@ -280,13 +277,13 @@ double PlaybackStats::decodeWaitMedianMs() const
     return m_decodeWait.median();
 }
 
-QVariantList PlaybackStats::reportRows() const
+QList<drift::DiagnosticsEntry> PlaybackStats::reportRows() const
 {
     const auto tr = [](const char *text) {
         return QCoreApplication::translate("PlaybackStats", text);
     };
 
-    QVariantList rows;
+    QList<drift::DiagnosticsEntry> rows;
     rows.append(statRow(tr("Delivered frames"), hzText(deliveredFps())));
     rows.append(statRow(tr("Displayed frames"), hzText(displayedFps())));
     rows.append(statRow(tr("Display refresh"), hzText(refreshRate())));

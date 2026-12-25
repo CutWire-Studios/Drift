@@ -1,19 +1,46 @@
 #pragma once
 
+#include "app/editor/TextCatalogViews.h"
+#include "core/interchange/subtitles/SubtitleParse.h"
 #include "core/project/SubtitleCue.h"
 
 #include <QList>
 #include <QObject>
 #include <QString>
+#include <QStringList>
 #include <QUrl>
 #include <QVariantList>
-#include <QVariantMap>
 
 #include <functional>
 
 namespace drift {
 struct Clip;
-}
+
+// Where a pointer sits on a cue in the subtitle lane. part is "trimStart", "trimEnd" or "move";
+// it is empty and index is -1 when no cue is under the pointer.
+struct SubtitleCueHit
+{
+    Q_GADGET
+    Q_PROPERTY(int index MEMBER index FINAL)
+    Q_PROPERTY(QString part MEMBER part FINAL)
+public:
+    int index = -1;
+    QString part;
+    bool operator==(const SubtitleCueHit &) const = default;
+};
+
+// The caption word under a canvas point; -1 and -1 when there is none.
+struct SubtitleWordHit
+{
+    Q_GADGET
+    Q_PROPERTY(int cue MEMBER cue FINAL)
+    Q_PROPERTY(int word MEMBER word FINAL)
+public:
+    int cue = -1;
+    int word = -1;
+    bool operator==(const SubtitleWordHit &) const = default;
+};
+} // namespace drift
 
 class AppController;
 class SubtitleCueFilterModel;
@@ -26,17 +53,17 @@ class SubtitleController : public QObject
 {
     Q_OBJECT
 
-    Q_PROPERTY(QVariantList selectedCues READ selectedCues NOTIFY selectedCuesChanged)
-    Q_PROPERTY(int anchorCue READ anchorCue NOTIFY selectedCuesChanged)
-    Q_PROPERTY(int activeCue READ activeCue NOTIFY activeCueChanged)
-    Q_PROPERTY(QObject *cueModel READ cueModel CONSTANT)
-    Q_PROPERTY(QObject *filteredCueModel READ filteredCueModel CONSTANT)
-    Q_PROPERTY(int count READ count NOTIFY countChanged)
+    Q_PROPERTY(QList<int> selectedCues READ selectedCues NOTIFY selectedCuesChanged FINAL)
+    Q_PROPERTY(int anchorCue READ anchorCue NOTIFY selectedCuesChanged FINAL)
+    Q_PROPERTY(int activeCue READ activeCue NOTIFY activeCueChanged FINAL)
+    Q_PROPERTY(QObject *cueModel READ cueModel CONSTANT FINAL)
+    Q_PROPERTY(QObject *filteredCueModel READ filteredCueModel CONSTANT FINAL)
+    Q_PROPERTY(int count READ count NOTIFY countChanged FINAL)
 
 public:
     explicit SubtitleController(AppController *app, QObject *parent = nullptr);
 
-    QVariantList selectedCues() const;
+    QList<int> selectedCues() const { return m_selected; }
     int anchorCue() const { return m_anchor; }
     int activeCue() const { return m_activeCue; }
     QObject *cueModel() const;
@@ -46,20 +73,31 @@ public:
     Q_INVOKABLE void selectCue(int index, int mode);
     Q_INVOKABLE void selectAll(int track, int clip);
     Q_INVOKABLE void clearSelection();
-    Q_INVOKABLE void setSelectedCues(const QVariantList &indices);
+    Q_INVOKABLE void setSelectedCues(const QList<int> &indices);
 
-    Q_INVOKABLE QVariantList cues(int track, int clip) const;
+    Q_INVOKABLE QList<drift::SubtitleCueView> cues(int track, int clip) const;
     Q_INVOKABLE double projectFps() const;
 
-    Q_INVOKABLE QVariantMap cueHitAt(double localSec, double pxPerSecond, double slopPx) const;
+    Q_INVOKABLE drift::SubtitleCueHit cueHitAt(double localSec, double pxPerSecond, double slopPx) const;
     Q_INVOKABLE double snapCueTime(double value, double threshold, double playhead,
                                    double clipDuration, const QVariantList &excluded) const;
 
     Q_INVOKABLE QString cuesText(int track, int clip, const QString &format, bool timelineTimes) const;
-    Q_INVOKABLE QVariantMap parseText(const QString &text, const QString &format) const;
+    Q_INVOKABLE drift::SubtitleParseResult parseText(const QString &text, const QString &format) const;
     Q_INVOKABLE bool applyText(int track, int clip, const QString &text, const QString &format,
                                bool timelineTimes);
     Q_INVOKABLE QString detectFormat(const QString &text) const;
+
+    Q_INVOKABLE drift::CueWordView wordAt(int track, int clip, int cue, int word) const;
+    Q_INVOKABLE drift::SubtitleWordHit wordAtCanvasPoint(int track, int clip, double x, double y) const;
+    Q_INVOKABLE QStringList emojiChoices() const;
+    Q_INVOKABLE int playheadWord(int track, int clip, int cue) const;
+    Q_INVOKABLE bool setWord(int track, int clip, int cue, int word, const QVariantMap &patch);
+    Q_INVOKABLE bool toggleLineBreak(int track, int clip, int cue, int word);
+    Q_INVOKABLE bool splitCueAtWord(int track, int clip, int cue, int word);
+    Q_INVOKABLE bool mergeCueWithNext(int track, int clip, int cue);
+    Q_INVOKABLE bool removeWord(int track, int clip, int cue, int word);
+    Q_INVOKABLE int addCueAfter(int track, int clip, int cue);
 
     Q_INVOKABLE bool importFile(int track, int clip, const QUrl &url);
     Q_INVOKABLE bool exportFile(int track, int clip, const QUrl &url, bool timelineTimes);
@@ -97,6 +135,8 @@ private:
     const drift::Clip *subtitleClip(int track, int clip) const;
     int runTool(int track, int clip, int scope, const QString &undoText, bool commit,
                 const ToolFn &fn);
+    bool editCue(int track, int clip, int cue, const QString &undoText,
+                 const std::function<bool(QList<drift::SubtitleCue> &)> &fn);
     void setSelection(QList<int> indices, int anchor);
     void syncCurrentCue();
     const drift::Clip *selectedSubtitleClip() const;

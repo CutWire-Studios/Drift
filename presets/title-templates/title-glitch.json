@@ -1,0 +1,106 @@
+{
+  "format": 1,
+  "id": "title-glitch",
+  "label": "Title: glitch",
+  "category": "title",
+  "order": 150,
+  "duration": 5,
+  "elements": [
+    {
+      "type": "text",
+      "key": "title",
+      "label": "Title",
+      "text": "SYSTEM ERROR",
+      "box": [
+        0.05,
+        0.34,
+        0.9,
+        0.28
+      ],
+      "font": "Anton",
+      "weight": 400,
+      "size": 0.16,
+      "color": "#FFFFFF",
+      "align": "center",
+      "valign": "middle",
+      "letterSpacing": 0.02,
+      "shadow": {
+        "color": "#000000",
+        "y": 0.06,
+        "blur": 0.2,
+        "opacity": 0.45
+      },
+      "start": 0.1,
+      "in": {
+        "preset": "glitch-in",
+        "duration": 0.6,
+        "unit": "character",
+        "ease": "easeOut",
+        "order": "random",
+        "stagger": 0.02
+      },
+      "out": {
+        "preset": "glitch-in",
+        "duration": 0.4,
+        "unit": "block",
+        "ease": "easeIn"
+      }
+    },
+    {
+      "type": "shape",
+      "name": "Glitch bar",
+      "shape": "rectangle",
+      "box": [
+        0.0,
+        0.5,
+        1.0,
+        0.01
+      ],
+      "fill": "#FF2D55",
+      "start": 0.2,
+      "in": {
+        "anim": "slideRight",
+        "duration": 0.2,
+        "ease": "easeOut"
+      },
+      "out": {
+        "anim": "slideLeft",
+        "duration": 0.2,
+        "ease": "easeIn"
+      }
+    },
+    {
+      "type": "text",
+      "key": "subtitle",
+      "label": "Subtitle",
+      "text": "Please stand by",
+      "box": [
+        0.25,
+        0.66,
+        0.5,
+        0.05
+      ],
+      "font": "Inter",
+      "weight": 600,
+      "size": 0.028,
+      "color": "#22D3EE",
+      "align": "center",
+      "valign": "middle",
+      "case": "upper",
+      "letterSpacing": 0.2,
+      "start": 1.0,
+      "in": {
+        "preset": "fade",
+        "duration": 0.4,
+        "unit": "block",
+        "ease": "easeOut"
+      },
+      "out": {
+        "preset": "fade",
+        "duration": 0.4,
+        "unit": "block",
+        "ease": "easeIn"
+      }
+    }
+  ]
+}

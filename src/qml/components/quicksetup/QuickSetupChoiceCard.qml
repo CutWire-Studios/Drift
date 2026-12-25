@@ -8,7 +8,7 @@ QuickSetupCard {
     property string glyph: ""
     property string title: ""
     property string detail: ""
-    readonly property bool mobile: Window.window ? Window.window.shellPreference === "mobile" : false
+    readonly property bool mobile: (Window.window as QuickSetup)?.shellPreference === "mobile"
 
     text: title
     implicitHeight: mobile ? 96 : 88

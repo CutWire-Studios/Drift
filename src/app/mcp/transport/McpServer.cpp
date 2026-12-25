@@ -2,6 +2,7 @@
 #include "app/editor/AppController.h"
 #include "app/editor/ProjectFileController.h"
 #include "app/mcp/McpController.h"
+#include "app/mcp/args/McpOpRegistry.h"
 #include "app/mcp/tools/McpCatalog.h"
 #include "app/mcp/tools/McpDispatcher.h"
 #include "app/mcp/transport/McpHttp.h"
@@ -202,14 +203,17 @@ bool McpServer::start()
     bool ok = false;
     quint16 port = 0;
     QEventLoop loop;
+    // `loop` is the context, not `this`: a queued call posted just before the timeout still runs
+    // after disconnect() (Qt only checks the connection when posting), and would write into this
+    // returned frame. ~QObject drops the loop's posted events, so the stale call dies with it.
     QMetaObject::Connection listeningConn = QObject::connect(
-        m_http, &McpHttp::listening, this, [&](quint16 p) {
+        m_http, &McpHttp::listening, &loop, [&](quint16 p) {
             ok = true;
             port = p;
             loop.quit();
         });
     QMetaObject::Connection failedConn = QObject::connect(
-        m_http, &McpHttp::failed, this, [&](const QString &error) {
+        m_http, &McpHttp::failed, &loop, [&](const QString &error) {
             m_error = error;
             loop.quit();
         });
@@ -330,34 +334,11 @@ QJsonObject McpServer::dispatchTool(const QString &name, const QJsonObject &args
         if (mcp)
             mcp->endAgentCall();
     });
-    // Homepage tools are checked against their own schemas and refuse unknown keys.
-    QJsonObject args = argsIn;
-    if (const QJsonObject invalid = checkHomepageArgs(name, args); !invalid.isEmpty())
-        return textResult(invalid, true);
-    if (name == QLatin1String("catalog"))
-        return textResult(catalogPayload(args));
-    if (name == QLatin1String("toolbox")) {
-        QStringList only;
-        for (const QJsonValue &v : args.value(QStringLiteral("ops")).toArray())
-            only.append(v.toString());
-        return textResult(toolboxPayload(args.value(QStringLiteral("name")).toString(), only));
+    if (const RegisteredOp *op = homepageOp(name)) {
+        const QJsonObject reply = runRegisteredOp(*op, m_dispatcher.get(), argsIn);
+        return isRawResult(reply) ? reply : textResult(reply);
     }
-    if (name == QLatin1String("search")) {
-        return textResult(searchOps(args.value(QStringLiteral("q")).toString(),
-                                    args.value(QStringLiteral("limit")).toInt(8),
-                                    args.value(QStringLiteral("schema")).toBool()));
-    }
-    if (name == QLatin1String("inspect"))
-        return textResult(m_dispatcher->inspect(args));
-    if (name == QLatin1String("apply"))
-        return textResult(m_dispatcher->apply(args));
-    if (name == QLatin1String("capture"))
-        return m_dispatcher->capture(args);
-    if (name == QLatin1String("frames"))
-        return m_dispatcher->frames(args);
-    if (name == QLatin1String("activity"))
-        return textResult(m_dispatcher->activity(args));
-    const QJsonObject result = m_dispatcher->applyOne(name, args);
+    const QJsonObject result = m_dispatcher->applyOne(name, argsIn);
     return isRawResult(result) ? result : textResult(result);
 }
 

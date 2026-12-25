@@ -3,13 +3,17 @@
 #include "engine/face/tracking/FaceLandmarker.h"
 #include "engine/face/props/FaceModelTransform.h"
 #include "engine/gpu/GlRuntime.h"
+#include "engine/render3d/scene/GlSceneLights.h"
+#include "engine/render3d/scene/ShadowMaps.h"
 
 #include <QMatrix4x4>
 #include <QOpenGLExtraFunctions>
+#include <QRect>
 #include <QSize>
 #include <QString>
 
 #include <memory>
+#include <span>
 
 namespace drift::model3d {
 struct ModelDrawRequest;
@@ -91,15 +95,50 @@ GlModelGpu *acquireGlModel(GlRuntime &rt, QOpenGLExtraFunctions *gl, const QStri
 // Same, from an asset the caller already resolved so the upload matches its parse exactly.
 GlModelGpu *acquireGlModel(GlRuntime &rt, QOpenGLExtraFunctions *gl, const QString &path,
                            std::shared_ptr<const ModelAsset> cpu);
+// Same, for an asset that is not a file (extruded text): `key` names it in the cache, and must change
+// whenever the asset does.
+GlModelGpu *acquireGlModelKeyed(GlRuntime &rt, QOpenGLExtraFunctions *gl, const QString &key,
+                                std::shared_ptr<const ModelAsset> cpu);
 
 // Draw a Model3d clip into a new pooled, straight-alpha layer target the size of the canvas,
 // placed in the world by the request and seen through `viewProjection` (world -> homogeneous
 // canvas px, as cameraViewProjection). With `depthOut`, also its depth in that projection's
 // z, packed for the compositor's depth test (left invalid if the GPU cannot provide it).
-// Invalid on any failure (the compositor then draws nothing for the clip).
+// `sceneLights` adds the Light clips of the timeline, in linear light over what the clip's own ambient,
+// glow and lights give. Invalid on any failure (the compositor then draws nothing for the clip).
 GlTarget drawModelClip(GlRuntime &rt, QOpenGLExtraFunctions *gl,
                        const model3d::ModelDrawRequest &request, const QSize &canvasSize,
-                       const QMatrix4x4 &viewProjection, GlTarget *depthOut = nullptr);
+                       const QMatrix4x4 &viewProjection, GlTarget *depthOut = nullptr,
+                       const SceneLightInput &sceneLights = {});
+
+// The sources drawModelClip compiles without scene lights, and the variants it takes with them.
+struct ModelClipShaders
+{
+    const char *vert;
+    const char *skinVert;
+    const char *frag;
+    QByteArray sceneFrag; // with either vertex stage
+};
+ModelClipShaders modelClipShaders();
+
+// Draw the depth of a model or 3D text request, and nothing else, into `tiles` of `framebuffer`, which
+// needs a depth attachment and is not cleared, so casters add up. `toLights` takes the world the request is
+// placed in (modelDrawWorld) to the space the views of the tiles start from. Both
+// sides of every face count. What a material makes see-through is left out: below its cutoff for a
+// cut-out one, below half for a blended one. Leaves the default framebuffer bound. False when nothing
+// could be drawn, as for a splat scene.
+bool drawModelDepth(GlRuntime &rt, QOpenGLExtraFunctions *gl, const model3d::ModelDrawRequest &request,
+                    const QSize &canvasSize, const QMatrix4x4 &toLights, GLuint framebuffer,
+                    std::span<const ShadowTile> tiles);
+
+// The sources drawModelDepth compiles, which a test compiles for GLES.
+struct ModelDepthShaders
+{
+    const char *vert;
+    const char *skinVert;
+    const char *frag;
+};
+ModelDepthShaders modelDepthShaders();
 
 // Finish a model-style clip drawn premultiplied into `scratch` (drawW x drawH, 2x the output when
 // `supersample`): box-filter down to the canvas size and unpremultiply into a new straight-alpha
@@ -110,7 +149,9 @@ GlTarget resolveModelClipScratch(GlRuntime &rt, QOpenGLExtraFunctions *gl, GlTar
 // The sampleable depth texture a clip draw attaches to its scratch when the compositor wants the
 // clip's depth (one slot on the runtime, resized as needed), and the packing of that texture into
 // the layer-sized colour target the depth-aware layer shader unpacks. `supersample` is whether the
-// scratch was drawn at twice the output size.
+// scratch was drawn at twice the output size. Pixels without any depth come out just in
+// front of the far plane, since a clip may paint there without writing depth: the compositor's
+// GL_LESS against a cleared buffer would drop them at the far plane itself.
 GLuint modelClipDepthTexture(GlRuntime &rt, QOpenGLExtraFunctions *gl, int width, int height);
 GlTarget packModelClipDepth(GlRuntime &rt, QOpenGLExtraFunctions *gl, GLuint depthTexture,
                             const QSize &outSize, bool supersample);

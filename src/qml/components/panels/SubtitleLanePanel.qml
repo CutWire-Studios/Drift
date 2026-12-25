@@ -22,18 +22,18 @@ PanelFrame {
     readonly property alias timeView: timeViewObject
     readonly property int track: EditorState.selectedTrack
     readonly property int clipIndex: EditorState.selectedClip
-    readonly property var clipData: EditorState.selectedClipData
-    readonly property bool hasClip: track >= 0 && clipIndex >= 0 && Object.keys(clipData).length > 0
+    readonly property clipView clipData: EditorState.selectedClipData
+    readonly property bool hasClip: track >= 0 && clipIndex >= 0 && clipData.id !== ""
     readonly property bool isSubtitle: hasClip && clipData.kind === "subtitle"
-    readonly property real clipStart: clipData.start || 0
-    readonly property real clipDuration: clipData.duration || 0
+    readonly property real clipStart: clipData.start
+    readonly property real clipDuration: clipData.duration
     readonly property var committedCues: {
-        void EditorState.tracksRevision
-        void cuesRevision
-        return isSubtitle && clipData.subtitleCues ? copyCues(clipData.subtitleCues) : []
+        Reactive.dependsOn(EditorState.tracksRevision)
+        Reactive.dependsOn(cuesRevision)
+        return isSubtitle ? copyCues(clipData.subtitleCues) : []
     }
-    readonly property var mediaRange: {
-        void EditorState.tracksRevision
+    readonly property mediaExtent mediaRange: {
+        Reactive.dependsOn(EditorState.tracksRevision)
         return shown && isSubtitle ? EditorState.mediaExtentSeconds() : ({ "start": 0, "duration": 0 })
     }
     readonly property var selectedMap: {
@@ -47,7 +47,7 @@ PanelFrame {
     readonly property int activeCue: EditorState.subtitles.activeCue
 
     function copyCues(list) {
-        return list.map(c => ({ "start": c.start, "end": c.end, "text": c.text, "source": c.source }))
+        return list.map(c => Object.assign({}, c))
     }
 
     function isSelected(index) {

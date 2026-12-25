@@ -1,9 +1,11 @@
 #include "core/animation/Easing.h"
 
+#include "core/animation/AnimationJson.h"
 #include "core/base/Bezier.h"
 
 #include <QCoreApplication>
-#include <QJsonValue>
+#include <QDebug>
+#include <QJsonDocument>
 #include <QStringList>
 #include <QtMath>
 
@@ -12,18 +14,6 @@ namespace drift {
 namespace {
 
 constexpr double kPi = 3.14159265358979323846;
-
-struct FnId
-{
-    EasingFn fn;
-    const char *id;
-};
-
-constexpr FnId kFnIds[] = {
-    {EasingFn::ElasticIn, "elasticIn"},     {EasingFn::ElasticOut, "elasticOut"},
-    {EasingFn::ElasticInOut, "elasticInOut"}, {EasingFn::BounceIn, "bounceIn"},
-    {EasingFn::BounceOut, "bounceOut"},     {EasingFn::BounceInOut, "bounceInOut"},
-};
 
 double bounceOut(double t)
 {
@@ -138,20 +128,22 @@ std::optional<QList<double>> parseNumbers(const QString &text, int count)
 
 QString easingFnToString(EasingFn fn)
 {
-    for (const FnId &entry : kFnIds) {
-        if (entry.fn == fn)
-            return QString::fromLatin1(entry.id);
-    }
-    return {};
+    return fn == EasingFn::None ? QString() : json::enumName(fn);
 }
 
 EasingFn easingFnFromString(const QString &id)
 {
-    for (const FnId &entry : kFnIds) {
-        if (id == QLatin1String(entry.id))
-            return entry.fn;
-    }
-    return EasingFn::None;
+    return json::enumFromName<EasingFn>(id).value_or(EasingFn::None);
+}
+
+QString interpolationToString(Interpolation mode)
+{
+    return json::enumName(mode);
+}
+
+Interpolation interpolationFromString(const QString &mode)
+{
+    return json::enumFromName<Interpolation>(mode).value_or(Interpolation::Linear);
 }
 
 double evaluateEasingFn(EasingFn fn, double u, double amplitude, double period)
@@ -185,49 +177,17 @@ double evaluateEasingFn(EasingFn fn, double u, double amplitude, double period)
 
 QJsonObject EasingSpec::toJson() const
 {
-    switch (kind) {
-    case Kind::Hold:
-        return QJsonObject{{QStringLiteral("kind"), QStringLiteral("hold")}};
-    case Kind::Bezier:
-        return QJsonObject{
-            {QStringLiteral("kind"), QStringLiteral("bezier")},
-            {QStringLiteral("x1"), x1},
-            {QStringLiteral("y1"), y1},
-            {QStringLiteral("x2"), x2},
-            {QStringLiteral("y2"), y2},
-        };
-    case Kind::Function:
-        return QJsonObject{
-            {QStringLiteral("kind"), QStringLiteral("function")},
-            {QStringLiteral("fn"), easingFnToString(fn)},
-            {QStringLiteral("amplitude"), amplitude},
-            {QStringLiteral("period"), period},
-        };
-    case Kind::Linear:
-        break;
-    }
-    return QJsonObject{{QStringLiteral("kind"), QStringLiteral("linear")}};
+    return QJsonDocument::fromJson(json::write(*this)).object();
 }
 
 EasingSpec EasingSpec::fromJson(const QJsonObject &object)
 {
-    EasingSpec spec;
-    const QString kind = object.value(QStringLiteral("kind")).toString();
-    if (kind == QLatin1String("hold")) {
-        spec.kind = Kind::Hold;
-    } else if (kind == QLatin1String("bezier")) {
-        spec.kind = Kind::Bezier;
-        spec.x1 = object.value(QStringLiteral("x1")).toDouble(0.0);
-        spec.y1 = object.value(QStringLiteral("y1")).toDouble(0.0);
-        spec.x2 = object.value(QStringLiteral("x2")).toDouble(1.0);
-        spec.y2 = object.value(QStringLiteral("y2")).toDouble(1.0);
-    } else if (kind == QLatin1String("function")) {
-        spec.kind = Kind::Function;
-        spec.fn = easingFnFromString(object.value(QStringLiteral("fn")).toString());
-        spec.amplitude = object.value(QStringLiteral("amplitude")).toDouble(1.0);
-        spec.period = object.value(QStringLiteral("period")).toDouble(0.3);
+    const Expected<EasingSpec> spec = json::read<EasingSpec>(QJsonDocument(object).toJson(QJsonDocument::Compact));
+    if (!spec) {
+        qWarning().noquote() << "Ignoring an unreadable easing:" << spec.error();
+        return {};
     }
-    return spec;
+    return *spec;
 }
 
 QString EasingSpec::toCssString() const

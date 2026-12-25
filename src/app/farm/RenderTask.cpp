@@ -3,14 +3,18 @@
 #include "app/editor/ProjectFileController.h"
 #include "core/base/CacheRoot.h"
 #include "core/project/Project.h"
+#include "core/project/SaveFileJson.h"
 #include "engine/encode/export/Exporter.h"
+#include "engine/media/FfmpegPtr.h"
+#include "engine/packages/procedurals/ProceduralCatalog.h"
 #include "engine/project/ProjectBundle.h"
 
 #include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
-#include <QJsonDocument>
+#include <QTemporaryDir>
+#include <QUuid>
 
 extern "C" {
 #include <libavformat/avformat.h>
@@ -21,74 +25,66 @@ extern "C" {
 
 namespace drift::farm {
 
-QJsonObject RenderTask::toJson() const
+namespace {
+
+// The task's project under an id of its own, so its packages are the ones it draws: the editor may
+// have the same project open with others, and tasks of several projects can share a process.
+class TaskPackages
 {
-    QJsonObject remap;
-    for (auto it = pathRemap.begin(); it != pathRemap.end(); ++it)
-        remap.insert(it.key(), it.value());
-    return QJsonObject{{QStringLiteral("id"), id},
-                       {QStringLiteral("projectPath"), projectPath},
-                       {QStringLiteral("settings"), QJsonObject::fromVariantMap(settings)},
-                       {QStringLiteral("outputPath"), outputPath},
-                       {QStringLiteral("pathRemap"), remap},
-                       {QStringLiteral("muteAudio"), muteAudio}};
+public:
+    TaskPackages(drift::Project *project, const QString &root) : m_id(QUuid::createUuid().toString(QUuid::WithoutBraces))
+    {
+        project->setId(m_id);
+        // Someone asked for this render: a command line, a farm worker, or the queue, which refuses
+        // unaccepted scene code before a job gets here.
+        registerProceduralProject(m_id, root, /*runUnaccepted=*/true);
+    }
+    ~TaskPackages() { unregisterProceduralProject(m_id); }
+    TaskPackages(const TaskPackages &) = delete;
+    TaskPackages &operator=(const TaskPackages &) = delete;
+
+private:
+    QString m_id;
+};
+
+} // namespace
+
+QString packagesBeside(const QString &projectPath)
+{
+    return projectPath + QStringLiteral(".procedurals");
 }
 
-RenderTask RenderTask::fromJson(const QJsonObject &object)
-{
-    RenderTask task;
-    task.id = object.value(QStringLiteral("id")).toString();
-    task.projectPath = object.value(QStringLiteral("projectPath")).toString();
-    task.settings = object.value(QStringLiteral("settings")).toObject().toVariantMap();
-    task.outputPath = object.value(QStringLiteral("outputPath")).toString();
-    const QJsonObject remap = object.value(QStringLiteral("pathRemap")).toObject();
-    for (auto it = remap.begin(); it != remap.end(); ++it)
-        task.pathRemap.insert(it.key(), it.value().toString());
-    task.muteAudio = object.value(QStringLiteral("muteAudio")).toBool();
-    return task;
-}
-
-bool loadProjectDocument(const QString &path, drift::Project *out, QString *error)
+Expected<> loadProjectDocument(const QString &path, drift::Project *out, const QString &packagesDir)
 {
     QFile file(path);
-    if (!file.open(QIODevice::ReadOnly)) {
-        *error = QStringLiteral("Could not read %1").arg(path);
-        return false;
-    }
+    if (!file.open(QIODevice::ReadOnly))
+        return std::unexpected(QStringLiteral("Could not read %1").arg(path));
     const QByteArray head = file.peek(8);
-    QJsonObject root;
+    QByteArray bytes;
     QHash<QString, QString> remap;
     if (head.startsWith("DRIFTPRJ")) {
         file.close();
-        const auto info = drift::bundle::readManifest(path, error);
+        const auto info = drift::bundle::readManifest(path);
         if (!info)
-            return false;
-        root = info->document;
+            return std::unexpected(info.error());
+        bytes = info->document;
         const QString key = QString::fromLatin1(
             QCryptographicHash::hash(QFileInfo(path).canonicalFilePath().toUtf8(), QCryptographicHash::Sha1)
                 .toHex().left(16));
         const QString dest = QDir(drift::cacheRoot()).filePath(QStringLiteral("farm/bundles/") + key);
         QDir().mkpath(dest);
-        if (!drift::bundle::extract(path, dest, {}, &remap, error))
-            return false;
+        if (const auto extracted = drift::bundle::extract(path, dest, {}, &remap, packagesDir); !extracted)
+            return std::unexpected(extracted.error());
     } else {
-        QJsonParseError parse;
-        const QJsonDocument doc = QJsonDocument::fromJson(file.readAll(), &parse);
-        if (!doc.isObject()) {
-            *error = QStringLiteral("%1 is not a Drift project").arg(QFileInfo(path).fileName());
-            return false;
-        }
-        root = doc.object();
+        bytes = file.readAll();
     }
-    QString parseError;
-    *out = drift::Project::fromJson(root, &parseError);
-    if (!parseError.isEmpty()) {
-        *error = parseError;
-        return false;
-    }
+    auto parsed = drift::readProjectFile(bytes);
+    if (!parsed)
+        return std::unexpected(parsed.error());
+    *out = std::move(parsed->project);
     if (!remap.isEmpty())
         ProjectFileController::remapPaths(*out, remap);
-    return true;
+    return {};
 }
 
 QString withContainerSuffix(const QVariantMap &settingsMap, const QString &path)
@@ -105,25 +101,25 @@ QString withContainerSuffix(const QVariantMap &settingsMap, const QString &path)
 
 qint64 countVideoFrames(const QString &path)
 {
-    AVFormatContext *fmt = nullptr;
+    AVFormatContext *rawFmt = nullptr;
     const QByteArray utf8 = path.toUtf8();
-    if (avformat_open_input(&fmt, utf8.constData(), nullptr, nullptr) < 0)
+    const int openRc = avformat_open_input(&rawFmt, utf8.constData(), nullptr, nullptr);
+    const drift::AvFormatInputPtr fmt(rawFmt);
+    if (openRc < 0)
         return -1;
     qint64 frames = -1;
-    if (avformat_find_stream_info(fmt, nullptr) >= 0) {
-        const int index = av_find_best_stream(fmt, AVMEDIA_TYPE_VIDEO, -1, -1, nullptr, 0);
+    if (avformat_find_stream_info(fmt.get(), nullptr) >= 0) {
+        const int index = av_find_best_stream(fmt.get(), AVMEDIA_TYPE_VIDEO, -1, -1, nullptr, 0);
         if (index >= 0) {
             frames = 0;
-            AVPacket *pkt = av_packet_alloc();
-            while (av_read_frame(fmt, pkt) >= 0) {
+            const drift::AvPacketPtr pkt(av_packet_alloc());
+            while (av_read_frame(fmt.get(), pkt.get()) >= 0) {
                 if (pkt->stream_index == index)
                     ++frames;
-                av_packet_unref(pkt);
+                av_packet_unref(pkt.get());
             }
-            av_packet_free(&pkt);
         }
     }
-    avformat_close_input(&fmt);
     return frames;
 }
 
@@ -151,8 +147,14 @@ TaskResult runTask(const RenderTask &task, const ProgressFn &progress)
 {
     TaskResult result;
     drift::Project loaded;
-    if (!loadProjectDocument(task.projectPath, &loaded, &result.error))
+    QTemporaryDir scratch;
+    const QString unpacked = scratch.filePath(QStringLiteral("procedurals"));
+    if (const auto r = loadProjectDocument(task.projectPath, &loaded, unpacked); !r) {
+        result.error = r.error();
         return result;
+    }
+    const QString beside = packagesBeside(task.projectPath);
+    const TaskPackages packages(&loaded, QFileInfo(beside).isDir() ? beside : unpacked);
     if (!task.pathRemap.isEmpty())
         ProjectFileController::remapPaths(loaded, task.pathRemap);
     if (task.muteAudio) {
@@ -162,7 +164,12 @@ TaskResult runTask(const RenderTask &task, const ProgressFn &progress)
         });
     }
 
-    const drift::Project project = loaded.exportView({});
+    const QString sequenceId = task.settings.value(QStringLiteral("sequenceId")).toString();
+    if (!loaded.hasSequence(sequenceId)) {
+        result.error = QStringLiteral("The timeline %1 is not in the project").arg(sequenceId);
+        return result;
+    }
+    const drift::Project project = loaded.exportView(sequenceId);
     ExportSettings settings = Exporter::settingsFromMap(task.settings);
     // Bakes belong to the editor's project cache and name files on its machine.
     settings.useBakes = false;
@@ -171,7 +178,8 @@ TaskResult runTask(const RenderTask &task, const ProgressFn &progress)
     const QString output = withContainerSuffix(task.settings, task.outputPath);
     result.outputPath = output;
     QDir().mkpath(QFileInfo(output).absolutePath());
-    if (!Exporter::run(project, settings, output, &result.error, progress)) {
+    if (const auto exported = Exporter::run(project, settings, output, progress); !exported) {
+        result.error = exported.error();
         if (result.error.isEmpty())
             result.error = QStringLiteral("Export failed");
         return result;

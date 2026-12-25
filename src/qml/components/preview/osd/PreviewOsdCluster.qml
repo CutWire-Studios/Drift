@@ -1,7 +1,7 @@
 import QtQuick
 import Drift
 
-// The top-right plate: zoom, guides, and preview options.
+// The top-right plate: zoom, guides, frame grab, and preview options.
 Item {
     id: cluster
 
@@ -43,6 +43,22 @@ Item {
 
         PreviewOsdGuideMenuButton {
             id: guideMenu
+        }
+
+        IconButton {
+            glyph: Theme.icons.image
+            variant: "text"
+            tooltip: qsTr("Save current frame as PNG")
+            enabled: !EditorState.exportInProgress && !EditorState.imageExportInProgress
+            onClicked: ShellBridge.main.saveCurrentFrame()
+        }
+
+        IconButton {
+            glyph: Theme.icons.copy
+            variant: "text"
+            tooltip: qsTr("Copy current frame")
+            enabled: !EditorState.exportInProgress && !EditorState.imageExportInProgress
+            onClicked: EditorState.copyCurrentFrame()
         }
 
         PreviewOsdOptionsButton {

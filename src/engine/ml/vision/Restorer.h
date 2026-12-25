@@ -1,5 +1,7 @@
 #pragma once
 
+#include "core/base/Expected.h"
+
 #include <QImage>
 #include <QList>
 #include <QString>
@@ -48,23 +50,24 @@ public:
     // <AppDataLocation>/models/restore, the folder a user drops their own .onnx files into.
     static QString customModelsDir();
 
-    // Loads (or reuses) the model's session. nullptr with *error set when it cannot be used.
+    // Loads (or reuses) the model's session. An error when it cannot be used.
     // Blocks — never call this from the GUI thread.
-    static std::shared_ptr<Restorer> load(const QString &id, QString *error);
+    [[nodiscard]] static Expected<std::shared_ptr<Restorer>> load(const QString &id);
 
     // Loads the named models in order (empty ids skipped) for processChain. `scale` receives their
     // combined factor. Blocks, like load().
-    static bool loadChain(const QStringList &ids, QList<std::shared_ptr<Restorer>> *chain,
-                          int *scale, QString *error);
+    [[nodiscard]] static Expected<> loadChain(const QStringList &ids,
+                                              QList<std::shared_ptr<Restorer>> *chain, int *scale);
     // Runs `frame` through each model of the chain in turn; stops when `progress` returns false.
-    static bool processChain(const QList<std::shared_ptr<Restorer>> &chain, QImage &frame,
-                             const std::function<bool(double)> &progress, QString *error);
+    [[nodiscard]] static Expected<> processChain(const QList<std::shared_ptr<Restorer>> &chain,
+                                                 QImage &frame,
+                                                 const std::function<bool(double)> &progress);
 
     int scale() const;
 
     // Replaces `frame` (any format; converted to RGB888) with the restored picture, `scale()` times
     // larger. `progress` is called between tiles with 0..1 and returns false to stop.
-    bool process(QImage &frame, const std::function<bool(double)> &progress, QString *error);
+    [[nodiscard]] Expected<> process(QImage &frame, const std::function<bool(double)> &progress);
 
     ~Restorer();
     Restorer(const Restorer &) = delete;

@@ -24,9 +24,8 @@ Item {
     readonly property alias textEditor: textEditor
 
     readonly property real aspect: {
-        void EditorState.tracksRevision
-        const w = EditorState.projectFile.projectWidth()
-        const h = EditorState.projectFile.projectHeight()
+        const w = EditorState.projectFile.projectWidth
+        const h = EditorState.projectFile.projectHeight
         return (w > 0 && h > 0) ? (w / h) : (16 / 9)
     }
     // Crop mode pulls the canvas in so there is room around it to drag an edge outward and grow
@@ -127,7 +126,7 @@ Item {
 
         Checkerboard {
             anchors.fill: parent
-            visible: !viewport.mode3d
+            visible: !viewport.mode3d && EditorState.projectFile.background.kind === "transparent"
         }
 
         PreviewItem {

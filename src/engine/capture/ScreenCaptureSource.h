@@ -71,8 +71,10 @@ signals:
 // yet, should disable screen recording in its UI rather than offer a button that cannot work.
 std::unique_ptr<ScreenCaptureSource> makeScreenCaptureSource(QObject *parent = nullptr);
 
-// The camera source, or null when no camera is connected. Separate from the screen factory
-// because the two answer different questions: a machine can have one and not the other.
+// The camera source, or null on a platform without camera capture. It does not check that a
+// camera is connected: listing them can block, so that is CaptureDevices::cameras() off the GUI
+// thread, and start() fails with a message when the device is gone. Separate from the screen
+// factory because the two answer different questions: a machine can have one and not the other.
 std::unique_ptr<ScreenCaptureSource> makeCameraCaptureSource(QObject *parent = nullptr);
 
 } // namespace drift

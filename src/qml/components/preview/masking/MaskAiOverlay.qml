@@ -24,11 +24,11 @@ ManipOverlay {
 
     // Snapshot from PreviewController::maskingFrame(): the selection's frame, and whether it is under the
     // playhead. Nothing is placed or accepted while it is not.
-    property var editorState: ({})
+    property previewBox editorState
     readonly property bool hasFrame: !!editorState.hasFrame
     // The selection's mask target (MaskingController::maskTarget). Assigned, not bound, so it
     // refreshes on the same signals as editorState.
-    property var target: ({ kind: "none" })
+    property maskTargetView target: ({ kind: "none" })
     readonly property bool aiActive: target.kind === "clip"
 
     // The clip the segmentation session is open on, empty when none. Kept here so that closing or
@@ -131,19 +131,24 @@ ManipOverlay {
         readonly property bool is3d: (root.editorState.rotationX || 0) !== 0
                                      || (root.editorState.rotationY || 0) !== 0
                                      || (root.editorState.z || 0) !== 0
-                                     || root.editorState.anchorX !== undefined || root.editorState.anchorY !== undefined
+                                     || root.editorState.hasAnchorX || root.editorState.hasAnchorY
         // Moved by a transform layer: composed through that parent as well, flat or not.
         readonly property bool hasParent: root.editorState.parentActive === true
         rotation: is3d || hasParent ? 0 : (root.editorState.rotation || 0)
         transform: Matrix4x4 {
-            matrix: clipFrame.is3d || clipFrame.hasParent
-                    ? EditorState.preview.clipPoseMatrix(root.editorState, root.editorState.x || 0,
-                                                        root.editorState.y || 0,
-                                                        root.editorState.width || root.canvasW,
-                                                        root.editorState.height || root.canvasH,
-                                                        root.editorState.rotation || 0,
-                                                        root.sx, root.sy)
-                    : Qt.matrix4x4()
+            matrix: {
+                if (!(clipFrame.is3d || clipFrame.hasParent))
+                    return Qt.matrix4x4()
+                // clipPoseMatrix places the clip through the scene camera at the playhead.
+                Reactive.dependsOn(EditorState.playheadSeconds)
+                Reactive.dependsOn(EditorState.tracksRevision)
+                return EditorState.preview.clipPoseMatrix(root.editorState, root.editorState.x || 0,
+                                                          root.editorState.y || 0,
+                                                          root.editorState.width || root.canvasW,
+                                                          root.editorState.height || root.canvasH,
+                                                          root.editorState.rotation || 0,
+                                                          root.sx, root.sy)
+            }
         }
 
         MaskOverlayClipBounds { }
@@ -213,7 +218,7 @@ ManipOverlay {
 
             delegate: Rectangle {
                 id: pointDot
-                required property var modelData
+                required property segmentPoint modelData
                 required property int index
 
                 width: 12

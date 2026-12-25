@@ -8,13 +8,13 @@ class KeyframeTimeView : public QObject
 {
     Q_OBJECT
 
-    Q_PROPERTY(double pxPerSecond READ pxPerSecond WRITE setPxPerSecond NOTIFY pxPerSecondChanged)
-    Q_PROPERTY(double contentX READ contentX WRITE setContentX NOTIFY contentXChanged)
-    Q_PROPERTY(double viewportWidth READ viewportWidth WRITE setViewportWidth NOTIFY viewportWidthChanged)
-    Q_PROPERTY(double clipStart READ clipStart WRITE setClipStart NOTIFY clipStartChanged)
-    Q_PROPERTY(double clipDuration READ clipDuration WRITE setClipDuration NOTIFY clipDurationChanged)
-    Q_PROPERTY(double minPxPerSecond READ minPxPerSecond CONSTANT)
-    Q_PROPERTY(double maxPxPerSecond READ maxPxPerSecond CONSTANT)
+    Q_PROPERTY(double pxPerSecond READ pxPerSecond WRITE setPxPerSecond NOTIFY pxPerSecondChanged FINAL)
+    Q_PROPERTY(double contentX READ contentX WRITE setContentX NOTIFY contentXChanged FINAL)
+    Q_PROPERTY(double viewportWidth READ viewportWidth WRITE setViewportWidth NOTIFY viewportWidthChanged FINAL)
+    Q_PROPERTY(double clipStart READ clipStart WRITE setClipStart NOTIFY clipStartChanged FINAL)
+    Q_PROPERTY(double clipDuration READ clipDuration WRITE setClipDuration NOTIFY clipDurationChanged FINAL)
+    Q_PROPERTY(double minPxPerSecond READ minPxPerSecond CONSTANT FINAL)
+    Q_PROPERTY(double maxPxPerSecond READ maxPxPerSecond CONSTANT FINAL)
 
 public:
     explicit KeyframeTimeView(QObject *parent = nullptr);

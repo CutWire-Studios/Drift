@@ -3,6 +3,7 @@
 #include "engine/decode/hw/HwAccel.h"
 #include "engine/decode/hw/MediaCodecImagePool.h"
 #include "engine/decode/readers/PreviewVideoFrame.h"
+#include "engine/media/FfmpegPtr.h"
 #include "core/base/Time.h"
 
 #include <QImage>
@@ -234,7 +235,7 @@ private:
     void freeVideoCursor();
     bool coverHolds(drift::TimeUs sourceUs) const;
     void promotePeekToCover();
-    bool refVideoFrame(AVFrame *&dst, const AVFrame *src);
+    bool refVideoFrame(drift::AvFramePtr &dst, const AVFrame *src);
     struct AdvanceLimits
     {
         // Stop after this many decoded frames, wherever they land. The last one becomes the
@@ -270,14 +271,14 @@ private:
     void recordHardwareFailure(const QString &what);
 
     QString m_path;
-    struct AVFormatContext *m_fmt = nullptr;
-    struct AVCodecContext *m_videoCtx = nullptr;
-    struct AVCodecContext *m_audioCtx = nullptr;
-    struct AVBufferRef *m_hwDeviceCtx = nullptr;
-    struct SwsContext *m_sws = nullptr;
-    struct SwsContext *m_swsNv12 = nullptr;
-    struct SwsContext *m_swsRgba = nullptr;
-    struct SwrContext *m_swr = nullptr;
+    drift::AvFormatInputPtr m_fmt;
+    drift::AvCodecContextPtr m_videoCtx;
+    drift::AvCodecContextPtr m_audioCtx;
+    drift::AvBufferRefPtr m_hwDeviceCtx;
+    drift::SwsContextPtr m_sws;
+    drift::SwsContextPtr m_swsNv12;
+    drift::SwsContextPtr m_swsRgba;
+    drift::SwrContextPtr m_swr;
     int m_videoStream = -1;
     int m_audioStream = -1;
     int m_audioStreamOrdinal = 0;
@@ -315,12 +316,12 @@ private:
     // pool changes. m_hwScalerFailed is sticky: a backend with no scaler, or a
     // driver whose scaler misbehaves, falls back to full-size transfers rather
     // than retrying per frame.
-    struct AVFilterGraph *m_vppGraph = nullptr;
+    drift::AvFilterGraphPtr m_vppGraph;
     struct AVFilterContext *m_vppSrc = nullptr;
     struct AVFilterContext *m_vppSink = nullptr;
-    struct AVBufferRef *m_vppFramesCtx = nullptr;
-    AVFrame *m_vppScaled = nullptr;
-    AVFrame *m_swFrame = nullptr;
+    drift::AvBufferRefPtr m_vppFramesCtx;
+    drift::AvFramePtr m_vppScaled;
+    drift::AvFramePtr m_swFrame;
     int m_vppW = 0;
     int m_vppH = 0;
     bool m_hwScalerFailed = false;
@@ -329,7 +330,16 @@ private:
     // Sequential-decode state: lets playback decode forward without re-seeking
     // to a keyframe on every frame. Only seek on a backward jump or a large gap.
     bool m_videoPositioned = false;
+    // Image sequences need different seek and EOF handling to keep the last frame visible.
+    bool m_imageSequence = false;
+    // The final frame is still held after EOF.
+    bool m_videoAtEof = false;
+    drift::TimeUs m_videoEndUs = 0; // image-sequence stream duration, 0 when unknown
     drift::TimeUs m_lastVideoPtsUs = 0;
+    // A packet MediaCodec refused (EAGAIN) after the call already had its frame. Sent first on the
+    // next advance instead of dropped: dropping it broke the sequence, so every such call forced a
+    // seek and a decode from the keyframe, which on long-GOP 4K was a stall every few frames.
+    drift::AvPacketPtr m_pendingVideoPacket;
     int m_decodeW = 0;
     int m_decodeH = 0;
     drift::TimeUs m_sourceFrameDurationUs = 0; // 0 until the stream is opened
@@ -344,8 +354,8 @@ private:
 
     // Cover = last source frame at or before the request; peek = the next one.
     // Playback holds cover until peek's PTS, so VFR gaps do not re-seek.
-    AVFrame *m_coverFrame = nullptr;
-    AVFrame *m_peekFrame = nullptr;
+    drift::AvFramePtr m_coverFrame;
+    drift::AvFramePtr m_peekFrame;
     drift::TimeUs m_coverPtsUs = 0;
     drift::TimeUs m_peekPtsUs = 0;
     bool m_hasCover = false;

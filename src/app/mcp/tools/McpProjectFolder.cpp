@@ -4,6 +4,8 @@
 #include "app/editor/ProjectFileController.h"
 #include "app/editor/ProjectFolderController.h"
 #include "app/mcp/protocol/McpJson.h"
+#include "engine/packages/procedurals/ProceduralCatalog.h"
+#include "engine/packages/procedurals/ProceduralPackageStore.h"
 #include "engine/projdir/ProjectFolderLint.h"
 #include "engine/projdir/ProjectGuide.h"
 #include "engine/projdir/ProjectTemplate.h"
@@ -83,6 +85,12 @@ QJsonObject renderTemplate(const QJsonObject &args)
     QList<Problem> problems;
     if (!readTemplate(contents.templateJson, &spec, &problems))
         return err("bad_template", formatProblems(problems));
+    // A render of its own runs whatever it is given.
+    if (hasWithheldProcedurals(QDir(contents.rootDir).filePath(ProceduralPackageStore::folderName()))) {
+        return err("untrusted_scene_code",
+                   QStringLiteral("this template has 3D scene code that has not been allowed to run on this device. "
+                                  "Open the project and ask the user whether to allow it, see accept_scene_code"));
+    }
 
     const QString data = args.value(QStringLiteral("data")).toString();
     QByteArray dataBytes;
@@ -92,10 +100,10 @@ QJsonObject renderTemplate(const QJsonObject &args)
             return err("bad_args", QStringLiteral("cannot read %1").arg(data));
         dataBytes = file.readAll();
     }
-    QString dataError;
-    const QJsonArray rows = templateRows(contents, spec, dataBytes, data, &dataError);
-    if (!dataError.isEmpty())
-        return err("bad_args", QStringLiteral("data: %1").arg(dataError));
+    const auto rowsResult = templateRows(contents, spec, dataBytes, data);
+    const QJsonArray rows = rowsResult.value_or(QJsonArray());
+    if (!rowsResult)
+        return err("bad_args", QStringLiteral("data: %1").arg(rowsResult.error()));
 
     const bool all = args.value(QStringLiteral("all")).toBool(false);
     const int row = args.value(QStringLiteral("row")).toInt(0);

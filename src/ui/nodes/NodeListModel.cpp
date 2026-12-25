@@ -24,12 +24,13 @@ QVariant NodeListModel::data(const QModelIndex &index, int role) const
     case XRole: return n.x;
     case YRole: return n.y;
     case WidthRole: return n.width;
-    case InputsRole: return n.inputs;
-    case OutputsRole: return n.outputs;
+    case InputsRole: return QVariant::fromValue(n.inputs);
+    case OutputsRole: return QVariant::fromValue(n.outputs);
     case SelectedRole: return n.selected;
     case ErrorRole: return n.error;
     case ThumbnailRole: return n.thumbnail;
     case DeletableRole: return n.deletable;
+    case DimmedRole: return n.dimmed;
     default: return {};
     }
 }
@@ -51,6 +52,7 @@ QHash<int, QByteArray> NodeListModel::roleNames() const
         {ErrorRole, "error"},
         {ThumbnailRole, "thumbnail"},
         {DeletableRole, "deletable"},
+        {DimmedRole, "dimmed"},
     };
 }
 
@@ -70,6 +72,7 @@ QList<int> NodeListModel::changedRoles(const NodeItem &a, const NodeItem &b) con
     if (a.error != b.error) roles << ErrorRole;
     if (a.thumbnail != b.thumbnail) roles << ThumbnailRole;
     if (a.deletable != b.deletable) roles << DeletableRole;
+    if (a.dimmed != b.dimmed) roles << DimmedRole;
     return roles;
 }
 
@@ -104,13 +107,9 @@ int NodeListModel::rowOfNode(const QString &id) const
     return m_rows.value(id, -1);
 }
 
-QVariantMap NodeListModel::get(int row) const
+NodeItem NodeListModel::get(int row) const
 {
-    QVariantMap out;
     if (row < 0 || row >= m_nodes.size())
-        return out;
-    const QHash<int, QByteArray> names = roleNames();
-    for (auto it = names.begin(); it != names.end(); ++it)
-        out.insert(QString::fromUtf8(it.value()), data(index(row), it.key()));
-    return out;
+        return {};
+    return m_nodes.at(row);
 }

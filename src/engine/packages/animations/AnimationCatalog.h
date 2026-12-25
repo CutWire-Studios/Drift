@@ -11,14 +11,14 @@
 
 #include <optional>
 
-// A shader-based clip in/out animation package: animation.json + fragment shaders. The pipeline
+// A shader-based clip in/out (and text loop) animation package: animation.json + fragment shaders. The pipeline
 // has a single source, the clip's isolated layer.
 struct AnimationPresetEntry
 {
     drift::EffectPresetMeta meta;        // id, displayName, category, parameters[]
     drift::GpuEffectDefinition gpu;
     QMap<QString, QVariant> fixedParams; // always applied, not exposed as sliders
-    QStringList directions;              // subset of "in", "out"
+    QStringList directions;              // subset of "in", "out", "loop"; loop is for text clips only
     int defaultDurationMs = 500;
     QString previewStripPath;            // absolute path to the preview image (optional)
     int catalogOrder = 0;

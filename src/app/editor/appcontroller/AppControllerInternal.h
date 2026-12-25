@@ -1,14 +1,19 @@
 #pragma once
 
+#include "core/base/Expected.h"
 #include "app/editor/AppController.h"
 #include "app/editor/AppControllerDetail.h"
+#include "app/editor/EffectViews.h"
+#include "app/editor/TimelineViews.h"
 #include "app/bin/AssetLibrary.h"
 #include "core/text/animation/TextAnimationPreset.h"
 #include "core/project/sources/GeneratorKinds.h"
 
 #include "app/mcp/McpDetail.h"
+#include "app/editor/TextStyleViews.h"
 
 struct StreamInfo;
+struct AnimationPresetEntry;
 namespace drift {
 struct EffectParamSpec;
 struct EffectPresetMeta;
@@ -17,7 +22,7 @@ struct EffectPresetMeta;
 QString writeTargetPath(const QUrl &url, const QString &suffix);
 QString readTargetPath(const QUrl &url);
 QString exportTargetProblem(const QUrl &url, const QString &path);
-bool commitWriteTarget(const QString &staged, const QUrl &url, const std::function<bool(qint64, qint64)> &progress, QString *error);
+[[nodiscard]] Expected<> commitWriteTarget(const QString &staged, const QUrl &url, const std::function<bool(qint64, qint64)> &progress);
 void discardWriteTarget(const QString &staged, const QUrl &url, bool deleteDestination);
 QString exportDisplayName(const QUrl &url);
 
@@ -53,6 +58,11 @@ inline QVariantList handlesToVariant(const drift::FadeShape &shape)
     return {shape.handle1().x(), shape.handle1().y(), shape.handle2().x(), shape.handle2().y()};
 }
 
+inline QList<double> handlesToList(const drift::FadeShape &shape)
+{
+    return {shape.handle1().x(), shape.handle1().y(), shape.handle2().x(), shape.handle2().y()};
+}
+
 // Packages the user brought themselves (an imported .driftfx, or a folder dropped in by hand) live
 // under <AppData>/<subdir>; signed addons install to their own roots, and the bundled ones sit
 // beside the binary. That location is what the "My effects" chip filters on.
@@ -80,23 +90,34 @@ drift::VectorSlotValue::Type slotTypeForSpec(const drift::TextAnimParamSpec &spe
 
 drift::VectorSlotValue::Type guessSlotType(const QVariant &v);
 
-QVariantMap paramsToMap(const QMap<QString, drift::VectorSlotValue> &params);
+QList<drift::KeyValueEntry> paramsToEntries(const QMap<QString, drift::VectorSlotValue> &params);
+
+// Entries as the id-keyed map MCP has always written (drift::json::toVariant alone would wrap each value).
+QVariantMap entriesToMap(const QList<drift::KeyValueEntry> &entries);
 
 // Typed by the spec when the param is declared, guessed from the value otherwise.
 void mergeParamsFromMap(QMap<QString, drift::VectorSlotValue> *params, const QVariantMap &m,
                         const QList<drift::TextAnimParamSpec> &specs);
 
+// The controls a text slot offers for a GLSL animation package: duration (In/Out), period (Loop) and
+// ease (In/Out) in front of the package's own parameters; both timing controls when `slot` is empty.
+QList<drift::TextAnimParamSpec> shaderAnimationParamSpecs(const AnimationPresetEntry &def, const QString &slot);
+
 QList<drift::TextAnimParamSpec> specsForSlot(const drift::TextAnimationSlot &slot);
 
 extern const char *const kSlotShortcuts[7];
 
-QVariantMap textAnimationSlotToMap(const drift::TextAnimationSlot &slot);
+drift::TextAnimationSlotView textAnimationSlotToView(const drift::TextAnimationSlot &slot);
 
-QVariantMap textAnimationSetToMap(const drift::TextAnimationSet &set);
+QVariantMap textAnimationSlotViewToVariant(const drift::TextAnimationSlotView &view);
+
+drift::TextAnimationSetView textAnimationSetToView(const drift::TextAnimationSet &set);
+
+QVariantMap textAnimationSetViewToVariant(const drift::TextAnimationSetView &view);
 
 // Partial patch of one slot. Choosing a preset resets its params to the preset's defaults
 // (the reveal controls are kept when `keepControls` is set); `animators` makes the slot inline.
-void applyTextAnimationSlotPatch(drift::TextAnimationSlot *slot, const QVariantMap &m);
+void applyTextAnimationSlotPatch(drift::TextAnimationSlot *slot, const QVariantMap &m, bool loop = false);
 
 void applyTextCaretPatch(drift::TextCaret *c, const QVariantMap &m);
 
@@ -106,9 +127,13 @@ void applyTextAnimationSetPatch(drift::TextAnimationSet *set, const QVariantMap 
 // the slot for old callers, and accepted as a patch by rebuilding the slot from the kind table.
 const QMap<QString, QString> &legacyKindForPreset();
 
-QVariantMap legacyTextAnimationMap(const drift::TextAnimationSlot &slot);
+drift::LegacyTextAnimationView legacyTextAnimationToView(const drift::TextAnimationSlot &slot);
 
-QVariantMap textLayerToMap(const drift::TextShadingLayer &layer);
+drift::ShadingLayerView shadingLayerToView(const drift::TextShadingLayer &layer);
+
+// The layer as MCP and the clip map write it: the view without the keys
+// drift::textShadingLayerToJson leaves out for the layer's kind and paint.
+QVariantMap shadingLayerViewToVariant(const drift::ShadingLayerView &view);
 
 QJsonObject deepMergeJson(QJsonObject base, const QJsonObject &patch);
 
@@ -123,25 +148,39 @@ bool applyLayerStackPatch(QList<drift::TextShadingLayer> &stack, const QVariantM
 // on top — what a user expects to see without reordering.
 int naturalLayerIndex(const QList<drift::TextShadingLayer> &layers, drift::TextLayerKind kind);
 
-QVariantMap textHighlightToMap(const drift::TextHighlight &h);
-
+drift::TextHighlightView textHighlightToView(const drift::TextHighlight &h);
 void applyTextHighlightPatch(drift::TextHighlight *highlight, const QVariantMap &m);
 
-QVariantMap wordAccentToMap(const drift::WordAccent &a);
+drift::WordAccentView wordAccentToView(const drift::WordAccent &a);
 
 // `timelineStart` places the keyframe times on the timeline for the inspector rows and the
 // keyframe graph, which read them the same way they read a mask's.
-QVariantMap textStyleToMap(const drift::TextStyle &s, drift::TimeUs timelineStart);
+QList<drift::KeyValueEntry> wordRolesToEntries(const QMap<int, int> &roles);
+drift::WordRoleView wordRoleToView(const drift::WordRoleStyle &r);
+drift::CaptionLayoutView captionLayoutToView(const drift::CaptionLayout &l);
+drift::TextSolidView textSolidToView(const drift::TextSolid &s);
+drift::TextStyleView textStyleToView(const drift::TextStyle &s, drift::TimeUs timelineStart);
+
+// The style as MCP and the clip map write it: scroll keys only on a scrolling style, keyframes
+// only when there are some, layers and slots as their own ...ToVariant write them.
+QVariantMap textStyleViewToVariant(const drift::TextStyleView &view);
+
+// The keys of the patch format (what applyTextStylePatch reads) that turn `before` into `after`;
+// empty when the views are equal. Nested groups are diffed per key, lists are replaced whole.
+QVariantMap textStyleViewPatch(const drift::TextStyleView &before, const drift::TextStyleView &after);
+QVariantMap shadingLayerViewPatch(const drift::ShadingLayerView &before, const drift::ShadingLayerView &after);
+QVariantMap textAnimationSlotViewPatch(const drift::TextAnimationSlotView &before,
+                                       const drift::TextAnimationSlotView &after);
 
 QVariant vectorSlotValueToVariant(const drift::VectorSlotValue &v);
 
-QVariantMap pdfSourceToMap(const drift::PdfSource &s, drift::TimeUs timelineStart);
+drift::PdfSourceView pdfSourceToView(const drift::PdfSource &s, drift::TimeUs timelineStart);
 
 // A Model3d clip's file is a .glb or a Gaussian splat input, which never ends in .glb; judged by
 // name so building a clip's map never opens the file.
 bool isSplatSourcePath(const QString &path);
 
-QVariantMap model3dSourceToMap(const drift::Model3dSource &m, drift::TimeUs timelineStart);
+drift::Model3dSourceView model3dSourceToView(const drift::Model3dSource &m, drift::TimeUs timelineStart);
 
 // Before format 13 a model kept its pose on the model ("scale", "depth", "rotX/Y/Z"), and scripts
 // written then still address it that way. Each legacy key becomes the transform writes it now
@@ -153,9 +192,11 @@ QList<QPair<QString, double>> legacyModel3dPoseWrites(const drift::Clip &clip, c
 bool isLegacyModel3dPoseKey(const QString &key);
 
 
-drift::Mask maskFromMap(const QVariantMap &m);
+drift::Mask maskFromView(const drift::MaskView &v);
 
-QVariantMap transitionToMap(const drift::Project &project, const drift::Track &track, const drift::Transition &t);
+TransitionView transitionToView(const drift::Project &project, const drift::Track &track, const drift::Transition &t);
+// The MCP form: rows keep only the keys the transition maps had, handles are {} when not known.
+QVariant transitionViewToVariant(const TransitionView &view);
 
 bool isSyntheticTimelineClip(drift::ClipType type);
 
@@ -206,6 +247,13 @@ bool parseProceduralProp(const drift::Clip &clip, const QString &prop, QString *
 QList<drift::EffectParamSpec> proceduralSpecsFor(const drift::Clip &clip);
 
 void clearClipPose3d(drift::Clip &clip);
+// Extruded text only reads as solid when it is turned a little. When a style has just become solid
+// (`wasSolid` was the state before) on a flat clip, makes the clip a 3D layer with a slight tilt, unless
+// it already is one. Part of the edit that turned the solid on, never run when a project loads.
+void tiltNewSolidText(drift::Clip &clip, bool wasSolid);
+// Lets the scene's lights take over from a text's own the moment it turns 3D, through the tone map a new
+// model starts with. Every setter that can switch TextStyle::solid3d on calls it, with whether it was on before.
+void lightNewSolidText(drift::Clip &clip, bool wasSolid);
 
 drift::KeyframeTrack<double> *transformTrackForProp(drift::Clip &clip, const QString &prop);
 
@@ -216,35 +264,53 @@ drift::KeyframeTrack<double> *keyframeTrackForProp(drift::Clip &clip, const QStr
 
 const drift::KeyframeTrack<double> *keyframeTrackForProp(const drift::Clip &clip, const QString &prop);
 
-inline constexpr drift::TimeUs kKeyframeToleranceUs = drift::kUsPerSecond / 30;
-
-
-// Writes `value` for `prop`, returning false when the write was refused (auto-key off with no key
-// near the playhead to retarget).
-//
-// Effect params differ from transform props in one way: they already have a static home in
-// Effect::parameters, so silently minting a keyframe track on an ordinary slider drag would make
-// every param "animated". An un-keyed param therefore only becomes animated on an explicit
-// diamond click (force) or with auto-key on; otherwise the write lands on the static value. Keyed
-// params mirror into the static value too, so deleting the last key leaves the param where the
-// user last put it rather than snapping back to the catalog default.
 bool writeMaskScalar(drift::Mask &mask, const QString &key, double value);
 
+// A param family keeps its tracks in a map and its static value in its own struct: this keys the
+// track when the edit rule asks for a key, and leaves the static value to the caller. The track is
+// only created when the rule keys it, so a static edit never leaves an empty entry behind.
+void keyFamilyTrack(QMap<QString, drift::KeyframeTrack<double>> &tracks, const QString &key,
+                    drift::TimeUs relative, double value, drift::KeyWrite mode, bool record);
+
+// Writes `value` for `prop` under the edit rule (drift::KeyWrite), returning false only for a prop
+// the clip does not have.
+//
+// Every param family other than the transforms (effects, masks, text, shapes, vectors, models,
+// PDFs, procedurals) has a static home in its own struct. A static param that the rule does not key
+// lands there; a keyed one mirrors into it too, so deleting the last key leaves the param where the
+// user last put it rather than snapping back to its default.
 bool writeClipPropValue(drift::Clip &clip, const QString &prop, drift::TimeUs relative, double value,
-                        bool autoKey, bool force);
+                        drift::KeyWrite mode, bool record);
 
-drift::EasingSpec easingSpecFromVariant(const QVariantMap &spec);
+QList<drift::KeyframePointView> keyframeListToPoints(const drift::KeyframeTrack<double> &track, drift::TimeUs timelineStart);
 
-QVariantList keyframeListToVariant(const drift::KeyframeTrack<double> &track, drift::TimeUs timelineStart);
+drift::KeyframeTrackView keyframeTrackToView(const drift::KeyframeTrack<double> &track, drift::TimeUs timelineStart);
 
-QVariantMap keyframeTrackToMap(const drift::KeyframeTrack<double> &track, drift::TimeUs timelineStart);
+// A clip's effect stack as EffectView rows (app/editor/EffectViews.h), and their MCP form: the
+// serializer output minus the keys a row's type or an effect's kind never carried.
+EffectParamRow paramSpecToRow(const drift::EffectParamSpec &paramDef, const QMap<QString, QVariant> &parameters,
+                              const QMap<QString, drift::KeyframeTrack<double>> &keyframes,
+                              const QString &propPrefix, drift::TimeUs timelineStart);
+QVariant effectParamRowToVariant(const EffectParamRow &row);
+EffectView effectToView(const drift::Effect &effect, int effectIndex, drift::TimeUs timelineStart);
+QVariant effectViewToVariant(const EffectView &view);
+EffectView audioEffectToView(const drift::Effect &effect, int effectIndex, drift::TimeUs timelineStart);
+QVariant audioEffectViewToVariant(const EffectView &view);
+
+// The clip as MCP's inspect writes it: the serializer output with the nested views in their own
+// MCP form, the kind sections (vector, model3d, pdf, procedural, generator) only for that kind,
+// textScript only on a text clip that has one, and no caps.
+QVariantMap clipViewToVariant(const ClipView &view);
+// Catalog rows shared by the effect, audio effect and transition browsers.
+QList<EffectCatalogParam> catalogParams(const QList<drift::EffectParamSpec> &specs);
+QList<CatalogCategory> categoryList(const QList<QPair<QString, QString>> &categories);
 
 
 void fitClipLayoutToCanvas(drift::Clip &clip, int mediaW, int mediaH, int canvasW, int canvasH);
 
 // A new model clip's rect is its bounding box's front face, with the largest rest extent half the
 // canvas height across, centred. Models are always 3D layers.
-void placeModelClipLayout(drift::Clip &clip, int canvasW, int canvasH);
+void placeModelClipLayout(drift::Clip &clip, int canvasH);
 
 // Fills what the inspector and the overlay need from the .glb (animation list, rest bounds) so
 // neither ever parses on the GUI thread; the loader's cache makes this a hit after the first.
@@ -256,15 +322,15 @@ void probeModel3dSource(drift::Model3dSource &source);
 // < 0 alone does not mean "no trim": an in-only trim (start moved, end left alone) stores exactly
 // that, so a bare "is there an out point" check drops it. Shared by every place below that needs
 // to agree on what a trimmed asset's clip duration actually is.
-bool assetHasTrim(const QVariantMap &asset);
+bool assetHasTrim(const drift::AssetView &asset);
 
 // The clip duration a bin-preview trim actually produces out of `fullDurationUs` — needed both by
 // applyAssetLayout (to set srcIn/srcOut) and by placement math (resolveClipStart, the batch
 // cursor) *before* the clip exists for applyAssetLayout to derive it the usual way. One function
 // so every add-from-asset site agrees with applyAssetLayout on what "the duration" means.
-drift::TimeUs trimmedClipDurationUs(const QVariantMap &asset, drift::TimeUs fullDurationUs);
+drift::TimeUs trimmedClipDurationUs(const drift::AssetView &asset, drift::TimeUs fullDurationUs);
 
-void applyAssetLayout(drift::Clip &clip, const QVariantMap &asset, int canvasW, int canvasH);
+void applyAssetLayout(drift::Clip &clip, const drift::AssetView &asset, int canvasW, int canvasH);
 
 // shapeAspect is the catalog's default width/height for the shape being added; a square shape must
 // get a square box, since every shape now simply fills its layout rect.
@@ -361,8 +427,8 @@ void applyShapeStylePatch(drift::ShapeStyle &s, const QVariantMap &m);
 // the frame, anchor and position so no point moves on the canvas. `relative` is clip time.
 void refitShapeBox(drift::Clip &clip, const QSizeF &canvas, drift::TimeUs relative);
 
-// Contours as the {closed, vertices: [{x, y, inX, inY, outX, outY, smooth}]} maps QML edits.
-QVariantList shapeContoursToVariant(const QVector<drift::ShapeContour> &contours);
+// Contours given as {closed, vertices: [{x, y, inX, inY, outX, outY, smooth, mode?}]} maps, the
+// shape set_shape_style's `contours` takes.
 QVector<drift::ShapeContour> shapeContoursFromVariant(const QVariantList &list);
 
 // The matte already pinned to a clip, or a default-constructed Mask when it has none. Masks live

@@ -1,22 +1,28 @@
 #include "engine/ml/vision/detection/ObjectDetector.h"
 
+#include "core/base/Json.h"
 #include "engine/addons/PackageSearchPaths.h"
 #include "engine/ml/runtime/OrtRuntime.h"
 #include "engine/ml/runtime/OrtSupport.h"
 
 #include <QDir>
 #include <QFile>
-#include <QJsonArray>
-#include <QJsonDocument>
-#include <QJsonObject>
 
 #include <algorithm>
 #include <cmath>
+#include <optional>
 
 using drift::ort::ortPath;
 using drift::ort::sessionNames;
 
 namespace drift {
+
+struct ObjectModelConstants
+{
+    std::optional<int> inputSize;
+    QStringList classes;
+};
+
 namespace {
 
 const char *const kModelFile = "yolox_tiny.onnx";
@@ -169,12 +175,13 @@ bool ObjectDetector::Impl::loadConstants(const QString &dir)
         return false;
     }
 
-    const QJsonObject root = QJsonDocument::fromJson(file.readAll()).object();
-    inputSize = root.value(QStringLiteral("inputSize")).toInt(416);
-
-    classNames.clear();
-    for (const QJsonValue &value : root.value(QStringLiteral("classes")).toArray())
-        classNames.append(value.toString());
+    const auto root = json::readTolerant<ObjectModelConstants>(file.readAll());
+    if (!root) {
+        error = QStringLiteral("Object model constants.json is invalid: %1").arg(root.error());
+        return false;
+    }
+    inputSize = root->inputSize.value_or(416);
+    classNames = root->classes;
 
     if (inputSize <= 0 || classNames.isEmpty()) {
         error = QStringLiteral("Object model constants.json has unusable values");
@@ -197,8 +204,10 @@ bool ObjectDetector::Impl::ensureLoaded()
                                "place it in models/yolox-tiny, or set DRIFT_OBJECT_MODEL_DIR.");
         return false;
     }
-    if (!drift::ort::ensureLoaded(&error))
+    if (const auto rt = drift::ort::ensureLoaded(); !rt) {
+        error = rt.error();
         return false;
+    }
     loadAttempted = true;
 
     if (!loadConstants(modelDir))
@@ -206,14 +215,13 @@ bool ObjectDetector::Impl::ensureLoaded()
 
     Ort::Env &ortEnv = drift::ort::env();
     const QDir dir(modelDir);
-    QString buildError;
-    const bool built = drift::ort::buildSessions(
-        ortEnv, "object", false, &buildError, [&](Ort::SessionOptions &opts) {
+    const auto built = drift::ort::buildSessions(
+        ortEnv, "object", false, [&](Ort::SessionOptions &opts) {
             session = std::make_unique<Ort::Session>(
                 ortEnv, ortPath(dir.filePath(QLatin1String(kModelFile))).c_str(), opts);
         });
     if (!built) {
-        error = QStringLiteral("Failed to load object model: ") + buildError;
+        error = QStringLiteral("Failed to load object model: ") + built.error();
         session.reset();
         return false;
     }
@@ -255,6 +263,7 @@ QList<Detection> ObjectDetector::detect(const QImage &frame)
         return {};
 
     const int size = d->inputSize;
+    const std::size_t sz = static_cast<std::size_t>(size);
     const double ratio = letterboxRatio(frame.width(), frame.height(), size);
     if (ratio <= 0.0)
         return {};
@@ -268,12 +277,12 @@ QList<Detection> ObjectDetector::detect(const QImage &frame)
     // YOLOX takes planar BGR at the raw 0..255 scale — no mean/std normalisation, unlike most
     // detectors — padded with 114 grey. The image sits at the top-left rather than centred,
     // which is why mapping boxes back is a plain divide by `ratio` with no offset.
-    std::vector<float> input(size_t(3) * size * size, 114.0f);
-    const size_t plane = size_t(size) * size;
+    std::vector<float> input(3 * sz * sz, 114.0f);
+    const size_t plane = sz * sz;
     for (int y = 0; y < scaled.height(); ++y) {
         const uchar *row = scaled.constScanLine(y);
         for (int x = 0; x < scaled.width(); ++x) {
-            const size_t at = size_t(y) * size + x;
+            const size_t at = static_cast<std::size_t>(y) * sz + static_cast<std::size_t>(x);
             input[at] = float(row[x * 4 + 2]);              // B
             input[plane + at] = float(row[x * 4 + 1]);      // G
             input[2 * plane + at] = float(row[x * 4]);      // R

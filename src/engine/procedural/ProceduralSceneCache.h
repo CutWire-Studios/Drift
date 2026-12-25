@@ -1,5 +1,6 @@
 #pragma once
 
+#include "engine/procedural/ProceduralAssetSet.h"
 #include "engine/procedural/ProceduralEvaluator.h"
 
 #include <condition_variable>
@@ -8,15 +9,18 @@
 #include <list>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <unordered_map>
+#include <vector>
 
 namespace drift {
 
 // FNV-style hash of everything that reaches the GPU: topology, every attribute array, indices and
 // instance matrices. Equal geometry from different evaluations hashes equal.
 std::uint64_t proceduralMeshHash(const ProceduralMesh &mesh);
-// Approximate heap footprint of a scene, for the cache's byte cap.
+// Approximate heap footprint of a scene for the cache's byte cap, without its meshes: scenes share
+// those, so the cache counts them itself.
 std::size_t proceduralSceneBytes(const ProceduralScene &scene);
 
 struct ProceduralEvalRequest
@@ -31,11 +35,16 @@ struct ProceduralEvalRequest
     ProceduralCanvas canvas;
     ProceduralCameraInput camera;
     ProceduralBudgets budgets;
+    // The package's images and models. Not part of the cache key: sourceHash changes with them.
+    std::shared_ptr<const ProceduralAssetSet> assets;
+    // Its shader names (see ProceduralEvaluator::evaluate), not part of the key for the same reason.
+    std::optional<std::vector<std::string>> shaders;
 };
 
-// A byte-capped LRU of evaluated scenes. The key is the package revision, params, time, frame, seed,
-// canvas and budgets; the camera matrices join it only for a scene whose script read `camera`
-// (ProceduralScene::cameraRead), so a camera move does not invalidate a scene that ignored it.
+// A byte-capped LRU of evaluated scenes. The key is the package revision, params, seed, canvas and
+// budgets. Time and frame join it only for a scene whose script read either (ProceduralScene::timeRead),
+// and the camera matrices only for one that read `camera` (cameraRead), so a scene is used again
+// wherever all that its script looked at is the same.
 // Concurrent requests for one key share a single evaluation. Thread-safe.
 class ProceduralSceneCache
 {
@@ -67,10 +76,16 @@ public:
 private:
     struct Entry
     {
-        ScenePtr scene; // null for the marker that says "this base key depends on the camera"
-        bool cameraRead = false;
+        ScenePtr scene;
         std::size_t bytes = 0;
+        std::vector<std::uint64_t> meshes; // keys of m_meshes, each once
         std::list<std::string>::iterator lru;
+    };
+    // A mesh some entry draws. Entries whose scripts built equal geometry share one copy, charged once.
+    struct HeldMesh
+    {
+        std::shared_ptr<const ProceduralMesh> mesh;
+        std::size_t uses = 0;
     };
     struct InFlight
     {
@@ -79,15 +94,17 @@ private:
         bool done = false;
     };
 
-    void insertLocked(const std::string &key, ScenePtr scene, bool cameraRead);
+    void insertLocked(const std::string &key, ScenePtr scene);
+    void eraseLocked(std::unordered_map<std::string, Entry>::iterator it);
     void touchLocked(Entry &entry);
     void evictLocked();
 
     mutable std::mutex m_mutex;
     std::condition_variable m_done;
     std::unordered_map<std::string, Entry> m_entries;
+    std::unordered_map<std::uint64_t, HeldMesh> m_meshes; // by proceduralMeshHash
     std::list<std::string> m_lru; // most recent first
-    std::unordered_map<std::string, std::shared_ptr<InFlight>> m_inflight; // by base key
+    std::unordered_map<std::string, std::shared_ptr<InFlight>> m_inflight; // by key with time, without camera
     std::size_t m_bytes = 0;
     std::size_t m_maxBytes;
     Stats m_stats;

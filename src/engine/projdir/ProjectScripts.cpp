@@ -334,12 +334,12 @@ bool stageData(RunState *s, const char *file)
         if (s->dataBytes > kMaxDataBytes) {
             error = QStringLiteral("data files are too large to load");
         } else {
-            const QJsonArray rows = parseDataRows(name, bytes, &error);
-            if (error.isEmpty()) {
-                stageJson(s, rows);
+            const auto rows = parseDataRows(name, bytes);
+            if (rows) {
+                stageJson(s, *rows);
                 return true;
             }
-            error = path + QStringLiteral(": ") + error;
+            error = path + QStringLiteral(": ") + rows.error();
         }
     }
     s->error = error.toUtf8();
@@ -421,13 +421,12 @@ QJsonObject projectView(const QJsonObject &doc)
 // are lists.
 void coerceLists(QJsonObject &object, const QString &kindName)
 {
-    const KindDesc *kind = kindDescription(kindName);
-    if (!kind)
+    if (kindDescription(kindName) == nullptr)
         return;
     for (auto it = object.begin(); it != object.end(); ++it) {
-        const FieldDesc *field = kind->field(it.key());
-        if (field && (field->type == QLatin1String("array") || field->type == QLatin1String("effects"))
-            && it.value().isObject() && it.value().toObject().isEmpty())
+        const QJsonObject property = schemaProperty(kindName, it.key());
+        if (property.value(QStringLiteral("type")).toString() == QLatin1String("array") && it.value().isObject()
+            && it.value().toObject().isEmpty())
             it.value() = QJsonArray();
     }
 }
@@ -506,7 +505,8 @@ ScriptOutcome runScripts(const QJsonObject &startDoc, const ScriptInput &input)
         limits.deadline = std::chrono::milliseconds(3000);
         LuaSandbox sandbox(limits);
         lua_State *L = sandbox.state();
-        RunState runState{&input};
+        RunState runState;
+        runState.input = &input;
         lua_pushlightuserdata(L, &runState);
         lua_setfield(L, LUA_REGISTRYINDEX, "drift.projdir.state");
         lua_pushcfunction(L, luaData);

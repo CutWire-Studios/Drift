@@ -1,5 +1,4 @@
 import QtQuick
-import QtMultimedia
 import Drift
 
 // The source picture with the crop editor, and the B side of the A/B compare. What B shows
@@ -23,7 +22,7 @@ Rectangle {
     property real splitFraction: 0.5
 
     readonly property var preview: EditorState.assetPreview
-    readonly property var recipe: EditorState.sourceLab.recipe
+    readonly property sourceLabRecipe recipe: EditorState.sourceLab.recipe
     readonly property bool compareActive: root.mode !== "off" && !root.isAudio
     readonly property bool enhanceActive: root.compareActive && root.tool === "enhance" && root.assetId.length > 0
     readonly property bool enhanceBusy: root.restoreState.loading === true
@@ -31,7 +30,7 @@ Rectangle {
 
     property int restoreRevision: 0
     readonly property var restoreState: {
-        void root.restoreRevision
+        Reactive.dependsOn(root.restoreRevision)
         return root.enhanceActive ? EditorState.restore.previewState() : ({})
     }
 
@@ -61,16 +60,16 @@ Rectangle {
         const inRange = target >= 0 && target <= segPlayer.duration
         segOut.visible = inRange
         if (!inRange) {
-            if (segPlayer.playbackState === MediaPlayer.PlayingState)
+            if (segPlayer.playbackState === PreviewMediaPlayer.PlayingState)
                 segPlayer.pause()
             return
         }
         const slack = root.preview.playing ? 250 : 15
         if (Math.abs(segPlayer.position - target) > slack)
             segPlayer.position = target
-        if (root.preview.playing && segPlayer.playbackState !== MediaPlayer.PlayingState)
+        if (root.preview.playing && segPlayer.playbackState !== PreviewMediaPlayer.PlayingState)
             segPlayer.play()
-        else if (!root.preview.playing && segPlayer.playbackState === MediaPlayer.PlayingState)
+        else if (!root.preview.playing && segPlayer.playbackState === PreviewMediaPlayer.PlayingState)
             segPlayer.pause()
     }
 
@@ -204,7 +203,7 @@ Rectangle {
                     if (root.tool !== "enhance")
                         return ""
                     const state = root.restoreState
-                    void root.restoreRevision
+                    Reactive.dependsOn(root.restoreRevision)
                     if ((state.enhancedWidth ?? 0) > 0)
                         return "image://segment/restore-enhanced?rev=" + state.revision
                     return (state.width ?? 0) > 0
@@ -216,14 +215,15 @@ Rectangle {
                 anchors.fill: parent
                 visible: root.tool === "segment"
 
-                VideoOutput {
+                PreviewVideoOutput {
                     id: segOut
                     anchors.fill: parent
-                    fillMode: VideoOutput.PreserveAspectFit
+                    fillMode: PreviewVideoOutput.PreserveAspectFit
                 }
-                MediaPlayer {
+                PreviewMediaPlayer {
                     id: segPlayer
                     videoOutput: segOut
+                    muted: true
                     source: root.segmentPath.length > 0 ? EditorState.fileUrl(root.segmentPath) : ""
                     onSourceChanged: if (source.toString().length > 0) pause()
                     onDurationChanged: root.syncSegment()

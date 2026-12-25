@@ -79,23 +79,23 @@ const std::array<double, kKernelLength> &truePeakKernel()
     static const std::array<double, kKernelLength> kernel = [] {
         std::array<double, kKernelLength> h{};
         const double center = (kKernelLength - 1) / 2.0;
-        for (int i = 0; i < kKernelLength; ++i) {
-            const double x = (i - center) / double(kOversample);
+        for (std::size_t i = 0; i < static_cast<std::size_t>(kKernelLength); ++i) {
+            const double x = (static_cast<double>(i) - center) / double(kOversample);
             // Windowed sinc: a lowpass at the original Nyquist, which is what reconstructs the
             // waveform between samples. The Hann window keeps the ripple down at this length.
             const double sinc = qFuzzyIsNull(x) ? 1.0 : std::sin(M_PI * x) / (M_PI * x);
-            const double window = 0.5 - 0.5 * std::cos(2.0 * M_PI * i / (kKernelLength - 1));
+            const double window = 0.5 - 0.5 * std::cos(2.0 * M_PI * static_cast<double>(i) / (kKernelLength - 1));
             h[i] = sinc * window;
         }
         // Normalise each phase to unity gain, so a steady signal reconstructs at its own level and
         // the estimate can only ever be raised by real inter-sample content.
-        for (int phase = 0; phase < kOversample; ++phase) {
+        for (std::size_t phase = 0; phase < static_cast<std::size_t>(kOversample); ++phase) {
             double sum = 0.0;
-            for (int tap = 0; tap < kTapsPerPhase; ++tap)
-                sum += h[phase + tap * kOversample];
+            for (std::size_t tap = 0; tap < static_cast<std::size_t>(kTapsPerPhase); ++tap)
+                sum += h[phase + tap * static_cast<std::size_t>(kOversample)];
             if (!qFuzzyIsNull(sum)) {
-                for (int tap = 0; tap < kTapsPerPhase; ++tap)
-                    h[phase + tap * kOversample] /= sum;
+                for (std::size_t tap = 0; tap < static_cast<std::size_t>(kTapsPerPhase); ++tap)
+                    h[phase + tap * static_cast<std::size_t>(kOversample)] /= sum;
             }
         }
         return h;
@@ -109,17 +109,18 @@ class TruePeakFollower
 public:
     double push(double sample)
     {
-        m_history[m_cursor] = sample;
+        m_history[static_cast<std::size_t>(m_cursor)] = sample;
         m_cursor = (m_cursor + 1) % kTapsPerPhase;
 
         const std::array<double, kKernelLength> &h = truePeakKernel();
         double peak = qAbs(sample);
-        for (int phase = 0; phase < kOversample; ++phase) {
+        for (std::size_t phase = 0; phase < static_cast<std::size_t>(kOversample); ++phase) {
             double acc = 0.0;
-            for (int tap = 0; tap < kTapsPerPhase; ++tap) {
+            for (std::size_t tap = 0; tap < static_cast<std::size_t>(kTapsPerPhase); ++tap) {
                 // Newest sample first, walking back through the ring.
-                const int idx = (m_cursor - 1 - tap + kTapsPerPhase * 2) % kTapsPerPhase;
-                acc += m_history[idx] * h[phase + tap * kOversample];
+                const int idx = (m_cursor - 1 - static_cast<int>(tap) + kTapsPerPhase * 2) % kTapsPerPhase;
+                acc += m_history[static_cast<std::size_t>(idx)]
+                       * h[phase + tap * static_cast<std::size_t>(kOversample)];
             }
             peak = qMax(peak, qAbs(acc));
         }

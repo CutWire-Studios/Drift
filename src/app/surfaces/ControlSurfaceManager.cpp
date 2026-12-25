@@ -488,29 +488,31 @@ void ControlSurfaceManager::cancelLearn()
     emit learnChanged();
 }
 
-QVariantList ControlSurfaceManager::devices() const
+QList<drift::SurfaceDeviceEntry> ControlSurfaceManager::devices() const
 {
-    QVariantList out;
+    QList<drift::SurfaceDeviceEntry> out;
     for (const QString &id : m_order) {
         const DeviceState &state = m_devices.value(id);
-        QVariantList controls;
+        drift::SurfaceDeviceEntry device;
+        device.id = id;
+        device.name = state.info.name;
+        device.connected = state.connected;
+        device.bindingCount = int(state.bindings.size());
         for (const SurfaceControl &c : state.info.controls) {
-            controls.append(QVariantMap{{QStringLiteral("id"), c.id},
-                                        {QStringLiteral("label"), c.label.isEmpty() ? c.id : c.label},
-                                        {QStringLiteral("kind"), kindName(c.kind)}});
+            drift::SurfaceDeviceControl control;
+            control.id = c.id;
+            control.label = c.label.isEmpty() ? c.id : c.label;
+            control.kind = kindName(c.kind);
+            device.controls.append(control);
         }
-        out.append(QVariantMap{{QStringLiteral("id"), id},
-                               {QStringLiteral("name"), state.info.name},
-                               {QStringLiteral("connected"), state.connected},
-                               {QStringLiteral("bindingCount"), state.bindings.size()},
-                               {QStringLiteral("controls"), controls}});
+        out.append(device);
     }
     return out;
 }
 
-QVariantList ControlSurfaceManager::bindings(const QString &deviceId) const
+QList<drift::SurfaceBindingEntry> ControlSurfaceManager::bindings(const QString &deviceId) const
 {
-    QVariantList out;
+    QList<drift::SurfaceBindingEntry> out;
     const auto it = m_devices.constFind(deviceId);
     if (it == m_devices.constEnd())
         return out;
@@ -523,28 +525,32 @@ QVariantList ControlSurfaceManager::bindings(const QString &deviceId) const
                 kind = kindName(c.kind);
             }
         }
-        out.append(QVariantMap{{QStringLiteral("control"), b.control},
-                               {QStringLiteral("controlLabel"), controlLabel},
-                               {QStringLiteral("controlKind"), kind},
-                               {QStringLiteral("target"), b.target},
-                               {QStringLiteral("targetLabel"), b.label.isEmpty() ? b.target : b.label},
-                               {QStringLiteral("invert"), b.invert},
-                               {QStringLiteral("sensitivity"), b.sensitivity},
-                               {QStringLiteral("encoder"), b.mode}});
+        drift::SurfaceBindingEntry entry;
+        entry.control = b.control;
+        entry.controlLabel = controlLabel;
+        entry.controlKind = kind;
+        entry.target = b.target;
+        entry.targetLabel = b.label.isEmpty() ? b.target : b.label;
+        entry.invert = b.invert;
+        entry.sensitivity = b.sensitivity;
+        entry.encoder = b.mode;
+        out.append(entry);
     }
     return out;
 }
 
-QVariantList ControlSurfaceManager::targets() const
+QList<drift::SurfaceTargetEntry> ControlSurfaceManager::targets() const
 {
-    QVariantList out;
+    QList<drift::SurfaceTargetEntry> out;
     for (const SurfaceTarget &t : m_targets->targets()) {
-        out.append(QVariantMap{{QStringLiteral("id"), t.id},
-                               {QStringLiteral("label"), t.label},
-                               {QStringLiteral("group"), t.group},
-                               {QStringLiteral("kind"), t.kind == SurfaceTarget::Action ? QStringLiteral("action")
-                                                       : t.kind == SurfaceTarget::Absolute ? QStringLiteral("absolute")
-                                                                                          : QStringLiteral("relative")}});
+        drift::SurfaceTargetEntry entry;
+        entry.id = t.id;
+        entry.label = t.label;
+        entry.group = t.group;
+        entry.kind = t.kind == SurfaceTarget::Action ? QStringLiteral("action")
+                     : t.kind == SurfaceTarget::Absolute ? QStringLiteral("absolute")
+                                                         : QStringLiteral("relative");
+        out.append(entry);
     }
     return out;
 }

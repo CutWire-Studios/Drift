@@ -19,12 +19,20 @@ namespace {
 
 volatile int *g_null = nullptr;
 
+#if defined(__clang__)
+// Intentional stack-overflow test: overflow() must recurse until the stack blows.
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Winfinite-recursion"
+#endif
 int overflow(int depth)
 {
     volatile char pad[4096];
     pad[0] = char(depth);
     return overflow(depth + 1) + pad[0];
 }
+#if defined(__clang__)
+#pragma clang diagnostic pop
+#endif
 
 // Runs `crash` in a forked child with the handler installed; returns the wait status.
 template <typename F> int runChild(const QString &root, const QString &log, F crash)

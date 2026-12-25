@@ -12,7 +12,12 @@ void registerOutputNodes()
         d.description = QLatin1String(description);
         d.kinds = {kind};
         d.output = true;
-        d.inputs = {{QStringLiteral("image"), QStringLiteral("Image"), SocketType::Color, fallback}};
+        InputDef image;
+        image.id = QStringLiteral("image");
+        image.label = QStringLiteral("Image");
+        image.type = SocketType::Color;
+        image.defaultValue = fallback;
+        d.inputs = {image};
         d.emitFn = [](EmitCtx &c, const StageReader &) -> build::Out {
             return {{"image", "return " + c.in("image") + ";"}};
         };

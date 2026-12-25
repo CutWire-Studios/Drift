@@ -127,6 +127,7 @@ CMAKE_ARGS=(
     -DDRIFT_BUNDLE_ONNXRUNTIME=OFF
     -DDRIFT_BUNDLE_CORE_PACKAGES_ONLY=ON
     -DDRIFT_WITH_SKIA=ON
+    -DDRIFT_QML_CACHEGEN="${DRIFT_QML_CACHEGEN:-ON}"
     -DDRIFT_ANDROID_PACKAGE_NAME="$DRIFT_ANDROID_PACKAGE_NAME"
     -DDRIFT_ANDROID_APP_NAME="$DRIFT_ANDROID_APP_NAME"
     -DDRIFT_CHANNEL="$DRIFT_CHANNEL"
@@ -139,11 +140,12 @@ fi
 
 "$QT_CMAKE" "${CMAKE_ARGS[@]}"
 
-cmake --build "$BUILD" --parallel
 if [ "$SKIP_APK" = "1" ]; then
+    cmake --build "$BUILD" --target drift --parallel
     echo "==> SKIP_APK=1: native build only (no androiddeployqt / gradle package)"
     exit 0
 fi
+cmake --build "$BUILD" --parallel
 if [ "$BUILD_AAB" = "1" ]; then
     cmake --build "$BUILD" --target aab
     echo

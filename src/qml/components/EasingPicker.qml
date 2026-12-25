@@ -44,7 +44,7 @@ Column {
     property int favoritesTick: 0
 
     readonly property var current: {
-        void revision
+        Reactive.dependsOn(revision)
         if (root.curveMode)
             return { hasSegment: true, spec: root.currentSpec ? root.currentSpec : null,
                      presetId: root.currentStyle ? "" : root.matchPreset(root.currentSpec) }
@@ -52,18 +52,18 @@ Column {
                                                  root.keySeconds)
     }
     readonly property bool hasSegment: !!current.hasSegment
-    readonly property var spec: current.spec ? current.spec : null
+    readonly property var spec: current.spec && current.spec.kind ? current.spec : null
     readonly property var baseSpec: draft ? draft : spec
     readonly property var shownSpec: dragSpec ? dragSpec : baseSpec
     readonly property string kind: baseSpec ? baseSpec.kind : ""
 
     readonly property var presets: {
-        void revision
+        Reactive.dependsOn(revision)
         return EditorState.easingPresets()
     }
     readonly property var pickable: curveMode ? presets.filter(p => root.pickableSpec(p.spec)) : presets
     readonly property var userPresets: {
-        void favoritesTick
+        Reactive.dependsOn(favoritesTick)
         return favoritesFirst(pickable.filter(p => p.user))
     }
 
@@ -88,8 +88,8 @@ Column {
     // It follows the segment's current preset, and stays put for a custom curve.
     property string variant: "Out"
     readonly property var familyPresets: {
-        void variant
-        void favoritesTick
+        Reactive.dependsOn(variant)
+        Reactive.dependsOn(favoritesTick)
         const out = []
         for (const p of pickable) {
             if (p.family === "basic" || (!p.user && p.id === p.family + variant))
@@ -563,7 +563,7 @@ Column {
                 tooltip: qsTr("Paste easing")
                 onClicked: {
                     const pasted = EditorState.easingFromClipboard()
-                    if (Object.keys(pasted).length > 0)
+                    if (pasted.kind !== "")
                         root.apply(pasted)
                 }
             }

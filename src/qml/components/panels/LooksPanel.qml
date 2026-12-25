@@ -15,10 +15,9 @@ PanelFrame {
     property bool shown: false
 
     readonly property var colorState: EditorState.color
-    readonly property var target: colorState.target
+    readonly property colorTarget target: colorState.target
     readonly property bool hasTarget: !!target.hasTarget
-    readonly property var params: target.params || ({})
-    readonly property string currentLook: params.look || ""
+    readonly property string currentLook: target.param("look") || ""
     readonly property bool lookMissing: !!target.lookMissing
     property string query: ""
     property var live: undefined
@@ -156,7 +155,7 @@ PanelFrame {
             defaultValue: 1
             bipolar: false
             animated: (root.target.animatedKeys || []).indexOf("lookAmount") >= 0
-            value: root.live !== undefined ? root.live : (root.params.lookAmount ?? 1)
+            value: root.live !== undefined ? root.live : (root.target.param("lookAmount") ?? 1)
             onBegan: root.colorState.beginEdit(qsTr("Adjust %1").arg(label))
             onMoved: v => {
                 root.live = v
@@ -203,7 +202,7 @@ PanelFrame {
 
         cardDelegate: Item {
             id: card
-            required property var modelData
+            required property colorLookEntry modelData
             required property int index
             readonly property bool current: root.currentLook === modelData.id
             readonly property real thumbWidth: grid.cardSize

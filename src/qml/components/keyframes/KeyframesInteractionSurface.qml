@@ -42,13 +42,12 @@ Item {
         viewWidth: root.width
         viewHeight: root.height
         playhead: root.panel.playhead
-        fps: Math.max(1, EditorState.projectFile.projectFps())
+        fps: Math.max(1, EditorState.projectFile.projectFps)
 
         Component.onCompleted: attach(root.panel.rowsModel, null, root.timeView, EditorState.keyframes)
         onContextRequested: (x, y, hit) => {
             if (hit.row < 0)
                 return
-            hit.rowData = root.panel.rows[hit.row]
             root.contextRequested(x, y, hit)
         }
         onPlayheadRequested: (seconds) => EditorState.playheadSeconds = seconds

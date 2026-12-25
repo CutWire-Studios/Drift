@@ -1,0 +1,60 @@
+{
+    "category": "accents",
+    "description": "A spinning ring of glowing dots on a transparent background, for loaders and logo frames.",
+    "displayName": "Neon ring",
+    "id": "template.neon_ring",
+    "keywords": [
+        "loader",
+        "spinner",
+        "glow",
+        "circle",
+        "logo",
+        "dots"
+    ],
+    "order": 3,
+    "parameters": [
+        {
+            "defaultValue": "#ff1070",
+            "displayName": "Glow color",
+            "identifier": "glow_color",
+            "type": "color"
+        },
+        {
+            "defaultValue": 36,
+            "displayName": "Count",
+            "identifier": "count",
+            "maxValue": 200,
+            "minValue": 3,
+            "step": 1,
+            "type": "int"
+        },
+        {
+            "defaultValue": 340,
+            "displayName": "Radius",
+            "identifier": "radius",
+            "maxValue": 900,
+            "minValue": 50,
+            "step": 1,
+            "type": "float"
+        },
+        {
+            "defaultValue": 90,
+            "displayName": "Spin speed",
+            "identifier": "spin_speed",
+            "maxValue": 720,
+            "minValue": -720,
+            "step": 1,
+            "type": "float"
+        },
+        {
+            "defaultValue": 0.8,
+            "displayName": "Glow",
+            "identifier": "bloom",
+            "maxValue": 2,
+            "minValue": 0,
+            "step": 0.01,
+            "type": "float"
+        }
+    ],
+    "thumbnail": "thumbnail.webp"
+}

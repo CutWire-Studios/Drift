@@ -93,56 +93,44 @@ InputLog inputLogFromJson(const QJsonObject &object)
     return log;
 }
 
-bool writeInputLog(const QString &path, const InputLog &log, QString *errorOut)
+Expected<> writeInputLog(const QString &path, const InputLog &log)
 {
     if (path.isEmpty()) {
-        if (errorOut)
-            *errorOut = QStringLiteral("The input log has nowhere to go");
-        return false;
+        return std::unexpected(QStringLiteral("The input log has nowhere to go"));
     }
     QSaveFile file(path);
     if (!file.open(QIODevice::WriteOnly)) {
-        if (errorOut)
-            *errorOut = QStringLiteral("Could not write %1").arg(path);
-        return false;
+        return std::unexpected(QStringLiteral("Could not write %1").arg(path));
     }
     file.write(QJsonDocument(inputLogToJson(log)).toJson(QJsonDocument::Compact));
     if (!file.commit()) {
-        if (errorOut)
-            *errorOut = QStringLiteral("Could not finish writing %1").arg(path);
-        return false;
+        return std::unexpected(QStringLiteral("Could not finish writing %1").arg(path));
     }
-    return true;
+    return {};
 }
 
-bool readInputLog(const QString &path, InputLog *out, QString *errorOut)
+Expected<> readInputLog(const QString &path, InputLog *out)
 {
     if (!out)
-        return false;
+        return std::unexpected(QString());
     QFile file(path);
     if (!file.open(QIODevice::ReadOnly)) {
-        if (errorOut)
-            *errorOut = QStringLiteral("Could not open %1").arg(path);
-        return false;
+        return std::unexpected(QStringLiteral("Could not open %1").arg(path));
     }
     QJsonParseError parseError{};
     const QJsonDocument document = QJsonDocument::fromJson(file.readAll(), &parseError);
     if (parseError.error != QJsonParseError::NoError || !document.isObject()) {
-        if (errorOut)
-            *errorOut = QStringLiteral("%1 is not a valid input log").arg(path);
-        return false;
+        return std::unexpected(QStringLiteral("%1 is not a valid input log").arg(path));
     }
     const QJsonObject root = document.object();
     // Reject the future, accept the past, as the face track does: a newer writer may have changed
     // what a field means, and guessing would put rings in the wrong places.
     const int version = root.value(QStringLiteral("version")).toInt();
     if (version < 1 || version > kFormatVersion) {
-        if (errorOut)
-            *errorOut = QStringLiteral("%1 has an unsupported format version").arg(path);
-        return false;
+        return std::unexpected(QStringLiteral("%1 has an unsupported format version").arg(path));
     }
     *out = inputLogFromJson(root);
-    return true;
+    return {};
 }
 
 QString inputLogPathFor(const QString &videoPath)

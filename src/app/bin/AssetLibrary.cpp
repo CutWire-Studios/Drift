@@ -1,4 +1,6 @@
 #include "app/bin/AssetLibrary.h"
+#include "app/jobs/JobRegistry.h"
+#include "app/platform/FileDialogs.h"
 
 #include "core/project/media/ImageSequence.h"
 #include "core/project/Project.h"
@@ -443,9 +445,8 @@ std::optional<drift::MediaAsset> buildVectorAsset(const QString &absolutePath, c
     drift::VectorSource source;
     source.path = absolutePath;
     source.kind = drift::vec::detectVectorKind(drift::vec::vectorSourceBytes(source));
-    QString error;
-    if (!drift::vec::probeVectorSource(source, &error)) {
-        qWarning("import: %s is not a Lottie/SVG document: %s", qPrintable(absolutePath), qPrintable(error));
+    if (const auto probed = drift::vec::probeVectorSource(source); !probed) {
+        qWarning("import: %s is not a Lottie/SVG document: %s", qPrintable(absolutePath), qPrintable(probed.error()));
         return std::nullopt;
     }
     const QString thumb =
@@ -498,10 +499,9 @@ std::optional<drift::MediaAsset> buildPdfAsset(const QString &absolutePath, cons
 std::optional<drift::MediaAsset> buildModelAsset(const QString &absolutePath, const QString &name)
 {
     if (drift::isSplatPath(absolutePath)) {
-        QString error;
-        if (!drift::model3d::loadSplatSceneCached(absolutePath, &error)) {
+        if (const auto splat = drift::model3d::loadSplatSceneCached(absolutePath); !splat) {
             qWarning("import: %s is not a usable Gaussian splat: %s", qPrintable(absolutePath),
-                     qPrintable(error));
+                     qPrintable(splat.error()));
             return std::nullopt;
         }
         drift::MediaAsset asset;
@@ -696,22 +696,20 @@ QString AssetLibrary::sanitizedImportFileName(const QString &displayName)
 
 QString AssetLibrary::mediaNameFilter() const
 {
-    static const QString pattern = [] {
-        QStringList globs;
-        for (const QStringList *group : {&videoExtensions(), &audioExtensions(), &imageExtensions()}) {
-            for (const QString &extension : *group)
-                globs.append(QStringLiteral("*.") + extension);
-        }
-        globs.append(QStringLiteral("*.json"));
-        globs.append(QStringLiteral("*.lottie"));
-        globs.append(QStringLiteral("*.glb"));
-        globs.append(QStringLiteral("*.sog"));
-        globs.append(QStringLiteral("*.ply"));
-        globs.append(QStringLiteral("*.zip"));
-        globs.append(QStringLiteral("*.pdf"));
-        return globs.join(QLatin1Char(' '));
+    static const QStringList extensions = [] {
+        QStringList out;
+        for (const QStringList *group : {&videoExtensions(), &audioExtensions(), &imageExtensions()})
+            out.append(*group);
+        out.append(QStringLiteral("json"));
+        out.append(QStringLiteral("lottie"));
+        out.append(QStringLiteral("glb"));
+        out.append(QStringLiteral("sog"));
+        out.append(QStringLiteral("ply"));
+        out.append(QStringLiteral("zip"));
+        out.append(QStringLiteral("pdf"));
+        return out;
     }();
-    return tr("Media files (%1)").arg(pattern);
+    return FileDialogs::extensionFilter(tr("Media files (%1)"), extensions);
 }
 
 bool AssetLibrary::sandboxed() const
@@ -930,6 +928,9 @@ void AssetLibrary::setProject(drift::Project *project, bool newDocument)
     m_thumbPending.clear();
     m_audioProbePending.clear();
     m_frameRateProbePending.clear();
+    m_healthPending.clear();
+    if (newDocument)
+        m_health.clear();
     endResetModel();
     refreshSidecars();
     refreshMissing();
@@ -990,6 +991,14 @@ QVariant AssetLibrary::data(const QModelIndex &index, int role) const
                                               [](const drift::SourceRange &r) { return r.rating > 0; }));
     case MaskRoleRole:
         return asset->maskRole;
+    case MediaHealthRole: {
+        const auto it = m_health.constFind(asset->id);
+        if (it == m_health.cend() || it->path != asset->path)
+            return QString();
+        return it->health.state == drift::repair::QuickHealth::State::Ok ? QStringLiteral("ok")
+            : it->health.state == drift::repair::QuickHealth::State::Damaged ? QStringLiteral("damaged")
+                                                                             : QString();
+    }
     default:
         return {};
     }
@@ -1011,6 +1020,7 @@ QHash<int, QByteArray> AssetLibrary::roleNames() const
         {RangeCountRole, "rangeCount"},
         {FavoriteRangeCountRole, "favoriteRangeCount"},
         {MaskRoleRole, "maskRole"},
+        {MediaHealthRole, "mediaHealth"},
     };
 }
 
@@ -1249,8 +1259,10 @@ bool AssetLibrary::startReplaceProbe(int index, const QString &absolutePath)
     m_importPending.insert(assetId);
     const bool imageOnly = isImagePath(absolutePath);
     // Same path, new content: the probe's own thumbnail lookup would hit the old pictures.
-    if (absolutePath == asset->path)
+    if (absolutePath == asset->path) {
         emit sourceContentChanging(absolutePath);
+        m_health.remove(assetId);
+    }
 
     const quint64 token = ++m_lastProbeToken;
     m_probeToken.insert(assetId, token);
@@ -1374,11 +1386,18 @@ void AssetLibrary::applyImportResult(const QString &assetId, const drift::MediaA
     if (!ok) {
         const drift::MediaAsset *failing = m_project->asset(assetId);
         const QString name = failing ? failing->name : QString();
+        const QString path = failing ? failing->path : QString();
         beginRemoveRows({}, index, index);
         m_project->assets().remove(assetId);
         m_project->assetOrder().removeAll(assetId);
         endRemoveRows();
-        emit assetImportFailed(name);
+        // A phone or camera clip cut off before its index was written fails the probe outright;
+        // that is the file Media Repair exists for, so find out whether this is one. The check
+        // decides which of the two signals fires, so the user gets one message for the file.
+        if (!path.isEmpty() && isVideoPath(path))
+            checkFailedImport(path, name);
+        else
+            emit assetImportFailed(name);
         return;
     }
 
@@ -1427,8 +1446,10 @@ void AssetLibrary::applyImportResult(const QString &assetId, const drift::MediaA
     // Not for an import that skipped previews: ensurePreview builds them when something shows it.
     if (!previewsDeferred)
         startThumbJob(assetId);
-    if (asset->kind == drift::MediaKind::Video)
+    if (asset->kind == drift::MediaKind::Video) {
         isVariableFrameRate(assetId);
+        startHealthCheck(assetId, true);
+    }
 }
 
 QString AssetLibrary::proxyCurrentName() const
@@ -1498,6 +1519,95 @@ bool AssetLibrary::isEditFriendly(const QString &assetId) const
 bool AssetLibrary::isMissing(const QString &assetId) const
 {
     return m_missing.contains(assetId);
+}
+
+QString AssetLibrary::mediaHealth(const QString &assetId)
+{
+    const drift::MediaAsset *asset = m_project ? m_project->asset(assetId) : nullptr;
+    if (!asset || asset->kind != drift::MediaKind::Video)
+        return {};
+    const auto it = m_health.constFind(assetId);
+    if (it == m_health.cend() || it->path != asset->path) {
+        startHealthCheck(assetId, false);
+        return {};
+    }
+    switch (it->health.state) {
+    case drift::repair::QuickHealth::State::Ok:
+        return QStringLiteral("ok");
+    case drift::repair::QuickHealth::State::Damaged:
+        return QStringLiteral("damaged");
+    case drift::repair::QuickHealth::State::Unknown:
+        break;
+    }
+    return {};
+}
+
+QString AssetLibrary::mediaHealthReason(const QString &assetId) const
+{
+    const drift::MediaAsset *asset = m_project ? m_project->asset(assetId) : nullptr;
+    const auto it = m_health.constFind(assetId);
+    if (!asset || it == m_health.cend() || it->path != asset->path)
+        return {};
+    return it->health.reason;
+}
+
+void AssetLibrary::startHealthCheck(const QString &assetId, bool announce)
+{
+    const drift::MediaAsset *asset = m_project ? m_project->asset(assetId) : nullptr;
+    if (!m_jobRegistry || !asset || asset->path.isEmpty() || m_healthPending.contains(assetId)
+        || m_importPending.contains(assetId) || drift::parseImageSequencePath(asset->path))
+        return;
+    m_healthPending.insert(assetId);
+    const QString path = asset->path;
+    m_jobRegistry->run(JobRegistry::Lane::Analysis, [this, assetId, path, announce]() {
+        const drift::repair::QuickHealth health = drift::repair::quickHealthCheck(path);
+        QMetaObject::invokeMethod(
+            this,
+            [this, assetId, path, health, announce]() {
+                m_healthPending.remove(assetId);
+                const drift::MediaAsset *asset = m_project ? m_project->asset(assetId) : nullptr;
+                // Answered for a file the row no longer points at.
+                if (!asset || asset->path != path)
+                    return;
+                const auto previous = m_health.constFind(assetId);
+                const bool changed = previous == m_health.cend() || previous->path != path
+                    || previous->health.state != health.state || previous->health.reason != health.reason;
+                m_health.insert(assetId, {path, health});
+                if (!changed)
+                    return;
+                const int index = indexOfId(assetId);
+                if (index >= 0)
+                    emitAssetRowChanged(index, {MediaHealthRole});
+                bumpBadges();
+                emit mediaHealthChanged(assetId);
+                if (announce && health.state == drift::repair::QuickHealth::State::Damaged
+                    && health.hasMedia && !health.hasIndex)
+                    emit repairSuggested(assetId, path, asset->name, health.reason);
+            },
+            Qt::QueuedConnection);
+    });
+}
+
+void AssetLibrary::checkFailedImport(const QString &path, const QString &name)
+{
+    if (!m_jobRegistry) {
+        emit assetImportFailed(name);
+        return;
+    }
+    m_jobRegistry->run(JobRegistry::Lane::Analysis, [this, path, name]() {
+        const drift::repair::QuickHealth health = drift::repair::quickHealthCheck(path);
+        const bool repairable = health.state == drift::repair::QuickHealth::State::Damaged
+            && health.hasMedia && !health.hasIndex;
+        QMetaObject::invokeMethod(
+            this,
+            [this, path, name, health, repairable]() {
+                if (repairable)
+                    emit repairSuggested(QString(), path, name, health.reason);
+                else
+                    emit assetImportFailed(name);
+            },
+            Qt::QueuedConnection);
+    });
 }
 
 bool AssetLibrary::isVariableFrameRate(const QString &assetId)
@@ -1682,22 +1792,27 @@ void AssetLibrary::startNextProxy()
         const QString outPath = target.path;
         const bool beside = target.where != drift::ProxyTarget::Where::Cache; // a sidecar file
         QString error;
-        const bool ok = !outPath.isEmpty()
-            && drift::renderPreviewProxy(sourcePath, shortSide, outPath, &error,
-                                         [this, posted = -1.0](double fraction) mutable {
-                                             // Called per frame; the bar only needs percents.
-                                             if (fraction - posted >= 0.01) {
-                                                 posted = fraction;
-                                                 QMetaObject::invokeMethod(
-                                                     this,
-                                                     [this, fraction] {
-                                                         m_proxyProgress = fraction;
-                                                         emit proxyJobsChanged();
-                                                     },
-                                                     Qt::QueuedConnection);
-                                             }
-                                             return m_proxyCancel.loadRelaxed() == 0;
-                                         });
+        bool ok = false;
+        if (!outPath.isEmpty()) {
+            const auto rendered = drift::renderPreviewProxy(
+                sourcePath, shortSide, outPath, [this, posted = -1.0](double fraction) mutable {
+                    // Called per frame; the bar only needs percents.
+                    if (fraction - posted >= 0.01) {
+                        posted = fraction;
+                        QMetaObject::invokeMethod(
+                            this,
+                            [this, fraction] {
+                                m_proxyProgress = fraction;
+                                emit proxyJobsChanged();
+                            },
+                            Qt::QueuedConnection);
+                    }
+                    return m_proxyCancel.loadRelaxed() == 0;
+                });
+            ok = rendered.has_value();
+            if (!rendered)
+                error = rendered.error();
+        }
         const bool cancelled = m_proxyCancel.loadRelaxed() != 0;
 
         QMetaObject::invokeMethod(
@@ -1989,7 +2104,7 @@ void AssetLibrary::linkProxy(const QString &assetId, const QUrl &file)
         QString pattern;
         QString error;
         int otherMatches = 0;
-        const auto seconds = [this](drift::TimeUs us) {
+        const auto seconds = [](drift::TimeUs us) {
             return tr("%1 s").arg(QString::number(drift::usToSeconds(us), 'f', 2));
         };
 
@@ -2043,43 +2158,42 @@ void AssetLibrary::commitProxyRule(const QString &pattern)
         emit proxyRuleLearned(pattern);
 }
 
-QVariantMap AssetLibrary::assetAt(int index) const
+drift::AssetView AssetLibrary::assetAt(int index) const
 {
     const drift::MediaAsset *asset = assetAtIndex(index);
     if (!asset)
         return {};
 
-    return {
-        {QStringLiteral("id"), asset->id},
-        {QStringLiteral("name"), asset->name},
-        {QStringLiteral("kind"), drift::mediaKindToString(asset->kind)},
-        {QStringLiteral("duration"), durationLabelFor(*asset)},
-        {QStringLiteral("durationSeconds"), drift::usToSeconds(asset->durationUs)},
-        {QStringLiteral("placedDurationSeconds"), drift::usToSeconds(placedDurationUs(*asset))},
-        {QStringLiteral("path"), asset->path},
-        {QStringLiteral("sourceFrame"), asset->sourceFrame},
-        {QStringLiteral("width"), asset->width},
-        {QStringLiteral("height"), asset->height},
-        {QStringLiteral("fps"), asset->fps},
-        {QStringLiteral("sampleRate"), asset->sampleRate},
-        {QStringLiteral("rotationDegrees"), asset->rotationDegrees},
-        {QStringLiteral("rotationOverride"), asset->rotationOverride},
-        {QStringLiteral("effectiveRotation"), drift::effectiveRotation(*asset)},
-        {QStringLiteral("rotationCorrection"), drift::rotationCorrectionOf(*asset)},
-        {QStringLiteral("trimInSeconds"), drift::usToSeconds(asset->trimInUs)},
-        {QStringLiteral("trimOutSeconds"), asset->trimOutUs < 0 ? -1.0 : drift::usToSeconds(asset->trimOutUs)},
-        {QStringLiteral("thumbnailPath"), asset->thumbnailPath},
-        {QStringLiteral("filmstripPath"), asset->filmstripPath},
-        {QStringLiteral("assetIndex"), index},
-        {QStringLiteral("folderId"), asset->folderId},
-        {QStringLiteral("sequenceId"), asset->sequenceId},
-        {QStringLiteral("rating"), asset->rating},
-        {QStringLiteral("maskRole"), asset->maskRole},
-        {QStringLiteral("rangeCount"), static_cast<int>(asset->ranges.size())},
-        {QStringLiteral("favoriteRangeCount"),
-         static_cast<int>(std::count_if(asset->ranges.cbegin(), asset->ranges.cend(),
-                                        [](const drift::SourceRange &r) { return r.rating > 0; }))},
-    };
+    drift::AssetView view;
+    view.id = asset->id;
+    view.name = asset->name;
+    view.kind = drift::mediaKindToString(asset->kind);
+    view.duration = durationLabelFor(*asset);
+    view.durationSeconds = drift::usToSeconds(asset->durationUs);
+    view.placedDurationSeconds = drift::usToSeconds(placedDurationUs(*asset));
+    view.path = asset->path;
+    view.sourceFrame = asset->sourceFrame;
+    view.width = asset->width;
+    view.height = asset->height;
+    view.fps = asset->fps;
+    view.sampleRate = asset->sampleRate;
+    view.rotationDegrees = asset->rotationDegrees;
+    view.rotationOverride = asset->rotationOverride;
+    view.effectiveRotation = drift::effectiveRotation(*asset);
+    view.rotationCorrection = drift::rotationCorrectionOf(*asset);
+    view.trimInSeconds = drift::usToSeconds(asset->trimInUs);
+    view.trimOutSeconds = asset->trimOutUs < 0 ? -1.0 : drift::usToSeconds(asset->trimOutUs);
+    view.thumbnailPath = asset->thumbnailPath;
+    view.filmstripPath = asset->filmstripPath;
+    view.assetIndex = index;
+    view.folderId = asset->folderId;
+    view.sequenceId = asset->sequenceId;
+    view.rating = asset->rating;
+    view.maskRole = asset->maskRole;
+    view.rangeCount = static_cast<int>(asset->ranges.size());
+    view.favoriteRangeCount = static_cast<int>(std::count_if(
+        asset->ranges.cbegin(), asset->ranges.cend(), [](const drift::SourceRange &r) { return r.rating > 0; }));
+    return view;
 }
 
 QString AssetLibrary::thumbnailAt(int index) const
@@ -2656,7 +2770,7 @@ bool AssetLibrary::importUrlsAsync(const QList<QUrl> &urls, const QStringList &s
     return true;
 }
 
-QVariantList AssetLibrary::detectImageSequences(const QList<QUrl> &urls) const
+QList<drift::ImageSequenceView> AssetLibrary::detectImageSequences(const QList<QUrl> &urls) const
 {
     QStringList paths;
     QHash<QString, QUrl> urlByPath;
@@ -2668,17 +2782,17 @@ QVariantList AssetLibrary::detectImageSequences(const QList<QUrl> &urls) const
         urlByPath.insert(path, url);
     }
 
-    QVariantList out;
+    QList<drift::ImageSequenceView> out;
     for (const drift::DetectedImageSequence &found : drift::detectImageSequences(paths)) {
-        QList<QUrl> consumed;
+        drift::ImageSequenceView view;
+        view.displayName = found.displayName;
+        view.frameCount = found.frameCount;
+        view.skippedAfterGap = found.skippedAfterGap;
+        view.pattern = found.sequence.pattern;
+        view.start = found.sequence.start;
         for (const QString &path : found.consumedPaths)
-            consumed.append(urlByPath.value(path));
-        out.append(QVariantMap{{QStringLiteral("displayName"), found.displayName},
-                               {QStringLiteral("frameCount"), found.frameCount},
-                               {QStringLiteral("skippedAfterGap"), found.skippedAfterGap},
-                               {QStringLiteral("pattern"), found.sequence.pattern},
-                               {QStringLiteral("start"), found.sequence.start},
-                               {QStringLiteral("consumedUrls"), QVariant::fromValue(consumed)}});
+            view.consumedUrls.append(urlByPath.value(path));
+        out.append(view);
     }
     return out;
 }
@@ -2690,6 +2804,18 @@ QString AssetLibrary::imageSequenceImportPath(const QString &pattern, int start,
     seq.start = start;
     drift::setImageSequenceFps(seq, fps);
     return drift::imageSequencePath(seq);
+}
+
+QString AssetLibrary::importOne(const QUrl &url)
+{
+    QString sourceUri;
+    const QString path = materializeOne(url, &sourceUri);
+    if (path.isEmpty())
+        return {};
+    QHash<QString, QString> sourceUris;
+    if (!sourceUri.isEmpty())
+        sourceUris.insert(QFileInfo(path).absoluteFilePath(), sourceUri);
+    return importFilesReturningIds({path}, sourceUris, m_importFolderId).value(0);
 }
 
 QStringList AssetLibrary::importLocalPaths(const QStringList &paths)
@@ -2751,13 +2877,12 @@ QStringList AssetLibrary::importFilesReturningIds(const QStringList &paths,
             expanded.append(path);
             continue;
         }
-        QString error;
-        const QStringList animations = drift::unpackDotLottie(
-            path, QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + QStringLiteral("/lottie"),
-            &error);
-        if (animations.isEmpty())
-            qWarning("import: %s: %s", qPrintable(path), qPrintable(error));
-        expanded.append(animations);
+        const auto animations = drift::unpackDotLottie(
+            path, QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + QStringLiteral("/lottie"));
+        if (!animations)
+            qWarning("import: %s: %s", qPrintable(path), qPrintable(animations.error()));
+        else
+            expanded.append(*animations);
     }
 
     for (const QString &path : std::as_const(expanded)) {

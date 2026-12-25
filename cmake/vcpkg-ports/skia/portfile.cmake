@@ -302,14 +302,24 @@ else()
         cxx=\"${VCPKG_DETECTED_CMAKE_CXX_COMPILER}\"")
 endif()
 
+# Skia hardcodes -fno-rtti (gn/skia:no_rtti). With the Itanium ABI a base class's typeinfo is
+# emitted only beside its key function's vtable, so Drift's RTTI-on subclasses (skottie
+# PropertyObserver, skresources ImageAsset) fail to link against a no-RTTI archive. extra_cflags_cc
+# is the last config, so this overrides it, as in third_party/build-skia.sh. MSVC emits typeinfo
+# per TU and is unaffected.
+set(SKIA_RTTI_FLAG "")
+if(NOT VCPKG_TARGET_IS_WINDOWS)
+    set(SKIA_RTTI_FLAG " -frtti")
+endif()
+
 string_to_gn_list(SKIA_C_FLAGS_DBG "${VCPKG_COMBINED_C_FLAGS_DEBUG}")
-string_to_gn_list(SKIA_CXX_FLAGS_DBG "${VCPKG_COMBINED_CXX_FLAGS_DEBUG}")
+string_to_gn_list(SKIA_CXX_FLAGS_DBG "${VCPKG_COMBINED_CXX_FLAGS_DEBUG}${SKIA_RTTI_FLAG}")
 string(APPEND OPTIONS_DBG " \
     extra_cflags_c=${SKIA_C_FLAGS_DBG} \
     extra_cflags_cc=${SKIA_CXX_FLAGS_DBG}")
 
 string_to_gn_list(SKIA_C_FLAGS_REL "${VCPKG_COMBINED_C_FLAGS_RELEASE}")
-string_to_gn_list(SKIA_CXX_FLAGS_REL "${VCPKG_COMBINED_CXX_FLAGS_RELEASE}")
+string_to_gn_list(SKIA_CXX_FLAGS_REL "${VCPKG_COMBINED_CXX_FLAGS_RELEASE}${SKIA_RTTI_FLAG}")
 string(APPEND OPTIONS_REL " \
     extra_cflags_c=${SKIA_C_FLAGS_REL} \
     extra_cflags_cc=${SKIA_CXX_FLAGS_REL}")

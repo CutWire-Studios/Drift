@@ -9,9 +9,9 @@ Item {
     property int trackIndex: -1
     property int clipIndex: -1
 
-    readonly property var clipData: {
-        void EditorState.selectionRevision
-        void EditorState.tracksRevision
+    readonly property clipView clipData: {
+        Reactive.dependsOn(EditorState.selectionRevision)
+        Reactive.dependsOn(EditorState.tracksRevision)
         return EditorState.selectedClipData
     }
 

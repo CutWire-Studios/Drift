@@ -120,7 +120,7 @@ Project TestProjectFolder::sample(const QString &root)
     inner.id = QStringLiteral("inner");
     inner.type = ClipType::Shape;
     inner.timelineDuration = secondsToUs(4);
-    project.addSequence(TrackList{Track{.type = TrackType::Shape, .clips = {inner}}});
+    project.addSequence(TrackList{Track{.id = {}, .type = TrackType::Shape, .clips = {inner}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}}});
     Bookmark mark;
     mark.timeUs = secondsToUs(3);
     mark.label = QStringLiteral("hit");
@@ -161,21 +161,20 @@ void TestProjectFolder::roundTripsBuiltProject()
     QVERIFY(joined.ok);
     QCOMPARE(joined.doc, normalized(doc));
     // And through the loader: the folder is a lossless carrier for the project.
-    QString error;
-    const Project loaded = Project::fromJson(joined.doc, &error);
-    QVERIFY2(error.isEmpty(), qPrintable(error));
-    QVERIFY(diffProjects(Project::fromJson(doc), loaded).isEmpty());
-    QCOMPARE(loaded.toJson(true), Project::fromJson(doc).toJson(true));
+    const auto loadedParsed = Project::fromJson(joined.doc);
+    QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
+    const Project loaded = *loadedParsed;
+    QVERIFY(diffProjects(Project::fromJson(doc).value(), loaded).isEmpty());
+    QCOMPARE(loaded.toJson(true), Project::fromJson(doc).value().toJson(true));
     // The bytes are a pure function of the content.
     QCOMPARE(splitProject(joined.doc, root), files);
 }
 
 void TestProjectFolder::roundTripsBundleFixture()
 {
-    QString error;
-    const auto info = bundle::readManifest(QStringLiteral(DRIFT_TEST_DATA_DIR "/text-reel.drift"), &error);
-    QVERIFY2(info.has_value(), qPrintable(error));
-    QJsonObject doc = info->document;
+    const auto info = bundle::readManifest(QStringLiteral(DRIFT_TEST_DATA_DIR "/text-reel.drift"));
+    QVERIFY2(info.has_value(), qPrintable(info.error_or(QString())));
+    QJsonObject doc = QJsonDocument::fromJson(info->document).object();
     for (const char *key : {"undoHistory", "playheadUs", "snapEnabled", "rippleEnabled", "allowClipOverlap",
                             "mediaViewMode", "mediaGridMode", "loopWorkArea", "undoHistorySettings"})
         doc.remove(QLatin1String(key));
@@ -347,21 +346,24 @@ void TestProjectFolder::schemaDescribesEveryKeyTheWriterEmits()
     for (auto it = files.constBegin(); it != files.constEnd(); ++it) {
         const QString kindName = kindForPath(it.key());
         QVERIFY2(!kindName.isEmpty(), qPrintable(it.key()));
-        const KindDesc *kind = kindDescription(kindName);
-        QVERIFY2(kind, qPrintable(kindName));
+        const QJsonObject schema = schemaFor(kindName);
+        QVERIFY2(!schema.isEmpty(), qPrintable(kindName));
+        const QJsonValue extra = schema.value(QStringLiteral("additionalProperties"));
+        const bool closed = extra.isBool() && !extra.toBool();
+        const QJsonObject properties = schema.value(QStringLiteral("properties")).toObject();
         QJsonValue value;
         Problem problem;
         QVERIFY(parseJsonFile(it.key(), it.value(), &value, &problem));
         const QJsonObject object = value.toObject();
         for (const QString &key : object.keys()) {
-            if (kind->closed && !kind->field(key) && key != QLatin1String("$schema"))
+            if (closed && !properties.contains(key) && key != QLatin1String("$schema"))
                 missing.append(it.key() + QLatin1Char(':') + key);
         }
         if (kindName == QLatin1String("track")) {
-            const KindDesc *clipKind = kindDescription(QStringLiteral("clip"));
+            const QJsonObject clipProps = schemaFor(QStringLiteral("clip")).value(QStringLiteral("properties")).toObject();
             for (const QJsonValue &c : object.value(QStringLiteral("clips")).toArray()) {
                 for (const QString &key : c.toObject().keys()) {
-                    if (!clipKind->field(key))
+                    if (!clipProps.contains(key))
                         missing.append(it.key() + QStringLiteral(":clip.") + key);
                 }
             }
@@ -578,13 +580,13 @@ void TestProjectFolder::generatedByRoundTripsThroughTheProject()
     MediaAsset asset;
     asset.generatedBy = QStringLiteral("scripts/a.lua");
     project.addAsset(asset);
-    QString error;
-    const Project loaded = Project::fromJson(project.toJson(true), &error);
-    QVERIFY2(error.isEmpty(), qPrintable(error));
+    const auto loadedParsed = Project::fromJson(project.toJson(true));
+    QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
+    const Project loaded = *loadedParsed;
     QCOMPARE(loaded.tracks().first().generatedBy, QStringLiteral("scripts/a.lua"));
     QCOMPARE(loaded.tracks().first().clips.first().generatedBy, QStringLiteral("scripts/a.lua"));
     QCOMPARE(loaded.assets().begin()->generatedBy, QStringLiteral("scripts/a.lua"));
-    QCOMPARE(project.toJson().value(QStringLiteral("version")).toInt(), 35);
+    QCOMPARE(project.toJson().value(QStringLiteral("version")).toInt(), Project::kCurrentVersion);
     // And through the folder files.
     const FileMap files = splitProject(project.toJson(true));
     QCOMPARE(joinProject(files).doc, project.toJson(true));
@@ -622,9 +624,8 @@ void TestProjectFolder::scriptsGenerateOwnedItems()
     QCOMPARE(asset.value(QStringLiteral("path")).toString(), QStringLiteral("/proj/media/x.png"));
 
     // The result is a valid project, and running again changes nothing (deterministic).
-    QString error;
-    Project::fromJson(first.doc, &error);
-    QVERIFY2(error.isEmpty(), qPrintable(error));
+    const auto reloaded = Project::fromJson(first.doc);
+    QVERIFY2(reloaded.has_value(), reloaded ? "" : qPrintable(reloaded.error()));
     QCOMPARE(runScripts(first.doc, titlesInput()).doc, first.doc);
 }
 
@@ -744,7 +745,7 @@ void TestProjectFolder::templateRendersOneProjectPerRow()
     QList<Problem> problems;
     QVERIFY(readTemplate(folder.templateJson, &spec, &problems));
     QCOMPARE(spec.params.size(), 5);
-    const QJsonArray rows = templateRows(folder, spec);
+    const QJsonArray rows = templateRows(folder, spec).value_or(QJsonArray());
     QCOMPARE(rows.size(), 3);
 
     const Expansion first = expandTemplate(folder, spec, rows.at(0).toObject());
@@ -754,9 +755,8 @@ void TestProjectFolder::templateRendersOneProjectPerRow()
     QCOMPARE(headline.value(QStringLiteral("timelineDurationUs")).toDouble(), 3000000.0);
     QCOMPARE(clipById(first.doc, QStringLiteral("bg")).value(QStringLiteral("name")).toString(),
              QStringLiteral("#ff3366/light")); // the colour is normalised, the row's style won
-    QString error;
-    Project::fromJson(first.doc, &error);
-    QVERIFY2(error.isEmpty(), qPrintable(error));
+    const auto reloaded = Project::fromJson(first.doc);
+    QVERIFY2(reloaded.has_value(), reloaded ? "" : qPrintable(reloaded.error()));
 
     const Expansion second = expandTemplate(folder, spec, rows.at(1).toObject());
     QCOMPARE(clipById(second.doc, QStringLiteral("headline")).value(QStringLiteral("textContent")).toString(),
@@ -774,7 +774,7 @@ void TestProjectFolder::templateParamsAreCheckedAndTyped()
     TemplateSpec spec;
     QList<Problem> problems;
     QVERIFY(readTemplate(folder.templateJson, &spec, &problems));
-    const QJsonArray rows = templateRows(folder, spec);
+    const QJsonArray rows = templateRows(folder, spec).value_or(QJsonArray());
     const Expansion bad = expandTemplate(folder, spec, rows.at(2).toObject()); // seconds = "x"
     QVERIFY(!bad.ok);
     QVERIFY(formatProblems(bad.problems).contains(QLatin1String("should be a number")));
@@ -794,16 +794,16 @@ void TestProjectFolder::templateParamsAreCheckedAndTyped()
 
 void TestProjectFolder::templateReadsCsvAndPatterns()
 {
-    QString error;
     const QJsonArray rows = parseDataRows(QStringLiteral("x.csv"),
-                                          QByteArray("a,b\r\n1,\"x \"\"q\"\"\"\r\n007,\r\n"), &error);
+                                          QByteArray("a,b\r\n1,\"x \"\"q\"\"\"\r\n007,\r\n")).value_or(QJsonArray());
     QCOMPARE(rows.size(), 2);
     QCOMPARE(rows.at(0).toObject().value(QStringLiteral("a")).toDouble(), 1.0);
     QCOMPARE(rows.at(0).toObject().value(QStringLiteral("b")).toString(), QStringLiteral("x \"q\""));
     QCOMPARE(rows.at(1).toObject().value(QStringLiteral("a")).toString(), QStringLiteral("007"));
-    QCOMPARE(parseDataRows(QStringLiteral("x.json"), QByteArray("[{\"a\": 1}]")).size(), 1);
-    parseDataRows(QStringLiteral("x.json"), QByteArray("{"), &error);
-    QVERIFY(!error.isEmpty());
+    QCOMPARE(parseDataRows(QStringLiteral("x.json"), QByteArray("[{\"a\": 1}]")).value_or(QJsonArray()).size(), 1);
+    const auto brokenRows = parseDataRows(QStringLiteral("x.json"), QByteArray("{"));
+    QVERIFY(!brokenRows.has_value());
+    QVERIFY(!brokenRows.error().isEmpty());
     QCOMPARE(expandOutputPattern(QStringLiteral("/o/{row}/{n}.mp4"), 7, {{QStringLiteral("n"), 4.0}}),
              QStringLiteral("/o/7/4.mp4"));
 }

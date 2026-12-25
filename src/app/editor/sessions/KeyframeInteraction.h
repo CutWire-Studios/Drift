@@ -3,6 +3,7 @@
 #include "app/editor/sessions/KeyframeCurves.h"
 #include "app/editor/sessions/KeyframeRows.h"
 #include "app/editor/sessions/KeyframeSelection.h"
+#include "app/editor/sessions/KeyframeViews.h"
 #include "ui/manip/DragSession.h"
 
 #include <QHash>
@@ -12,8 +13,6 @@
 #include <QRectF>
 #include <QString>
 #include <QStringList>
-#include <QVariantList>
-#include <QVariantMap>
 
 #include <functional>
 
@@ -37,38 +36,38 @@ class KeyframeInteraction : public QObject
 {
     Q_OBJECT
 
-    Q_PROPERTY(QString mode MEMBER m_modeName NOTIFY setupChanged)
-    Q_PROPERTY(KeyframeSelection *selection READ selection WRITE setSelection NOTIFY setupChanged)
-    Q_PROPERTY(int track MEMBER m_track NOTIFY setupChanged)
-    Q_PROPERTY(int clip MEMBER m_clip NOTIFY setupChanged)
-    Q_PROPERTY(double rowHeight MEMBER m_rowHeight NOTIFY setupChanged)
-    Q_PROPERTY(double contentY MEMBER m_contentY NOTIFY setupChanged)
-    Q_PROPERTY(double viewWidth MEMBER m_viewWidth NOTIFY setupChanged)
-    Q_PROPERTY(double viewHeight MEMBER m_viewHeight NOTIFY setupChanged)
-    Q_PROPERTY(double playhead MEMBER m_playhead NOTIFY setupChanged)
-    Q_PROPERTY(double fps MEMBER m_fps NOTIFY setupChanged)
+    Q_PROPERTY(QString mode MEMBER m_modeName NOTIFY setupChanged FINAL)
+    Q_PROPERTY(KeyframeSelection *selection READ selection WRITE setSelection NOTIFY setupChanged FINAL)
+    Q_PROPERTY(int track MEMBER m_track NOTIFY setupChanged FINAL)
+    Q_PROPERTY(int clip MEMBER m_clip NOTIFY setupChanged FINAL)
+    Q_PROPERTY(double rowHeight MEMBER m_rowHeight NOTIFY setupChanged FINAL)
+    Q_PROPERTY(double contentY MEMBER m_contentY NOTIFY setupChanged FINAL)
+    Q_PROPERTY(double viewWidth MEMBER m_viewWidth NOTIFY setupChanged FINAL)
+    Q_PROPERTY(double viewHeight MEMBER m_viewHeight NOTIFY setupChanged FINAL)
+    Q_PROPERTY(double playhead MEMBER m_playhead NOTIFY setupChanged FINAL)
+    Q_PROPERTY(double fps MEMBER m_fps NOTIFY setupChanged FINAL)
     // Off, a curve cannot be bent or its handles grabbed (the properties graph while it is only an overview).
-    Q_PROPERTY(bool curveEditing MEMBER m_curveEditing NOTIFY setupChanged)
+    Q_PROPERTY(bool curveEditing MEMBER m_curveEditing NOTIFY setupChanged FINAL)
     // "playhead" moves the playhead to a key that is double-clicked; "remove" deletes it.
-    Q_PROPERTY(QString doubleClickKey MEMBER m_doubleClickKey NOTIFY setupChanged)
+    Q_PROPERTY(QString doubleClickKey MEMBER m_doubleClickKey NOTIFY setupChanged FINAL)
     // The clip properties graph also snaps to what the timeline snaps to.
-    Q_PROPERTY(bool timelineSnap MEMBER m_timelineSnap NOTIFY setupChanged)
+    Q_PROPERTY(bool timelineSnap MEMBER m_timelineSnap NOTIFY setupChanged FINAL)
 
-    Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
-    Q_PROPERTY(bool dragging READ dragging NOTIFY busyChanged)
-    Q_PROPERTY(bool marqueeActive READ marqueeActive NOTIFY changed)
-    Q_PROPERTY(QRectF marquee READ marquee NOTIFY changed)
-    Q_PROPERTY(QString readout READ readout NOTIFY changed)
-    Q_PROPERTY(QPointF pointer READ pointer NOTIFY changed)
-    Q_PROPERTY(QString hoverId READ hoverId NOTIFY changed)
-    Q_PROPERTY(int hoverRow READ hoverRow NOTIFY changed)
-    Q_PROPERTY(double hoverSeconds READ hoverSeconds NOTIFY changed)
-    Q_PROPERTY(QString hoverTip READ hoverTip NOTIFY changed)
-    Q_PROPERTY(int cursorShape READ cursorShape NOTIFY changed)
-    Q_PROPERTY(bool touch READ touch NOTIFY changed)
+    Q_PROPERTY(bool busy READ busy NOTIFY busyChanged FINAL)
+    Q_PROPERTY(bool dragging READ dragging NOTIFY busyChanged FINAL)
+    Q_PROPERTY(bool marqueeActive READ marqueeActive NOTIFY changed FINAL)
+    Q_PROPERTY(QRectF marquee READ marquee NOTIFY changed FINAL)
+    Q_PROPERTY(QString readout READ readout NOTIFY changed FINAL)
+    Q_PROPERTY(QPointF pointer READ pointer NOTIFY changed FINAL)
+    Q_PROPERTY(QString hoverId READ hoverId NOTIFY changed FINAL)
+    Q_PROPERTY(int hoverRow READ hoverRow NOTIFY changed FINAL)
+    Q_PROPERTY(double hoverSeconds READ hoverSeconds NOTIFY changed FINAL)
+    Q_PROPERTY(QString hoverTip READ hoverTip NOTIFY changed FINAL)
+    Q_PROPERTY(int cursorShape READ cursorShape NOTIFY changed FINAL)
+    Q_PROPERTY(bool touch READ touch NOTIFY changed FINAL)
     // Which value a typed number sets while a key is dragged: "time" (seconds) or "value".
-    Q_PROPERTY(QString entryTarget READ entryTarget WRITE setEntryTarget NOTIFY entryTargetChanged)
-    Q_PROPERTY(QString entryUnit READ entryUnit NOTIFY entryTargetChanged)
+    Q_PROPERTY(QString entryTarget READ entryTarget WRITE setEntryTarget NOTIFY entryTargetChanged FINAL)
+    Q_PROPERTY(QString entryUnit READ entryUnit NOTIFY entryTargetChanged FINAL)
 
 public:
     static constexpr double kMouseReachPx = 14.0;
@@ -78,7 +77,7 @@ public:
 
     struct Scene
     {
-        QList<KeyframeRows::Row> rows;
+        QList<drift::KeyframeRow> rows;
         QList<KeyframeCurves::Series> series;
         KeyframeRows::Axis axis;
         double clipStart = 0;
@@ -92,15 +91,15 @@ public:
     struct Ops
     {
         std::function<void(Scene &)> scene;
-        std::function<QVariantList(const QVariantList &refs, double dtSeconds)> moveKeys;
-        std::function<QVariantList(const QVariantList &refs, double pivot, double factor)> stretchKeys;
+        std::function<QList<drift::KeyframeRef>(const QList<drift::KeyframeRef> &refs, double dtSeconds)> moveKeys;
+        std::function<QList<drift::KeyframeRef>(const QList<drift::KeyframeRef> &refs, double pivot, double factor)> stretchKeys;
         std::function<void(const QString &prop, double seconds, double inDx, double inDy, double outDx,
                            double outDy, bool corner)>
             setTangents;
-        std::function<void(const QVariantList &refs)> removeKeys;
+        std::function<void(const QList<drift::KeyframeRef> &refs)> removeKeys;
         std::function<void(const QStringList &props, double seconds)> addKeys;
         // `seconds` snapped to frames, the playhead and the other keys; `noSnap` suspends the latter two.
-        std::function<double(double seconds, const QVariantList &exclude, bool noSnap)> snapTime;
+        std::function<double(double seconds, const QList<drift::KeyframeRef> &exclude, bool noSnap)> snapTime;
         std::function<void()> clearCollisions;
         // Holds every curve's axis where it is for the length of a drag.
         std::function<void(bool lock)> lockRanges;
@@ -155,7 +154,7 @@ public:
     Q_INVOKABLE bool nudge(int dirX, int dirY, bool shift);
     Q_INVOKABLE bool deleteSelected();
     Q_INVOKABLE void selectAll();
-    Q_INVOKABLE QVariantList allRefs() const;
+    Q_INVOKABLE QList<drift::KeyframeRef> allRefs() const;
     // Esc: reverts a gesture in flight, else clears the selection. False when there was nothing to do.
     Q_INVOKABLE bool escape();
     Q_INVOKABLE void cancel();
@@ -177,7 +176,7 @@ signals:
     void panRequested(double dx, double dy);
     // The surface should focus this curve: `track` is the key's own track, `rowProp` its row.
     void focusRequested(const QString &track, const QString &rowProp);
-    void contextRequested(double x, double y, const QVariantMap &hit);
+    void contextRequested(double x, double y, const drift::KeyframeHitInfo &hit);
     void playheadRequested(double seconds);
     void keysAdded(const QStringList &props);
     // Where a drag was cancelled through the session (Esc, or anything else that cancels it).
@@ -189,8 +188,8 @@ private:
     struct Hit
     {
         QString kind; // "dot", "handle", "segment" or ""
-        QVariantMap map;
-        QVariantList refs;
+        drift::KeyframeLaneDot dot;
+        QList<drift::KeyframeRef> refs;
         double seconds = 0;
         double value = 0;
         int row = -1;
@@ -228,7 +227,7 @@ private:
     double valuePerPx(const KeyframeCurves::Series &series) const;
     QString tipFor(const Hit &hit) const;
     QString formatTimecode(double seconds) const;
-    QVariantMap hitMap(const Hit &hit) const;
+    drift::KeyframeHitInfo hitMap(const Hit &hit) const;
 
     void beginKeyDrag();
     void updateKeyDrag(double x, double y, int modifiers);
@@ -243,14 +242,14 @@ private:
     void captureValues();
     void openContext(double x, double y, int modifiers);
     // `refs` with the value change each gets: `upPx` px of its own axis upward, or `absolute` for all.
-    QVariantList valueRefs(const QVariantList &refs, double upPx, bool overridden, double absolute) const;
+    QList<drift::KeyframeRef> valueRefs(const QList<drift::KeyframeRef> &refs, double upPx, bool overridden, double absolute) const;
     double snapDelta(double dxPx, bool noSnap, bool zeroWhenStill) const;
     void setReadout(const QString &text);
     void onSessionCancelled();
     void onSessionCommitted();
     void setBusyDirty();
     void notifyChanged();
-    static bool sameRefs(const QVariantList &a, const QVariantList &b);
+    static bool sameRefs(const QList<drift::KeyframeRef> &a, const QList<drift::KeyframeRef> &b);
 
     QString m_modeName = QStringLiteral("lanes");
     QPointer<KeyframeSelection> m_selection;
@@ -288,8 +287,8 @@ private:
     bool m_shaping = false;
     bool m_stretching = false;
     bool m_nudging = false;
-    QVariantList m_dragRefs;
-    QVariantList m_dragResult;
+    QList<drift::KeyframeRef> m_dragRefs;
+    QList<drift::KeyframeRef> m_dragResult;
     QHash<QString, double> m_baseValue;
     QHash<QString, PropRange> m_ranges;
     double m_origin = 0;
@@ -304,14 +303,14 @@ private:
 
     bool m_marqueeActive = false;
     QRectF m_marquee;
-    QVariantList m_marqueeBase;
+    QList<drift::KeyframeRef> m_marqueeBase;
 
-    QVariantList m_stretchRefs;
+    QList<drift::KeyframeRef> m_stretchRefs;
     double m_pivot = 0;
     double m_edgeSeconds = 0;
 
-    QVariantList m_nudgeBase;
-    QVariantList m_nudgeResult;
+    QList<drift::KeyframeRef> m_nudgeBase;
+    QList<drift::KeyframeRef> m_nudgeResult;
     double m_nudgeDt = 0;
     double m_nudgePx = 0;
     QHash<QString, PropRange> m_nudgeRanges;

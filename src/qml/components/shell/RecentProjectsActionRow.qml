@@ -12,7 +12,8 @@ Rectangle {
     // Opens a menu of its own, so the popup stays up behind it.
     property bool hasSubmenu: false
     readonly property string _shortcutText: shortcutId.length > 0
-        ? Theme.shortcutDisplay(EditorState.shortcutFor(shortcutId)) : ""
+        ? (Reactive.dependsOn(EditorState.keymap.chords),
+           Theme.shortcutDisplay(EditorState.shortcutFor(shortcutId))) : ""
     signal triggered()
 
     width: parent ? parent.width : 0

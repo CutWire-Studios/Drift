@@ -43,6 +43,7 @@ Column {
             keyframeList: (row.paramData.keyframes
                            && row.paramData.keyframes.points) || []
             label: row.paramData.label
+            keyProps: [row.paramData.prop]
             onAddRequested: EditorState.setClipKeyframe(
                                 EditorState.selectedTrack, EditorState.selectedClip,
                                 row.paramData.prop, EditorState.playheadSeconds,

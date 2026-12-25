@@ -9,7 +9,7 @@ Item {
     property real clipAreaHeight: 0
     property real hoverX: -1
     property real hoverY: -1
-    required property var modelData
+    required property timelineTransitionRegion modelData
 
     z: 10
     width: parent.width

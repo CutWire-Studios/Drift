@@ -12,9 +12,8 @@ Item {
     property int selectedIndex: 0
 
     readonly property var colorState: EditorState.color
-    readonly property var target: colorState.target
+    readonly property colorTarget target: colorState.target
     readonly property bool hasTarget: !!target.hasTarget
-    readonly property var params: target.params || ({})
 
     readonly property var adjustments: [
         { key: "exposure", label: qsTr("Exposure"), icon: Theme.icons.sun, from: -4, to: 4, def: 0 },
@@ -23,7 +22,7 @@ Item {
         { key: "temperature", label: qsTr("Temperature"), icon: Theme.icons.snowflake, from: -1, to: 1, def: 0 }
     ]
     readonly property var selected: adjustments[selectedIndex]
-    readonly property real selectedValue: params[selected.key] ?? selected.def
+    readonly property real selectedValue: target.param(selected.key) ?? selected.def
 
     function selectTarget() {
         if (root.trackIndex >= 0 && root.clipIndex >= 0)

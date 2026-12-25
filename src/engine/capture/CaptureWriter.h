@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/base/Expected.h"
 #include "core/base/Time.h"
 
 #include <QImage>
@@ -54,20 +55,20 @@ public:
     // Writes to `path` + ".part" and renames on finish(), so an interrupted recording never leaves
     // a file that looks complete. An odd width or height is rejected: H.264 chroma is half
     // resolution.
-    bool open(const QString &path, const Settings &settings, QString *errorOut);
+    [[nodiscard]] Expected<> open(const QString &path, const Settings &settings);
 
     // `timestampUs` is measured from the start of the recording and must increase. The image is
     // converted and scaled if it does not already match the opened size.
-    bool writeVideoFrame(const QImage &image, TimeUs timestampUs, QString *errorOut);
+    [[nodiscard]] Expected<> writeVideoFrame(const QImage &image, TimeUs timestampUs);
 
     // Interleaved float samples, `frames` per channel, at the opened rate and channel count.
     // Audio is timed by how much has been written rather than by a timestamp: a capture backend
     // delivers a continuous stream, and counting samples is what keeps it from drifting against
     // the video's wall-clock timestamps.
-    bool writeAudio(const float *interleaved, int frames, QString *errorOut);
+    [[nodiscard]] Expected<> writeAudio(const float *interleaved, int frames);
 
     // Flushes both encoders, writes the trailer and moves the file into place.
-    bool finish(QString *errorOut);
+    [[nodiscard]] Expected<> finish();
     // Closes and removes the partial file. Safe after finish().
     void abort();
 

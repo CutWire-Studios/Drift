@@ -6,7 +6,7 @@ Item {
     implicitWidth: 1600
     implicitHeight: 900
 
-    readonly property string demo: "/tmp/Drift Demo"
+    readonly property string demo: PreviewMediaDir
     property string tid: ""
     property bool started: false
     property bool settled: false

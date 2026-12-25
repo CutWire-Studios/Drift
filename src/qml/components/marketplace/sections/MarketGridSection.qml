@@ -5,13 +5,13 @@ import Drift
 Item {
     id: root
 
-    required property var section
+    required property marketSection section
     required property var host
 
-    readonly property var source: root.section.source || ({})
-    readonly property var sourceInfo: Marketplace.source(root.source.id || "")
-    readonly property var sorts: root.sourceInfo.sorts || []
-    property string sortValue: root.source.sort || ""
+    readonly property marketSourceBinding source: root.section.source
+    readonly property marketSource sourceInfo: Marketplace.source(root.source.id)
+    readonly property list<string> sorts: root.sourceInfo.sorts
+    property string sortValue: root.source.sort
 
     implicitHeight: column.implicitHeight
 
@@ -40,13 +40,13 @@ Item {
 
     MarketSourceBrowser {
         id: browser
-        source: root.source.id || ""
+        source: root.source.id
         category: root.host.categoryFor(root.section.id)
-        query: searchField.text.trim().length > 0 ? searchField.text.trim() : (root.source.q || "")
+        query: searchField.text.trim().length > 0 ? searchField.text.trim() : root.source.q
         sort: root.sortValue
-        period: root.source.period || ""
-        provider: root.source.provider || ""
-        filters: root.source.filters || ({})
+        period: root.source.period
+        provider: root.source.provider
+        filters: root.source.filters
         onItemsChanged: Qt.callLater(root.checkMore)
     }
 
@@ -65,7 +65,7 @@ Item {
             x: root.host.sidePadding
             width: parent.width - root.host.sidePadding * 2
             visible: text.length > 0
-            text: root.section.title || ""
+            text: root.section.title
             color: Theme.c.marketplace.foreground
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSizeBase
@@ -77,11 +77,11 @@ Item {
             x: root.host.sidePadding
             width: parent.width - root.host.sidePadding * 2
             spacing: Theme.spacingMd
-            visible: !!root.section.searchable || root.sorts.length > 1
+            visible: root.section.searchable || root.sorts.length > 1
 
             MarketSearchField {
                 id: searchField
-                visible: !!root.section.searchable
+                visible: root.section.searchable
                 width: parent.width - (sortBox.visible ? sortBox.width + parent.spacing : 0)
                 busy: browser.loading
                 placeholderText: qsTr("Search")
@@ -109,7 +109,7 @@ Item {
             Repeater {
                 model: browser.items
                 delegate: MarketItemCard {
-                    required property var modelData
+                    required property marketItem modelData
                     item: modelData
                     compact: root.host.compact
                     justAdded: root.host.view.justAddedId === modelData.id

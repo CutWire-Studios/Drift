@@ -39,9 +39,9 @@ struct ImportOptions
     QString label;
 };
 
-// Empty when the document has no usable text animator; `warnings` lists what was skipped
+// Fails when the document has no usable text animator; `warnings` lists what was skipped
 // (expression selectors, 3D rotation, anchor animation, …).
-std::optional<TextAnimationPreset> importLottieTextPreset(const QByteArray &json, const ImportOptions &options,
-                                                          QStringList *warnings = nullptr, QString *error = nullptr);
+[[nodiscard]] Expected<TextAnimationPreset> importLottieTextPreset(const QByteArray &json, const ImportOptions &options,
+                                                                   QStringList *warnings = nullptr);
 
 } // namespace drift::lottie

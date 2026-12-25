@@ -35,6 +35,9 @@ resources/stickers/
 *.wav
 !resources/forge/ir/*.wav
 *.mp3
+# CC0 fixtures for the QML previews and tst_lifecycle; see tests/data/preview-media/README.md.
+!tests/data/preview-media/*.mp4
+!tests/data/preview-media/*.mp3
 
 # Flatpak build artifacts (build-dir is already covered by build-*/ above)
 .flatpak-builder/

@@ -14,7 +14,7 @@ Rectangle {
     readonly property bool areaPressed: trimMouse.active
     readonly property bool hot: areaContainsMouse || areaPressed
     // A looping clip's edges add or remove repeats instead of trimming, so they look different.
-    readonly property bool looping: !!owner.clipData.loop
+    readonly property bool looping: !!owner.loop
 
     // The hit strip keeps its width; only the drawn bracket reacts to hover. On touch the strip
     // is the finger-sized body, with the same bracket drawn on its outer edge.
@@ -143,8 +143,10 @@ Rectangle {
         // selected clip — the one actually showing trim handles — arms them.
         // A clip too narrow to show handles has no trim; mid-gesture the shrinking clip must not
         // pull the area out from under the drag.
+        // In slip mode an edge press belongs to the track item (it slips), not to a trim.
         enabled: (owner.width >= Theme.clipControlsMinWidth || active)
                  && (!owner.touchMode || owner.showTrimHandles)
+                 && owner.panel.timelineTool !== "slip"
 
         // Last position this edge was actually committed at, in whole pixels. A high-polling
         // mouse delivers several positionChanged per frame, and each one used to mutate the
@@ -173,8 +175,8 @@ Rectangle {
         property real pressEdgeSeconds: 0
 
         function applyTrim() {
-            const start = owner.clipData.start || 0
-            const end = start + (owner.clipData.duration || 0)
+            const start = owner.start || 0
+            const end = start + (owner.duration || 0)
             const local = trimMouse.mapFromItem(null, fingerSceneX, fingerSceneY)
             const fingerX = trimMouse.mapToItem(owner.trackRow, local.x, local.y).x
             const raw = (fingerX + grabOffset) / owner.panel.pxPerSecond
@@ -204,7 +206,7 @@ Rectangle {
                 owner.trimPreviewIn = p.inPoint
                 owner.trimPreviewOut = p.outPoint
                 owner.trimPreviewActive = true
-                owner.panel.setTrimFollow(owner.clipData.linkId, owner.clipData.id,
+                owner.panel.setTrimFollow(owner.linkId, owner.clipId,
                                          p.start, p.duration, p.inPoint, p.outPoint,
                                          p.rippleIds, p.rippleDelta)
             }
@@ -263,11 +265,11 @@ Rectangle {
             lastTrimSeconds = -1
             owner.panel.snapGuideSeconds = -1
             trimming = true
-            const cs = owner.clipData.start || 0
-            const edgeX = (handle.edge < 0 ? cs : cs + (owner.clipData.duration || 0))
+            const cs = owner.start || 0
+            const edgeX = (handle.edge < 0 ? cs : cs + (owner.duration || 0))
                           * owner.panel.pxPerSecond
             grabOffset = edgeX - mapToItem(owner.trackRow, point.x, point.y).x
-            pressEdgeSeconds = handle.edge < 0 ? cs : cs + (owner.clipData.duration || 0)
+            pressEdgeSeconds = handle.edge < 0 ? cs : cs + (owner.duration || 0)
             const scene = mapToItem(null, point.x, point.y)
             fingerSceneX = scene.x
             fingerSceneY = scene.y

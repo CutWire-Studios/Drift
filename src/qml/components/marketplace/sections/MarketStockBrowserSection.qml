@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Controls.Basic
-import QtMultimedia
 import Drift
 // Stock footage, photos or audio for one stock.<type> source. Search runs on Enter. Providers
 // are a quiet line of names led by "All sources" (the server fans the query out). A pasted
@@ -10,16 +9,16 @@ import Drift
 Item {
     id: root
 
-    required property var section
+    required property marketSection section
     required property var host
 
-    readonly property var source: root.section.source || ({})
-    readonly property var info: Marketplace.source(root.source.id || "")
-    readonly property var providers: root.info.providers || []
-    readonly property string mediaKind: root.info.mediaKind || ""
+    readonly property marketSourceBinding source: root.section.source
+    readonly property marketSource info: Marketplace.source(root.source.id)
+    readonly property list<marketProvider> providers: root.info.providers
+    readonly property string mediaKind: root.info.mediaKind
     readonly property bool isAudio: mediaKind === "audio" || mediaKind === "music"
     readonly property bool isPhoto: mediaKind === "image"
-    readonly property bool canResolve: !!root.info.canResolve && Marketplace.feature("resolve", true) !== false
+    readonly property bool canResolve: root.info.canResolve && Marketplace.feature("resolve", true) !== false
     readonly property real sidePadding: root.host.sidePadding
     readonly property bool compact: root.host.compact
 
@@ -32,14 +31,13 @@ Item {
 
     readonly property string typedQuery: searchField.text.trim()
     readonly property bool queryIsLink: root.canResolve && /^(https?:\/\/|www\.)\S+$/i.test(typedQuery)
-    readonly property var providerInfo: {
+    readonly property list<marketFilter> filters: {
         for (let i = 0; i < root.providers.length; ++i) {
             if (root.providers[i].id === root.providerId)
-                return root.providers[i]
+                return root.providers[i].filters
         }
-        return null
+        return []
     }
-    readonly property var filters: root.providerInfo ? (root.providerInfo.filters || []) : []
     readonly property int activeFilterCount: Object.keys(root.filterValues).length
     readonly property var linkSource: {
         const q = typedQuery.toLowerCase()
@@ -65,11 +63,10 @@ Item {
     }
     readonly property string quotaText: {
         const q = browser.quota
-        const remaining = q["remaining"]
-        if (remaining === undefined || remaining === null)
+        if (!q.hasRemaining)
             return ""
-        return q["window"] === "day" ? qsTr("%n download(s) left today", "", remaining)
-                                     : qsTr("%n download(s) left", "", remaining)
+        return q.window === "day" ? qsTr("%n download(s) left today", "", q.remaining)
+                                  : qsTr("%n download(s) left", "", q.remaining)
     }
 
     function submit() {
@@ -101,10 +98,10 @@ Item {
 
     MarketSourceBrowser {
         id: browser
-        source: root.source.id || ""
+        source: root.source.id
         provider: root.providerId
         query: root.submittedQuery
-        filters: root.filterValues
+        filters: Object.keys(root.filterValues).map(k => ({ key: k, value: root.filterValues[k] }))
         limit: 30
     }
 
@@ -114,17 +111,16 @@ Item {
         function onResolveChanged() {
             if (!root.resolveRequested || StockInstaller.resolving)
                 return
-            if (StockInstaller.resolveError.length === 0 && Object.keys(StockInstaller.resolvedItem).length > 0) {
+            if (StockInstaller.resolveError.length === 0 && StockInstaller.resolvedItem.id !== "") {
                 root.resolveRequested = false
                 root.host.openItem(StockInstaller.resolvedItem)
             }
         }
     }
 
-    MediaPlayer {
+    PreviewMediaPlayer {
         id: audioPlayer
         property string itemId: ""
-        audioOutput: AudioOutput {}
     }
 
     Column {
@@ -170,14 +166,16 @@ Item {
                     spacing: Theme.spacingXl
 
                     Repeater {
-                        model: (root.providers.length > 1 ? [{ id: "*", label: qsTr("All sources") }] : []).concat(root.providers)
+                        model: root.providers.length > 1 ? [{ id: "*", label: qsTr("All sources") }, ...root.providers]
+                                                         : root.providers
                         delegate: Text {
+                            // The "All sources" entry is a plain object without a quota.
                             required property var modelData
                             readonly property bool active: root.providerId === modelData.id
                             readonly property var quota: modelData.quota
                             height: Theme.touchInput ? Theme.androidRowHeight : Theme.controlHeightSm
                             verticalAlignment: Text.AlignVCenter
-                            text: quota && quota.remaining !== undefined && quota.remaining !== null
+                            text: quota && quota.hasRemaining
                                   ? qsTr("%1 (%2 left)").arg(modelData.label).arg(quota.remaining)
                                   : modelData.label
                             color: active || providerHover.hovered ? Theme.c.marketplace.foreground : Theme.c.marketplace.foregroundMuted
@@ -225,6 +223,15 @@ Item {
             }
         }
 
+        ThemedButton {
+            x: root.sidePadding
+            visible: root.mediaKind === "music"
+            variant: "ghost"
+            glyph: Theme.icons.externalLink
+            text: qsTr("Make music in CutWire Synth")
+            onClicked: Qt.openUrlExternally("https://synth.cutwire.studio")
+        }
+
         Flow {
             x: root.sidePadding
             width: parent.width - root.sidePadding * 2
@@ -235,7 +242,7 @@ Item {
                 model: root.filters
                 delegate: Item {
                     id: filterRoot
-                    required property var modelData
+                    required property marketFilter modelData
                     width: filterLoader.width
                     height: filterLoader.height
 
@@ -247,17 +254,17 @@ Item {
                     Component {
                         id: enumFilter
                         ThemedComboBox {
-                            readonly property var filter: filterRoot.modelData
+                            readonly property marketFilter filter: filterRoot.modelData
                             textRole: "label"
                             valueRole: "id"
-                            model: [{ id: "", label: filter.label }].concat(filter.options || [])
+                            model: [{ id: "", label: filter.label }, ...filter.options]
                             onActivated: root.setFilter(filter.id, currentValue)
                         }
                     }
                     Component {
                         id: toggleFilter
                         ThemedChip {
-                            readonly property var filter: filterRoot.modelData
+                            readonly property marketFilter filter: filterRoot.modelData
                             text: filter.label
                             selected: !!root.filterValues[filter.id]
                             variant: "outline"
@@ -267,7 +274,7 @@ Item {
                     Component {
                         id: textFilter
                         ThemedTextField {
-                            readonly property var filter: filterRoot.modelData
+                            readonly property marketFilter filter: filterRoot.modelData
                             width: 140
                             placeholderText: filter.label
                             onEditingFinished: root.setFilter(filter.id, text.trim())
@@ -425,7 +432,7 @@ Item {
             onAtYEndChanged: if (atYEnd && browser.hasMore && !browser.loading) browser.loadMore()
 
             delegate: Column {
-                required property var modelData
+                required property marketItem modelData
                 width: tiles.tileWidth
                 spacing: Theme.spacingXs
 
@@ -438,7 +445,7 @@ Item {
                 }
                 Text {
                     width: parent.width
-                    text: modelData.title || ""
+                    text: modelData.title
                     color: Theme.c.marketplace.foreground
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSizeXs
@@ -499,7 +506,7 @@ Item {
                         required property var modelData
                         width: Math.floor(modelData.w)
                         height: parent.height
-                        item: browser.items[modelData.index] || ({})
+                        item: browser.items[modelData.index]
                         compact: root.compact
                         onOpenRequested: root.host.openItem(item)
                     }

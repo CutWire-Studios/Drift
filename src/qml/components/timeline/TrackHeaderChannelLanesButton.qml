@@ -12,7 +12,7 @@ IconGlyph {
     // trackMaxChannelCount has no notify of its own and the count only lands
     // once a block has decoded, so depend on `tracks` to re-evaluate then.
     readonly property int laneChannels: {
-        const dep = column.tracks.length
+        Reactive.dependsOn(column.tracks.length)
         return EditorState.trackMaxChannelCount(trackIndex)
     }
 

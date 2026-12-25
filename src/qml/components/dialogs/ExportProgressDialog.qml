@@ -8,6 +8,8 @@ import Drift
 ThemedDialog {
     id: root
 
+    property url exportedFile: EditorState.lastLocalExport
+
     title: !EditorState.exportInProgress ? qsTr("Export")
            : EditorState.exportAudioOnly ? qsTr("Exporting audio") : qsTr("Exporting video")
     preferredWidth: Theme.dialogWidthSm
@@ -48,6 +50,29 @@ ThemedDialog {
                   : EditorState.exportAudioOnly
                   ? qsTr("Rendering your audio. Close to keep editing, or cancel to stop.")
                   : qsTr("Rendering your video. Close to keep editing, or cancel to stop.")
+        }
+
+        // Desktop: the finished file is on disk, so open it or show it where it landed.
+        Row {
+            width: parent.width
+            spacing: Theme.spacingSm
+            visible: !EditorState.exportInProgress && root.exportedFile.toString().length > 0
+
+            ThemedButton {
+                width: (parent.width - parent.spacing) / 2
+                variant: "secondary"
+                glyph: Theme.icons.play
+                text: qsTr("Open file")
+                onClicked: EditorState.viewFile(root.exportedFile.toString())
+            }
+
+            ThemedButton {
+                width: (parent.width - parent.spacing) / 2
+                variant: "secondary"
+                glyph: Theme.icons.folder
+                text: qsTr("Open folder")
+                onClicked: EditorState.revealExport(root.exportedFile)
+            }
         }
 
         // The finished state used to be that sentence and nothing else — the file was on the

@@ -5,6 +5,9 @@
 #include "core/project/ProjectDiff.h"
 #include "core/project/folder/ProjectLint.h"
 #include "core/project/folder/ProjectSchema.h"
+#include "engine/encode/export/Exporter.h"
+#include "engine/packages/procedurals/ProceduralCatalog.h"
+#include "engine/packages/procedurals/ProceduralPackageStore.h"
 #include "engine/project/ProjectBundle.h"
 #include "engine/projdir/ProjectFolderLint.h"
 #include "engine/projdir/ProjectGuide.h"
@@ -198,16 +201,18 @@ QString ProjectFolderController::errorText() const
     return {};
 }
 
-QVariantList ProjectFolderController::problems() const
+QList<drift::FolderProblem> ProjectFolderController::problems() const
 {
-    QVariantList out;
+    QList<drift::FolderProblem> out;
     for (const Problem &p : m_problems) {
-        out.append(QVariantMap{{QStringLiteral("file"), p.file},
-                               {QStringLiteral("line"), p.line},
-                               {QStringLiteral("column"), p.column},
-                               {QStringLiteral("message"), p.message},
-                               {QStringLiteral("severity"), p.severity},
-                               {QStringLiteral("text"), positionText(p)}});
+        out.append(drift::FolderProblem{
+            .file = p.file,
+            .line = p.line,
+            .column = p.column,
+            .message = p.message,
+            .severity = p.severity,
+            .text = positionText(p),
+        });
     }
     return out;
 }
@@ -242,6 +247,25 @@ void ProjectFolderController::activate(const QString &path, const Composed &comp
     rewatch();
     emit activeChanged();
     emit problemsChanged();
+}
+
+bool ProjectFolderController::activateRecovered(const QString &path, const Composed &composed)
+{
+    activate(path, composed);
+    const ProjectFileController::FolderCapture capture = m_file->captureFolder();
+    QJsonObject doc = capture.project->toJson(true);
+    if (!capture.guides.isEmpty())
+        doc.insert(QStringLiteral("guides"), capture.guides);
+    const FileMap files = splitProject(doc, m_path);
+    FileMap replaced;
+    for (auto it = m_known.constBegin(); it != m_known.constEnd(); ++it) {
+        if (files.value(it.key()) != it.value())
+            replaced.insert(it.key(), it.value());
+    }
+    if (replaced.isEmpty())
+        return false;
+    writeProjectFolderRaw(conflictDir(), replaced);
+    return true;
 }
 
 void ProjectFolderController::close()
@@ -347,6 +371,7 @@ void ProjectFolderController::flushNow()
 {
     if (!active())
         return;
+    m_file->flushSceneGraph();
     m_writeTimer->stop();
     // A write in flight lands first, and may start the one it deferred.
     while (m_writing) {
@@ -437,10 +462,9 @@ void ProjectFolderController::rescan()
         setProblems(composed.problems);
         return;
     }
-    QString error;
-    std::optional<AppController::ParsedProject> parsed = AppController::parseProjectJson(composed.doc, &error);
+    Expected<AppController::ParsedProject> parsed = AppController::parseProjectJson(composed.doc);
     if (!parsed) {
-        composed.problems.prepend({QStringLiteral("project.json"), 1, 1, error});
+        composed.problems.prepend({QStringLiteral("project.json"), 1, 1, parsed.error()});
         setProblems(composed.problems);
         return;
     }
@@ -453,7 +477,10 @@ void ProjectFolderController::rescan()
     const QJsonObject incoming = parsed->project.toJson(true);
     if (current == incoming)
         return;
-    m_file->applyFolderProject(std::move(parsed->project), parsed->root,
+    const AppController::ParsedSession *session = parsed->session ? &*parsed->session : nullptr;
+    m_file->applyFolderProject(std::move(parsed->project), session && session->guidesPresent, session && session->guidesEnabled,
+                               session ? session->guidesActive : QStringList{},
+                               session ? session->guideSets : QList<drift::GuideSet>{},
                                tr("External edit: %1").arg(describe(changed)));
     emit filesChangedOnDisk(changed);
 }
@@ -468,23 +495,24 @@ void ProjectFolderController::detachScript(const QString &script)
     m_file->detachGenerated({}, script);
 }
 
-QVariantMap ProjectFolderController::templateInfo(const QUrl &dataFile) const
+drift::FolderTemplateInfo ProjectFolderController::templateInfo(const QUrl &dataFile) const
 {
-    QVariantMap out;
     if (!active())
-        return out;
+        return {};
     const FolderContents contents = readFolderContents(m_path);
     TemplateSpec spec;
     QList<Problem> problems;
     if (!readTemplate(contents.templateJson, &spec, &problems))
-        return out;
-    QVariantList params;
+        return {};
+    QList<drift::FolderTemplateParam> params;
     for (const TemplateParam &p : spec.params) {
-        params.append(QVariantMap{{QStringLiteral("name"), p.name},
-                                  {QStringLiteral("type"), p.type},
-                                  {QStringLiteral("label"), p.label},
-                                  {QStringLiteral("default"), p.defaultValue.toVariant()},
-                                  {QStringLiteral("options"), p.options}});
+        params.append(drift::FolderTemplateParam{
+            .name = p.name,
+            .type = p.type,
+            .label = p.label,
+            .defaultValue = p.defaultValue.toVariant(),
+            .options = p.options,
+        });
     }
     QByteArray override;
     if (dataFile.isLocalFile()) {
@@ -492,14 +520,16 @@ QVariantMap ProjectFolderController::templateInfo(const QUrl &dataFile) const
         if (file.open(QIODevice::ReadOnly))
             override = file.readAll();
     }
-    QString error;
-    const QJsonArray rows = templateRows(contents, spec, override, dataFile.toLocalFile(), &error);
-    out.insert(QStringLiteral("params"), params);
-    out.insert(QStringLiteral("rowCount"), int(rows.size()));
-    out.insert(QStringLiteral("dataError"), error);
-    out.insert(QStringLiteral("output"), spec.outputPattern);
-    out.insert(QStringLiteral("dataFile"), spec.dataFile);
-    return out;
+    const auto rowsResult = templateRows(contents, spec, override, dataFile.toLocalFile());
+    const QJsonArray rows = rowsResult.value_or(QJsonArray());
+    const QString error = rowsResult ? QString() : rowsResult.error();
+    return drift::FolderTemplateInfo{
+        .params = params,
+        .rowCount = int(rows.size()),
+        .dataError = error,
+        .output = spec.outputPattern,
+        .dataFile = spec.dataFile,
+    };
 }
 
 void ProjectFolderController::renderTemplate(const QUrl &dataFile, const QString &outputPattern, int row, bool all)
@@ -507,6 +537,13 @@ void ProjectFolderController::renderTemplate(const QUrl &dataFile, const QString
 #if QT_CONFIG(process)
     if (!active() || m_render)
         return;
+    m_file->flushSceneGraph(); // another process reads the folder
+    // --render runs whatever it is given.
+    if (hasWithheldProcedurals(QDir(m_path).filePath(ProceduralPackageStore::folderName()))) {
+        m_file->showSceneCodeNotice();
+        m_file->notify(Exporter::sceneCodeMessage(), QStringLiteral("error"));
+        return;
+    }
     QStringList args{QStringLiteral("--headless"), QStringLiteral("--isolated-session"), QStringLiteral("--render"), m_path};
     if (dataFile.isLocalFile())
         args << QStringLiteral("--data") << dataFile.toLocalFile();

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/base/Expected.h"
 #include "core/base/Time.h"
 
 #include <QByteArray>
@@ -66,9 +67,9 @@ struct MediaEditSpec
     QString videoFilter;
     QList<FilterOption> videoFilterOptions;
     // Video: replaces each output frame after the filters, and may change its size — every frame
-    // must come back the same size as the first. Forces 8-bit output. Returning false stops the
-    // edit with the error it set, or "Cancelled" when it set none.
-    std::function<bool(QImage &frame, QString *error)> frameHook;
+    // must come back the same size as the first. Forces 8-bit output. Returning an error stops the
+    // edit with that message, or "Cancelled" when the error is empty.
+    std::function<Expected<>(QImage &frame)> frameHook;
     // Video and audio: playback speed of the kept range, > 0. Video stays on its constant-rate
     // grid (frames repeat or drop); audio keeps its pitch through atempo, or follows the speed
     // through asetrate when keepPitch is off. The result lasts (out - in) / speed.
@@ -94,16 +95,16 @@ struct MediaEditSpec
 //
 // onProgress is called with 0..1 and returns false to cancel. Cancel and failure leave no
 // finished file behind — a `.part` is removed.
-bool editMedia(const MediaEditSpec &spec, QString *errorOut,
-               const std::function<bool(double)> &onProgress);
+[[nodiscard]] Expected<> editMedia(const MediaEditSpec &spec,
+                                   const std::function<bool(double)> &onProgress);
 
 // Decodes the video frames of `inputPath` in [inUs, outUs), upright, through the libavfilter chain
 // `filter` and discards what comes out. outUs < 0 means "through the end". Frames reach the filter
 // exactly as editVideo hands them to `videoFilter` for the same trim, so a two-pass filter
 // (vidstabdetect, then vidstabtransform) sees the same frames in both passes.
-bool analyzeVideo(const QString &inputPath, TimeUs inUs, TimeUs outUs, const QString &filter,
-                  const QList<FilterOption> &filterOptions, QString *errorOut,
-                  const std::function<bool(double)> &onProgress);
+[[nodiscard]] Expected<> analyzeVideo(const QString &inputPath, TimeUs inUs, TimeUs outUs,
+                                       const QString &filter, const QList<FilterOption> &filterOptions,
+                                       const std::function<bool(double)> &onProgress);
 
 // Which of "h264", "hevc", "prores" the linked FFmpeg can encode.
 QStringList availableVideoCodecs();
@@ -112,8 +113,8 @@ QStringList availableVideoCodecs();
 // video, audio and subtitle stream, timestamps rebased to 0. Without re-encoding the cut can only
 // start on a keyframe, so it starts at the one at or before inUs; `actualInUs` receives where.
 // outUs < 0 means "through the end".
-bool remuxRange(const QString &input, const QString &output, TimeUs inUs, TimeUs outUs,
-                TimeUs *actualInUs, QString *error, const std::function<bool(double)> &onProgress);
+[[nodiscard]] Expected<> remuxRange(const QString &input, const QString &output, TimeUs inUs, TimeUs outUs,
+                                    TimeUs *actualInUs, const std::function<bool(double)> &onProgress);
 
 // The start of the keyframe at or before `t` in the first video stream (the first audio stream when
 // there is no video) -- where remuxRange would begin. `t` itself when the file cannot be read.

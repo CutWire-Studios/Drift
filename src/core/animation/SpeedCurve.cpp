@@ -1,14 +1,20 @@
 #include "core/animation/SpeedCurve.h"
 
+#include "core/animation/AnimationJson.h"
 #include "core/base/Bezier.h"
 
+#include <QDebug>
+#include <QJsonDocument>
 #include <QJsonObject>
 #include <QtGlobal>
 
 #include <algorithm>
 #include <cmath>
+#include <type_traits>
 
 namespace drift {
+
+static_assert(std::is_aggregate_v<SpeedPoint>);
 
 namespace {
 
@@ -130,7 +136,7 @@ TimeUs SpeedCurve::sourceOffsetForTimelineOffset(TimeUs timelineOffsetUs, TimeUs
         return timelineOffsetUs;
 
     double local = 0.0;
-    const int i = bucketForUnitTime(static_cast<double>(timelineOffsetUs) / sourceSpanUs, &local);
+    const int i = bucketForUnitTime(static_cast<double>(timelineOffsetUs) / static_cast<double>(sourceSpanUs), &local);
 
     const double dp = 1.0 / kSamples;
     const double v0 = m_speeds.at(i);
@@ -154,7 +160,7 @@ TimeUs SpeedCurve::timelineOffsetForSourceOffset(TimeUs sourceOffsetUs, TimeUs s
     if (isEmpty() || sourceSpanUs <= 0)
         return sourceOffsetUs;
 
-    const double x = qBound(0.0, static_cast<double>(sourceOffsetUs) / sourceSpanUs, 1.0) * kSamples;
+    const double x = qBound(0.0, static_cast<double>(sourceOffsetUs) / static_cast<double>(sourceSpanUs), 1.0) * kSamples;
     const int i = qMin(static_cast<int>(x), kSamples - 1);
     const double frac = x - i;
 
@@ -174,7 +180,7 @@ double SpeedCurve::speedAtTimelineOffset(TimeUs timelineOffsetUs, TimeUs sourceS
         return 1.0;
 
     double local = 0.0;
-    const int i = bucketForUnitTime(static_cast<double>(timelineOffsetUs) / sourceSpanUs, &local);
+    const int i = bucketForUnitTime(static_cast<double>(timelineOffsetUs) / static_cast<double>(sourceSpanUs), &local);
 
     const double dp = 1.0 / kSamples;
     const double v0 = m_speeds.at(i);
@@ -209,41 +215,17 @@ SpeedCurve SpeedCurve::subRange(double p0, double p1) const
 
 QJsonArray SpeedCurve::toJson() const
 {
-    QJsonArray array;
-    for (const SpeedPoint &point : m_points) {
-        array.append(QJsonObject{
-            {QStringLiteral("pos"), point.pos},
-            {QStringLiteral("speed"), point.speed},
-            {QStringLiteral("inDx"), point.inDx},
-            {QStringLiteral("inDy"), point.inDy},
-            {QStringLiteral("outDx"), point.outDx},
-            {QStringLiteral("outDy"), point.outDy},
-            {QStringLiteral("corner"), point.corner},
-        });
-    }
-    return array;
+    return QJsonDocument::fromJson(json::write(*this)).array();
 }
 
 SpeedCurve SpeedCurve::fromJson(const QJsonArray &array)
 {
-    QList<SpeedPoint> points;
-    points.reserve(array.size());
-    for (const QJsonValue &value : array) {
-        const QJsonObject object = value.toObject();
-        SpeedPoint point;
-        point.pos = object.value(QStringLiteral("pos")).toDouble();
-        point.speed = object.value(QStringLiteral("speed")).toDouble(1.0);
-        point.inDx = object.value(QStringLiteral("inDx")).toDouble();
-        point.inDy = object.value(QStringLiteral("inDy")).toDouble();
-        point.outDx = object.value(QStringLiteral("outDx")).toDouble();
-        point.outDy = object.value(QStringLiteral("outDy")).toDouble();
-        point.corner = object.value(QStringLiteral("corner")).toBool();
-        points.append(point);
+    const Expected<SpeedCurve> curve = json::read<SpeedCurve>(QJsonDocument(array).toJson(QJsonDocument::Compact));
+    if (!curve) {
+        qWarning().noquote() << "Ignoring an unreadable speed curve:" << curve.error();
+        return {};
     }
-
-    SpeedCurve curve;
-    curve.setPoints(points);
-    return curve;
+    return *curve;
 }
 
 SpeedCurve SpeedCurve::flat(double speed)

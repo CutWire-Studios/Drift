@@ -64,7 +64,9 @@ QColor color(const ProceduralSource &s, const char *key, const QColor &fallback)
 
 SkColor sk(const QColor &c, double opacity = 1.0)
 {
-    return SkColorSetARGB(qBound(0, qRound(c.alpha() * opacity), 255), c.red(), c.green(), c.blue());
+    return SkColorSetARGB(static_cast<unsigned int>(qBound(0, qRound(c.alpha() * opacity), 255)),
+                          static_cast<unsigned int>(c.red()), static_cast<unsigned int>(c.green()),
+                          static_cast<unsigned int>(c.blue()));
 }
 
 class FunctionPainter final : public VectorPainter
@@ -243,7 +245,7 @@ void paintGradient(SkCanvas &canvas, QSize size, const ProceduralSource &s, doub
     }
     SkPaint paint;
     paint.setShader(gradientShaderFor(g, QRectF(0, 0, size.width(), size.height()), timeSec));
-    canvas.drawRect(SkRect::MakeWH(size.width(), size.height()), paint);
+    canvas.drawRect(SkRect::MakeWH(static_cast<float>(size.width()), static_cast<float>(size.height())), paint);
 }
 
 void paintNoise(SkCanvas &canvas, QSize size, const ProceduralSource &s, double timeSec, int seed)
@@ -265,14 +267,16 @@ void paintNoise(SkCanvas &canvas, QSize size, const ProceduralSource &s, double 
     builder.uniform("uColorB") = v4(color(s, "colorB", QColor(0x5b, 0xc0, 0xbe)));
     SkPaint paint;
     paint.setShader(builder.makeShader());
-    canvas.drawRect(SkRect::MakeWH(size.width(), size.height()), paint);
+    canvas.drawRect(SkRect::MakeWH(static_cast<float>(size.width()), static_cast<float>(size.height())), paint);
 }
 
 void fillRectColor(SkCanvas &canvas, double x0, double y0, double x1, double y1, SkColor c)
 {
     SkPaint paint;
     paint.setColor(c);
-    canvas.drawRect(SkRect::MakeLTRB(x0, y0, x1, y1), paint);
+    canvas.drawRect(SkRect::MakeLTRB(static_cast<float>(x0), static_cast<float>(y0), static_cast<float>(x1),
+                                     static_cast<float>(y1)),
+                    paint);
 }
 
 SkColor scaled(int r, int g, int b, double k)
@@ -297,7 +301,9 @@ void paintBars(SkCanvas &canvas, QSize size, const ProceduralSource &s)
         const SkPoint pts[2] = {{0, 0}, {float(w), 0}};
         paint.setShader(SkShaders::LinearGradient(
             pts, SkGradient(SkGradient::Colors(SkSpan<const SkColor4f>(ends), SkTileMode::kClamp), {})));
-        canvas.drawRect(SkRect::MakeLTRB(0, h * 0.8, w, h), paint);
+        canvas.drawRect(SkRect::MakeLTRB(0.f, static_cast<float>(h * 0.8), static_cast<float>(w),
+                                         static_cast<float>(h)),
+                        paint);
         return;
     }
     static const int smpte[7][3] = {{191, 191, 191}, {191, 191, 0}, {0, 191, 191}, {0, 191, 0},
@@ -372,7 +378,7 @@ void paintChecker(SkCanvas &canvas, QSize size, const ProceduralSource &s, doubl
     builder.uniform("uColorB") = v4(color(s, "colorB", QColor(0x1b, 0x1b, 0x1b)));
     SkPaint paint;
     paint.setShader(builder.makeShader());
-    canvas.drawRect(SkRect::MakeWH(size.width(), size.height()), paint);
+    canvas.drawRect(SkRect::MakeWH(static_cast<float>(size.width()), static_cast<float>(size.height())), paint);
 }
 
 struct CountdownFrame
@@ -405,7 +411,9 @@ void paintCountdown(SkCanvas &canvas, QSize size, const ProceduralSource &s, dou
         SkPaint paint;
         paint.setAntiAlias(true);
         paint.setColor(sk(color(s, "sweepColor", QColor(255, 255, 255, 255)), 0.28));
-        canvas.drawArc(SkRect::MakeLTRB(cx - radius, cy - radius, cx + radius, cy + radius), -90.0f,
+        canvas.drawArc(SkRect::MakeLTRB(static_cast<float>(cx - radius), static_cast<float>(cy - radius),
+                                        static_cast<float>(cx + radius), static_cast<float>(cy + radius)),
+                       -90.0f,
                        float(360.0 * f.fraction), true, paint);
     }
     if (flag(s, "cross", true)) {
@@ -530,10 +538,11 @@ QColor lerpColor(const QColor &a, const QColor &b, double t)
                             float(a.blueF() + (b.blueF() - a.blueF()) * t));
 }
 
-void paintParticles(SkCanvas &canvas, QSize size, const particles::Params &p, const particles::Frame &frame,
+} // namespace
+
+void paintParticles(SkCanvas &canvas, double k, const particles::Params &p, const particles::Frame &frame,
                     const QString &spriteImagePath)
 {
-    const double k = size.height() / particles::kUnitsHigh;
     sk_sp<SkImage> image;
     bool tint = true;
     if (p.sprite == kGeneratorSpriteImage) {
@@ -553,19 +562,23 @@ void paintParticles(SkCanvas &canvas, QSize size, const particles::Params &p, co
     paint.setBlendMode(p.additive ? SkBlendMode::kPlus : SkBlendMode::kSrcOver);
     for (const particles::Particle &q : frame.particles) {
         const double life = std::clamp(double(q.age) / double(q.life), 0.0, 1.0);
-        const double opacity = std::clamp(p.opacity + (p.opacityEnd - p.opacity) * life, 0.0, 1.0);
+        const double swell = p.twinkle ? std::sin(life * kPi) : 1.0;
+        const double opacity = std::clamp(particles::opacityAt(p, q, life) * (p.twinkle ? swell : 1.0), 0.0, 1.0);
         if (opacity <= 0.002)
             continue;
         QColor c;
-        if (p.rainbow)
-            c = QColor::fromHsvF(q.hue, 0.85, 1.0);
+        if (q.rgba != 0)
+            c = QColor::fromRgba(q.rgba);
+        else if (p.rainbow)
+            c = QColor::fromHsvF(static_cast<float>(q.hue), 0.85f, 1.0f);
         else
             c = life < 0.5 ? lerpColor(p.colorStart, p.colorMid, life * 2.0) : lerpColor(p.colorMid, p.colorEnd, (life - 0.5) * 2.0);
-        paint.setColor(tint ? sk(c, opacity) : SkColorSetARGB(qRound(opacity * 255), 255, 255, 255));
+        paint.setColor(tint ? sk(c, opacity)
+                            : SkColorSetARGB(static_cast<unsigned int>(qRound(opacity * 255)), 255u, 255u, 255u));
         if (!tint && p.additive)
-            paint.setColor(SkColorSetARGB(qRound(opacity * 255), 255, 255, 255));
+            paint.setColor(SkColorSetARGB(static_cast<unsigned int>(qRound(opacity * 255)), 255u, 255u, 255u));
 
-        const double sz = p.size * q.sizeK * (1.0 + (p.sizeEnd - 1.0) * life) * k;
+        const double sz = p.size * q.sizeK * (1.0 + (p.sizeEnd - 1.0) * life) * (p.twinkle ? 0.4 + 0.6 * swell : 1.0) * k;
         if (sz < 0.3)
             continue;
         double sx = sz, sy = sz;
@@ -585,6 +598,8 @@ void paintParticles(SkCanvas &canvas, QSize size, const particles::Params &p, co
         canvas.restore();
     }
 }
+
+namespace {
 
 bool animatedParams(const ProceduralSource &source, const QString &kind, const ProceduralSource &s)
 {
@@ -661,7 +676,8 @@ GeneratorPainterResult makeGeneratorPainter(const GeneratorPaintRequest &r)
         const double aspect = r.layoutRect.width() / std::max(1.0, r.layoutRect.height());
         auto frame = std::make_shared<particles::Frame>(particles::simulate(r.clipId, r.source, aspect, r.clipTimeUs));
         const QString sprite = r.spriteImagePath;
-        draw = [p, frame, size, sprite](SkCanvas &c) { paintParticles(c, size, p, *frame, sprite); };
+        const double unit = size.height() / particles::kUnitsHigh;
+        draw = [p, frame, unit, sprite](SkCanvas &c) { paintParticles(c, unit, p, *frame, sprite); };
     } else {
         return {};
     }

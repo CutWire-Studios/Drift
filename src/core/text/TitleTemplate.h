@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/base/Expected.h"
 #include "core/base/Time.h"
 #include "core/project/clip/Clip.h"
 
@@ -34,11 +35,15 @@ struct TitleTemplate
     double durationSec = 5.0;
     QJsonArray elements;
     bool builtIn = true;
+    QString path; // the file a user template was read from; empty for built-ins
 
+    // A short digest of everything that changes how the template draws, for thumbnail cache keys.
+    QString contentHash() const;
     // The editable text elements, in stacking order.
     QList<TitleTemplateField> fields() const;
     QJsonObject toJson() const;
-    static std::optional<TitleTemplate> fromJson(const QJsonObject &o, QString *error = nullptr);
+    [[nodiscard]] static Expected<TitleTemplate> fromJson(const QJsonObject &o);
+    [[nodiscard]] static Expected<TitleTemplate> fromJsonText(const QByteArray &text);
 };
 
 class TitleTemplateCatalog
@@ -52,6 +57,9 @@ public:
     // roots override earlier ids.
     void reload();
     static QString userDir();
+    // Where installed addons keep template packs; the app wires it to the addon registry because the
+    // core library does not know about addons.
+    void setAddonRootsProvider(QStringList (*provider)());
 
 private:
     TitleTemplateCatalog() = default;
@@ -60,6 +68,7 @@ private:
 
     mutable bool m_loaded = false;
     mutable QList<TitleTemplate> m_templates;
+    QStringList (*m_addonRoots)() = nullptr;
 };
 
 // The clips of one insertion, back to front (shapes behind the text drawn over them), all
@@ -67,5 +76,14 @@ private:
 // of the fields it names. Ids are fresh; the caller puts each clip on a track of its type.
 QList<Clip> instantiateTitleTemplate(const TitleTemplate &tpl, int canvasW, int canvasH, TimeUs startUs,
                                      const QMap<QString, QString> &texts = {});
+
+// The reverse of instantiateTitleTemplate: text and shape clips (back to front) become a template.
+// Boxes turn into canvas fractions, sizes into fractions of the reference height, starts into
+// offsets from the earliest clip. Only what the recipe format holds survives: one solid fill, one
+// shadow and one stroke per text, preset animation slots, no gradients, keyframes or rotation.
+// Other clip types are skipped; nullopt when nothing usable is left.
+std::optional<TitleTemplate> titleTemplateFromClips(const QList<Clip> &clips, int canvasW, int canvasH,
+                                                    const QString &id, const QString &label,
+                                                    const QString &category);
 
 } // namespace drift

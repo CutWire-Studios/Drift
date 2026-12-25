@@ -1,0 +1,1 @@
+{"format": 1, "nodes": [{"id": "out", "type": "output"}, {"id": "m", "type": "model", "options": {"file": "../../secret.glb\") os.exit() --"}}], "links": [{"from": "m.geometry", "to": "out.geometry"}]}

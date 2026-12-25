@@ -1,136 +1,137 @@
 #include "core/effects/Mask.h"
 
+#include "core/effects/EffectJson.h"
+
 namespace drift {
 
 QString maskShapeToString(MaskShape shape)
 {
-    switch (shape) {
-    case MaskShape::Rectangle:
-        return QStringLiteral("rectangle");
-    case MaskShape::Ellipse:
-        return QStringLiteral("ellipse");
-    case MaskShape::Star:
-        return QStringLiteral("star");
-    case MaskShape::Heart:
-        return QStringLiteral("heart");
-    case MaskShape::Bars:
-        return QStringLiteral("bars");
-    case MaskShape::Freeform:
-        return QStringLiteral("freeform");
-    case MaskShape::Media:
-        return QStringLiteral("media");
-    case MaskShape::Split:
-        return QStringLiteral("split");
-    case MaskShape::Sequence:
-        return QStringLiteral("sequence");
-    case MaskShape::None:
-        break;
-    }
-    return QStringLiteral("none");
+    return json::enumName(shape);
 }
 
 MaskShape maskShapeFromString(const QString &shape)
 {
-    if (shape == QStringLiteral("rectangle"))
-        return MaskShape::Rectangle;
-    if (shape == QStringLiteral("ellipse"))
-        return MaskShape::Ellipse;
-    if (shape == QStringLiteral("star"))
-        return MaskShape::Star;
-    if (shape == QStringLiteral("heart"))
-        return MaskShape::Heart;
-    if (shape == QStringLiteral("bars"))
-        return MaskShape::Bars;
-    if (shape == QStringLiteral("freeform"))
-        return MaskShape::Freeform;
-    if (shape == QStringLiteral("split"))
-        return MaskShape::Split;
-    if (shape == QStringLiteral("sequence"))
-        return MaskShape::Sequence;
     // "matte" is what Media was called before v5.
-    if (shape == QStringLiteral("media") || shape == QStringLiteral("matte"))
+    if (shape == QStringLiteral("matte"))
         return MaskShape::Media;
-    return MaskShape::None;
+    return json::enumFromName<MaskShape>(shape).value_or(MaskShape::None);
 }
 
 QString maskMediaFitToString(MaskMediaFit fit)
 {
-    switch (fit) {
-    case MaskMediaFit::Fit:
-        return QStringLiteral("fit");
-    case MaskMediaFit::Fill:
-        return QStringLiteral("fill");
-    case MaskMediaFit::Stretch:
-        break;
-    }
-    return QStringLiteral("stretch");
+    return json::enumName(fit);
 }
 
 MaskMediaFit maskMediaFitFromString(const QString &fit)
 {
-    if (fit == QStringLiteral("fit"))
-        return MaskMediaFit::Fit;
-    if (fit == QStringLiteral("fill"))
-        return MaskMediaFit::Fill;
-    return MaskMediaFit::Stretch;
+    return json::enumFromName<MaskMediaFit>(fit).value_or(MaskMediaFit::Stretch);
 }
 
 QString maskMediaChannelToString(MaskMediaChannel channel)
 {
-    switch (channel) {
-    case MaskMediaChannel::Alpha:
-        return QStringLiteral("alpha");
-    case MaskMediaChannel::Luma:
-        break;
-    }
-    return QStringLiteral("luma");
+    return json::enumName(channel);
 }
 
 MaskMediaChannel maskMediaChannelFromString(const QString &channel)
 {
-    if (channel == QStringLiteral("alpha"))
-        return MaskMediaChannel::Alpha;
-    return MaskMediaChannel::Luma;
+    return json::enumFromName<MaskMediaChannel>(channel).value_or(MaskMediaChannel::Luma);
 }
 
 QString maskMediaTimeBaseToString(MaskMediaTimeBase base)
 {
-    switch (base) {
-    case MaskMediaTimeBase::Adjustment:
-        return QStringLiteral("adjustment");
-    case MaskMediaTimeBase::HostSource:
-        break;
-    }
-    return QStringLiteral("host");
+    return json::enumName(base);
 }
 
 MaskMediaTimeBase maskMediaTimeBaseFromString(const QString &base)
 {
-    if (base == QStringLiteral("adjustment"))
-        return MaskMediaTimeBase::Adjustment;
-    return MaskMediaTimeBase::HostSource;
+    return json::enumFromName<MaskMediaTimeBase>(base).value_or(MaskMediaTimeBase::HostSource);
 }
 
 QString maskOpToString(MaskOp op)
 {
-    switch (op) {
-    case MaskOp::Subtract:
-        return QStringLiteral("subtract");
-    case MaskOp::Intersect:
-        return QStringLiteral("intersect");
-    case MaskOp::Add:
-        break;
-    }
-    return QStringLiteral("add");
+    return json::enumName(op);
 }
 
 MaskOp maskOpFromString(const QString &op)
 {
-    if (op == QStringLiteral("subtract"))
-        return MaskOp::Subtract;
-    if (op == QStringLiteral("intersect"))
-        return MaskOp::Intersect;
-    return MaskOp::Add;
+    return json::enumFromName<MaskOp>(op).value_or(MaskOp::Add);
+}
+
+void migrateMaskJson(json::Generic &mask)
+{
+    using Object = json::Generic::object_t;
+    auto *object = mask.get_if<Object>();
+    if (!object)
+        return;
+
+    // M1: media was called "matte" before v5, and only ever backed a segmentation cutout.
+    const std::pair<const char *, const char *> renames[] = {{"mattePath", "mediaPath"},
+                                                             {"matteFgrPath", "mediaFgrPath"},
+                                                             {"matteSrcOffsetUs", "mediaSrcOffsetUs"}};
+    for (const auto &[from, to] : renames) {
+        const auto it = object->find(std::string_view(from));
+        if (it == object->end())
+            continue;
+        if (!object->contains(std::string_view(to))) {
+            json::Generic value = it->second;
+            mask[to] = std::move(value);
+        }
+        object->erase(std::string_view(from));
+    }
+
+    // M2: a pre-v5 matte had no geometry. Media is placed by that rect, so the defaults would
+    // shrink an old cutout to 60% and crop the subject; full-frame is what it always rendered as.
+    const auto shape = object->find(std::string_view("shape"));
+    if (shape != object->end() && shape->second.is_string() && shape->second.get_string() == "matte") {
+        shape->second.data = std::string("media");
+        for (const char *key : {"x", "y"})
+            mask[key].data = 0.5;
+        for (const char *key : {"w", "h"})
+            mask[key].data = 1.0;
+        for (const char *key : {"rotation", "feather"})
+            mask[key].data = 0.0;
+    }
+
+    // M3: shapes of a vertex that no version wrote. Three to five numbers read as the point alone,
+    // and fewer than two were skipped.
+    const auto fixVertices = [](json::Generic &list) {
+        auto *vertices = list.get_if<json::Generic::array_t>();
+        if (!vertices)
+            return;
+        std::erase_if(*vertices, [](json::Generic &v) {
+            auto *a = v.get_if<json::Generic::array_t>();
+            return !a || a->size() < 2;
+        });
+        for (json::Generic &v : *vertices) {
+            auto &a = v.get_array();
+            if (a.size() < 6)
+                a.resize(2);
+            else if (a.size() > 7)
+                a.resize(7);
+        }
+    };
+    if (const auto it = object->find(std::string_view("points")); it != object->end())
+        fixVertices(it->second);
+    if (const auto it = object->find(std::string_view("pathKeys")); it != object->end()) {
+        if (auto *entries = it->second.get_if<json::Generic::array_t>()) {
+            std::erase_if(*entries, [](json::Generic &e) {
+                auto *a = e.get_if<json::Generic::array_t>();
+                return !a || a->size() < 2;
+            });
+            for (json::Generic &e : *entries) {
+                auto &a = e.get_array();
+                a.resize(2);
+                fixVertices(a[1]);
+            }
+        }
+    }
+
+    if (const auto it = object->find(std::string_view("keyframes")); it != object->end()) {
+        if (auto *tracks = it->second.get_if<Object>()) {
+            for (auto &entry : *tracks)
+                migrateKeyframesJson(entry.second);
+        }
+    }
 }
 
 const QStringList &maskKeyframeProperties()

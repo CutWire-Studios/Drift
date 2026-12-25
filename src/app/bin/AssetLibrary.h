@@ -1,7 +1,10 @@
 #pragma once
 
+#include "app/bin/AssetView.h"
+#include "app/bin/ImageSequenceView.h"
 #include "engine/encode/proxies/ProxyLocation.h"
 #include "core/project/media/MediaAsset.h"
+#include "engine/repair/QuickHealth.h"
 
 #include <QAbstractListModel>
 #include <QFuture>
@@ -16,29 +19,31 @@ namespace drift {
 class Project;
 }
 
+class JobRegistry;
+
 // Media bin model backed by the project's asset table.
 class AssetLibrary : public QAbstractListModel
 {
     Q_OBJECT
     // Read-only row count, so QML can tell an empty bin from a populated one
     // (drives the empty state) and can detect imports that produced no asset.
-    Q_PROPERTY(int count READ count NOTIFY countChanged)
+    Q_PROPERTY(int count READ count NOTIFY countChanged FINAL)
     // True while importUrlsAsync's copy stage is running. The Android home screen disables its
     // CTAs and raises a progress overlay on it; on desktop it is never true for long enough to
     // see, because nothing has to be copied.
-    Q_PROPERTY(bool importing READ importing NOTIFY importingChanged)
+    Q_PROPERTY(bool importing READ importing NOTIFY importingChanged FINAL)
     // Flatpak (and Snap) hide host paths that the file picker would have granted through the
     // portal. A dropped file:// URL then fails to open — not because the format is unsupported.
-    Q_PROPERTY(bool sandboxed READ sandboxed CONSTANT)
+    Q_PROPERTY(bool sandboxed READ sandboxed CONSTANT FINAL)
     // Preview proxy jobs (ReverseProxyCache preview entries), built one at a time off-thread.
-    Q_PROPERTY(bool proxyBusy READ proxyBusy NOTIFY proxyJobsChanged)
-    Q_PROPERTY(double proxyProgress READ proxyProgress NOTIFY proxyJobsChanged)
-    Q_PROPERTY(QString proxyCurrentName READ proxyCurrentName NOTIFY proxyJobsChanged)
-    Q_PROPERTY(int proxyQueuedCount READ proxyQueuedCount NOTIFY proxyJobsChanged)
+    Q_PROPERTY(bool proxyBusy READ proxyBusy NOTIFY proxyJobsChanged FINAL)
+    Q_PROPERTY(double proxyProgress READ proxyProgress NOTIFY proxyJobsChanged FINAL)
+    Q_PROPERTY(QString proxyCurrentName READ proxyCurrentName NOTIFY proxyJobsChanged FINAL)
+    Q_PROPERTY(int proxyQueuedCount READ proxyQueuedCount NOTIFY proxyJobsChanged FINAL)
     // Bumped whenever anything the bin and timeline badges show changes for any asset: proxy
     // state, the variable-frame-rate check, the edit-friendly mark, the missing-file check. The badge
     // queries are function calls QML can't track, so bindings name this alongside them to re-read.
-    Q_PROPERTY(int badgeRevision READ badgeRevision NOTIFY badgeRevisionChanged)
+    Q_PROPERTY(int badgeRevision READ badgeRevision NOTIFY badgeRevisionChanged FINAL)
 
 public:
     enum Role {
@@ -55,6 +60,8 @@ public:
         RangeCountRole,
         FavoriteRangeCountRole,
         MaskRoleRole,
+        // mediaHealth's answer as it stands; reading the role never starts the check.
+        MediaHealthRole,
     };
     Q_ENUM(Role)
 
@@ -64,6 +71,9 @@ public:
     // Pass newDocument when the Project object was replaced in place (its pointer and asset ids
     // can be unchanged). Plain model resets keep an in-flight probe for a surviving asset alive.
     void setProject(drift::Project *project, bool newDocument = false);
+    // Where the media health check runs (its Analysis lane). Without one there is no check and
+    // every asset's health reads as unknown.
+    void setJobRegistry(JobRegistry *jobs) { m_jobRegistry = jobs; }
     drift::Project *project() const { return m_project; }
 
     int rowCount(const QModelIndex &parent = QModelIndex()) const override;
@@ -83,10 +93,10 @@ public:
     // copy stage, so they join the imported paths as they are and count as materialized. urls may
     // be empty when sequencePaths is not.
     Q_INVOKABLE bool importUrlsAsync(const QList<QUrl> &urls, const QStringList &sequencePaths = {});
-    // Numbered still-image runs among the local-file URLs. One map per sequence: displayName,
-    // frameCount, skippedAfterGap, pattern, start and consumedUrls (QUrls equal to the inputs, so
-    // a caller can filter them out). Stats files only, so it is cheap enough for the GUI thread.
-    Q_INVOKABLE QVariantList detectImageSequences(const QList<QUrl> &urls) const;
+    // Numbered still-image runs among the local-file URLs, one per sequence. consumedUrls are
+    // QUrls equal to the inputs, so a caller can filter them out. Stats files only, so it is cheap
+    // enough for the GUI thread.
+    Q_INVOKABLE QList<drift::ImageSequenceView> detectImageSequences(const QList<QUrl> &urls) const;
     // The asset path for a detected sequence played at `fps`.
     Q_INVOKABLE QString imageSequenceImportPath(const QString &pattern, int start, double fps) const;
     bool importing() const { return m_importing; }
@@ -114,6 +124,9 @@ public:
     Q_INVOKABLE QString provisionalKindForUrl(const QUrl &url) const;
     // The same set spelled as a QFileDialog name filter, e.g. "Media files (*.mp4 *.mov ...)".
     Q_INVOKABLE QString mediaNameFilter() const;
+    // Imports one picked file and returns its asset id (an existing row's when the bin already holds
+    // it), empty when it could not be read. The row may still be probing; see isImportPending.
+    Q_INVOKABLE QString importOne(const QUrl &url);
     // Import local paths and return the asset ids involved (new or already-present).
     QStringList importLocalPaths(const QStringList &paths);
     // Q_INVOKABLE because QML has to know when a freshly imported row is still a placeholder:
@@ -128,7 +141,7 @@ public:
     // Registers media the app rendered itself (freeze frames and the like). The asset is already
     // complete, so this skips the probe and thumbnail jobs the import path runs. Returns its id.
     QString addGeneratedAsset(drift::MediaAsset asset);
-    Q_INVOKABLE QVariantMap assetAt(int index) const;
+    Q_INVOKABLE drift::AssetView assetAt(int index) const;
     Q_INVOKABLE QString assetIdAt(int index) const;
     Q_INVOKABLE int indexOfId(const QString &id) const;
     Q_INVOKABLE QString thumbnailAt(int index) const;
@@ -215,9 +228,13 @@ public:
     int pendingProbeCount() const
     {
         return int(m_importPending.size() + m_refreshPending.size() + m_audioProbePending.size()
-                   + m_frameRateProbePending.size());
+                   + m_frameRateProbePending.size() + m_healthPending.size());
     }
     int pendingThumbnailCount() const { return int(m_thumbPending.size()); }
+    // True when no job is running on the probe/scan pool or the proxy pool. Results a finished job
+    // posted back may still be queued in the event loop: process events once after this turns true.
+    // For tests that must assert that dropped work changed nothing (no per-frame use).
+    bool backgroundJobsIdle() const { return m_jobs.activeThreadCount() == 0 && m_proxyPool.activeThreadCount() == 0; }
     int pendingProxyCount() const
     {
         return int((m_proxyBuilding.isEmpty() ? 0 : 1) + m_proxyQueue.size() + m_autoProxyPending.size());
@@ -240,6 +257,15 @@ public:
     Q_INVOKABLE bool isEditFriendly(const QString &assetId) const;
     // The asset's file is gone from disk. Checked when the project is set or changes, not on each ask.
     Q_INVOKABLE bool isMissing(const QString &assetId) const;
+    // The quick structural check of a video's MP4/MOV container (repair::quickHealthCheck):
+    // "ok", "damaged", or "" while it is unknown (not checked yet, not MP4/MOV, not a video). Runs
+    // after every video import; the first ask for an asset never checked (a project just opened)
+    // starts it in the background and answers "" until it lands. Session-only, never saved: the
+    // check reads a few box headers, so recomputing it is cheaper than keeping it in step with the
+    // file. Bindings name badgeRevision alongside it, like the other badges.
+    Q_INVOKABLE QString mediaHealth(const QString &assetId);
+    // Why it is damaged (translated), or empty.
+    Q_INVOKABLE QString mediaHealthReason(const QString &assetId) const;
     int missingCount() const { return int(m_missing.size()); }
     Q_INVOKABLE void createProxies(const QStringList &assetIds);
     // Why the last proxy build for this asset failed, or empty. Cleared when it is queued again
@@ -319,11 +345,19 @@ signals:
     // probe regenerates from the new file rather than reading back the old one.
     void sourceContentChanging(const QString &path);
     // A file that passed the suffix whitelist and then could not be read at all, so its bin row
-    // was withdrawn. Without this the row just disappears and the user is told nothing.
+    // was withdrawn. Without this the row just disappears and the user is told nothing. For a video
+    // it waits for the health check and does not fire when repairSuggested does.
     void assetImportFailed(const QString &name);
     void proxyJobsChanged();
     void proxyStateChanged(const QString &assetId);
     void badgeRevisionChanged();
+    // mediaHealth for this asset has an answer, or a different one.
+    void mediaHealthChanged(const QString &assetId);
+    // An import met a video whose index (moov) is gone, the case Media Repair can salvage: offer
+    // to open it there. assetId is empty when the file could not be opened at all and its bin row
+    // was withdrawn (fired instead of assetImportFailed for it); path is the file either way.
+    void repairSuggested(const QString &assetId, const QString &path, const QString &name,
+                         const QString &reason);
     // A proxy appeared or went away, so what the preview reads has changed.
     void proxiesChanged();
     // A sidecar scan for the current proxy folder has been applied (also when nothing changed).
@@ -365,6 +399,9 @@ private:
     void startNextProxy();
     void bumpBadges();
     void refreshMissing();
+    // `announce`: an import, so a lost index raises repairSuggested.
+    void startHealthCheck(const QString &assetId, bool announce);
+    void checkFailedImport(const QString &path, const QString &name);
     // `sourcePath` is the file the job actually read. It is compared against the asset's current
     // path on landing so a result for media that has since been replaced is dropped.
     void applyThumbResult(const QString &assetId, const QString &sourcePath, const QString &thumb,
@@ -419,6 +456,14 @@ private:
     QSet<QString> m_thumbStale;
     QSet<QString> m_audioProbePending;
     QSet<QString> m_frameRateProbePending;
+    struct HealthEntry
+    {
+        QString path; // the file the answer is for; a replaced source makes it stale
+        drift::repair::QuickHealth health;
+    };
+    QHash<QString, HealthEntry> m_health;
+    QSet<QString> m_healthPending;
+    JobRegistry *m_jobRegistry = nullptr;
     // Probe and thumbnail jobs run here rather than on the global pool, because the destructor
     // has to be able to wait for them: each captures `this` and posts its result back with
     // QMetaObject::invokeMethod(this, ...). Nothing joined them before, so a job outliving the

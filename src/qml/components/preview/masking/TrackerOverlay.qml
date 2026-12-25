@@ -35,7 +35,7 @@ ManipOverlay {
 
     // Snapshot from PreviewController::maskingFrame(): the selection's frame, and whether it is under the
     // playhead. Nothing is placed or accepted while it is not.
-    property var editorState: ({})
+    property previewBox editorState
     readonly property bool hasFrame: !!editorState.hasFrame
     property var target: ({ kind: "none" })
     readonly property bool hasClip: target.kind === "clip"
@@ -381,19 +381,24 @@ ManipOverlay {
         readonly property bool is3d: (root.editorState.rotationX || 0) !== 0
                                      || (root.editorState.rotationY || 0) !== 0
                                      || (root.editorState.z || 0) !== 0
-                                     || root.editorState.anchorX !== undefined || root.editorState.anchorY !== undefined
+                                     || root.editorState.hasAnchorX || root.editorState.hasAnchorY
         // Moved by a transform layer: composed through that parent as well, flat or not.
         readonly property bool hasParent: root.editorState.parentActive === true
         rotation: is3d || hasParent ? 0 : (root.editorState.rotation || 0)
         transform: Matrix4x4 {
-            matrix: clipFrame.is3d || clipFrame.hasParent
-                    ? EditorState.preview.clipPoseMatrix(root.editorState, root.editorState.x || 0,
-                                                        root.editorState.y || 0,
-                                                        root.editorState.width || root.canvasW,
-                                                        root.editorState.height || root.canvasH,
-                                                        root.editorState.rotation || 0,
-                                                        root.sx, root.sy)
-                    : Qt.matrix4x4()
+            matrix: {
+                if (!(clipFrame.is3d || clipFrame.hasParent))
+                    return Qt.matrix4x4()
+                // clipPoseMatrix places the clip through the scene camera at the playhead.
+                Reactive.dependsOn(EditorState.playheadSeconds)
+                Reactive.dependsOn(EditorState.tracksRevision)
+                return EditorState.preview.clipPoseMatrix(root.editorState, root.editorState.x || 0,
+                                                          root.editorState.y || 0,
+                                                          root.editorState.width || root.canvasW,
+                                                          root.editorState.height || root.canvasH,
+                                                          root.editorState.rotation || 0,
+                                                          root.sx, root.sy)
+            }
         }
 
         MaskOverlayClipBounds { }
@@ -606,14 +611,14 @@ ManipOverlay {
                 id: pointGrips
                 anchors.fill: parent
                 required property int index
-                readonly property var info: { markers.revision; return markers.pointInfo(index) }
+                readonly property trackerPointView info: { Reactive.dependsOn(markers.revision); return markers.pointInfo(index) }
                 readonly property bool live: !!info.shown && !!info.selected
                 readonly property real clipRotation: root.editorState.rotation || 0
 
                 HandleKnob {
                     visible: pointGrips.live && pointGrips.info.sw > pointGrips.info.pw + 1
                     shape: "diamond"
-                    cursor: "resize:" + (45 + pointGrips.clipRotation)
+                    cursor: "resize-native:" + (45 + pointGrips.clipRotation)
                     x: (pointGrips.info.x || 0) + (pointGrips.info.sw || 0) / 2 - width / 2
                     y: (pointGrips.info.y || 0) + (pointGrips.info.sh || 0) / 2 - height / 2
                     onPressed: (point, modifiers, device) => root.beginDrag("search", pointGrips.index, point, false, device)
@@ -624,7 +629,7 @@ ManipOverlay {
                 HandleKnob {
                     visible: pointGrips.live
                     shape: "square"
-                    cursor: "resize:" + (45 + pointGrips.clipRotation)
+                    cursor: "resize-native:" + (45 + pointGrips.clipRotation)
                     x: (pointGrips.info.x || 0) + (pointGrips.info.pw || 0) / 2 - width / 2
                     y: (pointGrips.info.y || 0) + (pointGrips.info.ph || 0) / 2 - height / 2
                     onPressed: (point, modifiers, device) => root.beginDrag("pattern", pointGrips.index, point, false, device)
@@ -639,7 +644,7 @@ ManipOverlay {
 
             HandleKnob {
                 required property int index
-                readonly property point corner: { markers.revision; return markers.cornerAt(index) }
+                readonly property point corner: { Reactive.dependsOn(markers.revision); return markers.cornerAt(index) }
                 shape: "square"
                 cursor: Qt.SizeAllCursor
                 x: corner.x - width / 2
@@ -656,7 +661,7 @@ ManipOverlay {
             delegate: Rectangle {
                 id: badge
                 required property int index
-                readonly property var info: { markers.revision; return markers.pointInfo(index) }
+                readonly property trackerPointView info: { Reactive.dependsOn(markers.revision); return markers.pointInfo(index) }
                 readonly property color tint: info.tint === "good" ? Theme.c.trackerOverlay.good
                                               : info.tint === "bad" ? Theme.c.trackerOverlay.bad
                                               : Theme.c.trackerOverlay.warn
@@ -683,8 +688,8 @@ ManipOverlay {
 
         Rectangle {
             id: status
-            readonly property int marker: { markers.revision; return root.shownMarker() }
-            readonly property var info: marker >= 0 ? markers.pointInfo(marker) : ({})
+            readonly property int marker: { Reactive.dependsOn(markers.revision); return root.shownMarker() }
+            readonly property trackerPointView info: markers.pointInfo(marker)
             visible: root.canEdit && !EditorState.playing && !root.dragging && marker >= 0 && !!info.shown
             x: Math.max(0, Math.min(clipFrame.width - width, (info.x || 0) - (info.pw || 0) / 2))
             y: Math.min(clipFrame.height - height, (info.y || 0) + Math.max(info.ph || 0, info.sh || 0) / 2 + Theme.spacingXs)
@@ -772,7 +777,7 @@ ManipOverlay {
 
     // The pattern region magnified: above the finger while one drags, pinned in the corner on a pointer.
     readonly property var loupeFocus: {
-        markers.revision
+        Reactive.dependsOn(markers.revision)
         if (markers.dragKind === "corner")
             return markers.cornerAt(markers.dragIndex)
         const i = markers.dragIndex >= 0 ? markers.dragIndex : shownMarker()
@@ -780,7 +785,7 @@ ManipOverlay {
         return info && info.shown ? Qt.point(info.x, info.y) : null
     }
     readonly property real loupeBox: {
-        markers.revision
+        Reactive.dependsOn(markers.revision)
         const i = markers.dragIndex >= 0 ? markers.dragIndex : shownMarker()
         const info = i >= 0 ? markers.pointInfo(i) : null
         return info ? Math.max(info.pw, 12) : 24

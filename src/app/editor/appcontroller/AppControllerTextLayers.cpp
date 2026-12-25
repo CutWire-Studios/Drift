@@ -1,5 +1,6 @@
 #include "app/editor/appcontroller/AppControllerInternal.h"
 #include "core/base/CacheRoot.h"
+#include "engine/packages/animations/AnimationCatalog.h"
 #include "engine/packages/procedurals/ProceduralCatalog.h"
 
 #include "core/project/sources/DotLottie.h"
@@ -19,33 +20,25 @@ using namespace drift::appcontroller_detail;
 
 namespace {
 
-QVariantMap paramSpecToMap(const drift::TextAnimParamSpec &spec)
+drift::TextParamSpecView paramSpecToView(const drift::TextAnimParamSpec &spec)
 {
-    QVariantMap m{
-        {QStringLiteral("id"), spec.id},
-        {QStringLiteral("label"), spec.label},
-        {QStringLiteral("type"), drift::textAnimParamTypeToString(spec.type)},
-        {QStringLiteral("default"), slotValueToVariant(spec.defaultValue)},
-    };
-    if (!spec.unit.isEmpty())
-        m.insert(QStringLiteral("unit"), spec.unit);
-    if (!spec.group.isEmpty())
-        m.insert(QStringLiteral("group"), spec.group);
-    if (spec.type == drift::TextAnimParamSpec::Type::Scalar) {
-        m.insert(QStringLiteral("min"), spec.min);
-        m.insert(QStringLiteral("max"), spec.max);
-        m.insert(QStringLiteral("step"), spec.step);
-    }
-    if (spec.type == drift::TextAnimParamSpec::Type::Enum)
-        m.insert(QStringLiteral("values"), spec.enumValues);
-    return m;
+    return {spec.id,
+            spec.label,
+            drift::textAnimParamTypeToString(spec.type),
+            spec.unit,
+            spec.group,
+            slotValueToVariant(spec.defaultValue),
+            spec.min,
+            spec.max,
+            spec.step,
+            spec.enumValues};
 }
 
-QVariantList paramSpecsToList(const QList<drift::TextAnimParamSpec> &specs)
+QList<drift::TextParamSpecView> paramSpecsToList(const QList<drift::TextAnimParamSpec> &specs)
 {
-    QVariantList out;
+    QList<drift::TextParamSpecView> out;
     for (const drift::TextAnimParamSpec &spec : specs)
-        out.append(paramSpecToMap(spec));
+        out.append(paramSpecToView(spec));
     return out;
 }
 } // namespace
@@ -53,19 +46,26 @@ QVariantList paramSpecsToList(const QList<drift::TextAnimParamSpec> &specs)
 // ---------------------------------------------------------------------------------------------
 // Text layers, looks and animation slots
 
-drift::Clip *AppController::textClipAt(int trackIndex, int clipIndex)
+const drift::Clip *AppController::textClipAt(int trackIndex, int clipIndex) const
 {
     if (trackIndex < 0 || trackIndex >= m_project.tracks().size())
         return nullptr;
-    drift::Track &track = m_project.tracks()[trackIndex];
+    const drift::Track &track = m_project.tracks()[trackIndex];
     if (clipIndex < 0 || clipIndex >= track.clips.size())
         return nullptr;
-    drift::Clip &clip = track.clips[clipIndex];
+    const drift::Clip &clip = track.clips[clipIndex];
     // A countdown generator draws its number with the clip's text style, so it edits like text.
     if (clip.type != drift::ClipType::Text && clip.type != drift::ClipType::Subtitle
         && clip.type != drift::ClipType::Generator)
         return nullptr;
     return &clip;
+}
+
+drift::Clip *AppController::textClipAt(int trackIndex, int clipIndex)
+{
+    if (!std::as_const(*this).textClipAt(trackIndex, clipIndex))
+        return nullptr;
+    return &m_project.tracks()[trackIndex].clips[clipIndex];
 }
 
 drift::Clip *AppController::styledClipAt(int trackIndex, int clipIndex, bool textOnly)
@@ -115,7 +115,6 @@ void detachFromLook(const LayerStack &stack)
         return;
     stack.text->lookId.clear();
     stack.text->lookParams.clear();
-    stack.text->packId.clear();
 }
 
 int layerIndexOf(const QList<drift::TextShadingLayer> &layers, const QString &layerId)
@@ -224,7 +223,37 @@ bool AppController::moveStyleLayer(int trackIndex, int clipIndex, const QString 
     return true;
 }
 
-void AppController::setStyleLayer(int trackIndex, int clipIndex, const QString &layerId, const QVariantMap &patch)
+void AppController::setStyleLayer(int trackIndex, int clipIndex, const QString &layerId,
+                                  const drift::ShadingLayerView &layer)
+{
+    drift::Clip *clip = styledClipAt(trackIndex, clipIndex);
+    if (!clip)
+        return;
+    const QList<drift::TextShadingLayer> &layers = *layerStackFor(*clip).layers;
+    const int index = layerIndexOf(layers, layerId);
+    if (index < 0)
+        return;
+    const QVariantMap patch = shadingLayerViewPatch(shadingLayerToView(layers.at(index)), layer);
+    if (!patch.isEmpty())
+        patchStyleLayer(trackIndex, clipIndex, layerId, patch);
+}
+
+void AppController::previewSetStyleLayer(int trackIndex, int clipIndex, const QString &layerId,
+                                         const drift::ShadingLayerView &layer)
+{
+    drift::Clip *clip = styledClipAt(trackIndex, clipIndex);
+    if (!clip)
+        return;
+    const QList<drift::TextShadingLayer> &layers = *layerStackFor(*clip).layers;
+    const int index = layerIndexOf(layers, layerId);
+    if (index < 0)
+        return;
+    const QVariantMap patch = shadingLayerViewPatch(shadingLayerToView(layers.at(index)), layer);
+    if (!patch.isEmpty())
+        previewPatchStyleLayer(trackIndex, clipIndex, layerId, patch);
+}
+
+void AppController::patchStyleLayer(int trackIndex, int clipIndex, const QString &layerId, const QVariantMap &patch)
 {
     drift::Clip *clip = styledClipAt(trackIndex, clipIndex);
     if (!clip)
@@ -232,12 +261,12 @@ void AppController::setStyleLayer(int trackIndex, int clipIndex, const QString &
     QVariantMap layer = patch;
     layer.insert(QStringLiteral("id"), layerId);
     if (clip->type == drift::ClipType::Shape)
-        setShapeStyle(trackIndex, clipIndex, QVariantMap{{QStringLiteral("layer"), layer}});
+        setShapeStyle(trackIndex, clipIndex, {drift::KeyValueEntry{QStringLiteral("layer"), layer}});
     else
-        setTextStyle(trackIndex, clipIndex, QVariantMap{{QStringLiteral("layer"), layer}});
+        patchTextStyle(trackIndex, clipIndex, QVariantMap{{QStringLiteral("layer"), layer}});
 }
 
-void AppController::previewSetStyleLayer(int trackIndex, int clipIndex, const QString &layerId, const QVariantMap &patch)
+void AppController::previewPatchStyleLayer(int trackIndex, int clipIndex, const QString &layerId, const QVariantMap &patch)
 {
     drift::Clip *clip = styledClipAt(trackIndex, clipIndex);
     if (!clip)
@@ -272,19 +301,58 @@ bool AppController::moveTextLayer(int trackIndex, int clipIndex, const QString &
     return textClipAt(trackIndex, clipIndex) && moveStyleLayer(trackIndex, clipIndex, layerId, toIndex);
 }
 
-void AppController::setTextLayer(int trackIndex, int clipIndex, const QString &layerId, const QVariantMap &patch)
+void AppController::setTextLayer(int trackIndex, int clipIndex, const QString &layerId,
+                                 const drift::ShadingLayerView &layer)
 {
     if (textClipAt(trackIndex, clipIndex))
-        setStyleLayer(trackIndex, clipIndex, layerId, patch);
+        setStyleLayer(trackIndex, clipIndex, layerId, layer);
 }
 
-void AppController::previewSetTextLayer(int trackIndex, int clipIndex, const QString &layerId, const QVariantMap &patch)
+void AppController::previewSetTextLayer(int trackIndex, int clipIndex, const QString &layerId,
+                                        const drift::ShadingLayerView &layer)
 {
     if (textClipAt(trackIndex, clipIndex))
-        previewSetStyleLayer(trackIndex, clipIndex, layerId, patch);
+        previewSetStyleLayer(trackIndex, clipIndex, layerId, layer);
 }
 
-void AppController::setTextAnimationSlot(int trackIndex, int clipIndex, const QString &slot, const QVariantMap &patch)
+namespace {
+const drift::TextAnimationSlot *animationSlotNamed(const drift::TextAnimationSet &set, const QString &slot)
+{
+    if (slot == QLatin1String("in"))
+        return &set.in;
+    if (slot == QLatin1String("out"))
+        return &set.out;
+    if (slot == QLatin1String("loop"))
+        return &set.loop;
+    return nullptr;
+}
+} // namespace
+
+void AppController::setTextAnimationSlot(int trackIndex, int clipIndex, const QString &slot,
+                                         const drift::TextAnimationSlotView &view)
+{
+    const drift::Clip *clip = textClipAt(trackIndex, clipIndex);
+    const drift::TextAnimationSlot *current = clip ? animationSlotNamed(clip->textStyle.animation, slot) : nullptr;
+    if (!current)
+        return;
+    const QVariantMap patch = textAnimationSlotViewPatch(textAnimationSlotToView(*current), view);
+    if (!patch.isEmpty())
+        patchTextAnimationSlot(trackIndex, clipIndex, slot, patch);
+}
+
+void AppController::previewSetTextAnimationSlot(int trackIndex, int clipIndex, const QString &slot,
+                                                const drift::TextAnimationSlotView &view)
+{
+    const drift::Clip *clip = textClipAt(trackIndex, clipIndex);
+    const drift::TextAnimationSlot *current = clip ? animationSlotNamed(clip->textStyle.animation, slot) : nullptr;
+    if (!current)
+        return;
+    const QVariantMap patch = textAnimationSlotViewPatch(textAnimationSlotToView(*current), view);
+    if (!patch.isEmpty())
+        previewPatchTextAnimationSlot(trackIndex, clipIndex, slot, patch);
+}
+
+void AppController::patchTextAnimationSlot(int trackIndex, int clipIndex, const QString &slot, const QVariantMap &patch)
 {
     drift::Clip *clip = textClipAt(trackIndex, clipIndex);
     if (!clip)
@@ -293,13 +361,12 @@ void AppController::setTextAnimationSlot(int trackIndex, int clipIndex, const QS
         return;
     const drift::Project before = m_project;
     applyTextAnimationSetPatch(&clip->textStyle.animation, QVariantMap{{slot, patch}});
-    clip->textStyle.packId.clear();
     pushProjectEdit(before, tr("Edit text animation"));
     finishEdit(tr("Text animation updated"));
 }
 
-void AppController::previewSetTextAnimationSlot(int trackIndex, int clipIndex, const QString &slot,
-                                                const QVariantMap &patch)
+void AppController::previewPatchTextAnimationSlot(int trackIndex, int clipIndex, const QString &slot,
+                                                   const QVariantMap &patch)
 {
     drift::Clip *clip = textClipAt(trackIndex, clipIndex);
     if (!clip)
@@ -313,56 +380,88 @@ void AppController::previewSetTextAnimationSlot(int trackIndex, int clipIndex, c
 
 void AppController::clearTextAnimationSlot(int trackIndex, int clipIndex, const QString &slot)
 {
-    setTextAnimationSlot(trackIndex, clipIndex, slot, QVariantMap{{QStringLiteral("preset"), QString()}});
+    patchTextAnimationSlot(trackIndex, clipIndex, slot, QVariantMap{{QStringLiteral("preset"), QString()}});
 }
 
-QVariantMap AppController::textAnimationPresetToMap(const drift::TextAnimationPreset &preset)
+drift::TextAnimationPresetView AppController::textAnimationPresetToView(const drift::TextAnimationPreset &preset)
 {
-    QVariantList slots_;
+    drift::TextAnimationPresetView view;
+    view.id = preset.id;
+    view.label = preset.label;
+    view.category = preset.category;
+    view.sampleText = preset.sampleText;
     for (drift::TextAnimSlotKind kind : preset.slotKinds)
-        slots_.append(drift::textAnimSlotKindToString(kind));
-    return {
-        {QStringLiteral("id"), preset.id},
-        {QStringLiteral("label"), preset.label},
-        {QStringLiteral("category"), preset.category},
-        {QStringLiteral("sampleText"), preset.sampleText},
-        {QStringLiteral("slots"), slots_},
-        {QStringLiteral("order"), preset.order},
-        {QStringLiteral("builtIn"), preset.builtIn},
-        {QStringLiteral("params"), paramSpecsToList(preset.params)},
-        {QStringLiteral("flags"), preset.flags.toVariantMap()},
-        {QStringLiteral("report"), preset.report},
-    };
+        view.slotNames.append(drift::textAnimSlotKindToString(kind));
+    view.order = preset.order;
+    view.builtIn = preset.builtIn;
+    view.params = paramSpecsToList(preset.params);
+    for (auto it = preset.flags.constBegin(); it != preset.flags.constEnd(); ++it)
+        view.flags.append({it.key(), it->toVariant()});
+    view.report = preset.report;
+    view.durationLocked = preset.flag(QStringLiteral("durationLocked"));
+    view.unitLocked = preset.flag(QStringLiteral("unitLocked"));
+    view.orderLocked = preset.flag(QStringLiteral("orderLocked"));
+    view.easeLocked = preset.flag(QStringLiteral("easeLocked"));
+    view.staggerLocked = preset.flag(QStringLiteral("staggerLocked"));
+    return view;
 }
 
-QVariantList AppController::textAnimationPresets(const QString &slot) const
+QList<drift::TextAnimationPresetView> AppController::textAnimationPresets(const QString &slot) const
 {
-    QVariantList out;
+    QList<drift::TextAnimationPresetView> out;
     const QList<drift::TextAnimationPreset> presets =
         slot.isEmpty() ? drift::TextAnimationPresetCatalog::instance().presets()
                        : drift::TextAnimationPresetCatalog::instance().presetsFor(drift::textAnimSlotKindFromString(slot));
     for (const drift::TextAnimationPreset &preset : presets)
-        out.append(textAnimationPresetToMap(preset));
+        out.append(textAnimationPresetToView(preset));
+    for (const AnimationPresetEntry &entry : animationCatalog()) {
+        QStringList slotNames;
+        for (const QString &direction : entry.directions) {
+            if (slot.isEmpty() || direction == slot)
+                slotNames.append(direction);
+        }
+        if (slotNames.isEmpty() || !entry.gpu.valid)
+            continue;
+        drift::TextAnimationPresetView view;
+        view.id = QString(drift::kShaderTextAnimationPrefix) + entry.meta.id;
+        view.label = entry.meta.displayName;
+        view.category = QStringLiteral("shader");
+        view.slotNames = slotNames;
+        view.order = 1000 + entry.catalogOrder;
+        view.shader = true;
+        view.glyphAware = entry.gpu.needsGlyphIndex;
+        view.description = entry.meta.description;
+        view.params = paramSpecsToList(drift::appcontroller_detail::shaderAnimationParamSpecs(entry, slot));
+        view.unitLocked = true;
+        view.orderLocked = true;
+        view.staggerLocked = true;
+        view.easeLocked = slot == QLatin1String("loop");
+        view.flags = {{QStringLiteral("unitLocked"), true},
+                      {QStringLiteral("orderLocked"), true},
+                      {QStringLiteral("staggerLocked"), true},
+                      {QStringLiteral("easeLocked"), view.easeLocked}};
+        out.append(view);
+    }
     return out;
 }
 
-QVariantList AppController::textAnimationCategories(const QString &slot) const
+QList<drift::TextAnimationCategoryView> AppController::textAnimationCategories(const QString &slot) const
 {
     QStringList seen;
-    for (const QVariant &v : textAnimationPresets(slot)) {
-        const QString category = v.toMap().value(QStringLiteral("category")).toString();
-        if (!seen.contains(category))
-            seen.append(category);
+    for (const drift::TextAnimationPresetView &preset : textAnimationPresets(slot)) {
+        if (!seen.contains(preset.category))
+            seen.append(preset.category);
     }
     static const QMap<QString, QString> labels{
         {QStringLiteral("basic"), tr("Basic")},         {QStringLiteral("character"), tr("By character")},
         {QStringLiteral("word"), tr("By word")},        {QStringLiteral("kinetic"), tr("Kinetic")},
         {QStringLiteral("light"), tr("Light")},         {QStringLiteral("colour"), tr("Colour")},
         {QStringLiteral("hold"), tr("Hold")},           {QStringLiteral("imported"), tr("Imported")},
+        {QStringLiteral("shader"), tr("Shader")},
     };
-    QVariantList out;
+    QList<drift::TextAnimationCategoryView> out;
     for (const QString &id : seen)
-        out.append(QVariantMap{{QStringLiteral("id"), id}, {QStringLiteral("label"), labels.value(id, id)}});
+        out.append({id, labels.value(id, id)});
     return out;
 }
 
@@ -384,8 +483,9 @@ double AppController::textAnimationSlotStartSeconds(int trackIndex, int clipInde
         }
     }
     if (slot == QLatin1String("out")) {
-        const QVariantMap m = textAnimationSlotToMap(clip.textStyle.animation.out);
-        const double seconds = m.value(QStringLiteral("duration"), 0.4).toDouble() + m.value(QStringLiteral("stagger"), 0.0).toDouble() * 4.0;
+        const drift::TextAnimationSlotView out = textAnimationSlotToView(clip.textStyle.animation.out);
+        const double seconds = (out.duration.isValid() ? out.duration.toDouble() : 0.4)
+                               + (out.stagger.isValid() ? out.stagger.toDouble() : 0.0) * 4.0;
         return qMax(drift::usToSeconds(start), drift::usToSeconds(end) - seconds - 0.2);
     }
     if (slot == QLatin1String("loop"))
@@ -393,18 +493,16 @@ double AppController::textAnimationSlotStartSeconds(int trackIndex, int clipInde
     return drift::usToSeconds(start);
 }
 
-QVariantList AppController::textLooks() const
+QList<drift::TextLookView> AppController::textLooks() const
 {
-    QVariantList out;
-    for (const drift::TextLook &look : drift::textLooks()) {
-        out.append(QVariantMap{{QStringLiteral("id"), look.id},
-                               {QStringLiteral("label"), look.label},
-                               {QStringLiteral("params"), paramSpecsToList(look.params)}});
-    }
+    QList<drift::TextLookView> out;
+    for (const drift::TextLook &look : drift::textLooks())
+        out.append({look.id, look.label, paramSpecsToList(look.params)});
     return out;
 }
 
-void AppController::applyTextLook(int trackIndex, int clipIndex, const QString &lookId, const QVariantMap &params)
+void AppController::applyTextLook(int trackIndex, int clipIndex, const QString &lookId,
+                                  const QList<drift::KeyValueEntry> &params)
 {
     drift::Clip *clip = textClipAt(trackIndex, clipIndex);
     if (!clip)
@@ -414,9 +512,8 @@ void AppController::applyTextLook(int trackIndex, int clipIndex, const QString &
         return;
     const drift::Project before = m_project;
     QMap<QString, drift::VectorSlotValue> typed;
-    mergeParamsFromMap(&typed, params, look->params);
+    mergeParamsFromMap(&typed, entriesToMap(params), look->params);
     drift::applyTextLook(clip->textStyle, lookId, typed);
-    clip->textStyle.packId.clear();
     pushProjectEdit(before, tr("Apply text look"));
     finishEdit(tr("Look applied"));
 }
@@ -452,29 +549,23 @@ void AppController::previewSetTextLookParam(int trackIndex, int clipIndex, const
     emitPreviewEdit(trackIndex, clipIndex, {QStringLiteral("textLook.%1").arg(key)});
 }
 
-QVariantList AppController::textPaintEffects() const
+QList<drift::TextEffectView> AppController::textPaintEffects() const
 {
-    QVariantList out;
-    for (const drift::TextEffectSpec &spec : drift::textShaderEffectSpecs()) {
-        out.append(QVariantMap{{QStringLiteral("id"), spec.id},
-                               {QStringLiteral("label"), spec.label},
-                               {QStringLiteral("params"), paramSpecsToList(spec.params)}});
-    }
+    QList<drift::TextEffectView> out;
+    for (const drift::TextEffectSpec &spec : drift::textShaderEffectSpecs())
+        out.append({spec.id, spec.label, paramSpecsToList(spec.params)});
     return out;
 }
 
-QVariantList AppController::textGradientPresets() const
+QList<drift::TextGradientPresetView> AppController::textGradientPresets() const
 {
-    QVariantList out;
+    QList<drift::TextGradientPresetView> out;
     for (const drift::TextGradientPreset &preset : drift::textGradientPresets()) {
-        QVariantList stops;
+        QList<drift::TextGradientStopView> stops;
         for (const drift::TextGradientStop &stop : preset.gradient.stops)
-            stops.append(QVariantMap{{QStringLiteral("pos"), stop.pos}, {QStringLiteral("color"), stop.color.name(QColor::HexArgb)}});
-        out.append(QVariantMap{{QStringLiteral("id"), preset.id},
-                               {QStringLiteral("label"), preset.label},
-                               {QStringLiteral("kind"), drift::textGradientKindToString(preset.gradient.kind)},
-                               {QStringLiteral("angle"), preset.gradient.angle},
-                               {QStringLiteral("stops"), stops}});
+            stops.append({stop.pos, stop.color.name(QColor::HexArgb)});
+        out.append({preset.id, preset.label, drift::textGradientKindToString(preset.gradient.kind), preset.gradient.angle,
+                    stops});
     }
     return out;
 }
@@ -554,40 +645,41 @@ QString AppController::keyframePropertyLabel(int trackIndex, int clipIndex, cons
     return {};
 }
 
-QVariantMap AppController::importTextAnimationPreset(const QUrl &fileUrl, const QString &slot)
+drift::TextAnimationImportView AppController::importTextAnimationPreset(const QUrl &fileUrl, const QString &slot)
 {
     const QString path = fileUrl.isLocalFile() ? fileUrl.toLocalFile() : fileUrl.toString();
-    QVariantMap result{{QStringLiteral("ok"), false}};
+    drift::TextAnimationImportView result;
     QStringList files{path};
     if (drift::isDotLottiePath(path)) {
-        QString unpackError;
-        files = drift::unpackDotLottie(path, QDir(drift::cacheRoot())
-                                                .filePath(QStringLiteral("dotlottie")), &unpackError);
-        if (files.isEmpty()) {
-            result.insert(QStringLiteral("error"), unpackError.isEmpty() ? tr("Could not unpack the bundle") : unpackError);
+        const auto unpacked = drift::unpackDotLottie(path, QDir(drift::cacheRoot())
+                                                               .filePath(QStringLiteral("dotlottie")));
+        if (!unpacked) {
+            const QString &unpackError = unpacked.error();
+            result.error = unpackError.isEmpty() ? tr("Could not unpack the bundle") : unpackError;
             return result;
         }
+        files = *unpacked;
     }
     QFile file(files.first());
     if (!file.open(QIODevice::ReadOnly)) {
-        result.insert(QStringLiteral("error"), tr("Could not read %1").arg(path));
+        result.error = tr("Could not read %1").arg(path);
         return result;
     }
     const QByteArray json = file.readAll();
-    std::optional<drift::TextAnimationPreset> preset;
+    Expected<drift::TextAnimationPreset> preset = std::unexpected(QString());
     QStringList warnings;
-    QString error;
     const QJsonObject doc = QJsonDocument::fromJson(json).object();
     if (doc.contains(QStringLiteral("animators")) && doc.contains(QStringLiteral("id"))) {
         // One of our own exported presets.
-        preset = drift::TextAnimationPreset::fromJson(doc, &error);
+        preset = drift::TextAnimationPreset::fromJson(doc);
     } else {
         drift::lottie::ImportOptions options;
         options.category = slot;
-        preset = drift::lottie::importLottieTextPreset(json, options, &warnings, &error);
+        preset = drift::lottie::importLottieTextPreset(json, options, &warnings);
     }
     if (!preset) {
-        result.insert(QStringLiteral("error"), error.isEmpty() ? tr("Nothing to import") : error);
+        const QString &error = preset.error();
+        result.error = error.isEmpty() ? tr("Nothing to import") : error;
         return result;
     }
     if (!slot.isEmpty())
@@ -595,12 +687,12 @@ QVariantMap AppController::importTextAnimationPreset(const QUrl &fileUrl, const 
     preset->category = QStringLiteral("imported");
     const QString id = drift::TextAnimationPresetCatalog::instance().addUserPreset(*preset);
     if (id.isEmpty()) {
-        result.insert(QStringLiteral("error"), tr("Could not save the preset"));
+        result.error = tr("Could not save the preset");
         return result;
     }
-    result.insert(QStringLiteral("ok"), true);
-    result.insert(QStringLiteral("id"), id);
-    result.insert(QStringLiteral("unsupported"), warnings);
+    result.ok = true;
+    result.id = id;
+    result.unsupported = warnings;
     emit userTextAnimationPresetsChanged();
     return result;
 }

@@ -145,6 +145,8 @@ modules:
         -DONNXRUNTIME_ROOT=/app
         -DDRIFT_FETCH_JUCE=OFF
         -DDRIFT_JUCE_DIR=juce
+        -DDRIFT_FETCH_LIBREMIDI=OFF
+        -DDRIFT_LIBREMIDI_DIR=libremidi
         -DDRIFT_UPDATE_FEED_URL=
         -DDRIFT_DISTRIBUTION=flatpak
         -DDRIFT_AUTO_UPDATE_TRANSLATIONS=OFF
@@ -153,6 +155,8 @@ modules:
     # Option notes:
     #   DRIFT_FETCH_JUCE=OFF — JUCE is checked out as a source below rather than fetched by CMake:
     #     the build runs with no network, so FetchContent would fail here.
+    #   DRIFT_FETCH_LIBREMIDI=OFF — libremidi (MIDI control surfaces) comes in as a source below,
+    #     for the same reason.
     #   DRIFT_UPDATE_FEED_URL= — Flathub updates this build, so the in-app update check is compiled
     #     out: an app that nags about a version flatpak will fetch on its own is noise the user
     #     cannot act on.
@@ -185,6 +189,15 @@ modules:
         archive-type: tar-gzip
         sha256: 0eafd736286c6e7bb6958d79fce18d42cb654b8e231890d327b7cece379bd156
         dest: juce
+      # MIDI for control surfaces. Keep the commit in step with DRIFT_LIBREMIDI_TAG and libremidi@ in
+      # third_party/sources.lock.
+      - type: archive
+        url: https://deps.cutwire.org/a0967725a7c523a167670a64b8b947bcdfb167e819e8ae762520643b9cae2a84440075119601b5c7faa67ab043c2eb03212cc0a9ae7718aad5092f4a986cc62c
+        mirror-urls:
+          - https://github.com/celtera/libremidi/archive/1f62921ad06ea7cde180d3dd392d24e6b3e07627.tar.gz
+        archive-type: tar-gzip
+        sha256: 6211b75c82f52fa302d7b0edbceb4f552c8e9e848b93238bf0a4af5c31f826fc
+        dest: libremidi
       # Skia at the commit third_party/build-skia.sh pins, unpacked where the script looks for it so
       # it never reaches for the network. Keep the URLs and dest in step with the script and skia@ in
       # third_party/sources.lock.

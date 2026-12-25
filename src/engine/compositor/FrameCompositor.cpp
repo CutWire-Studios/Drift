@@ -26,9 +26,12 @@
 #include "engine/packages/transitions/TransitionCatalog.h"
 #include "engine/render3d/models/ModelAsset.h"
 #include "engine/render3d/models/ModelClipRenderer.h"
+#include "engine/render3d/text/TextSolidDraw.h"
 #include "engine/render3d/procedural/ProceduralClipRenderer.h"
 #include "engine/render3d/splats/SplatAsset.h"
+#include "engine/render3d/scene/EnvironmentMap.h"
 #include "engine/render3d/procedural/ProceduralRequest.h"
+#include "engine/render3d/procedural/ProceduralTrace.h"
 #include "engine/render2d/vector/VectorClipRenderer.h"
 #include "engine/render2d/pdf/PdfClipRenderer.h"
 #include "core/project/clip/Clip.h"
@@ -36,6 +39,8 @@
 #include "core/project/media/MediaAsset.h"
 #include "core/shapes/ShapePath.h"
 #include "core/project/SubtitleCue.h"
+#include "core/text/CaptionPages.h"
+#include <QRegularExpression>
 #include "core/base/Time.h"
 #include "core/edit/TimelineOps.h"
 #include "core/project/Transition.h"
@@ -266,7 +271,7 @@ bool maskMediaIsStillImage(const QString &path)
             out.insert(suffix.toLower());
         return out;
     }();
-    const int dot = path.lastIndexOf(QLatin1Char('.'));
+    const qsizetype dot = path.lastIndexOf(QLatin1Char('.'));
     if (dot < 0)
         return false;
     return suffixes.contains(path.mid(dot + 1).toLower());
@@ -335,6 +340,22 @@ void forEachLaneMediaMask(const drift::Project &project, int trackIndex, const d
     }
 }
 
+// An adjacent-clip transition draws both clips across a window centred on the cut, so each is on
+// screen for part of it outside its own range, where containsTime says it is not.
+QSet<QString> activeTransitionClipIds(const drift::Track &track, drift::TimeUs timelineUs)
+{
+    drift::TimeUs startUs = 0;
+    drift::TimeUs endUs = 0;
+    const drift::Transition *transition = drift::activeTransitionAt(track, timelineUs, startUs, endUs);
+    if (!transition)
+        return {};
+    const drift::Clip *from = drift::clipById(track, transition->fromClipId);
+    const drift::Clip *to = drift::clipById(track, transition->toClipId);
+    if ((from && !from->enabled) || (to && !to->enabled))
+        return {};
+    return {transition->fromClipId, transition->toClipId};
+}
+
 // Visit every (host clip, media mask) pair that contributes at `timelineUs`, with the stream id
 // the mask's media decodes under. Shared by the two collectors below and mirrored by
 // buildGpuLayer, so retention, warming and the composite cannot disagree about what is read.
@@ -367,27 +388,12 @@ void forEachMediaMask(const drift::Project &project, drift::TimeUs timelineUs, V
             continue;
         }
 
+        const QSet<QString> transitionClipIds = activeTransitionClipIds(track, timelineUs);
         for (const drift::Clip &clip : track.clips) {
-            if (clip.activeAt(timelineUs))
+            if (clip.activeAt(timelineUs) || transitionClipIds.contains(clip.id))
                 forEachLaneMediaMask(project, t, clip, timelineUs, visit);
         }
     }
-}
-
-// An adjacent-clip transition draws both clips across a window centred on the cut, so each is on
-// screen for part of it outside its own range, where containsTime says it is not.
-QSet<QString> activeTransitionClipIds(const drift::Track &track, drift::TimeUs timelineUs)
-{
-    drift::TimeUs startUs = 0;
-    drift::TimeUs endUs = 0;
-    const drift::Transition *transition = drift::activeTransitionAt(track, timelineUs, startUs, endUs);
-    if (!transition)
-        return {};
-    const drift::Clip *from = drift::clipById(track, transition->fromClipId);
-    const drift::Clip *to = drift::clipById(track, transition->toClipId);
-    if ((from && !from->enabled) || (to && !to->enabled))
-        return {};
-    return {transition->fromClipId, transition->toClipId};
 }
 
 // Where the timeline first draws `clip`: its start, or earlier when a transition leads into it.
@@ -499,6 +505,27 @@ void forEachTrackParamRead(const drift::Project &project, drift::TimeUs timeline
     }
 }
 
+// Where a text block's video fill is decoded: the stream it owns and the bound it is decoded at.
+struct TextFillRead
+{
+    const drift::Project *project = nullptr;
+    QString clipId; // each video layer owns the stream <clipId>/textfill/<layer index>
+    int width = 0;
+    int height = 0;
+    drift::TimeUs startUs = 0; // timeline time the video starts playing at: the clip's, so it runs through cues
+};
+
+// The text-fill video's frame at `localUs` into the text's window, for the layer `video` fills from.
+drift::TimeUs textFillSourceUs(const QString &path, const drift::TextTexture &texture, drift::TimeUs localUs)
+{
+    return drift::textVideoSourceUs(texture, localUs, maskMediaDurationUs(path));
+}
+
+quint64 textFillStreamId(const QString &clipId, int layerIndex)
+{
+    return streamIdFor(clipId + QStringLiteral("/textfill/") + QString::number(layerIndex));
+}
+
 void collectActivePaths(const drift::Project *project, drift::TimeUs timelineUs, QSet<QString> &videoPaths,
                         QSet<QString> &audioPaths)
 {
@@ -543,6 +570,12 @@ void collectActivePaths(const drift::Project *project, drift::TimeUs timelineUs,
             if (!clip.enabled || (!clip.containsTime(timelineUs) && !transitionClipIds.contains(clip.id)))
                 continue;
 
+            if (clip.type == drift::ClipType::Text || clip.type == drift::ClipType::Subtitle) {
+                for (int l : drift::videoFillLayerIndices(clip.textStyle.layers))
+                    videoPaths.insert(project->textureSourcePath(clip.textStyle.layers.at(l).paint.texture));
+                continue;
+            }
+
             // A composite and its separated audio both read the nested timeline.
             if (!clip.sequenceId.isEmpty()) {
                 if (const drift::Project *nested = nestedProject(*project, clip)) {
@@ -586,10 +619,19 @@ double maxTrackValue(const drift::KeyframeTrack<double> &track, double defaultVa
     return value;
 }
 
+// The largest rect the clip ever reaches, in canvas pixels: a function of the keys, not the time,
+// so everything sized from it keeps one size across a zoom.
+QSize largestClipRect(const drift::Clip &clip, int projectWidth, int projectHeight, double renderScale)
+{
+    return QSize(
+        qCeil((clip.frameW > 0.0 ? clip.frameW : projectWidth) * maxTrackValue(clip.scaleX, 1.0) * renderScale),
+        qCeil((clip.frameH > 0.0 ? clip.frameH : projectHeight) * maxTrackValue(clip.scaleY, 1.0) * renderScale));
+}
+
 // Media bounded by the canvas alone goes soft once a scale key zooms past it (#384). Bound it by
-// the largest rect the clip ever reaches instead: a function of the keys, not the time, so the
-// still cache and the decoder's frame cache keep one size across the zoom. The edge cap keeps the
-// upload under the texture limits that are common on each platform.
+// the largest rect the clip ever reaches instead, so the still cache and the decoder's frame cache
+// keep one size across the zoom. The edge cap keeps the upload under the texture limits that are
+// common on each platform.
 QSize decodeBoundForClip(const drift::Clip &clip, int projectWidth, int projectHeight, double renderScale,
                        int canvasWidth, int canvasHeight)
 {
@@ -598,9 +640,9 @@ QSize decodeBoundForClip(const drift::Clip &clip, int projectWidth, int projectH
 #else
     constexpr int kMaxEdge = 16384;
 #endif
-    const int w = qCeil((clip.frameW > 0.0 ? clip.frameW : projectWidth) * maxTrackValue(clip.scaleX, 1.0) * renderScale);
-    const int h = qCeil((clip.frameH > 0.0 ? clip.frameH : projectHeight) * maxTrackValue(clip.scaleY, 1.0) * renderScale);
-    return QSize(qMax(canvasWidth, qMin(w, kMaxEdge)), qMax(canvasHeight, qMin(h, kMaxEdge)));
+    const QSize largest = largestClipRect(clip, projectWidth, projectHeight, renderScale);
+    return QSize(qMax(canvasWidth, qMin(largest.width(), kMaxEdge)),
+                 qMax(canvasHeight, qMin(largest.height(), kMaxEdge)));
 }
 
 // Every video frame this composite will need, so the readers can decode them
@@ -680,6 +722,19 @@ QList<ClipReaderPool::VideoRequest> collectVideoRequests(const drift::Project *p
                 if (readUs <= timelineUs || readUs - timelineUs > lookaheadUs)
                     continue;
                 upcoming = true;
+            }
+
+            if (clip.type == drift::ClipType::Text || clip.type == drift::ClipType::Subtitle) {
+                if (!upcoming) {
+                    for (int l : drift::videoFillLayerIndices(clip.textStyle.layers)) {
+                        const drift::TextTexture &texture = clip.textStyle.layers.at(l).paint.texture;
+                        const QString path = project->textureSourcePath(texture);
+                        requests.append(ClipReaderPool::VideoRequest{
+                            path, textFillStreamId(clip.id, l),
+                            textFillSourceUs(path, texture, timelineUs - clip.timelineStart), maxWidth, maxHeight});
+                    }
+                }
+                continue;
             }
 
             if (clip.type == drift::ClipType::Composite) {
@@ -854,9 +909,8 @@ QList<drift::Effect> resolvedClipEffects(const drift::Clip &clip, drift::TimeUs 
 // clip's transform, opacity and blend carrying them. A standalone adjustment track is the other
 // thing entirely: it emits its own item and snapshots the canvas.
 //
-// An unpinned adjustment applies by time alone: a clip is emitted only when it contains
-// `timelineUs`, so a lane adjustment containing that instant overlaps it. A pinned one applies to
-// `hostClipId` only — a transition draws its neighbour across the same instant.
+// An unpinned adjustment applies by time alone, a pinned one to `hostClipId` only. A transition
+// draws both its clips past the cut, where each keeps the lanes it had at its edge.
 //
 // Keyframes resolve against the adjustment's own start, so an unlinked lane adjustment spanning
 // several clips animates over its own span rather than restarting on each one. For a linked
@@ -865,6 +919,7 @@ QList<drift::Effect> laneAdjustmentEffects(const drift::Project &project, int tr
                                            drift::TimeUs timelineUs, const QString &hostClipId)
 {
     QList<drift::Effect> result;
+    const drift::TimeUs laneUs = drift::laneTimeForHost(project, trackIndex, timelineUs, hostClipId);
     for (const int laneIndex : drift::adjustmentLaneIndexes(project, trackIndex)) {
         const drift::Track &lane = project.tracks().at(laneIndex);
         if (lane.hidden)
@@ -872,7 +927,7 @@ QList<drift::Effect> laneAdjustmentEffects(const drift::Project &project, int tr
         for (const drift::Clip &adjustment : lane.clips) {
             if (adjustment.adjustmentKind != drift::AdjustmentKind::VideoEffects)
                 continue;
-            if (!adjustment.activeAt(timelineUs))
+            if (!adjustment.activeAt(laneUs))
                 continue;
             if (!adjustment.linkedClipId.isEmpty() && adjustment.linkedClipId != hostClipId)
                 continue;
@@ -884,15 +939,6 @@ QList<drift::Effect> laneAdjustmentEffects(const drift::Project &project, int tr
         }
     }
     return result;
-}
-
-QList<drift::Mask> plainMasks(const QList<drift::LaneMask> &laneMasks)
-{
-    QList<drift::Mask> out;
-    out.reserve(laneMasks.size());
-    for (const drift::LaneMask &laneMask : laneMasks)
-        out.append(laneMask.mask);
-    return out;
 }
 
 // Keyed on mtime and size as well as path: the same path can hold different
@@ -926,7 +972,8 @@ std::unordered_map<StillKey, QImage, StillKeyHash> g_stillCache;
 // smaller, so a sticker costs as much as a full frame — 32 of them is ~265 MB of RGBA8888 at
 // 1080p export scale. The count cap alone never noticed that.
 QList<StillKey> g_stillLru;
-qint64 g_stillBytes = 0;
+// Only read by the Android byte cap below; maintained unconditionally so the accounting stays in one place.
+[[maybe_unused]] qint64 g_stillBytes = 0;
 constexpr size_t kMaxStillEntries = 32;
 #ifdef Q_OS_ANDROID
 // Phones only. A desktop canvas at 4K makes one entry ~33 MB, so any fixed byte cap worth having
@@ -1016,41 +1063,6 @@ QImage decodeClipMediaFrame(const drift::Clip &clip, drift::TimeUs timelineUs, i
     return image;
 }
 
-// maxWidth/maxHeight bound the decoded frame; the returned image may be smaller
-// (source-limited) and is scaled to the clip's layout rect at draw time.
-// `laneMasks` is the mask stack the clip's track contributes at this instant; only the parametric
-// entries apply here, since this path has no decoded media coverage to fold in.
-// `laneEffects` is what the clip's lanes add (laneAdjustmentEffects), after its own chain.
-QImage imageForClip(const drift::Clip &clip, const QList<drift::Mask> &laneMasks,
-                    drift::TimeUs timelineUs, int maxWidth, int maxHeight,
-                    int projectFps, const QList<drift::Effect> &laneEffects = {})
-{
-    if (clip.path.isEmpty())
-        return {};
-
-    const drift::TimeUs clipTimeUs = timelineUs - clip.timelineStart;
-    QList<drift::Effect> otherEffects = resolvedClipEffects(clip, clipTimeUs);
-    otherEffects.append(laneEffects);
-
-    QImage image = decodeClipMediaFrame(clip, timelineUs, maxWidth, maxHeight);
-    if (image.isNull())
-        return image;
-
-    // Mask geometry is normalized, so it applies at whatever size the decode
-    // actually produced.
-    if (!otherEffects.isEmpty()) {
-        // Baked anchors, so this is a lookup rather than an inference: no ONNX ever runs on the
-        // compositor thread, and preview and export read the same numbers.
-        image = EffectProcessor::applyEffects(image, otherEffects, clipTimeUs,
-                                              faceSlotsForClip(clip, otherEffects, timelineUs),
-                                              depthFrameForClip(clip, otherEffects, timelineUs), projectFps);
-    }
-    if (!drift::masksAreInert(laneMasks))
-        image = drift::applyMask(image, laneMasks, image.width(), image.height());
-    return image;
-}
-
-
 double opacityForClip(const drift::Clip &clip, drift::TimeUs timelineUs)
 {
     double value = 1.0;
@@ -1074,38 +1086,131 @@ drift::ClipPlacement placementForClip(const drift::Clip &clip, drift::TimeUs tim
 
 // Text and shapes are laid out in the frame and then scaled with the clip, so they are painted at
 // the final on-screen size: the box is the scaled one and the style's lengths are multiplied by
-// the scale. A squished box takes the smaller axis, so the text never spills out of it.
+// the scale. A squished box takes the smaller axis, so the text never spills out of it. Along a
+// straight line the scale is only its length, so its stroke follows the axis across it.
 double contentScaleForClip(const drift::Clip &clip, drift::TimeUs timelineUs)
 {
     const drift::TimeUs relative = timelineUs - clip.timelineStart;
     const double sx = clip.scaleX.isEmpty() ? 1.0 : clip.scaleX.evaluateAt(relative);
     const double sy = clip.scaleY.isEmpty() ? 1.0 : clip.scaleY.evaluateAt(relative);
+    if (clip.type == drift::ClipType::Shape && clip.shapeStyle.kind == drift::ShapeKind::Path
+        && clip.shapeStyle.pathKeys.isEmpty() && clip.shapeStyle.contours.size() == 1
+        && !clip.shapeStyle.contours.first().closed && clip.shapeStyle.contours.first().vertices.size() == 2) {
+        const drift::ShapeVertex &a = clip.shapeStyle.contours.first().vertices.at(0);
+        const drift::ShapeVertex &b = clip.shapeStyle.contours.first().vertices.at(1);
+        if (a.out.isNull() && b.in.isNull() && a.p != b.p) {
+            if (qFuzzyCompare(a.p.y(), b.p.y()))
+                return qMax(1e-6, qAbs(sy));
+            if (qFuzzyCompare(a.p.x(), b.p.x()))
+                return qMax(1e-6, qAbs(sx));
+        }
+    }
     return qMax(1e-6, qMin(qAbs(sx), qAbs(sy)));
 }
 
-// The bottommost active video/image frame at this time, used to derive a blur fill.
-// Track 0 is topmost, so walk tracks back-to-front and take the first hit.
-QImage bottommostVisualFrame(const drift::Project &project, drift::TimeUs timelineUs, int width, int height)
+// The box a text clip is laid out in, from its placed frame. An automatic height grows about the
+// frame's centre. An automatic width grows from the edge the text is aligned to, so text that changes
+// over time (a script, a keyframed size) holds that edge; the frame's centre stays the pivot.
+QRectF textBoxRect(const drift::Clip &clip, const drift::TextStyle &style, const QString &text, const QRectF &frame,
+                   double rotation, double scale)
 {
-    const QList<drift::Track> &tracks = project.tracks();
-    for (int ti = tracks.size() - 1; ti >= 0; --ti) {
-        const drift::Track &track = tracks.at(ti);
-        if (track.hidden || track.type == drift::TrackType::Audio)
-            continue;
-        for (const drift::Clip &clip : track.clips) {
-            if (!clip.activeAt(timelineUs))
-                continue;
-            if (clip.type != drift::ClipType::Video && clip.type != drift::ClipType::Image)
-                continue;
-            // The fill blurs the clip as it looks, lane grade included.
-            QImage frame = imageForClip(clip, plainMasks(drift::laneMasksAt(project, ti, timelineUs, clip.id)),
-                                        timelineUs, width, height, project.fps(),
-                                        laneAdjustmentEffects(project, ti, timelineUs, clip.id));
-            if (!frame.isNull())
-                return frame;
-        }
+#ifdef DRIFT_WITH_SKIA
+    if (clip.textLayoutMode == drift::TextLayoutMode::FixedBox)
+        return frame;
+    const auto marks = drift::text::wordMarksFromRoles(clip.textWordRoles);
+    if (clip.textLayoutMode == drift::TextLayoutMode::AutoHeight) {
+        const double height = drift::text::naturalTextBoxSize(text, style, frame.width(), clip.textPaddingInsideBounds,
+                                                              scale, marks).height();
+        return QRectF(frame.x(), frame.center().y() - height * 0.5, frame.width(), height);
     }
-    return {};
+    QRectF box(QPointF(), drift::text::unwrappedTextBoxSize(text, style, clip.textPaddingInsideBounds, scale, marks));
+    double shift = 0.0;
+    if (style.align != drift::TextAlign::Center)
+        shift = (box.width() - frame.width()) * (style.align == drift::TextAlign::Left ? 0.5 : -0.5);
+    const double rad = qDegreesToRadians(rotation);
+    box.moveCenter(frame.center() + QPointF(shift * std::cos(rad), shift * std::sin(rad)));
+    return box;
+#else
+    Q_UNUSED(clip); Q_UNUSED(style); Q_UNUSED(text); Q_UNUSED(rotation); Q_UNUSED(scale);
+    return frame;
+#endif
+}
+
+// The placing fields of a layer, as a motion sample holds them.
+GpuMotionSample layerPose(const GpuLayer &layer)
+{
+    GpuMotionSample pose;
+    pose.rect = layer.rect;
+    pose.rotation = layer.rotation;
+    pose.pose3d = layer.pose3d;
+    pose.parent = layer.parent;
+    pose.hasParent = layer.hasParent;
+    pose.viewProj = layer.viewProj;
+    pose.viewActive = layer.viewActive;
+    pose.opacity = layer.opacity;
+    return pose;
+}
+
+// The corners of a layer placed at `pose` (top-left, top-right, bottom-right, bottom-left), in
+// canvas pixels, as the draw puts them. False when a corner is at or behind the eye.
+bool layerCanvasQuad(const GpuMotionSample &pose, const QSizeF &layoutCanvas, const QSize &canvasSize,
+                     std::array<QPointF, 4> *quad)
+{
+    // projectedQuad and projectedClipQuad, without the polygon: the probes run per sample.
+    const auto project = [quad](const QMatrix4x4 &m, float nearW = 1e-6f) {
+        const std::array<QPointF, 4> unit{QPointF(-1, -1), QPointF(1, -1), QPointF(1, 1), QPointF(-1, 1)};
+        for (size_t i = 0; i < unit.size(); ++i) {
+            const QVector4D p = m.map(QVector4D(float(unit[i].x()), float(unit[i].y()), 0.f, 1.f));
+            if (p.w() <= nearW)
+                return false;
+            (*quad)[i] = QPointF(p.x() / p.w(), p.y() / p.w());
+        }
+        return true;
+    };
+    if (pose.viewActive) {
+        return project(drift::viewQuadToCanvas(pose.viewProj, pose.rect, pose.rotation, false, false, pose.pose3d,
+                                               pose.parent, pose.hasParent,
+                                               layoutCanvas.isEmpty() ? QSizeF(canvasSize) : layoutCanvas));
+    }
+    if (pose.hasParent) {
+        const QMatrix4x4 q = pose.pose3d.isActive()
+                                 ? drift::clipQuadToCanvas(pose.rect, pose.rotation, false, false, pose.pose3d,
+                                                           QSizeF(canvasSize))
+                                 : drift::flatQuadToCanvas(pose.rect, pose.rotation, false, false);
+        return project(drift::parentedQuadToCanvas(pose.parent, q));
+    }
+    if (pose.pose3d.isActive()) {
+        return project(drift::clipQuadToCanvas(pose.rect, pose.rotation, false, false, pose.pose3d,
+                                               QSizeF(canvasSize)),
+                       float(drift::kClipNearFraction));
+    }
+    QTransform transform;
+    transform.translate(pose.rect.center().x(), pose.rect.center().y());
+    transform.rotate(pose.rotation);
+    transform.translate(-pose.rect.center().x(), -pose.rect.center().y());
+    *quad = {transform.map(pose.rect.topLeft()), transform.map(pose.rect.topRight()),
+             transform.map(pose.rect.bottomRight()), transform.map(pose.rect.bottomLeft())};
+    return true;
+}
+
+// Axis-aligned canvas bounds of the transformed layer, used as the
+// blur background reference. May include transparent areas.
+QRectF layerCanvasBounds(const GpuLayer &layer, const QSize &canvasSize)
+{
+    const QRectF canvas(QPointF(0, 0), QSizeF(canvasSize));
+    if (!layer.valid || layer.rect.isEmpty() || canvasSize.isEmpty())
+        return {};
+
+    if (layer.screenSpace)
+        return canvas;
+
+    std::array<QPointF, 4> quad;
+    if (!layerCanvasQuad(layerPose(layer), layer.layoutCanvas, canvasSize, &quad))
+        return {};
+    QPolygonF polygon;
+    for (const QPointF &corner : quad)
+        polygon << corner;
+    return polygon.boundingRect().intersected(canvas);
 }
 
 // ---------------------------------------------------------------------------
@@ -1235,13 +1340,13 @@ void fillGpuLayerPast(GpuLayer &layer, const drift::Clip &clip, drift::TimeUs ti
     std::vector<PreviewVideoFrame> frames =
         readNeighbourFrames(clip, timelineUs, rate, -reachable, -1, maxWidth, maxHeight);
     // The newest frames matter most: drop from the oldest end at the first one that failed.
-    int usable = 0;
-    while (usable < int(frames.size()) && frames[frames.size() - 1 - usable].isValid())
+    std::size_t usable = 0;
+    while (usable < frames.size() && frames[frames.size() - 1 - usable].isValid())
         ++usable;
-    frames.erase(frames.begin(), frames.end() - usable);
+    frames.erase(frames.begin(), frames.end() - static_cast<std::ptrdiff_t>(usable));
     {
         QMutexLocker lock(&t_exactTracker->mutex);
-        t_exactTracker->entries[{t_historyScope, streamIdFor(clip.id)}].have = usable;
+        t_exactTracker->entries[{t_historyScope, streamIdFor(clip.id)}].have = static_cast<int>(usable);
     }
     layer.pastVideo = std::move(frames);
 }
@@ -1265,8 +1370,8 @@ void fillGpuLayerFuture(GpuLayer &layer, const drift::Clip &clip, drift::TimeUs 
         return;
     std::vector<PreviewVideoFrame> frames =
         readNeighbourFrames(clip, timelineUs, rate, 1, reachable, maxWidth, maxHeight);
-    int usable = 0;
-    while (usable < int(frames.size()) && frames[usable].isValid())
+    std::size_t usable = 0;
+    while (usable < frames.size() && frames[usable].isValid())
         ++usable;
     frames.resize(usable);
     layer.futureVideo = std::move(frames);
@@ -1357,22 +1462,44 @@ void fillGpuLayerSourceNeighbours(GpuLayer &layer, const drift::Clip &clip, drif
         layer.neighbourVideo.push_back(std::move(frame));
 }
 
-// The word the playhead sits on, for styles whose accent rule follows the speech. -1 for every
-// other rule, which keeps their raster time-independent and therefore cached across the clip.
-int karaokeWordIndex(const drift::Clip &clip, drift::TimeUs timelineUs)
+// The word being spoken and every word's time (timeline time). The painter only follows the speech
+// for a Karaoke accent, which keeps every other raster time-independent and cached across the clip;
+// the times are there for what runs on a word's own clock (Karaoke selectors, emphasis animations,
+// the emoji pop). Words stay empty when nothing in the style reads them.
+struct TextWords
 {
-    if (clip.textStyle.accent.rule != drift::WordAccentRule::Karaoke)
-        return -1;
+    int active = -1;
+    drift::textanim::WordTiming timing;
+};
+
+TextWords textWordsFor(const drift::Clip &clip, const drift::TextStyle &style, drift::TimeUs timelineUs)
+{
+    TextWords words;
+    if (!drift::text::styleFollowsWordTiming(style, drift::resolveTextAnimation(style.animation).resolved))
+        return words;
     const QString text = clip.textContent.isEmpty() ? clip.name : clip.textContent;
-    return drift::activeWordIndexAt(text, clip.timelineStart,
-                                    clip.timelineStart + clip.timelineDuration, timelineUs);
+    const drift::TimeUs end = clip.timelineStart + clip.timelineDuration;
+    for (const auto &span : drift::cueWordTimes(text, clip.timelineStart, end)) {
+        words.timing.startUs.append(span.first);
+        words.timing.endUs.append(span.second);
+    }
+    words.active = drift::activeWordIndexAt(text, clip.timelineStart, end, timelineUs);
+    return words;
 }
 
-int karaokeWordIndex(const drift::Clip &clip, const drift::SubtitleCue &cue, drift::TimeUs localUs)
+TextWords textWordsFor(const drift::TextStyle &style, const drift::SubtitleCue &cue, drift::TimeUs clipStartUs,
+                       drift::TimeUs localUs)
 {
-    if (clip.textStyle.accent.rule != drift::WordAccentRule::Karaoke)
-        return -1;
-    return drift::activeWordIndexAt(cue.text, cue.startUs, cue.endUs, localUs);
+    TextWords words;
+    if (cue.words.isEmpty()
+        && !drift::text::styleFollowsWordTiming(style, drift::resolveTextAnimation(style.animation).resolved))
+        return words;
+    for (const auto &span : drift::cueWordTimes(cue)) {
+        words.timing.startUs.append(clipStartUs + span.first);
+        words.timing.endUs.append(clipStartUs + span.second);
+    }
+    words.active = drift::activeWordIndexAt(cue, localUs);
+    return words;
 }
 
 // Body intro/outro: offset/scale/rotation on top of text anims.
@@ -1487,14 +1614,168 @@ void fillGpuLayerMasks(const drift::Project &project, GpuLayer &layer, const dri
 // `laneMasks` is the whole mask stack the clip's track contributes at this instant. Masks live on
 // the track's lanes rather than on the clip, so one spanning a cut reaches both clips and each
 // rasterizes it in its own frame space.
+// The package's own parameters at their defaults, overridden by the values a text slot stores.
+// An Enum is kept as its option label there and goes to the shader as the option's index.
+QMap<QString, QVariant> shaderSlotParameters(const drift::TextAnimationSlot &slot, const AnimationPresetEntry &def)
+{
+    QMap<QString, QVariant> params = resolvedAnimationParameters({}, def);
+    for (const drift::EffectParamSpec &spec : def.meta.parameters) {
+        const auto it = slot.params.constFind(spec.key);
+        if (it == slot.params.constEnd())
+            continue;
+        switch (spec.type) {
+        case drift::EffectParamType::Float:
+        case drift::EffectParamType::Int:
+        case drift::EffectParamType::Seed:
+            params.insert(spec.key, it->scalar);
+            break;
+        case drift::EffectParamType::Bool:
+            params.insert(spec.key, it->scalar > 0.5);
+            break;
+        case drift::EffectParamType::Enum:
+            if (const qsizetype index = spec.options.indexOf(it->text); index >= 0)
+                params.insert(spec.key, double(index));
+            break;
+        case drift::EffectParamType::Color:
+            params.insert(spec.key, it->color.name(QColor::HexRgb)
+                                        + (spec.alpha ? QString::asprintf("%02x", it->color.alpha()) : QString()));
+            break;
+        case drift::EffectParamType::Vec2:
+            params.insert(spec.key + QStringLiteral(".x"), it->vec2.x());
+            params.insert(spec.key + QStringLiteral(".y"), it->vec2.y());
+            break;
+        default:
+            break;
+        }
+    }
+    return params;
+}
+
+bool textSlotsWantGlyphIndex(const drift::TextAnimationSet &set)
+{
+    for (const drift::TextAnimationSlot *slot : {&set.in, &set.loop, &set.out}) {
+        if (!slot->enabled || !drift::isShaderTextAnimationId(slot->presetId))
+            continue;
+        const AnimationPresetEntry *def = animationDefForId(drift::shaderTextAnimationPackageId(slot->presetId));
+        if (def && def->gpu.valid && def->gpu.needsGlyphIndex)
+            return true;
+    }
+    return false;
+}
+
+// The GLSL packages a text clip's In, Loop and Out slots name, in that order, that have work to do
+// at this instant. They run after the clip-level animations; u_direction is 0 / 2 / 1.
+void appendTextShaderAnims(QList<GpuShaderAnim> &out, const drift::TextAnimationSet &set,
+                           drift::TimeUs windowStartUs, drift::TimeUs windowDurationUs, drift::TimeUs timelineUs,
+                           drift::TimeUs clipTimeUs)
+{
+    struct Entry
+    {
+        const drift::TextAnimationSlot *slot;
+        drift::TextAnimSlotKind kind;
+        double direction;
+    };
+    const Entry entries[] = {{&set.in, drift::TextAnimSlotKind::In, 0.0},
+                             {&set.loop, drift::TextAnimSlotKind::Loop, 2.0},
+                             {&set.out, drift::TextAnimSlotKind::Out, 1.0}};
+    for (const Entry &entry : entries) {
+        if (!entry.slot->enabled || !drift::isShaderTextAnimationId(entry.slot->presetId))
+            continue;
+        const AnimationPresetEntry *def = animationDefForId(drift::shaderTextAnimationPackageId(entry.slot->presetId));
+        if (!def || !def->gpu.valid || !def->directions.contains(drift::textAnimSlotKindToString(entry.kind)))
+            continue;
+        const std::optional<double> progress = drift::shaderTextSlotProgress(
+            entry.kind, *entry.slot, drift::TimeUs(def->defaultDurationMs) * 1000, windowStartUs,
+            windowDurationUs, timelineUs);
+        if (!progress)
+            continue;
+        GpuShaderAnim shader;
+        shader.cacheKey = QLatin1String(kAnimationCacheKeyPrefix) + def->meta.id;
+        shader.gpu = &def->gpu;
+        shader.params = shaderSlotParameters(*entry.slot, *def);
+        shader.params.insert(QStringLiteral("u_direction"), entry.direction);
+        shader.progress = *progress;
+        shader.timeUs = clipTimeUs;
+        out.append(shader);
+    }
+}
+
 #ifdef DRIFT_WITH_SKIA
 std::shared_ptr<const drift::text::FragmentSet> textFragments(const drift::TextStyle &style, const QString &text,
                                                               const QRectF &layoutRect, double renderScale,
-                                                              int activeWordIndex)
+                                                              const QList<drift::text::WordMark> &marks,
+                                                              bool perGlyph = false)
 {
     const drift::ResolvedTextAnimation anim = drift::resolveTextAnimation(style.animation);
     return drift::text::fragmentsFor(text, style, layoutRect.width(), layoutRect.height(), renderScale,
-                                     activeWordIndex, drift::text::splitFor(anim.resolved, style));
+                                     perGlyph ? drift::text::WordSplit::Characters
+                                              : drift::text::splitFor(anim.resolved, style),
+                                     marks);
+}
+#endif
+
+#ifdef DRIFT_WITH_SKIA
+// The painter's request for a text block at this instant: the layout's fragments and the animator
+// engine's frame for them. False when there is nothing to lay out. `atRest` is the inline editor's
+// view: the default frame is the identity, with nothing hidden, wiped or typed out. Keyframed style
+// properties were resolved by the caller.
+bool makeTextRequest(drift::skia::TextPaintRequest &request, const drift::TextStyle &style, const QString &text,
+                     const QRectF &layoutRect, double renderScale, const TextWords &words,
+                     const QList<drift::text::WordMark> &marks, drift::TimeUs windowStartUs,
+                     drift::TimeUs windowDurationUs, drift::TimeUs timelineUs, int projectFps, bool atRest,
+                     bool glyphIndex, double worldScale, double clipRotation)
+{
+    const drift::ResolvedTextAnimation anim = drift::resolveTextAnimation(style.animation);
+    request.style = style;
+    request.set = textFragments(style, text, layoutRect, renderScale, marks, glyphIndex);
+    request.wantGlyphIndex = glyphIndex;
+    const int paintActive = style.accent.rule == drift::WordAccentRule::Karaoke ? words.active : -1;
+    request.activeWordIndex = paintActive;
+    if (!request.set || request.set->frags.isEmpty())
+        return false;
+    if (!atRest) {
+        const drift::textanim::EvalContext ctx = drift::text::evalContextFor(
+            style, layoutRect, renderScale, windowStartUs, windowDurationUs, timelineUs, words.active, words.timing);
+        request.frame = drift::text::evaluateTextFrame(style, anim.set, anim.resolved, *request.set, ctx, paintActive,
+                                                       &request.envelope);
+        request.timing = words.timing;
+        request.timelineUs = timelineUs;
+    }
+    request.layoutRect = layoutRect;
+    request.renderScale = renderScale;
+    request.worldScale = worldScale;
+    request.clipRotationDeg = clipRotation;
+    request.timeSec = drift::usToSeconds(qMax<drift::TimeUs>(0, timelineUs - windowStartUs));
+    request.frameRate = projectFps;
+    request.anchorGrouping = anim.set.anchorGrouping;
+    request.anchorAlignment = anim.set.anchorAlignment;
+    return true;
+}
+#endif
+
+#ifdef DRIFT_WITH_SKIA
+// Align the ink inside the content frame, so the painter can expand its fill by
+// exactly the authored padding. A short line may leave unused wrapping space.
+QRectF alignPaddedInk(QRectF content, const drift::TextStyle &style, const QRectF &ink)
+{
+    if (ink.isEmpty())
+        return content;
+
+    const double left = -ink.left();
+    const double right = content.width() - ink.right();
+    const double top = -ink.top();
+    const double bottom = content.height() - ink.bottom();
+    double x = right >= left ? qBound(left, 0.0, right) : 0.0;
+    double y = bottom >= top ? qBound(top, 0.0, bottom) : 0.0;
+    if (style.align == drift::TextAlign::Left)
+        x = left;
+    else if (style.align == drift::TextAlign::Right)
+        x = right;
+    if (style.valign == drift::TextVAlign::Top)
+        y = top;
+    else if (style.valign == drift::TextVAlign::Bottom)
+        y = bottom;
+    return content.translated(x, y);
 }
 #endif
 
@@ -1503,40 +1784,66 @@ std::shared_ptr<const drift::text::FragmentSet> textFragments(const drift::TextS
 // bleed) and the whole-block motion that rides on the layer; the layer is left without pixels
 // when there is nothing to draw. `windowStart/Duration` is the clip, or the cue for subtitles.
 QRectF fillTextLayer(GpuLayer &layer, const drift::TextStyle &style, const QString &text,
-                     const QRectF &layoutRect, double renderScale, int activeWordIndex,
-                     drift::TimeUs windowStartUs, drift::TimeUs windowDurationUs, drift::TimeUs timelineUs,
-                     int projectFps, drift::textanim::BlockProps *block, bool atRest = false)
+                     const QRectF &layoutRect, double renderScale, const TextWords &words,
+                     const QList<drift::text::WordMark> &marks, drift::TimeUs windowStartUs, drift::TimeUs windowDurationUs, drift::TimeUs timelineUs,
+                     int projectFps, drift::textanim::BlockProps *block, bool atRest = false,
+                     const TextFillRead *fillRead = nullptr, bool glyphIndex = false, double worldScale = 0.0,
+                     double clipRotation = 0.0, std::shared_ptr<const drift::text::FragmentSet> *setOut = nullptr,
+                     bool paddingInsideBounds = false)
 {
     *block = drift::textanim::BlockProps{};
 #ifdef DRIFT_WITH_SKIA
-    const drift::ResolvedTextAnimation anim = drift::resolveTextAnimation(style.animation);
     drift::skia::TextPaintRequest request;
-    request.style = style;
-    request.set = textFragments(style, text, layoutRect, renderScale, activeWordIndex);
-    if (!request.set || request.set->frags.isEmpty())
+    if (!makeTextRequest(request, style, text, layoutRect, renderScale, words, marks, windowStartUs, windowDurationUs,
+                         timelineUs, projectFps, atRest, glyphIndex, worldScale, clipRotation))
         return {};
-    // The inline editor shows the text as it will rest: the default frame is the identity, with
-    // nothing hidden, wiped or typed out. Keyframed style properties were resolved by the caller.
-    if (!atRest) {
-        const drift::textanim::EvalContext ctx = drift::text::evalContextFor(
-            style, layoutRect, renderScale, windowStartUs, windowDurationUs, timelineUs, activeWordIndex);
-        request.frame = drift::textanim::evaluateTextAnimation(anim.set, anim.resolved, request.set->infos,
-                                                               request.set->domains, ctx);
-        request.envelope = drift::textanim::animationBounds(anim.resolved, ctx);
+    if (paddingInsideBounds && style.boxEnabled) {
+        request.layoutRect = alignPaddedInk(layoutRect, style, request.set->ink);
+        if (style.boxFrame)
+            request.frameBackgroundOffset = layoutRect.topLeft() - request.layoutRect.topLeft();
     }
-    request.layoutRect = layoutRect;
-    request.renderScale = renderScale;
-    request.timeSec = drift::usToSeconds(qMax<drift::TimeUs>(0, timelineUs - windowStartUs));
-    request.frameRate = projectFps;
-    request.anchorGrouping = anim.set.anchorGrouping;
-    request.anchorAlignment = anim.set.anchorAlignment;
     *block = request.frame.block;
+    if (setOut)
+        *setOut = request.set;
+    // The videos are read first: without all of their frames the fill layers paint their tint instead of nothing.
+    GpuTextFill textFill;
+    QList<int> videoLayers;
+    if (fillRead) {
+        videoLayers = drift::videoFillLayerIndices(style.layers);
+        for (int l : videoLayers) {
+            const drift::TextTexture &texture = style.layers.at(l).paint.texture;
+            const QString path = fillRead->project->textureSourcePath(texture);
+            PreviewVideoFrame frame = ClipReaderPool::instance().readPreviewVideoFrame(
+                path, textFillStreamId(fillRead->clipId, l), textFillSourceUs(path, texture, timelineUs - fillRead->startUs),
+                fillRead->width, fillRead->height);
+            if (!frame.isValid()) {
+                textFill.steps.clear();
+                break;
+            }
+            textFill.steps.append({std::move(frame), nullptr, nullptr, texture});
+        }
+        if (textFill.steps.size() == videoLayers.size() && !videoLayers.isEmpty())
+            request.fillPass = drift::skia::TextFillPass::SkipVideoFill;
+    }
     const drift::skia::TextPainterResult painted = drift::skia::makeTextPainter(request);
     layer.vector = painted.painter;
+    if (painted.fillSteps.size() == textFill.steps.size() && !textFill.steps.isEmpty() && painted.painter) {
+        for (int k = 0; k < textFill.steps.size(); ++k) {
+            textFill.steps[k].matte = painted.fillSteps.at(k).matte;
+            textFill.steps[k].above = painted.fillSteps.at(k).above;
+        }
+        textFill.box = painted.fillBox;
+        textFill.baseSize = painted.painter->size();
+        layer.textFill = std::move(textFill);
+    }
+    if (painted.glyphIndex && painted.painter)
+        layer.glyphs = {painted.glyphIndex, {float(painted.glyphCounts.glyphs), float(painted.glyphCounts.words),
+                                             float(painted.glyphCounts.lines)}};
     return painted.rect;
 #else
     Q_UNUSED(layer); Q_UNUSED(style); Q_UNUSED(text); Q_UNUSED(layoutRect); Q_UNUSED(renderScale);
-    Q_UNUSED(activeWordIndex); Q_UNUSED(windowStartUs); Q_UNUSED(windowDurationUs); Q_UNUSED(timelineUs);
+    Q_UNUSED(words); Q_UNUSED(marks); Q_UNUSED(windowStartUs); Q_UNUSED(windowDurationUs); Q_UNUSED(timelineUs); Q_UNUSED(fillRead); Q_UNUSED(glyphIndex);
+    Q_UNUSED(setOut); Q_UNUSED(paddingInsideBounds);
     static bool warned = false;
     if (!warned) {
         warned = true;
@@ -1548,7 +1855,7 @@ QRectF fillTextLayer(GpuLayer &layer, const drift::TextStyle &style, const QStri
 
 // Whole-block motion (opacity, offset, scale, rotation, blur) rides on the GPU layer, never on
 // the pixels, so the painter's image stays the same size for every frame.
-void applyTextBlockMotion(GpuLayer &layer, const drift::textanim::BlockProps &block, QRectF *destRect,
+void applyTextBlockMotion(QList<drift::Effect> &effects, const drift::textanim::BlockProps &block, QRectF *destRect,
                           double *opacity, double *rotation)
 {
     destRect->translate(block.dx, block.dy);
@@ -1563,7 +1870,7 @@ void applyTextBlockMotion(GpuLayer &layer, const drift::textanim::BlockProps &bl
         drift::Effect blur;
         blur.catalogId = QStringLiteral("builtin.effects.gaussian_blur");
         blur.parameters.insert(QStringLiteral("u_blurRadius"), block.blurPx);
-        layer.effects.append(blur);
+        effects.append(blur);
     }
 }
 
@@ -1600,17 +1907,275 @@ void rasterAtDrawnSize(GpuLayer &layer, const QSize &canvas)
         return;
     double k = std::exp2(std::round(4.0 * std::log2(wanted)) / 4.0);
     k = qMin(k, qMin(double(canvas.width()) / base.width(), double(canvas.height()) / base.height()));
-    if (k > 1.0)
+    if (k > 1.0) {
         layer.vector = drift::skia::scaledPainter(layer.vector, k);
+        for (GpuTextFillStep &step : layer.textFill.steps) {
+            step.matte = drift::skia::scaledPainter(step.matte, k);
+            if (step.above)
+                step.above = drift::skia::scaledPainter(step.above, k);
+        }
+    }
 }
 #endif
 
+QMutex g_solidReasonMutex;
+QHash<QString, QString> g_solidReasons;
+std::function<void(const QString &)> g_solidReasonListener;
+
+// Why a clip's solid text is drawn flat this frame, or nothing when it is not. Written only when it
+// changes, so a steady frame takes the lock and compares.
+void noteSolidFallback(const QString &clipId, const QString &reason)
+{
+    std::function<void(const QString &)> listener;
+    {
+        QMutexLocker lock(&g_solidReasonMutex);
+        const auto it = g_solidReasons.find(clipId);
+        if (reason.isEmpty()) {
+            if (it == g_solidReasons.end())
+                return;
+            g_solidReasons.erase(it);
+        } else if (it == g_solidReasons.end() || *it != reason) {
+            g_solidReasons.insert(clipId, reason);
+        } else {
+            return;
+        }
+        listener = g_solidReasonListener;
+    }
+    if (listener)
+        listener(clipId);
+}
+
+// What places a layer besides its own clip, for re-evaluating it at another instant inside its
+// motion blur shutter: the transform layers over its track and the scene camera, as
+// buildGpuScene's applyParent and applyCamera stamp them at the frame itself.
+struct SceneMotionContext
+{
+    const drift::Project *project = nullptr;
+    int trackIndex = -1;
+    double renderScale = 1.0;
+    QSize canvas;
+    bool hasParents = false;
+    bool ignoreCamera = false; // the clip's own switch
+    drift::TimeUs frameDurationUs = 0;
+    bool proceduralBlur = true; // off in live playback and while scrubbing
+    bool deferEnvironmentMaps = false;
+};
+
+void applySceneAt(const SceneMotionContext &ctx, drift::TimeUs timelineUs, GpuMotionSample *sample,
+                  drift::TransformParent *parentOut = nullptr)
+{
+    if (ctx.hasParents) {
+        const QList<drift::TransformParent> parents =
+            drift::transformParentsAt(*ctx.project, timelineUs, ctx.renderScale);
+        if (ctx.trackIndex >= 0 && ctx.trackIndex < parents.size()) {
+            const drift::TransformParent &parent = parents.at(ctx.trackIndex);
+            sample->opacity *= parent.opacity;
+            sample->parent = parent.matrix;
+            sample->hasParent = parent.hasParent;
+            if (parentOut)
+                *parentOut = parent;
+        }
+    }
+    const QSizeF canvas(ctx.canvas);
+    drift::SceneCamera3d camera = drift::defaultSceneCamera(canvas);
+    const drift::Clip *cameraClip = drift::cameraClipAt(ctx.project->tracks(), timelineUs);
+    if (cameraClip) {
+        camera = drift::sceneCameraFromClip(*cameraClip, timelineUs, ctx.renderScale,
+                                            QSizeF(ctx.project->width(), ctx.project->height()));
+    }
+    sample->viewProj = drift::cameraViewProjection(camera, canvas);
+    sample->viewActive = cameraClip != nullptr && !ctx.ignoreCamera;
+}
+
+// The sub-frame poses a clip's transform motion blur draws it at, or null when it hardly moves
+// across the shutter. `poseAt` places the layer at a timeline instant.
+template <typename PoseAt>
+std::shared_ptr<const GpuMotionPath> motionPathFor(const drift::Clip &clip, drift::TimeUs timelineUs,
+                                                   const SceneMotionContext &ctx, const PoseAt &poseAt)
+{
+    const double shutterUs = qBound(0.0, clip.motionBlur.shutterAngle, 360.0) / 360.0 * double(ctx.frameDurationUs);
+    const drift::TimeUs first = clip.timelineStart;
+    const drift::TimeUs last = qMax(first, clip.timelineStart + clip.timelineDuration - 1);
+    // Centred on the frame. Clamped to the clip, so its first and last frames blur one-sided rather
+    // than reading keyframes from before it starts or after it ends.
+    const auto timeAt = [&](double u) {
+        return qBound(first, timelineUs + drift::TimeUs(std::llround(shutterUs * (u - 0.5))), last);
+    };
+
+    // The longest path any corner travels across the shutter. Measured in project px, so a preview
+    // at reduced resolution takes as many samples as the export does.
+    constexpr int kProbes = 5;
+    std::array<std::array<QPointF, 4>, kProbes> probes;
+    std::array<bool, kProbes> placed{};
+    for (int i = 0; i < kProbes; ++i)
+        placed[size_t(i)] = layerCanvasQuad(poseAt(timeAt(double(i) / (kProbes - 1))), QSizeF(), ctx.canvas,
+                                            &probes[size_t(i)]);
+    double longest = 0.0;
+    for (size_t corner = 0; corner < 4; ++corner) {
+        double length = 0.0;
+        for (size_t i = 1; i < size_t(kProbes); ++i) {
+            if (placed[i - 1] && placed[i])
+                length += QLineF(probes[i - 1][corner], probes[i][corner]).length();
+        }
+        longest = qMax(longest, length);
+    }
+    longest /= ctx.renderScale;
+    // Under half a pixel the blur cannot show. Leaving the path off also keeps a still clip's
+    // pixels exactly what they are with the blur switched off.
+    if (longest < 0.5)
+        return nullptr;
+
+    double spacingPx = 1.0;
+    int cap = 24;
+    if (clip.motionBlur.quality == drift::MotionBlurQuality::Low) {
+        spacingPx = 2.0;
+        cap = 8;
+    } else if (clip.motionBlur.quality == drift::MotionBlurQuality::High) {
+        spacingPx = 0.5;
+        cap = GpuMotionPath::kMaxSamples;
+    }
+    const int count = qBound(2, int(std::ceil(longest / spacingPx)), cap);
+    auto path = std::make_shared<GpuMotionPath>();
+    for (int i = 0; i < count; ++i)
+        path->samples[size_t(i)] = poseAt(timeAt((i + 0.5) / count));
+    path->count = count;
+    return path;
+}
+
+// What a procedural clip's script and scene are built from at a timeline instant, where `placement`
+// puts it.
+drift::procedural3d::BuildInput proceduralInputAt(const drift::Project &project, const drift::Clip &clip,
+                                                  drift::TimeUs timelineUs, const drift::ClipPlacement &placement,
+                                                  double renderScale, int projectFps)
+{
+    // The script runs in project px whatever the render scale; only the draw matrix scales it.
+    const QSizeF projectSize(project.width(), project.height());
+    const drift::TimeUs clipTimeUs = timelineUs - clip.timelineStart;
+    const QRectF &rect = placement.rect;
+    drift::procedural3d::BuildInput input;
+    input.clipId = clip.id;
+    input.source = clip.procedural.isAnimated() ? clip.procedural.resolvedAt(clipTimeUs) : clip.procedural;
+    input.sourceTimeUs = clip.timelineToSourceUs(timelineUs);
+    input.frameRate = projectFps > 0 ? projectFps : 30;
+    input.projectSize = projectSize;
+    input.renderScale = renderScale;
+    input.camera = drift::defaultSceneCamera(projectSize);
+    if (const drift::Clip *cameraClip = drift::cameraClipAt(project.tracks(), timelineUs))
+        input.camera = drift::sceneCameraFromClip(*cameraClip, timelineUs, 1.0, projectSize);
+    input.projectRect = QRectF(rect.x() / renderScale, rect.y() / renderScale, rect.width() / renderScale,
+                               rect.height() / renderScale);
+    input.rotation = placement.rotation;
+    input.projectPose = drift::clipPoseAt(clip, clipTimeUs, 1.0, project.height());
+    input.renderPose = drift::clipPoseAt(clip, clipTimeUs, renderScale, project.height());
+    input.exporting = t_exporting;
+    input.projectId = project.id();
+    return input;
+}
+
+// Where the transform layers put the world of a model or procedural clip.
+QMatrix4x4 solidParentWorld(bool parent3d, const QMatrix4x4 &parentWorld, bool hasParent, const QTransform &parent)
+{
+    if (parent3d)
+        return parentWorld;
+    return hasParent ? drift::worldParentFromAffine(parent, {}) : QMatrix4x4();
+}
+
+QMatrix4x4 solidParentWorld(const GpuLayer &layer)
+{
+    return solidParentWorld(layer.parent3d, layer.parentWorld, layer.hasParent, layer.parent);
+}
+
+// Lights `layer`, whose v_world `toLights` maps into the lights' space, and notes the shadow it throws.
+void stampSceneLights(GpuLayer &layer, const std::shared_ptr<drift::SceneLights> &lights, const QMatrix4x4 &toLights)
+{
+    layer.sceneLights = lights;
+    layer.toLights = toLights;
+    if (layer.castsShadow && layer.opacity >= drift::kMinCasterOpacity) {
+        const std::array<float, 3> audio =
+            layer.globalAudio
+                ? std::array<float, 3>{layer.globalAudio->level, layer.globalAudio->bass, layer.globalAudio->beat}
+                : std::array<float, 3>{};
+        lights->casters.push_back({layer.model3d, layer.procedural, toLights, audio});
+    }
+}
+
+// The sub-frame scenes a procedural clip's motion blur averages, or null when none of them differs
+// from the frame's own, which `layer` already holds. Evaluated after it, so a script that fails has
+// done so once and never gets here.
+std::shared_ptr<const std::vector<GpuProceduralSample>> proceduralMotionFor(
+    const drift::Project &project, const drift::Clip &clip, drift::TimeUs timelineUs, const GpuLayer &layer,
+    const SceneMotionContext &ctx, int projectFps)
+{
+    const int count = clip.motionBlur.quality == drift::MotionBlurQuality::Low    ? 4
+                      : clip.motionBlur.quality == drift::MotionBlurQuality::High ? 16
+                                                                                  : 8;
+    const double shutterUs = qMin(clip.motionBlur.shutterAngle, 360.0) / 360.0 * double(ctx.frameDurationUs);
+    // Clamped to the clip as in motionPathFor, but a transition also shows a clip past its ends.
+    const drift::TimeUs first = qMin(clip.timelineStart, timelineUs);
+    const drift::TimeUs last = qMax(clip.timelineStart + clip.timelineDuration - 1, timelineUs);
+
+    SceneMotionContext scene = ctx;
+    scene.ignoreCamera = clip.ignoreCamera || layer.procedural->ownCamera();
+    const auto placedAt = [&](drift::TimeUs t, const drift::ClipPlacement &placement) {
+        GpuProceduralSample sample;
+        // Its whole picture is what the clip's in and out animation moves.
+        sample.pose.rect = QRectF(QPointF(0, 0), QSizeF(ctx.canvas));
+        applyClipBodyAnimation(clip, t, placement.rect.width(), placement.rect.height(), &sample.pose.rect,
+                               &sample.pose.rotation);
+        drift::TransformParent parent;
+        applySceneAt(scene, t, &sample.pose, &parent);
+        sample.parent3d = parent.in3d;
+        sample.parentWorld = parent.world;
+        sample.parentEyeView = parent.eyeView;
+        sample.toLights = drift::drawToLights(solidParentWorld(sample.parent3d, sample.parentWorld,
+                                                               sample.pose.hasParent, sample.pose.parent),
+                                              ctx.renderScale, true);
+        return sample;
+    };
+    const auto placementAt = [&](drift::TimeUs t) {
+        return placementForClip(clip, t, project.width(), project.height(), ctx.renderScale);
+    };
+    const auto samePlace = [](const GpuProceduralSample &a, const GpuProceduralSample &b) {
+        return a.pose.rect == b.pose.rect && a.pose.rotation == b.pose.rotation
+               && a.pose.hasParent == b.pose.hasParent && a.pose.parent == b.pose.parent
+               && a.pose.viewActive == b.pose.viewActive
+               && (!a.pose.viewActive || a.pose.viewProj == b.pose.viewProj) && a.parent3d == b.parent3d
+               && a.parentWorld == b.parentWorld && a.parentEyeView == b.parentEyeView;
+    };
+
+    const GpuProceduralSample centre = placedAt(timelineUs, placementAt(timelineUs));
+    auto samples = std::make_shared<std::vector<GpuProceduralSample>>();
+    samples->reserve(size_t(count));
+    bool moves = false;
+    for (int i = 0; i < count; ++i) {
+        const double u = (i + 0.5) / count - 0.5;
+        const drift::TimeUs t = qBound(first, timelineUs + drift::TimeUs(std::llround(shutterUs * u)), last);
+        const drift::ClipPlacement placement = placementAt(t);
+        GpuProceduralSample sample = placedAt(t, placement);
+        if (placement.rect.width() > 0.5 && placement.rect.height() > 0.5) {
+            drift::procedural3d::BuildInput input =
+                proceduralInputAt(project, clip, t, placement, ctx.renderScale, projectFps);
+            input.frameTimeUs = layer.procedural->sourceTimeUs;
+            sample.request = drift::procedural3d::makeProceduralRequest(input);
+            // A script that fails here would only fail, or time out, again for the rest. The frame
+            // itself is good, so it is shown sharp.
+            if (!sample.request)
+                return nullptr;
+        }
+        moves = moves || !sample.request || !samePlace(sample, centre)
+                || !drift::procedural3d::sameDrawing(*sample.request, *layer.procedural);
+        samples->push_back(std::move(sample));
+    }
+    return moves ? samples : nullptr;
+}
+
+// `motion` is null where the layer takes no motion blur: the 3D view, a track input.
 GpuLayer buildGpuLayer(const drift::Project &project, const drift::Clip &clip,
                        drift::TimeUs timelineUs, int projectWidth,
                        int projectHeight, double renderScale, int canvasWidth, int canvasHeight,
                        int projectFps, const QList<drift::Effect> &laneEffects = {},
                        const QList<drift::LaneMask> &laneMasks = {},
-                       bool editingText = false)
+                       bool editingText = false, const SceneMotionContext *motion = nullptr)
 {
     GpuLayer layer;
 
@@ -1628,11 +2193,22 @@ GpuLayer buildGpuLayer(const drift::Project &project, const drift::Clip &clip,
     const double contentRenderScale = renderScale * contentScaleForClip(clip, timelineUs);
 
     const int layoutW = qMax(1, qRound(w));
-    const int layoutH = qMax(1, qRound(h));
-
-    const QRectF layoutRect(x, y, w, h);
+    QRectF layoutRect(x, y, w, h);
     QRectF destRect = layoutRect;
     double opacity = opacityForClip(clip, timelineUs);
+    // For the motion blur's sub-frame poses: the destination before any whole-block or body motion,
+    // and what a text block's own motion is evaluated from. The poses reuse this frame's layout.
+    QRectF restRect;
+    struct TextBlockSource
+    {
+        drift::TextStyle style;
+        std::shared_ptr<const drift::text::FragmentSet> set;
+        QRectF layoutRect;
+        TextWords words;
+        drift::TimeUs windowStartUs = 0;
+        drift::TimeUs windowDurationUs = 0;
+        bool scrolls = false;
+    } blockSource;
 
     // Keyframed style scalars are baked for this instant; the renderers only see numbers.
     drift::Clip resolvedText;
@@ -1644,6 +2220,87 @@ GpuLayer buildGpuLayer(const drift::Project &project, const drift::Clip &clip,
         textClip = &resolvedText;
     }
 
+    QString renderedText;
+    QRectF textBoundsRect = layoutRect;
+    if (clip.type == drift::ClipType::Text) {
+        const bool scripted = !clip.textScript.isEmpty() && !editingText;
+        renderedText = scripted ? drift::scriptedTextAt(project, clip, timelineUs).text
+            : (editingText || !clip.textContent.isEmpty() ? clip.textContent : clip.name);
+        layoutRect = textBoxRect(clip, textClip->textStyle, renderedText, layoutRect, rotation, contentRenderScale);
+        textBoundsRect = layoutRect;
+        destRect = layoutRect;
+        layoutRect = drift::text::textContentRect(layoutRect, textClip->textStyle,
+                                                 clip.textPaddingInsideBounds, contentRenderScale);
+    }
+    const int layoutH = qMax(1, qRound(destRect.height()));
+
+    const TextFillRead textFill{&project, clip.id, canvasWidth, canvasHeight, clip.timelineStart};
+    bool wantsGlyphIndex = false;
+    QList<GpuShaderAnim> textShaderAnims;
+    if (clip.type == drift::ClipType::Text || clip.type == drift::ClipType::Subtitle)
+        wantsGlyphIndex = textSlotsWantGlyphIndex(textClip->textStyle.animation);
+    for (const drift::Effect &effect : clip.effects) {
+        const EffectPresetEntry *def = effect.enabled && !effect.catalogId.isEmpty() ? effectDefForId(effect.catalogId) : nullptr;
+        wantsGlyphIndex = wantsGlyphIndex || (def && def->needsGlyphIndex);
+    }
+    // Extruded text goes through the model renderer in place of the painter, into a canvas-sized layer
+    // like a model clip. False, with the layer untouched, when the style is flat or the block cannot
+    // be extruded; the caller then paints it flat.
+    bool solidText = false;
+#ifdef DRIFT_WITH_SKIA
+    const auto trySolidText = [&](const drift::TextStyle &style, const QString &text, const QRectF &rect,
+                                  const TextWords &words, const QList<drift::text::WordMark> &marks,
+                                  drift::TimeUs windowStartUs, drift::TimeUs windowDurationUs, bool scrolls) {
+        if (!style.solid3d.enabled || editingText) {
+            noteSolidFallback(clip.id, {});
+            return false;
+        }
+        drift::skia::TextPaintRequest request;
+        if (!makeTextRequest(request, style, text, rect, contentRenderScale, words, marks, windowStartUs,
+                             windowDurationUs, timelineUs, projectFps, false, false, renderScale, rotation))
+            return false;
+        drift::textanim::BlockProps block = request.frame.block;
+        if (scrolls && style.scroll != drift::TextScroll::None) {
+            const double bleed = drift::text::bleedFor(style) * contentRenderScale;
+            const QPointF scroll = drift::textScrollOffset(
+                style, rect.adjusted(-bleed, -bleed, bleed, bleed),
+                QSizeF(projectWidth * renderScale, projectHeight * renderScale), clipTimeUs, clip.timelineDuration);
+            block.dx += scroll.x();
+            block.dy += scroll.y();
+        }
+        QList<drift::Effect> blur;
+        QRectF moved = rect;
+        double turn = rotation;
+        double blockOpacity = opacity;
+        applyTextBlockMotion(blur, block, &moved, &blockOpacity, &turn);
+        applyClipBodyAnimation(clip, timelineUs, w, h, &moved, &turn);
+        QRectF placed = rect;
+        placed.moveCenter(moved.center());
+        QString why;
+        const auto solid = drift::text::makeSolidTextRequest(
+            request, placed, turn, moved.width() / rect.width(), drift::clipPoseAt(clip, clipTimeUs, renderScale, projectHeight),
+            QSizeF(canvasWidth, canvasHeight), &why);
+        noteSolidFallback(clip.id, why);
+        if (!solid)
+            return false;
+        layer.model3d = solid;
+        layer.effects = resolvedClipEffects(clip, clipTimeUs);
+        // The glyph index is a painter raster; an effect that reads it has nothing to read here.
+        layer.effects.removeIf([](const drift::Effect &effect) {
+            const EffectPresetEntry *def =
+                effect.enabled && !effect.catalogId.isEmpty() ? effectDefForId(effect.catalogId) : nullptr;
+            return def && def->needsGlyphIndex;
+        });
+        layer.effects.append(blur);
+        opacity = blockOpacity;
+        destRect = QRectF(0, 0, canvasWidth, canvasHeight);
+        rotation = 0.0;
+        layer.screenSpace = true;
+        solidText = true;
+        return true;
+    };
+#endif
+
     if (clip.type == drift::ClipType::Text) {
         // The painter's image carries a bleed margin for the strokes, shadows, box and the
         // animation envelope, so its destination rect is wider than the layout rect.
@@ -1651,45 +2308,118 @@ GpuLayer buildGpuLayer(const drift::Project &project, const drift::Clip &clip,
         // Being edited, the text is what the editor holds, empty or not: the clip name is only
         // the stand-in for a clip that has never had text.
         // A script replaces the text outright; one that fails shows nothing, and the inspector says why.
-        const bool scripted = !clip.textScript.isEmpty() && !editingText;
-        const QString shown = scripted ? drift::scriptedTextAt(project, clip, timelineUs).text
-                                       : (editingText || !clip.textContent.isEmpty() ? clip.textContent : clip.name);
-        QRectF rasterRect =
-            fillTextLayer(layer, textClip->textStyle, shown, layoutRect,
-                          contentRenderScale, karaokeWordIndex(clip, timelineUs), clip.timelineStart,
-                          clip.timelineDuration, timelineUs, projectFps, &block, editingText);
+        const QString &shown = renderedText;
+        const TextWords textWords = textWordsFor(clip, textClip->textStyle, timelineUs);
+        const QList<drift::text::WordMark> marks = drift::text::wordMarksFromRoles(clip.textWordRoles);
+        QRectF rasterRect = layoutRect;
+#ifdef DRIFT_WITH_SKIA
+        trySolidText(textClip->textStyle, shown, layoutRect, textWords, marks, clip.timelineStart,
+                     clip.timelineDuration, true);
+#endif
+        if (!solidText) {
+            rasterRect = fillTextLayer(layer, textClip->textStyle, shown, layoutRect, contentRenderScale, textWords,
+                                       marks, clip.timelineStart, clip.timelineDuration, timelineUs, projectFps,
+                                       &block, editingText, &textFill, wantsGlyphIndex, renderScale, rotation,
+                                       &blockSource.set, clip.textPaddingInsideBounds);
+        }
         if (editingText && !layer.hasPixels()) {
             // Empty or blank text paints nothing, but the layer must exist for the caret's.
             layer.vector = std::make_shared<BlankPainter>(QSize(layoutW, layoutH));
             rasterRect = layoutRect;
         }
-        layer.effects = resolvedClipEffects(clip, clipTimeUs);
-        destRect = rasterRect;
-        if (!editingText && layer.hasPixels() && textClip->textStyle.scroll != drift::TextScroll::None) {
+        if (!solidText) {
+            // The GPU layer rotates around destRect.center(); when asymmetric padding or ink
+            // alignment shifts the content rect off textBoundsRect.center(), rotate that offset so
+            // the layer still pivots about the clip bounds like the overlay and inline editor.
+            const QPointF offset = rasterRect.center() - textBoundsRect.center();
+            if (!qFuzzyIsNull(rotation) && (!qFuzzyIsNull(offset.x()) || !qFuzzyIsNull(offset.y()))) {
+                const double rad = qDegreesToRadians(rotation);
+                const double c = std::cos(rad);
+                const double s = std::sin(rad);
+                rasterRect.translate(offset.x() * c - offset.y() * s - offset.x(),
+                                     offset.x() * s + offset.y() * c - offset.y());
+            }
+            layer.effects = resolvedClipEffects(clip, clipTimeUs);
+            destRect = rasterRect;
+            appendTextShaderAnims(textShaderAnims, textClip->textStyle.animation, clip.timelineStart,
+                                  clip.timelineDuration, timelineUs, clipTimeUs);
+        }
+        if (!solidText && !editingText && layer.hasPixels()
+            && textClip->textStyle.scroll != drift::TextScroll::None) {
             const QPointF scroll = drift::textScrollOffset(
                 textClip->textStyle, rasterRect, QSizeF(projectWidth * renderScale, projectHeight * renderScale),
                 clipTimeUs, clip.timelineDuration);
             block.dx += scroll.x();
             block.dy += scroll.y();
         }
-        applyTextBlockMotion(layer, block, &destRect, &opacity, &rotation);
+        if (!solidText) {
+            restRect = destRect;
+            blockSource.style = textClip->textStyle;
+            blockSource.layoutRect = layoutRect;
+            blockSource.words = textWords;
+            blockSource.windowStartUs = clip.timelineStart;
+            blockSource.windowDurationUs = clip.timelineDuration;
+            blockSource.scrolls = !editingText && layer.hasPixels()
+                                  && textClip->textStyle.scroll != drift::TextScroll::None;
+            applyTextBlockMotion(layer.effects, block, &destRect, &opacity, &rotation);
+        }
     } else if (clip.type == drift::ClipType::Subtitle) {
         const drift::TimeUs localUs = timelineUs - clip.timelineStart;
-        const drift::SubtitleCue *cue = activeSubtitleCueAt(clip.subtitleCues, localUs);
+        const drift::SubtitleCue *cue = nullptr;
+        drift::TextStyle cueStyle = textClip->textStyle;
+        QRectF cueRect = layoutRect;
+        drift::TimeUs windowStartUs = 0;
+        drift::TimeUs windowEndUs = 0;
+        std::shared_ptr<const QList<drift::CaptionPage>> pages;
+        if (drift::captionIsPlain(textClip->textStyle, clip.subtitleCues)) {
+            cue = activeSubtitleCueAt(clip.subtitleCues, localUs);
+            if (cue) {
+                windowStartUs = cue->startUs;
+                windowEndUs = cue->endUs;
+            }
+        } else {
+            pages = drift::captionPagesForClip(textClip->textStyle, clip.subtitleCues);
+            if (const drift::CaptionPage *page = drift::captionPageAt(*pages, localUs)) {
+                cue = &page->cue;
+                windowStartUs = page->windowStartUs;
+                windowEndUs = page->windowEndUs;
+                cueStyle = drift::captionCueStyle(textClip->textStyle, page->cue);
+                if (cueStyle.caption.positionY >= 0.0) {
+                    cueStyle.valign = drift::TextVAlign::Middle;
+                    cueRect.moveCenter(QPointF(cueRect.center().x(), cueStyle.caption.positionY * projectHeight * renderScale));
+                }
+            }
+        }
         if (!cue || cue->text.trimmed().isEmpty())
             return layer;
 
         // Each cue animates in and out on its own window, so cues play one after another.
         drift::textanim::BlockProps block;
-        const QRectF rasterRect =
-            fillTextLayer(layer, textClip->textStyle, cue->text, layoutRect, contentRenderScale,
-                          karaokeWordIndex(clip, *cue, localUs), clip.timelineStart + cue->startUs,
-                          cue->endUs - cue->startUs, timelineUs, projectFps, &block);
-        if (!layer.hasPixels())
-            return layer;
-        layer.effects = resolvedClipEffects(clip, clipTimeUs);
-        destRect = rasterRect;
-        applyTextBlockMotion(layer, block, &destRect, &opacity, &rotation);
+        const TextWords cueWords = textWordsFor(cueStyle, *cue, clip.timelineStart, localUs);
+        const QList<drift::text::WordMark> cueMarks = drift::text::wordMarksFromCue(cue->words);
+#ifdef DRIFT_WITH_SKIA
+        trySolidText(cueStyle, cue->text, cueRect, cueWords, cueMarks, clip.timelineStart + windowStartUs,
+                     windowEndUs - windowStartUs, false);
+#endif
+        if (!solidText) {
+            const QRectF rasterRect =
+                fillTextLayer(layer, cueStyle, cue->text, cueRect, contentRenderScale, cueWords, cueMarks,
+                              clip.timelineStart + windowStartUs, windowEndUs - windowStartUs, timelineUs, projectFps,
+                              &block, false, &textFill, wantsGlyphIndex, renderScale, rotation, &blockSource.set);
+            if (!layer.hasPixels())
+                return layer;
+            layer.effects = resolvedClipEffects(clip, clipTimeUs);
+            destRect = rasterRect;
+            appendTextShaderAnims(textShaderAnims, cueStyle.animation, clip.timelineStart + windowStartUs,
+                                  windowEndUs - windowStartUs, timelineUs, clipTimeUs);
+            restRect = destRect;
+            blockSource.style = cueStyle;
+            blockSource.layoutRect = cueRect;
+            blockSource.words = cueWords;
+            blockSource.windowStartUs = clip.timelineStart + windowStartUs;
+            blockSource.windowDurationUs = windowEndUs - windowStartUs;
+            applyTextBlockMotion(layer.effects, block, &destRect, &opacity, &rotation);
+        }
     } else if (clip.type == drift::ClipType::Shape) {
 #ifdef DRIFT_WITH_SKIA
         // The painter's image carries a bleed margin for strokes, shadows and glows, so its
@@ -1769,24 +2499,12 @@ GpuLayer buildGpuLayer(const drift::Project &project, const drift::Clip &clip,
         rotation = 0.0;
         layer.screenSpace = true;
     } else if (clip.type == drift::ClipType::Procedural) {
-        // The script runs in project px whatever the render scale; only the draw matrix scales it.
-        const QSizeF projectSize(projectWidth, projectHeight);
-        drift::procedural3d::BuildInput input;
-        input.clipId = clip.id;
-        input.source = clip.procedural.isAnimated() ? clip.procedural.resolvedAt(clipTimeUs) : clip.procedural;
-        input.sourceTimeUs = clip.timelineToSourceUs(timelineUs);
-        input.frameRate = projectFps > 0 ? projectFps : 30;
-        input.projectSize = projectSize;
-        input.renderScale = renderScale;
-        input.camera = drift::defaultSceneCamera(projectSize);
-        if (const drift::Clip *cameraClip = drift::cameraClipAt(project.tracks(), timelineUs))
-            input.camera = drift::sceneCameraFromClip(*cameraClip, timelineUs, 1.0, projectSize);
-        input.projectRect = QRectF(x / renderScale, y / renderScale, w / renderScale, h / renderScale);
-        input.rotation = rotation;
-        input.projectPose = drift::clipPoseAt(clip, clipTimeUs, 1.0, projectHeight);
-        input.renderPose = drift::clipPoseAt(clip, clipTimeUs, renderScale, projectHeight);
-        input.exporting = t_exporting;
-        layer.procedural = drift::procedural3d::makeProceduralRequest(input);
+        layer.procedural = drift::procedural3d::makeProceduralRequest(
+            proceduralInputAt(project, clip, timelineUs, placement, renderScale, projectFps));
+        if (layer.procedural && motion && motion->proceduralBlur && clip.motionBlur.enabled
+            && clip.motionBlur.shutterAngle > 0.0) {
+            layer.proceduralMotion = proceduralMotionFor(project, clip, timelineUs, layer, *motion, projectFps);
+        }
         layer.effects = resolvedClipEffects(clip, clipTimeUs);
         // Drawn already in place, like a model: world geometry through the shared viewpoint, or flat
         // through the script's own camera. Either way the layer is the whole canvas.
@@ -1797,6 +2515,9 @@ GpuLayer buildGpuLayer(const drift::Project &project, const drift::Clip &clip,
         if (const drift::Project *nested = nestedProject(project, clip)) {
             const NestedScope scope(clip);
             FrameCompositor::RenderOptions nestedOptions;
+            nestedOptions.frameDurationUs = motion ? motion->frameDurationUs : 0;
+            nestedOptions.skipProceduralBlur = !motion || !motion->proceduralBlur;
+            nestedOptions.deferEnvironmentMaps = motion && motion->deferEnvironmentMaps;
             auto scene = std::make_shared<GpuScene>(
                 buildGpuScene(*nested, clip.timelineToSourceUs(timelineUs), canvasWidth,
                               canvasHeight, renderScale, nestedOptions, true));
@@ -1830,12 +2551,29 @@ GpuLayer buildGpuLayer(const drift::Project &project, const drift::Clip &clip,
                                          bound.width(), bound.height());
         }
         layer.effects = clipEffects;
+        layer.effectSize = largestClipRect(clip, projectWidth, projectHeight, renderScale);
     }
 
     if (!layer.hasPixels())
         return layer;
 
-    if (!editingText)
+    // Masks are normalized to the clip's frame, as their handles are, while these layers are rasters
+    // with a bleed around it. Whole-block text motion plays behind the masks; the clip's own animation
+    // carries them along. It moves a model or procedural clip's whole canvas, masks included.
+    const bool drawnInPlace = clip.type == drift::ClipType::Model3d || clip.type == drift::ClipType::Procedural;
+    const bool masksOnClipFrame = !laneMasks.isEmpty()
+                                  && (clip.type == drift::ClipType::Text || clip.type == drift::ClipType::Subtitle
+                                      || clip.type == drift::ClipType::Shape || drawnInPlace);
+    if (masksOnClipFrame) {
+        layer.maskRect = textBoundsRect;
+        layer.maskRotation = placement.rotation;
+        layer.maskSize = QSize(qMax(1, qRound(textBoundsRect.width())), qMax(1, qRound(textBoundsRect.height())));
+        if (!editingText && !drawnInPlace)
+            applyClipBodyAnimation(clip, timelineUs, w, h, &layer.maskRect, &layer.maskRotation);
+    }
+    if (restRect.isNull())
+        restRect = destRect;
+    if (!editingText && !solidText)
         applyClipBodyAnimation(clip, timelineUs, w, h, &destRect, &rotation);
 
     fillGpuLayerMasks(project, layer, clip, laneMasks, timelineUs, canvasWidth, canvasHeight, renderScale,
@@ -1852,7 +2590,7 @@ GpuLayer buildGpuLayer(const drift::Project &project, const drift::Clip &clip,
         layer.depthOcclude = false;
     // The pose of a model or procedural clip is already inside its request: the layer is drawn in
     // place, and a pose on it would tilt the whole canvas-sized quad a second time.
-    if (clip.type != drift::ClipType::Model3d && clip.type != drift::ClipType::Procedural) {
+    if (clip.type != drift::ClipType::Model3d && clip.type != drift::ClipType::Procedural && !solidText) {
         layer.pose3d = drift::clipPoseAt(clip, clipTimeUs, renderScale, projectHeight);
     }
     layer.flipH = placement.flipH;
@@ -1884,6 +2622,84 @@ GpuLayer buildGpuLayer(const drift::Project &project, const drift::Clip &clip,
         shader.progress = *progress;
         shader.timeUs = clipTimeUs;
         layer.shaderAnims.append(shader);
+    }
+    if (solidText) {
+        // Like the effects, these read the painter's glyph index, which extruded text does not have.
+        layer.shaderAnims.removeIf([](const GpuShaderAnim &anim) { return anim.gpu && anim.gpu->needsGlyphIndex; });
+    } else {
+        layer.shaderAnims.append(textShaderAnims);
+    }
+
+    // Transform motion blur re-places the layer through the shutter; its pixels stay this frame's.
+    // A screen-space layer is drawn in place, so it has no placement to vary (a procedural clip has
+    // proceduralMotion instead), and depth occlusion needs the one quad the depth test sees.
+    if (motion && clip.motionBlur.enabled && clip.motionBlur.shutterAngle > 0.0 && !layer.screenSpace
+        && !editingText && !layer.depthOcclude) {
+        const bool posed = clip.type != drift::ClipType::Model3d && clip.type != drift::ClipType::Procedural;
+#ifdef DRIFT_WITH_SKIA
+        const bool blockMoves = blockSource.set && !blockSource.set->frags.isEmpty()
+                                && drift::resolveTextAnimation(blockSource.style.animation).set.isActive();
+#endif
+        SceneMotionContext scene = *motion;
+        scene.ignoreCamera = clip.ignoreCamera;
+        const auto poseAt = [&](drift::TimeUs t) {
+            GpuMotionSample sample;
+            const drift::ClipPlacement at = placementForClip(clip, t, projectWidth, projectHeight, renderScale);
+            // The destination keeps its place relative to the layout box, as the pixels were laid out.
+            const double sx = at.rect.width() / w;
+            const double sy = at.rect.height() / h;
+            sample.rect = QRectF(at.rect.x() + (restRect.x() - x) * sx, at.rect.y() + (restRect.y() - y) * sy,
+                                 restRect.width() * sx, restRect.height() * sy);
+            sample.rotation = at.rotation;
+            sample.opacity = opacityForClip(clip, t);
+            drift::textanim::BlockProps block;
+#ifdef DRIFT_WITH_SKIA
+            // The block's motion from the fragments laid out for this frame: re-laying the text out
+            // per sample would cost a shaping pass each, for glyphs that do not change.
+            if (blockMoves) {
+                const drift::TextStyle &style = blockSource.style;
+                const drift::ResolvedTextAnimation anim = drift::resolveTextAnimation(style.animation);
+                const drift::textanim::EvalContext ctx = drift::text::evalContextFor(
+                    style, blockSource.layoutRect, contentRenderScale, blockSource.windowStartUs,
+                    blockSource.windowDurationUs, t, blockSource.words.active, blockSource.words.timing);
+                const int paintActive =
+                    style.accent.rule == drift::WordAccentRule::Karaoke ? blockSource.words.active : -1;
+                drift::textanim::Bounds envelope;
+                block = drift::text::evaluateTextFrame(style, anim.set, anim.resolved, *blockSource.set, ctx,
+                                                       paintActive, &envelope)
+                            .block;
+            }
+#endif
+            if (blockSource.scrolls) {
+                const QPointF scroll = drift::textScrollOffset(
+                    blockSource.style, restRect, QSizeF(projectWidth * renderScale, projectHeight * renderScale),
+                    t - clip.timelineStart, clip.timelineDuration);
+                block.dx += scroll.x();
+                block.dy += scroll.y();
+            }
+            sample.rect.translate(block.dx, block.dy);
+            if (!qFuzzyCompare(block.scale, 1.0)) {
+                const QPointF centre = sample.rect.center();
+                sample.rect.setSize(sample.rect.size() * block.scale);
+                sample.rect.moveCenter(centre);
+            }
+            sample.opacity *= block.opacity;
+            sample.rotation += block.rotation;
+            if (masksOnClipFrame) {
+                sample.maskRect = QRectF(at.rect.x() + (textBoundsRect.x() - x) * sx,
+                                         at.rect.y() + (textBoundsRect.y() - y) * sy,
+                                         textBoundsRect.width() * sx, textBoundsRect.height() * sy);
+                sample.maskRotation = at.rotation;
+                applyClipBodyAnimation(clip, t, at.rect.width(), at.rect.height(), &sample.maskRect,
+                                       &sample.maskRotation);
+            }
+            applyClipBodyAnimation(clip, t, at.rect.width(), at.rect.height(), &sample.rect, &sample.rotation);
+            if (posed)
+                sample.pose3d = drift::clipPoseAt(clip, t - clip.timelineStart, renderScale, projectHeight);
+            applySceneAt(scene, t, &sample);
+            return sample;
+        };
+        layer.motion = motionPathFor(clip, timelineUs, *motion, poseAt);
     }
     layer.valid = true;
     return layer;
@@ -1947,13 +2763,17 @@ void appendTextEditDecor(GpuScene &scene, const GpuItem &textItem, const drift::
 // else in the composite stays on that card.
 //
 // A model stays baked when something laid out on the composite's card would have to follow it:
-// masks on the composite, a tilted transform layer over either, a nested adjustment above it, or
+// masks on the composite, a tilted transform layer over the model, a nested adjustment above it, or
 // a depth occluder indexed into the nested scene.
-void liftNestedModels(GpuScene &scene, int compositeIndex, const QSizeF &canvas)
+//
+// A lifted model keeps the lights of its own sequence, whose space it was stamped for. Without any
+// there, it is lit by `lights`, the outer scene's, and throws its shadow into that.
+void liftNestedModels(GpuScene &scene, int compositeIndex, const QSizeF &canvas,
+                      const std::shared_ptr<drift::SceneLights> &lights, double renderScale)
 {
     GpuItem &composite = scene.items[compositeIndex];
     const GpuLayer &host = composite.layer;
-    if (!host.nested || !host.masks.isEmpty() || (host.hasParent && !host.parent.isAffine()))
+    if (!host.nested || !host.masks.isEmpty())
         return;
 
     // Nested world (canvas px from the top-left) -> the composite's unit quad -> outer world. Depth
@@ -2002,10 +2822,17 @@ void liftNestedModels(GpuScene &scene, int compositeIndex, const QSizeF &canvas)
         layer.liftWorld = hostWorld * nestedParent * layer.liftWorld;
         layer.parent = host.parent;
         layer.hasParent = host.hasParent;
+        layer.parent3d = host.parent3d;
+        layer.parentWorld = host.parentWorld;
+        layer.parentEyeView = host.parentEyeView;
         layer.viewProj = host.viewProj;
         layer.viewActive = host.viewActive;
         layer.layoutCanvas = host.layoutCanvas;
         layer.opacity *= host.opacity;
+        if (lights && !layer.sceneLights && layer.sceneLighting != drift::SceneLighting::Off) {
+            stampSceneLights(layer, lights,
+                             drift::drawToLights(solidParentWorld(layer) * layer.liftWorld, renderScale, false));
+        }
         if (item.blend == drift::BlendMode::Normal)
             item.blend = composite.blend;
         layer.depthOcclude = layer.depthOcclude && item.blend == drift::BlendMode::Normal;
@@ -2047,13 +2874,13 @@ GpuScene buildGpuScene(const drift::Project &project, drift::TimeUs timelineUs, 
         // the camera sees behind everything, so it has no place here.
         scene.backgroundColor = QColor(0x30, 0x30, 0x33);
     } else if (bg.kind == drift::BackgroundKind::Blur) {
-        scene.backgroundColor = Qt::black;
+        // The blur is made from the already-composited foreground after this scene is drawn, so
+        // the canvas stays transparent while items are blended exactly as a transparent project.
+        scene.backgroundColor = QColor(0, 0, 0, 0);
         scene.backgroundBlur = true;
         scene.blurStrengthPx = bg.blurStrength;
+        scene.blurScalePercent = bg.blurScalePercent;
         scene.blurReferenceSize = QSize(projectWidth, projectHeight);
-        // The bottommost visual frame, decoded once — the CPU path decoded it a
-        // second time here, effects and all.
-        scene.blurSource = bottommostVisualFrame(project, timelineUs, width, height);
     } else if (bg.kind == drift::BackgroundKind::Transparent) {
         scene.backgroundColor = QColor(0, 0, 0, 0);
     } else {
@@ -2073,6 +2900,9 @@ GpuScene buildGpuScene(const drift::Project &project, drift::TimeUs timelineUs, 
         layer.opacity *= parent.opacity;
         layer.parent = parent.matrix;
         layer.hasParent = parent.hasParent;
+        layer.parent3d = parent.in3d;
+        layer.parentWorld = parent.world;
+        layer.parentEyeView = parent.eyeView;
     };
 
     // The scene camera: one viewpoint for every clip on this timeline at this instant. Resolved
@@ -2081,11 +2911,41 @@ GpuScene buildGpuScene(const drift::Project &project, drift::TimeUs timelineUs, 
     // has, which is what makes a project without a camera render identically.
     drift::SceneCamera3d sceneCamera = drift::defaultSceneCamera(QSizeF(width, height));
     bool sceneCameraActive = false;
+    // Its lens, at this render scale like the camera: stamped onto the layers it moves once the scene
+    // is built, see fillLens.
+    drift::SceneLens sceneLens;
     if (const drift::Clip *cameraClip = drift::cameraClipAt(project.tracks(), timelineUs)) {
         sceneCamera = drift::sceneCameraFromClip(*cameraClip, timelineUs, renderScale,
                                                  QSizeF(projectWidth, projectHeight));
+        sceneLens = drift::lensFromClip(*cameraClip, timelineUs, renderScale, QSizeF(projectWidth, projectHeight));
         sceneCameraActive = true;
     }
+    // The scene's lights, resolved once per frame like the camera. Null without a light that is on,
+    // and then nothing below touches a layer beyond noting its settings.
+    const std::shared_ptr<drift::SceneLights> sceneLights = drift::sceneLightsAt(
+        project.tracks(), timelineUs, QSizeF(projectWidth, projectHeight), parents, renderScale);
+    if (sceneLights && sceneLights->environment.rig == drift::EnvironmentRig::File) {
+        drift::EnvironmentMaps &maps = drift::EnvironmentMaps::shared();
+        drift::SceneEnvironment &environment = sceneLights->environment;
+        environment.map = options.deferEnvironmentMaps ? maps.loadLater(environment.file) : maps.load(environment.file);
+    }
+    // Runs after applyParent. A script with its own camera is a picture, not part of the world.
+    const auto applyLights = [&](GpuLayer &layer, const drift::Clip &clip, bool casts) {
+        if (!layer.model3d && (!layer.procedural || layer.procedural->ownCamera()))
+            return;
+        layer.sceneLighting = clip.sceneLighting;
+        // A 3D scene tones its own light in scene:output.
+        if (layer.model3d) {
+            layer.sceneToneMap = clip.sceneToneMap;
+            layer.sceneExposure = float(clip.sceneExposure);
+        }
+        // Splats write no depth, so they have nothing to cast with.
+        layer.castsShadow = casts && clip.castShadow && !(layer.model3d && layer.model3d->splat);
+        if (sceneLights && clip.sceneLighting != drift::SceneLighting::Off) {
+            stampSceneLights(layer, sceneLights,
+                             drift::drawToLights(solidParentWorld(layer), renderScale, bool(layer.procedural)));
+        }
+    };
     QMatrix4x4 sceneView = drift::cameraViewProjection(sceneCamera, QSizeF(width, height));
     bool sceneViewActive = sceneCameraActive;
     const bool editorView = options.editor.active && !nested;
@@ -2126,16 +2986,17 @@ GpuScene buildGpuScene(const drift::Project &project, drift::TimeUs timelineUs, 
     const auto noteSelection = [&](const drift::Clip &clip, const GpuLayer &layer) {
         if (!editorView || clip.id != options.editor.selectedClipId)
             return;
-        if (layer.hasParent && !layer.parent.isAffine())
+        if (!layer.model3d && layer.hasParent && !layer.parent.isAffine())
             return;
         const QSizeF canvas(width, height);
-        const QMatrix4x4 parent = layer.hasParent ? drift::worldParentFromAffine(layer.parent, canvas)
-                                                  : QMatrix4x4();
+        const QMatrix4x4 parent = solidParentWorld(layer);
         if (layer.model3d) {
             const drift::model3d::ModelDrawRequest &model = *layer.model3d;
             guides.hasSelectedQuad = true;
             guides.selectedQuad = parent * drift::clipQuadToWorld(model.rect, model.rotation, false, false,
                                                                   model.pose3d, canvas);
+            if (model.placement == drift::model3d::ModelPlacement::TextBlock)
+                return;
             if (model.asset) {
                 guides.hasSelectedModel = true;
                 guides.selectedModelMin = model.asset->aabbMin;
@@ -2183,11 +3044,9 @@ GpuScene buildGpuScene(const drift::Project &project, drift::TimeUs timelineUs, 
             guides.frustums.append(frustum);
             return;
         }
-        if (!selected || !request.scene->aabbValid || (layer.hasParent && !layer.parent.isAffine()))
+        if (!selected || !request.scene->aabbValid)
             return;
-        const QSizeF canvas(width, height);
-        const QMatrix4x4 parent = layer.hasParent ? drift::worldParentFromAffine(layer.parent, canvas)
-                                                  : QMatrix4x4();
+        const QMatrix4x4 parent = solidParentWorld(layer);
         QMatrix4x4 toRender;
         toRender.scale(scale);
         guides.hasSelectedModel = true;
@@ -2196,6 +3055,10 @@ GpuScene buildGpuScene(const drift::Project &project, drift::TimeUs timelineUs, 
         guides.selectedModelMax = QVector3D(request.scene->aabbMax[0], request.scene->aabbMax[1],
                                             request.scene->aabbMax[2]);
         guides.selectedModel = parent * toRender * request.model;
+        guides.nodeColor = options.editor.nodeColor;
+        for (const drift::ProceduralNodeBox &box :
+             drift::proceduralNodeBoxes(*request.scene, options.editor.selectedNodes))
+            guides.nodeBoxes.append({guides.selectedModel * box.toScript, box.min, box.max});
         // The unit quad of the clip's canvas-sized rect, for the scene camera's frame on it.
         const QSizeF project(request.projectSize);
         QMatrix4x4 unit;
@@ -2233,13 +3096,13 @@ GpuScene buildGpuScene(const drift::Project &project, drift::TimeUs timelineUs, 
     };
     // A model clip's own lights, over the model.
     const auto placeModelLights = [&](const drift::Clip &clip, const GpuLayer &layer) {
-        if (!editorView || !layer.model3d || (layer.hasParent && !layer.parent.isAffine()))
+        if (!editorView || !layer.model3d || layer.model3d->placement == drift::model3d::ModelPlacement::TextBlock)
             return;
         const drift::model3d::ModelDrawRequest &model = *layer.model3d;
         const QSizeF canvas(width, height);
         const drift::ModelLightFrame frame =
             drift::modelLightFrame(model.rect, model.pose3d, model.canvas.isEmpty() ? canvas : model.canvas);
-        const QMatrix4x4 parent = layer.hasParent ? drift::worldParentFromAffine(layer.parent, canvas) : QMatrix4x4();
+        const QMatrix4x4 parent = solidParentWorld(layer);
         QList<drift::LightGuide> lights;
         for (const drift::ModelLight &light : model.params.lights) {
             if (!light.enabled)
@@ -2259,7 +3122,30 @@ GpuScene buildGpuScene(const drift::Project &project, drift::TimeUs timelineUs, 
         drift::addLightGuides(reliefGuides, lights, editorEye, clip.id == options.editor.selectedClipId);
     };
     const QSizeF layoutCanvas = editorView ? QSizeF(width, height) : QSizeF();
-    const auto applyCamera = [&sceneView, sceneViewActive, layoutCanvas](GpuLayer &layer) {
+    // The 3D view is for placing things, so its layers stay sharp.
+    SceneMotionContext motion;
+    motion.project = &project;
+    motion.renderScale = renderScale;
+    motion.canvas = QSize(width, height);
+    motion.hasParents = !parents.isEmpty();
+    motion.frameDurationUs = options.frameDurationUs > 0 ? options.frameDurationUs : drift::frameDurationUs(fps);
+    motion.proceduralBlur = !options.skipProceduralBlur && !options.approximateSeek;
+    motion.deferEnvironmentMaps = options.deferEnvironmentMaps;
+    const SceneMotionContext *motionContext = editorView ? nullptr : &motion;
+    const auto applyCamera = [&sceneView, sceneViewActive, editorView, layoutCanvas](GpuLayer &layer,
+                                                                                     const drift::Clip &clip) {
+        // A script with its own camera is a finished picture: a full-canvas card its transform
+        // layers move and the scene camera does not. The 3D view keeps it filling the frame.
+        const bool ownCamera = layer.procedural && layer.procedural->ownCamera();
+        if (!editorView && ownCamera)
+            layer.screenSpace = false;
+        // The 3D view is where clips are placed, so it shows every one of them in the world.
+        if (!editorView && (ownCamera || clip.ignoreCamera)) {
+            // Seen through another eye than the clips it would sort against.
+            if (sceneViewActive)
+                layer.depthOcclude = false;
+            return;
+        }
         layer.viewProj = sceneView;
         layer.viewActive = sceneViewActive;
         layer.layoutCanvas = layoutCanvas;
@@ -2279,7 +3165,9 @@ GpuScene buildGpuScene(const drift::Project &project, drift::TimeUs timelineUs, 
             if (!input.valid)
                 continue;
             applyParent(input, read.input.trackIndex);
-            applyCamera(input);
+            applyCamera(input, source);
+            // An effect's input is not standing in the scene: lit like its clip, but no shadow.
+            applyLights(input, source, false);
             layer.trackInputs.insert(read.key, std::make_shared<const GpuLayer>(std::move(input)));
         }
     };
@@ -2315,8 +3203,10 @@ GpuScene buildGpuScene(const drift::Project &project, drift::TimeUs timelineUs, 
     };
 
     // Track 0 is topmost and composites in front, so emit back-to-front.
+    const QRectF blurCanvasRect(QPointF(0, 0), QSizeF(width, height));
+    bool blurReferenceChosen = false;
     const QList<drift::Track> &tracks = project.tracks();
-    for (int ti = tracks.size() - 1; ti >= 0; --ti) {
+    for (int ti = static_cast<int>(tracks.size() - 1); ti >= 0; --ti) {
         const drift::Track &track = tracks.at(ti);
         if (track.hidden || track.type == drift::TrackType::Audio)
             continue;
@@ -2326,12 +3216,16 @@ GpuScene buildGpuScene(const drift::Project &project, drift::TimeUs timelineUs, 
         // Nor does the camera track: it contributes the viewpoint above and no pixels.
         if (track.isCameraLayer())
             continue;
+        // Nor do light tracks: sceneLightsAt has read them.
+        if (track.isLightLayer())
+            continue;
         // A nested lane has no z-position of its own — it is drawn inside its parent's clips,
         // gathered below as laneEffects. Emitting it here would apply it to the whole canvas.
         if (track.isAdjustmentLane())
             continue;
 
 
+        motion.trackIndex = ti;
         QSet<QString> transitionClipIds;
         drift::TimeUs transitionStart = 0;
         drift::TimeUs transitionEnd = 0;
@@ -2346,17 +3240,21 @@ GpuScene buildGpuScene(const drift::Project &project, drift::TimeUs timelineUs, 
                 item.from = buildGpuLayer(project, *fromClip, timelineUs, projectWidth, projectHeight, renderScale,
                                           width, height, fps,
                                           laneAdjustmentEffects(project, ti, timelineUs, fromClip->id),
-                                          drift::laneMasksAt(project, ti, timelineUs, fromClip->id));
+                                          drift::laneMasksAt(project, ti, timelineUs, fromClip->id), false,
+                                          motionContext);
                 item.to = buildGpuLayer(project, *toClip, timelineUs, projectWidth, projectHeight, renderScale,
                                         width, height, fps,
                                         laneAdjustmentEffects(project, ti, timelineUs, toClip->id),
-                                        drift::laneMasksAt(project, ti, timelineUs, toClip->id));
+                                        drift::laneMasksAt(project, ti, timelineUs, toClip->id), false,
+                                        motionContext);
                 applyParent(item.from, ti);
                 applyParent(item.to, ti);
                 // Both sides of a transition are placed before the shader mixes them, so each one
                 // is framed by the camera just as a plain layer would be.
-                applyCamera(item.from);
-                applyCamera(item.to);
+                applyCamera(item.from, *fromClip);
+                applyCamera(item.to, *toClip);
+                applyLights(item.from, *fromClip, true);
+                applyLights(item.to, *toClip, true);
                 item.progress =
                     drift::transitionProgress(*activeTransition, timelineUs, transitionStart, transitionEnd);
                 // Time is measured from the start of the transition window so a
@@ -2368,6 +3266,35 @@ GpuScene buildGpuScene(const drift::Project &project, drift::TimeUs timelineUs, 
                     item.transitionKey = QLatin1String(kTransitionCacheKeyPrefix) + activeTransition->kindId;
                     item.transitionGpu = &def->gpu;
                     item.transitionParams = resolvedTransitionParameters(*activeTransition, *def);
+                }
+                if (scene.backgroundBlur && !blurReferenceChosen) {
+                    QRectF from;
+                    QRectF to;
+                    if (fromClip->type == drift::ClipType::Video
+                        || fromClip->type == drift::ClipType::Image)
+                        from = layerCanvasBounds(item.from, scene.canvasSize);
+                    if (toClip->type == drift::ClipType::Video
+                        || toClip->type == drift::ClipType::Image)
+                        to = layerCanvasBounds(item.to, scene.canvasSize);
+                    QRectF reference = from.isEmpty() ? to : from;
+                    if (!from.isEmpty() && !to.isEmpty()) {
+                        // Match the individual clip bounds at the cuts and ease through the
+                        // union at the midpoint so the crop does not change speed abruptly.
+                        const QRectF both = from.united(to);
+                        const double progress = qBound(0.0, item.progress, 1.0);
+                        const bool expanding = progress < 0.5;
+                        const QRectF &start = expanding ? from : both;
+                        const QRectF &end = expanding ? both : to;
+                        const double phase = expanding ? 2.0 * progress : 2.0 * progress - 1.0;
+                        const double weight = phase * phase * (3.0 - 2.0 * phase);
+                        reference = QRectF(start.topLeft() * (1.0 - weight) + end.topLeft() * weight,
+                                           start.bottomRight() * (1.0 - weight) + end.bottomRight() * weight);
+                    }
+                    if (!reference.isEmpty()) {
+                        scene.blurReferenceRect = reference;
+                        scene.blurReferenceItem = int(scene.items.size());
+                        blurReferenceChosen = true;
+                    }
                 }
                 scene.items.append(item);
 
@@ -2428,16 +3355,25 @@ GpuScene buildGpuScene(const drift::Project &project, drift::TimeUs timelineUs, 
             item.layer = buildGpuLayer(project, clip, timelineUs, projectWidth, projectHeight, renderScale, width,
                                        height, fps,
                                        laneAdjustmentEffects(project, ti, timelineUs, clip.id),
-                                       drift::laneMasksAt(project, ti, timelineUs, clip.id), editingText);
+                                       drift::laneMasksAt(project, ti, timelineUs, clip.id), editingText,
+                                       motionContext);
             if (!item.layer.valid)
                 continue;
             applyParent(item.layer, ti);
-            applyCamera(item.layer);
+            applyCamera(item.layer, clip);
+            if (scene.backgroundBlur && !blurReferenceChosen
+                && (clip.type == drift::ClipType::Video || clip.type == drift::ClipType::Image)) {
+                const QRectF reference = layerCanvasBounds(item.layer, scene.canvasSize);
+                scene.blurReferenceRect = reference.isEmpty() ? blurCanvasRect : reference;
+                scene.blurReferenceItem = int(scene.items.size());
+                blurReferenceChosen = true;
+            }
 #ifdef DRIFT_WITH_SKIA
             rasterAtDrawnSize(item.layer, QSize(width, height));
 #endif
             attachTrackInputs(item.layer);
             attachAudioInputs(item.layer);
+            applyLights(item.layer, clip, true); // a caster takes the layer's audio along
             noteSelection(clip, item.layer);
             placeProcedural(clip, item.layer);
             placeRelief(clip, item.layer);
@@ -2448,7 +3384,7 @@ GpuScene buildGpuScene(const drift::Project &project, drift::TimeUs timelineUs, 
                 item.layer.maskViewTint = options.maskViewTint;
             }
             scene.items.append(item);
-            liftNestedModels(scene, int(scene.items.size()) - 1, QSizeF(width, height));
+            liftNestedModels(scene, int(scene.items.size()) - 1, QSizeF(width, height), sceneLights, renderScale);
             if (editingText)
                 appendTextEditDecor(scene, item, clip, options.textEdit, timelineUs, projectWidth, projectHeight,
                                     renderScale);
@@ -2461,6 +3397,32 @@ GpuScene buildGpuScene(const drift::Project &project, drift::TimeUs timelineUs, 
         }
     }
 
+    // Last, so the occluders depth occlusion picked above are known, and so the models lifted out of a
+    // composite take this camera's lens in place of their own sequence's. The 3D view is not seen
+    // through a lens.
+    {
+        const bool lensOn = (sceneLens.depthOfField || sceneLens.fog) && !editorView;
+        const auto fillLens = [&sceneLens, lensOn](GpuLayer &layer) {
+            layer.lens = {};
+            // Seen through the camera, and not the flat side of depth occlusion: that draws on the
+            // canvas's depth test with its own quad, which the isolated route the lens needs has not.
+            if (!lensOn || !layer.viewActive
+                || (!layer.screenSpace && (layer.depthOcclude || layer.emitDepthCanvas)))
+                return;
+            layer.lens.active = true;
+            layer.lens.lens = sceneLens;
+            layer.lens.depth = !layer.screenSpace                         ? GpuLens::Depth::Plane
+                               : layer.model3d && layer.model3d->splat ? GpuLens::Depth::Constant
+                                                                       : GpuLens::Depth::Texture;
+        };
+        for (GpuItem &item : scene.items) {
+            fillLens(item.layer);
+            fillLens(item.from);
+            fillLens(item.to);
+        }
+    }
+    if (scene.backgroundBlur && !blurReferenceChosen)
+        scene.blurReferenceRect = blurCanvasRect;
     if (editorView)
         scene.editorLines = drift::buildEditorOverlay(guides) + reliefGuides;
     return scene;
@@ -2483,7 +3445,8 @@ FrameCompositor::TextEditGeometry FrameCompositor::textEditGeometry(const drift:
     TextEditGeometry out;
     const drift::ClipPlacement placement = placementForClip(clip, timelineUs, projectWidth, projectHeight, renderScale);
     out.rotation = placement.rotation;
-    out.layoutRect = placement.rect;
+    out.boundsRect = placement.rect;
+    out.layoutRect = out.boundsRect;
     out.contentScale = renderScale * contentScaleForClip(clip, timelineUs);
 #ifdef DRIFT_WITH_SKIA
     if (out.layoutRect.width() <= 0.5 || out.layoutRect.height() <= 0.5)
@@ -2491,9 +3454,102 @@ FrameCompositor::TextEditGeometry FrameCompositor::textEditGeometry(const drift:
     const drift::TextStyle style = clip.textStyle.isAnimated()
                                        ? clip.textStyle.resolvedAt(timelineUs - clip.timelineStart)
                                        : clip.textStyle;
-    out.set = textFragments(style, renderedText, out.layoutRect, out.contentScale, karaokeWordIndex(clip, timelineUs));
+    const auto marks = drift::text::wordMarksFromRoles(clip.textWordRoles);
+    if (clip.type == drift::ClipType::Text)
+        out.boundsRect = textBoxRect(clip, style, renderedText, out.boundsRect, out.rotation, out.contentScale);
+    out.layoutRect = drift::text::textContentRect(out.boundsRect, style, clip.textPaddingInsideBounds, out.contentScale);
+    out.set = textFragments(style, renderedText, out.layoutRect, out.contentScale, marks);
+    if (out.set && clip.textPaddingInsideBounds && style.boxEnabled)
+        out.layoutRect = alignPaddedInk(out.layoutRect, style, out.set->ink);
 #else
     Q_UNUSED(renderedText);
+#endif
+    return out;
+}
+
+FrameCompositor::SubtitleWordHit FrameCompositor::subtitleWordAt(const drift::Clip &clip, drift::TimeUs timelineUs,
+                                                                 int projectWidth, int projectHeight,
+                                                                 double renderScale, const QPointF &canvasPoint)
+{
+    SubtitleWordHit out;
+#ifdef DRIFT_WITH_SKIA
+    const drift::ClipPlacement placement = placementForClip(clip, timelineUs, projectWidth, projectHeight, renderScale);
+    QRectF cueRect = placement.rect;
+    if (clip.type != drift::ClipType::Subtitle || cueRect.width() <= 0.5 || cueRect.height() <= 0.5)
+        return out;
+    const drift::TimeUs localUs = timelineUs - clip.timelineStart;
+    const drift::TextStyle clipStyle = clip.textStyle.isAnimated() ? clip.textStyle.resolvedAt(localUs) : clip.textStyle;
+    drift::TextStyle cueStyle = clipStyle;
+    const drift::SubtitleCue *cue = nullptr;
+    const drift::CaptionPage *page = nullptr;
+    std::shared_ptr<const QList<drift::CaptionPage>> pages;
+    if (drift::captionIsPlain(clipStyle, clip.subtitleCues)) {
+        cue = drift::activeSubtitleCueAt(clip.subtitleCues, localUs);
+    } else {
+        pages = drift::captionPagesForClip(clipStyle, clip.subtitleCues);
+        page = drift::captionPageAt(*pages, localUs);
+        if (!page)
+            return out;
+        cue = &page->cue;
+        cueStyle = drift::captionCueStyle(clipStyle, page->cue);
+        if (cueStyle.caption.positionY >= 0.0) {
+            cueStyle.valign = drift::TextVAlign::Middle;
+            cueRect.moveCenter(QPointF(cueRect.center().x(), cueStyle.caption.positionY * projectHeight * renderScale));
+        }
+    }
+    if (!cue || cue->text.trimmed().isEmpty())
+        return out;
+
+    const std::shared_ptr<const drift::text::FragmentSet> set =
+        textFragments(cueStyle, cue->text, cueRect, renderScale * contentScaleForClip(clip, timelineUs),
+                      drift::text::wordMarksFromCue(cue->words));
+    if (!set)
+        return out;
+    const QPointF centre = cueRect.center();
+    QTransform toCanvas;
+    toCanvas.scale(1.0 / renderScale, 1.0 / renderScale);
+    toCanvas.translate(centre.x(), centre.y());
+    toCanvas.rotate(placement.rotation);
+    toCanvas.translate(-centre.x(), -centre.y());
+    toCanvas.translate(cueRect.x(), cueRect.y());
+    bool invertible = false;
+    const QTransform toLocal = toCanvas.inverted(&invertible);
+    if (!invertible)
+        return out;
+    const int pos = drift::text::hitTest(*set, toLocal.map(canvasPoint));
+
+    int shown = -1;
+    static const QRegularExpression token(QStringLiteral(R"(\S+)"));
+    auto it = token.globalMatch(cue->text);
+    for (int n = 0; it.hasNext(); ++n) {
+        if (it.next().capturedStart() > pos)
+            break;
+        shown = n;
+    }
+    if (shown < 0)
+        return out;
+    if (!page) {
+        out.cue = int(cue - clip.subtitleCues.constData());
+        out.word = shown;
+        return out;
+    }
+    if (shown >= page->cue.words.size())
+        return out;
+    const drift::CueWord &hit = page->cue.words.at(shown);
+    const drift::TimeUs hitStart = page->cue.startUs + hit.startUs;
+    for (int c = 0; c < clip.subtitleCues.size(); ++c) {
+        const QList<drift::CueWord> words = drift::cueWordsOrEstimated(clip.subtitleCues.at(c));
+        for (int w = 0; w < words.size(); ++w) {
+            if (clip.subtitleCues.at(c).startUs + words.at(w).startUs == hitStart && words.at(w).text == hit.text) {
+                out.cue = c;
+                out.word = w;
+                return out;
+            }
+        }
+    }
+#else
+    Q_UNUSED(clip); Q_UNUSED(timelineUs); Q_UNUSED(projectWidth); Q_UNUSED(projectHeight);
+    Q_UNUSED(renderScale); Q_UNUSED(canvasPoint);
 #endif
     return out;
 }
@@ -2507,6 +3563,77 @@ quint64 FrameCompositor::nextHistoryId()
 {
     static std::atomic<quint64> counter{0};
     return ++counter;
+}
+
+QStringList FrameCompositor::lensSkippedClipIds(const drift::Project &project, drift::TimeUs timelineUs)
+{
+    QStringList out;
+    const drift::Clip *cameraClip = drift::cameraClipAt(project.tracks(), timelineUs);
+    if (!cameraClip || (!cameraClip->lens.depthOfField && !cameraClip->lens.fog))
+        return out;
+    // The same walk as buildGpuScene's, back to front, with the clips that become the nearest depth
+    // occluder; whether that clip's depth sidecar has a frame at this instant is not checked here.
+    const QList<drift::Track> &tracks = project.tracks();
+    const drift::Clip *nearest = nullptr;
+    QHash<QString, const drift::Clip *> below; // the video and image clips walked so far
+    QSet<QString> occluders;
+    const auto occludeWith = [&occluders](const drift::Clip *clip) {
+        if (clip && !clip->depthPath.isEmpty())
+            occluders.insert(clip->id);
+    };
+    QList<const drift::Clip *> flat;
+    for (int ti = int(tracks.size()) - 1; ti >= 0; --ti) {
+        const drift::Track &track = tracks.at(ti);
+        if (track.hidden || track.type == drift::TrackType::Audio || track.isTransformLayer()
+            || track.isCameraLayer() || track.isLightLayer() || track.isAdjustmentLane())
+            continue;
+        drift::TimeUs start = 0;
+        drift::TimeUs end = 0;
+        const drift::Transition *transition = drift::activeTransitionAt(track, timelineUs, start, end);
+        for (const drift::Clip &clip : track.clips) {
+            if (!clip.activeAt(timelineUs) || clip.type == drift::ClipType::Adjustment
+                || (transition && (clip.id == transition->fromClipId || clip.id == transition->toClipId)))
+                continue;
+            QList<drift::Effect> effects = resolvedClipEffects(clip, timelineUs - clip.timelineStart);
+            effects.append(laneAdjustmentEffects(project, ti, timelineUs, clip.id));
+            for (const drift::Effect &effect : std::as_const(effects)) {
+                if (!effect.enabled || effect.catalogId != QLatin1String("depth.occlude"))
+                    continue;
+                const EffectPresetEntry *def = effectDefForId(effect.catalogId);
+                const QString target =
+                    def ? resolvedEffectParameters(effect, *def).value(QStringLiteral("target")).toString() : QString();
+                occludeWith(!target.isEmpty() && projectHasClip(project, target) ? below.value(target) : nearest);
+            }
+            if (clip.type == drift::ClipType::Video || clip.type == drift::ClipType::Image) {
+                nearest = &clip;
+                below.insert(clip.id, &clip);
+            }
+            const bool solidText = (clip.type == drift::ClipType::Text || clip.type == drift::ClipType::Subtitle)
+                                   && clip.textStyle.solid3d.enabled;
+            if (clip.ignoreCamera || clip.type == drift::ClipType::Model3d || clip.type == drift::ClipType::Procedural
+                || solidText)
+                continue;
+            flat.append(&clip);
+        }
+    }
+    for (const drift::Clip *clip : std::as_const(flat)) {
+        const bool occludes = clip->depthOcclude && clip->layer3d && clip->blendMode == drift::BlendMode::Normal;
+        if (occludes || occluders.contains(clip->id))
+            out.append(clip->id);
+    }
+    return out;
+}
+
+QString FrameCompositor::solid3dFallbackReason(const QString &clipId)
+{
+    QMutexLocker lock(&g_solidReasonMutex);
+    return g_solidReasons.value(clipId);
+}
+
+void FrameCompositor::setSolid3dFallbackListener(std::function<void(const QString &clipId)> listener)
+{
+    QMutexLocker lock(&g_solidReasonMutex);
+    g_solidReasonListener = std::move(listener);
 }
 
 void FrameCompositor::clearStillImageCache()

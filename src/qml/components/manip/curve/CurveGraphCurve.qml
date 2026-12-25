@@ -25,7 +25,7 @@ Shape {
         strokeColor: Theme.c.curveGraph.arm
         strokeWidth: Theme.c.curveGraph.armWidth
         fillColor: "transparent"
-        PathMultiline { paths: curve.graph.arms }
+        PathMultiline { paths: curve.graph.arms.map(arm => [arm.from, arm.to]) }
     }
 
     ShapePath {

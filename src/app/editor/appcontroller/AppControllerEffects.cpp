@@ -8,6 +8,7 @@
 #include "app/online/addons/AddonManager.h"
 #include "engine/packages/audio/AudioEffectCatalog.h"
 #include "engine/packages/effects/EffectTemplateCatalog.h"
+#include "engine/render3d/scene/SceneLights.h"
 // Engine-internal by its own header comment, and included here only for releaseCaches(): the GPU
 // caches have no other owner outside src/engine to ask. A one-line forwarder on GpuCompositor
 // would restore the boundary.
@@ -38,8 +39,8 @@ drift::KeyframeTrack<T> rescaleKeyframeTrackTimes(const drift::KeyframeTrack<T> 
         return track;
 
     const double scale = static_cast<double>(toDurationUs) / static_cast<double>(fromDurationUs);
-    drift::KeyframeTrack<T> out;
-    out.setEnabled(track.enabled());
+    drift::KeyframeTrack<T> out = track;
+    out.clearKeyframes();
     for (auto it = track.keyframes().constBegin(); it != track.keyframes().constEnd(); ++it) {
         drift::Keyframe<T> key = it.value();
         key.inDx *= scale;
@@ -50,49 +51,64 @@ drift::KeyframeTrack<T> rescaleKeyframeTrackTimes(const drift::KeyframeTrack<T> 
 }
 } // namespace
 
-QVariantList AppController::effectCatalog() const
+namespace drift::appcontroller_detail {
+
+QList<EffectCatalogParam> catalogParams(const QList<drift::EffectParamSpec> &specs)
 {
-    QVariantList out;
-    for (const EffectPresetEntry &def : ::effectCatalog()) {
-        QVariantList params;
-        for (const drift::EffectParamSpec &p : def.meta.parameters) {
-            params.append(QVariantMap{
-                {QStringLiteral("key"), p.key},
-                {QStringLiteral("label"), p.label},
-                {QStringLiteral("min"), p.min},
-                {QStringLiteral("max"), p.max},
-                {QStringLiteral("default"), p.defaultValue},
-                {QStringLiteral("isBoolean"), p.isBoolean()},
-                {QStringLiteral("type"), p.typeName()},
-            });
-        }
-        out.append(QVariantMap{
-            {QStringLiteral("id"), def.meta.id},
-            {QStringLiteral("label"), def.meta.displayName},
-            {QStringLiteral("displayName"), def.meta.displayName},
-            {QStringLiteral("category"), def.meta.category},
-            {QStringLiteral("categoryLabel"), effectCategoryLabel(def.meta.category)},
-            {QStringLiteral("description"), def.meta.description},
-            {QStringLiteral("keywords"), def.meta.keywords},
-            {QStringLiteral("compositorOnly"), def.meta.compositorOnly},
-            {QStringLiteral("thumbnailPath"), def.thumbnailPath},
-            {QStringLiteral("user"), isUserPackageDir(def.gpu.packageDir, QStringLiteral("effects"))},
-            {QStringLiteral("params"), params},
-        });
+    QList<EffectCatalogParam> out;
+    for (const drift::EffectParamSpec &p : specs) {
+        EffectCatalogParam param;
+        param.key = p.key;
+        param.label = p.label;
+        param.min = p.min;
+        param.max = p.max;
+        param.defaultValue = p.defaultValue;
+        param.isBoolean = p.isBoolean();
+        param.type = p.typeName();
+        param.options = p.options;
+        out.append(param);
     }
     return out;
 }
 
-QVariantList AppController::effectCategories() const
+QList<CatalogCategory> categoryList(const QList<QPair<QString, QString>> &categories)
 {
-    QVariantList out;
-    for (const auto &entry : ::effectCategories()) {
-        out.append(QVariantMap{
-            {QStringLiteral("id"), entry.first},
-            {QStringLiteral("label"), entry.second},
-        });
+    QList<CatalogCategory> out;
+    for (const auto &entry : categories) {
+        CatalogCategory category;
+        category.id = entry.first;
+        category.label = entry.second;
+        out.append(category);
     }
     return out;
+}
+
+} // namespace drift::appcontroller_detail
+
+QList<EffectCatalogItem> AppController::effectCatalog() const
+{
+    QList<EffectCatalogItem> out;
+    for (const EffectPresetEntry &def : ::effectCatalog()) {
+        EffectCatalogItem item;
+        item.id = def.meta.id;
+        item.label = def.meta.displayName;
+        item.displayName = def.meta.displayName;
+        item.category = def.meta.category;
+        item.categoryLabel = effectCategoryLabel(def.meta.category);
+        item.description = def.meta.description;
+        item.keywords = def.meta.keywords;
+        item.compositorOnly = def.meta.compositorOnly;
+        item.thumbnailPath = def.thumbnailPath;
+        item.user = isUserPackageDir(def.gpu.packageDir, QStringLiteral("effects"));
+        item.params = catalogParams(def.meta.parameters);
+        out.append(item);
+    }
+    return out;
+}
+
+QList<CatalogCategory> AppController::effectCategories() const
+{
+    return categoryList(::effectCategories());
 }
 namespace {
 
@@ -106,34 +122,31 @@ bool isFaceEffectId(const QString &catalogId)
 
 } // namespace
 
-bool AppController::effectFitsTrack(int trackIndex, const QString &effectId, QString *why) const
+Expected<> AppController::effectFitsTrack(int trackIndex, const QString &effectId) const
 {
     const EffectPresetEntry *def = effectDefForId(effectId);
     if (!def || !(def->needsFace || def->needsDepth || def->needsMask || def->isFaceSwap || def->isModel3d))
-        return true;
+        return {};
     const bool standalone = trackIndex < 0
                             || (trackIndex < m_project.tracks().size()
                                 && m_project.tracks().at(trackIndex).isAdjustment()
                                 && !m_project.tracks().at(trackIndex).isAdjustmentLane());
     if (!standalone)
-        return true;
-    if (why) {
-        *why = def->needsDepth
-                   ? tr("Depth effects read one clip's depth, so they go on a clip, not on an adjustment layer.")
-               : def->needsMask
-                   ? tr("Mask effects read one clip's masks, so they go on a clip, not on an adjustment layer.")
-                   : tr("Face effects follow one clip's faces, so they go on a clip, not on an adjustment layer.");
-    }
-    return false;
+        return {};
+    return std::unexpected(
+        def->needsDepth
+            ? tr("Depth effects read one clip's depth, so they go on a clip, not on an adjustment layer.")
+        : def->needsMask
+            ? tr("Mask effects read one clip's masks, so they go on a clip, not on an adjustment layer.")
+            : tr("Face effects follow one clip's faces, so they go on a clip, not on an adjustment layer."));
 }
 
 void AppController::addEffect(int trackIndex, int clipIndex, const QString &effectId)
 {
     if (trackIndex < 0 || trackIndex >= m_project.tracks().size())
         return;
-    QString why;
-    if (!effectFitsTrack(trackIndex, effectId, &why)) {
-        setLastMessage(why, QStringLiteral("warning"));
+    if (const auto fits = effectFitsTrack(trackIndex, effectId); !fits) {
+        setLastMessage(fits.error(), QStringLiteral("warning"));
         return;
     }
 
@@ -291,13 +304,13 @@ void applyTemplateLayersToClip(drift::Clip &clip, const QList<EffectTemplateLaye
         const drift::TimeUs decayUs =
             static_cast<drift::TimeUs>(qMax(layer.pulse.decayMs, 0)) * 1000;
         if (sync == QLatin1String("clip") && syncPoints.size() >= 2) {
-            writeClipPropValue(clip, prop, syncPoints.first(), layer.pulse.peak, false, true);
-            writeClipPropValue(clip, prop, syncPoints.last(), layer.pulse.rest, false, true);
+            writeClipPropValue(clip, prop, syncPoints.first(), layer.pulse.peak, drift::KeyWrite::Explicit, false);
+            writeClipPropValue(clip, prop, syncPoints.last(), layer.pulse.rest, drift::KeyWrite::Explicit, false);
             continue;
         }
         for (drift::TimeUs t : syncPoints) {
-            writeClipPropValue(clip, prop, t, layer.pulse.peak, false, true);
-            writeClipPropValue(clip, prop, t + decayUs, layer.pulse.rest, false, true);
+            writeClipPropValue(clip, prop, t, layer.pulse.peak, drift::KeyWrite::Explicit, false);
+            writeClipPropValue(clip, prop, t + decayUs, layer.pulse.rest, drift::KeyWrite::Explicit, false);
         }
     }
 }
@@ -400,25 +413,85 @@ TemplateStackRefs findExistingTemplateStack(const drift::Project &project, const
 void resetTemplateDerivedClip(drift::Clip &clip, double opacity)
 {
     clip.effects.clear();
-    clip.opacity.setKeyframe(0, opacity);
+    clip.opacity.setStaticValue(opacity);
     clip.speedCurve = drift::SpeedCurve::flat(1.0);
     clip.syncDurationFromSpeedCurve();
 }
 
 } // namespace
 
-QVariantList AppController::effectTemplateCatalog() const
+QStringList AppController::replaceStyleEffects(const QString &clipId,
+                                               const QList<drift::TextPresetEffect> &effects)
 {
-    QVariantList out;
+    int track = -1;
+    int clip = -1;
+    if (!findClipById(m_project, clipId, &track, &clip))
+        return {};
+
+    const drift::ClipRef existing =
+        effectHostRef(track, clip, drift::AdjustmentKind::VideoEffects, /*create=*/false);
+    if (existing.trackIndex >= 0) {
+        QList<drift::Effect> &stack = m_project.tracks()[existing.trackIndex].clips[existing.clipIndex].effects;
+        for (int i = stack.size() - 1; i >= 0; --i) {
+            if (stack.at(i).fromStyle) {
+                stack.removeAt(i);
+                dropKeyframeGraphPropertiesForEffect(i);
+            }
+        }
+    }
+    if (effects.isEmpty())
+        return {};
+
+    // Minting the host lane inserts a track, so the clip is found again by id afterwards.
+    m_project.ensureTrackIds();
+    const drift::ClipRef host =
+        effectHostRef(track, clip, drift::AdjustmentKind::VideoEffects, /*create=*/true);
+    if (host.trackIndex < 0)
+        return {};
+    QList<drift::Effect> &stack = m_project.tracks()[host.trackIndex].clips[host.clipIndex].effects;
+
+    QStringList missing;
+    for (const drift::TextPresetEffect &incoming : effects) {
+        drift::Effect effect;
+        if (const EffectPresetEntry *def = effectDefForId(incoming.id)) {
+            effect = effectFromCatalogEntry(*def, incoming.params);
+        } else {
+            effect.catalogId = incoming.id;
+            effect.parameters = incoming.params;
+            missing.append(incoming.id);
+        }
+        effect.fromStyle = true;
+        stack.append(effect);
+    }
+    return missing;
+}
+
+void AppController::warnMissingStyleEffects(QStringList missing)
+{
+    if (missing.isEmpty())
+        return;
+    missing.removeDuplicates();
+    missing.sort();
+    setLastMessage(missing.size() == 1
+                       ? tr("This style uses “%1”, which isn’t installed — it won’t show. "
+                            "Open Extras to install it.").arg(missing.first())
+                       : tr("This style uses %1 effects that aren’t installed — they won’t show. "
+                            "Open Extras to install them.").arg(missing.size()),
+                   QStringLiteral("warning"));
+}
+
+QList<EffectTemplateItem> AppController::effectTemplateCatalog() const
+{
+    QList<EffectTemplateItem> out;
     for (const EffectTemplateEntry &entry : ::effectTemplateCatalog()) {
-        QVariantList layers;
+        QList<EffectTemplateLayerItem> layers;
         for (const EffectTemplateLayer &layer : entry.layers) {
-            layers.append(QVariantMap{
-                {QStringLiteral("effectId"), layer.effectId},
-            });
+            EffectTemplateLayerItem item;
+            item.effectId = layer.effectId;
+            layers.append(item);
         }
 
-        QVariantList effectThumbnails;
+        QStringList effectThumbnails;
         QSet<QString> seenEffectIds;
         const auto appendEffectThumb = [&](const QString &effectId) {
             if (effectId.isEmpty() || seenEffectIds.contains(effectId))
@@ -436,53 +509,49 @@ QVariantList AppController::effectTemplateCatalog() const
                 appendEffectThumb(layer.effectId);
         }
 
-        out.append(QVariantMap{
-            {QStringLiteral("id"), entry.id},
-            {QStringLiteral("label"), entry.displayName},
-            {QStringLiteral("displayName"), entry.displayName},
-            {QStringLiteral("category"), entry.category},
-            {QStringLiteral("categoryLabel"), effectTemplateCategoryLabel(entry.category)},
-            {QStringLiteral("sync"), entry.sync},
-            {QStringLiteral("thumbnailPath"), entry.thumbnailPath},
-            {QStringLiteral("effectThumbnails"), effectThumbnails},
-            {QStringLiteral("effectCount"), seenEffectIds.size()},
-            {QStringLiteral("requiresSegmentation"), entry.requiresSegmentation},
-            {QStringLiteral("layers"), layers},
-        });
+        EffectTemplateItem item;
+        item.id = entry.id;
+        item.label = entry.displayName;
+        item.displayName = entry.displayName;
+        item.category = entry.category;
+        item.categoryLabel = effectTemplateCategoryLabel(entry.category);
+        item.sync = entry.sync;
+        item.thumbnailPath = entry.thumbnailPath;
+        item.effectThumbnails = effectThumbnails;
+        item.effectCount = seenEffectIds.size();
+        item.requiresSegmentation = entry.requiresSegmentation;
+        item.layers = layers;
+        out.append(item);
     }
     return out;
 }
 
-QVariantList AppController::effectTemplateCategories() const
+QList<CatalogCategory> AppController::effectTemplateCategories() const
 {
-    QVariantList out;
-    for (const auto &entry : ::effectTemplateCategories()) {
-        out.append(QVariantMap{
-            {QStringLiteral("id"), entry.first},
-            {QStringLiteral("label"), entry.second},
-        });
-    }
-    return out;
+    return categoryList(::effectTemplateCategories());
 }
 
 bool AppController::beatAnalysisReadyForClip(const drift::Clip &clip, const QString &sync) const
 {
     if (sync == QLatin1String("clip"))
         return true;
-    if (m_beatAnalysis.isEmpty() || audioLayoutFingerprint() != m_beatAudioFingerprint)
+    if (m_beatAnalysis.isEmpty())
         return false;
-
-    const double rangeStart = m_beatAnalysis.value(QStringLiteral("rangeStart")).toDouble();
-    const double rangeDur = m_beatAnalysis.value(QStringLiteral("rangeDuration")).toDouble();
-    const double clipStart = drift::usToSeconds(clip.timelineStart);
-    const double clipEnd =
-        drift::usToSeconds(clip.timelineStart + clip.timelineDuration);
-    if (clipStart < rangeStart - 0.001 || clipEnd > rangeStart + rangeDur + 0.001)
-        return false;
+    // A mix analysis covers one range and goes stale with the mix; a source grid covers the timeline.
+    if (m_beatFromMix) {
+        if (audioLayoutFingerprint() != m_beatAudioFingerprint)
+            return false;
+        const double rangeStart = m_beatAnalysis.rangeStart;
+        const double rangeDur = m_beatAnalysis.rangeDuration;
+        const double clipStart = drift::usToSeconds(clip.timelineStart);
+        const double clipEnd = drift::usToSeconds(clip.timelineStart + clip.timelineDuration);
+        if (clipStart < rangeStart - 0.001 || clipEnd > rangeStart + rangeDur + 0.001)
+            return false;
+    }
 
     if (sync == QLatin1String("onset"))
-        return !m_beatAnalysisRaw.onsets.isEmpty();
-    return !m_beatAnalysisRaw.beats.isEmpty();
+        return !m_beatMap.onsets.isEmpty();
+    return !m_beatMap.beats.isEmpty();
 }
 
 bool AppController::resolveTemplateApplyTarget(int *trackIndex, int *clipIndex) const
@@ -546,32 +615,25 @@ void AppController::applyEffectTemplateInternal(int trackIndex, int clipIndex,
         if (sourceClip.timelineDuration > 0)
             syncPoints.append(sourceClip.timelineDuration);
     } else if (entry.sync == QLatin1String("onset")) {
-        for (const AudioOnset &onset : std::as_const(m_beatAnalysisRaw.onsets)) {
+        for (const drift::RhythmOnset &onset : std::as_const(m_beatMap.onsets)) {
             const drift::TimeUs at = drift::secondsToUs(onset.seconds);
             if (at >= clipStart && at < clipEnd)
                 syncPoints.append(at - clipStart);
         }
     } else {
-        int beatIndex = 0;
-        for (double beatSeconds : std::as_const(m_beatAnalysisRaw.beats)) {
-            const drift::TimeUs at = drift::secondsToUs(beatSeconds);
-            if (at >= clipStart && at < clipEnd) {
-                if (entry.sync == QLatin1String("bar")) {
-                    const int rel = beatIndex - m_beatAnalysisRaw.firstDownbeat;
-                    if (rel >= 0 && rel % m_beatAnalysisRaw.beatsPerBar == 0)
-                        syncPoints.append(at - clipStart);
-                } else {
-                    syncPoints.append(at - clipStart);
-                }
-            }
-            ++beatIndex;
+        for (const drift::RhythmBeat &beat : std::as_const(m_beatMap.beats)) {
+            const drift::TimeUs at = drift::secondsToUs(beat.seconds);
+            if (at < clipStart || at >= clipEnd)
+                continue;
+            if (entry.sync != QLatin1String("bar") || beat.isDownbeat())
+                syncPoints.append(at - clipStart);
         }
     }
 
     auto applyTrackLayers = [&](drift::Clip &clip, const EffectTemplateTrack &trackDef) {
         applyTemplateLayersToClip(clip, trackDef.layers, entry.sync, syncPoints);
         if (trackDef.opacity < 0.999)
-            clip.opacity.setKeyframe(0, trackDef.opacity);
+            clip.opacity.setStaticValue(trackDef.opacity);
         applyTemplateSpeedPulse(clip, trackDef.speedPulse, entry.sync, syncPoints);
     };
 
@@ -598,7 +660,7 @@ void AppController::applyEffectTemplateInternal(int trackIndex, int clipIndex,
             && existingStack.clones.size() == entry.clones.count;
 
         if (reuseStack) {
-            track.clips[clipIndex].opacity.setKeyframe(0, 0.0);
+            track.clips[clipIndex].opacity.setStaticValue(0.0);
 
             drift::Clip &fgClip = m_project.tracks()[existingStack.fgTrack].clips[existingStack.fgClip];
             drift::Clip &bgClip = m_project.tracks()[existingStack.bgTrack].clips[existingStack.bgClip];
@@ -627,8 +689,8 @@ void AppController::applyEffectTemplateInternal(int trackIndex, int clipIndex,
                     const double scale = entry.clones.scales.at(i);
                     const double sx = sourceClip.scaleX.isEmpty() ? 1.0 : sourceClip.scaleX.evaluateAt(0);
                     const double sy = sourceClip.scaleY.isEmpty() ? 1.0 : sourceClip.scaleY.evaluateAt(0);
-                    clone.scaleX.setKeyframe(0, sx * scale);
-                    clone.scaleY.setKeyframe(0, sy * scale);
+                    clone.scaleX.setStaticValue(sx * scale);
+                    clone.scaleY.setStaticValue(sy * scale);
                 }
                 if (const EffectTemplateTrack *cloneDef =
                         trackForRole(entry, QStringLiteral("clone"))) {
@@ -641,7 +703,7 @@ void AppController::applyEffectTemplateInternal(int trackIndex, int clipIndex,
             }
         } else {
             // Hide the untouched source; fg/bg/clone layers replace it visually.
-            track.clips[clipIndex].opacity.setKeyframe(0, 0.0);
+            track.clips[clipIndex].opacity.setStaticValue(0.0);
 
             const int fgTrack =
                 drift::insertTrackAboveForClipType(m_project, trackIndex, drift::ClipType::Video);
@@ -673,13 +735,13 @@ void AppController::applyEffectTemplateInternal(int trackIndex, int clipIndex,
                     const double opacity = i < entry.clones.opacities.size()
                                                ? entry.clones.opacities.at(i)
                                                : 0.25;
-                    clone.opacity.setKeyframe(0, opacity);
+                    clone.opacity.setStaticValue(opacity);
                     if (i < entry.clones.scales.size()) {
                         const double scale = entry.clones.scales.at(i);
                         const double sx = sourceClip.scaleX.isEmpty() ? 1.0 : sourceClip.scaleX.evaluateAt(0);
                         const double sy = sourceClip.scaleY.isEmpty() ? 1.0 : sourceClip.scaleY.evaluateAt(0);
-                        clone.scaleX.setKeyframe(0, sx * scale);
-                        clone.scaleY.setKeyframe(0, sy * scale);
+                        clone.scaleX.setStaticValue(sx * scale);
+                        clone.scaleY.setStaticValue(sy * scale);
                     }
                     if (const EffectTemplateTrack *cloneDef =
                             trackForRole(entry, QStringLiteral("clone"))) {
@@ -992,12 +1054,15 @@ bool AppController::setEffectParam(int trackIndex, int clipIndex, int effectInde
         }
     }
     const QVariant newValue = asBoolean ? QVariant(value > 0.5) : QVariant(value);
-    // Already set: succeed without an edit, so a batch repeating it leaves no empty undo step.
-    if (clip.effects[effectIndex].parameters.value(key) == newValue)
-        return true;
-
     const drift::Project before = m_project;
-    clip.effects[effectIndex].parameters.insert(key, newValue);
+    drift::Effect &effect = clip.effects[effectIndex];
+    const drift::Effect was = effect;
+    keyFamilyTrack(effect.paramKeyframes, key, clipRelativeUs(clip, m_playheadUs), value, drift::KeyWrite::Edit,
+                   m_recordKeyframes);
+    effect.parameters.insert(key, newValue);
+    // Already set: succeed without an edit, so a batch repeating it leaves no empty undo step.
+    if (effect.parameters == was.parameters && effect.paramKeyframes == was.paramKeyframes)
+        return true;
     pushProjectEdit(before, tr("Edit effect"));
     finishEdit(tr("Effect updated"));
     return true;
@@ -1182,9 +1247,9 @@ QString clipDisplayName(const drift::Clip &clip)
 
 } // namespace
 
-QVariantList AppController::effectClipCandidates(int trackIndex, int clipIndex) const
+QList<EffectClipTarget> AppController::effectClipCandidates(int trackIndex, int clipIndex) const
 {
-    QVariantList out;
+    QList<EffectClipTarget> out;
     const drift::ClipRef host = sourceClipRef(trackIndex, clipIndex);
     if (host.trackIndex < 0 || host.trackIndex >= m_project.tracks().size())
         return out;
@@ -1204,18 +1269,20 @@ QVariantList AppController::effectClipCandidates(int trackIndex, int clipIndex) 
                 continue;
             if (clip.timelineEnd() <= start || clip.timelineStart >= end)
                 continue;
-            out.append(QVariantMap{{QStringLiteral("id"), clip.id},
-                                   {QStringLiteral("name"), clipDisplayName(clip)},
-                                   {QStringLiteral("track"), t},
-                                   {QStringLiteral("clip"), c},
-                                   {QStringLiteral("hasDepth"), !clip.depthPath.isEmpty()}});
+            EffectClipTarget candidate;
+            candidate.id = clip.id;
+            candidate.name = clipDisplayName(clip);
+            candidate.track = t;
+            candidate.clip = c;
+            candidate.hasDepth = !clip.depthPath.isEmpty();
+            out.append(candidate);
         }
     }
     return out;
 }
 
-QVariantMap AppController::effectClipTarget(int trackIndex, int clipIndex, int effectIndex,
-                                            const QString &key) const
+EffectClipTarget AppController::effectClipTarget(int trackIndex, int clipIndex, int effectIndex,
+                                                 const QString &key) const
 {
     const drift::ClipRef host = sourceClipRef(trackIndex, clipIndex);
     if (host.trackIndex < 0 || host.trackIndex >= m_project.tracks().size())
@@ -1228,36 +1295,23 @@ QVariantMap AppController::effectClipTarget(int trackIndex, int clipIndex, int e
         return {};
     const QString chosen = stack->effects.at(effectIndex).parameters.value(key).toString();
 
-    const auto describe = [&](int t, int c, bool isExplicit) {
-        const drift::Clip &clip = m_project.tracks().at(t).clips.at(c);
-        return QVariantMap{{QStringLiteral("explicit"), isExplicit},
-                           {QStringLiteral("id"), clip.id},
-                           {QStringLiteral("name"), clipDisplayName(clip)},
-                           {QStringLiteral("track"), t},
-                           {QStringLiteral("clip"), c},
-                           {QStringLiteral("hasDepth"), !clip.depthPath.isEmpty()}};
-    };
-
     // A chosen clip that no longer exists (deleted, or split into new ids) falls back to
     // automatic, exactly as the renderer does.
     int t = -1;
     int c = -1;
-    if (!chosen.isEmpty() && findClipById(m_project, chosen, &t, &c))
-        return describe(t, c, true);
+    if (!chosen.isEmpty() && findClipById(m_project, chosen, &t, &c)) {
+        const drift::Clip &clip = m_project.tracks().at(t).clips.at(c);
+        return {clip.id, clipDisplayName(clip), t, c, !clip.depthPath.isEmpty(), true};
+    }
 
     // Automatic: the nearest clip beneath at the playhead, or at the start when the playhead is
     // outside this clip.
     const drift::Clip &self = m_project.tracks().at(host.trackIndex).clips.at(host.clipIndex);
     const drift::TimeUs at = self.containsTime(m_playheadUs) ? m_playheadUs : self.timelineStart;
-    const QVariantList candidates = effectClipCandidates(host.trackIndex, host.clipIndex);
-    for (const QVariant &v : candidates) {
-        const QVariantMap m = v.toMap();
-        const drift::Clip &clip =
-            m_project.tracks().at(m.value(QStringLiteral("track")).toInt())
-                .clips.at(m.value(QStringLiteral("clip")).toInt());
-        if (clip.containsTime(at))
-            return describe(m.value(QStringLiteral("track")).toInt(),
-                            m.value(QStringLiteral("clip")).toInt(), false);
+    const QList<EffectClipTarget> candidates = effectClipCandidates(host.trackIndex, host.clipIndex);
+    for (const EffectClipTarget &candidate : candidates) {
+        if (m_project.tracks().at(candidate.track).clips.at(candidate.clip).containsTime(at))
+            return candidate;
     }
     return {};
 }
@@ -1365,24 +1419,24 @@ bool AppController::setEffectStringParam(int trackIndex, int clipIndex, int effe
     return true;
 }
 
-QVariantList AppController::facePropLibrary() const
+QList<FacePropItem> AppController::facePropLibrary() const
 {
-    QVariantList out;
+    QList<FacePropItem> out;
     for (const FacePropEntry &entry : facePropsSnapshot()) {
-        out.append(QVariantMap{
-            {QStringLiteral("id"), entry.id},
-            {QStringLiteral("name"), entry.label},
-            {QStringLiteral("thumbnailPath"), entry.thumbnailPath},
-            {QStringLiteral("description"), entry.description},
-            {QStringLiteral("license"), entry.license},
-            {QStringLiteral("modelPath"), entry.path},
-            {QStringLiteral("removable"), entry.userInstalled},
-        });
+        FacePropItem item;
+        item.id = entry.id;
+        item.name = entry.label;
+        item.thumbnailPath = entry.thumbnailPath;
+        item.description = entry.description;
+        item.license = entry.license;
+        item.modelPath = entry.path;
+        item.removable = entry.userInstalled;
+        out.append(item);
     }
     return out;
 }
 
-QVariantMap AppController::importFaceProps(const QUrl &url)
+FacePropImportReply AppController::importFaceProps(const QUrl &url)
 {
     QString path = url.isLocalFile() ? url.toLocalFile() : url.toString();
 #ifdef Q_OS_ANDROID
@@ -1432,10 +1486,10 @@ QVariantMap AppController::importFaceProps(const QUrl &url)
         // A re-import replaces files an effect may already be drawing.
         emitPreviewFrame();
     }
-    return {
-        {QStringLiteral("installed"), result.installedIds},
-        {QStringLiteral("errors"), result.errors},
-    };
+    FacePropImportReply reply;
+    reply.installed = result.installedIds;
+    reply.errors = result.errors;
+    return reply;
 }
 
 bool AppController::removeFaceProp(const QString &propId)
@@ -1448,15 +1502,15 @@ bool AppController::removeFaceProp(const QString &propId)
         for (const FacePropEntry &e : props)
             sharingDir += !e.dir.isEmpty() && e.dir == prop->dir;
     }
-    QString error;
+    Expected<> removed = std::unexpected(QString());
     // Designs expanded out of one prop.json share a folder. Deleting one would delete the rest.
     if (sharingDir > 1) {
         setLastMessage(tr("That style shares its folder with other styles"), QStringLiteral("error"));
         return false;
     }
     if (prop == props.cend() || !prop->userInstalled
-        || !removeUserFaceProp(QFileInfo(prop->dir).fileName(), &error, userFacePropsDir())) {
-        setLastMessage(error.isEmpty() ? tr("Could not delete the face prop") : error,
+        || !(removed = removeUserFaceProp(QFileInfo(prop->dir).fileName(), userFacePropsDir()))) {
+        setLastMessage(removed.error().isEmpty() ? tr("Could not delete the face prop") : removed.error(),
                        QStringLiteral("error"));
         return false;
     }
@@ -1547,47 +1601,28 @@ bool AppController::applyFaceProp(int trackIndex, int clipIndex, int effectIndex
     return true;
 }
 
-QVariantList AppController::audioEffectCatalog() const
+QList<AudioEffectItem> AppController::audioEffectCatalog() const
 {
-    QVariantList out;
+    QList<AudioEffectItem> out;
     for (const AudioEffectEntry &def : ::audioEffectCatalog()) {
-        QVariantList params;
-        for (const drift::EffectParamSpec &p : def.parameters) {
-            params.append(QVariantMap{
-                {QStringLiteral("key"), p.key},
-                {QStringLiteral("label"), p.label},
-                {QStringLiteral("min"), p.min},
-                {QStringLiteral("max"), p.max},
-                {QStringLiteral("default"), p.defaultValue},
-                {QStringLiteral("isBoolean"), p.isBoolean()},
-                {QStringLiteral("type"), p.typeName()},
-            });
-        }
-        out.append(QVariantMap{
-            {QStringLiteral("id"), def.id},
-            {QStringLiteral("label"), def.displayName},
-            {QStringLiteral("displayName"), def.displayName},
-            {QStringLiteral("category"), def.category},
-            {QStringLiteral("categoryLabel"), audioEffectCategoryLabel(def.category)},
-            {QStringLiteral("icon"), def.icon},
-            {QStringLiteral("thumbnailPath"), def.thumbnailPath},
-            {QStringLiteral("user"), isUserPackageDir(def.packageDir, QStringLiteral("audio-effects"))},
-            {QStringLiteral("params"), params},
-        });
+        AudioEffectItem item;
+        item.id = def.id;
+        item.label = def.displayName;
+        item.displayName = def.displayName;
+        item.category = def.category;
+        item.categoryLabel = audioEffectCategoryLabel(def.category);
+        item.icon = def.icon;
+        item.thumbnailPath = def.thumbnailPath;
+        item.user = isUserPackageDir(def.packageDir, QStringLiteral("audio-effects"));
+        item.params = catalogParams(def.parameters);
+        out.append(item);
     }
     return out;
 }
 
-QVariantList AppController::audioEffectCategories() const
+QList<CatalogCategory> AppController::audioEffectCategories() const
 {
-    QVariantList out;
-    for (const auto &entry : ::audioEffectCategories()) {
-        out.append(QVariantMap{
-            {QStringLiteral("id"), entry.first},
-            {QStringLiteral("label"), entry.second},
-        });
-    }
-    return out;
+    return categoryList(::audioEffectCategories());
 }
 
 void AppController::addAudioEffect(int trackIndex, int clipIndex, const QString &effectId)
@@ -1737,6 +1772,8 @@ void AppController::previewSetAudioEffectParam(int trackIndex, int clipIndex, in
 
     beginImplicitPreviewDrag(tr("Edit audio effect"));
 
+    keyFamilyTrack(clip.audioEffects[effectIndex].paramKeyframes, key, clipRelativeUs(clip, m_playheadUs), value,
+                   drift::KeyWrite::Edit, m_recordKeyframes);
     clip.audioEffects[effectIndex].parameters.insert(key, value);
     // Audio effects are heard, not seen: a preview frame won't reflect the change, but keeping the
     // project mutated live means the next playback buffer picks it up without a commit.
@@ -1767,12 +1804,15 @@ bool AppController::setAudioEffectParam(int trackIndex, int clipIndex, int effec
     if (!def || !declaresParam(def->parameters, key))
         return false;
 
-    // Already set: succeed without an edit, so a batch repeating it leaves no empty undo step.
-    if (clip.audioEffects[effectIndex].parameters.value(key) == QVariant(value))
-        return true;
-
     const drift::Project before = m_project;
-    clip.audioEffects[effectIndex].parameters.insert(key, value);
+    drift::Effect &effect = clip.audioEffects[effectIndex];
+    const drift::Effect was = effect;
+    keyFamilyTrack(effect.paramKeyframes, key, clipRelativeUs(clip, m_playheadUs), value, drift::KeyWrite::Edit,
+                   m_recordKeyframes);
+    effect.parameters.insert(key, value);
+    // Already set: succeed without an edit, so a batch repeating it leaves no empty undo step.
+    if (effect.parameters == was.parameters && effect.paramKeyframes == was.paramKeyframes)
+        return true;
     pushProjectEdit(before, tr("Edit audio effect"));
     finishEdit(tr("Audio effect updated"));
     return true;
@@ -2047,52 +2087,44 @@ bool AppController::canPasteAttributes() const
     return isValidClipIndex(m_selectedTrack, m_selectedClip);
 }
 
-QVariantMap AppController::clipboardAttributes() const
+ClipboardAttributes AppController::clipboardAttributes() const
 {
-    QVariantMap out;
-    if (m_clipboard.isEmpty()) {
-        out.insert(QStringLiteral("hasClip"), false);
+    ClipboardAttributes out;
+    if (m_clipboard.isEmpty())
         return out;
-    }
 
     const ClipboardItem &item = m_clipboard.constFirst();
     const drift::Clip &c = item.clip;
-    out.insert(QStringLiteral("hasClip"), true);
-    out.insert(QStringLiteral("clipName"), c.name.isEmpty() ? tr("Clip") : c.name);
+    out.hasClip = true;
+    out.clipName = c.name.isEmpty() ? tr("Clip") : c.name;
 
-    const bool isVisual = (c.type != drift::ClipType::Audio);
-    out.insert(QStringLiteral("isVisual"), isVisual);
+    out.isVisual = (c.type != drift::ClipType::Audio);
+    out.hasTransform = out.isVisual && (!c.positionX.isEmpty() || !c.positionY.isEmpty()
+                                        || !c.scaleX.isEmpty() || !c.scaleY.isEmpty()
+                                        || !c.rotation.isEmpty() || !c.opacity.isEmpty()
+                                        || c.layer3d || c.ignoreCamera
+                                        || c.blendMode != drift::BlendMode::Normal
+                                        || c.flipH || c.flipV
+                                        || !item.masks.isEmpty()
+                                        || !c.animIn.isNone()
+                                        || !c.animOut.isNone());
 
-    const bool hasTransform = isVisual && (!c.positionX.isEmpty() || !c.positionY.isEmpty()
-                                           || !c.scaleX.isEmpty() || !c.scaleY.isEmpty()
-                                           || !c.rotation.isEmpty() || !c.opacity.isEmpty()
-                                           || c.layer3d
-                                           || c.blendMode != drift::BlendMode::Normal
-                                           || c.flipH || c.flipV
-                                           || !item.masks.isEmpty()
-                                           || !c.animIn.isNone()
-                                           || !c.animOut.isNone());
-    out.insert(QStringLiteral("hasTransform"), hasTransform);
+    out.isAudioOrVideo = (c.type == drift::ClipType::Video || c.type == drift::ClipType::Audio);
+    out.hasSpeed = out.isAudioOrVideo && ((std::abs(c.speed - 1.0) > 0.001) || c.hasSpeedCurve() || c.reverse);
+    out.speed = c.speed;
+    out.hasSpeedCurve = c.hasSpeedCurve();
+    out.reverse = c.reverse;
 
-    const bool isAudioOrVideo = (c.type == drift::ClipType::Video || c.type == drift::ClipType::Audio);
-    const bool hasSpeed = isAudioOrVideo && ((std::abs(c.speed - 1.0) > 0.001) || c.hasSpeedCurve() || c.reverse);
-    out.insert(QStringLiteral("isAudioOrVideo"), isAudioOrVideo);
-    out.insert(QStringLiteral("hasSpeed"), hasSpeed);
-    out.insert(QStringLiteral("speed"), c.speed);
-    out.insert(QStringLiteral("hasSpeedCurve"), c.hasSpeedCurve());
-    out.insert(QStringLiteral("reverse"), c.reverse);
+    out.hasVolume = out.isAudioOrVideo && (!c.volume.isEmpty() || c.fadeInUs > 0 || c.fadeOutUs > 0);
 
-    const bool hasVolume = isAudioOrVideo && (!c.volume.isEmpty() || c.fadeInUs > 0 || c.fadeOutUs > 0);
-    out.insert(QStringLiteral("hasVolume"), hasVolume);
+    out.hasEffects = !c.effects.isEmpty();
+    out.effectCount = int(c.effects.size());
 
-    out.insert(QStringLiteral("hasEffects"), !c.effects.isEmpty());
-    out.insert(QStringLiteral("effectCount"), c.effects.size());
+    out.hasAudioEffects = !c.audioEffects.isEmpty();
+    out.audioEffectCount = int(c.audioEffects.size());
 
-    out.insert(QStringLiteral("hasAudioEffects"), !c.audioEffects.isEmpty());
-    out.insert(QStringLiteral("audioEffectCount"), c.audioEffects.size());
-
-    out.insert(QStringLiteral("hasTransitions"), !item.transitions.isEmpty());
-    out.insert(QStringLiteral("transitionCount"), item.transitions.size());
+    out.hasTransitions = !item.transitions.isEmpty();
+    out.transitionCount = int(item.transitions.size());
 
     int count = 0;
     if (!m_selection.isEmpty()) {
@@ -2103,7 +2135,7 @@ QVariantMap AppController::clipboardAttributes() const
     } else if (isValidClipIndex(m_selectedTrack, m_selectedClip)) {
         count = 1;
     }
-    out.insert(QStringLiteral("targetClipCount"), count);
+    out.targetClipCount = count;
 
     return out;
 }
@@ -2117,18 +2149,18 @@ void AppController::requestPasteAttributes()
     emit openPasteAttributesRequested();
 }
 
-void AppController::pasteAttributes(const QVariantMap &options)
+void AppController::pasteAttributes(const PasteAttributeOptions &options)
 {
     if (m_clipboard.isEmpty())
         return;
 
-    const bool pasteTransform = options.value(QStringLiteral("transform"), false).toBool();
-    const bool pasteSpeed = options.value(QStringLiteral("speed"), false).toBool();
-    const bool pasteVolume = options.value(QStringLiteral("volume"), false).toBool();
-    const bool pasteEffects = options.value(QStringLiteral("effects"), false).toBool();
-    const bool pasteAudioEffects = options.value(QStringLiteral("audioEffects"), false).toBool();
-    const bool pasteTransitions = options.value(QStringLiteral("transitions"), false).toBool();
-    const bool replaceEffects = options.value(QStringLiteral("replaceEffects"), false).toBool();
+    const bool pasteTransform = options.transform;
+    const bool pasteSpeed = options.speed;
+    const bool pasteVolume = options.volume;
+    const bool pasteEffects = options.effects;
+    const bool pasteAudioEffects = options.audioEffects;
+    const bool pasteTransitions = options.transitions;
+    const bool replaceEffects = options.replaceEffects;
 
     if (!pasteTransform && !pasteSpeed && !pasteVolume && !pasteEffects && !pasteAudioEffects && !pasteTransitions)
         return;
@@ -2201,6 +2233,16 @@ void AppController::pasteAttributes(const QVariantMap &options)
             targetClip.anchorZ = rescaleKeyframeTrackTimes(sourceClip.anchorZ, srcDurationUs, targetDurationUs);
             targetClip.layer3d = sourceClip.layer3d && targetClip.type != drift::ClipType::Model3d;
             targetClip.opacity = rescaleKeyframeTrackTimes(sourceClip.opacity, srcDurationUs, targetDurationUs);
+            targetClip.ignoreCamera = sourceClip.ignoreCamera;
+            // Flat clips have no scene light settings of their own to hand on.
+            if (drift::takesSceneLights(sourceClip) && drift::takesSceneLights(targetClip)) {
+                targetClip.sceneLighting = sourceClip.sceneLighting;
+                targetClip.castShadow = sourceClip.castShadow;
+            }
+            if (drift::takesSceneToneMap(sourceClip) && drift::takesSceneToneMap(targetClip)) {
+                targetClip.sceneToneMap = sourceClip.sceneToneMap;
+                targetClip.sceneExposure = sourceClip.sceneExposure;
+            }
             targetClip.blendMode = sourceClip.blendMode;
             targetClip.flipH = sourceClip.flipH;
             targetClip.flipV = sourceClip.flipV;
@@ -2366,9 +2408,9 @@ void AppController::pasteAttributes(const QVariantMap &options)
     }
 }
 
-QVariantList AppController::userEffectPresets() const
+QList<UserEffectPreset> AppController::userEffectPresets() const
 {
-    QVariantList out;
+    QList<UserEffectPreset> out;
     for (const drift::EffectStackPreset &preset : drift::EffectStackStore::instance().presets()) {
         // The card has no thumbnail to draw, so it lists what is in the stack instead.
         QStringList labels;
@@ -2380,13 +2422,13 @@ QVariantList AppController::userEffectPresets() const
             const AudioEffectEntry *def = audioEffectDefForId(effect.catalogId);
             labels.append(def ? def->displayName : effect.catalogId);
         }
-        out.append(QVariantMap{
-            {QStringLiteral("id"), preset.id},
-            {QStringLiteral("label"), preset.label},
-            {QStringLiteral("effectCount"), preset.effects.size()},
-            {QStringLiteral("audioEffectCount"), preset.audioEffects.size()},
-            {QStringLiteral("labels"), labels},
-        });
+        UserEffectPreset item;
+        item.id = preset.id;
+        item.label = preset.label;
+        item.effectCount = preset.effects.size();
+        item.audioEffectCount = preset.audioEffects.size();
+        item.labels = labels;
+        out.append(item);
     }
     return out;
 }

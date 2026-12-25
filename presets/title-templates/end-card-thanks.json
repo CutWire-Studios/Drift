@@ -1,0 +1,101 @@
+{
+  "format": 1,
+  "id": "end-card-thanks",
+  "label": "End card: thanks",
+  "category": "end-card",
+  "order": 520,
+  "duration": 6,
+  "elements": [
+    {
+      "type": "text",
+      "key": "title",
+      "label": "Title",
+      "text": "Thanks for watching",
+      "box": [
+        0.1,
+        0.38,
+        0.8,
+        0.14
+      ],
+      "font": "Poppins",
+      "weight": 800,
+      "size": 0.08,
+      "color": "#FFFFFF",
+      "align": "center",
+      "valign": "middle",
+      "shadow": {
+        "color": "#000000",
+        "y": 0.06,
+        "blur": 0.2,
+        "opacity": 0.45
+      },
+      "start": 0.1,
+      "in": {
+        "preset": "blur-in",
+        "duration": 0.8,
+        "unit": "block",
+        "ease": "easeOut"
+      },
+      "out": {
+        "preset": "fade",
+        "duration": 0.5,
+        "unit": "block",
+        "ease": "easeIn"
+      }
+    },
+    {
+      "type": "shape",
+      "name": "Rule",
+      "shape": "rectangle",
+      "box": [
+        0.44,
+        0.54,
+        0.12,
+        0.004
+      ],
+      "fill": "#FF5A36",
+      "start": 0.5,
+      "in": {
+        "anim": "zoomIn",
+        "duration": 0.5,
+        "ease": "easeOut"
+      },
+      "out": {
+        "anim": "zoomOut",
+        "duration": 0.3,
+        "ease": "easeIn"
+      }
+    },
+    {
+      "type": "text",
+      "key": "line",
+      "label": "Line",
+      "text": "See you in the next one",
+      "box": [
+        0.2,
+        0.58,
+        0.6,
+        0.06
+      ],
+      "font": "Inter",
+      "weight": 400,
+      "size": 0.03,
+      "color": "#CBD5E1",
+      "align": "center",
+      "valign": "middle",
+      "start": 0.9,
+      "in": {
+        "preset": "slide-up",
+        "duration": 0.5,
+        "unit": "block",
+        "ease": "easeOut"
+      },
+      "out": {
+        "preset": "fade",
+        "duration": 0.4,
+        "unit": "block",
+        "ease": "easeIn"
+      }
+    }
+  ]
+}

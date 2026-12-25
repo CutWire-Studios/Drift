@@ -22,13 +22,13 @@ PanelFrame {
         const c = root.lab.recipe.crop
         return !c || (c.x === 0 && c.y === 0 && c.width === 1 && c.height === 1)
     }
-    readonly property var plan: {
-        void root.lab.recipe
-        void root.lab.currentAssetId
+    readonly property sourceLabPlan plan: {
+        Reactive.dependsOn(root.lab.recipe)
+        Reactive.dependsOn(root.lab.currentAssetId)
         return root.hasAsset ? root.lab.plan(root.summaryMode, exportOptions.options) : ({})
     }
     readonly property int timelineUses: {
-        void EditorState.tracksRevision
+        Reactive.dependsOn(EditorState.tracksRevision)
         const index = AssetLibrary.indexOfId(root.lab.currentAssetId)
         return index >= 0 ? EditorState.clipCountForAsset(index) : 0
     }

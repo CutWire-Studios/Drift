@@ -74,7 +74,7 @@ QString escapePercent(QString s)
     return s.replace(QLatin1Char('%'), QStringLiteral("%%"));
 }
 
-QString conversionFor(int width)
+QString conversionFor(qsizetype width)
 {
     return width > 0 ? QStringLiteral("%0") + QString::number(width) + QLatin1Char('d')
                      : QStringLiteral("%d");
@@ -98,7 +98,7 @@ bool isImageSequencePath(const QString &path)
 
 std::optional<ImageSequence> parseImageSequencePath(const QString &path)
 {
-    const int hash = path.lastIndexOf(QLatin1Char('#'));
+    const qsizetype hash = path.lastIndexOf(QLatin1Char('#'));
     if (hash <= 0)
         return std::nullopt;
 
@@ -238,9 +238,9 @@ QList<DetectedImageSequence> detectImageSequences(const QStringList &absolutePat
             leadingZero |= c.digits.size() > 1 && c.digits.startsWith(QLatin1Char('0'));
         }
 
-        QMap<int, QList<Candidate>> subgroups; // pattern width (0 = %d) -> candidates
+        QMap<qsizetype, QList<Candidate>> subgroups; // pattern width (0 = %d) -> candidates
         for (const Candidate &c : group) {
-            int width;
+            qsizetype width;
             if (mixedWidths && !leadingZero)
                 width = 0;
             else
@@ -249,7 +249,7 @@ QList<DetectedImageSequence> detectImageSequences(const QStringList &absolutePat
         }
 
         for (const QList<Candidate> &members : std::as_const(subgroups)) {
-            const int width = (mixedWidths && !leadingZero) || members.first().digits.size() <= 1
+            const qsizetype width = (mixedWidths && !leadingZero) || members.first().digits.size() <= 1
                                   ? 0
                                   : members.first().digits.size();
             int lowest = members.first().digits.toInt();

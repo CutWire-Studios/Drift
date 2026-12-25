@@ -430,17 +430,17 @@ void Keymap::rebuild()
         for (const QString &chord : m_overrides.value(id))
             claim(id, chord);
     }
-    for (int pass = 0; pass < 2; ++pass) {
-        for (const QString &id : std::as_const(ids)) {
-            if (m_overrides.contains(id))
-                continue;
-            const keymap::Preset *preset = keymap::findPreset(m_presetId);
-            if (!preset)
-                continue;
-            for (const QString &raw : keymap::presetChords(*preset, id, scopeOf(id))) {
-                const QString chord = keymap::translateForPlatform(raw, kMac);
-                if ((chord != raw) == (pass == 1))
-                    claim(id, chord);
+    const keymap::Preset *preset = keymap::findPreset(m_presetId);
+    if (preset) {
+        for (int pass = 0; pass < 2; ++pass) {
+            for (const QString &id : std::as_const(ids)) {
+                if (m_overrides.contains(id))
+                    continue;
+                for (const QString &raw : keymap::presetChords(*preset, id, scopeOf(id))) {
+                    const QString chord = keymap::translateForPlatform(raw, kMac);
+                    if ((chord != raw) == (pass == 1))
+                        claim(id, chord);
+                }
             }
         }
     }
@@ -492,44 +492,44 @@ void Keymap::persistPreset() const
     settings.setValue(kGroup + QStringLiteral("/preset"), m_presetId);
 }
 
-QVariantList Keymap::presets() const
+QList<KeymapPreset> Keymap::presets() const
 {
-    QVariantList out;
+    QList<KeymapPreset> out;
     for (const keymap::Preset &preset : keymap::presets())
-        out.append(QVariantMap{{QStringLiteral("id"), preset.id}, {QStringLiteral("name"), keymap::translatedName(preset)}});
+        out.append(KeymapPreset{.id = preset.id, .name = keymap::translatedName(preset)});
     return out;
 }
 
-QVariantList Keymap::categories() const
+QList<KeymapCategory> Keymap::categories() const
 {
-    QVariantList out;
+    QList<KeymapCategory> out;
     for (const keymap::CategoryDef &category : keymap::categories()) {
-        out.append(QVariantMap{
-            {QStringLiteral("id"), QLatin1String(category.id)},
-            {QStringLiteral("label"), keymap::translatedCategoryLabel(category)},
-            {QStringLiteral("scope"), QLatin1String(category.scope)},
-            {QStringLiteral("local"), category.local},
+        out.append(KeymapCategory{
+            .id = QLatin1String(category.id),
+            .label = keymap::translatedCategoryLabel(category),
+            .scope = QLatin1String(category.scope),
+            .local = category.local,
         });
     }
     return out;
 }
 
-QVariantList Keymap::actions() const
+QList<KeymapAction> Keymap::actions() const
 {
-    QVariantList out;
+    QList<KeymapAction> out;
     for (const keymap::ActionDef &action : keymap::actions()) {
         const QString id = QLatin1String(action.id);
         const QStringList chords = m_effective.value(id);
         const keymap::CategoryDef *category = keymap::findCategory(QLatin1String(action.category));
-        out.append(QVariantMap{
-            {QStringLiteral("id"), id},
-            {QStringLiteral("label"), keymap::translatedLabel(action)},
-            {QStringLiteral("shortcut"), chords.value(0)},
-            {QStringLiteral("shortcuts"), chords},
-            {QStringLiteral("category"), QLatin1String(action.category)},
-            {QStringLiteral("categoryLabel"), category ? keymap::translatedCategoryLabel(*category) : QString()},
-            {QStringLiteral("scope"), keymap::scopeOf(action)},
-            {QStringLiteral("modified"), m_overrides.contains(id)},
+        out.append(KeymapAction{
+            .id = id,
+            .label = keymap::translatedLabel(action),
+            .shortcut = chords.value(0),
+            .shortcuts = chords,
+            .category = QLatin1String(action.category),
+            .categoryLabel = category ? keymap::translatedCategoryLabel(*category) : QString(),
+            .scope = keymap::scopeOf(action),
+            .modified = m_overrides.contains(id),
         });
     }
     return out;
@@ -542,8 +542,15 @@ QStringList Keymap::bindings(const QString &actionId) const
 
 QString Keymap::scopeOf(const QString &actionId) const
 {
-    const keymap::ActionDef *action = keymap::findAction(actionId);
-    return action ? keymap::scopeOf(*action) : QString();
+    static const QHash<QString, QString> scopes = [] {
+        QHash<QString, QString> map;
+        const auto &all = keymap::actions();
+        map.reserve(all.size());
+        for (const keymap::ActionDef &action : all)
+            map.insert(QLatin1String(action.id), keymap::scopeOf(action));
+        return map;
+    }();
+    return scopes.value(actionId);
 }
 
 QString Keymap::labelFor(const QString &actionId) const

@@ -24,6 +24,7 @@
 #include <QOpenGLExtraFunctions>
 #include <QOpenGLFramebufferObject>
 #include <QOpenGLShaderProgram>
+#include <QSet>
 #include <QSize>
 #include <QString>
 #include <QStringList>
@@ -48,6 +49,7 @@ struct SwsContext;
 
 namespace drift {
 struct DepthFrame;
+struct EnvironmentMap;
 }
 
 namespace drift::skia {
@@ -61,6 +63,7 @@ class D3d11GlInterop;
 #endif
 
 struct FrameHistoryStore;
+struct SceneShadowStore;
 
 // A framebuffer plus its size. Owns the FBO; hand it back to GlRuntime with
 // releaseTarget() so it can be recycled rather than freed.
@@ -113,8 +116,12 @@ struct UserProgram
     std::unique_ptr<QOpenGLShaderProgram> program;
     QStringList customNames;   // attribute names without the "a_" prefix, in location order
     QVector<int> customLocations;
+    // The sampler2D uniforms the linked program reads, engine-bound ones excepted, with their
+    // locations. A sampler's index here is its texture unit.
+    std::vector<std::pair<std::string, int>> samplers;
     QString log;
     bool ok = false;
+    bool hasSceneVariant = false; // the source names DRIFT_SCENE_LIGHTS
 };
 
 // One procedural mesh's buffers, keyed by its content hash so identical geometry from successive
@@ -132,6 +139,38 @@ struct ProceduralMeshGpu
     // One VAO per distinct custom-attribute layout a shader asked for (almost always one).
     std::vector<std::pair<std::string, GLuint>> vaos;
     size_t bytes = 0;
+    // Min then max over the vertices of every instance, worked out when a shadow map is first fitted
+    // to the mesh. Min above max: nothing usable to fit to.
+    bool boundsKnown = false;
+    std::array<float, 6> bounds{1, 1, 1, -1, -1, -1};
+};
+
+// A picture of a procedural package, uploaded with mipmaps and repeat wrapping.
+struct ProceduralTextureGpu
+{
+    std::string assetHash;
+    std::string name;
+    GLuint texture = 0;
+    size_t bytes = 0;
+    quint64 lastUsed = 0; // ProceduralCache::draws
+};
+
+// What a scene:target is drawn into: colour and depth are both sampleable textures. Handed out by
+// acquireProceduralTarget.
+struct ProceduralTargetGpu
+{
+    int width = 0;
+    int height = 0;
+    bool hasColor = true;
+    bool floatColor = false;
+    bool hasDepth = true;
+    bool depthCompare = false; // the depth is read through a sampler2DShadow
+    GLuint fbo = 0;
+    GLuint colorTexture = 0;
+    GLuint depthTexture = 0;
+    size_t bytes = 0;
+    quint64 lastUsed = 0; // ProceduralCache::draws
+    bool inUse = false;
 };
 
 struct CompiledPass
@@ -169,6 +208,7 @@ public:
     GLuint vao = 0;
     GLuint vbo = 0;
     std::unique_ptr<QOpenGLShaderProgram> copyProgram;
+    GLuint blurSampler = 0;
     std::map<QString, CompiledEffect> programs;
     std::map<QString, GLuint> staticTextures; // absolute path -> GL texture
 
@@ -203,8 +243,23 @@ public:
     };
     ModelCache models;
 
-    // Procedural clips: linked user programs by "<sourceHash>/<shader>" and uploaded meshes, both
-    // bounded. Destroyed in shutdown(); the meshes also in releaseCaches().
+    // The built-in programs whose scene-lit variant this GPU rejected, so sceneLitProgram() tries each once.
+    // The same for the programs of drawModelDepth().
+    QSet<QString> failedSceneVariants;
+
+    // The pictures of Environment clips, each as long as somebody holds its map. Destroyed in shutdown() and
+    // releaseCaches().
+    struct EnvironmentTexture
+    {
+        std::weak_ptr<const drift::EnvironmentMap> map;
+        GLuint texture = 0;
+    };
+    std::vector<EnvironmentTexture> environmentTextures;
+
+    // Procedural clips: linked user programs by "<sourceHash>/<shader>", with "+scene" behind it for the
+    // variant that reads the scene lights, and uploaded meshes,
+    // package pictures and pass targets, all bounded. Destroyed in shutdown(); all but the programs
+    // also in releaseCaches().
     std::map<QString, UserProgram> userPrograms;
     struct ProceduralCache
     {
@@ -212,6 +267,22 @@ public:
         std::unordered_map<std::uint64_t, std::list<ProceduralMeshGpu>::iterator> index;
         size_t totalBytes = 0;
         static constexpr size_t kMaxBytes = 256ull * 1024 * 1024;
+
+        std::list<ProceduralTextureGpu> textures; // most recent first
+        size_t textureBytes = 0;
+        std::list<ProceduralTargetGpu> targets; // most recent first
+        size_t targetBytes = 0;
+        GLuint litShadowMap = 0; // litShadowMap(): what u_shadowMap reads when there is no shadow
+        quint64 draws = 0; // procedural clips drawn so far; what the draw under way uses is never evicted
+#if defined(Q_OS_ANDROID) || defined(Q_OS_WASM)
+        static constexpr size_t kMaxTextureBytes = 64ull * 1024 * 1024;
+        static constexpr size_t kMaxTargetBytes = 64ull * 1024 * 1024;
+#else
+        static constexpr size_t kMaxTextureBytes = 256ull * 1024 * 1024;
+        static constexpr size_t kMaxTargetBytes = 256ull * 1024 * 1024;
+#endif
+        // A preview resize leaves targets of the old size behind; they go after this many draws.
+        static constexpr quint64 kMaxIdleDraws = 240;
     };
     ProceduralCache procedurals;
 
@@ -292,6 +363,10 @@ public:
     // use and emptied by releaseCaches() and shutdown() with the context current.
     std::shared_ptr<FrameHistoryStore> frameHistory;
 
+    // The shadow atlases of the composition under way; see SceneShadowAtlas.h. They live in the target pool
+    // of `procedurals`.
+    std::shared_ptr<SceneShadowStore> sceneShadows;
+
     // A sampleable depth attachment for model clips that take part in depth occlusion: the
     // pooled targets carry a renderbuffer, which a later pass cannot read. One is enough, since
     // model draws run one at a time on the GL thread. Destroyed in shutdown().
@@ -335,9 +410,13 @@ public:
     // driver log are recorded in ProceduralDiagnostics::shaders(sourceHash) the first time, and the
     // log is also returned in *log. Returns null on failure. GL thread only: wrap in exec() from
     // anywhere else.
+    //
+    // `sceneLit` asks for the variant with DRIFT_SCENE_LIGHTS defined, a program of its own. A shader
+    // without that name in its source has none and gives its plain program. A variant that fails leaves
+    // the diagnostics alone: the plain program, which the caller then draws with, is what they are about.
     const UserProgram *compileUserProgram(const QString &sourceHash, const QString &shaderName,
                                           const QString &vertexSource, const QString &fragmentSource,
-                                          QString *log = nullptr);
+                                          QString *log = nullptr, bool sceneLit = false);
 
     // Framebuffers are recycled by size (and depth attachment): allocating a fresh FBO per
     // effect per frame churns GPU memory during steady-state playback. wantDepth is only set
@@ -353,6 +432,9 @@ public:
     // glFinish then read the FBO. Apple's GL can hand toImage() a half-resolved
     // tile without this, so two scrubs of the same timestamp would not match.
     QImage readTarget(const GlTarget &target);
+    // The same for a straight-alpha target: toImage() labels every FBO premultiplied, and
+    // readTarget()'s conversion would un-premultiply (brighten) translucent pixels.
+    QImage readStraightTarget(const GlTarget &target);
 
     // Export NV12 ring. Convert the composited (premultiplied) canvas to BT.709
     // limited NV12 and pack into a PIXEL_PACK_BUFFER without waiting. `slot` is
@@ -601,9 +683,9 @@ private:
     // pipelining and only these chips need it. Written once on the GL thread when
     // the context comes up, read on the GL thread while compositing.
     bool m_limitedPreviewGpu = false;
-    AVFrame *m_hwImportStaging = nullptr;
-    AVFrame *m_importNv12 = nullptr;
-    ::SwsContext *m_importSws = nullptr;
+    drift::AvFramePtr m_hwImportStaging;
+    drift::AvFramePtr m_importNv12;
+    drift::SwsContextPtr m_importSws;
     void *m_cudaYResource = nullptr;
     void *m_cudaUvResource = nullptr;
     // The CUDA device the two resources were registered under. Registrations belong to its
@@ -672,12 +754,17 @@ extern const char *const kQuadVertexShader;
 GLuint uploadTexture(QOpenGLExtraFunctions *gl, const QImage &image, bool flipVertically = false);
 bool blitTextureToTarget(GlRuntime &rt, QOpenGLExtraFunctions *gl, GLuint srcTex, GlTarget &dest);
 GLuint staticTexture(GlRuntime &rt, QOpenGLExtraFunctions *gl, const QString &path);
+// The shared 1x1 transparent texture, for a sampler with nothing to show.
+GLuint transparentTexture(GlRuntime &rt, QOpenGLExtraFunctions *gl);
 
 // The texture unit the depth map is bound to, clear of the units package inputs count up from.
 // GL 3.3 and GLES 3.0 both guarantee 16 fragment units.
 constexpr int kDepthTextureUnit = 8;
 // The clip's folded mask stack, for "requires": "mask" packages. Next to the depth unit.
 constexpr int kClipMaskTextureUnit = 9;
+// A text clip's per-glyph index raster, for "requires": "glyphIndex" packages. Shares the top of the
+// range with the future frames, so a package cannot ask for both of those and two future frames.
+constexpr int kGlyphIndexTextureUnit = 12;
 // The clip's recorded source frames (an atlas) for "history" packages, and the effect's own
 // result from the previous frame for "previousOutput" ones. The top of the 16 units every context
 // guarantees, out of reach of the sampler params paramSamplerUnit hands out from the bottom.
@@ -717,6 +804,10 @@ struct PipelineAux
     // The clip's masks folded into one coverage map (r: 1 inside), in the same uv space as the
     // pipeline's source 0. 0 leaves u_hasClipMask at 0.
     GLuint clipMask = 0;
+    // A text clip's glyph index raster in the same uv space as source 0 (see driftGlyphId in the
+    // package prelude), and its glyph, word and line counts. 0 leaves u_glyphCounts.w at 0.
+    GLuint glyphIndex = 0;
+    std::array<float, 3> glyphCounts{};
     // Track, trackMask and audio params' textures, keyed by param key. A missing key binds transparent.
     QHash<QString, GLuint> paramTextures;
     // Audio params' level, bass and beat, keyed by param key; a missing key reads 0.

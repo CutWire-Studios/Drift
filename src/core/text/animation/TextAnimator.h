@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/animation/Keyframe.h"
+#include "core/base/Expected.h"
 #include "core/base/Time.h"
 #include "core/project/sources/VectorSource.h"
 
@@ -104,7 +105,16 @@ struct TextRangeSelector
     double minAmount = -100.0;
     double maxAmount = 100.0;
 
-    // Karaoke: coverage 1 on the word being spoken (EvalContext::activeWordIndex).
+    // Karaoke: coverage 1 on the word being spoken (EvalContext::activeWordIndex). With no envelope
+    // fields that is binary. `attackUs` ramps coverage 0 -> 1 with `ease` over the time since the word
+    // became active; `releaseUs` ramps it back 1 -> 0 (the ease run backwards), starting when the
+    // word stops being active, or right after the attack when `pulse` is set (a 1 -> peak -> 1 pop).
+    // `accumulate` keeps every word that has started at coverage 1, each ramping from its own start.
+    // Without word times in the context all of it degrades to the binary form.
+    TimeUs attackUs = 0;
+    TimeUs releaseUs = 0;
+    bool pulse = false;
+    bool accumulate = false;
 
     quint32 seed = 0; // Random order / Noise; 0 = the stable legacy hash
 };
@@ -125,6 +135,73 @@ struct TextAnimWipe
     double softness = 0.3;   // edge width as a fraction of the masked box
 };
 
+// Whole-block reveal as `count` bands (rotated by angleDeg) sliding in from alternating sides.
+struct TextAnimSlice
+{
+    bool enabled = false;
+    int count = 5;
+    double angleDeg = 0.0;
+    double offsetPx = 120.0; // project px each band travels
+};
+
+// Characters with coverage > 0 show random glyphs from `charset` that change at `rateHz`.
+struct TextAnimScramble
+{
+    bool enabled = false;
+    QString charset; // empty = the built-in set
+    double rateHz = 20.0;
+};
+
+// Stroked copies of the whole block behind it, drifting outward; coverage scales their opacity.
+struct TextAnimEcho
+{
+    bool enabled = false;
+    int count = 4;
+    double scaleStep = 6.0; // percent per copy
+    double offsetX = 0.0;   // project px per copy
+    double offsetY = 0.0;
+    double width = 3.0;     // stroke, project px
+    bool rainbow = false;
+    double speedHz = 0.5;   // cycles per second of the outward drift; 0 = still
+    QColor color{255, 255, 255};
+};
+
+// Particles shed by the text's own pixels (core/.../ParticleSim.h, TextMask emitter). Disintegrate
+// emits as the block wipe of the same animator hides the text, Dust is that run backwards so the
+// text is rebuilt from arriving grains, Sparkle sheds from the active word at `rate` per second.
+// Lengths are project px.
+enum class TextParticleMode { Disintegrate, Dust, Sparkle };
+
+struct TextAnimParticles
+{
+    bool enabled = false;
+    TextParticleMode mode = TextParticleMode::Disintegrate;
+    int count = 6000;    // pixels sampled from the text (capped by the platform budget)
+    double revealAngle = 0.0; // direction the grains leave (or arrive) across the text: 0 = left to right, 90 = down
+    double scatter = 0.3;     // 0..1 noise on that order, so the front is ragged
+    double rate = 90.0;  // Sparkle: particles per second
+    double size = 5.0;
+    double sizeVar = 0.4;
+    double life = 1.2;
+    double lifeVar = 0.4;
+    double speed = 200.0;
+    double speedVar = 0.5;
+    double direction = 300.0; // degrees, 0 = right, 90 = down
+    double spread = 140.0;
+    double gravity = 0.0;
+    double wind = 0.0;
+    double drag = 1.0;
+    double turbulence = 0.0;
+    int sprite = 0;       // GeneratorKinds sprite index
+    bool additive = false;
+    bool textColor = true; // grains take the colour of the pixel they came from
+    QColor color{255, 255, 255};
+    int seed = 1;
+
+    // How far from the text a grain can get, for the raster's bleed.
+    double reachPx() const;
+};
+
 // The deltas an animator applies at coverage 1. Mirrors skottie's AnimatedProps plus skew and a
 // soft-mask wipe. Position/tracking are additive, scale multiplicative, opacity and colours lerp.
 struct TextAnimatorProps
@@ -141,6 +218,8 @@ struct TextAnimatorProps
     bool hasFillOpacity = false;
     TextAnimParam strokeOpacity{100.0};
     bool hasStrokeOpacity = false;
+    TextAnimParam glow{100.0}; // percent: scales the opacity of Glow layers
+    bool hasGlow = false;
     QColor fillColor;
     bool hasFillColor = false;
     QColor strokeColor;
@@ -152,6 +231,10 @@ struct TextAnimatorProps
     TextAnimParam lineSpacing{0.0}; // project px
     TextAnimParam strokeWidth{0.0}; // project px, additive
     TextAnimWipe wipe;
+    TextAnimSlice slice;       // block animators only
+    TextAnimScramble scramble; // per-fragment animators only
+    TextAnimEcho echo;         // block animators only
+    TextAnimParticles particles; // block animators only
 };
 
 struct TextAnimator
@@ -198,6 +281,23 @@ struct TextAnimationSlot
     bool isActive() const { return enabled && (!presetId.isEmpty() || !animators.isEmpty()); }
 };
 
+// A slot can name a GLSL animation package (animations/<id>) instead of a preset: presetId is
+// "anim:<packageId>" and `params` holds the package's own parameter values plus the shared
+// "duration" (In/Out), "period" (Loop) and "ease" (In/Out) controls. The shader runs over the
+// text clip's isolated layer, so the text animator ignores such a slot.
+inline constexpr QLatin1String kShaderTextAnimationPrefix{"anim:"};
+bool isShaderTextAnimationId(const QString &presetId);
+QString shaderTextAnimationPackageId(const QString &presetId);
+
+// The shader progress of a package slot at `timelineUs`, or nullopt when its pass has nothing to
+// do (an In that has settled, an Out that has not started). Timing follows the built-in slots:
+// In and Out run for `defaultDurationUs` (or the slot's "duration" / durationUs) after `delayUs`
+// from the window start / before its end, eased by the "ease" param; Loop is the phase of the
+// "period" param (or `defaultDurationUs`), or one pass over the whole window when that is 0.
+std::optional<double> shaderTextSlotProgress(TextAnimSlotKind kind, const TextAnimationSlot &slot,
+                                             TimeUs defaultDurationUs, TimeUs windowStartUs,
+                                             TimeUs windowDurationUs, TimeUs timelineUs);
+
 enum class TextAnchorGrouping { Character, Word, Line, All };
 
 struct TextAnimationSet
@@ -238,19 +338,19 @@ TextCaret::Shape textCaretShapeFromString(const QString &shape);
 // JSON. A constant param is written as a plain number, a curve as {value, curve}. Defaults are
 // omitted on write and restored on read, so preset files stay short.
 QJsonValue textAnimParamToJson(const TextAnimParam &param);
-TextAnimParam textAnimParamFromJson(const QJsonValue &value, double fallback);
+[[nodiscard]] Expected<TextAnimParam> textAnimParamFromJson(const QJsonValue &value, double fallback);
 QJsonValue textEaseSpecToJson(const TextEaseSpec &ease);
-TextEaseSpec textEaseSpecFromJson(const QJsonValue &value);
+[[nodiscard]] Expected<TextEaseSpec> textEaseSpecFromJson(const QJsonValue &value);
 QJsonObject textRangeSelectorToJson(const TextRangeSelector &selector);
-TextRangeSelector textRangeSelectorFromJson(const QJsonObject &o);
+[[nodiscard]] Expected<TextRangeSelector> textRangeSelectorFromJson(const QJsonObject &o);
 QJsonObject textAnimatorToJson(const TextAnimator &animator);
-TextAnimator textAnimatorFromJson(const QJsonObject &o);
+[[nodiscard]] Expected<TextAnimator> textAnimatorFromJson(const QJsonObject &o);
 QJsonObject textCaretToJson(const TextCaret &caret);
-TextCaret textCaretFromJson(const QJsonObject &o);
+[[nodiscard]] Expected<TextCaret> textCaretFromJson(const QJsonObject &o);
 QJsonObject textAnimationSlotToJson(const TextAnimationSlot &slot);
-TextAnimationSlot textAnimationSlotFromJson(const QJsonObject &o);
+[[nodiscard]] Expected<TextAnimationSlot> textAnimationSlotFromJson(const QJsonObject &o);
 QJsonObject textAnimationSetToJson(const TextAnimationSet &set);
-TextAnimationSet textAnimationSetFromJson(const QJsonObject &o);
+[[nodiscard]] Expected<TextAnimationSet> textAnimationSetFromJson(const QJsonObject &o);
 // Everything that changes the evaluated motion (cache keys).
 quint64 textAnimationSetHash(const TextAnimationSet &set);
 
@@ -290,6 +390,7 @@ struct FragmentProps
     double opacity = 1.0;
     double fillOpacity = 1.0;
     double strokeOpacity = 1.0;
+    double glow = 1.0;
     double blurPx = 0.0;
     double tracking = 0.0; // the raw per-fragment tracking that produced part of dx
     double lineSpacing = 0.0;
@@ -299,7 +400,9 @@ struct FragmentProps
     double wipeProgress = -1.0; // revealed fraction 0..1; -1 = no wipe
     double wipeAngle = -90.0;
     double wipeSoftness = 0.3;
+    char32_t scrambleCp = 0;    // a glyph to draw in place of the real one; 0 = the real one
     bool hidden = false;
+    bool wordAnchor = false;    // scale / rotate about the whole word, whatever the anchor grouping
 };
 
 // Whole-layer motion (animators whose selectors are all domain All). Rides on the GPU layer.
@@ -314,6 +417,15 @@ struct BlockProps
     double wipeProgress = -1.0;
     double wipeAngle = -90.0;
     double wipeSoftness = 0.3;
+    double sliceProgress = -1.0; // 0..1 while the bands are still sliding; -1 = none
+    TextAnimParticles particles; // enabled while its slot is shedding grains
+    double particleClockSec = 0.0; // the grains' clock: seconds into a disintegrate / dust slot, into the window for a sparkle
+    double particleSlotSec = 0.0;  // length of that slot (sparkle: 0)
+    int sliceCount = 5;
+    double sliceAngle = 0.0;
+    double sliceOffsetPx = 0.0;  // render px
+    double echoAmount = -1.0;    // 0..1 opacity scale; <= 0 = no echo
+    TextAnimEcho echo;
 };
 
 struct CaretState
@@ -336,6 +448,15 @@ struct Frame
     quint64 poseHash = 0;  // quantised props, for cache keys of held poses
 };
 
+// Per-word [start, end) in timeline time, indexed by reading-order word index. Empty when the
+// words have no known timing.
+struct WordTiming
+{
+    QList<TimeUs> startUs;
+    QList<TimeUs> endUs;
+    bool isEmpty() const { return startUs.isEmpty(); }
+};
+
 struct EvalContext
 {
     TimeUs windowStartUs = 0;    // clip start, or the cue start for subtitles
@@ -347,6 +468,13 @@ struct EvalContext
     double renderScale = 1.0;
     double alignFactor = 0.5;    // 0 left, 0.5 centre, 1 right
     int activeWordIndex = -1;    // karaoke
+    WordTiming words;
+    // The active word's span, and the word that was active before it with the moment it stopped
+    // being (all timeline time; -1 = unknown). resolveActiveWord fills them from `words`.
+    TimeUs activeWordStartUs = -1;
+    TimeUs activeWordEndUs = -1;
+    int previousWordIndex = -1;
+    TimeUs wordSwitchUs = -1;
     QColor baseFillColor = Qt::white;
     QColor baseStrokeColor = Qt::black;
 };
@@ -360,9 +488,26 @@ struct ResolvedSlots
     QList<TextAnimator> loop;
 };
 
+// Derives the active word's span and the previous word from ctx.words and ctx.activeWordIndex.
+void resolveActiveWord(EvalContext &ctx);
+
 Frame evaluateTextAnimation(const TextAnimationSet &set, const ResolvedSlots &resolved,
                             const QList<FragmentInfo> &fragments, const Domains &domains,
                             const EvalContext &ctx);
+
+// Fires an animation on one word: the slots' animators are evaluated over just that word's
+// fragments, with progress counted from the word's start (a Loop slot runs only while the word lasts),
+// and composed onto `frame`. Block-domain animators act on the word. Nothing happens before the
+// word starts; once the animation has settled the frame is as it was, so a held pose stays cacheable.
+void applyWordAnimation(Frame &frame, const TextAnimationSet &set, const ResolvedSlots &resolved,
+                        const QList<FragmentInfo> &fragments, int wordIndex, TimeUs wordStartUs,
+                        TimeUs wordEndUs, const EvalContext &ctx);
+
+// The glyph a scrambled fragment shows: deterministic in (seed, time quantised to rateHz).
+char32_t scrambleGlyph(const TextAnimScramble &scramble, int seed, TimeUs timelineUs);
+
+// The coverage a Karaoke selector gives word `wordIndex` at ctx.timelineUs.
+double karaokeCoverage(const TextRangeSelector &selector, int wordIndex, const EvalContext &ctx);
 
 // Building blocks, exposed for tests.
 // Coverage of one domain index for a Curves selector at `progress` (0..1). Skottie's shape maths.
@@ -387,6 +532,8 @@ struct Bounds
     double maxScale = 1.0;
     double maxRotationDeg = 0.0;
     double maxTrackingPx = 0.0;
+    double maxGrow = 0.0;    // fraction of the block's larger side the echo copies reach
+    double maxExtraPx = 0.0; // render px: slice travel, echo offset and stroke
 };
 Bounds animationBounds(const ResolvedSlots &resolved, const EvalContext &ctx);
 

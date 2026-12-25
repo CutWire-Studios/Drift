@@ -34,7 +34,7 @@ ListView {
     boundsBehavior: Flickable.StopAtBounds
     interactive: contentWidth > width
 
-    model: [{ id: "", name: qsTr("Main") }].concat(EditorState.sequenceTabs)
+    model: [{ id: "", name: qsTr("Main") }, ...EditorState.sequenceTabs]
 
     onCurrentIndexChanged: positionViewAtIndex(currentIndex, ListView.Contain)
 

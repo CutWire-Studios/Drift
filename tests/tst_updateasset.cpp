@@ -1,9 +1,15 @@
 #include <QtTest>
 
-#include <QJsonArray>
-#include <QJsonObject>
-
 #include "app/online/updates/UpdateAsset.h"
+
+namespace {
+
+drift::GithubAsset githubAsset(const QString &name, const QString &url, const QString &digest = {}, qint64 size = 0)
+{
+    return {name, url, digest.isEmpty() ? std::nullopt : std::optional<QString>(digest), size};
+}
+
+} // namespace
 
 class UpdateAssetTest : public QObject
 {
@@ -32,19 +38,14 @@ void UpdateAssetTest::versionText()
 
 void UpdateAssetTest::windowsInstallerIgnoresPortableZip()
 {
-    const QJsonArray assets{
-            QJsonObject{{QStringLiteral("name"), QStringLiteral("Drift-Portable-1.2.0-x64.zip")},
-                        {QStringLiteral("browser_download_url"),
-                         QStringLiteral("https://github.com/CutWire-Studios/Drift/releases/download/v1.2.0/Drift-Portable-1.2.0-x64.zip")}},
-            QJsonObject{{QStringLiteral("name"), QStringLiteral("Drift-Setup-1.2.0-x64.exe")},
-                        {QStringLiteral("browser_download_url"),
-                         QStringLiteral("https://github.com/CutWire-Studios/Drift/releases/download/v1.2.0/Drift-Setup-1.2.0-x64.exe")},
-                        {QStringLiteral("digest"),
-                         QStringLiteral("sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef")},
-                        {QStringLiteral("size"), 42}},
-            QJsonObject{{QStringLiteral("name"), QStringLiteral("Drift-1.2.0-arm64.dmg")},
-                        {QStringLiteral("browser_download_url"),
-                         QStringLiteral("https://github.com/CutWire-Studios/Drift/releases/download/v1.2.0/Drift-1.2.0-arm64.dmg")}}};
+    const QList<drift::GithubAsset> assets{
+            githubAsset(QStringLiteral("Drift-Portable-1.2.0-x64.zip"),
+                  QStringLiteral("https://github.com/CutWire-Studios/Drift/releases/download/v1.2.0/Drift-Portable-1.2.0-x64.zip")),
+            githubAsset(QStringLiteral("Drift-Setup-1.2.0-x64.exe"),
+                  QStringLiteral("https://github.com/CutWire-Studios/Drift/releases/download/v1.2.0/Drift-Setup-1.2.0-x64.exe"),
+                  QStringLiteral("sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"), 42),
+            githubAsset(QStringLiteral("Drift-1.2.0-arm64.dmg"),
+                  QStringLiteral("https://github.com/CutWire-Studios/Drift/releases/download/v1.2.0/Drift-1.2.0-arm64.dmg"))};
 
     const drift::ReleaseAsset asset = drift::selectReleaseAsset(assets, QStringLiteral("windows"),
                                                                 QStringLiteral("x86_64"));
@@ -55,10 +56,9 @@ void UpdateAssetTest::windowsInstallerIgnoresPortableZip()
     // An x64 installer is not offered to an arm64 machine.
     QVERIFY(drift::selectReleaseAsset(assets, QStringLiteral("windows"), QStringLiteral("arm64")).url.isEmpty());
 
-    QJsonArray withArm = assets;
-    withArm.append(QJsonObject{{QStringLiteral("name"), QStringLiteral("Drift-Setup-1.2.0-arm64.exe")},
-                               {QStringLiteral("browser_download_url"),
-                                QStringLiteral("https://github.com/CutWire-Studios/Drift/releases/download/v1.2.0/Drift-Setup-1.2.0-arm64.exe")}});
+    QList<drift::GithubAsset> withArm = assets;
+    withArm.append(githubAsset(QStringLiteral("Drift-Setup-1.2.0-arm64.exe"),
+                  QStringLiteral("https://github.com/CutWire-Studios/Drift/releases/download/v1.2.0/Drift-Setup-1.2.0-arm64.exe")));
     QCOMPARE(drift::selectReleaseAsset(withArm, QStringLiteral("windows"), QStringLiteral("arm64")).name,
              QStringLiteral("Drift-Setup-1.2.0-arm64.exe"));
     QCOMPARE(drift::selectReleaseAsset(withArm, QStringLiteral("windows"), QStringLiteral("x86_64")).name,
@@ -67,13 +67,11 @@ void UpdateAssetTest::windowsInstallerIgnoresPortableZip()
 
 void UpdateAssetTest::macDiskImage()
 {
-    const QJsonArray assets{
-            QJsonObject{{QStringLiteral("name"), QStringLiteral("Drift-Setup-1.2.0-x64.exe")},
-                        {QStringLiteral("browser_download_url"),
-                         QStringLiteral("https://github.com/CutWire-Studios/Drift/releases/download/v1.2.0/Drift-Setup-1.2.0-x64.exe")}},
-            QJsonObject{{QStringLiteral("name"), QStringLiteral("Drift-1.2.0-arm64.dmg")},
-                        {QStringLiteral("browser_download_url"),
-                         QStringLiteral("https://github.com/CutWire-Studios/Drift/releases/download/v1.2.0/Drift-1.2.0-arm64.dmg")}}};
+    const QList<drift::GithubAsset> assets{
+            githubAsset(QStringLiteral("Drift-Setup-1.2.0-x64.exe"),
+                  QStringLiteral("https://github.com/CutWire-Studios/Drift/releases/download/v1.2.0/Drift-Setup-1.2.0-x64.exe")),
+            githubAsset(QStringLiteral("Drift-1.2.0-arm64.dmg"),
+                  QStringLiteral("https://github.com/CutWire-Studios/Drift/releases/download/v1.2.0/Drift-1.2.0-arm64.dmg"))};
 
     const drift::ReleaseAsset asset = drift::selectReleaseAsset(assets, QStringLiteral("macos"),
                                                                 QStringLiteral("arm64"));
@@ -82,13 +80,11 @@ void UpdateAssetTest::macDiskImage()
 
 void UpdateAssetTest::linuxAppImageIgnoresZsync()
 {
-    const QJsonArray assets{
-            QJsonObject{{QStringLiteral("name"), QStringLiteral("Drift-1.2.0-x86_64.AppImage.zsync")},
-                        {QStringLiteral("browser_download_url"),
-                         QStringLiteral("https://github.com/CutWire-Studios/Drift/releases/download/v1.2.0/Drift-1.2.0-x86_64.AppImage.zsync")}},
-            QJsonObject{{QStringLiteral("name"), QStringLiteral("Drift-1.2.0-x86_64.AppImage")},
-                        {QStringLiteral("browser_download_url"),
-                         QStringLiteral("https://github.com/CutWire-Studios/Drift/releases/download/v1.2.0/Drift-1.2.0-x86_64.AppImage")}}};
+    const QList<drift::GithubAsset> assets{
+            githubAsset(QStringLiteral("Drift-1.2.0-x86_64.AppImage.zsync"),
+                  QStringLiteral("https://github.com/CutWire-Studios/Drift/releases/download/v1.2.0/Drift-1.2.0-x86_64.AppImage.zsync")),
+            githubAsset(QStringLiteral("Drift-1.2.0-x86_64.AppImage"),
+                  QStringLiteral("https://github.com/CutWire-Studios/Drift/releases/download/v1.2.0/Drift-1.2.0-x86_64.AppImage"))};
 
     const drift::ReleaseAsset asset = drift::selectReleaseAsset(assets, QStringLiteral("linux"),
                                                                 QStringLiteral("x86_64"));
@@ -110,13 +106,11 @@ void UpdateAssetTest::checksumFromSums()
 
 void UpdateAssetTest::rejectsNonGitHubUrl()
 {
-    const QJsonArray assets{
-            QJsonObject{{QStringLiteral("name"), QStringLiteral("Drift-Setup-1.2.0-x64.exe")},
-                        {QStringLiteral("browser_download_url"),
-                         QStringLiteral("http://github.com/CutWire-Studios/Drift/releases/download/v1.2.0/Drift-Setup-1.2.0-x64.exe")}},
-            QJsonObject{{QStringLiteral("name"), QStringLiteral("Drift-Setup-1.2.0-x64.exe")},
-                        {QStringLiteral("browser_download_url"),
-                         QStringLiteral("https://example.com/Drift-Setup-1.2.0-x64.exe")}}};
+    const QList<drift::GithubAsset> assets{
+            githubAsset(QStringLiteral("Drift-Setup-1.2.0-x64.exe"),
+                  QStringLiteral("http://github.com/CutWire-Studios/Drift/releases/download/v1.2.0/Drift-Setup-1.2.0-x64.exe")),
+            githubAsset(QStringLiteral("Drift-Setup-1.2.0-x64.exe"),
+                  QStringLiteral("https://example.com/Drift-Setup-1.2.0-x64.exe"))};
     QVERIFY(drift::selectReleaseAsset(assets, QStringLiteral("windows"), QStringLiteral("x86_64")).url.isEmpty());
 }
 

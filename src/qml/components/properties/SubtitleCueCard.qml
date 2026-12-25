@@ -8,11 +8,17 @@ Item {
     required property real start
     required property real end
     required property string text
+    required property var words
     readonly property bool isActive: index === editor.activeCueIndex
     readonly property bool isSelected: index === editor.selectedCueIndex
 
     width: ListView.view ? ListView.view.width : 0
-    height: card.height + (isSelected ? addRow.height : 0)
+    height: card.height
+    z: rowActions.shown ? 2 : 0
+
+    readonly property var wordList: words.length > 0 ? words : text.split(/\s+/).filter(w => w.length > 0).map(w => ({ text: w }))
+
+    HoverHandler { id: cardHover }
 
     Rectangle {
         id: card
@@ -58,18 +64,71 @@ Item {
             }
 
             Text {
-                width: parent.width
-                wrapMode: Text.WordWrap
-                text: cueDelegate.text.length ? cueDelegate.text : qsTr("(empty)")
+                visible: cueDelegate.wordList.length === 0
+                text: qsTr("(empty)")
                 font.family: Theme.fontFamily
-                font.pixelSize: cueDelegate.isActive ? Theme.fontSizeBase : Theme.fontSizeSm
-                font.weight: cueDelegate.isActive ? Font.DemiBold : Font.Normal
-                font.italic: !cueDelegate.text.length
-                color: cueDelegate.isActive ? Theme.c.subtitleCueCard.accentClip
-                       : (cueDelegate.isSelected || rowHover.containsMouse ? Theme.c.subtitleCueCard.foreground : Theme.c.subtitleCueCard.foregroundBase)
-                opacity: (cueDelegate.isActive || cueDelegate.isSelected) ? 1.0 : (rowHover.containsMouse ? 0.95 : 0.82)
-                Behavior on opacity { NumberAnimation { duration: 200 } }
-                Behavior on color { ColorAnimation { duration: 200 } }
+                font.pixelSize: Theme.fontSizeSm
+                font.italic: true
+                color: Theme.c.subtitleCueCard.foregroundBase
+                opacity: 0.82
+            }
+
+            Flow {
+                width: parent.width
+                spacing: 2
+
+                Repeater {
+                    model: cueDelegate.wordList
+
+                    Rectangle {
+                        id: chip
+                        required property int index
+                        required property var modelData
+                        readonly property bool marked: (modelData.role ?? -1) >= 0 || modelData.style !== undefined
+                                                       || !!modelData.emoji || !!modelData.hidden
+                        width: chipText.implicitWidth + 8
+                        height: chipText.implicitHeight + 4
+                        radius: Theme.c.subtitleWordChip.radius
+                        color: chipArea.containsMouse ? Theme.c.subtitleWordChip.backgroundHover : "transparent"
+                        border.width: chipArea.containsMouse ? Theme.c.subtitleWordChip.borderWidth : 0
+                        border.color: Theme.c.subtitleWordChip.border
+
+                        Text {
+                            id: chipText
+                            anchors.centerIn: parent
+                            text: chip.modelData.text
+                            font.family: Theme.fontFamily
+                            font.pixelSize: cueDelegate.isActive ? Theme.fontSizeBase : Theme.fontSizeSm
+                            font.weight: cueDelegate.isActive ? Font.DemiBold : Font.Normal
+                            font.strikeout: !!chip.modelData.hidden
+                            color: chip.modelData.hidden ? Theme.c.subtitleWordChip.foregroundHidden
+                                   : (cueDelegate.isActive ? Theme.c.subtitleCueCard.accentClip
+                                      : (cueDelegate.isSelected || rowHover.containsMouse ? Theme.c.subtitleCueCard.foreground : Theme.c.subtitleCueCard.foregroundBase))
+                        }
+
+                        Rectangle {
+                            visible: chip.marked
+                            width: 4
+                            height: 4
+                            radius: 2
+                            color: Theme.c.subtitleWordChip.dot
+                            anchors.right: parent.right
+                            anchors.top: parent.top
+                            anchors.margins: 1
+                        }
+
+                        MouseArea {
+                            id: chipArea
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                editor.selectCue(cueDelegate.index)
+                                editor.openWordPopover(cueDelegate.index, chip.index)
+                            }
+                        }
+                    }
+                }
             }
         }
 
@@ -91,21 +150,27 @@ Item {
         }
     }
 
-    // Insertion point for the cue that follows the one being edited.
-    Item {
-        id: addRow
-        anchors.top: card.bottom
-        width: parent.width
-        height: Theme.touchInput && Theme.compact ? Theme.androidRowHeight : 30
-        visible: cueDelegate.isSelected
+    // Hover actions between this cue and the next.
+    Row {
+        id: rowActions
+        readonly property bool shown: cardHover.hovered || pillHover.hovered || cueDelegate.isSelected
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: card.height - height / 2
+        spacing: Theme.spacingXs
+        visible: shown
 
-        IconButton {
-            anchors.centerIn: parent
-            glyph: Theme.icons.plus
-            variant: "ghost"
-            iconSize: Theme.iconSizeSm
-            tooltip: qsTr("Add a subtitle after this one")
-            onClicked: editor.insertCueAfter(cueDelegate.index)
+        HoverHandler { id: pillHover }
+
+        ThemedChip {
+            text: qsTr("Add line")
+            variant: "secondary"
+            onClicked: EditorState.subtitles.addCueAfter(editor.trackIndex, editor.clipIndex, cueDelegate.index)
+        }
+        ThemedChip {
+            text: qsTr("Merge")
+            variant: "secondary"
+            visible: cueDelegate.index + 1 < editor.cues.length
+            onClicked: EditorState.subtitles.mergeCueWithNext(editor.trackIndex, editor.clipIndex, cueDelegate.index)
         }
     }
 }

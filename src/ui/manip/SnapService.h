@@ -57,6 +57,9 @@ QPointF lockAxis(const QPointF &delta);
 QPointF constrain45(const QPointF &origin, const QPointF &p);
 // Shift on a rotation: the angle on the step grid. Rotation is free otherwise.
 double constrainAngle(double degrees, double stepDeg = kDefaultAngleStepDeg);
+// Whole turns in an unwrapped rotation, counted toward zero so what is left over stays within
+// +-180: 180 is 0 turns + 180, 181 is 1 turn - 179, -540 is -1 turn - 180.
+double rotationTurns(double degrees);
 // Detent snapping: pulled onto the step grid only within `toleranceDeg` of it.
 AxisHit snapAngle(double degrees, double stepDeg, double toleranceDeg, bool noSnap);
 

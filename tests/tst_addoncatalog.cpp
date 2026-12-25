@@ -1,15 +1,15 @@
 #include "app/online/addons/AddonCatalog.h"
 
-#include <QJsonDocument>
 #include <QtTest>
 
 using drift::addon::AddonCatalog;
+using drift::addon::parseAddonIndex;
 
 namespace {
 
 AddonCatalog make(const QByteArray &json)
 {
-    return AddonCatalog::parse(QJsonDocument::fromJson(json).object());
+    return AddonCatalog::parse(json);
 }
 
 const QByteArray kCatalog = R"({
@@ -63,6 +63,7 @@ private slots:
     void transitiveDedupeAndOrder();
     void cyclesTerminate();
     void missingRequirements();
+    void storeIndexParses();
 };
 
 void TestAddonCatalog::parseIgnoresUnknownFields()
@@ -72,8 +73,8 @@ void TestAddonCatalog::parseIgnoresUnknownFields()
     QCOMPARE(catalog.revision(), QStringLiteral("abc"));
     QCOMPARE(catalog.categories().size(), 1);
     QCOMPARE(catalog.collections().size(), 1);
-    QCOMPARE(catalog.entryFor(QStringLiteral("model.a")).value(QStringLiteral("tagline")).toString(),
-             QStringLiteral("A"));
+    QVERIFY(catalog.entryFor(QStringLiteral("model.a")));
+    QCOMPARE(catalog.entryFor(QStringLiteral("model.a"))->tagline, QStringLiteral("A"));
 }
 
 void TestAddonCatalog::newerSchemaIsInvalid()
@@ -87,12 +88,12 @@ void TestAddonCatalog::newerSchemaIsInvalid()
 void TestAddonCatalog::entryMatchesIdThenGlob()
 {
     const AddonCatalog catalog = make(kCatalog);
-    QCOMPARE(catalog.entryFor(QStringLiteral("rt.cpu.win-x64")).value(QStringLiteral("tagline")).toString(),
+    QCOMPARE(catalog.entryFor(QStringLiteral("rt.cpu.win-x64"))->tagline,
              QStringLiteral("Engine"));
-    QCOMPARE(catalog.entryFor(QStringLiteral("rt.gpu.win-x64")).value(QStringLiteral("tagline")).toString(),
+    QCOMPARE(catalog.entryFor(QStringLiteral("rt.gpu.win-x64"))->tagline,
              QStringLiteral("Any engine"));
-    QVERIFY(catalog.entryFor(QStringLiteral("rtXcpu")).isEmpty());
-    QVERIFY(catalog.entryFor(QStringLiteral("unknown")).isEmpty());
+    QVERIFY(!catalog.entryFor(QStringLiteral("rtXcpu")));
+    QVERIFY(!catalog.entryFor(QStringLiteral("unknown")));
 }
 
 void TestAddonCatalog::kindSatisfiedByInstalled()
@@ -171,6 +172,23 @@ void TestAddonCatalog::missingRequirements()
                                            {}, {}, QStringLiteral("linux-x64"));
     QCOMPARE(noRuntime.missing.size(), 1);
     QCOMPARE(noRuntime.missing.first().requirement, QStringLiteral("runtime"));
+}
+
+void TestAddonCatalog::storeIndexParses()
+{
+    const auto index = parseAddonIndex(R"({"schema": 1, "generated": "x", "addons": [
+      {"id": "model.a", "version": "1.0.0", "name": "A", "kind": "model", "minAppVersion": "0.9.0",
+       "url": "https://example.com/a.driftpkg", "future": 1,
+       "provides": [{"kind": "model", "items": 2}], "platforms": ["linux-x64"],
+       "installedSize": 10, "downloadSize": 5}]})");
+    QVERIFY(index.has_value());
+    QCOMPARE(index->size(), 1);
+    QCOMPARE(index->first().id, QStringLiteral("model.a"));
+    QCOMPARE(index->first().provides.first().items, 2);
+    QCOMPARE(index->first().platforms, QStringList{QStringLiteral("linux-x64")});
+    QVERIFY(!parseAddonIndex(R"({"schema": 2, "addons": []})"));
+    QVERIFY(!parseAddonIndex(R"({"schema": 1})"));
+    QVERIFY(!parseAddonIndex("not json"));
 }
 
 QTEST_APPLESS_MAIN(TestAddonCatalog)

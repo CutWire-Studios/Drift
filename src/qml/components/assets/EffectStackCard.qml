@@ -5,7 +5,7 @@ import Drift
 // One saved effect-stack preset.
 Column {
     id: root
-    required property var modelData
+    required property userEffectPreset modelData
     required property real cardSize
     signal applyRequested(var preset)
     signal exportRequested(var preset)

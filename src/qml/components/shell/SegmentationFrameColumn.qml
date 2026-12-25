@@ -42,7 +42,7 @@ Column {
             cache: false
             // The revision defeats QML's URL-keyed image cache; the pixels behind these
             // URLs change on every prompt edit.
-            source: EditorState.segmentation.sessionActive
+            source: EditorState.segmentation.sessionActive && stage.frameW > 0
                     ? "image://segment/frame?rev=" + EditorState.segmentation.revision
                     : ""
         }
@@ -56,9 +56,7 @@ Column {
             fillMode: Image.Stretch
             cache: false
             opacity: 0.45
-            source: EditorState.segmentation.sessionActive
-                    ? "image://segment/mask?rev=" + EditorState.segmentation.revision
-                    : ""
+            source: EditorState.segmentation.previewMaskUrl
         }
 
         MouseArea {
@@ -100,7 +98,7 @@ Column {
             model: EditorState.segmentation.backendUsesPoints ? EditorState.segmentation.points : []
             delegate: Rectangle {
                 required property int index
-                required property var modelData
+                required property segmentPoint modelData
 
                 width: 14
                 height: 14

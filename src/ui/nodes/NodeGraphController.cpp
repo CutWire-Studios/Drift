@@ -108,8 +108,8 @@ QString NodeGraphController::firstCompatibleSocket(const CatalogEntry &entry, co
     return {};
 }
 
-QVariantList NodeGraphController::quickAddEntries(const QString &query, const QString &portType,
-                                                  bool fromOutput) const
+QList<NodeQuickAddEntry> NodeGraphController::quickAddEntries(const QString &query, const QString &portType,
+                                                              bool fromOutput) const
 {
     struct Hit
     {
@@ -129,6 +129,8 @@ QVariantList NodeGraphController::quickAddEntries(const QString &query, const QS
                 score = 4;
             else if (e.label.toLower().contains(q))
                 score = 3;
+            else if (std::any_of(e.keywords.cbegin(), e.keywords.cend(), [&](const QString &k) { return k.startsWith(q); }))
+                score = 2.5;
             else if (e.category.toLower().contains(q))
                 score = 2;
             else if (e.description.toLower().contains(q))
@@ -160,15 +162,8 @@ QVariantList NodeGraphController::quickAddEntries(const QString &query, const QS
                          [](const Hit &a, const Hit &b) { return a.score > b.score; });
     }
 
-    QVariantList out;
-    for (const Hit &h : std::as_const(ordered)) {
-        out.append(QVariantMap{
-            {QStringLiteral("type"), h.entry->type},
-            {QStringLiteral("label"), h.entry->label},
-            {QStringLiteral("category"), h.entry->category},
-            {QStringLiteral("description"), h.entry->description},
-            {QStringLiteral("accent"), h.entry->accent},
-        });
-    }
+    QList<NodeQuickAddEntry> out;
+    for (const Hit &h : std::as_const(ordered))
+        out.append({h.entry->type, h.entry->label, h.entry->category, h.entry->description, h.entry->accent});
     return out;
 }

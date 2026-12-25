@@ -14,26 +14,26 @@ Item {
     height: Math.max(panel.totalTracksHeightCached + Theme.trackGap,
                      view.height - headerHeight)
 
-    readonly property real inX: EditorState.workAreaInSeconds >= 0
-                               ? EditorState.workAreaInSeconds * panel.pxPerSecond
+    readonly property real inX: panel.shownWorkAreaIn >= 0
+                               ? panel.shownWorkAreaIn * panel.pxPerSecond
                                : -1
-    readonly property real outX: EditorState.workAreaOutSeconds >= 0
-                                ? EditorState.workAreaOutSeconds * panel.pxPerSecond
+    readonly property real outX: panel.shownWorkAreaOut >= 0
+                                ? panel.shownWorkAreaOut * panel.pxPerSecond
                                 : -1
 
     TimelineWorkAreaShade {
-        active: EditorState.workAreaActive
+        active: panel.shownWorkAreaActive
         spanX: parent.inX
         spanWidth: Math.max(0, parent.outX - parent.inX)
     }
 
     TimelineWorkAreaEdge {
-        shown: EditorState.workAreaInSeconds >= 0
+        shown: panel.shownWorkAreaIn >= 0
         edgeX: parent.inX
     }
 
     TimelineWorkAreaEdge {
-        shown: EditorState.workAreaOutSeconds >= 0
+        shown: panel.shownWorkAreaOut >= 0
         edgeX: parent.outX - width
     }
 

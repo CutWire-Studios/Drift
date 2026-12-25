@@ -23,18 +23,18 @@ Item {
 
     readonly property real maxFieldHeight: fieldMetrics.lineSpacing * 4
                                            + Theme.spacingMd * 2
-    readonly property real frameStep: 1.0 / Math.max(1, EditorState.projectFile.projectFps())
+    readonly property real frameStep: 1.0 / Math.max(1, EditorState.projectFile.projectFps)
 
     readonly property var cue: {
-        void EditorState.tracksRevision
+        Reactive.dependsOn(EditorState.tracksRevision)
         return root.active ? root.cueAt(root.cueIndex) : null
     }
     readonly property int cueCount: {
-        void EditorState.tracksRevision
+        Reactive.dependsOn(EditorState.tracksRevision)
         return root.active ? root.cuesOf().length : 0
     }
     readonly property double localPlayhead: {
-        void EditorState.inspectorPlayheadSeconds
+        Reactive.dependsOn(EditorState.inspectorPlayheadSeconds)
         return root.active
             ? EditorState.subtitleLocalPlayheadSeconds(root.trackIndex, root.clipIndex) : -1
     }
@@ -45,12 +45,12 @@ Item {
 
     function targetClip() {
         const clip = EditorState.clipAt(root.trackIndex, root.clipIndex)
-        return (clip && clip.id === root.clipId) ? clip : null
+        return clip.id === root.clipId ? clip : null
     }
 
     function cuesOf() {
         const clip = root.targetClip()
-        return (clip && clip.subtitleCues) ? clip.subtitleCues : []
+        return clip ? clip.subtitleCues : []
     }
 
     function cueAt(index) {
@@ -73,7 +73,7 @@ Item {
         root.active = true
         Qt.callLater(function () {
             field.forceActiveFocus()
-            Qt.inputMethod.show()
+            InputMethod.show()
         })
     }
 
@@ -82,7 +82,7 @@ Item {
         const track = EditorState.selectedTrack
         const clip = EditorState.selectedClip
         const data = EditorState.clipAt(track, clip)
-        if (!data || data.kind !== "subtitle")
+        if (data.kind !== "subtitle")
             return
         root.commit()
         root.trackIndex = track
@@ -97,7 +97,7 @@ Item {
         if (!c)
             return
         root.cueIndex = index
-        field.text = c.text || ""
+        field.text = c.text
         field.cursorPosition = field.length
         EditorState.selectedSubtitleCue = index
         EditorState.seekToSubtitleCue(root.trackIndex, root.clipIndex, index)
@@ -114,7 +114,7 @@ Item {
         if (!root.active)
             return
         const c = root.cueAt(root.cueIndex)
-        if (c && field.text !== (c.text || ""))
+        if (c && field.text !== c.text)
             root.patchCue({ text: field.text })
     }
 
@@ -124,14 +124,14 @@ Item {
         root.commit()
         root.active = false
         field.focus = false
-        Qt.inputMethod.hide()
+        InputMethod.hide()
     }
 
     function patchCue(patch) {
         const list = root.cuesOf()
         const next = []
         for (let i = 0; i < list.length; i++)
-            next.push({ start: list[i].start, end: list[i].end, text: list[i].text })
+            next.push(Object.assign({}, list[i]))
         if (root.cueIndex < 0 || root.cueIndex >= next.length)
             return
         Object.assign(next[root.cueIndex], patch)
@@ -143,7 +143,7 @@ Item {
         if (!c)
             return
         const step = frames * root.frameStep
-        const dur = root.targetClip().duration || 0
+        const dur = root.targetClip().duration
         if (edge === "start")
             root.patchCue({ start: Math.max(0, Math.min(c.start + step, c.end - root.frameStep)) })
         else

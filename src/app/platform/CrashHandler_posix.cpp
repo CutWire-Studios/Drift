@@ -83,6 +83,7 @@ void appendJsonString(char *out, size_t capacity, const char *text)
 
 const void *faultingPc(const ucontext_t *context, const siginfo_t *info)
 {
+    Q_UNUSED(info); // only the fallback branch below reads it
 #if defined(Q_OS_LINUX) && defined(__x86_64__)
     return reinterpret_cast<const void *>(context->uc_mcontext.gregs[REG_RIP]);
 #elif defined(Q_OS_LINUX) && defined(__aarch64__)
@@ -259,7 +260,7 @@ void installCrashHandler(const QString &crashesDir, const QString &appVersion)
     backtrace(warmup, 4);
 
     stack_t alternate;
-    alternate.ss_sp = malloc(kAltStackSize);
+    alternate.ss_sp = malloc(kAltStackSize); // NOLINT(cppcoreguidelines-no-malloc): the signal stack lives for the whole process
     alternate.ss_size = kAltStackSize;
     alternate.ss_flags = 0;
     sigaltstack(&alternate, nullptr);

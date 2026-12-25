@@ -5,7 +5,9 @@
 #include "engine/render3d/models/ModelClipTransform.h"
 
 #include "engine/face/tracking/FaceMesh.h"
+#include "engine/packages/procedurals/ProceduralIncludes.h"
 #include "engine/render3d/models/ModelAsset.h"
+#include "engine/render3d/scene/SceneShadowAtlas.h"
 
 #include <QFileInfo>
 #include <QMatrix4x4>
@@ -210,6 +212,87 @@ void main() {
     vec3 rgb = base.rgb * (u_ambient + diffuse) + specCol * shine + u_emissive;
     float a = (u_alphaMode > 1.5) ? base.a : 1.0;
     fragColor = vec4(rgb * a, a);
+}
+)";
+
+// kModelClipFrag with the scene's lights over its own result, which Light and Environment clips leave as it is
+// at intensity 0. Spliced rather than written out, so the clip's own part cannot come to differ.
+const QByteArray &modelClipSceneFrag()
+{
+    static const QByteArray source = [] {
+        QByteArray out(kModelClipFrag);
+        out.replace("void main() {\n", ProceduralIncludes::sceneLights() + ProceduralIncludes::sceneEnvironment()
+                                             + "void main() {\n");
+        out.replace("    fragColor = vec4(rgb * a, a);\n", R"(    vec3 surface = driftToLinear(base.rgb);
+    float metal = clamp(u_metallic, 0.0, 1.0);
+    float rough = clamp(u_roughness, 0.0, 1.0);
+    vec3 f0 = mix(vec3(0.04), surface, metal);
+    vec3 sceneDiffuse = vec3(0.0);
+    vec3 sceneShine = vec3(0.0);
+    driftSceneLights(v_world, n, v, f0, rough, sceneDiffuse, sceneShine);
+    if (u_driftSceneEnvironmentKind > 0.5) {
+        vec3 fresnel = driftFresnel(n, v, f0, rough);
+        sceneDiffuse += driftSceneEnvironmentDiffuse(n) * (1.0 - fresnel);
+        sceneShine += driftSceneReflection(v, n, rough) * fresnel;
+    }
+    rgb = driftToSrgb(driftSceneToneMap(driftToLinear(rgb) + surface * (1.0 - metal) * sceneDiffuse + sceneShine));
+    fragColor = vec4(rgb * a, a);
+)");
+        return out;
+    }();
+    return source;
+}
+
+// Depth only, for shadow maps. The skinned pose is kModelClipSkinVert's.
+constexpr const char *kModelDepthVert = R"(#version 330 core
+layout(location = 0) in vec3 a_pos;
+layout(location = 2) in vec2 a_uv;
+uniform mat4 u_mvp;
+out vec2 v_uv;
+void main() {
+    v_uv = a_uv;
+    gl_Position = u_mvp * vec4(a_pos, 1.0);
+}
+)";
+
+constexpr const char *kModelDepthSkinVert = R"(#version 330 core
+layout(location = 0) in vec3 a_pos;
+layout(location = 2) in vec2 a_uv;
+layout(location = 3) in vec4 a_joints;
+layout(location = 4) in vec4 a_weights;
+uniform mat4 u_mvp;
+uniform highp sampler2D u_palette;
+out vec2 v_uv;
+mat4 paletteRow(int i) {
+    return mat4(texelFetch(u_palette, ivec2(0, i), 0),
+                texelFetch(u_palette, ivec2(1, i), 0),
+                texelFetch(u_palette, ivec2(2, i), 0),
+                texelFetch(u_palette, ivec2(3, i), 0));
+}
+void main() {
+    mat4 skin = a_weights.x * paletteRow(int(a_joints.x + 0.5))
+              + a_weights.y * paletteRow(int(a_joints.y + 0.5))
+              + a_weights.z * paletteRow(int(a_joints.z + 0.5))
+              + a_weights.w * paletteRow(int(a_joints.w + 0.5));
+    v_uv = a_uv;
+    gl_Position = u_mvp * (skin * vec4(a_pos, 1.0));
+}
+)";
+
+constexpr const char *kModelDepthFrag = R"(#version 330 core
+in vec2 v_uv;
+out vec4 fragColor;
+uniform sampler2D u_baseColorTexture;
+uniform float u_hasBaseColorTexture;
+uniform float u_alpha;
+uniform float u_cutoff; // 0 for an opaque material
+void main() {
+    float alpha = u_alpha;
+    if (u_hasBaseColorTexture > 0.5)
+        alpha *= texture(u_baseColorTexture, v_uv).a;
+    if (alpha < u_cutoff)
+        discard;
+    fragColor = vec4(1.0);
 }
 )";
 
@@ -427,7 +510,8 @@ void drawModelPrimitives(QOpenGLExtraFunctions *gl, QOpenGLShaderProgram *prog,
         const ModelMaterial &mat = materials.at(qBound(0, prim.material, materials.size() - 1));
         bindModelMaterial(gl, prog, mat, textures, depthWrite, forceBlend);
         gl->glDrawElements(GL_TRIANGLES, prim.indexCount, GL_UNSIGNED_INT,
-                           reinterpret_cast<void *>(qint64(prim.firstIndex) * sizeof(uint32_t)));
+                           reinterpret_cast<void *>(static_cast<uintptr_t>(static_cast<std::size_t>(prim.firstIndex)
+                                                                          * sizeof(uint32_t))));
     };
 
     if (forceBlend) {
@@ -486,7 +570,10 @@ void main() {
         d = min(d, texelFetch(u_depth, base + ivec2(0, 1), 0).r);
         d = min(d, texelFetch(u_depth, base + ivec2(1, 1), 0).r);
     }
-    float v = floor(clamp(d, 0.0, 1.0) * 16777215.0 + 0.5);
+    // One step short of the far plane. Glass and additive draws write no depth, so their pixels are
+    // still at the cleared 1.0, where the compositor's GL_LESS would drop them. The
+    // rounding alone would give 2^24 there, which does not fit the three bytes.
+    float v = min(floor(clamp(d, 0.0, 1.0) * 16777215.0 + 0.5), 16777214.0);
     float r = floor(v / 65536.0);
     float g = floor((v - r * 65536.0) / 256.0);
     float b = v - r * 65536.0 - g * 256.0;
@@ -587,11 +674,13 @@ void uploadPalette(QOpenGLExtraFunctions *gl, const GlModelGpu &m, const QVector
     const int rows = std::min(m.paletteRows, int(palette.size()));
     if (rows <= 0)
         return;
-    QVector<float> texels(rows * 16);
+    // Extruded text refills up to a few thousand rows every frame.
+    thread_local std::vector<float> texels;
+    texels.resize(size_t(rows) * 16);
     for (int r = 0; r < rows; ++r)
-        std::memcpy(texels.data() + r * 16, palette[r].constData(), 16 * sizeof(float));
+        std::memcpy(texels.data() + size_t(r) * 16, palette[r].constData(), 16 * sizeof(float));
     gl->glBindTexture(GL_TEXTURE_2D, m.paletteTex);
-    gl->glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 4, rows, GL_RGBA, GL_FLOAT, texels.constData());
+    gl->glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 4, rows, GL_RGBA, GL_FLOAT, texels.data());
 }
 
 } // namespace
@@ -610,8 +699,17 @@ GlModelGpu *acquireGlModel(GlRuntime &rt, QOpenGLExtraFunctions *gl, const QStri
         return nullptr;
 
     const QFileInfo info(path);
-    const QString key =
-        info.absoluteFilePath() + QLatin1Char(':') + QString::number(info.lastModified().toMSecsSinceEpoch());
+    return acquireGlModelKeyed(rt, gl,
+                               info.absoluteFilePath() + QLatin1Char(':')
+                                   + QString::number(info.lastModified().toMSecsSinceEpoch()),
+                               std::move(cpu));
+}
+
+GlModelGpu *acquireGlModelKeyed(GlRuntime &rt, QOpenGLExtraFunctions *gl, const QString &key,
+                                std::shared_ptr<const ModelAsset> cpu)
+{
+    if (key.isEmpty() || !cpu)
+        return nullptr;
 
     auto &cache = rt.models;
     const auto existing = cache.index.find(key);
@@ -749,7 +847,7 @@ void ensureHeadProxy(GlRuntime &rt, QOpenGLExtraFunctions *gl)
     QVector<float> verts;
     QVector<uint32_t> indices;
     buildUvSphere(24, 16, &verts, &indices);
-    rt.headProxy.indexCount = indices.size();
+    rt.headProxy.indexCount = static_cast<int>(indices.size());
     gl->glGenVertexArrays(1, &rt.headProxy.vao);
     gl->glGenBuffers(1, &rt.headProxy.vbo);
     gl->glGenBuffers(1, &rt.headProxy.ibo);
@@ -774,7 +872,7 @@ bool uploadFaceMeshGpu(GlRuntime &rt, QOpenGLExtraFunctions *gl, const QString &
     if (pos.isEmpty() || rest.indices.isEmpty())
         return false;
 
-    const int vertexCount = pos.size();
+    const int vertexCount = static_cast<int>(pos.size());
     QVector<float> verts(vertexCount * 8);
     for (int i = 0; i < vertexCount; ++i) {
         const QVector3D &p = pos.at(i);
@@ -819,7 +917,7 @@ bool uploadFaceMeshGpu(GlRuntime &rt, QOpenGLExtraFunctions *gl, const QString &
         gl->glBufferSubData(GL_ARRAY_BUFFER, 0, vboBytes, verts.constData());
     }
 
-    const int indexCount = rest.indices.size();
+    const int indexCount = static_cast<int>(rest.indices.size());
     if (gpu.path != path || gpu.indexCount != indexCount) {
         gl->glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, gpu.ibo);
         gl->glBufferData(GL_ELEMENT_ARRAY_BUFFER,
@@ -1096,9 +1194,10 @@ GlTarget resolveFaceOverlay(GlRuntime &rt, QOpenGLExtraFunctions *gl, GlTarget &
 namespace {
 
 // kModelClipFrag's lights and viewer, in the world the model is placed in. `viewProjection` is the
-// one the model is drawn through, so its viewer is the one the highlights face.
+// one the model is drawn through, so its viewer is the one the highlights face. `on` false puts all of
+// them out.
 void setModelClipLights(QOpenGLShaderProgram *prog, const model3d::ModelDrawRequest &request,
-                        const QMatrix4x4 &viewProjection, const QSizeF &canvas)
+                        const QMatrix4x4 &viewProjection, const QSizeF &canvas, bool on)
 {
     // The viewer is where the projection sends nothing to the image plane: clip (0, 0, z, 0).
     bool invertible = false;
@@ -1117,7 +1216,7 @@ void setModelClipLights(QOpenGLShaderProgram *prog, const model3d::ModelDrawRequ
     for (int i = 0; i < kModelLightCount; ++i) {
         const ModelLight &light = request.params.lights[size_t(i)];
         const QVector3D at = frame.toWorld(QVector3D(float(light.x), float(light.y), float(light.z)));
-        positions[i] = QVector4D(at, light.enabled && light.intensity > 0.0 ? 1.f : 0.f);
+        positions[i] = QVector4D(at, on && light.enabled && light.intensity > 0.0 ? 1.f : 0.f);
         colors[i] = QVector3D(float(light.color.redF()), float(light.color.greenF()), float(light.color.blueF()))
                     * float(light.intensity);
         reaches[i] = float(light.radius * frame.height);
@@ -1142,12 +1241,14 @@ void setModelClipLights(QOpenGLShaderProgram *prog, const model3d::ModelDrawRequ
 
 GlTarget drawModelClip(GlRuntime &rt, QOpenGLExtraFunctions *gl,
                        const model3d::ModelDrawRequest &request, const QSize &canvasSize,
-                       const QMatrix4x4 &viewProjection, GlTarget *depthOut)
+                       const QMatrix4x4 &viewProjection, GlTarget *depthOut, const SceneLightInput &sceneLights)
 {
     if (!gl || !request.asset || canvasSize.isEmpty())
         return {};
+    const ShadowMaps *sceneShadows = sceneShadowMaps(rt, gl, sceneLights);
 
-    GlModelGpu *model = acquireGlModel(rt, gl, request.path, request.asset);
+    GlModelGpu *model = request.assetKey.isEmpty() ? acquireGlModel(rt, gl, request.path, request.asset)
+                                                   : acquireGlModelKeyed(rt, gl, request.assetKey, request.asset);
     if (!model || !model->cpu)
         return {};
 
@@ -1171,7 +1272,7 @@ GlTarget drawModelClip(GlRuntime &rt, QOpenGLExtraFunctions *gl,
             gl->glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, 0, 0);
             scratch.fbo->release();
             rt.releaseTarget(std::move(scratch));
-            return drawModelClip(rt, gl, request, canvasSize, viewProjection, nullptr);
+            return drawModelClip(rt, gl, request, canvasSize, viewProjection, nullptr, sceneLights);
         }
         scratch.fbo->release();
     }
@@ -1186,9 +1287,13 @@ GlTarget drawModelClip(GlRuntime &rt, QOpenGLExtraFunctions *gl,
     // Animated files draw through the rig with a palette; a static file (or a rig the GPU cannot
     // take) draws the baked buffer with the face effect's program.
     const bool useRig = model->cpu->rig && ensureRigGpu(rt, gl, *model);
+    const QString id = useRig ? QStringLiteral("model_clip_lit_skin") : QStringLiteral("model_clip_lit");
+    const char *vert = useRig ? kModelClipSkinVert : kModelClipVert;
     QOpenGLShaderProgram *prog =
-        useRig ? rt.builtinProgram(QStringLiteral("model_clip_lit_skin"), kModelClipSkinVert, kModelClipFrag)
-               : rt.builtinProgram(QStringLiteral("model_clip_lit"), kModelClipVert, kModelClipFrag);
+        sceneLights.lit() ? sceneLitProgram(rt, id, vert, modelClipSceneFrag().constData()) : nullptr;
+    const bool sceneLit = prog != nullptr;
+    if (!prog)
+        prog = rt.builtinProgram(id, vert, kModelClipFrag);
     if (!prog && useRig)
         prog = rt.builtinProgram(QStringLiteral("model_clip_lit"), kModelClipVert, kModelClipFrag);
     QOpenGLShaderProgram *resolve = rt.builtinProgram(QStringLiteral("model_clip_resolve"),
@@ -1217,18 +1322,7 @@ GlTarget drawModelClip(GlRuntime &rt, QOpenGLExtraFunctions *gl,
         gl->glFrontFace(GL_CW);
 
         const ModelAsset &cpu = *model->cpu;
-        QVector3D aabbMin;
-        QVector3D aabbMax;
-        if (skinning)
-            modelClipBounds(cpu, &aabbMin, &aabbMax);
-        else {
-            aabbMin = cpu.aabbMin;
-            aabbMax = cpu.aabbMax;
-        }
-        const QMatrix4x4 world = modelClipWorld(request.rect, request.rotation, request.pose3d,
-                                                aabbMin, aabbMax,
-                                                request.canvas.isEmpty() ? QSizeF(canvasSize) : request.canvas,
-                                                request.params.scale, request.params.scaleZ);
+        const QMatrix4x4 world = model3d::modelDrawWorld(request, QSizeF(canvasSize), skinning);
         // Canvas px -> NDC with no row flip: the layer's v=0 is the canvas top, as everywhere in
         // the compositor (see modelMatrixFor).
         QMatrix4x4 ndc;
@@ -1249,10 +1343,20 @@ GlTarget drawModelClip(GlRuntime &rt, QOpenGLExtraFunctions *gl,
         }
         prog->setUniformValue("u_world", world);
         prog->setUniformValue("u_normalMatrix", world.normalMatrix());
-        prog->setUniformValue("u_ambient", float(request.params.ambient));
+        prog->setUniformValue("u_ambient", !sceneLit || sceneLights.keepsOwnAmbient() ? float(request.params.ambient) : 0.f);
         prog->setUniformValue("u_baseColorTexture", 0);
         setModelClipLights(prog, request, viewProjection,
-                           request.canvas.isEmpty() ? QSizeF(canvasSize) : request.canvas);
+                           request.canvas.isEmpty() ? QSizeF(canvasSize) : request.canvas,
+                           !sceneLit || sceneLights.keepsOwnLights());
+        constexpr int kSceneShadowUnit = 2;
+        if (sceneLit) {
+            const SceneLightUniforms uniforms(sceneLights);
+            uniforms.set(prog);
+            prog->setUniformValue("u_driftSceneToneMap", float(int(sceneLights.toneMap)));
+            prog->setUniformValue("u_driftSceneExposure", sceneLights.exposure);
+            uniforms.setEnvironment(rt, gl, prog, kSceneShadowUnit + 1);
+            bindShadowMaps(rt, gl, prog, kSceneShadowUniforms, sceneShadows ? *sceneShadows : ShadowMaps(), kSceneShadowUnit);
+        }
 
         gl->glBindVertexArray(skinning ? model->rigVao : model->vao);
         drawModelPrimitives(gl, prog, skinning ? cpu.rig->primitives : cpu.primitives,
@@ -1261,6 +1365,8 @@ GlTarget drawModelClip(GlRuntime &rt, QOpenGLExtraFunctions *gl,
         gl->glActiveTexture(GL_TEXTURE1);
         gl->glBindTexture(GL_TEXTURE_2D, 0);
         gl->glActiveTexture(GL_TEXTURE0);
+        if (sceneLit)
+            unbindShadowMaps(gl, kSceneShadowUnit);
         prog->release();
         gl->glDepthMask(GL_TRUE);
         gl->glDisable(GL_DEPTH_TEST);
@@ -1298,6 +1404,83 @@ GlTarget drawModelClip(GlRuntime &rt, QOpenGLExtraFunctions *gl,
     }
     rt.releaseTarget(std::move(scratch));
     return result;
+}
+
+bool drawModelDepth(GlRuntime &rt, QOpenGLExtraFunctions *gl, const model3d::ModelDrawRequest &request,
+                    const QSize &canvasSize, const QMatrix4x4 &toLights, GLuint framebuffer,
+                    std::span<const ShadowTile> tiles)
+{
+    GlModelGpu *model = request.assetKey.isEmpty() ? acquireGlModel(rt, gl, request.path, request.asset)
+                                                   : acquireGlModelKeyed(rt, gl, request.assetKey, request.asset);
+    if (!model)
+        return false;
+    const ModelAsset &cpu = *model->cpu;
+    const bool skinning = ensureRigGpu(rt, gl, *model);
+    const QString id = skinning ? QStringLiteral("model_depth_skin") : QStringLiteral("model_depth");
+    if (rt.failedSceneVariants.contains(id))
+        return false;
+    QOpenGLShaderProgram *prog = rt.builtinProgram(id, skinning ? kModelDepthSkinVert : kModelDepthVert, kModelDepthFrag);
+    if (!prog) {
+        rt.failedSceneVariants.insert(id);
+        return false;
+    }
+
+    GlStateGuard guard(gl);
+    gl->glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+    gl->glEnable(GL_DEPTH_TEST);
+    gl->glDepthFunc(GL_LESS);
+    gl->glDepthMask(GL_TRUE);
+    gl->glDisable(GL_CULL_FACE);
+    gl->glDisable(GL_BLEND);
+    gl->glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
+
+    prog->bind();
+    const QMatrix4x4 world = toLights * model3d::modelDrawWorld(request, QSizeF(canvasSize), skinning);
+    if (skinning) {
+        gl->glActiveTexture(GL_TEXTURE1);
+        uploadPalette(gl, *model, request.pose ? request.pose->palette : evaluateModelPose(*cpu.rig, -1, 0.0).palette);
+        prog->setUniformValue("u_palette", 1);
+    }
+    prog->setUniformValue("u_baseColorTexture", 0);
+    gl->glActiveTexture(GL_TEXTURE0);
+    gl->glBindVertexArray(skinning ? model->rigVao : model->vao);
+    for (const ModelPrimitive &prim : skinning ? cpu.rig->primitives : cpu.primitives) {
+        const ModelMaterial &mat = cpu.materials.at(qBound(0, prim.material, cpu.materials.size() - 1));
+        const bool opaque = mat.alphaMode == ModelMaterial::AlphaMode::Opaque;
+        const bool hasTex = !opaque && mat.baseColorTexture >= 0 && mat.baseColorTexture < model->textures.size();
+        prog->setUniformValue("u_alpha", mat.baseColorFactor.w());
+        prog->setUniformValue("u_cutoff", opaque                                              ? 0.f
+                                          : mat.alphaMode == ModelMaterial::AlphaMode::Mask ? mat.alphaCutoff
+                                                                                              : 0.5f);
+        prog->setUniformValue("u_hasBaseColorTexture", hasTex ? 1.f : 0.f);
+        gl->glBindTexture(GL_TEXTURE_2D, hasTex ? model->textures.at(mat.baseColorTexture) : 0);
+        for (const ShadowTile &tile : tiles) {
+            gl->glViewport(tile.rect.x(), tile.rect.y(), tile.rect.width(), tile.rect.height());
+            prog->setUniformValue("u_mvp", tile.view.proj * tile.view.view * world);
+            gl->glDrawElements(GL_TRIANGLES, prim.indexCount, GL_UNSIGNED_INT,
+                               reinterpret_cast<void *>(uintptr_t(prim.firstIndex) * sizeof(uint32_t)));
+        }
+    }
+    gl->glBindVertexArray(0);
+    gl->glBindTexture(GL_TEXTURE_2D, 0);
+    if (skinning) {
+        gl->glActiveTexture(GL_TEXTURE1);
+        gl->glBindTexture(GL_TEXTURE_2D, 0);
+        gl->glActiveTexture(GL_TEXTURE0);
+    }
+    prog->release();
+    QOpenGLFramebufferObject::bindDefault();
+    return true;
+}
+
+ModelClipShaders modelClipShaders()
+{
+    return {kModelClipVert, kModelClipSkinVert, kModelClipFrag, modelClipSceneFrag()};
+}
+
+ModelDepthShaders modelDepthShaders()
+{
+    return {kModelDepthVert, kModelDepthSkinVert, kModelDepthFrag};
 }
 
 GLuint modelClipDepthTexture(GlRuntime &rt, QOpenGLExtraFunctions *gl, int width, int height)

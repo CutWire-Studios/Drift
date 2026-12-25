@@ -12,6 +12,7 @@ Column {
     property string slot: "in"
     property string presetId: ""
     property string label: qsTr("None")
+    property bool shader: false
     property bool selected: false
     property bool playing: false
     property real tileWidth: 104
@@ -27,6 +28,7 @@ Column {
         id: animFrame
         slot: tile.slot
         presetId: tile.presetId
+        shader: tile.shader
         selected: tile.selected
         playing: tile.playing
         tileWidth: tile.tileWidth

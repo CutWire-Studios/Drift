@@ -9,7 +9,7 @@ Column {
     width: parent ? parent.width : 0
     spacing: Theme.spacingMd
 
-    readonly property bool themeWantsTranslucency: ThemeManager.window.translucent === true
+    readonly property bool themeWantsTranslucency: ThemeManager.tokens.window.translucent === true
 
     ThemedSwitch {
         checked: WindowBackdrop.translucentWindows

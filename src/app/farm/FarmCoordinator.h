@@ -1,19 +1,46 @@
 #pragma once
 
 #include "app/farm/FarmHttp.h"
+#include "app/farm/FarmProtocol.h"
 #include "app/farm/RenderJob.h"
 
 #include <QDateTime>
 #include <QElapsedTimer>
-#include <QJsonArray>
 #include <QObject>
 #include <QSet>
 #include <QTimer>
 #include <QVariantList>
 
+#include <optional>
+
 namespace drift::farm {
 
 class RenderQueue;
+
+// A farm worker as the render queue dialog lists it. Named apart from the FarmWorker class in
+// FarmWorker.h, which is the worker process itself and shares this namespace.
+struct FarmWorkerView
+{
+    Q_GADGET
+    Q_PROPERTY(QString id MEMBER id FINAL)
+    Q_PROPERTY(QString name MEMBER name FINAL)
+    Q_PROPERTY(QString gpu MEMBER gpu FINAL)
+    Q_PROPERTY(QString state MEMBER state FINAL)
+    Q_PROPERTY(QString task MEMBER task FINAL)
+    Q_PROPERTY(double fraction MEMBER fraction FINAL)
+    Q_PROPERTY(double fps MEMBER fps FINAL)
+    Q_PROPERTY(int tasksDone MEMBER tasksDone FINAL)
+public:
+    QString id;
+    QString name;
+    QString gpu;
+    QString state; // "idle" or "busy"
+    QString task;  // the job and chunk being rendered, empty when idle
+    double fraction = 0.0;
+    double fps = 0.0;
+    int tasksDone = 0;
+    bool operator==(const FarmWorkerView &) const = default;
+};
 
 // Hands the queue's farm-targeted jobs to workers over HTTP. A job is prepared once (media hashed,
 // add-ons listed, project copied), then either split into chunks that workers render in parallel
@@ -23,15 +50,15 @@ class RenderQueue;
 class FarmCoordinator : public QObject
 {
     Q_OBJECT
-    Q_PROPERTY(bool enabled READ enabled WRITE setEnabled NOTIFY enabledChanged)
-    Q_PROPERTY(int listenPort READ listenPort WRITE setListenPort NOTIFY enabledChanged)
-    Q_PROPERTY(int cacheGb READ cacheGb WRITE setCacheGb NOTIFY cacheGbChanged)
-    Q_PROPERTY(bool running READ running NOTIFY runningChanged)
-    Q_PROPERTY(int port READ port NOTIFY runningChanged)
-    Q_PROPERTY(QString address READ address NOTIFY runningChanged)
-    Q_PROPERTY(QString token READ token NOTIFY tokenChanged)
-    Q_PROPERTY(QString lastError READ lastError NOTIFY runningChanged)
-    Q_PROPERTY(QVariantList workers READ workers NOTIFY workersChanged)
+    Q_PROPERTY(bool enabled READ enabled WRITE setEnabled NOTIFY enabledChanged FINAL)
+    Q_PROPERTY(int listenPort READ listenPort WRITE setListenPort NOTIFY enabledChanged FINAL)
+    Q_PROPERTY(int cacheGb READ cacheGb WRITE setCacheGb NOTIFY cacheGbChanged FINAL)
+    Q_PROPERTY(bool running READ running NOTIFY runningChanged FINAL)
+    Q_PROPERTY(int port READ port NOTIFY runningChanged FINAL)
+    Q_PROPERTY(QString address READ address NOTIFY runningChanged FINAL)
+    Q_PROPERTY(QString token READ token NOTIFY tokenChanged FINAL)
+    Q_PROPERTY(QString lastError READ lastError NOTIFY runningChanged FINAL)
+    Q_PROPERTY(QList<drift::farm::FarmWorkerView> workers READ workers NOTIFY workersChanged FINAL)
 
 public:
     explicit FarmCoordinator(RenderQueue *queue, QObject *parent = nullptr);
@@ -52,7 +79,7 @@ public:
     QString address() const;
     QString token() const { return m_token; }
     QString lastError() const { return m_error; }
-    QVariantList workers() const;
+    QList<FarmWorkerView> workers() const;
 
     Q_INVOKABLE bool start(int port);
     Q_INVOKABLE void stop();
@@ -119,8 +146,8 @@ public:
         QString audioFile;
         QString output;
         QVariantMap settings;
-        QJsonArray media;
-        QJsonArray addons;
+        QList<wire::MediaOffer> media;
+        QList<wire::AddonOffer> addons;
         qint64 totalFrames = 0;
         int fpsNum = 30;
         int fpsDen = 1;
@@ -143,7 +170,7 @@ private:
     void finishJob(JobPlan &plan, bool ok, const QString &error);
     void publishJob(JobPlan &plan);
     FarmTask *findTask(const QString &taskId, JobPlan **planOut = nullptr);
-    QJsonObject nextTaskFor(WorkerInfo &worker);
+    std::optional<wire::TaskOffer> nextTaskFor(WorkerInfo &worker);
     void taskDone(WorkerInfo &worker, FarmTask &task, JobPlan &plan, bool ok, const QString &error, qint64 frames);
     QString workDirRoot() const;
 

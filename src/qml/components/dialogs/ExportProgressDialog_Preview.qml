@@ -9,5 +9,6 @@ Item {
 
     ExportProgressDialog {
         id: dlg
+        exportedFile: "file:///preview-export.mp4"
     }
 }

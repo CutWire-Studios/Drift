@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Controls.Basic
-import QtMultimedia
 import Drift
 // CutWire's sound effects: category chips (a group's sounds as a second row), then a row per
 // sound with an inline preview, its waveform and length. Sounds install on first use, then go
@@ -8,26 +7,25 @@ import Drift
 Item {
     id: root
 
-    required property var section
+    required property marketSection section
     required property var host
 
-    readonly property var source: root.section.source || ({})
+    readonly property marketSourceBinding source: root.section.source
     readonly property real sidePadding: root.host.sidePadding
 
     onVisibleChanged: if (!visible) player.stop()
 
     MarketSourceBrowser {
         id: browser
-        source: root.source.id || ""
+        source: root.source.id
         category: root.host.categoryFor(root.section.id)
         query: searchField.text.trim()
         limit: 50
     }
 
-    MediaPlayer {
+    PreviewMediaPlayer {
         id: player
         property string soundId: ""
-        audioOutput: AudioOutput {}
     }
 
     Column {

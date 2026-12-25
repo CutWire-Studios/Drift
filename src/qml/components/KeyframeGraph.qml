@@ -25,8 +25,8 @@ Item {
     property bool keyframesTab: false
 
     readonly property bool hasClip: EditorState.selectedTrack >= 0 && EditorState.selectedClip >= 0
-    readonly property var clipData: {
-        void EditorState.selectedClipData
+    readonly property clipView clipData: {
+        Reactive.dependsOn(EditorState.selectedClipData)
         return EditorState.selectedClipData
     }
 
@@ -34,15 +34,13 @@ Item {
     // "afx.<effectIndex>.<paramKey>"; the label, range and color all come from the effect's own
     // param spec on the selected clip.
     function effectParam(id) {
-        if (!clipData)
+        if (clipData.id === "")
             return null
         const audio = id.substring(0, 4) === "afx."
         if (!audio && id.substring(0, 3) !== "fx.")
             return null
         const stack = audio ? clipData.audioEffects : clipData.effects
         const start = audio ? 4 : 3
-        if (!stack)
-            return null
         const dot = id.indexOf(".", start)
         if (dot < 0)
             return null
@@ -51,7 +49,7 @@ Item {
         if (isNaN(effectIndex) || effectIndex < 0 || effectIndex >= stack.length)
             return null
         const effect = stack[effectIndex]
-        const params = effect.params || []
+        const params = effect.params
         for (let i = 0; i < params.length; ++i) {
             if (params[i].key === key)
                 return { effect: effect, param: params[i] }
@@ -60,9 +58,32 @@ Item {
     }
 
     // Spelled-out names for the one-to-three character property chips.
-    readonly property bool cameraClip: !!clipData && clipData.kind === "adjustment" && clipData.adjustmentKind === "camera"
+    readonly property bool cameraClip: clipData.id !== "" && clipData.kind === "adjustment" && clipData.adjustmentKind === "camera"
+
+    readonly property bool lightClip: clipData.id !== "" && clipData.kind === "adjustment" && clipData.adjustmentKind === "light"
+
+    readonly property bool environmentClip: clipData.id !== "" && clipData.kind === "adjustment" && clipData.adjustmentKind === "environment"
 
     function propertyLabel(id) {
+        if (environmentClip) {
+            switch (id) {
+            case "lightIntensity": return qsTr("Intensity")
+            case "environmentRotation": return qsTr("Rotation")
+            }
+        }
+        if (lightClip) {
+            switch (id) {
+            case "positionX": return qsTr("Position X")
+            case "positionY": return qsTr("Position Y")
+            case "rotation": return qsTr("Rotation Z")
+            case "anchorX": return qsTr("Target X")
+            case "anchorY": return qsTr("Target Y")
+            case "anchorZ": return qsTr("Target Z")
+            case "lightIntensity": return qsTr("Intensity")
+            case "lightRange": return qsTr("Range")
+            case "lightCone": return qsTr("Cone")
+            }
+        }
         if (cameraClip) {
             switch (id) {
             case "positionX": return qsTr("Position X")
@@ -72,6 +93,10 @@ Item {
             case "anchorY": return qsTr("Point of Interest Y")
             case "anchorZ": return qsTr("Point of Interest Z")
             case "perspective": return qsTr("Zoom")
+            case "focusDistance": return qsTr("Focus distance")
+            case "fStop": return qsTr("F-stop")
+            case "fogStart": return qsTr("Fog start")
+            case "fogDensity": return qsTr("Fog density")
             }
         }
         switch (id) {
@@ -110,8 +135,31 @@ Item {
         return id
     }
     function chipLabel(id) {
-        if (cameraClip && id === "perspective")
-            return "Zm"
+        if (cameraClip) {
+            switch (id) {
+            case "perspective": return "Zm"
+            case "focusDistance": return "Foc"
+            case "fStop": return "f/"
+            case "fogStart": return "FgS"
+            case "fogDensity": return "FgD"
+            }
+        }
+        if (environmentClip) {
+            switch (id) {
+            case "lightIntensity": return "Int"
+            case "environmentRotation": return "Rot"
+            }
+        }
+        if (lightClip) {
+            switch (id) {
+            case "anchorX": return "TX"
+            case "anchorY": return "TY"
+            case "anchorZ": return "TZ"
+            case "lightIntensity": return "Int"
+            case "lightRange": return "Rng"
+            case "lightCone": return "Con"
+            }
+        }
         switch (id) {
         case "positionX": return "X"
         case "positionY": return "Y"
@@ -141,9 +189,11 @@ Item {
     }
     // Volume and audio effects only exist on clips that carry audio; the rest are visual.
     function supportsProperty(id) {
-        if (!clipData)
+        if (clipData.id === "")
             return false
-        if (cameraClip && (id === "scaleX" || id === "scaleY"))
+        if (environmentClip && ["positionX", "positionY", "scaleX", "scaleY", "rotation"].indexOf(id) !== -1)
+            return false
+        if ((cameraClip || lightClip) && (id === "scaleX" || id === "scaleY"))
             return false
         if (id === "volume")
             return clipData.kind === "audio" || clipData.kind === "video"
@@ -172,9 +222,9 @@ Item {
     // One entry per animated property of the clip — the chip row's model, hidden curves included.
     // [{ prop, label, color, points, enabled, shown, valueMin, valueMax }, ...]
     readonly property var allSeries: {
-        void EditorState.selectedClipData
-        void EditorState.tracksRevision
-        void EditorState.keyframeGraphHiddenProperties
+        Reactive.dependsOn(EditorState.selectedClipData)
+        Reactive.dependsOn(EditorState.tracksRevision)
+        Reactive.dependsOn(EditorState.keyframeGraphHiddenProperties)
         if (!hasClip)
             return []
         const out = []
@@ -226,13 +276,13 @@ Item {
         return n
     }
 
-    readonly property real clipStart: clipData.start || 0
-    readonly property real clipDuration: Math.max(0.1, clipData.duration || 1)
+    readonly property real clipStart: clipData.start
+    readonly property real clipDuration: Math.max(0.1, clipData.duration)
 
     // Beat detection results for whatever range was last analyzed. Analysis is explicit
     // (the gutter buttons) because it renders the timeline mix — never on selection change.
     // The grid and the transients are separate layers over that one result.
-    readonly property var beats: EditorState.beatAnalysis
+    readonly property beatAnalysisView beats: EditorState.beatAnalysis
     readonly property bool analyzed: !!beats && beats.rangeDuration > 0
     readonly property bool hasGrid: EditorState.beatGridVisible && !!beats && !!beats.beats
                                     && beats.beats.length > 0
@@ -289,7 +339,7 @@ Item {
     // the chips with it. A clip with nothing animated gets a slim empty lane so the toggle shows.
     // Hosts gate on `shown`, not `visible`: visible reads back false while a hidden parent (the
     // Loader that only becomes visible once this is) holds it, which would never open the lane.
-    readonly property bool shown: keyframesTab && hasClip && !!clipData
+    readonly property bool shown: keyframesTab && hasClip && clipData.id !== ""
 
     height: shown ? (hasKeys ? laneHeight : emptyHeight) : 0
     visible: shown
@@ -507,8 +557,8 @@ Item {
                         hoverId: interaction.hoverId
                         keyOpacityContext: Theme.c.keyframeGraphKeyDot.opacityUnfocused
                         animationDuration: Theme.durationFast
-                        dotStyle: Theme.plainMap(Theme.c.keyframesKeyDot)
-                        handleStyle: Theme.plainMap(Theme.c.keyframeGraphTangentHandle)
+                        dotStyle: Theme.c.keyframesKeyDot
+                        handleStyle: Theme.c.keyframeGraphTangentHandle
                     }
 
                     // Everything the pointer does on keys, handles and the curve goes through the
@@ -571,7 +621,7 @@ Item {
         viewWidth: viewport.width
         viewHeight: graph.height
         playhead: EditorState.playheadSeconds
-        fps: Math.max(1, EditorState.projectFile.projectFps())
+        fps: Math.max(1, EditorState.projectFile.projectFps)
         curveEditing: root.curveEditing
         doubleClickKey: "remove"
         timelineSnap: true
@@ -584,7 +634,7 @@ Item {
             root.focusedProp = props[0]
         }
         onContextRequested: (x, y, hit) => {
-            if (hit.dot)
+            if (hit.hasDot)
                 root.openKeyMenu(hit, x, y)
         }
     }
@@ -647,8 +697,8 @@ Item {
 
         property string keyProp: ""
         property real keySeconds: 0
-        property var segment: ({})
-        readonly property string segmentKind: segment.spec ? segment.spec.kind : ""
+        property keyframeSegmentEasing segment
+        readonly property string segmentKind: segment.spec.kind
 
         function isPreset(id) {
             return segment.presetId === id
@@ -664,9 +714,10 @@ Item {
                 return
             }
             easingPopupLoader.active = true
-            easingPopupLoader.item.anchorItem = input
-            easingPopupLoader.item.propLabel = root.propertyLabel(keyProp)
-            easingPopupLoader.item.openFor(EditorState.selectedTrack, EditorState.selectedClip,
+            const popup = easingPopupLoader.item as EasingPickerPopup
+            popup.anchorItem = input
+            popup.propLabel = root.propertyLabel(keyProp)
+            popup.openFor(EditorState.selectedTrack, EditorState.selectedClip,
                                            keyProp, keySeconds)
         }
         function saveCurrentAsPreset() {

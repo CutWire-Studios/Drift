@@ -1,15 +1,16 @@
 #pragma once
 
 #include <QHash>
+#include <QList>
 #include <QObject>
 #include <QPointer>
-#include <QVariantList>
-#include <QVariantMap>
 
 #include <functional>
 #include <memory>
 
-class DownloadCenter;
+#include "app/online/downloads/DownloadCenter.h"
+#include "app/online/marketplace/MarketItem.h"
+
 
 namespace drift::market {
 class FileFetch;
@@ -24,7 +25,7 @@ class SfxLibrary : public QObject
 {
     Q_OBJECT
     // Bumped whenever any sound's install state changes; QML bindings on state() read it.
-    Q_PROPERTY(int revision READ revision NOTIFY revisionChanged)
+    Q_PROPERTY(int revision READ revision NOTIFY revisionChanged FINAL)
 
 public:
     using Importer = std::function<QStringList(const QStringList &)>;
@@ -44,11 +45,11 @@ public:
     Q_INVOKABLE QString state(const QString &id) const;
     // Downloads the sound if needed, imports it into the media bin and fires ready(id, binAssetId).
     // Safe to call again while a download is running.
-    Q_INVOKABLE void install(const QVariantMap &item);
+    Q_INVOKABLE void install(const MarketItem &item);
     // Absolute path of the downloaded FLAC, empty when it is not on disk.
     Q_INVOKABLE QString localPath(const QString &id) const;
     // item.extra.peaks is 64 base64 bytes; QML draws 0-1 levels.
-    Q_INVOKABLE QVariantList peaksOf(const QVariantMap &item) const;
+    Q_INVOKABLE QList<double> peaksOf(const MarketItem &item) const;
 
 signals:
     void revisionChanged();
@@ -65,7 +66,7 @@ private:
     void cancel(const QString &id);
     void publishStatus(const std::shared_ptr<Install> &install, const QString &status,
                        const QString &phase, double progress, qint64 bytes = 0, qint64 total = 0,
-                       const QVariantMap &result = {}, const QString &code = {},
+                       const DownloadResult &result = {}, const QString &code = {},
                        const QString &error = {}, bool retryable = false);
     void setState(const QString &id, const QString &state);
 
@@ -74,6 +75,6 @@ private:
     DownloadCenter *m_center = nullptr;
     QHash<QString, QString> m_states;
     QHash<QString, std::shared_ptr<Install>> m_installs;
-    QHash<QString, QVariantMap> m_items;
+    QHash<QString, MarketItem> m_items;
     int m_revision = 0;
 };

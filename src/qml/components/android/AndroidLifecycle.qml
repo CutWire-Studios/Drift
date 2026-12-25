@@ -2,12 +2,13 @@ import QtQuick
 import Drift
 
 // Backgrounding handling shared by both Android shells. The shells differ only in where the
-// denoise window lives, so that is handed in rather than looked up.
+// audition windows live, so those are handed in rather than looked up.
 Item {
     id: root
 
-    // The open DenoiseWindow, or null. It has its own audition player.
+    // The open DenoiseWindow and VoiceIsolationWindow, or null. Each has its own audition player.
     property var denoiseWindow: null
+    property var voiceIsolationWindow: null
 
     visible: false
 
@@ -27,6 +28,8 @@ Item {
             EditorState.speedCurve.pause()
             if (root.denoiseWindow)
                 root.denoiseWindow.stopPlayback()
+            if (root.voiceIsolationWindow)
+                root.voiceIsolationWindow.stopPlayback()
             // Losing the foreground is the last moment guaranteed to run: the OS can reclaim the
             // process from here without another callback, and aboutToQuit does not fire when it does.
             EditorState.projectFile.flushRecoverySnapshot()

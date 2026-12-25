@@ -74,13 +74,13 @@ int runAddonInstall(int argc, char *argv[])
 
     int failures = 0;
     for (const QString &id : std::as_const(ids)) {
-        const QVariantMap row = manager.entry(id);
-        if (row.isEmpty()) {
+        const AddonRow row = manager.entry(id);
+        if (row.id.isEmpty()) {
             std::fprintf(stderr, "%s: unknown add-on id\n", qPrintable(id));
             ++failures;
-        } else if (row.value(QStringLiteral("state")).toString() == QLatin1String("needs-newer-app")) {
+        } else if (row.state == QLatin1String("needs-newer-app")) {
             std::fprintf(stderr, "%s: needs Drift %s or newer\n", qPrintable(id),
-                         qPrintable(row.value(QStringLiteral("minAppVersion")).toString()));
+                         qPrintable(row.minAppVersion));
             ++failures;
         }
     }
@@ -90,18 +90,15 @@ int runAddonInstall(int argc, char *argv[])
         return 1;
     }
 
-    const QVariantMap plan = manager.planInstall(ids);
-    const QVariantList missing = plan.value(QStringLiteral("missing")).toList();
-    for (const QVariant &value : missing) {
-        const QVariantMap entry = value.toMap();
+    const AddonPlan plan = manager.planInstall(ids);
+    for (const AddonPlanMissing &entry : plan.missing) {
         std::fprintf(stderr, "%s: needs %s, which no add-on on the store provides\n",
-                     qPrintable(entry.value(QStringLiteral("forId")).toString()),
-                     qPrintable(entry.value(QStringLiteral("requirement")).toString()));
+                     qPrintable(entry.forId), qPrintable(entry.requirement));
     }
-    if (!missing.isEmpty())
+    if (!plan.missing.isEmpty())
         return 1;
 
-    const QStringList planned = plan.value(QStringLiteral("ids")).toStringList();
+    const QStringList planned = plan.ids;
     QSet<QString> pending(planned.cbegin(), planned.cend());
     for (const QString &id : std::as_const(ids)) {
         if (!pending.contains(id))

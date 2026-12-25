@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/base/Expected.h"
 #include <QList>
 #include <QString>
 
@@ -44,7 +45,7 @@ QList<SessionInfo> listSessions();
 // edits into the wrong project, so it fails with the list instead. After that it follows
 // only that pid, refreshing its port and token, and fails rather than drifting to another
 // editor once that instance is gone.
-bool resolveAttachedSession(SessionInfo *attached, QString *error);
+[[nodiscard]] Expected<> resolveAttachedSession(SessionInfo *attached);
 
 // "1234 \"My Project\" (headless)" — how errors and logs name an instance.
 QString describeSession(const SessionInfo &session);

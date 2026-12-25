@@ -1,0 +1,85 @@
+{
+  "id": "text.dissolve_glow",
+  "displayName": "Dissolve Glow",
+  "category": "text",
+  "keywords": [
+    "text",
+    "title",
+    "dissolve",
+    "burn",
+    "glow",
+    "disintegrate",
+    "ember"
+  ],
+  "order": 830,
+  "requires": "glyphIndex",
+  "nextFeatures": [
+    "requires:glyphIndex"
+  ],
+  "parameters": [
+    {
+      "identifier": "progress",
+      "displayName": "Progress",
+      "type": "float",
+      "minValue": 0,
+      "maxValue": 1,
+      "defaultValue": 0.5
+    },
+    {
+      "identifier": "noiseScale",
+      "displayName": "Noise Scale",
+      "type": "float",
+      "minValue": 1,
+      "maxValue": 40,
+      "defaultValue": 12
+    },
+    {
+      "identifier": "edgeWidth",
+      "displayName": "Edge Width",
+      "type": "float",
+      "minValue": 0.01,
+      "maxValue": 0.4,
+      "defaultValue": 0.1
+    },
+    {
+      "identifier": "glowColor",
+      "displayName": "Glow Color",
+      "type": "color",
+      "defaultValue": "#ff8a1f"
+    },
+    {
+      "identifier": "glowIntensity",
+      "displayName": "Glow Intensity",
+      "type": "float",
+      "minValue": 0,
+      "maxValue": 4,
+      "defaultValue": 1.5
+    },
+    {
+      "identifier": "stagger",
+      "displayName": "Letter Stagger",
+      "type": "float",
+      "minValue": 0,
+      "maxValue": 1,
+      "defaultValue": 0.5
+    }
+  ],
+  "backend": "gpu",
+  "pipeline": {
+    "intermediateBuffers": [],
+    "passes": [
+      {
+        "passIndex": 0,
+        "fragmentShader": "main.frag",
+        "inputs": [
+          {
+            "type": "source_texture"
+          }
+        ],
+        "output": {
+          "type": "canvas"
+        }
+      }
+    ]
+  }
+}

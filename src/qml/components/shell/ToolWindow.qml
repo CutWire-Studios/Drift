@@ -18,7 +18,7 @@ Item {
 
     property string title: ""
     property color color: {
-        const opacity = ThemeManager.window.backgroundOpacity
+        const opacity = ThemeManager.tokens.window.backgroundOpacity
         const multiplier = (opacity === undefined || opacity === null) ? 1 : opacity
         return WindowBackdrop.windowBackground(Theme.c.toolWindow.background, multiplier)
     }
@@ -90,15 +90,15 @@ Item {
             // Back is routed by the shell (closeTopToolWindow), not by the popup.
             closePolicy: Popup.NoAutoClose
 
-            readonly property var hostWindow: Overlay.overlay ? Overlay.overlay.Window.window : null
+            readonly property AppWindow hostWindow: Overlay.overlay ? Overlay.overlay.Window.window as AppWindow : null
             property alias area: area
 
             onOpened: {
-                if (hostWindow && hostWindow.pushOverlayModal)
+                if (hostWindow)
                     hostWindow.pushOverlayModal()
             }
             onClosed: {
-                if (hostWindow && hostWindow.popOverlayModal)
+                if (hostWindow)
                     hostWindow.popOverlayModal()
                 if (root.visible)
                     root.visible = false

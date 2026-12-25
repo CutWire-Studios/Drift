@@ -9,7 +9,7 @@ QuickSetupPage {
     readonly property string discordUrl: "https://cutwire.org/discord"
     readonly property string email: "contact@cutwire.org"
     readonly property var prefs: EditorState.preferences
-    readonly property var downloads: Window.window ? Window.window.downloads : null
+    readonly property var downloads: (Window.window as QuickSetup)?.downloads ?? null
     readonly property string make: prefs.whatYouMake
     readonly property bool startsProject: make !== ""
     readonly property var makeNames: ({
@@ -200,7 +200,7 @@ QuickSetupPage {
         text: qsTr("Just open the editor")
         topPadding: root.mobile ? Theme.spacingXl : Theme.spacingMd
         bottomPadding: topPadding
-        onClicked: Window.window.finish(false)
+        onClicked: (Window.window as QuickSetup)?.finish(false)
     }
 
     Rectangle {

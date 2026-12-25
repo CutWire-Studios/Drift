@@ -18,10 +18,10 @@ class CloudProviders : public QObject
 {
     Q_OBJECT
     // Bumped on every change, so QML bindings over the getters below re-evaluate.
-    Q_PROPERTY(int revision READ revision NOTIFY changed)
+    Q_PROPERTY(int revision READ revision NOTIFY changed FINAL)
     // Settings-page switch that reveals the provider fields. Display only: it gates nothing.
     // Defaults to on once any key is configured, so existing setups stay visible.
-    Q_PROPERTY(bool shown READ shown WRITE setShown NOTIFY changed)
+    Q_PROPERTY(bool shown READ shown WRITE setShown NOTIFY changed FINAL)
 public:
     static constexpr const char *kElevenLabs = "elevenlabs";
     static constexpr const char *kFish = "fish";
@@ -93,7 +93,8 @@ QJsonObject voices(const QString &key, const QString &search, bool mine, int pag
 bool checkKey(const QString &key, CloudError *error);
 } // namespace fish
 
-// Scribe's response as a Transcript (source time = the uploaded audio's time).
-std::shared_ptr<Transcript> transcriptFromScribe(const QJsonObject &response, const QString &model);
+// Scribe's response as a Transcript (source time = the uploaded audio's time), or null when the
+// response is not a Scribe document.
+std::shared_ptr<Transcript> transcriptFromScribe(QByteArrayView json, const QString &model);
 
 } // namespace drift::cloud

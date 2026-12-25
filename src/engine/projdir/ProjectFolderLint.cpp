@@ -70,12 +70,12 @@ QList<Problem> lintContents(const FolderContents &contents, const LintContext &c
             && !file.startsWith(QLatin1String("sequences/")))
             continue;
         const QByteArray &bytes = files.value(file);
-        int at = 0;
+        qsizetype at = 0;
         const QByteArray needle = "\"generatedBy\"";
         while ((at = bytes.indexOf(needle, at)) >= 0) {
             at += needle.size();
-            const int quote = bytes.indexOf('"', bytes.indexOf(':', at));
-            const int end = bytes.indexOf('"', quote + 1);
+            const qsizetype quote = bytes.indexOf('"', bytes.indexOf(':', at));
+            const qsizetype end = bytes.indexOf('"', quote + 1);
             if (quote < 0 || end < 0)
                 break;
             const QString script = QString::fromUtf8(bytes.mid(quote + 1, end - quote - 1));

@@ -24,5 +24,10 @@ Item {
             kind: "video"
             showMissing: true
         }
+        MediaAssetsListThumb {
+            kind: "video"
+            showDamaged: true
+            damageTip: "The file ends before its index was written."
+        }
     }
 }

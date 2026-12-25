@@ -32,9 +32,9 @@ void unpackToStereoFloat(const char *srcBytes, qint64 byteCount, const QAudioFor
     switch (format.sampleFormat()) {
     case QAudioFormat::Float: {
         const auto *src = reinterpret_cast<const float *>(srcBytes);
-        for (int f = 0; f < frames; ++f) {
-            float left = src[f * channels];
-            float right = channels > 1 ? src[f * channels + 1] : left;
+        for (std::size_t f = 0; f < static_cast<std::size_t>(frames); ++f) {
+            float left = src[f * static_cast<std::size_t>(channels)];
+            float right = channels > 1 ? src[f * static_cast<std::size_t>(channels) + 1] : left;
             outStereo[f * 2] = left;
             outStereo[f * 2 + 1] = right;
         }
@@ -43,9 +43,9 @@ void unpackToStereoFloat(const char *srcBytes, qint64 byteCount, const QAudioFor
     case QAudioFormat::Int16: {
         const auto *src = reinterpret_cast<const int16_t *>(srcBytes);
         constexpr float kScale = 1.0f / 32768.0f;
-        for (int f = 0; f < frames; ++f) {
-            float left = static_cast<float>(src[f * channels]) * kScale;
-            float right = channels > 1 ? static_cast<float>(src[f * channels + 1]) * kScale : left;
+        for (std::size_t f = 0; f < static_cast<std::size_t>(frames); ++f) {
+            float left = static_cast<float>(src[f * static_cast<std::size_t>(channels)]) * kScale;
+            float right = channels > 1 ? static_cast<float>(src[f * static_cast<std::size_t>(channels) + 1]) * kScale : left;
             outStereo[f * 2] = left;
             outStereo[f * 2 + 1] = right;
         }
@@ -54,9 +54,9 @@ void unpackToStereoFloat(const char *srcBytes, qint64 byteCount, const QAudioFor
     case QAudioFormat::Int32: {
         const auto *src = reinterpret_cast<const int32_t *>(srcBytes);
         constexpr float kScale = 1.0f / 2147483648.0f;
-        for (int f = 0; f < frames; ++f) {
-            float left = static_cast<float>(src[f * channels]) * kScale;
-            float right = channels > 1 ? static_cast<float>(src[f * channels + 1]) * kScale : left;
+        for (std::size_t f = 0; f < static_cast<std::size_t>(frames); ++f) {
+            float left = static_cast<float>(src[f * static_cast<std::size_t>(channels)]) * kScale;
+            float right = channels > 1 ? static_cast<float>(src[f * static_cast<std::size_t>(channels) + 1]) * kScale : left;
             outStereo[f * 2] = left;
             outStereo[f * 2 + 1] = right;
         }
@@ -65,9 +65,9 @@ void unpackToStereoFloat(const char *srcBytes, qint64 byteCount, const QAudioFor
     case QAudioFormat::UInt8: {
         const auto *src = reinterpret_cast<const uint8_t *>(srcBytes);
         constexpr float kScale = 1.0f / 128.0f;
-        for (int f = 0; f < frames; ++f) {
-            float left = (static_cast<float>(src[f * channels]) - 128.0f) * kScale;
-            float right = channels > 1 ? (static_cast<float>(src[f * channels + 1]) - 128.0f) * kScale : left;
+        for (std::size_t f = 0; f < static_cast<std::size_t>(frames); ++f) {
+            float left = (static_cast<float>(src[f * static_cast<std::size_t>(channels)]) - 128.0f) * kScale;
+            float right = channels > 1 ? (static_cast<float>(src[f * static_cast<std::size_t>(channels) + 1]) - 128.0f) * kScale : left;
             outStereo[f * 2] = left;
             outStereo[f * 2 + 1] = right;
         }
@@ -92,11 +92,11 @@ public:
 
     std::atomic<float> gain{1.0f};
 
-    bool start(const QAudioDevice &device, const QAudioFormat &format, const QString &path, int session,
-               QString *error)
+    Expected<> start(const QAudioDevice &device, const QAudioFormat &format, const QString &path,
+                     int session)
     {
-        if (!m_writer.open(path, format.sampleRate(), 2, error))
-            return false;
+        if (const auto opened = m_writer.open(path, format.sampleRate(), 2); !opened)
+            return opened;
 
         m_format = format;
         m_sampleRate = format.sampleRate();
@@ -112,11 +112,10 @@ public:
 
         if (!startSource(device)) {
             m_writer.abort();
-            *error = QStringLiteral("Failed to start audio input stream");
-            return false;
+            return std::unexpected(QStringLiteral("Failed to start audio input stream"));
         }
         m_postTimer.start();
-        return true;
+        return {};
     }
 
     void switchDevice(const QAudioDevice &device)
@@ -141,7 +140,7 @@ public:
         }
     }
 
-    bool stop(qint64 *frames, QString *error)
+    Expected<> stop(qint64 *frames)
     {
         if (m_source) {
             if (!m_paused)
@@ -153,14 +152,13 @@ public:
         *frames = m_totalFrames;
         if (m_failed) {
             m_writer.abort();
-            *error = m_failError;
-            return false;
+            return std::unexpected(m_failError);
         }
-        if (!m_writer.finish(error)) {
+        if (const auto finished = m_writer.finish(); !finished) {
             m_writer.abort();
-            return false;
+            return finished;
         }
-        return true;
+        return {};
     }
 
     void cancel()
@@ -214,7 +212,7 @@ private:
         const int frames = static_cast<int>(stereoPcm.size() / 2);
         const int samplesPerPeak = std::max(1, m_sampleRate / 50);
 
-        for (int i = 0; i < frames; ++i) {
+        for (std::size_t i = 0; i < static_cast<std::size_t>(frames); ++i) {
             const float sampleL = std::abs(stereoPcm[i * 2]);
             const float sampleR = std::abs(stereoPcm[i * 2 + 1]);
             const float framePeak = std::max(sampleL, sampleR);
@@ -229,8 +227,8 @@ private:
             }
         }
 
-        QString error;
-        if (!m_writer.writeFrames(stereoPcm.data(), frames, &error)) {
+        if (const auto written = m_writer.writeFrames(stereoPcm.data(), frames); !written) {
+            const QString error = written.error();
             qWarning("AudioRecorder: writeFrames failed: %s", qPrintable(error));
             m_failed = true;
             m_failError = error;
@@ -302,18 +300,14 @@ AudioRecorder::~AudioRecorder()
     m_thread->wait();
 }
 
-QVariantList AudioRecorder::availableDevices() const
+QList<MicrophoneDevice> AudioRecorder::availableDevices() const
 {
-    QVariantList list;
+    QList<MicrophoneDevice> list;
     const QList<QAudioDevice> inputs = QMediaDevices::audioInputs();
     const QAudioDevice def = QMediaDevices::defaultAudioInput();
 
     for (const QAudioDevice &device : inputs) {
-        QVariantMap map;
-        map.insert(QStringLiteral("id"), QString::fromUtf8(device.id()));
-        map.insert(QStringLiteral("name"), device.description());
-        map.insert(QStringLiteral("isDefault"), device.id() == def.id());
-        list.append(map);
+        list.append({QString::fromUtf8(device.id()), device.description(), device.id() == def.id()});
     }
     return list;
 }
@@ -336,9 +330,9 @@ void AudioRecorder::setGain(float gain)
     emit gainChanged(m_gain);
 }
 
-QVariantList AudioRecorder::livePeakColumns(double first, double count, int columns) const
+QList<float> AudioRecorder::livePeakColumns(double first, double count, int columns) const
 {
-    QVariantList list;
+    QList<float> list;
     const qsizetype total = static_cast<qsizetype>(m_livePeaks.size());
     if (columns <= 0 || total == 0) {
         return list;
@@ -451,17 +445,19 @@ bool AudioRecorder::startRecording(int trackIndex, const QString &outputPath, QS
 
     QAudioDevice dev = m_selectedDevice.isNull() ? QMediaDevices::defaultAudioInput() : m_selectedDevice;
     if (dev.isNull()) {
+        const QString error = QStringLiteral("No audio input device available");
         if (errorOut)
-            *errorOut = QStringLiteral("No audio input device available");
-        emit recordingError(*errorOut);
+            *errorOut = error;
+        emit recordingError(error);
         return false;
     }
 
     const QAudioFormat format = negotiateFormat(dev);
     if (!format.isValid()) {
+        const QString error = QStringLiteral("Failed to negotiate supported audio format");
         if (errorOut)
-            *errorOut = QStringLiteral("Failed to negotiate supported audio format");
-        emit recordingError(*errorOut);
+            *errorOut = error;
+        emit recordingError(error);
         return false;
     }
 
@@ -474,7 +470,12 @@ bool AudioRecorder::startRecording(int trackIndex, const QString &outputPath, QS
     m_worker->gain.store(m_gain, std::memory_order_relaxed);
     QMetaObject::invokeMethod(
         m_worker,
-        [&] { started = m_worker->start(dev, format, m_outputPath, m_session, &error); },
+        [&] {
+            const auto result = m_worker->start(dev, format, m_outputPath, m_session);
+            started = result.has_value();
+            if (!result)
+                error = result.error();
+        },
         Qt::BlockingQueuedConnection);
     if (!started) {
         if (errorOut)
@@ -547,13 +548,12 @@ QString AudioRecorder::stopRecording(drift::TimeUs *recordedDurationUsOut)
     m_paused = false;
     ++m_session;
 
-    QString error;
     qint64 frames = 0;
-    bool ok = false;
-    QMetaObject::invokeMethod(m_worker, [&] { ok = m_worker->stop(&frames, &error); }, Qt::BlockingQueuedConnection);
-    if (!ok) {
-        qWarning("AudioRecorder: finish failed: %s", qPrintable(error));
-        emit recordingError(error);
+    Expected<> stopped;
+    QMetaObject::invokeMethod(m_worker, [&] { stopped = m_worker->stop(&frames); }, Qt::BlockingQueuedConnection);
+    if (!stopped) {
+        qWarning("AudioRecorder: finish failed: %s", qPrintable(stopped.error()));
+        emit recordingError(stopped.error());
         emit recordingStateChanged();
         emit pausedChanged(false);
         return {};

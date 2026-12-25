@@ -14,13 +14,13 @@ class TeleprompterController : public QObject
 {
     Q_OBJECT
 
-    Q_PROPERTY(QString script READ script WRITE setScript NOTIFY scriptChanged)
-    Q_PROPERTY(bool playing READ playing WRITE setPlaying NOTIFY playingChanged)
-    Q_PROPERTY(double position READ position WRITE setPosition NOTIFY positionChanged)
-    Q_PROPERTY(double speed READ speed WRITE setSpeed NOTIFY speedChanged)
-    Q_PROPERTY(int fontSize READ fontSize WRITE setFontSize NOTIFY fontSizeChanged)
-    Q_PROPERTY(bool overlayEnabled READ overlayEnabled WRITE setOverlayEnabled NOTIFY overlayEnabledChanged)
-    Q_PROPERTY(bool followRecording READ followRecording WRITE setFollowRecording NOTIFY followRecordingChanged)
+    Q_PROPERTY(QString script READ script WRITE setScript NOTIFY scriptChanged FINAL)
+    Q_PROPERTY(bool playing READ playing WRITE setPlaying NOTIFY playingChanged FINAL)
+    Q_PROPERTY(double position READ position WRITE setPosition NOTIFY positionChanged FINAL)
+    Q_PROPERTY(double speed READ speed WRITE setSpeed NOTIFY speedChanged FINAL)
+    Q_PROPERTY(int fontSize READ fontSize WRITE setFontSize NOTIFY fontSizeChanged FINAL)
+    Q_PROPERTY(bool overlayEnabled READ overlayEnabled WRITE setOverlayEnabled NOTIFY overlayEnabledChanged FINAL)
+    Q_PROPERTY(bool followRecording READ followRecording WRITE setFollowRecording NOTIFY followRecordingChanged FINAL)
 
 public:
     explicit TeleprompterController(AppController *app, QObject *parent = nullptr);

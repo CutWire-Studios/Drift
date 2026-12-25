@@ -33,7 +33,7 @@ double smoothRamp(double t)
     return t * t * (3.0 - 2.0 * t);
 }
 
-std::vector<std::vector<int>> buildAdjacency(const FaceMeshRest &rest, int vertexCount)
+std::vector<std::vector<int>> buildAdjacency(const FaceMeshRest &rest, qsizetype vertexCount)
 {
     const size_t count = size_t(vertexCount);
     std::vector<std::vector<int>> adj(count);
@@ -90,7 +90,7 @@ double ringRamp(int distance, double rings)
 QVector<float> faceSwapVertexAlpha(const FaceMeshRest &rest, double feather, double keepEyes,
                                    double keepMouth)
 {
-    const int n = rest.positions.size();
+    const qsizetype n = rest.positions.size();
     QVector<float> alpha(n, 1.f);
     if (n <= 0 || rest.indices.isEmpty())
         return alpha;
@@ -407,7 +407,7 @@ bool uploadSwapMesh(GlRuntime &rt, QOpenGLExtraFunctions *gl, const QString &mes
         gl->glBufferSubData(GL_ARRAY_BUFFER, 0, vboBytes, verts.constData());
     }
 
-    const int indexCount = rest.indices.size();
+    const int indexCount = static_cast<int>(rest.indices.size()); // loader caps indices at kMaxIndices
     if (gpu.path != meshPath || gpu.indexCount != indexCount) {
         gl->glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, gpu.ibo);
         gl->glBufferData(GL_ELEMENT_ARRAY_BUFFER,

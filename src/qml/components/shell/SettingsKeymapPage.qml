@@ -12,11 +12,20 @@ SettingsPage {
     readonly property var entries: {
         const cats = page.keymap.categories
         const actions = page.keymap.actions
-        const ordered = cats.filter(c => c.scope === "global").concat(cats.filter(c => c.scope !== "global"))
+        const ordered = []
+        for (let i = 0; i < cats.length; ++i) {
+            if (cats[i].scope === "global")
+                ordered.push(cats[i])
+        }
+        for (let i = 0; i < cats.length; ++i) {
+            if (cats[i].scope !== "global")
+                ordered.push(cats[i])
+        }
         const out = []
         for (const cat of ordered) {
             let first = true
-            for (const action of actions) {
+            for (let j = 0; j < actions.length; ++j) {
+                const action = actions[j]
                 if (action.category !== cat.id)
                     continue
                 out.push({ id: action.id, label: action.label, category: cat.label,

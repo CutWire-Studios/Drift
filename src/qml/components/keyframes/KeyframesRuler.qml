@@ -7,8 +7,7 @@ Item {
     required property var timeView
 
     readonly property real fps: {
-        void EditorState.tracksRevision
-        return Math.max(1, EditorState.projectFile.projectFps())
+        return Math.max(1, EditorState.projectFile.projectFps)
     }
     readonly property real tickStepSeconds: {
         const needed = 66 / timeView.pxPerSecond
@@ -55,13 +54,13 @@ Item {
 
     Rectangle {
         x: 0
-        width: Math.max(0, Math.min(root.width, root.timeView.xFor(root.timeView.clipStart)))
+        width: Math.max(0, Math.min(root.width, root.timeView.clipStart * root.timeView.pxPerSecond - root.timeView.contentX))
         height: parent.height
         color: root.outsideColor
     }
 
     Rectangle {
-        readonly property real edge: Math.max(0, root.timeView.xFor(root.timeView.clipStart + root.timeView.clipDuration))
+        readonly property real edge: Math.max(0, (root.timeView.clipStart + root.timeView.clipDuration) * root.timeView.pxPerSecond - root.timeView.contentX)
         x: edge
         width: Math.max(0, root.width - edge)
         height: parent.height

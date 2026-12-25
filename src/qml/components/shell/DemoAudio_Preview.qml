@@ -6,7 +6,7 @@ Item {
     implicitWidth: 1600
     implicitHeight: 900
 
-    readonly property string demo: "/tmp/Drift Demo"
+    readonly property string demo: PreviewMediaDir
     property string tid: ""
     property bool started: false
     property bool settled: false
@@ -26,7 +26,6 @@ Item {
             EditorState.addClipFromAssetAt(root.idx("music.mp3"), 0, 0)
             EditorState.selectClip(0, 0)
             const cat = EditorState.audioEffectCatalog()
-            console.error("afx " + JSON.stringify(cat.map(e => e.id)))
             for (const e of cat.filter(e => /\.(eq|compressor)$/i.test(e.id)).slice(0, 2)) EditorState.addAudioEffect(0, 0, e.id)
             EditorState.startFocusedClipLoudness(false, -14)
             Workspaces.activeId = "audio"
@@ -34,7 +33,6 @@ Item {
 
     function post() {
             EditorState.selectClip(0, 1)
-            console.error("audio sel " + EditorState.selectedTrack + "," + EditorState.selectedClip + " " + JSON.stringify(EditorState.selectedClipData.name))
     }
 
     Component.onCompleted: AssetLibrary.importUrlsAsync(

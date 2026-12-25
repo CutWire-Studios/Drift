@@ -18,7 +18,7 @@ HandleKnob {
     shape: isCorner ? "square" : "dot"
     space: clipBox?.stage ?? null
     visualSize: manip?.touch ? 14 : 8
-    cursor: "resize:" + (direction + (clipBox?.layoutRotation ?? 0))
+    cursor: "resize-native:" + (direction + (clipBox?.layoutRotation ?? 0))
     x: (dx === 0 ? clipBox.width / 2 : (dx < 0 ? 0 : clipBox.width)) - width / 2
     y: (dy === 0 ? clipBox.height / 2 : (dy < 0 ? 0 : clipBox.height)) - height / 2
 

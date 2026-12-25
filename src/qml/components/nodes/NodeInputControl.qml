@@ -10,15 +10,15 @@ import Drift
 Item {
     id: root
 
-    required property var port
+    required property nodePortView port
     required property string nodeId
     required property var controller
 
     readonly property var value: port.value
-    readonly property real from: port.min !== undefined && port.min !== null ? Number(port.min) : 0
-    readonly property real to: port.max !== undefined && port.max !== null ? Number(port.max) : 1
+    readonly property real from: port.hasMin ? port.min : 0
+    readonly property real to: port.hasMax ? port.max : 1
     readonly property string kind: {
-        if (port.widget)
+        if (port.widget !== "")
             return port.widget
         switch (port.type) {
         case "float": return "slider"
@@ -81,6 +81,7 @@ Item {
             case "swatch": return swatchControl
             case "seed": return seedControl
             case "choice": return choiceControl
+            case "readout": return readoutControl
             }
             return null
         }
@@ -93,7 +94,7 @@ Item {
             id: slider
             from: root.from
             to: root.to
-            stepSize: root.port.step ? Number(root.port.step) : 0
+            stepSize: root.port.hasStep ? root.port.step : 0
             valueFormatter: (v) => Number(v).toFixed(stepSize >= 1 ? 0 : 2)
             Binding on value {
                 value: Number(root.value ?? 0)
@@ -114,8 +115,8 @@ Item {
                 id: dial
                 height: parent.height
                 width: height
-                from: root.port.min !== undefined && root.port.min !== null ? root.from : 0
-                to: root.port.max !== undefined && root.port.max !== null ? root.to : 360
+                from: root.port.hasMin ? root.from : 0
+                to: root.port.hasMax ? root.to : 360
                 Binding on value {
                     value: Number(root.value ?? 0)
                     when: !dial.pressed
@@ -148,6 +149,7 @@ Item {
         id: pointControl
 
         Row {
+            id: pair
             spacing: Theme.spacingXs
 
             Repeater {
@@ -156,10 +158,10 @@ Item {
                 ThemedNumberField {
                     id: axis
                     required property int index
-                    width: (parent.width - parent.spacing) / 2
-                    height: parent.height
+                    width: (pair.width - pair.spacing) / 2
+                    height: pair.height
                     decimals: 2
-                    step: root.port.step ? Number(root.port.step) : 0.01
+                    step: root.port.hasStep ? root.port.step : 0.01
                     font.pixelSize: Theme.fontSizeXs
                     topPadding: 0
                     bottomPadding: 0
@@ -174,6 +176,21 @@ Item {
                     }
                 }
             }
+        }
+    }
+
+    // A value this editor has no control for, edited in the inspector.
+    Component {
+        id: readoutControl
+
+        Text {
+            text: String(root.value ?? "")
+            elide: Text.ElideRight
+            verticalAlignment: Text.AlignVCenter
+            horizontalAlignment: Text.AlignRight
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontSizeXs
+            color: Theme.c.nodeDelegate.foreground
         }
     }
 
@@ -244,7 +261,7 @@ Item {
 
         ThemedComboBox {
             id: combo
-            readonly property var items: root.port.options ?? []
+            readonly property var items: root.port.options
             readonly property int currentFor: {
                 for (let i = 0; i < items.length; ++i)
                     if (root.optionValue(items[i]) === root.value)

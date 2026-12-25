@@ -11,11 +11,11 @@ namespace drift::manip {
 struct ManipModifiers
 {
     Q_GADGET
-    Q_PROPERTY(bool constrain MEMBER constrain)
-    Q_PROPERTY(bool fromCenter MEMBER fromCenter)
-    Q_PROPERTY(bool breakTangent MEMBER breakTangent)
-    Q_PROPERTY(bool noSnap MEMBER noSnap)
-    Q_PROPERTY(bool exclude MEMBER exclude)
+    Q_PROPERTY(bool constrain MEMBER constrain FINAL)
+    Q_PROPERTY(bool fromCenter MEMBER fromCenter FINAL)
+    Q_PROPERTY(bool breakTangent MEMBER breakTangent FINAL)
+    Q_PROPERTY(bool noSnap MEMBER noSnap FINAL)
+    Q_PROPERTY(bool exclude MEMBER exclude FINAL)
 
 public:
     bool constrain = false;

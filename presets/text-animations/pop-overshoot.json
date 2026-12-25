@@ -1,0 +1,14 @@
+{
+  "format": 1, "id": "pop-overshoot", "label": "Pop overshoot", "category": "word", "sampleText": "Pop along",
+  "slots": ["loop"], "order": 495,
+  "params": [
+    { "id": "scale", "type": "scalar", "label": "Scale", "unit": "%", "min": 100, "max": 200, "step": 1, "default": 115 },
+    { "id": "attack", "type": "scalar", "label": "Attack", "unit": "ms", "min": 20, "max": 400, "step": 5, "default": 60 },
+    { "id": "release", "type": "scalar", "label": "Release", "unit": "ms", "min": 20, "max": 400, "step": 5, "default": 60 }
+  ],
+  "animators": [ {
+    "selectors": [ { "driver": "karaoke", "domain": "word", "pulse": true, "ease": "back",
+                     "attackUs": { "$": "attack", "mul": 1000 }, "releaseUs": { "$": "release", "mul": 1000 } } ],
+    "props": { "scale": "{scale}" }
+  } ]
+}

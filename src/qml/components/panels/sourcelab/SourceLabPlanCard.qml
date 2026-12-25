@@ -6,7 +6,7 @@ import "SourceLabTime.js" as Time
 Rectangle {
     id: root
 
-    property var plan: ({})
+    property sourceLabPlan plan
     property real fps: 30
     property bool useTimecode: true
 

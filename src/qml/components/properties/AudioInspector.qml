@@ -6,14 +6,14 @@ Item {
     id: root
 
     property int clipDataRevision: 0
-    readonly property var clipData: {
-        void clipDataRevision
+    readonly property clipView clipData: {
+        Reactive.dependsOn(clipDataRevision)
         return EditorState.selectedClipData
     }
-    readonly property bool hasSelection: !!clipData && Object.keys(clipData).length > 0
-    readonly property string clipKind: hasSelection ? (clipData.kind || "") : ""
+    readonly property bool hasSelection: clipData.id !== ""
+    readonly property string clipKind: hasSelection ? clipData.kind : ""
     // Read straight from a media file: stream choice, denoise and transcription need one.
-    readonly property bool fileAudio: (clipKind === "audio" || clipKind === "video") && !clipData.sequenceId
+    readonly property bool fileAudio: (clipKind === "audio" || clipKind === "video") && clipData.sequenceId === ""
     readonly property var propVolume: { "key": "volume", "label": qsTr("Volume"), "def": 1.0, "decimals": 2 }
 
     // "Recommended" packs by display width like openai-whisper does; the numbered entries cap
@@ -58,7 +58,7 @@ Item {
             id: audioVolumeRow
             width: root.width
             propDef: root.propVolume
-            keyframeList: (root.clipData.keyframes && root.clipData.keyframes.volume && root.clipData.keyframes.volume.points) || []
+            keyframeList: root.clipData.keyframes.volume.points
             useSlider: true
             editableWhilePlaying: true
             sliderFrom: 0
@@ -74,9 +74,8 @@ Item {
             spacing: Theme.spacingSm
 
             readonly property real panValue: {
-                void root.clipDataRevision
-                return (root.clipData && root.clipData.pan !== undefined)
-                       ? root.clipData.pan : 0.0
+                Reactive.dependsOn(root.clipDataRevision)
+                return root.clipData.pan
             }
 
             readonly property string panText: {
@@ -176,8 +175,8 @@ Item {
             spacing: Theme.spacingSm
             visible: root.fileAudio && audioTrackModel.length > 1
 
-            property var audioTrackModel: {
-                void root.clipDataRevision
+            property list<audioStreamView> audioTrackModel: {
+                Reactive.dependsOn(root.clipDataRevision)
                 if (EditorState.selectedTrack < 0 || EditorState.selectedClip < 0)
                     return []
                 return EditorState.clipAudioStreams(EditorState.selectedTrack, EditorState.selectedClip)
@@ -204,8 +203,7 @@ Item {
                 valueRole: "index"
                 model: audioTrackSection.audioTrackModel
                 currentIndex: {
-                    const currentIdx = (root.clipData && root.clipData.audioStreamIndex !== undefined)
-                                       ? root.clipData.audioStreamIndex : 0
+                    const currentIdx = root.clipData.audioStreamIndex
                     for (let i = 0; i < audioTrackSection.audioTrackModel.length; ++i) {
                         if (audioTrackSection.audioTrackModel[i].index === currentIdx)
                             return i
@@ -284,10 +282,9 @@ Item {
                 tooltipBody: qsTr("Cleans hiss, hum and background noise from speech.")
                 enabled: !EditorState.denoise.running
                 onClicked: {
-                    const data = EditorState.selectedClipData
                     ShellBridge.main.openDenoise(
                         EditorState.selectedTrack, EditorState.selectedClip,
-                        data.duration !== undefined ? data.duration : 0)
+                        EditorState.selectedClipData.duration)
                 }
             }
 
@@ -303,6 +300,82 @@ Item {
                 tooltipState: denoiseSection.runtimeReady ? qsTr("Needs noise model") : qsTr("Needs AI Engine")
                 onClicked: ShellBridge.main.openAddonManager(
                     denoiseSection.runtimeReady ? "denoise-model" : "onnxruntime")
+            }
+        }
+
+        Rectangle {
+            visible: root.fileAudio
+            width: parent.width
+            height: Theme.c.audioInspector.ruleWidth
+            color: Theme.c.audioInspector.rule
+            opacity: Theme.c.audioInspector.ruleOpacity
+        }
+
+        // ----- Voice Isolation ------------------------------------------
+        Column {
+            id: voiceIsolationSection
+            width: parent.width
+            spacing: Theme.spacingSm
+            visible: root.fileAudio
+
+            // Whether the model is on disk is a one-shot filesystem answer, not a
+            // binding, hence the reset below when an addon of this kind appears.
+            // The runtime that runs it is a second, separate addon.
+            property bool voiceIsolationReady: EditorState.voiceIsolation.available()
+            property bool runtimeReady: Addons.runtimeAvailable()
+
+            Connections {
+                target: Addons
+                function onKindChanged(kind) {
+                    if (kind === "stem-model")
+                        voiceIsolationSection.voiceIsolationReady = EditorState.voiceIsolation.available()
+                    else if (kind === "onnxruntime")
+                        voiceIsolationSection.runtimeReady = Addons.runtimeAvailable()
+                }
+            }
+
+            Text {
+                width: parent.width
+                text: qsTr("Voice")
+                color: Theme.touchInput ? Theme.c.audioInspector.foreground : Theme.c.audioInspector.foregroundMuted
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.touchInput ? Theme.fontSizeSm : Theme.fontSizeXs
+                font.weight: Theme.touchInput ? Font.Medium : Font.Normal
+            }
+
+            SearchAnchor {
+                searchId: "audio-isolate-voice"
+                title: qsTr("Isolate voice…")
+                keywords: "vocals karaoke acapella instrumental backing track"
+                target: audioIsolateVoiceButton
+            }
+            ThemedButton {
+                id: audioIsolateVoiceButton
+                visible: voiceIsolationSection.voiceIsolationReady && voiceIsolationSection.runtimeReady
+                width: parent.width
+                text: qsTr("Isolate voice…")
+                tooltip: qsTr("Isolate voice")
+                tooltipBody: qsTr("Splits the voice from the music so either can be kept.")
+                enabled: !EditorState.voiceIsolation.running
+                onClicked: {
+                    ShellBridge.main.openVoiceIsolation(
+                        EditorState.selectedTrack, EditorState.selectedClip,
+                        EditorState.selectedClipData.duration)
+                }
+            }
+
+            ThemedButton {
+                visible: !voiceIsolationSection.voiceIsolationReady || !voiceIsolationSection.runtimeReady
+                width: parent.width
+                text: voiceIsolationSection.runtimeReady
+                      ? qsTr("Download voice isolation (about 32 MB)")
+                      : qsTr("Install AI engine first")
+                variant: "primary"
+                tooltip: qsTr("Isolate voice")
+                tooltipBody: qsTr("Splits the voice from the music so either can be kept.")
+                tooltipState: voiceIsolationSection.runtimeReady ? qsTr("Needs voice model") : qsTr("Needs AI Engine")
+                onClicked: ShellBridge.main.openAddonManager(
+                    voiceIsolationSection.runtimeReady ? "stem-model" : "onnxruntime")
             }
         }
 
@@ -340,7 +413,7 @@ Item {
             function onKindChanged(kind) {
                 if (kind !== "whisper-model" && kind !== "onnxruntime")
                     return
-                const section = subtitleLanguageBox.parent
+                const section = audioTabColumn
                 section.runtimeReady = Addons.runtimeAvailable()
                 section.whisperReady = Addons.hasKind("whisper-model")
                                        && section.runtimeReady

@@ -1,0 +1,79 @@
+{
+  "id": "media-repair",
+  "name": "Media Repair",
+  "builtin": true,
+  "order": 14,
+  "windows": [
+    {
+      "id": "main",
+      "root": {
+        "split": "h",
+        "sizes": [
+          0.22,
+          0.48,
+          0.3
+        ],
+        "children": [
+          {
+            "panels": [
+              {
+                "type": "mediaRepair.files"
+              }
+            ],
+            "active": 0
+          },
+          {
+            "split": "v",
+            "sizes": [
+              0.6,
+              0.4
+            ],
+            "children": [
+              {
+                "panels": [
+                  {
+                    "type": "mediaRepair.map"
+                  }
+                ],
+                "active": 0
+              },
+              {
+                "panels": [
+                  {
+                    "type": "mediaRepair.inspector"
+                  }
+                ],
+                "active": 0
+              }
+            ]
+          },
+          {
+            "split": "v",
+            "sizes": [
+              0.5,
+              0.5
+            ],
+            "children": [
+              {
+                "panels": [
+                  {
+                    "type": "mediaRepair.report"
+                  }
+                ],
+                "active": 0
+              },
+              {
+                "panels": [
+                  {
+                    "type": "mediaRepair.output"
+                  }
+                ],
+                "active": 0
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

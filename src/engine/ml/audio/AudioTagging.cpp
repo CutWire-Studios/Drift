@@ -202,7 +202,8 @@ AudioTags tagAudio(const float *mono, qint64 frames, double startSeconds, const 
             (same ? burst : kept).append(i);
         }
         const QList<int> ranked = kept + burst;
-        const int n = std::min<int>(options.maxTagged, events.size());
+        const int n = static_cast<int>(
+            std::min(static_cast<qsizetype>(options.maxTagged), events.size()));
         const int bins = std::max(1, n / 2);
         QList<int> first, taken;
         QSet<int> seenBin;
@@ -306,7 +307,7 @@ AudioTags tagAudio(const float *mono, qint64 frames, double startSeconds, const 
                     return out.sections.at(a).end - out.sections.at(a).start > out.sections.at(b).end - out.sections.at(b).start;
                 });
                 std::map<int, int> plan;
-                for (int k = 0; k < std::min<int>(options.astSections, order.size()); ++k)
+                for (qsizetype k = 0; k < std::min(static_cast<qsizetype>(options.astSections), order.size()); ++k)
                     plan[order.at(k)] = 1;
                 for (int k : order) {
                     int total = 0;

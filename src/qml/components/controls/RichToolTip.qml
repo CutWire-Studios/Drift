@@ -26,6 +26,7 @@ ThemedToolTip {
             return shortcut
         if (actionId.length === 0)
             return ""
+        Reactive.dependsOn(EditorState.keymap.chords)
         return Theme.shortcutDisplay(EditorState.shortcutFor(actionId))
     }
     readonly property bool _hasExtra: preview.toString().length > 0 || illustration !== null

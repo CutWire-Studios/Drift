@@ -45,21 +45,21 @@ PanelFrame {
     property int savePresetEffectIndex: -1
     signal browseAudioEffectsRequested()
 
-    // selectedClipData is a QVariantMap; key the binding on an explicit revision
-    // so nested fields such as effects refresh after project edits.
+    // Key the selectedClipData binding on an explicit revision so nested fields such as
+    // effects refresh after project edits.
     property int clipDataRevision: 0
-    readonly property var clipData: {
-        void clipDataRevision
+    readonly property clipView clipData: {
+        Reactive.dependsOn(clipDataRevision)
         return EditorState.selectedClipData
     }
-    readonly property bool hasSelection: !!root.clipData && Object.keys(root.clipData).length > 0
-    readonly property var transition: EditorState.selectedTransitionData
-    readonly property bool hasTransitionSelection: !!transition && Object.keys(transition).length > 0
+    readonly property bool hasSelection: root.clipData.id !== ""
+    readonly property transitionView transition: EditorState.selectedTransitionData
+    readonly property bool hasTransitionSelection: transition.id !== ""
     readonly property int transitionTabIndex: tabIndexOf("transition")
-    readonly property string clipKind: hasSelection ? (root.clipData.kind || "") : ""
+    readonly property string clipKind: hasSelection ? root.clipData.kind : ""
     // What the selected clip supports, from AppController's inspectorCaps(). Tabs list the caps
     // they need in `tabs` below.
-    readonly property var caps: hasSelection ? (root.clipData.caps || []) : []
+    readonly property list<string> caps: hasSelection ? root.clipData.caps : []
 
     // Inspector view state that outlives the tab being unloaded.
     QtObject {
@@ -107,7 +107,7 @@ PanelFrame {
             root.activeTab = root.textTabIndex
             Qt.callLater(() => {
                 if (textLoader.item)
-                    textLoader.item.focusContent()
+                    (textLoader.item as TextInspector).focusContent()
             })
         }
     }
@@ -143,13 +143,18 @@ PanelFrame {
         { id: "vector", label: qsTr("Motion"), icon: Theme.icons.layers, group: 0, body: qsTr("Edit the animated vector graphic."), needs: ["vector"] },
         { id: "model3d", label: qsTr("3D Model"), icon: Theme.icons.box, group: 0, body: qsTr("Position and light the 3D model."), needs: ["model3d"] },
         { id: "pdf", label: qsTr("PDF"), icon: Theme.icons.fileText, group: 0, body: qsTr("Choose the pages to show."), needs: ["pdf"] },
-        { id: "procedural", label: qsTr("Procedural"), icon: Theme.icons.box, group: 0, body: qsTr("Adjust the generated visual."), needs: ["procedural"] },
+        { id: "procedural", label: qsTr("3D scene"), icon: Theme.icons.box, group: 0, body: qsTr("Adjust the generated visual."), needs: ["procedural"] },
         { id: "generator", label: qsTr("Generator"), icon: Theme.icons.asterism, group: 0, body: qsTr("Adjust the generated picture."), needs: ["generator"] },
         { id: "subtitles", label: qsTr("Subtitles"), icon: Theme.icons.captions, group: 0, body: qsTr("Edit caption lines and their timing."), needs: ["subtitle"] },
+        { id: "captions", label: qsTr("Captions"), icon: Theme.icons.sparkles, group: 0, body: qsTr("Pick an animated caption style."), needs: ["subtitle"] },
         { id: "transform", label: qsTr("Transform"), icon: Theme.icons.maximize, group: 1, body: qsTr("Move, scale, rotate and crop the clip on the canvas."),
           needs: ["transformable"], opens: "adj:transform" },
         { id: "camera", label: qsTr("Camera"), icon: Theme.icons.video, group: 1, body: qsTr("Pan, zoom and move the viewpoint."),
           needs: ["adj:camera"], opens: "adj:camera" },
+        { id: "light", label: qsTr("Light"), icon: Theme.icons.sun, group: 1, body: qsTr("Aim and colour a light for the 3D clips."),
+          needs: ["adj:light"], opens: "adj:light" },
+        { id: "environment", label: qsTr("Environment"), icon: Theme.icons.orbit, group: 1, body: qsTr("Choose what surrounds the 3D clips and lights them."),
+          needs: ["adj:environment"], opens: "adj:environment" },
         { id: "stabilize", label: qsTr("Stabilization"), icon: Theme.icons.locateFixed, group: 1, body: qsTr("Smooth out shaky handheld footage."),
           needs: ["stabilizable"] },
         { id: "animation", label: qsTr("Animation"), icon: Theme.icons.sparkles, group: 1, body: qsTr("Add intro, outro and looping motion."), needs: ["animatable"] },
@@ -457,7 +462,7 @@ PanelFrame {
             anchors.left: railDivider.right
             anchors.right: parent.right
             anchors.margins: visible ? Theme.spacingMd : 0
-            visible: !root.railHidden && suggestion !== null
+            visible: !root.railHidden && suggestion !== null && EditorState.preferences.showTips
         }
 
         Flickable {
@@ -466,7 +471,7 @@ PanelFrame {
             anchors.left: railDivider.right
             anchors.right: parent.right
             anchors.bottom: parent.bottom
-            visible: root.currentTabId !== "subtitles"
+            visible: root.currentTabId !== "subtitles" && root.currentTabId !== "captions"
             contentWidth: width
             // Include topPadding so the last controls stay reachable (SettingsTab pattern).
             contentHeight: tabColumn.height + Theme.spacing3xl
@@ -562,6 +567,18 @@ PanelFrame {
                     active: root.currentTabId === "camera"
                     visible: active
                     sourceComponent: Component { CameraInspector { width: tabColumn.width } }
+                }
+
+                Loader {
+                    active: root.currentTabId === "light"
+                    visible: active
+                    sourceComponent: Component { LightInspector { width: tabColumn.width } }
+                }
+
+                Loader {
+                    active: root.currentTabId === "environment"
+                    visible: active
+                    sourceComponent: Component { EnvironmentInspector { width: tabColumn.width } }
                 }
 
                 Loader {
@@ -662,7 +679,7 @@ PanelFrame {
                                 effectPresetNameDialog.openWith(
                                     effectIndex < 0 ? qsTr("Save effect preset")
                                                     : qsTr("Save effect as preset"),
-                                    root.hasSelection ? (root.clipData.name || "") : "")
+                                    root.hasSelection ? root.clipData.name : "")
                             }
                         }
                     }
@@ -681,6 +698,16 @@ PanelFrame {
             }
         }
 
+        Loader {
+            anchors.top: suggestionStrip.bottom
+            anchors.left: railDivider.right
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            active: root.currentTabId === "captions"
+            visible: active
+            sourceComponent: Component { CaptionStyleGallery { } }
+        }
+
         // Full-height editor with its own internal cue list scrolling, so it
         // sits beside the tab Flickable rather than inside it.
         Loader {
@@ -692,7 +719,7 @@ PanelFrame {
             visible: active
             sourceComponent: Component {
                 SubtitleEditor {
-                    clipData: root.hasSelection ? root.clipData : null
+                    clipData: root.clipData
                     formatSeconds: root.formatSeconds
                     compactEdit: root.sheetMode
                     onCueEditRequested: index => root.cueEditRequested(index)

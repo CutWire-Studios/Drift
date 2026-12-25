@@ -589,7 +589,9 @@ QImage lastSceneFrame(const QString &video, int canvas, const EffectPresetEntry 
     project.setResolution(canvas, canvas);
     project.setFps(kSceneFps);
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {},
+                                         .transitions = {}, .name = {}, .generatedBy = {},
+                                         .parentTrackId = {}, .spanEndTrackId = {}});
     project.ensureTrackIds();
 
     drift::Clip clip;
@@ -695,9 +697,8 @@ template <typename Face>
 QImage faceSwapPreview(const EffectPresetEntry &def, const Face &target, const Face &source,
                        const QString &sourcePath, QTextStream &err)
 {
-    QString error;
-    if (!drift::ingestFaceSwapSource(sourcePath, &error)) {
-        err << "face swap: " << error << "\n";
+    if (const auto ingested = drift::ingestFaceSwapSource(sourcePath); !ingested) {
+        err << "face swap: " << ingested.error() << "\n";
         return {};
     }
     drift::Effect effect;

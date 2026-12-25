@@ -13,13 +13,13 @@ Item {
         DriftAssetCard {
             width: 160
             asset: ({ title: "Lottie confetti", subtitle: "Animation", mediaKind: "lottie", width: 400, height: 300,
-                      durationMs: 3000, extra: ({ slots: ({ a: 1, b: 2 }) }) })
+                      durationMs: 3000, extra: ({ slotCount: 2 }) })
         }
         DriftAssetCard {
             width: 160
             justAdded: true
             asset: ({ title: "Title pack", subtitle: "Template", mediaKind: "template", durationMs: 0,
-                      variants: ["a", "b", "c"] })
+                      variants: [{ id: "a" }, { id: "b" }, { id: "c" }] })
         }
         DriftAssetCard {
             width: 160

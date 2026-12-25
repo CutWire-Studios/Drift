@@ -17,10 +17,9 @@ ForgeDoc load(const QString &name)
     QFile f(kRoot + "/" + name + "/forge.json");
     if (!f.open(QIODevice::ReadOnly))
         qFatal("cannot open %s", qPrintable(f.fileName()));
-    QString error;
-    const ForgeDoc doc = ForgeDoc::fromJsonText(f.readAll(), &error);
-    Q_ASSERT(error.isEmpty());
-    return doc;
+    const auto parsed = ForgeDoc::fromJsonText(f.readAll());
+    Q_ASSERT(parsed.has_value());
+    return parsed.value_or(ForgeDoc{});
 }
 
 ForgeDoc must(const OpResult &r)
@@ -118,9 +117,9 @@ private slots:
         QCOMPARE(items.size(), 4);
         const NodeItem *pedal = find(items, f.created[0]);
         bool connected = false;
-        for (const QVariant &v : pedal->inputs)
-            if (v.toMap().value("id").toString() == QLatin1String("cutoff"))
-                connected = v.toMap().value("connected").toBool();
+        for (const NodePortView &p : pedal->inputs)
+            if (p.id == QLatin1String("cutoff"))
+                connected = p.connected;
         QVERIFY(connected);
         QVERIFY(!rg::canConnect(doc, lfo.created[0], "out", f.created[0], "cutoff"));
     }
@@ -234,9 +233,9 @@ private slots:
         const QString id = rackOf(doc).chain[0].id;
         doc = rg::moveNodes(doc, {id}, 25, -10);
         const QPointF moved = rg::layoutOf(doc).value(id);
-        QString error;
-        const ForgeDoc again = ForgeDoc::fromJsonText(QJsonDocument(doc.toJson()).toJson(), &error);
-        QVERIFY(error.isEmpty());
+        const auto reparsed = ForgeDoc::fromJsonText(QJsonDocument(doc.toJson()).toJson());
+        QVERIFY(reparsed.has_value());
+        const ForgeDoc again = reparsed.value_or(ForgeDoc{});
         QCOMPARE(rg::storedLayout(again).value(id), moved);
         QCOMPARE(rg::nodeItems(again).size(), 3);
         QCOMPARE(rg::nodeItems(again)[1].x, moved.x());

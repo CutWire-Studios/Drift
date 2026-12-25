@@ -77,6 +77,8 @@ QString translatedCategoryLabel(const QString &slug)
         return QCoreApplication::translate("EffectCatalog", "Privacy");
     if (slug == QLatin1String("background"))
         return QCoreApplication::translate("EffectCatalog", "Background");
+    if (slug == QLatin1String("text"))
+        return QCoreApplication::translate("EffectCatalog", "Text & Titles");
     if (slug.isEmpty())
         return QCoreApplication::translate("EffectCatalog", "Other");
     return slug.at(0).toUpper() + slug.mid(1);

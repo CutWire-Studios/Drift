@@ -5,6 +5,18 @@ import Drift
 PanelFrame {
     id: root
 
+    function openSubtitleWord(track, clip, x, y) {
+        const hit = EditorState.subtitles.wordAtCanvasPoint(track, clip, x, y)
+        if (hit.cue < 0 || hit.word < 0)
+            return
+        EditorState.selectedSubtitleCue = hit.cue
+        subtitleWordPopover.openFor(track, clip, hit.cue, hit.word)
+    }
+
+    SubtitleWordPopover {
+        id: subtitleWordPopover
+    }
+
     // The crop overlay's gesture hint, dismissed once per session rather than per crop.
     property bool cropHintDismissed: false
 
@@ -22,8 +34,7 @@ PanelFrame {
     // Frame rate of the project, not a fixed 30 — the timecode readout showed
     // wrong frame numbers for every project that was not 30fps.
     readonly property int projectFps: {
-        void EditorState.tracksRevision
-        const fps = EditorState.projectFile.projectFps()
+        const fps = EditorState.projectFile.projectFps
         return fps > 0 ? fps : 30
     }
 
@@ -91,6 +102,11 @@ PanelFrame {
             viewport: panelViewport
             interacting: panelViewport.toolHost.interacting
             held: root.previewFullscreen && (bottomHover.hovered || scrubSlider.pressed)
+        }
+
+        SlipFramesOverlay {
+            anchors.fill: parent
+            z: 3
         }
     }
 
@@ -201,6 +217,7 @@ PanelFrame {
         TransformManip {
             canvas: panelViewport.canvas
             onTextEditRequested: (track, clip) => panelViewport.textEditor.start(track, clip, false)
+            onSubtitleWordRequested: (track, clip, x, y) => root.openSubtitleWord(track, clip, x, y)
         }
     }
 
@@ -290,7 +307,7 @@ PanelFrame {
                 y: panelViewport.canvas.y
                 width: panelViewport.canvas.width
                 height: panelViewport.canvas.height
-                enabled: EditorState.projectFile.projectWidth() > 0
+                enabled: EditorState.projectFile.projectWidth > 0
 
                 DropArea {
                     anchors.fill: parent

@@ -4,7 +4,7 @@ import Drift
 Row {
     id: line
 
-    required property var item
+    required property guideItem item
     signal edited(real fraction)
 
     spacing: Theme.spacingSm

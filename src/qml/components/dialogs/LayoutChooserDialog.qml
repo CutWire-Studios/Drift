@@ -34,7 +34,7 @@ ThemedDialog {
     readonly property var qualities: LayoutPresets.qualities
 
     readonly property var categoryTemplates: {
-        void favoritesTick
+        Reactive.dependsOn(favoritesTick)
         const isFav = t => EditorState.isAssetFavorite("layouts", t.id)
         if (favoritesOnly)
             return LayoutPresets.templates.filter(isFav)
@@ -80,8 +80,8 @@ ThemedDialog {
     }
 
     function matchCurrentProject() {
-        const match = LayoutPresets.matchProject(EditorState.projectFile.projectWidth(),
-                                                 EditorState.projectFile.projectHeight())
+        const match = LayoutPresets.matchProject(EditorState.projectFile.projectWidth,
+                                                 EditorState.projectFile.projectHeight)
         templateId = match.templateId
         activeCategory = match.categoryId
         qualityId = match.qualityId
@@ -100,7 +100,7 @@ ThemedDialog {
     }
 
     onAccepted: {
-        EditorState.projectFile.setProjectSetup(outWidth, outHeight, EditorState.projectFile.projectFps())
+        EditorState.projectFile.setProjectSetup(outWidth, outHeight, EditorState.projectFile.projectFps)
         EditorState.markProjectLayoutChosen()
     }
 

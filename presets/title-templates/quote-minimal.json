@@ -1,0 +1,105 @@
+{
+  "format": 1,
+  "id": "quote-minimal",
+  "label": "Quote: minimal",
+  "category": "quote",
+  "order": 410,
+  "duration": 6,
+  "elements": [
+    {
+      "type": "text",
+      "key": "quote",
+      "label": "Quote",
+      "text": "Simplicity is the ultimate sophistication.",
+      "box": [
+        0.15,
+        0.34,
+        0.7,
+        0.2
+      ],
+      "font": "Cormorant Garamond",
+      "weight": 500,
+      "size": 0.065,
+      "color": "#FFFFFF",
+      "align": "center",
+      "valign": "middle",
+      "italic": true,
+      "lineHeight": 1.2,
+      "shadow": {
+        "color": "#000000",
+        "y": 0.06,
+        "blur": 0.2,
+        "opacity": 0.45
+      },
+      "start": 0.2,
+      "in": {
+        "preset": "blur-in",
+        "duration": 0.8,
+        "unit": "block",
+        "ease": "easeOut"
+      },
+      "out": {
+        "preset": "fade",
+        "duration": 0.5,
+        "unit": "block",
+        "ease": "easeIn"
+      }
+    },
+    {
+      "type": "shape",
+      "name": "Rule",
+      "shape": "rectangle",
+      "box": [
+        0.47,
+        0.58,
+        0.06,
+        0.002
+      ],
+      "fill": "#FACC15",
+      "start": 0.6,
+      "in": {
+        "anim": "zoomIn",
+        "duration": 0.5,
+        "ease": "easeOut"
+      },
+      "out": {
+        "anim": "zoomOut",
+        "duration": 0.3,
+        "ease": "easeIn"
+      }
+    },
+    {
+      "type": "text",
+      "key": "author",
+      "label": "Author",
+      "text": "Quote author",
+      "box": [
+        0.25,
+        0.61,
+        0.5,
+        0.05
+      ],
+      "font": "Inter",
+      "weight": 600,
+      "size": 0.024,
+      "color": "#E5E7EB",
+      "align": "center",
+      "valign": "middle",
+      "case": "upper",
+      "letterSpacing": 0.2,
+      "start": 0.9,
+      "in": {
+        "preset": "fade",
+        "duration": 0.5,
+        "unit": "block",
+        "ease": "easeOut"
+      },
+      "out": {
+        "preset": "fade",
+        "duration": 0.4,
+        "unit": "block",
+        "ease": "easeIn"
+      }
+    }
+  ]
+}

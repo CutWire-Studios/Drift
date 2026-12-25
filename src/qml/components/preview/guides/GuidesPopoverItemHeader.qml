@@ -4,7 +4,7 @@ import Drift
 Item {
     id: header
 
-    required property var item
+    required property guideItem item
     required property bool editable
     signal lockToggled()
     signal removeRequested()

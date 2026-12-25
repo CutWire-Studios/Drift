@@ -46,10 +46,10 @@ Column {
             spacing: 0
 
             Repeater {
-                model: dialog.playback.rows || []
+                model: dialog.playback.playback.entries
 
                 Item {
-                    required property var modelData
+                    required property diagnosticsEntry modelData
                     required property int index
 
                     width: parent.width
@@ -67,7 +67,7 @@ Column {
                         anchors.verticalCenter: parent.verticalCenter
                         leftPadding: Theme.spacingLg
                         size: "xs"
-                        text: modelData.label || ""
+                        text: modelData.label
                     }
 
                     ThemedLabel {
@@ -79,7 +79,7 @@ Column {
                         size: "xs"
                         tone: "default"
                         wrapMode: Text.WordWrap
-                        text: modelData.value || ""
+                        text: modelData.value
                     }
                 }
             }
@@ -116,43 +116,38 @@ Column {
         }
 
         Repeater {
-            model: [
-                { key: "reference", title: qsTr("Reference clip (1080p60)") },
-                { key: "timeline", title: qsTr("Timeline clip") }
-            ]
+            model: dialog.benchmark
 
             Column {
                 id: benchSection
-                required property var modelData
-                readonly property var bench: dialog.benchmark[modelData.key] || null
-                readonly property var b: bench || ({})
+                required property benchmarkResult modelData
+                readonly property benchmarkResult b: modelData
 
                 width: parent.width
                 spacing: Theme.spacingSm
-                visible: !!bench
-                height: visible ? implicitHeight : 0
 
                 ThemedLabel {
                     width: parent.width
                     size: "xs"
                     tone: "default"
                     font.weight: Font.Medium
-                    text: benchSection.modelData.title
+                    text: benchSection.b.key === "reference" ? qsTr("Reference clip (1080p60)")
+                                                             : qsTr("Timeline clip")
                 }
 
                 ThemedLabel {
                     width: parent.width
                     size: "xs"
-                    visible: !!benchSection.b.error
+                    visible: benchSection.b.error !== ""
                     height: visible ? implicitHeight : 0
                     wrapMode: Text.WordWrap
-                    text: benchSection.b.error || ""
+                    text: benchSection.b.error
                 }
 
                 Column {
                     width: parent.width
                     spacing: 0
-                    visible: !!benchSection.bench && !benchSection.b.error
+                    visible: benchSection.b.error === ""
                     height: visible ? implicitHeight : 0
 
                     DebugInfoBenchRow {
@@ -177,18 +172,22 @@ Column {
                         label: qsTr("Readback to CPU costs")
                         value: dialog.ms(benchSection.b.readbackCostMs)
                     }
+                    // The composite stage only runs with the GPU compositor up.
                     DebugInfoBenchRow {
                         label: qsTr("Compositing costs")
-                        value: dialog.ms(benchSection.b.compositeCostMs)
+                        value: benchSection.b.hasComposite ? dialog.ms(benchSection.b.compositeCostMs)
+                                                           : "\u2014"
                     }
                     DebugInfoBenchRow {
                         label: qsTr("Total per frame")
-                        value: dialog.ms(benchSection.b.compositePerFrameMs)
+                        value: benchSection.b.hasComposite ? dialog.ms(benchSection.b.compositePerFrameMs)
+                                                           : "\u2014"
                         emphasis: true
                     }
                     DebugInfoBenchRow {
                         label: qsTr("Budget at this frame rate")
-                        value: dialog.ms(benchSection.b.frameBudgetMs)
+                        value: benchSection.b.hasComposite ? dialog.ms(benchSection.b.frameBudgetMs)
+                                                           : "\u2014"
                         emphasis: true
                     }
                 }
@@ -199,7 +198,7 @@ Column {
     Column {
         width: parent.width
         spacing: Theme.spacingLg
-        visible: (dialog.playback.hints || []).length > 0
+        visible: dialog.playback.hints.length > 0
         height: visible ? implicitHeight : 0
 
         ThemedLabel {
@@ -211,10 +210,10 @@ Column {
         }
 
         Repeater {
-            model: dialog.playback.hints || []
+            model: dialog.playback.hints
 
             Rectangle {
-                required property var modelData
+                required property diagnosticsHint modelData
 
                 width: parent.width
                 implicitHeight: playHintCol.height + Theme.spacingLg * 2
@@ -235,14 +234,14 @@ Column {
                         size: "sm"
                         tone: "default"
                         font.weight: Font.Medium
-                        text: modelData.title || ""
+                        text: modelData.title
                     }
 
                     ThemedLabel {
                         width: parent.width
                         size: "sm"
                         wrapMode: Text.WordWrap
-                        text: modelData.detail || ""
+                        text: modelData.detail
                     }
                 }
             }
@@ -253,7 +252,7 @@ Column {
         width: parent.width
         size: "xs"
         wrapMode: Text.WordWrap
-        visible: (dialog.playback.hints || []).length === 0
+        visible: dialog.playback.hints.length === 0
         height: visible ? implicitHeight : 0
         text: qsTr("Nothing stood out. Turn on the live stats above, play the "
                    + "timeline for a few seconds, then reopen this.")

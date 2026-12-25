@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/base/Expected.h"
 #include "core/base/Time.h"
 
 #include <QImage>
@@ -37,15 +38,15 @@ public:
 
     // fps must match the source clip's frame rate: the matte is indexed by source time, so a
     // mismatch would slide the mask off the subject.
-    bool open(const QString &path, const QSize &size, int fpsNum, int fpsDen, QString *errorOut,
-              Mode mode = Mode::Coverage);
+    [[nodiscard]] Expected<> open(const QString &path, const QSize &size, int fpsNum, int fpsDen,
+                                  Mode mode = Mode::Coverage);
 
     // Frames must be appended in order. Input is converted to the mode's format if it is not
     // already in it.
-    bool writeFrame(const QImage &image, QString *errorOut);
+    [[nodiscard]] Expected<> writeFrame(const QImage &image);
 
     // Flushes and moves the temp file into place. Without this the file stays a ".part".
-    bool finish(QString *errorOut);
+    [[nodiscard]] Expected<> finish();
 
     // Closes and removes the partial file. Safe to call after finish().
     void abort();

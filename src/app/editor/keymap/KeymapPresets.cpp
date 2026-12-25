@@ -102,6 +102,7 @@ QHash<QString, QStringList> driftChords()
         // TimelinePanel they were neither.
         {QStringLiteral("selectTool"), {QStringLiteral("V")}},
         {QStringLiteral("bladeTool"), {QStringLiteral("B")}},
+        {QStringLiteral("slipTool"), {QStringLiteral("Y")}},
         // Timeline zoom is QML state too, so these take the same route as the tool modes.
         {QStringLiteral("zoomIn"), {QStringLiteral("Ctrl+=")}},
         {QStringLiteral("zoomOut"), {QStringLiteral("Ctrl+-")}},
@@ -136,6 +137,8 @@ QHash<QString, QStringList> driftChords()
         {QStringLiteral("swapWithNext"), {}},
         {QStringLiteral("addAdjustmentLayer"), {}},
         {QStringLiteral("addCamera"), {}},
+        {QStringLiteral("addLight"), {}},
+        {QStringLiteral("addEnvironment"), {}},
         {QStringLiteral("addText"), {}},
         {QStringLiteral("replaceClip"), {}},
         {QStringLiteral("moveToOwnTrack"), {}},
@@ -178,6 +181,15 @@ QHash<QString, QStringList> driftChords()
         {QStringLiteral("workspace.7"), {QStringLiteral("Alt+7")}},
         {QStringLiteral("workspace.8"), {QStringLiteral("Alt+8")}},
         {QStringLiteral("workspace.9"), {QStringLiteral("Alt+9")}},
+        // Global keyframe navigation. The keyframes.* keys below only act while that panel has the
+        // keyboard; these work from anywhere and look at every animated property of the selection.
+        {QStringLiteral("previousKeyframe"), {QStringLiteral("Alt+;")}},
+        {QStringLiteral("nextKeyframe"), {QStringLiteral("Alt+'")}},
+        // Alt+K keys the property row under the pointer, else position, scale and rotation of the
+        // selection; Alt+Shift+K removes those keys at the playhead.
+        {QStringLiteral("insertKeyframe"), {QStringLiteral("Alt+K")}},
+        {QStringLiteral("deleteKeyframe"), {QStringLiteral("Alt+Shift+K")}},
+        {QStringLiteral("toggleRecordKeyframes"), {}},
         // Panel scopes. Every chord below is only live while its panel is engaged (focused, hovered
         // or showing), so a panel may reuse a global chord or another panel's.
         // Keyframes panel (focused).
@@ -226,6 +238,10 @@ QHash<QString, QStringList> driftChords()
         {QStringLiteral("subtitles.nudgeLeftCoarse"), {QStringLiteral("Alt+Shift+Left")}},
         {QStringLiteral("subtitles.nudgeRightCoarse"), {QStringLiteral("Alt+Shift+Right")}},
         {QStringLiteral("subtitles.findCues"), {QStringLiteral("Ctrl+F")}},
+        {QStringLiteral("subtitles.addLineAfter"), {QStringLiteral("Alt+N")}},
+        {QStringLiteral("subtitles.mergeWithNext"), {QStringLiteral("Alt+J")}},
+        {QStringLiteral("subtitles.splitAtPlayheadWord"), {QStringLiteral("Alt+S")}},
+        {QStringLiteral("subtitles.lineBreakAtPlayheadWord"), {QStringLiteral("Alt+B")}},
         {QStringLiteral("sourceLab.shuttleStop"), {QStringLiteral("K")}},
         {QStringLiteral("sourceLab.toggleCompare"), {QStringLiteral("\\")}},
         {QStringLiteral("sourceLabRanges.favoriteRange"), {QStringLiteral("F")}},
@@ -330,6 +346,8 @@ QHash<QString, QStringList> premiereChords()
         {"split", "Ctrl+K"}, {"splitAllTracks", "Ctrl+Shift+K"}, {"deleteLeft", "Q"}, {"deleteRight", "W"},
         {"nudgeLeft", "Alt+Left"}, {"nudgeRight", "Alt+Right"}, {"clipSpeed", "Ctrl+R"}, {"link", "Ctrl+L"},
         {"addTransitionAtPlayhead", "Ctrl+D"}, {"toggleClipEnabled", "Shift+E"},
+        {"previousKeyframe", "Alt+;"}, {"nextKeyframe", "Alt+'"},
+        {"insertKeyframe", "Alt+K"}, {"deleteKeyframe", "Alt+Shift+K"},
         {"selectTool", "V"}, {"bladeTool", "C"}, {"zoomIn", "="}, {"zoomOut", "-"}, {"zoomToFit", "\\"},
         {"toggleSnapping", "S"}, {"togglePreviewFullscreen", "Ctrl+`"},
         {"workspace.1", "Alt+Shift+1"}, {"workspace.2", "Alt+Shift+2"}, {"workspace.3", "Alt+Shift+3"},
@@ -359,6 +377,8 @@ QHash<QString, QStringList> resolveChords()
         {"split", "Ctrl+B Ctrl+\\"}, {"merge", "Alt+\\"}, {"deleteLeft", "{"}, {"deleteRight", "}"},
         {"nudgeLeft", ","}, {"nudgeRight", "."}, {"freezeFrame", "Shift+R"}, {"clipSpeed", "Ctrl+R"},
         {"link", "Ctrl+Alt+L"}, {"addTransitionAtPlayhead", "Ctrl+T"}, {"toggleClipEnabled", "D"},
+        {"previousKeyframe", "Alt+;"}, {"nextKeyframe", "Alt+'"},
+        {"insertKeyframe", "Alt+K"}, {"deleteKeyframe", "Alt+Shift+K"},
         {"selectTool", "A"}, {"bladeTool", "B"}, {"toggleSnapping", "N"},
         {"zoomIn", "Ctrl+="}, {"zoomOut", "Ctrl+-"}, {"zoomToFit", "Shift+Z"}, {"togglePreviewFullscreen", "Shift+F"},
     });
@@ -389,6 +409,8 @@ QHash<QString, QStringList> finalCutChords()
         {"nudgeLeft", ","}, {"nudgeRight", "."}, {"addTransitionAtPlayhead", "Ctrl+T"}, {"clipSpeed", "Ctrl+R"},
         {"separateAudio", "Meta+Shift+S"}, {"toggleClipEnabled", "V"}, {"toggleSnapping", "N"},
         {"recordVoiceover", "Ctrl+Alt+8"},
+        {"previousKeyframe", "Alt+;"}, {"nextKeyframe", "Alt+'"},
+        {"insertKeyframe", "Alt+K"}, {"deleteKeyframe", "Alt+Shift+K"},
         {"selectTool", "A"}, {"bladeTool", "B"}, {"zoomIn", "Ctrl+="}, {"zoomOut", "Ctrl+-"}, {"zoomToFit", "Shift+Z"},
         {"togglePreviewFullscreen", "Ctrl+Shift+F"},
     });
@@ -412,6 +434,8 @@ QHash<QString, QStringList> capCutChords()
         {"clipSpeed", "Ctrl+R"}, {"link", "Ctrl+L"}, {"separateAudio", "Ctrl+Shift+S"},
         {"toggleClipEnabled", "V"}, {"toggleSnapping", "N"}, {"addText", "Ctrl+T"},
         {"addAdjustmentLayer", "Ctrl+Shift+A"},
+        {"previousKeyframe", "Alt+;"}, {"nextKeyframe", "Alt+'"},
+        {"insertKeyframe", "Alt+K"}, {"deleteKeyframe", "Alt+Shift+K"},
         {"selectTool", "A"}, {"bladeTool", "B"}, {"zoomIn", "Ctrl+="}, {"zoomOut", "Ctrl+-"}, {"zoomToFit", "Shift+Z"},
         {"togglePreviewFullscreen", "Ctrl+Shift+F"},
     });
@@ -435,6 +459,8 @@ QHash<QString, QStringList> kdenliveChords()
         {"toggleBookmark", "G"}, {"nextBookmark", "Ctrl+Right"}, {"previousBookmark", "Ctrl+Left"},
         {"split", "Shift+R"}, {"splitAllTracks", "Ctrl+Shift+R"}, {"deleteLeft", "("}, {"deleteRight", ")"},
         {"toggleTrackHidden", "Shift+H"}, {"toggleTrackLocked", "Shift+L"}, {"recordVoiceover", "R"},
+        {"previousKeyframe", "Alt+;"}, {"nextKeyframe", "Alt+'"},
+        {"insertKeyframe", "Alt+K"}, {"deleteKeyframe", "Alt+Shift+K"},
         {"selectTool", "S"}, {"bladeTool", "X"}, {"zoomIn", "Ctrl+="}, {"zoomOut", "Ctrl+-"},
         {"togglePreviewFullscreen", "Ctrl+Shift+F F11"},
     });
@@ -463,6 +489,8 @@ QHash<QString, QStringList> shotcutChords()
         {"addVideoTrack", "Ctrl+I"}, {"addAudioTrack", "Ctrl+U"},
         {"trackTaller", "Ctrl++"}, {"trackShorter", "Ctrl+-"},
         {"toggleSnapping", "Ctrl+P"}, {"toggleRipple", "Ctrl+R"},
+        {"previousKeyframe", "Alt+;"}, {"nextKeyframe", "Alt+'"},
+        {"insertKeyframe", "Alt+K"}, {"deleteKeyframe", "Alt+Shift+K"},
         {"zoomIn", "+"}, {"zoomOut", "-"}, {"zoomToFit", "0"}, {"togglePreviewFullscreen", "Ctrl+Shift+F F11"},
         {"workspace.1", "Alt+1"}, {"workspace.2", "Alt+2"}, {"workspace.3", "Alt+3"},
         {"workspace.4", "Alt+4"}, {"workspace.5", "Alt+5"}, {"workspace.6", "Alt+6"},

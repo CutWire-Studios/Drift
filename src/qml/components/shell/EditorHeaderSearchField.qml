@@ -72,6 +72,7 @@ Rectangle {
         placeholderText: {
             if (searchBox.askMode)
                 return qsTr("Describe an edit, e.g. “fade in over half a second”")
+            Reactive.dependsOn(EditorState.keymap.chords)
             const keys = EditorState.shortcutFor("search")
             return keys.length > 0 ? qsTr("Search  %1").arg(Theme.shortcutDisplay(keys))
                                    : qsTr("Search")

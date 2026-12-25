@@ -26,7 +26,7 @@ Item {
                 model: Forge.compileErrors
 
                 Text {
-                    required property var modelData
+                    required property forgeCompileError modelData
                     Layout.fillWidth: true
                     text: modelData.message
                     wrapMode: Text.WordWrap
@@ -41,7 +41,7 @@ Item {
 
                 ColumnLayout {
                     id: pass
-                    required property var modelData
+                    required property forgePass modelData
                     Layout.fillWidth: true
                     spacing: Theme.spacingXs
 

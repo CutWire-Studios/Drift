@@ -62,13 +62,9 @@ int EdgeListModel::rowOfEdge(const QString &id) const
     return -1;
 }
 
-QVariantMap EdgeListModel::get(int row) const
+EdgeItem EdgeListModel::get(int row) const
 {
-    QVariantMap out;
     if (row < 0 || row >= m_edges.size())
-        return out;
-    const QHash<int, QByteArray> names = roleNames();
-    for (auto it = names.begin(); it != names.end(); ++it)
-        out.insert(QString::fromUtf8(it.value()), data(index(row), it.key()));
-    return out;
+        return {};
+    return m_edges.at(row);
 }

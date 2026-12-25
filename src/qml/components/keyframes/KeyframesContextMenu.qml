@@ -37,7 +37,7 @@ Item {
         anchorItem.y = menu.y
         popupLoader.active = true
         popupLoader.item.anchorItem = anchorItem
-        popupLoader.item.propLabel = hit && hit.rowData && hit.rowData.label ? hit.rowData.label : ""
+        popupLoader.item.propLabel = hit && panel.mode === "lanes" && hit.row >= 0 ? panel.rowsModel.rowAt(hit.row).label : ""
         popupLoader.item.openFor(panel.track, panel.clipIndex, refs[0].prop, refs[0].seconds)
     }
 
@@ -46,7 +46,7 @@ Item {
             return
         const first = easingRefs[0]
         const segment = EditorState.keyframeSegmentEasing(panel.track, panel.clipIndex, first.prop, first.seconds)
-        if (segment && segment.spec)
+        if (segment.spec.kind !== "")
             EditorState.keyframes.setSegmentsEasing(panel.track, panel.clipIndex, easingRefs.slice(1), segment.spec)
         easingRefs = []
     }

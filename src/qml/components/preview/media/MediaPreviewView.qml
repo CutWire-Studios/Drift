@@ -3,7 +3,7 @@ import QtQuick.Window
 import Drift
 // Crop is stored in the project and always previews the original source. Frames come from
 // EditorState.assetPreview's single-clip player (the timeline's own FFmpeg decode, paused
-// timeline, capped frame size) rather than a separate QtMultimedia pipeline per window.
+// timeline, capped frame size) rather than a separate player pipeline per window.
 Item {
     id: root
 
@@ -109,7 +109,7 @@ Item {
 
     function openFor(index) {
         const asset = AssetLibrary.assetAt(index)
-        if (!asset || Object.keys(asset).length === 0)
+        if (asset.id === "")
             return
         EditorState.assetPreview.windowOpen = true
         EditorState.assetPreview.pause()
@@ -130,14 +130,10 @@ Item {
         root.sourceWidth = asset.width || 0
         root.sourceHeight = asset.height || 0
         root.rotationDegrees = asset.rotationDegrees || 0
-        root.rotationOverride = (asset.rotationOverride === undefined || asset.rotationOverride === null)
-                                 ? -1 : asset.rotationOverride
-        root.effectiveRotation = (asset.effectiveRotation === undefined || asset.effectiveRotation === null)
-                                  ? root.rotationDegrees : asset.effectiveRotation
+        root.rotationOverride = asset.rotationOverride
+        root.effectiveRotation = asset.effectiveRotation
         root.persistedInSeconds = asset.trimInSeconds || 0
-        root.persistedOutSeconds = (asset.trimOutSeconds === undefined || asset.trimOutSeconds === null
-                                     || asset.trimOutSeconds < 0)
-                                    ? root.durationSeconds : asset.trimOutSeconds
+        root.persistedOutSeconds = asset.trimOutSeconds < 0 ? root.durationSeconds : asset.trimOutSeconds
         resetEdits()
         root.openedAngle = 0
         const frame = asset.sourceFrame
@@ -215,7 +211,7 @@ Item {
 
     function openClip(track, index) {
         const clip = EditorState.clipAt(track, index)
-        if (!clip || (clip.kind !== "video" && clip.kind !== "image"))
+        if (clip.kind !== "video" && clip.kind !== "image")
             return
         root.straightenBase = null
         root.autoFit = LayoutMemory.layoutNumber("crop/straightenAutoFit", 1) !== 0
@@ -233,16 +229,16 @@ Item {
         root.rotationDegrees = clip.sourceRotation
         root.rotationOverride = -1
         root.effectiveRotation = clip.orientation
-        root.clipFlipH = !!clip.flipH
-        root.clipFlipV = !!clip.flipV
+        root.clipFlipH = clip.flipH
+        root.clipFlipV = clip.flipV
         root.durationSeconds = clip.sourceDuration
-        root.filmstripPath = clip.filmstripPath || ""
+        root.filmstripPath = clip.filmstripPath
         root.inSeconds = clip.inPoint
         root.outSeconds = clip.outPoint
         const frame = clip.sourceFrame
         root.cropX = frame.x; root.cropY = frame.y
         root.cropW = frame.width; root.cropH = frame.height
-        root.cropAngle = clip.sourceFrameAngle || 0
+        root.cropAngle = clip.sourceFrameAngle
         root.openedAngle = root.cropAngle
         root.frameResetPending = false
         root.clipTrack = track
@@ -254,7 +250,7 @@ Item {
     // Quarter turns clockwise. The crop frame lives in the turned picture, so it turns with it.
     function rotateClip(steps) {
         const clip = EditorState.clipAt(root.clipTrack, root.clipIndex)
-        if (!clip || clip.id !== root.clipId)
+        if (clip.id !== root.clipId)
             return
         root.straightenBase = null
         const next = ((root.effectiveRotation + steps * 90) % 360 + 360) % 360
@@ -272,13 +268,13 @@ Item {
 
     function flipClip(horizontal) {
         const clip = EditorState.clipAt(root.clipTrack, root.clipIndex)
-        if (!clip || clip.id !== root.clipId)
+        if (clip.id !== root.clipId)
             return
         EditorState.setClipFlip(root.clipTrack, root.clipIndex,
-                                horizontal ? !clip.flipH : !!clip.flipH,
-                                horizontal ? !!clip.flipV : !clip.flipV)
-        root.clipFlipH = !!EditorState.clipAt(root.clipTrack, root.clipIndex).flipH
-        root.clipFlipV = !!EditorState.clipAt(root.clipTrack, root.clipIndex).flipV
+                                horizontal ? !clip.flipH : clip.flipH,
+                                horizontal ? clip.flipV : !clip.flipV)
+        root.clipFlipH = EditorState.clipAt(root.clipTrack, root.clipIndex).flipH
+        root.clipFlipV = EditorState.clipAt(root.clipTrack, root.clipIndex).flipV
     }
 
     function restartClipPreview() {
@@ -390,7 +386,7 @@ Item {
                 return
             root.filmstripPath = AssetLibrary.filmstripAt(root.assetIndex)
             const asset = AssetLibrary.assetAt(root.assetIndex)
-            if (!asset || asset.id !== root.assetId)
+            if (asset.id !== root.assetId)
                 return
             if (asset.rotationOverride === root.rotationOverride
                     && asset.effectiveRotation === root.effectiveRotation)

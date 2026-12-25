@@ -15,10 +15,12 @@
 #include "app/jobs/vision/SceneDetectController.h"
 #include "app/jobs/vision/SegmentationController.h"
 #include "app/jobs/vision/TrackingController.h"
+#include "app/procedural/ProceduralEditorController.h"
 #include "app/jobs/audio/TtsController.h"
 #include "app/jobs/audio/VoiceLibrary.h"
 #include "app/editor/keymap/Keymap.h"
 #include "app/editor/keymap/KeymapCatalog.h"
+#include "engine/packages/animations/AnimationCatalog.h"
 #include "app/editor/keymap/KeymapPresets.h"
 #include "app/editor/sessions/CurveEditorController.h"
 #include "app/editor/sessions/SubtitleController.h"
@@ -28,6 +30,7 @@
 #include "app/editor/ProjectFileController.h"
 #include "app/editor/sessions/SpeedCurveController.h"
 #include "ui/preview/PreviewController.h"
+#include "ui/imageproviders/slipframe/SlipFrameUrl.h"
 #include "ui/preview/Outliner3dModel.h"
 #include <QKeyEvent>
 #include <QtTest>
@@ -45,6 +48,7 @@
 #include <QSignalSpy>
 #include <QStandardPaths>
 #include "core/shapes/ShapePath.h"
+#include "core/text/TextPresetStore.h"
 #include "engine/render2d/shapes/UserShapeStore.h"
 #include <QTemporaryDir>
 #include <QTemporaryFile>
@@ -67,8 +71,10 @@
 #include <zlib.h>
 
 #include <filesystem>
+#include <thread>
 
 #include "TestClipLayout.h"
+#include "TestHdr.h"
 #include "playback/preview/CompositorService.h"
 #include "app/jobs/vision/SegmentationPlan.h"
 #include "engine/decode/hw/HwAccel.h"
@@ -90,7 +96,9 @@
 #include "engine/tracking/MotionTracking.h"
 #include "engine/decode/readers/ClipReaderPool.h"
 #include "app/editor/AppController.h"
+#include "app/mcp/ViewJson.h"
 #include "app/editor/AppControllerDetail.h"
+#include "app/editor/appcontroller/AppControllerInternal.h"
 #include "app/mcp/McpDetail.h"
 #include "app/editor/TimelineClipsModel.h"
 #include "app/editor/sessions/SubtitleCueFilterModel.h"
@@ -107,6 +115,9 @@
 #include "core/edit/MaskSpace.h"
 #include "core/base/CameraEuler.h"
 #include "engine/render3d/scene/SceneCamera3d.h"
+#include "engine/render3d/scene/SceneLights.h"
+#include "engine/packages/procedurals/ProceduralCatalog.h"
+#include "engine/procedural/ProceduralDiagnostics.h"
 #include "engine/tracking/MotionTracking.h"
 #include "core/project/clip/Clip.h"
 #include "core/animation/EasingPresetStore.h"
@@ -120,10 +131,13 @@
 #include "core/edit/TimelineOps.h"
 #include "engine/encode/export/Exporter.h"
 #include "engine/encode/writers/MatteWriter.h"
+#include "engine/render3d/scene/EnvironmentMap.h"
 #include "app/editor/ProjectFileController.h"
 #include <QPainter>
 #include "core/effects/Mask.h"
+#include "app/editor/sessions/MaskEditSession.h"
 #include "app/editor/sessions/MaskingController.h"
+#include "app/editor/sessions/PathEditSession.h"
 #include "core/project/Track.h"
 
 namespace {
@@ -153,6 +167,30 @@ class EditorStateTest : public QObject
 private slots:
     void bakeFingerprintTracksTransitionPartner();
     void bakeFingerprintTracksTransitionsByWindow();
+    void bakeFingerprintTracksSceneLights();
+    void bakeFingerprintTracksCameraLens();
+    void newClipsChooseTheirSceneLighting();
+    void lightClipsAreEditedAsLights();
+    void addLightSpansTheTimeline();
+    void lightIgnoringClipsIsOneUndoStep();
+    void lightsArePickedAndDraggedInTheViewport();
+    void lightsMoveInsideTheirTransformLayer();
+    void lightsAimAndPlaceAtView();
+    void cameraFocusesOnAClip();
+    void cameraFocusPlaneIsDraggedInTheViewport();
+    void cameraLensIsEditedAndUndone();
+    void lightsOverTheLimitWarn();
+    void lightShadowSettingsAreOneUndoStepEach();
+    void clipCastShadowSwitch();
+    void clipSceneToneMapAndExposure();
+    void lightWarningsExplainMissingShadows();
+    void lightWarningsExplainShadersWithoutLights();
+    void lightWarningsFollowTheRenderer();
+    void lightShadowHintNamesClipsStackedByTrack();
+    void environmentClipsAreEditedAsEnvironments();
+    void environmentsTakeAPanorama();
+    void panoramasTravelWithTheProject();
+    void pasteAttributesCopiesSceneLighting();
     void unsafeProjectIdStaysInItsFolders();
     void bakeFingerprintTracksRangeEdits();
     void bakeFingerprintIgnoresMixAndExportFlags();
@@ -161,15 +199,20 @@ private slots:
     void snapTimeEnabled();
     void addingAPositionKeyframeKeepsTheClipWhereItIs();
     void compositeFromSelectionUndoRedo();
+    void compositeUsesGivenNameOrDefault();
     void compositeClipGetsAPreviewBox();
     void cameraMovesThePreviewOverlayWithThePicture();
     void cameraGizmoMovesAndTurnsTheEye();
     void flyMovesTheCameraWhenLookingThrough();
     void outlinerListsCamerasAndFollowsSelection();
+    void editSceneOpensTheClipsPackage();
     void undoRestoresEditsMadeThroughEarlierPointers();
     void compositeClipSpeedRetimesToFit();
     void importedMediaIsCentredAndResetsToItsFit();
+    void fitClipToFrameFitsAndFills();
+    void autoSizedTextHugsItsText();
     void transformTogetherWrapsTheSelection();
+    void previewBoxFollowsIgnoreCameraAndTiltedParents();
     void transformLayerParentsPreviewBoxes();
     void transformSpanOptionsAndValidation();
     void transformLayerEntryPoints();
@@ -185,6 +228,15 @@ private slots:
     void dissolveCompositeKeepsTrackNumbers();
     void replaceInterruptedByNewProjectClearsBusyRow();
     void retimeKeepsDisabledKeyframeTrackDisabled();
+    void editRuleStaticWithRecordOffSetsStaticValue();
+    void editRuleStaticWithRecordOnMakesFirstKey();
+    void editRuleOnKeyUpdatesThatKey();
+    void editRuleBetweenKeysAddsKey();
+    void editRuleClampsKeyTimesToClip();
+    void explicitKeyOnStaticPropertyKeysIt();
+    void editRuleKeysOnlyChangedChannels();
+    void editRuleAnchorDragKeysAnchorAndPosition();
+    void typedValueFollowsEditRule();
     void effectStackCopyPasteAppendsAndRescales();
     void chromaKeyHueIsFlaggedForTheColourSwatch();
     void pastedEffectsKeepTheKeyframeGraphSelection();
@@ -202,6 +254,7 @@ private slots:
     void channelCountIsKnownBeforeAnythingDecodes();
     void separateAudioCarriesAudioEffectsAndSpeedCurve();
     void addTextClip();
+    void savedTextStyleRefreshesReferences();
     void inlineTextEditCommitsOneUndoStepAndCancelRestores();
     void audioAdjustmentTrackArrivesWithAClip();
     void dropShapeOnNewTrackIsOneUndo();
@@ -212,18 +265,24 @@ private slots:
     void transitionJunctionFindsTheCut();
     void previewDropCentresOverlayInOneUndo();
     void previewClipAtCanvasPointPicksTopmost();
+    void canvasSelectionCyclesVisibleUnlockedClips();
+    void canvasDoubleTapEditsForegroundText();
     void compositorRequestDedupKeepsEveryOption();
     void addTextClipEmptyUsesPlaceholder();
     void addTextClipWithTextDoesNotRequestEdit();
     void addTextClipWithPresetAppliesStyle();
+    void textStyleEffectsAreSwappedNotStacked();
+    void solidTextTurnsFlatClipInOneUndoStep();
     void undoRedoClipAdd();
     void sourceFramingPreservesOriginalAndUndoes();
     void undoLibraryClipDropOntoExistingTrack();
     void undoTrackMute();
     void packagedProjectCarriesDerivedArtifacts();
     void undoBookmarkAdd();
+    void recentFontsPersistNewestFirstAndCapped();
     void undoHistorySurvivesSaveAndLoad();
     void undoHistoryLimitDropsTheOldestSteps();
+    void undoHistoryBudgetDropsStepsTheStepLimitWouldKeep();
     void undoHistoryOffKeepsNoSteps();
     void sessionUndoHistoryIsNotSaved();
     void undoHistoryLimitAppliesToALoadedHistory();
@@ -234,6 +293,7 @@ private slots:
     void overlappingSavesRunInOrder();
     void recoveryFileIsCompressedAndRestores();
     void legacyPlainRecoveryFileStillRestores();
+    void bookmarkCreationRequestsInlineName();
     void bookmarkNavigationAndToggle();
     void editPointNavigationWalksEveryClipEdge();
     void arrowKeysJogAndJumpThePlayhead();
@@ -281,6 +341,8 @@ private slots:
     void playbackSuspendsThumbnailAndWaveformDecoding();
     void displayRefreshRateIgnoresDriverPlaceholders();
     void workAreaMarkClearAndUndo();
+    void setWorkAreaIsOneUndoStep();
+    void playheadSnapsToWorkAreaWithoutSnappingToItself();
     void bookmarkSnapTarget();
     void renameClipAndAsset();
     void createRenameAndDeleteBinFolder();
@@ -326,6 +388,7 @@ private slots:
     void interchangeEntryPointsAndImport();
     void projectSetupOnPristineProjectStaysClean();
     void projectFpsCanChangeAfterSetup();
+    void projectSetupAnnouncesEveryChange();
     void darkModePreferencePersistsAcrossSessions();
     void uiScalePersistsAcrossSessions();
     void uiLanguagePersistsAcrossSessions();
@@ -333,10 +396,13 @@ private slots:
     void decodeModePickerListsOnlyWorkingBackends();
     void decodeModePickerMarksOffGpuBackends();
     void exportFrameRatePersistsAcrossSessions();
+    void exportCurrentFrameWritesProjectResolutionPng();
     void fitSourceFrameToStraightenInvokable();
     void exportAudioOnlyIsExposedWhileExporting();
+    void completedExportTracksOnlyTheCurrentFile();
     void lastExportSettingsNormalisesStringTypedValues();
     void textStyleBlendModeKeyframesAndEffects();
+    void textRoleEditRoundTrip();
     void previewSetTextRectResizesTheFrame();
     void previewDragUndoEdges();
     void fontCatalogIsExposedToQml();
@@ -357,6 +423,12 @@ private slots:
     void commitTrimWithoutMovementLeavesNoUndoStep();
     void trimmingCarriesTheLinkedAudioPartner();
     void previewTrimMatchesTheCommittedTrim();
+    void previewSlipMatchesCommit();
+    void slipDeltaForDragFollowsThePointer();
+    void previewSlipRefusesWhatSlipRefuses();
+    void previewSlipFrameUrls();
+    void slipFrameIdRoundTrips();
+    void slipToolShortcut();
     void compositorStreamsTakeTurns();
     void movedClipDoesNotSnapToItsOwnEdges();
     void snapTargetsStillIncludeOtherClips();
@@ -371,6 +443,7 @@ private slots:
     void mergeTwoMediaClipsUnchanged();
     void exportSubtitleFileTimelineTimes();
     void subtitleApplyTextIsOneUndoStep();
+    void subtitleWordEditsAreUndoableAndLock();
     void subtitleApplyTextKeepsSourceWhenStartMatches();
     void subtitleApplyTextExtendsClipDuration();
     void subtitleToolsScopePreviewAndUndo();
@@ -390,12 +463,16 @@ private slots:
     void customFadeCurveSessionApplyAndCancel();
     void animationCurveSessionIsSeparateFromFade();
     void clipAnimationKindsListsBuiltins();
+    void textSlotsOfferShaderAnimations();
     void bezierFadeCurveSessionKeepsItsMode();
     void transitionCurveSessionApplyAndCancel();
     void keyframeGraphPropertySelection();
     void keyframesCanBeDisabledPerProperty();
     void linkedScaleKeyframesUndoTogether();
     void linkedPositionKeyframesAndTangents();
+    void movingAKeyframeKeepsItsShapeAndRefusesCollisions();
+    void offsetKeyframesShiftsAnimatedPropsAndUndoesAsOneStep();
+    void previewOffsetDoesNotStackAcrossCalls();
     void segmentEasingAppliesAndUndoes();
     void segmentEasingFunctionRoundTrip();
     void segmentEasingMirrorsLinkedPosition();
@@ -474,6 +551,7 @@ private slots:
     void addedEffectsGetALaneAndTheClipStaysSelected();
     void splittingAGradedClipKeepsEffectsOnBothHalves();
     void agentCallNotificationsFollowThePreference();
+    void settingsExportImportKeepsTheFileShape();
     void deletingWithEffectsAlsoHandlesASelectedAdjustment();
     void deletingWithEffectsDoesNotRippleTheLane();
     void deletingAGradedClipWithEffectsRemovesThem();
@@ -583,6 +661,8 @@ private slots:
     void multiClipMoveLeftPreservesSelectionAndRelativeSpacing();
     void multiClipMoveCrossTracks();
     void multiClipMoveCrossTracksWithLinkedPartners();
+    void moveClipToNewTrackIsOneUndoStep();
+    void moveClipToNewTrackRefusedByLockedPartnerReportsIt();
     void pasteAttributesToMultipleClips();
     void clipsModelFeedsDelegateRequiredProperties();
     void clipsModelNotifiesOnlyTheClipThatChanged();
@@ -629,10 +709,10 @@ void EditorStateTest::trackFitAnswersForAKindMatchTheAssetForms()
     QVERIFY(!state.trackAcceptsKind(-1, QStringLiteral("video")));
     QVERIFY(!state.trackAcceptsKind(9999, QStringLiteral("video")));
 
-    const QVariantList tracks = state.tracks();
+    const QList<TrackView> tracks = state.tracks();
     QVERIFY(!tracks.isEmpty());
     for (int i = 0; i < tracks.size(); ++i) {
-        const QString type = tracks.at(i).toMap().value(QStringLiteral("type")).toString();
+        const QString type = tracks.at(i).type;
         QCOMPARE(state.trackAcceptsKind(i, QStringLiteral("video")),
                  type == QStringLiteral("video"));
         QCOMPARE(state.trackAcceptsKind(i, QStringLiteral("audio")),
@@ -713,7 +793,7 @@ void EditorStateTest::addingAPositionKeyframeKeepsTheClipWhereItIs()
     AssetLibrary library;
     AppController state(&library);
     state.project()->tracks().clear();
-    state.project()->tracks().append(drift::Track{.type = drift::TrackType::Video});
+    state.project()->tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
     drift::Clip clip;
     clip.id = QStringLiteral("clip-0");
     clip.type = drift::ClipType::Video;
@@ -771,6 +851,106 @@ void EditorStateTest::audioAdjustmentTrackArrivesWithAClip()
         QVERIFY(!t.isAdjustment());
 }
 
+void EditorStateTest::savedTextStyleRefreshesReferences()
+{
+    QStandardPaths::setTestModeEnabled(true);
+    auto &store = drift::TextPresetStore::instance();
+    store.reload();
+    const auto restore = qScopeGuard([&] {
+        QStandardPaths::setTestModeEnabled(false);
+        store.reload();
+    });
+
+    AssetLibrary library;
+    AppController state(&library);
+    state.addTextClip(QStringLiteral("Source"), 0.0);
+    const int track = state.selectedTrack();
+    const int source = state.selectedClip();
+    const QString id = state.saveTextStyleAsPreset(track, source, QStringLiteral("Saved style regression"));
+    QVERIFY(drift::isUserTextPresetId(id));
+    const auto removePreset = qScopeGuard([&] { store.remove(id); });
+
+    state.addTextClip(QStringLiteral("Older look A"), 6.0, id, track);
+    const int older = state.selectedClip();
+    state.addTextClip(QStringLiteral("Older look B"), 12.0, id, track);
+    const int gallery = state.selectedClip();
+    state.addTextClip(QStringLiteral("Locally edited"), 18.0, id, track);
+    const int local = state.selectedClip();
+    state.addTextClip(QStringLiteral("Unrelated"), 24.0, {}, track);
+    const int unrelated = state.selectedClip();
+
+    auto style = [&](int index) { return state.clipAt(track, index).textStyle; };
+    auto setSize = [&](int index, int size) {
+        auto next = style(index);
+        next.pixelSize = size;
+        state.setTextStyle(track, index, next);
+    };
+    const int originalSize = style(source).pixelSize;
+    setSize(local, 121);
+    setSize(source, 91);
+    const QVariantMap saved = state.updateTextStylePreset(track, source, QStringLiteral("preset"));
+    QVERIFY(saved.value(QStringLiteral("ok")).toBool());
+    QCOMPARE(saved.value(QStringLiteral("updatedCount")).toInt(), 0);
+    state.project()->tracks()[track].clips[gallery].textStyle.keyframes[QStringLiteral("pixelSize")]
+        .setKeyframe(0, 75.0);
+    QCOMPARE(style(gallery).pixelSize, originalSize);
+    QCOMPARE(style(local).packId, id);
+
+    const auto reopened = drift::Project::fromJson(state.project()->toJson());
+    QVERIFY(reopened);
+    const auto &olderStyle = reopened->tracks().at(track).clips.at(older).textStyle;
+    QVERIFY(!olderStyle.presetStyleFingerprint.isEmpty());
+    QCOMPARE(olderStyle.presetStyleFingerprint,
+             state.project()->tracks().at(track).clips.at(older).textStyle.presetStyleFingerprint);
+
+    // Elements authored before revision tracking only have the preset id and original look.
+    state.project()->tracks()[track].clips[gallery].textStyle.presetStyleFingerprint.clear();
+    store.reload();
+    QVERIFY(state.textPresetStatus(track, gallery).value(QStringLiteral("outdated")).toBool());
+    QVERIFY(state.textPresetStatus(track, local).value(QStringLiteral("modified")).toBool());
+    const QVariantMap targets = state.textPresetTargets(id, -1, -1);
+    QCOMPARE(targets.value(QStringLiteral("matchingCount")).toInt(), 2);
+    QCOMPARE(targets.value(QStringLiteral("modifiedCount")).toInt(), 1);
+
+    QVERIFY(state.refreshTextStyle(track, older, false));
+    QCOMPARE(style(older).pixelSize, 91);
+    QVERIFY(!state.refreshTextStyle(track, local, false));
+    const QVariantMap applied = state.applySavedTextPreset(id, true);
+    QVERIFY(applied.value(QStringLiteral("ok")).toBool());
+    QCOMPARE(applied.value(QStringLiteral("updatedCount")).toInt(), 1);
+    QCOMPARE(applied.value(QStringLiteral("preservedCount")).toInt(), 1);
+    QCOMPARE(style(gallery).pixelSize, 91);
+    QCOMPARE(style(local).pixelSize, 121);
+    QCOMPARE(style(unrelated).pixelSize, originalSize);
+
+    QVERIFY(state.refreshTextStyle(track, local, true));
+    QCOMPARE(style(local).pixelSize, 91);
+    QVERIFY(!state.textPresetStatus(track, local).value(QStringLiteral("modified")).toBool());
+    QCOMPARE(state.project()->tracks().at(track).clips.at(local).textContent,
+             QStringLiteral("Locally edited"));
+
+    setSize(local, 131);
+    setSize(source, 98);
+    QCOMPARE(state.updateTextStylePreset(track, source, QStringLiteral("matching"))
+                 .value(QStringLiteral("updatedCount")).toInt(), 2);
+    QCOMPARE(style(local).pixelSize, 131);
+    const QVariantMap overwrite = state.applySavedTextPreset(id, false);
+    QCOMPARE(overwrite.value(QStringLiteral("updatedCount")).toInt(), 1);
+    QCOMPARE(style(local).pixelSize, 98);
+    const auto &keys = state.project()->tracks().at(track).clips.at(gallery).textStyle.keyframes;
+    QVERIFY(keys.contains(QStringLiteral("pixelSize")));
+    QCOMPARE(keys.value(QStringLiteral("pixelSize")).evaluateAt(0), 75.0);
+
+    setSize(source, 104);
+    const QString copy = state.saveTextStyleAsPreset(track, source, QStringLiteral("Saved style variant"));
+    QVERIFY(drift::isUserTextPresetId(copy));
+    QVERIFY(copy != id);
+    const auto removeCopy = qScopeGuard([&] { store.remove(copy); });
+    QCOMPARE(style(source).packId, copy);
+    QCOMPARE(store.presetForId(copy)->style.pixelSize, 104);
+    QCOMPARE(store.presetForId(id)->style.pixelSize, 98);
+}
+
 void EditorStateTest::addTextClip()
 {
     AssetLibrary library;
@@ -789,7 +969,7 @@ void EditorStateTest::inlineTextEditCommitsOneUndoStepAndCancelRestores()
     state.addTextClip(QStringLiteral("Hello"), 0.0);
     const int track = state.selectedTrack();
     const int clip = state.selectedClip();
-    const auto textOf = [&] { return state.clipAt(track, clip).value(QStringLiteral("textContent")).toString(); };
+    const auto textOf = [&] { return state.clipAt(track, clip).textContent; };
     QSignalSpy geometry(&state, &AppController::inlineEditGeometryChanged);
 
     QVERIFY(state.inlineCaretQuad().isEmpty());
@@ -807,15 +987,15 @@ void EditorStateTest::inlineTextEditCommitsOneUndoStepAndCancelRestores()
     state.updateInlineTextEdit(track, clip, QStringLiteral("Hello world"), 11, 6, 11, QString());
     QCOMPARE(textOf(), QStringLiteral("Hello world"));
     QCOMPARE(state.inlineSelectionQuads().size(), 1);
-    QCOMPARE(state.inlineSelectionQuads().first().toList().size(), 4);
+    QCOMPARE(state.inlineSelectionQuads().first().size(), 4);
 
     // The caret's quad maps back to its own offset.
-    const QVariantList quad = state.inlineCaretQuad();
-    const QPointF centre = (quad.at(0).toPointF() + quad.at(2).toPointF()) / 2.0;
+    const QList<QPointF> quad = state.inlineCaretQuad();
+    const QPointF centre = (quad.at(0) + quad.at(2)) / 2.0;
     QCOMPARE(state.inlineHitTest(centre), 11);
     QCOMPARE(state.inlineLineEdge(3, false), 0);
     QCOMPARE(state.inlineLineEdge(3, true), 11);
-    QCOMPARE(state.inlineWordAt(8).value(QStringLiteral("start")).toInt(), 6);
+    QCOMPARE(state.inlineWordAt(8).start, 6);
 
     state.endInlineTextEdit(true);
     QVERIFY(!state.inlineTextEditing());
@@ -831,7 +1011,7 @@ void EditorStateTest::inlineTextEditCommitsOneUndoStepAndCancelRestores()
     state.endInlineTextEdit(false);
     QCOMPARE(textOf(), QStringLiteral("Hello"));
     state.undo();
-    QVERIFY(state.clipAt(track, clip).isEmpty());
+    QVERIFY(state.clipAt(track, clip).kind.isEmpty());
 }
 
 // Adding with no text drops in a placeholder clip and asks the preview to open
@@ -849,13 +1029,13 @@ void EditorStateTest::addTextClipEmptyUsesPlaceholder()
     const int clipIndex = spy.at(0).at(1).toInt();
     QCOMPARE(clipIndex, state.selectedClip());
 
-    const QVariantMap clip = state.clipAt(trackIndex, clipIndex);
-    QCOMPARE(clip.value(QStringLiteral("kind")).toString(), QStringLiteral("text"));
-    QVERIFY(!clip.value(QStringLiteral("textContent")).toString().isEmpty());
+    const ClipView clip = state.clipAt(trackIndex, clipIndex);
+    QCOMPARE(clip.kind, QStringLiteral("text"));
+    QVERIFY(!clip.textContent.isEmpty());
 
     // The playhead must sit inside the clip, or the preview cannot show it.
-    const double start = clip.value(QStringLiteral("start")).toDouble();
-    const double duration = clip.value(QStringLiteral("duration")).toDouble();
+    const double start = clip.start;
+    const double duration = clip.duration;
     QVERIFY(state.playheadSeconds() >= start);
     QVERIFY(state.playheadSeconds() < start + duration);
 }
@@ -870,10 +1050,7 @@ void EditorStateTest::addTextClipWithTextDoesNotRequestEdit()
     state.addTextClip(QStringLiteral("Hello"), 0.0);
 
     QCOMPARE(spy.count(), 0);
-    QCOMPARE(state.clipAt(state.selectedTrack(), state.selectedClip())
-                 .value(QStringLiteral("textContent"))
-                 .toString(),
-             QStringLiteral("Hello"));
+    QCOMPARE(state.clipAt(state.selectedTrack(), state.selectedClip()).textContent, QStringLiteral("Hello"));
 }
 
 void EditorStateTest::addTextClipWithPresetAppliesStyle()
@@ -885,10 +1062,154 @@ void EditorStateTest::addTextClipWithPresetAppliesStyle()
     state.addTextClip(QString(), 0.0, QStringLiteral("neon"));
 
     QCOMPARE(spy.count(), 1);
-    const QVariantMap clip = state.clipAt(state.selectedTrack(), state.selectedClip());
-    const QVariantMap style = clip.value(QStringLiteral("textStyle")).toMap();
-    QCOMPARE(style.value(QStringLiteral("packId")).toString(), QStringLiteral("neon"));
-    QCOMPARE(style.value(QStringLiteral("fontFamily")).toString(), QStringLiteral("Bebas Neue"));
+    const ClipView clip = state.clipAt(state.selectedTrack(), state.selectedClip());
+    QCOMPARE(clip.textStyle.packId, QStringLiteral("neon"));
+    QCOMPARE(clip.textStyle.fontFamily, QStringLiteral("Bebas Neue"));
+}
+
+void EditorStateTest::textStyleEffectsAreSwappedNotStacked()
+{
+    QStandardPaths::setTestModeEnabled(true);
+    const auto restore = qScopeGuard([] {
+        QFile::remove(drift::TextPresetStore::storePath());
+        drift::TextPresetStore::instance().reload();
+        QStandardPaths::setTestModeEnabled(false);
+    });
+    QFile::remove(drift::TextPresetStore::storePath());
+    drift::TextPresetStore &store = drift::TextPresetStore::instance();
+    store.reload();
+    const QString splitId = store.add(QStringLiteral("Split"), drift::TextStyle{}, QStringLiteral("x"),
+                                      {{QStringLiteral("text.rgb_split"), {{QStringLiteral("amount"), 9.0}}}});
+    const QString ghostId = store.add(QStringLiteral("Ghost"), drift::TextStyle{}, QStringLiteral("x"),
+                                      {{QStringLiteral("no.such_effect"), {}}});
+    const QString plainId = store.add(QStringLiteral("Plain"), drift::TextStyle{}, QStringLiteral("x"));
+
+    AssetLibrary library;
+    AppController state(&library);
+    state.addTextClip(QStringLiteral("Styled"), 0.0);
+    const int track = state.selectedTrack();
+    const int clip = state.selectedClip();
+    const QString clipId = state.m_project.tracks().at(track).clips.at(clip).id;
+    state.addEffect(track, clip, QStringLiteral("adjust.contrast"));
+
+    const auto stack = [&] {
+        int t = -1;
+        int c = -1;
+        drift::mcpdetail::findClipById(state.m_project, clipId, &t, &c);
+        const drift::Clip *host = state.effectHostClip(t, c, drift::AdjustmentKind::VideoEffects);
+        return host ? host->effects : QList<drift::Effect>{};
+    };
+    const auto find = [&] {
+        int t = -1;
+        int c = -1;
+        drift::mcpdetail::findClipById(state.m_project, clipId, &t, &c);
+        return qMakePair(t, c);
+    };
+
+    QCOMPARE(stack().size(), 1);
+    QVERIFY(!stack().first().fromStyle);
+
+    state.applyTextPreset(find().first, find().second, splitId);
+    QCOMPARE(stack().size(), 2);
+    QCOMPARE(stack().at(0).catalogId, QStringLiteral("adjust.contrast"));
+    QVERIFY(!stack().at(0).fromStyle);
+    QCOMPARE(stack().at(1).catalogId, QStringLiteral("text.rgb_split"));
+    QVERIFY(stack().at(1).fromStyle);
+    QCOMPARE(stack().at(1).parameters.value(QStringLiteral("amount")).toDouble(), 9.0);
+
+    // Re-applying the same pack replaces its effects instead of stacking a second copy.
+    state.applyTextPreset(find().first, find().second, splitId);
+    QCOMPARE(stack().size(), 2);
+
+    // Saving the style captures what the style added and none of the user's own effects.
+    const QString savedId = state.saveTextStyleAsPreset(find().first, find().second, QStringLiteral("Mine"));
+    const std::optional<drift::TextPreset> saved = drift::textPresetForId(savedId);
+    QVERIFY(saved.has_value());
+    QCOMPARE(saved->effects.size(), 1);
+    QCOMPARE(saved->effects.first().id, QStringLiteral("text.rgb_split"));
+
+    // A pack with no effects removes the previous pack's effects and keeps the user's.
+    state.applyTextPreset(find().first, find().second, plainId);
+    QCOMPARE(stack().size(), 1);
+    QCOMPARE(stack().first().catalogId, QStringLiteral("adjust.contrast"));
+
+    // One undo step takes back the style and the effects together.
+    state.applyTextPreset(find().first, find().second, splitId);
+    QCOMPARE(stack().size(), 2);
+    state.undo();
+    QCOMPARE(stack().size(), 1);
+    QCOMPARE(state.m_project.tracks().at(find().first).clips.at(find().second).textStyle.packId, plainId);
+    state.redo();
+    QCOMPARE(stack().size(), 2);
+    QCOMPARE(state.m_project.tracks().at(find().first).clips.at(find().second).textStyle.packId, splitId);
+
+    // An effect that is not installed stays on the stack and is reported.
+    state.applyTextPreset(find().first, find().second, ghostId);
+    QCOMPARE(stack().size(), 2);
+    QCOMPARE(stack().at(1).catalogId, QStringLiteral("no.such_effect"));
+    QVERIFY(stack().at(1).fromStyle);
+    QVERIFY2(state.lastMessage().contains(QStringLiteral("no.such_effect")), qPrintable(state.lastMessage()));
+}
+
+// Turning extruded text on makes a flat clip a slightly tilted 3D layer in the same undo step, by
+// style edit or by pack; a clip that is already 3D keeps its pose, and later edits do not retilt.
+void EditorStateTest::solidTextTurnsFlatClipInOneUndoStep()
+{
+    QStandardPaths::setTestModeEnabled(true);
+    const auto restore = qScopeGuard([] {
+        QFile::remove(drift::TextPresetStore::storePath());
+        drift::TextPresetStore::instance().reload();
+        QStandardPaths::setTestModeEnabled(false);
+    });
+    QFile::remove(drift::TextPresetStore::storePath());
+    drift::TextPresetStore &store = drift::TextPresetStore::instance();
+    store.reload();
+    drift::TextStyle solidStyle;
+    solidStyle.solid3d.enabled = true;
+    const QString packId = store.add(QStringLiteral("Solid"), solidStyle, QStringLiteral("x"));
+
+    AssetLibrary library;
+    AppController state(&library);
+    state.addTextClip(QStringLiteral("Solid"), 0.0);
+    const int track = state.selectedTrack();
+    const int index = state.selectedClip();
+    const auto clip = [&]() -> const drift::Clip & { return state.m_project.tracks().at(track).clips.at(index); };
+    QVERIFY(!clip().layer3d);
+
+    const QVariantMap on{{QStringLiteral("solid3d"), QVariantMap{{QStringLiteral("enabled"), true}}}};
+    state.patchTextStyle(track, index, on);
+    QVERIFY(clip().textStyle.solid3d.enabled);
+    QVERIFY(clip().layer3d);
+    QCOMPARE(clip().rotationY.evaluateAt(0), -20.0);
+    QCOMPARE(clip().rotationX.evaluateAt(0), 10.0);
+    state.undo();
+    QVERIFY(!clip().textStyle.solid3d.enabled);
+    QVERIFY(!clip().layer3d);
+    QVERIFY(clip().rotationX.isEmpty() && clip().rotationY.isEmpty());
+    state.redo();
+    QVERIFY(clip().textStyle.solid3d.enabled && clip().layer3d);
+
+    // The user's own tilt stays, and further solid edits never retilt.
+    state.setClipLayer3d(track, index, true);
+    state.patchTextStyle(track, index, {{QStringLiteral("solid3d"), QVariantMap{{QStringLiteral("depth"), 0.5}}}});
+    QCOMPARE(clip().textStyle.solid3d.depth, 0.5);
+    QVERIFY(clip().textStyle.solid3d.enabled);
+    QCOMPARE(clip().rotationY.evaluateAt(0), -20.0);
+    state.patchTextStyle(track, index, {{QStringLiteral("solid3d"), QVariantMap{{QStringLiteral("enabled"), false}}}});
+    state.setClipLayer3d(track, index, false);
+    QVERIFY(!clip().layer3d);
+    state.patchTextStyle(track, index, {{QStringLiteral("fontWeight"), 500}});
+    QVERIFY(!clip().layer3d);
+
+    // A pack with solid text does the same on a flat clip.
+    state.applyTextPreset(track, index, packId);
+    QVERIFY(clip().textStyle.solid3d.enabled);
+    QVERIFY(clip().layer3d);
+    QCOMPARE(clip().rotationY.evaluateAt(0), -20.0);
+    state.undo();
+    QVERIFY(!clip().textStyle.solid3d.enabled);
+    QVERIFY(!clip().layer3d);
+    QVERIFY(clip().rotationY.isEmpty());
 }
 
 void EditorStateTest::undoRedoClipAdd()
@@ -923,8 +1244,8 @@ void setUpTwoClipSelection(AssetLibrary &library, AppController &state)
     state.addClipFromAssetAt(0, 0, 1.0);
     state.addClipFromAssetAt(0, 0, 10.0);
     QCOMPARE(state.project()->tracks().at(0).clips.size(), 2);
-    state.setSelection({QVariantMap{{QStringLiteral("track"), 0}, {QStringLiteral("clip"), 0}},
-                        QVariantMap{{QStringLiteral("track"), 0}, {QStringLiteral("clip"), 1}}});
+    state.setSelection({ClipRefView{0, 0},
+                        ClipRefView{0, 1}});
 }
 
 // A timeline T with one locked track holding a text clip, its bin item unused, main open.
@@ -980,6 +1301,27 @@ void EditorStateTest::compositeFromSelectionUndoRedo()
     state.redo();
     QCOMPARE(state.project()->tracks().at(0).clips.at(0).type, drift::ClipType::Composite);
     QCOMPARE(library.count(), 2);
+}
+
+void EditorStateTest::compositeUsesGivenNameOrDefault()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    setUpTwoClipSelection(library, state);
+
+    const QString defaultName = state.nextCompositeName();
+    QSignalSpy requested(&state, &AppController::compositeNameRequested);
+    state.requestMakeComposite();
+    QCOMPARE(requested.count(), 1);
+
+    state.makeCompositeFromSelection(QStringLiteral("  Intro  "));
+    QCOMPARE(state.project()->tracks().at(0).clips.at(0).name, QStringLiteral("Intro"));
+
+    state.undo();
+    state.setSelection({ClipRefView{0, 0}, ClipRefView{0, 1}});
+    QVERIFY(state.canMakeCompositeFromSelection());
+    state.makeCompositeFromSelection(QStringLiteral("   "));
+    QCOMPARE(state.project()->tracks().at(0).clips.at(0).name, defaultName);
 }
 
 // The bug this guards: the overlay used to place a clip's outline and grips with the eye fixed at
@@ -1048,27 +1390,25 @@ void EditorStateTest::cameraMovesThePreviewOverlayWithThePicture()
     };
     // The centre of the quad the overlay reports for the clip.
     const auto overlayBox = [&]() {
-        for (const QVariant &entry : state.preview()->clipsAtPlayhead()) {
-            const QVariantMap box = entry.toMap();
-            if (box.value(QStringLiteral("kind")).toString() == QStringLiteral("image"))
+        for (const drift::PreviewBox &box : state.preview()->clipsAtPlayhead()) {
+            if (box.kind == QStringLiteral("image"))
                 return box;
         }
-        return QVariantMap{};
+        return drift::PreviewBox{};
     };
-    const auto overlayCentre = [](const QVariantMap &box) {
-        const QVariantList quad = box.value(QStringLiteral("quad")).toList();
-        if (quad.size() != 4)
+    const auto overlayCentre = [](const drift::PreviewBox &box) {
+        if (box.quad.size() != 4)
             return QPointF(-1, -1);
         QPointF sum;
-        for (const QVariant &corner : quad)
-            sum += corner.toPointF();
+        for (const QPointF &corner : box.quad)
+            sum += corner;
         return sum / 4.0;
     };
 
     // Before any camera exists the two already agree, which is the baseline.
-    QVariantMap box = overlayBox();
-    QVERIFY(!box.isEmpty());
-    QVERIFY(!box.value(QStringLiteral("cameraActive")).toBool());
+    drift::PreviewBox box = overlayBox();
+    QVERIFY(box.track >= 0);
+    QVERIFY(!box.cameraActive);
     const QPointF restRendered = renderedCentre();
     QVERIFY(restRendered.x() > 0.0);
     QVERIFY2((overlayCentre(box) - restRendered).manhattanLength() < 2.0,
@@ -1094,14 +1434,13 @@ void EditorStateTest::cameraMovesThePreviewOverlayWithThePicture()
                                 .arg(movedRendered.x()).arg(restRendered.x())));
 
     // The clip is now on track 1, below the camera.
-    QVariantMap moved;
-    for (const QVariant &entry : state.preview()->clipsAtPlayhead()) {
-        const QVariantMap candidate = entry.toMap();
-        if (candidate.value(QStringLiteral("kind")).toString() == QStringLiteral("image"))
+    drift::PreviewBox moved;
+    for (const drift::PreviewBox &candidate : state.preview()->clipsAtPlayhead()) {
+        if (candidate.kind == QStringLiteral("image"))
             moved = candidate;
     }
-    QVERIFY(!moved.isEmpty());
-    QVERIFY(moved.value(QStringLiteral("cameraActive")).toBool());
+    QVERIFY(moved.track >= 0);
+    QVERIFY(moved.cameraActive);
 
     // The whole point: the overlay follows the picture through the camera.
     QVERIFY2((overlayCentre(moved) - movedRendered).manhattanLength() < 2.0,
@@ -1110,11 +1449,50 @@ void EditorStateTest::cameraMovesThePreviewOverlayWithThePicture()
                                 .arg(movedRendered.x()).arg(movedRendered.y())));
 
     // Picking by canvas point has to follow it too, or clicking the clip would miss.
-    const QVariantMap hit = state.preview()->clipAtCanvasPoint(movedRendered.x(), movedRendered.y());
-    QVERIFY(!hit.isEmpty());
-    QCOMPARE(hit.value(QStringLiteral("kind")).toString(), QStringLiteral("image"));
+    const drift::PreviewBox hit = state.preview()->clipAtCanvasPoint(movedRendered.x(), movedRendered.y());
+    QVERIFY(hit.track >= 0);
+    QCOMPARE(hit.kind, QStringLiteral("image"));
     // And where it used to be is now empty canvas.
-    QVERIFY(state.preview()->clipAtCanvasPoint(restRendered.x(), restRendered.y()).isEmpty());
+    QCOMPARE(state.preview()->clipAtCanvasPoint(restRendered.x(), restRendered.y()).track, -1);
+}
+
+void EditorStateTest::editSceneOpensTheClipsPackage()
+{
+    QStandardPaths::setTestModeEnabled(true);
+    const auto restore = qScopeGuard([] { QStandardPaths::setTestModeEnabled(false); });
+
+    AssetLibrary library;
+    AppController state(&library);
+    ProceduralEditorController editor(&state);
+    const QString scene = editor.createNew(QStringLiteral("edit_scene_a"));
+    const QString other = editor.createNew(QStringLiteral("edit_scene_b"));
+    QVERIFY(!scene.isEmpty() && !other.isEmpty());
+    state.addProceduralClip(scene, -1, 0.0, {});
+    const int track = state.selectedTrack();
+    const int clip = state.selectedClip();
+    QVERIFY(clip >= 0);
+    Outliner3dModel *outliner = state.preview()->outliner();
+    QCOMPARE(outliner->rowCount(), 1);
+    QVERIFY(outliner->data(outliner->index(0), Outliner3dModel::ProceduralRole).toBool());
+
+    state.clearSelection();
+    QVERIFY(editor.editScene(track, clip));
+    QCOMPARE(state.selectedClip(), clip);
+    QCOMPARE(editor.packageId(), scene);
+
+    QVERIFY(editor.open(other));
+    editor.setText(QStringLiteral("main.lua"), QStringLiteral("-- draft"));
+    QVERIFY(editor.editScene(track, clip));
+    QCOMPARE(editor.packageId(), other);
+    QVERIFY(editor.dirty());
+
+    QVERIFY(!editor.editScene(-1, 0));
+    state.project()->tracks()[track].locked = true;
+    QVERIFY(!editor.editScene(track, clip));
+    state.project()->tracks()[track].locked = false;
+    state.project()->tracks()[track].clips[clip].procedural.packageId = QStringLiteral("user.gone");
+    QVERIFY(!editor.editScene(track, clip));
+    QCOMPARE(editor.packageId(), other);
 }
 
 void EditorStateTest::outlinerListsCamerasAndFollowsSelection()
@@ -1147,9 +1525,9 @@ void EditorStateTest::flyMovesTheCameraWhenLookingThrough()
     state.addCameraTrack();
     state.setPlayheadSeconds(0.0);
     state.preview()->setViewport3dOpen(true);
-    const QVariantMap rest = state.preview()->cameraBox(1);
-    const int track = rest.value(QStringLiteral("track")).toInt();
-    const int clip = rest.value(QStringLiteral("clip")).toInt();
+    const drift::PreviewBox rest = state.preview()->cameraBox(1);
+    const int track = rest.track;
+    const int clip = rest.clip;
     const auto eyeOf = [&] {
         return drift::sceneCameraEye(drift::sceneCameraFromClip(
             state.project()->tracks().at(track).clips.at(clip), 0, 1.0, QSizeF(1000, 1000)));
@@ -1189,25 +1567,25 @@ void EditorStateTest::cameraGizmoMovesAndTurnsTheEye()
     state.project()->setResolution(1000, 1000);
 
     // No camera, or the 2D view: nothing to put a gizmo on.
-    QVERIFY(!state.cameraStateAtPlayhead().value(QStringLiteral("active")).toBool());
+    QVERIFY(!state.cameraStateAtPlayhead().active);
     state.addCameraTrack();
     state.setPlayheadSeconds(0.0);
-    QVERIFY(state.preview()->cameraBox(0).isEmpty());
+    QVERIFY(state.preview()->cameraBox(0).kind.isEmpty());
 
     state.preview()->setViewport3dOpen(true);
     QVERIFY(state.preview()->viewport3dOpen());
-    const QVariantMap start = state.preview()->cameraBox(1);
-    QCOMPARE(start.value(QStringLiteral("kind")).toString(), QStringLiteral("camera"));
+    const drift::PreviewBox start = state.preview()->cameraBox(1);
+    QCOMPARE(start.kind, QStringLiteral("camera"));
     // The box stands at the eye: a default zoom in front of the canvas centre (z is away from the viewer).
     const double zoom = drift::defaultClipPerspective(1000.0);
-    QCOMPARE(start.value(QStringLiteral("x")).toDouble() + 0.5, 500.0);
-    QVERIFY(std::abs(start.value(QStringLiteral("z")).toDouble() + zoom) < 1e-3);
-    const int track = start.value(QStringLiteral("track")).toInt();
-    const int clip = start.value(QStringLiteral("clip")).toInt();
+    QCOMPARE(start.x + 0.5, 500.0);
+    QVERIFY(std::abs(start.z + zoom) < 1e-3);
+    const int track = start.track;
+    const int clip = start.clip;
 
     // A click on the drawn body picks the camera; one far away does not.
     QVERIFY(!state.preview()->pickCamera(-5000.0, -5000.0, 10.0));
-    QVariantList axes = state.preview()->axes();
+    const QList<drift::PreviewViewAxis> axes = state.preview()->axes();
     QCOMPARE(axes.size(), 3);
     state.preview()->toggleLookThrough();
     QVERIFY(state.preview()->lookThrough());
@@ -1226,17 +1604,17 @@ void EditorStateTest::cameraGizmoMovesAndTurnsTheEye()
     state.beginPreviewDrag();
     const QPointF press = onOverlay(eye);
     const QPointF now = onOverlay(eye + QVector3D(150, 0, 0));
-    const QVariantMap moved = state.preview()->applyGizmoDrag(start, QStringLiteral("x"), press.x(), press.y(),
-                                                          now.x(), now.y(), {}, 1.0, 1);
+    const drift::PreviewBox moved = state.preview()->applyGizmoDrag(start, QStringLiteral("x"), press.x(), press.y(),
+                                                                    now.x(), now.y(), {}, 1.0, 1);
     state.commitPreviewDrag();
     const drift::Clip &camera = state.project()->tracks().at(track).clips.at(clip);
     QVERIFY2(std::abs(camera.positionX.evaluateAt(0) - 650.0) < 0.5,
              qPrintable(QString::number(camera.positionX.evaluateAt(0))));
     QVERIFY(std::abs((camera.positionZ.isEmpty() ? -zoom : camera.positionZ.evaluateAt(0)) + zoom) < 0.5);
-    QVERIFY(std::abs(moved.value(QStringLiteral("x")).toDouble() + 0.5 - 650.0) < 0.5);
+    QVERIFY(std::abs(moved.x + 0.5 - 650.0) < 0.5);
 
     // Turning keeps the eye where it is: a yaw about the eye leaves the position alone.
-    const QVariantMap before = state.preview()->cameraBox(1);
+    const drift::PreviewBox before = state.preview()->cameraBox(1);
     state.preview()->setGizmoTool(QStringLiteral("rotate"));
     const QVector3D eyeNow(650, 500, float(-zoom));
     state.beginPreviewDrag();
@@ -1244,24 +1622,24 @@ void EditorStateTest::cameraGizmoMovesAndTurnsTheEye()
     const QPointF b = onOverlay(eyeNow + QVector3D(0, 0, 60));
     state.preview()->applyGizmoDrag(before, QStringLiteral("y"), a.x(), a.y(), b.x(), b.y(), {}, 1.0, 1);
     state.commitPreviewDrag();
-    const QVariantMap after = state.preview()->cameraBox(1);
-    QVERIFY(std::abs(after.value(QStringLiteral("rotationY")).toDouble()) > 1.0);
-    QVERIFY(std::abs(after.value(QStringLiteral("x")).toDouble() - before.value(QStringLiteral("x")).toDouble()) < 0.5);
-    QVERIFY(std::abs(after.value(QStringLiteral("z")).toDouble() - before.value(QStringLiteral("z")).toDouble()) < 0.5);
+    const drift::PreviewBox after = state.preview()->cameraBox(1);
+    QVERIFY(std::abs(after.rotationY) > 1.0);
+    QVERIFY(std::abs(after.x - before.x) < 0.5);
+    QVERIFY(std::abs(after.z - before.z) < 0.5);
 
     // A camera has nothing to scale.
     state.preview()->setGizmoTool(QStringLiteral("scale"));
-    QVERIFY(!state.preview()->gizmoGeometry(after, 1.0, 1.0, 1).value(QStringLiteral("valid")).toBool());
+    QVERIFY(!state.preview()->gizmoGeometry(after, 1.0, 1.0, 1).valid);
 
     // Reset puts it back at rest, zoom included, in one undo step.
     state.project()->tracks()[track].clips[clip].perspective.setKeyframe(0, 1500.0);
     QVERIFY(state.preview()->resetSceneCamera());
-    const QVariantMap rest = state.preview()->cameraBox(1);
-    QCOMPARE(rest.value(QStringLiteral("x")).toDouble() + 0.5, 500.0);
-    QVERIFY(std::abs(rest.value(QStringLiteral("z")).toDouble() + zoom) < 1e-3);
-    QCOMPARE(rest.value(QStringLiteral("rotationY")).toDouble(), 0.0);
+    const drift::PreviewBox rest = state.preview()->cameraBox(1);
+    QCOMPARE(rest.x + 0.5, 500.0);
+    QVERIFY(std::abs(rest.z + zoom) < 1e-3);
+    QCOMPARE(rest.rotationY, 0.0);
     state.undo();
-    QVERIFY(std::abs(state.preview()->cameraBox(1).value(QStringLiteral("rotationY")).toDouble()) > 1.0);
+    QVERIFY(std::abs(state.preview()->cameraBox(1).rotationY) > 1.0);
     QVERIFY(!state.preview()->resetSceneCamera(0, 99));
 
     // Adding a camera again makes a new shot on the same lane, never one on top of another.
@@ -1272,15 +1650,15 @@ void EditorStateTest::cameraGizmoMovesAndTurnsTheEye()
     QCOMPARE(shots.size(), 3);
     for (int i = 0; i < shots.size(); ++i) {
         for (int j = i + 1; j < shots.size(); ++j) {
-            const drift::Clip &a = shots.at(i);
-            const drift::Clip &b = shots.at(j);
-            QVERIFY(a.timelineStart + a.timelineDuration <= b.timelineStart
-                    || b.timelineStart + b.timelineDuration <= a.timelineStart);
+            const drift::Clip &first = shots.at(i);
+            const drift::Clip &second = shots.at(j);
+            QVERIFY(first.timelineStart + first.timelineDuration <= second.timelineStart
+                    || second.timelineStart + second.timelineDuration <= first.timelineStart);
         }
     }
     state.setPlayheadSeconds(0.0);
 
-    QVERIFY(state.preview()->cameraBox(0).isEmpty());
+    QVERIFY(state.preview()->cameraBox(0).kind.isEmpty());
 }
 
 void EditorStateTest::compositeClipGetsAPreviewBox()
@@ -1292,9 +1670,8 @@ void EditorStateTest::compositeClipGetsAPreviewBox()
     state.setPlayheadSeconds(2.0);
 
     bool found = false;
-    for (const QVariant &entry : state.preview()->clipsAtPlayhead()) {
-        const QVariantMap box = entry.toMap();
-        if (box.value(QStringLiteral("kind")).toString() == QStringLiteral("composite"))
+    for (const drift::PreviewBox &box : state.preview()->clipsAtPlayhead()) {
+        if (box.kind == QStringLiteral("composite"))
             found = true;
     }
     QVERIFY(found);
@@ -1314,9 +1691,9 @@ void EditorStateTest::undoRestoresEditsMadeThroughEarlierPointers()
     // setKeyframeHold resolves its key pointer before taking the undo snapshot. TrackList keeps
     // clip buffers private to each copy, but a clip's keyframe map is still shared between them.
     state.setKeyframeHold(track, clip, prop, 0.0, true);
-    QVERIFY(state.clipKeyframes(track, clip, prop).first().toMap().value(QStringLiteral("hold")).toBool());
+    QVERIFY(state.clipKeyframes(track, clip, prop).first().hold);
     state.undo();
-    QVERIFY(!state.clipKeyframes(track, clip, prop).first().toMap().value(QStringLiteral("hold")).toBool());
+    QVERIFY(!state.clipKeyframes(track, clip, prop).first().hold);
 
     // Bookmarks are a plain QList, so they have the same hazard one level higher.
     state.addBookmark(1.0, QStringLiteral("A"));
@@ -1347,6 +1724,116 @@ void EditorStateTest::compositeClipSpeedRetimesToFit()
     state.speedCurve()->begin(0, 0, true);
     QVERIFY(state.speedCurve()->active());
     state.speedCurve()->end();
+}
+
+void EditorStateTest::autoSizedTextHugsItsText()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    state.project()->setResolution(1920, 1080);
+    state.addTextClip(QStringLiteral("Several words that wrap onto more than one line"), 0.0);
+    const int t = state.selectedTrack(), c = state.selectedClip();
+    const auto clip = [&]() -> drift::Clip & { return state.project()->tracks()[t].clips[c]; };
+    const auto geometry = [&] { return state.textGeometryAtPlayhead(clip()); };
+    const auto lines = [&] { return geometry().set->paragraph->lineStart.size(); };
+    if (!geometry().set || !geometry().set->paragraph)
+        QSKIP("No text layout");
+    clip().frameW = 500.0;
+
+    for (const drift::TextAlign align : {drift::TextAlign::Left, drift::TextAlign::Center, drift::TextAlign::Right}) {
+        clip().textStyle.align = align;
+        // The edge the text is aligned to, where it lands on the canvas.
+        const auto edge = [&] {
+            const QRectF box = geometry().boundsRect;
+            const double x = align == drift::TextAlign::Left    ? box.left()
+                             : align == drift::TextAlign::Right ? box.right()
+                                                                : box.center().x();
+            QTransform turn;
+            turn.translate(box.center().x(), box.center().y());
+            turn.rotate(geometry().rotation);
+            turn.translate(-box.center().x(), -box.center().y());
+            return turn.map(QPointF(x, box.center().y()));
+        };
+        for (const double rotation : {0.0, 90.0}) {
+            clip().rotation = {};
+            if (rotation != 0.0)
+                clip().rotation.setKeyframe(0, rotation);
+            state.setTextLayoutMode(t, c, QStringLiteral("autoHeight"));
+            clip().frameW = 500.0;
+            QVERIFY(lines() > 1);
+            const QPointF wrapped = edge();
+            state.setTextLayoutMode(t, c, QStringLiteral("autoSize"));
+            QCOMPARE(lines(), 1);
+            QVERIFY(clip().frameW > 500.0);
+            QVERIFY(qAbs(clip().frameW - geometry().boundsRect.width()) < 0.01);
+            // Across the lines it is the first baseline that holds; along them, the aligned edge.
+            QVERIFY(rotation == 0.0 ? qAbs(edge().x() - wrapped.x()) < 0.5 : qAbs(edge().y() - wrapped.y()) < 0.5);
+
+            // Longer and shorter text grow and shrink from that edge, and only its own breaks count.
+            const QPointF before = edge();
+            for (const QString &text : {QStringLiteral("Hi"), QStringLiteral("A much longer line than the one it replaces, all on one line")}) {
+                state.setClipTextContent(t, c, text);
+                QCOMPARE(lines(), 1);
+                QVERIFY(QLineF(edge(), before).length() < 0.5);
+                QVERIFY(qAbs(clip().frameW - geometry().boundsRect.width()) < 0.01);
+            }
+            state.setClipTextContent(t, c, QStringLiteral("One\nTwo"));
+            QCOMPARE(lines(), 2);
+            state.setClipTextContent(t, c, QStringLiteral("Several words that wrap onto more than one line"));
+        }
+    }
+
+    // Leaving it keeps the box, and the line.
+    const QRectF hugged = geometry().boundsRect;
+    state.setTextLayoutMode(t, c, QStringLiteral("autoHeight"));
+    QCOMPARE(lines(), 1);
+    QVERIFY(qAbs(geometry().boundsRect.width() - hugged.width()) < 0.01);
+
+    // Dragging a side gives the text a width to wrap at.
+    state.setTextLayoutMode(t, c, QStringLiteral("autoSize"));
+    state.previewSetTextRect(t, c, 960.0, 540.0, 300.0, 200.0);
+    QCOMPARE(clip().textLayoutMode, drift::TextLayoutMode::AutoHeight);
+    QCOMPARE(clip().frameW, 300.0);
+    QVERIFY(lines() > 1);
+    state.commitPreviewDrag();
+    state.undo();
+    QCOMPARE(clip().textLayoutMode, drift::TextLayoutMode::AutoSize);
+}
+
+void EditorStateTest::fitClipToFrameFitsAndFills()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    state.project()->setResolution(1920, 1080);
+    drift::MediaAsset asset;
+    asset.name = QStringLiteral("portrait.mp4");
+    asset.kind = drift::MediaKind::Video;
+    asset.path = QStringLiteral("/nonexistent/portrait.mp4");
+    asset.durationUs = drift::secondsToUs(5.0);
+    asset.width = 1000;
+    asset.height = 2000;
+    state.project()->addAsset(asset);
+    library.syncToProject();
+    state.addClipFromAssetAt(0, 0, 0.0);
+
+    const auto box = [&state]() {
+        const drift::Clip &clip = state.project()->tracks().at(0).clips.at(0);
+        return drift::clipLayoutAt(clip, 0, QSizeF(1920, 1080));
+    };
+    state.project()->tracks()[0].clips[0].positionX.setKeyframe(0, 100.0);
+
+    QVERIFY(state.fitClipToFrame(0, 0, true));
+    drift::ClipLayout layout = box();
+    QCOMPARE(layout.frameW * layout.scaleX, 1920.0);
+    QCOMPARE(layout.frameH * layout.scaleY, 3840.0);
+    QCOMPARE(layout.posX, 960.0);
+    QCOMPARE(layout.posY, 540.0);
+
+    QVERIFY(state.fitClipToFrame(0, 0, false));
+    layout = box();
+    QCOMPARE(layout.frameH * layout.scaleY, 1080.0);
+    QCOMPARE(layout.frameW * layout.scaleX, 540.0);
+    QCOMPARE(layout.posX, 960.0);
 }
 
 void EditorStateTest::importedMediaIsCentredAndResetsToItsFit()
@@ -1411,7 +1898,7 @@ void setUpTransformTracks(AppController &state)
     project.setResolution(1920, 1080);
     project.tracks().clear();
     for (const QString &id : {QStringLiteral("s1"), QStringLiteral("s2"), QStringLiteral("s3")}) {
-        drift::Track track{.type = drift::TrackType::Shape};
+        drift::Track track{.id = {}, .type = drift::TrackType::Shape, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
         track.id = id;
         project.tracks().append(track);
     }
@@ -1421,11 +1908,10 @@ void setUpTransformTracks(AppController &state)
     state.setPlayheadSeconds(1.0);
 }
 
-QVariantMap previewBoxFor(AppController &state, const QString &name)
+drift::PreviewBox previewBoxFor(AppController &state, const QString &name)
 {
-    for (const QVariant &entry : state.preview()->clipsAtPlayhead()) {
-        const QVariantMap box = entry.toMap();
-        if (box.value(QStringLiteral("name")).toString() == name)
+    for (const drift::PreviewBox &box : state.preview()->clipsAtPlayhead()) {
+        if (box.name == name)
             return box;
     }
     return {};
@@ -1433,13 +1919,70 @@ QVariantMap previewBoxFor(AppController &state, const QString &name)
 
 } // namespace
 
+void EditorStateTest::previewBoxFollowsIgnoreCameraAndTiltedParents()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    setUpTransformTracks(state);
+    QList<drift::Track> &tracks = state.project()->tracks();
+    const QList<QPointF> still = previewBoxFor(state, QStringLiteral("b")).quad;
+    QCOMPARE(still.size(), 4);
+
+    const int cameraTrack = drift::insertCameraTrack(tracks);
+    state.project()->ensureTrackIds();
+    drift::Clip camera = drift::makeCameraClip(0, drift::secondsToUs(4.0));
+    camera.positionX.setKeyframe(0, state.project()->width() / 2.0 + 200.0);
+    tracks[cameraTrack].clips.append(camera);
+    drift::normalizeCameraLayers(tracks);
+    const auto clipNamed = [&](const QString &name) -> drift::Clip & {
+        for (drift::Track &track : tracks) {
+            for (drift::Clip &clip : track.clips) {
+                if (clip.name == name)
+                    return clip;
+            }
+        }
+        Q_UNREACHABLE();
+    };
+    QVERIFY(previewBoxFor(state, QStringLiteral("b")).cameraActive);
+    QVERIFY(previewBoxFor(state, QStringLiteral("b")).quad != still);
+    clipNamed(QStringLiteral("b")).ignoreCamera = true;
+    QVERIFY(!previewBoxFor(state, QStringLiteral("b")).cameraActive);
+    QCOMPARE(previewBoxFor(state, QStringLiteral("b")).quad, still);
+
+    // Under a tilted layer a model's box, its pose matrix and its gizmo share one placement.
+    drift::Clip &model = clipNamed(QStringLiteral("b"));
+    model.type = drift::ClipType::Model3d;
+    model.layer3d = true;
+    model.positionZ.setKeyframe(0, 120.0);
+    drift::insertTransformTrack(tracks, 0, QStringLiteral("s2"));
+    drift::Clip tilt = drift::makeTransformClip(0, drift::secondsToUs(4.0));
+    tilt.layer3d = true;
+    tilt.rotationY.setKeyframe(0, 35.0);
+    for (drift::Track &track : tracks) {
+        if (track.isTransformLayer())
+            track.clips.append(tilt);
+    }
+    const drift::PreviewBox box = previewBoxFor(state, QStringLiteral("b"));
+    QVERIFY(box.parent3d);
+    QCOMPARE(box.quad.size(), 4);
+    const QVector4D corner = state.preview()
+                                 ->clipPoseMatrix(box, box.x, box.y, box.width, box.height, box.rotation, 1.0, 1.0, 0)
+                                 .map(QVector4D(0.f, 0.f, 0.f, 1.f));
+    // The matrix is relative to the item, which sits at the rect's corner.
+    QMatrix4x4 item;
+    item.translate(float(box.x), float(box.y));
+    const QVector4D placed = item * QVector4D(corner);
+    QVERIFY(QLineF(QPointF(placed.x() / placed.w(), placed.y() / placed.w()), box.quad.first()).length() < 0.1);
+    QVERIFY(state.preview()->gizmoGeometry(box, 1.0, 1.0, 0).valid);
+}
+
 void EditorStateTest::transformTogetherWrapsTheSelection()
 {
     AssetLibrary library;
     AppController state(&library);
     setUpTransformTracks(state);
-    state.setSelection({QVariantMap{{QStringLiteral("track"), 0}, {QStringLiteral("clip"), 0}},
-                        QVariantMap{{QStringLiteral("track"), 1}, {QStringLiteral("clip"), 0}}});
+    state.setSelection({ClipRefView{0, 0},
+                        ClipRefView{1, 0}});
     QVERIFY(state.canTransformSelectionTogether());
     state.triggerAction(QStringLiteral("transformTogether"));
 
@@ -1454,14 +1997,14 @@ void EditorStateTest::transformTogetherWrapsTheSelection()
     QCOMPARE(state.selectedClip(), 0);
 
     // The child reports its layer, and Shift+G walks up to it.
-    const QVariantList parents = state.clipAt(2, 0).value(QStringLiteral("transformParents")).toList();
+    const QList<TransformParentRef> parents = state.clipAt(2, 0).transformParents;
     QCOMPARE(parents.size(), 1);
-    QCOMPARE(parents.constFirst().toMap().value(QStringLiteral("track")).toInt(), 0);
+    QCOMPARE(parents.constFirst().track, 0);
     state.selectClip(2, 0);
     state.triggerAction(QStringLiteral("selectTransformLayer"));
     QCOMPARE(state.selectedTrack(), 0);
     state.selectTransformChildren(0, 0);
-    QCOMPARE(state.selectedClipData().value(QStringLiteral("id")).toString(), QStringLiteral("b"));
+    QCOMPARE(state.selectedClipData().id, QStringLiteral("b"));
 
     state.undo();
     QCOMPARE(state.project()->tracks().size(), 3);
@@ -1477,25 +2020,28 @@ void EditorStateTest::transformLayerParentsPreviewBoxes()
     layer.positionX.setKeyframe(0, state.project()->width() / 2.0 + 50.0);
     layer.positionY.setKeyframe(0, state.project()->height() / 2.0 + 20.0);
 
-    const QVariantMap child = previewBoxFor(state, QStringLiteral("a"));
-    QVERIFY(child.value(QStringLiteral("parentActive")).toBool());
-    QVERIFY(child.value(QStringLiteral("parentAffine")).toBool());
+    const drift::PreviewBox child = previewBoxFor(state, QStringLiteral("a"));
+    QVERIFY(child.parentActive);
+    QVERIFY(child.parentAffine);
     // The box stays in the child's own pixels; the parent carries the offset.
-    QCOMPARE(child.value(QStringLiteral("x")).toDouble(), 100.0);
+    QCOMPARE(child.x, 100.0);
     QCOMPARE(state.preview()->mapFromClipSpace(child, 100, 100), QPointF(150, 120));
-    const QVariantList quad = child.value(QStringLiteral("quad")).toList();
-    QCOMPARE(quad.size(), 4);
-    QCOMPARE(quad.at(0).toPointF(), QPointF(150, 120));
-    QVERIFY(!previewBoxFor(state, QStringLiteral("b")).value(QStringLiteral("parentActive")).toBool());
+    QCOMPARE(child.quad.size(), 4);
+    QCOMPARE(child.quad.at(0), QPointF(150, 120));
+    QVERIFY(!previewBoxFor(state, QStringLiteral("b")).parentActive);
 
-    const QVariantMap frame = previewBoxFor(state, QStringLiteral("Transform"));
-    QCOMPARE(frame.value(QStringLiteral("kind")).toString(), QStringLiteral("transform"));
-    QCOMPARE(frame.value(QStringLiteral("childCount")).toInt(), 1);
+    const drift::PreviewBox frame = previewBoxFor(state, QStringLiteral("Transform"));
+    QCOMPARE(frame.kind, QStringLiteral("transform"));
+    QCOMPARE(frame.childCount, 1);
 
     // Picking goes through the parent and never lands on the layer's own frame.
-    QCOMPARE(state.preview()->clipAtCanvasPoint(160, 130).value(QStringLiteral("name")).toString(),
-             QStringLiteral("a"));
-    QVERIFY(state.preview()->clipAtCanvasPoint(110, 105).isEmpty());
+    QCOMPARE(state.preview()->clipAtCanvasPoint(160, 130).name, QStringLiteral("a"));
+    QCOMPARE(state.preview()->clipAtCanvasPoint(110, 105).track, -1);
+    // A canvas tap there still selects the layer: its frame is the only thing under the pointer.
+    QCOMPARE(state.preview()->selectCanvasClip(QPointF(110, 105), 0, false, false).kind,
+             QStringLiteral("transform"));
+    QCOMPARE(state.selectedTrack(), 0);
+    QCOMPARE(state.preview()->selectCanvasClip(QPointF(160, 130), 0, false, false).name, QStringLiteral("a"));
 }
 
 void EditorStateTest::transformSpanOptionsAndValidation()
@@ -1506,15 +2052,15 @@ void EditorStateTest::transformSpanOptionsAndValidation()
     state.addTransformTrack();
     QCOMPARE(state.project()->tracks().at(0).spanEndTrackId, QStringLiteral("s3"));
 
-    QVariantList options = state.transformSpanOptions(0);
+    QList<TransformSpanOption> options = state.transformSpanOptions(0);
     QCOMPARE(options.size(), 3);
-    QCOMPARE(options.at(0).toMap().value(QStringLiteral("kind")).toString(), QStringLiteral("only"));
-    QCOMPARE(options.at(1).toMap().value(QStringLiteral("kind")).toString(), QStringLiteral("range"));
-    QCOMPARE(options.at(2).toMap().value(QStringLiteral("kind")).toString(), QStringLiteral("all"));
-    QVERIFY(options.at(2).toMap().value(QStringLiteral("current")).toBool());
+    QCOMPARE(options.at(0).kind, QStringLiteral("only"));
+    QCOMPARE(options.at(1).kind, QStringLiteral("range"));
+    QCOMPARE(options.at(2).kind, QStringLiteral("all"));
+    QVERIFY(options.at(2).current);
 
     QVERIFY(state.setTransformSpan(0, QStringLiteral("s1")));
-    QCOMPARE(state.transformLayerCoverage(0).value(QStringLiteral("count")).toInt(), 1);
+    QCOMPARE(state.transformLayerCoverage(0).count, 1);
     QVERIFY(!state.setTransformSpan(0, QStringLiteral("nope")));
     state.undo();
     QCOMPARE(state.project()->tracks().at(0).spanEndTrackId, QStringLiteral("s3"));
@@ -1524,13 +2070,13 @@ void EditorStateTest::transformSpanOptionsAndValidation()
     state.setTransformSpan(2, QStringLiteral("s3"));
     options = state.transformSpanOptions(0);
     QStringList ends;
-    for (const QVariant &option : options)
-        ends << option.toMap().value(QStringLiteral("endId")).toString();
+    for (const TransformSpanOption &option : options)
+        ends << option.endId;
     QCOMPARE(ends, (QStringList{QStringLiteral("s1"), QStringLiteral("s3")}));
-    QVariantList inner;
-    for (const QVariant &option : state.transformSpanOptions(2))
-        inner << option.toMap().value(QStringLiteral("endId"));
-    QCOMPARE(inner, (QVariantList{QStringLiteral("s2"), QStringLiteral("s3")}));
+    QStringList inner;
+    for (const TransformSpanOption &option : state.transformSpanOptions(2))
+        inner << option.endId;
+    QCOMPARE(inner, (QStringList{QStringLiteral("s2"), QStringLiteral("s3")}));
 }
 
 void EditorStateTest::transformLayerEntryPoints()
@@ -1540,11 +2086,10 @@ void EditorStateTest::transformLayerEntryPoints()
     setUpTransformTracks(state);
     state.addAdjustmentTrack(QStringLiteral("transform"));
     QVERIFY(state.project()->tracks().at(0).isTransformLayer());
-    const QVariantMap track = state.tracks().at(0).toMap();
-    QCOMPARE(track.value(QStringLiteral("adjustmentKind")).toString(), QStringLiteral("transform"));
-    QCOMPARE(track.value(QStringLiteral("spanEndIndex")).toInt(), 3);
-    QCOMPARE(state.tracks().at(2).toMap().value(QStringLiteral("transformCoveredBy")).toList(),
-             QVariantList{0});
+    const TrackView track = state.tracks().at(0);
+    QCOMPARE(track.adjustmentKind, QStringLiteral("transform"));
+    QCOMPARE(track.spanEndIndex, 3);
+    QCOMPARE(state.tracks().at(2).transformCoveredBy, QList<int>{0});
 
     // With nothing selected the toolbar entry covers everything below from the playhead.
     state.clearSelection();
@@ -1554,7 +2099,7 @@ void EditorStateTest::transformLayerEntryPoints()
 
     // Effects and masks are refused on a transform layer.
     QVERIFY(!state.planAssetDrop(QStringLiteral("effect"), QStringLiteral("adjust.brightness"), 0, 1.0, -1)
-                 .value(QStringLiteral("accepted")).toBool());
+                 .accepted);
 
     // A transform clip moved onto a video row is refused, and so is a clip onto a layer.
     state.moveClipToTrack(0, 0, 3, 1.0);
@@ -1572,7 +2117,7 @@ void EditorStateTest::linkedVideoMovesWithItsAudioAndAdjustments()
     for (const auto &spec : {std::pair{QStringLiteral("v1"), drift::TrackType::Video},
                              std::pair{QStringLiteral("v2"), drift::TrackType::Video},
                              std::pair{QStringLiteral("a1"), drift::TrackType::Audio}}) {
-        drift::Track track{.type = spec.second};
+        drift::Track track{.id = {}, .type = spec.second, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
         track.id = spec.first;
         project.tracks().append(track);
     }
@@ -1638,7 +2183,7 @@ void EditorStateTest::pasteSelectsWhatItPastedWhenATrackIsAdded()
     AssetLibrary library;
     AppController state(&library);
     setUpTransformTracks(state);
-    drift::Track text{.type = drift::TrackType::Text};
+    drift::Track text{.id = {}, .type = drift::TrackType::Text, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
     drift::Clip caption;
     caption.id = QStringLiteral("caption");
     caption.type = drift::ClipType::Text;
@@ -1648,21 +2193,18 @@ void EditorStateTest::pasteSelectsWhatItPastedWhenATrackIsAdded()
     state.project()->tracks().append(text);
     state.project()->ensureTrackIds();
 
-    state.setSelection({QVariantMap{{QStringLiteral("track"), 0}, {QStringLiteral("clip"), 0}},
-                        QVariantMap{{QStringLiteral("track"), 3}, {QStringLiteral("clip"), 0}}});
+    state.setSelection({ClipRefView{0, 0},
+                        ClipRefView{3, 0}});
     state.copySelection();
     state.removeTrack(3);
     state.setPlayheadSeconds(3.0);
     state.pasteAtPlayhead();
 
-    const QVariantList selection = state.selection();
+    const QList<ClipRefView> selection = state.selection();
     QCOMPARE(selection.size(), 2);
     QSet<drift::ClipType> kinds;
-    for (const QVariant &entry : selection) {
-        const QVariantMap pair = entry.toMap();
-        const drift::Clip &clip = state.project()->tracks()
-                                      .at(pair.value(QStringLiteral("track")).toInt())
-                                      .clips.at(pair.value(QStringLiteral("clip")).toInt());
+    for (const ClipRefView &pair : selection) {
+        const drift::Clip &clip = state.project()->tracks().at(pair.track).clips.at(pair.clip);
         QVERIFY(clip.id != QStringLiteral("a") && clip.id != QStringLiteral("caption"));
         kinds.insert(clip.type);
     }
@@ -1762,7 +2304,7 @@ void EditorStateTest::newTimelineCreatesEmptyComposite()
     QVERIFY(state.project()->hasSequence(sequenceId));
     QCOMPARE(state.project()->sequenceIds().size(), 2);
 
-    const drift::Project loaded = drift::Project::fromJson(state.project()->toJson());
+    const drift::Project loaded = drift::Project::fromJson(state.project()->toJson()).value();
     QCOMPARE(loaded.sequenceIds().size(), 2);
     QVERIFY(loaded.hasSequence(sequenceId));
     QVERIFY(!loaded.sequenceTracks(sequenceId).isEmpty());
@@ -1811,7 +2353,7 @@ void EditorStateTest::newTimelineKeepsPreviousTimeline()
     state.openSequence(QString());
     QCOMPARE(state.project()->tracks().at(0).clips.size(), 2);
 
-    const drift::Project loaded = drift::Project::fromJson(state.project()->toJson());
+    const drift::Project loaded = drift::Project::fromJson(state.project()->toJson()).value();
     QCOMPARE(loaded.rootTracks().at(0).clips.size(), 2);
     QVERIFY(loaded.hasSequence(sequenceId));
 
@@ -1833,8 +2375,8 @@ void EditorStateTest::dissolveCompositeRoundTrip()
     state.project()->tracks().append(second);
     state.project()->ensureTrackIds();
     QCOMPARE(state.project()->tracks().size(), 2);
-    state.setSelection({QVariantMap{{QStringLiteral("track"), 0}, {QStringLiteral("clip"), 0}},
-                        QVariantMap{{QStringLiteral("track"), 1}, {QStringLiteral("clip"), 0}}});
+    state.setSelection({ClipRefView{0, 0},
+                        ClipRefView{1, 0}});
     state.makeCompositeFromSelection();
     QCOMPARE(state.project()->sequenceIds().size(), 1);
     QCOMPARE(library.count(), 2);
@@ -1889,8 +2431,8 @@ void EditorStateTest::dissolveCompositeKeepsTrackNumbers()
     second.clips.append(moved);
     state.project()->tracks().append(second);
     state.project()->ensureTrackIds();
-    state.setSelection({QVariantMap{{QStringLiteral("track"), 0}, {QStringLiteral("clip"), 0}},
-                        QVariantMap{{QStringLiteral("track"), 1}, {QStringLiteral("clip"), 0}}});
+    state.setSelection({ClipRefView{0, 0},
+                        ClipRefView{1, 0}});
     state.makeCompositeFromSelection();
     // Inside the composite, its tracks are numbered on their own.
     const QString sequenceId = state.project()->sequenceIds().constFirst();
@@ -1920,7 +2462,7 @@ void EditorStateTest::dissolveCompositeKeepsTrackNumbers()
         filler.timelineDuration = end;
         state.project()->tracks()[t].clips = {filler};
     }
-    drift::Track top{.type = drift::TrackType::Video};
+    drift::Track top{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
     drift::Clip topFiller;
     topFiller.id = QStringLiteral("filler-top");
     topFiller.type = drift::ClipType::Text;
@@ -1979,8 +2521,10 @@ void EditorStateTest::replaceInterruptedByNewProjectClearsBusyRow()
     QCOMPARE(finished.count(), 1);
     QCOMPARE(finished.first().at(0).toString(), ids.first());
     QCOMPARE(finished.first().at(1).toBool(), false);
-    // And it stays clear once the dropped probe would have landed.
-    QTest::qWait(500);
+    // And it stays clear once the dropped probe has landed: run it to completion, then deliver
+    // whatever it posted back.
+    QTRY_VERIFY_WITH_TIMEOUT(library.backgroundJobsIdle(), 30000);
+    QCoreApplication::processEvents();
     QVERIFY(state.bin()->replacingAssetId().isEmpty());
 }
 
@@ -2040,7 +2584,7 @@ void EditorStateTest::sourceFramingPreservesOriginalAndUndoes()
     QCOMPARE(clip.srcIn, drift::secondsToUs(2));
     QCOMPARE(clip.srcOut, drift::secondsToUs(8));
     QCOMPARE(clip.timelineDuration, drift::secondsToUs(6));
-    QCOMPARE(state.clipAt(0, 0).value(QStringLiteral("sourceWidth")).toInt(), 3840);
+    QCOMPARE(state.clipAt(0, 0).sourceWidth, 3840);
     QVERIFY(state.setClipSourceFrame(clip.id, 0, 0, 1, 1));
     QCOMPARE(state.project()->tracks().at(0).clips.at(0).sourceFrame, QRectF(0, 0, 1, 1));
     QCOMPARE(state.project()->asset(id)->sourceFrame, clip.sourceFrame);
@@ -2135,6 +2679,37 @@ auto restoreUndoHistorySettings()
 }
 } // namespace
 
+void EditorStateTest::recentFontsPersistNewestFirstAndCapped()
+{
+    const QString org = QCoreApplication::organizationName();
+    const QString app = QCoreApplication::applicationName();
+    QCoreApplication::setOrganizationName(QStringLiteral("DriftTest"));
+    QCoreApplication::setApplicationName(QStringLiteral("DriftTestRecentFonts"));
+    const auto clear = [] { QSettings().remove(QStringLiteral("text/recentFonts")); };
+    clear();
+    const auto restore = qScopeGuard([org, app, clear] {
+        clear();
+        QCoreApplication::setOrganizationName(org);
+        QCoreApplication::setApplicationName(app);
+    });
+
+    {
+        PreferencesController prefs;
+        QVERIFY(prefs.recentFonts().isEmpty());
+        for (int i = 0; i < 10; ++i)
+            prefs.pushRecentFont(QStringLiteral("Font %1").arg(i));
+        prefs.pushRecentFont(QStringLiteral("Font 5"));
+        prefs.pushRecentFont(QString());
+        QCOMPARE(prefs.recentFonts().size(), 8);
+        QCOMPARE(prefs.recentFonts().first(), QStringLiteral("Font 5"));
+        QCOMPARE(prefs.recentFonts().count(QStringLiteral("Font 5")), 1);
+        QVERIFY(!prefs.recentFonts().contains(QStringLiteral("Font 0")));
+    }
+    PreferencesController reloaded;
+    QCOMPARE(reloaded.recentFonts().size(), 8);
+    QCOMPARE(reloaded.recentFonts().first(), QStringLiteral("Font 5"));
+}
+
 void EditorStateTest::undoHistorySurvivesSaveAndLoad()
 {
     const auto restore = restoreUndoHistorySettings();
@@ -2150,8 +2725,8 @@ void EditorStateTest::undoHistorySurvivesSaveAndLoad()
     const QByteArray saved = state.serializeProjectJson();
 
     AppController reopened(&library);
-    QString error;
-    QVERIFY2(reopened.applyProjectJson(saved, &error), qPrintable(error));
+    const auto reopenedApply = reopened.applyProjectJson(saved);
+    QVERIFY2(reopenedApply, reopenedApply ? "" : qPrintable(reopenedApply.error()));
     QCOMPARE(reopened.bookmarks().size(), 58);
     QCOMPARE(reopened.m_undoStack.count(), 60);
     QCOMPARE(reopened.undoIndex(), 58);
@@ -2174,7 +2749,7 @@ void EditorStateTest::undoHistorySurvivesSaveAndLoad()
     AppController legacy(&library);
     QJsonObject root = QJsonDocument::fromJson(saved).object();
     root.remove(QStringLiteral("undoHistory"));
-    QVERIFY(legacy.applyProjectJson(QJsonDocument(root).toJson(), &error));
+    QVERIFY(legacy.applyProjectJson(QJsonDocument(root).toJson()));
     QCOMPARE(legacy.bookmarks().size(), 58);
     QVERIFY(!legacy.undoAvailable());
     QVERIFY(!legacy.redoAvailable());
@@ -2284,6 +2859,48 @@ void EditorStateTest::undoHistoryLimitDropsTheOldestSteps()
     state.preferences()->setUndoHistoryLimit(0);
     for (int i = 0; i < 4; ++i)
         state.addBookmark(10.0 + i, QStringLiteral("More %1").arg(i));
+    QCoreApplication::processEvents();
+    QCOMPARE(state.m_undoStack.count(), 5);
+}
+
+void EditorStateTest::undoHistoryBudgetDropsStepsTheStepLimitWouldKeep()
+{
+    const auto restore = restoreUndoHistorySettings();
+    AssetLibrary library;
+    AppController state(&library);
+    state.preferences()->setUndoHistoryMode(QStringLiteral("project"));
+    state.preferences()->setUndoHistoryLimit(100);
+
+    // A step holds a snapshot of the whole project on each side, so what the history costs is
+    // the project's size times the steps kept -- which is how a 14-minute project with captions
+    // reached tens of gigabytes while the step limit reported nothing wrong. With room for about
+    // four snapshots the stack has to stop at a step or two, whatever the limit of 100 says.
+    const qint64 snapshot = state.project()->estimatedBytes();
+    QVERIFY(snapshot > 0);
+    const qint64 budget = AppController::s_undoHistoryBudgetBytes;
+    AppController::s_undoHistoryBudgetBytes = snapshot * 4;
+    const auto restoreBudget = qScopeGuard([budget] { AppController::s_undoHistoryBudgetBytes = budget; });
+
+    for (int i = 0; i < 12; ++i)
+        state.addBookmark(i + 1.0, QStringLiteral("Bookmark %1").arg(i));
+    QCoreApplication::processEvents();
+    QVERIFY2(state.m_undoStack.count() <= 2,
+             qPrintable(QStringLiteral("kept %1 steps").arg(state.m_undoStack.count())));
+    // One applied step always survives: a project too big for the budget on its own is not
+    // something dropping history can fix, and leaving no undo at all would be worse.
+    QCOMPARE(state.m_undoStack.count(), 1);
+    QCOMPARE(state.undoIndex(), 1);
+
+    // Every edit still landed, and the step that was kept is the newest one.
+    QCOMPARE(state.bookmarks().size(), 12);
+    state.undo();
+    QCOMPARE(state.bookmarks().size(), 11);
+    QVERIFY(!state.undoAvailable());
+
+    // Back under the budget, steps accumulate again up to the step limit.
+    AppController::s_undoHistoryBudgetBytes = budget;
+    for (int i = 0; i < 5; ++i)
+        state.addBookmark(100.0 + i, QStringLiteral("More %1").arg(i));
     QCoreApplication::processEvents();
     QCOMPARE(state.m_undoStack.count(), 5);
 }
@@ -2523,7 +3140,9 @@ void EditorStateTest::recoverySnapshotSkipsAnUnchangedProject()
     // Nothing changed since: no rewrite. (The file is removed behind its back to see that.)
     QVERIFY(QFile::remove(recovery));
     state.projectFile()->flushRecoverySnapshot();
-    QTest::qWait(200);
+    // A rewrite would be queued synchronously by the flush.
+    QVERIFY(!state.projectFile()->m_recoveryPromotePending);
+    QVERIFY(!state.projectFile()->m_recoveryWrite.isRunning());
     QVERIFY(!QFileInfo::exists(recovery));
 
     // An edit, or an undo, is a change again.
@@ -2579,12 +3198,45 @@ void EditorStateTest::legacyPlainRecoveryFileStillRestores()
 
     AppController reopened(&library);
     QVERIFY(reopened.projectFile()->recoveryAvailable());
-    QCOMPARE(reopened.projectFile()->recoveryInfo().value(QStringLiteral("projectName")).toString(),
+    QCOMPARE(reopened.projectFile()->recoveryInfo().projectName,
              QStringLiteral("Legacy"));
     reopened.projectFile()->restoreAutosave();
     QTRY_VERIFY(!reopened.projectFile()->projectLoadPending());
     QCOMPARE(reopened.bookmarks().size(), 5);
     QCOMPARE(reopened.m_undoStack.count(), 5);
+}
+
+void EditorStateTest::bookmarkCreationRequestsInlineName()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    state.addTextClip(QStringLiteral("Pad"), 0.0);
+    state.setClipDuration(0, 0, 10.0);
+    QSignalSpy edits(&state, &AppController::bookmarkNameEditRequested);
+    state.setPlayheadSeconds(2.0);
+    state.toggleBookmarkAtPlayhead();
+    QCOMPARE(edits.count(), 1);
+    QCOMPARE(edits.at(0).at(0).toInt(), 0);
+    QCOMPARE(state.project()->bookmarks().at(0).label, QStringLiteral("Bookmark 1"));
+    state.updateBookmark(0, 2.0, QStringLiteral("intro"));
+    const auto restored = drift::Project::fromJson(state.project()->toJson());
+    QVERIFY2(restored.has_value(), restored ? "" : qPrintable(restored.error()));
+    QCOMPARE(restored->bookmarks().at(0).label, QStringLiteral("intro"));
+    QCOMPARE(restored->bookmarks().at(0).timeUs, drift::secondsToUs(2.0));
+    state.setPlayheadSeconds(4.0);
+    state.toggleBookmarkAtPlayhead();
+    QCOMPARE(edits.count(), 2);
+    QCOMPARE(edits.at(1).at(0).toInt(), 1);
+    QCOMPARE(state.project()->bookmarks().at(1).label, QStringLiteral("Bookmark 2"));
+    state.undo();
+    QCOMPARE(state.project()->bookmarks().size(), 1);
+    QCOMPARE(state.project()->bookmarks().at(0).label, QStringLiteral("intro"));
+    state.redo();
+    QCOMPARE(state.project()->bookmarks().size(), 2);
+    state.updateBookmark(1, 4.0, QStringLiteral("Bookmark 3"));
+    state.setPlayheadSeconds(6.0);
+    state.toggleBookmarkAtPlayhead();
+    QCOMPARE(state.project()->bookmarks().at(2).label, QStringLiteral("Bookmark 4"));
 }
 
 void EditorStateTest::bookmarkNavigationAndToggle()
@@ -2615,7 +3267,7 @@ void EditorStateTest::bookmarkNavigationAndToggle()
     QCOMPARE(state.playheadSeconds(), 5.0);
 
     state.updateBookmark(1, 3.0, QStringLiteral("Bridge"));
-    QCOMPARE(state.bookmarks().at(1).toMap().value(QStringLiteral("label")).toString(),
+    QCOMPARE(state.bookmarks().at(1).label,
              QStringLiteral("Bridge"));
 
     // Toggle at an existing mark removes it; toggle elsewhere adds one.
@@ -2632,10 +3284,10 @@ void EditorStateTest::bookmarkNavigationAndToggle()
     state.setPlayheadSeconds(4.1);
     state.toggleBookmarkAtPlayhead();
     QCOMPARE(state.bookmarks().size(), 4);
-    QCOMPARE(state.bookmarks().at(2).toMap().value(QStringLiteral("seconds")).toDouble(), 4.0);
+    QCOMPARE(state.bookmarks().at(2).seconds(), 4.0);
     // Timeline storage uses integer microseconds, which can truncate a sub-microsecond
     // fraction when converting a decimal playhead position.
-    QVERIFY(qAbs(state.bookmarks().at(3).toMap().value(QStringLiteral("seconds")).toDouble()
+    QVERIFY(qAbs(state.bookmarks().at(3).seconds()
                  - 4.1) < 0.000002);
 
     // Toggling an existing mark still removes that exact frame's bookmark.
@@ -2704,9 +3356,9 @@ void EditorStateTest::arrowKeysJogAndJumpThePlayhead()
     QCOMPARE(state.shortcutFor(QStringLiteral("jumpBackFar")), QStringLiteral("Ctrl+Left"));
     QCOMPARE(state.shortcutFor(QStringLiteral("jumpForwardFar")), QStringLiteral("Ctrl+Right"));
     QCOMPARE(state.shortcutFor(QStringLiteral("search")), QStringLiteral("Ctrl+K"));
-    const QVariantList actions = state.actions();
-    QVERIFY(std::any_of(actions.cbegin(), actions.cend(), [](const QVariant &action) {
-        return action.toMap().value(QStringLiteral("id")).toString() == QLatin1String("search");
+    const QList<drift::KeymapAction> actions = state.actions();
+    QVERIFY(std::any_of(actions.cbegin(), actions.cend(), [](const drift::KeymapAction &action) {
+        return action.id == QLatin1String("search");
     }));
 
     // What Main.qml's editor FocusScope does with an unaccepted arrow.
@@ -2901,17 +3553,16 @@ void EditorStateTest::keymapSupportsSeveralBindingsPerAction()
     AssetLibrary library;
     AppController state(&library);
     QVERIFY(state.keymap()->addBinding(QStringLiteral("playPause"), QStringLiteral("F9")).isEmpty());
-    for (const QVariant &entry : state.actions()) {
-        const QVariantMap map = entry.toMap();
-        if (map.value(QStringLiteral("id")).toString() != QLatin1String("playPause"))
+    for (const drift::KeymapAction &action : state.actions()) {
+        if (action.id != QLatin1String("playPause"))
             continue;
-        QStringList shortcuts = map.value(QStringLiteral("shortcuts")).toStringList();
+        QStringList shortcuts = action.shortcuts;
         shortcuts.removeIf([](const QString &chord) { return chord.startsWith(QLatin1String("Pad+")); });
         QCOMPARE(shortcuts, (QStringList{QStringLiteral("Space"), QStringLiteral("F9")}));
-        QCOMPARE(map.value(QStringLiteral("shortcut")).toString(), QStringLiteral("Space"));
-        QCOMPARE(map.value(QStringLiteral("category")).toString(), QStringLiteral("playback"));
-        QCOMPARE(map.value(QStringLiteral("scope")).toString(), QStringLiteral("global"));
-        QVERIFY(map.value(QStringLiteral("modified")).toBool());
+        QCOMPARE(action.shortcut, QStringLiteral("Space"));
+        QCOMPARE(action.category, QStringLiteral("playback"));
+        QCOMPARE(action.scope, QStringLiteral("global"));
+        QVERIFY(action.modified);
     }
     QCOMPARE(state.shortcutFor(QStringLiteral("playPause")), QStringLiteral("Space"));
     state.resetShortcuts();
@@ -3591,6 +4242,52 @@ void EditorStateTest::workAreaMarkClearAndUndo()
     QVERIFY(state.workAreaActive());
 }
 
+void EditorStateTest::setWorkAreaIsOneUndoStep()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    state.addTextClip(QStringLiteral("Pad"), 0.0);
+    state.setClipDuration(0, 0, 10.0);
+
+    state.setWorkArea(6.0, 2.0);
+    QVERIFY(state.workAreaActive());
+    QCOMPARE(state.workAreaInSeconds(), 2.0);
+    QCOMPARE(state.workAreaOutSeconds(), 6.0);
+
+    state.setWorkArea(3.0, 7.0);
+    QCOMPARE(state.workAreaInSeconds(), 3.0);
+    QCOMPARE(state.workAreaOutSeconds(), 7.0);
+    state.undo();
+    QCOMPARE(state.workAreaInSeconds(), 2.0);
+    QCOMPARE(state.workAreaOutSeconds(), 6.0);
+    state.undo();
+    QVERIFY(!state.workAreaActive());
+
+    state.redo();
+    state.setWorkArea(4.0, 4.0);
+    QCOMPARE(state.workAreaInSeconds(), 2.0);
+    QCOMPARE(state.workAreaOutSeconds(), 6.0);
+}
+
+void EditorStateTest::playheadSnapsToWorkAreaWithoutSnappingToItself()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    state.setSnapEnabled(true);
+    state.addTextClip(QStringLiteral("Pad"), 0.0);
+    state.setClipDuration(0, 0, 10.0);
+    state.setWorkArea(4.0, 8.0);
+
+    // A live scrub has already written the raw pointer time into the controller. Generic snapping
+    // therefore sees the playhead itself at distance zero; playhead snapping must omit only that
+    // moving target and still land on either work-area endpoint.
+    state.setPlayheadSeconds(4.1);
+    QCOMPARE(state.snapTime(4.1), 4.1);
+    QCOMPARE(state.snapPlayheadTime(4.1), 4.0);
+    state.setPlayheadSeconds(7.9);
+    QCOMPARE(state.snapPlayheadTime(7.9), 8.0);
+}
+
 void EditorStateTest::bookmarkSnapTarget()
 {
     AssetLibrary library;
@@ -3606,13 +4303,13 @@ void EditorStateTest::renameClipAndAsset()
     AssetLibrary library;
     AppController state(&library);
     state.addTextClip(QStringLiteral("Hello"), 0.0);
-    QCOMPARE(state.clipAt(0, 0).value(QStringLiteral("name")).toString(), QStringLiteral("Hello"));
+    QCOMPARE(state.clipAt(0, 0).name, QStringLiteral("Hello"));
 
     state.setClipName(0, 0, QStringLiteral("Intro title"));
-    QCOMPARE(state.clipAt(0, 0).value(QStringLiteral("name")).toString(), QStringLiteral("Intro title"));
+    QCOMPARE(state.clipAt(0, 0).name, QStringLiteral("Intro title"));
     QVERIFY(state.undoAvailable());
     state.undo();
-    QCOMPARE(state.clipAt(0, 0).value(QStringLiteral("name")).toString(), QStringLiteral("Hello"));
+    QCOMPARE(state.clipAt(0, 0).name, QStringLiteral("Hello"));
 
     // Asset rename is independent of clip names that were copied at add time.
     // Seed a bin row through the project table the library is bound to.
@@ -3627,9 +4324,9 @@ void EditorStateTest::renameClipAndAsset()
     QCOMPARE(library.count(), 1);
 
     QVERIFY(state.renameAsset(0, QStringLiteral("A-roll")));
-    QCOMPARE(library.assetAt(0).value(QStringLiteral("name")).toString(), QStringLiteral("A-roll"));
+    QCOMPARE(library.assetAt(0).name, QStringLiteral("A-roll"));
     // Existing timeline text clip is untouched.
-    QCOMPARE(state.clipAt(0, 0).value(QStringLiteral("name")).toString(), QStringLiteral("Hello"));
+    QCOMPARE(state.clipAt(0, 0).name, QStringLiteral("Hello"));
 }
 
 void EditorStateTest::createRenameAndDeleteBinFolder()
@@ -3640,11 +4337,11 @@ void EditorStateTest::createRenameAndDeleteBinFolder()
     const QString id = state.bin()->createFolder(QStringLiteral("B-Roll"), QString());
     QVERIFY(!id.isEmpty());
     QCOMPARE(state.bin()->folderModel()->count(), 1);
-    QCOMPARE(state.bin()->folderModel()->folderById(id).value(QStringLiteral("name")).toString(),
+    QCOMPARE(state.bin()->folderModel()->folderById(id).name,
              QStringLiteral("B-Roll"));
 
     QVERIFY(state.bin()->renameFolder(id, QStringLiteral("A-Roll")));
-    QCOMPARE(state.bin()->folderModel()->folderById(id).value(QStringLiteral("name")).toString(),
+    QCOMPARE(state.bin()->folderModel()->folderById(id).name,
              QStringLiteral("A-Roll"));
 
     QVERIFY(state.bin()->deleteFolder(id));
@@ -3654,7 +4351,7 @@ void EditorStateTest::createRenameAndDeleteBinFolder()
     state.undo();
     QCOMPARE(state.bin()->folderModel()->count(), 1);
     state.undo();
-    QCOMPARE(state.bin()->folderModel()->folderById(id).value(QStringLiteral("name")).toString(),
+    QCOMPARE(state.bin()->folderModel()->folderById(id).name,
              QStringLiteral("B-Roll"));
     state.undo();
     QCOMPARE(state.bin()->folderModel()->count(), 0);
@@ -3683,7 +4380,7 @@ void EditorStateTest::undoingBinFolderRenameEmitsDataChanged()
             sawNameRole = true;
     }
     QVERIFY(sawNameRole);
-    QCOMPARE(state.bin()->folderModel()->folderById(id).value(QStringLiteral("name")).toString(),
+    QCOMPARE(state.bin()->folderModel()->folderById(id).name,
              QStringLiteral("B-Roll"));
 }
 
@@ -3707,7 +4404,7 @@ void EditorStateTest::importIntoDeletedFolderFallsBackToRoot()
     QCOMPARE(ids.size(), 1);
     const int index = library.indexOfId(ids.first());
     QVERIFY(index >= 0);
-    QCOMPARE(library.assetAt(index).value(QStringLiteral("folderId")).toString(), QString());
+    QCOMPARE(library.assetAt(index).folderId, QString());
 
     // The probe this kicked off runs on a QtConcurrent worker thread that captures `library` by
     // raw pointer. Qt's queued-connection context-object safety only protects the case where the
@@ -3734,13 +4431,12 @@ void EditorStateTest::importImageSequenceAsVideoAsset()
         urls.append(QUrl::fromLocalFile(file));
     }
 
-    const QVariantList found = library.detectImageSequences(urls);
+    const QList<drift::ImageSequenceView> found = library.detectImageSequences(urls);
     QCOMPARE(found.size(), 1);
-    const QVariantMap seq = found.first().toMap();
-    QCOMPARE(seq.value(QStringLiteral("consumedUrls")).value<QList<QUrl>>(), urls);
+    const drift::ImageSequenceView &seq = found.first();
+    QCOMPARE(seq.consumedUrls, urls);
 
-    const QString path = library.imageSequenceImportPath(seq.value(QStringLiteral("pattern")).toString(),
-                                                         seq.value(QStringLiteral("start")).toInt(), 10.0);
+    const QString path = library.imageSequenceImportPath(seq.pattern, seq.start, 10.0);
     QSignalSpy finished(&library, &AssetLibrary::importFinished);
     QVERIFY(library.importUrlsAsync({}, {path}));
     QVERIFY(finished.wait(5000));
@@ -3750,10 +4446,10 @@ void EditorStateTest::importImageSequenceAsVideoAsset()
     const QString id = library.assetIdAt(0);
     QTRY_VERIFY_WITH_TIMEOUT(!library.isImportPending(id), 10000);
     QCOMPARE(library.count(), 1);
-    const QVariantMap asset = library.assetAt(0);
-    QCOMPARE(asset.value(QStringLiteral("name")).toString(), QStringLiteral("f_[0001-0005].png"));
-    QCOMPARE(asset.value(QStringLiteral("kind")).toString(), QStringLiteral("video"));
-    QCOMPARE(asset.value(QStringLiteral("durationSeconds")).toDouble(), 0.5);
+    const drift::AssetView asset = library.assetAt(0);
+    QCOMPARE(asset.name, QStringLiteral("f_[0001-0005].png"));
+    QCOMPARE(asset.kind, QStringLiteral("video"));
+    QCOMPARE(asset.durationSeconds, 0.5);
 }
 
 void EditorStateTest::importUnreadableUrlReportsFailed()
@@ -3815,10 +4511,10 @@ void EditorStateTest::importFolderMirrorsDirectoryTree()
 
     const QString rootFolderId = [&] {
         for (int i = 0; i < state.bin()->folderModel()->count(); ++i) {
-            const QVariantMap folder = state.bin()->folderModel()->folderAt(i);
-            if (folder.value(QStringLiteral("name")).toString() == root.dirName()
-                && folder.value(QStringLiteral("parentId")).toString().isEmpty())
-                return folder.value(QStringLiteral("id")).toString();
+            const drift::BinFolder folder = state.bin()->folderModel()->folderAt(i);
+            if (folder.name == root.dirName()
+                && folder.parentId.isEmpty())
+                return folder.id;
         }
         return QString();
     }();
@@ -3826,10 +4522,10 @@ void EditorStateTest::importFolderMirrorsDirectoryTree()
 
     auto folderNamed = [&](const QString &name, const QString &parentId) {
         for (int i = 0; i < state.bin()->folderModel()->count(); ++i) {
-            const QVariantMap folder = state.bin()->folderModel()->folderAt(i);
-            if (folder.value(QStringLiteral("name")).toString() == name
-                && folder.value(QStringLiteral("parentId")).toString() == parentId)
-                return folder.value(QStringLiteral("id")).toString();
+            const drift::BinFolder folder = state.bin()->folderModel()->folderAt(i);
+            if (folder.name == name
+                && folder.parentId == parentId)
+                return folder.id;
         }
         return QString();
     };
@@ -3841,9 +4537,9 @@ void EditorStateTest::importFolderMirrorsDirectoryTree()
 
     auto folderIdOfAsset = [&](const QString &fileName) {
         for (int i = 0; i < library.count(); ++i) {
-            const QVariantMap asset = library.assetAt(i);
-            if (QFileInfo(asset.value(QStringLiteral("path")).toString()).fileName() == fileName)
-                return asset.value(QStringLiteral("folderId")).toString();
+            const drift::AssetView asset = library.assetAt(i);
+            if (QFileInfo(asset.path).fileName() == fileName)
+                return asset.folderId;
         }
         return QString(QStringLiteral("<not found>"));
     };
@@ -3889,7 +4585,7 @@ void EditorStateTest::importFolderMovesAlreadyImportedMediaIntoMirroredFolder()
     const QStringList preexistingIds = library.importLocalPaths({filePath});
     QCOMPARE(preexistingIds.size(), 1);
     const QString assetId = preexistingIds.first();
-    QCOMPARE(library.assetAt(library.indexOfId(assetId)).value(QStringLiteral("folderId")).toString(),
+    QCOMPARE(library.assetAt(library.indexOfId(assetId)).folderId,
              QString());
 
     QSignalSpy finished(state.bin(), &MediaBinController::folderImportFinished);
@@ -3902,12 +4598,12 @@ void EditorStateTest::importFolderMovesAlreadyImportedMediaIntoMirroredFolder()
     // above claims it was imported.
     QString subAId;
     for (int i = 0; i < state.bin()->folderModel()->count(); ++i) {
-        const QVariantMap folder = state.bin()->folderModel()->folderAt(i);
-        if (folder.value(QStringLiteral("name")).toString() == QStringLiteral("SubA"))
-            subAId = folder.value(QStringLiteral("id")).toString();
+        const drift::BinFolder folder = state.bin()->folderModel()->folderAt(i);
+        if (folder.name == QStringLiteral("SubA"))
+            subAId = folder.id;
     }
     QVERIFY(!subAId.isEmpty());
-    QCOMPARE(library.assetAt(library.indexOfId(assetId)).value(QStringLiteral("folderId")).toString(),
+    QCOMPARE(library.assetAt(library.indexOfId(assetId)).folderId,
              subAId);
 
     QTRY_VERIFY_WITH_TIMEOUT(!library.isImportPending(assetId), 5000);
@@ -3998,10 +4694,10 @@ void EditorStateTest::moveAssetToFolderAndUndo()
 
     const QString folderId = state.bin()->createFolder(QStringLiteral("B-Roll"), QString());
     QVERIFY(state.bin()->moveAssetToFolder(0, folderId));
-    QCOMPARE(library.assetAt(0).value(QStringLiteral("folderId")).toString(), folderId);
+    QCOMPARE(library.assetAt(0).folderId, folderId);
 
     state.undo();
-    QCOMPARE(library.assetAt(0).value(QStringLiteral("folderId")).toString(), QString());
+    QCOMPARE(library.assetAt(0).folderId, QString());
 }
 
 void EditorStateTest::moveBinFolderReparentsAndUndo()
@@ -4015,14 +4711,14 @@ void EditorStateTest::moveBinFolderReparentsAndUndo()
 
     // Reparent "Day 1" (and everything under it) into "Interviews".
     QVERIFY(state.bin()->moveFolder(day1Id, interviewsId));
-    QCOMPARE(state.bin()->folderModel()->folderById(day1Id).value(QStringLiteral("parentId")).toString(),
+    QCOMPARE(state.bin()->folderModel()->folderById(day1Id).parentId,
              interviewsId);
     // The child folder never had its own parentId touched — it moved along for free.
-    QCOMPARE(state.bin()->folderModel()->folderById(clipId).value(QStringLiteral("parentId")).toString(),
+    QCOMPARE(state.bin()->folderModel()->folderById(clipId).parentId,
              day1Id);
 
     state.undo();
-    QCOMPARE(state.bin()->folderModel()->folderById(day1Id).value(QStringLiteral("parentId")).toString(),
+    QCOMPARE(state.bin()->folderModel()->folderById(day1Id).parentId,
              QString());
 }
 
@@ -4040,7 +4736,7 @@ void EditorStateTest::moveBinFolderRefusesCycle()
     QVERIFY(!state.bin()->moveFolder(parentId, parentId));
     QVERIFY(!state.bin()->moveFolder(parentId, childId));
     QVERIFY(!state.bin()->moveFolder(parentId, grandchildId));
-    QCOMPARE(state.bin()->folderModel()->folderById(parentId).value(QStringLiteral("parentId")).toString(),
+    QCOMPARE(state.bin()->folderModel()->folderById(parentId).parentId,
              QString());
 
     // Already there is refused too — not a cycle, just not an actual move.
@@ -4058,7 +4754,7 @@ void EditorStateTest::moveBinFolderRefusesNonexistentParent()
     // anything) must not be assigned as-is — that would silently detach the folder and
     // everything under it from the root hierarchy instead of failing loudly.
     QVERIFY(!state.bin()->moveFolder(folderId, QStringLiteral("no-such-folder")));
-    QCOMPARE(state.bin()->folderModel()->folderById(folderId).value(QStringLiteral("parentId")).toString(),
+    QCOMPARE(state.bin()->folderModel()->folderById(folderId).parentId,
              QString());
 }
 
@@ -4082,11 +4778,11 @@ void EditorStateTest::deleteBinFolderMovesChildrenAndUndo()
 
     QVERIFY(state.bin()->deleteFolder(childId));
     QCOMPARE(state.bin()->folderModel()->count(), 1);
-    QCOMPARE(library.assetAt(0).value(QStringLiteral("folderId")).toString(), parentId);
+    QCOMPARE(library.assetAt(0).folderId, parentId);
 
     state.undo();
     QCOMPARE(state.bin()->folderModel()->count(), 2);
-    QCOMPARE(library.assetAt(0).value(QStringLiteral("folderId")).toString(), childId);
+    QCOMPARE(library.assetAt(0).folderId, childId);
 }
 
 void EditorStateTest::removeAssetsIsOneUndoStep()
@@ -4111,7 +4807,7 @@ void EditorStateTest::removeAssetsIsOneUndoStep()
     const int removed = state.removeAssets({QStringLiteral("asset-2"), QStringLiteral("asset-0")});
     QCOMPARE(removed, 2);
     QCOMPARE(library.count(), 1);
-    QCOMPARE(library.assetAt(0).value(QStringLiteral("id")).toString(), QStringLiteral("asset-1"));
+    QCOMPARE(library.assetAt(0).id, QStringLiteral("asset-1"));
 
     // One undo step restores both, not one step per asset.
     state.undo();
@@ -4141,7 +4837,7 @@ void EditorStateTest::removeAssetsRefusesBatchWithInUseAsset()
     clip.type = drift::ClipType::Video;
     clip.timelineStart = 0;
     clip.timelineDuration = drift::secondsToUs(2.0);
-    drift::Track track{.type = drift::TrackType::Video};
+    drift::Track track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
     track.clips.append(clip);
     project.tracks().append(track);
     library.syncToProject();
@@ -4239,12 +4935,12 @@ void EditorStateTest::moveAssetsToFolderIsOneUndoStep()
     const int moved = state.bin()->moveAssetsToFolder(
         {QStringLiteral("asset-0"), QStringLiteral("asset-1")}, folderId);
     QCOMPARE(moved, 2);
-    QCOMPARE(library.assetAt(0).value(QStringLiteral("folderId")).toString(), folderId);
-    QCOMPARE(library.assetAt(1).value(QStringLiteral("folderId")).toString(), folderId);
+    QCOMPARE(library.assetAt(0).folderId, folderId);
+    QCOMPARE(library.assetAt(1).folderId, folderId);
 
     state.undo();
-    QCOMPARE(library.assetAt(0).value(QStringLiteral("folderId")).toString(), QString());
-    QCOMPARE(library.assetAt(1).value(QStringLiteral("folderId")).toString(), QString());
+    QCOMPARE(library.assetAt(0).folderId, QString());
+    QCOMPARE(library.assetAt(1).folderId, QString());
 }
 
 void EditorStateTest::addClipsFromAssetsPlacesThemSequentially()
@@ -4307,24 +5003,24 @@ void EditorStateTest::moveTrackReordersAndRemapsSelection()
     state.addTextClip(QStringLiteral("Top"), 0.0);
     // addTextClip prepends a text track above the default video track.
     QCOMPARE(state.tracks().size(), 2);
-    QCOMPARE(state.tracks().at(0).toMap().value(QStringLiteral("type")).toString(),
+    QCOMPARE(state.tracks().at(0).type,
              QStringLiteral("text"));
-    QCOMPARE(state.tracks().at(1).toMap().value(QStringLiteral("type")).toString(),
+    QCOMPARE(state.tracks().at(1).type,
              QStringLiteral("video"));
     QCOMPARE(state.selectedTrack(), 0);
 
     state.moveTrack(0, 1);
-    QCOMPARE(state.tracks().at(0).toMap().value(QStringLiteral("type")).toString(),
+    QCOMPARE(state.tracks().at(0).type,
              QStringLiteral("video"));
-    QCOMPARE(state.tracks().at(1).toMap().value(QStringLiteral("type")).toString(),
+    QCOMPARE(state.tracks().at(1).type,
              QStringLiteral("text"));
     QCOMPARE(state.selectedTrack(), 1);
 
     QVERIFY(state.undoAvailable());
     state.undo();
-    QCOMPARE(state.tracks().at(0).toMap().value(QStringLiteral("type")).toString(),
+    QCOMPARE(state.tracks().at(0).type,
              QStringLiteral("text"));
-    QCOMPARE(state.tracks().at(1).toMap().value(QStringLiteral("type")).toString(),
+    QCOMPARE(state.tracks().at(1).type,
              QStringLiteral("video"));
 }
 
@@ -4336,15 +5032,15 @@ void EditorStateTest::addTrackInsertsEmptyTrackByType()
 
     state.addTrack(QStringLiteral("audio"));
     QCOMPARE(state.tracks().size(), 2);
-    QCOMPARE(state.tracks().at(0).toMap().value(QStringLiteral("type")).toString(),
+    QCOMPARE(state.tracks().at(0).type,
              QStringLiteral("audio"));
-    QCOMPARE(state.tracks().at(0).toMap().value(QStringLiteral("clips")).toList().size(), 0);
+    QCOMPARE(state.tracks().at(0).clips.size(), 0);
 
     state.addTrack(QStringLiteral("video"));
     QCOMPARE(state.tracks().size(), 3);
-    QCOMPARE(state.tracks().at(0).toMap().value(QStringLiteral("type")).toString(),
+    QCOMPARE(state.tracks().at(0).type,
              QStringLiteral("video"));
-    QCOMPARE(state.tracks().at(1).toMap().value(QStringLiteral("type")).toString(),
+    QCOMPARE(state.tracks().at(1).type,
              QStringLiteral("audio"));
 
     state.addTrack(QStringLiteral("not-a-type"));
@@ -4362,15 +5058,15 @@ void EditorStateTest::renameTrackAndUndo()
     QCOMPARE(state.tracks().size(), 1);
 
     // No custom name yet.
-    QCOMPARE(state.tracks().at(0).toMap().value(QStringLiteral("name")).toString(), QString());
+    QCOMPARE(state.tracks().at(0).name, QString());
 
     QVERIFY(state.renameTrack(0, QStringLiteral("Dialogue")));
-    QCOMPARE(state.tracks().at(0).toMap().value(QStringLiteral("name")).toString(),
+    QCOMPARE(state.tracks().at(0).name,
              QStringLiteral("Dialogue"));
 
-    QString error;
-    const drift::Project reloaded = drift::Project::fromJson(state.project()->toJson(), &error);
-    QVERIFY(error.isEmpty());
+    const auto reloadedParsed = drift::Project::fromJson(state.project()->toJson());
+    QVERIFY2(reloadedParsed.has_value(), reloadedParsed ? "" : qPrintable(reloadedParsed.error()));
+    const drift::Project reloaded = *reloadedParsed;
     QCOMPARE(reloaded.tracks().at(0).name, QStringLiteral("Dialogue"));
 
     // Unchanged and out-of-range are both refused, not pushed as no-op undo steps.
@@ -4380,13 +5076,13 @@ void EditorStateTest::renameTrackAndUndo()
     // Empty clears the custom name back to the type+position fallback, rather than being
     // refused the way an empty asset name is.
     QVERIFY(state.renameTrack(0, QStringLiteral("  ")));
-    QCOMPARE(state.tracks().at(0).toMap().value(QStringLiteral("name")).toString(), QString());
+    QCOMPARE(state.tracks().at(0).name, QString());
 
     state.undo();
-    QCOMPARE(state.tracks().at(0).toMap().value(QStringLiteral("name")).toString(),
+    QCOMPARE(state.tracks().at(0).name,
              QStringLiteral("Dialogue"));
     state.undo();
-    QCOMPARE(state.tracks().at(0).toMap().value(QStringLiteral("name")).toString(), QString());
+    QCOMPARE(state.tracks().at(0).name, QString());
 }
 
 // Packaging embeds the derived artifacts and repoints the project at the extraction directory, so
@@ -4406,37 +5102,46 @@ void EditorStateTest::packagedProjectCarriesDerivedArtifacts()
         matte.write(QByteArray(1024, '\x7f'));
     }
 
-    AssetLibrary library;
-    AppController state(&library);
-    state.addTextClip(QStringLiteral("Masked"), 0.0);
-    state.projectFile()->setProjectMetadata(QStringLiteral("Packaged"), QStringLiteral("Ada"),
-                             QStringLiteral("With a matte"));
-
-    // No QML-facing setter carries a media path; the segmentation job pins it directly.
-    drift::setLinkedMask(*state.project(), 0, 0, drift::fullFrameMediaMask(mattePath));
-
     QTemporaryDir out;
     QVERIFY(out.isValid());
     const QString bundlePath = out.filePath(QStringLiteral("packaged.drift"));
 
-    QSignalSpy finished(state.projectFile(), &ProjectFileController::packageFinished);
-    state.projectFile()->packageProject(QUrl::fromLocalFile(bundlePath));
-    QVERIFY(finished.wait(30000));
-    QVERIFY2(finished.first().at(0).toBool(), qPrintable(finished.first().at(1).toString()));
+    // Close the packaging session and drop any decoder worker for mattePath before sweeping the
+    // file: addTextClip schedules a preview composite on the background compositor thread, which
+    // probes matte.mp4 while the event loop waits for packageFinished. On Windows an open FFmpeg
+    // handle blocks QFile::remove() with ERROR_SHARING_VIOLATION until the worker exits.
+    {
+        AssetLibrary library;
+        AppController state(&library);
+        state.addTextClip(QStringLiteral("Masked"), 0.0);
+        state.projectFile()->setProjectMetadata(QStringLiteral("Packaged"), QStringLiteral("Ada"),
+                                 QStringLiteral("With a matte"));
+
+        // No QML-facing setter carries a media path; the segmentation job pins it directly.
+        drift::setLinkedMask(*state.project(), 0, 0, drift::fullFrameMediaMask(mattePath));
+
+        QSignalSpy finished(state.projectFile(), &ProjectFileController::packageFinished);
+        state.projectFile()->packageProject(QUrl::fromLocalFile(bundlePath));
+        QVERIFY(finished.wait(30000));
+        QVERIFY2(finished.first().at(0).toBool(), qPrintable(finished.first().at(1).toString()));
+    }
+    ClipReaderPool::instance().releasePath(mattePath);
 
     // The matte's own cache is gone, exactly as a sweep would leave it.
-    QVERIFY(QFile::remove(mattePath));
+    QFile matteFile(mattePath);
+    QVERIFY2(matteFile.remove(), qPrintable(matteFile.errorString()));
 
-    state.projectFile()->newProject();
+    AssetLibrary library;
+    AppController state(&library);
     state.projectFile()->loadProject(QUrl::fromLocalFile(bundlePath));
     // Opening a bundle extracts its media on a worker thread and only applies the project
     // document once that finishes, so the timeline below is still the empty new project until
     // the load reports in.
     QTRY_COMPARE_WITH_TIMEOUT(state.lastMessage(), QStringLiteral("Project loaded"), 30000);
 
-    QCOMPARE(state.projectFile()->projectMetadata().value(QStringLiteral("title")).toString(),
+    QCOMPARE(state.projectFile()->projectMetadata().title,
              QStringLiteral("Packaged"));
-    QCOMPARE(state.projectFile()->projectMetadata().value(QStringLiteral("author")).toString(),
+    QCOMPARE(state.projectFile()->projectMetadata().author,
              QStringLiteral("Ada"));
 
     const QList<drift::LaneMask> masks = drift::laneMasksAt(*state.project(), 0, 0, state.project()->tracks().at(0).clips.at(0).id);
@@ -4469,7 +5174,7 @@ void EditorStateTest::projectPersistenceRoundTrip()
 
     QVERIFY(state.durationSeconds() > 0.0);
     QCOMPARE(state.tracks().size(), 2);
-    QCOMPARE(state.tracks().at(0).toMap().value(QStringLiteral("type")).toString(),
+    QCOMPARE(state.tracks().at(0).type,
              QStringLiteral("text"));
     QVERIFY(state.trackMuted(0));
     QCOMPARE(state.bookmarks().size(), 1);
@@ -4507,7 +5212,7 @@ void EditorStateTest::saveProjectAsDuplicatesProject()
     QVERIFY(state.project()->id() != originalId);
     // Title follows the file name, so the header stops naming the project it came from.
     QCOMPARE(state.projectFile()->projectName(), QStringLiteral("wedding-short"));
-    QCOMPARE(state.projectFile()->projectMetadata().value(QStringLiteral("author")).toString(),
+    QCOMPARE(state.projectFile()->projectMetadata().author,
              QStringLiteral("Ada"));
 
     // The whole point: the file it was copied from is byte-for-byte what it was.
@@ -4573,9 +5278,9 @@ void EditorStateTest::projectJsonExportImportRoundTrip()
     state.projectFile()->loadProjectJson(QUrl::fromLocalFile(jsonPath));
     QTRY_VERIFY(!state.projectFile()->projectLoadPending());
     QCOMPARE(state.lastMessage(), QStringLiteral("Project JSON loaded"));
-    QCOMPARE(state.projectFile()->projectMetadata().value(QStringLiteral("title")).toString(),
+    QCOMPARE(state.projectFile()->projectMetadata().title,
              QStringLiteral("FromJson"));
-    QCOMPARE(state.projectFile()->projectMetadata().value(QStringLiteral("author")).toString(),
+    QCOMPARE(state.projectFile()->projectMetadata().author,
              QStringLiteral("Ada"));
     QCOMPARE(state.tracks().size(), 2);
     QVERIFY(state.trackMuted(0));
@@ -4590,7 +5295,7 @@ void EditorStateTest::projectJsonExportImportRoundTrip()
     state.projectFile()->loadProject(QUrl::fromLocalFile(jsonPath));
     QTRY_VERIFY(!state.projectFile()->projectLoadPending());
     QCOMPARE(state.lastMessage(), QStringLiteral("Project JSON loaded"));
-    QCOMPARE(state.projectFile()->projectMetadata().value(QStringLiteral("title")).toString(),
+    QCOMPARE(state.projectFile()->projectMetadata().title,
              QStringLiteral("FromJson"));
     QVERIFY(state.projectFile()->currentProjectPath().isEmpty());
     QVERIFY(state.projectFile()->hasUnsavedChanges());
@@ -4619,9 +5324,9 @@ void EditorStateTest::guidesTravelWithProject()
     QCOMPARE(state.guideItems().size(), 6);
 
     state.setGuideSetActive(QStringLiteral("aspect-9x16"), true);
-    const QVariantMap snap = state.guideSnapTargets(1920, 1080);
-    const QVariantList xs = snap.value(QStringLiteral("x")).toList();
-    const QVariantList ys = snap.value(QStringLiteral("y")).toList();
+    const drift::GuideSnapTargets snap = state.guideSnapTargets(1920, 1080);
+    const QList<double> &xs = snap.x;
+    const QList<double> &ys = snap.y;
     for (double x : {640.0, 1280.0, 96.0, 1824.0, 48.0, 1872.0, 656.25, 1263.75})
         QVERIFY2(xs.contains(x), qPrintable(QString::number(x)));
     for (double y : {360.0, 720.0, 54.0, 1026.0, 0.0, 1080.0})
@@ -4635,7 +5340,8 @@ void EditorStateTest::guidesTravelWithProject()
 
     // A custom set from another machine's library rides along in the file.
     QJsonObject root = QJsonDocument::fromJson(readFile(jsonPath)).object();
-    QJsonObject guides = root.value(QStringLiteral("guides")).toObject();
+    QJsonObject session = root.value(QStringLiteral("session")).toObject();
+    QJsonObject guides = session.value(QStringLiteral("guides")).toObject();
     QCOMPARE(guides.value(QStringLiteral("active")).toArray().size(), 2);
     QVERIFY(guides.value(QStringLiteral("sets")).toArray().isEmpty());
     drift::GuideSet custom{QStringLiteral("custom-1"), QStringLiteral("Mine"), false, {}};
@@ -4645,7 +5351,8 @@ void EditorStateTest::guidesTravelWithProject()
     custom.items.append(line);
     guides.insert(QStringLiteral("active"), QJsonArray{QStringLiteral("custom-1")});
     guides.insert(QStringLiteral("sets"), QJsonArray{drift::guideSetToJson(custom)});
-    root.insert(QStringLiteral("guides"), guides);
+    session.insert(QStringLiteral("guides"), guides);
+    root.insert(QStringLiteral("session"), session);
     {
         QFile file(jsonPath);
         QVERIFY(file.open(QIODevice::WriteOnly | QIODevice::Truncate));
@@ -4656,20 +5363,21 @@ void EditorStateTest::guidesTravelWithProject()
     state.projectFile()->loadProjectJson(QUrl::fromLocalFile(jsonPath));
     QTRY_VERIFY(!state.projectFile()->projectLoadPending());
     QVERIFY(state.preview()->guidesEnabled());
-    const QVariantList items = state.guideItems();
+    const QList<drift::GuideItem> items = state.guideItems();
     QCOMPARE(items.size(), 1);
-    QCOMPARE(items.first().toMap().value(QStringLiteral("kind")).toString(), QStringLiteral("h"));
-    QCOMPARE(items.first().toMap().value(QStringLiteral("pos")).toDouble(), 0.2);
+    QCOMPARE(drift::guideKindToString(items.first().kind), QStringLiteral("h"));
+    QCOMPARE(items.first().pos, 0.2);
     QStringList active;
-    for (const QVariant &entry : state.guideSets()) {
-        if (entry.toMap().value(QStringLiteral("active")).toBool())
-            active.append(entry.toMap().value(QStringLiteral("id")).toString());
+    for (const drift::GuideSetView &entry : state.guideSets()) {
+        if (entry.active)
+            active.append(entry.id);
     }
     QCOMPARE(active, QStringList{QStringLiteral("custom-1")});
 
     // Saving again keeps the copy, since this library still does not have it.
     state.projectFile()->saveProjectJson(QUrl::fromLocalFile(jsonPath));
-    guides = QJsonDocument::fromJson(readFile(jsonPath)).object().value(QStringLiteral("guides")).toObject();
+    guides = QJsonDocument::fromJson(readFile(jsonPath)).object().value(QStringLiteral("session")).toObject()
+                 .value(QStringLiteral("guides")).toObject();
     QCOMPARE(guides.value(QStringLiteral("sets")).toArray().size(), 1);
 
     // Undo leaves guide state alone.
@@ -4692,12 +5400,12 @@ void EditorStateTest::guideLibraryEditing()
     });
     QSettings().remove(QStringLiteral("preview"));
 
-    const auto findSet = [](AppController &state, const QString &id) {
-        for (const QVariant &entry : state.guideSets()) {
-            if (entry.toMap().value(QStringLiteral("id")).toString() == id)
-                return entry.toMap();
+    const auto findSet = [](AppController &state, const QString &id) -> drift::GuideSetView {
+        for (const drift::GuideSetView &entry : state.guideSets()) {
+            if (entry.id == id)
+                return entry;
         }
-        return QVariantMap();
+        return {};
     };
 
     AssetLibrary library;
@@ -4707,11 +5415,11 @@ void EditorStateTest::guideLibraryEditing()
     // Duplicating a built-in swaps the copy in, so the preview does not change.
     const QString copy = state.duplicateGuideSet(QStringLiteral("thirds"));
     QVERIFY(!copy.isEmpty());
-    QVERIFY(!findSet(state, QStringLiteral("thirds")).value(QStringLiteral("active")).toBool());
-    QVariantMap copied = findSet(state, copy);
-    QVERIFY(copied.value(QStringLiteral("active")).toBool());
-    QVERIFY(copied.value(QStringLiteral("inLibrary")).toBool());
-    QCOMPARE(copied.value(QStringLiteral("items")).toList().size(), 4);
+    QVERIFY(!findSet(state, QStringLiteral("thirds")).active);
+    drift::GuideSetView copied = findSet(state, copy);
+    QVERIFY(copied.active);
+    QVERIFY(copied.inLibrary);
+    QCOMPARE(copied.items.size(), 4);
 
     // Built-ins stay read-only.
     QVERIFY(state.addGuideItem(QStringLiteral("thirds"), QStringLiteral("v")).isEmpty());
@@ -4724,21 +5432,21 @@ void EditorStateTest::guideLibraryEditing()
     state.setGuideItemProperty(copy, item, QStringLiteral("locked"), true);
     state.renameGuideSet(copy, QStringLiteral("  Mine  "));
     copied = findSet(state, copy);
-    QCOMPARE(copied.value(QStringLiteral("name")).toString(), QStringLiteral("Mine"));
-    const QVariantMap added = copied.value(QStringLiteral("items")).toList().last().toMap();
-    QCOMPARE(added.value(QStringLiteral("aspect")).toDouble(), 0.8);
-    QCOMPARE(added.value(QStringLiteral("opacity")).toDouble(), 1.0);
-    QCOMPARE(added.value(QStringLiteral("color")).toString(), QStringLiteral("#ff0000"));
-    QVERIFY(added.value(QStringLiteral("locked")).toBool());
+    QCOMPARE(copied.name, QStringLiteral("Mine"));
+    const drift::GuideItem added = copied.items.last();
+    QCOMPARE(added.aspect(), 0.8);
+    QCOMPARE(added.opacity, 1.0);
+    QCOMPARE(added.colorName(), QStringLiteral("#ff0000"));
+    QVERIFY(added.locked);
 
     // The library outlives the controller.
     {
         AppController reopened(&library);
-        QCOMPARE(findSet(reopened, copy).value(QStringLiteral("items")).toList().size(), 5);
+        QCOMPARE(findSet(reopened, copy).items.size(), 5);
     }
 
     state.removeGuideItem(copy, item);
-    QCOMPARE(findSet(state, copy).value(QStringLiteral("items")).toList().size(), 4);
+    QCOMPARE(findSet(state, copy).items.size(), 4);
 
     // Edit mode: library sets only, shows the set, and shares the preview with crop and mask modes.
     state.preview()->setGuideEditSetId(QStringLiteral("thirds"));
@@ -4748,7 +5456,7 @@ void EditorStateTest::guideLibraryEditing()
     state.preview()->setGuideEditSetId(copy);
     QCOMPARE(state.preview()->guideEditSetId(), copy);
     QVERIFY(state.preview()->guidesEnabled());
-    QVERIFY(findSet(state, copy).value(QStringLiteral("active")).toBool());
+    QVERIFY(findSet(state, copy).active);
     state.preview()->setCanvasCropMode(true);
     QVERIFY(state.preview()->guideEditSetId().isEmpty());
     state.preview()->setGuideEditSetId(copy);
@@ -4758,12 +5466,12 @@ void EditorStateTest::guideLibraryEditing()
     state.preview()->setGuideEditSetId(copy);
 
     state.deleteGuideSet(copy);
-    QVERIFY(findSet(state, copy).isEmpty());
+    QVERIFY(findSet(state, copy).id.isEmpty());
     QVERIFY(state.preview()->guideEditSetId().isEmpty());
     QVERIFY(state.guideItems().isEmpty());
 
     const QString fresh = state.createGuideSet(QString());
-    QVERIFY(findSet(state, fresh).value(QStringLiteral("active")).toBool());
+    QVERIFY(findSet(state, fresh).active);
 }
 
 void EditorStateTest::projectJsonImportRejectsGarbageAndLeavesTimeline()
@@ -4787,7 +5495,7 @@ void EditorStateTest::projectJsonImportRejectsGarbageAndLeavesTimeline()
     QCOMPARE(state.lastMessageSeverity(), QStringLiteral("error"));
     QCOMPARE(state.lastMessage(), QStringLiteral("This file isn’t a Drift project."));
     QCOMPARE(state.tracks().size(), 2);
-    QCOMPARE(state.tracks().at(0).toMap().value(QStringLiteral("clips")).toList().size(), 1);
+    QCOMPARE(state.tracks().at(0).clips.size(), 1);
 }
 
 // Projects from before stabilized videos were bin assets kept the render on the clip as
@@ -4842,6 +5550,8 @@ void EditorStateTest::legacyStabilizedRenderBecomesBinAsset()
     track.insert(QStringLiteral("clips"), clips);
     tracks.replace(0, track);
     root.insert(QStringLiteral("tracks"), tracks);
+    // stabilizePath is a pre-v49 key, read only through the load-time migration.
+    root.insert(QStringLiteral("version"), 48);
     const QString jsonPath = dir.filePath(QStringLiteral("project.json"));
     {
         QFile file(jsonPath);
@@ -4915,12 +5625,12 @@ void EditorStateTest::sourceLabRangeCrudUndoRedo()
     QVERIFY(!early.isEmpty());
     QVERIFY(lab->addRange(4, 4).isEmpty());
     QCOMPARE(lab->ranges().size(), 2);
-    QCOMPARE(lab->ranges().at(0).toMap().value(QStringLiteral("id")).toString(), early);
+    QCOMPARE(lab->ranges().at(0).id, early);
     // Clamped to the asset's length.
-    QCOMPARE(lab->ranges().at(0).toMap().value(QStringLiteral("out")).toDouble(), 10.0);
+    QCOMPARE(lab->ranges().at(0).outSeconds(), 10.0);
 
     QVERIFY(lab->updateRange(late, 0, 2));
-    QCOMPARE(lab->ranges().at(0).toMap().value(QStringLiteral("id")).toString(), late);
+    QCOMPARE(lab->ranges().at(0).id, late);
     QVERIFY(lab->setRangeRating(late, 1));
     QVERIFY(lab->renameRange(late, QStringLiteral("hero")));
     const QModelIndex row = library.index(0, 0);
@@ -4929,10 +5639,10 @@ void EditorStateTest::sourceLabRangeCrudUndoRedo()
     QVERIFY(lab->setAssetRating(1));
     QCOMPARE(library.data(row, AssetLibrary::RatingRole).toInt(), 1);
     // The map the bin's QML filter reads agrees with the roles.
-    const QVariantMap card = library.assetAt(0);
-    QCOMPARE(card.value(QStringLiteral("rating")).toInt(), 1);
-    QCOMPARE(card.value(QStringLiteral("rangeCount")).toInt(), 2);
-    QCOMPARE(card.value(QStringLiteral("favoriteRangeCount")).toInt(), 1);
+    const drift::AssetView card = library.assetAt(0);
+    QCOMPARE(card.rating, 1);
+    QCOMPARE(card.rangeCount, 2);
+    QCOMPARE(card.favoriteRangeCount, 1);
 
     QVERIFY(lab->removeRange(early));
     QCOMPARE(lab->ranges().size(), 1);
@@ -4943,16 +5653,20 @@ void EditorStateTest::sourceLabRangeCrudUndoRedo()
     for (int i = 0; i < 5; ++i)
         state.undo();
     QCOMPARE(library.data(row, AssetLibrary::FavoriteRangeCountRole).toInt(), 0);
-    QCOMPARE(lab->ranges().at(0).toMap().value(QStringLiteral("name")).toString(), QString());
+    QCOMPARE(lab->ranges().at(0).name, QString());
 
-    QVERIFY(lab->replaceRanges({QVariantMap{{QStringLiteral("in"), 6}, {QStringLiteral("out"), 7}},
-                                QVariantMap{{QStringLiteral("in"), 1}, {QStringLiteral("out"), 2}},
-                                QVariantMap{{QStringLiteral("in"), 3}, {QStringLiteral("out"), 3}}}));
+    const auto span = [](double in, double out) {
+        drift::SourceRange range;
+        range.inUs = drift::secondsToUs(in);
+        range.outUs = drift::secondsToUs(out);
+        return range;
+    };
+    QVERIFY(lab->replaceRanges({span(6, 7), span(1, 2), span(3, 3)}));
     QCOMPARE(lab->ranges().size(), 2);
-    QCOMPARE(lab->ranges().at(0).toMap().value(QStringLiteral("in")).toDouble(), 1.0);
+    QCOMPARE(lab->ranges().at(0).inSeconds(), 1.0);
     state.undo();
     QCOMPARE(lab->ranges().size(), 2);
-    QCOMPARE(lab->ranges().at(0).toMap().value(QStringLiteral("in")).toDouble(), 1.0);
+    QCOMPARE(lab->ranges().at(0).inSeconds(), 1.0);
 }
 
 void EditorStateTest::sourceLabMakeSubclipsIsOneUndoStep()
@@ -5018,12 +5732,12 @@ void EditorStateTest::sourceLabRecipePureTrimCrop()
     // Survives switching away and back.
     const QString other = addSourceLabAsset(state, library, file.fileName(), drift::MediaKind::Video);
     QVERIFY(lab->load(other));
-    QCOMPARE(lab->recipe().value(QStringLiteral("trimIn")).toDouble(), 0.0);
+    QCOMPARE(lab->recipe().trimIn, 0.0);
     QVERIFY(lab->load(id));
-    QCOMPARE(lab->recipe().value(QStringLiteral("trimIn")).toDouble(), 2.0);
+    QCOMPARE(lab->recipe().trimIn, 2.0);
 
     lab->resetRecipe(QStringLiteral("all"));
-    QCOMPARE(lab->recipe().value(QStringLiteral("crop")).toRectF(), QRectF(0, 0, 1, 1));
+    QCOMPARE(lab->recipe().crop, QRectF(0, 0, 1, 1));
     QVERIFY(!lab->recipeDirty());
 }
 
@@ -5041,7 +5755,7 @@ void EditorStateTest::sourceLabPureTrimCropReplaceIsOneUndoStep()
     lab->setRecipeValue(QStringLiteral("trimOut"), 8.0);
     lab->setRecipeValue(QStringLiteral("crop"), QRectF(0.1, 0.2, 0.5, 0.5));
     QVERIFY(lab->recipeIsPureTrimCrop());
-    QVERIFY(lab->plan(QStringLiteral("replace")).value(QStringLiteral("encode")).toBool() == false);
+    QVERIFY(!lab->plan(QStringLiteral("replace")).encode);
 
     const qsizetype jobsBefore = state.jobRegistry()->jobs().size();
     QVERIFY(lab->apply(QStringLiteral("replace")).isEmpty());
@@ -5230,7 +5944,7 @@ void EditorStateTest::sourceLabReplaceWithSpeedRebasesEverything()
         return clip;
     };
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
     project.tracks()[0].clips.append(makeClip(QStringLiteral("mid"), 1'500'000, 2'500'000, 0));
     project.tracks()[0].clips.append(makeClip(QStringLiteral("early"), 0, 500'000, 2'000'000));
 
@@ -5241,10 +5955,10 @@ void EditorStateTest::sourceLabReplaceWithSpeedRebasesEverything()
     lab->setRecipeValue(QStringLiteral("speed"), 2.0);
     QVERIFY(!lab->recipeIsPureTrimCrop());
 
-    const QVariantMap plan = lab->plan(QStringLiteral("replace"));
-    QVERIFY(plan.value(QStringLiteral("encode")).toBool());
-    QCOMPARE(plan.value(QStringLiteral("outputDuration")).toDouble(), 1.0);
-    QVERIFY(plan.contains(QStringLiteral("enhanceSeconds")));
+    const SourceLabPlan plan = lab->plan(QStringLiteral("replace"));
+    QVERIFY(plan.encode);
+    QCOMPARE(plan.outputDuration, 1.0);
+    QVERIFY(plan.error.isEmpty());
 
     const QString jobId = lab->apply(QStringLiteral("replace"));
     QVERIFY(!jobId.isEmpty());
@@ -5280,8 +5994,8 @@ void EditorStateTest::sourceLabReplaceWithSpeedRebasesEverything()
     QCOMPARE(early.srcOut, 33'333);
     QVERIFY(early.srcOut <= newDuration);
     // The recipe starts over from what the replaced asset is.
-    QCOMPARE(lab->recipe().value(QStringLiteral("speed")).toDouble(), 1.0);
-    QCOMPARE(lab->recipe().value(QStringLiteral("trimIn")).toDouble(), 0.0);
+    QCOMPARE(lab->recipe().speed, 1.0);
+    QCOMPARE(lab->recipe().trimIn, 0.0);
     QVERIFY(!lab->recipeDirty());
 
     state.undo();
@@ -5322,24 +6036,25 @@ void EditorStateTest::sourceLabStreamCopyPlanReportsSnappedIn()
     lab->setRecipeValue(QStringLiteral("trimIn"), 1.3);
     lab->setRecipeValue(QStringLiteral("trimOut"), 3.0);
 
-    const QVariantMap copyPlan = lab->plan(QStringLiteral("export"), {{QStringLiteral("streamCopy"), true}});
-    QVERIFY(copyPlan.value(QStringLiteral("streamCopy")).toBool());
-    QVERIFY(!copyPlan.value(QStringLiteral("encode")).toBool());
-    const double snapped = copyPlan.value(QStringLiteral("snappedIn")).toDouble();
+    SourceLabExportOptions copyOptions;
+    copyOptions.streamCopy = true;
+    const SourceLabPlan copyPlan = lab->plan(QStringLiteral("export"), copyOptions);
+    QVERIFY(copyPlan.streamCopy);
+    QVERIFY(!copyPlan.encode);
+    const double snapped = copyPlan.snappedIn;
     QVERIFY(snapped <= 1.3);
     QCOMPARE(snapped, drift::usToSeconds(drift::keyframeAtOrBefore(source, drift::secondsToUs(1.3))));
-    QVERIFY(!copyPlan.value(QStringLiteral("steps")).toStringList().isEmpty());
+    QVERIFY(!copyPlan.steps.isEmpty());
 
     // A crop rules stream copy out.
     lab->setRecipeValue(QStringLiteral("crop"), QRectF(0, 0, 0.5, 0.5));
-    QVERIFY(!lab->plan(QStringLiteral("export"), {{QStringLiteral("streamCopy"), true}})
-                 .value(QStringLiteral("streamCopy")).toBool());
+    QVERIFY(!lab->plan(QStringLiteral("export"), copyOptions).streamCopy);
     lab->resetRecipe(QStringLiteral("crop"));
 
     QSignalSpy exported(lab, &SourceLabController::exported);
     const QString out = dir.filePath(QStringLiteral("cut.mp4"));
-    QVERIFY(!lab->apply(QStringLiteral("export"), {{QStringLiteral("streamCopy"), true},
-                                                  {QStringLiteral("path"), out}}).isEmpty());
+    copyOptions.path = out;
+    QVERIFY(!lab->apply(QStringLiteral("export"), copyOptions).isEmpty());
     QTRY_COMPARE_WITH_TIMEOUT(exported.size(), 1, 60'000);
     QVERIFY2(lab->lastError().isEmpty(), qPrintable(lab->lastError()));
     const MediaInfo info = MediaProbe::probe(out);
@@ -5412,8 +6127,8 @@ void EditorStateTest::stabilizeRendersRangeIntoBinAndSwapsClip()
     audio.suppressEmbeddedAudio = false;
     audio.volume.setKeyframe(0, 0.5);
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
-    project.tracks().append(drift::Track{.type = drift::TrackType::Audio});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
     project.tracks()[0].clips.append(video);
     project.tracks()[1].clips.append(audio);
     state.selectClip(0, 0);
@@ -5709,7 +6424,7 @@ void EditorStateTest::mogrtImportIntoExistingProject()
     QSignalSpy imported(state.interchange(), &InterchangeController::importFinished);
     state.interchange()->analyze(QUrl::fromLocalFile(mogrtPath));
     QTRY_VERIFY(!state.interchange()->busy());
-    QVERIFY(state.interchange()->analysis().value(QStringLiteral("ok")).toBool());
+    QVERIFY(state.interchange()->analysis().ok);
     state.interchange()->importAnalyzed();
     QTRY_COMPARE(imported.count(), 1);
     QVERIFY(imported.first().first().toBool());
@@ -5769,13 +6484,12 @@ void EditorStateTest::interchangeEntryPointsAndImport()
     QVERIFY(!interchange->formats().isEmpty());
     interchange->analyze(QUrl::fromLocalFile(otioPath));
     QTRY_VERIFY(!interchange->busy());
-    const QVariantMap analysis = interchange->analysis();
-    QVERIFY(analysis.value(QStringLiteral("ok")).toBool());
-    QCOMPARE(analysis.value(QStringLiteral("formatId")).toString(), QStringLiteral("otio"));
-    QCOMPARE(analysis.value(QStringLiteral("clips")).toInt(), 1);
-    const QVariantList issues = analysis.value(QStringLiteral("issues")).toList();
-    QVERIFY(!issues.isEmpty());
-    QCOMPARE(issues.first().toMap().value(QStringLiteral("severity")).toString(), QStringLiteral("dropped"));
+    const drift::InterchangeAnalysis analysis = interchange->analysis();
+    QVERIFY(analysis.ok);
+    QCOMPARE(analysis.formatId, QStringLiteral("otio"));
+    QCOMPARE(analysis.clips, 1);
+    QVERIFY(!analysis.issues.isEmpty());
+    QCOMPARE(analysis.issues.first().severity, QStringLiteral("dropped"));
 
     QSignalSpy imported(interchange, &InterchangeController::importFinished);
     interchange->importAnalyzed();
@@ -5824,14 +6538,14 @@ void EditorStateTest::newProjectClearsEverything()
     QVERIFY(state.project()->assets().isEmpty());
     QVERIFY(state.project()->assetOrder().isEmpty());
     QCOMPARE(state.projectFile()->projectName(), QStringLiteral("Untitled Project"));
-    QCOMPARE(state.projectFile()->projectMetadata().value(QStringLiteral("description")).toString(), QString());
+    QCOMPARE(state.projectFile()->projectMetadata().description, QString());
     QCOMPARE(state.bookmarks().size(), 0);
     QVERIFY(!state.workAreaActive());
     QCOMPARE(state.projectFile()->projectWidth(), 1920);
     QCOMPARE(state.projectFile()->projectHeight(), 1080);
     QCOMPARE(state.projectFile()->projectFps(), 30);
     QCOMPARE(state.tracks().size(), 1);
-    QCOMPARE(state.tracks().at(0).toMap().value(QStringLiteral("type")).toString(),
+    QCOMPARE(state.tracks().at(0).type,
              QStringLiteral("video"));
     QVERIFY(state.project()->tracks().at(0).clips.isEmpty());
     QCOMPARE(state.mediaGridMode(), true);
@@ -5862,6 +6576,30 @@ void EditorStateTest::projectSetupOnPristineProjectStaysClean()
     state.undo();
     QCOMPARE(state.projectFile()->projectWidth(), 1080);
     QCOMPARE(state.projectFile()->projectHeight(), 1920);
+}
+
+// The preview canvas takes its shape from these properties, so a size that changes unannounced
+// leaves the frame letterboxed in a canvas of the old shape.
+void EditorStateTest::projectSetupAnnouncesEveryChange()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    state.addTextClip(QStringLiteral("Titled"), 0.0);
+    QSignalSpy spy(state.projectFile(), &ProjectFileController::projectSetupChanged);
+
+    state.projectFile()->setProjectSetup(1920, 1200, 30);
+    QCOMPARE(spy.count(), 1);
+    state.addTextClip(QStringLiteral("Another"), 5.0);
+    QCOMPARE(spy.count(), 1);
+    state.undo();
+    state.undo();
+    QCOMPARE(state.projectFile()->projectHeight(), 1080);
+    QCOMPARE(spy.count(), 2);
+    state.projectFile()->setProjectFps(60);
+    QCOMPARE(spy.count(), 3);
+    state.projectFile()->newProject();
+    QCOMPARE(state.projectFile()->projectFps(), 30);
+    QCOMPARE(spy.count(), 4);
 }
 
 void EditorStateTest::projectFpsCanChangeAfterSetup()
@@ -5908,18 +6646,17 @@ void EditorStateTest::decodeModePickerListsOnlyWorkingBackends()
     AppController state(&library);
     PlaybackEngine *playback = state.playback();
 
-    const QVariantList modes = playback->decodeModes();
+    const QList<drift::DecodeModeOption> modes = playback->decodeModes();
     QVERIFY(modes.size() >= 2);
-    QCOMPARE(modes.at(0).toMap().value(QStringLiteral("id")).toString(), QStringLiteral("auto"));
-    QCOMPARE(modes.at(1).toMap().value(QStringLiteral("id")).toString(), QStringLiteral("software"));
+    QCOMPARE(modes.at(0).id, QStringLiteral("auto"));
+    QCOMPARE(modes.at(1).id, QStringLiteral("software"));
 
     QStringList hardwareIds;
     for (qsizetype i = 2; i < modes.size(); ++i) {
-        const QVariantMap row = modes.at(i).toMap();
-        const QString id = row.value(QStringLiteral("id")).toString();
-        QVERIFY(id.startsWith(QStringLiteral("hw:")));
-        QVERIFY(!row.value(QStringLiteral("label")).toString().isEmpty());
-        hardwareIds.append(id);
+        const drift::DecodeModeOption &row = modes.at(i);
+        QVERIFY(row.id.startsWith(QStringLiteral("hw:")));
+        QVERIFY(!row.label.isEmpty());
+        hardwareIds.append(row.id);
     }
     QCOMPARE(hardwareIds.size(), drift::hwaccel::availableDecodeBackends().size());
 
@@ -5955,20 +6692,18 @@ void EditorStateTest::decodeModePickerMarksOffGpuBackends()
     AppController state(&library);
     PlaybackEngine *playback = state.playback();
 
-    const QVariantList modes = playback->decodeModes();
+    const QList<drift::DecodeModeOption> modes = playback->decodeModes();
     QVERIFY(modes.size() >= 2);
     // Auto and Software decode wherever they land; neither can be on the wrong GPU.
-    QVERIFY(!modes.at(0).toMap().value(QStringLiteral("warn")).toBool());
-    QVERIFY(!modes.at(1).toMap().value(QStringLiteral("warn")).toBool());
+    QVERIFY(!modes.at(0).warn);
+    QVERIFY(!modes.at(1).warn);
 
     for (qsizetype i = 2; i < modes.size(); ++i) {
-        const QVariantMap row = modes.at(i).toMap();
-        const bool warn = row.value(QStringLiteral("warn")).toBool();
-        const QString note = row.value(QStringLiteral("note")).toString();
+        const drift::DecodeModeOption &row = modes.at(i);
         // NVDEC is the one backend bound to a vendor, so on an Intel renderer it is the one
         // that must warn — and every warning has to come with something to show the user.
-        QCOMPARE(warn, row.value(QStringLiteral("id")).toString() == QStringLiteral("hw:nvdec"));
-        QCOMPARE(note.isEmpty(), !warn);
+        QCOMPARE(row.warn, row.id == QStringLiteral("hw:nvdec"));
+        QCOMPARE(row.note.isEmpty(), !row.warn);
     }
 }
 
@@ -6164,18 +6899,18 @@ void EditorStateTest::fitSourceFrameToStraightenInvokable()
 {
     AssetLibrary library;
     AppController state(&library);
-    const QVariantMap fit = state.fitSourceFrameToStraighten(0, 0, 1, 1, 5, 1920, 1080);
+    const QRectF fit = state.fitSourceFrameToStraighten(0, 0, 1, 1, 5, 1920, 1080);
     const QRectF expected = drift::fitCropInsideRotation(QRectF(0, 0, 1, 1), 5, 1920, 1080);
     QVERIFY(expected.width() < 1.0);
-    QCOMPARE(fit.value(QStringLiteral("x")).toDouble(), expected.x());
-    QCOMPARE(fit.value(QStringLiteral("y")).toDouble(), expected.y());
-    QCOMPARE(fit.value(QStringLiteral("width")).toDouble(), expected.width());
-    QCOMPARE(fit.value(QStringLiteral("height")).toDouble(), expected.height());
+    QCOMPARE(fit.x(), expected.x());
+    QCOMPARE(fit.y(), expected.y());
+    QCOMPARE(fit.width(), expected.width());
+    QCOMPARE(fit.height(), expected.height());
 
     // Unknown source size: the box comes back unchanged.
-    const QVariantMap same = state.fitSourceFrameToStraighten(0.1, 0.2, 0.5, 0.5, 5, 0, 0);
-    QCOMPARE(same.value(QStringLiteral("x")).toDouble(), 0.1);
-    QCOMPARE(same.value(QStringLiteral("height")).toDouble(), 0.5);
+    const QRectF same = state.fitSourceFrameToStraighten(0.1, 0.2, 0.5, 0.5, 5, 0, 0);
+    QCOMPARE(same.x(), 0.1);
+    QCOMPARE(same.height(), 0.5);
 }
 
 void EditorStateTest::exportFrameRatePersistsAcrossSessions()
@@ -6200,21 +6935,20 @@ void EditorStateTest::exportFrameRatePersistsAcrossSessions()
     AssetLibrary library;
     {
         AppController state(&library);
-        QVERIFY(state.lastExportSettings().isEmpty());
+        QVERIFY(!state.hasLastExportSettings());
 
         // The default entry follows the project rather than pinning a rate.
-        const QVariantList options = state.exportFrameRateOptions();
+        const QList<drift::ExportFrameRateOption> options = state.exportFrameRateOptions();
         QVERIFY(!options.isEmpty());
-        QCOMPARE(options.first().toMap().value(QStringLiteral("id")).toString(),
-                 QStringLiteral("project"));
-        QCOMPARE(options.first().toMap().value(QStringLiteral("fpsNum")).toInt(), 0);
+        QCOMPARE(options.first().id, QStringLiteral("project"));
+        QCOMPARE(options.first().fpsNum, 0);
 
-        QVariantMap settings;
-        settings.insert(QStringLiteral("scaleId"), QStringLiteral("source"));
-        settings.insert(QStringLiteral("videoCodecId"), QStringLiteral("h264"));
-        settings.insert(QStringLiteral("audioCodecId"), QStringLiteral("aac"));
-        settings.insert(QStringLiteral("fpsNum"), 30000);
-        settings.insert(QStringLiteral("fpsDen"), 1001);
+        drift::ExportOptions settings;
+        settings.scaleId = QStringLiteral("source");
+        settings.videoCodecId = QStringLiteral("h264");
+        settings.audioCodecId = QStringLiteral("aac");
+        settings.fpsNum = 30000;
+        settings.fpsDen = 1001;
 
         // The choice is remembered before any encoding starts, so an empty timeline
         // still exercises the write path without needing an encoder.
@@ -6225,9 +6959,9 @@ void EditorStateTest::exportFrameRatePersistsAcrossSessions()
     }
 
     AppController relaunched(&library);
-    const QVariantMap remembered = relaunched.lastExportSettings();
-    QCOMPARE(remembered.value(QStringLiteral("fpsNum")).toInt(), 30000);
-    QCOMPARE(remembered.value(QStringLiteral("fpsDen")).toInt(), 1001);
+    const drift::ExportOptions remembered = relaunched.lastExportSettings();
+    QCOMPARE(remembered.fpsNum, 30000);
+    QCOMPARE(remembered.fpsDen, 1001);
     QCOMPARE(relaunched.lastExportFolder(), dir.path());
 }
 
@@ -6264,11 +6998,11 @@ void EditorStateTest::exportAudioOnlyIsExposedWhileExporting()
     // Audio only, a video, then a GIF with audioOnly also set (a GIF wins, as in the exporter).
     const QList<QPair<bool, bool>> kinds{{true, false}, {false, false}, {true, true}};
     for (const auto &[audioOnly, gif] : kinds) {
-        QVariantMap settings;
-        settings.insert(QStringLiteral("audioOnly"), audioOnly);
-        settings.insert(QStringLiteral("gifExport"), gif);
-        settings.insert(QStringLiteral("videoCodecId"), QStringLiteral("h264"));
-        settings.insert(QStringLiteral("audioCodecId"), QStringLiteral("aac"));
+        drift::ExportOptions settings;
+        settings.audioOnly = audioOnly;
+        settings.gifExport = gif;
+        settings.videoCodecId = QStringLiteral("h264");
+        settings.audioCodecId = QStringLiteral("aac");
         const QString name = gif ? QStringLiteral("out.gif") : audioOnly ? QStringLiteral("out.m4a") : QStringLiteral("out.mp4");
         QSignalSpy finished(&state, &AppController::exportFinished);
         state.exportWithSettings(QUrl::fromLocalFile(dir.filePath(name)), settings);
@@ -6276,6 +7010,89 @@ void EditorStateTest::exportAudioOnlyIsExposedWhileExporting()
         QVERIFY(finished.wait(15000));
     }
     QCOMPARE(seenAtStart, (QList<bool>{true, false, false}));
+}
+
+void EditorStateTest::completedExportTracksOnlyTheCurrentFile()
+{
+    const QString historyKey = QStringLiteral("exports/history");
+    const QVariant history = QSettings().value(historyKey);
+    const auto restoreHistory = qScopeGuard([&] {
+        if (history.isValid())
+            QSettings().setValue(historyKey, history);
+        else
+            QSettings().remove(historyKey);
+    });
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    AssetLibrary library;
+    AppController state(&library);
+    state.projectFile()->setProjectSetup(320, 180, 15);
+    state.addTextClip(QStringLiteral("Export result"), 0.0);
+    drift::ExportOptions settings;
+    settings.gifExport = true;
+    settings.useBakes = false;
+
+    QVERIFY(state.lastLocalExport().isEmpty());
+    const QUrl output = QUrl::fromLocalFile(dir.filePath(QStringLiteral("finished export.gif")));
+    QSignalSpy finished(&state, &AppController::exportFinished);
+    state.exportWithSettings(output, settings, false);
+    QVERIFY(state.exportInProgress());
+    QVERIFY(state.lastLocalExport().isEmpty());
+    QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 1, 15000);
+    QVERIFY(finished.at(0).at(0).toBool());
+    QVERIFY(QFileInfo::exists(output.toLocalFile()));
+#if defined(Q_OS_ANDROID) || defined(Q_OS_WASM)
+    QVERIFY(state.lastLocalExport().isEmpty());
+#else
+    QCOMPARE(state.lastLocalExport(), output);
+#endif
+
+    const QUrl failed = QUrl::fromLocalFile(dir.filePath(QStringLiteral("missing/export.gif")));
+    state.exportWithSettings(failed, settings, false);
+    QVERIFY(state.lastLocalExport().isEmpty());
+    QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 2, 15000);
+    QVERIFY(!finished.at(1).at(0).toBool());
+    QVERIFY(state.lastLocalExport().isEmpty());
+}
+
+void EditorStateTest::exportCurrentFrameWritesProjectResolutionPng()
+{
+    QStandardPaths::setTestModeEnabled(true);
+    const QString org = QCoreApplication::organizationName();
+    const QString app = QCoreApplication::applicationName();
+    QCoreApplication::setOrganizationName(QStringLiteral("DriftTest"));
+    QCoreApplication::setApplicationName(QStringLiteral("DriftTest"));
+    const auto restore = qScopeGuard([&] {
+        QSettings().remove(QStringLiteral("export/lastFolder"));
+        QCoreApplication::setOrganizationName(org);
+        QCoreApplication::setApplicationName(app);
+        QStandardPaths::setTestModeEnabled(false);
+    });
+
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString outPath = dir.filePath(QStringLiteral("current-frame.png"));
+
+    AssetLibrary library;
+    AppController state(&library);
+    state.projectFile()->setProjectSetup(320, 180, 30);
+    state.setPlayheadSeconds(1.25);
+
+    QSignalSpy busyChanged(&state, &AppController::imageExportInProgressChanged);
+    QSignalSpy finished(&state, &AppController::imageExportFinished);
+    state.exportCurrentFrame(QUrl::fromLocalFile(outPath));
+
+    QVERIFY(state.imageExportInProgress());
+    QCOMPARE(busyChanged.count(), 1);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 1, 15000);
+    QVERIFY(finished.at(0).at(0).toBool());
+    QVERIFY(!state.imageExportInProgress());
+    QCOMPARE(busyChanged.count(), 2);
+
+    const QImage exported(outPath);
+    QVERIFY(!exported.isNull());
+    QCOMPARE(exported.size(), QSize(320, 180));
+    QVERIFY(!state.projectFile()->hasUnsavedChanges());
 }
 
 // A real relaunch re-parses the INI and every value comes back a QString. QML reads
@@ -6312,16 +7129,51 @@ void EditorStateTest::lastExportSettingsNormalisesStringTypedValues()
 
     AssetLibrary library;
     AppController state(&library);
-    const QVariantMap remembered = state.lastExportSettings();
+    const drift::ExportOptions remembered = state.lastExportSettings();
 
-    // Types, not just values: QML branches on these directly.
-    QCOMPARE(remembered.value(QStringLiteral("audioOnly")).typeId(), QMetaType::Bool);
-    QCOMPARE(remembered.value(QStringLiteral("audioOnly")).toBool(), false);
-    QCOMPARE(remembered.value(QStringLiteral("fpsNum")).typeId(), QMetaType::Int);
-    QCOMPARE(remembered.value(QStringLiteral("fpsNum")).toInt(), 30000);
-    QCOMPARE(remembered.value(QStringLiteral("fpsDen")).typeId(), QMetaType::Int);
-    QCOMPARE(remembered.value(QStringLiteral("crf")).typeId(), QMetaType::Int);
-    QCOMPARE(remembered.value(QStringLiteral("crf")).toInt(), 23);
+    // The stored strings come back as the field types QML branches on.
+    QCOMPARE(remembered.audioOnly, false);
+    QCOMPARE(remembered.fpsNum, 30000);
+    QCOMPARE(remembered.fpsDen, 1001);
+    QCOMPARE(remembered.crf, 23);
+}
+
+void EditorStateTest::textRoleEditRoundTrip()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    state.addTextClip(QStringLiteral("Hello"), 0.0);
+    const int track = state.selectedTrack();
+    const int clip = state.selectedClip();
+    QVERIFY(track >= 0);
+
+    state.patchTextStyle(track, clip, QVariantMap{{"accent", QVariantMap{{"rule", QStringLiteral("firstWord")},
+                                                                       {"colorEnabled", true}}}});
+    const QList<drift::TextRoleStyleView> before = state.textRoleStyles(track, clip);
+    QCOMPARE(before.size(), 5);
+    QCOMPARE(before.at(2).colorEnabled, true);
+
+    state.setTextRoleKey(track, clip, 3,
+                         QVariantMap{{"scale", 1.5}, {"italic", 1}, {"emphasisAnimation", QStringLiteral("pop-overshoot")},
+                                     {"color", QStringLiteral("#ff112233")}, {"colorEnabled", true},
+                                     {"highlight", QVariantMap{{"enabled", true}, {"padding", 9.0}}},
+                                     {"underline", QVariantMap{{"enabled", true}, {"sweep", true}}}});
+    auto styleNow = [&]() { return state.project()->tracks().at(track).clips.at(clip).textStyle; };
+    drift::TextStyle s = styleNow();
+    QCOMPARE(s.roles.size(), 5);
+    QCOMPARE(s.roles.at(3).scale, 1.5);
+    QCOMPARE(s.roles.at(3).italic, 1);
+    QCOMPARE(s.roles.at(3).color, QColor(0x11, 0x22, 0x33));
+    QCOMPARE(s.roles.at(3).emphasisAnimation, QStringLiteral("pop-overshoot"));
+    QVERIFY(s.roles.at(3).highlight.enabled);
+    QCOMPARE(s.roles.at(3).highlight.padding, 9.0);
+    QVERIFY(s.roles.at(3).underline.enabled);
+    QVERIFY(s.roles.at(3).underline.sweep);
+    QVERIFY(s.roles.at(2).colorEnabled);
+
+    state.undo();
+    s = styleNow();
+    QVERIFY(s.roles.isEmpty());
 }
 
 void EditorStateTest::textStyleBlendModeKeyframesAndEffects()
@@ -6336,18 +7188,18 @@ void EditorStateTest::textStyleBlendModeKeyframesAndEffects()
     QVERIFY(clip >= 0);
 
     // Text style: partial update only touches the given keys.
-    state.setTextStyle(track, clip,
+    state.patchTextStyle(track, clip,
                        QVariantMap{{"pixelSize", 120}, {"fontWeight", 300},
                                    {"color", QStringLiteral("#ffff0000")}});
-    QVariantMap style = state.selectedClipData().value(QStringLiteral("textStyle")).toMap();
+    QVariantMap style = drift::appcontroller_detail::textStyleViewToVariant(state.selectedClipData().textStyle);
     QCOMPARE(style.value(QStringLiteral("pixelSize")).toInt(), 120);
     QCOMPARE(style.value(QStringLiteral("fontWeight")).toInt(), 300);
     QCOMPARE(style.value(QStringLiteral("color")).toString(), QStringLiteral("#ffff0000"));
 
     // Nested animation maps patch-merge like any other key.
-    state.setTextStyle(track, clip, QVariantMap{{"animIn", QVariantMap{{"kind", QStringLiteral("pop")},
+    state.patchTextStyle(track, clip, QVariantMap{{"animIn", QVariantMap{{"kind", QStringLiteral("pop")},
                                                                        {"duration", 0.25}}}});
-    style = state.selectedClipData().value(QStringLiteral("textStyle")).toMap();
+    style = drift::appcontroller_detail::textStyleViewToVariant(state.selectedClipData().textStyle);
     const QVariantMap animIn = style.value(QStringLiteral("animIn")).toMap();
     QCOMPARE(animIn.value(QStringLiteral("kind")).toString(), QStringLiteral("pop"));
     QCOMPARE(animIn.value(QStringLiteral("duration")).toDouble(), 0.25);
@@ -6355,19 +7207,19 @@ void EditorStateTest::textStyleBlendModeKeyframesAndEffects()
 
     // Presets overwrite the whole style.
     state.applyTextPreset(track, clip, QStringLiteral("title"));
-    style = state.selectedClipData().value(QStringLiteral("textStyle")).toMap();
+    style = drift::appcontroller_detail::textStyleViewToVariant(state.selectedClipData().textStyle);
     QCOMPARE(style.value(QStringLiteral("pixelSize")).toInt(), 96);
     QCOMPARE(style.value(QStringLiteral("fontWeight")).toInt(), 800);
 
     // Blend mode.
     state.setClipBlendMode(track, clip, QStringLiteral("multiply"));
-    QCOMPARE(state.selectedClipData().value(QStringLiteral("blendMode")).toString(), QStringLiteral("multiply"));
+    QCOMPARE(state.selectedClipData().blendMode, QStringLiteral("multiply"));
 
     // Keyframes: add, list, remove.
     state.setClipKeyframe(track, clip, QStringLiteral("opacity"), 0.0, 0.5);
-    QVariantList keyframes = state.clipKeyframes(track, clip, QStringLiteral("opacity"));
+    QList<drift::KeyframePointView> keyframes = state.clipKeyframes(track, clip, QStringLiteral("opacity"));
     QCOMPARE(keyframes.size(), 1);
-    QCOMPARE(keyframes.first().toMap().value(QStringLiteral("value")).toDouble(), 0.5);
+    QCOMPARE(keyframes.first().value, 0.5);
 
     // A preview drag announces only the properties it wrote; the full selectedClipData refresh
     // waits for the commit, though a read in between already sees the new value.
@@ -6379,10 +7231,9 @@ void EditorStateTest::textStyleBlendModeKeyframesAndEffects()
     QCOMPARE(previewedSpy.count(), 1);
     QCOMPARE(previewedSpy.first().at(2).toStringList(),
              QStringList({QStringLiteral("positionX"), QStringLiteral("positionY")}));
-    const QVariantMap keys = state.selectedClipData().value(QStringLiteral("keyframes")).toMap();
-    const QVariantList xKeys = keys.value(QStringLiteral("positionX")).toMap().value(QStringLiteral("points")).toList();
-    QVERIFY(!xKeys.isEmpty());
-    QCOMPARE(xKeys.first().toMap().value(QStringLiteral("value")).toDouble(), 100.0);
+    // Static, so the drag moves the static value and makes no key.
+    QVERIFY(state.selectedClipData().keyframes.positionX.points.isEmpty());
+    QCOMPARE(state.propertyValueAt(track, clip, QStringLiteral("positionX"), 0.0, 0.0), 100.0);
     state.commitPreviewDrag();
     QVERIFY(clipDataSpy.count() >= 1);
 
@@ -6399,37 +7250,33 @@ void EditorStateTest::textStyleBlendModeKeyframesAndEffects()
     QCOMPARE(state.clipKeyframes(track, clip, QStringLiteral("opacity")).size(), 0);
 
     // Effect catalog wiring: add a known effect, tweak its param, remove it.
-    const QVariantList catalog = state.effectCatalog();
+    const QList<EffectCatalogItem> catalog = state.effectCatalog();
     QVERIFY(!catalog.isEmpty());
 
     state.addEffect(track, clip, QStringLiteral("adjust.contrast"));
-    QVariantList effects = state.selectedClipData().value(QStringLiteral("effects")).toList();
+    QList<EffectView> effects = state.selectedClipData().effects;
     QCOMPARE(effects.size(), 1);
     QCOMPARE(state.selectedClipEffects().size(), 1);
-    QCOMPARE(effects.first().toMap().value(QStringLiteral("catalogId")).toString(),
-             QStringLiteral("adjust.contrast"));
+    QCOMPARE(effects.first().catalogId, QStringLiteral("adjust.contrast"));
 
     state.setEffectParam(track, clip, 0, QStringLiteral("contrast"), 2.5);
-    effects = state.selectedClipData().value(QStringLiteral("effects")).toList();
-    const QVariantList params = effects.first().toMap().value(QStringLiteral("params")).toList();
-    QCOMPARE(params.first().toMap().value(QStringLiteral("value")).toDouble(), 2.5);
+    effects = state.selectedClipData().effects;
+    QCOMPARE(effects.first().params.first().value.toDouble(), 2.5);
 
     // Preview drag coalesces many slider moves into a single undo step.
     state.beginPreviewDrag(QStringLiteral("Edit effect"));
     state.previewSetEffectParam(track, clip, 0, QStringLiteral("contrast"), 1.2);
     state.previewSetEffectParam(track, clip, 0, QStringLiteral("contrast"), 1.8);
     state.commitPreviewDrag();
-    effects = state.selectedClipData().value(QStringLiteral("effects")).toList();
-    const QVariantList previewParams = effects.first().toMap().value(QStringLiteral("params")).toList();
-    QCOMPARE(previewParams.first().toMap().value(QStringLiteral("value")).toDouble(), 1.8);
+    effects = state.selectedClipData().effects;
+    QCOMPARE(effects.first().params.first().value.toDouble(), 1.8);
     QVERIFY(state.undoAvailable());
     state.undo();
-    effects = state.selectedClipData().value(QStringLiteral("effects")).toList();
-    const QVariantList undoneParams = effects.first().toMap().value(QStringLiteral("params")).toList();
-    QCOMPARE(undoneParams.first().toMap().value(QStringLiteral("value")).toDouble(), 2.5);
+    effects = state.selectedClipData().effects;
+    QCOMPARE(effects.first().params.first().value.toDouble(), 2.5);
 
     state.removeEffect(track, clip, 0);
-    QCOMPARE(state.selectedClipData().value(QStringLiteral("effects")).toList().size(), 0);
+    QCOMPARE(state.selectedClipData().effects.size(), 0);
     QCOMPARE(state.selectedClipEffects().size(), 0);
 }
 
@@ -6447,61 +7294,58 @@ void EditorStateTest::effectParamKeyframes()
 
     // Reading a never-keyed param must not mint a track behind the const accessor.
     QCOMPARE(state.clipKeyframes(track, clip, prop).size(), 0);
-    QVariantList params = state.selectedClipData().value(QStringLiteral("effects")).toList()
-                              .first().toMap().value(QStringLiteral("params")).toList();
-    QCOMPARE(params.first().toMap().value(QStringLiteral("keyframes")).toMap()
-                 .value(QStringLiteral("points")).toList().size(), 0);
-    QCOMPARE(params.first().toMap().value(QStringLiteral("prop")).toString(), prop);
+    QList<EffectParamRow> params = state.selectedClipData().effects.first().params;
+    QCOMPARE(params.first().keyframes.points.size(), 0);
+    QCOMPARE(params.first().prop, prop);
 
     // Auto-key off: a slider drag moves the static value without animating the param.
-    state.setAutoKeyEnabled(false);
+    state.setRecordKeyframes(false);
     state.beginPreviewDrag(QStringLiteral("Edit effect"));
     state.previewSetClipKeyframe(track, clip, prop, 0.0, 1.4);
     state.commitPreviewDrag();
     QCOMPARE(state.clipKeyframes(track, clip, prop).size(), 0);
-    params = state.selectedClipData().value(QStringLiteral("effects")).toList()
-                 .first().toMap().value(QStringLiteral("params")).toList();
-    QCOMPARE(params.first().toMap().value(QStringLiteral("value")).toDouble(), 1.4);
+    params = state.selectedClipData().effects.first().params;
+    QCOMPARE(params.first().value.toDouble(), 1.4);
 
     // The diamond forces a key, and the static value tracks it.
     state.setClipKeyframe(track, clip, prop, 0.0, 0.5);
     state.setClipKeyframe(track, clip, prop, 2.0, 2.5);
-    QVariantList keys = state.clipKeyframes(track, clip, prop);
+    QList<drift::KeyframePointView> keys = state.clipKeyframes(track, clip, prop);
     QCOMPARE(keys.size(), 2);
-    QCOMPARE(keys.first().toMap().value(QStringLiteral("value")).toDouble(), 0.5);
-    QCOMPARE(keys.last().toMap().value(QStringLiteral("seconds")).toDouble(), 2.0);
+    QCOMPARE(keys.first().value, 0.5);
+    QCOMPARE(keys.last().seconds, 2.0);
 
     // Easing applies to the key at the playhead, not to the whole track, and is reported
     // back on that key rather than on the track it belongs to.
     state.setPlayheadSeconds(0.0);
     state.setKeyframeInterpolation(track, clip, prop, QStringLiteral("ease"));
     keys = state.clipKeyframes(track, clip, prop);
-    QCOMPARE(keys.first().toMap().value(QStringLiteral("easing")).toString(),
+    QCOMPARE(keys.first().easing,
              QStringLiteral("ease"));
-    QVERIFY(!keys.first().toMap().value(QStringLiteral("custom")).toBool());
+    QVERIFY(!keys.first().custom);
     // The key at 2.0s was not touched, so it keeps the straight-line default.
-    QCOMPARE(keys.last().toMap().value(QStringLiteral("easing")).toString(),
+    QCOMPARE(keys.last().easing,
              QStringLiteral("linear"));
 
     // Dragging a tangent puts the key into a shape no preset describes.
     state.setKeyframeTangents(track, clip, prop, 0.0, 0.0, 0.0, 0.4, 1.7, false);
     keys = state.clipKeyframes(track, clip, prop);
-    QVERIFY(keys.first().toMap().value(QStringLiteral("custom")).toBool());
-    QVERIFY(std::abs(keys.first().toMap().value(QStringLiteral("outDx")).toDouble() - 0.4) < 1e-6);
+    QVERIFY(keys.first().custom);
+    QVERIFY(std::abs(keys.first().outDx - 0.4) < 1e-6);
 
     // Hold overrides the tangents when evaluated but does not destroy them, so switching it
     // back off restores the shape the user drew instead of silently flattening it.
     state.setKeyframeHold(track, clip, prop, 0.0, true);
     keys = state.clipKeyframes(track, clip, prop);
-    QVERIFY(keys.first().toMap().value(QStringLiteral("hold")).toBool());
-    QCOMPARE(keys.first().toMap().value(QStringLiteral("easing")).toString(),
+    QVERIFY(keys.first().hold);
+    QCOMPARE(keys.first().easing,
              QStringLiteral("hold"));
 
     state.setKeyframeHold(track, clip, prop, 0.0, false);
     keys = state.clipKeyframes(track, clip, prop);
-    QVERIFY(!keys.first().toMap().value(QStringLiteral("hold")).toBool());
-    QVERIFY(std::abs(keys.first().toMap().value(QStringLiteral("outDx")).toDouble() - 0.4) < 1e-6);
-    QVERIFY(keys.first().toMap().value(QStringLiteral("custom")).toBool());
+    QVERIFY(!keys.first().hold);
+    QVERIFY(std::abs(keys.first().outDx - 0.4) < 1e-6);
+    QVERIFY(keys.first().custom);
 
     state.removeClipKeyframe(track, clip, prop, 2.0);
     QCOMPARE(state.clipKeyframes(track, clip, prop).size(), 1);
@@ -6518,34 +7362,34 @@ void EditorStateTest::keyframeRowsListEffectParamsAndChannels()
     const int track = state.selectedTrack();
     const int clip = state.selectedClip();
 
-    auto findRow = [](const QVariantList &rows, const QString &prop) {
-        for (const QVariant &row : rows) {
-            if (row.toMap().value(QStringLiteral("prop")).toString() == prop)
-                return row.toMap();
+    auto findRow = [](const QList<drift::KeyframePropEntry> &rows, const QString &prop) {
+        for (const drift::KeyframePropEntry &row : rows) {
+            if (row.prop == prop)
+                return row;
         }
-        return QVariantMap{};
+        return drift::KeyframePropEntry{};
     };
 
     // A fresh clip offers the transform group, unanimated.
-    const QVariantList fresh = state.keyframes()->animatableProperties(track, clip);
-    const QVariantMap x = findRow(fresh, QStringLiteral("positionX"));
-    QCOMPARE(x.value(QStringLiteral("group")).toString(), QStringLiteral("transform"));
-    QCOMPARE(x.value(QStringLiteral("animated")).toBool(), false);
+    const QList<drift::KeyframePropEntry> fresh = state.keyframes()->animatableProperties(track, clip);
+    const drift::KeyframePropEntry x = findRow(fresh, QStringLiteral("positionX"));
+    QCOMPARE(x.group, QStringLiteral("transform"));
+    QCOMPARE(x.animated, false);
     QVERIFY(state.keyframes()->animatableProperties(track, 99).isEmpty());
 
     // An un-keyed effect param is listed under its effect's group, and a colour expands to four channels.
     state.addEffect(track, clip, QStringLiteral("adjust.contrast"));
     state.addEffect(track, clip, QStringLiteral("stylize.vignette"));
-    const QVariantList rows = state.keyframes()->animatableProperties(track, clip);
-    const QVariantMap contrast = findRow(rows, QStringLiteral("fx.0.contrast"));
-    QCOMPARE(contrast.value(QStringLiteral("group")).toString(), QStringLiteral("fx.0"));
-    QCOMPARE(contrast.value(QStringLiteral("kind")).toString(), QStringLiteral("scalar"));
-    QCOMPARE(contrast.value(QStringLiteral("animated")).toBool(), false);
-    QCOMPARE(contrast.value(QStringLiteral("keyProp")).toString(), QStringLiteral("fx.0.contrast"));
+    const QList<drift::KeyframePropEntry> rows = state.keyframes()->animatableProperties(track, clip);
+    const drift::KeyframePropEntry contrast = findRow(rows, QStringLiteral("fx.0.contrast"));
+    QCOMPARE(contrast.group, QStringLiteral("fx.0"));
+    QCOMPARE(contrast.kind, QStringLiteral("scalar"));
+    QCOMPARE(contrast.animated, false);
+    QCOMPARE(contrast.keyProp, QStringLiteral("fx.0.contrast"));
 
-    const QVariantMap color = findRow(rows, QStringLiteral("fx.1.color"));
-    QCOMPARE(color.value(QStringLiteral("kind")).toString(), QStringLiteral("color"));
-    QCOMPARE(color.value(QStringLiteral("tracks")).toStringList(),
+    const drift::KeyframePropEntry color = findRow(rows, QStringLiteral("fx.1.color"));
+    QCOMPARE(color.kind, QStringLiteral("color"));
+    QCOMPARE(color.tracks,
              (QStringList{QStringLiteral("fx.1.color.r"), QStringLiteral("fx.1.color.g"),
                           QStringLiteral("fx.1.color.b"), QStringLiteral("fx.1.color.a")}));
 }
@@ -6603,9 +7447,9 @@ void EditorStateTest::keyframeBatchOpsAreOneUndoStep()
     const int xCount = state.clipKeyframes(track, clip, x).size();
     const int rotationCount = state.clipKeyframes(track, clip, rotation).size();
 
-    QVariantList refs;
-    refs << QVariantMap{{QStringLiteral("prop"), x}, {QStringLiteral("seconds"), 1.0}};
-    refs << QVariantMap{{QStringLiteral("prop"), rotation}, {QStringLiteral("seconds"), 1.0}};
+    QList<drift::KeyframeRef> refs;
+    refs << drift::KeyframeRef{x, 1.0};
+    refs << drift::KeyframeRef{rotation, 1.0};
     state.keyframes()->removeKeys(track, clip, refs);
     QCOMPARE(state.clipKeyframes(track, clip, x).size(), xCount - 1);
     QCOMPARE(state.clipKeyframes(track, clip, rotation).size(), rotationCount - 1);
@@ -6627,10 +7471,10 @@ void EditorStateTest::keyframeAddMirrorsPositionAndKeysScaleAlone()
     const QString scaleX = QStringLiteral("scaleX");
     const QString scaleY = QStringLiteral("scaleY");
 
-    const auto keyAt = [](const QVariantList &keys, double seconds) {
-        for (const QVariant &key : keys) {
-            if (qAbs(key.toMap().value(QStringLiteral("seconds")).toDouble() - seconds) < 1e-3)
-                return key.toMap();
+    const auto keyAt = [](const QList<drift::KeyframePointView> &keys, double seconds) {
+        for (const drift::KeyframePointView &key : keys) {
+            if (qAbs(key.seconds - seconds) < 1e-3)
+                return drift::json::toVariant(key).toMap();
         }
         return QVariantMap{};
     };
@@ -6666,19 +7510,16 @@ void EditorStateTest::keyframeClearRestoresStaticHome()
     state.setClipKeyframe(track, clip, x, 2.0, 100.0);
     state.setPlayheadSeconds(1.0);
     state.keyframes()->clearProperties(track, clip, {x});
-    const QVariantList xKeys = state.clipKeyframes(track, clip, x);
-    QCOMPARE(xKeys.size(), 1);
-    QCOMPARE(xKeys.first().toMap().value(QStringLiteral("seconds")).toDouble(), 0.0);
-    QVERIFY(qAbs(xKeys.first().toMap().value(QStringLiteral("value")).toDouble() - 50.0) < 1e-6);
+    QCOMPARE(state.clipKeyframes(track, clip, x).size(), 0);
+    QVERIFY(qAbs(state.propertyValueAt(track, clip, x, 1.0, 0.0) - 50.0) < 1e-6);
 
     state.addEffect(track, clip, QStringLiteral("adjust.contrast"));
     state.setClipKeyframe(track, clip, contrast, 0.0, 0.2);
     state.setClipKeyframe(track, clip, contrast, 2.0, 0.8);
     state.keyframes()->clearProperties(track, clip, {contrast});
     QCOMPARE(state.clipKeyframes(track, clip, contrast).size(), 0);
-    const QVariantList params = state.selectedClipData().value(QStringLiteral("effects")).toList()
-                                    .first().toMap().value(QStringLiteral("params")).toList();
-    QVERIFY(qAbs(params.first().toMap().value(QStringLiteral("value")).toDouble() - 0.5) < 1e-6);
+    const QList<EffectParamRow> params = state.selectedClipData().effects.first().params;
+    QVERIFY(qAbs(params.first().value.toDouble() - 0.5) < 1e-6);
 }
 
 void EditorStateTest::keyframeMoveKeepsTangentsAndHold()
@@ -6690,10 +7531,10 @@ void EditorStateTest::keyframeMoveKeepsTangentsAndHold()
     const int clip = state.selectedClip();
     const QString rotation = QStringLiteral("rotation");
 
-    const auto keyAt = [](const QVariantList &keys, double seconds) {
-        for (const QVariant &key : keys) {
-            if (qAbs(key.toMap().value(QStringLiteral("seconds")).toDouble() - seconds) < 1e-3)
-                return key.toMap();
+    const auto keyAt = [](const QList<drift::KeyframePointView> &keys, double seconds) {
+        for (const drift::KeyframePointView &key : keys) {
+            if (qAbs(key.seconds - seconds) < 1e-3)
+                return drift::json::toVariant(key).toMap();
         }
         return QVariantMap{};
     };
@@ -6706,12 +7547,12 @@ void EditorStateTest::keyframeMoveKeepsTangentsAndHold()
     const QVariantMap before = keyAt(state.clipKeyframes(track, clip, rotation), 1.0);
     QVERIFY(!before.isEmpty());
 
-    const QVariantList refs = state.keyframes()->moveKeys(
-        track, clip, {QVariantMap{{QStringLiteral("prop"), rotation}, {QStringLiteral("seconds"), 1.0}}}, 0.25);
+    const QList<drift::KeyframeRef> refs = state.keyframes()->moveKeys(
+        track, clip, {drift::KeyframeRef{rotation, 1.0}}, 0.25);
     QCOMPARE(refs.size(), 1);
-    QCOMPARE(refs.first().toMap().value(QStringLiteral("seconds")).toDouble(), 1.25);
+    QCOMPARE(refs.first().seconds, 1.25);
 
-    const QVariantList keys = state.clipKeyframes(track, clip, rotation);
+    const QList<drift::KeyframePointView> keys = state.clipKeyframes(track, clip, rotation);
     QVERIFY(keyAt(keys, 1.0).isEmpty());
     const QVariantMap after = keyAt(keys, 1.25);
     QVERIFY(!after.isEmpty());
@@ -6729,10 +7570,10 @@ void EditorStateTest::keyframePreviewMoveRoundTripKeepsKeys()
     const int clip = state.selectedClip();
     const QString rotation = QStringLiteral("rotation");
 
-    const auto keyAt = [](const QVariantList &keys, double seconds) {
-        for (const QVariant &key : keys) {
-            if (qAbs(key.toMap().value(QStringLiteral("seconds")).toDouble() - seconds) < 1e-3)
-                return key.toMap();
+    const auto keyAt = [](const QList<drift::KeyframePointView> &keys, double seconds) {
+        for (const drift::KeyframePointView &key : keys) {
+            if (qAbs(key.seconds - seconds) < 1e-3)
+                return drift::json::toVariant(key).toMap();
         }
         return QVariantMap{};
     };
@@ -6747,14 +7588,14 @@ void EditorStateTest::keyframePreviewMoveRoundTripKeepsKeys()
     QVERIFY(!first.isEmpty());
     QVERIFY(!second.isEmpty());
 
-    const QVariantList press{QVariantMap{{QStringLiteral("prop"), rotation}, {QStringLiteral("seconds"), 1.0}}};
+    const QList<drift::KeyframeRef> press{drift::KeyframeRef{rotation, 1.0}};
     // Landing on the key at 2.0 overwrites it while the drag is live.
     state.keyframes()->previewMoveKeys(track, clip, press, 1.0);
     QVERIFY(keyAt(state.clipKeyframes(track, clip, rotation), 1.0).isEmpty());
     state.keyframes()->previewMoveKeys(track, clip, press, 0.0);
     state.commitPreviewDrag();
 
-    const QVariantList keys = state.clipKeyframes(track, clip, rotation);
+    const QList<drift::KeyframePointView> keys = state.clipKeyframes(track, clip, rotation);
     QCOMPARE(keys.size(), 2);
     const QVariantMap restored = keyAt(keys, 1.0);
     for (const char *field : {"value", "inDx", "inDy", "outDx", "outDy"})
@@ -6772,10 +7613,10 @@ void EditorStateTest::keyframePreviewMoveIsOneUndoStep()
     const int clip = state.selectedClip();
     const QString rotation = QStringLiteral("rotation");
 
-    const auto keyAt = [](const QVariantList &keys, double seconds) {
-        for (const QVariant &key : keys) {
-            if (qAbs(key.toMap().value(QStringLiteral("seconds")).toDouble() - seconds) < 1e-3)
-                return key.toMap();
+    const auto keyAt = [](const QList<drift::KeyframePointView> &keys, double seconds) {
+        for (const drift::KeyframePointView &key : keys) {
+            if (qAbs(key.seconds - seconds) < 1e-3)
+                return drift::json::toVariant(key).toMap();
         }
         return QVariantMap{};
     };
@@ -6785,7 +7626,7 @@ void EditorStateTest::keyframePreviewMoveIsOneUndoStep()
     state.setClipKeyframe(track, clip, rotation, 3.0, 30.0);
     const int count = state.clipKeyframes(track, clip, rotation).size();
 
-    const QVariantList press{QVariantMap{{QStringLiteral("prop"), rotation}, {QStringLiteral("seconds"), 1.0}}};
+    const QList<drift::KeyframeRef> press{drift::KeyframeRef{rotation, 1.0}};
     state.keyframes()->previewMoveKeys(track, clip, press, 0.25);
     state.keyframes()->previewMoveKeys(track, clip, press, 0.5);
     state.keyframes()->previewMoveKeys(track, clip, press, 0.75);
@@ -6793,7 +7634,7 @@ void EditorStateTest::keyframePreviewMoveIsOneUndoStep()
     QVERIFY(!keyAt(state.clipKeyframes(track, clip, rotation), 1.75).isEmpty());
 
     state.undo();
-    const QVariantList undone = state.clipKeyframes(track, clip, rotation);
+    const QList<drift::KeyframePointView> undone = state.clipKeyframes(track, clip, rotation);
     QCOMPARE(undone.size(), count);
     QVERIFY(!keyAt(undone, 1.0).isEmpty());
     QVERIFY(keyAt(undone, 1.75).isEmpty());
@@ -6808,10 +7649,10 @@ void EditorStateTest::keyframePreviewStretchScalesOffsetAndTangent()
     const int clip = state.selectedClip();
     const QString rotation = QStringLiteral("rotation");
 
-    const auto keyAt = [](const QVariantList &keys, double seconds) {
-        for (const QVariant &key : keys) {
-            if (qAbs(key.toMap().value(QStringLiteral("seconds")).toDouble() - seconds) < 1e-3)
-                return key.toMap();
+    const auto keyAt = [](const QList<drift::KeyframePointView> &keys, double seconds) {
+        for (const drift::KeyframePointView &key : keys) {
+            if (qAbs(key.seconds - seconds) < 1e-3)
+                return drift::json::toVariant(key).toMap();
         }
         return QVariantMap{};
     };
@@ -6824,12 +7665,12 @@ void EditorStateTest::keyframePreviewStretchScalesOffsetAndTangent()
     QVERIFY(second.value(QStringLiteral("outDx")).toDouble() > 0.0);
 
     const auto ref = [&rotation](double seconds) {
-        return QVariantMap{{QStringLiteral("prop"), rotation}, {QStringLiteral("seconds"), seconds}};
+        return drift::KeyframeRef{rotation, seconds};
     };
     state.keyframes()->previewStretchKeys(track, clip, {ref(1.0), ref(2.0)}, 1.0, 2.0);
     state.commitPreviewDrag();
 
-    const QVariantList keys = state.clipKeyframes(track, clip, rotation);
+    const QList<drift::KeyframePointView> keys = state.clipKeyframes(track, clip, rotation);
     QVERIFY(!keyAt(keys, 1.0).isEmpty());
     QVERIFY(keyAt(keys, 2.0).isEmpty());
     const QVariantMap moved = keyAt(keys, 3.0);
@@ -6864,11 +7705,11 @@ void EditorStateTest::keyframeRowsModelDiffsRebuildsAndNavigates()
     QCOMPARE(model.index(0, 0).data(KeyframeRowsModel::RowKeyRole).toString(), QStringLiteral("g:transform"));
     int rotationRow = -1;
     for (int i = 0; i < model.rowCount(); ++i) {
-        if (model.rowAt(i).value(QStringLiteral("prop")).toString() == QLatin1String("rotation"))
+        if (model.rowAt(i).prop == QLatin1String("rotation"))
             rotationRow = i;
     }
     QVERIFY(rotationRow > 0);
-    QCOMPARE(model.rowAt(rotationRow).value(QStringLiteral("keys")).toList().size(), 2);
+    QCOMPARE(model.rowAt(rotationRow).keys.size(), 2);
 
     const int rowsBefore = model.rowCount();
     const int insertedBefore = inserted.count();
@@ -6883,8 +7724,8 @@ void EditorStateTest::keyframeRowsModelDiffsRebuildsAndNavigates()
     QCOMPARE(model.refsAt(rotationRow, 1.0, 1e-4).size(), 1);
     QVERIFY(model.allVisibleKeyRefs().size() >= 2);
 
-    const QVariantList targets = model.targetIndices({QStringLiteral("rotation")}, QString());
-    QCOMPARE(targets, QVariantList{rotationRow});
+    const QList<int> targets = model.targetIndices({QStringLiteral("rotation")}, QString());
+    QCOMPARE(targets, QList<int>{rotationRow});
     QVERIFY(model.targetsHaveKeys(targets));
     QVERIFY(model.allTargetsKeyed(targets, 1.0, 0.01));
     QVERIFY(!model.allTargetsKeyed(targets, 1.5, 0.01));
@@ -6918,11 +7759,10 @@ void EditorStateTest::keyframeMoveReportsCollisions()
     state.setClipKeyframe(track, clip, rotation, 2.0, 20.0);
 
     QSignalSpy spy(state.keyframes(), &KeyframeController::collisionsChanged);
-    const QVariantList press{QVariantMap{{QStringLiteral("prop"), rotation}, {QStringLiteral("seconds"), 1.0}}};
+    const QList<drift::KeyframeRef> press{drift::KeyframeRef{rotation, 1.0}};
     state.keyframes()->previewMoveKeys(track, clip, press, 1.0);
     QCOMPARE(state.keyframes()->collisions().size(), 1);
-    QVERIFY(state.keyframes()->collidesWith(QVariantList{QVariantMap{{QStringLiteral("prop"), rotation},
-                                                                       {QStringLiteral("seconds"), 2.0}}}));
+    QVERIFY(state.keyframes()->collidesWith({drift::KeyframeRef{rotation, 2.0}}));
     state.keyframes()->previewMoveKeys(track, clip, press, 0.5);
     QVERIFY(state.keyframes()->collisions().isEmpty());
     QVERIFY(spy.count() >= 2);
@@ -6953,20 +7793,20 @@ void EditorStateTest::keyframeNudgesFoldIntoOneUndoStep()
     interaction.setProperty("clip", clip);
     interaction.setProperty("fps", double(fps));
     interaction.attach(nullptr, nullptr, nullptr, state.keyframes());
-    selection.replace({QVariantMap{{QStringLiteral("prop"), rotation}, {QStringLiteral("seconds"), 1.0}}});
+    selection.replace({drift::KeyframeRef{rotation, 1.0}});
     for (int i = 0; i < 3; ++i) {
         QVERIFY(interaction.nudge(1, 0, false));
         QCOMPARE(selection.count(), 1);
     }
-    QVERIFY(qAbs(selection.refs().first().toMap().value(QStringLiteral("seconds")).toDouble() - (1.0 + 3 * step)) < 1e-4);
+    QVERIFY(qAbs(selection.refs().first().seconds - (1.0 + 3 * step)) < 1e-4);
     QVERIFY(state.previewDragActive());
     state.drag()->commit();
     QVERIFY(!state.previewDragActive());
 
     state.undo();
-    const QVariantList keys = state.clipKeyframes(track, clip, rotation);
+    const QList<drift::KeyframePointView> keys = state.clipKeyframes(track, clip, rotation);
     QCOMPARE(keys.size(), 2);
-    QVERIFY(qAbs(keys.first().toMap().value(QStringLiteral("seconds")).toDouble() - 1.0) < 1e-6);
+    QVERIFY(qAbs(keys.first().seconds - 1.0) < 1e-6);
 }
 
 void EditorStateTest::keyframeScaleMoveLeavesPositionKeysAlone()
@@ -6985,8 +7825,8 @@ void EditorStateTest::keyframeScaleMoveLeavesPositionKeysAlone()
     state.setClipKeyframe(track, clip, x, 1.0, 5.0);
     state.setClipKeyframe(track, clip, x, 2.0, 7.0);
     const auto has = [&](const QString &prop, double seconds) {
-        for (const QVariant &k : state.clipKeyframes(track, clip, prop)) {
-            if (qAbs(k.toMap().value(QStringLiteral("seconds")).toDouble() - seconds) < 1e-4)
+        for (const drift::KeyframePointView &k : state.clipKeyframes(track, clip, prop)) {
+            if (qAbs(k.seconds - seconds) < 1e-4)
                 return true;
         }
         return false;
@@ -6995,9 +7835,9 @@ void EditorStateTest::keyframeScaleMoveLeavesPositionKeysAlone()
     QVERIFY(has(x, 1.0) && has(x, 2.0) && has(scaleX, 1.0) && has(scaleY, 1.0));
 
     const auto ref = [](const QString &prop, double seconds) {
-        return QVariantMap{{QStringLiteral("prop"), prop}, {QStringLiteral("seconds"), seconds}};
+        return drift::KeyframeRef{prop, seconds};
     };
-    const QVariantList scale{ref(scaleX, 1.0), ref(scaleY, 1.0)};
+    const QList<drift::KeyframeRef> scale{ref(scaleX, 1.0), ref(scaleY, 1.0)};
     state.keyframes()->previewMoveKeys(track, clip, scale, 0.5);
     state.keyframes()->previewMoveKeys(track, clip, scale, 0.75);
     QVERIFY(has(scaleX, 1.75) && has(scaleY, 1.75));
@@ -7037,7 +7877,7 @@ void EditorStateTest::keyframeCurvesModelHitTestsMarqueesAndFits()
     curves.setGraphMargin(8);
     curves.setViewHeight(116);
     QCOMPARE(curves.graphHeight(), 100.0);
-    curves.setCurveShown({{rotation, true}});
+    curves.setCurveShown({rotation});
     QCOMPARE(curves.count(), 1);
 
     QVERIFY(qAbs(curves.vMin() - 9.0) < 1e-9);
@@ -7045,7 +7885,7 @@ void EditorStateTest::keyframeCurvesModelHitTestsMarqueesAndFits()
     QVERIFY(qAbs(curves.screenY(10.0, 0) - (8 + 100 - 100.0 / 12)) < 1e-6);
     QVERIFY(qAbs(curves.valueForY(curves.screenY(15.0, 0) - 8, 0) - 15.0) < 1e-6);
 
-    selection.replace({QVariantMap{{QStringLiteral("prop"), rotation}, {QStringLiteral("seconds"), 2.0}}});
+    selection.replace({drift::KeyframeRef{rotation, 2.0}});
     curves.fitValues(true);
     QVERIFY(qAbs(curves.vMin() - 18.0) < 1e-9 && qAbs(curves.vMax() - 22.0) < 1e-9);
     selection.clear();
@@ -7055,16 +7895,17 @@ void EditorStateTest::keyframeCurvesModelHitTestsMarqueesAndFits()
     curves.lockRanges();
     curves.panValuesBy(50);
     QVERIFY(qAbs(curves.vMin() - 15.0) < 1e-9);
-    QVERIFY(qAbs(curves.series().first().toMap().value(QStringLiteral("valueMin")).toDouble() - 9.0) < 1e-9);
+    QVERIFY(qAbs(curves.series().first().valueMin - 9.0) < 1e-9);
     QVERIFY(qAbs(curves.valueDelta(rotation, -100) - 12.0) < 1e-9);
     curves.unlockRanges();
-    QVERIFY(qAbs(curves.series().first().toMap().value(QStringLiteral("valueMin")).toDouble() - 15.0) < 1e-9);
+    QVERIFY(qAbs(curves.series().first().valueMin - 15.0) < 1e-9);
     QCOMPARE(curves.valueDelta(rotation, -100), 0.0);
 
     curves.setNormalize(true);
-    const QVariantMap own = curves.series().first().toMap();
-    QCOMPARE(own.value(QStringLiteral("valueMin")).toDouble(), -180.0);
-    QCOMPARE(own.value(QStringLiteral("valueMax")).toDouble(), 180.0);
+    // Rotation can span several turns, so it has no fixed range: normalizing uses its padded keys.
+    const drift::KeyframeCurveSeries own = curves.series().first();
+    QCOMPARE(own.valueMin, 9.0);
+    QCOMPARE(own.valueMax, 22.0);
 }
 
 void EditorStateTest::keyframeScaleMathMatchesTheCanvasBox()
@@ -7075,7 +7916,7 @@ void EditorStateTest::keyframeScaleMathMatchesTheCanvasBox()
     const int track = state.selectedTrack();
     const int clip = state.selectedClip();
     state.beginPreviewDrag(QStringLiteral("Scale"));
-    state.keyframes()->previewScale(track, clip, QVariantMap{{QStringLiteral("scaleX"), 1.0}, {QStringLiteral("scaleY"), 0.5}}, 2.0);
+    state.keyframes()->previewScale(track, clip, drift::KeyframeScale{1.0, 0.5}, 2.0);
     state.commitPreviewDrag();
     const drift::Clip &scaled = state.project()->tracks().at(track).clips.at(clip);
     QCOMPARE(scaled.scaleX.evaluateAt(0), 2.0);
@@ -7098,7 +7939,7 @@ void EditorStateTest::keyframeCopyPasteRemapsEffectsAndSkipsOutOfRange()
     state.setClipKeyframe(track, source, contrast, 1.5, 0.7);
 
     const auto ref = [](const QString &prop, double seconds) {
-        return QVariantMap{{QStringLiteral("prop"), prop}, {QStringLiteral("seconds"), seconds}};
+        return drift::KeyframeRef{prop, seconds};
     };
     QCOMPARE(state.keyframes()->copyKeys(track, source, {ref(x, 1.0), ref(contrast, 1.5)}), 2);
     QCOMPARE(state.keyframes()->clipboardCount(), 2);
@@ -7113,17 +7954,17 @@ void EditorStateTest::keyframeCopyPasteRemapsEffectsAndSkipsOutOfRange()
     const double start = drift::usToSeconds(targetClip.timelineStart);
     const double end = drift::usToSeconds(targetClip.timelineStart + targetClip.timelineDuration);
 
-    const auto keyAt = [](const QVariantList &keys, double seconds) {
-        for (const QVariant &key : keys) {
-            if (qAbs(key.toMap().value(QStringLiteral("seconds")).toDouble() - seconds) < 1e-3)
-                return key.toMap();
+    const auto keyAt = [](const QList<drift::KeyframePointView> &keys, double seconds) {
+        for (const drift::KeyframePointView &key : keys) {
+            if (qAbs(key.seconds - seconds) < 1e-3)
+                return drift::json::toVariant(key).toMap();
         }
         return QVariantMap{};
     };
     const int xBefore = state.clipKeyframes(track, target, x).size();
     const int contrastBefore = state.clipKeyframes(track, target, remappedContrast).size();
 
-    const QVariantList pasted = state.keyframes()->pasteKeys(track, target, start + 0.5);
+    const QList<drift::KeyframeRef> pasted = state.keyframes()->pasteKeys(track, target, start + 0.5);
     QCOMPARE(pasted.size(), 2);
     const QVariantMap xKey = keyAt(state.clipKeyframes(track, target, x), start + 0.5);
     QVERIFY(!xKey.isEmpty());
@@ -7138,9 +7979,9 @@ void EditorStateTest::keyframeCopyPasteRemapsEffectsAndSkipsOutOfRange()
     QCOMPARE(state.clipKeyframes(track, target, remappedContrast).size(), contrastBefore);
 
     // Only x fits before the clip's end, so the contrast key is skipped and nothing else is written.
-    const QVariantList partial = state.keyframes()->pasteKeys(track, target, end - 0.25);
+    const QList<drift::KeyframeRef> partial = state.keyframes()->pasteKeys(track, target, end - 0.25);
     QCOMPARE(partial.size(), 1);
-    QCOMPARE(partial.first().toMap().value(QStringLiteral("prop")).toString(), x);
+    QCOMPARE(partial.first().prop, x);
     QVERIFY(!keyAt(state.clipKeyframes(track, target, x), end - 0.25).isEmpty());
     QCOMPARE(state.clipKeyframes(track, target, remappedContrast).size(), contrastBefore);
 }
@@ -7153,47 +7994,46 @@ void EditorStateTest::depthEffectEditorStateResolvesHandles()
     state.addTextClip(QStringLiteral("Lit"), 0.0);
     const int track = state.selectedTrack();
     const int clip = state.selectedClip();
-    QVERIFY(state.preview()->depthEffectEditorState().isEmpty());
+    QVERIFY(!state.preview()->depthEffectEditorState().frame.hasFrame);
 
     state.addEffect(track, clip, QStringLiteral("adjust.contrast"));
     state.addEffect(track, clip, QStringLiteral("depth.relight"));
     state.addEffect(track, clip, QStringLiteral("depth.focus"));
     state.setPlayheadSeconds(1.0);
 
-    QVariantMap editor = state.preview()->depthEffectEditorState();
-    QVERIFY(editor.value(QStringLiteral("hasFrame")).toBool());
-    QVariantList effects = editor.value(QStringLiteral("effects")).toList();
-    QCOMPARE(effects.size(), 2);
+    const auto firstLight = [&]() {
+        for (const drift::DepthEffectHandle &h : state.preview()->depthEffectEditorState().handles) {
+            if (h.kind == QLatin1String("light") && h.light == 1)
+                return h;
+        }
+        return drift::DepthEffectHandle{};
+    };
+    drift::DepthEditorState editor = state.preview()->depthEffectEditorState();
+    QVERIFY(editor.frame.hasFrame);
     // Indices are the stack's, so the overlay's "fx.<i>.<key>" writes land on the right effect.
-    QCOMPARE(effects.at(0).toMap().value(QStringLiteral("index")).toInt(), 1);
-    QCOMPARE(effects.at(1).toMap().value(QStringLiteral("index")).toInt(), 2);
-    QVariantMap relight = effects.at(0).toMap().value(QStringLiteral("params")).toMap();
-    // Defaults are filled in for parameters the clip never set.
-    QVERIFY(relight.value(QStringLiteral("light1_enabled")).toBool());
-    QCOMPARE(relight.value(QStringLiteral("light1_x")).toDouble(), 0.2);
+    // Defaults are filled in for parameters the clip never set: light 1 is on, at x 0.2.
+    QCOMPARE(firstLight().effect, 1);
+    QCOMPARE(firstLight().x, 0.2);
+    QCOMPARE(editor.handles.constLast().kind, QStringLiteral("focus"));
+    QCOMPARE(editor.handles.constLast().effect, 2);
 
     // A handle drag writes the static value while the parameter is not animated...
-    state.setAutoKeyEnabled(false);
+    state.setRecordKeyframes(false);
     state.beginPreviewDrag(QStringLiteral("Move light"));
     state.previewSetClipKeyframe(track, clip, QStringLiteral("fx.1.light1_x"), 1.0, 0.6);
     state.commitPreviewDrag();
-    relight = state.preview()->depthEffectEditorState().value(QStringLiteral("effects")).toList()
-                  .at(0).toMap().value(QStringLiteral("params")).toMap();
-    QCOMPARE(relight.value(QStringLiteral("light1_x")).toDouble(), 0.6);
+    QCOMPARE(firstLight().x, 0.6);
 
     // ...and once it is, the handle sits where the animation puts it at the playhead.
     state.setClipKeyframe(track, clip, QStringLiteral("fx.1.light1_x"), 0.0, 0.0);
     state.setClipKeyframe(track, clip, QStringLiteral("fx.1.light1_x"), 2.0, 1.0);
-    relight = state.preview()->depthEffectEditorState().value(QStringLiteral("effects")).toList()
-                  .at(0).toMap().value(QStringLiteral("params")).toMap();
-    QVERIFY(std::abs(relight.value(QStringLiteral("light1_x")).toDouble() - 0.5) < 1e-6);
+    QVERIFY(std::abs(firstLight().x - 0.5) < 1e-6);
 
     // A disabled effect draws no handles.
     state.setEffectEnabled(track, clip, 1, false);
-    effects = state.preview()->depthEffectEditorState().value(QStringLiteral("effects")).toList();
-    QCOMPARE(effects.size(), 1);
-    QCOMPARE(effects.at(0).toMap().value(QStringLiteral("catalogId")).toString(),
-             QStringLiteral("depth.focus"));
+    editor = state.preview()->depthEffectEditorState();
+    QCOMPARE(editor.handles.size(), 1);
+    QCOMPARE(editor.handles.constFirst().kind, QStringLiteral("focus"));
 }
 
 void EditorStateTest::behindSubjectTargetsAChosenClip()
@@ -7203,7 +8043,7 @@ void EditorStateTest::behindSubjectTargetsAChosenClip()
     drift::Project &project = *state.project();
     project.tracks().clear();
     for (int i = 0; i < 3; ++i)
-        project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+        project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
 
     // A title on top, two stills beneath it, the lower one estimated.
     const auto still = [&](const QString &id, const QString &name, int track) {
@@ -7230,28 +8070,26 @@ void EditorStateTest::behindSubjectTargetsAChosenClip()
     state.selectClip(0, 0);
     state.setPlayheadSeconds(1.0);
 
-    const QVariantList candidates = state.effectClipCandidates(0, 0);
+    const QList<EffectClipTarget> candidates = state.effectClipCandidates(0, 0);
     QCOMPARE(candidates.size(), 2);
-    QCOMPARE(candidates.at(0).toMap().value(QStringLiteral("id")).toString(), QStringLiteral("near"));
-    QCOMPARE(candidates.at(1).toMap().value(QStringLiteral("name")).toString(), QStringLiteral("Interview"));
-    QVERIFY(candidates.at(1).toMap().value(QStringLiteral("hasDepth")).toBool());
+    QCOMPARE(candidates.at(0).id, QStringLiteral("near"));
+    QCOMPARE(candidates.at(1).name, QStringLiteral("Interview"));
+    QVERIFY(candidates.at(1).hasDepth);
 
     // Automatic is the nearest clip beneath, depth or not — the same one the renderer uses.
-    QVariantMap target = state.effectClipTarget(0, 0, 0, QStringLiteral("target"));
-    QCOMPARE(target.value(QStringLiteral("id")).toString(), QStringLiteral("near"));
-    QVERIFY(!target.value(QStringLiteral("explicit")).toBool());
-    QVERIFY(!target.value(QStringLiteral("hasDepth")).toBool());
+    EffectClipTarget target = state.effectClipTarget(0, 0, 0, QStringLiteral("target"));
+    QCOMPARE(target.id, QStringLiteral("near"));
+    QVERIFY(!target.isExplicit);
+    QVERIFY(!target.hasDepth);
 
     QVERIFY(state.setEffectClipParam(0, 0, 0, QStringLiteral("target"), QStringLiteral("far")));
     target = state.effectClipTarget(0, 0, 0, QStringLiteral("target"));
-    QCOMPARE(target.value(QStringLiteral("id")).toString(), QStringLiteral("far"));
-    QVERIFY(target.value(QStringLiteral("explicit")).toBool());
-    QVERIFY(target.value(QStringLiteral("hasDepth")).toBool());
+    QCOMPARE(target.id, QStringLiteral("far"));
+    QVERIFY(target.isExplicit);
+    QVERIFY(target.hasDepth);
     // Adding the effect gave the title an adjustment lane, so indices are checked by what they
     // point at: they are what the inspector hands to depth.estimate.
-    QCOMPARE(project.tracks().at(target.value(QStringLiteral("track")).toInt())
-                 .clips.at(target.value(QStringLiteral("clip")).toInt()).id,
-             QStringLiteral("far"));
+    QCOMPARE(project.tracks().at(target.track).clips.at(target.clip).id, QStringLiteral("far"));
 
     // Only clip params take a clip id.
     QVERIFY(!state.setEffectClipParam(0, 0, 0, QStringLiteral("depth"), QStringLiteral("far")));
@@ -7259,7 +8097,7 @@ void EditorStateTest::behindSubjectTargetsAChosenClip()
     // One undo step back to automatic.
     state.undo();
     target = state.effectClipTarget(0, 0, 0, QStringLiteral("target"));
-    QCOMPARE(target.value(QStringLiteral("id")).toString(), QStringLiteral("near"));
+    QCOMPARE(target.id, QStringLiteral("near"));
 }
 
 void EditorStateTest::effectRemovalRemapsGraphSelection()
@@ -7312,7 +8150,7 @@ void EditorStateTest::previewDragUndoEdges()
     QCOMPARE(state.propertyValueAt(track, clip, QStringLiteral("positionX"), 0.0, 0.0), x0);
 
     state.undo();
-    QVERIFY(state.clipAt(track, clip).isEmpty());
+    QVERIFY(state.clipAt(track, clip).kind.isEmpty());
 }
 
 void EditorStateTest::previewSetTextRectResizesTheFrame()
@@ -7324,7 +8162,7 @@ void EditorStateTest::previewSetTextRectResizesTheFrame()
     const int track = state.selectedTrack();
     const int clip = state.selectedClip();
 
-    const QVariantMap before = state.selectedClipData().value(QStringLiteral("textStyle")).toMap();
+    const QVariantMap before = drift::appcontroller_detail::textStyleViewToVariant(state.selectedClipData().textStyle);
     const int basePixelSize = before.value(QStringLiteral("pixelSize")).toInt();
     QVERIFY(basePixelSize > 0);
 
@@ -7338,8 +8176,8 @@ void EditorStateTest::previewSetTextRectResizesTheFrame()
     QCOMPARE(after.frameH, 600.0);
     QCOMPARE(after.positionX.evaluateAt(0), 410.0);
     QCOMPARE(after.textStyle.pixelSize, basePixelSize);
-    const QVariantMap data = state.selectedClipData();
-    QCOMPARE(data.value(QStringLiteral("frameW")).toDouble(), 800.0);
+    const ClipView data = state.selectedClipData();
+    QCOMPARE(data.frameW, 800.0);
 
     // The frame and the position land in one undo entry, so a single undo restores both.
     state.undo();
@@ -7352,34 +8190,33 @@ void EditorStateTest::fontCatalogIsExposedToQml()
     AssetLibrary library;
     AppController state(&library);
 
-    const QVariantList catalog = state.fontCatalog();
+    const QList<drift::FontFamilyView> catalog = state.fontCatalog();
     if (catalog.isEmpty())
         QSKIP("font bundle not present — see recipes/fetch-fonts.py in drift-addons");
 
     // Every key the FontPicker delegate and the weight combo read must actually arrive.
-    for (const QVariant &entry : catalog) {
-        const QVariantMap family = entry.toMap();
-        QVERIFY(!family.value(QStringLiteral("family")).toString().isEmpty());
-        QVERIFY(!family.value(QStringLiteral("qtFamily")).toString().isEmpty());
-        QVERIFY(!family.value(QStringLiteral("categoryLabel")).toString().isEmpty());
-        QVERIFY(!family.value(QStringLiteral("weights")).toList().isEmpty());
+    for (const drift::FontFamilyView &family : catalog) {
+        QVERIFY(!family.family.isEmpty());
+        QVERIFY(!family.qtFamily.isEmpty());
+        QVERIFY(!family.categoryLabel.isEmpty());
+        QVERIFY(!family.weights.isEmpty());
     }
 
     const auto findFamily = [&](const QString &name) {
-        for (const QVariant &entry : catalog) {
-            if (entry.toMap().value(QStringLiteral("family")).toString() == name)
-                return entry.toMap();
+        for (const drift::FontFamilyView &entry : catalog) {
+            if (entry.family == name)
+                return entry;
         }
-        return QVariantMap{};
+        return drift::FontFamilyView{};
     };
 
-    const QVariantMap anton = findFamily(QStringLiteral("Anton"));
-    QCOMPARE(anton.value(QStringLiteral("weights")).toList().size(), 1);
-    QCOMPARE(anton.value(QStringLiteral("hasItalic")).toBool(), false);
+    const drift::FontFamilyView anton = findFamily(QStringLiteral("Anton"));
+    QCOMPARE(anton.weights.size(), 1);
+    QCOMPARE(anton.hasItalic, false);
 
-    const QVariantMap montserrat = findFamily(QStringLiteral("Montserrat"));
-    QVERIFY(montserrat.value(QStringLiteral("weights")).toList().size() >= 6);
-    QCOMPARE(montserrat.value(QStringLiteral("hasItalic")).toBool(), true);
+    const drift::FontFamilyView montserrat = findFamily(QStringLiteral("Montserrat"));
+    QVERIFY(montserrat.weights.size() >= 6);
+    QCOMPARE(montserrat.hasItalic, true);
 
     QVERIFY(!state.fontCategories().isEmpty());
 }
@@ -7391,23 +8228,21 @@ void EditorStateTest::effectBrowserCategoriesAndApply()
 
     // Built-in categories (color first), plus extras contributed by bundled effect packages.
     // Counting exactly would just be a tally of how many packages ship today.
-    const QVariantList categories = state.effectCategories();
+    const QList<CatalogCategory> categories = state.effectCategories();
     QVERIFY(categories.size() >= 5);
-    QCOMPARE(categories.first().toMap().value(QStringLiteral("id")).toString(), QStringLiteral("color"));
-    QCOMPARE(categories.first().toMap().value(QStringLiteral("label")).toString(),
-             QStringLiteral("Color"));
+    QCOMPARE(categories.first().id, QStringLiteral("color"));
+    QCOMPARE(categories.first().label, QStringLiteral("Color"));
 
-    const QVariantList catalog = state.effectCatalog();
+    const QList<EffectCatalogItem> catalog = state.effectCatalog();
     QVERIFY(catalog.size() >= 16);
 
     QSet<QString> categoryIds;
-    for (const QVariant &category : categories)
-        categoryIds.insert(category.toMap().value(QStringLiteral("id")).toString());
+    for (const CatalogCategory &category : categories)
+        categoryIds.insert(category.id);
 
-    for (const QVariant &entry : catalog) {
-        const QVariantMap preset = entry.toMap();
-        QVERIFY(categoryIds.contains(preset.value(QStringLiteral("category")).toString()));
-        QVERIFY(!preset.value(QStringLiteral("categoryLabel")).toString().isEmpty());
+    for (const EffectCatalogItem &preset : catalog) {
+        QVERIFY(categoryIds.contains(preset.category));
+        QVERIFY(!preset.categoryLabel.isEmpty());
     }
 
     state.addTextClip(QStringLiteral("FX"), 0.0);
@@ -7417,17 +8252,16 @@ void EditorStateTest::effectBrowserCategoriesAndApply()
     QVERIFY(clip >= 0);
 
     state.addEffect(track, clip, QStringLiteral("rgb_split"));
-    QVariantList effects = state.selectedClipData().value(QStringLiteral("effects")).toList();
+    const QList<EffectView> effects = state.selectedClipData().effects;
     QCOMPARE(effects.size(), 1);
     QCOMPARE(state.selectedClipEffects().size(), 1);
-    QCOMPARE(effects.first().toMap().value(QStringLiteral("catalogId")).toString(),
-             QStringLiteral("rgb_split"));
-    QCOMPARE(effects.first().toMap().value(QStringLiteral("label")).toString(), QStringLiteral("RGB Split"));
+    QCOMPARE(effects.first().catalogId, QStringLiteral("rgb_split"));
+    QCOMPARE(effects.first().label, QStringLiteral("RGB Split"));
     QCOMPARE(videoEffectsOf(*state.project(),
                             state.project()->tracks()[track].clips[clip]).size(), 1);
 
     state.removeEffect(track, clip, 0);
-    QCOMPARE(state.selectedClipData().value(QStringLiteral("effects")).toList().size(), 0);
+    QCOMPARE(state.selectedClipData().effects.size(), 0);
     QCOMPARE(state.selectedClipEffects().size(), 0);
     QCOMPARE(videoEffectsOf(*state.project(),
                             state.project()->tracks()[track].clips[clip]).size(), 0);
@@ -7438,8 +8272,10 @@ void EditorStateTest::multiSelectClipboardGuidesAndShortcuts()
     AssetLibrary library;
     AppController state(&library);
 
+    // Clear of each other: a text clip is 5 s, and one added over another now takes a lane of its
+    // own, which would put these two on different tracks.
     state.addTextClip(QStringLiteral("A"), 0.0);
-    state.addTextClip(QStringLiteral("B"), 2.0);
+    state.addTextClip(QStringLiteral("B"), 6.0);
 
     const int track = state.selectedTrack();
     QVERIFY(track >= 0);
@@ -7455,13 +8291,13 @@ void EditorStateTest::multiSelectClipboardGuidesAndShortcuts()
     state.setPlayheadSeconds(10.0);
     state.copySelection();
     state.pasteAtPlayhead();
-    QCOMPARE(state.tracks().at(track).toMap().value(QStringLiteral("clips")).toList().size(), 4);
+    QCOMPARE(state.tracks().at(track).clips.size(), 4);
 
     // Nudge and cut do not crash and remain undoable.
     state.nudgeSelection(0.25);
     QVERIFY(state.undoAvailable());
     state.cutSelection();
-    QVERIFY(state.tracks().at(track).toMap().value(QStringLiteral("clips")).toList().size() <= 2);
+    QVERIFY(state.tracks().at(track).clips.size() <= 2);
 
     // Guides state is writable.
     state.preview()->setGuidesEnabled(true);
@@ -7474,11 +8310,10 @@ void EditorStateTest::multiSelectClipboardGuidesAndShortcuts()
     QCOMPARE(state.shortcutFor(QStringLiteral("nudgeRight")), QStringLiteral("Ctrl+Alt+Shift+Right"));
 
     bool found = false;
-    for (const QVariant &entry : state.actions()) {
-        const QVariantMap action = entry.toMap();
-        if (action.value(QStringLiteral("id")).toString() != QStringLiteral("nudgeRight"))
+    for (const drift::KeymapAction &action : state.actions()) {
+        if (action.id != QStringLiteral("nudgeRight"))
             continue;
-        QCOMPARE(action.value(QStringLiteral("shortcut")).toString(), QStringLiteral("Ctrl+Alt+Shift+Right"));
+        QCOMPARE(action.shortcut, QStringLiteral("Ctrl+Alt+Shift+Right"));
         found = true;
     }
     QVERIFY(found);
@@ -7490,7 +8325,7 @@ void EditorStateTest::multiSelectClipboardGuidesAndShortcuts()
 static void appendAdjacentShapeClips(drift::Project &project, drift::TimeUs gapUs = 0)
 {
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
 
     drift::Clip clipA;
     clipA.id = QStringLiteral("clip-a");
@@ -7511,7 +8346,7 @@ static void appendAdjacentShapeClips(drift::Project &project, drift::TimeUs gapU
 static void appendCombinedVideoClip(drift::Project &project)
 {
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
 
     drift::MediaAsset asset;
     asset.id = QStringLiteral("asset-video");
@@ -7541,8 +8376,8 @@ static void appendCombinedVideoClip(drift::Project &project)
 static void appendLinkedVideoAudioPair(drift::Project &project)
 {
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
-    project.tracks().append(drift::Track{.type = drift::TrackType::Audio});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
 
     drift::MediaAsset asset;
     asset.id = QStringLiteral("asset-video");
@@ -7592,7 +8427,7 @@ static void appendLinkedVideoAudioPair(drift::Project &project)
 static void appendSubtitleLane(drift::Project &project)
 {
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Subtitle});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Subtitle, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
     const double starts[] = {0.0, 5.0, 12.0};
     for (int i = 0; i < 3; ++i) {
         drift::Clip clip;
@@ -7602,14 +8437,14 @@ static void appendSubtitleLane(drift::Project &project)
         clip.timelineDuration = drift::secondsToUs(2.0);
         clip.srcOut = clip.timelineDuration;
         clip.textStyle.pixelSize = 40 + i;
-        clip.subtitleCues = {drift::SubtitleCue{0, drift::secondsToUs(1.0), QStringLiteral("cue %1").arg(i)}};
+        clip.subtitleCues = {drift::SubtitleCue{0, drift::secondsToUs(1.0), QStringLiteral("cue %1").arg(i), {}, {}, {}, {}}};
         project.tracks()[0].clips.append(clip);
     }
 }
 
-static QVariantMap clipPair(int track, int clip)
+static ClipRefView clipPair(int track, int clip)
 {
-    return {{QStringLiteral("track"), track}, {QStringLiteral("clip"), clip}};
+    return {track, clip};
 }
 
 void EditorStateTest::mergeSelectedSubtitleClips()
@@ -7710,7 +8545,7 @@ static void fillCues(drift::Project &project, int count)
     clip.subtitleCues.clear();
     for (int i = 0; i < count; ++i) {
         clip.subtitleCues.append(drift::SubtitleCue{drift::secondsToUs(i * 2.0), drift::secondsToUs(i * 2.0 + 1.0),
-                                                    QStringLiteral("cue %1").arg(i)});
+                                                    QStringLiteral("cue %1").arg(i), {}, {}, {}, {}});
     }
 }
 
@@ -7723,7 +8558,7 @@ void EditorStateTest::subtitleApplyTextIsOneUndoStep()
 
     const QString srt = QStringLiteral("1\n00:00:00,000 --> 00:00:01,500\nhello\n\n2\n00:00:03,000 --> 00:00:04,000\nworld\n");
     QCOMPARE(subs->detectFormat(srt), QStringLiteral("srt"));
-    QCOMPARE(subs->parseText(srt, QStringLiteral("srt")).value(QStringLiteral("count")).toInt(), 2);
+    QCOMPARE(subs->parseText(srt, QStringLiteral("srt")).count(), 2);
     QVERIFY(subs->applyText(0, 0, srt, QStringLiteral("srt"), false));
     QCOMPARE(state.project()->tracks()[0].clips[0].subtitleCues.size(), 2);
     QCOMPARE(subs->cues(0, 0).size(), 2);
@@ -7743,6 +8578,88 @@ void EditorStateTest::subtitleApplyTextIsOneUndoStep()
     const QString text = subs->cuesText(0, 0, QStringLiteral("srt"), false);
     QVERIFY(subs->applyText(0, 0, text, QStringLiteral("srt"), false));
     QCOMPARE(state.project()->tracks()[0].clips[0].subtitleCues.size(), 3);
+}
+
+void EditorStateTest::subtitleWordEditsAreUndoableAndLock()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    fillCues(*state.project(), 2);
+    SubtitleController *subs = state.subtitles();
+    auto &cues = state.project()->tracks()[0].clips[0].subtitleCues;
+    cues[0].text = QStringLiteral("alpha beta gamma delta");
+    cues[0].endUs = drift::secondsToUs(4.0);
+    const auto words = [&]() { return state.project()->tracks()[0].clips[0].subtitleCues.at(0).words; };
+    const auto cueText = [&](int i) { return state.project()->tracks()[0].clips[0].subtitleCues.at(i).text; };
+    const auto cueCount = [&]() { return state.project()->tracks()[0].clips[0].subtitleCues.size(); };
+
+    QVERIFY(subs->setWord(0, 0, 0, 1, {{QStringLiteral("role"), 2}}));
+    QCOMPARE(words().size(), 4);
+    QCOMPARE(words().at(1).role, 2);
+    QVERIFY(words().at(1).locked);
+    QVERIFY(!words().at(0).locked);
+    state.undo();
+    QVERIFY(words().isEmpty());
+
+    QVERIFY(subs->setWord(0, 0, 0, 1, {{QStringLiteral("start"), 0.0}, {QStringLiteral("end"), 99.0}}));
+    QCOMPARE(words().at(1).startUs, words().at(0).endUs);
+    QCOMPARE(words().at(1).endUs, words().at(2).startUs);
+    QVERIFY(words().at(1).locked);
+
+    QVERIFY(subs->setWord(0, 0, 0, 2, {{QStringLiteral("hidden"), true}, {QStringLiteral("emoji"), QStringLiteral("X")},
+                                       {QStringLiteral("style"), QVariantMap{{QStringLiteral("color"), QStringLiteral("#ff0000")},
+                                                                             {QStringLiteral("bold"), true}}}}));
+    QVERIFY(words().at(2).hidden);
+    QCOMPARE(words().at(2).emoji, QStringLiteral("X"));
+    QVERIFY(words().at(2).style && words().at(2).style->bold && !words().at(2).style->italic);
+    QVERIFY(subs->setWord(0, 0, 0, 2, {{QStringLiteral("style"), QVariantMap{}}}));
+    QVERIFY(!words().at(2).style);
+    QVERIFY(subs->setWord(0, 0, 0, 3, {{QStringLiteral("text"), QStringLiteral("omega")}}));
+    QCOMPARE(cueText(0), QStringLiteral("alpha beta gamma omega"));
+    QVERIFY(!subs->setWord(0, 0, 0, 9, {{QStringLiteral("role"), 1}}));
+
+    QVERIFY(subs->toggleLineBreak(0, 0, 0, 2));
+    QCOMPARE(cueText(0), QStringLiteral("alpha beta\ngamma omega"));
+    QCOMPARE(words().size(), 4);
+    QVERIFY(subs->toggleLineBreak(0, 0, 0, 2));
+    QCOMPARE(cueText(0), QStringLiteral("alpha beta gamma omega"));
+
+    QVERIFY(subs->removeWord(0, 0, 0, 1));
+    QCOMPARE(cueText(0), QStringLiteral("alpha gamma omega"));
+    QCOMPARE(words().size(), 3);
+    state.undo();
+    QCOMPARE(cueText(0), QStringLiteral("alpha beta gamma omega"));
+
+    QVERIFY(subs->splitCueAtWord(0, 0, 0, 2));
+    QCOMPARE(cueCount(), 3);
+    QCOMPARE(cueText(0), QStringLiteral("alpha beta"));
+    QCOMPARE(cueText(1), QStringLiteral("gamma omega"));
+    QCOMPARE(state.project()->tracks()[0].clips[0].subtitleCues.at(0).endUs,
+             state.project()->tracks()[0].clips[0].subtitleCues.at(1).startUs);
+    QCOMPARE(state.project()->tracks()[0].clips[0].subtitleCues.at(1).words.size(), 2);
+    QCOMPARE(state.project()->tracks()[0].clips[0].subtitleCues.at(1).words.at(0).startUs, drift::TimeUs(0));
+    QVERIFY(!subs->splitCueAtWord(0, 0, 0, 0));
+
+    QVERIFY(subs->mergeCueWithNext(0, 0, 0));
+    QCOMPARE(cueCount(), 3 - 1);
+    QCOMPARE(cueText(0), QStringLiteral("alpha beta gamma omega"));
+    QCOMPARE(words().size(), 4);
+    QCOMPARE(words().at(2).text, QStringLiteral("gamma"));
+    QVERIFY(words().at(2).startUs >= words().at(1).endUs);
+    QVERIFY(!subs->mergeCueWithNext(0, 0, 1));
+    state.undo();
+    QCOMPARE(cueCount(), 3);
+
+    state.undo();
+    QCOMPARE(cueCount(), 2);
+    QCOMPARE(cueText(0), QStringLiteral("alpha beta gamma omega"));
+
+    QCOMPARE(subs->addCueAfter(0, 0, 0), 1);
+    QCOMPARE(cueCount(), 3);
+    QCOMPARE(cueText(1), QString());
+    QCOMPARE(state.project()->tracks()[0].clips[0].subtitleCues.at(1).startUs, drift::secondsToUs(2.0));
+    state.undo();
+    QCOMPARE(cueCount(), 2);
 }
 
 void EditorStateTest::subtitleApplyTextExtendsClipDuration()
@@ -7810,21 +8727,21 @@ void EditorStateTest::subtitleSelectionModes()
     state.selectClip(0, 0);
 
     subs->selectCue(2, 0);
-    QCOMPARE(subs->selectedCues(), QVariantList{2});
+    QCOMPARE(subs->selectedCues(), QList<int>{2});
     QCOMPARE(state.selectedSubtitleCue(), 2);
     subs->selectCue(4, 1);
-    QCOMPARE(subs->selectedCues(), (QVariantList{2, 4}));
+    QCOMPARE(subs->selectedCues(), (QList<int>{2, 4}));
     subs->selectCue(2, 1);
-    QCOMPARE(subs->selectedCues(), QVariantList{4});
+    QCOMPARE(subs->selectedCues(), QList<int>{4});
     subs->selectCue(1, 0);
     subs->selectCue(3, 2);
-    QCOMPARE(subs->selectedCues(), (QVariantList{1, 2, 3}));
+    QCOMPARE(subs->selectedCues(), (QList<int>{1, 2, 3}));
     QCOMPARE(subs->anchorCue(), 1);
     subs->selectAll(0, 0);
     QCOMPARE(subs->selectedCues().size(), 6);
 
     state.setSelectedSubtitleCue(5);
-    QCOMPARE(subs->selectedCues(), QVariantList{5});
+    QCOMPARE(subs->selectedCues(), QList<int>{5});
 
     state.selectClip(0, 1);
     QVERIFY(subs->selectedCues().isEmpty());
@@ -7984,7 +8901,7 @@ void EditorStateTest::subtitleFileRoundTripVtt()
     file.close();
 
     state.project()->tracks()[0].clips[0].subtitleCues.clear();
-    state.project()->tracks()[0].clips[0].subtitleCues.append(drift::SubtitleCue{0, 1000, QStringLiteral("x")});
+    state.project()->tracks()[0].clips[0].subtitleCues.append(drift::SubtitleCue{0, 1000, QStringLiteral("x"), {}, {}, {}, {}});
     QVERIFY(subs->importFile(0, 0, vtt));
     const auto &cues = state.project()->tracks()[0].clips[0].subtitleCues;
     QCOMPARE(cues.size(), 3);
@@ -8000,7 +8917,7 @@ void EditorStateTest::generateSubtitlesRefusesOverlappingSources()
     drift::Clip other = state.project()->tracks().at(0).clips.at(0);
     other.id = QStringLiteral("clip-video-2");
     other.timelineStart = drift::secondsToUs(2.0);
-    state.project()->tracks().append(drift::Track{.type = drift::TrackType::Video});
+    state.project()->tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
     state.project()->tracks()[1].clips.append(other);
 
     state.setSelection({clipPair(0, 0), clipPair(1, 0)});
@@ -8083,9 +9000,9 @@ void EditorStateTest::separateAudioFromCombinedClip()
     QCOMPARE(state.project()->tracks().at(1).clips.at(0).timelineStart, drift::secondsToUs(4.0));
 
     // A saved project keeps both the link and the source association.
-    QString parseError;
-    const drift::Project reopened = drift::Project::fromJson(state.project()->toJson(), &parseError);
-    QVERIFY2(parseError.isEmpty(), qPrintable(parseError));
+    const auto reopenedParsed = drift::Project::fromJson(state.project()->toJson());
+    QVERIFY2(reopenedParsed.has_value(), reopenedParsed ? "" : qPrintable(reopenedParsed.error()));
+    const drift::Project reopened = *reopenedParsed;
     QCOMPARE(reopened.tracks().at(1).clips.at(0).sourceVideoClipId, videoId);
     QCOMPARE(reopened.tracks().at(1).clips.at(0).linkId, linkId);
 
@@ -8291,11 +9208,7 @@ void EditorStateTest::customFadeCurveSessionApplyAndCancel()
     QVERIFY(state.curves()->fadeActive());
     QCOMPARE(state.project()->tracks().at(0).clips.at(0).fadeInCurve, drift::FadeCurve::Custom);
 
-    state.curves()->setFadePoints(QVariantList{
-        QVariantMap{{QStringLiteral("t"), 0.0}, {QStringLiteral("g"), 0.0}},
-        QVariantMap{{QStringLiteral("t"), 0.5}, {QStringLiteral("g"), 0.2}},
-        QVariantMap{{QStringLiteral("t"), 1.0}, {QStringLiteral("g"), 1.0}},
-    });
+    state.curves()->setFadePoints(QList<FadeCurvePoint>{{0.0, 0.0}, {0.5, 0.2}, {1.0, 1.0}});
     QCOMPARE(state.project()->tracks().at(1).clips.at(0).fadeInCurve, drift::FadeCurve::Custom);
     QVERIFY(qAbs(state.project()->tracks().at(0).clips.at(0).fadeInShape.gainAt(0.5) - 0.2) < 1e-6);
 
@@ -8304,11 +9217,7 @@ void EditorStateTest::customFadeCurveSessionApplyAndCancel()
     QCOMPARE(state.project()->tracks().at(0).clips.at(0).fadeInCurve, drift::FadeCurve::Linear);
 
     state.curves()->beginFade(0, 0, QStringLiteral("in"));
-    state.curves()->setFadePoints(QVariantList{
-        QVariantMap{{QStringLiteral("t"), 0.0}, {QStringLiteral("g"), 0.0}},
-        QVariantMap{{QStringLiteral("t"), 0.5}, {QStringLiteral("g"), 0.75}},
-        QVariantMap{{QStringLiteral("t"), 1.0}, {QStringLiteral("g"), 1.0}},
-    });
+    state.curves()->setFadePoints(QList<FadeCurvePoint>{{0.0, 0.0}, {0.5, 0.75}, {1.0, 1.0}});
     state.curves()->applyFade();
     QVERIFY(!state.curves()->fadeActive());
     QCOMPARE(state.project()->tracks().at(0).clips.at(0).fadeInCurve, drift::FadeCurve::Custom);
@@ -8667,14 +9576,10 @@ void EditorStateTest::bezierFadeCurveSessionKeepsItsMode()
     // Reopening lands back in bezier rather than silently converting to a polyline.
     state.curves()->beginFade(0, 0, QStringLiteral("in"));
     QCOMPARE(state.curves()->fadeMode(), QStringLiteral("bezier"));
-    QCOMPARE(state.curves()->fadeHandles().at(0).toDouble(), 0.42);
+    QCOMPARE(state.curves()->fadeHandles().at(0), 0.42);
 
     // Switching to points inside the same session commits the polyline instead.
-    state.curves()->setFadePoints(QVariantList{
-        QVariantMap{{QStringLiteral("t"), 0.0}, {QStringLiteral("g"), 0.0}},
-        QVariantMap{{QStringLiteral("t"), 0.5}, {QStringLiteral("g"), 0.9}},
-        QVariantMap{{QStringLiteral("t"), 1.0}, {QStringLiteral("g"), 1.0}},
-    });
+    state.curves()->setFadePoints(QList<FadeCurvePoint>{{0.0, 0.0}, {0.5, 0.9}, {1.0, 1.0}});
     QCOMPARE(state.curves()->fadeMode(), QStringLiteral("points"));
     state.curves()->applyFade();
     QCOMPARE(state.project()->tracks().at(0).clips.at(0).fadeInCurve, drift::FadeCurve::Custom);
@@ -8729,10 +9634,10 @@ void EditorStateTest::addTransitionBetweenAdjacentClips()
     state.selectClip(0, 0);
     state.addTransition(0, 0, QStringLiteral("wipe_left"), 0.75);
 
-    const QVariantMap transition = state.transitionBetweenClips(0, 0);
-    QVERIFY(!transition.isEmpty());
-    QCOMPARE(transition.value(QStringLiteral("kind")).toString(), QStringLiteral("wipe_left"));
-    QCOMPARE(transition.value(QStringLiteral("duration")).toDouble(), 0.75);
+    const TransitionView transition = state.transitionBetweenClips(0, 0);
+    QVERIFY(!transition.id.isEmpty());
+    QCOMPARE(transition.kind, QStringLiteral("wipe_left"));
+    QCOMPARE(transition.duration, 0.75);
 }
 
 void EditorStateTest::addTransitionBetweenAdjacentTextClips()
@@ -8748,10 +9653,10 @@ void EditorStateTest::addTransitionBetweenAdjacentTextClips()
     QCOMPARE(state.project()->tracks().at(0).clips.size(), 2);
 
     state.addTransition(0, 0, QStringLiteral("crossfade"), 0.5);
-    const QVariantMap transition = state.transitionBetweenClips(0, 0);
-    QVERIFY(!transition.isEmpty());
-    QCOMPARE(transition.value(QStringLiteral("kind")).toString(), QStringLiteral("crossfade"));
-    QCOMPARE(transition.value(QStringLiteral("duration")).toDouble(), 0.5);
+    const TransitionView transition = state.transitionBetweenClips(0, 0);
+    QVERIFY(!transition.id.isEmpty());
+    QCOMPARE(transition.kind, QStringLiteral("crossfade"));
+    QCOMPARE(transition.duration, 0.5);
 }
 
 void EditorStateTest::clipAnimationUndoRestoresKind()
@@ -8796,11 +9701,7 @@ void EditorStateTest::animationCurveSessionIsSeparateFromFade()
     state.applyClipAnimationPreset(track, clip, QStringLiteral("animOut"), QStringLiteral("slideUp"));
     state.setClipFadeCurve(track, clip, QStringLiteral("out"), QStringLiteral("linear"));
 
-    const QVariantList pts{
-        QVariantMap{{QStringLiteral("t"), 0.0}, {QStringLiteral("g"), 0.0}},
-        QVariantMap{{QStringLiteral("t"), 0.5}, {QStringLiteral("g"), 0.1}},
-        QVariantMap{{QStringLiteral("t"), 1.0}, {QStringLiteral("g"), 1.0}},
-    };
+    const QList<FadeCurvePoint> pts{{0.0, 0.0}, {0.5, 0.1}, {1.0, 1.0}};
     state.curves()->beginFade(track, clip, QStringLiteral("out"), QStringLiteral("animation"));
     QCOMPARE(state.curves()->fadeTarget(), QStringLiteral("animation"));
     QCOMPARE(state.curves()->fadeEdge(), QStringLiteral("out"));
@@ -8831,12 +9732,49 @@ void EditorStateTest::clipAnimationKindsListsBuiltins()
 {
     AssetLibrary library;
     AppController state(&library);
-    const QVariantList kinds = state.clipAnimationKinds();
+    const QList<drift::ClipAnimationKindView> kinds = state.clipAnimationKinds();
     QCOMPARE(kinds.size(), 10);
-    QCOMPARE(kinds.first().toMap().value(QStringLiteral("id")).toString(), QStringLiteral("slideUp"));
-    QCOMPARE(kinds.last().toMap().value(QStringLiteral("id")).toString(), QStringLiteral("bounce"));
-    for (const QVariant &kind : kinds)
-        QVERIFY(!kind.toMap().value(QStringLiteral("label")).toString().isEmpty());
+    QCOMPARE(kinds.first().id, QStringLiteral("slideUp"));
+    QCOMPARE(kinds.last().id, QStringLiteral("bounce"));
+    for (const drift::ClipAnimationKindView &kind : kinds)
+        QVERIFY(!kind.label.isEmpty());
+}
+
+// A GLSL package is offered to the text slots it lists, set like a preset, and a loop-only one stays
+// out of the clip-level In/Out kinds.
+void EditorStateTest::textSlotsOfferShaderAnimations()
+{
+    reloadAnimationCatalog({QString::fromUtf8(DRIFT_TEST_ANIMATIONS_DIR)});
+    const auto restore = qScopeGuard([] { reloadAnimationCatalog({}); });
+
+    AssetLibrary library;
+    AppController state(&library);
+    const auto ids = [](const auto &list) {
+        QStringList out;
+        for (const auto &v : list)
+            out.append(v.id);
+        return out;
+    };
+    const QString rise = QStringLiteral("anim:text_glyph_rise");
+    for (const QString &slot : {QStringLiteral("in"), QStringLiteral("out"), QStringLiteral("loop")}) {
+        QVERIFY2(ids(state.textAnimationPresets(slot)).contains(rise), qPrintable(slot));
+        QVERIFY(ids(state.textAnimationCategories(slot)).contains(QStringLiteral("shader")));
+    }
+    QVERIFY(!ids(state.textAnimationPresets(QStringLiteral("loop"))).contains(QStringLiteral("anim:forge_sample_dissolve")));
+    QVERIFY(ids(state.textAnimationPresets(QStringLiteral("in"))).contains(QStringLiteral("anim:forge_sample_dissolve")));
+    QVERIFY(ids(state.clipAnimationKinds()).contains(QStringLiteral("text_glyph_rise")));
+
+    state.addTextClip(QStringLiteral("Title"), 0.0);
+    const int track = state.selectedTrack();
+    const int clip = state.selectedClip();
+    state.patchTextAnimationSlot(track, clip, QStringLiteral("loop"),
+                               QVariantMap{{QStringLiteral("preset"), rise},
+                                           {QStringLiteral("params"), QVariantMap{{QStringLiteral("rise"), 0.2}}},
+                                           {QStringLiteral("period"), 1.5}});
+    const drift::TextAnimationSlot &slot = state.project()->tracks().at(track).clips.at(clip).textStyle.animation.loop;
+    QCOMPARE(slot.presetId, rise);
+    QCOMPARE(slot.params.value(QStringLiteral("rise")).scalar, 0.2);
+    QCOMPARE(slot.periodUs, drift::secondsToUs(1.5));
 }
 
 void EditorStateTest::applyClipAnimationPresetCases()
@@ -8930,15 +9868,15 @@ void EditorStateTest::setTransitionKindAndDurationPersist()
     appendAdjacentShapeClips(*state.project());
 
     state.addTransition(0, 0, QStringLiteral("crossfade"), 0.5);
-    const QString transitionId = state.transitionBetweenClips(0, 0).value(QStringLiteral("id")).toString();
+    const QString transitionId = state.transitionBetweenClips(0, 0).id;
     QVERIFY(!transitionId.isEmpty());
 
     state.setTransitionKind(0, transitionId, QStringLiteral("zoom_in"));
     state.setTransitionDuration(0, transitionId, 1.25);
 
-    const QVariantMap transition = state.transitionBetweenClips(0, 0);
-    QCOMPARE(transition.value(QStringLiteral("kind")).toString(), QStringLiteral("zoom_in"));
-    QCOMPARE(transition.value(QStringLiteral("duration")).toDouble(), 1.25);
+    const TransitionView transition = state.transitionBetweenClips(0, 0);
+    QCOMPARE(transition.kind, QStringLiteral("zoom_in"));
+    QCOMPARE(transition.duration, 1.25);
 }
 
 void EditorStateTest::replaceTransitionOnDrop()
@@ -8948,13 +9886,13 @@ void EditorStateTest::replaceTransitionOnDrop()
     appendAdjacentShapeClips(*state.project());
 
     state.addTransition(0, 0, QStringLiteral("crossfade"), 0.5);
-    const QString firstId = state.transitionBetweenClips(0, 0).value(QStringLiteral("id")).toString();
+    const QString firstId = state.transitionBetweenClips(0, 0).id;
     QVERIFY(!firstId.isEmpty());
 
     state.addTransition(0, 0, QStringLiteral("wipe_right"), 0.5);
-    const QVariantMap replaced = state.transitionBetweenClips(0, 0);
-    QCOMPARE(replaced.value(QStringLiteral("id")).toString(), firstId);
-    QCOMPARE(replaced.value(QStringLiteral("kind")).toString(), QStringLiteral("wipe_right"));
+    const TransitionView replaced = state.transitionBetweenClips(0, 0);
+    QCOMPARE(replaced.id, firstId);
+    QCOMPARE(replaced.kind, QStringLiteral("wipe_right"));
     QCOMPARE(state.project()->tracks().at(0).transitions.size(), 1);
 }
 
@@ -8967,11 +9905,11 @@ void EditorStateTest::overlapDoesNotAutoApplyCrossfade()
     state.setAllowClipOverlap(true);
     state.moveClip(0, 1, drift::usToSeconds(state.project()->tracks().at(0).clips.at(1).timelineStart));
 
-    QVERIFY(state.transitionBetweenClips(0, 0).isEmpty());
+    QVERIFY(state.transitionBetweenClips(0, 0).id.isEmpty());
     QCOMPARE(state.project()->tracks().at(0).transitions.size(), 0);
 
     state.addTransition(0, 0, QStringLiteral("dip"), 0.5);
-    QCOMPARE(state.transitionBetweenClips(0, 0).value(QStringLiteral("kind")).toString(),
+    QCOMPARE(state.transitionBetweenClips(0, 0).kind,
              QStringLiteral("dip"));
 }
 
@@ -8982,7 +9920,7 @@ namespace {
 void buildOneClipProject(AppController &state, double startSeconds, double durationSeconds)
 {
     state.project()->tracks().clear();
-    state.project()->tracks().append(drift::Track{.type = drift::TrackType::Video});
+    state.project()->tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
 
     drift::Clip clip;
     clip.id = QStringLiteral("clip-a");
@@ -8999,8 +9937,8 @@ namespace {
 
 QString firstShapeId(const AppController &state)
 {
-    const QVariantList shapes = state.builtinShapes();
-    return shapes.isEmpty() ? QString() : shapes.first().toMap().value(QStringLiteral("id")).toString();
+    const QList<drift::ShapeView> shapes = state.builtinShapes();
+    return shapes.isEmpty() ? QString() : shapes.first().id;
 }
 
 } // namespace
@@ -9015,9 +9953,9 @@ void EditorStateTest::dropShapeOnNewTrackIsOneUndo()
     QVERIFY(!shape.isEmpty());
     const int undoBefore = state.m_undoStack.count();
 
-    const QVariantMap plan = state.dropAsset(QStringLiteral("shape"), shape, QString(), -1, 1.0, 0);
-    QVERIFY(plan.value(QStringLiteral("accepted")).toBool());
-    QCOMPARE(plan.value(QStringLiteral("mode")).toString(), QStringLiteral("newTrack"));
+    const drift::AssetDropPlan plan = state.dropAsset(QStringLiteral("shape"), shape, QString(), -1, 1.0, 0);
+    QVERIFY(plan.accepted);
+    QCOMPARE(plan.mode, QStringLiteral("newTrack"));
 
     const QList<drift::Track> &tracks = state.project()->tracks();
     QCOMPARE(tracks.size(), 2);
@@ -9034,20 +9972,20 @@ void EditorStateTest::dropShapeOnTrackUsesThatTrack()
     AssetLibrary library;
     AppController state(&library);
     state.project()->tracks().clear();
-    state.project()->tracks().append(drift::Track{.type = drift::TrackType::Shape});
-    state.project()->tracks().append(drift::Track{.type = drift::TrackType::Shape});
+    state.project()->tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Shape, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
+    state.project()->tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Shape, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
     const QString shape = firstShapeId(state);
 
-    const QVariantMap plan = state.planAssetDrop(QStringLiteral("shape"), shape, 1, 2.0, -1);
-    QCOMPARE(plan.value(QStringLiteral("mode")).toString(), QStringLiteral("gap"));
+    const drift::AssetDropPlan plan = state.planAssetDrop(QStringLiteral("shape"), shape, 1, 2.0, -1);
+    QCOMPARE(plan.mode, QStringLiteral("gap"));
     state.dropAsset(QStringLiteral("shape"), shape, QString(), 1, 2.0, -1);
     QCOMPARE(state.project()->tracks().at(0).clips.size(), 0);
     QCOMPARE(state.project()->tracks().at(1).clips.size(), 1);
 
     // A track that cannot take the kind is not a landing spot; the drop asks for a new track.
-    state.project()->tracks().append(drift::Track{.type = drift::TrackType::Audio});
-    const QVariantMap onAudio = state.planAssetDrop(QStringLiteral("shape"), shape, 2, 2.0, -1);
-    QCOMPARE(onAudio.value(QStringLiteral("mode")).toString(), QStringLiteral("newTrack"));
+    state.project()->tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
+    const drift::AssetDropPlan onAudio = state.planAssetDrop(QStringLiteral("shape"), shape, 2, 2.0, -1);
+    QCOMPARE(onAudio.mode, QStringLiteral("newTrack"));
 }
 
 // addStickerClip used to drop its track argument on the floor.
@@ -9055,14 +9993,14 @@ void EditorStateTest::stickerLandsOnRequestedTrack()
 {
     AssetLibrary library;
     AppController state(&library);
-    const QVariantList stickers = state.builtinStickers();
+    const QList<drift::StickerView> stickers = state.builtinStickers();
     if (stickers.isEmpty())
         QSKIP("no built-in stickers in this build");
     state.project()->tracks().clear();
-    state.project()->tracks().append(drift::Track{.type = drift::TrackType::Shape});
-    state.project()->tracks().append(drift::Track{.type = drift::TrackType::Shape});
+    state.project()->tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Shape, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
+    state.project()->tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Shape, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
 
-    state.addStickerClip(stickers.first().toMap().value(QStringLiteral("id")).toString(), 0.0, 1);
+    state.addStickerClip(stickers.first().id, 0.0, 1);
     QCOMPARE(state.project()->tracks().at(0).clips.size(), 0);
     QCOMPARE(state.project()->tracks().at(1).clips.size(), 1);
 }
@@ -9073,12 +10011,12 @@ void EditorStateTest::dropEffectOnGapAddsAdjustmentLayer()
     AppController state(&library);
     buildOneClipProject(state, 0.0, 4.0);
 
-    const QVariantMap onClip = state.planAssetDrop(QStringLiteral("effect"), QStringLiteral("x"), 0, 1.0, -1);
-    QCOMPARE(onClip.value(QStringLiteral("mode")).toString(), QStringLiteral("clip"));
-    QCOMPARE(onClip.value(QStringLiteral("clip")).toInt(), 0);
+    const drift::AssetDropPlan onClip = state.planAssetDrop(QStringLiteral("effect"), QStringLiteral("x"), 0, 1.0, -1);
+    QCOMPARE(onClip.mode, QStringLiteral("clip"));
+    QCOMPARE(onClip.clip, 0);
 
-    const QVariantMap onGap = state.planAssetDrop(QStringLiteral("effect"), QStringLiteral("x"), 0, 6.0, -1);
-    QCOMPARE(onGap.value(QStringLiteral("mode")).toString(), QStringLiteral("gap"));
+    const drift::AssetDropPlan onGap = state.planAssetDrop(QStringLiteral("effect"), QStringLiteral("x"), 0, 6.0, -1);
+    QCOMPARE(onGap.mode, QStringLiteral("gap"));
     state.dropAsset(QStringLiteral("effect"), QStringLiteral("x"), QString(), 0, 6.0, -1);
 
     bool foundAdjustment = false;
@@ -9111,11 +10049,11 @@ void EditorStateTest::dropRejectsClipKindOverEmptyNonVideoTrack()
     AssetLibrary library;
     AppController state(&library);
     state.project()->tracks().clear();
-    state.project()->tracks().append(drift::Track{.type = drift::TrackType::Audio});
+    state.project()->tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
 
-    const QVariantMap plan = state.planAssetDrop(QStringLiteral("template"), QStringLiteral("x"), 0, 1.0, -1);
-    QVERIFY(!plan.value(QStringLiteral("accepted")).toBool());
-    QVERIFY(!plan.value(QStringLiteral("message")).toString().isEmpty());
+    const drift::AssetDropPlan plan = state.planAssetDrop(QStringLiteral("template"), QStringLiteral("x"), 0, 1.0, -1);
+    QVERIFY(!plan.accepted);
+    QVERIFY(!plan.message.isEmpty());
 }
 
 void EditorStateTest::transitionJunctionFindsTheCut()
@@ -9145,8 +10083,8 @@ void EditorStateTest::previewDropCentresOverlayInOneUndo()
     const int undoBefore = state.m_undoStack.count();
     const int tracksBefore = state.project()->tracks().size();
 
-    const QVariantMap plan = state.preview()->dropAsset(QStringLiteral("shape"), shape, QString(), 500.0, 400.0);
-    QVERIFY(plan.value(QStringLiteral("accepted")).toBool());
+    const drift::PreviewDropPlan plan = state.preview()->dropAsset(QStringLiteral("shape"), shape, QString(), 500.0, 400.0);
+    QVERIFY(plan.accepted);
     QCOMPARE(state.m_undoStack.count(), undoBefore + 1);
 
     const drift::Clip &added = state.project()->tracks().at(state.selectedTrack()).clips.at(state.selectedClip());
@@ -9166,10 +10104,73 @@ void EditorStateTest::previewClipAtCanvasPointPicksTopmost()
     state.preview()->dropAsset(QStringLiteral("shape"), shape, QString(), 500.0, 400.0);
     state.preview()->dropAsset(QStringLiteral("shape"), shape, QString(), 520.0, 410.0);
 
-    const QVariantMap hit = state.preview()->clipAtCanvasPoint(510.0, 405.0);
-    QVERIFY(!hit.isEmpty());
-    QCOMPARE(hit.value(QStringLiteral("track")).toInt(), 0);
-    QVERIFY(state.preview()->clipAtCanvasPoint(-500.0, -500.0).isEmpty());
+    const drift::PreviewBox hit = state.preview()->clipAtCanvasPoint(510.0, 405.0);
+    QCOMPARE(hit.track, 0);
+    QCOMPARE(state.preview()->clipAtCanvasPoint(-500.0, -500.0).track, -1);
+}
+
+void EditorStateTest::canvasSelectionCyclesVisibleUnlockedClips()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    const QString shape = firstShapeId(state);
+    state.project()->tracks().clear();
+    const QPointF overlap(510.0, 405.0);
+    for (int i = 0; i < 3; ++i)
+        state.preview()->dropAsset(QStringLiteral("shape"), shape, QString(), 500.0 + i * 10, 400.0);
+    QCOMPARE(state.project()->tracks().size(), 3);
+
+    const auto tap = [&](QPointF point) {
+        return state.preview()->selectCanvasClip(point, 0, false, false).track;
+    };
+    state.clearSelection();
+    QCOMPARE(tap(overlap), 0);
+    QCOMPARE(tap({530, 420}), 1); // Moving the pointer within the overlap still advances.
+    QCOMPARE(tap(overlap), 2);
+    QCOMPARE(tap(overlap), 0);
+
+    const double x = state.propertyValueAt(0, 0, QStringLiteral("positionX"), 0.0, 0.0);
+    const double y = state.propertyValueAt(0, 0, QStringLiteral("positionY"), 0.0, 0.0);
+    state.beginPreviewDrag();
+    state.previewSetClipPosition(0, 0, x + 10, y);
+    state.commitPreviewDrag();
+    QCOMPARE(state.selectedTrack(), 0);
+    QCOMPARE(tap({520, 405}), 1);
+
+    state.selectClip(0, 0);
+    state.addToSelection(1, 0);
+    const QPointF empty(10.0, 10.0);
+    QCOMPARE(state.preview()->selectCanvasClip(empty, 0, true, false).track, -1);
+    QCOMPARE(state.selection().size(), 2);
+    QCOMPARE(state.preview()->selectCanvasClip(empty, 0, false, false).track, -1);
+    QVERIFY(state.selection().isEmpty());
+    QCOMPARE(state.selectedTrack(), -1);
+    QCOMPARE(tap(overlap), 0);
+
+    state.setTrackLocked(0, true);
+    state.setTrackHidden(1, true);
+    QCOMPARE(tap(overlap), 2);
+    QCOMPARE(tap(overlap), 2);
+    QCOMPARE(state.selectedTrack(), 2);
+}
+
+void EditorStateTest::canvasDoubleTapEditsForegroundText()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    state.project()->tracks().clear();
+    const QPointF canvas(state.project()->width() / 2.0, state.project()->height() / 2.0);
+    state.preview()->dropAsset(QStringLiteral("shape"), firstShapeId(state), QString(),
+                               canvas.x(), canvas.y());
+    state.addTextClip(QStringLiteral("Front"), 0.0);
+    QCOMPARE(state.preview()->clipAtCanvasPoint(canvas.x(), canvas.y()).kind, QStringLiteral("text"));
+    state.clearSelection();
+    QCOMPARE(state.preview()->selectCanvasClip(canvas, 0, false, false).track, 0);
+    QCOMPARE(state.preview()->selectCanvasClip(canvas, 0, false, false).track, 1);
+    // A double tap picks the text in front instead of cycling, so the manip can edit it.
+    const drift::PreviewBox hit = state.preview()->selectCanvasClip(canvas, 0, false, true);
+    QCOMPARE(hit.kind, QStringLiteral("text"));
+    QCOMPARE(state.selectedTrack(), 0);
 }
 
 // The compositor used to rebuild each request from four fields and drop the rest, so proxies and
@@ -9270,8 +10271,8 @@ void EditorStateTest::trimmingCarriesTheLinkedAudioPartner()
     // An A/V pair as separateAudio leaves it: same linkId, no linkedClipId (that field is the
     // directional pin adjustments use, and confusing the two silently unlinks the audio).
     state.project()->tracks().clear();
-    state.project()->tracks().append(drift::Track{.type = drift::TrackType::Video});
-    state.project()->tracks().append(drift::Track{.type = drift::TrackType::Audio});
+    state.project()->tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
+    state.project()->tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
 
     drift::Clip video;
     video.id = QStringLiteral("v");
@@ -9314,7 +10315,7 @@ void EditorStateTest::previewTrimMatchesTheCommittedTrim()
                 AppController state(&library);
                 state.setSnapEnabled(snap);
                 state.project()->tracks().clear();
-                state.project()->tracks().append(drift::Track{.type = drift::TrackType::Video});
+                state.project()->tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
                 for (int c = 0; c < 3; ++c) {
                     drift::Clip clip;
                     clip.id = QStringLiteral("clip-%1").arg(c);
@@ -9324,9 +10325,9 @@ void EditorStateTest::previewTrimMatchesTheCommittedTrim()
                     state.project()->tracks()[0].clips.append(clip);
                 }
 
-                const QVariantMap preview = side == 0 ? state.previewTrimLeft(0, 1, probe)
+                const TrimPreview preview = side == 0 ? state.previewTrimLeft(0, 1, probe)
                                                       : state.previewTrimRight(0, 1, probe);
-                QVERIFY(preview.value(QStringLiteral("ok")).toBool());
+                QVERIFY(preview.ok);
 
                 const int outcome = side == 0 ? state.trimClipLeft(0, 1, probe)
                                               : state.trimClipRight(0, 1, probe);
@@ -9334,21 +10335,299 @@ void EditorStateTest::previewTrimMatchesTheCommittedTrim()
 
                 const QString label = QStringLiteral("side=%1 snap=%2 probe=%3")
                                           .arg(side).arg(snap).arg(probe);
-                QVERIFY2(preview.value(QStringLiteral("outcome")).toInt() == outcome,
+                QVERIFY2(preview.outcome == outcome,
                          qPrintable(label));
-                QVERIFY2(qFuzzyCompare(preview.value(QStringLiteral("start")).toDouble() + 1.0,
+                QVERIFY2(qFuzzyCompare(preview.start + 1.0,
                                        drift::usToSeconds(after.timelineStart) + 1.0),
                          qPrintable(label));
-                QVERIFY2(qFuzzyCompare(preview.value(QStringLiteral("duration")).toDouble() + 1.0,
+                QVERIFY2(qFuzzyCompare(preview.duration + 1.0,
                                        drift::usToSeconds(after.timelineDuration) + 1.0),
                          qPrintable(label));
-                QVERIFY2(qFuzzyCompare(preview.value(QStringLiteral("outPoint")).toDouble() + 1.0,
+                QVERIFY2(qFuzzyCompare(preview.outPoint + 1.0,
                                        drift::usToSeconds(after.srcOut) + 1.0),
                          qPrintable(label));
             }
         }
     }
 }
+
+namespace {
+// A 10 s video asset, one video clip on track 0 (source 3-6 s at 2 s on the timeline) and, with
+// link 1 (strict) or 2 (loose), an audio partner of the same shape on track 1.
+void buildSlipProject(AppController &state, int link = 0)
+{
+    drift::MediaAsset media;
+    media.id = QStringLiteral("slip-media");
+    media.name = QStringLiteral("shot.mp4");
+    media.kind = drift::MediaKind::Video;
+    media.path = QStringLiteral("/nonexistent/shot.mp4");
+    media.durationUs = drift::secondsToUs(10.0);
+    state.project()->addAsset(media);
+    state.project()->tracks().clear();
+    state.project()->tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
+    state.project()->tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
+    const auto make = [&](drift::ClipType type, const QString &id) {
+        drift::Clip clip;
+        clip.id = id;
+        clip.type = type;
+        clip.assetId = media.id;
+        clip.path = media.path;
+        clip.srcIn = drift::secondsToUs(3.0);
+        clip.srcOut = drift::secondsToUs(6.0);
+        clip.timelineStart = drift::secondsToUs(2.0);
+        clip.timelineDuration = drift::secondsToUs(3.0);
+        if (link != 0)
+            clip.linkId = QStringLiteral("link-1");
+        clip.linkLoose = link == 2;
+        return clip;
+    };
+    state.project()->tracks()[0].clips.append(make(drift::ClipType::Video, QStringLiteral("v1")));
+    if (link != 0)
+        state.project()->tracks()[1].clips.append(make(drift::ClipType::Audio, QStringLiteral("a1")));
+}
+} // namespace
+
+void EditorStateTest::previewSlipMatchesCommit()
+{
+    // The drag shows previewSlipClip's answer and the release applies slipClip's through
+    // commitSlipClip: the same computation, so the clip must not jump when the button comes up.
+    const QList<double> deltas = {-100.0, -1.0, 0.0, 0.5, 2.0, 100.0};
+    for (int link : {0, 1, 2}) {
+        for (double delta : deltas) {
+            AssetLibrary library;
+            AppController state(&library);
+            buildSlipProject(state, link);
+            const QString label = QStringLiteral("link=%1 delta=%2").arg(link).arg(delta);
+
+            const SlipPreview p = state.previewSlipClip(0, 0, delta);
+            QVERIFY2(p.ok, qPrintable(label));
+            QCOMPARE(p.follow, link == 1);
+            QCOMPARE(p.start, 2.0);
+            QCOMPARE(p.duration, 3.0);
+            // A preview changes nothing.
+            QCOMPARE(state.project()->tracks().at(0).clips.at(0).srcIn, drift::secondsToUs(3.0));
+
+            const int steps = state.undoHistory().size();
+            const SlipOutcome r = state.commitSlipClip(0, 0, delta);
+            QVERIFY2(r.ok, qPrintable(label));
+            const drift::Clip &after = state.project()->tracks().at(0).clips.at(0);
+            QCOMPARE(drift::usToSeconds(after.srcIn), p.inPoint);
+            QCOMPARE(drift::usToSeconds(after.srcOut), p.outPoint);
+            QCOMPARE(r.applied, p.applied);
+            QCOMPARE(r.limit, p.limit);
+            QCOMPARE(after.timelineStart, drift::secondsToUs(2.0));
+            QCOMPARE(after.timelineDuration, drift::secondsToUs(3.0));
+            const bool moved = p.applied != 0.0;
+            QCOMPARE(state.undoHistory().size(), steps + (moved ? 1 : 0));
+            if (link != 0) {
+                const drift::Clip &audio = state.project()->tracks().at(1).clips.at(0);
+                // Strict partners slip with the clip; a loose one stays put.
+                QCOMPARE(audio.srcIn == after.srcIn, link == 1 || !moved);
+            }
+        }
+    }
+}
+
+void EditorStateTest::slipDeltaForDragFollowsThePointer()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    buildSlipProject(state);
+    state.project()->setFps(30);
+    drift::Clip &clip = state.project()->tracks()[0].clips[0];
+    QCOMPARE(state.slipDeltaForDrag(0, 0, 1.0), -1.0);
+    QCOMPARE(state.slipDeltaForDrag(0, 0, -1.0), 1.0);
+    // Under half a frame of drag is no slip.
+    QCOMPARE(state.slipDeltaForDrag(0, 0, 0.01), 0.0);
+
+    // 2x: srcOut-srcIn is twice the timeline length.
+    clip.speed = 2.0;
+    clip.timelineDuration = drift::secondsToUs(1.5);
+    QCOMPARE(state.slipDeltaForDrag(0, 0, 1.0), -2.0);
+
+    // Reversed: the picture still follows the pointer, so the source moves the other way.
+    clip.speed = 1.0;
+    clip.timelineDuration = drift::secondsToUs(3.0);
+    clip.reverse = true;
+    QCOMPARE(state.slipDeltaForDrag(0, 0, 1.0), 1.0);
+    clip.reverse = false;
+
+    // Looped at 2x: the effective speed, whatever the range and length.
+    clip.speed = 2.0;
+    clip.timelineDuration = drift::secondsToUs(9.0);
+    clip.loop = true;
+    QVERIFY(clip.loops());
+    QCOMPARE(state.slipDeltaForDrag(0, 0, 1.0), -2.0);
+
+    // A ramp uses the average rate.
+    clip.loop = false;
+    clip.speed = 1.0;
+    clip.timelineDuration = drift::secondsToUs(3.0);
+    clip.speedCurve.setPoints({{0.0, 1.0}, {1.0, 2.0}});
+    QVERIFY(clip.hasSpeedCurve());
+    clip.syncDurationFromSpeedCurve();
+    const double rate = drift::usToSeconds(clip.srcOut - clip.srcIn) / drift::usToSeconds(clip.timelineDuration);
+    QVERIFY(qAbs(state.slipDeltaForDrag(0, 0, 1.0) + rate) < 1e-9);
+}
+
+void EditorStateTest::previewSlipRefusesWhatSlipRefuses()
+{
+    {
+        AssetLibrary library;
+        AppController state(&library);
+        state.project()->tracks().clear();
+        state.project()->tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
+        drift::Clip text;
+        text.id = QStringLiteral("t1");
+        text.type = drift::ClipType::Text;
+        text.timelineDuration = drift::secondsToUs(2.0);
+        state.project()->tracks()[0].clips.append(text);
+        const SlipPreview p = state.previewSlipClip(0, 0, 1.0);
+        QVERIFY(!p.ok);
+        QCOMPARE(p.reason, QStringLiteral("no_media"));
+        const int steps = state.undoHistory().size();
+        const SlipOutcome r = state.commitSlipClip(0, 0, 1.0);
+        QVERIFY(!r.ok);
+        QCOMPARE(state.lastMessage(), QStringLiteral("Only video, audio and composite clips can be slipped"));
+        QCOMPARE(state.undoHistory().size(), steps);
+    }
+    {
+        AssetLibrary library;
+        AppController state(&library);
+        buildSlipProject(state);
+        state.project()->tracks()[0].locked = true;
+        const SlipPreview p = state.previewSlipClip(0, 0, 1.0);
+        QVERIFY(!p.ok);
+        QCOMPARE(p.reason, QStringLiteral("locked"));
+        const int steps = state.undoHistory().size();
+        state.commitSlipClip(0, 0, 1.0);
+        QCOMPARE(state.lastMessage(), QStringLiteral("Track is locked"));
+        QCOMPARE(state.undoHistory().size(), steps);
+        QCOMPARE(state.project()->tracks().at(0).clips.at(0).srcIn, drift::secondsToUs(3.0));
+    }
+    {
+        // Stopping at the media's end is a success with a message.
+        AssetLibrary library;
+        AppController state(&library);
+        buildSlipProject(state);
+        const SlipOutcome r = state.commitSlipClip(0, 0, 100.0);
+        QVERIFY(r.ok);
+        QCOMPARE(r.limit, 1);
+        QCOMPARE(state.lastMessage(), QStringLiteral("Reached the end of the media"));
+    }
+}
+
+void EditorStateTest::previewSlipFrameUrls()
+{
+    const QString scheme = QStringLiteral("image://slipframe/");
+    AssetLibrary library;
+    AppController state(&library);
+    buildSlipProject(state, 1);
+    state.project()->setFps(30);
+
+    SlipPreview p = state.previewSlipClip(0, 0, 1.0);
+    QVERIFY(p.ok);
+    const QString first = p.firstFrameUrl;
+    const QString last = p.lastFrameUrl;
+    QVERIFY(first.startsWith(scheme));
+    QVERIFY(last.startsWith(scheme));
+    drift::SlipFrameRequest req;
+    QVERIFY(drift::parseSlipFrameId(first.mid(scheme.size()), &req));
+    QCOMPARE(req.sourceUs, drift::secondsToUs(4.0)); // the new srcIn
+    QCOMPARE(req.path, QStringLiteral("/nonexistent/shot.mp4"));
+    QVERIFY(drift::parseSlipFrameId(last.mid(scheme.size()), &req));
+    QVERIFY(qAbs(req.sourceUs - drift::secondsToUs(7.0)) <= drift::secondsToUs(1.0 / 30.0) + 1);
+
+    // Reversed, the clip starts on the source's later end.
+    state.project()->tracks()[0].clips[0].reverse = true;
+    p = state.previewSlipClip(0, 0, 1.0);
+    QVERIFY(drift::parseSlipFrameId(p.firstFrameUrl.mid(scheme.size()), &req));
+    QVERIFY(qAbs(req.sourceUs - drift::secondsToUs(7.0)) <= drift::secondsToUs(1.0 / 30.0) + 1);
+    // The captions name the source time of the frame each url shows: later media first.
+    QVERIFY(qAbs(p.firstFrameSourceSeconds - 7.0) <= 1.0 / 30.0 + 1e-6);
+    QVERIFY(qAbs(p.lastFrameSourceSeconds - 4.0) <= 1.0 / 30.0 + 1e-6);
+
+    // The clip's crop and straighten angle ride along.
+    state.project()->tracks()[0].clips[0].sourceFrame = QRectF(0.25, 0.1, 0.5, 0.8);
+    state.project()->tracks()[0].clips[0].sourceFrameAngle = 3.5;
+    p = state.previewSlipClip(0, 0, 1.0);
+    QVERIFY(drift::parseSlipFrameId(p.firstFrameUrl.mid(scheme.size()), &req));
+    QCOMPARE(req.frame, QRectF(0.25, 0.1, 0.5, 0.8));
+    QCOMPARE(req.angle, 3.5);
+    state.project()->tracks()[0].clips[0].sourceFrame = QRectF(0, 0, 1, 1);
+    state.project()->tracks()[0].clips[0].sourceFrameAngle = 0.0;
+
+    // Audio has no picture.
+    p = state.previewSlipClip(1, 0, 1.0);
+    QVERIFY(p.ok);
+    QVERIFY(p.firstFrameUrl.isEmpty());
+    QVERIFY(p.lastFrameUrl.isEmpty());
+
+    // So does a composite (it has no path).
+    state.project()->tracks()[0].clips[0].type = drift::ClipType::Composite;
+    state.project()->tracks()[0].clips[0].path.clear();
+    p = state.previewSlipClip(0, 0, 0.0);
+    QVERIFY(p.ok);
+    QVERIFY(p.firstFrameUrl.isEmpty());
+}
+
+void EditorStateTest::slipFrameIdRoundTrips()
+{
+    const QString scheme = QStringLiteral("image://slipframe/");
+    const QStringList paths = {
+        QStringLiteral("/tmp/a b/clip.mp4"), QStringLiteral("/tmp/a&b.mp4"), QStringLiteral("/tmp/a#b.mp4"),
+        QStringLiteral("/tmp/a?b.mp4"),      QStringLiteral("/tmp/100%25.mp4"), QStringLiteral("/tmp/a+b.mp4"),
+        QStringLiteral("/tmp/niño.mp4"), QStringLiteral("/tmp/%2F.mp4"),
+        QString::fromUtf8("/tmp/日本語/クリップ.mp4"),
+    };
+    for (const QString &path : paths) {
+        const QString url = drift::slipFrameUrl(path, 1234567, 90, 1);
+        QVERIFY2(url.startsWith(scheme), qPrintable(path));
+        drift::SlipFrameRequest req;
+        // QML hands the provider the url's path and query after QUrl has decoded it to Unicode.
+        const QString id = QUrl(url).toString(QUrl::RemoveScheme | QUrl::RemoveAuthority).mid(1);
+        QVERIFY2(drift::parseSlipFrameId(id, &req), qPrintable(path));
+        QCOMPARE(req.path, path);
+        QCOMPARE(req.sourceUs, drift::TimeUs{1234567});
+        QCOMPARE(req.rotation, 90);
+        QCOMPARE(req.salt, 1);
+    }
+    drift::SlipFrameRequest req;
+    QVERIFY(!drift::parseSlipFrameId(QString(), &req));
+    QVERIFY(!drift::parseSlipFrameId(QStringLiteral("f"), &req));
+    QVERIFY(!drift::parseSlipFrameId(QStringLiteral("f?us=1"), &req));
+    QVERIFY(!drift::parseSlipFrameId(QStringLiteral("f?path=x"), &req));
+    QVERIFY(!drift::parseSlipFrameId(QStringLiteral("f?path=x&us=abc"), &req));
+    QVERIFY(!drift::parseSlipFrameId(QStringLiteral("f?path=&us=1"), &req));
+}
+
+void EditorStateTest::slipToolShortcut()
+{
+    const QString org = QCoreApplication::organizationName();
+    const QString app = QCoreApplication::applicationName();
+    QCoreApplication::setOrganizationName(QStringLiteral("DriftTest"));
+    QCoreApplication::setApplicationName(QStringLiteral("DriftTestSlipTool"));
+    const auto restore = qScopeGuard([&] {
+        QSettings().remove(QStringLiteral("shortcuts"));
+        QCoreApplication::setOrganizationName(org);
+        QCoreApplication::setApplicationName(app);
+    });
+    QSettings().remove(QStringLiteral("shortcuts"));
+
+    AssetLibrary library;
+    AppController state(&library);
+    QCOMPARE(state.shortcutFor(QStringLiteral("slipTool")), QStringLiteral("Y"));
+    int slipActions = 0;
+    int usingY = 0;
+    for (const drift::KeymapAction &action : state.actions()) {
+        const QString id = action.id;
+        slipActions += id == QLatin1String("slipTool") ? 1 : 0;
+        usingY += state.shortcutFor(id) == QLatin1String("Y") ? 1 : 0;
+    }
+    QCOMPARE(slipActions, 1);
+    QCOMPARE(usingY, 1);
+}
+
 
 
 
@@ -9374,9 +10653,8 @@ void EditorStateTest::commitTrimSendsOneTimelineNotification()
     QCOMPARE(drift::usToSeconds(state.project()->tracks()[0].clips[0].timelineDuration), 6.0);
 
     // The cache must still be correct after a batched notification, not just eventually.
-    const QVariantList tracks = state.tracks();
-    QCOMPARE(tracks.at(0).toMap().value(QStringLiteral("clips")).toList()
-                 .at(0).toMap().value(QStringLiteral("duration")).toDouble(), 6.0);
+    const QList<TrackView> tracks = state.tracks();
+    QCOMPARE(tracks.at(0).clips.at(0).duration, 6.0);
 
     state.undo();
     QCOMPARE(drift::usToSeconds(state.project()->tracks()[0].clips[0].timelineDuration), 10.0);
@@ -9477,9 +10755,7 @@ void EditorStateTest::tracksCacheIsInvalidatedByEveryMutation()
     // The guard rail for the tracks() cache: a mutation that forgets to invalidate would serve
     // QML a stale model, which looks like a rendering bug rather than a caching one.
     auto durationInTracks = [&state] {
-        const QVariantList tracks = state.tracks();
-        const QVariantList clips = tracks.at(0).toMap().value(QStringLiteral("clips")).toList();
-        return clips.at(0).toMap().value(QStringLiteral("duration")).toDouble();
+        return state.tracks().at(0).clips.at(0).duration;
     };
 
     QCOMPARE(durationInTracks(), 10.0);
@@ -9490,14 +10766,13 @@ void EditorStateTest::tracksCacheIsInvalidatedByEveryMutation()
     QCOMPARE(durationInTracks(), 6.0);
 
     state.setClipStart(0, 0, 3.0);
-    QCOMPARE(state.tracks().at(0).toMap().value(QStringLiteral("clips")).toList()
-                 .at(0).toMap().value(QStringLiteral("start")).toDouble(), 3.0);
+    QCOMPARE(state.tracks().at(0).clips.at(0).start, 3.0);
 
     state.splitClipAt(0, 0, 5.0);
-    QCOMPARE(state.tracks().at(0).toMap().value(QStringLiteral("clips")).toList().size(), 2);
+    QCOMPARE(state.tracks().at(0).clips.size(), 2);
 
     state.undo();
-    QCOMPARE(state.tracks().at(0).toMap().value(QStringLiteral("clips")).toList().size(), 1);
+    QCOMPARE(state.tracks().at(0).clips.size(), 1);
 }
 
 void EditorStateTest::trimmingOverlapClampsStaleTransitionDuration()
@@ -9508,7 +10783,7 @@ void EditorStateTest::trimmingOverlapClampsStaleTransitionDuration()
     state.setSnapEnabled(false);
 
     state.project()->tracks().clear();
-    state.project()->tracks().append(drift::Track{.type = drift::TrackType::Video});
+    state.project()->tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
 
     drift::Clip clipA;
     clipA.id = QStringLiteral("clip-a");
@@ -9526,16 +10801,16 @@ void EditorStateTest::trimmingOverlapClampsStaleTransitionDuration()
     state.project()->tracks()[0].clips.append(clipB);
 
     state.addTransition(0, 0, QStringLiteral("crossfade"), 0.5);
-    const QVariantMap overlapping = state.transitionBetweenClips(0, 0);
-    QVERIFY(!overlapping.isEmpty());
-    QVERIFY(overlapping.value(QStringLiteral("duration")).toDouble() > 20.0);
+    const TransitionView overlapping = state.transitionBetweenClips(0, 0);
+    QVERIFY(!overlapping.id.isEmpty());
+    QVERIFY(overlapping.duration > 20.0);
 
     state.trimClipRight(0, 0, 2.0);
 
-    const QVariantMap adjacent = state.transitionBetweenClips(0, 0);
-    QVERIFY(!adjacent.isEmpty());
-    QCOMPARE(adjacent.value(QStringLiteral("duration")).toDouble(), 0.5);
-    QVERIFY(adjacent.value(QStringLiteral("start")).toDouble() >= 0.0);
+    const TransitionView adjacent = state.transitionBetweenClips(0, 0);
+    QVERIFY(!adjacent.id.isEmpty());
+    QCOMPARE(adjacent.duration, 0.5);
+    QVERIFY(adjacent.start >= 0.0);
 }
 
 void EditorStateTest::removeTransitionDoesNotMoveOverlappingClips()
@@ -9555,9 +10830,9 @@ void EditorStateTest::removeTransitionDoesNotMoveOverlappingClips()
     QCOMPARE(state.project()->tracks().at(0).clips.at(1).timelineStart, drift::secondsToUs(15.0));
 
     state.addTransition(0, 0, QStringLiteral("crossfade"), 0.5);
-    const QVariantMap transition = state.transitionBetweenClips(0, 0);
-    QVERIFY(!transition.isEmpty());
-    const QString id = transition.value(QStringLiteral("id")).toString();
+    const TransitionView transition = state.transitionBetweenClips(0, 0);
+    QVERIFY(!transition.id.isEmpty());
+    const QString id = transition.id;
     const double durationBefore = state.durationSeconds();
 
     state.removeTransition(0, id);
@@ -9671,8 +10946,8 @@ void EditorStateTest::linkedScaleKeyframesUndoTogether()
     const auto heightBefore = state.clipKeyframes(track, clip, QStringLiteral("scaleY"));
 
     auto keyAt = [&](const QString &prop, double seconds) -> QVariantMap {
-        for (const QVariant &v : state.clipKeyframes(track, clip, prop)) {
-            const QVariantMap key = v.toMap();
+        for (const drift::KeyframePointView &v : state.clipKeyframes(track, clip, prop)) {
+            const QVariantMap key = drift::json::toVariant(v).toMap();
             if (qAbs(key.value(QStringLiteral("seconds")).toDouble() - seconds) < 0.001)
                 return key;
         }
@@ -9712,17 +10987,124 @@ void EditorStateTest::linkedScaleKeyframesUndoTogether()
     state.keyframes()->addKeysAt(track, clip, scaleProps, 1.0);
     state.keyframes()->addKeysAt(track, clip, scaleProps, 2.0);
     state.setPlayheadSeconds(1.0);
+    const double widthShown = state.propertyValueAt(track, clip, QStringLiteral("scaleX"), 1.0, 0.0);
+    const double heightShown = state.propertyValueAt(track, clip, QStringLiteral("scaleY"), 1.0, 0.0);
     state.keyframes()->clearProperties(track, clip, scaleProps);
-    QCOMPARE(state.clipKeyframes(track, clip, QStringLiteral("scaleX")).size(), 1);
-    QCOMPARE(state.clipKeyframes(track, clip, QStringLiteral("scaleY")).size(), 1);
-    QVERIFY(!keyAt(QStringLiteral("scaleX"), 0.0).isEmpty());
-    QVERIFY(!keyAt(QStringLiteral("scaleY"), 0.0).isEmpty());
+    QCOMPARE(state.clipKeyframes(track, clip, QStringLiteral("scaleX")).size(), 0);
+    QCOMPARE(state.clipKeyframes(track, clip, QStringLiteral("scaleY")).size(), 0);
+    QCOMPARE(state.propertyValueAt(track, clip, QStringLiteral("scaleX"), 1.0, 0.0), widthShown);
+    QCOMPARE(state.propertyValueAt(track, clip, QStringLiteral("scaleY"), 1.0, 0.0), heightShown);
     state.undo();
     QVERIFY(!keyAt(QStringLiteral("scaleX"), 2.0).isEmpty());
     QVERIFY(!keyAt(QStringLiteral("scaleY"), 2.0).isEmpty());
     state.redo();
-    QCOMPARE(state.clipKeyframes(track, clip, QStringLiteral("scaleX")).size(), 1);
-    QCOMPARE(state.clipKeyframes(track, clip, QStringLiteral("scaleY")).size(), 1);
+    QCOMPARE(state.clipKeyframes(track, clip, QStringLiteral("scaleX")).size(), 0);
+    QCOMPARE(state.clipKeyframes(track, clip, QStringLiteral("scaleY")).size(), 0);
+}
+
+void EditorStateTest::movingAKeyframeKeepsItsShapeAndRefusesCollisions()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    state.addTextClip(QStringLiteral("Motion test"), 0.0);
+    const int track = state.selectedTrack();
+    const int clip = state.selectedClip();
+    state.setPositionLinked(false);
+
+    const QString prop = QStringLiteral("positionX");
+    state.setClipKeyframe(track, clip, prop, 0.0, 100.0);
+    state.setClipKeyframe(track, clip, prop, 1.0, 300.0);
+    state.setClipKeyframe(track, clip, prop, 2.0, 500.0);
+    state.setKeyframeTangents(track, clip, prop, 1.0, -0.2, -10.0, 0.3, 20.0, true);
+    state.setKeyframeHold(track, clip, prop, 1.0, true);
+
+    QVERIFY(state.previewMoveClipKeyframe(track, clip, prop, 1.0, 1.4, 320.0));
+    state.commitPreviewDrag();
+
+    const QList<drift::KeyframePointView> moved = state.clipKeyframes(track, clip, prop);
+    QCOMPARE(moved.size(), 3);
+    const drift::KeyframePointView &key = moved.at(1);
+    QVERIFY(qAbs(key.seconds - 1.4) < 0.001);
+    QCOMPARE(key.value, 320.0);
+    QCOMPARE(key.inDy, -10.0);
+    QCOMPARE(key.outDy, 20.0);
+    QVERIFY(key.corner);
+    QVERIFY(key.hold);
+
+    QVERIFY(!state.previewMoveClipKeyframe(track, clip, prop, 1.4, 2.0, 320.0));
+    const QList<drift::KeyframePointView> after = state.clipKeyframes(track, clip, prop);
+    QCOMPARE(after.size(), 3);
+    QVERIFY(qAbs(after.at(1).seconds - 1.4) < 0.001);
+    QCOMPARE(after.at(2).value, 500.0);
+}
+
+void EditorStateTest::offsetKeyframesShiftsAnimatedPropsAndUndoesAsOneStep()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    state.addTextClip(QStringLiteral("Offset test"), 0.0);
+    const int track = state.selectedTrack();
+    const int clip = state.selectedClip();
+    state.setPositionLinked(false);
+
+    const QString prop = QStringLiteral("positionX");
+    state.setClipKeyframe(track, clip, prop, 0.0, 100.0);
+    state.setClipKeyframe(track, clip, prop, 1.0, 300.0);
+    state.setPlayheadSeconds(1.0);
+    state.setKeyframeInterpolation(track, clip, prop, QStringLiteral("ease"));
+    const QString staticProp = QStringLiteral("scaleX");
+    QVERIFY(state.clipKeyframes(track, clip, staticProp).isEmpty());
+
+    const int undoBefore = state.undoIndex();
+    QVariantMap deltas;
+    deltas.insert(prop, 10.0);
+    deltas.insert(staticProp, 5.0);
+    QVERIFY(state.offsetClipKeyframes(track, clip, deltas));
+    QCOMPARE(state.undoIndex(), undoBefore + 1);
+
+    const QList<drift::KeyframePointView> keys = state.clipKeyframes(track, clip, prop);
+    QCOMPARE(keys.size(), 2);
+    QCOMPARE(keys.at(0).value, 110.0);
+    QCOMPARE(keys.at(1).value, 310.0);
+    QCOMPARE(keys.at(1).easing, QStringLiteral("ease"));
+    QVERIFY(state.clipKeyframes(track, clip, staticProp).isEmpty());
+
+    state.undo();
+    const QList<drift::KeyframePointView> restored = state.clipKeyframes(track, clip, prop);
+    QCOMPARE(restored.at(0).value, 100.0);
+    QCOMPARE(restored.at(1).value, 300.0);
+}
+
+void EditorStateTest::previewOffsetDoesNotStackAcrossCalls()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    state.addTextClip(QStringLiteral("Offset preview"), 0.0);
+    const int track = state.selectedTrack();
+    const int clip = state.selectedClip();
+    state.setPositionLinked(false);
+
+    const QString prop = QStringLiteral("positionX");
+    state.setClipKeyframe(track, clip, prop, 0.0, 100.0);
+    state.setClipKeyframe(track, clip, prop, 1.0, 300.0);
+
+    const int undoBefore = state.undoIndex();
+    QVariantMap deltas;
+    deltas.insert(prop, 10.0);
+    QVERIFY(state.previewOffsetClipKeyframes(track, clip, deltas));
+    deltas.insert(prop, 20.0);
+    QVERIFY(state.previewOffsetClipKeyframes(track, clip, deltas));
+    state.commitPreviewDrag();
+
+    const QList<drift::KeyframePointView> keys = state.clipKeyframes(track, clip, prop);
+    QCOMPARE(keys.at(0).value, 120.0);
+    QCOMPARE(keys.at(1).value, 320.0);
+    QCOMPARE(state.undoIndex(), undoBefore + 1);
+
+    state.undo();
+    const QList<drift::KeyframePointView> restored = state.clipKeyframes(track, clip, prop);
+    QCOMPARE(restored.at(0).value, 100.0);
+    QCOMPARE(restored.at(1).value, 300.0);
 }
 
 void EditorStateTest::linkedPositionKeyframesAndTangents()
@@ -9744,10 +11126,10 @@ void EditorStateTest::linkedPositionKeyframesAndTangents()
 
     // 1. Setting keyframe at 1.0 on x automatically generates keyframe on y
     state.setClipKeyframe(track, clip, QStringLiteral("positionX"), 1.0, 300.0);
-    const QVariantList yKeys = state.clipKeyframes(track, clip, QStringLiteral("positionY"));
+    const QList<drift::KeyframePointView> yKeys = state.clipKeyframes(track, clip, QStringLiteral("positionY"));
     bool foundYAt1 = false;
     for (const auto &item : yKeys) {
-        if (qAbs(item.toMap().value(QStringLiteral("seconds")).toDouble() - 1.0) < 0.05)
+        if (qAbs(item.seconds - 1.0) < 0.05)
             foundYAt1 = true;
     }
     QVERIFY(foundYAt1);
@@ -9755,47 +11137,47 @@ void EditorStateTest::linkedPositionKeyframesAndTangents()
     // 2. Setting easing to Ease at playhead syncs both x and y
     state.setPlayheadSeconds(0.0);
     state.setKeyframeInterpolation(track, clip, QStringLiteral("positionX"), QStringLiteral("ease"));
-    const QVariantList xKeysAt0 = state.clipKeyframes(track, clip, QStringLiteral("positionX"));
-    const QVariantList yKeysAt0 = state.clipKeyframes(track, clip, QStringLiteral("positionY"));
-    QCOMPARE(xKeysAt0.first().toMap().value(QStringLiteral("easing")).toString(), QStringLiteral("ease"));
-    QCOMPARE(yKeysAt0.first().toMap().value(QStringLiteral("easing")).toString(), QStringLiteral("ease"));
+    const QList<drift::KeyframePointView> xKeysAt0 = state.clipKeyframes(track, clip, QStringLiteral("positionX"));
+    const QList<drift::KeyframePointView> yKeysAt0 = state.clipKeyframes(track, clip, QStringLiteral("positionY"));
+    QCOMPARE(xKeysAt0.first().easing, QStringLiteral("ease"));
+    QCOMPARE(yKeysAt0.first().easing, QStringLiteral("ease"));
 
     // 3. Tangents synchronization: setting tangents on x scales dy on y proportionally to deltaY / deltaX (200 / 400 = 0.5)
     // outDx = 0.5s, outDy = 50.0 on x -> on y: outDx = 0.5s, outDy = 25.0
     state.setKeyframeTangents(track, clip, QStringLiteral("positionX"), 0.0, 0.0, 0.0, 0.5, 50.0, false);
-    const QVariantList xTangents = state.clipKeyframes(track, clip, QStringLiteral("positionX"));
-    const QVariantList yTangents = state.clipKeyframes(track, clip, QStringLiteral("positionY"));
-    QCOMPARE(xTangents.first().toMap().value(QStringLiteral("outDy")).toDouble(), 50.0);
-    QCOMPARE(yTangents.first().toMap().value(QStringLiteral("outDy")).toDouble(), 25.0);
+    const QList<drift::KeyframePointView> xTangents = state.clipKeyframes(track, clip, QStringLiteral("positionX"));
+    const QList<drift::KeyframePointView> yTangents = state.clipKeyframes(track, clip, QStringLiteral("positionY"));
+    QCOMPARE(xTangents.first().outDy, 50.0);
+    QCOMPARE(yTangents.first().outDy, 25.0);
 
     // 4. Moving keyframe at 1.0s to 1.2s moves both
     state.previewMoveClipKeyframe(track, clip, QStringLiteral("positionX"), 1.0, 1.2, 320.0);
     state.commitPreviewDrag();
-    const QVariantList movedYKeys = state.clipKeyframes(track, clip, QStringLiteral("positionY"));
+    const QList<drift::KeyframePointView> movedYKeys = state.clipKeyframes(track, clip, QStringLiteral("positionY"));
     bool foundYAt1_2 = false;
     for (const auto &item : movedYKeys) {
-        if (qAbs(item.toMap().value(QStringLiteral("seconds")).toDouble() - 1.2) < 0.05)
+        if (qAbs(item.seconds - 1.2) < 0.05)
             foundYAt1_2 = true;
     }
     QVERIFY(foundYAt1_2);
 
     // 5. Removing keyframe at 1.2s on x removes both
     state.removeClipKeyframe(track, clip, QStringLiteral("positionX"), 1.2);
-    const QVariantList afterRemoveX = state.clipKeyframes(track, clip, QStringLiteral("positionX"));
-    const QVariantList afterRemoveY = state.clipKeyframes(track, clip, QStringLiteral("positionY"));
+    const QList<drift::KeyframePointView> afterRemoveX = state.clipKeyframes(track, clip, QStringLiteral("positionX"));
+    const QList<drift::KeyframePointView> afterRemoveY = state.clipKeyframes(track, clip, QStringLiteral("positionY"));
     for (const auto &item : afterRemoveX)
-        QVERIFY(qAbs(item.toMap().value(QStringLiteral("seconds")).toDouble() - 1.2) > 0.05);
+        QVERIFY(qAbs(item.seconds - 1.2) > 0.05);
     for (const auto &item : afterRemoveY)
-        QVERIFY(qAbs(item.toMap().value(QStringLiteral("seconds")).toDouble() - 1.2) > 0.05);
+        QVERIFY(qAbs(item.seconds - 1.2) > 0.05);
 
     // 6. Unlinking decoupling
     state.setPositionLinked(false);
     QVERIFY(!state.positionLinked());
     state.setClipKeyframe(track, clip, QStringLiteral("positionX"), 0.5, 150.0);
-    const QVariantList unlinkedYKeys = state.clipKeyframes(track, clip, QStringLiteral("positionY"));
+    const QList<drift::KeyframePointView> unlinkedYKeys = state.clipKeyframes(track, clip, QStringLiteral("positionY"));
     bool foundYAt0_5 = false;
     for (const auto &item : unlinkedYKeys) {
-        if (qAbs(item.toMap().value(QStringLiteral("seconds")).toDouble() - 0.5) < 0.05)
+        if (qAbs(item.seconds - 0.5) < 0.05)
             foundYAt0_5 = true;
     }
     QVERIFY(!foundYAt0_5);
@@ -9815,18 +11197,18 @@ void EditorStateTest::segmentEasingAppliesAndUndoes()
     state.setClipKeyframe(track, clip, prop, 0.0, 0.0);
     state.setClipKeyframe(track, clip, prop, 2.0, 100.0);
 
-    QCOMPARE(state.keyframeSegmentEasing(track, clip, prop, 0.0).value(QStringLiteral("presetId")).toString(),
+    QCOMPARE(state.keyframeSegmentEasing(track, clip, prop, 0.0).presetId,
              QStringLiteral("linear"));
 
-    const QVariantMap cubicOut = drift::findBuiltinEasingPreset(QStringLiteral("cubicOut"))->spec.toJson().toVariantMap();
+    const drift::EasingSpecView cubicOut = drift::easingSpecToView(drift::findBuiltinEasingPreset(QStringLiteral("cubicOut"))->spec);
     state.setKeyframeSegmentEasing(track, clip, prop, 0.0, cubicOut);
-    const QVariantMap segment = state.keyframeSegmentEasing(track, clip, prop, 0.0);
-    QCOMPARE(segment.value(QStringLiteral("presetId")).toString(), QStringLiteral("cubicOut"));
-    QVERIFY(segment.value(QStringLiteral("hasSegment")).toBool());
-    QCOMPARE(segment.value(QStringLiteral("samples")).toList().size(), 25);
+    const drift::KeyframeSegmentEasing segment = state.keyframeSegmentEasing(track, clip, prop, 0.0);
+    QCOMPARE(segment.presetId, QStringLiteral("cubicOut"));
+    QVERIFY(segment.hasSegment);
+    QCOMPARE(segment.samples.size(), 25);
 
     state.undo();
-    QCOMPARE(state.keyframeSegmentEasing(track, clip, prop, 0.0).value(QStringLiteral("presetId")).toString(),
+    QCOMPARE(state.keyframeSegmentEasing(track, clip, prop, 0.0).presetId,
              QStringLiteral("linear"));
 }
 
@@ -9842,9 +11224,9 @@ void EditorStateTest::segmentEasingFunctionRoundTrip()
     state.setClipKeyframe(track, clip, prop, 0.0, 0.0);
     state.setClipKeyframe(track, clip, prop, 2.0, 100.0);
 
-    const QVariantMap bounce = drift::findBuiltinEasingPreset(QStringLiteral("bounceOut"))->spec.toJson().toVariantMap();
+    const drift::EasingSpecView bounce = drift::easingSpecToView(drift::findBuiltinEasingPreset(QStringLiteral("bounceOut"))->spec);
     state.setKeyframeSegmentEasing(track, clip, prop, 0.0, bounce);
-    QCOMPARE(state.keyframeSegmentEasing(track, clip, prop, 0.0).value(QStringLiteral("presetId")).toString(),
+    QCOMPARE(state.keyframeSegmentEasing(track, clip, prop, 0.0).presetId,
              QStringLiteral("bounceOut"));
     // Bounce Out is well ahead of the straight line at the midpoint, so the value must move.
     QVERIFY(std::abs(state.propertyValueAt(track, clip, prop, 1.0, 0.0) - 50.0) > 1.0);
@@ -9865,9 +11247,9 @@ void EditorStateTest::segmentEasingMirrorsLinkedPosition()
     state.setClipKeyframe(track, clip, QStringLiteral("positionY"), 0.0, 0.0);
     state.setClipKeyframe(track, clip, QStringLiteral("positionY"), 2.0, 50.0);
 
-    const QVariantMap cubicOut = drift::findBuiltinEasingPreset(QStringLiteral("cubicOut"))->spec.toJson().toVariantMap();
+    const drift::EasingSpecView cubicOut = drift::easingSpecToView(drift::findBuiltinEasingPreset(QStringLiteral("cubicOut"))->spec);
     state.setKeyframeSegmentEasing(track, clip, QStringLiteral("positionX"), 0.0, cubicOut);
-    QCOMPARE(state.keyframeSegmentEasing(track, clip, QStringLiteral("positionY"), 0.0).value(QStringLiteral("presetId")).toString(),
+    QCOMPARE(state.keyframeSegmentEasing(track, clip, QStringLiteral("positionY"), 0.0).presetId,
              QStringLiteral("cubicOut"));
 }
 
@@ -9884,26 +11266,26 @@ void EditorStateTest::easingPresetStoreSaveRenameDelete()
     AssetLibrary library;
     AppController state(&library);
     auto userPresets = [&state] {
-        QVariantList out;
-        for (const QVariant &preset : state.easingPresets()) {
-            if (preset.toMap().value(QStringLiteral("user")).toBool())
+        QList<drift::EasingPresetView> out;
+        for (const drift::EasingPresetView &preset : state.easingPresets()) {
+            if (preset.user)
                 out.append(preset);
         }
         return out;
     };
     QSignalSpy changed(&state, &AppController::easingPresetsChanged);
 
-    const QVariantMap spec = drift::findBuiltinEasingPreset(QStringLiteral("cubicOut"))->spec.toJson().toVariantMap();
+    const drift::EasingSpecView spec = drift::easingSpecToView(drift::findBuiltinEasingPreset(QStringLiteral("cubicOut"))->spec);
     const QString id = state.saveEasingPreset(QStringLiteral("Punchy"), spec);
     QVERIFY(!id.isEmpty());
     QCOMPARE(changed.count(), 1);
     QCOMPARE(userPresets().size(), 1);
-    QCOMPARE(userPresets().first().toMap().value(QStringLiteral("label")).toString(), QStringLiteral("Punchy"));
-    QCOMPARE(userPresets().first().toMap().value(QStringLiteral("family")).toString(), QStringLiteral("user"));
+    QCOMPARE(userPresets().first().label, QStringLiteral("Punchy"));
+    QCOMPARE(userPresets().first().family, QStringLiteral("user"));
 
     QVERIFY(state.renameEasingPreset(id, QStringLiteral("Snappy")));
     QCOMPARE(changed.count(), 2);
-    QCOMPARE(userPresets().first().toMap().value(QStringLiteral("label")).toString(), QStringLiteral("Snappy"));
+    QCOMPARE(userPresets().first().label, QStringLiteral("Snappy"));
 
     QVERIFY(state.deleteEasingPreset(id));
     QCOMPARE(changed.count(), 3);
@@ -9946,7 +11328,7 @@ void EditorStateTest::denoiseAddsCleanedClipOnTrackAbove()
     AppController state(&library);
 
     drift::Project &project = *state.project();
-    drift::Track track{.type = drift::TrackType::Audio};
+    drift::Track track{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
     drift::Clip clip;
     clip.id = QStringLiteral("src-clip");
     clip.type = drift::ClipType::Audio;
@@ -9961,7 +11343,7 @@ void EditorStateTest::denoiseAddsCleanedClipOnTrackAbove()
     // here. A video track sits above the audio one, so "directly above the clip's own track" is
     // distinguishable from "at the very top of the timeline".
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
     project.tracks().append(track);
     const int sourceTrack = 1;
 
@@ -9978,7 +11360,8 @@ void EditorStateTest::denoiseAddsCleanedClipOnTrackAbove()
     QCOMPARE(project.tracks().at(sourceTrack).type, drift::TrackType::Audio);
     QCOMPARE(project.tracks().at(sourceTrack + 1).clips.at(0).id, QStringLiteral("src-clip"));
 
-    const drift::Clip &out = project.tracks().at(sourceTrack).clips.at(0);
+    // Value copy: state.undo() below removes this track from project.tracks().
+    const drift::Clip out = project.tracks().at(sourceTrack).clips.at(0);
     QVERIFY(out.id != clip.id);
     QVERIFY(out.name.contains(QStringLiteral("denoised")));
     QCOMPARE(out.type, drift::ClipType::Audio);
@@ -10022,7 +11405,7 @@ void EditorStateTest::audioRecordingVoiceoverWorkflow()
     // Set up project with a 10s audio track
     drift::Project &project = *state.project();
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Audio});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
     drift::Clip existingClip;
     existingClip.id = QStringLiteral("existing-audio");
     existingClip.type = drift::ClipType::Audio;
@@ -10211,7 +11594,7 @@ void EditorStateTest::lockedTrackRejectsEdits()
     state.setTrackLocked(0, true);
     QCOMPARE(state.selectedTrack(), -1);
     QCOMPARE(state.trackLocked(0), true);
-    QCOMPARE(state.tracks().at(0).toMap().value(QStringLiteral("locked")).toBool(), true);
+    QCOMPARE(state.tracks().at(0).locked, true);
 
     state.moveClip(0, 0, 3.0);
     QCOMPARE(start(), drift::secondsToUs(0.0));
@@ -10236,7 +11619,7 @@ void appendTestClips(AppController &state, int trackCount, int clipsPerTrack)
     drift::Project &project = *state.project();
     project.tracks().clear();
     for (int track = 0; track < trackCount; ++track) {
-        project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+        project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
         for (int i = 0; i < clipsPerTrack; ++i) {
             drift::Clip clip;
             clip.id = QStringLiteral("clip-%1-%2").arg(track).arg(i);
@@ -10371,7 +11754,7 @@ void EditorStateTest::splitShortcutFollowsSelection()
     drift::Project &project = *state.project();
     project.tracks().clear();
     for (int track = 0; track < 2; ++track) {
-        project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+        project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
         drift::Clip clip;
         clip.id = QStringLiteral("clip-%1").arg(track);
         clip.type = drift::ClipType::Video;
@@ -10501,7 +11884,7 @@ void EditorStateTest::dissolveLastInstanceOfLockedTimelineRefused()
         state.openCompositeClip(0, 0);
         state.setTrackLocked(0, true);
         state.openSequence(QString());
-        state.setSelection({QVariantMap{{QStringLiteral("track"), 0}, {QStringLiteral("clip"), 0}}});
+        state.setSelection({ClipRefView{0, 0}});
         QCOMPARE(state.selectionCount(), 1);
 
         state.dissolveComposite(0, 0);
@@ -10595,8 +11978,8 @@ void EditorStateTest::audioMixerTrackControlsAndMetering()
     // Set up project with 2 audio tracks
     drift::Project &project = *state.project();
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Audio});
-    project.tracks().append(drift::Track{.type = drift::TrackType::Audio});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
 
     // Initial track values
     QCOMPARE(state.trackSolo(0), false);
@@ -10637,27 +12020,23 @@ void EditorStateTest::audioMixerTrackControlsAndMetering()
     QCOMPARE(state.trackPan(0), -0.5);
 
     // Verify tracks() dictionary exposure
-    QVariantList tracks = state.tracks();
+    const QList<TrackView> tracks = state.tracks();
     QCOMPARE(tracks.size(), 2);
-    QVariantMap t0 = tracks.at(0).toMap();
-    QCOMPARE(t0.value(QStringLiteral("solo")).toBool(), true);
-    QCOMPARE(t0.value(QStringLiteral("volume")).toDouble(), 0.5);
-    QCOMPARE(t0.value(QStringLiteral("pan")).toDouble(), -0.5);
+    const TrackView &t0 = tracks.at(0);
+    QCOMPARE(t0.solo, true);
+    QCOMPARE(t0.volume, 0.5);
+    QCOMPARE(t0.pan, -0.5);
 
-    // Audio levels query
-    QVariantMap levels = state.trackAudioLevels(0);
-    QVERIFY(levels.contains(QStringLiteral("left")));
-    QVERIFY(levels.contains(QStringLiteral("right")));
-    QVariantMap masterLevels = state.masterAudioLevels();
-    QVERIFY(masterLevels.contains(QStringLiteral("left")));
-    QVERIFY(masterLevels.contains(QStringLiteral("right")));
+    // Audio levels query: silent while nothing plays or records.
+    QCOMPARE(state.trackAudioLevels(0), AudioLevels{});
+    QCOMPARE(state.masterAudioLevels(), AudioLevels{});
 }
 
 namespace {
 
 void addSoloTestAudioTrack(drift::Project &project, const QString &clipId)
 {
-    drift::Track track{.type = drift::TrackType::Audio};
+    drift::Track track{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
     drift::Clip clip;
     clip.id = clipId;
     clip.type = drift::ClipType::Audio;
@@ -10684,16 +12063,16 @@ void EditorStateTest::activeAudioClipFollowsSolo()
     project.ensureTrackIds();
     state.setPlayheadSeconds(1.0);
 
-    const auto activeId = [&] { return state.activeAudioClipAtPlayhead().value(QStringLiteral("id")).toString(); };
+    const auto activeId = [&] { return state.activeAudioClipAtPlayhead().id; };
     QCOMPARE(activeId(), QStringLiteral("a1"));
     state.setTrackSolo(0, true);
     QCOMPARE(activeId(), QStringLiteral("a0"));
     project.tracks()[0].muted = true;
-    QVERIFY(state.activeAudioClipAtPlayhead().isEmpty());
+    QVERIFY(state.activeAudioClipAtPlayhead().kind.isEmpty());
     project.tracks()[0].muted = false;
     state.setTrackSolo(0, false);
 
-    drift::Track video{.type = drift::TrackType::Video};
+    drift::Track video{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
     drift::Clip clip;
     clip.id = QStringLiteral("v0");
     clip.type = drift::ClipType::Video;
@@ -10706,7 +12085,7 @@ void EditorStateTest::activeAudioClipFollowsSolo()
     state.setTrackSolo(2, true);
     QCOMPARE(activeId(), QStringLiteral("v0"));
     project.tracks()[2].clips[0].suppressEmbeddedAudio = true;
-    QVERIFY(state.activeAudioClipAtPlayhead().isEmpty());
+    QVERIFY(state.activeAudioClipAtPlayhead().kind.isEmpty());
 }
 
 void EditorStateTest::beatGridStaleOnSolo()
@@ -10752,7 +12131,7 @@ void EditorStateTest::shapeStylePartialUpdateAndUndo()
     QVERIFY(clip >= 0);
 
     const auto layerNamed = [&](const QString &id) {
-        const QVariantList layers = state.selectedClipData().value(QStringLiteral("shapeStyle")).toMap()
+        const QVariantList layers = drift::appdetail::shapeStyleViewToVariant(state.selectedClipData().shapeStyle)
                                         .value(QStringLiteral("layers")).toList();
         for (const QVariant &v : layers)
             if (v.toMap().value(QStringLiteral("id")).toString() == id)
@@ -10760,17 +12139,15 @@ void EditorStateTest::shapeStylePartialUpdateAndUndo()
         return QVariantMap();
     };
 
-    QVariantMap style = state.selectedClipData().value(QStringLiteral("shapeStyle")).toMap();
+    QVariantMap style = drift::appdetail::shapeStyleViewToVariant(state.selectedClipData().shapeStyle);
     QCOMPARE(style.value(QStringLiteral("kind")).toString(), QStringLiteral("ellipse"));
     QCOMPARE(style.value(QStringLiteral("layers")).toList().size(), 2);
-    QCOMPARE(state.selectedClipData().value(QStringLiteral("width")).toDouble(),
-             state.selectedClipData().value(QStringLiteral("height")).toDouble());
 
     // The legacy flat keys still land on the well-known layers, touching only what they name.
     state.setShapeStyle(track, clip,
-                        QVariantMap{{"fillKind", QStringLiteral("linear")},
-                                    {"fill", QStringLiteral("#ff00ff00")},
-                                    {"strokeStyle", QStringLiteral("dash")}});
+                        {{QStringLiteral("fillKind"), QStringLiteral("linear")},
+                         {QStringLiteral("fill"), QStringLiteral("#ff00ff00")},
+                         {QStringLiteral("strokeStyle"), QStringLiteral("dash")}});
     QVariantMap fill = layerNamed(QStringLiteral("fill"));
     QVariantMap stroke = layerNamed(QStringLiteral("stroke"));
     QCOMPARE(fill.value(QStringLiteral("paint")).toMap().value(QStringLiteral("kind")).toString(), QStringLiteral("gradient"));
@@ -10780,10 +12157,10 @@ void EditorStateTest::shapeStylePartialUpdateAndUndo()
 
     // A layer patch by id merges into that layer only.
     state.setShapeStyle(track, clip,
-                        QVariantMap{{"layer", QVariantMap{{"id", QStringLiteral("stroke")},
-                                                          {"strokeAlign", QStringLiteral("center")},
-                                                          {"width", 9.0},
-                                                          {"paint", QVariantMap{{"color", QStringLiteral("#ff0000ff")}}}}}});
+                        {{QStringLiteral("layer"), QVariantMap{{"id", QStringLiteral("stroke")},
+                                                               {"strokeAlign", QStringLiteral("center")},
+                                                               {"width", 9.0},
+                                                               {"paint", QVariantMap{{"color", QStringLiteral("#ff0000ff")}}}}}});
     stroke = layerNamed(QStringLiteral("stroke"));
     QCOMPARE(stroke.value(QStringLiteral("strokeAlign")).toString(), QStringLiteral("center"));
     QCOMPARE(stroke.value(QStringLiteral("width")).toDouble(), 9.0);
@@ -10793,14 +12170,14 @@ void EditorStateTest::shapeStylePartialUpdateAndUndo()
              QStringLiteral("gradient"));
 
     // Out-of-range values are clamped rather than stored.
-    state.setShapeStyle(track, clip, QVariantMap{{"points", 900}, {"innerRatio", -3.0}});
-    style = state.selectedClipData().value(QStringLiteral("shapeStyle")).toMap();
+    state.setShapeStyle(track, clip, {{QStringLiteral("points"), 900}, {QStringLiteral("innerRatio"), -3.0}});
+    style = drift::appdetail::shapeStyleViewToVariant(state.selectedClipData().shapeStyle);
     QCOMPARE(style.value(QStringLiteral("points")).toInt(), 60);
     QCOMPARE(style.value(QStringLiteral("innerRatio")).toDouble(), 0.05);
 
     // Each committed change is its own undo step.
     state.undo();
-    style = state.selectedClipData().value(QStringLiteral("shapeStyle")).toMap();
+    style = drift::appdetail::shapeStyleViewToVariant(state.selectedClipData().shapeStyle);
     QCOMPARE(style.value(QStringLiteral("points")).toInt(), 5);
     QCOMPARE(layerNamed(QStringLiteral("stroke")).value(QStringLiteral("width")).toDouble(), 9.0);
 
@@ -10825,11 +12202,6 @@ QPointF shapeCanvasPoint(const drift::Clip &clip, const QPointF &u, const QSizeF
     const QPointF d = turn.map(QPointF((u.x() * layout.frameW - layout.anchorX) * layout.scaleX,
                                        (u.y() * layout.frameH - layout.anchorY) * layout.scaleY));
     return QPointF(layout.posX + d.x(), layout.posY + d.y());
-}
-
-QVariantMap shapeVertex(double x, double y)
-{
-    return {{"x", x}, {"y", y}};
 }
 
 } // namespace
@@ -10858,7 +12230,7 @@ void EditorStateTest::shapeConvertToPathKeepsOutlineAndUndoes()
     QVERIFY((a.boundingRect().topLeft() - b.boundingRect().topLeft()).manhattanLength() < 1e-3);
     QVERIFY((a.boundingRect().bottomRight() - b.boundingRect().bottomRight()).manhattanLength() < 1e-3);
 
-    const QVariantMap map = state.selectedClipData().value(QStringLiteral("shapeStyle")).toMap();
+    const QVariantMap map = drift::appdetail::shapeStyleViewToVariant(state.selectedClipData().shapeStyle);
     QCOMPARE(map.value(QStringLiteral("kind")).toString(), QStringLiteral("path"));
     QCOMPARE(map.value(QStringLiteral("contours")).toList().size(), 1);
     QCOMPARE(map.value(QStringLiteral("fillRule")).toString(),
@@ -10886,19 +12258,19 @@ void EditorStateTest::shapeContoursRefitKeepsVerticesOnScreen()
     state.project()->tracks()[track].clips[clip].scaleY.setKeyframe(0, 0.8);
     const drift::Clip posed = state.project()->tracks().at(track).clips.at(clip);
 
-    QVariantList contours = state.shapeContoursAt(track, clip);
+    QList<drift::ShapeContourView> contours = state.shapeContoursAt(track, clip);
     QCOMPARE(contours.size(), 1);
-    const QVariantList vertices = contours.first().toMap().value("vertices").toList();
+    const QList<drift::ShapeVertexView> vertices = contours.first().vertices;
     QVERIFY(vertices.size() >= 4);
     const int moved = 2;
     const QPointF droppedAt(1.5, 1.3);
-    const QPointF otherBefore(vertices.at(0).toMap().value("x").toDouble(), vertices.at(0).toMap().value("y").toDouble());
+    const QPointF otherBefore(vertices.at(0).x, vertices.at(0).y);
     const QPointF expectedMoved = shapeCanvasPoint(posed, droppedAt, canvas);
     const QPointF expectedOther = shapeCanvasPoint(posed, otherBefore, canvas);
 
     // The drag: live moves that each adopt what comes back, then the release. The vertex is
     // addressed in the box as it currently stands, since every call may refit it.
-    QVariantList live = contours;
+    QList<drift::ShapeContourView> live = contours;
     for (int step = 1; step <= 4; ++step) {
         const drift::Clip now = state.project()->tracks().at(track).clips.at(clip);
         // Where the target is in the box as it stands now.
@@ -10910,35 +12282,28 @@ void EditorStateTest::shapeContoursRefitKeepsVerticesOnScreen()
         const double t = step / 4.0;
         const QPointF full((d.x() / layout.scaleX + layout.anchorX) / layout.frameW,
                            (d.y() / layout.scaleY + layout.anchorY) / layout.frameH);
-        const QPointF from(live.first().toMap().value("vertices").toList().at(moved).toMap().value("x").toDouble(),
-                           live.first().toMap().value("vertices").toList().at(moved).toMap().value("y").toDouble());
+        const QPointF from(live.first().vertices.at(moved).x, live.first().vertices.at(moved).y);
         const QPointF target = from + (full - from) * t;
-        QVariantList vs = live.first().toMap().value("vertices").toList();
-        QVariantMap v = vs.at(moved).toMap();
-        v["x"] = target.x();
-        v["y"] = target.y();
-        vs[moved] = v;
-        QVariantMap c = live.first().toMap();
-        c["vertices"] = vs;
+        drift::ShapeContourView c = live.first();
+        c.vertices[moved].x = target.x();
+        c.vertices[moved].y = target.y();
         live = state.setShapeContours(track, clip, {c}, step == 4);
     }
 
     const drift::Clip end = state.project()->tracks().at(track).clips.at(clip);
     QVERIFY(end.frameW > start.frameW);
     QVERIFY(end.frameH > start.frameH);
-    const QVariantList stored = state.shapeContoursAt(track, clip);
-    const QVariantList sv = stored.first().toMap().value("vertices").toList();
+    const QList<drift::ShapeContourView> stored = state.shapeContoursAt(track, clip);
+    const QList<drift::ShapeVertexView> sv = stored.first().vertices;
     double minX = 1e9, minY = 1e9, maxX = -1e9, maxY = -1e9;
-    for (const QVariant &v : sv) {
-        minX = qMin(minX, v.toMap().value("x").toDouble());
-        minY = qMin(minY, v.toMap().value("y").toDouble());
-        maxX = qMax(maxX, v.toMap().value("x").toDouble());
-        maxY = qMax(maxY, v.toMap().value("y").toDouble());
+    for (const drift::ShapeVertexView &v : sv) {
+        minX = qMin(minX, v.x);
+        minY = qMin(minY, v.y);
+        maxX = qMax(maxX, v.x);
+        maxY = qMax(maxY, v.y);
     }
     QVERIFY(qAbs(minX) < 1e-6 && qAbs(minY) < 1e-6 && qAbs(maxX - 1.0) < 1e-6 && qAbs(maxY - 1.0) < 1e-6);
-    const auto at = [&](int i) {
-        return QPointF(sv.at(i).toMap().value("x").toDouble(), sv.at(i).toMap().value("y").toDouble());
-    };
+    const auto at = [&](int i) { return QPointF(sv.at(i).x, sv.at(i).y); };
     QVERIFY((shapeCanvasPoint(end, at(moved), canvas) - expectedMoved).manhattanLength() < 1e-4);
     QVERIFY((shapeCanvasPoint(end, at(0), canvas) - expectedOther).manhattanLength() < 1e-4);
 
@@ -10962,18 +12327,12 @@ void EditorStateTest::shapePathKeysInterpolateThroughTheApi()
 
     state.setShapePathKeyed(track, clip, true);
     QCOMPARE(style().pathKeys.size(), 1);
-    QVERIFY(state.selectedClipData().value(QStringLiteral("shapeStyle")).toMap().value(QStringLiteral("pathAnimated")).toBool());
+    QVERIFY(drift::appdetail::shapeStyleViewToVariant(state.selectedClipData().shapeStyle).value(QStringLiteral("pathAnimated")).toBool());
 
     // Keying at the end writes the edit as a key there, leaving the first key alone.
     state.setPlayheadSeconds(2.0);
-    QVariantList contours = state.shapeContoursAt(track, clip);
-    QVariantList vs = contours.first().toMap().value("vertices").toList();
-    QVariantMap v = vs.at(0).toMap();
-    const double x0 = v.value("x").toDouble();
-    v["x"] = x0 + 0.2;
-    vs[0] = v;
-    QVariantMap c = contours.first().toMap();
-    c["vertices"] = vs;
+    drift::ShapeContourView c = state.shapeContoursAt(track, clip).first();
+    c.vertices[0].x += 0.2;
     state.setShapeContours(track, clip, {c}, true);
     QCOMPARE(style().pathKeys.size(), 2);
 
@@ -10982,13 +12341,9 @@ void EditorStateTest::shapePathKeysInterpolateThroughTheApi()
     const drift::Clip posed = state.project()->tracks().at(track).clips.at(clip);
     const QSizeF canvas(state.project()->width(), state.project()->height());
     const auto screenX = [&](double seconds) {
-        const QVariantList cs = [&]() {
-            state.setPlayheadSeconds(seconds);
-            return state.shapeContoursAt(track, clip);
-        }();
-        const QVariantMap first = cs.first().toMap().value("vertices").toList().at(0).toMap();
-        return shapeCanvasPoint(state.project()->tracks().at(track).clips.at(clip),
-                                QPointF(first.value("x").toDouble(), first.value("y").toDouble()), canvas)
+        state.setPlayheadSeconds(seconds);
+        const drift::ShapeVertexView first = state.shapeContoursAt(track, clip).first().vertices.at(0);
+        return shapeCanvasPoint(state.project()->tracks().at(track).clips.at(clip), QPointF(first.x, first.y), canvas)
             .x();
     };
     Q_UNUSED(posed);
@@ -11017,8 +12372,8 @@ void EditorStateTest::shapeUserLibraryRoundTrip()
 
     // "mine" is listed even when empty.
     bool hasMine = false;
-    for (const QVariant &c : state.builtinShapeCategories())
-        hasMine = hasMine || c.toMap().value("id").toString() == QStringLiteral("mine");
+    for (const drift::ShapeCategoryView &c : state.builtinShapeCategories())
+        hasMine = hasMine || c.id == QStringLiteral("mine");
     QVERIFY(hasMine);
 
     // A line is an open path; the open flag has to survive the .svg on disk.
@@ -11031,16 +12386,16 @@ void EditorStateTest::shapeUserLibraryRoundTrip()
     QVERIFY(QFileInfo::exists(QDir(drift::UserShapeStore::dir()).filePath(id.mid(5) + QStringLiteral(".svg"))));
 
     drift::UserShapeStore::instance().reload();
-    QVariantMap entry;
-    for (const QVariant &v : state.builtinShapes()) {
-        if (v.toMap().value("id").toString() == id)
-            entry = v.toMap();
+    drift::ShapeView entry;
+    for (const drift::ShapeView &v : state.builtinShapes()) {
+        if (v.id == id)
+            entry = v;
     }
-    QCOMPARE(entry.value("label").toString(), QStringLiteral("My line"));
-    QCOMPARE(entry.value("category").toString(), QStringLiteral("mine"));
-    QCOMPARE(entry.value("kind").toString(), QStringLiteral("path"));
-    QVERIFY(entry.value("user").toBool());
-    QVERIFY(entry.value("thumbnail").toString().startsWith(id + QStringLiteral("?r=")));
+    QCOMPARE(entry.label, QStringLiteral("My line"));
+    QCOMPARE(entry.category, QStringLiteral("mine"));
+    QCOMPARE(entry.kind, QStringLiteral("path"));
+    QVERIFY(entry.user);
+    QVERIFY(entry.thumbnail.startsWith(id + QStringLiteral("?r=")));
 
     state.addShapeClipAt(id, -1, 5.0);
     const drift::Clip added = state.project()->tracks().at(state.selectedTrack()).clips.at(state.selectedClip());
@@ -11055,24 +12410,25 @@ void EditorStateTest::shapeUserLibraryRoundTrip()
     QCOMPARE(drift::UserShapeStore::instance().find(id)->name, QStringLiteral("Renamed"));
 
     // An .svg dropped in becomes a library entry and a clip.
-    const QString svgPath = QDir(QStandardPaths::writableLocation(QStandardPaths::TempLocation)).filePath(QStringLiteral("drift-test-tri.svg"));
+    QTemporaryDir svgDir;
+    QVERIFY(svgDir.isValid());
+    const QString svgPath = svgDir.filePath(QStringLiteral("drift-test-tri.svg"));
     {
         QFile f(svgPath);
-        QVERIFY(f.open(QIODevice::WriteOnly));
+        QVERIFY2(f.open(QIODevice::WriteOnly), qPrintable(f.errorString()));
         f.write("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'><path d='M0 10 L5 0 L10 10 Z'/></svg>");
     }
     const QString svgId = state.importSvgToLibrary(svgPath);
     QVERIFY(svgId.startsWith(QStringLiteral("user:")));
-    const QVariantMap ref = state.importSvgAsShapeClip(svgPath, -1, 8.0);
-    QVERIFY(!ref.isEmpty());
-    QVERIFY(state.importSvgAsShapeClip(QStringLiteral("/nonexistent/x.svg"), -1, 0.0).isEmpty());
-    QFile::remove(svgPath);
+    const ClipRefView ref = state.importSvgAsShapeClip(svgPath, -1, 8.0);
+    QVERIFY(ref.track >= 0);
+    QCOMPARE(state.importSvgAsShapeClip(QStringLiteral("/nonexistent/x.svg"), -1, 0.0).track, -1);
 
     QVERIFY(state.deleteUserShape(id));
     QVERIFY(state.deleteUserShape(svgId));
     QVERIFY(!state.deleteUserShape(id));
-    for (const QVariant &v : state.builtinShapes())
-        QVERIFY(!v.toMap().value("user").toBool());
+    for (const drift::ShapeView &v : state.builtinShapes())
+        QVERIFY(!v.user);
     QDir(drift::UserShapeStore::dir()).removeRecursively();
     drift::UserShapeStore::instance().reload();
 }
@@ -11089,7 +12445,7 @@ void EditorStateTest::shapeLayersAndKeyframes()
     QVERIFY(track >= 0);
 
     const auto layers = [&] {
-        return state.selectedClipData().value(QStringLiteral("shapeStyle")).toMap().value(QStringLiteral("layers")).toList();
+        return drift::appdetail::shapeStyleViewToVariant(state.selectedClipData().shapeStyle).value(QStringLiteral("layers")).toList();
     };
     QCOMPARE(layers().size(), 2);
 
@@ -11118,7 +12474,7 @@ void EditorStateTest::shapeLayersAndKeyframes()
     QCOMPARE(state.keyframePropertyLabel(track, clip, QStringLiteral("shape.cornerRadius")), QStringLiteral("Corner radius"));
     QCOMPARE(state.keyframePropertyLabel(track, clip, QStringLiteral("shape.layer.stroke.width")), QStringLiteral("Stroke · Width"));
     QVERIFY(qAbs(state.propertyValueAt(track, clip, QStringLiteral("shape.cornerRadius"), 0.5, -1.0) - 20.0) < 1.0);
-    const QVariantMap keyframes = state.selectedClipData().value(QStringLiteral("shapeStyle")).toMap()
+    const QVariantMap keyframes = drift::appdetail::shapeStyleViewToVariant(state.selectedClipData().shapeStyle)
                                       .value(QStringLiteral("keyframes")).toMap();
     QCOMPARE(keyframes.value(QStringLiteral("layer.stroke.width")).toMap().value(QStringLiteral("points")).toList().size(), 2);
 
@@ -11159,12 +12515,12 @@ void EditorStateTest::speedCurveOnAudioClipRetimesAndReplaces()
     clip.volume.setKeyframe(0, 1.0);
     clip.volume.setKeyframe(drift::secondsToUs(4.0), 0.0);
 
-    drift::Track track{.type = drift::TrackType::Audio};
+    drift::Track track{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
     track.clips.append(clip);
     // A video track above the audio one, so "directly above the clip's own track" is
     // distinguishable from "at the very top".
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
     project.tracks().append(track);
     const int sourceTrack = 1;
 
@@ -11176,10 +12532,7 @@ void EditorStateTest::speedCurveOnAudioClipRetimesAndReplaces()
 
     // Ramp from half speed up to double, so the retimed duration is neither the source length nor
     // a simple scale of it.
-    state.speedCurve()->setPoints(QVariantList{
-        QVariantMap{{QStringLiteral("pos"), 0.0}, {QStringLiteral("speed"), 0.5}},
-        QVariantMap{{QStringLiteral("pos"), 1.0}, {QStringLiteral("speed"), 2.0}},
-    });
+    state.speedCurve()->setPoints({drift::SpeedPoint{.pos = 0.0, .speed = 0.5}, drift::SpeedPoint{.pos = 1.0, .speed = 2.0}});
     // Timeline length is the integral of 1/speed over the source, (2/3)·ln4 ≈ 0.924 of it here —
     // not the endpoint speed and not the average of the two.
     const double retimedSeconds = state.speedCurve()->retimedDuration();
@@ -11250,26 +12603,26 @@ void EditorStateTest::waveformPeaksForSourceRangeSlicesToTheTrimmedWindow()
     QVERIFY(state.waveformPeaksForSourceRange(source, 0.0, 2.0).isEmpty());
     QVERIFY2(ready.wait(60000), "waveform decode did not finish");
 
-    const QVariantList loud = state.waveformPeaksForSourceRange(source, 0.0, 2.0);
-    const QVariantList quiet = state.waveformPeaksForSourceRange(source, 2.0, 2.0);
+    const QList<double> loud = state.waveformPeaksForSourceRange(source, 0.0, 2.0);
+    const QList<double> quiet = state.waveformPeaksForSourceRange(source, 2.0, 2.0);
     QVERIFY(loud.size() > 10);
     QCOMPARE(quiet.size(), loud.size());
 
     // reduceDensePeaks floors silence at 0.05 so it still draws as a hairline.
-    for (const QVariant &v : loud)
-        QVERIFY2(v.toDouble() > 0.2, qPrintable(QString::number(v.toDouble())));
-    for (const QVariant &v : quiet)
-        QVERIFY2(v.toDouble() <= 0.06, qPrintable(QString::number(v.toDouble())));
+    for (const double v : loud)
+        QVERIFY2(v > 0.2, qPrintable(QString::number(v)));
+    for (const double v : quiet)
+        QVERIFY2(v <= 0.06, qPrintable(QString::number(v)));
 
     // The whole-file call is what the editor used to draw: it spans both halves, so it cannot be
     // standing in for either window.
-    const QVariantList whole = state.waveformPeaks(source);
+    const QList<double> whole = state.waveformPeaks(source);
     QVERIFY(whole.size() > 10);
     double wholeMin = 1.0;
     double wholeMax = 0.0;
-    for (const QVariant &v : whole) {
-        wholeMin = qMin(wholeMin, v.toDouble());
-        wholeMax = qMax(wholeMax, v.toDouble());
+    for (const double v : whole) {
+        wholeMin = qMin(wholeMin, v);
+        wholeMax = qMax(wholeMax, v);
     }
     QVERIFY(wholeMax > 0.2);
     QVERIFY(wholeMin <= 0.06);
@@ -11307,7 +12660,7 @@ void EditorStateTest::speedCurveSessionExposesTrimmedSourceWindow()
     clip.srcIn = drift::secondsToUs(5.0);
     clip.srcOut = drift::secondsToUs(12.0);
 
-    drift::Track track{.type = drift::TrackType::Video};
+    drift::Track track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
     track.clips.append(clip);
     project.tracks().clear();
     project.tracks().append(track);
@@ -11394,8 +12747,8 @@ void EditorStateTest::replaceSourceRebindsClipsAndClampsTrim()
                             .arg(trackIndex)
                             .arg(clipIndex)
                             .arg(library.count())
-                            .arg(library.assetAt(0).value(QStringLiteral("kind")).toString(),
-                                 library.assetAt(0).value(QStringLiteral("path")).toString())
+                            .arg(library.assetAt(0).kind,
+                                 library.assetAt(0).path)
                             .arg(state.project()->tracks().size())));
 
     drift::Project &project = *state.project();
@@ -11407,7 +12760,7 @@ void EditorStateTest::replaceSourceRebindsClipsAndClampsTrim()
         clip.srcIn = drift::secondsToUs(1.0);
         clip.srcOut = drift::secondsToUs(9.0);
         clip.timelineDuration = drift::secondsToUs(8.0);
-        clip.effects.append(drift::Effect{.name = QStringLiteral("gblur")});
+        clip.effects.append(drift::Effect{.name = QStringLiteral("gblur"), .parameters = {}, .paramKeyframes = {}, .catalogId = {}, .enabled = true, .fromStyle = false});
         clip.faceTrackPath = QStringLiteral("/tmp/stale.landmarks");
         clip.depthPath = QStringLiteral("/tmp/stale.driftdepth");
         clip.faceTrackSrcOffsetUs = drift::secondsToUs(1.0);
@@ -11706,7 +13059,9 @@ void EditorStateTest::proxiesInPreviousFolderAreNotFoundUntilChosenAgain()
     QVERIFY(state.preferences()->setProxyFolder(folderB.path()).isEmpty());
     QTRY_VERIFY_WITH_TIMEOUT(scanned.count() >= 1, 30000);
     QCOMPARE(library.proxyState(id), QStringLiteral("none"));
-    QTest::qWait(300); // a late stale scan would show up here
+    // Every scan has finished, the stale one included: deliver what they posted back.
+    QTRY_VERIFY_WITH_TIMEOUT(library.backgroundJobsIdle(), 30000);
+    QCoreApplication::processEvents();
     QCOMPARE(library.proxyState(id), QStringLiteral("none"));
     QVERIFY(QFileInfo::exists(drift::folderProxyPath(QDir::cleanPath(folderA.path()), source, 360)));
 
@@ -12197,15 +13552,15 @@ void appendStackedCameras(drift::Project &project)
     addAsset(QStringLiteral("asset-cam2"), QStringLiteral("/tmp/cam2.mp4"), 200.0);
     addAsset(QStringLiteral("asset-cam3"), QStringLiteral("/tmp/cam3.mp4"), 60.0);
 
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
     addClip(project.tracks()[0], QStringLiteral("cam1"), QStringLiteral("asset-cam1"),
             QStringLiteral("/tmp/cam1.mp4"), 0.0, 10.0, 0.0);
 
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
     addClip(project.tracks()[1], QStringLiteral("cam2"), QStringLiteral("asset-cam2"),
             QStringLiteral("/tmp/cam2.mp4"), 0.0, 10.0, 100.0);
 
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
     addClip(project.tracks()[2], QStringLiteral("cam3"), QStringLiteral("asset-cam3"),
             QStringLiteral("/tmp/cam3.mp4"), 0.0, 10.0, 50.0);
 }
@@ -12246,10 +13601,10 @@ void EditorStateTest::multicamSessionDoesNotMutateTheProject()
     QCOMPARE(state.project()->tracks().at(1).clips.size(), 1);
     QCOMPARE(state.project()->tracks().at(2).clips.size(), 1);
 
-    const QVariantList lane = state.multicamProgramClips();
+    const QList<MulticamProgramClip> lane = state.multicamProgramClips();
     QCOMPARE(lane.size(), 2);
-    QCOMPARE(lane.at(0).toMap().value(QStringLiteral("angle")).toInt(), 0);
-    QCOMPARE(lane.at(1).toMap().value(QStringLiteral("angle")).toInt(), 1);
+    QCOMPARE(lane.at(0).angle, 0);
+    QCOMPARE(lane.at(1).angle, 1);
 }
 
 void EditorStateTest::multicamRecutSplitsAnInterval()
@@ -12263,18 +13618,18 @@ void EditorStateTest::multicamRecutSplitsAnInterval()
     state.setPlayheadSeconds(4.0);
     state.switchMulticamAngle(1);
 
-    const QVariantList lane = state.multicamProgramClips();
+    const QList<MulticamProgramClip> lane = state.multicamProgramClips();
     QCOMPARE(lane.size(), 2);
-    QCOMPARE(lane.at(0).toMap().value(QStringLiteral("angle")).toInt(), 0);
-    QCOMPARE(lane.at(1).toMap().value(QStringLiteral("angle")).toInt(), 1);
+    QCOMPARE(lane.at(0).angle, 0);
+    QCOMPARE(lane.at(1).angle, 1);
 
     state.setPlayheadSeconds(2.0);
     state.switchMulticamAngle(2);
-    const QVariantList recut = state.multicamProgramClips();
+    const QList<MulticamProgramClip> recut = state.multicamProgramClips();
     QCOMPARE(recut.size(), 3);
-    QCOMPARE(recut.at(0).toMap().value(QStringLiteral("angle")).toInt(), 0);
-    QCOMPARE(recut.at(1).toMap().value(QStringLiteral("angle")).toInt(), 2);
-    QCOMPARE(recut.at(2).toMap().value(QStringLiteral("angle")).toInt(), 1);
+    QCOMPARE(recut.at(0).angle, 0);
+    QCOMPARE(recut.at(1).angle, 2);
+    QCOMPARE(recut.at(2).angle, 1);
 }
 
 void EditorStateTest::multicamCancelIsIdentity()
@@ -12505,7 +13860,7 @@ namespace {
 void appendTwoVideoClips(drift::Project &project)
 {
     project.tracks().clear();
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
 
     for (int i = 0; i < 2; ++i) {
         drift::Clip clip;
@@ -12545,7 +13900,7 @@ void EditorStateTest::retimeKeepsDisabledKeyframeTrackDisabled()
     clip.srcIn = 0;
     clip.srcOut = drift::secondsToUs(4.0);
 
-    drift::Track track{.type = drift::TrackType::Video};
+    drift::Track track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
     track.clips.append(clip);
     state.project()->tracks().clear();
     state.project()->tracks().append(track);
@@ -12558,10 +13913,7 @@ void EditorStateTest::retimeKeepsDisabledKeyframeTrackDisabled()
 
     state.speedCurve()->begin(0, 0);
     QVERIFY2(state.speedCurve()->active(), qPrintable(state.lastMessage()));
-    state.speedCurve()->setPoints(QVariantList{
-        QVariantMap{{QStringLiteral("x"), 0.0}, {QStringLiteral("y"), 0.5}},
-        QVariantMap{{QStringLiteral("x"), 1.0}, {QStringLiteral("y"), 0.5}},
-    });
+    state.speedCurve()->setPoints({drift::SpeedPoint{.pos = 0.0, .speed = 0.5}, drift::SpeedPoint{.pos = 1.0, .speed = 0.5}});
     state.speedCurve()->apply();
 
     QCOMPARE(state.project()->tracks().at(0).clips.size(), 1);
@@ -12609,7 +13961,7 @@ void EditorStateTest::effectStackCopyPasteAppendsAndRescales()
 }
 
 // Chroma key's backdrop is picked with a swatch in the Effects card. The swatch shows only for
-// params effectToMap flags as a hue, and it writes degrees through the same fx.<n>.<key> path as
+// params effectToView flags as a hue, and it writes degrees through the same fx.<n>.<key> path as
 // the slider — so the flag has to land on u_keyHue and nowhere else.
 void EditorStateTest::chromaKeyHueIsFlaggedForTheColourSwatch()
 {
@@ -12619,15 +13971,12 @@ void EditorStateTest::chromaKeyHueIsFlaggedForTheColourSwatch()
 
     state.selectClip(0, 0);
     state.addEffect(0, 0, QStringLiteral("key.chroma"));
-    const QVariantList effects = state.selectedClipEffects();
+    const QList<EffectView> effects = state.selectedClipEffects();
     QCOMPARE(effects.size(), 1);
-    const QVariantList params = effects.first().toMap().value(QStringLiteral("params")).toList();
+    const QList<EffectParamRow> params = effects.first().params;
     QVERIFY(!params.isEmpty());
-    for (const QVariant &value : params) {
-        const QVariantMap param = value.toMap();
-        const bool isKeyHue = param.value(QStringLiteral("key")).toString() == QStringLiteral("u_keyHue");
-        QCOMPARE(param.value(QStringLiteral("hue")).toBool(), isKeyHue);
-    }
+    for (const EffectParamRow &param : params)
+        QCOMPARE(param.hue, param.key == QStringLiteral("u_keyHue"));
 
     // Picking blue in the swatch lands as 240 degrees on the effect — as a plain value, not a key.
     // The swatch writes like the slider's drag; setClipKeyframe would force a key at the playhead
@@ -12665,9 +14014,9 @@ void EditorStateTest::chromaKeyHueIsFlaggedForTheColourSwatch()
 
     // Ordinary float params stay unflagged.
     state.addEffect(0, 0, QStringLiteral("adjust.contrast"));
-    const QVariantMap contrast = state.selectedClipEffects().last().toMap();
-    for (const QVariant &value : contrast.value(QStringLiteral("params")).toList())
-        QVERIFY(!value.toMap().value(QStringLiteral("hue")).toBool());
+    const EffectView contrast = state.selectedClipEffects().last();
+    for (const EffectParamRow &param : contrast.params)
+        QVERIFY(!param.hue);
 }
 
 // The executable form of "appending never shifts an existing effect index": keyframe-graph
@@ -12741,16 +14090,14 @@ void EditorStateTest::audioEffectParamsKeyframeThroughTheGenericApi()
     QVERIFY2(mid > 0.5 && mid < 4.0, qPrintable(QString::number(mid)));
     QVERIFY(state.clipAnimatedProperties(track, 0).contains(prop));
 
-    const QVariantMap first = state.selectedClipAudioEffects().value(0).toMap();
-    const QVariantList params = first.value(QStringLiteral("params")).toList();
+    const EffectView first = state.selectedClipAudioEffects().value(0);
     bool found = false;
-    for (const QVariant &p : params) {
-        const QVariantMap param = p.toMap();
-        if (param.value(QStringLiteral("key")).toString() != QLatin1String("rate"))
+    for (const EffectParamRow &param : first.params) {
+        if (param.key != QLatin1String("rate"))
             continue;
         found = true;
-        QCOMPARE(param.value(QStringLiteral("prop")).toString(), prop);
-        QCOMPARE(param.value(QStringLiteral("keyframes")).toMap().value(QStringLiteral("points")).toList().size(), 2);
+        QCOMPARE(param.prop, prop);
+        QCOMPARE(param.keyframes.points.size(), 2);
     }
     QVERIFY(found);
 }
@@ -12924,30 +14271,30 @@ void EditorStateTest::multiTrackAudioSelectionAndExtraction()
     clip.srcIn = 0;
     clip.srcOut = clip.timelineDuration;
     state.project()->tracks().clear();
-    state.project()->tracks().append(drift::Track{.type = drift::TrackType::Video});
+    state.project()->tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
     state.project()->tracks()[0].clips.append(clip);
     state.selectClip(0, 0);
 
     // Check clip audio streams
-    const QVariantList streams = state.clipAudioStreams(0, 0);
+    const QList<AudioStreamView> streams = state.clipAudioStreams(0, 0);
     QCOMPARE(streams.size(), 2);
-    QCOMPARE(streams[0].toMap().value(QStringLiteral("title")).toString(), QStringLiteral("Desktop"));
-    QCOMPARE(streams[1].toMap().value(QStringLiteral("title")).toString(), QStringLiteral("Mic"));
+    QCOMPARE(streams[0].title, QStringLiteral("Desktop"));
+    QCOMPARE(streams[1].title, QStringLiteral("Mic"));
     QCOMPARE(state.clipAudioStreamCount(0, 0), 2);
 
     // Initial audioStreamIndex should be 0
-    QCOMPARE(state.clipAt(0, 0).value(QStringLiteral("audioStreamIndex")).toInt(), 0);
+    QCOMPARE(state.clipAt(0, 0).audioStreamIndex, 0);
 
     // Select second audio stream
     state.setClipAudioStreamIndex(0, 0, 1);
-    QCOMPARE(state.clipAt(0, 0).value(QStringLiteral("audioStreamIndex")).toInt(), 1);
+    QCOMPARE(state.clipAt(0, 0).audioStreamIndex, 1);
 
     // Undo should restore audioStreamIndex to 0
     state.undo();
-    QCOMPARE(state.clipAt(0, 0).value(QStringLiteral("audioStreamIndex")).toInt(), 0);
+    QCOMPARE(state.clipAt(0, 0).audioStreamIndex, 0);
 
     state.redo();
-    QCOMPARE(state.clipAt(0, 0).value(QStringLiteral("audioStreamIndex")).toInt(), 1);
+    QCOMPARE(state.clipAt(0, 0).audioStreamIndex, 1);
 
     // Extract all audio tracks
     state.separateAllAudioTracks(0, 0);
@@ -12962,11 +14309,11 @@ void EditorStateTest::multiTrackAudioSelectionAndExtraction()
     for (const drift::Track &track : state.project()->tracks()) {
         if (track.type != drift::TrackType::Audio)
             continue;
-        for (const drift::Clip &clip : track.clips) {
-            if (clip.sourceVideoClipId == videoClip.id && clip.linkId == videoClip.linkId) {
-                if (clip.audioStreamIndex == 0)
+        for (const drift::Clip &audioClip : track.clips) {
+            if (audioClip.sourceVideoClipId == videoClip.id && audioClip.linkId == videoClip.linkId) {
+                if (audioClip.audioStreamIndex == 0)
                     hasAudioTrack1 = true;
-                else if (clip.audioStreamIndex == 1)
+                else if (audioClip.audioStreamIndex == 1)
                     hasAudioTrack2 = true;
             }
         }
@@ -12992,35 +14339,34 @@ void EditorStateTest::panAndChannelWaveformsPersistAndUndo()
     clip.srcIn = 0;
     clip.srcOut = clip.timelineDuration;
     state.project()->tracks().clear();
-    state.project()->tracks().append(drift::Track{.type = drift::TrackType::Audio});
+    state.project()->tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
     state.project()->tracks()[0].clips.append(clip);
     state.selectClip(0, 0);
 
-    QCOMPARE(state.clipAt(0, 0).value(QStringLiteral("pan")).toDouble(), 0.0);
+    QCOMPARE(state.clipAt(0, 0).pan, 0.0);
 
     state.setClipPan(0, 0, -0.6);
-    QCOMPARE(state.clipAt(0, 0).value(QStringLiteral("pan")).toDouble(), -0.6);
+    QCOMPARE(state.clipAt(0, 0).pan, -0.6);
 
     // Out of range is clamped rather than rejected, the way McpController::setClipVolume clamps.
     state.setClipPan(0, 0, -4.0);
-    QCOMPARE(state.clipAt(0, 0).value(QStringLiteral("pan")).toDouble(), -1.0);
+    QCOMPARE(state.clipAt(0, 0).pan, -1.0);
 
     state.undo();
-    QCOMPARE(state.clipAt(0, 0).value(QStringLiteral("pan")).toDouble(), -0.6);
+    QCOMPARE(state.clipAt(0, 0).pan, -0.6);
     state.undo();
-    QCOMPARE(state.clipAt(0, 0).value(QStringLiteral("pan")).toDouble(), 0.0);
+    QCOMPARE(state.clipAt(0, 0).pan, 0.0);
     state.redo();
-    QCOMPARE(state.clipAt(0, 0).value(QStringLiteral("pan")).toDouble(), -0.6);
+    QCOMPARE(state.clipAt(0, 0).pan, -0.6);
 
     // View-only: no undo entry, so undoing after it must not switch it back off.
     QVERIFY(!state.trackShowChannelWaveforms(0));
     state.setTrackShowChannelWaveforms(0, true);
     QVERIFY(state.trackShowChannelWaveforms(0));
 
-    QString error;
-    const drift::Project loaded =
-        drift::Project::fromJson(state.project()->toJson(), &error);
-    QVERIFY2(error.isEmpty(), qPrintable(error));
+    const auto loadedParsed = drift::Project::fromJson(state.project()->toJson());
+    QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
+    const drift::Project loaded = *loadedParsed;
     QCOMPARE(loaded.tracks().size(), 1);
     QVERIFY(loaded.tracks().at(0).showChannelWaveforms);
     QCOMPARE(loaded.tracks().at(0).clips.at(0).pan, -0.6);
@@ -13046,8 +14392,8 @@ void EditorStateTest::undoRevertsClipPropertyEdits()
         clip.srcOut = clip.timelineDuration;
         state.project()->tracks().clear();
         state.project()->tracks().append(drift::Track{
-            .type = type == drift::ClipType::Audio ? drift::TrackType::Audio
-                                                   : drift::TrackType::Video});
+            .id = {}, .type = type == drift::ClipType::Audio ? drift::TrackType::Audio
+                                                   : drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
         state.project()->tracks()[0].clips.append(clip);
         state.selectClip(0, 0);
     };
@@ -13156,14 +14502,14 @@ void EditorStateTest::separateAudioCarriesAudioEffectsAndSpeedCurve()
     clip.speedCurve = drift::SpeedCurve::flat(0.5);
     clip.syncDurationFromSpeedCurve();
     state.project()->tracks().clear();
-    state.project()->tracks().append(drift::Track{.type = drift::TrackType::Video});
+    state.project()->tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
     state.project()->tracks()[0].clips.append(clip);
     state.selectClip(0, 0);
 
     // Lands on an audio-kind adjustment pinned to the clip, on a lane of the video track.
-    const QVariantList catalog = state.audioEffectCatalog();
+    const QList<AudioEffectItem> catalog = state.audioEffectCatalog();
     QVERIFY(!catalog.isEmpty());
-    const QString effectId = catalog.first().toMap().value(QStringLiteral("id")).toString();
+    const QString effectId = catalog.first().id;
     QVERIFY(!effectId.isEmpty());
     state.addAudioEffect(0, 0, effectId);
 
@@ -13235,21 +14581,23 @@ void EditorStateTest::volumeIsAnAnimatedPropertyOnAudioClips()
     clip.srcIn = 0;
     clip.srcOut = clip.timelineDuration;
     state.project()->tracks().clear();
-    state.project()->tracks().append(drift::Track{.type = drift::TrackType::Audio});
+    state.project()->tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
     state.project()->tracks()[0].clips.append(clip);
     state.selectClip(0, 0);
 
-    // Unkeyed, and a lone key at the origin, both read as "not animated" — that is the base
-    // value, not a curve, and it is the same rule every other property follows.
+    // Unset, and a static level, both read as "not animated": neither has a key.
     QVERIFY(!state.clipAnimatedProperties(0, 0).contains(QStringLiteral("volume")));
-    state.setClipKeyframe(0, 0, QStringLiteral("volume"), 0.0, 1.0);
+    state.setClipPropertyValue(0, 0, QStringLiteral("volume"), 0.0, 0.5);
     QVERIFY(!state.clipAnimatedProperties(0, 0).contains(QStringLiteral("volume")));
 
-    // A second key is a real ramp, so the lane has something to draw.
+    // One key is enough to animate it, the same rule every other property follows.
+    state.setClipKeyframe(0, 0, QStringLiteral("volume"), 0.0, 1.0);
+    QVERIFY(state.clipAnimatedProperties(0, 0).contains(QStringLiteral("volume")));
+
     state.setClipKeyframe(0, 0, QStringLiteral("volume"), 2.0, 0.25);
     QVERIFY(state.clipAnimatedProperties(0, 0).contains(QStringLiteral("volume")));
 
-    const QVariantList points = state.clipKeyframes(0, 0, QStringLiteral("volume"));
+    const QList<drift::KeyframePointView> points = state.clipKeyframes(0, 0, QStringLiteral("volume"));
     QCOMPARE(points.size(), 2);
     QCOMPARE(state.propertyValueAt(0, 0, QStringLiteral("volume"), 0.0, 1.0), 1.0);
     QCOMPARE(state.propertyValueAt(0, 0, QStringLiteral("volume"), 2.0, 1.0), 0.25);
@@ -13292,7 +14640,7 @@ void EditorStateTest::channelCountIsKnownBeforeAnythingDecodes()
     clip.srcIn = 0;
     clip.srcOut = clip.timelineDuration;
     state.project()->tracks().clear();
-    state.project()->tracks().append(drift::Track{.type = drift::TrackType::Audio});
+    state.project()->tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
     state.project()->tracks()[0].clips.append(clip);
 
     // No peaks have been requested, so nothing has decoded — the toggle's condition must hold
@@ -13335,9 +14683,9 @@ void EditorStateTest::adjustmentLayerCreationAndCompositing()
     QCOMPARE(adjClip.timelineDuration, drift::secondsToUs(5.0));
 
     // Exposed to QML as "adjustment"
-    const QVariantMap clipMap = state.clipAt(0, 0);
-    QCOMPARE(clipMap.value(QStringLiteral("kind")).toString(), QStringLiteral("adjustment"));
-    QCOMPARE(clipMap.value(QStringLiteral("duration")).toDouble(), 5.0);
+    const ClipView clipMap = state.clipAt(0, 0);
+    QCOMPARE(clipMap.kind, QStringLiteral("adjustment"));
+    QCOMPARE(clipMap.duration, 5.0);
 
     // Selection should be on the new clip
     QCOMPARE(state.selectedTrack(), 0);
@@ -13352,13 +14700,11 @@ void EditorStateTest::adjustmentLayerCreationAndCompositing()
 
     // The timeline labels an adjustment with the effects it carries and tints it by kind, so
     // both have to reach QML: a display label per effect, and the kind on the clip.
-    const QVariantMap withEffectMap = state.clipAt(0, 0);
-    QCOMPARE(withEffectMap.value(QStringLiteral("adjustmentKind")).toString(),
+    const ClipView withEffectMap = state.clipAt(0, 0);
+    QCOMPARE(withEffectMap.adjustmentKind,
              QStringLiteral("videoEffects"));
-    const QVariantList reportedEffects =
-        withEffectMap.value(QStringLiteral("effects")).toList();
-    QCOMPARE(reportedEffects.size(), 1);
-    QVERIFY(!reportedEffects.at(0).toMap().value(QStringLiteral("label")).toString().isEmpty());
+    QCOMPARE(withEffectMap.effects.size(), 1);
+    QVERIFY(!withEffectMap.effects.at(0).label.isEmpty());
 
     // Test addAdjustmentClipWithEffect
     state.addAdjustmentClipWithEffect(QStringLiteral("builtin.effects.gaussian_blur"), -1, 6.0, 3.0);
@@ -13371,9 +14717,9 @@ void EditorStateTest::adjustmentLayerCreationAndCompositing()
 
     // Test project JSON serialization roundtrip for Adjustment tracks and clips
     const QJsonObject json = state.project()->toJson();
-    QString error;
-    drift::Project reloaded = drift::Project::fromJson(json, &error);
-    QVERIFY(error.isEmpty());
+    const auto reloadedParsed = drift::Project::fromJson(json);
+    QVERIFY2(reloadedParsed.has_value(), reloadedParsed ? "" : qPrintable(reloadedParsed.error()));
+    drift::Project reloaded = *reloadedParsed;
     QCOMPARE(reloaded.tracks().size(), 2);
     QCOMPARE(reloaded.tracks().at(0).type, drift::TrackType::Adjustment);
     QCOMPARE(reloaded.tracks().at(0).id, state.project()->tracks().at(0).id);
@@ -13446,7 +14792,7 @@ void EditorStateTest::transitionPartnerIsTheNearestClipNotTheEarliest()
     AssetLibrary library;
     AppController state(&library);
     state.project()->tracks().clear();
-    state.project()->tracks().append(drift::Track{.type = drift::TrackType::Video});
+    state.project()->tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
 
     const auto addClip = [&](const QString &id, double start, double duration) {
         drift::Clip clip;
@@ -13660,8 +15006,48 @@ void EditorStateTest::splittingAGradedClipKeepsEffectsOnBothHalves()
     QVERIFY(tailEffect.paramKeyframes.value(QStringLiteral("contrast")).keyframes().isEmpty());
 
     // And the clips themselves still report the stack, which is what the inspector and MCP read.
-    QCOMPARE(state.clipAt(0, 1).value(QStringLiteral("effects")).toList().size(), 1);
-    QCOMPARE(state.clipAt(0, 2).value(QStringLiteral("effects")).toList().size(), 1);
+    QCOMPARE(state.clipAt(0, 1).effects.size(), 1);
+    QCOMPARE(state.clipAt(0, 2).effects.size(), 1);
+}
+
+void EditorStateTest::settingsExportImportKeepsTheFileShape()
+{
+    const QString org = QCoreApplication::organizationName();
+    const QString app = QCoreApplication::applicationName();
+    QCoreApplication::setOrganizationName(QStringLiteral("DriftTest"));
+    QCoreApplication::setApplicationName(QStringLiteral("DriftTestSettingsFile"));
+    QSettings().clear();
+    const auto restore = qScopeGuard([org, app] {
+        QSettings().clear();
+        QCoreApplication::setOrganizationName(org);
+        QCoreApplication::setApplicationName(app);
+    });
+
+    QSettings().setValue(QStringLiteral("text/recentFonts"), QStringList{QStringLiteral("A"), QStringLiteral("B")});
+    QSettings().setValue(QStringLiteral("ui/scale"), 1.5);
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString path = dir.filePath(QStringLiteral("settings.json"));
+
+    PreferencesController prefs;
+    QVERIFY2(prefs.exportSettings(QUrl::fromLocalFile(path)).isEmpty(), "export failed");
+    QFile exported(path);
+    QVERIFY(exported.open(QIODevice::ReadOnly));
+    const QJsonObject root = QJsonDocument::fromJson(exported.readAll()).object();
+    QCOMPARE(root.value(QStringLiteral("drift_settings")).toInt(), 1);
+    const QJsonObject values = root.value(QStringLiteral("values")).toObject();
+    QCOMPARE(values.value(QStringLiteral("ui/scale")).toVariant().toDouble(), 1.5);
+    QCOMPARE(values.value(QStringLiteral("text/recentFonts")).toVariant().toStringList().size(), 2);
+
+    QFile hand(dir.filePath(QStringLiteral("hand.json")));
+    QVERIFY(hand.open(QIODevice::WriteOnly));
+    hand.write(R"({"drift_settings":1,"values":{"ui/scale":2,"text/recentFonts":["Z"]},"later":true})");
+    hand.close();
+    QVERIFY2(prefs.importSettings(QUrl::fromLocalFile(hand.fileName())).isEmpty(), "import failed");
+    QCOMPARE(QSettings().value(QStringLiteral("ui/scale")).toDouble(), 2.0);
+    QCOMPARE(QSettings().value(QStringLiteral("text/recentFonts")).toStringList(), QStringList{QStringLiteral("Z")});
+
+    QVERIFY(!prefs.importSettings(QUrl::fromLocalFile(dir.filePath(QStringLiteral("missing.json")))).isEmpty());
 }
 
 // While an agent's MCP call runs, its notifications reach the screen as the preference allows;
@@ -13792,7 +15178,7 @@ void EditorStateTest::removeAllEffectsKeepsTheSelectionOnItsClips()
     AssetLibrary library;
     AppController state(&library);
     appendTwoVideoClips(*state.project());
-    drift::Track second{.type = drift::TrackType::Video};
+    drift::Track second{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
     drift::Clip other;
     other.id = QStringLiteral("other");
     other.type = drift::ClipType::Video;
@@ -13875,7 +15261,7 @@ void EditorStateTest::splitPiecesGetDistinctNames()
     QCOMPARE(again.at(3).name, QStringLiteral("Shot 1 (2)"));
 
     // Subtitle halves keep the names the split derives from their own cues.
-    state.project()->tracks().append(drift::Track{.type = drift::TrackType::Subtitle});
+    state.project()->tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Subtitle, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
     const int subs = state.project()->tracks().size() - 1;
     drift::Clip sub;
     sub.id = QStringLiteral("subs");
@@ -13884,7 +15270,7 @@ void EditorStateTest::splitPiecesGetDistinctNames()
     sub.srcOut = sub.timelineDuration;
     for (int i = 0; i < 5; ++i)
         sub.subtitleCues.append(drift::SubtitleCue{drift::secondsToUs(i), drift::secondsToUs(i + 0.9),
-                                                   QStringLiteral("cue %1").arg(i)});
+                                                   QStringLiteral("cue %1").arg(i), {}, {}, {}, {}});
     sub.name = drift::subtitleClipName(sub.subtitleCues);
     state.project()->tracks()[subs].clips.append(sub);
     state.splitClipAt(subs, 0, 1.0); // one cue | four cues
@@ -14021,7 +15407,7 @@ void EditorStateTest::addedEffectsGetALaneAndTheClipStaysSelected()
 
     QCOMPARE(state.project()->tracks().at(state.selectedTrack()).clips.at(state.selectedClip()).id, clipId);
     QCOMPARE(state.selectedClipEffects().size(), 1);
-    QVERIFY(state.selectedClipData().value(QStringLiteral("caps")).toStringList()
+    QVERIFY(state.selectedClipData().caps
                 .contains(QStringLiteral("effectable")));
 
     // The effects live on a lane pinned to the clip, and that lane always shows.
@@ -14063,14 +15449,14 @@ void EditorStateTest::clipEffectsLiveOnALinkedAdjustmentLane()
     QCOMPARE(adjustment.timelineDuration, clip.timelineDuration);
 
     // The clip still reports the stack as its own.
-    QCOMPARE(state.clipAt(0, 0).value(QStringLiteral("effects")).toList().size(), 1);
+    QCOMPARE(state.clipAt(0, 0).effects.size(), 1);
     QCOMPARE(state.selectedClipEffects().size(), 1);
 
     // A second effect reuses the lane rather than stacking up rows.
     state.addEffect(0, 0, QStringLiteral("adjust.brightness"));
     QCOMPARE(state.project()->tracks().size(), 2);
     QCOMPARE(state.project()->tracks().at(1).clips.size(), 1);
-    QCOMPARE(state.clipAt(0, 0).value(QStringLiteral("effects")).toList().size(), 2);
+    QCOMPARE(state.clipAt(0, 0).effects.size(), 2);
 
     // A lane contributes to its parent's clips inside their own layer pass, so it emits no item
     // of its own — unlike a standalone adjustment track.
@@ -14135,7 +15521,7 @@ void EditorStateTest::linkedAdjustmentFollowsItsClip()
 
     // Once unlinked the stack is no longer reported as the clip's own — it is an independent
     // adjustment the user edits by selecting it.
-    QCOMPARE(state.clipAt(0, 0).value(QStringLiteral("effects")).toList().size(), 0);
+    QCOMPARE(state.clipAt(0, 0).effects.size(), 0);
 }
 
 // The cutout feature: running segmentation adds one mask layer inside the clip's own track and
@@ -14287,25 +15673,21 @@ void EditorStateTest::maskRoundTripsThroughTheInspectorMap()
                                drift::secondsToUs(0.5), QStringLiteral("adjustment"));
 
     // The media clip reports the mask pinned to it, the way the Masks tab reads it.
-    QVariantMap mask = state.clipAt(0, 0).value(QStringLiteral("mask")).toMap();
-    QCOMPARE(mask.value(QStringLiteral("shape")).toString(), QStringLiteral("media"));
-    QCOMPARE(mask.value(QStringLiteral("mediaPath")).toString(),
-             QStringLiteral("/tmp/mattes/subject.mkv"));
-    QCOMPARE(mask.value(QStringLiteral("invert")).toBool(), false);
+    drift::MaskView mask = state.clipMaskView(0, 0);
+    QCOMPARE(mask.shape, QStringLiteral("media"));
+    QCOMPARE(mask.mediaPath, QStringLiteral("/tmp/mattes/subject.mkv"));
+    QCOMPARE(mask.invert, false);
 
     // Exactly what MasksInspector's Invert switch does.
-    mask.insert(QStringLiteral("invert"), true);
+    mask.invert = true;
     state.setClipMask(0, 0, mask);
 
-    const QVariantMap after = state.clipAt(0, 0).value(QStringLiteral("mask")).toMap();
-    QCOMPARE(after.value(QStringLiteral("invert")).toBool(), true);
-    QVERIFY2(after.value(QStringLiteral("mediaPath")).toString()
-                     == QStringLiteral("/tmp/mattes/subject.mkv"),
+    const drift::MaskView after = state.clipMaskView(0, 0);
+    QCOMPARE(after.invert, true);
+    QVERIFY2(after.mediaPath == QStringLiteral("/tmp/mattes/subject.mkv"),
              "toggling invert must not discard the cutout's media");
-    QCOMPARE(after.value(QStringLiteral("mediaFgrPath")).toString(),
-             QStringLiteral("/tmp/mattes/subject.fgr.mkv"));
-    QCOMPARE(drift::TimeUs(after.value(QStringLiteral("mediaSrcOffsetUs")).toLongLong()),
-             drift::secondsToUs(0.5));
+    QCOMPARE(after.mediaFgrPath, QStringLiteral("/tmp/mattes/subject.fgr.mkv"));
+    QCOMPARE(drift::TimeUs(after.mediaSrcOffsetUs), drift::secondsToUs(0.5));
 
     // And it wrote through to the adjustment rather than onto the media clip.
     QCOMPARE(state.project()->tracks().at(0).clips.at(0).mask.shape, drift::MaskShape::None);
@@ -14318,8 +15700,8 @@ void EditorStateTest::maskRoundTripsThroughTheInspectorMap()
                 .mask.invert);
 
     // Removing it takes the adjustment away rather than leaving an inert row behind.
-    QVariantMap cleared = after;
-    cleared.insert(QStringLiteral("shape"), QStringLiteral("none"));
+    drift::MaskView cleared = after;
+    cleared.shape = QStringLiteral("none");
     state.setClipMask(0, 0, cleared);
     QVERIFY(drift::linkedMaskAdjustments(*state.project(), 0, 0).isEmpty());
 }
@@ -14465,10 +15847,9 @@ void EditorStateTest::maskScalarsKeyframeThroughTheGenericApi()
     QCOMPARE(state.propertyBaseValue(0, 0, QStringLiteral("mask.y"), -1.0), 0.5);
 
     // Round-trips to the project document.
-    QString error;
-    const drift::Project reloaded =
-        drift::Project::fromJson(state.project()->toJson(), &error);
-    QVERIFY(error.isEmpty());
+    const auto reloadedParsed = drift::Project::fromJson(state.project()->toJson());
+    QVERIFY2(reloadedParsed.has_value(), reloadedParsed ? "" : qPrintable(reloadedParsed.error()));
+    const drift::Project reloaded = *reloadedParsed;
     const QList<drift::LaneMask> masks =
         drift::laneMasksAt(reloaded, 0, drift::secondsToUs(1.0), reloaded.tracks().at(0).clips.at(0).id);
     QCOMPARE(masks.size(), 1);
@@ -14497,8 +15878,8 @@ void EditorStateTest::maskEditsKeepTheirKeyframes()
     state.setClipKeyframe(0, 0, QStringLiteral("mask.feather"), 1.0, 8.0);
 
     // Toggling invert through the inspector path must not drop the animation.
-    QVariantMap map = state.clipAt(0, 0).value(QStringLiteral("mask")).toMap();
-    map.insert(QStringLiteral("invert"), true);
+    drift::MaskView map = state.clipMaskView(0, 0);
+    map.invert = true;
     state.setClipMask(0, 0, map);
 
     const QList<drift::ClipRef> pinned = drift::linkedMaskAdjustments(*state.project(), 0, 0);
@@ -14526,12 +15907,15 @@ void EditorStateTest::replacingMaskGeometryDropsItsAnimation()
     state.setClipKeyframe(0, 0, QStringLiteral("mask.feather"), 0.0, 2.0);
     state.setClipKeyframe(0, 0, QStringLiteral("mask.feather"), 1.0, 8.0);
 
-    QVariantMap map = state.clipAt(0, 0).value(QStringLiteral("mask")).toMap();
-    QVariantList pentagon;
+    drift::MaskView map = state.clipMaskView(0, 0);
+    map.points.clear();
     for (const QPointF &p : {QPointF(0.5, 0.1), QPointF(0.9, 0.4), QPointF(0.75, 0.9),
-                             QPointF(0.25, 0.9), QPointF(0.1, 0.4)})
-        pentagon.append(QVariantMap{{QStringLiteral("x"), p.x()}, {QStringLiteral("y"), p.y()}});
-    map.insert(QStringLiteral("points"), pentagon);
+                             QPointF(0.25, 0.9), QPointF(0.1, 0.4)}) {
+        drift::MaskVertexView vertex;
+        vertex.x = p.x();
+        vertex.y = p.y();
+        map.points.append(vertex);
+    }
     state.setClipMask(0, 0, map);
 
     const QList<drift::ClipRef> pinned = drift::linkedMaskAdjustments(*state.project(), 0, 0);
@@ -14583,12 +15967,8 @@ void EditorStateTest::freeformMaskPointsAreEditable()
     AppController state(&library);
     appendTwoVideoClips(*state.project());
 
-    QVariantMap mask;
-    mask.insert(QStringLiteral("shape"), QStringLiteral("freeform"));
-    mask.insert(QStringLiteral("x"), 0.5);
-    mask.insert(QStringLiteral("y"), 0.5);
-    mask.insert(QStringLiteral("w"), 0.6);
-    mask.insert(QStringLiteral("h"), 0.6);
+    drift::MaskView mask;
+    mask.shape = QStringLiteral("freeform");
     state.setClipMask(0, 0, mask);
 
     const auto points = [&state]() {
@@ -14641,25 +16021,23 @@ void EditorStateTest::maskEditorStateResolvesTheHostFrame()
 
     // Selected via the media clip.
     state.selectClip(0, 0);
-    const QVariantMap viaClip = state.preview()->maskEditorState();
-    QCOMPARE(viaClip.value(QStringLiteral("hostTrack")).toInt(), 0);
-    QCOMPARE(viaClip.value(QStringLiteral("hostClip")).toInt(), 0);
-    QCOMPARE(viaClip.value(QStringLiteral("layers")).toList().size(), 1);
-    QVERIFY(viaClip.value(QStringLiteral("layers")).toList().constFirst().toMap()
-                .value(QStringLiteral("selected")).toBool());
+    const drift::MaskEditorState viaClip = state.preview()->maskEditorState();
+    QCOMPARE(viaClip.hostTrack, 0);
+    QCOMPARE(viaClip.hostClip, 0);
+    QCOMPARE(viaClip.layers.size(), 1);
+    QVERIFY(viaClip.layers.constFirst().selected);
     // The frame the handles are placed against defaults to the whole canvas for an untransformed
     // clip, which is what mask coordinates are normalized to.
-    QCOMPARE(viaClip.value(QStringLiteral("width")).toInt(), state.project()->width());
+    QCOMPARE(int(viaClip.frame.width), state.project()->width());
 
     // Selected via the adjustment itself resolves to the same host.
     const QList<drift::ClipRef> pinned = drift::linkedMaskAdjustments(*state.project(), 0, 0);
     QCOMPARE(pinned.size(), 1);
     state.selectClip(pinned.constFirst().trackIndex, pinned.constFirst().clipIndex);
-    const QVariantMap viaLane = state.preview()->maskEditorState();
-    QCOMPARE(viaLane.value(QStringLiteral("hostTrack")).toInt(), 0);
-    QCOMPARE(viaLane.value(QStringLiteral("hostClip")).toInt(), 0);
-    QVERIFY(viaLane.value(QStringLiteral("layers")).toList().constFirst().toMap()
-                .value(QStringLiteral("selected")).toBool());
+    const drift::MaskEditorState viaLane = state.preview()->maskEditorState();
+    QCOMPARE(viaLane.hostTrack, 0);
+    QCOMPARE(viaLane.hostClip, 0);
+    QVERIFY(viaLane.layers.constFirst().selected);
 }
 
 void EditorStateTest::maskingFrameFollowsTheSelectedClip()
@@ -14673,15 +16051,15 @@ void EditorStateTest::maskingFrameFollowsTheSelectedClip()
 
     // The playhead over the other clip must not move the frame onto it.
     state.setPlayheadSeconds(3.0);
-    QVERIFY(!state.preview()->maskingFrame().value(QStringLiteral("inside")).toBool());
-    QVERIFY(!state.preview()->maskingFrame().value(QStringLiteral("hasFrame")).toBool());
+    QVERIFY(!state.preview()->maskingFrame().inside);
+    QVERIFY(!state.preview()->maskingFrame().hasFrame);
 
     state.setPlayheadSeconds(0.5);
-    const QVariantMap frame = state.preview()->maskingFrame();
-    QVERIFY(frame.value(QStringLiteral("inside")).toBool());
-    QVERIFY(frame.value(QStringLiteral("hasFrame")).toBool());
-    QCOMPARE(frame.value(QStringLiteral("width")).toDouble(), 300.0);
-    QCOMPARE(frame.value(QStringLiteral("height")).toDouble(), 200.0);
+    const drift::PreviewBox frame = state.preview()->maskingFrame();
+    QVERIFY(frame.inside);
+    QVERIFY(frame.hasFrame);
+    QCOMPARE(frame.width, 300.0);
+    QCOMPARE(frame.height, 200.0);
 }
 
 // Selecting a mask clip on a lane is itself the request to edit it. Requiring the toolbar toggle
@@ -14737,14 +16115,14 @@ void EditorStateTest::effectAdjustmentReportsItsSourceClipsFaceState()
     const int hostTrack = state.selectedTrack();
     const int hostClip = state.selectedClip();
 
-    QVariantMap data = state.selectedClipData();
-    QCOMPARE(data.value(QStringLiteral("canFaceTrack")).toBool(), true);
-    QCOMPARE(data.value(QStringLiteral("hasFaceTrack")).toBool(), false);
+    ClipView data = state.selectedClipData();
+    QCOMPARE(data.canFaceTrack, true);
+    QCOMPARE(data.hasFaceTrack, false);
 
     // A track baked onto the media clip shows up on the adjustment.
     state.project()->tracks()[0].clips[0].faceTrackPath = QStringLiteral("/tmp/shot.facetrack");
     state.selectClip(hostTrack, hostClip);
-    QCOMPARE(state.selectedClipData().value(QStringLiteral("hasFaceTrack")).toBool(), true);
+    QCOMPARE(state.selectedClipData().hasFaceTrack, true);
 
     // And the scan reaches through: asking the adjustment to clear it clears the clip's.
     state.faces()->clearTrack(hostTrack, hostClip);
@@ -14752,7 +16130,7 @@ void EditorStateTest::effectAdjustmentReportsItsSourceClipsFaceState()
 
     // A standalone adjustment layer has no one clip to scan, so it must not offer to.
     state.addAdjustmentClipWithEffect(QStringLiteral("adjust.contrast"), -1, 0.0);
-    QCOMPARE(state.selectedClipData().value(QStringLiteral("canFaceTrack")).toBool(), false);
+    QCOMPARE(state.selectedClipData().canFaceTrack, false);
 }
 
 void EditorStateTest::droppingAMaskOnAClipStacksAndSelectsIt()
@@ -14766,7 +16144,7 @@ void EditorStateTest::droppingAMaskOnAClipStacksAndSelectsIt()
     QCOMPARE(pinned.size(), 1);
     QCOMPARE(state.selectedTrack(), pinned.constFirst().trackIndex);
     QCOMPARE(state.selectedClip(), pinned.constFirst().clipIndex);
-    QCOMPARE(state.selectedClipData().value(QStringLiteral("adjustmentKind")).toString(),
+    QCOMPARE(state.selectedClipData().adjustmentKind,
              QStringLiteral("mask"));
     // Selecting the mask clip is what arms the preview handles, with no toolbar toggle.
     QVERIFY(state.preview()->maskEditActive());
@@ -14864,7 +16242,7 @@ void EditorStateTest::convertClipToMaskMakesALaneMatteBelow()
     under.timelineStart = 0;
     under.timelineDuration = drift::secondsToUs(6.0);
     under.srcOut = under.timelineDuration;
-    state.project()->tracks().append(drift::Track{.type = drift::TrackType::Video});
+    state.project()->tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
     state.project()->tracks()[1].clips.append(under);
 
     drift::Clip &top = state.project()->tracks()[0].clips[0];
@@ -14902,8 +16280,8 @@ void EditorStateTest::useTextClipAsSequenceMask()
     AssetLibrary library;
     AppController state(&library);
     state.project()->tracks().clear();
-    state.project()->tracks().append(drift::Track{.type = drift::TrackType::Video});
-    state.project()->tracks().append(drift::Track{.type = drift::TrackType::Video});
+    state.project()->tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
+    state.project()->tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
 
     drift::Clip text;
     text.id = QStringLiteral("title");
@@ -14921,12 +16299,11 @@ void EditorStateTest::useTextClipAsSequenceMask()
     under.srcOut = under.timelineDuration;
     state.project()->tracks()[1].clips.append(under);
 
-    const QVariantList ref{QVariantMap{{QStringLiteral("track"), 0}, {QStringLiteral("clip"), 0}}};
+    const QList<ClipRefView> ref{ClipRefView{0, 0}};
     QVERIFY(state.masking()->canConvertClipsToSequenceMask(ref));
     // The video clip has no track below it.
-    QVERIFY(!state.masking()->canConvertClipsToSequenceMask(
-        {QVariantMap{{QStringLiteral("track"), 1}, {QStringLiteral("clip"), 0}}}));
-    QVERIFY(!state.masking()->canConvertClipsToSequenceMask({QVariantMap{{QStringLiteral("track"), 5}}}));
+    QVERIFY(!state.masking()->canConvertClipsToSequenceMask({ClipRefView{1, 0}}));
+    QVERIFY(!state.masking()->canConvertClipsToSequenceMask({ClipRefView{5, -1}}));
 
     state.project()->tracks()[0].clips[0].sequenceId = QStringLiteral("nested");
     QVERIFY(!state.masking()->canConvertClipsToSequenceMask(ref));
@@ -14982,9 +16359,9 @@ void EditorStateTest::useTextClipAsSequenceMask()
     QCOMPARE(lane.size(), 1);
     QCOMPARE(lane.constFirst().mask.sequenceId, sequenceId);
 
-    QString error;
-    const drift::Project loaded = drift::Project::fromJson(project.toJson(), &error);
-    QVERIFY2(error.isEmpty(), qPrintable(error));
+    const auto loadedParsed = drift::Project::fromJson(project.toJson());
+    QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
+    const drift::Project loaded = *loadedParsed;
     QVERIFY(loaded.hasSequence(sequenceId));
     QCOMPARE(loaded.tracks().at(maskTrack).clips.at(maskIndex).mask.sequenceId, sequenceId);
     QCOMPARE(loaded.tracks().at(maskTrack).clips.at(maskIndex).mask.shape, drift::MaskShape::Sequence);
@@ -15096,15 +16473,12 @@ void EditorStateTest::standaloneMaskAdjustmentGetsAnEditorFrame()
     state.selectClip(0, 0);
     QVERIFY(state.preview()->maskEditActive());
 
-    const QVariantMap editor = state.preview()->maskEditorState();
-    QVERIFY2(editor.value(QStringLiteral("hasFrame")).toBool(),
-             "a standalone mask still needs a frame to place handles against");
-    QCOMPARE(editor.value(QStringLiteral("width")).toInt(), state.project()->width());
-    const QVariantList layers = editor.value(QStringLiteral("layers")).toList();
-    QCOMPARE(layers.size(), 1);
-    QVERIFY(layers.constFirst().toMap().value(QStringLiteral("selected")).toBool());
-    QCOMPARE(layers.constFirst().toMap().value(QStringLiteral("mask")).toMap()
-                 .value(QStringLiteral("shape")).toString(), QStringLiteral("bars"));
+    const drift::MaskEditorState editor = state.preview()->maskEditorState();
+    QVERIFY2(editor.frame.hasFrame, "a standalone mask still needs a frame to place handles against");
+    QCOMPARE(int(editor.frame.width), state.project()->width());
+    QCOMPARE(editor.layers.size(), 1);
+    QVERIFY(editor.layers.constFirst().selected);
+    QCOMPARE(editor.layers.constFirst().mask.shape, QStringLiteral("bars"));
 }
 
 // The Masking panel edits whatever the selection resolves to. Drawing a mask selects the new
@@ -15116,15 +16490,15 @@ void EditorStateTest::maskingTargetFollowsSelection()
     appendTwoVideoClips(*state.project());
 
     state.selectClip(0, 0);
-    QCOMPARE(state.masking()->maskTarget().value(QStringLiteral("kind")).toString(), QStringLiteral("clip"));
+    QCOMPARE(state.masking()->maskTarget().kind, QStringLiteral("clip"));
 
     state.masking()->addShapeMask(0, 0, QStringLiteral("rectangle"), 0.5, 0.5, 0.4, 0.4);
-    QCOMPARE(state.selectedClipData().value(QStringLiteral("adjustmentKind")).toString(),
+    QCOMPARE(state.selectedClipData().adjustmentKind,
              QStringLiteral("mask"));
-    const QVariantMap pinnedTarget = state.masking()->maskTarget();
-    QCOMPARE(pinnedTarget.value(QStringLiteral("kind")).toString(), QStringLiteral("clip"));
-    QCOMPARE(pinnedTarget.value(QStringLiteral("track")).toInt(), 0);
-    QCOMPARE(pinnedTarget.value(QStringLiteral("clip")).toInt(), 0);
+    const MaskTargetView pinnedTarget = state.masking()->maskTarget();
+    QCOMPARE(pinnedTarget.kind, QStringLiteral("clip"));
+    QCOMPARE(pinnedTarget.track, 0);
+    QCOMPARE(pinnedTarget.clip, 0);
 
     state.addAdjustmentClipAt(-1, 6.0, 2.0);
     int adjustmentTrack = -1;
@@ -15141,7 +16515,7 @@ void EditorStateTest::maskingTargetFollowsSelection()
     }
     QVERIFY(adjustmentTrack >= 0);
     state.selectClip(adjustmentTrack, adjustmentClip);
-    QCOMPARE(state.masking()->maskTarget().value(QStringLiteral("kind")).toString(),
+    QCOMPARE(state.masking()->maskTarget().kind,
              QStringLiteral("adjustment"));
 }
 
@@ -15156,26 +16530,25 @@ void EditorStateTest::maskingStackListsPinnedMasks()
     state.masking()->addShapeMask(0, 0, QStringLiteral("rectangle"), 0.3, 0.4, 0.2, 0.1);
     state.masking()->addShapeMask(0, 0, QStringLiteral("ellipse"), 0.6, 0.5, 0.5, 0.25);
 
-    const QVariantList stack = state.masking()->maskStack(0, 0);
+    const QList<MaskStackRowView> stack = state.masking()->maskStack(0, 0);
     QCOMPARE(stack.size(), 2);
-    QVariantMap rectRow;
-    QVariantMap ellipseRow;
-    for (const QVariant &row : stack) {
-        const QString shape = row.toMap().value(QStringLiteral("shape")).toString();
-        if (shape == QLatin1String("rectangle"))
-            rectRow = row.toMap();
-        else if (shape == QLatin1String("ellipse"))
-            ellipseRow = row.toMap();
+    MaskStackRowView rectRow;
+    MaskStackRowView ellipseRow;
+    for (const MaskStackRowView &row : stack) {
+        if (row.shape == QLatin1String("rectangle"))
+            rectRow = row;
+        else if (row.shape == QLatin1String("ellipse"))
+            ellipseRow = row;
     }
-    QVERIFY(!rectRow.isEmpty());
-    QVERIFY(!ellipseRow.isEmpty());
-    QVERIFY(rectRow.value(QStringLiteral("pinned")).toBool());
+    QVERIFY(!rectRow.id.isEmpty());
+    QVERIFY(!ellipseRow.id.isEmpty());
+    QVERIFY(rectRow.pinned);
 
-    const auto maskAt = [&](const QVariantMap &row) {
+    const auto maskAt = [&](const MaskStackRowView &row) {
         return state.project()
             ->tracks()
-            .at(row.value(QStringLiteral("track")).toInt())
-            .clips.at(row.value(QStringLiteral("clip")).toInt())
+            .at(row.track)
+            .clips.at(row.clip)
             .mask;
     };
     const drift::Mask rect = maskAt(rectRow);
@@ -15185,8 +16558,8 @@ void EditorStateTest::maskingStackListsPinnedMasks()
     QCOMPARE(rect.h, 0.1);
     QCOMPARE(maskAt(ellipseRow).w, 0.5);
 
-    const int track = rectRow.value(QStringLiteral("track")).toInt();
-    const int clip = rectRow.value(QStringLiteral("clip")).toInt();
+    const int track = rectRow.track;
+    const int clip = rectRow.clip;
     state.masking()->setMaskProperty(track, clip, QStringLiteral("invert"), true);
     state.masking()->setMaskProperty(track, clip, QStringLiteral("op"), QStringLiteral("subtract"));
     state.masking()->setMaskProperty(track, clip, QStringLiteral("feather"), 12.0);
@@ -15228,19 +16601,22 @@ void EditorStateTest::maskingStandaloneAdjustmentHasOneMask()
     state.masking()->addShapeMask(adjustmentTrack, adjustmentClip, QStringLiteral("rectangle"), 0.5, 0.5, 0.4, 0.4);
     state.masking()->addShapeMask(adjustmentTrack, adjustmentClip, QStringLiteral("ellipse"), 0.5, 0.5, 0.3, 0.3);
 
-    const QVariantList stack = state.masking()->maskStack(adjustmentTrack, adjustmentClip);
+    const QList<MaskStackRowView> stack = state.masking()->maskStack(adjustmentTrack, adjustmentClip);
     QCOMPARE(stack.size(), 1);
-    QCOMPARE(stack.constFirst().toMap().value(QStringLiteral("shape")).toString(), QStringLiteral("ellipse"));
+    QCOMPARE(stack.constFirst().shape, QStringLiteral("ellipse"));
 
-    const QVariantMap editor = state.preview()->maskEditorState();
-    QVERIFY(editor.value(QStringLiteral("hasFrame")).toBool());
-    QCOMPARE(editor.value(QStringLiteral("layers")).toList().size(), 1);
+    const drift::MaskEditorState editor = state.preview()->maskEditorState();
+    QVERIFY(editor.frame.hasFrame);
+    QCOMPARE(editor.layers.size(), 1);
 }
 
 namespace {
-QVariantMap maskVertex(double x, double y)
+drift::MaskVertexView maskVertex(double x, double y)
 {
-    return QVariantMap{{QStringLiteral("x"), x}, {QStringLiteral("y"), y}};
+    drift::MaskVertexView v;
+    v.x = x;
+    v.y = y;
+    return v;
 }
 } // namespace
 
@@ -15250,10 +16626,10 @@ void EditorStateTest::maskingPolygonMaskIsCreated()
     AppController state(&library);
     appendTwoVideoClips(*state.project());
 
-    state.masking()->addPolygonMask(0, 0, QVariantList{maskVertex(0.2, 0.2), maskVertex(0.8, 0.2)});
+    state.masking()->addPolygonMask(0, 0, QList<drift::MaskVertexView>{maskVertex(0.2, 0.2), maskVertex(0.8, 0.2)});
     QCOMPARE(drift::linkedMaskAdjustments(*state.project(), 0, 0).size(), 0);
 
-    state.masking()->addPolygonMask(0, 0, QVariantList{maskVertex(0.2, 0.2), maskVertex(0.8, 0.2),
+    state.masking()->addPolygonMask(0, 0, QList<drift::MaskVertexView>{maskVertex(0.2, 0.2), maskVertex(0.8, 0.2),
                                                        maskVertex(0.5, 0.8)});
     const QList<drift::ClipRef> pinned = drift::linkedMaskAdjustments(*state.project(), 0, 0);
     QCOMPARE(pinned.size(), 1);
@@ -15271,7 +16647,7 @@ void EditorStateTest::clipShapeReplacesItsMaskAndOriginalRemovesOnlyIt()
     AppController state(&library);
     appendTwoVideoClips(*state.project());
 
-    state.masking()->addPolygonMask(0, 0, QVariantList{maskVertex(0.2, 0.2), maskVertex(0.8, 0.2),
+    state.masking()->addPolygonMask(0, 0, QList<drift::MaskVertexView>{maskVertex(0.2, 0.2), maskVertex(0.8, 0.2),
                                                        maskVertex(0.5, 0.8)});
     QCOMPARE(state.masking()->clipShape(0, 0), QStringLiteral("original"));
 
@@ -15335,7 +16711,7 @@ void EditorStateTest::clipReframeKeepsTheBoxAndOneUndoStep()
     QRectF frame = state.project()->tracks().at(0).clips.at(0).sourceFrame;
     QVERIFY(qFuzzyCompare(frame.width(), 0.5));
     QVERIFY(qFuzzyCompare(frame.height(), 0.5));
-    QVERIFY(qFuzzyCompare(state.masking()->reframe(0, 0).value(QStringLiteral("zoom")).toDouble(), 2.0));
+    QVERIFY(qFuzzyCompare(state.masking()->reframe(0, 0).zoom, 2.0));
 
     const int undoBefore = state.undoIndex();
     state.masking()->previewReframe(0, 0, 3.0, 0.5, 0.5);
@@ -15364,7 +16740,7 @@ void EditorStateTest::maskingPathKeysAnimateShape()
     AppController state(&library);
     appendTwoVideoClips(*state.project());
 
-    state.masking()->addPolygonMask(0, 0, QVariantList{maskVertex(0.2, 0.2), maskVertex(0.8, 0.2),
+    state.masking()->addPolygonMask(0, 0, QList<drift::MaskVertexView>{maskVertex(0.2, 0.2), maskVertex(0.8, 0.2),
                                                        maskVertex(0.5, 0.8)});
     const QList<drift::ClipRef> pinned = drift::linkedMaskAdjustments(*state.project(), 0, 0);
     QCOMPARE(pinned.size(), 1);
@@ -15381,7 +16757,7 @@ void EditorStateTest::maskingPathKeysAnimateShape()
 
     state.setPlayheadSeconds(1.0);
     state.masking()->setMaskPathKey(track, clip, 1.0,
-                                    QVariantList{maskVertex(0.3, 0.2), maskVertex(0.9, 0.2),
+                                    QList<drift::MaskVertexView>{maskVertex(0.3, 0.2), maskVertex(0.9, 0.2),
                                                  maskVertex(0.6, 0.8)});
     QCOMPARE(maskOf().pathKeys.size(), 2);
     const QVector<drift::ShapeVertex> halfway = maskOf().resolvedAt(drift::secondsToUs(0.5)).vertices;
@@ -15389,15 +16765,15 @@ void EditorStateTest::maskingPathKeysAnimateShape()
     QVERIFY(qFuzzyCompare(halfway.at(0).p.x(), 0.25));
     QVERIFY(qFuzzyCompare(halfway.at(2).p.y(), 0.8));
 
-    const QVariantList times = state.masking()->maskPathKeyTimes(track, clip);
+    const QList<double> times = state.masking()->maskPathKeyTimes(track, clip);
     QCOMPARE(times.size(), 2);
-    QCOMPARE(times.at(0).toDouble(), drift::usToSeconds(start));
-    QCOMPARE(times.at(1).toDouble(), drift::usToSeconds(start) + 1.0);
+    QCOMPARE(times.at(0), drift::usToSeconds(start));
+    QCOMPARE(times.at(1), drift::usToSeconds(start) + 1.0);
 
     // Within half a frame of the existing key: replaced, not added.
     const double nearby = 1.0 + drift::usToSeconds(drift::frameDurationUs(state.projectFile()->projectFps()) / 3);
     state.masking()->setMaskPathKey(track, clip, nearby,
-                                    QVariantList{maskVertex(0.4, 0.2), maskVertex(0.9, 0.2),
+                                    QList<drift::MaskVertexView>{maskVertex(0.4, 0.2), maskVertex(0.9, 0.2),
                                                  maskVertex(0.6, 0.8)});
     QCOMPARE(maskOf().pathKeys.size(), 2);
     QCOMPARE(maskOf().pathKeys.last().at(0).p, QPointF(0.4, 0.2));
@@ -15426,7 +16802,7 @@ void EditorStateTest::maskEditSessionMovesVertexOnStaticMask()
     AssetLibrary library;
     AppController state(&library);
     appendTwoVideoClips(*state.project());
-    state.masking()->addPolygonMask(0, 0, QVariantList{maskVertex(0.2, 0.2), maskVertex(0.8, 0.2),
+    state.masking()->addPolygonMask(0, 0, QList<drift::MaskVertexView>{maskVertex(0.2, 0.2), maskVertex(0.8, 0.2),
                                                        maskVertex(0.5, 0.8)});
     MaskEditSession *session = state.masking()->editSession();
     const QString id = pinnedMaskClip(state).id;
@@ -15460,7 +16836,7 @@ void EditorStateTest::maskEditSessionMovesVertexOnPathKeyedMask()
     AssetLibrary library;
     AppController state(&library);
     appendTwoVideoClips(*state.project());
-    state.masking()->addPolygonMask(0, 0, QVariantList{maskVertex(0.2, 0.2), maskVertex(0.8, 0.2),
+    state.masking()->addPolygonMask(0, 0, QList<drift::MaskVertexView>{maskVertex(0.2, 0.2), maskVertex(0.8, 0.2),
                                                        maskVertex(0.5, 0.8)});
     const QList<drift::ClipRef> pinned = drift::linkedMaskAdjustments(*state.project(), 0, 0);
     state.masking()->setMaskPathAnimated(pinned.constFirst().trackIndex, pinned.constFirst().clipIndex, true);
@@ -15482,7 +16858,7 @@ void EditorStateTest::pathEditSessionEditsPathKeyedMaskOutline()
     AssetLibrary library;
     AppController state(&library);
     appendTwoVideoClips(*state.project());
-    state.masking()->addPolygonMask(0, 0, QVariantList{maskVertex(0.2, 0.2), maskVertex(0.8, 0.2),
+    state.masking()->addPolygonMask(0, 0, QList<drift::MaskVertexView>{maskVertex(0.2, 0.2), maskVertex(0.8, 0.2),
                                                        maskVertex(0.5, 0.8)});
     const QList<drift::ClipRef> pinned = drift::linkedMaskAdjustments(*state.project(), 0, 0);
     state.masking()->setMaskPathAnimated(pinned.constFirst().trackIndex, pinned.constFirst().clipIndex, true);
@@ -15550,13 +16926,13 @@ void EditorStateTest::pathEditSessionEditsShapePathAndCancels()
     QVERIFY(count >= 4);
     path->setView({0, 0}, {400, 0}, {400, 400}, {0, 400}, 400, 400);
     const auto shapeVertices = [&] {
-        return state.shapeContoursAt(track, clip).first().toMap().value("vertices").toList();
+        return state.shapeContoursAt(track, clip).first().vertices;
     };
 
     // A click on the outline's edge adds a point without changing the shape; Delete heals it away.
-    const QVariantMap top = path->hover({200, 0}, 0, 0);
-    QCOMPARE(top.value("kind").toString(), QStringLiteral("segment"));
-    QCOMPARE(top.value("cursor").toString(), QStringLiteral("penPlus"));
+    const PathHoverView top = path->hover({200, 0}, 0, 0);
+    QCOMPARE(top.kind, QStringLiteral("segment"));
+    QCOMPARE(top.cursor, QStringLiteral("penPlus"));
     QCOMPARE(path->press({200, 0}, 0, 0, 1), QStringLiteral("segment"));
     QCOMPARE(path->release({200, 0}, 0), QStringLiteral("insert"));
     QCOMPARE(shapeVertices().size(), count + 1);
@@ -15571,19 +16947,19 @@ void EditorStateTest::pathEditSessionEditsShapePathAndCancels()
     path->setView({0, 0}, {400, 0}, {400, 400}, {0, 400}, 400, 400);
     QVERIFY(path->reload());
     path->clearSelection();
-    const QVariantMap corner = path->vertexList().first().toMap();
-    path->press({corner.value("x").toDouble(), corner.value("y").toDouble()}, int(Qt::AltModifier), 0, 1);
-    QCOMPARE(path->release({corner.value("x").toDouble(), corner.value("y").toDouble()}, int(Qt::AltModifier)),
+    const PathVertexView corner = path->vertexList().first();
+    path->press({corner.x, corner.y}, int(Qt::AltModifier), 0, 1);
+    QCOMPARE(path->release({corner.x, corner.y}, int(Qt::AltModifier)),
              QStringLiteral("convert"));
-    const QVariantMap smooth = shapeVertices().first().toMap();
-    QVERIFY(smooth.value("outX").toDouble() != 0.0 || smooth.value("outY").toDouble() != 0.0);
-    QCOMPARE(smooth.value("mode").toString(), QStringLiteral("mirrored"));
+    const drift::ShapeVertexView smooth = shapeVertices().first();
+    QVERIFY(smooth.outX != 0.0 || smooth.outY != 0.0);
+    QCOMPARE(smooth.mode, QStringLiteral("mirrored"));
 
     // Esc mid-drag: the shape is exactly as it was.
-    const QVariantList beforeDrag = state.shapeContoursAt(track, clip);
+    const QList<drift::ShapeContourView> beforeDrag = state.shapeContoursAt(track, clip);
     const int undoDepth = state.undoIndex();
-    const QVariantMap v0 = path->vertexList().first().toMap();
-    const QPointF at(v0.value("x").toDouble(), v0.value("y").toDouble());
+    const PathVertexView v0 = path->vertexList().first();
+    const QPointF at(v0.x, v0.y);
     QCOMPARE(path->press(at, 0, 0, 1), QStringLiteral("vertex"));
     path->move(at + QPointF(60, 40), 0);
     QVERIFY(state.drag()->interacting());
@@ -15600,8 +16976,8 @@ void EditorStateTest::maskEditSessionMovesKeyframedRect()
     AppController state(&library);
     appendTwoVideoClips(*state.project());
     state.masking()->addShapeMask(0, 0, QStringLiteral("rectangle"), 0.5, 0.5, 0.2, 0.2);
-    state.setAutoKeyEnabled(true);
-    const auto restoreAutoKey = qScopeGuard([&state] { state.setAutoKeyEnabled(false); });
+    state.setRecordKeyframes(true);
+    const auto restoreAutoKey = qScopeGuard([&state] { state.setRecordKeyframes(false); });
     state.setClipKeyframe(0, 0, QStringLiteral("mask.x"), 0.0, 0.2);
     state.setClipKeyframe(0, 0, QStringLiteral("mask.x"), 2.0, 0.8);
     state.setPlayheadSeconds(1.0);
@@ -15736,7 +17112,7 @@ void EditorStateTest::maskLockAspectPersistsAndGatesCornerResize()
     QVERIFY(pinnedMaskClip(state).mask.lockAspect);
     const QJsonObject json = state.project()->toJson();
     QVERIFY(QJsonDocument(json).toJson().contains("lockAspect"));
-    const drift::Project loaded = drift::Project::fromJson(json);
+    const drift::Project loaded = drift::Project::fromJson(json).value();
     const drift::ClipRef lref = drift::linkedMaskAdjustments(loaded, 0, 0).constFirst();
     QVERIFY(loaded.tracks()[lref.trackIndex].clips[lref.clipIndex].mask.lockAspect);
     state.undo();
@@ -15744,9 +17120,9 @@ void EditorStateTest::maskLockAspectPersistsAndGatesCornerResize()
 
     // The inspector edits a copy of clipAt's mask map and writes it back: the lock survives.
     state.masking()->setMaskProperty(ref.trackIndex, ref.clipIndex, QStringLiteral("lockAspect"), true);
-    QVariantMap mapped = state.clipAt(0, 0).value(QStringLiteral("mask")).toMap();
-    QVERIFY(mapped.value(QStringLiteral("lockAspect")).toBool());
-    mapped.insert(QStringLiteral("invert"), true);
+    drift::MaskView mapped = state.clipMaskView(0, 0);
+    QVERIFY(mapped.lockAspect);
+    mapped.invert = true;
     state.setClipMask(0, 0, mapped);
     QVERIFY(pinnedMaskClip(state).mask.lockAspect);
     QVERIFY(pinnedMaskClip(state).mask.invert);
@@ -15800,7 +17176,7 @@ void EditorStateTest::maskingInsertPointUpdatesPathKeys()
     AppController state(&library);
     appendTwoVideoClips(*state.project());
 
-    state.masking()->addPolygonMask(0, 0, QVariantList{maskVertex(0.2, 0.2), maskVertex(0.8, 0.2),
+    state.masking()->addPolygonMask(0, 0, QList<drift::MaskVertexView>{maskVertex(0.2, 0.2), maskVertex(0.8, 0.2),
                                                        maskVertex(0.5, 0.8)});
     const QList<drift::ClipRef> pinned = drift::linkedMaskAdjustments(*state.project(), 0, 0);
     QCOMPARE(pinned.size(), 1);
@@ -15809,7 +17185,7 @@ void EditorStateTest::maskingInsertPointUpdatesPathKeys()
     state.masking()->setMaskPathAnimated(track, clip, true);
     state.setPlayheadSeconds(1.0);
     state.masking()->setMaskPathKey(track, clip, 1.0,
-                                    QVariantList{maskVertex(0.3, 0.2), maskVertex(0.9, 0.2),
+                                    QList<drift::MaskVertexView>{maskVertex(0.3, 0.2), maskVertex(0.9, 0.2),
                                                  maskVertex(0.6, 0.8)});
     state.insertMaskPoint(0, 0, 1, 0.5, 0.2);
 
@@ -15926,7 +17302,7 @@ void EditorStateTest::maskingBrushStrokeCreatesAndUpdatesAMatte()
     appendTwoVideoClips(*state.project());
     state.selectClip(0, 0);
 
-    const QVariantList firstStroke{maskVertex(0.2, 0.5), maskVertex(0.8, 0.5)};
+    const QList<QPointF> firstStroke{QPointF(0.2, 0.5), QPointF(0.8, 0.5)};
     state.masking()->brushStroke(0, 0, firstStroke, false);
     QVERIFY(state.masking()->waitForBrushSaves());
 
@@ -15938,12 +17314,12 @@ void EditorStateTest::maskingBrushStrokeCreatesAndUpdatesAMatte()
     QVERIFY(firstMask.isMedia());
     QVERIFY(firstMask.mediaPath.endsWith(QStringLiteral(".png")));
     QVERIFY(QFileInfo::exists(firstMask.mediaPath));
-    QCOMPARE(state.masking()->maskTarget().value(QStringLiteral("kind")).toString(),
+    QCOMPARE(state.masking()->maskTarget().kind,
              QStringLiteral("clip"));
-    QCOMPARE(state.selectedClipData().value(QStringLiteral("adjustmentKind")).toString(),
+    QCOMPARE(state.selectedClipData().adjustmentKind,
              QStringLiteral("mask"));
 
-    state.masking()->brushStroke(0, 0, QVariantList{maskVertex(0.5, 0.2), maskVertex(0.5, 0.8)}, false);
+    state.masking()->brushStroke(0, 0, QList<QPointF>{QPointF(0.5, 0.2), QPointF(0.5, 0.8)}, false);
     QVERIFY(state.masking()->waitForBrushSaves());
 
     const QList<drift::ClipRef> afterSecond = drift::linkedMaskAdjustments(*state.project(), 0, 0);
@@ -15971,8 +17347,8 @@ void EditorStateTest::maskingBrushStrokesChainBeforeSaving()
     appendTwoVideoClips(*state.project());
     state.selectClip(0, 0);
 
-    state.masking()->brushStroke(0, 0, QVariantList{maskVertex(0.2, 0.5), maskVertex(0.4, 0.5)}, false);
-    state.masking()->brushStroke(0, 0, QVariantList{maskVertex(0.8, 0.5), maskVertex(0.9, 0.5)}, false);
+    state.masking()->brushStroke(0, 0, QList<QPointF>{QPointF(0.2, 0.5), QPointF(0.4, 0.5)}, false);
+    state.masking()->brushStroke(0, 0, QList<QPointF>{QPointF(0.8, 0.5), QPointF(0.9, 0.5)}, false);
     QVERIFY(state.masking()->waitForBrushSaves());
 
     const QList<drift::ClipRef> pinned = drift::linkedMaskAdjustments(*state.project(), 0, 0);
@@ -15995,16 +17371,12 @@ void EditorStateTest::freeformPointsCrossToQmlAsNamedFields()
     AppController state(&library);
     appendTwoVideoClips(*state.project());
 
-    QVariantMap freeform;
-    freeform.insert(QStringLiteral("shape"), QStringLiteral("freeform"));
-    freeform.insert(QStringLiteral("x"), 0.5);
-    freeform.insert(QStringLiteral("y"), 0.5);
-    freeform.insert(QStringLiteral("w"), 0.6);
-    freeform.insert(QStringLiteral("h"), 0.6);
+    drift::MaskView freeform;
+    freeform.shape = QStringLiteral("freeform");
     state.setClipMask(0, 0, freeform);
 
     const QVariantList points =
-        state.clipAt(0, 0).value(QStringLiteral("mask")).toMap()
+        drift::json::toVariant(state.clipAt(0, 0).mask).toMap()
             .value(QStringLiteral("points")).toList();
     QCOMPARE(points.size(), 4);
     const QVariantMap first = points.constFirst().toMap();
@@ -16013,32 +17385,22 @@ void EditorStateTest::freeformPointsCrossToQmlAsNamedFields()
     QCOMPARE(first.value(QStringLiteral("x")).toDouble(), 0.2);
     QCOMPARE(first.value(QStringLiteral("y")).toDouble(), 0.2);
 
-    // Round-trips: handing the map straight back preserves the polygon.
-    QVariantMap edited = state.clipAt(0, 0).value(QStringLiteral("mask")).toMap();
-    QVariantList moved;
-    moved.append(QVariantMap{{QStringLiteral("x"), 0.1}, {QStringLiteral("y"), 0.1}});
-    moved.append(QVariantMap{{QStringLiteral("x"), 0.9}, {QStringLiteral("y"), 0.1}});
-    moved.append(QVariantMap{{QStringLiteral("x"), 0.5}, {QStringLiteral("y"), 0.9}});
-    edited.insert(QStringLiteral("points"), moved);
+    // Round-trips: handing the view straight back preserves the polygon.
+    drift::MaskView edited = state.clipMaskView(0, 0);
+    edited.points.clear();
+    for (const QPointF &p : {QPointF(0.1, 0.1), QPointF(0.9, 0.1), QPointF(0.5, 0.9)}) {
+        drift::MaskVertexView vertex;
+        vertex.x = p.x();
+        vertex.y = p.y();
+        edited.points.append(vertex);
+    }
     state.setClipMask(0, 0, edited);
 
     const QVariantList after =
-        state.clipAt(0, 0).value(QStringLiteral("mask")).toMap()
+        drift::json::toVariant(state.clipAt(0, 0).mask).toMap()
             .value(QStringLiteral("points")).toList();
     QCOMPARE(after.size(), 3);
     QCOMPARE(after.at(2).toMap().value(QStringLiteral("y")).toDouble(), 0.9);
-
-    // The older [x, y] pair form still parses, so an agent already sending it keeps working.
-    QVariantMap legacy = edited;
-    legacy.insert(QStringLiteral("points"),
-                  QVariantList{QVariantList{0.25, 0.25}, QVariantList{0.75, 0.25},
-                               QVariantList{0.5, 0.75}});
-    state.setClipMask(0, 0, legacy);
-    const QVariantList parsed =
-        state.clipAt(0, 0).value(QStringLiteral("mask")).toMap()
-            .value(QStringLiteral("points")).toList();
-    QCOMPARE(parsed.size(), 3);
-    QCOMPARE(parsed.constFirst().toMap().value(QStringLiteral("x")).toDouble(), 0.25);
 }
 
 // Deleting a clip must not silently promote its lane to a standalone adjustment, which would
@@ -16105,12 +17467,14 @@ void EditorStateTest::trackRowHeightsForAdjustmentsAndLanes()
     state.project()->ensureTrackIds();
     const QString videoTrackId = state.project()->tracks().at(0).id;
 
-    const QVariantMap metrics{
-        {QStringLiteral("video"), 65.0},   {QStringLiteral("audio"), 50.0},
-        {QStringLiteral("text"), 25.0},    {QStringLiteral("subtitle"), 25.0},
-        {QStringLiteral("shape"), 50.0},   {QStringLiteral("adjustment"), 28.0},
-        {QStringLiteral("lane"), 20.0},
-    };
+    TrackRowMetrics metrics;
+    metrics.video = 65.0;
+    metrics.audio = 50.0;
+    metrics.text = 25.0;
+    metrics.subtitle = 25.0;
+    metrics.shape = 50.0;
+    metrics.adjustment = 28.0;
+    metrics.lane = 20.0;
 
     const int videoRow = state.trackRowHeight(0, metrics);
     QCOMPARE(videoRow, 65);
@@ -16136,8 +17500,8 @@ void EditorStateTest::trackRowHeightsForAdjustmentsAndLanes()
     QCOMPARE(drift::adjustmentLaneIndexes(*laned.project(), parent).size(), 2);
     QCOMPARE(laned.trackRowHeight(parent, metrics), 65 + 40);
 
-    // Missing keys fall back rather than collapsing the row to nothing.
-    QVERIFY(laned.trackRowHeight(parent, QVariantMap{}) > 0);
+    // The default metrics are usable heights rather than collapsing the row to nothing.
+    QVERIFY(laned.trackRowHeight(parent, TrackRowMetrics{}) > 0);
 }
 
 void EditorStateTest::collapsedLanesAndEmptyLaneCleanup()
@@ -16147,8 +17511,10 @@ void EditorStateTest::collapsedLanesAndEmptyLaneCleanup()
     appendTwoVideoClips(*state.project());
     state.addEffect(0, 0, QStringLiteral("adjust.contrast"));
     state.addAudioEffect(0, 0, QStringLiteral("space.autopan"));
-    const QVariantMap metrics{{QStringLiteral("video"), 65.0}, {QStringLiteral("lane"), 20.0},
-                              {QStringLiteral("ribbon"), 3.0}};
+    TrackRowMetrics metrics;
+    metrics.video = 65.0;
+    metrics.lane = 20.0;
+    metrics.ribbon = 3.0;
     QCOMPARE(state.trackRowHeight(0, metrics), 105);
 
     const QList<int> lanes = drift::adjustmentLaneIndexes(*state.project(), 0);
@@ -16156,20 +17522,19 @@ void EditorStateTest::collapsedLanesAndEmptyLaneCleanup()
     QCOMPARE(state.adjustmentLaneKind(lanes.at(0)), QStringLiteral("videoEffects"));
     QCOMPARE(state.adjustmentLaneKind(lanes.at(1)), QStringLiteral("audioEffects"));
     QCOMPARE(state.adjustmentLaneKind(0), QString());
-    const QVariantList spans = state.adjustmentLaneSpans(0);
+    const QList<AdjustmentLaneView> spans = state.adjustmentLaneSpans(0);
     QCOMPARE(spans.size(), 2);
-    QCOMPARE(spans.at(0).toMap().value(QStringLiteral("laneIndex")).toInt(), lanes.at(0));
-    QCOMPARE(spans.at(0).toMap().value(QStringLiteral("spans")).toList().size(), 1);
+    QCOMPARE(spans.at(0).laneIndex, lanes.at(0));
+    QCOMPARE(spans.at(0).spans.size(), 1);
 
     const int undoCount = state.m_undoStack.count();
     state.setTrackLanesCollapsed(0, true);
     QCOMPARE(state.m_undoStack.count(), undoCount);
     QCOMPARE(state.trackRowHeight(0, metrics), 65 + 6);
-    QVERIFY(state.tracks().at(0).toMap().value(QStringLiteral("lanesCollapsed")).toBool());
+    QVERIFY(state.tracks().at(0).lanesCollapsed);
 
     AppController reopened(&library);
-    QString error;
-    QVERIFY(reopened.applyProjectJson(state.serializeProjectJson(), &error));
+    QVERIFY(reopened.applyProjectJson(state.serializeProjectJson()));
     QVERIFY(reopened.project()->tracks().at(0).lanesCollapsed);
     QCOMPARE(reopened.trackRowHeight(0, metrics), 65 + 6);
 
@@ -16334,9 +17699,9 @@ void EditorStateTest::projectV3MigratesEffectsOntoAdjustmentLanes()
     QJsonObject json = legacy.toJson();
     json.insert(QStringLiteral("version"), 3);
 
-    QString error;
-    const drift::Project loaded = drift::Project::fromJson(json, &error);
-    QVERIFY(error.isEmpty());
+    const auto loadedParsed = drift::Project::fromJson(json);
+    QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
+    const drift::Project loaded = *loadedParsed;
 
     // The legacy adjustment was lifted onto a standalone track directly above the video track it
     // was sharing, which is the z-position it already had.
@@ -16391,8 +17756,9 @@ void EditorStateTest::projectV3MigratesEffectsOntoAdjustmentLanes()
     QVERIFY(foundAudio);
 
     // Re-loading the migrated document is a no-op: the migration is not applied twice.
-    const drift::Project again = drift::Project::fromJson(loaded.toJson(), &error);
-    QVERIFY(error.isEmpty());
+    const auto againParsed = drift::Project::fromJson(loaded.toJson());
+    QVERIFY2(againParsed.has_value(), againParsed ? "" : qPrintable(againParsed.error()));
+    const drift::Project again = *againParsed;
     QCOMPARE(again.tracks().size(), loaded.tracks().size());
 }
 
@@ -16500,8 +17866,8 @@ void EditorStateTest::multiClipMoveCrossTracks()
 
     // Verify selection follows to Track 0
     QCOMPARE(state.selection().size(), 2);
-    QCOMPARE(state.selection().at(0).toMap().value("track").toInt(), 0);
-    QCOMPARE(state.selection().at(1).toMap().value("track").toInt(), 0);
+    QCOMPARE(state.selection().at(0).track, 0);
+    QCOMPARE(state.selection().at(1).track, 0);
 
     // Undo restores to Track 1
     state.undo();
@@ -16609,15 +17975,156 @@ void EditorStateTest::multiClipMoveCrossTracksWithLinkedPartners()
     QCOMPARE(state.project()->tracks().at(1).clips.at(1).timelineStart, drift::secondsToUs(7.0));
 }
 
+// Dropping a clip into an insertion slot opens a typed track. Undo restores both the track list
+// and the clip position.
+void EditorStateTest::moveClipToNewTrackIsOneUndoStep()
+{
+    AssetLibrary library;
+    AppController state(&library);
+
+    // addTrack prepends: Track 0: Audio, Track 1: Video (default)
+    state.addTrack(QStringLiteral("audio"));
+    QCOMPARE(state.project()->tracks().size(), 2);
+    QCOMPARE(state.project()->tracks().at(0).type, drift::TrackType::Audio);
+
+    drift::Clip a1;
+    a1.id = QStringLiteral("a1");
+    a1.type = drift::ClipType::Audio;
+    a1.timelineStart = drift::secondsToUs(1.0);
+    a1.timelineDuration = drift::secondsToUs(2.0);
+    state.project()->tracks()[0].clips.append(a1);
+
+    drift::Clip v1;
+    v1.id = QStringLiteral("v1");
+    v1.type = drift::ClipType::Video;
+    v1.timelineStart = drift::secondsToUs(2.0);
+    v1.timelineDuration = drift::secondsToUs(2.0);
+    state.project()->tracks()[1].clips.append(v1);
+
+    // Below the bottom row: a video track appended under the video one.
+    state.selectClip(1, 0);
+    state.moveClipToNewTrack(1, 0, 2, 5.0);
+    QCOMPARE(state.project()->tracks().size(), 3);
+    QCOMPARE(state.project()->tracks().at(2).type, drift::TrackType::Video);
+    QCOMPARE(state.project()->tracks().at(1).clips.size(), 0);
+    QCOMPARE(state.project()->tracks().at(2).clips.size(), 1);
+    QCOMPARE(state.project()->tracks().at(2).clips.at(0).id, QStringLiteral("v1"));
+    QCOMPARE(state.project()->tracks().at(2).clips.at(0).timelineStart, drift::secondsToUs(5.0));
+    QCOMPARE(state.selection().size(), 1);
+    QCOMPARE(state.selection().constFirst().track, 2);
+
+    state.undo();
+    QCOMPARE(state.project()->tracks().size(), 2);
+    QCOMPARE(state.project()->tracks().at(1).clips.size(), 1);
+    QCOMPARE(state.project()->tracks().at(1).clips.at(0).timelineStart, drift::secondsToUs(2.0));
+
+    state.redo();
+    QCOMPARE(state.project()->tracks().size(), 3);
+    QCOMPARE(state.project()->tracks().at(2).clips.size(), 1);
+    state.undo();
+
+    // Above the top row: the new track takes index 0 and every existing row moves down one, so the
+    // source has to be found at its shifted index.
+    state.selectClip(0, 0);
+    state.moveClipToNewTrack(0, 0, 0, 1.0);
+    QCOMPARE(state.project()->tracks().size(), 3);
+    QCOMPARE(state.project()->tracks().at(0).type, drift::TrackType::Audio);
+    QCOMPARE(state.project()->tracks().at(0).clips.size(), 1);
+    QCOMPARE(state.project()->tracks().at(0).clips.at(0).id, QStringLiteral("a1"));
+    QCOMPARE(state.project()->tracks().at(1).clips.size(), 0); // the old audio row, now empty
+    QCOMPARE(state.project()->tracks().at(2).clips.at(0).id, QStringLiteral("v1")); // pushed down
+    QCOMPARE(state.selection().constFirst().track, 0);
+
+    state.undo();
+    QCOMPARE(state.project()->tracks().size(), 2);
+    QCOMPARE(state.project()->tracks().at(0).clips.size(), 1);
+    QCOMPARE(state.project()->tracks().at(0).clips.at(0).id, QStringLiteral("a1"));
+
+    // Between two rows: the new track lands at index 1 and the video row below it shifts to 2.
+    state.selectClip(1, 0);
+    state.moveClipToNewTrack(1, 0, 1, 3.0);
+    QCOMPARE(state.project()->tracks().size(), 3);
+    QCOMPARE(state.project()->tracks().at(1).type, drift::TrackType::Video);
+    QCOMPARE(state.project()->tracks().at(0).clips.at(0).id, QStringLiteral("a1"));
+    QCOMPARE(state.project()->tracks().at(1).clips.size(), 1);
+    QCOMPARE(state.project()->tracks().at(1).clips.at(0).id, QStringLiteral("v1"));
+    QCOMPARE(state.project()->tracks().at(1).clips.at(0).timelineStart, drift::secondsToUs(3.0));
+    QCOMPARE(state.project()->tracks().at(2).clips.size(), 0);
+
+    state.undo();
+    QCOMPARE(state.project()->tracks().size(), 2);
+    QCOMPARE(state.project()->tracks().at(1).clips.at(0).id, QStringLiteral("v1"));
+
+    state.setTrackLocked(1, true);
+    state.moveClipToNewTrack(1, 0, 2, 4.0);
+    QCOMPARE(state.project()->tracks().size(), 2);
+    QCOMPARE(state.project()->tracks().at(1).clips.at(0).timelineStart, drift::secondsToUs(2.0));
+}
+
+// A linked audio partner keeps its own track and only shifts in time, so a locked partner track
+// refuses the whole move. The inserted track, the clip and the selection all have to come back,
+// and the refusal has to say so rather than looking like a dropped drag.
+void EditorStateTest::moveClipToNewTrackRefusedByLockedPartnerReportsIt()
+{
+    AssetLibrary library;
+    AppController state(&library);
+
+    // addTrack prepends: Track 0: Audio, Track 1: Video (default)
+    state.addTrack(QStringLiteral("audio"));
+    const QString linkId = QStringLiteral("pair");
+
+    drift::Clip a1;
+    a1.id = QStringLiteral("a1");
+    a1.type = drift::ClipType::Audio;
+    a1.linkId = linkId;
+    a1.timelineStart = drift::secondsToUs(1.0);
+    a1.timelineDuration = drift::secondsToUs(2.0);
+    state.project()->tracks()[0].clips.append(a1);
+
+    drift::Clip v1;
+    v1.id = QStringLiteral("v1");
+    v1.type = drift::ClipType::Video;
+    v1.linkId = linkId;
+    v1.timelineStart = drift::secondsToUs(2.0);
+    v1.timelineDuration = drift::secondsToUs(2.0);
+    state.project()->tracks()[1].clips.append(v1);
+
+    state.setTrackLocked(0, true);
+    // selectClip takes the linked audio partner with it, so the selection spans both tracks.
+    state.selectClip(1, 0);
+    const QList<ClipRefView> selectionBefore = state.selection();
+    QCOMPARE(selectionBefore.size(), 2);
+    const QString before = state.project()->contentHash();
+
+    state.moveClipToNewTrack(1, 0, 2, 5.0);
+
+    QCOMPARE(state.project()->contentHash(), before);
+    QCOMPARE(state.project()->tracks().size(), 2);
+    QCOMPARE(state.project()->tracks().at(0).clips.at(0).timelineStart, drift::secondsToUs(1.0));
+    QCOMPARE(state.project()->tracks().at(1).clips.at(0).timelineStart, drift::secondsToUs(2.0));
+    QCOMPARE(state.lastMessage(), QStringLiteral("Track is locked"));
+    // The selection was shifted for the inserted track, so it has to come back with the project.
+    QCOMPARE(state.selection(), selectionBefore);
+
+    // The refusal pushed nothing, so the top of the stack is still setTrackLocked: undoing it
+    // unlocks the track and leaves both clips exactly where they were.
+    state.undo();
+    QVERIFY(!state.project()->tracks().at(0).locked);
+    QCOMPARE(state.project()->tracks().size(), 2);
+    QCOMPARE(state.project()->tracks().at(0).clips.at(0).timelineStart, drift::secondsToUs(1.0));
+    QCOMPARE(state.project()->tracks().at(1).clips.at(0).timelineStart, drift::secondsToUs(2.0));
+}
+
 void EditorStateTest::pasteAttributesToMultipleClips()
 {
     AssetLibrary library;
     AppController state(&library);
 
-    // Create 3 visual clips
+    // Create 3 visual clips, clear of each other: a text clip is 5 s, and one added over another
+    // now takes a lane of its own instead of being pushed along this one.
     state.addTextClip(QStringLiteral("Source"), 0.0);
-    state.addTextClip(QStringLiteral("Target1"), 4.0);
-    state.addTextClip(QStringLiteral("Target2"), 8.0);
+    state.addTextClip(QStringLiteral("Target1"), 6.0);
+    state.addTextClip(QStringLiteral("Target2"), 12.0);
 
     const int track = state.selectedTrack();
     QVERIFY(track >= 0);
@@ -16636,9 +18143,9 @@ void EditorStateTest::pasteAttributesToMultipleClips()
     state.copySelection();
     QVERIFY(state.canPasteAttributes());
 
-    QVariantMap summary = state.clipboardAttributes();
-    QCOMPARE(summary.value(QStringLiteral("hasClip")).toBool(), true);
-    QCOMPARE(summary.value(QStringLiteral("hasTransform")).toBool(), true);
+    ClipboardAttributes summary = state.clipboardAttributes();
+    QCOMPARE(summary.hasClip, true);
+    QCOMPARE(summary.hasTransform, true);
 
     // Select target clips 1 and 2
     state.selectClip(track, 1);
@@ -16646,7 +18153,7 @@ void EditorStateTest::pasteAttributesToMultipleClips()
     QCOMPARE(state.selection().size(), 2);
 
     summary = state.clipboardAttributes();
-    QCOMPARE(summary.value(QStringLiteral("targetClipCount")).toInt(), 2);
+    QCOMPARE(summary.targetClipCount, 2);
 
     // Initial check on Target1 and Target2: their flipH is false, blendMode is normal.
     // Copied out by value: pasteAttributes detaches the clip list, so references
@@ -16659,8 +18166,8 @@ void EditorStateTest::pasteAttributesToMultipleClips()
     QCOMPARE(t2Before.blendMode, drift::BlendMode::Normal);
 
     // Paste attributes with transform only
-    QVariantMap options;
-    options.insert(QStringLiteral("transform"), true);
+    PasteAttributeOptions options;
+    options.transform = true;
     state.pasteAttributes(options);
 
     // Verify both Target1 and Target2 received the transform
@@ -16794,7 +18301,7 @@ void EditorStateTest::clipsModelInsertsAndRemovesWithoutReset()
     QCOMPARE(insertSpy.count(), 1);
     QCOMPARE(insertSpy.at(0).at(1).toInt(), 1);
     QCOMPARE(model->rowCount(), 3);
-    QCOMPARE(model->index(1, 0).data(TimelineClipsModel::IdRole).toString(), QStringLiteral("clip-mid"));
+    QCOMPARE(model->index(1, 0).data(TimelineClipsModel::ClipIdRole).toString(), QStringLiteral("clip-mid"));
 
     state.project()->tracks()[0].clips.removeAt(0);
     state.notifyTracksChanged();
@@ -16802,7 +18309,7 @@ void EditorStateTest::clipsModelInsertsAndRemovesWithoutReset()
     QCOMPARE(removeSpy.count(), 1);
     QCOMPARE(removeSpy.at(0).at(1).toInt(), 0);
     QCOMPARE(model->rowCount(), 2);
-    QCOMPARE(model->index(0, 0).data(TimelineClipsModel::IdRole).toString(), QStringLiteral("clip-mid"));
+    QCOMPARE(model->index(0, 0).data(TimelineClipsModel::ClipIdRole).toString(), QStringLiteral("clip-mid"));
 
     // A reorder cannot be expressed as inserts and removes around fixed rows.
     auto &clips = state.project()->tracks()[0].clips;
@@ -16915,10 +18422,10 @@ void EditorStateTest::closeGapOnAllTracksKeepsUnlinkedAudioInSync()
 {
     AssetLibrary library;
     TestController state(&library);
-    drift::Track v1{.type = drift::TrackType::Video};
+    drift::Track v1{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
     v1.number = 1;
     v1.clips = {gapClip("a", 0, 2), gapClip("b", 4, 2)};
-    drift::Track a1{.type = drift::TrackType::Audio};
+    drift::Track a1{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
     a1.number = 1;
     a1.clips = {gapClip("m1", 0, 2, drift::ClipType::Audio), gapClip("m2", 4, 5, drift::ClipType::Audio)};
     state.project()->tracks() = {v1, a1};
@@ -16938,13 +18445,13 @@ void EditorStateTest::closeGapOnAllTracksReportsBlockedAndLockedTracks()
 {
     AssetLibrary library;
     TestController state(&library);
-    drift::Track v1{.type = drift::TrackType::Video};
+    drift::Track v1{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
     v1.number = 1;
     v1.clips = {gapClip("a", 0, 2), gapClip("b", 4, 2)};
-    drift::Track a2{.type = drift::TrackType::Audio};
+    drift::Track a2{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
     a2.number = 2;
     a2.clips = {gapClip("span", 1, 4, drift::ClipType::Audio), gapClip("tail", 7, 1, drift::ClipType::Audio)};
-    drift::Track v2{.type = drift::TrackType::Video};
+    drift::Track v2{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
     v2.number = 2;
     v2.locked = true;
     v2.clips = {gapClip("held", 5, 1)};
@@ -16975,11 +18482,11 @@ void EditorStateTest::closeGapOnAllTracksFindsAClipEndingOnTheGapStart()
         clip.srcOut = dur;
         return clip;
     };
-    drift::Track v1{.type = drift::TrackType::Video};
+    drift::Track v1{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
     v1.number = 1;
     v1.clips = {clipUs("a", 0, 8'040'000, drift::ClipType::Video),
                 clipUs("b", 10'000'000, 2'000'000, drift::ClipType::Video)};
-    drift::Track a1{.type = drift::TrackType::Audio};
+    drift::Track a1{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
     a1.number = 1;
     a1.clips = {clipUs("m", 10'000'000, 3'000'000, drift::ClipType::Audio)};
     state.project()->tracks() = {v1, a1};
@@ -17004,7 +18511,7 @@ void EditorStateTest::closeGapOnAllTracksRefusesWithNamesAndChangesNothing()
 {
     AssetLibrary library;
     TestController state(&library);
-    drift::Track v1{.type = drift::TrackType::Video};
+    drift::Track v1{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
     v1.number = 1;
     v1.clips = {gapClip("a", 0, 2), gapClip("b", 4, 2)};
     state.project()->tracks() = {v1};
@@ -17026,7 +18533,7 @@ void EditorStateTest::closeGapOnAllTracksRefusesWithNamesAndChangesNothing()
     state.project()->tracks()[0].clips[1].name = QStringLiteral("Interview");
     state.project()->tracks()[0].clips[0].timelineDuration = drift::secondsToUs(3.0);
     state.project()->tracks()[0].clips[1].timelineStart = drift::secondsToUs(4.0);
-    drift::Track a1{.type = drift::TrackType::Audio};
+    drift::Track a1{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
     a1.number = 1;
     drift::Clip over = gapClip("over", 1, 4, drift::ClipType::Audio);
     over.name = QStringLiteral("Voice");
@@ -17043,7 +18550,7 @@ void EditorStateTest::closeGapOnAllTracksRefusesWithNamesAndChangesNothing()
     unchanged();
 
     // An adjustment track is never the origin (close_gaps refuses it too).
-    drift::Track fx{.type = drift::TrackType::Adjustment};
+    drift::Track fx{.id = {}, .type = drift::TrackType::Adjustment, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
     fx.number = 1;
     fx.clips = {gapClip("g1", 0, 1, drift::ClipType::Adjustment), gapClip("g2", 3, 1, drift::ClipType::Adjustment)};
     state.project()->tracks().append(fx);
@@ -17062,10 +18569,10 @@ void EditorStateTest::closeGapOnAllTracksActsOnOpenTimelineOnly()
     state.notifyTracksChanged();
     state.newTimeline();
     QVERIFY(!state.activeSequenceId().isEmpty());
-    drift::Track v1{.type = drift::TrackType::Video};
+    drift::Track v1{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
     v1.number = 1;
     v1.clips = {gapClip("ca", 0, 2), gapClip("cb", 4, 2)};
-    drift::Track a1{.type = drift::TrackType::Audio};
+    drift::Track a1{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
     a1.number = 1;
     a1.clips = {gapClip("cm", 4, 3, drift::ClipType::Audio)};
     state.project()->tracks() = {v1, a1};
@@ -17100,7 +18607,7 @@ void EditorStateTest::clipsModelDerivesGapsAndOverlaps()
     QCOMPARE(decorationsSpy.count(), 1);
     QVERIFY(model->decorations().gaps.isEmpty());
     QCOMPARE(model->decorations().transitions.size(), 1);
-    const TimelineClipsModel::TransitionRegion region = model->decorations().transitions.at(0);
+    const TransitionRegion region = model->decorations().transitions.at(0);
     QCOMPARE(region.leftClip, 0);
     QCOMPARE(region.start, 1.5);
     QCOMPARE(region.end, 2.0);
@@ -17146,6 +18653,13 @@ void EditorStateTest::timelineLayoutCullsTilesAndHits()
     QCOMPARE(hitZone(clip, {105.0, 20.0}, 14.0, 10.0), Zone::Hover);
     QCOMPARE(hitZone(clip, {95.0, 20.0}, 14.0, 10.0), Zone::Hover);
     QCOMPARE(hitZone(clip, {80.0, 20.0}, 14.0, 10.0), Zone::None);
+
+    QCOMPARE(volumeLineFraction(0.0), 0.0);
+    QCOMPARE(volumeLineFraction(2.0), 1.0);
+    QVERIFY(qAbs(volumeLineFraction(1.0) - 30.0 / 36.0) < 1e-9);
+    QCOMPARE(volumeFromLineFraction(0.0), 0.0);
+    QVERIFY(qAbs(volumeFromLineFraction(volumeLineFraction(0.5)) - 0.5) < 1e-9);
+    QVERIFY(volumeFromLineFraction(1.0) > 1.99 && volumeFromLineFraction(1.0) <= 2.0);
 }
 
 // The QML overlay exists only for the clips that need trim handles: the selected ones.
@@ -17178,7 +18692,7 @@ void EditorStateTest::trackItemOverlaysFollowSelection()
     state.notifyTracksChanged();
     QVERIFY(changed.count() > 0);
     QCOMPARE(active->rowCount(), 1);
-    const QString activeId = active->index(0, 0).data(TimelineClipsModel::IdRole).toString();
+    const QString activeId = active->index(0, 0).data(TimelineClipsModel::ClipIdRole).toString();
     const int sourceIndex = active->index(0, 0).data(ActiveClipsModel::SourceIndexRole).toInt();
     QCOMPARE(state.project()->tracks().at(0).clips.at(sourceIndex).id, activeId);
 }
@@ -17228,22 +18742,22 @@ void EditorStateTest::trackItemExposesDrawnClipsToAccessibility()
 }
 
 // tracks() is the panel's layout data and nothing more. Everything an inspector opens has to
-// keep coming through clipAt(), which is the map the MCP tools and every inspector read.
+// keep coming through clipAt(), which is the view the MCP tools and every inspector read.
 void EditorStateTest::tracksCarriesLayoutOnlyWhileClipAtStaysFull()
 {
     AssetLibrary library;
     AppController state(&library);
     appendTwoVideoClips(*state.project());
 
-    const QVariantMap layoutClip = state.tracks().at(0).toMap()
-                                       .value(QStringLiteral("clips")).toList().at(0).toMap();
-    QCOMPARE(layoutClip.keys(), (QStringList{QStringLiteral("duration"), QStringLiteral("id"),
-                                             QStringLiteral("name"), QStringLiteral("start")}));
+    const TrackClipEntry layoutClip = state.tracks().at(0).clips.at(0);
+    QCOMPARE(layoutClip.id, state.project()->tracks().at(0).clips.at(0).id);
+    QVERIFY(layoutClip.adjustmentKind.isEmpty());
 
-    const QVariantMap fullClip = state.clipAt(0, 0);
-    for (const char *key : {"textStyle", "shapeStyle", "mask", "keyframes", "assetIndex",
-                            "orientation", "stabilizeMode", "animIn", "volume"})
-        QVERIFY2(fullClip.contains(QLatin1String(key)), key);
+    const ClipView fullClip = state.clipAt(0, 0);
+    QCOMPARE(fullClip.id, layoutClip.id);
+    QVERIFY(!fullClip.stabilizeMode.isEmpty());
+    QVERIFY(!fullClip.mask.shape.isEmpty());
+    QVERIFY(!fullClip.animIn.kind.isEmpty());
 }
 
 
@@ -17325,9 +18839,9 @@ void EditorStateTest::edgeTrimSnapCanBeSuspended()
     state.setSnapEnabled(true);
     state.setPlayheadSeconds(2.5);
 
-    QCOMPARE(state.previewTrimRight(0, 0, 2.51).value(QStringLiteral("duration")).toDouble(), 2.5);
-    const QVariantMap raw = state.previewTrimRight(0, 0, 2.51, false);
-    QVERIFY(qAbs(raw.value(QStringLiteral("duration")).toDouble() - 2.51) < 1e-6);
+    QCOMPARE(state.previewTrimRight(0, 0, 2.51).duration, 2.5);
+    const TrimPreview raw = state.previewTrimRight(0, 0, 2.51, false);
+    QVERIFY(qAbs(raw.duration - 2.51) < 1e-6);
 
     state.beginTrimGesture(0, 0, 1);
     state.commitTrim(0, 0, 1, 2.51, false);
@@ -17343,9 +18857,9 @@ void EditorStateTest::edgeTrimRipplesFollowers()
     appendFollowerPair(*state.project());
     state.setRippleEnabled(true);
 
-    const QVariantMap preview = state.previewTrimRight(0, 0, 3.0);
-    QCOMPARE(preview.value(QStringLiteral("rippleDelta")).toDouble(), -1.0);
-    QStringList previewIds = preview.value(QStringLiteral("rippleIds")).toStringList();
+    const TrimPreview preview = state.previewTrimRight(0, 0, 3.0);
+    QCOMPARE(preview.rippleDelta, -1.0);
+    QStringList previewIds = preview.rippleIds;
     previewIds.sort();
     QCOMPARE(previewIds, (QStringList{QStringLiteral("follow-audio"), QStringLiteral("follow-video")}));
 
@@ -17377,7 +18891,7 @@ void EditorStateTest::edgeTrimRipplesFollowers()
     appendLinkedVideoAudioPair(*plain.project());
     appendFollowerPair(*plain.project());
     plain.setRippleEnabled(false);
-    QVERIFY(plain.previewTrimRight(0, 0, 3.0).value(QStringLiteral("rippleIds")).toStringList().isEmpty());
+    QVERIFY(plain.previewTrimRight(0, 0, 3.0).rippleIds.isEmpty());
     plain.trimClipRight(0, 0, 3.0);
     plain.trimClipLeft(0, 0, 1.0);
     for (int t = 0; t < 2; ++t) {
@@ -17466,7 +18980,7 @@ void EditorStateTest::rippleDeleteMovesTracksJoinedThroughAThirdTrack()
         project.tracks()[t].clips[1].timelineStart = drift::secondsToUs(6.0);
     // A second audio track, joined to the first (not to the video track) by a pair of its own, and
     // a clip after it that nothing links: the old close moved the partner but left this one behind.
-    project.tracks().append(drift::Track{.type = drift::TrackType::Audio});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
     drift::Clip bridge = project.tracks().at(1).clips.at(1);
     bridge.id = QStringLiteral("bridge");
     bridge.linkId = QStringLiteral("link-3");
@@ -17548,7 +19062,7 @@ void EditorStateTest::rippleDeleteKeepsTheGapWhenALinkedTrackIsLocked()
     for (int t = 0; t < 2; ++t)
         project.tracks()[t].clips[1].timelineStart = drift::secondsToUs(6.0);
     // A locked track joined to the group only through the followers' link.
-    project.tracks().append(drift::Track{.type = drift::TrackType::Audio});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
     drift::Clip partner = project.tracks().at(1).clips.at(1);
     partner.id = QStringLiteral("locked-partner");
     project.tracks()[2].clips.append(partner);
@@ -17683,13 +19197,13 @@ void EditorStateTest::rippleDeleteClosesEachGroupOnItsOwn()
     for (int t = 0; t < 2; ++t)
         project.tracks()[t].clips[1].timelineStart = drift::secondsToUs(6.0);
     // A locked track joined to the pair's group through the followers' link.
-    project.tracks().append(drift::Track{.type = drift::TrackType::Audio});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
     drift::Clip partner = project.tracks().at(1).clips.at(1);
     partner.id = QStringLiteral("locked-partner");
     project.tracks()[2].clips.append(partner);
     project.tracks()[2].locked = true;
     // An unrelated track with a clip to delete and one after it.
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
     drift::Clip lone = project.tracks().at(0).clips.at(1);
     lone.id = QStringLiteral("lone");
     lone.linkId.clear();
@@ -17774,7 +19288,7 @@ void EditorStateTest::rippleDeleteClosesALaterGroupAfterARefusal()
     project.tracks()[0].clips.append(inside);
     project.tracks()[0].clips.append(stays);
     // An unrelated track with a clip to delete and one after it.
-    project.tracks().append(drift::Track{.type = drift::TrackType::Video});
+    project.tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
     drift::Clip lone = stays;
     lone.id = QStringLiteral("lone");
     lone.timelineStart = 0;
@@ -18106,7 +19620,7 @@ void EditorStateTest::trackingTranslationDrivesMaskKeys()
     QVERIFY(qAbs(x.last().value - 0.79) < 1e-6);
     QCOMPARE(mask.keyframes.value(QStringLiteral("y")).keyframes().size(), 2);
     QVERIFY(mask.keyframes.value(QStringLiteral("rotation")).isEmpty());
-    QCOMPARE(state.tracking()->trackers(0, 0).first().toMap().value(QStringLiteral("targets")).toList().size(), 1);
+    QCOMPARE(state.tracking()->trackers(0, 0).first().targets.size(), 1);
 }
 
 void EditorStateTest::trackingPlanarConvertsRectangleToFreeform()
@@ -18117,9 +19631,8 @@ void EditorStateTest::trackingPlanarConvertsRectangleToFreeform()
     const QString maskId = fx.addMask(QStringLiteral("clip-0"));
     QVERIFY(!maskId.isEmpty());
 
-    const auto corner = [](double x, double y) { return QVariantMap{{QStringLiteral("x"), x}, {QStringLiteral("y"), y}}; };
     const QString id = state.tracking()->addPlanarTracker(
-        0, 0, QVariantList{corner(0.3, 0.3), corner(0.7, 0.3), corner(0.7, 0.7), corner(0.3, 0.7)});
+        0, 0, QList<QPointF>{QPointF(0.3, 0.3), QPointF(0.7, 0.3), QPointF(0.7, 0.7), QPointF(0.3, 0.7)});
     QVERIFY(!id.isEmpty());
     drift::MotionTracker &tracker = fx.tracker(QStringLiteral("clip-0"), id);
     for (int k = 1; k < 30; ++k)
@@ -18140,12 +19653,7 @@ void EditorStateTest::trackingCorrectPlanarCornersAwayFromReference()
     AppController state(&library);
     TrackingFixture fx(&state);
 
-    const auto corner = [](double x, double y) { return QVariantMap{{QStringLiteral("x"), x}, {QStringLiteral("y"), y}}; };
-    const auto point = [](const QVariant &v) {
-        const QVariantMap map = v.toMap();
-        return QPointF(map.value(QStringLiteral("x")).toDouble(), map.value(QStringLiteral("y")).toDouble());
-    };
-    const QVariantList reference{corner(0.3, 0.3), corner(0.7, 0.3), corner(0.7, 0.7), corner(0.3, 0.7)};
+    const QList<QPointF> reference{QPointF(0.3, 0.3), QPointF(0.7, 0.3), QPointF(0.7, 0.7), QPointF(0.3, 0.7)};
     const QString id = state.tracking()->addPlanarTracker(0, 0, reference);
     QVERIFY(!id.isEmpty());
     const drift::TimeUs referenceUs = fx.tracker(QStringLiteral("clip-0"), id).referenceUs;
@@ -18153,7 +19661,7 @@ void EditorStateTest::trackingCorrectPlanarCornersAwayFromReference()
     fx.tracker(QStringLiteral("clip-0"), id).homographies.insert(referenceUs + fx.frame, {1, 0, 0.1, 0, 1, 0.05, 0, 0, 1});
 
     state.setPlayheadSeconds(drift::usToSeconds(fx.frame));
-    const QVariantList moved{corner(0.55, 0.45), corner(0.95, 0.45), corner(0.95, 0.85), corner(0.55, 0.85)};
+    const QList<QPointF> moved{QPointF(0.55, 0.45), QPointF(0.95, 0.45), QPointF(0.95, 0.85), QPointF(0.55, 0.85)};
     state.tracking()->correctPlanarCorners(0, 0, id, moved);
 
     const drift::MotionTracker &after = fx.tracker(QStringLiteral("clip-0"), id);
@@ -18161,9 +19669,9 @@ void EditorStateTest::trackingCorrectPlanarCornersAwayFromReference()
     QVERIFY(after.homographies.value(referenceUs) == identity);
     const std::array<double, 9> corrected = after.homographies.value(referenceUs + fx.frame);
     for (int i = 0; i < reference.size(); ++i) {
-        const QPointF mapped = drift::tracking::applyHomography(corrected, point(reference.at(i)));
-        QVERIFY(qAbs(mapped.x() - point(moved.at(i)).x()) < 1e-6);
-        QVERIFY(qAbs(mapped.y() - point(moved.at(i)).y()) < 1e-6);
+        const QPointF mapped = drift::tracking::applyHomography(corrected, reference.at(i));
+        QVERIFY(qAbs(mapped.x() - moved.at(i).x()) < 1e-6);
+        QVERIFY(qAbs(mapped.y() - moved.at(i).y()) < 1e-6);
     }
 }
 
@@ -18194,10 +19702,9 @@ void EditorStateTest::trackingDrivesStandaloneAdjustmentMaskInCanvasSpace()
     layer.clips.append(adjustment);
     state.project()->tracks().append(layer);
 
-    const QVariantList candidates = state.tracking()->targetCandidates(0, 0);
-    QVERIFY(std::any_of(candidates.begin(), candidates.end(), [](const QVariant &c) {
-        return c.toMap().value(QStringLiteral("clipId")).toString() == QStringLiteral("adjustment")
-               && c.toMap().value(QStringLiteral("kind")).toString() == QStringLiteral("mask");
+    const QList<drift::TrackerCandidate> candidates = state.tracking()->targetCandidates(0, 0);
+    QVERIFY(std::any_of(candidates.begin(), candidates.end(), [](const drift::TrackerCandidate &c) {
+        return c.clipId == QStringLiteral("adjustment") && c.kind == QStringLiteral("mask");
     }));
 
     const QString id = state.tracking()->addPointTracker(0, 0, 0.5, 0.5);
@@ -18259,7 +19766,7 @@ void EditorStateTest::maskStackModelListsRolesAndShapeKeys()
     QVERIFY(!model->hasEnabled());
 
     state.selectClip(0, 0);
-    state.masking()->addPolygonMask(0, 0, QVariantList{maskVertex(0.2, 0.2), maskVertex(0.8, 0.2),
+    state.masking()->addPolygonMask(0, 0, QList<drift::MaskVertexView>{maskVertex(0.2, 0.2), maskVertex(0.8, 0.2),
                                                        maskVertex(0.5, 0.8)});
     model->refresh();
     QCOMPARE(model->rowCount(), 1);
@@ -18359,8 +19866,8 @@ void EditorStateTest::trackerListModelKeepsSelectionAndFiltersCandidates()
     QCOMPARE(ids, QSet<QString>({first, second}));
 
     bool maskOffered = false;
-    for (const QVariant &c : model->candidates(first))
-        maskOffered = maskOffered || c.toMap().value(QStringLiteral("clipId")).toString() == maskId;
+    for (const drift::TrackerCandidate &c : model->candidates(first))
+        maskOffered = maskOffered || c.clipId == maskId;
     QVERIFY(maskOffered);
 
     QSignalSpy resets(model, &QAbstractItemModel::modelReset);
@@ -18375,19 +19882,16 @@ void EditorStateTest::trackerListModelKeepsSelectionAndFiltersCandidates()
             firstRow = i;
     }
     QVERIFY(firstRow >= 0);
-    QCOMPARE(model->data(model->index(firstRow), targetsRole).toList().size(), 1);
-    for (const QVariant &c : model->candidates(first))
-        QVERIFY(c.toMap().value(QStringLiteral("clipId")).toString() != maskId);
+    QCOMPARE(model->data(model->index(firstRow), targetsRole).value<QList<drift::TrackerTargetView>>().size(), 1);
+    for (const drift::TrackerCandidate &c : model->candidates(first))
+        QVERIFY(c.clipId != maskId);
     bool stillOffered = false;
-    for (const QVariant &c : model->candidates(second))
-        stillOffered = stillOffered || c.toMap().value(QStringLiteral("clipId")).toString() == maskId;
+    for (const drift::TrackerCandidate &c : model->candidates(second))
+        stillOffered = stillOffered || c.clipId == maskId;
     QVERIFY(stillOffered);
 
-    const QVariantList framePoints = state.tracking()->trackerFrame(0, 0, second, 0.0)
-                                         .value(QStringLiteral("points")).toList();
-    const double expected = framePoints.isEmpty()
-                                ? 0.0
-                                : framePoints.first().toMap().value(QStringLiteral("patternW")).toDouble() * 100.0;
+    const TrackingController::FrameView frame = state.tracking()->frameView(0, 0, second, 0.0);
+    const double expected = frame.points.isEmpty() ? 0.0 : frame.points.first().patternW * 100.0;
     QCOMPARE(model->patternPercent(second, 0.0), expected);
     QCOMPARE(model->patternPercent(QStringLiteral("nope"), 0.0), 0.0);
 
@@ -18424,15 +19928,14 @@ void EditorStateTest::trackingFrameKeepsAGhostMarkerOffTheTrackedSpan()
         tracker.points[0].samples.insert(k * fx.frame, drift::TrackSample{QPointF(0.5 + 0.01 * k, 0.5), 0.95f, false});
 
     const auto pointAt = [&](int frameIndex) {
-        const QVariantMap frame = state.tracking()->trackerFrame(0, 0, id, drift::usToSeconds(frameIndex * fx.frame));
-        return frame.value(QStringLiteral("points")).toList().first().toMap();
+        return state.tracking()->frameView(0, 0, id, drift::usToSeconds(frameIndex * fx.frame)).points.first();
     };
-    QVERIFY(pointAt(5).value(QStringLiteral("has")).toBool());
-    QVERIFY(!pointAt(5).value(QStringLiteral("ghost")).toBool());
-    const QVariantMap past = pointAt(20);
-    QVERIFY(!past.value(QStringLiteral("has")).toBool());
-    QVERIFY(past.value(QStringLiteral("ghost")).toBool());
-    QVERIFY(qAbs(past.value(QStringLiteral("x")).toDouble() - 0.6) < 1e-9);
+    QVERIFY(pointAt(5).has);
+    QVERIFY(!pointAt(5).ghost);
+    const TrackingController::FramePoint past = pointAt(20);
+    QVERIFY(!past.has);
+    QVERIFY(past.ghost);
+    QVERIFY(qAbs(past.x - 0.6) < 1e-9);
 }
 
 void EditorStateTest::maskingBrushOpacityCapsASingleStroke()
@@ -18479,7 +19982,7 @@ void EditorStateTest::maskingUndoWaitsForBrushSave()
     appendTwoVideoClips(*state.project());
     state.selectClip(0, 0);
 
-    state.masking()->brushStroke(0, 0, QVariantList{maskVertex(0.2, 0.5), maskVertex(0.8, 0.5)}, false);
+    state.masking()->brushStroke(0, 0, QList<QPointF>{QPointF(0.2, 0.5), QPointF(0.8, 0.5)}, false);
     state.undo();
     QVERIFY(!state.masking()->brushSaving());
     QCOMPARE(drift::linkedMaskAdjustments(*state.project(), 0, 0).size(), 0);
@@ -18506,9 +20009,9 @@ void EditorStateTest::maskingSweepDropsUnreferencedBrushMattes()
     appendTwoVideoClips(*state.project());
     state.selectClip(0, 0);
 
-    state.masking()->brushStroke(0, 0, QVariantList{maskVertex(0.2, 0.5), maskVertex(0.4, 0.5)}, false);
+    state.masking()->brushStroke(0, 0, QList<QPointF>{QPointF(0.2, 0.5), QPointF(0.4, 0.5)}, false);
     QVERIFY(state.masking()->waitForBrushSaves());
-    state.masking()->brushStroke(0, 0, QVariantList{maskVertex(0.6, 0.5), maskVertex(0.8, 0.5)}, false);
+    state.masking()->brushStroke(0, 0, QList<QPointF>{QPointF(0.6, 0.5), QPointF(0.8, 0.5)}, false);
     QVERIFY(state.masking()->waitForBrushSaves());
 
     const QList<drift::ClipRef> pinned = drift::linkedMaskAdjustments(*state.project(), 0, 0);
@@ -18552,7 +20055,7 @@ void EditorStateTest::trackingFollowClipOffsetsTransformKeys()
     follower.timelineDuration = drift::secondsToUs(2.0);
     follower.srcOut = follower.timelineDuration;
     setTestRect(follower, 100.0, 50.0, 200.0, 100.0);
-    state.project()->tracks().append(drift::Track{.type = drift::TrackType::Video});
+    state.project()->tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
     state.project()->tracks()[1].clips.append(follower);
 
     const QString id = state.tracking()->addPointTracker(0, 0, 0.5, 0.5);
@@ -18581,10 +20084,10 @@ void EditorStateTest::trackingFollowClipOffsetsTransformKeys()
     // Removing the target takes the baked motion with it, leaving the follower at its own pose.
     state.tracking()->removeTarget(0, 0, id, QStringLiteral("follower"));
     const drift::Clip *restored = fx.clipById(QStringLiteral("follower"));
-    QCOMPARE(restored->positionX.keyframes().size(), 1);
-    QCOMPARE(restored->positionY.keyframes().size(), 1);
-    QVERIFY(qAbs(restored->positionX.keyframes().first().value - 200.0) < 1e-6);
-    QVERIFY(qAbs(restored->positionY.keyframes().first().value - 100.0) < 1e-6);
+    QVERIFY(!restored->positionX.isAnimated());
+    QVERIFY(!restored->positionY.isAnimated());
+    QVERIFY(qAbs(restored->positionX.staticValue() - 200.0) < 1e-6);
+    QVERIFY(qAbs(restored->positionY.staticValue() - 100.0) < 1e-6);
 }
 
 namespace {
@@ -18641,8 +20144,8 @@ void EditorStateTest::trackingStabilizeClipHoldsTheAnchor()
     // Removing the target puts the clip back on its rest pose.
     state.tracking()->removeTarget(QStringLiteral("clip-0"), id, QStringLiteral("clip-0"));
     host = fx.clipById(QStringLiteral("clip-0"));
-    QCOMPARE(host->positionX.keyframes().size(), 1);
-    QCOMPARE(host->positionY.keyframes().size(), 1);
+    QVERIFY(!host->positionX.isAnimated());
+    QVERIFY(!host->positionY.isAnimated());
     QVERIFY(qAbs(host->positionX.evaluateAt(10 * fx.frame) - W / 2.0) < 1e-6);
     QVERIFY(qAbs(host->positionY.evaluateAt(10 * fx.frame) - H / 2.0) < 1e-6);
     QVERIFY(host->motionTrackers.first().targets.isEmpty());
@@ -18758,11 +20261,11 @@ void EditorStateTest::trackingStabilizeIsOnePerClipAndSurvivesJson()
     QVERIFY(fx.tracker(QStringLiteral("clip-0"), first).targets.isEmpty());
     QCOMPARE(fx.tracker(QStringLiteral("clip-0"), second).targets.size(), 1);
 
-    const QVariantList rows = state.tracking()->trackers(QStringLiteral("clip-0"));
-    const QVariantMap target = rows.last().toMap().value(QStringLiteral("targets")).toList().first().toMap();
-    QCOMPARE(target.value(QStringLiteral("mode")).toString(), QStringLiteral("stabilize"));
-    QCOMPARE(target.value(QStringLiteral("via")).toString(), QStringLiteral("clip"));
-    QCOMPARE(target.value(QStringLiteral("zoom")).toDouble(), 1.0);
+    const QList<drift::TrackerInfo> rows = state.tracking()->trackers(QStringLiteral("clip-0"));
+    const drift::TrackerTargetView target = rows.last().targets.first();
+    QCOMPARE(target.mode, QStringLiteral("stabilize"));
+    QCOMPARE(target.via, QStringLiteral("clip"));
+    QCOMPARE(target.zoom, 1.0);
 
     drift::MotionTracker &tracker = fx.tracker(QStringLiteral("clip-0"), second);
     drift::TrackerTarget &stored = tracker.targets.first();
@@ -18770,7 +20273,7 @@ void EditorStateTest::trackingStabilizeIsOnePerClipAndSurvivesJson()
     stored.zoom = 1.75;
     stored.centerOnTrack = true;
     stored.restCamera = {1, 2, 3, 4, 5, 6};
-    const drift::MotionTracker back = drift::motionTrackerFromJson(drift::toJson(tracker));
+    const drift::MotionTracker back = drift::motionTrackerFromJson(drift::toJson(tracker)).value();
     QCOMPARE(back.targets.size(), 1);
     QVERIFY(back.targets.first().mode == drift::TrackerTarget::Mode::Stabilize);
     QVERIFY(back.targets.first().via == drift::TrackerTarget::Via::Camera);
@@ -18911,8 +20414,7 @@ void EditorStateTest::trackingStabilizeCameraSolvesAPlanarTrack()
     const double H = state.project()->height();
     const QSizeF canvas(W, H);
 
-    const auto corner = [](double x, double y) { return QVariantMap{{QStringLiteral("x"), x}, {QStringLiteral("y"), y}}; };
-    const QVariantList outline{corner(0.3, 0.3), corner(0.7, 0.3), corner(0.7, 0.7), corner(0.3, 0.7)};
+    const QList<QPointF> outline{QPointF(0.3, 0.3), QPointF(0.7, 0.3), QPointF(0.7, 0.7), QPointF(0.3, 0.7)};
     const QString id = state.tracking()->addPlanarTracker(0, 0, outline);
     QVERIFY(!id.isEmpty());
     drift::MotionTracker &tracker = fx.tracker(QStringLiteral("clip-0"), id);
@@ -18948,8 +20450,7 @@ void EditorStateTest::trackingStabilizeCameraSolvesAPlanarTrack()
             && !camera->positionZ.isEmpty());
     for (int k = 0; k < 30; ++k) {
         const drift::tracking::Homography &h = tracker.homographies.value(k * fx.frame);
-        for (const QVariant &entry : outline) {
-            const QPointF ref(entry.toMap().value(QStringLiteral("x")).toDouble(), entry.toMap().value(QStringLiteral("y")).toDouble());
+        for (const QPointF &ref : outline) {
             const QPointF at = drift::tracking::applyHomography(h, ref);
             const QPointF onScreen = throughCamera(state, *camera, k * fx.frame, QPointF(at.x() * W, at.y() * H));
             QVERIFY2(distance(onScreen, QPointF(ref.x() * W, ref.y() * H)) < 1.0, qPrintable(QString::number(k)));
@@ -19033,11 +20534,11 @@ void EditorStateTest::trackingSurvivesProjectRoundTrip()
     const QString id = state.tracking()->addPointTracker(0, 0, 0.4, 0.6);
     drift::MotionTracker &tracker = fx.tracker(QStringLiteral("clip-0"), id);
     tracker.points[0].samples.insert(5 * fx.frame, drift::TrackSample{QPointF(0.41, 0.6), 0.8f, false});
-    tracker.targets.append(drift::TrackerTarget{maskId, drift::TrackerTarget::Mode::Mask});
+    tracker.targets.append(drift::TrackerTarget{maskId, drift::TrackerTarget::Mode::Mask, false, false, {}, 0, drift::TrackerTarget::Via::Clip, 1.0, {}});
 
-    QString error;
-    const drift::Project loaded = drift::Project::fromJson(state.project()->toJson(), &error);
-    QVERIFY2(error.isEmpty(), qPrintable(error));
+    const auto loadedParsed = drift::Project::fromJson(state.project()->toJson());
+    QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
+    const drift::Project loaded = *loadedParsed;
     const drift::MotionTracker &back = loaded.tracks().at(0).clips.at(0).motionTrackers.first();
     QCOMPARE(back.id, id);
     QCOMPARE(back.points.first().samples.size(), 2);
@@ -19063,17 +20564,19 @@ void EditorStateTest::trackingFollowsMovingSquareBothWays()
             texture.setPixel(x, y, qRgb((x * 37 + y * 11) % 256, (x * 5 + y * 71) % 256, ((x ^ y) * 29) % 256));
     }
     drift::MatteWriter writer;
-    QString error;
-    QVERIFY2(writer.open(path, size, 30, 1, &error, drift::MatteWriter::Mode::Colour), qPrintable(error));
+    const auto opened = writer.open(path, size, 30, 1, drift::MatteWriter::Mode::Colour);
+    QVERIFY2(opened.has_value(), opened ? "" : qPrintable(opened.error()));
     for (int k = 0; k < frames; ++k) {
         QImage image(size, QImage::Format_RGB888);
         image.fill(QColor(90, 90, 90));
         QPainter p(&image);
         p.drawImage(60 + 3 * k, 70, texture);
         p.end();
-        QVERIFY2(writer.writeFrame(image, &error), qPrintable(error));
+        const auto written = writer.writeFrame(image);
+        QVERIFY2(written.has_value(), written ? "" : qPrintable(written.error()));
     }
-    QVERIFY2(writer.finish(&error), qPrintable(error));
+    const auto finished = writer.finish();
+    QVERIFY2(finished.has_value(), finished ? "" : qPrintable(finished.error()));
 
     AssetLibrary library;
     AppController state(&library);
@@ -19127,18 +20630,27 @@ bool writeMovingSquareClip(const QString &path, QSize size, int frames, QString 
             texture.setPixel(x, y, qRgb((x * 37 + y * 11) % 256, (x * 5 + y * 71) % 256, ((x ^ y) * 29) % 256));
     }
     drift::MatteWriter writer;
-    if (!writer.open(path, size, 30, 1, error, drift::MatteWriter::Mode::Colour))
+    if (const auto opened = writer.open(path, size, 30, 1, drift::MatteWriter::Mode::Colour); !opened) {
+        if (error)
+            *error = opened.error();
         return false;
+    }
     for (int k = 0; k < frames; ++k) {
         QImage image(size, QImage::Format_RGB888);
         image.fill(QColor(90, 90, 90));
         QPainter p(&image);
         p.drawImage(60 + 3 * k, 70, texture);
         p.end();
-        if (!writer.writeFrame(image, error))
+        if (const auto written = writer.writeFrame(image); !written) {
+            if (error)
+                *error = written.error();
             return false;
+        }
     }
-    return writer.finish(error);
+    const auto finished = writer.finish();
+    if (!finished && error)
+        *error = finished.error();
+    return finished.has_value();
 }
 
 } // namespace
@@ -19239,23 +20751,20 @@ void EditorStateTest::trackerShortcutsAreRegistered()
 
     QStringList registered;
     QSet<QString> trackerKeys;
-    for (const QVariant &action : state.actions()) {
-        const QVariantMap map = action.toMap();
-        registered.append(map.value(QStringLiteral("id")).toString());
-        if (map.value(QStringLiteral("scope")).toString() == QLatin1String("tracking"))
-            trackerKeys.insert(map.value(QStringLiteral("shortcut")).toString());
+    for (const drift::KeymapAction &action : state.actions()) {
+        registered.append(action.id);
+        if (action.scope == QLatin1String("tracking"))
+            trackerKeys.insert(action.shortcut);
     }
     for (const char *id : {"tracking.trackForward", "tracking.trackBackward", "tracking.trackFrameForward",
                            "tracking.trackFrameBackward", "tracking.trackBoth"})
         QVERIFY2(registered.contains(QLatin1String(id)), id);
     trackerKeys.remove(QString());
     // Only the global scope has to stay clear of the tracker keys: a panel scope may reuse a chord.
-    for (const QVariant &action : state.actions()) {
-        const QVariantMap map = action.toMap();
-        if (map.value(QStringLiteral("scope")).toString() != QLatin1String("global"))
+    for (const drift::KeymapAction &action : state.actions()) {
+        if (action.scope != QLatin1String("global"))
             continue;
-        QVERIFY2(!trackerKeys.contains(map.value(QStringLiteral("shortcut")).toString()),
-                 qPrintable(map.value(QStringLiteral("id")).toString()));
+        QVERIFY2(!trackerKeys.contains(action.shortcut), qPrintable(action.id));
     }
 
     const auto trackerAction = [&state](int key, Qt::KeyboardModifiers mods) {
@@ -19293,10 +20802,10 @@ void EditorStateTest::everyListedActionCanBeBound()
 
     // No default uses a function key, so this can never be refused for clashing with one.
     const QString probe = QStringLiteral("Ctrl+Alt+Shift+F12");
-    const QVariantList actions = state.actions();
+    const QList<drift::KeymapAction> actions = state.actions();
     QVERIFY(!actions.isEmpty());
-    for (const QVariant &action : actions) {
-        const QString id = action.toMap().value(QStringLiteral("id")).toString();
+    for (const drift::KeymapAction &action : actions) {
+        const QString id = action.id;
         QVERIFY(!id.isEmpty());
         const QString was = state.shortcutFor(id);
         QCOMPARE(state.setShortcut(id, probe), QString());
@@ -19361,30 +20870,30 @@ void EditorStateTest::maskStackModelCarriesTrackerRoles()
     const QHash<int, QByteArray> roles = model->roleNames();
     for (const char *name : {"trackerId", "trackState", "solve"})
         QVERIFY2(roles.values().contains(name), name);
-    QVERIFY(model->rowAt(0).value(QStringLiteral("trackerId")).toString().isEmpty());
-    QCOMPARE(model->rowAt(0).value(QStringLiteral("trackState")).toString(), QStringLiteral("none"));
+    QVERIFY(model->rowAt(0).trackerId.isEmpty());
+    QCOMPARE(model->rowAt(0).trackState, QStringLiteral("none"));
 
     const QString id = state.tracking()->addPointTracker(host, 0.5, 0.5);
     state.tracking()->setTarget(host, id, maskId, QStringLiteral("mask"));
     model->refresh();
-    QCOMPARE(model->rowAt(0).value(QStringLiteral("trackerId")).toString(), id);
-    QCOMPARE(model->rowAt(0).value(QStringLiteral("trackState")).toString(), QStringLiteral("none"));
-    QCOMPARE(model->rowAt(0).value(QStringLiteral("solve")).toString(), QStringLiteral("translate"));
+    QCOMPARE(model->rowAt(0).trackerId, id);
+    QCOMPARE(model->rowAt(0).trackState, QStringLiteral("none"));
+    QCOMPARE(model->rowAt(0).solve, QStringLiteral("translate"));
 
     drift::MotionTracker &tracker = fx.tracker(host, id);
     for (int k = 1; k < 30; ++k)
         tracker.points[0].samples.insert(k * fx.frame, drift::TrackSample{QPointF(0.5, 0.5), 0.9f, false});
     model->refresh();
-    QCOMPARE(model->rowAt(0).value(QStringLiteral("trackState")).toString(), QStringLiteral("partial"));
+    QCOMPARE(model->rowAt(0).trackState, QStringLiteral("partial"));
 
     for (int k = 30; k < 60; ++k)
         tracker.points[0].samples.insert(k * fx.frame, drift::TrackSample{QPointF(0.5, 0.5), 0.9f, false});
     model->refresh();
-    QCOMPARE(model->rowAt(0).value(QStringLiteral("trackState")).toString(), QStringLiteral("full"));
+    QCOMPARE(model->rowAt(0).trackState, QStringLiteral("full"));
 
     state.tracking()->setTrackerProperty(host, id, QStringLiteral("solve"), QStringLiteral("translateRotate"));
     model->refresh();
-    QCOMPARE(model->rowAt(0).value(QStringLiteral("solve")).toString(), QStringLiteral("translateRotate"));
+    QCOMPARE(model->rowAt(0).solve, QStringLiteral("translateRotate"));
 }
 
 void EditorStateTest::maskingBlurAreaMovesMaskToEffectLayerInOneUndoStep()
@@ -19448,20 +20957,16 @@ void EditorStateTest::maskingBlurAreaMovesMaskToEffectLayerInOneUndoStep()
     Q_UNUSED(canvasH);
 
     QVERIFY(!fx.clipById(maskId));
-    QCOMPARE(state.tracking()->trackers(host).first().toMap().value(QStringLiteral("targets")).toList()
-                 .first().toMap().value(QStringLiteral("clipId")).toString(),
-             layerId);
+    QCOMPARE(state.tracking()->trackers(host).first().targets.first().clipId, layerId);
     QVERIFY(drift::linkedMaskAdjustments(*state.project(), hostTrack, 0).isEmpty());
     QVERIFY(hostTrack > 0);
-    QCOMPARE(state.selectedClipData().value(QStringLiteral("id")).toString(), layerId);
+    QCOMPARE(state.selectedClipData().id, layerId);
 
     state.undo();
     QVERIFY(fx.clipById(maskId));
     QVERIFY(!fx.clipById(layerId));
     QCOMPARE(state.project()->tracks().size(), tracksBefore);
-    QCOMPARE(state.tracking()->trackers(host).first().toMap().value(QStringLiteral("targets")).toList()
-                 .first().toMap().value(QStringLiteral("clipId")).toString(),
-             maskId);
+    QCOMPARE(state.tracking()->trackers(host).first().targets.first().clipId, maskId);
     QCOMPARE(fx.clipById(maskId)->mask.shape, drift::MaskShape::Ellipse);
 }
 
@@ -19572,12 +21077,12 @@ void EditorStateTest::trackingFollowFromTheFollowersSide()
     QVERIFY(!textId.isEmpty());
     state.setPlayheadUs(5 * fx.frame);
 
-    const QVariantMap below = state.tracking()->videoUnder(textId);
-    QCOMPARE(below.value(QStringLiteral("clipId")).toString(), host);
-    QCOMPARE(below.value(QStringLiteral("name")).toString(), fx.clipById(host)->name);
-    QVERIFY(state.tracking()->videoUnder(host).isEmpty());
-    QVERIFY(state.tracking()->videoUnder(QStringLiteral("missing")).isEmpty());
-    QCOMPARE(state.tracking()->clipRefById(host).value(QStringLiteral("name")).toString(), fx.clipById(host)->name);
+    const drift::TrackerClipRef below = state.tracking()->videoUnder(textId);
+    QCOMPARE(below.clipId, host);
+    QCOMPARE(below.name, fx.clipById(host)->name);
+    QCOMPARE(state.tracking()->videoUnder(host).track, -1);
+    QCOMPARE(state.tracking()->videoUnder(QStringLiteral("missing")).track, -1);
+    QCOMPARE(state.tracking()->clipRefById(host).name, fx.clipById(host)->name);
 
     const QString id = state.tracking()->followWithNewTracker(host, textId, 0.4, 0.5);
     QVERIFY(!id.isEmpty());
@@ -19586,10 +21091,10 @@ void EditorStateTest::trackingFollowFromTheFollowersSide()
     QCOMPARE(tracker.targets.first().clipId, textId);
     QCOMPARE(tracker.targets.first().mode, drift::TrackerTarget::Mode::FollowClip);
 
-    const QVariantList driving = state.tracking()->trackersDriving(textId);
+    const QList<drift::TrackerDriver> driving = state.tracking()->trackersDriving(textId);
     QCOMPARE(driving.size(), 1);
-    QCOMPARE(driving.first().toMap().value(QStringLiteral("hostClipId")).toString(), host);
-    QCOMPARE(driving.first().toMap().value(QStringLiteral("trackerId")).toString(), id);
+    QCOMPARE(driving.first().hostClipId, host);
+    QCOMPARE(driving.first().trackerId, id);
     QVERIFY(state.tracking()->trackersDriving(host).isEmpty());
 
     state.undo();
@@ -19692,9 +21197,9 @@ void EditorStateTest::maskingBrushFixesACutoutFrameAsAPatch()
     QCOMPARE(cutoutMask().mediaPatches.size(), 1);
 
     // The saved project keeps the fix.
-    QString error;
-    const drift::Project loaded = drift::Project::fromJson(state.project()->toJson(), &error);
-    QVERIFY(error.isEmpty());
+    const auto loadedParsed = drift::Project::fromJson(state.project()->toJson());
+    QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
+    const drift::Project loaded = *loadedParsed;
     int lt = 0;
     int lc = 0;
     QVERIFY(drift::mcpdetail::findClipById(loaded, cutoutId, &lt, &lc));
@@ -19717,8 +21222,8 @@ void EditorStateTest::maskingCutoutPatchSurvivesInspectorEdits()
     state.project()->tracks()[t].clips[c].mask.mediaPatches.insert(5 * fx.frame, QStringLiteral("/tmp/fix.png"));
 
     // The inspector hands the mask back as a map that has no patches in it.
-    QVariantMap map = drift::appdetail::maskToMap(fx.clipById(cutoutId)->mask);
-    map.insert(QStringLiteral("invert"), true);
+    drift::MaskView map = drift::appdetail::maskToView(fx.clipById(cutoutId)->mask);
+    map.invert = true;
     state.setClipMask(t, c, map);
     const drift::Mask edited = fx.clipById(cutoutId)->mask;
     QVERIFY(edited.invert);
@@ -19734,7 +21239,7 @@ void EditorStateTest::bakeFingerprintTracksTransitionPartner()
     project.setResolution(1280, 720);
     project.setFps(30);
     project.tracks().clear();
-    drift::Track track{.type = drift::TrackType::Shape};
+    drift::Track track{.id = {}, .type = drift::TrackType::Shape, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
     track.id = QStringLiteral("t1");
     drift::Clip a = boxShape(QStringLiteral("a"), QRectF(0, 0, 100, 100)); // 0 s – 5 s
     drift::Clip b = boxShape(QStringLiteral("b"), QRectF(0, 0, 100, 100));
@@ -19777,13 +21282,1358 @@ void EditorStateTest::bakeFingerprintTracksTransitionPartner()
 
 // A transition draws only across its window, so its settings count toward a bake only when that
 // window overlaps the bake's range, even when one of its clips does. That it exists still counts.
+void EditorStateTest::bakeFingerprintTracksSceneLights()
+{
+    drift::Project project;
+    project.setResolution(1280, 720);
+    project.setFps(30);
+    project.tracks().clear();
+    drift::Track track;
+    track.id = QStringLiteral("t1");
+    track.type = drift::TrackType::Shape;
+    track.clips.append(boxShape(QStringLiteral("a"), QRectF(0, 0, 100, 100))); // 0 s – 5 s
+    project.tracks().append(track);
+    // Loaded once, which fills in the fade shapes a clip built by hand leaves empty.
+    project = drift::Project::fromJson(project.toJson()).value();
+    const QByteArray unlit = drift::bakeFingerprint(project, 0, 60);
+
+    // What a project from before lights is hashed as is what it still is after a save and a load.
+    QJsonObject old = project.toJson();
+    old[QStringLiteral("version")] = 56;
+    const auto loaded = drift::Project::fromJson(old);
+    QVERIFY(loaded.has_value());
+    QCOMPARE(drift::bakeFingerprint(*loaded, 0, 60), unlit);
+
+    const int lights = drift::insertLightTrack(project.tracks());
+    project.tracks()[lights].id = QStringLiteral("lights");
+    QCOMPARE(drift::bakeFingerprint(project, 0, 60), unlit);
+    project.tracks()[lights].clips.append(drift::makeLightClip(0, drift::secondsToUs(3.0)));
+    const QByteArray lit = drift::bakeFingerprint(project, 0, 60);
+    QVERIFY(lit != unlit);
+    project.tracks()[lights].clips[0].light.color = Qt::red;
+    QVERIFY(drift::bakeFingerprint(project, 0, 60) != lit);
+    const QByteArray red = drift::bakeFingerprint(project, 0, 60);
+    project.tracks()[lights].clips[0].adjustmentKind = drift::AdjustmentKind::Environment;
+    const QByteArray studio = drift::bakeFingerprint(project, 0, 60);
+    QVERIFY(studio != red);
+    project.tracks()[lights].clips[0].light.rig = drift::EnvironmentRig::Sunset;
+    QVERIFY(drift::bakeFingerprint(project, 0, 60) != studio);
+    // Out of its reach nothing changes.
+    drift::Project without = project;
+    without.tracks().removeAt(lights);
+    QCOMPARE(drift::bakeFingerprint(project, 100, 140), drift::bakeFingerprint(without, 100, 140));
+
+    const QByteArray before = drift::bakeFingerprint(project, 0, 60);
+    project.tracks()[1].clips[0].sceneLighting = drift::SceneLighting::Add;
+    QVERIFY(drift::bakeFingerprint(project, 0, 60) != before);
+    const QByteArray added = drift::bakeFingerprint(project, 0, 60);
+    project.tracks()[1].clips[0].sceneToneMap = drift::SceneToneMap::Aces;
+    QVERIFY(drift::bakeFingerprint(project, 0, 60) != added);
+}
+
+// The lens blurs every clip the camera moves, so a baked frame is stale once it changes.
+void EditorStateTest::bakeFingerprintTracksCameraLens()
+{
+    drift::Project project;
+    project.setResolution(1280, 720);
+    project.setFps(30);
+    project.tracks().clear();
+    drift::Track track;
+    track.id = QStringLiteral("t1");
+    track.type = drift::TrackType::Shape;
+    track.clips.append(boxShape(QStringLiteral("a"), QRectF(0, 0, 100, 100)));
+    project.tracks().append(track);
+    const int cameras = drift::insertCameraTrack(project.tracks());
+    project.tracks()[cameras].id = QStringLiteral("camera");
+    project.tracks()[cameras].clips.append(drift::makeCameraClip(0, drift::secondsToUs(3.0)));
+    project = drift::Project::fromJson(project.toJson()).value();
+    const QByteArray sharp = drift::bakeFingerprint(project, 0, 60);
+
+    drift::CameraLens &lens = project.tracks()[cameras].clips[0].lens;
+    lens.depthOfField = true;
+    const QByteArray blurred = drift::bakeFingerprint(project, 0, 60);
+    QVERIFY(blurred != sharp);
+    lens.fStop.setKeyframe(0, 1.4);
+    QVERIFY(drift::bakeFingerprint(project, 0, 60) != blurred);
+    const QByteArray wide = drift::bakeFingerprint(project, 0, 60);
+    lens.focusDistance.setKeyframe(0, 900.0);
+    QVERIFY(drift::bakeFingerprint(project, 0, 60) != wide);
+}
+
+void EditorStateTest::newClipsChooseTheirSceneLighting()
+{
+    QStandardPaths::setTestModeEnabled(true);
+    const auto restore = qScopeGuard([] {
+        QFile::remove(drift::TextPresetStore::storePath());
+        drift::TextPresetStore::instance().reload();
+        QStandardPaths::setTestModeEnabled(false);
+    });
+    QFile::remove(drift::TextPresetStore::storePath());
+    drift::TextPresetStore &store = drift::TextPresetStore::instance();
+    store.reload();
+    drift::TextStyle solidStyle;
+    solidStyle.solid3d.enabled = true;
+    const QString packId = store.add(QStringLiteral("Solid"), solidStyle, QStringLiteral("x"));
+
+    AssetLibrary library;
+    AppController state(&library);
+    const auto clip = [&]() -> const drift::Clip & {
+        return state.m_project.tracks().at(state.selectedTrack()).clips.at(state.selectedClip());
+    };
+    const QVariantMap on{{QStringLiteral("solid3d"), QVariantMap{{QStringLiteral("enabled"), true}}}};
+    const QVariantMap off{{QStringLiteral("solid3d"), QVariantMap{{QStringLiteral("enabled"), false}}}};
+
+    const drift::Model3dClipResult model =
+        state.addModel3dClip(QFINDTESTDATA("data/cube.glb"), -1, 0.0, {});
+    QVERIFY(model.track >= 0);
+    QCOMPARE(state.m_project.tracks().at(model.track).clips.at(model.index).sceneLighting,
+             drift::SceneLighting::Replace);
+    QCOMPARE(state.m_project.tracks().at(model.track).clips.at(model.index).sceneToneMap, drift::SceneToneMap::Aces);
+
+    // Flat text is left alone until it turns 3D, and a choice made after that is kept.
+    state.addTextClip(QStringLiteral("Flat"), 0.0);
+    QCOMPARE(clip().sceneLighting, drift::SceneLighting::Off);
+    QCOMPARE(clip().sceneToneMap, drift::SceneToneMap::None);
+    state.patchTextStyle(state.selectedTrack(), state.selectedClip(), {{QStringLiteral("fontWeight"), 500}});
+    QCOMPARE(clip().sceneLighting, drift::SceneLighting::Off);
+    state.patchTextStyle(state.selectedTrack(), state.selectedClip(), on);
+    QCOMPARE(clip().sceneLighting, drift::SceneLighting::Replace);
+    QCOMPARE(clip().sceneToneMap, drift::SceneToneMap::Aces);
+    state.m_project.tracks()[state.selectedTrack()].clips[state.selectedClip()].sceneLighting =
+        drift::SceneLighting::Off;
+    state.patchTextStyle(state.selectedTrack(), state.selectedClip(),
+                         {{QStringLiteral("solid3d"), QVariantMap{{QStringLiteral("depth"), 0.5}}}});
+    QCOMPARE(clip().sceneLighting, drift::SceneLighting::Off);
+    state.patchTextStyle(state.selectedTrack(), state.selectedClip(), off);
+
+    state.previewPatchTextStyle(state.selectedTrack(), state.selectedClip(), on);
+    QCOMPARE(clip().sceneLighting, drift::SceneLighting::Replace);
+
+    // A style pack, on a clip that is there and on a new one.
+    state.addTextClip(QStringLiteral("Styled"), 0.0);
+    QCOMPARE(clip().sceneLighting, drift::SceneLighting::Off);
+    state.applyTextPreset(state.selectedTrack(), state.selectedClip(), packId);
+    QCOMPARE(clip().sceneLighting, drift::SceneLighting::Replace);
+    state.addTextClip(QStringLiteral("Born solid"), 0.0, packId);
+    QVERIFY(clip().textStyle.solid3d.enabled);
+    QCOMPARE(clip().sceneLighting, drift::SceneLighting::Replace);
+    QCOMPARE(clip().sceneToneMap, drift::SceneToneMap::Aces);
+}
+
+void EditorStateTest::lightClipsAreEditedAsLights()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    state.project()->setResolution(1000, 1000);
+    state.project()->tracks().clear();
+    const int track = drift::insertLightTrack(state.project()->tracks());
+    state.project()->ensureTrackIds();
+    state.project()->tracks()[track].clips.append(drift::makeLightClip(0, drift::secondsToUs(2.0)));
+    state.selectClip(track, 0);
+
+    // Unkeyed values read as the rest pose.
+    QCOMPARE(state.propertyValueAt(track, 0, QStringLiteral("positionX"), 0.0, -1.0), 250.0);
+    QCOMPARE(state.propertyValueAt(track, 0, QStringLiteral("positionY"), 0.0, -1.0), -250.0);
+    QCOMPARE(state.propertyValueAt(track, 0, QStringLiteral("z"), 0.0, -1.0), -1000.0);
+    QCOMPARE(state.propertyValueAt(track, 0, QStringLiteral("anchorX"), 0.0, -1.0), 500.0);
+    QCOMPARE(state.propertyValueAt(track, 0, QStringLiteral("lightCone"), 0.0, -1.0), 60.0);
+    state.project()->tracks()[track].clips[0].light.intensity.setKeyframe(0, 3.0);
+    QCOMPARE(state.propertyValueAt(track, 0, QStringLiteral("lightIntensity"), 0.0, -1.0), 3.0);
+    QCOMPARE(state.clipAnimatedProperties(track, 0), QStringList{QStringLiteral("lightIntensity")});
+
+    // It would export looking different from the preview.
+    state.setTrackExcludedFromExport(track, true);
+    QVERIFY(!state.trackExcludedFromExport(track));
+
+    // Pasted over itself it takes a track of its own; past its end it joins the first free one.
+    state.copySelection();
+    state.setPlayheadSeconds(1.0);
+    state.pasteAtPlayhead();
+    int lightTracks = 0;
+    for (const drift::Track &t : state.project()->tracks())
+        lightTracks += t.isLightLayer() ? 1 : 0;
+    QCOMPARE(lightTracks, 2);
+    state.setPlayheadSeconds(5.0);
+    state.pasteAtPlayhead();
+    QCOMPARE(state.project()->tracks().at(0).clips.size(), 2);
+
+    // An adjustment layer never lands on a light track.
+    state.addAdjustmentClipAt(0, 8.0);
+    for (const drift::Track &t : state.project()->tracks()) {
+        for (const drift::Clip &c : t.clips)
+            QCOMPARE(t.isLightLayer(), drift::isLightClip(c));
+    }
+}
+
+namespace {
+
+// A 1000 x 1000 project with a 4 s model that ignores lights on track 0.
+void setUpUnlitModel(AppController &state)
+{
+    state.project()->setResolution(1000, 1000);
+    QList<drift::Track> &tracks = state.project()->tracks();
+    tracks.clear();
+    drift::Track track;
+    track.type = drift::TrackType::Shape;
+    drift::Clip model = boxShape(QStringLiteral("model"), QRectF(0, 0, 100, 100));
+    model.type = drift::ClipType::Model3d;
+    model.layer3d = true;
+    model.timelineDuration = drift::secondsToUs(4.0);
+    track.clips.append(model);
+    tracks.append(track);
+    state.project()->ensureTrackIds();
+    state.setPlayheadSeconds(0.0);
+}
+
+const drift::Clip &clipById(AppController &state, const QString &id)
+{
+    for (const drift::Track &track : state.project()->tracks()) {
+        for (const drift::Clip &clip : track.clips) {
+            if (clip.id == id)
+                return clip;
+        }
+    }
+    Q_UNREACHABLE();
+}
+
+QPointF onEditorView(const PreviewController &preview, const QVector3D &world)
+{
+    const QSizeF canvas(1000, 1000);
+    const QVector4D h = drift::editorViewProjection(preview.currentView(), canvas, drift::defaultSceneCamera(canvas))
+                            .map(QVector4D(world, 1.f));
+    return QPointF(h.x() / h.w(), h.y() / h.w());
+}
+
+drift::PreviewBox lightBoxOf(const PreviewController &preview, int track)
+{
+    for (const drift::PreviewBox &box : preview.lightBoxes(1)) {
+        if (box.track == track)
+            return box;
+    }
+    return {};
+}
+
+} // namespace
+
+void EditorStateTest::addLightSpansTheTimeline()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    setUpUnlitModel(state);
+    QVERIFY(state.hasVisualTrack());
+
+    const QString id = state.addLight();
+    QCOMPARE(state.project()->tracks().size(), 2);
+    QVERIFY(state.project()->tracks().at(0).isLightLayer());
+    QCOMPARE(state.selectedClipData().id, id);
+    QCOMPARE(clipById(state, id).timelineStart, 0);
+    QCOMPARE(clipById(state, id).timelineDuration, drift::secondsToUs(4.0));
+    // The second one lies over the first, on a track of its own.
+    const QString second = state.addLight(1.0);
+    QCOMPARE(state.project()->tracks().size(), 3);
+    QCOMPARE(state.selectedClipData().id, second);
+    QCOMPARE(clipById(state, second).timelineEnd(), drift::secondsToUs(4.0));
+    state.undo();
+    state.undo();
+    QCOMPARE(state.project()->tracks().size(), 1);
+
+    // The settings that are not keyframe tracks.
+    state.addLight();
+    state.setLightType(0, 0, QStringLiteral("directional"));
+    state.setLightColor(0, 0, QStringLiteral("#ff0000"));
+    const ClipView view = state.clipAt(0, 0);
+    QCOMPARE(view.light.type, QStringLiteral("directional"));
+    QCOMPARE(view.light.color, QStringLiteral("#ff0000"));
+    const qsizetype depth = state.undoHistory().size();
+    state.setLightColor(0, 0, QStringLiteral("#ff0000"));
+    QCOMPARE(state.undoHistory().size(), depth);
+    state.undo();
+    QCOMPARE(state.project()->tracks().at(0).clips.at(0).light.color, QColor(Qt::white));
+}
+
+void EditorStateTest::lightIgnoringClipsIsOneUndoStep()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    setUpUnlitModel(state);
+    drift::Track scenes;
+    scenes.type = drift::TrackType::Shape;
+    drift::Clip scene = boxShape(QStringLiteral("scene"), QRectF(0, 0, 100, 100));
+    scene.type = drift::ClipType::Procedural;
+    scene.timelineDuration = drift::secondsToUs(4.0);
+    drift::Clip later = scene;
+    later.id = QStringLiteral("later");
+    later.timelineStart = drift::secondsToUs(6.0);
+    scenes.clips = {scene, later, boxShape(QStringLiteral("flat"), QRectF(0, 0, 10, 10))};
+    scenes.clips[2].timelineStart = drift::secondsToUs(20.0);
+    state.project()->tracks().append(scenes);
+    state.project()->ensureTrackIds();
+
+    state.addLight(0.0, 4.0);
+    QCOMPARE(state.clipsIgnoringLight(0, 0), (QStringList{QStringLiteral("model"), QStringLiteral("scene")}));
+    state.lightIgnoringClips(0, 0);
+    QVERIFY(state.clipsIgnoringLight(0, 0).isEmpty());
+    QCOMPARE(clipById(state, QStringLiteral("model")).sceneLighting, drift::SceneLighting::Replace);
+    QCOMPARE(clipById(state, QStringLiteral("scene")).sceneLighting, drift::SceneLighting::Add);
+    QCOMPARE(clipById(state, QStringLiteral("later")).sceneLighting, drift::SceneLighting::Off);
+    state.undo();
+    QCOMPARE(state.clipsIgnoringLight(0, 0).size(), 2);
+
+    state.setClipSceneLighting(1, 0, QStringLiteral("add"));
+    QCOMPARE(clipById(state, QStringLiteral("model")).sceneLighting, drift::SceneLighting::Add);
+    QCOMPARE(state.clipAt(1, 0).sceneLighting, QStringLiteral("add"));
+    // A flat clip has no such choice.
+    state.setClipSceneLighting(2, 2, QStringLiteral("add"));
+    QCOMPARE(clipById(state, QStringLiteral("flat")).sceneLighting, drift::SceneLighting::Off);
+    QVERIFY(state.clipAt(2, 2).sceneLighting.isEmpty());
+}
+
+void EditorStateTest::environmentClipsAreEditedAsEnvironments()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    setUpUnlitModel(state);
+    const qsizetype depth = state.undoHistory().size();
+    const QString id = state.addEnvironment();
+    QCOMPARE(state.undoHistory().size(), depth + 1);
+    QVERIFY(state.project()->tracks().at(0).isLightLayer());
+    const auto clip = [&]() -> const drift::Clip & { return state.project()->tracks().at(0).clips.at(0); };
+    QCOMPARE(clip().id, id);
+    QCOMPARE(clip().timelineDuration, state.project()->durationUs());
+    QCOMPARE(state.selectedClipData().id, id);
+    const ClipView view = state.clipAt(0, 0);
+    QCOMPARE(view.environment.rig, QStringLiteral("studio"));
+    QVERIFY(view.light.type.isEmpty());
+    const QStringList caps = state.selectedClipData().caps;
+    QVERIFY(caps.contains(QStringLiteral("adj:environment")) && !caps.contains(QStringLiteral("adj:light")));
+    QCOMPARE(state.propertyValueAt(0, 0, QStringLiteral("lightIntensity"), 0.0, -1.0), 1.0);
+    QCOMPARE(state.propertyValueAt(0, 0, QStringLiteral("environmentRotation"), 0.0, -1.0), 0.0);
+
+    QVERIFY(state.setEnvironmentRig(0, 0, QStringLiteral("sunset")));
+    QCOMPARE(state.clipAt(0, 0).environment.rig, QStringLiteral("sunset"));
+    QCOMPARE(state.undoHistory().size(), depth + 2);
+    QVERIFY(!state.setEnvironmentRig(0, 0, QStringLiteral("sunset")));
+    QVERIFY(!state.setEnvironmentRig(0, 0, QStringLiteral("moon")));
+    QVERIFY(!state.setEnvironmentRig(1, 0, QStringLiteral("even"))); // the model
+    QCOMPARE(state.undoHistory().size(), depth + 2);
+    state.undo();
+    QCOMPARE(clip().light.rig, drift::EnvironmentRig::Studio);
+
+    state.setClipKeyframe(0, 0, QStringLiteral("environmentRotation"), 0.0, 0.0);
+    state.setClipKeyframe(0, 0, QStringLiteral("environmentRotation"), 2.0, 90.0);
+    QCOMPARE(state.propertyValueAt(0, 0, QStringLiteral("environmentRotation"), 1.0, -1.0), 45.0);
+    QCOMPARE(state.clipAnimatedProperties(0, 0), QStringList{QStringLiteral("environmentRotation")});
+    QCOMPARE(state.clipAt(0, 0).environment.rotation.points.size(), 2);
+
+    // The model ignores it until told otherwise, in one step.
+    QCOMPARE(state.clipsIgnoringLight(0, 0).size(), 1);
+    state.lightIgnoringClips(0, 0);
+    QVERIFY(state.clipsIgnoringLight(0, 0).isEmpty());
+
+    // Only the topmost one counts, and the covered one says so while it is on.
+    QVERIFY(state.lightWarnings(0, 0, 0.5).isEmpty());
+    state.addEnvironment(0.0, 1.0);
+    QVERIFY(state.lightWarnings(0, 0, 0.5).isEmpty());
+    QCOMPARE(state.lightWarnings(1, 0, 0.5).size(), 1);
+    QVERIFY(state.lightWarnings(1, 0, 1.5).isEmpty());
+
+    // It has no transform to blur, nest or drag, and a copy pasted over it gets a track of its own.
+    state.setClipMotionBlur(0, 0, true, 180.0, QStringLiteral("auto"));
+    QVERIFY(!clip().motionBlur.enabled);
+    PreviewController &preview = *state.preview();
+    QVERIFY(preview.lightBoxes(0).isEmpty());
+    state.selectClip(0, 0);
+    state.copySelection();
+    state.setPlayheadSeconds(0.5);
+    const qsizetype tracks = state.project()->tracks().size();
+    state.pasteAtPlayhead();
+    QCOMPARE(state.project()->tracks().size(), tracks + 1);
+    QVERIFY(state.project()->tracks().at(0).isLightLayer() && drift::isEnvironmentClip(clip()));
+}
+
+void EditorStateTest::environmentsTakeAPanorama()
+{
+    QTemporaryDir dir;
+    const QString path = dir.filePath(QStringLiteral("sky.hdr"));
+    QVERIFY(writeHdr(path, 64, 32, [](float, float) { return QVector3D(1.f, 0.5f, 0.2f); }));
+    const QString text = dir.filePath(QStringLiteral("text.hdr"));
+    {
+        QFile f(text);
+        QVERIFY(f.open(QIODevice::WriteOnly) && f.write("no picture") > 0);
+    }
+
+    AssetLibrary library;
+    AppController state(&library);
+    setUpUnlitModel(state);
+    state.addEnvironment();
+    const auto clip = [&]() -> const drift::Clip & { return state.project()->tracks().at(0).clips.at(0); };
+    const qsizetype depth = state.undoHistory().size();
+    // A file that is none changes nothing and says why.
+    for (const QString &bad : {text, dir.filePath(QStringLiteral("none.hdr"))}) {
+        QVERIFY(!state.setEnvironmentFile(0, 0, QUrl::fromLocalFile(bad)));
+        QCOMPARE(state.lastMessage(), drift::environmentFileProblem(bad));
+    }
+    QVERIFY(!state.setEnvironmentFile(0, 0, QUrl()));
+    QVERIFY(!state.setEnvironmentFile(1, 0, QUrl::fromLocalFile(path))); // the model
+    QCOMPARE(state.undoHistory().size(), depth);
+    QCOMPARE(clip().light.rig, drift::EnvironmentRig::Studio);
+
+    QSignalSpy read(&state, &AppController::environmentFilesChanged);
+    QVERIFY(state.setEnvironmentFile(0, 0, QUrl::fromLocalFile(path)));
+    QCOMPARE(state.undoHistory().size(), depth + 1);
+    QCOMPARE(clip().path, path);
+    QCOMPARE(state.clipAt(0, 0).environment.rig, QStringLiteral("file"));
+    QCOMPARE(state.clipAt(0, 0).environment.fileName, QStringLiteral("sky.hdr"));
+    QTRY_VERIFY(!state.environmentLoading(0, 0));
+    QTRY_VERIFY(!read.isEmpty());
+    QVERIFY(state.lightWarnings(0, 0).isEmpty());
+
+    // A rig takes its place, file and all, and undo brings both back.
+    QVERIFY(state.setEnvironmentRig(0, 0, QStringLiteral("sunset")));
+    QVERIFY(clip().path.isEmpty() && !state.environmentLoading(0, 0));
+    state.undo();
+    QCOMPARE(clip().path, path);
+    QCOMPARE(clip().light.rig, drift::EnvironmentRig::File);
+
+    // Bakes made with the file as it was are stale once it changes, or is gone, which the clip says.
+    const auto baked = [&] { return drift::bakeFingerprint(*state.project(), 0, 30); };
+    const QByteArray before = baked();
+    QCOMPARE(baked(), before);
+    QVERIFY(writeHdr(path, 32, 16, [](float, float) { return QVector3D(0.f, 0.f, 1.f); }));
+    const QByteArray changed = baked();
+    QVERIFY(changed != before);
+    QVERIFY(QFile::remove(path));
+    QVERIFY(baked() != changed);
+    QTRY_COMPARE(state.lightWarnings(0, 0).size(), 1);
+    QVERIFY(state.lightWarnings(0, 0).constFirst().contains(QStringLiteral("missing")));
+}
+
+void EditorStateTest::panoramasTravelWithTheProject()
+{
+    QTemporaryDir dir;
+    const QString path = dir.filePath(QStringLiteral("sky.hdr"));
+    QVERIFY(writeHdr(path, 64, 32, [](float, float) { return QVector3D(1.f, 0.5f, 0.2f); }));
+    const QString bundle = dir.filePath(QStringLiteral("packaged.drift"));
+    AssetLibrary library;
+    {
+        AppController state(&library);
+        setUpUnlitModel(state);
+        state.addEnvironment();
+        QVERIFY(state.setEnvironmentFile(0, 0, QUrl::fromLocalFile(path)));
+        QTRY_VERIFY(!state.environmentLoading(0, 0));
+        QSignalSpy finished(state.projectFile(), &ProjectFileController::packageFinished);
+        state.projectFile()->packageProject(QUrl::fromLocalFile(bundle));
+        QVERIFY(finished.wait(30000));
+        QVERIFY2(finished.first().at(0).toBool(), qPrintable(finished.first().at(1).toString()));
+    }
+    QFile original(path);
+    QVERIFY(original.open(QIODevice::ReadOnly));
+    const QByteArray bytes = original.readAll();
+    original.close();
+    QVERIFY(QFile::remove(path));
+
+    AppController state(&library);
+    state.projectFile()->loadProject(QUrl::fromLocalFile(bundle));
+    QTRY_COMPARE_WITH_TIMEOUT(state.lastMessage(), QStringLiteral("Project loaded"), 30000);
+    const drift::Clip &clip = state.project()->tracks().at(0).clips.at(0);
+    QCOMPARE(clip.light.rig, drift::EnvironmentRig::File);
+    QVERIFY(clip.path != path);
+    QFile opened(clip.path);
+    QVERIFY2(opened.open(QIODevice::ReadOnly), qPrintable(clip.path));
+    QCOMPARE(opened.readAll(), bytes);
+    QTRY_VERIFY(!state.environmentLoading(0, 0));
+    QVERIFY(state.lightWarnings(0, 0).isEmpty());
+}
+
+void EditorStateTest::lightsArePickedAndDraggedInTheViewport()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    setUpUnlitModel(state);
+    PreviewController &preview = *state.preview();
+    const QString left = state.addLight();
+    const QString right = state.addLight(); // track 0, the first is on track 1 now
+    QVERIFY(preview.lightBoxes(0).isEmpty());
+    preview.setViewport3dOpen(true);
+    state.project()->tracks()[0].clips[0].positionX.setStaticValue(800.0);
+    QCOMPARE(preview.lightBoxes(1).size(), 2);
+    QCOMPARE(preview.lightMarkers(1.0).size(), 2);
+
+    const QVector3D leftAt(250, -250, -1000);
+    const QVector3D rightAt(800, -250, -1000);
+    QPointF at = onEditorView(preview, leftAt);
+    QVERIFY(preview.pickLight(at.x(), at.y(), 10.0));
+    QCOMPARE(state.selectedClipData().id, left);
+    at = onEditorView(preview, rightAt);
+    QVERIFY(preview.pickLight(at.x() + 3.0, at.y(), 10.0));
+    QCOMPARE(state.selectedClipData().id, right);
+    QVERIFY(!preview.pickLight(-5000.0, -5000.0, 10.0));
+    QCOMPARE(state.selectedClipData().id, right);
+
+    // Only the selected light shows its target.
+    for (const drift::SceneLightMarker &marker : preview.lightMarkers(1.0)) {
+        QCOMPARE(marker.selected, marker.track == 0);
+        QCOMPARE(marker.hasTarget, marker.track == 0);
+        QCOMPARE(marker.lines.isEmpty(), marker.track != 0);
+    }
+
+    preview.setGizmoTool(QStringLiteral("move"));
+    preview.setGizmoOrientation(QStringLiteral("global"));
+    const QPointF press = onEditorView(preview, rightAt);
+    const QPointF now = onEditorView(preview, rightAt + QVector3D(-150, 0, 0));
+    state.beginPreviewDrag();
+    preview.applyGizmoDrag(lightBoxOf(preview, 0), QStringLiteral("x"), press.x(), press.y(), now.x(), now.y(), {},
+                           1.0, 1);
+    state.commitPreviewDrag();
+    const auto light = [&] { return drift::lightFromClip(clipById(state, right), 0, QSizeF(1000, 1000)); };
+    QVERIFY2((light().position - QVector3D(650, -250, -1000)).length() < 0.5f, qPrintable(QString::number(light().position.x())));
+    // It still aims at its target.
+    QVERIFY((light().target - QVector3D(500, 500, 0)).length() < 0.01f);
+
+    const QPointF aim = onEditorView(preview, {500, 500, 0}) + QPointF(40, -25);
+    state.beginPreviewDrag();
+    preview.moveLightTarget(0, 0, aim.x(), aim.y());
+    state.commitPreviewDrag();
+    QVERIFY(QLineF(onEditorView(preview, light().target), aim).length() < 0.1);
+    QVERIFY((light().position - QVector3D(650, -250, -1000)).length() < 0.5f);
+    state.undo();
+    QVERIFY((light().target - QVector3D(500, 500, 0)).length() < 0.01f);
+
+    // A light has no size, and a point light no direction.
+    preview.setGizmoTool(QStringLiteral("scale"));
+    QVERIFY(!preview.gizmoGeometry(lightBoxOf(preview, 0), 1.0, 1.0, 1).valid);
+    preview.setGizmoTool(QStringLiteral("rotate"));
+    QVERIFY(preview.gizmoGeometry(lightBoxOf(preview, 0), 1.0, 1.0, 1).valid);
+    state.setLightType(0, 0, QStringLiteral("point"));
+    QVERIFY(!preview.gizmoGeometry(lightBoxOf(preview, 0), 1.0, 1.0, 1).valid);
+}
+
+void EditorStateTest::lightsMoveInsideTheirTransformLayer()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    setUpUnlitModel(state);
+    state.addLight();
+    QList<drift::Track> &tracks = state.project()->tracks();
+    drift::insertTransformTrack(tracks, 0, tracks.at(0).id);
+    state.project()->ensureTrackIds();
+    drift::Clip layer = drift::makeTransformClip(0, drift::secondsToUs(4.0));
+    layer.layer3d = true;
+    layer.rotation.setStaticValue(90.0);
+    layer.scaleX.setStaticValue(0.5);
+    layer.scaleY.setStaticValue(0.5);
+    tracks[0].clips.append(layer);
+    QVERIFY(tracks.at(1).isLightLayer());
+    state.selectClip(1, 0);
+
+    PreviewController &preview = *state.preview();
+    preview.setViewport3dOpen(true);
+    const auto world = [&](const QVector3D &p) { return state.layersOverTrack(1, 0).map(p); };
+    const auto light = [&] { return drift::lightFromClip(tracks.at(1).clips.at(0), 0, QSizeF(1000, 1000)); };
+    // A quarter turn and half the size about the canvas centre.
+    QVERIFY2((world({700, 500, 0}) - QVector3D(500, 600, 0)).length() < 0.01f,
+             qPrintable(QStringLiteral("%1 %2").arg(world({700, 500, 0}).x()).arg(world({700, 500, 0}).y())));
+
+    // What the pointer drags follows it in the world, whatever the layer does.
+    const QVector3D start = world(light().position);
+    const QVector3D wanted = start + QVector3D(0, 60, 0);
+    preview.setGizmoTool(QStringLiteral("move"));
+    preview.setGizmoOrientation(QStringLiteral("global"));
+    const QPointF press = onEditorView(preview, start);
+    const QPointF now = onEditorView(preview, wanted);
+    state.beginPreviewDrag();
+    preview.applyGizmoDrag(lightBoxOf(preview, 1), QStringLiteral("y"), press.x(), press.y(), now.x(), now.y(), {},
+                           1.0, 1);
+    state.commitPreviewDrag();
+    QVERIFY2((world(light().position) - wanted).length() < 0.5f,
+             qPrintable(QStringLiteral("%1 %2 %3").arg(world(light().position).x()).arg(world(light().position).y())
+                            .arg(world(light().position).z())));
+
+    const QPointF aim = onEditorView(preview, world(light().target)) + QPointF(30, 20);
+    state.beginPreviewDrag();
+    preview.moveLightTarget(1, 0, aim.x(), aim.y());
+    state.commitPreviewDrag();
+    QVERIFY(QLineF(onEditorView(preview, world(light().target)), aim).length() < 0.1);
+
+    // Aiming at a clip outside the layer lands on the clip.
+    QVERIFY(state.aimLightAt(1, 0, 2, 0));
+    const QVariantList centre = state.clipWorldCentreAt(2, 0, 0.0);
+    QVERIFY((world(light().target) - QVector3D(centre.at(0).toFloat(), centre.at(1).toFloat(), centre.at(2).toFloat())).length()
+            < 0.05f);
+
+    QVERIFY(preview.placeLightAtView(1, 0));
+    QVERIFY((world(light().position) - drift::editorViewEye(preview.currentView())).length() < 1.f);
+}
+
+void EditorStateTest::lightsAimAndPlaceAtView()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    setUpUnlitModel(state);
+    drift::Clip &model = state.project()->tracks()[0].clips[0];
+    model.positionX.setKeyframe(0, 700.0);
+    model.positionY.setKeyframe(0, 300.0);
+    model.positionZ.setKeyframe(0, 200.0);
+    state.addLight();
+    const auto light = [&] { return drift::lightFromClip(state.project()->tracks().at(0).clips.at(0), 0, QSizeF(1000, 1000)); };
+
+    QCOMPARE(state.lightAimTargets().size(), 1);
+    QVERIFY(state.aimLightAt(0, 0, 1, 0));
+    QVERIFY((light().target - QVector3D(700, 300, 200)).length() < 0.01f);
+    QVERIFY((light().position - QVector3D(250, -250, -1000)).length() < 0.01f);
+    // A free light that is aimed keeps its target from then on.
+    state.setLightAimAtTarget(0, 0, false);
+    QVERIFY(state.aimLightAt(0, 0));
+    QVERIFY(state.project()->tracks().at(0).clips.at(0).aimAtTarget);
+    QVERIFY((light().target - QVector3D(500, 500, 0)).length() < 0.01f);
+
+    PreviewController &preview = *state.preview();
+    preview.setViewport3dOpen(true);
+    QVERIFY(preview.placeLightAtView(0, 0));
+    QVERIFY((light().position - drift::editorViewEye(preview.currentView())).length() < 0.5f);
+    QVERIFY((light().target - preview.currentView().target).length() < 0.5f);
+    state.undo();
+    QVERIFY((light().position - QVector3D(250, -250, -1000)).length() < 0.01f);
+
+    // Every preset leaves the light aimed where it was, and the lit side faces it.
+    for (const char *place : {"front", "left", "right", "top", "back", "camera"}) {
+        QVERIFY2(state.placeLight(0, 0, QString::fromLatin1(place)), place);
+        QVERIFY2((light().target - QVector3D(500, 500, 0)).length() < 0.01f, place);
+        QVERIFY2(QVector3D::dotProduct(light().direction, (light().target - light().position).normalized()) > 0.999f, place);
+    }
+    QVERIFY(!state.placeLight(0, 0, QStringLiteral("below")));
+    state.placeLight(0, 0, QStringLiteral("left"));
+    QVERIFY(light().direction.x() > 0.5f);
+    state.placeLight(0, 0, QStringLiteral("back"));
+    QVERIFY(light().direction.z() < -0.99f);
+
+    state.setLightType(0, 0, QStringLiteral("point"));
+    QVERIFY(!state.aimLightAt(0, 0, 1, 0));
+}
+
+void EditorStateTest::cameraFocusesOnAClip()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    setUpUnlitModel(state);
+    state.addCameraClip(0.0, 4.0);
+    QList<drift::Track> &tracks = state.project()->tracks();
+    const int cam = drift::cameraTrackIndex(tracks);
+    QVERIFY(cam >= 0);
+    const auto modelTrack = [&] {
+        for (int t = 0; t < tracks.size(); ++t) {
+            if (!tracks.at(t).clips.isEmpty() && tracks.at(t).clips.at(0).name == QLatin1String("model"))
+                return t;
+        }
+        return -1;
+    };
+    const auto place = [&](double x, double y, double z) {
+        drift::Clip &model = tracks[modelTrack()].clips[0];
+        model.positionX = {};
+        model.positionY = {};
+        model.positionZ = {};
+        model.positionX.setStaticValue(x);
+        model.positionY.setStaticValue(y);
+        model.positionZ.setStaticValue(z);
+    };
+    const auto focus = [&] { return tracks.at(cam).clips.at(0).lens.focusDistance; };
+    const double zoom = drift::defaultClipPerspective(1000);
+
+    // Straight ahead of a camera at rest: the eye is one zoom in front of the canvas.
+    place(500, 500, 300);
+    QCOMPARE(state.lightAimTargets().size(), 1);
+    QVERIFY(state.focusCameraOn(cam, 0, modelTrack(), 0));
+    QVERIFY(qAbs(focus().staticValue() - (zoom + 300)) < 0.01);
+    // Off the axis it is the depth along the view, not the straight-line distance.
+    place(900, 100, 300);
+    QVERIFY(qAbs(*state.cameraFocusDistanceTo(cam, 0, modelTrack(), 0, 0.0) - (zoom + 300)) < 0.01);
+    // Behind the eye there is nothing to focus on, and nothing is written.
+    place(500, 500, -zoom - 100);
+    const int undoBefore = state.undoIndex();
+    QVERIFY(!state.cameraFocusDistanceTo(cam, 0, modelTrack(), 0, 0.0));
+    QVERIFY(!state.focusCameraOn(cam, 0, modelTrack(), 0));
+    QCOMPARE(state.undoIndex(), undoBefore);
+    QVERIFY(qAbs(focus().staticValue() - (zoom + 300)) < 0.01);
+    // A camera does not focus on itself.
+    QVERIFY(!state.cameraFocusDistanceTo(cam, 0, cam, 0, 0.0));
+
+    // A camera turned to look along +x (yaw 90) at eye (0, 500, 0): the depth is the x distance.
+    drift::Clip &camera = tracks[cam].clips[0];
+    camera.positionX.setStaticValue(0.0);
+    camera.positionY.setStaticValue(500.0);
+    camera.positionZ.setStaticValue(0.0);
+    camera.rotationY.setStaticValue(90.0);
+    place(700, 500, 0);
+    QVERIFY(qAbs(*state.cameraFocusDistanceTo(cam, 0, modelTrack(), 0, 0.0) - 700.0) < 0.01);
+    // Under a layer that turns a quarter and halves about the canvas centre, the clip is seen at
+    // (500, 600, 0), as lightsMoveInsideTheirTransformLayer shows.
+    drift::insertTransformTrack(tracks, modelTrack(), tracks.at(modelTrack()).id);
+    state.project()->ensureTrackIds();
+    const int layerTrack = modelTrack() - 1;
+    QVERIFY(tracks.at(layerTrack).isTransformLayer());
+    drift::Clip layer = drift::makeTransformClip(0, drift::secondsToUs(4.0));
+    layer.layer3d = true;
+    layer.rotation.setStaticValue(90.0);
+    layer.scaleX.setStaticValue(0.5);
+    layer.scaleY.setStaticValue(0.5);
+    tracks[layerTrack].clips.append(layer);
+    const int camNow = drift::cameraTrackIndex(tracks);
+    QVERIFY(qAbs(*state.cameraFocusDistanceTo(camNow, 0, modelTrack(), 0, 0.0) - 500.0) < 0.01);
+
+    // With the focus animated, focusing keys it at the playhead, as one undo step.
+    tracks[camNow].clips[0].lens.focusDistance = {};
+    tracks[camNow].clips[0].lens.focusDistance.setKeyframe(0, 100.0);
+    tracks[camNow].clips[0].lens.focusDistance.setKeyframe(drift::secondsToUs(4.0), 200.0);
+    state.setPlayheadSeconds(1.0);
+    const int undoKeyed = state.undoIndex();
+    QVERIFY(state.focusCameraOn(camNow, 0, modelTrack(), 0));
+    QCOMPARE(state.undoIndex(), undoKeyed + 1);
+    const drift::KeyframeTrack<double> keyed = tracks.at(camNow).clips.at(0).lens.focusDistance;
+    QCOMPARE(keyed.keyframes().size(), 3);
+    QVERIFY(qAbs(keyed.evaluateAt(drift::secondsToUs(1.0)) - 500.0) < 0.01);
+    QVERIFY(!keyed.hasStaticValue());
+    state.undo();
+    QCOMPARE(tracks.at(camNow).clips.at(0).lens.focusDistance.keyframes().size(), 2);
+}
+
+void EditorStateTest::cameraFocusPlaneIsDraggedInTheViewport()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    setUpUnlitModel(state);
+    state.addCameraClip(0.0, 4.0);
+    QList<drift::Track> &tracks = state.project()->tracks();
+    const int cam = drift::cameraTrackIndex(tracks);
+    QVERIFY(cam >= 0);
+    PreviewController &preview = *state.preview();
+    preview.setViewport3dOpen(true);
+    state.selectClip(cam, 0);
+    const auto focus = [&] { return tracks.at(cam).clips.at(0).lens.focusDistance; };
+    const double zoom = drift::defaultClipPerspective(1000);
+    // A camera at rest: the eye one zoom in front of the canvas centre, looking along +z.
+    const auto handleAt = [&](double s) { return QVector3D(500.f, 500.f, float(s - zoom)); };
+
+    // Only with depth of field on.
+    QVERIFY(!preview.cameraFocusPlane(1.0).valid);
+    state.setCameraDepthOfField(cam, 0, true);
+    drift::CameraFocusPlane plane = preview.cameraFocusPlane(1.0);
+    QVERIFY(plane.valid);
+    QCOMPARE(plane.track, cam);
+    QCOMPARE(plane.distance, zoom);
+    QCOMPARE(plane.lines.size(), 4);
+    QVERIFY(plane.hasHandle);
+    QVERIFY(QLineF(plane.handle, onEditorView(preview, handleAt(zoom))).length() < 0.01);
+    QVERIFY(QLineF(preview.cameraFocusPlane(2.0).handle, plane.handle * 2.0).length() < 0.01);
+    // With the camera's gizmo: the camera selected, enabled, on a visible track.
+    state.selectClip(cam == 0 ? 1 : 0, 0);
+    QVERIFY(!preview.cameraFocusPlane(1.0).valid);
+    state.selectClip(cam, 0);
+    state.setClipEnabled(cam, 0, false);
+    QVERIFY(!preview.cameraFocusPlane(1.0).valid);
+    state.undo();
+    state.setTrackHidden(cam, true);
+    QVERIFY(!preview.cameraFocusPlane(1.0).valid);
+    state.undo();
+    state.selectClip(cam, 0);
+    QVERIFY(preview.cameraFocusPlane(1.0).valid);
+
+    // A drag of several moves writes the plain value and is one undo step.
+    const QPointF press = onEditorView(preview, handleAt(zoom));
+    const int undoBefore = state.undoIndex();
+    state.beginPreviewDrag();
+    preview.dragCameraFocus(cam, 0, zoom, press.x(), press.y(), press.x() + 3.0, press.y());
+    const QPointF now = onEditorView(preview, handleAt(zoom + 40.0));
+    preview.dragCameraFocus(cam, 0, zoom, press.x(), press.y(), now.x(), now.y());
+    state.commitPreviewDrag();
+    QCOMPARE(state.undoIndex(), undoBefore + 1);
+    QVERIFY(!focus().isAnimated());
+    QVERIFY2(qAbs(focus().staticValue() - (zoom + 40.0)) < 1.0, qPrintable(QString::number(focus().staticValue())));
+    QVERIFY(qAbs(preview.cameraFocusPlane(1.0).distance - focus().staticValue()) < 1e-9);
+    state.undo();
+    QVERIFY(!focus().hasStaticValue());
+
+    // Cancelled, it leaves nothing behind.
+    state.beginPreviewDrag();
+    preview.dragCameraFocus(cam, 0, zoom, press.x(), press.y(), now.x(), now.y());
+    state.cancelPreviewDrag();
+    QVERIFY(!focus().hasStaticValue());
+    QCOMPARE(state.undoIndex(), undoBefore);
+
+    // Dragged far toward the eye it stops at the minimum.
+    const QPointF eyeward = press + (onEditorView(preview, handleAt(zoom - 100.0)) - press) * 50.0;
+    state.beginPreviewDrag();
+    preview.dragCameraFocus(cam, 0, zoom, press.x(), press.y(), eyeward.x(), eyeward.y());
+    state.commitPreviewDrag();
+    QCOMPARE(focus().staticValue(), drift::kMinLensFocusDistance);
+    state.undo();
+
+    // Where the focus animates, the drag keys it at the playhead.
+    tracks[cam].clips[0].lens.focusDistance = {};
+    tracks[cam].clips[0].lens.focusDistance.setKeyframe(0, zoom);
+    tracks[cam].clips[0].lens.focusDistance.setKeyframe(drift::secondsToUs(4.0), zoom + 400.0);
+    state.setPlayheadSeconds(1.0);
+    plane = preview.cameraFocusPlane(1.0);
+    QVERIFY(qAbs(plane.distance - (zoom + 100.0)) < 1e-6);
+    const QPointF keyPress = onEditorView(preview, handleAt(plane.distance));
+    const QPointF keyNow = onEditorView(preview, handleAt(plane.distance + 30.0));
+    const int undoKeyed = state.undoIndex();
+    state.beginPreviewDrag();
+    preview.dragCameraFocus(cam, 0, plane.distance, keyPress.x(), keyPress.y(), keyNow.x(), keyNow.y());
+    state.commitPreviewDrag();
+    QCOMPARE(state.undoIndex(), undoKeyed + 1);
+    QCOMPARE(focus().keyframes().size(), 3);
+    QVERIFY(!focus().hasStaticValue());
+    QVERIFY2(qAbs(focus().evaluateAt(drift::secondsToUs(1.0)) - (zoom + 130.0)) < 1.0,
+             qPrintable(QString::number(focus().evaluateAt(drift::secondsToUs(1.0)))));
+    state.undo();
+    QCOMPARE(focus().keyframes().size(), 2);
+
+    // Looking through the camera the axis points at the viewer: the drag stays finite, and up is away.
+    state.setPlayheadSeconds(0.0);
+    preview.toggleLookThrough();
+    plane = preview.cameraFocusPlane(1.0);
+    QVERIFY(plane.valid && plane.hasHandle);
+    QVERIFY(QLineF(plane.handle, QPointF(500, 500)).length() < 0.01);
+    state.beginPreviewDrag();
+    preview.dragCameraFocus(cam, 0, zoom, 500, 500, 500, 450);
+    state.commitPreviewDrag();
+    // At the zoom one world px across is one px on screen, and the floor is a quarter of that.
+    const double through = focus().evaluateAt(0);
+    QVERIFY2(qAbs(through - (zoom + 200.0)) < 0.5, qPrintable(QString::number(through)));
+}
+
+void EditorStateTest::cameraLensIsEditedAndUndone()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    setUpUnlitModel(state);
+    state.addCameraClip(0.0, 4.0);
+    const int cam = drift::cameraTrackIndex(state.project()->tracks());
+    const auto lens = [&] { return state.project()->tracks().at(cam).clips.at(0).lens; };
+
+    state.setCameraDepthOfField(cam, 0, true);
+    QVERIFY(lens().depthOfField);
+    QVERIFY(state.clipAt(cam, 0).lens.depthOfField);
+    QVERIFY(!state.cameraSharpRangeText(cam, 0).isEmpty());
+    state.setCameraFog(cam, 0, true);
+    state.setCameraFogColor(cam, 0, QStringLiteral("#102030"));
+    QCOMPARE(lens().fogColor, QColor(0x10, 0x20, 0x30));
+    QCOMPARE(state.clipAt(cam, 0).lens.fogColor, QStringLiteral("#102030"));
+    state.undo();
+    QCOMPARE(lens().fogColor, drift::kDefaultFogColor);
+    state.undo();
+    QVERIFY(!lens().fog);
+    state.undo();
+    QVERIFY(!lens().depthOfField);
+    QVERIFY(state.cameraSharpRangeText(cam, 0).isEmpty());
+
+    // The keyframe props: rows, base values, keys through the generic writer.
+    QStringList rows;
+    for (const drift::KeyframePropEntry &entry : state.keyframes()->animatableProperties(cam, 0))
+        rows << entry.prop;
+    for (const char *prop : {"focusDistance", "fStop", "fogStart", "fogDensity"})
+        QVERIFY2(rows.contains(QLatin1String(prop)), prop);
+    QCOMPARE(state.propertyValueAt(cam, 0, QStringLiteral("fStop"), 0.0, 0.0), 2.8);
+    QCOMPARE(state.propertyValueAt(cam, 0, QStringLiteral("focusDistance"), 0.0, 0.0),
+             drift::defaultClipPerspective(1000));
+    QCOMPARE(state.propertyValueAt(cam, 0, QStringLiteral("fogDensity"), 0.0, 0.0), 1.0);
+    state.setClipKeyframe(cam, 0, QStringLiteral("fStop"), 1.0, 5.6);
+    QCOMPARE(lens().fStop.keyframes().size(), 1);
+    QVERIFY(state.clipAnimatedProperties(cam, 0).contains(QStringLiteral("fStop")));
+
+    // A forced key outside the clip is refused with nothing written.
+    const drift::CameraLens before = lens();
+    const Expected<bool> outside =
+        state.setCameraLens(cam, 0, {.fogStart = 900.0}, 9.0, true, QStringLiteral("Lens"));
+    QVERIFY(!outside);
+    QVERIFY(lens() == before);
+    // Values are clamped to their ranges on the way in.
+    QVERIFY(state.setCameraLens(cam, 0, {.fogDensity = 50.0}, 0.0, false, QStringLiteral("Lens")).value_or(false));
+    QCOMPARE(lens().fogDensity.staticValue(), drift::kMaxFogDensity);
+    // Nothing to change is no undo step.
+    const int undoBefore = state.undoIndex();
+    QVERIFY(!state.setCameraLens(cam, 0, {.fogDensity = 10.0}, 0.0, false, QStringLiteral("Lens")).value_or(true));
+    QCOMPARE(state.undoIndex(), undoBefore);
+    QVERIFY(!state.setCameraLens(cam == 0 ? 1 : 0, 0, {.fog = true}, 0.0, false, QStringLiteral("Lens")));
+
+    // Splitting the camera keeps its lens keys on both halves.
+    drift::Clip &camera = state.project()->tracks()[cam].clips[0];
+    camera.lens.focusDistance.setKeyframe(0, 1000.0);
+    camera.lens.focusDistance.setKeyframe(drift::secondsToUs(4.0), 3000.0);
+    state.selectClip(cam, 0);
+    state.setPlayheadSeconds(2.0);
+    state.splitAtPlayhead();
+    QCOMPARE(state.project()->tracks().at(cam).clips.size(), 2);
+    QCOMPARE(state.project()->tracks().at(cam).clips.at(1).lens.focusDistance.evaluateAt(0), 2000.0);
+    QCOMPARE(state.project()->tracks().at(cam).clips.at(0).lens.fStop.keyframes().size(), 1);
+}
+
+void EditorStateTest::lightsOverTheLimitWarn()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    setUpUnlitModel(state);
+    for (int i = 0; i <= drift::kMaxSceneLights; ++i)
+        state.addLight(0.0, i == 0 ? 2.0 : 4.0);
+    // The first one added is the lowest, and the ninth.
+    const int lowest = drift::kMaxSceneLights;
+    QCOMPARE(state.lightWarnings(lowest, 0).size(), 1);
+    QVERIFY(state.lightWarnings(0, 0).isEmpty());
+    QVERIFY(state.lightWarnings(lowest, 0, 3.0).isEmpty());
+
+    Outliner3dModel *outliner = state.preview()->outliner();
+    int rows = 0;
+    int warned = 0;
+    for (int i = 0; i < outliner->rowCount(); ++i) {
+        const QModelIndex row = outliner->index(i);
+        if (outliner->data(row, Outliner3dModel::GroupRole).toInt() != Outliner3dModel::Lights)
+            continue;
+        ++rows;
+        if (!outliner->data(row, Outliner3dModel::WarningRole).toString().isEmpty()) {
+            ++warned;
+            QVERIFY(outliner->data(row, Outliner3dModel::TrackRole).toInt() >= drift::kMaxSceneShadows);
+        }
+    }
+    QCOMPARE(rows, drift::kMaxSceneLights + 1);
+    // The ones with no light, and the ones below the shadow limit that have no shadow.
+    QCOMPARE(warned, drift::kMaxSceneLights + 1 - drift::kMaxSceneShadows);
+
+    // Hiding one above makes room for the light, though not for its shadow.
+    state.setTrackHidden(0, true);
+    QVERIFY(!state.lightWarnings(lowest, 0).join(QLatin1Char(' ')).contains(QStringLiteral("shine at the same time")));
+}
+
+void EditorStateTest::lightShadowSettingsAreOneUndoStepEach()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    setUpUnlitModel(state);
+    state.addLight();
+    const auto light = [&] { return state.project()->tracks().at(0).clips.at(0).light; };
+    QVERIFY(light().castsShadow);
+    QVERIFY(state.clipAt(0, 0).light.castsShadow);
+    QCOMPARE(state.clipAt(0, 0).light.shadowArea, 0.0);
+
+    const qsizetype depth = state.undoHistory().size();
+    state.setLightCastsShadow(0, 0, false);
+    QVERIFY(!light().castsShadow);
+    QVERIFY(!state.clipAt(0, 0).light.castsShadow);
+    QCOMPARE(state.undoHistory().size(), depth + 1);
+    state.setLightCastsShadow(0, 0, false);
+    QCOMPARE(state.undoHistory().size(), depth + 1);
+
+    state.setLightShadowArea(0, 0, 640.0);
+    QCOMPARE(light().shadowArea, 640.0);
+    QCOMPARE(state.clipAt(0, 0).light.shadowArea, 640.0);
+    QCOMPARE(state.undoHistory().size(), depth + 2);
+    state.setLightShadowArea(0, 0, 640.0);
+    QCOMPARE(state.undoHistory().size(), depth + 2);
+    state.setLightShadowArea(0, 0, -5.0);
+    QCOMPARE(light().shadowArea, 0.0);
+    QCOMPARE(state.undoHistory().size(), depth + 3);
+
+    // A slider drag shows at once and is one undo step.
+    state.beginPreviewDrag(QStringLiteral("Shadow area"));
+    state.previewSetLightShadowArea(0, 0, 300.0);
+    state.previewSetLightShadowArea(0, 0, 500.0);
+    QCOMPARE(light().shadowArea, 500.0);
+    state.commitPreviewDrag();
+    QCOMPARE(state.undoHistory().size(), depth + 4);
+    QCOMPARE(state.clipAt(0, 0).light.shadowArea, 500.0);
+
+    state.undo();
+    QCOMPARE(light().shadowArea, 0.0);
+    state.undo();
+    QCOMPARE(light().shadowArea, 640.0);
+    state.undo();
+    QCOMPARE(light().shadowArea, 0.0);
+    state.undo();
+    QVERIFY(light().castsShadow);
+
+    // Only a light has these settings.
+    state.setLightCastsShadow(1, 0, false);
+    QVERIFY(state.project()->tracks().at(1).clips.at(0).castShadow);
+}
+
+void EditorStateTest::clipCastShadowSwitch()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    setUpUnlitModel(state);
+    state.project()->tracks()[0].clips[0].model3d.path = QStringLiteral("cube.glb");
+    drift::Clip scene = boxShape(QStringLiteral("scene"), QRectF(0, 0, 100, 100));
+    scene.type = drift::ClipType::Procedural;
+    scene.sceneLighting = drift::SceneLighting::Add;
+    drift::Clip splat = scene;
+    splat.id = QStringLiteral("splat");
+    splat.type = drift::ClipType::Model3d;
+    splat.model3d.path = QStringLiteral("scan.ply");
+    drift::Clip flat = boxShape(QStringLiteral("flat"), QRectF(0, 0, 10, 10));
+    state.project()->tracks()[0].clips.append({scene, splat, flat});
+    state.project()->ensureTrackIds();
+
+    QVERIFY(state.clipAt(0, 0).castShadow);
+    QVERIFY(!state.clipAt(0, 0).model3d.isSplat);
+    QVERIFY(state.clipAt(0, 2).model3d.isSplat);
+    QVERIFY(clipById(state, QStringLiteral("model")).castShadow);
+
+    const qsizetype depth = state.undoHistory().size();
+    state.setClipCastShadow(0, 0, false);
+    QVERIFY(!clipById(state, QStringLiteral("model")).castShadow);
+    QVERIFY(!state.clipAt(0, 0).castShadow);
+    QCOMPARE(state.undoHistory().size(), depth + 1);
+    state.setClipCastShadow(0, 0, false);
+    QCOMPARE(state.undoHistory().size(), depth + 1);
+
+    state.setClipCastShadow(0, 1, false);
+    QVERIFY(!clipById(state, QStringLiteral("scene")).castShadow);
+    QCOMPARE(state.undoHistory().size(), depth + 2);
+
+    // A splat only receives, and a flat clip has no such choice.
+    state.setClipCastShadow(0, 2, false);
+    QVERIFY(clipById(state, QStringLiteral("splat")).castShadow);
+    state.setClipCastShadow(0, 3, false);
+    QVERIFY(clipById(state, QStringLiteral("flat")).castShadow);
+    QCOMPARE(state.undoHistory().size(), depth + 2);
+    QVERIFY(state.clipAt(0, 3).sceneLighting.isEmpty());
+
+    state.undo();
+    QVERIFY(clipById(state, QStringLiteral("scene")).castShadow);
+    state.undo();
+    QVERIFY(clipById(state, QStringLiteral("model")).castShadow);
+}
+
+void EditorStateTest::clipSceneToneMapAndExposure()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    setUpUnlitModel(state);
+    drift::Clip scene = boxShape(QStringLiteral("scene"), QRectF(0, 0, 100, 100));
+    scene.type = drift::ClipType::Procedural;
+    scene.sceneLighting = drift::SceneLighting::Add;
+    drift::Clip splat = scene;
+    splat.id = QStringLiteral("splat");
+    splat.type = drift::ClipType::Model3d;
+    splat.model3d.path = QStringLiteral("scan.ply");
+    drift::Clip flat = boxShape(QStringLiteral("flat"), QRectF(0, 0, 10, 10));
+    state.project()->tracks()[0].clips.append({scene, splat, flat});
+    state.project()->ensureTrackIds();
+    const auto model = [&]() -> const drift::Clip & { return clipById(state, QStringLiteral("model")); };
+
+    QCOMPARE(state.clipAt(0, 0).sceneToneMap, QStringLiteral("none"));
+    QCOMPARE(state.clipAt(0, 0).sceneExposure, 1.0);
+    QCOMPARE(state.clipAt(0, 2).sceneToneMap, QStringLiteral("none"));
+    // A 3D scene tones its own light, and a flat clip has none to tone.
+    QVERIFY(state.clipAt(0, 1).sceneToneMap.isEmpty());
+    QVERIFY(state.clipAt(0, 3).sceneToneMap.isEmpty());
+
+    const qsizetype depth = state.undoHistory().size();
+    state.setClipSceneToneMap(0, 0, QStringLiteral("agx"));
+    QCOMPARE(model().sceneToneMap, drift::SceneToneMap::Agx);
+    QCOMPARE(state.clipAt(0, 0).sceneToneMap, QStringLiteral("agx"));
+    QCOMPARE(state.undoHistory().size(), depth + 1);
+    state.setClipSceneToneMap(0, 0, QStringLiteral("agx"));
+    QCOMPARE(state.undoHistory().size(), depth + 1);
+    state.setClipSceneToneMap(0, 2, QStringLiteral("aces"));
+    QCOMPARE(clipById(state, QStringLiteral("splat")).sceneToneMap, drift::SceneToneMap::Aces);
+    QCOMPARE(state.undoHistory().size(), depth + 2);
+
+    state.setClipSceneExposure(0, 0, 2.0);
+    QCOMPARE(model().sceneExposure, 2.0);
+    QCOMPARE(state.clipAt(0, 0).sceneExposure, 2.0);
+    QCOMPARE(state.undoHistory().size(), depth + 3);
+    state.setClipSceneExposure(0, 0, 99.0);
+    QCOMPARE(model().sceneExposure, drift::kMaxSceneExposure);
+    QCOMPARE(state.undoHistory().size(), depth + 4);
+
+    // A slider drag shows at once and is one undo step.
+    state.beginPreviewDrag(QStringLiteral("Exposure"));
+    state.previewSetClipSceneExposure(0, 0, 3.0);
+    state.previewSetClipSceneExposure(0, 0, 0.5);
+    QCOMPARE(model().sceneExposure, 0.5);
+    state.commitPreviewDrag();
+    QCOMPARE(state.undoHistory().size(), depth + 5);
+    QCOMPARE(state.clipAt(0, 0).sceneExposure, 0.5);
+
+    // Refused where they would not act.
+    for (const int index : {1, 3}) {
+        state.setClipSceneToneMap(0, index, QStringLiteral("aces"));
+        state.setClipSceneExposure(0, index, 4.0);
+        state.previewSetClipSceneExposure(0, index, 4.0);
+        const drift::Clip &clip = state.project()->tracks().at(0).clips.at(index);
+        QCOMPARE(clip.sceneToneMap, drift::SceneToneMap::None);
+        QCOMPARE(clip.sceneExposure, 1.0);
+    }
+    QCOMPARE(state.undoHistory().size(), depth + 5);
+
+    state.undo();
+    QCOMPARE(model().sceneExposure, drift::kMaxSceneExposure);
+    state.undo();
+    QCOMPARE(model().sceneExposure, 2.0);
+    state.undo();
+    QCOMPARE(model().sceneExposure, 1.0);
+    state.undo();
+    QCOMPARE(clipById(state, QStringLiteral("splat")).sceneToneMap, drift::SceneToneMap::None);
+    state.undo();
+    QCOMPARE(model().sceneToneMap, drift::SceneToneMap::None);
+}
+
+namespace {
+
+// The renderer's warnings are process-wide: leave them as they were found.
+struct SceneWarningsGuard
+{
+    ~SceneWarningsGuard()
+    {
+        drift::ProceduralDiagnostics &d = drift::ProceduralDiagnostics::shared();
+        d.setSceneShadowsWarning({});
+        d.setShader(drift::ProceduralDiagnostics::kEngineShaders, "model:sceneLights", {true, {}});
+        if (!hash.isEmpty())
+            d.setShader(hash.toStdString(), "flat:sceneLights", {true, {}});
+    }
+    QString hash;
+};
+
+} // namespace
+
+void EditorStateTest::lightWarningsExplainMissingShadows()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    setUpUnlitModel(state);
+    drift::ProceduralDiagnostics &diagnostics = drift::ProceduralDiagnostics::shared();
+    SceneWarningsGuard guard;
+
+    state.addLight();
+    QVERIFY(state.lightWarnings(0, 0).isEmpty());
+
+    // The atlas could not be made: a light that wants a shadow says so, one that does not stays quiet.
+    diagnostics.setSceneShadowsWarning("this GPU has no room for the shadows of the scene lights");
+    const QStringList atlas = state.lightWarnings(0, 0);
+    QCOMPARE(atlas.size(), 1);
+    QVERIFY2(!atlas.first().contains(QStringLiteral("GPU has no room")), "no engine text in the UI");
+    state.setLightCastsShadow(0, 0, false);
+    QVERIFY(state.lightWarnings(0, 0).isEmpty());
+    state.setLightCastsShadow(0, 0, true);
+    state.setLightType(0, 0, QStringLiteral("point"));
+    QVERIFY(state.lightWarnings(0, 0).isEmpty());
+    state.setLightType(0, 0, QStringLiteral("directional"));
+    QCOMPARE(state.lightWarnings(0, 0).size(), 1);
+    diagnostics.setSceneShadowsWarning({});
+    QVERIFY(state.lightWarnings(0, 0).isEmpty());
+
+    // More lights with a shadow than the device has places for: the one added first is the lowest.
+    for (int i = 0; i < drift::kMaxSceneShadows; ++i)
+        state.addLight();
+    const int last = drift::kMaxSceneShadows;
+    for (int i = 0; i < last; ++i)
+        QVERIFY2(state.lightWarnings(i, 0).isEmpty(), qPrintable(QString::number(i)));
+    const QStringList over = state.lightWarnings(last, 0);
+    QCOMPARE(over.size(), 1);
+    QVERIFY(over.first().contains(QString::number(drift::kMaxSceneShadows)));
+    // Without the switch, or as a point light, it wants none and has nothing to report.
+    state.setLightCastsShadow(last, 0, false);
+    QVERIFY(state.lightWarnings(last, 0).isEmpty());
+    state.setLightCastsShadow(last, 0, true);
+    state.setLightType(last, 0, QStringLiteral("point"));
+    QVERIFY(state.lightWarnings(last, 0).isEmpty());
+}
+
+void EditorStateTest::lightWarningsExplainShadersWithoutLights()
+{
+    QStandardPaths::setTestModeEnabled(true);
+    const auto restore = qScopeGuard([] { QStandardPaths::setTestModeEnabled(false); });
+    AssetLibrary library;
+    AppController state(&library);
+    ProceduralEditorController editor(&state);
+    setUpUnlitModel(state);
+    state.project()->tracks()[0].clips[0].model3d.path = QStringLiteral("cube.glb");
+    const QString scenePackage = editor.createNew(QStringLiteral("light_warn_scene"));
+    QVERIFY(!scenePackage.isEmpty());
+    state.addProceduralClip(scenePackage, -1, 0.0, {});
+    state.project()->tracks()[0].clips[0].sceneLighting = drift::SceneLighting::Off;
+    const QString hash = proceduralForId(scenePackage, state.project()->id()).sourceHash;
+    QVERIFY(!hash.isEmpty());
+    drift::ProceduralDiagnostics &diagnostics = drift::ProceduralDiagnostics::shared();
+    SceneWarningsGuard guard{hash};
+    state.addLight();
+    const auto at = [&](const QString &id) {
+        for (int t = 0; t < state.project()->tracks().size(); ++t) {
+            for (int c = 0; c < state.project()->tracks().at(t).clips.size(); ++c) {
+                if (state.project()->tracks().at(t).clips.at(c).id == id)
+                    return qMakePair(t, c);
+            }
+        }
+        return qMakePair(-1, -1);
+    };
+    const auto warnings = [&] { return state.lightWarnings(0, 0); };
+    QVERIFY(warnings().isEmpty());
+
+    // The engine's own programs (models, 3D text, splats): only a clip that takes the light is affected.
+    diagnostics.setSceneLightsWarning(drift::ProceduralDiagnostics::kEngineShaders, "model", "0:1: error");
+    QVERIFY(warnings().isEmpty());
+    const auto model = at(QStringLiteral("model"));
+    state.setClipSceneLighting(model.first, model.second, QStringLiteral("add"));
+    QCOMPARE(warnings().size(), 1);
+    QVERIFY2(!warnings().first().contains(QStringLiteral("0:1: error")), "no driver log in the UI");
+    state.setClipSceneLighting(model.first, model.second, QStringLiteral("off"));
+    QVERIFY(warnings().isEmpty());
+
+    // A 3D scene whose own shader failed with them is named.
+    diagnostics.setShader(drift::ProceduralDiagnostics::kEngineShaders, "model:sceneLights", {true, {}});
+    QVERIFY(warnings().isEmpty());
+    QPair<int, int> scene{-1, -1};
+    for (int t = 0; t < state.project()->tracks().size(); ++t) {
+        for (int c = 0; c < state.project()->tracks().at(t).clips.size(); ++c) {
+            if (state.project()->tracks().at(t).clips.at(c).type == drift::ClipType::Procedural)
+                scene = {t, c};
+        }
+    }
+    QVERIFY(scene.first >= 0);
+    QCOMPARE(state.project()->tracks().at(scene.first).clips.at(scene.second).sceneLighting, drift::SceneLighting::Off);
+    diagnostics.setSceneLightsWarning(hash.toStdString(), "flat", "0:2: error");
+    QVERIFY(warnings().isEmpty());
+    state.setClipSceneLighting(scene.first, scene.second, QStringLiteral("add"));
+    const QStringList named = warnings();
+    QCOMPARE(named.size(), 1);
+    QVERIFY(!named.first().contains(QStringLiteral("0:2: error")));
+    // Another scene's failure is not this one's.
+    diagnostics.setShader(hash.toStdString(), "flat:sceneLights", {true, {}});
+    diagnostics.setSceneLightsWarning("another-package", "flat", "0:2: error");
+    QVERIFY(warnings().isEmpty());
+    diagnostics.setShader("another-package", "flat:sceneLights", {true, {}});
+
+    // A light that gives no light has nothing more to say about its shaders.
+    diagnostics.setSceneLightsWarning(drift::ProceduralDiagnostics::kEngineShaders, "model", "0:1: error");
+    QCOMPARE(warnings().size(), 1);
+    // An environment does not reach those clips either.
+    state.addEnvironment();
+    QCOMPARE(warnings().size(), 1);
+    state.project()->tracks().removeFirst();
+    for (int i = 0; i < drift::kMaxSceneLights; ++i)
+        state.addLight();
+    QCOMPARE(state.lightWarnings(drift::kMaxSceneLights, 0).size(), 1);
+    QVERIFY(state.lightWarnings(drift::kMaxSceneLights, 0).first().contains(QString::number(drift::kMaxSceneLights)));
+}
+
+void EditorStateTest::lightWarningsFollowTheRenderer()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    setUpUnlitModel(state);
+    drift::ProceduralDiagnostics &diagnostics = drift::ProceduralDiagnostics::shared();
+    SceneWarningsGuard guard;
+    state.addLight();
+    Outliner3dModel *outliner = state.preview()->outliner();
+    const auto marked = [&] {
+        for (int i = 0; i < outliner->rowCount(); ++i) {
+            const QModelIndex row = outliner->index(i);
+            if (outliner->data(row, Outliner3dModel::GroupRole).toInt() == Outliner3dModel::Lights)
+                return !outliner->data(row, Outliner3dModel::WarningRole).toString().isEmpty();
+        }
+        return false;
+    };
+    QVERIFY(!marked());
+
+    // The renderer writes this on its own thread; the controller hears of it on the GUI thread.
+    QSignalSpy changed(&state, &AppController::lightWarningsChanged);
+    const quint32 revision = state.lightWarningsRevision();
+    std::thread([&] { diagnostics.setSceneShadowsWarning("no room"); }).join();
+    QVERIFY(changed.wait(2000));
+    QCOMPARE(state.lightWarningsRevision(), revision + 1);
+    QVERIFY(marked());
+
+    // The same text again, or a burst of changes, is one refresh at most.
+    changed.clear();
+    std::thread([&] {
+        diagnostics.setSceneShadowsWarning("no room");
+        diagnostics.setSceneShadowsWarning("no room either");
+        diagnostics.setSceneShadowsWarning({});
+    }).join();
+    QVERIFY(changed.wait(2000));
+    QCOMPARE(changed.size(), 1);
+    QVERIFY(!marked());
+}
+
+void EditorStateTest::lightShadowHintNamesClipsStackedByTrack()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    setUpUnlitModel(state);
+    drift::Clip second = state.project()->tracks()[0].clips[0];
+    second.id = QStringLiteral("second");
+    state.project()->tracks()[0].clips[0].model3d.path = QStringLiteral("cube.glb");
+    second.model3d.path = QStringLiteral("cube.glb");
+    state.project()->tracks()[0].clips.append(second);
+    state.project()->ensureTrackIds();
+    state.setClipSceneLighting(0, 0, QStringLiteral("add"));
+    state.setClipSceneLighting(0, 1, QStringLiteral("add"));
+    state.addLight();
+
+    // Both clips cast and are stacked by track.
+    const QString hint = state.lightShadowHint(0, 0);
+    QVERIFY(!hint.isEmpty());
+    QVERIFY(hint.contains(QStringLiteral("Occlude by depth")));
+    QVERIFY(hint.contains(QStringLiteral("2")));
+
+    state.setClipCastShadow(1, 1, false);
+    QVERIFY(state.lightShadowHint(0, 0).contains(QLatin1Char('1')));
+    state.setClipCastShadow(1, 0, false);
+    QVERIFY(state.lightShadowHint(0, 0).isEmpty());
+    state.setClipCastShadow(1, 0, true);
+    state.setClipCastShadow(1, 1, true);
+
+    // Sorted by depth, or with nothing to fall on, there is nothing to say.
+    state.project()->tracks()[1].clips[0].depthOcclude = true;
+    state.project()->tracks()[1].clips[1].depthOcclude = true;
+    QVERIFY(state.lightShadowHint(0, 0).isEmpty());
+    state.project()->tracks()[1].clips[0].depthOcclude = false;
+    state.project()->tracks()[1].clips[1].depthOcclude = false;
+    QVERIFY(!state.lightShadowHint(0, 0).isEmpty());
+    state.setClipSceneLighting(1, 1, QStringLiteral("off"));
+    QVERIFY(state.lightShadowHint(0, 0).isEmpty());
+    state.setClipSceneLighting(1, 1, QStringLiteral("add"));
+    state.setLightCastsShadow(0, 0, false);
+    QVERIFY(state.lightShadowHint(0, 0).isEmpty());
+    state.setLightCastsShadow(0, 0, true);
+    state.setLightType(0, 0, QStringLiteral("point"));
+    QVERIFY(state.lightShadowHint(0, 0).isEmpty());
+}
+
+void EditorStateTest::pasteAttributesCopiesSceneLighting()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    setUpUnlitModel(state);
+    QList<drift::Clip> &clips = state.project()->tracks()[0].clips;
+    clips[0].sceneLighting = drift::SceneLighting::Add;
+    clips[0].castShadow = false;
+    drift::Clip scene = boxShape(QStringLiteral("scene"), QRectF(0, 0, 100, 100));
+    scene.type = drift::ClipType::Procedural;
+    scene.timelineStart = drift::secondsToUs(5.0);
+    drift::Clip flat = boxShape(QStringLiteral("flat"), QRectF(0, 0, 100, 100));
+    flat.timelineStart = drift::secondsToUs(12.0);
+    clips.append({scene, flat});
+
+    state.selectClip(0, 0);
+    state.copySelection();
+    state.selectClip(0, 1);
+    state.addToSelection(0, 2);
+    PasteAttributeOptions options;
+    options.transform = true;
+    state.pasteAttributes(options);
+    QCOMPARE(clipById(state, QStringLiteral("scene")).sceneLighting, drift::SceneLighting::Add);
+    QVERIFY(!clipById(state, QStringLiteral("scene")).castShadow);
+    QCOMPARE(clipById(state, QStringLiteral("flat")).sceneLighting, drift::SceneLighting::Off);
+}
+
 void EditorStateTest::bakeFingerprintTracksTransitionsByWindow()
 {
     drift::Project project;
     project.setResolution(1280, 720);
     project.setFps(30);
     project.tracks().clear();
-    drift::Track track{.type = drift::TrackType::Shape};
+    drift::Track track{.id = {}, .type = drift::TrackType::Shape, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
     track.id = QStringLiteral("t1");
     drift::Clip a = boxShape(QStringLiteral("a"), QRectF(0, 0, 100, 100)); // 0 s – 5 s
     drift::Clip b = boxShape(QStringLiteral("b"), QRectF(0, 0, 100, 100));
@@ -19872,7 +22722,7 @@ void EditorStateTest::bakeFingerprintTracksRangeEdits()
     project.setFps(30);
     project.tracks().clear();
     for (const QString &id : {QStringLiteral("t1"), QStringLiteral("t2")}) {
-        drift::Track track{.type = drift::TrackType::Shape};
+        drift::Track track{.id = {}, .type = drift::TrackType::Shape, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
         track.id = id;
         project.tracks().append(track);
     }
@@ -19933,7 +22783,7 @@ void EditorStateTest::unsafeProjectIdStaysInItsFolders()
     AssetLibrary library;
     TestController state(&library);
     drift::Project &project = *state.project();
-    drift::Track track{.type = drift::TrackType::Shape};
+    drift::Track track{.id = {}, .type = drift::TrackType::Shape, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
     track.id = QStringLiteral("s1");
     track.clips.append(boxShape(QStringLiteral("in"), QRectF(0, 0, 100, 100)));
     project.tracks().append(track);
@@ -19965,7 +22815,7 @@ void EditorStateTest::bakeFingerprintIgnoresMixAndExportFlags()
     project.setFps(30);
     project.tracks().clear();
     for (const QString &id : {QStringLiteral("t1"), QStringLiteral("t2")}) {
-        drift::Track track{.type = drift::TrackType::Shape};
+        drift::Track track{.id = {}, .type = drift::TrackType::Shape, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
         track.id = id;
         project.tracks().append(track);
     }
@@ -19994,7 +22844,7 @@ void EditorStateTest::bakeFingerprintIgnoresMixAndExportFlags()
     // A track with nothing in the range: hiding it or adding an empty one changes nothing there...
     project.tracks()[1].hidden = true;
     QCOMPARE(drift::bakeFingerprint(project, 0, 60), original);
-    drift::Track empty{.type = drift::TrackType::Video};
+    drift::Track empty{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
     empty.id = QStringLiteral("t3");
     project.tracks().insert(0, empty);
     QCOMPARE(drift::bakeFingerprint(project, 0, 60), original);
@@ -20002,7 +22852,7 @@ void EditorStateTest::bakeFingerprintIgnoresMixAndExportFlags()
     QVERIFY(drift::bakeFingerprint(project, 300, 360) != later);
     // Muting or soloing an Audio or Video track changes the Timeline mix audio-reactive visuals read,
     // so it does stale a bake whose range holds a clip on it.
-    drift::Track audio{.type = drift::TrackType::Audio};
+    drift::Track audio{.id = {}, .type = drift::TrackType::Audio, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
     audio.id = QStringLiteral("a1");
     audio.clips.append(boxShape(QStringLiteral("snd"), QRectF(0, 0, 100, 100)));
     project.tracks().append(audio);
@@ -20038,7 +22888,7 @@ void EditorStateTest::bakeStaysFreshAfterMuteSoloAndExclude()
     TestController state(&library);
     state.project()->tracks().clear();
     for (const QString &id : {QStringLiteral("t1"), QStringLiteral("t2")}) {
-        drift::Track track{.type = drift::TrackType::Shape};
+        drift::Track track{.id = {}, .type = drift::TrackType::Shape, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
         track.id = id;
         state.project()->tracks().append(track);
     }
@@ -20089,15 +22939,15 @@ void EditorStateTest::bakeFingerprintTracksTransformSpanEndMoves()
     project.setResolution(1280, 720);
     project.setFps(30);
     project.tracks().clear();
-    drift::Track layer{.type = drift::TrackType::Adjustment};
+    drift::Track layer{.id = {}, .type = drift::TrackType::Adjustment, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
     layer.id = QStringLiteral("L");
     layer.adjustmentScope = drift::AdjustmentScope::Range;
     layer.spanEndTrackId = QStringLiteral("E");
-    drift::Track a{.type = drift::TrackType::Shape};
+    drift::Track a{.id = {}, .type = drift::TrackType::Shape, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
     a.id = QStringLiteral("A");
-    drift::Track e{.type = drift::TrackType::Shape};
+    drift::Track e{.id = {}, .type = drift::TrackType::Shape, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
     e.id = QStringLiteral("E");
-    drift::Track b{.type = drift::TrackType::Shape};
+    drift::Track b{.id = {}, .type = drift::TrackType::Shape, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
     b.id = QStringLiteral("B");
     layer.clips.append(boxShape(QStringLiteral("l"), QRectF(0, 0, 100, 100)));
     a.clips.append(boxShape(QStringLiteral("a"), QRectF(0, 0, 100, 100)));
@@ -20136,7 +22986,7 @@ void addProResTestAsset(drift::Project &project, AssetLibrary &library, const QS
     clip.type = drift::ClipType::Video;
     clip.timelineStart = 0;
     clip.timelineDuration = drift::secondsToUs(2.0);
-    drift::Track track{.type = drift::TrackType::Video};
+    drift::Track track{.id = {}, .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}};
     track.id = QStringLiteral("track-") + id;
     track.clips.append(clip);
     project.tracks().append(track);
@@ -20242,12 +23092,183 @@ void EditorStateTest::loadVegasProjectViaInterchange()
 
     state.interchange()->analyze(QUrl::fromLocalFile(testVeg));
     QTRY_VERIFY_WITH_TIMEOUT(!state.interchange()->busy(), 10000);
-    QVERIFY(state.interchange()->analysis().value(QStringLiteral("ok")).toBool());
+    QVERIFY(state.interchange()->analysis().ok);
     state.interchange()->importAnalyzed();
     QTRY_COMPARE_WITH_TIMEOUT(imported.count(), 1, 10000);
     QVERIFY(imported.at(0).at(0).toBool());
     QVERIFY(state.tracks().size() >= 1);
     QVERIFY(!state.project()->assets().isEmpty());
+}
+
+namespace {
+const drift::Clip &secondClip(AppController &state)
+{
+    return state.project()->tracks().at(0).clips.at(1);
+}
+} // namespace
+
+// Clip 1 of appendTwoVideoClips spans 2..6 s, so 3 s on the timeline is 1 s into it.
+void EditorStateTest::editRuleStaticWithRecordOffSetsStaticValue()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    appendTwoVideoClips(*state.project());
+    state.setRecordKeyframes(false);
+    state.setPlayheadSeconds(3.0);
+    state.previewSetClipRotation(0, 1, 30.0);
+    state.commitPreviewDrag();
+    const drift::Clip &clip = secondClip(state);
+    QVERIFY(!clip.rotation.isAnimated());
+    QVERIFY(clip.rotation.hasStaticValue());
+    QCOMPARE(clip.rotation.staticValue(), 30.0);
+    QVERIFY(!state.clipAnimatedProperties(0, 1).contains(QStringLiteral("rotation")));
+}
+
+void EditorStateTest::editRuleStaticWithRecordOnMakesFirstKey()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    appendTwoVideoClips(*state.project());
+    state.setRecordKeyframes(true);
+    const auto restore = qScopeGuard([&state] { state.setRecordKeyframes(false); });
+    state.setPlayheadSeconds(3.0);
+    state.previewSetClipRotation(0, 1, 30.0);
+    state.commitPreviewDrag();
+    const drift::Clip &clip = secondClip(state);
+    QCOMPARE(clip.rotation.keyframes().keys(), QList<drift::TimeUs>{drift::secondsToUs(1.0)});
+    QCOMPARE(clip.rotation.evaluateAt(drift::secondsToUs(1.0)), 30.0);
+    QVERIFY(state.clipAnimatedProperties(0, 1).contains(QStringLiteral("rotation")));
+}
+
+void EditorStateTest::editRuleOnKeyUpdatesThatKey()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    appendTwoVideoClips(*state.project());
+    state.setRecordKeyframes(false);
+    QVERIFY(state.setClipKeyframe(0, 1, QStringLiteral("rotation"), 2.5, 10.0));
+    QVERIFY(state.setClipKeyframe(0, 1, QStringLiteral("rotation"), 4.0, 20.0));
+    // Within the tolerance of the key at 2.5 s: that key moves, no third one appears.
+    state.setPlayheadSeconds(2.5 + drift::usToSeconds(drift::kKeyframeToleranceUs) / 2.0);
+    state.previewSetClipRotation(0, 1, 15.0);
+    state.commitPreviewDrag();
+    const drift::Clip &clip = secondClip(state);
+    QCOMPARE(clip.rotation.keyframes().size(), 2);
+    QCOMPARE(clip.rotation.keyframes().value(drift::secondsToUs(0.5)).value, 15.0);
+}
+
+void EditorStateTest::editRuleBetweenKeysAddsKey()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    appendTwoVideoClips(*state.project());
+    state.setRecordKeyframes(false);
+    QVERIFY(state.setClipKeyframe(0, 1, QStringLiteral("rotation"), 2.5, 10.0));
+    QVERIFY(state.setClipKeyframe(0, 1, QStringLiteral("rotation"), 4.0, 20.0));
+    // Record off, between keys: the edit is never refused, it adds a key at the playhead.
+    state.setPlayheadSeconds(3.0);
+    state.previewSetClipRotation(0, 1, 40.0);
+    state.commitPreviewDrag();
+    const drift::Clip &clip = secondClip(state);
+    QCOMPARE(clip.rotation.keyframes().size(), 3);
+    QCOMPARE(clip.rotation.keyframes().value(drift::secondsToUs(1.0)).value, 40.0);
+}
+
+void EditorStateTest::editRuleClampsKeyTimesToClip()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    appendTwoVideoClips(*state.project());
+    QVERIFY(state.setClipKeyframe(0, 1, QStringLiteral("rotation"), 10.0, 5.0));
+    QVERIFY(state.setClipKeyframe(0, 1, QStringLiteral("opacity"), 0.0, 0.5));
+    const drift::Clip &clip = secondClip(state);
+    QCOMPARE(clip.rotation.keyframes().keys(), QList<drift::TimeUs>{drift::secondsToUs(4.0)});
+    QCOMPARE(clip.opacity.keyframes().keys(), QList<drift::TimeUs>{0});
+
+    state.setRecordKeyframes(true);
+    const auto restore = qScopeGuard([&state] { state.setRecordKeyframes(false); });
+    state.setPlayheadSeconds(7.0);
+    state.previewSetClipScale(0, 1, 2.0, 2.0);
+    state.commitPreviewDrag();
+    QCOMPARE(secondClip(state).scaleX.keyframes().keys(), QList<drift::TimeUs>{drift::secondsToUs(4.0)});
+}
+
+void EditorStateTest::explicitKeyOnStaticPropertyKeysIt()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    appendTwoVideoClips(*state.project());
+    state.setRecordKeyframes(false);
+    state.setPlayheadSeconds(3.0);
+    state.previewSetClipRotation(0, 1, 30.0);
+    state.commitPreviewDrag();
+    QVERIFY(state.setClipKeyframe(0, 1, QStringLiteral("rotation"), 3.0, 30.0));
+    const drift::Clip &clip = secondClip(state);
+    QCOMPARE(clip.rotation.keyframes().keys(), QList<drift::TimeUs>{drift::secondsToUs(1.0)});
+    QCOMPARE(clip.rotation.evaluateAt(0), 30.0);
+    // Removing the only key falls back to the static value.
+    state.removeClipKeyframe(0, 1, QStringLiteral("rotation"), 3.0);
+    QVERIFY(!secondClip(state).rotation.isAnimated());
+    QCOMPARE(secondClip(state).rotation.evaluateAt(0), 30.0);
+}
+
+void EditorStateTest::editRuleKeysOnlyChangedChannels()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    appendTwoVideoClips(*state.project());
+    state.setRecordKeyframes(false);
+    state.setPlayheadSeconds(3.0);
+    state.previewSetClipPlacement(0, 1, 900.0, 500.0, 1.0, 1.0);
+    state.commitPreviewDrag();
+    state.setRecordKeyframes(true);
+    const auto restore = qScopeGuard([&state] { state.setRecordKeyframes(false); });
+    // A resize about the centre: only the scale moves, so only the scale keys.
+    state.previewSetClipPlacement(0, 1, 900.0, 500.0, 1.5, 1.5);
+    state.commitPreviewDrag();
+    const drift::Clip &clip = secondClip(state);
+    QVERIFY(clip.scaleX.isAnimated());
+    QVERIFY(clip.scaleY.isAnimated());
+    QVERIFY(!clip.positionX.isAnimated());
+    QVERIFY(!clip.positionY.isAnimated());
+    QCOMPARE(clip.positionX.staticValue(), 900.0);
+}
+
+void EditorStateTest::editRuleAnchorDragKeysAnchorAndPosition()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    appendTwoVideoClips(*state.project());
+    state.setRecordKeyframes(true);
+    const auto restore = qScopeGuard([&state] { state.setRecordKeyframes(false); });
+    state.setPlayheadSeconds(3.0);
+    // Only the anchor's x and the position's x move, but the four key together.
+    const drift::ClipLayout layout = drift::clipLayoutAt(secondClip(state), drift::secondsToUs(1.0),
+                                                         QSizeF(state.project()->width(), state.project()->height()));
+    state.previewSetClipAnchor(0, 1, layout.anchorX + 100.0, layout.anchorY, layout.posX + 100.0, layout.posY);
+    state.commitPreviewDrag();
+    const drift::Clip &clip = secondClip(state);
+    for (const drift::KeyframeTrack<double> *track : {&clip.anchorX, &clip.anchorY, &clip.positionX, &clip.positionY})
+        QCOMPARE(track->keyframes().keys(), QList<drift::TimeUs>{drift::secondsToUs(1.0)});
+    QCOMPARE(clip.anchorY.evaluateAt(0), layout.anchorY);
+}
+
+void EditorStateTest::typedValueFollowsEditRule()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    appendTwoVideoClips(*state.project());
+    state.setRecordKeyframes(false);
+    // Static: the typed value is the static value, no key.
+    QVERIFY(state.setClipPropertyValue(0, 1, QStringLiteral("opacity"), 3.0, 0.5));
+    QVERIFY(!secondClip(state).opacity.isAnimated());
+    QCOMPARE(secondClip(state).opacity.evaluateAt(0), 0.5);
+    // Animated, between keys: a key at the playhead.
+    QVERIFY(state.setClipKeyframe(0, 1, QStringLiteral("opacity"), 2.0, 0.2));
+    QVERIFY(state.setClipKeyframe(0, 1, QStringLiteral("opacity"), 6.0, 1.0));
+    QVERIFY(state.setClipPropertyValue(0, 1, QStringLiteral("opacity"), 3.0, 0.9));
+    QCOMPARE(secondClip(state).opacity.keyframes().size(), 3);
+    QCOMPARE(secondClip(state).opacity.keyframes().value(drift::secondsToUs(1.0)).value, 0.9);
 }
 
 QTEST_MAIN(EditorStateTest)

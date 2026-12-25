@@ -18,6 +18,24 @@ class AssetLibrary;
 class Haptics;
 class TimelineClipsModel;
 
+// What the panel's drop rules need about one clip, read by TimelineTrackArea.
+struct TimelineClipInfo
+{
+    Q_GADGET
+    Q_PROPERTY(QString id MEMBER id FINAL)
+    Q_PROPERTY(double start MEMBER start FINAL)
+    Q_PROPERTY(double duration MEMBER duration FINAL)
+    Q_PROPERTY(QString kind MEMBER kind FINAL)
+    Q_PROPERTY(QString adjustmentKind MEMBER adjustmentKind FINAL)
+public:
+    QString id;
+    double start = 0.0;
+    double duration = 0.0;
+    QString kind;
+    QString adjustmentKind;
+    bool operator==(const TimelineClipInfo &) const = default;
+};
+
 // The clips of one track, filtered to those that need a QML overlay right now: the selected ones
 // (trim handles, fade dots, the context menu) and, with a pointer, the one under it (so its trim
 // strips can be approached). Everything else is drawn by TimelineTrackItem alone.
@@ -57,24 +75,25 @@ class TimelineTrackItem : public QQuickItem
 {
     Q_OBJECT
 
-    Q_PROPERTY(TimelineViewState *viewState READ viewState WRITE setViewState NOTIFY viewStateChanged)
-    Q_PROPERTY(QObject *clipsModel READ clipsModel WRITE setClipsModel NOTIFY clipsModelChanged)
-    Q_PROPERTY(int trackIndex READ trackIndex WRITE setTrackIndex NOTIFY trackChanged)
-    Q_PROPERTY(QString trackType READ trackType WRITE setTrackType NOTIFY trackChanged)
-    Q_PROPERTY(int clipDisplay READ clipDisplay WRITE setClipDisplay NOTIFY trackChanged)
-    Q_PROPERTY(bool trackDimmed READ trackDimmed WRITE setTrackDimmed NOTIFY trackChanged)
-    Q_PROPERTY(bool showChannelWaveforms READ showChannelWaveforms WRITE setShowChannelWaveforms NOTIFY trackChanged)
-    Q_PROPERTY(QObject *editor READ editor WRITE setEditor NOTIFY servicesChanged)
-    Q_PROPERTY(QObject *assets READ assets WRITE setAssets NOTIFY servicesChanged)
-    Q_PROPERTY(QObject *haptics READ haptics WRITE setHaptics NOTIFY servicesChanged)
-    Q_PROPERTY(QAbstractItemModel *activeClips READ activeClips CONSTANT)
-    Q_PROPERTY(bool dragging READ dragging NOTIFY draggingChanged)
+    Q_PROPERTY(TimelineViewState *viewState READ viewState WRITE setViewState NOTIFY viewStateChanged FINAL)
+    Q_PROPERTY(QObject *clipsModel READ clipsModel WRITE setClipsModel NOTIFY clipsModelChanged FINAL)
+    Q_PROPERTY(int trackIndex READ trackIndex WRITE setTrackIndex NOTIFY trackChanged FINAL)
+    Q_PROPERTY(QString trackType READ trackType WRITE setTrackType NOTIFY trackChanged FINAL)
+    Q_PROPERTY(int clipDisplay READ clipDisplay WRITE setClipDisplay NOTIFY trackChanged FINAL)
+    Q_PROPERTY(bool trackDimmed READ trackDimmed WRITE setTrackDimmed NOTIFY trackChanged FINAL)
+    Q_PROPERTY(bool showChannelWaveforms READ showChannelWaveforms WRITE setShowChannelWaveforms NOTIFY trackChanged FINAL)
+    Q_PROPERTY(QObject *editor READ editor WRITE setEditor NOTIFY servicesChanged FINAL)
+    Q_PROPERTY(QObject *assets READ assets WRITE setAssets NOTIFY servicesChanged FINAL)
+    Q_PROPERTY(QObject *haptics READ haptics WRITE setHaptics NOTIFY servicesChanged FINAL)
+    Q_PROPERTY(QAbstractItemModel *activeClips READ activeClips CONSTANT FINAL)
+    Q_PROPERTY(bool dragging READ dragging NOTIFY draggingChanged FINAL)
+    Q_PROPERTY(bool slipTool READ slipTool WRITE setSlipTool NOTIFY slipToolChanged FINAL)
     // Touch only: a clip is picked up (held, or being dragged). The panel stops panning for it.
-    Q_PROPERTY(bool lifted READ lifted NOTIFY draggingChanged)
-    Q_PROPERTY(bool lastPressTouch READ lastPressTouch NOTIFY lastPressTouchChanged)
-    Q_PROPERTY(QPointF dragPointer READ dragPointer NOTIFY dragPointerChanged)
-    Q_PROPERTY(QString hoverToolTip READ hoverToolTip NOTIFY hoverToolTipChanged)
-    Q_PROPERTY(QRectF hoverToolTipRect READ hoverToolTipRect NOTIFY hoverToolTipChanged)
+    Q_PROPERTY(bool lifted READ lifted NOTIFY draggingChanged FINAL)
+    Q_PROPERTY(bool lastPressTouch READ lastPressTouch NOTIFY lastPressTouchChanged FINAL)
+    Q_PROPERTY(QPointF dragPointer READ dragPointer NOTIFY dragPointerChanged FINAL)
+    Q_PROPERTY(QString hoverToolTip READ hoverToolTip NOTIFY hoverToolTipChanged FINAL)
+    Q_PROPERTY(QRectF hoverToolTipRect READ hoverToolTipRect NOTIFY hoverToolTipChanged FINAL)
 
 public:
     explicit TimelineTrackItem(QQuickItem *parent = nullptr);
@@ -102,6 +121,8 @@ public:
     void setHaptics(QObject *haptics);
     QAbstractItemModel *activeClips() const { return m_activeClips; }
     bool dragging() const { return m_drag.moving; }
+    bool slipTool() const { return m_slipTool; }
+    void setSlipTool(bool on);
     bool lifted() const;
     bool lastPressTouch() const { return m_lastPressTouch; }
     QPointF dragPointer() const { return m_drag.pointer; }
@@ -114,8 +135,24 @@ public:
                                     double duration, double inPoint, double outPoint);
     // Re-applies the drag at the last pointer position, after the view scrolled under it.
     Q_INVOKABLE void refreshDrag();
+    // Top of the row the panel resolved the dragged clip onto, in this item's coordinates, so the
+    // clip draws seated in that row instead of floating with the pointer. NaN lets it float.
+    Q_INVOKABLE void setDragRowTop(double top);
     // What the panel's drop rules need about a clip: id, start, duration, kind.
-    Q_INVOKABLE QVariantMap clipInfo(int index) const;
+    Q_INVOKABLE TimelineClipInfo clipInfo(int index) const;
+
+    // The volume line a pointer can drag over a clip's waveform, in the clip's own coordinates (the
+    // overlay item sits exactly over the drawn clip). All of them are false or 0 for a clip that
+    // draws no full waveform.
+    // True when (x, y) is within a few pixels of the line.
+    Q_INVOKABLE bool volumeLineHit(const QString &clipId, double x, double y) const;
+    // The clip's linear gain at local x.
+    Q_INVOKABLE double volumeLineGain(const QString &clipId, double x) const;
+    // The dB to shift the whole curve by so the line passes through pointer y, given the gain it
+    // had at the press.
+    Q_INVOKABLE double volumeDragDeltaDb(const QString &clipId, double pressGain, double y) const;
+    // What the pointer's height means as a level, for the drag read-out.
+    Q_INVOKABLE QString volumeDragLabel(const QString &clipId, double y) const;
 
     // Exposes the drawn clips to assistive technology as children of the track item.
     static void installAccessibility();
@@ -129,6 +166,14 @@ signals:
     void dragPointerChanged();
     void lastPressTouchChanged();
     void hoverToolTipChanged();
+    void slipToolChanged();
+
+    // The slip tool's drag (also Alt+drag on a selected clip): the media slides under the clip.
+    // dxPixels is the pointer's x minus the press x, in item pixels.
+    void slipStarted(int clipIndex);
+    void slipUpdated(int clipIndex, qreal dxPixels);
+    void slipFinished(int clipIndex, qreal dxPixels, bool moved);
+    void slipCanceled(int clipIndex);
 
     // Body gestures that need the panel's policy (landing preview, cross-track drop rules).
     // Rects are the dragged clip's, in this item's coordinates.
@@ -203,10 +248,12 @@ private:
         bool rightButton = false;
         bool touch = false; // this press came from a finger (or the touch-only Android timeline)
         bool menuOpened = false;
+        bool slipping = false; // a slip drag owns this press
         int clipIndex = -1;
         QString clipId;
         QRectF pressRect;
         QPointF pressItemPos;
+        double pressSceneY = 0.0;
         QPointF liftItemPos; // where the finger was when the long-press picked the clip up
         QPointF lastScenePos;
         QPointF pointer;
@@ -215,6 +262,10 @@ private:
         double minY = 0.0;
         double maxY = 0.0;
         bool wasSelected = false;
+        // The clip keeps to its own row until the pointer has clearly left it; after that it
+        // follows vertically for the rest of the gesture.
+        bool yUnlocked = false;
+        double rowTop = qQNaN();
     };
 
     struct LivePreview
@@ -244,6 +295,10 @@ private:
                        double inPoint, double outPoint, bool bar, const QString &cacheId,
                        double fullX, double fullWidth, const QRectF &clipRect, double clipRadius,
                        int clipCorners);
+    void buildVolumeLine(int index, const QRectF &area, const QRectF &clipRect, double clipRadius,
+                         int clipCorners);
+    // The index of the clip with this id when it draws a full waveform, else -1, with the area the volume line spans.
+    int volumeLineRow(const QString &clipId, QRectF *area, QRectF *rect) const;
     void buildFilmstrip(int index, const QRectF &body, const QRectF &clipRect, double clipRadius,
                         int clipCorners, double inPoint, double outPoint);
     void appendTile(const QString &key, const QImage &image, const QRectF &target,
@@ -271,6 +326,7 @@ private:
     QPointer<AppController> m_editor;
     QPointer<AssetLibrary> m_assets;
     QPointer<QObject> m_haptics;
+    bool m_slipTool = false;
     ActiveClipsModel *m_activeClips = nullptr;
     int m_trackIndex = -1;
     QString m_trackType;

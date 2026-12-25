@@ -6,7 +6,12 @@ uniform vec2 u_resolution; uniform float u_time;
 uniform float intensity; uniform float density; uniform float size;
 uniform float twinkleSpeed; uniform float points; uniform float colorize;
 
-float hash21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123); }
+// Algebraic hash: sin()-based hashes diverge across GPU drivers and architectures.
+float hash21(vec2 p) {
+    vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+    p3 += dot(p3, p3.yzx + 33.33);
+    return fract((p3.x + p3.y) * p3.z);
+}
 
 void main() {
     vec4 src = texture(u_texture1, v_texCoord);
@@ -16,7 +21,9 @@ void main() {
     }
 
     // One candidate star per cell, jittered inside it: a uniform grid would read as a screen door.
-    float cell = mix(140.0, 34.0, clamp(density, 0.0, 1.0));
+    // Scaled to a 1080p short edge so previews, proxies and 4K exports keep the same sparkle density.
+    float scale = min(u_resolution.x, u_resolution.y) / 1080.0;
+    float cell = max(mix(140.0, 34.0, clamp(density, 0.0, 1.0)) * scale, 4.0);
     float radius = cell * mix(0.35, 1.1, clamp(size, 0.0, 1.0));
     float thick = max(radius * 0.045, 0.75);
     int lines = int(clamp(floor(points * 0.5), 2.0, 4.0));

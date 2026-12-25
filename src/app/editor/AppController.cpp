@@ -1,3 +1,5 @@
+#include "engine/compositor/FrameCompositor.h"
+#include "engine/procedural/ProceduralDiagnostics.h"
 #include "app/surfaces/EditorSurfaceTargets.h"
 #include "engine/platform/AndroidUri.h"
 #include "engine/encode/proxies/ProxyLocation.h"
@@ -10,10 +12,12 @@
 #include "app/editor/sessions/KeyframeController.h"
 #include "app/editor/sessions/MaskingController.h"
 #include "app/editor/sessions/SubtitleController.h"
+#include "app/editor/sessions/CaptionStyleController.h"
 #include "app/editor/sessions/TeleprompterController.h"
 #include "app/color/ColorController.h"
 #include "app/editor/BlendPreviewController.h"
 #include "app/jobs/audio/DenoiseController.h"
+#include "app/jobs/audio/VoiceIsolationController.h"
 #include "app/jobs/capture/CaptureController.h"
 #include "app/jobs/audio/AudioAlignController.h"
 #include "app/jobs/render/BakeController.h"
@@ -25,6 +29,7 @@
 #include "app/jobs/vision/SegmentationController.h"
 #include "app/bin/MediaBinController.h"
 #include "app/bin/SourceLabController.h"
+#include "app/bin/MediaRepairController.h"
 #include "app/editor/InterchangeController.h"
 #include "app/jobs/vision/StabilizeController.h"
 #include "app/commandbar/CommandBarController.h"
@@ -35,17 +40,21 @@
 #include "app/editor/PreferencesController.h"
 #include "app/editor/ProjectFileController.h"
 #include "ui/preview/PreviewController.h"
+#include "ui/preview/PreviewMediaPlayer.h"
 #include "ui/manip/DragSession.h"
 
 #include "app/online/addons/AddonManager.h"
 #include "engine/render2d/pdf/PdfClipRenderer.h"
+#include "engine/render3d/scene/EnvironmentMap.h"
 // Engine-internal by its own header comment, and included here only for releaseCaches(): the GPU
 // caches have no other owner outside src/engine to ask. A one-line forwarder on GpuCompositor
 // would restore the boundary.
 #include "app/jobs/JobRegistry.h"
+#include "app/scenegraph/SceneGraphService.h"
 #include "app/online/CloudProviders.h"
 
 #include <QGuiApplication>
+#include <QPointer>
 #ifdef Q_OS_MACOS
 #include <sys/mount.h>
 #endif
@@ -334,34 +343,30 @@ QString exportTargetProblem(const QUrl &url, const QString &path)
     return {};
 }
 
-bool commitWriteTarget(const QString &staged, const QUrl &url,
-                       const std::function<bool(qint64, qint64)> &progress, QString *error)
+[[nodiscard]] Expected<> commitWriteTarget(const QString &staged, const QUrl &url,
+                                           const std::function<bool(qint64, qint64)> &progress)
 {
     Q_UNUSED(staged);
     Q_UNUSED(url);
     Q_UNUSED(progress);
-    Q_UNUSED(error);
 #ifdef Q_OS_ANDROID
     if (AndroidUri::isContentUri(url)) {
         constexpr qint64 kChunk = 1024 * 1024;
         QFile src(staged);
         std::unique_ptr<QFile> dst = AndroidUri::openForWrite(url);
         if (!dst || !src.open(QIODevice::ReadOnly)) {
-            *error = QStringLiteral("Could not write to the location you picked");
-            return false;
+            return std::unexpected(QStringLiteral("Could not write to the location you picked"));
         }
 
         const qint64 total = src.size();
         qint64 done = 0;
         for (QByteArray chunk = src.read(kChunk); !chunk.isEmpty(); chunk = src.read(kChunk)) {
             if (dst->write(chunk) != chunk.size()) {
-                *error = dst->errorString();
-                return false;
+                return std::unexpected(dst->errorString());
             }
             done += chunk.size();
             if (progress && !progress(done, total)) {
-                *error = QStringLiteral("Cancelled");
-                return false;
+                return std::unexpected(QStringLiteral("Cancelled"));
             }
         }
         // The staged file is the only other copy, so it must not be unlinked until the
@@ -370,23 +375,20 @@ bool commitWriteTarget(const QString &staged, const QUrl &url,
         // destruction, and a cloud-backed DocumentsProvider commits the upload when the
         // ParcelFileDescriptor closes. Both of those failures used to be reported as success.
         if (src.error() != QFile::NoError) {
-            *error = src.errorString();
-            return false;
+            return std::unexpected(src.errorString());
         }
         if (!dst->flush()) {
-            *error = dst->errorString();
-            return false;
+            return std::unexpected(dst->errorString());
         }
         dst->close();
         if (dst->error() != QFile::NoError) {
-            *error = dst->errorString();
-            return false;
+            return std::unexpected(dst->errorString());
         }
         src.close();
         QFile::remove(staged);
     }
 #endif
-    return true;
+    return {};
 }
 
 // `deleteDestination` disposes of the document the output was headed for, not just the staging
@@ -525,6 +527,9 @@ QString materializeContentUrl(const QUrl &url)
 
 AppController::~AppController()
 {
+    FrameCompositor::setSolid3dFallbackListener({});
+    drift::ProceduralDiagnostics::shared().removeSceneWarningsListener(m_sceneWarningsListener);
+    drift::EnvironmentMaps::shared().setListener({});
     // Tile decode captures `this` and posts back to the GUI thread. Finish that
     // work, and point playback at m_project, before members start disappearing.
     // Otherwise a worker that outlives the controller — typical in the
@@ -548,10 +553,17 @@ AppController::~AppController()
     // request could still touch.
     delete m_mcpController;
     m_mcpController = nullptr;
+    // Writes what is pending into the project folder, which needs the project and its controllers.
+    delete m_sceneGraph;
+    m_sceneGraph = nullptr;
     // ~QUndoStack clears the stack, which emits indexChanged into the lambda
     // below — but by then the members it touches (m_selection, the models) are
     // already gone. Cut the signals before any member is destroyed.
     m_undoStack.disconnect(this);
+    // The bin outlives this object (and the job registry it owns); its health checks must not
+    // reach for the registry once it is gone.
+    if (m_assetLibrary)
+        m_assetLibrary->setJobRegistry(nullptr);
     if (m_timelineCursorActive) {
         QGuiApplication::restoreOverrideCursor();
         m_timelineCursorActive = false;
@@ -606,12 +618,47 @@ AppController::AppController(AssetLibrary *assetLibrary, QObject *parent)
     // First listener, so it runs before any reader reacting to the same emission.
     connect(this, &AppController::selectedClipDataChanged, this,
             [this] { m_selectedClipDataCache.valid = false; });
+    // The renderer notes the reason on its own thread; the inspector reads it on the GUI thread.
+    FrameCompositor::setSolid3dFallbackListener([self = QPointer<AppController>(this)](const QString &clipId) {
+        QMetaObject::invokeMethod(
+            qApp, [self, clipId] {
+                if (self)
+                    emit self->solid3dFallbackChanged(clipId);
+            },
+            Qt::QueuedConnection);
+    });
+    // Same hand-over for the scene-light warnings. One queued call at a time, so a burst of changes
+    // makes one refresh.
+    m_sceneWarningsListener = drift::ProceduralDiagnostics::shared().addSceneWarningsListener([this] {
+        if (m_lightWarningsQueued.exchange(true))
+            return;
+        QMetaObject::invokeMethod(
+            this,
+            [this] {
+                m_lightWarningsQueued = false;
+                ++m_lightWarningsRevision;
+                emit lightWarningsChanged();
+            },
+            Qt::QueuedConnection);
+    });
+    drift::EnvironmentMaps::shared().setListener([self = QPointer<AppController>(this)] {
+        QMetaObject::invokeMethod(
+            qApp, [self] {
+                if (!self)
+                    return;
+                self->m_playback.refreshFrame();
+                emit self->environmentFilesChanged();
+            },
+            Qt::QueuedConnection);
+    });
     m_jobs = new JobRegistry(this);
     m_cloud = new CloudProviders(this);
     m_project.resetToDefaultTimeline();
     m_project.setAuthor(QSettings().value(QStringLiteral("authorName")).toString());
-    if (m_assetLibrary)
+    if (m_assetLibrary) {
         m_assetLibrary->setProject(&m_project);
+        m_assetLibrary->setJobRegistry(m_jobs);
+    }
     // Before the preview: its constructor asks projectFile()->projectWidth().
     m_projectFile = new ProjectFileController(this, this);
     m_assetPreview = new AssetPreviewController(this, this);
@@ -622,6 +669,7 @@ AppController::AppController(AssetLibrary *assetLibrary, QObject *parent)
     m_depth = new DepthController(this, this);
     m_bakes = new BakeController(this, this);
     m_denoise = new DenoiseController(this, this);
+    m_voiceIsolation = new VoiceIsolationController(this, this);
     m_capture = new CaptureController(this, this);
     m_audioAlign = new AudioAlignController(this, this);
     m_color = new ColorController(this, this);
@@ -629,14 +677,17 @@ AppController::AppController(AssetLibrary *assetLibrary, QObject *parent)
     m_keyframes = new KeyframeController(this, this);
     m_masking = new MaskingController(this, this);
     m_subtitles = new SubtitleController(this, this);
+    m_captions = new CaptionStyleController(this, this);
     m_teleprompter = new TeleprompterController(this, this);
     m_restore = new RestoreController(this, this);
     m_faces = new FaceTrackingController(this, this);
     m_stabilize = new StabilizeController(this, this);
     m_commandBar = new CommandBarController(this, this);
+    m_sceneGraph = new drift::scenegraph::SceneGraphService(this, this);
     m_tracking = new TrackingController(this, this);
     m_bin = new MediaBinController(this, this);
     m_sourceLab = new SourceLabController(this, this);
+    m_mediaRepair = new MediaRepairController(this, this);
     m_interchange = new InterchangeController(this, this);
     m_tts = new TtsController(this, this);
     m_voices = new VoiceLibrary(this, m_tts, this);
@@ -646,6 +697,7 @@ AppController::AppController(AssetLibrary *assetLibrary, QObject *parent)
     m_drag->setHooks({[this](const QString &undoText) { beginPreviewDrag(undoText); },
                       [this] { commitPreviewDrag(); },
                       [this] { cancelPreviewDrag(); }});
+    connect(m_drag, &drift::manip::DragSession::cancelled, m_preview, &PreviewController::revertNodeDrag);
     m_preferences = new PreferencesController(this);
     connect(m_preferences, &PreferencesController::restartNoticeRequested, this,
             [this](const QString &text) {
@@ -745,6 +797,7 @@ AppController::AppController(AssetLibrary *assetLibrary, QObject *parent)
         m_playback.setAudioDeviceId(id);
         m_speedCurve->setAudioDeviceId(id);
         m_assetPreview->setAudioDeviceId(id);
+        PreviewMediaPlayer::setAudioDeviceId(id);
     }
     connect(&m_mediaDevices, &QMediaDevices::audioOutputsChanged, this,
             &AppController::audioOutputDevicesChanged);
@@ -958,16 +1011,17 @@ AppController::AppController(AssetLibrary *assetLibrary, QObject *parent)
     QSettings settings;
     for (const QJsonValue &value :
          QJsonDocument::fromJson(settings.value(QStringLiteral("preview/guideSets")).toByteArray()).array())
-        m_guideLibrary.append(drift::guideSetFromJson(value.toObject()));
+        if (auto set = drift::guideSetFromJson(value.toObject()))
+            m_guideLibrary.append(std::move(*set));
     // Settings from before guide sets held a single guide type.
     m_activeGuideSets = settings.contains(QStringLiteral("preview/activeGuideSets"))
         ? settings.value(QStringLiteral("preview/activeGuideSets")).toStringList()
         : QStringList{settings.value(QStringLiteral("preview/guideType"), QStringLiteral("thirds")).toString()};
     m_loopWorkAreaEnabled = settings.value(QStringLiteral("playback/loopWorkArea"), false).toBool();
     m_playback.setLoopWorkArea(m_loopWorkAreaEnabled);
-    // Off by default: with it on, nudging a clip while the playhead sits anywhere writes a
-    // keyframe, and an animation appears where the user only meant to reposition something.
-    m_autoKeyEnabled = settings.value(QStringLiteral("editor/autoKeyEnabled"), false).toBool();
+    // Off by default: with it on, editing a static property makes its first key at the playhead.
+    // A key of its own rather than the old auto-key one, so everyone starts with it off.
+    m_recordKeyframes = settings.value(QStringLiteral("editor/recordKeyframes"), false).toBool();
     loadAssetFavorites();
 
     m_previewAutoCommit = new QTimer(this);
@@ -1042,20 +1096,20 @@ void AppController::endTracksBatch()
 // panel's JS helpers need to answer "which clip is under this x", "where are the gaps", "how
 // tall is the stack". Everything the clip delegate itself renders comes from clipsModel(), so
 // this list stays small enough that QML deep-converting it to JS on every edit does not matter.
-QVariantList AppController::tracks() const
+QList<TrackView> AppController::tracks() const
 {
     // QList is implicitly shared, so handing back the cache is a refcount bump.
     if (m_tracksCacheValid)
         return m_tracksCache;
 
-    QVariantList result;
+    QList<TrackView> result;
     result.reserve(m_project.tracks().size());
 
     for (int ti = 0; ti < m_project.tracks().size(); ++ti) {
         const drift::Track &track = m_project.tracks().at(ti);
+        TrackView row;
 
-        QVariantList clips;
-        clips.reserve(track.clips.size());
+        row.clips.reserve(track.clips.size());
         // Whether the track feeds the mix, for the audio mixer's strip list. Same rule as a
         // clip's waveform bar: an unprobed source gets the benefit of the doubt.
         bool hasAudio = track.type == drift::TrackType::Audio;
@@ -1067,70 +1121,63 @@ QVariantList AppController::tracks() const
                     || (clip.type == drift::ClipType::Video
                         && (!asset || !asset->hasAudioKnown || asset->hasAudio));
             }
-            QVariantMap clipEntry{
-                {QStringLiteral("id"), clip.id},
-                {QStringLiteral("name"), clip.name},
-                {QStringLiteral("start"), drift::usToSeconds(clip.timelineStart)},
-                {QStringLiteral("duration"), drift::usToSeconds(clip.timelineDuration)},
-            };
+            TrackClipEntry entry;
+            entry.id = clip.id;
+            entry.name = clip.name;
+            entry.start = drift::usToSeconds(clip.timelineStart);
+            entry.duration = drift::usToSeconds(clip.timelineDuration);
             if (clip.type == drift::ClipType::Adjustment)
-                clipEntry.insert(QStringLiteral("adjustmentKind"),
-                                 drift::adjustmentKindToString(clip.adjustmentKind));
-            clips.append(clipEntry);
+                entry.adjustmentKind = drift::adjustmentKindToString(clip.adjustmentKind);
+            row.clips.append(entry);
         }
 
-        QString trackAdjustmentKind;
         if (track.isTransformLayer())
-            trackAdjustmentKind = QStringLiteral("transform");
+            row.adjustmentKind = QStringLiteral("transform");
         else if (track.isCameraLayer())
-            trackAdjustmentKind = QStringLiteral("camera");
+            row.adjustmentKind = QStringLiteral("camera");
+        else if (track.isLightLayer())
+            row.adjustmentKind = QStringLiteral("light");
         else if (track.isAdjustment() && !track.clips.isEmpty())
-            trackAdjustmentKind = drift::adjustmentKindToString(track.clips.constFirst().adjustmentKind);
-        QVariantList coveredBy;
+            row.adjustmentKind = drift::adjustmentKindToString(track.clips.constFirst().adjustmentKind);
         for (const int layer : drift::transformLayersCovering(m_project.tracks(), ti))
-            coveredBy.append(layer);
+            row.transformCoveredBy.append(layer);
 
-        QVariantList transitions;
-        transitions.reserve(track.transitions.size());
+        row.transitions.reserve(track.transitions.size());
         for (const drift::Transition &transition : track.transitions)
-            transitions.append(transitionToMap(m_project, track, transition));
+            row.transitions.append(transitionToView(m_project, track, transition));
 
-        result.append(QVariantMap{
-            {QStringLiteral("id"), track.id},
-            {QStringLiteral("type"), drift::trackTypeToString(track.type)},
-            {QStringLiteral("adjustmentScope"), drift::adjustmentScopeToString(track.adjustmentScope)},
-            {QStringLiteral("parentTrackId"), track.parentTrackId},
-            // The timeline draws a lane inside its parent's row instead of giving it one of its
-            // own, so it needs to tell the two apart without re-deriving the rule.
-            {QStringLiteral("isAdjustmentLane"), track.isAdjustmentLane()},
-            {QStringLiteral("adjustmentKind"), trackAdjustmentKind},
-            // Transform layers: the span a Range track covers, how deeply it nests, and for any
-            // track the layers over it, outermost first.
-            {QStringLiteral("isTransformLayer"), track.isTransformLayer()},
-            // The camera track: no span and no pixels, so the timeline gives it a row and a label
-            // but none of the coverage drawing a Range track gets.
-            {QStringLiteral("isCameraLayer"), track.isCameraLayer()},
-            {QStringLiteral("spanEndTrackId"), track.spanEndTrackId},
-            {QStringLiteral("spanEndIndex"), drift::transformSpanEndIndex(m_project.tracks(), ti)},
-            {QStringLiteral("spanDepth"), track.isTransformLayer() ? coveredBy.size() : 0},
-            {QStringLiteral("transformCoveredBy"), coveredBy},
-            {QStringLiteral("name"), track.name},
-            {QStringLiteral("number"), track.number},
-            {QStringLiteral("clips"), clips},
-            {QStringLiteral("hasAudio"), hasAudio},
-            {QStringLiteral("transitions"), transitions},
-            {QStringLiteral("muted"), track.muted},
-            {QStringLiteral("hidden"), track.hidden},
-            {QStringLiteral("excludeFromExport"), track.excludeFromExport},
-            {QStringLiteral("solo"), track.solo},
-            {QStringLiteral("locked"), track.locked},
-            {QStringLiteral("volume"), track.volume},
-            {QStringLiteral("pan"), track.pan},
-            {QStringLiteral("clipDisplay"), static_cast<int>(track.clipDisplay)},
-            {QStringLiteral("showChannelWaveforms"), track.showChannelWaveforms},
-            {QStringLiteral("heightScale"), track.heightScale},
-            {QStringLiteral("lanesCollapsed"), track.lanesCollapsed},
-        });
+        row.id = track.id;
+        row.type = drift::trackTypeToString(track.type);
+        row.adjustmentScope = drift::adjustmentScopeToString(track.adjustmentScope);
+        row.parentTrackId = track.parentTrackId;
+        // The timeline draws a lane inside its parent's row instead of giving it one of its
+        // own, so it needs to tell the two apart without re-deriving the rule.
+        row.isAdjustmentLane = track.isAdjustmentLane();
+        // Transform layers: the span a Range track covers, how deeply it nests, and for any
+        // track the layers over it, outermost first.
+        row.isTransformLayer = track.isTransformLayer();
+        // The camera track: no span and no pixels, so the timeline gives it a row and a label
+        // but none of the coverage drawing a Range track gets.
+        row.isCameraLayer = track.isCameraLayer();
+        row.isLightLayer = track.isLightLayer();
+        row.spanEndTrackId = track.spanEndTrackId;
+        row.spanEndIndex = drift::transformSpanEndIndex(m_project.tracks(), ti);
+        row.spanDepth = track.isTransformLayer() ? int(row.transformCoveredBy.size()) : 0;
+        row.name = track.name;
+        row.number = track.number;
+        row.hasAudio = hasAudio;
+        row.muted = track.muted;
+        row.hidden = track.hidden;
+        row.excludeFromExport = track.excludeFromExport;
+        row.solo = track.solo;
+        row.locked = track.locked;
+        row.volume = track.volume;
+        row.pan = track.pan;
+        row.clipDisplay = static_cast<int>(track.clipDisplay);
+        row.showChannelWaveforms = track.showChannelWaveforms;
+        row.heightScale = track.heightScale;
+        row.lanesCollapsed = track.lanesCollapsed;
+        result.append(row);
     }
 
     m_tracksCache = result;

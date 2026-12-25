@@ -2,7 +2,9 @@
 
 #include <QObject>
 #include <QPointF>
-#include <QVariantMap>
+#include "app/qmldata/KeyValueEntry.h"
+
+#include <QList>
 
 // Starts the desktop asset drags in place of Drag.Automatic. QQuickDragAttached runs QDrag::exec
 // on the dragged item's attached object, parents the QDrag to it, and touches both once exec
@@ -18,11 +20,12 @@ class PlatformDrag : public QObject
 public:
     explicit PlatformDrag(QObject *parent = nullptr);
 
-    // mimeData maps a mime type to its string value, as Drag.mimeData did. Copy action only.
-    Q_INVOKABLE void start(const QVariantMap &mimeData, QPointF hotSpot);
+    // mimeData is one entry per mime type (key) with its string value (value), as Drag.mimeData
+    // did. Copy action only.
+    Q_INVOKABLE void start(const QList<drift::KeyValueEntry> &mimeData, QPointF hotSpot);
 
 private:
-    void exec(const QVariantMap &mimeData, QPointF hotSpot);
+    void exec(const QList<drift::KeyValueEntry> &mimeData, QPointF hotSpot);
 
     bool m_active = false;
 };

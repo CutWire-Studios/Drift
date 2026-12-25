@@ -5,9 +5,6 @@
 
 #include <QDir>
 #include <QFileInfo>
-#include <QJsonArray>
-#include <QJsonDocument>
-#include <QJsonObject>
 #include <QSet>
 
 #include <algorithm>
@@ -31,41 +28,37 @@ AnimationPresetEntry AnimationPackageLoader::loadPackage(const QString &packageD
         errorOut->clear();
 
     const QString jsonPath = QDir(packageDir).filePath(QStringLiteral("animation.json"));
-    QString readError;
-    const QString jsonText = GpuPackageParse::readTextFile(jsonPath, &readError);
+    const auto jsonRead = GpuPackageParse::readTextFile(jsonPath);
+    const QString jsonText = jsonRead.value_or(QString());
     if (jsonText.isEmpty()) {
-        setError(errorOut, &entry,
-                 readError.isEmpty() ? QStringLiteral("empty animation.json") : readError);
+        setError(errorOut, &entry, jsonRead ? QStringLiteral("empty animation.json") : jsonRead.error());
         return entry;
     }
 
-    QJsonParseError parseError;
-    const QJsonDocument doc = QJsonDocument::fromJson(jsonText.toUtf8(), &parseError);
-    if (parseError.error != QJsonParseError::NoError || !doc.isObject()) {
-        setError(errorOut, &entry, QStringLiteral("invalid JSON: %1").arg(parseError.errorString()));
+    const auto parsed = GpuPackageParse::parseManifest(jsonText.toUtf8());
+    if (!parsed) {
+        setError(errorOut, &entry, parsed.error());
         return entry;
     }
 
-    const QJsonObject root = doc.object();
+    const GpuPackageParse::PackageDoc &root = *parsed;
 
-    entry.meta.id = root.value(QStringLiteral("id")).toString();
+    entry.meta.id = root.id;
     if (entry.meta.id.isEmpty()) {
         setError(errorOut, &entry, QStringLiteral("animation.json missing id"));
         return entry;
     }
-    entry.meta.displayName = root.value(QStringLiteral("displayName")).toString();
+    entry.meta.displayName = root.displayName;
     if (entry.meta.displayName.isEmpty())
         entry.meta.displayName = entry.meta.id;
-    const QString categoryRaw = root.value(QStringLiteral("category")).toString();
-    entry.meta.category =
-        GpuPackageParse::slugifyCategory(categoryRaw.isEmpty() ? QStringLiteral("basic") : categoryRaw);
-    entry.catalogOrder = root.value(QStringLiteral("order")).toInt(0);
-    entry.defaultDurationMs = qMax(1, root.value(QStringLiteral("defaultDurationMs")).toInt(500));
+    entry.meta.category = GpuPackageParse::slugifyCategory(
+        root.category.isEmpty() ? QStringLiteral("basic") : root.category);
+    entry.catalogOrder = root.order;
+    entry.defaultDurationMs = qMax(1, root.defaultDurationMs);
 
-    if (root.contains(QStringLiteral("directions"))) {
-        for (const QJsonValue &v : root.value(QStringLiteral("directions")).toArray()) {
-            const QString dir = v.toString();
-            if (dir != QLatin1String("in") && dir != QLatin1String("out")) {
+    if (root.directions) {
+        for (const QString &dir : *root.directions) {
+            if (dir != QLatin1String("in") && dir != QLatin1String("out") && dir != QLatin1String("loop")) {
                 setError(errorOut, &entry, QStringLiteral("unknown direction '%1'").arg(dir));
                 return entry;
             }
@@ -80,9 +73,8 @@ AnimationPresetEntry AnimationPackageLoader::loadPackage(const QString &packageD
         entry.directions = {QStringLiteral("in"), QStringLiteral("out")};
     }
 
-    const QString stripRel = root.value(QStringLiteral("previewStrip")).toString();
-    if (!stripRel.isEmpty()) {
-        entry.previewStripPath = GpuPackageParse::resolvePackageAsset(packageDir, stripRel);
+    if (!root.previewStrip.isEmpty()) {
+        entry.previewStripPath = GpuPackageParse::resolvePackageAsset(packageDir, root.previewStrip);
     } else {
         entry.previewStripPath =
             GpuPackageParse::resolvePackageAsset(packageDir, QStringLiteral("preview_strip.webp"));
@@ -92,28 +84,36 @@ AnimationPresetEntry AnimationPackageLoader::loadPackage(const QString &packageD
         }
     }
 
-    QString error;
-    if (!GpuPackageParse::checkNextFeatures(root, &error)) {
-        setError(errorOut, &entry, error);
+    if (const auto features = GpuPackageParse::checkNextFeatures(root); !features) {
+        setError(errorOut, &entry, features.error());
         return entry;
     }
-    if (!GpuPackageParse::parseParameters(root.value(QStringLiteral("parameters")).toArray(),
-                                          &entry.meta.parameters, /*gpuBackend=*/true, &error,
-                                          packageDir)) {
-        setError(errorOut, &entry, error);
+    const auto params = GpuPackageParse::parseParameters(root.parameters, &entry.meta.parameters,
+                                                          /*gpuBackend=*/true, packageDir);
+    if (!params) {
+        setError(errorOut, &entry, params.error());
         return entry;
     }
 
-    if (root.contains(QStringLiteral("fixedParams")))
-        GpuPackageParse::parseFixedParams(root.value(QStringLiteral("fixedParams")).toObject(),
-                                          &entry.fixedParams);
+    GpuPackageParse::parseFixedParams(root.fixedParams, &entry.fixedParams);
 
     // One source: the clip's isolated layer.
-    if (!GpuPackageParse::loadGpuPipeline(root, packageDir, /*maxSourceIndex=*/0, &entry.gpu, &error)) {
-        setError(errorOut, &entry, error);
+    const auto pipeline = GpuPackageParse::loadGpuPipeline(root.pipeline, packageDir, /*maxSourceIndex=*/0, &entry.gpu);
+    if (!pipeline) {
+        setError(errorOut, &entry, pipeline.error());
         return entry;
     }
     GpuPackageParse::collectRuntimeParams(entry.meta.parameters, &entry.gpu);
+
+    // A name or a list, as in effect.json. Only the glyph index applies to a clip animation.
+    for (const QString &requirement : GpuPackageParse::requirementList(root)) {
+        if (requirement != QLatin1String("glyphIndex")) {
+            entry.gpu.valid = false;
+            setError(errorOut, &entry, QStringLiteral("unsupported requires '%1'").arg(requirement));
+            return entry;
+        }
+        entry.gpu.needsGlyphIndex = true;
+    }
 
     return entry;
 }

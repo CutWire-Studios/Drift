@@ -1,5 +1,7 @@
 #pragma once
 
+#include "core/base/Expected.h"
+
 #include <QString>
 
 #include <memory>
@@ -7,7 +9,7 @@
 namespace drift {
 
 // Writes interleaved float PCM to a lossless FLAC file, consumed afterwards as ordinary media by
-// ClipReaderPool (and, for denoise previews, by QtMultimedia).
+// ClipReaderPool (and, for denoise previews, by PreviewMediaPlayer).
 //
 // FLAC rather than WAV because these files are clip-length audio renders that live in the app's
 // cache directory: lossless either way, and roughly half the bytes. 16-bit is the encoder's input
@@ -19,13 +21,13 @@ public:
     AudioFileWriter();
     ~AudioFileWriter();
 
-    bool open(const QString &path, int sampleRate, int channels, QString *errorOut);
+    [[nodiscard]] Expected<> open(const QString &path, int sampleRate, int channels);
 
     // Frames must be appended in order. `interleaved` holds `frames * channels` samples.
-    bool writeFrames(const float *interleaved, int frames, QString *errorOut);
+    [[nodiscard]] Expected<> writeFrames(const float *interleaved, int frames);
 
     // Flushes and moves the temp file into place. Without this the file stays a ".part".
-    bool finish(QString *errorOut);
+    [[nodiscard]] Expected<> finish();
 
     // Closes and removes the partial file. Safe to call after finish().
     void abort();
@@ -57,5 +59,17 @@ void sweepStaleVoiceovers();
 // projects and are never touched — only the "-preview"/"-original" pairs, which are scratch and
 // are orphaned by a crash or a closed window. Called once at startup.
 void sweepDenoisePreviews();
+
+// <AppDataLocation>/stems, created on demand.
+QString stemsCacheDir();
+
+// A fresh, unused absolute path inside stemsCacheDir(). `suffix` distinguishes the three preview
+// snippets from each other; pass an empty string for a committed render.
+QString newStemPath(const QString &suffix = QString());
+
+// Deletes leftover A/B preview snippets. Committed renders are referenced by clips in saved
+// projects and are never touched — only the "-preview-" snippets, which are scratch and are
+// orphaned by a crash or a closed window. Called once at startup.
+void sweepStemPreviews();
 
 } // namespace drift

@@ -1,10 +1,11 @@
 import QtQuick
+import Drift
 
 // One guide: a line, a margin rect, or a centred aspect frame.
 Rectangle {
     id: mark
 
-    required property var modelData
+    required property guideItem modelData
     required property real canvasWidth
     required property real canvasHeight
 

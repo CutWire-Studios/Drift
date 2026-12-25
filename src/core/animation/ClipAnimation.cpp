@@ -1,6 +1,10 @@
 #include "core/animation/ClipAnimation.h"
 
+#include "core/animation/AnimationJson.h"
+
 #include <QCoreApplication>
+#include <QDebug>
+#include <QJsonDocument>
 #include <QEasingCurve>
 #include <QHash>
 
@@ -106,38 +110,52 @@ FadeCurve clipAnimEaseToCurve(ClipAnimEase ease)
     return FadeCurve::Smooth;
 }
 
+void migrateClipAnimationJson(json::Generic &animation)
+{
+    auto *object = animation.get_if<json::Generic::object_t>();
+    if (!object)
+        return;
+    const auto text = [&](std::string_view key) {
+        const auto it = object->find(key);
+        return it != object->end() && it->second.is_string() ? QString::fromStdString(it->second.get_string()) : QString();
+    };
+
+    if (text("kind") == QLatin1String("none"))
+        object->erase(std::string_view("kind"));
+
+    if (!object->contains(std::string_view("durationUs")) && object->contains(std::string_view("duration"))) {
+        const auto it = object->find(std::string_view("duration"));
+        const double seconds = it->second.is_number() ? it->second.as_number() : 0.5;
+        animation["durationUs"].data = int64_t(secondsToUs(seconds));
+    }
+    object->erase(std::string_view("duration"));
+
+    if (!object->contains(std::string_view("curve"))) {
+        const FadeCurve curve = clipAnimEaseToCurve(clipAnimEaseFromString(text("ease")));
+        animation["curve"].data = fadeCurveToString(curve).toStdString();
+    }
+    object->erase(std::string_view("ease"));
+}
+
 QJsonObject clipAnimationToJson(const ClipAnimation &anim)
 {
-    QJsonObject object{
-        {QStringLiteral("kind"), anim.kindId.isEmpty() ? QStringLiteral("none") : anim.kindId},
-        {QStringLiteral("durationUs"), static_cast<double>(anim.durationUs)},
-        {QStringLiteral("curve"), fadeCurveToString(anim.curve)},
-    };
-    if (!anim.parameters.isEmpty())
-        object.insert(QStringLiteral("parameters"), QJsonObject::fromVariantMap(anim.parameters));
-    if ((anim.curve == FadeCurve::Custom && !anim.shape.isEmpty())
-        || (anim.curve == FadeCurve::Bezier && anim.shape.hasHandles()))
-        object.insert(QStringLiteral("shape"), anim.shape.toJson());
+    QJsonObject object = QJsonDocument::fromJson(json::write(anim)).object();
+    // The v47 spelling of an empty kind, so files stay byte-identical until the format moves.
+    if (!object.contains(QStringLiteral("kind")))
+        object.insert(QStringLiteral("kind"), QStringLiteral("none"));
     return object;
 }
 
 ClipAnimation clipAnimationFromJson(const QJsonObject &object)
 {
-    ClipAnimation anim;
-    const QString kind = object.value(QStringLiteral("kind")).toString();
-    anim.kindId = kind == QLatin1String("none") ? QString() : kind;
-    if (object.contains(QStringLiteral("durationUs")))
-        anim.durationUs = static_cast<TimeUs>(object.value(QStringLiteral("durationUs")).toDouble());
-    else if (object.contains(QStringLiteral("duration")))
-        anim.durationUs = secondsToUs(object.value(QStringLiteral("duration")).toDouble(0.5));
-    if (object.contains(QStringLiteral("curve")))
-        anim.curve = fadeCurveFromString(object.value(QStringLiteral("curve")).toString());
-    else
-        anim.curve = clipAnimEaseToCurve(clipAnimEaseFromString(object.value(QStringLiteral("ease")).toString()));
-    if (object.contains(QStringLiteral("shape")))
-        anim.shape = FadeShape::fromJson(object.value(QStringLiteral("shape")));
-    anim.parameters = object.value(QStringLiteral("parameters")).toObject().toVariantMap();
-    return anim;
+    json::Generic doc = json::toGeneric(object);
+    migrateClipAnimationJson(doc);
+    const Expected<ClipAnimation> anim = json::readGeneric<ClipAnimation>(doc);
+    if (!anim) {
+        qWarning().noquote() << "Ignoring an unreadable clip animation:" << anim.error();
+        return {};
+    }
+    return *anim;
 }
 
 // settled: 0 = fully away, 1 = in place. entering flips slide/spin departure direction.

@@ -1,0 +1,12 @@
+{
+  "format": 1, "id": "decoder", "label": "Decoder", "category": "character", "sampleText": "DECODING",
+  "slots": ["in", "out"], "order": 55,
+  "defaults": { "unit": "character", "stagger": 0.06, "duration": 0.4, "ease": "linear" },
+  "params": [
+    { "id": "rate", "type": "scalar", "label": "Glyph rate", "unit": "Hz", "min": 2, "max": 60, "step": 1, "default": 20 }
+  ],
+  "animators": [ {
+    "selectors": [ "stagger" ],
+    "props": { "scramble": { "enabled": true, "rateHz": "{rate}" } }
+  } ]
+}

@@ -15,10 +15,10 @@ PanelFrame {
     property bool runtimeReady: Addons.runtimeAvailable()
     property string loadedKey: ""
 
-    readonly property var clipData: EditorState.selectedClipData
+    readonly property clipView clipData: EditorState.selectedClipData
     readonly property bool eligible: EditorState.selectedTrack >= 0 && EditorState.selectedClip >= 0
                                      && (clipData.kind === "audio" || clipData.kind === "video")
-                                     && !clipData.sequenceId
+                                     && clipData.sequenceId === ""
     readonly property bool installed: denoiseReady && runtimeReady
 
     function keyFor(track, clip) {
@@ -53,8 +53,7 @@ PanelFrame {
         }
         const key = root.keyFor(EditorState.selectedTrack, EditorState.selectedClip)
         if (key !== root.loadedKey)
-            root.openClip(EditorState.selectedTrack, EditorState.selectedClip,
-                          clipData.duration !== undefined ? clipData.duration : 0)
+            root.openClip(EditorState.selectedTrack, EditorState.selectedClip, clipData.duration)
     }
 
     onShownChanged: {

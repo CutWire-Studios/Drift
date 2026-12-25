@@ -1,5 +1,6 @@
 #pragma once
 
+#include "app/jobs/vision/SceneValues.h"
 #include "core/project/clip/Clip.h"
 #include "engine/ml/vision/detection/SceneDetect.h"
 
@@ -7,7 +8,7 @@
 #include <QObject>
 #include <QSharedPointer>
 #include <QString>
-#include <QVariantList>
+#include <QVariantMap>
 
 #include <functional>
 
@@ -21,19 +22,20 @@ class SceneDetectController : public QObject
 {
     Q_OBJECT
 
-    Q_PROPERTY(QVariantList list READ list NOTIFY listChanged)
-    Q_PROPERTY(QString clipId READ clipId NOTIFY listChanged)
+    Q_PROPERTY(QList<drift::SceneRow> list READ list NOTIFY listChanged FINAL)
+    Q_PROPERTY(QString clipId READ clipId NOTIFY listChanged FINAL)
     // Source file the live analysis describes, so the panel can ask for thumbnails.
-    Q_PROPERTY(QString clipPath READ clipPath NOTIFY listChanged)
-    Q_PROPERTY(int clipRotationCorrection READ clipRotationCorrection NOTIFY listChanged)
-    Q_PROPERTY(bool detecting READ detecting NOTIFY detectingChanged)
-    Q_PROPERTY(double progress READ progress NOTIFY progressChanged)
-    Q_PROPERTY(QString status READ status NOTIFY statusChanged)
+    Q_PROPERTY(QString clipPath READ clipPath NOTIFY listChanged FINAL)
+    Q_PROPERTY(int clipRotationCorrection READ clipRotationCorrection NOTIFY listChanged FINAL)
+    Q_PROPERTY(bool detecting READ detecting NOTIFY detectingChanged FINAL)
+    Q_PROPERTY(double progress READ progress NOTIFY progressChanged FINAL)
+    Q_PROPERTY(QString status READ status NOTIFY statusChanged FINAL)
+    Q_PROPERTY(double threshold READ threshold NOTIFY thresholdChanged FINAL)
 
 public:
     explicit SceneDetectController(AppController *app, QObject *parent = nullptr);
 
-    QVariantList list() const { return m_scenes; }
+    QList<drift::SceneRow> list() const { return m_scenes; }
     QString clipId() const { return m_sceneClipId; }
     QString clipPath() const { return m_sceneClipPath; }
     int clipRotationCorrection() const { return m_sceneClipRotationCorrection; }
@@ -55,7 +57,7 @@ public:
     // Map a moment in a clip's source to where it lands on the timeline, through trim, speed
     // and reverse.
     static double sourceToTimeline(const drift::Clip &clip, double sourceSeconds);
-    static bool sceneMatches(const QVariantMap &scene, const QString &label, double minScore);
+    static bool sceneMatches(const drift::SceneRow &scene, const QString &label, double minScore);
     // Timeline seconds of every detected boundary inside the clip that was analysed.
     QList<double> cutTimes(double minScore, const QString &label) const;
     // Failure comes back as {error: code, message}; success as {clips, at}.
@@ -67,7 +69,7 @@ public:
     Q_INVOKABLE void splitAtScenes(int trackIndex, int clipIndex);
     Q_INVOKABLE void addMarkersAtScenes();
     // Sensitivity, persisted in QSettings so a scan does not forget it between sessions.
-    Q_INVOKABLE double threshold() const;
+    double threshold() const;
     Q_INVOKABLE void setThreshold(double threshold);
 
     // Scans a file's range for callers that keep their own state (Source Lab): the scene list,
@@ -95,13 +97,14 @@ signals:
     void detectingChanged();
     void progressChanged();
     void statusChanged();
+    void thresholdChanged();
     void finished(bool ok, const QString &message);
 
 private:
     AppController *m_app = nullptr;
     // Only one clip's analysis is live at a time — the panel shows the
     // selected clip — so this needs no cache of its own beyond the on-disk one.
-    QVariantList m_scenes;
+    QList<drift::SceneRow> m_scenes;
     QString m_sceneClipId;
     QString m_sceneClipPath;
     int m_sceneClipRotationCorrection = 0;

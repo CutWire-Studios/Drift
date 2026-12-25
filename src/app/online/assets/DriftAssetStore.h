@@ -5,12 +5,13 @@
 #include <QPair>
 #include <QPointer>
 #include <QUrl>
-#include <QVariantMap>
 
 #include <functional>
 #include <memory>
 
-class DownloadCenter;
+#include "app/online/downloads/DownloadCenter.h"
+#include "app/online/marketplace/MarketItem.h"
+
 
 namespace drift::market {
 class FileFetch;
@@ -29,7 +30,7 @@ class DriftAssetStore : public QObject
 {
     Q_OBJECT
     // Bumped whenever any asset's install state changes; QML bindings on state() read it.
-    Q_PROPERTY(int revision READ revision NOTIFY revisionChanged)
+    Q_PROPERTY(int revision READ revision NOTIFY revisionChanged FINAL)
 
 public:
     using Importer = std::function<QStringList(const QStringList &)>;
@@ -52,16 +53,16 @@ public:
 
     // Install directory key: the item id for its default (first) design, otherwise
     // "<id>--<variant>".
-    Q_INVOKABLE QString installKey(const QVariantMap &item, const QString &variantId = QString()) const;
+    Q_INVOKABLE QString installKey(const MarketItem &item, const QString &variantId = QString()) const;
     // none | installing | installed | failed
     Q_INVOKABLE QString state(const QString &key) const;
-    Q_INVOKABLE QString itemState(const QVariantMap &item, const QString &variantId = QString()) const;
+    Q_INVOKABLE QString itemState(const MarketItem &item, const QString &variantId = QString()) const;
     // Absolute path of the installed main file (.json / .glb), empty when not installed.
     Q_INVOKABLE QString localPath(const QString &key) const;
     // Lottie and objects are imported into the media bin and ready(key, binAssetId) fires; face
     // props are added to the prop library and ready(key, "") fires. Safe to call again while an
     // install is running.
-    Q_INVOKABLE void install(const QVariantMap &item, const QString &variantId = QString());
+    Q_INVOKABLE void install(const MarketItem &item, const QString &variantId = QString());
 
 signals:
     void revisionChanged();
@@ -81,7 +82,7 @@ private:
     void cancel(const QString &key);
     void publishStatus(const std::shared_ptr<Install> &install, const QString &status,
                        const QString &phase, double progress, qint64 bytes = 0, qint64 total = 0,
-                       const QVariantMap &result = {}, const QString &code = {},
+                       const DownloadResult &result = {}, const QString &code = {},
                        const QString &error = {}, bool retryable = false);
     void setState(const QString &key, const QString &state);
 
@@ -92,6 +93,6 @@ private:
     DownloadCenter *m_center = nullptr;
     QHash<QString, QString> m_states;
     QHash<QString, std::shared_ptr<Install>> m_installs;
-    QHash<QString, QPair<QVariantMap, QString>> m_retry;
+    QHash<QString, QPair<MarketItem, QString>> m_retry;
     int m_revision = 0;
 };

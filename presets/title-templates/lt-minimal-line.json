@@ -1,0 +1,109 @@
+{
+  "format": 1,
+  "id": "lt-minimal-line",
+  "label": "Lower third: minimal line",
+  "category": "lower-third",
+  "order": 70,
+  "duration": 5,
+  "elements": [
+    {
+      "type": "text",
+      "key": "name",
+      "label": "Name",
+      "text": "Morgan Ellis",
+      "box": [
+        0.07,
+        0.72,
+        0.6,
+        0.07
+      ],
+      "font": "Inter",
+      "weight": 700,
+      "size": 0.05,
+      "color": "#FFFFFF",
+      "align": "left",
+      "valign": "middle",
+      "shadow": {
+        "color": "#000000",
+        "y": 0.06,
+        "blur": 0.2,
+        "opacity": 0.45
+      },
+      "in": {
+        "preset": "fade-up-char",
+        "duration": 0.5,
+        "unit": "character",
+        "ease": "easeOut",
+        "stagger": 0.02
+      },
+      "out": {
+        "preset": "fade",
+        "duration": 0.35,
+        "unit": "block",
+        "ease": "easeIn"
+      }
+    },
+    {
+      "type": "shape",
+      "name": "Rule",
+      "shape": "rectangle",
+      "box": [
+        0.07,
+        0.8,
+        0.22,
+        0.004
+      ],
+      "fill": "#FACC15",
+      "start": 0.2,
+      "in": {
+        "anim": "slideRight",
+        "duration": 0.5,
+        "ease": "easeOut"
+      },
+      "out": {
+        "anim": "slideLeft",
+        "duration": 0.4,
+        "ease": "easeIn"
+      }
+    },
+    {
+      "type": "text",
+      "key": "role",
+      "label": "Role",
+      "text": "Product Designer",
+      "box": [
+        0.07,
+        0.815,
+        0.6,
+        0.05
+      ],
+      "font": "Inter",
+      "weight": 500,
+      "size": 0.028,
+      "color": "#E5E7EB",
+      "align": "left",
+      "valign": "middle",
+      "case": "upper",
+      "letterSpacing": 0.15,
+      "shadow": {
+        "color": "#000000",
+        "y": 0.06,
+        "blur": 0.2,
+        "opacity": 0.45
+      },
+      "start": 0.4,
+      "in": {
+        "preset": "fade",
+        "duration": 0.5,
+        "unit": "block",
+        "ease": "easeOut"
+      },
+      "out": {
+        "preset": "fade",
+        "duration": 0.35,
+        "unit": "block",
+        "ease": "easeIn"
+      }
+    }
+  ]
+}

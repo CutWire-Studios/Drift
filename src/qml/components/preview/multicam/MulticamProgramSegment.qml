@@ -5,7 +5,7 @@ import Drift
 Rectangle {
     id: segment
 
-    required property var modelData
+    required property multicamProgramClip modelData
     required property real laneWidth
     required property real laneHeight
     required property real span

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/effects/BlendMode.h"
+#include "core/base/Expected.h"
 #include "core/animation/Keyframe.h"
 #include "core/text/animation/TextParamSpec.h"
 #include "core/project/sources/VectorSource.h"
@@ -11,6 +12,8 @@
 #include <QMap>
 #include <QPointF>
 #include <QString>
+#include <QStringList>
+#include <QTransform>
 
 // The look of a text block or a shape as an ordered stack of shading layers (Resolve's "shading
 // elements"): each layer is a fill, stroke, shadow, glow or extrude painted from a solid colour, a
@@ -30,7 +33,8 @@ enum class TextGradientKind { Linear, Radial, Sweep };
 // behaviour); Line / Word / Glyph re-map per piece; AccentRun = the contiguous run of accented
 // words the piece belongs to (a gradient on the highlighted words only).
 enum class TextGradientSpace { Block, Line, Word, Glyph, AccentRun };
-enum class TextLayerScope { All, Base, Accent };
+// Role paints only the words of TextShadingLayer::scopeRole (0 Base, 1 Active, 2-4 Emphasis 1-3).
+enum class TextLayerScope { All, Base, Accent, Role };
 // Where a stroke sits relative to the outline: centred on it, grown outward only, or kept inside.
 enum class StrokeAlign { Center, Outside, Inside };
 enum class StrokeDash { Solid, Dash, Dot, DashDot };
@@ -79,14 +83,36 @@ struct TextGradient
     TextGradientSpace space = TextGradientSpace::Block;
 };
 
+// Image: `path` is a still the paint repeats or stretches. Video: `assetId` is a bin video (or image), played from
+// `videoOffsetSec` into the file at the text clip's start at `videoSpeed`, wrapping when `videoLoop`
+// and holding the last frame otherwise. A video fill is composited on the GPU through a coverage matte
+// of the text, so the text raster stays time-independent.
+enum class TextTextureSource { Image, Video };
+QString textTextureSourceToString(TextTextureSource source);
+TextTextureSource textTextureSourceFromString(const QString &source);
+
 struct TextTexture
 {
+    // Video: the bin asset played (`path` is then empty). Image textures, and a video fill whose file
+    // is not in the bin, use `path`.
+    QString assetId;
     QString path;
     double scale = 1.0;
     double angle = 0.0;
     QPointF offset;
     bool tile = true;
+    TextTextureSource source = TextTextureSource::Image;
+    double videoOffsetSec = 0.0;
+    double videoSpeed = 1.0;
+    bool videoLoop = true;
 };
+
+// Maps a point of the text raster to a normalised point of the video: the video fitted into `box`
+// (cover when `tile` is off, native pixels repeated when on), then moved, scaled and turned like an image texture.
+QTransform textVideoFillTransform(const TextTexture &texture, const QRectF &box, const QSizeF &videoSize);
+
+// Source time of a video fill `localUs` into the text clip; `mediaDurationUs` <= 0 means unknown (no wrap).
+qint64 textVideoSourceUs(const TextTexture &texture, qint64 localUs, qint64 mediaDurationUs);
 
 // A shader effect (SkSL) over the layer's base paint; ids are the renderer's registry
 // ("shine", "shimmer", "neon-pulse", "glitch", "chrome", "dissolve").
@@ -116,7 +142,7 @@ struct TextShadingLayer
     double offsetX = 0.0; // project px at pixelSize
     double offsetY = 0.0;
     double blur = 0.0;    // shadow blur / glow radius / soft fill, px
-    double width = 2.0;   // stroke width | extrude depth, px
+    double width = 2.0;   // stroke width | extrude depth | long-shadow length, px
     double spread = 0.0;  // shadow / glow dilation, px
     StrokeAlign strokeAlign = StrokeAlign::Outside; // the legacy outline grew outward only
     StrokeDash dash = StrokeDash::Solid;
@@ -135,7 +161,14 @@ struct TextShadingLayer
     int extrudeSteps = 8;
     double extrudeAngle = 45.0;
     double extrudeDarken = 0.5;
+    // Long shadow: instead of stacked copies, the glyph swept `width` px along extrudeAngle and filled
+    // with one gradient from the layer colour to extrudeColorEnd (invalid = the layer colour), its
+    // alpha falling by extrudeFade (0..1) toward the tail.
+    bool extrudeLong = false;
+    double extrudeFade = 0.0;
+    QColor extrudeColorEnd;
     TextLayerScope scope = TextLayerScope::All;
+    int scopeRole = 0; // the role a Role scope selects
 };
 
 TextShadingLayer solidFillLayer(const QColor &color, const QString &id = QStringLiteral("fill"));
@@ -143,6 +176,15 @@ TextShadingLayer strokeLayer(double width, const QColor &color, const QString &i
 TextShadingLayer shadowLayer(const QColor &color, double offsetX, double offsetY, double blur, double opacity,
                              const QString &id = QStringLiteral("shadow"));
 TextShadingLayer glowLayer(const QColor &color, double radius, double opacity, const QString &id = QStringLiteral("glow"));
+
+// The layer's video source when it is a fill or stroke painted from a video texture with a file, else null.
+const TextTexture *videoFillOf(const TextShadingLayer &layer);
+// Indices of the enabled layers that fill from a video, bottom first. Each draws above the layers
+// listed before it and beneath the ones after it.
+QList<int> videoFillLayerIndices(const QList<TextShadingLayer> &layers);
+
+// The bin assets the layers' video fills play, one per layer (enabled or not), so a caller can count uses.
+QStringList videoFillAssetIds(const QList<TextShadingLayer> &layers);
 
 QString mintTextLayerId(const QList<TextShadingLayer> &layers);
 TextShadingLayer *findTextLayer(QList<TextShadingLayer> &layers, const QString &id);
@@ -186,8 +228,8 @@ const QList<TextEffectSpec> &textShaderEffectSpecs();
 const TextEffectSpec *textShaderEffectSpec(const QString &id);
 
 QJsonObject textPaintToJson(const TextPaint &paint);
-TextPaint textPaintFromJson(const QJsonObject &o);
+[[nodiscard]] Expected<TextPaint> textPaintFromJson(const QJsonObject &o);
 QJsonObject textShadingLayerToJson(const TextShadingLayer &layer);
-TextShadingLayer textShadingLayerFromJson(const QJsonObject &o);
+[[nodiscard]] Expected<TextShadingLayer> textShadingLayerFromJson(const QJsonObject &o);
 
 } // namespace drift

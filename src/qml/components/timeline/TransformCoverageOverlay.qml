@@ -5,7 +5,7 @@ import Drift
 Item {
     id: root
 
-    property var tracks: []
+    property list<trackView> tracks
     property real pxPerSecond: 1
     // function(index) -> row top / height, in this item's coordinates.
     property var rowTop: null
@@ -26,9 +26,9 @@ Item {
         const c = EditorState.selectedClip
         return c >= 0 && c < clips.length ? clips[c] : null
     }
-    readonly property var covered: {
-        const dep = tracks.length
-        return layerClip ? (EditorState.transformLayerCoverage(layerIndex).covers || []) : []
+    readonly property list<int> covered: {
+        Reactive.dependsOn(tracks.length)
+        return layerClip ? EditorState.transformLayerCoverage(layerIndex).covers : []
     }
 
     visible: layerClip !== null && draggingTrack !== layerIndex

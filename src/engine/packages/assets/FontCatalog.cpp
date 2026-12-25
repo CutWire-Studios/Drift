@@ -1,5 +1,6 @@
 #include "engine/packages/assets/FontCatalog.h"
 
+#include "core/base/Json.h"
 #include "engine/addons/PackageSearchPaths.h"
 #ifdef DRIFT_WITH_SKIA
 #include "engine/render2d/text/fonts/SkiaFontCollection.h"
@@ -12,16 +13,16 @@
 #include <QFileInfo>
 #include <QFontDatabase>
 #include <QHash>
-#include <QJsonArray>
-#include <QJsonDocument>
-#include <QJsonObject>
 #include <QMutex>
 #include <QMutexLocker>
 #include <QStandardPaths>
 
 #include <algorithm>
+#include <atomic>
 #include <cstdlib>
 #include <limits>
+#include <optional>
+#include <vector>
 
 QList<int> FontFamilyEntry::weights() const
 {
@@ -43,12 +44,31 @@ bool FontFamilyEntry::hasItalic() const
     return false;
 }
 
+struct FontFaceJson
+{
+    std::optional<QString> file;
+    std::optional<int> weight;
+    std::optional<bool> italic;
+    std::optional<QString> styleName;
+};
+
+struct FontFamilyJson
+{
+    std::optional<QString> id;
+    std::optional<QString> family;
+    std::optional<QString> category;
+    std::optional<QString> license;
+    std::optional<int> order;
+    std::optional<std::vector<FontFaceJson>> faces;
+};
+
 namespace {
 
 QList<FontFamilyEntry> g_catalog;
-QHash<QString, int> g_familyIndex; // lowercased family name -> index
+QHash<QString, qsizetype> g_familyIndex; // lowercased family name -> index
 QMutex g_mutex;
 bool g_initialized = false;
+std::atomic<quint64> g_generation{0};
 
 FontFamilyEntry loadPackage(const QString &packageDir)
 {
@@ -58,23 +78,21 @@ FontFamilyEntry loadPackage(const QString &packageDir)
     if (!file.open(QIODevice::ReadOnly))
         return entry;
 
-    const QJsonObject root = QJsonDocument::fromJson(file.readAll()).object();
-    if (root.isEmpty())
+    const auto root = drift::json::readTolerant<FontFamilyJson>(file.readAll());
+    if (!root)
         return entry;
 
-    entry.id = root.value(QStringLiteral("id")).toString();
-    entry.family = root.value(QStringLiteral("family")).toString();
-    entry.category = root.value(QStringLiteral("category")).toString();
-    entry.license = root.value(QStringLiteral("license")).toString();
-    entry.order = root.value(QStringLiteral("order")).toInt();
+    entry.id = root->id.value_or(QString());
+    entry.family = root->family.value_or(QString());
+    entry.category = root->category.value_or(QString());
+    entry.license = root->license.value_or(QString());
+    entry.order = root->order.value_or(0);
     entry.packageDir = packageDir;
     if (entry.family.isEmpty())
         return {};
 
-    const QJsonArray faces = root.value(QStringLiteral("faces")).toArray();
-    for (const QJsonValue &value : faces) {
-        const QJsonObject object = value.toObject();
-        const QString relative = object.value(QStringLiteral("file")).toString();
+    for (const FontFaceJson &object : root->faces.value_or(std::vector<FontFaceJson>())) {
+        const QString relative = object.file.value_or(QString());
         const QString absolute = QDir(packageDir).filePath(relative);
         if (relative.isEmpty() || !QFile::exists(absolute))
             continue;
@@ -93,9 +111,9 @@ FontFamilyEntry loadPackage(const QString &packageDir)
 #endif
 
         FontFace face;
-        face.weight = qBound(100, object.value(QStringLiteral("weight")).toInt(400), 900);
-        face.italic = object.value(QStringLiteral("italic")).toBool();
-        face.styleName = object.value(QStringLiteral("styleName")).toString();
+        face.weight = qBound(100, object.weight.value_or(400), 900);
+        face.italic = object.italic.value_or(false);
+        face.styleName = object.styleName.value_or(QString());
         face.file = absolute;
         entry.faces.append(face);
     }
@@ -153,6 +171,9 @@ void rebuildLocked(const QStringList &packageRoots)
     for (int i = 0; i < g_catalog.size(); ++i)
         g_familyIndex.insert(g_catalog.at(i).family.toLower(), i);
 
+    // Nothing was laid out before the first build.
+    if (g_initialized)
+        ++g_generation;
     g_initialized = true;
 }
 
@@ -184,6 +205,11 @@ const FontFace *nearestFace(const FontFamilyEntry &entry, int weight, bool itali
 }
 
 } // namespace
+
+quint64 fontRegistryGeneration()
+{
+    return g_generation;
+}
 
 void reloadFontCatalog(const QStringList &packageRoots)
 {
@@ -277,21 +303,16 @@ void reloadUserFonts()
         else
             qWarning("FontCatalog: could not load user font %s", qPrintable(path));
     }
+    ++g_generation;
 }
 
-QStringList importUserFontFile(const QString &path, QString *error)
+Expected<QStringList> importUserFontFile(const QString &path)
 {
-    auto fail = [&](const QString &message) {
-        if (error)
-            *error = message;
-        return QStringList();
-    };
-
     if (!isFontFile(path))
-        return fail(QCoreApplication::translate("FontCatalog", "Choose a .ttf, .otf or .ttc font file"));
+        return std::unexpected(QCoreApplication::translate("FontCatalog", "Choose a .ttf, .otf or .ttc font file"));
     const QString dirPath = userFontDir();
     if (dirPath.isEmpty() || !QDir().mkpath(dirPath))
-        return fail(QCoreApplication::translate("FontCatalog", "Could not create the fonts folder"));
+        return std::unexpected(QCoreApplication::translate("FontCatalog", "Could not create the fonts folder"));
 
     const QFileInfo source(path);
     const QDir dir(dirPath);
@@ -299,16 +320,17 @@ QStringList importUserFontFile(const QString &path, QString *error)
     for (int n = 2; QFile::exists(target); ++n)
         target = dir.filePath(QStringLiteral("%1-%2.%3").arg(source.completeBaseName()).arg(n).arg(source.suffix()));
     if (!QFile::copy(path, target))
-        return fail(QCoreApplication::translate("FontCatalog", "Could not copy the font file"));
+        return std::unexpected(QCoreApplication::translate("FontCatalog", "Could not copy the font file"));
 
     UserFont font;
     font.path = target;
     if (!registerUserFile(target, &font.families, &font.qtId)) {
         QFile::remove(target);
-        return fail(QCoreApplication::translate("FontCatalog", "That file is not a usable font"));
+        return std::unexpected(QCoreApplication::translate("FontCatalog", "That file is not a usable font"));
     }
     QMutexLocker lock(&g_userMutex);
     g_userFonts.append(font);
+    ++g_generation;
     return font.families;
 }
 
@@ -316,7 +338,7 @@ bool removeUserFont(const QString &family)
 {
     QMutexLocker lock(&g_userMutex);
     bool removed = false;
-    for (int i = g_userFonts.size() - 1; i >= 0; --i) {
+    for (qsizetype i = g_userFonts.size() - 1; i >= 0; --i) {
         const UserFont &font = g_userFonts.at(i);
         if (!font.families.contains(family))
             continue;
@@ -328,6 +350,8 @@ bool removeUserFont(const QString &family)
         g_userFonts.removeAt(i);
         removed = true;
     }
+    if (removed)
+        ++g_generation;
     return removed;
 }
 
@@ -378,12 +402,72 @@ const FontFace *faceForStyle(const FontFamilyEntry &entry, const drift::TextStyl
 
 } // namespace
 
+FontOrigin fontOrigin(const QString &family)
+{
+    if (fontFamilyForName(family))
+        return FontOrigin::Catalog;
+    if (userFontFamilies().contains(family, Qt::CaseInsensitive))
+        return FontOrigin::User;
+#ifdef DRIFT_WITH_SKIA
+    if (drift::skia::systemFamilyAvailable(family))
+        return FontOrigin::System;
+#else
+    if (QFontDatabase::families().contains(family, Qt::CaseInsensitive))
+        return FontOrigin::System;
+#endif
+    return FontOrigin::Missing;
+}
+
+std::optional<EmbeddableFont> embeddableFontFile(const QString &family, int weight, bool italic)
+{
+#ifdef DRIFT_WITH_SKIA
+    const FontOrigin origin = fontOrigin(family);
+    if (origin != FontOrigin::User && origin != FontOrigin::System)
+        return std::nullopt;
+    if (const auto data = drift::skia::fontFileData(family, weight, italic, origin == FontOrigin::User))
+        return EmbeddableFont{data->bytes, data->suffix, data->ttcIndex, data->restricted};
+#else
+    Q_UNUSED(family) Q_UNUSED(weight) Q_UNUSED(italic)
+#endif
+    return std::nullopt;
+}
+
+FontWeightRange fontWeightRange(const QString &family)
+{
+#ifdef DRIFT_WITH_SKIA
+    std::optional<drift::skia::WeightAxis> axis;
+    if (const FontFamilyEntry *entry = fontFamilyForName(family)) {
+        for (const FontFace &face : entry->faces) {
+            if ((axis = drift::skia::weightAxis(face.file)))
+                break;
+        }
+    } else {
+        axis = drift::skia::weightAxis(family);
+    }
+    if (axis)
+        return {true, axis->min, axis->max, axis->def};
+#else
+    Q_UNUSED(family)
+#endif
+    return {};
+}
+
 ResolvedFont resolveFont(const drift::TextStyle &style)
 {
+    const int weight = qBound(1, style.fontWeight, 1000);
     const FontFamilyEntry *entry = fontFamilyForName(style.fontFamily);
-    if (!entry)
-        return {style.fontFamily, qBound(100, style.fontWeight, 900), style.italic, false};
+    if (!entry) {
+#ifdef DRIFT_WITH_SKIA
+        if (const auto instance = drift::skia::weightInstance(style.fontFamily, weight))
+            return {instance->alias, instance->weight, style.italic, true};
+#endif
+        return {style.fontFamily, weight, style.italic, false};
+    }
     const FontFace *face = faceForStyle(*entry, style);
+#ifdef DRIFT_WITH_SKIA
+    if (const auto instance = drift::skia::weightInstance(face->file, weight))
+        return {instance->alias, instance->weight, face->italic, true};
+#endif
     return {face->file, face->weight, face->italic, true};
 }
 
@@ -395,7 +479,7 @@ QFont fontForStyle(const drift::TextStyle &style, int pixelSizePx)
     if (!entry) { // not in the bundle — let the system font database resolve it
         QFont font(style.fontFamily);
         font.setPixelSize(px);
-        font.setWeight(QFont::Weight(qBound(100, style.fontWeight, 900)));
+        font.setWeight(QFont::Weight(qBound(1, style.fontWeight, 1000)));
         font.setItalic(style.italic);
         return font;
     }

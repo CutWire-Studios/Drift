@@ -10,13 +10,17 @@ Item {
     property string strip: ""
     readonly property bool previewReady: mock.ready && root.strip.length > 0
 
-    // The strip is generated when the media is imported, so it is known once placement is done.
     PreviewMockData {
         id: mock
+    }
 
-        onReadyChanged: if (ready)
-            root.strip = AssetLibrary.filmstripAt(AssetLibrary.indexOfId(
-                AssetLibrary.assetIdForPath(PreviewMediaDir + "/sunset-waves.mp4")))
+    // The strip is generated in the background after the import, so poll until it exists.
+    Timer {
+        interval: 100
+        repeat: true
+        running: mock.ready && root.strip.length === 0
+        onTriggered: root.strip = AssetLibrary.filmstripAt(AssetLibrary.indexOfId(
+            AssetLibrary.assetIdForPath(PreviewMediaDir + "/sunset-waves.mp4")))
     }
 
     Column {

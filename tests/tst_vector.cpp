@@ -196,8 +196,8 @@ void VectorTest::inspectSvgReportsSizeAndSmil()
 void VectorTest::probeFillsSource()
 {
     VectorSource source = slideSource();
-    QString error;
-    QVERIFY2(vec::probeVectorSource(source, &error), qPrintable(error));
+    const auto probed = vec::probeVectorSource(source);
+    QVERIFY2(probed, qPrintable(probed ? QString() : probed.error()));
     QCOMPARE(source.hash, vectorSourceHash(source.source.toUtf8()));
     QCOMPARE(source.width, 200);
     QCOMPARE(source.height, 100);
@@ -208,14 +208,16 @@ void VectorTest::probeFillsSource()
     VectorSource file;
     file.kind = VectorKind::Svg;
     file.path = QStringLiteral(DRIFT_TEST_DATA_DIR "/vector/still.svg");
-    QVERIFY2(vec::probeVectorSource(file, &error), qPrintable(error));
+    const auto probedFile = vec::probeVectorSource(file);
+    QVERIFY2(probedFile, qPrintable(probedFile ? QString() : probedFile.error()));
     QCOMPARE(file.width, 200);
     QCOMPARE(file.durationUs, TimeUs(0));
 
     VectorSource missing;
     missing.path = QStringLiteral("/nonexistent/x.json");
-    QVERIFY(!vec::probeVectorSource(missing, &error));
-    QVERIFY(!error.isEmpty());
+    const auto probedMissing = vec::probeVectorSource(missing);
+    QVERIFY(!probedMissing);
+    QVERIFY(!probedMissing.error().isEmpty());
 }
 
 // The box slides from x=30 to x=170 over two seconds: the red bounds must move right with time
@@ -594,10 +596,10 @@ void VectorTest::svgOverrideKeyframes()
     QVERIFY(isColor(renderAt(end, 0.0, QSize(200, 100)).pixel(30, 50), 255, 0, 0));
     QVERIFY(isColor(renderAt(source.resolvedAt(0), 0.0, QSize(200, 100)).pixel(30, 50), 0, 0, 0));
 
-    const VectorSource loaded = VectorSource::fromJson(source.toJson());
+    const VectorSource loaded = VectorSource::fromJson(source.toJson()).value();
     QCOMPARE(loaded.keyframes.size(), source.keyframes.size());
     QCOMPARE(loaded.keyframes.value(QStringLiteral("svg.strokeWidth")).evaluateAt(secondsToUs(1.0)), 20.0);
-    QVERIFY(!VectorSource::fromJson(styledSource().toJson()).isAnimated());
+    QVERIFY(!VectorSource::fromJson(styledSource().toJson()).value().isAnimated());
     QVERIFY(!styledSource().toJson().contains(QStringLiteral("keyframes")));
 
     // Unknown keys and the non-scalar visible are refused.
@@ -667,7 +669,7 @@ Project vectorProject(VectorSource source, double speed, bool reverse)
     Project project;
     project.setResolution(200, 100);
     project.tracks().clear();
-    project.tracks().append(Track{.type = TrackType::Shape});
+    project.tracks().append(Track{.id = {}, .type = TrackType::Shape, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
     Clip clip;
     clip.id = QStringLiteral("vec");
     clip.type = ClipType::Vector;

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/base/Expected.h"
 #include "core/base/Time.h"
 
 #include <QImage>
@@ -107,15 +108,15 @@ struct SceneDetectRequest
 // Same contract as WhisperTranscriber's callback.
 using SceneProgressFn = std::function<bool(double fraction, const QString &status)>;
 
-// Decode `request`'s range and work out where the shots begin. Returns an empty analysis
-// on failure or cancellation, with the reason in `errorOut`.
+// Decode `request`'s range and work out where the shots begin. Returns the reason on failure;
+// cancellation is an error with an empty message.
 //
 // Frames are sampled at the source frame rate, capped at kMaxSampleFps. Sampling every
 // frame matters: across a skipped gap a fast pan produces a larger difference than a real
 // cut does, which is what forces the reference implementation into a threshold its own
 // footage never reaches.
-SceneAnalysis detectScenes(const SceneDetectRequest &request,
-                           const SceneProgressFn &progress = {}, QString *errorOut = nullptr);
+[[nodiscard]] Expected<SceneAnalysis> detectScenes(const SceneDetectRequest &request,
+                                                   const SceneProgressFn &progress = {});
 
 // --- caching ----------------------------------------------------------------
 // Scene analysis describes the source media, not the project, so it is not stored in the

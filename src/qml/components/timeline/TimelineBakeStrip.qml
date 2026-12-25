@@ -22,7 +22,7 @@ Item {
         model: EditorState.bakes.bakes
         delegate: Item {
             id: seg
-            required property var modelData
+            required property bakeEntry modelData
             readonly property bool baking: modelData.state === "baking"
             readonly property bool stale: modelData.state === "stale"
 

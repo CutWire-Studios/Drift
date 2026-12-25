@@ -14,7 +14,7 @@ double medianInPlace(QVector<double> &values)
 {
     if (values.isEmpty())
         return 0.0;
-    const int mid = values.size() / 2;
+    const qsizetype mid = values.size() / 2;
     std::nth_element(values.begin(), values.begin() + mid, values.end());
     const double upper = values.at(mid);
     if (values.size() % 2)
@@ -148,11 +148,11 @@ QVector<QPointF> smoothPath(const QVector<QPointF> &path, int radius)
         return path;
 
     QVector<QPointF> out(path.size());
-    for (int i = 0; i < path.size(); ++i) {
-        const int a = qMax(0, i - radius);
-        const int b = qMin(path.size() - 1, i + radius);
+    for (qsizetype i = 0; i < path.size(); ++i) {
+        const qsizetype a = qMax<qsizetype>(0, i - radius);
+        const qsizetype b = qMin<qsizetype>(path.size() - 1, i + radius);
         QPointF sum;
-        for (int k = a; k <= b; ++k)
+        for (qsizetype k = a; k <= b; ++k)
             sum += path.at(k);
         const double n = static_cast<double>(b - a + 1);
         out[i] = QPointF(sum.x() / n, sum.y() / n);
@@ -242,7 +242,7 @@ QVector<QPointF> readTrfFrameTranslations(const QString &path)
 
 QVector<int> piecewiseLinearBreakpoints(const QVector<QPointF> &points, double epsilon)
 {
-    const int n = points.size();
+    const qsizetype n = points.size();
     QVector<int> keys;
     if (n <= 0)
         return keys;
@@ -352,14 +352,20 @@ void restoreStabilizeRestPose(Clip &clip)
         return;
     clip.positionX = {};
     clip.positionY = {};
-    clip.positionX.setKeyframe(0, clip.stabilizeRestX);
-    clip.positionY.setKeyframe(0, clip.stabilizeRestY);
-    if (clip.scaleX.keyframes().size() <= 1)
-        clip.scaleX.setKeyframe(0, clip.stabilizeRestW);
-    if (clip.scaleY.keyframes().size() <= 1)
-        clip.scaleY.setKeyframe(0, clip.stabilizeRestH);
-    if (clip.rotation.keyframes().size() <= 1)
-        clip.rotation.setKeyframe(0, clip.stabilizeRestRot);
+    clip.positionX.setStaticValue(clip.stabilizeRestX);
+    clip.positionY.setStaticValue(clip.stabilizeRestY);
+    if (clip.scaleX.keyframes().size() <= 1) {
+        clip.scaleX = {};
+        clip.scaleX.setStaticValue(clip.stabilizeRestW);
+    }
+    if (clip.scaleY.keyframes().size() <= 1) {
+        clip.scaleY = {};
+        clip.scaleY.setStaticValue(clip.stabilizeRestH);
+    }
+    if (clip.rotation.keyframes().size() <= 1) {
+        clip.rotation = {};
+        clip.rotation.setStaticValue(clip.stabilizeRestRot);
+    }
     clip.stabilizeHasRestPose = false;
 }
 
@@ -383,8 +389,8 @@ void applyStabilizePlan(Clip &clip, const StabilizePlan &plan, QSizeF canvas)
     KeyframeTrack<double> x;
     KeyframeTrack<double> y;
     if (plan.keys.isEmpty()) {
-        x.setKeyframe(0, clip.stabilizeRestX);
-        y.setKeyframe(0, clip.stabilizeRestY);
+        x.setStaticValue(clip.stabilizeRestX);
+        y.setStaticValue(clip.stabilizeRestY);
     } else {
         for (const StabilizeKeyframe &key : plan.keys) {
             // path dx/dy is in unzoomed layout pixels; after we enlarge the frame
@@ -395,10 +401,14 @@ void applyStabilizePlan(Clip &clip, const StabilizePlan &plan, QSizeF canvas)
     }
     clip.positionX = x;
     clip.positionY = y;
-    if (clip.scaleX.keyframes().size() <= 1)
-        clip.scaleX.setKeyframe(0, restScaleX * zoom);
-    if (clip.scaleY.keyframes().size() <= 1)
-        clip.scaleY.setKeyframe(0, restScaleY * zoom);
+    if (clip.scaleX.keyframes().size() <= 1) {
+        clip.scaleX = {};
+        clip.scaleX.setStaticValue(restScaleX * zoom);
+    }
+    if (clip.scaleY.keyframes().size() <= 1) {
+        clip.scaleY = {};
+        clip.scaleY.setStaticValue(restScaleY * zoom);
+    }
 }
 
 } // namespace drift

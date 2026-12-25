@@ -6,7 +6,7 @@ import Drift
 Shape {
     id: head
 
-    required property var headPath
+    required property list<point> headPath
     required property color ink
     required property bool show
 

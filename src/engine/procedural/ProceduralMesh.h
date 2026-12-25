@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -45,6 +46,18 @@ struct ProceduralMesh
         std::vector<float> data;
     };
 
+    // ProceduralSceneCache's memo of proceduralMeshHash, set only once the mesh is in a finished
+    // scene and so immutable. A copy starts without one, since a copy exists to be changed.
+    struct HashMemo
+    {
+        std::atomic<std::uint64_t> value{0};
+
+        HashMemo() = default;
+        HashMemo(const HashMemo &) {}
+        HashMemo &operator=(const HashMemo &) { value = 0; return *this; }
+    };
+    mutable HashMemo hashMemo;
+
     Topology topology = Topology::Triangles;
     std::vector<float> position; // xyz
     std::vector<float> normal;   // xyz, empty or one per vertex
@@ -53,6 +66,7 @@ struct ProceduralMesh
     std::vector<Custom> custom;  // attribute locations 4.. in this order
     std::vector<std::uint32_t> indices;
     std::vector<float> instances; // column-major mat4 per instance; empty means a single draw
+    std::vector<float> instanceColor; // rgba, empty or one per instance; drawn in place of `color`
 
     std::size_t vertexCount() const { return position.size() / 3; }
     std::size_t instanceCount() const { return instances.size() / 16; }

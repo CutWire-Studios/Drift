@@ -28,7 +28,7 @@ PanelFrame {
 
     // What the panel edits and the masks on it. Read from the controller on the selection and
     // playback signals below rather than bound, because each call returns a fresh snapshot.
-    property var target: ({ kind: "none" })
+    property maskTargetView target: ({ kind: "none" })
     property string hostClipId: ""
     readonly property var stackModel: EditorState.masking.stackModel
     readonly property bool hasTarget: target.kind !== "none"
@@ -79,7 +79,7 @@ PanelFrame {
     property bool clipAtPlayhead: false
     readonly property bool hasEnabledMask: stackModel.hasEnabled
     readonly property bool hasBrushMask: {
-        stackModel.revision
+        Reactive.dependsOn(stackModel.revision)
         return target.kind === "clip" && EditorState.masking.hasSelectedBrushMask(target.track, target.clip)
     }
     readonly property bool paintingTool: ["brush", "lasso", "scissors", "wand", "ai"].indexOf(EditorState.preview.maskingTool) >= 0
@@ -327,7 +327,7 @@ PanelFrame {
                     model: EditorState.masking.brushPresets()
 
                     delegate: ThemedChip {
-                        required property var modelData
+                        required property brushPresetView modelData
                         text: modelData.name
                         variant: "outline"
                         tooltip: qsTr("%1 brush: %2 % size, %3 % hardness").arg(modelData.name)
@@ -494,8 +494,8 @@ PanelFrame {
                 text: qsTr("Clear fix on this frame")
                 tooltip: qsTr("Remove the brush fix from the frame at the playhead")
                 enabled: {
-                    root.stackModel.revision
-                    EditorState.playheadSeconds
+                    Reactive.dependsOn(root.stackModel.revision)
+                    Reactive.dependsOn(EditorState.playheadSeconds)
                     return EditorState.masking.hasCutoutPatchAtPlayhead(root.stackModel.cutoutFixId)
                 }
                 onClicked: EditorState.masking.clearCutoutPatch(root.stackModel.cutoutFixId)
@@ -536,7 +536,7 @@ PanelFrame {
             spacing: Theme.spacingSm
 
             property string clipId: ""
-            property var trackers: []
+            property list<trackerInfo> trackers
 
             function refresh() {
                 const t = ShellBridge.trackerTarget()
@@ -572,7 +572,7 @@ PanelFrame {
 
                 delegate: RowLayout {
                     id: trackerOptionRow
-                    required property var modelData
+                    required property trackerInfo modelData
                     width: trackerColumn.width
                     spacing: Theme.spacingSm
 

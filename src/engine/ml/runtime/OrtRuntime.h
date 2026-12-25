@@ -1,5 +1,7 @@
 #pragma once
 
+#include "core/base/Expected.h"
+
 #include <QList>
 #include <QString>
 #include <QStringList>
@@ -46,10 +48,10 @@ struct PluginEp
     int minApiVersion{};
 };
 
-// Idempotent, and cheap after the first call. False leaves *error set to something a user can act
+// Idempotent, and cheap after the first call. A failure carries something a user can act
 // on; the failure is sticky, so a broken runtime is reported identically to every feature that
 // asks rather than retried per model.
-bool ensureLoaded(QString *error);
+[[nodiscard]] Expected<> ensureLoaded();
 
 // Whether a runtime is installed, without loading it. For UI gating — asking this question must
 // not have the side effect of pulling 23 MB of library into the process.

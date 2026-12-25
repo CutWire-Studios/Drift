@@ -1,0 +1,154 @@
+{
+    "category": "text",
+    "id": "mirage",
+    "label": "Mirage",
+    "order": 170,
+    "sampleText": "Soft and dreamy",
+    "style": {
+        "accent": {
+            "color": "#ffffd640",
+            "colorEnabled": false,
+            "highlight": {
+                "color": "#ffe62828",
+                "enabled": false,
+                "padding": 6,
+                "radius": 4
+            },
+            "n": 2,
+            "outlineColor": "#ff000000",
+            "outlineEnabled": false,
+            "outlineWidth": 0,
+            "phase": 0,
+            "rule": "none",
+            "sizeScale": 1
+        },
+        "align": "center",
+        "animation": {
+            "in": {
+                "params": {
+                    "duration": {
+                        "type": "scalar",
+                        "value": 0.6
+                    },
+                    "ease": {
+                        "type": "text",
+                        "value": "easeOut"
+                    }
+                },
+                "preset": "blur-in"
+            },
+            "loop": {
+                "preset": "breathe"
+            },
+            "out": {
+                "params": {
+                    "duration": {
+                        "type": "scalar",
+                        "value": 0.5
+                    },
+                    "ease": {
+                        "type": "text",
+                        "value": "easeIn"
+                    }
+                },
+                "preset": "fade-scale"
+            }
+        },
+        "boxColor": "#80000000",
+        "boxEnabled": false,
+        "boxPadding": 8,
+        "boxRadius": 0,
+        "fontFamily": "Montserrat",
+        "fontWeight": 800,
+        "italic": true,
+        "layers": [
+            {
+                "blend": "normal",
+                "blur": 20,
+                "enabled": true,
+                "id": "glow",
+                "kind": "glow",
+                "offsetX": 0,
+                "offsetY": 0,
+                "opacity": 0.9,
+                "paint": {
+                    "color": "#ffffffff",
+                    "kind": "solid"
+                },
+                "scope": "all",
+                "spread": 0,
+                "width": 2
+            },
+            {
+                "blend": "normal",
+                "blur": 0,
+                "enabled": true,
+                "id": "fill",
+                "kind": "fill",
+                "offsetX": 0,
+                "offsetY": 0,
+                "opacity": 1,
+                "paint": {
+                    "color": "#ffffffff",
+                    "gradient": {
+                        "angle": 20,
+                        "center": [
+                            0.5,
+                            0.5
+                        ],
+                        "kind": "linear",
+                        "offset": 0,
+                        "offsetSpeed": 0.15,
+                        "oklab": false,
+                        "repeat": true,
+                        "scale": 1,
+                        "space": "glyph",
+                        "stops": [
+                            {
+                                "color": "#ffff78c8",
+                                "pos": 0
+                            },
+                            {
+                                "color": "#ff78dcff",
+                                "pos": 0.3333333333333333
+                            },
+                            {
+                                "color": "#ffc8ff8c",
+                                "pos": 0.6666666666666666
+                            },
+                            {
+                                "color": "#ffff78c8",
+                                "pos": 1
+                            }
+                        ]
+                    },
+                    "kind": "gradient"
+                },
+                "scope": "all",
+                "spread": 0,
+                "width": 2
+            }
+        ],
+        "letterSpacing": 0,
+        "lineHeight": 1.2,
+        "packId": "",
+        "pathBend": 0,
+        "pixelSize": 76,
+        "strikethroughEnabled": false,
+        "textCase": "none",
+        "underlineColor": "#ffe62828",
+        "underlineEnabled": false,
+        "underlineOffset": 4,
+        "underlineWidth": 6,
+        "valign": "center",
+        "wordHighlight": {
+            "color": "#ffe62828",
+            "enabled": false,
+            "padding": 6,
+            "radius": 4
+        },
+        "wordWrap": true
+    },
+    "tags": [
+    ]
+}

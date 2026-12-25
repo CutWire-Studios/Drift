@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/base/Expected.h"
 #include "core/interchange/InterchangeReport.h"
 #include "core/project/Project.h"
 
@@ -32,11 +33,11 @@ QString detectImportFormat(const QString &path);
 
 // Parses path as formatId into a Project, filling report (when given) with what was lost.
 // .mogrt is not handled here.
-std::optional<Project> readImport(const QString &formatId, const QString &path, InterchangeReport *report,
-                                  QString *error);
+[[nodiscard]] Expected<Project> readImport(const QString &formatId, const QString &path, InterchangeReport *report);
 
 // Dry-run of an export: walks the project's current timeline and reports what formatId
-// ("fcpxml", "edl", "otio" or "tsv") would not carry over. Nothing is written.
+// ("fcpxml", "edl", "otio", "tsv", "chapters_txt", "chapters_csv" or "chapters_json") would not
+// carry over. Nothing is written.
 InterchangeReport analyzeExport(const Project &project, const QString &formatId);
 
 } // namespace drift::interchange

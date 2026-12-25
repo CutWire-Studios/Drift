@@ -12,7 +12,7 @@ Item {
     required property var host
 
     property int tick: 0
-    readonly property var items: { void tick; return Addons.customEffects() }
+    readonly property var items: { Reactive.dependsOn(tick); return Addons.customEffects() }
     readonly property var groups: [
         { kind: "effects", title: qsTr("Effects") },
         { kind: "transitions", title: qsTr("Transitions") },

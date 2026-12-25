@@ -11,35 +11,35 @@ Item {
 
     property int clipDataRevision: 0
     property int liveRevision: 0
-    readonly property var clipData: {
-        void clipDataRevision
+    readonly property clipView clipData: {
+        Reactive.dependsOn(clipDataRevision)
         return EditorState.selectedClipData
     }
-    readonly property bool hasSelection: !!clipData && Object.keys(clipData).length > 0
-    readonly property string clipKind: hasSelection ? (clipData.kind || "") : ""
+    readonly property bool hasSelection: clipData.id !== ""
+    readonly property string clipKind: hasSelection ? clipData.kind : ""
     readonly property bool isCamera: clipKind === "adjustment" && clipData.adjustmentKind === "camera"
+    readonly property bool isLight: clipKind === "adjustment" && clipData.adjustmentKind === "light"
+    readonly property bool isEnvironment: clipKind === "adjustment" && clipData.adjustmentKind === "environment"
     readonly property bool isModel3d: clipKind === "model3d"
     readonly property bool isText: clipKind === "text" || clipKind === "subtitle"
-    readonly property bool is3d: hasSelection && !isCamera && (isModel3d || !!clipData.layer3d)
+    readonly property bool is3d: hasSelection && !isCamera && !isLight && !isEnvironment && (isModel3d || clipData.layer3d)
     readonly property bool canMake3d: hasSelection && !isCamera && !isModel3d && !clipData.layer3d
                                       && clipKind !== "adjustment" && clipKind !== "audio"
     readonly property bool blendIsNormal: !hasSelection || (clipData.blendMode || "normal") === "normal"
     readonly property bool projectHasCamera: {
-        void EditorState.tracksRevision
+        Reactive.dependsOn(EditorState.tracksRevision)
         return EditorState.preview.projectHasCamera()
     }
     readonly property int canvasW: {
-        void EditorState.tracksRevision
-        return Math.max(1, EditorState.projectFile.projectWidth())
+        return Math.max(1, EditorState.projectFile.projectWidth)
     }
     readonly property int canvasH: {
-        void EditorState.tracksRevision
-        return Math.max(1, EditorState.projectFile.projectHeight())
+        return Math.max(1, EditorState.projectFile.projectHeight)
     }
 
     function valueAt(key, def) {
-        void clipDataRevision
-        void liveRevision
+        Reactive.dependsOn(clipDataRevision)
+        Reactive.dependsOn(liveRevision)
         return EditorState.propertyValueAt(EditorState.selectedTrack, EditorState.selectedClip, key,
                                            EditorState.inspectorPlayheadSeconds, def)
     }
@@ -53,36 +53,51 @@ Item {
                                         valueAt("z", 0) + anchorNow[2]]
     readonly property var rotationNow: [valueAt("rotationX", 0), valueAt("rotationY", 0), valueAt("rotation", 0)]
     readonly property real scaleNow: {
-        void clipDataRevision
-        void liveRevision
+        Reactive.dependsOn(clipDataRevision)
+        Reactive.dependsOn(liveRevision)
         return valueAt("scaleX", 1)
     }
-    readonly property real depthScaleNow: valueAt("model3d.modelScaleZ", Number((clipData.model3d || {}).modelScaleZ) || 1)
-    readonly property var positions: {
-        void clipDataRevision
-        void liveRevision
-        void EditorState.inspectorPlayheadSeconds
-        void EditorState.tracksRevision
+    readonly property real depthScaleNow: valueAt("model3d.modelScaleZ", clipData.model3d.modelScaleZ || 1)
+    readonly property previewSelectionPositions positions: {
+        Reactive.dependsOn(clipDataRevision)
+        Reactive.dependsOn(liveRevision)
+        Reactive.dependsOn(EditorState.inspectorPlayheadSeconds)
+        Reactive.dependsOn(EditorState.tracksRevision)
         return is3d ? EditorState.preview.selectionPositions() : ({})
     }
 
     function keysOf(name) {
-        const entry = name.startsWith("model3d.")
-                      ? ((clipData.model3d || {}).keyframes || {})[name.slice(8)]
-                      : (clipData.keyframes || {})[name]
-        return (entry && entry.points) || []
+        const kf = clipData.keyframes
+        switch (name) {
+        case "positionX": return kf.positionX.points
+        case "positionY": return kf.positionY.points
+        case "z": return kf.z.points
+        case "anchorX": return kf.anchorX.points
+        case "anchorY": return kf.anchorY.points
+        case "anchorZ": return kf.anchorZ.points
+        case "rotationX": return kf.rotationX.points
+        case "rotationY": return kf.rotationY.points
+        case "rotation": return kf.rotation.points
+        case "scaleX": return kf.scaleX.points
+        case "scaleY": return kf.scaleY.points
+        case "model3d.modelScaleZ": {
+            const entry = clipData.model3d.keyframes.find(e => e.prop === "modelScaleZ")
+            return entry ? entry.points : []
+        }
+        }
+        return []
     }
     function keyedAt(names) {
         const t = EditorState.inspectorPlayheadSeconds
-        return names.every(n => keysOf(n).some(p => Math.abs(p.seconds - t) <= 1 / 30))
+        return names.every(n => keysOf(n).some(p => Math.abs(p.seconds - t) <= EditorState.keyframeToleranceSeconds))
     }
     function anyKeys(names) {
         return names.some(n => keysOf(n).length > 0)
     }
     function setKey(name, value) {
         EditorState.showKeyframeGraphProperty(name)
-        EditorState.setClipKeyframe(EditorState.selectedTrack, EditorState.selectedClip, name,
-                                    EditorState.playheadSeconds, value)
+        EditorState.setClipPropertyValue(EditorState.selectedTrack, EditorState.selectedClip, name,
+                                         EditorState.playheadSeconds, value)
     }
     function toggleKeys(names) {
         if (keyedAt(names))
@@ -91,6 +106,18 @@ Item {
         else
             EditorState.keyframes.addKeysAt(EditorState.selectedTrack, EditorState.selectedClip, names,
                                             EditorState.inspectorPlayheadSeconds)
+    }
+    function prevKeyTime(names, t) {
+        return EditorState.keyframes.prevKeyTime(EditorState.selectedTrack, EditorState.selectedClip, names, t)
+    }
+    function nextKeyTime(names, t) {
+        return EditorState.keyframes.nextKeyTime(EditorState.selectedTrack, EditorState.selectedClip, names, t)
+    }
+    function jumpToKey(names, t) {
+        if (t < 0)
+            return
+        EditorState.showKeyframeGraphProperty(names[0])
+        EditorState.playheadSeconds = t
     }
     function setValues(undoText, names, values) {
         EditorState.beginPreviewDrag(undoText)
@@ -145,7 +172,8 @@ Item {
             Text {
                 id: titleText
                 anchors.verticalCenter: parent.verticalCenter
-                width: parent.width - keyButton.width - resetButton.width - parent.spacing * 2
+                width: parent.width - prevKeyButton.width - keyButton.width - nextKeyButton.width
+                       - resetButton.width - parent.spacing * 4
                 text: group.title
                 elide: Text.ElideRight
                 color: root.anyKeys(group.keyNames) ? Theme.c.transform3dPanel.foreground
@@ -155,6 +183,21 @@ Item {
                 font.weight: Font.Medium
             }
             IconButton {
+                id: prevKeyButton
+                anchors.verticalCenter: parent.verticalCenter
+                visible: root.anyKeys(group.keyNames)
+                width: visible ? buttonSize : 0
+                buttonSize: 24
+                iconSize: 12
+                glyph: Theme.icons.chevronLeft
+                tooltip: qsTr("Previous %1 keyframe").arg(group.title)
+                enabled: {
+                    Reactive.dependsOn(root.clipDataRevision)
+                    return root.prevKeyTime(group.keyNames, EditorState.inspectorPlayheadSeconds) >= 0
+                }
+                onClicked: root.jumpToKey(group.keyNames, root.prevKeyTime(group.keyNames, EditorState.playheadSeconds))
+            }
+            IconButton {
                 id: keyButton
                 anchors.verticalCenter: parent.verticalCenter
                 visible: group.keyNames.length > 0
@@ -162,13 +205,28 @@ Item {
                 buttonSize: 24
                 iconSize: 16
                 active: {
-                    void root.clipDataRevision
+                    Reactive.dependsOn(root.clipDataRevision)
                     return root.keyedAt(group.keyNames)
                 }
                 glyph: active ? Theme.icons.diamondMinus : Theme.icons.diamondPlus
                 tooltip: active ? qsTr("Remove the %1 keyframes at the playhead").arg(group.title)
                                 : qsTr("Add %1 keyframes at the playhead").arg(group.title)
                 onClicked: root.toggleKeys(group.keyNames)
+            }
+            IconButton {
+                id: nextKeyButton
+                anchors.verticalCenter: parent.verticalCenter
+                visible: root.anyKeys(group.keyNames)
+                width: visible ? buttonSize : 0
+                buttonSize: 24
+                iconSize: 12
+                glyph: Theme.icons.chevronRight
+                tooltip: qsTr("Next %1 keyframe").arg(group.title)
+                enabled: {
+                    Reactive.dependsOn(root.clipDataRevision)
+                    return root.nextKeyTime(group.keyNames, EditorState.inspectorPlayheadSeconds) >= 0
+                }
+                onClicked: root.jumpToKey(group.keyNames, root.nextKeyTime(group.keyNames, EditorState.playheadSeconds))
             }
             IconButton {
                 id: resetButton
@@ -234,6 +292,8 @@ Item {
             width: parent.width
             visible: !root.is3d
             text: root.isCamera ? qsTr("A camera has no transform of its own. Position, rotation and zoom are in the Camera panel.")
+                  : root.isLight ? qsTr("A light has no transform of its own. Position, target and rotation are in the Light panel.")
+                  : root.isEnvironment ? qsTr("An environment has no transform of its own. Its rotation is in the Environment panel.")
                   : root.canMake3d ? qsTr("This clip is flat. Make it a 3D layer to rotate it and move it in depth.")
                   : qsTr("Select a 3D layer, a model or a splat.")
             color: Theme.c.transform3dPanel.foregroundMuted
@@ -306,11 +366,12 @@ Item {
                     delegate: Text {
                         required property var modelData
                         width: content.width
-                        text: root.positions.worldX === undefined ? ""
+                        readonly property bool world: modelData.prefix === "world"
+                        text: !root.positions.valid ? ""
                               : qsTr("%1  X %2  Y %3  Z %4").arg(modelData.label)
-                                    .arg(Math.round(root.positions[modelData.prefix + "X"]))
-                                    .arg(Math.round(root.positions[modelData.prefix + "Y"]))
-                                    .arg(Math.round(root.positions[modelData.prefix + "Z"]))
+                                    .arg(Math.round(world ? root.positions.worldX : root.positions.localX))
+                                    .arg(Math.round(world ? root.positions.worldY : root.positions.localY))
+                                    .arg(Math.round(world ? root.positions.worldZ : root.positions.localZ))
                         visible: text.length > 0
                         color: Theme.c.transform3dPanel.foregroundMuted
                         font.family: Theme.monoFontFamily
@@ -358,8 +419,6 @@ Item {
                 values: root.rotationNow
                 keyNames: ["rotationX", "rotationY", "rotation"]
                 decimals: 1
-                from: -3600
-                to: 3600
                 unit: "°"
                 resetTip: qsTr("Reset rotation")
                 SearchAnchor {
@@ -414,8 +473,8 @@ Item {
                 }
                 Binding on checked {
                     value: {
-                        void root.clipDataRevision
-                        return !!root.clipData.depthOcclude
+                        Reactive.dependsOn(root.clipDataRevision)
+                        return root.clipData.depthOcclude
                     }
                 }
                 onToggled: EditorState.setClipDepthOcclude(EditorState.selectedTrack,
@@ -427,7 +486,7 @@ Item {
                 width: parent.width
                 propDef: ({ "key": "perspective", "label": qsTr("Perspective"),
                             "def": Math.round(root.canvasH / 2 / 0.24), "decimals": 0 })
-                keyframeList: root.keysOf("perspective")
+                keyframeList: root.clipData.keyframes.perspective.points
                 useSlider: true
                 sliderFrom: 200
                 sliderTo: 8000

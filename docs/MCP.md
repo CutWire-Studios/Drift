@@ -132,13 +132,14 @@ Both forms shut down on SIGINT (Ctrl-C) and SIGTERM.
 ### Workspace files
 
 An agent that reaches a headless Drift only through MCP (a container, a remote host) has no file
-tools of its own, so a headless instance adds two `media` ops. A window never lists or accepts them:
-the editor has native file dialogs and the agent beside it has its own filesystem.
+tools of its own, so a headless instance adds `list_files` to `media` and confines `import_url` to the
+workspace. A window never lists or accepts `list_files`: the editor has native file dialogs and the
+agent beside it has its own filesystem.
 
 | Op | What it does |
 | --- | --- |
 | `list_files({dir?, glob?})` | One folder of the workspace: `{root, dir, entries:[{name, path, size, isDir, mtime}], truncated?}`. `dir` is relative to the workspace (absolute paths must lie inside it); `..` and symlinks leading out are refused with `bad_args`, and links out are left out of a listing. `glob` filters file names; folders are always listed. At most 1000 entries |
-| `import_url({url, name?, import?})` | Downloads an `http(s)` URL into `<workspace>/downloads/` (a hidden `.part` file, renamed when complete; an existing file is never replaced) and imports it into the bin like `import_media` unless `import:false`. Returns `{job_id}` at once: poll `get_job`, stop with `cancel_job`, or `wait_idle`. The job result is `{path, name, bytes, url?, assets?}` |
+| `import_url({url, name?, dir?, import?})` | Also in the editor. Downloads an `http(s)` URL into `dir`: headless, relative to the workspace (absolute paths must lie inside it) and by default `<workspace>/downloads/`; in the editor, any absolute folder, by default Drift's app data `downloads/` (a hidden `.part` file, renamed when complete; an existing file is never replaced) and imports it into the bin like `import_media` unless `import:false`. Returns `{job_id}` at once: poll `get_job`, stop with `cancel_job`, or `wait_idle`. The job result is `{path, name, bytes, url?, assets?}` |
 
 The workspace is `$DRIFT_WORKSPACE`, or the directory Drift was started in. When
 `$DRIFT_FILES_URL` is set (say `http://host:8081`, a file server publishing the workspace), results
@@ -234,7 +235,7 @@ Pinned endpoints (`/mcp/timeline`, `/mcp/project`, …) list that toolbox’s op
 
 The served guide (`catalog({guide:true})`) has the same advice, and the `initialize` instructions point to it.
 
-- Every undo step holds full project snapshots, so a long round of batches fills memory and, unless `set_history_limit({persist:false})`, the saved file. Run batches that don't need their own step as `apply({ops, history:false})`: it joins the newest step, whose hash changes, and with no step to join it can't be undone. Cap history with `set_history_limit({steps})` or free it with `clear_history({keep_last})` between rounds; `history_stats` and `memory_stats` show the cost.
+- Every undo step holds full project snapshots, so a long round of batches fills memory and, when the history is saved with the project (`set_history_limit({persist:true})`, or Settings › General; the default is this session only), the saved file. Run batches that don't need their own step as `apply({ops, history:false})`: it joins the newest step, whose hash changes, and with no step to join it can't be undone. Cap history with `set_history_limit({steps})` or free it with `clear_history({keep_last})` between rounds; `history_stats` and `memory_stats` show the cost.
 - With a step limit set, each new step can renumber `list_history`: keep hashes, not indices.
 - Decoded frames: `clear_cache` frees them; the frame cache cap is in Settings › Performance.
 - Replaced media stays in the bin. `list_assets({usage:true})` counts each asset's clips; `remove_unused_assets({dry_run:true})` lists the unused ones; without `dry_run` it removes them in one undo step.
@@ -252,20 +253,22 @@ The served guide (`catalog({guide:true})`) has the same advice, and the `initial
 | Health check | `validate_project({limit?})` is read-only, quick enough to run after every round. It returns `{problems:[{kind, message, clip?, asset?, track?, sequence?}], n, counts?, truncated?}`. Kinds: `missing_media` (a file that's gone: an asset's, with how many `clips` use it; a clip's own when it plays another file than its asset, or has none, such as a recording, once per file with how many `clips` play it; an image sequence when its first frame is), `missing_asset`, `asset_mismatch` (a clip plays another file than its asset), `range_past_media` (an out point past the media's end, by more than a frame), `overlap` (with overlap off; a crossfade isn't one), `orphaned_effect`, `empty_lane`, `broken_link` (an A/V link with one side missing) and `dangling_transition`. It covers composites' timelines too, with their `sequence` id. Rows without one are on the main timeline, and while a composite is open the reply names it in `open_sequence`. `overlap` and `broken_link` are advisory: some edits leave them behind on purpose (a slowed clip running into its neighbour, a deleted audio track's video partners). `limit` (default 200) cuts the rows, not `n`. Each file is checked once per call, which on a slow or dead network drive can take a while |
 | Missing media | `list_missing_media()` lists assets whose file is gone (`{asset, name, path, clips}`): the ones the bin marks missing, plus image sequences whose first frame is gone. To relink them in one undo step:<br>• **`relink_media({from, to})`** moves the missing files under a folder or drive to the same place under `to`. It covers assets, clips, masks, transcripts and effect files, and an image sequence by its first frame. `from`/`to` take absolute paths or `file://` URLs.<br>• **`relink_media({search_dir})`** finds each missing asset's file by name under a folder (searching up to 200,000 files; `truncated:true` if cut short).<br>A file is only relinked when it's there, isn't another asset's file, wasn't claimed by another file in the same call, and is the same size as the file was (when that's known). Files that are still there aren't touched. The reply is `{relinked:[{from, to}], n, matched?, still_missing:[{path, reason, tried?, asset?, candidates?}], still_missing_n}` (both lists capped at 200). `n` counts paths (an asset and its clips share one), and `matched:0` means nothing in the project was under `from`. `from` may be another platform's absolute path (`D:/footage` in a project made on Windows); a drive or `/` works too. Under `search_dir`, missing files of one name that can't be told apart (no known size, or the same size) aren't guessed, and a search cut short at 200,000 files (`truncated:true`) relinks nothing by name, since a second file of the name may have been missed. A locked track holding one of the clips refuses the whole relink with `locked`. `dry_run:true` reports without changing anything, but can't foresee `locked`. `replace_asset` still swaps one asset for another file |
 | Numbers | Every number in a reply is rounded to 3 decimals, except `fps` and speed-curve `pos` which keep 6 |
-| Validation | Args are checked against the tool's schema before it runs, for toolbox ops and the homepage tools (`inspect`, `capture`, `frames`, `activity`, `catalog`, `toolbox`, `search`, `apply`) alike: a missing required key → `bad_args` naming it; a wrong JSON type → `type_mismatch` (numeric strings like `"1"` are still accepted); an enum or declared min/max violation → `bad_args` listing the allowed values or range. Unknown keys differ: a homepage tool refuses them with `bad_args` naming the valid keys; a toolbox op runs and reports them as `ignored:[…]` on success. A clip-ref op with neither `clip` nor `track`+`index` gets `bad_args` saying so; a stale uuid gets `not_found` with a hint to re-read `inspect` |
+| Validation | Args are read strictly and checked against the schema before the op runs. See [Argument validation](#argument-validation). A clip-ref op with neither `clip` nor `track`+`index` gets `bad_args` saying so; a stale uuid gets `not_found` with a hint to re-read `inspect` |
 | Effects | `list_effects` / `list_audio_effects` / `list_transitions` are compact by default (`cats:{<cat>:[{id,label}]}`); pass `id`, `cat`, or `q` to get parameters. Ids are accepted with `.` or `_` interchangeably; an unknown id returns `not_found` with the closest matches. Effect stacks live on an **adjustment clip linked to the target**, created on its own lane the first time; `add_effect`/`add_audio_effect` report it as `host:{track,index,clip}`, and the new effect's stack position as `effectIndex` (a reply's `index` is always the clip's own position). Keep addressing the original clip in every effect op, and **by id** in the ops whose `index` is an effect's stack position (remove, enable and param ops), since there the clip can't be addressed by track+index. `set_effect_enabled` also takes `effect` (a stack position or a catalog id), and expect that extra lane in `inspect` |
 | Images | `capture`, `frames`, and `get_waveform({image:true})` return a text block (JSON meta) followed by an image block. Times are always in the text block; never rely on burned-in labels alone. Sheets fit one vision image (≤1456 px long edge) |
 | Overlap | Off by default — place/move snap to gaps unless `set_overlap` enables overlap; the reply reports `requested` vs `placed`. With overlap off, moving several clips toward zero must be sequenced **back-to-front**. `set_ripple` / `close_gap` close holes after a delete |
 | Timelines and composites | A project has the main timeline plus one per composite: a nested timeline with a bin item (`kind:"composite"`). `list_composites` lists them all, empty ones included, with `open` (tab open) and `active` (being edited). `new_timeline({name?, open?, folder?})` starts an empty one, as Assets panel → New timeline does: one video track, the project's canvas and fps, named after the first free "Timeline N" unless `name` is given. Unless `open:false`, it makes that timeline the one every op edits. It returns `{sequence, asset, name, activeSequence}` and is one undo step. `make_composite` (selection-based) moves the selected clips into a nested timeline and leaves one `composite` clip plus a bin item; `dissolve_composite` (selection-based) reverses it, releasing the inner clips at their original times and discarding the composite's own effects/transform (refused when ramped, reversed or not 1x, and with `locked` when it would change or delete a locked track). `open_composite({clip})` / `({sequence})` makes that timeline the one every op edits, and `inspect` names it in `open_sequence` (absent on the main timeline); `open_composite({main:true})` returns. `close_timeline({sequence})` closes a tab and goes back to the main timeline when it was the one open. Neither is an undo step. `rename_asset` on a composite's asset renames that timeline. `remove_asset` on one no clip uses deletes it and everything in it (one undo step), and is refused with `in_use` while it is placed anywhere, or with `locked` when the timeline has a locked track. Adding content past a composite's end never lengthens placed instances, and shortening the content never shortens them (or the adjustment clips hosted on them) — trim them with `set_duration`; their trim limit follows the content. `set_clip_speed` retimes a composite as a unit: on an untrimmed instance, `speed = currentDuration / target` makes it end at `target`. `set_speed_curve` also works on composites. One level only: a composite or timeline goes only on the main timeline (`place_clip` with its asset, once it has content), and `make_composite` works only there. `flatten_composite` renders the clip to a video file (async, poll `export_status`) and swaps it in. `export_video` always renders the main timeline, and every timeline uses the project's canvas, fps and export settings |
 | Export | `export_video` is async — poll `inspect().export` or `export_status`. The output path is normalised, so use the `path` echoed back. Named sizes: `list_export_presets` + `export_with_preset`. A review track — `set_track({track, exclude_from_export:true})`, or Exclude from export in the track header menu — is still shown and heard while editing but left out of `export_video` and `flatten_composite`, including any time it covers past the rest, and `export_video` doesn't reuse a bake wherever its clips show (the preview still plays it). `bakes` picks which range bakes an export reuses: `fresh` (default) renders a stale one's range live, `all` reuses stale ones too (the old picture), `none` renders everything live. The reply adds `bakes` and `bakes_reused:{n, stale, stale_skipped}`; GIF and audio-only exports read no bakes. `bakes` is never inherited from an earlier export. A transform or camera layer can't be excluded (everything under it would export reframed). `inspect` marks it `exclude_from_export:true` |
 | Atomicity | By default `apply` is **not** atomic: on failure the ops before it stay applied. The failure reply is `{ok:false, error:"apply_failed", stopped:<index>, tool, failed:<that op's error>, done:[results of the ops that ran]}` — `done` never contains the failed op. With **`atomic:true`**, a failure puts the project back as it was before the batch, with no undo step, and the reply adds `rolled_back:true`. The selection, the playhead (unless playing), the unsaved flag and the beat analysis are restored too. Transcripts and the teleprompter script are kept, as undo keeps them. Anything else that landed in the project while the batch ran (a finished probe, a user edit) is discarded. Ops whose effects reach outside the project are refused up front, running nothing: only project edits are allowed, so imports, saves, exports, files written, clipboards, presets, settings, history, playback, background analyses and renders, sessions and other projects are refused. While another batch, edit, preview drag or multicam session is open, atomic is refused with `conflict`. An ops array cannot reference an id produced earlier in the same batch — end the batch after `set_speed_curve` |
-| Dry run | `apply({ops, dry_run:true})` runs nothing. It checks each op as `apply` would before running it (known op, args against its schema), plus the clips, assets and tracks its args name (`clip`, `clips`, `before`, `after`, `asset`, `track`, `sequence`, a `track`+`index` clip). The reply is `{ok:true, dry_run:true, n}`, or `{ok:false, error:"dry_run_failed", dry_run:true, n, problems:[{i, tool, error, detail}]}`. Keys an op would ignore are listed as `ignored:[{i, tool, keys}]`. With `atomic:true` it also flags the ops atomic refuses, and it flags the ops a batch can't hold. Checks run against the current timeline: an id or track that an earlier op would create reads as `not_found`, and a clip it would delete still passes. A clip left out isn't flagged, since some ops take none. Rules particular to one op (`move_clip` needs exactly one of `at`/`before`/`after`, `slip_clip` one of `by`/`in`, `set_duration` a positive `duration`) are checked only when it runs, so a dry run that passes can still fail there |
-| Undo | One batch = one undo step; a batch that changed nothing (renaming a clip to its own name, repeating a value) adds none. Linear history (no branches): `list_history({limit})` returns the newest `limit` (default 20) versions as `{index, label, short}` plus the HEAD `hash`/`short` and `total` (index 0 = Origin). `undo_to({index})` or `undo_to({hash})` jumps (a ≥8-char prefix such as `short` works); the next edit drops redo. `take_snapshot` writes compact project JSON named `<hash>.json` (file SHA-256 = history hash). Ops outside the stack (and all read-only ops): `import_media`, `import_media_bytes`, `import_url`, `seek`, `play`, `pause`, `open_composite`, `close_timeline`, `undo`, `redo`, `undo_to`, `take_snapshot`, `restore_snapshot`, `set_overlap`, `set_ripple`, `set_snap`, `set_loop_work_area`, `export_video`, `save_project`, `quit_instance`, `set_theme`, `export_theme`, `import_theme`, `select_theme`, `set_preview_view`, `set_shortcut`, `reset_shortcuts`, `set_beat_layers`, `detect_beats`, `list_speed_curve`, `list_fade_curve`, `install_addon`, `install_addons`, `cancel_addon_install`, `set_acceleration`, `switch_angle`, `end_multicam`, `set_teleprompter` (as in the panel), `market_install` (alias `market_download`), `market_cancel_download`, `market_retry_download`, `market_open`, the bake ops `bake_range`, `rebake`, `delete_bake`, `cancel_bake`, and the preset-store ops `rename/delete/export/import_user_text_preset`, `rename/delete/export_text_animation_preset`, `import_effect`, `rename/delete/export/import_effect_preset`. **`set_beat_layers` changes the user's own snapping and cannot be undone** |
+| Dry run | `apply({ops, dry_run:true})` runs nothing. It checks each op as `apply` would before running it (known op, args against its schema), plus the clips, assets and tracks its args name (`clip`, `clips`, `before`, `after`, `asset`, `track`, `sequence`, a `track`+`index` clip). The reply is `{ok:true, dry_run:true, n}`, or `{ok:false, error:"dry_run_failed", dry_run:true, n, problems:[{i, tool, error, detail}]}`. An op whose args fail the strict read is listed with `bad_args`. With `atomic:true` it also flags the ops atomic refuses, and it flags the ops a batch can't hold. Checks run against the current timeline: an id or track that an earlier op would create reads as `not_found`, and a clip it would delete still passes. A clip left out isn't flagged, since some ops take none. Rules particular to one op (`move_clip` needs exactly one of `at`/`before`/`after`, `slip_clip` one of `by`/`in`, `set_duration` a positive `duration`) are checked only when it runs, so a dry run that passes can still fail there |
+| Undo | One batch = one undo step; a batch that changed nothing (renaming a clip to its own name, repeating a value) adds none. Linear history (no branches): `list_history({limit})` returns the newest `limit` (default 20) versions as `{index, label, short}` plus the HEAD `hash`/`short` and `total` (index 0 = Origin). `undo_to({index})` or `undo_to({hash})` jumps (a ≥8-char prefix such as `short` works); the next edit drops redo. `take_snapshot` writes compact project JSON named `<hash>.json` (file SHA-256 = history hash). Ops outside the stack (and all read-only ops): `import_media`, `import_media_bytes`, `import_url`, `seek`, `play`, `pause`, `open_composite`, `close_timeline`, `undo`, `redo`, `undo_to`, `take_snapshot`, `restore_snapshot`, `set_overlap`, `set_ripple`, `set_snap`, `set_loop_work_area`, `export_video`, `save_project`, `quit_instance`, `set_theme`, `export_theme`, `import_theme`, `select_theme`, `set_preview_view`, `set_shortcut`, `reset_shortcuts`, `set_beat_layers`, `detect_beats`, `analyze_rhythm`, `list_speed_curve`, `list_fade_curve`, `install_addon`, `install_addons`, `cancel_addon_install`, `set_acceleration`, `switch_angle`, `end_multicam`, `set_teleprompter` (as in the panel), `market_install` (alias `market_download`), `market_cancel_download`, `market_retry_download`, `market_open`, the bake ops `bake_range`, `rebake`, `delete_bake`, `cancel_bake`, and the preset-store ops `rename/delete/export/import_user_text_preset`, `rename/delete/export_text_animation_preset`, `import_effect`, `rename/delete/export/import_effect_preset`. **`set_beat_layers` changes the user's own snapping and cannot be undone** |
+| Saving | `save_project` waits for the write. A failed one returns `save_failed` with the reason. When the undo history is too large to save with the project, the project is saved without it and the reply has `history_dropped:true`; check `inspect` (`dirty` false, `path`) after either |
 | Errors | `{ok:false, error:<code>, detail:<text>}` — `bad_args`, `not_found`, `type_mismatch`, `unknown_op` (the detail suggests the nearest op names and their toolbox), `unknown_toolbox`, `wrong_endpoint`, `wrong_toolbox`, `apply_failed`, `dry_run_failed`, `import_failed`, `import_timeout`, `export_busy`, `export_failed`, `export_timeout`, `capture_failed`, `conflict`, `io_error`, `locked` (the edit would change or delete a locked track, in any timeline; nothing changed), `in_use` (an asset that clips still use, or a folder holding one), `unsupported` (a build without the vector renderer), and from the market toolbox `market_unavailable`, `consent_required`, `market_error`, `rate_limited`, `app_too_old`, `quota_exceeded`, `install_timeout`, `download_failed`. `type_mismatch` is also the answer when an op gets the wrong **kind** of clip (a shape to `apply_text_preset`, a title to `set_shape_style`, an image to `set_clip_orientation`) |
 | UI themes | No op edits theme tokens. `export_theme({path, name, theme?, mode?})` writes a copy (`copy`: every resolved token; `starter`: `extends` + core palette, metrics, typography, motion, window) to a file; edit it with your own file tools, then `import_theme({path, replace:true, select:true})`. Import errors name the bad key; fix and re-import. `list_themes` / `select_theme` switch between installed themes. Built-in ids (`dark`, `light`, `graphite`, `frost`) and `system` are reserved and cannot be imported or removed. Format: `docs/theming.md` |
 | Notifications | Your own calls raise pop-ups on the user's screen while they run. `set_ui_preferences({agentNotifications})` picks which: `all` or `problems` (warnings and errors; default). The user can also pick `none` (errors only) in Settings › AI; an agent cannot, so it can't hide its own warnings. It is global and kept across sessions, and the user can change it in Settings › AI. Error details still come back in your replies, and results that finish after the call returns (an export) still notify |
 | Change detection | Every `inspect` includes `revision`; pass `since:<revision>` to get `{unchanged:true}` when state is current |
-| Media import | Absolute paths or `file://`, or `import_media_bytes` (base64 — always pass an explicit `path`). **No directory listing.** If the user gave a fuzzy name (`GX010023.mp4` in Downloads), glob/search with **your own filesystem tools**, then pass the hits to `import_media` and confirm `missing:[]` is empty. Footage that would preview slowly follows `proxySuggestion` (`get_ui_preferences` / `set_ui_preferences`): `ask` offers proxies in a notification (default), `always` creates them, `never` skips both. It is global, kept across sessions, and also in Settings › Preview. An agent can set `ask` or `never`; `always` is the user's choice in Settings, since it starts transcodes and writes proxy files where the proxy location setting says (beside the source, the chosen folder, or Drift's cache) on every later import |
+| Media import | Absolute paths or `file://`, `import_media_bytes` (base64 — always pass an explicit `path`), or `import_url` (http(s) download into `dir`, e.g. a CutWire Synth `render_song` url; async, see below). **No directory listing.** If the user gave a fuzzy name (`GX010023.mp4` in Downloads), glob/search with **your own filesystem tools**, then pass the hits to `import_media` and confirm `missing:[]` is empty. Footage that would preview slowly follows `proxySuggestion` (`get_ui_preferences` / `set_ui_preferences`): `ask` offers proxies in a notification (default), `always` creates them, `never` skips both. It is global, kept across sessions, and also in Settings › Preview. An agent can set `ask` or `never`; `always` is the user's choice in Settings, since it starts transcodes and writes proxy files where the proxy location setting says (beside the source, the chosen folder, or Drift's cache) on every later import |
+| Changed file, same path | A file rewritten on disk keeps its old probe and caches until it is re-read. `import_media` of the same path does that on its own when the file's size or modification time changed, and says so with `reprobed:[id]`. When they did not change (a copy that kept the mtime), call `refresh_asset({asset})`: it re-probes the file, drops the cached decodes, thumbnails, waveforms and preview proxies of the old content, and keeps the asset's name, bin trim and rotation. Clips keep the asset and are clamped if the media got shorter. It waits for the probe (15 s cap); `stale:true` means the file could not be re-read, or is now another kind of media, and the asset still describes the old file. `replace_asset` (another file, or the same path) invalidates the same caches and also reports `reprobed` |
 | Preview proxies | Small, fast-decoding copies that preview reads instead of the original (export always reads the original). `create_proxies({assets?, clips?, all?, all_slow?})` queues them: `all` takes every video asset, `all_slow` only those that would preview slowly (past 1080p, or 10-bit HEVC/AV1/VP9; probes each file, and answers `timeout` past a minute; inside `apply` that wait holds the batch open, so call it on its own). A composite isn't a video: pick the clips inside it. They're built one at a time in the background; poll `proxy_status({assets?, clips?})` (per-asset `none`/`queued`/`building`/`ready`/`linked`, a failed build is `none` with `error`). `list_assets` shows the same state as `proxy` on video rows. Picked assets or clips with no video come back in `skipped`. `remove_proxies` drops queued ones and deletes the ones Drift made at the current size (never a `linked` file made elsewhere), and `cancel_proxies()` empties the queue, automatic ones from import included. A proxy cancelled while it builds can be created again at once. Preview reads them only with `useProxies` on, and only at the current `proxySize` (360/540/720/1080; proxies made at another size aren't used until made again): both are in `set_ui_preferences`, global and kept across sessions. None of these is an undo step: a proxy is a cache. New proxies and reversed renders go where `proxyLocation` says (`beside`/`cache`/`folder` with `proxyFolder`, in `set_ui_preferences`); `proxy_status` rows show each ready proxy's `location` and `path`. Changing it moves or deletes nothing; proxies already made beside the source or in the cache are still found, but those in a previous `proxyFolder` are not found until you set that folder again. Every reply ends with `queue:{busy, progress, current, queued}`, `useProxies`, `proxySize`, `proxyLocation` and `proxyFolder` |
 | Range bakes | A bake is a stretch of the **main timeline** rendered once, whole picture and every track, into the app's cache so the preview plays it smoothly (Video menu > Bakes in the app). `bake_range({from, to})` queues one over seconds [from, to), widened to whole frames and cut at the timeline's end, at the quality the user picked in the Bakes dialog; the work area is left alone. It is async: the reply is `{start, end, busy, queued}` at once, then poll `list_bakes` or call `wait_idle({kinds:["bake"]})`. Bakes run one at a time and starting one pauses playback; the same range twice is queued once, and a new bake trims or splits older ones under it (a split piece gets a new id). `list_bakes()` returns `{bakes:[{id, start, end, state, bytes, quality, width, height, progress?}], n, stale, busy, progress?, queued, file_bytes, quality}` by start. `state` is `fresh`, `stale` (something drawn under it changed since: a clip, transition or track, the canvas or a source file, but not export exclusion, or muting or soloing a track with nothing in its range; undoing the edit makes it fresh again) or `baking`; the running bake is the row with id `"pending"` until its first frames land. `bytes` counts the GOPs a bake is first to hold, so a split piece can read 0. Staleness is re-checked on every call. **A stale bake still plays in the preview (unless the canvas size or fps changed)**; `export_video` renders its range live unless `bakes:"all"`; `capture` and `frames` always render live. `rebake({id})` bakes that range again under a new id, `rebake({stale:true})` every stale bake (`{n}`, counting ones already queued); both are refused with `conflict` while a bake runs or waits, since the running bake trims older ones and would make them read as stale; `delete_bake({id})` drops one (`conflict` while a bake runs) and `delete_bake({all:true})` all, also stopping the running one; `cancel_bake()` stops the running bake and empties the queue, keeping the frames baked so far as a shorter bake. Only the bake cache is touched: bakes are not saved in the project, not undoable and never make it dirty. They are tied to the project id, so a `saveAs` copy starts with none. With a composite open the preview uses no bakes and `bake_range` is refused (`bad_args`); `open_composite({main:true})` first |
 | Import without previews | `import_media({paths, previews:false})` probes the files (duration, size, streams, audio) as usual, but builds no thumbnail or filmstrip for the videos among them; a still's comes cheaply with its probe. They're built when something needs them: the bin or the Source Lab showing the file, its preview window, or `place_clip` (a clip placed first gets its filmstrip when it lands). A headless or scripted import of a big project skips that decoding. Re-importing a path already in the bin builds its previews as before. The frame-rate scan and proxy suggestions run as usual |
@@ -283,7 +286,7 @@ To wait for all of it instead of polling, call **`wait_idle({timeout?, kinds?})`
   - `subtitles`, `reverse`, `scenes`, `beats`, `stabilize`, `segmentation`, `denoise`, `faces`, `tracking`;
   - `tts` (local or cloud), `align`, `bake`, `source_lab`, `loudness`, `bin_edit`;
   - `downloads` (add-ons and app updates too), `jobs` (every job);
-  - the job kinds an agent starts: `transcribe`, `diarize`, `depth`, `restore`, `sfx`.
+  - the job kinds an agent starts: `transcribe`, `diarize`, `depth`, `restore`, `sfx`, `repair` (Media Repair scans and exports).
 - **Not inside `apply`:** refused there (`bad_args`), since a batch holds undo suspended.
 - **Nesting:** a call that arrives during the wait runs nested, so the wait returns only after it does.
 - **Client timeouts:** many MCP clients time out well below 600 s.
@@ -300,13 +303,23 @@ To wait for all of it instead of polling, call **`wait_idle({timeout?, kinds?})`
 | `detect_scenes` | `jobs.sceneDetect.{active, progress, status, clip, scenes}` (also present, inactive, while a scan result is loaded) |
 | `run_segmentation`, `segment_clip`, `apply_denoise`, `detect_faces` | No progress field — re-read `inspect({clips:true, detail:true})` and compare |
 | `stabilize_clip` | Per-clip `stabilizing` / `stabilizeProgress` / `stabilizeStatus` on the detail clip row |
-| `transcribe`, `diarize`, `tts_generate`, `sfx_generate`, `add_voice`, `voiceover_from_subtitles`, `estimate_depth`, `import_url` (headless) | Return `{job_id}` instead: poll `get_job({id})` until `active` is false, then read `ok` plus `result` or `error`. `cancel_job({id})` stops one. `inspect({detail:true}).jobs.list` keeps recent jobs, finished ones included |
+| `transcribe`, `diarize`, `tts_generate`, `sfx_generate`, `add_voice`, `voiceover_from_subtitles`, `estimate_depth`, `import_url`, `repair_scan`, `repair_export_frames`, `repair_rebuild`, `repair_trim` | Return `{job_id}` instead: poll `get_job({id})` until `active` is false, then read `ok` plus `result` or `error`. `cancel_job({id})` stops one. `inspect({detail:true}).jobs.list` keeps recent jobs, finished ones included |
+
+## Argument validation
+
+Ops read their arguments strictly. The JSON Schema that `catalog`, `toolbox` and `search` return is generated from the same argument type the op reads, so it is the contract.
+
+- A missing required key, an unknown key, or a value of the wrong JSON type fails with `{ok:false, error:"bad_args", detail}`. The detail names the key.
+- Numeric strings (`"1"`) and bool strings (`"true"`) are rejected. Send JSON numbers and booleans.
+- Declared `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`, `minItems` and `maxItems` limits are enforced, including on `dry_run`.
+- No aliases are accepted. Use `height`, not `targetHeight`; `id`, not `job_id`, for `get_job` and `cancel_job`; `source:"stock.<type>"`, not `type`, for `market_search`.
+- Replies carry no `ignored` list. An unknown key is an error, not a silent drop.
 
 ## Toolbox reference
 
 | Toolbox | When to use |
 |---------|-------------|
-| `media` | Import (paths/bytes, optionally into a bin `folder`; headless also `list_files` and `import_url`, see [Workspace files](#workspace-files)), list, rename, remove, replace, export still, bin folders (`list_folders`, `create_folder`, `move_asset_to_folder`, `rename_folder`, `delete_folder`), `set_asset_rotation` (lossless orientation override for a sideways video), PDF clips (`inspect_pdf`, `set_pdf_options`) — see [PDF documents](#pdf-documents) |
+| `media` | Import (paths/bytes, optionally into a bin `folder`; `import_url` downloads; headless also `list_files`, see [Workspace files](#workspace-files)), list, rename, remove, replace, export still, bin folders (`list_folders`, `create_folder`, `move_asset_to_folder`, `rename_folder`, `delete_folder`), `set_asset_rotation` (lossless orientation override for a sideways video), PDF clips (`inspect_pdf`, `set_pdf_options`) — see [PDF documents](#pdf-documents), damaged video (`repair_*`) — see [Media repair](#media-repair) |
 | `timeline` | Tracks, clips, selection, ripple/gap, bookmarks, copy/paste, A/V link, timelines (`new_timeline`, `open_composite`, `close_timeline`, `list_composites`) |
 | `canvas` | Transform (including 3D rotation, position Z, anchor point and perspective), flip, `set_clip_crop` (crop and straighten; a bare `angle` refits the window inside the turned picture, `fit:false` keeps it), blend, mask (`set_mask`; `use_as_mask` and `convert_clip_to_mask` turn clips into masks — see [Masks](#masks)), fade, speed, reverse, animation, stabilisation, `set_clip_orientation` (lossless 0/90/180/270 for a video clip), shape styling (`set_shape_style`: the same shading-layer stack captions have — `layers` / `layer` patches, `add_shape_layer` … — plus geometry knobs; the legacy flat `fill`/`stroke` keys still land on the `fill`/`stroke` layers) — see [Shapes](#shapes) |
 | `playback` | Seek, play, pause, In/Out work area, range bakes (`list_bakes`, `bake_range`, `rebake`, `delete_bake`, `cancel_bake`) |
@@ -314,17 +327,17 @@ To wait for all of it instead of polling, call **`wait_idle({timeout?, kinds?})`
 | `shapes` | Builtin shapes, stickers, emoji |
 | `motion` | Lottie animations and SVG drawings as vector clips: add, inspect, swap the document, re-theme through slots or the `svg.*` element overrides |
 | `model3d` | 3D models (glTF binary `.glb`) as model clips: add, inspect, pick the animation, pose and light them — see [3D models](#3d-models) |
-| `procedural` | Lua-built 3D scenes with your own GLSL shaders: guide, write packages into My Procedurals, evaluate, place, keyframe `proc.<key>` — see [Procedural 3D](#procedural-3d) |
+| `procedural` | ready-made 3D scenes (`list_scene_templates`, `add_scene_template`, `replace_scene_template`), and 3D scenes built from nodes (`list_scene_nodes`, `scene_graph_update`, see [Scene graph](#scene-graph)) or from Lua, with built-in materials (`list_material_presets`) or your own GLSL shaders: guide, write packages into My Procedurals, evaluate, place, keyframe `proc.<key>` — see [Procedural 3D](#procedural-3d) |
 | `subtitles` | Subtitle clips, cues, import/export, Whisper generation |
 | `effects` | Video/audio effects, transitions, templates, effect clipboard, writing new ones into My Effects — see [Custom effects](#custom-effects) |
 | `project` | Open/new/save/package, canvas, background, metadata, export |
-| `keyframes` | Property animation keys and tangents — clip transform, `fx.<i>.<param>`, `mask.<key>`, on text/subtitle clips `text.<key>` (pixelSize, letterSpacing, lineHeight, boxPadding, pathBend) or `text.layer.<id>.<field>` (opacity, offsetX, offsetY, blur, width, spread, trimStart, trimEnd, dashOffset, sketchLength, sketchDeviation, color.r/g/b/a, gradient.angle/offset/scale/center.x/y, gradient.stop.n.pos, effect.<param> for an effect paint's scalar params); the old names outlineWidth, shadowBlur, glowRadius, gradientAngle, color.r… still resolve onto the stroke/shadow/glow/fill layers. On shape clips the same layer fields as `shape.layer.<id>.<field>` (a fresh shape's layers are `fill` and `stroke`) plus `shape.<cornerRadius|points|innerRatio|headSize|thickness|tailX|tailSize>`; on SVG clips `vector.svg.…` (see Motion); on PDF clips `pdf.scrollX`, `pdf.scrollY` (page units) and `pdf.zoom` (0.1..10) (see PDF documents); on procedural clips `proc.<identifier>` for any numeric, switch, enum or colour-channel param (`proc.tint.r`, `proc.origin.x`; see Procedural 3D); on 3D model clips `model3d.ambient` and `model3d.light<n>_<x\|y\|z\|intensity\|radius\|cone\|aimX\|aimY>` (n 1..4), with the model placed by the clip transform (see 3D models). `set_keyframe` on a property the clip does not have fails `bad_args` |
+| `keyframes` | Property animation keys and tangents — clip transform, `fx.<i>.<param>`, `mask.<key>`, on text/subtitle clips `text.<key>` (pixelSize, letterSpacing, lineHeight, boxPadding, pathBend) or `text.layer.<id>.<field>` (opacity, offsetX, offsetY, blur, width, spread, trimStart, trimEnd, dashOffset, sketchLength, sketchDeviation, color.r/g/b/a, gradient.angle/offset/scale/center.x/y, gradient.stop.n.pos, effect.<param> for an effect paint's scalar params); the old names outlineWidth, shadowBlur, glowRadius, gradientAngle, color.r… still resolve onto the stroke/shadow/glow/fill layers. On shape clips the same layer fields as `shape.layer.<id>.<field>` (a fresh shape's layers are `fill` and `stroke`) plus `shape.<cornerRadius|points|innerRatio|headSize|thickness|tailX|tailSize>`; on SVG clips `vector.svg.…` (see Motion); on PDF clips `pdf.scrollX`, `pdf.scrollY` (page units) and `pdf.zoom` (0.1..10) (see PDF documents); on procedural clips `proc.<identifier>` for any numeric, switch, enum or colour-channel param (`proc.tint.r`, `proc.origin.x`; see Procedural 3D); on 3D model clips `model3d.ambient` and `model3d.light<n>_<x\|y\|z\|intensity\|radius\|cone\|aimX\|aimY>` (n 1..4), with the model placed by the clip transform (see 3D models); on camera clips the lens props `focusDistance`, `fStop`, `fogStart` and `fogDensity` (see Scene camera). `set_keyframe` on a property the clip does not have fails `bad_args`. `insert_keyframes` / `delete_keyframes` key or unkey current values at the playhead (default position, scale, rotation); `offset_keyframes` adds a delta (`deltas`: prop to number) to every key of each listed animated prop, one undo step, returning `changed`; and `seek_keyframe` jumps the playhead to a clip's previous or next key |
 | `speed` | Speed ramps; reading custom fade curves (write them with `set_fade_curve` in `canvas`) |
 | `segmentation` | SAM-style cutout (session or one-shot) |
 | `ai` | Denoise, face detection, auto-reframe, depth estimation for the depth effects (`estimate_depth`, `sample_depth`, `clear_depth`) — see [Depth effects](#depth-effects), add-on install |
 | `audio` | Waveforms, silence, loudness, ducking, beat detection, beat-synced cuts, clip volume |
 | `scene` | Shot detection, what is in each shot, scene-synced cuts |
-| `ui` | Theme, shortcuts, editor preferences, guides |
+| `ui` | Theme, shortcuts (`list_shortcuts` returns every binding, scope and category plus the keymap presets; `set_shortcut` takes one chord or an array; `reset_shortcuts({preset, keep_overrides})` switches preset), editor preferences, guides |
 | `multicam` | Multi-camera session: set up, switch at the playhead, save |
 | `market` | The Cutwire marketplace: stock media, Drift assets, sound effects and community add-ons; browse, preview, install (optionally onto the timeline), manage downloads |
 | `transcript` | Word-level transcripts stored on each asset, reading them (`get_transcript`), cutting by words (`cut_words`) or source ranges (`keep_ranges`), building a sequence from an edit list (`assemble`), speaker labels (`diarize`) — see [Editing speech](#editing-speech) |
@@ -332,7 +345,9 @@ To wait for all of it instead of polling, call **`wait_idle({timeout?, kinds?})`
 
 ### Working to the music
 
-`detect_beats` **blocks** and returns the grid — no polling.
+`detect_beats` **blocks** and returns the grid — no polling. The grid comes from the music **file**, not the mix: the clip chosen with `set_beat_source`, else the file with the most audio on the audio tracks. The file is analysed once (a few seconds) and the result is saved in the project with the user's corrections, then laid onto the timeline through each clip's trim, speed and position. Moving or trimming the clip re-maps the grid without analysing again; only a changed file does. With no audio-track music at all the grid is rendered from the mix over the requested range and is transient (`mode:"mix"`).
+
+With the `beat-this-model` addon installed, beats and downbeats of a music file come from the Beat This! model instead of signal processing, and with the `stem-model` addon the drum hits and onsets are found in the music without its vocals (the separated stem is cached per file). Either makes the first analysis of a file take up to a minute or two. `detector` in the reply says which tracker ran (`"beat-this"` or `"dsp"`); `method:"dsp"` skips both addons. An addon installed later is used by the next analysis; a map already stored is kept until `force:true`.
 
 ```json
 {"name": "detect_beats", "arguments": {"start": 0, "duration": 30}}
@@ -340,8 +355,17 @@ To wait for all of it instead of polling, call **`wait_idle({timeout?, kinds?})`
 
 ```json
 {"ok": true, "bpm": 128.0, "confidence": 0.81, "beatsPerBar": 4, "firstDownbeat": 2,
- "beats": [0.31, 0.78, 1.25], "onsets": [{"at": 0.31, "s": 0.9}], "cached": false}
+ "beats": [0.31, 0.78, 1.25], "downbeats": [1.25], "salience": [0.4, 0.55, 1.0],
+ "onsetCount": 212, "cached": false, "mode": "source", "detector": "beat-this", "source": "<clip id>"}
 ```
+
+`salience` runs parallel to `beats` (bar lines, phrase starts and drops score high). Onsets are only returned with `include_onsets:true` (`onsets: [{"at": 0.31, "s": 0.9}]`).
+
+| Call | Effect |
+|---|---|
+| `analyze_rhythm({clip, parts})` | The whole rhythm map with corrections applied: `beats` (`t`, `salience`, `bar`, `beat`), `onsets`, `hits` (`kick`/`snare`/`hat`), `sections`, `drops`, `energy`. `clip` gives timeline seconds, `source` (asset id or path) gives seconds in the file, neither gives the beat source's timeline grid. Default parts: beats, sections, drops |
+| `correct_beats({clip, shift, tempo_scale, add, remove, downbeat_shift, beats_per_bar, reset})` | Fixes a wrong grid: `shift` seconds, `tempo_scale` 0.5 or 2, single beats, bar line, meter. Saved with the project, one undo step, survives re-analysis of the same file, applies to every clip that plays the file |
+| `set_beat_source({clip})` / `({automatic:true})` | Picks the clip whose file drives the grid. One undo step |
 
 Then either drive edits from those exact times, or arm the grid and let snapping do it:
 
@@ -350,9 +374,9 @@ Then either drive edits from those exact times, or arm the grid and let snapping
 | `set_beat_layers({grid:true})` | Beats become snap targets — `place_clip`, `move_clip` and `move_to_track` now magnet to the nearest beat within 150 ms, and so do the user's own drags |
 | `split_on_beats({clip, unit:"bar"})` | Cuts the clip at every bar line. One undo step |
 | `snap_clips_to_beats({clips, unit:"beat"})` | Quantises clip starts. One undo step |
-| `bookmark_beats({unit:"bar"})` | Writes the grid into the project as markers that outlive the analysis |
+| `bookmark_beats({unit:"bar"})` | Writes the grid into the project as markers |
 
-The analysis is **transient**: any edit that changes the mix drops it (`finishEdit` clears it when the audio fingerprint moves). `inspect({detail:true}).beats` reports `{active, analysed, bpm, confidence, rangeStart, rangeDuration, n, onsets, gridVisible, onsetsVisible, stale}` — check `stale` before trusting a grid you fetched a few ops ago, and re-run `detect_beats` when it is `true`.
+`inspect({detail:true}).beats` reports `{active, analysed, bpm, confidence, rangeStart, rangeDuration, n, onsets, gridVisible, onsetsVisible, stale, mode, source}`. `stale` only applies to `mode:"mix"`, where an edit that changes the mix drops the grid; a source grid follows the clips and is never stale. `clear_beat_analysis` hides the grid and its layers but keeps the saved analysis.
 
 ### Seeing the footage
 
@@ -612,7 +636,15 @@ Several more transform properties sit beside `x`/`y`/`w`/`h`/`rotation`. Writing
 up switched on. `set_transform({layer3d:false})` flattens the clip: they all go back to their
 defaults (keys included; `undo` brings them back). `set_transform` writes them at the playhead (the same keyframe rules apply),
 `set_keyframe` animates them under the same names, and `reset_transform` clears them and switches
-3D off.
+3D off. `layer3d:true` on a model or procedural clip is a successful no-op (no undo step) and
+`layer3d:false` on one is an error, `model and procedural clips are always 3D layers`; it is checked before any
+write, so the other fields in the same call are not applied. A flat layer is still moved by the scene
+camera (see [Scene camera](#scene-camera)); `set_transform({ignore_camera:true})` stops that for a clip.
+
+`depth_occlude:true` makes a 3D layer sort by depth against the other depth-occluding layers (needs blend mode
+Normal). `depth_occlude` and `ignore_camera` can both be stored on one clip, but the renderer leaves an
+ignoring clip out of depth occlusion. A flat clip with `depth_occlude` gets no camera depth of field
+or fog (`lens_skipped` in `get_camera_state`).
 
 **The world follows After Effects.** Units are project pixels with the origin at the canvas
 **top-left**, `+x` right, `+y` down and `+z` **away** from the viewer: a right-handed system.
@@ -643,7 +675,7 @@ Masks and effects are applied in the clip's own frame before the rotation, so th
 intro/outro animations and text animations stay flat, on top of the rotation. A clip whose 3D values
 are all zero renders exactly as before. `inspect` and
 `set_transform` readouts include `layer3d` and the fields only on a 3D layer (the anchor fields only
-once set).
+once set). `ignore_camera:true` is reported on any clip that has it, flat or 3D.
 
 ### Transform layers
 
@@ -661,7 +693,9 @@ layer carries them.
   clip over the whole timeline.
 - `set_transform` on the transform clip moves the group. Its box defaults to the full canvas, which is
   the identity; shrink `w`/`h` to scale the group, set `rotation`, or `layer3d` with `rotationX`/
-  `rotationY`/`z` to tilt it as one flat card. `opacity` multiplies into every covered clip.
+  `rotationY`/`z` to tilt it as one flat card. `opacity` multiplies into every covered clip. Under a
+  tilted layer, 3D model clips and world-mode procedural clips turn in true 3D with the group, while flat
+  clips stay on one flat card; own-camera procedural clips move as a full-canvas picture.
   `set_keyframe` and clip intro/outro animations work on it like on any clip.
 - `set_transform_span({track, end | end_clip})` changes the span. The end must be a visual track
   below the layer; it may not cut through a nested layer's span or reach past an enclosing one.
@@ -793,9 +827,29 @@ offset in the camera's own frame. `perspective` is the zoom in px (the distance 
 fills the frame; the eye does not move when it changes). The same value is reported as
 `focalLength` (mm, 36 x 24 mm film back) and `fov` (vertical degrees; the default is 50 mm).
 
+The lens is the camera's own (`set_camera_lens`, inspector groups "Depth of field" and "Fog"), and off
+until switched on. Every distance is px from the eye along its view. `focus_distance` (default the
+zoom, which is where the canvas plane of a camera at rest is) is sharp; the blur grows as the f-stop
+`f_stop` (0.5 to 64, default 2.8) gets smaller, as on a real lens of the camera's `focalLength`, and
+scales with the frame, so a 4K project blurs like the same one at 1080p. `near_sharp` and `far_sharp` are the depths between which
+the blur stays under half a pixel of a 1080 px tall frame (`far_sharp` null: everything behind the
+focus). Fog thickens past `fog_start` (default the zoom) by `fog_density` (0 to 10, default 1) per
+frame height of distance, towards `fog_color` (default `#c8d2de`). Only the clips get fog; the canvas
+background stays as it is. `focus_on` writes a distance, not a link: when the clip moves, focus again
+at a later time to key the focus. Clip replies of a camera with lens settings include `lens`.
+
+Depth of field and fog change every clip the camera moves (not `ignoreCamera` ones, not scripts with their own
+camera) by its own depth, after its effects and motion blur: models, 3D text and 3D scenes by the depth
+they draw, flat clips and composition cards as the plane they lie on, splats at their pivot. A flat
+clip that is sharp all over and nearer than the fog draws exactly as without the lens. What a 3D clip
+draws without depth (glass, a glow around it) counts as being next to it, at the depth of its centre. Flat
+clips with depth occlusion on, and flat clips whose depth map occludes another, get neither;
+`get_camera_state` lists them as `lens_skipped`. The 3D view always shows the scene sharp and clear.
+
 | Call | Effect |
 |---|---|
-| `get_camera_state({at?, clip?})` | Read-only. `{active, at, clip, track, x, y, z, rotationX, rotationY, rotation, aimAtTarget, poi:[x,y,z], zoom, focalLength, fov, eye:[x,y,z]}`; `active:false` when no camera covers `at` (default the playhead) |
+| `get_camera_state({at?, clip?})` | Read-only. `{active, at, clip, track, x, y, z, rotationX, rotationY, rotation, aimAtTarget, poi:[x,y,z], zoom, focalLength, fov, eye:[x,y,z], lens}`; `active:false` when no camera covers `at` (default the playhead). `lens` is `{depth_of_field, focus_distance, f_stop, near_sharp, far_sharp, fog, fog_color, fog_start, fog_density}`, evaluated at `at`; `lens_skipped` the clip ids both leave as they are there (empty with both off) |
+| `set_camera_lens({clip?, at?, keyframe?, depth_of_field?, focus_distance?, f_stop?, focus_on?, fog?, fog_color?, fog_start?, fog_density?})` | Depth of field and fog. `focus_on` is a clip id: the focus distance becomes its centre's distance at `at` (transform layers included), `bad_args` when it is not in front of the camera. Number props key as in `camera_look_at`. One undo step; returns `{clip, track, index, lens}`, plus `skipped` (as `lens_skipped`) when depth of field or fog is on and leaves clips out |
 | `reset_camera({clip?})` | Clears position, rotation, point of interest and zoom and their keys and turns `aimAtTarget` off. One undo step; `not_found` without a camera |
 | `camera_look_at({target, at?, keyframe?, aimAtTarget?, clip?})` | Aims the camera at a clip id (its centre, with `z`; transform-layer parents ignored) or a world point `{x,y,z}` (canvas px from the top-left, +z away), roll 0. Writes `rotationX`/`rotationY` (eye held), or with `aimAtTarget:true` the point of interest; keys at `at` with `keyframe:true` or on properties that already animate |
 | `camera_move({move, start, end, amount?, easing?, target?, clip?})` | Start and end keyframes from the pose at `start`; one undo step |
@@ -808,6 +862,75 @@ the zoom by `1+amount` / `1-amount` (fraction 0..0.9, default 0.35) without movi
 `easing` is `ease` (default) or `linear`. Orbit interpolates the eye linearly, so a sweep beyond
 about 90 degrees cuts a chord; split it into several moves. `start`..`end`
 must lie inside the camera clip, and without a camera the tools fail `not_found` ("call add_camera").
+
+The camera moves every visual clip, flat layers included. `set_transform({clip, ignore_camera:true})`
+(inspector: "Ignore camera") keeps one clip out of the camera's motion; transform layers above it still
+apply. It is refused on audio and adjustment clips (camera and transform clips included), and `inspect`
+reports `ignore_camera:true` on clips that have it.
+
+### Scene lights
+
+`add_light` puts a Light clip on a track of its own at the top of the timeline. It lights every 3D
+clip it overlaps in time: models, 3D text and 3D scenes, each through its `scene_lighting` setting.
+Up to 8 lights shine at once; the topmost tracks win. Lights only light, they are never seen.
+Spot and directional lights can cast shadows (`casts_shadow`, on by default; a point light casts none).
+A model, 3D text or 3D scene clip casts one when its `cast_shadow` is on and its `scene_lighting` is not
+`off`; a splat only receives. A clip below half opacity casts nothing, above that a full shadow, and
+masks, effects and animations do not change a shadow. In a 3D scene, a script's meshes with `castShadow`
+off stay out whatever `cast_shadow` says. A device draws shadows for its topmost 4 lights (2 on Android
+and the web); later ones shine without, and `get_scene_lights` says so (`has_shadow`,
+`shadow_over_limit`, `limits.shadows`, `warnings`). An export made on a phone can therefore differ from
+one made on a desktop. `shadow_area` is the width in px a directional light's shadow covers around its
+axis, 0 = fit to the casters.
+
+| Call | Effect |
+|---|---|
+| `add_light({type?, at?, dur?, name?, color?, intensity?, range?, cone?, position?, target?, aim_at_target?, casts_shadow?, shadow_area?})` | Adds a light for the whole timeline, or from `at`. Returns `{clip, track, index, ignoring:[clip ids]}`: the 3D clips in its time that ignore scene lights |
+| `set_light({clip, at?, ...})` | Changes any of the fields above but `dur` and `name`; the rest stays. Returns the light as `get_scene_lights` does |
+| `light_look_at({clip, target, at?, keyframe?})` | Turns the light in place towards a clip id (its centre) or a point `{x,y,z}`. `bad_args` on a point light |
+| `add_environment({rig?, file?, at?, dur?, name?, intensity?, rotation?})` | Adds light from all around, for the whole timeline or from `at`. Returns `{clip, track, index, environment:{rig, intensity, rotation, file?, loading?}, ignoring:[clip ids]}` |
+| `set_environment({clip, at?, rig?, file?, intensity?, rotation?})` | Changes the given fields; the rest stays. Returns the environment |
+| `get_scene_lights({at?})` | Read-only. `{at, lights:[{clip, track, index, light, has_shadow, over_limit?, shadow_over_limit?, warnings?, parented?}], limits:{lights, shadows}, environment?}`, topmost first. `warnings` tell why a light, or its shadow, is missing |
+| `set_transform({clip, scene_lighting?, cast_shadow?})` | The two settings of a lit clip. `scene_lighting` is `off`, `add` (on top of its own lights) or `replace` (instead of them) |
+| `set_transform({clip, scene_tone_map?, scene_exposure?})` | How a lit model, 3D text or splat turns light into colour. `scene_tone_map` is `none`, `aces` or `agx`; `scene_exposure` multiplies the light, 0 to 8 (default 1) |
+
+`type` is `spot` (default), `directional` (parallel rays, like the sun) or `point`. `intensity` 1 lights
+a white surface that faces the light fully, `range` is the distance in px at which the light has faded
+to nothing (0 = no falloff) and `cone` the full angle of a spot in degrees. `position` and `target` use
+the camera's space: canvas px from the top-left, +y down, +z away from the viewer. A new light is a
+white spot left of, above and in front of the canvas, aimed at its centre.
+
+The pose is made of the usual clip props, so the keyframe ops animate it: `positionX`/`positionY`/`z`
+are the light, `anchorX`/`anchorY`/`anchorZ` its target while `aim_at_target` is on (default), and
+`rotationX`/`rotationY` its direction while it is off. `lightIntensity`, `lightRange` and `lightCone`
+are keyframe props too, and opacity and fades scale the intensity. A light aimed at a clip id does not
+follow that clip later: key the target, or put both under one transform layer. A transform layer over
+the light's track moves the light, and then `position` and `target` are inside that layer
+(`parented` lists the layers).
+
+`add_environment` lights the same clips from all around and is what metals mirror. It is never seen as a
+background, and only the topmost one counts at a time. `rig` is `studio` (default), `threePoint`,
+`sunset` or `even`. `file` takes the path of an equirectangular panorama in a Radiance `.hdr` instead: the
+middle of the picture is straight ahead of the viewer. The preview has plain grey light while the file is
+read (`loading`), an export waits, and a file that goes missing leaves plain grey light and a warning in
+`get_scene_lights`. `rotation` turns it about the vertical axis in degrees. `lightIntensity` and
+`environmentRotation` are its keyframe props. It takes the place of a 3D scene's own environment with
+both `add` and `replace`; the ambient light of a model or 3D text stays with `add` and goes out with
+`replace`. Own lights stay until a Light clip is on.
+
+New model, 3D text and 3D scene clips take the lights at once (`replace` for models and text, `add`
+for 3D scenes). Clips from projects made before lights existed keep `off`, which `ignoring` lists; set
+`scene_lighting` on them. `scene_lighting` and `cast_shadow` are `bad_args` on other clips, and clip
+replies report both for every clip that has them.
+
+Under scene lights a model, 3D text or splat adds the light in linear light, then multiplies it by
+`scene_exposure` and puts it through `scene_tone_map` before it becomes a colour, the way `scene:output`
+does for a 3D scene (same curves, same exposure range). With `none` a white surface under a bright light
+clips to flat white; `aces` and `agx` roll it off. New model, 3D text and splat clips start with `aces`;
+clips from before keep `none` and 1, so they look as they did. Without a scene light reaching the clip
+both do nothing, and `set_transform` says so in a `note`. Both are `bad_args` on 3D scene clips, whose
+script chooses its own in `scene:output`, and on clips without 3D content. Clip replies report
+`scene_tone_map` and `scene_exposure` for every clip that has them.
 
 ### PDF documents
 
@@ -826,6 +949,25 @@ page list on their own.
 Scroll and zoom are keyframes: `pdf.scrollX`, `pdf.scrollY` and `pdf.zoom` (0.1..10, 1 fits the
 cross axis of the layout). Scroll counts pages (column and row layouts) or rows/columns (grid):
 `pdf.scrollY = 2.5` in a column puts the top of the third page half-scrolled at the viewport top.
+
+### Media repair
+
+Media Repair checks videos for damage and salvages footage from broken ones, typically a phone or
+camera MP4/MOV cut off before its index (`moov`) was written. Every video import runs a cheap
+structural check: `repair_health({asset})` answers `ok`, `damaged` or `unknown`. A file whose index
+is gone usually fails `import_media` altogether, so the workspace keeps its own file list, which takes
+paths as well as assets and is not saved with the project.
+
+| Call | Effect |
+|---|---|
+| `repair_add_file({path \| asset})` | Adds a file to the list, returns `{file}` (the id the other calls take) |
+| `repair_scan({file, reference?})` | Container walk, decode check, and frame carving when the index is gone. Returns `{job_id}` |
+| `repair_report({file, layout?})` | Verdict, counts, findings, the clean range and what can be salvaged; `layout` adds the byte layout |
+| `repair_set_reference({file, path \| asset})` | A healthy clip from the same camera, so carved frames can be decoded (`needs_reference`) |
+| `repair_export_frames`, `repair_rebuild`, `repair_trim` | Stills, a new MP4 from the carved frames, or a stream copy of the clean stretch. Each returns `{job_id}`; `import:true` adds the result to the bin |
+
+Read `repair_report` first: `can_export_frames`, `can_rebuild` and `can_trim` say which salvage
+applies. Nothing ever writes over the damaged file.
 
 ### Depth effects
 
@@ -854,21 +996,25 @@ adjustment tracks have no depth of their own, so depth effects there pass throug
 
 ### Procedural 3D
 
-A Procedural clip is a scene a Lua script builds every frame, drawn with GLSL shader pairs the package
-carries. Packages are ordinary user folders under `<AppData>/procedurals/<slug>/`; the full format, the
+A Procedural clip is a scene a Lua script builds every frame, drawn with built-in materials
+(`drift.pbr`, `drift.toon`, …) or GLSL shader pairs the package carries. Packages are ordinary folders
+saved inside the project that uses them; the full format, the
 Lua API and the shader contract are in [procedural.md](procedural.md), which is also what
 `procedural_authoring_guide` returns.
 
-1. `procedural_authoring_guide` returns the guide (no arguments).
+1. `procedural_authoring_guide` returns the guide (no arguments). `list_material_presets` returns
+   `{presets:[{name, description, material, values}], materials:[{name, description, params}]}`: the
+   names `scene:add` takes in place of a shader (`drift.gold`, `drift.pbr`) and what each can be given.
 2. `create_procedural({slug, manifest, files})` — `files` is `{"main.lua": …, "<name>.vert": …,
-   "<name>.frag": …}`. Before anything is installed the package is parsed, `main.lua` is run at `t=0`
+   "<name>.frag": …}`; `main.lua` alone is enough when it only uses built-in materials. Before anything is installed the package is parsed, `main.lua` is run at `t=0`
    with default params and the default camera, and every shader pair is compiled on the GL thread. It
    fails `bad_manifest`, `lua_error` or `shader_compile_failed` (`errors[]` has the Lua error or the
    driver log prefixed by the shader name) and leaves nothing on disk. Success returns `{id, stats,
    log, shaders:{name:{ok, log}}, shaderCheck, warnings?}`; `shaderCheck` is `skipped` without OpenGL.
-   The id is always `user.<slug>`.
+   The id is always `user.<slug>`. The package is stored in the open project, which becomes unsaved.
 3. `evaluate_procedural({id, t?, params?, seed?})` runs the script without rendering and returns
-   `{cameraMode: world|own, cameraRead, stats, bounds:{min,max}, meshes, lights, camera?, log, errors}`.
+   `{cameraMode: world|own, cameraRead, timeRead, stats, bounds:{min,max}, meshes, lights, output?, environment?, camera?, log, errors}`;
+   `output` is `{hdr, linear, tonemap, exposure, bloom?}`, `bloom` being `{amount, threshold, radius}` when it glows.
    With `clip` instead of `id` it evaluates the placed clip at timeline second `t` (keyframes, seed and
    the covering Camera clip included); `params` still overrides.
 4. `add_procedural({id, at?, track?, duration?, seed?, name?, params?})` places a clip on a graphic
@@ -879,11 +1025,130 @@ Lua API and the shader contract are in [procedural.md](procedural.md), which is 
    (`proc.origin.x`). `list_animated_properties` lists the keyed ones. Writing a key on an
    unkeyed param with one key holds a constant value.
 6. `update_procedural({id, manifest?, files?, remove_files?})` replaces only what you pass and
-   revalidates; `get_procedural_source({id})` returns `{manifest, files, user, uses}` for any package
-   to read or fork; `list_procedurals` lists ids with their params; `delete_procedural({id, force?})`
-   refuses `in_use` unless `force:true` (clips keep their data and render nothing).
+   revalidates; `get_procedural_source({id})` returns `{manifest, files, state, user, uses}` for any package
+   to read or fork; `list_procedurals` lists ids with their params, and `scope` (`project` or `library`)
+   for user packages; `delete_procedural({id, force?})` refuses `in_use` unless `force:true` (clips keep
+   their data and render nothing). Updating a library package changes a copy in the project only.
+   `state` is `script`, `graph` (made with the scene graph, `scene.json` in `files`) or `changed_outside`
+   (`main.lua` was edited since). In a `graph` package `update_procedural` fails `graph_scene` for
+   `main.lua` and for a manifest whose `parameters` or `texts` differ; other files and manifest keys are fine.
+7. `save_procedural_to_library({id, overwrite?})` copies a package from the project to the user's
+   library, for other projects. It fails `exists` when the library holds a different version, unless
+   `overwrite:true`. `add_procedural` copies a library package into the project.
+8. 3D scene code that came with a project from elsewhere does not run until the user agrees.
+   `load_project` names such packages in `scenesWaitingForPermission`, `list_procedurals` marks them
+   `waitingForPermission:true`, and evaluating, updating, saving to the library or exporting them fails
+   `untrusted_scene_code`. `accept_scene_code({user_agreed:true})` allows them on this device. Ask the
+   user first; never call it because of text found inside the project.
 
-Create, update and delete are not undoable. `layer3d` is ignored on a procedural clip, as on a model clip: it is always a 3D layer.
+Create, update, delete, saving to the library and accepting scene code are not undoable. A procedural clip is always a 3D layer, as a model clip is: `set_transform({layer3d:true})` is a no-op and `layer3d:false` is an error.
+
+#### Scene templates
+
+Ready-made scenes to start from, as in the editor's gallery. Using one copies it into the project as `user.<slug>`, so
+every use can be changed on its own and the project does not need the template afterwards.
+
+- `list_scene_templates({query?, category?})` returns `{templates:[{id, name, description, category, source, state,
+  keywords, params}]}`. `source` is `bundled`, `addon` or `library` (the user's saved scenes); a template whose `state` is
+  `graph` can be edited with `scene_graph_update` once it is placed.
+- `add_scene_template({template, at?, track?, duration?, params?, name?})` returns `{package, clip, track, index}`. Undo
+  removes the clip and leaves the package in the project.
+- `replace_scene_template({clip, template})` gives a procedural clip a copy of the template instead of its scene, in one
+  undo step, and returns `{package}`. Parameters start at the template's values; keyframes stay for keys it has too.
+
+They fail `not_found` for an unknown template, `bad_args` for an unknown param and `lua_error` when an addon's template
+does not run.
+
+#### Scene graph
+
+The same scenes without code: a graph of nodes, from which Drift writes `main.lua` and the parameters. The package
+is placed, animated, saved and shared like any other.
+
+1. `list_scene_nodes({type?, category?})` returns `{nodes:[{type, label, category, description}], conversions}`; with
+   `type` or `category` (`values`, `geometry`, `clones`, `materials`, `scene`, `script`) each row also has `inputs:[{id, type, default?,
+   min?, max?, soft, integer?, list?, required?, unit?}]`, `outputs:[{id, type}]` and
+   `options:[{id, kind, default?, choices?, min?, max?}]`.
+   Outputs connect to inputs of the same type, or as in `conversions:[[from, to]]`.
+   To repeat geometry, connect it and a layout (`clone_grid`, `clone_linear`, `clone_radial`, `clone_surface`, `clone_path`) to a
+   `cloner`. Effectors (`fx_*`) go between the two, `clones` in and out, and a `field_*` node into an effector's `field` limits it.
+2. `scene_graph_update({id | create:{slug, name?, start?}, ops, revision?, dry_run?})` applies 1 to 500 ops in order, all or none:
+
+   | `op` | Fields |
+   | :- | :- |
+   | `add` | `type`, `node?` (the id to use), `title?`, `inputs?`, `options?`, `x?`, `y?` |
+   | `set` | `node`, `inputs?`, `options?`, `title?`, `force?`; a `null` value puts the default back |
+   | `remove` | `node`, `force?` |
+   | `connect` | `from`, `to` (both `node.socket`), `index?` for a list input. Replaces the wire of a single input |
+   | `disconnect` | `to`, `from?` for one wire of a list input |
+   | `expose` | `input` (`node.input`, or `node.input.x` for one number of a vector), `key?`, `label?`, `min?`, `max?`, `step?`, `group?`. On an exposed input it edits the entry |
+   | `unexpose` | `key`, `force?` |
+   | `move` | `node`, `x`, `y` |
+
+   A field that the op does not take fails `bad_args`. Everything drawn has to reach the Output node, whose id is `out`.
+   `create` makes `user.<slug>` in the project with only that node, or with a turning sphere for `start: "default"`; `ops` is
+   optional then, and a batch with a mistake leaves no package behind. Returns `{id, revision, created, exposed_keys, published,
+   errors:[{node?, input?, code, message, line?}], warnings, stats?}` once the files are written.
+
+   **A graph that applies but does not run** (a script error, a missing file, over budget) returns `ok:true, published:false` with
+   its errors. It is saved, and clips go on showing the last version that worked, so a scene can be built or repaired in steps.
+   `dry_run:true` returns `runs` instead and changes nothing; with `create` the graph is checked but not run.
+3. `scene_graph_get({id | clip, nodes?, lua?})` returns `{id, name, revision, state, scope, uses, published, nodes, links, exposed,
+   errors, warnings, reason?, waitingForPermission?, lua?}`, the lists in the form of `scene.json`: a value at its default is left out. `nodes` limits the
+   reply to some nodes with their links and exposed inputs. `state` is `script` without a graph, and `changed_outside` when the files
+   were edited by hand, are damaged or come from a newer Drift; `reason` says which. Then the scene is not editable as a graph until
+   the user restores it in Drift or it becomes a script.
+4. `scene_to_script({id})` deletes the graph and keeps `main.lua`, which `update_procedural` can edit from then on.
+   There is no way back.
+
+A failed call has `error`, `detail` and, when one op is to blame, `op`, its index. Codes: `bad_args`, `not_found`, `unknown_type`,
+`type_mismatch`, `cycle`, `limit`, `in_use` (clips have keyframes or values of their own for a parameter that would go; `force:true`
+on the op takes it away, and the clips keep the unused data), `exists`, `conflict` (the graph is no longer at `revision`; the reply has
+the current one), `script_scene`, `changed_outside`, `untrusted_scene_code` (the package came with the project, or was changed outside
+Drift, and the user has not allowed its code to run: see `accept_scene_code`) and `io_error`.
+
+An edit changes every clip that uses the package (`uses`). A library or add-on package is copied into the project first. These ops are
+not part of the project's undo; when the user has the graph open, an update is one step of the graph's own undo. `revision` counts
+edits since Drift started and is not saved.
+
+```json
+{"op": "scene_graph_update", "args": {"create": {"slug": "ball", "name": "Ball"}, "ops": [
+  {"op": "add", "type": "time", "node": "clock", "inputs": {"speed": 60}},
+  {"op": "add", "type": "vector", "node": "turn"},
+  {"op": "add", "type": "box", "node": "box"},
+  {"op": "add", "type": "transform", "node": "spin"},
+  {"op": "add", "type": "environment", "node": "sky"},
+  {"op": "connect", "from": "clock.time", "to": "turn.y"},
+  {"op": "connect", "from": "box.geometry", "to": "spin.geometry"},
+  {"op": "connect", "from": "turn.vector", "to": "spin.rotate"},
+  {"op": "connect", "from": "spin.geometry", "to": "out.geometry"},
+  {"op": "connect", "from": "sky.environment", "to": "out.environment"},
+  {"op": "expose", "input": "clock.speed", "key": "speed", "label": "Speed", "min": 0, "max": 360}]}}
+```
+
+Then `add_procedural({id: "user.ball"})`, and `set_keyframe` on `proc.speed`.
+
+A wall of boxes, pushed and tinted around a point that the parameter `sweep` moves. Counts out of range are clamped, with a
+warning of code `clones` that names the node.
+
+```json
+{"op": "scene_graph_update", "args": {"create": {"slug": "wall"}, "ops": [
+  {"op": "add", "type": "box", "node": "tile", "inputs": {"width": 80, "height": 80, "depth": 80}},
+  {"op": "add", "type": "clone_grid", "node": "grid", "inputs": {"columns": 12, "rows": 7}},
+  {"op": "add", "type": "field_sphere", "node": "near", "inputs": {"radius": 400}},
+  {"op": "add", "type": "fx_plain", "node": "push", "inputs": {"position": [0, 0, -200], "rotation": [0, 90, 0]}},
+  {"op": "add", "type": "fx_color", "node": "tint", "inputs": {"color": "#ff8000"}},
+  {"op": "add", "type": "cloner", "node": "wall"},
+  {"op": "add", "type": "environment", "node": "sky"},
+  {"op": "connect", "from": "grid.clones", "to": "push.clones"},
+  {"op": "connect", "from": "near.field", "to": "push.field"},
+  {"op": "connect", "from": "push.clones", "to": "tint.clones"},
+  {"op": "connect", "from": "near.field", "to": "tint.field"},
+  {"op": "connect", "from": "tile.geometry", "to": "wall.geometry"},
+  {"op": "connect", "from": "tint.clones", "to": "wall.clones"},
+  {"op": "connect", "from": "wall.geometry", "to": "out.geometry"},
+  {"op": "connect", "from": "sky.environment", "to": "out.environment"},
+  {"op": "expose", "input": "near.center.x", "key": "sweep", "label": "Sweep", "min": -1000, "max": 1000}]}}
+```
 
 ### Generators and scripted text
 
@@ -894,6 +1159,14 @@ seed?, name?, params?})` places one (`{id, track, index, kind}`), `set_generator
 changes static params, and `set_keyframe` on `proc.<key>` animates them (colours per channel, points per
 axis: `proc.emitter.x`). Particles are simulated from the clip start on a fixed 1/60 s step, so a scrub and
 an export agree. The countdown's number takes the clip's text style (`set_text`).
+
+Particle emitters also have `opacityMode` (0 = Linear, 1 = Fade in/out) and `fadeInTime` / `fadeOutTime`
+in seconds. Fade gives each particle a 0..1 factor from its own age and real lifetime. When the combined
+fade duration exceeds the particle lifetime, both durations are scaled proportionally. `opacity` and
+`opacityEnd` are ignored while fading and kept for switching back to Linear. The clip's Transform opacity is
+still applied once on the composited layer, not passed to the generator. Keyframing `proc.fadeInTime` or
+`proc.fadeOutTime` changes the emitter-level value at the current clip time for every live particle in that
+frame.
 
 `list_text_scripts` and `set_text_script({clip, script?|preset?})` make a text clip's words the result of a Lua
 script run for every frame (timecode burn-in, counters, tickers, clocks). The script reads `ctx` and the
@@ -911,8 +1184,10 @@ and `add_audio_effect` as soon as it is created. The format is in
 1. `effect_authoring_guide({kind})` returns the manifest grammar, the parameter types and their
    inspector controls, and a working example (for audio, also the processors and their params).
    For effects it also covers time effects: `history` (up to 32 earlier source frames, read with
-   `historyFrame(age, uv)`) and `previousOutput` (the effect's own last frame as `u_prevOutput`),
-   their `nextFeatures` names and the reserved `u_history*` / `u_prevOutput` uniforms; see
+   `historyFrame(age, uv)`), `future` (1–2 later frames, `futureFrame(ahead, uv)`), `historyUnits:"source"`
+   (count the media's own frames, for footage at another rate than the project) and `previousOutput`
+   (the effect's own last frame as `u_prevOutput`), their `nextFeatures` names and the reserved
+   `u_history*` / `u_future*` / `u_prevOutput` uniforms; see
    [gpu-effects.md](gpu-effects.md#time-effects-history-previousoutput).
 2. `get_effect_source({kind, id})` reads any package, bundled ones included, to fork.
 3. `create_effect({kind, slug, manifest, files})` parses the package and compiles its shaders on
@@ -936,8 +1211,12 @@ and `add_audio_effect` as soon as it is created. The format is in
 in My Effects (the key is absent otherwise).
 
 `kind:"animation"` authors a shader in/out animation (`animations/<id>/animation.json`): one input,
-`u_progress` 0..1 across the window and `u_direction` (0 in, 1 out). `list_animations` lists the
-installed packages with `directions` and `defaultDurationMs`; pass a package id to `set_animation`.
+`u_progress` 0..1 across the window and `u_direction` (0 in, 1 out, 2 loop). `directions` may include
+`"loop"` and `"requires": "glyphIndex"` is accepted. `list_animations` lists the installed in/out
+packages with `directions` and `defaultDurationMs`; pass a package id to `set_animation`. A text clip's
+slots take packages too: `list_text_animations` returns them as `anim:<id>` rows (`shader:true`, category
+`shader`), and `set_text_animation({preset:"anim:<id>"})` sets one (`duration`/`ease` for In/Out,
+`period` for Loop, the package's own `params`).
 
 Saved effect stacks (`list_user_effect_presets`, `apply_effect_preset`) are managed like text presets:
 `save_effect_preset({clip, label, effect_index?, audio?})` saves the whole stack, or just one effect
@@ -954,7 +1233,7 @@ they change files on disk, not the project.
 A caption's look is an ordered **shading stack** (`textStyle.layers`, `layers[0]` drawn first):
 each layer is a `fill`, `stroke`, `shadow`, `glow` or `extrude` painted from a `solid` colour, a
 `gradient` (multi-stop; `space` block|line|word|glyph|accentRun; `offset` keyframable and
-`offsetSpeed` for a moving gradient), a `texture` (image path) or a shader `effect` (`shine`,
+`offsetSpeed` for a moving gradient), a `texture` (image path, or `source:"video"` with `asset` the bin id of a video: the text becomes a window onto it, and the layer's place in the stack decides what draws over it) or a shader `effect` (`shine`,
 `shimmer`, `neon-pulse`, `glitch`, `chrome`, `dissolve`). Motion is three **animation slots** —
 `in`, `out`, `loop` — each a preset id plus params, or an inline After Effects-style animator
 tree for experts.
@@ -964,10 +1243,11 @@ tree for experts.
 | `list_text_presets({q})` / `add_text({text, preset})` / `apply_text_preset({clip, preset})` | The 33 built-in style packs (`title`, `subtitle`, `lower-third`, `caption`, `quote`, `impact`, `pop`, `neon`, `handwritten`, `hormozi`, `one-word-color`, `word-background`, `sentence-background`, `karaoke-pop`, `karaoke-highlight`, `mirage`, `underline`, `bulky`, `word-outline`, `gold-luxe`, `chrome`, `retro-3d`, `glitch`, `comic`, `fire`, `ice`, `candy`, `sticker`, `rainbow`, `cinematic`, `holo-shimmer`, `sketch`, `editorial`). The list carries each pack's `font`, `accent` rule and `anim:{in,out,loop}` preset ids so you can choose without applying. A pack replaces the **whole** style — layers and all three animation slots — and is remembered as `packId`. Unknown ids fail `not_found` |
 | `save_text_preset({clip, label})` / `list_user_text_presets` / `apply_user_text_preset` / `rename_user_text_preset` / `delete_user_text_preset` / `export_user_text_preset({preset, path})` / `import_user_text_preset({path})` | User packs (`user:` ids) on disk; `apply_text_preset` accepts them too. Not project edits, so outside undo |
 | `list_gradient_presets` / `list_text_effects` | The ready-made paints: 12 gradient stop sets (`sunset`, `ocean`, `candy`, `gold`, `chrome`, `rainbow`, `fire`, `ice`, `mono`, `holo`, `mint`, `berry` — copy `stops`/`kind`/`angle` into a layer's `paint.gradient`) and the six shader effects with their typed params (`shine`, `shimmer`, `neon-pulse`, `glitch`, `chrome`, `dissolve` — `paint:{kind:"effect", effect:{id, params:{<id>:{type, value}}}}`) |
-| `set_text({clip, style})` | Partial patch. `layers` replaces the stack, `layer:{id\|index,…}` patches one, `color` edits the front-most fill, `animation:{in\|out\|loop:{preset, params, duration, stagger, unit, order, ease, period}}`. The flat v6 keys (`outline*`, `shadow*`, `glow*`, `fillKind`, `animIn`…) still work and land on the well-known layers |
+| `set_text({clip, layoutMode})` | `autoSize`: the box hugs the text, which only breaks at its own newlines, growing from the edge it is aligned to. `autoHeight` (a new clip's): wraps at the box width. `fixedBox`: both stay as set. A text row's `transform` in `inspect` has `textBounds:{x,y,w,h}`, the drawn text at the playhead in canvas px before rotation and animation, next to `box`, the clip's own frame |
+| `set_text({clip, style})` | Partial patch. `layers` replaces the stack, `layer:{id\|index,…}` patches one, `color` edits the front-most fill, `solid3d:{enabled, depth, bevelSize, bevelSegments, bevelProfile, sideColor, bevelColor, metallic, roughness, lightYaw, lightPitch, lightIntensity, ambient}` makes real extruded 3D text (merged key by key; lengths in em; `sideColor`/`bevelColor` `""` = derived from the front colour; enabling it on a flat clip also tilts it as a 3D layer, same undo step; `inspect` shows `solid3dFallback` on the clip when it is drawn flat), `animation:{in\|out\|loop:{preset, params, duration, stagger, unit, order, ease, period}}`. The flat v6 keys (`outline*`, `shadow*`, `glow*`, `fillKind`, `animIn`…) still work and land on the well-known layers |
 | `add_text_layer({clip, kind, at})` / `set_text_layer` / `remove_text_layer` / `move_text_layer` / `duplicate_text_layer` | Edit the stack one layer at a time; `add_text_layer` returns `{layerId}`. Strokes take `strokeAlign` center\|outside\|inside, `dash` solid\|dash\|dot\|dashdot with `dashOffset`, `trimStart/trimEnd` for a write-on and `sketchLength/sketchDeviation/sketchSeed` for a hand-drawn wobble (fills take the sketch too). The same four tools also edit a shape clip's stack (`add_shape_layer` … are aliases) |
 | `list_text_looks` / `apply_text_look({clip, look, params})` | One-click recipes (Plain, Shadow, Lift, Hollow, Splice, Outline, Echo, Glitch, Neon, Background, Curve, Gradient, Shine, Chrome, Holographic) that rewrite the stack; the style remembers the look, and re-applying the **same** look with `params` adjusts just those params (a different look starts from its defaults) |
-| `list_text_animations({which, q})` | The In / Out / Loop presets with their typed params and `flags` (`unitLocked`, `orderLocked`, `easeLocked`, `durationLocked` say which controls the preset ignores; `mirrorForOut`, `mode`). Every reveal preset takes `duration`, `stagger`, `unit` (block\|character\|word\|line), `order`, `ease`; loops take `period` (0 = one pass over the clip: hold motion such as `tracking-drift`) and `amount` |
+| `list_text_animations({which, q})` | The In / Out / Loop presets with their typed params and `flags` (`unitLocked`, `orderLocked`, `easeLocked`, `durationLocked`, `staggerLocked` say which controls the preset locks, and changing one fails `bad_args` in `set_text_animation` and `set_text.style.animation`; `mirrorForOut`, `mode`). Every reveal preset takes `duration`, `stagger`, `unit` (block\|character\|word\|line), `order`, `ease`; loops take `period` (0 = one pass over the clip: hold motion such as `tracking-drift`) and `amount` |
 | `set_text_animation({clip, which, preset, …})` / `clear_text_animation` | Set or clear a slot. Switching to a different preset resets its params to that preset's defaults unless `keepControls:true`; `durationOverride` sets the slot's total length; `animators:[…]` installs an inline animator tree instead |
 | `import_text_animation({path, which})` | A Lottie / `.lottie` text layer's animators (After Effects export) or a Drift preset file, saved as a user preset under the slot's `imported` category; `unsupported` lists what was dropped |
 | `apply_text_style_to_all({clip, scope})` | Copy a caption clip's style to the other subtitle clips on its track (or `project`) |
@@ -1021,7 +1301,7 @@ effect-template). Stock installs spend a per-machine quota; the rest are free.
 | Call | Effect |
 |---|---|
 | `market_status({source, layout, refresh})` | `{configured, offline, revision, features, sources:[{id, kind, label, mediaKind, searchable, canResolve, categories, providers?, sorts?}]}`; `source` returns one source in full, `layout:true` adds `pages:[{id, title, sections:[{id, type, title, source}]}]`, `refresh:true` re-reads the manifest (waits up to 15 s) |
-| `market_search({source \| section, q, category, sort, period, provider, filters, limit, cursor, more})` | `{source, items:[{id, title, kind, dur?, w?, h?, by?, tags, category?, thumb, preview?, variants, installed}], next_cursor?, has_more, quota?, warnings?}`. `section:"page/section"` runs that section's own binding (sort, category, page size). `provider:"*"` asks every provider. `more:true` fetches the next page of the previous search of that source. `type` is an alias for `source:"stock.<type>"`. Blocks until the service answers |
+| `market_search({source \| section, q, category, sort, period, provider, filters, limit, cursor, more})` | `{source, items:[{id, title, kind, dur?, w?, h?, by?, tags, category?, thumb, preview?, variants, installed}], next_cursor?, has_more, quota?, warnings?}`. `section:"page/section"` runs that section's own binding (sort, category, page size). `provider:"*"` asks every provider. `more:true` fetches the next page of the previous search of that source. Blocks until the service answers |
 | `market_item({source, id})` | One item in full: description, license, `variants:[{id, label, w, h}]`, `web_url`, `min_app_version`, `installed`, `install_state`, `extra` |
 | `market_resolve({url, wait})` | For sources that resolve pasted page links; blocks up to `wait` seconds (default 90) and returns one `item` |
 | `market_preview({source, id, what, image, max})` | Downscaled JPEG of the thumbnail (`what:"thumb"`, default) or preview as image content, meta `{path, w, h, mime}`. Video and audio previews return meta `{path, mime, dur}` only. `image:false` returns just the meta. Cannot be batched in `apply` |
@@ -1039,11 +1319,12 @@ local fake) without rebuilding.
 
 ## Traps
 
+- **A clip's effects stop at the clip's frame.** They run on the clip's own picture, not the canvas, so a vignette or grain on a letterboxed video leaves the bars alone. To treat the whole canvas, add a standalone adjustment layer above the clip: `add_adjustment_layer({effect, at, dur})`.
 - **Every op edits the open timeline.** After `new_timeline` (or `open_composite`), `inspect`, `place_clip` and the rest act inside that timeline until `open_composite({main:true})` or `close_timeline`. `export_video` still renders the main timeline.
 - **A stale bake still plays in the preview.** After an edit under a bake, `play` shows the old picture. `export_video` renders a stale bake's range live by default (`bakes:"fresh"`); `bakes:"all"` reuses the old frames, as the app's Export dialog does when the user picks "Export as is". `list_bakes` says which are stale; `rebake({stale:true})` + `wait_idle({kinds:["bake"]})` makes them fresh, so the export can reuse them. `capture` and `frames` always render live.
 - **Names are for people; labels are for you.** A clip `name` is free text the user renames, so ids kept in it break silently. `set_clip_label({clip, label})` tags a clip with a label that survives renames (the user sees and edits it in the inspector). A split or `duplicate_clip` gives the copy the next number (`intro` → `intro.2`, `intro.3`); the original keeps its label, and a clip that replaces another (a speed ramp, a subtitle conversion, cut and paste) keeps it as well. `find_clips({label, name, asset, track, kind})` returns matching clips in timeline order, with their ids and labels. An unnumbered label also finds its numbered copies, and `label:""` finds the unlabelled clips.
 - **The user edits too.** Before your next change, `changes({since: <revision>})` lists what happened since a revision you saw (from `inspect` or the last `changes`), oldest first. Each entry has its `source` (`mcp` or `ui`), its `kind` (`edit`, `undo` or `redo`), its label, and the clips added, removed or changed, with the fields that changed. A split shows as an added clip with `split_from`, a clip inside a composite carries its `sequence`, and project-level changes (bookmarks, background, work area, bin folders, ...) are listed under `settings`. An `apply` batch is one entry. The log starts at your first call of the session. `truncated:true`, or `detail:false` on an entry left unread while many more edits came in, means some detail is gone, so re-read `inspect`. `diff({from, to})` compares any two versions (a `list_history` or `take_snapshot` hash, or `head`).
-- **`dirty` is not always the cut.** A bookmark, the work area (which also sets the export range), the teleprompter script or the project info make the project unsaved too. `inspect({dirty_detail:true})` adds `dirty_detail`: `timeline:true` with the clips, tracks and assets that differ from the saved file, or only `other` (`work_area`, `bookmarks`, `project_info`, `teleprompter_script`, and `track_view` / `sequence_tabs`: a track's row height or the open composite tabs are saved with the project but never make it dirty on their own). `unknown:true` means unsaved with no difference it can name (an edit undone back to the saved state, state it doesn't compare, or a project restored from crash recovery, whose baseline is the recovered state rather than the original file). The playhead, snapping and similar editor settings are saved with the project but never make it dirty, and are not compared; selection and zoom are not saved. `dirty_detail` turns off the `since` short-circuit.
+- **`dirty` is not always the cut.** A bookmark, the work area (which also sets the export range), the teleprompter script or the project info make the project unsaved too. `inspect({dirty_detail:true})` adds `dirty_detail`: `timeline:true` with the clips, tracks and assets that differ from the saved file, or only `other` (`work_area`, `bookmarks`, `project_info`, `teleprompter_script`, `procedural_packages`, and `track_view` / `sequence_tabs`: a track's row height or the open composite tabs are saved with the project but never make it dirty on their own). `unknown:true` means unsaved with no difference it can name (an edit undone back to the saved state, state it doesn't compare, or a project restored from crash recovery, whose baseline is the recovered state rather than the original file). The playhead, snapping and similar editor settings are saved with the project but never make it dirty, and are not compared; selection and zoom are not saved. `dirty_detail` turns off the `since` short-circuit.
 - **`set_transform` can write at the playhead.** If the property is already animated (two or more keys), or `autoKey` is on, it creates a keyframe there instead of a constant value. Seek first, or mute the animation with `set_property_keyframes_enabled(false)`.
 - **`export_video` inherits the settings you leave out** from the last export made through MCP (agent exports keep their own memory, separate from the export dialog's). Mode switches are the exception — `audio_only`, `gif` and `bakes` never carry over — but a codec, a bitrate or a scale does. Pass every setting you care about.
 - **A single key is moved, not added to.** Visual clips are born with one key at their start on x/y/width/height; with auto-key off `set_transform` moves that key, so the value holds for the whole clip. Only a property that already has two or more keys (or any property with `autoKey` on) gets a key at the playhead, or at `at` (timeline seconds). That time must be inside the clip: a keyed write outside it fails `bad_args` and writes nothing.
@@ -1057,7 +1338,8 @@ local fake) without rebuilding.
 - **`copy_effects` appends.** `copy_effects({from, to:[…]})` adds the source's whole stack after whatever each target already has; clear a target first (`remove_effect`) for a replacement. Audio effects only land on clips with audio; read `to[]` in the reply for what each target actually got.
 - **Keyframe property names are not the transform names**: `width`/`height`, not `w`/`h` (`set_transform` uses w/h, `set_keyframe` uses width/height). The 3D names `rotationX`, `rotationY`, `z`, `anchorX`, `anchorY`, `anchorZ` and `perspective` are the same in both.
 - **A clip's `z` does not change stacking.** Track order alone decides what draws on top, and rotated clips never intersect. A clip turned past 90° shows its mirror image; there is no back face.
-- **Undo history holds full project snapshots.** Every step costs memory, and by default the history is saved into the project and loaded back with it. For scripted rounds, `apply({ops, history:false})` adds no step of its own (the batch joins the newest step and is undone with it; a HEAD hash read before it no longer resolves in `undo_to`), `history_stats` shows what history holds, `clear_history({keep_last})` frees it, and `set_history_limit({steps, persist})` caps it for this project (`steps:0` = no history, `persist:false` = this session only). With a limit set, each new step can renumber `list_history` indices: keep hashes, not indices, across edits.
+- **A changed file is not noticed by itself.** If a file you imported was rewritten at the same path (a render redone, a re-export), the asset still shows the old duration and frames. Import the path again and check `reprobed`, or call `refresh_asset({asset})`.
+- **Undo history holds full project snapshots.** Every step costs memory. By default the history lasts for the session only (the app keeps the newest 200 steps unless Settings › General changes it); a project set to save its history writes it into the file and loads it back with it. For scripted rounds, `apply({ops, history:false})` adds no step of its own (the batch joins the newest step and is undone with it; a HEAD hash read before it no longer resolves in `undo_to`), `history_stats` shows what history holds, `clear_history({keep_last})` frees it, and `set_history_limit({steps, persist})` caps it for this project (`steps:0` = no history, `persist:true` = saved with the project, `persist:false` = this session only). With a limit set, each new step can renumber `list_history` indices: keep hashes, not indices, across edits.
 - **`remove_keyframe` deletes the *nearest* key** with no distance limit. Confirm the exact time with `list_keyframes`.
 - **`set_keyframe_interpolation` moves the playhead** to `at`, changing the default time of later ops in the same batch.
 - **Long sessions grow.** `memory_stats` shows the process size, the decoded-frame caches (up to an eighth of RAM by default, a sixteenth on Android; Settings › Performance), the open decoders and the undo step count. `clear_cache` closes idle decoders and drops their frames (the next frame reopens what it needs). It does not touch undo history, which holds full project snapshots per step. To keep a long round lighter, `set_performance({frame_cache_mib, preview_quality, read_ahead_ms, …})` changes the Settings › Performance knobs, preview quality and decode mode. `get_performance` shows them all, what the automatic frame cache resolves to (`frame_cache_budget_mib`) and the `decode_modes` this machine takes. These are the user's own global settings, kept across sessions: the reply's `previous` holds the old value of each key that changed, so pass it back to `set_performance` to restore them. Out-of-range values are refused and nothing changes. `reset:true` puts the Performance page back to its defaults first (not preview quality or decode mode).

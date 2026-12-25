@@ -88,7 +88,7 @@ Flickable {
     readonly property real _maxContentY: Math.max(0, contentHeight + bottomMargin - height)
 
     readonly property var visibleSections: {
-        void root._favoritesTick
+        Reactive.dependsOn(root._favoritesTick)
         const q = root.query.trim().toLowerCase()
         const fields = root.searchFields
         const matches = function(item) {

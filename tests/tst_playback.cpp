@@ -14,6 +14,9 @@ private slots:
     void clockPausedPosition();
     void clockHoldsStartUntilSinkSyncs();
     void clockWallFallbackWhileRunning();
+    void clockGraceBoundary();
+    void clockGraceScalesWithRate();
+    void clockLateSyncAnchorsToSink();
     void clockNeverRunsBackwardOnLateFirstSync();
     void produceAdvancesWithRenderedSamples();
     void playbackTracksSinkPosition();
@@ -57,29 +60,90 @@ void PlaybackTest::clockHoldsStartUntilSinkSyncs()
 // to advance once the grace period is over, or video-only playback would freeze.
 void PlaybackTest::clockWallFallbackWhileRunning()
 {
+    // Real-clock smoke test; the grace maths is covered deterministically below.
     PlaybackClock clock;
     clock.reset(0, 48000);
     clock.start();
-    QTest::qWait(650);
+    QTest::qWait(700);
     QVERIFY(clock.currentTimeUs() > 0);
     clock.pause();
     QVERIFY(clock.pausedAt() > 0);
+}
+
+void PlaybackTest::clockGraceBoundary()
+{
+    constexpr qint64 t0 = 1'000'000'000;
+    constexpr qint64 graceNs = 500'000'000;
+    PlaybackClock clock;
+    clock.reset(drift::secondsToUs(2.0), 48000);
+    clock.startAt(t0);
+
+    QCOMPARE(clock.currentTimeUsAt(t0), drift::secondsToUs(2.0));
+    QCOMPARE(clock.currentTimeUsAt(t0 + graceNs - 1), drift::secondsToUs(2.0));
+    QCOMPARE(clock.currentTimeUsAt(t0 + graceNs), drift::secondsToUs(2.0));
+    QCOMPARE(clock.currentTimeUsAt(t0 + graceNs + 1'000), drift::secondsToUs(2.0) + 1);
+    QCOMPARE(clock.currentTimeUsAt(t0 + graceNs + 250'000'000), drift::secondsToUs(2.25));
+}
+
+void PlaybackTest::clockGraceScalesWithRate()
+{
+    constexpr qint64 t0 = 1'000'000'000;
+    constexpr qint64 graceNs = 500'000'000;
+    const double rates[] = {0.5, 2.0, 4.0};
+    for (const double rate : rates) {
+        PlaybackClock clock;
+        clock.reset(0, 48000);
+        clock.setRate(rate);
+        clock.startAt(t0);
+        // The grace period is real time, so it does not stretch with the rate.
+        QCOMPARE(clock.currentTimeUsAt(t0 + graceNs), drift::TimeUs{0});
+        QCOMPARE(clock.currentTimeUsAt(t0 + graceNs + 1'000'000'000),
+                 drift::secondsToUs(rate));
+    }
+}
+
+void PlaybackTest::clockLateSyncAnchorsToSink()
+{
+    constexpr qint64 t0 = 1'000'000'000;
+    PlaybackClock clock;
+    clock.reset(0, 48000);
+    clock.startAt(t0);
+
+    // Wall fallback has run 1 s past the grace period.
+    const drift::TimeUs fallbackUs = clock.currentTimeUsAt(t0 + 1'500'000'000);
+    QCOMPARE(fallbackUs, drift::secondsToUs(1.0));
+
+    // A late sync reporting less than that must not move the playhead backward...
+    clock.syncPlaybackUsAt(0, t0 + 1'500'000'000);
+    QCOMPARE(clock.currentTimeUsAt(t0 + 1'500'000'000), fallbackUs);
+    QCOMPARE(clock.currentTimeUsAt(t0 + 1'900'000'000), fallbackUs);
+
+    // ...and once the sink-anchored position passes it, it interpolates from the anchor.
+    QCOMPARE(clock.currentTimeUsAt(t0 + 2'750'000'000), drift::secondsToUs(1.25));
+
+    // With a non-unit rate the anchor is scaled into timeline time.
+    PlaybackClock fast;
+    fast.reset(0, 48000);
+    fast.setRate(2.0);
+    fast.startAt(t0);
+    fast.syncPlaybackUsAt(drift::secondsToUs(0.1), t0 + 100'000'000);
+    QCOMPARE(fast.currentTimeUsAt(t0 + 600'000'000), drift::secondsToUs(1.2));
 }
 
 void PlaybackTest::clockNeverRunsBackwardOnLateFirstSync()
 {
     PlaybackClock clock;
     clock.reset(0, 48000);
-    clock.start();
+    clock.startAt(1'000'000'000);
 
     // Let the wall-clock fallback get going, then have the sink report that it has
     // barely played anything — exactly what the first sync looks like in practice.
-    QTest::qWait(650);
-    const drift::TimeUs before = clock.currentTimeUs();
+    const qint64 syncNs = 1'000'000'000 + 650'000'000;
+    const drift::TimeUs before = clock.currentTimeUsAt(syncNs);
     QVERIFY(before > 0);
 
-    clock.syncPlaybackUs(0);
-    QVERIFY(clock.currentTimeUs() >= before);
+    clock.syncPlaybackUsAt(0, syncNs);
+    QVERIFY(clock.currentTimeUsAt(syncNs) >= before);
 }
 
 void PlaybackTest::produceAdvancesWithRenderedSamples()

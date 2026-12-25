@@ -7,7 +7,7 @@ Rectangle {
     id: nudge
 
     readonly property bool shown: {
-        void EditorState.selectionRevision
+        Reactive.dependsOn(EditorState.selectionRevision)
         return EditorState.selectedTrack >= 0 && EditorState.selectedClip >= 0
                && EditorState.selection.length <= 1 && EditorState.selectedTransitionTrack < 0
     }

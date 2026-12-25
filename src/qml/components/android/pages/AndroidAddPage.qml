@@ -31,7 +31,7 @@ Item {
     // Call after a tab has added a clip: the new clip is the selection.
     function adopt() {
         const added = EditorState.clipAt(EditorState.selectedTrack, EditorState.selectedClip)
-        if (!added.id)
+        if (added.id === "")
             return
         if (root.clipId !== "" && root.clipId !== added.id) {
             root.discard()
@@ -43,16 +43,16 @@ Item {
 
     function select(id) {
         const at = EditorState.locateClip(id)
-        if (at.length === 2)
-            EditorState.selectClip(at[0], at[1])
+        if (at.track >= 0)
+            EditorState.selectClip(at.track, at.clip)
     }
 
     function discard() {
         if (root.clipId === "")
             return
         const at = EditorState.locateClip(root.clipId)
-        if (at.length === 2) {
-            EditorState.selectClip(at[0], at[1])
+        if (at.track >= 0) {
+            EditorState.selectClip(at.track, at.clip)
             EditorState.deleteSelectedClip()
         }
         root.clipId = ""
@@ -96,7 +96,7 @@ Item {
         visible: root.showProperties && root.tabsAvailable
         clip: true
         contentWidth: width
-        contentHeight: propsLoader.item ? propsLoader.item.implicitHeight + Theme.pagePadding : 0
+        contentHeight: propsLoader.item ? (propsLoader.item as Item).implicitHeight + Theme.pagePadding : 0
         boundsBehavior: Flickable.StopAtBounds
         ScrollBar.vertical: AppScrollBar { }
 

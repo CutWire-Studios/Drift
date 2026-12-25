@@ -4,7 +4,7 @@ import Drift
 Rectangle {
     id: setRow
 
-    required property var modelData
+    required property guideSetView modelData
     required property string selectedId
     property real rowWidth: 0
     readonly property bool chosen: modelData.id === setRow.selectedId

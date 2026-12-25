@@ -6,7 +6,7 @@ import "TimelineWheel.js" as TimelineWheel
 Item {
     id: panArea
     property var channel
-    height: 62
+    implicitHeight: 62
 
     Canvas {
         id: panKnob

@@ -1,0 +1,48 @@
+{
+  "format": 1,
+  "id": "title-knockout",
+  "label": "Title: knockout",
+  "category": "title",
+  "order": 210,
+  "duration": 5,
+  "elements": [
+    {
+      "type": "text",
+      "key": "title",
+      "label": "Title",
+      "text": "KNOCKOUT",
+      "box": [
+        0,
+        0,
+        1,
+        1
+      ],
+      "font": "Montserrat",
+      "weight": 900,
+      "size": 0.24,
+      "color": "#FFFFFF",
+      "align": "center",
+      "valign": "middle",
+      "knockout": true,
+      "background": {
+        "color": "#FACC15",
+        "padding": 0,
+        "radius": 0,
+        "frame": true
+      },
+      "letterSpacing": 0.02,
+      "in": {
+        "preset": "fade",
+        "duration": 0.6,
+        "unit": "block",
+        "ease": "easeOut"
+      },
+      "out": {
+        "preset": "fade",
+        "duration": 0.4,
+        "unit": "block",
+        "ease": "easeIn"
+      }
+    }
+  ]
+}

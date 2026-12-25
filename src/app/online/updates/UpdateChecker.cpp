@@ -1,5 +1,6 @@
 #include "app/online/updates/UpdateChecker.h"
 #include "core/base/CacheRoot.h"
+#include "core/base/Json.h"
 
 #include "app/online/updates/UpdateAsset.h"
 #include "core/base/VersionCompare.h"
@@ -7,14 +8,12 @@
 #include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QDateTime>
+#include <QDebug>
 #include <QDesktopServices>
 #include <QDir>
 #include <QDnsLookup>
 #include <QFile>
 #include <QFileInfo>
-#include <QJsonArray>
-#include <QJsonDocument>
-#include <QJsonObject>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QNetworkRequest>
@@ -29,6 +28,7 @@
 
 #include <functional>
 #include <memory>
+#include <optional>
 
 // Configured in CMakeLists.txt (DRIFT_UPDATE_FEED_URL) and injected as a compile definition, the
 // same way the addon service is, so a fork points at its own repository without touching code.
@@ -40,6 +40,22 @@
 #ifndef DRIFT_DISTRIBUTION
 #define DRIFT_DISTRIBUTION "source"
 #endif
+
+// Not in the anonymous namespace: Glaze reflects it, which needs linkage. GitHub sends
+// `body: null` for a release without notes.
+namespace drift::wire {
+
+struct GithubRelease
+{
+    QString tag_name;
+    bool draft{};
+    bool prerelease{};
+    std::optional<QString> body;
+    QString html_url;
+    QList<GithubAsset> assets;
+};
+
+} // namespace drift::wire
 
 namespace {
 
@@ -82,7 +98,8 @@ QString shellSingleQuote(const QString &text)
     return out;
 }
 
-QString powerShellQuote(const QString &text)
+// Only called from the Windows install branch in launchStagedInstall().
+[[maybe_unused]] QString powerShellQuote(const QString &text)
 {
     QString escaped = text;
     escaped.replace(QLatin1Char('\''), QLatin1String("''"));
@@ -120,7 +137,7 @@ UpdateChecker::UpdateChecker(QObject *parent)
 
     for (auto changed : {&UpdateChecker::activityChanged, &UpdateChecker::progressChanged,
                          &UpdateChecker::statusChanged, &UpdateChecker::resultChanged})
-        connect(this, changed, this, &UpdateChecker::downloadJobChanged);
+        connect(this, changed, this, &UpdateChecker::downloadJobChanged); // clazy:exclude=connect-non-signal (signal pointer from a loop variable)
 
     scheduleStartup();
 }
@@ -236,7 +253,7 @@ QString UpdateChecker::error() const
     return m_error;
 }
 
-QVariantMap UpdateChecker::downloadJob() const
+UpdateDownloadJob UpdateChecker::downloadJob() const
 {
     QString status;
     if (m_downloading)
@@ -252,25 +269,23 @@ QVariantMap UpdateChecker::downloadJob() const
 
     const bool running = m_downloading || m_preparing;
     const double seconds = m_downloadClock.isValid() ? m_downloadClock.elapsed() / 1000.0 : 0;
-    return {
-        {QStringLiteral("itemId"), QStringLiteral("drift-update")},
-        {QStringLiteral("kind"), QStringLiteral("update")},
-        {QStringLiteral("mediaKind"), QStringLiteral("update")},
-        {QStringLiteral("title"), tr("Drift %1 update").arg(m_latestVersion)},
-        {QStringLiteral("status"), status},
-        {QStringLiteral("running"), running},
-        {QStringLiteral("finished"), !running},
-        {QStringLiteral("retryable"), status == QLatin1String("failed")},
-        {QStringLiteral("progress"), m_progress},
-        {QStringLiteral("bytesReceived"), m_bytesReceived},
-        {QStringLiteral("bytesTotal"), m_bytesTotal},
-        {QStringLiteral("speed"), m_downloading && seconds > 0.5 ? m_bytesReceived / seconds : 0.0},
-        {QStringLiteral("errorMessage"), m_error},
-        {QStringLiteral("phase"), tr("Preparing the update…")},
-        {QStringLiteral("doneDetail"), m_installOnQuit ? tr("Installs when you close Drift")
-                                                       : tr("Ready to install")},
-        {QStringLiteral("destinationDir"), QString()},
-    };
+    UpdateDownloadJob job;
+    job.itemId = QStringLiteral("drift-update");
+    job.kind = QStringLiteral("update");
+    job.mediaKind = QStringLiteral("update");
+    job.title = tr("Drift %1 update").arg(m_latestVersion);
+    job.status = status;
+    job.running = running;
+    job.finished = !running;
+    job.retryable = status == QLatin1String("failed");
+    job.progress = m_progress;
+    job.bytesReceived = m_bytesReceived;
+    job.bytesTotal = m_bytesTotal;
+    job.speed = m_downloading && seconds > 0.5 ? m_bytesReceived / seconds : 0.0;
+    job.errorMessage = m_error;
+    job.phase = tr("Preparing the update…");
+    job.doneDetail = m_installOnQuit ? tr("Installs when you close Drift") : tr("Ready to install");
+    return job;
 }
 
 void UpdateChecker::setChecking(bool checking)
@@ -575,28 +590,31 @@ void UpdateChecker::finishCheck(const QString &version, bool manual)
 
 bool UpdateChecker::applyRelease(const QByteArray &json, bool manual, const QString &expectedVersion)
 {
-    const QJsonObject release = QJsonDocument::fromJson(json).object();
+    Q_UNUSED(manual);
+    const auto parsed = drift::json::readTolerant<drift::wire::GithubRelease>(json);
+    if (!parsed) {
+        qWarning().noquote() << "UpdateChecker: unreadable release:" << parsed.error();
+        return false;
+    }
+    const drift::wire::GithubRelease &release = *parsed;
 
     // The tag URL already names one release; these checks refuse a draft or pre-release that
     // was published at the version the DNS record is advertising.
-    const QString tag = release.value(QStringLiteral("tag_name")).toString();
+    const QString &tag = release.tag_name;
     const QString version = tag.startsWith(QLatin1Char('v')) ? tag.mid(1) : tag;
-    const bool usable = version == expectedVersion && !release.value(QStringLiteral("draft")).toBool()
-            && !release.value(QStringLiteral("prerelease")).toBool();
+    const bool usable = version == expectedVersion && !release.draft && !release.prerelease;
     if (!usable)
         return false;
 
     const drift::ReleaseAsset asset = drift::selectReleaseAsset(
-            release.value(QStringLiteral("assets")).toArray(), updatePlatform(),
-            QSysInfo::currentCpuArchitecture());
+            release.assets, updatePlatform(), QSysInfo::currentCpuArchitecture());
     const QString assetName = asset.name.isEmpty()
             ? drift::installerFileName(updatePlatform(), QSysInfo::currentCpuArchitecture(), version)
             : asset.name;
     const QString assetUrl = asset.url.isEmpty()
             ? drift::releaseDownloadUrl(kFeedUrl, version, assetName)
             : asset.url;
-    publishRelease(version, release.value(QStringLiteral("body")).toString(),
-                   release.value(QStringLiteral("html_url")).toString(), assetName, assetUrl,
+    publishRelease(version, release.body.value_or(QString()), release.html_url, assetName, assetUrl,
                    asset.sha256, asset.size);
     return true;
 }

@@ -1,6 +1,9 @@
 #include "core/edit/commands/ProjectCommands.h"
 
+#include "core/project/SaveFileJson.h"
+
 #include <QJsonArray>
+#include <QJsonDocument>
 
 namespace drift {
 
@@ -18,6 +21,14 @@ QStringList HistoryState::mediaPaths(const std::function<QStringList(const Proje
     if (!m_media)
         m_media = compute(m_project);
     return *m_media;
+}
+
+qint64 HistoryState::bytes() const
+{
+    const QMutexLocker lock(&m_mutex);
+    if (!m_bytes)
+        m_bytes = m_project.estimatedBytes();
+    return *m_bytes;
 }
 
 ProjectSnapshotCommand::ProjectSnapshotCommand(Project *project, Project before, Project after,
@@ -54,10 +65,14 @@ void ProjectSnapshotCommand::restore(const Project &snapshot)
 {
     if (!m_project)
         return;
+    // Which project this is does not change with an edit: after a Save As, undoing to a state from
+    // before it must not turn the copy back into the original.
+    const QString id = m_project->id();
     // Transcripts and the teleprompter script are not part of the undoable state (see Project::transcript).
     const QHash<QString, TranscriptPtr> transcripts = m_project->transcripts();
     const QString teleprompterScript = m_project->teleprompterScript();
     *m_project = snapshot;
+    m_project->setId(id);
     m_project->setTranscripts(transcripts);
     m_project->setTeleprompterScript(teleprompterScript);
 }
@@ -106,7 +121,7 @@ HistoryDocument historyToJson(const HistoryCapture &capture)
         const auto it = stateIndex.constFind(hash);
         if (it != stateIndex.constEnd())
             return it.value();
-        const int index = states.size();
+        const int index = static_cast<int>(states.size());
         states.append(state->project().toJson(false));
         stateIndex.insert(hash, index);
         document.states.append(state);
@@ -129,6 +144,31 @@ HistoryDocument historyToJson(const HistoryCapture &capture)
     return document;
 }
 
+std::optional<json::wire::HistoryDoc> historyDocForSave(const HistoryCapture &capture)
+{
+    const HistoryDocument document = historyToJson(capture);
+    if (document.json.isEmpty())
+        return std::nullopt;
+    json::wire::HistoryDoc history;
+    history.index = document.json.value(QStringLiteral("index")).toInt();
+    history.states.reserve(size_t(document.states.size()));
+    for (const HistoryStatePtr &state : document.states)
+        history.states.push_back(state->project().toDoc(false));
+    const QJsonArray steps = document.json.value(QStringLiteral("steps")).toArray();
+    history.steps.reserve(size_t(steps.size()));
+    for (const QJsonValue &value : steps) {
+        const QJsonObject step = value.toObject();
+        json::wire::HistoryStep item;
+        item.before = step.value(QStringLiteral("before")).toInt();
+        item.after = step.value(QStringLiteral("after")).toInt();
+        item.text = step.value(QStringLiteral("text")).toString();
+        history.steps.push_back(std::move(item));
+    }
+    if (history.steps.empty())
+        return std::nullopt;
+    return history;
+}
+
 std::optional<StoredHistory> historyFromJson(const QJsonObject &object)
 {
     const QJsonArray stored = object.value(QStringLiteral("states")).toArray();
@@ -141,11 +181,11 @@ std::optional<StoredHistory> historyFromJson(const QJsonObject &object)
     for (const QJsonValue &value : stored) {
         if (!value.isObject())
             return std::nullopt;
-        QString error;
-        Project project = Project::fromJson(value.toObject(), &error);
-        if (!error.isEmpty())
+        const QByteArray bytes = QJsonDocument(value.toObject()).toJson(QJsonDocument::Compact);
+        const auto loaded = readProjectFile(bytes);
+        if (!loaded)
             return std::nullopt;
-        history.states.append(std::move(project));
+        history.states.append(std::move(loaded->project));
     }
 
     for (const QJsonValue &value : steps) {
@@ -157,7 +197,7 @@ std::optional<StoredHistory> historyFromJson(const QJsonObject &object)
             return std::nullopt;
         history.steps.append({before, after, step.value(QStringLiteral("text")).toString()});
     }
-    history.index = qBound(0, object.value(QStringLiteral("index")).toInt(history.steps.size()),
+    history.index = qBound(0, object.value(QStringLiteral("index")).toInt(static_cast<int>(history.steps.size())),
                            static_cast<int>(history.steps.size()));
     return history;
 }

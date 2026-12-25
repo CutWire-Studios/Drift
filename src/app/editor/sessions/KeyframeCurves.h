@@ -1,13 +1,13 @@
 #pragma once
 
+#include "app/editor/sessions/KeyframePointView.h"
+#include "app/editor/sessions/KeyframeViews.h"
 #include "core/animation/Easing.h"
 
 #include <QColor>
 #include <QList>
 #include <QPointF>
 #include <QString>
-#include <QVariantList>
-#include <QVariantMap>
 #include <QVector>
 
 #include <functional>
@@ -70,12 +70,10 @@ struct Tick
 // A handle with no length still has to be grabbable, so an unset one reaches this far.
 constexpr double kDefaultHandleSeconds = 0.12;
 
-Point pointFromMap(const QVariantMap &map);
-QVariantMap toMap(const Point &point);
-Series seriesFromMap(const QVariantMap &map);
-QVariantMap toMap(const Series &series);
-QList<Series> seriesFromList(const QVariantList &list);
-QVariantList toList(const QList<Series> &series);
+Point pointFromView(const drift::KeyframePointView &view);
+drift::KeyframePointView toView(const Point &point);
+Series seriesFromView(const drift::KeyframeCurveSeries &view);
+drift::KeyframeCurveSeries toView(const Series &series);
 
 // Whether `valueRange` gives the property a fixed range rather than fitting it to its keys.
 bool hasFixedRange(const QString &id, bool hasRange);

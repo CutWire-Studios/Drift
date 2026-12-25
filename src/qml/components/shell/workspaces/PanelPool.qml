@@ -16,6 +16,7 @@ Item {
     property var audioMixerPanel: null
     property var sourceViewerPanel: null
     property var denoisePanel: null
+    property var voiceIsolationPanel: null
     property var colorPanel: null
     property var looksPanel: null
     property var scopesPanel: null
@@ -37,6 +38,8 @@ Item {
 
     readonly property bool denoiseInLayout: !!root._created["denoise"] && root._created["denoise"].parent !== root
 
+    readonly property bool voiceIsolationInLayout: !!root._created["voiceIsolation"] && root._created["voiceIsolation"].parent !== root
+
     readonly property bool audioMixerShown: root._shownOf("audioMixer")
 
     readonly property bool sourceViewerShown: root._shownOf("sourceViewer")
@@ -45,6 +48,8 @@ Item {
         || root._shownOf("sourceLab.ranges") || root._shownOf("sourceLab.process") || root._shownOf("sourceLab.output")
 
     readonly property bool denoiseShown: root._shownOf("denoise")
+
+    readonly property bool voiceIsolationShown: root._shownOf("voiceIsolation")
 
     readonly property bool colorShown: root._shownOf("color")
 
@@ -82,6 +87,7 @@ Item {
         "recorder": recorderC,
         "teleprompter": teleprompterC,
         "denoise": denoiseC,
+        "voiceIsolation": voiceIsolationC,
         "color": colorC,
         "looks": looksC,
         "scopes": scopesC,
@@ -96,6 +102,8 @@ Item {
         "proceduralEditor": proceduralEditorC,
         "proceduralParams": proceduralParamsC,
         "proceduralConsole": proceduralConsoleC,
+        "sceneGraph": sceneGraphC,
+        "sceneInspector": sceneInspectorC,
         "forgeGraph": forgeGraphC,
         "forgePalette": forgePaletteC,
         "forgeInspector": forgeInspectorC,
@@ -110,6 +118,11 @@ Item {
         "sourceLab.ranges": sourceLabRangesC,
         "sourceLab.process": sourceLabProcessC,
         "sourceLab.output": sourceLabOutputC,
+        "mediaRepair.files": mediaRepairFilesC,
+        "mediaRepair.map": mediaRepairMapC,
+        "mediaRepair.inspector": mediaRepairInspectorC,
+        "mediaRepair.report": mediaRepairReportC,
+        "mediaRepair.output": mediaRepairOutputC,
         "agentLog": agentLogC,
         "agentViews": agentViewsC,
         "audioSheet": audioSheetC
@@ -127,6 +140,7 @@ Item {
     Component { id: recorderC; LazyPanel { panel: RecorderPanel {} } }
     Component { id: teleprompterC; LazyPanel { panel: TeleprompterPanel {} } }
     Component { id: denoiseC; LazyPanel { panel: DenoisePanel {} } }
+    Component { id: voiceIsolationC; LazyPanel { panel: VoiceIsolationPanel {} } }
     Component { id: colorC; LazyPanel { panel: ColorPanel {} } }
     Component { id: looksC; LazyPanel { panel: LooksPanel {} } }
     Component { id: scopesC; LazyPanel { panel: ScopesPanel {} } }
@@ -141,6 +155,8 @@ Item {
     Component { id: proceduralEditorC; LazyPanel { panel: ProceduralEditorPanel {} } }
     Component { id: proceduralParamsC; LazyPanel { panel: ProceduralParamsPanel {} } }
     Component { id: proceduralConsoleC; LazyPanel { panel: ProceduralConsolePanel {} } }
+    Component { id: sceneGraphC; LazyPanel { panel: SceneGraphPanel {} } }
+    Component { id: sceneInspectorC; LazyPanel { panel: SceneInspectorPanel {} } }
     Component { id: forgeGraphC; LazyPanel { panel: ForgeGraphPanel {} } }
     Component { id: forgePaletteC; LazyPanel { panel: ForgePalettePanel {} } }
     Component { id: forgeInspectorC; LazyPanel { panel: ForgeInspectorPanel {} } }
@@ -155,6 +171,11 @@ Item {
     Component { id: sourceLabRangesC; LazyPanel { panel: SourceLabRangesPanel {} } }
     Component { id: sourceLabProcessC; LazyPanel { panel: SourceLabProcessPanel {} } }
     Component { id: sourceLabOutputC; LazyPanel { panel: SourceLabOutputPanel {} } }
+    Component { id: mediaRepairFilesC; LazyPanel { panel: MediaRepairFilesPanel {} } }
+    Component { id: mediaRepairMapC; LazyPanel { panel: MediaRepairMapPanel {} } }
+    Component { id: mediaRepairInspectorC; LazyPanel { panel: MediaRepairInspectorPanel {} } }
+    Component { id: mediaRepairReportC; LazyPanel { panel: MediaRepairReportPanel {} } }
+    Component { id: mediaRepairOutputC; LazyPanel { panel: MediaRepairOutputPanel {} } }
     Component { id: agentLogC; LazyPanel { panel: AgentLogPanel {} } }
     Component { id: agentViewsC; LazyPanel { panel: AgentViewsPanel {} } }
     Component { id: audioSheetC; LazyPanel { panel: AudioSheetPanel {} } }
@@ -176,7 +197,7 @@ Item {
         function refresh() {
             const wanted = lazy.shown || grace.running
             if (wanted && !lazy._item) {
-                const inner = lazy.panel.createObject(lazy, lazy.props)
+                const inner = lazy.panel.createObject(lazy, lazy.props) as Item
                 inner.anchors.fill = lazy
                 if ("shown" in inner)
                     inner.shown = Qt.binding(() => lazy.shown)
@@ -303,6 +324,9 @@ Item {
             break
         case "denoise":
             root.denoisePanel = Qt.binding(() => w.item)
+            break
+        case "voiceIsolation":
+            root.voiceIsolationPanel = Qt.binding(() => w.item)
             break
         case "color":
             root.colorPanel = Qt.binding(() => w.item)

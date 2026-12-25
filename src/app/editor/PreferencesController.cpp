@@ -1,6 +1,7 @@
 #include "app/editor/PreferencesController.h"
 #include "app/GraphicsApiChoice.h"
 #include "core/base/CacheRoot.h"
+#include "core/base/Json.h"
 #include "engine/capture/RecordingLocation.h"
 #include "engine/encode/proxies/ProxyLocation.h"
 #include "engine/encode/proxies/ProxyNaming.h"
@@ -48,6 +49,26 @@
 
 #include <cmath>
 #include <limits>
+
+namespace drift::settings_file {
+
+struct SettingsFile
+{
+    int drift_settings = 0;
+    QVariantMap values;
+};
+
+}
+
+template <>
+struct glz::meta<drift::settings_file::SettingsFile>
+{
+    using T = drift::settings_file::SettingsFile;
+    static constexpr auto value = glz::object("drift_settings", &T::drift_settings, "values", &T::values);
+};
+
+using drift::settings_file::SettingsFile;
+namespace json = drift::json;
 
 namespace {
 
@@ -249,7 +270,7 @@ const QStringList kWhatYouMake = {QString(), QStringLiteral("youtube"), QStringL
                                   QStringLiteral("tutorials")};
 const QStringList kExperienceLevels = {QStringLiteral("first"), QStringLiteral("some"), QStringLiteral("pro")};
 const QStringList kAgenticLevels = {QStringLiteral("none"), QStringLiteral("some"), QStringLiteral("lots")};
-const QStringList kAgenticWorkspaceIds = {QStringLiteral("ai"), QStringLiteral("procedural")};
+const QStringList kAgenticWorkspaceIds = {QStringLiteral("ai")};
 } // namespace
 
 QStringList PreferencesController::studioWorkspaceIds()
@@ -351,6 +372,8 @@ PreferencesController::PreferencesController(QObject *parent)
     m_transitionDurationSeconds = qBound(0.1,
         settings.value(QStringLiteral("timeline/transitionDurationSeconds"), 1.0).toDouble(), 5.0);
     m_recentTransitions = settings.value(QStringLiteral("timeline/recentTransitions")).toStringList();
+    m_recentTitleTemplates = settings.value(QStringLiteral("text/recentTitleTemplates")).toStringList();
+    m_recentFonts = settings.value(QStringLiteral("text/recentFonts")).toStringList();
     applyNetworkProxy(m_networkProxyMode, m_networkProxyHost, m_networkProxyPort, m_networkProxyUser,
                       m_networkProxyPassword);
     m_uiLanguage = storedUiLanguage();
@@ -1005,6 +1028,30 @@ void PreferencesController::pushRecentTransition(const QString &kind)
     emit recentTransitionsChanged();
 }
 
+void PreferencesController::pushRecentTitleTemplate(const QString &id)
+{
+    if (id.isEmpty() || (!m_recentTitleTemplates.isEmpty() && m_recentTitleTemplates.first() == id))
+        return;
+    m_recentTitleTemplates.removeAll(id);
+    m_recentTitleTemplates.prepend(id);
+    while (m_recentTitleTemplates.size() > 8)
+        m_recentTitleTemplates.removeLast();
+    QSettings().setValue(QStringLiteral("text/recentTitleTemplates"), m_recentTitleTemplates);
+    emit recentTitleTemplatesChanged();
+}
+
+void PreferencesController::pushRecentFont(const QString &family)
+{
+    if (family.isEmpty() || (!m_recentFonts.isEmpty() && m_recentFonts.first() == family))
+        return;
+    m_recentFonts.removeAll(family);
+    m_recentFonts.prepend(family);
+    while (m_recentFonts.size() > 8)
+        m_recentFonts.removeLast();
+    QSettings().setValue(QStringLiteral("text/recentFonts"), m_recentFonts);
+    emit recentFontsChanged();
+}
+
 QStringList PreferencesController::assetSearchHistory(const QString &key) const
 {
     const QString json = QSettings().value(QStringLiteral("assetSearchHistory/%1/json").arg(key)).toString();
@@ -1290,19 +1337,11 @@ void PreferencesController::installUiTranslators()
         app->installTranslator(&g_appTranslator);
 }
 
-QVariantList PreferencesController::uiLanguages() const
+QList<drift::UiLanguage> PreferencesController::uiLanguages() const
 {
-    QVariantList languages;
-
-    QVariantMap system;
-    system.insert(QStringLiteral("id"), QString());
-    system.insert(QStringLiteral("label"), tr("System default"));
-    languages.append(system);
-
-    QVariantMap english;
-    english.insert(QStringLiteral("id"), QStringLiteral("en"));
-    english.insert(QStringLiteral("label"), languageLabel(QStringLiteral("en")));
-    languages.append(english);
+    QList<drift::UiLanguage> languages;
+    languages.append(drift::UiLanguage{.id = QString(), .label = tr("System default")});
+    languages.append(drift::UiLanguage{.id = QStringLiteral("en"), .label = languageLabel(QStringLiteral("en"))});
 
     QStringList codes;
     const QDir dir(QStringLiteral(":/i18n"));
@@ -1317,12 +1356,8 @@ QVariantList PreferencesController::uiLanguages() const
             codes.append(code);
     }
     codes.sort(Qt::CaseInsensitive);
-    for (const QString &code : codes) {
-        QVariantMap entry;
-        entry.insert(QStringLiteral("id"), code);
-        entry.insert(QStringLiteral("label"), languageLabel(code));
-        languages.append(entry);
-    }
+    for (const QString &code : codes)
+        languages.append(drift::UiLanguage{.id = code, .label = languageLabel(code)});
     return languages;
 }
 
@@ -1547,43 +1582,39 @@ void PreferencesController::rerunQuickSetup()
 QString PreferencesController::exportSettings(const QUrl &url)
 {
     QSettings settings;
-    QJsonObject values;
+    SettingsFile file;
+    file.drift_settings = 1;
     for (const QString &key : settings.allKeys()) {
         if (isMachineOrSecretSetting(key))
             continue;
         const QVariant value = settings.value(key);
         if (value.typeId() == QMetaType::QByteArray)
             continue;
-        const QJsonValue json = QJsonValue::fromVariant(value);
-        if (json.isNull() || json.isUndefined())
+        if (!value.isValid() || value.typeId() == QMetaType::Nullptr)
             continue;
-        values.insert(key, json);
+        file.values.insert(key, value);
     }
 
-    const QJsonObject root{{QStringLiteral("drift_settings"), 1}, {QStringLiteral("values"), values}};
-    const QByteArray data = QJsonDocument(root).toJson(QJsonDocument::Indented);
-    std::unique_ptr<QFile> file = AndroidUri::openForWrite(url);
-    if (!file || file->write(data) != data.size())
+    const QByteArray data = json::write(file, true) + '\n';
+    std::unique_ptr<QFile> out = AndroidUri::openForWrite(url);
+    if (!out || out->write(data) != data.size())
         return tr("Could not write the settings file.");
     return {};
 }
 
 QString PreferencesController::importSettings(const QUrl &url)
 {
-    std::unique_ptr<QFile> file = AndroidUri::openForRead(url);
-    if (!file)
+    std::unique_ptr<QFile> in = AndroidUri::openForRead(url);
+    if (!in)
         return tr("Could not open the settings file.");
-    QJsonParseError error;
-    const QJsonObject root = QJsonDocument::fromJson(file->readAll(), &error).object();
-    if (error.error != QJsonParseError::NoError
-        || root.value(QStringLiteral("drift_settings")).toInt() != 1)
+    const auto root = json::readTolerant<SettingsFile>(in->readAll());
+    if (!root || root->drift_settings != 1)
         return tr("That file is not a Drift settings export.");
 
-    const QJsonObject values = root.value(QStringLiteral("values")).toObject();
     QSettings settings;
-    for (auto it = values.begin(); it != values.end(); ++it) {
+    for (auto it = root->values.begin(); it != root->values.end(); ++it) {
         if (!isMachineOrSecretSetting(it.key()))
-            settings.setValue(it.key(), it.value().toVariant());
+            settings.setValue(it.key(), it.value());
     }
     settings.sync();
     emit restartNoticeRequested(tr("Settings imported. Restart Drift to apply them all."));

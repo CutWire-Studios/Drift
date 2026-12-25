@@ -29,12 +29,10 @@ Item {
     visible: active
 
     readonly property real projectW: {
-        void EditorState.tracksRevision
-        return Math.max(1, EditorState.projectFile.projectWidth())
+        return Math.max(1, EditorState.projectFile.projectWidth)
     }
     readonly property real projectH: {
-        void EditorState.tracksRevision
-        return Math.max(1, EditorState.projectFile.projectHeight())
+        return Math.max(1, EditorState.projectFile.projectHeight)
     }
 
     function toItem(p) {
@@ -49,11 +47,11 @@ Item {
 
     property int geometryRevision: 0
     readonly property var caretQuad: {
-        void geometryRevision
+        Reactive.dependsOn(geometryRevision)
         return active ? EditorState.inlineCaretQuad() : []
     }
     readonly property var selectionQuads: {
-        void geometryRevision
+        Reactive.dependsOn(geometryRevision)
         return active ? EditorState.inlineSelectionQuads() : []
     }
 
@@ -78,7 +76,7 @@ Item {
 
     function start(trackIndex, clipIndex, selectAllText) {
         const data = EditorState.clipAt(trackIndex, clipIndex)
-        if (!data || data.kind !== "text")
+        if (data.kind !== "text")
             return
         if (root.active)
             root.commit()
@@ -97,7 +95,7 @@ Item {
         root.editTrack = trackIndex
         root.editClip = clipIndex
         root.active = true
-        proxy.text = data.textContent || ""
+        proxy.text = data.textContent
         if (selectAllText)
             proxy.selectAll()
         else
@@ -107,7 +105,7 @@ Item {
         root._dirty = true
         root.flush()
         if (root.touchMode)
-            Qt.inputMethod.show()
+            InputMethod.show()
         // Whatever took focus in the same gesture gets it back; focus lost after this is the
         // user leaving.
         Qt.callLater(function () {
@@ -133,13 +131,13 @@ Item {
         if (!root.active)
             return
         if (accept && proxy.preeditText !== "")
-            Qt.inputMethod.commit()
+            InputMethod.commit()
         root.flush()
         root.active = false
         root._ready = false
         EditorState.endInlineTextEdit(accept)
         proxy.focus = false
-        Qt.inputMethod.hide()
+        InputMethod.hide()
     }
 
     function flush() {
@@ -220,7 +218,7 @@ Item {
         }
         proxy.forceActiveFocus()
         if (root.touchMode)
-            Qt.inputMethod.show()
+            InputMethod.show()
     }
 
     function handleKey(event) {
@@ -285,7 +283,7 @@ Item {
                 root.active = false
                 root._ready = false
                 proxy.focus = false
-                Qt.inputMethod.hide()
+                InputMethod.hide()
             }
         }
     }
@@ -371,7 +369,7 @@ Item {
                 const w = EditorState.inlineWordAt(hit)
                 proxy.select(w.start, w.end)
                 proxy.forceActiveFocus()
-                Qt.inputMethod.show()
+                InputMethod.show()
             }
         }
 

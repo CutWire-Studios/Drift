@@ -1,12 +1,14 @@
 #pragma once
 
+#include "app/editor/sessions/KeyframeViews.h"
 #include "ui/keyframes/KeyframeDot.h"
+#include "ui/theme/ThemeComponentGroups1.h"
+#include "ui/theme/ThemeComponentGroups7.h"
 
 #include <QColor>
 #include <QList>
 #include <QPointer>
 #include <QQuickPaintedItem>
-#include <QVariantMap>
 #include <QtQml/qqmlregistration.h>
 
 class KeyframeController;
@@ -23,19 +25,19 @@ class KeyframeLanesItem : public QQuickPaintedItem
     Q_OBJECT
     QML_ELEMENT
 
-    Q_PROPERTY(KeyframeRowsModel *rows READ rows WRITE setRows NOTIFY rowsSourceChanged)
-    Q_PROPERTY(KeyframeSelection *selection READ selection WRITE setSelection NOTIFY selectionSourceChanged)
-    Q_PROPERTY(KeyframeTimeView *timeView READ timeView WRITE setTimeView NOTIFY timeViewSourceChanged)
-    Q_PROPERTY(QObject *controller READ controller WRITE setController NOTIFY controllerSourceChanged)
-    Q_PROPERTY(qreal contentY MEMBER m_contentY NOTIFY viewChanged)
-    Q_PROPERTY(qreal rowHeight MEMBER m_rowHeight NOTIFY viewChanged)
-    Q_PROPERTY(int hoverRow MEMBER m_hoverRow NOTIFY viewChanged)
-    Q_PROPERTY(int dotHoverRow MEMBER m_dotHoverRow NOTIFY viewChanged)
-    Q_PROPERTY(qreal dotHoverSeconds MEMBER m_dotHoverSeconds NOTIFY viewChanged)
-    Q_PROPERTY(qreal borderWidth MEMBER m_borderWidth NOTIFY viewChanged)
-    Q_PROPERTY(int animationDuration MEMBER m_animationDuration NOTIFY styleChanged)
-    Q_PROPERTY(QVariantMap laneStyle MEMBER m_laneStyle NOTIFY styleChanged)
-    Q_PROPERTY(QVariantMap dotStyle MEMBER m_dotStyleMap NOTIFY styleChanged)
+    Q_PROPERTY(KeyframeRowsModel *rows READ rows WRITE setRows NOTIFY rowsSourceChanged FINAL)
+    Q_PROPERTY(KeyframeSelection *selection READ selection WRITE setSelection NOTIFY selectionSourceChanged FINAL)
+    Q_PROPERTY(KeyframeTimeView *timeView READ timeView WRITE setTimeView NOTIFY timeViewSourceChanged FINAL)
+    Q_PROPERTY(QObject *controller READ controller WRITE setController NOTIFY controllerSourceChanged FINAL)
+    Q_PROPERTY(qreal contentY MEMBER m_contentY NOTIFY viewChanged FINAL)
+    Q_PROPERTY(qreal rowHeight MEMBER m_rowHeight NOTIFY viewChanged FINAL)
+    Q_PROPERTY(int hoverRow MEMBER m_hoverRow NOTIFY viewChanged FINAL)
+    Q_PROPERTY(int dotHoverRow MEMBER m_dotHoverRow NOTIFY viewChanged FINAL)
+    Q_PROPERTY(qreal dotHoverSeconds MEMBER m_dotHoverSeconds NOTIFY viewChanged FINAL)
+    Q_PROPERTY(qreal borderWidth MEMBER m_borderWidth NOTIFY viewChanged FINAL)
+    Q_PROPERTY(int animationDuration MEMBER m_animationDuration NOTIFY styleChanged FINAL)
+    Q_PROPERTY(ThemeGroupKeyframesLane *laneStyle READ laneStyle WRITE setLaneStyle NOTIFY styleChanged FINAL)
+    Q_PROPERTY(ThemeGroupKeyframesKeyDot *dotStyle READ dotStyle WRITE setDotStyle NOTIFY styleChanged FINAL)
 
 public:
     explicit KeyframeLanesItem(QQuickItem *parent = nullptr);
@@ -48,6 +50,10 @@ public:
     void setTimeView(KeyframeTimeView *view);
     QObject *controller() const;
     void setController(QObject *controller);
+    ThemeGroupKeyframesLane *laneStyle() const { return m_laneStyle; }
+    void setLaneStyle(ThemeGroupKeyframesLane *style);
+    ThemeGroupKeyframesKeyDot *dotStyle() const { return m_dotStyle; }
+    void setDotStyle(ThemeGroupKeyframesKeyDot *style);
 
     void paint(QPainter *painter) override;
 
@@ -63,16 +69,11 @@ protected:
     void geometryChange(const QRectF &newGeometry, const QRectF &oldGeometry) override;
 
 private:
-    struct Ref
-    {
-        QString prop;
-        double seconds = 0;
-    };
     struct Dot
     {
         double seconds = 0;
         bool hold = false;
-        QList<Ref> refs;
+        QList<drift::KeyframeRef> refs;
     };
     struct Lane
     {
@@ -83,7 +84,6 @@ private:
     };
 
     void reloadLanes();
-    QColor laneColor(const char *key) const;
 
     QPointer<KeyframeRowsModel> m_rows;
     QPointer<KeyframeSelection> m_selection;
@@ -97,8 +97,8 @@ private:
     qreal m_dotHoverSeconds = 0;
     qreal m_borderWidth = 1;
     int m_animationDuration = 150;
-    QVariantMap m_laneStyle;
-    QVariantMap m_dotStyleMap;
+    QPointer<ThemeGroupKeyframesLane> m_laneStyle;
+    QPointer<ThemeGroupKeyframesKeyDot> m_dotStyle;
     KeyframeDot::Tween m_tween;
     bool m_repaintScheduled = false;
 };
