@@ -15,6 +15,13 @@ Item {
     readonly property bool hasGenerator: clipData.id !== "" && clipData.kind === "generator"
     readonly property generatorClipView generator: clipData.generator
     readonly property list<effectParamRow> params: generator.params
+    readonly property int opacityMode: {
+        for (let i = 0; i < root.params.length; ++i) {
+            if (root.params[i].key === "opacityMode")
+                return Math.max(0, Math.min(1, Math.round(Number(root.params[i].value) || 0)))
+        }
+        return 0
+    }
     readonly property bool seeded: generator.kindId === "gen.noise" || generator.kindId === "gen.particles"
     property var closedGroups: ({})
 
@@ -115,9 +122,17 @@ Item {
                     readonly property effectParamRow paramData: root.params[index]
                     readonly property string group: paramData.group
                     readonly property bool groupStart: group !== "" && root.groupOf(index - 1) !== group
+                    readonly property bool opacityProfileControl: paramData.key === "opacity"
+                        || paramData.key === "opacityEnd"
+                        || paramData.key === "fadeInTime"
+                        || paramData.key === "fadeOutTime"
+                    readonly property bool opacityProfileVisible: !opacityProfileControl
+                        || ((paramData.key === "opacity" || paramData.key === "opacityEnd")
+                            ? root.opacityMode === 0
+                            : root.opacityMode === 1)
                     width: root.width
                     spacing: 4
-                    visible: group === "" || groupStart || root.isOpen(group)
+                    visible: (group === "" || groupStart || root.isOpen(group)) && opacityProfileVisible
 
                     EffectsParamGroupHeader {
                         visible: paramRow.groupStart

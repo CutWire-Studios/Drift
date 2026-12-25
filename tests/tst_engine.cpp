@@ -144,6 +144,7 @@
 #include "engine/packages/assets/FontCatalog.h"
 #include "engine/compositor/FrameCompositor.h"
 #include "engine/compositor/SourceFrameCrop.h"
+#include "core/project/sources/GeneratorKinds.h"
 #include "core/project/media/MediaAsset.h"
 #include "engine/compositor/GpuCompositor.h"
 #include "core/text/animation/TextAnimationPreset.h"
@@ -534,6 +535,7 @@ private slots:
     void glyphIndexSurvivesTheClipTransform();
     void textAnimationFadesAndSlides();
     void clipBodyAnimationFadeRampsOpacity();
+    void generatorFadeUsesTransformOpacityOnce();
     void vectorLayerRasterFollowsItsDrawnScale();
     void maskApplierEllipseMasksCorners();
     void maskMediaTimeBaseIndexesHostOrAdjustment();
@@ -14832,6 +14834,155 @@ void EngineTest::clipBodyAnimationFadeRampsOpacity()
     const double mid = meanLuminance(compositor.compositeAt(drift::secondsToUs(0.5)));
     const double settled = meanLuminance(compositor.compositeAt(drift::secondsToUs(1.5)));
     QVERIFY2(early < mid && mid < settled, "clip body fade-in did not ramp up");
+}
+
+void EngineTest::generatorFadeUsesTransformOpacityOnce()
+{
+    if (!GpuCompositor::isAvailable())
+        QSKIP("GPU compositor unavailable");
+
+    const auto makeTrack = [] {
+        return drift::Track{.id = {}, .type = drift::TrackType::Shape, .clips = {}, .transitions = {}, .name = {},
+                            .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false,
+                            .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0,
+                            .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false,
+                            .heightScale = 1.0, .lanesCollapsed = false,
+                            .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {},
+                            .spanEndTrackId = {}};
+    };
+
+    const drift::GeneratorKind *kind = drift::generatorKind(QStringLiteral("gen.particles"));
+    QVERIFY(kind);
+    drift::ProceduralSource source;
+    source.packageId = kind->id;
+    source.seed = 11;
+    source.parameters = drift::generatorDefaultParameters(*kind);
+    const auto set = [&](const char *key, const QVariant &value) {
+        source.parameters.insert(QString::fromLatin1(key), value);
+    };
+    set("rate", 0.0);
+    set("burst", 1);
+    set("burstEvery", 0.0);
+    set("burstAtPoint", true);
+    set("emitterShape", 0);
+    set("emitter.x", 0.5);
+    set("emitter.y", 0.5);
+    set("life", 10.0);
+    set("lifeVar", 0.0);
+    set("speed", 0.0);
+    set("speedVar", 0.0);
+    set("gravity", 0.0);
+    set("wind", 0.0);
+    set("drag", 0.0);
+    set("turbulence", 0.0);
+    set("spin", 0.0);
+    set("spinVar", 0.0);
+    set("size", 500.0);
+    set("sizeVar", 0.0);
+    set("sizeEnd", 1.0);
+    set("sprite", 3);
+    set("blend", 0);
+    set("opacityMode", 1);
+    set("fadeInTime", 2.0);
+    set("fadeOutTime", 3.0);
+    set("colorStart", QStringLiteral("#ffffffff"));
+    set("colorMid", QStringLiteral("#ffffffff"));
+    set("colorEnd", QStringLiteral("#ffffffff"));
+    set("randomRotation", false);
+    set("prewarm", 0.0);
+    set("alignVelocity", false);
+    set("rainbow", false);
+
+    drift::Project project;
+    project.setResolution(128, 128);
+    project.tracks().clear();
+    project.tracks().append(makeTrack());
+    drift::Background background;
+    background.kind = drift::BackgroundKind::Color;
+    background.color = Qt::black;
+    project.setBackground(background);
+
+    drift::Clip clip;
+    clip.id = QStringLiteral("fade-transform");
+    clip.type = drift::ClipType::Generator;
+    clip.timelineStart = 0;
+    clip.timelineDuration = drift::secondsToUs(8.0);
+    clip.procedural = source;
+    project.tracks()[0].clips.append(clip);
+
+    FrameCompositor compositor;
+    compositor.setProject(&project);
+    const auto setClipOpacity = [&](double value) {
+        drift::KeyframeTrack<double> opacity;
+        opacity.setKeyframe(0, value);
+        opacity.setKeyframe(drift::secondsToUs(8.0), value);
+        project.tracks()[0].clips[0].opacity = opacity;
+    };
+
+    QImage painterAtHalf;
+    for (const double opacity : {0.0, 0.5, 1.0}) {
+        setClipOpacity(opacity);
+        GpuScene scene;
+        QVERIFY(compositor.buildSceneAt(drift::secondsToUs(5.0), {}, &scene));
+        QCOMPARE(scene.items.size(), 1);
+        const GpuLayer &layer = scene.items.at(0).layer;
+        QVERIFY(layer.vector);
+        QVERIFY2(std::abs(layer.opacity - opacity) < 1e-9,
+                 qPrintable(QStringLiteral("layer opacity %1 for %2").arg(layer.opacity).arg(opacity)));
+        const QImage painterImage = drift::skia::SkiaRuntime::rasterize(*layer.vector);
+        if (opacity == 0.5) {
+            painterAtHalf = painterImage;
+        } else if (!painterAtHalf.isNull()) {
+            QVERIFY2(painterImage == painterAtHalf,
+                     "Transform Opacity must not be baked into the generator painter");
+        } else {
+            painterAtHalf = painterImage;
+        }
+    }
+    QVERIFY(!painterAtHalf.isNull());
+
+    const auto renderAt = [&](double opacity) {
+        setClipOpacity(opacity);
+        return compositor.compositeAt(drift::secondsToUs(5.0));
+    };
+    const QImage offImage = renderAt(0.0);
+    const QImage halfImage = renderAt(0.5);
+    const QImage fullImage = renderAt(1.0);
+    QVERIFY(!offImage.isNull() && !halfImage.isNull() && !fullImage.isNull());
+    const QColor off = offImage.pixelColor(64, 64);
+    const QColor half = halfImage.pixelColor(64, 64);
+    const QColor full = fullImage.pixelColor(64, 64);
+    QVERIFY2(off.red() < 5 && off.green() < 5 && off.blue() < 5, qPrintable(off.name()));
+    QVERIFY2(full.red() > 240 && full.green() > 240 && full.blue() > 240, qPrintable(full.name()));
+    QVERIFY2(half.red() > 40 && half.red() < 230, qPrintable(half.name()));
+
+    // Same layer opacity on a plain white shape gives the same centre pixel: the composite opacity
+    // is applied once by the compositor, and the Fade profile already holds its maximum of 1 here.
+    drift::Project shapeProject;
+    shapeProject.setResolution(128, 128);
+    shapeProject.tracks().clear();
+    shapeProject.tracks().append(makeTrack());
+    shapeProject.setBackground(background);
+    drift::Clip shape;
+    shape.id = QStringLiteral("plain");
+    shape.type = drift::ClipType::Shape;
+    shape.timelineStart = 0;
+    shape.timelineDuration = drift::secondsToUs(8.0);
+    shape.shapeStyle.kind = drift::ShapeKind::Rectangle;
+    shape.shapeStyle.setSolidFill(Qt::white);
+    setTestRect(shape, 0.0, 0.0, 128.0, 128.0);
+    drift::KeyframeTrack<double> plainOpacity;
+    plainOpacity.setKeyframe(0, 0.5);
+    plainOpacity.setKeyframe(drift::secondsToUs(8.0), 0.5);
+    shape.opacity = plainOpacity;
+    shapeProject.tracks()[0].clips.append(shape);
+    FrameCompositor shapeCompositor;
+    shapeCompositor.setProject(&shapeProject);
+    const QColor reference = shapeCompositor.compositeAt(drift::secondsToUs(5.0)).pixelColor(64, 64);
+    QVERIFY2(std::abs(half.red() - reference.red()) <= 3
+                 && std::abs(half.green() - reference.green()) <= 3
+                 && std::abs(half.blue() - reference.blue()) <= 3,
+             qPrintable(QStringLiteral("fade %1 vs plain %2").arg(half.name(), reference.name())));
 }
 
 void EngineTest::vectorLayerRasterFollowsItsDrawnScale()

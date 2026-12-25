@@ -563,7 +563,7 @@ void paintParticles(SkCanvas &canvas, double k, const particles::Params &p, cons
     for (const particles::Particle &q : frame.particles) {
         const double life = std::clamp(double(q.age) / double(q.life), 0.0, 1.0);
         const double swell = p.twinkle ? std::sin(life * kPi) : 1.0;
-        const double opacity = std::clamp((p.opacity + (p.opacityEnd - p.opacity) * life) * (p.twinkle ? swell : 1.0), 0.0, 1.0);
+        const double opacity = std::clamp(particles::opacityAt(p, q, life) * (p.twinkle ? swell : 1.0), 0.0, 1.0);
         if (opacity <= 0.002)
             continue;
         QColor c;
