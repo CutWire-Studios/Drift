@@ -16004,6 +16004,10 @@
         <translation>Записываются только маркеры и регионы; клипы не экспортируются.</translation>
     </message>
     <message>
+        <source>A custom VEGAS track compositor plug-in was replaced with Normal blending.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>This VEGAS plugin is not supported and was dropped.</source>
         <translation>Этот плагин VEGAS не поддерживается и был отброшен.</translation>
     </message>

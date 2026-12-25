@@ -15872,6 +15872,10 @@
         <translation>Chỉ các điểm đánh dấu và vùng được ghi; clip không được xuất.</translation>
     </message>
     <message>
+        <source>A custom VEGAS track compositor plug-in was replaced with Normal blending.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>This VEGAS plugin is not supported and was dropped.</source>
         <translation>Plugin VEGAS này không được hỗ trợ và đã bị bỏ qua.</translation>
     </message>

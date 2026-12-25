@@ -155,6 +155,12 @@ private slots:
     void missingMediaKeepsStoredPath();
     void nestedProjectIsParsedOncePerImport();
     void selfReferencingProjectIsCounted();
+    void roundsAbuttingEventTicksWithoutGaps();
+    void parsesVideoTrackBlendModeAndOpacity();
+    void parsesCreditRollWithRollUpScroll();
+    void parsesEventFadeCurvesAndLevel();
+    void parsesSubclipOffsetAndReverse();
+    void mapsStarburstGlowToBloomGlow();
 };
 
 void TestInterchangeVegas::detectsVegasProject()
@@ -212,10 +218,10 @@ void TestInterchangeVegas::readsFixtureVegasProject()
 
     const drift::Clip &first = proj.tracks()[0].clips[0];
     QCOMPARE(first.timelineStart, 0);
-    QCOMPARE(first.timelineDuration, 26178095);
+    QCOMPARE(first.timelineDuration, 26178096);
     QCOMPARE(first.srcIn, 63022323);
-    QCOMPARE(first.srcOut, 89200418);
-    QCOMPARE(proj.tracks()[0].clips[1].timelineStart, 26178095);
+    QCOMPARE(first.srcOut, 89200419);
+    QCOMPARE(proj.tracks()[0].clips[1].timelineStart, 26178096);
 }
 
 void TestInterchangeVegas::detectsCrossfadesAndTransitions()
@@ -422,6 +428,146 @@ void TestInterchangeVegas::selfReferencingProjectIsCounted()
     QVERIFY2(optProj.has_value(), optProj ? "" : qPrintable(optProj.error()));
     QCOMPARE(report.droppedCount(), 1);
     QVERIFY(optProj->sequenceIds().isEmpty());
+}
+
+void TestInterchangeVegas::roundsAbuttingEventTicksWithoutGaps()
+{
+    // Two events whose boundaries fall at 10000006 ticks (1000000.6 us -> 1000001 us).
+    const QByteArray events = makeEvent(0, 10000006) + makeEvent(10000006, 9999994);
+    const auto proj = drift::vegas::readProjectData(makeProject(QByteArray(), events));
+    QVERIFY2(proj.has_value(), proj ? "" : qPrintable(proj.error()));
+    const auto &clips = proj->tracks().at(0).clips;
+    QCOMPARE(clips.size(), 2);
+    QCOMPARE(clips[0].timelineStart, drift::TimeUs(0));
+    QCOMPARE(clips[0].timelineDuration, drift::TimeUs(1000001));
+    QCOMPARE(clips[1].timelineStart, drift::TimeUs(1000001));
+    QCOMPARE(clips[1].timelineDuration, drift::TimeUs(999999));
+}
+
+void TestInterchangeVegas::parsesVideoTrackBlendModeAndOpacity()
+{
+    static const uint8_t kListVideoTrackProps[16] = {
+        0x28, 0x6c, 0xd4, 0x69, 0x0b, 0x7f, 0xd2, 0x11, 0x87, 0x17, 0x00, 0xc0, 0x4f, 0x8e, 0xdb, 0x8a
+    };
+    static const uint8_t kChunkVideoTrackProps[16] = {
+        0x29, 0x6c, 0xd4, 0x69, 0x0b, 0x7f, 0xd2, 0x11, 0x87, 0x17, 0x00, 0xc0, 0x4f, 0x8e, 0xdb, 0x8a
+    };
+    QByteArray vprops(184, 0);
+    const quint32 mode = 6; // Overlay
+    const float level = 0.5f;
+    std::memcpy(vprops.data() + 0x60, &mode, 4);
+    std::memcpy(vprops.data() + 0x68, &level, 4);
+
+    // Track header marking trackTypeCode = 2 (Video)
+    QByteArray trackHdr(64, 0);
+    const quint32 trackTypeVideo = 2;
+    std::memcpy(trackHdr.data() + 32, &trackTypeVideo, 4);
+
+    const QByteArray trackBody = makeChunk(kChunkSettings, trackHdr)
+                                 + makeList(kTypeEventContainer, makeEvent(0, 10000000))
+                                 + makeList(kListVideoTrackProps, makeChunk(kChunkVideoTrackProps, vprops));
+    QByteArray body = makeChunk(kChunkSettings, QByteArray(48, 0));
+    body.append(makeList(kTypeTimeline, makeList(kTypeTrack, trackBody)));
+    QByteArray data;
+    writeGuid(data, kW64Riff);
+    writeU64(data, 40 + body.size());
+    writeGuid(data, kW64Wave);
+    data.append(body);
+
+    const auto proj = drift::vegas::readProjectData(data);
+    QVERIFY2(proj.has_value(), proj ? "" : qPrintable(proj.error()));
+    const auto &clip = proj->tracks().at(0).clips.at(0);
+    QCOMPARE(clip.blendMode, drift::BlendMode::Overlay);
+    QVERIFY(qAbs(clip.opacity.evaluateAt(0) - 0.5) < 0.001);
+}
+
+void TestInterchangeVegas::parsesCreditRollWithRollUpScroll()
+{
+    auto appendUtf16 = [](QByteArray &b, const QString &s) {
+        b.append(reinterpret_cast<const char *>(s.utf16()), s.size() * 2);
+    };
+    QByteArray payload(60, 0);
+    writeU32(payload, 1);
+    appendUtf16(payload, QStringLiteral("creditroll\0Scrolling\0"));
+    const QString text = QStringLiteral("DIRECTOR\tAlice\r\nCAMERA\tBob\r\n");
+    writeU32(payload, static_cast<quint32>(text.size() * 2));
+    writeU32(payload, 2);
+    appendUtf16(payload, text);
+    payload.append(QByteArray((8 - payload.size() % 8) % 8, 0));
+
+    const QByteArray pool = makeList(kTypeMediaPool, makeChunk(kChunkSettings, payload));
+    const auto proj = drift::vegas::readProjectData(makeProject(pool, makeEvent(0, 50000000, 1)));
+    QVERIFY2(proj.has_value(), proj ? "" : qPrintable(proj.error()));
+    const auto &clip = proj->tracks().at(0).clips.at(0);
+    QCOMPARE(clip.type, drift::ClipType::Text);
+    QVERIFY(clip.textContent.contains(QStringLiteral("DIRECTOR")));
+    QVERIFY(clip.textContent.contains(QStringLiteral("Bob")));
+    QCOMPARE(clip.textStyle.scroll, drift::TextScroll::RollUp);
+    QCOMPARE(clip.textStyle.scrollEnterOffscreen, true);
+    QCOMPARE(clip.textStyle.scrollExitOffscreen, true);
+}
+
+void TestInterchangeVegas::parsesEventFadeCurvesAndLevel()
+{
+    QByteArray time(184, 0);
+    const quint64 start = 0;
+    const quint64 dur = 10000000;
+    const quint64 fadeIn = 2000000;
+    const quint64 fadeOut = 3000000;
+    const qint32 inCurve = 1;  // Linear
+    const qint32 outCurve = -2; // EqualPower
+    const float lvl = 0.25f;
+    std::memcpy(time.data() + 16, &start, 8);
+    std::memcpy(time.data() + 24, &dur, 8);
+    std::memcpy(time.data() + 108, &lvl, 4);
+    std::memcpy(time.data() + 116, &inCurve, 4);
+    std::memcpy(time.data() + 120, &outCurve, 4);
+    std::memcpy(time.data() + 136, &fadeIn, 8);
+    std::memcpy(time.data() + 144, &fadeOut, 8);
+
+    const QByteArray ev = makeList(kTypeEvent, makeChunk(kChunkEventTime, time));
+    const auto proj = drift::vegas::readProjectData(makeProject(QByteArray(), ev));
+    QVERIFY2(proj.has_value(), proj ? "" : qPrintable(proj.error()));
+    const auto &clip = proj->tracks().at(0).clips.at(0);
+    QCOMPARE(clip.fadeInCurve, drift::FadeCurve::Linear);
+    QCOMPARE(clip.fadeOutCurve, drift::FadeCurve::EqualPower);
+    QVERIFY(qAbs(clip.volume.evaluateAt(0) - 0.25) < 0.001);
+}
+
+void TestInterchangeVegas::parsesSubclipOffsetAndReverse()
+{
+    const QString path = QStringLiteral("META:\\SubClip\\clip.mov[20000000][10000000][1]");
+    const QByteArray pool = makeList(kTypeMediaPool, makeMediaEntry(1, path));
+    const auto proj = drift::vegas::readProjectData(makeProject(pool, makeEvent(0, 10000000, 1)));
+    QVERIFY2(proj.has_value(), proj ? "" : qPrintable(proj.error()));
+    const auto &clip = proj->tracks().at(0).clips.at(0);
+    QCOMPARE(clip.srcIn, drift::TimeUs(2000000));
+    QCOMPARE(clip.reverse, true);
+}
+
+void TestInterchangeVegas::mapsStarburstGlowToBloomGlow()
+{
+    auto appendUtf16 = [](QByteArray &b, const QString &s) {
+        b.append(reinterpret_cast<const char *>(s.utf16()), s.size() * 2);
+    };
+    QByteArray payload(60, 0);
+    writeU32(payload, 1);
+    appendUtf16(payload, QStringLiteral("C:\\Footage\\a.mov\0{Svfx:com.sonycreativesoftware:starburstvelvetmatter}\0"));
+    appendUtf16(payload, QStringLiteral("Strength"));
+    payload.append(2, 0);
+    const double strength = 0.8;
+    payload.append(reinterpret_cast<const char *>(&strength), 8);
+    payload.append(QByteArray((8 - payload.size() % 8) % 8, 0));
+
+    const QByteArray pool = makeList(kTypeMediaPool, makeChunk(kChunkSettings, payload));
+    drift::interchange::InterchangeReport report;
+    const auto proj = drift::vegas::readProjectData(makeProject(pool, makeEvent(0, 10000000, 1)), QString(), &report);
+    QVERIFY2(proj.has_value(), proj ? "" : qPrintable(proj.error()));
+    const auto &effects = proj->tracks().at(0).clips.at(0).effects;
+    QCOMPARE(effects.size(), 1);
+    QCOMPARE(effects.at(0).catalogId, QStringLiteral("bloom_glow"));
+    QCOMPARE(effects.at(0).name, QStringLiteral("Starburst"));
+    QVERIFY(qAbs(effects.at(0).parameters.value(QStringLiteral("intensity")).toDouble() - 1.2) < 0.01);
 }
 
 QTEST_MAIN(TestInterchangeVegas)
