@@ -15,7 +15,6 @@
 #include <QFileInfo>
 #include <QJsonDocument>
 #include <QJsonObject>
-#include <QTemporaryDir>
 
 #include <cstdio>
 
@@ -156,7 +155,6 @@ int runTemplateRender(EditorState &state, const RenderRequest &request)
         return 2;
     }
 
-    QTemporaryDir scratch;
     int failures = 0;
     drift::mcp::McpDispatcher dispatcher(&state);
     for (const int row : std::as_const(selected)) {
@@ -167,15 +165,12 @@ int runTemplateRender(EditorState &state, const RenderRequest &request)
             continue;
         }
         const QString out = expandOutputPattern(pattern, row, expanded.params);
-        const QString projectPath = scratch.filePath(QStringLiteral("row-%1.json").arg(row));
-        QFile file(projectPath);
-        if (!file.open(QIODevice::WriteOnly)
-            || file.write(QJsonDocument(expanded.doc).toJson(QJsonDocument::Compact)) < 0) {
-            print(stderr, QStringLiteral("cannot write %1\n").arg(projectPath));
+        const auto project = drift::Project::fromJson(expanded.doc);
+        if (!project) {
+            print(stderr, QStringLiteral("row %1: %2\n").arg(row).arg(project.error()));
             ++failures;
             continue;
         }
-        file.close();
 
         bool loaded = false;
         bool loadOk = false;
@@ -186,7 +181,7 @@ int runTemplateRender(EditorState &state, const RenderRequest &request)
                              loadOk = ok;
                              loadLoop.quit();
                          });
-        state.projectFile()->loadProjectJson(QUrl::fromLocalFile(projectPath));
+        (void)state.projectFile()->loadInterchangeProject(*project, {});
         if (!loaded)
             loadLoop.exec();
         if (!loadOk) {

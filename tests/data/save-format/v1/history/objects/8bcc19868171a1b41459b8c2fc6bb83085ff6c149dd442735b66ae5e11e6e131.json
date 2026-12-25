@@ -1,0 +1,59 @@
+{
+  "$type": "shape",
+  "$version": 1,
+  "clips": {
+    "c-shape": {
+      "shapeStyle": {
+        "kind": "rectangle",
+        "cornerRadius": 1,
+        "headSize": 0.525,
+        "innerRatio": 0.625,
+        "layers": [
+          {
+            "id": "fill",
+            "kind": "fill",
+            "blend": "normal",
+            "blur": 0,
+            "enabled": true,
+            "offsetX": 0,
+            "offsetY": 0,
+            "opacity": 1,
+            "paint": {
+              "kind": "solid",
+              "color": "#ff00b4ff"
+            },
+            "scope": "all",
+            "spread": 0,
+            "width": 2
+          },
+          {
+            "id": "stroke",
+            "kind": "stroke",
+            "blend": "normal",
+            "blur": 0,
+            "dash": "solid",
+            "dashOffset": 0,
+            "enabled": true,
+            "join": "round",
+            "offsetX": 0,
+            "offsetY": 0,
+            "opacity": 1,
+            "paint": {
+              "kind": "solid",
+              "color": "#ffffffff"
+            },
+            "scope": "all",
+            "spread": 0,
+            "strokeAlign": "inside",
+            "width": 4
+          }
+        ],
+        "points": 6,
+        "sweep": 271,
+        "tailSize": 0.325,
+        "tailX": 0.375,
+        "thickness": 0.525
+      }
+    }
+  }
+}

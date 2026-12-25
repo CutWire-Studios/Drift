@@ -1,0 +1,10 @@
+{
+  "$type": "cache",
+  "$version": 1,
+  "clips": {
+    "s-clip": {
+      "filmstripPath": "/cache/strip.png",
+      "thumbnailPath": "/cache/thumb.png"
+    }
+  }
+}

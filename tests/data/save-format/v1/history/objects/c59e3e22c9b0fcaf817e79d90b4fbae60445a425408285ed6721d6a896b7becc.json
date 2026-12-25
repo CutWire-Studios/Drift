@@ -1,0 +1,39 @@
+{
+  "$type": "track",
+  "$version": 1,
+  "id": "t-audioEffects",
+  "type": "adjustment",
+  "name": "audioEffects",
+  "adjustmentScope": "allBelow",
+  "clipDisplay": "both",
+  "clips": [
+    {
+      "id": "c-audioEffects",
+      "type": "adjustment",
+      "name": "Clip c-audioEffects",
+      "adjustmentKind": "audioEffects",
+      "assetId": "",
+      "linkId": "",
+      "linkLoose": false,
+      "linkedClipId": "",
+      "path": "",
+      "sourceVideoClipId": "",
+      "srcInUs": 0,
+      "srcOutUs": 1000000,
+      "timelineDurationUs": 1000000,
+      "timelineStartUs": 0
+    }
+  ],
+  "heightScale": 1,
+  "hidden": false,
+  "lanesCollapsed": false,
+  "locked": false,
+  "muted": false,
+  "number": 2,
+  "pan": 0,
+  "parentTrackId": "",
+  "showChannelWaveforms": false,
+  "solo": false,
+  "transitions": [],
+  "volume": 1
+}

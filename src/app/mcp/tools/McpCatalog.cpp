@@ -159,6 +159,7 @@ QStringList undoExemptOps()
         QStringLiteral("export_video"),
         QStringLiteral("export_chapters"),     QStringLiteral("queue_chapter_exports"),
         QStringLiteral("save_project"),        QStringLiteral("quit_instance"),
+        QStringLiteral("save_project_as_folder"),
         QStringLiteral("clear_cache"),         QStringLiteral("set_performance"),
         QStringLiteral("create_proxies"),      QStringLiteral("remove_proxies"),
         QStringLiteral("cancel_proxies"),

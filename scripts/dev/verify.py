@@ -1436,7 +1436,7 @@ def cmd_schemas(args) -> int:
 
 # Schemas the exported sample project must use, so a writer that stops producing a kind (or an
 # export that writes nothing) cannot pass by validating less.
-CONTRACT_SCHEMAS = {"project", "asset", "bin", "markers", "track", "sequence", "sidecar.effects", "sidecar.keyframes"}
+CONTRACT_SCHEMAS = {"project", "asset", "bin", "markers", "track", "sequence", "effects", "transform"}
 SCHEMA_DIR = Path(".drift/schema")
 
 

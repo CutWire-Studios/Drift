@@ -1,0 +1,4 @@
+{
+  "$schema": "../../.drift/schema/sequence.schema.json",
+  "id": "seq-1"
+}

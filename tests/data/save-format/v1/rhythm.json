@@ -1,0 +1,31 @@
+{
+  "$type": "rhythm",
+  "$version": 1,
+  "beatSourceClipId": "c-audio",
+  "maps": [
+    {
+      "bar": [0],
+      "bc": [500],
+      "bi": [0],
+      "bpb": 4,
+      "bpm": 120,
+      "bs": [1000],
+      "bt": [500],
+      "conf": 0,
+      "drops": [],
+      "dur": 4000,
+      "energy": [],
+      "hb": [],
+      "hs": [],
+      "ht": [],
+      "mtime": 0,
+      "os": [],
+      "ot": [],
+      "path": "/m/b.wav",
+      "rhythmic": true,
+      "sections": [],
+      "size": 10,
+      "src": 0
+    }
+  ]
+}

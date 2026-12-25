@@ -1,0 +1,70 @@
+{
+  "$type": "speed",
+  "$version": 1,
+  "clips": {
+    "c-composite": {
+      "loop": true,
+      "loopOffsetUs": 1,
+      "preservePitch": false,
+      "reverse": true,
+      "speed": 2,
+      "speedCurve": []
+    },
+    "c-generator": {
+      "loop": true,
+      "loopOffsetUs": 1,
+      "preservePitch": false,
+      "reverse": true,
+      "speed": 2,
+      "speedCurve": []
+    },
+    "c-image": {
+      "loop": true,
+      "loopOffsetUs": 1,
+      "preservePitch": false,
+      "reverse": true,
+      "speed": 2,
+      "speedCurve": []
+    },
+    "c-model3d": {
+      "loop": true,
+      "loopOffsetUs": 1,
+      "preservePitch": false,
+      "reverse": true,
+      "speed": 2,
+      "speedCurve": []
+    },
+    "c-pdf": {
+      "loop": true,
+      "loopOffsetUs": 1,
+      "preservePitch": false,
+      "reverse": true,
+      "speed": 2,
+      "speedCurve": []
+    },
+    "c-procedural": {
+      "loop": true,
+      "loopOffsetUs": 1,
+      "preservePitch": false,
+      "reverse": true,
+      "speed": 2,
+      "speedCurve": []
+    },
+    "c-vector": {
+      "loop": true,
+      "loopOffsetUs": 1,
+      "preservePitch": false,
+      "reverse": true,
+      "speed": 2,
+      "speedCurve": []
+    },
+    "c-video": {
+      "loop": true,
+      "loopOffsetUs": 1,
+      "preservePitch": false,
+      "reverse": true,
+      "speed": 2,
+      "speedCurve": []
+    }
+  }
+}

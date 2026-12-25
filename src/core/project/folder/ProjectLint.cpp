@@ -1,7 +1,8 @@
 #include "core/project/folder/ProjectLint.h"
 
-#include "core/project/folder/ProjectFormat.h"
+#include "core/project/folder/OldFolderLayout.h"
 #include "core/project/folder/ProjectSchema.h"
+#include "core/project/parts/PartTypes.h"
 
 #include <QDir>
 #include <QFileInfo>
@@ -11,6 +12,7 @@
 #include <QSet>
 
 #include <algorithm>
+#include <cmath>
 
 namespace drift::projdir {
 
@@ -88,11 +90,19 @@ public:
 
     QList<Problem> run()
     {
+        // What the reader itself says: files that do not parse, features of unknown clips, doubled keys.
+        m_out = joinProject(m_files, m_root).problems;
+        if (isOldLayout(m_files)) {
+            add(QStringLiteral("project.json"), QStringLiteral("info"),
+                QStringLiteral("This folder has the layout of an older Drift; the next save in the editor converts it"),
+                QStringLiteral("version"));
+            return m_out;
+        }
         collect();
         checkStructure();
         checkReferences();
         checkTimelines();
-        checkSidecars();
+        checkUnreadFiles();
         checkEffectsAndKeyframes();
         checkMedia();
         std::stable_sort(m_out.begin(), m_out.end(), [](const Problem &a, const Problem &b) {
@@ -125,24 +135,36 @@ private:
     void collect()
     {
         for (auto it = m_files.constBegin(); it != m_files.constEnd(); ++it) {
-            const QString kind = kindForPath(it.key());
-            if (kind.isEmpty())
+            QString kind = kindForPath(it.key());
+            const bool inTrack = !parts::trackDirOf(it.key()).isEmpty();
+            if (kind.isEmpty() && !inTrack)
                 continue;
             QJsonValue value;
             Problem problem;
+            const bool isTemplate = kind == QLatin1String("template");
             if (!parseJsonFile(it.key(), it.value(), &value, &problem)) {
-                m_out.append(problem);
+                if (isTemplate)
+                    m_out.append(problem);
                 continue;
             }
             if (!value.isObject()) {
-                add(it.key(), QStringLiteral("error"), QStringLiteral("Expected a JSON object"));
+                if (isTemplate)
+                    add(it.key(), QStringLiteral("error"), QStringLiteral("Expected a JSON object"));
                 continue;
             }
+            if (!isTemplate) {
+                using State = parts::PartHeader::State;
+                const parts::PartHeader header = parts::partHeader(parts::partTable(), it.key(), value.toObject());
+                if (header.state != State::Sound && header.state != State::Tolerant)
+                    continue;
+                kind = header.type;
+            }
+            m_kinds.insert(it.key(), kind);
             m_parsed.insert(it.key(), value.toObject());
         }
 
         for (auto it = m_parsed.constBegin(); it != m_parsed.constEnd(); ++it) {
-            const QString kind = kindForPath(it.key());
+            const QString kind = m_kinds.value(it.key());
             if (kind == QLatin1String("asset")) {
                 const QString id = it->value(QStringLiteral("id")).toString();
                 if (m_assets.contains(id))
@@ -155,7 +177,7 @@ private:
             }
         }
         for (auto it = m_parsed.constBegin(); it != m_parsed.constEnd(); ++it) {
-            if (kindForPath(it.key()) != QLatin1String("track"))
+            if (m_kinds.value(it.key()) != QLatin1String("track"))
                 continue;
             const QString trackId = it->value(QStringLiteral("id")).toString();
             if (m_tracks.contains(trackId))
@@ -185,20 +207,21 @@ private:
         }
     }
 
+    // `partial`: an entry of a feature file, which has some of a clip's keys.
     void checkFields(const QString &file, const QString &kindName, const QJsonObject &object,
-                     const QString &path = {})
+                     const QString &path = {}, bool partial = false)
     {
         const QJsonObject schema = schemaFor(kindName);
         if (schema.isEmpty())
             return;
         const QJsonObject properties = schema.value(QStringLiteral("properties")).toObject();
         for (const QJsonValue &key : schema.value(QStringLiteral("required")).toArray()) {
-            if (!object.contains(key.toString()))
+            if (!partial && !object.contains(key.toString()))
                 add(file, QStringLiteral("error"),
                     QStringLiteral("%1is missing the required key \"%2\"").arg(path, key.toString()));
         }
         for (auto it = object.constBegin(); it != object.constEnd(); ++it) {
-            if (it.key() == QLatin1String("$schema"))
+            if (parts::isReservedKey(it.key()))
                 continue;
             if (!properties.contains(it.key())) {
                 if (schemaClosed(schema))
@@ -226,7 +249,7 @@ private:
     void checkStructure()
     {
         for (auto it = m_parsed.constBegin(); it != m_parsed.constEnd(); ++it) {
-            const QString kind = kindForPath(it.key());
+            const QString kind = m_kinds.value(it.key());
             if (kind == QLatin1String("transcript"))
                 continue;
             checkFields(it.key(), kind, it.value());
@@ -237,6 +260,11 @@ private:
                     checkFields(it.key(), QStringLiteral("clip"), clip,
                                 QStringLiteral("clip %1: ").arg(clip.value(QStringLiteral("id")).toString(QString::number(i))));
                 }
+            } else if (parts::findClipFeature(kind)) {
+                const QJsonObject entries = it->value(QStringLiteral("clips")).toObject();
+                for (auto entry = entries.constBegin(); entry != entries.constEnd(); ++entry)
+                    checkFields(it.key(), QStringLiteral("clip"), entry->toObject(),
+                                QStringLiteral("clip %1: ").arg(entry.key()), true);
             }
         }
     }
@@ -255,7 +283,7 @@ private:
                     QStringLiteral("sequenceId"), clip.sequenceId);
         }
         for (auto it = m_parsed.constBegin(); it != m_parsed.constEnd(); ++it) {
-            const QString kind = kindForPath(it.key());
+            const QString kind = m_kinds.value(it.key());
             if (kind == QLatin1String("track")) {
                 for (const char *key : {"parentTrackId", "spanEndTrackId"}) {
                     const QString ref = it->value(QLatin1String(key)).toString();
@@ -315,38 +343,12 @@ private:
         }
     }
 
-    void checkSidecars()
+    void checkUnreadFiles()
     {
-        QSet<QString> dirs;
-        for (auto it = m_clips.constBegin(); it != m_clips.constEnd(); ++it)
-            dirs.insert(safeId(it.key()));
         for (auto it = m_files.constBegin(); it != m_files.constEnd(); ++it) {
-            if (!it.key().startsWith(QLatin1String("sidecars/")))
-                continue;
-            const QStringList parts = it.key().split(QLatin1Char('/'));
-            if (parts.size() != 3)
-                continue;
-            if (!dirs.contains(parts.at(1)))
+            if (isOldLayoutFile(it.key()))
                 add(it.key(), QStringLiteral("warning"),
-                    QStringLiteral("Sidecar belongs to no clip (no clip has id \"%1\")").arg(parts.at(1)));
-            else if (kindForPath(it.key()).isEmpty())
-                add(it.key(), QStringLiteral("warning"),
-                    QStringLiteral("Unknown sidecar \"%1\"; use keyframes, masks, effects or payload").arg(parts.at(2)));
-        }
-        for (auto it = m_parsed.constBegin(); it != m_parsed.constEnd(); ++it) {
-            if (kindForPath(it.key()) != QLatin1String("track"))
-                continue;
-            for (const QJsonValue &v : it->value(QStringLiteral("clips")).toArray()) {
-                const QJsonObject clip = v.toObject();
-                const QString id = clip.value(QStringLiteral("id")).toString();
-                for (const QJsonValue &g : clip.value(QStringLiteral("sidecars")).toArray()) {
-                    const QString path = QStringLiteral("sidecars/%1/%2.json").arg(safeId(id), g.toString());
-                    if (!m_files.contains(path))
-                        add(it.key(), QStringLiteral("warning"),
-                            QStringLiteral("Clip \"%1\" lists sidecar \"%2\" but %3 is missing").arg(id, g.toString(), path),
-                            QStringLiteral("id"), id);
-                }
-            }
+                    QStringLiteral("This file is not read: a track is a folder with a track.json, and the features of its clips are files beside it"));
         }
     }
 
@@ -405,36 +407,30 @@ private:
 
     void checkClipPayload(const QString &file, const QJsonObject &clip, const ClipInfo &info)
     {
-        for (const SidecarGroup &group : sidecarGroups()) {
-            if (group.name != QLatin1String("keyframes") && group.name != QLatin1String("effects"))
+        for (const FieldDesc &field : kindDescription(QStringLiteral("clip"))->fields) {
+            if (!clip.contains(field.key))
                 continue;
-            for (const QString &key : group.keys) {
-                if (!clip.contains(key))
-                    continue;
-                if (group.name == QLatin1String("keyframes"))
-                    checkKeyframes(file, info.id, key, clip.value(key), info);
-                else
-                    checkEffectList(file, info.id, key, clip.value(key), info);
-            }
+            if (field.type == QLatin1String("keyframes"))
+                checkKeyframes(file, info.id, field.key, clip.value(field.key), info);
+            else if (field.type == QLatin1String("effects"))
+                checkEffectList(file, info.id, field.key, clip.value(field.key), info);
         }
     }
 
     void checkEffectsAndKeyframes()
     {
         for (auto it = m_parsed.constBegin(); it != m_parsed.constEnd(); ++it) {
-            const QString kind = kindForPath(it.key());
+            const QString kind = m_kinds.value(it.key());
             if (kind == QLatin1String("track")) {
                 for (const QJsonValue &v : it->value(QStringLiteral("clips")).toArray()) {
                     const QJsonObject clip = v.toObject();
                     checkClipPayload(it.key(), clip, m_clips.value(clip.value(QStringLiteral("id")).toString()));
                 }
-            } else if (kind.startsWith(QLatin1String("sidecar."))) {
-                const QString dir = it.key().section(QLatin1Char('/'), 1, 1);
-                for (auto c = m_clips.constBegin(); c != m_clips.constEnd(); ++c) {
-                    if (safeId(c.key()) == dir) {
-                        checkClipPayload(it.key(), it.value(), c.value());
-                        break;
-                    }
+            } else if (parts::findClipFeature(kind)) {
+                const QJsonObject entries = it->value(QStringLiteral("clips")).toObject();
+                for (auto entry = entries.constBegin(); entry != entries.constEnd(); ++entry) {
+                    if (m_clips.contains(entry.key()))
+                        checkClipPayload(it.key(), entry->toObject(), m_clips.value(entry.key()));
                 }
             }
         }
@@ -445,7 +441,7 @@ private:
         if (!m_ctx.checkMedia)
             return;
         for (auto it = m_parsed.constBegin(); it != m_parsed.constEnd(); ++it) {
-            if (kindForPath(it.key()) != QLatin1String("asset"))
+            if (m_kinds.value(it.key()) != QLatin1String("asset"))
                 continue;
             const QString path = it->value(QStringLiteral("path")).toString();
             if (path.isEmpty() || path.startsWith(QLatin1Char(':')) || path.contains(QLatin1String("://")))
@@ -461,6 +457,7 @@ private:
     QString m_root;
     LintContext m_ctx;
     QList<Problem> m_out;
+    QHash<QString, QString> m_kinds;
     QMap<QString, QJsonObject> m_parsed;
     QHash<QString, QString> m_assets;
     QHash<QString, QString> m_tracks;

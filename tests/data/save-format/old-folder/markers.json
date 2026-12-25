@@ -1,0 +1,9 @@
+{
+  "$schema": ".drift/schema/markers.schema.json",
+  "markers": [
+    {
+      "label": "hit",
+      "timeUs": 3000000
+    }
+  ]
+}

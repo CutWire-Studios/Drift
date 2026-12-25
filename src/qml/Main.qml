@@ -299,7 +299,7 @@ EditorWindow {
         }
         const modals = [shellSwitchDialogLoader.item, aboutDialogLoader.item, helpDialogLoader.item, debugInfoDialogLoader.item,
                         settingsDialogLoader.item, imageViewerDialogLoader.item, pasteAttributesDialogLoader.item, updateDialogLoader.item,
-                        missingAddonsDialogLoader.item, missingFontsDialogLoader.item,
+                        missingAddonsDialogLoader.item, missingFontsDialogLoader.item, loadReportDialogLoader.item,
                         projectSetupDialogLoader.item, layoutChooserDialogLoader.item,
                         languageChooserDialogLoader.item, recoveryDialogLoader.item,
                         reverseProgressDialogLoader.item, subtitleProgressDialogLoader.item]
@@ -473,6 +473,9 @@ EditorWindow {
         id: recoveryDialogLoader
         sourceComponent: Component {
             RecoveryDialog {
+                onRestoreRequested: (sessionId) => editorHeader.confirmIfDirty(function () {
+                    EditorState.projectFile.restoreAutosave(sessionId)
+                })
                 onClosed: {
                     Qt.callLater(window.promptLayoutChooserIfNeeded)
                     window.openPendingLaunch()
@@ -526,6 +529,13 @@ EditorWindow {
         id: missingFontsDialogLoader
         sourceComponent: Component {
             MissingFontsDialog { }
+        }
+    }
+
+    LazyLoader {
+        id: loadReportDialogLoader
+        sourceComponent: Component {
+            LoadReportDialog { }
         }
     }
 
@@ -951,7 +961,7 @@ EditorWindow {
     // check and the showStartScreen bookkeeping.
 
     // Whether a load is in flight lives on EditorState (AppController::projectLoadPending),
-    // not as a flag one of these functions sets — loadProject()/loadProjectJson() can be
+    // not as a flag one of these functions sets — loadProject() can be
     // reached from C++ too (consumeStartupProject, restoreLastSessionIfEnabled), and a
     // QML-only flag would miss those, letting Close/New race a startup load that is still
     // unpacking a bundle in the background.
@@ -1209,6 +1219,7 @@ EditorWindow {
     }
 
     property string _pendingLaunchUrl: ""
+    property bool _recoveryAfterLaunch: false
 
     function openLaunchedProject(url) {
         if (window.rejectIfProjectOpenPending())
@@ -1236,8 +1247,13 @@ EditorWindow {
             return
         // A document the shell asked us to open (argv / QFileOpenEvent) wins over last-session
         // reopen and the recovery prompt.
+        // The snapshot of an earlier session is left alone by that load, so it is asked about once
+        // the document is in (onProjectLoadFinished).
+        // Set first: a load that is refused outright finishes inside this call.
+        window._recoveryAfterLaunch = true
         if (EditorState.projectFile.consumeStartupProject())
             return
+        window._recoveryAfterLaunch = false
         // An agent's instance (launch_instance) starts on the empty timeline it asked for:
         // no last-session restore, no recovery or layout prompt, no start screen.
         if (EditorState.projectFile.isolatedSession) {
@@ -1393,7 +1409,7 @@ EditorWindow {
             }
         }
 
-        // Terminal result of a loadProject()/loadProjectJson() call, from any source —
+        // Terminal result of a loadProject() call, from any source —
         // unlike lastMessageChanged, this does not also fire for the "Unpacking project
         // media…" progress message a bundle with embedded media raises first, so it's
         // safe to treat as "the open is done" rather than mistaking progress for success.
@@ -1403,6 +1419,12 @@ EditorWindow {
             if (ok)
                 window.showStartScreen = false
             window.openPendingLaunch()
+            if (window._recoveryAfterLaunch) {
+                window._recoveryAfterLaunch = false
+                // Opt-in reopen leaves the snapshot alone, as it does without a launched file.
+                if (EditorState.projectFile.recoveryAvailable && !EditorState.preferences.reopenLastProject)
+                    recoveryOpenTimer.start()
+            }
         }
 
         // An agent's close_project (true) / new_project or load_project (false). The agent already discarded
@@ -1418,6 +1440,12 @@ EditorWindow {
             missingAddonsDialogLoader.ensure().openFor(addons)
         }
 
+        // A repair alone is left to the status message.
+        function onLoadReportChanged() {
+            const report = EditorState.projectFile.loadReport
+            if (report.lost.length > 0 || report.newer.length > 0)
+                loadReportDialogLoader.ensure().open()
+        }
         function onMissingFonts(fonts) {
             const names = fonts.map(function (f) { return f.family })
             Toasts.post("warning",

@@ -1,0 +1,150 @@
+{
+  "$type": "fades",
+  "$version": 1,
+  "clips": {
+    "c-composite": {
+      "animIn": {
+        "curve": "smooth",
+        "durationUs": 500001
+      },
+      "animOut": {
+        "curve": "smooth",
+        "durationUs": 500001
+      },
+      "audioFadeInUs": 1,
+      "audioFadeOutUs": 1,
+      "fadeInCurve": "smooth",
+      "fadeInShape": [],
+      "fadeInUs": 1,
+      "fadeOutCurve": "smooth",
+      "fadeOutShape": [],
+      "fadeOutUs": 1
+    },
+    "c-generator": {
+      "animIn": {
+        "curve": "smooth",
+        "durationUs": 500001
+      },
+      "animOut": {
+        "curve": "smooth",
+        "durationUs": 500001
+      },
+      "audioFadeInUs": 1,
+      "audioFadeOutUs": 1,
+      "fadeInCurve": "smooth",
+      "fadeInShape": [],
+      "fadeInUs": 1,
+      "fadeOutCurve": "smooth",
+      "fadeOutShape": [],
+      "fadeOutUs": 1
+    },
+    "c-image": {
+      "animIn": {
+        "curve": "smooth",
+        "durationUs": 500001
+      },
+      "animOut": {
+        "curve": "smooth",
+        "durationUs": 500001
+      },
+      "audioFadeInUs": 1,
+      "audioFadeOutUs": 1,
+      "fadeInCurve": "smooth",
+      "fadeInShape": [],
+      "fadeInUs": 1,
+      "fadeOutCurve": "smooth",
+      "fadeOutShape": [],
+      "fadeOutUs": 1
+    },
+    "c-model3d": {
+      "animIn": {
+        "curve": "smooth",
+        "durationUs": 500001
+      },
+      "animOut": {
+        "curve": "smooth",
+        "durationUs": 500001
+      },
+      "audioFadeInUs": 1,
+      "audioFadeOutUs": 1,
+      "fadeInCurve": "smooth",
+      "fadeInShape": [],
+      "fadeInUs": 1,
+      "fadeOutCurve": "smooth",
+      "fadeOutShape": [],
+      "fadeOutUs": 1
+    },
+    "c-pdf": {
+      "animIn": {
+        "curve": "smooth",
+        "durationUs": 500001
+      },
+      "animOut": {
+        "curve": "smooth",
+        "durationUs": 500001
+      },
+      "audioFadeInUs": 1,
+      "audioFadeOutUs": 1,
+      "fadeInCurve": "smooth",
+      "fadeInShape": [],
+      "fadeInUs": 1,
+      "fadeOutCurve": "smooth",
+      "fadeOutShape": [],
+      "fadeOutUs": 1
+    },
+    "c-procedural": {
+      "animIn": {
+        "curve": "smooth",
+        "durationUs": 500001
+      },
+      "animOut": {
+        "curve": "smooth",
+        "durationUs": 500001
+      },
+      "audioFadeInUs": 1,
+      "audioFadeOutUs": 1,
+      "fadeInCurve": "smooth",
+      "fadeInShape": [],
+      "fadeInUs": 1,
+      "fadeOutCurve": "smooth",
+      "fadeOutShape": [],
+      "fadeOutUs": 1
+    },
+    "c-vector": {
+      "animIn": {
+        "curve": "smooth",
+        "durationUs": 500001
+      },
+      "animOut": {
+        "curve": "smooth",
+        "durationUs": 500001
+      },
+      "audioFadeInUs": 1,
+      "audioFadeOutUs": 1,
+      "fadeInCurve": "smooth",
+      "fadeInShape": [],
+      "fadeInUs": 1,
+      "fadeOutCurve": "smooth",
+      "fadeOutShape": [],
+      "fadeOutUs": 1
+    },
+    "c-video": {
+      "animIn": {
+        "curve": "smooth",
+        "durationUs": 500001
+      },
+      "animOut": {
+        "curve": "smooth",
+        "durationUs": 500001
+      },
+      "audioFadeInUs": 1,
+      "audioFadeOutUs": 1,
+      "fadeInCurve": "smooth",
+      "fadeInShape": [],
+      "fadeInUs": 1,
+      "fadeOutCurve": "smooth",
+      "fadeOutShape": [],
+      "fadeOutUs": 1
+    }
+  }
+}

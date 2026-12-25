@@ -56,6 +56,7 @@
 #include "core/interchange/TimelineExporter.h"
 #include "playback/PlaybackEngine.h"
 #include "app/editor/ProjectFileController.h"
+#include "app/editor/ProjectFolderController.h"
 #include "ui/preview/PreviewController.h"
 #include "ui/theme/ThemeManager.h"
 #include "engine/render3d/scene/EditorView3d.h"
@@ -4512,6 +4513,21 @@ QJsonObject McpDispatcher::opLoadProject(const LoadProjectArgs &args)
     const QString path = localPath(args.path);
     if (path.isEmpty())
         return err("bad_args", QStringLiteral("path required"));
+    return awaitProjectLoad([this, path] { m_controller->projectFile()->loadProject(QUrl::fromLocalFile(path)); },
+                            {{QStringLiteral("path"), path}});
+}
+
+QJsonObject McpDispatcher::opRestoreProjectBackup(const RestoreProjectBackupArgs &args)
+{
+    const QList<drift::BackupInfo> backups = m_controller->projectFile()->projectBackups();
+    if (std::ranges::none_of(backups, [&](const drift::BackupInfo &backup) { return backup.id == args.id; }))
+        return err("not_found", QStringLiteral("No backup %1 — see list_project_backups").arg(args.id));
+    return awaitProjectLoad([this, id = args.id] { m_controller->projectFile()->restoreBackup(id); },
+                            {{QStringLiteral("id"), args.id}});
+}
+
+QJsonObject McpDispatcher::awaitProjectLoad(const std::function<void()> &open, const QJsonObject &reply)
+{
     ProjectFileController *projectFile = m_controller->projectFile();
     if (projectFile->projectLoadPending())
         return err("busy", QStringLiteral("Another project is still opening"));
@@ -4530,7 +4546,7 @@ QJsonObject McpDispatcher::opLoadProject(const LoadProjectArgs &args)
                          message = text;
                          loop.quit();
                      });
-    projectFile->loadProject(QUrl::fromLocalFile(path));
+    open();
     if (projectFile->projectLoadPending()) {
         timeout.start(300000);
         loop.exec();
@@ -4555,8 +4571,14 @@ QJsonObject McpDispatcher::opLoadProject(const LoadProjectArgs &args)
     const QStringList refreshing = refreshingIds(assetIds);
     if (!refreshing.isEmpty())
         waitImport(refreshing);
-    QJsonObject result = ok({{QStringLiteral("path"), path}});
+    QJsonObject result = ok(reply);
     addRefreshOutcome(result, refreshing);
+    if (const drift::ProjectLoadReport report = projectFile->loadReport(); !report.isEmpty()) {
+        result.insert(QStringLiteral("loadReport"),
+                      QJsonObject{{QStringLiteral("lost"), QJsonArray::fromStringList(report.lost)},
+                                  {QStringLiteral("repaired"), QJsonArray::fromStringList(report.repaired)},
+                                  {QStringLiteral("newer"), QJsonArray::fromStringList(report.newer)}});
+    }
     if (!projectFile->lastImportedFonts().isEmpty())
         result.insert(QStringLiteral("importedFonts"),
                       QJsonArray::fromStringList(projectFile->lastImportedFonts()));
@@ -4566,6 +4588,33 @@ QJsonObject McpDispatcher::opLoadProject(const LoadProjectArgs &args)
     if (const QStringList waiting = procedural::waitingForPermission(); !waiting.isEmpty())
         result.insert(QStringLiteral("scenesWaitingForPermission"), QJsonArray::fromStringList(waiting));
     return result;
+}
+
+QJsonObject McpDispatcher::opSaveProjectAsFolder(const SaveProjectAsFolderArgs &args)
+{
+    const QString parent = localPath(args.parent);
+    if (parent.isEmpty() || args.name.trimmed().isEmpty())
+        return err("bad_args", QStringLiteral("parent and name required"));
+    ProjectFileController *project = m_controller->projectFile();
+    if (project->projectLoadPending())
+        return err("busy", QStringLiteral("A project is still opening"));
+    project->folder()->saveAsFolder(QUrl::fromLocalFile(parent), args.name);
+    // The controller reports a refusal or a failed write only through the status message.
+    if (m_controller->lastMessageSeverity() == QLatin1String("error"))
+        return err("save_failed", m_controller->lastMessage());
+    return ok({{QStringLiteral("path"), project->folder()->folderPath()}});
+}
+
+QJsonObject McpDispatcher::opListProjectBackups(const ProjectNoArgs &)
+{
+    QJsonArray backups;
+    const QList<drift::BackupInfo> entries = m_controller->projectFile()->projectBackups();
+    for (const drift::BackupInfo &backup : entries) {
+        backups.append(QJsonObject{{QStringLiteral("id"), backup.id},
+                                   {QStringLiteral("savedAt"), backup.savedAt.toString(Qt::ISODate)},
+                                   {QStringLiteral("size"), backup.size}});
+    }
+    return ok({{QStringLiteral("backups"), backups}});
 }
 
 QJsonObject McpDispatcher::opNewProject(const NewProjectArgs &args)

@@ -1,0 +1,23 @@
+{
+  "$type": "asset",
+  "$version": 1,
+  "id": "asset-a",
+  "kind": "video",
+  "name": "Intro",
+  "channels": 0,
+  "codecName": "",
+  "duration": "",
+  "durationUs": 10000000,
+  "filmstripPath": "",
+  "folderId": "f1",
+  "fps": 0,
+  "height": 0,
+  "path": "/m/a.mp4",
+  "rotationDegrees": 0,
+  "rotationOverride": -1,
+  "sampleRate": 0,
+  "thumbnailPath": "",
+  "trimInUs": 0,
+  "trimOutUs": -1,
+  "width": 0
+}

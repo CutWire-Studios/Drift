@@ -92,6 +92,7 @@
         "Osc",
         "Remote",
         "ProjectFolder",
+        "SaveParts",
         "Scenarios"
       ]
     },
@@ -176,6 +177,7 @@
         "Osc",
         "Remote",
         "ProjectFolder",
+        "SaveParts",
         "Scenarios",
         "Skia",
         "Vector",
@@ -297,6 +299,7 @@
     "Osc": {"isolation": ["profile", "port"], "reason": "QStandardPaths test mode as drift-test/osc with QSettings; binds fixed UDP ports 18471 and 18472 on loopback", "ports": [18471, 18472]},
     "Remote": {"isolation": ["profile"], "reason": "QStandardPaths test mode as drift-test/remote with QSettings; PhoneRemoteServer tries port 47890 and falls back to an ephemeral one"},
     "ProjectFolder": {"isolation": ["pure"], "reason": "writes only to QTemporaryDir"},
+    "SaveParts": {"isolation": ["pure"], "reason": "in-memory parts and archives; reads fixtures only"},
     "Scenarios": {"isolation": ["profile", "gpu", "encoder"], "reason": "QStandardPaths test mode as DriftScenarioTest; PreferencesController, WorkspaceStore, ThemeManager and WindowBackdrop write QSettings; QQuickWindow scenes and exporter compositing on GL; ffmpeg CLI x264/AAC fixtures and libx264 exports"},
     "Farm": {"isolation": ["pure"], "reason": "loopback FarmHttpServer on an ephemeral port; two tiny 160x90 ffmpeg encodes into a QTemporaryDir"},
     "Translations": {"isolation": ["pure"], "reason": "runs lupdate against the checkout; no other suite touches i18n/"}

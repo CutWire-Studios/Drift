@@ -557,7 +557,8 @@ EditorWindow {
         }
         const modals = [shellSwitchDialogLoader.item, aboutDialogLoader.item, debugInfoDialogLoader.item, projectPropertiesDialog,
                         recoveryDialog, unsavedDialog,
-                        missingAddonsDialogLoader.item, missingFontsDialogLoader.item, updateDialogLoader.item,
+                        missingAddonsDialogLoader.item, missingFontsDialogLoader.item, loadReportDialogLoader.item,
+                        restoreVersionDialogLoader.item, updateDialogLoader.item,
                         reverseProgressDialogLoader.item, subtitleProgressDialogLoader.item]
         for (var i = 0; i < modals.length; ++i) {
             if (modals[i] && modals[i].visible) {
@@ -714,10 +715,30 @@ EditorWindow {
         projectPropertiesDialog.openDialog()
     }
 
+    function openRestoreVersion(): void {
+        if (!window.rejectIfProjectOpenPending())
+            restoreVersionDialogLoader.ensure().openDialog()
+    }
+
+    LazyLoader {
+        id: restoreVersionDialogLoader
+        sourceComponent: Component {
+            RestoreVersionDialog {
+                onRestoreRequested: (id) => window.confirmIfDirty(function () {
+                    EditorState.projectFile.restoreBackup(id)
+                })
+            }
+        }
+    }
+    LazyLoader { id: loadReportDialogLoader; sourceComponent: Component { LoadReportDialog { } } }
+
     ProjectLoadDialog { id: projectLoadDialog }
 
     RecoveryDialog {
         id: recoveryDialog
+        onRestoreRequested: (sessionId) => window.confirmIfDirty(function () {
+            EditorState.projectFile.restoreAutosave(sessionId)
+        })
         // Restore leaves the recovered timeline unsaved, so a parked launch goes through
         // confirmIfDirty and asks before replacing it; New session has already cleared the
         // snapshot, so it opens straight away.
@@ -1182,6 +1203,12 @@ EditorWindow {
         }
         function onMissingAddons(addons) {
             missingAddonsDialogLoader.ensure().openFor(addons)
+        }
+        // A repair alone is left to the status message.
+        function onLoadReportChanged() {
+            const report = EditorState.projectFile.loadReport
+            if (report.lost.length > 0 || report.newer.length > 0)
+                loadReportDialogLoader.ensure().open()
         }
         function onMissingFonts(fonts) {
             const names = fonts.map(function (f) { return f.family })

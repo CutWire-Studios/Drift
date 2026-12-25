@@ -33,6 +33,7 @@
 #include "app/editor/AudioDeviceGadgets.h"
 #include "app/editor/ExportGadgets.h"
 #include "core/project/GuideSet.h"
+#include "core/project/parts/PartDocument.h"
 #include <QAtomicInt>
 #include <QColor>
 #include <QCursor>
@@ -107,6 +108,9 @@ namespace drift::scenegraph {
 class SceneGraphService;
 }
 
+namespace drift::parts {
+struct LoadedParts;
+}
 namespace drift {
 struct MediaEditSpec;
 struct EffectStackPreset;
@@ -618,7 +622,11 @@ public:
         // A crash-recovery file: its history belongs to the session that crashed, so it is
         // restored in the "session" history mode too.
         bool fromRecovery = false;
+        // What a damaged or newer file left out, and what the next save has to write back of it.
+        drift::parts::LoadReport report;
+        drift::parts::PreservedParts preserved;
     };
+    static ParsedProject parsedFrom(drift::parts::LoadedParts loaded);
     [[nodiscard]] static Expected<ParsedProject> parseProjectJson(const QByteArray &data);
     [[nodiscard]] static Expected<ParsedProject> parseProjectJson(const QJsonObject &root);
 

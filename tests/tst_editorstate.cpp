@@ -28,6 +28,8 @@
 #include "app/bin/MediaBinController.h"
 #include "app/editor/InterchangeController.h"
 #include "app/editor/ProjectFileController.h"
+#include "app/editor/ProjectFolderController.h"
+#include "app/editor/RecoveryStore.h"
 #include "app/editor/sessions/SpeedCurveController.h"
 #include "ui/preview/PreviewController.h"
 #include "ui/imageproviders/slipframe/SlipFrameUrl.h"
@@ -369,10 +371,10 @@ private slots:
     void renameTrackAndUndo();
     void projectPersistenceRoundTrip();
     void saveProjectAsDuplicatesProject();
-    void projectJsonExportImportRoundTrip();
+    void projectFolderSaveLoadRoundTrip();
     void guidesTravelWithProject();
     void guideLibraryEditing();
-    void projectJsonImportRejectsGarbageAndLeavesTimeline();
+    void jsonFileIsRefusedAndLeavesTimeline();
     void legacyStabilizedRenderBecomesBinAsset();
     void stabilizeRendersRangeIntoBinAndSwapsClip();
     void sourceLabRangeCrudUndoRedo();
@@ -2657,6 +2659,23 @@ void EditorStateTest::undoBookmarkAdd()
 }
 
 namespace {
+QString recoveryRoot()
+{
+    return QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + QStringLiteral("/recovery");
+}
+
+// The snapshot files of one session, newest first.
+QStringList sessionSnapshots(const QString &sessionId)
+{
+    const QList<drift::RecoverySession> sessions =
+        drift::RecoveryStore(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)).allSessions();
+    for (const drift::RecoverySession &session : sessions) {
+        if (session.id == sessionId)
+            return session.files;
+    }
+    return {};
+}
+
 // The history settings live in QSettings: isolated from the host's store, and removed again so a
 // crash mid-test cannot leave a limit behind for the other history tests.
 auto restoreUndoHistorySettings()
@@ -3000,10 +3019,9 @@ void EditorStateTest::sessionUndoHistoryComesBackFromRecovery()
     QStandardPaths::setTestModeEnabled(true);
     const auto testMode = qScopeGuard([] { QStandardPaths::setTestModeEnabled(false); });
     const auto restore = restoreUndoHistorySettings();
-    const QString recovery = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)
-                           + QStringLiteral("/recovery/autosave.json");
-    QFile::remove(recovery);
-    const auto cleanup = qScopeGuard([recovery] { QFile::remove(recovery); });
+    const QString recovery = recoveryRoot();
+    QDir(recovery).removeRecursively();
+    const auto cleanup = qScopeGuard([recovery] { QDir(recovery).removeRecursively(); });
 
     AssetLibrary library;
     {
@@ -3013,7 +3031,7 @@ void EditorStateTest::sessionUndoHistoryComesBackFromRecovery()
         for (int i = 0; i < 4; ++i)
             state.addBookmark(i + 1.0, QStringLiteral("B%1").arg(i));
         state.projectFile()->flushRecoverySnapshot();
-        QTRY_VERIFY(QFileInfo::exists(recovery));
+        QTRY_VERIFY(!sessionSnapshots(state.projectFile()->recoverySessionId()).isEmpty());
     }
     // The crashed session's own history: kept by "session", unlike a saved project's.
     AppController reopened(&library);
@@ -3089,12 +3107,12 @@ void EditorStateTest::recoveryFileIsCompressedAndRestores()
 {
     QStandardPaths::setTestModeEnabled(true);
     const auto restore = qScopeGuard([] { QStandardPaths::setTestModeEnabled(false); });
-    const QString recovery = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)
-                           + QStringLiteral("/recovery/autosave.json");
-    QFile::remove(recovery);
-    const auto cleanup = qScopeGuard([recovery] { QFile::remove(recovery); });
+    const QString recovery = recoveryRoot();
+    QDir(recovery).removeRecursively();
+    const auto cleanup = qScopeGuard([recovery] { QDir(recovery).removeRecursively(); });
 
     AssetLibrary library;
+    QString snapshot;
     {
         AppController state(&library);
         for (int i = 0; i < 20; ++i)
@@ -3102,11 +3120,12 @@ void EditorStateTest::recoveryFileIsCompressedAndRestores()
         state.undo();
         QVERIFY(state.projectFile()->hasUnsavedChanges());
         state.projectFile()->flushRecoverySnapshot();
-        QTRY_VERIFY(QFileInfo::exists(recovery));
+        QTRY_VERIFY(!sessionSnapshots(state.projectFile()->recoverySessionId()).isEmpty());
+        snapshot = sessionSnapshots(state.projectFile()->recoverySessionId()).constFirst();
     }
-    QFile file(recovery);
+    QFile file(snapshot);
     QVERIFY(file.open(QIODevice::ReadOnly));
-    QCOMPARE(file.read(4), QByteArray("\x28\xb5\x2f\xfd", 4));
+    QCOMPARE(file.read(4), QByteArray("PK\x03\x04", 4));
     file.close();
 
     AppController reopened(&library);
@@ -3125,48 +3144,58 @@ void EditorStateTest::recoverySnapshotSkipsAnUnchangedProject()
 {
     QStandardPaths::setTestModeEnabled(true);
     const auto restore = qScopeGuard([] { QStandardPaths::setTestModeEnabled(false); });
-    const QString recovery = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)
-                           + QStringLiteral("/recovery/autosave.json");
-    QFile::remove(recovery);
-    const auto cleanup = qScopeGuard([recovery] { QFile::remove(recovery); });
+    const QString recovery = recoveryRoot();
+    QDir(recovery).removeRecursively();
+    const auto cleanup = qScopeGuard([recovery] { QDir(recovery).removeRecursively(); });
 
     AssetLibrary library;
     AppController state(&library);
+    const QString id = state.projectFile()->recoverySessionId();
+    const auto removeSnapshots = [&id] {
+        const QStringList files = sessionSnapshots(id);
+        for (const QString &file : files)
+            QVERIFY(QFile::remove(file));
+    };
     state.addBookmark(1.0, QStringLiteral("Unsaved"));
     QVERIFY(state.projectFile()->hasUnsavedChanges());
     state.projectFile()->flushRecoverySnapshot();
-    QTRY_VERIFY(QFileInfo::exists(recovery));
+    QTRY_VERIFY(!sessionSnapshots(id).isEmpty());
 
-    // Nothing changed since: no rewrite. (The file is removed behind its back to see that.)
-    QVERIFY(QFile::remove(recovery));
+    // Nothing changed since: no rewrite. (The files are removed behind its back to see that.)
+    removeSnapshots();
     state.projectFile()->flushRecoverySnapshot();
     // A rewrite would be queued synchronously by the flush.
     QVERIFY(!state.projectFile()->m_recoveryPromotePending);
     QVERIFY(!state.projectFile()->m_recoveryWrite.isRunning());
-    QVERIFY(!QFileInfo::exists(recovery));
+    QVERIFY(sessionSnapshots(id).isEmpty());
 
     // An edit, or an undo, is a change again.
     state.addBookmark(2.0, QStringLiteral("Another"));
     state.projectFile()->flushRecoverySnapshot();
-    QTRY_VERIFY(QFileInfo::exists(recovery));
-    QVERIFY(QFile::remove(recovery));
+    QTRY_VERIFY(!sessionSnapshots(id).isEmpty());
+    QTRY_VERIFY(!state.projectFile()->m_recoveryPromotePending);
+    removeSnapshots();
     state.undo();
     state.projectFile()->flushRecoverySnapshot();
-    QTRY_VERIFY(QFileInfo::exists(recovery));
-
-    // A snapshot that did not reach the file is not taken as current: with a directory in the
-    // way the promote fails, and once it is gone the same unchanged project is written.
-    QVERIFY(QFile::remove(recovery));
-    state.addBookmark(3.0, QStringLiteral("Blocked"));
-    QVERIFY(QDir().mkpath(recovery));
-    state.projectFile()->flushRecoverySnapshot();
-    // Until the blocked attempt has run its promote: the directory goes only after it failed.
+    QTRY_VERIFY(!sessionSnapshots(id).isEmpty());
     QTRY_VERIFY(!state.projectFile()->m_recoveryPromotePending);
-    QVERIFY(!QFileInfo::exists(recovery + QStringLiteral(".tmp")));
-    QVERIFY(QFileInfo(recovery).isDir());
-    QVERIFY(QDir(recovery).removeRecursively());
+
+    // A snapshot that did not reach the disk is not taken as current: with a file where the
+    // session's directory goes the write fails, and once it is gone the same unchanged project is
+    // written.
+    removeSnapshots();
+    state.addBookmark(3.0, QStringLiteral("Blocked"));
+    const QString sessionDir = recovery + QLatin1Char('/') + id;
+    QVERIFY(QDir(sessionDir).removeRecursively());
+    QFile blocker(sessionDir);
+    QVERIFY(blocker.open(QIODevice::WriteOnly));
+    blocker.close();
     state.projectFile()->flushRecoverySnapshot();
-    QTRY_VERIFY(QFileInfo(recovery).isFile());
+    QTRY_VERIFY(!state.projectFile()->m_recoveryPromotePending);
+    QVERIFY(QFileInfo(sessionDir).isFile());
+    QVERIFY(QFile::remove(sessionDir));
+    state.projectFile()->flushRecoverySnapshot();
+    QTRY_VERIFY(!sessionSnapshots(id).isEmpty());
 }
 
 void EditorStateTest::legacyPlainRecoveryFileStillRestores()
@@ -5244,61 +5273,36 @@ void EditorStateTest::saveProjectAsDuplicatesProject()
     QCOMPARE(clipCount(), 2);
 }
 
-void EditorStateTest::projectJsonExportImportRoundTrip()
+void EditorStateTest::projectFolderSaveLoadRoundTrip()
 {
     AssetLibrary library;
     AppController state(&library);
     state.addTextClip(QStringLiteral("JsonRoundTrip"), 0.0);
     state.setTrackMuted(0, true);
     state.addBookmark(2.0, QStringLiteral("Mark"));
-    state.setMediaGridMode(false);
-    state.projectFile()->setProjectMetadata(QStringLiteral("FromJson"), QStringLiteral("Ada"), QString());
+    state.projectFile()->setProjectMetadata(QStringLiteral("FromFolder"), QStringLiteral("Ada"), QString());
 
     QTemporaryDir dir;
     QVERIFY(dir.isValid());
-    const QString jsonPath = dir.filePath(QStringLiteral("project.json"));
-    const QString driftPath = dir.filePath(QStringLiteral("project.drift"));
-
-    state.projectFile()->saveProject(QUrl::fromLocalFile(driftPath));
-
-    state.projectFile()->waitForSave();
+    state.projectFile()->folder()->saveAsFolder(QUrl::fromLocalFile(dir.path()), QStringLiteral("round"));
+    const QString folderPath = dir.filePath(QStringLiteral("round.driftproj"));
+    QCOMPARE(state.projectFile()->currentProjectPath(), folderPath);
     QVERIFY(!state.projectFile()->hasUnsavedChanges());
-    QCOMPARE(state.projectFile()->currentProjectPath(), driftPath);
-
-    state.projectFile()->saveProjectJson(QUrl::fromLocalFile(jsonPath));
-    QVERIFY(QFileInfo::exists(jsonPath));
-    // Export leaves the .drift association and dirty flag alone.
-    QCOMPARE(state.projectFile()->currentProjectPath(), driftPath);
-    QVERIFY(!state.projectFile()->hasUnsavedChanges());
-    QCOMPARE(state.lastMessage(), QStringLiteral("Project JSON saved"));
 
     state.projectFile()->newProject();
     QVERIFY(state.projectFile()->currentProjectPath().isEmpty());
 
-    state.projectFile()->loadProjectJson(QUrl::fromLocalFile(jsonPath));
+    state.projectFile()->loadProject(QUrl::fromLocalFile(folderPath));
     QTRY_VERIFY(!state.projectFile()->projectLoadPending());
-    QCOMPARE(state.lastMessage(), QStringLiteral("Project JSON loaded"));
     QCOMPARE(state.projectFile()->projectMetadata().title,
-             QStringLiteral("FromJson"));
+             QStringLiteral("FromFolder"));
     QCOMPARE(state.projectFile()->projectMetadata().author,
              QStringLiteral("Ada"));
     QCOMPARE(state.tracks().size(), 2);
     QVERIFY(state.trackMuted(0));
     QCOMPARE(state.bookmarks().size(), 1);
-    QCOMPARE(state.mediaGridMode(), false);
-    // Import is not a project of record: Save must ask for a .drift path.
-    QVERIFY(state.projectFile()->currentProjectPath().isEmpty());
-    QVERIFY(state.projectFile()->hasUnsavedChanges());
-
-    // loadProject sniffs JSON so a dropped file, CLI arg or MCP load_project works.
-    state.projectFile()->newProject();
-    state.projectFile()->loadProject(QUrl::fromLocalFile(jsonPath));
-    QTRY_VERIFY(!state.projectFile()->projectLoadPending());
-    QCOMPARE(state.lastMessage(), QStringLiteral("Project JSON loaded"));
-    QCOMPARE(state.projectFile()->projectMetadata().title,
-             QStringLiteral("FromJson"));
-    QVERIFY(state.projectFile()->currentProjectPath().isEmpty());
-    QVERIFY(state.projectFile()->hasUnsavedChanges());
+    QCOMPARE(state.projectFile()->currentProjectPath(), folderPath);
+    QVERIFY(!state.projectFile()->hasUnsavedChanges());
 }
 
 void EditorStateTest::guidesTravelWithProject()
@@ -5333,13 +5337,8 @@ void EditorStateTest::guidesTravelWithProject()
         QVERIFY2(ys.contains(y), qPrintable(QString::number(y)));
     state.setGuideSetActive(QStringLiteral("aspect-9x16"), false);
 
-    QTemporaryDir dir;
-    QVERIFY(dir.isValid());
-    const QString jsonPath = dir.filePath(QStringLiteral("project.json"));
-    state.projectFile()->saveProjectJson(QUrl::fromLocalFile(jsonPath));
-
     // A custom set from another machine's library rides along in the file.
-    QJsonObject root = QJsonDocument::fromJson(readFile(jsonPath)).object();
+    QJsonObject root = QJsonDocument::fromJson(state.serializeProjectJson()).object();
     QJsonObject session = root.value(QStringLiteral("session")).toObject();
     QJsonObject guides = session.value(QStringLiteral("guides")).toObject();
     QCOMPARE(guides.value(QStringLiteral("active")).toArray().size(), 2);
@@ -5353,15 +5352,9 @@ void EditorStateTest::guidesTravelWithProject()
     guides.insert(QStringLiteral("sets"), QJsonArray{drift::guideSetToJson(custom)});
     session.insert(QStringLiteral("guides"), guides);
     root.insert(QStringLiteral("session"), session);
-    {
-        QFile file(jsonPath);
-        QVERIFY(file.open(QIODevice::WriteOnly | QIODevice::Truncate));
-        file.write(QJsonDocument(root).toJson());
-    }
 
     state.preview()->setGuidesEnabled(false);
-    state.projectFile()->loadProjectJson(QUrl::fromLocalFile(jsonPath));
-    QTRY_VERIFY(!state.projectFile()->projectLoadPending());
+    QVERIFY(state.applyProjectJson(QJsonDocument(root).toJson()));
     QVERIFY(state.preview()->guidesEnabled());
     const QList<drift::GuideItem> items = state.guideItems();
     QCOMPARE(items.size(), 1);
@@ -5375,8 +5368,7 @@ void EditorStateTest::guidesTravelWithProject()
     QCOMPARE(active, QStringList{QStringLiteral("custom-1")});
 
     // Saving again keeps the copy, since this library still does not have it.
-    state.projectFile()->saveProjectJson(QUrl::fromLocalFile(jsonPath));
-    guides = QJsonDocument::fromJson(readFile(jsonPath)).object().value(QStringLiteral("session")).toObject()
+    guides = QJsonDocument::fromJson(state.serializeProjectJson()).object().value(QStringLiteral("session")).toObject()
                  .value(QStringLiteral("guides")).toObject();
     QCOMPARE(guides.value(QStringLiteral("sets")).toArray().size(), 1);
 
@@ -5474,7 +5466,7 @@ void EditorStateTest::guideLibraryEditing()
     QVERIFY(findSet(state, fresh).active);
 }
 
-void EditorStateTest::projectJsonImportRejectsGarbageAndLeavesTimeline()
+void EditorStateTest::jsonFileIsRefusedAndLeavesTimeline()
 {
     AssetLibrary library;
     AppController state(&library);
@@ -5490,10 +5482,10 @@ void EditorStateTest::projectJsonImportRejectsGarbageAndLeavesTimeline()
         file.write("{ \"hello\": true }");
     }
 
-    state.projectFile()->loadProjectJson(QUrl::fromLocalFile(path));
+    state.projectFile()->loadProject(QUrl::fromLocalFile(path));
     QTRY_VERIFY(!state.projectFile()->projectLoadPending());
     QCOMPARE(state.lastMessageSeverity(), QStringLiteral("error"));
-    QCOMPARE(state.lastMessage(), QStringLiteral("This file isn’t a Drift project."));
+    QCOMPARE(state.lastMessage(), QStringLiteral("This is not a Drift project file, or it is damaged beyond reading."));
     QCOMPARE(state.tracks().size(), 2);
     QCOMPARE(state.tracks().at(0).clips.size(), 1);
 }
@@ -5552,17 +5544,10 @@ void EditorStateTest::legacyStabilizedRenderBecomesBinAsset()
     root.insert(QStringLiteral("tracks"), tracks);
     // stabilizePath is a pre-v49 key, read only through the load-time migration.
     root.insert(QStringLiteral("version"), 48);
-    const QString jsonPath = dir.filePath(QStringLiteral("project.json"));
-    {
-        QFile file(jsonPath);
-        QVERIFY(file.open(QIODevice::WriteOnly));
-        file.write(QJsonDocument(root).toJson());
-    }
 
     AssetLibrary library;
     AppController state(&library);
-    state.projectFile()->loadProjectJson(QUrl::fromLocalFile(jsonPath));
-    QTRY_VERIFY(!state.projectFile()->projectLoadPending());
+    QVERIFY(state.applyProjectJson(QJsonDocument(root).toJson()));
     const drift::Project &loaded = *state.project();
     QCOMPARE(loaded.assetOrder().size(), 2);
 
@@ -5589,8 +5574,7 @@ void EditorStateTest::legacyStabilizedRenderBecomesBinAsset()
     for (const drift::Clip &clip : loadedClips)
         QVERIFY(clip.legacyStabilizePath.isEmpty());
 
-    state.projectFile()->saveProjectJson(QUrl::fromLocalFile(jsonPath));
-    QVERIFY(!readFile(jsonPath).contains("stabilizePath"));
+    QVERIFY(!state.serializeProjectJson().contains("stabilizePath"));
 }
 
 namespace {

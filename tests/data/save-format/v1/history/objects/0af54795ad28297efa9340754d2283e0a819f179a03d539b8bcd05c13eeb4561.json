@@ -1,0 +1,17 @@
+{
+  "$type": "effects",
+  "$version": 1,
+  "clips": {
+    "c-videoEffects": {
+      "effects": [
+        {
+          "name": "",
+          "catalogId": "adjust.contrast",
+          "parameters": {
+            "contrast": 1.5
+          }
+        }
+      ]
+    }
+  }
+}

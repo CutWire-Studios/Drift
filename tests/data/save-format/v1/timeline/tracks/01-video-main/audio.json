@@ -1,0 +1,182 @@
+{
+  "$type": "audio",
+  "$version": 1,
+  "clips": {
+    "c-composite": {
+      "audioEffects": [
+        {
+          "name": "",
+          "catalogId": "audio.gain",
+          "parameters": {
+            "gain": 2
+          }
+        }
+      ],
+      "audioStreamIndex": 1,
+      "pan": 1,
+      "suppressEmbeddedAudio": true,
+      "volume": {
+        "keyframes": [
+          {
+            "timeUs": 0,
+            "value": 0.5
+          }
+        ]
+      }
+    },
+    "c-generator": {
+      "audioEffects": [
+        {
+          "name": "",
+          "catalogId": "audio.gain",
+          "parameters": {
+            "gain": 2
+          }
+        }
+      ],
+      "audioStreamIndex": 1,
+      "pan": 1,
+      "suppressEmbeddedAudio": true,
+      "volume": {
+        "keyframes": [
+          {
+            "timeUs": 0,
+            "value": 0.5
+          }
+        ]
+      }
+    },
+    "c-image": {
+      "audioEffects": [
+        {
+          "name": "",
+          "catalogId": "audio.gain",
+          "parameters": {
+            "gain": 2
+          }
+        }
+      ],
+      "audioStreamIndex": 1,
+      "pan": 1,
+      "suppressEmbeddedAudio": true,
+      "volume": {
+        "keyframes": [
+          {
+            "timeUs": 0,
+            "value": 0.5
+          }
+        ]
+      }
+    },
+    "c-model3d": {
+      "audioEffects": [
+        {
+          "name": "",
+          "catalogId": "audio.gain",
+          "parameters": {
+            "gain": 2
+          }
+        }
+      ],
+      "audioStreamIndex": 1,
+      "pan": 1,
+      "suppressEmbeddedAudio": true,
+      "volume": {
+        "keyframes": [
+          {
+            "timeUs": 0,
+            "value": 0.5
+          }
+        ]
+      }
+    },
+    "c-pdf": {
+      "audioEffects": [
+        {
+          "name": "",
+          "catalogId": "audio.gain",
+          "parameters": {
+            "gain": 2
+          }
+        }
+      ],
+      "audioStreamIndex": 1,
+      "pan": 1,
+      "suppressEmbeddedAudio": true,
+      "volume": {
+        "keyframes": [
+          {
+            "timeUs": 0,
+            "value": 0.5
+          }
+        ]
+      }
+    },
+    "c-procedural": {
+      "audioEffects": [
+        {
+          "name": "",
+          "catalogId": "audio.gain",
+          "parameters": {
+            "gain": 2
+          }
+        }
+      ],
+      "audioStreamIndex": 1,
+      "pan": 1,
+      "suppressEmbeddedAudio": true,
+      "volume": {
+        "keyframes": [
+          {
+            "timeUs": 0,
+            "value": 0.5
+          }
+        ]
+      }
+    },
+    "c-vector": {
+      "audioEffects": [
+        {
+          "name": "",
+          "catalogId": "audio.gain",
+          "parameters": {
+            "gain": 2
+          }
+        }
+      ],
+      "audioStreamIndex": 1,
+      "pan": 1,
+      "suppressEmbeddedAudio": true,
+      "volume": {
+        "keyframes": [
+          {
+            "timeUs": 0,
+            "value": 0.5
+          }
+        ]
+      }
+    },
+    "c-video": {
+      "audioEffects": [
+        {
+          "name": "",
+          "catalogId": "audio.gain",
+          "parameters": {
+            "gain": 2
+          }
+        }
+      ],
+      "audioStreamIndex": 1,
+      "pan": 1,
+      "suppressEmbeddedAudio": true,
+      "volume": {
+        "keyframes": [
+          {
+            "timeUs": 0,
+            "value": 0.5
+          }
+        ]
+      }
+    }
+  }
+}

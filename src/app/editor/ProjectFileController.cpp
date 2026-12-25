@@ -1,11 +1,15 @@
 #include "app/editor/ProjectFileController.h"
 #include "app/editor/ProjectFolderController.h"
+#include "app/editor/BackupStore.h"
+#include "app/editor/RecoveryStore.h"
 #include "app/mcp/McpController.h"
 #include "app/bin/MediaBinController.h"
 #include "app/editor/PreferencesController.h"
 #include "app/editor/sessions/MaskingController.h"
 
 #include "app/editor/AppController.h"
+#include "core/base/ZipArchive.h"
+#include "core/project/parts/SaveParts.h"
 #include "core/project/SaveFileJson.h"
 #include "ui/preview/PreviewController.h"
 
@@ -35,6 +39,7 @@
 #include "engine/render2d/text/SkiaTextPainter.h"
 #endif
 
+#include <QBuffer>
 #include <QCoreApplication>
 #include <QDateTime>
 #include <QDir>
@@ -76,6 +81,7 @@ QString materializeContentUrl(const QUrl &url);
 ProjectFileController::ProjectFileController(AppController *app, QObject *parent)
     : QObject(parent)
     , m_app(app)
+    , m_sessionId(drift::RecoveryStore::newSessionId())
 {
     m_folder = new ProjectFolderController(this, this);
     // The state a fresh controller starts clean in, until the first save, load or new project.
@@ -117,10 +123,17 @@ ProjectFileController::ProjectFileController(AppController *app, QObject *parent
         // A save already writing is let finish; one still waiting its turn is dropped.
         m_queuedSaves.clear();
         m_saveWrite.waitForFinished();
-        if (m_dirty && !recoveryUpToDate())
+        if (m_dirty && !recoveryUpToDate()) {
             writeRecoveryFile(true);
-        else
+        } else {
             m_recoveryWrite.waitForFinished();
+        }
+        // A quit that left nothing to recover leaves no directory either; a kill cannot tidy up, and
+        // the next start does it for it.
+        if (!m_isolatedSession) {
+            m_sessionLock.reset();
+            drift::RecoveryStore(appDataDir()).removeIfEmpty(m_sessionId);
+        }
     });
 }
 
@@ -140,20 +153,12 @@ void ProjectFileController::setAutosaveIntervalSeconds(int seconds)
 }
 
 namespace {
-// The recovery file as JSON text: zstd since the history moved into it, plain JSON before. Empty
-// on any failure.
-[[nodiscard]] Expected<QByteArray> readRecoveryJson(const QString &path)
+// A recovery snapshot or a backup, of any age.
+[[nodiscard]] Expected<drift::parts::LoadedParts> readSnapshot(QByteArray bytes)
 {
-    QFile file(path);
-    if (!file.open(QIODevice::ReadOnly))
-        return std::unexpected(QString());
-    QByteArray data = file.readAll();
-    if (!drift::bundle::isCompressedText(data))
-        return data;
-    QByteArray json;
-    if (const auto decompressed = drift::bundle::decompressText(data, &json); !decompressed)
-        return std::unexpected(decompressed.error());
-    return json;
+    QBuffer buffer(&bytes);
+    buffer.open(QIODevice::ReadOnly);
+    return drift::bundle::readProject(buffer);
 }
 
 // Every string in a project document, without deserializing it. Used to work out what the
@@ -173,6 +178,58 @@ void collectJsonStrings(const QJsonValue &value, QSet<QString> *out)
             collectJsonStrings(it.value(), out);
     }
 }
+
+struct SessionContents
+{
+    QString projectId;
+    drift::RecoveryMeta meta;
+    QSet<QString> strings;
+};
+
+// What the newest readable snapshot of a session names. Its undo states count too: they are the only
+// record of the media only they use.
+std::optional<SessionContents> readSessionContents(const drift::RecoveryStore &store, const QString &id)
+{
+    std::optional<SessionContents> out;
+    store.read(id, [&out](const QByteArray &bytes) {
+        SessionContents contents;
+        QJsonObject recovery;
+        if (drift::zip::looksLikeZip(bytes)) {
+            QByteArray copy = bytes;
+            QBuffer buffer(&copy);
+            buffer.open(QIODevice::ReadOnly);
+            const auto stored = drift::bundle::readStoredParts(buffer);
+            if (!stored || (stored->parts.isEmpty() && stored->mirror.isEmpty()))
+                return false;
+            contents.projectId = stored->manifest.projectId;
+            for (const drift::parts::PartSet &set : {stored->parts, stored->mirror}) {
+                for (auto it = set.cbegin(); it != set.cend(); ++it) {
+                    const QJsonObject part = QJsonDocument::fromJson(it.value()).object();
+                    collectJsonStrings(part, &contents.strings);
+                    if (it.key() == QLatin1String("recovery.json"))
+                        recovery = part;
+                }
+            }
+        } else {
+            QByteArray json = bytes;
+            if (drift::bundle::isCompressedText(bytes) && !drift::bundle::decompressText(bytes, &json))
+                return false;
+            const QJsonObject root = QJsonDocument::fromJson(json).object();
+            if (root.isEmpty())
+                return false;
+            collectJsonStrings(root, &contents.strings);
+            contents.projectId = root.value(QStringLiteral("project")).toObject().value(QStringLiteral("id")).toString();
+            recovery = root.value(QStringLiteral("__recovery")).toObject();
+        }
+        contents.meta.originalPath = recovery.value(QStringLiteral("originalPath")).toString();
+        contents.meta.projectName = recovery.value(QStringLiteral("projectName")).toString();
+        contents.meta.savedAt = recovery.value(QStringLiteral("savedAt")).toString();
+        contents.meta.packagesDir = recovery.value(QStringLiteral("packagesDir")).toString();
+        out = std::move(contents);
+        return true;
+    });
+    return out;
+}
 } // namespace
 
 // Every packaged project ever opened leaves its media unpacked under <AppData>/projects/<projectPathKey(id)>. Drop
@@ -184,7 +241,7 @@ void ProjectFileController::sweepExtractionDirs()
     if (base.isEmpty())
         return;
 
-    // Liveness below comes from this process's recents and the one recovery file, which say
+    // Liveness below comes from this process's recents and the recovery sessions, which say
     // nothing about another Drift running beside it: an unsaved session there, or an isolated
     // one an agent launched (it writes neither), has media under projects/ that only it knows
     // about. With anyone else running, nothing that might be theirs is reclaimed.
@@ -237,17 +294,33 @@ void ProjectFileController::sweepExtractionDirs()
             liveFiles.insert(media.originalPath);
     }
 
-    // The recovery snapshot is the only record of a session that was never saved, and it is a
+    // A recovery snapshot is the only record of a session that was never saved, and it is a
     // project document like any other: its id names an extraction dir that appears in no manifest
     // — freeze frames are written straight into it — and its paths name derived artifacts nothing
-    // else refers to.
-    const QJsonObject recovery = QJsonDocument::fromJson(readRecoveryJson(recoveryFilePath()).value_or(QByteArray())).object();
-    collectJsonStrings(recovery, &liveFiles);
-    // Its procedural packages exist nowhere but in the folder its id names.
-    const QString recoveryId = recovery.value(QStringLiteral("project")).toObject().value(QStringLiteral("id")).toString();
-    if (!recoveryId.isEmpty()) {
-        live.insert(recoveryId);
-        live.insert(drift::projectPathKey(recoveryId));
+    // else refers to. Every session still on disk counts, this process's, a running peer's and a
+    // crashed one's alike, and so does a save that was only made in the pending-saves folder.
+    const drift::RecoveryStore recoveryStore(base);
+    const QList<drift::RecoverySession> sessions = recoveryStore.allSessions();
+    for (const drift::RecoverySession &session : sessions) {
+        if (session.kind == drift::RecoverySession::Kind::PendingSave) {
+            const auto info = drift::bundle::readManifest(session.files.constFirst());
+            if (!info)
+                continue;
+            live.insert(info->projectId);
+            live.insert(drift::projectPathKey(info->projectId));
+            for (const drift::bundle::MediaEntry &media : info->media)
+                liveFiles.insert(media.originalPath);
+            continue;
+        }
+        const auto recovery = readSessionContents(recoveryStore, session.id);
+        if (!recovery)
+            continue;
+        liveFiles.unite(recovery->strings);
+        // Its procedural packages exist nowhere but in the folder its id names.
+        if (!recovery->projectId.isEmpty()) {
+            live.insert(recovery->projectId);
+            live.insert(drift::projectPathKey(recovery->projectId));
+        }
     }
     live.insert(drift::projectPathKey(m_app->m_project.id()));
     for (const drift::MediaAsset &asset : m_app->m_project.assets())
@@ -338,9 +411,20 @@ void ProjectFileController::sweepBrushMattes()
             live.insert(QFileInfo(media.originalPath).absoluteFilePath());
     }
 
+    const drift::RecoveryStore recoveryStore(appDataDir());
     QSet<QString> recoveryStrings;
-    collectJsonStrings(QJsonDocument::fromJson(readRecoveryJson(recoveryFilePath()).value_or(QByteArray())).object(),
-                       &recoveryStrings);
+    const QList<drift::RecoverySession> sessions = recoveryStore.allSessions();
+    for (const drift::RecoverySession &session : sessions) {
+        if (session.kind == drift::RecoverySession::Kind::PendingSave) {
+            if (const auto info = drift::bundle::readManifest(session.files.constFirst())) {
+                for (const drift::bundle::MediaEntry &media : info->media)
+                    recoveryStrings.insert(media.originalPath);
+            }
+            continue;
+        }
+        if (const auto recovery = readSessionContents(recoveryStore, session.id))
+            recoveryStrings.unite(recovery->strings);
+    }
     for (const QString &string : std::as_const(recoveryStrings))
         live.insert(QFileInfo(string).absoluteFilePath());
 
@@ -561,6 +645,7 @@ ProjectFileController::SaveCapture ProjectFileController::captureSave(bool embed
     // them is safe and costs nothing.
     capture.project = std::make_shared<const drift::Project>(m_app->m_project.detachedCopy());
     capture.session = m_app->sessionJson();
+    capture.preserved = m_preserved;
     // Crash recovery keeps history either way (it restores this session); a save only in the
     // "project" history mode.
     if (m_app->persistsUndoHistory())
@@ -618,16 +703,64 @@ drift::json::wire::SessionDoc sessionDocFromJson(const QJsonObject &root)
     return session;
 }
 
+// Runs on any thread: everything it reads is its own copy.
+[[nodiscard]] Expected<QByteArray> buildSnapshotPayload(const drift::Project &project, const QJsonObject &session,
+                                                        const drift::parts::PreservedParts &preserved,
+                                                        const drift::HistoryCapture &history,
+                                                        const drift::RecoveryMeta &meta)
+{
+    drift::SaveParts save;
+    save.session = sessionDocFromJson(session);
+    save.history = drift::historyDocForSave(history);
+    save.recovery = drift::json::wire::RecoveryMeta{
+        .originalPath = meta.originalPath,
+        .projectName = meta.projectName,
+        .savedAt = meta.savedAt,
+        .packagesDir = meta.packagesDir,
+    };
+    drift::bundle::WriteRequest request;
+    drift::parts::WriteOptions options;
+    options.preserved = &preserved;
+    request.parts = drift::parts::writeParts(project, save, options);
+    request.projectId = project.id();
+    request.title = project.name();
+    request.author = project.author();
+    request.description = project.description();
+    request.createdAt = project.createdAt();
+    request.modifiedAt = project.modifiedAt();
+    return drift::bundle::writeDocument(request);
+}
+
+// An exception must not cost the save its completion.
+template <typename Make>
+Expected<drift::bundle::Backup> guardedBackup(const Make &make)
+{
+    try {
+        return make();
+    } catch (const std::exception &e) {
+        return std::unexpected(QString::fromLocal8Bit(e.what()));
+    }
+}
+
+void storeBackup(const QString &appDataDir, const Expected<drift::bundle::Backup> &backup)
+{
+    if (!backup || backup->payload.isEmpty()
+        || !drift::BackupStore(appDataDir).write(drift::projectPathKey(backup->projectId), backup->payload, backup->extension))
+        qWarning("Could not back up the project: %s", qPrintable(backup.error_or(QStringLiteral("cannot write the backup"))));
+}
+
 } // namespace
 
 drift::bundle::WriteRequest ProjectFileController::completeRequest(const SaveCapture &capture)
 {
     drift::bundle::WriteRequest request = capture.request;
-    drift::SaveParts parts;
-    parts.session = sessionDocFromJson(capture.session);
+    drift::SaveParts save;
+    save.session = sessionDocFromJson(capture.session);
     const drift::HistoryDocument historyDocument = drift::historyToJson(capture.history);
-    parts.history = drift::historyDocForSave(capture.history);
-    request.document = drift::writeProjectFile(*capture.project, parts, false);
+    save.history = drift::historyDocForSave(capture.history);
+    drift::parts::WriteOptions options;
+    options.preserved = &capture.preserved;
+    request.parts = drift::parts::writeParts(*capture.project, save, options);
     const QList<drift::HistoryStatePtr> &states = historyDocument.states;
 
     // Derived media (mattes, stabilized renders) that only an older undo state points at still
@@ -654,14 +787,14 @@ drift::bundle::WriteRequest ProjectFileController::completeRequest(const SaveCap
 
 Expected<> ProjectFileController::writeBundle(const QString &path, const SaveCapture &capture,
                                               const drift::bundle::ProgressFn &progress,
-                                              QList<drift::bundle::MediaEntry> *media)
+                                              drift::bundle::WriteRequest *written,
+                                              bool *atomicUnavailable)
 {
     // An exception here used to escape into QtConcurrent and drop the completion, which left the
     // save in flight forever: later saves queued behind it without a word, and waitForSave spun.
     try {
-        const drift::bundle::WriteRequest request = completeRequest(capture);
-        *media = request.media;
-        return drift::bundle::write(path, request, progress);
+        *written = completeRequest(capture);
+        return drift::bundle::write(path, *written, progress, atomicUnavailable);
     } catch (const std::bad_alloc &) {
         return std::unexpected(tr("Not enough memory to save the project"));
     } catch (const std::exception &e) {
@@ -829,8 +962,40 @@ void ProjectFileController::runBundleSave(const QUrl &url, const std::optional<P
             };
         }
         bool historyDropped = false;
-        QList<drift::bundle::MediaEntry> media;
-        Expected<> status = writeBundle(path, *capture, progress, &media);
+        const bool contentUri = AndroidUri::isContentUri(url);
+        drift::bundle::WriteRequest request;
+
+        // The version about to be replaced. The last save from here is in the backups already, and is not
+        // stored twice; this is for one that came from anywhere else.
+        if (!contentUri && QFileInfo(path).isFile())
+            storeBackup(appDataDir(), guardedBackup([&path] { return drift::bundle::backupOf(path); }));
+
+        // A complete, synced copy goes into <AppData>/pending-saves first wherever the file cannot be
+        // replaced atomically: a content:// document is only ever written in place, and so is a
+        // target whose directory refuses QSaveFile's temp file (the documents portal). Writing in
+        // place straight from the bundle writer would leave a truncated file and no other copy.
+        const drift::RecoveryStore store(appDataDir());
+        const QString destination = contentUri ? url.toString(QUrl::FullyEncoded) : path;
+        std::optional<drift::RecoveryStore::PendingTicket> ticket;
+#ifdef Q_OS_ANDROID
+        if (contentUri)
+            ticket = store.beginPendingSave(destination, capture->project->name());
+#endif
+        const auto writeStep = [&](const SaveCapture &cap) -> Expected<> {
+            if (!ticket) {
+                if (contentUri)
+                    return std::unexpected(tr("Couldn’t prepare the project for saving"));
+                bool inPlace = false;
+                Expected<> first = writeBundle(path, cap, progress, &request, &inPlace);
+                if (first || !inPlace)
+                    return first;
+                ticket = store.beginPendingSave(destination, cap.project->name());
+                if (!ticket)
+                    return first;
+            }
+            return writeBundle(ticket->bundlePath, cap, progress, &request);
+        };
+        Expected<> status = writeStep(*capture);
         bool written = status.has_value();
         // A long history can push the document past what a bundle holds (or what memory allows
         // while serializing it). The edit itself still has to reach the disk, so it goes
@@ -840,18 +1005,16 @@ void ProjectFileController::runBundleSave(const QUrl &url, const std::optional<P
                      qPrintable(path), qPrintable(status.error()));
             SaveCapture lean = *capture;
             lean.history = {};
-            status = writeBundle(path, lean, progress, &media);
+            status = writeStep(lean);
             written = status.has_value();
             historyDropped = written;
         }
         bool ok = written;
-        if (ok) {
-            // Reports progress but never returns false. commitWriteTarget opens the
-            // destination WriteOnly|Truncate, so the user's existing project is gone the
-            // moment the copy starts; honouring Cancel here would leave that document
-            // truncated and then delete the staged bundle that was about to replace it.
-            // Cancel therefore only reaches the bundle writer above, which is still working
-            // against the staging file and can be abandoned safely.
+        if (ok && ticket) {
+            // Reports progress but never returns false. Opening the destination truncates it, so the
+            // existing project is gone the moment the copy starts; honouring Cancel here would leave
+            // that document truncated. Cancel therefore only reaches the bundle writer above, which
+            // is still working against its own file and can be abandoned safely.
             std::function<bool(qint64, qint64)> reportOnly;
             if (progress) {
                 reportOnly = [&progress](qint64 done, qint64 total) {
@@ -859,13 +1022,45 @@ void ProjectFileController::runBundleSave(const QUrl &url, const std::optional<P
                     return true;
                 };
             }
-            status = commitWriteTarget(path, url, reportOnly);
-            ok = status.has_value();
+            const auto open = [&](bool forWrite) -> std::unique_ptr<QFile> {
+                if (contentUri)
+                    return forWrite ? AndroidUri::openForWrite(url) : AndroidUri::openForRead(url);
+                auto file = std::make_unique<QFile>(path);
+                if (!file->open(forWrite ? QIODevice::WriteOnly | QIODevice::Truncate : QIODevice::ReadOnly))
+                    return {};
+                return file;
+            };
+            const Expected<drift::RecoveryStore::CopyResult> copied =
+                drift::RecoveryStore::copyVerified(ticket->bundlePath, open, reportOnly);
+            if (!copied) {
+                // The only complete copy: it stays, and is offered at the next launch.
+                status = std::unexpected(copied.error());
+                ok = false;
+            } else {
+                store.removePendingFor(destination);
+                // Some providers cannot be read back at once: the write counts as done, and the copy
+                // stays until a later save of this document or kPendingKeepDays.
+                if (*copied == drift::RecoveryStore::CopyResult::Verified)
+                    store.completePendingSave(ticket->id);
+                else
+                    store.settlePendingSave(ticket->id);
+            }
+        } else if (ok) {
+            store.removePendingFor(destination);
+        } else if (ticket) {
+            // The bundle never got complete: there is nothing worth keeping.
+            store.completePendingSave(ticket->id);
         }
+        ticket.reset();
         // Never deletes the destination document: on the Save-in-place path this URL is
         // the user's existing project, and a failed write is no reason to take it away.
-        if (!ok)
+        if (!ok && !written)
             discardWriteTarget(path, url);
+        if (ok) {
+            // The saved project without history or media, for File > Restore previous version. A backup that
+            // fails is a warning: the save itself is done.
+            storeBackup(appDataDir(), guardedBackup([&request] { return drift::bundle::backupOf(request); }));
+        }
         const QString error = status ? QString() : status.error();
         if (ok)
             qInfo("Saved project to %s in %lld ms (%lld bytes)", qPrintable(path),
@@ -875,7 +1070,7 @@ void ProjectFileController::runBundleSave(const QUrl &url, const std::optional<P
                      qlonglong(timer.elapsed()), qPrintable(error));
         QMetaObject::invokeMethod(
             this,
-            [this, ok, written, error, url, capture, media, adopt, modal, historyDropped]() {
+            [this, ok, written, error, url, capture, media = request.media, adopt, modal, historyDropped]() {
                 m_saveInFlight = false;
                 m_lastSaveOk = ok;
                 m_lastSaveError = ok ? QString() : error;
@@ -933,104 +1128,27 @@ void ProjectFileController::runBundleSave(const QUrl &url, const std::optional<P
     });
 }
 
-void ProjectFileController::saveProjectJson(const QUrl &url)
-{
-    // Not toLocalFile: a content:// URI has no local path, so the write goes through AndroidUri,
-    // which opens the SAF document itself (Qt's engine mangles some document ids).
-    const QString path = AndroidUri::filePath(url);
-    if (path.isEmpty()) {
-        m_app->setLastMessage(tr("That save location isn’t valid"), QStringLiteral("error"));
-        return;
-    }
-
-    std::unique_ptr<QFile> file = AndroidUri::openForWrite(url);
-    if (!file) {
-        m_app->setLastMessage(tr("Couldn’t write %1").arg(QFileInfo(path).fileName()),
-                       QStringLiteral("error"));
-        return;
-    }
-    const QByteArray json = m_app->serializeProjectJson();
-    if (file->write(json) != json.size() || !file->flush()) {
-        m_app->setLastMessage(tr("Couldn’t write %1: %2").arg(QFileInfo(path).fileName(),
-                                                       file->errorString()),
-                       QStringLiteral("error"));
-        return;
-    }
-    m_app->setLastMessage(tr("Project JSON saved"), QStringLiteral("success"));
-}
-
-namespace {
-
-// Qt's content file engine re-encodes some SAF document ids, so content:// paths go through AndroidUri.
-std::unique_ptr<QFile> openProjectFile(const QString &path)
-{
-    const QUrl url(path);
-    if (AndroidUri::isContentUri(url))
-        return AndroidUri::openForRead(url);
-    auto file = std::make_unique<QFile>(path);
-    if (!file->open(QIODevice::ReadOnly))
-        return {};
-    return file;
-}
-
-// saveProjectJson writes a JSON object; a .drift bundle starts with the "DRIFTPRJ" magic.
-// Peeking lets loadProject accept a dropped / CLI / MCP JSON path without relying on the suffix.
-bool fileStartsWithJsonObject(const QString &path)
-{
-    const std::unique_ptr<QFile> file = openProjectFile(path);
-    if (!file)
-        return false;
-    QByteArray head = file->read(64);
-    if (head.startsWith("\xEF\xBB\xBF"))
-        head.remove(0, 3);
-    for (int i = 0; i < head.size(); ++i) {
-        const char c = head.at(i);
-        if (c == ' ' || c == '\t' || c == '\n' || c == '\r')
-            continue;
-        return c == '{';
-    }
-    return false;
-}
-
-// Thread-safe: runs on the load worker.
-[[nodiscard]] Expected<AppController::ParsedProject> readProjectJsonFile(const QString &path)
-{
-    const std::unique_ptr<QFile> file = openProjectFile(path);
-    if (!file)
-        return std::unexpected(QCoreApplication::translate("ProjectFileController", "Couldn’t read %1")
-                                   .arg(QFileInfo(path).fileName()));
-    return AppController::parseProjectJson(file->readAll());
-}
-
-[[nodiscard]] Expected<AppController::ParsedProject> readRecoveryFile(const QString &path)
-{
-    const Expected<QByteArray> json = readRecoveryJson(path);
-    if (!json || json->isEmpty()) {
-        QString error = json ? QString() : json.error();
-        if (error.isEmpty())
-            error = QCoreApplication::translate("ProjectFileController", "Couldn’t read %1")
-                        .arg(QFileInfo(path).fileName());
-        return std::unexpected(error);
-    }
-    return AppController::parseProjectJson(*json);
-}
-
-} // namespace
-
 struct ProjectFileController::LoadResult
 {
-    enum class Kind { Bundle, Json, Recovery, Interchange };
+    enum class Kind { Bundle, Recovery, Interchange };
 
     QString error;
     Kind kind = Kind::Bundle;
     // Empty on failure, with `error` saying why.
     std::optional<AppController::ParsedProject> parsed;
-    // Recovery loads only: the file the snapshot was taken of.
+    // Recovery loads only: the file the snapshot was taken of, the earlier session it came from
+    // (none for a backup) and what to tell the user.
     QString originalPath;
+    QString sessionId;
+    QString note;
     QString projectName;
     // Interchange imports only: items the reader left out.
     int skipped = 0;
-    // Bundle loads only.
+    // Bundle loads only. `recovered`: open it as unsaved work with no path (a pending save), and
+    // `damaged` the embedded media that failed its hash.
+    bool recovered = false;
+    QString recoveredId;
+    QStringList damaged;
     drift::bundle::BundleInfo bundle;
     QHash<QString, QString> remap;
     QString extractDir;
@@ -1063,37 +1181,6 @@ void ProjectFileController::finishProjectLoad(bool ok, const QString &message)
     m_projectLoadPending = false;
     emit projectLoadPendingChanged();
     emit projectLoadFinished(ok, message);
-}
-
-void ProjectFileController::loadProjectJson(const QUrl &url)
-{
-    if (!beginProjectLoad()) {
-        m_app->setLastMessage(tr("Still opening a project — try again in a moment."),
-                       QStringLiteral("warning"));
-        return;
-    }
-
-    const QString path = AndroidUri::filePath(url);
-    if (path.isEmpty()) {
-        const QString message = tr("That project location isn’t valid");
-        m_app->setLastMessage(message, QStringLiteral("error"));
-        finishProjectLoad(false, message);
-        return;
-    }
-
-    // Drop an in-flight bundle extract so it cannot land on top of this document.
-    const int generation = ++m_loadGeneration;
-    (void)QtConcurrent::run([this, url, path, generation]() {
-        auto result = std::make_shared<LoadResult>();
-        result->kind = LoadResult::Kind::Json;
-        if (auto parsed = readProjectJsonFile(path))
-            result->parsed = std::move(*parsed);
-        else
-            result->error = parsed.error();
-        QMetaObject::invokeMethod(
-            this, [this, generation, url, result]() { finishLoad(generation, url, result); },
-            Qt::QueuedConnection);
-    });
 }
 
 void ProjectFileController::packageProject(const QUrl &url)
@@ -1140,8 +1227,8 @@ void ProjectFileController::packageProject(const QUrl &url)
                 Qt::QueuedConnection);
             return true;
         };
-        QList<drift::bundle::MediaEntry> media;
-        Expected<> status = writeBundle(path, *capture, progress, &media);
+        drift::bundle::WriteRequest request;
+        Expected<> status = writeBundle(path, *capture, progress, &request);
         bool ok = status.has_value();
         if (ok) {
             // See saveProject: commitWriteTarget has already truncated the destination by the time
@@ -1160,7 +1247,7 @@ void ProjectFileController::packageProject(const QUrl &url)
         const QString error = status ? QString() : status.error();
         QMetaObject::invokeMethod(
             this,
-            [this, ok, error, url, media, capture]() {
+            [this, ok, error, url, media = request.media, capture]() {
                 m_packaging = false;
                 emit packagingChanged();
                 if (!ok) {
@@ -1340,11 +1427,15 @@ void ProjectFileController::loadProject(const QUrl &url)
     const QString base = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
     // Drop an in-flight bundle extract so it cannot land on top of this document.
     const int generation = ++m_loadGeneration;
+    const bool recovered = std::exchange(m_loadAsRecovered, false);
+    const QString recoveredId = std::exchange(m_loadRecoveredId, QString());
 
     // Staging, reading, unpacking and parsing all run here; only applying the parsed document
     // touches the controllers, and that waits for the GUI thread in finishLoad.
-    (void)QtConcurrent::run([this, url, base, generation]() {
+    (void)QtConcurrent::run([this, url, base, generation, recovered, recoveredId]() {
         auto result = std::make_shared<LoadResult>();
+        result->recovered = recovered;
+        result->recoveredId = recoveredId;
         const auto deliver = [this, url, generation, result]() {
             QMetaObject::invokeMethod(
                 this, [this, generation, url, result]() { finishLoad(generation, url, result); },
@@ -1356,16 +1447,6 @@ void ProjectFileController::loadProject(const QUrl &url)
         const QString path = readTargetPath(url);
         if (path.isEmpty()) {
             result->error = tr("That project location isn’t valid");
-            deliver();
-            return;
-        }
-
-        if (fileStartsWithJsonObject(path)) {
-            result->kind = LoadResult::Kind::Json;
-            if (auto parsed = readProjectJsonFile(path))
-                result->parsed = std::move(*parsed);
-            else
-                result->error = parsed.error();
             deliver();
             return;
         }
@@ -1405,7 +1486,7 @@ void ProjectFileController::loadProject(const QUrl &url)
                 QStringLiteral("projects/%1/media").arg(drift::bundleMediaKey(info->projectId, path)));
             result->packagesDir = QFileInfo(destDir).dir().filePath(
                 QStringLiteral(".procedurals-") + QUuid::createUuid().toString(QUuid::WithoutBraces));
-            if (const auto extracted = drift::bundle::extract(path, destDir, progress, &result->remap, result->packagesDir);
+            if (const auto extracted = drift::bundle::extract(path, destDir, progress, &result->remap, result->packagesDir, &result->damaged);
                 !extracted) {
                 result->error = extracted.error();
                 deliver();
@@ -1414,10 +1495,14 @@ void ProjectFileController::loadProject(const QUrl &url)
             result->extractDir = destDir;
         }
 
-        if (auto parsed = AppController::parseProjectJson(info->document))
-            result->parsed = std::move(*parsed);
+        if (auto loaded = drift::bundle::readProject(path))
+            result->parsed = AppController::parsedFrom(std::move(*loaded));
         else
-            result->error = parsed.error();
+            result->error = loaded.error();
+        // Saving over a file that lost something would make the loss final: it opens as recovered work,
+        // and stays as it is.
+        if (result->parsed && !result->parsed->report.lost.isEmpty())
+            result->recovered = true;
         deliver();
     });
 }
@@ -1463,7 +1548,8 @@ void ProjectFileController::finishLoad(int generation, const QUrl &url,
 
     if (result->kind == LoadResult::Kind::Recovery) {
         result->parsed->fromRecovery = true;
-        QString original = result->originalPath;
+        const bool lossy = !result->parsed->report.lost.isEmpty();
+        QString original = lossy ? QString() : result->originalPath;
         std::optional<ProjectFolderController::Composed> folder;
         if (QFileInfo(original).isDir()) {
             original = QDir::cleanPath(QFileInfo(original).absoluteFilePath());
@@ -1477,21 +1563,22 @@ void ProjectFileController::finishLoad(int generation, const QUrl &url,
             original.clear();
         if (folder)
             m_pendingPackages.folder = original;
-        else if (QFileInfo(m_recoveryPackagesDir).isDir())
+        else if (!result->sessionId.isEmpty() && QFileInfo(m_recoveryPackagesDir).isDir())
             m_pendingPackages.seed = m_recoveryPackagesDir;
         m_app->applyParsedProject(std::move(*result->parsed));
         // Restore the association with the original file (if any) and mark unsaved so
-        // the user is nudged to re-save; keep the recovery file until the next save.
+        // the user is nudged to re-save.
         setCurrentProjectPath(original);
         const bool replaces = folder && m_folder->activateRecovered(original, *folder);
         setDirty(true);
-        m_recoveryAvailable = false;
-        m_recoveryInfo = {};
-        emit recoveryChanged();
+        // What this process had of the document it replaced is stale now; the earlier session this one
+        // came from stays until the restored document is saved or has a snapshot of its own.
+        clearOwnSession();
+        markSessionRestored(result->sessionId);
         m_app->setProjectLayoutChosen(true);
         const QString message = replaces
             ? tr("Recovered unsaved work. The files it replaces in the project folder are in .drift/conflicts.")
-            : tr("Recovered unsaved work");
+            : result->note;
         m_app->setLastMessage(message, QStringLiteral("success"));
         reportMissingFonts({});
         finishProjectLoad(true, message);
@@ -1607,7 +1694,7 @@ void ProjectFileController::finishLoad(int generation, const QUrl &url,
         m_embeddedSources.clear();
         setCurrentProjectPath(QString());
         setDirty(true);
-        deleteRecoveryFile();
+        clearOwnSession();
         m_app->setProjectLayoutChosen(true);
         if (m_app->m_assetLibrary)
             m_app->m_assetLibrary->setProject(&m_app->m_project);
@@ -1621,28 +1708,6 @@ void ProjectFileController::finishLoad(int generation, const QUrl &url,
             message += QLatin1Char(' ') + tr("%n media file(s) could not be found.", nullptr, missing);
         m_app->setLastMessage(message, missing > 0 || result->skipped > 0 ? QStringLiteral("warning")
                                                                            : QStringLiteral("success"));
-        reportMissingFonts({});
-        finishProjectLoad(true, message);
-        return;
-    }
-
-    if (result->kind == LoadResult::Kind::Json) {
-        m_app->applyParsedProject(std::move(*result->parsed));
-        // Referenced media only — a previous packaged project's extraction paths must not hitch a
-        // ride into the next Save.
-        m_embeddedSources.clear();
-        const int relinked = autoRelinkCoLocatedProRes(QString());
-        // Untitled: Save must not write a .drift bundle over this .json, and recents stay .drift.
-        setCurrentProjectPath(QString());
-        setDirty(true);
-        deleteRecoveryFile();
-        m_app->setProjectLayoutChosen(true);
-        const int missing = m_app->m_assetLibrary->missingCount();
-        const QString message = withRelinkNote(
-            missing > 0 ? tr("Project JSON loaded, but %n media file(s) could not be found", nullptr, missing)
-                        : tr("Project JSON loaded"),
-            relinked);
-        m_app->setLastMessage(message, missing > 0 ? QStringLiteral("warning") : QStringLiteral("success"));
         reportMissingFonts({});
         finishProjectLoad(true, message);
         return;
@@ -1680,20 +1745,38 @@ void ProjectFileController::finishLoad(int generation, const QUrl &url,
     // Not the staged path: on Android that lives in the cache the startup sweep clears, and
     // Save-in-place has to write back to the document the user actually opened. projectLocation
     // upgrades the picker's one-shot grant to a persistable read+write one on the way.
-    const QString location = projectLocation(url);
+    // A pending save is the unsaved work of a save that never finished: untitled, so Save asks where.
+    const QString location = result->recovered ? QString() : projectLocation(url);
     const int relinked = autoRelinkCoLocatedProRes(location);
     setCurrentProjectPath(location);
-    addRecentProject(location);
-    deleteRecoveryFile();
+    if (result->recovered) {
+        setDirty(true);
+        clearOwnSession();
+        // Empty for a damaged file, which is not a session.
+        markSessionRestored(result->recoveredId);
+    } else {
+        addRecentProject(location);
+        clearOwnSession();
+    }
     m_app->setProjectLayoutChosen(true);
     const int missing = m_app->m_assetLibrary->missingCount();
     QString message = withRelinkNote(
         missing > 0 ? tr("Project loaded, but %n media file(s) could not be found", nullptr, missing)
                     : tr("Project loaded"),
         relinked);
+    if (!m_loadReport.lost.isEmpty())
+        message = tr("Parts of this project are damaged and were left out. The file is unchanged; saving asks for a new place.");
+    else if (result->recovered)
+        message = tr("Recovered unsaved work");
+    else if (!m_loadReport.repaired.isEmpty())
+        message += QLatin1Char(' ') + tr("The file was damaged and has been read from its second copy. Save the project to repair it.");
+    if (!result->damaged.isEmpty())
+        message += QLatin1Char(' ') + tr("%n embedded media file(s) are damaged and show as offline: %1.", nullptr, int(result->damaged.size()))
+                                          .arg(result->damaged.join(QStringLiteral(", ")));
     if (!m_lastImportedFonts.isEmpty())
         message += QLatin1Char(' ') + tr("Added fonts from the project: %1.").arg(m_lastImportedFonts.join(QStringLiteral(", ")));
-    m_app->setLastMessage(message, missing > 0 ? QStringLiteral("warning") : QStringLiteral("success"));
+    m_app->setLastMessage(message, missing > 0 || !result->damaged.isEmpty() || !m_loadReport.isEmpty() ? QStringLiteral("warning")
+                                                                            : QStringLiteral("success"));
     reportMissingAddons(bundle.addons);
     reportMissingFonts(bundle.addons);
     finishProjectLoad(true, message);
@@ -1945,6 +2028,7 @@ void ProjectFileController::newProject(bool silent)
     emit packagesOpened();
     m_app->m_project.setAuthor(QSettings().value(QStringLiteral("authorName")).toString());
     m_embeddedSources.clear();
+    takeLoadOutcome({}, {});
     if (m_app->m_assetLibrary)
         m_app->m_assetLibrary->setProject(&m_app->m_project, true);
     m_app->m_bin->folderModel()->setProject(&m_app->m_project);
@@ -1963,7 +2047,7 @@ void ProjectFileController::newProject(bool silent)
     m_app->setMediaGridMode(true);
     m_app->m_preferences->setAudioMixerVisible(false);
     setDirty(false);
-    deleteRecoveryFile();
+    clearOwnSession();
     sweepBrushMattes();
     // Always notify — even when already false — so the layout chooser reopens
     // after "Decide later" + New Project.
@@ -2001,6 +2085,7 @@ ProjectFileController::FolderCapture ProjectFileController::captureFolder() cons
     FolderCapture capture;
     capture.project = std::make_shared<const drift::Project>(m_app->m_project.detachedCopy());
     capture.guides = m_app->sessionJson().value(QStringLiteral("guides")).toObject();
+    capture.preserved = m_preserved;
     capture.revision = m_dirtyRevision;
     return capture;
 }
@@ -2013,7 +2098,7 @@ QJsonObject ProjectFileController::currentDocument() const
 void ProjectFileController::markFolderClean(const std::shared_ptr<const drift::Project> &project)
 {
     markClean(project);
-    deleteRecoveryFile();
+    clearOwnSession(true);
 }
 
 void ProjectFileController::loadProjectFolder(const QString &path)
@@ -2038,6 +2123,11 @@ void ProjectFileController::loadProjectFolder(const QString &path)
         }
     } else if (auto result = AppController::parseProjectJson(composed.doc)) {
         parsed = std::move(*result);
+        parsed->preserved = composed.preserved;
+        for (const drift::parts::PreservedPart &part : composed.preserved.parts) {
+            if (part.skipped)
+                parsed->report.newer.append(part.path);
+        }
     } else {
         error = result.error();
     }
@@ -2052,7 +2142,7 @@ void ProjectFileController::loadProjectFolder(const QString &path)
     m_embeddedSources.clear();
     setCurrentProjectPath(root);
     addRecentProject(root);
-    deleteRecoveryFile();
+    clearOwnSession();
     m_app->setProjectLayoutChosen(true);
     m_folder->activate(root, composed);
     // Scripts changed since the files were last written: the open project is ahead of the folder.
@@ -2160,7 +2250,7 @@ void ProjectFileController::adoptFolder(const QString &path, const drift::projdi
     relocatePackages();
     adoptUsedPackages(m_app->m_project);
     markClean(project);
-    deleteRecoveryFile();
+    clearOwnSession(true);
 }
 
 void ProjectFileController::exportBundleCopy(const QUrl &url)
@@ -2174,8 +2264,8 @@ void ProjectFileController::exportBundleCopy(const QUrl &url)
     adoptUsedPackages(m_app->m_project);
     auto capture = std::make_shared<SaveCapture>(captureSave(/*embedSource=*/false));
     (void)QtConcurrent::run([this, path, url, capture]() {
-        QList<drift::bundle::MediaEntry> media;
-        Expected<> status = writeBundle(path, *capture, {}, &media);
+        drift::bundle::WriteRequest request;
+        Expected<> status = writeBundle(path, *capture, {}, &request);
         bool ok = status.has_value();
         if (ok) {
             status = commitWriteTarget(path, url, {});
@@ -2335,7 +2425,7 @@ void ProjectFileController::landWrite(const SaveCapture &capture)
         markClean(written);
     else
         setDirty(false);
-    deleteRecoveryFile();
+    clearOwnSession(true);
 }
 
 void ProjectFileController::markClean(std::shared_ptr<const drift::Project> baseline)
@@ -2480,15 +2570,6 @@ void ProjectFileController::setCurrentProjectPath(const QString &path)
     emit currentProjectPathChanged();
 }
 
-QString ProjectFileController::recoveryFilePath()
-{
-    const QString dir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
-    // One zstd frame of JSON (older builds wrote plain JSON here, and it still reads), not a
-    // bundle: this is an internal crash snapshot written every few seconds and
-    // never opened through the file dialog, so it must not repack the project's media.
-    return dir + QStringLiteral("/recovery/autosave.json");
-}
-
 void ProjectFileController::flushRecoverySnapshot()
 {
     flushSceneGraph();
@@ -2501,119 +2582,72 @@ void ProjectFileController::flushRecoverySnapshot()
 }
 namespace {
 
-// Serializes and writes a recovery file to a temp sibling of `path`. Returns the temp path, or an
-// empty string on failure. Runs on any thread: everything it reads is its own copy.
-QString writeRecoveryTemp(const drift::Project &project, QJsonObject session,
-                          const drift::HistoryCapture &history, const QJsonObject &meta,
-                          const QString &path)
-{
-    drift::SaveParts parts;
-    parts.session = sessionDocFromJson(session);
-    parts.history = drift::historyDocForSave(history);
-    drift::json::wire::RecoveryMeta recovery;
-    recovery.originalPath = meta.value(QStringLiteral("originalPath")).toString();
-    recovery.projectName = meta.value(QStringLiteral("projectName")).toString();
-    recovery.savedAt = meta.value(QStringLiteral("savedAt")).toString();
-    recovery.packagesDir = meta.value(QStringLiteral("packagesDir")).toString();
-    parts.recovery = std::move(recovery);
-
-    // A low level: this runs every few seconds, and the long-range window is what shrinks a
-    // history of near-identical states, not the level.
-    const QByteArray packed = drift::bundle::compressText(drift::writeProjectFile(project, parts, false), 3);
-    if (packed.isEmpty())
-        return {};
-
-    // Write to a temp sibling and rename so a crash mid-write can't corrupt the recovery file
-    // itself.
-    const QString tmpPath = path + QStringLiteral(".tmp");
-    QFile file(tmpPath);
-    if (!file.open(QIODevice::WriteOnly))
-        return {};
-    // A short write or a failed flush (a full disk) is a failed snapshot: a truncated file would
-    // be promoted and recorded as current, and the next snapshot skipped.
-    if (file.write(packed) != packed.size() || !file.flush()) {
-        file.close();
-        QFile::remove(tmpPath);
-        return {};
-    }
-    file.close();
-    if (file.error() != QFileDevice::NoError) {
-        QFile::remove(tmpPath);
-        return {};
-    }
-    return tmpPath;
-}
-
 // A snapshot without the history beats none: a history too large to serialize must not leave
 // the session with no crash recovery at all.
-QString writeRecoverySnapshot(const drift::Project &project, const QJsonObject &session,
-                              const drift::HistoryCapture &history, const QJsonObject &meta,
-                              const QString &path)
+bool writeSessionSnapshot(const drift::RecoveryStore &store, const QString &sessionId,
+                          const drift::Project &project, const QJsonObject &session,
+                          const drift::parts::PreservedParts &preserved,
+                          const drift::HistoryCapture &history, const drift::RecoveryMeta &meta)
 {
-    QString tmpPath;
+    Expected<QByteArray> payload = std::unexpected(QString());
     try {
-        tmpPath = writeRecoveryTemp(project, session, history, meta, path);
+        payload = buildSnapshotPayload(project, session, preserved, history, meta);
     } catch (...) {
     }
-    if (tmpPath.isEmpty() && !history.steps.isEmpty()) {
+    if (!payload && !history.steps.isEmpty()) {
         qWarning("Recovery snapshot with undo history failed; writing it without the history");
-        tmpPath = writeRecoveryTemp(project, session, {}, meta, path);
+        payload = buildSnapshotPayload(project, session, preserved, {}, meta);
     }
-    return tmpPath;
-}
-
-// True once `path` holds the new snapshot: callers record what it holds only then, so a failed
-// write is retried rather than taken as current.
-bool promoteRecoveryTemp(const QString &tmpPath, const QString &path)
-{
-    // Never remove the current file for a temp that is not there to replace it.
-    if (tmpPath.isEmpty() || !QFile::exists(tmpPath))
-        return false;
-    if (QFile::exists(path) && !QFile::remove(path)) {
-        QFile::remove(tmpPath);
-        return false;
-    }
-    if (!QFile::rename(tmpPath, path)) {
-        QFile::remove(tmpPath);
-        return false;
-    }
-    return true;
+    return payload && store.writeSnapshot(sessionId, *payload, meta, QStringLiteral("drift"));
 }
 
 } // namespace
 
+QString ProjectFileController::appDataDir()
+{
+    return QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+}
+
 void ProjectFileController::writeRecoveryFile(bool synchronous)
 {
-    // There is one recovery file per user: an isolated instance writing it would replace
-    // the snapshot of the user's own unsaved work.
+    // An isolated instance writes nothing of its own: an agent's scratch project is not work
+    // anyone would be offered back.
     if (m_isolatedSession)
         return;
-    const QString path = recoveryFilePath();
-    QDir().mkpath(QFileInfo(path).absolutePath());
+    const drift::RecoveryStore store(appDataDir());
+    if (!m_sessionLock) {
+        m_sessionLock = store.claim(m_sessionId);
+        if (!m_sessionLock)
+            qWarning("Could not lock recovery session %s; another instance may offer it", qPrintable(m_sessionId));
+    }
 
-    QJsonObject meta;
-    meta.insert(QStringLiteral("originalPath"), m_currentProjectPath);
-    meta.insert(QStringLiteral("projectName"), m_app->m_project.name());
-    meta.insert(QStringLiteral("savedAt"), QDateTime::currentDateTime().toString(Qt::ISODate));
-    meta.insert(QStringLiteral("packagesDir"), m_packages.root());
+    drift::RecoveryMeta meta;
+    meta.originalPath = m_currentProjectPath;
+    meta.projectName = m_app->m_project.name();
+    meta.savedAt = QDateTime::currentDateTime().toString(Qt::ISODate);
+    meta.packagesDir = m_packages.root();
+    meta.projectId = m_app->m_project.id();
+    meta.pid = QCoreApplication::applicationPid();
     const QJsonObject session = m_app->sessionJson();
+    const QString sessionId = m_sessionId;
 
     if (synchronous) {
         // Waits on the worker only: its continuation needs this thread's event loop.
         m_recoveryWrite.waitForFinished();
         ++m_recoveryGeneration;
-        const QString tmpPath = writeRecoverySnapshot(m_app->m_project, session,
-                                                  drift::captureHistory(m_app->m_undoStack), meta, path);
-        if (promoteRecoveryTemp(tmpPath, path))
+        if (writeSessionSnapshot(store, sessionId, m_app->m_project, session, m_preserved,
+                                 drift::captureHistory(m_app->m_undoStack), meta)) {
             m_recoveryRevision = m_dirtyRevision;
+            discardEarlierSession(m_restoredSessionId);
+        }
         return;
     }
 
     // Serializing a large project took tens of milliseconds on the GUI thread every 15 seconds,
     // playing or not. The snapshot playback already keeps is reused when it is current, so the
     // only GUI-thread cost left is the session fields above.
-    // Also while a finished write's continuation is still queued: both use the same temp path,
-    // so a new write would race its promote or its stale-generation cleanup.
+    // Also while a finished write's continuation is still queued, which may be about to clear
+    // what this one would write.
     if (m_recoveryWrite.isRunning() || m_recoveryPromotePending)
         return;
     std::shared_ptr<const drift::Project> snapshot = m_app->m_playback.projectSnapshot(&m_app->m_project);
@@ -2623,94 +2657,348 @@ void ProjectFileController::writeRecoveryFile(bool synchronous)
     const quint64 generation = m_recoveryGeneration;
     const quint64 revision = m_dirtyRevision;
     m_recoveryPromotePending = true;
-    m_recoveryWrite = QtConcurrent::run([snapshot, session, history, meta, path]() -> QString {
+    m_recoveryWrite = QtConcurrent::run([store, sessionId, snapshot, session, preserved = m_preserved, history, meta]() -> bool {
         // An exception would skip the continuation below and leave the pending flag set, which
         // would stop every later snapshot: report it as a failed write instead.
         try {
-            return writeRecoverySnapshot(*snapshot, session, history, meta, path);
+            return writeSessionSnapshot(store, sessionId, *snapshot, session, preserved, history, meta);
         } catch (...) {
-            return {};
+            return false;
         }
     });
-    m_recoveryWrite.then(this, [this, generation, revision, path](const QString &tmpPath) {
+    m_recoveryWrite.then(this, [this, store, sessionId, generation, revision](bool written) {
         m_recoveryPromotePending = false;
-        // The file was deleted (a save, a new project) while this was being written.
+        // The session was cleared (a save, a new project) while this was being written.
         if (generation != m_recoveryGeneration) {
-            if (!tmpPath.isEmpty())
-                QFile::remove(tmpPath);
+            if (written)
+                store.clearSnapshots(sessionId);
             return;
         }
-        if (promoteRecoveryTemp(tmpPath, path))
-            m_recoveryRevision = revision;
+        if (!written)
+            return;
+        m_recoveryRevision = revision;
+        discardEarlierSession(m_restoredSessionId);
     });
 }
 
-void ProjectFileController::deleteRecoveryFile()
+void ProjectFileController::clearOwnSession(bool documentSaved)
 {
     ++m_recoveryGeneration;
     m_recoveryRevision = std::numeric_limits<quint64>::max();
-    const QString path = recoveryFilePath();
-    if (!m_isolatedSession && QFile::exists(path))
-        QFile::remove(path);
-    if (m_recoveryAvailable) {
-        m_recoveryAvailable = false;
-        m_recoveryInfo = {};
-        emit recoveryChanged();
-    }
+    if (!m_isolatedSession)
+        drift::RecoveryStore(appDataDir()).clearSnapshots(m_sessionId);
+    if (documentSaved)
+        discardEarlierSession(m_restoredSessionId);
+    else
+        m_restoredSessionId.clear();
+}
+
+void ProjectFileController::discardEarlierSession(const QString &sessionId)
+{
+    if (sessionId.isEmpty() || m_isolatedSession)
+        return;
+    drift::RecoveryStore(appDataDir()).remove(sessionId);
+    if (m_restoredSessionId == sessionId)
+        m_restoredSessionId.clear();
+    m_restoredSessions.remove(sessionId);
+    m_sessionPackagesDirs.remove(sessionId);
+    refreshRecoverySessions();
 }
 
 void ProjectFileController::detectRecoveryFile()
 {
+    refreshRecoverySessions();
+}
+
+void ProjectFileController::refreshRecoverySessions()
+{
     if (m_isolatedSession)
         return;
-    const QString path = recoveryFilePath();
-    if (!QFile::exists(path))
-        return;
+    const drift::RecoveryStore store(appDataDir());
+    store.sweepSettledPending();
 
-    const QJsonObject root = QJsonDocument::fromJson(readRecoveryJson(path).value_or(QByteArray())).object();
-    const QJsonObject meta = root.value(QStringLiteral("__recovery")).toObject();
-    m_recoveryInfo = drift::RecoveryInfo{
-        .originalPath = meta.value(QStringLiteral("originalPath")).toString(),
-        .projectName = meta.value(QStringLiteral("projectName")).toString(),
-        .savedAt = meta.value(QStringLiteral("savedAt")).toString(),
-    };
-    m_recoveryPackagesDir = meta.value(QStringLiteral("packagesDir")).toString();
-    m_recoveryAvailable = true;
+    QList<drift::RecoveryInfo> sessions;
+    const QList<drift::RecoverySession> dead = store.deadSessions(m_sessionId);
+    for (const drift::RecoverySession &session : dead) {
+        if (m_restoredSessions.contains(session.id))
+            continue;
+        drift::RecoveryInfo info;
+        info.sessionId = session.id;
+        if (session.kind == drift::RecoverySession::Kind::PendingSave) {
+            // A bundle that cannot even be opened is no use to anyone.
+            if (!drift::bundle::readManifest(session.files.constFirst()))
+                continue;
+            info.projectName = session.meta.projectName;
+            info.savedAt = session.meta.savedAt;
+            info.originalPath = session.destination;
+            sessions.append(info);
+            continue;
+        }
+        // Only a session with a snapshot that can be read is offered: choosing it must not end
+        // in "couldn't read".
+        const auto contents = readSessionContents(store, session.id);
+        if (!contents) {
+            qWarning("Recovery session %s has no readable snapshot", qPrintable(session.id));
+            continue;
+        }
+        const auto either = [](const QString &noted, const QString &inFile) { return noted.isEmpty() ? inFile : noted; };
+        info.originalPath = either(session.meta.originalPath, contents->meta.originalPath);
+        info.projectName = either(session.meta.projectName, contents->meta.projectName);
+        info.savedAt = either(session.meta.savedAt, contents->meta.savedAt);
+        m_sessionPackagesDirs.insert(session.id, either(session.meta.packagesDir, contents->meta.packagesDir));
+        sessions.append(info);
+    }
+
+    const drift::RecoveryInfo newest = sessions.isEmpty() ? drift::RecoveryInfo{} : sessions.constFirst();
+    if (sessions == m_recoverySessions && newest == m_recoveryInfo)
+        return;
+    m_recoverySessions = sessions;
+    m_recoveryInfo = newest;
+    m_recoveryAvailable = !sessions.isEmpty();
     emit recoveryChanged();
 }
 
-void ProjectFileController::restoreAutosave()
+void ProjectFileController::restoreAutosave(const QString &sessionId)
 {
-    const QString path = recoveryFilePath();
-    if (!QFileInfo::exists(path)) {
+    const QString id = sessionId.isEmpty() ? m_recoveryInfo.sessionId : sessionId;
+    drift::RecoveryInfo info;
+    for (const drift::RecoveryInfo &candidate : std::as_const(m_recoverySessions)) {
+        if (candidate.sessionId == id)
+            info = candidate;
+    }
+    if (id.isEmpty() || info.sessionId.isEmpty()) {
         m_app->setLastMessage(tr("No recovery file found"), QStringLiteral("warning"));
         return;
     }
+
+    const QString base = appDataDir();
+    if (id.startsWith(QLatin1String("pending-"))) {
+        const drift::RecoveryStore store(base);
+        QString bundle;
+        const QList<drift::RecoverySession> all = store.allSessions();
+        for (const drift::RecoverySession &session : all) {
+            if (session.id == id)
+                bundle = session.files.constFirst();
+        }
+        if (bundle.isEmpty()) {
+            m_app->setLastMessage(tr("No recovery file found"), QStringLiteral("warning"));
+            return;
+        }
+        m_loadAsRecovered = true;
+        m_loadRecoveredId = id;
+        loadProject(QUrl::fromLocalFile(bundle));
+        return;
+    }
+
+    m_recoveryPackagesDir = m_sessionPackagesDirs.value(id);
+    loadSnapshot(info.originalPath, id, tr("Recovered unsaved work"), [base, id](const auto &accept) {
+        return drift::RecoveryStore(base).read(id, accept);
+    });
+}
+
+void ProjectFileController::loadSnapshot(const QString &originalPath, const QString &sessionId,
+                                         const QString &note, SnapshotReader reader)
+{
     if (!beginProjectLoad()) {
         m_app->setLastMessage(tr("Still opening a project — try again in a moment."),
                        QStringLiteral("warning"));
         return;
     }
 
-    const QString originalPath = m_recoveryInfo.originalPath;
     const int generation = ++m_loadGeneration;
-    (void)QtConcurrent::run([this, path, originalPath, generation]() {
+    (void)QtConcurrent::run([this, originalPath, sessionId, note, reader = std::move(reader), generation]() {
         auto result = std::make_shared<LoadResult>();
         result->kind = LoadResult::Kind::Recovery;
         result->originalPath = originalPath;
-        if (auto parsed = readRecoveryFile(path))
-            result->parsed = std::move(*parsed);
-        else
-            result->error = parsed.error();
+        result->sessionId = sessionId;
+        result->note = note;
+        QString error;
+        // The newest snapshot that is whole, then the older ones: a write cut short must not cost the
+        // session. One with parts missing is better than nothing.
+        std::optional<AppController::ParsedProject> partial;
+        (void)reader([&](const QByteArray &payload) {
+            auto loaded = readSnapshot(payload);
+            if (!loaded) {
+                error = loaded.error();
+                return false;
+            }
+            const bool whole = loaded->report.lost.isEmpty();
+            auto &target = whole ? result->parsed : partial;
+            if (!target)
+                target = AppController::parsedFrom(std::move(*loaded));
+            return whole;
+        });
+        if (!result->parsed)
+            result->parsed = std::move(partial);
+        if (!result->parsed) {
+            result->error = error.isEmpty() ? QCoreApplication::translate("ProjectFileController", "Couldn’t read the recovery file")
+                                            : error;
+        }
         QMetaObject::invokeMethod(
             this, [this, generation, result]() { finishLoad(generation, QUrl(), result); },
             Qt::QueuedConnection);
     });
 }
 
-void ProjectFileController::discardAutosave()
+QList<drift::BackupInfo> ProjectFileController::projectBackups() const
 {
-    // Fresh timeline and clear the autosave snapshot from the previous session.
+    QList<drift::BackupInfo> backups;
+    const QList<drift::BackupEntry> entries =
+        drift::BackupStore(appDataDir()).list(drift::projectPathKey(m_app->m_project.id()));
+    for (const drift::BackupEntry &entry : entries)
+        backups.append({entry.id, entry.time, entry.size});
+    return backups;
+}
+
+void ProjectFileController::restoreBackup(const QString &id)
+{
+    const QString base = appDataDir();
+    const QString key = drift::projectPathKey(m_app->m_project.id());
+    if (!drift::BackupStore(base).read(key, id)) {
+        m_app->setLastMessage(tr("That earlier version is no longer available"), QStringLiteral("warning"));
+        return;
+    }
+    // Untitled, so Save asks where to put it and the file this came from stays as it is.
+    loadSnapshot(QString(), QString(), tr("Restored an earlier version, unsaved"),
+                 [base, key, id](const auto &accept) -> std::optional<QByteArray> {
+                     const auto bytes = drift::BackupStore(base).read(key, id);
+                     if (bytes && accept(*bytes))
+                         return bytes;
+                     return std::nullopt;
+                 });
+}
+
+void ProjectFileController::backupFolderDocument(const std::shared_ptr<const drift::Project> &project)
+{
+    if (m_isolatedSession || !project)
+        return;
+    storeBackup(appDataDir(), guardedBackup([&] {
+        drift::SaveParts save;
+        save.session = sessionDocFromJson(m_app->sessionJson());
+        drift::bundle::WriteRequest request;
+        drift::parts::WriteOptions options;
+        options.preserved = &m_preserved;
+        request.parts = drift::parts::writeParts(*project, save, options);
+        request.projectId = project->id();
+        request.title = project->name();
+        request.author = project->author();
+        request.description = project->description();
+        request.createdAt = project->createdAt();
+        request.modifiedAt = project->modifiedAt();
+        return drift::bundle::backupOf(request);
+    }));
+}
+
+namespace {
+
+// "timeline/tracks/01-video-main/masks.json#<clip id>" entries as text, one line per part.
+QStringList describeParts(const QStringList &entries)
+{
+    static const QHash<QString, const char *> names = {
+        {QStringLiteral("project"), QT_TRANSLATE_NOOP("ProjectFileController", "Project settings")},
+        {QStringLiteral("bin"), QT_TRANSLATE_NOOP("ProjectFileController", "Bin folders")},
+        {QStringLiteral("markers"), QT_TRANSLATE_NOOP("ProjectFileController", "Markers")},
+        {QStringLiteral("guides"), QT_TRANSLATE_NOOP("ProjectFileController", "Guides")},
+        {QStringLiteral("rhythm"), QT_TRANSLATE_NOOP("ProjectFileController", "Beat maps")},
+        {QStringLiteral("session"), QT_TRANSLATE_NOOP("ProjectFileController", "Editor state")},
+        {QStringLiteral("asset"), QT_TRANSLATE_NOOP("ProjectFileController", "Media entry")},
+        {QStringLiteral("transcript"), QT_TRANSLATE_NOOP("ProjectFileController", "Transcript")},
+        {QStringLiteral("sequence"), QT_TRANSLATE_NOOP("ProjectFileController", "Nested timeline")},
+        {QStringLiteral("track"), QT_TRANSLATE_NOOP("ProjectFileController", "Clips")},
+        {QStringLiteral("transform"), QT_TRANSLATE_NOOP("ProjectFileController", "Position and size")},
+        {QStringLiteral("speed"), QT_TRANSLATE_NOOP("ProjectFileController", "Speed")},
+        {QStringLiteral("audio"), QT_TRANSLATE_NOOP("ProjectFileController", "Audio settings")},
+        {QStringLiteral("fades"), QT_TRANSLATE_NOOP("ProjectFileController", "Fades")},
+        {QStringLiteral("text"), QT_TRANSLATE_NOOP("ProjectFileController", "Text")},
+        {QStringLiteral("subtitles"), QT_TRANSLATE_NOOP("ProjectFileController", "Subtitles")},
+        {QStringLiteral("shape"), QT_TRANSLATE_NOOP("ProjectFileController", "Shapes")},
+        {QStringLiteral("effects"), QT_TRANSLATE_NOOP("ProjectFileController", "Effects")},
+        {QStringLiteral("masks"), QT_TRANSLATE_NOOP("ProjectFileController", "Masks")},
+        {QStringLiteral("media3d"), QT_TRANSLATE_NOOP("ProjectFileController", "3D models")},
+        {QStringLiteral("scene3d"), QT_TRANSLATE_NOOP("ProjectFileController", "3D scene settings")},
+        {QStringLiteral("sources"), QT_TRANSLATE_NOOP("ProjectFileController", "Graphic sources")},
+        {QStringLiteral("tracking"), QT_TRANSLATE_NOOP("ProjectFileController", "Tracking")},
+        {QStringLiteral("stabilize"), QT_TRANSLATE_NOOP("ProjectFileController", "Stabilization")},
+        {QStringLiteral("cache"), QT_TRANSLATE_NOOP("ProjectFileController", "Cached previews")},
+        {QStringLiteral("manifest"), QT_TRANSLATE_NOOP("ProjectFileController", "File index")},
+    };
+    QStringList order;
+    QHash<QString, int> clips;
+    for (const QString &entry : entries) {
+        const QString path = entry.section(QLatin1Char('#'), 0, 0);
+        if (!order.contains(path))
+            order.append(path);
+        if (entry.contains(QLatin1Char('#')))
+            ++clips[path];
+    }
+    QStringList lines;
+    for (const QString &path : std::as_const(order)) {
+        QString type = drift::parts::partTypeForPath(path);
+        if (path == QLatin1String("manifest.json"))
+            type = QStringLiteral("manifest");
+        const char *name = names.value(type);
+        QString line = name ? QCoreApplication::translate("ProjectFileController", name) : path;
+        const QString dir = drift::parts::trackDirOf(path);
+        if (!dir.isEmpty()) {
+            // "01-video-main": the number is the stacking order.
+            line = ProjectFileController::tr("%1 on track %2").arg(line, dir.section(QLatin1Char('/'), -1).section(QLatin1Char('-'), 1));
+        } else if (type == QLatin1String("asset") || type == QLatin1String("transcript")) {
+            line = QStringLiteral("%1: %2").arg(line, QFileInfo(path).completeBaseName());
+        }
+        if (const int count = clips.value(path))
+            line = ProjectFileController::tr("%1 (%n clip(s))", nullptr, count).arg(line);
+        lines.append(line);
+    }
+    return lines;
+}
+
+} // namespace
+
+void ProjectFileController::takeLoadOutcome(drift::parts::PreservedParts preserved, const drift::parts::LoadReport &report)
+{
+    m_preserved = std::move(preserved);
+    const drift::ProjectLoadReport next{
+        .lost = describeParts(report.lost),
+        .repaired = describeParts(report.repaired),
+        .newer = describeParts(report.newer),
+    };
+    if (next == m_loadReport)
+        return;
+    m_loadReport = next;
+    emit loadReportChanged();
+}
+
+void ProjectFileController::dismissLoadReport()
+{
+    if (m_loadReport.isEmpty())
+        return;
+    m_loadReport = {};
+    emit loadReportChanged();
+}
+
+void ProjectFileController::markSessionRestored(const QString &sessionId)
+{
+    if (sessionId.isEmpty())
+        return;
+    m_restoredSessionId = sessionId;
+    m_restoredSessions.insert(sessionId);
+    m_recoverySessions.removeIf([&](const drift::RecoveryInfo &info) { return info.sessionId == sessionId; });
+    m_recoveryInfo = m_recoverySessions.isEmpty() ? drift::RecoveryInfo{} : m_recoverySessions.constFirst();
+    m_recoveryAvailable = !m_recoverySessions.isEmpty();
+    emit recoveryChanged();
+}
+
+void ProjectFileController::discardAutosave(const QString &sessionId)
+{
+    const QString id = sessionId.isEmpty() ? m_recoveryInfo.sessionId : sessionId;
+    // Not restoring is the user's answer, so the session is gone for good.
+    m_restoredSessions.remove(id);
+    discardEarlierSession(id);
+    // Work opened from the shell, or anything edited since launch, is not what was being thrown away.
+    if (!m_currentProjectPath.isEmpty() || m_dirty) {
+        m_app->setLastMessage(tr("Discarded unsaved work from the last session"));
+        return;
+    }
     newProject();
     m_app->setLastMessage(tr("Started new session"));
 }
@@ -2723,6 +3011,7 @@ void ProjectFileController::setIsolatedSession(bool isolated)
     if (isolated && m_recoveryAvailable) {
         m_recoveryAvailable = false;
         m_recoveryInfo = {};
+        m_recoverySessions.clear();
         emit recoveryChanged();
     }
 }
@@ -2792,7 +3081,7 @@ void ProjectFileController::discardUnsavedChanges()
     // recovery file the user just chose to throw away. Timeline is left alone —
     // the window is closing (or the caller is about to replace the project).
     setDirty(false);
-    deleteRecoveryFile();
+    clearOwnSession();
 }
 
 #include "moc_ProjectFileController.cpp"

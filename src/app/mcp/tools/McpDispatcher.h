@@ -212,6 +212,9 @@ private:
     QJsonObject opSetBackground(const SetBackgroundArgs &args);
     QJsonObject opSetMetadata(const SetMetadataArgs &args);
     QJsonObject opSaveProject(const SaveProjectArgs &args);
+    QJsonObject opSaveProjectAsFolder(const SaveProjectAsFolderArgs &args);
+    QJsonObject opListProjectBackups(const ProjectNoArgs &args);
+    QJsonObject opRestoreProjectBackup(const RestoreProjectBackupArgs &args);
     QJsonObject opQuitInstance(const QuitInstanceArgs &args);
     QJsonObject opListExportOptions(const ProjectNoArgs &) const;
     QJsonObject opExportVideo(const ExportVideoArgs &args);
@@ -488,6 +491,8 @@ private:
     QJsonObject opProjectFolderGuide(const ProjectNoArgs &);
     QJsonObject opTemplateRender(const TemplateRenderArgs &args);
     QJsonObject opLoadProject(const LoadProjectArgs &args);
+    // Runs `open`, which starts a project load, waits for it and adds what it reported to `reply`.
+    QJsonObject awaitProjectLoad(const std::function<void()> &open, const QJsonObject &reply);
     QJsonObject opNewProject(const NewProjectArgs &args);
     QJsonObject opCloseProject(const ProjectNoArgs &);
     QJsonObject opPackageProject(const PackageProjectArgs &args);

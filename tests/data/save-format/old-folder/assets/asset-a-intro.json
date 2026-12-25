@@ -1,0 +1,8 @@
+{
+  "$schema": "../.drift/schema/asset.schema.json",
+  "id": "asset-a",
+  "kind": "video",
+  "name": "Intro",
+  "path": "media/intro.mp4",
+  "durationUs": 10000000
+}

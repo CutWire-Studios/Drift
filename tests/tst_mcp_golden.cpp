@@ -26,7 +26,9 @@
 #include "app/online/marketplace/MarketInstallRouter.h"
 #include "app/online/marketplace/MarketplaceManifest.h"
 #include "app/online/marketplace/StockInstaller.h"
+#include "app/editor/ProjectFileController.h"
 #include "core/project/Project.h"
+#include "core/project/SaveFileJson.h"
 
 // MCP replies pinned byte for byte. Each golden is the compact JSON of one reply (or one part of
 // one) on a fixed project, in tests/data/mcp-golden/<name>.json. A change to a producer that
@@ -364,11 +366,14 @@ QString GoldenFixture::normalizeAndReload()
     json.replace(kTestData, QStringLiteral("/drift-golden/data"));
 
     const QString path = m_tmp.filePath(QStringLiteral("golden.drift"));
-    QFile file(path);
-    if (!file.open(QIODevice::WriteOnly))
-        return QStringLiteral("cannot write %1").arg(path);
-    file.write(json.toUtf8());
-    file.close();
+    auto normalized = drift::readProjectFile(json.toUtf8());
+    if (!normalized)
+        return normalized.error();
+    *state.project() = std::move(normalized->project);
+    state.projectFile()->saveProject(QUrl::fromLocalFile(path));
+    state.projectFile()->waitForSave();
+    if (!state.projectFile()->lastSaveOk())
+        return state.projectFile()->lastSaveError();
     const QJsonObject loaded = dispatcher.applyOne(QStringLiteral("load_project"), {{QStringLiteral("path"), path}});
     if (!loaded.value(QStringLiteral("ok")).toBool())
         return QStringLiteral("load_project: ") + dump(loaded);

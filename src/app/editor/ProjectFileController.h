@@ -1,12 +1,14 @@
 #pragma once
 
 #include "app/editor/ProjectPackages.h"
+#include "app/editor/RecoveryStore.h"
 #include "core/base/Expected.h"
 #include "core/edit/commands/ProjectCommands.h"
 #include "core/interchange/InterchangeReport.h"
 #include "core/project/GuideSet.h"
 #include "core/project/Project.h"
 #include "core/project/folder/ProjectFolder.h"
+#include "core/project/parts/PartDocument.h"
 #include "engine/project/ProjectBundle.h"
 
 #include <limits>
@@ -30,6 +32,7 @@
 #include <optional>
 
 class QTimer;
+class QLockFile;
 class AppController;
 class ProjectFolderController;
 
@@ -149,14 +152,49 @@ public:
 struct RecoveryInfo
 {
     Q_GADGET
+    Q_PROPERTY(QString sessionId MEMBER sessionId FINAL)
     Q_PROPERTY(QString originalPath MEMBER originalPath FINAL)
     Q_PROPERTY(QString projectName MEMBER projectName FINAL)
     Q_PROPERTY(QString savedAt MEMBER savedAt FINAL)
 public:
+    QString sessionId;
     QString originalPath;
     QString projectName;
     QString savedAt;
     bool operator==(const RecoveryInfo &) const = default;
+};
+
+// One earlier save of the open project, from projectBackups(). `id` goes to restoreBackup().
+struct BackupInfo
+{
+    Q_GADGET
+    Q_PROPERTY(QString id MEMBER id FINAL)
+    Q_PROPERTY(QDateTime savedAt MEMBER savedAt FINAL)
+    Q_PROPERTY(qlonglong size MEMBER size FINAL)
+public:
+    QString id;
+    QDateTime savedAt;
+    qlonglong size = 0;
+    bool operator==(const BackupInfo &) const = default;
+};
+
+// What the last load could not take as it was, as text for the user. Empty for a sound file.
+struct ProjectLoadReport
+{
+    Q_GADGET
+    // Damaged in both copies: left out of the open project.
+    Q_PROPERTY(QStringList lost MEMBER lost FINAL)
+    // Damaged, and read from the second copy in the file.
+    Q_PROPERTY(QStringList repaired MEMBER repaired FINAL)
+    // Of a newer Drift: not shown, and kept by the next save.
+    Q_PROPERTY(QStringList newer MEMBER newer FINAL)
+    Q_PROPERTY(bool empty READ isEmpty FINAL)
+public:
+    QStringList lost;
+    QStringList repaired;
+    QStringList newer;
+    bool isEmpty() const { return lost.isEmpty() && repaired.isEmpty() && newer.isEmpty(); }
+    bool operator==(const ProjectLoadReport &) const = default;
 };
 
 } // namespace drift
@@ -178,7 +216,7 @@ class ProjectFileController : public QObject
     Q_PROPERTY(double packageProgress READ packageProgress NOTIFY packageProgressChanged FINAL)
     Q_PROPERTY(bool collectingMedia READ collectingMedia NOTIFY collectingMediaChanged FINAL)
     Q_PROPERTY(double collectMediaProgress READ collectMediaProgress NOTIFY collectMediaProgressChanged FINAL)
-    // True from the moment loadProject()/loadProjectJson()/restoreAutosave() is called — by the header,
+    // True from the moment loadProject()/restoreAutosave() is called — by the header,
     // the start screen, an external open, or a startup restore — until projectLoadFinished
     // fires. Tracked here rather than by each QML call site so a load kicked off from C++
     // (consumeStartupProject, restoreLastSessionIfEnabled) is just as visible as one QML
@@ -189,7 +227,11 @@ class ProjectFileController : public QObject
     Q_PROPERTY(bool hasUnsavedChanges READ hasUnsavedChanges NOTIFY dirtyChanged FINAL)
     Q_PROPERTY(QString currentProjectPath READ currentProjectPath NOTIFY currentProjectPathChanged FINAL)
     Q_PROPERTY(bool recoveryAvailable READ recoveryAvailable NOTIFY recoveryChanged FINAL)
+    // The newest earlier session that can still be read.
     Q_PROPERTY(drift::RecoveryInfo recoveryInfo READ recoveryInfo NOTIFY recoveryChanged FINAL)
+    // Every earlier session that can be read, newest first. Sessions of running instances are not here.
+    Q_PROPERTY(QList<drift::RecoveryInfo> recoverySessions READ recoverySessions NOTIFY recoveryChanged FINAL)
+    Q_PROPERTY(drift::ProjectLoadReport loadReport READ loadReport NOTIFY loadReportChanged FINAL)
     Q_PROPERTY(QList<drift::RecentProject> recentProjects READ recentProjects NOTIFY recentProjectsChanged FINAL)
     // An instance an agent launched next to the user's editor (--isolated-session). It must
     // not restore or prompt for the user's last session, and must leave the per-user state
@@ -247,6 +289,22 @@ public:
     QString currentProjectPath() const { return m_currentProjectPath; }
     bool recoveryAvailable() const { return m_recoveryAvailable; }
     drift::RecoveryInfo recoveryInfo() const { return m_recoveryInfo; }
+    QList<drift::RecoveryInfo> recoverySessions() const { return m_recoverySessions; }
+    // This process's own session in <AppData>/recovery.
+    QString recoverySessionId() const { return m_sessionId; }
+    // The earlier saves of the open project, newest first.
+    Q_INVOKABLE QList<drift::BackupInfo> projectBackups() const;
+    // A project folder's backup, written when it is saved with Ctrl+S.
+    void backupFolderDocument(const std::shared_ptr<const drift::Project> &project);
+    // Opens one as unsaved work with no path, so Save asks where to.
+    Q_INVOKABLE void restoreBackup(const QString &id);
+    drift::ProjectLoadReport loadReport() const { return m_loadReport; }
+    Q_INVOKABLE void dismissLoadReport();
+    // Parts of the open project's file that a newer Drift wrote. Every write of the project takes them along.
+    const drift::parts::PreservedParts &preservedParts() const { return m_preserved; }
+    void setPreservedParts(drift::parts::PreservedParts preserved) { m_preserved = std::move(preserved); }
+    // Called by AppController as a load replaces the document.
+    void takeLoadOutcome(drift::parts::PreservedParts preserved, const drift::parts::LoadReport &report);
     QList<drift::RecentProject> recentProjects() const;
 
     ProjectFolderController *folder() const { return m_folder; }
@@ -256,6 +314,7 @@ public:
     {
         std::shared_ptr<const drift::Project> project;
         QJsonObject guides;
+        drift::parts::PreservedParts preserved;
         quint64 revision = 0;
     };
     // Called by the folder controller; they reach AppController, which only this class may touch.
@@ -294,14 +353,6 @@ public:
     bool lastSaveOk() const { return m_lastSaveOk; }
     QString lastSaveError() const { return m_lastSaveError; }
     bool lastSaveDroppedHistory() const { return m_lastSaveDroppedHistory; }
-    // Export-only: the raw document JSON, no container and no media. Leaves the open project's
-    // path, dirty flag and recents alone — the .drift stays the project of record.
-    Q_INVOKABLE void saveProjectJson(const QUrl &url);
-    // Inverse of saveProjectJson. Replaces the open timeline from that document; media stays as
-    // referenced paths. Does not become the project of record (no recents, empty path, dirty) so
-    // Save cannot overwrite the .json with a .drift bundle. loadProject routes here when the file
-    // is JSON, so a dropped / CLI / MCP path works without a second entry point.
-    Q_INVOKABLE void loadProjectJson(const QUrl &url);
     // Opens an already-parsed interchange import (see InterchangeController) as a new untitled, dirty
     // project through the same worker -> finishLoad path as loadProject. False if a load is pending.
     bool loadInterchangeProject(const drift::Project &project, const drift::interchange::InterchangeReport &report);
@@ -321,8 +372,12 @@ public:
     Q_INVOKABLE void clearRecentProjects();
     // Removes one path from the recents list without deleting the file on disk.
     Q_INVOKABLE void removeRecentProject(const QString &path);
-    Q_INVOKABLE void restoreAutosave();
-    Q_INVOKABLE void discardAutosave();
+    // An empty id is the newest session. Restoring leaves the session's files until the restored
+    // document is saved or snapshotted into this process's own session.
+    Q_INVOKABLE void restoreAutosave(const QString &sessionId = {});
+    // Throws the session away. Starts a new project only when none is open: work the user opened
+    // after launch is not theirs to lose here.
+    Q_INVOKABLE void discardAutosave(const QString &sessionId = {});
     // Clears dirty + recovery without mutating the timeline. Used when the user
     // chooses Don't Save before quitting so the next launch does not offer restore.
     Q_INVOKABLE void discardUnsavedChanges();
@@ -417,7 +472,7 @@ signals:
     // family / clips (names of the clips that use it), for MissingFontsDialog. Not blocking: the
     // project renders with a fallback face meanwhile.
     void missingFonts(const QVariantList &fonts);
-    // Terminal result of loadProject()/loadProjectJson()/restoreAutosave(): exactly one per call that
+    // Terminal result of loadProject()/restoreAutosave(): exactly one per call that
     // reaches a load generation still current when it finishes. A bundle with embedded
     // media raises the "Unpacking project media…" lastMessage first and this only once
     // extraction and apply are done — QML waiting to know whether an open landed (e.g.
@@ -430,6 +485,7 @@ signals:
     void dirtyChanged();
     void currentProjectPathChanged();
     void recoveryChanged();
+    void loadReportChanged();
     void recentProjectsChanged();
     // File actions from the shortcut layer — QML owns dialogs and unsaved prompts.
     void newProjectRequested();
@@ -441,7 +497,7 @@ signals:
     void startScreenRequested(bool visible);
 
 private:
-    // Bracket every loadProject()/loadProjectJson()/restoreAutosave() call, sync or async, success or
+    // Bracket every loadProject()/restoreAutosave() call, sync or async, success or
     // failure, so projectLoadPending is accurate regardless of what triggered the load.
     // beginProjectLoad() returns false (and acquires nothing) when a load already owns
     // the flag — the caller must bail out without touching m_projectLoadPending itself,
@@ -460,10 +516,11 @@ private:
     // all happen off the GUI thread.
     struct SaveCapture
     {
-        // Metadata, addons and media of the current project; `document` is filled by the worker.
+        // Metadata, addons and media of the current project; `parts` is filled by the worker.
         drift::bundle::WriteRequest request;
         std::shared_ptr<const drift::Project> project;
         QJsonObject session;
+        drift::parts::PreservedParts preserved;
         drift::HistoryCapture history;
         bool embedSource = false;
         quint64 dirtyRevision = 0;
@@ -475,12 +532,14 @@ private:
     // bundle; otherwise each keeps whatever mode it had, tracked in m_embeddedSources. GUI thread
     // only.
     SaveCapture captureSave(bool embedSource) const;
-    // Worker side of captureSave: the request with its document and history media filled in.
+    // Worker side of captureSave: the request with its parts and history media filled in.
     static drift::bundle::WriteRequest completeRequest(const SaveCapture &capture);
-    // completeRequest + bundle::write on a worker, with any exception turned into an error.
+    // completeRequest + bundle::write on a worker, with any exception turned into an error. `written` gets
+    // the request that was written.
     [[nodiscard]] static Expected<> writeBundle(const QString &path, const SaveCapture &capture,
                                                 const drift::bundle::ProgressFn &progress,
-                                                QList<drift::bundle::MediaEntry> *media);
+                                                drift::bundle::WriteRequest *written,
+                                                bool *atomicUnavailable = nullptr);
     // Who the document becomes when a Save As write succeeds. A fresh id keeps the copy from
     // sharing the original's extraction and derived-media directory, both of which are keyed on it.
     struct ProjectIdentity {
@@ -501,8 +560,21 @@ private:
     void queueSaveThumbnail(const QString &location);
     // Off the GUI thread unless `synchronous` (quitting), which waits out any write in flight.
     void writeRecoveryFile(bool synchronous = false);
-    void deleteRecoveryFile();
-    static QString recoveryFilePath();
+    // Removes what this process's own session holds. Never touches an earlier session, except that
+    // `documentSaved` (the open document is now in its file) also removes the one it was restored from.
+    void clearOwnSession(bool documentSaved = false);
+    // An explicit discard, or the restored document having been saved.
+    void discardEarlierSession(const QString &sessionId);
+    static QString appDataDir();
+    // Rebuilds the list of earlier sessions offered; what was restored in this process is left out.
+    void refreshRecoverySessions();
+    // Takes the session out of the offered list; its files stay until the document is saved.
+    void markSessionRestored(const QString &sessionId);
+    using SnapshotReader =
+        std::function<std::optional<QByteArray>(const std::function<bool(const QByteArray &)> &)>;
+    // Opens a snapshot payload as unsaved work. `sessionId` ties it to the earlier session it came from.
+    void loadSnapshot(const QString &originalPath, const QString &sessionId, const QString &note,
+                      SnapshotReader reader);
 
     // The edits of an open 3D scene graph that are not in its package yet.
     void flushSceneGraph();
@@ -583,12 +655,28 @@ private:
     bool m_lastSaveDroppedHistory = false;
     QList<QueuedSave> m_queuedSaves;
     QTimer *m_autosaveTimer = nullptr;
-    // The recovery write running on a worker, and a counter that deleteRecoveryFile() bumps so a
-    // write that finishes after the file was meant to be gone does not bring it back.
-    QFuture<QString> m_recoveryWrite;
+    // The recovery write running on a worker, and a counter that clearOwnSession() bumps so a
+    // write that finishes after the session was meant to be gone does not bring it back.
+    QFuture<bool> m_recoveryWrite;
     quint64 m_recoveryGeneration = 0;
+    // This process's session under <AppData>/recovery, and the lock that says it is alive.
+    QString m_sessionId;
+    std::unique_ptr<QLockFile> m_sessionLock;
+    // The earlier session the open document was restored from. Its files go once this document is
+    // saved or has a snapshot of its own.
+    QString m_restoredSessionId;
+    // Every earlier session restored by this process: left out of the offered list, since they stay on
+    // disk until the document is saved.
+    QSet<QString> m_restoredSessions;
+    QHash<QString, QString> m_sessionPackagesDirs;
+    drift::parts::PreservedParts m_preserved;
+    drift::ProjectLoadReport m_loadReport;
     bool m_recoveryAvailable = false;
     drift::RecoveryInfo m_recoveryInfo;
+    QList<drift::RecoveryInfo> m_recoverySessions;
+    // Set for the next bundle load: open it as unsaved work with no path.
+    bool m_loadAsRecovered = false;
+    QString m_loadRecoveredId;
     QUrl m_pendingStartupProject;
     QUrl m_lastExternalProject;
     bool m_uiReady = false;

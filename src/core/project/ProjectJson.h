@@ -522,6 +522,15 @@ struct glz::meta<drift::Clip>
         "timelineDurationUs", &T::timelineDuration,
         "timelineStartUs", &T::timelineStart,
         "type", &T::type,
+        // Placeholder clips only. The save parts write its content instead of it (PartDocument.cpp).
+        "unsupported", glz::custom<[](T &self, const drift::json::Generic &in, glz::context &ctx) {
+                        drift::json::readJsonObject(self.unsupported, in, ctx);
+                    },
+                    [](const T &self) -> std::optional<drift::json::Generic> {
+                        if (self.unsupported.isEmpty())
+                            return std::nullopt;
+                        return drift::json::toGeneric(self.unsupported);
+                    }>,
         "vector", glz::custom<[](T &self, const drift::json::Generic &in, glz::context &ctx) {
                         drift::json::readNested(self.vector, in, ctx, "unreadable vector source", false);
                     },

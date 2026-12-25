@@ -1,0 +1,38 @@
+{
+  "$type": "cache",
+  "$version": 1,
+  "clips": {
+    "c-composite": {
+      "filmstripPath": "/cache/strip.png",
+      "thumbnailPath": "/cache/thumb.png"
+    },
+    "c-generator": {
+      "filmstripPath": "/cache/strip.png",
+      "thumbnailPath": "/cache/thumb.png"
+    },
+    "c-image": {
+      "filmstripPath": "/cache/strip.png",
+      "thumbnailPath": "/cache/thumb.png"
+    },
+    "c-model3d": {
+      "filmstripPath": "/cache/strip.png",
+      "thumbnailPath": "/cache/thumb.png"
+    },
+    "c-pdf": {
+      "filmstripPath": "/cache/strip.png",
+      "thumbnailPath": "/cache/thumb.png"
+    },
+    "c-procedural": {
+      "filmstripPath": "/cache/strip.png",
+      "thumbnailPath": "/cache/thumb.png"
+    },
+    "c-vector": {
+      "filmstripPath": "/cache/strip.png",
+      "thumbnailPath": "/cache/thumb.png"
+    },
+    "c-video": {
+      "filmstripPath": "/cache/strip.png",
+      "thumbnailPath": "/cache/thumb.png"
+    }
+  }
+}

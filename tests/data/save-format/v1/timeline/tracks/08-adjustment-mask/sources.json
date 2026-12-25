@@ -1,0 +1,9 @@
+{
+  "$type": "sources",
+  "$version": 1,
+  "clips": {
+    "c-mask": {
+      "emoji": "1f600"
+    }
+  }
+}

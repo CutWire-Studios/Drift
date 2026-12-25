@@ -19,6 +19,7 @@
 #include "engine/project/ProjectDependencies.h"
 #include "engine/encode/export/Exporter.h"
 #include "engine/packages/assets/EmojiCatalog.h"
+#include "core/project/parts/SaveParts.h"
 #include "core/project/SaveFileJson.h"
 // Engine-internal by its own header comment, and included here only for releaseCaches(): the GPU
 // caches have no other owner outside src/engine to ask. A one-line forwarder on GpuCompositor
@@ -181,21 +182,35 @@ Expected<> AppController::applyProjectJson(const QByteArray &data)
     Expected<ParsedProject> parsed = parseProjectJson(data);
     if (!parsed)
         return std::unexpected(parsed.error());
+    // An earlier state of the open document: what its file holds of a newer Drift is still in the file.
+    parsed->preserved = m_projectFile->preservedParts();
     applyParsedProject(std::move(*parsed));
     return {};
 }
 
 Expected<AppController::ParsedProject> AppController::parseProjectJson(const QByteArray &data)
 {
-    const auto loaded = drift::readProjectFile(data);
+    auto loaded = drift::readProjectFile(data);
     if (!loaded)
         return std::unexpected(loaded.error());
+    drift::parts::LoadedParts parts;
+    parts.project = std::move(loaded->project);
+    parts.session = std::move(loaded->session);
+    parts.history = std::move(loaded->history);
+    parts.recovery = std::move(loaded->recovery);
+    return parsedFrom(std::move(parts));
+}
+
+AppController::ParsedProject AppController::parsedFrom(drift::parts::LoadedParts loaded)
+{
     ParsedProject parsed;
-    parsed.project = std::move(loaded->project);
-    parsed.history = std::move(loaded->history);
-    if (loaded->session || loaded->recovery) {
+    parsed.project = std::move(loaded.project);
+    parsed.history = std::move(loaded.history);
+    parsed.report = std::move(loaded.report);
+    parsed.preserved = std::move(loaded.preserved);
+    if (loaded.session || loaded.recovery) {
         ParsedSession session;
-        if (const auto &doc = loaded->session) {
+        if (const auto &doc = loaded.session) {
             session.snapEnabled = doc->snapEnabled;
             session.rippleEnabled = doc->rippleEnabled;
             session.allowClipOverlap = doc->allowClipOverlap;
@@ -217,7 +232,7 @@ Expected<AppController::ParsedProject> AppController::parseProjectJson(const QBy
         }
         parsed.session = std::move(session);
     }
-    if (loaded->recovery)
+    if (loaded.recovery)
         parsed.fromRecovery = true;
     return parsed;
 }
@@ -233,6 +248,7 @@ void AppController::applyParsedProject(ParsedProject parsed)
 
     resetSessionState();
     m_projectFile->openPackages(parsed.project);
+    m_projectFile->takeLoadOutcome(std::move(parsed.preserved), parsed.report);
     m_project = std::move(parsed.project);
 
     // Stickers moved out of the QRC and into an addon, so projects saved before that store paths

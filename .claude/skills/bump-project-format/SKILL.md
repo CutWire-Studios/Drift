@@ -1,30 +1,35 @@
 ---
 name: bump-project-format
-description: Change the saved project format, with a version bump, a load-time migration and tests
+description: Change the saved project format, with a part version bump, a migration and tests
 argument-hint: <what changes in the saved data>
 ---
 Change the project format for: $ARGUMENTS
 
-Bump the format only when old files would load wrong without a migration. A new optional key
-that defaults correctly when it's missing needs no bump. Say which case this is before you start.
+A project is saved as parts, each type with its own version (`docs/save-format.md`,
+`src/core/project/parts/`). Bump the type of the part that changes. Never bump
+`Project::kCurrentVersion`: it is frozen, for old files only.
 
-1. Coordinate: only one branch at a time may take a format number. Check `kCurrentVersion` on
-   `main` and on any open PR branches that touch `src/core/project/Project.h`, and take the next
-   free number.
-2. Bump `Project::kCurrentVersion` in `src/core/project/Project.h`. `Project::toJson` writes it,
-   and `Project::fromJson` refuses files with a higher number.
-3. Write the data in `toJson` and read it in `fromJson` (`src/core/project/Project.cpp`, or the
-   clip/track serializers under `src/core/project/`). Keep the reader tolerant of a missing key.
-4. Add the migration in `fromJson`, next to the existing `if (version < N) { ... }` blocks, as a
-   named function (for example `migrateClipLayoutTo31`). It converts old data in memory. The file
-   on disk is only rewritten when the user saves. Don't add compatibility shims elsewhere.
-5. Project folders (`src/core/project/folder/`): if the new data is a clip key, check whether
-   `ProjectFormat.h` `sidecarGroups()` and `ProjectSchema.cpp` need it, so folder projects round-trip.
-6. Tests in `tests/tst_core.cpp`:
-   - update the pinned `QCOMPARE(drift::Project::kCurrentVersion, <N>)`
-   - add a test that loads a version-(N-1) JSON and checks the migrated values (see
-     `model3dPoseMigratesToTransform`)
-   - add a save/load round-trip test for the new data
-   Run `/build`, then `/test` with filter `Core|ProjectFolder|EditorState`.
+Any change to what is written needs a bump, a new optional key too: a reader of the same version is
+strict, so without one an older Drift would call the part damaged.
+
+1. Find the part type: the feature of a clip key is in `clipFeatures()` in
+   `src/core/project/parts/PartTypes.cpp`; track, asset, project and the others have their own type.
+   For a new clip key, add the member to `Clip`, to its Glaze meta in
+   `src/core/project/ProjectJson.h`, and to one feature (or a new feature, whose version is 1).
+   Say which type and version you take. Only one branch at a time may bump a type: check `main` and
+   open PR branches that touch `PartTypes.cpp`.
+2. In `buildTable()` set the type's `version` to N, and append the step from N-1 to `migrations`, as a
+   named function on that part's JSON. It gets the whole part, for a feature
+   `{"clips": {"<id>": {...}}}`. A new key that defaults correctly needs an empty step.
+3. Decide `minReader`: leave it when an older Drift that skips what is new still shows something
+   sensible; then the older Drift opens the part. Otherwise set it to N; then it skips a feature, and
+   refuses the project for `project`, `track` and `sequence`.
+4. Never change an existing migration step, the frozen fixtures, or the importer for formats up to 57.
+5. Folders use the same code. Describe a new key in `src/core/project/folder/ProjectSchema.cpp`.
+6. Tests in `tests/tst_saveparts.cpp`:
+   - add the part as version N-1 wrote it to `tests/data/save-format/`, taken from a file saved
+     before your change, and test that it loads with the migrated values
+   - round-trip the new data
+   Run `/build`, then `/test` with filter `SaveParts|Core|ProjectFolder|EditorState`.
 7. If MCP ops expose the data, keep their schemas stable (see `/add-mcp-tool`). Say in the PR
-   (or commit subject) which format number the change takes.
+   (or commit subject) which part type and version the change takes.

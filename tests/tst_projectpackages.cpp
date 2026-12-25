@@ -1,7 +1,10 @@
+#include "LegacyBundle.h"
+#include "core/project/parts/SaveParts.h"
 #include "app/bin/AssetLibrary.h"
 #include "app/editor/AppController.h"
 #include "app/editor/ProjectFileController.h"
 #include "app/editor/ProjectFolderController.h"
+#include "app/editor/RecoveryStore.h"
 #include "app/farm/RenderQueue.h"
 #include "app/farm/RenderTask.h"
 #include "app/procedural/ProceduralAuthoringService.h"
@@ -362,11 +365,8 @@ void TestProjectPackages::openingAnOlderProjectCopiesLibraryPackages()
     QJsonObject json = project.toJson();
     json.insert(QStringLiteral("version"), 55);
 
-    drift::bundle::WriteRequest request;
-    request.projectId = project.id();
-    request.document = QJsonDocument(json).toJson(QJsonDocument::Compact);
     const QString path = m_tmp.filePath(QStringLiteral("v55.drift"));
-    QVERIFY(drift::bundle::write(path, request, {}).has_value());
+    QVERIFY(writeFile(path, legacyBundle(json)));
 
     AssetLibrary assets;
     AppController app(&assets);
@@ -552,7 +552,7 @@ void TestProjectPackages::crashRecoveryKeepsPackages()
         QVERIFY(app.projectFile()->packagesUnsaved());
         root = app.projectFile()->packagesRoot();
         app.projectFile()->flushRecoverySnapshot();
-        QTRY_VERIFY(QFileInfo::exists(m_appData + QStringLiteral("/recovery/autosave.json")));
+        QTRY_VERIFY(!drift::RecoveryStore(m_appData).allSessions().isEmpty());
     }
     // An abandoned project's folder, which the startup sweep does take.
     const QString stale = m_appData + QStringLiteral("/projects/0123456789/media/procedurals/box");
@@ -712,7 +712,7 @@ void TestProjectPackages::refusesUnsafePackages()
     const QString tool = m_tmp.filePath(QStringLiteral("tool.sh"));
     QVERIFY(writeFile(tool, "#!/bin/sh\n"));
     drift::bundle::WriteRequest request;
-    request.document = QJsonDocument(drift::Project().toJson()).toJson(QJsonDocument::Compact);
+    request.parts = drift::parts::writeParts(drift::Project(), {});
     drift::bundle::MediaEntry entry;
     entry.originalPath = tool;
     entry.fileName = QStringLiteral("procedurals/box/tool.sh");

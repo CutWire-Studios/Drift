@@ -81,6 +81,7 @@ AppWindow {
     function openProjectProperties(): void {}
     function openRestore(track: int, clip: int): void {}
     function openRestoreAsset(assetId: string): void {}
+    function openRestoreVersion(): void {}
     function openSegmentation(track: int, clip: int, startSeconds: real, durationSeconds: real): void {}
     function openSettings(pageId: var): void {}
     function openSpeedCurve(track: int, clip: int): void {}

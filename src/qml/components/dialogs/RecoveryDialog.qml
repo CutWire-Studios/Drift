@@ -1,16 +1,18 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls.Basic
 import Drift
 
-// Shown on every launch while an autosave snapshot from the previous session
-// exists (typically a crash — a confirmed close clears the snapshot). Restore
-// reloads it; New session starts fresh and clears the snapshot.
+// Shown while an autosave snapshot from an earlier session exists (typically a
+// crash — a confirmed close clears the snapshot). Restore reloads it; New session
+// throws it away, and starts a fresh project only when none is open. With several
+// sessions the list picks which one both buttons act on.
 ThemedDialog {
     id: root
 
     title: qsTr("Unsaved work from last session")
     acceptText: qsTr("Restore")
-    rejectText: qsTr("New session")
+    rejectText: root.sessions.length > 1 ? qsTr("Discard") : qsTr("New session")
     rejectVariant: "secondary"
     preferredWidth: 440
     // Deliberately not dismissable by clicking away — the choice matters — but
@@ -19,10 +21,24 @@ ThemedDialog {
     // leaving this startup-blocking modal mouse-only.
     closePolicy: Popup.NoAutoClose
 
-    readonly property recoveryInfo info: EditorState.projectFile.recoveryInfo
+    // recoveryInfo values; a preview fixture sets plain objects with the same fields.
+    property var sessions: EditorState.projectFile.recoverySessions
+    // Restoring replaces the open project, so the window confirms unsaved work first. A signal
+    // rather than a call: the dialog may be unloaded before the confirmation is answered.
+    signal restoreRequested(string sessionId)
+    property string selectedId: ""
+    readonly property var chosen: {
+        for (let i = 0; i < sessions.length; ++i) {
+            if (sessions[i].sessionId === selectedId)
+                return sessions[i]
+        }
+        return sessions.length > 0 ? sessions[0] : EditorState.projectFile.recoveryInfo
+    }
+    readonly property var info: chosen
 
-    onAccepted: EditorState.projectFile.restoreAutosave()
-    onRejected: EditorState.projectFile.discardAutosave()
+    onSessionsChanged: selectedId = ""
+    onAccepted: root.restoreRequested(chosen.sessionId)
+    onRejected: EditorState.projectFile.discardAutosave(chosen.sessionId)
 
     contentItem: Column {
         spacing: Theme.spacingXl
@@ -32,7 +48,28 @@ ThemedDialog {
             width: parent.width
             size: "sm"
             wrapMode: Text.WordWrap
-            text: qsTr("Your last session had unsaved changes. You can restore them or start a new empty session.")
+            text: root.sessions.length > 1
+                ? qsTr("Earlier sessions had unsaved changes. Choose one to restore or discard.")
+                : qsTr("Your last session had unsaved changes. You can restore them or start a new empty session.")
+        }
+
+        Column {
+            width: parent.width
+            spacing: Theme.spacingMd
+            visible: root.sessions.length > 1
+
+            Repeater {
+                model: root.sessions
+
+                ThemedCheckBox {
+                    required property var modelData
+                    width: parent.width
+                    checked: modelData.sessionId === root.chosen.sessionId
+                    text: (modelData.projectName !== "" ? modelData.projectName : qsTr("Untitled project"))
+                          + (modelData.savedAt !== "" ? " — " + modelData.savedAt : "")
+                    onClicked: root.selectedId = modelData.sessionId
+                }
+            }
         }
 
         Rectangle {

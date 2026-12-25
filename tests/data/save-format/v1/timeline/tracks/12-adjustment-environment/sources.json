@@ -1,0 +1,9 @@
+{
+  "$type": "sources",
+  "$version": 1,
+  "clips": {
+    "c-environment": {
+      "emoji": "1f600"
+    }
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "$type": "audio",
+  "$version": 1,
+  "clips": {
+    "c-transform": {
+      "audioEffects": [
+        {
+          "name": "",
+          "catalogId": "audio.gain",
+          "parameters": {
+            "gain": 2
+          }
+        }
+      ],
+      "audioStreamIndex": 1,
+      "pan": 1,
+      "suppressEmbeddedAudio": true,
+      "volume": {
+        "keyframes": [
+          {
+            "timeUs": 0,
+            "value": 0.5
+          }
+        ]
+      }
+    }
+  }
+}

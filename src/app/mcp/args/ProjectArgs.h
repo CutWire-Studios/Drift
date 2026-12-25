@@ -95,6 +95,17 @@ struct SaveProjectArgs
     std::optional<bool> saveAs;
 };
 
+struct SaveProjectAsFolderArgs
+{
+    QString parent;
+    QString name;
+};
+
+struct RestoreProjectBackupArgs
+{
+    QString id;
+};
+
 struct ExportVideoArgs
 {
     QString path;

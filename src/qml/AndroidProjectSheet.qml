@@ -55,6 +55,12 @@ AndroidBottomSheet {
             icon: Theme.icons.copy
         },
         {
+            id: "restoreVersion",
+            label: qsTr("Restore previous version"),
+            detail: qsTr("Open an earlier save of this project"),
+            icon: Theme.icons.clock
+        },
+        {
             id: "package",
             label: qsTr("Share a copy"),
             detail: qsTr("One file with the media packed inside"),

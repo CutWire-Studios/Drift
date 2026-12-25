@@ -20,7 +20,7 @@ struct LintContext
 };
 
 // Everything the JSON Schema cannot say: unknown asset, track and clip ids, overlaps on a track,
-// keyframes outside their clip, unknown effects and parameters, sidecars that belong to no clip.
+// keyframes outside their clip, unknown effects and parameters, feature entries that belong to no clip.
 // Also runs the structural checks (types, enums, unknown keys) so the result is complete without a
 // schema-aware editor. Problems carry file:line:column.
 QList<Problem> lintProject(const FileMap &files, const QString &rootDir, const LintContext &context = {});

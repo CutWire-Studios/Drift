@@ -1,0 +1,32 @@
+{
+  "$schema": "../../.drift/schema/track.schema.json",
+  "id": "t-video",
+  "type": "video",
+  "name": "Main",
+  "clips": [
+    {
+      "id": "clip-0",
+      "type": "video",
+      "assetId": "asset-a",
+      "path": "media/intro.mp4",
+      "timelineStartUs": 0,
+      "timelineDurationUs": 2000000,
+      "srcInUs": 0,
+      "srcOutUs": 2000000
+    },
+    {
+      "id": "clip-1",
+      "type": "video",
+      "assetId": "asset-a",
+      "path": "media/intro.mp4",
+      "timelineStartUs": 2000000,
+      "timelineDurationUs": 2000000,
+      "srcInUs": 2000000,
+      "srcOutUs": 4000000,
+      "sidecars": [
+        "keyframes",
+        "effects"
+      ]
+    }
+  ]
+}

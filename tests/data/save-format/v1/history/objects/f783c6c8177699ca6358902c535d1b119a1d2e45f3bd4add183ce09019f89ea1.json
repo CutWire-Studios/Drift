@@ -1,0 +1,12 @@
+{
+  "$type": "tracking",
+  "$version": 1,
+  "clips": {
+    "c-light": {
+      "depthPath": "/cache/depth.mp4",
+      "faceTrackPath": "/cache/face.bin",
+      "faceTrackSrcOffsetUs": 1,
+      "motionTrackers": []
+    }
+  }
+}

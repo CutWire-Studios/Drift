@@ -1,0 +1,33 @@
+{
+  "$type": "masks",
+  "$version": 1,
+  "clips": {
+    "c-audio": {
+      "mask": {
+        "name": "",
+        "cropShape": "",
+        "enabled": false,
+        "feather": 1,
+        "h": 0.725,
+        "invert": true,
+        "keyframes": {},
+        "mediaChannel": "luma",
+        "mediaFgrPath": "",
+        "mediaFit": "stretch",
+        "mediaLoop": true,
+        "mediaPath": "",
+        "mediaSrcOffsetUs": 1,
+        "mediaTimeBase": "host",
+        "op": "add",
+        "pathKeys": [],
+        "points": [],
+        "rotation": 1,
+        "roundness": 1,
+        "shape": "none",
+        "w": 0.725,
+        "x": 0.625,
+        "y": 0.625
+      }
+    }
+  }
+}

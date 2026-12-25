@@ -305,6 +305,7 @@ private slots:
     void projectSetupAnswersLayoutChooser();
     void newProjectWithCanvas();
     void closeProjectShowsStartScreen();
+    void projectFolderAndBackupOps();
     void captureDoesNotInsertClip();
     void framesUniformReturnsN();
     void framesChangesDedupesFourShotClip();
@@ -4510,14 +4511,14 @@ void McpTest::sessionRecordReportsProjectLoad()
     QVERIFY(!record.loading);
     QVERIFY(!record.hasLoaded);
 
-    const QString broken = dir.filePath(QStringLiteral("broken.json"));
+    const QString broken = dir.filePath(QStringLiteral("broken.drift"));
     {
         QFile file(broken);
         QVERIFY(file.open(QIODevice::WriteOnly));
         file.write("{ not json");
     }
     QSignalSpy finished(state.projectFile(), &ProjectFileController::projectLoadFinished);
-    state.projectFile()->loadProjectJson(QUrl::fromLocalFile(broken));
+    state.projectFile()->loadProject(QUrl::fromLocalFile(broken));
     QVERIFY(drift::mcp::listSessions().value(0).loading);
     QVERIFY(finished.wait(10000));
 
@@ -6655,6 +6656,53 @@ void McpTest::closeProjectShowsStartScreen()
                 .value(QStringLiteral("ok")).toBool());
     QCOMPARE(startScreen.count(), 4);
     QCOMPARE(startScreen.at(3).at(0).toBool(), false);
+}
+
+void McpTest::projectFolderAndBackupOps()
+{
+    QStandardPaths::setTestModeEnabled(true);
+    const auto testMode = qScopeGuard([] { QStandardPaths::setTestModeEnabled(false); });
+    AssetLibrary library;
+    AppController state(&library);
+    drift::mcp::McpDispatcher dispatcher(&state);
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const auto call = [&](const char *op, const QJsonObject &args = {}) {
+        return dispatcher.applyOne(QLatin1String(op), args);
+    };
+    const auto succeeded = [](const QJsonObject &reply) { return reply.value(QStringLiteral("ok")).toBool(); };
+    const auto backups = [&] { return call("list_project_backups").value(QStringLiteral("backups")).toArray(); };
+
+    const QString path = dir.filePath(QStringLiteral("versions.drift"));
+    state.addBookmark(1.0, QStringLiteral("One"));
+    QVERIFY(succeeded(call("save_project", {{QStringLiteral("path"), path}})));
+    state.addBookmark(2.0, QStringLiteral("Two"));
+    QVERIFY(succeeded(call("save_project")));
+    QCOMPARE(backups().size(), 2);
+    const QString oldest = backups().last().toObject().value(QStringLiteral("id")).toString();
+
+    QCOMPARE(call("restore_project_backup", {{QStringLiteral("id"), QStringLiteral("nope")}})
+                 .value(QStringLiteral("error")).toString(), QStringLiteral("not_found"));
+    QCOMPARE(call("restore_project_backup").value(QStringLiteral("error")).toString(), QStringLiteral("bad_args"));
+    QCOMPARE(state.bookmarks().size(), 2);
+
+    const QJsonObject restored = call("restore_project_backup", {{QStringLiteral("id"), oldest}});
+    QVERIFY2(succeeded(restored), qPrintable(QJsonDocument(restored).toJson()));
+    QVERIFY(!restored.contains(QStringLiteral("loadReport")));
+    QCOMPARE(state.bookmarks().size(), 1);
+    QVERIFY(state.projectFile()->currentProjectPath().isEmpty());
+    QVERIFY(state.projectFile()->hasUnsavedChanges());
+
+    const QJsonObject args{{QStringLiteral("parent"), dir.path()}, {QStringLiteral("name"), QStringLiteral("cut")}};
+    const QJsonObject saved = call("save_project_as_folder", args);
+    QVERIFY2(succeeded(saved), qPrintable(QJsonDocument(saved).toJson()));
+    const QString folder = dir.filePath(QStringLiteral("cut.driftproj"));
+    QCOMPARE(saved.value(QStringLiteral("path")).toString(), folder);
+    QCOMPARE(state.projectFile()->currentProjectPath(), folder);
+    QCOMPARE(call("save_project_as_folder", args).value(QStringLiteral("error")).toString(),
+             QStringLiteral("save_failed"));
+    QCOMPARE(call("save_project_as_folder", {{QStringLiteral("parent"), dir.path()}})
+                 .value(QStringLiteral("error")).toString(), QStringLiteral("bad_args"));
 }
 
 void McpTest::captureDoesNotInsertClip()

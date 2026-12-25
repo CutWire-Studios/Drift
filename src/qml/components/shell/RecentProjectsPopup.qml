@@ -14,11 +14,10 @@ Popup {
     signal closeProjectRequested()
     signal openRecentRequested(string path)
     signal saveAsRequested()
+    signal restoreVersionRequested()
     signal exportRequested()
     signal renderQueueRequested()
     signal packageRequested()
-    signal saveJsonRequested()
-    signal openJsonRequested()
     signal openFolderRequested()
     signal saveFolderRequested()
     signal exportBundleRequested()
@@ -234,6 +233,13 @@ Popup {
 
         RecentProjectsActionRow {
             popup: root
+            glyph: Theme.icons.clock
+            text: qsTr("Restore previous version…")
+            onTriggered: root.restoreVersionRequested()
+        }
+
+        RecentProjectsActionRow {
+            popup: root
             glyph: Theme.icons.packageIcon
             text: qsTr("Save with media…")
             onTriggered: root.packageRequested()
@@ -264,16 +270,6 @@ Popup {
             ThemedContextMenu {
                 id: importExportMenu
                 implicitWidth: 280
-
-                ThemedMenuItem {
-                    text: qsTr("Save project as JSON…")
-                    onTriggered: { root.close(); root.saveJsonRequested() }
-                }
-
-                ThemedMenuItem {
-                    text: qsTr("Open project from JSON…")
-                    onTriggered: { root.close(); root.openJsonRequested() }
-                }
 
                 ThemedMenuItem {
                     text: qsTr("Open project folder…")

@@ -26,7 +26,12 @@ private slots:
     void canonicalJsonIsStable();
     void roundTripsBuiltProject();
     void roundTripsBundleFixture();
-    void splitsHeavyClipPayloadsIntoSidecars();
+    void splitsClipFeaturesIntoFiles();
+    void convertsTheOldLayout();
+    void crashDuringConversionLosesNothing();
+    void keepsFilesOfANewerDrift();
+    void leavesUnknownFilesAlone();
+    void readsInlineKeysAndRejectsDoubledOnes();
     void relativizesMediaInsideFolder();
     void readsHandEditedFiles();
     void reportsParseErrorsWithPosition();
@@ -63,11 +68,14 @@ KeyframeTrack<double> ramp(int n)
     return track;
 }
 
-QJsonObject normalized(QJsonObject doc)
+// A joined document leaves out what is at its defaults, so documents are compared as projects.
+QJsonObject loadedDoc(const QJsonObject &doc)
 {
-    // splitProject sorts clips by start; the model writes them in order already.
-    return doc;
+    const auto project = Project::fromJson(doc);
+    return project ? project->toJson(true) : QJsonObject{{QStringLiteral("error"), project.error()}};
 }
+
+const QString kVideoTrack = QStringLiteral("timeline/tracks/01-video-main-video/");
 
 } // namespace
 
@@ -153,19 +161,18 @@ void TestProjectFolder::roundTripsBuiltProject()
     QVERIFY(files.contains(QStringLiteral("markers.json")));
     int trackFiles = 0;
     for (const QString &key : files.keys())
-        trackFiles += key.startsWith(QLatin1String("timeline/tracks/"));
+        trackFiles += key.startsWith(QLatin1String("timeline/tracks/")) && key.endsWith(QLatin1String("/track.json"));
     QCOMPARE(trackFiles, 2);
-    QVERIFY(files.contains(QStringLiteral("timeline/tracks/01-video-main-video.json")));
+    QVERIFY(files.contains(kVideoTrack + QStringLiteral("track.json")));
 
     const JoinResult joined = joinProject(files, root);
     QVERIFY(joined.ok);
-    QCOMPARE(joined.doc, normalized(doc));
     // And through the loader: the folder is a lossless carrier for the project.
     const auto loadedParsed = Project::fromJson(joined.doc);
     QVERIFY2(loadedParsed.has_value(), loadedParsed ? "" : qPrintable(loadedParsed.error()));
     const Project loaded = *loadedParsed;
     QVERIFY(diffProjects(Project::fromJson(doc).value(), loaded).isEmpty());
-    QCOMPARE(loaded.toJson(true), Project::fromJson(doc).value().toJson(true));
+    QCOMPARE(loaded.toJson(true), loadedDoc(doc));
     // The bytes are a pure function of the content.
     QCOMPARE(splitProject(joined.doc, root), files);
 }
@@ -178,6 +185,8 @@ void TestProjectFolder::roundTripsBundleFixture()
     for (const char *key : {"undoHistory", "playheadUs", "snapEnabled", "rippleEnabled", "allowClipOverlap",
                             "mediaViewMode", "mediaGridMode", "loopWorkArea", "undoHistorySettings"})
         doc.remove(QLatin1String(key));
+    // The fixture is of project format 7; the folder holds what it loads as.
+    doc = loadedDoc(doc);
     const FileMap files = splitProject(doc);
     const JoinResult joined = joinProject(files);
     QVERIFY(joined.ok);
@@ -200,20 +209,206 @@ void TestProjectFolder::roundTripsBundleFixture()
         tracks.append(track);
     }
     expected.insert(QStringLiteral("tracks"), tracks);
-    QCOMPARE(joined.doc, expected);
+    QCOMPARE(loadedDoc(joined.doc), loadedDoc(expected));
     QVERIFY(!doc.value(QStringLiteral("tracks")).toArray().isEmpty());
 }
 
-void TestProjectFolder::splitsHeavyClipPayloadsIntoSidecars()
+void TestProjectFolder::splitsClipFeaturesIntoFiles()
 {
     QTemporaryDir dir;
     const FileMap files = splitProject(sample(dir.path()).toJson(true), dir.path());
-    QVERIFY(files.contains(QStringLiteral("sidecars/clip-1/keyframes.json")));
-    QVERIFY(files.contains(QStringLiteral("sidecars/clip-1/effects.json")));
-    QVERIFY(!files.contains(QStringLiteral("sidecars/clip-0/keyframes.json")));
-    const QByteArray track = files.value(QStringLiteral("timeline/tracks/01-video-main-video.json"));
-    QVERIFY(track.contains("\"sidecars\""));
+    QJsonValue value;
+    QVERIFY(parseJsonFile({}, files.value(kVideoTrack + QStringLiteral("effects.json")), &value, nullptr));
+    // Only the clip that has effects is in it.
+    QCOMPARE(value.toObject().value(QStringLiteral("clips")).toObject().keys(), QStringList{QStringLiteral("clip-1")});
+    QVERIFY(files.contains(kVideoTrack + QStringLiteral("transform.json")));
+    QVERIFY(!files.contains(kVideoTrack + QStringLiteral("masks.json")));
+    QVERIFY(!files.contains(QStringLiteral("session.json")));
+    const QByteArray track = files.value(kVideoTrack + QStringLiteral("track.json"));
     QVERIFY(!track.contains("adjust.contrast"));
+    QVERIFY(!track.contains("opacity"));
+}
+
+namespace {
+
+const QString kOldFolder = QStringLiteral(DRIFT_TEST_DATA_DIR "/save-format/old-folder");
+
+FileMap oldFolder()
+{
+    return readProjectFolder(kOldFolder);
+}
+
+bool writeFiles(const QString &root, const FileMap &files)
+{
+    for (auto it = files.constBegin(); it != files.constEnd(); ++it) {
+        QDir().mkpath(QFileInfo(root + QLatin1Char('/') + it.key()).path());
+        QFile file(root + QLatin1Char('/') + it.key());
+        if (!file.open(QIODevice::WriteOnly) || file.write(*it) != it->size())
+            return false;
+    }
+    return true;
+}
+
+} // namespace
+
+void TestProjectFolder::convertsTheOldLayout()
+{
+    const FileMap old = oldFolder();
+    QVERIFY(old.contains(QStringLiteral("sidecars/clip-1/effects.json")));
+    QTemporaryDir dir;
+    const QString root = dir.path();
+    QVERIFY(writeFiles(root, old));
+    const QByteArray userNotes("{\"mine\": true}\n");
+    const QStringList userFiles{QStringLiteral("timeline/tracks/notes.txt"), QStringLiteral("notes.json"),
+                                QStringLiteral("sidecars/readme.json"), QStringLiteral("scripts/x.lua")};
+    for (const QString &file : userFiles)
+        QVERIFY(writeFiles(root, {{file, userNotes}}));
+
+    const FileMap known = readProjectFolder(root);
+    const JoinResult joined = joinProject(known, root);
+    QVERIFY2(joined.ok, qPrintable(formatProblems(joined.problems)));
+    const auto project = Project::fromJson(joined.doc);
+    QVERIFY2(project.has_value(), project ? "" : qPrintable(project.error()));
+    QCOMPARE(project->tracks().size(), 2);
+    const Clip &clip = project->tracks().first().clips.at(1);
+    QCOMPARE(clip.id, QStringLiteral("clip-1"));
+    QCOMPARE(clip.effects.size(), 1);
+    QCOMPARE(clip.opacity.keyframes().size(), 3);
+    QCOMPARE(clip.path, root + QStringLiteral("/media/intro.mp4"));
+    QCOMPARE(project->sequenceIds().size(), 1);
+
+    const FileMap files = splitProject(project->toJson(true), root);
+    const WriteReport report = writeProjectFolder(root, files, &known);
+    QVERIFY2(report.error.isEmpty(), qPrintable(report.error));
+    QCOMPARE(report.conflicts, QStringList());
+    QCOMPARE(report.written.last(), QStringLiteral("project.json"));
+    for (const QString &file : old.keys()) {
+        const bool stays = files.contains(file);
+        QCOMPARE(QFileInfo::exists(root + QLatin1Char('/') + file), stays);
+    }
+    QVERIFY(!QFileInfo::exists(root + QStringLiteral("/sidecars/clip-1")));
+    for (const QString &file : userFiles)
+        QVERIFY2(QFileInfo::exists(root + QLatin1Char('/') + file), qPrintable(file));
+    QCOMPARE(loadedDoc(joinProject(readProjectFolder(root), root).doc), project->toJson(true));
+}
+
+void TestProjectFolder::crashDuringConversionLosesNothing()
+{
+    const FileMap old = oldFolder();
+    const QJsonObject before = loadedDoc(joinProject(old, QStringLiteral("/p")).doc);
+    const FileMap files = splitProject(before, QStringLiteral("/p"));
+    // Any number of new files but project.json: the folder is still read in the old layout.
+    FileMap mixed = old;
+    for (auto it = files.constBegin(); it != files.constEnd(); ++it) {
+        if (it.key() == QLatin1String("project.json"))
+            continue;
+        mixed.insert(it.key(), *it);
+        QCOMPARE(loadedDoc(joinProject(mixed, QStringLiteral("/p")).doc), before);
+    }
+    // project.json too, but nothing deleted yet.
+    mixed.insert(QStringLiteral("project.json"), files.value(QStringLiteral("project.json")));
+    QCOMPARE(loadedDoc(joinProject(mixed, QStringLiteral("/p")).doc), before);
+
+    // A write that fails deletes nothing.
+    QTemporaryDir dir;
+    QVERIFY(writeFiles(dir.path(), old));
+    QVERIFY(QDir(dir.path() + QStringLiteral("/project.json.d")).mkpath(QStringLiteral(".")));
+    FileMap bad = files;
+    bad.insert(QStringLiteral("markers.json/x.json"), QByteArray("{}")); // markers.json is a file
+    const WriteReport report = writeProjectFolder(dir.path(), bad, &old);
+    QVERIFY(!report.error.isEmpty());
+    QCOMPARE(report.deleted, QStringList());
+    for (const QString &file : old.keys())
+        QVERIFY(QFileInfo::exists(dir.path() + QLatin1Char('/') + file));
+}
+
+void TestProjectFolder::keepsFilesOfANewerDrift()
+{
+    QTemporaryDir dir;
+    const QString root = dir.path();
+    FileMap files = splitProject(sample(root).toJson(true), root);
+    const QString glow = kVideoTrack + QStringLiteral("glow.json");
+    const QString effects = kVideoTrack + QStringLiteral("effects.json");
+    const QByteArray glowBytes("{\"$type\": \"glow\", \"$version\": 1, \"clips\": {\"clip-0\": {\"x\": 1}}}\n");
+    const QByteArray newer("{\"$type\": \"effects\", \"$version\": 9, \"clips\": {\"clip-1\": {\"graph\": {}}}}\n");
+    files.insert(glow, glowBytes);
+    files.insert(effects, newer);
+    QVERIFY(writeFiles(root, files));
+
+    const FileMap known = readProjectFolder(root);
+    const JoinResult joined = joinProject(known, root);
+    QVERIFY2(joined.ok, qPrintable(formatProblems(joined.problems)));
+    QVERIFY(!joined.preserved.isEmpty());
+    auto project = Project::fromJson(joined.doc);
+    QVERIFY(project.has_value());
+
+    // A caller that knows nothing of preserved parts does not harm them either.
+    project->tracks()[0].clips[0].name = QStringLiteral("edited");
+    QVERIFY(writeProjectFolder(root, splitProject(project->toJson(true), root), &known).error.isEmpty());
+    QCOMPARE(readProjectFolder(root).value(glow), glowBytes);
+    QCOMPARE(readProjectFolder(root).value(effects), newer);
+
+    // One that does moves them with their track.
+    const FileMap after = readProjectFolder(root);
+    project->tracks()[0].name = QStringLiteral("Renamed");
+    const FileMap moved = splitProject(project->toJson(true), root, joined.preserved);
+    const WriteReport report = writeProjectFolder(root, moved, &after, {}, joined.preserved);
+    QVERIFY2(report.error.isEmpty() && report.conflicts.isEmpty(), qPrintable(report.error + report.conflicts.join(QLatin1Char(' '))));
+    const FileMap disk = readProjectFolder(root);
+    QCOMPARE(disk.value(QStringLiteral("timeline/tracks/01-video-renamed/glow.json")), glowBytes);
+    QCOMPARE(disk.value(QStringLiteral("timeline/tracks/01-video-renamed/effects.json")), newer);
+    QVERIFY(!disk.contains(glow));
+    QVERIFY(!disk.contains(kVideoTrack + QStringLiteral("track.json")));
+}
+
+void TestProjectFolder::leavesUnknownFilesAlone()
+{
+    QTemporaryDir dir;
+    const QString root = dir.path();
+    FileMap files = splitProject(sample(root).toJson(true), root);
+    QVERIFY(writeFiles(root, files));
+    const QStringList mine{kVideoTrack + QStringLiteral("my-notes.json"), QStringLiteral("timeline/plan.json"),
+                           QStringLiteral("assets/raw/list.json"), QStringLiteral("session.json"),
+                           QStringLiteral("timeline/tracks/flat.json")};
+    for (const QString &file : mine)
+        QVERIFY(writeFiles(root, {{file, QByteArray("{\"mine\": [1]}\n")}}));
+    const FileMap known = readProjectFolder(root);
+    Project project = sample(root);
+    project.tracks().removeFirst();
+    files = splitProject(project.toJson(true), root);
+    const WriteReport report = writeProjectFolder(root, files, &known);
+    QVERIFY(report.error.isEmpty());
+    QVERIFY(report.deleted.contains(kVideoTrack + QStringLiteral("track.json")));
+    for (const QString &file : mine)
+        QVERIFY2(QFileInfo::exists(root + QLatin1Char('/') + file), qPrintable(file));
+}
+
+void TestProjectFolder::readsInlineKeysAndRejectsDoubledOnes()
+{
+    QTemporaryDir dir;
+    FileMap files = splitProject(sample(dir.path()).toJson(true), dir.path());
+    const QString text = QStringLiteral("timeline/tracks/02-text-titles-more/");
+    files.insert(text + QStringLiteral("track.json"), QByteArray(R"({
+  "id": "t-text", "type": "text",
+  "clips": [
+    {"id": "hello", "type": "text", "timelineDurationUs": 1000000, "textContent": "Hello"}
+  ]
+}
+)"));
+    JoinResult joined = joinProject(files, dir.path());
+    QVERIFY2(joined.ok, qPrintable(formatProblems(joined.problems)));
+    const auto project = Project::fromJson(joined.doc);
+    QVERIFY(project.has_value());
+    QCOMPARE(project->tracks().at(1).clips.first().textContent, QStringLiteral("Hello"));
+
+    files.insert(text + QStringLiteral("text.json"),
+                 QByteArray("{\n  \"clips\": {\n    \"hello\": {\"textContent\": \"Other\"}\n  }\n}\n"));
+    joined = joinProject(files, dir.path());
+    QVERIFY(!joined.ok);
+    QCOMPARE(joined.problems.size(), 1);
+    QCOMPARE(joined.problems.first().file, text + QStringLiteral("text.json"));
+    QCOMPARE(joined.problems.first().line, 3);
+    QVERIFY(joined.problems.first().message.contains(QLatin1String("textContent")));
 }
 
 void TestProjectFolder::relativizesMediaInsideFolder()
@@ -238,8 +433,8 @@ void TestProjectFolder::readsHandEditedFiles()
 {
     QTemporaryDir dir;
     FileMap files = splitProject(sample(dir.path()).toJson(true), dir.path());
-    // A hand-added track file, an asset not listed in bin.json and a sidecar edit.
-    files.insert(QStringLiteral("timeline/tracks/03-audio-music.json"),
+    // A hand-added track file, and an asset not listed in bin.json.
+    files.insert(QStringLiteral("timeline/tracks/03-audio-music/track.json"),
                  QByteArray("{\"id\": \"t-music\", \"type\": \"audio\", \"name\": \"Music\", \"clips\": []}\n"));
     files.insert(QStringLiteral("assets/zz-extra.json"),
                  QByteArray("{\"id\": \"zz\", \"name\": \"Extra\", \"kind\": \"audio\", \"path\": \"a.wav\"}\n"));
@@ -278,11 +473,11 @@ void TestProjectFolder::writesOnlyChangedFiles()
     QCOMPARE(readProjectFolder(folder), files);
     QCOMPARE(writeProjectFolder(folder, files).changed(), QStringList());
 
-    files.remove(QStringLiteral("sidecars/clip-1/effects.json"));
+    files.remove(kVideoTrack + QStringLiteral("effects.json"));
     files.insert(QStringLiteral("bin.json"), QByteArray("{\"assetOrder\": [], \"folders\": []}\n"));
     const WriteReport second = writeProjectFolder(folder, files);
     QCOMPARE(second.changed().size(), 2);
-    QVERIFY(!QFileInfo::exists(folder + QStringLiteral("/sidecars/clip-1/effects.json")));
+    QVERIFY(!QFileInfo::exists(folder + QLatin1Char('/') + kVideoTrack + QStringLiteral("effects.json")));
 }
 
 void TestProjectFolder::externalEditWinsAndOursGoesToConflicts()
@@ -317,10 +512,10 @@ void TestProjectFolder::filesNameTheirSchema()
     const FileMap files = splitProject(sample(dir.path()).toJson(true), dir.path());
     QVERIFY(files.value(QStringLiteral("project.json")).contains("\"$schema\": \"./.drift/schema/project.schema.json\"")
             || files.value(QStringLiteral("project.json")).contains("\"$schema\": \".drift/schema/project.schema.json\""));
-    QVERIFY(files.value(QStringLiteral("timeline/tracks/01-video-main-video.json"))
-                .contains("\"$schema\": \"../../.drift/schema/track.schema.json\""));
-    QVERIFY(files.value(QStringLiteral("sidecars/clip-1/effects.json"))
-                .contains("\"$schema\": \"../../.drift/schema/sidecar.effects.schema.json\""));
+    QVERIFY(files.value(kVideoTrack + QStringLiteral("track.json"))
+                .contains("\"$schema\": \"../../../.drift/schema/track.schema.json\""));
+    QVERIFY(files.value(kVideoTrack + QStringLiteral("effects.json"))
+                .contains("\"$schema\": \"../../../.drift/schema/effects.schema.json\""));
     // And reading them back drops the key again.
     QVERIFY(!joinProject(files, dir.path()).doc.contains(QStringLiteral("$schema")));
 }
@@ -355,6 +550,7 @@ void TestProjectFolder::schemaDescribesEveryKeyTheWriterEmits()
         Problem problem;
         QVERIFY(parseJsonFile(it.key(), it.value(), &value, &problem));
         const QJsonObject object = value.toObject();
+        const bool trackDir = it.key().contains(QLatin1String("/tracks/"));
         for (const QString &key : object.keys()) {
             if (closed && !properties.contains(key) && key != QLatin1String("$schema"))
                 missing.append(it.key() + QLatin1Char(':') + key);
@@ -364,6 +560,16 @@ void TestProjectFolder::schemaDescribesEveryKeyTheWriterEmits()
             for (const QJsonValue &c : object.value(QStringLiteral("clips")).toArray()) {
                 for (const QString &key : c.toObject().keys()) {
                     if (!clipProps.contains(key))
+                        missing.append(it.key() + QStringLiteral(":clip.") + key);
+                }
+            }
+        } else if (trackDir) {
+            const QJsonObject entryProps = properties.value(QStringLiteral("clips")).toObject()
+                                               .value(QStringLiteral("additionalProperties")).toObject()
+                                               .value(QStringLiteral("properties")).toObject();
+            for (const QJsonValue &entry : object.value(QStringLiteral("clips")).toObject()) {
+                for (const QString &key : entry.toObject().keys()) {
+                    if (!entryProps.contains(key))
                         missing.append(it.key() + QStringLiteral(":clip.") + key);
                 }
             }
@@ -418,7 +624,7 @@ void TestProjectFolder::lintFindsSemanticProblems()
         return std::nullopt;
     };
     FileMap files = splitProject(sample(dir.path()).toJson(true), dir.path());
-    files.insert(QStringLiteral("timeline/tracks/03-video-bad.json"), QByteArray(R"({
+    files.insert(QStringLiteral("timeline/tracks/03-video-bad/track.json"), QByteArray(R"({
   "id": "t-bad",
   "type": "video",
   "clips": [
@@ -430,7 +636,9 @@ void TestProjectFolder::lintFindsSemanticProblems()
   ]
 }
 )"));
-    files.insert(QStringLiteral("sidecars/ghost/effects.json"), QByteArray("{\"effects\": []}\n"));
+    files.insert(QStringLiteral("timeline/tracks/03-video-bad/masks.json"),
+                 QByteArray("{\n  \"clips\": {\n    \"ghost\": {\"mask\": {}}\n  }\n}\n"));
+    files.insert(QStringLiteral("timeline/tracks/04-flat.json"), QByteArray("{\"id\": \"flat\", \"clips\": []}\n"));
     const QList<Problem> problems = lintProject(files, dir.path(), context);
     const QString text = formatProblems(problems);
     const auto has = [&](const QString &needle) { return text.contains(needle); };
@@ -441,11 +649,12 @@ void TestProjectFolder::lintFindsSemanticProblems()
     QVERIFY2(has(QStringLiteral("no parameter \"bogus\"")), qPrintable(text));
     QVERIFY2(has(QStringLiteral("unknown key \"durationn\"")), qPrintable(text));
     QVERIFY2(has(QStringLiteral("Duplicate clip id \"clip-0\"")), qPrintable(text));
-    QVERIFY2(has(QStringLiteral("sidecars/ghost/effects.json:1:1: warning: Sidecar belongs to no clip")), qPrintable(text));
+    QVERIFY2(has(QStringLiteral("masks.json:3:5: warning: No clip on this track has the id \"ghost\"")), qPrintable(text));
+    QVERIFY2(has(QStringLiteral("04-flat.json:1:1: warning: This file is not read")), qPrintable(text));
     // Positions point at the line holding the problem.
     for (const Problem &p : problems) {
         if (p.message.contains(QLatin1String("unknown asset"))) {
-            QCOMPARE(p.file, QStringLiteral("timeline/tracks/03-video-bad.json"));
+            QCOMPARE(p.file, QStringLiteral("timeline/tracks/03-video-bad/track.json"));
             QCOMPARE(p.line, 5);
         }
     }
@@ -470,7 +679,7 @@ void TestProjectFolder::lspPublishesDiagnosticsAndHovers()
                 .value(QStringLiteral("hoverProvider")).toBool());
 
     const QString uri = QUrl::fromLocalFile(dir.path() + QStringLiteral("/project.json")).toString();
-    const QByteArray bad = "{\n  \"fps\": \"thirty\",\n  \"version\": 34\n}\n";
+    const QByteArray bad = "{\n  \"fps\": \"thirty\",\n  \"$version\": 1\n}\n";
     const auto out = lsp.handle({{QStringLiteral("method"), QStringLiteral("textDocument/didOpen")},
                                  {QStringLiteral("params"),
                                   QJsonObject{{QStringLiteral("textDocument"),
@@ -503,7 +712,10 @@ void TestProjectFolder::lspPublishesDiagnosticsAndHovers()
     const QByteArray trackText = "{\n  \"clips\": [\n    {\n      \"timelineStartUs\": 0\n    }\n  ]\n}\n";
     QVERIFY(ProjectLsp::keyAt(trackText, 3, 10, &at));
     QCOMPARE(at.key, QStringLiteral("timelineStartUs"));
-    QVERIFY(ProjectLsp::hoverText(QStringLiteral("timeline/tracks/01-video-a.json"), at).contains(QLatin1String("microseconds")));
+    QVERIFY(ProjectLsp::hoverText(QStringLiteral("timeline/tracks/01-video-a/track.json"), at).contains(QLatin1String("microseconds")));
+    const QByteArray featureText = "{\n  \"clips\": {\n    \"c\": {\n      \"opacity\": {}\n    }\n  }\n}\n";
+    QVERIFY(ProjectLsp::keyAt(featureText, 3, 10, &at));
+    QVERIFY(ProjectLsp::hoverText(QStringLiteral("timeline/tracks/01-video-a/transform.json"), at).contains(QLatin1String("Opacity")));
 }
 
 namespace {
@@ -589,7 +801,7 @@ void TestProjectFolder::generatedByRoundTripsThroughTheProject()
     QCOMPARE(project.toJson().value(QStringLiteral("version")).toInt(), Project::kCurrentVersion);
     // And through the folder files.
     const FileMap files = splitProject(project.toJson(true));
-    QCOMPARE(joinProject(files).doc, project.toJson(true));
+    QCOMPARE(loadedDoc(joinProject(files).doc), loadedDoc(project.toJson(true)));
 }
 
 void TestProjectFolder::scriptsGenerateOwnedItems()

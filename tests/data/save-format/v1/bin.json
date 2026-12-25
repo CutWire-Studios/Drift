@@ -1,0 +1,12 @@
+{
+  "$type": "bin",
+  "$version": 1,
+  "assetOrder": ["asset-a", "asset-b"],
+  "folders": [
+    {
+      "id": "f1",
+      "name": "Folder",
+      "parentId": ""
+    }
+  ]
+}

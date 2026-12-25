@@ -137,6 +137,7 @@ ProjectFolderController::Composed ProjectFolderController::compose(const FolderC
     const ScriptOutcome scripted = runScripts(joined.doc, input);
     out.problems += scripted.problems;
     out.doc = scripted.doc;
+    out.preserved = joined.preserved;
     out.scriptsChangedDoc = scripted.doc != joined.doc;
     out.ok = true;
 
@@ -256,7 +257,7 @@ bool ProjectFolderController::activateRecovered(const QString &path, const Compo
     QJsonObject doc = capture.project->toJson(true);
     if (!capture.guides.isEmpty())
         doc.insert(QStringLiteral("guides"), capture.guides);
-    const FileMap files = splitProject(doc, m_path);
+    const FileMap files = splitProject(doc, m_path, capture.preserved);
     FileMap replaced;
     for (auto it = m_known.constBegin(); it != m_known.constEnd(); ++it) {
         if (files.value(it.key()) != it.value())
@@ -319,8 +320,8 @@ void ProjectFolderController::startWrite()
         QJsonObject doc = capture.project->toJson(true);
         if (!capture.guides.isEmpty())
             doc.insert(QStringLiteral("guides"), capture.guides);
-        const FileMap files = splitProject(doc, path);
-        const WriteReport report = writeProjectFolder(path, files, &known, conflicts);
+        const FileMap files = splitProject(doc, path, capture.preserved);
+        const WriteReport report = writeProjectFolder(path, files, &known, conflicts, capture.preserved);
         QMetaObject::invokeMethod(
             this, [this, capture, files, report, path] {
                 m_writing = false;
@@ -382,11 +383,12 @@ void ProjectFolderController::flushNow()
     QJsonObject doc = capture.project->toJson(true);
     if (!capture.guides.isEmpty())
         doc.insert(QStringLiteral("guides"), capture.guides);
-    const FileMap files = splitProject(doc, m_path);
-    const WriteReport report = writeProjectFolder(m_path, files, &m_known, conflictDir());
+    const FileMap files = splitProject(doc, m_path, capture.preserved);
+    const WriteReport report = writeProjectFolder(m_path, files, &m_known, conflictDir(), capture.preserved);
     m_writing = false;
     m_writeAgain = false;
     landWrite(capture.project, capture.revision, files, report);
+    m_file->backupFolderDocument(capture.project);
 }
 
 void ProjectFolderController::scheduleRescan()
@@ -472,6 +474,7 @@ void ProjectFolderController::rescan()
     m_known = composed.contents.project;
     m_knownAux = composed.aux;
     m_isTemplate = !composed.contents.templateJson.isNull();
+    m_file->setPreservedParts(composed.preserved);
 
     const QJsonObject current = m_file->currentDocument();
     const QJsonObject incoming = parsed->project.toJson(true);
@@ -634,8 +637,8 @@ void ProjectFolderController::saveAsFolder(const QUrl &parent, const QString &na
     QJsonObject doc = capture.project->toJson(true);
     if (!capture.guides.isEmpty())
         doc.insert(QStringLiteral("guides"), capture.guides);
-    const FileMap files = splitProject(doc, path);
-    const WriteReport report = writeProjectFolder(path, files);
+    const FileMap files = splitProject(doc, path, capture.preserved);
+    const WriteReport report = writeProjectFolder(path, files, nullptr, {}, capture.preserved);
     if (!report.error.isEmpty()) {
         m_file->notify(report.error, QStringLiteral("error"));
         return;

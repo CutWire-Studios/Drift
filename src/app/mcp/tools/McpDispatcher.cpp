@@ -816,6 +816,7 @@ static bool allowedInAtomic(const QString &tool)
         QStringLiteral("clear_beat_analysis"), QStringLiteral("set_scene_threshold"), QStringLiteral("clear_scenes"),
         // other documents, and the playhead
         QStringLiteral("load_project"), QStringLiteral("new_project"), QStringLiteral("close_project"),
+        QStringLiteral("restore_project_backup"),
         QStringLiteral("go_to_bookmark")};
     if (undoExemptOps().contains(tool) || kOutside.contains(tool) || tool.startsWith(QLatin1String("cancel_")))
         return false;

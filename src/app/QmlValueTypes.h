@@ -1099,6 +1099,20 @@ struct RecoveryInfoQml
     QML_VALUE_TYPE(recoveryInfo)
 };
 
+struct BackupInfoQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::BackupInfo)
+    QML_VALUE_TYPE(backupInfo)
+};
+
+struct ProjectLoadReportQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::ProjectLoadReport)
+    QML_VALUE_TYPE(projectLoadReport)
+};
+
 struct RecentProjectQml
 {
     Q_GADGET

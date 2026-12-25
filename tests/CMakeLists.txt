@@ -457,9 +457,15 @@ drift_copy_transitions(tst_engine)
 qt_add_executable(tst_projectpackages tst_projectpackages.cpp)
 target_include_directories(tst_projectpackages PRIVATE ../src)
 # Repeated drifttestapp, for the reason given above tst_mcp.
-target_link_libraries(tst_projectpackages PRIVATE Qt6::Test Qt6::Gui Qt6::Quick Qt6::Multimedia Qt6::Concurrent Qt6::Network drifttestapp driftapp driftcore driftengine drifttestapp)
+target_link_libraries(tst_projectpackages PRIVATE Qt6::Test Qt6::Gui Qt6::Quick Qt6::Multimedia Qt6::Concurrent Qt6::Network drifttestapp driftapp driftcore driftengine drifttestapp ${DRIFT_ZSTD_TARGET})
 target_compile_definitions(tst_projectpackages PRIVATE DRIFT_TEST_FONTS_DIR="${CMAKE_SOURCE_DIR}/fonts")
 drift_add_test(NAME ProjectPackages COMMAND tst_projectpackages)
+
+qt_add_executable(tst_recovery tst_recovery.cpp)
+target_include_directories(tst_recovery PRIVATE ../src)
+# Repeated drifttestapp, for the reason given above tst_mcp.
+target_link_libraries(tst_recovery PRIVATE Qt6::Test Qt6::Gui Qt6::Quick Qt6::Multimedia Qt6::Concurrent Qt6::Network drifttestapp driftapp driftcore driftengine drifttestapp ${DRIFT_ZSTD_TARGET})
+drift_add_test(NAME Recovery COMMAND tst_recovery)
 
 qt_add_executable(tst_scenegraph tst_scenegraph.cpp)
 target_include_directories(tst_scenegraph PRIVATE ../src)
@@ -872,6 +878,12 @@ target_include_directories(tst_projectfolder PRIVATE ../src)
 target_link_libraries(tst_projectfolder PRIVATE Qt6::Test driftcore driftengine)
 target_compile_definitions(tst_projectfolder PRIVATE DRIFT_TEST_DATA_DIR="${CMAKE_SOURCE_DIR}/tests/data")
 drift_add_test(NAME ProjectFolder COMMAND tst_projectfolder)
+
+qt_add_executable(tst_saveparts tst_saveparts.cpp core/CoreTestSupport.h core/CoreTestSupport.cpp)
+target_include_directories(tst_saveparts PRIVATE ../src .)
+target_link_libraries(tst_saveparts PRIVATE Qt6::Test Qt6::Gui driftcore driftengine)
+target_compile_definitions(tst_saveparts PRIVATE DRIFT_TEST_DATA_DIR="${CMAKE_SOURCE_DIR}/tests/data")
+drift_add_test(NAME SaveParts COMMAND tst_saveparts)
 
 if(NOT ANDROID AND NOT EMSCRIPTEN)
     # drifttestapp is what driftapp's MCP and marketplace objects need once RenderTask pulls them in.

@@ -1,3 +1,4 @@
+#include "core/project/parts/SaveParts.h"
 #include "app/bin/AssetLibrary.h"
 #include "app/editor/AppController.h"
 #include "app/editor/ProjectFileController.h"
@@ -526,7 +527,7 @@ void TestSceneGraph::bundleIsOfOneMoment()
     const QByteArray lua = readAll(app.dir() + QStringLiteral("/main.lua"));
     drift::bundle::WriteRequest request;
     request.projectId = app.state.project()->id();
-    request.document = QJsonDocument(app.state.project()->toJson()).toJson(QJsonDocument::Compact);
+    request.parts = drift::parts::writeParts(*app.state.project(), {});
     request.media = drift::bundle::collectMedia(*app.state.project(), false, app.state.projectFile()->packagesRoot());
     // The worker writes while the user goes on.
     QVERIFY(ball->apply({setInput("ball", "segments", 9)}).ok());

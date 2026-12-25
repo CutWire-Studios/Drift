@@ -892,9 +892,14 @@ void CoreTest::easingAndFadeShapeJsonUnchanged()
     const drift::FadeShape readHandles = drift::FadeShape::fromJson(handles.toJson());
     QVERIFY(readHandles.hasHandles());
     QCOMPARE(readHandles.handle2(), QPointF(0.8, 0.9));
-    // An empty or missing shape reads as the default diagonal, as it always has.
-    QCOMPARE(drift::FadeShape::fromJson(QJsonValue()).points().size(), 2);
-    QCOMPARE(drift::FadeShape::fromJson(QJsonArray()).points().size(), 2);
+    // An empty or missing shape stays unset, so that loading and saving does not change it. It gives the
+    // same gains as the diagonal.
+    for (const QJsonValue &unset : {QJsonValue(), QJsonValue(QJsonArray())}) {
+        const drift::FadeShape shape = drift::FadeShape::fromJson(unset);
+        QVERIFY(shape.isEmpty());
+        QCOMPARE(shape.gainAt(0.3), 0.3);
+        QCOMPARE(compact(shape.toJson()), QByteArray("[]"));
+    }
 }
 
 // Keyframe tracks are written through Glaze; these are the bytes the hand-written writer produced,

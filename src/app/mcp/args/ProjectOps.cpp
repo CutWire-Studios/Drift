@@ -121,6 +121,19 @@ struct glz::json_schema<drift::mcp::SaveProjectArgs>
 };
 
 template <>
+struct glz::json_schema<drift::mcp::SaveProjectAsFolderArgs>
+{
+    schema parent{.description = "Absolute path of the folder to create the project folder in"};
+    schema name{.description = "Project folder name; .driftproj is added"};
+};
+
+template <>
+struct glz::json_schema<drift::mcp::RestoreProjectBackupArgs>
+{
+    schema id{.description = "Backup id from list_project_backups"};
+};
+
+template <>
 struct glz::json_schema<drift::mcp::ExportVideoArgs>
 {
     schema path{.description = "Absolute output path, or a directory to auto-name inside"};
@@ -207,7 +220,7 @@ struct glz::json_schema<drift::mcp::TemplateRenderArgs>
 template <>
 struct glz::json_schema<drift::mcp::LoadProjectArgs>
 {
-    schema path{.description = "Absolute .drift or .json path"};
+    schema path{.description = "Absolute path of a .drift file or a .driftproj folder"};
 };
 
 template <>
@@ -346,6 +359,35 @@ void addProjectOps(QList<RegisteredOp> &ops)
                        "save_failed with the reason. When the undo history is too large to save with the "
                        "project, the project is saved without it and the result has history_dropped:true.",
     }));
+    ops.append(makeOp<&McpDispatcher::opSaveProjectAsFolder>({
+        .name = "save_project_as_folder",
+        .toolbox = "project",
+        .when = "Keep the project as editable files",
+        .description = "Save the open project as a folder of JSON files, <parent>/<name>.driftproj, and continue "
+                       "in it: later edits are written there, and changes made to the files are read back. Fails "
+                       "save_failed when that folder exists and is not empty. Returns {path}. project_folder_guide "
+                       "has the format.",
+    }));
+    ops.append(makeOp<&McpDispatcher::opListProjectBackups>({
+        .name = "list_project_backups",
+        .toolbox = "project",
+        .when = "See earlier saves of this project",
+        .description = "Returns {backups:[{id, savedAt, size}]}, newest first: the earlier saves of the open "
+                       "project kept on this device. Empty until the project has been saved over.",
+        .readOnly = true,
+        .idempotent = true,
+    }));
+    ops.append(makeOp<&McpDispatcher::opRestoreProjectBackup>({
+        .name = "restore_project_backup",
+        .toolbox = "project",
+        .when = "Go back to an earlier save",
+        .description = "Open a backup from list_project_backups, replacing the open timeline, as unsaved work "
+                       "with no path: save_project then needs a path, and the project file is not changed. "
+                       "DISCARDS unsaved changes without warning and clears the undo stack — save_project first "
+                       "if the current project matters (inspect.dirty tells you). Returns what load_project "
+                       "returns, with id in place of path.",
+        .destructive = true,
+    }));
     ops.append(makeOp<&McpDispatcher::opListExportOptions>({
         .name = "list_export_options",
         .toolbox = "project",
@@ -471,8 +513,7 @@ void addProjectOps(QList<RegisteredOp> &ops)
         .name = "load_project",
         .toolbox = "project",
         .when = "Open a project file",
-        .description = "Load a .drift bundle or a JSON document from Save as JSON, replacing the open timeline. "
-                       "JSON is an import: inspect.path stays empty and save_project still needs a .drift path. "
+        .description = "Load a .drift file or a .driftproj project folder, replacing the open timeline. "
                        "DISCARDS unsaved changes without warning and clears the undo stack — save_project first "
                        "if the current project matters (inspect.dirty tells you). Media whose file was "
                        "rewritten in place since the project was saved is re-probed before this returns: those "
@@ -483,7 +524,9 @@ void addProjectOps(QList<RegisteredOp> &ops)
                        "addonId/addonName are non-empty when the project's bundle recorded a fonts addon that "
                        "is not installed as the provider of that family (install it with the addon tools); "
                        "empty means nothing is known to supply it. scenesWaitingForPermission lists the 3D scene "
-                       "packages that came with the project and will not run until the user allows it (accept_scene_code).",
+                       "packages that came with the project and will not run until the user allows it (accept_scene_code). "
+                       "A file that could not be taken as it was adds loadReport {lost, repaired, newer}; with "
+                       "anything lost the project opens unsaved with no path, and the damaged file is left as it is.",
         .destructive = true,
     }));
     ops.append(makeOp<&McpDispatcher::opNewProject>({

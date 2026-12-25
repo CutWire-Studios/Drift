@@ -38,13 +38,14 @@ Platform.MenuBar {
             onTriggered: menuBar.header.saveProjectAs()
         }
         Platform.MenuItem {
-            text: qsTr("Save Project &JSON…")
+            text: qsTr("Save as Project &Folder…")
             enabled: !menuBar.appWindow.showStartScreen
-            onTriggered: menuBar.header.saveProjectJson()
+            onTriggered: menuBar.header.saveProjectAsFolder()
         }
         Platform.MenuItem {
-            text: qsTr("Open Project JSON…")
-            onTriggered: menuBar.header.openProjectJson()
+            text: qsTr("Restore Previous Version…")
+            enabled: !menuBar.appWindow.showStartScreen
+            onTriggered: menuBar.header.openRestoreVersion()
         }
         Platform.MenuSeparator {}
         Platform.MenuItem {
