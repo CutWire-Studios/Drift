@@ -21,6 +21,7 @@
 #include <QHash>
 #include <QImage>
 #include <QMutex>
+#include <QSet>
 #include <QtGlobal>
 
 #ifdef Q_OS_ANDROID
@@ -570,6 +571,39 @@ QStringList presetsToList(const char *const *presets)
     return out;
 }
 
+// A CUDA device opening says nothing about NVENC: the driver can be older than the NVENC API FFmpeg
+// was compiled against, and not every GPU encodes every codec. Only opening the encoder tells.
+bool nvencEncoderOpens(const AVCodec *encoder)
+{
+    static const QSet<QByteArray> usable = [] {
+        QSet<QByteArray> names;
+        AVBufferRef *rawDevice = nullptr;
+        if (av_hwdevice_ctx_create(&rawDevice, AV_HWDEVICE_TYPE_CUDA, nullptr, nullptr, 0) < 0)
+            return names;
+        const drift::AvBufferRefPtr device(rawDevice);
+        for (const char *const *candidates : {kH264Nvenc, kHevcNvenc, kAv1Nvenc}) {
+            const AVCodec *codec = findEncoder(candidates);
+            if (!codec)
+                continue;
+            const drift::AvCodecContextPtr ctx(avcodec_alloc_context3(codec));
+            if (!ctx)
+                continue;
+            ctx->width = 640;
+            ctx->height = 360;
+            ctx->pix_fmt = AV_PIX_FMT_NV12;
+            ctx->time_base = AVRational{1, 30};
+            ctx->hw_device_ctx = av_buffer_ref(device.get());
+            const int rc = avcodec_open2(ctx.get(), codec, nullptr);
+            // Out of memory is what the driver reports when other programs hold all the encode
+            // sessions, which does not make the encoder unusable for good.
+            if (rc >= 0 || rc == AVERROR(ENOMEM))
+                names.insert(QByteArray(codec->name));
+        }
+        return names;
+    }();
+    return usable.contains(QByteArray(encoder->name));
+}
+
 QVariantMap videoDefToMap(const VideoCodecDef &def)
 {
     const AVCodec *enc = findEncoder(def.encoderNames);
@@ -591,6 +625,8 @@ QVariantMap videoDefToMap(const VideoCodecDef &def)
                 available = false;
 #endif
             available = available && drift::hwaccel::deviceAvailable(type, device);
+            if (def.hw == HwBackend::Nvenc)
+                available = available && nvencEncoderOpens(enc);
         }
     }
 
@@ -2334,6 +2370,10 @@ Expected<> Exporter::run(const drift::Project &source, const ExportSettings &set
                 // pool of codec instances, and a refusal is nearly always one of those two.
                 error = QStringLiteral("Could not open the %1 encoder. This device may not support "
                                        "this resolution, or another app is using the encoder.")
+                            .arg(hwEncoderLabel(*vdef));
+            } else if (vdef->hw == HwBackend::Nvenc && !nvencEncoderOpens(vcodec)) {
+                error = QStringLiteral("Could not open the %1 encoder. The NVIDIA driver is too old, "
+                                       "or this GPU cannot encode this format.")
                             .arg(hwEncoderLabel(*vdef));
             } else if (vdef->hw != HwBackend::None) {
                 error = QStringLiteral(
