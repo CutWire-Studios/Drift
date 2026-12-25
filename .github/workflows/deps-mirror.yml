@@ -106,8 +106,28 @@ jobs:
       # The fork has no 9.1 addin yet; addins only set GIT_BRANCH, which GIT_BRANCH_OVERRIDE replaces.
       FFMPEG_ADDIN: "9.0"
       FFMPEG_BUILDS_COMMIT: c2b6aa6ae70169da50b2f73a6979defecb6dcab1
+      # nv-codec-headers n12.0.16.2 (NVIDIA driver 520.56.06 on Linux, 522.25 on Windows).
+      NV_CODEC_HEADERS_COMMIT: 956b49b0d3a19465e8eb997b7e39c548ad9dd4b2
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      # NVENC refuses any driver older than the SDK headers FFmpeg was compiled with. The images
+      # carry SDK 13.1, which needs driver 610 and so locks out every GPU whose last driver branch
+      # is 580 (Maxwell, Pascal, Volta). 12.0 is the oldest SDK with AV1 encoding. build.sh runs
+      # the image by tag, so tagging ours the same makes it pick up the older headers.
+      # Not winarm64: FFmpeg-Builds only supports NVIDIA there from SDK 13.1.
+      - name: Use older NVENC headers
+        if: matrix.target != 'winarm64'
+        run: |
+          docker build --pull -t "ghcr.io/btbn/ffmpeg-builds/${{ matrix.target }}-gpl-shared-${FFMPEG_ADDIN}:latest" - <<EOF
+          FROM ghcr.io/btbn/ffmpeg-builds/${{ matrix.target }}-gpl-shared-${FFMPEG_ADDIN}:latest
+          RUN git init -q /tmp/nv && cd /tmp/nv \
+              && git fetch -q --depth 1 https://github.com/FFmpeg/nv-codec-headers.git ${NV_CODEC_HEADERS_COMMIT} \
+              && git checkout -q FETCH_HEAD \
+              && make PREFIX="\$FFBUILD_PREFIX" install \
+              && rm -rf /tmp/nv \
+              && pkg-config --max-version=12.1 ffnvcodec
+          EOF
 
       - name: Build
         run: |
