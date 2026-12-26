@@ -9,9 +9,11 @@
 #include <QStandardPaths>
 #include <QTemporaryDir>
 
+#include "engine/repair/IsoBmffWalker.h"
 #include "engine/repair/ParameterSets.h"
 #include "engine/repair/QuickHealth.h"
 #include "engine/repair/RepairExport.h"
+#include "engine/repair/RepairFile.h"
 #include "engine/repair/RepairScan.h"
 
 using namespace drift::repair;
@@ -36,6 +38,7 @@ private slots:
     void rebuildKeepsReferenceRotation();
     void exportsCarvedKeyframes();
     void trimsToCleanRange();
+    void hostileSampleTableIsBoundedByFileSize();
 
 private:
     QString path(const char *name) const { return m_dir.filePath(QString::fromLatin1(name)); }
@@ -385,6 +388,44 @@ void TestMediaRepair::trimsToCleanRange()
     QVERIFY(check->opens);
     QVERIFY(check->videoFrames > 0);
     QCOMPARE(check->concealed + check->errors, 0);
+}
+
+// 1000 chunks that all point at offset 0 claim a million one-byte samples in a file of a few KB,
+// and a fragment with a negative base offset claims a million more without spending a byte on them.
+void TestMediaRepair::hostileSampleTableIsBoundedByFileSize()
+{
+    const auto be32 = [](uint32_t v) {
+        const char b[4] = {char(v >> 24), char(v >> 16), char(v >> 8), char(v)};
+        return QByteArray(b, 4);
+    };
+    const auto box = [&](const char *type, const QByteArray &payload) {
+        return be32(uint32_t(8 + payload.size())) + type + payload;
+    };
+    constexpr int kChunks = 1000;
+    constexpr int kSamples = kChunks * 1000;
+    const QByteArray stbl = box("stsz", be32(0) + be32(1) + be32(kSamples))
+                            + box("stsc", be32(0) + be32(1) + be32(1) + be32(1000) + be32(1))
+                            + box("stco", be32(0) + be32(kChunks) + QByteArray(4 * kChunks, '\0'));
+    const QByteArray mdia = box("mdhd", be32(0) + be32(0) + be32(0) + be32(1000) + be32(0) + be32(0))
+                            + box("hdlr", be32(0) + be32(0) + "vide")
+                            + box("minf", box("stbl", stbl));
+
+    const QByteArray tfhd = be32(0x11) + be32(0) + be32(0xfff80000) + be32(0) + be32(1);
+    const QByteArray moof = box("traf", box("tfhd", tfhd) + box("trun", be32(0) + be32(kSamples)));
+
+    QFile out(path("hostile.mp4"));
+    QVERIFY(out.open(QIODevice::WriteOnly));
+    out.write(box("ftyp", QByteArray("isom") + be32(0)) + box("moov", box("trak", box("mdia", mdia)))
+              + box("moof", moof));
+    out.close();
+
+    RepairFile file(out.fileName());
+    QVERIFY(file.isOpen());
+    const IndexWalk walk = walkIsoBmff(file);
+    QCOMPARE(walk.tracks.size(), size_t(1));
+    QCOMPARE(walk.tracks[0].samples, 2 * kSamples);
+    QVERIFY(walk.missingSamples >= 2 * kSamples - file.size());
+    verifyTiling(walk.spans, file.size());
 }
 
 QTEST_GUILESS_MAIN(TestMediaRepair)
