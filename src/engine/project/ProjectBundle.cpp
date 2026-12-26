@@ -114,19 +114,20 @@ bool isSequenceEntry(const MediaEntry &entry)
     return entry.resourceOf.isEmpty() && isImageSequencePath(entry.originalPath);
 }
 
+// `used` holds case-folded names: "A.mp4" and "a.mp4" are one file once unpacked on Windows or macOS.
 QString uniqueName(const QFileInfo &info, const QSet<QString> &used)
 {
     QString name = info.fileName();
     if (name.isEmpty())
         name = QStringLiteral("media");
     // Two clips can carry the same basename from different directories.
-    if (used.contains(name)) {
+    if (used.contains(name.toCaseFolded())) {
         const QString base = info.completeBaseName();
         const QString suffix = info.suffix().isEmpty() ? QString() : QLatin1Char('.') + info.suffix();
         int n = 2;
         do {
             name = QStringLiteral("%1-%2%3").arg(base).arg(n++).arg(suffix);
-        } while (used.contains(name));
+        } while (used.contains(name.toCaseFolded()));
     }
     return name;
 }
@@ -795,7 +796,7 @@ QList<BlobSource> planMedia(QList<MediaEntry> &media)
     // "images/img_0.png" cannot collide. Reserved before any flat name is picked.
     for (auto it = documentFolder.begin(); it != documentFolder.end(); ++it) {
         const QString folder = uniqueName(QFileInfo(documentFolderName(it.key())), usedNames);
-        usedNames.insert(folder);
+        usedNames.insert(folder.toCaseFolded());
         it.value() = folder;
     }
 
@@ -823,7 +824,7 @@ QList<BlobSource> planMedia(QList<MediaEntry> &media)
                                                             .arg(entry.italic ? QStringLiteral("-italic") : QString(),
                                                                  suffix.isEmpty() ? QStringLiteral("ttf") : suffix)),
                                               usedNames);
-            usedNames.insert(QFileInfo(name).fileName());
+            usedNames.insert(QFileInfo(name).fileName().toCaseFolded());
             entry.fileName = name;
             addBlob(entry, key, {.path = {}, .sourcePath = {}, .data = entry.data, .size = entry.data.size(), .deflate = false});
             continue;
@@ -872,7 +873,7 @@ QList<BlobSource> planMedia(QList<MediaEntry> &media)
         QString name = layoutName;
         if (name.isEmpty()) {
             name = uniqueName(info, usedNames);
-            usedNames.insert(name);
+            usedNames.insert(name.toCaseFolded());
         }
         entry.fileName = name;
         addBlob(entry, key, std::move(blob));
