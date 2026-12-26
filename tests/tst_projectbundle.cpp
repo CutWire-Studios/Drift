@@ -31,6 +31,7 @@ private slots:
     void init();
     void roundTripsMixedStorage();
     void dedupesRepeatedPaths();
+    void namesDifferingOnlyInCaseStayApart();
     void keepsDocumentResourceLayout();
     void compressesTextButNotMedia();
     void rejectsImplausibleManifestSize();
@@ -250,7 +251,26 @@ void TestProjectBundle::dedupesRepeatedPaths()
     QDir dir(m_tmp.filePath(QStringLiteral("dedup-out")));
     QHash<QString, QString> remap;
     { const auto bundleResult = extract(path, dir.path(), {}, &remap); QVERIFY2(bundleResult, qPrintable(bundleResult.error_or(QString()))); }
-    QCOMPARE(dir.entryList(QDir::Files).size(), 2);
+    // Windows does not hide dot files, so the extraction index is listed on purpose everywhere.
+    QCOMPARE(dir.entryList(QDir::Files | QDir::Hidden, QDir::Name),
+             (QStringList{QStringLiteral(".extracted.json"), QStringLiteral("a.mp4"), QStringLiteral("face.json")}));
+}
+
+// Windows and macOS disks would unpack "A.mp4" over "a.mp4".
+void TestProjectBundle::namesDifferingOnlyInCaseStayApart()
+{
+    WriteRequest request = sampleRequest();
+    QVERIFY(QDir(m_tmp.path()).mkpath(QStringLiteral("other")));
+    MediaEntry upper = request.media.at(0);
+    upper.originalPath = writeSource(QStringLiteral("other/A.mp4"), QByteArray(4096, '\x03'));
+    request.media.append(upper);
+
+    const QString path = m_tmp.filePath(QStringLiteral("case.drift"));
+    { const auto bundleResult = write(path, request, {}); QVERIFY2(bundleResult, qPrintable(bundleResult.error_or(QString()))); }
+    const auto info = readManifest(path);
+    QVERIFY2(info.has_value(), qPrintable(info.error_or(QString())));
+    QCOMPARE(info->media.at(0).fileName, QStringLiteral("a.mp4"));
+    QCOMPARE(info->media.at(3).fileName, QStringLiteral("A-2.mp4"));
 }
 
 void TestProjectBundle::keepsDocumentResourceLayout()
