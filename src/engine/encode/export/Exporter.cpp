@@ -604,6 +604,31 @@ bool nvencEncoderOpens(const AVCodec *encoder)
     return usable.contains(QByteArray(encoder->name));
 }
 
+// A VideoToolbox device opens on a Mac with no hardware encoder at all (a virtual machine), and not
+// every Mac encodes HEVC. Only opening the encoder tells.
+bool videoToolboxEncoderOpens(const AVCodec *encoder)
+{
+    static const QSet<QByteArray> usable = [] {
+        QSet<QByteArray> names;
+        for (const char *const *candidates : {kH264Vt, kHevcVt}) {
+            const AVCodec *codec = findEncoder(candidates);
+            if (!codec)
+                continue;
+            const drift::AvCodecContextPtr ctx(avcodec_alloc_context3(codec));
+            if (!ctx)
+                continue;
+            ctx->width = 640;
+            ctx->height = 360;
+            ctx->pix_fmt = AV_PIX_FMT_NV12;
+            ctx->time_base = AVRational{1, 30};
+            if (avcodec_open2(ctx.get(), codec, nullptr) >= 0)
+                names.insert(QByteArray(codec->name));
+        }
+        return names;
+    }();
+    return usable.contains(QByteArray(encoder->name));
+}
+
 QVariantMap videoDefToMap(const VideoCodecDef &def)
 {
     const AVCodec *enc = findEncoder(def.encoderNames);
@@ -627,6 +652,8 @@ QVariantMap videoDefToMap(const VideoCodecDef &def)
             available = available && drift::hwaccel::deviceAvailable(type, device);
             if (def.hw == HwBackend::Nvenc)
                 available = available && nvencEncoderOpens(enc);
+            if (def.hw == HwBackend::VideoToolbox)
+                available = available && videoToolboxEncoderOpens(enc);
         }
     }
 
