@@ -28,6 +28,9 @@ depends=(
 # clang, so gcc is not an option there even though it builds Drift itself. lld is the linker
 # Drift itself is linked with (-DDRIFT_LINKER=lld below), which is much faster than GNU ld.
 makedepends=('cmake' 'ninja' 'git' 'pkgconf' 'qt6-tools' 'xorg-server-xvfb' 'clang' 'gn' 'python' 'lld')
+# check()-only: without a colour emoji font, fallback picks a monochrome glyph (noto-fonts has one)
+# and the Skia test's colour assertion fails.
+checkdepends=('noto-fonts-emoji')
 # Defaults to the tagged release; CI overrides _commit (e.g. to $GITHUB_SHA)
 # to build the exact commit that triggered the workflow instead.
 _commit="${_commit:-v$pkgver}"
