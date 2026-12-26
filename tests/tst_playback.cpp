@@ -23,6 +23,7 @@ private slots:
     void clockGraceScalesWithRate();
     void clockLateSyncAnchorsToSink();
     void clockNeverRunsBackwardOnLateFirstSync();
+    void clockHoldsUntilQueuedAudioDrains();
     void produceAdvancesWithRenderedSamples();
     void playbackTracksSinkPosition();
     void seekWhileRunningKeepsClockAlive();
@@ -190,6 +191,32 @@ void PlaybackTest::clockNeverRunsBackwardOnLateFirstSync()
 
     clock.syncPlaybackUsAt(0, syncNs);
     QVERIFY(clock.currentTimeUsAt(syncNs) >= before);
+}
+
+void PlaybackTest::clockHoldsUntilQueuedAudioDrains()
+{
+    constexpr qint64 t0 = 1'000'000'000;
+    const drift::TimeUs start = drift::secondsToUs(2.0);
+    for (const double rate : {1.0, 2.0}) {
+        PlaybackClock clock;
+        clock.reset(start, 48000);
+        clock.setRate(rate);
+        clock.startAt(t0);
+
+        // 100 ms of older audio is still queued when this stream's first samples go in, and the
+        // sink pulls every 20 ms. The playhead must not creep forward between those fills.
+        for (int ms = 0; ms < 100; ms += 20) {
+            const qint64 fillNs = t0 + ms * 1'000'000LL;
+            clock.syncPlaybackUsAt((ms - 100) * 1'000LL, fillNs);
+            QCOMPARE(clock.currentTimeUsAt(fillNs), start);
+            QCOMPARE(clock.currentTimeUsAt(fillNs + 19'000'000), start);
+        }
+
+        // From there it moves without a stall.
+        QCOMPARE(clock.currentTimeUsAt(t0 + 100'000'000), start);
+        QCOMPARE(clock.currentTimeUsAt(t0 + 110'000'000),
+                 start + static_cast<drift::TimeUs>(rate * 10'000));
+    }
 }
 
 void PlaybackTest::produceAdvancesWithRenderedSamples()

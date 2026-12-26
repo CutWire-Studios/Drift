@@ -24,6 +24,9 @@ QtObject {
     // re-sync, then resumed) holds the needle until it is passed instead of stepping it back.
     // Seeks, loops and anything further back than the lead still snap.
     property real _holdSeconds: -1
+    // Playback holds at the start until its audio is audible. Leading before the first publish
+    // would run the needle ahead and then stall it there (#543).
+    property bool _advancing: false
 
     function _reanchor(snap) {
         const published = EditorState.playheadSeconds
@@ -31,6 +34,7 @@ QtObject {
         const behind = seconds - published
         _holdSeconds = (!snap && _running && rate > 0 && behind > 0 && behind <= maxLeadSeconds * rate)
                 ? seconds : -1
+        _advancing = !snap
         _anchorSeconds = published
         _anchorMs = Date.now()
         if (!_running)
@@ -47,8 +51,9 @@ QtObject {
         running: root._running
         onTriggered: {
             const rate = EditorState.playback ? EditorState.playback.playbackRate : 1
-            const lead = Math.min(root.maxLeadSeconds * rate,
-                                  (Date.now() - root._anchorMs) / 1000 * rate)
+            const lead = root._advancing
+                    ? Math.min(root.maxLeadSeconds * rate, (Date.now() - root._anchorMs) / 1000 * rate)
+                    : 0
             const next = root._anchorSeconds + Math.max(0, lead)
             if (root._holdSeconds >= 0 && next < root._holdSeconds)
                 return
