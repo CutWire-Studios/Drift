@@ -6,7 +6,7 @@ set(CMAKE_OSX_DEPLOYMENT_TARGET "12.0" CACHE STRING "Oldest macOS release Drift 
 
 # C is enabled for JUCE only: its modules compile a handful of C sources (zlib, flac, oggvorbis)
 # and its CMake refuses to configure without it.
-project(Drift VERSION 1.0.0 LANGUAGES CXX C)
+project(Drift VERSION 1.1.0 LANGUAGES CXX C)
 
 # ccache 4.14 rejects clang-cl's `-clang:` prefix as an unsupported compiler option, which makes
 # every Windows clang-cl compile uncacheable. Switch CMake's C++23 flag and Ninja depfiles back

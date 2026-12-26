@@ -1,6 +1,6 @@
 # Maintainer: Suhas Dissanayake <suhasdissa@gmail.com>
 pkgname=drift
-pkgver=1.0.0
+pkgver=1.1.0
 pkgrel=1
 pkgdesc="Beginner-friendly open-source video editor built with Qt 6, QML and FFmpeg"
 arch=('x86_64' 'aarch64')
