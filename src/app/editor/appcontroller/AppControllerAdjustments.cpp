@@ -1478,7 +1478,7 @@ bool AppController::focusCameraOn(int trackIndex, int clipIndex, int targetTrack
         return false;
     }
     const Expected<bool> set =
-        setCameraLens(trackIndex, clipIndex, {.focusDistance = *distance}, -1.0, false, tr("Focus on clip"));
+        setCameraLens(trackIndex, clipIndex, {.focusDistance = distance}, -1.0, false, tr("Focus on clip"));
     if (!set)
         setLastMessage(set.error(), QStringLiteral("warning"));
     return set.value_or(false);

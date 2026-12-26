@@ -787,7 +787,7 @@ QJsonObject McpDispatcher::opSetCameraLens(const SetCameraLensArgs &args)
     const int track = state.track;
     const int index = state.clip;
     if (args.focus_on) {
-        const ClipRefArgs targetRef{.clip = *args.focus_on, .track = {}, .index = {}};
+        const ClipRefArgs targetRef{.clip = args.focus_on, .track = {}, .index = {}};
         const ClipRef ref = resolveClip(targetRef);
         if (!ref.valid())
             return clipRefError(targetRef);
