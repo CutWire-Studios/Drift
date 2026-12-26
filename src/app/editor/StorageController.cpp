@@ -463,7 +463,7 @@ void StorageController::continueClearing(const drift::UnusedData &plan, const dr
         [places = places(), ids = m_clearing, before = m_clearStarted, trash = m_trash] {
             return removeCaches(places, ids, before, trash);
         }));
-}
+} // NOLINT(clang-analyzer-cplusplus.NewDeleteLeaks): parented to this, deleted on finished
 
 void StorageController::removeUnused(const drift::UnusedData &plan, const drift::UnusedDataInput &input)
 {
