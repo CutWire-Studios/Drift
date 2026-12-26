@@ -309,6 +309,7 @@ qt_add_executable(tst_playback
     tst_playback.cpp
     ../src/playback/PlaybackClock.cpp
     ../src/playback/AudioOutputChannel.cpp
+    ../src/playback/AudioScrubGrain.cpp
 )
 target_include_directories(tst_playback PRIVATE ../src)
 target_link_libraries(tst_playback PRIVATE Qt6::Test Qt6::Multimedia driftcore)

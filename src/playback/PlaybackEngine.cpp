@@ -212,6 +212,7 @@ PlaybackEngine::PlaybackEngine(QObject *parent)
     if (const int size = settings.value(QStringLiteral("preview/proxySize")).toInt();
         isKnownProxySize(size))
         drift::ReverseProxyCache::previewProxyShortSide = size;
+    m_audioScrubbing = settings.value(QStringLiteral("preview/audioScrubbing"), false).toBool();
 
     m_compositor.setDropLateFrames(true);
     m_compositor.setAdaptiveQuality(isAutoQuality());
@@ -309,6 +310,8 @@ void PlaybackEngine::onAudioSinkRebuilt()
 {
     if (m_playing)
         m_playheadUs = m_clock.currentTimeUs();
+    // The rest of a running grain is counted in the old sink's samples.
+    m_scrubGrain.cancel();
     m_sampleRate = m_audio->sampleRate();
     m_mixer.resetClipAudioState();
     m_audioStreamGeneration.fetch_add(1, std::memory_order_release);
@@ -320,6 +323,8 @@ void PlaybackEngine::onAudioSinkRebuilt()
 
 void PlaybackEngine::setProject(drift::Project *project)
 {
+    m_scrubGrain.cancel();
+    m_scrubSinkStarted = false; // the next project may want another sample rate
     m_project = project;
     m_mixer.setProject(project);
     m_compositor.setProject(project);
@@ -412,12 +417,16 @@ void PlaybackEngine::setPlayheadUs(drift::TimeUs us)
         m_scrubSettleTimer.start();
     }
     requestStreams(m_playheadUs);
+    if (m_scrubbing)
+        scrubAudio();
 }
 
 void PlaybackEngine::beginScrub()
 {
     m_scrubbing = true;
     m_scrubSeeks = 0;
+    if (canScrubAudio())
+        startScrubSink();
 }
 
 void PlaybackEngine::endScrub()
@@ -429,6 +438,33 @@ void PlaybackEngine::endScrub()
     m_scrubSettleTimer.stop();
     if (!m_playing)
         requestStreams(m_playheadUs);
+}
+
+bool PlaybackEngine::canScrubAudio() const
+{
+    return audioScrubbing() && m_project && !m_playing && !m_voiceoverRecording;
+}
+
+// No audio focus on Android: a grain lasts well under a second, and asking for focus would pause the
+// user's music on every touch of the timeline.
+void PlaybackEngine::startScrubSink()
+{
+    m_scrubSinkStarted = true;
+    // m_sampleRate follows through onAudioSinkRebuilt() if this reopens the sink.
+    m_audio->setPreferredSampleRate(m_project->sampleRate());
+    m_audio->start();
+}
+
+void PlaybackEngine::scrubAudio()
+{
+    if (!canScrubAudio() || m_playheadUs >= m_project->durationUs())
+        return;
+    if (!m_scrubSinkStarted)
+        startScrubSink();
+    // Edits made while paused have not reached the mixer. Unchanged, this is a pointer comparison.
+    pushAudioSnapshot();
+    // Last: opening the sink cancels whatever was requested before it.
+    m_scrubGrain.request(m_playheadUs);
 }
 
 void PlaybackEngine::resyncAudioAt(drift::TimeUs us)
@@ -591,6 +627,16 @@ void PlaybackEngine::setProxySize(int shortSide)
     refreshFrame();
 }
 
+void PlaybackEngine::setAudioScrubbing(bool enabled)
+{
+    if (audioScrubbing() == enabled)
+        return;
+    m_audioScrubbing = enabled;
+    m_scrubGrain.cancel();
+    QSettings().setValue(QStringLiteral("preview/audioScrubbing"), enabled);
+    emit audioScrubbingChanged();
+}
+
 void PlaybackEngine::setDecodeMode(const QString &mode)
 {
     const QString normalized = normalizeDecodeMode(mode);
@@ -742,6 +788,7 @@ void PlaybackEngine::play()
     m_scrubbing = false;
     m_scrubSeeks = 0;
     m_scrubSettleTimer.stop();
+    m_scrubGrain.cancel();
 
     m_mixer.resetClipAudioState();
     m_audioStreamGeneration.fetch_add(1, std::memory_order_release);
@@ -1143,6 +1190,23 @@ int PlaybackEngine::fillAudio(float *buffer, int sampleCount)
     if (!buffer || sampleCount <= 0)
         return 0;
 
+    if (!m_playing && m_project && m_audioScrubbing.load(std::memory_order_relaxed)) {
+        // The clock and the sink anchor stay out of this: to them it is the same as paused silence.
+        // The channel's rate rather than m_sampleRate, which play() writes while this may run.
+        const int sampleRate = m_audio->sampleRate();
+        m_scrubGrain.render(buffer, sampleCount, sampleRate,
+                            [this, sampleRate](drift::TimeUs startUs, int frames, bool first, float *stereo) {
+                                if (first) {
+                                    // Clip state notices the jump itself and re-primes; a decoder
+                                    // would read a short one as ordinary playback.
+                                    ClipReaderPool::instance().resetAudioStreams();
+                                    m_grainMixed = true;
+                                }
+                                m_mixer.mix(startUs, frames, sampleRate, stereo);
+                            });
+        return sampleCount;
+    }
+
     if (!m_playing || !m_project) {
         std::memset(buffer, 0, static_cast<size_t>(sampleCount) * 2 * sizeof(float));
         return sampleCount;
@@ -1156,6 +1220,12 @@ int PlaybackEngine::fillAudio(float *buffer, int sampleCount)
     if (generation != m_anchoredGeneration) {
         m_anchoredGeneration = generation;
         m_sinkPlayedUsOffset = m_audio->deliveredUSecs();
+        // A grain still mixing while play() reset the mixer leaves its own position behind, and a
+        // decoder that close to the playhead would carry on from there, out of sync.
+        if (m_grainMixed) {
+            m_grainMixed = false;
+            m_mixer.resetClipAudioState();
+        }
     }
 
     // Mix at the produce position (audio we are generating into the buffer),

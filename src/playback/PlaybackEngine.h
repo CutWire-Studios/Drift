@@ -1,6 +1,7 @@
 #pragma once
 
 #include "playback/preview/CompositorService.h"
+#include "playback/AudioScrubGrain.h"
 #include "playback/PlaybackClock.h"
 #include "playback/stats/PlaybackStats.h"
 #include "core/project/Project.h"
@@ -70,6 +71,8 @@ class PlaybackEngine : public QObject
     Q_PROPERTY(QList<drift::DecodeModeOption> decodeModes READ decodeModes NOTIFY decodeModesChanged FINAL)
     Q_PROPERTY(bool useProxies READ useProxies WRITE setUseProxies NOTIFY useProxiesChanged FINAL)
     Q_PROPERTY(int proxySize READ proxySize WRITE setProxySize NOTIFY proxySizeChanged FINAL)
+    // Paused scrubs and frame steps sound a short piece of the mix at each new position.
+    Q_PROPERTY(bool audioScrubbing READ audioScrubbing WRITE setAudioScrubbing NOTIFY audioScrubbingChanged FINAL)
     // Live playback counters for the diagnostics report and the preview overlay. Constant
     // because the block itself is owned here for the engine's lifetime; its contents change.
     Q_PROPERTY(PlaybackStats *stats READ stats CONSTANT FINAL)
@@ -102,6 +105,9 @@ public:
     void beginScrub();
     void endScrub();
     bool isScrubbing() const { return m_scrubbing; }
+    // Sounds the mix at the paused playhead once, when audioScrubbing is on. Seeks inside a scrub
+    // gesture do this themselves; this is for a frame step, which is not a gesture.
+    void scrubAudio();
     // setPlayheadUs without the composite, for a caller whose edit already schedules one.
     void resyncAudioAt(drift::TimeUs us);
     drift::TimeUs playheadUs() const { return m_playheadUs; }
@@ -163,6 +169,8 @@ public:
     void setUseProxies(bool use);
     int proxySize() const;
     void setProxySize(int shortSide);
+    bool audioScrubbing() const { return m_audioScrubbing.load(std::memory_order_relaxed); }
+    void setAudioScrubbing(bool enabled);
 
     PlaybackStats *stats() { return &m_stats; }
     const PlaybackStats *stats() const { return &m_stats; }
@@ -247,11 +255,14 @@ signals:
     void decodeModesChanged();
     void useProxiesChanged();
     void proxySizeChanged();
+    void audioScrubbingChanged();
     void playheadUsChanged(quint64 us);
 
 private:
     int fillAudio(float *buffer, int sampleCount);
     void ensureAudioSink();
+    bool canScrubAudio() const;
+    void startScrubSink();
     void onAudioSinkRebuilt();
     // Reads the clock and publishes the playhead when it has crossed into a new project frame.
     void advancePlayhead();
@@ -335,6 +346,14 @@ private:
     // a restart by bumping the generation below rather than reaching into its state.
     drift::ClipAudioRetimer m_rateRetimer;
     std::atomic<quint64> m_audioStreamGeneration{1};
+    std::atomic<bool> m_audioScrubbing{false};
+    AudioScrubGrain m_scrubGrain;
+    // The sink was already asked to run for scrubbing. A frame step does not ask again: on a machine
+    // with no audio device each ask is a failed open and an error message.
+    bool m_scrubSinkStarted = false;
+    // A grain moved the mixer's and the decoders' stream positions since the last playback. Audio
+    // thread only.
+    bool m_grainMixed = false;
     FrameCompositor::RenderOptions::TextEditDecor m_textEditDecor;
     FrameCompositor::RenderOptions::MaskView m_maskView;
     // Display cadence. The refresh rate comes from the window's screen and is 0 until one

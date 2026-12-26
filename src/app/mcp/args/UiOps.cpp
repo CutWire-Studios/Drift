@@ -82,6 +82,7 @@ struct glz::json_schema<drift::mcp::SetUiPreferencesArgs>
     schema proxySize{.description = "Short side of new proxies: 360, 540, 720 or 1080. Global, kept across sessions"};
     schema proxyLocation{.description = "Where new proxies and reversed clips are saved. Global, kept across sessions"};
     schema proxyFolder{.description = "Absolute path of an existing writable folder for proxyLocation folder. Global, kept across sessions"};
+    schema audioScrubbing{.description = "The user hears a short piece of the mix at each new position while dragging the playhead or stepping frames (Settings › Audio). Off by default. Global, kept across sessions"};
 };
 
 template <>
@@ -128,7 +129,7 @@ void addUiOps(QList<RegisteredOp> &ops)
         .toolbox = "ui",
         .when = "Read editor UI settings",
         .description = "Returns {theme:{overridden, dark}, autoKey, mediaGrid, reopenLastProject, proxySuggestion, "
-                       "useProxies, proxySize, proxyLocation, proxyFolder, agentNotifications}. autoKey (record keyframes) "
+                       "useProxies, proxySize, proxyLocation, proxyFolder, audioScrubbing, agentNotifications}. autoKey (record keyframes) "
                        "matters for set_transform: when true, a write to a property with no keys makes its first keyframe at the playhead (or its `at`), which must be inside the clip.",
         .readOnly = true,
         .idempotent = true,
@@ -234,7 +235,8 @@ void addUiOps(QList<RegisteredOp> &ops)
                        "when that folder refuses a write), cache (Drift's cache, pruned past its size limit) or "
                        "folder (proxyFolder, an existing writable folder; Drift's cache while it's missing). Changing "
                        "the folder moves or deletes nothing, but proxies in the previous folder are no longer found "
-                       "(choose it again to find them). "
+                       "(choose it again to find them). audioScrubbing only sounds for the user's own scrubs and frame "
+                       "steps, not for your seeks. "
                        "Returns the resulting flags plus theme {overridden, dark}.",
     }));
     ops.append(makeOp<&McpDispatcher::opSetPreviewView>({

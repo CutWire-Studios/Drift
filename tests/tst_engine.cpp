@@ -673,6 +673,7 @@ private slots:
     void panLawIsUnityAtCentreAndSilencesOneSide();
     void retimedAudioLengthTracksTimeline();
     void retimedAudioSurvivesBlockSizeChanges();
+    void retimedAudioIsAudibleInShortGrains();
     void reversedRetimedAudioIsNotSilent();
     void rampedSpeedCurveRetimesAudioClip();
     void clipAudioRetimerStreamsSyntheticSource();
@@ -18246,6 +18247,32 @@ void EngineTest::retimedAudioSurvivesBlockSizeChanges()
                      qPrintable(QStringLiteral("block %1 of %2 frames").arg(b).arg(frames)));
         }
         t += static_cast<drift::TimeUs>(frames) * drift::kUsPerSecond / kToneRate;
+    }
+}
+
+// Audio scrubbing plays a clip in 80 ms pieces at jumping positions. The stretcher re-primes at each
+// jump, and must have sound from the first block instead of spending the piece on priming.
+void EngineTest::retimedAudioIsAudibleInShortGrains()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString path = makeToneAudio(dir);
+    if (path.isEmpty())
+        QSKIP("ffmpeg not available to generate a test clip");
+
+    drift::Project project = makeRetimedToneProject(path, 0.5, false);
+    AudioMixer mixer;
+    mixer.setProject(&project);
+
+    constexpr int kFrames = 480;
+    QVector<float> buffer(kFrames * 2);
+    for (const drift::TimeUs startUs : {1'000'000, 1'040'000, 3'000'000, 500'000}) {
+        ClipReaderPool::instance().resetAudioStreams();
+        for (int b = 0; b < 8; ++b) {
+            mixer.mix(startUs + static_cast<drift::TimeUs>(b) * kFrames * drift::kUsPerSecond / kToneRate, kFrames, kToneRate, buffer.data());
+            QVERIFY2(blockRms(buffer, kFrames) > 0.02,
+                     qPrintable(QStringLiteral("block %1 at %2 us").arg(b).arg(startUs)));
+        }
     }
 }
 

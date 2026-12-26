@@ -460,6 +460,7 @@ private slots:
     void rebakeAllStaleQueuesNothingWhileBusy();
     void proxyLocationPreference();
     void performanceSettingsRoundTrip();
+    void audioScrubbingPreferencePersists();
     void getPerformanceReplyShape();
     void binFolderOps();
     void removeAssetRefusesLockedTimeline();
@@ -18978,6 +18979,47 @@ void McpTest::performanceSettingsRoundTrip()
     QCOMPARE(r.value(QStringLiteral("settings")).toObject().value(QStringLiteral("read_ahead_ms")).toInt(), drift::tuning::Defaults::readAheadMs);
     QCOMPARE(r.value(QStringLiteral("settings")).toObject().value(QStringLiteral("reader_history_mib")).toInt(), 64);
     QVERIFY(drift::mcp::undoExemptOps().contains(QStringLiteral("set_performance")));
+}
+
+void McpTest::audioScrubbingPreferencePersists()
+{
+    // A global setting: a throwaway profile, as in performanceSettingsRoundTrip.
+    QStandardPaths::setTestModeEnabled(true);
+    const QString org = QCoreApplication::organizationName();
+    const QString app = QCoreApplication::applicationName();
+    QCoreApplication::setOrganizationName(QStringLiteral("DriftMcpScrubTest"));
+    QCoreApplication::setApplicationName(QStringLiteral("DriftMcpScrubTest"));
+    QSettings().clear();
+    const auto restore = qScopeGuard([&] {
+        QSettings().clear();
+        QCoreApplication::setOrganizationName(org);
+        QCoreApplication::setApplicationName(app);
+        QStandardPaths::setTestModeEnabled(false);
+    });
+    const QString key = QStringLiteral("audioScrubbing");
+    {
+        AssetLibrary library;
+        AppController state(&library);
+        drift::mcp::McpDispatcher dispatcher(&state);
+        QVERIFY(!state.playback()->audioScrubbing());
+        QCOMPARE(dispatcher.applyOne(QStringLiteral("get_ui_preferences"), {}).value(key), QJsonValue(false));
+
+        QCOMPARE(dispatcher.applyOne(QStringLiteral("set_ui_preferences"), {{key, QStringLiteral("loud")}})
+                     .value(QStringLiteral("error")).toString(), QStringLiteral("bad_args"));
+        QVERIFY(!state.playback()->audioScrubbing());
+
+        QSignalSpy changed(state.playback(), &PlaybackEngine::audioScrubbingChanged);
+        const QJsonObject r = dispatcher.applyOne(QStringLiteral("set_ui_preferences"), {{key, true}});
+        QVERIFY2(r.value(QStringLiteral("ok")).toBool(), qPrintable(dump(r)));
+        QCOMPARE(r.value(key), QJsonValue(true));
+        QVERIFY(state.playback()->audioScrubbing());
+        QCOMPARE(changed.count(), 1);
+    }
+    AssetLibrary library;
+    AppController state(&library);
+    QVERIFY(state.playback()->audioScrubbing());
+    state.playback()->setAudioScrubbing(false);
+    QVERIFY(!QSettings().value(QStringLiteral("preview/audioScrubbing"), true).toBool());
 }
 
 // get_performance's top level is read by agents as-is: the key set, the value types and the

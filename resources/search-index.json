@@ -1750,6 +1750,15 @@
       "descriptionSource": "Audio device used for recording voiceovers onto audio tracks."
     },
     {
+      "id": "audio-scrubbing",
+      "target": "settings:audio#audio-scrubbing",
+      "context": "SettingsAudioPage",
+      "source": "Audio scrubbing",
+      "keywords": "scrub playhead drag jog frame step sound",
+      "needs": [],
+      "descriptionSource": "Hear a short piece of the sound at each new position while you scrub the timeline or step through frames."
+    },
+    {
       "id": "controllers-enabled",
       "target": "settings:controllers#controllers-enabled",
       "context": "SettingsControllersPage",

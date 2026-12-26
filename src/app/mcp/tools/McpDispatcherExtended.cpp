@@ -4820,11 +4820,14 @@ QJsonObject McpDispatcher::opSetUiPreferences(const SetUiPreferencesArgs &args)
         m_controller->playback()->setUseProxies(*args.useProxies);
     if (args.proxySize)
         m_controller->playback()->setProxySize(*args.proxySize);
+    if (args.audioScrubbing)
+        m_controller->playback()->setAudioScrubbing(*args.audioScrubbing);
     return ok({
         {QStringLiteral("useProxies"), m_controller->playback()->useProxies()},
         {QStringLiteral("proxySize"), m_controller->playback()->proxySize()},
         {QStringLiteral("proxyLocation"), m_controller->preferences()->proxyLocation()},
         {QStringLiteral("proxyFolder"), m_controller->preferences()->proxyFolder()},
+        {QStringLiteral("audioScrubbing"), m_controller->playback()->audioScrubbing()},
         {QStringLiteral("agentNotifications"), m_controller->preferences()->agentNotifications()},
         {QStringLiteral("proxySuggestion"), m_controller->preferences()->proxySuggestion()},
         {QStringLiteral("autoKey"), m_controller->recordKeyframes()},

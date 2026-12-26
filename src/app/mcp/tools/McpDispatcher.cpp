@@ -3681,6 +3681,7 @@ QJsonObject McpDispatcher::opGetUiPreferences(const UiNoArgs &) const
         {QStringLiteral("proxySize"), m_controller->playback()->proxySize()},
         {QStringLiteral("proxyLocation"), m_controller->preferences()->proxyLocation()},
         {QStringLiteral("proxyFolder"), m_controller->preferences()->proxyFolder()},
+        {QStringLiteral("audioScrubbing"), m_controller->playback()->audioScrubbing()},
     });
 }
 

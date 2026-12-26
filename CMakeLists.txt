@@ -1961,6 +1961,8 @@ target_sources(driftapp PRIVATE
     src/playback/PlaybackClock.cpp
     src/playback/AudioOutputChannel.h
     src/playback/AudioOutputChannel.cpp
+    src/playback/AudioScrubGrain.h
+    src/playback/AudioScrubGrain.cpp
     src/playback/preview/ClipPreviewPlayer.h
     src/playback/preview/ClipPreviewPlayer.cpp
     src/playback/preview/PreviewMediaEngine.h

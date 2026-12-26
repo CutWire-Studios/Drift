@@ -3,8 +3,13 @@
 #include <QMediaDevices>
 
 #include "playback/AudioOutputChannel.h"
+#include "playback/AudioScrubGrain.h"
 #include "playback/PlaybackClock.h"
 #include "playback/preview/FrameGrid.h"
+
+#include <algorithm>
+#include <cmath>
+#include <vector>
 
 class PlaybackTest : public QObject
 {
@@ -34,7 +39,47 @@ private slots:
     void frameGridHandlesFractionalRates();
     void frameGridClampsToLastFrame();
     void shuttleEscalates();
+    void scrubGrainPlaysOnceThenSilence();
+    void scrubGrainFadesFromAndToZero();
+    void scrubGrainFinishesBeforeTheNewestTarget();
+    void scrubGrainChainsWithinOneFill();
+    void scrubGrainStopsOnCancel();
+    void scrubGrainKeepsARequestMadeAfterCancel();
 };
+
+namespace {
+
+constexpr int kGrainRate = 48000;
+constexpr int kGrainFrames = kGrainRate * AudioScrubGrain::kGrainMs / 1000;
+
+// Drives a grain with a constant full-scale mix and records where each block was read from.
+struct GrainRig
+{
+    AudioScrubGrain grain;
+    std::vector<drift::TimeUs> blocks;
+    std::vector<drift::TimeUs> starts;
+
+    std::vector<float> fill(int frames)
+    {
+        // Garbage in, so silence has to be written rather than left over.
+        std::vector<float> out(size_t(frames) * 2, 9.0f);
+        grain.render(out.data(), frames, kGrainRate,
+                     [this](drift::TimeUs startUs, int count, bool first, float *stereo) {
+                         blocks.push_back(startUs);
+                         if (first)
+                             starts.push_back(startUs);
+                         std::fill(stereo, stereo + size_t(count) * 2, 1.0f);
+                     });
+        return out;
+    }
+};
+
+bool isSilent(const std::vector<float> &samples)
+{
+    return std::all_of(samples.begin(), samples.end(), [](float v) { return v == 0.0f; });
+}
+
+} // namespace
 
 void PlaybackTest::clockPausedPosition()
 {
@@ -396,6 +441,97 @@ void PlaybackTest::shuttleEscalates()
         QVERIFY(drift::isShuttleRate(ok));
     for (int bad : {-3, 3, 5, 16, -16})
         QVERIFY(!drift::isShuttleRate(bad));
+}
+
+void PlaybackTest::scrubGrainPlaysOnceThenSilence()
+{
+    GrainRig rig;
+    // Nothing asked for, as with the option off.
+    QVERIFY(isSilent(rig.fill(1024)));
+    QVERIFY(rig.blocks.empty());
+
+    rig.grain.request(1'000'000);
+    std::vector<float> all;
+    for (int i = 0; i < 6; ++i) {
+        const std::vector<float> part = rig.fill(1024);
+        all.insert(all.end(), part.begin(), part.end());
+    }
+    QCOMPARE(all.at(size_t(kGrainFrames)), 1.0f); // half way through, in interleaved samples
+    QVERIFY(isSilent(std::vector<float>(all.begin() + kGrainFrames * 2, all.end())));
+    QCOMPARE(rig.starts, (std::vector<drift::TimeUs>{1'000'000}));
+    // The blocks of one grain read on from each other.
+    QCOMPARE(rig.blocks.size(), size_t(4));
+    QCOMPARE(rig.blocks.at(1), drift::TimeUs(1'000'000 + 1024LL * drift::kUsPerSecond / kGrainRate));
+    QVERIFY(isSilent(rig.fill(1024)));
+}
+
+void PlaybackTest::scrubGrainFadesFromAndToZero()
+{
+    GrainRig rig;
+    rig.grain.request(0);
+    const std::vector<float> out = rig.fill(kGrainFrames);
+    QCOMPARE(out.front(), 0.0f);
+    QCOMPARE(out.at(1), 0.0f);
+    QCOMPARE(out.at(out.size() - 2), 0.0f);
+    QCOMPARE(out.back(), 0.0f);
+    // No step big enough to click, on either edge.
+    for (size_t i = 2; i < out.size(); ++i)
+        QVERIFY(std::fabs(out.at(i) - out.at(i - 2)) < 0.01f);
+    QCOMPARE(*std::max_element(out.begin(), out.end()), 1.0f);
+}
+
+void PlaybackTest::scrubGrainFinishesBeforeTheNewestTarget()
+{
+    GrainRig rig;
+    rig.grain.request(1'000'000);
+    int filled = 0;
+    for (int i = 1; filled + 480 <= kGrainFrames; ++i) {
+        rig.fill(480);
+        filled += 480;
+        rig.grain.request(1'000'000 + i * 10'000);
+        QCOMPARE(rig.starts.size(), size_t(1));
+    }
+    QCOMPARE(filled, kGrainFrames);
+    rig.fill(kGrainFrames);
+    QVERIFY(isSilent(rig.fill(480)));
+    QCOMPARE(rig.starts, (std::vector<drift::TimeUs>{1'000'000, 1'000'000 + kGrainFrames / 480 * 10'000}));
+}
+
+void PlaybackTest::scrubGrainChainsWithinOneFill()
+{
+    GrainRig rig;
+    rig.grain.request(1'000'000);
+    rig.fill(kGrainFrames - 100);
+    rig.grain.request(2'000'000);
+    // The tail of the first, all of the second, then silence.
+    const std::vector<float> out = rig.fill(100 + kGrainFrames + 100);
+    QCOMPARE(rig.starts, (std::vector<drift::TimeUs>{1'000'000, 2'000'000}));
+    QCOMPARE(out.at(size_t(100) * 2), 0.0f);
+    QCOMPARE(out.at(size_t(100 + kGrainFrames / 2) * 2), 1.0f);
+    QVERIFY(isSilent(std::vector<float>(out.end() - 200, out.end())));
+}
+
+// What play(), turning the option off, a reopened sink and a project switch do.
+void PlaybackTest::scrubGrainStopsOnCancel()
+{
+    GrainRig rig;
+    rig.grain.request(1'000'000);
+    QVERIFY(!isSilent(rig.fill(1024)));
+    rig.grain.request(2'000'000);
+    rig.grain.cancel();
+    QVERIFY(isSilent(rig.fill(kGrainFrames * 2)));
+    QCOMPARE(rig.starts.size(), size_t(1));
+}
+
+void PlaybackTest::scrubGrainKeepsARequestMadeAfterCancel()
+{
+    GrainRig rig;
+    rig.grain.request(1'000'000);
+    rig.fill(1024);
+    rig.grain.cancel();
+    rig.grain.request(3'000'000);
+    QVERIFY(!isSilent(rig.fill(1024)));
+    QCOMPARE(rig.starts, (std::vector<drift::TimeUs>{1'000'000, 3'000'000}));
 }
 
 QTEST_MAIN(PlaybackTest)

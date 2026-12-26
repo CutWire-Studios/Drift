@@ -57,4 +57,22 @@ SettingsPage {
             onActivated: EditorState.selectMicrophone(model[currentIndex].id)
         }
     }
+
+    SettingsGroupHeader {
+        text: qsTr("Timeline")
+        query: page.query
+    }
+
+    SettingsRow {
+        title: qsTr("Audio scrubbing")
+        searchId: "audio-scrubbing"
+        description: qsTr("Hear a short piece of the sound at each new position while you scrub the timeline or step through frames.")
+        keywords: "scrub playhead drag jog frame step sound"
+        query: page.query
+
+        ThemedSwitch {
+            checked: EditorState.playback.audioScrubbing
+            onToggled: EditorState.playback.audioScrubbing = checked
+        }
+    }
 }
