@@ -3180,20 +3180,21 @@ void EditorStateTest::recoverySnapshotSkipsAnUnchangedProject()
     QTRY_VERIFY(!sessionSnapshots(id).isEmpty());
     QTRY_VERIFY(!state.projectFile()->m_recoveryPromotePending);
 
-    // A snapshot that did not reach the disk is not taken as current: with a file where the
-    // session's directory goes the write fails, and once it is gone the same unchanged project is
-    // written.
+    // A snapshot that did not reach the disk is not taken as current: with a directory where the
+    // session's metadata file goes the write fails, and once it is gone the same unchanged project
+    // is written. Not the session's directory itself: it holds the session's lock file, which
+    // Windows does not delete while it is held.
     removeSnapshots();
     state.addBookmark(3.0, QStringLiteral("Blocked"));
-    const QString sessionDir = recovery + QLatin1Char('/') + id;
-    QVERIFY(QDir(sessionDir).removeRecursively());
-    QFile blocker(sessionDir);
-    QVERIFY(blocker.open(QIODevice::WriteOnly));
-    blocker.close();
+    const QString metaFile = recovery + QLatin1Char('/') + id + QStringLiteral("/session.json");
+    QVERIFY(QFile::remove(metaFile));
+    QVERIFY(QDir().mkdir(metaFile));
     state.projectFile()->flushRecoverySnapshot();
+    QVERIFY(state.projectFile()->m_recoveryPromotePending);
     QTRY_VERIFY(!state.projectFile()->m_recoveryPromotePending);
-    QVERIFY(QFileInfo(sessionDir).isFile());
-    QVERIFY(QFile::remove(sessionDir));
+    QVERIFY(QFileInfo(metaFile).isDir());
+    QVERIFY(sessionSnapshots(id).isEmpty());
+    QVERIFY(QDir().rmdir(metaFile));
     state.projectFile()->flushRecoverySnapshot();
     QTRY_VERIFY(!sessionSnapshots(id).isEmpty());
 }
