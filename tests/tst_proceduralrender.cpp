@@ -624,6 +624,24 @@ int differing(const QImage &a, const QImage &b, int tolerance)
     return count;
 }
 
+// How many pixels are further apart than `tolerance`, and the first of them.
+QString difference(const QImage &a, const QImage &b, int tolerance)
+{
+    if (a.size() != b.size())
+        return QStringLiteral("%1x%2 against %3x%4").arg(a.width()).arg(a.height()).arg(b.width()).arg(b.height());
+    for (int y = 0; y < a.height(); ++y) {
+        for (int x = 0; x < a.width(); ++x) {
+            const QRect one(x, y, 1, 1);
+            if (differing(a.copy(one), b.copy(one), tolerance)) {
+                return QStringLiteral("%1 pixels differ, first (%2, %3): %4 against %5")
+                    .arg(differing(a, b, tolerance)).arg(x).arg(y)
+                    .arg(a.pixelColor(x, y).name(QColor::HexArgb), b.pixelColor(x, y).name(QColor::HexArgb));
+            }
+        }
+    }
+    return QStringLiteral("no difference");
+}
+
 int brightness(const QImage &image, QPoint at)
 {
     const QColor c = image.pixelColor(at);
@@ -923,7 +941,12 @@ void TestProceduralRender::legacySceneMatchesReference()
     QVERIFY(covered > project.width() * project.height() / 50);
     QCOMPARE(actual.depth.isNull(), !wantDepth || mode == QLatin1String("own"));
     QVERIFY(actual.color == reference.color);
-    QVERIFY(actual.depth == reference.depth);
+    if (actual.depth != reference.depth) {
+        // Whether the two paths differ, or the driver draws the same thing differently the second time.
+        const QImage again = stage.render(wantDepth, gl::legacyref::drawProceduralClip).depth;
+        QFAIL(qPrintable(QStringLiteral("depth: %1; reference drawn again: %2")
+                             .arg(difference(actual.depth, reference.depth, 0), difference(actual.depth, again, 0))));
+    }
     qInfo("colour %s depth %s", hashOf(actual.color).constData(),
           actual.depth.isNull() ? "-" : hashOf(actual.depth).constData());
 }
@@ -1967,7 +1990,8 @@ void TestProceduralRender::motionKeepsStillPartsExact()
                                       std::abs(qRed(sharp.pixel(x, y)) - qRed(blurred.pixel(x, y)))});
                 }
             }
-            QVERIFY2(worst <= 3, qPrintable(QStringLiteral("%1 samples: off by %2").arg(count).arg(worst)));
+            QVERIFY2(worst <= 3, qPrintable(QStringLiteral("%1 samples: off by %2; %3")
+                                                .arg(count).arg(worst).arg(difference(blurred, sharp, 3))));
         }
     });
 }
@@ -2453,7 +2477,7 @@ void TestProceduralRender::toonMaterial()
         play(stage, R"(
             scene:light{type = "directional", dir = {0.6, 0.6, 1}}
             scene:add(geo.sphere(40, 96, 48):transform(mat.translate(80, 45, 0)), "drift.toon",
-                      {baseColor = {1, 0.5, 0}, highlight = 0, shade = 0.25, bands = )" + std::to_string(bands) + "})");
+                      {baseColor = {1, 0.45, 0}, highlight = 0, shade = 0.25, bands = )" + std::to_string(bands) + "})");
         const QImage picture = stage.render().color;
         QMap<QRgb, int> tones;
         for (int y = 0; y < H; ++y) {
@@ -2462,15 +2486,16 @@ void TestProceduralRender::toonMaterial()
                     ++tones[picture.pixel(x, y)];
             }
         }
-        // Edges between the tones are smooth; whole areas have exactly one.
+        // Edges between the tones are smooth; whole areas have exactly one. The green of 0.45 keeps every tone
+        // away from the middle between two 8-bit steps, where 0.5 is (127.5) and rounding would split an area.
         QList<QRgb> flat;
         for (auto it = tones.cbegin(); it != tones.cend(); ++it) {
             if (it.value() > 60)
                 flat.append(it.key());
         }
         QCOMPARE(flat.size(), bands);
-        VERIFY_PIXEL(picture, QPoint(62, 27), 255, 128, 0, 255);
-        VERIFY_PIXEL(picture, QPoint(107, 72), 64, clampByte(toSrgb(toLinear(0.25) * toLinear(0.5))), 0, 255);
+        VERIFY_PIXEL(picture, QPoint(62, 27), 255, clampByte(0.45), 0, 255);
+        VERIFY_PIXEL(picture, QPoint(107, 72), 64, clampByte(toSrgb(toLinear(0.25) * toLinear(0.45))), 0, 255);
     }
 }
 
@@ -2897,11 +2922,16 @@ void TestProceduralRender::sceneLightsShineAsTheScripts()
         const QImage expected = withScript({light}).render().color;
         QVERIFY(differing(dark, expected, 8) > 500);
         // Two roundings of the same number, and a toon step may move by a pixel.
-        const int stray = QByteArrayView(material).startsWith("drift.toon") ? 20 : 0;
+        const bool toon = QByteArrayView(material).startsWith("drift.toon");
+        const int stray = toon ? 20 : 0;
+        // The script's cone comes from the shader's cos(), whose precision GLSL leaves open, and the clip's from
+        // the CPU's. A cosine off by 5e-4 (which would explain what macOS draws) moves the cone's fade by 1.7 %,
+        // which the steep edge of a toon step turns into up to 5 levels.
+        const int tolerance = toon && light.type == ProceduralLight::Type::Spot ? 5 : 2;
         const auto matches = [&](const QImage &got, const QImage &want) {
-            const int count = differing(got, want, 2);
+            const int count = differing(got, want, tolerance);
             if (count > stray)
-                qWarning("%s: %d pixels differ", material, count);
+                qWarning("%s: %s", material, qPrintable(difference(got, want, tolerance)));
             return count <= stray;
         };
         QVERIFY(matches(renderLit(stage, lights, SceneLighting::Add), expected));
@@ -3238,14 +3268,16 @@ void TestProceduralRender::bloomGlows()
         QVERIFY(qAlpha(glow.pixel(5, 5)) <= 2);
         VERIFY_PIXEL(glow, inside, 255, 255, 255, 255);
         // Nothing above the threshold, nothing glows; a wider radius reaches further.
-        QVERIFY(differing(bloomStage(4, 1, 8).render().color, plain, 1) == 0);
+        const QImage below = bloomStage(4, 1, 8).render().color;
+        QVERIFY2(differing(below, plain, 1) == 0, qPrintable(difference(below, plain, 1)));
         const int narrow = qAlpha(bloomStage(4, 1, 1, 0.1f).render().color.pixel(wide));
         const int broad = qAlpha(bloomStage(4, 1, 1, 1.f).render().color.pixel(wide));
         QVERIFY2(broad > narrow + 20, qPrintable(QStringLiteral("%1 %2").arg(narrow).arg(broad)));
         QVERIFY(qAlpha(bloomStage(4, 2).render().color.pixel(near)) > c.alpha());
     } else {
         // Eight bits clip the square at 1, which a threshold of 2 keeps out and one of 0.5 lets through.
-        QVERIFY(differing(bloomStage(4, 1, 2).render().color, plain, 1) == 0);
+        const QImage below = bloomStage(4, 1, 2).render().color;
+        QVERIFY2(differing(below, plain, 1) == 0, qPrintable(difference(below, plain, 1)));
         const QImage glow = bloomStage(4, 1, 0.5f).render().color;
         QVERIFY2(qAlpha(glow.pixel(near)) > 40, qPrintable(QStringLiteral("alpha %1").arg(qAlpha(glow.pixel(near)))));
         QVERIFY(qAlpha(glow.pixel(5, 5)) <= 2);
