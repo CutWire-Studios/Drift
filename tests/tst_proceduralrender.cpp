@@ -1756,10 +1756,11 @@ void TestProceduralRender::displacedVerticesCastFromWhereTheyAre()
 void TestProceduralRender::shadowTilesDoNotBleed()
 {
     // Maps smaller than the wall, so it runs across every edge of both tiles, and a caster that
-    // covers the edge the tiles have in common.
+    // covers the edge the tiles have in common. It ends not far outside the maps: Apple's software renderer
+    // loses whole triangles of one as wide as the wall, and so the picture to compare with.
     const auto build = [](bool first, bool second) {
         Stage stage;
-        stage.scene.meshes = {shadowed(rect(0, 0, 160, 90, 40)), flat(rect(0, 0, 160, 40, 20), {1, 1, 1, 1})};
+        stage.scene.meshes = {shadowed(rect(0, 0, 160, 90, 40)), flat(rect(30, 0, 130, 40, 20), {1, 1, 1, 1})};
         stage.scene.meshes[1].shader = "hole";
         ProceduralLight a = sun({0.1f, 0.4f, 1}, 512);
         ProceduralLight b = sun({-0.1f, -0.4f, 1}, 256);
