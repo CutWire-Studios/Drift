@@ -29879,6 +29879,18 @@ If playback stutters, try another.</source>
         <source>Audio device used for recording voiceovers onto audio tracks.</source>
         <translation>ශ්‍රව්‍ය ට්‍රැක් මත හඬ කැවීම් පටිගත කිරීමට භාවිත කරන ශ්‍රව්‍ය උපාංගය.</translation>
     </message>
+    <message>
+        <source>Timeline</source>
+        <translation type="unfinished">කාලරේඛාව</translation>
+    </message>
+    <message>
+        <source>Audio scrubbing</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Hear a short piece of the sound at each new position while you scrub the timeline or step through frames.</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>SettingsCloudProvidersSection</name>
@@ -31086,26 +31098,6 @@ If playback stutters, try another.</source>
         <translation>ගබඩාව සහ මාධ්‍ය</translation>
     </message>
     <message>
-        <source>%1 GB</source>
-        <translation>%1 GB</translation>
-    </message>
-    <message>
-        <source>%1 MB</source>
-        <translation>%1 MB</translation>
-    </message>
-    <message>
-        <source>Cache</source>
-        <translation>හැඹිලිය</translation>
-    </message>
-    <message>
-        <source>%1 used</source>
-        <translation>%1ක් භාවිත කර ඇත</translation>
-    </message>
-    <message>
-        <source>Clear cache</source>
-        <translation>හැඹිලිය හිස් කරන්න</translation>
-    </message>
-    <message>
         <source>Cache location</source>
         <translation>හැඹිලි (Cache) ස්ථානය</translation>
     </message>
@@ -31224,6 +31216,18 @@ If playback stutters, try another.</source>
     <message>
         <source>In this folder…</source>
         <translation>මෙම ෆෝල්ඩරයේ…</translation>
+    </message>
+    <message>
+        <source>Storage usage</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>What Drift keeps on this device</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose what to clear. Nothing is removed on its own.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>No folder chosen</source>
@@ -34755,6 +34759,206 @@ If playback stutters, try another.</source>
     <message>
         <source>Retry</source>
         <translation>නැවත උත්සාහ කරන්න</translation>
+    </message>
+</context>
+<context>
+    <name>StorageController</name>
+    <message>
+        <source>The recent project “%1” can’t be read, so Drift can’t tell which project data is unused. Reconnect its drive or remove it from the recent projects.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A recovered session or unfinished save can’t be read, so Drift can’t tell which project data is unused.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The history snapshot “%1” can’t be read, so Drift can’t tell which project data is unused.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A render job can’t be read, so Drift can’t tell which project data is unused. Remove finished jobs from the render queue.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Thumbnails</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Pictures of your media and templates. Made again when needed.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Pre-rendered sections</source>
+        <translation type="unfinished">පෙර-රෙන්ඩර් කළ කොටස්</translation>
+    </message>
+    <message>
+        <source>Timeline ranges rendered for smooth playback, for every project.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Pre-rendered sections play live again until you render them again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Reversed clips and preview copies</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Copies in Drift’s own folder that play faster. Copies next to your media are kept.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Other cache</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Analysis results and temporary files. Made again when needed.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add-ons and models</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Everything you installed from the add-on store.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Features that use an add-on stop working until you download it again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Unused project data</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Media and AI results that no recent project uses.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A project that is not in your recent projects may lose media. This cannot be undone.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Project data in use</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Media and AI results that your projects need.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Settings and other data</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Imports, presets, fonts, backups, your own add-ons and other files Drift needs.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&lt;1%</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1%</source>
+        <translation type="unfinished">%1%</translation>
+    </message>
+    <message>
+        <source>Freed %1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Another Drift window is running. Close it first, so nothing it uses is deleted.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Drift is still exporting, saving or processing something. Try again when it is done.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Drift is still measuring or clearing storage. Try again in a moment.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>An add-on is still being installed. Try again when it is done.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Another Drift window is starting. Try again in a moment.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The pre-rendered sections of the open project could not be deleted.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The open or recent projects changed meanwhile, so no project data was deleted. Try again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>%n item(s) of project data could not be deleted.</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>The add-ons were not removed, because one is being installed.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The add-on “%1” could not be removed completely.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>%n file(s) could not be deleted, for example “%1”.</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>StorageUsageView</name>
+    <message>
+        <source>0 B</source>
+        <translation type="unfinished">0 B</translation>
+    </message>
+    <message>
+        <source>Drift uses %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clearing…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Measuring…</source>
+        <translation type="unfinished">මනිමින්…</translation>
+    </message>
+    <message>
+        <source>Clear %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Nothing selected</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clear %1?</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clear</source>
+        <translation type="unfinished">හිස් කරන්න</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation type="unfinished">අවලංගු කරන්න</translation>
+    </message>
+    <message>
+        <source>%1: %2</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
