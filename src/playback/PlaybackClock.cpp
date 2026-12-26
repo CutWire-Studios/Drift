@@ -92,7 +92,7 @@ void PlaybackClock::onAudioSamplesRendered(int sampleCount)
 void PlaybackClock::syncPlaybackUsAt(drift::TimeUs playedUs, qint64 wallNs)
 {
     QMutexLocker lock(&m_anchorMutex);
-    m_anchorPlayedUs = qMax<drift::TimeUs>(0, playedUs);
+    m_anchorPlayedUs = playedUs;
     m_anchorWallNs = wallNs;
 }
 

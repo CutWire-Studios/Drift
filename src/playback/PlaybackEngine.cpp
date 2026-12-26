@@ -1262,7 +1262,9 @@ int PlaybackEngine::fillAudio(float *buffer, int sampleCount)
         m_stats.noteAudioMixLoad(double(PlaybackClock::nowNs() - mixStartNs) / blockNs);
     }
     m_clock.onAudioSamplesRendered(sampleCount);
-    const qint64 playedUs = qMax(qint64(0), m_audio->processedUSecs() - m_sinkPlayedUsOffset);
+    // Negative until the queue ahead of this stream has drained. Clamped to 0, every fill anchored
+    // the start position afresh, so the playhead ran on for one fill and then stalled (#543).
+    const qint64 playedUs = m_audio->processedUSecs() - m_sinkPlayedUsOffset;
     m_clock.syncPlaybackUs(static_cast<drift::TimeUs>(playedUs));
     return sampleCount;
 }
