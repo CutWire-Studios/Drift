@@ -930,6 +930,9 @@ void TestProceduralRender::legacySceneMatchesReference()
     Stage stage(mode, project);
     addOrbField(stage);
 
+    // Not compared: on Apple Silicon the first draw of a process leaves depths a step or two off from every
+    // later one, whichever renderer draws it.
+    stage.render(wantDepth, gl::legacyref::drawProceduralClip);
     const Shot reference = stage.render(wantDepth, gl::legacyref::drawProceduralClip);
     const Shot actual = stage.render(wantDepth);
     QCOMPARE(actual.color.size(), project);
