@@ -261,11 +261,13 @@ private slots:
     void audioAdjustmentTrackArrivesWithAClip();
     void dropShapeOnNewTrackIsOneUndo();
     void dropShapeOnTrackUsesThatTrack();
+    void dropTransparentGeneratorOnGraphicTrack();
     void stickerLandsOnRequestedTrack();
     void dropEffectOnGapAddsAdjustmentLayer();
     void dropRejectsClipKindOverEmptyNonVideoTrack();
     void transitionJunctionFindsTheCut();
     void previewDropCentresOverlayInOneUndo();
+    void previewDropKeepsGeneratorCanvasLayout();
     void previewClipAtCanvasPointPicksTopmost();
     void canvasSelectionCyclesVisibleUnlockedClips();
     void canvasDoubleTapEditsForegroundText();
@@ -9974,6 +9976,36 @@ void EditorStateTest::dropShapeOnTrackUsesThatTrack()
     QCOMPARE(onAudio.mode, QStringLiteral("newTrack"));
 }
 
+void EditorStateTest::dropTransparentGeneratorOnGraphicTrack()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    state.project()->tracks().clear();
+    state.project()->tracks().append(drift::Track{.id = {}, .type = drift::TrackType::Shape, .clips = {}, .transitions = {}, .name = {}, .number = 0, .muted = false, .hidden = false, .locked = false, .solo = false, .excludeFromExport = false, .generatedBy = {}, .volume = 1.0, .pan = 0.0, .clipDisplay = drift::Track::ClipDisplay::Both, .showChannelWaveforms = false, .heightScale = 1.0, .lanesCollapsed = false, .adjustmentScope = drift::AdjustmentScope::AllBelow, .parentTrackId = {}, .spanEndTrackId = {}});
+
+    QVERIFY(state.isPlaceableDropKind(QStringLiteral("generator")));
+    QVERIFY(state.trackAcceptsDropKind(0, QStringLiteral("generator")));
+    drift::AssetDropPlan plan = state.planAssetDrop(QStringLiteral("generator"), QStringLiteral("gen.transparent"), 0, 2.0, -1);
+    QVERIFY(plan.accepted);
+    QCOMPARE(plan.mode, QStringLiteral("gap"));
+    QCOMPARE(plan.track, 0);
+    QCOMPARE(plan.landingStart, 2.0);
+    QCOMPARE(plan.landingDuration, 5.0);
+
+    state.dropAsset(QStringLiteral("generator"), QStringLiteral("gen.transparent"), QStringLiteral("Transparent"), 0, 2.0, -1);
+    QCOMPARE(state.project()->tracks().at(0).clips.size(), 1);
+    const drift::Clip &clip = state.project()->tracks().at(0).clips.first();
+    QCOMPARE(clip.type, drift::ClipType::Generator);
+    QCOMPARE(clip.name, QStringLiteral("Transparent"));
+    QCOMPARE(clip.timelineStart, drift::secondsToUs(2.0));
+    QCOMPARE(clip.timelineDuration, drift::secondsToUs(5.0));
+    QCOMPARE(clip.procedural.packageId, QStringLiteral("gen.transparent"));
+    QVERIFY(clip.procedural.parameters.isEmpty());
+
+    state.undo();
+    QCOMPARE(state.project()->tracks().at(0).clips.size(), 0);
+}
+
 // addStickerClip used to drop its track argument on the floor.
 void EditorStateTest::stickerLandsOnRequestedTrack()
 {
@@ -10076,6 +10108,34 @@ void EditorStateTest::previewDropCentresOverlayInOneUndo()
     const drift::Clip &added = state.project()->tracks().at(state.selectedTrack()).clips.at(state.selectedClip());
     QVERIFY(qAbs(added.positionX.evaluateAt(0) - 500.0) < 0.5);
     QVERIFY(qAbs(added.positionY.evaluateAt(0) - 400.0) < 0.5);
+
+    state.undo();
+    QCOMPARE(state.project()->tracks().size(), tracksBefore);
+}
+
+// A generator fills the canvas, so dropping one on the preview keeps its default full-frame
+// layout instead of moving the frame so the drop point becomes its centre.
+void EditorStateTest::previewDropKeepsGeneratorCanvasLayout()
+{
+    AssetLibrary library;
+    AppController state(&library);
+    buildOneClipProject(state, 0.0, 10.0);
+    const int undoBefore = state.m_undoStack.count();
+    const int tracksBefore = state.project()->tracks().size();
+
+    const drift::PreviewDropPlan plan = state.preview()->dropAsset(
+        QStringLiteral("generator"), QStringLiteral("gen.transparent"), QString(), 500.0, 400.0);
+    QVERIFY(plan.accepted);
+    QCOMPARE(plan.mode, QStringLiteral("canvas"));
+    QCOMPARE(state.m_undoStack.count(), undoBefore + 1);
+
+    const drift::Clip &added = state.project()->tracks().at(state.selectedTrack()).clips.at(state.selectedClip());
+    QCOMPARE(added.type, drift::ClipType::Generator);
+    QCOMPARE(added.procedural.packageId, QStringLiteral("gen.transparent"));
+    QVERIFY(added.positionX.isEmpty());
+    QVERIFY(added.positionY.isEmpty());
+    QCOMPARE(added.frameW, 0.0);
+    QCOMPARE(added.frameH, 0.0);
 
     state.undo();
     QCOMPARE(state.project()->tracks().size(), tracksBefore);

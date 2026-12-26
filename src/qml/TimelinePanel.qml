@@ -2236,8 +2236,8 @@ PanelFrame {
                             return drop.keys.indexOf("text/uri-list") !== -1
                         }
 
-                        // Shapes, stickers, emoji, text styles and adjustment layers: placed like
-                        // media, new-track bands and the empty space below the tracks included.
+                        // Shapes, generators, stickers, emoji, text styles and adjustment layers:
+                        // placed like media, new-track bands and the empty space below included.
                         function placeableKind(drop) {
                             const kind = AssetDrag.kindFromKeys(drop.keys)
                             return kind !== "media" && EditorState.isPlaceableDropKind(kind) ? kind : ""

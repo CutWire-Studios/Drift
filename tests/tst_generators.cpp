@@ -173,7 +173,8 @@ void GeneratorsTest::kindsAndPresetsAreConsistent()
     QVERIFY(generatorKinds().size() >= 8);
     for (const GeneratorKind &kind : generatorKinds()) {
         QVERIFY2(kind.id.startsWith(QLatin1String("gen.")), qPrintable(kind.id));
-        QVERIFY(!kind.parameters.isEmpty() || kind.id == QLatin1String("gen.solid"));
+        QVERIFY(!kind.parameters.isEmpty()
+                || kind.id == QLatin1String("gen.solid") || kind.id == QLatin1String("gen.transparent"));
         QSet<QString> keys;
         for (const EffectParamSpec &spec : kind.parameters) {
             QVERIFY2(!keys.contains(spec.key), qPrintable(kind.id + " duplicate " + spec.key));
@@ -189,6 +190,10 @@ void GeneratorsTest::kindsAndPresetsAreConsistent()
                 QVERIFY2(defaults.contains(spec.key), qPrintable(spec.key));
         }
     }
+    const GeneratorKind *transparent = generatorKind(QStringLiteral("gen.transparent"));
+    QVERIFY(transparent);
+    QVERIFY(transparent->parameters.isEmpty());
+    QVERIFY(!transparent->timeDriven);
     QCOMPARE(generatorPresets().size(), 8);
     for (const GeneratorPreset &preset : generatorPresets()) {
         const GeneratorKind *kind = generatorKind(preset.kindId);
@@ -869,7 +874,10 @@ void GeneratorsTest::paintersDrawEveryKind()
         QCOMPARE(result.painter->size(), QSize(320, 180));
         const QImage image = skia::SkiaRuntime::rasterize(*result.painter);
         QCOMPARE(image.size(), QSize(320, 180));
-        QVERIFY2(inkOf(image) > (kind.id == QLatin1String("gen.particles") ? 30 : 1000), qPrintable(kind.id));
+        if (kind.id == QLatin1String("gen.transparent"))
+            QCOMPARE(inkOf(image), 0);
+        else
+            QVERIFY2(inkOf(image) > (kind.id == QLatin1String("gen.particles") ? 30 : 1000), qPrintable(kind.id));
     }
     for (const GeneratorPreset &preset : generatorPresets()) {
         const skia::GeneratorPaintRequest r = requestFor(preset.id, secondsToUs(1.2));

@@ -995,6 +995,8 @@ std::optional<drift::ClipType> placeableClipType(const QString &kind)
 {
     if (kind == QLatin1String("shape"))
         return drift::ClipType::Shape;
+    if (kind == QLatin1String("generator"))
+        return drift::ClipType::Generator;
     if (kind == QLatin1String("sticker") || kind == QLatin1String("emoji"))
         return drift::ClipType::Image;
     if (kind == QLatin1String("textStyle"))
@@ -1099,9 +1101,16 @@ drift::AssetDropPlan AppController::planAssetDrop(const QString &kind, const QSt
     const bool onTrack = trackIndex >= 0 && trackIndex < trackCount;
 
     if (const std::optional<drift::ClipType> type = placeableClipType(kind)) {
-        const double duration = drift::usToSeconds(*type == drift::ClipType::Text
-                                                       ? drift::kTextClipDurationUs
-                                                       : drift::imageClipDurationUs());
+        double duration = drift::usToSeconds(*type == drift::ClipType::Text
+                                                 ? drift::kTextClipDurationUs
+                                                 : drift::imageClipDurationUs());
+        if (*type == drift::ClipType::Generator) {
+            const drift::GeneratorPreset *preset = drift::generatorPreset(payload);
+            const drift::GeneratorKind *generator = drift::generatorKind(preset ? preset->kindId : payload);
+            if (!generator)
+                return rejectDrop(tr("unknown generator \"%1\"").arg(payload));
+            duration = preset && preset->durationSec > 0.0 ? preset->durationSec : generator->defaultDurationSec;
+        }
         drift::AssetDropPlan plan{.accepted = true,
                                   .mode = {},
                                   .message = {},
@@ -1215,6 +1224,8 @@ drift::AssetDropPlan AppController::dropAsset(const QString &kind, const QString
         }
         if (kind == QLatin1String("shape"))
             addShapeClipAt(payload, target, at);
+        else if (kind == QLatin1String("generator"))
+            addGeneratorClip(payload, target, at);
         else if (kind == QLatin1String("sticker"))
             addStickerClip(payload, at, target);
         else if (kind == QLatin1String("emoji"))
