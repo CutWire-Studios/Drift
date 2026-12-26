@@ -26188,7 +26188,11 @@ void EngineTest::lensKeepsPremultipliedEdgesOnTransparency()
                 ++fringe;
                 // The passes store premultiplied 8-bit colour, one step of which is 255 / alpha here.
                 const int step = 255 / qAlpha(p);
-                if (ownColour && (qRed(p) < 245 || std::abs(qGreen(p) - 40) > 4 + step || qBlue(p) > 4 + step))
+                // The gather and the mix round by half a step each. The bilinear fetch between them loses up to
+                // 0.75 more in x and in y where llvmpipe has no SSSE3 (aarch64): it blends 8-bit values at
+                // quarter weights and truncates. All of it is towards the dark: 2.5 steps.
+                const int green = qGreen(p) - 40;
+                if (ownColour && (qRed(p) < 245 || green > 4 + step || green < -4 - 3 * step || qBlue(p) > 4 + step))
                     QFAIL(qPrintable(QStringLiteral("%1 at %2,%3: %4").arg(what).arg(x).arg(y).arg(QColor::fromRgba(p).name(QColor::HexArgb))));
             }
         }
