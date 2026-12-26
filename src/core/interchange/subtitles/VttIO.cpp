@@ -8,6 +8,7 @@
 #include <QStringList>
 
 #include <algorithm>
+#include <limits>
 #include <utility>
 
 namespace drift {
@@ -37,14 +38,18 @@ bool parseVttTimestamp(QStringView token, TimeUs *outUs)
     if (!match.hasMatch())
         return false;
 
-    const qint64 hours = match.captured(1).toLongLong();
+    const QString hoursText = match.captured(1);
+    bool hoursOk = true;
+    const qint64 hours = hoursText.isEmpty() ? 0 : hoursText.toLongLong(&hoursOk);
     const qint64 minutes = match.captured(2).toLongLong();
     const qint64 seconds = match.captured(3).toLongLong();
     QString msStr = match.captured(4);
     while (msStr.size() < 3)
         msStr.append(QLatin1Char('0'));
     const qint64 millis = msStr.left(3).toLongLong();
-    if (minutes >= 60 || seconds >= 60)
+    // Leaves room for the minutes, seconds and milliseconds in microseconds.
+    constexpr qint64 kMaxHours = (std::numeric_limits<TimeUs>::max() / kUsPerSecond - 3600) / 3600;
+    if (!hoursOk || hours > kMaxHours || minutes >= 60 || seconds >= 60)
         return false;
 
     *outUs = ((hours * 3600 + minutes * 60 + seconds) * kUsPerSecond) + (millis * kUsPerMs);
@@ -118,7 +123,9 @@ void applyInlineTimestamps(SubtitleCue *cue)
             CueWord word;
             word.text = t;
             word.startUs = cursor - cue->startUs;
-            cursor = segStart + (segEnd - segStart) * done / total;
+            // Split so a huge timestamp cannot overflow the product.
+            const TimeUs span = segEnd - segStart;
+            cursor = segStart + span / total * done + span % total * done / total;
             word.endUs = cursor - cue->startUs;
             words.append(word);
         }
