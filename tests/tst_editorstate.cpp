@@ -3160,6 +3160,7 @@ void EditorStateTest::recoverySnapshotSkipsAnUnchangedProject()
     QVERIFY(state.projectFile()->hasUnsavedChanges());
     state.projectFile()->flushRecoverySnapshot();
     QTRY_VERIFY(!sessionSnapshots(id).isEmpty());
+    QTRY_VERIFY(!state.projectFile()->m_recoveryPromotePending); // the file is there before the write is done
 
     // Nothing changed since: no rewrite. (The files are removed behind its back to see that.)
     removeSnapshots();
