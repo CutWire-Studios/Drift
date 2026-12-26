@@ -364,7 +364,7 @@ struct PassSurface
     QSize size;       // px drawn
     QSize resolution; // u_renderResolution: `size` before supersampling
     std::array<float, 4> clear{0, 0, 0, 0}; // straight alpha
-    QPoint origin{};         // of `size` in the framebuffer; the clear covers all of it unless scissored
+    QPoint origin{};         // of `size` in the framebuffer; the clear covers all of it
     bool shadowPass = false; // entries leave their depth and nothing else
     bool addsToOthers = false; // nothing is cleared
 };
@@ -881,13 +881,19 @@ void drawShadowMaps(ClipDraw &draw)
     const QSize atlasSize(atlas->width, atlas->height);
 
     ShadowStateGuard guard(gl);
+    // All tiles at once, as SceneShadowAtlas does: with a scissored clear for each, the second tile came out
+    // as shadow all over on Apple's GL.
+    gl->glBindFramebuffer(GL_FRAMEBUFFER, atlas->fbo);
+    gl->glScissor(0, 0, atlasSize.width(), atlasSize.height());
+    gl->glDepthMask(GL_TRUE);
+    gl->glClear(GL_DEPTH_BUFFER_BIT);
     for (qsizetype slot = 0; slot < lights.size(); ++slot) {
         const QRect &tile = tiles[slot];
         const ShadowView view = shadowView(scene.lights[size_t(lights[slot])], casters, tile.width(), draw.model);
-        gl->glScissor(tile.x(), tile.y(), tile.width(), tile.height());
         PassSurface surface{atlas->fbo, tile.size(), tile.size()};
         surface.origin = tile.topLeft();
         surface.shadowPass = true;
+        surface.addsToOthers = true;
         const PassCamera camera{view.view, view.proj, (view.proj * view.view).inverted(), view.eye};
         drawEntries(draw, camera, surface, castsShadow);
         draw.shadows.set(lights[slot], int(slot), {view, tile}, atlasSize);
@@ -1138,13 +1144,26 @@ GlTarget downsampled(GlRuntime &rt, QOpenGLExtraFunctions *gl, const GlTarget &s
     return out;
 }
 
+void setFilter(QOpenGLExtraFunctions *gl, GLuint texture, GLint filter)
+{
+    gl->glBindTexture(GL_TEXTURE_2D, texture);
+    gl->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, filter);
+    gl->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, filter);
+    gl->glBindTexture(GL_TEXTURE_2D, 0);
+}
+
 // Shaders sample "@main" between texels; pooled targets come with nearest filtering.
 void filterLinear(QOpenGLExtraFunctions *gl, GLuint texture)
 {
-    gl->glBindTexture(GL_TEXTURE_2D, texture);
-    gl->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-    gl->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    gl->glBindTexture(GL_TEXTURE_2D, 0);
+    setFilter(gl, texture, GL_LINEAR);
+}
+
+// For the passes that read texel centres. An interpolated uv is a rounding away from the centre, and with
+// linear filtering some GPUs then mix in a trace of the neighbour: next to an edge that is a pixel of
+// almost no alpha, which straight alpha gives the neighbour's full colour.
+void filterNearest(QOpenGLExtraFunctions *gl, GLuint texture)
+{
+    setFilter(gl, texture, GL_NEAREST);
 }
 
 // `glow` is the bloom chain's widest level, or null.
@@ -1582,6 +1601,8 @@ GlTarget drawScene(GlRuntime &rt, QOpenGLExtraFunctions *gl, const SceneDraw &wh
         if (depth.isValid())
             *depthOut = std::move(depth);
     }
+    if (hasAfterPass)
+        filterNearest(gl, picture.texture());
     // Not `return picture`: were that elided, `cleanup` would release what the caller gets.
     GlTarget out = std::move(picture);
     return out;
@@ -1675,6 +1696,7 @@ GlTarget finishPicture(GlRuntime &rt, QOpenGLExtraFunctions *gl, GlTarget &&pict
     const bool downsample = picture.width > canvasSize.width();
     if (output.bloom.amount > 0.f) {
         GlTarget glow = bloomGlow(rt, gl, picture, canvasSize, output);
+        filterNearest(gl, picture.texture()); // the chain read it between texels
         GlTarget out = glow.isValid() ? finished(rt, gl, picture, canvasSize, downsample, output, &glow) : GlTarget{};
         rt.releaseTarget(std::move(glow));
         // A GPU that cannot make the glow still shows the scene, which the step below finishes without it.
