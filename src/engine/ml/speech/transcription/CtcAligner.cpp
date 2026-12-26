@@ -272,6 +272,10 @@ struct CtcAligner::Impl
     std::string outName;
     // The provider "auto" picked for the session, or empty for CPU or an explicit choice.
     QString autoEp;
+    // The provider the user picked for the session, or empty for CPU or "auto".
+    QString explicitEp;
+    // An explicit pick that failed to run and was not replaced. Not loaded again.
+    QString failedExplicitEp;
 
     bool ensureLoaded(const QString &language);
 };
@@ -300,6 +304,8 @@ bool CtcAligner::Impl::ensureLoaded(const QString &language)
     }
     const auto path = ort::ortPath(QDir(info.dir).filePath(info.modelFile));
     const QString ep = ort::providerToTry("align");
+    if (!ep.isEmpty() && ort::variantExplicit() && ep == failedExplicitEp)
+        return false; // error still says why it failed
     if (const auto built = ort::buildSessions(ort::env(), "align", false, [&](Ort::SessionOptions &opts) {
             session = std::make_unique<Ort::Session>(ort::env(), path.c_str(), opts);
         });
@@ -318,6 +324,8 @@ bool CtcAligner::Impl::ensureLoaded(const QString &language)
     outName = outs.front();
     // buildSessions marks the provider failed when it fell back to CPU while building.
     autoEp = ort::variantExplicit() || ort::autoProviderFailed("align", ep) ? QString() : ep;
+    // Asked again, because buildSessions may have had the user replace the pick.
+    explicitEp = ort::variantExplicit() ? ort::providerToTry("align") : QString();
     return true;
 }
 
@@ -427,11 +435,20 @@ QList<AlignedWord> CtcAligner::align(const float *pcm, size_t samples, const QSt
             qWarning() << "[align] inference failed:" << d->error;
             // A WebGPU session whose pipeline failed to compile (DXC E_FAIL) crashes the EP on
             // the next Run (#635), so an auto-picked provider is dropped for this model and the
-            // segment retried on whatever comes next, CPU at the latest.
-            if (d->autoEp.isEmpty())
+            // segment retried on whatever comes next, CPU at the latest. An explicit pick is the
+            // user's to replace, as in buildSessions, but its session must not run again either.
+            if (d->autoEp.isEmpty() && d->explicitEp.isEmpty())
                 return result;
-            ort::markAutoProviderFailed("align", d->autoEp);
             d->session.reset();
+            // For an explicit pick too, in case the user replaces it with "auto".
+            ort::markAutoProviderFailed("align", d->explicitEp.isEmpty() ? d->autoEp : d->explicitEp);
+            if (!d->explicitEp.isEmpty()) {
+                const QString next = ort::askForOtherProvider(d->explicitEp, d->error);
+                if (next.isEmpty() || next == d->explicitEp) {
+                    d->failedExplicitEp = d->explicitEp;
+                    return result;
+                }
+            }
             if (!d->ensureLoaded(language))
                 return result;
         }
