@@ -103,6 +103,7 @@ private slots:
     void srtDetailedEndBeforeStartError();
     void vttRoundTrip();
     void vttParseFeatures();
+    void vttUnrepresentableTimestampError();
     void vttMissingHeaderError();
     void insertTrackAtTopAllowsDuplicateTypes();
     void multiTrackSerializationRoundTrip();
