@@ -823,6 +823,96 @@ void CoreTest::timelineExporterRoundTripsFcpxmlEdlOtioAndTsv()
     QVERIFY(QFileInfo::exists(outOtio));
 }
 
+void CoreTest::fcpxmlAndOtioExportGainOpacitySpeedAndTitles()
+{
+    drift::Project p;
+    p.setName(QStringLiteral("Parity Export"));
+    p.setResolution(1920, 1080);
+    p.setFps(24);
+    if (p.tracks().isEmpty())
+        p.tracks().append(drift::Track{.id = QStringLiteral("v1"), .type = drift::TrackType::Video, .clips = {}, .transitions = {}, .name = {}, .generatedBy = {}, .parentTrackId = {}, .spanEndTrackId = {}});
+
+    drift::Clip video;
+    video.id = QStringLiteral("v1");
+    video.name = QStringLiteral("Fast Rev");
+    video.type = drift::ClipType::Video;
+    video.path = QStringLiteral("/tmp/media/fast.mp4");
+    video.timelineStart = 0;
+    video.timelineDuration = drift::secondsToUs(2.0);
+    video.srcIn = drift::secondsToUs(1.0);
+    video.srcOut = drift::secondsToUs(5.0);
+    video.speed = 2.0;
+    video.reverse = true;
+    video.opacity.setKeyframe(0, 0.5);
+    video.volume.setKeyframe(0, 0.5);
+    video.scaleX.setKeyframe(0, 1.25);
+    video.scaleY.setKeyframe(0, 1.25);
+    video.rotation.setKeyframe(0, 15.0);
+
+    drift::Clip title;
+    title.id = QStringLiteral("t1");
+    title.name = QStringLiteral("Opening Title");
+    title.type = drift::ClipType::Text;
+    title.textContent = QStringLiteral("Hello World");
+    title.timelineStart = drift::secondsToUs(2.0);
+    title.timelineDuration = drift::secondsToUs(3.0);
+
+    p.tracks()[0].clips = {video, title};
+    p.tracks()[0].volume = 0.8;
+    p.tracks()[0].pan = -0.25;
+
+    // 1. analyzeExport should not flag text, constant speed/reverse, or single-key static values for fcpxml/otio.
+    for (const QString &fmt : {QStringLiteral("fcpxml"), QStringLiteral("otio")}) {
+        const auto report = drift::interchange::analyzeExport(p, fmt);
+        for (const auto &issue : report.issues) {
+            QVERIFY2(issue.category != QLatin1String("text"), qPrintable(fmt));
+            QVERIFY2(issue.category != QLatin1String("speed"), qPrintable(fmt));
+            QVERIFY2(issue.category != QLatin1String("keyframes"), qPrintable(fmt));
+        }
+    }
+
+    // 2. FCPXML emits title resource, title text, timeMap, transform, blend, and volume.
+    const QByteArray fcpxml = drift::interchange::exportToFcpxml(p);
+    QVERIFY(fcpxml.contains("<effect id=\"r_title\""));
+    QVERIFY(fcpxml.contains("<title "));
+    QVERIFY(fcpxml.contains("Hello World"));
+    QVERIFY(fcpxml.contains("<timeMap>"));
+    QVERIFY(fcpxml.contains("<adjust-transform "));
+    QVERIFY(fcpxml.contains("<adjust-blend amount=\"0.5000\""));
+    QVERIFY(fcpxml.contains("<adjust-volume amount=\"-6.02dB\""));
+    QXmlStreamReader xr(fcpxml);
+    while (!xr.atEnd())
+        xr.readNext();
+    QVERIFY2(!xr.hasError(), qPrintable(xr.errorString()));
+
+    // 3. OTIO emits LinearTimeWarp.1, GeneratorReference.1, clip/track metadata, and round-trips speed+reverse.
+    const QByteArray otio = drift::interchange::exportToOtio(p);
+    const QJsonObject root = QJsonDocument::fromJson(otio).object();
+    const QJsonObject track0 = root.value(QStringLiteral("tracks")).toObject()
+                                   .value(QStringLiteral("children")).toArray().at(0).toObject();
+    const QJsonObject trackMeta = track0.value(QStringLiteral("metadata")).toObject()
+                                      .value(QStringLiteral("drift")).toObject();
+    QCOMPARE(trackMeta.value(QStringLiteral("volume")).toDouble(), 0.8);
+    QCOMPARE(trackMeta.value(QStringLiteral("pan")).toDouble(), -0.25);
+
+    const QJsonArray children = track0.value(QStringLiteral("children")).toArray();
+    QCOMPARE(children.size(), 2);
+    const QJsonObject c0 = children.at(0).toObject();
+    const QJsonObject c0Meta = c0.value(QStringLiteral("metadata")).toObject()
+                                   .value(QStringLiteral("drift")).toObject();
+    QCOMPARE(c0Meta.value(QStringLiteral("opacity")).toDouble(), 0.5);
+    QCOMPARE(c0Meta.value(QStringLiteral("gain")).toDouble(), 0.5);
+    const QJsonObject c1Ref = children.at(1).toObject().value(QStringLiteral("media_reference")).toObject();
+    QCOMPARE(c1Ref.value(QStringLiteral("OTIO_SCHEMA")).toString(), QStringLiteral("GeneratorReference.1"));
+    QCOMPARE(c1Ref.value(QStringLiteral("parameters")).toObject().value(QStringLiteral("text")).toString(),
+             QStringLiteral("Hello World"));
+
+    const auto parsedOtio = drift::otio::readProjectData(otio, QString());
+    QVERIFY2(parsedOtio.has_value(), parsedOtio ? "" : qPrintable(parsedOtio.error()));
+    QCOMPARE(parsedOtio->tracks().at(0).clips.at(0).speed, 2.0);
+    QCOMPARE(parsedOtio->tracks().at(0).clips.at(0).reverse, true);
+}
+
 void CoreTest::chapterSpansSortingClampingDedupAndFallback()
 {
     drift::Project p;

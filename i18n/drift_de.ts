@@ -15826,6 +15826,10 @@
         <translation>Geschwindigkeitsänderungen (M2) und Retiming werden verworfen.</translation>
     </message>
     <message>
+        <source>Effects, transitions, speed curves and animated keyframes are not written.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Only bookmarks are written as chapters; clips are not exported.</source>
         <translation type="unfinished"></translation>
     </message>

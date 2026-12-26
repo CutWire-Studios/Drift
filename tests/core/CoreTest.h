@@ -299,6 +299,7 @@ private slots:
     void analyzeExportReportsEdlLosses();
     void analyzeExportTsvDropsClips();
     void timelineExporterRoundTripsFcpxmlEdlOtioAndTsv();
+    void fcpxmlAndOtioExportGainOpacitySpeedAndTitles();
     void chapterSpansSortingClampingDedupAndFallback();
     void chapterExportersTxtCsvAndJson();
     void sanitizeChapterFilenameCases();
