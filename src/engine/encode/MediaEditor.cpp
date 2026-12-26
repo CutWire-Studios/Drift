@@ -3,6 +3,7 @@
 #include "engine/audio/analysis/LoudnessMeter.h"
 #include "engine/decode/probe/MediaProbe.h"
 #include "engine/decode/readers/ClipReaderPool.h"
+#include "engine/encode/export/Exporter.h"
 #include "engine/encode/writers/AudioFileWriter.h"
 #include "engine/media/FfmpegPtr.h"
 #include "core/base/Time.h"
@@ -2000,7 +2001,11 @@ QStringList availableVideoCodecs()
     QStringList codecs;
     if (avcodec_find_encoder(AV_CODEC_ID_H264))
         codecs << QStringLiteral("h264");
-    if (avcodec_find_encoder(AV_CODEC_ID_HEVC))
+    // Without x265 (the Intel macOS build) this is VideoToolbox, which not every Mac can open.
+    const AVCodec *hevc = avcodec_find_encoder(AV_CODEC_ID_HEVC);
+    if (hevc
+        && (hevc->name != std::string_view("hevc_videotoolbox")
+            || Exporter::videoCodecById(QStringLiteral("h265_videotoolbox")).value(QStringLiteral("available")).toBool()))
         codecs << QStringLiteral("hevc");
     if (avcodec_find_encoder(AV_CODEC_ID_PRORES))
         codecs << QStringLiteral("prores");
