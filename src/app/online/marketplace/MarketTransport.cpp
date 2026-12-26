@@ -1,5 +1,5 @@
 #include "app/online/marketplace/MarketTransport.h"
-#include "core/base/CacheRoot.h"
+#include "core/storage/StorageManager.h"
 
 #include "app/online/market/MarketEndpoint.h"
 #include "app/online/market/MarketIdentity.h"
@@ -47,8 +47,7 @@ MarketTransport::MarketTransport(QObject *parent)
     , m_network(new QNetworkAccessManager(this))
 {
     auto *cache = new QNetworkDiskCache(this);
-    cache->setCacheDirectory(drift::cacheRoot()
-                             + QStringLiteral("/marketplace"));
+    cache->setCacheDirectory(drift::storage::dir(drift::storage::Location::MarketplaceHttp));
     cache->setMaximumCacheSize(256 * 1024 * 1024);
     m_network->setCache(cache);
 }

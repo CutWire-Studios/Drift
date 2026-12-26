@@ -1,4 +1,5 @@
 #include "core/project/media/SourceFrameFit.h"
+#include "core/storage/StorageManager.h"
 #include "app/mcp/McpController.h"
 #include "app/editor/AppControllerDetail.h"
 #include "app/mcp/ViewJson.h"
@@ -2574,7 +2575,7 @@ QJsonObject McpController::listHistory(int limit) const
     m_app->flushUndoHistoryTrim(); // history indices as they will stay
     using namespace drift::mcp;
     QJsonArray entries;
-    const QString dir = m_app->historySnapshotDir();
+    const QString dir = drift::storage::dir(drift::storage::Location::History);
     const int total = m_app->m_undoStack.count() + 1;
     for (int i = total - 1; i >= 0 && entries.size() < qMax(1, limit); --i) {
         const QString hash = m_app->historyHashAt(i);

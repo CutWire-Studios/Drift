@@ -1,4 +1,5 @@
 #include "app/editor/appcontroller/AppControllerInternal.h"
+#include "core/storage/StorageManager.h"
 #include "core/text/CaptionEmphasis.h"
 #include "engine/packages/effects/EffectCatalog.h"
 #include "app/editor/sessions/MaskingController.h"
@@ -147,8 +148,8 @@ drift::StickerPackImportView AppController::importStickerPack(const QUrl &url)
         return {};
 
     const StickerPackImportResult result = QFileInfo(path).isDir()
-        ? importStickerPackFromDirectory(path, userStickerPacksDir())
-        : importStickerPackFromZip(path, userStickerPacksDir());
+        ? importStickerPackFromDirectory(path, drift::storage::dir(drift::storage::Location::Stickers))
+        : importStickerPackFromZip(path, drift::storage::dir(drift::storage::Location::Stickers));
     if (!result.error.isEmpty()) {
         setLastMessage(result.error, QStringLiteral("error"));
         return {};
@@ -163,7 +164,7 @@ drift::StickerPackImportView AppController::importStickerPack(const QUrl &url)
 
 bool AppController::removeStickerPack(const QString &packId)
 {
-    if (const auto removed = removeUserStickerPack(packId, userStickerPacksDir()); !removed) {
+    if (const auto removed = removeUserStickerPack(packId, drift::storage::dir(drift::storage::Location::Stickers)); !removed) {
         setLastMessage(removed.error(), QStringLiteral("error"));
         return false;
     }

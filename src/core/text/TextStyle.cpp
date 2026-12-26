@@ -5,6 +5,7 @@
 #include "core/text/animation/TextAnimationPreset.h"
 #include "core/text/TextLook.h"
 #include "core/text/TextPresetStore.h"
+#include "core/storage/StorageManager.h"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -818,8 +819,7 @@ TextStyleCatalog &TextStyleCatalog::instance()
 
 QString TextStyleCatalog::userDir()
 {
-    const QString base = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
-    return base.isEmpty() ? QString() : QDir(base).filePath(QStringLiteral("text-styles"));
+    return storage::dir(storage::Location::TextStyles);
 }
 
 void TextStyleCatalog::loadDir(const QString &dir, bool builtIn, bool fromAddon) const

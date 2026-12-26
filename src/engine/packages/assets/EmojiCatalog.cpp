@@ -2,6 +2,7 @@
 
 #include "engine/packages/assets/EmojiTable.h"
 #include "engine/addons/PackageSearchPaths.h"
+#include "core/storage/StorageManager.h"
 #ifdef DRIFT_WITH_SKIA
 #include "engine/render2d/text/fonts/SkiaFontCollection.h"
 #endif
@@ -188,10 +189,9 @@ QString emojiImagePath(const QString &emoji)
     if (family.isEmpty())
         return {};
 
-    const QString base = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
-    if (base.isEmpty())
+    const QString dir = drift::storage::dir(drift::storage::Location::Emoji);
+    if (dir.isEmpty())
         return {};
-    const QString dir = QDir(base).filePath(QStringLiteral("emoji"));
     const QString path = QDir(dir).filePath(cacheFileName(emoji));
     if (QFileInfo::exists(path))
         return path;

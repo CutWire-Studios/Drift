@@ -40,18 +40,9 @@ private:
     std::unique_ptr<Impl> d;
 };
 
-// <AppDataLocation>/denoised, created on demand.
-QString denoiseCacheDir();
-
-// A fresh, unused absolute path inside denoiseCacheDir(). `suffix` distinguishes the two preview
-// snippets from each other; pass an empty string for a committed render.
-QString newDenoisePath(const QString &suffix = QString());
-
-// <AppDataLocation>/generated-audio, created on demand: voiceovers and sound effects made by the
-// cloud providers. Referenced by projects like any imported media, so nothing sweeps it.
-QString generatedAudioDir();
-
-// A fresh, unused absolute path inside generatedAudioDir() for voiceover recordings.
+// A fresh, unused absolute path in Location::GeneratedAudio for voiceover recordings (that folder
+// also holds the voiceovers and sound effects the cloud providers make). Referenced by projects
+// like any imported media, so nothing sweeps it but the leftovers of an interrupted recording.
 QString newVoiceoverPath();
 void sweepStaleVoiceovers();
 
@@ -59,13 +50,6 @@ void sweepStaleVoiceovers();
 // projects and are never touched — only the "-preview"/"-original" pairs, which are scratch and
 // are orphaned by a crash or a closed window. Called once at startup.
 void sweepDenoisePreviews();
-
-// <AppDataLocation>/stems, created on demand.
-QString stemsCacheDir();
-
-// A fresh, unused absolute path inside stemsCacheDir(). `suffix` distinguishes the three preview
-// snippets from each other; pass an empty string for a committed render.
-QString newStemPath(const QString &suffix = QString());
 
 // Deletes leftover A/B preview snippets. Committed renders are referenced by clips in saved
 // projects and are never touched — only the "-preview-" snippets, which are scratch and are

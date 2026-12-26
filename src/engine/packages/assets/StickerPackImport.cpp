@@ -2,6 +2,7 @@
 
 #include "core/base/Json.h"
 #include "core/base/ZipArchive.h"
+#include "core/storage/StorageManager.h"
 
 #include <QCoreApplication>
 #include <QDebug>
@@ -355,12 +356,6 @@ StickerPackLayout planStickerPack(const QStringList &imagePaths, const QByteArra
     for (const QString &folder : std::as_const(folderOrder))
         addCategory(folder, titleFor(folder), byFolder.value(folder));
     return layout;
-}
-
-QString userStickerPacksDir()
-{
-    return QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation))
-        .filePath(QStringLiteral("stickers"));
 }
 
 StickerPackImportResult importStickerPackFromZip(const QString &zipPath, const QString &destRoot)

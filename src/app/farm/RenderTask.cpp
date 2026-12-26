@@ -1,7 +1,7 @@
 #include "app/farm/RenderTask.h"
 
 #include "app/editor/ProjectFileController.h"
-#include "core/base/CacheRoot.h"
+#include "core/storage/StorageManager.h"
 #include "core/project/Project.h"
 #include "core/project/parts/SaveParts.h"
 #include "engine/encode/export/Exporter.h"
@@ -68,7 +68,7 @@ Expected<> loadProjectDocument(const QString &path, drift::Project *out, const Q
         const QString key = QString::fromLatin1(
             QCryptographicHash::hash(QFileInfo(path).canonicalFilePath().toUtf8(), QCryptographicHash::Sha1)
                 .toHex().left(16));
-        const QString dest = QDir(drift::cacheRoot()).filePath(QStringLiteral("farm/bundles/") + key);
+        const QString dest = QDir(drift::storage::dir(drift::storage::Location::Farm)).filePath(QStringLiteral("bundles/") + key);
         QDir().mkpath(dest);
         if (const auto extracted = drift::bundle::extract(path, dest, {}, &remap, packagesDir); !extracted)
             return std::unexpected(extracted.error());

@@ -1,6 +1,7 @@
 #include "engine/addons/PackageSearchPaths.h"
 
 #include "engine/addons/AddonRegistry.h"
+#include "core/storage/StorageManager.h"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -42,7 +43,7 @@ QStringList defaultSearchPaths(const QString &envVar, const QString &subdir,
     }
 #endif
 
-    const QString appData = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    const QString appData = drift::storage::dir(drift::storage::Location::AppDataRoot);
     if (!appData.isEmpty())
         roots.append(QDir(appData).filePath(subdir));
 

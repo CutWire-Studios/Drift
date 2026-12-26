@@ -1,4 +1,5 @@
 #include "app/online/marketplace/MarketplaceManifest.h"
+#include "core/storage/StorageManager.h"
 
 #include "app/online/marketplace/MarketTransport.h"
 
@@ -229,8 +230,7 @@ MarketplaceManifest::MarketplaceManifest(QObject *parent, MarketTransport *trans
     : QObject(parent)
     , m_transport(transport ? transport : MarketTransport::instance())
     , m_cacheDir(cacheDir.isEmpty()
-                     ? QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)
-                           + QStringLiteral("/marketplace")
+                     ? drift::storage::dir(drift::storage::Location::Marketplace)
                      : cacheDir)
 {
     loadLocal();

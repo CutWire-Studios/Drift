@@ -45,8 +45,6 @@ struct StickerPackImportResult
     QString error; // empty on success
 };
 
-QString userStickerPacksDir();
-
 // Replaces an earlier import of the same name.
 StickerPackImportResult importStickerPackFromZip(const QString &zipPath, const QString &destRoot);
 StickerPackImportResult importStickerPackFromDirectory(const QString &dirPath, const QString &destRoot);

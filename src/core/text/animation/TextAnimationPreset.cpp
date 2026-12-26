@@ -1,6 +1,7 @@
 #include "core/text/animation/TextAnimationPreset.h"
 
 #include "core/base/Json.h"
+#include "core/storage/StorageManager.h"
 
 #include <QCache>
 #include <QDir>
@@ -310,8 +311,7 @@ TextAnimationPresetCatalog &TextAnimationPresetCatalog::instance()
 
 QString TextAnimationPresetCatalog::userDir()
 {
-    const QString base = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
-    return base.isEmpty() ? QString() : QDir(base).filePath(QStringLiteral("text-animations"));
+    return storage::dir(storage::Location::TextAnimations);
 }
 
 void TextAnimationPresetCatalog::loadDir(const QString &dir, bool builtIn, const QString &idPrefix) const

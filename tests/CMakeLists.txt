@@ -251,6 +251,7 @@ endif()
 add_library(drifttestzip ${DRIFT_LIB_TYPE}
     ../src/core/base/Json.cpp
     ../src/core/base/ZipArchive.cpp
+    ../src/core/storage/StorageManager.cpp
     ../src/engine/platform/AndroidUri.cpp
 )
 target_include_directories(drifttestzip PUBLIC ../src)
@@ -382,6 +383,7 @@ qt_add_executable(tst_marketplace
     ../src/app/online/marketplace/MarketTransport.cpp
     ../src/app/online/marketplace/MarketplaceManifest.cpp
     ../src/core/base/Json.cpp
+    ../src/core/storage/StorageManager.cpp
     ../src/app/online/marketplace/MarketItem.cpp
     ../src/app/qmldata/KeyValueEntry.h
     ../src/app/online/marketplace/MarketSourceBrowser.cpp
@@ -467,6 +469,13 @@ target_include_directories(tst_recovery PRIVATE ../src)
 # Repeated drifttestapp, for the reason given above tst_mcp.
 target_link_libraries(tst_recovery PRIVATE Qt6::Test Qt6::Gui Qt6::Quick Qt6::Multimedia Qt6::Concurrent Qt6::Network drifttestapp driftapp driftcore driftengine drifttestapp ${DRIFT_ZSTD_TARGET})
 drift_add_test(NAME Recovery COMMAND tst_recovery)
+
+qt_add_executable(tst_storage tst_storage.cpp)
+target_include_directories(tst_storage PRIVATE ../src)
+target_compile_definitions(tst_storage PRIVATE DRIFT_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
+# Repeated drifttestapp, for the reason given above tst_mcp.
+target_link_libraries(tst_storage PRIVATE Qt6::Test Qt6::Gui Qt6::Quick Qt6::Multimedia Qt6::Concurrent Qt6::Network drifttestapp driftapp driftcore driftengine drifttestapp ${DRIFT_ZSTD_TARGET})
+drift_add_test(NAME Storage COMMAND tst_storage)
 
 qt_add_executable(tst_scenegraph tst_scenegraph.cpp)
 target_include_directories(tst_scenegraph PRIVATE ../src)

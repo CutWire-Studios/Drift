@@ -1,5 +1,5 @@
 #include "app/editor/appcontroller/AppControllerInternal.h"
-#include "core/base/CacheRoot.h"
+#include "core/storage/StorageManager.h"
 #include "engine/packages/animations/AnimationCatalog.h"
 #include "engine/packages/procedurals/ProceduralCatalog.h"
 
@@ -651,8 +651,7 @@ drift::TextAnimationImportView AppController::importTextAnimationPreset(const QU
     drift::TextAnimationImportView result;
     QStringList files{path};
     if (drift::isDotLottiePath(path)) {
-        const auto unpacked = drift::unpackDotLottie(path, QDir(drift::cacheRoot())
-                                                               .filePath(QStringLiteral("dotlottie")));
+        const auto unpacked = drift::unpackDotLottie(path, drift::storage::dir(drift::storage::Location::DotLottie));
         if (!unpacked) {
             const QString &unpackError = unpacked.error();
             result.error = unpackError.isEmpty() ? tr("Could not unpack the bundle") : unpackError;

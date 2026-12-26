@@ -1,4 +1,5 @@
 #include "app/jobs/vision/DepthController.h"
+#include "core/storage/StorageManager.h"
 
 #include "app/editor/AppController.h"
 #include "app/mcp/McpDetail.h"
@@ -131,7 +132,7 @@ QString DepthController::estimate(int trackIndex, int clipIndex, bool highQualit
                              .arg(shortSide)
                              .arg(vda.variant() + QLatin1Char('/') + QString::number(kDepthSchema))
                              .toUtf8());
-            const QString dir = drift::depthCacheDir();
+            const QString dir = drift::storage::ensureDir(drift::storage::Location::Depth);
             if (dir.isEmpty())
                 return ctx.fail(QStringLiteral("io_error"), QObject::tr("No cache directory"));
             const QString sidecarPath = QDir(dir).filePath(

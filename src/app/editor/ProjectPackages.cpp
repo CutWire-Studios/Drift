@@ -3,6 +3,7 @@
 #include "core/project/Project.h"
 #include "engine/packages/procedurals/ProceduralCatalog.h"
 #include "engine/packages/procedurals/ProceduralPackageStore.h"
+#include "core/storage/StorageManager.h"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -13,15 +14,9 @@
 
 namespace {
 
-QString projectsDir()
-{
-    const QString base = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
-    return base.isEmpty() ? QString() : QDir(base).filePath(QStringLiteral("projects"));
-}
-
 QString managedRoot(const QString &key)
 {
-    const QString projects = projectsDir();
+    const QString projects = drift::storage::dir(drift::storage::Location::Projects);
     if (projects.isEmpty() || key.isEmpty())
         return {};
     return QDir(projects).filePath(key + QStringLiteral("/media/") + ProceduralPackageStore::folderName());
@@ -46,8 +41,8 @@ QString ProjectPackages::claim(const QString &id)
     if (m_lock && m_claimedKey == key)
         return m_claimedRoot;
 
-    QDir().mkpath(projectsDir());
-    auto lock = std::make_unique<QLockFile>(QDir(projectsDir()).filePath(key + QStringLiteral(".procedurals.lock")));
+    const QString projects = drift::storage::ensureDir(drift::storage::Location::Projects);
+    auto lock = std::make_unique<QLockFile>(QDir(projects).filePath(key + QStringLiteral(".procedurals.lock")));
     // Only a lock whose process is gone is stale, however long the project stays open.
     lock->setStaleLockTime(0);
     const bool taken = !lock->tryLock(0) && lock->error() == QLockFile::LockFailedError;

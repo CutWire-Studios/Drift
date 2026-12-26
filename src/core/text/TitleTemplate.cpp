@@ -4,6 +4,7 @@
 #include "core/base/Json.h"
 #include "core/shapes/ShapeStyle.h"
 #include "core/text/TextStyle.h"
+#include "core/storage/StorageManager.h"
 
 #include <QCoreApplication>
 #include <QCryptographicHash>
@@ -252,8 +253,7 @@ TitleTemplateCatalog &TitleTemplateCatalog::instance()
 
 QString TitleTemplateCatalog::userDir()
 {
-    const QString base = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
-    return base.isEmpty() ? QString() : QDir(base).filePath(QStringLiteral("title-templates"));
+    return storage::dir(storage::Location::TitleTemplates);
 }
 
 void TitleTemplateCatalog::loadDir(const QString &dir, bool builtIn) const

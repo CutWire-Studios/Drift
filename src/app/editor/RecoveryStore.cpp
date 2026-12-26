@@ -1,4 +1,5 @@
 #include "app/editor/RecoveryStore.h"
+#include "core/storage/StorageManager.h"
 
 #include <QCoreApplication>
 #include <QCryptographicHash>
@@ -95,8 +96,8 @@ bool lockIsFree(const QString &lockPath)
 } // namespace
 
 RecoveryStore::RecoveryStore(const QString &appDataDir)
-    : m_recovery(QDir(appDataDir).filePath(QStringLiteral("recovery")))
-    , m_pending(QDir(appDataDir).filePath(QStringLiteral("pending-saves")))
+    : m_recovery(QDir(appDataDir).filePath(drift::storage::subfolder(drift::storage::Location::Recovery)))
+    , m_pending(QDir(appDataDir).filePath(drift::storage::subfolder(drift::storage::Location::PendingSaves)))
 {
 }
 

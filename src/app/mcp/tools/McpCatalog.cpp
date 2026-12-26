@@ -161,6 +161,7 @@ QStringList undoExemptOps()
         QStringLiteral("save_project"),        QStringLiteral("quit_instance"),
         QStringLiteral("save_project_as_folder"),
         QStringLiteral("clear_cache"),         QStringLiteral("set_performance"),
+        QStringLiteral("clear_storage"),
         QStringLiteral("create_proxies"),      QStringLiteral("remove_proxies"),
         QStringLiteral("cancel_proxies"),
         // Range bakes: a cache outside the project.

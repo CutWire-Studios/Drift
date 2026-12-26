@@ -1,4 +1,5 @@
 #include "app/online/assets/SfxLibrary.h"
+#include "core/storage/StorageManager.h"
 
 #include "app/online/downloads/DownloadCenter.h"
 #include "app/online/marketplace/MarketInstall.h"
@@ -45,7 +46,7 @@ SfxLibrary::SfxLibrary(QObject *parent, MarketTransport *transport, DownloadCent
 
 QString SfxLibrary::installRoot()
 {
-    return QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + QStringLiteral("/sfx");
+    return drift::storage::dir(drift::storage::Location::Sfx);
 }
 
 QString SfxLibrary::jobId(const QString &id)

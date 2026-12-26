@@ -2,6 +2,7 @@
 
 #include "core/project/Project.h"
 #include "engine/packages/procedurals/ProceduralCatalog.h"
+#include "core/storage/StorageManager.h"
 
 #include <QCoreApplication>
 #include <QCryptographicHash>
@@ -81,8 +82,7 @@ QString ProceduralPackageStore::folderName()
 
 QString ProceduralPackageStore::libraryRoot()
 {
-    const QString base = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
-    return base.isEmpty() ? QString() : QDir(base).filePath(folderName());
+    return drift::storage::dir(drift::storage::Location::Procedurals);
 }
 
 bool ProceduralPackageStore::isUserPackageDir(const QString &packageDir)

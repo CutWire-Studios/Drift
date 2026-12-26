@@ -9,6 +9,7 @@
 #include "engine/packages/procedurals/ProceduralCatalog.h"
 #include "engine/packages/procedurals/ProceduralPackageStore.h"
 #include "engine/project/ProjectBundle.h"
+#include "core/storage/StorageManager.h"
 
 #include <QCoreApplication>
 #include <QDesktopServices>
@@ -49,8 +50,7 @@ bool needsSceneCode(const drift::Project &project, const drift::ExportOptions &s
 RenderQueue::RenderQueue(const QString &directory, QObject *parent)
     : QAbstractListModel(parent),
       m_directory(directory.isEmpty()
-                      ? QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation))
-                            .filePath(QStringLiteral("render-queue"))
+                      ? drift::storage::dir(drift::storage::Location::RenderQueue)
                       : directory)
 {
     QDir().mkpath(m_directory);

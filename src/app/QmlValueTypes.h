@@ -36,6 +36,7 @@
 #include "app/editor/InterchangeController.h"
 #include "app/editor/AppController.h"
 #include "app/editor/PreferencesController.h"
+#include "app/editor/StorageValues.h"
 #include "app/bin/AssetView.h"
 #include "app/bin/ImageSequenceView.h"
 #include "app/bin/MediaBinHealth.h"
@@ -1918,6 +1919,13 @@ struct BakeEntryQml
     Q_GADGET
     QML_FOREIGN(drift::BakeEntry)
     QML_VALUE_TYPE(bakeEntry)
+};
+
+struct StorageCategoryQml
+{
+    Q_GADGET
+    QML_FOREIGN(drift::StorageCategory)
+    QML_VALUE_TYPE(storageCategory)
 };
 
 struct LanguageOptionQml

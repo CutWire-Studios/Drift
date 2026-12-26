@@ -1,4 +1,5 @@
 #include "app/online/addons/AddonManager.h"
+#include "core/storage/StorageManager.h"
 
 #include "app/online/addons/AddonEndpoint.h"
 #include "core/base/Json.h"
@@ -1527,7 +1528,7 @@ void AddonManager::installUserPackage()
     const QString zipFolder = std::exchange(m_userPackageZipFolder, QString());
     const QString zipKind = m_userPackageZipKind;
     const QString zipName = m_userPackageZipName;
-    const QString appData = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    const QString appData = drift::storage::dir(drift::storage::Location::AppDataRoot);
 
     auto *watcher = new QFutureWatcher<UserPackageResult>(this);
     connect(watcher, &QFutureWatcher<UserPackageResult>::finished, this, [this, watcher, packagePath] {
@@ -1548,7 +1549,7 @@ void AddonManager::installUserPackage()
 QString AddonManager::installUserPackageFile(const QString &path)
 {
     const auto [name, kind, error] =
-        extractUserPackage(path, QStandardPaths::writableLocation(QStandardPaths::AppDataLocation));
+        extractUserPackage(path, drift::storage::dir(drift::storage::Location::AppDataRoot));
     if (error.isEmpty())
         reloadForKinds({kind});
     return error;
@@ -1914,7 +1915,7 @@ const std::pair<QLatin1String, QLatin1String> kCustomEffectKinds[] = {
 
 QString customEffectsDir(const QString &kind)
 {
-    return QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)).filePath(kind);
+    return QDir(drift::storage::dir(drift::storage::Location::AppDataRoot)).filePath(kind);
 }
 
 bool isCustomEffectKind(const QString &kind)

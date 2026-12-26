@@ -88,8 +88,7 @@ private:
 // is missing or unreadable, which callers treat as "no depth": effects pass through.
 std::shared_ptr<const DepthSidecar> loadDepthSidecarCached(const QString &path);
 
-// <CacheLocation>/depth, created on demand. Sidecars there are named by the digest of what
-// produced them, so estimating the same clip twice finds the first result.
-QString depthCacheDir();
+// Sidecars live in Location::Depth, named by the digest of what produced them, so estimating the
+// same clip twice finds the first result.
 
 } // namespace drift

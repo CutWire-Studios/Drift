@@ -2,6 +2,7 @@
 
 #include "core/base/Json.h"
 #include "engine/addons/PackageSearchPaths.h"
+#include "core/storage/StorageManager.h"
 #ifdef DRIFT_WITH_SKIA
 #include "engine/render2d/text/fonts/SkiaFontCollection.h"
 #include "engine/render2d/text/fonts/SkiaFonts.h"
@@ -274,14 +275,6 @@ bool registerUserFile(const QString &path, QStringList *families, int *qtId)
 
 } // namespace
 
-QString userFontDir()
-{
-    const QString base = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
-    if (base.isEmpty())
-        return {};
-    return QDir(base).filePath(QStringLiteral("fonts/user"));
-}
-
 void reloadUserFonts()
 {
     QMutexLocker lock(&g_userMutex);
@@ -293,7 +286,7 @@ void reloadUserFonts()
     }
     g_userFonts.clear();
 
-    const QDir dir(userFontDir());
+    const QDir dir(drift::storage::dir(drift::storage::Location::UserFonts));
     for (const QString &name : dir.entryList(QDir::Files, QDir::Name)) {
         const QString path = dir.filePath(name);
         UserFont font;
@@ -310,7 +303,7 @@ Expected<QStringList> importUserFontFile(const QString &path)
 {
     if (!isFontFile(path))
         return std::unexpected(QCoreApplication::translate("FontCatalog", "Choose a .ttf, .otf or .ttc font file"));
-    const QString dirPath = userFontDir();
+    const QString dirPath = drift::storage::dir(drift::storage::Location::UserFonts);
     if (dirPath.isEmpty() || !QDir().mkpath(dirPath))
         return std::unexpected(QCoreApplication::translate("FontCatalog", "Could not create the fonts folder"));
 

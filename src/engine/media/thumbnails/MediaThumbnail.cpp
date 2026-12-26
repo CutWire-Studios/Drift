@@ -1,5 +1,5 @@
 #include "engine/media/thumbnails/MediaThumbnail.h"
-#include "core/base/CacheRoot.h"
+#include "core/storage/StorageManager.h"
 
 #include "engine/render2d/pdf/PdfClipRenderer.h"
 #include "engine/render2d/vector/VectorClipRenderer.h"
@@ -38,8 +38,7 @@ QString cacheDir()
 {
     // Memoized: tile lookups hit this per visible tile, and mkpath is a syscall each time.
     static const QString dir = [] {
-        const QString path = drift::cacheRoot()
-                             + QStringLiteral("/thumbnails");
+        const QString path = drift::storage::dir(drift::storage::Location::Thumbnails);
         QDir().mkpath(path);
         return path;
     }();

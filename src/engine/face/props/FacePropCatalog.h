@@ -31,6 +31,5 @@ void reloadFacePropCatalog(const QStringList &packageRoots = {});
 
 QStringList facePropSearchPaths();
 
-// Where imported props are installed. First in facePropSearchPaths(), so a re-import beats an
-// addon or bundled copy of the same id.
-QString userFacePropsDir();
+// Imported props are installed in Location::FaceProps. It is first in facePropSearchPaths(), so a
+// re-import beats an addon or bundled copy of the same id.

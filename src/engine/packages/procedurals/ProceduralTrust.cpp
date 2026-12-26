@@ -1,4 +1,5 @@
 #include "engine/packages/procedurals/ProceduralTrust.h"
+#include "core/storage/StorageManager.h"
 
 #include <QDateTime>
 #include <QDir>
@@ -44,7 +45,7 @@ void refreshLocked()
 
 QString ProceduralTrust::storePath()
 {
-    return QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)).filePath(QStringLiteral("trusted-scenes.txt"));
+    return QDir(drift::storage::dir(drift::storage::Location::AppDataRoot)).filePath(QStringLiteral("trusted-scenes.txt"));
 }
 
 bool ProceduralTrust::isTrusted(const QString &contentHash)

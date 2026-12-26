@@ -4,7 +4,7 @@
 #include "engine/packages/audio/AudioEffectCatalog.h"
 #include "engine/packages/effects/EffectCatalog.h"
 #include "engine/encode/export/Exporter.h"
-#include "core/base/CacheRoot.h"
+#include "core/storage/StorageManager.h"
 #include "core/edit/TimelineOps.h"
 #include "app/editor/PreferencesController.h"
 #include "app/editor/keymap/KeymapPresets.h"
@@ -1351,10 +1351,7 @@ QJsonObject McpDispatcher::opImportMedia(const ImportMediaArgs &args)
     // session's folder, so a failure there can't let a cache file be imported in place.
     QStringList adopted;
     QStringList uncopied;
-    const QString cacheBase = drift::cacheRoot();
-    const QString cacheRoot = cacheBase.isEmpty()
-        ? QString()
-        : QFileInfo(QDir(cacheBase).filePath(QStringLiteral("agent-images"))).canonicalFilePath();
+    const QString cacheRoot = QFileInfo(drift::storage::dir(drift::storage::Location::AgentImages)).canonicalFilePath();
     if (!cacheRoot.isEmpty()) {
         const QString mediaDir = AppController::projectMediaDir(m_controller->project()->id());
         for (QString &path : paths) {

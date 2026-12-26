@@ -1,6 +1,6 @@
 #include "playback/preview/PreviewMediaFetcher.h"
 
-#include "core/base/CacheRoot.h"
+#include "core/storage/StorageManager.h"
 #include "engine/platform/AndroidUri.h"
 
 #include <QCoreApplication>
@@ -18,11 +18,6 @@ namespace {
 
 constexpr int kTransferTimeoutMs = 60'000;
 constexpr qint64 kMaxCacheAgeDays = 14;
-
-QString cacheDirPath()
-{
-    return drift::cacheRoot() + QStringLiteral("/preview-media");
-}
 
 } // namespace
 
@@ -75,7 +70,7 @@ QString PreviewMediaFetcher::cachePathFor(const QUrl &url)
     QString suffix = QFileInfo(url.path()).suffix().toLower();
     if (suffix.isEmpty() || suffix.size() > 5 || !suffix.at(0).isLetterOrNumber())
         suffix = QStringLiteral("bin");
-    return cacheDirPath() + QLatin1Char('/') + QString::fromLatin1(digest) + QLatin1Char('.') + suffix;
+    return drift::storage::dir(drift::storage::Location::PreviewMedia) + QLatin1Char('/') + QString::fromLatin1(digest) + QLatin1Char('.') + suffix;
 }
 
 quint64 PreviewMediaFetcher::fetch(const QUrl &url)
@@ -97,8 +92,8 @@ void PreviewMediaFetcher::start(quint64 token, const QUrl &url)
         emit ready(token, finalPath);
         return;
     }
-    if (!QDir().mkpath(cacheDirPath())) {
-        emit failed(token, tr("Could not create the preview cache folder %1.").arg(cacheDirPath()));
+    if (!QDir().mkpath(drift::storage::dir(drift::storage::Location::PreviewMedia))) {
+        emit failed(token, tr("Could not create the preview cache folder %1.").arg(drift::storage::dir(drift::storage::Location::PreviewMedia)));
         return;
     }
 
@@ -228,7 +223,10 @@ void PreviewMediaFetcher::copyContentUri(quint64 token, const QUrl &url, const Q
 void PreviewMediaFetcher::trimCache()
 {
     const QDateTime cutoff = QDateTime::currentDateTime().addDays(-kMaxCacheAgeDays);
-    const QFileInfoList files = QDir(cacheDirPath()).entryInfoList(QDir::Files);
+    const QString folder = drift::storage::dir(drift::storage::Location::PreviewMedia);
+    if (folder.isEmpty())
+        return;
+    const QFileInfoList files = QDir(folder).entryInfoList(QDir::Files);
     for (const QFileInfo &info : files) {
         if (info.lastModified() < cutoff)
             QFile::remove(info.absoluteFilePath());

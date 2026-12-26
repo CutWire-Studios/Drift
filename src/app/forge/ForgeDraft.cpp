@@ -8,6 +8,7 @@
 #include "engine/packages/effects/EffectPackageLoader.h"
 #include "engine/packages/transitions/TransitionCatalog.h"
 #include "engine/packages/transitions/TransitionPackageLoader.h"
+#include "core/storage/StorageManager.h"
 
 #include <QDir>
 #include <QFile>
@@ -111,8 +112,7 @@ Expected<> load(Kind kind, const QString &dir, bool publish, drift::GpuEffectDef
 
 QString draftDir(const QString &kind)
 {
-    return QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation))
-        .filePath(QStringLiteral("forge-drafts/%1").arg(kind));
+    return QDir(drift::storage::dir(drift::storage::Location::ForgeDrafts)).filePath(kind);
 }
 
 DraftResult stageDraft(const QString &kindName, const QJsonObject &manifest, const QMap<QString, QByteArray> &files)

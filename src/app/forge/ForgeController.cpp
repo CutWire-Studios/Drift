@@ -21,6 +21,7 @@
 #include "core/edit/TimelineOps.h"
 #include "core/project/Project.h"
 #include "engine/packages/PackageThumbnails.h"
+#include "core/storage/StorageManager.h"
 
 #include <QBuffer>
 #include <QCryptographicHash>
@@ -48,11 +49,6 @@ constexpr drift::TimeUs kSampleSpanUs = 4'000'000;
 constexpr drift::TimeUs kLoopPadUs = 300'000;
 constexpr drift::TimeUs kDefaultTransitionUs = 1'000'000;
 const QString kWorkspaceId = QStringLiteral("forge");
-
-QString rootDir()
-{
-    return QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
-}
 
 // Each kind starts as a small working example rather than a bare pass-through, so a new document
 // already shows how inputs, nodes and sliders fit together.
@@ -1035,7 +1031,7 @@ ForgeResult ForgeController::exportFolder(const QUrl &url)
 
 QString ForgeController::projectDir(const QString &id) const
 {
-    return rootDir() + QStringLiteral("/forge-projects/") + id;
+    return QDir(drift::storage::dir(drift::storage::Location::ForgeProjects)).filePath(id);
 }
 
 bool ForgeController::open(const QString &pathOrId)
@@ -1093,7 +1089,7 @@ void ForgeController::refreshRecent()
         ForgeRecentProject data;
     };
     QList<Entry> found;
-    const QDir root(rootDir() + QStringLiteral("/forge-projects"));
+    const QDir root(drift::storage::dir(drift::storage::Location::ForgeProjects));
     for (const QString &id : root.entryList(QDir::Dirs | QDir::NoDotAndDotDot)) {
         QFile file(root.filePath(id + QStringLiteral("/forge.json")));
         if (!file.open(QIODevice::ReadOnly))
@@ -1219,7 +1215,7 @@ PreviewPatch ForgeController::targetPatch(const Target &t, const QMap<QString, Q
 
 QString ForgeController::samplePath(int which)
 {
-    const QString dir = rootDir() + QStringLiteral("/forge-drafts/samples");
+    const QString dir = drift::storage::dir(drift::storage::Location::ForgeDrafts) + QStringLiteral("/samples");
     QDir().mkpath(dir);
     const QString path = QStringLiteral("%1/sample%2-v2.png").arg(dir).arg(which);
     if (!QFile::exists(path))

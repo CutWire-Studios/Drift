@@ -2,6 +2,7 @@
 
 #include "core/shapes/ShapePath.h"
 #include "engine/render2d/shapes/SvgShapeImport.h"
+#include "core/storage/StorageManager.h"
 
 #include <QDir>
 #include <QFile>
@@ -72,8 +73,7 @@ UserShapeStore &UserShapeStore::instance()
 
 QString UserShapeStore::dir()
 {
-    const QString base = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
-    return base.isEmpty() ? QString() : QDir(base).filePath(QStringLiteral("shapes"));
+    return storage::dir(storage::Location::Shapes);
 }
 
 void UserShapeStore::ensureLoaded() const

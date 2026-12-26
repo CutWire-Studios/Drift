@@ -13,6 +13,7 @@
 #include <QFile>
 #include <QImage>
 #include "engine/decode/probe/StillImage.h"
+#include "core/storage/StorageManager.h"
 
 #include <QStandardPaths>
 #include <QStringList>
@@ -1937,25 +1938,14 @@ bool hasVideoFilter(const char *name)
     return avfilter_get_by_name(name) != nullptr;
 }
 
-QString stabilizationCacheDir()
-{
-    const QString root = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
-    if (root.isEmpty())
-        return {};
-    const QString dir = QDir(root).filePath(QStringLiteral("stabilization"));
-    if (!QDir().mkpath(dir))
-        return {};
-    return dir;
-}
-
 QString newEditedMediaPath(const QString &projectId, const QString &kind)
 {
-    const QString base = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    const QString base = storage::dir(storage::Location::Projects);
     const QString key = drift::projectPathKey(projectId);
     if (base.isEmpty() || key.isEmpty())
         return {};
 
-    const QString dir = QDir(base).filePath(QStringLiteral("projects/%1/media").arg(key));
+    const QString dir = QDir(base).filePath(QStringLiteral("%1/media").arg(key));
     if (!QDir().mkpath(dir))
         return {};
 

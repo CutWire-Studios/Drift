@@ -9,6 +9,7 @@
 #include "engine/project/ProjectBundle.h"
 #include "engine/project/ProjectDependencies.h"
 #include "engine/packages/procedurals/ProceduralPackageStore.h"
+#include "core/storage/StorageManager.h"
 
 #include <QCryptographicHash>
 #include <QDir>
@@ -411,7 +412,7 @@ FarmCoordinator::FarmTask *FarmCoordinator::findTask(const QString &id, JobPlan 
 
 QString FarmCoordinator::workDirRoot() const
 {
-    return QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)).filePath(QStringLiteral("render-queue/farm"));
+    return QDir(drift::storage::dir(drift::storage::Location::RenderQueue)).filePath(QStringLiteral("farm"));
 }
 
 void FarmCoordinator::beginPrepare(const QString &jobId)

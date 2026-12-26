@@ -3,6 +3,7 @@
 #include "core/base/Json.h"
 #include "engine/addons/PackageSearchPaths.h"
 #include "engine/color/CubeLut.h"
+#include "core/storage/StorageManager.h"
 
 #include <QDir>
 #include <QFile>
@@ -46,7 +47,7 @@ QStringList lookSearchPaths()
 {
     QStringList roots = PackageSearchPaths::defaultSearchPaths(
         QStringLiteral("DRIFT_LOOKS_DIR"), QStringLiteral("looks"), QStringLiteral("looks"));
-    roots.prepend(userLooksDir());
+    roots.prepend(storage::dir(storage::Location::Looks));
     roots.removeDuplicates();
     return roots;
 }
@@ -57,7 +58,7 @@ void rebuildLocked(const QStringList &roots)
     g_initialized = true;
 
     const QStringList searchRoots = roots.isEmpty() ? lookSearchPaths() : roots;
-    const QString userRoot = QDir::cleanPath(userLooksDir());
+    const QString userRoot = QDir::cleanPath(storage::dir(storage::Location::Looks));
     QSet<QString> seenIds;
 
     for (const QString &root : searchRoots) {
@@ -121,12 +122,6 @@ const bool g_resolverInstalled = [] {
 }();
 
 } // namespace
-
-QString userLooksDir()
-{
-    return QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation))
-        .filePath(QStringLiteral("looks"));
-}
 
 QList<LookEntry> lookCatalog()
 {

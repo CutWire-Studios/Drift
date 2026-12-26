@@ -5,7 +5,7 @@
 #include "app/jobs/JobRegistry.h"
 #include "app/jobs/render/BakeFingerprint.h"
 #include "app/scenegraph/SceneGraphService.h"
-#include "core/base/CacheRoot.h"
+#include "core/storage/StorageManager.h"
 #include "core/project/Project.h"
 #include "engine/encode/bake/BakeFile.h"
 #include "engine/encode/bake/BakeReader.h"
@@ -40,7 +40,7 @@ QString bakePath(const QString &projectId)
     const QString key = drift::projectPathKey(projectId);
     if (key.isEmpty())
         return {};
-    const QString dir = QDir(QDir(drift::cacheRoot()).filePath(QStringLiteral("bakes"))).absolutePath();
+    const QString dir = QDir(drift::storage::dir(drift::storage::Location::Bakes)).absolutePath();
     const QString path = QDir::cleanPath(dir + QLatin1Char('/') + key + QStringLiteral(".driftbake"));
     return QFileInfo(path).absolutePath() == dir ? path : QString();
 }
@@ -683,6 +683,21 @@ void BakeController::deleteAllBakes()
         recomputeStale();
         maybeCompact();
     });
+}
+
+qint64 BakeController::discardFile()
+{
+    if (m_busy || m_detached)
+        return -1;
+    const QString path = m_file ? m_file->path() : QString();
+    releaseFile();
+    qint64 freed = 0;
+    if (!path.isEmpty()) {
+        const qint64 size = QFileInfo(path).size();
+        freed = QFile::remove(path) ? size : -1;
+    }
+    syncProject();
+    return freed;
 }
 
 void BakeController::maybeCompact()

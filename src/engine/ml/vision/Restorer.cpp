@@ -3,6 +3,7 @@
 #include "core/base/Json.h"
 #include "engine/addons/PackageSearchPaths.h"
 #include "engine/ml/runtime/OrtSupport.h"
+#include "core/storage/StorageManager.h"
 
 #include <QDateTime>
 #include <QDebug>
@@ -190,8 +191,7 @@ Restorer::~Restorer() = default;
 
 QString Restorer::customModelsDir()
 {
-    return QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation))
-        .filePath(QStringLiteral("models/restore"));
+    return storage::dir(storage::Location::RestoreModels);
 }
 
 QList<Restorer::Model> Restorer::models()

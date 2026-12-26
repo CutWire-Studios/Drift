@@ -2,6 +2,7 @@
 
 #include "engine/addons/PackageSearchPaths.h"
 #include "engine/face/props/FacePropImport.h"
+#include "core/storage/StorageManager.h"
 
 #include <QDir>
 #include <QFile>
@@ -25,7 +26,7 @@ void rebuildLocked(const QStringList &packageRoots)
     g_initialized = true;
 
     const QStringList roots = packageRoots.isEmpty() ? facePropSearchPaths() : packageRoots;
-    const QString userRoot = QDir::cleanPath(userFacePropsDir());
+    const QString userRoot = QDir::cleanPath(drift::storage::dir(drift::storage::Location::FaceProps));
     QSet<QString> seenIds;
 
     const auto append = [&](FacePropEntry entry) {
@@ -115,15 +116,9 @@ QStringList facePropSearchPaths()
     QStringList roots = PackageSearchPaths::defaultSearchPaths(
         QStringLiteral("DRIFT_FACE_PROPS_DIR"), QStringLiteral("face-props"),
         QStringLiteral("face-props"));
-    roots.prepend(userFacePropsDir());
+    roots.prepend(drift::storage::dir(drift::storage::Location::FaceProps));
     roots.removeDuplicates();
     return roots;
-}
-
-QString userFacePropsDir()
-{
-    return QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation))
-        .filePath(QStringLiteral("face-props"));
 }
 
 const QList<FacePropEntry> &faceProps()

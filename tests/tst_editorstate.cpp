@@ -4,7 +4,7 @@
 #include "app/jobs/audio/DenoiseController.h"
 #include "app/jobs/render/BakeController.h"
 #include "app/jobs/render/BakeFingerprint.h"
-#include "core/base/CacheRoot.h"
+#include "core/storage/StorageManager.h"
 #include "engine/encode/MediaEditor.h"
 #include "engine/encode/bake/BakeFile.h"
 #include "app/jobs/audio/AudioAlignController.h"
@@ -20010,7 +20010,7 @@ void EditorStateTest::maskingSweepDropsUnreferencedBrushMattes()
     QVERIFY(QFileInfo::exists(stale));
 
     // A matte from an earlier session may belong to a project that left the recent list.
-    const QString foreign = QDir(drift::matteCacheDir()).filePath(QStringLiteral("earlier-session.png"));
+    const QString foreign = QDir(drift::storage::ensureDir(drift::storage::Location::Mattes)).filePath(QStringLiteral("earlier-session.png"));
     QImage(4, 4, QImage::Format_Grayscale8).save(foreign, "PNG");
     const auto removeForeign = qScopeGuard([&] { QFile::remove(foreign); });
 
@@ -21098,9 +21098,9 @@ QString addCutout(AppController &state, TrackingFixture &fx, const QString &host
     int c = 0;
     fx.clipById(host, &t, &c);
     drift::Mask cutout = drift::fullFrameMediaMask(
-        QDir(drift::matteCacheDir()).filePath(QStringLiteral("test-cutout-%1.mkv").arg(QUuid::createUuid().toString(QUuid::WithoutBraces))));
+        QDir(drift::storage::ensureDir(drift::storage::Location::Mattes)).filePath(QStringLiteral("test-cutout-%1.mkv").arg(QUuid::createUuid().toString(QUuid::WithoutBraces))));
     if (people)
-        cutout.mediaFgrPath = QDir(drift::matteCacheDir()).filePath(QStringLiteral("test-cutout-fgr.mkv"));
+        cutout.mediaFgrPath = QDir(drift::storage::ensureDir(drift::storage::Location::Mattes)).filePath(QStringLiteral("test-cutout-fgr.mkv"));
     const drift::ClipRef added = drift::addLinkedMask(*state.project(), t, c, cutout);
     return state.project()->tracks().at(added.trackIndex).clips.at(added.clipIndex).id;
 }
@@ -22744,9 +22744,9 @@ void EditorStateTest::unsafeProjectIdStaysInItsFolders()
     QStandardPaths::setTestModeEnabled(true);
     const QString appData = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
     const QString evilKey = drift::projectPathKey(QStringLiteral("../x"));
-    const QString outside = QDir(drift::cacheRoot()).filePath(QStringLiteral("x.driftbake"));
+    const QString outside = QDir(drift::storage::dir(drift::storage::Location::CacheRoot)).filePath(QStringLiteral("x.driftbake"));
     const QString bakeFile =
-        QDir(drift::cacheRoot()).filePath(QStringLiteral("bakes/") + evilKey + QStringLiteral(".driftbake"));
+        QDir(drift::storage::dir(drift::storage::Location::CacheRoot)).filePath(QStringLiteral("bakes/") + evilKey + QStringLiteral(".driftbake"));
     const auto cleanup = qScopeGuard([&] {
         QFile::remove(outside);
         QFile::remove(bakeFile);
@@ -22858,9 +22858,9 @@ void EditorStateTest::bakeStaysFreshAfterMuteSoloAndExclude()
     const QString app = QCoreApplication::applicationName();
     QCoreApplication::setOrganizationName(QStringLiteral("DriftEditorStateTest"));
     QCoreApplication::setApplicationName(QStringLiteral("DriftEditorStateTest"));
-    // cacheRoot() is fixed once per process: always remove the file.
+    // the cache root is fixed once per process: always remove the file.
     const QString uuid = QUuid::createUuid().toString(QUuid::WithoutBraces);
-    const QString path = QDir(drift::cacheRoot()).filePath(QStringLiteral("bakes/%1.driftbake").arg(uuid));
+    const QString path = QDir(drift::storage::dir(drift::storage::Location::CacheRoot)).filePath(QStringLiteral("bakes/%1.driftbake").arg(uuid));
     const auto cleanup = qScopeGuard([&] {
         QFile::remove(path);
         QCoreApplication::setOrganizationName(org);

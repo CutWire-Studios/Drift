@@ -1,4 +1,5 @@
 #include "app/editor/BackupStore.h"
+#include "core/storage/StorageManager.h"
 
 #include <QDir>
 #include <QFile>
@@ -31,7 +32,7 @@ QStringList backupNames(const QDir &dir)
 } // namespace
 
 BackupStore::BackupStore(const QString &appDataDir)
-    : m_root(QDir(appDataDir).filePath(QStringLiteral("backups")))
+    : m_root(QDir(appDataDir).filePath(drift::storage::subfolder(drift::storage::Location::Backups)))
 {
 }
 

@@ -7,7 +7,7 @@
 #include "app/farm/RenderTask.h"
 #include "app/farm/TemplateBatch.h"
 #include "engine/encode/export/Exporter.h"
-#include "core/base/CacheRoot.h"
+#include "core/storage/StorageManager.h"
 #include "core/base/Json.h"
 #include "engine/projdir/ProjectTemplate.h"
 
@@ -306,7 +306,7 @@ int runFarmWorker(const FarmCommand &command, QCoreApplication &app, const QStri
     config.token = command.token;
     config.name = command.name.isEmpty() ? QHostInfo::localHostName() : command.name;
     config.gpu = gpuLine;
-    config.cacheDir = QDir(drift::cacheRoot()).filePath(QStringLiteral("farm-media"));
+    config.cacheDir = drift::storage::dir(drift::storage::Location::FarmMedia);
     config.cacheLimitBytes = static_cast<qint64>(command.cacheGb > 0 ? command.cacheGb : QSettings().value(QStringLiteral("farm/cacheGb"), 20).toInt()) << 30;
 
     std::atomic<bool> stop{false};

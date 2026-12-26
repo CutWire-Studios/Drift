@@ -1,6 +1,7 @@
 #include "core/animation/EasingPresetStore.h"
 
 #include "core/animation/AnimationJson.h"
+#include "core/storage/StorageManager.h"
 
 #include <QDebug>
 #include <QDir>
@@ -50,7 +51,7 @@ EasingPresetStore &EasingPresetStore::instance()
 
 QString EasingPresetStore::storePath()
 {
-    const QString base = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    const QString base = storage::dir(storage::Location::AppDataRoot);
     if (base.isEmpty())
         return {};
     return QDir(base).filePath(QStringLiteral("easing-presets.json"));

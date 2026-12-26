@@ -1,6 +1,6 @@
 #include "app/editor/PreferencesController.h"
 #include "app/GraphicsApiChoice.h"
-#include "core/base/CacheRoot.h"
+#include "core/storage/StorageManager.h"
 #include "core/base/Json.h"
 #include "engine/capture/RecordingLocation.h"
 #include "engine/encode/proxies/ProxyLocation.h"
@@ -17,10 +17,8 @@
 #include <QCoreApplication>
 #include <QDir>
 #include <QPointer>
-#include <QDirIterator>
 #include <QFile>
 #include <QFileInfo>
-#include <QFutureWatcher>
 #include <QGuiApplication>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -218,49 +216,6 @@ int normalizedAutosaveInterval(int seconds)
     return seconds == 0 || seconds == 15 || seconds == 30 || seconds == 60 || seconds == 300
         ? seconds
         : 15;
-}
-
-// Owned by a live QNetworkDiskCache or an update download; deleting them breaks their owner.
-bool isLiveCacheFolder(const QString &name)
-{
-    return name == QLatin1String("qml-http") || name == QLatin1String("marketplace")
-        || name == QLatin1String("updates");
-}
-
-qint64 cacheFolderSize(const QString &root)
-{
-    qint64 total = 0;
-    const QFileInfoList entries = QDir(root).entryInfoList(
-        QDir::AllEntries | QDir::Hidden | QDir::NoDotAndDotDot | QDir::NoSymLinks);
-    for (const QFileInfo &entry : entries) {
-        if (isLiveCacheFolder(entry.fileName()))
-            continue;
-        if (!entry.isDir()) {
-            total += entry.size();
-            continue;
-        }
-        QDirIterator it(entry.absoluteFilePath(), QDir::Files | QDir::Hidden | QDir::NoSymLinks,
-                        QDirIterator::Subdirectories);
-        while (it.hasNext()) {
-            it.next();
-            total += it.fileInfo().size();
-        }
-    }
-    return total;
-}
-
-void clearCacheFolder(const QString &root)
-{
-    const QFileInfoList entries = QDir(root).entryInfoList(
-        QDir::AllEntries | QDir::Hidden | QDir::NoDotAndDotDot | QDir::NoSymLinks);
-    for (const QFileInfo &entry : entries) {
-        if (isLiveCacheFolder(entry.fileName()))
-            continue;
-        if (entry.isDir())
-            QDir(entry.absoluteFilePath()).removeRecursively();
-        else
-            QFile::remove(entry.absoluteFilePath());
-    }
 }
 } // namespace
 
@@ -1252,8 +1207,8 @@ void PreferencesController::resetPerformanceDefaults()
 QString PreferencesController::cacheLocation() const
 {
     const QString custom = QSettings().value(QStringLiteral("storage/cacheDir")).toString().trimmed();
-    return custom.isEmpty() ? QStandardPaths::writableLocation(QStandardPaths::CacheLocation)
-                            : drift::customCacheRoot(custom);
+    return custom.isEmpty() ? drift::storage::defaultCacheRoot()
+                            : drift::storage::customCacheRoot(custom);
 }
 
 bool PreferencesController::cacheLocationCustom() const
@@ -1263,7 +1218,7 @@ bool PreferencesController::cacheLocationCustom() const
 
 bool PreferencesController::cacheLocationPendingRestart() const
 {
-    return QDir::cleanPath(cacheLocation()) != QDir::cleanPath(drift::cacheRoot());
+    return QDir::cleanPath(cacheLocation()) != QDir::cleanPath(drift::storage::dir(drift::storage::Location::CacheRoot));
 }
 
 void PreferencesController::setCacheLocation(const QUrl &folder)
@@ -1279,38 +1234,6 @@ void PreferencesController::resetCacheLocation()
 {
     QSettings().remove(QStringLiteral("storage/cacheDir"));
     emit cacheLocationChanged();
-}
-
-void PreferencesController::refreshCacheSize()
-{
-    runCacheJob(false);
-}
-
-void PreferencesController::clearCache()
-{
-    runCacheJob(true);
-}
-
-void PreferencesController::runCacheJob(bool clear)
-{
-    if (m_cacheBusy)
-        return;
-    m_cacheBusy = true;
-    emit cacheSizeChanged();
-    // The active root, not the pending setting: this is what the session is actually writing to.
-    const QString root = drift::cacheRoot();
-    auto *watcher = new QFutureWatcher<qint64>(this);
-    connect(watcher, &QFutureWatcher<qint64>::finished, this, [this, watcher] {
-        m_cacheSizeBytes = watcher->result();
-        m_cacheBusy = false;
-        watcher->deleteLater();
-        emit cacheSizeChanged();
-    });
-    watcher->setFuture(QtConcurrent::run([root, clear] {
-        if (clear)
-            clearCacheFolder(root);
-        return cacheFolderSize(root);
-    }));
 }
 
 void PreferencesController::installUiTranslators()

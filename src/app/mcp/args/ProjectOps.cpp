@@ -89,6 +89,14 @@ struct glz::json_schema<drift::mcp::SetMetadataArgs>
 };
 
 template <>
+struct glz::json_schema<drift::mcp::ClearStorageArgs>
+{
+    schema categories{.description = "Category ids from storage_usage: thumbnails, render_cache, reversed, "
+                                     "other_cache, addons, unused_projects",
+                      .minItems = 1};
+};
+
+template <>
 struct glz::json_schema<drift::mcp::QuitInstanceArgs>
 {
     schema discard{.description = "Quit even with unsaved changes, losing them"};
@@ -345,6 +353,33 @@ void addProjectOps(QList<RegisteredOp> &ops)
                        "untouched. Returns {before, after}, each {frame_cache, decoders} as in memory_stats. Not "
                        "undoable.",
         .idempotent = true,
+    }));
+    ops.append(makeOp<&McpDispatcher::opStorageUsage>({
+        .name = "storage_usage",
+        .toolbox = "project",
+        .when = "See what Drift keeps on disk",
+        .description = "Measure the files Drift keeps on this device. Returns {total_bytes, categories:[{id, "
+                       "name, description, bytes, share (0..1), clearable}], unused_blocked? (why no project data "
+                       "can be called unused, e.g. a recent project that can't be read)}. Every file is in one "
+                       "category; clear_storage takes the ids of the clearable ones. The same numbers as Settings "
+                       "› Storage & media.",
+        .readOnly = true,
+        .idempotent = true,
+    }));
+    ops.append(makeOp<&McpDispatcher::opClearStorage>({
+        .name = "clear_storage",
+        .toolbox = "project",
+        .when = "Free disk space",
+        .description = "Delete the files of these storage_usage categories. Only when the user asked for it. "
+                       "thumbnails, render_cache (range bakes of every project), reversed (reversed clips and "
+                       "proxies in Drift's own folder) and other_cache are made again when needed. addons "
+                       "uninstalls every add-on from the store: features stop until it is downloaded again. "
+                       "unused_projects deletes media and AI results no recent project, recovery session, history "
+                       "snapshot, render job or undo step names; a project missing from the recent list may lose "
+                       "media, so confirm with the user first. Refused with busy while an export, save, render or "
+                       "other job runs or another Drift is open. Returns {freed_bytes, problems:[text] (what was "
+                       "left and why), total_bytes, categories}. Not undoable.",
+        .destructive = true,
     }));
     ops.append(makeOp<&McpDispatcher::opSaveProject>({
         .name = "save_project",

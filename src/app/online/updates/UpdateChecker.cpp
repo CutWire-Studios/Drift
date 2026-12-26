@@ -1,5 +1,5 @@
 #include "app/online/updates/UpdateChecker.h"
-#include "core/base/CacheRoot.h"
+#include "core/storage/StorageManager.h"
 #include "core/base/Json.h"
 
 #include "app/online/updates/UpdateAsset.h"
@@ -701,10 +701,9 @@ void UpdateChecker::announceIfNeeded()
 
 QString UpdateChecker::updatesDir() const
 {
-    QString base = drift::cacheRoot();
-    if (base.isEmpty())
-        base = QDir::tempPath();
-    const QString dir = base + QStringLiteral("/updates");
+    QString dir = drift::storage::dir(drift::storage::Location::Updates);
+    if (dir.isEmpty())
+        dir = QDir::tempPath() + QStringLiteral("/updates");
     QDir().mkpath(dir);
     return dir;
 }

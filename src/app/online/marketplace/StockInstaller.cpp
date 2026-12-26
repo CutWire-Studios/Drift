@@ -1,4 +1,5 @@
 #include "app/online/marketplace/StockInstaller.h"
+#include "core/storage/StorageManager.h"
 
 #include "app/online/downloads/DownloadCenter.h"
 #include "app/online/marketplace/MarketInstall.h"
@@ -22,12 +23,6 @@ constexpr int kPollIntervalMs = 1000;
 // that a click-happy session does not open a dozen sockets against a source that is already
 // rate-limiting per client. The rest wait in "waiting" and start as slots free.
 constexpr int kMaxConcurrentDownloads = 3;
-
-QString downloadsRoot()
-{
-    return QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)
-        + QStringLiteral("/marketplace/downloads");
-}
 
 QString extensionForMime(const QString &mime)
 {
@@ -95,7 +90,7 @@ StockInstaller::StockInstaller(QObject *parent, MarketTransport *transport, Down
 
     m_lastDownloadDir = QSettings().value(QStringLiteral("market/lastDownloadDir")).toUrl();
     if (configured())
-        QDir().mkpath(downloadsRoot());
+        QDir().mkpath(drift::storage::dir(drift::storage::Location::Marketplace) + QStringLiteral("/downloads"));
 
     m_center->registerHandler(
         QStringLiteral("stock"), [this](const QString &id) { cancelDownload(id); },
@@ -297,7 +292,7 @@ void StockInstaller::fetchFile(const std::shared_ptr<Job> &job, const InstallFil
     if (dir.isEmpty()) {
         QString safeId = job->itemId;
         safeId.replace(QRegularExpression(QStringLiteral("[^A-Za-z0-9._-]")), QStringLiteral("_"));
-        dir = downloadsRoot() + QLatin1Char('/') + safeId;
+        dir = drift::storage::dir(drift::storage::Location::Marketplace) + QStringLiteral("/downloads/") + safeId;
     }
     QDir().mkpath(dir);
     QString path = dir + QLatin1Char('/') + name;

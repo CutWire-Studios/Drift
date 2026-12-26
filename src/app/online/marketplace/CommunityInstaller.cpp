@@ -1,5 +1,5 @@
 #include "app/online/marketplace/CommunityInstaller.h"
-#include "core/base/CacheRoot.h"
+#include "core/storage/StorageManager.h"
 
 #include "app/online/downloads/DownloadCenter.h"
 #include "app/online/marketplace/MarketInstall.h"
@@ -18,12 +18,6 @@ namespace {
 QString settingsKey(const QString &itemId)
 {
     return QStringLiteral("marketplace/community/") + itemId;
-}
-
-QString communityCacheDir()
-{
-    return drift::cacheRoot()
-        + QStringLiteral("/marketplace/community");
 }
 
 } // namespace
@@ -143,7 +137,7 @@ void CommunityInstaller::install(const MarketItem &item)
     install->version = item.extra.version;
     QString safeId = itemId;
     safeId.replace(QRegularExpression(QStringLiteral("[^A-Za-z0-9._-]")), QStringLiteral("_"));
-    install->dir = communityCacheDir() + QLatin1Char('/') + safeId;
+    install->dir = drift::storage::dir(drift::storage::Location::MarketplaceHttp) + QStringLiteral("/community/") + safeId;
     m_installs.insert(itemId, install);
     setState(install, QStringLiteral("installing"));
     publish(install, QStringLiteral("queued"), tr("Starting…"), 0);

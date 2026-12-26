@@ -617,6 +617,8 @@ add_library(driftcore ${DRIFT_LIB_TYPE}
     src/core/base/Expected.h
     src/core/base/Json.h
     src/core/base/Json.cpp
+    src/core/storage/StorageManager.h
+    src/core/storage/StorageManager.cpp
     src/core/animation/SpeedCurve.h
     src/core/animation/SpeedCurve.cpp
     src/core/animation/FadeShape.h
@@ -1844,6 +1846,11 @@ target_sources(driftapp PRIVATE
     src/app/editor/InterchangeController.cpp
     src/app/editor/ProjectFileController.h
     src/app/editor/ProjectFileController.cpp
+    src/app/editor/ProjectLiveness.h
+    src/app/editor/ProjectLiveness.cpp
+    src/app/editor/StorageController.h
+    src/app/editor/StorageController.cpp
+    src/app/editor/StorageValues.h
     src/app/editor/ProjectPackages.h
     src/app/editor/ProjectPackages.cpp
     src/app/editor/RecoveryStore.h
@@ -3502,6 +3509,7 @@ qt_add_qml_module(drift
         src/qml/components/shell/SettingsNotificationsPage.qml
         src/qml/components/shell/SettingsPersonalizePage.qml
         src/qml/components/shell/SettingsStoragePage.qml
+        src/qml/components/shell/StorageUsageView.qml
         src/qml/components/shell/SettingsSurfacesPage.qml
         src/qml/components/shell/SurfaceDeviceBindings.qml
         src/qml/components/shell/SettingsPage.qml

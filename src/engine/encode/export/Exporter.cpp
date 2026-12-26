@@ -1,5 +1,5 @@
 #include "engine/encode/export/Exporter.h"
-#include "core/base/CacheRoot.h"
+#include "core/storage/StorageManager.h"
 #include "engine/EngineTuning.h"
 
 #include "engine/audio/AudioMixer.h"
@@ -1622,7 +1622,7 @@ cleanup:
                                  false);
     }
 
-    QTemporaryFile staging(QDir(drift::cacheRoot())
+    QTemporaryFile staging(QDir(drift::storage::dir(drift::storage::Location::CacheRoot))
                                .filePath(QStringLiteral("export-XXXXXX.") + suffix));
     if (!staging.open())
         return std::unexpected(QStringLiteral("Could not stage the export"));

@@ -6,6 +6,7 @@
 #include "app/editor/AppControllerDetail.h"
 #include "app/jobs/vision/SceneDetectController.h"
 #include "app/editor/PreferencesController.h"
+#include "app/editor/StorageController.h"
 #include "engine/encode/proxies/ProxyLocation.h"
 #include "app/jobs/audio/DenoiseController.h"
 #include "app/jobs/vision/DepthController.h"
@@ -4460,6 +4461,83 @@ QJsonObject McpDispatcher::opMemoryStats(const ProjectNoArgs &)
 QJsonObject McpDispatcher::opClearCache(const ProjectNoArgs &)
 {
     return m_controller->mcp()->clearCache();
+}
+
+// The storage view's rows, once `storage` is idle; it measures and clears on a worker.
+static bool awaitStorage(StorageController *storage, int timeoutMs)
+{
+    if (!storage->busy())
+        return true;
+    QEventLoop loop;
+    QTimer::singleShot(timeoutMs, &loop, &QEventLoop::quit);
+    QObject::connect(storage, &StorageController::busyChanged, &loop, [&] {
+        if (!storage->busy())
+            loop.quit();
+    });
+    loop.exec();
+    return !storage->busy();
+}
+
+static QJsonObject storageReply(const StorageController &storage)
+{
+    QJsonArray rows;
+    for (const drift::StorageCategory &row : storage.categories()) {
+        rows.append(QJsonObject{{QStringLiteral("id"), row.id},
+                                {QStringLiteral("name"), row.name},
+                                {QStringLiteral("description"), row.description},
+                                {QStringLiteral("bytes"), row.bytes},
+                                {QStringLiteral("share"), row.share},
+                                {QStringLiteral("clearable"), StorageController::clearableIds().contains(row.id)}});
+    }
+    QJsonObject reply{{QStringLiteral("total_bytes"), storage.totalBytes()}, {QStringLiteral("categories"), rows}};
+    if (!storage.unusedBlocked().isEmpty())
+        reply.insert(QStringLiteral("unused_blocked"), storage.unusedBlocked());
+    return reply;
+}
+
+QJsonObject McpDispatcher::opStorageUsage(const ProjectNoArgs &)
+{
+    constexpr int kTimeoutMs = 120000;
+    StorageController *storage = m_controller->storage();
+    if (awaitStorage(storage, kTimeoutMs))
+        storage->refresh();
+    if (!awaitStorage(storage, kTimeoutMs))
+        return err("timeout", QStringLiteral("Storage is still being measured or cleared; call again later"));
+    return ok(storageReply(*storage));
+}
+
+QJsonObject McpDispatcher::opClearStorage(const ClearStorageArgs &args)
+{
+    const QStringList known = StorageController::clearableIds();
+    QStringList ids;
+    for (const QString &id : args.categories) {
+        if (!known.contains(id))
+            return err("bad_args", QStringLiteral("'%1' cannot be cleared; categories: %2")
+                                       .arg(id, known.join(QStringLiteral(", "))));
+        ids.append(id);
+    }
+    StorageController *storage = m_controller->storage();
+    // The Storage page may be measuring.
+    if (!awaitStorage(storage, 120000))
+        return err("busy", QStringLiteral("Storage is still being measured or cleared; try again later"));
+    qint64 freed = 0;
+    QStringList problems;
+    QObject scope;
+    bool done = false;
+    QObject::connect(storage, &StorageController::clearFinished, &scope,
+                     [&](qint64 bytes, const QStringList &reasons) {
+                         freed = bytes;
+                         problems = reasons;
+                         done = true;
+                     });
+    if (const QString refusal = storage->clear(ids); !refusal.isEmpty())
+        return err("busy", refusal);
+    if (!awaitStorage(storage, 600000) || !done)
+        return err("timeout", QStringLiteral("Still clearing; storage_usage answers when it is done"));
+    QJsonObject reply = storageReply(*storage);
+    reply.insert(QStringLiteral("freed_bytes"), freed);
+    reply.insert(QStringLiteral("problems"), QJsonArray::fromStringList(problems));
+    return ok(reply);
 }
 
 QJsonObject McpDispatcher::opProjectLint(const ProjectLintArgs &args)

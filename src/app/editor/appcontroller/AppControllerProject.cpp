@@ -1,5 +1,6 @@
 #include "app/platform/FileDialogs.h"
 #include "engine/platform/AndroidUri.h"
+#include "app/editor/ProjectLiveness.h"
 #include "app/editor/appcontroller/AppControllerInternal.h"
 #include "app/editor/sessions/CurveEditorController.h"
 #include "app/jobs/render/BakeController.h"
@@ -48,6 +49,7 @@
 #include <QCryptographicHash>
 #include <QTimer>
 #include "app/editor/PreferencesController.h"
+#include "core/storage/StorageManager.h"
 #include <QSettings>
 #include <QStandardPaths>
 #include <QDir>
@@ -1014,11 +1016,10 @@ void AppController::exportWithSettings(const QUrl &outputUrl, const drift::Expor
 
         QString thumbnail;
         if (ok) {
-            const QString base = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
             const QString hash =
                 QString::fromLatin1(QCryptographicHash::hash(outputUrl.toString().toUtf8(),
                                                              QCryptographicHash::Sha1).toHex().left(16));
-            const QString thumbPath = QDir(base).filePath(QStringLiteral("thumbs/export-%1.jpg").arg(hash));
+            const QString thumbPath = QDir(drift::storage::dir(drift::storage::Location::Thumbs)).filePath(QStringLiteral("export-%1.jpg").arg(hash));
             FrameCompositor compositor;
             compositor.setProject(&snapshot);
             QImage frame = compositor.compositeAt(0);
@@ -1439,18 +1440,6 @@ void AppController::copyText(const QString &text) const
 namespace {
 
 
-// Every file a project state points at. Thread-safe: it only reads the project it is given.
-QStringList stateMediaPaths(const drift::Project &project)
-{
-    QStringList list;
-    for (const drift::MediaAsset &asset : project.assets())
-        list.append(asset.path);
-    for (const drift::bundle::MediaEntry &entry : drift::bundle::collectMedia(project, false))
-        list.append(entry.originalPath);
-    list.removeDuplicates();
-    return list;
-}
-
 const drift::ProjectSnapshotCommand *historyCommand(const QUndoStack &stack, int commandIndex)
 {
     return dynamic_cast<const drift::ProjectSnapshotCommand *>(stack.command(commandIndex));
@@ -1512,7 +1501,7 @@ QSet<QString> AppController::historyMediaPaths() const
     QSet<QString> paths;
     const drift::HistoryCapture capture = drift::captureHistory(m_undoStack);
     const auto add = [&paths](const drift::HistoryStatePtr &state) {
-        const QStringList list = state->mediaPaths(stateMediaPaths);
+        const QStringList list = state->mediaPaths(drift::projectMediaPaths);
         for (const QString &path : list)
             paths.insert(path);
     };
@@ -1539,7 +1528,7 @@ QString AppController::effectiveUndoHistoryMode() const
 QSet<QString> AppController::historyOnlyMediaPaths() const
 {
     QSet<QString> paths = historyMediaPaths();
-    for (const QString &path : stateMediaPaths(m_project))
+    for (const QString &path : drift::projectMediaPaths(m_project))
         paths.remove(path);
     return paths;
 }
@@ -1700,7 +1689,7 @@ QJsonObject AppController::historyJson(const drift::HistoryCapture &capture,
         return {};
     QSet<QString> media;
     for (const drift::HistoryStatePtr &state : std::as_const(document.states)) {
-        const QStringList list = state->mediaPaths(stateMediaPaths);
+        const QStringList list = state->mediaPaths(drift::projectMediaPaths);
         for (const QString &path : list)
             media.insert(path);
     }
@@ -1708,12 +1697,6 @@ QJsonObject AppController::historyJson(const drift::HistoryCapture &capture,
     if (states)
         *states = std::move(document.states);
     return document.json;
-}
-
-QString AppController::historySnapshotDir()
-{
-    return QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)
-           + QStringLiteral("/history");
 }
 
 namespace {
@@ -1740,7 +1723,7 @@ const QStringList &snapshotNameFilters()
 
 QFileInfoList AppController::historySnapshots(QDir::SortFlags sort)
 {
-    QFileInfoList files = QDir(historySnapshotDir()).entryInfoList(snapshotNameFilters(), QDir::Files, sort);
+    QFileInfoList files = QDir(drift::storage::dir(drift::storage::Location::History)).entryInfoList(snapshotNameFilters(), QDir::Files, sort);
     files.removeIf([](const QFileInfo &info) { return !isHistorySnapshot(info); });
     return files;
 }
@@ -1769,7 +1752,7 @@ void AppController::pruneHistorySnapshots()
 {
     constexpr int kMax = 32;
     const QFileInfoList all =
-        QDir(historySnapshotDir()).entryInfoList(snapshotNameFilters(), QDir::Files, QDir::Time);
+        QDir(drift::storage::dir(drift::storage::Location::History)).entryInfoList(snapshotNameFilters(), QDir::Files, QDir::Time);
     int kept = 0;
     for (const QFileInfo &info : all) {
         if (!isHistorySnapshot(info) || ++kept > kMax)
@@ -1951,7 +1934,7 @@ drift::HistoryTake AppController::takeSnapshot(const QString &label)
                 .bytes = 0,
                 .label = {}};
 
-    const QString dir = historySnapshotDir();
+    const QString dir = drift::storage::dir(drift::storage::Location::History);
     if (!QDir().mkpath(dir))
         return {.ok = false,
                 .error = QStringLiteral("bad_args"),

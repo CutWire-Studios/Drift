@@ -12,7 +12,7 @@
         <exclude domain="file" path="emoji" />
         <!-- The two directories that actually blow the 25 MB quota, and the reason a backup with
              any imported media in it failed wholesale. `imports` is a byte-for-byte copy of every
-             media file picked through SAF (AssetLibrary::importsDir) and `projects` holds media
+             media file picked through SAF (Location::Imports in StorageManager.cpp) and `projects` holds media
              unpacked out of .drift bundles (AppController::sweepExtractionDirs deletes it once no
              recent project needs it). Neither is authoritative: the .drift file is a SAF document
              outside app data, and restoreMissingSources() repoints a project whose copies went

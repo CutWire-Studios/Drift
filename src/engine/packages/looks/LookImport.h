@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/packages/looks/LookCatalog.h"
+#include "core/storage/StorageManager.h"
 
 #include <QStringList>
 
@@ -13,8 +14,10 @@ struct LookImportResult
 };
 
 // Callers reload the look catalog afterwards.
-LookImportResult importCubeFiles(const QStringList &paths, const QString &destRoot = userLooksDir());
-bool removeUserLook(const QString &id, const QString &destRoot = userLooksDir());
-bool renameUserLook(const QString &id, const QString &name, const QString &destRoot = userLooksDir());
+LookImportResult importCubeFiles(const QStringList &paths,
+                                  const QString &destRoot = storage::dir(storage::Location::Looks));
+bool removeUserLook(const QString &id, const QString &destRoot = storage::dir(storage::Location::Looks));
+bool renameUserLook(const QString &id, const QString &name,
+                    const QString &destRoot = storage::dir(storage::Location::Looks));
 
 } // namespace drift

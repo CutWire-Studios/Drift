@@ -4,6 +4,7 @@
 #include "engine/packages/effects/EffectCatalog.h"
 #include "engine/packages/GpuPackageParse.h"
 #include "engine/addons/PackageSearchPaths.h"
+#include "core/storage/StorageManager.h"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -363,8 +364,7 @@ QString effectTemplateCategoryLabel(const QString &categoryId)
 
 QString installUserTemplate(const QString &templateJsonPath, QString *idOut)
 {
-    const QString root = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)
-                         + QStringLiteral("/effect-templates");
+    const QString root = drift::storage::dir(drift::storage::Location::EffectTemplates);
     const auto textRead = GpuPackageParse::readTextFile(templateJsonPath);
     const QString text = textRead.value_or(QString());
     if (text.isEmpty())

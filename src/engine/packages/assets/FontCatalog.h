@@ -57,7 +57,6 @@ void reloadUserFonts();
 // Unregisters the family and deletes the files that provide it.
 bool removeUserFont(const QString &family);
 QStringList userFontFamilies(); // sorted
-QString userFontDir();
 
 // Moves on whenever a family appears, goes or changes, so that whatever was laid out with it is stale.
 // Thread-safe.

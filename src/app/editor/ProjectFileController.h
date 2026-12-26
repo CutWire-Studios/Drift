@@ -565,7 +565,6 @@ private:
     void clearOwnSession(bool documentSaved = false);
     // An explicit discard, or the restored document having been saved.
     void discardEarlierSession(const QString &sessionId);
-    static QString appDataDir();
     // Rebuilds the list of earlier sessions offered; what was restored in this process is left out.
     void refreshRecoverySessions();
     // Takes the session out of the offered list; its files stay until the document is saved.

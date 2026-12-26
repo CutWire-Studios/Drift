@@ -2324,9 +2324,10 @@
       "id": "general-cache",
       "target": "settings:storage#general-cache",
       "context": "SettingsStoragePage",
-      "source": "Cache",
-      "keywords": "disk space thumbnails proxies",
-      "needs": []
+      "source": "What Drift keeps on this device",
+      "keywords": "clear cache disk space storage usage free up clean thumbnails proxies addons models unused projects",
+      "needs": [],
+      "descriptionSource": "Choose what to clear. Nothing is removed on its own."
     },
     {
       "id": "general-cache-location",

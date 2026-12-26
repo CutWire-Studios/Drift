@@ -14,6 +14,7 @@
 #include "core/project/media/ImageSequence.h"
 #include "core/project/Project.h"
 #include "core/text/CaptionPages.h"
+#include "core/storage/StorageManager.h"
 
 #include <algorithm>
 
@@ -32,14 +33,6 @@
 
 namespace drift::bundle {
 namespace {
-
-// Emoji clips point at a raster under <AppData>/emoji that EmojiCatalog re-renders from the glyph
-// sequence on load, so bundling it would ship a file the loader immediately replaces.
-QString emojiCacheDir()
-{
-    const QString base = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
-    return base.isEmpty() ? QString() : QDir(base).filePath(QStringLiteral("emoji"));
-}
 
 bool isUnder(const QString &path, const QString &dir)
 {
@@ -168,13 +161,14 @@ QString numberedName(const QString &name, int n)
 
 QList<MediaEntry> collectMedia(const Project &project, bool embedSource, const QString &packageRoot)
 {
-    const QString denoiseDir = denoiseCacheDir();
+    const QString denoiseDir = storage::ensureDir(storage::Location::Denoised);
     // Stabilized renders made before they were written as project media; on load they become
     // bin assets that still live in this cache directory.
-    const QString stabilizationDir = stabilizationCacheDir();
-    const QString emojiDir = emojiCacheDir();
-    const QString base = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
-    const QString projectMediaDir = base.isEmpty() ? QString() : QDir(base).filePath(QStringLiteral("projects"));
+    const QString stabilizationDir = storage::ensureDir(storage::Location::Stabilization);
+    // Emoji clips point at a raster here that EmojiCatalog re-renders from the glyph sequence on load,
+    // so bundling it would ship a file the loader immediately replaces.
+    const QString emojiDir = storage::dir(storage::Location::Emoji);
+    const QString projectMediaDir = storage::dir(storage::Location::Projects);
 
     QList<MediaEntry> media;
     QSet<QString> seen;

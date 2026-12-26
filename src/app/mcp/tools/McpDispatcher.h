@@ -486,6 +486,8 @@ private:
     QJsonObject opSetPerformance(const SetPerformanceArgs &args);
     QJsonObject opMemoryStats(const ProjectNoArgs &);
     QJsonObject opClearCache(const ProjectNoArgs &);
+    QJsonObject opStorageUsage(const ProjectNoArgs &);
+    QJsonObject opClearStorage(const ClearStorageArgs &args);
     QJsonObject opValidateProject(const ValidateProjectArgs &args);
     QJsonObject opProjectLint(const ProjectLintArgs &args);
     QJsonObject opProjectFolderGuide(const ProjectNoArgs &);

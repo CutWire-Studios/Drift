@@ -1,4 +1,5 @@
 #include "app/jobs/audio/TtsController.h"
+#include "core/storage/StorageManager.h"
 
 #include "app/editor/AppController.h"
 #include "app/jobs/JobRegistry.h"
@@ -37,7 +38,7 @@ QString slugFor(const QString &text)
 
 QString speechPath(const QString &text)
 {
-    return QDir(drift::generatedAudioDir())
+    return QDir(drift::storage::ensureDir(drift::storage::Location::GeneratedAudio))
         .filePath(QStringLiteral("tts-chatterbox-%1-%2.flac")
                       .arg(slugFor(text), QUuid::createUuid().toString(QUuid::Id128).left(8)));
 }
@@ -112,7 +113,7 @@ QString TtsController::generatedAudioPath(const QString &kind, const QString &pr
         slug.chop(1);
     if (slug.isEmpty())
         slug = QStringLiteral("audio");
-    return QDir(drift::generatedAudioDir())
+    return QDir(drift::storage::ensureDir(drift::storage::Location::GeneratedAudio))
         .filePath(QStringLiteral("%1-%2-%3-%4.mp3")
                       .arg(kind, provider, slug, QUuid::createUuid().toString(QUuid::Id128).left(8)));
 }

@@ -3,7 +3,7 @@
 #include "app/jobs/JobRegistry.h"
 #include "app/mcp/McpController.h"
 #include "app/jobs/vision/SegmentationController.h"
-#include "core/base/CacheRoot.h"
+#include "core/storage/StorageManager.h"
 #include "engine/ml/audio/BeatThis.h"
 #include "engine/ml/audio/SeparateStems.h"
 #include "engine/ml/audio/StemSeparator.h"
@@ -118,7 +118,7 @@ std::vector<float> rhythmHitSource(const QString &path, size_t samples, const st
     const QByteArray key = QCryptographicHash::hash(
         QStringLiteral("%1|%2|%3").arg(version.path).arg(version.size).arg(version.mtimeMs).toUtf8(),
         QCryptographicHash::Sha1);
-    const QDir dir(drift::cacheRoot() + QStringLiteral("/rhythm-stems"));
+    const QDir dir(drift::storage::dir(drift::storage::Location::RhythmStems));
     const QString stem = dir.filePath(QString::fromLatin1(key.toHex()) + QStringLiteral(".flac"));
     if (!QFileInfo::exists(stem)) {
         if (!dir.mkpath(QStringLiteral(".")))

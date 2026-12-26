@@ -1,5 +1,5 @@
 #include "playback/stats/PlaybackDiagnostics.h"
-#include "core/base/CacheRoot.h"
+#include "core/storage/StorageManager.h"
 
 #include "playback/stats/PlaybackStats.h"
 #include "engine/decode/readers/ClipReader.h"
@@ -63,8 +63,8 @@ QString PlaybackDiagnostics::bundledBenchmarkClip()
 {
     // FFmpeg cannot open a qrc path, so the clip has to exist on disk. Cached next to the
     // other app scratch files and reused, rather than re-extracted per run.
-    const QString dir = drift::cacheRoot();
-    if (dir.isEmpty() || !QDir().mkpath(dir))
+    const QString dir = drift::storage::ensureDir(drift::storage::Location::CacheRoot);
+    if (dir.isEmpty())
         return {};
     const QString out = QDir(dir).filePath(QStringLiteral("bench1080p60.mp4"));
 

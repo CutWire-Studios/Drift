@@ -101,6 +101,7 @@ class TtsController;
 class VoiceLibrary;
 class SpeedCurveController;
 class PreferencesController;
+class StorageController;
 class ProjectFileController;
 class QTimer;
 class AddonManager;
@@ -279,6 +280,7 @@ class AppController : public QObject
     // Owns the agent server. Still reaches the timeline helpers that have not moved yet.
     friend class McpController;
     friend class ProjectFileController;
+    friend class StorageController;
     friend class AssetPreviewController;
     friend class SpeedCurveController;
     friend class CurveEditorController;
@@ -347,6 +349,7 @@ class AppController : public QObject
     Q_MOC_INCLUDE("app/editor/sessions/SpeedCurveController.h")
     Q_MOC_INCLUDE("app/editor/PreferencesController.h")
     Q_MOC_INCLUDE("app/editor/ProjectFileController.h")
+    Q_MOC_INCLUDE("app/editor/StorageController.h")
 
     Q_OBJECT
 
@@ -369,6 +372,8 @@ class AppController : public QObject
     Q_PROPERTY(PreferencesController *preferences READ preferences CONSTANT FINAL)
     // Project file lifecycle and project setup. QML: EditorState.projectFile.
     Q_PROPERTY(ProjectFileController *projectFile READ projectFile CONSTANT FINAL)
+    // What Drift keeps on disk, and clearing it. QML: EditorState.storage.
+    Q_PROPERTY(StorageController *storage READ storage CONSTANT FINAL)
     // Media-bin preview session. QML: EditorState.assetPreview.
     Q_PROPERTY(AssetPreviewController *assetPreview READ assetPreview CONSTANT FINAL)
     // Speed-curve editing session. QML: EditorState.speedCurve.
@@ -643,6 +648,7 @@ public:
     drift::manip::DragSession *drag() const { return m_drag; }
     PreferencesController *preferences() const { return m_preferences; }
     ProjectFileController *projectFile() const { return m_projectFile; }
+    StorageController *storage() const { return m_storage; }
     AssetPreviewController *assetPreview() const { return m_assetPreview; }
     SpeedCurveController *speedCurve() const { return m_speedCurve; }
     CurveEditorController *curves() const { return m_curves; }
@@ -3176,7 +3182,6 @@ protected:
     int historyIndexForHash(const QString &prefix) const;
     // Files of take_snapshot: a .drift without media named by the history hash of its project. One from
     // before the save format had parts is `<hash>.json`, the project object those bytes hash to.
-    static QString historySnapshotDir();
     static QFileInfoList historySnapshots(QDir::SortFlags sort);
     [[nodiscard]] static Expected<drift::parts::LoadedParts> readHistorySnapshot(const QFileInfo &info);
     static void pruneHistorySnapshots();
@@ -3365,6 +3370,7 @@ protected:
     drift::manip::DragSession *m_drag = nullptr;
     PreferencesController *m_preferences = nullptr;
     ProjectFileController *m_projectFile = nullptr;
+    StorageController *m_storage = nullptr;
     AssetPreviewController *m_assetPreview = nullptr;
     SpeedCurveController *m_speedCurve = nullptr;
     CurveEditorController *m_curves = nullptr;

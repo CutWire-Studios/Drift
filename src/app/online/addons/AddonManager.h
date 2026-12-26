@@ -451,6 +451,8 @@ public:
     Q_INVOKABLE void cancel(const QString &id);
     // Refuses a system addon, saying so in status.
     Q_INVOKABLE void uninstall(const QString &id);
+    // Whether an install or a download is under way, so files under addonsDir() are being written.
+    bool writingFiles() const { return m_addonFileBusy || queue().count > 0; }
 
     // True when an addon providing this kind is installed — drives the empty states in
     // FontPicker, the stickers tab and subtitle generation.

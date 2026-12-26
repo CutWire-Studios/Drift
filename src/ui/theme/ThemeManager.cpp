@@ -1,4 +1,5 @@
 #include "ui/theme/ThemeManager.h"
+#include "core/storage/StorageManager.h"
 #include "ui/theme/ThemeTokens.h"
 
 #include "core/base/Json.h"
@@ -118,12 +119,6 @@ const QStringList kStarterPaletteKeys = {
 // A reference chain longer than this is treated as a cycle even if the detector
 // missed it. Themes are a few dozen tokens deep at most.
 constexpr int kMaxReferenceDepth = 64;
-
-QString userThemesDirectory()
-{
-    return QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)
-           + QStringLiteral("/themes");
-}
 
 // A content:// document id has no suffix, and importLocal chooses json vs zip
 // from the file name. Keep the provider's display name, and sniff when it has
@@ -821,7 +816,7 @@ QStringList ThemeManager::availableThemes() const
     for (const BuiltinTheme &theme : kBuiltinThemes)
         names.append(QString::fromLatin1(theme.id));
     QStringList user;
-    const QDir dir(userThemesDirectory());
+    const QDir dir(drift::storage::dir(drift::storage::Location::Themes));
     if (!dir.exists())
         return names;
 
@@ -1159,7 +1154,7 @@ Expected<QString> ThemeManager::pathForThemeName(const QString &name) const
     if (const QString builtin = builtinResource(name); !builtin.isEmpty())
         return builtin;
 
-    const QDir dir(userThemesDirectory());
+    const QDir dir(drift::storage::dir(drift::storage::Location::Themes));
     if (dir.exists()) {
         const QFileInfoList entries = dir.entryInfoList(QDir::Files | QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name);
         for (const QFileInfo &info : entries) {
@@ -1502,7 +1497,7 @@ QList<ThemePickerEntry> ThemeManager::themes() const
     for (const BuiltinTheme &theme : kBuiltinThemes)
         list.append(themeRecord(QString::fromLatin1(theme.id), QString::fromLatin1(theme.resource), true));
 
-    const QDir dir(userThemesDirectory());
+    const QDir dir(drift::storage::dir(drift::storage::Location::Themes));
     if (!dir.exists())
         return list;
 
@@ -1673,7 +1668,7 @@ Expected<QByteArray> ThemeManager::themeTemplate(const QString &id, const QStrin
 
 QUrl ThemeManager::themesFolderUrl() const
 {
-    const QString dir = userThemesDirectory();
+    const QString dir = drift::storage::dir(drift::storage::Location::Themes);
     QDir().mkpath(dir);
     return QUrl::fromLocalFile(QDir(dir).absolutePath());
 }
@@ -1758,7 +1753,7 @@ bool ThemeManager::removeTheme(const QString &id)
 
 Expected<> ThemeManager::removeInstalled(const QString &path) const
 {
-    const QString root = QFileInfo(userThemesDirectory()).absoluteFilePath();
+    const QString root = QFileInfo(drift::storage::dir(drift::storage::Location::Themes)).absoluteFilePath();
     const QFileInfo info(path);
     if (info.isSymLink())
         return std::unexpected(QStringLiteral("refusing to delete a symlink"));
@@ -1931,7 +1926,7 @@ QString ThemeManager::importLocal(const QString &path, bool replace)
 
 Expected<> ThemeManager::installJsonFile(const QString &sourceFile, const QString &id, bool replace) const
 {
-    const QString root = userThemesDirectory();
+    const QString root = drift::storage::dir(drift::storage::Location::Themes);
     if (!QDir().mkpath(root))
         return std::unexpected(QStringLiteral("cannot create the themes directory"));
     const QString dest = QDir(root).filePath(id + QStringLiteral(".json"));
@@ -1952,7 +1947,7 @@ Expected<> ThemeManager::installJsonFile(const QString &sourceFile, const QStrin
 
 Expected<> ThemeManager::installDirectory(const QString &sourceDir, const QString &id, bool replace) const
 {
-    const QString root = userThemesDirectory();
+    const QString root = drift::storage::dir(drift::storage::Location::Themes);
     if (!QDir().mkpath(root))
         return std::unexpected(QStringLiteral("cannot create the themes directory"));
     const QString dest = QDir(root).filePath(id);

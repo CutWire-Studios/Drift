@@ -1,4 +1,5 @@
 #include "app/bin/AssetLibrary.h"
+#include "core/storage/StorageManager.h"
 #include "app/jobs/JobRegistry.h"
 #include "app/platform/FileDialogs.h"
 
@@ -90,15 +91,6 @@ int naturalCompare(const QString &a, const QString &b)
 
 constexpr qint64 kImportChunkBytes = 1024 * 1024;
 
-// Copies of SAF documents. AppDataLocation and not CacheLocation: a saved project points
-// straight at these files, and Android reclaims the cache under storage pressure while
-// Settings > Clear cache wipes it outright.
-QString importsDir()
-{
-    return QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)
-           + QStringLiteral("/imports");
-}
-
 // `name` with ` (n)` before its extension, for the rare case where two documents want the same
 // copy. Matches how the platform's own file managers number a duplicate, so the bin row reads
 // the way the user would expect rather than carrying a hash.
@@ -146,7 +138,7 @@ QString materializeImportUrl(const QUrl &url)
 
     // One directory per file so the copy can keep the document's real name — the bin, the clip
     // labels and the export default all show it, and provisionalKind reads the kind off its suffix.
-    const QString destDir = importsDir() + QLatin1Char('/')
+    const QString destDir = drift::storage::dir(drift::storage::Location::Imports) + QLatin1Char('/')
                             + QString::fromLatin1(key.result().left(8).toHex());
     const QString fileName =
         AssetLibrary::sanitizedImportFileName(AndroidUri::displayName(url));
@@ -2878,7 +2870,7 @@ QStringList AssetLibrary::importFilesReturningIds(const QStringList &paths,
             continue;
         }
         const auto animations = drift::unpackDotLottie(
-            path, QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + QStringLiteral("/lottie"));
+            path, drift::storage::dir(drift::storage::Location::Lottie));
         if (!animations)
             qWarning("import: %s: %s", qPrintable(path), qPrintable(animations.error()));
         else

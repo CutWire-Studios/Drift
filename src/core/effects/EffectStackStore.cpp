@@ -1,6 +1,7 @@
 #include "core/effects/EffectStackStore.h"
 
 #include "core/effects/EffectJson.h"
+#include "core/storage/StorageManager.h"
 
 #include <QDebug>
 #include <QDir>
@@ -141,7 +142,7 @@ EffectStackStore &EffectStackStore::instance()
 
 QString EffectStackStore::storePath()
 {
-    const QString base = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    const QString base = storage::dir(storage::Location::AppDataRoot);
     if (base.isEmpty())
         return {};
     return QDir(base).filePath(QStringLiteral("effect-presets.json"));

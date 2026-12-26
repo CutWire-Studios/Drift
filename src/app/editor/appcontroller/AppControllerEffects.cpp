@@ -14,6 +14,7 @@
 // would restore the boundary.
 #include "engine/face/props/FacePropCatalog.h"
 #include "engine/face/props/FacePropImport.h"
+#include "core/storage/StorageManager.h"
 
 #include <QClipboard>
 #include <QGuiApplication>
@@ -1465,8 +1466,8 @@ FacePropImportReply AppController::importFaceProps(const QUrl &url)
         return {};
 
     const FacePropImportResult result = QFileInfo(path).isDir()
-        ? importFacePropsFromDirectory(path, userFacePropsDir())
-        : importFacePropsFromZip(path, userFacePropsDir());
+        ? importFacePropsFromDirectory(path, drift::storage::dir(drift::storage::Location::FaceProps))
+        : importFacePropsFromZip(path, drift::storage::dir(drift::storage::Location::FaceProps));
 
     const int installed = int(result.installedIds.size());
     if (installed > 0 && result.errors.isEmpty())
@@ -1509,7 +1510,7 @@ bool AppController::removeFaceProp(const QString &propId)
         return false;
     }
     if (prop == props.cend() || !prop->userInstalled
-        || !(removed = removeUserFaceProp(QFileInfo(prop->dir).fileName(), userFacePropsDir()))) {
+        || !(removed = removeUserFaceProp(QFileInfo(prop->dir).fileName(), drift::storage::dir(drift::storage::Location::FaceProps)))) {
         setLastMessage(removed.error().isEmpty() ? tr("Could not delete the face prop") : removed.error(),
                        QStringLiteral("error"));
         return false;

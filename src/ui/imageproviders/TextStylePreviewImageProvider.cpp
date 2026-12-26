@@ -7,6 +7,7 @@
 #include "core/text/TextLook.h"
 #include "core/text/TextStyle.h"
 #include "core/text/TitleTemplate.h"
+#include "core/storage/StorageManager.h"
 #ifdef DRIFT_WITH_SKIA
 #include "engine/render2d/shapes/SkiaShapePainter.h"
 #include "engine/render2d/skia/SkiaRuntime.h"
@@ -333,12 +334,12 @@ QCache<QString, QImage> g_templateCache(160);
 
 QString templateDiskPath(const QString &key)
 {
-    const QString base = QStandardPaths::writableLocation(QStandardPaths::CacheLocation);
+    const QString base = drift::storage::dir(drift::storage::Location::TitleTemplateThumbs);
     if (base.isEmpty())
         return {};
     const QByteArray digest =
         QCryptographicHash::hash((key + QCoreApplication::applicationVersion()).toUtf8(), QCryptographicHash::Sha1).toHex();
-    return QDir(base).filePath(QStringLiteral("title-template-thumbs/") + QString::fromLatin1(digest) + QStringLiteral(".png"));
+    return QDir(base).filePath(QString::fromLatin1(digest) + QStringLiteral(".png"));
 }
 
 QImage renderTitleTemplate(const drift::TitleTemplate &tpl, int width, int height, drift::TimeUs timeUs)

@@ -123,10 +123,6 @@ TimeUs keyframeAtOrBefore(const QString &path, TimeUs t);
 // Whether this build's libavfilter has the named filter (vid.stab's are an optional library).
 bool hasVideoFilter(const char *name);
 
-// <AppDataLocation>/stabilization, created on demand: vid.stab's motion analysis, cached per
-// source range, and the stabilized renders of projects from before those were bin assets.
-QString stabilizationCacheDir();
-
 // Project-owned media, same directory freeze frames use, so a save bundles the result
 // and a cache sweep cannot delete it. Extension follows kind (png / flac / mp4).
 QString newEditedMediaPath(const QString &projectId, const QString &kind);

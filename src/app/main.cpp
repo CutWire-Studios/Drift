@@ -1,5 +1,5 @@
 #include "engine/encode/writers/AudioFileWriter.h"
-#include "core/base/CacheRoot.h"
+#include "core/storage/StorageManager.h"
 #include "app/QmlForeignTypes.h"
 #include "app/bin/MediaBinController.h"
 #include "app/editor/PreferencesController.h"
@@ -36,6 +36,7 @@
 #if !defined(Q_OS_ANDROID) && !defined(Q_OS_WASM)
 #include "app/farm/FarmCoordinator.h"
 #include "app/farm/RenderQueue.h"
+#include "app/editor/StorageController.h"
 #include "app/farm/TemplateBatch.h"
 #include "app/mcp/tools/McpDispatcher.h"
 #include "app/mcp/tools/McpProjectFolder.h"
@@ -251,9 +252,8 @@ LONG WINAPI logUnhandledException(EXCEPTION_POINTERS *info)
 // Needs the application names, which pick the folder.
 void openStartupLog()
 {
-    const QString dir = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation)
-                        + QStringLiteral("/logs");
-    if (!QDir().mkpath(dir))
+    const QString dir = drift::storage::ensureDir(drift::storage::Location::Logs);
+    if (dir.isEmpty())
         return;
     const QString path = dir + QStringLiteral("/drift.log");
     const QString previous = dir + QStringLiteral("/drift.prev.log");
@@ -361,8 +361,7 @@ public:
     {
         auto *manager = new QNetworkAccessManager(parent);
         auto *cache = new QNetworkDiskCache(manager);
-        cache->setCacheDirectory(drift::cacheRoot()
-                                 + QStringLiteral("/qml-http"));
+        cache->setCacheDirectory(drift::storage::dir(drift::storage::Location::QmlHttp));
         cache->setMaximumCacheSize(256LL * 1024 * 1024);
         manager->setCache(cache);
         return manager;
@@ -402,8 +401,7 @@ bool runSelfTest()
 {
     QString dir;
     QString projectPath;
-    const QStringList candidates =
-        QStandardPaths::standardLocations(QStandardPaths::AppDataLocation);
+    const QStringList candidates = drift::storage::appDataDirs();
     for (const QString &candidate : candidates) {
         const QString path = QDir(candidate).filePath(QStringLiteral("selftest.json"));
         if (QFile::exists(path)) {
@@ -785,8 +783,7 @@ static int runDrift(int argc, char *argv[])
     QCoreApplication::setOrganizationName("CutWire Drift");
 #ifdef DRIFT_HAS_CRASH_HANDLER
     openStartupLog();
-    drift::crash::installCrashHandler(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation)
-                                      + QStringLiteral("/crashes"),
+    drift::crash::installCrashHandler(drift::storage::dir(drift::storage::Location::Crashes),
                                       QStringLiteral(DRIFT_VERSION));
 #endif
     // Offered after an unclean exit: the default graphics API (see GraphicsApiChoice) and no
@@ -983,15 +980,16 @@ static int runDrift(int argc, char *argv[])
     // Every content:// write is staged through <cache>/staged and unlinked once the copy into the
     // document finishes, so a file still here is debris from an encode that was killed.
     {
-        QDir staged(drift::cacheRoot()
-                    + QStringLiteral("/staged"));
-        const QFileInfoList leftovers = staged.entryInfoList(QDir::Files);
+        // QDir("") is the working directory, so an unresolved cache must not reach it.
+        const QString stagedPath = drift::storage::dir(drift::storage::Location::Staged);
+        const QFileInfoList leftovers =
+            stagedPath.isEmpty() ? QFileInfoList() : QDir(stagedPath).entryInfoList(QDir::Files);
         for (const QFileInfo &file : leftovers)
             QFile::remove(file.absoluteFilePath());
     }
 
     qWarning("app data locations: %s",
-             qPrintable(QStandardPaths::standardLocations(QStandardPaths::AppDataLocation)
+             qPrintable(drift::storage::appDataDirs()
                             .join(QLatin1String(", "))));
     if (runSelfTest())
         return 0;
@@ -1050,6 +1048,12 @@ static int runDrift(int argc, char *argv[])
                 renderQueue.addChapterBatch(outputDir, settings, target, hold);
             return drift::mcp::ChapterQueueResult{.jobIds = summary.jobIds, .error = summary.error};
         });
+    editorState.storage()->setRenderQueueBusy([&renderQueue] {
+        const QList<const drift::farm::RenderJob *> jobs = renderQueue.jobs();
+        return std::any_of(jobs.begin(), jobs.end(), [](const drift::farm::RenderJob *job) {
+            return job->state == drift::farm::JobState::Running;
+        });
+    });
     renderQueue.setSnapshotProvider([&editorState] { return editorState.exportSnapshot(); });
     QObject::connect(&renderQueue, &drift::farm::RenderQueue::sceneCodeRefused, editorState.projectFile(),
                      &ProjectFileController::showSceneCodeNotice);

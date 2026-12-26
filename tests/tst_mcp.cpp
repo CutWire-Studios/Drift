@@ -11,7 +11,7 @@
 #include "app/jobs/JobRegistry.h"
 #include "app/jobs/render/BakeController.h"
 #include "app/jobs/render/BakeFingerprint.h"
-#include "core/base/CacheRoot.h"
+#include "core/storage/StorageManager.h"
 #include "engine/compositor/FrameCompositor.h"
 #include "engine/compositor/GpuCompositor.h"
 #include "engine/encode/bake/BakeFile.h"
@@ -564,8 +564,8 @@ void McpTest::catalogOpsIncludeWhen()
     const qsizetype compactSize = QJsonDocument(compact).toJson(QJsonDocument::Compact).size();
     // Raise for the bake ops, new_timeline/close_timeline, get/set_teleprompter, use_as_mask/convert_clip_to_mask,
     // slip_clip, mask_faces, the capture ops, the generator and text script ops, title templates, the beat-sync ops,
-    // set_clip_preserve_pitch, the chapter ops, the media repair and voice isolation ops, accept_scene_code, the scene graph ops, the scene light ops, the environment ops and the scene template ops.
-    QVERIFY2(compactSize < 31800, qPrintable(QString::number(compactSize)));
+    // set_clip_preserve_pitch, the chapter ops, the media repair and voice isolation ops, accept_scene_code, the scene graph ops, the scene light ops, the environment ops, the scene template ops and the storage ops.
+    QVERIFY2(compactSize < 31900, qPrintable(QString::number(compactSize)));
     const qsizetype briefSize = QJsonDocument(drift::mcp::catalogPayload({.brief = true, .guide = {}, .endpoints = {}}))
                                     .toJson(QJsonDocument::Compact).size();
     QVERIFY2(briefSize < 15200, qPrintable(QString::number(briefSize))); // raise for the bake, animation, timeline, teleprompter, mask, generator, text script, title template, beat-sync, preserve pitch, chapter, repair, voice isolation, playhead keyframe and scene template ops
@@ -18271,9 +18271,9 @@ void McpTest::bakeOpsListDeleteAndRefuse()
     const QString app = QCoreApplication::applicationName();
     QCoreApplication::setOrganizationName(QStringLiteral("DriftMcpTest"));
     QCoreApplication::setApplicationName(QStringLiteral("DriftMcpTest"));
-    // cacheRoot() is fixed once per process: always remove the file.
+    // the cache root is fixed once per process: always remove the file.
     const QString uuid = QUuid::createUuid().toString(QUuid::WithoutBraces);
-    const QString path = QDir(drift::cacheRoot()).filePath(QStringLiteral("bakes/%1.driftbake").arg(uuid));
+    const QString path = QDir(drift::storage::dir(drift::storage::Location::CacheRoot)).filePath(QStringLiteral("bakes/%1.driftbake").arg(uuid));
     const auto cleanup = qScopeGuard([&] {
         QFile::remove(path);
         QCoreApplication::setOrganizationName(org);
@@ -18397,7 +18397,7 @@ void McpTest::bakeRangeBakesAndGoesStale()
     QCoreApplication::setOrganizationName(QStringLiteral("DriftMcpTest"));
     QCoreApplication::setApplicationName(QStringLiteral("DriftMcpTest"));
     const QString uuid = QUuid::createUuid().toString(QUuid::WithoutBraces);
-    const QString path = QDir(drift::cacheRoot()).filePath(QStringLiteral("bakes/%1.driftbake").arg(uuid));
+    const QString path = QDir(drift::storage::dir(drift::storage::Location::CacheRoot)).filePath(QStringLiteral("bakes/%1.driftbake").arg(uuid));
     const auto cleanup = qScopeGuard([&] {
         QFile::remove(path);
         QCoreApplication::setOrganizationName(org);
@@ -18487,7 +18487,7 @@ void McpTest::bakeWorkAreaRefusedInCompositeTab()
     QCoreApplication::setOrganizationName(QStringLiteral("DriftMcpTest"));
     QCoreApplication::setApplicationName(QStringLiteral("DriftMcpTest"));
     const QString projectId = QUuid::createUuid().toString(QUuid::WithoutBraces);
-    const QString bakeFile = QDir(drift::cacheRoot()).filePath(QStringLiteral("bakes/%1.driftbake").arg(projectId));
+    const QString bakeFile = QDir(drift::storage::dir(drift::storage::Location::CacheRoot)).filePath(QStringLiteral("bakes/%1.driftbake").arg(projectId));
     const auto cleanup = qScopeGuard([&] {
         QFile::remove(bakeFile);
         QCoreApplication::setOrganizationName(org);
@@ -18527,7 +18527,7 @@ void McpTest::bakeWorkAreaRefusedInCompositeTab()
 
 namespace {
 
-// Test mode + a throwaway org/app so cacheRoot() lands in a test location; restored on scope exit.
+// Test mode + a throwaway org/app so the cache root lands in a test location; restored on scope exit.
 struct BakeTestEnv
 {
     QString org = QCoreApplication::organizationName();
@@ -18539,7 +18539,7 @@ struct BakeTestEnv
         QStandardPaths::setTestModeEnabled(true);
         QCoreApplication::setOrganizationName(QStringLiteral("DriftMcpTest"));
         QCoreApplication::setApplicationName(QStringLiteral("DriftMcpTest"));
-        path = QDir(drift::cacheRoot()).filePath(QStringLiteral("bakes/%1.driftbake").arg(uuid));
+        path = QDir(drift::storage::dir(drift::storage::Location::CacheRoot)).filePath(QStringLiteral("bakes/%1.driftbake").arg(uuid));
     }
     ~BakeTestEnv()
     {
@@ -18648,7 +18648,7 @@ void McpTest::bakeStaleBadgeFollowsSourcesAndSetup()
     // Project setup and background go through the edit path and re-check by themselves.
     // A second project id binds a fresh bake file (the first one is still bound to the old id).
     const QString secondId = QUuid::createUuid().toString(QUuid::WithoutBraces);
-    const QString secondPath = QDir(drift::cacheRoot()).filePath(QStringLiteral("bakes/%1.driftbake").arg(secondId));
+    const QString secondPath = QDir(drift::storage::dir(drift::storage::Location::CacheRoot)).filePath(QStringLiteral("bakes/%1.driftbake").arg(secondId));
     const auto removeSecond = qScopeGuard([&] { QFile::remove(secondPath); });
     state.project()->setId(secondId);
     QVERIFY(!writeBake(secondPath, *state.project(), 0, fps).isEmpty());
@@ -18760,9 +18760,9 @@ void McpTest::exportVideoRendersStaleBakesLive()
     const QString app = QCoreApplication::applicationName();
     QCoreApplication::setOrganizationName(QStringLiteral("DriftMcpTest"));
     QCoreApplication::setApplicationName(QStringLiteral("DriftMcpTest"));
-    // cacheRoot() is fixed once per process: always remove the file.
+    // the cache root is fixed once per process: always remove the file.
     const QString uuid = QUuid::createUuid().toString(QUuid::WithoutBraces);
-    const QString bakePath = QDir(drift::cacheRoot()).filePath(QStringLiteral("bakes/%1.driftbake").arg(uuid));
+    const QString bakePath = QDir(drift::storage::dir(drift::storage::Location::CacheRoot)).filePath(QStringLiteral("bakes/%1.driftbake").arg(uuid));
     const auto cleanup = qScopeGuard([&] {
         QFile::remove(bakePath);
         QSettings().remove(QStringLiteral("export-agent"));
