@@ -89,6 +89,58 @@
     </screenshot>
   </screenshots>
   <releases>
+    <release version="1.0.0" date="2026-12-26">
+      <url type="details">https://github.com/CutWire-Studios/Drift/releases/tag/v1.0.0</url>
+      <description>
+        <p>Drift 1.0.0 adds 3D scenes with lights and shadows, screen and camera recording, a new
+        project save format with recovery, animated captions and titles, and support for Intel
+        Macs.</p>
+        <ul>
+          <li>3D scene maker: build scenes from a node graph or a script, with 3D text, clones,
+          materials, bloom and five scene templates</li>
+          <li>3D lighting and camera: light clips, shadows, environments including HDR panoramas,
+          tone mapping, depth of field and fog</li>
+          <li>Projects: a new save format that stores a project in separate parts, with recovery
+          of unsaved work, and optional project folders that can be tracked in git and scripted
+          with Lua</li>
+          <li>Recording: record the screen, a window or a camera with system sound into the media
+          bin, and zoom to your clicks</li>
+          <li>Captions and titles: word-level editing, caption styles and animations, auto emphasis
+          and emoji, a title template library, scrolling credits and new text effects</li>
+          <li>Text: extruded 3D text, video-filled text, text box sizing, padding and borders, and
+          fonts embedded in project bundles</li>
+          <li>Audio: voice isolation, optional audio scrubbing, a draggable volume line, preserve
+          pitch per clip, and beat detection with auto-cut to beat</li>
+          <li>Keyframes and motion: record keyframes, offset all keyframes at once, motion blur
+          for moving clips, particle generators and face blur that follows every face</li>
+          <li>Timeline: slip tool, more stable clip dragging, playhead snapping, named bookmarks,
+          a draggable work area, chapters, and fit, fill and multi-turn rotation</li>
+          <li>Media repair for damaged video files</li>
+          <li>Export: choose which timeline to render, save the current frame, ProRes 422
+          transcoding, a render queue and rendering across computers on your network</li>
+          <li>Import and export of other editors' timelines: FCPXML, EDL, OpenTimelineIO and TSV
+          export and experimental VEGAS Pro import, with a compatibility report</li>
+          <li>Control Drift with gamepads, MIDI controllers, OSC or a phone remote</li>
+          <li>Storage usage screen to see and clear what Drift keeps on your device</li>
+          <li>macOS builds for Intel Macs, and a headless Docker image for MCP agents</li>
+          <li>Android: a 3D scene page and scene lights</li>
+          <li>Translations: French (France) added and Japanese updated</li>
+          <li>Fixes: effects on enlarged low-resolution footage no longer look blocky, HEVC block
+          artifacts and jagged scaled clips are fixed, undo history no longer runs out of memory,
+          files with uppercase extensions can be imported, and masks and effects are kept through
+          transitions</li>
+        </ul>
+        <p>Thanks to @Kalana-Pankaja for recording, voice isolation, media repair, face blur and
+        MCP work and many fixes; to @granthnk for text boxes, saved styles, timeline and export
+        improvements and many reports; to @aedmark for timeline export, VEGAS import and ProRes;
+        to @JohannJEG for background blur, preserve pitch and particle fades; to @jmn8718 for the
+        slip tool; to @thev1ndu for the Intel Mac build; to @QexleOSS for the Nix flake; to
+        @taturaslegend-commits for Android fixes; to @mildannerofc for French; to @coolvitto for
+        Japanese; and to @Mebra2, @jcbarcelos, @Dipen425, @leris113, @criarth, @LeoDrv,
+        @EliabHdez, @ACHED, @EL-BUEN-LOS and @Silico-58 for reporting issues fixed and features
+        added here.</p>
+      </description>
+    </release>
     <release version="0.9.4" date="2026-11-23">
       <url type="details">https://github.com/CutWire-Studios/Drift/releases/tag/v0.9.4</url>
       <description>
