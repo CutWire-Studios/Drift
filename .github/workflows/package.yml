@@ -182,6 +182,19 @@ jobs:
           python3 scripts/make-nightly-flatpak-manifest.py "${{ inputs.build_id }}"
           flatpak-builder --show-manifest flatpak/org.cutwire.Drift.Nightly.yml > /dev/null
 
+      # GCC needs over 8 GB for the generated drift_qmltyperegistrations.cpp alone. Next to other
+      # jobs that got the build killed (signal 15) on the ARM runner with a cold ccache.
+      - name: Add swap
+        if: matrix.arch == 'aarch64'
+        run: |
+          free -m
+          df -h /
+          sudo fallocate -l 12G /swapfile-build
+          sudo chmod 600 /swapfile-build
+          sudo mkswap /swapfile-build
+          sudo swapon /swapfile-build
+          free -m
+
       # The local manifest (not the Flathub one) — it builds the working tree, so it validates the
       # commit under test rather than whatever tag the Flathub manifest is pinned to.
       - name: Build flatpak
