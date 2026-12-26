@@ -94,11 +94,12 @@ void PlaybackTest::clockPausedPosition()
 // position snapped the playhead back to the start of playback.
 void PlaybackTest::clockHoldsStartUntilSinkSyncs()
 {
+    constexpr qint64 t0 = 1'000'000'000;
     PlaybackClock clock;
     clock.reset(drift::secondsToUs(2.5), 48000);
-    clock.start();
-    QTest::qWait(50);
-    QCOMPARE(clock.currentTimeUs(), drift::secondsToUs(2.5));
+    clock.startAt(t0);
+    // Supplied timestamps: a loaded runner can stretch a real 50 ms wait past the grace period.
+    QCOMPARE(clock.currentTimeUsAt(t0 + 50'000'000), drift::secondsToUs(2.5));
 }
 
 // With no sink reporting progress at all (no audio device), the playhead still has
