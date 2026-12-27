@@ -2208,8 +2208,8 @@ void AppController::setPlaying(bool playing)
 
     if (playing)
         endScrub();
-    m_playing = playing;
-    if (m_playing) {
+    if (playing) {
+        m_playing = true;
         const drift::TimeUs durationUs = m_project.durationUs();
         if (m_playback.hasPreviewRange()) {
             if (m_playheadUs >= m_playback.previewRangeEndUs() || m_playheadUs < m_playback.previewRangeStartUs())
@@ -2224,14 +2224,16 @@ void AppController::setPlaying(bool playing)
         }
         m_playback.setPlayheadUs(m_playheadUs);
         m_playback.play();
+        emit playingChanged();
     } else {
         if (m_audioRecorder.isRecording()) {
             stopAudioRecording();
             return;
         }
+        // m_playing is cleared by the engine's playingChanged, which also takes the exact paused
+        // position. Clearing it here kept the last published frame, and resuming seeked back to it.
         m_playback.pause();
     }
-    emit playingChanged();
 }
 
 void AppController::beginScrub()
