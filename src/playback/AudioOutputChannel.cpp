@@ -221,8 +221,8 @@ void AudioOutputChannel::start()
     // Never block the GUI on sink I/O: start() may pull the first buffer, which opens and seeks
     // media, and that must stay on the audio thread.
     //
-    // Pausing playback leaves the sink running on silence (stop() is for teardown), so a play
-    // after a pause finds it already started; starting it again only earns a Qt warning.
+    // Audio scrubbing leaves the sink running on silence, so a play after it finds the sink already
+    // started; starting it again only earns a Qt warning.
     QMetaObject::invokeMethod(
         m_pull,
         [this] {
@@ -250,13 +250,15 @@ void AudioOutputChannel::stop()
     QMetaObject::invokeMethod(
         m_pull,
         [this] {
+            // Not stop(), which plays out what is queued: the caller's position is the last sample
+            // heard, so a tail played past it would be heard again on resuming.
             if (m_sink)
-                m_sink->stop();
+                m_sink->reset();
 #ifdef Q_OS_ANDROID
             if (m_stream) {
                 m_pump->stop();
                 // Pause and flush rather than stop: a stopped output stream plays out what it has
-                // queued first, and QAudioSink::stop() drops it, which is what callers expect.
+                // queued first.
                 AAudioStream_requestPause(m_stream);
                 aaudio_stream_state_t state = AAUDIO_STREAM_STATE_UNKNOWN;
                 AAudioStream_waitForStateChange(m_stream, AAUDIO_STREAM_STATE_PAUSING, &state,

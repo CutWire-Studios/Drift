@@ -76,6 +76,7 @@ public:
     QByteArray deviceId() const { return m_requestedId; }
 
     void start();
+    // Drops whatever is queued but not yet heard.
     void stop();
 
     // Microseconds the device has actually played. Audio thread only.
