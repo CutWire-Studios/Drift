@@ -484,11 +484,7 @@ void AppController::pauseAudioRecording()
         return;
 
     m_audioRecorder.pause();
-    if (m_playback.isPlaying() || m_playing) {
-        m_playing = false;
-        m_playback.pause();
-        emit playingChanged();
-    }
+    m_playback.pause();
 }
 
 void AppController::resumeAudioRecording()
