@@ -1728,6 +1728,9 @@ jobs:
       contents: read
       packages: write
     if: inputs.platforms == 'all' || inputs.platforms == 'docker'
+    env:
+      # The build record is uploaded unzipped, which release.yml's download of every artifact fails on.
+      DOCKER_BUILD_RECORD_UPLOAD: "false"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
