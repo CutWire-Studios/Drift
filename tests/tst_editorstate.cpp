@@ -341,6 +341,7 @@ private slots:
     void playbackRateStepsThroughTheOfferedRates();
     void previewQualityEighthRendersAtOneEighth();
     void playbackSuspendsThumbnailAndWaveformDecoding();
+    void pauseKeepsExactPlayhead();
     void displayRefreshRateIgnoresDriverPlaceholders();
     void workAreaMarkClearAndUndo();
     void setWorkAreaIsOneUndoStep();
@@ -18349,6 +18350,33 @@ void EditorStateTest::playbackSuspendsThumbnailAndWaveformDecoding()
     state.setPlaying(false);
     QVERIFY(!state.m_filmstripTiles.isSuspended());
     QVERIFY(!state.m_waveformBlocks.isSuspended());
+}
+
+// The playhead is published once per project frame, so a pause between two frames has to take the
+// engine's own position; keeping the last published one made resuming start up to a frame early.
+void EditorStateTest::pauseKeepsExactPlayhead()
+{
+    AssetLibrary library;
+    TestController state(&library);
+    appendTwoVideoClips(*state.project());
+    state.project()->setFps(1);
+    state.notifyTracksChanged();
+
+    state.setPlaying(true);
+    if (!state.playback()->isPlaying())
+        QSKIP("Playback did not start in this environment");
+    // Past the clock's 500 ms wait for a sink, for machines without an audio device.
+    QTest::qWait(900);
+    state.setPlaying(false);
+
+    QVERIFY(!state.playing());
+    const drift::TimeUs paused = state.playback()->playheadUs();
+    QVERIFY(paused > 0);
+    QCOMPARE(state.playheadUs(), paused);
+
+    state.setPlaying(true);
+    QVERIFY(state.playback()->playheadUs() >= paused);
+    state.setPlaying(false);
 }
 
 // A track whose first clip starts late has a gap from 0, and closing it moves the whole track to
