@@ -924,6 +924,10 @@ void PlaybackEngine::pause()
     m_compositeTimer.stop();
     m_clock.pause();
     m_playheadUs = m_clock.pausedAt();
+    // The sink holds a few hundred ms of mix past the playhead. Left running it played that out
+    // after the pause, and resuming then played the same stretch again.
+    m_audio->stop();
+    m_scrubSinkStarted = false;
     m_mixer.resetClipAudioState();
     m_audioStreamGeneration.fetch_add(1, std::memory_order_release);
     emitPlayhead();
